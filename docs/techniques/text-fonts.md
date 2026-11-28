@@ -48,7 +48,34 @@ Distance field fonts are for **text in the 3D world and in the canvas**: names o
 - **Download:** the KTX2 (zstd) and the layout JSON. The layout is mostly kerning, which grows with the square of the charset: Plex Sans's ASCII has 1,301 kerned pairs, its Latin-1 5,036, Latin Extended-A 20,423. `kerning: false` leaves it out (Latin-1's layout then drops to about a fifth), for a monospaced face or text where it doesn't show.
 - **Load:** the layout and the atlas download at once; the parse is a few milliseconds. `plexSans` loaded in 12 ms on WebGPU, 23 ms on WebGL2 through SwiftShader.
 - **Encode:** about a second for Latin-1, four for a 500-glyph atlas (on an Apple silicon Mac). Only `yarn assets`, the dev server on save and `yarn importFont` encode; everyone else uses the committed outputs.
-- **Drawing:** the text feature's, measured with it.
+- **Drawing:** one draw per batch (a font, orientation, sizing, blend, depth test and render order), whatever its text count; a glyph is an instanced quad, and its vertex work is most of a text's GPU cost. See [the drawing cost table](#the-drawing-cost-table).
+
+### The drawing cost table
+
+Texts of 12 glyphs in one batch on a wall filling the view, measured with `npx tsx devTools/bench/textMeasure.ts` (macOS, Chrome, an Apple GPU, 1600 × 900; the GPU frame from the timer queries, so compare within a column, not across). "Behind" is the same texts with the camera turned away:
+
+| Texts  | WebGPU, GPU in view | Behind the camera | WebGL2, GPU in view | Behind the camera |
+| ------ | ------------------: | ----------------: | ------------------: | ----------------: |
+| 100    |            +0.11 ms |                   |            +0.28 ms |                   |
+| 1,000  |            +0.17 ms |                   |            +0.90 ms |                   |
+| 2,000  |            +0.84 ms |                   |            +1.94 ms |                   |
+| 10,000 |            +4.56 ms |          +3.30 ms |            +5.08 ms |          +2.51 ms |
+
+On the CPU, with the core at full clock (a page with little to do runs it slower: up to three times these on the same Mac):
+
+| Work                                            | Per frame |
+| ----------------------------------------------- | --------: |
+| 10,000 static texts                             |   0.01 ms |
+| `setText` on 100 texts (12 glyphs each)         |   0.11 ms |
+| 1,000 texts attached to entities, moving or not |   0.28 ms |
+
+Read it as:
+
+- **A static text costs nothing on the CPU**, and a few thousand fit a frame's GPU budget. 10,000 is where it shows: about 5 ms.
+- **A text off screen still costs most of its GPU time:** a batch is drawn whole, so its glyphs' vertices run wherever the text is, and a hidden text's too (`visible: false` collapses its quads in the shader). Keep the texts that exist to the ones that can be seen, and dispose of the rest.
+- **`setText` relays out only that text:** a hundred changing counters a frame are about 0.1 ms. The call itself only marks the text; the layout runs once a frame however many times you call it.
+- **An attached text follows its target every frame**, moved or not: about 0.3 µs each. A text that never moves is cheaper as a world text (`setLocalTransform` once).
+- On WebGL2, a batch with a moving text uploads its whole table every frame: with 10,000 texts in that batch, 1 MiB and about 0.9 ms of GPU time. Keep moving texts and large static sets in different batches (another `renderOrder` does it).
 
 ### The atlas cost table
 

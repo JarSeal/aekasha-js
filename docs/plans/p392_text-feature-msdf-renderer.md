@@ -606,6 +606,117 @@ Record the table here and in the handbook; decide D4's culling pass. Also: 1,000
 static and moving (the CPU ms of the follower pass, and the whole-table upload with one of them
 moving: Phase 2's audit items (1) and (2)), and decide the `DYNAMIC` batch bit.
 
+As built (step 1, ddf35c84): **the measurement station** is `?textMeasure=<case>` on
+`textShowcase` (`textShowcaseMeasure.ts`), built in place of the other stations only then (a
+visit without it and the scene runner's baselines are unchanged): a wall filling the camera's view
+(fov 50°, 16:9) with a grid of texts of 12 inked glyphs ("Label-" and six digits; `plexSans`,
+`PLANE`, `WORLD`, the default key: one batch), sized so the grid fills the view at every count.
+Cases: `world` (`textMeasureCount`, `textMeasureView=behind` turning the camera away), `setText`
+(`textMeasureSetText` of the grid's texts rewritten every frame), `followers` (each text attached
+to a group entity of its own, `textMeasureMove=none|one|all`, `textMeasureStatic` world texts in the
+same batch). Its probe (`_dbg__textShowcaseMeasure.ts`, debug env, `window.__aekTextMeasure`)
+brackets `TEXT_SYNC` with systems at ±0.05 (the text sync), the render submit (the last
+`APP_RENDER_SYNC` system to the first `LATE_MAIN`) and the CPU frame, reads the draws and the GPU
+frame (`onGpuFrameTime`), and computes the station batch's table size.
+
+As built (step 2): **the bench** is `npx tsx devTools/bench/textMeasure.ts`
+(`textMeasureBench.ts` its pure parts, tested): its own dev server, a fresh page per case and
+`--repeat` (3) pages each, 120 + 300 frames, each figure the median of the pages; WebGL2 is the
+Renderer tab's `forceWebGL` in the page's localStorage (the real GPU, not SwiftShader), checked
+against the backend the page rendered on. Suites: `world` and `behind` at 0, 100, 1,000, 2,000 and
+10,000 texts (each against its count 0), `setText` (100 of 1,000), `followers` (1,000: none, one,
+all moving; one follower in a batch with 10,000 static texts, still and moving).
+
+**Measured** (step 3, 2026-11-29; macOS, Chrome, Apple GPU, 1600 × 900, the debug env on a dev
+server; GPU frame from the timer queries: compare within a backend, not across, see
+`docs/issues/i120_gpu-timer-webgpu-frame-sum.md`):
+
+| Case                                 | WebGPU GPU | vs 0  | WebGL2 GPU | vs 0  | Text sync (bench / full clock) |
+| ------------------------------------ | ---------: | ----: | ---------: | ----: | -----------------------------: |
+| 0 texts (the scene's own)            |       1.19 |       |       8.03 |       |                           0.03 |
+| 100 world texts                      |       1.30 | +0.11 |       8.31 | +0.28 |                           0.03 |
+| 1,000                                |       1.37 | +0.17 |       8.94 | +0.90 |                           0.04 |
+| 2,000                                |       2.03 | +0.84 |       9.97 | +1.94 |                           0.03 |
+| 10,000                               |       5.75 | +4.56 |      13.11 | +5.08 |                           0.01 |
+| 2,000 behind the camera              |       5.39 | +1.81 |       8.55 | +0.19 |                           0.03 |
+| 10,000 behind the camera             |       6.88 | +3.30 |      10.87 | +2.51 |                           0.01 |
+| `setText` on 100 of 1,000 a frame    |       1.91 |       |       8.91 |       |                    0.48 / 0.11 |
+| 1,000 followers, none moving         |       1.73 |       |       8.75 |       |                    1.00 / 0.28 |
+| 1,000 followers, all moving          |       1.89 |       |       8.75 |       |                    0.81 / 0.24 |
+| 1 follower still + 10,000 static     |       5.24 |       |      12.54 |       |                           0.01 |
+| 1 follower moving + 10,000 static    |       5.26 |       |      13.47 |       |                           0.02 |
+
+(ms; one batch, 9 draws in every case; "behind" against its own count 0, 3.58 and 8.36 ms: the sky
+fills the view there.) What it says:
+
+- **The CPU figures for light work read about 3× high**: the text sync is 0.03 ms with no text
+  and 0.01 ms with 10,000 (frames with more GPU work keep the CPU's clock up), and the same
+  follower case measured 1.00 ms in the bench and 0.28 ms under a CPU profile (its 50 µs sampling
+  keeps the core busy). So "full clock" is the profiled figure, "bench" what a light page gets.
+  The render submit grows with the GPU's load (0.88 → 2.18 ms at 10,000 static texts): the CPU
+  waiting on the GPU, not an upload.
+- **`setText`:** 100 relayouts of 12 glyphs a frame are 0.11 ms (the layout 0.05, line breaking
+  0.02, the glyph copy 0.02); the 100 calls themselves 0.03 ms (they only mark the texts).
+- **The follower pass (audit item 1):** 0.24-0.28 ms per 1,000 followers at full clock, moving
+  or not (0.8-1.1 ms in the bench): the matrix work (`updateWorldMatrix(true, false)` and the two
+  multiplies) about 0.12 of it, the target's lookup, the row's compare and the loop the rest. 0.075 ms of it is three's
+  matrix maths alone (Node, the same calls).
+- **The whole-table upload (audit item 2):** one moving follower in a 10,000-text batch uploads
+  the 1 MiB table every frame: no measurable change on WebGPU (CPU or GPU), +0.9 ms GPU on WebGL2
+  (13.47 against 12.54 ms, each page higher). In a 1,000-text batch (64 KiB) it's within the noise
+  on both.
+- **Off-screen texts cost real GPU time (D4):** 10,000 texts behind the camera cost 3.3 ms
+  (WebGPU) and 2.5 ms (WebGL2), against 4.6 and 5.1 in view: the glyph quads' vertex work (a
+  12-glyph text is 16 instances, its range's room four zero-size quads; each vertex reads four
+  table texels) is most of a text's cost, and a frustum-culled text pays it. At 2,000 the direct
+  figures are within the pages' noise (± 0.9 ms between pages of one case); the 10,000 cases'
+  linear share is 0.5-0.7 ms.
+
+**Decisions** (with the user, 2026-11-29):
+
+- **D4's culling: spatial batches, built in step 4.** The rule is met (2,000 texts off screen cost
+  more than 0.3 ms GPU), but not as D4 sketched it: a `visible` flag in the table hides a text the
+  way opacity 0 does, its vertices still running (they collapse in the vertex shader), so it saves
+  nothing. A saving takes the off-screen glyphs out of the draw, which three's own frustum culling
+  does per mesh. Not chosen: a CPU pass compacting the visible texts' glyphs to the front of the
+  buffers (one draw, but a glyph re-upload whenever the camera turns enough).
+- **The `DYNAMIC` bit: part of the spatial batches**, not a bit of its own (its only measured cost,
+  0.9 ms GPU on WebGL2 with a mover in a 10,000-text batch): the texts that can't keep a cell go to
+  a table of their own, so the static cells' tables stay clean.
+- **The follower pass: no skip now.** 0.28 ms per 1,000 is small, and no "unchanged" signal is safe
+  for every target (an `OBJECT3D` attachment, a moved parent, a pose written to the Object3D
+  directly; `OBJECT3D._lastVersion` counts only the transform store's copies). p394's labels, where
+  hundreds of followers are normal, measure it again.
+- **Audit items (3) and (4):** not measured (one world; an equal value's queue entry writes
+  nothing).
+
+**Step 4, the spatial batches (the design):**
+
+- **Two levels.** A **table** (`TextBatchTable`, new: the `TextTable`, the `TextNodeMaterial` and
+  a count of its batches) per font data, variant, depth test, render order and **dynamic** flag;
+  a **batch** (`TextBatch`: the glyph buffers, the compaction, the mesh with the table's material)
+  per table and **cell**. Every cell of a key shares one table and one material (one graph and its
+  node build, not one per cell; three keys its pipelines by the material and the geometry's layout),
+  so the 2^16 texts are per table, across its cells. A table goes with its last batch.
+- **Which texts are celled:** a `WORLD` attachment with `WORLD` sizing, keyed by its position's
+  cell on x and z (`TEXT_CELL_SIZE`, 32 m; y is in the sphere, not the key). **Dynamic** (one
+  uncelled batch per table, `frustumCulled: false` as today): an `ENTITY` or `OBJECT3D` attachment
+  (a text entity included: its row follows a target that moves) and every `SCREEN` text (its world
+  size grows with its distance: no fixed bound).
+- **A celled batch's bound:** each slot keeps its text's world sphere (its row's translation, and
+  its box's farthest corner from the origin × its largest scale: any orientation, billboards
+  included), compared on each row write; a change, a text added or removed marks the batch, and its
+  flush rebuilds the union into its geometry's `boundingSphere` (the mesh is untransformed at the
+  origin) with `frustumCulled: true`. O(texts in the cell) per marked cell per frame: a text moved
+  every frame (the showcase's swinging one) pays its cell's count.
+- **Moves:** the cell is computed when a text's row or batch is dirty (attach, `setLocalTransform`,
+  a sizing change), compared as integers with its batch's (a string key is built only on a change:
+  no allocation for a text moving inside its cell); a different cell or table moves the text
+  (its relayout and row write, as a batch change does now).
+- **Debugging:** the Text tab's Batches pane names each batch's cell (or "dynamic") and its table.
+- **Measured again** with the bench's `world`, `behind` and `followers` suites: the `behind` cases
+  should cost about nothing, and the moving follower beside 10,000 static texts no WebGL2 upload.
+
 ### Phase 6: The Hub and the docs
 
 1. `features/text/CLAUDE.md` (its `##` sections: the API, layout, batches and the table, the
