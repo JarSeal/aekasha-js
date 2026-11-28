@@ -1,4 +1,4 @@
-Status: in progress | Phases 1-3 implemented
+Status: in progress | Phases 1-4 implemented
 Category: Text, Rendering
 Epic: p390_text-rendering-and-text-decals.md
 Blocks: p393_text-effects.md, p394_labels-screen-text-and-debug-text.md, p397_text-decals.md
@@ -533,7 +533,7 @@ As built (section 2, 2026-11-28):
   or empty one; the tab's rows and search). `scenes.config.ts`' `textShowcase` debugger entry
   shoots the Text tab and the first text's window and undoes an Opacity step.
 
-### Phase 4: Disposal, budgets and the build
+### Phase 4: Disposal, budgets and the build — done
 
 1. D6; the SBP group `_engine/features/text` and its budget in `sbp.config.ts` (the app profile;
    the banner at 0); `yarn sbp`.
@@ -585,6 +585,18 @@ As built (section 1, 2026-11-28):
   owners and release: a persistent text's atlas taken from scene to scene and freed with the
   scene its text went in; a text the next scene's code made in a font only the previous scene
   loaded; the `text()` hooks' list). `yarn test`: 5,220 passed.
+
+As built (section 2, 2026-11-29):
+
+- `moduleSideEffects.test.ts`, the layout check (`layout.test.ts`), `aliases.test.ts` and
+  `engineImports.test.ts` pass. **The API and bundle baselines are not recorded here** (with the
+  user): `yarn verify:baselines --update` runs once before the `p390-text` PR, as the epic's
+  Branches and PRs says. `yarn verify:baselines --no-build` on `yarn sbp`'s builds: no debug code
+  in the production build or either embed, docs 100 % (4,778 exports, 1,365 members), and 138
+  unrecorded changes, all expected: the new entry `aekasha/text` (33 exports), p391's and p392's
+  names on `aekasha/schemas`, the text modules' exports, the kernel's `objectsCreated` hook and
+  the `text` icon. One isn't the branch's: `CONTRAST_SCROLLBAR` (`ui/styles/TokenSheet.ts`, the
+  same as `main`'s), which `main`'s API baseline lacks; the PR's `--update` records it too.
 
 ### Phase 5: Measure
 

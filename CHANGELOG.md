@@ -4,7 +4,7 @@ One entry per branch merged to `main`, newest first, written in that branch's PR
 
 Earlier releases are only recorded in the git history.
 
-## 2026-11-28 — p390-text (p391 Phases 1-6, p392 Phases 1-3)
+## 2026-11-28 — p390-text (p391 Phases 1-6, p392 Phases 1-4)
 
 Fonts (p391), the first part of text in the 3D world: a font is now an asset. A `*.font.json` next to a TTF, OTF or WOFF names the characters an app needs, as presets (`ASCII`, `LATIN_1`, `GREEK`, …), extra characters, or the texts scenes write, and `yarn assets` encodes exactly those into a lossless distance-field atlas and a small layout file with the metrics and the kerning. The default atlas type, MTSDF, keeps letters sharp at any size and leaves room for outlines, glow and shadows. `yarn importFont` starts a font in one command: it refuses a font the encoder can't read before it writes anything, copies the font, writes its JSON and licence note, shows what the font covers and encodes it. The toolkit ships three fonts from IBM Plex. At runtime a new `text()` feature loads a scene's fonts with its other assets, ready for the text renderer that follows on this branch. A new handbook page, `docs/techniques/text-fonts.md`, has the measured cost of an atlas per charset and size.
 
