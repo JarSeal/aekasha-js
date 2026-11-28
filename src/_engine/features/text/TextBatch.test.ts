@@ -1,0 +1,289 @@
+import { describe, expect, test } from 'vitest';
+import * as THREE from 'three/webgpu';
+import { int } from 'three/tsl';
+import type { Node } from 'three/webgpu';
+import type { FontData } from './Fonts';
+import { getGlyphCapacity, TextBatch, type TextBatchSlot } from './TextBatch';
+import { TextLayoutBuffer } from './TextLayout';
+import { TEXT_ATLAS_ATTRIBUTE, TEXT_PLANE_ATTRIBUTE, TEXT_ROW_ATTRIBUTE } from './TextMaterial';
+import type { TextObject } from './TextObject';
+import {
+  TEXT_TABLE_MAX_ROWS,
+  TEXT_TABLE_ROW_FLOATS,
+  TEXT_TABLE_ROWS_PER_LINE,
+  TEXT_TABLE_WIDTH,
+  TextTable,
+} from './TextTable';
+import {
+  describeTextVariant,
+  getTextVariant,
+  resolveTextBlend,
+  TEXT_VARIANT_BLEND,
+  TEXT_VARIANT_SCREEN,
+} from './TextVariants';
+
+const font = {
+  id: 'sans',
+  type: 'MTSDF',
+  atlas: new THREE.Texture(),
+  atlasWidth: 64,
+  atlasHeight: 64,
+  pxRange: 8,
+} as FontData;
+
+/** A layout of `count` glyphs, glyph i's plane x and atlas u both `base + i` */
+const layoutOf = (count: number, base = 0) => {
+  const out = new TextLayoutBuffer(count);
+  for (let i = 0; i < count; i++) {
+    out.planeRects.set([base + i, 0, 1, 1], i * 4);
+    out.atlasRects.set([base + i, 0, 0.1, 0.1], i * 4);
+  }
+  out.glyphCount = count;
+  return out;
+};
+
+const fakeText = (id: string) => ({ id }) as TextObject;
+
+const newBatch = (variant = 0, depthTest = true, renderOrder = 0) =>
+  new TextBatch(font, { key: 'k', variant, depthTest, renderOrder });
+
+/** A batch's glyph attribute */
+const attributeOf = (batch: TextBatch, name: string) =>
+  batch.mesh.geometry.getAttribute(name) as THREE.InstancedBufferAttribute;
+
+/** The plane x of each instance up to the draw's count */
+const planeXs = (batch: TextBatch) => {
+  const attribute = batch.mesh.geometry.getAttribute(
+    TEXT_PLANE_ATTRIBUTE
+  ) as THREE.InstancedBufferAttribute;
+  return Array.from({ length: batch.glyphEnd }, (_, i) => attribute.array[i * 4]);
+};
+
+const rowsOf = (batch: TextBatch) => {
+  const attribute = batch.mesh.geometry.getAttribute(
+    TEXT_ROW_ATTRIBUTE
+  ) as THREE.InstancedBufferAttribute;
+  return Array.from(attribute.array.subarray(0, batch.glyphEnd));
+};
+
+const add = (batch: TextBatch, id: string, count: number, base: number) => {
+  const slot = batch.addText(fakeText(id)) as TextBatchSlot;
+  batch.writeGlyphs(slot, layoutOf(count, base));
+  return slot;
+};
+
+describe('getGlyphCapacity', () => {
+  test('a quarter more, in fours; none for no glyphs', () => {
+    expect([0, 1, 3, 4, 5, 12, 13, 100].map(getGlyphCapacity)).toEqual([
+      0, 4, 4, 8, 8, 16, 16, 128,
+    ]);
+  });
+});
+
+describe('TextBatch', () => {
+  test('a text’s glyphs in its range, the room after them empty quads of its row', () => {
+    const batch = newBatch();
+    const slot = add(batch, 'a', 3, 10);
+    expect([slot.start, slot.capacity, slot.count, slot.row]).toEqual([0, 4, 3, 0]);
+    expect(batch.glyphEnd).toBe(4);
+    expect(planeXs(batch)).toEqual([10, 11, 12, 0]);
+    const planes = attributeOf(batch, TEXT_PLANE_ATTRIBUTE).array;
+    expect(Array.from(planes.subarray(12, 16))).toEqual([0, 0, 0, 0]);
+    const tiles = attributeOf(batch, TEXT_ATLAS_ATTRIBUTE).array;
+    expect(Array.from(tiles.subarray(4, 8))).toEqual([
+      11,
+      0,
+      expect.closeTo(0.1),
+      expect.closeTo(0.1),
+    ]);
+    expect(rowsOf(batch)).toEqual([0, 0, 0, 0]);
+  });
+
+  test('flush: the written span’s upload range, the draw’s count, shown only with glyphs', () => {
+    const batch = newBatch();
+    batch.flush();
+    expect(batch.mesh.visible).toBe(false);
+    add(batch, 'a', 3, 0);
+    add(batch, 'b', 2, 0);
+    batch.flush();
+    const planes = attributeOf(batch, TEXT_PLANE_ATTRIBUTE);
+    const rows = attributeOf(batch, TEXT_ROW_ATTRIBUTE);
+    expect(planes.updateRanges).toEqual([{ start: 0, count: 32 }]);
+    expect(rows.updateRanges).toEqual([{ start: 0, count: 8 }]);
+    expect(batch.mesh.geometry.instanceCount).toBe(8);
+    expect(batch.mesh.visible).toBe(true);
+  });
+
+  test('a range not uploaded yet is widened, an uploaded one replaced', () => {
+    const batch = newBatch();
+    const a = add(batch, 'a', 3, 0);
+    const b = add(batch, 'b', 3, 0);
+    batch.writeGlyphs(b, layoutOf(2, 5));
+    batch.flush();
+    batch.writeGlyphs(a, layoutOf(1, 5));
+    batch.flush();
+    const rows = attributeOf(batch, TEXT_ROW_ATTRIBUTE);
+    // The renderer skipped a frame: both writes go up together
+    expect(rows.updateRanges).toEqual([{ start: 0, count: 8 }]);
+    rows.clearUpdateRanges();
+    batch.writeGlyphs(b, layoutOf(1, 5));
+    batch.flush();
+    expect(rows.updateRanges).toEqual([{ start: 4, count: 4 }]);
+  });
+
+  test('a text outgrowing its range moves to the end; the compaction moves the tail down', () => {
+    const batch = newBatch();
+    const a = add(batch, 'a', 3, 10);
+    const b = add(batch, 'b', 3, 20);
+    const c = add(batch, 'c', 3, 30);
+    batch.writeGlyphs(a, layoutOf(5, 40));
+    expect([a.start, a.capacity, batch.holes, batch.glyphEnd]).toEqual([12, 8, 4, 20]);
+    batch.compact();
+    expect([b.start, c.start, a.start, batch.glyphEnd, batch.holes]).toEqual([0, 4, 8, 16, 0]);
+    expect(planeXs(batch)).toEqual([20, 21, 22, 0, 30, 31, 32, 0, 40, 41, 42, 43, 44, 0, 0, 0]);
+    expect(rowsOf(batch)).toEqual([1, 1, 1, 1, 2, 2, 2, 2, 0, 0, 0, 0, 0, 0, 0, 0]);
+    batch.flush();
+    expect(attributeOf(batch, TEXT_ROW_ATTRIBUTE).updateRanges).toEqual([{ start: 0, count: 20 }]);
+    expect(batch.compactions).toBe(1);
+  });
+
+  test('a removed text: its row reused, its range compacted away, the batch empty', () => {
+    const batch = newBatch();
+    const a = add(batch, 'a', 3, 10);
+    add(batch, 'b', 3, 20);
+    batch.removeText(a);
+    batch.removeText(a);
+    expect([batch.textCount, batch.holes]).toEqual([1, 4]);
+    batch.compact();
+    expect(planeXs(batch)).toEqual([20, 21, 22, 0]);
+    expect(batch.addText(fakeText('c'))?.row).toBe(0);
+    expect(batch.textCount).toBe(2);
+  });
+
+  test('an empty text has no range; it gets one with its first glyphs', () => {
+    const batch = newBatch();
+    const empty = add(batch, 'a', 0, 0);
+    expect([empty.capacity, empty.listIndex, batch.glyphEnd]).toEqual([0, -1, 0]);
+    batch.writeGlyphs(empty, layoutOf(2, 7));
+    expect([empty.start, empty.capacity, empty.listIndex]).toEqual([0, 4, 0]);
+  });
+
+  test('the buffers double past their room, keeping the glyphs, on new attributes', () => {
+    const batch = newBatch();
+    const before = attributeOf(batch, TEXT_PLANE_ATTRIBUTE);
+    add(batch, 'a', 40, 0);
+    add(batch, 'b', 40, 100);
+    expect(batch.glyphCapacity).toBe(128);
+    const after = attributeOf(batch, TEXT_PLANE_ATTRIBUTE);
+    expect(after).not.toBe(before);
+    expect(planeXs(batch).slice(0, 2)).toEqual([0, 1]);
+    expect(planeXs(batch)[54]).toBe(102);
+  });
+
+  test('dispose takes the mesh out of its parent and frees the table', () => {
+    const batch = newBatch();
+    const scene = new THREE.Scene();
+    scene.add(batch.mesh);
+    let tableDisposed = false;
+    batch.table.texture.addEventListener('dispose', () => (tableDisposed = true));
+    batch.dispose();
+    expect(batch.mesh.parent).toBeNull();
+    expect(tableDisposed).toBe(true);
+  });
+
+  test('the material: its variant’s blend state, depth test and side', () => {
+    const plane = newBatch(getTextVariant('PLANE', 'WORLD', 'ALPHA_TO_COVERAGE'), false, 3);
+    const material = plane.mesh.material;
+    expect([material.transparent, material.alphaToCoverage, material.depthWrite]).toEqual([
+      false,
+      true,
+      true,
+    ]);
+    expect([material.depthTest, material.side, plane.mesh.renderOrder]).toEqual([
+      false,
+      THREE.FrontSide,
+      3,
+    ]);
+    const billboard = newBatch(getTextVariant('BILLBOARD', 'SCREEN', 'BLEND'), true, 0);
+    const blended = billboard.mesh.material;
+    expect([blended.transparent, blended.premultipliedAlpha, blended.depthWrite]).toEqual([
+      true,
+      true,
+      false,
+    ]);
+    expect([blended.alphaToCoverage, blended.side]).toEqual([false, THREE.DoubleSide]);
+    expect(billboard.mesh.frustumCulled).toBe(false);
+  });
+});
+
+describe('TextTable', () => {
+  const identity = new THREE.Matrix4();
+
+  test('rows: reused last freed first, a write only when it differs', () => {
+    const table = new TextTable();
+    expect([table.allocateRow(), table.allocateRow(), table.allocateRow()]).toEqual([0, 1, 2]);
+    table.freeRow(1);
+    table.freeRow(0);
+    expect(table.usedRows).toBe(1);
+    expect(table.allocateRow()).toBe(0);
+    const matrix = new THREE.Matrix4().makeTranslation(1, 2, 3);
+    expect(table.writeRow(2, matrix, 1, 0.5, 0, 1)).toBe(true);
+    table.flush();
+    expect(table.isDirty).toBe(false);
+    expect(table.writeRow(2, matrix, 1, 0.5, 0, 1)).toBe(false);
+    expect(table.isDirty).toBe(false);
+    const o = 2 * TEXT_TABLE_ROW_FLOATS;
+    // Row-major: x row, y row, z row (translation last), then the colour
+    expect(Array.from(table.data.subarray(o, o + 16))).toEqual([
+      1, 0, 0, 1, 0, 1, 0, 2, 0, 0, 1, 3, 1, 0.5, 0, 1,
+    ]);
+  });
+
+  test('flush marks the texture for upload only after a change', () => {
+    const table = new TextTable();
+    const version = table.texture.version;
+    table.flush();
+    expect(table.texture.version).toBe(version);
+    table.writeRow(table.allocateRow(), identity, 1, 1, 1, 1);
+    table.flush();
+    expect(table.texture.version).toBe(version + 1);
+  });
+
+  test('grows by doubling its lines, the rows kept and the graph’s nodes re-pointed', () => {
+    const table = new TextTable();
+    const node = table.readTexel(int(0) as unknown as Node<'int'>, 3) as unknown as {
+      value: THREE.Texture;
+    };
+    const first = table.texture;
+    expect([first.image.width, first.image.height]).toEqual([TEXT_TABLE_WIDTH, 1]);
+    for (let i = 0; i < TEXT_TABLE_ROWS_PER_LINE; i++) table.allocateRow();
+    table.writeRow(5, identity, 0.25, 0, 0, 1);
+    expect(table.allocateRow()).toBe(TEXT_TABLE_ROWS_PER_LINE);
+    expect(table.texture).not.toBe(first);
+    expect(table.texture.image.height).toBe(2);
+    expect(node.value).toBe(table.texture);
+    expect(table.data[5 * TEXT_TABLE_ROW_FLOATS + 12]).toBe(0.25);
+    expect(table.capacity).toBe(2 * TEXT_TABLE_ROWS_PER_LINE);
+  });
+
+  test('refuses a row past the maximum', () => {
+    const table = new TextTable(TEXT_TABLE_MAX_ROWS / TEXT_TABLE_ROWS_PER_LINE);
+    table.rowCount = TEXT_TABLE_MAX_ROWS;
+    expect(table.allocateRow()).toBe(-1);
+  });
+});
+
+describe('the variants', () => {
+  test('AUTO blends (alpha to coverage only when asked)', () => {
+    expect(resolveTextBlend('AUTO')).toBe('BLEND');
+    expect(resolveTextBlend('ALPHA_TO_COVERAGE')).toBe('ALPHA_TO_COVERAGE');
+    expect(resolveTextBlend('BLEND')).toBe('BLEND');
+  });
+
+  test('the bits and their words', () => {
+    const variant = getTextVariant('BILLBOARD_Y', 'SCREEN', 'BLEND');
+    expect(variant).toBe(2 | TEXT_VARIANT_SCREEN | TEXT_VARIANT_BLEND);
+    expect(describeTextVariant(variant)).toBe('BILLBOARD_Y · SCREEN · BLEND');
+    expect(describeTextVariant(0)).toBe('PLANE · WORLD · ALPHA_TO_COVERAGE');
+  });
+});

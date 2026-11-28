@@ -1,15 +1,15 @@
 // p392 D1: the text handle. It owns a text's options and transform; its setters write in place
 // and only mark what changed (`dirtyFlags`) and queue the text, so a setter costs no layout and
-// no allocation. The feature's per-frame system (p392 Phase 2) lays out a queued text once,
-// writes its batch's row and moves it between batches.
+// no allocation. The feature's per-frame system (TextSystem.ts, a lazy chunk) lays out a queued
+// text once (TextObjectLayout.ts), writes its batch's row and moves it between batches.
 import * as THREE from 'three/webgpu';
-import { IS_DEBUG_ENV } from '../../kernel/config/Config';
 import { getECSWorld } from '../../kernel/ecs/ECS';
 import { ComponentType } from '../../kernel/ecs/ECSCoreComponents';
 import { existsOrThrow } from '../../utils/Assert';
 import { lerror, lwarn } from '../../utils/Logger';
 import { getFont, type FontData } from './Fonts';
-import { layoutText, type TextLayoutBuffer, type TextLayoutParams } from './TextLayout';
+import type { TextLayoutBuffer, TextLayoutParams } from './TextLayout';
+import type { TextBatchSlot } from './TextBatch';
 import { releaseTextEntity, type TextEntityBinding } from './TextEntity';
 import { queueTextUpdate, unregisterText } from './TextRegistry';
 import type {
@@ -57,24 +57,6 @@ export type ResolvedTextAttachment =
       world: NonNullable<Extract<TextAttachment, { to: 'ENTITY' }>['world']>;
     };
 
-/** The code points warned about, by font id: once per character per font (debug env) */
-const warnedMissing = new Map<string, Set<number>>();
-
-const warnMissingGlyph = (font: FontData, codePoint: number) => {
-  if (!IS_DEBUG_ENV) return;
-  let warned = warnedMissing.get(font.id);
-  if (!warned) {
-    warned = new Set();
-    warnedMissing.set(font.id, warned);
-  }
-  if (warned.has(codePoint)) return;
-  warned.add(codePoint);
-  const hex = codePoint.toString(16).toUpperCase().padStart(4, '0');
-  lwarn(
-    `[Text] The font "${font.id}" has no "${String.fromCodePoint(codePoint)}" (U+${hex}): its fallback glyph is drawn. Add it to the font's charset (its *.font.json) and run \`yarn assets --only ${font.id}\` (warned once per character).`
-  );
-};
-
 /**
  * The loaded font `id`, or a throw naming the fix.
  * @internal
@@ -120,6 +102,11 @@ export class TextObject {
    * @internal
    */
   entityBinding: TextEntityBinding | null = null;
+  /**
+   * Its row and glyph range in its batch, set by the feature's system (TextSystem.ts).
+   * @internal
+   */
+  batchSlot: TextBatchSlot | null = null;
 
   private _text: string;
   private _font: FontData;
@@ -248,6 +235,13 @@ export class TextObject {
   get attachment(): Readonly<TextAttachment> {
     return this._attachment;
   }
+  /**
+   * The attachment as stored: an entity's world resolved.
+   * @internal
+   */
+  get resolvedAttachment(): Readonly<ResolvedTextAttachment> {
+    return this._attachment;
+  }
   /** The position relative to the attachment: read it, change it with `setLocalTransform`. */
   get position(): Readonly<THREE.Vector3> {
     return this._position;
@@ -325,7 +319,9 @@ export class TextObject {
   /** The fill colour, and the opacity (0..1) when given: a row write. */
   setColor(color: THREE.ColorRepresentation, opacity?: number) {
     this._color.set(color);
-    if (opacity !== undefined) this._opacity = clampOpacity(opacity);
+    if (opacity !== undefined) {
+      this.setOpacity(opacity);
+    }
     this.markDirty(TEXT_DIRTY_ROW);
   }
 
@@ -452,20 +448,26 @@ export class TextObject {
   // --------------------------------------------------------------------------
 
   /**
-   * Lays the text out into `out` (the feature's system's shared buffer) and keeps its glyph
-   * count, line count and bounds; clears the layout bit.
+   * The layout's inputs, the line height resolved (the text's own, else its font's): read by
+   * `layoutTextObject` (TextObjectLayout.ts), never changed.
    * @internal
    */
-  updateLayout(out: TextLayoutBuffer) {
-    const params = this.layoutParams;
-    params.lineHeight = this.lineHeight;
-    layoutText(this._font, this._text, params, out, warnMissingGlyph);
+  getLayoutParams(): Readonly<TextLayoutParams> {
+    this.layoutParams.lineHeight = this.lineHeight;
+    return this.layoutParams;
+  }
+
+  /**
+   * Keeps a layout's glyph count, line count and box (`layoutTextObject`'s), clearing the layout
+   * bit.
+   * @internal
+   */
+  applyLayout(out: TextLayoutBuffer) {
     this._glyphCount = out.glyphCount;
     this._lineCount = out.lineCount;
     this._bounds.min.set(out.minX, out.minY, 0);
     this._bounds.max.set(out.maxX, out.maxY, 0);
     this.dirtyFlags &= ~TEXT_DIRTY_LAYOUT;
-    return out.glyphCount;
   }
 
   private markDirty(flags: number) {

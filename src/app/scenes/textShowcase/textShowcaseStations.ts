@@ -1,0 +1,326 @@
+// The text showcase's stations (p392 Phase 2): a station per thing the text feature does, side by
+// side along x, each signposted by a title and a line under it (texts themselves). Each builder
+// makes its station's meshes and texts around its x; the attached station also returns its step
+// system. Every text is made in code here: p392 Phase 3 adds a station of JSON texts.
+import * as THREE from 'three/webgpu';
+import { createMaterial, createMeshEntity, type ECSWorld } from 'aekasha';
+import {
+  bindTextToEntity,
+  createText,
+  createTextEntity,
+  getTextForEntity,
+  type TextAnchor,
+  type TextObject,
+  type TextProps,
+} from 'aekasha/text';
+
+/** The fonts the scene lists (`textShowcase.scene.json`'s `fonts`) */
+export const TEXT_SHOWCASE_FONTS = {
+  SANS: 'plexSans',
+  MONO: 'plexMono',
+  DIGITS: 'digitsDisplay',
+} as const;
+
+/** A station: its id, its title and its line, its centre on x */
+export type TextShowcaseStation = { id: string; title: string; line: string; x: number };
+
+/** The stations, west to east */
+export const TEXT_SHOWCASE_STATIONS: TextShowcaseStation[] = [
+  { id: 'sizing', title: 'Sizing', line: 'WORLD metres · SCREEN pixels', x: -26 },
+  { id: 'orientation', title: 'Orientation', line: 'PLANE · BILLBOARD · BILLBOARD_Y', x: -13 },
+  { id: 'layout', title: 'Wrapping and alignment', line: 'maxWidth · align · anchor', x: 0 },
+  { id: 'attached', title: 'Attached', line: 'an entity · a text entity · setText', x: 13 },
+  { id: 'sharpness', title: 'Sharpness', line: '6 px to 3 m · grazing · swinging', x: 26 },
+];
+
+/** A camera pose: where it stands and the point it looks at */
+export type TextShowcasePose = {
+  pos: { x: number; y: number; z: number };
+  look: { x: number; y: number; z: number };
+};
+
+/** The scene camera's own pose (`textShowcaseCamera.camera.json`) */
+export const TEXT_SHOWCASE_OVERVIEW: TextShowcasePose = {
+  pos: { x: 0, y: 9, z: 34 },
+  look: { x: 0, y: 1.5, z: -4 },
+};
+
+/** In front of a station, a little above its texts, looking at its middle */
+export const getTextShowcaseStationPose = (x: number): TextShowcasePose => ({
+  pos: { x, y: 2.6, z: 9 },
+  look: { x, y: 1.6, z: -1 },
+});
+
+/** The signs' place: behind each station, facing the camera (+z) */
+const SIGN = { z: -3, titleY: 4.2, lineY: 3.6, titleSize: 0.55, lineSize: 0.22 };
+const COLORS = {
+  title: '#f4efe6',
+  line: '#c9c2b4',
+  accent: '#ffcc4d',
+  cool: '#8fd3ff',
+  dark: '#1d2228',
+  marker: '#ff5a4d',
+};
+/** The cart's run on x either way, metres, and its period in physics steps (60 a second) */
+const CART = { run: 2.5, periodSteps: 360, y: 0.4 };
+/** The counter's circle around the cart, metres, and its period in steps */
+const ORBIT = { radius: 1.6, periodSteps: 240, y: 1.8 };
+/** The turning text's swing either way, radians, and its period in steps */
+const TURN_SWING = Math.PI / 3;
+const TURN_PERIOD_STEPS = 600;
+
+/** A matte material per colour (the same id on every visit: `createMaterial` returns it) */
+const material = (color: string) =>
+  createMaterial({
+    id: `textShowcase_${color.slice(1)}`,
+    type: 'STANDARD',
+    params: { color, roughness: 0.85, metalness: 0 },
+  });
+
+const box = (
+  name: string,
+  size: { x: number; y: number; z: number },
+  position: { x: number; y: number; z: number },
+  color: string
+) =>
+  createMeshEntity(
+    {
+      geo: { type: 'BOX', params: { width: size.x, height: size.y, depth: size.z } },
+      mat: material(color),
+      position,
+      castShadow: true,
+      receiveShadow: true,
+    },
+    { appId: `textShowcase${name}`, debugData: { name: `Text showcase: ${name}` } }
+  );
+
+const text = (props: Omit<TextProps, 'font'> & { font?: string }) =>
+  createText({ font: TEXT_SHOWCASE_FONTS.SANS, ...props });
+
+/** The ground and each station's sign: a board, its title and its line */
+export const createTextShowcaseGround = () => {
+  createMeshEntity(
+    {
+      geo: { type: 'BOX', params: { width: 80, height: 0.2, depth: 70 } },
+      mat: material('#4c5248'),
+      position: { x: 0, y: -0.1, z: -15 },
+      receiveShadow: true,
+    },
+    { appId: 'textShowcaseGround', debugData: { name: 'Text showcase: ground' } }
+  );
+  for (const station of TEXT_SHOWCASE_STATIONS) {
+    box(
+      `${station.id}Board`,
+      { x: 7.5, y: 1.6, z: 0.15 },
+      { x: station.x, y: 3.9, z: SIGN.z - 0.1 },
+      COLORS.dark
+    );
+    text({
+      id: `textShowcase_${station.id}_title`,
+      text: station.title,
+      size: SIGN.titleSize,
+      color: COLORS.title,
+      anchor: 'BASELINE_CENTER',
+      position: { x: station.x, y: SIGN.titleY, z: SIGN.z },
+    });
+    text({
+      id: `textShowcase_${station.id}_line`,
+      text: station.line,
+      size: SIGN.lineSize,
+      color: COLORS.line,
+      anchor: 'BASELINE_CENTER',
+      position: { x: station.x, y: SIGN.lineY, z: SIGN.z },
+    });
+  }
+};
+
+/** Sizing: at each distance a WORLD text (0.35 m) left of a SCREEN one (18 px), both turning
+ * about Y to the camera, on a post */
+export const createSizingStation = (x: number) => {
+  [0, -8, -20, -40].forEach((z, i) => {
+    box(`sizingPost${i}`, { x: 0.12, y: 1, z: 0.12 }, { x, y: 0.5, z }, COLORS.line);
+    const label = `${-z} m`;
+    text({
+      text: `WORLD ${label}`,
+      size: 0.35,
+      orientation: 'BILLBOARD_Y',
+      anchor: 'BOTTOM_RIGHT',
+      color: COLORS.accent,
+      position: { x: x - 0.15, y: 1.1, z },
+    });
+    text({
+      text: `SCREEN ${label}`,
+      size: 18,
+      sizing: 'SCREEN',
+      orientation: 'BILLBOARD',
+      anchor: 'BOTTOM_LEFT',
+      color: COLORS.cool,
+      position: { x: x + 0.15, y: 1.1, z },
+    });
+  });
+};
+
+/** Orientation: PLANE on a wall, on the ground and turned; BILLBOARD and BILLBOARD_Y above */
+export const createOrientationStation = (x: number) => {
+  box('orientationWall', { x: 4, y: 1.6, z: 0.2 }, { x: x - 2.5, y: 0.8, z: 0 }, '#6d655a');
+  text({
+    text: 'PLANE on a wall',
+    size: 0.32,
+    color: COLORS.title,
+    position: { x: x - 2.5, y: 0.9, z: 0.11 },
+  });
+  text({
+    text: 'PLANE on the ground',
+    size: 0.45,
+    color: COLORS.accent,
+    rotation: { x: -Math.PI / 2, y: 0, z: 0 },
+    position: { x: x - 2.5, y: 0.01, z: 2 },
+  });
+  text({
+    text: 'PLANE turned 40°',
+    size: 0.32,
+    color: COLORS.cool,
+    rotation: { x: 0, y: (-40 * Math.PI) / 180, z: 0 },
+    position: { x: x + 2.6, y: 0.9, z: 0.5 },
+  });
+  text({
+    text: 'BILLBOARD',
+    size: 0.4,
+    orientation: 'BILLBOARD',
+    color: COLORS.title,
+    position: { x: x + 0.2, y: 2.6, z: 0.5 },
+  });
+  text({
+    text: 'BILLBOARD_Y',
+    size: 0.4,
+    orientation: 'BILLBOARD_Y',
+    color: COLORS.accent,
+    position: { x: x + 0.2, y: 1.9, z: 0.5 },
+  });
+};
+
+const PARAGRAPH =
+  'Texts wrap at maxWidth on the last space, or after a hyphen: sharp-edged glyphs at any size.\n\nA blank line above.';
+const ANCHORS: TextAnchor[] = ['TOP_LEFT', 'MIDDLE_CENTER', 'BASELINE_LEFT', 'BOTTOM_RIGHT'];
+
+/** Wrapping and alignment: one paragraph wrapped at 3.2 m three ways, and four anchors over their
+ * markers */
+export const createLayoutStation = (x: number) => {
+  (['LEFT', 'CENTER', 'RIGHT'] as const).forEach((align, i) => {
+    const columnX = x + (i - 1) * 3.6;
+    text({
+      text: `${align}\n${PARAGRAPH}`,
+      size: 0.2,
+      maxWidth: 3.2,
+      align,
+      anchor: 'TOP_CENTER',
+      color: i === 1 ? COLORS.accent : COLORS.title,
+      position: { x: columnX, y: 2.7, z: 0 },
+    });
+  });
+  ANCHORS.forEach((anchor, i) => {
+    const anchorX = x - 4.5 + i * 3;
+    // The anchor point: a small marker the text's box is placed on
+    box(
+      `layoutAnchor${i}`,
+      { x: 0.08, y: 0.08, z: 0.08 },
+      { x: anchorX, y: 0.6, z: 0 },
+      COLORS.marker
+    );
+    text({
+      text: anchor,
+      font: TEXT_SHOWCASE_FONTS.MONO,
+      size: 0.22,
+      anchor,
+      color: COLORS.cool,
+      position: { x: anchorX, y: 0.6, z: 0 },
+    });
+  });
+};
+
+/**
+ * Attached: a cart sliding on x by the physics step clock with a nameplate attached to its entity
+ * (and bound to it), and a counter text entity circling it, rewritten every step.
+ * @returns the step system's work: moves both from the step index
+ */
+export const createAttachedStation = (x: number, world: ECSWorld) => {
+  const cartId = box('cart', { x: 1.2, y: 0.8, z: 0.8 }, { x, y: CART.y, z: 0 }, '#a04a3a');
+  const plate = text({
+    text: 'Cart (attached)',
+    size: 0.28,
+    orientation: 'BILLBOARD_Y',
+    anchor: 'BOTTOM_CENTER',
+    color: COLORS.title,
+  });
+  plate.attach({ to: 'ENTITY', entityId: cartId, world });
+  plate.setLocalTransform({ position: { x: 0, y: 0.55, z: 0 } });
+  bindTextToEntity(plate, cartId, world);
+
+  const counterId = createTextEntity(
+    {
+      text: '0',
+      font: TEXT_SHOWCASE_FONTS.DIGITS,
+      size: 0.5,
+      orientation: 'BILLBOARD',
+      color: COLORS.accent,
+      position: { x: x + ORBIT.radius, y: ORBIT.y, z: 0 },
+    },
+    { world, appId: 'textShowcaseCounter' }
+  );
+  const counter = getTextForEntity(counterId, world) as TextObject;
+
+  const cartPos = new THREE.Vector3();
+  const counterPos = new THREE.Vector3();
+  return (step: number) => {
+    const cartX = x + CART.run * Math.sin((step / CART.periodSteps) * Math.PI * 2);
+    cartPos.set(cartX, CART.y, 0);
+    world.setTransform(cartId, { pos: cartPos });
+    const angle = (step / ORBIT.periodSteps) * Math.PI * 2;
+    counterPos.set(cartX + ORBIT.radius * Math.cos(angle), ORBIT.y, ORBIT.radius * Math.sin(angle));
+    world.setTransform(counterId, { pos: counterPos });
+    counter.setText(String(step));
+  };
+};
+
+/**
+ * Sharpness: a 3 m Æ, 6 px SCREEN text, a long line lying on the ground (grazing from the
+ * camera) and a text swinging ±60° on the step clock.
+ * @returns the step system's work: turns the swinging text
+ */
+export const createSharpnessStation = (x: number) => {
+  text({
+    text: 'Æ',
+    size: 3,
+    color: COLORS.title,
+    anchor: 'BOTTOM_CENTER',
+    position: { x: x - 2.5, y: 0, z: -1 },
+  });
+  text({
+    text: 'SCREEN 6 px: the smallest readable',
+    size: 6,
+    sizing: 'SCREEN',
+    orientation: 'BILLBOARD',
+    color: COLORS.cool,
+    position: { x: x + 1.8, y: 2.6, z: 0 },
+  });
+  text({
+    text: 'A long line lying on the ground, read at a grazing angle from far away: no shimmer, no gaps.',
+    size: 0.5,
+    color: COLORS.accent,
+    anchor: 'MIDDLE_LEFT',
+    rotation: { x: -Math.PI / 2, y: 0, z: Math.PI / 2 },
+    position: { x: x + 1.5, y: 0.01, z: 4 },
+  });
+  const turning = text({
+    text: 'Swinging',
+    size: 0.6,
+    color: COLORS.title,
+    position: { x: x + 1.8, y: 1.4, z: 0 },
+  });
+  const rotation = { x: 0, y: 0, z: 0 };
+  return (step: number) => {
+    // A swing, not a full turn: a plane text's back draws nothing
+    rotation.y = TURN_SWING * Math.sin((step / TURN_PERIOD_STEPS) * Math.PI * 2);
+    turning.setLocalTransform({ rotation });
+  };
+};

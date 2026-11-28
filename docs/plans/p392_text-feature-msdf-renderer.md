@@ -238,6 +238,145 @@ As built (section 2, 2026-11-28):
 3. Check both backends (`yarn verify:scenes --only textShowcase` and `--webgl`): sharp edges
    from 4 px to filling the screen, at grazing angles, no shimmer in motion.
 
+As built (section 1, 2026-11-28; not yet seen on a GPU: section 3 checks it):
+
+- **Files:** `TextTable.ts`, `TextBatch.ts` (`TextBatch`, `TextBatchSlot`, `TextBatchMesh`),
+  `TextMaterial.ts` (`TextNodeMaterial`), `MtsdfNode.ts` (`sampleMtsdf`, `sampleMtsdfDistance`,
+  `getMtsdfScreenPxRange`, `median3`; `@internal`, p397 imports them by path), `TextVariants.ts`,
+  and `TextSystem.ts` (the per-frame system, not in the plan's list; `installTextSystems`, called by
+  `installTexts`). Each text holds its `batchSlot` (`@internal`).
+- **The table** is `TEXT_TABLE_WIDTH` (256) texels wide, 64 rows a texture line, and grows in
+  height by doubling (2¹⁶ rows in 1,024 lines, under every backend's 2D limit); the graph splits
+  a row index with a mask and a shift. Its four `textureLoad` nodes are re-pointed at a grown
+  texture (merging's fades' way). **Not D4's `addUpdateRange`:** three r187's `WebGPURenderer`
+  ignores a texture's `updateRanges` on both backends (WebGPU's `updateTexture` and the WebGL2
+  fallback write the whole image), so a frame with any changed row uploads the whole table once
+  (64 bytes a row in use or reserved). `writeRow` compares the 16 floats first and writes, and
+  marks the table, only on a difference. Phase 5 measures it; a storage buffer on WebGPU is the
+  way out if 10,000 moving texts cost too much.
+- **The glyphs** are three `InstancedBufferAttribute`s (`textPlane` vec4, `textAtlas` vec4,
+  `textRow` float), not one interleaved buffer: three tracks versions per attribute, so attributes
+  sharing a buffer upload it twice (lines' `LineBackendFat` note). Each uploads one range a frame,
+  the span written; a range the renderer hasn't uploaded yet (a frame the max FPS limiter skipped)
+  is widened, not replaced. A text's range is `getGlyphCapacity(count)` (a quarter more, in fours:
+  a counter grows in place), the room past its glyphs zero-size quads; a text outgrowing it moves
+  to the end, and the holes are compacted **in the same frame** (not D4's next dirty frame: the
+  removal is that frame's change), one upload of the moved span. A batch's mesh is hidden while it
+  has no glyph instances (WebGPU warns on a 0-instance draw).
+- **The graph:** an unlit `MeshBasicNodeMaterial` subclass; the batch's mesh sits untransformed
+  at the root scene's origin, so `positionNode` is the world position. A quad's axes: `PLANE` the
+  row matrix' columns 0 and 1, `BILLBOARD` the camera's right and up × the columns' lengths,
+  `BILLBOARD_Y` the camera's right on the ground plane (world X when the camera is rolled onto its
+  side) and world up. `SCREEN` scales by `clip.w × 2 ÷ (P[1][1] × the viewport's CSS height)` at
+  the text's origin (an orthographic camera's w is 1); **no `minScale` / `maxScale`**, which no
+  option names (p394's labels can add them). A row with opacity 0 collapses its quads (how
+  `visible: false` draws nothing). The colour is a flat varying, the atlas UV a varying (v from
+  the top: the quad's bottom at the tile's `v + height`). `PLANE` is `FrontSide` (a sign's back
+  shows nothing), the billboards `DoubleSide`. Fog and tone mapping are the basic material's
+  defaults.
+- **The blend:** `BLEND` is premultiplied (three's `premultipliedAlpha`), `transparent`, no depth
+  write; `ALPHA_TO_COVERAGE` writes depth and multiplies the alpha by the coverage with MSAA, and
+  without samples cuts at 0.5 with an opaque alpha (decided per pipeline from
+  `currentSamples`, as `LineNodeMaterial`). **`AUTO` resolves to `BLEND`** (section 2 found
+  alpha to coverage drawing a dark, dithered rim over the sky on WebGPU with MSAA: see section 2's
+  As built), so `AUTO` doesn't depend on opacity and `setOpacity` stays a row write.
+- **Variants:** two orientation bits, `SCREEN`, `BLEND` (`TextVariants.ts`, p393 adds its bits).
+  A batch is (font's `FontData`, variant, depth test, render order); its material is its own
+  (the table differs per batch), and three's pipeline cache shares a variant's compiled program
+  between batches: "a graph per key per atlas" is the batch map, not a separate cache.
+- **The system** (`updateTexts`): drain the queue (a disposed text leaves its batch; a batch key
+  change moves it, with a relayout and a row write; `TEXT_DIRTY_LAYOUT` lays it out into the one
+  shared `TextLayoutBuffer` and `writeGlyphs` copies it; `TEXT_DIRTY_ROW` recomposes its local
+  matrix and writes its row), then every follower's row, then each batch's compaction and flush,
+  and a batch empty since an earlier frame and still empty a frame later is disposed (its mesh out
+  of the root scene, its geometry, material and table freed; the font's atlas is the font's). It
+  runs in `APP_RENDER_SYNC` at a new kernel order, `APP_RENDER_SYNC_ORDER.TEXT_SYNC` (-0.6: after
+  `POSE_CONSUMERS`, so a text on a rig's camera follows it, before `SHADOW_FIT`), and in `MAIN`
+  while the app loop is paused (`APP_RENDER_SYNC` doesn't run then; a text changed while paused
+  still draws). Both are a core plugin's, so every world runs them: the queue drains on the first,
+  a follower's row is written only when it changed.
+- **Followers** (an `ENTITY` or `OBJECT3D` attachment, a text entity's included): their rows are
+  composed every frame from the target's `updateWorldMatrix(true, false)` (this frame's final
+  pose: the render updates world matrices only later) × the text's local matrix. **What a gone
+  target does (Phase 1's open question):** an attached, unbound text whose entity was deleted is
+  hidden (its row's opacity 0) and warned once per attachment in the debug env, naming
+  `bindTextToEntity`; it shows again when attached elsewhere. A text entity is hidden with its
+  Object3D (`visible`, so `DISABLED`); an attached text isn't (a culled mesh would hide its label).
+- **The renderer is a lazy chunk** (with the user, after `yarn sbp` failed the budgets: the
+  renderer in the first download put `_engine/features/text` at 6.8 kB, the initial at 425.5
+  against 423): `TextSystem.ts` and what it imports (the batch, the table, the graph, the layout:
+  `TextObjectLayout.ts`' `layoutTextObject`, which took the handle's `updateLayout` and the
+  missing-glyph warning, so `createText` alone doesn't ship the layout) load behind an `import()`
+  (`TextRendererLoad.ts`, the first download's part: the two systems, `loadTextRendererAsync`).
+  The first queued text starts the load (drawn a frame or two later: its queue waits); the texts'
+  `assetsLoaded` scene hook awaits it for a scene that lists `fonts` (its texts draw on their first
+  frame; a failure is logged and the load goes on); `preloadTextRendererAsync()` (public, on
+  `aekasha/text`) is for code that makes texts outside such a scene. A failed download is logged
+  once and the queue is dropped from then on. Measured (`yarn sbp`): 2.3 kB in the first
+  download (7 modules), `TextSystem.js` 6.1 kB lazy, the initial 421.8 kB, every budget within.
+- **The `perf-auditor` check** (2026-11-28): no per-frame allocation and no upload without a
+  change, in the three steady states (nothing changed, a `setText` a frame, an attached text
+  moving). Fixed: a follower whose row the queue wrote was written again in the same pass
+  (`TextBatchSlot.writtenPass`). For Phase 5 to measure, then decide: (1) every follower pays
+  `getTarget` and `updateWorldMatrix(true, false)` up its parent chain each frame, moved or not
+  (a cached target and a skip on an unchanged `matrixWorld` would cut it); (2) one moving
+  follower re-uploads its batch's whole table each frame (r187), static rows included: a
+  `DYNAMIC` key bit keeping followers in a batch of their own would keep the static table clean;
+  (3) with several worlds `updateTexts` runs once per world (the drain is free the second time;
+  the follower pass and the flushes aren't); (4) `setColor` and `setLocalTransform` with equal
+  values still queue the text (no upload: `writeRow` compares).
+- **Left for later:** the per-text bounding sphere in the table (Phase 5's culling decision); a
+  persistent text's atlas kept past its scene (D6's `retainedTextures`, Phase 4: until then a
+  persistent text in a scene-owned font loses its atlas at the scene switch).
+- **Tests:** `TextBatch.test.ts` (16: the capacity rule, a range and its empty room, the upload
+  ranges and a pending one widened, a move to the end and the compaction, a removal and the row
+  reused, an empty text, the buffers' growth, dispose, the material's blend state per variant;
+  the table's rows, compare and upload, growth and its re-pointed nodes, its maximum; the
+  variants), `TextSystem.test.ts` (10: a text's batch, glyphs and row; the batch keys; `setText`
+  and `setColor` each writing only their part; a batch move and the empty batch's disposal;
+  dispose and the compaction; a hidden text; a follower through a parent, written only on a
+  move; a text entity moving and hiding; a gone entity; the systems' stages; the lazy load, the
+  first test).
+
+As built (section 2, 2026-11-28):
+
+- **The scene** (`src/app/scenes/textShowcase/`): `textShowcase.scene.json` (its `fonts`: the
+  toolkit's `plexSans`, `plexMono`, `digitsDisplay`; a camera; `textShowcaseSky`, `DAY_NIGHT`
+  standing still at 11:00), `textShowcase.ts` (the scene file), `textShowcaseStations.ts` (the
+  stations, their poses and the step work), `_dbg__textShowcase.ts` (the tab). Five stations
+  along x on an 80 × 70 m ground, each signposted by a board with a title and a line, both texts:
+  **Sizing** (a `WORLD` 0.35 m `BILLBOARD_Y` text beside a `SCREEN` 18 px `BILLBOARD` one at 0,
+  8, 20 and 40 m), **Orientation** (`PLANE` on a wall, on the ground, turned 40°, `BILLBOARD`,
+  `BILLBOARD_Y`), **Wrapping and alignment** (one paragraph at `maxWidth` 3.2 m, `LEFT`,
+  `CENTER`, `RIGHT`, a hyphen break and a blank line; `TOP_LEFT`, `MIDDLE_CENTER`,
+  `BASELINE_LEFT`, `BOTTOM_RIGHT` over a marker at their point), **Attached** (a cart sliding on x
+  with a nameplate attached to its entity and bound to it; a `digitsDisplay` counter, a text
+  entity circling the cart, `setText` every step), **Sharpness** (a 3 m Æ, 6 px `SCREEN` text, a
+  26 m line lying on the ground away from the camera, a text swinging ±60°: a full turn hid it
+  half the time, a `PLANE` text's back drawing nothing). Every text is made in code: **the JSON
+  text is Phase 3's** (`texts` doesn't exist before its schema), a station of its own then.
+- **Determinism:** what moves moves from `getPhysicsSubStepIndex()` in an `APP_PHYSICS_STEP`
+  system (removed at the scene exit; one exit function, `registerOnSceneExit` keeping one per
+  scene), so the scene runner's frozen snapshot is the same on every run.
+- **The camera path** (the tab, `easel` icon: there's no text icon): a flight to each station,
+  the overview, and a tour flying station to station with a 3 s hold until stopped.
+  `?textShowcaseStation=<id>` starts the camera at a station, for a close look and for the scene
+  runner: `scenes.config.ts` runs `textShowcase@overview` and a variant per station, and its
+  `debugger` configuration shoots the tab.
+- **Seen on WebGPU and WebGL2** (macOS, Chrome, the skill's driver, every station): every
+  variant draws, `SCREEN` keeps its pixel size at 40 m while `WORLD` shrinks, the anchors sit on
+  their markers, the counter and the nameplate follow the cart, no console error. Found and
+  fixed: `plexMono` is ASCII only, so the signs' `·` drew its fallback `?` (the missing-glyph
+  warning named it): the sign lines are `plexSans`.
+- **`AUTO` is `BLEND`, not alpha to coverage.** The app's renderer has MSAA (`src/index.ts`'s
+  `antialias: true`), so section 1's `AUTO` picked alpha to coverage, and `BILLBOARD` over the
+  bright sky showed a dark, dithered rim where `BLEND` is clean (A/B on the same text). The
+  coverage is the fragment's alpha too, which the colour attachment keeps and three r187's output
+  darkens; three can't mask the alpha out of the colour write. `resolveTextBlend('AUTO')` is
+  `BLEND`, an explicit `ALPHA_TO_COVERAGE` stays (its trap in `resolveTextBlend`'s JSDoc), and
+  p393 decides `AUTO` again with its effects. Its consequence: every text sorts as a transparent
+  object (a batch at the origin, by `renderOrder`), the price D5 wanted to avoid.
+
 ### Phase 3: The scene JSON and the edit window
 
 1. `TextEntitySchema`, the gather's `texts`, the spawn in the scene load, `__saveData`.
@@ -254,7 +393,9 @@ As built (section 2, 2026-11-28):
 
 On `textShowcase`'s measurement station: 100, 1,000 and 10,000 world texts of 12 glyphs (one
 batch), GPU ms and draw calls on WebGPU and WebGL2, the CPU ms of `setText` on 100 texts a frame.
-Record the table here and in the handbook; decide D4's culling pass.
+Record the table here and in the handbook; decide D4's culling pass. Also: 1,000 attached texts
+static and moving (the CPU ms of the follower pass, and the whole-table upload with one of them
+moving: Phase 2's audit items (1) and (2)), and decide the `DYNAMIC` batch bit.
 
 ### Phase 6: The Hub and the docs
 

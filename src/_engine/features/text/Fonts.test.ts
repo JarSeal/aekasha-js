@@ -401,17 +401,26 @@ describe('the scene hooks', () => {
 });
 
 describe('text()', () => {
-  test('is the feature `text`; its install adds the fonts’ and the texts’ scene hooks', () => {
+  test('is the feature `text`; its install adds the fonts’ and the texts’ scene hooks and systems', () => {
     const feature = text();
     expect(feature.id).toBe('text');
     const addSceneHooks = vi.fn(() => () => {});
     const registerComponentHooks = vi.fn();
-    void feature.install({ addSceneHooks, registerComponentHooks } as unknown as FeatureContext);
+    const registerCorePlugin = vi.fn();
+    void feature.install({
+      addSceneHooks,
+      registerComponentHooks,
+      registerCorePlugin,
+    } as unknown as FeatureContext);
+    expect(registerCorePlugin).toHaveBeenCalledOnce();
     expect(addSceneHooks).toHaveBeenCalledWith({
       worldCleared: expect.any(Function),
       assetsLoaded: expect.any(Function),
     });
-    expect(addSceneHooks).toHaveBeenCalledWith({ exit: expect.any(Function) });
+    expect(addSceneHooks).toHaveBeenCalledWith({
+      exit: expect.any(Function),
+      assetsLoaded: expect.any(Function),
+    });
     expect(registerComponentHooks).toHaveBeenCalledWith('CORE_TEXT', {
       onDeleteEntity: expect.any(Function),
       onRemoveComponent: expect.any(Function),

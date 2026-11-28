@@ -1,0 +1,19 @@
+{
+  "$schema": "../../../../.schemas/camera.schema.json",
+  "camProps": {
+    "type": "PERSPECTIVE",
+    "fov": 50,
+    "near": 0.1,
+    "far": 400,
+    "position": { "x": 0, "y": 9, "z": 34 },
+    "lookAtPoint": { "x": 0, "y": 1.5, "z": -4 },
+    "active": true
+  },
+  "entityOpts": {
+    "appId": "textShowcaseCamera",
+    "debugData": {
+      "name": "Text showcase camera",
+      "description": "South of the stations and above them, looking north over the row: every station's sign in view. The showcase tab flies it to each station."
+    }
+  }
+}

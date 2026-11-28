@@ -1,0 +1,330 @@
+import { beforeAll, beforeEach, describe, expect, test, vi } from 'vitest';
+import * as THREE from 'three/webgpu';
+
+const m = vi.hoisted(() => ({
+  fonts: new Map<string, unknown>(),
+  lerror: vi.fn(),
+  lwarn: vi.fn(),
+}));
+vi.mock(import('../../kernel/config/Config'), async (importOriginal) => {
+  const original = await importOriginal();
+  return Object.defineProperties({ ...original }, { IS_DEBUG_ENV: { get: () => true } });
+});
+vi.mock(import('../../utils/Logger'), async (importOriginal) => ({
+  ...(await importOriginal()),
+  lerror: m.lerror,
+  lwarn: m.lwarn,
+}));
+vi.mock(import('./Fonts'), async (importOriginal) => ({
+  ...(await importOriginal()),
+  getFont: (id: string) => m.fonts.get(id) as FontData | undefined,
+}));
+
+import { ECSWorld, type WorldPlugin } from '../../kernel/ecs/ECS';
+import { ComponentType } from '../../kernel/ecs/ECSCoreComponents';
+import type { FeatureContext } from '../../kernel/init/Features';
+import { APP_RENDER_SYNC_ORDER, ECSSystemStage } from '../../kernel/loop/SystemStages';
+import { createRootScene, getRootScene } from '../../kernel/scene/Scene';
+import type { SceneHooks } from '../../kernel/scene/SceneHooks';
+import type { FontData } from './Fonts';
+import { TEXT_PLANE_ATTRIBUTE } from './TextMaterial';
+import type { TextObject } from './TextObject';
+import { getTextUpdateQueue } from './TextRegistry';
+import { getLoadedTextRenderer, loadTextRendererAsync } from './TextRendererLoad';
+import { getTextBatches, updateTexts } from './TextSystem';
+import { TEXT_TABLE_ROW_FLOATS } from './TextTable';
+import { getTextVariant } from './TextVariants';
+import { createText, createTextEntity, getTextForEntity, installTexts } from './Texts';
+
+/** A space and two inked glyphs, `?` (the fallback) and `A`, each 0.5 em wide */
+const createFont = (id: string): FontData => ({
+  id,
+  type: 'MTSDF',
+  atlas: new THREE.Texture(),
+  atlasWidth: 64,
+  atlasHeight: 64,
+  size: 48,
+  pxRange: 8,
+  metrics: {
+    ascender: 0.8,
+    descender: -0.2,
+    lineHeight: 1.25,
+    underlineY: -0.1,
+    underlineThickness: 0.05,
+  },
+  glyphCount: 3,
+  codePoints: new Uint32Array([0x20, 0x3f, 0x41]),
+  advances: new Float32Array([0.25, 0.5, 0.5]),
+  planeRects: new Float32Array([0, 0, 0, 0, 0, -0.1, 0.5, 1, 0, -0.1, 0.5, 1]),
+  atlasRects: new Float32Array([0, 0, 0, 0, 0, 0, 0.5, 0.5, 0.5, 0, 0.5, 0.5]),
+  glyphIndices: new Map([
+    [0x20, 0],
+    [0x3f, 1],
+    [0x41, 2],
+  ]),
+  fallbackIndex: 1,
+  kerning: new Map(),
+});
+
+const sans = createFont('sans');
+const mono = createFont('mono');
+const sceneHooks: SceneHooks[] = [];
+const plugins: WorldPlugin[] = [];
+let frame = 0;
+
+/** One frame of the texts' system */
+const step = () => updateTexts(++frame);
+
+/** The text's row in its batch's table: 3 matrix rows, then colour and opacity */
+const rowOf = (text: TextObject) => {
+  const slot = text.batchSlot!;
+  const o = slot.row * TEXT_TABLE_ROW_FLOATS;
+  return Array.from(slot.batch.table.data.subarray(o, o + TEXT_TABLE_ROW_FLOATS));
+};
+const translationOf = (text: TextObject) => {
+  const row = rowOf(text);
+  return [row[3], row[7], row[11]];
+};
+const opacityOf = (text: TextObject) => rowOf(text)[15];
+
+describe('the texts’ system', () => {
+  beforeAll(() => {
+    createRootScene();
+    installTexts({
+      addSceneHooks: (hooks: SceneHooks) => {
+        sceneHooks.push(hooks);
+        return () => {};
+      },
+      registerComponentHooks: (type, hooks) => ECSWorld.registerComponentHooks(type, hooks),
+      registerCorePlugin: (plugin: WorldPlugin) => plugins.push(plugin),
+    } as Partial<FeatureContext> as FeatureContext);
+  });
+
+  beforeEach(() => {
+    m.fonts.clear();
+    m.fonts.set('sans', sans);
+    m.fonts.set('mono', mono);
+    m.lwarn.mockClear();
+    m.lerror.mockClear();
+    // The previous test's texts go, and their batches after a whole empty frame
+    sceneHooks[0].exit?.('previous');
+    step();
+    step();
+    step();
+  });
+
+  // First: the renderer's module isn't loaded yet
+  test('the systems load the renderer with the first queued text, then run it', async () => {
+    const addSystem = vi.fn();
+    for (const plugin of plugins) plugin({ addSystem } as unknown as ECSWorld);
+    const sync = addSystem.mock.calls.find(
+      (call) => call[1] === 'textSyncSystem'
+    )![2] as () => void;
+    sync();
+    expect(getLoadedTextRenderer()).toBeNull();
+    const text = createText({ font: 'sans', text: 'A' });
+    sync();
+    expect(text.batchSlot).toBeNull();
+    await loadTextRendererAsync();
+    expect(getLoadedTextRenderer()?.updateTexts).toBe(updateTexts);
+    sync();
+    expect(text.batchSlot?.batch.glyphEnd).toBe(4);
+    // A scene listing fonts awaits it (loaded here already); one without doesn't
+    await expect(sceneHooks[0].assetsLoaded?.({ fonts: [{ id: 'sans' }] } as never)).resolves.toBe(
+      undefined
+    );
+  });
+
+  test('a text is drawn by its font’s batch in the root scene: its glyphs, its row', () => {
+    const text = createText({
+      font: 'sans',
+      text: 'AA',
+      position: { x: 1, y: 2, z: 3 },
+      color: '#ff0000',
+    });
+    expect(getTextBatches()).toHaveLength(0);
+    step();
+    expect(getTextUpdateQueue()).toHaveLength(0);
+    expect(text.dirtyFlags).toBe(0);
+    const [batch] = getTextBatches();
+    expect(batch.mesh.parent).toBe(getRootScene());
+    expect([batch.font, batch.textCount, batch.glyphEnd]).toEqual([sans, 1, 4]);
+    expect(batch.mesh.geometry.instanceCount).toBe(4);
+    expect(batch.mesh.visible).toBe(true);
+    expect(text.batchSlot?.count).toBe(2);
+    // The quads: the layout's, the first 0.5 em wide from the box's left (centred: -0.5)
+    const planes = batch.mesh.geometry.getAttribute(TEXT_PLANE_ATTRIBUTE).array;
+    expect(planes[0]).toBeCloseTo(-0.5);
+    expect(planes[4]).toBeCloseTo(0);
+    expect(translationOf(text)).toEqual([1, 2, 3]);
+    expect(rowOf(text).slice(12)).toEqual([1, 0, 0, 1]);
+  });
+
+  test('one key shares a batch; another font, orientation, sizing, depth test or render order is another', () => {
+    const texts = [
+      createText({ font: 'sans', text: 'A' }),
+      createText({ font: 'sans', text: 'AA' }),
+      createText({ font: 'mono', text: 'A' }),
+      createText({ font: 'sans', text: 'A', orientation: 'BILLBOARD' }),
+      createText({ font: 'sans', text: 'A', sizing: 'SCREEN' }),
+      createText({ font: 'sans', text: 'A', depthTest: false }),
+      createText({ font: 'sans', text: 'A', renderOrder: 5 }),
+    ];
+    step();
+    expect(getTextBatches()).toHaveLength(6);
+    expect(texts[0].batchSlot?.batch).toBe(texts[1].batchSlot?.batch);
+    // AUTO blends
+    expect(texts[0].batchSlot?.batch.variant).toBe(getTextVariant('PLANE', 'WORLD', 'BLEND'));
+    expect(texts[6].batchSlot?.batch.mesh.renderOrder).toBe(5);
+    expect(texts[5].batchSlot?.batch.mesh.material.depthTest).toBe(false);
+  });
+
+  test('setText lays out its glyphs only; setColor and a move write its row only', () => {
+    const text = createText({ font: 'sans', text: 'A' });
+    step();
+    const batch = text.batchSlot!.batch;
+    const writeGlyphs = vi.spyOn(batch, 'writeGlyphs');
+    const writeRow = vi.spyOn(batch.table, 'writeRow');
+    text.setText('AAA');
+    step();
+    expect([writeGlyphs.mock.calls.length, writeRow.mock.calls.length]).toEqual([1, 0]);
+    expect(text.batchSlot?.count).toBe(3);
+    text.setColor('#0000ff');
+    text.setLocalTransform({ position: { x: 0, y: 4, z: 0 } });
+    step();
+    expect([writeGlyphs.mock.calls.length, writeRow.mock.calls.length]).toEqual([1, 1]);
+    expect(translationOf(text)).toEqual([0, 4, 0]);
+    expect(rowOf(text).slice(12, 15)).toEqual([0, 0, 1]);
+    // Nothing changed: no work
+    step();
+    expect([writeGlyphs.mock.calls.length, writeRow.mock.calls.length]).toEqual([1, 1]);
+  });
+
+  test('a batch move: the text drawn by the new batch, the old one disposed after an empty frame', () => {
+    const text = createText({ font: 'sans', text: 'A' });
+    step();
+    const first = text.batchSlot!.batch;
+    text.setOrientation('BILLBOARD');
+    step();
+    const second = text.batchSlot!.batch;
+    expect(second).not.toBe(first);
+    expect([first.textCount, second.textCount, second.glyphEnd]).toEqual([0, 1, 4]);
+    expect(getTextBatches()).toHaveLength(2);
+    step();
+    expect(getTextBatches()).toContain(first);
+    step();
+    expect(getTextBatches()).toEqual([second]);
+    expect(first.mesh.parent).toBeNull();
+    // Back: a new batch of that key
+    text.setOrientation('PLANE');
+    step();
+    expect(text.batchSlot?.batch).not.toBe(first);
+  });
+
+  test('dispose frees the text’s glyphs: the others move down', () => {
+    const a = createText({ font: 'sans', text: 'AAA' });
+    const b = createText({ font: 'sans', text: 'A' });
+    step();
+    const batch = b.batchSlot!.batch;
+    expect([b.batchSlot?.start, batch.glyphEnd]).toEqual([4, 8]);
+    a.dispose();
+    step();
+    expect(a.batchSlot).toBeNull();
+    expect([b.batchSlot?.start, batch.glyphEnd, batch.textCount]).toEqual([0, 4, 1]);
+  });
+
+  test('a hidden text’s row has opacity 0 (its quads collapse)', () => {
+    const text = createText({ font: 'sans', text: 'A', opacity: 0.5 });
+    step();
+    expect(opacityOf(text)).toBe(0.5);
+    text.setVisible(false);
+    step();
+    expect(opacityOf(text)).toBe(0);
+  });
+
+  test('an attached text’s row follows its Object3D’s pose this frame, written only when it moved', () => {
+    const parent = new THREE.Object3D();
+    parent.position.set(10, 0, 0);
+    const target = new THREE.Object3D();
+    target.position.set(5, 0, 0);
+    parent.add(target);
+    const text = createText({ font: 'sans', text: 'A', position: { x: 0, y: 1, z: 0 } });
+    text.attach({ to: 'OBJECT3D', object3D: target });
+    step();
+    expect(translationOf(text)).toEqual([15, 1, 0]);
+    // No render ran: the system updates the world matrix itself
+    target.position.x = 6;
+    step();
+    expect(translationOf(text)).toEqual([16, 1, 0]);
+    const table = text.batchSlot!.batch.table;
+    const version = table.texture.version;
+    step();
+    expect(table.texture.version).toBe(version);
+    // Back to world space: no longer following
+    text.attach({ to: 'WORLD' });
+    step();
+    target.position.x = 100;
+    step();
+    expect(translationOf(text)).toEqual([0, 1, 0]);
+  });
+
+  test('a text entity follows its entity and hides with its Object3D', () => {
+    const world = new ECSWorld({ id: 'textSystemEntities' });
+    const entityId = createTextEntity(
+      { font: 'sans', text: 'A', position: { x: 0, y: 2, z: 0 } },
+      { world }
+    );
+    const text = getTextForEntity(entityId, world)!;
+    step();
+    expect(translationOf(text)).toEqual([0, 2, 0]);
+    const object = world.getComponent(entityId, ComponentType.OBJECT3D)!.value;
+    object.position.set(3, 2, 1);
+    object.visible = false;
+    step();
+    expect(translationOf(text)).toEqual([3, 2, 1]);
+    expect(opacityOf(text)).toBe(0);
+    world.deleteEntity(entityId);
+    step();
+    expect(text.isDisposed).toBe(true);
+    expect(text.batchSlot).toBeNull();
+  });
+
+  test('a text attached to an entity that’s gone is hidden, warned once', () => {
+    const world = new ECSWorld({ id: 'textSystemGone' });
+    const entityId = world.createEntity();
+    world.addComponent(entityId, ComponentType.OBJECT3D, {
+      value: new THREE.Object3D(),
+      _lastVersion: -1,
+    });
+    const text = createText({ font: 'sans', text: 'A' });
+    text.attach({ to: 'ENTITY', entityId, world });
+    step();
+    expect(opacityOf(text)).toBe(1);
+    world.deleteEntity(entityId);
+    step();
+    step();
+    expect(opacityOf(text)).toBe(0);
+    expect(m.lwarn).toHaveBeenCalledOnce();
+    expect(m.lwarn.mock.calls[0][0]).toMatch(/attached to an entity that's gone/);
+    text.setColor('#00ff00');
+    step();
+    expect(m.lwarn).toHaveBeenCalledOnce();
+  });
+
+  test('its systems: APP_RENDER_SYNC after the poses, MAIN while the app loop is paused', () => {
+    const addSystem = vi.fn();
+    for (const plugin of plugins) plugin({ addSystem } as unknown as ECSWorld);
+    expect(addSystem).toHaveBeenCalledWith(
+      ECSSystemStage.APP_RENDER_SYNC,
+      'textSyncSystem',
+      expect.any(Function),
+      APP_RENDER_SYNC_ORDER.TEXT_SYNC
+    );
+    expect(addSystem).toHaveBeenCalledWith(
+      ECSSystemStage.MAIN,
+      'textPausedSyncSystem',
+      expect.any(Function)
+    );
+    expect(APP_RENDER_SYNC_ORDER.TEXT_SYNC).toBeLessThan(APP_RENDER_SYNC_ORDER.POSE_CONSUMERS);
+  });
+});

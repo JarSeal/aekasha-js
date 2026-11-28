@@ -495,6 +495,22 @@ export const SCENE_VERIFY_CONFIG: Record<string, SceneVerifyConfig> = {
     // The scene's tab: its fog switch, day and dense valley fog
     debugger: { tabs: ['fogShowcase'] },
   },
+  // p392 Phase 2: the text feature's verification scene, a run from the overview and one per
+  // station (the scene's `textShowcaseStation` parameter starts the camera there). What moves
+  // (the cart, the counter, the swinging text) moves by the physics step index and the sky stands
+  // still, so each frozen snapshot is the same on every run
+  textShowcase: {
+    variants: [
+      { id: 'overview', params: {}, reason: 'Every station from the scene camera' },
+      ...['sizing', 'orientation', 'layout', 'attached', 'sharpness'].map((station) => ({
+        id: station,
+        params: { textShowcaseStation: station },
+        reason: `The ${station} station up close: its texts' edges`,
+      })),
+    ],
+    // The scene's tab: its stations and camera path
+    debugger: { tabs: ['textShowcase'] },
+  },
   terrainShowcase: {
     // 3 s: the player character (dropped 2 m onto the coast's beach at the load) lands and
     // settles before the freeze. The blocks' heightfields, the boulders' hulls (the alpine's

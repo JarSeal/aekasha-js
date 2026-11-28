@@ -32,6 +32,7 @@ import type { SceneHooks } from '../../kernel/scene/SceneHooks';
 import type { FontData } from './Fonts';
 import { TextLayoutBuffer } from './TextLayout';
 import { TEXT_DIRTY_BATCH, TEXT_DIRTY_LAYOUT, TEXT_DIRTY_ROW, type TextObject } from './TextObject';
+import { layoutTextObject } from './TextObjectLayout';
 import { clearTextUpdateQueue, getTextUpdateQueue } from './TextRegistry';
 import {
   bindTextToEntity,
@@ -103,6 +104,7 @@ describe('texts', () => {
         return () => {};
       },
       registerComponentHooks: (type, hooks) => ECSWorld.registerComponentHooks(type, hooks),
+      registerCorePlugin: () => {},
     } as Partial<FeatureContext> as FeatureContext);
   });
 
@@ -245,34 +247,34 @@ describe('texts', () => {
     expect(text.font).toBe(sans);
   });
 
-  test('updateLayout lays the text out, keeps its counts and box, clears the layout bit', () => {
+  test('layoutTextObject lays the text out, keeps its counts and box, clears the layout bit', () => {
     const text = createText({ font: 'sans', text: 'AA\nA', anchor: 'TOP_LEFT', align: 'LEFT' });
     const out = new TextLayoutBuffer();
-    expect(text.updateLayout(out)).toBe(3);
+    expect(layoutTextObject(text, out)).toBe(3);
     expect([text.glyphCount, text.lineCount]).toEqual([3, 2]);
     expect(text.bounds.min.toArray()).toEqual([0, -(1 + 1.25), 0]);
     expect(text.bounds.max.toArray()).toEqual([1, 0, 0]);
     expect(text.dirtyFlags).toBe(TEXT_DIRTY_ROW | TEXT_DIRTY_BATCH);
     // The text's own line height over the font's
     text.setLineHeight(2);
-    text.updateLayout(out);
+    layoutTextObject(text, out);
     expect(text.bounds.min.y).toBeCloseTo(-3, 6);
   });
 
   test('a missing character warns once per character and font, in the debug env only', () => {
     const out = new TextLayoutBuffer();
     const text = createText({ font: 'sans', text: 'ÆÆ' });
-    text.updateLayout(out);
-    text.updateLayout(out);
+    layoutTextObject(text, out);
+    layoutTextObject(text, out);
     expect(m.lwarn).toHaveBeenCalledTimes(1);
     expect(m.lwarn.mock.calls[0][0]).toMatch(/"sans" has no "Æ" \(U\+00C6\).*--only sans/);
     text.setFont('mono');
-    text.updateLayout(out);
+    layoutTextObject(text, out);
     expect(m.lwarn).toHaveBeenCalledTimes(2);
 
     m.isDebug = false;
     text.setText('Ø');
-    text.updateLayout(out);
+    layoutTextObject(text, out);
     expect(m.lwarn).toHaveBeenCalledTimes(2);
   });
 

@@ -1,0 +1,101 @@
+import {
+  cameraLookAtPoint,
+  ECSSystemStage,
+  getECSWorld,
+  getEntityIdByAppId,
+  getLoaderStatusUpdater,
+  IS_DEBUG_ENV,
+  registerOnSceneExit,
+} from 'aekasha';
+import { getPhysicsSubStepIndex } from 'aekasha/physics';
+import {
+  createAttachedStation,
+  createLayoutStation,
+  createOrientationStation,
+  createSharpnessStation,
+  createSizingStation,
+  createTextShowcaseGround,
+  getTextShowcaseStationPose,
+  TEXT_SHOWCASE_STATIONS,
+} from './textShowcaseStations';
+
+/**
+ * The text feature's verification scene (the text epic p390's showcase; p392 Phase 2 starts it,
+ * each text plan adds its stations): signposted stations along x on a ground plane, every sign a
+ * text itself (`textShowcaseStations.ts`).
+ *
+ * - **Sizing:** a `WORLD` text in metres beside a `SCREEN` one in CSS pixels at 0, 8, 20 and 40 m.
+ * - **Orientation:** `PLANE` on a wall, on the ground and turned, `BILLBOARD`, `BILLBOARD_Y`.
+ * - **Wrapping and alignment:** one paragraph at `maxWidth` 3.2 m, `LEFT`, `CENTER` and `RIGHT`
+ *   (a hyphen break and a blank line), and four anchors over a marker at their point.
+ * - **Attached:** a cart moved on the physics step clock with a nameplate attached to its entity
+ *   (bound to it), and a counter in `digitsDisplay`, a text entity circling it, rewritten each step.
+ * - **Sharpness:** a 3 m Æ, 6 px `SCREEN` text, a long line lying on the ground (grazing angles),
+ *   and a text swinging ±60° on the step clock.
+ *
+ * What moves moves by the step index (an `APP_PHYSICS_STEP` system), so the scene runner's frozen
+ * snapshot is the same on every run; the sky stands still at 11:00. The fonts are the toolkit's,
+ * listed in the scene JSON, so they and the text renderer load before this code runs.
+ *
+ * The debug env adds the scene's tab (`_dbg__textShowcase.ts`): a flight to each station and a
+ * tour of them all.
+ */
+
+export const TEXT_SHOWCASE_SCENE_ID = 'textShowcase';
+/** The scene camera's app id (`textShowcaseCamera.camera.json`) */
+export const TEXT_SHOWCASE_CAMERA_APP_ID = 'textShowcaseCamera';
+const STEP_SYSTEM_ID = 'textShowcaseStep';
+
+const getStationX = (id: string) =>
+  TEXT_SHOWCASE_STATIONS.find((station) => station.id === id)?.x ?? 0;
+
+/**
+ * `?textShowcaseStation=<id>` starts the camera at that station (the scene runner's variants,
+ * `devTools/verify/scenes.config.ts`, and a close look); an unknown id is ignored
+ */
+const placeCameraFromUrl = () => {
+  const wanted = new URLSearchParams(window.location.search).get('textShowcaseStation');
+  const station = TEXT_SHOWCASE_STATIONS.find((candidate) => candidate.id === wanted);
+  const world = getECSWorld();
+  const cameraId = getEntityIdByAppId(TEXT_SHOWCASE_CAMERA_APP_ID, world);
+  if (!station || cameraId === undefined) return;
+  const { pos, look } = getTextShowcaseStationPose(station.x);
+  world.setTransform(cameraId, { pos });
+  cameraLookAtPoint(cameraId, look, world);
+};
+
+export const scene = async () => {
+  const updateLoaderFn = getLoaderStatusUpdater();
+  updateLoaderFn({ loadedCount: 0, totalCount: 1 });
+  const world = getECSWorld();
+
+  createTextShowcaseGround();
+  createSizingStation(getStationX('sizing'));
+  createOrientationStation(getStationX('orientation'));
+  createLayoutStation(getStationX('layout'));
+  const stepAttached = createAttachedStation(getStationX('attached'), world);
+  const stepSharpness = createSharpnessStation(getStationX('sharpness'));
+  stepAttached(0);
+  stepSharpness(0);
+  placeCameraFromUrl();
+
+  world.addSystem(ECSSystemStage.APP_PHYSICS_STEP, STEP_SYSTEM_ID, () => {
+    const step = getPhysicsSubStepIndex();
+    stepAttached(step);
+    stepSharpness(step);
+  });
+  // One exit function per scene: the system's removal and the tab's cleanup together
+  const visit = { isCurrent: true, cleanup: () => {} };
+  registerOnSceneExit(TEXT_SHOWCASE_SCENE_ID, () => {
+    visit.isCurrent = false;
+    world.removeSystem(STEP_SYSTEM_ID);
+    visit.cleanup();
+  });
+  updateLoaderFn({ loadedCount: 1, totalCount: 1 });
+
+  // Debug env only: a dynamic import, so the tab's code isn't in a production build
+  if (IS_DEBUG_ENV) {
+    const { createTextShowcaseTab } = await import('./_dbg__textShowcase');
+    if (visit.isCurrent) visit.cleanup = createTextShowcaseTab();
+  }
+};

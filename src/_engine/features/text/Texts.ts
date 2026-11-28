@@ -10,6 +10,7 @@ import { getRootScene } from '../../kernel/scene/Scene';
 import type { SceneHooks } from '../../kernel/scene/SceneHooks';
 import { detachTextEntityObject } from './TextEntity';
 import { TextObject } from './TextObject';
+import { installTextSystems, loadTextRendererAsync } from './TextRendererLoad';
 import { getRegisteredText, getRegisteredTexts, nextTextId, registerText } from './TextRegistry';
 import type { TextEntityProps, TextProps } from './TextTypes';
 
@@ -213,19 +214,28 @@ const disposeEntityText = (entityId: number, world: ECSWorld) => {
 };
 
 /** The texts' part of a scene load: the previous scene's texts go, except the `persistent` ones
- * and those an entity owns (they go with their entity) */
+ * and those an entity owns (they go with their entity); a scene that lists fonts has the renderer
+ * loaded before its scene code runs, so its texts draw on their first frame */
 const textsSceneHooks: SceneHooks = {
   exit: () => disposeNonPersistentTexts(),
+  assetsLoaded: async (sceneData) => {
+    if (!sceneData.fonts?.length) return;
+    // A failed load is logged by it; the scene goes on
+    await loadTextRendererAsync().catch(() => {});
+  },
 };
 
 /**
- * Installs the texts (the `text()` feature's install, TextFeature.ts): the scene exit's disposal
- * and the `TEXT` component hooks that dispose an entity's text with it. Without it,
+ * Installs the texts (the `text()` feature's install, TextFeature.ts): the per-frame systems that
+ * load the renderer with the first text and run it, the scene exit's disposal, the renderer's
+ * load with a scene that lists fonts and the `TEXT` component hooks that
+ * dispose an entity's text with it. Without it,
  * {@link createText} throws.
  * @internal
  */
 export const installTexts = (ctx: FeatureContext) => {
   ctx.addSceneHooks(textsSceneHooks);
+  installTextSystems(ctx);
   // deleteEntity runs only onDeleteEntity hooks, removeComponent only onRemoveComponent
   ctx.registerComponentHooks(ComponentType.TEXT, {
     onDeleteEntity: disposeEntityText,
