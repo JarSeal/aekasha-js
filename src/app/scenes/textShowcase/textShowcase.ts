@@ -19,6 +19,12 @@ import {
   TEXT_SHOWCASE_STATIONS,
   TEXT_SHOWCASE_VIEWS,
 } from './textShowcaseStations';
+import {
+  createTextMeasureStation,
+  readTextMeasureParams,
+  TEXT_MEASURE_POSE,
+  type TextMeasureParams,
+} from './textShowcaseMeasure';
 
 /**
  * The text feature's verification scene (the text epic p390's showcase; p392 Phase 2 starts it,
@@ -43,6 +49,10 @@ import {
  *
  * The debug env adds the scene's tab (`_dbg__textShowcase.ts`): a flight to each station and a
  * tour of them all.
+ *
+ * `?textMeasure=<case>` builds the measurement station instead of the others
+ * (`textShowcaseMeasure.ts`, p392 Phase 5), with its probe in the debug env
+ * (`_dbg__textShowcaseMeasure.ts`), for `devTools/bench/textMeasure.ts`.
  */
 
 export const TEXT_SHOWCASE_SCENE_ID = 'textShowcase';
@@ -57,12 +67,14 @@ const getStationX = (id: string) =>
  * `?textShowcaseStation=<id>` starts the camera at that station or close view (the scene runner's
  * variants, `devTools/verify/scenes.config.ts`, and a close look); an unknown id is ignored
  */
-const placeCameraFromUrl = () => {
+const placeCameraFromUrl = (measure: TextMeasureParams | null) => {
   const wanted = new URLSearchParams(window.location.search).get('textShowcaseStation');
   const station = TEXT_SHOWCASE_STATIONS.find((candidate) => candidate.id === wanted);
-  const pose = station
-    ? getTextShowcaseStationPose(station.x)
-    : TEXT_SHOWCASE_VIEWS.find((view) => view.id === wanted)?.pose;
+  const pose = measure
+    ? TEXT_MEASURE_POSE[measure.view]
+    : station
+      ? getTextShowcaseStationPose(station.x)
+      : TEXT_SHOWCASE_VIEWS.find((view) => view.id === wanted)?.pose;
   const world = getECSWorld();
   const cameraId = getEntityIdByAppId(TEXT_SHOWCASE_CAMERA_APP_ID, world);
   if (!pose || cameraId === undefined) return;
@@ -75,6 +87,12 @@ export const scene = async () => {
   const updateLoaderFn = getLoaderStatusUpdater();
   updateLoaderFn({ loadedCount: 0, totalCount: 1 });
   const world = getECSWorld();
+  const measure = readTextMeasureParams();
+  if (measure) {
+    await createMeasureScene(measure);
+    updateLoaderFn({ loadedCount: 1, totalCount: 1 });
+    return;
+  }
 
   createTextShowcaseGround();
   createSizingStation(getStationX('sizing'));
@@ -84,7 +102,7 @@ export const scene = async () => {
   const stepSharpness = createSharpnessStation(getStationX('sharpness'));
   stepAttached(0);
   stepSharpness(0);
-  placeCameraFromUrl();
+  placeCameraFromUrl(null);
 
   world.addSystem(ECSSystemStage.APP_PHYSICS_STEP, STEP_SYSTEM_ID, () => {
     const step = getPhysicsSubStepIndex();
@@ -104,5 +122,23 @@ export const scene = async () => {
   if (IS_DEBUG_ENV) {
     const { createTextShowcaseTab } = await import('./_dbg__textShowcase');
     if (visit.isCurrent) visit.cleanup = createTextShowcaseTab();
+  }
+};
+
+/** The measurement station alone (`?textMeasure=`): its systems and, in the debug env, its probe,
+ * removed on the scene's exit */
+const createMeasureScene = async (measure: TextMeasureParams) => {
+  const world = getECSWorld();
+  const station = createTextMeasureStation(measure, world);
+  placeCameraFromUrl(measure);
+  const visit = { isCurrent: true, cleanup: () => {} };
+  registerOnSceneExit(TEXT_SHOWCASE_SCENE_ID, () => {
+    visit.isCurrent = false;
+    station.remove();
+    visit.cleanup();
+  });
+  if (IS_DEBUG_ENV) {
+    const { installTextMeasureProbe } = await import('./_dbg__textShowcaseMeasure');
+    if (visit.isCurrent) visit.cleanup = installTextMeasureProbe(world, station.state);
   }
 };
