@@ -51,6 +51,21 @@ export const getTextShowcaseStationPose = (x: number): TextShowcasePose => ({
   look: { x, y: 1.6, z: -1 },
 });
 
+/** Closer looks than a station's (`?textShowcaseStation=<id>` takes these ids too): the Æ
+ * magnified past the screen's height, and low over the ground line toward its far end */
+export const TEXT_SHOWCASE_VIEWS: { id: string; title: string; pose: TextShowcasePose }[] = [
+  {
+    id: 'closeUp',
+    title: 'Æ close up',
+    pose: { pos: { x: 23.5, y: 1.5, z: 1.2 }, look: { x: 23.5, y: 1.5, z: -1 } },
+  },
+  {
+    id: 'grazing',
+    title: 'Grazing',
+    pose: { pos: { x: 27.5, y: 0.35, z: 7 }, look: { x: 27.5, y: 0, z: -20 } },
+  },
+];
+
 /** The signs' place: behind each station, facing the camera (+z) */
 const SIGN = { z: -3, titleY: 4.2, lineY: 3.6, titleSize: 0.55, lineSize: 0.22 };
 const COLORS = {
@@ -283,7 +298,7 @@ export const createAttachedStation = (x: number, world: ECSWorld) => {
 };
 
 /**
- * Sharpness: a 3 m Æ, 6 px SCREEN text, a long line lying on the ground (grazing from the
+ * Sharpness: a 3 m Æ, 4 and 6 px SCREEN texts, a long line lying on the ground (grazing from the
  * camera) and a text swinging ±60° on the step clock.
  * @returns the step system's work: turns the swinging text
  */
@@ -294,6 +309,14 @@ export const createSharpnessStation = (x: number) => {
     color: COLORS.title,
     anchor: 'BOTTOM_CENTER',
     position: { x: x - 2.5, y: 0, z: -1 },
+  });
+  text({
+    text: 'SCREEN 4 px',
+    size: 4,
+    sizing: 'SCREEN',
+    orientation: 'BILLBOARD',
+    color: COLORS.cool,
+    position: { x: x + 1.8, y: 2.35, z: 0 },
   });
   text({
     text: 'SCREEN 6 px: the smallest readable',

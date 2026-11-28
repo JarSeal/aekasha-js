@@ -1,5 +1,5 @@
 // The text showcase's tab (p392 Phase 2): the camera path. A flight to each station (in front of
-// its sign, a little above), back to the overview, and a tour that flies station to station,
+// its sign, a little above) and to the close views (the Æ magnified, the ground line grazing), back to the overview, and a tour that flies station to station,
 // holding at each, until it's stopped. It moves the scene's own camera; in the debug camera (F1)
 // the view doesn't follow.
 import * as THREE from 'three/webgpu';
@@ -16,6 +16,7 @@ import {
   getTextShowcaseStationPose,
   TEXT_SHOWCASE_OVERVIEW,
   TEXT_SHOWCASE_STATIONS,
+  TEXT_SHOWCASE_VIEWS,
   type TextShowcasePose,
 } from './textShowcaseStations';
 
@@ -108,6 +109,14 @@ export const createTextShowcaseTab = () => {
             type: 'button' as const,
             title: station.title,
             onClick: () => flyToStation(station.x),
+          })),
+          ...TEXT_SHOWCASE_VIEWS.map((view) => ({
+            type: 'button' as const,
+            title: view.title,
+            onClick: () => {
+              tourIndex = null;
+              fly(view.pose);
+            },
           })),
           {
             type: 'button',

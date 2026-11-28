@@ -507,6 +507,16 @@ export const SCENE_VERIFY_CONFIG: Record<string, SceneVerifyConfig> = {
         params: { textShowcaseStation: station },
         reason: `The ${station} station up close: its texts' edges`,
       })),
+      {
+        id: 'closeUp',
+        params: { textShowcaseStation: 'closeUp' },
+        reason: 'The 3 m Æ past the screen’s height: a magnified edge stays a pixel wide',
+      },
+      {
+        id: 'grazing',
+        params: { textShowcaseStation: 'grazing' },
+        reason: 'Low over the text lying on the ground: its far glyphs at a grazing angle',
+      },
     ],
     // The scene's tab: its stations and camera path
     debugger: { tabs: ['textShowcase'] },

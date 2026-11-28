@@ -17,6 +17,7 @@ import {
   createTextShowcaseGround,
   getTextShowcaseStationPose,
   TEXT_SHOWCASE_STATIONS,
+  TEXT_SHOWCASE_VIEWS,
 } from './textShowcaseStations';
 
 /**
@@ -30,7 +31,7 @@ import {
  *   (a hyphen break and a blank line), and four anchors over a marker at their point.
  * - **Attached:** a cart moved on the physics step clock with a nameplate attached to its entity
  *   (bound to it), and a counter in `digitsDisplay`, a text entity circling it, rewritten each step.
- * - **Sharpness:** a 3 m Æ, 6 px `SCREEN` text, a long line lying on the ground (grazing angles),
+ * - **Sharpness:** a 3 m Æ, 4 and 6 px `SCREEN` texts, a long line lying on the ground (grazing angles),
  *   and a text swinging ±60° on the step clock.
  *
  * What moves moves by the step index (an `APP_PHYSICS_STEP` system), so the scene runner's frozen
@@ -50,16 +51,19 @@ const getStationX = (id: string) =>
   TEXT_SHOWCASE_STATIONS.find((station) => station.id === id)?.x ?? 0;
 
 /**
- * `?textShowcaseStation=<id>` starts the camera at that station (the scene runner's variants,
- * `devTools/verify/scenes.config.ts`, and a close look); an unknown id is ignored
+ * `?textShowcaseStation=<id>` starts the camera at that station or close view (the scene runner's
+ * variants, `devTools/verify/scenes.config.ts`, and a close look); an unknown id is ignored
  */
 const placeCameraFromUrl = () => {
   const wanted = new URLSearchParams(window.location.search).get('textShowcaseStation');
   const station = TEXT_SHOWCASE_STATIONS.find((candidate) => candidate.id === wanted);
+  const pose = station
+    ? getTextShowcaseStationPose(station.x)
+    : TEXT_SHOWCASE_VIEWS.find((view) => view.id === wanted)?.pose;
   const world = getECSWorld();
   const cameraId = getEntityIdByAppId(TEXT_SHOWCASE_CAMERA_APP_ID, world);
-  if (!station || cameraId === undefined) return;
-  const { pos, look } = getTextShowcaseStationPose(station.x);
+  if (!pose || cameraId === undefined) return;
+  const { pos, look } = pose;
   world.setTransform(cameraId, { pos });
   cameraLookAtPoint(cameraId, look, world);
 };

@@ -2,9 +2,10 @@
 // (and p397's text decals). The atlas holds the signed distance to the edge mapped to 0..1 over
 // `pxRange` atlas pixels, 0.5 on the edge: the median of RGB for `MTSDF` and `MSDF` (sharp
 // corners), R for `SDF`. The distance in screen pixels is that times the atlas pixels a screen
-// pixel covers (`fwidth` of the atlas UV), so the edge is a pixel's ramp at any size.
+// pixel covers (`fwidth` of the atlas UV, and the distance's own gradient where a grazing angle
+// squeezes the glyph along one axis), so the edge is a pixel's ramp at any size and angle.
 import type * as THREE from 'three/webgpu';
-import { clamp, float, fwidth, max, min, texture, vec2 } from 'three/tsl';
+import { clamp, dFdx, dFdy, float, fwidth, max, min, texture, vec2 } from 'three/tsl';
 import type { Node } from 'three/webgpu';
 import type { FontType } from './FontSchema';
 
@@ -47,25 +48,41 @@ export const sampleMtsdfDistance = (atlas: MtsdfAtlas, uv: Node<'vec2'>): Node<'
 };
 
 /**
- * Screen pixels the atlas's distance range spans at `uv`: at least 1, so minified text keeps a
- * pixel's ramp rather than vanishing in aliasing. Uses `fwidth`: call it outside any branch.
+ * Screen pixels the atlas's distance range spans at `uv`: the smaller of the isotropic estimate
+ * (the atlas pixels a screen pixel covers, its two axes averaged) and the distance's own screen
+ * gradient, which follows its direction: a glyph squeezed along one screen axis (a text lying on
+ * the ground, seen at a grazing angle) gets the wider ramp it needs there instead of aliasing.
+ * At least 1, so minified text keeps a pixel's ramp rather than vanishing. Uses derivatives:
+ * call it outside any branch.
  * @internal
+ * @param atlas the font's atlas and its range
+ * @param uv the atlas UV
+ * @param distance the atlas's distance at `uv` (`sampleMtsdfDistance`)
  */
-export const getMtsdfScreenPxRange = (atlas: MtsdfAtlas, uv: Node<'vec2'>): Node<'float'> => {
+export const getMtsdfScreenPxRange = (
+  atlas: MtsdfAtlas,
+  uv: Node<'vec2'>,
+  distance: Node<'float'>
+): Node<'float'> => {
   const unitRange = vec2(atlas.pxRange / atlas.width, atlas.pxRange / atlas.height);
   const screenTexSize = vec2(1).div(fwidth(uv));
-  return max(unitRange.dot(screenTexSize).mul(0.5), float(1)) as unknown as Node<'float'>;
+  const isotropic = unitRange.dot(screenTexSize).mul(0.5);
+  // 1 ÷ the distance's change per screen pixel (its gradient's length); huge where it's flat
+  // (inside a stem, past the range), where the isotropic estimate holds
+  const gradient = vec2(dFdx(distance), dFdy(distance)).length();
+  const directional = float(1).div(max(gradient, float(1e-6)));
+  return max(min(isotropic, directional), float(1)) as unknown as Node<'float'>;
 };
 
 /**
  * A fragment's coverage of the glyph at `uv` (0..1): `clamp(screenPxRange × (distance − 0.5) +
- * 0.5)`. Uses `fwidth`: call it outside any branch.
+ * 0.5)`. Uses derivatives: call it outside any branch.
  * @internal
  * @param atlas the font's atlas and its range
  * @param uv the atlas UV (`v` from the top, as the layout's)
  */
 export const sampleMtsdf = (atlas: MtsdfAtlas, uv: Node<'vec2'>): Node<'float'> => {
   const distance = sampleMtsdfDistance(atlas, uv);
-  const screenPxRange = getMtsdfScreenPxRange(atlas, uv);
+  const screenPxRange = getMtsdfScreenPxRange(atlas, uv, distance);
   return clamp(screenPxRange.mul(distance.sub(0.5)).add(0.5), 0, 1) as unknown as Node<'float'>;
 };

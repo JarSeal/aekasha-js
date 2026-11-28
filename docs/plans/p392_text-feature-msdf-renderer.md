@@ -1,4 +1,4 @@
-Status: in progress | Phase 1 implemented
+Status: in progress | Phases 1-2 implemented
 Category: Text, Rendering
 Epic: p390_text-rendering-and-text-decals.md
 Blocks: p393_text-effects.md, p394_labels-screen-text-and-debug-text.md, p397_text-decals.md
@@ -227,7 +227,7 @@ As built (section 2, 2026-11-28):
   exit; `Fonts.test.ts`' `text()` test checks the texts' hooks too. `kernel/ecs/CLAUDE.md`'s
   creators list has `createTextEntity`.
 
-### Phase 2: The batches and the graph (the fill)
+### Phase 2: The batches and the graph (the fill) — done
 
 1. `TextBatch.ts` (D4) and `TextTable.ts`, `TextMaterial.ts` and `MtsdfNode.ts` (D5),
    `TextVariants.ts`; the per-frame system (layout of dirty texts, row writes, compaction) with no
@@ -376,6 +376,34 @@ As built (section 2, 2026-11-28):
   `BLEND`, an explicit `ALPHA_TO_COVERAGE` stays (its trap in `resolveTextBlend`'s JSDoc), and
   p393 decides `AUTO` again with its effects. Its consequence: every text sorts as a transparent
   object (a batch at the origin, by `renderOrder`), the price D5 wanted to avoid.
+
+As built (section 3, 2026-11-28; macOS, Chrome, Apple GPU):
+
+- **The scene runner:** `yarn verify:scenes --only textShowcase` on WebGPU and with `--webgl`
+  (SwiftShader): 40 runs each (8 views × `workerSab`, `workerMsg`, `mainThread`, `prodTest`,
+  `debugger`), no console error, no axe violation in the tab's shot, recorded as the scene's
+  first local baselines (`--update`; there's none on `main` to record first). The three physics
+  configurations freeze on the same frame (the snapshots identical within 8 levels: what moves
+  moves by the step index). The probe hash is FNV's empty one, `811c9dc5`: no bodies.
+- **Two close views** joined the stations (`TEXT_SHOWCASE_VIEWS`, the same URL parameter, the
+  tab's buttons, runner variants): `closeUp` (the 3 m Æ past the screen's height) and `grazing`
+  (0.35 m over the ground line, looking along it), and a 4 px `SCREEN` text beside the 6 px one.
+- **Sharp from 4 px to past the screen:** the 4 and 6 px texts draw (6 px readable, 4 px a
+  smudge, as any font at 4 px), the magnified Æ keeps a one-pixel edge with its corners sharp.
+- **Grazing angles: `screenPxRange` isn't D5's alone.** D5's isotropic estimate (the atlas
+  pixels a screen pixel covers, its two axes averaged) is too sharp where a grazing angle squeezes
+  a glyph along one screen axis: the ground line's strokes came out as hard-stepped bars, which
+  shimmer in motion. `getMtsdfScreenPxRange` now takes the smaller of that estimate and
+  `1 ÷ |∇distance|` (the distance's own screen gradient, `dFdx` / `dFdy`, which follows its
+  direction), still at least 1. Measured on the grazing view (WebGPU, 1280 × 720): vertical steps
+  over 40 levels 980 → 628; the close-up unchanged (no pixel differs by more than 10 of 255). What
+  remains are strokes thinner than a pixel at 5°, which no single-sample ramp resolves (a mip
+  chain or supersampling would; not this plan's). `MtsdfNode.ts`' signature changed with it
+  (`getMtsdfScreenPxRange(atlas, uv, distance)`), for p397.
+- **Not checked by a person:** "no shimmer in motion" by eye. The cart, the counter and the
+  swinging text move, and the tab's tour flies the camera, but the checks here are stills and the
+  step-frozen snapshots. Look in a browser: `?isDebug=true&startScene=textShowcase`, the Text
+  showcase tab's Tour or Grazing.
 
 ### Phase 3: The scene JSON and the edit window
 
