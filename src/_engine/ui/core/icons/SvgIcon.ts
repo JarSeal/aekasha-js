@@ -58,6 +58,7 @@ export type BuiltInIconName =
   | 'speedometer'
   | 'stop'
   | 'streaming'
+  | 'text'
   | 'texture'
   | 'thrash'
   | 'tools'
@@ -115,6 +116,7 @@ const BUILT_IN_ICONS = {
   speedometer: builtIn.speedometerIcon,
   stop: builtIn.stopIcon,
   streaming: builtIn.streamingIcon,
+  text: builtIn.textIcon,
   texture: builtIn.textureIcon,
   thrash: builtIn.thrashIcon,
   tools: builtIn.toolsIcon,

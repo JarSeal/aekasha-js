@@ -98,6 +98,7 @@ describe('the texts’ system', () => {
       },
       registerComponentHooks: (type, hooks) => ECSWorld.registerComponentHooks(type, hooks),
       registerCorePlugin: (plugin: WorldPlugin) => plugins.push(plugin),
+      onDebug: () => {},
     } as Partial<FeatureContext> as FeatureContext);
   });
 

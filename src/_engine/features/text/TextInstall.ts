@@ -3,6 +3,8 @@
 // imports neither the API (Texts.ts) nor the handle (TextObject.ts), so an app that makes no text
 // downloads neither: a scene with JSON texts loads their spawn (TextSceneSpawn.ts, which imports
 // the API) with its assets, as it loads the renderer.
+import { IS_DEBUG_ENV } from '../../kernel/config/Config';
+import { loadDebugModuleAsync, useDebug } from '../../kernel/config/DebugModules';
 import type { ECSWorld } from '../../kernel/ecs/ECS';
 import { ComponentType } from '../../kernel/ecs/ECSCoreComponents';
 import type { FeatureContext } from '../../kernel/init/Features';
@@ -81,10 +83,20 @@ const textsSceneHooks: SceneHooks = {
 };
 
 /**
+ * Loads the Text tab (its windows, undo and save source): the `text()` feature's debug hook.
+ * @internal
+ */
+export const registerTextDebug = async () => {
+  const tab = await loadDebugModuleAsync(() => import('./debug/_dbg__TextTab'));
+  useDebug(tab)?._createTextDebugGUI();
+};
+
+/**
  * Installs the texts (the `text()` feature's install, TextFeature.ts): the per-frame systems that
  * load the renderer with the first text and run it, the scene exit's disposal, the renderer's
  * load with a scene that lists fonts, a scene's JSON texts and the `TEXT` component hooks that
- * dispose an entity's text with it. Without it, `createText` throws.
+ * dispose an entity's text with it, and in the debug env the Text tab. Without it, `createText`
+ * throws.
  * @internal
  */
 export const installTexts = (ctx: FeatureContext) => {
@@ -96,4 +108,6 @@ export const installTexts = (ctx: FeatureContext) => {
     onRemoveComponent: disposeEntityText,
   });
   setTextFeatureInstalled();
+  // Gated like every debug hook, so a production build drops the call and the loader it names
+  if (IS_DEBUG_ENV) ctx.onDebug(registerTextDebug);
 };

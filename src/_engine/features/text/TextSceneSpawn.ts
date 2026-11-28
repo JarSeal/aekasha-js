@@ -11,13 +11,16 @@ import { getFont } from './Fonts';
 import { getRegisteredText } from './TextRegistry';
 import type { TextEntityDef } from './TextSchema';
 import { createTextEntity } from './Texts';
+import { applyTextDebugEdits } from './debug/TextDebugStorage';
 
 /**
  * The text entity a scene's JSON text makes, or why it can't: its font isn't loaded (it failed:
  * the font's load logged why), its id is taken, or its parent isn't there.
  */
-const spawnSceneText = (def: TextEntityDef): number | string => {
-  const { entityOpts, color, ...props } = def;
+const spawnSceneText = (sceneId: string, jsonDef: TextEntityDef): number | string => {
+  // The debug env's unsaved edits (the Text tab's edit window) over the scene's
+  const def = IS_DEBUG_ENV ? applyTextDebugEdits(sceneId, jsonDef) : jsonDef;
+  const { entityOpts, color, maxWidth, lineHeight, ...props } = def;
   const { parent: parentAppId, ...opts } = entityOpts ?? {};
   if (!getFont(def.font)) return `its font "${def.font}" isn't loaded`;
   if (getRegisteredText(def.id)) return `a text with the id "${def.id}" exists already`;
@@ -30,7 +33,12 @@ const spawnSceneText = (def: TextEntityDef): number | string => {
     if (!parent) return `its parent "${parentAppId}" is no entity with an Object3D`;
   }
   const entityId = createTextEntity(
-    { ...props, ...(color === undefined ? {} : { color: toThreeColor(color) }) },
+    {
+      ...props,
+      ...(color === undefined ? {} : { color: toThreeColor(color) }),
+      ...(maxWidth === undefined || maxWidth === null ? {} : { maxWidth }),
+      ...(lineHeight === undefined || lineHeight === null ? {} : { lineHeight }),
+    },
     { ...opts, appId: def.id, doNotAddToScene: !!parent }
   );
   // The entity's transform is local to its Object3D's parent
@@ -60,7 +68,7 @@ export const spawnSceneTexts = (sceneData: Pick<SceneData, 'id' | 'texts'>): num
     const def = defs[i];
     // A persistent one an earlier visit made (its entity owns it)
     if (def.entityOpts?.persistent && getRegisteredText(def.id)?.entityBinding) continue;
-    const result = spawnSceneText(def);
+    const result = spawnSceneText(sceneData.id, def);
     if (typeof result === 'number') {
       entityIds.push(result);
     } else {

@@ -67,18 +67,23 @@ export const TextEntitySchema = z
       .enum(TEXT_ANCHORS)
       .optional()
       .describe("The text box's point at its origin. Default MIDDLE_CENTER."),
-    /** The widest a line gets before it wraps, in `size`'s unit. Default: no wrapping. */
+    /** The widest a line gets before it wraps, in `size`'s unit. Default (or null, a save
+     * entry's way back to it): no wrapping. */
     maxWidth: z
       .number()
       .min(0)
+      .nullable()
       .optional()
-      .describe("The widest a line gets before it wraps, in size's unit. Default: no wrapping."),
-    /** Baseline to baseline, in em. Default: the font's own. */
+      .describe(
+        "The widest a line gets before it wraps, in size's unit. Default (or null): no wrapping."
+      ),
+    /** Baseline to baseline, in em. Default (or null): the font's own. */
     lineHeight: z
       .number()
       .positive()
+      .nullable()
       .optional()
-      .describe("Baseline to baseline, in em. Default: the font's own."),
+      .describe("Baseline to baseline, in em. Default (or null): the font's own."),
     /** Added between a line's glyphs, in em (negative tightens). Default 0. */
     letterSpacing: z
       .number()

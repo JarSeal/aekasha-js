@@ -8988,7 +8988,7 @@
       ]
     },
     "__schema739": {
-      "description": "The widest a line gets before it wraps, in size's unit. Default: no wrapping.",
+      "description": "The widest a line gets before it wraps, in size's unit. Default (or null): no wrapping.",
       "allOf": [
         {
           "$ref": "#/definitions/__schema740"
@@ -8996,11 +8996,18 @@
       ]
     },
     "__schema740": {
-      "type": "number",
-      "minimum": 0
+      "anyOf": [
+        {
+          "type": "number",
+          "minimum": 0
+        },
+        {
+          "type": "null"
+        }
+      ]
     },
     "__schema741": {
-      "description": "Baseline to baseline, in em. Default: the font's own.",
+      "description": "Baseline to baseline, in em. Default (or null): the font's own.",
       "allOf": [
         {
           "$ref": "#/definitions/__schema742"
@@ -9008,8 +9015,15 @@
       ]
     },
     "__schema742": {
-      "type": "number",
-      "exclusiveMinimum": 0
+      "anyOf": [
+        {
+          "type": "number",
+          "exclusiveMinimum": 0
+        },
+        {
+          "type": "null"
+        }
+      ]
     },
     "__schema743": {
       "description": "Added between a line's glyphs, in em (negative tightens). Default 0.",

@@ -1,4 +1,4 @@
-Status: in progress | Phases 1-2 implemented
+Status: in progress | Phases 1-3 implemented
 Category: Text, Rendering
 Epic: p390_text-rendering-and-text-decals.md
 Blocks: p393_text-effects.md, p394_labels-screen-text-and-debug-text.md, p397_text-decals.md
@@ -405,7 +405,7 @@ As built (section 3, 2026-11-28; macOS, Chrome, Apple GPU):
   step-frozen snapshots. Look in a browser: `?isDebug=true&startScene=textShowcase`, the Text
   showcase tab's Tour or Grazing.
 
-### Phase 3: The scene JSON and the edit window
+### Phase 3: The scene JSON and the edit window — done
 
 1. `TextEntitySchema`, the gather's `texts`, the spawn in the scene load, `__saveData`.
 2. The edit window and the Text tab (D7).
@@ -464,6 +464,73 @@ As built (section 1, 2026-11-28):
   twice, the save entry merged by id and production's debug data, the collection's list),
   `SceneLoader.test.ts` (the `objectsCreated` phase after `created`), the `text()` hooks in
   `Fonts.test.ts` and the part's fields in `engineSchemas.test.ts`.
+
+As built (section 2, 2026-11-28):
+
+- **Files** (`features/text/debug/`): `_dbg__TextTab.ts` (the tab, `textControls`, the built-in
+  `text` icon: a new "T" glyph drawn in the Bootstrap form, `svg/type.svg`; after `mergingControls`
+  in `DEFAULT_DEBUG_DRAWER_TAB_ORDER`), `_dbg__TextEditWindow.ts`, `_dbg__TextAtlasWindow.ts` (with
+  `TextDebug.module.scss`), `_dbg__TextBoxes.ts`, `_dbg__TextEdits.ts` (the edits' model and undo),
+  `_dbg__TextSave.ts` (the save source) and `TextDebugStorage.ts` (not `_dbg__`: the spawn reads
+  it). Loaded by `TextInstall.ts`' `registerTextDebug` (`if (IS_DEBUG_ENV) ctx.onDebug(...)`),
+  whose `_createTextDebugGUI` registers both window kinds, the undo handler (`text.edit`), the save
+  source (`texts`) and the profiler's entity window opener (`text`: an entity with `TEXT` opens
+  its text's window).
+- **The tab** (`refreshIntervalMs` 500, `keepOnSceneChange`: everything through getters): a summary
+  (texts with their glyphs, batches with their glyph instances, whether the renderer's chunk is
+  in), "Show text boxes", a **search field** (D7's search: the debugger's lists have none, so a
+  `search` field filters the rows by id, name or string), the texts (a row per text, 300 at most:
+  its name, or its first line when it has none, `[id] [entity]`, an orientation badge, glyphs,
+  font and size; a visibility
+  toggle through the edit path; a click opens its edit window), a closed "Batches" pane (font,
+  variant, depth test, render order, texts, glyphs of capacity; freed glyphs and compactions as
+  the tooltip) and the fonts (type, glyphs, atlas; a click opens the atlas window).
+- **One window per text, not D7's "a text entity's opens the entity window":** a text entity's
+  window is the text's window, with the entity's info rows; the profiler's opener reaches it
+  from an entity. Its fields: every option (the text multi-line, the font a select of the loaded
+  fonts, the enums as selects, colour, opacity a slider, "Wrap lines" + Max width and "Own line
+  height" + Line height for the two options that can be none), Position and Rotation (degrees; a
+  text entity's are its entity's `TRANSFORM`, else the text's own), then the glyphs, box, batch,
+  attachment and persistence, the entity's rows, where the values come from
+  (`getValueSourceItems`) and "Clear local storage".
+- **Edits and saving (D2):** a field's value is its JSON form (`#rrggbb`, Euler radians, `null`
+  for none), so it goes as it is into `AEK_debugTexts` (`{ [sceneId]: { [textId]: edits } }`),
+  the undo payload and a save entry. A finished edit (the field's `last: true`, with its `prev`) is
+  recorded for undo for any text, and kept only for a JSON text of the current scene (in its
+  data's `texts` and a text entity); an edit back to the scene's value (defaults filled in:
+  `getSceneTextValue`) drops the key. The spawn applies the kept edits over the JSON in the debug
+  env (`applyTextDebugEdits`; an edited rotation replaces a `quaternion`), so they survive a reload
+  until saved, as lights'. The save source writes the scene JSON's own entry: an item
+  `{ id, font, …changed }` pruned against the file's text, merged into the latest entry's `texts`
+  by id; a file text with a `quaternion` gets the rotation as one (an entry can't remove the
+  file's key). **The schema's `maxWidth` and `lineHeight` take `null`** for none and the font's
+  (section 1 had them numbers only), so an entry can undo a file's value. `TextObject` gained
+  `lineHeightOption` (the option, undefined while the font's).
+- **The atlas window:** the atlas read back once from the GPU (`renderTexturePreviewAsync` at its
+  full size: a KTX2 can't be drawn into a canvas) into a canvas at 1:1 in a scrolling box, each
+  channel view made on the CPU from that copy (`toAtlasView`): RGB median (the default), R, G, B,
+  A (the true SDF), RGB; an `SDF` atlas shows its red, the picker disabled. Figures: type, atlas
+  size, glyph size and range, glyphs, kerning pairs, line height.
+- **The box overlay** (`lines()`, one 1 px `THIN` line, `FIXED` 4,096 boxes, no depth test,
+  `markDebugHelper`): each shown text's `bounds` where its batch draws it: the row's world matrix
+  composed on the CPU, the quad's axes per orientation from the active camera and a `SCREEN` text's
+  world units per CSS pixel (the canvas's CSS height), as `TextMaterial.ts`. At `LOD_SELECTION`'s
+  order (after `TEXT_SYNC`), filled at the toggle too. No allocation per frame.
+- **Checked** (macOS, Chrome, WebGPU): `yarn verify:scenes --only textShowcase --config debugger`
+  shoots the tab and the window with no axe violation and passes the Opacity undo script (its
+  failures are the expected ones: the drawer's order has `textControls`, the scene tab's new
+  "json" button, the stations the larger ground re-shades; the baselines are recorded with
+  Phase 3's commit); the box overlay, turned on through the test bridge, outlines every text of
+  the JSON station where it's drawn. `yarn verify:baselines`: no debug code in the production
+  build (`TextSceneSpawn.js` 0.7 kB: the edits' read folds); its bundle and API diffs are the
+  branch's against `main`, recorded before the PR (the epic's Branches and PRs).
+- **Tests:** `debug/_dbg__Text.test.ts` (12: every field's JSON form both ways on a text entity, a
+  code text's own transform and no keeping, a kept edit, its undo payload and its drop back at
+  the scene's value, the spawn with kept edits over a quaternion; the save source's change and
+  item, the merge into an entry by id with a quaternion, no change and an unsaveable text; the
+  atlas channels; the boxes of a `PLANE`, a `BILLBOARD` and a `SCREEN` text, none for a hidden
+  or empty one; the tab's rows and search). `scenes.config.ts`' `textShowcase` debugger entry
+  shoots the Text tab and the first text's window and undoes an Opacity step.
 
 ### Phase 4: Disposal, budgets and the build
 

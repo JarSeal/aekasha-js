@@ -99,6 +99,7 @@ describe('texts', () => {
       },
       registerComponentHooks: (type, hooks) => ECSWorld.registerComponentHooks(type, hooks),
       registerCorePlugin: () => {},
+      onDebug: () => {},
     } as Partial<FeatureContext> as FeatureContext);
   });
 

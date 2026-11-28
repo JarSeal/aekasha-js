@@ -217,6 +217,12 @@ export const parseFontLayout = (id: string, layout: FontLayout, atlas: THREE.Tex
  */
 export const getFont = (id: string) => fonts.get(id);
 
+/**
+ * Every loaded font, by id (the map itself: don't change it). For the Text tab.
+ * @internal
+ */
+export const getLoadedFonts = (): ReadonlyMap<string, FontData> => fonts;
+
 /** A font's gathered entry: the development data's section first, else the first scene's */
 const findFontDeclaration = (id: string): SceneFontDef | undefined => {
   const json = getGeneratedAppData();

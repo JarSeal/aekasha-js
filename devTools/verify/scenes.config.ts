@@ -518,8 +518,23 @@ export const SCENE_VERIFY_CONFIG: Record<string, SceneVerifyConfig> = {
         reason: 'Low over the text lying on the ground: its far glyphs at a grazing angle',
       },
     ],
-    // The scene's tab: its stations and camera path
-    debugger: { tabs: ['textShowcase'] },
+    // The scene's tab (its stations and camera path), the Text tab and the first text's edit
+    // window (p392 Phase 3: the Sizing sign's title, a text made in code), whose Opacity is undone
+    debugger: {
+      tabs: ['textShowcase', 'textControls'],
+      windows: [{ name: 'textEdit', tab: 'textControls', row: 0 }],
+      undoScripts: [
+        {
+          name: 'text window opacity',
+          tab: 'textControls',
+          row: 0,
+          control: 'Opacity',
+          keys: ['ArrowDown'],
+          read: "(async () => { const texts = await import('/_engine/features/text/TextRegistry.ts'); return texts.getRegisteredText('textShowcase_sizing_title').opacity; })()",
+          undoable: true,
+        },
+      ],
+    },
   },
   terrainShowcase: {
     // 3 s: the player character (dropped 2 m onto the coast's beach at the load) lands and

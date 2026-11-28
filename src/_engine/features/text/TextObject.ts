@@ -211,6 +211,10 @@ export class TextObject {
   get lineHeight() {
     return this._lineHeight ?? this._font.metrics.lineHeight;
   }
+  /** The `lineHeight` option: undefined while the text uses its font's own. */
+  get lineHeightOption() {
+    return this._lineHeight;
+  }
   /** Between the glyphs of a line, in em. */
   get letterSpacing() {
     return this.layoutParams.letterSpacing;
