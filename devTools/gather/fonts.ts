@@ -71,7 +71,22 @@ export const toSceneFont = (ctx: GatherContext, font: RegisteredFont): SceneFont
 });
 
 /**
- * The scene pass: each font the scene's `fonts` lists, once, in place of its id (a production
+ * The scene pass, before the fonts (p392 D2): the scene's texts (their entries as they are, a
+ * production build's without their entity's debug data), and each text's font appended to the
+ * scene's `fonts` unless listed, so the scene loads it.
+ */
+export const resolveTexts = ({ ctx, scene }: SceneRun) => {
+  if (!scene.texts?.length) return;
+  const fonts = (scene.fonts ??= []);
+  for (const text of scene.texts) {
+    if (!fonts.includes(text.font)) fonts.push(text.font);
+    if (ctx.isProduction && text.entityOpts) delete text.entityOpts.debugData;
+  }
+};
+
+/**
+ * The scene pass: each font the scene's `fonts` lists (its texts' fonts appended by
+ * {@link resolveTexts}), once, in place of its id (a production
  * build checks it has an output). An id no font has fails the gather.
  */
 export const resolveFonts = ({ ctx, reg, ship, sceneId, scene, reportUnknownId }: SceneRun) => {
@@ -86,7 +101,6 @@ export const resolveFonts = ({ ctx, reg, ship, sceneId, scene, reportUnknownId }
     ship.checkFont(font.jsonFile, sceneId);
     defs.push(toSceneFont(ctx, font));
   }
-  // TODO p392: append the fonts the scene's texts name (D6, like the texture closure)
   // The generated data's shape: the definitions in place of the ids
   scene.fonts = defs as unknown as string[];
 };
@@ -95,11 +109,11 @@ export const resolveFonts = ({ ctx, reg, ship, sceneId, scene, reportUnknownId }
 export type FontText = { font: string; text: string };
 
 /**
- * The texts a scene's data writes with fonts, for the collection (D5). None yet: the scene has no
- * texts before the `text()` feature's.
+ * The texts a scene's data writes with fonts, for the collection (D5): its `texts` (p392 D2).
  */
-// TODO p392: the scene's `texts` (each entry's `font` and `text`); p397: its text decals'
-export const listSceneFontTexts: (scene: EngineSceneAsset) => FontText[] = () => [];
+// TODO p397: its text decals'
+export const listSceneFontTexts = (scene: EngineSceneAsset): FontText[] =>
+  (scene.texts ?? []).map(({ font, text }) => ({ font, text: text ?? '' }));
 
 /** The characters collected for a font: each code point with the scenes writing it */
 export type CollectedFontChars = Map<number, Set<string>>;

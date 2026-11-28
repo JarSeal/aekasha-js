@@ -1,7 +1,8 @@
 // The text showcase's stations (p392 Phase 2): a station per thing the text feature does, side by
 // side along x, each signposted by a title and a line under it (texts themselves). Each builder
 // makes its station's meshes and texts around its x; the attached station also returns its step
-// system. Every text is made in code here: p392 Phase 3 adds a station of JSON texts.
+// system. The Scene JSON station's texts and crate are the scene JSON's (`textShowcase.scene.json`'s
+// `texts` and `meshes`, p392 Phase 3): only its sign is made here.
 import * as THREE from 'three/webgpu';
 import { createMaterial, createMeshEntity, type ECSWorld } from 'aekasha';
 import {
@@ -31,6 +32,7 @@ export const TEXT_SHOWCASE_STATIONS: TextShowcaseStation[] = [
   { id: 'layout', title: 'Wrapping and alignment', line: 'maxWidth · align · anchor', x: 0 },
   { id: 'attached', title: 'Attached', line: 'an entity · a text entity · setText', x: 13 },
   { id: 'sharpness', title: 'Sharpness', line: '6 px to 3 m · grazing · swinging', x: 26 },
+  { id: 'json', title: 'Scene JSON', line: 'texts · entityOpts.parent · { r, g, b }', x: 39 },
 ];
 
 /** A camera pose: where it stands and the point it looks at */
@@ -41,8 +43,8 @@ export type TextShowcasePose = {
 
 /** The scene camera's own pose (`textShowcaseCamera.camera.json`) */
 export const TEXT_SHOWCASE_OVERVIEW: TextShowcasePose = {
-  pos: { x: 0, y: 9, z: 34 },
-  look: { x: 0, y: 1.5, z: -4 },
+  pos: { x: 6.5, y: 10, z: 46 },
+  look: { x: 6.5, y: 1.5, z: -4 },
 };
 
 /** In front of a station, a little above its texts, looking at its middle */
@@ -116,9 +118,9 @@ const text = (props: Omit<TextProps, 'font'> & { font?: string }) =>
 export const createTextShowcaseGround = () => {
   createMeshEntity(
     {
-      geo: { type: 'BOX', params: { width: 80, height: 0.2, depth: 70 } },
+      geo: { type: 'BOX', params: { width: 96, height: 0.2, depth: 100 } },
       mat: material('#4c5248'),
-      position: { x: 0, y: -0.1, z: -15 },
+      position: { x: 5, y: -0.1, z: 0 },
       receiveShadow: true,
     },
     { appId: 'textShowcaseGround', debugData: { name: 'Text showcase: ground' } }

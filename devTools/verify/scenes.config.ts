@@ -502,7 +502,7 @@ export const SCENE_VERIFY_CONFIG: Record<string, SceneVerifyConfig> = {
   textShowcase: {
     variants: [
       { id: 'overview', params: {}, reason: 'Every station from the scene camera' },
-      ...['sizing', 'orientation', 'layout', 'attached', 'sharpness'].map((station) => ({
+      ...['sizing', 'orientation', 'layout', 'attached', 'sharpness', 'json'].map((station) => ({
         id: station,
         params: { textShowcaseStation: station },
         reason: `The ${station} station up close: its texts' edges`,

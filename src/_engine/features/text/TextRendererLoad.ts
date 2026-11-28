@@ -82,7 +82,7 @@ const textPausedSyncSystem = () => {
 };
 
 /**
- * Adds the texts' systems to every world (the `text()` feature's install, through `installTexts`):
+ * Adds the texts' systems to every world (the `text()` feature's install, through `installTexts`, TextInstall.ts):
  * `APP_RENDER_SYNC` at `TEXT_SYNC`, after the poses are final, and `MAIN` while the app loop is
  * paused. Both do nothing until a text is queued, then start the renderer's load, then run it.
  * @internal

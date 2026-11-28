@@ -34,7 +34,8 @@ import { getLoadedTextRenderer, loadTextRendererAsync } from './TextRendererLoad
 import { getTextBatches, updateTexts } from './TextSystem';
 import { TEXT_TABLE_ROW_FLOATS } from './TextTable';
 import { getTextVariant } from './TextVariants';
-import { createText, createTextEntity, getTextForEntity, installTexts } from './Texts';
+import { installTexts } from './TextInstall';
+import { createText, createTextEntity, getTextForEntity } from './Texts';
 
 /** A space and two inked glyphs, `?` (the fallback) and `A`, each 0.5 em wide */
 const createFont = (id: string): FontData => ({

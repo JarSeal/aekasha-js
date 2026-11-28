@@ -32,6 +32,7 @@ import type { SceneSurfaceConditions } from '../../features/surface/SurfaceCondi
 import type { FogDef } from '../../features/fog/FogTypes';
 import type { SceneWorldBounds } from '../../features/physics/PhysicsSchema';
 import type { SceneFontDef } from '../../features/text/FontSchema';
+import type { TextEntityDef } from '../../features/text/TextSchema';
 
 /** A scene looper: called once per frame with the frame's delta (seconds). */
 export type Looper = (delta: number) => void;
@@ -134,6 +135,9 @@ export type SceneData = {
   /** The fonts the scene lists, resolved by the gatherer (the `text()` feature loads them with
    * the scene's assets). */
   fonts?: SceneFontDef[];
+  /** The scene's text entities (the gatherer added their fonts to `fonts`; the `text()` feature
+   * makes them after the scene's JSON lights and meshes). */
+  texts?: TextEntityDef[];
   // p607 D10
   /** The features this scene's data needs (the gatherer's manifest): `InitEngine`
    * fails when its `features` doesn't list one. */

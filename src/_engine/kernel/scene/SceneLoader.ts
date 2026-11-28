@@ -48,6 +48,7 @@ import {
   runSceneExitHooks,
   runSceneLoadSettledHooks,
   runSceneLoadStartHooks,
+  runSceneObjectsCreatedHooks,
   runSceneWorldClearedHooks,
 } from './SceneHooks';
 
@@ -419,8 +420,8 @@ const tearDownPrevScene = (load: ActiveLoad, prevSceneId: string | undefined) =>
 };
 
 /** Builds the next scene until it's current with its JSON objects: its cameras, its assets, its
- * code (through the loader's `loadFn`), the features' `created` hooks, then the previous scene's
- * assets released. */
+ * code (through the loader's `loadFn`), the features' `created` hooks, its JSON objects and the
+ * features' `objectsCreated` hooks, then the previous scene's assets released. */
 const loadNextSceneAsync = async (load: ActiveLoad, prevSceneId: string | undefined) => {
   const { sceneId, sceneData, loader } = load;
   loader.phase = 'LOAD';
@@ -453,6 +454,8 @@ const loadNextSceneAsync = async (load: ActiveLoad, prevSceneId: string | undefi
   // The features' part (the sky box shows the scene's default, PostFX sets up its chain)
   await runSceneCreatedHooksAsync(sceneId);
   createNextSceneObject3Ds(sceneData);
+  // The features' JSON entities, which can name the scene's lights and meshes (the texts' parent)
+  runSceneObjectsCreatedHooks(sceneData);
   // The next scene has taken refs on, or re-tagged, what it shares with the previous one:
   // release what the previous scene still owns and nothing uses. (Reloading the same
   // scene releases nothing: its assets are all tagged with the same id.)

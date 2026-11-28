@@ -1,6 +1,6 @@
 import type { EngineFeature } from '../../kernel/init/Features';
 import { installFonts } from './Fonts';
-import { installTexts } from './Texts';
+import { installTexts } from './TextInstall';
 
 // p391 D6 (the fonts' load), p392 D1 (the texts)
 /**

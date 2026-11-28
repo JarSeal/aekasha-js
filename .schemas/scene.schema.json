@@ -98,6 +98,9 @@
     "fonts": {
       "$ref": "#/definitions/__schema716"
     },
+    "texts": {
+      "$ref": "#/definitions/__schema718"
+    },
     "id": {
       "type": "string",
       "description": "The scene id: it keys the scene's save data, its saved state and ?startScene=."
@@ -117,7 +120,7 @@
       "description": "Per scene id, its save entries, newest first: the gatherer applies only the first, over the asset. Written by the debugger and the dev files.",
       "allOf": [
         {
-          "$ref": "#/definitions/__schema718"
+          "$ref": "#/definitions/__schema761"
         }
       ]
     }
@@ -8762,6 +8765,386 @@
       }
     },
     "__schema718": {
+      "type": "array",
+      "items": {
+        "$ref": "#/definitions/__schema719"
+      },
+      "description": "Text entities the scene load makes after its JSON lights and meshes, each id once; their fonts are added to the scene's fonts."
+    },
+    "__schema719": {
+      "type": "object",
+      "properties": {
+        "id": {
+          "$ref": "#/definitions/__schema720"
+        },
+        "name": {
+          "$ref": "#/definitions/__schema721"
+        },
+        "text": {
+          "$ref": "#/definitions/__schema723"
+        },
+        "font": {
+          "$ref": "#/definitions/__schema725"
+        },
+        "size": {
+          "$ref": "#/definitions/__schema726"
+        },
+        "sizing": {
+          "$ref": "#/definitions/__schema728"
+        },
+        "orientation": {
+          "$ref": "#/definitions/__schema730"
+        },
+        "color": {
+          "$ref": "#/definitions/__schema732"
+        },
+        "opacity": {
+          "$ref": "#/definitions/__schema733"
+        },
+        "align": {
+          "$ref": "#/definitions/__schema735"
+        },
+        "anchor": {
+          "$ref": "#/definitions/__schema737"
+        },
+        "maxWidth": {
+          "$ref": "#/definitions/__schema739"
+        },
+        "lineHeight": {
+          "$ref": "#/definitions/__schema741"
+        },
+        "letterSpacing": {
+          "$ref": "#/definitions/__schema743"
+        },
+        "depthTest": {
+          "$ref": "#/definitions/__schema745"
+        },
+        "renderOrder": {
+          "$ref": "#/definitions/__schema747"
+        },
+        "blend": {
+          "$ref": "#/definitions/__schema749"
+        },
+        "visible": {
+          "$ref": "#/definitions/__schema751"
+        },
+        "position": {
+          "$ref": "#/definitions/__schema753"
+        },
+        "rotation": {
+          "$ref": "#/definitions/__schema754"
+        },
+        "quaternion": {
+          "$ref": "#/definitions/__schema755"
+        },
+        "scale": {
+          "$ref": "#/definitions/__schema756"
+        },
+        "entityOpts": {
+          "$ref": "#/definitions/__schema757"
+        }
+      },
+      "required": [
+        "id",
+        "font"
+      ],
+      "additionalProperties": false,
+      "description": "A text entity the scene load makes after the scene's JSON lights and meshes."
+    },
+    "__schema720": {
+      "type": "string",
+      "minLength": 1,
+      "description": "The text's id and its entity's app id; unique in the scene's texts."
+    },
+    "__schema721": {
+      "description": "A name for debugging. Defaults to the id.",
+      "allOf": [
+        {
+          "$ref": "#/definitions/__schema722"
+        }
+      ]
+    },
+    "__schema722": {
+      "type": "string"
+    },
+    "__schema723": {
+      "description": "The string drawn. \\n breaks a line. Default ''.",
+      "allOf": [
+        {
+          "$ref": "#/definitions/__schema724"
+        }
+      ]
+    },
+    "__schema724": {
+      "type": "string"
+    },
+    "__schema725": {
+      "type": "string",
+      "minLength": 1,
+      "description": "A font id (*.font.json); the gather adds it to the scene's fonts."
+    },
+    "__schema726": {
+      "description": "The em: metres (WORLD) or CSS pixels (SCREEN). Default 1 (WORLD), 16 (SCREEN).",
+      "allOf": [
+        {
+          "$ref": "#/definitions/__schema727"
+        }
+      ]
+    },
+    "__schema727": {
+      "type": "number",
+      "exclusiveMinimum": 0
+    },
+    "__schema728": {
+      "description": "WORLD: metres; SCREEN: CSS pixels at any distance. Default WORLD.",
+      "allOf": [
+        {
+          "$ref": "#/definitions/__schema729"
+        }
+      ]
+    },
+    "__schema729": {
+      "type": "string",
+      "enum": [
+        "WORLD",
+        "SCREEN"
+      ]
+    },
+    "__schema730": {
+      "description": "PLANE: its own XY plane; BILLBOARD: the camera; BILLBOARD_Y: turns about world Y. Default PLANE.",
+      "allOf": [
+        {
+          "$ref": "#/definitions/__schema731"
+        }
+      ]
+    },
+    "__schema731": {
+      "type": "string",
+      "enum": [
+        "PLANE",
+        "BILLBOARD",
+        "BILLBOARD_Y"
+      ]
+    },
+    "__schema732": {
+      "allOf": [
+        {
+          "$ref": "#/definitions/__schema13"
+        }
+      ]
+    },
+    "__schema733": {
+      "description": "0..1, default 1.",
+      "allOf": [
+        {
+          "$ref": "#/definitions/__schema734"
+        }
+      ]
+    },
+    "__schema734": {
+      "type": "number",
+      "minimum": 0,
+      "maximum": 1
+    },
+    "__schema735": {
+      "description": "Each line's place in the box. Default CENTER.",
+      "allOf": [
+        {
+          "$ref": "#/definitions/__schema736"
+        }
+      ]
+    },
+    "__schema736": {
+      "type": "string",
+      "enum": [
+        "LEFT",
+        "CENTER",
+        "RIGHT"
+      ]
+    },
+    "__schema737": {
+      "description": "The text box's point at its origin. Default MIDDLE_CENTER.",
+      "allOf": [
+        {
+          "$ref": "#/definitions/__schema738"
+        }
+      ]
+    },
+    "__schema738": {
+      "type": "string",
+      "enum": [
+        "TOP_LEFT",
+        "TOP_CENTER",
+        "TOP_RIGHT",
+        "MIDDLE_LEFT",
+        "MIDDLE_CENTER",
+        "MIDDLE_RIGHT",
+        "BASELINE_LEFT",
+        "BASELINE_CENTER",
+        "BASELINE_RIGHT",
+        "BOTTOM_LEFT",
+        "BOTTOM_CENTER",
+        "BOTTOM_RIGHT"
+      ]
+    },
+    "__schema739": {
+      "description": "The widest a line gets before it wraps, in size's unit. Default: no wrapping.",
+      "allOf": [
+        {
+          "$ref": "#/definitions/__schema740"
+        }
+      ]
+    },
+    "__schema740": {
+      "type": "number",
+      "minimum": 0
+    },
+    "__schema741": {
+      "description": "Baseline to baseline, in em. Default: the font's own.",
+      "allOf": [
+        {
+          "$ref": "#/definitions/__schema742"
+        }
+      ]
+    },
+    "__schema742": {
+      "type": "number",
+      "exclusiveMinimum": 0
+    },
+    "__schema743": {
+      "description": "Added between a line's glyphs, in em (negative tightens). Default 0.",
+      "allOf": [
+        {
+          "$ref": "#/definitions/__schema744"
+        }
+      ]
+    },
+    "__schema744": {
+      "type": "number"
+    },
+    "__schema745": {
+      "description": "Default true. False draws it over everything.",
+      "allOf": [
+        {
+          "$ref": "#/definitions/__schema746"
+        }
+      ]
+    },
+    "__schema746": {
+      "type": "boolean"
+    },
+    "__schema747": {
+      "description": "Draw order among transparent objects. Default 0.",
+      "allOf": [
+        {
+          "$ref": "#/definitions/__schema748"
+        }
+      ]
+    },
+    "__schema748": {
+      "type": "number"
+    },
+    "__schema749": {
+      "description": "How its edge meets what's behind it. Default AUTO (blended).",
+      "allOf": [
+        {
+          "$ref": "#/definitions/__schema750"
+        }
+      ]
+    },
+    "__schema750": {
+      "type": "string",
+      "enum": [
+        "AUTO",
+        "ALPHA_TO_COVERAGE",
+        "BLEND"
+      ]
+    },
+    "__schema751": {
+      "description": "Default true.",
+      "allOf": [
+        {
+          "$ref": "#/definitions/__schema752"
+        }
+      ]
+    },
+    "__schema752": {
+      "type": "boolean"
+    },
+    "__schema753": {
+      "description": "The entity's start position (relative to entityOpts.parent when given).",
+      "allOf": [
+        {
+          "$ref": "#/definitions/__schema32"
+        }
+      ]
+    },
+    "__schema754": {
+      "description": "Euler angles in radians (XYZ); quaternion wins over it.",
+      "allOf": [
+        {
+          "$ref": "#/definitions/__schema32"
+        }
+      ]
+    },
+    "__schema755": {
+      "description": "A rotation quaternion.",
+      "allOf": [
+        {
+          "$ref": "#/definitions/__schema181"
+        }
+      ]
+    },
+    "__schema756": {
+      "description": "A factor per axis on top of size.",
+      "allOf": [
+        {
+          "$ref": "#/definitions/__schema32"
+        }
+      ]
+    },
+    "__schema757": {
+      "description": "The text entity's options: disabled, persistent, its data and its parent.",
+      "allOf": [
+        {
+          "$ref": "#/definitions/__schema758"
+        }
+      ]
+    },
+    "__schema758": {
+      "type": "object",
+      "properties": {
+        "disabled": {
+          "$ref": "#/definitions/__schema46"
+        },
+        "persistent": {
+          "$ref": "#/definitions/__schema48"
+        },
+        "userData": {
+          "$ref": "#/definitions/__schema52"
+        },
+        "debugData": {
+          "$ref": "#/definitions/__schema56"
+        },
+        "parent": {
+          "$ref": "#/definitions/__schema759"
+        }
+      },
+      "additionalProperties": false
+    },
+    "__schema759": {
+      "description": "The app id of an entity whose Object3D holds the text's: the text moves with it. Not with persistent.",
+      "allOf": [
+        {
+          "$ref": "#/definitions/__schema760"
+        }
+      ]
+    },
+    "__schema760": {
+      "type": "string",
+      "minLength": 1
+    },
+    "__schema761": {
       "type": "object",
       "propertyNames": {
         "type": "string"
@@ -8873,6 +9256,9 @@
             },
             "fonts": {
               "$ref": "#/definitions/__schema716"
+            },
+            "texts": {
+              "$ref": "#/definitions/__schema718"
             }
           },
           "additionalProperties": false

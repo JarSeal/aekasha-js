@@ -33,6 +33,9 @@ import {
  *   (bound to it), and a counter in `digitsDisplay`, a text entity circling it, rewritten each step.
  * - **Sharpness:** a 3 m Æ, 4 and 6 px `SCREEN` texts, a long line lying on the ground (grazing angles),
  *   and a text swinging ±60° on the step clock.
+ * - **Scene JSON:** texts in the scene JSON's `texts` (made by the scene load after its meshes,
+ *   after this code), one a child of a JSON crate (`entityOpts.parent`), a JSON colour, a `SCREEN`
+ *   size, a wrapped paragraph. Only its sign is this code's.
  *
  * What moves moves by the step index (an `APP_PHYSICS_STEP` system), so the scene runner's frozen
  * snapshot is the same on every run; the sky stands still at 11:00. The fonts are the toolkit's,

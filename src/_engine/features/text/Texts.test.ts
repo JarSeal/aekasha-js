@@ -34,14 +34,8 @@ import { TextLayoutBuffer } from './TextLayout';
 import { TEXT_DIRTY_BATCH, TEXT_DIRTY_LAYOUT, TEXT_DIRTY_ROW, type TextObject } from './TextObject';
 import { layoutTextObject } from './TextObjectLayout';
 import { clearTextUpdateQueue, getTextUpdateQueue } from './TextRegistry';
-import {
-  bindTextToEntity,
-  createText,
-  createTextEntity,
-  getText,
-  getTextForEntity,
-  installTexts,
-} from './Texts';
+import { bindTextToEntity, createText, createTextEntity, getText, getTextForEntity } from './Texts';
+import { installTexts } from './TextInstall';
 
 /** A font of a space and two inked glyphs, `?` (the fallback) and `A`, each 0.5 em wide */
 const createFont = (id: string): FontData => ({

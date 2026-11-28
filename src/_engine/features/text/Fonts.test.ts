@@ -420,6 +420,7 @@ describe('text()', () => {
     expect(addSceneHooks).toHaveBeenCalledWith({
       exit: expect.any(Function),
       assetsLoaded: expect.any(Function),
+      objectsCreated: expect.any(Function),
     });
     expect(registerComponentHooks).toHaveBeenCalledWith('CORE_TEXT', {
       onDeleteEntity: expect.any(Function),

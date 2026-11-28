@@ -429,8 +429,8 @@ describe("loadScene: the scene data's cameras", () => {
   });
 });
 
-describe('loadScene: the assetsLoaded hook (p374 Phase 2)', () => {
-  it('runs after the assets, before the scene code, with the scene data', async () => {
+describe('loadScene: the assetsLoaded and objectsCreated hooks (p374 Phase 2, p392 D2)', () => {
+  it('runs assetsLoaded after the assets, before the scene code, and objectsCreated after the JSON objects, with the scene data', async () => {
     const phases: string[] = [];
     const removeHooks = addSceneHooks({
       beforeAssets: () => void phases.push('beforeAssets'),
@@ -439,6 +439,7 @@ describe('loadScene: the assetsLoaded hook (p374 Phase 2)', () => {
         phases.push(`assetsLoaded:${data.id}`);
       },
       created: (id) => void phases.push(`created:${id}`),
+      objectsCreated: (data) => void phases.push(`objectsCreated:${data.id}`),
     });
     setScene('assetsLoadedA', () => void phases.push('sceneCode'));
     await expect(loadScene({ sceneId: 'assetsLoadedA' })).resolves.toBe(true);
@@ -448,6 +449,7 @@ describe('loadScene: the assetsLoaded hook (p374 Phase 2)', () => {
       'assetsLoaded:assetsLoadedA',
       'sceneCode',
       'created:assetsLoadedA',
+      'objectsCreated:assetsLoadedA',
     ]);
   });
 });

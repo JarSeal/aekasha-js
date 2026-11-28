@@ -410,6 +410,61 @@ As built (section 3, 2026-11-28; macOS, Chrome, Apple GPU):
 1. `TextEntitySchema`, the gather's `texts`, the spawn in the scene load, `__saveData`.
 2. The edit window and the Text tab (D7).
 
+As built (section 1, 2026-11-28):
+
+- **The schema** (`TextSchema.ts`, on `aekasha/schemas`: `TextEntitySchema`, `TextEntityDef`, the
+  type on `aekasha/text` too): `textSchemaPart`'s `texts`, each `createTextEntity`'s props with
+  `id` **required** (the text's id and its entity's app id: a save entry finds the text by it, and
+  a persistent text needs one anyway) and `font` required; `color` a `ColorJSON` (a CSS string or
+  `{ r, g, b }` 0-255, as lights'); `size` and `lineHeight` > 0, `opacity` 0..1, `maxWidth` ≥ 0
+  (no `Infinity` in a JSON: left out, no wrapping); the enums from `TextTypes.ts`' lists. Each id
+  once in a scene's list. **`entityOpts`** is `disabled`, `persistent`, `userData`, `debugData`
+  and **`parent`** (D2's, not an engine entity option: the app id of an entity whose Object3D
+  holds the text's, its transform then local to it; refused with `persistent`, since the parent's
+  scene would take it down). No `appId` (the id is it), no `spatialIndex` or ECS culling (a text
+  entity's Object3D is a plain one).
+- **The gather** (`devTools/gather/fonts.ts`): `resolveTexts`, before `resolveFonts`, appends
+  each text's font to the scene's `fonts` unless listed (D2: so `texts` alone loads its fonts and
+  puts `text` in the manifest) and drops `entityOpts.debugData` in a production build;
+  `listSceneFontTexts` returns the scene's texts (the collection's `TODO p392`, p397's left).
+  The texts aren't cut into a streaming scene's cells: they stay in its base data.
+- **`__saveData`:** `applySceneSaveEntry` merges a scene save entry's `texts` by id as
+  `spatialDomains` (one `mergeById` for both): an entry's text over the scene's, field by field,
+  one the scene doesn't list appended. The schema requires `font`, so an entry's text holds its
+  id, its font and the fields it changes (section 2's save writes that).
+- **The spawn: a new kernel scene hook, `objectsCreated(sceneData)`**, run right after
+  `createNextSceneObject3Ds` (sync, install order), so a text's `parent` can name a JSON mesh or
+  light, or an entity the scene code made. Not `created` (before the JSON objects). The texts are
+  made after the scene code, as JSON meshes are: scene code can't find them (an enter listener
+  can). `TextSceneSpawn.ts`' `spawnSceneTexts`: `createTextEntity` per entry in order, the colour
+  through `toThreeColor`, `DEBUG_DATA.source` `SCENE_JSON` (as the kernel's JSON entities); a
+  persistent one an earlier visit made is kept, not made again; one whose font didn't load, whose
+  id is taken or whose parent isn't there is logged naming the scene and skipped (the load goes on).
+- **Smallest build: the spawn is lazy, and the install moved out of `Texts.ts`.** A static spawn
+  in the install would have put `createTextEntity` and the whole handle in every app's first
+  download. `TextInstall.ts` now holds `installTexts`, `disposeNonPersistentTexts`, the `TEXT`
+  hooks and the scene hooks, importing neither `Texts.ts` nor `TextObject.ts` (the installed flag
+  moved to `TextRegistry.ts`, `isTextFeatureInstalled`); the `assetsLoaded` hook loads
+  `TextSceneSpawn.ts` beside the renderer for a scene with `texts` (a failed load is logged; the
+  next scene tries again), and `objectsCreated` runs it. `yarn sbp`: `_engine/features/text` 2.5
+  kB in the first download (2.3 after Phase 2), `TextSceneSpawn.js` 0.6 kB, `Texts.js` 1.1 and
+  `TextObject.js` 2.0 kB lazy chunks; every budget within.
+- **The showcase's sixth station, Scene JSON** (x 39; the five keep their places, views and
+  baselines): a crate as an inline JSON mesh, and four JSON texts: the crate's label
+  (`entityOpts.parent`, `BILLBOARD_Y`), a `SCREEN` 16 px one, a wrapped `LEFT` paragraph and a
+  `plexMono` line in a `{ r, g, b }` colour. Only its sign is code. The overview camera moved back
+  (6.5, 10, 46 → 6.5, 1.5, -4) to hold all six, the ground grew to 96 × 100 m; `scenes.config.ts`
+  runs a `json` variant. Seen on WebGPU (macOS, Chrome): every JSON text draws, the label sits on
+  the crate, no console error. The overview's and the new variant's baselines need recording
+  (`yarn verify:scenes --only textShowcase --update`, both backends: not run yet).
+- **Tests:** `TextSceneSpawn.test.ts` (8: the schema's required fields, ids once and
+  `persistent` with `parent`; its refusals; the spawn's order, props, JSON colour, user data and
+  source; a parent; the three skips logged; a persistent text kept; the hooks' lazy load and
+  spawn), `fonts.test.ts` (4: the fonts appended once and the manifest, an unknown font and an id
+  twice, the save entry merged by id and production's debug data, the collection's list),
+  `SceneLoader.test.ts` (the `objectsCreated` phase after `created`), the `text()` hooks in
+  `Fonts.test.ts` and the part's fields in `engineSchemas.test.ts`.
+
 ### Phase 4: Disposal, budgets and the build
 
 1. D6; the SBP group `_engine/features/text` and its budget in `sbp.config.ts` (the app profile;

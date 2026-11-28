@@ -1,20 +1,20 @@
-// p392 D1: the texts' API and the `text()` feature's install of them (the fonts' is Fonts.ts').
+// p392 D1: the texts' API (the `text()` feature's install of them is TextInstall.ts', the fonts'
+// Fonts.ts'). Only an app's calls bring this module into a build: the install doesn't import it.
 import * as THREE from 'three/webgpu';
 import { lerror } from '../../utils/Logger';
 import { existsOrThrow } from '../../utils/Assert';
 import type { CreateEntityOpts } from '../../kernel/ecs/ECSHelpers';
 import { type ECSWorld, getECSWorld } from '../../kernel/ecs/ECS';
 import { ComponentType } from '../../kernel/ecs/ECSCoreComponents';
-import type { FeatureContext } from '../../kernel/init/Features';
 import { getRootScene } from '../../kernel/scene/Scene';
-import type { SceneHooks } from '../../kernel/scene/SceneHooks';
-import { detachTextEntityObject } from './TextEntity';
 import { TextObject } from './TextObject';
-import { installTextSystems, loadTextRendererAsync } from './TextRendererLoad';
-import { getRegisteredText, getRegisteredTexts, nextTextId, registerText } from './TextRegistry';
+import {
+  getRegisteredText,
+  isTextFeatureInstalled,
+  nextTextId,
+  registerText,
+} from './TextRegistry';
 import type { TextEntityProps, TextProps } from './TextTypes';
-
-let isInstalled = false;
 
 /**
  * Creates a text in the 3D world: a string in a loaded font, laid out and drawn before the next
@@ -41,7 +41,7 @@ let isInstalled = false;
  * ```
  */
 export const createText = (props: TextProps): TextObject => {
-  if (!isInstalled) {
+  if (!isTextFeatureInstalled()) {
     const msg =
       "createText: the text feature isn't installed. Add `text()` (from 'aekasha/text') to InitEngine's `features`.";
     lerror(msg);
@@ -64,18 +64,6 @@ export const createText = (props: TextProps): TextObject => {
  * @returns the text, or undefined when none has the id
  */
 export const getText = (id: string) => getRegisteredText(id);
-
-/**
- * Disposes every text that is neither `persistent` nor bound to an entity (those follow their
- * entity: the world's clear deletes a non-persistent one, and its text with it). Runs on every
- * scene switch (the `text()` feature's `exit` scene hook).
- * @internal
- */
-export const disposeNonPersistentTexts = () => {
-  for (const text of Array.from(getRegisteredTexts().values())) {
-    if (!text.persistent && !text.entityBinding) text.dispose();
-  }
-};
 
 // ----------------------------------------------------------------------------
 // ECS
@@ -200,46 +188,4 @@ export const getTextForEntity = (entityId: number, ecsWorld?: ECSWorld) => {
   const world = ecsWorld || getECSWorld();
   const textId = world?.getComponent(entityId, ComponentType.TEXT)?.textId;
   return textId === undefined ? undefined : getRegisteredText(textId);
-};
-
-/** The entity side went first (deleted, or its `TEXT` component removed): dispose the text
- * without it trying to take the entity down again */
-const disposeEntityText = (entityId: number, world: ECSWorld) => {
-  const text = getTextForEntity(entityId, world);
-  const binding = text?.entityBinding;
-  if (!text || binding?.world !== world || binding.entityId !== entityId) return;
-  text.entityBinding = null;
-  if (binding.ownsEntity) detachTextEntityObject(world, entityId);
-  text.dispose();
-};
-
-/** The texts' part of a scene load: the previous scene's texts go, except the `persistent` ones
- * and those an entity owns (they go with their entity); a scene that lists fonts has the renderer
- * loaded before its scene code runs, so its texts draw on their first frame */
-const textsSceneHooks: SceneHooks = {
-  exit: () => disposeNonPersistentTexts(),
-  assetsLoaded: async (sceneData) => {
-    if (!sceneData.fonts?.length) return;
-    // A failed load is logged by it; the scene goes on
-    await loadTextRendererAsync().catch(() => {});
-  },
-};
-
-/**
- * Installs the texts (the `text()` feature's install, TextFeature.ts): the per-frame systems that
- * load the renderer with the first text and run it, the scene exit's disposal, the renderer's
- * load with a scene that lists fonts and the `TEXT` component hooks that
- * dispose an entity's text with it. Without it,
- * {@link createText} throws.
- * @internal
- */
-export const installTexts = (ctx: FeatureContext) => {
-  ctx.addSceneHooks(textsSceneHooks);
-  installTextSystems(ctx);
-  // deleteEntity runs only onDeleteEntity hooks, removeComponent only onRemoveComponent
-  ctx.registerComponentHooks(ComponentType.TEXT, {
-    onDeleteEntity: disposeEntityText,
-    onRemoveComponent: disposeEntityText,
-  });
-  isInstalled = true;
 };

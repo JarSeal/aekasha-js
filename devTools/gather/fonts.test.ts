@@ -12,6 +12,7 @@ import type { EngineSceneAsset } from './engineSchemas';
 import {
   FONT_CHARSETS_FILENAME,
   collectFontChars,
+  listSceneFontTexts,
   reportStaleFonts,
   writeFontCharsets,
   type FontText,
@@ -190,6 +191,108 @@ describe('fonts in the generated data', () => {
     const missing = gather({ 'app/fonts/a/a.font.json': { fileName: './Gone.woff' } });
     expect(missing.isGathered).toBe(false);
     expect(missing.logs.errors.join('\n')).toMatch(/a\.font\.json: its font file .*Gone\.woff/);
+  });
+});
+
+describe('a scene’s texts (p392 D2)', () => {
+  type TextsJson = { texts?: Record<string, unknown>[]; fonts?: { id: string }[] };
+  const textsOf = (json: OutputJson | null, id: string) =>
+    json?.scenes[id] as unknown as TextsJson | undefined;
+
+  it('appends the texts’ fonts to the scene’s fonts, once, and puts text in the manifest', () => {
+    const { isGathered, json } = gather({
+      ...font('sans'),
+      ...font('mono'),
+      ...scene('a', {
+        fonts: ['mono'],
+        texts: [
+          { id: 'one', font: 'sans', text: 'A' },
+          { id: 'two', font: 'sans' },
+          { id: 'three', font: 'mono' },
+        ],
+      }),
+      ...scene('b', { texts: [{ id: 'only', font: 'sans' }] }),
+    });
+    expect(isGathered).toBe(true);
+    expect(textsOf(json, 'a')?.fonts?.map((f) => f.id)).toEqual(['mono', 'sans']);
+    expect(textsOf(json, 'a')?.texts).toHaveLength(3);
+    expect(textsOf(json, 'b')?.fonts?.map((f) => f.id)).toEqual(['sans']);
+    expect(json?.scenes.b.__features).toEqual(['text']);
+  });
+
+  it('fails on a text’s unknown font and an id twice', () => {
+    const unknown = gather({ ...scene('a', { texts: [{ id: 'one', font: 'nope' }] }) });
+    expect(unknown.isGathered).toBe(false);
+    expect(unknown.logs.errors.join('\n')).toMatch(/lists the font "nope"/);
+    const twice = gather({
+      ...font('sans'),
+      ...scene('a', {
+        texts: [
+          { id: 'one', font: 'sans' },
+          { id: 'one', font: 'sans' },
+        ],
+      }),
+    });
+    expect(twice.isGathered).toBe(false);
+    expect(twice.logs.errors.join('\n')).toMatch(/The text 'one' is listed more than once/);
+  });
+
+  it('merges the scene’s save entry’s texts by id; production drops their debug data', () => {
+    const files = {
+      ...font('sans'),
+      ...scene('a', {
+        texts: [
+          { id: 'one', font: 'sans', text: 'A', size: 2, entityOpts: { debugData: { name: 'x' } } },
+          { id: 'two', font: 'sans', text: 'B' },
+        ],
+        __saveData: {
+          a: [
+            {
+              texts: [
+                { id: 'one', font: 'sans', text: 'Changed' },
+                { id: 'added', font: 'sans' },
+              ],
+            },
+          ],
+        },
+      }),
+    };
+    const dev = gather(files);
+    expect(textsOf(dev.json, 'a')?.texts).toEqual([
+      {
+        id: 'one',
+        font: 'sans',
+        text: 'Changed',
+        size: 2,
+        entityOpts: { debugData: { name: 'x' } },
+      },
+      { id: 'two', font: 'sans', text: 'B' },
+      { id: 'added', font: 'sans' },
+    ]);
+    const production = gather(files, { isProduction: true });
+    expect(textsOf(production.json, 'a')?.texts?.[0]).toEqual({
+      id: 'one',
+      font: 'sans',
+      text: 'Changed',
+      size: 2,
+      entityOpts: {},
+    });
+  });
+
+  it('lists a scene’s texts for the collection', () => {
+    expect(
+      listSceneFontTexts({
+        id: 'a',
+        sceneFile: '',
+        texts: [
+          { id: 'one', font: 'sans', text: 'Hi' },
+          { id: 'two', font: 'mono' },
+        ],
+      } as EngineSceneAsset)
+    ).toEqual([
+      { font: 'sans', text: 'Hi' },
+      { font: 'mono', text: '' },
+    ]);
   });
 });
 

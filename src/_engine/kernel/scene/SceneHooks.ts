@@ -44,6 +44,9 @@ export type SceneHooks = {
   /** After the scene code has run and the scene is current, before its JSON objects are created.
    * Awaited. */
   created?: (sceneId: string) => void | Promise<void>;
+  /** After the scene's JSON lights and meshes exist, before the previous scene's assets are
+   * released: a feature's own JSON entities (the texts), which can name those by app id. */
+  objectsCreated?: (sceneData: SceneData) => void;
   /** After the enter hooks, before the loader's `loadEndFn`: the scene is complete. Awaited. */
   entered?: () => void | Promise<void>;
   /** When the load has finished, failed or not: undo what `loadStart` did if `entered` didn't. */
@@ -143,6 +146,14 @@ export const runSceneCreatedHooksAsync = async (sceneId: string) => {
   for (const hooks of sceneHooks.slice()) {
     if (hooks.created) await hooks.created(sceneId);
   }
+};
+
+/**
+ * Runs the `objectsCreated` hooks.
+ * @internal
+ */
+export const runSceneObjectsCreatedHooks = (sceneData: SceneData) => {
+  for (let i = 0; i < sceneHooks.length; i++) sceneHooks[i].objectsCreated?.(sceneData);
 };
 
 /**

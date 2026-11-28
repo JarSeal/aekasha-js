@@ -3,10 +3,25 @@
 import type { TextObject } from './TextObject';
 
 const texts = new Map<string, TextObject>();
+let isInstalled = false;
 let autoIdCounter = 0;
 
 /** The texts changed since the last drain, each once (its `isQueued` says so) */
 const queue: TextObject[] = [];
+
+/**
+ * Whether the `text()` feature installed the texts (`installTexts`): `createText` throws without.
+ * @internal
+ */
+export const isTextFeatureInstalled = () => isInstalled;
+
+/**
+ * Marks the texts installed. For `installTexts`.
+ * @internal
+ */
+export const setTextFeatureInstalled = () => {
+  isInstalled = true;
+};
 
 /**
  * A text id no live text has (`text_<n>`), for a text created without an `id`. For `createText`.

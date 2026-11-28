@@ -24,30 +24,45 @@ export const getSaveEntry = <E extends { __meta?: Meta }>(
   return overrides as Omit<E, '__meta'>;
 };
 
+/** A scene's list of entries with ids, as its save entry merges them */
+type ListById = { id: string }[];
+
 /** A scene JSON as far as its own save entry goes */
 type SceneWithSaveData = {
-  spatialDomains?: { id: string }[];
-  __saveData?: Record<string, { spatialDomains?: { id: string }[]; __meta?: Meta }[] | undefined>;
+  spatialDomains?: ListById;
+  texts?: ListById;
+  __saveData?: Record<
+    string,
+    { spatialDomains?: ListById; texts?: ListById; __meta?: Meta }[] | undefined
+  >;
+};
+
+/** The scene's entries with the save entry's laid over them by id, field by field; one the scene
+ * doesn't list appended */
+const mergeById = <T extends { id: string }>(listed: readonly T[], saved: readonly T[]): T[] => {
+  const merged = listed.map((item) => ({ ...item }));
+  for (const item of saved) {
+    const index = merged.findIndex((candidate) => candidate.id === item.id);
+    if (index === -1) merged.push(item);
+    else merged[index] = { ...merged[index], ...item };
+  }
+  return merged;
 };
 
 /**
  * A scene with its own latest save entry applied (p619 G5): the entry's fields replace the
- * scene's, but `spatialDomains` merges by id (p355 §2.5): an entry's domain is laid over the
- * scene's with its id, field by field, and one the scene doesn't list is appended, so an entry
- * holds only the domains it changes.
+ * scene's, but `spatialDomains` (p355 §2.5) and `texts` (p392 D2) merge by id: an entry's item is
+ * laid over the scene's with its id, field by field, and one the scene doesn't list is appended,
+ * so an entry holds only the items it changes (a text's id and font, which its schema requires,
+ * and the fields it changes).
  */
 export const applySceneSaveEntry = <S extends SceneWithSaveData>(scene: S, sceneId: string): S => {
   const entry = getSaveEntry(scene, sceneId);
   const result = { ...scene, ...entry } as S;
   if (entry?.spatialDomains && scene.spatialDomains) {
-    const domains = scene.spatialDomains.map((domain) => ({ ...domain }));
-    for (const saved of entry.spatialDomains) {
-      const index = domains.findIndex((domain) => domain.id === saved.id);
-      if (index === -1) domains.push(saved);
-      else domains[index] = { ...domains[index], ...saved };
-    }
-    result.spatialDomains = domains;
+    result.spatialDomains = mergeById(scene.spatialDomains, entry.spatialDomains);
   }
+  if (entry?.texts && scene.texts) result.texts = mergeById(scene.texts, entry.texts);
   return result;
 };
 

@@ -116,7 +116,8 @@ export type {
   FontType,
   SceneFontDef,
 } from '../features/text/FontSchema';
-export { textSchemaPart } from '../features/text/TextSchema';
+export { TextEntitySchema, textSchemaPart } from '../features/text/TextSchema';
+export type { TextEntityDef } from '../features/text/TextSchema';
 export type {
   TerrainBlockAsset,
   TerrainBlockColliderType,
