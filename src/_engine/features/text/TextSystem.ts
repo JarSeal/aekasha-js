@@ -3,7 +3,8 @@
 // batch key changed moves batches, a text whose layout is dirty is laid out into the one shared
 // buffer and copied into its glyph range, a text whose row is dirty gets its row written. Then
 // the attached texts (the followers) get their rows written from their targets' final poses when
-// those changed, the batches compact and flush, and a batch empty for a frame is disposed.
+// those changed, the batches compact and flush, and a batch empty for a frame is disposed (one
+// that empties during a scene load waits until the load has settled: D6).
 //
 // Texts belong to no world, but a system is per world: every world's calls it (the queue drains
 // on the first; a follower's row is written only when it changed), and an empty batch waits whole
@@ -19,7 +20,7 @@ import { TextBatch, type TextBatchSlot } from './TextBatch';
 import { TextLayoutBuffer } from './TextLayout';
 import { TEXT_DIRTY_BATCH, TEXT_DIRTY_LAYOUT, TEXT_DIRTY_ROW, type TextObject } from './TextObject';
 import { layoutTextObject } from './TextObjectLayout';
-import { clearTextUpdateQueue, getTextUpdateQueue } from './TextRegistry';
+import { clearTextUpdateQueue, getTextUpdateQueue, isTextSceneLoading } from './TextRegistry';
 import { TEXT_TABLE_MAX_ROWS } from './TextTable';
 import { getTextVariant, resolveTextBlend } from './TextVariants';
 
@@ -186,7 +187,11 @@ export const updateTexts = (frame = getMainLoopFrame()) => {
   for (let i = batches.length - 1; i >= 0; i--) {
     const batch = batches[i];
     if (batch.textCount === 0) {
-      if (batch.emptySince < 0) {
+      if (isTextSceneLoading()) {
+        // Held through a scene load (D6): the next scene's texts in its font and key reuse it,
+        // its graph not built again. Its mesh is hidden meanwhile (no glyph instances)
+        batch.emptySince = -1;
+      } else if (batch.emptySince < 0) {
         batch.emptySince = frame;
       } else if (frame > batch.emptySince + 1) {
         disposeBatch(batch, i);

@@ -18,6 +18,9 @@ import {
   parseFontLayout,
 } from './Fonts';
 import { text } from './TextFeature';
+import { installTexts } from './TextInstall';
+import type { TextObject } from './TextObject';
+import { createText } from './Texts';
 
 // The kernel's texture registry, owners and release are the real ones; the KTX2 file's load, the
 // layout's fetch and the logs are stand-ins
@@ -336,6 +339,56 @@ describe('a font and its scene', () => {
     expect(fns.lwarn).not.toHaveBeenCalled();
   });
 
+  test('a live text’s atlas becomes the next scene’s, released with the scene its last text was in', async () => {
+    let hooks: SceneHooks = {};
+    installTexts({
+      addSceneHooks: (added: SceneHooks) => {
+        hooks = added;
+        return () => {};
+      },
+      registerComponentHooks: vi.fn(),
+      registerCorePlugin: vi.fn(),
+    } as unknown as FeatureContext);
+    const switchScene = (prevId: string, nextId: string, sceneCode = () => {}) => {
+      hooks.exit?.(prevId);
+      hooks.worldCleared?.({} as never, prevId, { id: nextId } as SceneData);
+      setAssetOwnerScene(nextId);
+      sceneCode();
+      hooks.objectsCreated?.({ id: nextId } as SceneData);
+    };
+    setFontsData([serveFont('keptSans'), serveFont('codeSans')]);
+    setAssetOwnerScene('keptSceneA');
+    const kept = await loadFontAsync('keptSans');
+    const code = await loadFontAsync('codeSans');
+    const label = createText({ font: 'keptSans', text: 'A', persistent: true });
+    createText({ font: 'codeSans', text: 'A' });
+
+    // A → B: the persistent text stays, its atlas B's too; B's code makes a text in a font only A
+    // loaded: its atlas B's too. The text A made in it is gone with A
+    let fromCode: TextObject | undefined;
+    switchScene('keptSceneA', 'keptSceneB', () => {
+      fromCode = createText({ font: 'codeSans', text: 'A' });
+    });
+    expect(getAssetOwners(kept.atlas)).toEqual(['keptSceneA', 'keptSceneB']);
+    expect(getAssetOwners(code.atlas)).toEqual(['keptSceneA', 'keptSceneB']);
+    expect(releaseSceneOwnedAssets('keptSceneA').textures).toEqual([]);
+    expect([getFont('keptSans'), getFont('codeSans')]).toEqual([kept, code]);
+
+    // B → C: B's text went with B, so its atlas is freed with B; the persistent one follows its
+    // text again
+    expect(fromCode?.isDisposed).toBe(false);
+    switchScene('keptSceneB', 'keptSceneC');
+    expect(fromCode?.isDisposed).toBe(true);
+    expect(releaseSceneOwnedAssets('keptSceneB').textures).toEqual(['font:codeSans']);
+    expect(getFont('keptSans')).toBe(kept);
+
+    // In C the persistent text goes: C → D frees its atlas with C
+    label.dispose();
+    switchScene('keptSceneC', 'keptSceneD');
+    expect(releaseSceneOwnedAssets('keptSceneC').textures).toEqual(['font:keptSans']);
+    expect(getFont('keptSans')).toBeUndefined();
+  });
+
   test('outside an owner scope, belongs to the scene current when its atlas registers, as a texture', async () => {
     setFontsData([serveFont('switchSans')]);
     setAssetOwnerScene('fontSceneD');
@@ -418,9 +471,12 @@ describe('text()', () => {
       assetsLoaded: expect.any(Function),
     });
     expect(addSceneHooks).toHaveBeenCalledWith({
+      loadStart: expect.any(Function),
       exit: expect.any(Function),
+      worldCleared: expect.any(Function),
       assetsLoaded: expect.any(Function),
       objectsCreated: expect.any(Function),
+      loadSettled: expect.any(Function),
     });
     expect(registerComponentHooks).toHaveBeenCalledWith('CORE_TEXT', {
       onDeleteEntity: expect.any(Function),

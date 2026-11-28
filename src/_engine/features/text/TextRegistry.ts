@@ -4,6 +4,8 @@ import type { TextObject } from './TextObject';
 
 const texts = new Map<string, TextObject>();
 let isInstalled = false;
+/** A scene load is running (`loadStart` until `loadSettled`) */
+let isSceneLoading = false;
 let autoIdCounter = 0;
 
 /** The texts changed since the last drain, each once (its `isQueued` says so) */
@@ -22,6 +24,22 @@ export const isTextFeatureInstalled = () => isInstalled;
 export const setTextFeatureInstalled = () => {
   isInstalled = true;
 };
+
+/**
+ * Sets whether a scene load is running (from the `loadStart` scene hook to `loadSettled`). For
+ * `installTexts`.
+ * @internal
+ */
+export const setTextSceneLoading = (isLoading: boolean) => {
+  isSceneLoading = isLoading;
+};
+
+/**
+ * Whether a scene load is running: the renderer keeps an empty batch until it has settled, so the
+ * next scene's texts in that font and key reuse it.
+ * @internal
+ */
+export const isTextSceneLoading = () => isSceneLoading;
 
 /**
  * A text id no live text has (`text_<n>`), for a text created without an `id`. For `createText`.

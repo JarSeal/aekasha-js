@@ -223,6 +223,31 @@ describe('the texts’ system', () => {
     expect(text.batchSlot?.batch).not.toBe(first);
   });
 
+  test('an empty batch is kept through a scene load: the next scene’s text reuses it; disposed a frame after the load', () => {
+    const text = createText({ font: 'sans', text: 'A' });
+    step();
+    const batch = text.batchSlot!.batch;
+    sceneHooks[0].loadStart?.();
+    sceneHooks[0].exit?.('previous');
+    for (let i = 0; i < 4; i++) step();
+    expect(batch.textCount).toBe(0);
+    expect(getTextBatches()).toEqual([batch]);
+    // The next scene's text of the same font and key
+    const next = createText({ font: 'sans', text: 'AA' });
+    step();
+    expect(next.batchSlot?.batch).toBe(batch);
+    // Emptied again; the load settles: gone after a whole empty frame, as outside a load
+    next.dispose();
+    step();
+    sceneHooks[0].loadSettled?.();
+    step();
+    step();
+    expect(getTextBatches()).toContain(batch);
+    step();
+    expect(getTextBatches()).toEqual([]);
+    expect(batch.mesh.parent).toBeNull();
+  });
+
   test('dispose frees the text’s glyphs: the others move down', () => {
     const a = createText({ font: 'sans', text: 'AAA' });
     const b = createText({ font: 'sans', text: 'A' });

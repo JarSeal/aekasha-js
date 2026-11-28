@@ -3,7 +3,8 @@
 // the layout names too). The load downloads both at once, parses the layout into typed arrays
 // (`FontData`) and registers the atlas as an ordinary texture
 // (`font:<id>`), so the atlas is owned and released like any other: a scene's release frees it
-// once no material samples it, and its `dispose` drops the font. The `text()` feature's install
+// once no material samples it, and its `dispose` drops the font. A live text makes its atlas the
+// next scene's too at a scene switch (TextInstall.ts' `retagLiveTextAtlases`, p392 D6). The `text()` feature's install
 // adds the scene hooks that load a scene's `fonts` with its assets; `getFont` and `loadFontAsync`
 // work without it.
 import * as THREE from 'three/webgpu';
@@ -204,7 +205,8 @@ export const parseFontLayout = (id: string, layout: FontLayout, atlas: THREE.Tex
 /**
  * The loaded font with the id: a scene's `fonts`, loaded with it, or one {@link loadFontAsync}
  * loaded. A font leaves with its atlas: released with its scene once no material samples it, or
- * deleted.
+ * deleted. A text that outlives its scene (a persistent one) takes its font's atlas into the next
+ * scene, so the atlas goes with the scene its last text was in.
  * @param id the font's id (its `*.font.json`)
  * @returns the font, or undefined when it isn't loaded
  * @example

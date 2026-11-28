@@ -327,7 +327,8 @@ As built (section 1, 2026-11-28; not yet seen on a GPU: section 3 checks it):
   values still queue the text (no upload: `writeRow` compares).
 - **Left for later:** the per-text bounding sphere in the table (Phase 5's culling decision); a
   persistent text's atlas kept past its scene (D6's `retainedTextures`, Phase 4: until then a
-  persistent text in a scene-owned font loses its atlas at the scene switch).
+  persistent text in a scene-owned font loses its atlas at the scene switch; Phase 4 re-tags it
+  instead, see its As built).
 - **Tests:** `TextBatch.test.ts` (16: the capacity rule, a range and its empty room, the upload
   ranges and a pending one widened, a move to the end and the compaction, a removal and the row
   reused, an empty text, the buffers' growth, dispose, the material's blend state per variant;
@@ -538,6 +539,52 @@ As built (section 2, 2026-11-28):
    the banner at 0); `yarn sbp`.
 2. `moduleSideEffects.test.ts` and the layout check pass; the API baseline (`yarn
    verify:baselines --update` with the new entry).
+
+As built (section 1, 2026-11-28):
+
+- **D6 was mostly in already:** the exit's disposal (Phase 1), an entity's text with its entity
+  (Phase 1 section 2), an empty batch disposed after a whole empty frame (Phase 2). Two parts were
+  left: a text's atlas past its scene, and the batch surviving a reload.
+- **The atlas: re-tagged, not `retainedTextures`** (which Phase 2's As built named). A text's
+  batch material isn't registered, so a scene's release (`releaseOwnedAssets`: no registered
+  material samples it) freed a persistent text's atlas, and with it the font. A `retainedTextures`
+  hook would keep the atlas, but under the left scene's key only (`releaseAssetOwners` keeps a
+  kept asset's owners), so once its last text went the atlas stayed until that scene was released
+  again: never, if it isn't visited again (an atlas is up to 16 MB). Instead `TextInstall.ts`'
+  `retagLiveTextAtlases(sceneId)` gives every live text's atlas the next scene as an owner
+  (`runInAssetOwnerScope` + `retagAssetOwner`, a cache hit's rule) from two hooks: `worldCleared`
+  (the persistent texts, before the teardown's release with `deletePrevScene`) and
+  `objectsCreated` (also the texts the next scene's code or JSON made in a font only the previous
+  scene loaded, before the load's release). So an atlas goes with the scene its last text was in.
+  It covers every live text, not only D6's persistent ones; a persistent atlas has no owners and
+  is unchanged.
+- **A batch kept through a load:** "after a frame" alone didn't give D6's "a reload doesn't
+  rebuild its graph": frames run during a load (assets, the sky box's activation), so the exit's
+  empty batches were disposed before the next scene's texts existed. `TextRegistry.ts`' scene
+  loading flag (`setTextSceneLoading`, from the `loadStart` and `loadSettled` hooks, merging's
+  pattern) holds an empty batch (`emptySince` stays -1) while a load runs. A text of the same font
+  data and key reuses it, which a reload or a scene sharing the font does (the font's load is a
+  cache hit, the same `FontData`). Once the load has settled, an empty batch goes after a whole
+  empty frame, as before. A held batch whose atlas the load released is hidden (no instances) and
+  goes then; nothing can add to it (`getFont` no longer returns its font).
+- **SBP** (`yarn sbp --profile all`): `_engine/features/text` 2.6 kB in the first download (2,680
+  B, seven modules: `Fonts.ts` 1.6, `TextInstall.ts` 0.8, `TextRendererLoad.ts` 0.4,
+  `TextRegistry.ts`, `TextEntity.ts`, `TextFeature.ts`, `FontLayoutFormat.ts`); lazy:
+  `TextSystem.js` 6.0, `TextObject.js` 1.9, `Texts.js` 1.0, `TextSceneSpawn.js` 0.7 and
+  `textShowcase.js` 2.5 kB. Three app budgets were over: the initial (423.2 kB), `assets/index.js`
+  (418.5) and the `app` group (27.7 kB: `textShowcase`'s data, +0.9 kB, every scene's JSON being in
+  the first download). Set: the group `_engine/features/text` 4 KiB (`suggestBudget`), the initial
+  423 → 425, `assets/index.js` 418 → 420 and `app` 27 → 29 KiB, and a 0 `modules` budget for each
+  lazy text module (the renderer's seven, `TextObject.ts`, `Texts.ts`, `TextSceneSpawn.ts`), so a
+  static import of one fails by name. The banner's and the uiKit's feature groups were at 0
+  already (`FEATURE_GROUPS`). All 46, 28 and 41 budgets within. The diffs against `bundle.json`
+  (`assets/index.js` +3.3 kB, `assets/index.css` +0.5 kB, the new text chunks, the embeds' CSS
+  +0.5 kB) are recorded before the PR (the epic's Branches and PRs).
+- **Tests:** `TextSystem.test.ts` (an empty batch kept through a load and reused by the next
+  scene's text, gone a whole empty frame after it settles), `Fonts.test.ts` (on the kernel's own
+  owners and release: a persistent text's atlas taken from scene to scene and freed with the
+  scene its text went in; a text the next scene's code made in a font only the previous scene
+  loaded; the `text()` hooks' list). `yarn test`: 5,220 passed.
 
 ### Phase 5: Measure
 

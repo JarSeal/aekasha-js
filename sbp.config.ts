@@ -89,11 +89,15 @@ const profiles: SbpProfile[] = [
     // `createText`, the handle and the layout ship only with a caller), with `assets/index.css`'
     // drift since its baseline (+0.5 KiB, no text CSS), took the initial to 421.4 and
     // `assets/index.js` to 416.7 KiB:
-    // 420 → 423 and 416 → 418 KiB (at least 1 KiB over each)
+    // 420 → 423 and 416 → 418 KiB (at least 1 KiB over each). p392 Phase 4: the texts' first
+    // download (`_engine/features/text` 1.9 → 2.6 KiB: the renderer's loader and systems, the
+    // install's scene hooks; the renderer, the handle, the API and the scene spawn are lazy) and
+    // the `textShowcase` scene's data (`app` +0.9 KiB) took the initial to 423.2 and
+    // `assets/index.js` to 418.5 KiB: 423 → 425 and 418 → 420 KiB (at least 1 KiB over each)
     budgets: {
-      initial: 423 * KIB,
+      initial: 425 * KIB,
       chunks: {
-        'assets/index.js': 418 * KIB,
+        'assets/index.js': 420 * KIB,
         // p613 D5: the draggable windows' styles left with the windows. p801: the UI kit's design
         // tokens (`ui/styles/tokens.css`, in every build) took it from 0.9 to 2.3 KiB. p808
         // Phase 8: 4 → 6 KiB (`suggestBudget` of 4.2 KiB): the game HUD example's minimap is the
@@ -122,6 +126,12 @@ const profiles: SbpProfile[] = [
         // (5,087 B, 33 B under): 5 → 6 KiB
         '_engine/features/instancing': 6 * KIB,
         '_engine/features/lines': 6 * KIB,
+        // p392 Phase 4: p391's font load and the texts' install (its scene hooks, the `TEXT`
+        // hooks, the renderer's systems and loader, the registry): 2.6 KiB (2,680 B, seven
+        // modules), `suggestBudget`. Everything that draws or makes a text is lazy (the modules
+        // below at 0): `TextSystem.js` 6.0 KiB, `TextObject.js` 1.9, `Texts.js` 1.0 and
+        // `TextSceneSpawn.js` 0.7 KiB
+        '_engine/features/text': 4 * KIB,
         '_engine/features/lod': 7 * KIB,
         // p372 Phase 1: the merge groups' API, hooks and build system (1.9 KiB gzip, two modules);
         // the merge itself (`GeometryMerge.js`) loads with the first build. Phase 2's in-place
@@ -203,8 +213,9 @@ const profiles: SbpProfile[] = [
         // (every scene's JSON is in the first download; its code loads with it, `instanceStress.js`).
         // p377 Phase 3: 15 → 19 KiB (18.0 KiB): `streamingGrid`'s ruin kit, kept to 16 cells for it.
         // p310: 19 → 27 KiB (25.9 KiB): `terrainShowcase`'s data (6.5 KiB) and `exampleTerrain`'s
-        // (1.5 KiB)
-        app: 27 * KIB,
+        // (1.5 KiB). p392: 27 → 29 KiB (27.7 KiB): `textShowcase`'s data (six stations, three
+        // fonts, the JSON texts)
+        app: 29 * KIB,
         toolkit: 7 * KIB,
       },
       modules: {
@@ -220,6 +231,19 @@ const profiles: SbpProfile[] = [
         // the device tracker only with an app that calls it
         '_engine/ui/game/': 0,
         '_engine/kernel/input/InputDevice.ts': 0,
+        // p392 Phase 4: the texts' renderer loads with the first text, or a scene listing fonts
+        // (`TextRendererLoad.ts`); the handle and the API with their first caller (the template's
+        // first download makes no text); the JSON texts' spawn with a scene that has `texts`
+        '_engine/features/text/TextSystem.ts': 0,
+        '_engine/features/text/TextBatch.ts': 0,
+        '_engine/features/text/TextTable.ts': 0,
+        '_engine/features/text/TextMaterial.ts': 0,
+        '_engine/features/text/MtsdfNode.ts': 0,
+        '_engine/features/text/TextLayout.ts': 0,
+        '_engine/features/text/TextObjectLayout.ts': 0,
+        '_engine/features/text/TextObject.ts': 0,
+        '_engine/features/text/Texts.ts': 0,
+        '_engine/features/text/TextSceneSpawn.ts': 0,
       },
     },
   },
