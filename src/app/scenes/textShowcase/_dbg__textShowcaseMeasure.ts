@@ -68,8 +68,10 @@ export type TextMeasureSummary = {
   gpuSamples: number;
 };
 
-/** The table's bytes for `rows` rows: one line at first, doubled until they fit */
+/** The table's bytes for `rows` rows: one line at first, doubled until they fit; none without a
+ * row (no batch) */
 const getTableBytes = (rows: number) => {
+  if (rows === 0) return 0;
   let lines = 1;
   while (lines * TABLE_ROWS_PER_LINE < rows) lines *= 2;
   return lines * TABLE_LINE_BYTES;
