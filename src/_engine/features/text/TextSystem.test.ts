@@ -5,6 +5,8 @@ const m = vi.hoisted(() => ({
   fonts: new Map<string, unknown>(),
   lerror: vi.fn(),
   lwarn: vi.fn(),
+  hasHud: false,
+  motion: 1,
 }));
 vi.mock(import('../../kernel/config/Config'), async (importOriginal) => {
   const original = await importOriginal();
@@ -15,6 +17,12 @@ vi.mock(import('../../utils/Logger'), async (importOriginal) => ({
   lerror: m.lerror,
   lwarn: m.lwarn,
 }));
+vi.mock(import('../../ui/core/HUD'), async (importOriginal) => ({
+  ...(await importOriginal()),
+  hasHudRoot: () => m.hasHud,
+  getHUDRootCMP: () => ({ elem: {} }) as CMPHandle,
+}));
+vi.mock(import('../../ui/core/Motion'), () => ({ getMotionFactor: () => m.motion }));
 vi.mock(import('./Fonts'), async (importOriginal) => ({
   ...(await importOriginal()),
   getFont: (id: string) => m.fonts.get(id) as FontData | undefined,
@@ -26,12 +34,13 @@ import type { FeatureContext } from '../../kernel/init/Features';
 import { APP_RENDER_SYNC_ORDER, ECSSystemStage } from '../../kernel/loop/SystemStages';
 import { createRootScene, getRootScene } from '../../kernel/scene/Scene';
 import type { SceneHooks } from '../../kernel/scene/SceneHooks';
+import type { CMPHandle } from '../../ui/core/CMPTypes';
 import type { FontData } from './Fonts';
 import { TEXT_PLANE_ATTRIBUTE } from './TextMaterial';
 import type { TextObject } from './TextObject';
 import { getTextUpdateQueue } from './TextRegistry';
 import { getLoadedTextRenderer, loadTextRendererAsync } from './TextRendererLoad';
-import { getTextBatches, updateTexts } from './TextSystem';
+import { getFadingTexts, getTextBatches, updateTexts } from './TextSystem';
 import { TEXT_TABLE_BASE_FLOATS } from './TextTable';
 import { getTextVariant, TEXT_EFFECT_BITS } from './TextVariants';
 import { installTexts } from './TextInstall';
@@ -117,6 +126,9 @@ describe('the texts’ system', () => {
     m.fonts.set('mono', mono);
     m.lwarn.mockClear();
     m.lerror.mockClear();
+    m.hasHud = false;
+    m.motion = 1;
+    setTextEffectClock(null);
     // The previous test's texts go, and their batches after a whole empty frame
     sceneHooks[0].exit?.('previous');
     step();
@@ -439,6 +451,131 @@ describe('the texts’ system', () => {
     setTextEffectClock(null);
     step();
     expect(textTimeUniform.value).toBe(getElapsedTime());
+  });
+
+  describe('fades', () => {
+    let seconds = 10;
+    beforeEach(() => {
+      seconds = 10;
+      setTextEffectClock(() => seconds);
+    });
+    /** A frame at the effects' clock's `at` seconds */
+    const stepAt = (at: number) => {
+      seconds = at;
+      step();
+    };
+
+    test('a fade in: transparent on its first frame, ease-out on the effects’ clock, then off the list', () => {
+      const text = createText({ font: 'sans', text: 'A', opacity: 0.5, fadeIn: 1000 });
+      expect(getFadingTexts()).toHaveLength(0);
+      stepAt(10);
+      expect(getFadingTexts()).toEqual([text]);
+      expect(opacityOf(text)).toBe(0);
+      stepAt(10.5);
+      // 1 − (1 − 0.5)²
+      expect(opacityOf(text)).toBeCloseTo(0.5 * 0.75);
+      expect(text.opacity).toBe(0.5);
+      stepAt(11);
+      expect(opacityOf(text)).toBe(0.5);
+      expect([getFadingTexts().length, text.fadeIndex, text.fadeOpacity]).toEqual([0, -1, 1]);
+      // Nothing per frame from then on: a colour change writes the full opacity
+      text.setOpacity(0.25);
+      stepAt(12);
+      expect(opacityOf(text)).toBe(0.25);
+    });
+
+    test('a fade out: live until its end, then disposed, its glyphs freed the next frame', () => {
+      const text = createText({ font: 'sans', text: 'A' });
+      stepAt(10);
+      const batch = text.batchSlot!.batch;
+      text.dispose({ fade: 1000 });
+      stepAt(10);
+      expect(opacityOf(text)).toBe(1);
+      stepAt(10.5);
+      expect(opacityOf(text)).toBeCloseTo(0.25);
+      expect([text.isFadingOut, text.isDisposed]).toEqual([true, false]);
+      stepAt(11);
+      expect(opacityOf(text)).toBe(0);
+      expect([text.isFadingOut, text.isDisposed]).toEqual([false, true]);
+      expect(getFadingTexts()).toHaveLength(0);
+      stepAt(11.1);
+      expect([text.batchSlot, batch.textCount]).toEqual([null, 0]);
+    });
+
+    test('a text entity faded out: its entity deleted at the end', () => {
+      const world = new ECSWorld({ id: 'textFades' });
+      const entityId = createTextEntity({ text: 'A', font: 'sans' }, { world });
+      const text = getTextForEntity(entityId, world)!;
+      stepAt(10);
+      text.dispose({ fade: 500 });
+      // Started by the system's next frame
+      stepAt(10.25);
+      stepAt(10.5);
+      expect(world.isAlive(entityId)).toBe(true);
+      stepAt(10.75);
+      expect(world.isAlive(entityId)).toBe(false);
+      expect(text.isDisposed).toBe(true);
+    });
+
+    test('a fade out interrupting a fade in starts where it was, over its whole duration', () => {
+      const text = createText({ font: 'sans', text: 'A', fadeIn: 1000 });
+      stepAt(10);
+      stepAt(10.5);
+      expect(opacityOf(text)).toBeCloseTo(0.75);
+      text.dispose({ fade: 1000 });
+      stepAt(10.5);
+      expect(getFadingTexts()).toEqual([text]);
+      expect(opacityOf(text)).toBeCloseTo(0.75);
+      stepAt(11);
+      expect(opacityOf(text)).toBeCloseTo(0.75 * 0.25);
+      stepAt(11.5);
+      expect(text.isDisposed).toBe(true);
+    });
+
+    test('a clock that goes back restarts the fade there; texts fading together keep their own', () => {
+      const a = createText({ font: 'sans', text: 'A', fadeIn: 1000 });
+      stepAt(10);
+      const b = createText({ font: 'sans', text: 'A', fadeIn: 2000 });
+      stepAt(10.5);
+      expect(getFadingTexts()).toEqual([a, b]);
+      stepAt(5);
+      expect([opacityOf(a), opacityOf(b)].map((o) => +o.toFixed(4))).toEqual([0.75, 0]);
+      stepAt(5.5);
+      expect(opacityOf(a)).toBeCloseTo(0.75 + 0.25 * 0.75);
+      expect(opacityOf(b)).toBeCloseTo(1 - 0.75 * 0.75);
+      stepAt(6);
+      expect(getFadingTexts()).toEqual([b]);
+      expect(b.fadeIndex).toBe(0);
+    });
+
+    test('reduced motion: the durations × the HUD root’s motion factor, 0 instant', () => {
+      m.hasHud = true;
+      m.motion = 0;
+      const shown = createText({ font: 'sans', text: 'A', fadeIn: 1000 });
+      stepAt(10);
+      expect(opacityOf(shown)).toBe(1);
+      expect(getFadingTexts()).toHaveLength(0);
+      shown.dispose({ fade: 1000 });
+      stepAt(10);
+      expect(shown.isDisposed).toBe(true);
+
+      m.motion = 0.5;
+      const half = createText({ font: 'sans', text: 'A', fadeIn: 1000 });
+      stepAt(10);
+      stepAt(10.25);
+      expect(opacityOf(half)).toBeCloseTo(0.75);
+      stepAt(10.5);
+      expect(getFadingTexts()).toHaveLength(0);
+    });
+
+    test('the scene exit disposes a fading text, which leaves the list', () => {
+      const text = createText({ font: 'sans', text: 'A', fadeIn: 1000 });
+      stepAt(10);
+      sceneHooks[0].exit?.('scene');
+      expect(text.isDisposed).toBe(true);
+      stepAt(10.1);
+      expect(getFadingTexts()).toHaveLength(0);
+    });
   });
 
   test('a hidden text’s row has opacity 0 (its quads collapse)', () => {

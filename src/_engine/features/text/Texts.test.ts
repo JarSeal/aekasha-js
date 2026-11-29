@@ -31,7 +31,13 @@ import { createRootScene, getRootScene } from '../../kernel/scene/Scene';
 import type { SceneHooks } from '../../kernel/scene/SceneHooks';
 import type { FontData } from './Fonts';
 import { TextLayoutBuffer } from './TextLayout';
-import { TEXT_DIRTY_BATCH, TEXT_DIRTY_LAYOUT, TEXT_DIRTY_ROW, type TextObject } from './TextObject';
+import {
+  TEXT_DIRTY_BATCH,
+  TEXT_DIRTY_FADE,
+  TEXT_DIRTY_LAYOUT,
+  TEXT_DIRTY_ROW,
+  type TextObject,
+} from './TextObject';
 import { layoutTextObject } from './TextObjectLayout';
 import { clearTextUpdateQueue, getTextUpdateQueue } from './TextRegistry';
 import { bindTextToEntity, createText, createTextEntity, getText, getTextForEntity } from './Texts';
@@ -393,6 +399,54 @@ describe('texts', () => {
     expect(getTextUpdateQueue()).toHaveLength(0);
   });
 
+  test('fades: fadeIn starts transparent, dispose({ fade }) keeps the text live, dispose() ends it', () => {
+    const plain = createText({ font: 'sans', text: 'A' });
+    expect([plain.fadeOpacity, plain.dirtyFlags & TEXT_DIRTY_FADE]).toEqual([1, 0]);
+    const text = createText({ font: 'sans', text: 'A', fadeIn: 300 });
+    expect([text.fadeOpacity, text.fade.to, text.fade.ms]).toEqual([0, 1, 300]);
+    expect(text.dirtyFlags & TEXT_DIRTY_FADE).toBe(TEXT_DIRTY_FADE);
+    drain();
+
+    text.dispose({ fade: 250 });
+    expect([text.isDisposed, text.isFadingOut]).toEqual([false, true]);
+    expect([text.fade.to, text.fade.ms]).toEqual([0, 250]);
+    expect(getText(text.id)).toBe(text);
+    expect(getTextUpdateQueue()).toEqual([text]);
+    expect(text.dirtyFlags).toBe(TEXT_DIRTY_FADE);
+    // Its setters still work; its id stays taken
+    text.setColor('#ff0000');
+    expect(text.dirtyFlags & TEXT_DIRTY_ROW).toBe(TEXT_DIRTY_ROW);
+    expect(() => createText({ font: 'sans', id: text.id })).toThrow(/already exists/);
+    drain();
+
+    // dispose() mid-fade: at once
+    text.dispose();
+    expect([text.isDisposed, text.isFadingOut]).toEqual([true, false]);
+    expect(getText(text.id)).toBeUndefined();
+    plain.dispose({ fade: 0 });
+    expect(plain.isDisposed).toBe(true);
+    drain();
+  });
+
+  test('an invalid fade is warned and instant', () => {
+    const text = createText({ font: 'sans', fadeIn: -5 });
+    expect([text.fadeOpacity, text.dirtyFlags & TEXT_DIRTY_FADE]).toEqual([1, 0]);
+    expect(m.lwarn).toHaveBeenCalledTimes(1);
+    expect(m.lwarn.mock.calls[0][0]).toMatch(/fadeIn -5 isn't a duration/);
+    text.dispose({ fade: NaN });
+    expect(text.isDisposed).toBe(true);
+    expect(m.lwarn).toHaveBeenCalledTimes(2);
+    drain();
+  });
+
+  test('the scene exit disposes a fading text at once', () => {
+    const text = createText({ font: 'sans' });
+    text.dispose({ fade: 500 });
+    sceneHooks[0].exit?.('scene');
+    expect(text.isDisposed).toBe(true);
+    drain();
+  });
+
   test('the scene exit disposes every text but the persistent ones', () => {
     const scene = createText({ font: 'sans' });
     const kept = createText({ font: 'sans', persistent: true });
@@ -528,6 +582,10 @@ describe('texts', () => {
       const disposed = createText({ font: 'sans' });
       disposed.dispose();
       expect(() => bindTextToEntity(disposed, other, world)).toThrow(/disposed/);
+      const fading = createText({ font: 'sans' });
+      fading.dispose({ fade: 200 });
+      expect(() => bindTextToEntity(fading, other, world)).toThrow(/fading out/);
+      fading.dispose();
       world.deleteEntity(other);
       expect(() => bindTextToEntity(createText({ font: 'sans' }), other, world)).toThrow(/gone/);
       world.deleteEntity(entityId);

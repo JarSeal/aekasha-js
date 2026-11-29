@@ -235,6 +235,10 @@ export type TextProps = TextLocalTransform & {
   blend?: TextBlend;
   /** Outline, softness, pulse, gradient, glow, shadow. Default none. */
   effects?: TextEffects;
+  /** A fade in from transparent over this many ms, started on the text's first drawn frame
+   * (ease-out, on the effects' clock: `setTextEffectClock`; instant under the kit's reduced
+   * motion). Default none. `dispose({ fade })` is the fade out. */
+  fadeIn?: number;
   /** Default true. */
   visible?: boolean;
   /** Default `{ to: 'WORLD' }`. */

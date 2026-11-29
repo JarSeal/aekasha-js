@@ -379,6 +379,81 @@ As built (step 3, 2026-11-29; macOS, Chrome, Apple GPU):
 
 D3, the `isDisposed` flag, reduced motion; a station spawning and removing texts on a timer.
 
+Steps (2026-11-29):
+
+1. The API and the system, no station: `fadeIn` on `TextProps`, `dispose({ fade })` and
+   `isFadingOut` on the handle, the handle's fade state; the system's fade list (a fade started
+   when the system first sees it, on the effects' clock, ease-out, the row's opacity × the fade's;
+   a fade-in's end leaves the list, a fade-out's disposes the text), reduced motion (the durations
+   × the kit's motion factor), the scene exit disposing at once. Tests. `features/text/CLAUDE.md`'s
+   Texts and Text disposal.
+2. `textShowcase`'s Fades station: texts spawned and removed with fades on the step clock (one
+   mid fade-in, one shown, one mid fade-out at each whole second), a text entity removed with a
+   fade (its entity deleted at the end), a fade-out interrupting a fade-in; its scene runner
+   variant; seen on WebGPU and WebGL2, and under reduced motion (`setKitPreferences`); `yarn sbp`.
+
+Decisions (2026-11-29, before step 1; where the design was open or the sketch disagreed with the
+code's rules):
+
+- **No `removeText`: the handle's `dispose({ fade })`.** The naming rule pairs `create` with
+  `delete`, and a text's removal is already its `dispose()` (the app's, its entity's, a scene
+  exit's); a `removeText` beside it would be a second name for one thing. `dispose()` and
+  `dispose({ fade: 0 })` stay immediate. `getTextForEntity(id)?.dispose({ fade })` fades a text
+  entity, its entity deleted with the text at the end.
+- **During a fade-out the text is live:** `isDisposed` false (it turns true when the fade ends),
+  `isFadingOut` true (new), `getText` still finds it and its id stays taken until the end; its
+  setters still work. `bindTextToEntity` refuses it (as a disposed one). `dispose()` during it
+  disposes at once; another `dispose({ fade })` restarts it from the current opacity. The scene
+  exit (`disposeNonPersistentTexts`) and an entity's deletion dispose at once, mid-fade or not
+  (D3). The `isDisposed` getter D3 names exists since p392: what's new is when it turns true.
+- **The clock is the effects'** (`setTextEffectClock`, else the main loop's `getElapsedTime`): a
+  fade follows the play speed, stands still while the loop is paused (a fade-out then finishes
+  after the pause) and replays the same on the step clock, so the scene runner's snapshot of a
+  station mid-fade is the same on every run. A fade starts when the system first handles it (a
+  new text's first drawn frame: the renderer's chunk may still be loading at `createText`), its
+  progress `(now − start) ÷ duration`; a clock that goes back (another clock set) restarts it there
+  from the opacity it had reached, one that jumps ahead ends it.
+- **The curve:** ease-out, `1 − (1 − p)²`, from the opacity at the start to the end (a fade-out
+  interrupting a fade-in starts where the fade-in was, over its whole duration).
+- **Reduced motion:** each fade's duration × the kit's motion factor (`getMotionFactor` of the
+  HUD root, read when the fade starts; 1 without a HUD root), so 0 makes it instant (D3) and an
+  app's own `--aek-motion` scales it as the kit's JS timings do.
+- **The row's opacity** is the text's `opacity` × its fade's (`TextObject.fadeOpacity`,
+  `@internal`); `opacity` reads the app's value throughout. The graph's `opacityNode` is the row's,
+  so a fade covers the effects' layers too. A fade with an explicit `ALPHA_TO_COVERAGE` dithers or
+  cuts at 0.5 (its alpha is a coverage): `AUTO`'s `BLEND` is the fades' blend.
+- **Not in the scene JSON:** `fadeIn` isn't in `TextEntitySchema` (the effects aren't either: a
+  JSON text is made with its scene, behind its load).
+- An invalid duration (negative, NaN, infinite) is warned naming the text, and that fade is
+  instant.
+
+As built (step 1, 2026-11-29; no browser run: step 2's station is the first thing that shows a
+fade):
+
+- **The handle** (`TextObject.ts`): `fadeIn` (`TextTypes.ts`' `TextProps`, so `TextEntityProps`
+  too), `dispose(opts?: { fade? })` (its JSDoc's `@example` a toast), `isFadingOut`;
+  `@internal`: `TEXT_DIRTY_FADE` (8, not in a new text's `TEXT_DIRTY_ALL`: only with `fadeIn`),
+  `fadeOpacity` (0 from the start with `fadeIn`), `fade` (`{ to, ms }`, the fade asked for),
+  `fadeIndex`. `bindTextToEntity` refuses a fading-out text ("disposed (or fading out)").
+- **The system** (`TextSystem.ts`): `startFade` from the queue's drain (before the batch work, so
+  a text a full table refuses still fades), `updateFades` after the drain while the list holds a
+  text, `endFade` a swap-remove; the start, the duration (the motion factor applied: the handle's
+  `fade.ms` isn't written) and the start opacity in typed arrays by `fadeIndex`, doubled as
+  needed (no allocation per frame); `writeRow` writes `opacity × fadeOpacity`.
+  `getFadeMotionFactor` imports `ui/core/HUD.ts` (`hasHudRoot`, `getHUDRootCMP`) and
+  `ui/core/Motion.ts`, both in the first download already (the boot's HUD root), as `Viewports.ts`
+  does. `getFadingTexts` (`@internal`) for the tests and the debugger.
+- **A fade-out's end** disposes the text in the fade pass, after the queue's drain, so its glyphs
+  leave the batch in the next frame's drain (its row at 0 meanwhile); its entity is deleted at
+  once.
+- **Tests:** `Texts.test.ts` (3 new: the fades' state, live and its id taken, `dispose()` mid-fade,
+  `fade: 0`; invalid durations; the scene exit mid-fade; and the refusal in `bindTextToEntity`'s
+  test), `TextSystem.test.ts` (7 new, the HUD root and the motion factor stubbed: a fade-in's first
+  frame, curve and end with the opacity kept apart; a fade-out to its disposal and the glyphs freed
+  after; a text entity's entity deleted; a fade-out interrupting a fade-in; a clock going back with
+  two texts fading; reduced motion at 0 and 0.5; the scene exit). `yarn test`: 5,266 pass; `tsc`
+  (both), lint and the docs ratchet clean.
+
 ### Phase 4: Measure
 
 Each effect's GPU cost against the fill alone on 1,000 texts (WebGPU, WebGL2), and the cost of a

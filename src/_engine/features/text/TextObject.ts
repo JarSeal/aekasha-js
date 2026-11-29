@@ -43,6 +43,11 @@ export const TEXT_DIRTY_ROW = 2;
  * @internal
  */
 export const TEXT_DIRTY_BATCH = 4;
+/**
+ * A fade was asked for (`fadeIn`, `dispose({ fade })`): the system starts it.
+ * @internal
+ */
+export const TEXT_DIRTY_FADE = 8;
 const TEXT_DIRTY_ALL = TEXT_DIRTY_LAYOUT | TEXT_DIRTY_ROW | TEXT_DIRTY_BATCH;
 
 /** The default size by sizing: a metre, 16 CSS pixels */
@@ -121,6 +126,22 @@ export class TextObject {
    * @internal
    */
   batchSlot: TextBatchSlot | null = null;
+  /**
+   * The fade's factor on the row's opacity (1 without a fade), written by the feature's system.
+   * @internal
+   */
+  fadeOpacity = 1;
+  /**
+   * The fade asked for: its end opacity (1 in, 0 out) and duration in ms. The system starts it
+   * (`TEXT_DIRTY_FADE`) from `fadeOpacity`.
+   * @internal
+   */
+  readonly fade = { to: 1, ms: 0 };
+  /**
+   * Its place in the system's list of fading texts, -1 while it isn't fading (TextSystem.ts).
+   * @internal
+   */
+  fadeIndex = -1;
 
   private _text: string;
   private _font: FontData;
@@ -144,6 +165,7 @@ export class TextObject {
   private _lineCount = 0;
   private readonly _bounds = new THREE.Box3();
   private disposed = false;
+  private fadingOut = false;
 
   /**
    * Use `createText`.
@@ -180,6 +202,15 @@ export class TextObject {
     }
     this.writeLocalTransform(props);
     if (props.attach) this.attach(props.attach);
+    if (props.fadeIn !== undefined) {
+      const ms = this.checkFadeMs(props.fadeIn, 'fadeIn');
+      if (ms > 0) {
+        this.fadeOpacity = 0;
+        this.fade.to = 1;
+        this.fade.ms = ms;
+        this.dirtyFlags |= TEXT_DIRTY_FADE;
+      }
+    }
     queueTextUpdate(this);
   }
 
@@ -308,9 +339,15 @@ export class TextObject {
   get isLayoutDirty() {
     return (this.dirtyFlags & TEXT_DIRTY_LAYOUT) !== 0;
   }
-  /** Whether `dispose()` ran (by the app, its entity or a scene exit): the text draws no more. */
+  /** Whether the text is gone: `dispose()` ran (by the app, its entity or a scene exit), or the
+   * fade out of `dispose({ fade })` ended. It draws no more. */
   get isDisposed() {
     return this.disposed;
+  }
+  /** Whether `dispose({ fade })` is fading the text out: it's still live (`getText` finds it, its
+   * id is taken) until `isDisposed` turns true at the fade's end. */
+  get isFadingOut() {
+    return this.fadingOut;
   }
 
   // --------------------------------------------------------------------------
@@ -486,11 +523,36 @@ export class TextObject {
     this.markDirty(TEXT_DIRTY_ROW);
   }
 
-  /** Removes the text and frees its glyphs. Idempotent. A text entity (`createTextEntity`) is
-   * deleted with it; a bound entity (`bindTextToEntity`) loses its `TEXT` component. */
-  dispose() {
+  /**
+   * Removes the text and frees its glyphs, at once or after a fade out. Idempotent. A text entity
+   * (`createTextEntity`) is deleted with it; a bound entity (`bindTextToEntity`) loses its `TEXT`
+   * component.
+   * @param opts `fade`: the ms over which the text fades out first (ease-out from its current
+   *   fade, on the effects' clock; instant under the kit's reduced motion). It stays live
+   *   meanwhile (`isFadingOut`) and is disposed at the end: code that keeps the handle checks
+   *   `isDisposed` after it. A scene exit or its entity's deletion disposes it at once.
+   * @example
+   * ```ts
+   * import { createText } from 'aekasha/text';
+   *
+   * const toast = createText({ text: 'Saved', font: 'plexSans', size: 0.3, fadeIn: 200 });
+   * toast.dispose({ fade: 400 }); // gone 400 ms later (toast.isFadingOut until then)
+   * ```
+   */
+  dispose(opts?: { fade?: number }) {
     if (this.disposed) return;
+    if (opts?.fade !== undefined) {
+      const ms = this.checkFadeMs(opts.fade, 'dispose({ fade })');
+      if (ms > 0) {
+        this.fadingOut = true;
+        this.fade.to = 0;
+        this.fade.ms = ms;
+        this.markDirty(TEXT_DIRTY_FADE);
+        return;
+      }
+    }
     this.disposed = true;
+    this.fadingOut = false;
     const binding = this.entityBinding;
     this.entityBinding = null;
     unregisterText(this.id);
@@ -530,6 +592,13 @@ export class TextObject {
     if (this.disposed) return;
     this.dirtyFlags |= flags;
     queueTextUpdate(this);
+  }
+
+  /** A fade's duration in ms: 0 (instant) for one that isn't a finite number ≥ 0, warned */
+  private checkFadeMs(ms: number, option: string) {
+    if (ms >= 0 && Number.isFinite(ms)) return ms;
+    lwarn(`[Text] Text "${this.id}": ${option} ${ms} isn't a duration in ms (≥ 0). Not faded.`);
+    return 0;
   }
 
   /** Writes a valid size; warns and returns false for another */

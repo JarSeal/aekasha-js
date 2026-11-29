@@ -175,7 +175,7 @@ export const createTextEntity = (props: TextEntityProps, opts?: CreateEntityOpts
  * component) disposes the text, disposing the text removes the component. Placement is separate:
  * `text.attach({ to: 'ENTITY', entityId })` makes it follow the entity. An entity holds at most
  * one text.
- * @param text the text, not disposed and bound to no entity
+ * @param text the text, not disposed or fading out, and bound to no entity
  * @param entityId an entity without a text
  * @param ecsWorld the entity's world (default: the default world)
  * @example
@@ -194,11 +194,12 @@ export const bindTextToEntity = (text: TextObject, entityId: number, ecsWorld?: 
     ecsWorld || existsOrThrow(getECSWorld(), 'Could not get ECS world in bindTextToEntity.');
   if (
     text.isDisposed ||
+    text.isFadingOut ||
     text.entityBinding ||
     !world.isAlive(entityId) ||
     world.hasComponent(entityId, ComponentType.TEXT)
   ) {
-    const msg = `Cannot bind text "${text.id}" to entity ${entityId}: the text is disposed or already bound, or the entity is gone or already has a text (bindTextToEntity).`;
+    const msg = `Cannot bind text "${text.id}" to entity ${entityId}: the text is disposed (or fading out) or already bound, or the entity is gone or already has a text (bindTextToEntity).`;
     lerror(msg);
     throw new Error(msg);
   }

@@ -2,9 +2,10 @@
 // runs `updateTexts` from the systems it registers). It drains the update queue (TextRegistry.ts): a text whose
 // batch key changed moves batches, a text whose layout is dirty is laid out into the one shared
 // buffer and copied into its glyph range, a text whose row is dirty gets its row written. Then
-// the attached texts (the followers) get their rows written from their targets' final poses when
-// those changed, the batches compact and flush, and a batch empty for a frame is disposed (one
-// that empties during a scene load waits until the load has settled: D6).
+// the fading texts get their rows' opacity (p393 D3; nothing while none fades), the attached
+// texts (the followers) their rows from their targets' final poses, the batches compact and
+// flush, and a batch empty for a frame is disposed (one that empties during a scene load waits
+// until the load has settled: D6).
 //
 // Two levels (p392 Phase 5 step 4): a table (`TextBatchTable.ts`) per font data, variant, depth
 // test, render order and dynamic flag, and a batch per table and cell. A static text (a world one in
@@ -20,6 +21,8 @@ import { IS_DEBUG_ENV } from '../../kernel/config/Config';
 import { ComponentType } from '../../kernel/ecs/ECSCoreComponents';
 import { getElapsedTime, getMainLoopFrame } from '../../kernel/loop/MainLoop';
 import { getRootScene } from '../../kernel/scene/Scene';
+import { getHUDRootCMP, hasHudRoot } from '../../ui/core/HUD';
+import { getMotionFactor } from '../../ui/core/Motion';
 import { lerror, lwarn } from '../../utils/Logger';
 import type { FontData } from './Fonts';
 import { getTextCellKey, TEXT_DYNAMIC_CELL, TextBatch, type TextBatchSlot } from './TextBatch';
@@ -27,7 +30,13 @@ import { TextBatchTable } from './TextBatchTable';
 import { packTextEffects } from './TextEffectLayout';
 import { textTimeUniform } from './TextEffects';
 import { TextLayoutBuffer } from './TextLayout';
-import { TEXT_DIRTY_BATCH, TEXT_DIRTY_LAYOUT, TEXT_DIRTY_ROW, type TextObject } from './TextObject';
+import {
+  TEXT_DIRTY_BATCH,
+  TEXT_DIRTY_FADE,
+  TEXT_DIRTY_LAYOUT,
+  TEXT_DIRTY_ROW,
+  type TextObject,
+} from './TextObject';
 import { layoutTextObject } from './TextObjectLayout';
 import {
   clearTextUpdateQueue,
@@ -46,6 +55,21 @@ const tablesByFont = new Map<FontData, Map<string, TextBatchTable>>();
 const batches: TextBatch[] = [];
 /** The texts attached to an entity or an Object3D: their rows follow their targets */
 const followers: TextBatchSlot[] = [];
+// p393 D3
+/** The texts fading in or out: their row's opacity written each frame until the end */
+const fading: TextObject[] = [];
+/** Each fading text's start on the effects' clock (s), its duration (ms, the motion factor's
+ * applied) and its opacity at the start, by its `fadeIndex` */
+let fadeStarts = new Float64Array(16);
+let fadeDurations = new Float64Array(16);
+let fadeFroms = new Float32Array(16);
+
+/** A typed array twice as long, its values kept */
+const grow = <T extends Float64Array | Float32Array>(array: T): T => {
+  const grown = new (array.constructor as new (length: number) => T)(array.length * 2);
+  grown.set(array);
+  return grown;
+};
 const scratchWorld = new THREE.Matrix4();
 /** A text's effect values, packed before their row write (room for every effect's) */
 const scratchEffects = new Float32Array(64);
@@ -160,8 +184,8 @@ const getTarget = (text: TextObject): THREE.Object3D | null => {
   return world.getComponent(entityId, ComponentType.OBJECT3D)?.value ?? null;
 };
 
-/** Writes a text's row: its world matrix (its target's × its own), colour and opacity, 0 when
- * hidden (the graph collapses its quads) */
+/** Writes a text's row: its world matrix (its target's × its own), colour and opacity (× its
+ * fade's), 0 when hidden (the graph collapses its quads) */
 const writeRow = (slot: TextBatchSlot) => {
   const text = slot.text as TextObject;
   let matrix = slot.local;
@@ -185,7 +209,8 @@ const writeRow = (slot: TextBatchSlot) => {
     }
   }
   const { r, g, b } = text.color;
-  slot.batch.table.writeRow(slot.row, matrix, r, g, b, isShown ? text.opacity : 0);
+  const opacity = isShown ? text.opacity * text.fadeOpacity : 0;
+  slot.batch.table.writeRow(slot.row, matrix, r, g, b, opacity);
 };
 
 /** Writes a text's effect values into its row (its table's layout; nothing without effects):
@@ -195,6 +220,74 @@ const writeEffects = (slot: TextBatchSlot, text: TextObject) => {
   if (layout.floats === 0) return;
   packTextEffects(text, layout, scratchEffects);
   slot.batch.table.writeFloats(slot.row, TEXT_TABLE_BASE_FLOATS, scratchEffects, layout.floats);
+};
+
+/** The kit's motion factor (0 under reduced motion), which scales a fade's duration: the HUD
+ * root's `--aek-motion`, 1 without a HUD root */
+const getFadeMotionFactor = () => (hasHudRoot() ? getMotionFactor(getHUDRootCMP().elem) : 1);
+
+/** Starts a text's fade (`TEXT_DIRTY_FADE`) at the effects' clock's `now`, from its current fade
+ * opacity: added to the fading texts, or restarted there */
+const startFade = (text: TextObject, now: number) => {
+  let index = text.fadeIndex;
+  if (index < 0) {
+    index = text.fadeIndex = fading.length;
+    fading.push(text);
+    if (index >= fadeStarts.length) {
+      fadeStarts = grow(fadeStarts);
+      fadeDurations = grow(fadeDurations);
+      fadeFroms = grow(fadeFroms);
+    }
+  }
+  fadeStarts[index] = now;
+  fadeDurations[index] = text.fade.ms * getFadeMotionFactor();
+  fadeFroms[index] = text.fadeOpacity;
+};
+
+/** Takes the fading text at `index` out of the list (swap-remove) */
+const endFade = (index: number) => {
+  const text = fading[index];
+  const last = fading.length - 1;
+  if (index !== last) {
+    const moved = fading[last];
+    fading[index] = moved;
+    moved.fadeIndex = index;
+    fadeStarts[index] = fadeStarts[last];
+    fadeDurations[index] = fadeDurations[last];
+    fadeFroms[index] = fadeFroms[last];
+  }
+  fading.pop();
+  text.fadeIndex = -1;
+};
+
+/** Advances every fade to `now` (ease-out), writing its row; a fade in's end leaves the list, a
+ * fade out's disposes the text (its glyphs go in the next frame's drain) */
+const updateFades = (now: number) => {
+  for (let i = fading.length - 1; i >= 0; i--) {
+    const text = fading[i];
+    if (text.isDisposed) {
+      endFade(i);
+      continue;
+    }
+    // A clock that went back (another one set) restarts the fade there, from where it is
+    if (now < fadeStarts[i]) {
+      fadeStarts[i] = now;
+      fadeFroms[i] = text.fadeOpacity;
+    }
+    const to = text.fade.to;
+    const ms = fadeDurations[i];
+    const progress = ms > 0 ? Math.min(1, ((now - fadeStarts[i]) * 1000) / ms) : 1;
+    const eased = 1 - (1 - progress) * (1 - progress);
+    text.fadeOpacity = fadeFroms[i] + (to - fadeFroms[i]) * eased;
+    const slot = text.batchSlot;
+    if (slot) {
+      writeRow(slot);
+      slot.writtenPass = pass;
+    }
+    if (progress < 1) continue;
+    endFade(i);
+    if (to === 0) text.dispose();
+  }
 };
 
 /** The texts a full table refused, warned once each */
@@ -209,6 +302,7 @@ const updateQueuedText = (text: TextObject) => {
     return;
   }
   let flags = text.dirtyFlags;
+  if (flags & TEXT_DIRTY_FADE) startFade(text, textTimeUniform.value);
   if (flags & (TEXT_DIRTY_BATCH | TEXT_DIRTY_ROW) || !slot) {
     const batch = getBatchFor(text, slot, flags);
     if (slot?.batch !== batch) {
@@ -260,6 +354,7 @@ export const updateTexts = (frame = getMainLoopFrame()) => {
   const queue = getTextUpdateQueue();
   for (let i = 0; i < queue.length; i++) updateQueuedText(queue[i]);
   clearTextUpdateQueue();
+  if (fading.length > 0) updateFades(textTimeUniform.value);
 
   for (let i = 0; i < followers.length; i++) {
     const slot = followers[i];
@@ -302,3 +397,10 @@ const disposeBatch = (batch: TextBatch, index: number) => {
  * @internal
  */
 export const getTextBatches = (): readonly TextBatch[] => batches;
+
+/**
+ * The texts fading in or out, for the debugger and the tests (the system's own list: don't change
+ * it).
+ * @internal
+ */
+export const getFadingTexts = (): readonly TextObject[] => fading;
