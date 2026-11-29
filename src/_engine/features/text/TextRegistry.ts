@@ -7,6 +7,8 @@ let isInstalled = false;
 /** A scene load is running (`loadStart` until `loadSettled`) */
 let isSceneLoading = false;
 let autoIdCounter = 0;
+/** The effects' clock in seconds (`setTextEffectClock`), null for the main loop's time */
+let effectClock: (() => number) | null = null;
 
 /** The texts changed since the last drain, each once (its `isQueued` says so) */
 const queue: TextObject[] = [];
@@ -40,6 +42,20 @@ export const setTextSceneLoading = (isLoading: boolean) => {
  * @internal
  */
 export const isTextSceneLoading = () => isSceneLoading;
+
+/**
+ * Sets the effects' clock. For `setTextEffectClock`.
+ * @internal
+ */
+export const setTextEffectClockFn = (clock: (() => number) | null) => {
+  effectClock = clock;
+};
+
+/**
+ * The effects' clock set by `setTextEffectClock`, null for the main loop's time.
+ * @internal
+ */
+export const getTextEffectClock = () => effectClock;
 
 /**
  * A text id no live text has (`text_<n>`), for a text created without an `id`. For `createText`.

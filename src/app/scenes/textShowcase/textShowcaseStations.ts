@@ -2,7 +2,8 @@
 // side along x, each signposted by a title and a line under it (texts themselves). Each builder
 // makes its station's meshes and texts around its x; the attached station also returns its step
 // system. The Scene JSON station's texts and crate are the scene JSON's (`textShowcase.scene.json`'s
-// `texts` and `meshes`, p392 Phase 3): only its sign is made here.
+// `texts` and `meshes`, p392 Phase 3): only its sign is made here. The Effects station (p393) has
+// each effect alone and all together, its pulses on the scene's step clock (`textShowcase.ts`).
 import * as THREE from 'three/webgpu';
 import { createMaterial, createMeshEntity, type ECSWorld } from 'aekasha';
 import {
@@ -33,6 +34,7 @@ export const TEXT_SHOWCASE_STATIONS: TextShowcaseStation[] = [
   { id: 'attached', title: 'Attached', line: 'an entity · a text entity · setText', x: 13 },
   { id: 'sharpness', title: 'Sharpness', line: '6 px to 3 m · grazing · swinging', x: 26 },
   { id: 'json', title: 'Scene JSON', line: 'texts · entityOpts.parent · { r, g, b }', x: 39 },
+  { id: 'effects', title: 'Effects', line: 'outline · softness · pulse · gradient', x: 52 },
 ];
 
 /** A camera pose: where it stands and the point it looks at */
@@ -118,9 +120,9 @@ const text = (props: Omit<TextProps, 'font'> & { font?: string }) =>
 export const createTextShowcaseGround = () => {
   createMeshEntity(
     {
-      geo: { type: 'BOX', params: { width: 96, height: 0.2, depth: 100 } },
+      geo: { type: 'BOX', params: { width: 118, height: 0.2, depth: 100 } },
       mat: material('#4c5248'),
-      position: { x: 5, y: -0.1, z: 0 },
+      position: { x: 16, y: -0.1, z: 0 },
       receiveShadow: true,
     },
     { appId: 'textShowcaseGround', debugData: { name: 'Text showcase: ground' } }
@@ -356,4 +358,52 @@ export const createSharpnessStation = (x: number) => {
     rotation.y = TURN_SWING * Math.sin((step / TURN_PERIOD_STEPS) * Math.PI * 2);
     turning.setLocalTransform({ rotation });
   };
+};
+
+/** Effects: each effect alone in a column, all four together under them, and two large ones: an
+ * outlined, gradient Æ and a soft word */
+export const createEffectsStation = (x: number) => {
+  const left = x - 3.6;
+  const row = (y: number, label: string, effects: TextProps['effects']) =>
+    text({
+      text: label,
+      size: 0.38,
+      color: COLORS.title,
+      anchor: 'MIDDLE_LEFT',
+      effects,
+      position: { x: left, y, z: 0 },
+    });
+  // #region text-effects (shown in the Hub: features/text, "Effects")
+  row(2.75, 'Outline 0.06 em', { outline: { width: 0.06, color: COLORS.dark } });
+  row(2.2, 'Softness 0.04 em', { softness: 0.04 });
+  // A quarter in: halfway to red at each whole second (the scene runner's frozen step shows it)
+  row(1.65, 'Pulse every 2 s', {
+    pulse: { color: COLORS.marker, period: 2, mix: 1, phase: 0.25 },
+  });
+  row(1.1, 'Gradient top to bottom', { gradient: { top: COLORS.accent, bottom: COLORS.marker } });
+  row(0.55, 'All four together', {
+    outline: { width: 0.05, color: COLORS.dark },
+    softness: 0.02,
+    pulse: { color: '#ffffff', period: 2, mix: 0.5, phase: 0.5 },
+    gradient: { top: COLORS.cool, bottom: '#3d6bff' },
+  });
+  // #endregion text-effects
+  text({
+    text: 'Æ',
+    size: 2,
+    color: COLORS.title,
+    anchor: 'BOTTOM_CENTER',
+    effects: {
+      outline: { width: 0.07, color: COLORS.dark },
+      gradient: { top: COLORS.accent, bottom: '#ff8a3d' },
+    },
+    position: { x: x + 2.4, y: 1.1, z: 0 },
+  });
+  text({
+    text: 'blur',
+    size: 0.8,
+    color: COLORS.dark,
+    effects: { softness: 0.15 },
+    position: { x: x + 2.4, y: 0.6, z: 0 },
+  });
 };

@@ -1,4 +1,4 @@
-Status: draft | not-implemented
+Status: in progress | Phase 1 implemented
 Category: Text, Rendering
 Epic: p390_text-rendering-and-text-decals.md
 Blocks: p394_labels-screen-text-and-debug-text.md
@@ -76,7 +76,7 @@ effect set moves to the batch with the new key: its range freed in one, written 
 
 ## Phases
 
-### Phase 1: Outline, softness, pulse and gradient
+### Phase 1: Outline, softness, pulse and gradient — done
 
 The median-only effects and the time uniform; the table's extra rows; tests on the variant keys
 and the row layout; `textShowcase`'s effects station with each effect alone and all together.
@@ -202,6 +202,35 @@ As built (step 2, 2026-11-29; macOS, Chrome, Apple GPU):
   effect state and its colours).
 - **Tests:** `TextBatch.test.ts` (2: every effect set's material and table width; the edge's
   reads and a missing value's error). `yarn test`: 5,249 pass.
+
+As built (step 3, 2026-11-29; macOS, Chrome, Apple GPU):
+
+- **`setTextEffectClock(clock | null)`** (new, on `aekasha/text`; not in the plan): the effects'
+  time in seconds, read once a frame by the system (`TextRegistry.ts` keeps it; `null`, the
+  default, is the main loop's `getElapsedTime`). Why: the main loop's time counts every frame
+  since the boot, the load's included, and a load runs a varying number of frames, so a pulse on
+  it can't give the scene runner the same snapshot twice (under the test clock every frame is
+  1/60 s, but not every run has as many). A clock of the physics step makes a pulse replay the
+  same; a cutscene can run its texts on its own timeline. App-wide: a scene that sets one sets
+  `null` on its exit.
+- **The Effects station** (`textShowcaseStations.ts`' `createEffectsStation`, the seventh, x 52;
+  `#region text-effects` for Phase 5's Hub page): a column of each effect alone (an outline of
+  0.06 em, a softness of 0.04, a pulse every 2 s to the marker red (a phase of 0.25: halfway at each whole second, so the frozen snapshot shows it), a gradient accent to red) and
+  all four together, and on the right a 2 m Æ with an outline and a gradient and a soft `blur`
+  (0.15 em). `textShowcase.ts` sets the effects' clock to the step's seconds (`step / 60`) in its
+  `APP_PHYSICS_STEP` system and `null` on its exit (`#region text-effect-clock`). The ground grew
+  east to x 75 (118 m wide, its west edge kept), so the station's view has no ground corner.
+  `scenes.config.ts` runs an `effects` variant; the scene's tab has its button (it lists
+  `TEXT_SHOWCASE_STATIONS`).
+- **Seen:** WebGPU and WebGL2 (SwiftShader, the driver's `DRIVER_WEBGL=1`) draw every effect, no
+  console error or warning.
+- **The scene runner** (`yarn verify:scenes --only textShowcase --config quick`, WebGPU): the
+  `effects` and `json` variants are new; six older views differ from the local baselines, which
+  are p392 Phase 2's (older than Phase 3's Scene JSON station, overview camera and larger ground,
+  as p392 Phase 5 step 4 found): their diffs are the Scene JSON station's board and crate at the
+  views' right edge and the ground's horizon, no text's edge. Recording them all (both backends)
+  stays the epic's Before the PR. The `effects` view recorded, then run again: within the
+  tolerance (mean 0.004, max 2 of 255), so its pulses are on the step clock.
 
 ### Phase 2: Shadow and glow
 

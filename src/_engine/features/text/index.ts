@@ -2,7 +2,14 @@ export { getFont, getFontGlyphIndex, getFontKerningKey, loadFontAsync } from './
 export type { FontData, FontMetrics } from './Fonts';
 export type { FontAsset, FontCharsetPreset, FontType, SceneFontDef } from './FontSchema';
 export type { TextEntityDef } from './TextSchema';
-export { bindTextToEntity, createText, createTextEntity, getText, getTextForEntity } from './Texts';
+export {
+  bindTextToEntity,
+  createText,
+  createTextEntity,
+  getText,
+  getTextForEntity,
+  setTextEffectClock,
+} from './Texts';
 export { preloadTextRendererAsync } from './TextRendererLoad';
 export type { TextObject } from './TextObject';
 export {

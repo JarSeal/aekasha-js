@@ -497,16 +497,19 @@ export const SCENE_VERIFY_CONFIG: Record<string, SceneVerifyConfig> = {
   },
   // p392 Phase 2: the text feature's verification scene, a run from the overview and one per
   // station (the scene's `textShowcaseStation` parameter starts the camera there). What moves
-  // (the cart, the counter, the swinging text) moves by the physics step index and the sky stands
-  // still, so each frozen snapshot is the same on every run
+  // (the cart, the counter, the swinging text, the effects' pulses: their clock is the step's)
+  // moves by the physics step index and the sky stands still, so each frozen snapshot is the same
+  // on every run
   textShowcase: {
     variants: [
       { id: 'overview', params: {}, reason: 'Every station from the scene camera' },
-      ...['sizing', 'orientation', 'layout', 'attached', 'sharpness', 'json'].map((station) => ({
-        id: station,
-        params: { textShowcaseStation: station },
-        reason: `The ${station} station up close: its texts' edges`,
-      })),
+      ...['sizing', 'orientation', 'layout', 'attached', 'sharpness', 'json', 'effects'].map(
+        (station) => ({
+          id: station,
+          params: { textShowcaseStation: station },
+          reason: `The ${station} station up close: its texts' edges`,
+        })
+      ),
       {
         id: 'closeUp',
         params: { textShowcaseStation: 'closeUp' },

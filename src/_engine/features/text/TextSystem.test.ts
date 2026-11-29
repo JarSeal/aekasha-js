@@ -35,7 +35,9 @@ import { getTextBatches, updateTexts } from './TextSystem';
 import { TEXT_TABLE_BASE_FLOATS } from './TextTable';
 import { getTextVariant, TEXT_EFFECT_BITS } from './TextVariants';
 import { installTexts } from './TextInstall';
-import { createText, createTextEntity, getTextForEntity } from './Texts';
+import { textTimeUniform } from './TextEffects';
+import { createText, createTextEntity, getTextForEntity, setTextEffectClock } from './Texts';
+import { getElapsedTime } from '../../kernel/loop/MainLoop';
 
 /** A space and two inked glyphs, `?` (the fallback) and `A`, each 0.5 em wide */
 const createFont = (id: string): FontData => ({
@@ -415,6 +417,21 @@ describe('the texts’ system', () => {
     step();
     expect(a.batchSlot).toBeNull();
     expect([b.batchSlot?.start, batch.glyphEnd, batch.textCount]).toEqual([0, 4, 1]);
+  });
+
+  test('the effects’ clock: the main loop’s time, else the app’s', () => {
+    step();
+    expect(textTimeUniform.value).toBe(getElapsedTime());
+    let seconds = 12.5;
+    setTextEffectClock(() => seconds);
+    step();
+    expect(textTimeUniform.value).toBe(12.5);
+    seconds = 13;
+    step();
+    expect(textTimeUniform.value).toBe(13);
+    setTextEffectClock(null);
+    step();
+    expect(textTimeUniform.value).toBe(getElapsedTime());
   });
 
   test('a hidden text’s row has opacity 0 (its quads collapse)', () => {

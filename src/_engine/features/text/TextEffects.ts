@@ -26,8 +26,9 @@ type Vec3Node = Node<'vec3'>;
 type Vec4Node = Node<'vec4'>;
 
 /**
- * Seconds of main loop time (`getElapsedTime`): it scales with the play speed and stands still
- * while the loop is paused. Written once a frame by the texts' system; every pulse reads it.
+ * The effects' time in seconds: the app's clock (`setTextEffectClock`), else the main loop's
+ * (`getElapsedTime`: it scales with the play speed and stands still while the loop is paused).
+ * Written once a frame by the texts' system; every pulse reads it.
  * @internal
  */
 export const textTimeUniform = uniform(0);

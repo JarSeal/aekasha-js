@@ -29,7 +29,12 @@ import { textTimeUniform } from './TextEffects';
 import { TextLayoutBuffer } from './TextLayout';
 import { TEXT_DIRTY_BATCH, TEXT_DIRTY_LAYOUT, TEXT_DIRTY_ROW, type TextObject } from './TextObject';
 import { layoutTextObject } from './TextObjectLayout';
-import { clearTextUpdateQueue, getTextUpdateQueue, isTextSceneLoading } from './TextRegistry';
+import {
+  clearTextUpdateQueue,
+  getTextEffectClock,
+  getTextUpdateQueue,
+  isTextSceneLoading,
+} from './TextRegistry';
 import { TEXT_TABLE_BASE_FLOATS, TEXT_TABLE_MAX_ROWS } from './TextTable';
 import { getTextObjectVariant } from './TextVariants';
 
@@ -242,8 +247,9 @@ const updateQueuedText = (text: TextObject) => {
  */
 export const updateTexts = (frame = getMainLoopFrame()) => {
   pass++;
-  // The pulses' clock (p393): the main loop's time, still while it's paused
-  textTimeUniform.value = getElapsedTime();
+  // The effects' clock (p393): the app's (`setTextEffectClock`), else the main loop's time
+  const clock = getTextEffectClock();
+  textTimeUniform.value = clock ? clock() : getElapsedTime();
   const queue = getTextUpdateQueue();
   for (let i = 0; i < queue.length; i++) updateQueuedText(queue[i]);
   clearTextUpdateQueue();

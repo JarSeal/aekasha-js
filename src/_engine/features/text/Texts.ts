@@ -13,6 +13,7 @@ import {
   isTextFeatureInstalled,
   nextTextId,
   registerText,
+  setTextEffectClockFn,
 } from './TextRegistry';
 import type { TextEntityProps, TextProps } from './TextTypes';
 
@@ -71,6 +72,26 @@ export const createText = (props: TextProps): TextObject => {
  * ```
  */
 export const getText = (id: string) => getRegisteredText(id);
+
+/**
+ * Sets the clock the texts' effects animate by (a pulse's cycle), in seconds, read once a frame;
+ * `null` goes back to the default, the main loop's time (`getElapsedTime`: it follows the play
+ * speed and stands still while the loop is paused). A clock of the physics step makes a pulse
+ * replay the same with a recorded input, and a scene's snapshot the same on every run; a cutscene
+ * can run its texts on its own timeline. The clock is app-wide, not a scene's: a scene that sets
+ * one sets `null` on its exit.
+ * @param clock returns the effects' time in seconds; `null` for the main loop's time
+ * @example
+ * ```ts
+ * import { setTextEffectClock } from 'aekasha/text';
+ *
+ * let seconds = 0;
+ * setTextEffectClock(() => seconds); // advanced by the app's own timeline
+ * seconds += 1 / 60;
+ * setTextEffectClock(null);
+ * ```
+ */
+export const setTextEffectClock = (clock: (() => number) | null) => setTextEffectClockFn(clock);
 
 // ----------------------------------------------------------------------------
 // ECS

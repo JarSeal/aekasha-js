@@ -8,8 +8,10 @@ import {
   registerOnSceneExit,
 } from 'aekasha';
 import { getPhysicsSubStepIndex } from 'aekasha/physics';
+import { setTextEffectClock } from 'aekasha/text';
 import {
   createAttachedStation,
+  createEffectsStation,
   createLayoutStation,
   createOrientationStation,
   createSharpnessStation,
@@ -42,9 +44,12 @@ import {
  * - **Scene JSON:** texts in the scene JSON's `texts` (made by the scene load after its meshes,
  *   after this code), one a child of a JSON crate (`entityOpts.parent`), a JSON colour, a `SCREEN`
  *   size, a wrapped paragraph. Only its sign is this code's.
+ * - **Effects** (p393): an outline, a softness, a pulse and a gradient each alone, all four
+ *   together, an outlined gradient Æ and a soft word.
  *
- * What moves moves by the step index (an `APP_PHYSICS_STEP` system), so the scene runner's frozen
- * snapshot is the same on every run; the sky stands still at 11:00. The fonts are the toolkit's,
+ * What moves moves by the step index (an `APP_PHYSICS_STEP` system), the pulses too (the texts'
+ * effect clock is the step's while the scene runs), so the scene runner's frozen snapshot is the
+ * same on every run; the sky stands still at 11:00. The fonts are the toolkit's,
  * listed in the scene JSON, so they and the text renderer load before this code runs.
  *
  * The debug env adds the scene's tab (`_dbg__textShowcase.ts`): a flight to each station and a
@@ -100,20 +105,28 @@ export const scene = async () => {
   createLayoutStation(getStationX('layout'));
   const stepAttached = createAttachedStation(getStationX('attached'), world);
   const stepSharpness = createSharpnessStation(getStationX('sharpness'));
+  createEffectsStation(getStationX('effects'));
   stepAttached(0);
   stepSharpness(0);
   placeCameraFromUrl(null);
 
+  // #region text-effect-clock (shown in the Hub: features/text, "Effects")
+  // The pulses run on the physics step (60 a second), not the frame time: the same on every run
+  let stepSeconds = 0;
+  setTextEffectClock(() => stepSeconds);
   world.addSystem(ECSSystemStage.APP_PHYSICS_STEP, STEP_SYSTEM_ID, () => {
     const step = getPhysicsSubStepIndex();
+    stepSeconds = step / 60;
     stepAttached(step);
     stepSharpness(step);
   });
+  // #endregion text-effect-clock
   // One exit function per scene: the system's removal and the tab's cleanup together
   const visit = { isCurrent: true, cleanup: () => {} };
   registerOnSceneExit(TEXT_SHOWCASE_SCENE_ID, () => {
     visit.isCurrent = false;
     world.removeSystem(STEP_SYSTEM_ID);
+    setTextEffectClock(null);
     visit.cleanup();
   });
   updateLoaderFn({ loadedCount: 1, totalCount: 1 });
