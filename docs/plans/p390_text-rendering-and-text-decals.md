@@ -1,6 +1,6 @@
 Status: draft | not-implemented
 Category: Text
-Blocks: _DONE_p391_font-assets-and-msdf-font-tool.md, p392_text-feature-msdf-renderer.md, p393_text-effects.md, p394_labels-screen-text-and-debug-text.md, p395_dynamic-glyph-atlas.md, p396_engine-decals-feature.md, p397_text-decals.md, p398_decal-editing-and-bake.md, p399_text-showcase-scene-and-hub.md
+Blocks: _DONE_p391_font-assets-and-msdf-font-tool.md, _DONE_p392_text-feature-msdf-renderer.md, p393_text-effects.md, p394_labels-screen-text-and-debug-text.md, p395_dynamic-glyph-atlas.md, p396_engine-decals-feature.md, p397_text-decals.md, p398_decal-editing-and-bake.md, p399_text-showcase-scene-and-hub.md
 Related: `src/_engine/features/lines/CLAUDE.md` (the handle + entity pattern text copies), `src/_engine/ui/CLAUDE.md`'s Game UI (the HTML world anchors, the other label route), `src/toolkit/terrain/CLAUDE.md` (p309's decal material and runtime decals, which p396 generalizes), `src/_engine/features/terrain/CLAUDE.md` (decal sets), `src/_engine/debug/editors/CLAUDE.md` (the material editor p398 extends), `src/_engine/kernel/render/CLAUDE.md` (texture bakes, p398's bake), `devTools/assetPipeline/CLAUDE.md` (where p391's font encoder goes)
 
 # Text Rendering and Text Decals — Epic
@@ -243,7 +243,11 @@ texture and the material JSON change; a production build has no saving (that nee
     and app minors, each once, at the level of the biggest change since `main`) and the part
     headings' numbers and codenames; `yarn verify:baselines --update` (the API baseline gains
     `aekasha/text` and p391's font names on `aekasha/schemas`, and whatever p392-p395 add);
-    `yarn checkVersions --against main`, which fails on this branch until the bumps.
+    `yarn checkVersions --against main`, which fails on this branch until the bumps; the scene
+    runner's `textShowcase` baselines on both backends (`yarn verify:scenes --only textShowcase
+    --update`, and with `--webgl`; p392's overview and `json` variant aren't recorded yet); and
+    p391's D5 end-to-end check (`yarn build` fails on a stale `collectFromScenes` font a shipped
+    scene's `texts` write, and passes after `yarn assets`).
 - **`p396-decals`** (integration branch, from `main` after `p390-text` merged, since p397 needs
   the MTSDF node): p396, p397 and p398. One PR into `main` after p398: engine minor (`decals()`),
   toolkit minor (the deprecated wrappers, the terrain decals on the engine core), app minor.

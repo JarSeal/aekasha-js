@@ -1,7 +1,6 @@
 Status: draft | not-implemented
 Category: Text, Rendering
 Epic: p390_text-rendering-and-text-decals.md
-Blocked by: p392_text-feature-msdf-renderer.md
 Blocks: p394_labels-screen-text-and-debug-text.md
 Related: `src/_engine/features/lines/CLAUDE.md` (`LinePulse.ts`: one time uniform for every pulse), p397_text-decals.md (reuses the outline and the field reads)
 

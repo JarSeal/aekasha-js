@@ -1,4 +1,4 @@
-Status: in progress | Phases 1-6 implemented
+Status: implemented (Phases 1-7)
 Category: Text, Rendering
 Epic: p390_text-rendering-and-text-decals.md
 Blocks: p393_text-effects.md, p394_labels-screen-text-and-debug-text.md, p397_text-decals.md
@@ -782,9 +782,9 @@ As built (2026-11-29):
 - **The Hub's Text page:** `aek:covers` names all nine sections; the intro leads with the texts
   and has a `::: scene textShowcase` panel; the guide's new sections (Drawing text, Sizing and
   orientation, Layout, Following an entity, Texts in a scene JSON, How texts are drawn, Scene
-  changes, Debugging) come before the fonts' (sizes through `{{sbp:…}}`). **Its Hub image isn't
-  saved yet** (`textShowcase` is in `_dbg__exampleHub.ts`' `OTHER_HUB_SCENES` now, so the scene
-  has the Hub tab: save it from the overview); `yarn hub:build` warns until then.
+  changes, Debugging) come before the fonts' (sizes through `{{sbp:…}}`). Its Hub image,
+  `textShowcase.hub.png`, is saved from the scene's Hub tab (`textShowcase` is in
+  `_dbg__exampleHub.ts`' `OTHER_HUB_SCENES` now).
 - **Snippets:** four `#region`s in `textShowcaseStations.ts` (`text-sizing`, `text-wrapping`,
   `text-attached`, `text-entity-counter`); the scene JSON example is written in the guide (a JSON
   file has no regions).
@@ -796,9 +796,28 @@ As built (2026-11-29):
   types, the Text tab, text edit windows and saved JSON texts in the debug suite, the fonts guide
   in Documentation. The root `CLAUDE.md`'s Bootstrap flow says what `text()` draws.
 
-### Phase 7: Versions and done
+### Phase 7: Versions and done — done
 
 Shares the `p390-text` branch's bump (engine minor, app minor). `CHANGELOG.md`; mark the plan done.
+
+As built (2026-11-29):
+
+- **No version bumped:** the epic's Branches and PRs bumps the engine, toolkit and app minors once,
+  in the `p390-text` PR into `main` (after p394, or p395 if its spike is a go and it's built by
+  then), as p391 left it. `yarn checkVersions --against main` fails on the branch until then.
+- **The `CHANGELOG.md` entry is the branch's**, now `## 2026-11-29 — p390-text (p391 Phases 1-6,
+  p392 Phases 1-7)`: the summary has the texts, the Engine renderer bullet the spatial batches and
+  their measured effect, the App section the measurement station, the Project section the bench,
+  the Hub page's texts and the CLAUDE.md sections. Its part headings stay unnumbered.
+- **Marked done:** `_DONE_p392_text-feature-msdf-renderer.md`; the epic's and p391's `Blocks` name
+  it, p393's and p395's `Blocked by` (only this plan) are gone, p397's names only p396 and has this
+  plan in its `Related` (the MTSDF node and the layout it reuses). No `CLAUDE.md` file, Hub page
+  or code comment named the file.
+- **Carried to the PR** (the epic's Before the PR): `yarn verify:baselines --update`; the scene
+  runner's `textShowcase` baselines on both backends (`yarn verify:scenes --only textShowcase
+  --update` and `--webgl`: the overview and the `json` variant need recording, Phase 5 step 4);
+  and p391's D5 end-to-end check, which scene texts now make possible (`yarn build` failing on a
+  stale `collectFromScenes` font a shipped scene's `texts` write, passing after `yarn assets`).
 
 ## Verification
 
