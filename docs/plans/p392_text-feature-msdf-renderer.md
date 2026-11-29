@@ -1,4 +1,4 @@
-Status: in progress | Phases 1-5 implemented
+Status: in progress | Phases 1-6 implemented
 Category: Text, Rendering
 Epic: p390_text-rendering-and-text-decals.md
 Blocks: p393_text-effects.md, p394_labels-screen-text-and-debug-text.md, p397_text-decals.md
@@ -765,13 +765,36 @@ As built (step 4, 2026-11-29): **the spatial batches**, as designed above.
   (unchanged), `TextSystem.js` 6.9 kB lazy (6.0 after Phase 4), `textShowcase.js` 3.5 kB (2.5: step
   1's station; its probe is a `_dbg__` module).
 
-### Phase 6: The Hub and the docs
+### Phase 6: The Hub and the docs — done
 
 1. `features/text/CLAUDE.md` (its `##` sections: the API, layout, batches and the table, the
    graph, disposal, debugging) and its line in the root map.
 2. The Hub's Text feature page (`hub/pages/features/text/`, `aek:covers` naming those sections),
    the API's `@example`s, the snippets from the showcase's `#region`s.
 3. `readme.md` (Features: text), the root `CLAUDE.md`'s Bootstrap flow feature list.
+
+As built (2026-11-29):
+
+- **`features/text/CLAUDE.md`:** seven new `##` sections, `Texts`, `Scene texts`, `Text layout`,
+  `Text batches`, `The text graph`, `Text disposal`, `Text debugging` (names with "text" in them:
+  `aek:covers` matches a section name across every CLAUDE.md, so a bare "Layout" could collide);
+  the old "The feature" bullet trimmed to the fonts' part. The root map's line lists them.
+- **The Hub's Text page:** `aek:covers` names all nine sections; the intro leads with the texts
+  and has a `::: scene textShowcase` panel; the guide's new sections (Drawing text, Sizing and
+  orientation, Layout, Following an entity, Texts in a scene JSON, How texts are drawn, Scene
+  changes, Debugging) come before the fonts' (sizes through `{{sbp:…}}`). **Its Hub image isn't
+  saved yet** (`textShowcase` is in `_dbg__exampleHub.ts`' `OTHER_HUB_SCENES` now, so the scene
+  has the Hub tab: save it from the overview); `yarn hub:build` warns until then.
+- **Snippets:** four `#region`s in `textShowcaseStations.ts` (`text-sizing`, `text-wrapping`,
+  `text-attached`, `text-entity-counter`); the scene JSON example is written in the guide (a JSON
+  file has no regions).
+- **JSDoc:** `@example`s on `getText`, `getTextForEntity` and the `TextObject` class; `TEXT_BLENDS`
+  / `TextBlend` corrected (`AUTO` is `BLEND`), `releaseTextEntity`'s comment names `TextInstall.ts`.
+- **The handbook** (`text-fonts.md`): its two "next plans" notes updated, its opening points to
+  the Hub page for the API.
+- **`readme.md`:** the engine's Fonts entry became **Text** (texts and fonts), fonts in the JSON
+  types, the Text tab, text edit windows and saved JSON texts in the debug suite, the fonts guide
+  in Documentation. The root `CLAUDE.md`'s Bootstrap flow says what `text()` draws.
 
 ### Phase 7: Versions and done
 
