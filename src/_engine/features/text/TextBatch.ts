@@ -1,21 +1,23 @@
-// p392 D4: a batch: every text of one font, variant, depth test and render order drawn as one
-// instanced mesh, a glyph per instance. A text's glyphs are a contiguous range of the glyph
-// buffers with some room to grow (`getGlyphCapacity`); a text whose glyphs outgrow its range
-// moves to the end, and a freed range is compacted away in the same frame (the tail moved down,
-// one upload of the moved span). The buffers grow by doubling; each attribute uploads only the
-// span written since its last upload.
+// p392 D4: a batch: the texts of one table (`TextBatchTable.ts`: a font, variant, depth test,
+// render order and dynamic flag) in one cell drawn as one instanced mesh, a glyph per instance. A
+// text's glyphs are a contiguous range of the glyph buffers with some room to grow
+// (`getGlyphCapacity`); a text whose glyphs outgrow its range moves to the end, and a freed range is
+// compacted away in the same frame (the tail moved down, one upload of the moved span). The buffers
+// grow by doubling; each attribute uploads only the span written since its last upload.
+//
+// Cells (p392 Phase 5 step 4): a static text (a world one in metres) is in the batch of its
+// position's cell on x and z (`TEXT_CELL_SIZE`), whose mesh has the bounding sphere of its texts and
+// is frustum culled by three, so a cell out of view costs no vertex work. A dynamic table's one
+// batch (followers, screen-sized texts) is drawn whole.
 import * as THREE from 'three/webgpu';
 import type { FontData } from './Fonts';
+import type { TextBatchTable } from './TextBatchTable';
 import type { TextLayoutBuffer } from './TextLayout';
 import { TEXT_RECT_FLOATS } from './TextLayout';
-import {
-  TEXT_ATLAS_ATTRIBUTE,
-  TEXT_PLANE_ATTRIBUTE,
-  TEXT_ROW_ATTRIBUTE,
-  TextNodeMaterial,
-} from './TextMaterial';
+import { TEXT_ATLAS_ATTRIBUTE, TEXT_PLANE_ATTRIBUTE, TEXT_ROW_ATTRIBUTE } from './TextMaterial';
+import type { TextNodeMaterial } from './TextMaterial';
 import type { TextObject } from './TextObject';
-import { TextTable } from './TextTable';
+import type { TextTable } from './TextTable';
 
 /** The template quad: corners 0..1, y up, facing +z (counter-clockwise from the front) */
 const QUAD_POSITIONS = [0, 0, 0, 1, 0, 0, 0, 1, 0, 1, 1, 0];
@@ -23,6 +25,44 @@ const QUAD_INDEX = [0, 1, 2, 2, 1, 3];
 
 /** The first glyph buffers' size */
 const INITIAL_GLYPHS = 64;
+
+/**
+ * A cell's side in metres: a static text's batch is its position's cell on x and z.
+ * @internal
+ */
+export const TEXT_CELL_SIZE = 32;
+/**
+ * The cell key of a dynamic table's one batch.
+ * @internal
+ */
+export const TEXT_DYNAMIC_CELL = -1;
+/** Cells either way from 0 a key holds (2^20 × 32 m): two 21-bit fields in a safe integer */
+const CELL_OFFSET = 1 << 20;
+const CELL_SPAN = 1 << 21;
+
+const toCellIndex = (metres: number) => {
+  const index = Math.floor(metres / TEXT_CELL_SIZE);
+  if (!Number.isFinite(index)) return CELL_OFFSET;
+  return Math.min(Math.max(index, -CELL_OFFSET), CELL_OFFSET - 1) + CELL_OFFSET;
+};
+
+/**
+ * The key of the cell a point on x and z is in (a number: no allocation for a moving text).
+ * @internal
+ */
+export const getTextCellKey = (x: number, z: number) => toCellIndex(x) * CELL_SPAN + toCellIndex(z);
+
+/**
+ * A cell key's cell indices, null for the dynamic batch's.
+ * @internal
+ */
+export const getTextCell = (cellKey: number): { x: number; z: number } | null =>
+  cellKey === TEXT_DYNAMIC_CELL
+    ? null
+    : {
+        x: Math.floor(cellKey / CELL_SPAN) - CELL_OFFSET,
+        z: (cellKey % CELL_SPAN) - CELL_OFFSET,
+      };
 
 /**
  * The range a text of `count` glyphs gets: a quarter more, in fours, so a counter or a typed
@@ -60,6 +100,14 @@ export class TextBatchSlot {
   writtenPass = -1;
   /** The attachment whose gone target was warned about (a new one warns again). */
   warnedAttachment: object | null = null;
+  /** Its text's world bounding sphere's centre on x (a celled batch's bound). */
+  sphereX = 0;
+  /** Its sphere's centre on y. */
+  sphereY = 0;
+  /** Its sphere's centre on z. */
+  sphereZ = 0;
+  /** Its sphere's radius, NaN until set (a dynamic batch's texts never get one). */
+  sphereRadius = NaN;
 
   /** A slot for `text` at `row` of `batch`'s table, without a glyph range yet. */
   constructor(text: TextObject, batch: TextBatch, row: number) {
@@ -81,41 +129,22 @@ export class TextBatchMesh extends THREE.Mesh<THREE.InstancedBufferGeometry, Tex
   raycast() {}
 }
 
-/**
- * What makes a batch besides its font.
- * @internal
- */
-export type TextBatchOptions = {
-  /** Its key among its font's batches. */
-  key: string;
-  /** The graph's variant bits (TextVariants.ts). */
-  variant: number;
-  /** Whether what's in front hides its texts. */
-  depthTest: boolean;
-  /** Its mesh's render order. */
-  renderOrder: number;
-};
-
 /** An update range per attribute, reused: a pending one (not uploaded yet) is widened */
 type PendingRange = { start: number; count: number };
 
 /**
- * One font, variant, depth test and render order's texts as one instanced draw.
+ * One table's texts in one cell (or its dynamic texts) as one instanced draw.
  * @internal
  */
 export class TextBatch {
-  /** The batch's key among its font's (TextSystem.ts). */
+  /** The batch's id: its table's key and its cell. */
   readonly key: string;
-  /** The font drawn. */
-  readonly font: FontData;
-  /** The graph's variant bits. */
-  readonly variant: number;
-  /** The texts' depth test. */
-  readonly depthTest: boolean;
-  /** The texts' render order. */
-  readonly renderOrder: number;
-  /** The texts' rows. */
-  readonly table: TextTable;
+  /** The table, material and key it shares with its table's other batches. */
+  readonly shared: TextBatchTable;
+  /** Its cell's key (`getTextCellKey`), `TEXT_DYNAMIC_CELL` for a dynamic table's batch. */
+  readonly cellKey: number;
+  /** Its cell's indices on x and z (× `TEXT_CELL_SIZE` m), null for a dynamic table's batch. */
+  readonly cell: { x: number; z: number } | null;
   /** The draw: add it to a scene to show the batch. */
   readonly mesh: TextBatchMesh;
   /** Texts in the batch. */
@@ -146,16 +175,19 @@ export class TextBatch {
   private dirtyEnd = 0;
   /** The texts with a range, in glyph order; null where one left */
   private readonly list: (TextBatchSlot | null)[] = [];
+  /** A celled batch's texts' spheres changed since the last flush */
+  private isBoundDirty = false;
 
-  /** An empty batch: its mesh hidden until a text's glyphs are written (add it to a scene). */
-  constructor(font: FontData, opts: TextBatchOptions) {
-    const { key, variant, depthTest, renderOrder } = opts;
-    this.key = key;
-    this.font = font;
-    this.variant = variant;
-    this.depthTest = depthTest;
-    this.renderOrder = renderOrder;
-    this.table = new TextTable();
+  /**
+   * An empty batch of `shared`'s in a cell (its table's batch for that cell key from now on): its
+   * mesh hidden until a text's glyphs are written (add it to a scene).
+   */
+  constructor(shared: TextBatchTable, cellKey: number) {
+    this.shared = shared;
+    this.cellKey = cellKey;
+    this.cell = getTextCell(cellKey);
+    this.key = `${shared.key}|${this.cell ? `${this.cell.x},${this.cell.z}` : 'dynamic'}`;
+    shared.batches.set(cellKey, this);
     this.planes = new Float32Array(INITIAL_GLYPHS * TEXT_RECT_FLOATS);
     this.tiles = new Float32Array(INITIAL_GLYPHS * TEXT_RECT_FLOATS);
     this.rows = new Float32Array(INITIAL_GLYPHS);
@@ -164,26 +196,41 @@ export class TextBatch {
     geometry.setIndex(QUAD_INDEX);
     geometry.setAttribute('position', new THREE.Float32BufferAttribute(QUAD_POSITIONS, 3));
     geometry.instanceCount = 0;
-    const material = new TextNodeMaterial(
-      this.table,
-      {
-        texture: font.atlas,
-        width: font.atlasWidth,
-        height: font.atlasHeight,
-        pxRange: font.pxRange,
-        type: font.type,
-      },
-      variant,
-      depthTest
-    );
-    this.mesh = new TextBatchMesh(geometry, material);
+    // The texts' union, kept by `flush` (three would compute it from the template quad)
+    geometry.boundingSphere = new THREE.Sphere(new THREE.Vector3(), -1);
+    this.mesh = new TextBatchMesh(geometry, shared.material);
     this.bindAttributes();
-    this.mesh.name = `text batch: ${font.id}`;
-    this.mesh.renderOrder = renderOrder;
-    // Texts are spread over the world: the batch is drawn whole (p392 D4's culling note)
-    this.mesh.frustumCulled = false;
+    this.mesh.name = `text batch: ${shared.font.id} (${this.key})`;
+    this.mesh.renderOrder = shared.renderOrder;
+    // A cell is culled by its bound; a dynamic batch's texts are anywhere: drawn whole
+    this.mesh.frustumCulled = this.cell !== null;
     this.mesh.matrixAutoUpdate = false;
     this.mesh.visible = false;
+  }
+
+  /** The font drawn. */
+  get font(): FontData {
+    return this.shared.font;
+  }
+
+  /** The graph's variant bits. */
+  get variant() {
+    return this.shared.variant;
+  }
+
+  /** The texts' depth test. */
+  get depthTest() {
+    return this.shared.depthTest;
+  }
+
+  /** The texts' render order. */
+  get renderOrder() {
+    return this.shared.renderOrder;
+  }
+
+  /** The texts' rows (the table's: shared with its other batches). */
+  get table(): TextTable {
+    return this.shared.table;
   }
 
   /** The glyph instances the buffers have room for. */
@@ -196,11 +243,32 @@ export class TextBatch {
    * @returns its slot, or null when the table is full
    */
   addText(text: TextObject): TextBatchSlot | null {
-    const row = this.table.allocateRow();
+    const row = this.shared.table.allocateRow();
     if (row < 0) return null;
     this.textCount++;
     this.emptySince = -1;
     return new TextBatchSlot(text, this, row);
+  }
+
+  /**
+   * Sets a text's world bounding sphere, marking a celled batch's bound when it changed (a dynamic
+   * batch has none).
+   */
+  setSphere(slot: TextBatchSlot, x: number, y: number, z: number, radius: number) {
+    if (
+      this.cell === null ||
+      (slot.sphereX === x &&
+        slot.sphereY === y &&
+        slot.sphereZ === z &&
+        slot.sphereRadius === radius)
+    ) {
+      return;
+    }
+    slot.sphereX = x;
+    slot.sphereY = y;
+    slot.sphereZ = z;
+    slot.sphereRadius = radius;
+    this.isBoundDirty = true;
   }
 
   /** Takes a text out: its row freed, its range a hole until the next compaction. */
@@ -208,7 +276,8 @@ export class TextBatch {
     if (!slot.text) return;
     slot.text = null;
     this.textCount--;
-    this.table.freeRow(slot.row);
+    this.shared.table.freeRow(slot.row);
+    if (this.cell !== null) this.isBoundDirty = true;
     if (slot.listIndex >= 0) {
       this.list[slot.listIndex] = null;
       this.holes += slot.capacity;
@@ -277,8 +346,9 @@ export class TextBatch {
   }
 
   /** Hands this frame's writes to the renderer: the glyph span written, the table, the draw's
-   * count. */
+   * count, a celled batch's bound. */
   flush() {
+    if (this.isBoundDirty) this.updateBound();
     if (this.dirtyEnd > this.dirtyStart) {
       const start = this.dirtyStart;
       const count = this.dirtyEnd - start;
@@ -304,12 +374,60 @@ export class TextBatch {
     this.mesh.visible = this.glyphEnd > 0;
   }
 
-  /** Frees the mesh's geometry, material and table (the font's atlas is the font's). */
+  /** Frees the mesh's geometry, and with its table's last batch the table and its material (the
+   * font's atlas is the font's). */
   dispose() {
     this.mesh.removeFromParent();
     this.mesh.geometry.dispose();
-    this.mesh.material.dispose();
-    this.table.dispose();
+    const { shared } = this;
+    if (shared.batches.get(this.cellKey) === this) shared.batches.delete(this.cellKey);
+    if (shared.batches.size === 0) shared.dispose();
+  }
+
+  /** The union of the texts' spheres into the geometry's bound: the box around them, then the
+   * radius reaching each from its centre */
+  private updateBound() {
+    this.isBoundDirty = false;
+    const sphere = this.mesh.geometry.boundingSphere as THREE.Sphere;
+    const list = this.list;
+    let minX = Infinity;
+    let minY = Infinity;
+    let minZ = Infinity;
+    let maxX = -Infinity;
+    let maxY = -Infinity;
+    let maxZ = -Infinity;
+    for (let i = 0; i < list.length; i++) {
+      const slot = list[i];
+      if (!slot || !(slot.sphereRadius >= 0)) continue;
+      const r = slot.sphereRadius;
+      if (slot.sphereX - r < minX) minX = slot.sphereX - r;
+      if (slot.sphereY - r < minY) minY = slot.sphereY - r;
+      if (slot.sphereZ - r < minZ) minZ = slot.sphereZ - r;
+      if (slot.sphereX + r > maxX) maxX = slot.sphereX + r;
+      if (slot.sphereY + r > maxY) maxY = slot.sphereY + r;
+      if (slot.sphereZ + r > maxZ) maxZ = slot.sphereZ + r;
+    }
+    if (minX > maxX) {
+      // Nothing with a bound: an empty sphere (three culls it; the mesh is hidden anyway)
+      sphere.center.set(0, 0, 0);
+      sphere.radius = -1;
+      return;
+    }
+    const cx = (minX + maxX) / 2;
+    const cy = (minY + maxY) / 2;
+    const cz = (minZ + maxZ) / 2;
+    let radius = 0;
+    for (let i = 0; i < list.length; i++) {
+      const slot = list[i];
+      if (!slot || !(slot.sphereRadius >= 0)) continue;
+      const dx = slot.sphereX - cx;
+      const dy = slot.sphereY - cy;
+      const dz = slot.sphereZ - cz;
+      const reach = Math.sqrt(dx * dx + dy * dy + dz * dz) + slot.sphereRadius;
+      if (reach > radius) radius = reach;
+    }
+    sphere.center.set(cx, cy, cz);
+    sphere.radius = radius;
   }
 
   /** Gives the slot a new range of `capacity` at the end; its old one is a hole */
@@ -317,6 +435,9 @@ export class TextBatch {
     if (slot.listIndex >= 0) {
       this.list[slot.listIndex] = null;
       this.holes += slot.capacity;
+    } else if (this.cell !== null) {
+      // Its first glyphs: its sphere joins the bound
+      this.isBoundDirty = true;
     }
     this.reserveGlyphs(this.glyphEnd + capacity);
     slot.start = this.glyphEnd;

@@ -236,6 +236,7 @@ const profiles: SbpProfile[] = [
         // first download makes no text); the JSON texts' spawn with a scene that has `texts`
         '_engine/features/text/TextSystem.ts': 0,
         '_engine/features/text/TextBatch.ts': 0,
+        '_engine/features/text/TextBatchTable.ts': 0,
         '_engine/features/text/TextTable.ts': 0,
         '_engine/features/text/TextMaterial.ts': 0,
         '_engine/features/text/MtsdfNode.ts': 0,

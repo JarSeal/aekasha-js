@@ -1,4 +1,4 @@
-Status: in progress | Phases 1-4 implemented
+Status: in progress | Phases 1-5 implemented
 Category: Text, Rendering
 Epic: p390_text-rendering-and-text-decals.md
 Blocks: p393_text-effects.md, p394_labels-screen-text-and-debug-text.md, p397_text-decals.md
@@ -598,7 +598,7 @@ As built (section 2, 2026-11-29):
   the `text` icon. One isn't the branch's: `CONTRAST_SCROLLBAR` (`ui/styles/TokenSheet.ts`, the
   same as `main`'s), which `main`'s API baseline lacks; the PR's `--update` records it too.
 
-### Phase 5: Measure
+### Phase 5: Measure — done
 
 On `textShowcase`'s measurement station: 100, 1,000 and 10,000 world texts of 12 glyphs (one
 batch), GPU ms and draw calls on WebGPU and WebGL2, the CPU ms of `setText` on 100 texts a frame.
@@ -716,6 +716,54 @@ fills the view there.) What it says:
 - **Debugging:** the Text tab's Batches pane names each batch's cell (or "dynamic") and its table.
 - **Measured again** with the bench's `world`, `behind` and `followers` suites: the `behind` cases
   should cost about nothing, and the moving follower beside 10,000 static texts no WebGL2 upload.
+
+As built (step 4, 2026-11-29): **the spatial batches**, as designed above.
+
+- **Files:** `TextBatchTable.ts` (new: `TextBatchTable`, the table, the material and its batches
+  by cell key; a lazy module, its 0 `modules` budget in `sbp.config.ts` beside the renderer's);
+  `TextBatch.ts` takes a table and a cell key (`new TextBatch(table, cellKey)`, which registers it
+  in the table's map; `dispose()` frees the table with its last batch), its `font`, `variant`,
+  `depthTest`, `renderOrder` and `table` getters reading the table's; `TEXT_CELL_SIZE` (32),
+  `TEXT_DYNAMIC_CELL` (-1), `getTextCellKey(x, z)` (two 21-bit cell indices packed in a number,
+  clamped at ±2^20 cells, a NaN position in cell 0) and `getTextCell(key)` there.
+- **The bound:** `TextBatchSlot`'s `sphereX`…`sphereRadius` (NaN until set; a dynamic batch's
+  never set), written by `setSphere` only on a change; the system's `updateSphere` after a layout
+  or row write of a static text: the row's translation, and `√(x² + y²)` of the box's farthest
+  corner plus 0.25 em (a quad's reach past the advances: the tile's range and padding) × the
+  matrix' largest scale. The batch's flush rebuilds the union (the spheres' box, then the largest
+  reach from its centre) into its geometry's `boundingSphere`, set once in the constructor (radius
+  -1 while empty) so three never computes it from the template quad; a text's first range, a
+  removal and a sphere change mark it.
+- **The lookup:** the table again only on a batch flag, a new slot or a dynamic change (its key
+  string then: `variant|depth|order|d or s`); the cell on every row or batch flag, as a number
+  (`getTextCellKey(position.x, position.z)`: a colour change or a move in the cell allocates
+  nothing). A text crossing into another cell moves batch (relayout and row write); the empty
+  cell goes after a whole empty frame, the table with its last batch.
+- **The Text tab:** a batch's row has a badge, `cell x, z` or `dynamic`, and its table's texts and
+  batches in its tooltip; its id is the table's key and the cell.
+- **Tests:** `TextBatch.test.ts` (the cell keys, a dispose freeing the table with the last batch,
+  rows from the shared table, a cell's bound kept and emptied, none for a dynamic batch),
+  `TextSystem.test.ts` (static texts in cells sharing a table and material, followers and
+  `SCREEN` texts in the dynamic one; a cell's bound from positions, boxes and scale; a move inside
+  a cell and across its edge, then attached; a moving follower leaving the static table
+  unmarked). 5,236 tests pass.
+- **Measured again** (the bench's `world`, `behind` and `followers` suites; the machine on battery
+  at 15 %, so this run's CPU and in-view figures aren't comparable with the table above, only its
+  cases with each other): **10,000 texts behind the camera +0.19 ms (WebGPU) and −0.03 ms
+  (WebGL2)**, against +3.30 and +2.51 before, every `behind` count within the noise of its 0; the
+  moving follower beside 10,000 static texts +0.18 ms on WebGL2 against +0.9 before (its row in
+  the dynamic table). In view the station's grid spans two cells: 2 draws, not 1. The follower
+  pass under a CPU profile: 0.33 ms per 1,000 (0.28 before: noise; its path is unchanged).
+- **Seen** (WebGPU, the scene's overview and grazing views): every station draws, the ground line
+  out to the horizon. `yarn verify:scenes --only textShowcase --config quick`: six of the nine
+  snapshots differ from the local baselines, **at HEAD without step 4 too** (the same figures:
+  the overview's mean 13.42 both runs), and step 4's snapshots against HEAD's are within 0.008
+  levels, no pixel over the tolerance: the baselines are Phase 2 section 3's (2026-11-28 22:48),
+  older than Phase 3's overview camera and larger ground, and still need recording (`--update`,
+  both backends; the `json` variant is new).
+- **SBP** (`yarn sbp`): every budget within; `_engine/features/text` 2.6 kB in the first download
+  (unchanged), `TextSystem.js` 6.9 kB lazy (6.0 after Phase 4), `textShowcase.js` 3.5 kB (2.5: step
+  1's station; its probe is a `_dbg__` module).
 
 ### Phase 6: The Hub and the docs
 

@@ -127,15 +127,20 @@ export const getTextListData = (query: string): DebuggerListItem[] => {
   return items;
 };
 
-/** A row per batch: its font, variant, depth test and order, texts and glyphs */
+/** A row per batch: its font, cell (or dynamic), variant, depth test and order, texts and glyphs;
+ * its table's rows and batches in the tooltip */
 export const getBatchListData = (): DebuggerListItem[] =>
-  (getLoadedTextRenderer()?.getTextBatches() ?? []).map((batch) => ({
-    itemId: batch.key,
-    title: batch.font.id,
-    description: `${describeTextVariant(batch.variant)} · depth test ${batch.depthTest ? 'on' : 'off'} · order ${batch.renderOrder}`,
-    suffix: `${batch.textCount} texts, ${batch.glyphEnd} of ${batch.glyphCapacity} glyphs`,
-    tooltip: `${batch.holes} glyphs freed, ${batch.compactions} compactions`,
-  }));
+  (getLoadedTextRenderer()?.getTextBatches() ?? []).map((batch) => {
+    const { cell, shared } = batch;
+    return {
+      itemId: batch.key,
+      title: batch.font.id,
+      badge: cell ? `cell ${cell.x}, ${cell.z}` : 'dynamic',
+      description: `${describeTextVariant(batch.variant)} · depth test ${batch.depthTest ? 'on' : 'off'} · order ${batch.renderOrder}`,
+      suffix: `${batch.textCount} texts, ${batch.glyphEnd} of ${batch.glyphCapacity} glyphs`,
+      tooltip: `${batch.holes} glyphs freed, ${batch.compactions} compactions; its table: ${shared.table.usedRows} texts in ${shared.batches.size} batch${shared.batches.size === 1 ? '' : 'es'}`,
+    };
+  });
 
 /** A row per loaded font: its type, glyphs and atlas */
 export const getFontListData = (): DebuggerListItem[] =>

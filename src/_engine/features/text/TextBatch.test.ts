@@ -3,7 +3,16 @@ import * as THREE from 'three/webgpu';
 import { int } from 'three/tsl';
 import type { Node } from 'three/webgpu';
 import type { FontData } from './Fonts';
-import { getGlyphCapacity, TextBatch, type TextBatchSlot } from './TextBatch';
+import {
+  getGlyphCapacity,
+  getTextCell,
+  getTextCellKey,
+  TEXT_CELL_SIZE,
+  TEXT_DYNAMIC_CELL,
+  TextBatch,
+  type TextBatchSlot,
+} from './TextBatch';
+import { TextBatchTable } from './TextBatchTable';
 import { TextLayoutBuffer } from './TextLayout';
 import { TEXT_ATLAS_ATTRIBUTE, TEXT_PLANE_ATTRIBUTE, TEXT_ROW_ATTRIBUTE } from './TextMaterial';
 import type { TextObject } from './TextObject';
@@ -44,8 +53,12 @@ const layoutOf = (count: number, base = 0) => {
 
 const fakeText = (id: string) => ({ id }) as TextObject;
 
-const newBatch = (variant = 0, depthTest = true, renderOrder = 0) =>
-  new TextBatch(font, { key: 'k', variant, depthTest, renderOrder });
+const newTable = (variant = 0, depthTest = true, renderOrder = 0, isDynamic = true) =>
+  new TextBatchTable(font, { key: 'k', variant, depthTest, renderOrder, isDynamic });
+
+/** A batch of a table of its own: the dynamic one, or a cell's */
+const newBatch = (variant = 0, depthTest = true, renderOrder = 0, cellKey = TEXT_DYNAMIC_CELL) =>
+  new TextBatch(newTable(variant, depthTest, renderOrder, cellKey === TEXT_DYNAMIC_CELL), cellKey);
 
 /** A batch's glyph attribute */
 const attributeOf = (batch: TextBatch, name: string) =>
@@ -71,6 +84,18 @@ const add = (batch: TextBatch, id: string, count: number, base: number) => {
   batch.writeGlyphs(slot, layoutOf(count, base));
   return slot;
 };
+
+describe('the cells', () => {
+  test('a point’s cell on x and z, round trip, negatives and a NaN', () => {
+    expect(getTextCell(getTextCellKey(0, 0))).toEqual({ x: 0, z: 0 });
+    expect(getTextCell(getTextCellKey(TEXT_CELL_SIZE - 0.01, -0.01))).toEqual({ x: 0, z: -1 });
+    expect(getTextCell(getTextCellKey(-100, 70))).toEqual({ x: -4, z: 2 });
+    expect(getTextCell(getTextCellKey(NaN, 0))).toEqual({ x: 0, z: 0 });
+    expect(getTextCellKey(5, 5)).toBe(getTextCellKey(20, 30));
+    expect(getTextCellKey(5, 5)).not.toBe(getTextCellKey(5, 40));
+    expect(getTextCell(TEXT_DYNAMIC_CELL)).toBeNull();
+  });
+});
 
 describe('getGlyphCapacity', () => {
   test('a quarter more, in fours; none for no glyphs', () => {
@@ -180,15 +205,65 @@ describe('TextBatch', () => {
     expect(planeXs(batch)[54]).toBe(102);
   });
 
-  test('dispose takes the mesh out of its parent and frees the table', () => {
-    const batch = newBatch();
+  test('dispose takes the mesh out of its parent; the table and material go with its last batch', () => {
+    const table = newTable(0, true, 0, false);
+    const first = new TextBatch(table, getTextCellKey(0, 0));
+    const second = new TextBatch(table, getTextCellKey(40, 0));
+    expect([first.table, second.table, second.mesh.material]).toEqual([
+      table.table,
+      table.table,
+      first.mesh.material,
+    ]);
     const scene = new THREE.Scene();
-    scene.add(batch.mesh);
+    scene.add(first.mesh);
     let tableDisposed = false;
-    batch.table.texture.addEventListener('dispose', () => (tableDisposed = true));
-    batch.dispose();
-    expect(batch.mesh.parent).toBeNull();
-    expect(tableDisposed).toBe(true);
+    let materialDisposed = false;
+    table.table.texture.addEventListener('dispose', () => (tableDisposed = true));
+    table.material.addEventListener('dispose', () => (materialDisposed = true));
+    first.dispose();
+    expect(first.mesh.parent).toBeNull();
+    expect([tableDisposed, materialDisposed, table.batches.size]).toEqual([false, false, 1]);
+    second.dispose();
+    expect([tableDisposed, materialDisposed, table.batches.size]).toEqual([true, true, 0]);
+  });
+
+  test('rows come from the shared table: two cells’ texts never share one', () => {
+    const table = newTable(0, true, 0, false);
+    const a = new TextBatch(table, getTextCellKey(0, 0)).addText(fakeText('a'))!;
+    const b = new TextBatch(table, getTextCellKey(40, 0)).addText(fakeText('b'))!;
+    expect([a.row, b.row, table.table.usedRows]).toEqual([0, 1, 2]);
+  });
+
+  test('a cell’s bound: the union of its texts’ spheres, kept as they change, frustum culled', () => {
+    const batch = newBatch(0, true, 0, getTextCellKey(0, 0));
+    expect(batch.cell).toEqual({ x: 0, z: 0 });
+    expect(batch.mesh.frustumCulled).toBe(true);
+    const a = add(batch, 'a', 2, 0);
+    const b = add(batch, 'b', 2, 0);
+    batch.setSphere(a, 0, 1, 0, 1);
+    batch.setSphere(b, 10, 1, 0, 2);
+    batch.flush();
+    const sphere = batch.mesh.geometry.boundingSphere!;
+    // The box -1..12 on x: its centre 5.5, reaching b's far side (4.5 + 2)
+    expect([sphere.center.x, sphere.center.y, sphere.center.z]).toEqual([5.5, 1, 0]);
+    expect(sphere.radius).toBeCloseTo(6.5);
+    batch.removeText(b);
+    batch.compact();
+    batch.flush();
+    expect([sphere.center.x, sphere.radius]).toEqual([0, 1]);
+    batch.removeText(a);
+    batch.flush();
+    expect(sphere.radius).toBe(-1);
+  });
+
+  test('a dynamic batch keeps no bound: drawn whole', () => {
+    const batch = newBatch();
+    expect([batch.cell, batch.mesh.frustumCulled]).toEqual([null, false]);
+    const slot = add(batch, 'a', 2, 0);
+    batch.setSphere(slot, 5, 5, 5, 5);
+    batch.flush();
+    expect(batch.mesh.geometry.boundingSphere!.radius).toBe(-1);
+    expect(slot.sphereRadius).toBeNaN();
   });
 
   test('the material: its variant’s blend state, depth test and side', () => {

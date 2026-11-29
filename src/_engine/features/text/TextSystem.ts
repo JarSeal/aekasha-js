@@ -6,6 +6,12 @@
 // those changed, the batches compact and flush, and a batch empty for a frame is disposed (one
 // that empties during a scene load waits until the load has settled: D6).
 //
+// Two levels (p392 Phase 5 step 4): a table (`TextBatchTable.ts`) per font data, variant, depth
+// test, render order and dynamic flag, and a batch per table and cell. A static text (a world one in
+// metres) is in its position's cell's batch, frustum culled by its texts' bound; a dynamic one (a
+// follower, a screen-sized text) in its table's one batch, drawn whole. A text crossing into another
+// cell moves batch; one moving inside its cell only writes its row and its sphere.
+//
 // Texts belong to no world, but a system is per world: every world's calls it (the queue drains
 // on the first; a follower's row is written only when it changed), and an empty batch waits whole
 // main loop frames. No allocation once the buffers have grown.
@@ -16,7 +22,8 @@ import { getMainLoopFrame } from '../../kernel/loop/MainLoop';
 import { getRootScene } from '../../kernel/scene/Scene';
 import { lerror, lwarn } from '../../utils/Logger';
 import type { FontData } from './Fonts';
-import { TextBatch, type TextBatchSlot } from './TextBatch';
+import { getTextCellKey, TEXT_DYNAMIC_CELL, TextBatch, type TextBatchSlot } from './TextBatch';
+import { TextBatchTable } from './TextBatchTable';
 import { TextLayoutBuffer } from './TextLayout';
 import { TEXT_DIRTY_BATCH, TEXT_DIRTY_LAYOUT, TEXT_DIRTY_ROW, type TextObject } from './TextObject';
 import { layoutTextObject } from './TextObjectLayout';
@@ -26,8 +33,8 @@ import { getTextVariant, resolveTextBlend } from './TextVariants';
 
 /** The layout every dirty text is laid out into, then copied from */
 const layoutBuffer = new TextLayoutBuffer(256);
-/** The batches by font, then by key (variant, depth test, render order) */
-const batchesByFont = new Map<FontData, Map<string, TextBatch>>();
+/** The tables by font, then by key (variant, depth test, render order, dynamic) */
+const tablesByFont = new Map<FontData, Map<string, TextBatchTable>>();
 /** Every batch, for the per-frame pass */
 const batches: TextBatch[] = [];
 /** The texts attached to an entity or an Object3D: their rows follow their targets */
@@ -36,30 +43,74 @@ const scratchWorld = new THREE.Matrix4();
 /** `updateTexts`' calls: a follower written from the queue isn't written again in its pass */
 let pass = 0;
 
-/** The batch a text belongs in now, made (and added to the root scene) on first use */
-const getBatchFor = (text: TextObject) => {
+/** A text whose bound isn't fixed: it follows a target, or its world size grows with its
+ * distance (`SCREEN`). Drawn by its table's uncelled batch. */
+const isTextDynamic = (text: TextObject) =>
+  text.resolvedAttachment.to !== 'WORLD' || text.sizing === 'SCREEN';
+
+/** The table of a text's key, made on first use (its batches are made by `getBatchIn`) */
+const getTableFor = (text: TextObject, isDynamic: boolean) => {
   const font = text.font;
   const blend = resolveTextBlend(text.blend);
   const variant = getTextVariant(text.orientation, text.sizing, blend);
-  const key = `${variant}|${text.depthTest ? 1 : 0}|${text.renderOrder}`;
-  let byKey = batchesByFont.get(font);
+  const key = `${variant}|${text.depthTest ? 1 : 0}|${text.renderOrder}|${isDynamic ? 'd' : 's'}`;
+  let byKey = tablesByFont.get(font);
   if (!byKey) {
     byKey = new Map();
-    batchesByFont.set(font, byKey);
+    tablesByFont.set(font, byKey);
   }
-  let batch = byKey.get(key);
-  if (!batch) {
-    batch = new TextBatch(font, {
+  let table = byKey.get(key);
+  if (!table) {
+    table = new TextBatchTable(font, {
       key,
       variant,
       depthTest: text.depthTest,
       renderOrder: text.renderOrder,
+      isDynamic,
     });
-    byKey.set(key, batch);
+    byKey.set(key, table);
+  }
+  return table;
+};
+
+/** A table's batch for a cell, made (and added to the root scene) on first use */
+const getBatchIn = (table: TextBatchTable, cellKey: number) => {
+  let batch = table.batches.get(cellKey);
+  if (!batch) {
+    batch = new TextBatch(table, cellKey);
     batches.push(batch);
     getRootScene()?.add(batch.mesh);
   }
   return batch;
+};
+
+/** The batch a text belongs in now: its table looked up again only when its key may have changed
+ * (a batch flag, a new slot, dynamic or not), its cell from its position (no allocation while it
+ * stays in its table) */
+const getBatchFor = (text: TextObject, slot: TextBatchSlot | null, flags: number) => {
+  const isDynamic = isTextDynamic(text);
+  const cellKey = isDynamic ? TEXT_DYNAMIC_CELL : getTextCellKey(text.position.x, text.position.z);
+  let table = slot?.batch.shared;
+  if (!table || flags & TEXT_DIRTY_BATCH || table.isDynamic !== isDynamic) {
+    table = getTableFor(text, isDynamic);
+  }
+  return getBatchIn(table, cellKey);
+};
+
+/** A quad's reach past the text's box (its tile's distance range and padding), in em */
+const SPHERE_MARGIN_EM = 0.25;
+
+/** A static text's world sphere: its row's translation, and its box's farthest corner from its
+ * origin (any orientation) and the quads' margin × its largest scale */
+const updateSphere = (slot: TextBatchSlot, text: TextObject) => {
+  const { min, max } = text.bounds;
+  const x = Math.max(Math.abs(min.x), Math.abs(max.x));
+  const y = Math.max(Math.abs(min.y), Math.abs(max.y));
+  const local = slot.local;
+  const radius =
+    (Math.sqrt(x * x + y * y) + SPHERE_MARGIN_EM * text.size) * local.getMaxScaleOnAxis();
+  const e = local.elements;
+  slot.batch.setSphere(slot, e[12], e[13], e[14], radius);
 };
 
 const setFollowing = (slot: TextBatchSlot, isFollowing: boolean) => {
@@ -134,8 +185,8 @@ const updateQueuedText = (text: TextObject) => {
     return;
   }
   let flags = text.dirtyFlags;
-  if (flags & TEXT_DIRTY_BATCH || !slot) {
-    const batch = getBatchFor(text);
+  if (flags & (TEXT_DIRTY_BATCH | TEXT_DIRTY_ROW) || !slot) {
+    const batch = getBatchFor(text, slot, flags);
     if (slot?.batch !== batch) {
       if (slot) releaseSlot(slot);
       slot = batch.addText(text);
@@ -144,7 +195,7 @@ const updateQueuedText = (text: TextObject) => {
         if (!refusedTexts.has(text)) {
           refusedTexts.add(text);
           lerror(
-            `[Text] Text "${text.id}" isn't drawn: its batch (font "${text.font.id}") holds ${TEXT_TABLE_MAX_ROWS} texts already. Give some another render order or font.`
+            `[Text] Text "${text.id}" isn't drawn: its table (font "${text.font.id}") holds ${TEXT_TABLE_MAX_ROWS} texts already. Give some another render order or font.`
           );
         }
         text.dirtyFlags = 0;
@@ -163,6 +214,9 @@ const updateQueuedText = (text: TextObject) => {
     setFollowing(slot, text.resolvedAttachment.to !== 'WORLD');
     writeRow(slot);
     slot.writtenPass = pass;
+  }
+  if (flags & (TEXT_DIRTY_LAYOUT | TEXT_DIRTY_ROW) && !slot.batch.shared.isDynamic) {
+    updateSphere(slot, text);
   }
   text.dirtyFlags = 0;
 };
@@ -203,13 +257,16 @@ export const updateTexts = (frame = getMainLoopFrame()) => {
   }
 };
 
+/** Disposes an empty batch, and its table with its last batch */
 const disposeBatch = (batch: TextBatch, index: number) => {
-  const byKey = batchesByFont.get(batch.font);
-  byKey?.delete(batch.key);
-  if (byKey?.size === 0) batchesByFont.delete(batch.font);
   const last = batches.pop() as TextBatch;
   if (last !== batch) batches[index] = last;
   batch.dispose();
+  const { shared } = batch;
+  if (shared.batches.size > 0) return;
+  const byKey = tablesByFont.get(shared.font);
+  if (byKey?.get(shared.key) === shared) byKey.delete(shared.key);
+  if (byKey?.size === 0) tablesByFont.delete(shared.font);
 };
 
 /**

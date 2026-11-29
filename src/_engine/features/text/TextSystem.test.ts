@@ -181,6 +181,103 @@ describe('the texts’ system', () => {
     expect(texts[5].batchSlot?.batch.mesh.material.depthTest).toBe(false);
   });
 
+  test('static texts: a batch per cell sharing one table; followers and SCREEN texts in the dynamic one', () => {
+    const near = createText({ font: 'sans', text: 'A', position: { x: 1, y: 0, z: 1 } });
+    const sameCell = createText({ font: 'sans', text: 'A', position: { x: 20, y: 5, z: 3 } });
+    const far = createText({ font: 'sans', text: 'A', position: { x: 100, y: 0, z: 0 } });
+    const follower = createText({ font: 'sans', text: 'A' });
+    follower.attach({ to: 'OBJECT3D', object3D: new THREE.Object3D() });
+    const screen = createText({ font: 'sans', text: 'A', sizing: 'SCREEN' });
+    step();
+    const cell = near.batchSlot!.batch;
+    expect(sameCell.batchSlot?.batch).toBe(cell);
+    expect(far.batchSlot?.batch).not.toBe(cell);
+    expect([cell.cell, far.batchSlot?.batch.cell]).toEqual([
+      { x: 0, z: 0 },
+      { x: 3, z: 0 },
+    ]);
+    // One table and material for the static key's cells, rows apart
+    expect(far.batchSlot?.batch.shared).toBe(cell.shared);
+    expect(far.batchSlot?.batch.mesh.material).toBe(cell.mesh.material);
+    expect(far.batchSlot?.row).not.toBe(near.batchSlot?.row);
+    expect(cell.mesh.frustumCulled).toBe(true);
+    // The dynamic ones: their own table (not the static rows'), drawn whole
+    const dynamic = follower.batchSlot!.batch;
+    expect([dynamic.cell, dynamic.mesh.frustumCulled]).toEqual([null, false]);
+    expect(dynamic.shared).not.toBe(cell.shared);
+    expect(screen.batchSlot?.batch.cell).toBeNull();
+    expect(getTextBatches()).toHaveLength(4);
+  });
+
+  test('a cell’s bound covers its texts: their positions, boxes and scale', () => {
+    const a = createText({ font: 'sans', text: 'AA', position: { x: 2, y: 1, z: 2 } });
+    const b = createText({
+      font: 'sans',
+      text: 'AA',
+      position: { x: 10, y: 1, z: 2 },
+      scale: { x: 2, y: 2, z: 2 },
+    });
+    step();
+    const sphere = a.batchSlot!.batch.mesh.geometry.boundingSphere!;
+    // Each box is 1 × 1 (2 glyphs of 0.5 em, the lines 0.8 + 0.2 em), centred: corner √0.5, plus
+    // the quads' 0.25 em margin; b's doubled
+    const ra = Math.SQRT1_2 + 0.25;
+    expect(a.batchSlot?.sphereRadius).toBeCloseTo(ra);
+    expect(b.batchSlot?.sphereRadius).toBeCloseTo(2 * ra);
+    expect(sphere.center.x).toBeCloseTo((2 - ra + 10 + 2 * ra) / 2);
+    expect(sphere.radius).toBeCloseTo((10 + 2 * ra - (2 - ra)) / 2);
+    // A longer text widens it
+    a.setText('AAAAAA');
+    step();
+    expect(a.batchSlot?.sphereRadius).toBeGreaterThan(ra + 0.5);
+  });
+
+  test('a move inside its cell keeps its batch; across a cell’s edge it moves batch', () => {
+    const text = createText({ font: 'sans', text: 'A', position: { x: 1, y: 0, z: 1 } });
+    step();
+    const first = text.batchSlot!.batch;
+    text.setLocalTransform({ position: { x: 30, y: 0, z: 1 } });
+    step();
+    expect(text.batchSlot?.batch).toBe(first);
+    expect(first.mesh.geometry.boundingSphere!.center.x).toBeCloseTo(30);
+    text.setLocalTransform({ position: { x: 33, y: 0, z: 1 } });
+    step();
+    const second = text.batchSlot!.batch;
+    expect(second).not.toBe(first);
+    expect([second.cell, second.shared, first.textCount]).toEqual([
+      { x: 1, z: 0 },
+      first.shared,
+      0,
+    ]);
+    expect(translationOf(text)).toEqual([33, 0, 1]);
+    // The empty cell goes after a whole empty frame; the table stays with the other
+    step();
+    step();
+    expect(getTextBatches()).toEqual([second]);
+    expect(second.shared.batches.size).toBe(1);
+    // Attached: into the dynamic batch
+    text.attach({ to: 'OBJECT3D', object3D: new THREE.Object3D() });
+    step();
+    expect(text.batchSlot?.batch.cell).toBeNull();
+  });
+
+  test('a moving follower doesn’t mark the static texts’ table', () => {
+    const still = createText({ font: 'sans', text: 'A', position: { x: 1, y: 0, z: 1 } });
+    const target = new THREE.Object3D();
+    const follower = createText({ font: 'sans', text: 'A' });
+    follower.attach({ to: 'OBJECT3D', object3D: target });
+    step();
+    const staticTable = still.batchSlot!.batch.table;
+    const dynamicTable = follower.batchSlot!.batch.table;
+    const versions = [staticTable.texture.version, dynamicTable.texture.version];
+    target.position.x = 3;
+    step();
+    expect([staticTable.texture.version, dynamicTable.texture.version]).toEqual([
+      versions[0],
+      versions[1] + 1,
+    ]);
+  });
+
   test('setText lays out its glyphs only; setColor and a move write its row only', () => {
     const text = createText({ font: 'sans', text: 'A' });
     step();
