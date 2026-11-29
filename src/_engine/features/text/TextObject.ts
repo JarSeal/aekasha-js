@@ -10,7 +10,7 @@ import { lerror, lwarn } from '../../utils/Logger';
 import { getFont, type FontData } from './Fonts';
 import type { TextLayoutBuffer, TextLayoutParams } from './TextLayout';
 import type { TextBatchSlot } from './TextBatch';
-import { TextEffectState } from './TextEffectState';
+import { TextEffectState, type TextEffectChange } from './TextEffectState';
 import { releaseTextEntity, type TextEntityBinding } from './TextEntity';
 import { queueTextUpdate, unregisterText } from './TextRegistry';
 import type {
@@ -18,13 +18,17 @@ import type {
   TextAnchor,
   TextAttachment,
   TextBlend,
+  TextDistanceFade,
   TextEffectName,
   TextEffects,
+  TextFollow,
   TextLocalTransform,
   TextOrientation,
+  TextPlate,
   TextProps,
   TextSizing,
 } from './TextTypes';
+import { TEXT_EFFECT_BITS } from './TextVariants';
 
 /**
  * The text's glyphs need a new layout (its string, font, size or layout options changed).
@@ -39,7 +43,7 @@ export const TEXT_DIRTY_LAYOUT = 1;
 export const TEXT_DIRTY_ROW = 2;
 /**
  * The text belongs in another batch (its font, sizing, orientation, blend, depth test, render
- * order or set of effects changed).
+ * order, set of effects, plate or distance fade on or off changed).
  * @internal
  */
 export const TEXT_DIRTY_BATCH = 4;
@@ -63,6 +67,7 @@ export type ResolvedTextAttachment =
       to: 'ENTITY';
       entityId: number;
       world: NonNullable<Extract<TextAttachment, { to: 'ENTITY' }>['world']>;
+      follow?: TextFollow;
     };
 
 /**
@@ -78,6 +83,56 @@ export const requireLoadedFont = (id: string, caller: string) => {
 };
 
 const scratchEuler = new THREE.Euler();
+
+/**
+ * The Object3D an attached text follows: its `OBJECT3D` attachment's, or its entity's Object3D
+ * (looked up each call: an entity's can be swapped); null in world space or when the entity is
+ * gone.
+ * @internal
+ */
+export const getTextAttachmentTarget = (text: {
+  readonly resolvedAttachment: Readonly<ResolvedTextAttachment>;
+}): THREE.Object3D | null => {
+  const attachment = text.resolvedAttachment;
+  if (attachment.to === 'OBJECT3D') return attachment.object3D;
+  if (attachment.to !== 'ENTITY') return null;
+  const { world, entityId } = attachment;
+  if (!world.isAlive(entityId)) return null;
+  return world.getComponent(entityId, ComponentType.OBJECT3D)?.value ?? null;
+};
+
+/**
+ * What an attached text takes of its target (`TRANSFORM` when it's in world space).
+ * @internal
+ */
+export const getTextFollow = (text: {
+  readonly resolvedAttachment: Readonly<ResolvedTextAttachment>;
+}): TextFollow =>
+  (text.resolvedAttachment.to === 'WORLD' ? undefined : text.resolvedAttachment.follow) ??
+  'TRANSFORM';
+
+/**
+ * An attached text's world matrix: its target's world matrix × its own (`follow` `TRANSFORM`), or
+ * its own moved by the target's world position (`POSITION`). The target's world matrix must be
+ * current.
+ * @internal
+ * @param local the text's own transform as a matrix
+ * @param out written and returned
+ */
+export const composeAttachedTextMatrix = (
+  target: THREE.Object3D,
+  follow: TextFollow | undefined,
+  local: THREE.Matrix4,
+  out: THREE.Matrix4
+) => {
+  if (follow !== 'POSITION') return out.multiplyMatrices(target.matrixWorld, local);
+  const t = target.matrixWorld.elements;
+  const e = out.copy(local).elements;
+  e[12] += t[12];
+  e[13] += t[13];
+  e[14] += t[14];
+  return out;
+};
 
 /**
  * A text in the 3D world: a handle usable from any code, no ECS world involved. Create one with
@@ -200,6 +255,8 @@ export class TextObject {
         this._effects.set(name, props.effects[name], id);
       }
     }
+    if (props.plate) this._effects.set('plate', props.plate, id);
+    if (props.distanceFade) this._effects.set('distanceFade', props.distanceFade, id);
     this.writeLocalTransform(props);
     if (props.attach) this.attach(props.attach);
     if (props.fadeIn !== undefined) {
@@ -286,6 +343,14 @@ export class TextObject {
    * `setEffect`. */
   get effects(): Readonly<TextEffects> {
     return this._effects.options;
+  }
+  /** The plate behind the text, as given (merged by `setPlate`), or undefined without one. */
+  get plate(): Readonly<TextPlate> | undefined {
+    return this._effects.partOptions.plate;
+  }
+  /** The opacity by distance, as given (merged by `setDistanceFade`), or undefined without one. */
+  get distanceFade(): Readonly<TextDistanceFade> | undefined {
+    return this._effects.partOptions.distanceFade;
   }
   /**
    * The effects' resolved values and bits, which the renderer writes into the text's row.
@@ -482,6 +547,40 @@ export class TextObject {
     else if (change === 'VALUE') this.markDirty(TEXT_DIRTY_ROW);
   }
 
+  /**
+   * Turns the plate behind the text on (its values over its defaults), changes the values of the
+   * one it has (the keys given replace, the rest stay), or takes it away (`null`). Its colour,
+   * opacity and radius are a row write, its padding a relayout (the anchor is the plate's box);
+   * turning it on or off moves the text to another batch.
+   * @example
+   * ```ts
+   * import { createText } from 'aekasha/text';
+   *
+   * const tag = createText({ text: 'Crate', font: 'plexSans', size: 0.2, orientation: 'BILLBOARD' });
+   * tag.setPlate({ color: '#102030', opacity: 0.8, padding: { x: 0.5, y: 0.25 } });
+   * tag.setPlate({ opacity: 0.4 }); // a row write: the colour and padding stay
+   * tag.setPlate(null);
+   * ```
+   */
+  setPlate(value: TextPlate | null) {
+    const { platePaddingX, platePaddingY } = this._effects;
+    const change = this._effects.set('plate', value, this.id);
+    const layout =
+      platePaddingX !== this._effects.platePaddingX || platePaddingY !== this._effects.platePaddingY
+        ? TEXT_DIRTY_LAYOUT
+        : 0;
+    this.markPartChange(change, layout);
+  }
+
+  /**
+   * Fades the text by its distance from the camera (its values over the defaults, or merged into
+   * the ones it has), or stops (`null`). A value is a row write; turning it on or off moves the
+   * text to another batch.
+   */
+  setDistanceFade(value: TextDistanceFade | null) {
+    this.markPartChange(this._effects.set('distanceFade', value, this.id), 0);
+  }
+
   /** Shows or hides the text: a row write. */
   setVisible(visible: boolean) {
     if (visible === this._visible) return;
@@ -516,7 +615,12 @@ export class TextObject {
         world.getComponent(attachment.entityId, ComponentType.OBJECT3D)?.value,
         `Entity ${attachment.entityId} has no Object3D to attach text "${this.id}" to.`
       );
-      this._attachment = { to: 'ENTITY', entityId: attachment.entityId, world };
+      this._attachment = {
+        to: 'ENTITY',
+        entityId: attachment.entityId,
+        world,
+        follow: attachment.follow,
+      };
     } else {
       this._attachment = attachment;
     }
@@ -571,8 +675,12 @@ export class TextObject {
    * @internal
    */
   getLayoutParams(): Readonly<TextLayoutParams> {
-    this.layoutParams.lineHeight = this.lineHeight;
-    return this.layoutParams;
+    const params = this.layoutParams;
+    params.lineHeight = this.lineHeight;
+    const hasPlate = (this._effects.bits & TEXT_EFFECT_BITS.plate) !== 0;
+    params.padX = hasPlate ? this._effects.platePaddingX : 0;
+    params.padY = hasPlate ? this._effects.platePaddingY : 0;
+    return params;
   }
 
   /**
@@ -586,6 +694,13 @@ export class TextObject {
     this._bounds.min.set(out.minX, out.minY, 0);
     this._bounds.max.set(out.maxX, out.maxY, 0);
     this.dirtyFlags &= ~TEXT_DIRTY_LAYOUT;
+  }
+
+  /** A part's change: on or off a batch move (which lays the text out again: the plate's anchor),
+   * a value a row write (with `layout`, a relayout too) */
+  private markPartChange(change: TextEffectChange, layout: number) {
+    if (change === 'SET') this.markDirty(TEXT_DIRTY_BATCH | TEXT_DIRTY_ROW);
+    else if (change === 'VALUE') this.markDirty(TEXT_DIRTY_ROW | layout);
   }
 
   private markDirty(flags: number) {

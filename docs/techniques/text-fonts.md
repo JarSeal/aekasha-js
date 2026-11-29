@@ -1,10 +1,10 @@
 # Fonts for 3D text
 
-A font in Ækasha is a `*.font.json` next to a font file: the asset pipeline encodes it into a distance field atlas (one KTX2 texture holding each glyph's shape as distances to its outline) and a layout JSON (each glyph's metrics and place in the atlas, and the kerning), with only the characters you ask for. Text drawn from it stays sharp at any size and angle, and its outlines, glows and shadows are shader maths, not extra textures. The asset type is `*.font.json`, the runtime the `text()` feature (`aekasha/text`), and the toolkit ships three fonts to start from.
+A font in Ækasha is a `*.font.json` next to a font file: the asset pipeline encodes it into a distance field atlas (one KTX2 texture holding each glyph's shape as distances to its outline) and a layout JSON (each glyph's metrics and place in the atlas, and the kerning), with only the characters you ask for. Text drawn from it stays sharp at any size and angle, and its outlines, glows and shadows are shader maths, not extra textures. The asset type is `*.font.json`, the runtime the `text()` feature (`aekasha/text`), and the toolkit ships four fonts to start from.
 
 The Hub's [Text page](../../hub/pages/features/text/guide.md) has the API (drawing text, its options, entities and scene texts); this page is how to choose, import and size a font, and what text costs. The [Asset optimization](asset-optimization.md) page has the pipeline every output goes through.
 
-> **Note:** this page covers the fonts (the asset, its encode and its load) and what drawing text with them costs. The texts' API (`createText`, a scene's `texts`, sizing, orientation, layout, entities) is the Hub's Text page; effects and screen labels come with the text feature's next plans.
+> **Note:** this page covers the fonts (the asset, its encode and its load) and what drawing text with them costs, effects included. The texts' API (`createText`, a scene's `texts`, sizing, orientation, layout, entities, the effects and fades) is the Hub's Text page; screen labels and debug text come with the text feature's next plan (p394).
 
 ## What it is
 
@@ -76,6 +76,30 @@ Read it as:
 - **`setText` relays out only that text:** a hundred changing counters a frame are about 0.1 ms. The call itself only marks the text; the layout runs once a frame however many times you call it.
 - **An attached text follows its target every frame**, moved or not: about 0.3 µs each. A text that never moves is cheaper as a world text (`setLocalTransform` once).
 - **A world text moved every frame re-uploads its whole table** (every world text of its font and key, all cells: 64 bytes a text) on each frame it moves; on WebGL2, 10,000 texts' table is about 0.9 ms of GPU time. Attached texts have a table of their own: attach a moving text to an Object3D or an entity rather than calling `setLocalTransform` every frame.
+
+### The effects cost table
+
+The same wall of 12-glyph texts in `plexSansDisplay` (`pxRange` 16, the font for effects), every text with the effect, against the same texts without one, measured with `npx tsx devTools/bench/textMeasure.ts --suites effects` (the same Mac and GPU; an em is about 11 pixels at 1,000 texts and 3.5 at 10,000). The effects themselves, their options and their reach are the Hub's Text page's [Effects](../../hub/pages/features/text/guide.md#effects):
+
+| Effect                                 | WebGPU, 1,000 texts |   10,000 | WebGL2, 1,000 texts |   10,000 |
+| -------------------------------------- | ------------------: | -------: | ------------------: | -------: |
+| Outline                                |            +0.13 ms | +0.35 ms |            +0.46 ms | +0.41 ms |
+| Softness                               |            +0.04 ms | +0.27 ms |            +0.36 ms | −0.18 ms |
+| Pulse                                  |            −0.18 ms | +0.00 ms |            +0.02 ms | +0.11 ms |
+| Gradient                               |            −0.18 ms | −0.34 ms |            −0.09 ms | −0.56 ms |
+| Glow                                   |            −0.14 ms | +0.45 ms |            +0.34 ms | +0.55 ms |
+| Shadow                                 |            +0.21 ms | +0.91 ms |            +0.71 ms | +1.44 ms |
+| Outline and glow                       |            −0.02 ms | +0.62 ms |            +0.52 ms | +1.02 ms |
+| All six                                |            +0.73 ms | +1.70 ms |            +1.28 ms | +2.69 ms |
+| No effect, in `plexSans` (`pxRange` 8) |            −0.23 ms | −1.25 ms |            −0.24 ms | −2.00 ms |
+
+Read it as:
+
+- **An effect alone costs little:** an outline, a softness, a pulse, a gradient or a glow is within about half a millisecond on 10,000 texts, often within the noise (a figure below 0 is the noise, and the gradient's smooth colour). The shadow costs the most: its quad grows towards the offset and it samples the atlas twice.
+- **Stacked effects add up:** all six on 10,000 texts are about 1.7 ms on WebGPU and 2.7 on WebGL2. Effects are for titles and labels, not a city's worth of signs.
+- **The wider range costs every text in the font:** `plexSansDisplay`'s quads are 1.5 times the area of `plexSans`'s, 1.3 to 2 ms on 10,000 texts with no effect at all. Give the wide range only to the font that wears the effects.
+- **A set of effects is part of the draw's key:** texts with different effect sets don't share a draw (a value change, a colour or a width, doesn't move a text; turning an effect on or off does).
+- **A fade costs no GPU time:** it's the row's opacity, a row write a frame on the CPU while it runs.
 
 ### The atlas cost table
 
@@ -221,7 +245,7 @@ The atlas is an ordinary texture (`font:<id>`), so the Assets and GPU memory deb
 
 `pxRange` is how far from the outline the field reaches, in atlas pixels, both sides together. It sets two things:
 
-- **How thick an effect can be:** an outline or glow reaches at most `pxRange / 2` atlas pixels past the outline, so `pxRange / (2 × size)` em: 4 / 48 = 0.083 em at the defaults. A thicker outline needs a wider range (12–16 at 48).
+- **How thick an effect can be:** an outline or a glow reaches at most 90 % of `pxRange / 2` atlas pixels past the outline (in the field's last tenth an outline comes out lumpy), so `0.45 × pxRange ÷ size` em: 0.075 em at the defaults, and a softness twice that. A thicker outline or a wider glow needs a wider range (16 at 48 reaches 0.15 em: `plexSansDisplay`); past its font's reach an effect is clamped, and a debug build's warning names the `pxRange` that would reach. The Hub's Text page has [the reach table](../../hub/pages/features/text/guide.md#how-far-an-effect-reaches).
 - **How small text can draw cleanly:** the shader antialiases the edge over the range as it appears on screen, `pxRange × (screen pixels per em) / size` pixels. msdfgen's guidance keeps that at 2 or more (below it the antialiasing starts to fail, and below 1 it can't work): at the defaults, text down to about 12 px per em. A wider range helps small text.
 
 A wider range spends the atlas's 8 bits over more distance (`pxRange / 256` atlas pixels a step), so each step is coarser. Keep `pxRange` well below `size` (the schema requires it below).

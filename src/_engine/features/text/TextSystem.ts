@@ -2,7 +2,8 @@
 // runs `updateTexts` from the systems it registers). It drains the update queue (TextRegistry.ts): a text whose
 // batch key changed moves batches, a text whose layout is dirty is laid out into the one shared
 // buffer and copied into its glyph range, a text whose row is dirty gets its row written. Then
-// the fading texts get their rows' opacity (p393 D3; nothing while none fades), the attached
+// the fading texts get their rows' opacity (p393 D3; nothing while none fades), the screen text
+// pools their spawns (p394 D2, TextPoolRenderer.ts, once a pool loaded it), the attached
 // texts (the followers) their rows from their targets' final poses, the batches compact and
 // flush, and a batch empty for a frame is disposed (one that empties during a scene load waits
 // until the load has settled: D6).
@@ -18,7 +19,6 @@
 // main loop frames. No allocation once the buffers have grown.
 import * as THREE from 'three/webgpu';
 import { IS_DEBUG_ENV } from '../../kernel/config/Config';
-import { ComponentType } from '../../kernel/ecs/ECSCoreComponents';
 import { getElapsedTime, getMainLoopFrame } from '../../kernel/loop/MainLoop';
 import { getRootScene } from '../../kernel/scene/Scene';
 import { getHUDRootCMP, hasHudRoot } from '../../ui/core/HUD';
@@ -31,6 +31,9 @@ import { packTextEffects } from './TextEffectLayout';
 import { textTimeUniform } from './TextEffects';
 import { TextLayoutBuffer } from './TextLayout';
 import {
+  composeAttachedTextMatrix,
+  getTextAttachmentTarget,
+  getTextFollow,
   TEXT_DIRTY_BATCH,
   TEXT_DIRTY_FADE,
   TEXT_DIRTY_LAYOUT,
@@ -41,6 +44,8 @@ import { layoutTextObject } from './TextObjectLayout';
 import {
   clearTextUpdateQueue,
   getTextEffectClock,
+  getTextFrameHook,
+  getTextPoolUpdater,
   getTextUpdateQueue,
   isTextSceneLoading,
 } from './TextRegistry';
@@ -133,8 +138,8 @@ const getBatchFor = (text: TextObject, slot: TextBatchSlot | null, flags: number
 const SPHERE_MARGIN_EM = 0.25;
 
 /** A static text's world sphere: its row's translation, and its box's farthest corner from its
- * origin (any orientation) and the quads' margin (with a shadow's offset: its quads grow by it) ×
- * its largest scale */
+ * origin (any orientation) and the quads' margin (with a shadow's offset: its quads grow by it;
+ * with a plate, its padding) × its largest scale */
 const updateSphere = (slot: TextBatchSlot, text: TextObject) => {
   const { min, max } = text.bounds;
   const x = Math.max(Math.abs(min.x), Math.abs(max.x));
@@ -144,9 +149,13 @@ const updateSphere = (slot: TextBatchSlot, text: TextObject) => {
     effects.bits & TEXT_EFFECT_BITS.shadow
       ? Math.hypot(effects.shadowOffsetX, effects.shadowOffsetY)
       : 0;
+  const plateEm =
+    effects.bits & TEXT_EFFECT_BITS.plate
+      ? Math.hypot(effects.platePaddingX, effects.platePaddingY)
+      : 0;
   const local = slot.local;
   const radius =
-    (Math.sqrt(x * x + y * y) + (SPHERE_MARGIN_EM + shadowEm) * text.size) *
+    (Math.sqrt(x * x + y * y) + (SPHERE_MARGIN_EM + shadowEm + plateEm) * text.size) *
     local.getMaxScaleOnAxis();
   const e = local.elements;
   slot.batch.setSphere(slot, e[12], e[13], e[14], radius);
@@ -174,16 +183,6 @@ const releaseSlot = (slot: TextBatchSlot) => {
   slot.batch.removeText(slot);
 };
 
-/** The Object3D an attached text follows, or null when its entity is gone */
-const getTarget = (text: TextObject): THREE.Object3D | null => {
-  const attachment = text.resolvedAttachment;
-  if (attachment.to === 'OBJECT3D') return attachment.object3D;
-  if (attachment.to !== 'ENTITY') return null;
-  const { world, entityId } = attachment;
-  if (!world.isAlive(entityId)) return null;
-  return world.getComponent(entityId, ComponentType.OBJECT3D)?.value ?? null;
-};
-
 /** Writes a text's row: its world matrix (its target's × its own), colour and opacity (× its
  * fade's), 0 when hidden (the graph collapses its quads) */
 const writeRow = (slot: TextBatchSlot) => {
@@ -191,11 +190,11 @@ const writeRow = (slot: TextBatchSlot) => {
   let matrix = slot.local;
   let isShown = text.visible;
   if (text.resolvedAttachment.to !== 'WORLD') {
-    const target = getTarget(text);
+    const target = getTextAttachmentTarget(text);
     if (target) {
       // Its parents' and its own final pose this frame (the render updates them only later)
       target.updateWorldMatrix(true, false);
-      matrix = scratchWorld.multiplyMatrices(target.matrixWorld, slot.local);
+      matrix = composeAttachedTextMatrix(target, getTextFollow(text), slot.local, scratchWorld);
       // A text entity is its Object3D: hidden with it (`DISABLED`)
       if (text.entityBinding?.ownsEntity && !target.visible) isShown = false;
     } else {
@@ -355,11 +354,15 @@ export const updateTexts = (frame = getMainLoopFrame()) => {
   for (let i = 0; i < queue.length; i++) updateQueuedText(queue[i]);
   clearTextUpdateQueue();
   if (fading.length > 0) updateFades(textTimeUniform.value);
+  // The screen text pools (p394 D2), once their renderer is in
+  getTextPoolUpdater()?.(textTimeUniform.value);
 
   for (let i = 0; i < followers.length; i++) {
     const slot = followers[i];
     if (slot.writtenPass !== pass) writeRow(slot);
   }
+  // The labels' leaders (p394), on the targets' poses the rows just took
+  getTextFrameHook()?.();
 
   for (let i = batches.length - 1; i >= 0; i--) {
     const batch = batches[i];

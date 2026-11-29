@@ -1,4 +1,4 @@
-Status: in progress | Phases 1-3 implemented
+Status: implemented (Phases 1-6)
 Category: Text, Rendering
 Epic: p390_text-rendering-and-text-decals.md
 Blocks: p394_labels-screen-text-and-debug-text.md
@@ -489,20 +489,327 @@ As built (step 2, 2026-11-29; macOS, Chrome, Apple GPU):
 - **Left for Phase 5:** the Hub's Text intro still says six stations (it predates Phases 1-3).
 - `yarn test` (5,266), `tsc` (both) and lint pass.
 
-### Phase 4: Measure
+### Phase 4: Measure — done
 
 Each effect's GPU cost against the fill alone on 1,000 texts (WebGPU, WebGL2), and the cost of a
 batch with every effect; the table here and in the handbook. Expectation to check: the alpha-based
 effects cost one extra sample each (shadow), the rest arithmetic.
 
-### Phase 5: The Hub and the docs
+Steps (2026-11-29):
+
+1. The station's and the bench's effects cases: `?textMeasure=world` takes `textMeasureEffect`
+   (`none`, each of the six alone, `all`) and `textMeasureFont` (`plexSans`, `plexSansDisplay`);
+   the bench's `effects` suite (`--effects`, `--effect-counts`), `--dpr` (the page's device scale
+   factor), the tables' reference column for any reference, the probe's table size for a wider
+   row. Tests (`textMeasureBench.test.ts`). Each case run once on both backends (one page, a short
+   measure) and looked at.
+2. The measurement: the suite on WebGPU and WebGL2, the table here (As built) and in the handbook
+   (`text-fonts.md`'s Performance: an effects cost table and how to read it),
+   `features/text/CLAUDE.md`'s costs line; the expectation checked. Anything the figures call
+   for (an effect costing more than its parts explain) is decided with the user before Phase 5.
+3. (Added after step 2's figures, with the user: option A of three.) The fragment stage reads its
+   effect values from the table at the row (one flat varying, `vTextRow`) instead of a flat vec4
+   varying per texel; checked on the scene runner's effects views and both backends, measured
+   again; then step 2's write-ups (the handbook, `features/text/CLAUDE.md`) from the final
+   figures.
+
+Decisions (2026-11-29, before step 1):
+
+- **The font is `plexSansDisplay`** for every effects case (`pxRange` 16: the font meant for
+  effects, its reach 0.15 em, so no case is clamped), its `none` the reference. A `none` in
+  `plexSans` beside it gives the wider range's own cost (Phase 2's decision: each quad about 1.5×
+  the area).
+- **The values are the showcase's** (each within the reach): an outline of 0.06 em, a softness of
+  0.04, a pulse (2 s, `mix` 0.5), a gradient, a glow (0.12 em, intensity 1), a shadow (offset 0.06,
+  −0.06 em, softness 0.08); `all` is the six together.
+- **The counts:** 1,000 texts (the plan's), and 10,000: the effects' values are read in the vertex
+  stage (a row of up to 12 texels, not 4), work that grows with the glyphs, not the pixels.
+- **The pixels:** the grid fills the view at every count (p392's station), so the fragments are
+  about the same at 1,000 and 10,000; at 1600 × 900 and a scale of 1, 1,000 texts are about 11 px
+  an em. `--dpr 2` makes four times the fragments, for when a fragment effect's cost sits in the
+  noise at 1 (step 2 decides on the figures).
+- **Fades aren't measured:** not a variant (D3), so no GPU work of their own; on the CPU a fading
+  text is a row write a frame, as `setColor`'s.
+
+As built (step 1, 2026-11-29; macOS, Chrome, Apple GPU):
+
+- **The station** (`textShowcaseMeasure.ts`): `TEXT_MEASURE_EFFECTS` (`none`, the six, `all`) and
+  `TEXT_MEASURE_FONTS` (`plexSans`, the default, and `plexSansDisplay`) from `textMeasureEffect`
+  and `textMeasureFont`, every grid text made with that effect (the `followers` case keeps p392's
+  plain texts). The label is 6.5 em in `plexSans` and 6.57 in `plexSansDisplay` (the layouts'
+  advances), so the grid's sizing (6.6 em) holds for both. `TEXT_MEASURE_EFFECT_TEXELS` gives the
+  probe each effect set's row (`TextEffectLayout.ts`' packing: outline and softness 1 texel, the
+  others 2, all six 8), so its table size counts the wider rows (1,000 texts: 64 KiB plain, 192
+  KiB with all six).
+- **The bench** (`textMeasureBench.ts`, `textMeasure.ts`): the `effects` suite, run only when
+  `--suites` names it (the default stays p392's four); `--effects` (the station's eight and
+  `plexSans`, the fill alone in `plexSans`; `none` always runs first, every other case's
+  reference at its count), `--effect-counts` (1k, 10k), `--dpr` (0.5 to 4, Playwright's
+  `deviceScaleFactor`: the renderer takes `window.devicePixelRatio`). The tables' "GPU vs 0"
+  column is "GPU vs ref".
+- **Tests:** `textMeasureBench.test.ts` (3 new, 10 in all: the defaults, the options, the refusals,
+  the effects cases and their references). `yarn test`: 5,268 pass; `tsc` (both) and lint clean.
+- **Run once** (`--suites effects --effect-counts 1k --repeat 1 --warmup 30 --frames 60`): all 18
+  pages on both backends, no page error; one page each, so only the direction is read: shadow
+  (+0.9 WebGPU, +0.6 WebGL2), outline (+0.7, +0.3) and all six (+2.1, +2.2) stand out, the rest
+  within a page's noise. **Seen** (a scratchpad screenshot script, both backends alike, no console
+  error or warning): the grid fills the view, about 11 px an em at 1,000; the black shadow, under a
+  pixel at that size, doesn't show on the dark wall, but it's drawn.
+
+Measured (step 2, 2026-11-29; macOS, Chrome, Apple GPU, 1600 × 900 at a scale of 1, the debug env
+on a dev server; `--suites effects`, 3 pages a case, the pages of a case within ±0.2 ms of each
+other; GPU frame from the timer queries, so compare within a backend). Each against the fill alone
+in `plexSansDisplay` at the same count:
+
+| Effect                           | WebGPU 1,000 | WebGPU 10,000 | WebGL2 1,000 | WebGL2 10,000 |
+| -------------------------------- | -----------: | ------------: | -----------: | ------------: |
+| None (`plexSansDisplay`)         |      1.77 ms |       6.31 ms |      8.39 ms |      13.90 ms |
+| Outline                          |        −0.06 |         +0.26 |        +0.16 |         +0.43 |
+| Softness                         |        −0.16 |         +0.09 |        +0.03 |         −0.30 |
+| Pulse                            |        −0.02 |         +0.03 |        +0.06 |         −0.02 |
+| Gradient                         |        −0.34 |         −0.42 |        −0.08 |         −0.50 |
+| Glow                             |        −0.08 |         +0.31 |        +0.38 |         +0.52 |
+| Shadow                           |        +0.61 |         +2.16 |        +0.72 |         +2.49 |
+| All six                          |        +1.95 |         +6.35 |        +1.72 |         +3.01 |
+| None in `plexSans` (`pxRange` 8) |        −0.48 |         −1.25 |        −0.21 |         −1.88 |
+
+What it says:
+
+- **The expectation holds for each effect alone:** outline, softness, pulse and glow are within
+  the noise (±0.3 ms at 1,000 and 10,000), so their arithmetic is free at these sizes; the shadow,
+  the one effect with a second sample and a grown quad, is the one alone that costs, and its cost
+  grows with the glyphs (+0.6 → +2.2 ms on WebGPU), not the pixels (the grid's pixels are about the
+  same at both counts): the grown quad and its vertex work, more than its sample.
+- **The gradient is cheaper than the plain fill** on both backends (−0.3 to −0.5 ms): its colour
+  varying is smooth, the plain fill's flat. (Seen, not explained.)
+- **`plexSansDisplay`'s wider range costs** 0.5 / 1.3 ms on WebGPU and 0.2 / 1.9 on WebGL2 at
+  1,000 / 10,000: its quads are 1.5× the area (Phase 2's decision, measured).
+- **Combined edge effects cost more than their parts**, most on WebGPU: all six +6.35 ms at 10,000
+  against the parts' +2.4. Subsets at 10,000 (WebGPU; WebGL2 in brackets, its pages noisier):
+  outline + glow +1.82 (+2.25) against the parts' +0.57; outline + softness + glow +1.87 (+2.10);
+  glow + shadow +4.06 (+3.57) against +2.47; outline + softness + glow + shadow +6.31 (+2.96), all
+  six's figure; all but the shadow +1.63 (+2.07); pulse + gradient −0.40 (−0.56). Adding the
+  softness (arithmetic, no new texel read in the fragment stage) changes nothing; what grows the
+  cost is **the number of effect texels the fragment stage reads**, each a flat vec4 varying
+  (`TextEffectReads`: one per texel holding a fragment-read value): an effect alone has one or two,
+  outline + glow three, the edge four five (and the shadow's UV and tile). About 0.6 ms per extra
+  varying per 160,000 glyph quads on WebGPU: on an Apple GPU (tile-based) every vertex's outputs
+  are written out and read back before the fragment stage, so at these sizes (tiny quads, the
+  vertex side dominating) the varyings' bytes are the cost.
+- **`--dpr 2`** (1,000 texts, every effect): bimodal pages (12 or 17 ms for one WebGL2 case, 2.5 to
+  9 on WebGPU), unreadable; not used. At a scale of 1 the single effects' fragment cost is already
+  shown within the noise.
+- **The diagnostic:** the station's `textMeasureEffect` and the bench's `--effects` take a set
+  joined by `+` (`outline+glow`; `getTextMeasureEffectTexels` counts its row), kept for the next
+  measure.
+
+Decision (with the user, after step 2): option A of three (B: pack only the fragment's values
+into fewer varyings, colours as 8-bit triplets; C: keep the graph and document the cost): the
+fragment stage reads the table.
+
+As built (step 3, 2026-11-29; macOS, Chrome, Apple GPU):
+
+- **`TextEffectReads`** (`TextEffects.ts`): `fragment` and `fragmentColor` load their texel from
+  the table (`TextTable.readTexel`, so a grown table re-points them too) at the row passed down as
+  one flat varying, `vTextRow` (the row as a float, exact up to 2^24, then `int`), each texel loaded
+  once per stage; no `vTextEffect<n>` varyings. A variant whose fragment stage reads no effect
+  value (pulse, gradient) has no `vTextRow`. The shadow's `vTextShadowUv` and flat `vTextTile` stay
+  (per glyph, not in the row). The why is a `//` note above the class.
+- **Tests:** `TextBatch.test.ts` (1 new: the fragment's reads are texture loads, a texel's second
+  read the same node). `yarn test`: 5,269 pass (`buildGuard.test.ts` failed once while `yarn sbp`
+  built at the same time; alone it passes).
+- **Seen:** the scene runner (`--config quick`, WebGPU): `effects` (mean 0.070, max 19: every
+  changed pixel in the sky's clouds, the texts identical), `glow`, `glowFar` and `fades` within the
+  tolerance of their recordings; the six older views as Phase 1 found them. WebGL2 (the real GPU,
+  a scratchpad script): the Effects and Glow stations as before, no console error or warning.
+- **SBP** (`yarn sbp`): every budget within; `_engine/features/text` 2.6 kB in the first download
+  (unchanged); lazy, `TextSystem.js` 9.7 kB gzip (9.4 at Phase 3, not separated by change),
+  `textShowcase.js` 5.2 kB (the station's effects cases).
+- **Measured again** (the suite and three subsets, as step 2), each against the fill alone in
+  `plexSansDisplay` at its count, step 2's first build in brackets:
+
+| Effect                           | WebGPU 1,000 |   WebGPU 10,000 | WebGL2 1,000 |   WebGL2 10,000 |
+| -------------------------------- | -----------: | --------------: | -----------: | --------------: |
+| None (`plexSansDisplay`)         |      1.63 ms |         6.31 ms |      8.38 ms |        13.95 ms |
+| Outline                          |        +0.13 |   +0.35 (+0.26) |        +0.46 |   +0.41 (+0.43) |
+| Softness                         |        +0.04 |   +0.27 (+0.09) |        +0.36 |   −0.18 (−0.30) |
+| Pulse                            |        −0.18 |   +0.00 (+0.03) |        +0.02 |   +0.11 (−0.02) |
+| Gradient                         |        −0.18 |   −0.34 (−0.42) |        −0.09 |   −0.56 (−0.50) |
+| Glow                             |        −0.14 |   +0.45 (+0.31) |        +0.34 |   +0.55 (+0.52) |
+| Shadow                           |        +0.21 |   +0.91 (+2.16) |        +0.71 |   +1.44 (+2.49) |
+| Outline + glow                   |        −0.02 |   +0.62 (+1.82) |        +0.52 |   +1.02 (+2.25) |
+| Glow + shadow                    |        +0.41 |   +1.26 (+4.06) |        +1.13 |   +1.86 (+3.57) |
+| Outline, softness, glow, shadow  |        +0.71 |   +1.80 (+6.31) |        +1.59 |   +2.86 (+2.96) |
+| All six                          |        +0.73 |   +1.70 (+6.35) |        +1.28 |   +2.69 (+3.01) |
+| None in `plexSans` (`pxRange` 8) |        −0.23 |   −1.25 (−1.25) |        −0.24 |   −2.00 (−1.88) |
+
+  **On WebGPU the parts now add up:** all six +1.70 at 10,000 against the six alone's +1.64
+  (+6.35 before); the shadow alone +0.91 (+2.16: its two texels were varyings too). On WebGL2 the
+  combinations dropped by half (all six +2.69 against the parts' +1.77: a little more than its
+  parts still, the shadow's UV and tile varyings and the composite's arithmetic). Each single
+  effect but the shadow is within about 0.3 ms of step 2's, WebGL2's outline and softness at
+  1,000 the most (+0.46 and +0.36 against +0.16 and +0.03: a table load per fragment where a
+  varying was, or the pages; not measured apart). The plain fill is unchanged (6.31 ms both runs).
+- **Left for Phase 5:** the handbook's note at the top of `text-fonts.md` ("effects … come with the
+  text feature's next plans") and the effects' how-to are the Hub and docs phase's.
+
+### Phase 5: The Hub and the docs — done
 
 The Text page's Effects section with a live example (the showcase's region), the reach table;
 `features/text/CLAUDE.md`'s Effects section and its `aek:covers`.
 
-### Phase 6: Versions and done
+Steps (2026-11-29; Phase 4 is uncommitted on top of d651eace):
+
+1. `features/text/CLAUDE.md`'s `## Text effects`: the effects' bullets gathered from Texts (the
+   options, their state, the row, the reach), The text graph (the effects' parts) and Texts' Fades
+   into one section (the bullets they leave keep a line pointing at it); the Text page's
+   `aek:covers` names it, its `aek:tags` gain the effects' words. `yarn hub:build` (the coverage
+   check).
+2. The Hub's Text page: `## Effects` (what each of the six does, the station's regions
+   `text-effects` and `text-glow-shadow`, the reach table per toolkit font with its formula and
+   the clamp's warning, `setEffect` and what moves a text's batch, the cost in a few lines linking
+   the handbook's table, the clock with `text-effect-clock`) and `## Fades` (`fadeIn`,
+   `dispose({ fade })`, `text-fades` and `text-fades-step`, `isFadingOut`, the clock, reduced
+   motion); the intro's six stations made nine; the Fonts section's `pxRange` line (the reach is
+   90 % of half the range); the effects' and fades' Key APIs. `yarn hub:build`, the page looked at
+   on the dev Hub.
+3. The rest of the docs: the handbook's top note (effects are in; screen labels are p394's) and
+   its "three fonts" (four), Choosing `pxRange`'s reach (0.075 em, not 0.083), the effects cost
+   table's line to the Hub's Effects section; `readme.md`'s Text line (effects and fades); the root
+   `CLAUDE.md`'s `text()` line in Bootstrap flow and the bench command's effects options
+   (`--suites effects`, `--effects`, `--effect-counts`, `--dpr`). `yarn hub:build` (the `repo:`
+   anchors).
+
+Decisions (2026-11-29, before step 1):
+
+- **One section, `Text effects`, fades included:** D3's fades are this plan's and share the
+  effects' clock, so the Hub's Effects and Fades sections cover one CLAUDE.md section. The costs
+  stay in Text batches' costs line (the drawing costs' neighbours), the station in Text debugging's
+  verification scene line.
+- **"A live example" is the `::: scene textShowcase` panel and the station's regions:** the public
+  Hub runs only embed profiles, and the showcase isn't one.
+- **The scene's Hub image** stays as it is unless the review asks for a new one (an overview of
+  the first stations; the effects' stations are east of it).
+
+As built (step 1, 2026-11-29):
+
+- **`features/text/CLAUDE.md`'s `## Text effects`** (between The text graph and Text disposal):
+  the options with their defaults, the handle (`setEffect`'s bits, the resolved state), the
+  variant's bits, the row and the reach (now with the clamp's rules and why 90 %), the graph's
+  parts (moved whole; its time uniform now said to come from the effects' clock), the clock
+  (`setTextEffectClock` and why it exists), the fades (moved whole) and the tests' effect parts.
+  Texts keeps a one-line "Effects and fades" pointer, The text graph an "effects' parts" one; the
+  setters', the system's, the costs' and the blend's references point at the new section; the
+  file's first line names p393.
+- **The Text page:** `aek:covers` adds `Text effects`; `aek:tags` the effects' and fades' words
+  and `plexSansDisplay`. `yarn hub:build` passes with no warning.
+
+As built (step 2, 2026-11-29):
+
+- **The Text page's guide** gains `## Effects` and `## Fades` before How texts are drawn.
+  Effects: the six with their options and defaults (the `text-effects` region, `row` explained),
+  the draw order, the `text-glow-shadow` region; `### How far an effect reaches` (the formula,
+  the reach table: the toolkit's `pxRange` 8 fonts, `plexSansDisplay`, a font of your own at 12;
+  the clamp and its warning, the shadow's offset unbounded, the wider range's cost, PostFX past
+  it); `### Changing an effect` (a `setEffect` example, what shares a draw and what moves a
+  batch, invalid values, no effects in a scene JSON, `BLEND`); `### What effects cost` (Phase 4's
+  10,000-text figures in a few words, linking the handbook's table); `### The effects' clock`
+  (the `text-effect-clock` region, app-wide, `null` on exit). Fades: `fadeIn` and
+  `dispose({ fade })`, the `text-fades` region collapsed and `text-fades-step` with a line on
+  `place`, then the opacity, a fade-out's live text, an interrupted fade-in, the clock, reduced
+  motion (linking the UI kit's Motion and focus), the scene exit, `ALPHA_TO_COVERAGE`.
+- **Elsewhere on the page:** the intro's paragraph names the effects and fades and its scene
+  panel the nine stations; the description names them; Drawing text's setters list `setEffect`
+  and `dispose({ fade })`; Debugging's Batches pane names the variant's effects; the Fonts
+  section's `pxRange` line gives the reach (`0.45 × pxRange` atlas pixels, not `pxRange / 2`) and
+  the toolkit fonts' paragraph links the reach section; Key APIs lists the effects' types and
+  `setTextEffectClock`; Read more names the effects cost table.
+- **Seen** on the dev Hub (Playwright screenshots of the new sections): the code blocks, the
+  table, the TOC's new entries, no console error. `yarn hub:build` passes with no warning.
+- **The Hub image** stays as it is (the step 1 review didn't ask for a new one).
+
+As built (step 3, 2026-11-29):
+
+- **The handbook** (`text-fonts.md`): four toolkit fonts, not three; the top note says the page
+  covers what effects cost, the Hub's Text page has the effects and fades, and screen labels and
+  debug text are p394's; Choosing `pxRange`'s reach is `0.45 × pxRange ÷ size` (0.075 em at the
+  defaults, a softness twice it; 16 reaches 0.15), the clamp and its warning, linking the Hub's
+  reach table; the effects cost table's lead links the Hub's Effects section.
+- **`readme.md`'s Text line:** the six effects (from the font's field, built only for the texts
+  using them) and the fades.
+- **The root `CLAUDE.md`:** the `text()` line in Bootstrap flow names p393's effects and fades; the
+  bench command lists the `effects` suite, `--effects`, `--effect-counts` and `--dpr`, and points
+  at the handbook's two cost tables.
+- `yarn hub:build` passes with no warning (the `repo:` anchors included). The plan itself isn't
+  Prettier-clean (D1's aligned sketch and wrapped code spans in older As built lists, as committed):
+  left as it is.
+
+### Phase 6: Versions and done — done
 
 On the `p390-text` branch's bump. `CHANGELOG.md`; mark the plan done.
+
+Steps (2026-11-29; Phases 4-5 uncommitted on top of d651eace):
+
+1. The branch's `CHANGELOG.md` entry: its heading names p393's phases and the summary gains a
+   paragraph on the effects and fades; Engine's Added the effects (the six options, `setEffect`
+   and what moves a batch, the reach and its clamp, how they're drawn and what they cost), the
+   fades (`fadeIn`, `dispose({ fade })`, `isFadingOut`, reduced motion), `setTextEffectClock`, the
+   types; the renderer bullet's chunk size as it now is; Toolkit's fonts four with
+   `plexSansDisplay`; App's three stations and the measurement station's effects cases; Project's
+   bench `effects` suite, the handbook's effects cost table and reach, the Hub's Effects and Fades
+   sections, the `CLAUDE.md` section, `sbp.config.ts`' two budgets.
+2. Mark the plan done: Phase 6's As built, `Status: implemented (Phases 1-6)`, `git mv` to
+   `_DONE_p393_text-effects.md` and its references (the epic's and p392's `Blocks`, p394's
+   `Blocked by` dropped (it names only this plan), p397's `Related`; a search of the `CLAUDE.md`
+   files, the Hub and the code for the name), the changelog's "marked done" line;
+   `yarn checkVersions` (the base check) and `yarn hub:build` (the Hub's What's new reads the
+   entry, the roadmap the plans' header lines). Then whether a PR is due (the epic's section).
+
+Decision (2026-11-29, before step 1):
+
+- **No version bumped:** the epic's Branches and PRs bumps the engine, toolkit and app minors once,
+  in the `p390-text` PR into `main` (after p394, or p395 if its spike is a go and built by then),
+  as p391 and p392 left it. The entry's part headings stay unnumbered, and
+  `yarn checkVersions --against main` fails on the branch until then.
+
+As built (step 1, 2026-11-29):
+
+- **The entry's heading:** `## 2026-11-29 — p390-text (p391 Phases 1-6, p392 Phases 1-7, p393
+  Phases 1-6)`; the summary's third paragraph is the effects and fades (all six's 10,000-text
+  figures, `plexSansDisplay`).
+- **Engine:** five `text()` sub-bullets before its types (the effects' options and `setEffect`,
+  the reach and its clamp, how they're drawn and Phase 4's figures, the fades, the clock); the
+  types and `TEXT_EFFECTS` in the types' bullet; the renderer's chunk about 10 kB gzip (7 before
+  p393); the Text tab's batches named by their effects.
+- **Toolkit:** four fonts, `plexSansDisplay` with its reach, size and the cost of its wider quads.
+- **App:** a bullet for the Effects, Glow and shadow and Fades stations (the step clock, the four
+  scene runner views); the measurement station's bullet its effect and font parameters.
+- **Project:** the bench's `effects` suite and `--dpr`, the handbook's reach and effects cost
+  table, the Hub's Effects and Fades sections, the `CLAUDE.md` section, `sbp.config.ts`' two 0
+  budgets. The "marked done" line is step 2's. `CHANGELOG.md` is Prettier-clean.
+
+As built (step 2, 2026-11-29):
+
+- **Marked done:** `_DONE_p393_text-effects.md`, `Status: implemented (Phases 1-6)`; the epic's
+  and p392's `Blocks` and p397's `Related` name it, p394's `Blocked by` (only this plan) is gone;
+  the changelog's docs bullet names p391, p392 and p393 done. No `CLAUDE.md` file, Hub page or
+  code comment named the file (the bare `p393` tags in the code and docs are provenance).
+- **p399** keeps its Effects station's "a panel of the UI kit's fields editing one text's effects
+  live": not in this plan's scope (Phase 1 built each effect alone and all together), so it's
+  p399's to build with the showcase's last pass.
+- **`yarn checkVersions`:** the base check passes (engine 6.31.0, toolkit 3.8.2, app 1.38.1);
+  `--against main` fails on the engine, toolkit and app, unbumped, as expected until the branch's
+  PR.
+- **`yarn hub:build`** passes (142 pages) with 21 warnings, none from the text pages, the plans or
+  the changelog: TypeDoc links in the toolkit's terrain and `PhysicsColliderTypes.ts` (the API
+  model reused from its cache), `fogShowcase`'s missing Hub image and the search index over its
+  450 KiB (755). Phase 5's runs had none; not looked into here.
+- **Carried to the PR** (the epic's Before the PR): the bumps; `yarn verify:baselines --update`
+  (the API baseline gains the effects' names on `aekasha/text`); the scene runner's `textShowcase`
+  baselines on both backends (`effects`, `glow`, `glowFar` and `fades` are recorded on WebGPU
+  only, locally, beside p392's unrecorded overview and `json`).
+- **The PR isn't due:** p394 is next on `p390-text`, and the one PR into `main` opens after it (or
+  p395).
 
 ## Verification
 

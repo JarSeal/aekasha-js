@@ -4,13 +4,19 @@
 import { IS_DEBUG_ENV } from '../../kernel/config/Config';
 import { lwarn } from '../../utils/Logger';
 import type { FontData } from './Fonts';
-import { layoutText, type TextLayoutBuffer } from './TextLayout';
+import { layoutText, prependTextPlate, type TextLayoutBuffer } from './TextLayout';
 import type { TextObject } from './TextObject';
+import { TEXT_EFFECT_BITS } from './TextVariants';
 
 /** The code points warned about, by font id: once per character per font (debug env) */
 const warnedMissing = new Map<string, Set<number>>();
 
-const warnMissingGlyph = (font: FontData, codePoint: number) => {
+/**
+ * Warns that a font lacks a character (its fallback glyph drawn), once per character and font, in
+ * the debug env: the layout's `onMissingGlyph` for texts and pools.
+ * @internal
+ */
+export const warnMissingTextGlyph = (font: FontData, codePoint: number) => {
   if (!IS_DEBUG_ENV) return;
   let warned = warnedMissing.get(font.id);
   if (!warned) {
@@ -27,13 +33,18 @@ const warnMissingGlyph = (font: FontData, codePoint: number) => {
 
 /**
  * Lays a text out into `out` (the system's shared buffer) and keeps its glyph count, line count
- * and bounds on the handle, clearing its layout bit. A character its font lacks warns once per
- * character and font in the debug env.
+ * and bounds on the handle, clearing its layout bit; a text with a plate gets its plate quad as
+ * the first (not counted in the text's `glyphCount`). A character its font lacks warns once
+ * per character and font in the debug env.
  * @internal
- * @returns the glyphs written
+ * @returns the quads written (the plate's included)
  */
 export const layoutTextObject = (text: TextObject, out: TextLayoutBuffer) => {
-  layoutText(text.font, text.text, text.getLayoutParams(), out, warnMissingGlyph);
+  const params = text.getLayoutParams();
+  layoutText(text.font, text.text, params, out, warnMissingTextGlyph);
   text.applyLayout(out);
+  if (text.effectState.bits & TEXT_EFFECT_BITS.plate) {
+    prependTextPlate(out, (params.padX ?? 0) * params.size, (params.padY ?? 0) * params.size);
+  }
   return out.glyphCount;
 };

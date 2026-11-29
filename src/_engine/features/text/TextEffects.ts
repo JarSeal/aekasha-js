@@ -5,9 +5,9 @@
 //   bottom to its top by the vertex's y in the text's space: exact per vertex, the quad being
 //   linear in y) and then the pulse (`0.5 − 0.5 cos(2π (t ÷ period + phase))` of `mix` towards its
 //   colour, `t` the feature's one time uniform, as `LinePulse.ts`).
-// - Edge (the fragment stage, the values through flat varyings): the softness widens the
-//   coverage's ramp from a screen pixel to its width, its field moving from the median to the
-//   atlas's alpha (the true SDF) as the ramp outgrows the pixel (the median is wrong away from
+// - Edge (the fragment stage, the values read from the table at the row, one flat varying): the
+//   softness widens the coverage's ramp from a screen pixel to its width, its field moving from
+//   the median to the atlas's alpha (the true SDF) as the ramp outgrows the pixel (the median is wrong away from
 //   the edge: spikes past a corner; a blur's corner is round anyway); the outline is a second
 //   coverage from the alpha (a corner's offset is round) at `0.5 − width`. Phase 2's layers
 //   under it: the glow, a falloff from the edge outwards over its radius (exactly 0 there), and
@@ -20,8 +20,30 @@
 //
 // Every distance is in field units (the atlas's 0..1, 0.5 on the edge). The outer threshold stays
 // above half the ramp, so a ramp never reaches the quad's edge, where the field is 0.
+//
+// p394's parts: the plate, a rounded rectangle's coverage from its distance computed in the
+// fragment stage (the text's first quad, its own colour from the vertex stage), the distance
+// fade, the opacity by the camera's distance in the vertex stage, and a screen text pool's motion
+// (D2), a spawn's rise, drift, scale and fade out by its age on the effects' clock, in the vertex
+// stage.
 import * as THREE from 'three/webgpu';
-import { clamp, cos, exp, float, max, min, mix, uniform, varying, vec2 } from 'three/tsl';
+import {
+  abs,
+  cameraPosition,
+  clamp,
+  cos,
+  exp,
+  float,
+  fwidth,
+  int,
+  max,
+  min,
+  mix,
+  smoothstep,
+  uniform,
+  varying,
+  vec2,
+} from 'three/tsl';
 import type { Node } from 'three/webgpu';
 import type { TextEffectField, TextEffectLayout } from './TextEffectLayout';
 import { TEXT_TABLE_BASE_TEXELS, type TextTable } from './TextTable';
@@ -42,14 +64,20 @@ export const textTimeUniform = uniform(0);
 
 const COMPONENTS = ['x', 'y', 'z', 'w'] as const;
 
+// Not a flat varying per texel (p393 Phase 4 measured its first build): every vertex's outputs are
+// written out and read back before the fragment stage (on a tile-based GPU, through memory), so
+// each vec4 cost about 0.6 ms per 160,000 glyph quads on an Apple GPU (WebGPU), whatever the
+// pixels. A fragment's texel loads hit the cache: the whole quad reads the same texels.
 /**
- * A text's effect values as graph reads: in the vertex stage straight from the table, in the
- * fragment stage through a flat varying per texel (made on first use).
+ * A text's effect values as graph reads, each texel loaded once per stage (on first use): in the
+ * vertex stage from the table at the glyph's row, in the fragment stage from the table at the row
+ * passed down as one flat varying.
  * @internal
  */
 export class TextEffectReads {
   private readonly texels: (Vec4Node | undefined)[] = [];
-  private readonly varyings: (Vec4Node | undefined)[] = [];
+  private readonly fragmentTexels: (Vec4Node | undefined)[] = [];
+  private fragmentRow: Node<'int'> | null = null;
 
   /**
    * The reads of one row.
@@ -77,12 +105,12 @@ export class TextEffectReads {
   /** A scalar in the fragment stage. */
   fragment(field: TextEffectField): FloatNode {
     const offset = this.offsetOf(field);
-    return this.varying(offset >> 2)[COMPONENTS[offset & 3]] as unknown as FloatNode;
+    return this.fragmentTexel(offset >> 2)[COMPONENTS[offset & 3]] as unknown as FloatNode;
   }
 
   /** A colour in the fragment stage. */
   fragmentColor(field: TextEffectField): Vec3Node {
-    return this.varying(this.offsetOf(field) >> 2).xyz as unknown as Vec3Node;
+    return this.fragmentTexel(this.offsetOf(field) >> 2).xyz as unknown as Vec3Node;
   }
 
   private offsetOf(field: TextEffectField) {
@@ -100,13 +128,15 @@ export class TextEffectReads {
     return node;
   }
 
-  private varying(index: number): Vec4Node {
-    let node = this.varyings[index];
+  private fragmentTexel(index: number): Vec4Node {
+    let node = this.fragmentTexels[index];
     if (!node) {
-      node = varying(this.texel(index), `vTextEffect${index}`).setInterpolation(
-        THREE.InterpolationSamplingType.FLAT
-      ) as unknown as Vec4Node;
-      this.varyings[index] = node;
+      // The row as a float (exact: a table has at most 2^16 rows), flat: the same over the quad
+      this.fragmentRow ??= int(
+        varying(float(this.row), 'vTextRow').setInterpolation(THREE.InterpolationSamplingType.FLAT)
+      ) as unknown as Node<'int'>;
+      node = this.table.readTexel(this.fragmentRow, TEXT_TABLE_BASE_TEXELS + index);
+      this.fragmentTexels[index] = node;
     }
     return node;
   }
@@ -342,4 +372,69 @@ export const applyTextEdgeEffects = (
     max(coverage, 1e-4)
   ) as unknown as Vec3Node;
   return { coverage, rgb };
+};
+
+/**
+ * The distance fade's factor on a text's opacity, in the vertex stage: 1 up to its `near` metres
+ * from the camera, 0 at its `far`, smoothly between.
+ * @internal
+ * @param origin the text's origin in world space (its row's translation)
+ */
+export const getTextDistanceFade = (reads: TextEffectReads, origin: Vec3Node): FloatNode =>
+  float(1).sub(
+    smoothstep(
+      reads.vertex('fadeNear'),
+      reads.vertex('fadeFar'),
+      cameraPosition.sub(origin).length()
+    )
+  ) as unknown as FloatNode;
+
+/**
+ * A pool spawn's motion at a vertex, in the vertex stage: its age on the effects' clock
+ * (`textTimeUniform`) over its lifetime, eased out (`1 − (1 − p)²`, the fades'), moves the vertex
+ * by its drift (right) and rise (up) and scales it about the text's origin from its scale's start
+ * to its end; its opacity falls linearly to 0 over its fade out's last seconds. Before its start
+ * and from its lifetime's end the factor is 0 (its quads collapse, as a hidden text's).
+ * @internal
+ * @param local the vertex's place in the text's space (the planes' unit)
+ * @returns the vertex's place moved, and the factor on the text's opacity
+ */
+export const applyTextMotion = (
+  reads: TextEffectReads,
+  local: Vec2Node
+): { local: Vec2Node; opacity: FloatNode } => {
+  const age = textTimeUniform.sub(reads.vertex('motionStart'));
+  const lifetime = reads.vertex('motionLifetime');
+  const progress = clamp(age.div(max(lifetime, 1e-5)), 0, 1);
+  const rest = float(1).sub(progress);
+  const eased = float(1).sub(rest.mul(rest));
+  const scale = mix(reads.vertex('motionScaleFrom'), reads.vertex('motionScaleTo'), eased);
+  const offset = vec2(reads.vertex('motionDrift'), reads.vertex('motionRise')).mul(eased);
+  // A fade out of 0 is 1 until the end
+  const fade = clamp(lifetime.sub(age).div(max(reads.vertex('motionFadeOut'), 1e-5)), 0, 1);
+  const isAlive = age.greaterThanEqual(0).and(age.lessThan(lifetime));
+  return {
+    local: local.mul(scale).add(offset) as unknown as Vec2Node,
+    opacity: isAlive.select(fade, float(0)) as unknown as FloatNode,
+  };
+};
+
+/**
+ * A plate's coverage at a fragment: a rounded rectangle's, its edge a screen pixel wide. Call it
+ * outside any branch (its `fwidth`).
+ * @internal
+ * @param position the fragment's place from the plate's centre, in the glyph planes' unit
+ * @param shape the plate's half width, half height and corner radius (the planes' unit)
+ */
+export const getTextPlateCoverage = (position: Vec2Node, shape: Node<'vec4'>): FloatNode => {
+  const half = shape.xy;
+  // At most half the shorter side: a radius past it would cut the straight edges away
+  const radius = max(min(shape.z, min(half.x, half.y)), 0);
+  const q = abs(position).sub(half).add(radius);
+  const distance = max(q, vec2(0))
+    .length()
+    .add(min(max(q.x, q.y), 0))
+    .sub(radius);
+  const pixel = max(fwidth(distance), 1e-6);
+  return clamp(float(0.5).sub(distance.div(pixel)), 0, 1) as unknown as FloatNode;
 };

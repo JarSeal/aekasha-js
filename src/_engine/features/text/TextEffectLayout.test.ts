@@ -15,7 +15,7 @@ import type { FontData } from './Fonts';
 import { getTextEffectLayout, getTextEffectReach, packTextEffects } from './TextEffectLayout';
 import { TextEffectState } from './TextEffectState';
 import type { TextObject } from './TextObject';
-import type { TextEffects } from './TextTypes';
+import type { TextParts } from './TextEffectState';
 import {
   describeTextVariant,
   getTextVariant,
@@ -29,27 +29,30 @@ import {
 const font = { id: 'sans', size: 48, pxRange: 8 } as FontData;
 
 /** A text of `effects` over `font`, its box y from -0.25 to 0.75 */
-const textOf = (effects: TextEffects) => {
+const textOf = (effects: TextParts) => {
   const state = new TextEffectState();
   for (const [name, value] of Object.entries(effects)) {
-    state.set(name as keyof TextEffects, value, 't');
+    state.set(name as keyof TextParts, value, 't');
   }
   const bounds = new THREE.Box3(new THREE.Vector3(-1, -0.25, 0), new THREE.Vector3(1, 0.75, 0));
   return { id: 't', font, size: 1, bounds, effectState: state } as unknown as TextObject;
 };
 
-const { outline, softness, pulse, gradient, glow, shadow } = TEXT_EFFECT_BITS;
+const { outline, softness, pulse, gradient, glow, shadow, plate, distanceFade, motion } =
+  TEXT_EFFECT_BITS;
 /** Phase 1's four, the median-only effects */
 const PHASE_1 = outline | softness | pulse | gradient;
+/** The six effects */
+const EFFECTS = PHASE_1 | glow | shadow;
 
 describe('the effect variants', () => {
   test('a text without effects keeps its variant; each effect a bit of its own', () => {
     expect(getTextVariant('PLANE', 'WORLD', 'BLEND')).toBe(TEXT_VARIANT_BLEND);
     expect(getTextVariant('PLANE', 'WORLD', 'BLEND', 0)).toBe(TEXT_VARIANT_BLEND);
-    const bits = [outline, softness, pulse, gradient, glow, shadow];
-    expect(new Set(bits).size).toBe(6);
+    const bits = [outline, softness, pulse, gradient, glow, shadow, plate, distanceFade, motion];
+    expect(new Set(bits).size).toBe(9);
     for (const bit of bits) expect(bit & 0b1111).toBe(0);
-    expect(TEXT_VARIANT_EFFECTS_MASK).toBe(PHASE_1 | glow | shadow);
+    expect(TEXT_VARIANT_EFFECTS_MASK).toBe(EFFECTS | plate | distanceFade | motion);
     const variant = getTextVariant('BILLBOARD', 'WORLD', 'BLEND', outline | pulse);
     expect([hasVariantEffect(variant, 'outline'), hasVariantEffect(variant, 'softness')]).toEqual([
       true,
@@ -59,6 +62,12 @@ describe('the effect variants', () => {
     expect(describeTextVariant(getTextVariant('PLANE', 'SCREEN', 'BLEND', glow | shadow))).toBe(
       'PLANE · SCREEN · BLEND · glow + shadow'
     );
+    expect(
+      describeTextVariant(getTextVariant('BILLBOARD', 'SCREEN', 'BLEND', plate | distanceFade))
+    ).toBe('BILLBOARD · SCREEN · BLEND · plate + distanceFade');
+    expect(
+      describeTextVariant(getTextVariant('BILLBOARD', 'SCREEN', 'BLEND', outline | motion))
+    ).toBe('BILLBOARD · SCREEN · BLEND · outline + motion');
     // Bits past the mask are dropped
     expect(getTextVariant('PLANE', 'WORLD', 'BLEND', 1 << 20)).toBe(TEXT_VARIANT_BLEND);
   });
@@ -133,7 +142,7 @@ describe('the row layout', () => {
   });
 
   test('all six: 8 texels, a row of 12', () => {
-    const layout = getTextEffectLayout(TEXT_VARIANT_EFFECTS_MASK);
+    const layout = getTextEffectLayout(EFFECTS);
     expect([layout.texels, layout.floats]).toEqual([8, 32]);
     expect(layout.offsets).toEqual({
       outlineColor: 0,
@@ -156,6 +165,53 @@ describe('the row layout', () => {
       shadowOffsetY: 29,
       shadowSoftness: 30,
     });
+  });
+
+  test('the plate and the distance fade: alone, together and after all six', () => {
+    expect(getTextEffectLayout(plate)).toEqual({
+      bits: plate,
+      texels: 2,
+      floats: 8,
+      offsets: { plateColor: 0, plateOpacity: 3, plateRadius: 4 },
+    });
+    expect(getTextEffectLayout(distanceFade)).toEqual({
+      bits: distanceFade,
+      texels: 1,
+      floats: 4,
+      offsets: { fadeNear: 0, fadeFar: 1 },
+    });
+    expect(getTextEffectLayout(plate | distanceFade)).toMatchObject({
+      texels: 2,
+      offsets: { plateColor: 0, plateOpacity: 3, plateRadius: 4, fadeNear: 5, fadeFar: 6 },
+    });
+    // Every text's part: 7 colours, 17 scalars (7 in their w): 10 texels
+    const text = getTextEffectLayout(EFFECTS | plate | distanceFade);
+    expect([text.texels, text.offsets.plateColor, text.offsets.fadeFar]).toEqual([10, 24, 37]);
+  });
+
+  test('a pool’s motion: alone, and after all six effects (the most a pool has)', () => {
+    expect(getTextEffectLayout(motion)).toEqual({
+      bits: motion,
+      texels: 2,
+      floats: 8,
+      offsets: {
+        motionStart: 0,
+        motionLifetime: 1,
+        motionFadeOut: 2,
+        motionRise: 3,
+        motionDrift: 4,
+        motionScaleFrom: 5,
+        motionScaleTo: 6,
+      },
+    });
+    // 6 colours, 20 scalars (6 in their w): 10 texels
+    const pool = getTextEffectLayout(EFFECTS | motion);
+    expect([pool.texels, pool.offsets.motionStart, pool.offsets.motionScaleTo]).toEqual([
+      10, 31, 37,
+    ]);
+    // Every part: 7 colours, 24 scalars: 12 texels, a row of 16 (the system's scratch holds 64
+    // floats)
+    expect(getTextEffectLayout(TEXT_VARIANT_EFFECTS_MASK).texels).toBe(12);
   });
 
   test('no two values share a slot, for any effect set', () => {
@@ -256,6 +312,24 @@ describe('the packing', () => {
       /glow's radius 0\.25 em .*0\.075 em.*pxRange 27 or more/
     );
     expect(m.lwarn.mock.calls[1][0]).toMatch(/shadow's softness 0\.5 em.*pxRange 27 or more/);
+  });
+
+  test('a plate and a distance fade: the radius in the planes’ unit, metres', () => {
+    const text = textOf({
+      plate: { color: '#ff0000', opacity: 0.5, radius: 0.3, padding: 1 },
+      distanceFade: { near: 4, far: 12 },
+    });
+    (text as { size: number }).size = 14;
+    const layout = getTextEffectLayout(plate | distanceFade);
+    const out = new Float32Array(layout.floats).fill(9);
+    packTextEffects(text, layout, out);
+    const { offsets: o } = layout;
+    expect(Array.from(out.subarray(o.plateColor!, o.plateColor! + 3))).toEqual([1, 0, 0]);
+    expect(out[o.plateOpacity!]).toBe(0.5);
+    expect(out[o.plateRadius!]).toBeCloseTo(4.2);
+    expect([out[o.fadeNear!], out[o.fadeFar!]]).toEqual([4, 12]);
+    expect(out[7]).toBe(0);
+    expect(m.lwarn).not.toHaveBeenCalled();
   });
 
   test('a box without height: no gradient span (one colour)', () => {

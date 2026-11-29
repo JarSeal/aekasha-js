@@ -1,7 +1,6 @@
-Status: draft | not-implemented
+Status: in progress | Phases 1-2 implemented
 Category: Text, Debugger
 Epic: p390_text-rendering-and-text-decals.md
-Blocked by: p393_text-effects.md
 Blocks: p399_text-showcase-scene-and-hub.md
 Related: `src/_engine/ui/CLAUDE.md`'s Game UI (the world anchors: `ui/game/anchors/WorldAnchorLayer.ts`, `AnchorProjection.ts`; `toolkit/ecs/effects/WorldAnchorSync.ts`), `src/_engine/features/lines/CLAUDE.md` (leader lines, the per-frame refill pattern debug text copies), `src/_engine/debug/CLAUDE.md` (the debug overlays that get labels)
 
@@ -96,16 +95,419 @@ Written on the Text page and in `ui/CLAUDE.md`'s world anchors note (a line poin
 
 ## Phases
 
-### Phase 1: Labels
+### Phase 1: Labels — done
 
 D1: `Label.ts`, the plate and fade variant bits, leaders; tests; the showcase's labels station
 (labels on a static crate, a moving platform and a falling physics box, with offsets; occluded and
 on-top side by side).
 
-### Phase 2: Screen text pools
+Steps (2026-11-29):
+
+1. The plate and the distance fade on any text, no label yet: `TextPlate` and `TextDistanceFade`
+   (`TextTypes.ts`), `plate` and `distanceFade` in `TextProps`, `setPlate` and `setDistanceFade` on
+   the handle, their state beside the effects' (`TextEffectState.ts`), their variant bits and row
+   values (`TextVariants.ts`, `TextEffectLayout.ts`); the layout's anchor on the plated box and the
+   plate as the text's first instance (`TextObjectLayout.ts`); the graph: the plate's rounded
+   rectangle in the fragment stage, the distance fade in the vertex stage; the culling sphere grown
+   by the padding. Tests. Seen on WebGPU and WebGL2 (a scratchpad harness).
+2. Labels: `Label.ts`, `createLabel` and `createLabelEntity` (the label's defaults, `target` or
+   `position`, `offset`, `occlusion`, `fade`, `plate`), and the attachment that follows a target's
+   position only (`TextAttachment`'s `follow`). Tests.
+3. Leader lines: one shared `FAT` line from `lines()`, loaded with the first leader, refilled when
+   an end moved; without `lines()` ignored with one log line. Tests.
+4. `textShowcase`'s Labels station: a static crate, a moving platform and a falling physics box,
+   occluded and on-top side by side, with leaders; its scene runner variant; seen on both
+   backends; `yarn sbp`.
+
+Decisions (2026-11-29, before step 1; where the design was open or the sketch disagreed with the
+code's rules):
+
+- **The plate and the distance fade are a text's parts, not a label's**: `plate` and
+  `distanceFade` in `TextProps` (any text can have a plate or fade with distance; a label is a
+  preset that sets them), each a variant bit (bits 10 and 11, after the effects') with its values
+  in the row, as p393's effects: zero cost when off, texts with the same set share a draw, a value
+  is a row write, turning one on or off moves the text's batch. Not in `TEXT_EFFECTS` (its six are
+  the effects the Hub, the bench's `all` and `setEffect` name): their own setters, `setPlate(value
+  | null)` and `setDistanceFade(value | null)`. Internally the effects' machinery is shared (the
+  state, the layout, the packing iterate the effects and the two parts).
+- **The plate's units are em** (the effects' rule: it scales with the text in both sizings), not
+  the sketch's pixels: `padding` `{ x, y }` (default `{ x: 0.4, y: 0.2 }`: the sketch's `[6, 3]` px
+  at 14 px) or one number for both, `radius` (default 0.25, at most half the plate's shorter side),
+  `color` (default `'#000000'`) and `opacity` (default 0.8, see step 1's As built; a `THREE.Color`
+  has no alpha, as the shadow's). The plate is the text's box (its lines' advances, ascender to descender) grown by the
+  padding.
+- **The anchor is the plate's box** when a text has one, so `BOTTOM_CENTER` puts the plate's
+  bottom edge at the origin (where a leader ends, step 3) and `MIDDLE_CENTER` is unchanged. The
+  text's `bounds` stay its own box (shifted by the padding); a padding change is a relayout, the
+  colour, opacity and radius a row write.
+- **The plate is the text's first instance in its glyph range**, written before its glyphs, so
+  it's one draw with its text and its glyphs (and their effects' layers) blend over it in
+  instance order. Its quad's atlas tile is a marker (`u` −1: no glyph's); the fragment stage
+  computes the rounded rectangle's distance analytically in the planes' unit (from the quad's
+  place, a flat varying with its half size and radius), its edge a screen pixel wide (`fwidth`, out
+  of any branch). A glyph quad of a plated variant samples the atlas as before; the plate quad's
+  sample is discarded by a `select`.
+- **The distance fade:** opacity 1 up to `near` metres from the camera, 0 at `far` (smoothstep), by
+  the text's origin (the row's translation), in the vertex stage into the colour varying's
+  opacity; a text faded to 0 collapses its quads like a hidden one. `near` ≥ 0 and `far` > `near`,
+  else warned and the last kept (defaults: `near` 10, `far` 40).
+- **`minScale` / `maxScale` (D3's nameplates) aren't Phase 1's:** a `SCREEN` text's world size
+  clamp is the nameplate recipe's (Phase 4), and nothing in D1 needs it. Phase 2 or 4 adds it
+  (recorded there when it's planned).
+- **Step 2's API (proposed, reviewed after step 1):** `createLabel(props)` returns the
+  `TextObject` (a label is a text: every setter works; no `LabelObject`), its props `TextProps`
+  without `attach` plus `target` (an entity id) or `position`, `offset` (metres, world space),
+  `occlusion` (`'DEPTH'` the default: `depthTest`; `'NONE'`: none), `fade` (`distanceFade`) and
+  `leader`; its defaults `SCREEN`, `BILLBOARD`, `size` 14, `anchor` `BOTTOM_CENTER`, a plate. The
+  offset stays in world space on a target that turns (a tumbling box): a new attachment option,
+  `follow: 'TRANSFORM' | 'POSITION'` (default `'TRANSFORM'`, as now) on `ENTITY` and `OBJECT3D`,
+  `POSITION` taking the target's world position only. `createLabelEntity(props, opts)` is a text
+  entity with the label's defaults whose text follows its own Object3D's position with the
+  offset: the entity is the point labelled (parent it to what it labels, or move it), the leader
+  from it to the plate.
+
+As built (step 1, 2026-11-29; macOS, Chrome, Apple GPU):
+
+- **The types** (`TextTypes.ts`, on `aekasha/text`): `TextPlate`, `TextDistanceFade`;
+  `TextProps.plate`, `TextProps.distanceFade`. **The handle:** `setPlate(value | null)` (its
+  `@example`), `setDistanceFade(value | null)`, the getters `plate` and `distanceFade` (the options
+  as given, merged; `effects` doesn't list them). On or off: `TEXT_DIRTY_BATCH | TEXT_DIRTY_ROW` (the
+  batch move lays the text out again); a value: `TEXT_DIRTY_ROW`, with a padding change
+  `| TEXT_DIRTY_LAYOUT`.
+- **The parts** (`TextVariants.ts`): `TextPartName` (`TextEffectName | 'plate' | 'distanceFade'`),
+  `TEXT_PARTS`, `TEXT_EFFECT_BITS` keyed by it (plate `1 << 10`, distance fade `1 << 11`),
+  `TEXT_VARIANT_EFFECTS_MASK` all eight, `describeTextVariant`'s `· plate + distanceFade`.
+  `TextEffectState`: `partOptions`, `TextParts`, the plate's and fade's values, checks and defaults.
+- **The row** (`TextEffectLayout.ts`): `plateColor`, `plateOpacity`, `plateRadius` (em × size),
+  `fadeNear`, `fadeFar` (metres); a plate alone 2 texels, a fade alone 1, both 2, all eight 10 (a
+  row of 14; the system's scratch has room for 16).
+- **The layout** (`TextLayout.ts`): `TextLayoutParams`' `padX`, `padY` (em) move the anchor to the
+  plated box's point (`TOP` and `BOTTOM` rows and the columns; `MIDDLE` and `BASELINE` unchanged);
+  `prependTextPlate(out, padX, padY)` and `TEXT_PLATE_TILE_U` (−1); `layoutTextObject` calls it
+  for a plated text (none without inked glyphs: `''` or spaces draw no plate).
+- **The graph:** `TextEffects.ts`' `getTextDistanceFade(reads, origin)` and
+  `getTextPlateCoverage(position, shape)`; `TextMaterial.ts` as the decisions say, the quads'
+  collapse now on the faded (and plated) opacity, `setupEdgeEffects` returning the composite colour
+  instead of assigning it, so the plate's `select` can keep its own.
+- **The plate's default opacity is 0.8, not 0.6:** the renderer blends in linear HDR before its
+  tone mapping (ACES), so over `textShowcase`'s bright sky a black plate at 0.6 came out paler than
+  the sky's grey, the white text on it faint; a plain black text at 0.5 (no plate, as before p394)
+  is just as faint there, so it's the renderer's, not the plate's. At 0.8 it's still pale over that
+  sky; over the walls and at 1 it's right. Recorded in `features/text/CLAUDE.md` as a trap. The
+  label's preset (step 2) is where to choose more (open: see the step's review).
+- **Seen** (a scratchpad harness on `textShowcase`'s Glow and shadow view: `SCREEN` billboards at
+  5, 15, 25 and 35 m fading from 10 to 30 m, a `BOTTOM_CENTER` plate on a marker, radius 0, a pill
+  (radius past half the height), two lines, an outline and a shadow over a plate, a `PLANE` world
+  sign, a depth-tested and an on-top label): WebGPU and WebGL2 (the real GPU, `navigator.gpu`
+  hidden) alike; the plate's bottom edge on its marker, the corners smooth, the 25 and 35 m labels
+  gone, the 15 m one part-way; no console error or warning.
+- **Tests:** `TextLayout.test.ts` (2: the anchor on the plated box; `prependTextPlate`, its growth
+  and none without glyphs), `Texts.test.ts` (2: the props, setters' bits, padding as one number,
+  invalid values, off and the defaults again; `layoutTextObject` with a plate),
+  `TextSystem.test.ts` (1 new, 1 extended: the plate's table, its quad first and values in the row,
+  a padding relayout, an empty string without a plate; the sphere grown by the padding),
+  `TextBatch.test.ts` (1: the plate's coverage and the fade build from their reads; the 256 sets'
+  materials), `TextEffectLayout.test.ts` (the eight bits, the parts' layouts, their packing).
+  `yarn test`: 5,277 pass; `tsc` (both), lint and the docs ratchet clean. `yarn sbp` not run
+  (step 4's).
+
+As built (step 2, 2026-11-29; macOS, Chrome, Apple GPU; the API as proposed, approved):
+
+- **`follow`** (`TextTypes.ts`' `TextFollow`, `'TRANSFORM' | 'POSITION'`, on the `ENTITY` and
+  `OBJECT3D` attachments, kept in `ResolvedTextAttachment`): `composeAttachedTextMatrix(target,
+  follow, local, out)` (`TextObject.ts`, `@internal`), used by the system's `writeRow` and the box
+  overlay (`_dbg__TextBoxes.ts`), so both draw a `POSITION` follower where its batch does.
+- **`Label.ts`** (on `aekasha/text`): `createLabel`, `createLabelEntity`, `LABEL_OCCLUSIONS`,
+  `LabelOcclusion`, `LabelProps`, `LabelEntityProps` (and `TextFollow`). `createLabel` returns the
+  `TextObject`; `target` is an entity id (with `world`) or any Object3D (not in the sketch: a bone,
+  a camera); a target ignores `position` with a warning; without one the text sits at `position +
+  offset` in world space. Defaults: `SCREEN`, 14 px (a `WORLD` label keeps a text's 1 m), `BILLBOARD`,
+  `BOTTOM_CENTER`, `plate: {}` (the plate's defaults: black at 0.8; `null` none), `occlusion`
+  `'DEPTH'`, no fade; `renderOrder` stays 0 (an on-top label can need a higher one to draw after
+  other transparent objects: the app's).
+- **A label doesn't live with its target:** binding it would put a `TEXT` component on the target
+  (one text an entity: a crate couldn't carry a label and a text entity of its own), so it follows
+  only; when the entity goes it hides, warned in debug (the existing gone-target warning, naming
+  `bindTextToEntity`). Its JSDoc says so.
+- **`createLabelEntity`:** `Texts.ts`' `createTextEntity` body became `createTextEntityWith(props,
+  opts, caller, place?)` (`@internal`; `place` the text's own position on the object and its
+  `follow`), `createTextEntity` its one-line caller.
+- **Seen** (a scratchpad harness on `textShowcase`: a label on a turned, 1.5× scaled box beside a
+  `TRANSFORM` text on another, and a label entity over a marker): WebGPU and WebGL2 alike; the
+  `POSITION` label upright above its box at 14 px, the `TRANSFORM` one 1.5× and its offset turned,
+  the entity's 1.5 m over its marker; no console error or warning.
+- **Tests:** `Label.test.ts` (new, 5: the defaults, the options, a target entity and its world-axes
+  offset on a tumbling target, a target Object3D, `createLabelEntity`), `TextSystem.test.ts` (1:
+  `follow: 'POSITION'` against `TRANSFORM` on a turned, scaled parent). `yarn test`: 5,283 pass;
+  `tsc` (both), lint and the docs ratchet clean.
+
+As built (step 3, 2026-11-29; macOS, Chrome, Apple GPU):
+
+- **`LabelLeaders.ts`** (on `aekasha/text`): `setLabelLeader(label, enabled)`, `hasLabelLeader`,
+  `setLabelLeaderStyle` (`LabelLeaderStyle`: `color` white, `opacity` 0.85, `width` 1.5 px,
+  `depthTest` true: one line, so one style for every leader; not in the plan), and `leader` in
+  `LabelProps` / `LabelEntityProps`. `setLabelLeader` takes any attached text (its leader starts
+  at its target) or a world label (`createLabel` keeps its point); a world text that isn't a label
+  is warned and gets none.
+- **The line:** one persistent `FAT` line, `TEXT_LABEL_LEADERS`, not frustum culled (its leaders
+  are anywhere), made after `import('../lines/Lines')` with the first leader: with `lines()`
+  installed that module is in the first download already, so the `import()` costs nothing; without
+  it `isLinesInstalledFor('label leaders')` logs once, the leaders are off and none is kept.
+- **The refill:** the texts' system got a frame hook (`TextRegistry.ts`' `setTextFrameHook`, run
+  after the followers' rows, so the targets' world matrices are this frame's; once per world a
+  frame, the compare making the second a no-op). Each leader's ends go through `Math.fround`
+  before the compare (a `Float32Array` against doubles would see a change every frame); the line is
+  refilled only when an end changed or a leader came or went, and hidden when empty. A leader
+  isn't drawn while its label is hidden, empty or its target gone, or **past its distance fade's
+  midpoint** (one line, one opacity: it can't fade with its label).
+- **The shared target lookup:** `TextObject.ts`' `getTextAttachmentTarget` and `getTextFollow`
+  (`@internal`) replaced the system's and the box overlay's copies.
+- **Seen** (the harness: a label with a leader on a tumbling, moving box, a label entity's leader
+  to its marker, an on-top label's, the style set to 2 px yellow): WebGPU and WebGL2 alike, each
+  leader from its point to the plate's bottom edge, following the box; no console error or warning.
+- **Tests:** `LabelLeaders.test.ts` (new, 5: a target's leader and its refills only on a move, a
+  hidden label, a disposed one; a world label's point, off, a world text refused; the fade's
+  midpoint and an empty label; without `lines()`; the style before and after the line). `yarn
+  test`: 5,288 pass; `tsc` (both), lint and the docs ratchet clean.
+
+As built (step 4, 2026-11-29; macOS, Chrome, Apple GPU):
+
+- **The station** (`textShowcaseLabels.ts`, its own module: `textShowcaseStations.ts` is at 659
+  lines; `createLabelsStationAsync`, sharing the stations' `createTextShowcaseBox` and
+  `TEXT_SHOWCASE_COLORS`, now exported): `labels` at x 91, the tenth station. A crate (`Crate`, a
+  distance fade from 15 to 30 m), the toolkit's moving platform (`createMovingPlatform`, a
+  kinematic body running toward the camera and away, 3 s a leg: its label keeps its 14 px as it
+  goes) and a dynamic box on a plinth, dropped again every 4 s by the step system
+  (`setTranslation`, `setRotation`, `setLinvel`, `setAngvel` at the cycle's start, in
+  `APP_PHYSICS_STEP`), each labelled with a leader. Behind a wall, two posts labelled `Behind` at
+  the same height, `occlusion` `DEPTH` beside `NONE`, the wall's face naming each: from the
+  station's camera the wall's top cuts the depth-tested label, the other is drawn over it. The
+  occlusion pair are world labels (`position`, no target), so the station shows both forms. The
+  labels' texts are short: the scene runner's WebGPU snapshots draw `SCREEN` sizes twice as large
+  (below), where the longer ones overlapped.
+- **The scene's first physics bodies** (the plinth, the box and the platform), made last, so the
+  other stations' order is unchanged; the scene function awaits them. The probe hash, the empty
+  one (`811c9dc5`) before, is now `50e01f81`, the same on WebGPU and WebGL2 and from run to run.
+- **The frozen step** (120) is 35 steps into a drop from 2.8 m (`DROP.startSteps`): the box
+  tumbling, its label and leader above it, the label below the horizon. Higher, over the bright
+  sky, the plate read pale (step 1's trap: the blend is before the tone mapping).
+- **The scene runner:** the `labels` variant in `scenes.config.ts`. Its other variants' snapshot
+  diffs are against baselines older than p393 (`f7ec77c3`), or (Fades) the Labels board now at
+  the frame's edge; `json` has no baseline at all. Record them all (`--update`) when the branch's
+  text work is reviewed.
+- **Found, not fixed:** in the scene runner's WebGPU runs `SCREEN` texts are drawn twice as large
+  as in its WebGL2 runs (the Sizing station's too, so not this step's; the driver's 1024 × 576
+  WebGPU shot has them at the right size). To look into before the baselines are recorded (an
+  issue file, or Phase 4).
+- **Seen** (the skill's driver on WebGPU; the scene runner on both backends, quick config): no
+  console error or warning. `yarn test`: 5,288 pass; `tsc`, lint clean. `yarn sbp`: every budget
+  within (the text group 2.6 KiB of its 4; the station is in the scene's lazy chunk).
+
+### Phase 2: Screen text pools — done
 
 D2: `TextPool.ts`, `spawnNumber`; an allocation check with the `perf-auditor` agent; the showcase's
 damage numbers on a target dummy (a click or a timer hits it).
+
+Steps (2026-11-29):
+
+1. The graph's motion part and the layout from code points: a `motion` part (variant bit 12,
+   after the distance fade; in `TEXT_PARTS` and the row layout: its start, lifetime, rise, drift,
+   scale from and to, fade out: 7 scalars, 2 texels), its vertex stage (`TextEffects.ts`: the
+   life's progress, the offset and scale eased out, the fade out's factor; quads before the start
+   or past the lifetime collapsed, as a hidden text's); `layoutTextCodePoints` (the layout from a
+   code point buffer, `decode` split so `layoutText` stays as it is); `formatTextNumber`, pure (a
+   number's code points into a buffer). Tests.
+2. The pool: `TextPool.ts` (on `aekasha/text`: `createTextPool`, the `TextPool` handle, `spawn`,
+   `spawnNumber`, `setEffect`, `dispose`, `liveCount`, its types) and `TextPoolRenderer.ts` (the
+   renderer's chunk: its table and one batch of fixed slots, the drain laying out the spawned
+   slots); `TextBatch`'s fixed slots; the system's call; the scene exit's disposal and the atlas
+   retag of the pools' fonts. Tests. Seen on WebGPU and WebGL2 (a scratchpad harness).
+3. The allocation check (the `perf-auditor` agent) over the spawn and the drain; its fixes.
+4. `textShowcase`'s Screen text station: a target dummy hit on a timer from the step system, a
+   "Hit" button in the scene's tab, its scene runner variant; seen on both backends; `yarn sbp`.
+
+Decisions (2026-11-29, before step 1; approved):
+
+- **A pool is its own table and one uncelled batch of fixed slots:** `capacity` spawns of
+  `maxGlyphs` quads each (default 8; a longer spawn cut, warned once in the debug env), slot *i*
+  row *i*, ranges that never move or compact, no `TextObject` per spawn. No table shared with
+  texts (its variant has the motion bit; its rows' values are per spawn).
+- **A spawn records, the renderer lays out:** `spawn` writes the slot's record into the handle's
+  typed arrays (and the string's reference) and marks the slot; the texts' system lays the marked
+  slots out once a frame. So `TextPool.ts` imports no layout, nothing of the lazy chunk (a 0
+  `modules` budget for `TextPoolRenderer.ts` in `sbp.config.ts`). `createTextPool` starts the
+  renderer's load; spawns before it's in are kept and drawn once it is (the newest `capacity`).
+  It throws as `createText` does without `text()` or with a font not loaded.
+- **The slot:** an expired one, else the oldest spawn (one scan of `capacity`).
+- **The timing is the fades':** a spawn starts at the system's first frame drawing it, on the
+  effects' clock (`textTimeUniform`): it follows the play speed and a pause, and replays the same
+  on a step clock. The expiry is the GPU's (no CPU work per spawn per frame); the CPU's one compare
+  hides the mesh once the last spawn has ended.
+- **Motion in em in the text's plane** (the effects' rule, not the sketch's metres): `rise` up,
+  `drift` right (signed; a random spread is the caller's), eased out as the fades; `scale: { from,
+  to }` over the whole life, eased out (1.6 → 1 pops); `fadeOut` the life's last part in ms
+  (default `min(300, lifetime)`); `lifetime` 1000 ms by default. **Reduced motion:** the kit's
+  motion factor scales `rise`, `drift`, the scale's change and `fadeOut`; the lifetime stays.
+- **A spawn's own:** `text` (or the number), `position` (a world point: following a target is a
+  label's), `color`, `opacity`, `rise`, `drift`, `scale`, `lifetime`, `fadeOut`. **The pool's:**
+  `font`, `size`, `sizing` (default `SCREEN`, 16 px), `orientation` (`BILLBOARD`), `anchor`
+  (`MIDDLE_CENTER`), `letterSpacing`, `effects` (one set of values for every spawn; all six, the
+  gradient on each spawn's box), `depthTest` (default **false**: a number spawned at a hit point
+  on a surface would be half cut by it), `renderOrder`, `blend`, `persistent`, `capacity`,
+  `maxGlyphs`, and the spawns' defaults (`color`, `rise`, `drift`, `scale`, `lifetime`,
+  `fadeOut`), so `spawnNumber(-42, { position })` is the call. No plate and no distance fade (a
+  label's).
+- **No allocation in a spawn:** a colour as a number or a `THREE.Color`; a CSS string parsed once
+  and cached (64 entries).
+- **`spawnNumber(value, opts)`:** `decimals` (0, rounded), `sign` (`'NEGATIVE'` default,
+  `'ALWAYS'` adds `+`; 0 has none), `prefix` and `suffix` (strings, their code points copied),
+  formatted into the pool's code point buffer when the slot is laid out (in `digitsDisplay`'s
+  `DIGITS`); NaN or an infinity isn't spawned, warned once.
+- **`minScale` / `maxScale` aren't Phase 2's:** nothing in a pool needs them; Phase 4's nameplate
+  recipe.
+- **The scene runner's WebGPU `SCREEN` size** (Phase 1 step 4's found, not fixed) stays open: not
+  this phase's.
+- **The station:** Screen text at x 104, the eleventh: a dummy hit every 0.5 s by the step, the
+  damage from `getRandomStream('textShowcase:hits')`, every fourth a crit (yellow, a bigger pop and
+  rise), some heals (green, `sign: 'ALWAYS'`), some misses (`MISS` from a second pool in
+  `plexSansDisplay`); its frozen step shows several spawns at different ages.
+
+As built (step 1, 2026-11-29):
+
+- **The part** (`TextVariants.ts`): `TextGraphPartName` (`TextPartName | 'motion'`: a text's
+  parts stay `TextPartName`, which `TextEffectState` keys by), `TEXT_EFFECT_BITS.motion`
+  (`1 << 12`), in `TEXT_PARTS` and `TEXT_VARIANT_EFFECTS_MASK` (now nine bits);
+  `describeTextVariant`'s `· motion`.
+- **The row** (`TextEffectLayout.ts`): `motionStart`, `motionLifetime`, `motionFadeOut` (seconds
+  on the effects' clock), `motionRise`, `motionDrift` (the planes' unit), `motionScaleFrom`,
+  `motionScaleTo`: alone 2 texels; with all six effects 10 (a pool's most, a row of 14); every bit
+  12 (16: the system's 64-float scratch holds it). `packTextEffects` doesn't write them (zeroes
+  them: the pool writes after it), and takes a `TextEffectSource` (`id`, `font`, `size`,
+  `effectState`, `bounds`), so a pool's spawn packs its effects through it.
+- **The graph** (`TextEffects.ts`' `applyTextMotion(reads, local)`): the age on `textTimeUniform`
+  over the lifetime, eased out `1 − (1 − p)²`; the place `local × mix(from, to, e) + (drift, rise)
+  × e`, scaled about the text's origin; the opacity's factor `clamp((lifetime − age) ÷ fadeOut)`
+  (a fade out of 0 is 1 to the end), 0 before the start and from the lifetime on (the quads
+  collapse). `TextMaterial.ts` moves the quad with it (after the shadow's growth; the gradient
+  and the plate read the unmoved place) and multiplies the colour varying's opacity, after the
+  distance fade.
+- **The layout** (`TextLayout.ts`): `layoutTextCodePoints(font, codePoints, length, params, out,
+  onMissingGlyph?)`; `decode`'s rules per code point are `pushCodePoint`, shared with the string's
+  decode; the layout after it `layoutDecoded`. The input may be `out.codePoints` itself.
+- **`TextNumber.ts`** (new, pure): `formatTextNumber(value, { decimals, sign, prefix?, suffix? },
+  out, offset)` and `writeTextCodePoints(text, out, offset)` (a surrogate pair joined), both
+  stopping at the buffer's end; rounding half away from zero, no sign on what rounds to 0.
+- **Tests:** `TextNumber.test.ts` (new, 6), `TextLayout.test.ts` (2: the same layout as the
+  string's for five strings, the missing glyphs too; `length`, in place),
+  `TextEffectLayout.test.ts` (the nine bits, `· motion`, the motion's layouts), `TextBatch.test.ts`
+  (1: the motion from its reads, every bit's material; the 512 sets' loops). `yarn test`: 5,298
+  pass; `tsc` (both), lint and the docs ratchet clean. Not seen yet: nothing draws the motion
+  before the pool (step 2).
+
+As built (step 2, 2026-11-29; macOS, Chrome, Apple GPU):
+
+- **`TextPool.ts`** (on `aekasha/text`): `createTextPool`, `TEXT_NUMBER_SIGNS`, and the types
+  `TextPool` (the class, type-only on the entry, as `TextObject`), `TextPoolProps`, `TextSpawn`,
+  `TextNumberSpawn`, `TextSpawnOptions`, `TextSpawnScale`, `TextNumberSign`. The handle: `spawn`,
+  `spawnNumber` (each `false` when refused), `setEffect`, `clear()` (not in the decisions: every
+  spawn gone now, the pool kept), `dispose()`, `liveCount`, `effects`, `isDisposed` and its
+  options as getters. The records are `TextPoolSlots` (`@internal`: typed arrays per slot, the
+  marked slots, and what the renderer writes back, each spawn's start and end and the clock's last
+  value, which a spawn's slot choice reads). The pool's defaults: colour white, opacity 1, `rise`
+  **1.5 em** (not in the decisions), `drift` 0, scale 1, lifetime 1,000 ms, the fade out the lesser
+  of 300 ms and the lifetime; an invalid option (a spawn's or the pool's) is warned once per pool
+  and option, the previous value kept; a capacity or `maxGlyphs` that isn't an integer in range,
+  or a size not above 0, warned at the creation and the default kept. The font is checked by the
+  pool itself (`requireLoadedFont` is `TextObject.ts`', which a pool doesn't load).
+- **`TextPoolRenderer.ts`** (`import()`ed by the first pool, which also starts the texts'
+  renderer; it sets the registry's `setTextPoolUpdater`, which `updateTexts` runs after the fades):
+  `TextPoolDrawing` (the pool's `TextBatchTable` and its one `TextBatch` of `reserveSlot`s),
+  `getTextPoolVariant`, `updateTextPools`. Per pool a frame: a clock that went back drops the drawn
+  spawns; a new set of effects makes the drawing again (every live spawn marked, its start kept);
+  the mesh added to the root scene when it isn't there; the marked slots written; the batch
+  flushed; the mesh shown while `lastEnd` is ahead. The motion factor read at most every 60 main
+  loop frames (`getMotionFactor` reads a computed style).
+- **Elsewhere:** `TextBatch.reserveSlot(capacity)` (a row and a fixed range, no text: a
+  `TextBatchSlot`'s `text` may be null from the start); `TextRegistry.ts`' pools
+  (`registerTextPool`, `unregisterTextPool`, `getRegisteredTextPools`) and the updater;
+  `TextObjectLayout.ts`' `warnMissingTextGlyph` (exported: the pools' layout warns too);
+  `TextInstall.ts`' scene exit disposes the pools that aren't persistent and
+  `retagLiveTextAtlases` retags their fonts' atlases; `sbp.config.ts`: 0 budgets for
+  `TextPool.ts`, `TextPoolRenderer.ts` and `TextNumber.ts`; `features/text/CLAUDE.md`'s Screen text
+  pools, A pool's motion and From code points.
+- **Seen** (a scratchpad harness on `textShowcase`'s Glow and shadow view: three pools,
+  `digitsDisplay` numbers with an outline, `plexSansDisplay` words with a glow and a gradient, a
+  `WORLD` one in `plexSans`, spawned in three waves 0.5 s apart over markers): WebGPU and WebGL2
+  alike; each wave risen by its age, the newest still scaled up, the drift to the left, `+12.5`
+  (`ALWAYS`, `decimals: 1`), the gradient on each spawn's box; after the lifetime every batch
+  hidden and `liveCount` 0; no console error or warning. **Found:** with `depthTest: false` a pool
+  isn't hidden by anything, but at `renderOrder` 0 it sorts among the other transparent texts, so
+  a station's text drawn after it covers it (the oldest `-17` under "Intensity 2.5"). **Decided
+  after the step's review: a pool's `renderOrder` defaults to 1**, so it draws after every
+  `renderOrder` 0 transparent object (screen text is over the world).
+- **Tests:** `TextPool.test.ts` (new, 10: the defaults and refusals; a spawn's glyphs, row and
+  motion, its start at its first frame, hidden past its lifetime; `spawnNumber`'s formats and a
+  non-finite one; the slot choice; the cut and a missing glyph; the options and their defaults,
+  invalid ones; reduced motion; `setEffect`'s value and set; a clock gone back and `clear()`;
+  `dispose` and the scene exit), `TextBatch.test.ts` (1: `reserveSlot`). `yarn test`: 5,309 pass;
+  `tsc` (both), lint and the docs ratchet clean.
+
+As built (step 3, 2026-11-29; the `perf-auditor` agent over the spawn, the drain and the helpers
+they call):
+
+- **Fixed:** `TextBatch.writeGlyphs` copied the layout with `set(subarray(…))`, two typed-array
+  views per call: an allocation per spawn, and per relayout of any text (a `setText` every frame:
+  p392's "no allocation" didn't hold there); now a loop. The pool's warnings built their message
+  before checking the debug env and the once-per-pool set, so a spawn past `maxGlyphs`, a
+  non-finite number or an invalid option made a string per spawn in production; now
+  `shouldWarn(key)` first, the message only then. A CSS colour missing the full cache allocated its
+  `Float32Array` and dropped it; now only a cached one is made (three's parser still allocates on
+  a miss: pass a number or a `THREE.Color` for none).
+- **Clean:** the spawn's record (`take`, `writeSpawn`, `writeOptions`, `mark`, `isLive`), the
+  drain (`updateTextPools`, `writeSlot`'s module scratch), the code point layout and the number
+  formatting once the buffers have grown, `packTextEffects`, the table's writes. Idle frames do no
+  GPU work: the batch requests no range, the table isn't marked (its writes compare), the mesh is
+  added only when it isn't in the root scene, `visible` follows `lastEnd`.
+- **Kept, noted:** a batch uploads one span a frame (min to max written), so spawns in a pool's
+  first and last slots upload every slot between (`capacity × maxGlyphs` quads, three attributes),
+  bounded by the pool's size and only on frames with spawns; `take` scans `capacity` slots
+  (4,096 at most). Worth changing only if a large pool shows in a profile.
+- `yarn test`: 5,309 pass; `tsc`, lint clean.
+
+As built (step 4, 2026-11-30; macOS, Chrome, Apple GPU):
+
+- **The station** (`textShowcaseScreenText.ts`, its own module as the Labels station's:
+  `createScreenTextStation`, `hitTextShowcaseDummy`, `TEXT_SHOWCASE_HIT_KINDS`,
+  `clearScreenTextStation`): `screenText` at x 104, the eleventh, "createTextPool · spawnNumber ·
+  rise · scale · fade out". A target dummy (base, post, body, head: boxes) hit every 30 steps from
+  step 10 by the scene's step system, the kind by the hit's index (`HIT`, `HIT`, `CRIT`, `MISS`,
+  `HIT`, `HEAL`, `HIT`, `CRIT`), its place on the dummy's front, its drift and amount from
+  `getRandomStream('textShowcase:hits')`. Three pools: damage (`digitsDisplay`, 24 px, outlined,
+  1.5× → 1, rise 3.5 em, 1.6 s; a crit yellow, 2.2× → 1.2, rise 5 em, 2 s; a heal green with
+  `sign: 'ALWAYS'`), words (`plexSansDisplay`, `MISS` drifting 3.5 em left) and gold (`WORLD`
+  0.3 m with a glow, `+25 gold` from `suffix`, over a chest every 90 steps from step 80). Ground
+  labels name the two sizings. The pools' code is in two `#region`s (`text-pools`,
+  `text-pool-spawns`) for Phase 4's Hub page, which doesn't include them yet.
+- **Made after the Labels station's bodies**, so the entities before them keep their ids: the
+  probe hash stays `50e01f81` (WebGPU, WebGL2 and the scene runner alike).
+- **The frozen step (120)** shows a hit 1.33 s old fading out, a crit 0.83 s old above the
+  dummy's head, a miss 0.33 s old to its left and the gold 0.67 s old: the same on WebGPU and
+  WebGL2 (a scratchpad harness freezing as the runner does: `?physicsProbe=120`,
+  `whenProbeDone({ freeze: true })`). The first try's motion (rise 2.5 em, drift ±0.8 em, the miss
+  1 em left) piled the three up on the dummy; widened.
+- **The scene's tab:** a Screen text pane, "Hit the dummy: hit / crit / heal / miss", each a hit
+  now from a stream of its own (`textShowcase:clicks`), so the step system's draws stay as they
+  were; checked through the test bridge (`openDebuggerTab({ host: 'DRAWER' })`,
+  `focusDebuggerControl`, Enter).
+- **The scene runner:** the `screenText` variant in `scenes.config.ts` (new, no baseline); the
+  others fail on the baselines older than p393 and the probe hash as Phase 1 step 4 recorded (no
+  console error). Its WebGPU shot draws the `SCREEN` spawns twice as large, Phase 1 step 4's
+  found, not fixed (still open, before the baselines are recorded).
+- **`yarn sbp`:** every budget within; the text group's first download 2.8 KiB of its 4 (2.6
+  after Phase 1: the registry's pools and the install's), `TextPoolRenderer` a lazy chunk of its
+  own (2.0 kB gzip), the station in the scene's chunk.
+- `yarn test`: 5,309 pass; `tsc` (both), lint clean; `features/text/CLAUDE.md`'s verification
+  scene has the station.
 
 ### Phase 3: Debug text and its first overlays
 

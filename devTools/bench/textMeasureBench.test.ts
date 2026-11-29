@@ -6,6 +6,7 @@ import {
   getTextBenchCases,
   median,
   parseTextBenchArgs,
+  TEXT_BENCH_EFFECTS,
   type TextBenchResult,
   type TextMeasureSummary,
 } from './textMeasureBench';
@@ -35,6 +36,29 @@ describe('parseTextBenchArgs', () => {
     expect(args.counts).toEqual(DEFAULT_TEXT_BENCH_COUNTS);
     expect(args.repeat).toBe(3);
     expect(args.url).toBeNull();
+    // The effects suite only by name, its options' defaults ready for it
+    expect(args.effects).toEqual([...TEXT_BENCH_EFFECTS]);
+    expect(args.effectCounts).toEqual([1_000, 10_000]);
+    expect(args.dpr).toBe(1);
+  });
+
+  it("takes the effects suite's options and the device scale", () => {
+    const args = parse([
+      '--suites',
+      'effects',
+      '--effects',
+      'glow,shadow,outline+glow',
+      '--effect-counts',
+      '2k',
+      '--dpr',
+      '2',
+    ]);
+    expect(args).toMatchObject({
+      suites: ['effects'],
+      effects: ['glow', 'shadow', 'outline+glow'],
+      effectCounts: [2_000],
+      dpr: 2,
+    });
   });
 
   it('takes the APIs, suites, counts with k and the numbers', () => {
@@ -83,6 +107,10 @@ describe('parseTextBenchArgs', () => {
     expect(parseTextBenchArgs(['--frames', '0'])).toHaveProperty('error');
     expect(parseTextBenchArgs(['--repeat'])).toHaveProperty('error');
     expect(parseTextBenchArgs(['--fast'])).toHaveProperty('error');
+    expect(parseTextBenchArgs(['--effects', 'outline,sparkle'])).toHaveProperty('error');
+    expect(parseTextBenchArgs(['--effects', 'outline+all'])).toHaveProperty('error');
+    expect(parseTextBenchArgs(['--effect-counts', 'many'])).toHaveProperty('error');
+    expect(parseTextBenchArgs(['--dpr', '8'])).toHaveProperty('error');
   });
 });
 
@@ -120,6 +148,46 @@ describe('getTextBenchCases', () => {
     expect(getTextBenchCases(parse(['--suites', 'followers', '--static-count', '0']))).toHaveLength(
       3
     );
+  });
+
+  it("makes each effect's case per count, none first as their reference, the font's own", () => {
+    const cases = getTextBenchCases(
+      parse(['--suites', 'effects', '--effects', 'glow,all,plexSans', '--effect-counts', '1k,10k'])
+    );
+    expect(cases.map((c) => c.label)).toEqual([
+      'effects none 1,000',
+      'effects glow 1,000',
+      'effects all 1,000',
+      'effects none in plexSans 1,000',
+      'effects none 10,000',
+      'effects glow 10,000',
+      'effects all 10,000',
+      'effects none in plexSans 10,000',
+    ]);
+    expect(cases[0].reference).toBeUndefined();
+    expect(cases[1].reference).toBe('effects none 1,000');
+    expect(cases[7].reference).toBe('effects none 10,000');
+    expect(cases[5].params).toEqual({
+      textMeasure: 'world',
+      textMeasureCount: '10000',
+      textMeasureFont: 'plexSansDisplay',
+      textMeasureEffect: 'glow',
+    });
+    expect(cases[3].params).toMatchObject({
+      textMeasureFont: 'plexSans',
+      textMeasureEffect: 'none',
+    });
+    // `none` named too: once
+    expect(
+      getTextBenchCases(parse(['--suites', 'effects', '--effects', 'none,outline'])).map(
+        (c) => c.label
+      )
+    ).toEqual([
+      'effects none 1,000',
+      'effects outline 1,000',
+      'effects none 10,000',
+      'effects outline 10,000',
+    ]);
   });
 
   it("builds a case's URL: the debug env, the test bridge, the scene and its parameters", () => {

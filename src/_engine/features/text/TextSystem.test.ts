@@ -36,7 +36,8 @@ import { createRootScene, getRootScene } from '../../kernel/scene/Scene';
 import type { SceneHooks } from '../../kernel/scene/SceneHooks';
 import type { CMPHandle } from '../../ui/core/CMPTypes';
 import type { FontData } from './Fonts';
-import { TEXT_PLANE_ATTRIBUTE } from './TextMaterial';
+import { TEXT_PLATE_TILE_U } from './TextLayout';
+import { TEXT_ATLAS_ATTRIBUTE, TEXT_PLANE_ATTRIBUTE } from './TextMaterial';
 import type { TextObject } from './TextObject';
 import { getTextUpdateQueue } from './TextRegistry';
 import { getLoadedTextRenderer, loadTextRendererAsync } from './TextRendererLoad';
@@ -239,6 +240,53 @@ describe('the texts’ system', () => {
     expect(batch.textCount).toBe(0);
   });
 
+  test('a plate: its own table, its quad first in the text’s range, padding a relayout', () => {
+    const plain = createText({ font: 'sans', text: 'AA' });
+    const plated = createText({
+      font: 'sans',
+      text: 'AA',
+      anchor: 'BOTTOM_CENTER',
+      plate: { color: '#ff0000', opacity: 0.5, padding: { x: 0.5, y: 0.25 } },
+      distanceFade: { near: 5, far: 15 },
+    });
+    step();
+    const slot = plated.batchSlot!;
+    const table = slot.batch.shared;
+    expect(table).not.toBe(plain.batchSlot?.batch.shared);
+    expect(table.variant).toBe(
+      getTextVariant(
+        'PLANE',
+        'WORLD',
+        'BLEND',
+        TEXT_EFFECT_BITS.plate | TEXT_EFFECT_BITS.distanceFade
+      )
+    );
+    // The plate, then the two glyphs; the text's glyph count without it
+    expect([slot.count, plated.glyphCount]).toEqual([3, 2]);
+    const planes = slot.batch.mesh.geometry.getAttribute(TEXT_PLANE_ATTRIBUTE).array;
+    const tiles = slot.batch.mesh.geometry.getAttribute(TEXT_ATLAS_ATTRIBUTE).array;
+    const o = slot.start * 4;
+    expect(Array.from(planes.slice(o, o + 4))).toEqual([-1, 0, 2, 1.5]);
+    expect(tiles[o]).toBe(TEXT_PLATE_TILE_U);
+    expect(tiles[o + 4]).toBe(0.5);
+    // Colour and opacity, the radius in the planes' unit, the fade's metres
+    const { offsets } = table.effectLayout;
+    const values = effectsOf(plated);
+    expect(values.slice(offsets.plateColor, offsets.plateColor! + 3)).toEqual([1, 0, 0]);
+    expect([values[offsets.plateOpacity!], values[offsets.plateRadius!]]).toEqual([0.5, 0.25]);
+    expect([values[offsets.fadeNear!], values[offsets.fadeFar!]]).toEqual([5, 15]);
+
+    // The padding: laid out again in its batch
+    plated.setPlate({ padding: 0 });
+    step();
+    expect(plated.batchSlot?.batch).toBe(slot.batch);
+    expect(Array.from(planes.slice(o, o + 4))).toEqual([-0.5, 0, 1, 1]);
+    // An empty string: no plate either
+    plated.setText('');
+    step();
+    expect(plated.batchSlot?.count).toBe(0);
+  });
+
   test('a gradient’s box follows the layout', () => {
     const text = createText({ font: 'sans', text: 'A', effects: { gradient: {} } });
     step();
@@ -311,6 +359,11 @@ describe('the texts’ system', () => {
     b.setEffect('shadow', { offset: { x: 0, y: 0 } });
     step();
     expect(b.batchSlot?.sphereRadius).toBeCloseTo(2 * ra);
+    // A plate's padding likewise (the anchor's shift is in the box's corner already)
+    b.setEffect('shadow', null);
+    b.setPlate({ padding: { x: 0.3, y: 0.4 } });
+    step();
+    expect(b.batchSlot?.sphereRadius).toBeCloseTo(2 * (ra + 0.5));
   });
 
   test('a move inside its cell keeps its batch; across a cell’s edge it moves batch', () => {
@@ -611,6 +664,30 @@ describe('the texts’ system', () => {
     target.position.x = 100;
     step();
     expect(translationOf(text)).toEqual([0, 1, 0]);
+  });
+
+  test('follow POSITION: the target’s world position only, the text’s own transform in world axes', () => {
+    const parent = new THREE.Object3D();
+    parent.position.set(10, 0, 0);
+    parent.rotation.set(0, 0, Math.PI / 2);
+    parent.scale.setScalar(3);
+    const target = new THREE.Object3D();
+    target.position.set(1, 0, 0);
+    parent.add(target);
+    const text = createText({ font: 'sans', text: 'A', position: { x: 0, y: 1, z: 0 } });
+    text.attach({ to: 'OBJECT3D', object3D: target, follow: 'POSITION' });
+    step();
+    // The target is at (10, 3, 0) (its parent turned and scaled); the offset stays world up
+    const [x, y, z] = translationOf(text);
+    expect([x, y, z].map((v) => Math.round(v * 1e5) / 1e5)).toEqual([10, 4, 0]);
+    // The basis is the text's own: no turn, no scale
+    const row = rowOf(text);
+    expect([row[0], row[1], row[5], row[10]]).toEqual([1, 0, 1, 1]);
+    // TRANSFORM (the default) takes the whole matrix
+    text.attach({ to: 'OBJECT3D', object3D: target });
+    step();
+    expect(rowOf(text)[0]).toBeCloseTo(0, 6);
+    expect(rowOf(text)[4]).toBeCloseTo(3, 6);
   });
 
   test('a text entity follows its entity and hides with its Object3D', () => {

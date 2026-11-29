@@ -248,6 +248,11 @@ const profiles: SbpProfile[] = [
         '_engine/features/text/TextObject.ts': 0,
         '_engine/features/text/Texts.ts': 0,
         '_engine/features/text/TextSceneSpawn.ts': 0,
+        // p394 D2: a screen text pool's handle with its first caller, its renderer `import()`ed
+        // with the first pool, the numbers' formatting in it
+        '_engine/features/text/TextPool.ts': 0,
+        '_engine/features/text/TextPoolRenderer.ts': 0,
+        '_engine/features/text/TextNumber.ts': 0,
       },
     },
   },

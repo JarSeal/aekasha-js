@@ -1,6 +1,6 @@
 Status: draft | not-implemented
 Category: Text
-Blocks: _DONE_p391_font-assets-and-msdf-font-tool.md, _DONE_p392_text-feature-msdf-renderer.md, p393_text-effects.md, p394_labels-screen-text-and-debug-text.md, p395_dynamic-glyph-atlas.md, p396_engine-decals-feature.md, p397_text-decals.md, p398_decal-editing-and-bake.md, p399_text-showcase-scene-and-hub.md
+Blocks: _DONE_p391_font-assets-and-msdf-font-tool.md, _DONE_p392_text-feature-msdf-renderer.md, _DONE_p393_text-effects.md, p394_labels-screen-text-and-debug-text.md, p395_dynamic-glyph-atlas.md, p396_engine-decals-feature.md, p397_text-decals.md, p398_decal-editing-and-bake.md, p399_text-showcase-scene-and-hub.md
 Related: `src/_engine/features/lines/CLAUDE.md` (the handle + entity pattern text copies), `src/_engine/ui/CLAUDE.md`'s Game UI (the HTML world anchors, the other label route), `src/toolkit/terrain/CLAUDE.md` (p309's decal material and runtime decals, which p396 generalizes), `src/_engine/features/terrain/CLAUDE.md` (decal sets), `src/_engine/debug/editors/CLAUDE.md` (the material editor p398 extends), `src/_engine/kernel/render/CLAUDE.md` (texture bakes, p398's bake), `devTools/assetPipeline/CLAUDE.md` (where p391's font encoder goes)
 
 # Text Rendering and Text Decals — Epic

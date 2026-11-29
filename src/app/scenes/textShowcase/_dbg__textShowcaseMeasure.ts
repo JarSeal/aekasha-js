@@ -12,15 +12,17 @@
 // (`devTools/bench/textMeasure.ts`): `measure(frames)` averages the next `frames` frames.
 import { APP_RENDER_SYNC_ORDER, ECSSystemStage, getRenderer, type ECSWorld } from 'aekasha';
 import { onGpuFrameTime } from 'aekasha/debug';
-import type { TextMeasureState } from './textShowcaseMeasure';
+import { getTextMeasureEffectTexels, type TextMeasureState } from './textShowcaseMeasure';
 
 const PROBE_PREFIX = 'textShowcaseMeasure:';
 /** Far above and below anything the engine registers in a stage */
 const FIRST = 1e9;
 const LAST = -1e9;
-/** The text table's rows per texture line and a line's bytes (`TextTable.ts`: 256 RGBA32F texels) */
+/** The text table's rows per texture line, a row's base texels and a texel's bytes (`TextTable.ts`:
+ * RGBA32F, a row of 4 texels and its effects') */
 const TABLE_ROWS_PER_LINE = 64;
-const TABLE_LINE_BYTES = 256 * 16;
+const TABLE_BASE_TEXELS = 4;
+const TEXEL_BYTES = 16;
 /** GPU figures arrive a few frames late: the first ones after a reset may be the frames before */
 const GPU_SKIP_SAMPLES = 4;
 
@@ -68,13 +70,13 @@ export type TextMeasureSummary = {
   gpuSamples: number;
 };
 
-/** The table's bytes for `rows` rows: one line at first, doubled until they fit; none without a
- * row (no batch) */
-const getTableBytes = (rows: number) => {
+/** The table's bytes for `rows` rows of `texelsPerRow`: one line at first, doubled until they fit;
+ * none without a row (no batch) */
+const getTableBytes = (rows: number, texelsPerRow: number) => {
   if (rows === 0) return 0;
   let lines = 1;
   while (lines * TABLE_ROWS_PER_LINE < rows) lines *= 2;
-  return lines * TABLE_LINE_BYTES;
+  return lines * TABLE_ROWS_PER_LINE * texelsPerRow * TEXEL_BYTES;
 };
 
 /**
@@ -115,7 +117,11 @@ export const installTextMeasureProbe = (world: ECSWorld, state: TextMeasureState
         ? 'WebGPU'
         : 'WebGL2',
       texts: state.texts,
-      tableBytes: getTableBytes(rows),
+      tableBytes: getTableBytes(
+        rows,
+        TABLE_BASE_TEXELS +
+          (params.case === 'followers' ? 0 : getTextMeasureEffectTexels(params.effects))
+      ),
       frames: p.frames,
       avg,
       max: p.max,

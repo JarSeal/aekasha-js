@@ -29,8 +29,8 @@ sign.setColor('#ff6644');
 - [`createText`](api:createText) returns a [`TextObject`](api:TextObject): a plain handle, in no
   ECS world, found again by its `id` with [`getText`](api:getText) (an id left out is
   `text_<n>`). `setText`, `setFont`, `setSize`, `setColor`, `setOpacity`, `setAlign`,
-  `setAnchor`, `setMaxWidth`, `setVisible`, `setLocalTransform`, `attach` and the rest change it,
-  and `dispose()` removes it.
+  `setAnchor`, `setMaxWidth`, `setVisible`, `setLocalTransform`, `attach`, `setEffect` and the
+  rest change it, and `dispose()` removes it (`dispose({ fade })` fades it out first).
 - **A setter only marks the text changed.** The layout runs once a frame for each changed text,
   however many setters ran, and only for that text: a hundred counters rewritten every frame cost
   about 0.1 ms. A colour, opacity, visibility or transform change doesn't lay it out again at all:
@@ -144,6 +144,143 @@ A scene's `texts` lists text entities, made by the scene load. The showcase's cr
 - The debug drawer's Text tab edits a JSON text, keeps the edits over reloads, and the Æ menu's
   save writes them into the scene's save entry (`__saveData`), as the other JSON entities' edits.
 
+## Effects
+
+A text can wear six effects, each drawn by its glyphs' own shader from the distance field it
+already reads: no extra texture and no post pass. The showcase's Effects station has each alone
+and four together (`row` is the station's `createText` with the size, colour, a left anchor and
+the position filled in):
+
+<<< src/app/scenes/textShowcase/textShowcaseStations.ts#text-effects
+
+- **`outline`** `{ width, color }`: a band outside the glyphs' edge, `width` em wide (0.05 by
+  default, black). Its outer corners are round, the fill's stay sharp.
+- **`softness`** (em): the edge's ramp widened from one screen pixel to that width, so the edge
+  blurs. It blurs the edge, not the image: it can't reach further than the field does (below).
+- **`pulse`** `{ color, period, mix, phase }`: the colour moves towards `color` (white) and back
+  every `period` seconds (1), `mix` of the way at its peak (0.5). Texts with the same period pulse
+  together; `phase` (0 to 1, a share of a cycle) puts one text's pulse elsewhere in it.
+- **`gradient`** `{ top, bottom }`: the fill from `top` at the first line's ascender to `bottom`
+  at the last line's descender, in place of `color` (the opacity stays the text's).
+- **`glow`** `{ radius, color, intensity }`: a halo from the edge outwards, fading to nothing at
+  `radius` em (0.05). Up to an intensity of 1 (the default) it's an ordinary layer, so a dark glow
+  is a halo that keeps a light text legible on a light ground; past 1 it's brighter than its
+  colour, for bloom.
+- **`shadow`** `{ offset, softness, color, opacity }`: the glyphs' shape, their outline's
+  included, moved by `offset` em in the text's own plane (`{ x: 0.04, y: -0.04 }`, y up: it turns
+  with the text), sharp or blurred by `softness` em, black at an opacity of 0.5 by default.
+
+They stack, drawn back to front: shadow, glow, outline, then the fill. Every distance is in em,
+so an effect keeps its look at any size, in metres or in screen pixels. The Glow and shadow
+station draws them in `plexSansDisplay`, the toolkit's font for wide effects:
+
+<<< src/app/scenes/textShowcase/textShowcaseStations.ts#text-glow-shadow
+
+### How far an effect reaches
+
+The atlas stores each glyph's distance field only near its edge, `pxRange` atlas pixels across,
+so an effect reaching out from the edge stops where the field does. The reach is
+`0.45 × pxRange ÷ size` em (90 % of the field's half range: in its last tenth an outline comes out
+lumpy):
+
+| Font (`size` 48)                        | `pxRange` | Outline width, glow radius | Softness, a shadow's softness |
+| --------------------------------------- | --------: | -------------------------: | ----------------------------: |
+| `plexSans`, `plexMono`, `digitsDisplay` |         8 |                   0.075 em |                       0.15 em |
+| `plexSansDisplay`                       |        16 |                    0.15 em |                        0.3 em |
+| A font of your own                      |        12 |                   0.113 em |                      0.225 em |
+
+- **A wider value is clamped to the reach**, and the debug env warns once per text and effect,
+  naming the font and the `pxRange` that would reach. A softness is a ramp centred on the edge, so
+  it gets twice the reach.
+- **A shadow's offset has no limit:** the shadow reads the field a second time at the moved
+  place, and the glyph's quad grows towards the offset.
+- **A wider range costs every text in its font**, effects or not: each glyph's quad grows with it
+  (1.5 times the area at 16), and so does the atlas's download. Give it only to the font that
+  wears the effects, as the toolkit does with `plexSansDisplay` (see
+  [Choosing `pxRange`](repo:docs/techniques/text-fonts.md#choosing-pxrange)). A glow wider than
+  any range, a bloom across a title, is a PostFX's job.
+
+### Changing an effect
+
+```ts
+import { createText } from 'aekasha/text';
+
+const title = createText({
+  text: 'BOSS',
+  font: 'plexSansDisplay',
+  size: 0.8,
+  effects: { glow: { radius: 0.1, color: '#ff8800' } },
+});
+title.setEffect('glow', { intensity: 2 }); // a value: merged into the glow's options
+title.setEffect('outline', { width: 0.04 }); // turned on: the text moves to another batch
+title.setEffect('glow', null); // turned off
+```
+
+- **Texts with the same set of effects share a draw**, whatever their values. A value change (a
+  colour, a width, 0 included) rewrites the text's row in the table its batch reads; turning an
+  effect on or off moves the text to the batch of its new set, whose shader is built the first
+  time a set is drawn. Animate a value, not the set: an outline going to a width of 0 keeps its
+  batch.
+- [`effects`](api:TextObject) reads the options as given. An invalid value (negative, NaN, a
+  period of 0) is refused with a warning naming the text, and the last one stays.
+- Effects are set from code: a scene JSON's texts take none.
+- A text with effects draws with `BLEND`, the default `AUTO`'s blend (see
+  [How texts are drawn](#how-texts-are-drawn)).
+
+### What effects cost
+
+The shader parts of an effect are built only into the batches whose texts use it, so an effect
+no text wears costs nothing. Measured on an Apple GPU with 10,000 texts of 12 glyphs filling the
+view, each with the effect, in `plexSansDisplay`: an outline, a softness, a pulse, a gradient or
+a glow alone is within about half a millisecond of the plain fill, the shadow (a second sample
+and a larger quad) +0.9 ms on WebGPU and +1.4 on WebGL2, all six together +1.7 and +2.7. Effects
+are for titles, labels and numbers, not a city's worth of signs. The handbook's
+[effects cost table](repo:docs/techniques/text-fonts.md#the-effects-cost-table) has each effect
+at 1,000 and 10,000 texts on both backends.
+
+### The effects' clock
+
+Pulses and fades run on the effects' clock: the main loop's time by default, so they follow the
+play speed and stand still while the game is paused.
+[`setTextEffectClock`](api:setTextEffectClock) gives them another, in seconds. The showcase runs
+them on the physics step, so the scene runner sees the same pulse on every run:
+
+<<< src/app/scenes/textShowcase/textShowcase.ts#text-effect-clock
+
+The clock is app-wide: a scene that sets one sets `null` (the main loop's again) on its exit, as
+the showcase does. A cutscene can run its texts on its own timeline the same way.
+
+## Fades
+
+A text fades in when it's made with `fadeIn` (ms), and out with `dispose({ fade })` (ms). The
+showcase's Fades station makes and removes four texts on a cycle, a plain one, one with effects,
+a text entity and a `SCREEN` one:
+
+<<< src/app/scenes/textShowcase/textShowcaseStations.ts#text-fades collapse
+
+Each physics step, a slot at the start of its 4 s cycle (`place` is its step in the cycle) is made
+with a fade-in, and one halfway through is faded out:
+
+<<< src/app/scenes/textShowcase/textShowcaseStations.ts#text-fades-step
+
+- **A fade is the text's opacity**, eased out, times its own `opacity` (which still reads what
+  you set): the effects fade with the fill. It isn't part of the draw's key, so a fading text
+  keeps its batch and costs a row write a frame while it runs, and no GPU time.
+- **While it fades out the text is still live:** `isFadingOut` is true and `isDisposed` false
+  until the fade ends, `getText` finds it, its id stays taken and its setters work. Then it's
+  disposed, and a text entity's entity deleted with it (fade one out with
+  `getTextForEntity(id)?.dispose({ fade })`). A plain `dispose()` meanwhile disposes it at once.
+- **A fade-out during a fade-in** starts where the fade-in had reached, over its own duration.
+- **Fades run on the effects' clock** (above), from the text's first drawn frame: they follow the
+  play speed and wait while the game is paused.
+- **Reduced motion:** a fade's duration is multiplied by the UI kit's motion factor
+  ([`getMotionFactor`](api:getMotionFactor)), so when the player's system asks for reduced
+  motion, or the game's own setting does (`setKitPreferences({ reducedMotion: true })`), a fade
+  is instant (see [Motion and focus](hub:features/ui-kit/styling#motion-and-focus)).
+- A scene exit disposes its texts at once, fading or not. A scene JSON's texts don't fade in.
+- An explicit `ALPHA_TO_COVERAGE` blend can't show a fade's partial opacity: it dithers or cuts
+  it. Keep fading texts on `AUTO`.
+
 ## How texts are drawn
 
 - **A batch** draws many texts as one instanced draw, a quad per glyph: texts of one font,
@@ -180,7 +317,8 @@ the next load, so a reload, or a scene drawing the same font, doesn't build its 
 The debug drawer's **Text** tab lists every text (a search by id, name or string; its glyphs, font
 and size; a visibility toggle) and opens a text's edit window: every option, its position and
 rotation, its box and batch. "Show text boxes" outlines each text where it's drawn. The Batches
-pane shows each batch's font, variant, cell and fill, and a font's row opens its atlas at 1:1 with
+pane shows each batch's font, variant (its effects included), cell and fill, and a font's row
+opens its atlas at 1:1 with
 a channel picker (the RGB median, each channel, the true distance in alpha).
 
 ## Fonts
@@ -202,7 +340,8 @@ A font is a `*.font.json` next to its font file. The toolkit's `plexSans`:
   doesn't have is dropped with a warning.
 - **`size`** is the em in atlas pixels: the detail the field keeps, not the size text draws at (a
   48 px atlas draws a 400 px headline sharp). **`pxRange`** is how far the field reaches past the
-  outline, both sides together: an outline or glow can be `pxRange / 2` atlas pixels thick.
+  outline, both sides together: an effect reaching out from the edge (an outline, a glow) can be
+  `0.45 × pxRange` atlas pixels wide (see [How far an effect reaches](#how-far-an-effect-reaches)).
 - **`kerning`** writes the font's kerning between the atlas's characters (most of the layout's
   size). **`atlas`** limits the page (`maxSize`, a power of two up to 8192) and pads each glyph.
 
@@ -326,7 +465,10 @@ Four fonts of IBM Plex (SIL Open Font License 1.1), each in `src/toolkit/fonts/<
 | `digitsDisplay`   | IBM Plex Sans Bold               | `DIGITS`: 18 glyphs, for damage numbers and timers                | 256²       |
 | `plexSansDisplay` | IBM Plex Sans Bold, `pxRange` 16 | `ASCII`, `Ææ` and `€–—…“”‘’•°`: 107 glyphs, for titles with glows | 512²       |
 
-They're `MTSDF` at 48 px, `plexSansDisplay` with twice the others' distance range: an effect reaching out from the glyphs' edge (an outline, a glow) goes 0.15 em with it, 0.075 with the others. A scene names one by id like its own.
+They're `MTSDF` at 48 px, `plexSansDisplay` with twice the others' distance range: an effect
+reaching out from the glyphs' edge (an outline, a glow) goes 0.15 em with it, 0.075 with the
+others (see [How far an effect reaches](#how-far-an-effect-reaches)). A scene names one by id like
+its own.
 
 ## Licences
 
@@ -347,6 +489,10 @@ doesn't. The handbook has the
 - [`createTextEntity`](api:createTextEntity) with [`TextEntityProps`](api:TextEntityProps),
   [`bindTextToEntity`](api:bindTextToEntity) and [`getTextForEntity`](api:getTextForEntity);
   a scene's texts are [`TextEntityDef`](api:TextEntityDef)s.
+- The effects: [`TextEffects`](api:TextEffects) with [`TextOutline`](api:TextOutline),
+  [`TextPulse`](api:TextPulse), [`TextGradient`](api:TextGradient), [`TextGlow`](api:TextGlow)
+  and [`TextShadow`](api:TextShadow); [`TextEffectName`](api:TextEffectName) for `setEffect`;
+  [`setTextEffectClock`](api:setTextEffectClock) for the pulses' and fades' time.
 - [`preloadTextRendererAsync`](api:preloadTextRendererAsync).
 - [`loadFontAsync`](api:loadFontAsync) and [`getFont`](api:getFont), with
   [`FontData`](api:FontData) and [`FontMetrics`](api:FontMetrics).
@@ -357,8 +503,8 @@ doesn't. The handbook has the
 ## Read more
 
 - The handbook: [Fonts for 3D text](repo:docs/techniques/text-fonts.md): the atlas types, the
-  drawing and atlas cost tables, charsets, choosing `size` and `pxRange`, licences and the
-  checklist.
+  drawing, effects and atlas cost tables, charsets, choosing `size` and `pxRange`, licences and
+  the checklist.
 - The API reference: [`aekasha/text`](hub:documentation/aekasha/text).
 
 ::: claude-md

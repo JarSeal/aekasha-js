@@ -1,11 +1,14 @@
 /**
- * The text measurement bench (p392 Phase 5): the text showcase's measurement station
+ * The text measurement bench (p392 Phase 5; p393 Phase 4's effects): the text showcase's
+ * measurement station
  * (`?textMeasure=`, `src/app/scenes/textShowcase/textShowcaseMeasure.ts`) measured case by case,
  * on WebGPU and on WebGL2 on the same GPU, the tables printed.
  *
  *   npx tsx devTools/bench/textMeasure.ts [--apis webgpu,webgl]
- *     [--suites world,behind,setText,followers] [--counts 0,100,1k,2k,10k]
+ *     [--suites world,behind,setText,followers,effects] [--counts 0,100,1k,2k,10k]
  *     [--dynamic-count 1000] [--static-count 10000] [--set-text 100]
+ *     [--effects none,outline,softness,pulse,gradient,glow,shadow,all,plexSans]
+ *     [--effect-counts 1k,10k] [--dpr 1]
  *     [--warmup 120] [--frames 300] [--repeat 3] [--url <server>] [--headed] [--json <file>]
  *
  * Suites: `world` (static texts in a grid filling the view; each count's GPU figure against the
@@ -13,7 +16,11 @@
  * save, p392 D4), `setText` (`--set-text` of `--dynamic-count` texts rewritten each frame) and
  * `followers` (`--dynamic-count` texts attached to entities, none, one or all of them moving; then
  * one follower in a batch with `--static-count` static texts, still and moving: the whole-table
- * upload).
+ * upload). `effects` (not run without `--suites` naming it): the `world` grid at each of
+ * `--effect-counts` in `plexSansDisplay`, every text with one of `--effects` (or `all` six), each
+ * GPU figure against `none`'s at its count; `plexSans` is the fill alone in `plexSans`, the wider
+ * range's own cost. `--dpr` is the pages' device scale factor (2: four times the fragments, for a
+ * fragment effect lost in the noise at 1).
  *
  * Each case is `--repeat` pages of its own (a fresh context: the case's localStorage alone): the
  * test bridge's fixed frame delta, the scene's probe (`_dbg__textShowcaseMeasure.ts`) averaging
@@ -127,7 +134,7 @@ const runCaseAsync = async (
 ) => {
   const result: TextBenchResult = { case: c, api, summaries: [], errors: [] };
   for (let i = 0; i < args.repeat; i++) {
-    const page = await browser.newPage({ viewport: VIEWPORT });
+    const page = await browser.newPage({ viewport: VIEWPORT, deviceScaleFactor: args.dpr });
     try {
       result.summaries.push(
         await measurePageAsync(page, buildTextBenchUrl(baseUrl, c), api, args, result.errors)
@@ -169,7 +176,8 @@ const main = async () => {
 
   out(
     `Text measurement bench against ${baseUrl} (${launched.label}): ${cases.length} case(s) on ` +
-      `${args.apis.join(' and ')}, ${args.repeat} page(s) each, ${args.warmupFrames} + ${args.frames} frames`
+      `${args.apis.join(' and ')}, ${args.repeat} page(s) each, ${args.warmupFrames} + ${args.frames} frames, ` +
+      `${VIEWPORT.width} × ${VIEWPORT.height} at a device scale of ${args.dpr}`
   );
   out(`${DIM}Watch it: cd ${ROOT} && ${watch}${RESET}\n`);
 

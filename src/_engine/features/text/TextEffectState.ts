@@ -2,19 +2,33 @@
 // `setEffect`, what `TextObject.effects` reads) and their values resolved (linear colours,
 // checked numbers), which the renderer's packing (TextEffectLayout.ts) writes into the text's
 // row. The variant bits say which effects the text uses; a set change moves the text to another
-// batch, a value change is a row write.
+// batch, a value change is a row write. p394's plate and distance fade are kept here too (parts
+// with variant bits and row values, as the effects), their options apart from `options`.
 import * as THREE from 'three/webgpu';
 import { lwarn } from '../../utils/Logger';
 import type {
-  TextEffectName,
+  TextDistanceFade,
   TextEffects,
   TextGlow,
   TextGradient,
   TextOutline,
+  TextPlate,
   TextPulse,
   TextShadow,
 } from './TextTypes';
-import { TEXT_EFFECT_BITS } from './TextVariants';
+import { TEXT_EFFECT_BITS, type TextPartName } from './TextVariants';
+
+/**
+ * The plate's and the distance fade's options, as given (merged).
+ * @internal
+ */
+export type TextPartOptions = { plate?: TextPlate; distanceFade?: TextDistanceFade };
+
+/**
+ * Every part's options: the effects' and the plate's and distance fade's.
+ * @internal
+ */
+export type TextParts = TextEffects & TextPartOptions;
 
 /**
  * What `TextEffectState.set` changed: nothing, an effect's values (a row write) or the set of
@@ -38,6 +52,13 @@ const SHADOW_OFFSET_X = 0.04;
 const SHADOW_OFFSET_Y = -0.04;
 const SHADOW_COLOR = 0x000000;
 const SHADOW_OPACITY = 0.5;
+const PLATE_COLOR = 0x000000;
+const PLATE_OPACITY = 0.8;
+const PLATE_PADDING_X = 0.4;
+const PLATE_PADDING_Y = 0.2;
+const PLATE_RADIUS = 0.25;
+const FADE_NEAR = 10;
+const FADE_FAR = 40;
 
 const isFiniteAtLeast = (value: number, min: number) => Number.isFinite(value) && value >= min;
 
@@ -50,6 +71,8 @@ export class TextEffectState {
   bits: number;
   /** The options as given, merged: each used effect's object (a copy, never the caller's). */
   readonly options: TextEffects = {};
+  /** The plate's and the distance fade's options, likewise. */
+  readonly partOptions: TextPartOptions = {};
 
   /** In em. */
   outlineWidth = OUTLINE_WIDTH;
@@ -85,6 +108,20 @@ export class TextEffectState {
   readonly shadowColor = new THREE.Color(SHADOW_COLOR);
   /** 0..1. */
   shadowOpacity = SHADOW_OPACITY;
+  /** Linear. */
+  readonly plateColor = new THREE.Color(PLATE_COLOR);
+  /** 0..1. */
+  plateOpacity = PLATE_OPACITY;
+  /** In em, each side. */
+  platePaddingX = PLATE_PADDING_X;
+  /** In em, top and bottom. */
+  platePaddingY = PLATE_PADDING_Y;
+  /** In em. */
+  plateRadius = PLATE_RADIUS;
+  /** Metres. */
+  fadeNear = FADE_NEAR;
+  /** Metres, above `fadeNear`. */
+  fadeFar = FADE_FAR;
 
   /** No effect on, every value its default. */
   constructor() {
@@ -97,17 +134,18 @@ export class TextEffectState {
    * ignored with a warning naming the text; the rest of the call applies.
    * @param textId the text's id, for the warnings
    */
-  set<K extends TextEffectName>(
+  set<K extends TextPartName>(
     name: K,
-    value: TextEffects[K] | null | undefined,
+    value: TextParts[K] | null | undefined,
     textId: string
   ): TextEffectChange {
     const bit = TEXT_EFFECT_BITS[name];
     const isOn = (this.bits & bit) !== 0;
+    const isPart = name === 'plate' || name === 'distanceFade';
     if (value === null || value === undefined) {
       if (!isOn) return 'NONE';
       this.bits &= ~bit;
-      delete this.options[name];
+      delete ((isPart ? this.partOptions : this.options) as Record<string, unknown>)[name];
       this.reset(name);
       return 'SET';
     }
@@ -128,7 +166,7 @@ export class TextEffectState {
       return 'VALUE';
     }
     const values = value as object;
-    const options = this.options as Record<string, object>;
+    const options = (isPart ? this.partOptions : this.options) as Record<string, object>;
     // The caller's object is never kept: a copy on, a merge into that copy after
     if (options[name]) Object.assign(options[name], values);
     else options[name] = { ...values };
@@ -138,6 +176,8 @@ export class TextEffectState {
     else if (name === 'pulse') this.applyPulse(values, options[name], textId);
     else if (name === 'glow') this.applyGlow(values, options[name], textId);
     else if (name === 'shadow') this.applyShadow(values, options[name], textId);
+    else if (name === 'plate') this.applyPlate(values, options[name], textId);
+    else if (name === 'distanceFade') this.applyDistanceFade(values, options[name], textId);
     else this.applyGradient(values);
     return isOn ? 'VALUE' : 'SET';
   }
@@ -239,8 +279,56 @@ export class TextEffectState {
     if (shadow.color !== undefined) this.shadowColor.set(shadow.color);
   }
 
+  private applyPlate(plate: TextPlate, kept: TextPlate, textId: string) {
+    const { padding } = plate;
+    if (padding !== undefined) {
+      const x = typeof padding === 'number' ? padding : padding?.x;
+      const y = typeof padding === 'number' ? padding : padding?.y;
+      if (x !== undefined && y !== undefined && isFiniteAtLeast(x, 0) && isFiniteAtLeast(y, 0)) {
+        this.platePaddingX = x;
+        this.platePaddingY = y;
+        // A copy: the caller's object is never kept
+        kept.padding = typeof padding === 'number' ? padding : { x, y };
+      } else {
+        warnValue(textId, 'plate.padding', padding, 'em, 0 or above, or { x, y } of them');
+        kept.padding = { x: this.platePaddingX, y: this.platePaddingY };
+      }
+    }
+    if (plate.radius !== undefined) {
+      if (isFiniteAtLeast(plate.radius, 0)) {
+        this.plateRadius = plate.radius;
+      } else {
+        warnValue(textId, 'plate.radius', plate.radius, 'a number of em, 0 or above');
+        kept.radius = this.plateRadius;
+      }
+    }
+    if (plate.opacity !== undefined) {
+      if (Number.isFinite(plate.opacity)) {
+        this.plateOpacity = Math.min(1, Math.max(0, plate.opacity));
+      } else {
+        warnValue(textId, 'plate.opacity', plate.opacity, '0..1');
+      }
+      kept.opacity = this.plateOpacity;
+    }
+    if (plate.color !== undefined) this.plateColor.set(plate.color);
+  }
+
+  /** `near` and `far` checked together (a `far` alone can fall under the kept `near`) */
+  private applyDistanceFade(fade: TextDistanceFade, kept: TextDistanceFade, textId: string) {
+    const near = fade.near ?? this.fadeNear;
+    const far = fade.far ?? this.fadeFar;
+    if (isFiniteAtLeast(near, 0) && Number.isFinite(far) && far > near) {
+      this.fadeNear = near;
+      this.fadeFar = far;
+      return;
+    }
+    warnValue(textId, 'distanceFade', { near, far }, 'metres with 0 ≤ near < far');
+    if (kept.near !== undefined) kept.near = this.fadeNear;
+    if (kept.far !== undefined) kept.far = this.fadeFar;
+  }
+
   /** An effect turned off goes back to its defaults: turned on again, it merges into them */
-  private reset(name: TextEffectName) {
+  private reset(name: TextPartName) {
     switch (name) {
       case 'outline':
         this.outlineWidth = OUTLINE_WIDTH;
@@ -270,6 +358,17 @@ export class TextEffectState {
         this.shadowSoftness = 0;
         this.shadowColor.set(SHADOW_COLOR);
         this.shadowOpacity = SHADOW_OPACITY;
+        return;
+      case 'plate':
+        this.plateColor.set(PLATE_COLOR);
+        this.plateOpacity = PLATE_OPACITY;
+        this.platePaddingX = PLATE_PADDING_X;
+        this.platePaddingY = PLATE_PADDING_Y;
+        this.plateRadius = PLATE_RADIUS;
+        return;
+      case 'distanceFade':
+        this.fadeNear = FADE_NEAR;
+        this.fadeFar = FADE_FAR;
     }
   }
 }

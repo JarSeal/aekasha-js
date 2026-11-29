@@ -14,7 +14,14 @@ import {
 } from './TextBatch';
 import { TextBatchTable } from './TextBatchTable';
 import { getTextEffectLayout } from './TextEffectLayout';
-import { applyTextEdgeEffects, growTextShadowQuad, TextEffectReads } from './TextEffects';
+import {
+  applyTextEdgeEffects,
+  applyTextMotion,
+  getTextDistanceFade,
+  getTextPlateCoverage,
+  growTextShadowQuad,
+  TextEffectReads,
+} from './TextEffects';
 import { TextLayoutBuffer } from './TextLayout';
 import { TEXT_ATLAS_ATTRIBUTE, TEXT_PLANE_ATTRIBUTE, TEXT_ROW_ATTRIBUTE } from './TextMaterial';
 import type { TextObject } from './TextObject';
@@ -189,6 +196,20 @@ describe('TextBatch', () => {
     expect(batch.textCount).toBe(2);
   });
 
+  test('a reserved slot (a pool’s): its own row and fixed range, its quads of its row from the start', () => {
+    const batch = newBatch();
+    const a = batch.reserveSlot(4) as TextBatchSlot;
+    const b = batch.reserveSlot(4) as TextBatchSlot;
+    expect([a.text, a.row, a.start, a.capacity, b.row, b.start]).toEqual([null, 0, 0, 4, 1, 4]);
+    expect([batch.textCount, batch.glyphEnd]).toEqual([0, 8]);
+    expect(rowsOf(batch)).toEqual([0, 0, 0, 0, 1, 1, 1, 1]);
+    // Written within its capacity, it never moves; fewer glyphs leave empty quads
+    batch.writeGlyphs(a, layoutOf(4, 10));
+    batch.writeGlyphs(a, layoutOf(2, 20));
+    expect([a.start, a.count, batch.glyphEnd]).toEqual([0, 2, 8]);
+    expect(planeXs(batch).slice(0, 4)).toEqual([20, 21, 0, 0]);
+  });
+
   test('an empty text has no range; it gets one with its first glyphs', () => {
     const batch = newBatch();
     const empty = add(batch, 'a', 0, 0);
@@ -339,6 +360,56 @@ describe('the effects’ graph', () => {
     );
     expect(() => reads.fragment('pulseMix')).toThrow(/pulseMix/);
     expect(() => reads.vertex('shadowOffsetX')).toThrow(/shadowOffsetX/);
+  });
+
+  test('the plate’s coverage and the distance fade build from their reads', () => {
+    const layout = getTextEffectLayout(TEXT_EFFECT_BITS.plate | TEXT_EFFECT_BITS.distanceFade);
+    const reads = new TextEffectReads(
+      new TextTable(4 + layout.texels),
+      int(0) as unknown as Node<'int'>,
+      layout
+    );
+    const fade = getTextDistanceFade(reads, vec3(0, 0, 0) as unknown as Node<'vec3'>);
+    const coverage = getTextPlateCoverage(
+      vec2(0.5, 0.2) as unknown as Node<'vec2'>,
+      vec4(1, 0.5, 0.25, 1) as unknown as Node<'vec4'>
+    );
+    expect([fade, coverage].every(Boolean)).toBe(true);
+    expect(() => reads.vertex('fadeNear')).not.toThrow();
+    expect(() => reads.vertex('plateRadius')).not.toThrow();
+  });
+
+  test('a pool’s motion builds from its reads; the motion variant’s material with every effect', () => {
+    const layout = getTextEffectLayout(TEXT_EFFECT_BITS.motion);
+    const reads = new TextEffectReads(
+      new TextTable(4 + layout.texels),
+      int(0) as unknown as Node<'int'>,
+      layout
+    );
+    const motion = applyTextMotion(reads, vec2(1, 2) as unknown as Node<'vec2'>);
+    expect([motion.local, motion.opacity].every(Boolean)).toBe(true);
+    expect(() => reads.vertex('fadeNear')).toThrow(/fadeNear/);
+    const all = TEXT_VARIANT_BLEND | TEXT_VARIANT_SCREEN | 1 | TEXT_VARIANT_EFFECTS_MASK;
+    const table = newTable(all);
+    expect(table.table.texelsPerRow).toBe(4 + 12);
+    table.dispose();
+  });
+
+  test('the fragment stage loads its values from the table, not a varying per texel', () => {
+    const layout = getTextEffectLayout(TEXT_VARIANT_EFFECTS_MASK);
+    const reads = new TextEffectReads(
+      new TextTable(4 + layout.texels),
+      int(0) as unknown as Node<'int'>,
+      layout
+    );
+    type Swizzle = { node: { isTextureNode?: boolean; isVaryingNode?: boolean } };
+    const glow = reads.fragmentColor('glowColor') as unknown as Swizzle;
+    const shadow = reads.fragment('shadowSoftness') as unknown as Swizzle;
+    expect(glow.node.isTextureNode).toBe(true);
+    expect(shadow.node.isTextureNode).toBe(true);
+    expect(glow.node.isVaryingNode).toBeUndefined();
+    // One load per texel and stage: a second read of the texel reuses it
+    expect((reads.fragmentColor('glowColor') as unknown as Swizzle).node).toBe(glow.node);
   });
 });
 

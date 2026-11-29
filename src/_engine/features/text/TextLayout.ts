@@ -24,7 +24,18 @@ export type TextLayoutParams = {
   align: TextAlign;
   /** The box's point at the origin. */
   anchor: TextAnchor;
+  /** A plate's padding each side, in em: the anchor is then the box grown by it. Default
+   * 0. */
+  padX?: number;
+  /** A plate's padding top and bottom, in em. Default 0. */
+  padY?: number;
 };
+
+/**
+ * A plate quad's atlas `u`: no glyph's tile starts there, so the graph tells the plate apart.
+ * @internal
+ */
+export const TEXT_PLATE_TILE_U = -1;
 
 /** Told the first code point of each kind a font lacks, in decoding order (once per layout per
  * occurrence: the caller dedupes) */
@@ -155,6 +166,33 @@ export class TextLayoutBuffer {
   }
 }
 
+/** Adds a code point to the buffer at `count` (a line feed, a glyph or the fallback; a tab as a
+ * space, `\r` and other controls dropped); returns the new count. The buffer has room. */
+const pushCodePoint = (
+  font: FontData,
+  codePoint: number,
+  out: TextLayoutBuffer,
+  count: number,
+  onMissingGlyph: TextMissingGlyphHandler | undefined
+) => {
+  if (codePoint >= 0xd800 && codePoint <= 0xdfff) codePoint = REPLACEMENT_CHARACTER;
+  if (codePoint === LINE_FEED) {
+    out.codePoints[count] = LINE_FEED;
+    out.glyphs[count] = -1;
+    return count + 1;
+  }
+  if (codePoint === TAB) codePoint = SPACE;
+  if (codePoint === CARRIAGE_RETURN || isSkippedControl(codePoint)) return count;
+  let glyph = font.glyphIndices.get(codePoint);
+  if (glyph === undefined) {
+    glyph = font.fallbackIndex;
+    onMissingGlyph?.(font, codePoint);
+  }
+  out.codePoints[count] = codePoint;
+  out.glyphs[count] = glyph;
+  return count + 1;
+};
+
 /** Decodes `text` into the buffer's code points and glyphs; returns their count */
 const decode = (
   font: FontData,
@@ -164,7 +202,6 @@ const decode = (
 ) => {
   // A string's UTF-16 length bounds its code point count
   out.reserveCodePoints(text.length);
-  const { codePoints, glyphs } = out;
   let count = 0;
   for (let i = 0; i < text.length; i++) {
     let codePoint = text.charCodeAt(i);
@@ -175,21 +212,24 @@ const decode = (
         i++;
       }
     }
-    if (codePoint >= 0xd800 && codePoint <= 0xdfff) codePoint = REPLACEMENT_CHARACTER;
-    if (codePoint === LINE_FEED) {
-      codePoints[count] = LINE_FEED;
-      glyphs[count++] = -1;
-      continue;
-    }
-    if (codePoint === TAB) codePoint = SPACE;
-    if (codePoint === CARRIAGE_RETURN || isSkippedControl(codePoint)) continue;
-    let glyph = font.glyphIndices.get(codePoint);
-    if (glyph === undefined) {
-      glyph = font.fallbackIndex;
-      onMissingGlyph?.(font, codePoint);
-    }
-    codePoints[count] = codePoint;
-    glyphs[count++] = glyph;
+    count = pushCodePoint(font, codePoint, out, count, onMissingGlyph);
+  }
+  return count;
+};
+
+/** Copies `length` code points into the buffer's (they may be the buffer's own: a code point is
+ * written at or before its read); returns their count */
+const decodeCodePoints = (
+  font: FontData,
+  codePoints: ArrayLike<number>,
+  length: number,
+  out: TextLayoutBuffer,
+  onMissingGlyph: TextMissingGlyphHandler | undefined
+) => {
+  out.reserveCodePoints(length);
+  let count = 0;
+  for (let i = 0; i < length; i++) {
+    count = pushCodePoint(font, codePoints[i], out, count, onMissingGlyph);
   }
   return count;
 };
@@ -319,11 +359,36 @@ export const layoutText = (
   params: TextLayoutParams,
   out: TextLayoutBuffer,
   onMissingGlyph?: TextMissingGlyphHandler
+) => layoutDecoded(font, decode(font, text, out, onMissingGlyph), params, out);
+
+/**
+ * `layoutText` from code points instead of a string (a screen text pool's spawn: a number
+ * formatted into a buffer, `formatTextNumber`, with no string made). The same rules.
+ * @internal
+ * @param codePoints the code points (`out.codePoints` itself works too)
+ * @param length how many of them
+ * @returns the glyphs written (`out.glyphCount`)
+ */
+export const layoutTextCodePoints = (
+  font: FontData,
+  codePoints: ArrayLike<number>,
+  length: number,
+  params: TextLayoutParams,
+  out: TextLayoutBuffer,
+  onMissingGlyph?: TextMissingGlyphHandler
+) =>
+  layoutDecoded(font, decodeCodePoints(font, codePoints, length, out, onMissingGlyph), params, out);
+
+/** The layout of the `count` code points decoded into `out` */
+const layoutDecoded = (
+  font: FontData,
+  count: number,
+  params: TextLayoutParams,
+  out: TextLayoutBuffer
 ) => {
   const { size, letterSpacing, lineHeight } = params;
   // A negative or NaN width wraps nothing; 0 puts each word's glyphs on lines of their own
   const maxWidth = params.maxWidth / size >= 0 ? params.maxWidth / size : Infinity;
-  const count = decode(font, text, out, onMissingGlyph);
   const lineCount = breakLines(font, out, count, maxWidth, letterSpacing);
 
   let boxWidth = 0;
@@ -335,16 +400,20 @@ export const layoutText = (
 
   const { ascender, descender } = font.metrics;
   const boxHeight = ascender - descender + (lineCount - 1) * lineHeight;
-  const anchorX = ANCHOR_COLUMNS[params.anchor] * boxWidth;
+  // A plate's box is the anchor's (its padding around the text's box); the baseline stays the
+  // first line's
+  const padX = params.padX ?? 0;
+  const padY = params.padY ?? 0;
+  const anchorX = ANCHOR_COLUMNS[params.anchor] * (boxWidth + 2 * padX) - padX;
   const row = ANCHOR_ROWS[params.anchor];
   const anchorY =
     row === 'TOP'
-      ? 0
+      ? padY
       : row === 'MIDDLE'
         ? -boxHeight / 2
         : row === 'BASELINE'
           ? -ascender
-          : -boxHeight;
+          : -boxHeight - padY;
   const alignFraction = ALIGN_FRACTIONS[params.align];
 
   const { glyphs, planeRects, atlasRects } = out;
@@ -385,4 +454,32 @@ export const layoutText = (
   out.maxY = (0 - anchorY) * size;
   out.minY = (-boxHeight - anchorY) * size;
   return written;
+};
+
+/**
+ * Puts a plate quad in front of a layout's glyphs (glyph 0, so it draws first): the box grown by
+ * the padding, its tile `TEXT_PLATE_TILE_U` and the rest 0. Nothing for a layout without glyphs
+ * (a plate around nothing isn't drawn).
+ * @internal
+ * @param padX the padding each side, in the text's unit (em × size)
+ * @param padY the padding top and bottom, in the text's unit
+ * @returns the glyphs in `out` now
+ */
+export const prependTextPlate = (out: TextLayoutBuffer, padX: number, padY: number) => {
+  const count = out.glyphCount;
+  if (count === 0) return 0;
+  out.reserveCodePoints(count + 1);
+  const { planeRects, atlasRects } = out;
+  planeRects.copyWithin(TEXT_RECT_FLOATS, 0, count * TEXT_RECT_FLOATS);
+  atlasRects.copyWithin(TEXT_RECT_FLOATS, 0, count * TEXT_RECT_FLOATS);
+  planeRects[0] = out.minX - padX;
+  planeRects[1] = out.minY - padY;
+  planeRects[2] = out.maxX - out.minX + 2 * padX;
+  planeRects[3] = out.maxY - out.minY + 2 * padY;
+  atlasRects[0] = TEXT_PLATE_TILE_U;
+  atlasRects[1] = 0;
+  atlasRects[2] = 0;
+  atlasRects[3] = 0;
+  out.glyphCount = count + 1;
+  return out.glyphCount;
 };

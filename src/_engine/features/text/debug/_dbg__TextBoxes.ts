@@ -7,14 +7,18 @@
 import * as THREE from 'three/webgpu';
 import { markDebugHelper } from '../../../debug/Profiler';
 import { ECSWorld, getECSWorld } from '../../../kernel/ecs/ECS';
-import { ComponentType } from '../../../kernel/ecs/ECSCoreComponents';
 import { getActiveCamera } from '../../../kernel/camera/Camera';
 import { getRenderer } from '../../../kernel/render/Renderer';
 import { APP_RENDER_SYNC_ORDER, ECSSystemStage } from '../../../kernel/loop/SystemStages';
 import type { LineObject } from '../../lines/LineObject';
 import { createLines, isLinesInstalledFor } from '../../lines/Lines';
 import type { LineWriter } from '../../lines/LineWriter';
-import type { TextObject } from '../TextObject';
+import {
+  composeAttachedTextMatrix,
+  getTextAttachmentTarget,
+  getTextFollow,
+  type TextObject,
+} from '../TextObject';
 import { getRegisteredTexts } from '../TextRegistry';
 
 /** The boxes' colour */
@@ -41,14 +45,6 @@ const _corners = [
   new THREE.Vector3(),
 ];
 
-/** The Object3D an attached text follows, or null (world space, or its entity is gone) */
-const getTarget = (text: TextObject): THREE.Object3D | null => {
-  const attachment = text.resolvedAttachment;
-  if (attachment.to === 'OBJECT3D') return attachment.object3D;
-  if (attachment.to !== 'ENTITY' || !attachment.world.isAlive(attachment.entityId)) return null;
-  return attachment.world.getComponent(attachment.entityId, ComponentType.OBJECT3D)?.value ?? null;
-};
-
 /** World units a CSS pixel spans at `origin` (the graph's `worldUnitsPerCssPixel`) */
 const getWorldPerCssPixel = (camera: THREE.Camera, origin: THREE.Vector3, heightCss: number) => {
   _clip.set(origin.x, origin.y, origin.z, 1);
@@ -65,11 +61,11 @@ const writeTextBox = (
 ) => {
   if (!text.visible || text.opacity <= 0 || text.glyphCount === 0) return false;
   _local.compose(text.position, text.quaternion, text.scale);
-  const target = getTarget(text);
+  const target = getTextAttachmentTarget(text);
   if (text.resolvedAttachment.to !== 'WORLD') {
     if (!target) return false;
     target.updateWorldMatrix(true, false);
-    _world.multiplyMatrices(target.matrixWorld, _local);
+    composeAttachedTextMatrix(target, getTextFollow(text), _local, _world);
   } else {
     _world.copy(_local);
   }

@@ -6,7 +6,10 @@
 // - `world`: `textMeasureCount` world texts of 12 inked glyphs (one batch: `plexSans`, `PLANE`,
 //   `WORLD`, the default key) in a grid on a wall facing the camera, sized so the grid fills the
 //   view at every count; `textMeasureView=behind` turns the camera away from the wall (every text
-//   off screen: what a culling pass would save, p392 D4).
+//   off screen: what a culling pass would save, p392 D4). `textMeasureEffect` gives every text
+//   an effect, `all` six or a set joined by `+` (`outline+glow`) with the showcase's values, `textMeasureFont` the font (`plexSans`
+//   or `plexSansDisplay`, the effects' font): each effect's GPU cost against the fill alone
+//   (p393 Phase 4).
 // - `setText`: the same grid, `textMeasureSetText` of its texts (100 by default) given a new
 //   string of 12 glyphs every frame (a per-frame system, timed by the probe).
 // - `followers`: `textMeasureCount` texts each attached to a group entity of its own (the grid's
@@ -20,7 +23,13 @@ import {
   ECSSystemStage,
   type ECSWorld,
 } from 'aekasha';
-import { createText, type TextObject } from 'aekasha/text';
+import {
+  createText,
+  TEXT_EFFECTS,
+  type TextEffectName,
+  type TextEffects,
+  type TextObject,
+} from 'aekasha/text';
 
 /** The cases */
 export const TEXT_MEASURE_CASES = ['world', 'setText', 'followers'] as const;
@@ -28,6 +37,61 @@ export type TextMeasureCase = (typeof TEXT_MEASURE_CASES)[number];
 /** What the followers' entities do each frame */
 export const TEXT_MEASURE_MOVES = ['none', 'one', 'all'] as const;
 export type TextMeasureMove = (typeof TEXT_MEASURE_MOVES)[number];
+
+/** The fonts a case can draw in: p392's, and the effects' (`pxRange` 16: no effect clamped) */
+export const TEXT_MEASURE_FONTS = ['plexSans', 'plexSansDisplay'] as const;
+export type TextMeasureFont = (typeof TEXT_MEASURE_FONTS)[number];
+
+/** Each effect's values: the showcase stations', within `plexSansDisplay`'s reach (0.15 em) */
+const EFFECT_VALUES: Required<TextEffects> = {
+  outline: { width: 0.06, color: '#14161a' },
+  softness: 0.04,
+  pulse: { color: '#ff3d3d', period: 2, mix: 0.5 },
+  gradient: { top: '#ffd23d', bottom: '#ff3d3d' },
+  glow: { radius: 0.12, color: '#ff8a3d' },
+  shadow: { offset: { x: 0.06, y: -0.06 }, softness: 0.08 },
+};
+/** Each effect's colours and scalars in a row (`TextEffectLayout.ts`' fields) */
+const EFFECT_FIELD_COUNTS: Record<TextEffectName, { colors: number; scalars: number }> = {
+  outline: { colors: 1, scalars: 1 },
+  softness: { colors: 0, scalars: 1 },
+  pulse: { colors: 1, scalars: 3 },
+  gradient: { colors: 2, scalars: 2 },
+  glow: { colors: 1, scalars: 2 },
+  shadow: { colors: 1, scalars: 4 },
+};
+
+/**
+ * The effect texels a row has past its 4, for the probe's table size: `TextEffectLayout.ts`'
+ * packing (each colour a texel, the scalars in their `w` and then texels of their own).
+ * @internal
+ */
+export const getTextMeasureEffectTexels = (effects: readonly TextEffectName[]) => {
+  let colors = 0;
+  let scalars = 0;
+  for (const name of effects) {
+    colors += EFFECT_FIELD_COUNTS[name].colors;
+    scalars += EFFECT_FIELD_COUNTS[name].scalars;
+  }
+  return colors + Math.ceil(Math.max(0, scalars - colors) / 4);
+};
+
+/** `textMeasureEffect`: `none`, `all` (the six) or effect names joined by `+` (`outline+glow`);
+ * anything else is none */
+const readEffects = (value: string | null): TextEffectName[] => {
+  if (value === 'all') return [...TEXT_EFFECTS];
+  const names = (value ?? '').split('+');
+  return names.every((n) => TEXT_EFFECTS.some((e) => e === n))
+    ? TEXT_EFFECTS.filter((e) => names.includes(e))
+    : [];
+};
+
+const getEffects = (names: readonly TextEffectName[]): TextEffects | undefined => {
+  if (names.length === 0) return undefined;
+  const effects: Record<string, unknown> = {};
+  for (const name of names) effects[name] = EFFECT_VALUES[name];
+  return effects as TextEffects;
+};
 
 /** The station's settings, from the URL */
 export type TextMeasureParams = {
@@ -42,6 +106,9 @@ export type TextMeasureParams = {
   move: TextMeasureMove;
   /** `followers`: world texts added to the followers' batch */
   staticCount: number;
+  /** Every text's effects (`world`, `setText`), in `TEXT_EFFECTS`' order; none: empty */
+  effects: TextEffectName[];
+  font: TextMeasureFont;
 };
 
 /** The most texts a case makes (a batch holds 2^16) */
@@ -56,7 +123,8 @@ export const TEXT_MEASURE_POSE = {
   front: { pos: { x: 0, y: WALL.y, z: 8 }, look: { x: 0, y: WALL.y, z: WALL.z } },
   behind: { pos: { x: 0, y: WALL.y, z: 8 }, look: { x: 0, y: WALL.y, z: 28 } },
 };
-/** A 12-glyph text's width in em (`plexSans`: "Label-" and six digits) and a cell's aspect */
+/** A 12-glyph text's width in em ("Label-" and six digits: 6.5 in `plexSans`, 6.57 in
+ * `plexSansDisplay`, without kerning) and a cell's aspect */
 const TEXT_EM_WIDTH = 6.6;
 const CELL_ASPECT = 6;
 
@@ -74,6 +142,8 @@ export const readTextMeasureParams = (
   const measureCase = TEXT_MEASURE_CASES.find((c) => c === wanted);
   if (!measureCase) return null;
   const move = query.get('textMeasureMove');
+  const effect = query.get('textMeasureEffect');
+  const font = query.get('textMeasureFont');
   return {
     case: measureCase,
     count: toInt(query.get('textMeasureCount'), 1_000),
@@ -81,6 +151,8 @@ export const readTextMeasureParams = (
     setTextCount: toInt(query.get('textMeasureSetText'), 100),
     move: TEXT_MEASURE_MOVES.find((m) => m === move) ?? 'none',
     staticCount: toInt(query.get('textMeasureStatic'), 0),
+    effects: readEffects(effect),
+    font: TEXT_MEASURE_FONTS.find((f) => f === font) ?? 'plexSans',
   };
 };
 
@@ -138,15 +210,18 @@ export const createTextMeasureStation = (params: TextMeasureParams, world: ECSWo
   const grid = getGrid(gridCount);
   const texts: TextObject[] = [];
   const entities: number[] = [];
+  // The followers keep p392's plain texts: an effect is a fragment's work, not a follower's
+  const effects = isFollowers ? undefined : getEffects(params.effects);
 
   for (let i = 0; i < gridCount; i++) {
     const position = { x: grid.x(i), y: grid.y(i), z: WALL.z };
     const text = createText({
       id: `textMeasure_${i}`,
       text: label(i),
-      font: 'plexSans',
+      font: params.font,
       size: grid.size,
       color: '#f4efe6',
+      ...(effects ? { effects } : {}),
     });
     if (isFollowers && i < params.count) {
       // The follower's own transform is the identity: its entity stands in its cell

@@ -23,6 +23,8 @@ import {
   TEXT_SHOWCASE_STATIONS,
   TEXT_SHOWCASE_VIEWS,
 } from './textShowcaseStations';
+import { createLabelsStationAsync } from './textShowcaseLabels';
+import { clearScreenTextStation, createScreenTextStation } from './textShowcaseScreenText';
 import {
   createTextMeasureStation,
   readTextMeasureParams,
@@ -54,6 +56,12 @@ import {
  * - **Fades** (p393 Phase 3): texts made with `fadeIn` and removed with `dispose({ fade })` on a
  *   4 s cycle (a plain one, one with effects, a text entity, a SCREEN text), and a fade-in cut by
  *   a fade-out; the fades on the effects' clock, so the step's.
+ * - **Labels** (p394 Phase 1, `textShowcaseLabels.ts`): `createLabel` on a static crate (with a
+ *   distance fade), the toolkit's moving platform and a physics box dropped every 4 s, each with a
+ *   leader; two labels behind a wall, `occlusion: 'DEPTH'` beside `'NONE'`.
+ * - **Screen text** (p394 Phase 2, `textShowcaseScreenText.ts`): screen text pools, a dummy hit
+ *   every 0.5 s (damage numbers, crits, heals, misses) and a chest paying out gold in a
+ *   WORLD-sized pool; the tab's buttons hit it too.
  *
  * What moves moves by the step index (an `APP_PHYSICS_STEP` system), the pulses and fades too (the texts'
  * effect clock is the step's while the scene runs), so the scene runner's frozen snapshot is the
@@ -116,6 +124,10 @@ export const scene = async () => {
   createEffectsStation(getStationX('effects'));
   createGlowStation(getStationX('glow'));
   const stepFades = createFadesStation(getStationX('fades'), world);
+  // Last: its physics bodies (the scene's only ones) come after everything else
+  const stepLabels = await createLabelsStationAsync(getStationX('labels'), world);
+  // After the Labels station's bodies: the entities before them keep their ids
+  const stepScreenText = createScreenTextStation(getStationX('screenText'));
   stepAttached(0);
   stepSharpness(0);
   placeCameraFromUrl(null);
@@ -130,6 +142,8 @@ export const scene = async () => {
     stepAttached(step);
     stepSharpness(step);
     stepFades(step);
+    stepLabels(step);
+    stepScreenText(step);
   });
   // #endregion text-effect-clock
   // One exit function per scene: the system's removal and the tab's cleanup together
@@ -138,6 +152,7 @@ export const scene = async () => {
     visit.isCurrent = false;
     world.removeSystem(STEP_SYSTEM_ID);
     setTextEffectClock(null);
+    clearScreenTextStation();
     visit.cleanup();
   });
   updateLoaderFn({ loadedCount: 1, totalCount: 1 });

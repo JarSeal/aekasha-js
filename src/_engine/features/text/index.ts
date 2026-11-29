@@ -10,6 +10,20 @@ export {
   getTextForEntity,
   setTextEffectClock,
 } from './Texts';
+export { createLabel, createLabelEntity, LABEL_OCCLUSIONS } from './Label';
+export type { LabelEntityProps, LabelOcclusion, LabelProps } from './Label';
+export { hasLabelLeader, setLabelLeader, setLabelLeaderStyle } from './LabelLeaders';
+export type { LabelLeaderStyle } from './LabelLeaders';
+export { createTextPool, TEXT_NUMBER_SIGNS } from './TextPool';
+export type {
+  TextNumberSign,
+  TextNumberSpawn,
+  TextPool,
+  TextPoolProps,
+  TextSpawn,
+  TextSpawnOptions,
+  TextSpawnScale,
+} from './TextPool';
 export { preloadTextRendererAsync } from './TextRendererLoad';
 export type { TextObject } from './TextObject';
 export {
@@ -25,14 +39,17 @@ export type {
   TextAnchor,
   TextAttachment,
   TextBlend,
+  TextDistanceFade,
   TextEffectName,
   TextEffects,
   TextEntityProps,
+  TextFollow,
   TextGlow,
   TextGradient,
   TextLocalTransform,
   TextOrientation,
   TextOutline,
+  TextPlate,
   TextProps,
   TextPulse,
   TextShadow,

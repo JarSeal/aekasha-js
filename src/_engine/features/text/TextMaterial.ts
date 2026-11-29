@@ -5,7 +5,10 @@
 // The batch's mesh sits at the origin, untransformed (`matrixAutoUpdate` off), so the position
 // node's value is the world position. Orientation, sizing, blend and the effects (p393,
 // TextEffects.ts) are the variant's (TextVariants.ts): fixed per material, so the graph has no
-// branch on them, and a variant without effects builds the plain fill.
+// branch on them, and a variant without effects builds the plain fill. p394's plate is the
+// text's first quad (its tile `TEXT_PLATE_TILE_U`), told apart per instance by a `select`, and its
+// distance fade scales the colour varying's opacity; a screen text pool's motion (D2) moves and
+// scales the quads in the text's space and scales the opacity too.
 import * as THREE from 'three/webgpu';
 import {
   attribute,
@@ -34,13 +37,17 @@ import { getTextEffectLayout } from './TextEffectLayout';
 import {
   applyTextColorEffects,
   applyTextEdgeEffects,
+  applyTextMotion,
   clampToTextTile,
+  getTextDistanceFade,
+  getTextPlateCoverage,
   growTextShadowQuad,
   hasTextColorEffects,
   hasTextEdgeEffects,
   hasTextLayerEffects,
   TextEffectReads,
 } from './TextEffects';
+import { TEXT_PLATE_TILE_U } from './TextLayout';
 import type { TextTable } from './TextTable';
 import {
   getVariantBlend,
@@ -117,6 +124,9 @@ export class TextNodeMaterial extends THREE.MeshBasicNodeMaterial {
   private readonly shadow: { uv: Node<'vec2'>; tile: Node<'vec4'> } | null = null;
   /** The row's effect values (an outline's and a softness's read in the fragment stage) */
   private readonly effects: TextEffectReads;
+  /** A plated variant's: the fragment's place from the plate's centre, and the plate's half size,
+   * radius and whether the quad is the plate (1) or a glyph (0), flat */
+  private readonly plate: { position: Node<'vec2'>; shape: Node<'vec4'> } | null = null;
 
   /** three's node material type name. */
   static get type() {
@@ -151,18 +161,19 @@ export class TextNodeMaterial extends THREE.MeshBasicNodeMaterial {
       ? growTextShadowQuad(this.effects, plane, tile, corner)
       : null;
     const local = shadowQuad ? shadowQuad.local : plane.xy.add(corner.mul(plane.zw));
+    // A pool spawn's motion moves the quad (the gradient and the plate keep the unmoved place)
+    const motion = hasVariantEffect(variant, 'motion')
+      ? applyTextMotion(this.effects, local as unknown as Node<'vec2'>)
+      : null;
+    const placed = motion ? motion.local : local;
     const origin = vec3(m0.w, m1.w, m2.w) as unknown as Vec3Node;
     const column0 = vec3(m0.x, m1.x, m2.x) as unknown as Vec3Node;
     const column1 = vec3(m0.y, m1.y, m2.y) as unknown as Vec3Node;
     const { right, up } = buildAxes(variant, column0, column1);
-    const offset = right.mul(local.x).add(up.mul(local.y));
+    const offset = right.mul(placed.x).add(up.mul(placed.y));
     const scaled =
       getVariantSizing(variant) === 'SCREEN' ? offset.mul(worldUnitsPerCssPixel(origin)) : offset;
     const world = origin.add(scaled);
-    // A hidden text (opacity 0) collapses its quads: nothing rasterized
-    this.positionNode = color.w
-      .greaterThan(0)
-      .select(world, vec3(0)) as unknown as THREE.Node<'vec3'>;
 
     // The tile's UV: v from the top, the quad's bottom at the tile's bottom (v + height)
     this.uvNode = varying(
@@ -181,8 +192,8 @@ export class TextNodeMaterial extends THREE.MeshBasicNodeMaterial {
     }
     // The colour effects run here, per vertex; a gradient varies over the quad (smooth), else the
     // colour is the text's (flat)
-    const vertexColor = hasTextColorEffects(variant)
-      ? vec4(
+    let vertexColor: Node<'vec4'> = hasTextColorEffects(variant)
+      ? (vec4(
           applyTextColorEffects(
             variant,
             this.effects,
@@ -190,8 +201,48 @@ export class TextNodeMaterial extends THREE.MeshBasicNodeMaterial {
             local.y as unknown as FloatNode
           ),
           color.w
-        )
+        ) as unknown as Node<'vec4'>)
       : color;
+    if (hasVariantEffect(variant, 'distanceFade')) {
+      vertexColor = vec4(
+        vertexColor.xyz,
+        vertexColor.w.mul(getTextDistanceFade(this.effects, origin))
+      ) as unknown as Node<'vec4'>;
+    }
+    if (motion) {
+      vertexColor = vec4(
+        vertexColor.xyz,
+        vertexColor.w.mul(motion.opacity)
+      ) as unknown as Node<'vec4'>;
+    }
+    if (hasVariantEffect(variant, 'plate')) {
+      const isPlate = tile.x.lessThan(TEXT_PLATE_TILE_U + 0.5);
+      // The plate's own colour, its opacity × the text's
+      vertexColor = isPlate.select(
+        vec4(
+          this.effects.vertexColor('plateColor'),
+          vertexColor.w.mul(this.effects.vertex('plateOpacity'))
+        ),
+        vertexColor
+      ) as unknown as Node<'vec4'>;
+      const centre = plane.xy.add(plane.zw.mul(0.5));
+      this.plate = {
+        position: varying(local.sub(centre), 'vTextPlatePos') as unknown as Node<'vec2'>,
+        shape: varying(
+          vec4(
+            plane.zw.mul(0.5),
+            this.effects.vertex('plateRadius'),
+            isPlate.select(float(1), float(0))
+          ),
+          'vTextPlate'
+        ).setInterpolation(THREE.InterpolationSamplingType.FLAT) as unknown as Node<'vec4'>,
+      };
+    }
+    // A hidden text (opacity 0, a faded one's too, a pool's spawn not alive) collapses its quads:
+    // nothing rasterized
+    this.positionNode = vertexColor.w
+      .greaterThan(0)
+      .select(world, vec3(0)) as unknown as THREE.Node<'vec3'>;
     const rowColor = (hasVariantEffect(variant, 'gradient')
       ? varying(vertexColor, 'vTextColor')
       : varying(vertexColor, 'vTextColor').setInterpolation(
@@ -215,9 +266,21 @@ export class TextNodeMaterial extends THREE.MeshBasicNodeMaterial {
   setupDiffuseColor(builder: THREE.NodeBuilder) {
     super.setupDiffuseColor(builder);
     // Outside any branch: fwidth needs uniform control flow
-    const coverage = hasTextEdgeEffects(this.variant)
+    const edge = hasTextEdgeEffects(this.variant)
       ? this.setupEdgeEffects()
-      : sampleMtsdf(this.atlas, this.uvNode);
+      : { coverage: sampleMtsdf(this.atlas, this.uvNode), rgb: null };
+    let { coverage, rgb } = edge;
+    const { plate } = this;
+    if (plate) {
+      // The plate's quad: its rectangle's coverage, its colour the vertex stage's
+      const isPlate = plate.shape.w.greaterThan(0.5);
+      coverage = isPlate.select(
+        getTextPlateCoverage(plate.position, plate.shape),
+        coverage
+      ) as unknown as FloatNode;
+      if (rgb) rgb = isPlate.select(diffuseColor.rgb, rgb) as unknown as Vec3Node;
+    }
+    if (rgb) diffuseColor.assign(vec4(rgb, diffuseColor.a));
     if (this.transparent || builder.renderer.currentSamples > 0) {
       diffuseColor.a.mulAssign(coverage);
     } else {
@@ -228,8 +291,9 @@ export class TextNodeMaterial extends THREE.MeshBasicNodeMaterial {
     }
   }
 
-  /** The fill with its edge effects: the colour composited, the coverage returned */
-  private setupEdgeEffects(): FloatNode {
+  /** The fill with its edge effects: the coverage, and the layers' composite colour (null when
+   * the variant draws no layer) */
+  private setupEdgeEffects(): { coverage: FloatNode; rgb: Vec3Node | null } {
     const { atlas, shadow } = this;
     // A shadowed quad reaches past its tile: both samples clamped into it (its border is far
     // outside), the screen range from the unclamped UV (flat in the margin otherwise)
@@ -247,9 +311,6 @@ export class TextNodeMaterial extends THREE.MeshBasicNodeMaterial {
       screenPxRange,
       diffuseColor.rgb as unknown as Vec3Node
     );
-    if (hasTextLayerEffects(this.variant)) {
-      diffuseColor.assign(vec4(rgb, diffuseColor.a));
-    }
-    return coverage;
+    return { coverage, rgb: hasTextLayerEffects(this.variant) ? rgb : null };
   }
 }

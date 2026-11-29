@@ -171,14 +171,53 @@ export type TextEffects = {
 };
 
 /**
+ * A rounded rectangle behind a text (a label's background): the text's box grown by `padding`,
+ * drawn in the same draw as the text, its glyphs and their effects over it. With a plate the
+ * text's `anchor` is the plate's box, so `BOTTOM_CENTER` puts the plate's bottom edge at the
+ * origin.
+ */
+export type TextPlate = {
+  /** Default `'#000000'`. */
+  color?: THREE.ColorRepresentation;
+  /** 0..1. Default 0.8 (blended before the tone mapping, a lower one is faint over a bright sky). */
+  opacity?: number;
+  /** Around the text's box (its lines' advances, ascender to descender), in em: one number for
+   * both ways, or each. Default `{ x: 0.4, y: 0.2 }`. */
+  padding?: number | { x: number; y: number };
+  /** The corners' radius in em, at most half the plate's shorter side. Default 0.25. */
+  radius?: number;
+};
+
+/**
+ * A text's opacity by its distance from the camera: whole up to `near` metres, gone at `far`
+ * (smoothly between), from the text's origin. Costs no CPU per frame; a text faded out draws
+ * nothing.
+ */
+export type TextDistanceFade = {
+  /** Metres, 0 or above. Default 10. */
+  near?: number;
+  /** Metres, above `near`. Default 40. */
+  far?: number;
+};
+
+/**
+ * What an attached text takes of its target's world transform: `TRANSFORM` all of it (its own
+ * transform is in the target's space: it turns and scales with it), `POSITION` only where it is
+ * (its own transform is in world axes from there: a label's offset stays above a target that
+ * tumbles).
+ */
+export type TextFollow = 'TRANSFORM' | 'POSITION';
+
+/**
  * What a text's transform is relative to. `WORLD`: world space. `ENTITY`: an entity's Object3D,
  * followed as it moves (placement only: `bindTextToEntity` ties the lifetimes). `OBJECT3D`: any
- * Object3D (a camera, a bone). A text is in no scene graph: it follows its target's world matrix.
+ * Object3D (a camera, a bone). A text is in no scene graph: it follows its target's world matrix
+ * (`follow`, default `'TRANSFORM'`), or only its position (`'POSITION'`).
  */
 export type TextAttachment =
   | { to: 'WORLD' }
-  | { to: 'ENTITY'; entityId: number; world?: ECSWorld }
-  | { to: 'OBJECT3D'; object3D: THREE.Object3D };
+  | { to: 'ENTITY'; entityId: number; world?: ECSWorld; follow?: TextFollow }
+  | { to: 'OBJECT3D'; object3D: THREE.Object3D; follow?: TextFollow };
 
 /** A text's transform relative to what it's attached to. Each part given replaces the text's own. */
 export type TextLocalTransform = {
@@ -235,6 +274,10 @@ export type TextProps = TextLocalTransform & {
   blend?: TextBlend;
   /** Outline, softness, pulse, gradient, glow, shadow. Default none. */
   effects?: TextEffects;
+  /** A rounded rectangle behind the text. Default none. */
+  plate?: TextPlate;
+  /** The opacity by the distance from the camera. Default none. */
+  distanceFade?: TextDistanceFade;
   /** A fade in from transparent over this many ms, started on the text's first drawn frame
    * (ease-out, on the effects' clock: `setTextEffectClock`; instant under the kit's reduced
    * motion). Default none. `dispose({ fade })` is the fade out. */

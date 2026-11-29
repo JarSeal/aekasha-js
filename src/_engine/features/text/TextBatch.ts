@@ -109,8 +109,9 @@ export class TextBatchSlot {
   /** Its sphere's radius, NaN until set (a dynamic batch's texts never get one). */
   sphereRadius = NaN;
 
-  /** A slot for `text` at `row` of `batch`'s table, without a glyph range yet. */
-  constructor(text: TextObject, batch: TextBatch, row: number) {
+  /** A slot for `text` (null: a screen text pool's slot) at `row` of `batch`'s table, without a
+   * glyph range yet. */
+  constructor(text: TextObject | null, batch: TextBatch, row: number) {
     this.text = text;
     this.batch = batch;
     this.row = row;
@@ -251,6 +252,23 @@ export class TextBatch {
   }
 
   /**
+   * A slot of its own row and a fixed glyph range of `capacity` quads at the end, holding no text:
+   * a screen text pool's (TextPoolRenderer.ts), its glyphs written by `writeGlyphs`, never more
+   * than `capacity`, so it never moves. Not counted in `textCount`.
+   * @returns the slot, or null when the table is full
+   */
+  reserveSlot(capacity: number): TextBatchSlot | null {
+    const row = this.shared.table.allocateRow();
+    if (row < 0) return null;
+    const slot = new TextBatchSlot(null, this, row);
+    this.moveToEnd(slot, capacity);
+    // Its quads read its row from the start (zero-size until its glyphs are written)
+    this.rows.fill(row, slot.start, slot.start + capacity);
+    this.markDirty(slot.start, slot.start + capacity);
+    return slot;
+  }
+
+  /**
    * Sets a text's world bounding sphere, marking a celled batch's bound when it changed (a dynamic
    * batch has none).
    */
@@ -299,8 +317,13 @@ export class TextBatch {
     }
     const offset = start * TEXT_RECT_FLOATS;
     const floats = count * TEXT_RECT_FLOATS;
-    this.planes.set(layout.planeRects.subarray(0, floats), offset);
-    this.tiles.set(layout.atlasRects.subarray(0, floats), offset);
+    // A loop, not `set(subarray(…))`: a view per call is an allocation per relayout and spawn
+    const { planes, tiles } = this;
+    const { planeRects, atlasRects } = layout;
+    for (let i = 0; i < floats; i++) {
+      planes[offset + i] = planeRects[i];
+      tiles[offset + i] = atlasRects[i];
+    }
     // The room past the glyphs: zero-size quads (rasterize nothing)
     this.planes.fill(0, offset + floats, offset + capacity * TEXT_RECT_FLOATS);
     this.rows.fill(slot.row, start, start + capacity);

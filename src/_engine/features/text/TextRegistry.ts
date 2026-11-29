@@ -1,6 +1,7 @@
 // p392 D1: the live texts by id, and the queue of texts changed since the feature's system last
 // ran. Texts belong to no ECS world, so both are module-wide.
 import type { TextObject } from './TextObject';
+import type { TextPool } from './TextPool';
 
 const texts = new Map<string, TextObject>();
 let isInstalled = false;
@@ -9,9 +10,18 @@ let isSceneLoading = false;
 let autoIdCounter = 0;
 /** The effects' clock in seconds (`setTextEffectClock`), null for the main loop's time */
 let effectClock: (() => number) | null = null;
+// p394: the labels' leaders
+/** Run by the texts' system each call after the followers' rows */
+let frameHook: (() => void) | null = null;
 
 /** The texts changed since the last drain, each once (its `isQueued` says so) */
 const queue: TextObject[] = [];
+// p394 D2: the screen text pools
+/** The live pools, in no order */
+const pools: TextPool[] = [];
+/** The pools' renderer's frame (TextPoolRenderer.ts, loaded with the first pool), given the
+ * effects' clock */
+let poolUpdater: ((now: number) => void) | null = null;
 
 /**
  * Whether the `text()` feature installed the texts (`installTexts`): `createText` throws without.
@@ -50,6 +60,21 @@ export const isTextSceneLoading = () => isSceneLoading;
 export const setTextEffectClockFn = (clock: (() => number) | null) => {
   effectClock = clock;
 };
+
+/**
+ * Sets the work the texts' system runs after the followers' rows each call (once per world a
+ * frame), on their final poses: the labels' leaders. One hook; `null` removes it.
+ * @internal
+ */
+export const setTextFrameHook = (hook: (() => void) | null) => {
+  frameHook = hook;
+};
+
+/**
+ * The texts' system's frame hook, or null.
+ * @internal
+ */
+export const getTextFrameHook = () => frameHook;
 
 /**
  * The effects' clock set by `setTextEffectClock`, null for the main loop's time.
@@ -118,3 +143,44 @@ export const clearTextUpdateQueue = () => {
   for (const text of queue) text.isQueued = false;
   queue.length = 0;
 };
+
+/**
+ * Adds a created pool to the live ones. For `createTextPool`.
+ * @internal
+ */
+export const registerTextPool = (pool: TextPool) => {
+  pools.push(pool);
+};
+
+/**
+ * Takes a disposed pool out (swap-remove). For `TextPool.dispose`.
+ * @internal
+ */
+export const unregisterTextPool = (pool: TextPool) => {
+  const index = pools.indexOf(pool);
+  if (index < 0) return;
+  const last = pools.pop() as TextPool;
+  if (last !== pool) pools[index] = last;
+};
+
+/**
+ * The live pools (the registry's own array: don't change it while iterating it; a disposal
+ * swap-removes, so walk it backwards to dispose).
+ * @internal
+ */
+export const getRegisteredTextPools = (): readonly TextPool[] => pools;
+
+/**
+ * Sets the pools' renderer's frame, run by the texts' system after its queue and fades. For
+ * TextPoolRenderer.ts' load.
+ * @internal
+ */
+export const setTextPoolUpdater = (updater: ((now: number) => void) | null) => {
+  poolUpdater = updater;
+};
+
+/**
+ * The pools' renderer's frame once it's loaded, else null.
+ * @internal
+ */
+export const getTextPoolUpdater = () => poolUpdater;

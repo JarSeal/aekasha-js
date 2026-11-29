@@ -6,7 +6,9 @@
 // each effect alone and all together, its pulses on the scene's step clock (`textShowcase.ts`);
 // the Glow and shadow station (p393 Phase 2) the effects reaching out from the edge, in
 // `plexSansDisplay` (encoded with twice the others' distance range), seen near and from afar; the
-// Fades station (p393 Phase 3) texts spawned and removed with fades on the step clock.
+// Fades station (p393 Phase 3) texts spawned and removed with fades on the step clock. The Labels
+// station (p394 Phase 1) is its own module, `textShowcaseLabels.ts`, sharing the box and palette,
+// and the Screen text station (p394 Phase 2) too, `textShowcaseScreenText.ts`.
 import * as THREE from 'three/webgpu';
 import { createMaterial, createMeshEntity, type ECSWorld } from 'aekasha';
 import {
@@ -46,6 +48,13 @@ export const TEXT_SHOWCASE_STATIONS: TextShowcaseStation[] = [
     x: 65,
   },
   { id: 'fades', title: 'Fades', line: 'fadeIn · dispose({ fade }) · interrupted', x: 78 },
+  { id: 'labels', title: 'Labels', line: 'createLabel · plate · leader · occlusion · fade', x: 91 },
+  {
+    id: 'screenText',
+    title: 'Screen text',
+    line: 'createTextPool · spawnNumber · rise · scale · fade out',
+    x: 104,
+  },
 ];
 
 /** A camera pose: where it stands and the point it looks at */
@@ -90,7 +99,8 @@ export const TEXT_SHOWCASE_VIEWS: { id: string; title: string; pose: TextShowcas
 
 /** The signs' place: behind each station, facing the camera (+z) */
 const SIGN = { z: -3, titleY: 4.2, lineY: 3.6, titleSize: 0.55, lineSize: 0.22 };
-const COLORS = {
+/** The scene's palette (the Labels station's module shares it) */
+export const TEXT_SHOWCASE_COLORS = {
   title: '#f4efe6',
   line: '#c9c2b4',
   accent: '#ffcc4d',
@@ -106,6 +116,8 @@ const ORBIT = { radius: 1.6, periodSteps: 240, y: 1.8 };
 const TURN_SWING = Math.PI / 3;
 const TURN_PERIOD_STEPS = 600;
 
+const COLORS = TEXT_SHOWCASE_COLORS;
+
 /** A matte material per colour (the same id on every visit: `createMaterial` returns it) */
 const material = (color: string) =>
   createMaterial({
@@ -114,7 +126,8 @@ const material = (color: string) =>
     params: { color, roughness: 0.85, metalness: 0 },
   });
 
-const box = (
+/** A box mesh entity in a matte colour, app id `textShowcase<name>`; its entity id */
+export const createTextShowcaseBox = (
   name: string,
   size: { x: number; y: number; z: number },
   position: { x: number; y: number; z: number },
@@ -130,6 +143,8 @@ const box = (
     },
     { appId: `textShowcase${name}`, debugData: { name: `Text showcase: ${name}` } }
   );
+
+const box = createTextShowcaseBox;
 
 const text = (props: Omit<TextProps, 'font'> & { font?: string }) =>
   createText({ font: TEXT_SHOWCASE_FONTS.SANS, ...props });

@@ -1,5 +1,6 @@
 /**
- * The text measurement bench's pure parts (`textMeasure.ts`, p392 Phase 5): its arguments, the
+ * The text measurement bench's pure parts (`textMeasure.ts`, p392 Phase 5, p393 Phase 4's
+ * effects): its arguments, the
  * cases, a case's URL, the medians and the tables. No browser, no file system:
  * `textMeasureBench.test.ts` covers them.
  */
@@ -10,8 +11,33 @@ export type TextBenchApi = 'webgpu' | 'webgl';
 const TEXT_BENCH_APIS: readonly string[] = ['webgpu', 'webgl'];
 
 /** The suites: the station's cases (`src/app/scenes/textShowcase/textShowcaseMeasure.ts`) */
-export type TextBenchSuite = 'world' | 'behind' | 'setText' | 'followers';
-const TEXT_BENCH_SUITES: readonly string[] = ['world', 'behind', 'setText', 'followers'];
+export type TextBenchSuite = 'world' | 'behind' | 'setText' | 'followers' | 'effects';
+const TEXT_BENCH_SUITES: readonly string[] = ['world', 'behind', 'setText', 'followers', 'effects'];
+/** The suites run without `--suites`: p392's (`effects` is asked for by name) */
+const DEFAULT_TEXT_BENCH_SUITES: TextBenchSuite[] = ['world', 'behind', 'setText', 'followers'];
+
+/** The `effects` suite's default cases: the station's `textMeasureEffect` values in
+ * `plexSansDisplay` (`none` the reference), and `plexSans`, the fill alone in p392's font
+ * (`pxRange` 8: the wider range's own cost). `--effects` also takes a set of the six joined by `+`
+ * (`outline+glow`). */
+export const TEXT_BENCH_EFFECTS = [
+  'none',
+  'outline',
+  'softness',
+  'pulse',
+  'gradient',
+  'glow',
+  'shadow',
+  'all',
+  'plexSans',
+] as const;
+/** One of `TEXT_BENCH_EFFECTS`, or effect names joined by `+` */
+export type TextBenchEffect = string;
+const SINGLE_EFFECTS = ['outline', 'softness', 'pulse', 'gradient', 'glow', 'shadow'];
+const isBenchEffect = (value: string) =>
+  (TEXT_BENCH_EFFECTS as readonly string[]).includes(value) ||
+  value.split('+').every((part) => SINGLE_EFFECTS.includes(part));
+const EFFECTS_FONT = 'plexSansDisplay';
 
 /** `npx tsx devTools/bench/textMeasure.ts`' arguments */
 export type TextBenchArgs = {
@@ -26,6 +52,13 @@ export type TextBenchArgs = {
   staticCount: number;
   /** `setText`: the texts rewritten each frame */
   setTextCount: number;
+  /** The `effects` suite's cases (`none`, the reference, is always run) */
+  effects: TextBenchEffect[];
+  /** The `effects` suite's text counts: every case at each */
+  effectCounts: number[];
+  /** The pages' device scale factor: the canvas's pixels per CSS pixel (2: four times the
+   * fragments) */
+  dpr: number;
   warmupFrames: number;
   frames: number;
   /** Pages per case: each figure is the median of the pages' averages */
@@ -54,11 +87,14 @@ const isCount = (n: number) => Number.isInteger(n) && n >= 0 && n <= MAX_TEXT_BE
 export const parseTextBenchArgs = (argv: string[]): { args: TextBenchArgs } | { error: string } => {
   const args: TextBenchArgs = {
     apis: ['webgpu', 'webgl'],
-    suites: ['world', 'behind', 'setText', 'followers'],
+    suites: DEFAULT_TEXT_BENCH_SUITES,
     counts: DEFAULT_TEXT_BENCH_COUNTS,
     dynamicCount: 1_000,
     staticCount: 10_000,
     setTextCount: 100,
+    effects: [...TEXT_BENCH_EFFECTS],
+    effectCounts: [1_000, 10_000],
+    dpr: 1,
     warmupFrames: 120,
     frames: 300,
     repeat: 3,
@@ -73,6 +109,9 @@ export const parseTextBenchArgs = (argv: string[]): { args: TextBenchArgs } | { 
     '--dynamic-count',
     '--static-count',
     '--set-text',
+    '--effects',
+    '--effect-counts',
+    '--dpr',
     '--warmup',
     '--frames',
     '--repeat',
@@ -92,15 +131,32 @@ export const parseTextBenchArgs = (argv: string[]): { args: TextBenchArgs } | { 
     } else if (arg === '--suites') {
       const suites = value!.split(',');
       if (!suites.every((s) => TEXT_BENCH_SUITES.includes(s))) {
-        return { error: `--suites: world, behind, setText, followers, comma separated (${value})` };
+        return {
+          error: `--suites: world, behind, setText, followers, effects, comma separated (${value})`,
+        };
       }
       args.suites = suites as TextBenchSuite[];
-    } else if (arg === '--counts') {
+    } else if (arg === '--counts' || arg === '--effect-counts') {
       const counts = value!.split(',').map(toCount);
       if (!counts.every(isCount)) {
-        return { error: `--counts: 0 to ${MAX_TEXT_BENCH_COUNT} each, k for thousands (${value})` };
+        return { error: `${arg}: 0 to ${MAX_TEXT_BENCH_COUNT} each, k for thousands (${value})` };
       }
-      args.counts = counts;
+      if (arg === '--counts') args.counts = counts;
+      else args.effectCounts = counts;
+    } else if (arg === '--effects') {
+      const effects = value!.split(',');
+      if (!effects.every(isBenchEffect)) {
+        return {
+          error:
+            `--effects: ${TEXT_BENCH_EFFECTS.join(', ')} or effects joined by +, comma ` +
+            `separated (${value})`,
+        };
+      }
+      args.effects = effects;
+    } else if (arg === '--dpr') {
+      const n = Number(value);
+      if (!(n >= 0.5 && n <= 4)) return { error: `--dpr: 0.5 to 4 (${value})` };
+      args.dpr = n;
     } else if (arg === '--dynamic-count' || arg === '--static-count' || arg === '--set-text') {
       const n = toCount(value!);
       if (!isCount(n)) return { error: `${arg}: 0 to ${MAX_TEXT_BENCH_COUNT} (${value})` };
@@ -124,7 +180,8 @@ export const parseTextBenchArgs = (argv: string[]): { args: TextBenchArgs } | { 
 };
 
 /** One measured case: its suite, a label for the tables, the station's URL parameters, and the
- * case its GPU figure is compared with (the same suite's count 0), if any */
+ * case its GPU figure is compared with (the same suite's count 0; an effect's `none` at its
+ * count), if any */
 export type TextBenchCase = {
   suite: TextBenchSuite;
   label: string;
@@ -154,8 +211,31 @@ export const getTextBenchCases = (args: TextBenchArgs): TextBenchCase[] => {
       });
     }
   };
+  const effects = (count: number) => {
+    const reference = `effects none ${fmt(count)}`;
+    // `none` first: every other case's reference
+    const wanted = [...new Set<TextBenchEffect>(['none', ...args.effects])];
+    for (const effect of wanted) {
+      const isFont = effect === 'plexSans';
+      cases.push({
+        suite: 'effects',
+        label: isFont
+          ? `effects none in plexSans ${fmt(count)}`
+          : `effects ${effect} ${fmt(count)}`,
+        params: {
+          textMeasure: 'world',
+          textMeasureCount: String(count),
+          textMeasureFont: isFont ? 'plexSans' : EFFECTS_FONT,
+          textMeasureEffect: isFont ? 'none' : effect,
+        },
+        ...(effect !== 'none' ? { reference } : {}),
+      });
+    }
+  };
   for (const suite of args.suites) {
-    if (suite === 'world') grid('world', 'front');
+    if (suite === 'effects') {
+      for (const count of args.effectCounts) effects(count);
+    } else if (suite === 'world') grid('world', 'front');
     else if (suite === 'behind') grid('behind', 'behind');
     else if (suite === 'setText') {
       cases.push({
@@ -278,7 +358,7 @@ const table = (header: string[], rows: string[][], rightFrom: number) => {
 };
 
 /** The results as Markdown tables, one per API: each case's figures, and its GPU figure against
- * its reference's (the same suite's count 0 on the same API) */
+ * its reference's on the same API (the same suite's count 0; an effect's `none` at its count) */
 export const formatTextBenchTables = (results: TextBenchResult[]) => {
   const lines: string[] = [];
   for (const api of ['webgpu', 'webgl'] as const) {
@@ -294,7 +374,7 @@ export const formatTextBenchTables = (results: TextBenchResult[]) => {
           'Texts',
           'Draws',
           'GPU frame',
-          'GPU vs 0',
+          'GPU vs ref',
           'Text sync',
           'setText calls',
           'Render submit',

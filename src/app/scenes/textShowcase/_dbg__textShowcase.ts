@@ -1,4 +1,5 @@
-// The text showcase's tab (p392 Phase 2): the camera path. A flight to each station (in front of
+// The text showcase's tab (p392 Phase 2): the camera path, and (p394 Phase 2) buttons that hit the
+// Screen text station's dummy. A flight to each station (in front of
 // its sign, a little above) and to the close views (the Æ magnified, the ground line grazing), back to the overview, and a tour that flies station to station,
 // holding at each, until it's stopped. It moves the scene's own camera; in the debug camera (F1)
 // the view doesn't follow.
@@ -12,6 +13,7 @@ import {
 } from 'aekasha';
 import { createDebuggerTab } from 'aekasha/debug';
 import { TEXT_SHOWCASE_CAMERA_APP_ID, TEXT_SHOWCASE_SCENE_ID } from './textShowcase';
+import { hitTextShowcaseDummy, TEXT_SHOWCASE_HIT_KINDS } from './textShowcaseScreenText';
 import {
   getTextShowcaseStationPose,
   TEXT_SHOWCASE_OVERVIEW,
@@ -127,6 +129,16 @@ export const createTextShowcaseTab = () => {
             },
           },
         ],
+      },
+      {
+        pane: true,
+        title: 'Screen text',
+        id: 'textShowcaseScreenText',
+        content: TEXT_SHOWCASE_HIT_KINDS.map((kind) => ({
+          type: 'button' as const,
+          title: `Hit the dummy: ${kind.toLowerCase()}`,
+          onClick: () => hitTextShowcaseDummy(kind),
+        })),
       },
       {
         pane: true,

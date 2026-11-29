@@ -336,6 +336,69 @@ describe('texts', () => {
     ]);
   });
 
+  test('a plate and a distance fade: on, values, padding a relayout, invalid values, off', () => {
+    const padding = { x: 0.5, y: 0.3 };
+    const text = createText({
+      font: 'sans',
+      plate: { color: '#ff0000', padding },
+      distanceFade: { far: 20 },
+    });
+    const state = text.effectState;
+    const { plate, distanceFade } = TEXT_EFFECT_BITS;
+    expect(state.bits).toBe(plate | distanceFade);
+    expect(text.plate).toEqual({ color: '#ff0000', padding });
+    expect(text.plate?.padding).not.toBe(padding);
+    expect(text.distanceFade).toEqual({ far: 20 });
+    expect(text.effects).toEqual({});
+    expect([state.platePaddingX, state.platePaddingY, state.plateRadius]).toEqual([0.5, 0.3, 0.25]);
+    expect([state.plateOpacity, state.fadeNear, state.fadeFar]).toEqual([0.8, 10, 20]);
+    drain();
+
+    // Colour, opacity, radius: a row write; the padding a relayout too; one number both ways
+    text.setPlate({ opacity: 0.9, radius: 0.1 });
+    expectQueued(text, TEXT_DIRTY_ROW);
+    drain();
+    text.setPlate({ padding: 0.2 });
+    expectQueued(text, TEXT_DIRTY_ROW | TEXT_DIRTY_LAYOUT);
+    expect([state.platePaddingX, state.platePaddingY]).toEqual([0.2, 0.2]);
+    expect(text.getLayoutParams()).toMatchObject({ padX: 0.2, padY: 0.2 });
+    drain();
+    text.setDistanceFade({ near: 2 });
+    expectQueued(text, TEXT_DIRTY_ROW);
+    drain();
+
+    // Invalid: warned, the last kept, the options read it
+    text.setPlate({ padding: { x: -1, y: 0 }, radius: Number.NaN, opacity: 2 });
+    expect(m.lwarn).toHaveBeenCalledTimes(2);
+    expect(text.plate).toMatchObject({ padding: { x: 0.2, y: 0.2 }, radius: 0.1, opacity: 1 });
+    text.setDistanceFade({ far: 1 });
+    expect(m.lwarn).toHaveBeenCalledTimes(3);
+    expect([state.fadeNear, state.fadeFar]).toEqual([2, 20]);
+    expect(text.distanceFade).toEqual({ near: 2, far: 20 });
+    drain();
+
+    // Off: another batch, the defaults again, no padding in the layout
+    text.setPlate(null);
+    expectQueued(text, TEXT_DIRTY_BATCH | TEXT_DIRTY_ROW);
+    expect(text.plate).toBeUndefined();
+    expect(text.getLayoutParams()).toMatchObject({ padX: 0, padY: 0 });
+    text.setDistanceFade(null);
+    expect(state.bits).toBe(0);
+    text.setPlate({});
+    expect([state.platePaddingX, state.plateOpacity]).toEqual([0.4, 0.8]);
+  });
+
+  test('layoutTextObject with a plate: the plate quad first, not in the glyph count', () => {
+    const text = createText({ font: 'sans', text: 'AA', anchor: 'BOTTOM_LEFT', size: 2 });
+    text.setPlate({ padding: { x: 0.5, y: 0.25 } });
+    const out = new TextLayoutBuffer();
+    expect(layoutTextObject(text, out)).toBe(3);
+    expect(text.glyphCount).toBe(2);
+    // The text's box above and right of the plate's corner at the origin
+    expect(text.bounds.min.toArray()).toEqual([1, 0.5, 0]);
+    expect(Array.from(out.planeRects.subarray(0, 4))).toEqual([0, 0, 4, 3]);
+  });
+
   test('setFont throws for a font not loaded and keeps the font', () => {
     const text = createText({ font: 'sans' });
     expect(() => text.setFont('serif')).toThrow(/"serif"/);

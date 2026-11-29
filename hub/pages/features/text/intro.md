@@ -2,7 +2,8 @@ Names over heads, signs, damage numbers, scores and labels are text in the 3D wo
 feature draws them. A text is a string in a font, sized in metres or in screen pixels, lying in its
 own plane or facing the camera, wrapped and aligned, placed in the world or following an entity;
 code makes it with one call, a scene JSON lists it, and its setters change it in place without a
-relayout of anything else.
+relayout of anything else. It can wear an outline, a glow, a drop shadow, a soft edge, a pulse or
+a gradient, drawn from the font's own field at no texture's cost, and fade in and out.
 
 The fonts are made for the GPU. A font is a `*.font.json` beside a TTF, OTF or WOFF: the asset
 pipeline encodes it into a distance field atlas, each glyph's shape stored as the distance to its
@@ -12,12 +13,15 @@ for thousands of them, and the renderer is a chunk of its own that an app withou
 downloads.
 
 ::: scene textShowcase
-Six signposted stations along a ground plane, each sign a text itself. **Sizing**: `WORLD` texts
+Nine signposted stations along a ground plane, each sign a text itself. **Sizing**: `WORLD` texts
 in metres beside `SCREEN` texts in CSS pixels at 0, 8, 20 and 40 m. **Orientation**: `PLANE` on a
 wall, on the ground and turned, `BILLBOARD` and `BILLBOARD_Y`. **Wrapping and alignment**: one
 paragraph three ways, and four anchors over a marker at their point. **Attached**: a cart with a
 nameplate following it and a counter circling it, rewritten every step. **Sharpness**: a 3 m Æ,
 4 and 6 px texts, a long line lying on the ground and a swinging sign. **Scene JSON**: texts from
-the scene's JSON, one a child of a JSON crate. The debug drawer's Text showcase tab flies the
-camera to each station; the Text tab lists and edits every text.
+the scene's JSON, one a child of a JSON crate. **Effects**: an outline, a softness, a pulse and a
+gradient, each alone and together. **Glow and shadow**: glows on a dark wall, drop shadows and a
+dark halo on a light one, near and from 25 m. **Fades**: texts fading in and out on a cycle, and a
+fade-in cut short by a fade-out. The debug drawer's Text showcase tab flies the camera to each
+station; the Text tab lists and edits every text.
 :::

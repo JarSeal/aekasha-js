@@ -15,6 +15,7 @@ import { detachTextEntityObject } from './TextEntity';
 import { installTextSystems, loadTextRendererAsync } from './TextRendererLoad';
 import {
   getRegisteredText,
+  getRegisteredTextPools,
   getRegisteredTexts,
   setTextFeatureInstalled,
   setTextSceneLoading,
@@ -40,13 +41,19 @@ const loadTextSceneSpawnAsync = (): Promise<TextSceneSpawn> => {
 
 /**
  * Disposes every text that is neither `persistent` nor bound to an entity (those follow their
- * entity: the world's clear deletes a non-persistent one, and its text with it). Runs on every
- * scene switch (the `text()` feature's `exit` scene hook).
+ * entity: the world's clear deletes a non-persistent one, and its text with it), and every screen
+ * text pool that isn't `persistent`. Runs on every scene switch (the `text()` feature's `exit`
+ * scene hook).
  * @internal
  */
 export const disposeNonPersistentTexts = () => {
   for (const text of Array.from(getRegisteredTexts().values())) {
     if (!text.persistent && !text.entityBinding) text.dispose();
+  }
+  // The screen text pools (p394 D2) that aren't persistent; a disposal swap-removes: backwards
+  const pools = getRegisteredTextPools();
+  for (let i = pools.length - 1; i >= 0; i--) {
+    if (!pools[i].persistent) pools[i].dispose();
   }
 };
 
@@ -63,7 +70,7 @@ const disposeEntityText = (entityId: number, world: ECSWorld) => {
 };
 
 /**
- * Gives every live text's font atlas the scene as an owner too (D6): a scene's release frees an
+ * Gives every live text's and screen text pool's font atlas the scene as an owner too (D6): a scene's release frees an
  * atlas once the scenes owning it are gone and no registered material samples it, and a text's
  * batch material isn't registered. So the atlas of a text that outlives its scene (a `persistent`
  * one, or one the next scene made from a font the previous one loaded) becomes the next scene's,
@@ -73,6 +80,7 @@ const disposeEntityText = (entityId: number, world: ECSWorld) => {
 export const retagLiveTextAtlases = (sceneId: string) => {
   runInAssetOwnerScope(sceneId, () => {
     for (const text of getRegisteredTexts().values()) retagAssetOwner(text.font.atlas);
+    for (const pool of getRegisteredTextPools()) retagAssetOwner(pool.font.atlas);
   });
 };
 

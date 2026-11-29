@@ -8,13 +8,20 @@
 // softness (the edge's or the shadow's) in distance-field units (em × the font's size ÷ its
 // pxRange: the table is per font), clamped to the atlas's reach (D1), warned once per text and
 // effect in the debug env; the shadow's offset in the glyph planes' unit (em × the text's size),
-// which the field doesn't bound (a second sample, not a distance).
+// which the field doesn't bound (a second sample, not a distance). p394's parts after them: the
+// plate (its colour, opacity and radius in the planes' unit; its padding is in the layout), the
+// distance fade (metres) and a pool's motion (its spawn's: seconds on the effects' clock, the
+// planes' unit and scale factors), which the pool writes per spawn, not `packTextEffects`.
 import { IS_DEBUG_ENV } from '../../kernel/config/Config';
 import { lwarn } from '../../utils/Logger';
 import type { FontData } from './Fonts';
-import type { TextObject } from './TextObject';
-import { TEXT_EFFECTS, type TextEffectName } from './TextTypes';
-import { TEXT_EFFECT_BITS, TEXT_VARIANT_EFFECTS_MASK } from './TextVariants';
+import type { TextEffectState } from './TextEffectState';
+import {
+  TEXT_EFFECT_BITS,
+  TEXT_PARTS,
+  TEXT_VARIANT_EFFECTS_MASK,
+  type TextGraphPartName,
+} from './TextVariants';
 
 /**
  * A value an effect writes into a text's row.
@@ -39,11 +46,23 @@ export type TextEffectField =
   | 'shadowOpacity'
   | 'shadowOffsetX'
   | 'shadowOffsetY'
-  | 'shadowSoftness';
+  | 'shadowSoftness'
+  | 'plateColor'
+  | 'plateOpacity'
+  | 'plateRadius'
+  | 'fadeNear'
+  | 'fadeFar'
+  | 'motionStart'
+  | 'motionLifetime'
+  | 'motionFadeOut'
+  | 'motionRise'
+  | 'motionDrift'
+  | 'motionScaleFrom'
+  | 'motionScaleTo';
 
-/** Each effect's values: its colours (a texel's xyz each) and its scalars */
+/** Each part's values: its colours (a texel's xyz each) and its scalars */
 const EFFECT_FIELDS: Record<
-  TextEffectName,
+  TextGraphPartName,
   { colors: readonly TextEffectField[]; scalars: readonly TextEffectField[] }
 > = {
   outline: { colors: ['outlineColor'], scalars: ['outlineWidth'] },
@@ -57,6 +76,21 @@ const EFFECT_FIELDS: Record<
   shadow: {
     colors: ['shadowColor'],
     scalars: ['shadowOpacity', 'shadowOffsetX', 'shadowOffsetY', 'shadowSoftness'],
+  },
+  plate: { colors: ['plateColor'], scalars: ['plateOpacity', 'plateRadius'] },
+  distanceFade: { colors: [], scalars: ['fadeNear', 'fadeFar'] },
+  // A pool's spawn: written by the pool per spawn (TextPoolRenderer.ts), not by `packTextEffects`
+  motion: {
+    colors: [],
+    scalars: [
+      'motionStart',
+      'motionLifetime',
+      'motionFadeOut',
+      'motionRise',
+      'motionDrift',
+      'motionScaleFrom',
+      'motionScaleTo',
+    ],
   },
 };
 
@@ -89,7 +123,7 @@ export const getTextEffectLayout = (variant: number): TextEffectLayout => {
   const offsets: Partial<Record<TextEffectField, number>> = {};
   const scalars: TextEffectField[] = [];
   let texels = 0;
-  for (const name of TEXT_EFFECTS) {
+  for (const name of TEXT_PARTS) {
     if (!(bits & TEXT_EFFECT_BITS[name])) continue;
     for (const color of EFFECT_FIELDS[name].colors) offsets[color] = texels++ * 4;
     scalars.push(...EFFECT_FIELDS[name].scalars);
@@ -136,11 +170,31 @@ const REACH_WORDS: Record<ReachValue, string> = {
   shadow: "its shadow's softness",
 };
 
+/**
+ * What `packTextEffects` reads of a text: a `TextObject`, or a pool's spawn (TextPoolRenderer.ts).
+ * @internal
+ */
+export type TextEffectSource = {
+  /** Named in the warnings. */
+  readonly id: string;
+  /** The table's font: the reach and the field's units. */
+  readonly font: FontData;
+  /** The em's size in the planes' unit. */
+  readonly size: number;
+  /** The resolved values. */
+  readonly effectState: Readonly<TextEffectState>;
+  /** The laid-out box (the gradient's), in the planes' unit. */
+  readonly bounds: {
+    readonly min: { readonly y: number };
+    readonly max: { readonly y: number };
+  };
+};
+
 /** The texts warned about an effect past the reach, by the effects' bits warned */
-const warnedReach = new WeakMap<TextObject, number>();
+const warnedReach = new WeakMap<TextEffectSource, number>();
 
 /** `value` em clamped to `max` em, warned once per text and effect in the debug env */
-const clampToReach = (text: TextObject, effect: ReachValue, value: number, max: number) => {
+const clampToReach = (text: TextEffectSource, effect: ReachValue, value: number, max: number) => {
   if (value <= max) return value;
   if (IS_DEBUG_ENV) {
     const bit = TEXT_EFFECT_BITS[effect];
@@ -166,11 +220,15 @@ const round = (value: number) => Math.round(value * 1000) / 1000;
  * Writes a text's effect values into `out` (from 0, `layout.floats` of them; the unused slots 0)
  * in the layout's places, in the graph's units.
  * @internal
- * @param text the text, its font the table's
+ * @param text the text (or a pool's spawn), its font the table's
  * @param layout its table's (`getTextEffectLayout`)
  * @param out at least `layout.floats` long
  */
-export const packTextEffects = (text: TextObject, layout: TextEffectLayout, out: Float32Array) => {
+export const packTextEffects = (
+  text: TextEffectSource,
+  layout: TextEffectLayout,
+  out: Float32Array
+) => {
   out.fill(0, 0, layout.floats);
   const { offsets, bits } = layout;
   const state = text.effectState;
@@ -216,6 +274,16 @@ export const packTextEffects = (text: TextObject, layout: TextEffectLayout, out:
     out[offsets.shadowOffsetY as number] = state.shadowOffsetY * text.size;
     out[offsets.shadowSoftness as number] =
       clampToReach(text, 'shadow', state.shadowSoftness, 2 * reach) * fieldPerEm;
+  }
+  if (bits & TEXT_EFFECT_BITS.plate) {
+    writeColor(out, offsets.plateColor, state.plateColor);
+    out[offsets.plateOpacity as number] = state.plateOpacity;
+    // The glyph planes' unit; the graph keeps it within half the plate's shorter side
+    out[offsets.plateRadius as number] = state.plateRadius * text.size;
+  }
+  if (bits & TEXT_EFFECT_BITS.distanceFade) {
+    out[offsets.fadeNear as number] = state.fadeNear;
+    out[offsets.fadeFar as number] = state.fadeFar;
   }
 };
 

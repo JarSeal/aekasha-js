@@ -15,7 +15,7 @@ import {
   registerText,
   setTextEffectClockFn,
 } from './TextRegistry';
-import type { TextEntityProps, TextProps } from './TextTypes';
+import type { TextEntityProps, TextFollow, TextProps } from './TextTypes';
 
 /**
  * Creates a text in the 3D world: a string in a loaded font, laid out and drawn before the next
@@ -120,13 +120,29 @@ export const setTextEffectClock = (clock: (() => number) | null) => setTextEffec
  * setTransform(signId, { pos: { x: 4, y: 2.5, z: -10 } });
  * ```
  */
-export const createTextEntity = (props: TextEntityProps, opts?: CreateEntityOpts): number => {
+export const createTextEntity = (props: TextEntityProps, opts?: CreateEntityOpts): number =>
+  createTextEntityWith(props, opts, 'createTextEntity');
+
+/**
+ * `createTextEntity`'s body: `place` puts the text on its entity's Object3D (a label's offset,
+ * and what of the object's transform it follows).
+ * @internal
+ * @param props as `createTextEntity`'s
+ * @param opts as `createTextEntity`'s
+ * @param caller named in the errors
+ * @param place the text's own position on the object, and its `follow`
+ */
+export const createTextEntityWith = (
+  props: TextEntityProps,
+  opts: CreateEntityOpts | undefined,
+  caller: string,
+  place?: { position?: THREE.Vector3Like; follow?: TextFollow }
+): number => {
   const { world: ecsWorld, ...entityOpts } = opts ?? {};
-  const world =
-    ecsWorld || existsOrThrow(getECSWorld(), 'Could not get ECS world in createTextEntity.');
+  const world = ecsWorld || existsOrThrow(getECSWorld(), `Could not get ECS world in ${caller}.`);
   const rootScene = entityOpts.doNotAddToScene
     ? null
-    : existsOrThrow(getRootScene(), 'Could not find root scene in createTextEntity.');
+    : existsOrThrow(getRootScene(), `Could not find root scene in ${caller}.`);
 
   const { position, rotation, quaternion, scale, ...textProps } = props;
   const obj = new THREE.Object3D();
@@ -143,7 +159,8 @@ export const createTextEntity = (props: TextEntityProps, opts?: CreateEntityOpts
     ...textProps,
     id: props.id ?? entityOpts.appId,
     persistent: entityOpts.persistent ?? false,
-    attach: { to: 'OBJECT3D', object3D: obj },
+    position: place?.position,
+    attach: { to: 'OBJECT3D', object3D: obj, follow: place?.follow },
   });
   obj.name = text.name;
   obj.userData.textId = text.id;
