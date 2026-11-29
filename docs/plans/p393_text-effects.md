@@ -1,4 +1,4 @@
-Status: in progress | Phases 1-2 implemented
+Status: in progress | Phases 1-3 implemented
 Category: Text, Rendering
 Epic: p390_text-rendering-and-text-decals.md
 Blocks: p394_labels-screen-text-and-debug-text.md
@@ -375,7 +375,7 @@ As built (step 3, 2026-11-29; macOS, Chrome, Apple GPU):
   older views stay as Phase 1 found them (recording them all is the epic's Before the PR).
 - `yarn test` (5,256), `tsc` (both), lint and `yarn hub:build` pass.
 
-### Phase 3: Fades
+### Phase 3: Fades — done
 
 D3, the `isDisposed` flag, reduced motion; a station spawning and removing texts on a timer.
 
@@ -453,6 +453,41 @@ fade):
   after; a text entity's entity deleted; a fade-out interrupting a fade-in; a clock going back with
   two texts fading; reduced motion at 0 and 0.5; the scene exit). `yarn test`: 5,266 pass; `tsc`
   (both), lint and the docs ratchet clean.
+
+As built (step 2, 2026-11-29; macOS, Chrome, Apple GPU):
+
+- **The Fades station** (`textShowcaseStations.ts`' `createFadesStation(x, world)`, the ninth,
+  x 78; it returns its step work, called from the scene's `APP_PHYSICS_STEP` system beside the
+  others): a dark wall with a column of four slots, each made with `fadeIn: 1000` and removed with
+  `dispose({ fade: 1000 })` on a 4 s cycle (240 steps: made at 0, faded out from 120), a second
+  apart: a plain text, one with effects (an outline and a gradient: the layers fade with the
+  fill), a text entity (made by `createTextEntity`, its entity deleted at the fade's end) and a
+  `SCREEN` text (the dynamic batch); on the right "Interrupted", a 2 s fade-in cut at its half by a
+  1 s fade-out, and a caption in `plexMono`. The slots' places at step 0 (`FADE_SLOT_STARTS`) are
+  set so the scene runner's frozen step shows every state; the slots in their first half at the
+  load are made without a fade. `#region text-fades` (the slots' props) and `text-fades-step` (the
+  make and the `dispose({ fade })`) for Phase 5's Hub page. The scene's tab gets its button from
+  `TEXT_SHOWCASE_STATIONS`; the ground already reached x 137.
+- **Seen:** WebGPU and WebGL2 (`DRIVER_WEBGL=1`) draw the fades, no console error or warning. A
+  scratchpad harness (Playwright, the dev server): at the runner's frozen step (`physicsProbe=120`
+  frozen: the clock at step 119, 1.983 s) the plain text is mid fade-in (0.733), the effects text
+  shown, the text entity mid fade-out (0.267), the `SCREEN` text gone and "Interrupted" mid
+  fade-out (0.436); with `prefers-reduced-motion: reduce` the HUD root's `--aek-motion` is 0 and
+  in 5 s of sampling no text was ever part-way or on the fade list (without it: 112 part-way
+  values, up to 3 fading at once).
+- **The scene runner** (`--config quick`, WebGPU): the `fades` variant is new
+  (`scenes.config.ts`' station list); `glow` and `glowFar` differed only by the new station's sign
+  and wall at their right edge (`glowFar` sees it from 25 m), so the three were recorded, then run
+  again with `effects`: all four within the tolerance (`fades` mean 0.004, max 1), so the fades
+  replay on the step clock. The older views stay as Phase 1 found them (recording them all is the
+  epic's Before the PR).
+- **SBP** (`yarn sbp`): every budget within; `_engine/features/text` 2.6 kB in the first download
+  (unchanged); lazy, `TextSystem.js` 9.4 kB gzip (9.0 after Phase 2: the fade list) and
+  `TextObject.js` 3.6 kB (3.4). `ui/core/HUD.ts` and `Motion.ts`, which the system now imports,
+  were in the first download already. (The diff against the committed `bundle.json` predates the
+  epic: every text chunk reads as new.)
+- **Left for Phase 5:** the Hub's Text intro still says six stations (it predates Phases 1-3).
+- `yarn test` (5,266), `tsc` (both) and lint pass.
 
 ### Phase 4: Measure
 

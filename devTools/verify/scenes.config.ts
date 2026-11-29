@@ -497,7 +497,8 @@ export const SCENE_VERIFY_CONFIG: Record<string, SceneVerifyConfig> = {
   },
   // p392 Phase 2: the text feature's verification scene, a run from the overview and one per
   // station (the scene's `textShowcaseStation` parameter starts the camera there). What moves
-  // (the cart, the counter, the swinging text, the effects' pulses: their clock is the step's)
+  // (the cart, the counter, the swinging text, the effects' pulses and the fades: their clock is
+  // the step's)
   // moves by the physics step index and the sky stands still, so each frozen snapshot is the same
   // on every run
   textShowcase: {
@@ -512,6 +513,7 @@ export const SCENE_VERIFY_CONFIG: Record<string, SceneVerifyConfig> = {
         'json',
         'effects',
         'glow',
+        'fades',
       ].map((station) => ({
         id: station,
         params: { textShowcaseStation: station },

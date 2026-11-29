@@ -5,7 +5,8 @@
 // `texts` and `meshes`, p392 Phase 3): only its sign is made here. The Effects station (p393) has
 // each effect alone and all together, its pulses on the scene's step clock (`textShowcase.ts`);
 // the Glow and shadow station (p393 Phase 2) the effects reaching out from the edge, in
-// `plexSansDisplay` (encoded with twice the others' distance range), seen near and from afar.
+// `plexSansDisplay` (encoded with twice the others' distance range), seen near and from afar; the
+// Fades station (p393 Phase 3) texts spawned and removed with fades on the step clock.
 import * as THREE from 'three/webgpu';
 import { createMaterial, createMeshEntity, type ECSWorld } from 'aekasha';
 import {
@@ -44,6 +45,7 @@ export const TEXT_SHOWCASE_STATIONS: TextShowcaseStation[] = [
     line: 'glow · shadow · near and far · WORLD and SCREEN',
     x: 65,
   },
+  { id: 'fades', title: 'Fades', line: 'fadeIn · dispose({ fade }) · interrupted', x: 78 },
 ];
 
 /** A camera pose: where it stands and the point it looks at */
@@ -509,4 +511,141 @@ export const createGlowStation = (x: number) => {
     effects: { shadow: { offset: { x: 0.06, y: -0.08 }, opacity: 0.8 } },
     position: { x: lightX, y: wall.height + 0.08, z: 0 },
   });
+};
+
+/** The Fades station's cycle in steps (4 s), each slot's fades (1 s) and its interrupted text's */
+const FADE = { cycleSteps: 240, inSteps: 60, outStartSteps: 120, ms: 1000 };
+const INTERRUPTED = { inMs: 2000, outMs: 1000, cutSteps: 60 };
+/** Each slot's place in the cycle at step 0, in steps: at the scene runner's frozen step (120)
+ * the four are mid fade-in, shown, mid fade-out and gone, and so at every 4 s after */
+const FADE_SLOT_STARTS = [-90, -30, 30, 90];
+const INTERRUPTED_START = -45;
+
+/** A step's place in a cycle that was at `start` at step 0 */
+const cyclePlace = (step: number, start: number) =>
+  (((step + start) % FADE.cycleSteps) + FADE.cycleSteps) % FADE.cycleSteps;
+
+/**
+ * Fades: four texts in a column, each made with `fadeIn` and removed with `dispose({ fade })` on a
+ * 4 s cycle a second apart (a plain one, one with effects, a text entity, a SCREEN text), and a
+ * 2 s fade-in cut at its half by a 1 s fade-out (seen mid fade-out at the frozen step).
+ * @returns the step system's work: makes and removes the texts by the step index
+ */
+export const createFadesStation = (x: number, world: ECSWorld) => {
+  box('fadesWall', { x: 8.4, y: 2.8, z: 0.2 }, { x, y: 1.4, z: 0 }, COLORS.dark);
+  const left = x - 3.8;
+  // #region text-fades (shown in the Hub: features/text, "Fades")
+  const slots: { make: (fadeIn?: number) => TextObject; text: TextObject | null }[] = [
+    {
+      make: (fadeIn) =>
+        text({
+          text: 'A plain text',
+          size: 0.38,
+          color: COLORS.title,
+          anchor: 'MIDDLE_LEFT',
+          fadeIn,
+          position: { x: left, y: 2.35, z: 0.11 },
+        }),
+      text: null,
+    },
+    {
+      // The effects' layers fade with the fill
+      make: (fadeIn) =>
+        text({
+          text: 'With effects',
+          size: 0.38,
+          color: COLORS.title,
+          anchor: 'MIDDLE_LEFT',
+          effects: {
+            outline: { width: 0.05, color: '#000000' },
+            gradient: { top: COLORS.accent, bottom: COLORS.marker },
+          },
+          fadeIn,
+          position: { x: left, y: 1.8, z: 0.11 },
+        }),
+      text: null,
+    },
+    {
+      // dispose({ fade }) deletes the entity when the fade ends
+      make: (fadeIn) => {
+        const entityId = createTextEntity(
+          {
+            text: 'A text entity',
+            font: TEXT_SHOWCASE_FONTS.SANS,
+            size: 0.38,
+            color: COLORS.cool,
+            anchor: 'MIDDLE_LEFT',
+            fadeIn,
+            position: { x: left, y: 1.25, z: 0.11 },
+          },
+          { world }
+        );
+        return getTextForEntity(entityId, world) as TextObject;
+      },
+      text: null,
+    },
+    {
+      make: (fadeIn) =>
+        text({
+          text: 'SCREEN 18 px',
+          size: 18,
+          sizing: 'SCREEN',
+          orientation: 'BILLBOARD',
+          color: COLORS.accent,
+          anchor: 'MIDDLE_LEFT',
+          fadeIn,
+          position: { x: left, y: 0.7, z: 0.3 },
+        }),
+      text: null,
+    },
+  ];
+  // #endregion text-fades
+  const makeInterrupted = () =>
+    text({
+      text: 'Interrupted',
+      size: 0.6,
+      color: COLORS.accent,
+      fadeIn: INTERRUPTED.inMs,
+      position: { x: x + 2, y: 1.9, z: 0.11 },
+    });
+  let interrupted: TextObject | null = null;
+  text({
+    text: 'Left: 4 s cycles, a second apart: 1 s in, 1 s shown, 1 s out, 1 s gone (ease-out). Above: a 2 s fade-in cut at its half by a 1 s fade-out.',
+    font: TEXT_SHOWCASE_FONTS.MONO,
+    size: 0.15,
+    maxWidth: 3.4,
+    align: 'LEFT',
+    anchor: 'TOP_CENTER',
+    color: COLORS.line,
+    position: { x: x + 2, y: 1.25, z: 0.11 },
+  });
+
+  // The slots shown at the start (in their first half): made without a fade
+  slots.forEach((slot, i) => {
+    if (cyclePlace(0, FADE_SLOT_STARTS[i]) < FADE.outStartSteps) slot.text = slot.make();
+  });
+
+  return (step: number) => {
+    slots.forEach((slot, i) => {
+      const place = cyclePlace(step, FADE_SLOT_STARTS[i]);
+      // #region text-fades-step (shown in the Hub: features/text, "Fades")
+      if (place === 0) {
+        slot.text?.dispose();
+        slot.text = slot.make(FADE.ms);
+      } else if (place === FADE.outStartSteps && slot.text) {
+        slot.text.dispose({ fade: FADE.ms }); // still live (isFadingOut) until the fade ends
+        slot.text = null;
+      }
+      // #endregion text-fades-step
+    });
+    const place = cyclePlace(step, INTERRUPTED_START);
+    if (place === 0) {
+      interrupted?.dispose();
+      interrupted = makeInterrupted();
+    } else if (place === INTERRUPTED.cutSteps && interrupted) {
+      // Out from where the fade-in had reached, over its own second
+      interrupted.dispose({ fade: INTERRUPTED.outMs });
+      interrupted = null;
+    }
+  };
 };

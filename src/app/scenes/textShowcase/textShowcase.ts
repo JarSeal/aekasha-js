@@ -12,6 +12,7 @@ import { setTextEffectClock } from 'aekasha/text';
 import {
   createAttachedStation,
   createEffectsStation,
+  createFadesStation,
   createGlowStation,
   createLayoutStation,
   createOrientationStation,
@@ -50,8 +51,11 @@ import {
  * - **Glow and shadow** (p393 Phase 2, in `plexSansDisplay`): glows on a dark wall, shadows and a
  *   dark halo on a light one, a `SCREEN` text with each above them; seen near and from 25 m (the
  *   `glowFar` view).
+ * - **Fades** (p393 Phase 3): texts made with `fadeIn` and removed with `dispose({ fade })` on a
+ *   4 s cycle (a plain one, one with effects, a text entity, a SCREEN text), and a fade-in cut by
+ *   a fade-out; the fades on the effects' clock, so the step's.
  *
- * What moves moves by the step index (an `APP_PHYSICS_STEP` system), the pulses too (the texts'
+ * What moves moves by the step index (an `APP_PHYSICS_STEP` system), the pulses and fades too (the texts'
  * effect clock is the step's while the scene runs), so the scene runner's frozen snapshot is the
  * same on every run; the sky stands still at 11:00. The fonts are the toolkit's,
  * listed in the scene JSON, so they and the text renderer load before this code runs.
@@ -111,6 +115,7 @@ export const scene = async () => {
   const stepSharpness = createSharpnessStation(getStationX('sharpness'));
   createEffectsStation(getStationX('effects'));
   createGlowStation(getStationX('glow'));
+  const stepFades = createFadesStation(getStationX('fades'), world);
   stepAttached(0);
   stepSharpness(0);
   placeCameraFromUrl(null);
@@ -124,6 +129,7 @@ export const scene = async () => {
     stepSeconds = step / 60;
     stepAttached(step);
     stepSharpness(step);
+    stepFades(step);
   });
   // #endregion text-effect-clock
   // One exit function per scene: the system's removal and the tab's cleanup together
