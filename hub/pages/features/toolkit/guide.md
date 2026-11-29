@@ -264,8 +264,9 @@ triangles, and three scaled into rocks `RockA`-`C` at 400) and `namaqualandBould
 In `fonts/<id>/`, each a static WOFF of IBM Plex (SIL Open Font License 1.1) with its
 `*.font.json`, its `LICENSE.txt` and the licence's text (`OFL.txt`), encoded into an `MTSDF`
 atlas at 48 px: `plexSans` (Plex Sans Medium, ASCII and Latin-1 with typographic punctuation and
-`€`), `plexMono` (Plex Mono Regular, ASCII) and `digitsDisplay` (Plex Sans Bold, digits only, for
-damage numbers and timers). A scene lists one in its `fonts`; they need the `text()` feature
+`€`), `plexMono` (Plex Mono Regular, ASCII), `digitsDisplay` (Plex Sans Bold, digits only, for
+damage numbers and timers) and `plexSansDisplay` (Plex Sans Bold, ASCII, twice the distance range
+for titles with glows and soft shadows). A scene lists one in its `fonts`; they need the `text()` feature
 ([Text](hub:features/text#the-toolkit-s-fonts)). `CREDITS.md` names each one's source.
 
 ## Writing a TSL material

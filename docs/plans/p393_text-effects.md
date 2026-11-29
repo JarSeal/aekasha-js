@@ -237,6 +237,82 @@ As built (step 3, 2026-11-29; macOS, Chrome, Apple GPU):
 The alpha reads, the quad margin, the reach clamp and warning; the station's soft effects at near
 and far, in both sizings.
 
+Steps (2026-11-29):
+
+1. The display font, the options and the row, no graph: `plexSansDisplay` (below); `TextGlow`,
+   `TextShadow`, `glow` and `shadow` appended to `TEXT_EFFECTS`, their bits, state, row fields and
+   packing with the reach clamps. Tests: the bits, the layouts (each alone, both, all six), the
+   packing's units, the clamps and their warnings, the handle's defaults, merges, invalid values
+   and off.
+2. The graph: the shadow's second sample (its UV made in the vertex stage, both samples clamped to
+   the glyph's tile), the quad margin, the glow from the true distance, the layers composited
+   shadow → glow → outline → fill; a static text's culling sphere grown by its shadow's offset.
+   Seen on WebGPU and WebGL2.
+3. `textShowcase`'s soft effects (in `plexSansDisplay`) near and far, `WORLD` and `SCREEN`, a
+   scene runner variant, seen on both backends.
+
+Decisions (2026-11-29, before step 1):
+
+- **The toolkit fonts keep `pxRange` 8; a new toolkit font, `plexSansDisplay`, has 16.** Measured
+  with the encoder (a scratch run, each font at 8, 12, 16, 20, 24): up to 16 no atlas grows
+  (plexSans 1024 × 512, plexMono 512², digitsDisplay 256²; plexSans doubles at 20), but the
+  download grows about two-thirds (plexSans' KTX2 381 → ~640 KiB, from the committed files' zstd
+  to gzip ratio) and each glyph quad about 1.5× the area (plexSans 0.53 → 0.81 em²) for every
+  text in that font, effects or none. So only a font meant for effects pays: `plexSansDisplay` is
+  IBM Plex Sans Bold (`digitsDisplay`'s WOFF, copied: a font per folder), `ASCII` and
+  `Ææ€–—…“”‘’•°`, `MTSDF` at 48, `pxRange` 16: 107 glyphs, 512², 328 KiB + 19.5 KiB, a reach of
+  0.15 em. A scene lists it only where a title wears a glow. D1's sketch (a 0.6 em glow) stays
+  past any range: PostFX's (Non-goals).
+- **What the field bounds:** an outline's width and a glow's radius (outwards from the edge: the
+  reach), a softness and a shadow's softness (a ramp centred on the edge: twice it). **A shadow's
+  offset isn't bounded** by the field: it's a second sample at a shifted UV, clamped to the
+  glyph's tile (whose border is past the range: "far outside"), so only the quad margin limits
+  it, and it isn't clamped.
+- **Glow:** from the glyph's edge (the true distance), under the outline (an outline covers its
+  inner part); the falloff `(e^(−4x) − e^(−4)) ÷ (1 − e^(−4))`, `x` the outward distance over the
+  radius: 1 at the edge, exactly 0 at the radius (no tail past it: the field is flat past the
+  reach). A premultiplied layer with alpha `min(1, falloff × intensity)` and colour `color ×
+  falloff × intensity`: up to an intensity of 1 an ordinary layer (a dark halo for legibility as
+  well as a light), past 1 a light brighter than its colour (bloom) whose alpha saturates. D2's
+  "additive, or over the fill" option is dropped: a glow over the fill is a lighter fill colour.
+  Defaults: radius 0.05 em, white, intensity 1. No quad margin: its radius is within the tile's
+  range.
+- **Shadow:** `offset` `{ x, y }` in em in the text's plane (y up; the engine's object form, not
+  D1's tuple), turning with the text; `softness` em (default 0: a pixel's ramp), `color` (black)
+  and `opacity` (0.5; D1's `'#000000aa'` isn't a `THREE.Color`). The glyphs' outer shape (the
+  outline's included, when there is one), from the true distance. Defaults: offset
+  `{ x: 0.04, y: -0.04 }`.
+- **The quad margin** is the shadow's bit (no bit of its own): the quad grows towards the offset
+  only, per text from its row, in the vertex stage; the room past a text's glyphs (zero-size
+  quads) stays collapsed.
+- **Draw order:** shadow, glow, outline, fill (the bits stay in `TEXT_EFFECTS`' order).
+- **`AUTO` stays `BLEND`**, an explicit `ALPHA_TO_COVERAGE` respected (as Phase 1).
+
+As built (step 1, 2026-11-29):
+
+- **The font:** `yarn importFont src/toolkit/fonts/digitsDisplay/IBMPlexSans-Bold.woff --id
+  plexSansDisplay --charset ASCII --chars "Ææ€–—…“”‘’•°" --into toolkit --no-encode` (it has no
+  `--pxRange`), then `pxRange` 16 by hand, `OFL.txt` copied, `yarn assets --only plexSansDisplay`
+  (512², 107 glyphs, 1,826 kerning pairs, 1.5 s). Listed beside the other three in the root
+  `CLAUDE.md`, `readme.md`, `CREDITS.md`, the handbook's `text-fonts.md` (a "wider range for
+  effects" variation) and the Hub's Text and Toolkit guides.
+- **The options** (`TextTypes.ts`, on `aekasha/text`): `TextGlow` (`radius`, `color`,
+  `intensity`), `TextShadow` (`offset`, `softness`, `color`, `opacity`). `TEXT_EFFECT_BITS` bits 8
+  and 9. `TextEffectState`: invalid radius, intensity, softness or offset (NaN, negative; an offset
+  without both finite numbers) warned and the last kept; opacity clamped to 0..1; the caller's
+  `offset` object copied. The value warning shows an object as JSON.
+- **The row:** glow `glowColor`, `glowRadius` (field units), `glowIntensity`; shadow
+  `shadowColor`, `shadowOpacity`, `shadowOffsetX` / `Y` (em × the text's size, the glyph rects'
+  unit), `shadowSoftness` (field units). Alone 2 texels each, together 3, all six 8 (a row of 12).
+  The clamp's warning names `its glow's radius` (the `pxRange` that reaches: `2 × radius × size ÷
+  0.9`, an outline's) and `its shadow's softness` (a softness's).
+- **No graph yet:** a glow or a shadow builds the plain fill (`hasTextEdgeEffects` doesn't name
+  them).
+- **Tests:** `TextEffectLayout.test.ts` (4 new, 11 in all: the six bits; the layouts of a glow,
+  a shadow, both, Phase 1's four and all six; the packing's units and the offset unclamped; the
+  two clamps' one warning each), `Texts.test.ts` (1: the defaults, a merge, invalid values, off
+  and on again). `yarn test`: 5,256 pass; `tsc` (both) and lint clean.
+
 ### Phase 3: Fades
 
 D3, the `isDisposed` flag, reduced motion; a station spawning and removing texts on a timer.

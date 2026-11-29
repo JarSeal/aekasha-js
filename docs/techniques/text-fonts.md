@@ -237,6 +237,7 @@ A wider range spends the atlas's 8 bits over more distance (`pxRange / 256` atla
 ## Variations
 
 - **Several weights:** one font asset per face (`plexSans` and `digitsDisplay` are Medium and Bold of one family). Each is an atlas of its own; give the second only the characters it draws.
+- **A wider range for effects:** an effect reaching out from the edge (an outline, a glow, a shadow's softness) is bounded by the field's range: `0.45 × pxRange ÷ size` em (0.075 em at 8 px over 48). `plexSansDisplay` is encoded with `pxRange` 16 (0.15 em) for titles with glows: the same 512² atlas as at 8, but its download is about two-thirds larger and every glyph quad about 1.5× the area, so only the font that wears the effects gets it. A text past its font's reach is clamped, and a debug build's warning names the `pxRange` that reaches.
 - **A small atlas for numbers:** `DIGITS` alone (`digitsDisplay`, 18 glyphs, 256², 40 KiB) for damage numbers, timers and scores.
 - **Text players type:** a static atlas can't know it. Give the font the scripts your players use (Latin with Extended-A, Greek and Cyrillic fit 1024² at 48), and accept the fallback glyph for the rest, or show it with the UI kit's HTML text, which has the browser's fonts. A dynamic atlas that generates a missing glyph at runtime from the shipped font (subset to its scripts) in a worker is planned (p395, a feasibility study first); until then, everything is static.
 - **CJK:** thousands of characters, beyond one atlas page (more pages are the dynamic atlas's). For a few known strings, `charsFromFiles` with your strings file keeps the atlas to the characters they use.
@@ -264,12 +265,13 @@ A font's encode warns (it doesn't fail) past 2048² atlas pixels or 2,000 glyphs
 
 No template file: `yarn importFont` writes the JSON.
 
-- **The toolkit's fonts** (`src/toolkit/fonts/<id>/`; the sources and licences: `CREDITS.md`), all IBM Plex (OFL 1.1), `MTSDF` at 48, `pxRange` 8:
+- **The toolkit's fonts** (`src/toolkit/fonts/<id>/`; the sources and licences: `CREDITS.md`), all IBM Plex (OFL 1.1), `MTSDF` at 48, `pxRange` 8 but `plexSansDisplay`'s 16:
 
-  | Font            | Face                  | Charset                                       | Atlas      | Download (atlas, layout)     |
-  | --------------- | --------------------- | --------------------------------------------- | ---------- | ---------------------------- |
-  | `plexSans`      | IBM Plex Sans Medium  | `ASCII`, `LATIN_1`, `€–—…“”‘’•°` (200 glyphs) | 1024 × 512 | 381 KiB, 56 KiB (12 gzipped) |
-  | `plexMono`      | IBM Plex Mono Regular | `ASCII` (95 glyphs), no kerning in the font   | 512²       | 171 KiB, 5.2 KiB             |
-  | `digitsDisplay` | IBM Plex Sans Bold    | `DIGITS` (18 glyphs)                          | 256²       | 40 KiB, 1.2 KiB              |
+  | Font              | Face                             | Charset                                       | Atlas      | Download (atlas, layout)     |
+  | ----------------- | -------------------------------- | --------------------------------------------- | ---------- | ---------------------------- |
+  | `plexSans`        | IBM Plex Sans Medium             | `ASCII`, `LATIN_1`, `€–—…“”‘’•°` (200 glyphs) | 1024 × 512 | 381 KiB, 56 KiB (12 gzipped) |
+  | `plexMono`        | IBM Plex Mono Regular            | `ASCII` (95 glyphs), no kerning in the font   | 512²       | 171 KiB, 5.2 KiB             |
+  | `digitsDisplay`   | IBM Plex Sans Bold               | `DIGITS` (18 glyphs)                          | 256²       | 40 KiB, 1.2 KiB              |
+  | `plexSansDisplay` | IBM Plex Sans Bold, `pxRange` 16 | `ASCII`, `Ææ€–—…“”‘’•°` (107 glyphs)          | 512²       | 328 KiB, 19.5 KiB            |
 
 - **The encoder's tests:** `devTools/assetPipeline/fonts/`, with a golden `DIGITS` atlas of `plexSans`' font in `fixtures/`.

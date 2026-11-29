@@ -4,9 +4,11 @@
 // each colour starts a texel (its xyz), the scalars fill the colours' `w` and then texels of their
 // own. A variant without effects has none (its rows keep their 4 texels).
 //
-// The values are in the units the graph compares with: an outline's width and a softness in
-// distance-field units (em × the font's size ÷ its pxRange: the table is per font), clamped to the
-// atlas's reach (D1), warned once per text and effect in the debug env.
+// The values are in the units the graph compares with: an outline's width, a glow's radius and a
+// softness (the edge's or the shadow's) in distance-field units (em × the font's size ÷ its
+// pxRange: the table is per font), clamped to the atlas's reach (D1), warned once per text and
+// effect in the debug env; the shadow's offset in the glyph planes' unit (em × the text's size),
+// which the field doesn't bound (a second sample, not a distance).
 import { IS_DEBUG_ENV } from '../../kernel/config/Config';
 import { lwarn } from '../../utils/Logger';
 import type { FontData } from './Fonts';
@@ -29,7 +31,15 @@ export type TextEffectField =
   | 'gradientTop'
   | 'gradientBottom'
   | 'gradientMinY'
-  | 'gradientInvHeight';
+  | 'gradientInvHeight'
+  | 'glowColor'
+  | 'glowRadius'
+  | 'glowIntensity'
+  | 'shadowColor'
+  | 'shadowOpacity'
+  | 'shadowOffsetX'
+  | 'shadowOffsetY'
+  | 'shadowSoftness';
 
 /** Each effect's values: its colours (a texel's xyz each) and its scalars */
 const EFFECT_FIELDS: Record<
@@ -42,6 +52,11 @@ const EFFECT_FIELDS: Record<
   gradient: {
     colors: ['gradientTop', 'gradientBottom'],
     scalars: ['gradientMinY', 'gradientInvHeight'],
+  },
+  glow: { colors: ['glowColor'], scalars: ['glowRadius', 'glowIntensity'] },
+  shadow: {
+    colors: ['shadowColor'],
+    scalars: ['shadowOpacity', 'shadowOffsetX', 'shadowOffsetY', 'shadowSoftness'],
   },
 };
 
@@ -103,22 +118,29 @@ const REACH_SHARE = 0.9;
 
 /**
  * How far past a glyph's edge a font's distance field reaches cleanly, in em: 90 % of half its
- * range in atlas pixels over its glyph size. An outline can't be wider, a softness twice it.
+ * range in atlas pixels over its glyph size. An outline or a glow can't be wider, a softness (the
+ * edge's or the shadow's) twice it.
  * @internal
  */
 export const getTextEffectReach = (font: Pick<FontData, 'size' | 'pxRange'>) =>
   (REACH_SHARE * 0.5 * font.pxRange) / font.size;
 
+/** The effects whose values the reach clamps: a width or radius from the edge outwards (the
+ * reach), or a ramp centred on the edge (twice it) */
+type ReachValue = 'outline' | 'glow' | 'softness' | 'shadow';
+
+const REACH_WORDS: Record<ReachValue, string> = {
+  outline: "its outline's width",
+  glow: "its glow's radius",
+  softness: 'its softness',
+  shadow: "its shadow's softness",
+};
+
 /** The texts warned about an effect past the reach, by the effects' bits warned */
 const warnedReach = new WeakMap<TextObject, number>();
 
 /** `value` em clamped to `max` em, warned once per text and effect in the debug env */
-const clampToReach = (
-  text: TextObject,
-  effect: 'outline' | 'softness',
-  value: number,
-  max: number
-) => {
+const clampToReach = (text: TextObject, effect: ReachValue, value: number, max: number) => {
   if (value <= max) return value;
   if (IS_DEBUG_ENV) {
     const bit = TEXT_EFFECT_BITS[effect];
@@ -126,12 +148,12 @@ const clampToReach = (
     if (!(warned & bit)) {
       warnedReach.set(text, warned | bit);
       const { font } = text;
-      // The pxRange that reaches it: an outline's is twice its width, a softness's its own, in
-      // atlas pixels, over the share used
-      const needed = Math.ceil(((effect === 'outline' ? 2 : 1) * value * font.size) / REACH_SHARE);
-      const what = effect === 'outline' ? "its outline's width" : 'its softness';
+      // The pxRange that reaches it: an outline's or a glow's is twice its width, a softness's
+      // its own, in atlas pixels, over the share used
+      const isOutward = effect === 'outline' || effect === 'glow';
+      const needed = Math.ceil(((isOutward ? 2 : 1) * value * font.size) / REACH_SHARE);
       lwarn(
-        `[Text] Text "${text.id}": ${what} ${value} em is past what the font "${font.id}" reaches (${round(max)} em: pxRange ${font.pxRange} at size ${font.size}); clamped. A font encoded with pxRange ${needed} or more reaches it.`
+        `[Text] Text "${text.id}": ${REACH_WORDS[effect]} ${value} em is past what the font "${font.id}" reaches (${round(max)} em: pxRange ${font.pxRange} at size ${font.size}); clamped. A font encoded with pxRange ${needed} or more reaches it.`
       );
     }
   }
@@ -179,6 +201,21 @@ export const packTextEffects = (text: TextObject, layout: TextEffectLayout, out:
     const height = max.y - min.y;
     out[offsets.gradientMinY as number] = min.y;
     out[offsets.gradientInvHeight as number] = height > 0 ? 1 / height : 0;
+  }
+  if (bits & TEXT_EFFECT_BITS.glow) {
+    writeColor(out, offsets.glowColor, state.glowColor);
+    out[offsets.glowRadius as number] =
+      clampToReach(text, 'glow', state.glowRadius, reach) * fieldPerEm;
+    out[offsets.glowIntensity as number] = state.glowIntensity;
+  }
+  if (bits & TEXT_EFFECT_BITS.shadow) {
+    writeColor(out, offsets.shadowColor, state.shadowColor);
+    out[offsets.shadowOpacity as number] = state.shadowOpacity;
+    // The glyph planes' unit (em × size), as the layout's rects
+    out[offsets.shadowOffsetX as number] = state.shadowOffsetX * text.size;
+    out[offsets.shadowOffsetY as number] = state.shadowOffsetY * text.size;
+    out[offsets.shadowSoftness as number] =
+      clampToReach(text, 'shadow', state.shadowSoftness, 2 * reach) * fieldPerEm;
   }
 };
 

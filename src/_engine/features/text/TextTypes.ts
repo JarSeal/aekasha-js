@@ -66,13 +66,13 @@ export const TEXT_BLENDS = ['AUTO', 'ALPHA_TO_COVERAGE', 'BLEND'] as const;
 export type TextBlend = (typeof TEXT_BLENDS)[number];
 
 /**
- * The effects a text can draw with, in their draw order's names: `outline`, `softness`, `pulse`,
- * `gradient`. Each one a text uses is a part of its batch's graph; one no text uses costs nothing.
+ * The effects a text can draw with: `outline`, `softness`, `pulse`, `gradient`, `glow`, `shadow`.
+ * Each one a text uses is a part of its batch's graph; one no text uses costs nothing.
  */
-export const TEXT_EFFECTS = ['outline', 'softness', 'pulse', 'gradient'] as const;
+export const TEXT_EFFECTS = ['outline', 'softness', 'pulse', 'gradient', 'glow', 'shadow'] as const;
 /**
- * The effects a text can draw with: `outline`, `softness`, `pulse`, `gradient`. Each one a text
- * uses is a part of its batch's graph; one no text uses costs nothing.
+ * The effects a text can draw with: `outline`, `softness`, `pulse`, `gradient`, `glow`, `shadow`.
+ * Each one a text uses is a part of its batch's graph; one no text uses costs nothing.
  */
 export type TextEffectName = (typeof TEXT_EFFECTS)[number];
 
@@ -115,6 +115,40 @@ export type TextGradient = {
 };
 
 /**
+ * A light around the glyphs, fading from their edge outwards to `radius` (under the outline and
+ * the fill).
+ *
+ * Its radius can't pass the font atlas's reach (see `TextOutline`): a font meant for wide glows is
+ * encoded with a larger `pxRange` (the toolkit's `plexSansDisplay` has 16: 0.15 em).
+ */
+export type TextGlow = {
+  /** In em, outwards from the glyphs' edge. Default 0.05. */
+  radius?: number;
+  /** Default `'#ffffff'`. */
+  color?: THREE.ColorRepresentation;
+  /** Its strength, 0 or above: up to 1 its opacity at the edge, past 1 a light brighter than its
+   * colour (for bloom). Default 1. */
+  intensity?: number;
+};
+
+/**
+ * The glyphs' shape again behind them (the outline's included), offset and softened: a drop
+ * shadow in the text's plane, turning with it.
+ */
+export type TextShadow = {
+  /** In em, in the text's plane (y up). Not bounded by the atlas's reach. Default
+   * `{ x: 0.04, y: -0.04 }`. */
+  offset?: { x: number; y: number };
+  /** Its edge's blur in em, as the effect `softness`: at most twice the atlas's reach (see
+   * `TextOutline`). Default 0: sharp. */
+  softness?: number;
+  /** Default `'#000000'`. */
+  color?: THREE.ColorRepresentation;
+  /** 0..1. Default 0.5. */
+  opacity?: number;
+};
+
+/**
  * A text's effects. Each one given is built into its batch's graph; its values are the text's
  * own, so texts with the same effects (whatever their values) share a draw. A value of 0 (an
  * outline's width, a softness) keeps the effect's part, so animating it to 0 keeps the text in
@@ -130,6 +164,10 @@ export type TextEffects = {
   pulse?: TextPulse;
   /** The fill from top to bottom. */
   gradient?: TextGradient;
+  /** A light around the glyphs. */
+  glow?: TextGlow;
+  /** A drop shadow. */
+  shadow?: TextShadow;
 };
 
 /**
@@ -195,7 +233,7 @@ export type TextProps = TextLocalTransform & {
   renderOrder?: number;
   /** How its edge blends. Default `'AUTO'` (`BLEND`). */
   blend?: TextBlend;
-  /** Outline, softness, pulse, gradient. Default none. */
+  /** Outline, softness, pulse, gradient, glow, shadow. Default none. */
   effects?: TextEffects;
   /** Default true. */
   visible?: boolean;

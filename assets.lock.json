@@ -1449,6 +1449,30 @@
         "out": 288952
       }
     },
+    "8e2243183cf7ecc1d8ffa6eb36081591ddba96163dd340e347983ee0f07a1966": {
+      "source": "src/toolkit/fonts/plexSansDisplay/IBMPlexSans-Bold.woff",
+      "url": "/aek-assets/toolkit/fonts/plexSansDisplay/plexSansDisplay.layout.2f87e1a8.json",
+      "bytes": 19980,
+      "extraOutputs": [
+        {
+          "url": "/aek-assets/toolkit/fonts/plexSansDisplay/plexSansDisplay.atlas.4c75617e.ktx2",
+          "bytes": 335762
+        }
+      ],
+      "font": {
+        "type": "MTSDF",
+        "glyphs": 107,
+        "missing": 0,
+        "kerningPairs": 1826,
+        "overlaps": 0,
+        "atlas": {
+          "width": 512,
+          "height": 512,
+          "channels": 4
+        }
+      },
+      "ktxVersion": "4.4.2"
+    },
     "8fe7e3418eb01ed5f6f40ed093a77cf7a902f686d43981be9ccb7c61dd643e23": {
       "source": "src/toolkit/models/nature/namaqualandBoulder02/namaqualandBoulder02.glb",
       "url": "/aek-assets/toolkit/models/nature/namaqualandBoulder02/namaqualandBoulder02.ad91c8fa.glb",

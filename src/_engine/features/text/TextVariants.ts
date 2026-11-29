@@ -15,7 +15,8 @@ export const TEXT_VARIANT_BLEND = 1 << 3;
 const EFFECT_SHIFT = 4;
 
 /**
- * Each effect's variant bit, in `TEXT_EFFECTS`' order (the draw order and the row layout's).
+ * Each effect's variant bit, in `TEXT_EFFECTS`' order (the row layout's; the graph draws the
+ * shadow, the glow, the outline, then the fill).
  * @internal
  */
 export const TEXT_EFFECT_BITS: Readonly<Record<TextEffectName, number>> = {
@@ -23,6 +24,8 @@ export const TEXT_EFFECT_BITS: Readonly<Record<TextEffectName, number>> = {
   softness: 1 << (EFFECT_SHIFT + 1),
   pulse: 1 << (EFFECT_SHIFT + 2),
   gradient: 1 << (EFFECT_SHIFT + 3),
+  glow: 1 << (EFFECT_SHIFT + 4),
+  shadow: 1 << (EFFECT_SHIFT + 5),
 };
 const EFFECT_NAMES = Object.keys(TEXT_EFFECT_BITS) as TextEffectName[];
 /**

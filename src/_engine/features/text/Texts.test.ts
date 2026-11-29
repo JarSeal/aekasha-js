@@ -288,6 +288,48 @@ describe('texts', () => {
     expect(text.effects.softness).toBeUndefined();
   });
 
+  test('a glow and a shadow: their defaults, merges, invalid values, and off', () => {
+    const offset = { x: 0.1, y: -0.02 };
+    const text = createText({ font: 'sans', effects: { glow: {}, shadow: { offset } } });
+    const state = text.effectState;
+    expect(state.bits).toBe(TEXT_EFFECT_BITS.glow | TEXT_EFFECT_BITS.shadow);
+    expect([state.glowRadius, state.glowIntensity, state.glowColor.getHex()]).toEqual([
+      0.05, 1, 0xffffff,
+    ]);
+    expect([state.shadowOffsetX, state.shadowOffsetY, state.shadowSoftness]).toEqual([
+      0.1, -0.02, 0,
+    ]);
+    expect([state.shadowOpacity, state.shadowColor.getHex()]).toEqual([0.5, 0]);
+    // The caller's offset isn't kept
+    expect(text.effects.shadow?.offset).toEqual(offset);
+    expect(text.effects.shadow?.offset).not.toBe(offset);
+    drain();
+
+    text.setEffect('glow', { intensity: 2.5, color: '#ff8800' });
+    expectQueued(text, TEXT_DIRTY_ROW);
+    expect(text.effects.glow).toEqual({ intensity: 2.5, color: '#ff8800' });
+    expect(state.glowRadius).toBe(0.05);
+    drain();
+
+    // Invalid: a negative radius, a NaN offset, an opacity past 1 (clamped)
+    text.setEffect('glow', { radius: -1 });
+    text.setEffect('shadow', { offset: { x: Number.NaN, y: 0 }, opacity: 3 });
+    expect(m.lwarn).toHaveBeenCalledTimes(2);
+    expect(m.lwarn.mock.calls[1][0]).toMatch(/shadow\.offset \{"x":null,"y":0\}/);
+    expect(text.effects.glow?.radius).toBe(0.05);
+    expect(text.effects.shadow).toEqual({ offset, opacity: 1 });
+    expect([state.shadowOffsetX, state.shadowOpacity]).toEqual([0.1, 1]);
+    drain();
+
+    // Off and on again: the defaults
+    text.setEffect('shadow', null);
+    expectQueued(text, TEXT_DIRTY_BATCH | TEXT_DIRTY_ROW);
+    text.setEffect('shadow', { softness: 0.02 });
+    expect([state.shadowOffsetX, state.shadowOffsetY, state.shadowOpacity]).toEqual([
+      0.04, -0.04, 0.5,
+    ]);
+  });
+
   test('setFont throws for a font not loaded and keeps the font', () => {
     const text = createText({ font: 'sans' });
     expect(() => text.setFont('serif')).toThrow(/"serif"/);

@@ -8,9 +8,11 @@ import { lwarn } from '../../utils/Logger';
 import type {
   TextEffectName,
   TextEffects,
+  TextGlow,
   TextGradient,
   TextOutline,
   TextPulse,
+  TextShadow,
 } from './TextTypes';
 import { TEXT_EFFECT_BITS } from './TextVariants';
 
@@ -29,6 +31,13 @@ const PULSE_PERIOD = 1;
 const PULSE_MIX = 0.5;
 const GRADIENT_TOP = 0xffffff;
 const GRADIENT_BOTTOM = 0x000000;
+const GLOW_RADIUS = 0.05;
+const GLOW_COLOR = 0xffffff;
+const GLOW_INTENSITY = 1;
+const SHADOW_OFFSET_X = 0.04;
+const SHADOW_OFFSET_Y = -0.04;
+const SHADOW_COLOR = 0x000000;
+const SHADOW_OPACITY = 0.5;
 
 const isFiniteAtLeast = (value: number, min: number) => Number.isFinite(value) && value >= min;
 
@@ -60,6 +69,22 @@ export class TextEffectState {
   readonly gradientTop = new THREE.Color(GRADIENT_TOP);
   /** Linear. */
   readonly gradientBottom = new THREE.Color(GRADIENT_BOTTOM);
+  /** In em. */
+  glowRadius = GLOW_RADIUS;
+  /** Linear. */
+  readonly glowColor = new THREE.Color(GLOW_COLOR);
+  /** 0 or above. */
+  glowIntensity = GLOW_INTENSITY;
+  /** In em, the text's plane's x (right). */
+  shadowOffsetX = SHADOW_OFFSET_X;
+  /** In em, the text's plane's y (up). */
+  shadowOffsetY = SHADOW_OFFSET_Y;
+  /** In em. */
+  shadowSoftness = 0;
+  /** Linear. */
+  readonly shadowColor = new THREE.Color(SHADOW_COLOR);
+  /** 0..1. */
+  shadowOpacity = SHADOW_OPACITY;
 
   /** No effect on, every value its default. */
   constructor() {
@@ -111,6 +136,8 @@ export class TextEffectState {
     // An invalid number is put back to the value kept, so `options` reads what's drawn
     if (name === 'outline') this.applyOutline(values, options[name], textId);
     else if (name === 'pulse') this.applyPulse(values, options[name], textId);
+    else if (name === 'glow') this.applyGlow(values, options[name], textId);
+    else if (name === 'shadow') this.applyShadow(values, options[name], textId);
     else this.applyGradient(values);
     return isOn ? 'VALUE' : 'SET';
   }
@@ -160,6 +187,58 @@ export class TextEffectState {
     if (gradient.bottom !== undefined) this.gradientBottom.set(gradient.bottom);
   }
 
+  private applyGlow(glow: TextGlow, kept: TextGlow, textId: string) {
+    if (glow.radius !== undefined) {
+      if (isFiniteAtLeast(glow.radius, 0)) {
+        this.glowRadius = glow.radius;
+      } else {
+        warnValue(textId, 'glow.radius', glow.radius, 'a number of em, 0 or above');
+        kept.radius = this.glowRadius;
+      }
+    }
+    if (glow.intensity !== undefined) {
+      if (isFiniteAtLeast(glow.intensity, 0)) {
+        this.glowIntensity = glow.intensity;
+      } else {
+        warnValue(textId, 'glow.intensity', glow.intensity, 'a number, 0 or above');
+        kept.intensity = this.glowIntensity;
+      }
+    }
+    if (glow.color !== undefined) this.glowColor.set(glow.color);
+  }
+
+  private applyShadow(shadow: TextShadow, kept: TextShadow, textId: string) {
+    const { offset } = shadow;
+    if (offset !== undefined) {
+      if (offset && Number.isFinite(offset.x) && Number.isFinite(offset.y)) {
+        this.shadowOffsetX = offset.x;
+        this.shadowOffsetY = offset.y;
+        // A copy: the caller's object is never kept
+        kept.offset = { x: offset.x, y: offset.y };
+      } else {
+        warnValue(textId, 'shadow.offset', offset, '{ x, y } in em');
+        kept.offset = { x: this.shadowOffsetX, y: this.shadowOffsetY };
+      }
+    }
+    if (shadow.softness !== undefined) {
+      if (isFiniteAtLeast(shadow.softness, 0)) {
+        this.shadowSoftness = shadow.softness;
+      } else {
+        warnValue(textId, 'shadow.softness', shadow.softness, 'a number of em, 0 or above');
+        kept.softness = this.shadowSoftness;
+      }
+    }
+    if (shadow.opacity !== undefined) {
+      if (Number.isFinite(shadow.opacity)) {
+        this.shadowOpacity = Math.min(1, Math.max(0, shadow.opacity));
+      } else {
+        warnValue(textId, 'shadow.opacity', shadow.opacity, '0..1');
+      }
+      kept.opacity = this.shadowOpacity;
+    }
+    if (shadow.color !== undefined) this.shadowColor.set(shadow.color);
+  }
+
   /** An effect turned off goes back to its defaults: turned on again, it merges into them */
   private reset(name: TextEffectName) {
     switch (name) {
@@ -179,10 +258,23 @@ export class TextEffectState {
       case 'gradient':
         this.gradientTop.set(GRADIENT_TOP);
         this.gradientBottom.set(GRADIENT_BOTTOM);
+        return;
+      case 'glow':
+        this.glowRadius = GLOW_RADIUS;
+        this.glowColor.set(GLOW_COLOR);
+        this.glowIntensity = GLOW_INTENSITY;
+        return;
+      case 'shadow':
+        this.shadowOffsetX = SHADOW_OFFSET_X;
+        this.shadowOffsetY = SHADOW_OFFSET_Y;
+        this.shadowSoftness = 0;
+        this.shadowColor.set(SHADOW_COLOR);
+        this.shadowOpacity = SHADOW_OPACITY;
     }
   }
 }
 
-const warnValue = (textId: string, key: string, value: number, expected: string) => {
-  lwarn(`[Text] Text "${textId}": effect value ${key} ${value} isn't ${expected}. Kept the last.`);
+const warnValue = (textId: string, key: string, value: unknown, expected: string) => {
+  const shown = typeof value === 'object' && value !== null ? JSON.stringify(value) : String(value);
+  lwarn(`[Text] Text "${textId}": effect value ${key} ${shown} isn't ${expected}. Kept the last.`);
 };

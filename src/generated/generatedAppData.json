@@ -54447,6 +54447,22 @@
         "in": 2097152,
         "out": 2097152
       }
+    },
+    "plexSansDisplay": {
+      "id": "plexSansDisplay",
+      "type": "MTSDF",
+      "name": "IBM Plex Sans Bold",
+      "__sourcePath": "src/toolkit/fonts/plexSansDisplay/plexSansDisplay.font.json",
+      "__url": "/aek-assets/toolkit/fonts/plexSansDisplay/plexSansDisplay.layout.2f87e1a8.json",
+      "__atlasUrl": "/aek-assets/toolkit/fonts/plexSansDisplay/plexSansDisplay.atlas.4c75617e.ktx2",
+      "__bytes": {
+        "in": 85236,
+        "out": 355742
+      },
+      "__vramBytes": {
+        "in": 1048576,
+        "out": 1048576
+      }
     }
   }
 }

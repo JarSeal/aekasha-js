@@ -28,12 +28,14 @@ export type {
   TextEffectName,
   TextEffects,
   TextEntityProps,
+  TextGlow,
   TextGradient,
   TextLocalTransform,
   TextOrientation,
   TextOutline,
   TextProps,
   TextPulse,
+  TextShadow,
   TextSizing,
 } from './TextTypes';
 export { text } from './TextFeature';

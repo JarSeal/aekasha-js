@@ -90,7 +90,7 @@ The showcase's Attached station gives a cart a nameplate:
 
 - **`attach({ to: 'ENTITY', entityId })`** makes the text follow the entity's object every frame;
   the text's own transform is then relative to it, so `setLocalTransform` lifts it above. `to:
-  'OBJECT3D'` follows any Object3D (a camera, a bone). Attaching is placement only.
+'OBJECT3D'` follows any Object3D (a camera, a bone). Attaching is placement only.
 - **[`bindTextToEntity`](api:bindTextToEntity)** ties the text's life to the entity: deleting the
   entity disposes the text, disposing the text removes the entity's `TEXT` component. Use both for
   a label that follows its entity and goes with it. An attached text whose entity is deleted
@@ -316,16 +316,17 @@ if (font) {
 
 ## The toolkit's fonts
 
-Three faces of IBM Plex (SIL Open Font License 1.1), each in `src/toolkit/fonts/<id>/` with its
+Four fonts of IBM Plex (SIL Open Font License 1.1), each in `src/toolkit/fonts/<id>/` with its
 `LICENSE.txt` and the licence's text, `OFL.txt`:
 
-| Font            | Face                  | Characters                                         | Atlas      |
-| --------------- | --------------------- | -------------------------------------------------- | ---------- |
-| `plexSans`      | IBM Plex Sans Medium  | `ASCII`, `LATIN_1` and `€–—…“”‘’•°`: 200 glyphs    | 1024 × 512 |
-| `plexMono`      | IBM Plex Mono Regular | `ASCII`: 95 glyphs                                 | 512²       |
-| `digitsDisplay` | IBM Plex Sans Bold    | `DIGITS`: 18 glyphs, for damage numbers and timers | 256²       |
+| Font              | Face                             | Characters                                                        | Atlas      |
+| ----------------- | -------------------------------- | ----------------------------------------------------------------- | ---------- |
+| `plexSans`        | IBM Plex Sans Medium             | `ASCII`, `LATIN_1` and `€–—…“”‘’•°`: 200 glyphs                   | 1024 × 512 |
+| `plexMono`        | IBM Plex Mono Regular            | `ASCII`: 95 glyphs                                                | 512²       |
+| `digitsDisplay`   | IBM Plex Sans Bold               | `DIGITS`: 18 glyphs, for damage numbers and timers                | 256²       |
+| `plexSansDisplay` | IBM Plex Sans Bold, `pxRange` 16 | `ASCII`, `Ææ` and `€–—…“”‘’•°`: 107 glyphs, for titles with glows | 512²       |
 
-They're `MTSDF` at 48 px. A scene names one by id like its own.
+They're `MTSDF` at 48 px, `plexSansDisplay` with twice the others' distance range: an effect reaching out from the glyphs' edge (an outline, a glow) goes 0.15 em with it, 0.075 with the others. A scene names one by id like its own.
 
 ## Licences
 
