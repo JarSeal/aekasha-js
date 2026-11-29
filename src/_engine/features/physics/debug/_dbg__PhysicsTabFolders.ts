@@ -41,11 +41,13 @@ import {
   disarmPhysicsDeterminismProbe,
   getPhysicsDeterminismProbeSteps,
 } from './_dbg__PhysicsDeterminism';
+import { isBodyNamesShown, setBodyNamesShown } from './_dbg__PhysicsBodyNames';
 import {
   PHYSICS_WIREFRAME_LS_KEY,
   WIREFRAME_STATE_LABELS,
   persistWireframeState,
   refreshPhysicsTab,
+  setBodyNamesShownSaved,
 } from './_dbg__PhysicsDebugState';
 
 /** The objects the global wireframe fields bind, mirroring the draw module's values */
@@ -332,12 +334,30 @@ const refreshBodiesReadout = () => {
 // p352
 /** Transform-buffer slots and refused creates (FIXED bodies take no slot, a full buffer
  * refuses a create), and how many dynamic bodies sleep (with the step stats on). */
+// p394 D4
+/** The bodies' names toggle's value: the overlay's, read again on every build. */
+const bodyNamesProxy = { shown: false };
+
+const getBodyNamesItem = (): DebuggerPaneItem<PhysicsState> => {
+  bodyNamesProxy.shown = isBodyNamesShown();
+  return {
+    key: 'shown',
+    target: bodyNamesProxy,
+    label: 'Names and states (debug text)',
+    onChange: (value) => {
+      setBodyNamesShown(Boolean(value));
+      setBodyNamesShownSaved(isBodyNamesShown());
+    },
+  };
+};
+
 export const getBodiesFolder = (): DebuggerPaneItem<PhysicsState> => ({
   type: 'folder',
   id: 'bodies',
   title: 'Bodies (live)',
   expanded: false,
   content: [
+    getBodyNamesItem(),
     { key: 'slots', target: bodiesReadout, label: 'Slots used / max bodies', readonly: true },
     {
       key: 'refused',

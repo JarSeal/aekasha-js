@@ -210,6 +210,36 @@ describe('TextBatch', () => {
     expect(planeXs(batch).slice(0, 4)).toEqual([20, 21, 0, 0]);
   });
 
+  test('an immediate batch (the debug text’s): glyphs appended with their row, within a limit, reset', () => {
+    const batch = newBatch();
+    expect(batch.appendGlyphs(3, layoutOf(2, 10), 8)).toBe(2);
+    expect(batch.appendGlyphs(5, layoutOf(3, 20), 8)).toBe(3);
+    expect([batch.glyphEnd, batch.textCount]).toEqual([5, 0]);
+    expect(rowsOf(batch)).toEqual([3, 3, 5, 5, 5]);
+    expect(planeXs(batch).slice(0, 5)).toEqual([10, 11, 20, 21, 22]);
+    // A layout that doesn't fit whole is dropped whole; an empty one writes nothing
+    expect(batch.appendGlyphs(7, layoutOf(4, 30), 8)).toBe(0);
+    expect(batch.appendGlyphs(7, layoutOf(0), 8)).toBe(0);
+    expect(batch.glyphEnd).toBe(5);
+    batch.flush();
+    expect([batch.mesh.geometry.instanceCount, batch.mesh.visible]).toEqual([5, true]);
+    // The next frame's: from the start again
+    batch.resetGlyphs();
+    expect(batch.appendGlyphs(9, layoutOf(1, 40), 8)).toBe(1);
+    batch.flush();
+    expect(batch.mesh.geometry.instanceCount).toBe(1);
+    expect([rowsOf(batch)[0], planeXs(batch)[0]]).toEqual([9, 40]);
+    // Past the buffers' room: grown, the glyphs kept
+    batch.resetGlyphs();
+    batch.appendGlyphs(1, layoutOf(40, 0), 200);
+    batch.appendGlyphs(2, layoutOf(40, 100), 200);
+    expect(batch.glyphCapacity).toBe(128);
+    expect(planeXs(batch).slice(38, 42)).toEqual([38, 39, 100, 101]);
+    batch.resetGlyphs();
+    batch.flush();
+    expect(batch.mesh.visible).toBe(false);
+  });
+
   test('an empty text has no range; it gets one with its first glyphs', () => {
     const batch = newBatch();
     const empty = add(batch, 'a', 0, 0);

@@ -331,6 +331,40 @@ export class TextBatch {
     this.markDirty(start, start + capacity);
   }
 
+  /**
+   * Empties an immediate batch (the debug text's, `_dbg__DebugText.ts`): its glyphs are written
+   * again from the start by `appendGlyphs`. Not for a batch of texts or slots: their ranges go.
+   */
+  resetGlyphs() {
+    this.list.length = 0;
+    this.holes = 0;
+    this.glyphEnd = 0;
+  }
+
+  /**
+   * Appends a layout's glyphs after the batch's last, each reading `row`, when they all fit within
+   * `limit` instances (an immediate batch's: no range, no slot; `resetGlyphs` empties it).
+   * @returns the glyphs written: all of them, or 0 when they don't fit
+   */
+  appendGlyphs(row: number, layout: TextLayoutBuffer, limit: number) {
+    const count = layout.glyphCount;
+    const start = this.glyphEnd;
+    if (count === 0 || start + count > limit) return 0;
+    this.reserveGlyphs(start + count);
+    const offset = start * TEXT_RECT_FLOATS;
+    const floats = count * TEXT_RECT_FLOATS;
+    const { planes, tiles } = this;
+    const { planeRects, atlasRects } = layout;
+    for (let i = 0; i < floats; i++) {
+      planes[offset + i] = planeRects[i];
+      tiles[offset + i] = atlasRects[i];
+    }
+    this.rows.fill(row, start, start + count);
+    this.glyphEnd = start + count;
+    this.markDirty(start, start + count);
+    return count;
+  }
+
   /** Moves the ranges after the holes down over them (one upload of the moved span), when there
    * are holes. */
   compact() {

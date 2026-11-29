@@ -1,4 +1,4 @@
-Status: in progress | Phases 1-2 implemented
+Status: in progress | Phases 1-3 implemented
 Category: Text, Debugger
 Epic: p390_text-rendering-and-text-decals.md
 Blocks: p399_text-showcase-scene-and-hub.md
@@ -509,10 +509,169 @@ As built (step 4, 2026-11-30; macOS, Chrome, Apple GPU):
 - `yarn test`: 5,309 pass; `tsc` (both), lint clean; `features/text/CLAUDE.md`'s verification
   scene has the station.
 
-### Phase 3: Debug text and its first overlays
+### Phase 3: Debug text and its first overlays — done
 
 D4: `drawDebugText`, the three overlays; their checkboxes; the debug-only proof in
 `yarn verify:baselines`.
+
+Steps (2026-11-30):
+
+1. `drawDebugText` and its batch: the thin `debug/DebugText.ts` (on `aekasha/debug`) and
+   `features/text/debug/_dbg__DebugText.ts`; `TextBatch`'s immediate path (`resetGlyphs`,
+   `appendGlyphs`); `APP_RENDER_SYNC_ORDER.DEBUG_DRAW`. Tests. Seen on WebGPU and WebGL2 (a
+   scratchpad harness).
+2. The three overlays and their checkboxes: Entity names (the ECS tab), the bodies' names and
+   sleep states (the Physics API tab), the spatial cells' counts (the Spatial index tab, per
+   domain). Tests. Seen on both backends.
+3. The proofs: `yarn verify:baselines` (no debug text in a production build), `yarn sbp`;
+   `features/text/CLAUDE.md`'s lines (the Hub and `debug/CLAUDE.md`'s overlays are Phase 4's).
+
+Decisions (2026-11-30, before step 1; approved):
+
+- **The API is on `aekasha/debug`, the code the text feature's:** `drawDebugText(position, text,
+  opts?)` and `DebugTextOptions` in the thin `debug/DebugText.ts` (D4's `debug/`); the
+  implementation, which is text batches and layout, in `features/text/debug/_dbg__DebugText.ts`
+  (the debugger's `_dbg__` modules import features already). The thin function returns at once
+  outside the debug env (`__AEK_DEBUG__`, then `IS_DEBUG_ENV`); its first call starts the debug
+  loader's `import()` and is dropped, as every call until the module is in (immediate mode: the
+  next frame's draw). Without `text()` a no-op with one log line.
+- **An immediate batch:** one `TextBatchTable` and one uncelled `TextBatch` per kind, with 1,024
+  rows allocated once (one per call: its translation and colour; the outline's values written once,
+  the same for every row) and up to 4,096 glyph quads written one after another, each pointing at
+  its call's row (`TextBatch.resetGlyphs()`, `appendGlyphs(row, layout, limit)`, `@internal`: a
+  batch slot is one row with a fixed range, which doesn't fit a varying number of calls). A call is
+  laid out at once (its `size` is the layout's); a call past either limit is dropped whole, warned
+  once. Every frame's rows upload the whole table (three r187, `TextTable.ts`): fine for debug.
+- **When it's drawn (not D4's "cleared at `MAIN`'s start, drawn after `LATE_MAIN`":** `LATE_MAIN`
+  runs after the render, so that would drop `LATE_MAIN`'s calls or draw every text a frame behind
+  what it labels): flushed last in `APP_RENDER_SYNC` (a new `APP_RENDER_SYNC_ORDER.DEBUG_DRAW`, −3,
+  after the light culling), and in `MAIN` while the app loop is paused (as the texts' system).
+  Each call is drawn in the next render, once (a `LATE_MAIN` call in the next frame's); a flush with
+  no call since the last draws nothing. Default world only, as the box overlay.
+- **The overlays draw from frame callbacks** run right before each flush (`onDebugTextFrame`,
+  `@internal`), so they read the frame's final poses and keep drawing while the app loop is paused;
+  an app's own calls from `APP_*` systems stop then (those don't run).
+- **Two kinds:** `onTop` (the default: no depth test, `renderOrder` 1000) and `onTop: false`
+  (depth-tested), each made on first use, `markDebugHelper`ed. `SCREEN`, `BILLBOARD`; options
+  `color` (white), `size` (12 CSS px), `onTop`, `anchor` (`MIDDLE_CENTER`; not in D4's sketch).
+- **The font is `plexMono`:** reused when a scene has loaded it, else loaded `isPersistent`; when
+  its atlas goes (with the scene that loaded it) the batches are made again once it's loaded again.
+  No data with it: one log line, nothing drawn.
+- **The outline** (D4's contrast) is at `plexMono`'s reach (`pxRange` 8: 0.075 em, under a pixel
+  at 12 px): to be judged in the harness; a dark plate per call is the fallback (taken in step 1,
+  see its As built).
+- **The overlays** (each off by default, saved in its tab's state): Entity names (each entity
+  with an Object3D in the default world at its world position, `APP_ID` else `#<id>`, in view and
+  within a radius of the camera, 30 m by default, 512 at most), the bodies' names and sleep states
+  (in the physics debug draw's colours, its classifier), each occupied spatial cell's member count
+  per domain beside its "Show cells".
+
+As built (step 1, 2026-11-30; macOS, Chrome, Apple GPU):
+
+- **The entry** (`debug/DebugText.ts`, on `aekasha/debug`): `drawDebugText(position, text,
+  opts?)` (its `@example`, the timing in its `@remarks`) and `DebugTextOptions` (`color`, `size`,
+  `onTop`, `anchor`). Its first call starts `loadDebugModuleAsync`; a failed load lets the next
+  call try again.
+- **The implementation** (`features/text/debug/_dbg__DebugText.ts`): `_drawDebugText`,
+  `_onDebugTextFrame` (returns its remover; a callback that throws is logged once), `_flushDebugText`,
+  `DebugTextDrawing` (a kind's `TextBatchTable` and `TextBatch`, its 1,024 rows allocated once),
+  `DEBUG_TEXT_FONT_ID`, `DEBUG_TEXT_MAX_CALLS`, `DEBUG_TEXT_MAX_GLYPHS`. The systems
+  (`debugTextSystem` at `DEBUG_DRAW`, `debugTextPausedSystem` in `MAIN`) are registered with the
+  first call or frame callback (`ECSWorld.registerPlugin`), the default world's only. Lines are
+  `LEFT`-aligned. The colour goes through the pools' cache, now `TextPool.ts`' exported
+  `writeTextLinearColor` (`@internal`).
+- **`TextBatch`:** `resetGlyphs()` and `appendGlyphs(row, layout, limit)` (all of a layout or
+  none; the buffers grow as before). **`SystemStages.ts`:** `APP_RENDER_SYNC_ORDER.DEBUG_DRAW`
+  (−3).
+- **A plate on every call (the decisions' fallback, taken):** in the harness the outline alone
+  (0.075 em, about 0.9 px at 12 px) left white 10-12 px text hard to read over the bright sky and the
+  light ground at a device scale of 1. Each call now has a plate, its first quad: black, opacity
+  **0.9** (0.75 read pale blue over the sky, the labels' trap), padding 0.3 × 0.1 em, radius 0.2
+  em, the anchor on the plated box. The plate's radius is in the planes' unit, so the outline and
+  plate values are packed per call (`packTextEffects` with the call's size) rather than once per
+  row. The outline stays (it helps where the plate is pale). A call's glyph count includes its
+  plate.
+- **Seen** (a scratchpad harness on `textShowcase`'s Labels station, `?isDebug=true`: 10, 12 and
+  16 px texts over the ground, the board and the sky, two lines, `BOTTOM_LEFT` and `TOP_LEFT`, on top
+  and depth-tested behind the wall and in front, from a frame callback and from an `APP_LOGIC`
+  system; then F7): WebGPU and WebGL2 alike; the depth-tested text behind the wall hidden, the on
+  top one drawn; paused, the frame callback's texts stay and the system's goes. A `·` drew the
+  fallback glyph with the missing-glyph warning: `plexMono` is ASCII. No other console error or
+  warning.
+- **Tests:** `_dbg__DebugText.test.ts` (new, 8: without `text()`; the font's load, reuse and a
+  failure; a frame's rows, glyphs, plates, anchors and sizes, the next frame, an empty frame, an
+  empty string; the two kinds, the outline and plate values per call; both limits; the frame
+  callbacks; the font's atlas gone; the systems), `DebugText.test.ts` (new, 2: the load and the
+  forwarding; nothing outside the debug env), `TextBatch.test.ts` (1: the immediate path). `yarn
+  test`: 5,320 pass; `tsc` (both), lint and the docs ratchet clean.
+
+As built (step 2, 2026-11-30; macOS, Chrome, Apple GPU):
+
+- **What the overlays share:** `debug/DebugText.ts`' `addDebugTextOverlay(draw)` (`@internal`:
+  loads the debug text and adds `draw` as a frame callback; its remover works before the load),
+  and `debug/_dbg__DebugTextView.ts` (`updateDebugTextView`, the active camera's frustum and
+  position once a frame; `isInDebugTextView(point, radius)`; `toDebugTextColor`, a colour 40 % of
+  the way to white: the wireframes' dark red and blue, and a domain's red, were dim on the dark
+  plate). Each overlay module imports only the thin entry, so a tab's chunk has no text code until
+  its overlay is turned on.
+- **A name is a fixed app id** (`APP_ID.isFixed`), else the Object3D's name, else `#<id>` (not
+  D4's "`APP_ID` or id": every entity gets a generated `APP_ID`, a UUID). A fixed one white, the
+  others grey.
+- **Entity names** (`kernel/ecs/debug/_dbg__EntityNames.ts`; the ECS tab's first pane, "Entity
+  names (default world)" and "Entity names radius (m)", 1-500, default 30): each visible entity
+  with an Object3D, a debug helper's left out (`isDebugHelperObject`), 512 at most, above its
+  point (`BOTTOM_CENTER`). The view test reads the last render's world matrix (no matrix update
+  per entity a frame), the drawn ones this frame's: a new entity is labelled from the frame after
+  its first render. **The ECS tab got its own `lsKey`** (`AEK_debugECS`, `persistKeys` the two;
+  `AEK_ecs` stays the storage modes' list): its clear button now clears the overlay's settings.
+- **The bodies' names and states** (`features/physics/debug/_dbg__PhysicsBodyNames.ts`; the
+  Physics API tab's "Bodies (live)" folder's first row, "Names and states (debug text)", saved as
+  `bodyNamesShown` in `PHYSICS_UI_LS_KEY` and turned on again at the tab's registration, as the
+  world bounds' box): each entity with colliders in the world, its name and its state (`tier:
+  disabled`, `tier: static`, `disabled`, `sleeping`, `kinematic`, `fixed` (colliders without a
+  body too), `awake`; `?` not yet known) in its wireframe colour, lightened, below its point
+  (`TOP_CENTER`: under the Entity names label), within 50 m, 512 at most; its place the Object3D's,
+  else the `TRANSFORM`'s. On `WORKER_THREAD` the state is the debug-state buffer's: **the
+  wireframes' tracking takes extra bodies** (`_dbg__PhysicsDebugDraw.ts`' `_setExtraTrackedBodies`,
+  `_getTrackedBodyFlags`: one tracking set, so neither replaces the other's), sent again only when
+  the bodies change (a count and a hash, no list a frame). Without `lines()` the wireframes'
+  system, which sends the tracking, isn't installed: the states read `?` there.
+- **The cell counts** (`features/spatial/debug/_dbg__SpatialGridCounts.ts`; the Spatial index
+  tab's Visualizer folder, "Show cell counts (debug text)", per domain: `showCounts` in its saved
+  settings, optional so older entries read off): each occupied cell's count **at the centre of its
+  floor** (not its centre: a 20 m cell's floats 10 m up, above a camera standing in it, which the
+  harness showed as no count at all), in the domain's cell colour, lightened, within 150 m, 4,096
+  cells a domain at most; `SpatialGrid.getOccupiedCellCountsInto(out)` (new, debug: the counts at
+  the cells' dense indices, as `getOccupiedCellBoundsInto` writes their bounds, no allocation).
+- **Seen** (a scratchpad harness on `textShowcase`'s Labels station: each overlay turned on
+  through its checkbox with the test bridge, `openDebuggerTab` and `focusDebuggerControl`, on
+  `WORKER_THREAD`; then the drawer closed; then a reload): WebGPU and WebGL2 alike; the entity
+  names above their points and the bodies' states below (the box awake or sleeping by the
+  moment, the platform kinematic, the plinth fixed), the station's cell's count on its floor;
+  after the reload all three back on. No console error or warning.
+- **Tests:** `_dbg__EntityNames.test.ts` (new, 4), `_dbg__PhysicsBodyNames.test.ts` (new, 4: the
+  getters, the tiers, the worker's flags and the tracking, on and off), `_dbg__SpatialGridCounts.test.ts`
+  (new, 2), `_dbg__DebugTextView.test.ts` (new, 1: the colour), `SpatialGrid.test.ts` (1: the
+  counts). `yarn test`: 5,332 pass; `tsc` (both), lint and the docs ratchet clean.
+- **Step 3 also updates** the nested `CLAUDE.md` lines of the three tabs (`kernel/ecs/`,
+  `features/physics/`, `features/spatial/`) beside `features/text/CLAUDE.md`'s.
+
+As built (step 3, 2026-11-30):
+
+- **`yarn verify:baselines`:** "production build: debug code — none", and none in the `banner`
+  and `uiKit` embeds: the proof D4 asks for (nothing of `drawDebugText`'s chunk, the overlays or
+  their strings in `dist/`, checked by name too). It exits 1 on 243 changes against `main`'s
+  recorded baselines: the branch's text work (the `aekasha/text` entry, its chunks, the API and
+  docs figures), of which Phase 3's are `aekasha/debug`'s two exports (`drawDebugText`,
+  `DebugTextOptions`); recorded with `--update` when the branch's text work is reviewed, with
+  the scene runner's baselines (Phase 1 step 4's note).
+- **`yarn sbp`:** every budget within (52); the text group's first download 2.8 KiB of its 4,
+  unchanged by this phase (the debug text is debug-only).
+- **The notes:** `features/text/CLAUDE.md`'s Text debugging has a Debug text item (the API, the
+  batches, the flush, the plate, the overlays and what they share); `kernel/ecs/CLAUDE.md`,
+  `features/physics/CLAUDE.md` and `features/spatial/CLAUDE.md` each a line on their overlay.
+  All bullets in existing sections: no Hub coverage change. `debug/CLAUDE.md`'s overlays and the
+  Hub's Debug text section stay Phase 4's.
 
 ### Phase 4: The Hub and the docs
 

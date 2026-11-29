@@ -35,11 +35,16 @@ export const PHYSICS_UI_LS_KEY = 'AEK_debugPhysicsApiUI';
  * id without one, see getPhysWinKey) */
 export const EDIT_PHYS_ENTITY_WIN_ID = 'physicsApiEntityEditorWindow';
 
-type PhysicsUIState = { entityWireframeFolderExpanded: boolean; worldBoundsBoxShown: boolean };
+type PhysicsUIState = {
+  entityWireframeFolderExpanded: boolean;
+  worldBoundsBoxShown: boolean;
+  bodyNamesShown: boolean;
+};
 
 let physicsUIState: PhysicsUIState = {
   entityWireframeFolderExpanded: false,
   worldBoundsBoxShown: false,
+  bodyNamesShown: false,
 };
 
 /** Reads the edit window's folder state from the UI key (the tab's registration) */
@@ -72,6 +77,17 @@ export const isWorldBoundsBoxShownSaved = () => physicsUIState.worldBoundsBoxSho
 /** Saves whether the world bounds' box is drawn */
 export const setWorldBoundsBoxShownSaved = (shown: boolean) => {
   physicsUIState.worldBoundsBoxShown = shown;
+  savePhysicsUIState();
+};
+
+// p394 D4
+/** Whether the bodies' names were drawn when last saved (the tab turns them on again at its
+ * registration) */
+export const isBodyNamesShownSaved = () => physicsUIState.bodyNamesShown;
+
+/** Saves whether the bodies' names are drawn */
+export const setBodyNamesShownSaved = (shown: boolean) => {
+  physicsUIState.bodyNamesShown = shown;
   savePhysicsUIState();
 };
 

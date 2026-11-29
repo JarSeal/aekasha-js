@@ -326,6 +326,31 @@ const trackedColliderSlots = new Map<number, number>();
 /** Set on every add/remove; flushed at most once per frame so bulk toggling costs one
  * protocol message rather than one per entity. */
 let trackingDirty = false;
+// p394 D4
+/** WORKER_THREAD: the bodies another debug tool reads the state of (the bodies' names overlay),
+ * tracked beside the wireframes' in the one set the worker mirrors. */
+let extraTrackedBodyIds: readonly number[] = [];
+
+/**
+ * Sets the bodies another debug tool reads the state of (`_getTrackedBodyFlags`), tracked beside
+ * the wireframes' (WORKER_THREAD: one tracking message at the next frame; MAIN_THREAD: nothing).
+ * @internal
+ */
+export const _setExtraTrackedBodies = (bodyIds: readonly number[]) => {
+  extraTrackedBodyIds = bodyIds;
+  trackingDirty = true;
+};
+
+/**
+ * A tracked body's `DebugBodyFlag`s as the worker last wrote them, 0 when it isn't tracked (yet)
+ * or there's no buffer: WORKER_THREAD only (MAIN_THREAD reads the body's `*Sync` getters).
+ * @internal
+ */
+export const _getTrackedBodyFlags = (bodyId: number) => {
+  const slot = trackedBodySlots.get(bodyId);
+  const buffer = getPhysicsDebugStateBuffer();
+  return slot === undefined || !buffer ? 0 : buffer.getBodyFlags(slot);
+};
 
 const isWorkerMode = () => getPhysicsState().workerTarget === 'WORKER_THREAD';
 
@@ -932,6 +957,11 @@ const flushTracking = () => {
       trackedColliderSlots.set(cw.collider.id, colliderIds.length);
       colliderIds.push(cw.collider.id);
     }
+  }
+  for (const bodyId of extraTrackedBodyIds) {
+    if (trackedBodySlots.has(bodyId)) continue;
+    trackedBodySlots.set(bodyId, rigidBodyIds.length);
+    rigidBodyIds.push(bodyId);
   }
 
   setPhysicsDebugStateTracking(rigidBodyIds, colliderIds).catch((err) =>

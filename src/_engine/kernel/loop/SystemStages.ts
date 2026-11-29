@@ -41,7 +41,8 @@ export enum ECSSystemStage {
   LATE_MAIN = 'LATE_MAIN',
 }
 
-// MERGE_BATCH_SYNC: p375 (a batched member's level swap: p375 Phase 2); TEXT_SYNC: p392
+// MERGE_BATCH_SYNC: p375 (a batched member's level swap: p375 Phase 2); TEXT_SYNC: p392;
+// DEBUG_DRAW: p394 D4
 /**
  * `addSystem` order values for `ECSSystemStage.APP_RENDER_SYNC` (higher runs earlier, equal
  * values run in registration order).
@@ -66,6 +67,8 @@ export enum ECSSystemStage {
  *   SunShadowFit): after the camera rigs, before frustum culling.
  * - FRUSTUM_CULLING / LIGHT_CULLING: objectFrustumCullingSystem, then lightObjectCullingSystem
  *   (which depends on this frame's frustum-culling result).
+ * - DEBUG_DRAW: the debug text's flush (`drawDebugText`, debug env only), which draws the frame's
+ *   calls: last, so a call from any system of the stage before it draws in this frame's render.
  * - LOD_SELECTION: lodSelectionSystem, lodApplySystem and lodFadeSystem
  *   (features/lod/LodSystem.ts), between the two: after frustum culling, so they skip entities culled this frame and see the final camera.
  */
@@ -79,4 +82,5 @@ export const APP_RENDER_SYNC_ORDER = {
   FRUSTUM_CULLING: -1,
   LOD_SELECTION: -1.5,
   LIGHT_CULLING: -2,
+  DEBUG_DRAW: -3,
 } as const;

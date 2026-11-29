@@ -284,9 +284,16 @@ const COLOR_CACHE_SIZE = 64;
 const colorCache = new Map<string, Float32Array>();
 const scratchColor = new THREE.Color();
 
-/** A colour's linear r, g, b into `out` at `o`, allocating nothing for a number or a Color (a
- * CSS string the first time it's seen) */
-const writeColor = (color: THREE.ColorRepresentation, out: Float32Array, o: number) => {
+/**
+ * A colour's linear r, g, b into `out` at `o`, allocating nothing for a number or a Color (a CSS
+ * string the first time it's seen: kept, 64 of them). The pools' and the debug text's.
+ * @internal
+ */
+export const writeTextLinearColor = (
+  color: THREE.ColorRepresentation,
+  out: Float32Array,
+  o: number
+) => {
   if (typeof color === 'string') {
     const cached = colorCache.get(color);
     if (cached) {
@@ -450,7 +457,7 @@ export class TextPool {
     }
     // The defaults: built in, then the props' checked over them
     const d = this.defaults;
-    writeColor(0xffffff, d, 0);
+    writeTextLinearColor(0xffffff, d, 0);
     d[3] = 1;
     d[4] = DEFAULT_LIFETIME_MS / 1000;
     d[5] = NaN;
@@ -627,7 +634,7 @@ export class TextPool {
     motions = colors,
     m = c + 4
   ) {
-    if (options.color !== undefined) writeColor(options.color, colors, c);
+    if (options.color !== undefined) writeTextLinearColor(options.color, colors, c);
     const { opacity, lifetime, fadeOut, rise, drift, scale } = options;
     if (opacity !== undefined) {
       if (Number.isFinite(opacity)) colors[c + 3] = Math.min(1, Math.max(0, opacity));

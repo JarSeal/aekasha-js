@@ -28,6 +28,7 @@ import {
   spatialGridTabState,
   type SpatialGridTabState,
 } from './_dbg__SpatialGridSettings';
+import { syncSpatialCellCounts } from './_dbg__SpatialGridCounts';
 import { syncSpatialGridOverlays } from './_dbg__SpatialGridOverlays';
 
 type Item = DebuggerPaneItem<SpatialGridTabState>;
@@ -105,6 +106,7 @@ export type SelectedDomainReadout = {
   cellsColor: number;
   showOversized: boolean;
   oversizedColor: number;
+  showCounts: boolean;
   oracle: boolean;
 };
 
@@ -119,6 +121,7 @@ export const createSelectedDomainReadout = (): SelectedDomainReadout => ({
   cellsColor: 0,
   showOversized: false,
   oversizedColor: 0,
+  showCounts: false,
   oracle: false,
 });
 
@@ -141,6 +144,7 @@ export const syncSelectedDomain = (
   selected.cellsColor = settings.cellsColor;
   selected.showOversized = settings.showOversized;
   selected.oversizedColor = settings.oversizedColor;
+  selected.showCounts = settings.showCounts === true;
   selected.oracle = isSpatialGridOracleEnabled(world, id);
 };
 
@@ -232,13 +236,20 @@ export const getDomainItems = (
 /** Writes one overlay setting of the shown domain from the bound readout, saved at a gesture's
  * end. */
 const setOverlaySetting =
-  (view: SpatialDomainView, key: 'showCells' | 'cellsColor' | 'showOversized' | 'oversizedColor') =>
+  (
+    view: SpatialDomainView,
+    key: 'showCells' | 'cellsColor' | 'showOversized' | 'oversizedColor' | 'showCounts'
+  ) =>
   (value: unknown, e: { last: boolean }) => {
     const id = view.getShown();
     const settings = editDomainSettings(id);
-    if (key === 'showCells' || key === 'showOversized') settings[key] = Boolean(value);
-    else settings[key] = Number(value);
+    if (key === 'showCells' || key === 'showOversized' || key === 'showCounts') {
+      settings[key] = Boolean(value);
+    } else {
+      settings[key] = Number(value);
+    }
     syncSpatialGridOverlays(id);
+    syncSpatialCellCounts();
     if (e.last) persistDomainSettings();
   };
 
@@ -262,6 +273,12 @@ export const getVisualizerFolder = (
       label: 'Wireframe color',
       kind: 'color',
       onChange: setOverlaySetting(view, 'cellsColor'),
+    },
+    {
+      key: 'showCounts',
+      target: selected,
+      label: 'Show cell counts (debug text)',
+      onChange: setOverlaySetting(view, 'showCounts'),
     },
     {
       key: 'showOversized',
