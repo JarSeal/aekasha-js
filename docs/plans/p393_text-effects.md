@@ -313,6 +313,44 @@ As built (step 1, 2026-11-29):
   two clamps' one warning each), `Texts.test.ts` (1: the defaults, a merge, invalid values, off
   and on again). `yarn test`: 5,256 pass; `tsc` (both) and lint clean.
 
+As built (step 2, 2026-11-29; macOS, Chrome, Apple GPU):
+
+- **`TextEffects.ts`:** `growTextShadowQuad(reads, plane, tile, corner)` (vertex stage: each
+  corner moved out by the offset on the side it points to, 0 on the other, × "is a glyph" so a
+  zero-size quad stays one; the place in the tile `t = corner + grow ÷ extent` carried past 0..1,
+  the shadow's `t − offset ÷ extent`, both to UV as the plain quad's), `clampToTextTile(uv, tile,
+  halfTexel)`, `hasTextLayerEffects` (outline, glow, shadow: the colour is the composite's);
+  `hasTextEdgeEffects` now names glow and shadow too. `applyTextEdgeEffects(variant, reads,
+  fields, screenPxRange, fillRgb)` takes `TextEdgeFields` (`distance`, `trueDistance`,
+  `shadowDistance?`) and composites the layers with one `over` (premultiplied, back to front;
+  the first layer starts the stack, no zero layer), divided back by the coverage: Phase 1's
+  outline is the same maths as before (fill over outline), now one case of it.
+- **`TextMaterial.ts`:** a shadow variant's `local` and `vTextUv` are the grown quad's, plus
+  `vTextShadowUv` and a flat `vTextTile`; `setupEdgeEffects` clamps both samples into the tile and
+  takes the screen range from the unclamped UV (the clamped one is flat in the margin), and
+  assigns the composite's colour for any layer effect.
+- **The culling sphere** (`TextSystem.ts`' `updateSphere`): a shadowed static text's radius adds
+  its offset's length (em × size × scale), refreshed with every row or layout change (a value
+  change included).
+- **Seen** (a scratchpad harness: texts attached to the camera on `textShowcase`'s Effects
+  station over a grey board and the sky, `depthTest: false`): on WebGPU and WebGL2 (the real
+  GPU, `navigator.gpu` hidden) alike: glows at intensity 1 and 2.5, a sharp and a soft shadow,
+  outline + glow + shadow + gradient together, a dark halo over the sky, a `SCREEN` text and a far
+  one with both, a `plexSans` glow of 0.15 em clamped with its one warning; a close-up `Wg` at
+  about 600 px with a 0.25 em offset, a soft shadow and an outline: no cut at a quad's edge,
+  nothing of a neighbouring tile. No console error.
+- **The scene runner** (`--only textShowcase --config quick`, WebGPU): the `effects` view (Phase 1's
+  outline, softness, pulse and gradient) within the tolerance of its step 3 recording (mean
+  0.004, max 1), so the composite's rework changed nothing drawn. The six older views still
+  differ from p392's baselines as step 3 of Phase 1 found (the Scene JSON station's board and the
+  horizon at their right edge), `json` still unrecorded.
+- **SBP** (`yarn sbp`): every budget within; `_engine/features/text` 2.6 kB in the first download
+  (unchanged); lazy, `TextSystem.js` 9.0 kB gzip (8.3 after Phase 1) and `TextObject.js` 3.4 kB
+  (3.0: the glow's and shadow's state).
+- **Tests:** `TextBatch.test.ts` (the edge's reads for every one of the 64 effect sets, the shadow
+  quad's for each with a shadow; a missing value named in either stage), `TextSystem.test.ts` (the
+  sphere grown by a shadow's offset and back).
+
 ### Phase 3: Fades
 
 D3, the `isDisposed` flag, reduced motion; a station spawning and removing texts on a timer.

@@ -36,7 +36,7 @@ import {
   isTextSceneLoading,
 } from './TextRegistry';
 import { TEXT_TABLE_BASE_FLOATS, TEXT_TABLE_MAX_ROWS } from './TextTable';
-import { getTextObjectVariant } from './TextVariants';
+import { getTextObjectVariant, TEXT_EFFECT_BITS } from './TextVariants';
 
 /** The layout every dirty text is laid out into, then copied from */
 const layoutBuffer = new TextLayoutBuffer(256);
@@ -109,14 +109,21 @@ const getBatchFor = (text: TextObject, slot: TextBatchSlot | null, flags: number
 const SPHERE_MARGIN_EM = 0.25;
 
 /** A static text's world sphere: its row's translation, and its box's farthest corner from its
- * origin (any orientation) and the quads' margin × its largest scale */
+ * origin (any orientation) and the quads' margin (with a shadow's offset: its quads grow by it) ×
+ * its largest scale */
 const updateSphere = (slot: TextBatchSlot, text: TextObject) => {
   const { min, max } = text.bounds;
   const x = Math.max(Math.abs(min.x), Math.abs(max.x));
   const y = Math.max(Math.abs(min.y), Math.abs(max.y));
+  const effects = text.effectState;
+  const shadowEm =
+    effects.bits & TEXT_EFFECT_BITS.shadow
+      ? Math.hypot(effects.shadowOffsetX, effects.shadowOffsetY)
+      : 0;
   const local = slot.local;
   const radius =
-    (Math.sqrt(x * x + y * y) + SPHERE_MARGIN_EM * text.size) * local.getMaxScaleOnAxis();
+    (Math.sqrt(x * x + y * y) + (SPHERE_MARGIN_EM + shadowEm) * text.size) *
+    local.getMaxScaleOnAxis();
   const e = local.elements;
   slot.batch.setSphere(slot, e[12], e[13], e[14], radius);
 };

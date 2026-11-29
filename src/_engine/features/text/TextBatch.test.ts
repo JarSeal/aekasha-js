@@ -1,6 +1,6 @@
 import { describe, expect, test } from 'vitest';
 import * as THREE from 'three/webgpu';
-import { float, int, vec3 } from 'three/tsl';
+import { float, int, vec2, vec3, vec4 } from 'three/tsl';
 import type { Node } from 'three/webgpu';
 import type { FontData } from './Fonts';
 import {
@@ -14,7 +14,7 @@ import {
 } from './TextBatch';
 import { TextBatchTable } from './TextBatchTable';
 import { getTextEffectLayout } from './TextEffectLayout';
-import { applyTextEdgeEffects, TextEffectReads } from './TextEffects';
+import { applyTextEdgeEffects, growTextShadowQuad, TextEffectReads } from './TextEffects';
 import { TextLayoutBuffer } from './TextLayout';
 import { TEXT_ATLAS_ATTRIBUTE, TEXT_PLANE_ATTRIBUTE, TEXT_ROW_ATTRIBUTE } from './TextMaterial';
 import type { TextObject } from './TextObject';
@@ -304,26 +304,41 @@ describe('the effects’ graph', () => {
     }
   });
 
-  test('the edge: every read the outline and softness need is in the layout', () => {
-    const bits = TEXT_EFFECT_BITS.outline | TEXT_EFFECT_BITS.softness;
-    const table = new TextTable(4 + getTextEffectLayout(bits).texels);
-    const reads = new TextEffectReads(
-      table,
-      int(0) as unknown as Node<'int'>,
-      getTextEffectLayout(bits)
-    );
-    const edge = applyTextEdgeEffects(
-      bits,
-      reads,
-      float(0.6) as unknown as Node<'float'>,
-      float(0.6) as unknown as Node<'float'>,
-      float(4) as unknown as Node<'float'>,
-      vec3(1, 1, 1) as unknown as Node<'vec3'>
-    );
-    expect(edge.coverage).toBeTruthy();
-    expect(edge.rgb).toBeTruthy();
+  test('the edge: every read each effect set needs is in its layout', () => {
+    const f = (value: number) => float(value) as unknown as Node<'float'>;
+    for (let bits = 0; bits <= TEXT_VARIANT_EFFECTS_MASK; bits += TEXT_EFFECT_BITS.outline) {
+      const layout = getTextEffectLayout(bits);
+      const table = new TextTable(4 + layout.texels);
+      const reads = new TextEffectReads(table, int(0) as unknown as Node<'int'>, layout);
+      const edge = applyTextEdgeEffects(
+        bits,
+        reads,
+        { distance: f(0.6), trueDistance: f(0.6), shadowDistance: f(0.4) },
+        f(4),
+        vec3(1, 1, 1) as unknown as Node<'vec3'>
+      );
+      expect(edge.coverage).toBeTruthy();
+      expect(edge.rgb).toBeTruthy();
+      if (bits & TEXT_EFFECT_BITS.shadow) {
+        const v4 = (x: number) => vec4(x, x, 1, 1) as unknown as Node<'vec4'>;
+        const quad = growTextShadowQuad(
+          reads,
+          v4(0),
+          v4(0.5),
+          vec2(1, 0) as unknown as Node<'vec2'>
+        );
+        expect([quad.local, quad.uv, quad.shadowUv].every(Boolean)).toBe(true);
+      }
+    }
     // A value the variant doesn't have is a build error, named
+    const outline = getTextEffectLayout(TEXT_EFFECT_BITS.outline);
+    const reads = new TextEffectReads(
+      new TextTable(4 + outline.texels),
+      int(0) as unknown as Node<'int'>,
+      outline
+    );
     expect(() => reads.fragment('pulseMix')).toThrow(/pulseMix/);
+    expect(() => reads.vertex('shadowOffsetX')).toThrow(/shadowOffsetX/);
   });
 });
 

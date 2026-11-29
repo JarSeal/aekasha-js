@@ -34,8 +34,11 @@ import { getTextEffectLayout } from './TextEffectLayout';
 import {
   applyTextColorEffects,
   applyTextEdgeEffects,
+  clampToTextTile,
+  growTextShadowQuad,
   hasTextColorEffects,
   hasTextEdgeEffects,
+  hasTextLayerEffects,
   TextEffectReads,
 } from './TextEffects';
 import type { TextTable } from './TextTable';
@@ -110,6 +113,8 @@ export class TextNodeMaterial extends THREE.MeshBasicNodeMaterial {
 
   private readonly atlas: MtsdfAtlas;
   private readonly uvNode: Node<'vec2'>;
+  /** A shadow's: its UV (the fill's less its offset) and the glyph's tile, the samples' clamp */
+  private readonly shadow: { uv: Node<'vec2'>; tile: Node<'vec4'> } | null = null;
   /** The row's effect values (an outline's and a softness's read in the fragment stage) */
   private readonly effects: TextEffectReads;
 
@@ -140,8 +145,12 @@ export class TextNodeMaterial extends THREE.MeshBasicNodeMaterial {
     this.effects = new TextEffectReads(table, row, getTextEffectLayout(variant));
 
     // The template quad's corner: 0..1 both ways, y up
-    const corner = positionGeometry.xy;
-    const local = plane.xy.add(corner.mul(plane.zw));
+    const corner = positionGeometry.xy as unknown as Node<'vec2'>;
+    // A shadow grows the quad towards its offset: its UV carries on past the tile
+    const shadowQuad = hasVariantEffect(variant, 'shadow')
+      ? growTextShadowQuad(this.effects, plane, tile, corner)
+      : null;
+    const local = shadowQuad ? shadowQuad.local : plane.xy.add(corner.mul(plane.zw));
     const origin = vec3(m0.w, m1.w, m2.w) as unknown as Vec3Node;
     const column0 = vec3(m0.x, m1.x, m2.x) as unknown as Vec3Node;
     const column1 = vec3(m0.y, m1.y, m2.y) as unknown as Vec3Node;
@@ -157,9 +166,19 @@ export class TextNodeMaterial extends THREE.MeshBasicNodeMaterial {
 
     // The tile's UV: v from the top, the quad's bottom at the tile's bottom (v + height)
     this.uvNode = varying(
-      vec2(tile.x.add(corner.x.mul(tile.z)), tile.y.add(float(1).sub(corner.y).mul(tile.w))),
+      shadowQuad
+        ? shadowQuad.uv
+        : vec2(tile.x.add(corner.x.mul(tile.z)), tile.y.add(float(1).sub(corner.y).mul(tile.w))),
       'vTextUv'
     ) as unknown as Node<'vec2'>;
+    if (shadowQuad) {
+      this.shadow = {
+        uv: varying(shadowQuad.shadowUv, 'vTextShadowUv') as unknown as Node<'vec2'>,
+        tile: varying(tile, 'vTextTile').setInterpolation(
+          THREE.InterpolationSamplingType.FLAT
+        ) as unknown as Node<'vec4'>,
+      };
+    }
     // The colour effects run here, per vertex; a gradient varies over the quad (smooth), else the
     // colour is the text's (flat)
     const vertexColor = hasTextColorEffects(variant)
@@ -209,19 +228,26 @@ export class TextNodeMaterial extends THREE.MeshBasicNodeMaterial {
     }
   }
 
-  /** The fill with an outline or a softness: the colour composited, the coverage returned */
+  /** The fill with its edge effects: the colour composited, the coverage returned */
   private setupEdgeEffects(): FloatNode {
-    const { distance, trueDistance } = sampleMtsdfFields(this.atlas, this.uvNode);
-    const screenPxRange = getMtsdfScreenPxRange(this.atlas, this.uvNode, distance);
+    const { atlas, shadow } = this;
+    // A shadowed quad reaches past its tile: both samples clamped into it (its border is far
+    // outside), the screen range from the unclamped UV (flat in the margin otherwise)
+    const halfTexel = vec2(0.5 / atlas.width, 0.5 / atlas.height) as unknown as Node<'vec2'>;
+    const uv = shadow ? clampToTextTile(this.uvNode, shadow.tile, halfTexel) : this.uvNode;
+    const { distance, trueDistance } = sampleMtsdfFields(atlas, uv);
+    const screenPxRange = getMtsdfScreenPxRange(atlas, this.uvNode, distance);
+    const shadowDistance = shadow
+      ? sampleMtsdfFields(atlas, clampToTextTile(shadow.uv, shadow.tile, halfTexel)).trueDistance
+      : undefined;
     const { coverage, rgb } = applyTextEdgeEffects(
       this.variant,
       this.effects,
-      distance,
-      trueDistance,
+      { distance, trueDistance, shadowDistance },
       screenPxRange,
       diffuseColor.rgb as unknown as Vec3Node
     );
-    if (hasVariantEffect(this.variant, 'outline')) {
+    if (hasTextLayerEffects(this.variant)) {
       diffuseColor.assign(vec4(rgb, diffuseColor.a));
     }
     return coverage;

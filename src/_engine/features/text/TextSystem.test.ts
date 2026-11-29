@@ -292,6 +292,13 @@ describe('the texts’ system', () => {
     a.setText('AAAAAA');
     step();
     expect(a.batchSlot?.sphereRadius).toBeGreaterThan(ra + 0.5);
+    // A shadow's quads grow by its offset: the sphere by its length, again on a value change
+    b.setEffect('shadow', { offset: { x: 0.3, y: -0.4 } });
+    step();
+    expect(b.batchSlot?.sphereRadius).toBeCloseTo(2 * (ra + 0.5));
+    b.setEffect('shadow', { offset: { x: 0, y: 0 } });
+    step();
+    expect(b.batchSlot?.sphereRadius).toBeCloseTo(2 * ra);
   });
 
   test('a move inside its cell keeps its batch; across a cell’s edge it moves batch', () => {
