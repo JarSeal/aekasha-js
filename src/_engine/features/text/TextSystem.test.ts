@@ -32,8 +32,8 @@ import type { TextObject } from './TextObject';
 import { getTextUpdateQueue } from './TextRegistry';
 import { getLoadedTextRenderer, loadTextRendererAsync } from './TextRendererLoad';
 import { getTextBatches, updateTexts } from './TextSystem';
-import { TEXT_TABLE_ROW_FLOATS } from './TextTable';
-import { getTextVariant } from './TextVariants';
+import { TEXT_TABLE_BASE_FLOATS } from './TextTable';
+import { getTextVariant, TEXT_EFFECT_BITS } from './TextVariants';
 import { installTexts } from './TextInstall';
 import { createText, createTextEntity, getTextForEntity } from './Texts';
 
@@ -79,14 +79,21 @@ const step = () => updateTexts(++frame);
 /** The text's row in its batch's table: 3 matrix rows, then colour and opacity */
 const rowOf = (text: TextObject) => {
   const slot = text.batchSlot!;
-  const o = slot.row * TEXT_TABLE_ROW_FLOATS;
-  return Array.from(slot.batch.table.data.subarray(o, o + TEXT_TABLE_ROW_FLOATS));
+  const o = slot.row * slot.batch.table.rowFloats;
+  return Array.from(slot.batch.table.data.subarray(o, o + TEXT_TABLE_BASE_FLOATS));
 };
 const translationOf = (text: TextObject) => {
   const row = rowOf(text);
   return [row[3], row[7], row[11]];
 };
 const opacityOf = (text: TextObject) => rowOf(text)[15];
+/** The text's effect values in its row, after the base texels */
+const effectsOf = (text: TextObject) => {
+  const slot = text.batchSlot!;
+  const { table } = slot.batch;
+  const o = slot.row * table.rowFloats + TEXT_TABLE_BASE_FLOATS;
+  return Array.from(table.data.subarray(o, o + table.rowFloats - TEXT_TABLE_BASE_FLOATS));
+};
 
 describe('the texts’ system', () => {
   beforeAll(() => {
@@ -179,6 +186,59 @@ describe('the texts’ system', () => {
     expect(texts[0].batchSlot?.batch.variant).toBe(getTextVariant('PLANE', 'WORLD', 'BLEND'));
     expect(texts[6].batchSlot?.batch.mesh.renderOrder).toBe(5);
     expect(texts[5].batchSlot?.batch.mesh.material.depthTest).toBe(false);
+  });
+
+  test('effects: a table of their set, its rows wider; values written, a value change a row write', () => {
+    const plain = createText({ font: 'sans', text: 'A' });
+    const outlined = createText({
+      font: 'sans',
+      text: 'A',
+      effects: { outline: { width: 0.05, color: '#ff0000' } },
+    });
+    const other = createText({ font: 'sans', text: 'AA', effects: { outline: {} } });
+    step();
+    const plainTable = plain.batchSlot!.batch.shared;
+    const table = outlined.batchSlot!.batch.shared;
+    expect(other.batchSlot?.batch).toBe(outlined.batchSlot?.batch);
+    expect(table).not.toBe(plainTable);
+    expect(table.variant).toBe(getTextVariant('PLANE', 'WORLD', 'BLEND', TEXT_EFFECT_BITS.outline));
+    expect([plainTable.table.texelsPerRow, table.table.texelsPerRow]).toEqual([4, 5]);
+    expect(effectsOf(outlined)).toEqual([1, 0, 0, expect.closeTo(0.3)]);
+    expect(effectsOf(other)).toEqual([0, 0, 0, expect.closeTo(0.3)]);
+    // The base texels as without effects
+    expect(rowOf(outlined).slice(12)).toEqual([1, 1, 1, 1]);
+
+    // A value: its row only, in the same batch
+    table.table.flush();
+    const batch = outlined.batchSlot!.batch;
+    outlined.setEffect('outline', { color: '#0000ff' });
+    step();
+    expect(outlined.batchSlot?.batch).toBe(batch);
+    expect(effectsOf(outlined).slice(0, 3)).toEqual([0, 0, 1]);
+    // Another set: another table, its row written there; the outline's table empties
+    outlined.setEffect('outline', null);
+    other.setEffect('softness', 0.1);
+    step();
+    expect(outlined.batchSlot?.batch.shared).toBe(plainTable);
+    expect(other.batchSlot?.batch.shared.table.texelsPerRow).toBe(6);
+    expect(effectsOf(other)).toEqual([0, 0, 0, expect.closeTo(0.3), expect.closeTo(0.6), 0, 0, 0]);
+    expect(batch.textCount).toBe(0);
+  });
+
+  test('a gradient’s box follows the layout', () => {
+    const text = createText({ font: 'sans', text: 'A', effects: { gradient: {} } });
+    step();
+    const layout = text.batchSlot!.batch.shared.effectLayout;
+    const box = () => {
+      const e = effectsOf(text);
+      return [e[layout.offsets.gradientMinY!], e[layout.offsets.gradientInvHeight!]];
+    };
+    // One line of 1 em, centred
+    expect(box()).toEqual([-0.5, 1]);
+    text.setText('A\nA');
+    step();
+    expect(box()[0]).toBeCloseTo(-1.125);
+    expect(box()[1]).toBeCloseTo(1 / 2.25);
   });
 
   test('static texts: a batch per cell sharing one table; followers and SCREEN texts in the dynamic one', () => {

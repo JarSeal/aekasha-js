@@ -10,6 +10,7 @@ import { lerror, lwarn } from '../../utils/Logger';
 import { getFont, type FontData } from './Fonts';
 import type { TextLayoutBuffer, TextLayoutParams } from './TextLayout';
 import type { TextBatchSlot } from './TextBatch';
+import { TextEffectState } from './TextEffectState';
 import { releaseTextEntity, type TextEntityBinding } from './TextEntity';
 import { queueTextUpdate, unregisterText } from './TextRegistry';
 import type {
@@ -17,6 +18,8 @@ import type {
   TextAnchor,
   TextAttachment,
   TextBlend,
+  TextEffectName,
+  TextEffects,
   TextLocalTransform,
   TextOrientation,
   TextProps,
@@ -29,14 +32,14 @@ import type {
  */
 export const TEXT_DIRTY_LAYOUT = 1;
 /**
- * The text's row in its batch's table needs a write (its transform, attachment, colour, opacity
- * or visibility changed).
+ * The text's row in its batch's table needs a write (its transform, attachment, colour, opacity,
+ * visibility or an effect's values changed).
  * @internal
  */
 export const TEXT_DIRTY_ROW = 2;
 /**
- * The text belongs in another batch (its font, sizing, orientation, blend, depth test or render
- * order changed).
+ * The text belongs in another batch (its font, sizing, orientation, blend, depth test, render
+ * order or set of effects changed).
  * @internal
  */
 export const TEXT_DIRTY_BATCH = 4;
@@ -131,6 +134,7 @@ export class TextObject {
   private _blend: TextBlend;
   private _visible: boolean;
   private _attachment: ResolvedTextAttachment = { to: 'WORLD' };
+  private readonly _effects = new TextEffectState();
   private readonly _position = new THREE.Vector3();
   private readonly _quaternion = new THREE.Quaternion();
   private readonly _scale = new THREE.Vector3(1, 1, 1);
@@ -169,6 +173,11 @@ export class TextObject {
       anchor: props.anchor ?? 'MIDDLE_CENTER',
     };
     if (props.size !== undefined) this.writeSize(props.size);
+    if (props.effects) {
+      for (const name of Object.keys(props.effects) as TextEffectName[]) {
+        this._effects.set(name, props.effects[name], id);
+      }
+    }
     this.writeLocalTransform(props);
     if (props.attach) this.attach(props.attach);
     queueTextUpdate(this);
@@ -241,6 +250,18 @@ export class TextObject {
   /** How the edge meets what's behind it. */
   get blend() {
     return this._blend;
+  }
+  /** The effects drawn, as given (merged by `setEffect`): read them, change them with
+   * `setEffect`. */
+  get effects(): Readonly<TextEffects> {
+    return this._effects.options;
+  }
+  /**
+   * The effects' resolved values and bits, which the renderer writes into the text's row.
+   * @internal
+   */
+  get effectState(): Readonly<TextEffectState> {
+    return this._effects;
   }
   /** Whether the text draws. */
   get visible() {
@@ -402,6 +423,26 @@ export class TextObject {
     if (blend === this._blend) return;
     this._blend = blend;
     this.markDirty(TEXT_DIRTY_BATCH);
+  }
+
+  /**
+   * Turns an effect on (its values over its defaults), changes the values of one that's on (the
+   * keys given replace, the rest stay), or turns it off (`null`). A value is a row write; turning
+   * an effect on or off moves the text to the batch drawing its new set of effects.
+   * @example
+   * ```ts
+   * import { createText } from 'aekasha/text';
+   *
+   * const sign = createText({ text: 'EXIT', font: 'plexSans', effects: { outline: { width: 0.06 } } });
+   * sign.setEffect('outline', { color: '#ff3300' }); // a row write: the width stays
+   * sign.setEffect('softness', 0.1); // another batch: its graph draws a softness too
+   * sign.setEffect('outline', null);
+   * ```
+   */
+  setEffect<K extends TextEffectName>(name: K, value: TextEffects[K] | null) {
+    const change = this._effects.set(name, value, this.id);
+    if (change === 'SET') this.markDirty(TEXT_DIRTY_BATCH | TEXT_DIRTY_ROW);
+    else if (change === 'VALUE') this.markDirty(TEXT_DIRTY_ROW);
   }
 
   /** Shows or hides the text: a row write. */

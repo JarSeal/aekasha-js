@@ -1,7 +1,9 @@
-// p392 D5: a text's graph variant, as bits: its orientation, its sizing and its blend mode, each
-// a branch-free graph of its own (p393 adds its effects' bits). A batch is one variant of one font
-// (TextSystem.ts' key adds the depth test and the render order, material and mesh state).
-import type { TextBlend, TextOrientation, TextSizing } from './TextTypes';
+// p392 D5: a text's graph variant, as bits: its orientation, its sizing, its blend mode and
+// (p393 D4) each effect it uses, each a branch-free graph of its own. A batch is one variant of
+// one font (TextSystem.ts' key adds the depth test and the render order, material and mesh
+// state). A text without effects has the variant it had before p393.
+import type { TextEffectState } from './TextEffectState';
+import type { TextBlend, TextEffectName, TextOrientation, TextSizing } from './TextTypes';
 
 /** The orientation's two bits: `PLANE` 0, `BILLBOARD` 1, `BILLBOARD_Y` 2 */
 export const TEXT_VARIANT_ORIENTATION_MASK = 0b11;
@@ -9,6 +11,28 @@ export const TEXT_VARIANT_ORIENTATION_MASK = 0b11;
 export const TEXT_VARIANT_SCREEN = 1 << 2;
 /** `BLEND` (else alpha to coverage) */
 export const TEXT_VARIANT_BLEND = 1 << 3;
+/** The first effect's bit: each of `TEXT_EFFECTS` in its order from here */
+const EFFECT_SHIFT = 4;
+
+/**
+ * Each effect's variant bit, in `TEXT_EFFECTS`' order (the draw order and the row layout's).
+ * @internal
+ */
+export const TEXT_EFFECT_BITS: Readonly<Record<TextEffectName, number>> = {
+  outline: 1 << EFFECT_SHIFT,
+  softness: 1 << (EFFECT_SHIFT + 1),
+  pulse: 1 << (EFFECT_SHIFT + 2),
+  gradient: 1 << (EFFECT_SHIFT + 3),
+};
+const EFFECT_NAMES = Object.keys(TEXT_EFFECT_BITS) as TextEffectName[];
+/**
+ * The effects' bits together: a variant's `& TEXT_VARIANT_EFFECTS_MASK` is its effect set.
+ * @internal
+ */
+export const TEXT_VARIANT_EFFECTS_MASK = EFFECT_NAMES.reduce(
+  (mask, name) => mask | TEXT_EFFECT_BITS[name],
+  0
+);
 
 const ORIENTATION_BITS: Record<TextOrientation, number> = {
   PLANE: 0,
@@ -36,15 +60,42 @@ export const resolveTextBlend = (blend: TextBlend): ResolvedTextBlend =>
 /**
  * The variant bits of a text's graph.
  * @internal
+ * @param effects the effects' bits (`TEXT_EFFECT_BITS`, or'ed), 0 for none
  */
 export const getTextVariant = (
   orientation: TextOrientation,
   sizing: TextSizing,
-  blend: ResolvedTextBlend
+  blend: ResolvedTextBlend,
+  effects = 0
 ) =>
   ORIENTATION_BITS[orientation] |
   (sizing === 'SCREEN' ? TEXT_VARIANT_SCREEN : 0) |
-  (blend === 'BLEND' ? TEXT_VARIANT_BLEND : 0);
+  (blend === 'BLEND' ? TEXT_VARIANT_BLEND : 0) |
+  (effects & TEXT_VARIANT_EFFECTS_MASK);
+
+/**
+ * A text's variant from its options: what its batch's graph is built for.
+ * @internal
+ */
+export const getTextObjectVariant = (text: {
+  readonly orientation: TextOrientation;
+  readonly sizing: TextSizing;
+  readonly blend: TextBlend;
+  readonly effectState: Readonly<Pick<TextEffectState, 'bits'>>;
+}) =>
+  getTextVariant(
+    text.orientation,
+    text.sizing,
+    resolveTextBlend(text.blend),
+    text.effectState.bits
+  );
+
+/**
+ * Whether a variant draws an effect.
+ * @internal
+ */
+export const hasVariantEffect = (variant: number, effect: TextEffectName) =>
+  (variant & TEXT_EFFECT_BITS[effect]) !== 0;
 
 /**
  * A variant's orientation.
@@ -68,8 +119,12 @@ export const getVariantBlend = (variant: number): ResolvedTextBlend =>
   variant & TEXT_VARIANT_BLEND ? 'BLEND' : 'ALPHA_TO_COVERAGE';
 
 /**
- * A variant as words, for the debugger and the logs: `BILLBOARD · SCREEN · BLEND`.
+ * A variant as words, for the debugger and the logs: `BILLBOARD · SCREEN · BLEND`, then its
+ * effects (`· outline + pulse`).
  * @internal
  */
-export const describeTextVariant = (variant: number) =>
-  `${getVariantOrientation(variant)} · ${getVariantSizing(variant)} · ${getVariantBlend(variant)}`;
+export const describeTextVariant = (variant: number) => {
+  const base = `${getVariantOrientation(variant)} · ${getVariantSizing(variant)} · ${getVariantBlend(variant)}`;
+  if (!(variant & TEXT_VARIANT_EFFECTS_MASK)) return base;
+  return `${base} · ${EFFECT_NAMES.filter((name) => hasVariantEffect(variant, name)).join(' + ')}`;
+};

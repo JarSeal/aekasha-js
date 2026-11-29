@@ -24,12 +24,13 @@ import { lerror, lwarn } from '../../utils/Logger';
 import type { FontData } from './Fonts';
 import { getTextCellKey, TEXT_DYNAMIC_CELL, TextBatch, type TextBatchSlot } from './TextBatch';
 import { TextBatchTable } from './TextBatchTable';
+import { packTextEffects } from './TextEffectLayout';
 import { TextLayoutBuffer } from './TextLayout';
 import { TEXT_DIRTY_BATCH, TEXT_DIRTY_LAYOUT, TEXT_DIRTY_ROW, type TextObject } from './TextObject';
 import { layoutTextObject } from './TextObjectLayout';
 import { clearTextUpdateQueue, getTextUpdateQueue, isTextSceneLoading } from './TextRegistry';
-import { TEXT_TABLE_MAX_ROWS } from './TextTable';
-import { getTextVariant, resolveTextBlend } from './TextVariants';
+import { TEXT_TABLE_BASE_FLOATS, TEXT_TABLE_MAX_ROWS } from './TextTable';
+import { getTextObjectVariant } from './TextVariants';
 
 /** The layout every dirty text is laid out into, then copied from */
 const layoutBuffer = new TextLayoutBuffer(256);
@@ -40,6 +41,8 @@ const batches: TextBatch[] = [];
 /** The texts attached to an entity or an Object3D: their rows follow their targets */
 const followers: TextBatchSlot[] = [];
 const scratchWorld = new THREE.Matrix4();
+/** A text's effect values, packed before their row write (room for every effect's) */
+const scratchEffects = new Float32Array(64);
 /** `updateTexts`' calls: a follower written from the queue isn't written again in its pass */
 let pass = 0;
 
@@ -51,8 +54,7 @@ const isTextDynamic = (text: TextObject) =>
 /** The table of a text's key, made on first use (its batches are made by `getBatchIn`) */
 const getTableFor = (text: TextObject, isDynamic: boolean) => {
   const font = text.font;
-  const blend = resolveTextBlend(text.blend);
-  const variant = getTextVariant(text.orientation, text.sizing, blend);
+  const variant = getTextObjectVariant(text);
   const key = `${variant}|${text.depthTest ? 1 : 0}|${text.renderOrder}|${isDynamic ? 'd' : 's'}`;
   let byKey = tablesByFont.get(font);
   if (!byKey) {
@@ -173,6 +175,15 @@ const writeRow = (slot: TextBatchSlot) => {
   slot.batch.table.writeRow(slot.row, matrix, r, g, b, isShown ? text.opacity : 0);
 };
 
+/** Writes a text's effect values into its row (its table's layout; nothing without effects):
+ * after its layout (the gradient's box) or a value change */
+const writeEffects = (slot: TextBatchSlot, text: TextObject) => {
+  const layout = slot.batch.shared.effectLayout;
+  if (layout.floats === 0) return;
+  packTextEffects(text, layout, scratchEffects);
+  slot.batch.table.writeFloats(slot.row, TEXT_TABLE_BASE_FLOATS, scratchEffects, layout.floats);
+};
+
 /** The texts a full table refused, warned once each */
 const refusedTexts = new WeakSet<TextObject>();
 
@@ -215,8 +226,9 @@ const updateQueuedText = (text: TextObject) => {
     writeRow(slot);
     slot.writtenPass = pass;
   }
-  if (flags & (TEXT_DIRTY_LAYOUT | TEXT_DIRTY_ROW) && !slot.batch.shared.isDynamic) {
-    updateSphere(slot, text);
+  if (flags & (TEXT_DIRTY_LAYOUT | TEXT_DIRTY_ROW)) {
+    writeEffects(slot, text);
+    if (!slot.batch.shared.isDynamic) updateSphere(slot, text);
   }
   text.dirtyFlags = 0;
 };

@@ -240,6 +240,9 @@ const profiles: SbpProfile[] = [
         '_engine/features/text/TextTable.ts': 0,
         '_engine/features/text/TextMaterial.ts': 0,
         '_engine/features/text/MtsdfNode.ts': 0,
+        // p393: the effects' row layout with the renderer, their state with the handle
+        '_engine/features/text/TextEffectLayout.ts': 0,
+        '_engine/features/text/TextEffectState.ts': 0,
         '_engine/features/text/TextLayout.ts': 0,
         '_engine/features/text/TextObjectLayout.ts': 0,
         '_engine/features/text/TextObject.ts': 0,

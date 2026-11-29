@@ -81,6 +81,89 @@ effect set moves to the batch with the new key: its range freed in one, written 
 The median-only effects and the time uniform; the table's extra rows; tests on the variant keys
 and the row layout; `textShowcase`'s effects station with each effect alone and all together.
 
+Steps (2026-11-29):
+
+1. The options and the row, no graph yet: the `TextEffects` types and `effects` on `TextProps`,
+   `setEffect`, the `effects` getter; the effect bits in the variant key; the per-variant row
+   layout and its packing with the reach clamp (`TextEffectLayout.ts`); `TextTable`'s texels per
+   row; the system writing the effect texels. Tests: the variant keys, the row layout, the packing
+   and its clamp, `setEffect`'s dirty bits and batch moves.
+2. The graph (`TextEffects.ts`, TSL): the effect texels read in the vertex stage into flat
+   varyings; outline, softness, pulse (the feature's time uniform, written by the system) and
+   gradient (a smooth varying). Seen on WebGPU and WebGL2.
+3. `textShowcase`'s Effects station: each effect alone and all together, its scene runner variant
+   (a pulse the snapshot can't catch mid-cycle), seen on both backends.
+
+Decisions taken in step 1 (where the design was open or the sketch disagreed with itself):
+
+- **Units: em** (D1's bullet; the sketch's "fraction of pxRange reach" comment is dropped). The
+  table holds distance units: `em × font size ÷ pxRange` (the font's: a table is per font), so the
+  graph compares with the field directly.
+- **The reach** is how far the field goes past the edge: `0.5 × pxRange ÷ size` em outwards (the
+  toolkit's fonts, 8 px at 48 px: **0.083 em**). An outline is clamped to it, a softness to twice
+  it (its ramp is centred on the edge), at the packing (the font can change after `setEffect`),
+  warned once per text and effect in the debug env with the `pxRange` that would reach. D1's
+  sketch values (an outline of 0.15 em, a glow of 0.6) are past it with the toolkit's fonts. The
+  graph keeps the outer threshold above half the ramp too, so a clamped effect never shows the
+  quad's edge.
+- **The outline's outer edge reads the alpha** (the true SDF) on an `MTSDF` atlas, whatever its
+  width, not D2's median-then-alpha switch: the true offset of a sharp corner is round, and the
+  median's offset grows spikes at corners. The fill's edge stays the median (sharp). `MSDF` (alpha
+  255) reads the median, `SDF` its one channel.
+- **A value of 0** (an outline's width, a softness) keeps the effect's bit, so animating it to 0
+  doesn't move the text's batch; only `null` (or leaving it out) takes the effect away.
+- **Gradient replaces the fill colour** (`color` is unused while it's on; the opacity stays), its
+  box from the layout's (the first line's ascender to the last line's descender) written into the
+  row: no per-glyph attribute.
+- **Pulse** gains a `phase` (0..1 of a cycle, default 0: texts with the same period pulse
+  together).
+- **The row layout** is packed per variant: each colour starts a texel (xyz), the scalars fill
+  the colours' `w` and then new texels. Phase 1's four effects together are 5 texels (9 a row).
+- **`AUTO` stays `BLEND`** (p392 Phase 2); an explicit `ALPHA_TO_COVERAGE` with softness is
+  respected.
+
+As built (step 1, 2026-11-29; the values are written, no graph reads them yet):
+
+- **The options** (`TextTypes.ts`): `TEXT_EFFECTS` (`outline`, `softness`, `pulse`, `gradient`;
+  Phase 2 appends `glow` and `shadow`), `TextEffectName`, `TextEffects`, `TextOutline` (`width` em,
+  default 0.05; `color` default black), `TextPulse` (`color` white, `period` 1 s, `mix` 0.5,
+  `phase` 0), `TextGradient` (`top` white, `bottom` black), `softness` a number of em; all on
+  `aekasha/text`. `TextProps.effects`.
+- **The handle:** `TextObject.effects` (the options as given, each effect's object a copy merged
+  by later calls), `setEffect(name, value | null)` (an effect turned on or off: `TEXT_DIRTY_BATCH |
+  TEXT_DIRTY_ROW`; a value: `TEXT_DIRTY_ROW`; an equal softness nothing), `effectState`
+  (`@internal`). `TextEffectState.ts` (new, the handle's lazy chunk) keeps them resolved: linear
+  `THREE.Color`s and checked numbers; an invalid one (a negative width or softness, a period not
+  above 0, a NaN) is warned naming the text and the last kept, and put back into the options so
+  they read what's drawn; `mix` is clamped to 0..1. An effect turned off goes back to its defaults.
+- **The variant** (`TextVariants.ts`): `TEXT_EFFECT_BITS` (bits 4-7 in `TEXT_EFFECTS`' order),
+  `TEXT_VARIANT_EFFECTS_MASK`, `getTextVariant(…, effects = 0)`, `hasVariantEffect`,
+  `getTextObjectVariant(text)` (the system's and the edit window's), `describeTextVariant` adding
+  `· outline + pulse`. A text without effects has the same variant and key as before.
+- **The row** (`TextEffectLayout.ts`, new, the renderer's chunk): `getTextEffectLayout(variant)`,
+  cached per effect set (all four: 5 texels, a row of 9); `packTextEffects(text, layout, out)` in
+  the graph's units (widths in field units, `1 ÷ period`, the gradient's box as its bottom and
+  `1 ÷ height` in the planes' unit, 0 for a box without height); `getTextEffectReach(font)`; the
+  clamp and its warning (once per text and effect, naming the font, its reach and the `pxRange`
+  that would reach: `ceil(2 × width × size)` for an outline, `ceil(softness × size)`).
+  `TextTable(texelsPerRow, lines)`: `texelsPerRow`, `rowFloats`, `width`, `writeFloats(row,
+  offset, values, count)` (compared, as `writeRow`); `TEXT_TABLE_WIDTH`, `TEXT_TABLE_TEXELS`,
+  `TEXT_TABLE_ROW_FLOATS` and the unused `TEXT_TABLE_COLOR_OFFSET` gave way to
+  `TEXT_TABLE_BASE_TEXELS` / `TEXT_TABLE_BASE_FLOATS`. `TextBatchTable.effectLayout`, its table
+  that wide.
+- **The system** writes a text's effect values (`writeEffects`, a module scratch: no allocation)
+  after its layout or row write, so the gradient follows a relayout; a follower's per-frame row
+  write leaves them alone.
+- **SBP:** `TextEffectLayout.ts` and `TextEffectState.ts` have 0 `modules` budgets beside the
+  renderer's; `yarn sbp` not run in this step (no first-download module changed).
+- **Tests:** `TextEffectLayout.test.ts` (new, 7: the bits and their words, a text without effects
+  keeping its variant; the layouts alone and together, one per effect set, no two values sharing a
+  slot for any set; the packing's units; the reach clamp and its one warning each; a box without
+  height), `Texts.test.ts` (2: the props copied, `setEffect`'s bits, merge, 0 and `null`, defaults
+  on again; an invalid value), `TextSystem.test.ts` (2: a table per effect set, its rows wider,
+  the values written, a value change in place, a set change moving table; the gradient's box after
+  a relayout). `yarn test`: 5,247 pass.
+
 ### Phase 2: Shadow and glow
 
 The alpha reads, the quad margin, the reach clamp and warning; the station's soft effects at near

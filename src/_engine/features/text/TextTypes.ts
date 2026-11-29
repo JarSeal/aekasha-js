@@ -66,6 +66,73 @@ export const TEXT_BLENDS = ['AUTO', 'ALPHA_TO_COVERAGE', 'BLEND'] as const;
 export type TextBlend = (typeof TEXT_BLENDS)[number];
 
 /**
+ * The effects a text can draw with, in their draw order's names: `outline`, `softness`, `pulse`,
+ * `gradient`. Each one a text uses is a part of its batch's graph; one no text uses costs nothing.
+ */
+export const TEXT_EFFECTS = ['outline', 'softness', 'pulse', 'gradient'] as const;
+/**
+ * The effects a text can draw with: `outline`, `softness`, `pulse`, `gradient`. Each one a text
+ * uses is a part of its batch's graph; one no text uses costs nothing.
+ */
+export type TextEffectName = (typeof TEXT_EFFECTS)[number];
+
+/**
+ * A band of its own colour around the glyphs' edge, outside the fill.
+ *
+ * Its width can't pass the font atlas's reach, `0.5 × pxRange ÷ size` em (0.083 em for a font
+ * encoded at 48 px with an 8 px range): a wider one is clamped, and warned about in a debug build.
+ */
+export type TextOutline = {
+  /** In em, outwards from the glyphs' edge. Default 0.05. */
+  width?: number;
+  /** Default `'#000000'`. */
+  color?: THREE.ColorRepresentation;
+};
+
+/**
+ * The fill's colour mixed with another and back, as a sine over `period` seconds of the main
+ * loop's time (it stands still while the loop is paused). Costs no CPU per frame.
+ */
+export type TextPulse = {
+  /** The colour mixed in. Default `'#ffffff'`. */
+  color?: THREE.ColorRepresentation;
+  /** Seconds a cycle; above 0. Default 1. */
+  period?: number;
+  /** How far towards `color` the pulse goes at its peak, 0..1. Default 0.5. */
+  mix?: number;
+  /** Where in its cycle the pulse starts, 0..1: texts with the same period and phase pulse
+   * together. Default 0. */
+  phase?: number;
+};
+
+/** The fill from one colour at the text box's top to another at its bottom, in place of the
+ * text's `color` (its opacity stays). */
+export type TextGradient = {
+  /** At the first line's ascender. Default `'#ffffff'`. */
+  top?: THREE.ColorRepresentation;
+  /** At the last line's descender. Default `'#000000'`. */
+  bottom?: THREE.ColorRepresentation;
+};
+
+/**
+ * A text's effects. Each one given is built into its batch's graph; its values are the text's
+ * own, so texts with the same effects (whatever their values) share a draw. A value of 0 (an
+ * outline's width, a softness) keeps the effect's part, so animating it to 0 keeps the text in
+ * its batch; leaving an effect out (or `setEffect(name, null)`) takes the part away.
+ */
+export type TextEffects = {
+  /** A band around the glyphs' edge. */
+  outline?: TextOutline;
+  /** The edge's blur, in em: its ramp widened from a screen pixel to this (a blur of the edge,
+   * not of the image), at most twice the atlas's reach (see `TextOutline`). */
+  softness?: number;
+  /** The fill's colour mixed with another and back over time. */
+  pulse?: TextPulse;
+  /** The fill from top to bottom. */
+  gradient?: TextGradient;
+};
+
+/**
  * What a text's transform is relative to. `WORLD`: world space. `ENTITY`: an entity's Object3D,
  * followed as it moves (placement only: `bindTextToEntity` ties the lifetimes). `OBJECT3D`: any
  * Object3D (a camera, a bone). A text is in no scene graph: it follows its target's world matrix.
@@ -128,6 +195,8 @@ export type TextProps = TextLocalTransform & {
   renderOrder?: number;
   /** How its edge blends. Default `'AUTO'` (`BLEND`). */
   blend?: TextBlend;
+  /** Outline, softness, pulse, gradient. Default none. */
+  effects?: TextEffects;
   /** Default true. */
   visible?: boolean;
   /** Default `{ to: 'WORLD' }`. */

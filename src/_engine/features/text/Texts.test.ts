@@ -36,6 +36,7 @@ import { layoutTextObject } from './TextObjectLayout';
 import { clearTextUpdateQueue, getTextUpdateQueue } from './TextRegistry';
 import { bindTextToEntity, createText, createTextEntity, getText, getTextForEntity } from './Texts';
 import { installTexts } from './TextInstall';
+import { TEXT_EFFECT_BITS } from './TextVariants';
 
 /** A font of a space and two inked glyphs, `?` (the fallback) and `A`, each 0.5 em wide */
 const createFont = (id: string): FontData => ({
@@ -234,6 +235,57 @@ describe('texts', () => {
     expect(text.size).toBe(1);
     expect(m.lwarn).toHaveBeenCalledTimes(3);
     expect(getTextUpdateQueue()).toHaveLength(0);
+  });
+
+  test('effects: the props copied, setEffect a set change or a value, null off', () => {
+    const outline = { width: 0.04, color: '#ff0000' };
+    const text = createText({ font: 'sans', effects: { outline, softness: 0 } });
+    expect(text.effects).toEqual({ outline, softness: 0 });
+    expect(text.effects.outline).not.toBe(outline);
+    expect(text.effectState.bits).toBe(TEXT_EFFECT_BITS.outline | TEXT_EFFECT_BITS.softness);
+    expect(text.effectState.outlineColor.getHex()).toBe(0xff0000);
+    drain();
+
+    // A value: a row write, the other keys kept
+    text.setEffect('outline', { color: '#00ff00' });
+    expectQueued(text, TEXT_DIRTY_ROW);
+    expect(text.effects.outline).toEqual({ width: 0.04, color: '#00ff00' });
+    expect(text.effectState.outlineWidth).toBe(0.04);
+    drain();
+    // An equal softness marks nothing; 0 is a value, not off
+    text.setEffect('softness', 0);
+    expect(getTextUpdateQueue()).toHaveLength(0);
+    text.setEffect('softness', 0.1);
+    expectQueued(text, TEXT_DIRTY_ROW);
+    drain();
+
+    // A set change: another batch
+    text.setEffect('pulse', { period: 2 });
+    expectQueued(text, TEXT_DIRTY_BATCH | TEXT_DIRTY_ROW);
+    expect([text.effectState.pulsePeriod, text.effectState.pulseMix]).toEqual([2, 0.5]);
+    drain();
+    text.setEffect('outline', null);
+    expectQueued(text, TEXT_DIRTY_BATCH | TEXT_DIRTY_ROW);
+    expect(text.effects.outline).toBeUndefined();
+    drain();
+    text.setEffect('outline', null);
+    expect(getTextUpdateQueue()).toHaveLength(0);
+    // On again: over the defaults, not the old values
+    text.setEffect('outline', { color: '#0000ff' });
+    expect(text.effectState.outlineWidth).toBe(0.05);
+  });
+
+  test('an invalid effect value is ignored with a warning; options read what is drawn', () => {
+    const text = createText({ font: 'sans', effects: { pulse: { period: 2 } } });
+    drain();
+    text.setEffect('pulse', { period: 0, mix: 3, color: '#ff0000' });
+    expect(m.lwarn).toHaveBeenCalledTimes(1);
+    expect(text.effectState.pulsePeriod).toBe(2);
+    expect(text.effectState.pulseMix).toBe(1);
+    expect(text.effects.pulse).toEqual({ period: 2, mix: 1, color: '#ff0000' });
+    text.setEffect('softness', -1);
+    expect(m.lwarn).toHaveBeenCalledTimes(2);
+    expect(text.effects.softness).toBeUndefined();
   });
 
   test('setFont throws for a font not loaded and keeps the font', () => {

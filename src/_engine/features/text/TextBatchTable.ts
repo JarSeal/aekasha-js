@@ -6,8 +6,9 @@
 // uploads a table whole: `TextTable.ts`).
 import type { FontData } from './Fonts';
 import type { TextBatch } from './TextBatch';
+import { getTextEffectLayout, type TextEffectLayout } from './TextEffectLayout';
 import { TextNodeMaterial } from './TextMaterial';
-import { TextTable } from './TextTable';
+import { TEXT_TABLE_BASE_TEXELS, TextTable } from './TextTable';
 
 /**
  * What makes a table besides its font.
@@ -43,6 +44,8 @@ export class TextBatchTable {
   readonly renderOrder: number;
   /** One uncelled batch (followers, screen-sized texts), not a batch per cell. */
   readonly isDynamic: boolean;
+  /** Where the variant's effect values are in a row (none without effects). */
+  readonly effectLayout: TextEffectLayout;
   /** The texts' rows. */
   readonly table: TextTable;
   /** The graph every batch of the table draws with. */
@@ -59,7 +62,8 @@ export class TextBatchTable {
     this.depthTest = depthTest;
     this.renderOrder = renderOrder;
     this.isDynamic = isDynamic;
-    this.table = new TextTable();
+    this.effectLayout = getTextEffectLayout(variant);
+    this.table = new TextTable(TEXT_TABLE_BASE_TEXELS + this.effectLayout.texels);
     this.material = new TextNodeMaterial(
       this.table,
       {

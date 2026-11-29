@@ -9,6 +9,7 @@ export {
   TEXT_ALIGNS,
   TEXT_ANCHORS,
   TEXT_BLENDS,
+  TEXT_EFFECTS,
   TEXT_ORIENTATIONS,
   TEXT_SIZINGS,
 } from './TextTypes';
@@ -17,10 +18,15 @@ export type {
   TextAnchor,
   TextAttachment,
   TextBlend,
+  TextEffectName,
+  TextEffects,
   TextEntityProps,
+  TextGradient,
   TextLocalTransform,
   TextOrientation,
+  TextOutline,
   TextProps,
+  TextPulse,
   TextSizing,
 } from './TextTypes';
 export { text } from './TextFeature';

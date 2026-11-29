@@ -25,7 +25,7 @@ import { getCurrentSceneId } from '../../../kernel/scene/Scene';
 import { getLoadedFonts } from '../Fonts';
 import type { TextObject } from '../TextObject';
 import { getRegisteredText } from '../TextRegistry';
-import { describeTextVariant, getTextVariant, resolveTextBlend } from '../TextVariants';
+import { describeTextVariant, getTextObjectVariant } from '../TextVariants';
 import {
   TEXT_ALIGNS,
   TEXT_ANCHORS,
@@ -168,8 +168,7 @@ const getStateItems = (text: TextObject): PropertyGridItem[] => [
   },
   {
     label: 'Batch',
-    get: () =>
-      `${text.font.id} · ${describeTextVariant(getTextVariant(text.orientation, text.sizing, resolveTextBlend(text.blend)))}`,
+    get: () => `${text.font.id} · ${describeTextVariant(getTextObjectVariant(text))}`,
     readonly: true,
     interval: 'refresh',
   },

@@ -17,10 +17,10 @@ import { TextLayoutBuffer } from './TextLayout';
 import { TEXT_ATLAS_ATTRIBUTE, TEXT_PLANE_ATTRIBUTE, TEXT_ROW_ATTRIBUTE } from './TextMaterial';
 import type { TextObject } from './TextObject';
 import {
+  TEXT_TABLE_BASE_FLOATS,
+  TEXT_TABLE_BASE_TEXELS,
   TEXT_TABLE_MAX_ROWS,
-  TEXT_TABLE_ROW_FLOATS,
   TEXT_TABLE_ROWS_PER_LINE,
-  TEXT_TABLE_WIDTH,
   TextTable,
 } from './TextTable';
 import {
@@ -307,7 +307,7 @@ describe('TextTable', () => {
     expect(table.isDirty).toBe(false);
     expect(table.writeRow(2, matrix, 1, 0.5, 0, 1)).toBe(false);
     expect(table.isDirty).toBe(false);
-    const o = 2 * TEXT_TABLE_ROW_FLOATS;
+    const o = 2 * TEXT_TABLE_BASE_FLOATS;
     // Row-major: x row, y row, z row (translation last), then the colour
     expect(Array.from(table.data.subarray(o, o + 16))).toEqual([
       1, 0, 0, 1, 0, 1, 0, 2, 0, 0, 1, 3, 1, 0.5, 0, 1,
@@ -330,19 +330,25 @@ describe('TextTable', () => {
       value: THREE.Texture;
     };
     const first = table.texture;
-    expect([first.image.width, first.image.height]).toEqual([TEXT_TABLE_WIDTH, 1]);
+    expect([first.image.width, first.image.height]).toEqual([
+      TEXT_TABLE_ROWS_PER_LINE * TEXT_TABLE_BASE_TEXELS,
+      1,
+    ]);
     for (let i = 0; i < TEXT_TABLE_ROWS_PER_LINE; i++) table.allocateRow();
     table.writeRow(5, identity, 0.25, 0, 0, 1);
     expect(table.allocateRow()).toBe(TEXT_TABLE_ROWS_PER_LINE);
     expect(table.texture).not.toBe(first);
     expect(table.texture.image.height).toBe(2);
     expect(node.value).toBe(table.texture);
-    expect(table.data[5 * TEXT_TABLE_ROW_FLOATS + 12]).toBe(0.25);
+    expect(table.data[5 * TEXT_TABLE_BASE_FLOATS + 12]).toBe(0.25);
     expect(table.capacity).toBe(2 * TEXT_TABLE_ROWS_PER_LINE);
   });
 
   test('refuses a row past the maximum', () => {
-    const table = new TextTable(TEXT_TABLE_MAX_ROWS / TEXT_TABLE_ROWS_PER_LINE);
+    const table = new TextTable(
+      TEXT_TABLE_BASE_TEXELS,
+      TEXT_TABLE_MAX_ROWS / TEXT_TABLE_ROWS_PER_LINE
+    );
     table.rowCount = TEXT_TABLE_MAX_ROWS;
     expect(table.allocateRow()).toBe(-1);
   });
