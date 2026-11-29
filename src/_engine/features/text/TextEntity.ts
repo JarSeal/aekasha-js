@@ -24,7 +24,7 @@ export const detachTextEntityObject = (world: ECSWorld, entityId: number) => {
 
 /**
  * A bound text was disposed by its owner: take the entity side down too. (When the entity goes
- * first, the `TEXT` hooks (Texts.ts) clear the binding before disposing.)
+ * first, the `TEXT` hooks (TextInstall.ts) clear the binding before disposing.)
  * @internal
  */
 export const releaseTextEntity = ({ world, entityId, ownsEntity }: TextEntityBinding) => {

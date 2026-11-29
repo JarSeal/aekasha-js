@@ -78,6 +78,17 @@ const scratchEuler = new THREE.Euler();
  * Its setters write in place and only mark the text changed: the layout runs once per changed
  * text in the feature's system, before the frame renders, however many setters ran. A colour,
  * opacity, transform or visibility change rewrites one row of its batch's table, not its glyphs.
+ * @example
+ * ```ts
+ * import { createText } from 'aekasha/text';
+ *
+ * const label = createText({ text: 'Ready', font: 'plexSans', size: 0.3, orientation: 'BILLBOARD' });
+ * label.setText('Go!'); // laid out again once, before the frame renders
+ * label.setColor('#66ff88', 0.8); // colour and opacity: a row write, no relayout
+ * label.setLocalTransform({ position: { x: 0, y: 2, z: -4 } });
+ * label.setVisible(false);
+ * label.dispose();
+ * ```
  */
 export class TextObject {
   /** The text's id: `TextProps.id`, or a generated `text_<n>` (`getText` finds it). */

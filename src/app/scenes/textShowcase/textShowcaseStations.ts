@@ -157,6 +157,7 @@ export const createSizingStation = (x: number) => {
   [0, -8, -20, -40].forEach((z, i) => {
     box(`sizingPost${i}`, { x: 0.12, y: 1, z: 0.12 }, { x, y: 0.5, z }, COLORS.line);
     const label = `${-z} m`;
+    // #region text-sizing (shown in the Hub: features/text, "Sizing and orientation")
     text({
       text: `WORLD ${label}`,
       size: 0.35,
@@ -174,6 +175,7 @@ export const createSizingStation = (x: number) => {
       color: COLORS.cool,
       position: { x: x + 0.15, y: 1.1, z },
     });
+    // #endregion text-sizing
   });
 };
 
@@ -223,6 +225,7 @@ const ANCHORS: TextAnchor[] = ['TOP_LEFT', 'MIDDLE_CENTER', 'BASELINE_LEFT', 'BO
 /** Wrapping and alignment: one paragraph wrapped at 3.2 m three ways, and four anchors over their
  * markers */
 export const createLayoutStation = (x: number) => {
+  // #region text-wrapping (shown in the Hub: features/text, "Layout")
   (['LEFT', 'CENTER', 'RIGHT'] as const).forEach((align, i) => {
     const columnX = x + (i - 1) * 3.6;
     text({
@@ -235,6 +238,7 @@ export const createLayoutStation = (x: number) => {
       position: { x: columnX, y: 2.7, z: 0 },
     });
   });
+  // #endregion text-wrapping
   ANCHORS.forEach((anchor, i) => {
     const anchorX = x - 4.5 + i * 3;
     // The anchor point: a small marker the text's box is placed on
@@ -261,6 +265,7 @@ export const createLayoutStation = (x: number) => {
  * @returns the step system's work: moves both from the step index
  */
 export const createAttachedStation = (x: number, world: ECSWorld) => {
+  // #region text-attached (shown in the Hub: features/text, "Following an entity")
   const cartId = box('cart', { x: 1.2, y: 0.8, z: 0.8 }, { x, y: CART.y, z: 0 }, '#a04a3a');
   const plate = text({
     text: 'Cart (attached)',
@@ -272,7 +277,9 @@ export const createAttachedStation = (x: number, world: ECSWorld) => {
   plate.attach({ to: 'ENTITY', entityId: cartId, world });
   plate.setLocalTransform({ position: { x: 0, y: 0.55, z: 0 } });
   bindTextToEntity(plate, cartId, world);
+  // #endregion text-attached
 
+  // #region text-entity-counter (shown in the Hub: features/text, "Following an entity")
   const counterId = createTextEntity(
     {
       text: '0',
@@ -297,6 +304,7 @@ export const createAttachedStation = (x: number, world: ECSWorld) => {
     world.setTransform(counterId, { pos: counterPos });
     counter.setText(String(step));
   };
+  // #endregion text-entity-counter
 };
 
 /**

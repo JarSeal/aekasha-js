@@ -51,15 +51,17 @@ export const TEXT_ANCHORS = [
 export type TextAnchor = (typeof TEXT_ANCHORS)[number];
 
 /**
- * How a text's edge meets what's behind it: `ALPHA_TO_COVERAGE` (no sorting; needs MSAA, else
- * an alpha test), `BLEND` (blended, no depth write) or `AUTO` (alpha to coverage for a plain fill,
- * blend when soft effects or a fade need it).
+ * How a text's edge meets what's behind it: `BLEND` (blended, no depth write: sorted with the
+ * transparent objects by `renderOrder`), `ALPHA_TO_COVERAGE` (writes depth, no sorting; needs
+ * MSAA, else an alpha test; draws a dark rim over a bright background, so only over dark
+ * surroundings) or `AUTO` (the engine's choice: `BLEND`).
  */
 export const TEXT_BLENDS = ['AUTO', 'ALPHA_TO_COVERAGE', 'BLEND'] as const;
 /**
- * How a text's edge meets what's behind it: `ALPHA_TO_COVERAGE` (no sorting; needs MSAA, else
- * an alpha test), `BLEND` (blended, no depth write) or `AUTO` (alpha to coverage for a plain fill,
- * blend when soft effects or a fade need it).
+ * How a text's edge meets what's behind it: `BLEND` (blended, no depth write: sorted with the
+ * transparent objects by `renderOrder`), `ALPHA_TO_COVERAGE` (writes depth, no sorting; needs
+ * MSAA, else an alpha test; draws a dark rim over a bright background, so only over dark
+ * surroundings) or `AUTO` (the engine's choice: `BLEND`).
  */
 export type TextBlend = (typeof TEXT_BLENDS)[number];
 
@@ -124,7 +126,7 @@ export type TextProps = TextLocalTransform & {
   depthTest?: boolean;
   /** Draw order among transparent objects. Default 0. */
   renderOrder?: number;
-  /** Default `'AUTO'`. */
+  /** How its edge blends. Default `'AUTO'` (`BLEND`). */
   blend?: TextBlend;
   /** Default true. */
   visible?: boolean;

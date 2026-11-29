@@ -2,9 +2,9 @@
 
 A font in Ækasha is a `*.font.json` next to a font file: the asset pipeline encodes it into a distance field atlas (one KTX2 texture holding each glyph's shape as distances to its outline) and a layout JSON (each glyph's metrics and place in the atlas, and the kerning), with only the characters you ask for. Text drawn from it stays sharp at any size and angle, and its outlines, glows and shadows are shader maths, not extra textures. The asset type is `*.font.json`, the runtime the `text()` feature (`aekasha/text`), and the toolkit ships three fonts to start from.
 
-The Hub's [Text page](../../hub/pages/features/text/guide.md) has the API; this page is how to choose, import and size a font. The [Asset optimization](asset-optimization.md) page has the pipeline every output goes through.
+The Hub's [Text page](../../hub/pages/features/text/guide.md) has the API (drawing text, its options, entities and scene texts); this page is how to choose, import and size a font, and what text costs. The [Asset optimization](asset-optimization.md) page has the pipeline every output goes through.
 
-> **Note:** this page covers the fonts: the asset, its encode and its load. Drawing text with them (the texts, their shader, effects and labels) comes with the text feature's next plans, and the page grows with them.
+> **Note:** this page covers the fonts (the asset, its encode and its load) and what drawing text with them costs. The texts' API (`createText`, a scene's `texts`, sizing, orientation, layout, entities) is the Hub's Text page; effects and screen labels come with the text feature's next plans.
 
 ## What it is
 
@@ -142,7 +142,7 @@ With `"collectFromScenes": true`, the gather adds every character a scene's text
 - **`yarn build` fails** on a stale font that a shipped scene writes (a debug scene's only warns).
 - It finds only what's in the data: text your code builds (a score, a player's name) isn't collected. Name those characters in `chars` or a strings file.
 
-> **Note:** scene texts and text decals come with the text feature's next plans. Until then the collection finds no texts: `fontCharsets.json` has an empty string for each collecting font.
+> **Note:** the collection reads a scene JSON's `texts` (and their save entries); text decals add theirs when they arrive.
 
 ## Import into Ækasha
 

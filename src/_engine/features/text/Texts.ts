@@ -59,9 +59,16 @@ export const createText = (props: TextProps): TextObject => {
 };
 
 /**
- * A live text by id.
+ * A live text by id: one made by `createText` with an `id`, a text entity, or a scene JSON's
+ * text (made by the scene load after the scene code: look it up in an enter listener, or later).
  * @param id the text's id (`TextProps.id`, or the generated `text_<n>`)
  * @returns the text, or undefined when none has the id
+ * @example
+ * ```ts
+ * import { getText } from 'aekasha/text';
+ *
+ * getText('scoreLabel')?.setText('Score: 120');
+ * ```
  */
 export const getText = (id: string) => getRegisteredText(id);
 
@@ -183,6 +190,14 @@ export const bindTextToEntity = (text: TextObject, entityId: number, ecsWorld?: 
  * @param entityId a text entity, or one a text is bound to
  * @param ecsWorld the entity's world (default: the default world)
  * @returns the text, or undefined when the entity holds none
+ * @example
+ * ```ts
+ * import { createTextEntity, getTextForEntity } from 'aekasha/text';
+ *
+ * const timerId = createTextEntity({ text: '60', font: 'digitsDisplay', size: 0.6 });
+ * // Later, from anything that has the entity id
+ * getTextForEntity(timerId)?.setText('59');
+ * ```
  */
 export const getTextForEntity = (entityId: number, ecsWorld?: ECSWorld) => {
   const world = ecsWorld || getECSWorld();
