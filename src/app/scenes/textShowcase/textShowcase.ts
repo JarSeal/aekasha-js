@@ -12,6 +12,7 @@ import { setTextEffectClock } from 'aekasha/text';
 import {
   createAttachedStation,
   createEffectsStation,
+  createGlowStation,
   createLayoutStation,
   createOrientationStation,
   createSharpnessStation,
@@ -46,6 +47,9 @@ import {
  *   size, a wrapped paragraph. Only its sign is this code's.
  * - **Effects** (p393): an outline, a softness, a pulse and a gradient each alone, all four
  *   together, an outlined gradient Æ and a soft word.
+ * - **Glow and shadow** (p393 Phase 2, in `plexSansDisplay`): glows on a dark wall, shadows and a
+ *   dark halo on a light one, a `SCREEN` text with each above them; seen near and from 25 m (the
+ *   `glowFar` view).
  *
  * What moves moves by the step index (an `APP_PHYSICS_STEP` system), the pulses too (the texts'
  * effect clock is the step's while the scene runs), so the scene runner's frozen snapshot is the
@@ -106,6 +110,7 @@ export const scene = async () => {
   const stepAttached = createAttachedStation(getStationX('attached'), world);
   const stepSharpness = createSharpnessStation(getStationX('sharpness'));
   createEffectsStation(getStationX('effects'));
+  createGlowStation(getStationX('glow'));
   stepAttached(0);
   stepSharpness(0);
   placeCameraFromUrl(null);

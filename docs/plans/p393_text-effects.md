@@ -1,4 +1,4 @@
-Status: in progress | Phase 1 implemented
+Status: in progress | Phases 1-2 implemented
 Category: Text, Rendering
 Epic: p390_text-rendering-and-text-decals.md
 Blocks: p394_labels-screen-text-and-debug-text.md
@@ -232,7 +232,7 @@ As built (step 3, 2026-11-29; macOS, Chrome, Apple GPU):
   stays the epic's Before the PR. The `effects` view recorded, then run again: within the
   tolerance (mean 0.004, max 2 of 255), so its pulses are on the step clock.
 
-### Phase 2: Shadow and glow
+### Phase 2: Shadow and glow — done
 
 The alpha reads, the quad margin, the reach clamp and warning; the station's soft effects at near
 and far, in both sizings.
@@ -350,6 +350,30 @@ As built (step 2, 2026-11-29; macOS, Chrome, Apple GPU):
 - **Tests:** `TextBatch.test.ts` (the edge's reads for every one of the 64 effect sets, the shadow
   quad's for each with a shadow; a missing value named in either stage), `TextSystem.test.ts` (the
   sphere grown by a shadow's offset and back).
+
+As built (step 3, 2026-11-29; macOS, Chrome, Apple GPU):
+
+- **A station of its own, not more rows on Effects** (full already): Glow and shadow
+  (`createGlowStation`, the eighth, x 65; `TEXT_SHOWCASE_FONTS.DISPLAY`, the scene JSON's `fonts`
+  lists `plexSansDisplay`). A dark wall with the glows (0.12 em; intensity 2.5 on a 0.14 em
+  glow; outline + glow + shadow + gradient together) and a light wall with the shadows (a sharp
+  one, a 0.12 em soft one) and a dark halo (a black glow of 0.15 em at intensity 2: at 0.8, then 1,
+  it read as a thin dark edge, the falloff being steep), each text 0.34 m; a `BILLBOARD` `SCREEN`
+  text of 18 px over each wall (`Glow 18 px`, `Shadow 18 px`). `#region text-glow-shadow` for
+  Phase 5's Hub page.
+- **Near and far are two views of the same texts:** the station's own (9 m) and `glowFar`
+  (`TEXT_SHOWCASE_VIEWS`, from 25 m: the walls' texts about 10 px tall, the `SCREEN` ones as near;
+  first tried from 35 m, where the station was too small to judge and the ground's far corner
+  showed). The ground grew east again, to x 137 (180 m wide, its west edge kept). Both views are
+  in the scene's tab (it lists the stations and views) and `scenes.config.ts`' variants (`glow`,
+  `glowFar`).
+- **Seen:** WebGPU and WebGL2 (the real GPU, `navigator.gpu` hidden) alike, near and far; no
+  console error or warning.
+- **The scene runner** (`--config quick`, WebGPU): `glow` and `glowFar` recorded, then run again
+  within tolerance (mean 0.004, max 2). `effects` recorded again: the new station's sign and walls
+  now show at its right edge (the only difference, no text's edge), and passes again after. The
+  older views stay as Phase 1 found them (recording them all is the epic's Before the PR).
+- `yarn test` (5,256), `tsc` (both), lint and `yarn hub:build` pass.
 
 ### Phase 3: Fades
 

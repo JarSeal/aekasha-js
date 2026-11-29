@@ -33654,7 +33654,7 @@
     },
     "textShowcase": {
       "name": "Text showcase (p392)",
-      "description": "The text feature's verification scene (p390's epic, built up by each plan; p392 Phase 2 starts it): signposted stations along a ground plane, each sign itself a text. Sizing: WORLD texts in metres beside SCREEN texts in CSS pixels at 0, 8, 20 and 40 m (the first shrink with distance, the second keep their size). Orientation: PLANE on a wall, on the ground and turned 40°, BILLBOARD facing the camera, BILLBOARD_Y turning about the world's up. Wrapping and alignment: a paragraph wrapped at 3.2 m, LEFT, CENTER and RIGHT, a hyphen break and a blank line, and a marker at each anchor point. Attached: a cart sliding on the physics step clock with a nameplate attached to its entity (bound, so it goes with it), and a counter in digitsDisplay as a text entity circling it, rewritten every step. Sharpness: a 3 m Æ, 4 and 6 px SCREEN texts, a long line lying on the ground for grazing angles, and a text swinging ±60° on the step clock (a plane text's back draws nothing). Scene JSON: texts written in this file's texts (made by the scene load after its meshes), one a child of a JSON crate (entityOpts.parent), with a JSON colour and a SCREEN size. The fonts are the toolkit's plexSans, plexMono and digitsDisplay. The DAY_NIGHT sky stands still at 11:00. Debug env: the scene's Text showcase tab flies the camera to each station and two close views (the Æ magnified, the ground line at a grazing angle) and tours the stations.",
+      "description": "The text feature's verification scene (p390's epic, built up by each plan; p392 Phase 2 starts it): signposted stations along a ground plane, each sign itself a text. Sizing: WORLD texts in metres beside SCREEN texts in CSS pixels at 0, 8, 20 and 40 m (the first shrink with distance, the second keep their size). Orientation: PLANE on a wall, on the ground and turned 40°, BILLBOARD facing the camera, BILLBOARD_Y turning about the world's up. Wrapping and alignment: a paragraph wrapped at 3.2 m, LEFT, CENTER and RIGHT, a hyphen break and a blank line, and a marker at each anchor point. Attached: a cart sliding on the physics step clock with a nameplate attached to its entity (bound, so it goes with it), and a counter in digitsDisplay as a text entity circling it, rewritten every step. Sharpness: a 3 m Æ, 4 and 6 px SCREEN texts, a long line lying on the ground for grazing angles, and a text swinging ±60° on the step clock (a plane text's back draws nothing). Scene JSON: texts written in this file's texts (made by the scene load after its meshes), one a child of a JSON crate (entityOpts.parent), with a JSON colour and a SCREEN size. Effects: an outline, a softness, a pulse (on the physics step clock) and a gradient each alone and all four together. Glow and shadow: glows on a dark wall, shadows and a dark halo on a light one, a SCREEN text with each, seen near and from 25 m. The fonts are the toolkit's plexSans, plexMono, digitsDisplay and plexSansDisplay (twice the others' distance range, for the glows). The DAY_NIGHT sky stands still at 11:00. Debug env: the scene's Text showcase tab flies the camera to each station and three other views (the Æ magnified, the ground line at a grazing angle, the Glow and shadow station from afar) and tours the stations.",
       "cameras": [
         {
           "camProps": {
@@ -33813,6 +33813,22 @@
           "__vramBytes": {
             "in": 262144,
             "out": 262144
+          }
+        },
+        {
+          "id": "plexSansDisplay",
+          "type": "MTSDF",
+          "name": "IBM Plex Sans Bold",
+          "__sourcePath": "src/toolkit/fonts/plexSansDisplay/plexSansDisplay.font.json",
+          "__url": "/aek-assets/toolkit/fonts/plexSansDisplay/plexSansDisplay.layout.2f87e1a8.json",
+          "__atlasUrl": "/aek-assets/toolkit/fonts/plexSansDisplay/plexSansDisplay.atlas.4c75617e.ktx2",
+          "__bytes": {
+            "in": 85236,
+            "out": 355742
+          },
+          "__vramBytes": {
+            "in": 1048576,
+            "out": 1048576
           }
         }
       ],

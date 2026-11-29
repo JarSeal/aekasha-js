@@ -3,7 +3,9 @@
 // makes its station's meshes and texts around its x; the attached station also returns its step
 // system. The Scene JSON station's texts and crate are the scene JSON's (`textShowcase.scene.json`'s
 // `texts` and `meshes`, p392 Phase 3): only its sign is made here. The Effects station (p393) has
-// each effect alone and all together, its pulses on the scene's step clock (`textShowcase.ts`).
+// each effect alone and all together, its pulses on the scene's step clock (`textShowcase.ts`);
+// the Glow and shadow station (p393 Phase 2) the effects reaching out from the edge, in
+// `plexSansDisplay` (encoded with twice the others' distance range), seen near and from afar.
 import * as THREE from 'three/webgpu';
 import { createMaterial, createMeshEntity, type ECSWorld } from 'aekasha';
 import {
@@ -21,6 +23,7 @@ export const TEXT_SHOWCASE_FONTS = {
   SANS: 'plexSans',
   MONO: 'plexMono',
   DIGITS: 'digitsDisplay',
+  DISPLAY: 'plexSansDisplay',
 } as const;
 
 /** A station: its id, its title and its line, its centre on x */
@@ -35,6 +38,12 @@ export const TEXT_SHOWCASE_STATIONS: TextShowcaseStation[] = [
   { id: 'sharpness', title: 'Sharpness', line: '6 px to 3 m · grazing · swinging', x: 26 },
   { id: 'json', title: 'Scene JSON', line: 'texts · entityOpts.parent · { r, g, b }', x: 39 },
   { id: 'effects', title: 'Effects', line: 'outline · softness · pulse · gradient', x: 52 },
+  {
+    id: 'glow',
+    title: 'Glow and shadow',
+    line: 'glow · shadow · near and far · WORLD and SCREEN',
+    x: 65,
+  },
 ];
 
 /** A camera pose: where it stands and the point it looks at */
@@ -67,6 +76,13 @@ export const TEXT_SHOWCASE_VIEWS: { id: string; title: string; pose: TextShowcas
     id: 'grazing',
     title: 'Grazing',
     pose: { pos: { x: 27.5, y: 0.35, z: 7 }, look: { x: 27.5, y: 0, z: -20 } },
+  },
+  {
+    // The Glow and shadow station from 25 m: its WORLD texts about 10 px tall, its SCREEN ones
+    // the size they are up close
+    id: 'glowFar',
+    title: 'Glow and shadow from afar',
+    pose: { pos: { x: 65, y: 2.6, z: 24 }, look: { x: 65, y: 1.3, z: -1 } },
   },
 ];
 
@@ -120,9 +136,10 @@ const text = (props: Omit<TextProps, 'font'> & { font?: string }) =>
 export const createTextShowcaseGround = () => {
   createMeshEntity(
     {
-      geo: { type: 'BOX', params: { width: 118, height: 0.2, depth: 100 } },
+      // West edge at x -43; east to 137, so the Glow and shadow station's far view sees no corner
+      geo: { type: 'BOX', params: { width: 180, height: 0.2, depth: 100 } },
       mat: material('#4c5248'),
-      position: { x: 16, y: -0.1, z: 0 },
+      position: { x: 47, y: -0.1, z: 0 },
       receiveShadow: true,
     },
     { appId: 'textShowcaseGround', debugData: { name: 'Text showcase: ground' } }
@@ -405,5 +422,91 @@ export const createEffectsStation = (x: number) => {
     color: COLORS.dark,
     effects: { softness: 0.15 },
     position: { x: x + 2.4, y: 0.6, z: 0 },
+  });
+};
+
+/** Glow and shadow: the glows on a dark wall, the shadows on a light one, a SCREEN text with each
+ * above them, all in `plexSansDisplay` (a reach of 0.15 em); the far view (`glowFar`) sees the
+ * same texts from 25 m */
+export const createGlowStation = (x: number) => {
+  const wall = { width: 4.2, height: 2.4, gap: 0.6 };
+  const darkX = x - (wall.width + wall.gap) / 2;
+  const lightX = x + (wall.width + wall.gap) / 2;
+  box(
+    'glowDarkWall',
+    { x: wall.width, y: wall.height, z: 0.2 },
+    { x: darkX, y: 1.2, z: 0 },
+    COLORS.dark
+  );
+  box(
+    'glowLightWall',
+    { x: wall.width, y: wall.height, z: 0.2 },
+    { x: lightX, y: 1.2, z: 0 },
+    '#d9d3c7'
+  );
+  const row = (
+    wallX: number,
+    y: number,
+    label: string,
+    color: string,
+    effects: TextProps['effects']
+  ) =>
+    text({
+      text: label,
+      font: TEXT_SHOWCASE_FONTS.DISPLAY,
+      size: 0.34,
+      color,
+      anchor: 'MIDDLE_LEFT',
+      effects,
+      position: { x: wallX - wall.width / 2 + 0.3, y, z: 0.11 },
+    });
+  // #region text-glow-shadow (shown in the Hub: features/text, "Effects")
+  row(darkX, 1.9, 'Glow 0.12 em', COLORS.title, {
+    glow: { radius: 0.12, color: '#ff8a3d' },
+  });
+  // Past an intensity of 1 the glow is brighter than its colour, its alpha saturated
+  row(darkX, 1.2, 'Intensity 2.5', '#ffe2c4', {
+    glow: { radius: 0.14, color: '#ff5a2d', intensity: 2.5 },
+  });
+  row(darkX, 0.5, 'All together', COLORS.title, {
+    outline: { width: 0.04, color: '#0d1a33' },
+    glow: { radius: 0.14, color: COLORS.cool },
+    shadow: { offset: { x: 0.06, y: -0.06 }, softness: 0.08 },
+    gradient: { top: '#ffffff', bottom: COLORS.cool },
+  });
+  row(lightX, 1.9, 'Drop shadow', COLORS.accent, {
+    shadow: { offset: { x: 0.05, y: -0.06 }, opacity: 0.7 },
+  });
+  row(lightX, 1.2, 'Soft 0.12 em', COLORS.title, {
+    shadow: { offset: { x: 0.08, y: -0.08 }, softness: 0.12, opacity: 0.9 },
+  });
+  // A dark glow: a halo that keeps a light text legible on a light ground (an intensity of 2
+  // keeps it opaque further out)
+  row(lightX, 0.5, 'Dark halo', COLORS.title, {
+    glow: { radius: 0.15, color: '#000000', intensity: 2 },
+  });
+  // #endregion text-glow-shadow
+  // SCREEN: the same pixels near and far (its em is 18 px, so its glow's 0.15 em is 2.7 px)
+  text({
+    text: 'Glow 18 px',
+    font: TEXT_SHOWCASE_FONTS.DISPLAY,
+    size: 18,
+    sizing: 'SCREEN',
+    orientation: 'BILLBOARD',
+    anchor: 'BOTTOM_CENTER',
+    color: COLORS.title,
+    effects: { glow: { radius: 0.15, color: '#ff8a3d', intensity: 1.5 } },
+    position: { x: darkX, y: wall.height + 0.08, z: 0 },
+  });
+  text({
+    text: 'Shadow 18 px',
+    font: TEXT_SHOWCASE_FONTS.DISPLAY,
+    size: 18,
+    sizing: 'SCREEN',
+    orientation: 'BILLBOARD',
+    anchor: 'BOTTOM_CENTER',
+    color: COLORS.title,
+    effects: { shadow: { offset: { x: 0.06, y: -0.08 }, opacity: 0.8 } },
+    position: { x: lightX, y: wall.height + 0.08, z: 0 },
   });
 };

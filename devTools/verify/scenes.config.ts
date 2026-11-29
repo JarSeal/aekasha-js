@@ -503,13 +503,20 @@ export const SCENE_VERIFY_CONFIG: Record<string, SceneVerifyConfig> = {
   textShowcase: {
     variants: [
       { id: 'overview', params: {}, reason: 'Every station from the scene camera' },
-      ...['sizing', 'orientation', 'layout', 'attached', 'sharpness', 'json', 'effects'].map(
-        (station) => ({
-          id: station,
-          params: { textShowcaseStation: station },
-          reason: `The ${station} station up close: its texts' edges`,
-        })
-      ),
+      ...[
+        'sizing',
+        'orientation',
+        'layout',
+        'attached',
+        'sharpness',
+        'json',
+        'effects',
+        'glow',
+      ].map((station) => ({
+        id: station,
+        params: { textShowcaseStation: station },
+        reason: `The ${station} station up close: its texts' edges`,
+      })),
       {
         id: 'closeUp',
         params: { textShowcaseStation: 'closeUp' },
@@ -519,6 +526,11 @@ export const SCENE_VERIFY_CONFIG: Record<string, SceneVerifyConfig> = {
         id: 'grazing',
         params: { textShowcaseStation: 'grazing' },
         reason: 'Low over the text lying on the ground: its far glyphs at a grazing angle',
+      },
+      {
+        id: 'glowFar',
+        params: { textShowcaseStation: 'glowFar' },
+        reason: 'The glows and shadows from 25 m: about 10 px tall, the SCREEN ones as near',
       },
     ],
     // The scene's tab (its stations and camera path), the Text tab and the first text's edit
