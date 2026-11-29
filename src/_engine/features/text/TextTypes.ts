@@ -79,7 +79,7 @@ export type TextEffectName = (typeof TEXT_EFFECTS)[number];
 /**
  * A band of its own colour around the glyphs' edge, outside the fill.
  *
- * Its width can't pass the font atlas's reach, `0.5 × pxRange ÷ size` em (0.083 em for a font
+ * Its width can't pass the font atlas's reach, `0.45 × pxRange ÷ size` em (0.075 em for a font
  * encoded at 48 px with an 8 px range): a wider one is clamped, and warned about in a debug build.
  */
 export type TextOutline = {

@@ -139,18 +139,18 @@ describe('the packing', () => {
   });
 
   test('past the reach: clamped, warned once per text and effect with the range that reaches', () => {
-    expect(getTextEffectReach(font)).toBeCloseTo(1 / 12);
+    expect(getTextEffectReach(font)).toBeCloseTo(0.9 / 12);
     const text = textOf({ outline: { width: 0.15 }, softness: 0.5 });
     const layout = getTextEffectLayout(outline | softness);
     const out = new Float32Array(layout.floats);
     packTextEffects(text, layout, out);
     packTextEffects(text, layout, out);
-    // The outline's reach is half the range (0.5 field units), a softness's the whole of it
-    expect(out[layout.offsets.outlineWidth!]).toBeCloseTo(0.5);
-    expect(out[layout.offsets.softness!]).toBeCloseTo(1);
+    // The outline's reach is 90 % of half the range (0.45 field units), a softness's twice it
+    expect(out[layout.offsets.outlineWidth!]).toBeCloseTo(0.45);
+    expect(out[layout.offsets.softness!]).toBeCloseTo(0.9);
     expect(m.lwarn).toHaveBeenCalledTimes(2);
-    expect(m.lwarn.mock.calls[0][0]).toMatch(/0\.15 em .*"sans".*0\.083 em.*pxRange 15 or more/);
-    expect(m.lwarn.mock.calls[1][0]).toMatch(/softness 0\.5 em.*pxRange 24 or more/);
+    expect(m.lwarn.mock.calls[0][0]).toMatch(/0\.15 em .*"sans".*0\.075 em.*pxRange 16 or more/);
+    expect(m.lwarn.mock.calls[1][0]).toMatch(/softness 0\.5 em.*pxRange 27 or more/);
   });
 
   test('a box without height: no gradient span (one colour)', () => {

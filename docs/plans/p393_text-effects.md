@@ -100,7 +100,8 @@ Decisions taken in step 1 (where the design was open or the sketch disagreed wit
   table holds distance units: `em × font size ÷ pxRange` (the font's: a table is per font), so the
   graph compares with the field directly.
 - **The reach** is how far the field goes past the edge: `0.5 × pxRange ÷ size` em outwards (the
-  toolkit's fonts, 8 px at 48 px: **0.083 em**). An outline is clamped to it, a softness to twice
+  toolkit's fonts, 8 px at 48 px: **0.083 em**; step 2 takes 90 % of it, 0.075 em, see its As
+  built). An outline is clamped to it, a softness to twice
   it (its ramp is centred on the edge), at the packing (the font can change after `setEffect`),
   warned once per text and effect in the debug env with the `pxRange` that would reach. D1's
   sketch values (an outline of 0.15 em, a glow of 0.6) are past it with the toolkit's fonts. The
@@ -163,6 +164,44 @@ As built (step 1, 2026-11-29; the values are written, no graph reads them yet):
   on again; an invalid value), `TextSystem.test.ts` (2: a table per effect set, its rows wider,
   the values written, a value change in place, a set change moving table; the gradient's box after
   a relayout). `yarn test`: 5,247 pass.
+
+As built (step 2, 2026-11-29; macOS, Chrome, Apple GPU):
+
+- **Files:** `TextEffects.ts` (new, the renderer's chunk): `textTimeUniform`, `TextEffectReads`
+  (a row's effect values: in the vertex stage straight from the table, in the fragment stage
+  through a flat varying per texel, made on first use; a value the layout lacks throws, named),
+  `applyTextColorEffects`, `applyTextEdgeEffects`, `hasTextColorEffects`, `hasTextEdgeEffects`.
+  `MtsdfNode.ts`' `sampleMtsdfFields(atlas, uv)` gives the median and the true distance from one
+  sample (`trueDistance`: an `MTSDF`'s alpha, the median on an `MSDF`, R on an `SDF`);
+  `sampleMtsdfDistance` is its `distance`. `TextMaterial.ts` builds them only for a variant with
+  their bits, so a variant without effects builds the plain fill as before (`sampleMtsdf`, the
+  flat colour varying). The system sets `textTimeUniform` from `getElapsedTime()` each frame.
+- **Colour, vertex stage:** the gradient by the vertex's y in the text's space over the row's
+  box (exact per vertex), then the pulse: **`mix × (0.5 − 0.5 cos(2π (t ÷ period + phase)))`**,
+  not D2's `0.5 + 0.5 sin`: phase 0 starts at the text's colour and peaks halfway. With a
+  gradient the colour varying is smooth, else flat.
+- **Edge, fragment stage:** the ramp a screen pixel in field units (`1 ÷ screenPxRange`), widened
+  to the softness (at most 1). **The softness moves the fill's distance from the median to the
+  true distance** as the ramp outgrows the pixel (`mix(median, true, 1 − pixel ÷ ramp)`): seen at
+  0.16 em, the median drew spikes past the corners of `f` and `t`; the true distance gives a clean
+  blur (a blur's corners are round anyway), and a softness under a pixel stays sharp. The outline
+  is the true distance's coverage at `max(0.5 − width, ramp ÷ 2)`, the fill composited over it
+  (premultiplied, then back to a straight colour for three's output).
+- **The reach is 90 % of the field's half range** (`REACH_SHARE`, `0.45 × pxRange ÷ size`: 0.075 em
+  for the toolkit's fonts, a softness 0.15 em): an outline at 0.08 em (threshold 0.02 field
+  units) came out in texel-sized lumps where the field runs out at the tile's edge; 0.06 em is
+  clean, 0.075 nearly so. The warning's `pxRange` that reaches counts the share.
+- **Seen** (a scratchpad harness: texts with each effect attached to the camera on
+  `textShowcase`): WebGPU and WebGL2 (the real GPU, `navigator.gpu` hidden) alike; an outline
+  (0.06 em, and a 0.15 one clamped with its one warning), a softness, a pulse (red, then white
+  half a period later), a gradient (per line of the box: two-line texts span it), all four
+  together, a 1.4 m `AV` with an outline (round outer corners, the fill's corners sharp) and a
+  0.16 em soft `soft`. No console error.
+- **SBP** (`yarn sbp`): every budget within; `_engine/features/text` 2.6 kB in the first download
+  (unchanged); lazy, `TextSystem.js` 8.3 kB (6.9 after p392) and `TextObject.js` 3.0 kB (1.9: the
+  effect state and its colours).
+- **Tests:** `TextBatch.test.ts` (2: every effect set's material and table width; the edge's
+  reads and a missing value's error). `yarn test`: 5,249 pass.
 
 ### Phase 2: Shadow and glow
 

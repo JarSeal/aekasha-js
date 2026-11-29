@@ -1,6 +1,6 @@
 import { describe, expect, test } from 'vitest';
 import * as THREE from 'three/webgpu';
-import { int } from 'three/tsl';
+import { float, int, vec3 } from 'three/tsl';
 import type { Node } from 'three/webgpu';
 import type { FontData } from './Fonts';
 import {
@@ -13,6 +13,8 @@ import {
   type TextBatchSlot,
 } from './TextBatch';
 import { TextBatchTable } from './TextBatchTable';
+import { getTextEffectLayout } from './TextEffectLayout';
+import { applyTextEdgeEffects, TextEffectReads } from './TextEffects';
 import { TextLayoutBuffer } from './TextLayout';
 import { TEXT_ATLAS_ATTRIBUTE, TEXT_PLANE_ATTRIBUTE, TEXT_ROW_ATTRIBUTE } from './TextMaterial';
 import type { TextObject } from './TextObject';
@@ -27,7 +29,9 @@ import {
   describeTextVariant,
   getTextVariant,
   resolveTextBlend,
+  TEXT_EFFECT_BITS,
   TEXT_VARIANT_BLEND,
+  TEXT_VARIANT_EFFECTS_MASK,
   TEXT_VARIANT_SCREEN,
 } from './TextVariants';
 
@@ -288,6 +292,38 @@ describe('TextBatch', () => {
     ]);
     expect([blended.alphaToCoverage, blended.side]).toEqual([false, THREE.DoubleSide]);
     expect(billboard.mesh.frustumCulled).toBe(false);
+  });
+});
+
+describe('the effects’ graph', () => {
+  test('every effect set builds its vertex stage; its table as wide as its layout', () => {
+    for (let bits = 0; bits <= TEXT_VARIANT_EFFECTS_MASK; bits += TEXT_EFFECT_BITS.outline) {
+      const table = newTable(TEXT_VARIANT_BLEND | bits);
+      expect(table.table.texelsPerRow).toBe(4 + getTextEffectLayout(bits).texels);
+      table.dispose();
+    }
+  });
+
+  test('the edge: every read the outline and softness need is in the layout', () => {
+    const bits = TEXT_EFFECT_BITS.outline | TEXT_EFFECT_BITS.softness;
+    const table = new TextTable(4 + getTextEffectLayout(bits).texels);
+    const reads = new TextEffectReads(
+      table,
+      int(0) as unknown as Node<'int'>,
+      getTextEffectLayout(bits)
+    );
+    const edge = applyTextEdgeEffects(
+      bits,
+      reads,
+      float(0.6) as unknown as Node<'float'>,
+      float(0.6) as unknown as Node<'float'>,
+      float(4) as unknown as Node<'float'>,
+      vec3(1, 1, 1) as unknown as Node<'vec3'>
+    );
+    expect(edge.coverage).toBeTruthy();
+    expect(edge.rgb).toBeTruthy();
+    // A value the variant doesn't have is a build error, named
+    expect(() => reads.fragment('pulseMix')).toThrow(/pulseMix/);
   });
 });
 

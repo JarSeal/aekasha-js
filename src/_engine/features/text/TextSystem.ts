@@ -18,13 +18,14 @@
 import * as THREE from 'three/webgpu';
 import { IS_DEBUG_ENV } from '../../kernel/config/Config';
 import { ComponentType } from '../../kernel/ecs/ECSCoreComponents';
-import { getMainLoopFrame } from '../../kernel/loop/MainLoop';
+import { getElapsedTime, getMainLoopFrame } from '../../kernel/loop/MainLoop';
 import { getRootScene } from '../../kernel/scene/Scene';
 import { lerror, lwarn } from '../../utils/Logger';
 import type { FontData } from './Fonts';
 import { getTextCellKey, TEXT_DYNAMIC_CELL, TextBatch, type TextBatchSlot } from './TextBatch';
 import { TextBatchTable } from './TextBatchTable';
 import { packTextEffects } from './TextEffectLayout';
+import { textTimeUniform } from './TextEffects';
 import { TextLayoutBuffer } from './TextLayout';
 import { TEXT_DIRTY_BATCH, TEXT_DIRTY_LAYOUT, TEXT_DIRTY_ROW, type TextObject } from './TextObject';
 import { layoutTextObject } from './TextObjectLayout';
@@ -241,6 +242,8 @@ const updateQueuedText = (text: TextObject) => {
  */
 export const updateTexts = (frame = getMainLoopFrame()) => {
   pass++;
+  // The pulses' clock (p393): the main loop's time, still while it's paused
+  textTimeUniform.value = getElapsedTime();
   const queue = getTextUpdateQueue();
   for (let i = 0; i < queue.length; i++) updateQueuedText(queue[i]);
   clearTextUpdateQueue();

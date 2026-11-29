@@ -3,8 +3,9 @@
 // from the batch's table (TextTable.ts) and filled by the atlas's coverage (MtsdfNode.ts).
 //
 // The batch's mesh sits at the origin, untransformed (`matrixAutoUpdate` off), so the position
-// node's value is the world position. Orientation, sizing and blend are the variant's
-// (TextVariants.ts): fixed per material, so the graph has no branch on them.
+// node's value is the world position. Orientation, sizing, blend and the effects (p393,
+// TextEffects.ts) are the variant's (TextVariants.ts): fixed per material, so the graph has no
+// branch on them, and a variant without effects builds the plain fill.
 import * as THREE from 'three/webgpu';
 import {
   attribute,
@@ -23,9 +24,27 @@ import {
   viewport,
 } from 'three/tsl';
 import type { Node } from 'three/webgpu';
-import { sampleMtsdf, type MtsdfAtlas } from './MtsdfNode';
+import {
+  getMtsdfScreenPxRange,
+  sampleMtsdf,
+  sampleMtsdfFields,
+  type MtsdfAtlas,
+} from './MtsdfNode';
+import { getTextEffectLayout } from './TextEffectLayout';
+import {
+  applyTextColorEffects,
+  applyTextEdgeEffects,
+  hasTextColorEffects,
+  hasTextEdgeEffects,
+  TextEffectReads,
+} from './TextEffects';
 import type { TextTable } from './TextTable';
-import { getVariantBlend, getVariantOrientation, getVariantSizing } from './TextVariants';
+import {
+  getVariantBlend,
+  getVariantOrientation,
+  getVariantSizing,
+  hasVariantEffect,
+} from './TextVariants';
 
 /** The glyph instance attribute of its quad in the text's space: x, y, width, height */
 export const TEXT_PLANE_ATTRIBUTE = 'textPlane';
@@ -91,6 +110,8 @@ export class TextNodeMaterial extends THREE.MeshBasicNodeMaterial {
 
   private readonly atlas: MtsdfAtlas;
   private readonly uvNode: Node<'vec2'>;
+  /** The row's effect values (an outline's and a softness's read in the fragment stage) */
+  private readonly effects: TextEffectReads;
 
   /** three's node material type name. */
   static get type() {
@@ -116,6 +137,7 @@ export class TextNodeMaterial extends THREE.MeshBasicNodeMaterial {
     const m1 = table.readTexel(row, 1);
     const m2 = table.readTexel(row, 2);
     const color = table.readTexel(row, 3);
+    this.effects = new TextEffectReads(table, row, getTextEffectLayout(variant));
 
     // The template quad's corner: 0..1 both ways, y up
     const corner = positionGeometry.xy;
@@ -138,9 +160,24 @@ export class TextNodeMaterial extends THREE.MeshBasicNodeMaterial {
       vec2(tile.x.add(corner.x.mul(tile.z)), tile.y.add(float(1).sub(corner.y).mul(tile.w))),
       'vTextUv'
     ) as unknown as Node<'vec2'>;
-    const rowColor = varying(color, 'vTextColor').setInterpolation(
-      THREE.InterpolationSamplingType.FLAT
-    ) as unknown as Node<'vec4'>;
+    // The colour effects run here, per vertex; a gradient varies over the quad (smooth), else the
+    // colour is the text's (flat)
+    const vertexColor = hasTextColorEffects(variant)
+      ? vec4(
+          applyTextColorEffects(
+            variant,
+            this.effects,
+            color.xyz as unknown as Vec3Node,
+            local.y as unknown as FloatNode
+          ),
+          color.w
+        )
+      : color;
+    const rowColor = (hasVariantEffect(variant, 'gradient')
+      ? varying(vertexColor, 'vTextColor')
+      : varying(vertexColor, 'vTextColor').setInterpolation(
+          THREE.InterpolationSamplingType.FLAT
+        )) as unknown as Node<'vec4'>;
     this.colorNode = vec4(rowColor.xyz, 1) as unknown as THREE.Node<'vec4'>;
     this.opacityNode = rowColor.w as unknown as THREE.Node<'float'>;
 
@@ -159,7 +196,9 @@ export class TextNodeMaterial extends THREE.MeshBasicNodeMaterial {
   setupDiffuseColor(builder: THREE.NodeBuilder) {
     super.setupDiffuseColor(builder);
     // Outside any branch: fwidth needs uniform control flow
-    const coverage = sampleMtsdf(this.atlas, this.uvNode);
+    const coverage = hasTextEdgeEffects(this.variant)
+      ? this.setupEdgeEffects()
+      : sampleMtsdf(this.atlas, this.uvNode);
     if (this.transparent || builder.renderer.currentSamples > 0) {
       diffuseColor.a.mulAssign(coverage);
     } else {
@@ -168,5 +207,23 @@ export class TextNodeMaterial extends THREE.MeshBasicNodeMaterial {
       coverage.lessThan(0.5).discard();
       diffuseColor.a.assign(1);
     }
+  }
+
+  /** The fill with an outline or a softness: the colour composited, the coverage returned */
+  private setupEdgeEffects(): FloatNode {
+    const { distance, trueDistance } = sampleMtsdfFields(this.atlas, this.uvNode);
+    const screenPxRange = getMtsdfScreenPxRange(this.atlas, this.uvNode, distance);
+    const { coverage, rgb } = applyTextEdgeEffects(
+      this.variant,
+      this.effects,
+      distance,
+      trueDistance,
+      screenPxRange,
+      diffuseColor.rgb as unknown as Vec3Node
+    );
+    if (hasVariantEffect(this.variant, 'outline')) {
+      diffuseColor.assign(vec4(rgb, diffuseColor.a));
+    }
+    return coverage;
   }
 }

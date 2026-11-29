@@ -34,18 +34,36 @@ export const median3 = (r: Node<'float'>, g: Node<'float'>, b: Node<'float'>) =>
   max(min(r, g), min(max(r, g), b));
 
 /**
- * The atlas's distance at `uv` (0..1, 0.5 on the edge): the median of RGB, or R for an `SDF`.
+ * The atlas's two distances at `uv` from one sample (0..1, 0.5 on the edge): `distance`, the
+ * median of RGB (R for an `SDF`: sharp corners, the fill's), and `trueDistance`, the true SDF in
+ * an `MTSDF`'s alpha (round corners, clean away from the edge: the effects reaching outwards; the
+ * median on an `MSDF`, whose alpha is 1).
  * @internal
  */
-export const sampleMtsdfDistance = (atlas: MtsdfAtlas, uv: Node<'vec2'>): Node<'float'> => {
+export const sampleMtsdfFields = (
+  atlas: MtsdfAtlas,
+  uv: Node<'vec2'>
+): { distance: Node<'float'>; trueDistance: Node<'float'> } => {
   const sample = texture(atlas.texture, uv as unknown as Parameters<typeof texture>[1]);
-  if (atlas.type === 'SDF') return sample.r as unknown as Node<'float'>;
-  return median3(
+  if (atlas.type === 'SDF') {
+    const r = sample.r as unknown as Node<'float'>;
+    return { distance: r, trueDistance: r };
+  }
+  const distance = median3(
     sample.r as unknown as Node<'float'>,
     sample.g as unknown as Node<'float'>,
     sample.b as unknown as Node<'float'>
   );
+  const trueDistance = atlas.type === 'MTSDF' ? (sample.a as unknown as Node<'float'>) : distance;
+  return { distance, trueDistance };
 };
+
+/**
+ * The atlas's distance at `uv` (0..1, 0.5 on the edge): the median of RGB, or R for an `SDF`.
+ * @internal
+ */
+export const sampleMtsdfDistance = (atlas: MtsdfAtlas, uv: Node<'vec2'>): Node<'float'> =>
+  sampleMtsdfFields(atlas, uv).distance;
 
 /**
  * Screen pixels the atlas's distance range spans at `uv`: the smaller of the isotropic estimate

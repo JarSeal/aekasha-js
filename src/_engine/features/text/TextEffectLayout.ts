@@ -96,13 +96,18 @@ export const getTextEffectLayout = (variant: number): TextEffectLayout => {
   return layout;
 };
 
+// p393 step 2: an outline's edge in the field's last tenth (where it runs out at the tile's
+// edge) came out in texel-sized lumps, on the toolkit's fonts at 0.08 of their 0.083 em.
+/** The share of the field's half range an effect may use. */
+const REACH_SHARE = 0.9;
+
 /**
- * How far past a glyph's edge a font's distance field reaches, in em: half its range in atlas
- * pixels over its glyph size. An outline can't be wider, a softness twice it.
+ * How far past a glyph's edge a font's distance field reaches cleanly, in em: 90 % of half its
+ * range in atlas pixels over its glyph size. An outline can't be wider, a softness twice it.
  * @internal
  */
 export const getTextEffectReach = (font: Pick<FontData, 'size' | 'pxRange'>) =>
-  (0.5 * font.pxRange) / font.size;
+  (REACH_SHARE * 0.5 * font.pxRange) / font.size;
 
 /** The texts warned about an effect past the reach, by the effects' bits warned */
 const warnedReach = new WeakMap<TextObject, number>();
@@ -122,8 +127,8 @@ const clampToReach = (
       warnedReach.set(text, warned | bit);
       const { font } = text;
       // The pxRange that reaches it: an outline's is twice its width, a softness's its own, in
-      // atlas pixels
-      const needed = Math.ceil((effect === 'outline' ? 2 : 1) * value * font.size);
+      // atlas pixels, over the share used
+      const needed = Math.ceil(((effect === 'outline' ? 2 : 1) * value * font.size) / REACH_SHARE);
       const what = effect === 'outline' ? "its outline's width" : 'its softness';
       lwarn(
         `[Text] Text "${text.id}": ${what} ${value} em is past what the font "${font.id}" reaches (${round(max)} em: pxRange ${font.pxRange} at size ${font.size}); clamped. A font encoded with pxRange ${needed} or more reaches it.`
