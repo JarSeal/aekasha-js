@@ -1,25 +1,27 @@
 // Ribbon decals (p309 D4, Phase 4): strips along a path on a terrain block, eg. tyre tracks, drawn
-// by a decal pool like its other decals (`RuntimeDecals.ts`), each ribbon one decal of the pool.
+// by a decal pool like its other decals (`aekasha/decals`' pools since p396: each ribbon a patch
+// this module writes, `spawnDecalPatch`), each ribbon one decal of the pool.
 // `spawnRibbonDecal` stamps one path; `createDecalTrail` follows a moving point and stamps its path
 // in segments as it grows, each joined to the last (the same row at the joint, the cell's tiles
 // running on), its first start and its last end faded, so a vehicle's track is a line of decals
 // that the pool's lifetimes and FIFO fade out from the tail. The strip's geometry is
 // `DecalRibbonPatch.ts`.
 import { getMaterial, lwarn } from 'aekasha';
+import { resolveDecalSource, spawnDecalPatch } from 'aekasha/decals';
+import type {
+  AtlasDecalSource,
+  DecalPatchCounts,
+  DecalPatchTarget,
+  DecalPool,
+  DecalSpawnLife,
+  SpawnDecalPatchOpts,
+} from 'aekasha/decals';
 import type { TerrainBlock } from 'aekasha/terrain';
 import { createFlatBlockSurface } from '../blocks/BlockSurface';
+import { readDecalBlockTarget } from './BlockDecalSurface';
+import type { DecalBlockTarget } from './BlockDecalSurface';
 import { writeRibbonPatch } from './DecalRibbonPatch';
 import type { DecalRibbonCounts, DecalRibbonSpec } from './DecalRibbonPatch';
-import {
-  createPlace,
-  finishSpawn,
-  getLiveState,
-  pickCell,
-  readDecalBlockTarget,
-  releasePlace,
-  takePlace,
-} from './RuntimeDecals';
-import type { DecalBlockTarget, DecalPool, PoolState, SpawnDecalOpts } from './RuntimeDecals';
 
 const DEFAULTS = {
   /** Phase 3's offset: a ribbon's faces aren't the block's (see `DecalRibbonPatch.ts`) */
@@ -32,11 +34,12 @@ const DEFAULTS = {
 };
 const EPSILON = 1e-6;
 
-/** What and where {@link spawnRibbonDecal} stamps: {@link SpawnDecalOpts}' block, cell, look and lifetime, along a path. */
-export type SpawnRibbonDecalOpts = Omit<
-  SpawnDecalOpts,
-  'position' | 'normal' | 'size' | 'rotation'
-> & {
+/** What and where {@link spawnRibbonDecal} stamps: its block, cell, look and lifetime, along a path. */
+export type SpawnRibbonDecalOpts = DecalSpawnLife & {
+  /** The terrain block it lies on (`spawnTerrainBlock`'s result). */
+  target: TerrainBlock;
+  /** The atlas cell it shows (of the pool's `atlas`), or a list to draw one from (the pool's random stream). */
+  cell: string | readonly string[];
   /** The path in world space (x, z), on the block: it's cut at its first point off it. */
   points: readonly { x: number; z: number }[];
   /** Metres across (default the cell's `physicalSize` across, its v). */
@@ -98,9 +101,32 @@ const block: DecalBlockTarget = {
   half: 0.5,
 };
 
+/** The ribbons whose pool warned of a ribbon too long for its `maxPatchVertices` */
+const strideWarned = new WeakSet<DecalPool>();
+/** The cell's source, reused */
+const source: AtlasDecalSource = { kind: 'ATLAS', cell: '' };
+/** `spawnDecalPatch`'s options, reused: the writer of the ribbon `ribbon` holds, the decal's life
+ * set per stamp */
+const patchOpts: SpawnDecalPatchOpts = {
+  write: (patch: DecalPatchTarget, out: DecalPatchCounts) => {
+    writeRibbonPatch(block.surface, ribbon, patch.getArrays(), ribbonCounts);
+    out.vertexCount = ribbonCounts.vertexCount;
+    out.indexCount = ribbonCounts.indexCount;
+    out.stride = ribbonCounts.stride;
+    return ribbonCounts.indexCount > 0;
+  },
+};
+
+/** The pool's state check: a warning and false once it's gone */
+const isLive = (pool: DecalPool, where: string) => {
+  if (!pool.isDisposed()) return true;
+  lwarn(`${where}: the decal pool "${pool.id}" is gone (disposed, or its scene left).`);
+  return false;
+};
+
 /** The pool material's edge fade along u (`decal_edgeFade`'s x), else the material's default */
-const getEdgeShareU = (state: PoolState) => {
-  const uniforms = getMaterial(state.material)?.userData.uniforms as
+const getEdgeShareU = (pool: DecalPool) => {
+  const uniforms = getMaterial(pool.material)?.userData.uniforms as
     | Record<string, { value?: { x?: unknown } } | undefined>
     | undefined;
   const share = uniforms?.decal_edgeFade?.value?.x;
@@ -111,12 +137,12 @@ const getEdgeShareU = (state: PoolState) => {
  * a block: its block, cell and sizes resolved, its patch written into a place; null for a path
  * off the block or without length (no place taken), or one too long for the pool's patches */
 const stampRibbon = (
-  state: PoolState,
+  pool: DecalPool,
   target: TerrainBlock,
   opts: Omit<CreateDecalTrailOpts, 'segmentLength' | 'minSpacing'>,
   where: string
 ) => {
-  if (!readDecalBlockTarget(state, target, where, block)) return null;
+  if (!readDecalBlockTarget(pool.world, target, where, block)) return null;
   const { points } = ribbon;
   let count = 0;
   let length = 0;
@@ -135,7 +161,8 @@ const stampRibbon = (
   ribbon.pointCount = count;
   if (count < 2 || length < EPSILON) return null;
 
-  const cell = pickCell(state, opts.cell, where);
+  source.cell = opts.cell;
+  const cell = resolveDecalSource(pool, source, where);
   const physical = cell.size;
   const width = opts.width ?? physical?.[1] ?? NaN;
   if (!(width > 0)) {
@@ -155,28 +182,29 @@ const stampRibbon = (
   ribbon.cellRect = cell.rect;
   ribbon.lift = opts.lift ?? DEFAULTS.lift;
   ribbon.endFadeMeters = opts.endFadeMeters ?? DEFAULTS.endFadeMeters;
-  ribbon.edgeShareU = getEdgeShareU(state);
+  ribbon.edgeShareU = getEdgeShareU(pool);
   ribbon.step = surface.size / (Math.max(surface.cols, surface.rows) - 1) / 2;
   ribbon.origin.x = block.originX;
   ribbon.origin.z = block.originZ;
 
-  const index = takePlace(state);
-  const place = state.places[index] ?? createPlace(state);
-  writeRibbonPatch(surface, ribbon, place.arrays, ribbonCounts);
-  if (!ribbonCounts.indexCount) {
-    releasePlace(state, index);
+  patchOpts.color = opts.color;
+  patchOpts.opacity = opts.opacity;
+  patchOpts.lifetimeSec = opts.lifetimeSec;
+  patchOpts.fadeSec = opts.fadeSec;
+  const entityId = spawnDecalPatch(pool, patchOpts);
+  if (entityId === null) {
     lwarn(
-      `${where}: a ribbon ${length.toFixed(1)} m long doesn't fit the pool "${state.pool.id}"'s patches of ${state.maxPatchVertices} vertices: stamp it in shorter parts.`
+      `${where}: a ribbon ${length.toFixed(1)} m long doesn't fit the pool "${pool.id}"'s patches of ${pool.maxPatchVertices} vertices: stamp it in shorter parts.`
     );
     return null;
   }
-  if (ribbonCounts.stride > 1 && !state.isRibbonWarned) {
-    state.isRibbonWarned = true;
+  if (ribbonCounts.stride > 1 && !strideWarned.has(pool)) {
+    strideWarned.add(pool);
     lwarn(
-      `${where}: a ribbon ${length.toFixed(1)} m long has more rows than the pool "${state.pool.id}"'s maxPatchVertices (${state.maxPatchVertices}) hold: its steps are ${ribbonCounts.stride} times longer, further off the block (stamp shorter ribbons, or raise maxPatchVertices or the lift).`
+      `${where}: a ribbon ${length.toFixed(1)} m long has more rows than the pool "${pool.id}"'s maxPatchVertices (${pool.maxPatchVertices}) hold: its steps are ${ribbonCounts.stride} times longer, further off the block (stamp shorter ribbons, or raise maxPatchVertices or the lift).`
     );
   }
-  return finishSpawn(state, index, place, ribbonCounts, opts);
+  return entityId;
 };
 
 /**
@@ -184,7 +212,7 @@ const stampRibbon = (
  * `width` across with its cell repeating along it, every vertex on the block, its ends faded over
  * `endFadeMeters`, drawn by the pool's batch like its other decals. For a track behind a moving
  * point, {@link createDecalTrail} stamps it in joined segments.
- * @param pool the pool ({@link createDecalPool})
+ * @param pool the pool (`aekasha/decals`' `createDecalPool`)
  * @param opts the block, the path, the cell and its tiling, the ends and the decal's look and lifetime
  * @returns the ribbon's decal entity, or `null` when the path's first two points aren't on the
  * block or it has no length, when it's too long for the pool's patches (warned) or the pool is gone
@@ -209,8 +237,7 @@ const stampRibbon = (
  */
 export const spawnRibbonDecal = (pool: DecalPool, opts: SpawnRibbonDecalOpts): number | null => {
   const where = 'spawnRibbonDecal';
-  const state = getLiveState(pool, where);
-  if (!state) return null;
+  if (!isLive(pool, where)) return null;
   ribbon.points = opts.points;
   ribbon.pointCount = opts.points.length;
   ribbon.along = opts.along ?? 0;
@@ -218,7 +245,7 @@ export const spawnRibbonDecal = (pool: DecalPool, opts: SpawnRibbonDecalOpts): n
   ribbon.fadeEnd = opts.fadeEnd ?? true;
   ribbon.startDirection = undefined;
   ribbon.endDirection = undefined;
-  return stampRibbon(state, opts.target, opts, where);
+  return stampRibbon(pool, opts.target, opts, where);
 };
 
 /**
@@ -227,7 +254,7 @@ export const spawnRibbonDecal = (pool: DecalPool, opts: SpawnRibbonDecalOpts): n
  * (the same row at the joint, the cell's tiles running on), the track's start faded. `end()`
  * stamps the rest with its end faded. The pool's lifetimes and FIFO fade the track out from its
  * tail, segment by segment.
- * @param pool the pool ({@link createDecalPool})
+ * @param pool the pool (`aekasha/decals`' `createDecalPool`)
  * @param opts the block, the cell, the segments' length and the decals' look and lifetime
  * @returns the trail's `addPoint` and `end`
  * @remarks `addPoint` allocates nothing (its points are kept in reused objects) but on a frame it
@@ -256,14 +283,14 @@ export const createDecalTrail = (pool: DecalPool, opts: CreateDecalTrailOpts): D
   /** The last segment's end direction, the next one's start */
   const joint = { x: 1, z: 0 };
   /** The block's place and half side, read once: `addPoint` runs every frame */
-  const state = getLiveState(pool, where);
-  const area = state && readDecalBlockTarget(state, opts.target, where, block);
+  const isPoolLive = isLive(pool, where);
+  const area = isPoolLive && readDecalBlockTarget(pool.world, opts.target, where, block);
   const originX = area ? area.originX : 0;
   const originZ = area ? area.originZ : 0;
   const half = area ? area.half : -1;
 
   const stamp = (isEnd: boolean) => {
-    if (!state || count < 2) return null;
+    if (!isPoolLive || count < 2) return null;
     ribbon.points = points;
     ribbon.pointCount = count;
     ribbon.along = along;
@@ -271,7 +298,7 @@ export const createDecalTrail = (pool: DecalPool, opts: CreateDecalTrailOpts): D
     ribbon.fadeEnd = isEnd;
     ribbon.startDirection = isFirst ? undefined : joint;
     ribbon.endDirection = undefined;
-    const entityId = stampRibbon(state, opts.target, opts, where);
+    const entityId = stampRibbon(pool, opts.target, opts, where);
     const last = points[count - 1];
     const before = points[count - 2];
     const span = Math.hypot(last.x - before.x, last.z - before.z) || 1;

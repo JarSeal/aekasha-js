@@ -1,17 +1,21 @@
 import * as THREE from 'three/webgpu';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { ComponentType, ECSWorld, setRandomSeed } from 'aekasha';
-import type { MeshProps } from 'aekasha';
+import type {
+  DecalPatchArrays,
+  DecalPatchCounts,
+  DecalPool,
+  SpawnDecalPatchOpts,
+} from 'aekasha/decals';
 import type { TerrainBlock } from 'aekasha/terrain';
 import { generateTerrain } from 'aekasha/toolkit/geometry';
 import { createDecalTrail, spawnRibbonDecal } from './DecalRibbons';
-import { createDecalPool } from './RuntimeDecals';
-import type { CreateDecalPoolOpts } from './RuntimeDecals';
 
-// The kernel's and the features' calls the pool makes (as RuntimeDecals.test.ts' stand-ins)
+// The kernel's calls the ribbons make, and `aekasha/decals`' pool as a stand-in: a patch written
+// on real arrays and recorded (the pool itself is the engine's, tested there)
 const kernel = vi.hoisted(() => ({
-  meshes: [] as { props: MeshProps; entityId: number }[],
   warn: vi.fn(),
+  patches: [] as { arrays: DecalPatchArrays; counts: DecalPatchCounts }[],
 }));
 vi.mock('aekasha', async (importOriginal) => ({
   ...(await importOriginal<typeof import('aekasha')>()),
@@ -21,28 +25,37 @@ vi.mock('aekasha', async (importOriginal) => ({
     transparent: true,
     userData: { uniforms: { ['decal_edgeFade']: { value: { x: 0.2, y: 0.1 } } } },
   }),
-  saveBufferGeometry: (geometry: THREE.BufferGeometry) => geometry,
-  getAtlasCell: (_atlas: string, cellId: string) =>
-    ({
-      track: { uv: [0, 0, 0.5, 0.125], size: [1024, 256], data: { physicalSize: [1.8, 0.45] } },
-      bare: { uv: [0.5, 0.5, 0.75, 0.75], size: [512, 512] },
-    })[cellId],
-  createMeshEntity: (props: MeshProps, opts: { world: ECSWorld }) => {
-    const entityId = opts.world.createEntity();
-    const mesh = new THREE.Mesh(props.geo as THREE.BufferGeometry);
-    opts.world.addComponent(entityId, ComponentType.OBJECT3D, { value: mesh, _lastVersion: 0 });
-    kernel.meshes.push({ props, entityId });
-    return entityId;
-  },
-  registerOnAllSceneExits: () => () => {},
 }));
-vi.mock('aekasha/merging', () => ({
-  createMergeGroup: vi.fn(),
-  addToMergeGroup: vi.fn(),
-  updateMergeMember: vi.fn(),
-  dissolveMergeGroup: vi.fn(),
-  setMergeMemberColor: vi.fn(),
-}));
+vi.mock('aekasha/decals', async (importOriginal) => {
+  const original = await importOriginal<typeof import('aekasha/decals')>();
+  const cells: Record<string, { id: string; rect: number[]; size?: number[] }> = {
+    track: { id: 'track', rect: [0, 0, 0.5, 0.125], size: [1.8, 0.45] },
+    bare: { id: 'bare', rect: [0.5, 0.5, 0.75, 0.75] },
+  };
+  return {
+    ...original,
+    resolveDecalSource: (_pool: DecalPool, source: { cell: string }) => cells[source.cell],
+    spawnDecalPatch: (pool: DecalPool, opts: SpawnDecalPatchOpts) => {
+      if (pool.isDisposed()) return null;
+      let arrays: DecalPatchArrays | undefined;
+      const counts = { vertexCount: 0, indexCount: 0, stride: 1 };
+      const isWritten = opts.write(
+        {
+          world: pool.world,
+          poolId: pool.id,
+          maxPatchVertices: pool.maxPatchVertices,
+          where: 'spawnDecalPatch',
+          getArrays: (min) =>
+            (arrays ??= original.createDecalPatchArrays(Math.max(min ?? 0, pool.maxPatchVertices))),
+        },
+        counts
+      );
+      if (!isWritten || !arrays) return null;
+      kernel.patches.push({ arrays, counts });
+      return 100 + kernel.patches.length - 1;
+    },
+  };
+});
 
 /** The block: 8 m at grid (1, −1), its centre (8, 0, −8), its grid 0.5 m */
 const BLOCK_DEF = { id: 'meadow', grid: { x: 1, z: -1, size: 8, resolution: 17 } };
@@ -52,7 +65,7 @@ vi.mock('aekasha/terrain', () => ({
 
 const worldIds: string[] = [];
 beforeEach(() => {
-  kernel.meshes.length = 0;
+  kernel.patches.length = 0;
   kernel.warn.mockClear();
   setRandomSeed(309);
 });
@@ -60,7 +73,8 @@ afterEach(() => {
   for (const id of worldIds.splice(0)) ECSWorld.deleteWorld(id);
 });
 
-const createPool = (opts: Partial<CreateDecalPoolOpts> = {}) => {
+/** A world with the block's mesh, and a pool stand-in in it */
+const createPool = (opts: { maxPatchVertices?: number } = {}) => {
   const id = `decalRibbons-${worldIds.length}`;
   worldIds.push(id);
   const world = new ECSWorld({ id, maxEntities: 64 });
@@ -78,11 +92,42 @@ const createPool = (opts: Partial<CreateDecalPoolOpts> = {}) => {
     _lastVersion: 0,
   });
   const block = { id: 'meadow', meshEntityId } as unknown as TerrainBlock;
-  const pool = createDecalPool({ id: 'tracks', material: 'm', atlas: 'ground', world, ...opts });
+  let isDisposed = false;
+  const pool = {
+    id: 'tracks',
+    material: 'm',
+    atlas: 'ground',
+    maxDecals: 128,
+    maxPatchVertices: opts.maxPatchVertices ?? 169,
+    randomStream: 'decals',
+    world,
+    getDecalCount: () => kernel.patches.length,
+    isDisposed: () => isDisposed,
+    dispose: () => {
+      isDisposed = true;
+    },
+  } satisfies DecalPool;
   return { pool, block };
 };
 
-const getGeometry = (index: number) => kernel.meshes[index].props.geo as THREE.BufferGeometry;
+/** A recorded patch as a geometry: its vertices, UVs and index */
+const getGeometry = (index: number) => {
+  const { arrays, counts } = kernel.patches[index];
+  const { vertexCount, indexCount } = counts;
+  const geometry = new THREE.BufferGeometry();
+  geometry.setAttribute(
+    'position',
+    new THREE.BufferAttribute(arrays.positions.slice(0, vertexCount * 3), 3)
+  );
+  geometry.setAttribute('uv', new THREE.BufferAttribute(arrays.uvs.slice(0, vertexCount * 2), 2));
+  geometry.setAttribute(
+    'uv1',
+    new THREE.BufferAttribute(arrays.decalUvs.slice(0, vertexCount * 2), 2)
+  );
+  geometry.setIndex(new THREE.BufferAttribute(arrays.indices.slice(0, indexCount), 1));
+  geometry.computeBoundingBox();
+  return geometry;
+};
 
 /** The vertices a ribbon draws: its index's largest + 1 (its attributes span the place's arrays) */
 const getDrawnVertexCount = (geometry: THREE.BufferGeometry) => {
@@ -156,7 +201,7 @@ describe('spawnRibbonDecal', () => {
       { x: 6, z: -8 },
     ];
     expect(spawnRibbonDecal(pool, { target: block, points: still, cell: 'track' })).toBeNull();
-    expect(kernel.meshes).toHaveLength(1);
+    expect(kernel.patches).toHaveLength(1);
   });
 
   it('needs a width and a tile length, from the options or the cell', () => {
@@ -187,7 +232,7 @@ describe('spawnRibbonDecal', () => {
     ).toBeNull();
     expect(kernel.warn).toHaveBeenCalledWith(expect.stringMatching(/doesn't fit the pool/));
     expect(pool.getDecalCount()).toBe(0);
-    expect(kernel.meshes).toHaveLength(0);
+    expect(kernel.patches).toHaveLength(0);
   });
 });
 

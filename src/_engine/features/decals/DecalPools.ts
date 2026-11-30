@@ -95,6 +95,8 @@ export type DecalPool = {
   readonly maxPatchVertices: number;
   /** The random stream its spawns draw from. */
   readonly randomStream: string;
+  /** Its world: its decals' and its group's, where a surface's target entity is read. */
+  readonly world: ECSWorld;
   /** The decals drawn now: spawned, and their lifetime not over. */
   getDecalCount: () => number;
   /** Whether the pool is gone: disposed, or its scene left. */
@@ -238,6 +240,7 @@ export const createDecalPool = (opts: CreateDecalPoolOpts): DecalPool => {
     maxDecals,
     maxPatchVertices,
     randomStream: opts.randomStream ?? DEFAULTS.randomStream,
+    world,
     getDecalCount: () => state.orderCount,
     isDisposed: () => state.isDisposed,
     dispose: () => {

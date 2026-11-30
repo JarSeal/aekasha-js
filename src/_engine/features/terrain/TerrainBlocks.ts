@@ -240,6 +240,7 @@ export const spawnTerrainBlock = async (
   const owned: { dispose: () => void }[] = [];
   const dispose = () => {
     for (const part of owned) part.dispose();
+    terrainState.blocksByEntity.delete(meshEntityId);
     deleteEntity(meshEntityId);
   };
 
@@ -314,5 +315,32 @@ export const spawnTerrainBlock = async (
     owned.push(decalSet);
     decalIds.push(...decalSet.meshEntityIds);
   }
-  return { id, meshEntityId, physicsEntityId, scatterIds, decalIds, dispose };
+  const spawned: TerrainBlock = {
+    id,
+    meshEntityId,
+    physicsEntityId,
+    scatterIds,
+    decalIds,
+    dispose,
+  };
+  terrainState.blocksByEntity.set(meshEntityId, spawned);
+  return spawned;
 };
+
+/**
+ * The spawned terrain block whose mesh is this entity: for code handed an entity (a raycast's
+ * hit, a decal's target) that treats a block's surface as its own.
+ * @param entityId a mesh entity
+ * @returns the block ({@link spawnTerrainBlock}'s result), or undefined for an entity that isn't a
+ * block's mesh of the current scene (disposed, its scene left, or another mesh)
+ * @example
+ * ```ts
+ * import { getTerrainBlockOfEntity } from 'aekasha/terrain';
+ *
+ * // Which block a click hit
+ * const block = getTerrainBlockOfEntity(hitEntityId);
+ * if (block) console.log(`On the terrain block ${block.id}.`);
+ * ```
+ */
+export const getTerrainBlockOfEntity = (entityId: number): TerrainBlock | undefined =>
+  terrainState.blocksByEntity.get(entityId);

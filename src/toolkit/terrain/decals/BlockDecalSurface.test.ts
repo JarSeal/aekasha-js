@@ -1,5 +1,6 @@
 import * as THREE from 'three/webgpu';
-import { describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
+import { ComponentType, ECSWorld } from 'aekasha';
 import type { AtlasCellRect } from 'aekasha';
 import { generateTerrain } from 'aekasha/toolkit/geometry';
 import {
@@ -8,17 +9,33 @@ import {
   sampleBlockSurface,
 } from '../blocks/BlockSurface';
 import type { BlockSurface } from '../blocks/BlockSurface';
+import { createDecalPatchArrays, getDecalPatchMaxIndices } from 'aekasha/decals';
+import type {
+  DecalPatchArrays,
+  DecalPatchCounts,
+  DecalPatchTarget,
+  DecalSurfaceSpec,
+} from 'aekasha/decals';
 import {
-  createDecalPatchArrays,
-  getDecalFrame,
-  getDecalPatchMaxIndices,
-  writeDecalPatch,
-  writeMeshDecalPatch,
-  type DecalFrame,
-  type DecalPatchArrays,
-  type DecalPatchCounts,
-  type DecalPatchSpec,
-} from './DecalPatch';
+  registerTerrainDecalSurface,
+  terrainBlockDecalSurface,
+  writeBlockDecalPatch,
+  type BlockDecalPatchSpec,
+} from './BlockDecalSurface';
+
+// The engine's registry, recorded; the scene's blocks, a stand-in
+const fns = vi.hoisted(() => ({ register: vi.fn() }));
+vi.mock('aekasha/decals', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('aekasha/decals')>()),
+  registerDecalSurfaceProvider: fns.register,
+}));
+/** The block: 8 m at grid (1, −1), so its centre is (8, 0, −8); its mesh entity in `blocks` */
+const BLOCK_DEF = { id: 'meadow', grid: { x: 1, z: -1, size: 8, resolution: 17 } };
+const blocks = vi.hoisted(() => new Map<number, { id: string; meshEntityId: number }>());
+vi.mock('aekasha/terrain', () => ({
+  getTerrainBlock: (id: string) => (id === BLOCK_DEF.id ? BLOCK_DEF : undefined),
+  getTerrainBlockOfEntity: (entityId: number) => blocks.get(entityId),
+}));
 
 const CELL: AtlasCellRect = [0.25, 0.5, 0.5, 0.75];
 const ORIGIN = { x: 100, y: 2, z: -40 };
@@ -55,7 +72,7 @@ const readBlock = (size: number, segments: number, heightAt: (x: number, z: numb
   return readBlockSurface(geometry, size, 'test');
 };
 
-const createSpec = (spec: Partial<DecalPatchSpec> = {}): DecalPatchSpec => ({
+const createSpec = (spec: Partial<BlockDecalPatchSpec> = {}): BlockDecalPatchSpec => ({
   x: 0.3,
   z: -1.1,
   rotation: 0,
@@ -67,8 +84,8 @@ const createSpec = (spec: Partial<DecalPatchSpec> = {}): DecalPatchSpec => ({
   ...spec,
 });
 
-const write = (surface: BlockSurface, spec: DecalPatchSpec, arrays: DecalPatchArrays) =>
-  writeDecalPatch(surface, spec, arrays, { vertexCount: 0, indexCount: 0, stride: 0 });
+const write = (surface: BlockSurface, spec: BlockDecalPatchSpec, arrays: DecalPatchArrays) =>
+  writeBlockDecalPatch(surface, spec, arrays, { vertexCount: 0, indexCount: 0, stride: 0 });
 
 /** A patch vertex's position less the origin (the block's space) */
 const getLocal = (arrays: DecalPatchArrays, vertex: number) =>
@@ -87,7 +104,7 @@ const getTriangles = (arrays: DecalPatchArrays, counts: DecalPatchCounts) => {
   return triangles;
 };
 
-describe('writeDecalPatch', () => {
+describe('writeBlockDecalPatch', () => {
   it("lies on the block's own triangles, facing up, its UVs 0..1 over the decal and in its cell", () => {
     const surface = readReliefBlock();
     const arrays = createDecalPatchArrays(169);
@@ -233,97 +250,139 @@ describe('writeDecalPatch', () => {
     const off = write(ground, createSpec({ x: 7, z: 0, width: 2, height: 2 }), arrays);
     expect(off).toEqual({ vertexCount: 0, indexCount: 0, stride: 1 });
   });
-
-  it('refuses arrays of a size the indices or the window can’t take', () => {
-    expect(() => createDecalPatchArrays(3)).toThrow(/maxVertices is 3/);
-    expect(() => createDecalPatchArrays(70000)).toThrow(/from 4 to 65536/);
-    expect(() => createDecalPatchArrays(12.5)).toThrow(/an integer/);
-    expect(getDecalPatchMaxIndices(169)).toBe(6 * 144);
-  });
 });
 
-describe('getDecalFrame', () => {
-  const frame: DecalFrame = { ux: 0, uy: 0, uz: 0, vx: 0, vy: 0, vz: 0 };
-  const get = (n: [number, number, number], rotation = 0) => {
-    getDecalFrame(...n, rotation, frame);
-    return {
-      u: new THREE.Vector3(frame.ux, frame.uy, frame.uz),
-      v: new THREE.Vector3(frame.vx, frame.vy, frame.vz),
-    };
-  };
-
-  it('lays u along x and v up a wall facing +z, and turns +z for a normal along x', () => {
-    const wall = get([0, 0, 1]);
-    expect(wall.u.toArray().map((c) => c + 0)).toEqual([1, 0, 0]);
-    expect(wall.v.toArray().map((c) => c + 0)).toEqual([0, 1, 0]);
-    const side = get([1, 0, 0]);
-    expect(side.u.toArray().map((c) => c + 0)).toEqual([0, 0, 1]);
+describe('terrainBlockDecalSurface', () => {
+  const worldIds: string[] = [];
+  afterEach(() => {
+    blocks.clear();
+    for (const id of worldIds.splice(0)) ECSWorld.deleteWorld(id);
   });
 
-  it('is a right-handed unit frame around any normal and rotation', () => {
-    for (const [n, rotation] of [
-      [[0.3, 0.9, -0.2], 0.4],
-      [[-0.7, 0.1, 0.7], 2.5],
-      [[0, -1, 0], -1],
-    ] as [[number, number, number], number][]) {
-      const normal = new THREE.Vector3(...n).normalize();
-      const { u, v } = get(normal.toArray(), rotation);
-      expect(u.length()).toBeCloseTo(1, 6);
-      expect(v.length()).toBeCloseTo(1, 6);
-      expect(u.dot(normal)).toBeCloseTo(0, 6);
-      expect(new THREE.Vector3().crossVectors(u, v).distanceTo(normal)).toBeLessThan(1e-6);
-    }
-  });
-});
-
-describe('writeMeshDecalPatch', () => {
-  /** Two triangles of a projected decal, world space, UVs 0..1 */
-  const createSource = (withNormals: boolean) => {
-    const source = new THREE.BufferGeometry();
-    source.setAttribute(
-      'position',
-      new THREE.Float32BufferAttribute([0, 0, 0, 1, 0, 0, 0, 1, 0, 1, 0, 0, 1, 1, 0, 0, 1, 0], 3)
-    );
-    source.setAttribute(
-      'uv',
-      new THREE.Float32BufferAttribute([0, 0, 1, 0, 0, 1, 1, 0, 1, 1, 0, 1], 2)
-    );
-    if (withNormals) {
-      source.setAttribute(
-        'normal',
-        new THREE.Float32BufferAttribute(new Array(6).fill([0, 0, 1]).flat(), 3)
-      );
-    }
-    return source;
-  };
-
-  it('copies the triangles lifted along their normals, its UVs as uv1 and into the cell, in order', () => {
-    const arrays = createDecalPatchArrays(16);
-    const counts = writeMeshDecalPatch(createSource(true), CELL, 0.01, arrays, {
-      vertexCount: 0,
-      indexCount: 0,
-      stride: 0,
+  /** A world with the block's mesh (16 cells a side, 0.5 m), listed as a spawned block */
+  const createWorld = () => {
+    const id = `blockDecalSurface-${worldIds.length}`;
+    worldIds.push(id);
+    const world = new ECSWorld({ id, maxEntities: 16 });
+    const meshEntityId = world.createEntity();
+    const terrain = generateTerrain({
+      width: 8,
+      depth: 8,
+      widthSegments: 16,
+      depthSegments: 16,
+      maxHeight: 1,
+      seed: 3,
     });
-    expect(counts).toEqual({ vertexCount: 6, indexCount: 6, stride: 1 });
-    expect(Array.from(arrays.indices.subarray(0, 6))).toEqual([0, 1, 2, 3, 4, 5]);
-    expect(arrays.positions[4 * 3]).toBe(1);
-    expect(arrays.positions[4 * 3 + 2]).toBeCloseTo(0.01, 6);
-    expect(Array.from(arrays.decalUvs.subarray(8, 10))).toEqual([1, 1]);
-    expect(arrays.uvs[8]).toBeCloseTo(CELL[2], 6);
-    expect(arrays.uvs[9]).toBeCloseTo(CELL[3], 6);
+    world.addComponent(meshEntityId, ComponentType.OBJECT3D, {
+      value: new THREE.Mesh(terrain.geometry),
+      _lastVersion: 0,
+    });
+    blocks.set(meshEntityId, { id: 'meadow', meshEntityId });
+    return { world, meshEntityId };
+  };
+
+  /** A patch target over arrays of 169 vertices, its `getArrays` calls counted */
+  const createPatch = (world: ECSWorld) => {
+    const arrays = createDecalPatchArrays(169);
+    const patch: DecalPatchTarget & { taken: number } = {
+      world,
+      poolId: 'prints',
+      maxPatchVertices: 169,
+      where: 'spawnDecal',
+      taken: 0,
+      getArrays: () => {
+        patch.taken++;
+        return arrays;
+      },
+    };
+    return { patch, arrays };
+  };
+
+  const createSurfaceSpec = (spec: Partial<DecalSurfaceSpec> = {}): DecalSurfaceSpec => ({
+    position: { x: 9, y: 0, z: -7.5 },
+    normal: undefined,
+    rotation: 0,
+    width: 0.4,
+    height: 0.4,
+    uvRect: [0, 0.5, 0.25, 0.75],
+    lift: 0.005,
+    depth: undefined,
+    ...spec,
   });
 
-  it('gives each face its own normal where the source has none, and refuses arrays too small', () => {
-    const arrays = createDecalPatchArrays(16);
+  it("matches a spawned block's mesh entity, and registers once", () => {
+    const { world, meshEntityId } = createWorld();
+    expect(terrainBlockDecalSurface.matches(meshEntityId, world)).toBe(true);
+    expect(terrainBlockDecalSurface.matches(meshEntityId + 1, world)).toBe(false);
+    registerTerrainDecalSurface();
+    expect(fns.register).toHaveBeenCalledWith(terrainBlockDecalSurface);
+  });
+
+  it("writes the block's grid around the decal in world space, its UVs in the cell", () => {
+    const { world, meshEntityId } = createWorld();
+    const { patch, arrays } = createPatch(world);
     const out = { vertexCount: 0, indexCount: 0, stride: 0 };
-    writeMeshDecalPatch(createSource(false), CELL, 0, arrays, out);
-    for (let vertex = 0; vertex < 6; vertex++) {
-      expect(Array.from(arrays.normals.subarray(vertex * 3, vertex * 3 + 3), (c) => c + 0)).toEqual(
-        [0, 0, 1]
-      );
+    expect(terrainBlockDecalSurface.writePatch(meshEntityId, createSurfaceSpec(), patch, out)).toBe(
+      true
+    );
+    expect(patch.taken).toBe(1);
+    expect(out.indexCount).toBeGreaterThan(0);
+    expect(out.stride).toBe(1);
+    // Around (9, −7.5) in the world, inside the cell's rect in the atlas
+    const centre = { u: 0, n: 0 };
+    for (let vertex = 0; vertex < out.vertexCount; vertex++) {
+      const x = arrays.positions[vertex * 3];
+      const z = arrays.positions[vertex * 3 + 2];
+      expect(x).toBeGreaterThan(8.3);
+      expect(x).toBeLessThan(9.7);
+      expect(z).toBeGreaterThan(-8.2);
+      expect(z).toBeLessThan(-6.8);
+      const u = arrays.decalUvs[vertex * 2];
+      if (u < 0 || u > 1) continue;
+      centre.u += arrays.uvs[vertex * 2];
+      centre.n++;
     }
+    expect(centre.u / centre.n).toBeGreaterThan(0);
+    expect(centre.u / centre.n).toBeLessThan(0.25);
+  });
+
+  it('covers a decal with the cells under it, within a grid cell of it each side', () => {
+    const { world, meshEntityId } = createWorld();
+    const { patch, arrays } = createPatch(world);
+    const out = { vertexCount: 0, indexCount: 0, stride: 0 };
+    const spec = createSurfaceSpec({
+      position: { x: 8, y: 0, z: -8 },
+      width: 3.6,
+      height: 0.9,
+      uvRect: [0, 0, 0.5, 0.125],
+    });
+    terrainBlockDecalSurface.writePatch(meshEntityId, spec, patch, out);
+    const box = new THREE.Box3();
+    const point = new THREE.Vector3();
+    for (let vertex = 0; vertex < out.vertexCount; vertex++) {
+      box.expandByPoint(point.fromArray(arrays.positions, vertex * 3));
+    }
+    // u counts 3.6 m along x
+    expect((arrays.decalUvs[2] - arrays.decalUvs[0]) * 3.6).toBeCloseTo(
+      arrays.positions[3] - arrays.positions[0],
+      3
+    );
+    expect(box.max.x - box.min.x).toBeGreaterThanOrEqual(3.6);
+    expect(box.max.x - box.min.x).toBeLessThanOrEqual(4.6 + 0.01);
+    expect(box.max.z - box.min.z).toBeGreaterThanOrEqual(0.9);
+    expect(box.max.z - box.min.z).toBeLessThanOrEqual(1.9 + 0.01);
+  });
+
+  it("misses off the block without taking a place, and refuses a block the scene doesn't list", () => {
+    const { world, meshEntityId } = createWorld();
+    const { patch } = createPatch(world);
+    const out = { vertexCount: 0, indexCount: 0, stride: 0 };
+    const off = createSurfaceSpec({ position: { x: 13, y: 0, z: -8 } });
+    expect(terrainBlockDecalSurface.writePatch(meshEntityId, off, patch, out)).toBe(false);
+    expect(patch.taken).toBe(0);
+    blocks.set(meshEntityId, { id: 'other', meshEntityId });
     expect(() =>
-      writeMeshDecalPatch(createSource(true), CELL, 0, createDecalPatchArrays(4), out)
-    ).toThrow(/6 vertices don't fit arrays of 4/);
+      terrainBlockDecalSurface.writePatch(meshEntityId, createSurfaceSpec(), patch, out)
+    ).toThrow(/doesn't list the terrain block "other"/);
   });
 });

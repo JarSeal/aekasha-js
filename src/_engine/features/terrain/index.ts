@@ -1,6 +1,6 @@
 export { getDecalSet, spawnDecalSet } from './DecalSets';
 export type { DecalSet, SpawnDecalSetOpts } from './DecalSets';
-export { getTerrainBlock, spawnTerrainBlock } from './TerrainBlocks';
+export { getTerrainBlock, getTerrainBlockOfEntity, spawnTerrainBlock } from './TerrainBlocks';
 export type { SpawnTerrainBlockOpts, TerrainBlock } from './TerrainBlocks';
 export {
   getTerrainGenerator,
