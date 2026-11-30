@@ -1,4 +1,4 @@
-Status: in progress | Phases 1-3 implemented
+Status: in progress | Phases 1-4 implemented
 Category: Decals, Text
 Epic: p390_text-rendering-and-text-decals.md
 Blocks: p398_decal-editing-and-bake.md
@@ -430,9 +430,141 @@ As built:
   showcase's panel as an example; a `#region` in the scene's code needs a code-made one, the
   panel is JSON).
 
-### Phase 4: Material text decals
+### Phase 4: Material text decals — done
 
 D3: the layer's `TEXT` source; a crate material with a stamped serial number on every crate.
+
+Decisions (2026-11-30, with the user):
+
+- **The source** is a placed text decal's without `blend` (it's mixed into the material's own
+  colour), its `fontSize` in UV units per em (only `fit: 'NONE'` reads it); the decal's own
+  `roughness` and `emissive` are refused for `TEXT` (its `paint.roughness` and `emissive` set
+  them); `color` tints its colours, `opacity` scales it, `normalStrength` scales its bevel.
+- **The box's aspect is the UV rect's** (`uv.size`), the UVs taken as evenly scaled: on stretched
+  UVs the text stretches, as an atlas decal does.
+- **Always the glyph grid** (D3), no quads: one grid store per material (a `TextDecalGridStore`,
+  every text decal's span by its index), the lookup inside the decal's rect only. The grid is in
+  the box's 0..1, so moving or turning the decal rebuilds nothing.
+- **The effects are the pools' variant bits, per decal** (build time, from its source); its
+  values vec4 uniforms in a pool row's layout. Phase 3's "Left for Phase 4": the effect context
+  reads `texel(index)` (a pool's table row, a material decal's uniform).
+- **The bevel in the decal's own frame:** a pool's needs metres per em, which a material's
+  meshes don't share, so the paint's slope is solved in em and its normal goes through the mesh's
+  UV frame as an atlas decal's normal map does.
+- **The fonts load with the material:** a scene's `fonts` are awaited only in `assetsLoaded`,
+  after its materials are made, so the layer's `loadAsync` loads the text code and awaits
+  `loadFontAsync` (sharing the scene's load). Without `text()` the decal is left out, warned.
+- **The gather:** the schema's material decal `source` a choice of `ATLAS` and `TEXT`; the
+  texture closure skips `TEXT`; the scene's materials' text decals' fonts appended to its `fonts`
+  (so the manifest names `text`); `collectFromScenes` collects their characters. A streaming
+  cell's inline material stays as it was (warned).
+- **The showcase:** a crate material (`textShowcaseDecalSerial`) with a worn stamp and a raised,
+  stencilled line on three crates, and a text on the code's basic sign.
+
+Steps: 1. the effect context's texel reads and the row's pack; 2. the source, schema and
+gather; 3. the load and the base graph; 4. the effects and the bevel; 5. the showcase, the scene
+runner and `yarn sbp`; 6. the plan.
+
+As built:
+
+- **Step 1:** `TextDecalRow.ts`' `packTextDecalRow(layout, values, out)` (pure, into any float
+  array; `writeTextDecalRow` keeps its signature over it) and `TEXT_DECAL_ROW_MAX_FLOATS` (32).
+  `TextDecalEffectContext` takes `texel(index)` in place of `table` and `row`. The pool material
+  reads each texel once (`texels[index] ??=`): a pool with thickness and wear or stencil read the
+  box texel twice, now once (17 → 16 loads); every other variant's shader unchanged. Tests:
+  `TextDecalRow.test.ts` (the pack against the table's write), `TextDecalMaterial.test.ts` (the
+  box texel read once).
+- **Step 2:** `DecalTypes.ts`' `MaterialTextDecalSource` (`Omit<TextDecalSource, 'blend' |
+  'fontSize'>` with `fontSize` in UV units; on `aekasha/decals`), `MaterialDecalSource` the union.
+  `DecalSchema.ts`' `MaterialTextDecalSourceSchema` (`TextDecalSourceSchema.omit({ blend })`,
+  strict, not on the schemas entry, as `TextDecalSourceSchema`), the material decal's `source` a
+  discriminated union, a refinement refusing `roughness` and `emissive` with `TEXT`;
+  `.schemas/` regenerated. The gather: `textureClosure.ts` skips `TEXT`; `sceneDecals.ts`'
+  `listSceneMaterialTextDecals(scene, registries?)` (the scene's `materials`, listed ones through
+  pass 1's registry, and its meshes' inline `mat` and `matOverrides`, a listed mesh's through the
+  registry) and `resolveMaterialDecalFonts` (the scene pass, after the fogs, before the texts and
+  fonts); `fonts.ts`' `listSceneFontTexts(scene, registries?)` adds them (`collectFontChars`
+  passes `reg`). `devTools/gather/CLAUDE.md` updated. Tests: `MaterialDecalRefs.test.ts`,
+  `devTools/gather/fonts.test.ts` (a material's text decals: the fonts, the manifest, an unknown
+  font, the refusals, the collection's list).
+- **Step 3:**
+  - `TextDecalResolve.ts` (new, shared): the source's defaults (`TEXT_DECAL_DEFAULTS`), checks
+    (`checkTextDecalChoice`, `checkTextDecalSource(source, where, unit)`), layout
+    (`layoutTextDecalGlyphs`) and paint (`resolveTextDecalPaint`: colours, outline width, effects
+    and values), moved out of `TextDecals.ts` (no change in behaviour or messages).
+  - `TextDecalMaterial.ts` exports `buildTextDecalGridDistances` (its cell var's name a
+    parameter since step 5: two lookups in a shader named it twice, three warned and renamed one)
+    and `composeTextDecalPaint` (the fill, the outline, the premultiplied composite); every pool
+    variant's WGSL hashed the same before and after.
+  - `MaterialTextDecals.ts` (a lazy chunk): `loadMaterialTextDecalFontsAsync(decals, scope)` (each
+    font once, `runInAssetOwnerScope` in the scope the material's load started in; a failed font
+    logged, its decal left out at the build) and `createMaterialTextDecals(material, uniforms,
+    where)`: per material a grid store made with its first text decal (disposed with the
+    material), the fonts' atlas nodes at `userData.uniforms['decals_font:<id>']` (what a scene's
+    release sees), per decal its row as `decal<i>_row<k>` vec4 uniforms (`metresPerEm` 1: the
+    bevel's height in em), the grid lookup in an `If` on the rect, the screen range and paint
+    after it at the top level. A decal whose font isn't loaded, whose values don't check (a
+    warning, not a throw: one bad decal doesn't fail a scene's material) or whose text has no glyph
+    in its rect is left out, warned.
+  - `MaterialDecalLayer.ts`: each source gives a paint (`MaterialDecalLayerPaint`: albedo, alpha,
+    normal, roughness, metalness, emissive, glow), one composite over the sockets; the atlas path
+    `paintAtlasDecal` (18 atlas decal materials' WGSL hashed the same before and after); the
+    common placement `MaterialDecalPlace`; `MaterialDecalUniforms.rect` an `ATLAS` decal's only.
+  - The load (as built in step 5): `MaterialDecalLayerEntry.ts`' `loadAsync` takes the owner
+    scope, loads the layer's chunk, then its `loadMaterialTextDecalsAsync(decals, scope)`, which
+    for `TEXT` decals with `text()` installed (`decalState.sourceLoaders` has `TEXT`) `import()`s
+    the text chunk and loads the fonts. Step 3's entry `import()`ed the text chunk itself: the
+    check and the call moved into the layer's chunk (−0.1 kB of the first download).
+  - Tests: `MaterialTextDecals.test.ts` (without `text()`, the load and its scope, a failed font,
+    the uniforms, atlas node and grid, the shader's derivatives at `main`'s top level after the
+    grid's samples, a shared store and atlas, the store's disposal, the decals left out);
+    `MaterialDecalLayer.test.ts` (`rect` optional).
+- **Step 4:** `TextDecalEffects.ts`' `getTextDecalPaintSlope(ctx, distance)`: the height's
+  gradient in the box's em from the screen derivatives of the height and of the em coordinate, a
+  2 × 2 solve regularised as `det ÷ (det² + 1e-20)` (**trap: three built a `select` of it as an
+  `if` and moved the height's derivatives into the branch**). The material text decal: wear and
+  stencil on the distances (`applyTextDecalDistanceEffects`), the glow
+  (`getTextDecalEmissive` × opacity × rect) added over the emissive after its cover (the paint's
+  `glow`), the bevel `(−slope × normalStrength, 1)` turned by the decal's rotation through
+  `getMaterialDecalUvFrame` (exported from the layer; none on basic). A text decal's `emissive`
+  turns on the emissive socket (a basic material's too). Tests: `MaterialTextDecals.test.ts` (each
+  effect only with its source, on standard and basic; every effect on UV set 1, turned, with
+  `normalStrength`).
+- **Step 5** (the showcase):
+  - `textShowcase.scene.json`: `textShowcaseDecalSerial` (`#7d5c3a`, roughness 0.85; LOT 4471-B
+    in `plexMono`, `#2a2420`, worn 0.45 / scale 8 / seed 5, at `[0.5, 0.66]` × `[0.8, 0.18]`; THIS
+    SIDE UP in `plexSansDisplay`, `#b8231c`, stencil 0.07 / 0.55 / 0.3, thickness 0.6, roughness
+    0.45, at `[0.5, 0.3]` × `[0.84, 0.17]`) on three 0.6 m crates (`textShowcaseDecalSerialCrate1-3`,
+    two at x 119.65 and 120.35, one on top at 120, z −1.3, behind the turning box), appended last
+    (the probe hash `50e01f81` unchanged); the description names them and the view.
+    `textShowcaseDecals.ts`: STAFF ONLY over the basic sign's decals (in the Hub's
+    `material-decals` region). The close view `materialTextDecals` (`TEXT_SHOWCASE_VIEWS`, from
+    the front right past the turning box's sweep and the stamped crate) and its scene runner
+    variant.
+  - Seen in the dev server (WebGPU, and WebGL2 on SwiftShader): every face of every crate, the
+    worn stamp, the raised stencil, the sign's text; no console errors.
+  - `yarn sbp`: the initial 426.9 kB (Phase 3's 426.3: the scene's JSON +0.2, the layer entry's
+    owner scope, and the chunks the projected and material text decals now share split out, each
+    named in the first download's preload table, `__vite__mapDeps`), `assets/index.js` 422.2 kB,
+    0.2 over: `sbp.config.ts` 427 → 428 and 422 → 424 KiB with the reason. Lazy:
+    `MaterialTextDecals.js` 1.7 kB, `MaterialDecalLayer.js` 2.6 kB, `TextDecalResolve.js` 6.8 kB
+    gzip (the shared text code: its new chunks are `verify:baselines --update`'s at the PR).
+  - **The scene runner** (`--only textShowcase`, WebGPU, the MacBook Air M2): no errors, the probe
+    hash `50e01f81` on every run; 72 passed, 5 new (`materialTextDecals`), 33 failed on expected
+    differences only: the scene tab's drawer shot in every debugger run (the new view's button),
+    and the `decals`, `textDecals`, `curvedTextDecals` and `materialDecals` snapshots (their
+    diffs the serial crates and STAFF ONLY). Not recorded (the epic's Before the PR).
+- **Follow-ups (p398's, which this plan blocks):** a material decal's resize or text change from
+  an editor needs its grid and row rewritten (the uniforms are kept, the grid is built once at the
+  material's build); the gather's character collection reads a material JSON as written, not with
+  its save entries (`__saveData`), so an editor's saved text change needs them applied there.
+- **Left for Phase 5:** `features/decals/CLAUDE.md`'s material decal layer section (the `TEXT`
+  source and its refusals, the load through the layer's chunk and the fonts' owner scope, the
+  grid store per material, the row uniforms `decal<i>_row<k>`, the font atlas node, the bevel in
+  the decal's frame and the slope's trap, the paint composite and `glow`, the tests, the check:
+  the serial crates and `materialTextDecals`), the Hub's Decals page (material text decals: the
+  `material-decals` region now shows STAFF ONLY; the serial crate material is JSON) and
+  `docs/techniques/decals.md`.
 
 ### Phase 5: The Hub and the docs
 
