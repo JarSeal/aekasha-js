@@ -540,6 +540,18 @@ export const SCENE_VERIFY_CONFIG: Record<string, SceneVerifyConfig> = {
         reason: 'The glows and shadows from 25 m: about 10 px tall, the SCREEN ones as near',
       },
       {
+        id: 'textDecals',
+        params: { textShowcaseStation: 'textDecals' },
+        reason:
+          "Text decals (p397 Phase 1): FRAGILE stencilled on the crate (CUTOUT, an outline), the wall's number plate (BLEND)",
+      },
+      {
+        id: 'curvedTextDecals',
+        params: { textShowcaseStation: 'curvedTextDecals' },
+        reason:
+          'Text decals on curved surfaces (p397 Phase 2): round the barrel (CUTOUT, under its leak) and on a generated rock (BLEND), their glyphs through the glyph grid',
+      },
+      {
         id: 'materialDecals',
         params: { textShowcaseStation: 'materialDecals' },
         reason:

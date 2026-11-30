@@ -1,7 +1,8 @@
 // p396 Phase 3: a scene's JSON decals (`SceneData.decals`), placed by the scene load after its
 // JSON lights and meshes (the `decals()` feature's `objectsCreated` scene hook), so a target can
 // be one of them or an entity the scene code made. A lazy chunk: `DecalSceneLoad.ts` loads it with
-// the scene's assets, and the mesh surface's code with it, so the decals are placed at once.
+// the scene's assets, and the mesh surface's and the decals' source kinds' code with it, so the
+// decals are placed at once.
 import { getECSWorld } from '../../kernel/ecs/ECS';
 import { ComponentType } from '../../kernel/ecs/ECSCoreComponents';
 import { IS_DEBUG_ENV, IS_PROD_TEST_MODE } from '../../kernel/config/Config';
@@ -16,14 +17,28 @@ import {
   type CreateDecalEntityProps,
 } from './DecalEntities';
 import type { DecalEntityDef } from './DecalSchema';
+import { isDecalSourceLoaded, loadDecalSourceAsync } from './DecalSources';
 import { meshDecalSurface } from './DecalSurfaces';
 
 /**
- * Loads the engine's mesh surface's code (three's `DecalGeometry`): the scene load's step before
- * its decals, which are then placed at once.
+ * Loads the engine's mesh surface's code (three's `DecalGeometry`) and the code of the source
+ * kinds the scene's decals name: the scene load's step before its decals, which are then placed at
+ * once. A kind nothing registered is left to the spawn (which logs its decals).
  * @internal
  */
-export const preloadSceneDecalSurfacesAsync = () => meshDecalSurface.loadAsync!();
+export const preloadSceneDecalsAsync = async (sceneData: Pick<SceneData, 'decals'>) => {
+  const kinds = new Set<string>();
+  for (const def of sceneData.decals ?? []) kinds.add(def.source.kind);
+  await Promise.all([
+    meshDecalSurface.loadAsync!(),
+    ...[...kinds].map((kind) =>
+      loadDecalSourceAsync(kind, 'the scene decals').catch((error: unknown) => {
+        if (isDecalSourceLoaded(kind)) return;
+        throw error;
+      })
+    ),
+  ]);
+};
 
 /** A placed decal entity from the scene's, its source tagged */
 const tagSceneDecal = (entityId: number | null) => {
@@ -39,8 +54,8 @@ const logSkipped = (sceneId: string, def: DecalEntityDef, reason: string) =>
 
 /**
  * Places a scene's JSON decals (`SceneData.decals`) in the default world, in their order: at once
- * when their target's surface code is loaded (the mesh surface's is, by the load's earlier step),
- * else once it loads (the returned promise). A decal whose target isn't there, whose app id is
+ * when their target's surface code and their source kind's are loaded (by the load's earlier step),
+ * else once they load (the returned promise). A decal whose target isn't there, whose app id is
  * taken, that misses its target's surface or that throws is logged naming the scene, and skipped.
  * @internal
  * @returns the decals placed at once, and a promise of the rest
@@ -72,7 +87,7 @@ export const spawnSceneDecals = (sceneData: Pick<SceneData, 'id' | 'decals'>) =>
       if (entityId === null) logSkipped(sceneData.id, def, "it misses its target's surface");
       return tagSceneDecal(entityId);
     };
-    if (!isDecalSurfaceLoaded(target, world)) {
+    if (!isDecalSurfaceLoaded(target, world) || !isDecalSourceLoaded(def.source.kind)) {
       later.push(
         createDecalEntityAsync(decalProps, opts).then(onMiss, (error: unknown) =>
           logSkipped(sceneData.id, def, String(error))

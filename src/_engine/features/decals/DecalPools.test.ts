@@ -188,12 +188,14 @@ describe('createDecalPool', () => {
     expect(merging.createMergeGroup.mock.calls[1][0]).not.toHaveProperty('transparentOrder');
   });
 
-  it('refuses a material not loaded and sizes out of range', () => {
+  it('refuses a material not loaded, sizes out of range and an extra attribute it can’t take', () => {
     const { world } = createWorld();
     expect(() => createPool(world, { material: 'nope' })).toThrow(/"nope" isn't loaded/);
     expect(() => createPool(world, { maxDecals: 0 })).toThrow(/maxDecals is 0/);
     expect(() => createPool(world, { maxPatchVertices: 2 })).toThrow(/maxPatchVertices is 2/);
     expect(() => createPool(world, { maxDecals: 4, fifoFade: 5 })).toThrow(/fifoFade is 5/);
+    expect(() => createPool(world, { attributes: { uv1: 2 } })).toThrow(/"uv1" is the patch's own/);
+    expect(() => createPool(world, { attributes: { row: 5 } })).toThrow(/"row"'s size is 5/);
     expect(merging.createMergeGroup).not.toHaveBeenCalled();
   });
 
@@ -264,7 +266,7 @@ describe('spawnDecal', () => {
       /atlas "ground" has no cell "paw"/
     );
     expect(() => spawnDecal(pool, { ...at(8), source: cell('bare') })).toThrow(
-      /"bare" has no physicalSize/
+      /"bare" has no size of its own/
     );
     expect(spawnDecal(pool, { ...at(8), source: cell('bare'), size: 0.5 })).not.toBeNull();
     expect(() =>
@@ -655,5 +657,105 @@ describe('resolveDecalSource', () => {
     expect(() => resolveDecalSource(pool, { kind: 'test.none' } as never)).toThrow(
       /no decal source of the kind "test.none"/
     );
+  });
+});
+
+describe('a source kind’s optional parts', () => {
+  it('throws for a kind whose code isn’t loaded, which spawnDecalAsync loads', async () => {
+    const { world, groundId } = createWorld();
+    const pool = createPool(world);
+    addStubProvider(new Set([groundId]));
+    let isLoaded = false;
+    const loadAsync = vi.fn(async () => {
+      isLoaded = true;
+    });
+    registerDecalSource<{ kind: 'test.lazy' }>({
+      kind: 'test.lazy',
+      resolve: () => ({ id: 'lazy', rect: [0, 0, 1, 1], size: [1, 1] }),
+      isLoaded: () => isLoaded,
+      loadAsync,
+    });
+    const opts = {
+      target: groundId,
+      position: { x: 8, y: 0, z: -8 },
+      source: { kind: 'test.lazy' } as never,
+      rotation: 0,
+    };
+    expect(() => spawnDecal(pool, opts)).toThrow(/"test.lazy" loads its code on first use/);
+    expect(() => resolveDecalSource(pool, opts.source)).toThrow(/loads its code on first use/);
+    expect(pool.getDecalCount()).toBe(0);
+    expect(await spawnDecalAsync(pool, opts)).not.toBeNull();
+    expect(spawnDecal(pool, opts)).not.toBeNull();
+    expect(loadAsync).toHaveBeenCalledTimes(1);
+  });
+
+  it('registers a feature’s kind with its first async spawn, from its loader', async () => {
+    const { world, groundId } = createWorld();
+    const pool = createPool(world);
+    addStubProvider(new Set([groundId]));
+    const loader = vi.fn(async () => {
+      registerDecalSource<{ kind: 'test.loaded' }>({
+        kind: 'test.loaded',
+        resolve: () => ({ id: 'loaded', rect: [0, 0, 1, 1], size: [1, 1] }),
+      });
+    });
+    decalState.sourceLoaders.set('test.loaded', loader);
+    const opts = {
+      target: groundId,
+      position: { x: 8, y: 0, z: -8 },
+      source: { kind: 'test.loaded' } as never,
+      rotation: 0,
+    };
+    try {
+      expect(() => spawnDecal(pool, opts)).toThrow(/"test.loaded" loads its code on first use/);
+      expect(await spawnDecalAsync(pool, opts)).not.toBeNull();
+      expect(spawnDecal(pool, opts)).not.toBeNull();
+      expect(loader).toHaveBeenCalledTimes(1);
+    } finally {
+      decalState.sourceLoaders.delete('test.loaded');
+    }
+  });
+
+  it('shapes the patch after the surface, writing the pool’s extra attributes by its place, and misses', () => {
+    const { world, groundId } = createWorld();
+    const pool = createPool(world, { maxDecals: 2, fifoFade: 0, attributes: { row: 1 } });
+    addStubProvider(new Set([groundId]));
+    registerDecalSource<{ kind: 'test.shaped'; isMiss?: boolean }>({
+      kind: 'test.shaped',
+      resolve: (source) => ({
+        id: source.isMiss ? 'miss' : 'quad',
+        rect: [0, 0, 1, 1],
+        size: [1, 1],
+      }),
+      shapePatch: (look, spec, patch, out) => {
+        if (look.id === 'miss') return false;
+        // The surface's quad, read back, its first triangle kept, each vertex its place's row
+        const arrays = patch.getArrays();
+        expect([out.vertexCount, arrays.positions[0]]).toEqual([4, spec.position.x]);
+        arrays.attributes!.row.fill(patch.index, 0, 3);
+        out.vertexCount = 3;
+        out.indexCount = 3;
+        return true;
+      },
+    });
+    const at = (isMiss: boolean) => ({
+      target: groundId,
+      position: { x: 8, y: 0, z: -8 },
+      source: { kind: 'test.shaped', isMiss } as never,
+      rotation: 0,
+    });
+    spawnDecal(pool, at(false));
+    const second = spawnDecal(pool, at(false))!;
+    const geometry = kernel.meshes[1].props.geo as THREE.BufferGeometry;
+    expect(geometry.index!.count).toBe(3);
+    const row = geometry.getAttribute('row');
+    expect([row.itemSize, row.getX(0), row.getX(2)]).toEqual([1, 1, 1]);
+    expect((kernel.meshes[0].props.geo as THREE.BufferGeometry).getAttribute('row').getX(0)).toBe(
+      0
+    );
+    // The shape's miss comes after the surface took a place: the full pool's oldest is gone
+    expect(spawnDecal(pool, at(true))).toBeNull();
+    expect(pool.getDecalCount()).toBe(1);
+    expect(world.isDisabled(second)).toBe(false);
   });
 });

@@ -123,7 +123,7 @@
       "description": "Per scene id, its save entries, newest first: the gatherer applies only the first, over the asset. Written by the debugger and the dev files.",
       "allOf": [
         {
-          "$ref": "#/definitions/__schema817"
+          "$ref": "#/definitions/__schema839"
         }
       ]
     }
@@ -9455,22 +9455,22 @@
           "$ref": "#/definitions/__schema800"
         },
         "size": {
-          "$ref": "#/definitions/__schema807"
+          "$ref": "#/definitions/__schema828"
         },
         "depth": {
-          "$ref": "#/definitions/__schema809"
+          "$ref": "#/definitions/__schema830"
         },
         "material": {
-          "$ref": "#/definitions/__schema811"
+          "$ref": "#/definitions/__schema832"
         },
         "color": {
-          "$ref": "#/definitions/__schema812"
+          "$ref": "#/definitions/__schema834"
         },
         "opacity": {
-          "$ref": "#/definitions/__schema813"
+          "$ref": "#/definitions/__schema835"
         },
         "entityOpts": {
-          "$ref": "#/definitions/__schema815"
+          "$ref": "#/definitions/__schema837"
         }
       },
       "required": [
@@ -9478,8 +9478,7 @@
         "target",
         "position",
         "normal",
-        "source",
-        "material"
+        "source"
       ],
       "additionalProperties": false,
       "description": "A placed decal the scene load makes after the scene's JSON lights and meshes."
@@ -9530,16 +9529,27 @@
       "type": "number"
     },
     "__schema800": {
+      "oneOf": [
+        {
+          "$ref": "#/definitions/__schema801"
+        },
+        {
+          "$ref": "#/definitions/__schema808"
+        }
+      ],
+      "description": "What it shows: a cell of a DECAL atlas, or a font's text."
+    },
+    "__schema801": {
       "type": "object",
       "properties": {
         "kind": {
-          "$ref": "#/definitions/__schema801"
-        },
-        "atlas": {
           "$ref": "#/definitions/__schema802"
         },
-        "cell": {
+        "atlas": {
           "$ref": "#/definitions/__schema803"
+        },
+        "cell": {
+          "$ref": "#/definitions/__schema804"
         }
       },
       "required": [
@@ -9550,51 +9560,239 @@
       "additionalProperties": false,
       "description": "A cell of a DECAL atlas."
     },
-    "__schema801": {
+    "__schema802": {
       "type": "string",
       "const": "ATLAS",
       "description": "ATLAS: a cell of a DECAL atlas."
     },
-    "__schema802": {
+    "__schema803": {
       "type": "string",
       "minLength": 1,
       "description": "The atlas (a *.textureAtlas.json id): the decal's material samples it."
     },
-    "__schema803": {
+    "__schema804": {
       "anyOf": [
         {
-          "$ref": "#/definitions/__schema804"
+          "$ref": "#/definitions/__schema805"
         },
         {
-          "$ref": "#/definitions/__schema805"
+          "$ref": "#/definitions/__schema806"
         }
       ],
       "description": "The cell, or a list to draw one from (once, at the load)."
     },
-    "__schema804": {
+    "__schema805": {
       "type": "string",
       "minLength": 1
     },
-    "__schema805": {
+    "__schema806": {
       "minItems": 1,
       "type": "array",
       "items": {
-        "$ref": "#/definitions/__schema806"
+        "$ref": "#/definitions/__schema807"
       }
     },
-    "__schema806": {
+    "__schema807": {
       "type": "string",
       "minLength": 1
     },
-    "__schema807": {
-      "description": "Its size in metres along u and v, or its width with the cell's aspect. Default the cell's physicalSize.",
+    "__schema808": {
+      "type": "object",
+      "properties": {
+        "kind": {
+          "$ref": "#/definitions/__schema809"
+        },
+        "text": {
+          "$ref": "#/definitions/__schema810"
+        },
+        "font": {
+          "$ref": "#/definitions/__schema811"
+        },
+        "align": {
+          "$ref": "#/definitions/__schema812"
+        },
+        "fit": {
+          "$ref": "#/definitions/__schema814"
+        },
+        "fontSize": {
+          "$ref": "#/definitions/__schema816"
+        },
+        "lineHeight": {
+          "$ref": "#/definitions/__schema818"
+        },
+        "letterSpacing": {
+          "$ref": "#/definitions/__schema820"
+        },
+        "color": {
+          "$ref": "#/definitions/__schema822"
+        },
+        "outline": {
+          "$ref": "#/definitions/__schema823"
+        },
+        "blend": {
+          "$ref": "#/definitions/__schema826"
+        }
+      },
+      "required": [
+        "kind",
+        "text",
+        "font"
+      ],
+      "additionalProperties": false,
+      "description": "A font's text: the decal's material is its font's."
+    },
+    "__schema809": {
+      "type": "string",
+      "const": "TEXT",
+      "description": "TEXT: a font's text."
+    },
+    "__schema810": {
+      "type": "string",
+      "description": "The text (a line feed breaks a line)."
+    },
+    "__schema811": {
+      "type": "string",
+      "minLength": 1,
+      "description": "The font's id (a *.font.json); the gather adds it to the scene's fonts."
+    },
+    "__schema812": {
+      "description": "Each line's place across the box. Default CENTER.",
       "allOf": [
         {
-          "$ref": "#/definitions/__schema808"
+          "$ref": "#/definitions/__schema813"
         }
       ]
     },
-    "__schema808": {
+    "__schema813": {
+      "type": "string",
+      "enum": [
+        "LEFT",
+        "CENTER",
+        "RIGHT"
+      ]
+    },
+    "__schema814": {
+      "description": "How the text fits the decal's box: CONTAIN both ways, WIDTH across, NONE at its fontSize. Default CONTAIN.",
+      "allOf": [
+        {
+          "$ref": "#/definitions/__schema815"
+        }
+      ]
+    },
+    "__schema815": {
+      "type": "string",
+      "enum": [
+        "CONTAIN",
+        "WIDTH",
+        "NONE"
+      ]
+    },
+    "__schema816": {
+      "description": "Metres per em: the size with fit NONE and the decal's default size. Default 0.1.",
+      "allOf": [
+        {
+          "$ref": "#/definitions/__schema817"
+        }
+      ]
+    },
+    "__schema817": {
+      "type": "number",
+      "exclusiveMinimum": 0
+    },
+    "__schema818": {
+      "description": "Baseline to baseline, em. Default the font's.",
+      "allOf": [
+        {
+          "$ref": "#/definitions/__schema819"
+        }
+      ]
+    },
+    "__schema819": {
+      "type": "number",
+      "exclusiveMinimum": 0
+    },
+    "__schema820": {
+      "description": "Between a line's glyphs, em. Default 0.",
+      "allOf": [
+        {
+          "$ref": "#/definitions/__schema821"
+        }
+      ]
+    },
+    "__schema821": {
+      "type": "number"
+    },
+    "__schema822": {
+      "allOf": [
+        {
+          "$ref": "#/definitions/__schema13"
+        }
+      ]
+    },
+    "__schema823": {
+      "description": "An outline around the glyphs; null or left out: none.",
+      "allOf": [
+        {
+          "$ref": "#/definitions/__schema824"
+        }
+      ]
+    },
+    "__schema824": {
+      "anyOf": [
+        {
+          "type": "object",
+          "properties": {
+            "width": {
+              "description": "Its width outwards, em (at most the font's reach). Default 0.05.",
+              "allOf": [
+                {
+                  "$ref": "#/definitions/__schema825"
+                }
+              ]
+            },
+            "color": {
+              "allOf": [
+                {
+                  "$ref": "#/definitions/__schema13"
+                }
+              ]
+            }
+          },
+          "additionalProperties": false
+        },
+        {
+          "type": "null"
+        }
+      ]
+    },
+    "__schema825": {
+      "type": "number",
+      "minimum": 0
+    },
+    "__schema826": {
+      "description": "How it's drawn: BLEND alpha-blended, CUTOUT alpha-tested. Default BLEND.",
+      "allOf": [
+        {
+          "$ref": "#/definitions/__schema827"
+        }
+      ]
+    },
+    "__schema827": {
+      "type": "string",
+      "enum": [
+        "BLEND",
+        "CUTOUT"
+      ]
+    },
+    "__schema828": {
+      "description": "Its size in metres along u and v, or its width with the source's aspect. Default the cell's physicalSize, or a text's box at its fontSize.",
+      "allOf": [
+        {
+          "$ref": "#/definitions/__schema829"
+        }
+      ]
+    },
+    "__schema829": {
       "anyOf": [
         {
           "type": "number",
@@ -9618,52 +9816,59 @@
         }
       ]
     },
-    "__schema809": {
+    "__schema830": {
       "description": "How far a mesh's projection reaches along the normal, metres, half each side. Default the decal's larger side.",
       "allOf": [
         {
-          "$ref": "#/definitions/__schema810"
+          "$ref": "#/definitions/__schema831"
         }
       ]
     },
-    "__schema810": {
+    "__schema831": {
       "type": "number",
       "exclusiveMinimum": 0
     },
-    "__schema811": {
-      "type": "string",
-      "minLength": 1,
-      "description": "The decal material it's drawn with; the gather adds it to the scene's materials."
+    "__schema832": {
+      "description": "The decal material an ATLAS decal is drawn with; the gather adds it to the scene's materials. A TEXT decal has none (its font's).",
+      "allOf": [
+        {
+          "$ref": "#/definitions/__schema833"
+        }
+      ]
     },
-    "__schema812": {
+    "__schema833": {
+      "type": "string",
+      "minLength": 1
+    },
+    "__schema834": {
       "allOf": [
         {
           "$ref": "#/definitions/__schema13"
         }
       ]
     },
-    "__schema813": {
+    "__schema835": {
       "description": "0..1, default 1.",
       "allOf": [
         {
-          "$ref": "#/definitions/__schema814"
+          "$ref": "#/definitions/__schema836"
         }
       ]
     },
-    "__schema814": {
+    "__schema836": {
       "type": "number",
       "minimum": 0,
       "maximum": 1
     },
-    "__schema815": {
+    "__schema837": {
       "description": "The decal entity's options: disabled and its data.",
       "allOf": [
         {
-          "$ref": "#/definitions/__schema816"
+          "$ref": "#/definitions/__schema838"
         }
       ]
     },
-    "__schema816": {
+    "__schema838": {
       "type": "object",
       "properties": {
         "disabled": {
@@ -9678,7 +9883,7 @@
       },
       "additionalProperties": false
     },
-    "__schema817": {
+    "__schema839": {
       "type": "object",
       "propertyNames": {
         "type": "string"

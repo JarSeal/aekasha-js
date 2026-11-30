@@ -41,8 +41,9 @@ describe('parseTextBenchArgs', () => {
     expect(args.effects).toEqual([...TEXT_BENCH_EFFECTS]);
     expect(args.effectCounts).toEqual([1_000, 10_000]);
     expect(args.dpr).toBe(1);
-    // So is the labels suite
+    // So are the labels and decals suites
     expect(args.labelCounts).toEqual([0, 100, 1_000]);
+    expect(args.decalCount).toBe(64);
   });
 
   it("takes the labels suite's counts", () => {
@@ -213,6 +214,25 @@ describe('getTextBenchCases', () => {
       textMeasureCount: '0',
       textMeasureView: 'front',
     });
+  });
+});
+
+describe('the decals suite', () => {
+  it('makes the flat wall’s cases, then the rippled one’s, each against its wall alone', () => {
+    const cases = getTextBenchCases(parse(['--suites', 'decals', '--decal-count', '100']));
+    expect(cases.map((c) => c.label)).toEqual([
+      'decals flat 0',
+      'decals flat 100',
+      'decals ripple 0',
+      'decals ripple 100',
+    ]);
+    expect(cases[0].reference).toBeUndefined();
+    expect(cases[3]).toMatchObject({
+      suite: 'decals',
+      reference: 'decals ripple 0',
+      params: { textMeasure: 'decals', textMeasureCount: '100', textMeasureDecalSurface: 'ripple' },
+    });
+    expect(parseTextBenchArgs(['--decal-count', 'many'])).toHaveProperty('error');
   });
 });
 

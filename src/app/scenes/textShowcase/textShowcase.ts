@@ -69,7 +69,11 @@ import {
  *   turns. Right of it material decals (Phase 4, a material's `decals` in its meshes' UV space):
  *   the JSON's stamped crate (every face) and panel (two atlases, a turned scorch over its glow, a
  *   tinted leak, a glowing stain), and a basic sign made by code through
- *   `ensureMaterialDependencies`; the close view `materialDecals` looks at them.
+ *   `ensureMaterialDependencies`; the close view `materialDecals` looks at them. Text decals
+ *   (p397 Phase 1), the JSON's too: FRAGILE stencilled on the crate's front and a number plate on
+ *   the wall, a quad per glyph on each flat face; the close view `textDecals` looks at them. On
+ *   curved surfaces (Phase 2, the glyph grid): UN 1203 round the barrel (the JSON's) and KM 116
+ *   on a generated rock (the code's); the close view `curvedTextDecals` looks at them.
  *
  * What moves moves by the step index (an `APP_PHYSICS_STEP` system), the pulses and fades too (the texts'
  * effect clock is the step's while the scene runs), so the scene runner's frozen snapshot is the
@@ -179,11 +183,16 @@ export const scene = async () => {
  * removed on the scene's exit */
 const createMeasureScene = async (measure: TextMeasureParams) => {
   const world = getECSWorld();
-  // The label cases' module brings the UI kit's anchors and the toolkit's sync: loaded for them only
+  // The label cases' module brings the UI kit's anchors and the toolkit's sync, the decals case's
+  // the decals: each loaded for them only
   const station =
     measure.case === 'labels' || measure.case === 'anchors'
       ? (await import('./textShowcaseMeasureLabels')).createLabelMeasureStation(measure, world)
-      : createTextMeasureStation(measure, world);
+      : measure.case === 'decals'
+        ? await (
+            await import('./textShowcaseMeasureDecals')
+          ).createDecalMeasureStationAsync(measure, world)
+        : createTextMeasureStation(measure, world);
   placeCameraFromUrl(measure);
   const visit = { isCurrent: true, cleanup: () => {} };
   registerOnSceneExit(TEXT_SHOWCASE_SCENE_ID, () => {

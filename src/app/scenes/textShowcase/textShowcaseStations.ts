@@ -10,7 +10,8 @@
 // station (p394 Phase 1) is its own module, `textShowcaseLabels.ts`, sharing the box and palette,
 // and the Screen text station (p394 Phase 2) too, `textShowcaseScreenText.ts`, and the Decals
 // station (p396 Phase 3: the epic p390's decals), `textShowcaseDecals.ts`, its crate, barrel, wall
-// and decals the scene JSON's, and right of it material decals (Phase 4).
+// and decals the scene JSON's (p397's text decals among them; its rock's made by code), and right
+// of it material decals (Phase 4).
 import * as THREE from 'three/webgpu';
 import { createMaterial, createMeshEntity, type ECSWorld } from 'aekasha';
 import {
@@ -60,7 +61,7 @@ export const TEXT_SHOWCASE_STATIONS: TextShowcaseStation[] = [
   {
     id: 'decals',
     title: 'Decals',
-    line: 'scene decals · createDecalEntityAsync · turning · material decals',
+    line: 'scene · text · createDecalEntityAsync · turning · material decals',
     x: 117,
   },
 ];
@@ -102,6 +103,19 @@ export const TEXT_SHOWCASE_VIEWS: { id: string; title: string; pose: TextShowcas
     id: 'glowFar',
     title: 'Glow and shadow from afar',
     pose: { pos: { x: 65, y: 2.6, z: 24 }, look: { x: 65, y: 1.3, z: -1 } },
+  },
+  {
+    // The Decals station's text decals (p397 Phase 1): FRAGILE on the crate, the wall's plate
+    id: 'textDecals',
+    title: 'Text decals',
+    pose: { pos: { x: 115.6, y: 1.6, z: 3.6 }, look: { x: 115.6, y: 1.2, z: -0.6 } },
+  },
+  {
+    // The Decals station's text decals on curved surfaces (p397 Phase 2): round the barrel and on
+    // the rock, low enough to see them wrap
+    id: 'curvedTextDecals',
+    title: 'Curved text decals',
+    pose: { pos: { x: 116.9, y: 1.1, z: 3 }, look: { x: 116.9, y: 0.5, z: 0.9 } },
   },
   {
     // Right of the Decals station: the material decals' crate, panel and sign (p396 Phase 4)

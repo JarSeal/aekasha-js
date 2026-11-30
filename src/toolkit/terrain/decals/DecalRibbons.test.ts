@@ -45,6 +45,7 @@ vi.mock('aekasha/decals', async (importOriginal) => {
           poolId: pool.id,
           maxPatchVertices: pool.maxPatchVertices,
           where: 'spawnDecalPatch',
+          index: 0,
           getArrays: (min) =>
             (arrays ??= original.createDecalPatchArrays(Math.max(min ?? 0, pool.maxPatchVertices))),
         },

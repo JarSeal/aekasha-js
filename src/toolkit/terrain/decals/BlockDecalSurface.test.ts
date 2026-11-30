@@ -289,6 +289,7 @@ describe('terrainBlockDecalSurface', () => {
       poolId: 'prints',
       maxPatchVertices: 169,
       where: 'spawnDecal',
+      index: 0,
       taken: 0,
       getArrays: () => {
         patch.taken++;

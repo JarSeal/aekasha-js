@@ -1,9 +1,11 @@
 /**
  * A scene's placed decals (p396 Phase 3, `decalsSchemaPart`'s `decals`): the scene pass, after the
- * decal sets and before the materials, appends each decal's material to the scene's `materials`
- * (unless listed, so the texture closure brings its atlas), checks its source's atlas and cells
- * against pass 1's atlases (an atlas no JSON has, or a cell it lacks, fails the gather) and drops
- * its `entityOpts.debugData` in a production build. The decals stay in the scene's data as written,
+ * decal sets and before the materials, appends each `ATLAS` decal's material to the scene's
+ * `materials` (unless listed, so the texture closure brings its atlas) and checks its source's
+ * atlas and cells against pass 1's atlases (an atlas no JSON has, or a cell it lacks, fails the
+ * gather), appends each `TEXT` decal's font to the scene's `fonts` (p397 D5: before the fonts, so
+ * it resolves as a listed one and puts `text` in the manifest), and drops each decal's
+ * `entityOpts.debugData` in a production build. The decals stay in the scene's data as written,
  * where the `decals()` feature makes them; the part's `decals` field puts `decals` in the manifest.
  */
 import type { SceneRun } from './sceneAssets';
@@ -21,17 +23,24 @@ const getSourceError = (run: SceneRun, atlas: string, cells: readonly string[]) 
 };
 
 /**
- * The scene pass's decals: each decal's material appended to the scene's `materials`, its source
- * checked, its debug data dropped in a production build. Before the materials (the appended ids
- * resolve as listed ones).
+ * The scene pass's decals: an `ATLAS` decal's material appended to the scene's `materials` and
+ * its source checked, a `TEXT` decal's font appended to its `fonts`, their debug data dropped in a
+ * production build. Before the materials and the fonts (the appended ids resolve as listed ones).
  */
 export const resolveSceneDecals = (run: SceneRun) => {
   const { ctx, scene, sceneId } = run;
   if (!scene.decals?.length) return;
   for (const decal of scene.decals) {
-    appendSceneListId(scene, 'materials', decal.material);
     if (ctx.isProduction && decal.entityOpts) delete decal.entityOpts.debugData;
-    const { atlas, cell } = decal.source;
+    const { source } = decal;
+    if (source.kind === 'TEXT') {
+      const fonts = (scene.fonts ??= []);
+      if (!fonts.includes(source.font)) fonts.push(source.font);
+      continue;
+    }
+    // The schema requires an ATLAS decal's material
+    if (decal.material) appendSceneListId(scene, 'materials', decal.material);
+    const { atlas, cell } = source;
     const error = getSourceError(run, atlas, typeof cell === 'string' ? [cell] : cell);
     if (error) ctx.log.error(`Scene "${sceneId}"'s decal "${decal.id}": ${error}.`);
   }

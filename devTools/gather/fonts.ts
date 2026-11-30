@@ -109,11 +109,16 @@ export const resolveFonts = ({ ctx, reg, ship, sceneId, scene, reportUnknownId }
 export type FontText = { font: string; text: string };
 
 /**
- * The texts a scene's data writes with fonts, for the collection (D5): its `texts` (p392 D2).
+ * The texts a scene's data writes with fonts, for the collection (D5): its `texts` (p392 D2) and
+ * its `TEXT` decals' (p397 D5).
  */
-// TODO p397: its text decals'
-export const listSceneFontTexts = (scene: EngineSceneAsset): FontText[] =>
-  (scene.texts ?? []).map(({ font, text }) => ({ font, text: text ?? '' }));
+export const listSceneFontTexts = (scene: EngineSceneAsset): FontText[] => {
+  const texts = (scene.texts ?? []).map(({ font, text }) => ({ font, text: text ?? '' }));
+  for (const { source } of scene.decals ?? []) {
+    if (source.kind === 'TEXT') texts.push({ font: source.font, text: source.text });
+  }
+  return texts;
+};
 
 /** The characters collected for a font: each code point with the scenes writing it */
 export type CollectedFontChars = Map<number, Set<string>>;

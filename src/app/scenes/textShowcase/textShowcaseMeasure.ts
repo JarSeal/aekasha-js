@@ -21,6 +21,9 @@
 //   kit world anchor of the same string on a plate (`anchors`, moved by the toolkit's
 //   `WorldAnchorSync` in `LATE_MAIN`), `textMeasureMove` swaying none, the first or every entity
 //   ±0.25 m on x each frame (whole pixels: an anchor moves only when its rounded pixel does).
+// - `decals` (p397 Phase 2, `textShowcaseMeasureDecals.ts`, loaded only for it):
+//   `textMeasureCount` text decals of the grid's strings on a wall, `textMeasureDecalSurface=flat`
+//   (a quad per glyph) or `ripple` (3 mm: the glyph grid over the same area).
 import {
   createGroupEntity,
   createMaterial,
@@ -37,7 +40,14 @@ import {
 } from 'aekasha/text';
 
 /** The cases */
-export const TEXT_MEASURE_CASES = ['world', 'setText', 'followers', 'labels', 'anchors'] as const;
+export const TEXT_MEASURE_CASES = [
+  'world',
+  'setText',
+  'followers',
+  'labels',
+  'anchors',
+  'decals',
+] as const;
 export type TextMeasureCase = (typeof TEXT_MEASURE_CASES)[number];
 /** What the followers' entities do each frame */
 export const TEXT_MEASURE_MOVES = ['none', 'one', 'all'] as const;
@@ -46,6 +56,9 @@ export type TextMeasureMove = (typeof TEXT_MEASURE_MOVES)[number];
 /** The fonts a case can draw in: p392's, and the effects' (`pxRange` 16: no effect clamped) */
 export const TEXT_MEASURE_FONTS = ['plexSans', 'plexSansDisplay'] as const;
 export type TextMeasureFont = (typeof TEXT_MEASURE_FONTS)[number];
+/** The decals case's wall: flat (the flat path) or rippled 3 mm (the glyph grid) */
+export const TEXT_MEASURE_DECAL_SURFACES = ['flat', 'ripple'] as const;
+export type TextMeasureDecalSurface = (typeof TEXT_MEASURE_DECAL_SURFACES)[number];
 
 /** Each effect's values: the showcase stations', within `plexSansDisplay`'s reach (0.15 em) */
 const EFFECT_VALUES: Required<TextEffects> = {
@@ -114,6 +127,8 @@ export type TextMeasureParams = {
   /** Every text's effects (`world`, `setText`), in `TEXT_EFFECTS`' order; none: empty */
   effects: TextEffectName[];
   font: TextMeasureFont;
+  /** `decals`: the wall's surface */
+  decalSurface: TextMeasureDecalSurface;
 };
 
 /** The most texts a case makes (a batch holds 2^16) */
@@ -155,6 +170,7 @@ export const readTextMeasureParams = (
   const move = query.get('textMeasureMove');
   const effect = query.get('textMeasureEffect');
   const font = query.get('textMeasureFont');
+  const decalSurface = query.get('textMeasureDecalSurface');
   return {
     case: measureCase,
     count: toInt(query.get('textMeasureCount'), 1_000),
@@ -164,6 +180,7 @@ export const readTextMeasureParams = (
     staticCount: toInt(query.get('textMeasureStatic'), 0),
     effects: readEffects(effect),
     font: TEXT_MEASURE_FONTS.find((f) => f === font) ?? 'plexSans',
+    decalSurface: TEXT_MEASURE_DECAL_SURFACES.find((s) => s === decalSurface) ?? 'flat',
   };
 };
 

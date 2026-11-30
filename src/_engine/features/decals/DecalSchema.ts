@@ -1,7 +1,9 @@
 import { z } from 'zod';
 import type { FeatureSchemaPart } from '../../schemas/FeatureSchemas';
 import { ColorJSONSchema, CoreEntityOptsSchema, Vector3Schema } from '../../schemas/_HelperSchemas';
+import { TEXT_ALIGNS } from '../text/TextTypes';
 import { MAX_MATERIAL_DECALS } from './MaterialDecalRefs';
+import { TEXT_DECAL_BLENDS, TEXT_DECAL_FITS } from './TextDecalSource';
 
 // p396 Phase 3: a scene's placed decals. No `*.decal.json` asset: a placed decal is scene content,
 // placed on one of the scene's entities.
@@ -22,11 +24,79 @@ export const AtlasDecalSourceSchema = z
   })
   .describe('A cell of a DECAL atlas.');
 
+// p397 D1: a font's text, its material the font's (no `material`)
+/** A font's text, as a scene's decal names it (`TextDecalSource` at runtime). */
+export const TextDecalSourceSchema = z
+  .object({
+    /** `TEXT`: a font's text. */
+    kind: z.literal('TEXT').describe("TEXT: a font's text."),
+    /** The text (a line feed breaks a line). */
+    text: z.string().describe('The text (a line feed breaks a line).'),
+    /** The font's id (a `*.font.json`): the gather adds it to the scene's `fonts`. */
+    font: z
+      .string()
+      .min(1)
+      .describe("The font's id (a *.font.json); the gather adds it to the scene's fonts."),
+    /** Each line's place across the box. Default `CENTER`. */
+    align: z
+      .enum(TEXT_ALIGNS)
+      .optional()
+      .describe("Each line's place across the box. Default CENTER."),
+    /** How the text fits the decal's box: `CONTAIN` both ways, `WIDTH` across, `NONE` at its
+     * `fontSize`. Default `CONTAIN`. */
+    fit: z
+      .enum(TEXT_DECAL_FITS)
+      .optional()
+      .describe(
+        "How the text fits the decal's box: CONTAIN both ways, WIDTH across, NONE at its fontSize. Default CONTAIN."
+      ),
+    /** Metres per em: the size with `fit: 'NONE'` and the decal's default size. Default 0.1. */
+    fontSize: z
+      .number()
+      .positive()
+      .optional()
+      .describe("Metres per em: the size with fit NONE and the decal's default size. Default 0.1."),
+    /** Baseline to baseline, em. Default the font's. */
+    lineHeight: z
+      .number()
+      .positive()
+      .optional()
+      .describe("Baseline to baseline, em. Default the font's."),
+    /** Between a line's glyphs, em. Default 0. */
+    letterSpacing: z.number().optional().describe("Between a line's glyphs, em. Default 0."),
+    /** The paint's colour. Default white. */
+    color: ColorJSONSchema.optional(),
+    /** An outline around the glyphs; null or left out: none. */
+    outline: z
+      .object({
+        /** Its width outwards, em (at most the font's reach). Default 0.05. */
+        width: z
+          .number()
+          .min(0)
+          .optional()
+          .describe("Its width outwards, em (at most the font's reach). Default 0.05."),
+        /** Its colour. Default black. */
+        color: ColorJSONSchema.optional(),
+      })
+      .strict()
+      .nullable()
+      .optional()
+      .describe('An outline around the glyphs; null or left out: none.'),
+    /** How it's drawn: `BLEND` alpha-blended, `CUTOUT` alpha-tested. Default `BLEND`. */
+    blend: z
+      .enum(TEXT_DECAL_BLENDS)
+      .optional()
+      .describe("How it's drawn: BLEND alpha-blended, CUTOUT alpha-tested. Default BLEND."),
+  })
+  .strict()
+  .describe("A font's text: the decal's material is its font's.");
+
 /**
  * A placed decal in a scene JSON's `decals`: `createDecalEntityAsync`'s props, its target an
  * entity's app id and its placement in the target's space, made in the scene load after the
  * scene's JSON lights and meshes (so its target can be one, or an entity the scene code made). The
- * gather appends its `material` to the scene's `materials`.
+ * gather appends an `ATLAS` decal's `material` to the scene's `materials`, a `TEXT` decal's font to
+ * its `fonts`.
  */
 export const DecalEntitySchema = z
   .object({
@@ -61,15 +131,17 @@ export const DecalEntitySchema = z
       .describe(
         'Radians around the normal after up, counter-clockwise seen from its tip. Default 0.'
       ),
-    /** What it shows. */
-    source: AtlasDecalSourceSchema,
+    /** What it shows: a cell of a `DECAL` atlas, or a font's text. */
+    source: z
+      .discriminatedUnion('kind', [AtlasDecalSourceSchema, TextDecalSourceSchema])
+      .describe("What it shows: a cell of a DECAL atlas, or a font's text."),
     /** Its size in metres along u and v, or its width with the source's aspect. Default the
-     * cell's `physicalSize`. */
+     * cell's `physicalSize`, or a text's box at its `fontSize`. */
     size: z
       .union([z.number().positive(), z.tuple([z.number().positive(), z.number().positive()])])
       .optional()
       .describe(
-        "Its size in metres along u and v, or its width with the cell's aspect. Default the cell's physicalSize."
+        "Its size in metres along u and v, or its width with the source's aspect. Default the cell's physicalSize, or a text's box at its fontSize."
       ),
     /** How far a mesh's projection reaches along the normal, metres, half each side. Default the
      * decal's larger side. */
@@ -80,13 +152,16 @@ export const DecalEntitySchema = z
       .describe(
         "How far a mesh's projection reaches along the normal, metres, half each side. Default the decal's larger side."
       ),
-    /** The material it's drawn with (a decal material, eg. the toolkit's
+    /** The material an `ATLAS` decal is drawn with (a decal material, eg. the toolkit's
      * `decalsStructure_cutout`): the gather adds it to the scene's `materials`, and the scene's
-     * pool for it draws the decal. */
+     * pool for it draws the decal. A `TEXT` decal has none: its font's draws it. */
     material: z
-      .string({ error: "A scene's decal needs a 'material': the decal material it's drawn with." })
+      .string()
       .min(1)
-      .describe("The decal material it's drawn with; the gather adds it to the scene's materials."),
+      .optional()
+      .describe(
+        "The decal material an ATLAS decal is drawn with; the gather adds it to the scene's materials. A TEXT decal has none (its font's)."
+      ),
     /** Multiplied into the material's colour. Default white. */
     color: ColorJSONSchema.optional(),
     /** 0..1, default 1. */
@@ -110,7 +185,7 @@ const SceneDecalsSchema = z
   .superRefine((entries, ctx) => {
     const seen = new Set<string>();
     for (let i = 0; i < entries.length; i++) {
-      const id = entries[i].id;
+      const { id, source, material } = entries[i];
       if (seen.has(id)) {
         ctx.addIssue({
           code: 'custom',
@@ -119,6 +194,19 @@ const SceneDecalsSchema = z
         });
       }
       seen.add(id);
+      if (source.kind === 'ATLAS' && material === undefined) {
+        ctx.addIssue({
+          code: 'custom',
+          path: [i, 'material'],
+          message: `The decal '${id}' needs a 'material': the decal material its atlas cell is drawn with.`,
+        });
+      } else if (source.kind === 'TEXT' && material !== undefined) {
+        ctx.addIssue({
+          code: 'custom',
+          path: [i, 'material'],
+          message: `The text decal '${id}' takes no 'material': its font's draws it.`,
+        });
+      }
     }
   })
   .describe(

@@ -8,7 +8,8 @@
 // frame, round robin, the rest waiting. The system also lets the place go when the decal entity
 // was deleted or its `DECAL` removed, and deletes the decal when its target is gone. Without a
 // pool a decal goes into its scene's pool for its material (`decals:<material>`, made on first
-// use). Visual only, like the pools: nothing here is simulation.
+// use), or without either the pool its source kind gives (p397: a text's, by its font). Visual
+// only, like the pools: nothing here is simulation.
 import * as THREE from 'three/webgpu';
 import { getECSWorld } from '../../kernel/ecs/ECS';
 import type { ECSWorld } from '../../kernel/ecs/ECS';
@@ -32,12 +33,13 @@ import {
   type DecalPool,
   type PoolState,
 } from './DecalPools';
+import { getLoadedDecalSourceKind, loadDecalSourceAsync } from './DecalSources';
 import type { DecalSource } from './DecalSources';
 import {
   createDecalLook,
   getDecalPatchCounts,
-  resolveSource,
   setDecalSize,
+  setLookSource,
   writeDecalPatch,
   type DecalLook,
 } from './DecalSpawn';
@@ -75,9 +77,9 @@ export type CreateDecalEntityProps = {
   size?: number | readonly [number, number];
   /** How far a mesh's projection reaches along the normal, metres, half each side of the centre (default the decal's larger side). */
   depth?: number;
-  /** The material it's drawn with: its scene's pool for this material draws it (when no `pool` is given). */
+  /** The material it's drawn with: its scene's pool for this material draws it (when no `pool` is given). A source whose material follows from it (a `TEXT` one) needs neither. */
   material?: string;
-  /** The pool drawing it (default its scene's pool for `material`). */
+  /** The pool drawing it (default its scene's pool for `material`, or the source's own scene pool). */
   pool?: DecalPool;
   /** Multiplied into the material's colour (default white). */
   color?: THREE.ColorRepresentation;
@@ -233,7 +235,8 @@ const getScenePool = (material: string, world: ECSWorld) => {
   return pool;
 };
 
-/** The decal's pool: the given one (its material checked), else its scene's for `material` */
+/** The decal's pool: the given one (its material checked), else its scene's for `material`, else
+ * the one its source kind gives */
 const resolvePool = (props: CreateDecalEntityProps, world: ECSWorld, where: string) => {
   if (props.pool) {
     if (props.material !== undefined && props.material !== props.pool.material) {
@@ -243,8 +246,10 @@ const resolvePool = (props: CreateDecalEntityProps, world: ECSWorld, where: stri
     }
     return props.pool;
   }
-  if (!props.material) throw new Error(`${where}: give the decal a material or a pool.`);
-  return getScenePool(props.material, world);
+  if (props.material) return getScenePool(props.material, world);
+  const kind = getLoadedDecalSourceKind(props.source.kind, where);
+  if (!kind.getPool) throw new Error(`${where}: give the decal a material or a pool.`);
+  return kind.getPool(props.source, world);
 };
 
 const getWorldDecals = (world: ECSWorld) => {
@@ -289,9 +294,10 @@ const noteTarget = (record: DecalRecord, object: TargetObject | undefined, world
  * @returns the decal's mesh entity, or `null` when it misses the target's surface
  * @throws without the `decals()` feature, for a target that's gone or that no surface provider
  * matches, a normal without length, a pool that's gone or whose places are all held, a material
- * that isn't the pool's, a source it can't resolve or a size it can't take, as `spawnDecal`
- * @remarks Overlapping calls each place their decal, in the order their surfaces' code loads (at
- * once when it's loaded). The pool's material draws it: list it in the scene JSON (a scene's
+ * that isn't the pool's, neither for a source that doesn't give its own pool, a source it can't
+ * resolve or a size it can't take, as `spawnDecal`
+ * @remarks Overlapping calls each place their decal, in the order their source's and surface's
+ * code loads (at once when it's loaded). The pool's material draws it: list it in the scene JSON (a scene's
  * `decals` list it themselves). Its size is in metres: the target's scale doesn't stretch it.
  * Deleting the decal entity, or its target, removes it; removing its `DECAL` gives its place back
  * to the pool. A target moved without its `TRANSFORM` (its Object3D written directly) isn't seen:
@@ -316,6 +322,7 @@ export const createDecalEntityAsync = async (
   opts?: CreateDecalEntityOpts
 ): Promise<number | null> => {
   const where = 'createDecalEntityAsync';
+  await loadDecalSourceAsync(props.source.kind, where);
   const { world, pool, look, provider: first } = prepareDecal(props, opts, where);
   if (first.isLoaded && !first.isLoaded()) await first.loadAsync?.();
   const state = getLiveState(pool, where);
@@ -329,10 +336,11 @@ export const createDecalEntityAsync = async (
 };
 
 /**
- * {@link createDecalEntityAsync} at once, for a target whose surface's code is loaded (the scene
- * load's decals: their load step loads the mesh surface's).
+ * {@link createDecalEntityAsync} at once, for a target whose surface's code and a source whose
+ * kind's code is loaded (the scene load's decals: their load step loads them).
  * @internal
- * @throws as {@link createDecalEntityAsync}, and for a target whose surface's code isn't loaded
+ * @throws as {@link createDecalEntityAsync}, and for a target whose surface's code or a source
+ * whose kind's code isn't loaded
  */
 export const createDecalEntity = (
   props: CreateDecalEntityProps,
@@ -382,8 +390,7 @@ const prepareDecal = (
       `${where}: the target ${target} is gone or no decal surface matches it (a mesh, or a surface a provider knows).`
     );
   }
-  const look = createDecalLook();
-  look.source = resolveSource(state, props.source, where);
+  const look = setLookSource(state, props.source, createDecalLook(), where);
   setDecalSize(look.source, props.size, look, where);
   return { world, pool, look, provider };
 };
@@ -555,8 +562,7 @@ export const updateDecalEntity = (
   }
   if (changes.source || changes.size !== undefined) {
     const source = changes.source ?? data.source;
-    const look = createDecalLook();
-    look.source = resolveSource(record.state, source, where);
+    const look = setLookSource(record.state, source, createDecalLook(), where);
     setDecalSize(look.source, changes.size ?? data.size, look, where);
     record.look = look;
     data.source = keepSource(source, look);

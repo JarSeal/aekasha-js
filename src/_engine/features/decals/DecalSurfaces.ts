@@ -43,6 +43,8 @@ export type DecalPatchTarget = {
   readonly maxPatchVertices: number;
   /** The spawning function's name, for messages. */
   readonly where: string;
+  /** The place `getArrays` took, from 0 (below the pool's `maxDecals`), -1 before its first call: a source's row of per-decal data. */
+  readonly index: number;
   /**
    * The place's arrays, holding at least `minVertices` (default the pool's `maxPatchVertices`;
    * more gives the place larger ones, and its slot grows the batch's buffers once). The first call

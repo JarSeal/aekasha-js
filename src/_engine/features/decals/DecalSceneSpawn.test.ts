@@ -7,9 +7,10 @@ import type { SceneData } from '../../kernel/scene/Scene';
 import { setRandomSeed } from '../../utils/RandomStreams';
 import { decalSyncSystem } from './DecalEntities';
 import { decalSceneHooks } from './DecalSceneLoad';
-import { spawnSceneDecals } from './DecalSceneSpawn';
+import { preloadSceneDecalsAsync, spawnSceneDecals } from './DecalSceneSpawn';
 import { decalsSchemaPart } from './DecalSchema';
 import type { DecalEntityDef } from './DecalSchema';
+import { registerDecalSource } from './DecalSources';
 import { decalState } from './DecalState';
 import {
   meshDecalSurface,
@@ -120,11 +121,41 @@ describe('the scene schema', () => {
     expect(parse([crack(), crack()]).error?.issues[0].message).toMatch(
       /'crack' is listed more than once/
     );
-    const { atlas: _atlas, ...noAtlas } = crack().source;
+    const { atlas: _atlas, ...noAtlas } = crack().source as Extract<
+      DecalEntityDef['source'],
+      { kind: 'ATLAS' }
+    >;
     expect(parse([crack({ source: noAtlas as never })]).success).toBe(false);
     const { material: _material, ...noMaterial } = crack();
     expect(parse([noMaterial]).success).toBe(false);
     expect(parse([crack({ size: 0 })]).success).toBe(false);
+  });
+
+  it('takes a TEXT source without a material, and refuses one with a material or an unknown field', () => {
+    const { material: _material, ...placement } = crack();
+    const sign = (source: Record<string, unknown>, fields: Partial<DecalEntityDef> = {}) => ({
+      ...placement,
+      id: 'sign',
+      source: { kind: 'TEXT', text: 'FRAGILE', font: 'plexSans', ...source },
+      ...fields,
+    });
+    expect(
+      parse([
+        sign({
+          fit: 'WIDTH',
+          align: 'LEFT',
+          color: { r: 200, g: 30, b: 30 },
+          outline: { width: 0.05, color: '#000000' },
+          blend: 'CUTOUT',
+        }),
+      ]).success
+    ).toBe(true);
+    expect(parse([sign({}, { material: 'walls_cutout' })]).error?.issues[0].message).toMatch(
+      /'sign' takes no 'material'/
+    );
+    expect(parse([sign({ fit: 'FILL' })]).success).toBe(false);
+    expect(parse([sign({ size: 2 })]).success).toBe(false);
+    expect(parse([sign({ outline: null })]).success).toBe(true);
   });
 });
 
@@ -207,6 +238,32 @@ describe('spawnSceneDecals', () => {
     } finally {
       unregisterDecalSurfaceProvider('test.lazy');
     }
+  });
+});
+
+describe('preloadSceneDecalsAsync', () => {
+  it("loads the scene's source kinds, and a decal of a kind not loaded is placed once it loads", async () => {
+    addWall();
+    let isLoaded = false;
+    const loadAsync = vi.fn(async () => {
+      isLoaded = true;
+    });
+    registerDecalSource<{ kind: 'test.sceneLazy' }>({
+      kind: 'test.sceneLazy',
+      resolve: () => ({ id: 'lazy', rect: [0, 0, 1, 1], size: [0.4, 0.4] }),
+      isLoaded: () => isLoaded,
+      loadAsync,
+    });
+    const lazy = crack({ source: { kind: 'test.sceneLazy' } as never });
+    const { entityIds, pending } = spawnSceneDecals(sceneData([lazy]));
+    expect(entityIds).toEqual([]);
+    await pending;
+    expect(world.getEntityIdByAppId('crack')).toBeDefined();
+    // The preload: the kind's code (once), and a kind nothing registered left to the spawn
+    isLoaded = false;
+    const unknown = crack({ id: 'other', source: { kind: 'test.unknown' } as never });
+    await preloadSceneDecalsAsync(sceneData([lazy, unknown]));
+    expect([isLoaded, loadAsync.mock.calls.length]).toEqual([true, 2]);
   });
 });
 

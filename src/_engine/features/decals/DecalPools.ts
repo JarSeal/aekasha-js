@@ -81,6 +81,8 @@ export type CreateDecalPoolOpts = {
   transparentOrder?: MergeTransparentOrder;
   /** The random stream a spawn draws a source's choice (a cell from a list) and a missing rotation from (default `'decals'`). */
   randomStream?: string;
+  /** Extra float vertex attributes every patch of the pool carries, by name, their floats per vertex (1 to 4): a source's `shapePatch` writes them (`arrays.attributes`; a surface doesn't). Not `position`, `normal`, `uv` or `uv1`. */
+  attributes?: Readonly<Record<string, number>>;
   /** The pool's world (default: the default world). */
   world?: ECSWorld;
 };
@@ -126,7 +128,6 @@ export type DecalPlace = {
  */
 export type PoolPatchTarget = DecalPatchTarget & {
   where: string;
-  /** The place `getArrays` took, -1 before */
   index: number;
 };
 
@@ -138,6 +139,8 @@ export type PoolState = {
   pool: DecalPool;
   world: ECSWorld;
   lift: number;
+  /** Its patches' extra vertex attributes */
+  attributes: Readonly<Record<string, number>> | undefined;
   fifoFade: number;
   renderOrder: number;
   receiveShadow: boolean;
@@ -187,6 +190,18 @@ const checkInteger = (name: string, value: number, min: number, max: number) => 
   }
 };
 
+/** The patch's own attributes, which an extra one can't be */
+const PATCH_ATTRIBUTES = new Set(['position', 'normal', 'uv', 'uv1']);
+
+const checkAttributes = (attributes: CreateDecalPoolOpts['attributes']) => {
+  for (const name in attributes) {
+    if (PATCH_ATTRIBUTES.has(name)) {
+      throw new Error(`createDecalPool: the attribute "${name}" is the patch's own: name it else.`);
+    }
+    checkInteger(`the attribute "${name}"'s size`, attributes[name], 1, 4);
+  }
+};
+
 /**
  * Makes a pool of decals: an explicit `BATCHED` merge group (`aekasha/merging`) whose members are
  * the decals {@link spawnDecal} stamps, drawn as one render object with one material. It belongs
@@ -194,7 +209,8 @@ const checkInteger = (name: string, value: number, min: number, max: number) => 
  * @param opts the pool's id and material, its atlas, its size and the decals' settings
  * @returns the pool: its id, settings, decal count and `dispose`
  * @throws without the `decals()` feature, for a material the scene doesn't list, a `maxDecals`,
- * `maxPatchVertices` or `fifoFade` out of range, or a merge group id taken
+ * `maxPatchVertices` or `fifoFade` out of range, an attribute named as the patch's own or of a size
+ * out of range, or a merge group id taken
  * @remarks The material's mode decides the batch's: a transparent material's decals are sorted by
  * `transparentOrder`, an opaque one's drawn in the opaque pass. Make the pool in the scene's code,
  * after its load: an `ATLAS` decal's cell is read from the atlas's loaded slots.
@@ -223,6 +239,7 @@ export const createDecalPool = (opts: CreateDecalPoolOpts): DecalPool => {
   checkInteger('maxPatchVertices', maxPatchVertices, 4, 65536);
   const fifoFade = opts.fifoFade ?? Math.round(maxDecals / 8);
   checkInteger('fifoFade', fifoFade, 0, maxDecals);
+  checkAttributes(opts.attributes);
   const material = getMaterial(opts.material);
   if (!material) {
     throw new Error(
@@ -269,6 +286,7 @@ export const createDecalPool = (opts: CreateDecalPoolOpts): DecalPool => {
     pool,
     world,
     lift: opts.lift ?? DEFAULTS.lift,
+    attributes: opts.attributes && { ...opts.attributes },
     fifoFade,
     renderOrder: opts.renderOrder ?? DEFAULTS.renderOrder,
     receiveShadow,
@@ -366,7 +384,10 @@ const takePatchArrays = (state: PoolState, minVertices?: number) => {
   let arrays = place ? place.arrays : placeDraft.arrays;
   const needed = Math.max(minVertices ?? 0, 4);
   if (!arrays || needed * 3 > arrays.positions.length) {
-    arrays = createDecalPatchArrays(Math.max(needed, arrays ? 4 : state.pool.maxPatchVertices));
+    arrays = createDecalPatchArrays(
+      Math.max(needed, arrays ? 4 : state.pool.maxPatchVertices),
+      state.attributes
+    );
     if (place) place.arrays = arrays;
     else placeDraft.arrays = arrays;
   }
@@ -654,6 +675,11 @@ const setPatchAttributes = (
   setAttribute(geometry, 'normal', arrays.normals, 3);
   setAttribute(geometry, 'uv', arrays.uvs, 2);
   setAttribute(geometry, 'uv1', arrays.decalUvs, 2);
+  const { attributes } = arrays;
+  for (const name in attributes) {
+    const array = attributes[name];
+    setAttribute(geometry, name, array, array.length / (arrays.positions.length / 3));
+  }
   let index = geometry.index;
   if (index?.array !== arrays.indices) {
     index = new THREE.BufferAttribute(arrays.indices, 1);

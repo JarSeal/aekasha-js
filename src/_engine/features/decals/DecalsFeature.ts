@@ -3,6 +3,12 @@ import { decalSceneHooks } from './DecalSceneLoad';
 import { decalState } from './DecalState';
 import { materialDecalLayer } from './MaterialDecalLayerEntry';
 
+/** Loads the text decals' code, which registers the `TEXT` kind */
+const loadTextDecalsAsync = async () => {
+  const { registerTextDecalSource } = await import('./TextDecals');
+  registerTextDecalSource();
+};
+
 // p396 D1
 /**
  * The decals feature: decals on any mesh, drawn by pools (`createDecalPool`, `spawnDecal`), each
@@ -13,7 +19,8 @@ import { materialDecalLayer } from './MaterialDecalLayerEntry';
  * (`createDecalEntityAsync`, a scene JSON's `decals`) is an entity kept on its target, its patch
  * rebuilt when the target moves. A material's `decals` (a `*.material.json`'s, `MatProps.decals`)
  * are placed in the UV space of every mesh drawn with it, composed into its colour, normal,
- * roughness, metalness and emissive. Without the feature, `createDecalPool` and
+ * roughness, metalness and emissive. With `text()` listed before it, a decal's source can be a
+ * font's text (`{ kind: 'TEXT', … }`). Without the feature, `createDecalPool` and
  * `createDecalEntityAsync` throw and a material's `decals` do nothing.
  * @example
  * ```ts
@@ -35,5 +42,7 @@ export const decals = (): EngineFeature => ({
     ctx.addSceneHooks(decalSceneHooks);
     // A material's `decals`, its graph loaded with the first material that has them
     ctx.registerMaterialLayer(materialDecalLayer);
+    // Text decals: their kind and code loaded with the first
+    if (ctx.isInstalled('text')) decalState.sourceLoaders.set('TEXT', loadTextDecalsAsync);
   },
 });

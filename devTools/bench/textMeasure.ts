@@ -1,13 +1,13 @@
 /**
- * The text measurement bench (p392 Phase 5; p393 Phase 4's effects; p394 Phase 4's labels): the
- * text showcase's
+ * The text measurement bench (p392 Phase 5; p393 Phase 4's effects; p394 Phase 4's labels; p397
+ * Phase 2's text decals): the text showcase's
  * measurement station
  * (`?textMeasure=`, `src/app/scenes/textShowcase/textShowcaseMeasure.ts`) measured case by case,
  * on WebGPU and on WebGL2 on the same GPU, the tables printed.
  *
  *   npx tsx devTools/bench/textMeasure.ts [--apis webgpu,webgl]
- *     [--suites world,behind,setText,followers,effects,labels] [--counts 0,100,1k,2k,10k]
- *     [--dynamic-count 1000] [--static-count 10000] [--set-text 100]
+ *     [--suites world,behind,setText,followers,effects,labels,decals] [--counts 0,100,1k,2k,10k]
+ *     [--dynamic-count 1000] [--static-count 10000] [--set-text 100] [--decal-count 64]
  *     [--effects none,outline,softness,pulse,gradient,glow,shadow,all,plexSans]
  *     [--effect-counts 1k,10k] [--label-counts 0,100,1k] [--dpr 1]
  *     [--warmup 120] [--frames 300] [--repeat 3] [--url <server>] [--headed] [--json <file>]
@@ -27,7 +27,9 @@
  * HTML's cost is mostly the browser's (style, layout, paint), so the tables have the page's main
  * thread per frame from Chrome's performance metrics (`Performance.getMetrics` over the measured
  * frames: every task, and style and layout), and the probe's `LATE_MAIN` (the anchors' sync). The
- * compositor's and the GPU's work on the DOM isn't in any figure.
+ * compositor's and the GPU's work on the DOM isn't in any figure. `decals` (by name too):
+ * `--decal-count` text decals of the grid's strings on a flat wall (a quad per glyph) and on the
+ * same wall rippled 3 mm (the glyph grid over the same area), each against its wall alone.
  *
  * Each case is `--repeat` pages of its own (a fresh context: the case's localStorage alone): the
  * test bridge's fixed frame delta, the scene's probe (`_dbg__textShowcaseMeasure.ts`) averaging

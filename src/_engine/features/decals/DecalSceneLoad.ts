@@ -1,7 +1,7 @@
 // p396 Phase 3: the `decals()` feature's scene hooks, its first-download part. The pools end with
 // their scene's exit; a scene with JSON decals loads their spawn (`DecalSceneSpawn.ts`, a lazy
-// chunk) and the mesh surface's code with its assets, places them after its JSON lights and meshes
-// and awaits the ones whose surface's code loads later before it's entered.
+// chunk), the mesh surface's code and its decals' source kinds' with its assets, places them after
+// its JSON lights and meshes and awaits the ones whose code loads later before it's entered.
 import type { SceneHooks } from '../../kernel/scene/SceneHooks';
 import { lerror } from '../../utils/Logger';
 import { runDecalSceneExit } from './DecalState';
@@ -28,8 +28,9 @@ const loadDecalSceneSpawnAsync = (): Promise<DecalSceneSpawn> => {
 
 /**
  * The decals' part of a scene load: the previous scene's pools end at its exit; a scene with JSON
- * decals has their code and the mesh surface's loaded with its assets, its decals placed after its
- * JSON lights and meshes, and the ones a surface's later load places awaited before it's entered.
+ * decals has their code, the mesh surface's and their source kinds' loaded with its assets, its
+ * decals placed after its JSON lights and meshes, and the ones a later load places awaited before
+ * it's entered.
  * @internal
  */
 export const decalSceneHooks: SceneHooks = {
@@ -38,7 +39,7 @@ export const decalSceneHooks: SceneHooks = {
     if (!sceneData.decals?.length) return;
     // A failed load is logged by it; the scene goes on
     await loadDecalSceneSpawnAsync()
-      .then((spawn) => spawn.preloadSceneDecalSurfacesAsync())
+      .then((spawn) => spawn.preloadSceneDecalsAsync(sceneData))
       .catch(() => {});
   },
   objectsCreated: (sceneData) => {

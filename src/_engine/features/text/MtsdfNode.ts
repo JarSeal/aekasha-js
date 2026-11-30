@@ -39,12 +39,16 @@ export const median3 = (r: Node<'float'>, g: Node<'float'>, b: Node<'float'>) =>
  * an `MTSDF`'s alpha (round corners, clean away from the edge: the effects reaching outwards; the
  * median on an `MSDF`, whose alpha is 1).
  * @internal
+ * @param level a mip level to sample (the atlas has none but 0): a sample in a branch, which
+ * can't use the implicit derivatives (none: the default sample)
  */
 export const sampleMtsdfFields = (
   atlas: MtsdfAtlas,
-  uv: Node<'vec2'>
+  uv: Node<'vec2'>,
+  level?: number
 ): { distance: Node<'float'>; trueDistance: Node<'float'> } => {
-  const sample = texture(atlas.texture, uv as unknown as Parameters<typeof texture>[1]);
+  const sampled = texture(atlas.texture, uv as unknown as Parameters<typeof texture>[1]);
+  const sample = level === undefined ? sampled : sampled.level(float(level));
   if (atlas.type === 'SDF') {
     const r = sample.r as unknown as Node<'float'>;
     return { distance: r, trueDistance: r };

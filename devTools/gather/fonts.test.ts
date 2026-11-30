@@ -296,6 +296,67 @@ describe('a scene’s texts (p392 D2)', () => {
   });
 });
 
+describe('a scene’s text decals (p397 D5)', () => {
+  const wall = { position: { x: 0, y: 0, z: 0 }, normal: { x: 0, y: 0, z: 1 }, target: 'wall' };
+
+  it('appends their fonts to the scene’s fonts, no material, and puts text and decals in the manifest', () => {
+    const { isGathered, json } = gather({
+      ...font('sans'),
+      ...scene('a', {
+        decals: [
+          { ...wall, id: 'fragile', source: { kind: 'TEXT', text: 'FRAGILE', font: 'sans' } },
+          { ...wall, id: 'plate', source: { kind: 'TEXT', text: 'ÆK 397', font: 'sans' } },
+        ],
+      }),
+    });
+    expect(isGathered).toBe(true);
+    const out = json?.scenes.a as unknown as { fonts?: { id: string }[]; materials?: unknown[] };
+    expect(out.fonts?.map((f) => f.id)).toEqual(['sans']);
+    expect(out.materials ?? []).toEqual([]);
+    expect([...(json?.scenes.a.__features ?? [])].sort()).toEqual(['decals', 'text']);
+  });
+
+  it('fails on a text decal’s unknown font, and on one with a material', () => {
+    const textDecal = (fields: Record<string, unknown> = {}) => ({
+      ...wall,
+      id: 'sign',
+      source: { kind: 'TEXT', text: 'A', font: 'nope' },
+      ...fields,
+    });
+    expect(gather({ ...scene('a', { decals: [textDecal()] }) }).isGathered).toBe(false);
+    const withMaterial = gather({
+      ...font('sans'),
+      ...scene('a', {
+        decals: [textDecal({ source: { kind: 'TEXT', text: 'A', font: 'sans' }, material: 'x' })],
+      }),
+    });
+    expect(withMaterial.isGathered).toBe(false);
+    expect(withMaterial.logs.errors.join('\n')).toMatch(/text decal 'sign' takes no 'material'/);
+  });
+
+  it('lists their texts for the collection, after the scene’s texts', () => {
+    expect(
+      listSceneFontTexts({
+        id: 'a',
+        sceneFile: '',
+        texts: [{ id: 'one', font: 'sans', text: 'Hi' }],
+        decals: [
+          { ...wall, id: 'sign', source: { kind: 'TEXT', text: 'Ä 1', font: 'mono' } },
+          {
+            ...wall,
+            id: 'crack',
+            source: { kind: 'ATLAS', atlas: 'walls', cell: 'crack' },
+            material: 'm',
+          },
+        ],
+      } as EngineSceneAsset)
+    ).toEqual([
+      { font: 'sans', text: 'Hi' },
+      { font: 'mono', text: 'Ä 1' },
+    ]);
+  });
+});
+
 describe('the collected characters (D5)', () => {
   it('writes the charset file for the collecting fonts, and removes it when none collects', () => {
     const collecting = gather({

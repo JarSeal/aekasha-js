@@ -12,6 +12,8 @@ import {
 } from './DecalEntities';
 import type { CreateDecalEntityProps } from './DecalEntities';
 import { createDecalPool } from './DecalPools';
+import type { DecalPool } from './DecalPools';
+import { registerDecalSource } from './DecalSources';
 import { spawnDecalAsync } from './DecalSpawn';
 import { decalState } from './DecalState';
 import { meshDecalSurface } from './DecalSurfaces';
@@ -293,6 +295,49 @@ describe('createDecalEntityAsync', () => {
     expect(kernel.meshes).toHaveLength(0);
     decalState.isInstalled = false;
     await expect(createDecalEntityAsync(props, { world })).rejects.toThrow(/decals feature/);
+  });
+
+  it('places a source kind’s decal in its own pool, its code loaded first, and shapes every rebuild', async () => {
+    const { world, wall, sync } = createWorld();
+    let isLoaded = false;
+    const pools = new Map<ECSWorld, DecalPool>();
+    const shapes: number[] = [];
+    registerDecalSource<{ kind: 'test.ownPool' }>({
+      kind: 'test.ownPool',
+      resolve: () => ({ id: 'own', rect: [0, 0, 1, 1], size: [0.5, 0.5] }),
+      isLoaded: () => isLoaded,
+      loadAsync: async () => {
+        isLoaded = true;
+      },
+      getPool: (_source, inWorld) => {
+        let pool = pools.get(inWorld);
+        if (!pool) {
+          pool = createDecalPool({ id: 'own', material: 'walls_blend', world: inWorld });
+          pools.set(inWorld, pool);
+        }
+        return pool;
+      },
+      shapePatch: (_look, spec) => {
+        shapes.push(spec.position.y);
+        return true;
+      },
+    });
+    const props: CreateDecalEntityProps = {
+      ...crackProps(wall.entityId),
+      material: undefined,
+      source: { kind: 'test.ownPool' } as never,
+    };
+    const id = (await createDecalEntityAsync(props, { world }))!;
+    expect(getDecalEntityPlace(id, world)!.state!.pool).toBe(pools.get(world));
+    expect(shapes).toEqual([1]);
+    // A rebuild for the moved wall shapes its patch again
+    move(world, wall.entityId, 4, 3, -2);
+    sync();
+    expect(shapes).toEqual([1, 3]);
+    // A kind without a pool of its own needs a material or a pool
+    await expect(
+      createDecalEntityAsync({ ...props, source: crackProps(0).source }, { world })
+    ).rejects.toThrow(/give the decal a material or a pool/);
   });
 });
 

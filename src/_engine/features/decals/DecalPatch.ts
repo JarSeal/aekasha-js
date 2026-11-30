@@ -22,6 +22,8 @@ export type DecalPatchArrays = {
   decalUvs: Float32Array;
   /** The triangles, 3 per triangle. */
   indices: Uint16Array;
+  /** A pool's extra vertex attributes by name (`createDecalPool`'s `attributes`), which a source's `shapePatch` writes. */
+  attributes?: Record<string, Float32Array>;
 };
 
 /**
@@ -43,21 +45,32 @@ export const getDecalPatchMaxIndices = (maxVertices: number) =>
  * A patch's arrays for at most `maxVertices` vertices (Uint16 indices: at most 65 536), its
  * indices sized by {@link getDecalPatchMaxIndices}.
  * @param maxVertices an integer from 4 to 65 536
+ * @param attributes extra vertex attributes by name, their floats per vertex
  * @throws for a `maxVertices` out of range
  */
-export const createDecalPatchArrays = (maxVertices: number): DecalPatchArrays => {
+export const createDecalPatchArrays = (
+  maxVertices: number,
+  attributes?: Readonly<Record<string, number>>
+): DecalPatchArrays => {
   if (!Number.isInteger(maxVertices) || maxVertices < 4 || maxVertices > 65536) {
     throw new Error(
       `createDecalPatchArrays: maxVertices is ${maxVertices}: use an integer from 4 to 65536.`
     );
   }
-  return {
+  const arrays: DecalPatchArrays = {
     positions: new Float32Array(maxVertices * 3),
     normals: new Float32Array(maxVertices * 3),
     uvs: new Float32Array(maxVertices * 2),
     decalUvs: new Float32Array(maxVertices * 2),
     indices: new Uint16Array(getDecalPatchMaxIndices(maxVertices)),
   };
+  if (attributes) {
+    arrays.attributes = {};
+    for (const name in attributes) {
+      arrays.attributes[name] = new Float32Array(maxVertices * attributes[name]);
+    }
+  }
+  return arrays;
 };
 
 /** A decal's frame: the unit directions its u and v run along (u × v is its normal). */

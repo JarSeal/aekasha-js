@@ -31,3 +31,12 @@ export type {
   MaterialDecalSource,
 } from './DecalTypes';
 export { decals } from './DecalsFeature';
+export { createTextDecalPool } from './TextDecals';
+export type { CreateTextDecalPoolOpts } from './TextDecals';
+export { TEXT_DECAL_BLENDS, TEXT_DECAL_FITS } from './TextDecalSource';
+export type {
+  TextDecalBlend,
+  TextDecalFit,
+  TextDecalOutline,
+  TextDecalSource,
+} from './TextDecalSource';

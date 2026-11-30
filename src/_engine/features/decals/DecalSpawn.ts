@@ -3,7 +3,7 @@
 // caller writes (`spawnDecalPatch`, the toolkit's ribbons). The source (`DecalSources.ts`) gives
 // the UV rect and the default size; a list's choice and a missing rotation are drawn from the
 // pool's random stream at the call, before the surface is read, so a replayed scene stamps the
-// same decals.
+// same decals. A kind with a `shapePatch` (p397) rewrites the surface's patch before it's drawn.
 import type { DecalPatchCounts } from './DecalPatch';
 // eslint-disable-next-line @typescript-eslint/no-unused-vars -- the JSDoc's {@link createDecalPool} resolves through it
 import type { createDecalPool } from './DecalPools';
@@ -19,8 +19,8 @@ import {
   type DecalSpawnLife,
   type PoolState,
 } from './DecalPools';
-import { getDecalSourceKind } from './DecalSources';
-import type { DecalSource, DecalSourceLook } from './DecalSources';
+import { getLoadedDecalSourceKind, loadDecalSourceAsync } from './DecalSources';
+import type { DecalSource, DecalSourceKind, DecalSourceLook } from './DecalSources';
 import { lwarn } from '../../utils/Logger';
 import { findDecalSurfaceProvider } from './DecalSurfaces';
 import type { DecalPatchTarget, DecalSurfaceProvider, DecalSurfaceSpec } from './DecalSurfaces';
@@ -58,6 +58,8 @@ export type SpawnDecalPatchOpts = DecalSpawnLife & {
  */
 export type DecalLook = {
   source: DecalSourceLook;
+  /** The source's kind: its `shapePatch` runs after the surface's patch */
+  kind: DecalSourceKind | undefined;
   width: number;
   height: number;
   rotation: number;
@@ -69,6 +71,7 @@ export type DecalLook = {
  */
 export const createDecalLook = (): DecalLook => ({
   source: { id: '', rect: [0, 0, 1, 1], size: undefined },
+  kind: undefined,
   width: 1,
   height: 1,
   rotation: 0,
@@ -97,9 +100,10 @@ const look = createDecalLook();
  * @param opts the target, the place, the source and the decal's look and lifetime
  * @returns the decal's mesh entity, or `null` when it misses the target's surface, no provider
  * matches the target (gone, or not a mesh) or the pool is gone
- * @throws for a target whose surface's code isn't loaded yet (a mesh's, before the first
- * {@link spawnDecalAsync}), a mesh without `normal` or that isn't a plain mesh, a source it can't
- * resolve (an atlas cell the atlas doesn't have, or isn't loaded) or a size it can't take
+ * @throws for a target whose surface's code or a source whose kind's code isn't loaded yet (a
+ * mesh's, before the first {@link spawnDecalAsync}), a mesh without `normal` or that isn't a plain
+ * mesh, a source it can't resolve (an atlas cell the atlas doesn't have, or isn't loaded) or a
+ * size it can't take
  * @remarks A decal is cut at its surface's edge (stamp one on each terrain block for a decal across
  * two). A list's choice and a missing rotation are drawn from the pool's random stream, before the
  * surface is read, so a replayed scene stamps the same decals.
@@ -134,9 +138,10 @@ export const spawnDecal = (pool: DecalPool, opts: SpawnDecalOpts): number | null
 };
 
 /**
- * {@link spawnDecal} for any target: loads the target's surface code first when it's loaded on
- * first use (a mesh's, three's `DecalGeometry`), then stamps. The source's choice and a missing
- * rotation are drawn at the call, before the load.
+ * {@link spawnDecal} for any target and source: loads the source kind's code and the target's
+ * surface code first when they're loaded on first use (a mesh's, three's `DecalGeometry`), then
+ * stamps. The source's choice and a missing rotation are drawn at the call, before the surface's
+ * load.
  * @param pool the pool ({@link createDecalPool})
  * @param opts the target, the place, the source and the decal's look and lifetime
  * @returns the decal's mesh entity, or `null` as {@link spawnDecal}'s (also when the target or the
@@ -165,6 +170,7 @@ export const spawnDecalAsync = async (
   opts: SpawnDecalOpts
 ): Promise<number | null> => {
   const where = 'spawnDecalAsync';
+  await loadDecalSourceAsync(opts.source.kind, where);
   const before = getLiveState(pool, where);
   if (!before || !hasPlaceForSpawn(before, where)) return null;
   const first = findDecalSurfaceProvider(opts.target, before.world);
@@ -231,12 +237,12 @@ export const spawnDecalPatch = (pool: DecalPool, opts: SpawnDecalPatchOpts): num
 
 /**
  * A source's look for a pool's decal: its UV rect and size, a list's choice drawn from the pool's
- * random stream. The look is cached with the pool: the same object for the same source.
+ * random stream. An `ATLAS` look is cached with the pool: the same object for the same source.
  * @param pool the pool ({@link createDecalPool})
  * @param source what the decal shows
  * @param where the calling function's name, for messages (default `'resolveDecalSource'`)
  * @throws for a source it can't resolve (an atlas cell the atlas doesn't have, or isn't loaded; a
- * kind nothing registered)
+ * kind nothing registered, or whose code isn't loaded yet)
  * @example
  * ```ts
  * import { resolveDecalSource } from 'aekasha/decals';
@@ -256,19 +262,35 @@ export const resolveDecalSource = (
 };
 
 /**
- * A source's look for the pool's decal (cached with the pool).
+ * A source's look for the pool's decal (an `ATLAS` one cached with the pool).
  * @internal
  */
 export const resolveSource = (state: PoolState, source: DecalSource, where: string) =>
-  getDecalSourceKind(source.kind, where).resolve(
+  getLoadedDecalSourceKind(source.kind, where).resolve(
     source,
     getSourceContext(state, source.kind, where)
   );
 
+/**
+ * A source's look and kind into a decal's look.
+ * @internal
+ */
+export const setLookSource = (
+  state: PoolState,
+  source: DecalSource,
+  out: DecalLook,
+  where: string
+) => {
+  const kind = getLoadedDecalSourceKind(source.kind, where);
+  out.source = kind.resolve(source, getSourceContext(state, source.kind, where));
+  out.kind = kind;
+  return out;
+};
+
 /** Resolves the source (a list's choice drawn from the pool's random stream), then the size and
  * the rotation (a missing one drawn) into `out` */
 const resolveLook = (state: PoolState, opts: SpawnDecalOpts, out: DecalLook, where: string) => {
-  out.source = resolveSource(state, opts.source, where);
+  setLookSource(state, opts.source, out, where);
   setDecalSize(out.source, opts.size, out, where);
   out.rotation =
     opts.rotation ?? state.sourceContexts.get(opts.source.kind)!.random() * Math.PI * 2;
@@ -296,7 +318,7 @@ export const setDecalSize = (
     out.height = source.size[1];
   } else {
     throw new Error(
-      `${where}: the cell "${source.id}" has no physicalSize in its data: give the decal a size.`
+      `${where}: the decal "${source.id}" has no size of its own (an atlas cell's physicalSize): give the decal a size.`
     );
   }
   if (!(out.width > 0) || !(out.height > 0)) {
@@ -342,8 +364,8 @@ const writeDecal = (
 
 /**
  * Writes a decal's patch by the provider into the pool's place (`heldIndex`, a held place's, else
- * the place its `getArrays` takes) and the shared counts; the place is given back for a throw
- * (a held one kept). Returns whether it's written: the caller ends the patch (`endPatch`,
+ * the place its `getArrays` takes) and the shared counts, then its source kind's `shapePatch` over
+ * it; the place is given back for a throw (a held one kept). Returns whether it's written: the caller ends the patch (`endPatch`,
  * `endHeldPatch`) with {@link getDecalPatchCounts}.
  * @internal
  */
@@ -372,6 +394,8 @@ export const writeDecalPatch = (
   let isWritten: boolean;
   try {
     isWritten = provider.writePatch(target, spec, patch, counts);
+    const shapePatch = decalLook.kind?.shapePatch;
+    if (isWritten && shapePatch) isWritten = shapePatch(decalLook.source, spec, patch, counts);
   } catch (error) {
     abandonPatch(state);
     throw error;
