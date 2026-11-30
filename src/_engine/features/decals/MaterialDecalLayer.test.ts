@@ -47,7 +47,7 @@ const stripe: MaterialDecal = {
 };
 const arrow: MaterialDecal = {
   ...stripe,
-  source: { ...stripe.source, cell: 'arrow' },
+  source: { kind: 'ATLAS', atlas: 'signs', cell: 'arrow' },
   uv: { center: [0.25, 0.25], size: [0.2, 0.2], rotation: Math.PI / 2 },
 };
 

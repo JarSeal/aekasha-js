@@ -5,7 +5,7 @@
       "$ref": "#/definitions/__schema0"
     },
     {
-      "$ref": "#/definitions/__schema100"
+      "$ref": "#/definitions/__schema136"
     }
   ],
   "description": "A material: its type and three parameters, and a node material's TSL file and inputs.",
@@ -730,22 +730,22 @@
           "$ref": "#/definitions/__schema73"
         },
         "uv": {
-          "$ref": "#/definitions/__schema77"
+          "$ref": "#/definitions/__schema116"
         },
         "opacity": {
-          "$ref": "#/definitions/__schema88"
+          "$ref": "#/definitions/__schema127"
         },
         "color": {
-          "$ref": "#/definitions/__schema90"
+          "$ref": "#/definitions/__schema129"
         },
         "normalStrength": {
-          "$ref": "#/definitions/__schema94"
+          "$ref": "#/definitions/__schema130"
         },
         "roughness": {
-          "$ref": "#/definitions/__schema96"
+          "$ref": "#/definitions/__schema132"
         },
         "emissive": {
-          "$ref": "#/definitions/__schema98"
+          "$ref": "#/definitions/__schema134"
         }
       },
       "required": [
@@ -753,28 +753,86 @@
         "uv"
       ],
       "additionalProperties": false,
-      "description": "A decal placed in the material's meshes' UV space: a cell of a DECAL atlas."
+      "description": "A decal placed in the material's meshes' UV space: a cell of a DECAL atlas, or a font's text."
     },
     "__schema73": {
-      "type": "object",
-      "properties": {
-        "kind": {
-          "$ref": "#/definitions/__schema74"
+      "oneOf": [
+        {
+          "type": "object",
+          "properties": {
+            "kind": {
+              "$ref": "#/definitions/__schema74"
+            },
+            "atlas": {
+              "$ref": "#/definitions/__schema75"
+            },
+            "cell": {
+              "$ref": "#/definitions/__schema76"
+            }
+          },
+          "required": [
+            "kind",
+            "atlas",
+            "cell"
+          ],
+          "additionalProperties": false,
+          "description": "A cell of a DECAL atlas."
         },
-        "atlas": {
-          "$ref": "#/definitions/__schema75"
-        },
-        "cell": {
-          "$ref": "#/definitions/__schema76"
+        {
+          "type": "object",
+          "properties": {
+            "kind": {
+              "$ref": "#/definitions/__schema77"
+            },
+            "text": {
+              "$ref": "#/definitions/__schema78"
+            },
+            "font": {
+              "$ref": "#/definitions/__schema79"
+            },
+            "align": {
+              "$ref": "#/definitions/__schema80"
+            },
+            "fit": {
+              "$ref": "#/definitions/__schema82"
+            },
+            "fontSize": {
+              "$ref": "#/definitions/__schema84"
+            },
+            "lineHeight": {
+              "$ref": "#/definitions/__schema86"
+            },
+            "letterSpacing": {
+              "$ref": "#/definitions/__schema88"
+            },
+            "color": {
+              "$ref": "#/definitions/__schema90"
+            },
+            "outline": {
+              "$ref": "#/definitions/__schema94"
+            },
+            "wear": {
+              "$ref": "#/definitions/__schema97"
+            },
+            "paint": {
+              "$ref": "#/definitions/__schema103"
+            },
+            "stencil": {
+              "$ref": "#/definitions/__schema108"
+            },
+            "emissive": {
+              "$ref": "#/definitions/__schema113"
+            }
+          },
+          "required": [
+            "kind",
+            "text",
+            "font"
+          ],
+          "additionalProperties": false,
+          "description": "A font's text laid out in the decal's UV rect (the gather adds its font to the scenes using the material)."
         }
-      },
-      "required": [
-        "kind",
-        "atlas",
-        "cell"
-      ],
-      "additionalProperties": false,
-      "description": "A cell of a DECAL atlas."
+      ]
     },
     "__schema74": {
       "type": "string",
@@ -792,87 +850,65 @@
       "description": "The atlas cell's id: what the decal shows."
     },
     "__schema77": {
-      "type": "object",
-      "properties": {
-        "set": {
-          "$ref": "#/definitions/__schema78"
-        },
-        "center": {
-          "$ref": "#/definitions/__schema80"
-        },
-        "size": {
-          "$ref": "#/definitions/__schema83"
-        },
-        "rotation": {
-          "$ref": "#/definitions/__schema86"
-        }
-      },
-      "required": [
-        "center",
-        "size"
-      ],
-      "additionalProperties": false,
-      "description": "Where it is in the mesh's UV space."
+      "type": "string",
+      "const": "TEXT",
+      "description": "TEXT: a font's text."
     },
     "__schema78": {
-      "description": "The mesh's UV set (0 uv, 1 uv1, …). Default 0.",
+      "type": "string",
+      "description": "The text (a line feed breaks a line)."
+    },
+    "__schema79": {
+      "type": "string",
+      "minLength": 1,
+      "description": "The font's id (a *.font.json); the gather adds it to the scene's fonts."
+    },
+    "__schema80": {
+      "description": "Each line's place across the box. Default CENTER.",
       "allOf": [
         {
-          "$ref": "#/definitions/__schema79"
+          "$ref": "#/definitions/__schema81"
         }
       ]
     },
-    "__schema79": {
-      "type": "integer",
-      "minimum": 0,
-      "maximum": 3
-    },
-    "__schema80": {
-      "type": "array",
-      "items": [
-        {
-          "$ref": "#/definitions/__schema81"
-        },
-        {
-          "$ref": "#/definitions/__schema82"
-        }
-      ],
-      "description": "Its centre in UV units.",
-      "minItems": 2,
-      "maxItems": 2,
-      "additionalItems": false
-    },
     "__schema81": {
-      "type": "number"
+      "type": "string",
+      "enum": [
+        "LEFT",
+        "CENTER",
+        "RIGHT"
+      ]
     },
     "__schema82": {
-      "type": "number"
+      "description": "How the text fits the decal's box: CONTAIN both ways, WIDTH across, NONE at its fontSize. Default CONTAIN.",
+      "allOf": [
+        {
+          "$ref": "#/definitions/__schema83"
+        }
+      ]
     },
     "__schema83": {
-      "type": "array",
-      "items": [
-        {
-          "$ref": "#/definitions/__schema84"
-        },
+      "type": "string",
+      "enum": [
+        "CONTAIN",
+        "WIDTH",
+        "NONE"
+      ]
+    },
+    "__schema84": {
+      "description": "UV units per em: the size with fit NONE. Default 0.1.",
+      "allOf": [
         {
           "$ref": "#/definitions/__schema85"
         }
-      ],
-      "description": "Its width and height in UV units.",
-      "minItems": 2,
-      "maxItems": 2,
-      "additionalItems": false
-    },
-    "__schema84": {
-      "type": "number",
-      "exclusiveMinimum": 0
+      ]
     },
     "__schema85": {
       "type": "number",
       "exclusiveMinimum": 0
     },
     "__schema86": {
-      "description": "Radians, counter-clockwise in the UV space (u right, v up). Default 0.",
+      "description": "Baseline to baseline, em. Default the font's.",
       "allOf": [
         {
           "$ref": "#/definitions/__schema87"
@@ -880,10 +916,11 @@
       ]
     },
     "__schema87": {
-      "type": "number"
+      "type": "number",
+      "exclusiveMinimum": 0
     },
     "__schema88": {
-      "description": "× its cell's opacity, 0..1. Default 1.",
+      "description": "Between a line's glyphs, em. Default 0.",
       "allOf": [
         {
           "$ref": "#/definitions/__schema89"
@@ -891,9 +928,7 @@
       ]
     },
     "__schema89": {
-      "type": "number",
-      "minimum": 0,
-      "maximum": 1
+      "type": "number"
     },
     "__schema90": {
       "allOf": [
@@ -940,7 +975,7 @@
       "additionalProperties": false
     },
     "__schema94": {
-      "description": "× its cell's normal XY (0: the surface's normal shows through). Default 1.",
+      "description": "An outline around the glyphs; null or left out: none.",
       "allOf": [
         {
           "$ref": "#/definitions/__schema95"
@@ -948,18 +983,396 @@
       ]
     },
     "__schema95": {
-      "type": "number",
-      "minimum": 0
-    },
-    "__schema96": {
-      "description": "Its roughness, 0..1; null (the default) its cell's.",
-      "allOf": [
+      "anyOf": [
         {
-          "$ref": "#/definitions/__schema97"
+          "type": "object",
+          "properties": {
+            "width": {
+              "description": "Its width outwards, em (at most the font's reach). Default 0.05.",
+              "allOf": [
+                {
+                  "$ref": "#/definitions/__schema96"
+                }
+              ]
+            },
+            "color": {
+              "allOf": [
+                {
+                  "$ref": "#/definitions/__schema91"
+                }
+              ]
+            }
+          },
+          "additionalProperties": false
+        },
+        {
+          "type": "null"
         }
       ]
     },
+    "__schema96": {
+      "type": "number",
+      "minimum": 0
+    },
     "__schema97": {
+      "description": "Worn paint: a seeded noise eats the glyphs from their edges in; null or left out: none.",
+      "allOf": [
+        {
+          "$ref": "#/definitions/__schema98"
+        }
+      ]
+    },
+    "__schema98": {
+      "anyOf": [
+        {
+          "type": "object",
+          "properties": {
+            "amount": {
+              "description": "How much is worn away, 0..1. Default 0.4.",
+              "allOf": [
+                {
+                  "$ref": "#/definitions/__schema99"
+                }
+              ]
+            },
+            "scale": {
+              "description": "The noise's cells per em. Default 6.",
+              "allOf": [
+                {
+                  "$ref": "#/definitions/__schema100"
+                }
+              ]
+            },
+            "edge": {
+              "description": "How much the wear keeps to the edges, 0..1 (0 even, 1 only from the edges). Default 0.6.",
+              "allOf": [
+                {
+                  "$ref": "#/definitions/__schema101"
+                }
+              ]
+            },
+            "seed": {
+              "description": "The noise's seed, an integer. Default 0.",
+              "allOf": [
+                {
+                  "$ref": "#/definitions/__schema102"
+                }
+              ]
+            }
+          },
+          "additionalProperties": false
+        },
+        {
+          "type": "null"
+        }
+      ]
+    },
+    "__schema99": {
+      "type": "number",
+      "minimum": 0,
+      "maximum": 1
+    },
+    "__schema100": {
+      "type": "number",
+      "exclusiveMinimum": 0
+    },
+    "__schema101": {
+      "type": "number",
+      "minimum": 0,
+      "maximum": 1
+    },
+    "__schema102": {
+      "type": "integer",
+      "minimum": -9007199254740991,
+      "maximum": 9007199254740991
+    },
+    "__schema103": {
+      "description": "The paint's thickness, roughness and metalness. Default flat, 0.6 and 0.",
+      "allOf": [
+        {
+          "$ref": "#/definitions/__schema104"
+        }
+      ]
+    },
+    "__schema104": {
+      "anyOf": [
+        {
+          "type": "object",
+          "properties": {
+            "thickness": {
+              "description": "The paint's raised edge, its bevel's slope (0 flat, 1 at 45°). Default none.",
+              "allOf": [
+                {
+                  "$ref": "#/definitions/__schema105"
+                }
+              ]
+            },
+            "roughness": {
+              "description": "Its roughness, 0..1. Default 0.6.",
+              "allOf": [
+                {
+                  "$ref": "#/definitions/__schema106"
+                }
+              ]
+            },
+            "metalness": {
+              "description": "Its metalness, 0..1. Default 0.",
+              "allOf": [
+                {
+                  "$ref": "#/definitions/__schema107"
+                }
+              ]
+            }
+          },
+          "additionalProperties": false
+        },
+        {
+          "type": "null"
+        }
+      ]
+    },
+    "__schema105": {
+      "type": "number",
+      "minimum": 0
+    },
+    "__schema106": {
+      "type": "number",
+      "minimum": 0,
+      "maximum": 1
+    },
+    "__schema107": {
+      "type": "number",
+      "minimum": 0,
+      "maximum": 1
+    },
+    "__schema108": {
+      "description": "Stencil gaps across the text at intervals along its width; null or left out: none.",
+      "allOf": [
+        {
+          "$ref": "#/definitions/__schema109"
+        }
+      ]
+    },
+    "__schema109": {
+      "anyOf": [
+        {
+          "type": "object",
+          "properties": {
+            "width": {
+              "description": "A gap's width, em. Default 0.08.",
+              "allOf": [
+                {
+                  "$ref": "#/definitions/__schema110"
+                }
+              ]
+            },
+            "spacing": {
+              "description": "From a gap to the next, em (more than the width). Default 0.6.",
+              "allOf": [
+                {
+                  "$ref": "#/definitions/__schema111"
+                }
+              ]
+            },
+            "offset": {
+              "description": "The first gap's centre from the box's left edge, em. Default 0.",
+              "allOf": [
+                {
+                  "$ref": "#/definitions/__schema112"
+                }
+              ]
+            }
+          },
+          "additionalProperties": false
+        },
+        {
+          "type": "null"
+        }
+      ]
+    },
+    "__schema110": {
+      "type": "number",
+      "minimum": 0
+    },
+    "__schema111": {
+      "type": "number",
+      "exclusiveMinimum": 0
+    },
+    "__schema112": {
+      "type": "number"
+    },
+    "__schema113": {
+      "description": "A glowing fill; null or left out: none.",
+      "allOf": [
+        {
+          "$ref": "#/definitions/__schema114"
+        }
+      ]
+    },
+    "__schema114": {
+      "anyOf": [
+        {
+          "type": "object",
+          "properties": {
+            "intensity": {
+              "description": "How bright, 0 or more (past 1 for bloom). Default 1.",
+              "allOf": [
+                {
+                  "$ref": "#/definitions/__schema115"
+                }
+              ]
+            },
+            "color": {
+              "allOf": [
+                {
+                  "$ref": "#/definitions/__schema91"
+                }
+              ]
+            }
+          },
+          "additionalProperties": false
+        },
+        {
+          "type": "null"
+        }
+      ]
+    },
+    "__schema115": {
+      "type": "number",
+      "minimum": 0
+    },
+    "__schema116": {
+      "type": "object",
+      "properties": {
+        "set": {
+          "$ref": "#/definitions/__schema117"
+        },
+        "center": {
+          "$ref": "#/definitions/__schema119"
+        },
+        "size": {
+          "$ref": "#/definitions/__schema122"
+        },
+        "rotation": {
+          "$ref": "#/definitions/__schema125"
+        }
+      },
+      "required": [
+        "center",
+        "size"
+      ],
+      "additionalProperties": false,
+      "description": "Where it is in the mesh's UV space."
+    },
+    "__schema117": {
+      "description": "The mesh's UV set (0 uv, 1 uv1, …). Default 0.",
+      "allOf": [
+        {
+          "$ref": "#/definitions/__schema118"
+        }
+      ]
+    },
+    "__schema118": {
+      "type": "integer",
+      "minimum": 0,
+      "maximum": 3
+    },
+    "__schema119": {
+      "type": "array",
+      "items": [
+        {
+          "$ref": "#/definitions/__schema120"
+        },
+        {
+          "$ref": "#/definitions/__schema121"
+        }
+      ],
+      "description": "Its centre in UV units.",
+      "minItems": 2,
+      "maxItems": 2,
+      "additionalItems": false
+    },
+    "__schema120": {
+      "type": "number"
+    },
+    "__schema121": {
+      "type": "number"
+    },
+    "__schema122": {
+      "type": "array",
+      "items": [
+        {
+          "$ref": "#/definitions/__schema123"
+        },
+        {
+          "$ref": "#/definitions/__schema124"
+        }
+      ],
+      "description": "Its width and height in UV units.",
+      "minItems": 2,
+      "maxItems": 2,
+      "additionalItems": false
+    },
+    "__schema123": {
+      "type": "number",
+      "exclusiveMinimum": 0
+    },
+    "__schema124": {
+      "type": "number",
+      "exclusiveMinimum": 0
+    },
+    "__schema125": {
+      "description": "Radians, counter-clockwise in the UV space (u right, v up). Default 0.",
+      "allOf": [
+        {
+          "$ref": "#/definitions/__schema126"
+        }
+      ]
+    },
+    "__schema126": {
+      "type": "number"
+    },
+    "__schema127": {
+      "description": "× its cell's opacity, 0..1. Default 1.",
+      "allOf": [
+        {
+          "$ref": "#/definitions/__schema128"
+        }
+      ]
+    },
+    "__schema128": {
+      "type": "number",
+      "minimum": 0,
+      "maximum": 1
+    },
+    "__schema129": {
+      "allOf": [
+        {
+          "$ref": "#/definitions/__schema91"
+        }
+      ]
+    },
+    "__schema130": {
+      "description": "× its cell's normal XY (0: the surface's normal shows through). Default 1.",
+      "allOf": [
+        {
+          "$ref": "#/definitions/__schema131"
+        }
+      ]
+    },
+    "__schema131": {
+      "type": "number",
+      "minimum": 0
+    },
+    "__schema132": {
+      "description": "Its roughness, 0..1; null (the default) its cell's.",
+      "allOf": [
+        {
+          "$ref": "#/definitions/__schema133"
+        }
+      ]
+    },
+    "__schema133": {
       "anyOf": [
         {
           "type": "number",
@@ -971,15 +1384,15 @@
         }
       ]
     },
-    "__schema98": {
+    "__schema134": {
       "description": "The colour it emits; null (the default) none, covering the material's emissive by its opacity.",
       "allOf": [
         {
-          "$ref": "#/definitions/__schema99"
+          "$ref": "#/definitions/__schema135"
         }
       ]
     },
-    "__schema99": {
+    "__schema135": {
       "anyOf": [
         {
           "$ref": "#/definitions/__schema91"
@@ -989,7 +1402,7 @@
         }
       ]
     },
-    "__schema100": {
+    "__schema136": {
       "type": "object",
       "properties": {
         "id": {

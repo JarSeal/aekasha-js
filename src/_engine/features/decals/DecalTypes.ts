@@ -5,6 +5,7 @@ import type * as THREE from 'three/webgpu';
 import type { ColorJSON } from '../../schemas/_HelperSchemas';
 import type { DecalPool } from './DecalPools';
 import type { DecalSource } from './DecalSources';
+import type { TextDecalSource } from './TextDecalSource';
 
 /** A direction or a point as plain numbers. */
 export type DecalVector = { readonly x: number; readonly y: number; readonly z: number };
@@ -50,8 +51,20 @@ export type MaterialAtlasDecalSource = {
   readonly cell: string;
 };
 
-/** What a material decal shows. */
-export type MaterialDecalSource = MaterialAtlasDecalSource;
+/**
+ * A font's text as a material decal: a text decal's source (`TextDecalSource`) laid out in the
+ * decal's UV rect, without `blend` (it's mixed into the material's own colour) and with its
+ * `fontSize` in UV units. Its paint's roughness and metalness, and its `emissive`, are the
+ * decal's: the decal's own `roughness` and `emissive` are an `ATLAS` decal's. The font is loaded
+ * with the material (the gather lists it in the scenes using it).
+ */
+export type MaterialTextDecalSource = Omit<TextDecalSource, 'blend' | 'fontSize'> & {
+  /** UV units per em: the text's size with `fit: 'NONE'` (default 0.1). */
+  readonly fontSize?: number;
+};
+
+/** What a material decal shows: a cell of a `DECAL` atlas, or a font's text. */
+export type MaterialDecalSource = MaterialAtlasDecalSource | MaterialTextDecalSource;
 
 /** Where a material decal is, in its meshes' UV space. */
 export type MaterialDecalPlacement = {
@@ -67,8 +80,8 @@ export type MaterialDecalPlacement = {
 
 /**
  * A material's decal (`MatProps.decals`, a material JSON's `decals`): a cell of a `DECAL` atlas
- * placed in the UV space of every mesh drawn with the material, over its colour, normal,
- * roughness, metalness and emissive, where the material type has them.
+ * or a font's text, placed in the UV space of every mesh drawn with the material, over its
+ * colour, normal, roughness, metalness and emissive, where the material type has them.
  */
 export type MaterialDecal = {
   /** What it shows. */
@@ -77,13 +90,15 @@ export type MaterialDecal = {
   readonly uv: MaterialDecalPlacement;
   /** × its cell's opacity, 0..1. Default 1. */
   readonly opacity?: number;
-  /** × its cell's albedo. Default white. */
+  /** × its cell's albedo (a text's colours). Default white. */
   readonly color?: THREE.ColorRepresentation | ColorJSON;
-  /** × its cell's normal XY (0: the surface's normal shows through). Default 1. */
+  /** × its cell's normal XY (a text's paint bevel; 0: the surface's normal shows through).
+   * Default 1. */
   readonly normalStrength?: number;
-  /** Its roughness, 0..1; null or undefined: its cell's. */
+  /** Its roughness, 0..1; null or undefined: its cell's. Not for a `TEXT` source (its
+   * `paint.roughness`). */
   readonly roughness?: number | null;
   /** The colour it emits; null or undefined: none, covering the material's emissive by its
-   * opacity. */
+   * opacity. Not for a `TEXT` source (its `emissive`). */
   readonly emissive?: THREE.ColorRepresentation | ColorJSON | null;
 };

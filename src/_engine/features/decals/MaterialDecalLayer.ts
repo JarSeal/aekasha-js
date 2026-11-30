@@ -217,7 +217,12 @@ export const applyMaterialDecals = (
 
   let built = 0;
   decals.slice(0, MAX_MATERIAL_DECALS).forEach((decal, index) => {
-    const { atlas, cell } = decal.source;
+    const { source } = decal;
+    if (source.kind !== 'ATLAS') {
+      lwarn(`${where}'s decal ${index}: a ${source.kind} decal isn't built yet: it's left out.`);
+      return;
+    }
+    const { atlas, cell } = source;
     const info = getAtlasCell(atlas, cell);
     const slotTexture =
       info && ctx.getTexture(getAtlasSlotTextureId(atlas, DECAL_ATLAS_SLOTS.albedoAlpha));

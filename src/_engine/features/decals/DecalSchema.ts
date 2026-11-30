@@ -308,28 +308,49 @@ const SceneDecalsSchema = z
 // p396 D2: a material's decals, placed in its meshes' UV space
 const UvPairSchema = z.tuple([z.number(), z.number()]);
 
+// p397 Phase 4: a font's text in a material's decals: a placed text decal's source without
+// `blend` (mixed into the material's colour), its `fontSize` in UV units
+/** A font's text, as a material's decal names it (`MaterialTextDecalSource` at runtime). */
+export const MaterialTextDecalSourceSchema = TextDecalSourceSchema.omit({ blend: true })
+  .extend({
+    /** UV units per em: the size with `fit: 'NONE'`. Default 0.1. */
+    fontSize: z
+      .number()
+      .positive()
+      .optional()
+      .describe('UV units per em: the size with fit NONE. Default 0.1.'),
+  })
+  .strict()
+  .describe(
+    "A font's text laid out in the decal's UV rect (the gather adds its font to the scenes using the material)."
+  );
+
 /**
- * A material's decal (`MaterialDecal` at runtime), in its `decals`: a cell of a `DECAL` atlas
- * placed in the UV space of every mesh drawn with the material, over its colour, normal, roughness,
- * metalness and emissive.
+ * A material's decal (`MaterialDecal` at runtime), in its `decals`: a cell of a `DECAL` atlas or a
+ * font's text, placed in the UV space of every mesh drawn with the material, over its colour,
+ * normal, roughness, metalness and emissive. A `TEXT` decal takes no `roughness` or `emissive` of
+ * its own (its source's `paint.roughness` and `emissive`).
  */
 export const MaterialDecalSchema = z
   .object({
-    /** What it shows: a cell of a `DECAL` atlas. */
-    source: z
-      .object({
-        /** `ATLAS`: a cell of a `DECAL` atlas. */
-        kind: z.literal('ATLAS').describe('ATLAS: a cell of a DECAL atlas.'),
-        /** The atlas (a `*.textureAtlas.json` id in the `DECAL` packing). */
-        atlas: z
-          .string()
-          .min(1)
-          .describe('The atlas (a *.textureAtlas.json id in the DECAL packing).'),
-        /** The atlas cell's id: what the decal shows. */
-        cell: z.string().min(1).describe("The atlas cell's id: what the decal shows."),
-      })
-      .strict()
-      .describe('A cell of a DECAL atlas.'),
+    /** What it shows: a cell of a `DECAL` atlas, or a font's text. */
+    source: z.discriminatedUnion('kind', [
+      z
+        .object({
+          /** `ATLAS`: a cell of a `DECAL` atlas. */
+          kind: z.literal('ATLAS').describe('ATLAS: a cell of a DECAL atlas.'),
+          /** The atlas (a `*.textureAtlas.json` id in the `DECAL` packing). */
+          atlas: z
+            .string()
+            .min(1)
+            .describe('The atlas (a *.textureAtlas.json id in the DECAL packing).'),
+          /** The atlas cell's id: what the decal shows. */
+          cell: z.string().min(1).describe("The atlas cell's id: what the decal shows."),
+        })
+        .strict()
+        .describe('A cell of a DECAL atlas.'),
+      MaterialTextDecalSourceSchema,
+    ]),
     /** Where it is in the mesh's UV space. */
     uv: z
       .object({
@@ -382,7 +403,20 @@ export const MaterialDecalSchema = z
       ),
   })
   .strict()
-  .describe("A decal placed in the material's meshes' UV space: a cell of a DECAL atlas.");
+  .superRefine((decal, ctx) => {
+    if (decal.source.kind !== 'TEXT') return;
+    for (const key of ['roughness', 'emissive'] as const) {
+      if (decal[key] === undefined) continue;
+      ctx.addIssue({
+        code: 'custom',
+        path: [key],
+        message: `A text decal takes no '${key}': its source's ${key === 'roughness' ? 'paint.roughness' : 'emissive'} sets it.`,
+      });
+    }
+  })
+  .describe(
+    "A decal placed in the material's meshes' UV space: a cell of a DECAL atlas, or a font's text."
+  );
 
 /** A material's decals in a material JSON's `decals` (`MaterialDecalSchema`). */
 export type MaterialDecalDef = z.infer<typeof MaterialDecalSchema>;

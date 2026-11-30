@@ -29,6 +29,7 @@ export type {
   MaterialDecal,
   MaterialDecalPlacement,
   MaterialDecalSource,
+  MaterialTextDecalSource,
 } from './DecalTypes';
 export { decals } from './DecalsFeature';
 export { createTextDecalPool } from './TextDecals';

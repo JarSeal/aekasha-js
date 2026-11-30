@@ -31,6 +31,7 @@ import type { EngineSceneAsset } from './engineSchemas';
 import { getIdFromFileName } from './gatheredJson';
 import { applySceneSaveEntry } from './saveEntries';
 import type { SceneRun } from './sceneAssets';
+import { listSceneMaterialTextDecals } from './sceneDecals';
 
 /** A font pass 1 registered */
 export type RegisteredFont = {
@@ -109,13 +110,21 @@ export const resolveFonts = ({ ctx, reg, ship, sceneId, scene, reportUnknownId }
 export type FontText = { font: string; text: string };
 
 /**
- * The texts a scene's data writes with fonts, for the collection (D5): its `texts` (p392 D2) and
- * its `TEXT` decals' (p397 D5).
+ * The texts a scene's data writes with fonts, for the collection (D5): its `texts` (p392 D2), its
+ * `TEXT` decals' (p397 D5), then its materials' `TEXT` decals' (p397 Phase 4; its listed materials
+ * and meshes through pass 1's registries, `listSceneMaterialTextDecals`).
+ * @param registries pass 1's materials and meshes (none: only the scene's inline ones)
  */
-export const listSceneFontTexts = (scene: EngineSceneAsset): FontText[] => {
+export const listSceneFontTexts = (
+  scene: EngineSceneAsset,
+  registries?: Pick<Registries, 'materials' | 'meshes'>
+): FontText[] => {
   const texts = (scene.texts ?? []).map(({ font, text }) => ({ font, text: text ?? '' }));
   for (const { source } of scene.decals ?? []) {
     if (source.kind === 'TEXT') texts.push({ font: source.font, text: source.text });
+  }
+  for (const { font, text } of listSceneMaterialTextDecals(scene, registries)) {
+    texts.push({ font, text });
   }
   return texts;
 };
@@ -132,7 +141,7 @@ export type CollectedFontChars = Map<number, Set<string>>;
  */
 export const collectFontChars = (
   reg: Registries,
-  listTexts: (scene: EngineSceneAsset) => FontText[] = listSceneFontTexts
+  listTexts: (scene: EngineSceneAsset) => FontText[] = (scene) => listSceneFontTexts(scene, reg)
 ): Map<string, CollectedFontChars> => {
   const collected = new Map<string, CollectedFontChars>();
   for (const font of Object.values(reg.fonts)) {

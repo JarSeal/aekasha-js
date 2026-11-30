@@ -40,6 +40,41 @@ describe('MaterialDecalSchema', () => {
     for (const decal of refused) expect(MaterialDecalSchema.safeParse(decal).success).toBe(false);
   });
 
+  it('takes a TEXT source: a placed text decal’s without blend, its fontSize in UV units', () => {
+    const lot = {
+      ...stripe,
+      source: {
+        kind: 'TEXT',
+        text: 'LOT 4471',
+        font: 'plexSans',
+        fit: 'NONE',
+        fontSize: 0.05,
+        outline: { width: 0.05 },
+        wear: { amount: 0.5, seed: 2 },
+        paint: { thickness: 0.4, roughness: 0.3 },
+        stencil: null,
+        emissive: { intensity: 2 },
+      },
+      color: '#ffcc00',
+      normalStrength: 0.5,
+    };
+    expect(MaterialDecalSchema.parse(lot)).toEqual(lot);
+    const refused = [
+      // The material's colour is what it's mixed into
+      { ...lot, source: { ...lot.source, blend: 'CUTOUT' } },
+      { ...lot, source: { ...lot.source, cell: 'stripe' } },
+      { ...lot, source: { ...lot.source, font: '' } },
+    ];
+    for (const decal of refused) expect(MaterialDecalSchema.safeParse(decal).success).toBe(false);
+    // Its roughness and emissive are its source's
+    for (const key of ['roughness', 'emissive']) {
+      const result = MaterialDecalSchema.safeParse({ ...lot, [key]: null });
+      expect(result.success).toBe(false);
+      expect(result.error?.issues[0]).toMatchObject({ path: [key] });
+      expect(result.error?.issues[0].message).toMatch(/A text decal takes no/);
+    }
+  });
+
   it(`is the part's material field, at most ${MAX_MATERIAL_DECALS}`, () => {
     const field = decalsSchemaPart.material.decals;
     expect(field.safeParse(Array(MAX_MATERIAL_DECALS).fill(stripe)).success).toBe(true);
@@ -81,6 +116,9 @@ describe('the textures a material’s decals need', () => {
       { type: 'texture', id: 'signs.albedoAlpha' },
     ]);
     expect(getMaterialDecalDependencies([stripe], 'POINTS')).toEqual([]);
+    // A text decal's font isn't a texture: its scene's fonts load it
+    const text = { ...stripe, source: { kind: 'TEXT', text: 'A', font: 'plexSans' } };
+    expect(getMaterialDecalDependencies([text], 'STANDARD')).toEqual([]);
     expect(getMaterialDecalDependencies(undefined, 'STANDARD')).toEqual([]);
   });
 });

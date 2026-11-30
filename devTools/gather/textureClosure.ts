@@ -12,9 +12,10 @@
  * whose layer, slot or cell its asset doesn't have fails it too (p299 D5). A texture set input
  * (p303 D1) adds its packing's textures and writes the set into the scene's `textureSets`, where
  * the `textureSets()` feature reads it; a set no JSON has, or a packing it lacks, fails the gather.
- * A material's `decals` (p396 D2, the `decals()` feature's layer) add each source atlas's slots its
- * type samples (`getMaterialDecalDependencies`); an atlas no JSON has, a slot or cell it lacks, and
- * decals on a type that takes none (`LINEBASIC`, …) fail it.
+ * A material's `decals` (p396 D2, the `decals()` feature's layer) add each `ATLAS` source atlas's
+ * slots its type samples (`getMaterialDecalDependencies`; a `TEXT` source, p397 Phase 4, none: its
+ * font is the scene's, `resolveMaterialDecalFonts`); an atlas no JSON has, a slot or cell it lacks,
+ * and decals on a type that takes none (`LINEBASIC`, …) fail it.
  * A texture set array input (p303 D4) adds its list to the scene's `textureSetArrays` and its sets
  * to `textureSets`, but no textures (`textureSetArrays.ts` declares the members); an id names a
  * set array the scene lists.
@@ -196,6 +197,8 @@ const addMaterialDecalIds = (type: unknown, decals: unknown, collect: Collect, b
   }
   const slots = getMaterialDecalSlots(type);
   (decals as MaterialDecalDef[]).forEach((decal, index) => {
+    // A text decal samples its font's atlas, which its scene's fonts load (no texture)
+    if (decal.source.kind !== 'ATLAS') return;
     const { atlas, cell } = decal.source;
     const error = slots
       .map((slot) => getAtlasCellError(collect.reg, { atlas, slot, cell }))

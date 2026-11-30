@@ -357,6 +357,94 @@ describe('a scene’s text decals (p397 D5)', () => {
   });
 });
 
+describe('a material’s text decals (p397 Phase 4)', () => {
+  const lot = (text: string, fontId = 'sans') => ({
+    source: { kind: 'TEXT', text, font: fontId },
+    uv: { center: [0.5, 0.5], size: [0.8, 0.3] },
+  });
+  const material = (id: string, decals: unknown[]) => ({
+    [`app/materials/${id}.material.json`]: { id, type: 'STANDARD', params: {}, decals },
+  });
+  const crate = (mat: unknown) => ({
+    props: { appId: 'crate', geo: { type: 'BOX', params: {} }, mat },
+  });
+
+  it('appends their fonts to the scenes using the material, adds no texture, and names text and decals', () => {
+    const { isGathered, json, logs } = gather({
+      ...font('sans'),
+      ...font('mono'),
+      ...material('crateLot', [lot('LOT 1'), lot('LOT 2')]),
+      ...scene('a', { materials: ['crateLot'] }),
+      // A mesh's inline material
+      ...scene('b', { meshes: [crate({ id: 'sign', type: 'BASIC', decals: [lot('B', 'mono')] })] }),
+      ...scene('c'),
+    });
+    expect(logs.errors).toEqual([]);
+    expect(isGathered).toBe(true);
+    const out = json?.scenes as unknown as Record<
+      string,
+      { fonts?: { id: string }[]; textures?: unknown[]; __features: string[] }
+    >;
+    expect(out.a.fonts?.map((f) => f.id)).toEqual(['sans']);
+    expect(out.a.textures ?? []).toEqual([]);
+    expect([...out.a.__features].sort()).toEqual(['decals', 'text']);
+    expect(out.b.fonts?.map((f) => f.id)).toEqual(['mono']);
+    expect([...out.b.__features].sort()).toEqual(['decals', 'text']);
+    expect(out.c.fonts).toBeUndefined();
+  });
+
+  it('fails on an unknown font, and refuses a blend and an ATLAS decal’s keys', () => {
+    const unknown = gather({
+      ...material('m', [lot('A', 'nope')]),
+      ...scene('a', { materials: ['m'] }),
+    });
+    expect(unknown.isGathered).toBe(false);
+    expect(unknown.logs.errors.join('\n')).toMatch(/nope/);
+    const blend = gather({
+      ...font('sans'),
+      ...material('m', [{ ...lot('A'), source: { ...lot('A').source, blend: 'CUTOUT' } }]),
+    });
+    expect(blend.isGathered).toBe(false);
+    const roughness = gather({
+      ...font('sans'),
+      ...material('m', [{ ...lot('A'), roughness: 0.5 }]),
+    });
+    expect(roughness.isGathered).toBe(false);
+    expect(roughness.logs.errors.join('\n')).toMatch(/A text decal takes no 'roughness'/);
+  });
+
+  it('lists their texts for the collection, a listed material’s and mesh’s through the registries', () => {
+    const { registries: reg } = createRegistries();
+    reg.materials.crateLot = {
+      id: 'crateLot',
+      type: 'STANDARD',
+      decals: [lot('LOT 7'), { ...lot('x'), source: { kind: 'ATLAS', atlas: 'a', cell: 'c' } }],
+    } as unknown as Registries['materials'][string];
+    reg.meshes.sign = crate({
+      type: 'BASIC',
+      decals: [lot('EXIT', 'mono')],
+    }) as unknown as Registries['meshes'][string];
+    const data = {
+      id: 'a',
+      sceneFile: '',
+      texts: [{ id: 'one', font: 'sans', text: 'Hi' }],
+      materials: ['crateLot', 'unknown', { id: 'inline', type: 'STANDARD', decals: [lot('IN')] }],
+      meshes: ['sign', crate({ type: 'STANDARD', matOverrides: undefined })],
+    } as unknown as EngineSceneAsset;
+    expect(listSceneFontTexts(data, reg)).toEqual([
+      { font: 'sans', text: 'Hi' },
+      { font: 'sans', text: 'LOT 7' },
+      { font: 'sans', text: 'IN' },
+      { font: 'mono', text: 'EXIT' },
+    ]);
+    // Without the registries only the inline ones
+    expect(listSceneFontTexts(data)).toEqual([
+      { font: 'sans', text: 'Hi' },
+      { font: 'sans', text: 'IN' },
+    ]);
+  });
+});
+
 describe('the collected characters (D5)', () => {
   it('writes the charset file for the collecting fonts, and removes it when none collects', () => {
     const collecting = gather({
