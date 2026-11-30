@@ -24,6 +24,52 @@ export const getSaveEntry = <E extends { __meta?: Meta }>(
   return overrides as Omit<E, '__meta'>;
 };
 
+/** A material's fields its save entry merges (any other field replaced whole). */
+export type MaterialFields = { params?: object; nodes?: Record<string, object>; inputs?: object };
+
+/**
+ * A material's props with save entry props over them: `params` merged key by key, and a TSL
+ * material's own `inputs` and each of its own `nodes` too; any other field (`decals`) replaced
+ * whole.
+ */
+export const mergeMaterialProps = <M extends MaterialFields>(
+  base: M,
+  entry: MaterialFields = {}
+): M => {
+  const nodeKeys = base.nodes ? Object.keys(base.nodes) : [];
+  const nodes = Object.fromEntries(
+    nodeKeys.map((key) => [key, { ...base.nodes?.[key], ...entry.nodes?.[key] }])
+  );
+  return {
+    ...base,
+    ...entry,
+    // Only a material with nodes (a TSL one) gets them, not an empty object (G6)
+    ...(nodeKeys.length ? { nodes } : {}),
+    ...('params' in base ? { params: { ...base.params, ...entry.params } } : {}),
+    ...('inputs' in base ? { inputs: { ...base.inputs, ...entry.inputs } } : {}),
+  };
+};
+
+type GeoOrMat = { type?: string; params?: object };
+
+/**
+ * A mesh's `geo` or `mat` with its save entry's over it (p619 G13). Props over props of the
+ * same type merge (`params` key by key, a material's `nodes` too); an id, or props of another
+ * type, replace it whole.
+ */
+export const mergeGeoOrMat = <V>(base: V, entry: V | undefined, isMaterial: boolean): V => {
+  if (entry === undefined) return base;
+  if (typeof base !== 'object' || typeof entry !== 'object' || !base || !entry) return entry;
+  const [from, over] = [base as GeoOrMat, entry as GeoOrMat];
+  if (over.type !== undefined && over.type !== from.type) return entry;
+  if (isMaterial) return mergeMaterialProps(from, over) as V;
+  return {
+    ...from,
+    ...over,
+    ...('params' in from || 'params' in over ? { params: { ...from.params, ...over.params } } : {}),
+  } as V;
+};
+
 /** A scene's list of entries with ids, as its save entry merges them */
 type ListById = { id: string }[];
 

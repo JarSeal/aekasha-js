@@ -23,7 +23,12 @@ import {
 } from './engineSchemas';
 import { checkSceneMergedGeometries } from './mergedGeometries';
 import { resolveSceneMergeMaterials } from './mergeMaterials';
-import { getSaveEntry } from './saveEntries';
+import {
+  getSaveEntry,
+  mergeGeoOrMat,
+  mergeMaterialProps,
+  type MaterialFields,
+} from './saveEntries';
 import type { ShipChecks } from './shipChecks';
 import { getSourceFileSize, getTextureSourceFileSize, setGeneratedFields } from './sources';
 import { resolveScatters } from './scatters';
@@ -226,25 +231,6 @@ const resolveTextures = (run: SceneRun) => {
   });
 };
 
-type MaterialFields = { params?: object; nodes?: Record<string, object>; inputs?: object };
-
-/** A material's props with save entry props over them: `params` merged key by key, and a TSL
- * material's own `inputs` and each of its own `nodes` too */
-const mergeMaterialProps = <M extends MaterialFields>(base: M, entry: MaterialFields = {}): M => {
-  const nodeKeys = base.nodes ? Object.keys(base.nodes) : [];
-  const nodes = Object.fromEntries(
-    nodeKeys.map((key) => [key, { ...base.nodes?.[key], ...entry.nodes?.[key] }])
-  );
-  return {
-    ...base,
-    ...entry,
-    // Only a material with nodes (a TSL one) gets them, not an empty object (G6)
-    ...(nodeKeys.length ? { nodes } : {}),
-    ...('params' in base ? { params: { ...base.params, ...entry.params } } : {}),
-    ...('inputs' in base ? { inputs: { ...base.inputs, ...entry.inputs } } : {}),
-  };
-};
-
 const resolveMaterials = ({ ctx, reg, sceneId, scene, reportUnknownId }: SceneRun) => {
   if (!Array.isArray(scene.materials)) return;
   scene.materials = scene.materials.map((matId) => {
@@ -261,26 +247,6 @@ const resolveMaterials = ({ ctx, reg, sceneId, scene, reportUnknownId }: SceneRu
     delete matData.__saveData;
     return matData;
   });
-};
-
-type GeoOrMat = { type?: string; params?: object };
-
-/**
- * A mesh's `geo` or `mat` with its save entry's over it (p619 G13). Props over props of the
- * same type merge (`params` key by key, a material's `nodes` too); an id, or props of another
- * type, replace it whole.
- */
-const mergeGeoOrMat = <V>(base: V, entry: V | undefined, isMaterial: boolean): V => {
-  if (entry === undefined) return base;
-  if (typeof base !== 'object' || typeof entry !== 'object' || !base || !entry) return entry;
-  const [from, over] = [base as GeoOrMat, entry as GeoOrMat];
-  if (over.type !== undefined && over.type !== from.type) return entry;
-  if (isMaterial) return mergeMaterialProps(from, over) as V;
-  return {
-    ...from,
-    ...over,
-    ...('params' in from || 'params' in over ? { params: { ...from.params, ...over.params } } : {}),
-  } as V;
 };
 
 const resolveMeshes = ({ ctx, reg, sceneId, scene, reportUnknownId }: SceneRun) => {

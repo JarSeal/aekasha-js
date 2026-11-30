@@ -11,6 +11,12 @@
 import type { MaterialDecalDef } from '../../src/_engine/schemas';
 import type { EngineSceneAsset } from './engineSchemas';
 import type { SceneRun } from './sceneAssets';
+import {
+  getSaveEntry,
+  mergeGeoOrMat,
+  mergeMaterialProps,
+  type MaterialFields,
+} from './saveEntries';
 import { appendSceneListId } from './terrainBlocks';
 
 /** A material decal's `TEXT` source (p397 Phase 4) */
@@ -60,25 +66,46 @@ const getMaterialTextDecals = (mat: unknown, out: MaterialTextDecalDef[]) => {
   }
 };
 
+/** An asset of pass 1's registry with its save entries */
+type Saved = { __saveData?: Record<string, object[] | undefined> };
+type MeshProps = { mat?: unknown; matOverrides?: unknown };
+
 /**
  * The `TEXT` decals' sources of the materials a scene uses (p397 Phase 4), in order: its
  * `materials` (an id through `materials`, pass 1's registry, an object as it is) and its meshes'
  * inline `mat` and `matOverrides` (a listed mesh's through `meshes`). A mesh's material id is one
  * the scene lists. Without the registries (the scene pass, its lists resolved) only the objects.
+ * With `sceneId`, a listed material's and a listed mesh's latest save entry for the scene is
+ * applied first, as the scene pass applies it (p398 Phase 2: a text the material editor saved
+ * into its entry), so its characters are collected.
  */
 export const listSceneMaterialTextDecals = (
   scene: Pick<EngineSceneAsset, 'materials' | 'meshes'>,
-  registries: { materials?: Record<string, unknown>; meshes?: Record<string, unknown> } = {}
+  registries: { materials?: Record<string, unknown>; meshes?: Record<string, unknown> } = {},
+  sceneId?: string
 ): MaterialTextDecalDef[] => {
   const sources: MaterialTextDecalDef[] = [];
   for (const mat of scene.materials ?? []) {
-    getMaterialTextDecals(typeof mat === 'string' ? registries.materials?.[mat] : mat, sources);
+    if (typeof mat !== 'string') {
+      getMaterialTextDecals(mat, sources);
+      continue;
+    }
+    const listed = registries.materials?.[mat] as (Saved & MaterialFields) | undefined;
+    const entry = listed && sceneId ? getSaveEntry(listed, sceneId) : undefined;
+    getMaterialTextDecals(listed && mergeMaterialProps(listed, entry), sources);
   }
   for (const entry of scene.meshes ?? []) {
-    const mesh = typeof entry === 'string' ? registries.meshes?.[entry] : entry;
-    const props = (mesh as { props?: { mat?: unknown; matOverrides?: unknown } } | undefined)
-      ?.props;
+    const mesh = (typeof entry === 'string' ? registries.meshes?.[entry] : entry) as
+      | (Saved & { props?: MeshProps })
+      | undefined;
+    let props = mesh?.props;
     if (!props) continue;
+    const saved =
+      typeof entry === 'string' && sceneId && mesh ? getSaveEntry(mesh, sceneId) : undefined;
+    if (saved) {
+      const over = saved as MeshProps;
+      props = { ...props, ...over, mat: mergeGeoOrMat(props.mat, over.mat, true) };
+    }
     if (typeof props.mat === 'object') getMaterialTextDecals(props.mat, sources);
     getMaterialTextDecals(props.matOverrides, sources);
   }
