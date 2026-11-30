@@ -10,7 +10,7 @@
 // station (p394 Phase 1) is its own module, `textShowcaseLabels.ts`, sharing the box and palette,
 // and the Screen text station (p394 Phase 2) too, `textShowcaseScreenText.ts`, and the Decals
 // station (p396 Phase 3: the epic p390's decals), `textShowcaseDecals.ts`, its crate, barrel, wall
-// and decals the scene JSON's.
+// and decals the scene JSON's, and right of it material decals (Phase 4).
 import * as THREE from 'three/webgpu';
 import { createMaterial, createMeshEntity, type ECSWorld } from 'aekasha';
 import {
@@ -60,7 +60,7 @@ export const TEXT_SHOWCASE_STATIONS: TextShowcaseStation[] = [
   {
     id: 'decals',
     title: 'Decals',
-    line: 'scene decals · createDecalEntityAsync · up · a turning target',
+    line: 'scene decals · createDecalEntityAsync · turning · material decals',
     x: 117,
   },
 ];
@@ -102,6 +102,12 @@ export const TEXT_SHOWCASE_VIEWS: { id: string; title: string; pose: TextShowcas
     id: 'glowFar',
     title: 'Glow and shadow from afar',
     pose: { pos: { x: 65, y: 2.6, z: 24 }, look: { x: 65, y: 1.3, z: -1 } },
+  },
+  {
+    // Right of the Decals station: the material decals' crate, panel and sign (p396 Phase 4)
+    id: 'materialDecals',
+    title: 'Material decals',
+    pose: { pos: { x: 122.7, y: 1.5, z: 4.2 }, look: { x: 122.7, y: 0.5, z: 0.4 } },
   },
 ];
 

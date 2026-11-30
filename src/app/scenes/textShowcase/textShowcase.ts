@@ -66,7 +66,10 @@ import {
  * - **Decals** (p396 Phase 3, `textShowcaseDecals.ts`): placed decals, the scene JSON's `decals`
  *   on a crate, a barrel and a wall (each in its target's space, upright on every face), and one
  *   placed by `createDecalEntityAsync` on a box turned on the step clock, its patch rebuilt as it
- *   turns.
+ *   turns. Right of it material decals (Phase 4, a material's `decals` in its meshes' UV space):
+ *   the JSON's stamped crate (every face) and panel (two atlases, a turned scorch over its glow, a
+ *   tinted leak, a glowing stain), and a basic sign made by code through
+ *   `ensureMaterialDependencies`; the close view `materialDecals` looks at them.
  *
  * What moves moves by the step index (an `APP_PHYSICS_STEP` system), the pulses and fades too (the texts'
  * effect clock is the step's while the scene runs), so the scene runner's frozen snapshot is the

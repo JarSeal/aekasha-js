@@ -539,6 +539,12 @@ export const SCENE_VERIFY_CONFIG: Record<string, SceneVerifyConfig> = {
         params: { textShowcaseStation: 'glowFar' },
         reason: 'The glows and shadows from 25 m: about 10 px tall, the SCREEN ones as near',
       },
+      {
+        id: 'materialDecals',
+        params: { textShowcaseStation: 'materialDecals' },
+        reason:
+          "Material decals (p396 Phase 4): a crate's on every face, a panel's from two atlases over its glow, a basic sign's",
+      },
     ],
     // The scene's tab (its stations and camera path), the Text tab and the first text's edit
     // window (p392 Phase 3: the Sizing sign's title, a text made in code), whose Opacity is undone

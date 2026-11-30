@@ -1,4 +1,4 @@
-Status: in progress | Phases 1-3 implemented
+Status: in progress | Phases 1-4 implemented
 Category: Decals, Rendering
 Epic: p390_text-rendering-and-text-decals.md
 Blocks: p397_text-decals.md, p398_decal-editing-and-bake.md
@@ -347,7 +347,7 @@ As built (2026-11-30, with the user; D1 changed where marked):
   following its target rigidly (its patch in the target's space, the batch's instance matrix: no
   rebuild for a moving target) and persistent placed decals are follow-ups.
 
-### Phase 4: The material decal layer
+### Phase 4: The material decal layer — done
 
 D2's node and schema on Phase 1's hook (`decals()` registers its `decals` layer from its
 install): `MaterialDecalLayer.ts`, the `material` part of `FeatureSchemaPart` and its composition
@@ -357,6 +357,83 @@ reading a material's `decals` (each `ATLAS` source's slot textures) and the mani
 `buildShader` checks; a decal's uniforms; the UV rect maths; the sockets each type gets, basic's
 emissive and normal; the view-space normal); a material with a hazard-stripe decal in the
 showcase.
+
+Steps (2026-11-30, with the user): 1. the schema, the types and the gather; 2. the hook's
+additions and the node; 3. the showcase.
+
+As built (decisions A-H, with the user; D2 changed where marked):
+
+- **The JSON** (`DecalSchema.ts`' `MaterialDecalSchema`, strict; `MaterialDecalDef`): D2's shape,
+  the source an `ATLAS` cell with its `atlas` required and a single `cell` (no list: nothing to draw
+  it from), `uv.set` 0-3, at most `MAX_MATERIAL_DECALS` (8). `decalsSchemaPart.material.decals`.
+  The runtime types (`MaterialDecal`, `MaterialDecalSource`, `MaterialAtlasDecalSource`,
+  `MaterialDecalPlacement`, `DecalTypes.ts`, on `aekasha/decals`; colours also a `ColorJSON`):
+  `MatProps.decals?` names them with `import type`.
+- **The composition:** `FeatureSchemaPart.material` (and `FeatureSchemaKey`);
+  `createMaterialAssetSchema(parts)` (on `aekasha/schemas`) adds a part's fields to both branches
+  and the material's save entries, **one schema per parts list** (a `WeakMap`: a scene's inline
+  materials and its meshes' were two definitions in `scene.schema.json`); `MaterialAssetSchema` is
+  the kernel's alone; the scene and mesh factories build their inline materials from their parts.
+  The gather reads `*.material.json` with `EngineMaterialAssetSchema` (zod stripped `decals`
+  before); the asset pipeline's own read keeps the kernel's (`type` and `params` only).
+- **The gather:** `features/decals/MaterialDecalRefs.ts` (import-free, on
+  `devTools/engineImports.test.ts`' list): the types that take decals (a regex: the eight mesh types
+  and their node types), the slots a type samples (`albedoAlpha`, and `normalRough` unless basic),
+  `getMaterialDecalDependencies`. The texture closure adds them, each atlas, slot and cell checked as
+  an atlas cell input is, and fails on decals on a type that takes none; the streaming cut moves a
+  cell-only material's slots with it; the manifest reads the parts' `material` fields on the scene's
+  materials and its meshes' inline `mat`.
+- **The hook (A, B; changed):** `MaterialLayer.loadAsync(value)`, awaited by
+  `ensureMaterialDependencies` and by `loadSceneAssetsAsync` (its materials, and with `meshes` its
+  inline mesh materials, beside the TSL files); `dependencies(value, props)` (`MaterialLayerProps`,
+  public). **`ensureMaterialDependencies` asks `dependencies` after `loadAsync`**, so the decal
+  layer's dependencies are its lazy chunk's (the refs out of the first download); before the load
+  `getMaterialTextureIds` names none of them. A streaming cell's *inline* mesh material isn't seen
+  (its listed ones are): built without its decals, warned, unless something loaded the chunk.
+- **The node** (`MaterialDecalLayer.ts`, a lazy chunk, 2.0 kB gzip; `MaterialDecalLayerEntry.ts` the
+  install's layer, 0.3 kB): a block per decal; its uniforms `userData.uniforms.decal<i>_<name>`
+  (`center`, `size`, `rotation`, `rect` (C: the cell's rect a uniform too), `color`, `opacity`,
+  `normalStrength`, `roughness` when set, `emissive` when set; `MaterialDecalUniforms`), each atlas
+  slot's texture node there too (`decals_<atlas>.<slot>`: a release looks there for the textures a
+  material holds), one per slot and `.sample()`d (H: measured, two decals of one atlas add its two
+  bindings). The placement's CPU twin `getMaterialDecalLocalUv` (`@internal`, for p398's picking).
+  The cell UV clamped half a texel inside its rect. The sockets: colour always; normal unless basic
+  (set 0 through three's `TBNViewMatrix`, the normal map's, built once; another set the same
+  derivative frame of its UV); roughness (the cell's or `roughness`, E) and **metalness toward 0 (F,
+  added to D2's list)** on standard and physical; emissive when the material has one or a decal
+  sets one (D: `null` covers the material's by the decal's opacity). Refused, warned: a terrain
+  material (`userData.terrainDefine`), past 8, a cell or slot not loaded (none built: the sockets
+  untouched). Measured in the WGSL: the shader byte-identical without decals or with `[]`; the
+  placement, trig and cell UV once for both samples.
+- **Tests:** `MaterialDecalRefs.test.ts`, `MaterialDecalLayer.test.ts` (13: the placement maths,
+  before and after the chunk loads, the shaders, the uniforms, the sockets per type, the bindings,
+  the normal frames, a TSL graph, a variant, the refusals), `MaterialLayers.test.ts` (the helper
+  moved to `kernel/render/testing/BuildShader.ts`, with an optional geometry; `loadAsync` through
+  `ensureMaterialDependencies`, the scene's asset load and a failed load), `FeatureSchemas.test.ts`,
+  `sceneDecals.test.ts`, `streamingManifest.test.ts`, `engineSchemas.test.ts` (its field list now
+  holds the parts' material fields), `RuntimeTypes.test.ts`.
+- **`yarn sbp`:** `HEAD` after step 1 was already at 425.0 kB (the main chunk 0.3 over its 420), so
+  Phase 3's 0.8 kB was gone before this phase; with steps 2-3 the initial is 425.7 and
+  `assets/index.js` 421.0 kB: the budgets raised 425 → 427 and 420 → 422 KiB (`sbp.config.ts`, at
+  least 1 KiB over each). New lazy chunks `MaterialDecalLayer.js` (1.9 kB) and
+  `MaterialDependencies.js` (0.8 kB): `verify:baselines --update`'s at the PR.
+- **The showcase (G changed: no `hazardStripe` cell exists):** right of the Decals station
+  (x 121-124.5, beyond the turning box: a front row hid the station's pieces), the JSON's
+  `textShowcaseDecalStamped` crate (a stain and a turned crack, on every face) and
+  `textShowcaseDecalPanel` (a thin box: `decalsGround`'s scorch turned over its glow, a tinted leak
+  with `normalStrength` 1.5, a glowing stain), and the code's basic sign (`textShowcaseDecals.ts`,
+  a `PlaneGeometry`, its material through `ensureMaterialDependencies`); the close view
+  `materialDecals` (`TEXT_SHOWCASE_VIEWS`, the scene tab and `?textShowcaseStation=`) and the
+  runner's `materialDecals` variant; the station's line `scene decals · createDecalEntityAsync ·
+  turning · material decals`. `yarn verify:scenes --only textShowcase` (WebGPU, Windows Chrome): no
+  errors, the probe hash `50e01f81` unchanged; the Decals station's snapshot (the line, the new
+  pieces at its edge) and the scene tab's drawer shot (the new view's button) differ, the new view
+  NEW: recorded with `--update` once reviewed.
+- **Left for Phase 5:** the Hub's Decals page with a `material-decals` snippet (the sign's code;
+  its `#region` comes with the page), `features/decals/CLAUDE.md`'s material decal layer section
+  (the rules above), the handbook, the root `CLAUDE.md` and the readme. **Follow-ups:** a hazard
+  stripe decal generator (D2's example cell), p398's editor over the decals' uniforms (moving a
+  decal rebuilds nothing), a palette member's decals.
 
 ### Phase 5: The Hub and the docs
 
