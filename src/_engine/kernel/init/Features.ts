@@ -11,6 +11,7 @@ import {
   type MaterialInputResolver,
   registerMaterialInputResolver,
 } from '../assets/MaterialInputResolvers';
+import { type MaterialLayer, registerMaterialLayer } from '../assets/MaterialLayers';
 import { type FixedStepDriver, setFixedStepDriver } from '../loop/MainLoop';
 import {
   addAfterRender,
@@ -81,6 +82,9 @@ export type FeatureContext = {
   /** {@link registerMaterialInputResolver}: a new form of TSL material input value, resolved
    * before the built-in ones (an app feature's texture set, …). */
   registerMaterialInputResolver: <T>(resolver: MaterialInputResolver<T>) => void;
+  /** {@link registerMaterialLayer}: a key of a material's props built into its node material
+   * after its params and TSL graph (decals' `decals`). */
+  registerMaterialLayer: <T>(layer: MaterialLayer<T>) => void;
   /**
    * Runs `fn` in `InitEngine`'s debug block, before the app's `start`, in install order (the
    * debug env only: `?isDebug=true` in a development or test build). Load the debug code there,
@@ -167,6 +171,7 @@ export const createFeatureHost = (config: AppConfig): FeatureHost => {
     addAfterRender,
     registerImportExtension,
     registerMaterialInputResolver,
+    registerMaterialLayer,
     // A production build keeps none (and runs none: InitEngine's debug blocks fold away)
     onDebug: (fn) => {
       if (__AEK_DEBUG__) debugHooks.push(fn);

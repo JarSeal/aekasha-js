@@ -216,8 +216,12 @@ const getTslMaterialFns = (props: TslGraphProps): Record<string, unknown> | null
   );
 };
 
-/** A TSL texture input's texture: the registered one, else one white texel (warned) */
-const getInputTexture = (textureId: string, where: string, id: string | undefined) => {
+/**
+ * A TSL texture input's texture (or a material layer's): the registered one, else one white texel
+ * (warned).
+ * @internal
+ */
+export const getInputTexture = (textureId: string, where: string, id: string | undefined) => {
   const texResource = getTexture(textureId);
   if (texResource) return texResource;
   lwarn(

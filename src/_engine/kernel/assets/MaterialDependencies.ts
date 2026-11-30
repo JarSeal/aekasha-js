@@ -4,6 +4,7 @@
 // list); code that creates a material awaits ensureMaterialDependencies first.
 import type { MaterialVariantOverrides, MatProps } from './Material';
 import { getMaterialInputDependencies } from './MaterialInputResolvers';
+import { getMaterialLayerDependencies } from './MaterialLayers';
 import { loadTslMaterialFileAsync } from './MaterialTsl';
 import { getTexture, loadTextureAsync, type TextureProps } from './Texture';
 import { retagAssetOwner } from './AssetOwners';
@@ -28,7 +29,8 @@ const addInputGroupTextureIds = (group: unknown, ids: Set<string>) => {
 /**
  * The texture ids a material's props (or a variant's overrides) name: its `params` texture slots,
  * and its TSL `inputs` and `nodes` values that need a texture (a bare id, an object-form texture
- * ref, what a registered resolver's `dependencies` name).
+ * ref, what a registered resolver's `dependencies` name), and what the registered material
+ * layers whose keys it has name (`registerMaterialLayer`'s `dependencies`).
  * @internal
  * @returns the ids, each once, in the order they're named
  */
@@ -44,6 +46,9 @@ export const getMaterialTextureIds = (props: MaterialTextureFields): string[] =>
   addInputGroupTextureIds(inputs, ids);
   if (nodes && typeof nodes === 'object') {
     for (const socket of Object.values(nodes)) addInputGroupTextureIds(socket, ids);
+  }
+  for (const dependency of getMaterialLayerDependencies(props)) {
+    if (dependency.type === 'texture') ids.add(dependency.id);
   }
   return [...ids];
 };
@@ -106,7 +111,8 @@ const ensureTextureAsync = async (id: string, materialId: string | undefined) =>
 /**
  * Loads what a material needs before `createMaterial` builds it from code: the textures its
  * `params` texture slots and its TSL `inputs` and `nodes` name (a bare id, `{ texture }`, what a
- * registered input resolver's `dependencies` name) that aren't registered, and its TSL file
+ * registered input resolver's `dependencies` name) and its material layers' keys name (a registered
+ * layer's `dependencies`) that aren't registered, and its TSL file
  * (`tslFile`; a `registerTslMaterial` graph needs none). A scene's JSON materials don't need it:
  * the scene load loads theirs. Pass a variant's overrides (`getMaterialVariant`) to load theirs.
  *
