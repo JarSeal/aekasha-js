@@ -242,6 +242,7 @@ export const ENGINE_FEATURE_FACTORIES: Record<string, string> = {
   viewports: "viewports() from 'aekasha/viewports'",
   streaming: "streaming() from 'aekasha/streaming'",
   merging: "merging() from 'aekasha/merging'",
+  decals: "decals() from 'aekasha/decals'",
   texturesets: "textureSets() from 'aekasha/texturesets'",
   text: "text() from 'aekasha/text'",
   terrain: "terrain() from 'aekasha/terrain'",

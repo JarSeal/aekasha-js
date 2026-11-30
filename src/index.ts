@@ -8,6 +8,7 @@ import {
   IS_DEBUG_ENV,
 } from 'aekasha';
 import { character } from 'aekasha/character';
+import { decals } from 'aekasha/decals';
 import { fog } from 'aekasha/fog';
 import { instancing } from 'aekasha/instancing';
 import { lines } from 'aekasha/lines';
@@ -49,6 +50,7 @@ InitEngine({
     viewports(),
     streaming(),
     merging(),
+    decals(),
     textureSets(),
     terrain(),
     appECSPlugins,

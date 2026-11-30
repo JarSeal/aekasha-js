@@ -1,0 +1,30 @@
+import type { EngineFeature } from '../../kernel/init/Features';
+import { decalState, runDecalSceneExit } from './DecalState';
+
+// p396 D1
+/**
+ * The decals feature: decals on any mesh, drawn by pools (`createDecalPool`, `spawnDecal`), each
+ * pool a `BATCHED` merge group of one material, so it needs `merging()` listed before it. A decal
+ * is projected onto its target's surface: the engine projects onto any plain mesh (its code loaded
+ * with the first such decal), and a surface provider (`registerDecalSurfaceProvider`) can conform
+ * one to a surface it knows better, as the toolkit's terrain blocks do. Without it,
+ * `createDecalPool` throws.
+ * @example
+ * ```ts
+ * import { InitEngine } from 'aekasha';
+ * import { decals } from 'aekasha/decals';
+ * import { merging } from 'aekasha/merging';
+ * import { appData } from './generated';
+ *
+ * InitEngine({ data: appData, features: [merging(), decals()], start: async () => {} });
+ * ```
+ */
+export const decals = (): EngineFeature => ({
+  id: 'decals',
+  requires: ['merging'],
+  install: (ctx) => {
+    decalState.isInstalled = true;
+    // The pools belong to their scene: its exit ends them (their entities and groups go with it)
+    ctx.addSceneHooks({ exit: runDecalSceneExit });
+  },
+});
