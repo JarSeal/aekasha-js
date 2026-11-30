@@ -1,4 +1,4 @@
-Status: in progress | Phases 1-2 implemented
+Status: in progress | Phases 1-3 implemented
 Category: Decals, Text
 Epic: p390_text-rendering-and-text-decals.md
 Blocks: p398_decal-editing-and-bake.md
@@ -313,10 +313,122 @@ As built:
   `features/text/CLAUDE.md`'s `MtsdfNode` line `sampleMtsdfFields`' `level`, and the Hub's Decals
   page and `docs/techniques/decals.md` the curved path and the figures above.
 
-### Phase 3: Wear, thickness, stencil, emissive
+### Phase 3: Wear, thickness, stencil, emissive — done
 
 D4's effects as variant bits (each off costs nothing, as text effects); the showcase's row of the
 same word worn, thick, stencilled, glowing, in light and at night (the sky clock).
+
+Decisions (2026-11-30, with the user):
+
+- **A variant per pool:** each effect a bit (`wear`, `thickness`, `stencil`, `emissive`), a pool's
+  material built with the bits its decals use. A placed decal's scene pool is
+  `textDecals:<font>:<blend>`, then `:<effect>+<effect>` when it uses any (none: the id as
+  before); `createTextDecalPool` takes `effects`. A pool's effect a decal doesn't use is drawn at
+  zero values; a decal using one its pool lacks is refused, naming both sets. **A placed decal
+  can't move pools** (its entity is its place's), so `updateDecalEntity` adding an effect throws
+  (place it again).
+- **The row's layout per variant**, as the text effects': the 4 base texels (the paint's roughness
+  and metalness in their two free slots, always read: no bit), then a texel per effect.
+- **D1's fields:** `wear: { amount, scale, edge, seed }` (cells per em, an integer seed, default 0:
+  two decals of one text wear alike unless seeded apart); `paint: { thickness, roughness,
+  metalness }` (`thickness` the bevel's slope, its bit only when given); `stencil: { width,
+  spacing, offset }` in em, bars across the box at intervals (D4's text; D1's `bridges` dropped;
+  one bridge per glyph at its centre, a stencil font's look, would need a second vertex attribute
+  on the flat path and the winning glyph's centre in the grid's union: not done); `emissive: {
+  intensity, color }` (default the fill's). Each `null` or left out: none.
+- **Wetness** stays out (Phase 1's: the toolkit's `applySurfaceWetness` is out of the engine's
+  reach).
+- **The showcase's row** on a panel of its own, right of the material decals; the night view sets
+  the sky's hour (the sky clock stands still).
+
+Steps: 1. the source, the schema and the variant (the bits, the row layout, the pools, the
+refusals); 2. the graph's wear, stencil and emissive; 3. the paint's thickness; 4. the showcase,
+the scene runner and `yarn sbp`; 5. the plan.
+
+As built:
+
+- **Step 1:** `TextDecalSource.ts`: `TEXT_DECAL_EFFECTS`, `TextDecalEffect`, `TextDecalWear`,
+  `TextDecalPaint`, `TextDecalStencil`, `TextDecalEmissive` (all on `aekasha/decals`). New
+  `TextDecalRow.ts` (pure): `TEXT_DECAL_EFFECT_BITS` (1, 2, 4, 8), `getTextDecalRowLayout(bits)`
+  (cached per set: the base texels, then `box` (wear, thickness or stencil: the box in em across
+  and up, the bevel's height in metres), `wear`, `stencil`, `emissive`; -1 where the variant has
+  none; at most 8 texels), `getTextDecalSourceEffects` (a `paint.thickness` of 0 keeps its bit,
+  as a text effect's 0), `describeTextDecalEffects`, and the row's write moved here from the
+  material (`writeTextDecalRow(table, layout, row, values)`, `TextDecalRowValues` with the
+  effects' values and the box: `boxWidth`, `boxHeight` in em, `metresPerEm`). `TextDecals.ts`:
+  the look's `effects` and `effectValues` (each checked: a range, a finite number, an integer
+  seed, a stencil gap narrower than its spacing; a throw naming the field), the pool's `layout`
+  (its table `layout.texels` wide), `checkPoolEffects`. The material takes the variant (its name
+  `textDecal:<font>:<blend>:<effects>`) and reads roughness and metalness from the row (Phase 1's
+  0.6 and 0 were constants). `DecalSchema.ts`: the four fields (strict, nullable);
+  `.schemas/scene.schema.json` regenerated. Tests: `TextDecalRow.test.ts` (the bits, layouts and
+  writes), `TextDecals.test.ts` (the effect pools and rows, the refusals, `updateDecalEntity`'s),
+  `TextDecalMaterial.test.ts` (the row's surface, the name), `DecalSceneSpawn.test.ts` (the
+  schema).
+- **Step 2** (`TextDecalEffects.ts`, `TextDecalNoise.ts`): **wear and stencil change the glyphs'
+  distances before the coverage**, so the fill, the outline, the ramp and the bevel all follow a
+  worn or cut edge as a glyph's. The box coordinate is both paths' `uv1` (`vTextDecalBoxUv`), × the
+  box texel's em. The wear: `amount × smoothstep(0.5, 0.8, noise) × TEXT_DECAL_WEAR_DEPTH_EM ×
+  (1 − edge × inside)` subtracted from both distances, `inside` a smoothstep over
+  `TEXT_DECAL_WEAR_INSIDE_EM` read from the median before the wear; the noise
+  (`aekTextDecalNoise`, one shader function) two octaves of value noise over the toolkit's pcg2d
+  hash, copied (integer maths: the same on SwiftShader), the seed mixed into the hash. The stencil:
+  the distance from the nearest gap's centre in em, less half its width, into field units
+  (`size ÷ pxRange`) and intersected (min) with the glyphs'; **with an outline each cut piece is
+  outlined too** (a gap narrower than twice the outline fills with its colour). The emissive:
+  its colour × intensity × the fill's coverage after wear and stencil (`emissiveNode`; the
+  outline doesn't glow). Test: `TextDecalMaterial.test.ts` (each part only with its bit, its
+  texel reads; no noise test of its own: its values need a GPU).
+- **Step 3** (`getTextDecalPaintNormal`, the material's `normalNode`): the height the bevel's
+  height (metres, the row's) × `smoothstep(0.5, 0.5 + bevel, distance)`, the normal Mikkelsen's
+  surface gradient over **unnormalised** `dFdx` / `dFdy` of `positionView` (three's bump node
+  normalises them, a look the same at any scale; here `thickness` is the bevel's actual slope),
+  `normalView` the geometry's (the decal is `FrontSide`). Off the glyphs and on their flat tops
+  the height is constant, so no blend by coverage is needed. Every derivative of the fragment's
+  `main` (seven with every effect) is at its top level after the grid's samples (the test checks
+  each).
+- **Step 4** (the showcase; the tuning moved two things into em):
+  - **The wear and the bevel in em, not field units** (their first build in field units ate twice
+    as deep in `plexSansDisplay`, `pxRange` 16, as in `plexSans`, and its bevel covered a bold
+    stroke whole): `TEXT_DECAL_WEAR_DEPTH_EM` 0.16 (an amount of about 0.6 takes a bold stroke
+    through at the noise's peaks), `TEXT_DECAL_WEAR_INSIDE_EM` 0.05, `TEXT_DECAL_PAINT_BEVEL_EM`
+    0.04 (`getTextDecalBevelEm`: at most the font's reach), shared by the CPU (the bevel's height
+    in the row) and the graph. The wear's noise was linear, then squared (too timid), then
+    `smoothstep(0.2, 0.9)` (thinned every stroke evenly, like a lighter weight), then
+    `smoothstep(0.5, 0.8)`: about half the paint whole, the rest chipped in patches.
+  - `textShowcase.scene.json`: a dark panel (`textShowcaseDecalEffectsPanel`, its material of the
+    same id, 5.6 × 1.4 m at x 128.2, right of the material decals) with DANGER five times in
+    `plexSansDisplay` (`#e2b93b`, `BLEND`, 0.96 × 0.3 m): plain, worn (0.55, seed 3), thick (0.8,
+    roughness 0.3, metalness 0.1), stencilled (offset 0.3 em) and glowing (2.5), each alone (so
+    four new scene pools, `…:BLEND:wear` and so on), each with a JSON text caption parented to the
+    panel; the description names them. Appended last (meshes, decals, texts): the probe hash
+    `50e01f81` unchanged.
+  - The views `textDecalEffects` and `textDecalEffectsNight` (`TEXT_SHOWCASE_VIEWS`; a view's
+    optional `timeOfDay`, `TEXT_SHOWCASE_DAY_HOUR` 11). **Trap: the scene's default sky box is
+    activated after the scene code** (the load's `created` step), so `?textShowcaseStation=`'s
+    night sets the hour from an `onSkyBoxChange('activate')` listener (removed at the exit); the
+    tab's `fly` sets the hour on every flight (a view's, else 11). Their scene runner variants.
+  - `yarn sbp`: the `app` group 29.3 KiB over its 29 KiB budget (every scene's JSON is in the
+    first download): raised to 30 KiB in `sbp.config.ts` with the reason. The initial 426.3 kB
+    (Phase 2's 426.0); `TextDecals.js` 6.2 → 8.4 kB gzip, lazy.
+  - **The scene runner** (WebGPU, **on the MacBook Air M2 from here on**: the Apple GPU, the
+    local Chromium; Phases 1-2's runs were the PC's Windows Chrome): no errors, the probe hash
+    `50e01f81` on every run. The Mac's local baselines predate p396, so all 75 runs with a
+    baseline failed on differences they explain: the system order (no decal pools,
+    `decalSync`, `mergeBatchSync` in the baselines), the drawer shots (the view buttons, the
+    captions in the Text tab) and `screenText`'s snapshot (0.65 %: p396's Decals wall at the
+    frame's edge); 43 snapshots within tolerance; the 30 runs of the decal variants NEW, the day
+    and night ones checked by eye. Not recorded: record on `main` first (the epic's Before the
+    PR).
+- **Left for Phase 4:** the material decal layer's `TEXT` source gets the same effect parts;
+  `TextDecalEffects.ts` reads its values from a `TextTable` row (`TextDecalEffectContext`), so the
+  layer, whose values are uniforms, needs the context to take nodes (a row texel or a uniform).
+- **Left for Phase 5** (with Phases 1-2's lists): `features/decals/CLAUDE.md`'s Text decals
+  section covers the effects (the variant per pool and its refusal, the row layout, the em
+  constants, the distance effects, the paint's normal, the stencil's outline, the sky box trap is
+  the showcase's), the Hub's Decals page and `docs/techniques/decals.md` the effects (the
+  showcase's panel as an example; a `#region` in the scene's code needs a code-made one, the
+  panel is JSON).
 
 ### Phase 4: Material text decals
 
