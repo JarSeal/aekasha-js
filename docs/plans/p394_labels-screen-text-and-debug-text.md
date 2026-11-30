@@ -678,6 +678,67 @@ As built (step 3, 2026-11-30):
 The Text page's Labels, Screen text and Debug text sections, D5's guide, the nameplate recipe;
 `features/text/CLAUDE.md`'s sections and `aek:covers`; `debug/CLAUDE.md` (the overlays).
 
+Steps (2026-11-30):
+
+1. The notes: `features/text/CLAUDE.md`'s `## Labels` (labels, leaders), `## Screen text pools`
+   (the pool, its motion moved in from Text effects) and `## Debug text` (out of Text debugging),
+   the header line, the root map line, the Text page's `aek:covers`; `debug/CLAUDE.md` (the public
+   API bullet, a Debug text bullet: the thin entry, the overlay pattern, the three overlays);
+   `ui/CLAUDE.md`'s world anchors line pointing at the guide; the issue file for the scene runner's
+   WebGPU `SCREEN` size.
+2. The Text page's Labels: `## Labels` after Fades (regions `text-labels` and
+   `text-label-occlusion` in `textShowcaseLabels.ts`; plates and distance fades on any text,
+   leaders, `createLabelEntity`, `### Nameplates`, `### HTML or MSDF labels`: D5's table); the UI
+   kit's game page's World anchors section links the guide.
+3. The Text page's Screen text and Debug text: `## Screen text` before How texts are drawn (the
+   pool regions, their notes reworded), `### Debug text` under Debugging, a paragraph in the Debug
+   suite page's Debug helpers; the intro, tags, description and Key APIs; the readme's Text line.
+   `yarn hub:build`.
+4. The measurement: `labels` and `anchors` cases on the `textShowcase` measurement station (1,000
+   of each, all moving), a `labels` suite in `devTools/bench/textMeasure.ts`, run on WebGPU and
+   WebGL2; the figures into D5's guide and the handbook's drawing cost table.
+
+Decisions (2026-11-30, before step 1; approved):
+
+- **No `minScale` / `maxScale` in p394:** a `SCREEN` text's world size clamp is engine work (a
+  variant bit, a row texel, the vertex stage), not this docs phase's. The nameplate recipe is
+  `SCREEN`, `BILLBOARD_Y` and a `distanceFade` that hides the plate before it outgrows its
+  character; the clamp is a follow-up in p399 (its station 6's nameplates, the one open plan that
+  would use it: p990 holds done plans' items). The recipe is a hand-written code block: the
+  showcase's nameplates per character are p399's.
+- **The 1,000-label figure is this phase's** (step 4), so D5's "dozens to thousands" row is
+  measured; p399 still shows the two side by side.
+- **Debug text's Hub section is the Text page's** (`### Debug text` under Debugging), the Debug
+  suite page linking it; its `aek:covers` unchanged.
+- **The scene runner's WebGPU `SCREEN` size** (Phase 1 step 4's found, not fixed) gets an issue
+  file now, looked into before Phase 5 records the baselines.
+- Not this phase's: `textShowcase.hub.png` (kept), the scene runner's and `verify:baselines`'
+  baselines (Phase 5's).
+
+As built (step 1, 2026-11-30):
+
+- **`features/text/CLAUDE.md`:** `## Labels` (the labels and leaders bullets, and a line pointing
+  at the plate and the distance fade in Text effects), `## Screen text pools` (the one long bullet
+  split into The API, A spawn, The renderer, The timing, then A pool's motion moved in from Text
+  effects, Lifetimes and cost, Tests) and `## Debug text` (the last section; the long bullet split
+  into The API, The batches, The font and the plate, The flush, The overlays, Tests); Texts keeps
+  a line pointing at the first two. The header line already named them. The ECS, physics and
+  spatial notes' pointers ("`features/text/CLAUDE.md`'s Debug text") now name a section.
+- **The root map line** names text effects (it didn't), labels, screen text pools and debug text;
+  **the Text page's `aek:covers`** the three new sections.
+- **`debug/CLAUDE.md`:** `drawDebugText` in the public API bullet, and a Debug text bullet before
+  Character debugging (the thin entry, the overlay pattern: a tab checkbox, `addDebugTextOverlay`,
+  `_dbg__DebugTextView.ts`, the three overlays and their notes). **`ui/CLAUDE.md`'s** world
+  anchors bullet names the MSDF labels and the Hub's "HTML or MSDF labels" table (step 2's
+  heading).
+- **The issue:** `docs/issues/i175_screen-text-twice-as-large-in-scene-runner-webgpu.md` (the
+  dev tooling band; what's known, and where to look: `worldUnitsPerCssPixel`'s `viewport.w ÷
+  screenDPR` during `takeSnapshotAsync`, which sets the pixel ratio to 1; it moves to the app-facing
+  band if the snapshot path is the cause).
+- **`maxScale`:** recorded in p399 (above its phases), not p990.
+- `yarn hub:build --no-api --no-embed`: no coverage warning. Its search index warning (616 KiB
+  gzipped, over 450) is the branch's already: 614 KiB at HEAD without this step.
+
 ### Phase 5: Versions and done
 
 On the `p390-text` branch's bump. `CHANGELOG.md`; mark the plan done. If p395 isn't built on the

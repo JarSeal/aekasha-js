@@ -31,6 +31,13 @@ to walk it.
 | 11. Dynamic glyphs | "Type your name" (when p395 is built) | p395 |
 | Measurement | 1,000 / 10,000 world texts, 1,000 labels vs 1,000 HTML anchors, the GPU and CPU ms | p392, p394 |
 
+From p394 (Phase 4, 2026-11-30): **a `SCREEN` text's world size clamp** (`minScale` /
+`maxScale`, D3's nameplate sketch) wasn't built: the Hub's nameplate recipe is `SCREEN`,
+`BILLBOARD_Y` and a `distanceFade` that hides the plate before it outgrows its character. Station
+6's nameplates decide whether the clamp is needed (a variant bit, a row texel and the vertex
+stage's `SCREEN` scale clamped to a world size range); if so it's an engine minor here, or a plan
+of its own.
+
 ## Phases
 
 ### Phase 1: The walk and the HTML / CSS station
