@@ -127,20 +127,20 @@ export const getUnavailableReason = (asset: MaterialAsset) => {
 /** The textures the editor loaded during this visit, which the exit retags to the current scene. */
 const loadedTextureIds = new Set<string>();
 
-/** Loads what the copy's props need that isn't loaded yet: its layers' code first (their
- * dependencies are that code's: the decals' atlas slots), then its textures through
- * `ensureMaterialDependencies` (without its TSL file: the editor loads it itself, to show its
- * error), and the features' preparers beside them (`_dbg__MaterialEditorPreparers.ts`: a texture
- * set array's build) with the props as the asset (its layer overrides in it). A texture that fails
- * is logged and left out (the material samples one white texel). */
+/** Loads what the copy's props need that isn't loaded yet: the features' preparers first
+ * (`_dbg__MaterialEditorPreparers.ts`: a texture set array's build; the decals' fonts, which see
+ * what the layers' load will load) with the props as the asset (its layer overrides in it), then
+ * its layers' code (their dependencies are that code's: the decals' atlas slots), then its
+ * textures through `ensureMaterialDependencies` (without its TSL file: the editor loads it itself,
+ * to show its error). A texture that fails is logged and left out (the material samples one white
+ * texel). */
 export const loadMissingTextures = async (props: MatProps) => {
+  // Started first: each preparer's synchronous part runs now (it never rejects)
+  const prepared = runMaterialEditorPreparersAsync(props as unknown as MaterialAsset);
   await loadMaterialLayersAsync(props);
   for (const id of getTextureIdsOf(props)) if (!getTexture(id)) loadedTextureIds.add(id);
   const { tslFile: _tslFile, ...dependencies } = props as MatProps & { tslFile?: string };
-  await Promise.all([
-    ensureMaterialDependencies(dependencies),
-    runMaterialEditorPreparersAsync(props as unknown as MaterialAsset),
-  ]);
+  await Promise.all([ensureMaterialDependencies(dependencies), prepared]);
 };
 
 /** Hands the textures the editor loaded during this visit to the current scene (the view's exit). A
