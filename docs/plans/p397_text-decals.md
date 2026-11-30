@@ -1,7 +1,6 @@
 Status: draft | not-implemented
 Category: Decals, Text
 Epic: p390_text-rendering-and-text-decals.md
-Blocked by: p396_engine-decals-feature.md
 Blocks: p398_decal-editing-and-bake.md
 Related: _DONE_p392_text-feature-msdf-renderer.md (the MTSDF node, `MtsdfNode.ts`, and the layout it reuses), _DONE_p393_text-effects.md (the outline and field reads it reuses), `src/toolkit/terrain/CLAUDE.md` (the decal material's `BLEND` / `CUTOUT`, polygon offset and wetness, which the text decal material copies)
 

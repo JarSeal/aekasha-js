@@ -1,7 +1,7 @@
 Status: draft | not-implemented
 Category: Decals, Debugger
 Epic: p390_text-rendering-and-text-decals.md
-Blocked by: p396_engine-decals-feature.md, p397_text-decals.md
+Blocked by: p397_text-decals.md
 Blocks: p399_text-showcase-scene-and-hub.md
 Related: `src/_engine/debug/editors/CLAUDE.md` (the material editor: its tabs on `createEditorDrawer`, `registerMaterialEditorPreparer`, the per-material records, undo, the save source `_dbg__MaterialSave.ts`), `src/_engine/kernel/render/CLAUDE.md`'s Texture bakes (`bakeTexture`'s `mesh` UV-space bake, `exportBakedTexture`), `devTools/devFiles/CLAUDE.md` (what a dev save can write), p990_follow-ups-from-done-plans.md (the material editor's next steps; "Start editor view", p090, is still a prompt in `docs/templates/todo-plan-prompts.txt`)
 

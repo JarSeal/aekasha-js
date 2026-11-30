@@ -1,6 +1,6 @@
 Status: draft | not-implemented
 Category: Text
-Blocks: _DONE_p391_font-assets-and-msdf-font-tool.md, _DONE_p392_text-feature-msdf-renderer.md, _DONE_p393_text-effects.md, _DONE_p394_labels-screen-text-and-debug-text.md, p395_dynamic-glyph-atlas.md, p396_engine-decals-feature.md, p397_text-decals.md, p398_decal-editing-and-bake.md, p399_text-showcase-scene-and-hub.md
+Blocks: _DONE_p391_font-assets-and-msdf-font-tool.md, _DONE_p392_text-feature-msdf-renderer.md, _DONE_p393_text-effects.md, _DONE_p394_labels-screen-text-and-debug-text.md, p395_dynamic-glyph-atlas.md, _DONE_p396_engine-decals-feature.md, p397_text-decals.md, p398_decal-editing-and-bake.md, p399_text-showcase-scene-and-hub.md
 Related: `src/_engine/features/lines/CLAUDE.md` (the handle + entity pattern text copies), `src/_engine/ui/CLAUDE.md`'s Game UI (the HTML world anchors, the other label route), `src/toolkit/terrain/CLAUDE.md` (p309's decal material and runtime decals, which p396 generalizes), `src/_engine/features/terrain/CLAUDE.md` (decal sets), `src/_engine/debug/editors/CLAUDE.md` (the material editor p398 extends), `src/_engine/kernel/render/CLAUDE.md` (texture bakes, p398's bake), `devTools/assetPipeline/CLAUDE.md` (where p391's font encoder goes)
 
 # Text Rendering and Text Decals — Epic
@@ -262,6 +262,20 @@ texture and the material JSON change; a production build has no saving (that nee
 - **`p396-decals`** (integration branch, from `main` after `p390-text` merged, since p397 needs
   the MTSDF node): p396, p397 and p398. One PR into `main` after p398: engine minor (`decals()`),
   toolkit minor (the deprecated wrappers, the terrain decals on the engine core), app minor.
+  - **p396 done (2026-11-30)**, without a bump (as p391 on `p390-text`): its `CHANGELOG.md` entry is
+    the branch's (`## 2026-11-30 — p396-decals (p396 Phases 1-6)`), p397 and p398 add to it and to
+    its heading, and its part headings stay unnumbered (`### Engine (a minor, numbered at the
+    p396-decals merge)`). `yarn checkVersions --against main` fails on this branch until the bumps.
+    The PR isn't due: p397 and p398 come first.
+  - **Before the PR** (p398's last phase): the date and the plans in the entry's heading; the bumps
+    (engine, toolkit and app minors, each once, from 6.32.0, 3.9.0 and 1.39.0 unless `main` moved)
+    and the part headings' numbers and codenames; `yarn verify:baselines --update` (p396's six new
+    chunks, `aekasha/decals`' 41 exports, the moves out of `toolkit/terrain/decals/`, and whatever
+    p397-p398 add); the scene runner's `textShowcase` baselines on both backends (`yarn verify:scenes
+    --only textShowcase --update`, and with `--webgl`; p396 Phase 4's `materialDecals` view has no
+    baseline yet (its last WebGPU run only) and the Decals station's and scene tab's snapshots
+    changed with it; p397-p398's stations follow), and `terrainShowcase`, `terrainGallery` and `terrainBlockTest` unchanged against
+    `main`'s; `yarn checkVersions --against main`.
 - **`p399-text-showcase`** (from `main` after both): the showcase's last pass and the Hub. Its
   own PR, app minor and the engine's patch for the Hub only if engine docs changed.
 - p395 may also land on its own later branch if its spike says go after `p390-text` merged.

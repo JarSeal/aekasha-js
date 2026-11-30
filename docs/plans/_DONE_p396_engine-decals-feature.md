@@ -1,4 +1,4 @@
-Status: in progress | Phases 1-5 implemented
+Status: implemented (Phases 1-6)
 Category: Decals, Rendering
 Epic: p390_text-rendering-and-text-decals.md
 Blocks: p397_text-decals.md, p398_decal-editing-and-bake.md
@@ -486,10 +486,34 @@ As built:
   older: terrain and physics `{@link}`s, `fogShowcase`'s image, the search index at 782 KiB
   gzipped against 450); `tsc`, the changed files' lint, `yarn test` (547 files).
 
-### Phase 6: Versions and done
+### Phase 6: Versions and done — done
 
 On the `p396-decals` branch (the epic's Branches and PRs): engine minor, toolkit minor (the
 deprecations), app minor. `CHANGELOG.md`; mark the plan done.
+
+Steps (2026-11-30, with the user): 1. the Verification's checks; 2. the `CHANGELOG.md` entry;
+3. the plan marked done.
+
+As built:
+
+- **No version bumped yet** (as p391 on `p390-text`): `p396-decals` merges once, after p398, so
+  `package.json` stays at engine 6.32.0, toolkit 3.9.0, app 1.39.0 and the three minors are the
+  epic's Before the PR for this branch. The `CHANGELOG.md` entry is the branch's
+  (`## 2026-11-30 — p396-decals (p396 Phases 1-6)`), its part headings unnumbered
+  (`### Engine (a minor, numbered at the p396-decals merge)`): p397 and p398 add to it and their
+  plans to its heading. `yarn checkVersions` (the base check) passes; `--against main` fails until
+  the bumps.
+- **Verified:** `yarn test` (547 files, 5,418 tests); `yarn sbp --profile all`, every budget within
+  in the three profiles, the first download 425.7 kB (budget 427), `decals` 0.8 kB initial and
+  10.6 kB lazy, the `banner` and `uiKit` embeds without any of it; `yarn verify:baselines --no-build`,
+  139 changes, all this plan's (the six new chunks, `assets/index.js` +2.1 kB, `textShowcase.js`
+  +0.6 kB, `terrainShowcase.js` −2.9 kB; the new entry's 41 exports, the moves out of
+  `toolkit/terrain/decals/`, the deprecated names still on `aekasha/toolkit/terrain`), every export
+  documented, no debug code in the build or either embed: recorded with `--update` at the PR.
+- **Follow-ups** (to `p990_follow-ups-from-done-plans.md` when the epic's plans are removed): a
+  hazard stripe decal generator (D2's example cell); a palette member's material decals; a placed
+  decal following its target rigidly (its patch in the target's space, no rebuild for a moving
+  target); persistent placed decals. The editor over the decals' uniforms is p398's.
 
 ## Verification
 
