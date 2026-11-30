@@ -1,6 +1,6 @@
 **Title:** `SCREEN` texts draw twice as large in the scene runner's WebGPU snapshots
 
-Status: fixed (2026-11-30, p394 Phase 5 step 1)
+Status: fixed | 2026-11-30, p394 Phase 5 step 1: a snapshot measures CSS-pixel sizes against the canvas
 Category: Rendering (snapshots), Text, Lines
 Found: 2026-11-29, p394 Phase 1 step 4 (the `textShowcase` Labels station's scene runner variant); seen again in Phase 2 step 4 (the Screen text station)
 Our workaround: none needed since the fix (below); the `textShowcase` baselines were recorded after it.

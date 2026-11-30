@@ -945,6 +945,18 @@ As built (step 4, 2026-11-30):
   pools and debug text.
 - **`CHANGELOG.md`:** the Project's done line names `_DONE_p394_…`.
 
+As built (step 5, 2026-11-30; macOS):
+
+- `yarn test`: 5,339 pass. `yarn build`: `tsc` (both), the production gather, the build, `yarn sbp
+  --profile all` (every budget within: 52 for the app, 28 and 41 for the embeds) and the Hub (143
+  pages). `yarn verify:baselines --no-build`: all unchanged, no debug code in the app or either
+  embed. `yarn checkVersions --against main`: passes.
+- **Fixed, found by the Hub build:** the closed i175's Status read `fixed (…)`; the Hub's issue
+  list takes the word before a `|` (`fixed | 2026-11-30, …`), as the other closed issues do.
+- The Hub's other warnings are older than this phase: the terrain and physics `{@link}`s,
+  `fogShowcase`'s missing image and the search index's size.
+- **Time for the PR:** `p390-text` into `main` (the epic's Branches and PRs), with p391-p394.
+
 ## Verification
 
 `yarn test`; `yarn verify:scenes --only textShowcase` (the stations); a 1,000-label figure on the
