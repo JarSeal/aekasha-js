@@ -23,6 +23,7 @@ import {
   positionView,
   smoothstep,
   varying,
+  vec2,
 } from 'three/tsl';
 import type { Node } from 'three/webgpu';
 import type { FontData } from '../text/Fonts';
@@ -40,6 +41,8 @@ type Vec2Node = Node<'vec2'>;
 /** The field's reach inside the edge (the text effects' 0.45 of its half range): no distance
  * reads past it */
 const FIELD_REACH = 0.45;
+/** The slope's solve: below about its square root a determinant (em² per pixel²) counts as 0 */
+const SLOPE_EPSILON = 1e-20;
 /** The wear noise's range stretched to 0..1: below it no wear, above it the full depth */
 const WEAR_NOISE_FROM = 0.5;
 const WEAR_NOISE_TO = 0.8;
@@ -154,6 +157,38 @@ export const getTextDecalPaintNormal = (ctx: TextDecalEffectContext, distance: F
     .add(r2.mul(dFdy(height)))
     .mul(det.sign());
   return n.mul(det.abs()).sub(gradient).normalize() as unknown as Node<'vec3'>;
+};
+
+// p397 Phase 4: the material text decals' bevel
+/**
+ * The paint's slope in its box's em, `null` without the thickness bit: the height's gradient
+ * (`dh/de` across and up the box) from the screen derivatives of the height and of the box's em
+ * coordinate (a 2 × 2 solve, regularised: 0 where the box is seen edge on), the box texel's height in em. A
+ * material decal's bevel: its normal is built in its own frame, `(−slope, 1)`, since its metres
+ * per em differ by mesh; the slope is `paint.thickness` on the bevel. Uses derivatives: call it
+ * outside any branch.
+ * @internal
+ * @param distance the glyphs' distance after wear and stencil
+ */
+export const getTextDecalPaintSlope = (ctx: TextDecalEffectContext, distance: FloatNode) => {
+  const { layout } = ctx;
+  if (!(layout.effects & TEXT_DECAL_EFFECT_BITS.thickness)) return null;
+  const bevelHeight = ctx.texel(layout.box).z;
+  const bevelTo = 0.5 + Math.min(ctx.bevelEm * ctx.fieldPerEm, FIELD_REACH);
+  const height = bevelHeight.mul(smoothstep(0.5, bevelTo, distance)) as unknown as FloatNode;
+  const em = getBoxEm(ctx);
+  const ex = dFdx(em) as unknown as Vec2Node;
+  const ey = dFdy(em) as unknown as Vec2Node;
+  const hx = dFdx(height) as unknown as FloatNode;
+  const hy = dFdy(height) as unknown as FloatNode;
+  const det = ex.x.mul(ey.y).sub(ex.y.mul(ey.x)) as unknown as FloatNode;
+  // 1 ÷ det, going to 0 where the box is seen edge on, without a branch (three builds a `select`
+  // of these as an `if`, and moved the height's derivatives into it)
+  const inverse = det.div(det.mul(det).add(SLOPE_EPSILON));
+  return vec2(
+    ey.y.mul(hx).sub(ex.y.mul(hy)).mul(inverse),
+    ex.x.mul(hy).sub(ey.x.mul(hx)).mul(inverse)
+  ) as unknown as Vec2Node;
 };
 
 /**

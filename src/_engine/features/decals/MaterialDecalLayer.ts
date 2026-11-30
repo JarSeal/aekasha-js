@@ -93,19 +93,29 @@ export const getMaterialDecalLocalUv = (
 };
 
 /** The sockets the material's type reads (basic: no normal, its shader's is the geometry's), and
- * the emissive only when the material has one or a decal sets one (setting it adds a term) */
+ * the emissive only when the material has one or a decal sets one, an `ATLAS` decal's `emissive`
+ * or a `TEXT` decal's glowing fill (setting it adds a term) */
 const getDecalSockets = (material: THREE.NodeMaterial, decals: readonly MaterialDecal[]) => {
   const flags = material as Partial<Record<string, unknown>>;
   return {
     normal: !flags.isMeshBasicMaterial,
     surface: Boolean(flags.isMeshStandardMaterial),
-    emissive: Boolean(flags.emissive) || decals.some((decal) => decal.emissive != null),
+    emissive:
+      Boolean(flags.emissive) ||
+      decals.some(
+        (decal) =>
+          decal.emissive != null || (decal.source.kind === 'TEXT' && Boolean(decal.source.emissive))
+      ),
   } satisfies DecalSockets;
 };
 
-/** The view-space frame of a UV set: three's TBN for set 0 (the normal map's, its tangents or its
- * derivative frame), else the same derivative frame of that set */
-const getUvFrame = (set: number) => {
+/**
+ * The view-space frame of a UV set: three's TBN for set 0 (the normal map's, its tangents or its
+ * derivative frame), else the same derivative frame of that set. A decal's tangent-space normal
+ * (turned by its rotation into the UV's axes) goes through it.
+ * @internal
+ */
+export const getMaterialDecalUvFrame = (set: number) => {
   if (set === 0) return TBNViewMatrix as unknown as N<'mat3'>;
   const st = uvSet(set);
   const q0 = dFdx(positionView) as unknown as N<'vec3'>;
@@ -177,8 +187,8 @@ const readSockets = (material: THREE.NodeMaterial, sockets: DecalSockets): Socke
 
 /**
  * Where a decal is under the pixel, for its source's part of the graph: 0..1 over it, whether the
- * pixel is in it, its rotation's cosine and sine, its uniforms shared by every source, and its UV
- * set.
+ * pixel is in it, its rotation's cosine and sine, its uniforms shared by every source, its UV set,
+ * and the sockets the material has.
  * @internal
  */
 export type MaterialDecalPlace = {
@@ -190,6 +200,10 @@ export type MaterialDecalPlace = {
   opacity: THREE.UniformNode<'float', number>;
   normalStrength: THREE.UniformNode<'float', number>;
   set: number;
+  /** Whether the material reads a normal (not basic): a source's normal is built only then. */
+  hasNormal: boolean;
+  /** Whether the material has an emissive socket the decals write. */
+  hasEmissive: boolean;
 };
 
 /**
@@ -205,6 +219,8 @@ export type MaterialDecalLayerPaint = {
   roughness?: N<'float'>;
   metalness?: N<'float'>;
   emissive?: N<'vec3'>;
+  /** Light added over the emissive after it's covered (a text's glowing fill, its alpha in it). */
+  glow?: N<'vec3'>;
 };
 
 /** The text decals' chunk (`MaterialTextDecals.ts`), when it's loaded */
@@ -245,7 +261,7 @@ const paintAtlasDecal = (
         scaled.x.mul(s).add(scaled.y.mul(c)),
         z
       );
-      paint.normal = getUvFrame(place.set).mul(turned).normalize() as N<'vec3'>;
+      paint.normal = getMaterialDecalUvFrame(place.set).mul(turned).normalize() as N<'vec3'>;
     }
     // A decal is paint or grime: no metal
     paint.roughness = (u.roughness ?? data.b) as N<'float'>;
@@ -262,8 +278,9 @@ const paintAtlasDecal = (
  * turned by its rotation, through the mesh's tangent frame into view space) over the normal, its
  * roughness (its cell's, or `roughness`) and metalness 0 over a standard or physical material's,
  * its `emissive` (or none, covering the material's) over the emissive. A `TEXT` decal's text
- * (`MaterialTextDecals.ts`): its fill and outline (× `color`) over the colour, its paint's
- * roughness and metalness, covering the emissive. A decal whose atlas or cell isn't loaded, whose
+ * (`MaterialTextDecals.ts`): its fill and outline (× `color`) over the colour, worn and cut by its
+ * `wear` and `stencil`, its paint's bevel (`paint.thickness`, × `normalStrength`) over the normal,
+ * its paint's roughness and metalness, covering the emissive, its `emissive` glow added. A decal whose atlas or cell isn't loaded, whose
  * font or text code isn't, is left out, warned; past `MAX_MATERIAL_DECALS` the rest, warned; a
  * terrain material's all (a decal set is its route).
  * @internal
@@ -348,6 +365,8 @@ export const applyMaterialDecals = (
       opacity: u.opacity,
       normalStrength: u.normalStrength,
       set,
+      hasNormal: Boolean(nodes.normal),
+      hasEmissive: Boolean(nodes.emissive),
     };
     let paint: MaterialDecalLayerPaint | null;
     if (source.kind === 'ATLAS') {
@@ -381,7 +400,8 @@ export const applyMaterialDecals = (
       nodes.metalness = mix(nodes.metalness, paint.metalness, alpha) as N<'float'>;
     }
     if (nodes.emissive) {
-      nodes.emissive = mix(nodes.emissive, paint.emissive ?? vec3(0, 0, 0), alpha) as N<'vec3'>;
+      const covered = mix(nodes.emissive, paint.emissive ?? vec3(0, 0, 0), alpha) as N<'vec3'>;
+      nodes.emissive = (paint.glow ? covered.add(paint.glow) : covered) as N<'vec3'>;
     }
   });
 

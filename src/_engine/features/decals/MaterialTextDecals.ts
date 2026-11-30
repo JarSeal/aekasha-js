@@ -12,22 +12,39 @@
 // `userData.uniforms.decals_font:<id>`, so a scene's release sees the material still samples
 // them), and per decal its row's texels as vec4 uniforms (`decal<i>_row<k>`, the projected text
 // decals' row layout, `TextDecalRow.ts`). The fill and outline are the text decal material's
-// (`composeTextDecalPaint`), after a grid lookup inside the decal's rect only.
-import { float, Fn, If, texture, uniform, vec2 } from 'three/tsl';
+// (`composeTextDecalPaint`), after a grid lookup inside the decal's rect only; its effects are
+// the text decals' parts (`TextDecalEffects.ts`, the context's texels its uniforms): wear and
+// stencil on the distances, the glow added over the emissive, and the paint's bevel as a slope in
+// em (`getTextDecalPaintSlope`), its normal built in the decal's frame and taken through the
+// mesh's UV frame as an atlas decal's normal (a material has no metres per em: its meshes'
+// scales differ), so `normalStrength` scales it.
+import { float, Fn, If, texture, uniform, vec2, vec3 } from 'three/tsl';
 import * as THREE from 'three/webgpu';
 import { runInAssetOwnerScope } from '../../kernel/assets/AssetOwners';
 import { IS_DEBUG_ENV } from '../../kernel/config/Config';
 import { lerror, lwarn } from '../../utils/Logger';
 import { getFont, loadFontAsync, type FontData } from '../text/Fonts';
 import { getMtsdfScreenPxRange, type MtsdfAtlas } from '../text/MtsdfNode';
+import { getTextEffectReach } from '../text/TextEffectLayout';
 import type { MaterialDecal, MaterialTextDecalSource } from './DecalTypes';
-import type { MaterialDecalLayerPaint, MaterialDecalPlace } from './MaterialDecalLayer';
+import {
+  getMaterialDecalUvFrame,
+  type MaterialDecalLayerPaint,
+  type MaterialDecalPlace,
+} from './MaterialDecalLayer';
 import {
   buildTextDecalGrid,
   TEXT_DECAL_CELL_GLYPHS,
   TextDecalGridBuffer,
   TextDecalGridStore,
 } from './TextDecalGrid';
+import {
+  applyTextDecalDistanceEffects,
+  getTextDecalEmissive,
+  getTextDecalFieldPerEm,
+  getTextDecalPaintSlope,
+  type TextDecalEffectContext,
+} from './TextDecalEffects';
 import { getTextDecalScale } from './TextDecalLayout';
 import { buildTextDecalGridDistances, composeTextDecalPaint } from './TextDecalMaterial';
 import {
@@ -36,6 +53,7 @@ import {
   resolveTextDecalPaint,
 } from './TextDecalResolve';
 import {
+  getTextDecalBevelEm,
   getTextDecalRowLayout,
   packTextDecalRow,
   TEXT_DECAL_ROW_MAX_FLOATS,
@@ -114,6 +132,19 @@ const toMtsdfAtlas = (font: FontData): MtsdfAtlas => ({
   type: font.type,
 });
 
+/** The bevel's normal in view space: `(−slope × normalStrength, 1)` in the decal's frame, turned
+ * by its rotation into the UV's axes, through the mesh's UV frame (an atlas decal's normal's way) */
+const getBevelNormal = (slope: N<'vec2'>, place: MaterialDecalPlace) => {
+  const { cos: c, sin: s } = place;
+  const scaled = slope.mul(place.normalStrength).negate() as unknown as N<'vec2'>;
+  const turned = vec3(
+    scaled.x.mul(c).sub(scaled.y.mul(s)),
+    scaled.x.mul(s).add(scaled.y.mul(c)),
+    1
+  );
+  return getMaterialDecalUvFrame(place.set).mul(turned).normalize() as unknown as N<'vec3'>;
+};
+
 /** What `createMaterialTextDecals` gives the layer: a decal's paint, or `null` (left out). */
 export type MaterialTextDecals = {
   build(
@@ -151,12 +182,12 @@ export const createMaterialTextDecals = (
       lwarn(`${at}: its font "${source.font}" isn't loaded: the decal is left out.`);
       return null;
     }
-    let paint;
+    let values;
     let glyphs;
     let box;
     try {
       box = checkTextDecalSource(source, at, 'UV units');
-      paint = resolveTextDecalPaint(font, source, at);
+      values = resolveTextDecalPaint(font, source, at);
       glyphs = layoutTextDecalGlyphs(font, source, box.align);
     } catch (error) {
       lwarn(`${(error as Error).message} The decal is left out.`);
@@ -188,13 +219,13 @@ export const createMaterialTextDecals = (
     if (store.write(start, built.floats, built.texels)) store.flush();
 
     // The row's texels as uniforms, in its effects' layout
-    const layout = getTextDecalRowLayout(paint.effects);
-    rowValues.fill = paint.fill;
-    rowValues.outline = paint.outline;
-    rowValues.outlineWidth = paint.outlineWidth;
+    const layout = getTextDecalRowLayout(values.effects);
+    rowValues.fill = values.fill;
+    rowValues.outline = values.outline;
+    rowValues.outlineWidth = values.outlineWidth;
     rowValues.grid = built;
     rowValues.gridStart = start;
-    rowValues.effects = paint.effectValues;
+    rowValues.effects = values.effectValues;
     rowValues.boxWidth = width / scale;
     rowValues.boxHeight = height / scale;
     packTextDecalRow(layout, rowValues, rowFloats);
@@ -223,25 +254,42 @@ export const createMaterialTextDecals = (
       });
       return vec2(distance, trueDistance);
     })() as unknown as N<'vec2'>;
-    const distance = distances.x as unknown as N<'float'>;
-    const trueDistance = distances.y as unknown as N<'float'>;
+    const effects: TextDecalEffectContext = {
+      texel,
+      layout,
+      boxUv: local,
+      fieldPerEm: getTextDecalFieldPerEm(font),
+      bevelEm: getTextDecalBevelEm(getTextEffectReach(font)),
+    };
+    // Wear and stencil: the distances worn and cut, before the paint and its bevel
+    const { distance, trueDistance } = applyTextDecalDistanceEffects(
+      effects,
+      distances.x as unknown as N<'float'>,
+      distances.y as unknown as N<'float'>
+    );
     // After the branch: the screen range's derivatives need uniform control flow. The box UV
     // scaled to the atlas's has its glyphs' derivatives
     const rangeUv = local.mul(texel(3).xy) as unknown as N<'vec2'>;
-    const { alpha, rgb } = composeTextDecalPaint(
+    const { fill, alpha, rgb } = composeTextDecalPaint(
       getMtsdfScreenPxRange(atlas, rangeUv, distance),
       distance,
       trueDistance,
       texel(0),
       texel(1)
     );
-    return {
+    const coverage = place.opacity.mul(inside) as unknown as N<'float'>;
+    const paint: MaterialDecalLayerPaint = {
       albedo: rgb.mul(place.color) as unknown as N<'vec3'>,
-      alpha: alpha.mul(place.opacity).mul(inside) as unknown as N<'float'>,
+      alpha: alpha.mul(coverage) as unknown as N<'float'>,
       // The paint's surface: the outline texel's w and the scale texel's z
       roughness: texel(1).w as unknown as N<'float'>,
       metalness: texel(3).z as unknown as N<'float'>,
     };
+    const glow = place.hasEmissive ? getTextDecalEmissive(effects, fill) : null;
+    if (glow) paint.glow = glow.mul(coverage) as unknown as N<'vec3'>;
+    const slope = place.hasNormal ? getTextDecalPaintSlope(effects, distance) : null;
+    if (slope) paint.normal = getBevelNormal(slope, place);
+    return paint;
   };
   return { build };
 };

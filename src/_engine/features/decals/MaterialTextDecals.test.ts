@@ -120,6 +120,26 @@ const getUniform = (material: THREE.Material, key: string) =>
     | { value: THREE.Vector4 | THREE.Texture }
     | undefined;
 
+/** A material's fragment `main` (its shader built on a box) */
+const getMain = (material: THREE.Material) => {
+  const wgsl = buildShader(material, new THREE.BoxGeometry());
+  return wgsl.slice(wgsl.lastIndexOf('fn main('));
+};
+
+/** Every derivative of `main` after its last level-0 sample (the grid's), at its top level */
+const expectDerivativesAfterSamples = (main: string) => {
+  const lastSample = main.lastIndexOf('textureSampleLevel(');
+  expect(lastSample).toBeGreaterThan(0);
+  const derivatives = [...main.matchAll(/dpdx\(|dpdy\(|fwidth\(/g)].map((match) => match.index);
+  expect(derivatives.length).toBeGreaterThan(0);
+  for (const at of derivatives) {
+    expect(at).toBeGreaterThan(lastSample);
+    const before = main.slice(0, at);
+    expect(before.split('{').length - before.split('}').length).toBe(1);
+  }
+  return derivatives.length;
+};
+
 const warnings = () => fns.lwarn.mock.calls.map((call) => String(call[0]));
 
 beforeAll(() => {
@@ -222,19 +242,10 @@ describe('a material’s text decal', () => {
   test('looks its glyphs up in its grid inside its rect, the derivatives after, at main’s top level', async () => {
     installText();
     const mat = await createLoadedMaterial({ decals: [text()] });
-    const wgsl = buildShader(mat, new THREE.BoxGeometry());
-    const main = wgsl.slice(wgsl.lastIndexOf('fn main('));
+    const main = getMain(mat);
     // The grid's reads and the glyphs' level-0 samples, inside the rect's branch
     expect(main).toMatch(/textureLoad\(/);
-    const lastSample = main.lastIndexOf('textureSampleLevel(');
-    expect(lastSample).toBeGreaterThan(0);
-    const derivatives = [...main.matchAll(/dpdx\(|dpdy\(|fwidth\(/g)].map((match) => match.index);
-    expect(derivatives.length).toBeGreaterThan(0);
-    for (const at of derivatives) {
-      expect(at).toBeGreaterThan(lastSample);
-      const before = main.slice(0, at);
-      expect(before.split('{').length - before.split('}').length).toBe(1);
-    }
+    expectDerivativesAfterSamples(main);
   });
 
   test('shares the store and the font’s atlas between decals, each its own span', async () => {
@@ -254,7 +265,7 @@ describe('a material’s text decal', () => {
     expect(mat.roughnessNode).toBeFalsy();
   });
 
-  test('its row has its effects’ texels (their graph is Phase 4’s next step)', async () => {
+  test('its row has its effects’ texels', async () => {
     installText();
     const mat = await createLoadedMaterial({
       decals: [text({ wear: { amount: 0.5 }, emissive: { intensity: 2 } })],
@@ -266,6 +277,73 @@ describe('a material’s text decal', () => {
     expect(getUniform(mat, `decal0_row${layout.texels}`)).toBeUndefined();
     const wear = (getUniform(mat, `decal0_row${layout.wear}`)?.value as THREE.Vector4).toArray();
     expect(wear).toEqual([0.5, 6, Math.fround(0.6), 0]);
+    // The box in em: its rect over the text's size (CONTAIN: the height's), the bevel's none
+    const box = (getUniform(mat, `decal0_row${layout.box}`)?.value as THREE.Vector4).toArray();
+    expect(box[2]).toBe(0);
+    expect(box[1]).toBeCloseTo(1);
+    expect(box[0]).toBeCloseTo(2);
+  });
+
+  test('builds each effect’s part only for a decal with it', async () => {
+    installText();
+    const plain = await createLoadedMaterial({ decals: [text()] });
+    const plainMain = getMain(plain);
+    // (A standard material's normal and emissive sockets are written back whatever its decals)
+    expect(plainMain).not.toMatch(/aekTextDecalNoise|fract\(/);
+    // A basic material has no emissive: a plain text writes none
+    const basicPlain = await createLoadedMaterial({ type: 'BASIC', decals: [text()] });
+    expect(basicPlain.emissiveNode).toBeFalsy();
+    // Wear: the noise over the box's em
+    expect(getMain(await createLoadedMaterial({ decals: [text({ wear: {} })] }))).toMatch(
+      /aekTextDecalNoise/
+    );
+    // Stencil: the gaps across the box, no noise
+    const cut = getMain(await createLoadedMaterial({ decals: [text({ stencil: {} })] }));
+    expect(cut).toMatch(/fract\(/);
+    expect(cut).not.toMatch(/aekTextDecalNoise/);
+    // Emissive: the glow on a material without an emissive of its own, and on a basic one
+    const glowing = await createLoadedMaterial({ decals: [text({ emissive: { intensity: 3 } })] });
+    expect(glowing.emissiveNode).not.toBeNull();
+    const basicGlow = await createLoadedMaterial({
+      type: 'BASIC',
+      decals: [text({ emissive: {} })],
+    });
+    expect(basicGlow.emissiveNode).not.toBeNull();
+    // Thickness: the bevel's normal, not on a basic material (it reads no normal)
+    const thick = await createLoadedMaterial({ decals: [text({ paint: { thickness: 0.5 } })] });
+    expect(thick.normalNode).not.toBeNull();
+    const plainCount = expectDerivativesAfterSamples(plainMain);
+    expect(expectDerivativesAfterSamples(getMain(thick))).toBeGreaterThan(plainCount);
+    const basicThick = await createLoadedMaterial({
+      type: 'BASIC',
+      decals: [text({ paint: { thickness: 0.5 } })],
+    });
+    expect(basicThick.normalNode).toBeFalsy();
+    expect(warnings()).toEqual([]);
+  });
+
+  test('with every effect and on a second UV set, every derivative after the grid’s samples', async () => {
+    installText();
+    const mat = await createLoadedMaterial({
+      decals: [
+        {
+          ...text({
+            wear: { seed: 4 },
+            paint: { thickness: 0.8, metalness: 0.2 },
+            stencil: { offset: 0.3 },
+            emissive: { color: '#ffaa00' },
+          }),
+          uv: { set: 1, center: [0.5, 0.5], size: [0.6, 0.3], rotation: 0.4 },
+          normalStrength: 0.5,
+        },
+      ],
+    });
+    const geometry = new THREE.BoxGeometry();
+    geometry.setAttribute('uv1', geometry.getAttribute('uv').clone());
+    const wgsl = buildShader(mat, geometry);
+    expectDerivativesAfterSamples(wgsl.slice(wgsl.lastIndexOf('fn main(')));
+    expect(mat.normalNode).not.toBeNull();
+    expect(mat.emissiveNode).not.toBeNull();
   });
 
   test('its grid store goes with the material', async () => {
