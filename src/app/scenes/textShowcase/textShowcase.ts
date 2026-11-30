@@ -168,7 +168,11 @@ export const scene = async () => {
  * removed on the scene's exit */
 const createMeasureScene = async (measure: TextMeasureParams) => {
   const world = getECSWorld();
-  const station = createTextMeasureStation(measure, world);
+  // The label cases' module brings the UI kit's anchors and the toolkit's sync: loaded for them only
+  const station =
+    measure.case === 'labels' || measure.case === 'anchors'
+      ? (await import('./textShowcaseMeasureLabels')).createLabelMeasureStation(measure, world)
+      : createTextMeasureStation(measure, world);
   placeCameraFromUrl(measure);
   const visit = { isCurrent: true, cleanup: () => {} };
   registerOnSceneExit(TEXT_SHOWCASE_SCENE_ID, () => {

@@ -6,7 +6,9 @@
 //   flush);
 // - the render submit: from the last APP_RENDER_SYNC system to the first LATE_MAIN one (the
 //   table's and the glyph buffers' uploads are in it);
-// - the CPU frame: from the first MAIN system to the first LATE_MAIN one.
+// - the CPU frame: from the first MAIN system to the first LATE_MAIN one;
+// - LATE_MAIN, after the render: from its first system to its last (the label cases' world
+//   anchor sync is there, p394 Phase 4).
 // The GPU frame time comes from `onGpuFrameTime`, held for the whole visit (the station is only
 // built for measuring). The window global `__aekTextMeasure` is the bench's
 // (`devTools/bench/textMeasure.ts`): `measure(frames)` averages the next `frames` frames.
@@ -23,6 +25,8 @@ const LAST = -1e9;
 const TABLE_ROWS_PER_LINE = 64;
 const TABLE_BASE_TEXELS = 4;
 const TEXEL_BYTES = 16;
+/** A plate's texels past the base (`TextEffectLayout.ts`: its colour, opacity and radius) */
+const LABEL_PLATE_TEXELS = 2;
 /** GPU figures arrive a few frames late: the first ones after a reset may be the frames before */
 const GPU_SKIP_SAMPLES = 4;
 
@@ -32,6 +36,7 @@ type FrameFigures = {
   setTextMs: number;
   renderMs: number;
   cpuMs: number;
+  lateMs: number;
   drawCalls: number;
   triangles: number;
 };
@@ -40,6 +45,7 @@ const FIGURE_KEYS: (keyof FrameFigures)[] = [
   'setTextMs',
   'renderMs',
   'cpuMs',
+  'lateMs',
   'drawCalls',
   'triangles',
 ];
@@ -48,6 +54,7 @@ const createFigures = (): FrameFigures => ({
   setTextMs: 0,
   renderMs: 0,
   cpuMs: 0,
+  lateMs: 0,
   drawCalls: 0,
   triangles: 0,
 });
@@ -86,7 +93,7 @@ const getTableBytes = (rows: number, texelsPerRow: number) => {
  */
 export const installTextMeasureProbe = (world: ECSWorld, state: TextMeasureState) => {
   const frame = createFigures();
-  const marks = { frameStart: 0, textStart: 0, renderStart: 0 };
+  const marks = { frameStart: 0, textStart: 0, renderStart: 0, lateStart: 0 };
   let pending: {
     left: number;
     frames: number;
@@ -108,8 +115,20 @@ export const installTextMeasureProbe = (world: ECSWorld, state: TextMeasureState
     const avg = createFigures();
     for (const key of FIGURE_KEYS) avg[key] = p.sum[key] / p.frames;
     const { params } = state;
-    // The station's batch: the grid's texts (and the followers', which share it)
-    const rows = params.case === 'followers' ? params.count + params.staticCount : params.count;
+    // The station's batch: the grid's texts (and the followers', which share it), the labels'
+    // (a plate: 2 texels), none for the anchors
+    const rows =
+      params.case === 'followers'
+        ? params.count + params.staticCount
+        : params.case === 'anchors'
+          ? 0
+          : params.count;
+    const effectTexels =
+      params.case === 'followers'
+        ? 0
+        : params.case === 'labels'
+          ? LABEL_PLATE_TEXELS
+          : getTextMeasureEffectTexels(params.effects);
     return {
       params,
       backend: (getRenderer()?.backend as { isWebGPUBackend?: boolean } | undefined)
@@ -117,11 +136,7 @@ export const installTextMeasureProbe = (world: ECSWorld, state: TextMeasureState
         ? 'WebGPU'
         : 'WebGL2',
       texts: state.texts,
-      tableBytes: getTableBytes(
-        rows,
-        TABLE_BASE_TEXELS +
-          (params.case === 'followers' ? 0 : getTextMeasureEffectTexels(params.effects))
-      ),
+      tableBytes: getTableBytes(rows, TABLE_BASE_TEXELS + effectTexels),
       frames: p.frames,
       avg,
       max: p.max,
@@ -161,6 +176,15 @@ export const installTextMeasureProbe = (world: ECSWorld, state: TextMeasureState
         const render = getRenderer()?.info.render;
         frame.drawCalls = render?.drawCalls ?? 0;
         frame.triangles = render?.triangles ?? 0;
+        marks.lateStart = performance.now();
+      },
+      FIRST,
+    ],
+    [
+      ECSSystemStage.LATE_MAIN,
+      'lateEnd',
+      () => {
+        frame.lateMs = performance.now() - marks.lateStart;
         if (!pending) return;
         for (const key of FIGURE_KEYS) {
           pending.sum[key] += frame[key];
@@ -171,7 +195,7 @@ export const installTextMeasureProbe = (world: ECSWorld, state: TextMeasureState
         pending = null;
         done.resolve(summarize(done));
       },
-      FIRST,
+      LAST,
     ],
   ];
   for (const [stage, id, fn, order] of systems) {

@@ -1,4 +1,4 @@
-Status: in progress | Phases 1-3 implemented
+Status: in progress | Phases 1-4 implemented
 Category: Text, Debugger
 Epic: p390_text-rendering-and-text-decals.md
 Blocks: p399_text-showcase-scene-and-hub.md
@@ -673,7 +673,7 @@ As built (step 3, 2026-11-30):
   All bullets in existing sections: no Hub coverage change. `debug/CLAUDE.md`'s overlays and the
   Hub's Debug text section stay Phase 4's.
 
-### Phase 4: The Hub and the docs
+### Phase 4: The Hub and the docs — done
 
 The Text page's Labels, Screen text and Debug text sections, D5's guide, the nameplate recipe;
 `features/text/CLAUDE.md`'s sections and `aek:covers`; `debug/CLAUDE.md` (the overlays).
@@ -787,6 +787,48 @@ As built (step 3, 2026-11-30):
 - **`readme.md`:** the Text feature's line names labels and screen text pools; a Debug text bullet
   in the debug tooling list after the physics visualizers.
 - `yarn hub:build` (API included): no warning from these pages; lint clean.
+
+As built (step 4, 2026-11-30; macOS, Chrome, Apple GPU):
+
+- **The station's cases** `labels` and `anchors` (`textShowcaseMeasureLabels.ts`, its own module,
+  `import()`ed by `textShowcase.ts` for them only, so the UI kit's anchors and the toolkit's sync
+  stay out of the scene's chunk): `textMeasureCount` group entities in the grid
+  (`getTextMeasureGrid`, `getTextMeasureString`, `createTextMeasureWall`, `TEXT_MEASURE_WALL`, now
+  exported by `textShowcaseMeasure.ts`), each with a `createLabel` (its defaults) or a world anchor
+  of the same string (class `textMeasureAnchor`, a `<style>` the station adds and removes: the
+  plate on `.aekWorldAnchor__body`, no halo; **an anchor's `attr: { style }` didn't show**, the
+  kit's default haloed text drawn instead, which would have flattered HTML; not looked into),
+  `textMeasureMove` swaying them ±0.25 m on x (whole pixels each frame on the bench's view).
+- **The probe** (`_dbg__textShowcaseMeasure.ts`): `lateMs`, `LATE_MAIN` from its first system to
+  its last (the anchors' sync runs there, after the CPU frame's end); the summary's table size for
+  `labels` (a plate's 2 texels) and none for `anchors`.
+- **The bench** (`textMeasureBench.ts`, `textMeasure.ts`): the `labels` suite (by name, as
+  `effects`), `--label-counts` (0, 100, 1k), each kind against its own count 0, moving all; every
+  page's main thread from Chrome's `Performance.getMetrics` around the measured frames
+  (`BROWSER_METRICS`, `getBrowserFigures`: tasks, script, style and layout per frame, the
+  summary's `browser`); the tables' new columns Late main, Main thread, Main vs ref, Style +
+  layout. Tests: 4 new (`--label-counts`, the cases, the browser figures, the columns).
+- **The run** (`--suites labels --label-counts 0,100,1k,2k`, three pages a case, both backends,
+  1600 × 900): at 1,000 the page's main thread 2.31 / 3.23 ms (WebGPU / WebGL2) with MSDF labels
+  against 3.88 / 3.77 with anchors, at 2,000 3.95 / 3.58 against 5.96 / 5.85; the anchors' sync
+  0.49 and style and layout 0.86 ms at 1,000 (0.90 + 1.35 at 2,000); the MSDF labels' text sync
+  0.43 / 0.81 ms; the GPU frame with MSDF labels +2.7 / +4.4 ms at 1,000 and +7.5 / +13.8 at
+  2,000, with anchors about +0.3 / none at 1,000 and +3.7 / none at 2,000 (WebGPU's likely the
+  compositor sharing the GPU).
+- **Found while reading it:** the full run's WebGPU `anchors 0` (and probably `anchors 100`)
+  measured a main thread of 2.6 ms and a render submit of 1.14 ms on all three pages; a re-run of
+  the two count-0 cases (five pages each) gave 1.10 and 1.15 ms, equal. A light page's clock (the
+  handbook's CPU note): the guide uses the 1,000 and 2,000 figures, where both pages are busy, and
+  the per-part figures. **The MSDF labels' GPU cost is their area:** 1,000 labels still and moving
+  measured the same (3.88 ms both, a scratchpad check): 14 px plated labels cover the view about
+  1.4 times over.
+- **Written:** the Text page's HTML or MSDF bullet (a table at 1,000, the 2,000 figures, the
+  advice: a distance fade or a `maxDistance` keeps the count drawn small), the handbook's
+  `### Labels against HTML world anchors` (after the drawing cost table: the table at 1,000 and
+  2,000 on both backends, how to read it), `features/text/CLAUDE.md`'s costs bullet, the root's
+  bench command and what it measured. D5's table rows unchanged (the CPU's side holds; the GPU's
+  is the bullet's).
+- `yarn test` (5,336 pass), `tsc` (both), lint, the docs ratchet and `yarn hub:build` clean.
 
 ### Phase 5: Versions and done
 

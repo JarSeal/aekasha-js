@@ -16,6 +16,11 @@
 //   cells), `textMeasureMove=none|one|all` moving none, the first or every entity each frame;
 //   `textMeasureStatic` adds that many world texts to the same batch (a large static table with a
 //   moving follower in it: the whole-table upload, p392 Phase 2's audit item 2).
+// - `labels` and `anchors` (p394 Phase 4, `textShowcaseMeasureLabels.ts`, loaded only for them):
+//   `textMeasureCount` entities in the grid, each labelled with `createLabel` (`labels`) or a UI
+//   kit world anchor of the same string on a plate (`anchors`, moved by the toolkit's
+//   `WorldAnchorSync` in `LATE_MAIN`), `textMeasureMove` swaying none, the first or every entity
+//   ±0.25 m on x each frame (whole pixels: an anchor moves only when its rounded pixel does).
 import {
   createGroupEntity,
   createMaterial,
@@ -32,7 +37,7 @@ import {
 } from 'aekasha/text';
 
 /** The cases */
-export const TEXT_MEASURE_CASES = ['world', 'setText', 'followers'] as const;
+export const TEXT_MEASURE_CASES = ['world', 'setText', 'followers', 'labels', 'anchors'] as const;
 export type TextMeasureCase = (typeof TEXT_MEASURE_CASES)[number];
 /** What the followers' entities do each frame */
 export const TEXT_MEASURE_MOVES = ['none', 'one', 'all'] as const;
@@ -102,7 +107,7 @@ export type TextMeasureParams = {
   view: 'front' | 'behind';
   /** `setText`: the texts rewritten each frame */
   setTextCount: number;
-  /** `followers`: which entities move */
+  /** `followers`, `labels`, `anchors`: which entities move */
   move: TextMeasureMove;
   /** `followers`: world texts added to the followers' batch */
   staticCount: number;
@@ -117,11 +122,17 @@ const SET_TEXT_SYSTEM_ID = 'textShowcaseMeasureSetText';
 const MOVE_SYSTEM_ID = 'textShowcaseMeasureMove';
 
 /** The wall the grid is on: centred at x 0, facing +z, 16:9 like the bench's viewport */
-const WALL = { width: 32, height: 18, y: 9, z: -12 };
+export const TEXT_MEASURE_WALL = { width: 32, height: 18, y: 9, z: -12 };
 /** The camera: the wall fills its view (fov 50°, 16:9) */
 export const TEXT_MEASURE_POSE = {
-  front: { pos: { x: 0, y: WALL.y, z: 8 }, look: { x: 0, y: WALL.y, z: WALL.z } },
-  behind: { pos: { x: 0, y: WALL.y, z: 8 }, look: { x: 0, y: WALL.y, z: 28 } },
+  front: {
+    pos: { x: 0, y: TEXT_MEASURE_WALL.y, z: 8 },
+    look: { x: 0, y: TEXT_MEASURE_WALL.y, z: TEXT_MEASURE_WALL.z },
+  },
+  behind: {
+    pos: { x: 0, y: TEXT_MEASURE_WALL.y, z: 8 },
+    look: { x: 0, y: TEXT_MEASURE_WALL.y, z: 28 },
+  },
 };
 /** A 12-glyph text's width in em ("Label-" and six digits: 6.5 in `plexSans`, 6.57 in
  * `plexSansDisplay`, without kerning) and a cell's aspect */
@@ -157,25 +168,29 @@ export const readTextMeasureParams = (
 };
 
 /** The grid's cell `i` of `count`: its centre on the wall and the text size that fits it */
-const getGrid = (count: number) => {
+export const getTextMeasureGrid = (count: number) => {
   // Cells of CELL_ASPECT filling the wall: cols × rows ≥ count
   const cols = Math.max(
     1,
-    Math.ceil(Math.sqrt((count * WALL.width) / (WALL.height * CELL_ASPECT)))
+    Math.ceil(
+      Math.sqrt((count * TEXT_MEASURE_WALL.width) / (TEXT_MEASURE_WALL.height * CELL_ASPECT))
+    )
   );
   const rows = Math.max(1, Math.ceil(count / cols));
-  const cellW = WALL.width / cols;
-  const cellH = WALL.height / rows;
+  const cellW = TEXT_MEASURE_WALL.width / cols;
+  const cellH = TEXT_MEASURE_WALL.height / rows;
   const size = Math.min((cellW * 0.9) / TEXT_EM_WIDTH, cellH * 0.7);
   return {
     size,
-    x: (i: number) => -WALL.width / 2 + ((i % cols) + 0.5) * cellW,
-    y: (i: number) => WALL.y + WALL.height / 2 - (Math.floor(i / cols) + 0.5) * cellH,
+    x: (i: number) => -TEXT_MEASURE_WALL.width / 2 + ((i % cols) + 0.5) * cellW,
+    y: (i: number) =>
+      TEXT_MEASURE_WALL.y + TEXT_MEASURE_WALL.height / 2 - (Math.floor(i / cols) + 0.5) * cellH,
   };
 };
 
 /** A 12-glyph string: "Label-" and six digits (every glyph inked: no space) */
-const label = (n: number) => `Label-${String(n % 1_000_000).padStart(6, '0')}`;
+export const getTextMeasureString = (n: number) =>
+  `Label-${String(n % 1_000_000).padStart(6, '0')}`;
 
 /** What the probe reads of the station each frame */
 export type TextMeasureState = {
@@ -186,38 +201,49 @@ export type TextMeasureState = {
   setTextMs: number;
 };
 
+/** The wall behind the grid, every case's */
+export const createTextMeasureWall = () =>
+  createMeshEntity(
+    {
+      geo: {
+        type: 'BOX',
+        params: {
+          width: TEXT_MEASURE_WALL.width + 1,
+          height: TEXT_MEASURE_WALL.height + 1,
+          depth: 0.2,
+        },
+      },
+      mat: createMaterial({
+        id: 'textShowcase_measureWall',
+        type: 'BASIC',
+        params: { color: '#1d2228' },
+      }),
+      position: { x: 0, y: TEXT_MEASURE_WALL.y, z: TEXT_MEASURE_WALL.z - 0.15 },
+    },
+    { appId: 'textShowcaseMeasureWall', debugData: { name: 'Text showcase: measurement wall' } }
+  );
+
 /**
  * Builds the measurement station for `params`: the wall, the texts, and the per-frame systems
  * (`setText`'s rewrites, `followers`' moves).
  * @returns the state the probe reads, and the systems' removal (the scene's exit)
  */
 export const createTextMeasureStation = (params: TextMeasureParams, world: ECSWorld) => {
-  createMeshEntity(
-    {
-      geo: { type: 'BOX', params: { width: WALL.width + 1, height: WALL.height + 1, depth: 0.2 } },
-      mat: createMaterial({
-        id: 'textShowcase_measureWall',
-        type: 'BASIC',
-        params: { color: '#1d2228' },
-      }),
-      position: { x: 0, y: WALL.y, z: WALL.z - 0.15 },
-    },
-    { appId: 'textShowcaseMeasureWall', debugData: { name: 'Text showcase: measurement wall' } }
-  );
+  createTextMeasureWall();
   const state: TextMeasureState = { params, texts: 0, setTextMs: 0 };
   const isFollowers = params.case === 'followers';
   const gridCount = isFollowers ? params.count + params.staticCount : params.count;
-  const grid = getGrid(gridCount);
+  const grid = getTextMeasureGrid(gridCount);
   const texts: TextObject[] = [];
   const entities: number[] = [];
   // The followers keep p392's plain texts: an effect is a fragment's work, not a follower's
   const effects = isFollowers ? undefined : getEffects(params.effects);
 
   for (let i = 0; i < gridCount; i++) {
-    const position = { x: grid.x(i), y: grid.y(i), z: WALL.z };
+    const position = { x: grid.x(i), y: grid.y(i), z: TEXT_MEASURE_WALL.z };
     const text = createText({
       id: `textMeasure_${i}`,
-      text: label(i),
+      text: getTextMeasureString(i),
       font: params.font,
       size: grid.size,
       color: '#f4efe6',
@@ -242,12 +268,12 @@ export const createTextMeasureStation = (params: TextMeasureParams, world: ECSWo
       frame++;
       const start = performance.now();
       // A new string each frame: the same length, other digits
-      for (let i = 0; i < n; i++) texts[i].setText(label(frame * 7 + i));
+      for (let i = 0; i < n; i++) texts[i].setText(getTextMeasureString(frame * 7 + i));
       state.setTextMs = performance.now() - start;
     });
   }
   const moved = params.move === 'all' ? entities.length : params.move === 'one' ? 1 : 0;
-  const pos = { x: 0, y: 0, z: WALL.z };
+  const pos = { x: 0, y: 0, z: TEXT_MEASURE_WALL.z };
   if (isFollowers && moved > 0) {
     world.addSystem(ECSSystemStage.APP_LOGIC, MOVE_SYSTEM_ID, () => {
       frame++;
@@ -256,7 +282,7 @@ export const createTextMeasureStation = (params: TextMeasureParams, world: ECSWo
       for (let i = 0; i < moved && i < entities.length; i++) {
         pos.x = grid.x(i);
         pos.y = grid.y(i);
-        pos.z = WALL.z + dz;
+        pos.z = TEXT_MEASURE_WALL.z + dz;
         world.setTransform(entities[i], { pos });
       }
     });

@@ -1,6 +1,6 @@
 /**
  * The text measurement bench's pure parts (`textMeasure.ts`, p392 Phase 5, p393 Phase 4's
- * effects): its arguments, the
+ * effects, p394 Phase 4's labels): its arguments, the
  * cases, a case's URL, the medians and the tables. No browser, no file system:
  * `textMeasureBench.test.ts` covers them.
  */
@@ -11,9 +11,16 @@ export type TextBenchApi = 'webgpu' | 'webgl';
 const TEXT_BENCH_APIS: readonly string[] = ['webgpu', 'webgl'];
 
 /** The suites: the station's cases (`src/app/scenes/textShowcase/textShowcaseMeasure.ts`) */
-export type TextBenchSuite = 'world' | 'behind' | 'setText' | 'followers' | 'effects';
-const TEXT_BENCH_SUITES: readonly string[] = ['world', 'behind', 'setText', 'followers', 'effects'];
-/** The suites run without `--suites`: p392's (`effects` is asked for by name) */
+export type TextBenchSuite = 'world' | 'behind' | 'setText' | 'followers' | 'effects' | 'labels';
+const TEXT_BENCH_SUITES: readonly string[] = [
+  'world',
+  'behind',
+  'setText',
+  'followers',
+  'effects',
+  'labels',
+];
+/** The suites run without `--suites`: p392's (`effects` and `labels` are asked for by name) */
 const DEFAULT_TEXT_BENCH_SUITES: TextBenchSuite[] = ['world', 'behind', 'setText', 'followers'];
 
 /** The `effects` suite's default cases: the station's `textMeasureEffect` values in
@@ -56,6 +63,9 @@ export type TextBenchArgs = {
   effects: TextBenchEffect[];
   /** The `effects` suite's text counts: every case at each */
   effectCounts: number[];
+  /** The `labels` suite's counts: MSDF labels and HTML world anchors at each (0: their
+   * references) */
+  labelCounts: number[];
   /** The pages' device scale factor: the canvas's pixels per CSS pixel (2: four times the
    * fragments) */
   dpr: number;
@@ -94,6 +104,7 @@ export const parseTextBenchArgs = (argv: string[]): { args: TextBenchArgs } | { 
     setTextCount: 100,
     effects: [...TEXT_BENCH_EFFECTS],
     effectCounts: [1_000, 10_000],
+    labelCounts: [0, 100, 1_000],
     dpr: 1,
     warmupFrames: 120,
     frames: 300,
@@ -111,6 +122,7 @@ export const parseTextBenchArgs = (argv: string[]): { args: TextBenchArgs } | { 
     '--set-text',
     '--effects',
     '--effect-counts',
+    '--label-counts',
     '--dpr',
     '--warmup',
     '--frames',
@@ -132,17 +144,18 @@ export const parseTextBenchArgs = (argv: string[]): { args: TextBenchArgs } | { 
       const suites = value!.split(',');
       if (!suites.every((s) => TEXT_BENCH_SUITES.includes(s))) {
         return {
-          error: `--suites: world, behind, setText, followers, effects, comma separated (${value})`,
+          error: `--suites: ${TEXT_BENCH_SUITES.join(', ')}, comma separated (${value})`,
         };
       }
       args.suites = suites as TextBenchSuite[];
-    } else if (arg === '--counts' || arg === '--effect-counts') {
+    } else if (arg === '--counts' || arg === '--effect-counts' || arg === '--label-counts') {
       const counts = value!.split(',').map(toCount);
       if (!counts.every(isCount)) {
         return { error: `${arg}: 0 to ${MAX_TEXT_BENCH_COUNT} each, k for thousands (${value})` };
       }
       if (arg === '--counts') args.counts = counts;
-      else args.effectCounts = counts;
+      else if (arg === '--effect-counts') args.effectCounts = counts;
+      else args.labelCounts = counts;
     } else if (arg === '--effects') {
       const effects = value!.split(',');
       if (!effects.every(isBenchEffect)) {
@@ -232,8 +245,27 @@ export const getTextBenchCases = (args: TextBenchArgs): TextBenchCase[] => {
       });
     }
   };
+  // MSDF labels and HTML world anchors on the same moving entities, each against its count 0
+  const labels = () => {
+    const counts = [...new Set([0, ...args.labelCounts])].sort((a, b) => a - b);
+    for (const kind of ['labels', 'anchors'] as const) {
+      for (const count of counts) {
+        cases.push({
+          suite: 'labels',
+          label: `${kind} ${fmt(count)}`,
+          params: {
+            textMeasure: kind,
+            textMeasureCount: String(count),
+            textMeasureMove: 'all',
+          },
+          ...(count > 0 ? { reference: `${kind} 0` } : {}),
+        });
+      }
+    }
+  };
   for (const suite of args.suites) {
-    if (suite === 'effects') {
+    if (suite === 'labels') labels();
+    else if (suite === 'effects') {
       for (const count of args.effectCounts) effects(count);
     } else if (suite === 'world') grid('world', 'front');
     else if (suite === 'behind') grid('behind', 'behind');
@@ -296,6 +328,7 @@ export const TEXT_BENCH_FIGURES = [
   'setTextMs',
   'renderMs',
   'cpuMs',
+  'lateMs',
   'drawCalls',
   'triangles',
 ] as const;
@@ -311,6 +344,37 @@ export type TextMeasureSummary = {
   max: Record<TextBenchFigure, number>;
   gpuMs: number;
   gpuSamples: number;
+  /** The page's main thread per frame over the measured frames, ms, from Chrome's performance
+   * metrics (the bench's, not the probe's): every task (the frame's script, the style, layout and
+   * paint of the DOM), the script alone, and style and layout. Absent where the browser has none. */
+  browser?: TextBenchBrowserFigures;
+};
+
+/** A page's main thread per frame, ms (`TextMeasureSummary.browser`) */
+export type TextBenchBrowserFigures = { taskMs: number; scriptMs: number; styleLayoutMs: number };
+
+/** Chrome's performance metrics (`Performance.getMetrics`, seconds) the browser figures come from */
+export const BROWSER_METRICS = [
+  'TaskDuration',
+  'ScriptDuration',
+  'LayoutDuration',
+  'RecalcStyleDuration',
+] as const;
+
+/** The browser figures per frame from the metrics before and after `frames` frames */
+export const getBrowserFigures = (
+  before: Record<string, number>,
+  after: Record<string, number>,
+  frames: number
+): TextBenchBrowserFigures => {
+  const perFrame = (...names: string[]) =>
+    (names.reduce((sum, n) => sum + (after[n] ?? NaN) - (before[n] ?? NaN), 0) * 1000) /
+    Math.max(1, frames);
+  return {
+    taskMs: perFrame('TaskDuration'),
+    scriptMs: perFrame('ScriptDuration'),
+    styleLayoutMs: perFrame('LayoutDuration', 'RecalcStyleDuration'),
+  };
 };
 
 /** A case on one API: its pages' summaries, the page errors, a failure */
@@ -338,6 +402,8 @@ export const getResultFigures = (result: TextBenchResult) => {
   return {
     avg,
     gpuMs: pick((s) => s.gpuMs),
+    taskMs: pick((s) => s.browser?.taskMs ?? NaN),
+    styleLayoutMs: pick((s) => s.browser?.styleLayoutMs ?? NaN),
     texts: pick((s) => s.texts),
     tableBytes: pick((s) => s.tableBytes),
     backend: result.summaries[0]?.backend ?? '—',
@@ -357,8 +423,9 @@ const table = (header: string[], rows: string[][], rightFrom: number) => {
   return lines;
 };
 
-/** The results as Markdown tables, one per API: each case's figures, and its GPU figure against
- * its reference's on the same API (the same suite's count 0; an effect's `none` at its count) */
+/** The results as Markdown tables, one per API: each case's figures, and its GPU and main thread
+ * figures against its reference's on the same API (the same suite's count 0; an effect's `none`
+ * at its count) */
 export const formatTextBenchTables = (results: TextBenchResult[]) => {
   const lines: string[] = [];
   for (const api of ['webgpu', 'webgl'] as const) {
@@ -379,6 +446,10 @@ export const formatTextBenchTables = (results: TextBenchResult[]) => {
           'setText calls',
           'Render submit',
           'CPU frame',
+          'Late main',
+          'Main thread',
+          'Main vs ref',
+          'Style + layout',
           'Table',
         ],
         ok.map((r) => {
@@ -394,6 +465,10 @@ export const formatTextBenchTables = (results: TextBenchResult[]) => {
             r.case.suite === 'setText' ? ms(f.avg.setTextMs) : '',
             ms(f.avg.renderMs),
             ms(f.avg.cpuMs),
+            ms(f.avg.lateMs),
+            ms(f.taskMs),
+            ref ? signedMs(f.taskMs - ref.taskMs) : '',
+            ms(f.styleLayoutMs),
             bytes(f.tableBytes),
           ];
         }),

@@ -3,6 +3,7 @@ import {
   buildTextBenchUrl,
   DEFAULT_TEXT_BENCH_COUNTS,
   formatTextBenchTables,
+  getBrowserFigures,
   getTextBenchCases,
   median,
   parseTextBenchArgs,
@@ -22,8 +23,8 @@ const summary = (gpuMs: number, textMs = 0.1, texts = 0): TextMeasureSummary => 
   texts,
   tableBytes: 65_536,
   frames: 300,
-  avg: { textMs, setTextMs: 0, renderMs: 1, cpuMs: 2, drawCalls: 9, triangles: 100 },
-  max: { textMs, setTextMs: 0, renderMs: 1, cpuMs: 2, drawCalls: 9, triangles: 100 },
+  avg: { textMs, setTextMs: 0, renderMs: 1, cpuMs: 2, lateMs: 0.1, drawCalls: 9, triangles: 100 },
+  max: { textMs, setTextMs: 0, renderMs: 1, cpuMs: 2, lateMs: 0.1, drawCalls: 9, triangles: 100 },
   gpuMs,
   gpuSamples: 290,
 });
@@ -40,6 +41,16 @@ describe('parseTextBenchArgs', () => {
     expect(args.effects).toEqual([...TEXT_BENCH_EFFECTS]);
     expect(args.effectCounts).toEqual([1_000, 10_000]);
     expect(args.dpr).toBe(1);
+    // So is the labels suite
+    expect(args.labelCounts).toEqual([0, 100, 1_000]);
+  });
+
+  it("takes the labels suite's counts", () => {
+    expect(parse(['--suites', 'labels', '--label-counts', '0,2k'])).toMatchObject({
+      suites: ['labels'],
+      labelCounts: [0, 2_000],
+    });
+    expect(parseTextBenchArgs(['--label-counts', 'many'])).toHaveProperty('error');
   });
 
   it("takes the effects suite's options and the device scale", () => {
@@ -205,6 +216,46 @@ describe('getTextBenchCases', () => {
   });
 });
 
+describe('the labels suite', () => {
+  it("makes MSDF labels, then HTML anchors, at each count with its kind's 0 as the reference", () => {
+    const cases = getTextBenchCases(parse(['--suites', 'labels', '--label-counts', '1k,100']));
+    expect(cases.map((c) => c.label)).toEqual([
+      'labels 0',
+      'labels 100',
+      'labels 1,000',
+      'anchors 0',
+      'anchors 100',
+      'anchors 1,000',
+    ]);
+    expect(cases[0].reference).toBeUndefined();
+    expect(cases[5]).toMatchObject({
+      suite: 'labels',
+      reference: 'anchors 0',
+      params: { textMeasure: 'anchors', textMeasureCount: '1000', textMeasureMove: 'all' },
+    });
+  });
+
+  it("takes the browser's figures per frame from its metrics before and after", () => {
+    const before = {
+      TaskDuration: 1,
+      ScriptDuration: 0.5,
+      LayoutDuration: 0.1,
+      RecalcStyleDuration: 0.2,
+    };
+    const after = {
+      TaskDuration: 4,
+      ScriptDuration: 2,
+      LayoutDuration: 0.4,
+      RecalcStyleDuration: 0.5,
+    };
+    const f = getBrowserFigures(before, after, 300);
+    expect(f.taskMs).toBeCloseTo(10); // 3 s over 300 frames
+    expect(f.scriptMs).toBeCloseTo(5);
+    expect(f.styleLayoutMs).toBeCloseTo(2);
+    expect(getBrowserFigures({}, {}, 300).taskMs).toBeNaN();
+  });
+});
+
 describe('median and the tables', () => {
   it('takes the median of the finite values', () => {
     expect(median([3, 1, 2])).toBe(2);
@@ -232,5 +283,26 @@ describe('median and the tables', () => {
     // 1.55 against the reference's median 1.2
     expect(lines[5]).toContain('| world 1,000 | 1,000 | 9 | 1.55 ms | +0.35 ms | 0.05 ms |');
     expect(lines[5]).toContain('| 64 KiB |');
+  });
+
+  it("prints the late main stage and the main thread, against the reference's", () => {
+    const [ref, hundred] = getTextBenchCases(
+      parse(['--suites', 'labels', '--label-counts', '100'])
+    );
+    const browser = (taskMs: number) => ({ taskMs, scriptMs: 1, styleLayoutMs: 0.5 });
+    const results: TextBenchResult[] = [
+      { case: ref, api: 'webgpu', summaries: [{ ...summary(1), browser: browser(3) }], errors: [] },
+      {
+        case: hundred,
+        api: 'webgpu',
+        summaries: [{ ...summary(1.2), browser: browser(4.5) }],
+        errors: [],
+      },
+    ];
+    const lines = formatTextBenchTables(results);
+    expect(lines[5]).toContain('| 2.00 ms | 0.10 ms | 4.50 ms | +1.50 ms | 0.50 ms |');
+    // A page without the browser's figures: none
+    const plain = formatTextBenchTables([{ ...results[0], summaries: [summary(1)] }]);
+    expect(plain[4]).toContain('| 2.00 ms | 0.10 ms | — |  | — |');
   });
 });

@@ -1,14 +1,15 @@
 /**
- * The text measurement bench (p392 Phase 5; p393 Phase 4's effects): the text showcase's
+ * The text measurement bench (p392 Phase 5; p393 Phase 4's effects; p394 Phase 4's labels): the
+ * text showcase's
  * measurement station
  * (`?textMeasure=`, `src/app/scenes/textShowcase/textShowcaseMeasure.ts`) measured case by case,
  * on WebGPU and on WebGL2 on the same GPU, the tables printed.
  *
  *   npx tsx devTools/bench/textMeasure.ts [--apis webgpu,webgl]
- *     [--suites world,behind,setText,followers,effects] [--counts 0,100,1k,2k,10k]
+ *     [--suites world,behind,setText,followers,effects,labels] [--counts 0,100,1k,2k,10k]
  *     [--dynamic-count 1000] [--static-count 10000] [--set-text 100]
  *     [--effects none,outline,softness,pulse,gradient,glow,shadow,all,plexSans]
- *     [--effect-counts 1k,10k] [--dpr 1]
+ *     [--effect-counts 1k,10k] [--label-counts 0,100,1k] [--dpr 1]
  *     [--warmup 120] [--frames 300] [--repeat 3] [--url <server>] [--headed] [--json <file>]
  *
  * Suites: `world` (static texts in a grid filling the view; each count's GPU figure against the
@@ -20,7 +21,13 @@
  * `--effect-counts` in `plexSansDisplay`, every text with one of `--effects` (or `all` six), each
  * GPU figure against `none`'s at its count; `plexSans` is the fill alone in `plexSans`, the wider
  * range's own cost. `--dpr` is the pages' device scale factor (2: four times the fragments, for a
- * fragment effect lost in the noise at 1).
+ * fragment effect lost in the noise at 1). `labels` (by name too): at each of `--label-counts`,
+ * that many entities swaying every frame, each with an MSDF label (`createLabel`) or a UI kit HTML
+ * world anchor of the same string (the toolkit's `WorldAnchorSync`), each against its count 0: the
+ * HTML's cost is mostly the browser's (style, layout, paint), so the tables have the page's main
+ * thread per frame from Chrome's performance metrics (`Performance.getMetrics` over the measured
+ * frames: every task, and style and layout), and the probe's `LATE_MAIN` (the anchors' sync). The
+ * compositor's and the GPU's work on the DOM isn't in any figure.
  *
  * Each case is `--repeat` pages of its own (a fresh context: the case's localStorage alone): the
  * test bridge's fixed frame delta, the scene's probe (`_dbg__textShowcaseMeasure.ts`) averaging
@@ -43,7 +50,9 @@ import { out, setProgressLogFile } from '../progressLog';
 import { EVALUATE_MARGIN_MS, launchVerifyChromiumAsync, withTimeout } from '../verify/browser';
 import { startVerifyServerAsync } from '../verify/devServer';
 import {
+  BROWSER_METRICS,
   buildTextBenchUrl,
+  getBrowserFigures,
   formatTextBenchTables,
   getResultFigures,
   getTextBenchCases,
@@ -94,6 +103,16 @@ const measurePageAsync = async (
     },
     { key: RENDERER_LS_KEY, isWebGL: api === 'webgl' }
   );
+  const cdp = await page.context().newCDPSession(page);
+  await cdp.send('Performance.enable');
+  const readMetricsAsync = async () => {
+    const { metrics } = await cdp.send('Performance.getMetrics');
+    const values: Record<string, number> = {};
+    for (const m of metrics) {
+      if ((BROWSER_METRICS as readonly string[]).includes(m.name)) values[m.name] = m.value;
+    }
+    return values;
+  };
   await page.goto(url, { waitUntil: 'domcontentloaded' });
   await page.waitForFunction(() => Boolean(window.__AEK_TEST__), null, { timeout: 60_000 });
   const ready = await withTimeout(
@@ -116,7 +135,9 @@ const measurePageAsync = async (
       what
     );
   if (args.warmupFrames > 0) await measure(args.warmupFrames, 'the warm-up');
+  const before = await readMetricsAsync();
   const summary = await measure(args.frames, 'the measuring');
+  summary.browser = getBrowserFigures(before, await readMetricsAsync(), summary.frames);
   const wanted = api === 'webgl' ? 'WebGL2' : 'WebGPU';
   if (summary.backend !== wanted) {
     throw new Error(`the page rendered on ${summary.backend}, not ${wanted}`);

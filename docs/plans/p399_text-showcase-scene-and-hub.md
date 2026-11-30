@@ -38,6 +38,11 @@ From p394 (Phase 4, 2026-11-30): **a `SCREEN` text's world size clamp** (`minSca
 stage's `SCREEN` scale clamped to a world size range); if so it's an engine minor here, or a plan
 of its own.
 
+Also from p394 Phase 4: the measurement row's "1,000 labels vs 1,000 HTML anchors" is measured
+(the station's `labels` and `anchors` cases, the bench's `--suites labels`; the handbook's "Labels
+against HTML world anchors"), and Phase 3's link from the UI kit's Game UI page to the guide is in
+(`hub/pages/features/ui-kit/game/world-guide.md`, "Or MSDF labels"): this plan reuses both.
+
 ## Phases
 
 ### Phase 1: The walk and the HTML / CSS station

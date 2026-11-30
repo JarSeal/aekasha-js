@@ -77,6 +77,25 @@ Read it as:
 - **An attached text follows its target every frame**, moved or not: about 0.3 µs each. A text that never moves is cheaper as a world text (`setLocalTransform` once).
 - **A world text moved every frame re-uploads its whole table** (every world text of its font and key, all cells: 64 bytes a text) on each frame it moves; on WebGL2, 10,000 texts' table is about 0.9 ms of GPU time. Attached texts have a table of their own: attach a moving text to an Object3D or an entity rather than calling `setLocalTransform` every frame.
 
+### Labels against HTML world anchors
+
+The same strings (12 characters, 14 px on a dark plate) on entities swaying across the view every frame, as MSDF labels (`createLabel`) or as the UI kit's HTML world anchors (the toolkit's `WorldAnchorSync`), measured with `npx tsx devTools/bench/textMeasure.ts --suites labels` (macOS, Chrome, an Apple GPU, 1600 × 900, three pages a case). The main thread is the page's whole main thread a frame, from Chrome's performance metrics: the engine's frame and the browser's style, layout and paint. The GPU frame is the scene's, from the timer queries; with no label it's about 1.0 ms on WebGPU and 7.3 ms on WebGL2 (the debug env's page).
+
+| Labels | Backend | Main thread, MSDF | Main thread, HTML | MSDF: text sync | HTML: sync, style + layout | GPU frame, MSDF | GPU frame, HTML |
+| -----: | ------- | ----------------: | ----------------: | --------------: | -------------------------: | --------------: | --------------: |
+|  1,000 | WebGPU  |           2.31 ms |           3.88 ms |         0.43 ms |             0.49 + 0.86 ms |         3.78 ms |         1.28 ms |
+|  1,000 | WebGL2  |           3.23 ms |           3.77 ms |         0.81 ms |             0.46 + 0.84 ms |        11.61 ms |         6.93 ms |
+|  2,000 | WebGPU  |           3.95 ms |           5.96 ms |         0.87 ms |             0.90 + 1.35 ms |         8.50 ms |         4.69 ms |
+|  2,000 | WebGL2  |           3.58 ms |           5.85 ms |         0.99 ms |             0.87 + 1.30 ms |        21.06 ms |         7.21 ms |
+
+Read it as:
+
+- **HTML costs the main thread, MSDF labels the GPU.** The anchors' own work (their sync in `LATE_MAIN` and the browser's style and layout) is about 1.4 ms at 1,000 and 2.3 ms at 2,000, and the compositor's painting comes on top, outside every figure here. The MSDF labels' is the text sync (they follow their entities every frame) and their table's upload.
+- **The MSDF labels' GPU cost is their area:** at 14 px on plates, 1,000 labels cover this view about 1.4 times over, so each pixel blends a plate and glyphs more than once. 1,000 labels standing still cost the same GPU time as moving ones (a separate check: 3.88 ms both). 1,000 world texts filling the view without plates or overlap cost +0.17 ms (the drawing cost table above).
+- **On WebGPU the scene's GPU frame rose with 2,000 anchors** (about +3.7 ms), and on WebGL2 it didn't: most likely Chrome's compositor rasterizing the DOM on the same GPU. Not measured further.
+- **At 100 the main thread's differences are in the noise** of a light page's clock (a page with little to do runs the CPU slower: one count-0 page measured 2.6 ms where its re-run measured 1.15); the anchors' style and layout is 0.3 ms there.
+- **So:** a few hundred labels fit either way. Past a thousand on screen at once both cost, in different places; a distance fade (`fade`) collapses a far MSDF label's quads, and a world anchor's `maxDistance` hides its element.
+
 ### The effects cost table
 
 The same wall of 12-glyph texts in `plexSansDisplay` (`pxRange` 16, the font for effects), every text with the effect, against the same texts without one, measured with `npx tsx devTools/bench/textMeasure.ts --suites effects` (the same Mac and GPU; an em is about 11 pixels at 1,000 texts and 3.5 at 10,000). The effects themselves, their options and their reach are the Hub's Text page's [Effects](../../hub/pages/features/text/guide.md#effects):

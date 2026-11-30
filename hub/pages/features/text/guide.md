@@ -422,9 +422,24 @@ has to do:
 - **An MSDF label is pixels in the 3D picture:** assistive tech doesn't read it, nothing focuses
   or selects it, and its look is the text's options, not CSS. A world anchor is the DOM's: all of
   CSS, but on top of the canvas, never behind a wall, and out of the canvas's snapshots.
-- **The cost grows differently:** each world anchor is an element the browser lays out and
-  composites when it moves (200 measured about 0.1 ms a frame), while MSDF labels are
-  one draw per font and style, their cost the glyphs' quads on the GPU.
+- **The cost lands in different places.** HTML anchors cost the main thread: each is an element
+  the browser restyles and lays out when it moves. MSDF labels cost the GPU: one draw per font
+  and style, paying for the pixels their plates and glyphs cover. With 1,000 labels of 12
+  characters moving across the view (14 px, on plates; macOS, Chrome, an Apple GPU):
+
+  |                                         | MSDF labels      | HTML world anchors                 |
+  | --------------------------------------- | ---------------- | ---------------------------------- |
+  | The page's main thread a frame          | 2.3 ms (WebGL2: 3.2) | 3.9 ms (WebGL2: 3.8)           |
+  | Of it, the labels' own work             | 0.4 ms (0.8)     | 1.4 ms: the sync and style, layout |
+  | The scene's GPU frame, against no label | +2.7 ms (+4.4)   | +0.3 ms (none)                     |
+
+  At 2,000 the anchors' main thread is 6 ms against the MSDF labels' 3.6 to 4, and the MSDF
+  labels' GPU cost +7.5 ms (WebGL2: +13.8): 1,000 labels at 14 px already cover the view about
+  1.4 times over, still or moving alike. The browser's compositing of the anchors is in neither
+  figure. Thousands of labels on screen at once cost either way: a distance fade (MSDF) or a
+  `maxDistance` (HTML) keeps the count drawn small. The handbook's
+  [labels against world anchors](repo:docs/techniques/text-fonts.md#labels-against-html-world-anchors)
+  has the figures at 1,000 and 2,000 on both backends.
 - They mix: a nameplate's name as an MSDF label, its health bar as a world anchor.
 
 ## Screen text
