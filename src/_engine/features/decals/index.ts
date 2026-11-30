@@ -33,10 +33,15 @@ export type {
 export { decals } from './DecalsFeature';
 export { createTextDecalPool } from './TextDecals';
 export type { CreateTextDecalPoolOpts } from './TextDecals';
-export { TEXT_DECAL_BLENDS, TEXT_DECAL_FITS } from './TextDecalSource';
+export { TEXT_DECAL_BLENDS, TEXT_DECAL_EFFECTS, TEXT_DECAL_FITS } from './TextDecalSource';
 export type {
   TextDecalBlend,
+  TextDecalEffect,
+  TextDecalEmissive,
   TextDecalFit,
   TextDecalOutline,
+  TextDecalPaint,
   TextDecalSource,
+  TextDecalStencil,
+  TextDecalWear,
 } from './TextDecalSource';

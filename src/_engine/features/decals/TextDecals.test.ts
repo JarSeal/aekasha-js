@@ -17,6 +17,7 @@ import { decalState } from './DecalState';
 import { meshDecalSurface } from './DecalSurfaces';
 import { buildTextDecalGrid, TextDecalGridBuffer, type TextDecalGridStore } from './TextDecalGrid';
 import { TEXT_DECAL_ROW_ATTRIBUTE } from './TextDecalMaterial';
+import type { TextDecalRowValues } from './TextDecalRow';
 import { createTextDecalPool, registerTextDecalSource } from './TextDecals';
 import type { TextDecalSource } from './TextDecalSource';
 
@@ -30,6 +31,8 @@ const kernel = vi.hoisted(() => ({
   rows: vi.fn(),
   /** Each row write's grid: its span's start and glyphs, or null for a flat decal */
   gridRows: [] as ({ start: number; glyphCount: number } | null)[],
+  /** Each row write's values and its layout's texels */
+  rowValues: [] as { values: TextDecalRowValues; texels: number }[],
   /** Each text pool's grids, as its material was made */
   grids: [] as TextDecalGridStore[],
 }));
@@ -69,14 +72,14 @@ vi.mock(import('../text/Fonts'), async (importOriginal) => ({
   ...(await importOriginal()),
   getFont: ((id: string) => kernel.fonts.get(id)) as never,
 }));
-vi.mock(import('./TextDecalMaterial'), async (importOriginal) => {
+vi.mock(import('./TextDecalRow'), async (importOriginal) => {
   const original = await importOriginal();
   return {
     ...original,
     writeTextDecalRow: (...args: Parameters<typeof original.writeTextDecalRow>) => {
-      const values = args[2];
+      const values = args[3];
       kernel.rows(
-        args[1],
+        args[2],
         values.fill.getHexString(),
         values.outline.getHexString(),
         values.outlineWidth
@@ -84,8 +87,18 @@ vi.mock(import('./TextDecalMaterial'), async (importOriginal) => {
       kernel.gridRows.push(
         values.grid ? { start: values.gridStart, glyphCount: values.grid.glyphCount } : null
       );
+      kernel.rowValues.push({
+        values: { ...values, effects: { ...values.effects } },
+        texels: args[1].texels,
+      });
       original.writeTextDecalRow(...args);
     },
+  };
+});
+vi.mock(import('./TextDecalMaterial'), async (importOriginal) => {
+  const original = await importOriginal();
+  return {
+    ...original,
     createTextDecalMaterial: (...args: Parameters<typeof original.createTextDecalMaterial>) => {
       kernel.grids.push(args[2]);
       return original.createTextDecalMaterial(...args);
@@ -151,6 +164,7 @@ beforeEach(() => {
   kernel.warn.mockClear();
   kernel.rows.mockClear();
   kernel.gridRows.length = 0;
+  kernel.rowValues.length = 0;
   kernel.grids.length = 0;
   setRandomSeed(397);
 });
@@ -408,6 +422,104 @@ describe('a text decal on a curved surface', () => {
     expect(kernel.warn).toHaveBeenCalledTimes(1);
     expect(kernel.warn.mock.calls[0][0]).toMatch(
       /text "AAAAAAAAAA" decal .*: \d+ of its glyphs' cell entries are left out/
+    );
+  });
+});
+
+describe('text decal effects', () => {
+  it('puts a decal with effects in its scene pool for them, its row in their layout', async () => {
+    const { world, wall } = createWorld();
+    const source = text({
+      wear: { amount: 0.5, seed: 7 },
+      paint: { thickness: 0.5, roughness: 0.3, metalness: 0.2 },
+      emissive: { intensity: 2 },
+      color: '#ff0000',
+    });
+    const id = (await createDecalEntityAsync(onWall(wall, { size: [1, 0.5], source }), {
+      world,
+    }))!;
+    const pool = getDecalEntityPlace(id, world)!.state!.pool;
+    expect(pool.id).toBe('textDecals:testSans:BLEND:wear+thickness+emissive');
+    const material = kernel.materials.get(pool.material) as THREE.Material;
+    expect(material.name).toBe('textDecal:testSans:BLEND:wear+thickness+emissive');
+    // The base texels, the box, the wear and the emissive
+    const [{ values, texels }] = kernel.rowValues;
+    expect(texels).toBe(7);
+    expect(values.effects).toMatchObject({
+      roughness: 0.3,
+      metalness: 0.2,
+      wearAmount: 0.5,
+      wearScale: 6,
+      wearEdge: 0.6,
+      wearSeed: 7,
+      emissiveIntensity: 2,
+    });
+    // The emissive's colour the fill's; the bevel the thickness × the reach (0.075 em)
+    expect(values.effects.emissive.getHexString()).toBe('ff0000');
+    expect(values.effects.paintHeight).toBeCloseTo(0.0375, 6);
+    // "AB", 1 em square, contained in 1 × 0.5 m: 0.5 m an em, the box 2 × 1 em
+    expect([values.boxWidth, values.boxHeight, values.metresPerEm]).toEqual([2, 1, 0.5]);
+    // Without effects: the plain pool, the paint's defaults
+    const plain = (await createDecalEntityAsync(onWall(wall), { world }))!;
+    expect(getDecalEntityPlace(plain, world)!.state!.pool.id).toBe('textDecals:testSans:BLEND');
+    expect(kernel.rowValues[1].texels).toBe(4);
+    expect(kernel.rowValues[1].values.effects).toMatchObject({ roughness: 0.6, metalness: 0 });
+  });
+
+  it('draws a decal without some of its pool’s effects, and refuses one its pool isn’t built for', async () => {
+    const { world, wall } = createWorld();
+    const pool = createTextDecalPool({
+      id: 'signs',
+      font: 'testSans',
+      effects: ['stencil', 'emissive'],
+      world,
+    });
+    const id = await createDecalEntityAsync(
+      onWall(wall, { pool, source: text({ emissive: {} }) }),
+      { world }
+    );
+    expect(id).not.toBeNull();
+    expect(kernel.rowValues[0].texels).toBe(7);
+    await expect(
+      createDecalEntityAsync(onWall(wall, { pool, source: text({ wear: {} }) }), { world })
+    ).rejects.toThrow(
+      /"signs" isn't built for the text decal effect wear \(it draws stencil\+emissive\)/
+    );
+    // A placed decal stays in its pool: a source needing another effect is refused
+    const plain = (await createDecalEntityAsync(onWall(wall), { world }))!;
+    expect(() =>
+      updateDecalEntity(plain, { source: text({ stencil: {}, wear: {} }) }, world)
+    ).toThrow(/effects wear\+stencil \(it draws none\).*place it again/);
+    // Dropping one is fine: drawn with the pool's
+    updateDecalEntity(id!, { source: text() }, world);
+    expect(() =>
+      createTextDecalPool({ id: 'x', font: 'testSans', effects: ['glow' as never], world })
+    ).toThrow(/effect is "glow"/);
+  });
+
+  it('refuses effect values out of range', async () => {
+    const { world, wall } = createWorld();
+    const place = (source: TextDecalSource) =>
+      createDecalEntityAsync(onWall(wall, { source }), { world });
+    await expect(place(text({ wear: { amount: 1.5 } }))).rejects.toThrow(
+      /wear.amount is 1.5: use 0 to 1/
+    );
+    await expect(place(text({ wear: { scale: 0 } }))).rejects.toThrow(
+      /wear.scale is 0: use more than 0/
+    );
+    await expect(place(text({ wear: { seed: 0.5 } }))).rejects.toThrow(/wear.seed is 0.5/);
+    await expect(place(text({ paint: { thickness: -1 } }))).rejects.toThrow(
+      /paint.thickness is -1: use at least 0/
+    );
+    await expect(place(text({ paint: { roughness: NaN } }))).rejects.toThrow(/paint.roughness/);
+    await expect(place(text({ stencil: { width: 0.5, spacing: 0.4 } }))).rejects.toThrow(
+      /stencil gap of 0.5 em isn't narrower than its spacing, 0.4 em/
+    );
+    await expect(place(text({ stencil: { offset: Infinity } }))).rejects.toThrow(
+      /stencil.offset is Infinity: use a finite number/
+    );
+    await expect(place(text({ emissive: { intensity: -2 } }))).rejects.toThrow(
+      /emissive.intensity is -2/
     );
   });
 });

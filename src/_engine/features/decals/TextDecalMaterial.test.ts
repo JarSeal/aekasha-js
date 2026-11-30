@@ -2,13 +2,13 @@ import * as THREE from 'three/webgpu';
 import { describe, expect, it } from 'vitest';
 import { buildShader } from '../../kernel/render/testing/BuildShader';
 import { TextTable } from '../text/TextTable';
-import { buildTextDecalGrid, TextDecalGridBuffer, TextDecalGridStore } from './TextDecalGrid';
+import { TextDecalGridStore } from './TextDecalGrid';
+import { createTextDecalMaterial, TEXT_DECAL_ROW_ATTRIBUTE } from './TextDecalMaterial';
 import {
-  createTextDecalMaterial,
-  TEXT_DECAL_ROW_ATTRIBUTE,
-  TEXT_DECAL_ROW_TEXELS,
-  writeTextDecalRow,
-} from './TextDecalMaterial';
+  getTextDecalRowLayout,
+  TEXT_DECAL_BASE_TEXELS,
+  TEXT_DECAL_EFFECT_BITS,
+} from './TextDecalRow';
 
 /** Linear filtered, as a font's atlas (a nearest one is read with `textureLoad`) */
 const atlas = new THREE.DataTexture(new Uint8Array(64 * 64 * 4), 64, 64);
@@ -34,8 +34,11 @@ const createQuad = () => {
   return geometry;
 };
 
-const createMaterial = (blend: 'BLEND' | 'CUTOUT', table = new TextTable(TEXT_DECAL_ROW_TEXELS)) =>
-  createTextDecalMaterial(font, table, new TextDecalGridStore(), blend);
+const createMaterial = (
+  blend: 'BLEND' | 'CUTOUT',
+  effects = 0,
+  table = new TextTable(getTextDecalRowLayout(effects).texels)
+) => createTextDecalMaterial(font, table, new TextDecalGridStore(), blend, effects);
 
 describe('createTextDecalMaterial', () => {
   it('builds the glyphs’ fill and outline from the atlas, each decal’s values read by its row', () => {
@@ -83,37 +86,24 @@ describe('createTextDecalMaterial', () => {
     expect(buildShader(material, createQuad())).toMatch(/discard/);
   });
 
-  it('writes a row’s colours, outline width and grid, and disposes its table and grids with it', () => {
-    const table = new TextTable(TEXT_DECAL_ROW_TEXELS);
+  it('reads the paint’s roughness and metalness from the row, and names its effects', () => {
+    const material = createMaterial('BLEND');
+    expect(material.name).toBe('textDecal:testSans:BLEND');
+    // Each decal's from its row, not a constant of the material
+    for (const node of [material.roughnessNode, material.metalnessNode]) {
+      expect(node).not.toBeNull();
+      expect((node as unknown as { isConstNode?: boolean }).isConstNode).not.toBe(true);
+    }
+    const { wear, emissive } = TEXT_DECAL_EFFECT_BITS;
+    expect(createMaterial('CUTOUT', wear | emissive).name).toBe(
+      'textDecal:testSans:CUTOUT:wear+emissive'
+    );
+  });
+
+  it('disposes its table and grids with it', () => {
+    const table = new TextTable(TEXT_DECAL_BASE_TEXELS);
     const grid = new TextDecalGridStore();
     const material = createTextDecalMaterial(font, table, grid, 'BLEND');
-    const values = {
-      fill: new THREE.Color(1, 0.5, 0),
-      outline: new THREE.Color(0, 0, 1),
-      outlineWidth: 0.3,
-      grid: null,
-      gridStart: -1,
-    };
-    writeTextDecalRow(table, 1, values);
-    expect([...table.data.subarray(16, 32)]).toEqual(
-      [1, 0.5, 0, 0.3, 0, 0, 1, 0, -1, 0, 0, 0, 0, 0, 0, 0].map(Math.fround)
-    );
-    // A grid decal's: its glyphs from its span's start, its cells after them
-    const built = buildTextDecalGrid(
-      {
-        count: 2,
-        planeRects: new Float32Array([0, 0, 1, 1, 1, 0, 1, 1]),
-        atlasRects: new Float32Array([0, 0, 0.5, 0.5, 0.5, 0, 0.5, 0.5]),
-        minX: 0,
-        minY: 0,
-        maxX: 2,
-        maxY: 1,
-      },
-      { width: 2, height: 1, scale: 1, align: 'CENTER' },
-      new TextDecalGridBuffer()
-    );
-    writeTextDecalRow(table, 1, { ...values, grid: built, gridStart: 40 });
-    expect([...table.data.subarray(24, 32)]).toEqual([40, 44, 4, 2, 1, 0.5, 0, 0]);
     let disposed = 0;
     table.texture.addEventListener('dispose', () => disposed++);
     grid.texture.addEventListener('dispose', () => disposed++);

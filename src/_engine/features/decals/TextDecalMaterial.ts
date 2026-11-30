@@ -33,11 +33,8 @@ import type { Node } from 'three/webgpu';
 import type { FontData } from '../text/Fonts';
 import { getMtsdfScreenPxRange, sampleMtsdfFields, type MtsdfAtlas } from '../text/MtsdfNode';
 import type { TextTable } from '../text/TextTable';
-import {
-  TEXT_DECAL_CELL_GLYPHS,
-  type TextDecalGridBuffer,
-  type TextDecalGridStore,
-} from './TextDecalGrid';
+import { TEXT_DECAL_CELL_GLYPHS, type TextDecalGridStore } from './TextDecalGrid';
+import { describeTextDecalEffects } from './TextDecalRow';
 import type { TextDecalBlend } from './TextDecalSource';
 
 /**
@@ -46,34 +43,27 @@ import type { TextDecalBlend } from './TextDecalSource';
  */
 export const TEXT_DECAL_ROW_ATTRIBUTE = 'textDecalRow';
 
-/**
- * Texels a decal's row has: the fill's linear colour and the outline's width (field units); the
- * outline's linear colour; the grid's glyph start (-1: a flat decal), cell start, columns and
- * rows; the atlas UV per box unit across and up.
- * @internal
- */
-export const TEXT_DECAL_ROW_TEXELS = 4;
-
 /** The polygon offset both modes take (the toolkit's decal material's) and `CUTOUT`'s test */
 const OFFSET_FACTOR = -1;
 const OFFSET_UNITS = -4;
 const ALPHA_TEST = 0.5;
-/** The paint's surface until Phase 3's `paint` sets it */
-const ROUGHNESS = 0.6;
 
 type FloatNode = Node<'float'>;
 type Vec3Node = Node<'vec3'>;
 
 /**
- * A pool's text decal material: the font's glyphs, each decal's colours, outline and grid from
- * its row of `table`, a curved decal's glyphs from `grid`. Its `dispose` disposes both.
+ * A pool's text decal material: the font's glyphs, each decal's colours, outline, grid and effect
+ * values from its row of `table` (in `effects`' layout, `TextDecalRow.ts`), a curved decal's
+ * glyphs from `grid`. Its `dispose` disposes both.
  * @internal
+ * @param effects the variant: the effects its graph is built with (`TEXT_DECAL_EFFECT_BITS`)
  */
 export const createTextDecalMaterial = (
   font: Pick<FontData, 'atlas' | 'atlasWidth' | 'atlasHeight' | 'pxRange' | 'type' | 'id'>,
   table: TextTable,
   grid: TextDecalGridStore,
-  blend: TextDecalBlend
+  blend: TextDecalBlend,
+  effects = 0
 ) => {
   const material = new THREE.MeshStandardNodeMaterial();
   const atlas: MtsdfAtlas = {
@@ -132,8 +122,9 @@ export const createTextDecalMaterial = (
 
   material.colorNode = vec4(rgb, 1) as unknown as THREE.Node<'vec4'>;
   material.opacityNode = alpha as unknown as THREE.Node<'float'>;
-  material.roughnessNode = float(ROUGHNESS) as unknown as THREE.Node<'float'>;
-  material.metalnessNode = float(0) as unknown as THREE.Node<'float'>;
+  // The paint's surface: the outline texel's w and the scale texel's z
+  material.roughnessNode = outlineTexel.w as unknown as THREE.Node<'float'>;
+  material.metalnessNode = scaleTexel.z as unknown as THREE.Node<'float'>;
   material.polygonOffset = true;
   material.polygonOffsetFactor = OFFSET_FACTOR;
   material.polygonOffsetUnits = OFFSET_UNITS;
@@ -143,7 +134,8 @@ export const createTextDecalMaterial = (
   } else {
     material.alphaTest = ALPHA_TEST;
   }
-  material.name = `textDecal:${font.id}:${blend}`;
+  const effectNames = describeTextDecalEffects(effects);
+  material.name = `textDecal:${font.id}:${blend}${effectNames ? `:${effectNames}` : ''}`;
   // Its table's and grid's textures are its own: they go with it
   material.addEventListener('dispose', () => {
     table.dispose();
@@ -197,45 +189,4 @@ const buildGridDistances = (
     });
   };
   sampleGlyph(0);
-};
-
-/**
- * A decal's row values: its colours, its outline's width in the atlas's distance units (0: none),
- * and its grid (`null`: a flat decal) at its store span's `gridStart`.
- * @internal
- */
-export type TextDecalRowValues = {
-  fill: THREE.Color;
-  outline: THREE.Color;
-  outlineWidth: number;
-  grid: TextDecalGridBuffer | null;
-  gridStart: number;
-};
-
-/** A row's values, reused */
-const rowValues = new Float32Array(TEXT_DECAL_ROW_TEXELS * 4);
-
-/**
- * Writes a decal's row and uploads the table when it changed.
- * @internal
- */
-export const writeTextDecalRow = (table: TextTable, row: number, values: TextDecalRowValues) => {
-  const { fill, outline, grid } = values;
-  rowValues[0] = fill.r;
-  rowValues[1] = fill.g;
-  rowValues[2] = fill.b;
-  rowValues[3] = values.outlineWidth;
-  rowValues[4] = outline.r;
-  rowValues[5] = outline.g;
-  rowValues[6] = outline.b;
-  rowValues[7] = 0;
-  rowValues[8] = grid ? values.gridStart : -1;
-  rowValues[9] = grid ? values.gridStart + grid.glyphCount * 2 : 0;
-  rowValues[10] = grid ? grid.cols : 0;
-  rowValues[11] = grid ? grid.rows : 0;
-  rowValues[12] = grid ? grid.atlasScaleU : 0;
-  rowValues[13] = grid ? grid.atlasScaleV : 0;
-  rowValues[14] = 0;
-  rowValues[15] = 0;
-  if (table.writeFloats(row, 0, rowValues, rowValues.length)) table.flush();
 };

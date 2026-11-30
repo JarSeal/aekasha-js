@@ -157,6 +157,33 @@ describe('the scene schema', () => {
     expect(parse([sign({ size: 2 })]).success).toBe(false);
     expect(parse([sign({ outline: null })]).success).toBe(true);
   });
+
+  it('takes a TEXT source’s effects, and refuses their values out of range', () => {
+    const { material: _material, ...placement } = crack();
+    const sign = (source: Record<string, unknown>) => ({
+      ...placement,
+      id: 'sign',
+      source: { kind: 'TEXT', text: 'DANGER', font: 'plexSans', ...source },
+    });
+    expect(
+      parse([
+        sign({
+          wear: { amount: 0.4, scale: 6, edge: 0.6, seed: 3 },
+          paint: { thickness: 0.4, roughness: 0.6, metalness: 0 },
+          stencil: { width: 0.08, spacing: 0.6, offset: 0.3 },
+          emissive: { intensity: 2, color: { r: 255, g: 200, b: 120 } },
+        }),
+      ]).success
+    ).toBe(true);
+    expect(parse([sign({ wear: null, paint: null, stencil: null, emissive: null })]).success).toBe(
+      true
+    );
+    expect(parse([sign({ wear: { amount: 2 } })]).success).toBe(false);
+    expect(parse([sign({ wear: { seed: 1.5 } })]).success).toBe(false);
+    expect(parse([sign({ paint: { roughness: -0.1 } })]).success).toBe(false);
+    expect(parse([sign({ stencil: { spacing: 0 } })]).success).toBe(false);
+    expect(parse([sign({ emissive: { glow: 1 } })]).success).toBe(false);
+  });
 });
 
 describe('spawnSceneDecals', () => {

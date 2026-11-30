@@ -82,6 +82,98 @@ export const TextDecalSourceSchema = z
       .nullable()
       .optional()
       .describe('An outline around the glyphs; null or left out: none.'),
+    /** Worn paint: a seeded noise eats the glyphs from their edges in; null or left out: none. */
+    wear: z
+      .object({
+        /** How much is worn away, 0..1. Default 0.4. */
+        amount: z
+          .number()
+          .min(0)
+          .max(1)
+          .optional()
+          .describe('How much is worn away, 0..1. Default 0.4.'),
+        /** The noise's cells per em. Default 6. */
+        scale: z.number().positive().optional().describe("The noise's cells per em. Default 6."),
+        /** How much the wear keeps to the edges, 0..1 (0 even, 1 only from the edges). Default 0.6. */
+        edge: z
+          .number()
+          .min(0)
+          .max(1)
+          .optional()
+          .describe(
+            'How much the wear keeps to the edges, 0..1 (0 even, 1 only from the edges). Default 0.6.'
+          ),
+        /** The noise's seed, an integer. Default 0. */
+        seed: z.number().int().optional().describe("The noise's seed, an integer. Default 0."),
+      })
+      .strict()
+      .nullable()
+      .optional()
+      .describe(
+        'Worn paint: a seeded noise eats the glyphs from their edges in; null or left out: none.'
+      ),
+    /** The paint's thickness, roughness and metalness. Default flat, 0.6 and 0. */
+    paint: z
+      .object({
+        /** The paint's raised edge, its bevel's slope (0 flat, 1 at 45°). Default none. */
+        thickness: z
+          .number()
+          .min(0)
+          .optional()
+          .describe("The paint's raised edge, its bevel's slope (0 flat, 1 at 45°). Default none."),
+        /** Its roughness, 0..1. Default 0.6. */
+        roughness: z
+          .number()
+          .min(0)
+          .max(1)
+          .optional()
+          .describe('Its roughness, 0..1. Default 0.6.'),
+        /** Its metalness, 0..1. Default 0. */
+        metalness: z.number().min(0).max(1).optional().describe('Its metalness, 0..1. Default 0.'),
+      })
+      .strict()
+      .nullable()
+      .optional()
+      .describe("The paint's thickness, roughness and metalness. Default flat, 0.6 and 0."),
+    /** Stencil gaps across the text at intervals along its width; null or left out: none. */
+    stencil: z
+      .object({
+        /** A gap's width, em. Default 0.08. */
+        width: z.number().min(0).optional().describe("A gap's width, em. Default 0.08."),
+        /** From a gap to the next, em (more than the width). Default 0.6. */
+        spacing: z
+          .number()
+          .positive()
+          .optional()
+          .describe('From a gap to the next, em (more than the width). Default 0.6.'),
+        /** The first gap's centre from the box's left edge, em. Default 0. */
+        offset: z
+          .number()
+          .optional()
+          .describe("The first gap's centre from the box's left edge, em. Default 0."),
+      })
+      .strict()
+      .nullable()
+      .optional()
+      .describe(
+        'Stencil gaps across the text at intervals along its width; null or left out: none.'
+      ),
+    /** A glowing fill; null or left out: none. */
+    emissive: z
+      .object({
+        /** How bright, 0 or more (past 1 for bloom). Default 1. */
+        intensity: z
+          .number()
+          .min(0)
+          .optional()
+          .describe('How bright, 0 or more (past 1 for bloom). Default 1.'),
+        /** Its colour. Default the fill's. */
+        color: ColorJSONSchema.optional(),
+      })
+      .strict()
+      .nullable()
+      .optional()
+      .describe('A glowing fill; null or left out: none.'),
     /** How it's drawn: `BLEND` alpha-blended, `CUTOUT` alpha-tested. Default `BLEND`. */
     blend: z
       .enum(TEXT_DECAL_BLENDS)
