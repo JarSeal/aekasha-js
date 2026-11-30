@@ -223,6 +223,10 @@ texture and the material JSON change; a production build has no saving (that nee
 5. **The material decal layer** touches every material's build through a kernel hook (p396
    Phase 1 decides its shape against `kernel/assets/MaterialInputResolvers.ts`' registration
    pattern). A wrong shape costs a rebuild of every material; the hook is a no-op without decals.
+   **Decided** (p396 Phase 1, 2026-11-30): `registerMaterialLayer`, synchronous (`createMaterial`
+   is), its textures through `dependencies`, run after the TSL graph; a plain mesh type with
+   decals is built as its node class. A material without the key builds a byte-identical shader
+   (measured in Node with three's `WGSLNodeBuilder`); p396 D2 has the rules it gave.
 6. **A fade-out delays deletion:** `removeText(text, { fade })` deletes once the fade ends, so a
    caller re-checks a handle after it (the JSDoc says so). Scene exit stays instant.
 

@@ -1,8 +1,8 @@
-Status: draft | not-implemented
+Status: in progress | Phase 1 implemented
 Category: Decals, Rendering
 Epic: p390_text-rendering-and-text-decals.md
 Blocks: p397_text-decals.md, p398_decal-editing-and-bake.md
-Related: `src/toolkit/terrain/CLAUDE.md` (the decal material, the runtime decals and their measured figures, p309 D2, D4), `src/_engine/features/terrain/CLAUDE.md` (decal sets, p309 D3), `src/_engine/features/merging/CLAUDE.md` (`BATCHED` groups, `updateMergeMember`, `setMergeMemberColor`), `src/_engine/kernel/assets/MaterialInputResolvers.ts` (the registration pattern the material decal layer's hook follows), `docs/techniques/terrain-decals.md` (the handbook page that moves with the core), `devTools/migrate/CLAUDE.md` (the codemod pattern, if the move gets one)
+Related: `src/toolkit/terrain/CLAUDE.md` (the decal material, the runtime decals and their measured figures, p309 D2, D4), `src/_engine/features/terrain/CLAUDE.md` (decal sets, p309 D3), `src/_engine/features/merging/CLAUDE.md` (`BATCHED` groups, `updateMergeMember`, `setMergeMemberColor`), `src/_engine/kernel/assets/MaterialInputResolvers.ts` (the registration pattern the material decal layer's hook follows), `src/_engine/kernel/assets/MaterialLayers.ts` and its test (the hook, Phase 1; the test's `buildShader` builds a material's WGSL in Node), `docs/techniques/terrain-decals.md` (the handbook page that moves with the core), `devTools/migrate/CLAUDE.md` (the codemod pattern, if the move gets one)
 
 # The Engine Decals Feature — Plan
 
@@ -75,22 +75,54 @@ const id = await createDecalEntityAsync({ target: wallId, position, normal, up, 
 ]
 ```
 
-- **The hook:** the kernel's material build gets a registered post-step
-  (`registerMaterialLayer({ key: 'decals', schema?, applyAsync(material, value, ctx) })` through
-  the `FeatureContext`, following `MaterialInputResolvers.ts`), so the kernel imports no decals
-  code. With no `decals` key nothing runs: no graph change, no cost. The JSON key's shape is
-  validated by the gather with the feature's schema (the kernel's schema passes it through as the
-  feature's type, `import type`).
+- **The hook** (built in Phase 1, `kernel/assets/MaterialLayers.ts`, public on `aekasha` like
+  `registerMaterialInputResolver`): `registerMaterialLayer({ key: 'decals', apply(material, value,
+  ctx), dependencies?(value) })`, through the `FeatureContext` (`ctx.registerMaterialLayer`), so
+  the kernel imports no decals code. `apply` is **synchronous**: `createMaterial` is, and its
+  callers (the scene data loader, `createMeshEntity`, variants, impostors, the material editor)
+  don't await it. What a decal needs loaded (its atlas slot's texture) is named by `dependencies`,
+  which `ensureMaterialDependencies` loads (`getMaterialTextureIds` adds them). With no `decals`
+  key nothing runs: no graph change, no cost (the shader is byte-identical, Phase 1). The JSON
+  key's shape is validated by the gather with the feature's schema: `FeatureSchemaPart` gains a
+  `material` shape the gather composes into both branches of `MaterialAssetSchema` (the kernel's
+  schema names the feature's type with `import type` only). **The gather's texture closure**
+  (`devTools/gather/textureClosure.ts`) reads the built-in input forms, not the runtime registry,
+  so it needs its own read of a material's `decals` (each `ATLAS` source's `<atlas>.<slot>`
+  textures): Phase 4.
+- **Where it runs:** in `createMaterial`, after `applyTslGraph` (the TSL `setup`, then the `nodes`
+  sockets' functions, whose sockets a layer wraps) and before `saveMaterial`; a node material's
+  sockets are read at its first compile (`NodeMaterial.build`), so that's before it. A variant
+  (`getMaterialVariant`) is built from its base's props, so it gets the base's decals.
+- **Plain types:** a plain mesh type with a layer key (`BASIC`, `LAMBERT`, `PHONG`, `STANDARD`,
+  `PHYSICAL`, `TOON`, `MATCAP`, `NORMAL`) is built as its node class from the same params, the
+  class three's renderer converts it to anyway (`NodeLibrary.fromMaterial`): the same shader
+  (Phase 1), its `isMeshStandardMaterial`-style flags kept (`setDefaultValues` copies them),
+  `userData.type` still the props' type. Any other plain type with the key (`LINEBASIC`, …) is
+  warned and built without the layer. A JSON node material still needs its `tslFile`, so the plain
+  types are how a JSON crate material gets decals.
 - **The node** (`MaterialDecalLayer.ts`): for each decal, its UV rect test, the source's sample,
-  then over the material's existing `colorNode`, `normalNode`, `roughnessNode`, `emissiveNode`
-  (read from the built material, falling back to its params). Up to `MAX_MATERIAL_DECALS` (8) per
-  material in one loop over a small uniform array (placement and values are uniforms: moving a
-  decal in the editor rebuilds nothing; adding or removing one, or a source kind change,
-  rebuilds).
+  then over the material's existing sockets, each read as three's build reads it when it's empty:
+  `colorNode ?? materialColor` through `vec4()` (a TSL graph's colour may be a `vec3`: alpha 1),
+  `normalNode ?? materialNormal` (the normal map, bump map or flat normal, **in view space**: the
+  decal's tangent-space normal is rotated by its UV rotation, then taken through the mesh's
+  tangent frame into view space), `roughnessNode ?? materialRoughness`, `emissiveNode ??
+  materialEmissive`. A node shared by the sockets (the rect test, the sample) is built once and
+  reused, so the shader computes it once (Phase 1). **A block per decal, not one loop**: a TSL loop
+  can't index textures, and two decals of different atlases (or a `TEXT` font, p397) sample
+  different textures; adding or removing a decal or changing its source rebuilds anyway, so the
+  decal count and sources are build-time and each decal's placement and values are its own
+  uniforms (moving a decal in the editor rebuilds nothing). Up to `MAX_MATERIAL_DECALS` (8).
+- **The sockets a decal touches:** colour always; roughness where the type has it (standard,
+  physical); normal only where the type reads it (not basic, whose `setupNormal` is the geometry's
+  normal); **emissive only when the material has an `emissive` or the decal sets one** (a basic
+  material has none, and setting `emissiveNode` adds an emissive term to its shader, Phase 1).
+  Three multiplies the vertex and instance colours in after `colorNode`, so a decal on a
+  vertex-coloured mesh is tinted by them; code that sets a socket after creation replaces the
+  layer's (the handbook and the JSDoc say both).
 - Works on every node material the kernel builds (`MeshStandardNodeMaterial`, physical, lambert,
-  phong, basic; a TSL `setup` material whose nodes it wraps). Not on terrain materials (their own
-  graph; a decal set is their route) or the merge material (a palette member's decals are a
-  follow-up, like the editor's palette limit in p990).
+  phong, basic, the plain types above; a TSL `setup` material whose nodes it wraps). Not on terrain
+  materials (their own graph; a decal set is their route) or the merge material (a palette
+  member's decals are a follow-up, like the editor's palette limit in p990).
 - **Needs:** the mesh's UV set; on a mirrored or overlapping UV island the decal shows twice. The
   handbook says so.
 
@@ -112,12 +144,48 @@ const id = await createDecalEntityAsync({ target: wallId, position, normal, up, 
 
 ## Phases
 
-### Phase 1: The hook's shape (a short spike)
+### Phase 1: The hook's shape (a short spike) — done
 
 Prototype `registerMaterialLayer` on a standard and a TSL `setup` material: where in
 `kernel/assets/Material.ts` the layer runs (after the params and nodes, before the first compile),
 how it reads an existing node (`colorNode` set or not), and that a material without the key builds
 the identical graph (compare `NodeBuilder` output). Write the decision here.
+
+**Decision** (2026-11-30, with the user): D2's hook as written there, kept as built (not a
+throwaway): synchronous `apply` plus `dependencies` (not `applyAsync`), run after
+`applyTslGraph`, a plain mesh type with a layer key built as its node class (not refused). The
+measurements, three r187, each shader built by three's `WGSLNodeBuilder` in Node (a box lit by a
+directional light):
+
+- A material without a layer's key: the same shader as with no layers registered (the five mesh
+  types).
+- A plain `STANDARD`, `PHYSICAL`, `PHONG`, `LAMBERT` or `BASIC` with a layer setting each socket to
+  three's default (`materialColor`, `materialNormal`, `materialRoughness`, `materialEmissive`): its
+  classic material's shader, byte for byte, with a normal map, an emissive and a roughness. The
+  one exception, and the rule it gave: a basic material's emissive (D2's sockets).
+- A band layer over a TSL `setup` material's `vec3` colour and a normal map: the colour mixed over
+  the graph's, the normal over the normal-mapped `normalView`, the rect test computed once.
+
+As built:
+
+- `kernel/assets/MaterialLayers.ts`: `registerMaterialLayer` (public on `aekasha`, with
+  `MaterialLayer` and `MaterialLayerContext`; throws for a material's own key, `params`, `inputs`,
+  …; a key registered again keeps its first functions, the debug env warns for other ones), and
+  the internal `hasMaterialLayers`, `applyMaterialLayers`, `getMaterialLayerDependencies`. The
+  context's `getTexture` is `MaterialTsl.ts`' `getInputTexture` (now exported, `@internal`): a
+  missing texture samples one white texel, warned.
+- `Material.ts`: `LAYERED_PLAIN_CLASSES` (D2's plain types); the layers after `applyTslGraph`.
+  `MaterialDependencies.ts`: `getMaterialTextureIds` adds the layers' texture dependencies.
+  `Features.ts`: `FeatureContext.registerMaterialLayer`. The kernel's `init/CLAUDE.md` and the
+  Hub's ECS guide name the seam.
+- `MatProps` doesn't type a layer's key: Phase 4 adds `decals?` with the feature's type
+  (`import type`), as the kernel names other features' data.
+- `MaterialLayers.test.ts`: the registry's tests, and the shader tests above through
+  `createMaterial`. Its `buildShader` stands in for two of three's internals (the renderer's
+  shared bind groups, `_bindings`, made by `init()`, and the backend's `hasFeature`): a three
+  upgrade may break it there, and it fails at the helper. Phase 4's node tests reuse it (moved to
+  a shared test helper then, `kernel/render/testing/` or next to it).
+- No scene changed: the first scene work is Phase 3's decals station in `textShowcase`.
 
 ### Phase 2: The feature and the moved pools
 
@@ -136,8 +204,14 @@ barrel and a wall).
 
 ### Phase 4: The material decal layer
 
-D2's hook, node and schema; tests (graph unchanged without decals; a decal's uniforms; the UV rect
-maths); a material with a hazard-stripe decal in the showcase.
+D2's node and schema on Phase 1's hook (`decals()` registers its `decals` layer from its
+install): `MaterialDecalLayer.ts`, the `material` part of `FeatureSchemaPart` and its composition
+into `MaterialAssetSchema`, `MatProps`' `decals?` (`import type`), the gather's texture closure
+reading a material's `decals` (each `ATLAS` source's slot textures) and the manifest naming
+`decals` for a scene with such a material; tests (the shader unchanged without decals, as Phase 1's
+`buildShader` checks; a decal's uniforms; the UV rect maths; the sockets each type gets, basic's
+emissive and normal; the view-space normal); a material with a hazard-stripe decal in the
+showcase.
 
 ### Phase 5: The Hub and the docs
 
