@@ -1,6 +1,7 @@
 import type { EngineFeature } from '../../kernel/init/Features';
 import { decalSceneHooks } from './DecalSceneLoad';
 import { decalState } from './DecalState';
+import { materialDecalLayer } from './MaterialDecalLayerEntry';
 
 // p396 D1
 /**
@@ -10,7 +11,10 @@ import { decalState } from './DecalState';
  * with the first such decal), and a surface provider (`registerDecalSurfaceProvider`) can conform
  * one to a surface it knows better, as the toolkit's terrain blocks do. A placed decal
  * (`createDecalEntityAsync`, a scene JSON's `decals`) is an entity kept on its target, its patch
- * rebuilt when the target moves. Without it, `createDecalPool` and `createDecalEntityAsync` throw.
+ * rebuilt when the target moves. A material's `decals` (a `*.material.json`'s, `MatProps.decals`)
+ * are placed in the UV space of every mesh drawn with it, composed into its colour, normal,
+ * roughness, metalness and emissive. Without the feature, `createDecalPool` and
+ * `createDecalEntityAsync` throw and a material's `decals` do nothing.
  * @example
  * ```ts
  * import { InitEngine } from 'aekasha';
@@ -29,5 +33,7 @@ export const decals = (): EngineFeature => ({
     // The pools belong to their scene: its exit ends them (their entities and groups go with it);
     // a scene's JSON decals are placed after its JSON lights and meshes
     ctx.addSceneHooks(decalSceneHooks);
+    // A material's `decals`, its graph loaded with the first material that has them
+    ctx.registerMaterialLayer(materialDecalLayer);
   },
 });

@@ -279,7 +279,11 @@ export { loadTslMaterialFileAsync, registerTslMaterial } from './kernel/assets/M
 export { registerMaterialInputResolver } from './kernel/assets/MaterialInputResolvers';
 export { ensureMaterialDependencies } from './kernel/assets/MaterialDependencies';
 export { registerMaterialLayer } from './kernel/assets/MaterialLayers';
-export type { MaterialLayer, MaterialLayerContext } from './kernel/assets/MaterialLayers';
+export type {
+  MaterialLayer,
+  MaterialLayerContext,
+  MaterialLayerProps,
+} from './kernel/assets/MaterialLayers';
 export type {
   MaterialInputContext,
   MaterialInputResolver,

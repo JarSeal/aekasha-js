@@ -16,16 +16,23 @@ import {
 import { initEnvironment } from '../config/Config';
 import { createFeatureHost } from '../init/Features';
 import { createMaterial, getMaterialVariant, type MatProps } from './Material';
-import { getMaterialTextureIds } from './MaterialDependencies';
-import { type MaterialLayer, registerMaterialLayer } from './MaterialLayers';
+import { ensureMaterialDependencies, getMaterialTextureIds } from './MaterialDependencies';
+import {
+  type MaterialLayer,
+  type MaterialLayerProps,
+  registerMaterialLayer,
+} from './MaterialLayers';
 import { registerTslMaterial } from './MaterialTsl';
 import { saveTexture } from './Texture';
+import { buildShader } from '../render/testing/BuildShader';
+import { loadSceneAssetsAsync } from '../scene/SceneDataLoader';
 
 // The warning log is a stand-in
-const fns = vi.hoisted(() => ({ lwarn: vi.fn() }));
+const fns = vi.hoisted(() => ({ lwarn: vi.fn(), lerror: vi.fn() }));
 vi.mock(import('../../utils/Logger'), async (importOriginal) => ({
   ...(await importOriginal()),
   lwarn: fns.lwarn,
+  lerror: fns.lerror,
 }));
 
 type StampValue = { amount: number };
@@ -41,6 +48,27 @@ const stampLayer: MaterialLayer<StampValue> = {
     material.colorNode = float(value.amount);
   },
   dependencies: (value) => [{ type: 'texture', id: `layerTestStamp${value.amount}` }],
+};
+
+/** What the lazy layer's loads and dependencies saw, and whether its code is "loaded" */
+const lazy = { loads: [] as number[], props: [] as MaterialLayerProps[], isLoaded: false };
+
+// A layer whose code loads on demand: apply records whether the load came first
+const lazyLayer: MaterialLayer<number> = {
+  key: 'layerTest.lazy',
+  apply: (material) => {
+    material.userData.lazyLoaded = lazy.isLoaded;
+  },
+  dependencies: (_value, props) => {
+    lazy.props.push(props);
+    return [];
+  },
+  loadAsync: async (value) => {
+    lazy.loads.push(value);
+    if (value < 0) throw new Error('no code');
+    await Promise.resolve();
+    lazy.isLoaded = true;
+  },
 };
 
 /** Props with the stamp layer's key (MatProps doesn't type a layer's) */
@@ -78,55 +106,6 @@ const bandLayer: MaterialLayer<true> = {
     const roughness = (material.roughnessNode ?? materialRoughness) as THREE.Node<'float'>;
     material.roughnessNode = mix(roughness, float(0.9), inside);
   },
-};
-
-/** A stand-in canvas: the renderer is never initialised, only its node library and lighting
- * are used */
-const CANVAS = {
-  style: {},
-  width: 1,
-  height: 1,
-  addEventListener: () => {},
-  removeEventListener: () => {},
-  getContext: () => null,
-  setAttribute: () => {},
-} as unknown as HTMLCanvasElement;
-
-/** The builder's members the build uses, which three's types leave out of `WGSLNodeBuilder` */
-type ShaderBuilder = {
-  scene: THREE.Scene;
-  camera: THREE.Camera;
-  material: THREE.Material;
-  lightsNode: THREE.LightsNode;
-  build: () => void;
-  vertexShader: string;
-  fragmentShader: string;
-};
-
-/**
- * The WGSL a material builds (vertex and fragment) on a box lit by a directional light: three's
- * own `WGSLNodeBuilder`, as the renderer's node manager runs it, without a GPU. A classic material
- * is converted as the renderer converts it (`library.fromMaterial`). Two three internals are
- * stood in: the shared bind groups (`_bindings`, made by `init()`) and the backend's feature
- * query (false: no optional feature).
- */
-const buildShader = (material: THREE.Material) => {
-  const renderer = new THREE.WebGPURenderer({ canvas: CANVAS });
-  (renderer as unknown as { _bindings: undefined })._bindings = undefined;
-  renderer.hasFeature = () => false;
-  const scene = new THREE.Scene();
-  const light = new THREE.DirectionalLight();
-  const mesh = new THREE.Mesh(new THREE.BoxGeometry(), material);
-  scene.add(light, mesh);
-  const builder = new THREE.WGSLNodeBuilder(mesh, renderer) as unknown as ShaderBuilder;
-  builder.scene = scene;
-  builder.camera = new THREE.PerspectiveCamera();
-  const lights = renderer.lighting.createNode();
-  lights.setLights([light]);
-  builder.lightsNode = lights;
-  builder.material = renderer.library.fromMaterial(material) ?? material;
-  builder.build();
-  return `${builder.vertexShader}\n${builder.fragmentShader}`;
 };
 
 const NORMAL_TEXTURE_ID = 'layerTestNormal';
@@ -177,12 +156,17 @@ beforeAll(() => {
   registerMaterialLayer(stampLayer);
   registerMaterialLayer(identityLayer);
   registerMaterialLayer(bandLayer);
+  registerMaterialLayer(lazyLayer);
   saveTexture(normalTexture, NORMAL_TEXTURE_ID, true);
 });
 
 afterEach(() => {
   applied.length = 0;
   fns.lwarn.mockClear();
+  fns.lerror.mockClear();
+  lazy.loads.length = 0;
+  lazy.props.length = 0;
+  lazy.isLoaded = false;
 });
 
 describe('registerMaterialLayer', () => {
@@ -289,6 +273,44 @@ describe('registerMaterialLayer', () => {
       'layerTest.context': 7,
     } as unknown as MatProps);
     expect(seen).toEqual([7]);
+  });
+});
+
+describe('a layer whose code loads on demand (loadAsync)', () => {
+  test('ensureMaterialDependencies loads it before the material is created, and gives dependencies the props', async () => {
+    const props = {
+      id: 'layerTestLazy',
+      type: 'BASIC',
+      'layerTest.lazy': 2,
+    } as unknown as MatProps;
+    await expect(ensureMaterialDependencies(props)).resolves.toBe(true);
+    expect(lazy.loads).toEqual([2]);
+    expect(lazy.props).toEqual([props]);
+    expect(createMaterial(props).userData.lazyLoaded).toBe(true);
+  });
+
+  test("a scene's asset load loads it for its materials and its meshes' inline ones", async () => {
+    const mat = { id: 'layerTestLazyScene', type: 'BASIC', 'layerTest.lazy': 3 } as MatProps;
+    const inline = {
+      ...mat,
+      id: 'layerTestLazyInline',
+      'layerTest.lazy': 4,
+    } as unknown as MatProps;
+    const assets = await loadSceneAssetsAsync({
+      materials: [mat],
+      meshes: [{ props: { geo: 'box', mat: inline } }],
+    });
+    expect(lazy.loads).toEqual([3, 4]);
+    expect(assets.materials.layerTestLazyScene.userData.lazyLoaded).toBe(true);
+  });
+
+  test('a failed load is logged, naming the layer and the material, and ensureMaterialDependencies says so', async () => {
+    const props = { id: 'layerTestLazyFails', type: 'BASIC', 'layerTest.lazy': -1 } as MatProps;
+    await expect(ensureMaterialDependencies(props)).resolves.toBe(false);
+    expect(fns.lerror).toHaveBeenCalledWith(
+      expect.stringContaining('"layerTest.lazy"'),
+      expect.any(Error)
+    );
   });
 });
 

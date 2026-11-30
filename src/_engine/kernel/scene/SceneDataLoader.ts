@@ -9,6 +9,7 @@ import type { CoreEntityOpts } from '../../schemas/_HelperSchemas';
 import { getTexture, loadTextureAsync } from '../assets/Texture';
 import { createMaterial, getMaterial } from '../assets/Material';
 import { loadTslMaterialFileAsync } from '../assets/MaterialTsl';
+import { hasMaterialLayers, loadMaterialLayersAsync } from '../assets/MaterialLayers';
 import { textureMapKeys } from '../../utils/Constants';
 import { createGeometry, getGeometry, type MergedGeoProps } from '../assets/Geometry';
 import { createLightEntity } from '../light/Light';
@@ -93,7 +94,8 @@ export const createCameras = (sceneData: SceneData) => {
 export type SceneAssetLists = Pick<
   SceneData,
   'textures' | 'materials' | 'geometries' | 'importedAssets'
->;
+> &
+  Partial<Pick<SceneData, 'meshes'>>;
 
 /**
  * The lights and meshes of a scene's data that {@link createSceneObject3Ds} creates.
@@ -169,7 +171,8 @@ export const loadNextSceneAssets = (sceneData: SceneData): Promise<ScenePrimitiv
   loadSceneAssetsAsync(sceneData);
 
 /**
- * Loads asset lists of a scene's data: the textures, imported assets and TSL material files in
+ * Loads asset lists of a scene's data: the textures, imported assets, TSL material files and the
+ * material layers' code (its materials' and, given `meshes`, its inline mesh materials') in
  * parallel, then the materials (with their texture ids resolved) and the geometries, the `MERGED`
  * ones last (their parts can be the others, or imported pieces). The ones
  * named by id are taken from the registries and re-tagged. Their owner is `ownerKey` when it's
@@ -207,11 +210,20 @@ export const loadSceneAssetsAsync = async (
     // The load captures the owner scope at its call
     texturePromises.push(owned(() => loadTextureAsync(tex)));
   }
-  // The TSL files load on demand (p607 D11): createMaterial reads them synchronously
+  // The TSL files load on demand (p607 D11), and so does a material layer's code (p396 D2):
+  // createMaterial reads them synchronously
   const tslFilePromises: Promise<boolean>[] = [];
   for (const material of sceneData.materials || []) {
-    if (typeof material === 'string' || !('tslFile' in material) || !material.tslFile) continue;
+    if (typeof material === 'string') continue;
+    if (hasMaterialLayers(material)) tslFilePromises.push(loadMaterialLayersAsync(material));
+    if (!('tslFile' in material) || !material.tslFile) continue;
     tslFilePromises.push(loadTslMaterialFileAsync(material.tslMaterialId || material.id || ''));
+  }
+  for (const mesh of sceneData.meshes || []) {
+    const mat = typeof mesh === 'string' ? undefined : mesh.props.mat;
+    if (mat && typeof mat === 'object' && !(mat as THREE.Material).isMaterial) {
+      if (hasMaterialLayers(mat)) tslFilePromises.push(loadMaterialLayersAsync(mat));
+    }
   }
   const [loadedTextures] = await Promise.all([
     Promise.all(texturePromises),

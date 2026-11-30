@@ -2,11 +2,12 @@
 // builds into the node material once its params and TSL graph are set, before the first compile
 // (decals() registers `decals`). The kernel imports no layer's code: a feature registers its own
 // from its install, as an input resolver does (MaterialInputResolvers.ts). Without the key a
-// layer never runs, so the material's graph is the one it has without layers.
+// layer never runs, so the material's graph is the one it has without layers. A layer's code can
+// load on demand: its `loadAsync` is awaited before such a material is created.
 import type * as THREE from 'three/webgpu';
 import type { MaterialInputDependency } from './MaterialInputRefs';
 import { getInputTexture } from './MaterialTsl';
-import { lwarn } from '../../utils/Logger';
+import { lerror, lwarn } from '../../utils/Logger';
 import { IS_DEBUG_ENV } from '../config/Config';
 
 /** What a layer's `apply` gets besides the material and the value. */
@@ -16,6 +17,14 @@ export type MaterialLayerContext = {
   /** The registered texture of an id; one shared white texel when there's none, warned, as for a
    * TSL input's missing texture. */
   getTexture: (id: string) => THREE.Texture;
+};
+
+/** The material's props a layer's `dependencies` reads besides its value. */
+export type MaterialLayerProps = {
+  /** The material's id. */
+  readonly id?: string;
+  /** The material's type (`STANDARD`, `BASICNODEMATERIAL`, …). */
+  readonly type?: string;
 };
 
 /**
@@ -28,11 +37,18 @@ export type MaterialLayer<T = unknown> = {
   /** The props key it reads (unique; not one of the material's own keys: `params`, `inputs`, …). */
   key: string;
   /** Builds the value into the material: wraps or sets its sockets (`colorNode`, …), reading what
-   * they hold. Synchronous: `dependencies` names what must be loaded first. Throws for a value it
-   * can't build. */
+   * they hold. Synchronous: `dependencies` names the assets and `loadAsync` loads the code that
+   * must be loaded first. Throws for a value it can't build. */
   apply(material: THREE.NodeMaterial, value: T, ctx: MaterialLayerContext): void;
-  /** The assets the value needs loaded before the material is created (the textures it names). */
-  dependencies?(value: T): MaterialInputDependency[];
+  /** The assets the value needs loaded before the material is created (the textures it names),
+   * for a material of these props. `ensureMaterialDependencies` asks once `loadAsync` resolved, so
+   * it can be the loaded code's (none before). */
+  dependencies?(value: T, props: MaterialLayerProps): MaterialInputDependency[];
+  /** Loads the code `apply` needs (an `import()` kept out of the first download), awaited before
+   * the material is created: by a scene load for its JSON materials (a streaming cell's listed
+   * ones too) and by `ensureMaterialDependencies`. Called for each such material: return the same
+   * promise once it's loading. */
+  loadAsync?(value: T): Promise<void>;
 };
 
 /** The material's own keys, which no layer may take */
@@ -55,14 +71,16 @@ const layers: MaterialLayer[] = [];
 
 /** Whether two registrations of a key hold the same functions */
 const isSameLayer = (a: MaterialLayer, b: MaterialLayer) =>
-  a === b || (a.apply === b.apply && a.dependencies === b.dependencies);
+  a === b ||
+  (a.apply === b.apply && a.dependencies === b.dependencies && a.loadAsync === b.loadAsync);
 
 /**
  * Registers a material layer: a material whose props have its `key` (not undefined) is built as a
  * node material (a plain mesh type, `STANDARD`, … as its node class, `MeshStandardNodeMaterial`,
  * …), and once its `params` and TSL graph are set the layer's `apply` builds the value into it.
  * The layers apply in registration order. A material without the key builds as it would without
- * the layer. Register from a feature's `install` (its context's `registerMaterialLayer`), never at
+ * the layer. A layer's code can stay out of the first download: its `loadAsync` loads it, awaited
+ * before such a material is created (a scene load, `ensureMaterialDependencies`). Register from a feature's `install` (its context's `registerMaterialLayer`), never at
  * a module's load: a scene's JSON materials are created before its scene code runs. A key
  * registered again with the same functions does nothing; with other functions the first stay (the
  * debug env warns).
@@ -150,7 +168,32 @@ export const getMaterialLayerDependencies = (props: object): MaterialInputDepend
   for (const layer of layers) {
     const value = getLayerValue(props, layer);
     if (value === undefined || !layer.dependencies) continue;
-    dependencies.push(...layer.dependencies(value));
+    dependencies.push(...layer.dependencies(value, props as MaterialLayerProps));
   }
   return dependencies;
+};
+
+/**
+ * Loads the code of the registered layers whose keys the props have (each layer's `loadAsync`),
+ * before the material is created. A failed load is logged, naming the layer.
+ * @internal
+ * @returns whether every load succeeded
+ */
+export const loadMaterialLayersAsync = async (props: object): Promise<boolean> => {
+  const loads: Promise<boolean>[] = [];
+  for (const layer of layers) {
+    const value = getLayerValue(props, layer);
+    if (value === undefined || !layer.loadAsync) continue;
+    loads.push(
+      layer.loadAsync(value).then(
+        () => true,
+        (err: unknown) => {
+          lerror(`Material layer "${layer.key}": its code didn't load.`, err);
+          return false;
+        }
+      )
+    );
+  }
+  if (!loads.length) return true;
+  return (await Promise.all(loads)).every(Boolean);
 };

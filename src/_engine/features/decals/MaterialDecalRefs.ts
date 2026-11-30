@@ -25,35 +25,16 @@ export const DECAL_ATLAS_SLOTS = {
 
 /** The material types the layer builds into: the mesh types it builds as their node classes, and
  * the node material types */
-const DECAL_MATERIAL_TYPES = new Set([
-  'BASIC',
-  'LAMBERT',
-  'MATCAP',
-  'NORMAL',
-  'PHONG',
-  'PHYSICAL',
-  'STANDARD',
-  'TOON',
-  'BASICNODEMATERIAL',
-  'LAMBERTNODEMATERIAL',
-  'MATCAPNODEMATERIAL',
-  'NORMALNODEMATERIAL',
-  'PHONGNODEMATERIAL',
-  'PHYSICALNODEMATERIAL',
-  'STANDARDNODEMATERIAL',
-  'TOONNODEMATERIAL',
-]);
-
-/** The types whose shader reads no normal and no roughness: the decal samples only its albedo */
-const COLOR_ONLY_TYPES = new Set(['BASIC', 'BASICNODEMATERIAL']);
+const DECAL_MATERIAL_TYPE =
+  /^(BASIC|LAMBERT|MATCAP|NORMAL|PHONG|PHYSICAL|STANDARD|TOON)(NODEMATERIAL)?$/;
 
 /**
  * Whether a material type takes decals (a mesh or node material type; not `LINEBASIC`, `DEPTH`,
  * …).
  * @internal
  */
-export const isDecalMaterialType = (type: unknown) =>
-  typeof type === 'string' && DECAL_MATERIAL_TYPES.has(type);
+export const isDecalMaterialType = (type: unknown): type is string =>
+  typeof type === 'string' && DECAL_MATERIAL_TYPE.test(type);
 
 /**
  * The atlas slots a material type's decals sample: `albedoAlpha`, and `normalRough` unless the
@@ -62,7 +43,8 @@ export const isDecalMaterialType = (type: unknown) =>
  */
 export const getMaterialDecalSlots = (type: unknown): readonly string[] => {
   if (!isDecalMaterialType(type)) return [];
-  return COLOR_ONLY_TYPES.has(type as string)
+  // Basic reads no normal and no roughness
+  return type.startsWith('BASIC')
     ? [DECAL_ATLAS_SLOTS.albedoAlpha]
     : [DECAL_ATLAS_SLOTS.albedoAlpha, DECAL_ATLAS_SLOTS.normalRough];
 };

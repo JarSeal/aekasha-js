@@ -4,7 +4,7 @@
 // list); code that creates a material awaits ensureMaterialDependencies first.
 import type { MaterialVariantOverrides, MatProps } from './Material';
 import { getMaterialInputDependencies } from './MaterialInputResolvers';
-import { getMaterialLayerDependencies } from './MaterialLayers';
+import { getMaterialLayerDependencies, loadMaterialLayersAsync } from './MaterialLayers';
 import { loadTslMaterialFileAsync } from './MaterialTsl';
 import { getTexture, loadTextureAsync, type TextureProps } from './Texture';
 import { retagAssetOwner } from './AssetOwners';
@@ -112,8 +112,8 @@ const ensureTextureAsync = async (id: string, materialId: string | undefined) =>
  * Loads what a material needs before `createMaterial` builds it from code: the textures its
  * `params` texture slots and its TSL `inputs` and `nodes` name (a bare id, `{ texture }`, what a
  * registered input resolver's `dependencies` name) and its material layers' keys name (a registered
- * layer's `dependencies`) that aren't registered, and its TSL file
- * (`tslFile`; a `registerTslMaterial` graph needs none). A scene's JSON materials don't need it:
+ * layer's `dependencies`) that aren't registered, its TSL file (`tslFile`; a `registerTslMaterial`
+ * graph needs none) and its layers' code (a registered layer's `loadAsync`). A scene's JSON materials don't need it:
  * the scene load loads theirs. Pass a variant's overrides (`getMaterialVariant`) to load theirs.
  *
  * The textures load in the caller's owner scope, so they're the loading (or current) scene's, and
@@ -150,7 +150,10 @@ export const ensureMaterialDependencies = async (
     tslMaterialId?: string;
   };
   const materialId = fields.id;
-  const loads = getMaterialTextureIds(fields).map((id) => ensureTextureAsync(id, materialId));
+  // A layer's code that loads on demand (a variant's overrides name no layer), first: its
+  // `dependencies` may be its loaded code's
+  const layersLoad = loadMaterialLayersAsync(fields);
+  const loads: Promise<boolean>[] = [];
   const tslMaterialId = fields.tslMaterialId || materialId || '';
   // Only a file the data has: a tslFile without one is a registration's, or createMaterial's error
   if (fields.tslFile && getAppData().tslMaterialFiles[tslMaterialId]) {
@@ -164,6 +167,8 @@ export const ensureMaterialDependencies = async (
       })
     );
   }
+  const areLayersLoaded = await layersLoad;
+  for (const id of getMaterialTextureIds(fields)) loads.push(ensureTextureAsync(id, materialId));
   const results = await Promise.all(loads);
-  return results.every(Boolean);
+  return areLayersLoaded && results.every(Boolean);
 };
