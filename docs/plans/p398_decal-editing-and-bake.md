@@ -1,7 +1,6 @@
 Status: draft | not-implemented
 Category: Decals, Debugger
 Epic: p390_text-rendering-and-text-decals.md
-Blocked by: p397_text-decals.md
 Blocks: p399_text-showcase-scene-and-hub.md
 Related: `src/_engine/debug/editors/CLAUDE.md` (the material editor: its tabs on `createEditorDrawer`, `registerMaterialEditorPreparer`, the per-material records, undo, the save source `_dbg__MaterialSave.ts`), `src/_engine/kernel/render/CLAUDE.md`'s Texture bakes (`bakeTexture`'s `mesh` UV-space bake, `exportBakedTexture`), `devTools/devFiles/CLAUDE.md` (what a dev save can write), p990_follow-ups-from-done-plans.md (the material editor's next steps; "Start editor view", p090, is still a prompt in `docs/templates/todo-plan-prompts.txt`)
 
@@ -96,6 +95,18 @@ shapes; tests on the override merge and the gather's `decals` merge.
 D1's text source and look, the font picker; the editor's preparer loads a font the material names
 (`registerMaterialEditorPreparer` from the text feature's debug module, the editor importing no
 feature code).
+
+From p397 (`_DONE_p397_text-decals.md`; the text decals' code is in `features/decals/`, not
+`features/text/`, so the preparer is likely the decals feature's debug module's,
+`src/_engine/features/decals/CLAUDE.md`'s Text decals):
+
+- A material text decal's resize or text change needs its glyph grid and row rewritten: the
+  placement and the row are uniforms (`decal<i>_row<k>`), but the grid (one `TextDecalGridStore`
+  per material, every text decal's span by its index) is built once, at the material's build
+  (`MaterialTextDecals.ts`' `createMaterialTextDecals`). Moving or turning one rebuilds nothing.
+- The gather's character collection (`collectFromScenes`, `listSceneFontTexts`) reads a material
+  JSON as written, not with its save entries (`__saveData`), so a text changed in the editor and
+  saved needs them applied there, or its new characters aren't collected.
 
 ### Phase 3: Placed decals' edit window and the Decals tab
 

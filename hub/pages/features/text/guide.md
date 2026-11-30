@@ -489,6 +489,14 @@ its sign or a miss as a word:
   spawns uploads the slots from its first spawned one to its last; once the last spawn has ended
   the batch isn't drawn at all.
 
+## Text on meshes
+
+A text painted onto a surface (FRAGILE on a crate, a number round a barrel, a serial number on
+every crate of a material) is a decal, not a text: a `TEXT` source of the
+[`decals()`](api:decals) feature, drawn from the same font atlas, with an outline, worn paint, a
+raised paint edge, stencil gaps and a glow from the distance field. It needs `text()` listed
+before `decals()`. See the Decals page's [Text decals](hub:features/decals#text-decals).
+
 ## How texts are drawn
 
 - **A batch** draws many texts as one instanced draw, a quad per glyph: texts of one font,
@@ -609,7 +617,9 @@ charset at 32, 48, 64 and 96 px.
 ### Collecting the characters scenes write
 
 With `"collectFromScenes": true`, the gather adds every character a scene's texts write with the
-font (their save entries and the debug scenes' included) to `src/generated/fontCharsets.json`,
+font (its JSON `texts`, its [text decals](hub:features/decals#text-decals) and its materials'
+text decals; the save entries of its texts and decals and the debug scenes' included) to
+`src/generated/fontCharsets.json`,
 which the encode reads. The gather never encodes: a new character makes the font stale, and the
 gather warns, naming the font, the characters, the scenes and `yarn assets --only <id>`. Until
 then the text draws the fallback glyph, and `yarn build` fails on a stale font a shipped scene
@@ -617,7 +627,8 @@ writes. Text your code builds (a score, a player's name) isn't in the data: name
 in `chars` or a strings file.
 
 ::: note
-The collection reads scene JSON texts now; text decals add theirs when they arrive.
+A material's text decals are collected from its JSON as written: a material's save entries
+(`__saveData`) aren't applied to the collection yet.
 :::
 
 ## `yarn importFont`
@@ -766,6 +777,7 @@ doesn't. The handbook has the
 - The handbook: [Fonts for 3D text](repo:docs/techniques/text-fonts.md): the atlas types, the
   drawing, effects and atlas cost tables, charsets, choosing `size` and `pxRange`, licences and
   the checklist.
+- Text painted on meshes: the Decals page's [Text decals](hub:features/decals#text-decals).
 - The API reference: [`aekasha/text`](hub:documentation/aekasha/text).
 
 ::: claude-md

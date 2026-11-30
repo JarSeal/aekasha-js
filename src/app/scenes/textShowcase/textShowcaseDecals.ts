@@ -134,6 +134,8 @@ export const createDecalsStationAsync = async (x: number, world: ECSWorld) => {
     },
     { appId: 'textShowcaseDecalRock', debugData: { name: 'Text showcase: text decal rock' } }
   );
+  // #region text-decal-curved (shown in the Hub: features/decals, "Text decals")
+  // A text decal from code: no plane under its box on the rock, so its glyphs are found per pixel
   await createDecalEntityAsync(
     {
       target: rockId,
@@ -147,6 +149,7 @@ export const createDecalsStationAsync = async (x: number, world: ECSWorld) => {
     },
     { appId: 'textShowcaseDecalRockText', world }
   );
+  // #endregion text-decal-curved
   return (step: number) => {
     const angle = TURNER.swing * Math.sin((2 * Math.PI * step) / TURNER.periodSteps);
     world.setTransform(turnerId, {

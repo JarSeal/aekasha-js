@@ -1,4 +1,4 @@
-Status: in progress | Phases 1-4 implemented
+Status: implemented (Phases 1-6)
 Category: Decals, Text
 Epic: p390_text-rendering-and-text-decals.md
 Blocks: p398_decal-editing-and-bake.md
@@ -566,14 +566,67 @@ As built:
   `material-decals` region now shows STAFF ONLY; the serial crate material is JSON) and
   `docs/techniques/decals.md`.
 
-### Phase 5: The Hub and the docs
+### Phase 5: The Hub and the docs — done
 
 The Decals page's Text decals section with the showcase's regions; `features/text/CLAUDE.md` and
 `features/decals/CLAUDE.md` (their Text decals sections, `aek:covers`); `docs/techniques/decals.md`.
 
-### Phase 6: Versions and done
+Steps: 1. the nested and root `CLAUDE.md` files; 2. the Hub (the Decals and Text pages, a region
+in the showcase); 3. the handbook, `text-fonts.md`, the techniques index and `readme.md`; 4. the
+plan.
+
+As built (2026-11-30; Phases 1-4's "Left for Phase 5" lists all done):
+
+- **Step 1:** `features/decals/CLAUDE.md`: a `## Text decals` section (the source and its
+  defaults, what loads when, the pools and their refusals, the row texel by texel, the flat path,
+  the glyph grid and its store, the material, the effects and the em constants, text decals in a
+  material and their load, the gather and p398's follow-ups, Phase 2's figures and `i145`, the
+  tests and the check); Decal surfaces and sources gained a kind's optional parts (`isLoaded`,
+  `loadAsync`, `getPool`, `shapePatch` and its miss's trap), a pool's `attributes`,
+  `DecalPatchTarget.index` and the lazy kinds (`sourceLoaders`); The material decal layer the
+  `TEXT` source's union, the owner scope, `rect` an `ATLAS` decal's only, the paints' composite
+  and `glow`, the texture closure skipping `TEXT`. `features/text/CLAUDE.md`: a pointer in its
+  header, the `MtsdfNode` line (imported by `features/decals/`, its chunk split,
+  `sampleMtsdfFields`' `level`), the showcase's Decals station with the text decals, their views
+  and the sky box trap. The root `.claude/CLAUDE.md`: the map's decals line, Bootstrap flow's
+  `decals()`. D4's `features/text/decals/` reads `features/decals/` in every one.
+- **Step 2 (a test scene file changed, comments only):** `textShowcaseDecals.ts`' new region
+  `text-decal-curved` round the rock's `createDecalEntityAsync` (KM 116), the curved path's code
+  on the Hub; the JSON's decals and the serial crate material are hand-written blocks (a `.json`
+  has no regions), STAFF ONLY the existing `material-decals` region. The Decals page: `aek:covers`
+  `Text decals`, the tags and description, the intro and the scene caption (the views), a
+  `## Text decals` section after Material decals (placed, flat and curved, effects, a pool, in a
+  material, the cost: Phase 2's table, `hub:issues/text-decals-webgl2-gpu-cost`, the three
+  chunks' sizes through `{{sbp:app.chunk:…}}`), and Installing it, Surfaces and sources, What
+  decals cost, Debugging (the five variants), Key APIs and Read more. The Text page: its
+  collection paragraph names the decals, its stale note replaced by the real limit (a material's
+  save entries aren't applied to the collection), a `## Text on meshes` pointer, Read more, two
+  tags. `yarn hub:build`: no warnings.
+- **Step 3:** `docs/techniques/decals.md`: text decals in the intro, What it is (a paragraph and
+  a diagram), Performance (Phase 2's table, `i145`), Maps, a `### Text decals` how-to under
+  Import into Ækasha, the `TEXT` source's and the effects' parameter tables and
+  `createTextDecalPool`'s options, Variations (a text decal against a text, a material one against
+  a placed one, signs), Pitfalls (a checklist item and eight pitfalls) and the example ids.
+  `text-fonts.md`'s collection line and note, the techniques index's row and list line,
+  `readme.md`'s Decals line. The four DANGER sources are a JSON array (four bare objects aren't
+  JSON, which Prettier skips). Prettier run on the handbook and the Decals page (both clean at
+  `HEAD`); the Text page's `guide.md` wasn't clean at `HEAD` and is left as it was.
+- **Not run:** the scene runner (the scene's change is a comment) and `yarn sbp` (no code
+  changed).
+
+### Phase 6: Versions and done — done
 
 On the `p396-decals` branch's bump. `CHANGELOG.md`; mark the plan done.
+
+As built (2026-11-30): no bump (the epic's `p396-decals` notes: the engine, toolkit and app minors
+come once, at p398's end, before the PR). `CHANGELOG.md`'s branch entry took p397: its heading
+(`p396 Phases 1-6, p397 Phases 1-6`), a paragraph in its intro, the text decals and a source
+kind's optional parts under Engine, the showcase's text decals under App, the gather, the bench's
+`decals` suite, the scene runner's views, `i145`, the docs and the budgets under Project. The
+plan moved to `_DONE_p397_text-decals.md`; p398's `Blocked by` dropped, and Phase 4's two
+follow-ups written into p398's Phase 2 (the material text decal's grid rewrite, the collection
+without save entries). The epic's `p396-decals` notes say p397 is done and what its "Before the
+PR" takes from it (the new chunks and exports, the scene runner's new views).
 
 ## Verification
 

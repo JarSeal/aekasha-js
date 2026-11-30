@@ -15,7 +15,9 @@ its scene hooks and the material layer's registration. The rest loads when it's 
 ({{sbp:app.chunk:assets/DecalSpawn.js}}), the mesh projection (three's `DecalGeometry`,
 {{sbp:app.chunk:assets/DecalGeometry.js}}), placed decals
 ({{sbp:app.chunk:assets/DecalEntities.js}}, and {{sbp:app.chunk:assets/DecalSceneSpawn.js}} for a
-scene's) and the material decals' graph ({{sbp:app.chunk:assets/MaterialDecalLayer.js}}).
+scene's) and the material decals' graph ({{sbp:app.chunk:assets/MaterialDecalLayer.js}}). Text
+decals need [`text()`](api:text) listed before `decals()`; their code loads with the first one
+(see [Text decals](#text-decals)).
 
 ## Three kinds
 
@@ -191,6 +193,234 @@ created: it loads the decals' code and their atlas slots. The showcase's unlit s
 The layer is the kernel's [`registerMaterialLayer`](api:registerMaterialLayer), which a feature
 calls from its install for a material JSON key of its own.
 
+## Text decals
+
+A `TEXT` source paints a font's text onto a surface: FRAGILE on a crate, a bay number on a wall,
+a serial number stamped on every crate of a material. Its glyphs come from the font's distance
+field atlas (a [font asset](hub:features/text#fonts)), so it stays sharp at any distance, and its
+effects come from the field too: an outline, worn paint, a raised paint edge, stencil gaps and a
+glow, with no normal map. A text decal can be placed, stamped from a pool or part of a material,
+like an atlas cell.
+
+It needs [`text()`](api:text) listed **before** `decals()`, as the template lists it (a feature
+sees only the features installed before it). Its code loads with the first text decal:
+{{sbp:app.chunk:assets/TextDecals.js}} for projected ones,
+{{sbp:app.chunk:assets/MaterialTextDecals.js}} for a material's, and the code both share,
+{{sbp:app.chunk:assets/TextDecalResolve.js}}.
+
+### Placed text decals
+
+In a scene JSON, the showcase's FRAGILE on its crate:
+
+```json
+"decals": [
+  {
+    "id": "textShowcaseDecalCrateFragile",
+    "target": "textShowcaseDecalCrate",
+    "position": { "x": 0, "y": 0.36, "z": 0.5 },
+    "normal": { "x": 0, "y": 0, "z": 1 },
+    "source": {
+      "kind": "TEXT",
+      "text": "FRAGILE",
+      "font": "plexSansDisplay",
+      "color": { "r": 192, "g": 32, "b": 32 },
+      "outline": { "width": 0.06, "color": "#1d2228" },
+      "blend": "CUTOUT"
+    },
+    "size": [0.84, 0.18]
+  }
+]
+```
+
+- **No `material`:** a text decal is drawn by its scene's pool for its font and `blend` (`BLEND`,
+  the default, or `CUTOUT`), made on first use; the JSON refuses a `material` for it. The gather
+  adds the font to the scene's `fonts`, and a font with `collectFromScenes` collects the decal's
+  characters ([Collecting the characters](hub:features/text#collecting-the-characters-scenes-write)).
+- **Its size:** the text fits the decal's box (`fit: 'CONTAIN'`, the default; `WIDTH` fits its
+  width; `NONE` draws it at `fontSize`), each line placed across it by `align` and the lines
+  centred up and down. Without `size` the box is the text's own at `fontSize` (metres per em,
+  0.1), and a `size` number is a width with the text's aspect. `lineHeight` and `letterSpacing`
+  are em, as a text's.
+- **Its colours:** `color` is the paint's, `outline` (`width` em, 0.05; `color` black) an edge
+  around the glyphs, at most the font's reach (0.075 em for the toolkit's fonts at `pxRange` 8,
+  0.15 for `plexSansDisplay`; past it it's clamped, warned once). The decal's own `color` tints
+  both, as it tints an atlas cell.
+- From code, the same source in [`createDecalEntityAsync`](api:createDecalEntityAsync)'s props,
+  without `material` or `pool`. The font must be loaded: list it in the scene's `fonts` (or call
+  [`loadFontAsync`](api:loadFontAsync)); a missing glyph draws the font's fallback, warned.
+
+### Flat and curved surfaces
+
+- **On a flat surface** (one plane under the decal's whole box: the crate's face, a wall) the
+  decal is a quad per glyph, cheap and exact.
+- **On a curved one** (the barrel's UN 1203, a rock) the decal is the surface's patch, as an
+  atlas cell's, and the shader finds the glyphs under each pixel through a **glyph grid** over the
+  decal's box, written when the decal is placed: a cell lists the few glyphs overlapping it, so a
+  pixel samples one or two. The grid is in the box's own 0..1, so a rebuild on a moving target
+  writes the same values and uploads nothing. A cell holds at most 4 glyphs; past that the grid
+  refines, then drops the extra (warned: a smaller font size or a wider box helps).
+
+The showcase's text on a generated rock, from code:
+
+<<< src/app/scenes/textShowcase/textShowcaseDecals.ts#text-decal-curved
+
+### Effects
+
+Each effect is a field of the source, `null` or left out for none. The showcase's effects panel
+shows each alone, DANGER five times; the four sources with an effect:
+
+```json
+[
+  {
+    "kind": "TEXT",
+    "text": "DANGER",
+    "font": "plexSansDisplay",
+    "color": "#e2b93b",
+    "wear": { "amount": 0.55, "scale": 6, "edge": 0.6, "seed": 3 }
+  },
+  {
+    "kind": "TEXT",
+    "text": "DANGER",
+    "font": "plexSansDisplay",
+    "color": "#e2b93b",
+    "paint": { "thickness": 0.8, "roughness": 0.3, "metalness": 0.1 }
+  },
+  {
+    "kind": "TEXT",
+    "text": "DANGER",
+    "font": "plexSansDisplay",
+    "color": "#e2b93b",
+    "stencil": { "width": 0.08, "spacing": 0.6, "offset": 0.3 }
+  },
+  {
+    "kind": "TEXT",
+    "text": "DANGER",
+    "font": "plexSansDisplay",
+    "color": "#e2b93b",
+    "emissive": { "intensity": 2.5 }
+  }
+]
+```
+
+- **`wear`** eats the paint with a seeded noise, from the glyphs' edges in: `amount` 0..1 (0.4;
+  from about 0.6 its peaks take a bold stroke through), `scale` the noise's cells per em (6),
+  `edge` how much it keeps to the edges (0.6; 0 wears the strokes evenly), `seed` an integer (0:
+  two decals of one text wear alike unless seeded apart).
+- **`paint`:** `roughness` (0.6) and `metalness` (0) always; `thickness` raises the paint's edge,
+  the slope of a bevel 0.04 em wide (0 flat, 1 at 45°), lit by a normal computed per pixel from
+  the field.
+- **`stencil`** cuts unpainted bars across the text: `width` (0.08 em), `spacing` (0.6 em, more
+  than the width), `offset` (the first bar's centre from the box's left edge, em). With an
+  outline, each cut piece is outlined.
+- **`emissive`** makes the fill glow: `intensity` (1; past 1 for bloom), `color` (the fill's). The
+  outline doesn't glow.
+- **Wear and stencil change the glyphs' shape,** so the outline and the bevel follow a worn or
+  cut edge as they follow a glyph's.
+- **An effect is part of the pool's shader.** A placed decal's scene pool is by its font, blend
+  and effects (`textDecals:plexSansDisplay:BLEND:wear`), so each set of effects is a pool and a
+  render object of its own, and an effect off costs nothing. `updateDecalEntity` can change a
+  placed decal's effect values or drop an effect (its pool draws it at zero), but adding one
+  throws: the pool is chosen when the decal is placed, so place it again.
+
+Projected text decals aren't wet with the surface conditions, unlike the toolkit's decal
+materials.
+
+### A pool of text decals
+
+For text stamped during play (a crate's number as it arrives, a score on a wall),
+[`createTextDecalPool`](api:createTextDecalPool) makes a pool whose material draws one font, for
+[`spawnDecal`](api:DecalSpawn.spawnDecal):
+
+```ts
+import { createTextDecalPool, spawnDecalAsync } from 'aekasha/decals';
+
+// The scene lists the font in its `fonts`; the pool is made after its load
+const stamps = createTextDecalPool({ id: 'crateStamps', font: 'plexSans', blend: 'CUTOUT' });
+await spawnDecalAsync(stamps, {
+  target: crateId,
+  position: { x: 0, y: 0.5, z: 0.5 },
+  normal: { x: 0, y: 0, z: 1 },
+  rotation: 0,
+  source: { kind: 'TEXT', text: 'No. 042', font: 'plexSans', color: '#202020' },
+  size: 0.4,
+});
+```
+
+Its options are `createDecalPool`'s but `material`, `atlas` and `attributes`, plus `font`,
+`blend` and `effects` (the effects its shader is built with). A source of another font or blend,
+or using an effect the pool lacks, throws naming both.
+
+### Text in a material
+
+A material decal's `source` can be a text too, laid out in its UV rect: the showcase's crates
+stamped with a worn lot number and a raised, stencilled line, every crate of the material alike:
+
+```json
+{
+  "id": "textShowcaseDecalSerial",
+  "type": "STANDARD",
+  "params": { "color": "#7d5c3a", "roughness": 0.85, "metalness": 0 },
+  "decals": [
+    {
+      "source": {
+        "kind": "TEXT",
+        "text": "LOT 4471-B",
+        "font": "plexMono",
+        "color": "#2a2420",
+        "wear": { "amount": 0.45, "scale": 8, "seed": 5 }
+      },
+      "uv": { "center": [0.5, 0.66], "size": [0.8, 0.18] }
+    },
+    {
+      "source": {
+        "kind": "TEXT",
+        "text": "THIS SIDE UP",
+        "font": "plexSansDisplay",
+        "color": "#b8231c",
+        "stencil": { "width": 0.07, "spacing": 0.55, "offset": 0.3 },
+        "paint": { "thickness": 0.6, "roughness": 0.45 }
+      },
+      "uv": { "center": [0.5, 0.3], "size": [0.84, 0.17] }
+    }
+  ]
+}
+```
+
+The showcase's sign from code (in [Material decals](#material-decals) above) has STAFF ONLY over
+its atlas decals.
+
+- **The source** is a placed text decal's without `blend` (it's mixed into the material's own
+  colour); `fontSize` is in UV units per em (only `fit: 'NONE'` reads it). The decal's own
+  `roughness` and `emissive` are refused for a text (its `paint.roughness` and `emissive` set
+  them); `color` tints it, `opacity` scales it and `normalStrength` its bevel.
+- **The box is the UV rect,** the UVs taken as evenly scaled: on stretched UVs the text stretches.
+- **The fonts load with the material** (a scene's material, or `ensureMaterialDependencies` from
+  code), and the gather adds them to the scene's `fonts`. Without `text()`, or with a font that
+  didn't load, values out of range or no glyph in its rect, that decal is left out, warned, and
+  the material builds without it.
+- **Moving it rebuilds nothing:** its glyphs are always found through a glyph grid in its rect's
+  0..1, and its values are uniforms (`decal<i>_row<k>`).
+
+### What text decals cost
+
+- **A projected text decal** costs its glyphs' atlas samples where it lies: one on a flat
+  surface, a few texel reads and one or two samples more on a curved one (the grid). Measured
+  with 64 text decals on a wall (GPU time over the wall alone; 1600 × 900, AMD RDNA 3, Windows
+  Chrome):
+
+  | 64 text decals                | WebGPU   | WebGL2   |
+  | ----------------------------- | -------- | -------- |
+  | Flat wall (a quad per glyph)  | +0.14 ms | +2.58 ms |
+  | Rippled wall (the glyph grid) | +0.21 ms | +2.63 ms |
+
+  The grid is about 0.07 ms more for 64 decals on WebGPU, the same within noise on WebGL2.
+  WebGL2's 2.6 ms on both paths is per decal (one adds 0.2 ms), an open issue:
+  [Text decals' WebGL2 GPU cost](hub:issues/text-decals-webgl2-gpu-cost).
+
+- **A material's text decal** costs a grid lookup and one or two atlas samples per pixel **inside
+  its rect only**, unlike an atlas decal's fetches on every pixel of the material.
+- **Each effect** is a few instructions of its pool's or material's shader, nothing when off.
+
 ## Surfaces and sources
 
 - **A surface** is how a projected decal's patch is made on what it's spawned onto. The engine's
@@ -200,7 +430,8 @@ calls from its install for a material JSON key of its own.
   the toolkit's [`registerTerrainDecalSurface()`](api:registerTerrainDecalSurface) makes a decal on
   a terrain block follow the block's own grid exactly. Register one from the code that spawns the
   first decal on it, or a feature's install, never at a module's load.
-- **A source** is what a decal shows: `ATLAS`, a cell of a `DECAL` atlas, is built in.
+- **A source** is what a decal shows: `ATLAS`, a cell of a `DECAL` atlas, is built in, and
+  `TEXT` ([Text decals](#text-decals)) when `text()` is installed.
   [`registerDecalSource`](api:registerDecalSource) adds a kind, whose type goes into
   [`DecalSourceMap`](api:DecalSourceMap) (`declare module 'aekasha/decals'`), so a spawn's
   `source` takes it. A kind resolves a source to its UV rect and default size
@@ -237,6 +468,8 @@ so tint it to the surface with its `color`: the showcase darkens its cracks to r
   pays 8 fetches more everywhere. Each atlas the decals use binds its slots once.
 - **A placed decal's rebuild:** a mesh projection's cost (every triangle of the target clipped),
   at most 8 a frame; a decal on a static target costs nothing after it's placed.
+- **A text decal:** its glyphs' samples where it lies, or inside its rect in a material; see
+  [What text decals cost](#what-text-decals-cost).
 
 The handbook's [Decals](repo:docs/techniques/decals.md#performance) has the measured figures.
 
@@ -250,8 +483,10 @@ JSON decals are placed again by every load of it. A material's decals are the ma
 
 The feature has no debug tab of its own. Its decals are mesh entities in a merge group, so the
 debugger's Merging tab shows each pool as a batched group (its members, and drawn unmerged for an
-A/B). The showcase's Decals station is the feature's check, with the scene runner's `decals` and
-`materialDecals` variants.
+A/B); a text decal pool's material is named `textDecal:<font>:<blend>:<effects>`. The
+showcase's Decals station is the feature's check, with the scene runner's `decals`,
+`materialDecals`, `textDecals`, `curvedTextDecals`, `textDecalEffects`, `textDecalEffectsNight`
+and `materialTextDecals` variants.
 
 ## Key APIs
 
@@ -273,6 +508,15 @@ A/B). The showcase's Decals station is the feature's check, with the scene runne
   [`MaterialDecalDef`](api:MaterialDecalDef)s; the kernel's
   [`registerMaterialLayer`](api:registerMaterialLayer) and
   [`ensureMaterialDependencies`](api:ensureMaterialDependencies).
+- Text decals: [`TextDecalSource`](api:TextDecalSource) with
+  [`TextDecalOutline`](api:TextDecalOutline), [`TextDecalWear`](api:TextDecalWear),
+  [`TextDecalPaint`](api:TextDecalPaint), [`TextDecalStencil`](api:TextDecalStencil) and
+  [`TextDecalEmissive`](api:TextDecalEmissive); [`TextDecalFit`](api:TextDecalFit),
+  [`TextDecalBlend`](api:TextDecalBlend) and [`TextDecalEffect`](api:TextDecalEffect) with their
+  lists [`TEXT_DECAL_FITS`](api:TEXT_DECAL_FITS), [`TEXT_DECAL_BLENDS`](api:TEXT_DECAL_BLENDS) and
+  [`TEXT_DECAL_EFFECTS`](api:TEXT_DECAL_EFFECTS); [`createTextDecalPool`](api:createTextDecalPool)
+  with [`CreateTextDecalPoolOpts`](api:CreateTextDecalPoolOpts); a material's
+  [`MaterialTextDecalSource`](api:MaterialTextDecalSource).
 - Sources: [`DecalSource`](api:DecalSource), [`AtlasDecalSource`](api:AtlasDecalSource),
   [`registerDecalSource`](api:registerDecalSource) with [`DecalSourceKind`](api:DecalSourceKind),
   [`DecalSourceMap`](api:DecalSourceMap) and [`DecalSourceLook`](api:DecalSourceLook);
@@ -293,7 +537,7 @@ A/B). The showcase's Decals station is the feature's check, with the scene runne
 ## Read more
 
 - The handbook: [Decals](repo:docs/techniques/decals.md): which kind to use, the atlases' maps and
-  your own cells, every parameter, the variations and the checklist; decals on terrain blocks:
+  your own cells, text decals, every parameter, the variations and the checklist; decals on terrain blocks:
   [Terrain decals](repo:docs/techniques/terrain-decals.md).
 - The API reference: [`aekasha/decals`](hub:documentation/aekasha/decals).
 

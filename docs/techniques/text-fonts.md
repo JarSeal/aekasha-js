@@ -179,13 +179,13 @@ Typographic quotes, dashes, `…` and `€` aren't in `LATIN_1`: add `PUNCTUATIO
 
 ### Collecting the characters scenes write
 
-With `"collectFromScenes": true`, the gather adds every character a scene's text writes with the font (texts in a scene JSON, text decals; their save entries and debug scenes included) into `src/generated/fontCharsets.json`, which the encoder reads. The gather never encodes:
+With `"collectFromScenes": true`, the gather adds every character a scene's text writes with the font (texts in a scene JSON, its text decals and its materials' text decals; the scene's save entries and debug scenes included) into `src/generated/fontCharsets.json`, which the encoder reads. The gather never encodes:
 
 - A scene that writes a new character makes the font **stale**. The gather warns, naming the font, up to 20 characters, the scenes writing them and the command: `yarn assets --only <id>`. Until then, `yarn dev` draws the fallback glyph for it.
 - **`yarn build` fails** on a stale font that a shipped scene writes (a debug scene's only warns).
 - It finds only what's in the data: text your code builds (a score, a player's name) isn't collected. Name those characters in `chars` or a strings file.
 
-> **Note:** the collection reads a scene JSON's `texts` (and their save entries); text decals add theirs when they arrive.
+> **Note:** a material's text decals are read from its material JSON as written: its save entries (`__saveData`) aren't applied to the collection yet.
 
 ## Import into Ækasha
 
