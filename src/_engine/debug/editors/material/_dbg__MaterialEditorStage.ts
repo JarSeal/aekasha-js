@@ -11,6 +11,10 @@ import type {
   MaterialEditorSettingKey,
   MaterialEditorSettings,
 } from './_dbg__MaterialEditorSettings';
+import {
+  createPreviewShapeGeometry,
+  type MaterialEditorPreviewShape,
+} from './_dbg__MaterialEditorShapes';
 
 export const MATERIAL_EDITOR_VIEW_ID = 'materialEditor';
 
@@ -70,6 +74,8 @@ type Stage = {
   defaultMaterials: Map<PreviewObject, THREE.Material>;
   /** A flat magenta, on the ball when a material fails to load. */
   errorMaterial: THREE.Material;
+  /** The mesh preview's geometry per shape, made on its first use and kept with the stage. */
+  shapes: Partial<Record<MaterialEditorPreviewShape, THREE.BufferGeometry>>;
 };
 
 let stage: Stage | null = null;
@@ -99,8 +105,10 @@ const createStage = (): Stage => {
   previewRoot.name = 'materialEditorPreview';
   scene.add(previewRoot);
 
+  // The settings' shape replaces the geometry (applyStageSettings)
+  const ballGeometry = createPreviewShapeGeometry('BALL');
   const ball = new THREE.Mesh(
-    new THREE.SphereGeometry(1, 128, 64),
+    ballGeometry,
     new THREE.MeshStandardNodeMaterial({ color: 0x808080 })
   );
   ball.name = 'materialEditorBall';
@@ -138,6 +146,7 @@ const createStage = (): Stage => {
     objects,
     defaultMaterials,
     errorMaterial,
+    shapes: { BALL: ballGeometry },
   };
 };
 
@@ -183,7 +192,12 @@ const applyStageSettings = () => {
   lights.key.intensity = stageSettings.keyLightIntensity;
   lights.fill.intensity = stageSettings.fillLightIntensity;
   lights.hemi.intensity = stageSettings.hemiLightIntensity;
+  const shape = stageSettings.previewShape;
+  stage.objects.MESH.geometry = stage.shapes[shape] ??= createPreviewShapeGeometry(shape);
 };
+
+/** The mesh preview (the ball, or the settings' other shape): what a pick on the stage hits. */
+export const getPreviewMesh = () => (stage?.objects.MESH as THREE.Mesh | undefined) ?? null;
 
 export const getViewCamera = () => {
   viewCam ??= createViewCamera({

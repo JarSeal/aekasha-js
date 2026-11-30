@@ -8,6 +8,7 @@
  * "Reset camera to default" resets it with the rest of the pose.
  */
 import type { DebuggerPaneItem } from '../../DebuggerGUI';
+import type { MaterialEditorPreviewShape } from './_dbg__MaterialEditorShapes';
 
 export type MaterialEditorEnvironment = 'STUDIO' | 'NONE';
 
@@ -23,6 +24,9 @@ export type MaterialEditorSettings = {
   autoRotate: boolean;
   /** Degrees per second (in the view's `update`, so the view's pause stops it). */
   autoRotateSpeed: number;
+  // p398 D1
+  /** The mesh preview's shape (decals are placed in its UVs; each shape has a `uv1` too). */
+  previewShape: MaterialEditorPreviewShape;
 };
 
 export type MaterialEditorSettingKey = keyof MaterialEditorSettings;
@@ -38,6 +42,7 @@ export const DEFAULT_MATERIAL_EDITOR_SETTINGS: Readonly<MaterialEditorSettings> 
   hemiLightIntensity: 0.7,
   autoRotate: false,
   autoRotateSpeed: 30,
+  previewShape: 'BALL',
 };
 
 type SettingDef = {
@@ -98,6 +103,13 @@ const SETTINGS: SettingDef[] = [
     min: 0,
     max: 5,
     step: 0.01,
+  },
+  {
+    key: 'previewShape',
+    folder: 'Preview',
+    label: 'Shape',
+    kind: 'OPTIONS',
+    options: { Ball: 'BALL', 'Rounded box': 'ROUNDED_BOX', Plane: 'PLANE', Cylinder: 'CYLINDER' },
   },
   { key: 'autoRotate', folder: 'Preview', label: 'Auto-rotate', kind: 'BOOLEAN' },
   {
