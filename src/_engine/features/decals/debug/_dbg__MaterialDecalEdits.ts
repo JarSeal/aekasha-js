@@ -7,7 +7,9 @@ import { getAtlasCell } from '../../../kernel/assets/TextureAtlas';
 import { toThreeColor } from '../../../kernel/render/ThreeMath';
 import { getAppData } from '../../../kernel/scene/AppData';
 import type { ColorJSON } from '../../../schemas/_HelperSchemas';
+import type { MaterialDecal } from '../DecalTypes';
 import { DECAL_ATLAS_SLOTS } from '../MaterialDecalRefs';
+import { prepareMaterialTextDecalUpdate } from '../MaterialTextDecalUpdates';
 
 /** The material layer's key the tab edits. */
 export const MATERIAL_DECALS_LAYER_KEY = 'decals';
@@ -153,15 +155,14 @@ export const setDecalField = (
 
 const isSameJson = (a: unknown, b: unknown) => JSON.stringify(a) === JSON.stringify(b);
 
-/** Whether a decal's change is uniforms only: the same source kind, atlas (a cell of it may
- * differ) or text, the same UV set, and its roughness and emissive kept on or off (their uniforms
+/** Whether a decal's change is uniforms only (a text decal's source aside: its grid and row are
+ * written again, `prepareMaterialTextDecalUpdate`): the same source kind and atlas (a cell of it
+ * may differ), the same UV set, and its roughness and emissive kept on or off (their uniforms
  * exist only when set). */
 const isUniformChange = (a: MaterialDecalJSON, b: MaterialDecalJSON) => {
   if (a.source.kind !== b.source.kind) return false;
   if (a.source.kind === 'ATLAS' && b.source.kind === 'ATLAS') {
     if (a.source.atlas !== b.source.atlas) return false;
-  } else if (!isSameJson(a.source, b.source)) {
-    return false;
   }
   if ((a.uv.set ?? 0) !== (b.uv.set ?? 0)) return false;
   return (
@@ -174,9 +175,11 @@ type Uniforms = Record<string, { value: unknown } | undefined>;
 /**
  * Writes a decal list's change into a copy made with the previous list: true when each changed
  * decal's change is uniforms only (its placement, colour, opacity, normal strength, a roughness or
- * emissive value, another cell of its atlas) and its uniforms are there; false (nothing written)
- * when the copy must be made again (a decal added, removed or moved, another source or atlas, UV
- * set, a roughness or emissive turned on or off, or a decal the build left out).
+ * emissive value, another cell of its atlas; a text decal's text, layout, colours, effect values
+ * and size, its grid and row written again) and its uniforms are there; false (nothing written)
+ * when the copy must be made again (a decal added, removed or moved, another source kind, atlas,
+ * font or UV set, a roughness, an emissive or a text effect turned on or off, values that don't
+ * check, or a decal the build left out).
  */
 export const updateMaterialDecalUniforms = (
   copy: THREE.Material,
@@ -202,6 +205,15 @@ export const updateMaterialDecalUniforms = (
     const normalStrength = get<number>('normalStrength');
     // A decal the build left out has none
     if (!center || !size || !rotation || !color || !opacity || !normalStrength) return false;
+    // A text decal's grid and row: its text is laid out in its rect, so a new size needs them too
+    if (
+      b.source.kind === 'TEXT' &&
+      (!isSameJson(a.source, b.source) || !isSameJson(a.uv.size, b.uv.size))
+    ) {
+      const update = prepareMaterialTextDecalUpdate(copy, i, b as unknown as MaterialDecal);
+      if (!update) return false;
+      writes.push(update);
+    }
     if (a.source.kind === 'ATLAS' && b.source.kind === 'ATLAS' && a.source.cell !== b.source.cell) {
       const rect = get<THREE.Vector4>('rect');
       const cell = getAtlasCell(b.source.atlas, b.source.cell);

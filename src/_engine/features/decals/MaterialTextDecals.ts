@@ -46,6 +46,7 @@ import {
   type TextDecalEffectContext,
 } from './TextDecalEffects';
 import { getTextDecalScale } from './TextDecalLayout';
+import { setMaterialTextDecalUpdate } from './MaterialTextDecalUpdates';
 import { buildTextDecalGridDistances, composeTextDecalPaint } from './TextDecalMaterial';
 import {
   checkTextDecalSource,
@@ -154,10 +155,95 @@ export type MaterialTextDecals = {
   ): MaterialDecalLayerPaint | null;
 };
 
+/** A decal's text laid out in its rect: its paint's values, its grid and its row's layout */
+type LaidOutTextDecal = {
+  values: ReturnType<typeof resolveTextDecalPaint>;
+  grid: TextDecalGridBuffer;
+  layout: ReturnType<typeof getTextDecalRowLayout>;
+  /** The box in em (its rect over the text's scale): the row's */
+  boxWidth: number;
+  boxHeight: number;
+};
+
+/**
+ * Lays a decal's text out in its rect (in UV units, the text at its fit's UV units an em) and
+ * builds its grid into `grid`.
+ * @returns the layout, or why the decal is left out (a check's message, or no glyph in its rect)
+ */
+const layOutTextDecal = (
+  font: FontData,
+  decal: MaterialTextDecal,
+  at: string,
+  grid: TextDecalGridBuffer
+): LaidOutTextDecal | string => {
+  const { source } = decal;
+  let values;
+  let glyphs;
+  let box;
+  try {
+    box = checkTextDecalSource(source, at, 'UV units');
+    values = resolveTextDecalPaint(font, source, at);
+    glyphs = layoutTextDecalGlyphs(font, source, box.align);
+  } catch (error) {
+    return (error as Error).message;
+  }
+  const [width, height] = decal.uv.size;
+  const scale = getTextDecalScale(glyphs, box.fit, width, height, box.fontSize);
+  buildTextDecalGrid(glyphs, { width, height, scale, align: box.align }, grid);
+  if (!grid.glyphCount) return `${at}: its text "${source.text}" has no glyph in its rect.`;
+  return {
+    values,
+    grid,
+    layout: getTextDecalRowLayout(values.effects),
+    boxWidth: width / scale,
+    boxHeight: height / scale,
+  };
+};
+
+/**
+ * Writes a laid out decal's grid into its span of the store (its own while it fits) and packs its
+ * row into `rowFloats`.
+ * @returns false when its grid doesn't fit the store (its old span kept)
+ */
+const writeTextDecal = (
+  store: TextDecalGridStore,
+  index: number,
+  laid: LaidOutTextDecal,
+  at: string
+) => {
+  const { grid } = laid;
+  const start = store.allocate(index, grid.texels);
+  if (start < 0) return false;
+  if (grid.dropped && IS_DEBUG_ENV) {
+    lwarn(
+      `${at}: ${grid.dropped} of its glyphs' cell entries are left out (glyphs overlapping more than ${TEXT_DECAL_CELL_GLYPHS} deep: less negative letterSpacing or lineHeight).`
+    );
+  }
+  if (store.write(start, grid.floats, grid.texels)) store.flush();
+  rowValues.fill = laid.values.fill;
+  rowValues.outline = laid.values.outline;
+  rowValues.outlineWidth = laid.values.outlineWidth;
+  rowValues.grid = grid;
+  rowValues.gridStart = start;
+  rowValues.effects = laid.values.effectValues;
+  rowValues.boxWidth = laid.boxWidth;
+  rowValues.boxHeight = laid.boxHeight;
+  packTextDecalRow(laid.layout, rowValues, rowFloats);
+  return true;
+};
+
+/** A built decal: what an update must keep (its font and effects: the graph's) and its row */
+type BuiltTextDecal = {
+  font: string;
+  effects: number;
+  row: THREE.UniformNode<'vec4', THREE.Vector4>[];
+};
+
 /**
  * A material's text decals' builder: its grid store (made with its first text decal, disposed
  * with the material) and its fonts' atlas nodes, kept in `uniforms`. A decal whose font isn't
  * loaded, whose values don't check, or whose text has no glyph in its rect is left out, warned.
+ * Registers the material's in-place update (`MaterialTextDecalUpdates.ts`, the material editor's).
  * @internal
  * @param where the material, for the warnings
  */
@@ -173,6 +259,27 @@ export const createMaterialTextDecals = (
     material.addEventListener('dispose', () => store.dispose());
     return (grid = store);
   };
+  const built = new Map<number, BuiltTextDecal>();
+
+  // The same font and effects (the graph is built for them): a new layout, grid and row
+  setMaterialTextDecalUpdate(material, (index, decal) => {
+    const before = built.get(index);
+    const font = getFont(before?.font ?? '');
+    if (!before || !font || !grid || !isMaterialTextDecal(decal)) return null;
+    if (decal.source.font !== before.font) return null;
+    const at = `${where}'s decal ${index}`;
+    // Its own buffer: a list's changes are all prepared before any is written
+    const laid = layOutTextDecal(font, decal, at, new TextDecalGridBuffer());
+    if (typeof laid === 'string' || laid.values.effects !== before.effects) return null;
+    const store = grid;
+    return () => {
+      if (!writeTextDecal(store, index, laid, at)) {
+        lwarn(`${at}: its new glyph grid doesn't fit the material's store: it keeps its text.`);
+        return;
+      }
+      before.row.forEach((node, k) => node.value.fromArray(rowFloats, k * 4));
+    };
+  });
 
   const build: MaterialTextDecals['build'] = (decal, index, place) => {
     const { source } = decal;
@@ -182,62 +289,26 @@ export const createMaterialTextDecals = (
       lwarn(`${at}: its font "${source.font}" isn't loaded: the decal is left out.`);
       return null;
     }
-    let values;
-    let glyphs;
-    let box;
-    try {
-      box = checkTextDecalSource(source, at, 'UV units');
-      values = resolveTextDecalPaint(font, source, at);
-      glyphs = layoutTextDecalGlyphs(font, source, box.align);
-    } catch (error) {
-      lwarn(`${(error as Error).message} The decal is left out.`);
-      return null;
-    }
-    // The box in UV units, its text at `scale` UV units an em
-    const [width, height] = decal.uv.size;
-    const scale = getTextDecalScale(glyphs, box.fit, width, height, box.fontSize);
-    const built = buildTextDecalGrid(
-      glyphs,
-      { width, height, scale, align: box.align },
-      gridBuffer
-    );
-    if (!built.glyphCount) {
-      lwarn(`${at}: its text "${source.text}" has no glyph in its rect: the decal is left out.`);
+    const laid = layOutTextDecal(font, decal, at, gridBuffer);
+    if (typeof laid === 'string') {
+      lwarn(`${laid} The decal is left out.`);
       return null;
     }
     const store = getGrid();
-    const start = store.allocate(index, built.texels);
-    if (start < 0) {
+    if (!writeTextDecal(store, index, laid, at)) {
       lwarn(`${at}: its glyph grid doesn't fit the material's store: the decal is left out.`);
       return null;
     }
-    if (built.dropped && IS_DEBUG_ENV) {
-      lwarn(
-        `${at}: ${built.dropped} of its glyphs' cell entries are left out (glyphs overlapping more than ${TEXT_DECAL_CELL_GLYPHS} deep: less negative letterSpacing or lineHeight).`
-      );
-    }
-    if (store.write(start, built.floats, built.texels)) store.flush();
+    const { layout } = laid;
 
     // The row's texels as uniforms, in its effects' layout
-    const layout = getTextDecalRowLayout(values.effects);
-    rowValues.fill = values.fill;
-    rowValues.outline = values.outline;
-    rowValues.outlineWidth = values.outlineWidth;
-    rowValues.grid = built;
-    rowValues.gridStart = start;
-    rowValues.effects = values.effectValues;
-    rowValues.boxWidth = width / scale;
-    rowValues.boxHeight = height / scale;
-    packTextDecalRow(layout, rowValues, rowFloats);
     const row: THREE.UniformNode<'vec4', THREE.Vector4>[] = [];
     for (let k = 0; k < layout.texels; k++) {
-      const o = k * 4;
-      const node = uniform(
-        new THREE.Vector4(rowFloats[o], rowFloats[o + 1], rowFloats[o + 2], rowFloats[o + 3])
-      );
+      const node = uniform(new THREE.Vector4().fromArray(rowFloats, k * 4));
       uniforms[`decal${index}_row${k}`] = node;
       row.push(node);
     }
+    built.set(index, { font: font.id, effects: laid.values.effects, row });
     const texel = (k: number) => row[k] as unknown as N<'vec4'>;
 
     // One atlas node per font: where a release looks for the textures a material holds

@@ -1,4 +1,4 @@
-import { beforeAll, describe, expect, it } from 'vitest';
+import { beforeAll, describe, expect, it, vi } from 'vitest';
 import * as THREE from 'three/webgpu';
 import { initEnvironment } from '../../../kernel/config/Config';
 import { createFeatureHost } from '../../../kernel/init/Features';
@@ -6,6 +6,8 @@ import { createMaterial, type MatProps } from '../../../kernel/assets/Material';
 import { ensureMaterialDependencies } from '../../../kernel/assets/MaterialDependencies';
 import { saveTexture } from '../../../kernel/assets/Texture';
 import type { TextureAtlasInfo } from '../../../kernel/assets/TextureAtlas';
+import type { FontData } from '../../text/Fonts';
+import { decalState } from '../DecalState';
 import { decals } from '../DecalsFeature';
 import {
   createAtlasDecal,
@@ -17,6 +19,48 @@ import {
 } from './_dbg__MaterialDecalEdits';
 
 // p398 D1: the Decals tab's list edits, and which of them a copy takes as uniform writes
+
+/** Two fonts of three glyphs (space, ?, A), loaded as a scene's: a text decal's */
+const fonts = vi.hoisted(() => new Map<string, unknown>());
+vi.mock(import('../../text/Fonts'), async (importOriginal) => ({
+  ...(await importOriginal()),
+  getFont: ((id: string) => fonts.get(id)) as never,
+  loadFontAsync: ((id: string) => Promise.resolve(fonts.get(id))) as never,
+}));
+
+const createTestFont = (id: string): FontData => {
+  const codePoints = [0x20, 0x3f, 0x41];
+  const planeRects = new Float32Array(12);
+  const atlasRects = new Float32Array(12);
+  for (let i = 1; i < 3; i++) {
+    planeRects.set([0, -0.2, 0.5, 1], i * 4);
+    atlasRects.set([i / 4, 0, 0.25, 0.25], i * 4);
+  }
+  return {
+    id,
+    type: 'MTSDF',
+    atlas: new THREE.DataTexture(new Uint8Array(16 * 16 * 4), 16, 16),
+    atlasWidth: 16,
+    atlasHeight: 16,
+    size: 48,
+    pxRange: 8,
+    metrics: {
+      ascender: 0.8,
+      descender: -0.2,
+      lineHeight: 1.2,
+      underlineY: -0.1,
+      underlineThickness: 0.05,
+    },
+    glyphCount: 3,
+    codePoints: new Uint32Array(codePoints),
+    advances: new Float32Array([0.25, 0.5, 0.5]),
+    planeRects,
+    atlasRects,
+    glyphIndices: new Map(codePoints.map((codePoint, i) => [codePoint, i])),
+    fallbackIndex: 1,
+    kerning: new Map(),
+  };
+};
 
 /** A `DECAL` atlas `signs` with two cells, each slot one texel (MaterialDecalLayer.test.ts') */
 const saveSlot = (slot: string) => {
@@ -67,6 +111,10 @@ beforeAll(() => {
   decals().install(ctx);
   saveSlot('albedoAlpha');
   saveSlot('normalRough');
+  // As decals() does when text() is installed before it
+  decalState.sourceLoaders.set('TEXT', () => Promise.resolve());
+  fonts.set('editSans', createTestFont('editSans'));
+  fonts.set('editMono', createTestFont('editMono'));
 });
 
 describe('the Decals tab’s list edits (p398 D1)', () => {
@@ -167,5 +215,45 @@ describe('updateMaterialDecalUniforms', () => {
     const copy = await createCopyAsync([stripe]);
     expect(updateMaterialDecalUniforms(copy, [stripe], [structuredClone(stripe)])).toBe(true);
     expect(updateMaterialDecalUniforms(copy, undefined, [])).toBe(true);
+  });
+});
+
+describe('updateMaterialDecalUniforms on a text decal (p398 Phase 2)', () => {
+  const lot: MaterialDecalJSON = {
+    source: { kind: 'TEXT', text: 'AA', font: 'editSans', wear: { amount: 0.4 } },
+    uv: { center: [0.5, 0.5], size: [0.6, 0.2] },
+  };
+  const withSource = (fields: Record<string, unknown>): MaterialDecalJSON[] => [
+    stripe,
+    { ...lot, source: { ...lot.source, ...fields } },
+  ];
+  const row = (material: THREE.Material, k: number) =>
+    uniform<THREE.Vector4>(material, 1, `row${k}`).value.toArray();
+
+  it('writes its text, colours and effect values, and its size, into its grid and row', async () => {
+    const copy = await createCopyAsync([stripe, lot]);
+    const next = withSource({ text: 'A A', color: '#ff0000', wear: { amount: 0.9 } });
+    expect(updateMaterialDecalUniforms(copy, [stripe, lot], next)).toBe(true);
+    expect(row(copy, 0).slice(0, 3)).toEqual([1, 0, 0]);
+    // A new size: the size uniform and the text laid out again in it
+    const before = row(copy, 4);
+    const resized = setDecalField(next, 1, 'size', [0.6, 0.4]);
+    expect(updateMaterialDecalUniforms(copy, next, resized)).toBe(true);
+    expect(uniform<THREE.Vector2>(copy, 1, 'size').value.toArray()).toEqual([0.6, 0.4]);
+    expect(row(copy, 4)).not.toEqual(before);
+  });
+
+  it.each([
+    ['another font', withSource({ font: 'editMono' })],
+    ['an effect turned on', withSource({ stencil: {} })],
+    ['an effect turned off', withSource({ wear: null })],
+    ['the source kind', [stripe, stripe]],
+  ])('needs a new copy for %s, and writes nothing', async (_case, next) => {
+    const copy = await createCopyAsync([stripe, lot]);
+    const before = row(copy, 0);
+    const moved = setDecalField(next, 0, 'center', [0.9, 0.9]);
+    expect(updateMaterialDecalUniforms(copy, [stripe, lot], moved)).toBe(false);
+    expect(row(copy, 0)).toEqual(before);
+    expect(uniform<THREE.Vector2>(copy, 0, 'center').value.toArray()).toEqual([0.5, 0.7]);
   });
 });

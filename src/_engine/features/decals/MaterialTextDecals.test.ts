@@ -11,6 +11,7 @@ import type { FontData } from '../text/Fonts';
 import { decalState } from './DecalState';
 import type { MaterialDecal, MaterialTextDecalSource } from './DecalTypes';
 import { decals } from './DecalsFeature';
+import { prepareMaterialTextDecalUpdate } from './MaterialTextDecalUpdates';
 import { TEXT_DECAL_GRID_WIDTH } from './TextDecalGrid';
 import { TEXT_DECAL_EFFECT_BITS, getTextDecalRowLayout } from './TextDecalRow';
 
@@ -377,5 +378,61 @@ describe('a material’s text decal', () => {
     // A small text is drawn: it's inside its rect
     expect(getUniform(mat, 'decal2_row0')).toBeDefined();
     expect(mat.colorNode).not.toBeNull();
+  });
+});
+
+// p398 Phase 2: the material editor's in-place change of a text decal
+describe('a material’s text decal changed in place', () => {
+  const row = (material: THREE.Material, index: number, k: number) =>
+    (getUniform(material, `decal${index}_row${k}`)?.value as THREE.Vector4).toArray() as number[];
+
+  test('writes its row and grid only when the prepared write runs', async () => {
+    installText();
+    const mat = await createLoadedMaterial({ decals: [stripe, text({ color: '#ff0000' })] });
+    const update = prepareMaterialTextDecalUpdate(mat, 1, text({ color: '#00ff00', text: 'BAB' }));
+    expect(update).toBeTypeOf('function');
+    expect(row(mat, 1, 0).slice(0, 3)).toEqual([1, 0, 0]);
+    const glyphsBefore = row(mat, 1, 2)[1];
+    update?.();
+    expect(row(mat, 1, 0).slice(0, 3)).toEqual([0, 1, 0]);
+    // Its grid's cells start past three glyphs now (2 texels each)
+    expect(row(mat, 1, 2)[1] - row(mat, 1, 2)[0]).toBe(6);
+    expect(glyphsBefore).toBe(4);
+    expect(warnings()).toEqual([]);
+  });
+
+  test('lays its text out again in a new size', async () => {
+    installText();
+    const decal = text({ wear: { amount: 0.5 } });
+    const mat = await createLoadedMaterial({ decals: [decal] });
+    const { box } = getTextDecalRowLayout(TEXT_DECAL_EFFECT_BITS.wear);
+    expect(row(mat, 0, box)[0]).toBeCloseTo(2);
+    // Half as high: CONTAIN fits the text's height, so the box is twice as many em across
+    prepareMaterialTextDecalUpdate(mat, 0, { ...decal, uv: { ...decal.uv, size: [0.8, 0.2] } })?.();
+    expect(row(mat, 0, box)[0]).toBeCloseTo(4);
+    expect(row(mat, 0, box)[1]).toBeCloseTo(1);
+  });
+
+  test.each([
+    ['another font', text({ font: 'testSerif' })],
+    ['an effect turned on', text({ stencil: {} })],
+    ['values that don’t check', text({ outline: { width: -1 } })],
+    ['a text without a glyph in its rect', text({ text: '' })],
+  ])('needs a new build for %s, and writes nothing', async (_case, next) => {
+    installText();
+    const mat = await createLoadedMaterial({ decals: [text()] });
+    const before = row(mat, 0, 0);
+    expect(prepareMaterialTextDecalUpdate(mat, 0, next)).toBeNull();
+    expect(row(mat, 0, 0)).toEqual(before);
+  });
+
+  test('none for a decal the build left out, an atlas decal or a material without text decals', async () => {
+    installText();
+    const mat = await createLoadedMaterial({ decals: [text({ text: '' }), stripe, text()] });
+    expect(prepareMaterialTextDecalUpdate(mat, 0, text())).toBeNull();
+    expect(prepareMaterialTextDecalUpdate(mat, 1, text())).toBeNull();
+    expect(prepareMaterialTextDecalUpdate(mat, 2, text({ text: 'A' }))).toBeTypeOf('function');
+    const atlasOnly = await createLoadedMaterial({ decals: [stripe] });
+    expect(prepareMaterialTextDecalUpdate(atlasOnly, 0, text())).toBeNull();
   });
 });
