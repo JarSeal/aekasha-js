@@ -1,9 +1,9 @@
 // p394 D1: the labels' leader lines, one shared `FAT` line from `lines()` (one draw for every
 // leader), refilled only when a leader's ends moved. A leader runs from the labelled point (its
 // target's world position, or a world label's point) to the label's origin (its anchor: the plate's
-// bottom edge by default). The lines module is `import()`ed with the first leader: an app with
-// `lines()` has it in its first download already, one without never downloads it (the leaders are
-// off, logged once). The per-frame work is the texts' system's frame hook (TextRegistry.ts), run
+// bottom edge by default). The line's module (LabelLeaderLine.ts) is `import()`ed with the first
+// leader: with `lines()` installed, lines/Lines.ts is in the first download already; without it
+// the leaders are off, logged once. The per-frame work is the texts' system's frame hook (TextRegistry.ts), run
 // after the followers' rows, so the ends are this frame's poses.
 import * as THREE from 'three/webgpu';
 import { getActiveCamera } from '../../kernel/camera/Camera';
@@ -65,12 +65,9 @@ export const setLabelPoint = (text: TextObject, point: THREE.Vector3Like) => {
 const loadLineAsync = async () => {
   linesState = 'LOADING';
   try {
-    const lines = await import('../lines/Lines');
-    if (!lines.isLinesInstalledFor('label leaders')) {
-      linesState = 'OFF';
-      return;
-    }
-    line = lines.createLines({
+    // Not lines/Lines.ts itself: LabelLeaderLine.ts says why
+    const { createLabelLeaderLine } = await import('./LabelLeaderLine');
+    const made = createLabelLeaderLine({
       id: LINE_ID,
       capacity: 16,
       backend: 'FAT',
@@ -83,6 +80,11 @@ const loadLineAsync = async () => {
       frustumCulled: false,
       recomputeBounds: false,
     });
+    if (!made) {
+      linesState = 'OFF';
+      return;
+    }
+    line = made;
     line.setVisible(false);
     writtenFloats = 0;
     linesState = 'READY';

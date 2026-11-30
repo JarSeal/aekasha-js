@@ -885,6 +885,39 @@ As built (step 1, 2026-11-30; macOS, Chrome, Apple GPU):
 - **Tests:** `ViewPixelRatio.test.ts` (new, 3). `yarn test`: 5,339 pass; `tsc` (both), lint and the
   docs ratchet clean.
 
+As built (step 2, 2026-11-30; macOS, Chrome, Apple GPU):
+
+- **The scene runner's baselines** (local, `.cache/verify/scenes/<backend>/baseline/`):
+  `textShowcase`'s 15 views × 5 configurations recorded on WebGPU (459 s) and WebGL2 (SwiftShader,
+  1,556 s), 75 each, hash `50e01f81` throughout. Looked at first: every view's `SCREEN` texts,
+  labels and spawns at their CSS size, the two backends alike view for view, a view's three
+  snapshot configurations at most 5 levels apart per channel.
+- **Found by `yarn verify:baselines`, fixed: the leaders' `import('../lines/Lines')` put all of
+  `Lines.ts` in every app's first download** (992 → 2,450 bytes minified: the lines group +0.5 kB
+  gzip, `Lines.ts`' source unchanged; a scratchpad build of `main` compared). Vite wraps a dynamic
+  import in its preload helper, and Rollup can't follow a destructuring through it (a scratchpad
+  Rollup case: tree-shaken without the wrapper, the whole namespace with it), so destructuring the
+  two names didn't help. Now `LabelLeaders.ts` `import()`s **`LabelLeaderLine.ts`**
+  (`createLabelLeaderLine(props)`, `@internal`: the line, or null without `lines()`; a 69-byte
+  chunk), whose static imports are tree-shaken: `Lines.ts` 1,109 bytes (its newly used
+  `createLines`). The trap is in `devTools/sbp/CLAUDE.md` (a bullet) and the Leaders bullet of
+  `features/text/CLAUDE.md`.
+- **`yarn verify:baselines --update`:** recorded after the fix (250 changes before it). Main's
+  baselines were last recorded at p106, so this also records p105's (the themed scrollbars: +0.5 kB
+  in each CSS file, `CONTRAST_SCROLLBAR`, `exampleGameHud` 1.8 kB smaller). The branch's: the
+  first download +3.7 kB gzip (the text group 2.8, the app's data 0.9), the text chunks,
+  `ViewPixelRatio.js` (0.2 kB) and `LabelLeaderLine.js`, the `aekasha/text` entry (65 exports),
+  `aekasha/debug`'s two, `aekasha/schemas`' font names; the docs at 100 %. No debug code in the
+  app or either embed.
+- **p391's D5 end to end:** with `plexMono`'s `collectFromScenes` on and an `é` in `textShowcase`'s
+  `plexMono` JSON text, the production gather (`yarn build`'s first step) failed: "The font
+  "plexMono" is stale: its atlas lacks 1 character(s) … ("é" U+00E9; textShowcase). Encode it: yarn
+  assets --only plexMono". After that command (96 glyphs, 95 before) `AEK_SBP=false AEK_HUB=false
+  yarn build` passed. Reverted (the two JSONs, `assets.lock.json`, the generated data, the
+  collection file and the two new outputs); the gather then reported every asset up to date and the
+  generated data unchanged.
+- `yarn test`: 5,339 pass; `tsc` (both) and lint clean.
+
 ## Verification
 
 `yarn test`; `yarn verify:scenes --only textShowcase` (the stations); a 1,000-label figure on the

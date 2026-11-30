@@ -45,6 +45,11 @@
       "updateDebuggerTab": "Function",
       "UpdateDebuggerTabOpts": "TypeAlias"
     },
+    "src/_engine/debug/DebugText.ts": {
+      "addDebugTextOverlay": "Function",
+      "DebugTextOptions": "TypeAlias",
+      "drawDebugText": "Function"
+    },
     "src/_engine/debug/DebugTools.ts": {
       "DEBUG_CAMERA_ID": "Variable",
       "DebugKeyShortcutsTab": "TypeAlias",
@@ -2569,6 +2574,297 @@
       "assertTerrainInstalled": "Function",
       "terrainState": "Variable"
     },
+    "src/_engine/features/text/debug/TextDebugStorage.ts": {
+      "applyTextDebugEdits": "Function",
+      "LS_TEXTS_KEY": "Variable",
+      "readTextDebugData": "Function",
+      "readTextDebugEdits": "Function",
+      "TEXT_EDIT_KEYS": "Variable",
+      "TextDebugEdits": "TypeAlias",
+      "TextDebugLSData": "TypeAlias",
+      "TextEditKey": "TypeAlias"
+    },
+    "src/_engine/features/text/FontCharsets.ts": {
+      "getFontCharsetPresetCodePoints": "Function",
+      "isControlCodePoint": "Function"
+    },
+    "src/_engine/features/text/FontLayoutFormat.ts": {
+      "FONT_LAYOUT_FORMAT": "Variable",
+      "FontLayout": "TypeAlias",
+      "FontLayoutGlyph": "TypeAlias"
+    },
+    "src/_engine/features/text/Fonts.ts": {
+      "FontData": "TypeAlias",
+      "FontMetrics": "TypeAlias",
+      "getFont": "Function",
+      "getFontAtlasId": "Function",
+      "getFontGlyphIndex": "Function",
+      "getFontKerningKey": "Function",
+      "getLoadedFonts": "Function",
+      "installFonts": "Function",
+      "loadFontAsync": "Function",
+      "loadSceneFontsAsync": "Function",
+      "parseFontLayout": "Function"
+    },
+    "src/_engine/features/text/FontSchema.ts": {
+      "FONT_CHARSET_PRESETS": "Variable",
+      "FONT_DEFAULTS": "Variable",
+      "FONT_TYPES": "Variable",
+      "FontAsset": "TypeAlias",
+      "FontAssetSchema": "Variable",
+      "FontCharsetPreset": "TypeAlias",
+      "FontType": "TypeAlias",
+      "SceneFontDef": "TypeAlias"
+    },
+    "src/_engine/features/text/Label.ts": {
+      "createLabel": "Function",
+      "createLabelEntity": "Function",
+      "LABEL_OCCLUSIONS": "Variable",
+      "LabelEntityProps": "TypeAlias",
+      "LabelOcclusion": "TypeAlias",
+      "LabelOptions": "TypeAlias",
+      "LabelProps": "TypeAlias"
+    },
+    "src/_engine/features/text/LabelLeaderLine.ts": {
+      "createLabelLeaderLine": "Function"
+    },
+    "src/_engine/features/text/LabelLeaders.ts": {
+      "getLabelLeaderLine": "Function",
+      "hasLabelLeader": "Function",
+      "LabelLeaderStyle": "TypeAlias",
+      "setLabelLeader": "Function",
+      "setLabelLeaderStyle": "Function",
+      "setLabelPoint": "Function",
+      "whenLabelLeaderLineAsync": "Function"
+    },
+    "src/_engine/features/text/MtsdfNode.ts": {
+      "getMtsdfScreenPxRange": "Function",
+      "median3": "Function",
+      "MtsdfAtlas": "TypeAlias",
+      "sampleMtsdf": "Function",
+      "sampleMtsdfDistance": "Function",
+      "sampleMtsdfFields": "Function"
+    },
+    "src/_engine/features/text/TextBatch.ts": {
+      "getGlyphCapacity": "Function",
+      "getTextCell": "Function",
+      "getTextCellKey": "Function",
+      "TEXT_CELL_SIZE": "Variable",
+      "TEXT_DYNAMIC_CELL": "Variable",
+      "TextBatch": "Class",
+      "TextBatchMesh": "Class",
+      "TextBatchSlot": "Class"
+    },
+    "src/_engine/features/text/TextBatchTable.ts": {
+      "TextBatchTable": "Class",
+      "TextBatchTableOptions": "TypeAlias"
+    },
+    "src/_engine/features/text/TextEffectLayout.ts": {
+      "getTextEffectLayout": "Function",
+      "getTextEffectReach": "Function",
+      "packTextEffects": "Function",
+      "TextEffectField": "TypeAlias",
+      "TextEffectLayout": "TypeAlias",
+      "TextEffectSource": "TypeAlias"
+    },
+    "src/_engine/features/text/TextEffects.ts": {
+      "applyTextColorEffects": "Function",
+      "applyTextEdgeEffects": "Function",
+      "applyTextMotion": "Function",
+      "clampToTextTile": "Function",
+      "getTextDistanceFade": "Function",
+      "getTextPlateCoverage": "Function",
+      "growTextShadowQuad": "Function",
+      "hasTextColorEffects": "Function",
+      "hasTextEdgeEffects": "Function",
+      "hasTextLayerEffects": "Function",
+      "TextEdgeFields": "TypeAlias",
+      "TextEffectReads": "Class",
+      "textTimeUniform": "Variable"
+    },
+    "src/_engine/features/text/TextEffectState.ts": {
+      "TextEffectChange": "TypeAlias",
+      "TextEffectState": "Class",
+      "TextPartOptions": "TypeAlias",
+      "TextParts": "TypeAlias"
+    },
+    "src/_engine/features/text/TextEntity.ts": {
+      "detachTextEntityObject": "Function",
+      "releaseTextEntity": "Function",
+      "TextEntityBinding": "TypeAlias"
+    },
+    "src/_engine/features/text/TextFeature.ts": {
+      "text": "Function"
+    },
+    "src/_engine/features/text/TextInstall.ts": {
+      "disposeNonPersistentTexts": "Function",
+      "installTexts": "Function",
+      "registerTextDebug": "Function",
+      "retagLiveTextAtlases": "Function"
+    },
+    "src/_engine/features/text/TextLayout.ts": {
+      "layoutText": "Function",
+      "layoutTextCodePoints": "Function",
+      "prependTextPlate": "Function",
+      "TEXT_PLATE_TILE_U": "Variable",
+      "TEXT_RECT_FLOATS": "Variable",
+      "TextLayoutBuffer": "Class",
+      "TextLayoutParams": "TypeAlias",
+      "TextMissingGlyphHandler": "TypeAlias"
+    },
+    "src/_engine/features/text/TextMaterial.ts": {
+      "TEXT_ATLAS_ATTRIBUTE": "Variable",
+      "TEXT_PLANE_ATTRIBUTE": "Variable",
+      "TEXT_ROW_ATTRIBUTE": "Variable",
+      "TextNodeMaterial": "Class"
+    },
+    "src/_engine/features/text/TextNumber.ts": {
+      "formatTextNumber": "Function",
+      "TextNumberFormat": "TypeAlias",
+      "writeTextCodePoints": "Function"
+    },
+    "src/_engine/features/text/TextObject.ts": {
+      "composeAttachedTextMatrix": "Function",
+      "getTextAttachmentTarget": "Function",
+      "getTextFollow": "Function",
+      "requireLoadedFont": "Function",
+      "ResolvedTextAttachment": "TypeAlias",
+      "TEXT_DIRTY_BATCH": "Variable",
+      "TEXT_DIRTY_FADE": "Variable",
+      "TEXT_DIRTY_LAYOUT": "Variable",
+      "TEXT_DIRTY_ROW": "Variable",
+      "TextObject": "Class"
+    },
+    "src/_engine/features/text/TextObjectLayout.ts": {
+      "layoutTextObject": "Function",
+      "warnMissingTextGlyph": "Function"
+    },
+    "src/_engine/features/text/TextPool.ts": {
+      "createTextPool": "Function",
+      "TEXT_NUMBER_SIGNS": "Variable",
+      "TEXT_POOL_EMPTY": "Variable",
+      "TEXT_POOL_MOTION_FLOATS": "Variable",
+      "TEXT_POOL_NUMBER": "Variable",
+      "TEXT_POOL_STRING": "Variable",
+      "TextNumberSign": "TypeAlias",
+      "TextNumberSpawn": "TypeAlias",
+      "TextPool": "Class",
+      "TextPoolProps": "TypeAlias",
+      "TextPoolSlots": "Class",
+      "TextSpawn": "TypeAlias",
+      "TextSpawnOptions": "TypeAlias",
+      "TextSpawnScale": "TypeAlias",
+      "writeTextLinearColor": "Function"
+    },
+    "src/_engine/features/text/TextPoolRenderer.ts": {
+      "getTextPoolVariant": "Function",
+      "TextPoolDrawing": "Class",
+      "updateTextPools": "Function"
+    },
+    "src/_engine/features/text/TextRegistry.ts": {
+      "clearTextUpdateQueue": "Function",
+      "getRegisteredText": "Function",
+      "getRegisteredTextPools": "Function",
+      "getRegisteredTexts": "Function",
+      "getTextEffectClock": "Function",
+      "getTextFrameHook": "Function",
+      "getTextPoolUpdater": "Function",
+      "getTextUpdateQueue": "Function",
+      "isTextFeatureInstalled": "Function",
+      "isTextSceneLoading": "Function",
+      "nextTextId": "Function",
+      "queueTextUpdate": "Function",
+      "registerText": "Function",
+      "registerTextPool": "Function",
+      "setTextEffectClockFn": "Function",
+      "setTextFeatureInstalled": "Function",
+      "setTextFrameHook": "Function",
+      "setTextPoolUpdater": "Function",
+      "setTextSceneLoading": "Function",
+      "unregisterText": "Function",
+      "unregisterTextPool": "Function"
+    },
+    "src/_engine/features/text/TextRendererLoad.ts": {
+      "getLoadedTextRenderer": "Function",
+      "installTextSystems": "Function",
+      "loadTextRendererAsync": "Function",
+      "preloadTextRendererAsync": "Function"
+    },
+    "src/_engine/features/text/Texts.ts": {
+      "bindTextToEntity": "Function",
+      "createText": "Function",
+      "createTextEntity": "Function",
+      "createTextEntityWith": "Function",
+      "getText": "Function",
+      "getTextForEntity": "Function",
+      "setTextEffectClock": "Function"
+    },
+    "src/_engine/features/text/TextSceneSpawn.ts": {
+      "spawnSceneTexts": "Function"
+    },
+    "src/_engine/features/text/TextSchema.ts": {
+      "TextEntityDef": "TypeAlias",
+      "TextEntitySchema": "Variable",
+      "textSchemaPart": "Variable"
+    },
+    "src/_engine/features/text/TextSystem.ts": {
+      "getFadingTexts": "Function",
+      "getTextBatches": "Function",
+      "updateTexts": "Function"
+    },
+    "src/_engine/features/text/TextTable.ts": {
+      "TEXT_TABLE_BASE_FLOATS": "Variable",
+      "TEXT_TABLE_BASE_TEXELS": "Variable",
+      "TEXT_TABLE_MAX_ROWS": "Variable",
+      "TEXT_TABLE_ROWS_PER_LINE": "Variable",
+      "TextTable": "Class"
+    },
+    "src/_engine/features/text/TextTypes.ts": {
+      "TEXT_ALIGNS": "Variable",
+      "TEXT_ANCHORS": "Variable",
+      "TEXT_BLENDS": "Variable",
+      "TEXT_EFFECTS": "Variable",
+      "TEXT_ORIENTATIONS": "Variable",
+      "TEXT_SIZINGS": "Variable",
+      "TextAlign": "TypeAlias",
+      "TextAnchor": "TypeAlias",
+      "TextAttachment": "TypeAlias",
+      "TextBlend": "TypeAlias",
+      "TextDistanceFade": "TypeAlias",
+      "TextEffectName": "TypeAlias",
+      "TextEffects": "TypeAlias",
+      "TextEntityProps": "TypeAlias",
+      "TextFollow": "TypeAlias",
+      "TextGlow": "TypeAlias",
+      "TextGradient": "TypeAlias",
+      "TextLocalTransform": "TypeAlias",
+      "TextOrientation": "TypeAlias",
+      "TextOutline": "TypeAlias",
+      "TextPlate": "TypeAlias",
+      "TextProps": "TypeAlias",
+      "TextPulse": "TypeAlias",
+      "TextShadow": "TypeAlias",
+      "TextSizing": "TypeAlias"
+    },
+    "src/_engine/features/text/TextVariants.ts": {
+      "describeTextVariant": "Function",
+      "getTextObjectVariant": "Function",
+      "getTextVariant": "Function",
+      "getVariantBlend": "Function",
+      "getVariantOrientation": "Function",
+      "getVariantSizing": "Function",
+      "hasVariantEffect": "Function",
+      "ResolvedTextBlend": "TypeAlias",
+      "resolveTextBlend": "Function",
+      "TEXT_EFFECT_BITS": "Variable",
+      "TEXT_PARTS": "Variable",
+      "TEXT_VARIANT_BLEND": "Variable",
+      "TEXT_VARIANT_EFFECTS_MASK": "Variable",
+      "TEXT_VARIANT_ORIENTATION_MASK": "Variable",
+      "TEXT_VARIANT_SCREEN": "Variable",
+      "TextGraphPartName": "TypeAlias",
+      "TextPartName": "TypeAlias"
+    },
     "src/_engine/features/texturesets/TextureSetArrays.ts": {
       "buildSceneTextureSetArraysAsync": "Function",
       "buildTextureSetArray": "Function",
@@ -3779,6 +4075,10 @@
       "smoothDampVec3": "Function",
       "toThreeColor": "Function"
     },
+    "src/_engine/kernel/render/ViewPixelRatio.ts": {
+      "getViewPixelRatioNode": "Function",
+      "setSnapshotPixelRatio": "Function"
+    },
     "src/_engine/kernel/render/Views.ts": {
       "addViewChangeListener": "Function",
       "addViewFrameListener": "Function",
@@ -3879,6 +4179,7 @@
       "runSceneExitHooks": "Function",
       "runSceneLoadSettledHooks": "Function",
       "runSceneLoadStartHooks": "Function",
+      "runSceneObjectsCreatedHooks": "Function",
       "runSceneRegisteredHooks": "Function",
       "runSceneWorldClearedHooks": "Function",
       "SceneHooks": "TypeAlias"
@@ -4262,6 +4563,7 @@
       "speedometerIcon": "Reference",
       "stopIcon": "Reference",
       "streamingIcon": "Reference",
+      "textIcon": "Reference",
       "textureIcon": "Reference",
       "thrashIcon": "Reference",
       "toolsIcon": "Reference",
@@ -5204,6 +5506,7 @@
     "src/_engine/ui/styles/TokenSheet.ts": {
       "CONTRAST_CHECKED": "Variable",
       "CONTRAST_CONTROLS": "Variable",
+      "CONTRAST_SCROLLBAR": "Variable",
       "CONTRAST_SERIES": "Variable",
       "CONTRAST_SERIES_SURFACES": "Variable",
       "CONTRAST_SOFTS": "Variable",
@@ -6595,6 +6898,7 @@
     "aekasha/debug": [
       "DebugKeyBindingConfig",
       "DebugModuleRef",
+      "DebugTextOptions",
       "DebuggerDyn",
       "DebuggerListDef",
       "DebuggerListItem",
@@ -6643,6 +6947,7 @@
       "createDebuggerTab",
       "createProfilerTab",
       "debuggerListCMP",
+      "drawDebugText",
       "encodePNG",
       "getDevFilesSaveHistorySize",
       "getDevFilesStatus",
@@ -6993,6 +7298,9 @@
       "DecalSetDef",
       "FOG_DEFAULTS",
       "FOG_MODES",
+      "FONT_CHARSET_PRESETS",
+      "FONT_DEFAULTS",
+      "FONT_TYPES",
       "FeatureSchemaPart",
       "FeatureSchemaShape",
       "FogAsset",
@@ -7001,6 +7309,10 @@
       "FogInput",
       "FogOverrides",
       "FogOverridesSchema",
+      "FontAsset",
+      "FontAssetSchema",
+      "FontCharsetPreset",
+      "FontType",
       "GeneratedAssetFields",
       "GeoAsset",
       "GeoAssetSchema",
@@ -7047,6 +7359,7 @@
       "ScatterPlacementDef",
       "ScatterSourceDef",
       "SceneAsset",
+      "SceneFontDef",
       "SceneMergeMaterial",
       "SceneSpatialDomainEntry",
       "SceneStreamingSchema",
@@ -7080,6 +7393,8 @@
       "TerrainBlockColliderType",
       "TerrainBlockDef",
       "TerrainBlockGeometry",
+      "TextEntityDef",
+      "TextEntitySchema",
       "TextureArrayAsset",
       "TextureArrayAssetSchema",
       "TextureArrayInputSchema",
@@ -7131,6 +7446,7 @@
       "streamingSchemaPart",
       "surfaceConditionsSchemaPart",
       "terrainSchemaPart",
+      "textSchemaPart",
       "textureSetsSchemaPart"
     ],
     "aekasha/skybox": [
@@ -7263,6 +7579,73 @@
       "spawnTerrainBlock",
       "terrain",
       "unregisterTerrainGenerator"
+    ],
+    "aekasha/text": [
+      "FontAsset",
+      "FontCharsetPreset",
+      "FontData",
+      "FontMetrics",
+      "FontType",
+      "LABEL_OCCLUSIONS",
+      "LabelEntityProps",
+      "LabelLeaderStyle",
+      "LabelOcclusion",
+      "LabelOptions",
+      "LabelProps",
+      "SceneFontDef",
+      "TEXT_ALIGNS",
+      "TEXT_ANCHORS",
+      "TEXT_BLENDS",
+      "TEXT_EFFECTS",
+      "TEXT_NUMBER_SIGNS",
+      "TEXT_ORIENTATIONS",
+      "TEXT_SIZINGS",
+      "TextAlign",
+      "TextAnchor",
+      "TextAttachment",
+      "TextBlend",
+      "TextDistanceFade",
+      "TextEffectName",
+      "TextEffects",
+      "TextEntityDef",
+      "TextEntityProps",
+      "TextFollow",
+      "TextGlow",
+      "TextGradient",
+      "TextLocalTransform",
+      "TextNumberSign",
+      "TextNumberSpawn",
+      "TextObject",
+      "TextOrientation",
+      "TextOutline",
+      "TextPlate",
+      "TextPool",
+      "TextPoolProps",
+      "TextProps",
+      "TextPulse",
+      "TextShadow",
+      "TextSizing",
+      "TextSpawn",
+      "TextSpawnOptions",
+      "TextSpawnScale",
+      "bindTextToEntity",
+      "createLabel",
+      "createLabelEntity",
+      "createText",
+      "createTextEntity",
+      "createTextPool",
+      "getFont",
+      "getFontGlyphIndex",
+      "getFontKerningKey",
+      "getText",
+      "getTextForEntity",
+      "hasLabelLeader",
+      "loadFontAsync",
+      "preloadTextRendererAsync",
+      "setLabelLeader",
+      "setLabelLeaderStyle",
+      "setTextEffectClock",
+      "text"
     ],
     "aekasha/texturesets": [
       "BuildTextureSetArrayProps",
