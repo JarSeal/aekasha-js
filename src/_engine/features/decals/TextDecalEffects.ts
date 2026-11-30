@@ -26,7 +26,6 @@ import {
 } from 'three/tsl';
 import type { Node } from 'three/webgpu';
 import type { FontData } from '../text/Fonts';
-import type { TextTable } from '../text/TextTable';
 import { textDecalNoise } from './TextDecalNoise';
 import {
   TEXT_DECAL_EFFECT_BITS,
@@ -46,13 +45,13 @@ const WEAR_NOISE_FROM = 0.5;
 const WEAR_NOISE_TO = 0.8;
 
 /**
- * What the effect parts read: the decal's row, its layout, and its box coordinate (0..1 over the
- * box, both paths' `uv1`).
+ * What the effect parts read: the decal's row values (`texel`: a pool's table row, a material
+ * decal's uniforms), their layout, and its box coordinate (0..1 over the box).
  * @internal
  */
 export type TextDecalEffectContext = {
-  table: TextTable;
-  row: Node<'int'>;
+  /** The row's texel at an index of `layout` (the same node for an index read twice). */
+  texel: (index: number) => Node<'vec4'>;
   layout: TextDecalRowLayout;
   /** 0..1 over the decal's box. */
   boxUv: Vec2Node;
@@ -80,7 +79,7 @@ export const getTextDecalFieldPerEm = (font: Pick<FontData, 'size' | 'pxRange'>)
 
 /** The box coordinate in em (the box texel's first two values) */
 const getBoxEm = (ctx: TextDecalEffectContext): Vec2Node =>
-  ctx.boxUv.mul(ctx.table.readTexel(ctx.row, ctx.layout.box).xy) as unknown as Vec2Node;
+  ctx.boxUv.mul(ctx.texel(ctx.layout.box).xy) as unknown as Vec2Node;
 
 /**
  * Applies the variant's distance effects, wear then stencil, to the glyphs' distances: returns
@@ -101,7 +100,7 @@ export const applyTextDecalDistanceEffects = (
   let wornTrue = trueDistance;
   if (layout.wear >= 0) {
     // amount, scale (cells per em), edge, seed
-    const wear = ctx.table.readTexel(ctx.row, layout.wear);
+    const wear = ctx.texel(layout.wear);
     const seed = int(wear.w).toUint() as unknown as Node<'uint'>;
     const noise = textDecalNoise(em.mul(wear.y) as unknown as Vec2Node, seed);
     // In em, so a font's range doesn't change it: up to the depth at the noise's peaks (its
@@ -118,7 +117,7 @@ export const applyTextDecalDistanceEffects = (
   }
   if (layout.stencil >= 0) {
     // width, spacing, offset (em): the distance from the nearest gap's centre across the box
-    const stencil = ctx.table.readTexel(ctx.row, layout.stencil);
+    const stencil = ctx.texel(layout.stencil);
     const spacing = stencil.y;
     const phase = fract(em.x.sub(stencil.z).div(spacing).add(0.5)).sub(0.5);
     const fromGap = abs(phase).mul(spacing).sub(stencil.x.mul(0.5));
@@ -141,7 +140,7 @@ export const applyTextDecalDistanceEffects = (
 export const getTextDecalPaintNormal = (ctx: TextDecalEffectContext, distance: FloatNode) => {
   const { layout } = ctx;
   if (!(layout.effects & TEXT_DECAL_EFFECT_BITS.thickness)) return null;
-  const bevelHeight = ctx.table.readTexel(ctx.row, layout.box).z;
+  const bevelHeight = ctx.texel(layout.box).z;
   const bevelTo = 0.5 + Math.min(ctx.bevelEm * ctx.fieldPerEm, FIELD_REACH);
   const height = bevelHeight.mul(smoothstep(0.5, bevelTo, distance));
   const sigmaX = dFdx(positionView) as unknown as Node<'vec3'>;
@@ -163,6 +162,6 @@ export const getTextDecalPaintNormal = (ctx: TextDecalEffectContext, distance: F
  */
 export const getTextDecalEmissive = (ctx: TextDecalEffectContext, fill: FloatNode) => {
   if (ctx.layout.emissive < 0) return null;
-  const emissive = ctx.table.readTexel(ctx.row, ctx.layout.emissive);
+  const emissive = ctx.texel(ctx.layout.emissive);
   return emissive.xyz.mul(emissive.w).mul(fill) as unknown as Node<'vec3'>;
 };

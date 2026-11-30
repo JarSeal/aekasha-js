@@ -168,8 +168,74 @@ export type TextDecalRowValues = {
   metresPerEm: number;
 };
 
-/** A row's values, reused: the base texels and the four effect texels at most */
-const rowValues = new Float32Array((TEXT_DECAL_BASE_TEXELS + 4) * 4);
+/**
+ * The most floats a row has: the base texels and the four effect texels.
+ * @internal
+ */
+export const TEXT_DECAL_ROW_MAX_FLOATS = (TEXT_DECAL_BASE_TEXELS + 4) * 4;
+
+/** A row's values, reused */
+const rowValues = new Float32Array(TEXT_DECAL_ROW_MAX_FLOATS);
+
+/**
+ * Packs a decal's row in its variant's layout into `out` (a pool's table row, a material decal's
+ * uniforms): `layout.texels × 4` floats from 0.
+ * @internal
+ * @param out at least `layout.texels × 4` floats
+ * @returns `out`
+ */
+export const packTextDecalRow = (
+  layout: TextDecalRowLayout,
+  values: TextDecalRowValues,
+  out: Float32Array
+) => {
+  const { fill, outline, grid, effects } = values;
+  out[0] = fill.r;
+  out[1] = fill.g;
+  out[2] = fill.b;
+  out[3] = values.outlineWidth;
+  out[4] = outline.r;
+  out[5] = outline.g;
+  out[6] = outline.b;
+  out[7] = effects.roughness;
+  out[8] = grid ? values.gridStart : -1;
+  out[9] = grid ? values.gridStart + grid.glyphCount * 2 : 0;
+  out[10] = grid ? grid.cols : 0;
+  out[11] = grid ? grid.rows : 0;
+  out[12] = grid ? grid.atlasScaleU : 0;
+  out[13] = grid ? grid.atlasScaleV : 0;
+  out[14] = effects.metalness;
+  out[15] = 0;
+  if (layout.box >= 0) {
+    const i = layout.box * 4;
+    out[i] = values.boxWidth;
+    out[i + 1] = values.boxHeight;
+    out[i + 2] = effects.paintHeight * values.metresPerEm;
+    out[i + 3] = 0;
+  }
+  if (layout.wear >= 0) {
+    const i = layout.wear * 4;
+    out[i] = effects.wearAmount;
+    out[i + 1] = effects.wearScale;
+    out[i + 2] = effects.wearEdge;
+    out[i + 3] = effects.wearSeed;
+  }
+  if (layout.stencil >= 0) {
+    const i = layout.stencil * 4;
+    out[i] = effects.stencilWidth;
+    out[i + 1] = effects.stencilSpacing;
+    out[i + 2] = effects.stencilOffset;
+    out[i + 3] = 0;
+  }
+  if (layout.emissive >= 0) {
+    const i = layout.emissive * 4;
+    out[i] = effects.emissive.r;
+    out[i + 1] = effects.emissive.g;
+    out[i + 2] = effects.emissive.b;
+    out[i + 3] = effects.emissiveIntensity;
+  }
+  return out;
+};
 
 /**
  * Writes a decal's row in its variant's layout and uploads the table when it changed.
@@ -181,50 +247,6 @@ export const writeTextDecalRow = (
   row: number,
   values: TextDecalRowValues
 ) => {
-  const { fill, outline, grid, effects } = values;
-  rowValues[0] = fill.r;
-  rowValues[1] = fill.g;
-  rowValues[2] = fill.b;
-  rowValues[3] = values.outlineWidth;
-  rowValues[4] = outline.r;
-  rowValues[5] = outline.g;
-  rowValues[6] = outline.b;
-  rowValues[7] = effects.roughness;
-  rowValues[8] = grid ? values.gridStart : -1;
-  rowValues[9] = grid ? values.gridStart + grid.glyphCount * 2 : 0;
-  rowValues[10] = grid ? grid.cols : 0;
-  rowValues[11] = grid ? grid.rows : 0;
-  rowValues[12] = grid ? grid.atlasScaleU : 0;
-  rowValues[13] = grid ? grid.atlasScaleV : 0;
-  rowValues[14] = effects.metalness;
-  rowValues[15] = 0;
-  if (layout.box >= 0) {
-    const i = layout.box * 4;
-    rowValues[i] = values.boxWidth;
-    rowValues[i + 1] = values.boxHeight;
-    rowValues[i + 2] = effects.paintHeight * values.metresPerEm;
-    rowValues[i + 3] = 0;
-  }
-  if (layout.wear >= 0) {
-    const i = layout.wear * 4;
-    rowValues[i] = effects.wearAmount;
-    rowValues[i + 1] = effects.wearScale;
-    rowValues[i + 2] = effects.wearEdge;
-    rowValues[i + 3] = effects.wearSeed;
-  }
-  if (layout.stencil >= 0) {
-    const i = layout.stencil * 4;
-    rowValues[i] = effects.stencilWidth;
-    rowValues[i + 1] = effects.stencilSpacing;
-    rowValues[i + 2] = effects.stencilOffset;
-    rowValues[i + 3] = 0;
-  }
-  if (layout.emissive >= 0) {
-    const i = layout.emissive * 4;
-    rowValues[i] = effects.emissive.r;
-    rowValues[i + 1] = effects.emissive.g;
-    rowValues[i + 2] = effects.emissive.b;
-    rowValues[i + 3] = effects.emissiveIntensity;
-  }
+  packTextDecalRow(layout, values, rowValues);
   if (table.writeFloats(row, 0, rowValues, layout.texels * 4)) table.flush();
 };

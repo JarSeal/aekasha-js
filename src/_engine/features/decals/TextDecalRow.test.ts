@@ -7,7 +7,9 @@ import {
   getTextDecalEffectBits,
   getTextDecalRowLayout,
   getTextDecalSourceEffects,
+  packTextDecalRow,
   TEXT_DECAL_EFFECT_BITS,
+  TEXT_DECAL_ROW_MAX_FLOATS,
   writeTextDecalRow,
   type TextDecalEffectValues,
   type TextDecalRowValues,
@@ -127,5 +129,18 @@ describe('writeTextDecalRow', () => {
     const glowTable = new TextTable(glow.texels);
     writeTextDecalRow(glowTable, glow, 0, values());
     expect([...glowTable.data.subarray(16, 20)]).toEqual([1, 0.5, 0.25, 2]);
+  });
+
+  it('packs the same floats into an array of its own (a material decal’s uniforms)', () => {
+    const layout = getTextDecalRowLayout(0b1111);
+    const table = new TextTable(layout.texels);
+    writeTextDecalRow(table, layout, 0, values());
+    const out = new Float32Array(TEXT_DECAL_ROW_MAX_FLOATS).fill(9);
+    expect(packTextDecalRow(layout, values(), out)).toBe(out);
+    expect([...out]).toEqual([...table.data.subarray(0, layout.texels * 4)]);
+    // A smaller variant leaves the floats past its texels alone
+    const plain = new Float32Array(TEXT_DECAL_ROW_MAX_FLOATS).fill(9);
+    packTextDecalRow(getTextDecalRowLayout(0), values(), plain);
+    expect([...plain.subarray(16)].every((value) => value === 9)).toBe(true);
   });
 });

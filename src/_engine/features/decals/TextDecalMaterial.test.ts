@@ -127,6 +127,11 @@ describe('createTextDecalMaterial', () => {
     expect(thick.normalNode).not.toBeNull();
     const thickMain = buildShader(thick, createQuad());
     expect(thickMain.match(/dpdx\( v_positionView \)/g)).toHaveLength(1);
+    // Wear and thickness both read the box texel: one read of it (one more than plain's)
+    const wornThick = buildShader(createMaterial('BLEND', wear | thickness), createQuad());
+    expect(wornThick.match(/textureLoad\(/g)!.length).toBe(
+      plain.match(/textureLoad\(/g)!.length + 2
+    );
     // All of them: every derivative after the grid's samples, at main's top level
     const all = buildShader(
       createMaterial('CUTOUT', wear | thickness | stencil | emissive),

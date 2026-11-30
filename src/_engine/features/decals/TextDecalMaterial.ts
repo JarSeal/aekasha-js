@@ -93,10 +93,13 @@ export const createTextDecalMaterial = (
   const row = varying(attribute(TEXT_DECAL_ROW_ATTRIBUTE, 'float'), 'vTextDecalRow')
     .setInterpolation(THREE.InterpolationSamplingType.FLAT)
     .toInt() as unknown as Node<'int'>;
-  const fillTexel = table.readTexel(row, 0);
-  const outlineTexel = table.readTexel(row, 1);
-  const gridTexel = table.readTexel(row, 2);
-  const scaleTexel = table.readTexel(row, 3);
+  // One read per texel of the row, however many parts read it
+  const texels: Node<'vec4'>[] = [];
+  const texel = (index: number) => (texels[index] ??= table.readTexel(row, index));
+  const fillTexel = texel(0);
+  const outlineTexel = texel(1);
+  const gridTexel = texel(2);
+  const scaleTexel = texel(3);
   const glyphStart = gridTexel.x as unknown as FloatNode;
   const isGrid = glyphStart.greaterThanEqual(0);
 
@@ -113,8 +116,7 @@ export const createTextDecalMaterial = (
     return vec2(distance, trueDistance);
   })() as unknown as Node<'vec2'>;
   const effectContext: TextDecalEffectContext = {
-    table,
-    row,
+    texel,
     layout: getTextDecalRowLayout(effects),
     boxUv: getTextDecalBoxUv(),
     fieldPerEm: getTextDecalFieldPerEm(font),
