@@ -1,4 +1,4 @@
-Status: draft | not-implemented
+Status: in progress | Phase 1 implemented
 Category: Decals, Debugger
 Epic: p390_text-rendering-and-text-decals.md
 Blocks: p399_text-showcase-scene-and-hub.md
@@ -85,16 +85,90 @@ lists pools (capacity, used, FIFO pressure) and placed decals.
 
 ## Phases
 
-### Phase 1: The Decals tab, atlas decals
+### Phase 1: The Decals tab, atlas decals — done
 
 D1's list, atlas source, placement fields and picking, overrides, undo and save; the preview
 shapes; tests on the override merge and the gather's `decals` merge.
+
+As built:
+
+- **The tab is the decals feature's**, `features/decals/debug/` (`_dbg__MaterialEditorDecals.ts`,
+  the edits without UI `_dbg__MaterialDecalEdits.ts`, `_dbg__MaterialDecalGestures.ts`,
+  `_dbg__MaterialDecalUvPanel.ts`, `_dbg__MaterialDecalCells.ts`), registered by `decals()`'
+  `onDebug` (`_dbg__Decals.ts`) through the editor's new layer tabs
+  (`debug/editors/material/_dbg__MaterialEditorLayerTabs.ts`: `registerMaterialEditorLayerTab({ id,
+  orderNr?, createTab(host), layer: { key, updateCopy(copy, prev, next) } })`, shown between Params
+  and Settings), so the editor still imports no feature code. The host (`MaterialEditorTabHost`):
+  the selected material, its copy and status, the layer's value and base value,
+  `setLayerValue(key, value, { label, coalesceKey, last })`, `refresh`, the preview mesh, the view
+  camera and the canvas.
+- **Overrides are whole values, not merged by index** (D1's "merged by index, whole entries
+  compared" dropped: a list merged by index can't remove or reorder an item). The record keeps a
+  layer's value as the JSON's own key (`overrides.decals`, the whole list, deviation-only against
+  the material's own: none, null and `[]` alike), `setMaterialOverride`'s section `layers`; the
+  save source writes it whole into the scene's entry (only a registered layer tab's key: one
+  nothing edits stays in the record); the gather already replaced it (the entry's spread in
+  `mergeMaterialProps`), now tested for a listed material and a mesh entry's `mat`
+  (`sceneDecals.test.ts`). Undo: `materialEditor.setValue` with section `layers`, path the key,
+  `prev` / `next` the whole value (`null` for none), coalesced per `<key>.<index>.<field>`.
+- **Live or a new copy:** the tab's `updateCopy` (`updateMaterialDecalUniforms`) writes placement,
+  colour, opacity, normal strength, a roughness or emissive value and another cell of the same
+  atlas (`rect`) into the `decal<i>_<name>` uniforms; anything else (add, remove, reorder, another
+  atlas or source kind, the UV set, roughness or emissive turned on or off, a decal the build left
+  out) returns false, and the editor saves the value and makes the copy again (its load builds from
+  the record).
+- **The editor's load now loads a decal material's needs:** `loadMissingTextures(props)` runs the
+  layers' `loadAsync` (the decal layer's chunk) before reading the texture ids, then
+  `ensureMaterialDependencies` with the copy's props (its decals and type; its TSL file left to the
+  editor). Before, a decal material's copy was built without the layer's code or its atlas slots.
+- **The preview shapes are a Settings tab setting** (`previewShape`, per material, Preview folder;
+  `_dbg__MaterialEditorShapes.ts`): ball, rounded box, plane, cylinder, each with three's own `uv`
+  (overlapping on the box's faces and the cylinder's caps) and a `uv1` without overlapping or
+  mirrored islands at one texel density (the box's faces in a 3 × 2 grid, the cylinder's side under
+  its caps), which Phase 4's bake can use.
+- **The UV layout overlay is a 2D panel in the tab**, not a texture on the mesh: the shape's layout
+  in the active decal's set (the covered area faint, the islands' borders drawn), each decal of
+  that set as its turned rect (the active one filled, a tick on its top edge). A press on it places
+  the active decal and a drag moves it.
+- **Picking** acts on an "Active decal" select (a new decal becomes it): with "Pick on the shape" on,
+  a click on the stage (released within 4 px) places its centre from the raycast's `uv` or `uv1`
+  (sets 2 and 3: none), a plain drag still orbits; Shift + drag scales (×e per 100 px) and Alt +
+  drag turns, on the stage and on the panel, taken before the orbit controls. The tab's UI state is
+  `AEK_debugMatEditorDecalsUI` (`active`, `pick`, `showUvLayout`).
+- **Cell thumbnails** (a folder per atlas decal, closed by default): cut from one readback of the
+  atlas's `albedoAlpha` slot (`renderTexturePreviewAsync`, 1024 px), on light grey (a checker hid
+  the thin cracks), only for a loaded atlas (a decal's own always is: an atlas change makes the copy
+  again, which loads it).
+- A field's reset value is the material's own decal at its index (of the same kind), else its value
+  when the tab was built.
+- `textShowcase`'s stamped crate and decal panel moved from the scene JSON into
+  `textShowcaseDecalStamped.material.json` and `textShowcaseDecalPanel.material.json` (the editor
+  lists material files only; the resolved scene data unchanged); the serial crate (text decals)
+  stays inline until Phase 2.
+- Checked in Chrome on WebGPU (M2): the crate's decals in the tab, a field edit live, an add making
+  the copy again, undo and redo, the pick, Shift + drag, the panel, the thumbnails, each shape, and
+  Save scene writing the whole list into the crate's `__saveData.textShowcase` entry, the record
+  emptied and the copy built from the entry after the reload (the file put back after).
+- Tests: `_dbg__MaterialSave.test.ts` (layer overrides), `_dbg__MaterialEditorLayerTabs.test.ts`,
+  `_dbg__MaterialEditorShapes.test.ts`, `_dbg__MaterialDecalEdits.test.ts` (on copies built in
+  Node), `_dbg__MaterialDecalGestures.test.ts`, `devTools/gather/sceneDecals.test.ts`.
 
 ### Phase 2: Text decals in the tab
 
 D1's text source and look, the font picker; the editor's preparer loads a font the material names
 (`registerMaterialEditorPreparer` from the text feature's debug module, the editor importing no
 feature code).
+
+From Phase 1:
+
+- A `TEXT` decal's folder already shows its placement and look; its source fields, "Add text
+  decal" and a text decal's thumbnail aren't there. `setDecalField` and
+  `updateMaterialDecalUniforms` treat any change of a `TEXT` source as a new copy (the grid and row
+  are build-time, below); its placement, colour, opacity and normal strength are uniforms already.
+- The editor's load runs the layers' `loadAsync` now, which for `TEXT` decals loads the text decals'
+  chunk and their fonts (`loadMaterialTextDecalsAsync`, in the owner scope current then): a font
+  preparer may not be needed; check that the editor's exit hands those fonts to the current scene
+  as it does its textures (`retagLoadedTextures`).
 
 From p397 (`_DONE_p397_text-decals.md`; the text decals' code is in `features/decals/`, not
 `features/text/`, so the preparer is likely the decals feature's debug module's,
