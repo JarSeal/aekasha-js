@@ -78,8 +78,9 @@ const isSameLayer = (a: MaterialLayer, b: MaterialLayer) =>
  * const dustLayer: MaterialLayer<number> = {
  *   key: 'myGame.dust',
  *   apply: (material, amount) => {
- *     // The colour it has: its TSL graph's, else its params' (map × color), read as a vec4
- *     const base = (material.colorNode ?? materialColor) as Node<'vec4'>;
+ *     // The colour it has: its TSL graph's, else its params' (map × color), as a vec4 the way
+ *     // three's build reads it (a graph's vec3 colour gets alpha 1)
+ *     const base = vec4((material.colorNode ?? materialColor) as Node<'vec4'>);
  *     const dust = smoothstep(0, 2, positionWorld.y).mul(uniform(amount));
  *     material.colorNode = vec4(mix(base.rgb, float(0.6), dust), base.a);
  *   },

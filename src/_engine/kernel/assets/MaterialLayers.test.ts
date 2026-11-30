@@ -1,12 +1,25 @@
 import { afterEach, beforeAll, describe, expect, test, vi } from 'vitest';
 import * as THREE from 'three/webgpu';
-import { float } from 'three/tsl';
+import {
+  float,
+  materialColor,
+  materialEmissive,
+  materialNormal,
+  materialRoughness,
+  mix,
+  normalize,
+  step,
+  uv,
+  vec3,
+  vec4,
+} from 'three/tsl';
 import { initEnvironment } from '../config/Config';
 import { createFeatureHost } from '../init/Features';
 import { createMaterial, getMaterialVariant, type MatProps } from './Material';
 import { getMaterialTextureIds } from './MaterialDependencies';
 import { type MaterialLayer, registerMaterialLayer } from './MaterialLayers';
 import { registerTslMaterial } from './MaterialTsl';
+import { saveTexture } from './Texture';
 
 // The warning log is a stand-in
 const fns = vi.hoisted(() => ({ lwarn: vi.fn() }));
@@ -34,10 +47,137 @@ const stampLayer: MaterialLayer<StampValue> = {
 const withStamp = (props: MatProps, amount: number) =>
   ({ ...props, 'layerTest.stamp': { amount } }) as unknown as MatProps;
 
+// Each socket set to what three's build reads when it's empty: the shader it builds is the one
+// without the layer when the defaults are exact
+const identityLayer: MaterialLayer<true> = {
+  key: 'layerTest.identity',
+  apply: (material) => {
+    material.colorNode = material.colorNode ?? materialColor;
+    material.normalNode = material.normalNode ?? materialNormal;
+    material.roughnessNode = material.roughnessNode ?? materialRoughness;
+    // A material without an emissive (basic) has none by default: materialEmissive would add one
+    if ((material as { emissive?: THREE.Color }).emissive) {
+      material.emissiveNode = material.emissiveNode ?? materialEmissive;
+    }
+  },
+};
+
+// A decal's shape over the sockets: a UV band stamped into the colour, the normal and the
+// roughness (p396 Phase 1's probe; the real node is the decals feature's)
+const bandLayer: MaterialLayer<true> = {
+  key: 'layerTest.band',
+  apply: (material) => {
+    // three types uv() loosely (as the terrain nodes cast it)
+    const u = (uv() as unknown as THREE.Node<'vec2'>).x;
+    const inside = step(0.4, u).mul(step(u, 0.6));
+    // vec4() as three's build reads the socket: a graph's vec3 colour gets alpha 1
+    const base = vec4((material.colorNode ?? materialColor) as THREE.Node<'vec4'>);
+    material.colorNode = vec4(mix(base.rgb, vec3(1, 1, 0), inside), base.a);
+    const normal = (material.normalNode ?? materialNormal) as THREE.Node<'vec3'>;
+    material.normalNode = normalize(mix(normal, vec3(0, 0, 1), inside));
+    const roughness = (material.roughnessNode ?? materialRoughness) as THREE.Node<'float'>;
+    material.roughnessNode = mix(roughness, float(0.9), inside);
+  },
+};
+
+/** A stand-in canvas: the renderer is never initialised, only its node library and lighting
+ * are used */
+const CANVAS = {
+  style: {},
+  width: 1,
+  height: 1,
+  addEventListener: () => {},
+  removeEventListener: () => {},
+  getContext: () => null,
+  setAttribute: () => {},
+} as unknown as HTMLCanvasElement;
+
+/** The builder's members the build uses, which three's types leave out of `WGSLNodeBuilder` */
+type ShaderBuilder = {
+  scene: THREE.Scene;
+  camera: THREE.Camera;
+  material: THREE.Material;
+  lightsNode: THREE.LightsNode;
+  build: () => void;
+  vertexShader: string;
+  fragmentShader: string;
+};
+
+/**
+ * The WGSL a material builds (vertex and fragment) on a box lit by a directional light: three's
+ * own `WGSLNodeBuilder`, as the renderer's node manager runs it, without a GPU. A classic material
+ * is converted as the renderer converts it (`library.fromMaterial`). Two three internals are
+ * stood in: the shared bind groups (`_bindings`, made by `init()`) and the backend's feature
+ * query (false: no optional feature).
+ */
+const buildShader = (material: THREE.Material) => {
+  const renderer = new THREE.WebGPURenderer({ canvas: CANVAS });
+  (renderer as unknown as { _bindings: undefined })._bindings = undefined;
+  renderer.hasFeature = () => false;
+  const scene = new THREE.Scene();
+  const light = new THREE.DirectionalLight();
+  const mesh = new THREE.Mesh(new THREE.BoxGeometry(), material);
+  scene.add(light, mesh);
+  const builder = new THREE.WGSLNodeBuilder(mesh, renderer) as unknown as ShaderBuilder;
+  builder.scene = scene;
+  builder.camera = new THREE.PerspectiveCamera();
+  const lights = renderer.lighting.createNode();
+  lights.setLights([light]);
+  builder.lightsNode = lights;
+  builder.material = renderer.library.fromMaterial(material) ?? material;
+  builder.build();
+  return `${builder.vertexShader}\n${builder.fragmentShader}`;
+};
+
+const NORMAL_TEXTURE_ID = 'layerTestNormal';
+const normalTexture = new THREE.DataTexture(new Uint8Array([128, 128, 255, 255]), 1, 1);
+
+/** Each mesh type's params with a normal map, an emissive and a roughness where it has them */
+const SHADER_TYPES = {
+  BASIC: { classic: THREE.MeshBasicMaterial, params: { color: '#ff0000' } },
+  LAMBERT: {
+    classic: THREE.MeshLambertMaterial,
+    params: { color: '#ff0000', emissive: '#101010', normalMap: NORMAL_TEXTURE_ID },
+  },
+  PHONG: {
+    classic: THREE.MeshPhongMaterial,
+    params: { color: '#ff0000', emissive: '#101010', normalMap: NORMAL_TEXTURE_ID },
+  },
+  STANDARD: {
+    classic: THREE.MeshStandardMaterial,
+    params: {
+      color: '#ff0000',
+      emissive: '#101010',
+      roughness: 0.4,
+      normalMap: NORMAL_TEXTURE_ID,
+    },
+  },
+  PHYSICAL: {
+    classic: THREE.MeshPhysicalMaterial,
+    params: {
+      color: '#ff0000',
+      emissive: '#101010',
+      roughness: 0.4,
+      normalMap: NORMAL_TEXTURE_ID,
+    },
+  },
+} as const;
+
+/** The classic material of a type, its params' texture id as the registered texture */
+const createClassic = (type: keyof typeof SHADER_TYPES) => {
+  const { classic: Classic, params } = SHADER_TYPES[type];
+  const resolved: Record<string, unknown> = { ...params };
+  if ('normalMap' in params) resolved.normalMap = normalTexture;
+  return new Classic(resolved);
+};
+
 beforeAll(() => {
   // The debug env: its warnings (a key registered again with other functions)
   initEnvironment({ search: '?isDebug=true', env: { VITE_APP_ENV: 'development' } });
   registerMaterialLayer(stampLayer);
+  registerMaterialLayer(identityLayer);
+  registerMaterialLayer(bandLayer);
+  saveTexture(normalTexture, NORMAL_TEXTURE_ID, true);
 });
 
 afterEach(() => {
@@ -149,5 +289,63 @@ describe('registerMaterialLayer', () => {
       'layerTest.context': 7,
     } as unknown as MatProps);
     expect(seen).toEqual([7]);
+  });
+});
+
+describe('the built shader', () => {
+  const types = Object.keys(SHADER_TYPES) as (keyof typeof SHADER_TYPES)[];
+
+  test("a material without a layer's key builds the shader it builds without layers", () => {
+    for (const type of types) {
+      const mat = createMaterial({
+        id: `layerTestShaderNone${type}`,
+        type,
+        params: SHADER_TYPES[type].params,
+      } as MatProps);
+      expect(mat.constructor, type).toBe(SHADER_TYPES[type].classic);
+      expect(buildShader(mat), type).toBe(buildShader(createClassic(type)));
+    }
+  });
+
+  test("a plain type with a layer setting every socket to three's default builds its classic shader", () => {
+    for (const type of types) {
+      const mat = createMaterial({
+        id: `layerTestShaderIdentity${type}`,
+        type,
+        params: SHADER_TYPES[type].params,
+        'layerTest.identity': true,
+      } as unknown as MatProps);
+      expect((mat as THREE.NodeMaterial).isNodeMaterial, type).toBe(true);
+      expect(buildShader(mat), type).toBe(buildShader(createClassic(type)));
+    }
+  });
+
+  test("a layer wraps the TSL graph's sockets and the normal-mapped normal", () => {
+    registerTslMaterial('layerTest.shaderGraph', {
+      setup: (_inputs, material) => {
+        material.colorNode = vec3(0.125, 0.25, 0.5);
+      },
+    });
+    const props = {
+      type: 'STANDARDNODEMATERIAL',
+      tslMaterialId: 'layerTest.shaderGraph',
+      params: SHADER_TYPES.STANDARD.params,
+    } as const;
+    const plain = buildShader(createMaterial({ ...props, id: 'layerTestShaderGraph' } as MatProps));
+    const banded = buildShader(
+      createMaterial({
+        ...props,
+        id: 'layerTestShaderGraphBand',
+        'layerTest.band': true,
+      } as unknown as MatProps)
+    );
+    expect(plain).toContain('vec3<f32>( 0.125, 0.25, 0.5 )');
+    expect(banded).not.toBe(plain);
+    // The colour mixed over the graph's, the normal over the normal map's, in the view space
+    expect(banded).toMatch(
+      /DiffuseColor = vec4<f32>\( mix\( nodeConst\d+\.xyz, vec3<f32>\( 1\.0, 1\.0, 0\.0 \)/
+    );
+    expect(banded).toMatch(/normalView = normalize\( mix\( normalize\( \( NORMAL_TBNViewMatrix/);
+    expect(banded).toMatch(/Roughness = .*mix\( object\.nodeUniform\d+, 0\.9/);
   });
 });
