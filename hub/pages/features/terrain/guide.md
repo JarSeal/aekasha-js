@@ -760,7 +760,7 @@ them (`CUTOUT` into a `BAKED` group, `BLEND` into a `BATCHED` one).
 
 ### Runtime decals
 
-A pool ([`createDecalPool`](api:createDecalPool)) is a [`BATCHED` merge
+A pool ([`createDecalPool`](api:DecalPools.createDecalPool)) is a [`BATCHED` merge
 group](hub:features/mesh-merging#pools-decals-and-other-short-lived-members) of up to `maxDecals`
 decals (128), drawn as **one render object**, which recycles its oldest decal when it's full:
 
@@ -798,7 +798,7 @@ const wheel = createDecalTrail(tracks, {
 // each frame: wheel.addPoint(x, z)
 ```
 
-- [`spawnDecal`](api:spawnDecal) stamps a patch of the block's own grid under the decal, so it
+- [`spawnDecal`](api:DecalSpawn.spawnDecal) stamps a patch of the block's own grid under the decal, so it
   follows the ground exactly, without reading more than the cells under it.
   [`spawnRibbonDecal`](api:spawnRibbonDecal) lays a strip along a path, its cell repeating along
   it, and [`createDecalTrail`](api:createDecalTrail) stamps one every 2 m behind a moving point.
@@ -946,7 +946,7 @@ handbook's matrix.
   [`generateLeafCard`](api:generateLeafCard) and
   [`saveLeafCardGeometry`](api:saveLeafCardGeometry): the items.
 - [`spawnDecalSet`](api:spawnDecalSet) and [`getDecalSet`](api:getDecalSet) (`aekasha/terrain`):
-  decal sets; [`createDecalPool`](api:createDecalPool), [`spawnDecal`](api:spawnDecal),
+  decal sets; [`createDecalPool`](api:DecalPools.createDecalPool), [`spawnDecal`](api:DecalSpawn.spawnDecal),
   [`spawnRibbonDecal`](api:spawnRibbonDecal), [`createDecalTrail`](api:createDecalTrail) and
   [`spawnMeshDecalAsync`](api:spawnMeshDecalAsync): runtime decals;
   [`setupDecalMaterial`](api:setupDecalMaterial): the decal material;

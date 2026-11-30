@@ -23,6 +23,7 @@ import { createTextShowcaseBox } from './textShowcaseStations';
  * and its period in physics steps (60 a second) */
 const TURNER = { x: 2.7, z: 0.6, size: 0.8, swing: (50 * Math.PI) / 180, periodSteps: 360 };
 
+// #region material-decals (shown in the Hub: features/decals, "Material decals")
 /** The basic sign's material: a crack and a turned stain over a pale colour, unlit */
 const SIGN_MATERIAL: MatProps = {
   id: 'textShowcaseDecalSign',
@@ -40,6 +41,7 @@ const SIGN_MATERIAL: MatProps = {
     },
   ],
 };
+// #endregion material-decals
 /** The sign: its place across the station on x and its size, standing on the ground */
 const SIGN = { x: 7.4, z: 0.5, width: 0.8, height: 0.6 };
 
@@ -56,6 +58,7 @@ export const createDecalsStationAsync = async (x: number, world: ECSWorld) => {
     { x: x + TURNER.x, y: TURNER.size / 2, z: TURNER.z },
     '#7f8a8f'
   );
+  // #region decal-entity (shown in the Hub: features/decals, "Placed decals")
   // A crack on the box's front face, in its own space: its patch follows the box as it turns
   await createDecalEntityAsync(
     {
@@ -70,6 +73,8 @@ export const createDecalsStationAsync = async (x: number, world: ECSWorld) => {
     },
     { appId: 'textShowcaseDecalsTurnerCrack', world }
   );
+  // #endregion decal-entity
+  // #region material-decals-create (shown in the Hub: features/decals, "Material decals")
   // A material's decals from code: their atlas slots and the layer's code loaded first
   await ensureMaterialDependencies(SIGN_MATERIAL);
   createMeshEntity(
@@ -80,6 +85,7 @@ export const createDecalsStationAsync = async (x: number, world: ECSWorld) => {
     },
     { appId: 'textShowcaseDecalSign', debugData: { name: 'Text showcase: material decals sign' } }
   );
+  // #endregion material-decals-create
   return (step: number) => {
     const angle = TURNER.swing * Math.sin((2 * Math.PI * step) / TURNER.periodSteps);
     world.setTransform(turnerId, {

@@ -5,6 +5,8 @@
 // pool's random stream at the call, before the surface is read, so a replayed scene stamps the
 // same decals.
 import type { DecalPatchCounts } from './DecalPatch';
+// eslint-disable-next-line @typescript-eslint/no-unused-vars -- the JSDoc's {@link createDecalPool} resolves through it
+import type { createDecalPool } from './DecalPools';
 import {
   abandonPatch,
   beginPatch,

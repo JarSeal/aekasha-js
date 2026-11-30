@@ -38,6 +38,8 @@ import type { DecalPatchArrays, DecalPatchCounts } from './DecalPatch';
 import type { DecalSourceContext, DecalSourceLook } from './DecalSources';
 import { assertDecalsInstalled, decalState } from './DecalState';
 import type { DecalPatchTarget } from './DecalSurfaces';
+// eslint-disable-next-line @typescript-eslint/no-unused-vars -- the JSDoc's {@link spawnDecal} resolves through it (a type import: DecalSpawn imports this file)
+import type { spawnDecal } from './DecalSpawn';
 
 const DEFAULTS = {
   maxDecals: 128,

@@ -207,7 +207,7 @@ The surfaces and the TSL pieces terrain materials are built from (the
   workflow](repo:docs/techniques/terrain-blocks-blender.md)), and scatter rocks and lay decals on
   them.
 - **Decals** (`decals/`): the decal material, runtime decal pools
-  ([`createDecalPool`](api:createDecalPool), [`spawnDecal`](api:spawnDecal),
+  ([`createDecalPool`](api:DecalPools.createDecalPool), [`spawnDecal`](api:DecalSpawn.spawnDecal),
   [`spawnRibbonDecal`](api:spawnRibbonDecal), [`createDecalTrail`](api:createDecalTrail),
   [`spawnMeshDecalAsync`](api:spawnMeshDecalAsync)) and nine decal generators
   ([`defineDecalGenerator`](api:defineDecalGenerator), [`bakeDecalGenerator`](api:bakeDecalGenerator)),
