@@ -84,9 +84,21 @@ export const getTextShowcaseStationPose = (x: number): TextShowcasePose => ({
   look: { x, y: 1.6, z: -1 },
 });
 
+/** The hour the scene's sky stands still at (`textShowcaseSky.skybox.json`'s `timeOfDay`): a view
+ * at another time sets it back when the camera flies elsewhere */
+export const TEXT_SHOWCASE_DAY_HOUR = 11;
+
+/** A close view: its id, title and pose, and the hour its sky is set to (default the scene's) */
+export type TextShowcaseView = {
+  id: string;
+  title: string;
+  pose: TextShowcasePose;
+  timeOfDay?: number;
+};
+
 /** Closer looks than a station's (`?textShowcaseStation=<id>` takes these ids too): the Æ
  * magnified past the screen's height, and low over the ground line toward its far end */
-export const TEXT_SHOWCASE_VIEWS: { id: string; title: string; pose: TextShowcasePose }[] = [
+export const TEXT_SHOWCASE_VIEWS: TextShowcaseView[] = [
   {
     id: 'closeUp',
     title: 'Æ close up',
@@ -122,6 +134,19 @@ export const TEXT_SHOWCASE_VIEWS: { id: string; title: string; pose: TextShowcas
     id: 'materialDecals',
     title: 'Material decals',
     pose: { pos: { x: 122.7, y: 1.5, z: 4.2 }, look: { x: 122.7, y: 0.5, z: 0.4 } },
+  },
+  {
+    // Right of the material decals: DANGER plain, worn, thick, stencilled and glowing (p397
+    // Phase 3), and the same at night, where the emissive one glows
+    id: 'textDecalEffects',
+    title: 'Text decal effects',
+    pose: { pos: { x: 128.2, y: 1.4, z: 5.4 }, look: { x: 128.2, y: 0.8, z: 0.3 } },
+  },
+  {
+    id: 'textDecalEffectsNight',
+    title: 'Text decal effects at night',
+    pose: { pos: { x: 128.2, y: 1.4, z: 5.4 }, look: { x: 128.2, y: 0.8, z: 0.3 } },
+    timeOfDay: 22,
   },
 ];
 

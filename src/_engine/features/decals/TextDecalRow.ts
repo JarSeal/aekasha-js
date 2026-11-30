@@ -28,6 +28,30 @@ export const TEXT_DECAL_EFFECT_BITS: Readonly<Record<TextDecalEffect, number>> =
 };
 
 /**
+ * The paint's bevel width, em (at most the font's reach): `paint.thickness` is its slope.
+ * @internal
+ */
+export const TEXT_DECAL_PAINT_BEVEL_EM = 0.04;
+/**
+ * How deep the wear eats at its most (an `amount` of 1 at the noise's peak), em: past a bold
+ * stroke's half width.
+ * @internal
+ */
+export const TEXT_DECAL_WEAR_DEPTH_EM = 0.16;
+/**
+ * How far inside a stroke the wear's `edge` spares it fully, em.
+ * @internal
+ */
+export const TEXT_DECAL_WEAR_INSIDE_EM = 0.05;
+
+/**
+ * A font's paint bevel width, em: `TEXT_DECAL_PAINT_BEVEL_EM`, or less where its field reaches
+ * less (`reach`, the text effects' `getTextEffectReach`).
+ * @internal
+ */
+export const getTextDecalBevelEm = (reach: number) => Math.min(TEXT_DECAL_PAINT_BEVEL_EM, reach);
+
+/**
  * The texels every row has (a variant without effects has only them).
  * @internal
  */
@@ -111,7 +135,7 @@ export const describeTextDecalEffects = (effects: number) =>
 export type TextDecalEffectValues = {
   roughness: number;
   metalness: number;
-  /** The paint's bevel height, em (its thickness × the font's reach). */
+  /** The paint's bevel height, em (its thickness × the font's bevel width). */
   paintHeight: number;
   wearAmount: number;
   wearScale: number;

@@ -36,7 +36,7 @@ export type TextDecalOutline = {
 
 /** Worn paint: a seeded noise eats the glyphs (and the outline), from their edges in. */
 export type TextDecalWear = {
-  /** How much is worn away, 0..1 (default 0.4): at 1 the noise's high spots take whole strokes. */
+  /** How much is worn away, 0..1 (default 0.4): up to 0.16 em deep where the noise peaks, so from about 0.6 its high spots take a bold stroke through. */
   amount?: number;
   /** The noise's cells per em (default 6): larger is finer chipping. */
   scale?: number;
@@ -48,7 +48,7 @@ export type TextDecalWear = {
 
 /** The paint's surface. */
 export type TextDecalPaint = {
-  /** The paint's raised edge, the slope of its bevel (0 flat, 1 at 45°; default none: flat, no normal of its own). Lit by a normal computed per pixel from the distance field. */
+  /** The paint's raised edge, the slope of its bevel 0.04 em wide (0 flat, 1 at 45°; default none: flat, no normal of its own). Lit by a normal computed per pixel from the distance field. */
   thickness?: number;
   /** Its roughness, 0..1 (default 0.6). */
   roughness?: number;

@@ -1,7 +1,9 @@
 // The text showcase's tab (p392 Phase 2): the camera path, and (p394 Phase 2) buttons that hit the
 // Screen text station's dummy. A flight to each station (in front of
-// its sign, a little above) and to the close views (the Æ magnified, the ground line grazing), back to the overview, and a tour that flies station to station,
-// holding at each, until it's stopped. It moves the scene's own camera; in the debug camera (F1)
+// its sign, a little above) and to the close views (the Æ magnified, the ground line grazing, …;
+// p397 Phase 3: one at night, the sky set to its hour, every other flight setting the scene's
+// back), back to the overview, and a tour that flies station to station, holding at each, until
+// it's stopped. It moves the scene's own camera; in the debug camera (F1)
 // the view doesn't follow.
 import * as THREE from 'three/webgpu';
 import {
@@ -12,10 +14,12 @@ import {
   getEntityIdByAppId,
 } from 'aekasha';
 import { createDebuggerTab } from 'aekasha/debug';
+import { setTimeOfDay } from 'aekasha/skybox';
 import { TEXT_SHOWCASE_CAMERA_APP_ID, TEXT_SHOWCASE_SCENE_ID } from './textShowcase';
 import { hitTextShowcaseDummy, TEXT_SHOWCASE_HIT_KINDS } from './textShowcaseScreenText';
 import {
   getTextShowcaseStationPose,
+  TEXT_SHOWCASE_DAY_HOUR,
   TEXT_SHOWCASE_OVERVIEW,
   TEXT_SHOWCASE_STATIONS,
   TEXT_SHOWCASE_VIEWS,
@@ -41,8 +45,15 @@ const stop = () => {
 };
 
 /** Eases the camera from where it is to `to` over `FLIGHT_SEC`, then holds `holdSec` and calls
- * `onDone` (the tour's next leg) */
-const fly = (pose: TextShowcasePose, holdSec = 0, onDone?: () => void) => {
+ * `onDone` (the tour's next leg); the sky set to `timeOfDay` at once (the scene's hour unless a
+ * view's is another) */
+const fly = (
+  pose: TextShowcasePose,
+  holdSec = 0,
+  onDone?: () => void,
+  timeOfDay = TEXT_SHOWCASE_DAY_HOUR
+) => {
+  setTimeOfDay(timeOfDay);
   const world = getECSWorld();
   const cameraId = getEntityIdByAppId(TEXT_SHOWCASE_CAMERA_APP_ID, world);
   if (cameraId === undefined) return;
@@ -117,7 +128,7 @@ export const createTextShowcaseTab = () => {
             title: view.title,
             onClick: () => {
               tourIndex = null;
-              fly(view.pose);
+              fly(view.pose, 0, undefined, view.timeOfDay);
             },
           })),
           {

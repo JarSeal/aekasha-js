@@ -2,10 +2,11 @@
 // material whose variant has its bit (`TextDecalRow.ts`), its values read from the decal's row.
 // Wear and stencil change the glyphs' distances before the coverage, so the fill, the outline,
 // the anti-aliasing ramp and the paint's bevel all follow the worn or cut edge as they follow a
-// glyph's: the wear raises the threshold by a seeded noise in em over the decal's box, less deep
-// inside the strokes by its `edge`; a stencil gap is a distance field of its own (bars across the
+// glyph's: the wear raises the threshold by a seeded noise in em over the decal's box (its depth
+// in em too, so a font's distance range doesn't change it), less deep inside the strokes by its
+// `edge`; a stencil gap is a distance field of its own (bars across the
 // box), intersected with the glyphs' (their min). The paint's thickness is a height over the
-// distance (0 at the edge, its bevel's height 0.45 of the field's range in), its normal from the
+// distance (0 at the edge, its bevel's height `TEXT_DECAL_PAINT_BEVEL_EM` in), its normal from the
 // height's screen derivatives (Mikkelsen's surface gradient, 2010) over the patch's view position:
 // unnormalised, so the bevel's slope is the thickness whatever the decal's size (three's bump
 // node normalises them, a look the same at any scale). The emissive is the fill's coverage × its
@@ -27,14 +28,22 @@ import type { Node } from 'three/webgpu';
 import type { FontData } from '../text/Fonts';
 import type { TextTable } from '../text/TextTable';
 import { textDecalNoise } from './TextDecalNoise';
-import { TEXT_DECAL_EFFECT_BITS, type TextDecalRowLayout } from './TextDecalRow';
+import {
+  TEXT_DECAL_EFFECT_BITS,
+  TEXT_DECAL_WEAR_DEPTH_EM,
+  TEXT_DECAL_WEAR_INSIDE_EM,
+  type TextDecalRowLayout,
+} from './TextDecalRow';
 
 type FloatNode = Node<'float'>;
 type Vec2Node = Node<'vec2'>;
 
-/** The distance where the wear's `edge` stops sparing a stroke's inside: 0.45 of the field's
- * range in from the edge, the effects' reach */
-const INSIDE_DISTANCE = 0.95;
+/** The field's reach inside the edge (the text effects' 0.45 of its half range): no distance
+ * reads past it */
+const FIELD_REACH = 0.45;
+/** The wear noise's range stretched to 0..1: below it no wear, above it the full depth */
+const WEAR_NOISE_FROM = 0.5;
+const WEAR_NOISE_TO = 0.8;
 
 /**
  * What the effect parts read: the decal's row, its layout, and its box coordinate (0..1 over the
@@ -49,6 +58,8 @@ export type TextDecalEffectContext = {
   boxUv: Vec2Node;
   /** Field units per em: the font's `size ÷ pxRange`. */
   fieldPerEm: number;
+  /** The paint's bevel width, em (`getTextDecalBevelEm`). */
+  bevelEm: number;
 };
 
 /**
@@ -93,9 +104,15 @@ export const applyTextDecalDistanceEffects = (
     const wear = ctx.table.readTexel(ctx.row, layout.wear);
     const seed = int(wear.w).toUint() as unknown as Node<'uint'>;
     const noise = textDecalNoise(em.mul(wear.y) as unknown as Vec2Node, seed);
-    // Less deep inside a stroke by `edge`: the inside read from the median, before the wear
-    const inside = smoothstep(0.5, INSIDE_DISTANCE, distance);
-    const erosion = wear.x.mul(noise).mul(float(1).sub(wear.z.mul(inside))) as unknown as FloatNode;
+    // In em, so a font's range doesn't change it: up to the depth at the noise's peaks (its
+    // contrast raised: clean patches between worn spots), less deep inside a stroke by `edge`
+    // (the inside read from the median, before the wear)
+    const insideTo = 0.5 + Math.min(TEXT_DECAL_WEAR_INSIDE_EM * ctx.fieldPerEm, FIELD_REACH);
+    const inside = smoothstep(0.5, insideTo, distance);
+    const erosion = wear.x
+      .mul(smoothstep(WEAR_NOISE_FROM, WEAR_NOISE_TO, noise))
+      .mul(TEXT_DECAL_WEAR_DEPTH_EM * ctx.fieldPerEm)
+      .mul(float(1).sub(wear.z.mul(inside))) as unknown as FloatNode;
     worn = distance.sub(erosion) as unknown as FloatNode;
     wornTrue = trueDistance.sub(erosion) as unknown as FloatNode;
   }
@@ -125,7 +142,8 @@ export const getTextDecalPaintNormal = (ctx: TextDecalEffectContext, distance: F
   const { layout } = ctx;
   if (!(layout.effects & TEXT_DECAL_EFFECT_BITS.thickness)) return null;
   const bevelHeight = ctx.table.readTexel(ctx.row, layout.box).z;
-  const height = bevelHeight.mul(smoothstep(0.5, INSIDE_DISTANCE, distance));
+  const bevelTo = 0.5 + Math.min(ctx.bevelEm * ctx.fieldPerEm, FIELD_REACH);
+  const height = bevelHeight.mul(smoothstep(0.5, bevelTo, distance));
   const sigmaX = dFdx(positionView) as unknown as Node<'vec3'>;
   const sigmaY = dFdy(positionView) as unknown as Node<'vec3'>;
   const n = normalView as unknown as Node<'vec3'>;

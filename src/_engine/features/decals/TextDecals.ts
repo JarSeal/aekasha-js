@@ -48,6 +48,7 @@ import {
 import { createTextDecalMaterial, TEXT_DECAL_ROW_ATTRIBUTE } from './TextDecalMaterial';
 import {
   describeTextDecalEffects,
+  getTextDecalBevelEm,
   getTextDecalEffectBits,
   TEXT_DECAL_EFFECT_BITS,
   getTextDecalRowLayout,
@@ -225,7 +226,7 @@ const resolveEffectValues = (
   return {
     roughness: checkNumber('paint.roughness', paint?.roughness, DEFAULTS.roughness, where, 0, 1),
     metalness: checkNumber('paint.metalness', paint?.metalness, DEFAULTS.metalness, where, 0, 1),
-    paintHeight: thickness * getTextEffectReach(font),
+    paintHeight: thickness * getTextDecalBevelEm(getTextEffectReach(font)),
     wearAmount: checkNumber('wear.amount', wear?.amount, DEFAULTS.wearAmount, where, 0, 1),
     wearScale: checkNumber('wear.scale', wear?.scale, DEFAULTS.wearScale, where, 0, Infinity, true),
     wearEdge: checkNumber('wear.edge', wear?.edge, DEFAULTS.wearEdge, where, 0, 1),

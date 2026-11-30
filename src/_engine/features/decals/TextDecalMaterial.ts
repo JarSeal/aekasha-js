@@ -35,6 +35,7 @@ import {
 import type { Node } from 'three/webgpu';
 import type { FontData } from '../text/Fonts';
 import { getMtsdfScreenPxRange, sampleMtsdfFields, type MtsdfAtlas } from '../text/MtsdfNode';
+import { getTextEffectReach } from '../text/TextEffectLayout';
 import type { TextTable } from '../text/TextTable';
 import { TEXT_DECAL_CELL_GLYPHS, type TextDecalGridStore } from './TextDecalGrid';
 import {
@@ -45,7 +46,11 @@ import {
   getTextDecalPaintNormal,
   type TextDecalEffectContext,
 } from './TextDecalEffects';
-import { describeTextDecalEffects, getTextDecalRowLayout } from './TextDecalRow';
+import {
+  describeTextDecalEffects,
+  getTextDecalBevelEm,
+  getTextDecalRowLayout,
+} from './TextDecalRow';
 import type { TextDecalBlend } from './TextDecalSource';
 
 /**
@@ -113,6 +118,7 @@ export const createTextDecalMaterial = (
     layout: getTextDecalRowLayout(effects),
     boxUv: getTextDecalBoxUv(),
     fieldPerEm: getTextDecalFieldPerEm(font),
+    bevelEm: getTextDecalBevelEm(getTextEffectReach(font)),
   };
   // Wear and stencil: the distances worn and cut, before the coverage and its ramp
   const { distance, trueDistance } = applyTextDecalDistanceEffects(

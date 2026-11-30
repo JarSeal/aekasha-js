@@ -219,8 +219,9 @@ const profiles: SbpProfile[] = [
         // p377 Phase 3: 15 → 19 KiB (18.0 KiB): `streamingGrid`'s ruin kit, kept to 16 cells for it.
         // p310: 19 → 27 KiB (25.9 KiB): `terrainShowcase`'s data (6.5 KiB) and `exampleTerrain`'s
         // (1.5 KiB). p392: 27 → 29 KiB (27.7 KiB): `textShowcase`'s data (six stations, three
-        // fonts, the JSON texts)
-        app: 29 * KIB,
+        // fonts, the JSON texts). p397 Phase 3: 29 → 30 KiB (29.3 KiB): its text decal effects
+        // panel (five decals and their captions)
+        app: 30 * KIB,
         toolkit: 7 * KIB,
       },
       modules: {

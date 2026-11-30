@@ -557,6 +557,18 @@ export const SCENE_VERIFY_CONFIG: Record<string, SceneVerifyConfig> = {
         reason:
           "Material decals (p396 Phase 4): a crate's on every face, a panel's from two atlases over its glow, a basic sign's",
       },
+      {
+        id: 'textDecalEffects',
+        params: { textShowcaseStation: 'textDecalEffects' },
+        reason:
+          'Text decal effects (p397 Phase 3): DANGER plain, worn, thick, stencilled and glowing, each in its pool for its effects',
+      },
+      {
+        id: 'textDecalEffectsNight',
+        params: { textShowcaseStation: 'textDecalEffectsNight' },
+        reason:
+          'Text decal effects at night (p397 Phase 3): the sky at 22:00, the emissive DANGER glowing, the thick one lit by the night',
+      },
     ],
     // The scene's tab (its stations and camera path), the Text tab and the first text's edit
     // window (p392 Phase 3: the Sizing sign's title, a text made in code), whose Opacity is undone

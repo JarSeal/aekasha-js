@@ -8,6 +8,7 @@ import {
   registerOnSceneExit,
 } from 'aekasha';
 import { getPhysicsSubStepIndex } from 'aekasha/physics';
+import { onSkyBoxChange, setTimeOfDay } from 'aekasha/skybox';
 import { setTextEffectClock } from 'aekasha/text';
 import {
   createAttachedStation,
@@ -98,16 +99,32 @@ const getStationX = (id: string) =>
 
 /**
  * `?textShowcaseStation=<id>` starts the camera at that station or close view (the scene runner's
- * variants, `devTools/verify/scenes.config.ts`, and a close look); an unknown id is ignored
+ * variants, `devTools/verify/scenes.config.ts`, and a close look), and the sky at a view's hour;
+ * an unknown id is ignored
  */
+/** A night view's sky listener, removed at the scene's exit if the sky never came */
+let stopSkyListener = () => {};
+
 const placeCameraFromUrl = (measure: TextMeasureParams | null) => {
   const wanted = new URLSearchParams(window.location.search).get('textShowcaseStation');
   const station = TEXT_SHOWCASE_STATIONS.find((candidate) => candidate.id === wanted);
+  const view = TEXT_SHOWCASE_VIEWS.find((candidate) => candidate.id === wanted);
   const pose = measure
     ? TEXT_MEASURE_POSE[measure.view]
     : station
       ? getTextShowcaseStationPose(station.x)
-      : TEXT_SHOWCASE_VIEWS.find((view) => view.id === wanted)?.pose;
+      : view?.pose;
+  // A view at night: the sky, standing still, set to its hour once it's active (the scene's
+  // default sky box is activated after this code, in the load's `created` step)
+  const timeOfDay = measure ? undefined : view?.timeOfDay;
+  if (timeOfDay !== undefined) {
+    const stop = onSkyBoxChange((_sky, reason) => {
+      if (reason !== 'activate') return;
+      setTimeOfDay(timeOfDay);
+      stop();
+    });
+    stopSkyListener = stop;
+  }
   const world = getECSWorld();
   const cameraId = getEntityIdByAppId(TEXT_SHOWCASE_CAMERA_APP_ID, world);
   if (!pose || cameraId === undefined) return;
@@ -167,6 +184,8 @@ export const scene = async () => {
     visit.isCurrent = false;
     world.removeSystem(STEP_SYSTEM_ID);
     setTextEffectClock(null);
+    stopSkyListener();
+    stopSkyListener = () => {};
     clearScreenTextStation();
     visit.cleanup();
   });

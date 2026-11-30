@@ -454,9 +454,10 @@ describe('text decal effects', () => {
       wearSeed: 7,
       emissiveIntensity: 2,
     });
-    // The emissive's colour the fill's; the bevel the thickness × the reach (0.075 em)
+    // The emissive's colour the fill's; the bevel the thickness × its width (0.04 em, within the
+    // font's reach of 0.075)
     expect(values.effects.emissive.getHexString()).toBe('ff0000');
-    expect(values.effects.paintHeight).toBeCloseTo(0.0375, 6);
+    expect(values.effects.paintHeight).toBeCloseTo(0.02, 6);
     // "AB", 1 em square, contained in 1 × 0.5 m: 0.5 m an em, the box 2 × 1 em
     expect([values.boxWidth, values.boxHeight, values.metresPerEm]).toEqual([2, 1, 0.5]);
     // Without effects: the plain pool, the paint's defaults
