@@ -4,7 +4,9 @@
 // surface's, its `uv` 0..1 over the box, and the fragment finds the glyphs under it in the pool's
 // grid store (`TextDecalGrid.ts`): its cell's list, each listed glyph's rect and tile, a sample
 // each (at level 0: in a branch), their distances' max (the glyphs' union). The row says which:
-// its grid start, -1 for a flat decal. The fill is p392's MTSDF coverage (`MtsdfNode.ts`), the
+// its grid start, -1 for a flat decal. Phase 3: the variant's effects (`TextDecalEffects.ts`),
+// wear and stencil changing the distances, the emissive from the fill. The fill is p392's MTSDF
+// coverage (`MtsdfNode.ts`), the
 // outline a coverage of the true distance under it (p393's, composited the same way), both from
 // the distances after the branch, so the screen range's derivatives stay in uniform control flow
 // (a grid decal's from its box UV × the atlas UV per box unit, the glyph UV's own scale). Each
@@ -34,7 +36,14 @@ import type { FontData } from '../text/Fonts';
 import { getMtsdfScreenPxRange, sampleMtsdfFields, type MtsdfAtlas } from '../text/MtsdfNode';
 import type { TextTable } from '../text/TextTable';
 import { TEXT_DECAL_CELL_GLYPHS, type TextDecalGridStore } from './TextDecalGrid';
-import { describeTextDecalEffects } from './TextDecalRow';
+import {
+  applyTextDecalDistanceEffects,
+  getTextDecalBoxUv,
+  getTextDecalEmissive,
+  getTextDecalFieldPerEm,
+  type TextDecalEffectContext,
+} from './TextDecalEffects';
+import { describeTextDecalEffects, getTextDecalRowLayout } from './TextDecalRow';
 import type { TextDecalBlend } from './TextDecalSource';
 
 /**
@@ -59,7 +68,7 @@ type Vec3Node = Node<'vec3'>;
  * @param effects the variant: the effects its graph is built with (`TEXT_DECAL_EFFECT_BITS`)
  */
 export const createTextDecalMaterial = (
-  font: Pick<FontData, 'atlas' | 'atlasWidth' | 'atlasHeight' | 'pxRange' | 'type' | 'id'>,
+  font: Pick<FontData, 'atlas' | 'atlasWidth' | 'atlasHeight' | 'pxRange' | 'size' | 'type' | 'id'>,
   table: TextTable,
   grid: TextDecalGridStore,
   blend: TextDecalBlend,
@@ -96,8 +105,19 @@ export const createTextDecalMaterial = (
     });
     return vec2(distance, trueDistance);
   })() as unknown as Node<'vec2'>;
-  const distance = distances.x as unknown as FloatNode;
-  const trueDistance = distances.y as unknown as FloatNode;
+  const effectContext: TextDecalEffectContext = {
+    table,
+    row,
+    layout: getTextDecalRowLayout(effects),
+    boxUv: getTextDecalBoxUv(),
+    fieldPerEm: getTextDecalFieldPerEm(font),
+  };
+  // Wear and stencil: the distances worn and cut, before the coverage and its ramp
+  const { distance, trueDistance } = applyTextDecalDistanceEffects(
+    effectContext,
+    distances.x as unknown as FloatNode,
+    distances.y as unknown as FloatNode
+  );
   // After the branch: the screen range's derivatives need uniform control flow. A grid decal's
   // UV scaled to the atlas's has its glyphs' derivatives
   const rangeUv = select(isGrid, uv.mul(scaleTexel.xy), uv) as unknown as Node<'vec2'>;
@@ -121,6 +141,8 @@ export const createTextDecalMaterial = (
   const rgb = premultiplied.div(max(alpha, 1e-4)) as unknown as Vec3Node;
 
   material.colorNode = vec4(rgb, 1) as unknown as THREE.Node<'vec4'>;
+  const emissive = getTextDecalEmissive(effectContext, fill);
+  if (emissive) material.emissiveNode = emissive as unknown as THREE.Node<'vec3'>;
   material.opacityNode = alpha as unknown as THREE.Node<'float'>;
   // The paint's surface: the outline texel's w and the scale texel's z
   material.roughnessNode = outlineTexel.w as unknown as THREE.Node<'float'>;

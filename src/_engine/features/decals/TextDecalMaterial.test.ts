@@ -21,12 +21,14 @@ const font = {
   atlas,
   atlasWidth: 64,
   atlasHeight: 64,
+  size: 48,
   pxRange: 8,
 };
 
-/** A quad as a pool's patch: its atlas UVs and its row */
+/** A quad as a pool's patch: its atlas UVs, its box UVs and its row */
 const createQuad = () => {
   const geometry = new THREE.PlaneGeometry(1, 1);
+  geometry.setAttribute('uv1', geometry.getAttribute('uv').clone());
   geometry.setAttribute(
     TEXT_DECAL_ROW_ATTRIBUTE,
     new THREE.BufferAttribute(new Float32Array(4), 1)
@@ -98,6 +100,37 @@ describe('createTextDecalMaterial', () => {
     expect(createMaterial('CUTOUT', wear | emissive).name).toBe(
       'textDecal:testSans:CUTOUT:wear+emissive'
     );
+  });
+
+  it('builds an effect’s part only into a variant with its bit', () => {
+    const { wear, thickness, stencil, emissive } = TEXT_DECAL_EFFECT_BITS;
+    const plainMaterial = createMaterial('BLEND');
+    const plain = buildShader(plainMaterial, createQuad());
+    expect(plain).not.toMatch(/aekTextDecalNoise|vTextDecalBoxUv|fract\(/);
+    expect(plainMaterial.emissiveNode).toBeNull();
+    // Wear: the noise over the box's em; it reads the box and wear texels
+    const worn = buildShader(createMaterial('BLEND', wear), createQuad());
+    expect(worn).toMatch(/fn aekTextDecalNoise ?\(/);
+    expect(worn).toMatch(/vTextDecalBoxUv/);
+    expect(worn.match(/textureLoad\(/g)!.length).toBe(plain.match(/textureLoad\(/g)!.length + 2);
+    // Stencil: the gaps' distance across the box, no noise
+    const cut = buildShader(createMaterial('BLEND', stencil), createQuad());
+    expect(cut).toMatch(/fract\(/);
+    expect(cut).not.toMatch(/aekTextDecalNoise/);
+    // Emissive: the emissive node, the box not read
+    const glowing = createMaterial('BLEND', emissive);
+    expect(glowing.emissiveNode).not.toBeNull();
+    expect(buildShader(glowing, createQuad())).not.toMatch(/vTextDecalBoxUv/);
+    // All of them: the derivatives still after the grid's samples, at main's top level
+    const all = buildShader(
+      createMaterial('CUTOUT', wear | thickness | stencil | emissive),
+      createQuad()
+    );
+    const main = all.slice(all.lastIndexOf('fn main('));
+    const derivative = main.search(/dpdx\(/);
+    expect(derivative).toBeGreaterThan(main.lastIndexOf('textureSampleLevel('));
+    const before = main.slice(0, derivative);
+    expect(before.split('{').length - before.split('}').length).toBe(1);
   });
 
   it('disposes its table and grids with it', () => {
