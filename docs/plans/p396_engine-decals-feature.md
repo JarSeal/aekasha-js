@@ -1,4 +1,4 @@
-Status: in progress | Phases 1-4 implemented
+Status: in progress | Phases 1-5 implemented
 Category: Decals, Rendering
 Epic: p390_text-rendering-and-text-decals.md
 Blocks: p397_text-decals.md, p398_decal-editing-and-bake.md
@@ -435,12 +435,56 @@ As built (decisions A-H, with the user; D2 changed where marked):
   stripe decal generator (D2's example cell), p398's editor over the decals' uniforms (moving a
   decal rebuilds nothing), a palette member's decals.
 
-### Phase 5: The Hub and the docs
+### Phase 5: The Hub and the docs — done
 
 `features/decals/CLAUDE.md` (its `##` sections: projected decals, surfaces and sources, placed
 decals, the material decal layer), its map line; the Hub's Decals feature page (`aek:covers`);
 `docs/techniques/decals.md`; `src/toolkit/terrain/CLAUDE.md` and the terrain Hub page pointing at
 it; the root `CLAUDE.md` (the feature list, nineteen with `text()`), `readme.md`.
+
+Steps (2026-11-30, with the user): 1. the `CLAUDE.md` files; 2. the handbook; 3. the Hub's Decals
+page; 4. the other Hub pages and the readme.
+
+As built:
+
+- **`src/_engine/features/decals/CLAUDE.md`**: `## Projected decals`, `## Decal surfaces and
+  sources`, `## Placed decals`, `## The material decal layer` (Phases 2-4's rules, each with its
+  tests and check). The root `CLAUDE.md`: its map line, "nineteen" (the features folder, the
+  Bootstrap list with `decals()`), the data pipeline's scene and material `decals`, the toolkit
+  catalogue's `decals/` and the Terrain section. `features/terrain/CLAUDE.md`' pointer;
+  `src/toolkit/terrain/CLAUDE.md`'s entry is "Runtime decals on blocks" (the block surface,
+  ribbons, the deprecated names, the measured figures; the pool mechanics only in the engine's
+  file).
+- **The handbook:** `docs/techniques/decals.md` (the three kinds, the `DECAL` maps and your own
+  cells, the decal material's parameters, pools, placed and material decals, surfaces and sources,
+  the `renderOrder` bands, the pitfalls Phases 3-4 found) takes the general part of
+  `terrain-decals.md`, which keeps decal sets, decals on a block's grid, ribbons and trails (a new
+  options table) and links it. A material decal's cost: its samples on every pixel of the
+  material's meshes (the rect is a step mask, not a branch). `README.md` (four general pages, the
+  index rows), `structure-materials.md` (placed and material decals; a structure material is a
+  terrain material, so it takes no material decals). Its code is inline: a GitHub page can't
+  include `#region`s.
+- **The Hub's Decals page** (`hub/pages/features/decals/`, World, order 56, `aek:image`
+  `scene:textShowcase` (the user takes better pictures later), icon `layers`: the Hub has no stamp
+  icon): `aek:covers` the four sections; the guide's sizes from `{{sbp:…}}`; three `#region`s in
+  `textShowcaseDecals.ts` (`decal-entity`, `material-decals`, `material-decals-create`; comments
+  only). **`yarn hub:build` failed on the branch before this phase** (6 ambiguous `api:` links: the
+  engine's and the deprecated wrappers' `createDecalPool` and `spawnDecal`): the pages link
+  `api:DecalPools.createDecalPool`, `api:DecalSpawn.spawnDecal` (and the types
+  `DecalPools.CreateDecalPoolOpts`, `DecalPools.DecalPool`, `DecalSpawn.SpawnDecalOpts`). The
+  engine JSDoc's five `{@link createDecalPool}` / `{@link spawnDecal}` linked nowhere (TypeDoc
+  resolves a link through the file's scope): `DecalPools.ts` and `DecalSpawn.ts` `import type` the
+  other's function, each with an `eslint-disable … -- reason` (a type import: no runtime cycle).
+- **The other Hub pages:** the terrain guide (install, the decals section's intro, "Runtime decals
+  on blocks" on `aekasha/decals` with `registerTerrainDecalSurface()`, Key APIs, Read more), the
+  toolkit guide, mesh merging's pools paragraph, rendering's bands, scenes and assets (the scene's
+  and a material's `decals`: the lists, the texture closure, the manifest, the asset table), the
+  Documentation landing page (the `aekasha/decals` row, the factories) and architecture page,
+  "nineteen" on the quick start and smallest build pages. `readme.md`: a Decals engine feature,
+  the toolkit's terrain decals, the project tree, the guides line.
+- **Verified:** `yarn hub:build --no-embed` (with the API) passes, no decal warning (its 17 are
+  older: terrain and physics `{@link}`s, `fogShowcase`'s image, the search index at 782 KiB
+  gzipped against 450); `tsc`, the changed files' lint, `yarn test` (547 files).
 
 ### Phase 6: Versions and done
 

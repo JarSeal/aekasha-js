@@ -37,6 +37,7 @@ import { createPhysicsEntity } from 'aekasha/physics';
 | [`aekasha/streaming`](hub:documentation/aekasha/streaming)                 | World streaming: a scene's cells, loaded and unloaded around a focus.                                                                                                                                                                                                            |
 | [`aekasha/instancing`](hub:documentation/aekasha/instancing)               | Instanced mesh pools.                                                                                                                                                                                                                                                            |
 | [`aekasha/merging`](hub:documentation/aekasha/merging)                     | Mesh merge groups: static meshes drawn as one merged mesh, moving ones as one batch.                                                                                                                                                                                             |
+| [`aekasha/decals`](hub:documentation/aekasha/decals)                       | Decals: pools stamped on any mesh, decals placed on a target, and a material's own decals in its UV space.                                                                                                                                                                       |
 | [`aekasha/texturesets`](hub:documentation/aekasha/texturesets)             | Texture sets: packed PBR maps with their surface facts, and the `{ textureSet }` material input.                                                                                                                                                                                 |
 | [`aekasha/terrain`](hub:documentation/aekasha/terrain)                     | Terrain blocks: spawning them and their generators.                                                                                                                                                                                                                              |
 | [`aekasha/text`](hub:documentation/aekasha/text)                           | Text: `*.font.json` fonts (distance field atlases and their layouts), loaded with a scene or from code.                                                                                                                                                                          |
@@ -55,8 +56,8 @@ import { createPhysicsEntity } from 'aekasha/physics';
 - Each feature's entry exports its factory, named after it: `physics()` (with
   `physicsTiers()`, the simulation tiers), `character()`, `skyBox()`, `surfaceConditions()`
   (with `rainOcclusion()`, the rain occlusion map), `fog()`, `lod()`, `spatial()`, `instancing()`,
-  `lines()`, `text()`, `postFx()`, `viewports()`, `streaming()`, `merging()`, `textureSets()` and
-  `terrain()`. A
+  `lines()`, `text()`, `postFx()`, `viewports()`, `streaming()`, `merging()`, `decals()`,
+  `textureSets()` and `terrain()`. A
   feature is installed only when [`InitEngine`](api:InitEngine)'s `features` lists it (see
   [How the app starts](hub:examples/quick-start#how-the-app-starts)), and a production build holds
   only what's listed.

@@ -446,8 +446,8 @@ minutes kept the same buffers and slots, and the renderer the same geometries an
 
 A `TRANSFORM` written outside `MAIN` reaches the batch the next frame, while
 `updateMergeMember` rewrites the slot at once: the example's respawn draws its new geometry at the
-old place for a frame unless it runs in a `MAIN` system. The toolkit's runtime decals
-([Terrain](hub:features/terrain#runtime-decals)) are such a pool built for it: each decal's entity
+old place for a frame unless it runs in a `MAIN` system. The decals feature's pools
+([Decals](hub:features/decals#stamping-decals-pools)) are such a pool built for it: each decal's entity
 stays at the origin with its patch in world space, so a respawn is the rewrite alone, from any
 stage.
 
