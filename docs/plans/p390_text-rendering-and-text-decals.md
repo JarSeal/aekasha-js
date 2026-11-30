@@ -1,6 +1,6 @@
 Status: draft | not-implemented
 Category: Text
-Blocks: p391_font-assets-and-msdf-font-tool.md, p392_text-feature-msdf-renderer.md, p393_text-effects.md, p394_labels-screen-text-and-debug-text.md, p395_dynamic-glyph-atlas.md, p396_engine-decals-feature.md, p397_text-decals.md, p398_decal-editing-and-bake.md, p399_text-showcase-scene-and-hub.md
+Blocks: _DONE_p391_font-assets-and-msdf-font-tool.md, _DONE_p392_text-feature-msdf-renderer.md, _DONE_p393_text-effects.md, _DONE_p394_labels-screen-text-and-debug-text.md, p395_dynamic-glyph-atlas.md, p396_engine-decals-feature.md, p397_text-decals.md, p398_decal-editing-and-bake.md, p399_text-showcase-scene-and-hub.md
 Related: `src/_engine/features/lines/CLAUDE.md` (the handle + entity pattern text copies), `src/_engine/ui/CLAUDE.md`'s Game UI (the HTML world anchors, the other label route), `src/toolkit/terrain/CLAUDE.md` (p309's decal material and runtime decals, which p396 generalizes), `src/_engine/features/terrain/CLAUDE.md` (decal sets), `src/_engine/debug/editors/CLAUDE.md` (the material editor p398 extends), `src/_engine/kernel/render/CLAUDE.md` (texture bakes, p398's bake), `devTools/assetPipeline/CLAUDE.md` (where p391's font encoder goes)
 
 # Text Rendering and Text Decals — Epic
@@ -131,8 +131,9 @@ the table, no variant. A variant is built once per font, effect set and blend mo
 
 ### D5. Fonts: a font asset, charsets, and the dynamic atlas later
 
-- **Input formats:** TTF and OTF (TrueType or CFF outlines). WOFF and WOFF2 are decoded by the
-  tool first. Variable fonts are read at a named or default instance. Colour fonts (COLR, SVG,
+- **Input formats:** TTF, OTF (TrueType or CFF outlines) and WOFF. WOFF2 and variable fonts are
+  refused for now (p391 D1: its generator reads a font file at its default instance only, and has
+  no brotli); a static instance in one of the three formats is the route. Colour fonts (COLR, SVG,
   bitmap emoji) are out of scope.
 - **The Ækasha font** is a `*.font.json` (its source font beside it, like a model's GLB) that
   `yarn assets` encodes into an MTSDF atlas plus a layout JSON (metrics, advances, plane and atlas
@@ -206,6 +207,9 @@ texture and the material JSON change; a production build has no saving (that nee
    confirmed), the native tool where present, then a TypeScript port of msdfgen's core (edge
    colouring, the distance per channel, error correction) as the last resort. The spike's
    go / no-go decides p395 too (it needs a generator that runs in a browser worker).
+   **Decided** (p391 Phase 1, 2026-11-27): msdfgen-wasm is MSDF-only, so a hybrid: its MSDF in RGB,
+   our own true SDF in alpha, fontkit for metrics and GPOS kerning (msdfgen-wasm reads none).
+   p391 D1 has the figures and what the hybrid can't read (WOFF2, variable fonts).
 2. **Effect reach** is bounded by `pxRange` (see the explainer). Documented, with the atlas cost
    of a larger range.
 3. **Complex scripts** (Arabic, Indic, Thai) need shaping (HarfBuzz), and colour emoji need colour
@@ -229,6 +233,28 @@ texture and the material JSON change; a production build has no saving (that nee
   `p390-text`). One PR into `main` when p394 is done, or p395 when its spike is a go and it's built
   by then: engine minor (the `text()` feature), toolkit minor (the fonts), app minor (the scene's
   stations).
+  - **p391 was built on its own branch**, `p391_font-assets-and-msdf-font-tool` (from `main` at
+    `916af9ce`), which is `p390-text`'s base (2026-11-28, with the user): `p390-text` is created
+    from its last commit, and p392 starts there. p391 bumped no version. Its `CHANGELOG.md` entry
+    is the branch's (`## 2026-11-28 — p390-text (p391 Phases 1-6)`): each plan adds to it, and its
+    part headings stay unnumbered (`### Engine (a minor, numbered at the p390-text merge)`), so
+    the Hub's What's new shows no version `package.json` lacks.
+  - **Before the PR:** the date and the plans in the entry's heading; the bumps (engine, toolkit
+    and app minors, each once, at the level of the biggest change since `main`) and the part
+    headings' numbers and codenames; `yarn verify:baselines --update` (the API baseline gains
+    `aekasha/text` and p391's font names on `aekasha/schemas`, and whatever p392-p395 add);
+    `yarn checkVersions --against main`, which fails on this branch until the bumps; the scene
+    runner's `textShowcase` baselines on both backends (`yarn verify:scenes --only textShowcase
+    --update`, and with `--webgl`; p392's overview and `json` variant aren't recorded yet); and
+    p391's D5 end-to-end check (`yarn build` fails on a stale `collectFromScenes` font a shipped
+    scene's `texts` write, and passes after `yarn assets`).
+  - **p394 done (2026-11-30): the PR is due.** p395 isn't built (its spike not started), so the
+    PR goes in with p391-p394 and p395 lands on a later branch of its own. The "Before the PR"
+    items are done (p394 Phase 5): the entry dated with the four plans, engine 6.32.0, toolkit
+    3.9.0, app 1.39.0 (no codename change), `yarn verify:baselines --update`, `textShowcase`'s
+    scene runner baselines on both backends (after the snapshot fix,
+    `_DONE_i175_screen-text-twice-as-large-in-scene-runner-webgpu.md`), and the D5 check
+    (failed, then passed). `yarn checkVersions --against main` passes.
 - **`p396-decals`** (integration branch, from `main` after `p390-text` merged, since p397 needs
   the MTSDF node): p396, p397 and p398. One PR into `main` after p398: engine minor (`decals()`),
   toolkit minor (the deprecated wrappers, the terrain decals on the engine core), app minor.

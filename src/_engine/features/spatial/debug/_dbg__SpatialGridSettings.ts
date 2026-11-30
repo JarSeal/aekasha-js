@@ -23,6 +23,10 @@ export type DomainDebugSettings = {
   cellsColor: number;
   showOversized: boolean;
   oversizedColor: number;
+  // p394 D4
+  /** Each occupied cell's member count drawn at its centre (debug text); absent in an entry
+   * saved before it: off. */
+  showCounts?: boolean;
 };
 
 /** The tab's state: the shown domain and each domain's settings (its `persistKeys`). */

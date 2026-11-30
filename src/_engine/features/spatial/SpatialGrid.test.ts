@@ -92,6 +92,28 @@ describe('SpatialGrid between a removal and the next rebuild', () => {
 });
 
 describe('SpatialGrid', () => {
+  // p394 D4: the cell counts overlay reads the two together
+  test('each occupied cell’s member count at its dense index, as its bounds', () => {
+    const grid = new SpatialGrid({ cellSize: 10, maxMembers: 8 });
+    grid.addMember(1, 5, 5, 5, 1);
+    grid.addMember(2, 6, 5, 5, 1); // the same cell
+    grid.addMember(3, 15, 5, 5, 1);
+    grid.addMember(4, 15, 25, 5, 1);
+    grid.addMember(5, 7, 4, 3, 1); // the first cell again
+    grid.rebuild();
+    const bounds = new Float32Array(4 * 6);
+    const counts = new Uint32Array(4);
+    expect(grid.getOccupiedCellBoundsInto(bounds)).toBe(3);
+    expect(grid.getOccupiedCellCountsInto(counts)).toBe(3);
+    const byCell = new Map<string, number>();
+    for (let c = 0; c < 3; c++)
+      byCell.set(Array.from(bounds.subarray(c * 6, c * 6 + 3)).join(), counts[c]);
+    expect(Object.fromEntries(byCell)).toEqual({ '0,0,0': 3, '10,0,0': 1, '10,20,0': 1 });
+    // A buffer too short: the count still the occupied cells', the rest dropped
+    const short = new Uint32Array(1);
+    expect(grid.getOccupiedCellCountsInto(short)).toBe(3);
+  });
+
   test('finds the members whose cells a query reaches, after a rebuild', () => {
     const grid = new SpatialGrid({ cellSize: 10, maxMembers: 4 });
     grid.addMember(1, 5, 5, 5, 1);

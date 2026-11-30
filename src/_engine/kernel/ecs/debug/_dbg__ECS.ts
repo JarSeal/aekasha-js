@@ -37,10 +37,19 @@ import {
 import { isCurrentlyLoading } from '../../scene/SceneLoader';
 import type { PropertyGridItem } from '../../../ui/forms/PropertyGridItems';
 import { createDebugWindowGrid, getInfoRowItem } from '../../../debug/_dbg__DebugWindowGrid';
+import {
+  ENTITY_NAMES_DEFAULT_RADIUS,
+  ENTITY_NAMES_MAX_RADIUS,
+  ENTITY_NAMES_MIN_RADIUS,
+  entityNamesState,
+  setEntityNamesShown,
+} from './_dbg__EntityNames';
 
 /** The edit windows' kind: one window per world, keyed by its id */
 export const EDIT_ECS_WORLD_WIN_ID = 'ecsWorldEditorWindow';
 const TAB_ID = 'ecsControls';
+/** The tab's own settings (the overlays'), apart from `ECS_LS_KEY`'s per-world storage modes */
+const ECS_TAB_LS_KEY = 'AEK_debugECS';
 let worldRegistryListenerRegistered = false;
 const refreshECSTab = () => updateDebuggerTab(TAB_ID);
 
@@ -209,9 +218,16 @@ export const _initECSDebugGUI = () => {
     icon: 'ecs',
     // A refresh re-reads what it shows: kept open on a scene change (p806 D5)
     keepOnSceneChange: true,
-    // The whole 'AEK_ecs' key IS the per-world-id list (see ECSComponentStorage.ts) - there is
-    // no separate tab-only field, so the tab button stays disabled (kept for consistency)
-    clearLSButton: true,
+    // The overlays' settings (p394 D4); the per-world storage modes are 'AEK_ecs' (see
+    // ECSComponentStorage.ts), cleared by the list's own button
+    lsKey: ECS_TAB_LS_KEY,
+    state: entityNamesState,
+    persistKeys: ['entityNames', 'entityNamesRadius'],
+    onClearLS: () => {
+      entityNamesState.entityNamesRadius = ENTITY_NAMES_DEFAULT_RADIUS;
+      setEntityNamesShown(false);
+      refreshECSTab();
+    },
     headerButtons: () => [
       createClearListLSButton({
         hasData: () => lsKeyHasData(ECS_LS_KEY),
@@ -233,6 +249,24 @@ export const _initECSDebugGUI = () => {
           getDraggableWindowsOfKind(EDIT_ECS_WORLD_WIN_ID).map((win) => String(win.data?.id)),
         perItemConfig: { onClick: openEditECSWorldWindow },
       }),
+      // --- Overlays (p394 D4) ---
+      {
+        pane: true,
+        content: [
+          {
+            key: 'entityNames',
+            label: 'Entity names (default world)',
+            onChange: (value) => setEntityNamesShown(Boolean(value)),
+          },
+          {
+            key: 'entityNamesRadius',
+            label: 'Entity names radius (m)',
+            min: ENTITY_NAMES_MIN_RADIUS,
+            max: ENTITY_NAMES_MAX_RADIUS,
+            step: 1,
+          },
+        ],
+      },
       // --- Benchmark ---
       // Always targets the default world — reuses _dbg__ECSStressTest.ts' spawn logic so Map vs
       // Typed Array can be compared live: pick a mode in a world's edit window (reloads), then
@@ -289,6 +323,8 @@ export const _initECSDebugGUI = () => {
       },
     ],
   });
+  // The registration hydrated the saved settings
+  setEntityNamesShown(entityNamesState.entityNames);
 };
 
 const getECSWorldsListData = (): DebuggerListItem[] =>

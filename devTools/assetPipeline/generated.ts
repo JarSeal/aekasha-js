@@ -1,6 +1,7 @@
 import path from 'path';
 import type { GeneratedAssetFields, TextureCodec } from '../../src/_engine/schemas';
 import {
+  getFontAssetKey,
   getMergeMaterialSlotAssetKey,
   getPipelineAssetKey,
   getTextureArrayAssetKey,
@@ -109,9 +110,20 @@ export const estimateTextureVramBytes = (texture: EncodedTexture) => {
  */
 export const getResultFigures = (result: PipelineRunResult) => {
   if (result.status !== 'optimized' && result.status !== 'passThrough') return null;
-  const bytes = { in: result.sourceBytes ?? result.output.bytes, out: result.output.bytes };
+  const extraBytes =
+    result.status === 'optimized'
+      ? (result.extraOutputs ?? []).reduce((sum, output) => sum + output.bytes, 0)
+      : 0;
+  const outBytes = result.output.bytes + extraBytes;
+  const bytes = { in: result.sourceBytes ?? outBytes, out: outBytes };
   if (result.status === 'passThrough') return { bytes };
   const vramBytes = { in: result.geometryBytes?.in ?? 0, out: result.geometryBytes?.out ?? 0 };
+  if (result.font) {
+    // A font's atlas (p391 D3): uncompressed, one level; it has no unoptimized form to compare
+    const { width, height, channels } = result.font.atlas;
+    vramBytes.in += width * height * channels;
+    vramBytes.out += width * height * channels;
+  }
   for (const texture of result.textures) {
     const textureVram = estimateTextureVramBytes(texture);
     vramBytes.in += textureVram.in;
@@ -161,11 +173,20 @@ export const getTextureAtlasSlotResult = (run: PipelineRun, jsonFile: string, sl
 export const getMergeMaterialSlotResult = (run: PipelineRun, jsonFile: string, slot: string) =>
   run.results.get(getMergeMaterialSlotAssetKey(jsonFile, slot)) ?? null;
 
-/** A texture array (p299 D2, a palette slot's too) or an atlas slot (D3): only ever a KTX2 output,
- * never passed through */
+/**
+ * The run's result for a font (p391), for the production gather's checks. Null when the run has
+ * none (its font file is missing: the gatherer reports that).
+ * @param jsonFile The font's JSON, absolute or relative to the repo root
+ */
+export const getFontResult = (run: PipelineRun, jsonFile: string) =>
+  run.results.get(getFontAssetKey(jsonFile)) ?? null;
+
+/** A texture array (p299 D2, a palette slot's too), an atlas slot (D3) or a font (p391): only ever
+ * a KTX2 output, never passed through */
 export const isKtxOnlyAsset = (result: PipelineRunResult) =>
   result.asset.type === 'textureArray' ||
   result.asset.type === 'textureAtlas' ||
+  result.asset.type === 'font' ||
   result.asset.source.kind === 'cube';
 
 /**
@@ -276,3 +297,27 @@ export const getMergeMaterialSlotGeneratedFields = (
   run
     ? getOutputFields('textureArray', run.results.get(getMergeMaterialSlotAssetKey(jsonFile, slot)))
     : {};
+
+/**
+ * A font's generated fields (p391 D6): its layout's `__url`, its atlas's `__atlasUrl` (the
+ * layout names it too; the data names it so the load starts both at once and a build's copy,
+ * `collectUrls`, keeps it), `__bytes` (both outputs) and `__vramBytes` (the atlas). None without a
+ * run, or for a font the run has no output for.
+ * @param jsonFile The font's JSON, absolute or relative to the repo root
+ */
+export const getFontGeneratedFields = (
+  run: PipelineRun | undefined,
+  jsonFile: string
+): Pick<GeneratedAssetFields, '__url' | '__bytes' | '__vramBytes'> & { __atlasUrl?: string } => {
+  if (!run) return {};
+  const result = run.results.get(getFontAssetKey(jsonFile));
+  const { __url, __bytes, __vramBytes } = getOutputFields('font', result);
+  const __atlasUrl =
+    __url && result?.status === 'optimized' ? result.extraOutputs?.[0]?.url : undefined;
+  return {
+    ...(__url ? { __url } : {}),
+    ...(__atlasUrl ? { __atlasUrl } : {}),
+    ...(__bytes ? { __bytes } : {}),
+    ...(__vramBytes ? { __vramBytes } : {}),
+  };
+};

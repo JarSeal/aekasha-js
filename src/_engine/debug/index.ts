@@ -27,6 +27,8 @@ export type {
   DebuggerTabSection,
   UpdateDebuggerTabOpts,
 } from './DebuggerGUI';
+export { drawDebugText } from './DebugText';
+export type { DebugTextOptions } from './DebugText';
 export type { DebugKeyBindingConfig } from './DefaultDebugKeyBindings';
 export {
   DevFilesError,

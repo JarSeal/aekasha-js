@@ -1,0 +1,16 @@
+// p392 D7: the Text tab's windows (an unlayered CSS module on the tokens, p806 D9)
+
+// The atlas at 1:1, scrolling both ways inside the window
+.atlasBox {
+  grid-column: 1 / -1;
+  max-height: calc(var(--aek-space-7) * 12);
+  overflow: auto;
+  border: 1px solid var(--aek-border);
+  border-radius: var(--aek-radius-sm);
+  background: var(--aek-bg);
+}
+
+.atlasCanvas {
+  display: block;
+  image-rendering: pixelated;
+}

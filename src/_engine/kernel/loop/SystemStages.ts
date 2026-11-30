@@ -41,7 +41,8 @@ export enum ECSSystemStage {
   LATE_MAIN = 'LATE_MAIN',
 }
 
-// MERGE_BATCH_SYNC: p375 (a batched member's level swap: p375 Phase 2)
+// MERGE_BATCH_SYNC: p375 (a batched member's level swap: p375 Phase 2); TEXT_SYNC: p392;
+// DEBUG_DRAW: p394 D4
 /**
  * `addSystem` order values for `ECSSystemStage.APP_RENDER_SYNC` (higher runs earlier, equal
  * values run in registration order).
@@ -59,10 +60,15 @@ export enum ECSSystemStage {
  *   registration sequence (the follow camera rig registers before physics() does), and
  *   still before frustum culling, which reads the main camera's matrices — running a rig after
  *   culling would cull against a one-frame-stale camera and pop objects at the frustum edges.
+ * - TEXT_SYNC: textSyncSystem (features/text/TextSystem.ts), which lays out the changed texts
+ *   and writes the attached ones' rows from their targets' final poses: after the camera rigs
+ *   (a text attached to a rig's camera), before the render.
  * - SHADOW_FIT: systems that fit something to this frame's final camera (the toolkit's
  *   SunShadowFit): after the camera rigs, before frustum culling.
  * - FRUSTUM_CULLING / LIGHT_CULLING: objectFrustumCullingSystem, then lightObjectCullingSystem
  *   (which depends on this frame's frustum-culling result).
+ * - DEBUG_DRAW: the debug text's flush (`drawDebugText`, debug env only), which draws the frame's
+ *   calls: last, so a call from any system of the stage before it draws in this frame's render.
  * - LOD_SELECTION: lodSelectionSystem, lodApplySystem and lodFadeSystem
  *   (features/lod/LodSystem.ts), between the two: after frustum culling, so they skip entities culled this frame and see the final camera.
  */
@@ -71,8 +77,10 @@ export const APP_RENDER_SYNC_ORDER = {
   POSE_PRODUCERS: 0,
   MERGE_BATCH_SYNC: -0.25,
   POSE_CONSUMERS: -0.5,
+  TEXT_SYNC: -0.6,
   SHADOW_FIT: -0.75,
   FRUSTUM_CULLING: -1,
   LOD_SELECTION: -1.5,
   LIGHT_CULLING: -2,
+  DEBUG_DRAW: -3,
 } as const;

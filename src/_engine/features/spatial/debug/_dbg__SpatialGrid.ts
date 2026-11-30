@@ -19,6 +19,7 @@ import {
   syncCreatedSpatialGridOverlays,
   syncSpatialGridOverlays,
 } from './_dbg__SpatialGridOverlays';
+import { syncSpatialCellCounts } from './_dbg__SpatialGridCounts';
 import {
   createSelectedDomainReadout,
   createSpatialDomainView,
@@ -63,6 +64,7 @@ export const _createSpatialGridDebugGUI = () => {
       spatialGridTabState.selectedDomain = DEFAULT_SPATIAL_DOMAIN;
       spatialGridTabState.domains = {};
       syncCreatedSpatialGridOverlays();
+      syncSpatialCellCounts();
       // Back to the cell sizes the app registered
       for (const id of getSpatialDomainIds(world)) reapplySpatialDomainOptions(world, id);
       updateDebuggerTab(SPATIAL_GRID_TAB_ID, { rebuild: true });
@@ -112,4 +114,5 @@ export const _createSpatialGridDebugGUI = () => {
 
   for (const id of Object.keys(spatialGridTabState.domains)) syncSpatialGridOverlays(id);
   registerSpatialGridVisualizer();
+  syncSpatialCellCounts();
 };

@@ -38,10 +38,12 @@ import {
   getAllPhysicsEntityIds,
   getPhysWinEntityId,
   getPhysicsEntityLabel,
+  isBodyNamesShownSaved,
   loadPhysicsUIState,
   persistWireframeState,
   restoreWireframeState,
 } from './_dbg__PhysicsDebugState';
+import { setBodyNamesShown } from './_dbg__PhysicsBodyNames';
 import {
   toggleEditPhysicsEntityWindow,
   togglePhysicsEntityWireframe,
@@ -351,6 +353,7 @@ export const _createPhysicsAPIDebugGUI = () => {
   loadPhysicsUIState();
   restoreWireframeState();
   restoreWorldBoundsBoxShown();
+  if (isBodyNamesShownSaved()) setBodyNamesShown(true);
 
   const state = getPhysicsState();
 

@@ -331,6 +331,17 @@ export class SpatialGrid {
   }
 
   /**
+   * Debug tooling only — every occupied cell's member count as of the last rebuild, at the cell's
+   * dense index (as `getOccupiedCellBoundsInto` writes its bounds; the two read together). Returns
+   * the occupied cell count, which may exceed `out.length`; cells that don't fit are dropped.
+   */
+  getOccupiedCellCountsInto(out: Uint32Array): number {
+    const count = Math.min(this.occupiedCellCount, out.length);
+    for (let c = 0; c < count; c++) out[c] = this.cellStart[c + 1] - this.cellStart[c];
+    return this.occupiedCellCount;
+  }
+
+  /**
    * Debug tooling only — every occupied cell's world-space AABB as of the last rebuild,
    * written as 6 floats per cell (`minX, minY, minZ, maxX, maxY, maxZ`) at the cell's
    * dense index. Returns the occupied cell count, which may exceed `out.length / 6`;

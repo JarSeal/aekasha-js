@@ -1,0 +1,187 @@
+import {
+  cameraLookAtPoint,
+  ECSSystemStage,
+  getECSWorld,
+  getEntityIdByAppId,
+  getLoaderStatusUpdater,
+  IS_DEBUG_ENV,
+  registerOnSceneExit,
+} from 'aekasha';
+import { getPhysicsSubStepIndex } from 'aekasha/physics';
+import { setTextEffectClock } from 'aekasha/text';
+import {
+  createAttachedStation,
+  createEffectsStation,
+  createFadesStation,
+  createGlowStation,
+  createLayoutStation,
+  createOrientationStation,
+  createSharpnessStation,
+  createSizingStation,
+  createTextShowcaseGround,
+  getTextShowcaseStationPose,
+  TEXT_SHOWCASE_STATIONS,
+  TEXT_SHOWCASE_VIEWS,
+} from './textShowcaseStations';
+import { createLabelsStationAsync } from './textShowcaseLabels';
+import { clearScreenTextStation, createScreenTextStation } from './textShowcaseScreenText';
+import {
+  createTextMeasureStation,
+  readTextMeasureParams,
+  TEXT_MEASURE_POSE,
+  type TextMeasureParams,
+} from './textShowcaseMeasure';
+
+/**
+ * The text feature's verification scene (the text epic p390's showcase; p392 Phase 2 starts it,
+ * each text plan adds its stations): signposted stations along x on a ground plane, every sign a
+ * text itself (`textShowcaseStations.ts`).
+ *
+ * - **Sizing:** a `WORLD` text in metres beside a `SCREEN` one in CSS pixels at 0, 8, 20 and 40 m.
+ * - **Orientation:** `PLANE` on a wall, on the ground and turned, `BILLBOARD`, `BILLBOARD_Y`.
+ * - **Wrapping and alignment:** one paragraph at `maxWidth` 3.2 m, `LEFT`, `CENTER` and `RIGHT`
+ *   (a hyphen break and a blank line), and four anchors over a marker at their point.
+ * - **Attached:** a cart moved on the physics step clock with a nameplate attached to its entity
+ *   (bound to it), and a counter in `digitsDisplay`, a text entity circling it, rewritten each step.
+ * - **Sharpness:** a 3 m Æ, 4 and 6 px `SCREEN` texts, a long line lying on the ground (grazing angles),
+ *   and a text swinging ±60° on the step clock.
+ * - **Scene JSON:** texts in the scene JSON's `texts` (made by the scene load after its meshes,
+ *   after this code), one a child of a JSON crate (`entityOpts.parent`), a JSON colour, a `SCREEN`
+ *   size, a wrapped paragraph. Only its sign is this code's.
+ * - **Effects** (p393): an outline, a softness, a pulse and a gradient each alone, all four
+ *   together, an outlined gradient Æ and a soft word.
+ * - **Glow and shadow** (p393 Phase 2, in `plexSansDisplay`): glows on a dark wall, shadows and a
+ *   dark halo on a light one, a `SCREEN` text with each above them; seen near and from 25 m (the
+ *   `glowFar` view).
+ * - **Fades** (p393 Phase 3): texts made with `fadeIn` and removed with `dispose({ fade })` on a
+ *   4 s cycle (a plain one, one with effects, a text entity, a SCREEN text), and a fade-in cut by
+ *   a fade-out; the fades on the effects' clock, so the step's.
+ * - **Labels** (p394 Phase 1, `textShowcaseLabels.ts`): `createLabel` on a static crate (with a
+ *   distance fade), the toolkit's moving platform and a physics box dropped every 4 s, each with a
+ *   leader; two labels behind a wall, `occlusion: 'DEPTH'` beside `'NONE'`.
+ * - **Screen text** (p394 Phase 2, `textShowcaseScreenText.ts`): screen text pools, a dummy hit
+ *   every 0.5 s (damage numbers, crits, heals, misses) and a chest paying out gold in a
+ *   WORLD-sized pool; the tab's buttons hit it too.
+ *
+ * What moves moves by the step index (an `APP_PHYSICS_STEP` system), the pulses and fades too (the texts'
+ * effect clock is the step's while the scene runs), so the scene runner's frozen snapshot is the
+ * same on every run; the sky stands still at 11:00. The fonts are the toolkit's,
+ * listed in the scene JSON, so they and the text renderer load before this code runs.
+ *
+ * The debug env adds the scene's tab (`_dbg__textShowcase.ts`): a flight to each station and a
+ * tour of them all.
+ *
+ * `?textMeasure=<case>` builds the measurement station instead of the others
+ * (`textShowcaseMeasure.ts`, p392 Phase 5), with its probe in the debug env
+ * (`_dbg__textShowcaseMeasure.ts`), for `devTools/bench/textMeasure.ts`.
+ */
+
+export const TEXT_SHOWCASE_SCENE_ID = 'textShowcase';
+/** The scene camera's app id (`textShowcaseCamera.camera.json`) */
+export const TEXT_SHOWCASE_CAMERA_APP_ID = 'textShowcaseCamera';
+const STEP_SYSTEM_ID = 'textShowcaseStep';
+
+const getStationX = (id: string) =>
+  TEXT_SHOWCASE_STATIONS.find((station) => station.id === id)?.x ?? 0;
+
+/**
+ * `?textShowcaseStation=<id>` starts the camera at that station or close view (the scene runner's
+ * variants, `devTools/verify/scenes.config.ts`, and a close look); an unknown id is ignored
+ */
+const placeCameraFromUrl = (measure: TextMeasureParams | null) => {
+  const wanted = new URLSearchParams(window.location.search).get('textShowcaseStation');
+  const station = TEXT_SHOWCASE_STATIONS.find((candidate) => candidate.id === wanted);
+  const pose = measure
+    ? TEXT_MEASURE_POSE[measure.view]
+    : station
+      ? getTextShowcaseStationPose(station.x)
+      : TEXT_SHOWCASE_VIEWS.find((view) => view.id === wanted)?.pose;
+  const world = getECSWorld();
+  const cameraId = getEntityIdByAppId(TEXT_SHOWCASE_CAMERA_APP_ID, world);
+  if (!pose || cameraId === undefined) return;
+  const { pos, look } = pose;
+  world.setTransform(cameraId, { pos });
+  cameraLookAtPoint(cameraId, look, world);
+};
+
+export const scene = async () => {
+  const updateLoaderFn = getLoaderStatusUpdater();
+  updateLoaderFn({ loadedCount: 0, totalCount: 1 });
+  const world = getECSWorld();
+  const measure = readTextMeasureParams();
+  if (measure) {
+    await createMeasureScene(measure);
+    updateLoaderFn({ loadedCount: 1, totalCount: 1 });
+    return;
+  }
+
+  createTextShowcaseGround();
+  createSizingStation(getStationX('sizing'));
+  createOrientationStation(getStationX('orientation'));
+  createLayoutStation(getStationX('layout'));
+  const stepAttached = createAttachedStation(getStationX('attached'), world);
+  const stepSharpness = createSharpnessStation(getStationX('sharpness'));
+  createEffectsStation(getStationX('effects'));
+  createGlowStation(getStationX('glow'));
+  const stepFades = createFadesStation(getStationX('fades'), world);
+  // Last: its physics bodies (the scene's only ones) come after everything else
+  const stepLabels = await createLabelsStationAsync(getStationX('labels'), world);
+  // After the Labels station's bodies: the entities before them keep their ids
+  const stepScreenText = createScreenTextStation(getStationX('screenText'));
+  stepAttached(0);
+  stepSharpness(0);
+  placeCameraFromUrl(null);
+
+  // #region text-effect-clock (shown in the Hub: features/text, "Effects")
+  // The pulses run on the physics step (60 a second), not the frame time: the same on every run
+  let stepSeconds = 0;
+  setTextEffectClock(() => stepSeconds);
+  world.addSystem(ECSSystemStage.APP_PHYSICS_STEP, STEP_SYSTEM_ID, () => {
+    const step = getPhysicsSubStepIndex();
+    stepSeconds = step / 60;
+    stepAttached(step);
+    stepSharpness(step);
+    stepFades(step);
+    stepLabels(step);
+    stepScreenText(step);
+  });
+  // #endregion text-effect-clock
+  // One exit function per scene: the system's removal and the tab's cleanup together
+  const visit = { isCurrent: true, cleanup: () => {} };
+  registerOnSceneExit(TEXT_SHOWCASE_SCENE_ID, () => {
+    visit.isCurrent = false;
+    world.removeSystem(STEP_SYSTEM_ID);
+    setTextEffectClock(null);
+    clearScreenTextStation();
+    visit.cleanup();
+  });
+  updateLoaderFn({ loadedCount: 1, totalCount: 1 });
+
+  // Debug env only: a dynamic import, so the tab's code isn't in a production build
+  if (IS_DEBUG_ENV) {
+    const { createTextShowcaseTab } = await import('./_dbg__textShowcase');
+    if (visit.isCurrent) visit.cleanup = createTextShowcaseTab();
+  }
+};
+
+/** The measurement station alone (`?textMeasure=`): its systems and, in the debug env, its probe,
+ * removed on the scene's exit */
+const createMeasureScene = async (measure: TextMeasureParams) => {
+  const world = getECSWorld();
+  // The label cases' module brings the UI kit's anchors and the toolkit's sync: loaded for them only
+  const station =
+    measure.case === 'labels' || measure.case === 'anchors'
+      ? (await import('./textShowcaseMeasureLabels')).createLabelMeasureStation(measure, world)
+      : createTextMeasureStation(measure, world);
+  placeCameraFromUrl(measure);
+  const visit = { isCurrent: true, cleanup: () => {} };
+  registerOnSceneExit(TEXT_SHOWCASE_SCENE_ID, () => {
+    visit.isCurrent = false;
+    station.remove();
+    visit.cleanup();
+  });
+  if (IS_DEBUG_ENV) {
+    const { installTextMeasureProbe } = await import('./_dbg__textShowcaseMeasure');
+    if (visit.isCurrent) visit.cleanup = installTextMeasureProbe(world, station.state);
+  }
+};

@@ -1,7 +1,7 @@
 Status: draft | not-implemented
 Category: Text, Hub
 Epic: p390_text-rendering-and-text-decals.md
-Blocked by: p394_labels-screen-text-and-debug-text.md, p398_decal-editing-and-bake.md
+Blocked by: p398_decal-editing-and-bake.md
 Related: `hub/CLAUDE.md` (pages, examples, scenes, `aek:covers`), `devTools/verify/CLAUDE.md` (the scene runner's configurations and baselines), `src/_engine/ui/CLAUDE.md`'s Game UI (the HTML world anchors and the `exampleGameHud` wiring)
 
 # The Text Showcase and the Hub — Plan
@@ -30,6 +30,18 @@ to walk it.
 | 10. Material decals and the bake | A crate material with a serial number decal on several crates; its baked twin beside it | p396-p398 |
 | 11. Dynamic glyphs | "Type your name" (when p395 is built) | p395 |
 | Measurement | 1,000 / 10,000 world texts, 1,000 labels vs 1,000 HTML anchors, the GPU and CPU ms | p392, p394 |
+
+From p394 (Phase 4, 2026-11-30): **a `SCREEN` text's world size clamp** (`minScale` /
+`maxScale`, D3's nameplate sketch) wasn't built: the Hub's nameplate recipe is `SCREEN`,
+`BILLBOARD_Y` and a `distanceFade` that hides the plate before it outgrows its character. Station
+6's nameplates decide whether the clamp is needed (a variant bit, a row texel and the vertex
+stage's `SCREEN` scale clamped to a world size range); if so it's an engine minor here, or a plan
+of its own.
+
+Also from p394 Phase 4: the measurement row's "1,000 labels vs 1,000 HTML anchors" is measured
+(the station's `labels` and `anchors` cases, the bench's `--suites labels`; the handbook's "Labels
+against HTML world anchors"), and Phase 3's link from the UI kit's Game UI page to the guide is in
+(`hub/pages/features/ui-kit/game/world-guide.md`, "Or MSDF labels"): this plan reuses both.
 
 ## Phases
 

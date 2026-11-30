@@ -1,0 +1,10 @@
+{
+  "$schema": "../../../../.schemas/skyBox.schema.json",
+  "id": "textShowcaseSky",
+  "preset": "DAY_NIGHT",
+  "dayNight": { "timeOfDay": 11, "playing": false, "dayOfYear": 150 },
+  "debugData": {
+    "name": "Text showcase sky",
+    "description": "The DAY_NIGHT preset standing still at 11:00, the sun high in the south behind the camera, so the signs are lit the same on every visit and in the scene runner's snapshot."
+  }
+}

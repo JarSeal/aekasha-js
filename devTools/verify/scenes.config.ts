@@ -495,6 +495,67 @@ export const SCENE_VERIFY_CONFIG: Record<string, SceneVerifyConfig> = {
     // The scene's tab: its fog switch, day and dense valley fog
     debugger: { tabs: ['fogShowcase'] },
   },
+  // p392 Phase 2: the text feature's verification scene, a run from the overview and one per
+  // station (the scene's `textShowcaseStation` parameter starts the camera there). What moves
+  // (the cart, the counter, the swinging text, the effects' pulses and the fades: their clock is
+  // the step's; the Labels station's platform and dropped box, its only physics bodies; the Screen
+  // text station's spawns, made by the step system from a seeded stream and started on the clock)
+  // moves by the physics step index and the sky stands still, so each frozen snapshot is the same
+  // on every run
+  textShowcase: {
+    variants: [
+      { id: 'overview', params: {}, reason: 'Every station from the scene camera' },
+      ...[
+        'sizing',
+        'orientation',
+        'layout',
+        'attached',
+        'sharpness',
+        'json',
+        'effects',
+        'glow',
+        'fades',
+        'labels',
+        'screenText',
+      ].map((station) => ({
+        id: station,
+        params: { textShowcaseStation: station },
+        reason: `The ${station} station up close: its texts' edges`,
+      })),
+      {
+        id: 'closeUp',
+        params: { textShowcaseStation: 'closeUp' },
+        reason: 'The 3 m Æ past the screen’s height: a magnified edge stays a pixel wide',
+      },
+      {
+        id: 'grazing',
+        params: { textShowcaseStation: 'grazing' },
+        reason: 'Low over the text lying on the ground: its far glyphs at a grazing angle',
+      },
+      {
+        id: 'glowFar',
+        params: { textShowcaseStation: 'glowFar' },
+        reason: 'The glows and shadows from 25 m: about 10 px tall, the SCREEN ones as near',
+      },
+    ],
+    // The scene's tab (its stations and camera path), the Text tab and the first text's edit
+    // window (p392 Phase 3: the Sizing sign's title, a text made in code), whose Opacity is undone
+    debugger: {
+      tabs: ['textShowcase', 'textControls'],
+      windows: [{ name: 'textEdit', tab: 'textControls', row: 0 }],
+      undoScripts: [
+        {
+          name: 'text window opacity',
+          tab: 'textControls',
+          row: 0,
+          control: 'Opacity',
+          keys: ['ArrowDown'],
+          read: "(async () => { const texts = await import('/_engine/features/text/TextRegistry.ts'); return texts.getRegisteredText('textShowcase_sizing_title').opacity; })()",
+          undoable: true,
+        },
+      ],
+    },
+  },
   terrainShowcase: {
     // 3 s: the player character (dropped 2 m onto the coast's beach at the load) lands and
     // settles before the freeze. The blocks' heightfields, the boulders' hulls (the alpine's

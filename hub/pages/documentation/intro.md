@@ -39,6 +39,7 @@ import { createPhysicsEntity } from 'aekasha/physics';
 | [`aekasha/merging`](hub:documentation/aekasha/merging)                     | Mesh merge groups: static meshes drawn as one merged mesh, moving ones as one batch.                                                                                                                                                                                             |
 | [`aekasha/texturesets`](hub:documentation/aekasha/texturesets)             | Texture sets: packed PBR maps with their surface facts, and the `{ textureSet }` material input.                                                                                                                                                                                 |
 | [`aekasha/terrain`](hub:documentation/aekasha/terrain)                     | Terrain blocks: spawning them and their generators.                                                                                                                                                                                                                              |
+| [`aekasha/text`](hub:documentation/aekasha/text)                           | Text: `*.font.json` fonts (distance field atlases and their layouts), loaded with a scene or from code.                                                                                                                                                                          |
 | [`aekasha/lines`](hub:documentation/aekasha/lines)                         | Lines and their segment builders.                                                                                                                                                                                                                                                |
 | [`aekasha/postfx`](hub:documentation/aekasha/postfx)                       | PostFX passes.                                                                                                                                                                                                                                                                   |
 | [`aekasha/viewports`](hub:documentation/aekasha/viewports)                 | Viewports.                                                                                                                                                                                                                                                                       |
@@ -54,7 +55,7 @@ import { createPhysicsEntity } from 'aekasha/physics';
 - Each feature's entry exports its factory, named after it: `physics()` (with
   `physicsTiers()`, the simulation tiers), `character()`, `skyBox()`, `surfaceConditions()`
   (with `rainOcclusion()`, the rain occlusion map), `fog()`, `lod()`, `spatial()`, `instancing()`,
-  `lines()`, `postFx()`, `viewports()`, `streaming()`, `merging()`, `textureSets()` and
+  `lines()`, `text()`, `postFx()`, `viewports()`, `streaming()`, `merging()`, `textureSets()` and
   `terrain()`. A
   feature is installed only when [`InitEngine`](api:InitEngine)'s `features` lists it (see
   [How the app starts](hub:examples/quick-start#how-the-app-starts)), and a production build holds
