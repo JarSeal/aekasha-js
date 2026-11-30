@@ -103,6 +103,7 @@ describe('getSceneFeatureIds (the scene manifest)', () => {
       'worldBounds',
       'fonts',
       'texts',
+      'decals',
     ]);
   });
 });

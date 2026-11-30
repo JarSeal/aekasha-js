@@ -1,0 +1,91 @@
+// p396 Phase 3: a scene's JSON decals (`SceneData.decals`), placed by the scene load after its
+// JSON lights and meshes (the `decals()` feature's `objectsCreated` scene hook), so a target can
+// be one of them or an entity the scene code made. A lazy chunk: `DecalSceneLoad.ts` loads it with
+// the scene's assets, and the mesh surface's code with it, so the decals are placed at once.
+import { getECSWorld } from '../../kernel/ecs/ECS';
+import { ComponentType } from '../../kernel/ecs/ECSCoreComponents';
+import { IS_DEBUG_ENV, IS_PROD_TEST_MODE } from '../../kernel/config/Config';
+import { toThreeColor } from '../../kernel/render/ThreeMath';
+import type { SceneData } from '../../kernel/scene/Scene';
+import { lerror } from '../../utils/Logger';
+import {
+  createDecalEntity,
+  createDecalEntityAsync,
+  isDecalSurfaceLoaded,
+  type CreateDecalEntityOpts,
+  type CreateDecalEntityProps,
+} from './DecalEntities';
+import type { DecalEntityDef } from './DecalSchema';
+import { meshDecalSurface } from './DecalSurfaces';
+
+/**
+ * Loads the engine's mesh surface's code (three's `DecalGeometry`): the scene load's step before
+ * its decals, which are then placed at once.
+ * @internal
+ */
+export const preloadSceneDecalSurfacesAsync = () => meshDecalSurface.loadAsync!();
+
+/** A placed decal entity from the scene's, its source tagged */
+const tagSceneDecal = (entityId: number | null) => {
+  if (entityId === null || !(IS_DEBUG_ENV || IS_PROD_TEST_MODE)) return entityId;
+  const debugData = getECSWorld().getComponent(entityId, ComponentType.DEBUG_DATA);
+  if (debugData) debugData.source = 'SCENE_JSON';
+  return entityId;
+};
+
+/** Why a scene's decal wasn't placed, logged naming it */
+const logSkipped = (sceneId: string, def: DecalEntityDef, reason: string) =>
+  lerror(`The scene "${sceneId}"'s decal "${def.id}" wasn't placed: ${reason}.`);
+
+/**
+ * Places a scene's JSON decals (`SceneData.decals`) in the default world, in their order: at once
+ * when their target's surface code is loaded (the mesh surface's is, by the load's earlier step),
+ * else once it loads (the returned promise). A decal whose target isn't there, whose app id is
+ * taken, that misses its target's surface or that throws is logged naming the scene, and skipped.
+ * @internal
+ * @returns the decals placed at once, and a promise of the rest
+ */
+export const spawnSceneDecals = (sceneData: Pick<SceneData, 'id' | 'decals'>) => {
+  const entityIds: number[] = [];
+  const later: Promise<unknown>[] = [];
+  const defs = sceneData.decals;
+  if (!defs?.length) return { entityIds, pending: Promise.resolve() };
+  const world = getECSWorld();
+  for (const def of defs) {
+    const target = world.getEntityIdByAppId(def.target);
+    if (target === undefined) {
+      logSkipped(sceneData.id, def, `its target "${def.target}" is no entity`);
+      continue;
+    }
+    if (world.getEntityIdByAppId(def.id) !== undefined) {
+      logSkipped(sceneData.id, def, `an entity with the app id "${def.id}" exists already`);
+      continue;
+    }
+    const { id, target: _appId, color, entityOpts, ...props } = def;
+    const decalProps: CreateDecalEntityProps = {
+      ...props,
+      target,
+      ...(color === undefined ? {} : { color: toThreeColor(color) }),
+    };
+    const opts: CreateDecalEntityOpts = { ...entityOpts, appId: id };
+    const onMiss = (entityId: number | null) => {
+      if (entityId === null) logSkipped(sceneData.id, def, "it misses its target's surface");
+      return tagSceneDecal(entityId);
+    };
+    if (!isDecalSurfaceLoaded(target, world)) {
+      later.push(
+        createDecalEntityAsync(decalProps, opts).then(onMiss, (error: unknown) =>
+          logSkipped(sceneData.id, def, String(error))
+        )
+      );
+      continue;
+    }
+    try {
+      const entityId = onMiss(createDecalEntity(decalProps, opts));
+      if (entityId !== null) entityIds.push(entityId);
+    } catch (error) {
+      logSkipped(sceneData.id, def, String(error));
+    }
+  }
+  return { entityIds, pending: Promise.all(later).then(() => {}) };
+};

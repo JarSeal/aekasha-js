@@ -118,6 +118,12 @@ export type {
 } from '../features/text/FontSchema';
 export { TextEntitySchema, textSchemaPart } from '../features/text/TextSchema';
 export type { TextEntityDef } from '../features/text/TextSchema';
+export {
+  AtlasDecalSourceSchema,
+  DecalEntitySchema,
+  decalsSchemaPart,
+} from '../features/decals/DecalSchema';
+export type { DecalEntityDef } from '../features/decals/DecalSchema';
 export type {
   TerrainBlockAsset,
   TerrainBlockColliderType,

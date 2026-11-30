@@ -31,9 +31,10 @@ type ListById = { id: string }[];
 type SceneWithSaveData = {
   spatialDomains?: ListById;
   texts?: ListById;
+  decals?: ListById;
   __saveData?: Record<
     string,
-    { spatialDomains?: ListById; texts?: ListById; __meta?: Meta }[] | undefined
+    { spatialDomains?: ListById; texts?: ListById; decals?: ListById; __meta?: Meta }[] | undefined
   >;
 };
 
@@ -51,10 +52,11 @@ const mergeById = <T extends { id: string }>(listed: readonly T[], saved: readon
 
 /**
  * A scene with its own latest save entry applied (p619 G5): the entry's fields replace the
- * scene's, but `spatialDomains` (p355 §2.5) and `texts` (p392 D2) merge by id: an entry's item is
- * laid over the scene's with its id, field by field, and one the scene doesn't list is appended,
- * so an entry holds only the items it changes (a text's id and font, which its schema requires,
- * and the fields it changes).
+ * scene's, but `spatialDomains` (p355 §2.5), `texts` (p392 D2) and `decals` (p396 Phase 3)
+ * merge by id: an entry's item is laid over the scene's with its id, field by field, and one the
+ * scene doesn't list is appended, so an entry holds only the items it changes (a text's id and
+ * font, which its schema requires, and the fields it changes; a decal's id and its schema's
+ * required fields).
  */
 export const applySceneSaveEntry = <S extends SceneWithSaveData>(scene: S, sceneId: string): S => {
   const entry = getSaveEntry(scene, sceneId);
@@ -63,6 +65,7 @@ export const applySceneSaveEntry = <S extends SceneWithSaveData>(scene: S, scene
     result.spatialDomains = mergeById(scene.spatialDomains, entry.spatialDomains);
   }
   if (entry?.texts && scene.texts) result.texts = mergeById(scene.texts, entry.texts);
+  if (entry?.decals && scene.decals) result.decals = mergeById(scene.decals, entry.decals);
   return result;
 };
 

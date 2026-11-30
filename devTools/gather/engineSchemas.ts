@@ -8,6 +8,7 @@ import {
   type FeatureSchemaPart,
   createMeshAssetSchema,
   createSceneAssetSchema,
+  decalsSchemaPart,
   fogSchemaPart,
   instancingSchemaPart,
   lodSchemaPart,
@@ -40,6 +41,7 @@ export const ENGINE_SCHEMA_PARTS = [
   instancingSchemaPart,
   physicsSchemaPart,
   textSchemaPart,
+  decalsSchemaPart,
 ] as const;
 
 /** The scene schema with every engine feature's fields */

@@ -43,6 +43,7 @@ import {
 } from './DecalSpawn';
 import { assertDecalsInstalled } from './DecalState';
 import { findDecalSurfaceProvider } from './DecalSurfaces';
+import type { DecalSurfaceProvider } from './DecalSurfaces';
 import type { DecalData, DecalVector } from './DecalTypes';
 
 /** Patches rewritten a frame, at most: the rest wait for the next frames */
@@ -315,35 +316,105 @@ export const createDecalEntityAsync = async (
   opts?: CreateDecalEntityOpts
 ): Promise<number | null> => {
   const where = 'createDecalEntityAsync';
-  assertDecalsInstalled(where);
-  const world = props.pool?.world ?? opts?.world ?? getECSWorld();
-  const pool = resolvePool(props, world, where);
-  const before = getLiveState(pool, where);
-  if (!before) throw new Error(`${where}: the decal pool "${pool.id}" is gone.`);
-  const { target } = props;
-  const first = world.isAlive(target) ? findDecalSurfaceProvider(target, world) : undefined;
-  if (!first) {
-    throw new Error(
-      `${where}: the target ${target} is gone or no decal surface matches it (a mesh, or a surface a provider knows).`
-    );
-  }
-  // Drawn at the call: a list's choice isn't moved by the load
-  const look = createDecalLook();
-  look.source = resolveSource(before, props.source, where);
-  setDecalSize(look.source, props.size, look, where);
+  const { world, pool, look, provider: first } = prepareDecal(props, opts, where);
   if (first.isLoaded && !first.isLoaded()) await first.loadAsync?.();
-
   const state = getLiveState(pool, where);
   if (!state) throw new Error(`${where}: the decal pool "${pool.id}" went during the load.`);
+  const { target } = props;
   const object = world.isAlive(target) ? getTargetObject(target, world) : undefined;
   const provider = object && findDecalSurfaceProvider(target, world);
   if (!object || !provider) throw new Error(`${where}: the target ${target} went during the load.`);
   if (provider.isLoaded && !provider.isLoaded()) await provider.loadAsync?.();
+  return placeDecal(props, opts, { world, state, look, provider, object }, where);
+};
+
+/**
+ * {@link createDecalEntityAsync} at once, for a target whose surface's code is loaded (the scene
+ * load's decals: their load step loads the mesh surface's).
+ * @internal
+ * @throws as {@link createDecalEntityAsync}, and for a target whose surface's code isn't loaded
+ */
+export const createDecalEntity = (
+  props: CreateDecalEntityProps,
+  opts?: CreateDecalEntityOpts,
+  where = 'createDecalEntity'
+): number | null => {
+  const { world, pool, look, provider } = prepareDecal(props, opts, where);
+  if (provider.isLoaded && !provider.isLoaded()) {
+    throw new Error(
+      `${where}: the decal surface "${provider.id}" of the entity ${props.target} loads its code on first use: place it with createDecalEntityAsync.`
+    );
+  }
+  const object = getTargetObject(props.target, world)!;
+  return placeDecal(
+    props,
+    opts,
+    { world, state: getPoolState(pool)!, look, provider, object },
+    where
+  );
+};
+
+/**
+ * Whether a target's surface's code is loaded: false for a target no surface matches.
+ * @internal
+ */
+export const isDecalSurfaceLoaded = (target: number, world: ECSWorld) => {
+  const provider = world.isAlive(target) ? findDecalSurfaceProvider(target, world) : undefined;
+  return !!provider && (!provider.isLoaded || provider.isLoaded());
+};
+
+/** A placement's checks before its surface's load: the pool, the target's provider, the look
+ * (a list's choice drawn at the call, so a load doesn't move it) */
+const prepareDecal = (
+  props: CreateDecalEntityProps,
+  opts: CreateDecalEntityOpts | undefined,
+  where: string
+) => {
+  assertDecalsInstalled(where);
+  const world = props.pool?.world ?? opts?.world ?? getECSWorld();
+  const pool = resolvePool(props, world, where);
+  const state = getLiveState(pool, where);
+  if (!state) throw new Error(`${where}: the decal pool "${pool.id}" is gone.`);
+  const { target } = props;
+  const provider = world.isAlive(target) ? findDecalSurfaceProvider(target, world) : undefined;
+  if (!provider) {
+    throw new Error(
+      `${where}: the target ${target} is gone or no decal surface matches it (a mesh, or a surface a provider knows).`
+    );
+  }
+  const look = createDecalLook();
+  look.source = resolveSource(state, props.source, where);
+  setDecalSize(look.source, props.size, look, where);
+  return { world, pool, look, provider };
+};
+
+/** The decal placed: its patch written into a place it holds, its entity's options and `DECAL`,
+ * its record */
+const placeDecal = (
+  props: CreateDecalEntityProps,
+  opts: CreateDecalEntityOpts | undefined,
+  {
+    world,
+    state,
+    look,
+    provider,
+    object,
+  }: {
+    world: ECSWorld;
+    state: PoolState;
+    look: DecalLook;
+    provider: DecalSurfaceProvider;
+    object: TargetObject;
+  },
+  where: string
+) => {
+  const { pool } = state;
   if (!hasPlaceFor(state)) {
     throw new Error(
       `${where}: every place of the decal pool "${pool.id}" is held by a placed decal (its maxDecals is ${pool.maxDecals}).`
     );
   }
+  const { target } = props;
   const placement = readPlacement(props, object, where);
   const data: MutableDecalData = {
     pool,

@@ -1,5 +1,6 @@
 import type { EngineFeature } from '../../kernel/init/Features';
-import { decalState, runDecalSceneExit } from './DecalState';
+import { decalSceneHooks } from './DecalSceneLoad';
+import { decalState } from './DecalState';
 
 // p396 D1
 /**
@@ -7,8 +8,9 @@ import { decalState, runDecalSceneExit } from './DecalState';
  * pool a `BATCHED` merge group of one material, so it needs `merging()` listed before it. A decal
  * is projected onto its target's surface: the engine projects onto any plain mesh (its code loaded
  * with the first such decal), and a surface provider (`registerDecalSurfaceProvider`) can conform
- * one to a surface it knows better, as the toolkit's terrain blocks do. Without it,
- * `createDecalPool` throws.
+ * one to a surface it knows better, as the toolkit's terrain blocks do. A placed decal
+ * (`createDecalEntityAsync`, a scene JSON's `decals`) is an entity kept on its target, its patch
+ * rebuilt when the target moves. Without it, `createDecalPool` and `createDecalEntityAsync` throw.
  * @example
  * ```ts
  * import { InitEngine } from 'aekasha';
@@ -24,7 +26,8 @@ export const decals = (): EngineFeature => ({
   requires: ['merging'],
   install: (ctx) => {
     decalState.isInstalled = true;
-    // The pools belong to their scene: its exit ends them (their entities and groups go with it)
-    ctx.addSceneHooks({ exit: runDecalSceneExit });
+    // The pools belong to their scene: its exit ends them (their entities and groups go with it);
+    // a scene's JSON decals are placed after its JSON lights and meshes
+    ctx.addSceneHooks(decalSceneHooks);
   },
 });
