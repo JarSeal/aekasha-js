@@ -1,6 +1,7 @@
 import { z } from 'zod';
 import type { FeatureSchemaPart } from '../../schemas/FeatureSchemas';
 import { ColorJSONSchema, CoreEntityOptsSchema, Vector3Schema } from '../../schemas/_HelperSchemas';
+import { MAX_MATERIAL_DECALS } from './MaterialDecalRefs';
 
 // p396 Phase 3: a scene's placed decals. No `*.decal.json` asset: a placed decal is scene content,
 // placed on one of the scene's entities.
@@ -124,12 +125,107 @@ const SceneDecalsSchema = z
     "Placed decals the scene load makes after its JSON lights and meshes, each id once; their materials are added to the scene's materials."
   );
 
-/** The decals feature's scene field: `decals`, the placed decals its load makes. */
+// p396 D2: a material's decals, placed in its meshes' UV space
+const UvPairSchema = z.tuple([z.number(), z.number()]);
+
+/**
+ * A material's decal (`MaterialDecal` at runtime), in its `decals`: a cell of a `DECAL` atlas
+ * placed in the UV space of every mesh drawn with the material, over its colour, normal, roughness,
+ * metalness and emissive.
+ */
+export const MaterialDecalSchema = z
+  .object({
+    /** What it shows: a cell of a `DECAL` atlas. */
+    source: z
+      .object({
+        /** `ATLAS`: a cell of a `DECAL` atlas. */
+        kind: z.literal('ATLAS').describe('ATLAS: a cell of a DECAL atlas.'),
+        /** The atlas (a `*.textureAtlas.json` id in the `DECAL` packing). */
+        atlas: z
+          .string()
+          .min(1)
+          .describe('The atlas (a *.textureAtlas.json id in the DECAL packing).'),
+        /** The atlas cell's id: what the decal shows. */
+        cell: z.string().min(1).describe("The atlas cell's id: what the decal shows."),
+      })
+      .strict()
+      .describe('A cell of a DECAL atlas.'),
+    /** Where it is in the mesh's UV space. */
+    uv: z
+      .object({
+        /** The mesh's UV set (0 `uv`, 1 `uv1`, …). Default 0. */
+        set: z
+          .number()
+          .int()
+          .min(0)
+          .max(3)
+          .optional()
+          .describe("The mesh's UV set (0 uv, 1 uv1, …). Default 0."),
+        /** Its centre in UV units. */
+        center: UvPairSchema.describe('Its centre in UV units.'),
+        /** Its width and height in UV units. */
+        size: z
+          .tuple([z.number().positive(), z.number().positive()])
+          .describe('Its width and height in UV units.'),
+        /** Radians, counter-clockwise in the UV space (u right, v up). Default 0. */
+        rotation: z
+          .number()
+          .optional()
+          .describe('Radians, counter-clockwise in the UV space (u right, v up). Default 0.'),
+      })
+      .strict()
+      .describe("Where it is in the mesh's UV space."),
+    /** × its cell's opacity, 0..1. Default 1. */
+    opacity: z.number().min(0).max(1).optional().describe("× its cell's opacity, 0..1. Default 1."),
+    /** × its cell's albedo. Default white. */
+    color: ColorJSONSchema.optional(),
+    /** × its cell's normal XY (0 flat: the surface's normal shows through). Default 1. */
+    normalStrength: z
+      .number()
+      .min(0)
+      .optional()
+      .describe("× its cell's normal XY (0: the surface's normal shows through). Default 1."),
+    /** Its roughness, 0..1; null (the default) its cell's. */
+    roughness: z
+      .number()
+      .min(0)
+      .max(1)
+      .nullable()
+      .optional()
+      .describe("Its roughness, 0..1; null (the default) its cell's."),
+    /** The colour it emits; null (the default) none, covering the material's emissive by its
+     * opacity. */
+    emissive: ColorJSONSchema.nullable()
+      .optional()
+      .describe(
+        "The colour it emits; null (the default) none, covering the material's emissive by its opacity."
+      ),
+  })
+  .strict()
+  .describe("A decal placed in the material's meshes' UV space: a cell of a DECAL atlas.");
+
+/** A material's decals in a material JSON's `decals` (`MaterialDecalSchema`). */
+export type MaterialDecalDef = z.infer<typeof MaterialDecalSchema>;
+
+/** The decals feature's fields: a scene's `decals`, the placed decals its load makes, and a
+ * material's `decals`, placed in its meshes' UV space. */
 export const decalsSchemaPart = {
   feature: 'decals',
   scene: {
     /** Placed decals the scene load makes after its JSON lights and meshes, each id once (a save
      * entry's decal is merged over the scene's with its id). */
     decals: SceneDecalsSchema.optional(),
+  },
+  material: {
+    /** Decals placed in the UV space of every mesh drawn with the material, in order (a later one
+     * over an earlier one), at most 8. A mesh or node material type takes them (not `LINEBASIC`,
+     * `DEPTH`, …); the gather adds their atlases' slots to the scene's textures. */
+    decals: z
+      .array(MaterialDecalSchema)
+      .max(MAX_MATERIAL_DECALS)
+      .optional()
+      .describe(
+        `Decals placed in the UV space of every mesh drawn with the material, a later one over an earlier one, at most ${MAX_MATERIAL_DECALS}; a mesh or node material type takes them.`
+      ),
   },
 } satisfies FeatureSchemaPart;

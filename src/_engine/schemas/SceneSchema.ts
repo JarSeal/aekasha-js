@@ -9,7 +9,7 @@ import { CameraAssetSchema } from './CameraSchema';
 import { LightAssetSchema } from './LightSchema';
 import { GeoAssetPropsSchema } from './GeometrySchema';
 import { InlineTextureSchema } from './TextureSchema';
-import { MaterialAssetSchema } from './MaterialSchema';
+import { createMaterialAssetSchema } from './MaterialSchema';
 import { createMeshAssetSchema } from './MeshSchema';
 import { InlineImportedAssetSchema } from './ImportedAssetSchema';
 import { ColorJSONSchema, DebugDataSchema } from './_HelperSchemas';
@@ -19,9 +19,12 @@ import {
   mergeFeatureSchemaShapes,
 } from './FeatureSchemas';
 
-// The kernel's scene fields, with the inline mesh composed from the scene's parts; the features'
-// fields follow them (createSceneAssetSchema)
-const createKernelSceneShape = <M extends z.ZodType>(InlineMeshSchema: M) => ({
+// The kernel's scene fields, with the inline mesh and material composed from the scene's parts;
+// the features' fields follow them (createSceneAssetSchema)
+const createKernelSceneShape = <M extends z.ZodType, T extends z.ZodType>(
+  InlineMeshSchema: M,
+  InlineMaterialSchema: T
+) => ({
   /** The JSON Schema an editor validates the file with. */
   $schema: JsonSchemaRefSchema.optional(),
   /** A save entry's: when it was saved, and the versions then. */
@@ -78,7 +81,7 @@ const createKernelSceneShape = <M extends z.ZodType>(InlineMeshSchema: M) => ({
     ),
   /** The materials the loader creates, after the textures they name: material ids, or inline. */
   materials: z
-    .array(z.union([z.string(), MaterialAssetSchema]))
+    .array(z.union([z.string(), InlineMaterialSchema]))
     .optional()
     .describe('Material ids, or inline materials, created after the textures.'),
   /** The meshes the loader creates after the scene code: mesh JSON ids, or inline meshes. */
@@ -95,8 +98,8 @@ const createKernelSceneShape = <M extends z.ZodType>(InlineMeshSchema: M) => ({
 });
 
 /**
- * The scene schema (`*.scene.json`) with the features' fields: the kernel's fields,
- * then each part's `scene` fields in part order (the JSON Schema's property order), all of them
+ * The scene schema (`*.scene.json`) with the features' fields: the kernel's fields (its inline
+ * meshes and materials with the parts' `mesh` and `material` fields), then each part's `scene` fields in part order (the JSON Schema's property order), all of them
  * allowed in the scene's save entries too. The gatherer composes it with every engine feature's
  * part. Throws on a field two parts give.
  * @example
@@ -108,9 +111,11 @@ const createKernelSceneShape = <M extends z.ZodType>(InlineMeshSchema: M) => ({
  * ```
  */
 export const createSceneAssetSchema = <const P extends readonly FeatureSchemaPart[]>(parts: P) => {
-  // An inline mesh is a mesh JSON's props and entity options, with the same parts' mesh fields
+  // An inline mesh is a mesh JSON's props and entity options, with the same parts' mesh fields;
+  // an inline material has their material fields
   const kernelShape = createKernelSceneShape(
-    createMeshAssetSchema(parts).pick({ props: true, entityOpts: true })
+    createMeshAssetSchema(parts).pick({ props: true, entityOpts: true }),
+    createMaterialAssetSchema(parts)
   );
   const SceneOverridesSchema = z.object(
     mergeFeatureSchemaShapes(kernelShape, parts, 'scene') as typeof kernelShape &

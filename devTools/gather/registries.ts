@@ -8,7 +8,6 @@ import {
   GeoAssetSchema,
   ImportedAssetSchema,
   LightAssetSchema,
-  MaterialAssetSchema,
   PostFxAssetSchema,
   resolveFogDef,
   SkyBoxAssetSchema,
@@ -23,7 +22,11 @@ import {
   type Registries,
   type TakenIds,
 } from './context';
-import { EngineMeshAssetSchema, EngineSceneAssetSchema } from './engineSchemas';
+import {
+  EngineMaterialAssetSchema,
+  EngineMeshAssetSchema,
+  EngineSceneAssetSchema,
+} from './engineSchemas';
 import { getIdFromFileName, withIdDefault } from './gatheredJson';
 import { applySceneSaveEntry } from './saveEntries';
 import {
@@ -126,7 +129,7 @@ const readMaterials = (
   readAssetJsons(
     ctx,
     'material',
-    MaterialAssetSchema,
+    EngineMaterialAssetSchema,
     (matJSON, { file, fullPath, sourcePath }) => {
       const matId = matJSON.id || getIdFromFileName(file, 'material');
       if (!claimIds(ctx, taken.materials, 'material', file, matId)) return;

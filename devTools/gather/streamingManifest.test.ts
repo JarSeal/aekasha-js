@@ -173,6 +173,27 @@ describe('buildStreamingManifest', () => {
     expect(statue?.bytesEstimate).toBe(7);
   });
 
+  it("moves a cell-only material's decal atlas slots with it (p396 D2)", () => {
+    const decal = { source: { kind: 'ATLAS', atlas: 'signs', cell: 'stripe' } };
+    const scene = baseScene({
+      textures: [
+        { id: 'signs.albedoAlpha', fileName: 'a.png' },
+        { id: 'signs.normalRough', fileName: 'n.png' },
+      ],
+      materials: [
+        { id: 'grey', type: 'BASIC' },
+        { id: 'sign', type: 'BASIC', decals: [decal] },
+      ],
+      meshes: [mesh('baseBox', 0, 0), mesh('sign', 100, 0, { mat: 'sign' })],
+      streaming: { cellSize: 64, base: ['baseBox'] },
+    });
+    const { out } = build(scene);
+    const ids = (list: unknown[] | undefined) => (list ?? []).map((e) => (e as { id: string }).id);
+    // A basic material's decals sample the albedo alone: the normal slot stays base
+    expect(ids(out.__streaming?.assets.textures)).toEqual(['signs.albedoAlpha']);
+    expect(ids(out.textures)).toEqual(['signs.normalRough']);
+  });
+
   it('puts an oversized mesh into the kept layer of every cell it overlaps (Phase 5 D8)', () => {
     const scene = baseScene({
       geometries: [

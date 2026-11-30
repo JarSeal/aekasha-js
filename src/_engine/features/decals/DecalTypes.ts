@@ -1,6 +1,8 @@
 // A placed decal's component data (p396 Phase 3, the kernel's `DECAL` key, which names this type
-// with `import type`): what `createDecalEntityAsync` placed, in its target's space.
+// with `import type`): what `createDecalEntityAsync` placed, in its target's space. And a
+// material's decals (p396 D2, `MatProps.decals`, named by the kernel alike).
 import type * as THREE from 'three/webgpu';
+import type { ColorJSON } from '../../schemas/_HelperSchemas';
 import type { DecalPool } from './DecalPools';
 import type { DecalSource } from './DecalSources';
 
@@ -37,4 +39,51 @@ export type DecalData = {
   readonly opacity: number;
   /** Whether its patch is drawn: false while it misses its target's surface. */
   readonly isDrawn: boolean;
+};
+
+/** What a material decal shows: a cell of a `DECAL` atlas. */
+export type MaterialAtlasDecalSource = {
+  readonly kind: 'ATLAS';
+  /** The atlas (a `*.textureAtlas.json` id in the `DECAL` packing). */
+  readonly atlas: string;
+  /** The cell. */
+  readonly cell: string;
+};
+
+/** What a material decal shows. */
+export type MaterialDecalSource = MaterialAtlasDecalSource;
+
+/** Where a material decal is, in its meshes' UV space. */
+export type MaterialDecalPlacement = {
+  /** The mesh's UV set (0 `uv`, 1 `uv1`, …). Default 0. */
+  readonly set?: number;
+  /** Its centre in UV units. */
+  readonly center: readonly [number, number];
+  /** Its width and height in UV units. */
+  readonly size: readonly [number, number];
+  /** Radians, counter-clockwise in the UV space (u right, v up). Default 0. */
+  readonly rotation?: number;
+};
+
+/**
+ * A material's decal (`MatProps.decals`, a material JSON's `decals`): a cell of a `DECAL` atlas
+ * placed in the UV space of every mesh drawn with the material, over its colour, normal,
+ * roughness, metalness and emissive, where the material type has them.
+ */
+export type MaterialDecal = {
+  /** What it shows. */
+  readonly source: MaterialDecalSource;
+  /** Where it is in the mesh's UV space. */
+  readonly uv: MaterialDecalPlacement;
+  /** × its cell's opacity, 0..1. Default 1. */
+  readonly opacity?: number;
+  /** × its cell's albedo. Default white. */
+  readonly color?: THREE.ColorRepresentation | ColorJSON;
+  /** × its cell's normal XY (0: the surface's normal shows through). Default 1. */
+  readonly normalStrength?: number;
+  /** Its roughness, 0..1; null or undefined: its cell's. */
+  readonly roughness?: number | null;
+  /** The colour it emits; null or undefined: none, covering the material's emissive by its
+   * opacity. */
+  readonly emissive?: THREE.ColorRepresentation | ColorJSON | null;
 };

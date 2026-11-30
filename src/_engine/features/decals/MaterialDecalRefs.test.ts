@@ -1,0 +1,86 @@
+import { describe, expect, it } from 'vitest';
+import { decalsSchemaPart, MaterialDecalSchema } from './DecalSchema';
+import {
+  getMaterialDecalDependencies,
+  getMaterialDecalSlots,
+  isDecalMaterialType,
+  MAX_MATERIAL_DECALS,
+} from './MaterialDecalRefs';
+
+const stripe = {
+  source: { kind: 'ATLAS', atlas: 'signs', cell: 'stripe' },
+  uv: { center: [0.5, 0.7], size: [0.3, 0.1] },
+} as const;
+
+describe('MaterialDecalSchema', () => {
+  it('takes a source and a placement, the rest optional, roughness and emissive nullable', () => {
+    expect(MaterialDecalSchema.safeParse(stripe).success).toBe(true);
+    const full = {
+      ...stripe,
+      uv: { ...stripe.uv, set: 1, rotation: 0.5 },
+      opacity: 0.5,
+      color: { r: 255, g: 128, b: 0 },
+      normalStrength: 0,
+      roughness: null,
+      emissive: '#ff8000',
+    };
+    expect(MaterialDecalSchema.parse(full)).toEqual(full);
+    expect(MaterialDecalSchema.safeParse({ ...stripe, emissive: null }).success).toBe(true);
+  });
+
+  it('refuses a cell list, a size of 0, an opacity past 1, an unknown key and a missing uv', () => {
+    const refused = [
+      { ...stripe, source: { ...stripe.source, cell: ['stripe'] } },
+      { ...stripe, uv: { ...stripe.uv, size: [0, 0.1] } },
+      { ...stripe, uv: { ...stripe.uv, set: 4 } },
+      { ...stripe, opacity: 1.5 },
+      { ...stripe, metalness: 0 },
+      { source: stripe.source },
+    ];
+    for (const decal of refused) expect(MaterialDecalSchema.safeParse(decal).success).toBe(false);
+  });
+
+  it(`is the part's material field, at most ${MAX_MATERIAL_DECALS}`, () => {
+    const field = decalsSchemaPart.material.decals;
+    expect(field.safeParse(Array(MAX_MATERIAL_DECALS).fill(stripe)).success).toBe(true);
+    expect(field.safeParse(Array(MAX_MATERIAL_DECALS + 1).fill(stripe)).success).toBe(false);
+  });
+});
+
+describe('the textures a material’s decals need', () => {
+  it('takes the mesh and node material types, not the others', () => {
+    for (const type of [
+      'BASIC',
+      'STANDARD',
+      'TOON',
+      'PHYSICALNODEMATERIAL',
+      'MATCAPNODEMATERIAL',
+    ]) {
+      expect(isDecalMaterialType(type), type).toBe(true);
+    }
+    for (const type of ['LINEBASIC', 'DEPTH', 'SHADER', 'SPRITE', undefined]) {
+      expect(isDecalMaterialType(type), String(type)).toBe(false);
+    }
+  });
+
+  it('samples the albedo slot, and the normal one unless the type reads no normal', () => {
+    expect(getMaterialDecalSlots('STANDARD')).toEqual(['albedoAlpha', 'normalRough']);
+    expect(getMaterialDecalSlots('BASICNODEMATERIAL')).toEqual(['albedoAlpha']);
+    expect(getMaterialDecalSlots('LINEBASIC')).toEqual([]);
+  });
+
+  it("names each atlas's slots once, nothing for a type that takes none or a non-list", () => {
+    const ground = { ...stripe, source: { ...stripe.source, atlas: 'ground' } };
+    expect(getMaterialDecalDependencies([stripe, stripe, ground], 'LAMBERT')).toEqual([
+      { type: 'texture', id: 'signs.albedoAlpha' },
+      { type: 'texture', id: 'signs.normalRough' },
+      { type: 'texture', id: 'ground.albedoAlpha' },
+      { type: 'texture', id: 'ground.normalRough' },
+    ]);
+    expect(getMaterialDecalDependencies([stripe], 'BASIC')).toEqual([
+      { type: 'texture', id: 'signs.albedoAlpha' },
+    ]);
+    expect(getMaterialDecalDependencies([stripe], 'POINTS')).toEqual([]);
+    expect(getMaterialDecalDependencies(undefined, 'STANDARD')).toEqual([]);
+  });
+});

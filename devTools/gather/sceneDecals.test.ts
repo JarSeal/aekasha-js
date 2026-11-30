@@ -5,8 +5,8 @@ import { afterAll, beforeAll, describe, expect, it, vi, type MockInstance } from
 import { gatherSceneData } from '../gatherAppData';
 import { GENERATED_APP_DATA_FILENAME } from './output';
 
-// p396 Phase 3: a scene's placed decals through the gather, on small trees in a temp folder (as
-// gather.test.ts' own).
+// p396 Phase 3: a scene's placed decals through the gather, and D2: a material's decals, on small
+// trees in a temp folder (as gather.test.ts' own).
 
 const tempRoots: string[] = [];
 let errorSpy: MockInstance<typeof console.error>;
@@ -128,5 +128,87 @@ describe("p396 Phase 3: a scene's decals", () => {
     expect(gather(files({ decals: [crack, crack] })).isGathered).toBe(false);
     const { target: _target, ...noTarget } = crack;
     expect(gather(files({ decals: [noTarget] })).isGathered).toBe(false);
+  });
+});
+
+/** A `DECAL` atlas `signs` (cells `stripe`, `arrow`; its slots `albedoAlpha`, `normalRough`) and a
+ * material `crate` with `decals`, listed by scene `s` */
+const materialFiles = (
+  material: Record<string, unknown>,
+  sceneFields: Record<string, unknown> = { materials: ['crate'] }
+) => ({
+  ...files(sceneFields),
+  'app/textures/signs.textureAtlas.json': {
+    id: 'signs',
+    size: [512, 256],
+    padding: 8,
+    slots: { albedoAlpha: {}, normalRough: {} },
+    cells: ['stripe', 'arrow'].map((id, i) => ({
+      id,
+      rect: [i * 256, 0, 256, 256],
+      sources: { albedoAlpha: 'rock', normalRough: 'rock' },
+    })),
+  },
+  'app/materials/crate.material.json': { id: 'crate', type: 'STANDARD', ...material },
+});
+
+const stripe = {
+  source: { kind: 'ATLAS', atlas: 'signs', cell: 'stripe' },
+  uv: { center: [0.5, 0.7], size: [0.3, 0.1] },
+};
+
+describe("p396 D2: a material's decals", () => {
+  it('keeps them, adds the slots its type samples to the textures and names decals', () => {
+    const decals = [stripe, { ...stripe, roughness: null, emissive: '#ff8000' }];
+    const { isGathered, out } = gather(materialFiles({ decals }));
+    expect(isGathered).toBe(true);
+    const [crate] = out?.materials as { decals?: unknown }[];
+    expect(crate.decals).toEqual(decals);
+    expect(ids(out?.textures)).toEqual(['signs.albedoAlpha', 'signs.normalRough']);
+    expect(out?.__features).toEqual(['decals']);
+  });
+
+  it("a basic material's decals sample the albedo slot alone", () => {
+    const { out } = gather(materialFiles({ type: 'BASIC', decals: [stripe] }));
+    expect(ids(out?.textures)).toEqual(['signs.albedoAlpha']);
+  });
+
+  it("reads a mesh's inline material, and a save entry's decals replace the material's", () => {
+    const inline = {
+      meshes: [
+        { props: { geo: { type: 'BOX' }, mat: { id: 'm', type: 'BASIC', decals: [stripe] } } },
+      ],
+    };
+    const { out } = gather(materialFiles({}, inline));
+    expect(ids(out?.textures)).toEqual(['signs.albedoAlpha']);
+    expect(out?.__features).toEqual(['decals']);
+
+    const arrow = { ...stripe, source: { ...stripe.source, cell: 'arrow' } };
+    const saved = gather(
+      materialFiles({ decals: [stripe], __saveData: { s: [{ decals: [arrow] }] } })
+    );
+    expect((saved.out?.materials as { decals?: unknown }[])[0].decals).toEqual([arrow]);
+  });
+
+  it('names no feature for a material without decals', () => {
+    expect(gather(materialFiles({ decals: [] })).out?.__features).toEqual([]);
+  });
+
+  it("fails on an atlas, slot or cell pass 1 hasn't, a type that takes none and more than 8", () => {
+    const withSource = (fields: Record<string, unknown>) => ({
+      decals: [{ ...stripe, source: { ...stripe.source, ...fields } }],
+    });
+    let result = gather(materialFiles(withSource({ atlas: 'nope' })));
+    expect(result.isGathered).toBe(false);
+    expect(result.errors).toMatch(/the material "crate"'s decal 0: no texture atlas .* "nope"/);
+    result = gather(materialFiles(withSource({ cell: 'nope' })));
+    expect(result.errors).toMatch(/has no cell "nope" \(cells: stripe, arrow\)/);
+    // walls has an albedo slot alone: no albedoAlpha
+    result = gather(materialFiles(withSource({ atlas: 'walls', cell: 'crack' })));
+    expect(result.errors).toMatch(/the texture atlas "walls" has no slot "albedoAlpha"/);
+    result = gather(materialFiles({ type: 'LINEBASIC', decals: [stripe] }));
+    expect(result.isGathered).toBe(false);
+    expect(result.errors).toMatch(/is a LINEBASIC material, which takes no decals/);
+    expect(gather(materialFiles({ decals: Array(9).fill(stripe) })).isGathered).toBe(false);
   });
 });

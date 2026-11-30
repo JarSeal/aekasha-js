@@ -1,14 +1,15 @@
 import type { z } from 'zod';
 
-// The schema composition: the kernel's scene and mesh schemas hold the kernel's fields,
+// The schema composition: the kernel's scene, mesh and material schemas hold the kernel's fields,
 // and each feature brings its own as a part, so a schema here never imports a feature. The
 // gatherer composes them with every engine feature's part (it validates any app's data).
 
 /**
- * A feature's fields in the gathered JSON: what it adds to a scene and to a mesh, each
- * also allowed in their save entries. `createSceneAssetSchema` and `createMeshAssetSchema` compose
- * the kernel's fields with the parts, and the gatherer's scene manifest lists a part's `feature`
- * for every scene that uses one of its fields.
+ * A feature's fields in the gathered JSON: what it adds to a scene, to a mesh and to a material,
+ * each also allowed in their save entries. `createSceneAssetSchema`, `createMeshAssetSchema` and
+ * `createMaterialAssetSchema` compose the kernel's fields with the parts, and the gatherer's scene
+ * manifest lists a part's `feature` for every scene that uses one of its fields (a material's: in
+ * the scene's materials or its meshes' inline ones).
  */
 export type FeatureSchemaPart = {
   /** The feature's id (`EngineFeature.id`): `'skybox'`, `'lod'`, … */
@@ -17,6 +18,9 @@ export type FeatureSchemaPart = {
   scene?: z.ZodRawShape;
   /** Fields of a mesh's `props` (`*.mesh.json`, a scene's inline meshes), after the kernel's */
   mesh?: z.ZodRawShape;
+  /** Fields of a material (`*.material.json`, a scene's or a mesh's inline material), after the
+   * kernel's, in both its branches (a node material's and a plain one's) */
+  material?: z.ZodRawShape;
 };
 
 /**
@@ -30,15 +34,19 @@ export type UnionToIntersection<U> = (U extends unknown ? (arg: U) => void : nev
   ? I
   : never;
 
+/** The schemas a feature schema part adds fields to. */
+export type FeatureSchemaKey = 'scene' | 'mesh' | 'material';
+
 /**
- * The fields the parts add to one schema (`scene` or `mesh`), as one shape type: what
- * `createSceneAssetSchema` and `createMeshAssetSchema` add to the kernel's.
+ * The fields the parts add to one schema (`scene`, `mesh` or `material`), as one shape type: what
+ * `createSceneAssetSchema`, `createMeshAssetSchema` and `createMaterialAssetSchema` add to the
+ * kernel's.
  * @template P the feature schema parts
  * @template K the schema they add to
  */
 export type FeatureSchemaShape<
   P extends readonly FeatureSchemaPart[],
-  K extends 'scene' | 'mesh',
+  K extends FeatureSchemaKey,
 > = UnionToIntersection<
   P[number] extends infer T ? (T extends Record<K, infer S> ? S : never) : never
 >;
@@ -51,7 +59,7 @@ export type FeatureSchemaShape<
 export const mergeFeatureSchemaShapes = (
   kernelShape: z.ZodRawShape,
   parts: readonly FeatureSchemaPart[],
-  key: 'scene' | 'mesh'
+  key: FeatureSchemaKey
 ): z.ZodRawShape => {
   const owners = new Map<string, string>(
     Object.keys(kernelShape).map((field) => [field, 'kernel'])

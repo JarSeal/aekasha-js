@@ -13,7 +13,6 @@ import {
   ImportedAssetSchema,
   ImpostorAssetSchema,
   LightAssetSchema,
-  MaterialAssetSchema,
   MergeMaterialAssetSchema,
   PostFxAssetSchema,
   FogAssetSchema,
@@ -27,7 +26,11 @@ import {
   TextureSetAssetSchema,
 } from '../../src/_engine/schemas';
 import { ROOT } from '../paths';
-import { EngineMeshAssetSchema, EngineSceneAssetSchema } from './engineSchemas';
+import {
+  EngineMaterialAssetSchema,
+  EngineMeshAssetSchema,
+  EngineSceneAssetSchema,
+} from './engineSchemas';
 
 type JsonSchemaOverride = NonNullable<Parameters<typeof z.toJSONSchema>[1]>['override'];
 
@@ -115,7 +118,7 @@ export const writeJsonSchemas = () => {
     { name: 'textureArray.schema.json', schema: TextureArrayAssetSchema },
     { name: 'textureAtlas.schema.json', schema: TextureAtlasAssetSchema },
     { name: 'textureSet.schema.json', schema: TextureSetAssetSchema },
-    { name: 'material.schema.json', schema: MaterialAssetSchema },
+    { name: 'material.schema.json', schema: EngineMaterialAssetSchema },
     { name: 'mergeMaterial.schema.json', schema: MergeMaterialAssetSchema },
     { name: 'mesh.schema.json', schema: EngineMeshAssetSchema },
     { name: 'importedAsset.schema.json', schema: ImportedAssetSchema },

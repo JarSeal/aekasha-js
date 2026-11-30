@@ -7,7 +7,7 @@ import {
 } from './_SaveDataSchema';
 import { CoreEntityOptsSchema, Vector3Schema, Vector4Schema } from './_HelperSchemas';
 import { GeoPropsSchema } from './GeometrySchema';
-import { MaterialAssetSchema, MaterialVariantOverridesSchema } from './MaterialSchema';
+import { createMaterialAssetSchema, MaterialVariantOverridesSchema } from './MaterialSchema';
 import {
   type FeatureSchemaPart,
   type FeatureSchemaShape,
@@ -64,59 +64,63 @@ const pick = <K extends keyof typeof MESH_FIELDS>(...keys: K[]) =>
 
 const TRANSFORM_FIELDS = ['position', 'rotation', 'quaternion'] as const;
 
-// The kernel's mesh props; the features' follow them (createMeshAssetSchema)
-const KERNEL_MESH_PROPS_SHAPE = {
+type MaterialUnion = ReturnType<typeof createMaterialAssetSchema>;
+
+// The kernel's mesh props, its inline material composed from the mesh's parts; the features'
+// follow them (createMeshAssetSchema)
+const createKernelMeshPropsShape = <M extends MaterialUnion>(MaterialSchema: M) => ({
   /** The geometry: its props, or the id of a geometry the scene registers. */
   geo: z
     .union([GeoPropsSchema, z.string()])
     .describe("The geometry: its props, or a geometry's id."),
   /** The material: its props, or the id of a material the scene creates. */
   mat: z
-    .union([MaterialAssetSchema, z.string()])
+    .union([MaterialSchema, z.string()])
     .describe("The material: its props, or a material's id."),
   ...pick('matOverrides', 'castShadow', 'receiveShadow', 'preWarm', ...TRANSFORM_FIELDS),
   ...pick('appId', 'frustumCullingEnabled', 'renderOrder'),
-};
+});
 
 const PartialGeoProps = z.union(GeoPropsSchema.options.map((variant) => variant.partial()));
-const PartialMatProps = z.union(MaterialAssetSchema.options.map((variant) => variant.partial()));
 
 // The kernel's fields of a mesh's save entry (`__meta` last, after the features')
-const KERNEL_MESH_OVERRIDES_SHAPE = {
+const createKernelMeshOverridesShape = (MaterialSchema: MaterialUnion) => ({
   /** The mesh's geometry in this scene: a geometry's id, or props. Props over the mesh's own of
    * the same type are merged (`params` key by key), so they may name only what changes; any other
    * props replace them and must be complete. */
   geo: z.union([PartialGeoProps, z.string()]).optional(),
   /** The mesh's material in this scene: a material's id, or props, merged as `geo`'s (a TSL
    * material's `inputs` and `nodes` key by key too). */
-  mat: z.union([PartialMatProps, z.string()]).optional(),
+  mat: z
+    .union([z.union(MaterialSchema.options.map((variant) => variant.partial())), z.string()])
+    .optional(),
   ...pick('matOverrides', 'castShadow', 'receiveShadow', 'preWarm', ...TRANSFORM_FIELDS),
   ...pick('frustumCullingEnabled', 'renderOrder'),
-};
+});
 
 /**
- * The mesh schema (`*.mesh.json`) with the features' fields: the kernel's `props`,
- * then each part's `mesh` fields in part order, each also allowed in the mesh's save entries
+ * The mesh schema (`*.mesh.json`) with the features' fields: the kernel's `props` (its inline
+ * material with the parts' `material` fields), then each part's `mesh` fields in part order, each also allowed in the mesh's save entries
  * (where it replaces the whole field: a save entry merges shallowly). The gatherer composes it
  * with every engine feature's part. Throws on a field two parts give.
  */
 export const createMeshAssetSchema = <const P extends readonly FeatureSchemaPart[]>(parts: P) => {
   type PartsShape = FeatureSchemaShape<P, 'mesh'>;
+  const MaterialSchema = createMaterialAssetSchema(parts);
+  const kernelPropsShape = createKernelMeshPropsShape(MaterialSchema);
+  const kernelOverridesShape = createKernelMeshOverridesShape(MaterialSchema);
   const MeshPropsSchema = z
     .object(
-      mergeFeatureSchemaShapes(
-        KERNEL_MESH_PROPS_SHAPE,
-        parts,
-        'mesh'
-      ) as typeof KERNEL_MESH_PROPS_SHAPE & PartsShape
+      mergeFeatureSchemaShapes(kernelPropsShape, parts, 'mesh') as typeof kernelPropsShape &
+        PartsShape
     )
     .describe('The mesh: its geometry and material, shadows, transform, culling and render order.');
   const MeshOverridesSchema = z.object({
     ...(mergeFeatureSchemaShapes(
-      KERNEL_MESH_OVERRIDES_SHAPE,
+      kernelOverridesShape,
       parts,
       'mesh'
-    ) as typeof KERNEL_MESH_OVERRIDES_SHAPE & PartsShape),
+    ) as typeof kernelOverridesShape & PartsShape),
     /** When the entry was saved, and the versions then. */
     __meta: MetaSchema.optional(),
   });

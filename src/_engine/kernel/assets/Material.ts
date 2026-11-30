@@ -16,6 +16,7 @@ import { warnIfAssetPropsIgnored } from './AssetPropsDiff';
 import { getSceneRetainedTextures } from '../scene/SceneHooks';
 import { applyTslGraph } from './MaterialTsl';
 import { applyMaterialLayers, hasMaterialLayers } from './MaterialLayers';
+import type { MaterialDecal } from '../../features/decals/DecalTypes';
 
 /**
  * A material the registry holds: any of three's materials. The same type as `THREE.Material`
@@ -99,6 +100,10 @@ export type MatProps = {
   /** The id of the TSL functions: a {@link _engine/kernel/assets/MaterialTsl!registerTslMaterial} registration (looked up first) or
    * a loaded TSL file's material id. Default: `id` (variants use their base's). */
   tslMaterialId?: string;
+  /** Decals placed in the UV space of every mesh drawn with the material, a later one over an
+   * earlier one, at most 8: the `decals()` feature's material decal layer builds them in (a mesh or
+   * node material type; a variant has its base's). Without the feature the key does nothing. */
+  decals?: readonly MaterialDecal[];
 } & (
   | { type: 'LINEBASIC'; params?: AllowTextureStrings<THREE.LineBasicMaterialParameters> }
   | { type: 'LINEDASHED'; params?: AllowTextureStrings<THREE.LineDashedMaterialParameters> }

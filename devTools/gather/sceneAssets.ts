@@ -8,7 +8,6 @@ import {
   applySkyBoxSaveEntry,
   getAtlasSlotTextureId,
   type ImpostorDef,
-  type MaterialAsset,
   resolveFogDef,
 } from '../../src/_engine/schemas';
 import {
@@ -17,7 +16,11 @@ import {
 } from '../../src/_engine/features/lod/impostors/ImpostorFormat';
 import { mergeSkyBoxPreset } from '../../src/_engine/features/skybox/Presets';
 import { getSourceOnlyTextureError, type GatherContext, type Registries } from './context';
-import { EngineMeshAssetSchema, type EngineSceneAsset } from './engineSchemas';
+import {
+  type EngineMaterialAsset,
+  EngineMeshAssetSchema,
+  type EngineSceneAsset,
+} from './engineSchemas';
 import { checkSceneMergedGeometries } from './mergedGeometries';
 import { resolveSceneMergeMaterials } from './mergeMaterials';
 import { getSaveEntry } from './saveEntries';
@@ -252,7 +255,7 @@ const resolveMaterials = ({ ctx, reg, sceneId, scene, reportUnknownId }: SceneRu
       ...mergeMaterialProps<MaterialFields>(material, getSaveEntry(material, sceneId)),
       id: matId,
       type: material.type,
-    } as MaterialAsset;
+    } as EngineMaterialAsset;
     if (ctx.isProduction) delete matData.debugData;
     delete matData.__sourcePath;
     delete matData.__saveData;

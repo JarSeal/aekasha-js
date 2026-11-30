@@ -62,6 +62,16 @@ describe('getSceneFeatureIds (the scene manifest)', () => {
     expect(getSceneFeatureIds(merged)).toEqual(['merging']);
   });
 
+  it('lists a feature whose material field a listed material or an inline one uses (p396 D2)', () => {
+    const decals = [{ source: { kind: 'ATLAS', atlas: 'signs', cell: 'stripe' } }];
+    const listed = { id: 'a', materials: ['unresolved', { id: 'm', type: 'BASIC', decals }] };
+    expect(getSceneFeatureIds(listed)).toEqual(['decals']);
+    const inline = { id: 'a', meshes: [mesh({ mat: { id: 'm', type: 'BASIC', decals } })] };
+    expect(getSceneFeatureIds(inline)).toEqual(['decals']);
+    const none = { id: 'a', materials: [{ id: 'm', type: 'BASIC', decals: [] }] };
+    expect(getSceneFeatureIds(none)).toEqual([]);
+  });
+
   it('doesn’t count an empty list or a missing value', () => {
     expect(getSceneFeatureIds({ id: 'a', skyboxes: [], postFx: undefined })).toEqual([]);
   });
@@ -81,6 +91,7 @@ describe('getSceneFeatureIds (the scene manifest)', () => {
     const fields = ENGINE_SCHEMA_PARTS.flatMap((part) => [
       ...Object.keys(('scene' in part && part.scene) || {}),
       ...Object.keys(('mesh' in part && part.mesh) || {}),
+      ...Object.keys(('material' in part && part.material) || {}),
     ]);
     expect(fields).toEqual([
       'skyboxes',
@@ -103,6 +114,8 @@ describe('getSceneFeatureIds (the scene manifest)', () => {
       'worldBounds',
       'fonts',
       'texts',
+      // A scene's placed decals, then a material's
+      'decals',
       'decals',
     ]);
   });

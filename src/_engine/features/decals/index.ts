@@ -22,5 +22,12 @@ export { resolveDecalSource, spawnDecal, spawnDecalAsync, spawnDecalPatch } from
 export type { SpawnDecalOpts, SpawnDecalPatchOpts } from './DecalSpawn';
 export { registerDecalSurfaceProvider, unregisterDecalSurfaceProvider } from './DecalSurfaces';
 export type { DecalPatchTarget, DecalSurfaceProvider, DecalSurfaceSpec } from './DecalSurfaces';
-export type { DecalData, DecalVector } from './DecalTypes';
+export type {
+  DecalData,
+  DecalVector,
+  MaterialAtlasDecalSource,
+  MaterialDecal,
+  MaterialDecalPlacement,
+  MaterialDecalSource,
+} from './DecalTypes';
 export { decals } from './DecalsFeature';

@@ -5,7 +5,7 @@
       "$ref": "#/definitions/__schema0"
     },
     {
-      "$ref": "#/definitions/__schema70"
+      "$ref": "#/definitions/__schema100"
     }
   ],
   "description": "A material: its type and three parameters, and a node material's TSL file and inputs.",
@@ -75,6 +75,9 @@
             "TOONNODEMATERIAL"
           ],
           "description": "A node material: three's node material of that name, with the TSL file's sockets."
+        },
+        "decals": {
+          "$ref": "#/definitions/__schema70"
         }
       },
       "required": [
@@ -343,6 +346,9 @@
             },
             "isPersistent": {
               "type": "boolean"
+            },
+            "decals": {
+              "$ref": "#/definitions/__schema70"
             }
           },
           "additionalProperties": false
@@ -703,6 +709,287 @@
       ]
     },
     "__schema70": {
+      "description": "Decals placed in the UV space of every mesh drawn with the material, a later one over an earlier one, at most 8; a mesh or node material type takes them.",
+      "allOf": [
+        {
+          "$ref": "#/definitions/__schema71"
+        }
+      ]
+    },
+    "__schema71": {
+      "maxItems": 8,
+      "type": "array",
+      "items": {
+        "$ref": "#/definitions/__schema72"
+      }
+    },
+    "__schema72": {
+      "type": "object",
+      "properties": {
+        "source": {
+          "$ref": "#/definitions/__schema73"
+        },
+        "uv": {
+          "$ref": "#/definitions/__schema77"
+        },
+        "opacity": {
+          "$ref": "#/definitions/__schema88"
+        },
+        "color": {
+          "$ref": "#/definitions/__schema90"
+        },
+        "normalStrength": {
+          "$ref": "#/definitions/__schema94"
+        },
+        "roughness": {
+          "$ref": "#/definitions/__schema96"
+        },
+        "emissive": {
+          "$ref": "#/definitions/__schema98"
+        }
+      },
+      "required": [
+        "source",
+        "uv"
+      ],
+      "additionalProperties": false,
+      "description": "A decal placed in the material's meshes' UV space: a cell of a DECAL atlas."
+    },
+    "__schema73": {
+      "type": "object",
+      "properties": {
+        "kind": {
+          "$ref": "#/definitions/__schema74"
+        },
+        "atlas": {
+          "$ref": "#/definitions/__schema75"
+        },
+        "cell": {
+          "$ref": "#/definitions/__schema76"
+        }
+      },
+      "required": [
+        "kind",
+        "atlas",
+        "cell"
+      ],
+      "additionalProperties": false,
+      "description": "A cell of a DECAL atlas."
+    },
+    "__schema74": {
+      "type": "string",
+      "const": "ATLAS",
+      "description": "ATLAS: a cell of a DECAL atlas."
+    },
+    "__schema75": {
+      "type": "string",
+      "minLength": 1,
+      "description": "The atlas (a *.textureAtlas.json id in the DECAL packing)."
+    },
+    "__schema76": {
+      "type": "string",
+      "minLength": 1,
+      "description": "The atlas cell's id: what the decal shows."
+    },
+    "__schema77": {
+      "type": "object",
+      "properties": {
+        "set": {
+          "$ref": "#/definitions/__schema78"
+        },
+        "center": {
+          "$ref": "#/definitions/__schema80"
+        },
+        "size": {
+          "$ref": "#/definitions/__schema83"
+        },
+        "rotation": {
+          "$ref": "#/definitions/__schema86"
+        }
+      },
+      "required": [
+        "center",
+        "size"
+      ],
+      "additionalProperties": false,
+      "description": "Where it is in the mesh's UV space."
+    },
+    "__schema78": {
+      "description": "The mesh's UV set (0 uv, 1 uv1, …). Default 0.",
+      "allOf": [
+        {
+          "$ref": "#/definitions/__schema79"
+        }
+      ]
+    },
+    "__schema79": {
+      "type": "integer",
+      "minimum": 0,
+      "maximum": 3
+    },
+    "__schema80": {
+      "type": "array",
+      "items": [
+        {
+          "$ref": "#/definitions/__schema81"
+        },
+        {
+          "$ref": "#/definitions/__schema82"
+        }
+      ],
+      "description": "Its centre in UV units.",
+      "minItems": 2,
+      "maxItems": 2,
+      "additionalItems": false
+    },
+    "__schema81": {
+      "type": "number"
+    },
+    "__schema82": {
+      "type": "number"
+    },
+    "__schema83": {
+      "type": "array",
+      "items": [
+        {
+          "$ref": "#/definitions/__schema84"
+        },
+        {
+          "$ref": "#/definitions/__schema85"
+        }
+      ],
+      "description": "Its width and height in UV units.",
+      "minItems": 2,
+      "maxItems": 2,
+      "additionalItems": false
+    },
+    "__schema84": {
+      "type": "number",
+      "exclusiveMinimum": 0
+    },
+    "__schema85": {
+      "type": "number",
+      "exclusiveMinimum": 0
+    },
+    "__schema86": {
+      "description": "Radians, counter-clockwise in the UV space (u right, v up). Default 0.",
+      "allOf": [
+        {
+          "$ref": "#/definitions/__schema87"
+        }
+      ]
+    },
+    "__schema87": {
+      "type": "number"
+    },
+    "__schema88": {
+      "description": "× its cell's opacity, 0..1. Default 1.",
+      "allOf": [
+        {
+          "$ref": "#/definitions/__schema89"
+        }
+      ]
+    },
+    "__schema89": {
+      "type": "number",
+      "minimum": 0,
+      "maximum": 1
+    },
+    "__schema90": {
+      "allOf": [
+        {
+          "$ref": "#/definitions/__schema91"
+        }
+      ]
+    },
+    "__schema91": {
+      "anyOf": [
+        {
+          "$ref": "#/definitions/__schema92"
+        },
+        {
+          "$ref": "#/definitions/__schema93"
+        }
+      ],
+      "description": "A CSS colour string (\"#ff8800\", \"orange\") or { r, g, b } in 0-255, both sRGB."
+    },
+    "__schema92": {
+      "type": "string"
+    },
+    "__schema93": {
+      "type": "object",
+      "properties": {
+        "r": {
+          "type": "number",
+          "description": "Red, 0-255."
+        },
+        "g": {
+          "type": "number",
+          "description": "Green, 0-255."
+        },
+        "b": {
+          "type": "number",
+          "description": "Blue, 0-255."
+        }
+      },
+      "required": [
+        "r",
+        "g",
+        "b"
+      ],
+      "additionalProperties": false
+    },
+    "__schema94": {
+      "description": "× its cell's normal XY (0: the surface's normal shows through). Default 1.",
+      "allOf": [
+        {
+          "$ref": "#/definitions/__schema95"
+        }
+      ]
+    },
+    "__schema95": {
+      "type": "number",
+      "minimum": 0
+    },
+    "__schema96": {
+      "description": "Its roughness, 0..1; null (the default) its cell's.",
+      "allOf": [
+        {
+          "$ref": "#/definitions/__schema97"
+        }
+      ]
+    },
+    "__schema97": {
+      "anyOf": [
+        {
+          "type": "number",
+          "minimum": 0,
+          "maximum": 1
+        },
+        {
+          "type": "null"
+        }
+      ]
+    },
+    "__schema98": {
+      "description": "The colour it emits; null (the default) none, covering the material's emissive by its opacity.",
+      "allOf": [
+        {
+          "$ref": "#/definitions/__schema99"
+        }
+      ]
+    },
+    "__schema99": {
+      "anyOf": [
+        {
+          "$ref": "#/definitions/__schema91"
+        },
+        {
+          "type": "null"
+        }
+      ]
+    },
+    "__schema100": {
       "type": "object",
       "properties": {
         "id": {
@@ -751,6 +1038,9 @@
             "SPRITE"
           ],
           "description": "A three material: STANDARD is MeshStandardMaterial, LINEBASIC LineBasicMaterial, …"
+        },
+        "decals": {
+          "$ref": "#/definitions/__schema70"
         }
       },
       "required": [
