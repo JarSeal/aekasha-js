@@ -15,6 +15,7 @@
  */
 import type * as THREE from 'three/webgpu';
 import { getActiveViewId, registerView } from '../../../kernel/render/Views';
+import { getRenderer } from '../../../kernel/render/Renderer';
 import { createMaterial } from '../../../kernel/assets/Material';
 import { loadTslMaterialFileAsync } from '../../../kernel/assets/MaterialTsl';
 import { getTexture } from '../../../kernel/assets/Texture';
@@ -60,6 +61,7 @@ import {
   ensureEnvironment,
   ensureStage,
   getPreviewKind,
+  getPreviewMesh,
   getStage,
   getViewCam,
   getViewCamera,
@@ -303,6 +305,9 @@ const layerTabHost: MaterialEditorTabHost = {
   getLayerBaseValue: getSelectedLayerBaseValue,
   setLayerValue: editCopyLayer,
   refresh: () => ui?.drawer.refresh(),
+  getPreviewMesh,
+  getCamera: () => getViewCam()?.camera ?? null,
+  getCanvas: () => getRenderer()?.domElement ?? null,
 };
 
 /** The drawer's tabs (`createUI`'s, and the test bridge's tab ids before the first enter): Params,

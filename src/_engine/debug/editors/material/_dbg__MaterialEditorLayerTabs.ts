@@ -45,6 +45,12 @@ export type MaterialEditorTabHost = {
   setLayerValue: (key: string, value: unknown, edit: MaterialEditorLayerEdit) => void;
   /** Refreshes the drawer's mounted tab (its values, not its build). */
   refresh: () => void;
+  /** The stage's mesh preview (the settings' shape), what a pick on the stage hits. */
+  getPreviewMesh: () => THREE.Mesh | null;
+  /** The editor view's camera, once the view was entered. */
+  getCamera: () => THREE.Camera | null;
+  /** The renderer's canvas the stage is drawn on (the view's input element). */
+  getCanvas: () => HTMLCanvasElement | null;
 };
 
 /**

@@ -13,6 +13,10 @@ import type {
 } from '../../../debug/DebuggerGUI';
 import type { MaterialEditorTabHost } from '../../../debug/editors/material/_dbg__MaterialEditorLayerTabs';
 import { toThreeColor } from '../../../kernel/render/ThreeMath';
+import { lsGetItem, lsSetItem } from '../../../utils/LocalAndSessionStorage';
+import { createDecalCellPicker } from './_dbg__MaterialDecalCells';
+import { addDecalPlaceGestures, type DecalGestureField } from './_dbg__MaterialDecalGestures';
+import { createDecalUvPanel } from './_dbg__MaterialDecalUvPanel';
 import { isDecalMaterialType, MAX_MATERIAL_DECALS } from '../MaterialDecalRefs';
 import {
   cloneDecals,
@@ -29,6 +33,33 @@ import {
 import styles from './MaterialEditorDecals.module.scss';
 
 export const MATERIAL_DECALS_TAB_ID = 'matEditorDecals';
+
+const UI_LS_KEY = 'AEK_debugMatEditorDecalsUI';
+
+/** The tab's own UI state (every material's), in 'AEK_debugMatEditorDecalsUI' */
+type DecalsTabUI = {
+  /** The decal the pick, the UV panel and its gestures act on (clamped to the list). */
+  active: number;
+  /** Pick on the shape: a click on the stage places the active decal. */
+  pick: boolean;
+  /** The UV panel shown. */
+  showUvLayout: boolean;
+};
+
+let tabUI: DecalsTabUI | null = null;
+
+const getTabUI = () => {
+  if (tabUI) return tabUI;
+  const saved = lsGetItem(UI_LS_KEY, {}) as Partial<DecalsTabUI> | null;
+  tabUI = {
+    active: Number.isInteger(saved?.active) ? (saved?.active as number) : 0,
+    pick: typeof saved?.pick === 'boolean' ? saved.pick : false,
+    showUvLayout: typeof saved?.showUvLayout === 'boolean' ? saved.showUvLayout : true,
+  };
+  return tabUI;
+};
+
+const saveTabUI = () => lsSetItem(UI_LS_KEY, getTabUI());
 
 /** What a decal's fields bind to, read from the list before every build and refresh */
 type DecalTarget = {
@@ -135,6 +166,48 @@ const getNoteText = (host: MaterialEditorTabHost) => {
   return `${count} of ${MAX_MATERIAL_DECALS} decals, drawn in order (a later one over an earlier one). Text decals: Phase 2.`;
 };
 
+/** A decal's list buttons: move up and down (the draw order), duplicate, remove */
+const getDecalButtons = (
+  index: number,
+  count: number,
+  editList: (label: string, next: MaterialDecalJSON[] | null) => void,
+  getDecals: () => MaterialDecalJSON[]
+): DebuggerPaneItem[] => [
+  {
+    type: 'button',
+    title: 'Move up (drawn earlier)',
+    disabled: index === 0,
+    onClick: () => editList(`Decal ${index + 1}: move up`, moveDecal(getDecals(), index, -1)),
+  },
+  {
+    type: 'button',
+    title: 'Move down (drawn later)',
+    disabled: index === count - 1,
+    onClick: () => editList(`Decal ${index + 1}: move down`, moveDecal(getDecals(), index, 1)),
+  },
+  {
+    type: 'button',
+    title: 'Duplicate',
+    disabled: count >= MAX_MATERIAL_DECALS,
+    onClick: () => {
+      const decals = getDecals();
+      const next = cloneDecals(decals);
+      next.splice(index + 1, 0, cloneDecals([decals[index]])[0]);
+      editList(`Decal ${index + 1}: duplicate`, next);
+    },
+  },
+  {
+    type: 'button',
+    title: 'Remove',
+    variant: 'danger',
+    onClick: () => {
+      const next = cloneDecals(getDecals());
+      next.splice(index, 1);
+      editList(`Decal ${index + 1}: remove`, next);
+    },
+  },
+];
+
 /** A decal's folder: its source, placement and look, then its list buttons. Each field's reset
  * value is `base`'s (the material's own decal at its index, when it has one of the same kind),
  * else the value the field was made with. */
@@ -176,6 +249,26 @@ const getDecalItems = (
                   (cell) => ({ text: cell, value: cell })
                 ),
             },
+            {
+              type: 'folder' as const,
+              id: `decals/${index}/cells`,
+              title: 'Cell thumbnails',
+              expanded: false,
+              content: [
+                {
+                  type: 'custom' as const,
+                  build: (container: { elem: HTMLElement }) => {
+                    const picker = createDecalCellPicker({
+                      atlas: target.atlas,
+                      getCell: () => target.cell,
+                      onPick: (cell) => edit('cell', cell, true),
+                    });
+                    container.elem.append(picker.elem);
+                    return picker.refresh;
+                  },
+                },
+              ],
+            },
           ]
         : []),
       { ...field('set'), key: 'set', options: UV_SET_OPTIONS },
@@ -213,39 +306,7 @@ const getDecalItems = (
         label: 'Emissive colour',
         hidden: () => !target.hasEmissive,
       },
-      {
-        type: 'button',
-        title: 'Move up (drawn earlier)',
-        disabled: index === 0,
-        onClick: () => editList(`Decal ${index + 1}: move up`, moveDecal(getDecals(), index, -1)),
-      },
-      {
-        type: 'button',
-        title: 'Move down (drawn later)',
-        disabled: index === count - 1,
-        onClick: () => editList(`Decal ${index + 1}: move down`, moveDecal(getDecals(), index, 1)),
-      },
-      {
-        type: 'button',
-        title: 'Duplicate',
-        disabled: count >= MAX_MATERIAL_DECALS,
-        onClick: () => {
-          const decals = getDecals();
-          const next = cloneDecals(decals);
-          next.splice(index + 1, 0, cloneDecals([decals[index]])[0]);
-          editList(`Decal ${index + 1}: duplicate`, next);
-        },
-      },
-      {
-        type: 'button',
-        title: 'Remove',
-        variant: 'danger',
-        onClick: () => {
-          const next = cloneDecals(getDecals());
-          next.splice(index, 1);
-          editList(`Decal ${index + 1}: remove`, next);
-        },
-      },
+      ...getDecalButtons(index, count, editList, getDecals),
     ],
   };
 };
@@ -253,23 +314,209 @@ const getDecalItems = (
 /** A counter for the list's actions' undo keys: two quick moves are two entries */
 let listActionCount = 0;
 
+/** What the tab's parts share: the host, the UI state and the list's reads and writes */
+type DecalsTabCtx = {
+  host: MaterialEditorTabHost;
+  ui: DecalsTabUI;
+  getDecals: () => MaterialDecalJSON[];
+  getActiveIndex: () => number;
+  getActive: () => MaterialDecalJSON | null;
+  setDecals: (next: MaterialDecalJSON[], label: string, coalesceKey: string, last: boolean) => void;
+  /** A list action (add, move, duplicate, remove): one undo entry each */
+  editList: (label: string, next: MaterialDecalJSON[] | null) => void;
+  /** A gesture's write to the active decal, the fields and the UV panel read back */
+  editActive: (field: DecalGestureField, value: unknown, last: boolean) => void;
+  /** The stage's cursor for the pick's state, while the tab is mounted */
+  syncCursor: (() => void) | null;
+};
+
+/** The stage's pick while the tab is mounted: the active decal's UV set at the ray's first hit on
+ * the shape (a plain drag still orbits). Returns its cleanup. */
+const openStagePick = (ctx: DecalsTabCtx) => {
+  const { host, ui, getActive } = ctx;
+  const canvas = host.getCanvas();
+  if (!canvas) return undefined;
+  const raycaster = new THREE.Raycaster();
+  const ndc = new THREE.Vector2();
+  const getUvAt = (e: PointerEvent): [number, number] | null => {
+    const mesh = host.getPreviewMesh();
+    const camera = host.getCamera();
+    if (!mesh?.visible || !camera) return null;
+    const rect = canvas.getBoundingClientRect();
+    ndc.set(
+      ((e.clientX - rect.left) / rect.width) * 2 - 1,
+      -((e.clientY - rect.top) / rect.height) * 2 + 1
+    );
+    raycaster.setFromCamera(ndc, camera);
+    const [hit] = raycaster.intersectObject(mesh, false);
+    const set = getActive()?.uv.set ?? 0;
+    const uv = set === 0 ? hit?.uv : set === 1 ? hit?.uv1 : undefined;
+    return uv ? [uv.x, uv.y] : null;
+  };
+  const cursor = canvas.style.cursor;
+  ctx.syncCursor = () => {
+    canvas.style.cursor = ui.pick ? 'crosshair' : cursor;
+  };
+  ctx.syncCursor();
+  const removeGestures = addDecalPlaceGestures({
+    elem: canvas,
+    getUvAt,
+    // Sets 2 and 3: the shapes have none, so nothing to pick
+    getDecal: () => (ui.pick && (getActive()?.uv.set ?? 0) < 2 ? getActive() : null),
+    edit: ctx.editActive,
+    placeOnPress: false,
+  });
+  return () => {
+    removeGestures();
+    canvas.style.cursor = cursor;
+    ctx.syncCursor = null;
+  };
+};
+
+/** The active decal, the pick and the UV panel (hidden without decals) */
+const getPlacingItems = (ctx: DecalsTabCtx): DebuggerPaneItem[] => {
+  const { host, ui, getDecals } = ctx;
+  const hasNone = () => !getDecals().length;
+  return [
+    {
+      target: ui,
+      key: 'active',
+      label: 'Active decal',
+      hidden: hasNone,
+      options: () => getDecals().map((_d, index) => ({ text: `Decal ${index + 1}`, value: index })),
+      onChange: () => {
+        saveTabUI();
+        host.refresh();
+      },
+    },
+    {
+      target: ui,
+      key: 'pick',
+      kind: 'switch',
+      label: 'Pick on the shape',
+      hint: 'A click on the shape places the active decal; Shift + drag scales it, Alt + drag turns it. A plain drag still orbits.',
+      hidden: hasNone,
+      onChange: () => {
+        saveTabUI();
+        ctx.syncCursor?.();
+      },
+    },
+    {
+      target: ui,
+      key: 'showUvLayout',
+      label: 'UV layout',
+      hidden: hasNone,
+      onChange: () => {
+        saveTabUI();
+        host.refresh();
+      },
+    },
+    {
+      type: 'custom',
+      build: (container) => {
+        const panel = createDecalUvPanel({
+          getMesh: host.getPreviewMesh,
+          getDecals,
+          getActiveIndex: ctx.getActiveIndex,
+          edit: ctx.editActive,
+        });
+        container.elem.append(panel.elem);
+        const draw = () => {
+          panel.elem.hidden = !ui.showUvLayout || hasNone();
+          if (!panel.elem.hidden) panel.draw();
+        };
+        // Laid out once the tab's DOM is in the drawer
+        requestAnimationFrame(draw);
+        return draw;
+      },
+    },
+  ];
+};
+
+/** The list: "Add atlas decal", the placing items, then a folder per decal */
+const getListItems = (ctx: DecalsTabCtx, getTarget: (index: number) => DecalTarget) => {
+  const { host, ui, getDecals, setDecals, editList } = ctx;
+  const decals = getDecals();
+  const atlases = getDecalAtlases();
+  // The material's own decals: each field's reset value
+  const baseDecals = toDecalList(host.getLayerBaseValue(MATERIAL_DECALS_LAYER_KEY));
+  const items: DebuggerPaneItem[] = [
+    {
+      type: 'button',
+      title: 'Add atlas decal',
+      disabled: () => getDecals().length >= MAX_MATERIAL_DECALS || !atlases.length,
+      onClick: () => {
+        const current = getDecals();
+        // The last decal's atlas, else the first
+        const last = current[current.length - 1]?.source;
+        const atlas =
+          atlases.find((a) => last?.kind === 'ATLAS' && a.id === last.atlas) ?? atlases[0];
+        const cell = Object.keys(atlas.cells)[0];
+        // The new one is the active one
+        ui.active = current.length;
+        saveTabUI();
+        editList(`Decal ${current.length + 1}: add`, [
+          ...cloneDecals(current),
+          createAtlasDecal(atlas, cell),
+        ]);
+      },
+    },
+    ...getPlacingItems(ctx),
+  ];
+  decals.forEach((decal, index) => {
+    const target = getTarget(index);
+    fillTarget(target, decal);
+    const edit = (field: MaterialDecalField, value: unknown, last: boolean) => {
+      const next = setDecalField(getDecals(), index, field, value, atlases);
+      setDecals(next, `Decal ${index + 1}: ${FIELD_LABELS[field]}`, `${index}.${field}`, last);
+      // A source or a toggle shows other fields: read them back (the copy is made again for an
+      // atlas change, which rebuilds the tab)
+      if (['atlas', 'cell', 'roughness', 'emissive'].includes(field)) host.refresh();
+    };
+    const baseDecal = baseDecals[index];
+    let base: DecalTarget | null = null;
+    if (baseDecal?.source.kind === decal.source.kind) {
+      base = createTarget();
+      fillTarget(base, baseDecal);
+    }
+    items.push(
+      getDecalItems(index, decals.length, target, base, atlases, edit, editList, getDecals)
+    );
+  });
+  return items;
+};
+
 /**
  * The Decals tab, made again for every material and every copy of it (the editor's tabs are).
  * @returns the tab, its bindings made from the copy's decal list
  */
 export const createMaterialDecalsTab = (host: MaterialEditorTabHost): AnyDebuggerTabDef => {
   const getDecals = () => toDecalList(host.getLayerValue(MATERIAL_DECALS_LAYER_KEY));
+  const ui = getTabUI();
+  const getActiveIndex = () => Math.min(ui.active, getDecals().length - 1);
+  const setDecals: DecalsTabCtx['setDecals'] = (next, label, coalesceKey, last) =>
+    host.setLayerValue(MATERIAL_DECALS_LAYER_KEY, next, { label, coalesceKey, last });
+  const ctx: DecalsTabCtx = {
+    host,
+    ui,
+    getDecals,
+    getActiveIndex,
+    getActive: () => getDecals()[getActiveIndex()] ?? null,
+    setDecals,
+    editList: (label, next) => {
+      if (next) setDecals(next, label, `list.${++listActionCount}`, true);
+    },
+    editActive: (field, value, last) => {
+      const index = getActiveIndex();
+      if (index < 0) return;
+      const next = setDecalField(getDecals(), index, field, value);
+      setDecals(next, `Decal ${index + 1}: ${FIELD_LABELS[field]}`, `${index}.${field}`, last);
+      host.refresh();
+    },
+    syncCursor: null,
+  };
   const targets: DecalTarget[] = [];
   const getTarget = (index: number) => (targets[index] ??= createTarget());
-  const setDecals = (
-    next: MaterialDecalJSON[],
-    label: string,
-    coalesceKey: string,
-    last: boolean
-  ) => host.setLayerValue(MATERIAL_DECALS_LAYER_KEY, next, { label, coalesceKey, last });
-  const editList = (label: string, next: MaterialDecalJSON[] | null) => {
-    if (next) setDecals(next, label, `list.${++listActionCount}`, true);
-  };
 
   return {
     id: MATERIAL_DECALS_TAB_ID,
@@ -278,6 +525,7 @@ export const createMaterialDecalsTab = (host: MaterialEditorTabHost): AnyDebugge
     onRefresh: () => {
       getDecals().forEach((decal, index) => fillTarget(getTarget(index), decal));
     },
+    onOpen: () => openStagePick(ctx),
     content: () => {
       // A CMP template has one root element; the note's text escaped (an asset's type is data)
       const note = CMP({
@@ -286,50 +534,7 @@ export const createMaterialDecalsTab = (host: MaterialEditorTabHost): AnyDebugge
       });
       const sections: DebuggerTabSection<Record<string, unknown>>[] = [note];
       if (getUnsupportedReason(host) || !host.getCopy()) return sections;
-      const decals = getDecals();
-      decals.forEach((decal, index) => fillTarget(getTarget(index), decal));
-      const atlases = getDecalAtlases();
-      // The material's own decals: each field's reset value
-      const baseDecals = toDecalList(host.getLayerBaseValue(MATERIAL_DECALS_LAYER_KEY));
-      const items: DebuggerPaneItem[] = [
-        {
-          type: 'button',
-          title: 'Add atlas decal',
-          disabled: () => getDecals().length >= MAX_MATERIAL_DECALS || !atlases.length,
-          onClick: () => {
-            const current = getDecals();
-            // The last decal's atlas, else the first
-            const last = current[current.length - 1]?.source;
-            const atlas =
-              atlases.find((a) => last?.kind === 'ATLAS' && a.id === last.atlas) ?? atlases[0];
-            const cell = Object.keys(atlas.cells)[0];
-            editList(`Decal ${current.length + 1}: add`, [
-              ...cloneDecals(current),
-              createAtlasDecal(atlas, cell),
-            ]);
-          },
-        },
-      ];
-      decals.forEach((_decal, index) => {
-        const target = getTarget(index);
-        const edit = (field: MaterialDecalField, value: unknown, last: boolean) => {
-          const next = setDecalField(getDecals(), index, field, value, atlases);
-          setDecals(next, `Decal ${index + 1}: ${FIELD_LABELS[field]}`, `${index}.${field}`, last);
-          // A source or a toggle shows other fields: read them back (the copy is made again for
-          // an atlas change, which rebuilds the tab)
-          if (field === 'atlas' || field === 'roughness' || field === 'emissive') host.refresh();
-        };
-        const baseDecal = baseDecals[index];
-        let base: DecalTarget | null = null;
-        if (baseDecal?.source.kind === decals[index].source.kind) {
-          base = createTarget();
-          fillTarget(base, baseDecal);
-        }
-        items.push(
-          getDecalItems(index, decals.length, target, base, atlases, edit, editList, getDecals)
-        );
-      });
-      sections.push({ pane: true, content: items });
+      sections.push({ pane: true, content: getListItems(ctx, getTarget) });
       return sections;
     },
   };
