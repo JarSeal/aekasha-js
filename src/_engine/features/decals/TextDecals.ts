@@ -3,7 +3,8 @@
 // chunk: the `TEXT` source kind (`decals()` loads this with the first text decal when `text()` is
 // installed, and it registers the kind; `createTextDecalPool` registers it too), the text decal
 // pools and `createTextDecalPool`. A source resolves to its text laid out in em by the font's
-// layout (p392's `layoutText`), its colours and outline; its pool is a pool of its font's text
+// layout (p392's `layoutText`), its colours and outline (`TextDecalResolve.ts`, shared with the
+// material text decals); its pool is a pool of its font's text
 // decal material (`TextDecalMaterial.ts`: one per pool, its table's rows and its grid store's
 // spans by place). On a flat target the surface's patch is replaced by a quad per glyph on its
 // plane (`TextDecalLayout.ts`); on a curved one the surface's patch stays, its `uv` 0..1 over the
@@ -13,13 +14,9 @@ import * as THREE from 'three/webgpu';
 import { deleteMaterial, saveMaterial } from '../../kernel/assets/Material';
 import { IS_DEBUG_ENV } from '../../kernel/config/Config';
 import type { ECSWorld } from '../../kernel/ecs/ECS';
-import { toThreeColor } from '../../kernel/render/ThreeMath';
 import { lwarn } from '../../utils/Logger';
 import { getFont, type FontData } from '../text/Fonts';
-import { getTextEffectReach } from '../text/TextEffectLayout';
-import { layoutText, TextLayoutBuffer } from '../text/TextLayout';
 import { TEXT_TABLE_ROWS_PER_LINE, TextTable } from '../text/TextTable';
-import { TEXT_ALIGNS } from '../text/TextTypes';
 import type { TextAlign } from '../text/TextTypes';
 import { getDecalFrame } from './DecalPatch';
 import type { DecalFrame } from './DecalPatch';
@@ -47,8 +44,14 @@ import {
 } from './TextDecalLayout';
 import { createTextDecalMaterial, TEXT_DECAL_ROW_ATTRIBUTE } from './TextDecalMaterial';
 import {
+  checkTextDecalChoice,
+  checkTextDecalSource,
+  layoutTextDecalGlyphs,
+  resolveTextDecalPaint,
+  TEXT_DECAL_DEFAULTS,
+} from './TextDecalResolve';
+import {
   describeTextDecalEffects,
-  getTextDecalBevelEm,
   getTextDecalEffectBits,
   TEXT_DECAL_EFFECT_BITS,
   getTextDecalRowLayout,
@@ -61,32 +64,13 @@ import {
 import {
   TEXT_DECAL_BLENDS,
   TEXT_DECAL_EFFECTS,
-  TEXT_DECAL_FITS,
   type TextDecalBlend,
   type TextDecalEffect,
   type TextDecalFit,
   type TextDecalSource,
 } from './TextDecalSource';
 
-const DEFAULTS = {
-  fit: 'CONTAIN' as TextDecalFit,
-  align: 'CENTER' as TextAlign,
-  blend: 'BLEND' as TextDecalBlend,
-  fontSize: 0.1,
-  color: 0xffffff,
-  outlineWidth: 0.05,
-  outlineColor: 0x000000,
-  roughness: 0.6,
-  metalness: 0,
-  wearAmount: 0.4,
-  wearScale: 6,
-  wearEdge: 0.6,
-  stencilWidth: 0.08,
-  stencilSpacing: 0.6,
-  emissiveIntensity: 1,
-  /** `createDecalPool`'s */
-  maxDecals: 128,
-};
+const DEFAULTS = TEXT_DECAL_DEFAULTS;
 /** The scene pools' size, as the placed decals' scene pools (places made as decals take them) */
 const SCENE_POOL_MAX_DECALS = 1024;
 
@@ -137,12 +121,6 @@ const scenePools = new WeakMap<ECSWorld, Map<string, DecalPool>>();
  * next scene, before the previous scene's material is released */
 let materialCount = 0;
 
-/** The layout every resolve lays out into */
-const layout = new TextLayoutBuffer();
-/** Debug: the characters a font lacks and the fonts whose outline was clamped, each warned once */
-const warnedGlyphs = new Set<string>();
-const warnedReach = new Set<string>();
-
 /** The loaded font, or a throw naming how to load it */
 const requireFont = (id: string, where: string) => {
   const font = getFont(id);
@@ -154,97 +132,6 @@ const requireFont = (id: string, where: string) => {
   return font;
 };
 
-const checkChoice = <T extends string>(
-  name: string,
-  value: T | undefined,
-  values: readonly T[],
-  where: string
-) => {
-  if (value !== undefined && !values.includes(value)) {
-    throw new Error(`${where}: a text decal's ${name} is "${value}": use ${values.join(', ')}.`);
-  }
-};
-
-/** A finite number in `min`..`max` (`above` excludes `min`), else a throw */
-const checkNumber = (
-  name: string,
-  value: number | undefined,
-  fallback: number,
-  where: string,
-  min: number,
-  max = Infinity,
-  above = false
-) => {
-  if (value === undefined) return fallback;
-  const isValid = Number.isFinite(value) && (above ? value > min : value >= min) && value <= max;
-  if (!isValid) {
-    const range =
-      min === -Infinity
-        ? 'a finite number'
-        : max === Infinity
-          ? `${above ? 'more than' : 'at least'} ${min}`
-          : `${min} to ${max}`;
-    throw new Error(`${where}: a text decal's ${name} is ${value}: use ${range}.`);
-  }
-  return value;
-};
-
-/** The effects' values: defaults filled in, each checked (a throw naming it) */
-const resolveEffectValues = (
-  font: FontData,
-  source: TextDecalSource,
-  fill: THREE.Color,
-  where: string
-): TextDecalEffectValues => {
-  const { wear, paint, stencil, emissive } = source;
-  const seed = wear?.seed ?? 0;
-  if (!Number.isInteger(seed)) {
-    throw new Error(`${where}: a text decal's wear.seed is ${seed}: use an integer.`);
-  }
-  const stencilWidth = checkNumber(
-    'stencil.width',
-    stencil?.width,
-    DEFAULTS.stencilWidth,
-    where,
-    0
-  );
-  const stencilSpacing = checkNumber(
-    'stencil.spacing',
-    stencil?.spacing,
-    DEFAULTS.stencilSpacing,
-    where,
-    0,
-    Infinity,
-    true
-  );
-  if (stencil && stencilWidth >= stencilSpacing) {
-    throw new Error(
-      `${where}: a text decal's stencil gap of ${stencilWidth} em isn't narrower than its spacing, ${stencilSpacing} em: nothing would be painted.`
-    );
-  }
-  const thickness = checkNumber('paint.thickness', paint?.thickness, 0, where, 0);
-  return {
-    roughness: checkNumber('paint.roughness', paint?.roughness, DEFAULTS.roughness, where, 0, 1),
-    metalness: checkNumber('paint.metalness', paint?.metalness, DEFAULTS.metalness, where, 0, 1),
-    paintHeight: thickness * getTextDecalBevelEm(getTextEffectReach(font)),
-    wearAmount: checkNumber('wear.amount', wear?.amount, DEFAULTS.wearAmount, where, 0, 1),
-    wearScale: checkNumber('wear.scale', wear?.scale, DEFAULTS.wearScale, where, 0, Infinity, true),
-    wearEdge: checkNumber('wear.edge', wear?.edge, DEFAULTS.wearEdge, where, 0, 1),
-    wearSeed: seed,
-    stencilWidth,
-    stencilSpacing,
-    stencilOffset: checkNumber('stencil.offset', stencil?.offset, 0, where, -Infinity),
-    emissive: emissive?.color !== undefined ? new THREE.Color(toThreeColor(emissive.color)) : fill,
-    emissiveIntensity: checkNumber(
-      'emissive.intensity',
-      emissive?.intensity,
-      DEFAULTS.emissiveIntensity,
-      where,
-      0
-    ),
-  };
-};
-
 /** A pool's effects lacking one of a source's, as a throw naming them */
 const checkPoolEffects = (pool: DecalPool, poolEffects: number, effects: number, where: string) => {
   const missing = effects & ~poolEffects;
@@ -253,34 +140,6 @@ const checkPoolEffects = (pool: DecalPool, poolEffects: number, effects: number,
   throw new Error(
     `${where}: the pool "${pool.id}" isn't built for the text decal effect${missing & (missing - 1) ? 's' : ''} ${describeTextDecalEffects(missing)} (it draws ${has || 'none'}): give the decal a pool made with them (createTextDecalPool's effects). A placed decal's pool is chosen when it's placed: place it again to change its effects.`
   );
-};
-
-const warnMissingGlyph = (font: FontData, codePoint: number) => {
-  if (!IS_DEBUG_ENV) return;
-  const key = `${font.id}/${codePoint}`;
-  if (warnedGlyphs.has(key)) return;
-  warnedGlyphs.add(key);
-  lwarn(
-    `A text decal's font "${font.id}" has no glyph for "${String.fromCodePoint(codePoint)}" (U+${codePoint.toString(16).toUpperCase()}): its fallback is drawn (add it to the font's charset and run "yarn assets --only ${font.id}").`
-  );
-};
-
-/** The outline's width in distance units: em clamped to the font's reach (warned once a font) */
-const getOutlineWidth = (font: FontData, source: TextDecalSource, where: string) => {
-  const { outline } = source;
-  if (!outline) return 0;
-  const width = outline.width ?? DEFAULTS.outlineWidth;
-  if (!(width >= 0)) {
-    throw new Error(`${where}: a text decal's outline width is ${width}: use 0 or more (em).`);
-  }
-  const reach = getTextEffectReach(font);
-  if (width > reach && IS_DEBUG_ENV && !warnedReach.has(font.id)) {
-    warnedReach.add(font.id);
-    lwarn(
-      `${where}: a text decal's outline of ${width} em is past the font "${font.id}"'s reach, ${reach.toFixed(3)} em: drawn at it (a font with a larger pxRange reaches further).`
-    );
-  }
-  return (Math.min(width, reach) * font.size) / font.pxRange;
 };
 
 /**
@@ -305,59 +164,22 @@ const resolve: TextDecalKind['resolve'] = (source, ctx) => {
       `${where}: the pool "${pool.id}" draws ${textPool.blend} text decals, not ${source.blend}.`
     );
   }
-  if (typeof source.text !== 'string') {
-    throw new Error(`${where}: a text decal's text is ${String(source.text)}: give a string.`);
-  }
-  checkChoice('fit', source.fit, TEXT_DECAL_FITS, where);
-  checkChoice('align', source.align, TEXT_ALIGNS, where);
-  const fontSize = source.fontSize ?? DEFAULTS.fontSize;
-  if (!(fontSize > 0) || !Number.isFinite(fontSize)) {
-    throw new Error(`${where}: a text decal's fontSize is ${fontSize}: use metres over 0.`);
-  }
+  const { fit, align, fontSize } = checkTextDecalSource(source, where);
   const font = textPool.font;
-  const align = source.align ?? DEFAULTS.align;
-  layoutText(
-    font,
-    source.text,
-    {
-      size: 1,
-      maxWidth: Infinity,
-      lineHeight: source.lineHeight ?? font.metrics.lineHeight,
-      letterSpacing: source.letterSpacing ?? 0,
-      align,
-      anchor: 'MIDDLE_CENTER',
-    },
-    layout,
-    warnMissingGlyph
-  );
-  const count = layout.glyphCount;
-  const glyphs: TextDecalGlyphs = {
-    count,
-    planeRects: layout.planeRects.slice(0, count * 4),
-    atlasRects: layout.atlasRects.slice(0, count * 4),
-    minX: layout.minX,
-    minY: layout.minY,
-    maxX: layout.maxX,
-    maxY: layout.maxY,
-  };
+  const glyphs = layoutTextDecalGlyphs(font, source, align);
   const width = glyphs.maxX - glyphs.minX;
   const height = glyphs.maxY - glyphs.minY;
-  const effects = getTextDecalSourceEffects(source);
-  checkPoolEffects(pool, textPool.layout.effects, effects, where);
-  const fill = new THREE.Color(toThreeColor(source.color ?? DEFAULTS.color));
+  // The pool's effects first: a refusal names the pool before a value's check
+  checkPoolEffects(pool, textPool.layout.effects, getTextDecalSourceEffects(source), where);
   return {
     id: `text "${source.text}"`,
     rect: [0, 0, 1, 1],
     size: [(width > 0 ? width : 1) * fontSize, (height > 0 ? height : 1) * fontSize],
     glyphs,
-    fit: source.fit ?? DEFAULTS.fit,
+    fit,
     align,
     fontSize,
-    fill,
-    outline: new THREE.Color(toThreeColor(source.outline?.color ?? DEFAULTS.outlineColor)),
-    outlineWidth: getOutlineWidth(font, source, where),
-    effects,
-    effectValues: resolveEffectValues(font, source, fill, where),
+    ...resolveTextDecalPaint(font, source, where),
     table: textPool.table,
     layout: textPool.layout,
     grid: textPool.grid,
@@ -371,7 +193,7 @@ const resolve: TextDecalKind['resolve'] = (source, ctx) => {
  */
 const getPool: TextDecalKind['getPool'] = (source, world) => {
   const where = 'createDecalEntityAsync';
-  checkChoice('blend', source.blend, TEXT_DECAL_BLENDS, where);
+  checkTextDecalChoice('blend', source.blend, TEXT_DECAL_BLENDS, where);
   const blend = source.blend ?? DEFAULTS.blend;
   const effects = getTextDecalSourceEffects(source);
   let pools = scenePools.get(world);
@@ -635,9 +457,10 @@ const createTextDecalPoolIn = (opts: CreateTextDecalPoolOpts, where: string): De
   assertDecalsInstalled(where);
   registerTextDecalSource();
   const font = requireFont(opts.font, where);
-  checkChoice('blend', opts.blend, TEXT_DECAL_BLENDS, where);
+  checkTextDecalChoice('blend', opts.blend, TEXT_DECAL_BLENDS, where);
   const blend = opts.blend ?? DEFAULTS.blend;
-  for (const name of opts.effects ?? []) checkChoice('effect', name, TEXT_DECAL_EFFECTS, where);
+  for (const name of opts.effects ?? [])
+    checkTextDecalChoice('effect', name, TEXT_DECAL_EFFECTS, where);
   const layout = getTextDecalRowLayout(getTextDecalEffectBits(opts.effects ?? []));
   const maxDecals = opts.maxDecals ?? DEFAULTS.maxDecals;
   const lines = Number.isInteger(maxDecals)

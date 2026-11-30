@@ -152,7 +152,7 @@ describe('the decal layer', () => {
     expect(first.center.value.toArray()).toEqual([0.5, 0.7]);
     expect(first.size.value.toArray()).toEqual([0.3, 0.1]);
     expect(first.rotation.value).toBe(0);
-    expect(first.rect.value.toArray()).toEqual([0, 0, 0.5, 1]);
+    expect(first.rect?.value.toArray()).toEqual([0, 0, 0.5, 1]);
     expect(first.opacity.value).toBe(1);
     expect(first.normalStrength.value).toBe(1);
     expect(first.color.value.getHexString()).toBe('ffffff');
@@ -160,7 +160,7 @@ describe('the decal layer', () => {
     expect(first.emissive).toBeUndefined();
     const second = getUniforms(mat, 1);
     expect(second.rotation.value).toBeCloseTo(Math.PI / 2);
-    expect(second.rect.value.toArray()).toEqual([0.5, 0, 1, 1]);
+    expect(second.rect?.value.toArray()).toEqual([0.5, 0, 1, 1]);
     expect(second.color.value.getHexString()).toBe('ff0000');
     expect(second.opacity.value).toBe(0.5);
     expect(second.normalStrength.value).toBe(2);

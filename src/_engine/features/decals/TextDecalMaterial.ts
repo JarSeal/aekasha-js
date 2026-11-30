@@ -111,7 +111,7 @@ export const createTextDecalMaterial = (
     const distance = flat.distance.toVar('textDecalDistance');
     const trueDistance = flat.trueDistance.toVar('textDecalTrueDistance');
     If(isGrid, () => {
-      buildGridDistances(atlas, grid, uv, gridTexel, distance, trueDistance);
+      buildTextDecalGridDistances(atlas, grid, uv, gridTexel, distance, trueDistance);
     });
     return vec2(distance, trueDistance);
   })() as unknown as Node<'vec2'>;
@@ -131,24 +131,13 @@ export const createTextDecalMaterial = (
   // After the branch: the screen range's derivatives need uniform control flow. A grid decal's
   // UV scaled to the atlas's has its glyphs' derivatives
   const rangeUv = select(isGrid, uv.mul(scaleTexel.xy), uv) as unknown as Node<'vec2'>;
-  const screenPxRange = getMtsdfScreenPxRange(atlas, rangeUv, distance);
-  const ramp = float(1).div(screenPxRange) as unknown as FloatNode;
-  const fill = clamp(distance.sub(0.5).div(ramp).add(0.5), 0, 1) as unknown as FloatNode;
-  // The outline: the true distance's coverage out to its width, none at 0 (its edge would fringe
-  // the fill's)
-  const width = fillTexel.w as unknown as FloatNode;
-  const threshold = max(float(0.5).sub(width), ramp.mul(0.5));
-  const outline = select(
-    width.greaterThan(0),
-    clamp(trueDistance.sub(threshold).div(ramp).add(0.5), 0, 1),
-    float(0)
-  ) as unknown as FloatNode;
-  // The fill over the outline, premultiplied, then back to a straight colour
-  const alpha = fill.add(outline.mul(float(1).sub(fill))) as unknown as FloatNode;
-  const premultiplied = fillTexel.xyz
-    .mul(fill)
-    .add(outlineTexel.xyz.mul(outline.mul(float(1).sub(fill))));
-  const rgb = premultiplied.div(max(alpha, 1e-4)) as unknown as Vec3Node;
+  const { fill, alpha, rgb } = composeTextDecalPaint(
+    getMtsdfScreenPxRange(atlas, rangeUv, distance),
+    distance,
+    trueDistance,
+    fillTexel,
+    outlineTexel
+  );
 
   material.colorNode = vec4(rgb, 1) as unknown as THREE.Node<'vec4'>;
   const emissive = getTextDecalEmissive(effectContext, fill);
@@ -178,15 +167,53 @@ export const createTextDecalMaterial = (
   return material;
 };
 
+/**
+ * A text decal's paint from its glyphs' distances: the fill's coverage (MTSDF, a ramp of a screen
+ * pixel), the outline's (the true distance's out to its width under the fill; none at width 0,
+ * whose edge would fringe the fill's), and the two composited premultiplied, then back to a
+ * straight colour. Uses no derivative itself (`screenPxRange` does: compute it outside any
+ * branch).
+ * @internal
+ * @param fillTexel the row's fill RGB and outline width
+ * @param outlineTexel the row's outline RGB
+ */
+export const composeTextDecalPaint = (
+  screenPxRange: FloatNode,
+  distance: FloatNode,
+  trueDistance: FloatNode,
+  fillTexel: Node<'vec4'>,
+  outlineTexel: Node<'vec4'>
+): { fill: FloatNode; alpha: FloatNode; rgb: Vec3Node } => {
+  const ramp = float(1).div(screenPxRange) as unknown as FloatNode;
+  const fill = clamp(distance.sub(0.5).div(ramp).add(0.5), 0, 1) as unknown as FloatNode;
+  const width = fillTexel.w as unknown as FloatNode;
+  const threshold = max(float(0.5).sub(width), ramp.mul(0.5));
+  const outline = select(
+    width.greaterThan(0),
+    clamp(trueDistance.sub(threshold).div(ramp).add(0.5), 0, 1),
+    float(0)
+  ) as unknown as FloatNode;
+  const alpha = fill.add(outline.mul(float(1).sub(fill))) as unknown as FloatNode;
+  const premultiplied = fillTexel.xyz
+    .mul(fill)
+    .add(outlineTexel.xyz.mul(outline.mul(float(1).sub(fill))));
+  const rgb = premultiplied.div(max(alpha, 1e-4)) as unknown as Vec3Node;
+  return { fill, alpha, rgb };
+};
+
 /** The vec4 swizzles of a cell's glyph indices, in order */
 const CELL_SLOTS = ['x', 'y', 'z', 'w'] as const;
 
 /**
- * A grid decal's distances: its cell's glyphs (`TEXT_DECAL_CELL_GLYPHS`, unrolled, each only when
- * the one before was listed), each sampled where the pixel is inside its rect, the largest of
- * each distance kept (0 outside every glyph: nothing drawn).
+ * A grid decal's distances into `distance` and `trueDistance` (vars): its cell's glyphs
+ * (`TEXT_DECAL_CELL_GLYPHS`, unrolled, each only when the one before was listed), each sampled at
+ * level 0 where the pixel is inside its rect, the largest of each distance kept (0 outside every
+ * glyph: nothing drawn). Builds `If`s: call it inside a `Fn`.
+ * @internal
+ * @param uv the pixel in the decal's box, 0..1
+ * @param gridTexel the row's glyph start, cell start, columns and rows
  */
-const buildGridDistances = (
+export const buildTextDecalGridDistances = (
   atlas: MtsdfAtlas,
   grid: TextDecalGridStore,
   uv: Node<'vec2'>,

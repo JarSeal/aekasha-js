@@ -38,7 +38,7 @@ import { getAtlasSlotTextureId } from '../../kernel/assets/MaterialInputRefs';
 import { getAtlasCell, getTextureAtlasInfo } from '../../kernel/assets/TextureAtlas';
 import { toThreeColor } from '../../kernel/render/ThreeMath';
 import { lwarn } from '../../utils/Logger';
-import type { MaterialDecal, MaterialDecalPlacement } from './DecalTypes';
+import type { MaterialAtlasDecalSource, MaterialDecal, MaterialDecalPlacement } from './DecalTypes';
 import { DECAL_ATLAS_SLOTS, MAX_MATERIAL_DECALS } from './MaterialDecalRefs';
 
 // The layer's dependencies, asked once this chunk is loaded (the install's part stays small)
@@ -57,7 +57,8 @@ export type MaterialDecalUniforms = {
   center: THREE.UniformNode<'vec2', THREE.Vector2>;
   size: THREE.UniformNode<'vec2', THREE.Vector2>;
   rotation: THREE.UniformNode<'float', number>;
-  rect: THREE.UniformNode<'vec4', THREE.Vector4>;
+  /** An `ATLAS` decal's cell rect in its atlas. */
+  rect?: THREE.UniformNode<'vec4', THREE.Vector4>;
   color: THREE.UniformNode<'color', THREE.Color>;
   opacity: THREE.UniformNode<'float', number>;
   normalStrength: THREE.UniformNode<'float', number>;
@@ -123,7 +124,7 @@ const getUvFrame = (set: number) => {
 /** A decal's uniforms from its values */
 const createDecalUniforms = (
   decal: MaterialDecal,
-  rect: readonly number[],
+  rect: readonly number[] | undefined,
   sockets: DecalSockets
 ): MaterialDecalUniforms => {
   const { center, size, rotation = 0 } = decal.uv;
@@ -131,7 +132,7 @@ const createDecalUniforms = (
     center: uniform(new THREE.Vector2(center[0], center[1])),
     size: uniform(new THREE.Vector2(size[0], size[1])),
     rotation: uniform(rotation),
-    rect: uniform(new THREE.Vector4(rect[0], rect[1], rect[2], rect[3])),
+    ...(rect ? { rect: uniform(new THREE.Vector4(rect[0], rect[1], rect[2], rect[3])) } : {}),
     color: uniform(new THREE.Color(toThreeColor(decal.color ?? '#ffffff'))),
     opacity: uniform(decal.opacity ?? 1),
     normalStrength: uniform(decal.normalStrength ?? 1),
@@ -175,19 +176,104 @@ const readSockets = (material: THREE.NodeMaterial, sockets: DecalSockets): Socke
 };
 
 /**
- * Builds a material's decals into its sockets (`decals()`' material layer): each decal's cell
- * sampled where its UV rect covers the mesh, its albedo (× `color`) over the colour, its normal
- * (× `normalStrength`, turned by its rotation, through the mesh's tangent frame into view space)
- * over the normal, its roughness (its cell's, or `roughness`) and metalness 0 over a standard or
- * physical material's, its `emissive` (or none, covering the material's) over the emissive, each by
- * its opacity, in order. A decal whose atlas or cell isn't loaded is left out, warned; past
- * `MAX_MATERIAL_DECALS` the rest, warned; a terrain material's all (a decal set is its route).
+ * Where a decal is under the pixel, for its source's part of the graph: 0..1 over it, whether the
+ * pixel is in it, its rotation's cosine and sine, its uniforms shared by every source, and its UV
+ * set.
  * @internal
+ */
+export type MaterialDecalPlace = {
+  local: N<'vec2'>;
+  inside: N<'float'>;
+  cos: N<'float'>;
+  sin: N<'float'>;
+  color: THREE.UniformNode<'color', THREE.Color>;
+  opacity: THREE.UniformNode<'float', number>;
+  normalStrength: THREE.UniformNode<'float', number>;
+  set: number;
+};
+
+/**
+ * What a decal's source paints over the sockets: its albedo by its alpha (its opacity and the
+ * rect's in it), and where it has them its normal (view space), roughness and metalness, and
+ * emissive (none: the material's covered by its alpha).
+ * @internal
+ */
+export type MaterialDecalLayerPaint = {
+  albedo: N<'vec3'>;
+  alpha: N<'float'>;
+  normal?: N<'vec3'>;
+  roughness?: N<'float'>;
+  metalness?: N<'float'>;
+  emissive?: N<'vec3'>;
+};
+
+/** The text decals' chunk (`MaterialTextDecals.ts`), when it's loaded */
+type MaterialTextDecalsModule = typeof import('./MaterialTextDecals');
+
+/** An `ATLAS` decal's paint: its cell's albedo and opacity, its normal and roughness, no metal */
+const paintAtlasDecal = (
+  decal: MaterialDecal & { source: MaterialAtlasDecalSource },
+  u: MaterialDecalUniforms & { rect: NonNullable<MaterialDecalUniforms['rect']> },
+  place: MaterialDecalPlace,
+  atlasSize: { width: number; height: number },
+  nodes: SocketNodes,
+  sampleSlot: (atlas: string, slot: string, cellUv: N<'vec2'>) => N<'vec4'>
+): MaterialDecalLayerPaint => {
+  const { atlas } = decal.source;
+  const { local, inside, cos: c, sin: s } = place;
+  // Into the cell, kept half a texel inside it (no bilinear tap past its edge texels)
+  const half = vec2(0.5 / atlasSize.width, 0.5 / atlasSize.height);
+  const lo = u.rect.xy as N<'vec2'>;
+  const hi = u.rect.zw as N<'vec2'>;
+  const cellUv = clamp(mix(lo, hi, local), lo.add(half), hi.sub(half)) as N<'vec2'>;
+
+  const albedoAlpha = sampleSlot(atlas, DECAL_ATLAS_SLOTS.albedoAlpha, cellUv);
+  const paint: MaterialDecalLayerPaint = {
+    albedo: albedoAlpha.rgb.mul(u.color) as N<'vec3'>,
+    alpha: albedoAlpha.a.mul(u.opacity).mul(inside) as N<'float'>,
+  };
+  if (nodes.normal || nodes.roughness) {
+    const data = sampleSlot(atlas, DECAL_ATLAS_SLOTS.normalRough, cellUv);
+    if (nodes.normal) {
+      const xy = data.rg.mul(2).sub(1) as N<'vec2'>;
+      // Z of a unit normal; the max keeps a filtered texel past the unit circle from going NaN
+      const z = max(float(0), float(1).sub(xy.dot(xy))).sqrt();
+      const scaled = xy.mul(u.normalStrength) as N<'vec2'>;
+      // The decal's frame turned back by its rotation into the UV's
+      const turned = vec3(
+        scaled.x.mul(c).sub(scaled.y.mul(s)),
+        scaled.x.mul(s).add(scaled.y.mul(c)),
+        z
+      );
+      paint.normal = getUvFrame(place.set).mul(turned).normalize() as N<'vec3'>;
+    }
+    // A decal is paint or grime: no metal
+    paint.roughness = (u.roughness ?? data.b) as N<'float'>;
+    paint.metalness = float(0) as unknown as N<'float'>;
+  }
+  if (u.emissive) paint.emissive = u.emissive as unknown as N<'vec3'>;
+  return paint;
+};
+
+/**
+ * Builds a material's decals into its sockets (`decals()`' material layer): each decal's source
+ * painted where its UV rect covers the mesh, in order, each by its alpha (× its opacity). An
+ * `ATLAS` decal's cell: its albedo (× `color`) over the colour, its normal (× `normalStrength`,
+ * turned by its rotation, through the mesh's tangent frame into view space) over the normal, its
+ * roughness (its cell's, or `roughness`) and metalness 0 over a standard or physical material's,
+ * its `emissive` (or none, covering the material's) over the emissive. A `TEXT` decal's text
+ * (`MaterialTextDecals.ts`): its fill and outline (× `color`) over the colour, its paint's
+ * roughness and metalness, covering the emissive. A decal whose atlas or cell isn't loaded, whose
+ * font or text code isn't, is left out, warned; past `MAX_MATERIAL_DECALS` the rest, warned; a
+ * terrain material's all (a decal set is its route).
+ * @internal
+ * @param text the text decals' chunk, once loaded (a text decal is left out without it)
  */
 export const applyMaterialDecals = (
   material: THREE.NodeMaterial,
   decals: readonly MaterialDecal[],
-  ctx: MaterialLayerContext
+  ctx: MaterialLayerContext,
+  text?: MaterialTextDecalsModule
 ) => {
   if (!decals.length) return;
   const where = `Material "${ctx.materialId}"`;
@@ -214,33 +300,38 @@ export const applyMaterialDecals = (
     }
     return base.sample(cellUv) as unknown as N<'vec4'>;
   };
+  let texts: ReturnType<MaterialTextDecalsModule['createMaterialTextDecals']> | undefined;
 
   let built = 0;
   decals.slice(0, MAX_MATERIAL_DECALS).forEach((decal, index) => {
     const { source } = decal;
-    if (source.kind !== 'ATLAS') {
-      lwarn(`${where}'s decal ${index}: a ${source.kind} decal isn't built yet: it's left out.`);
-      return;
-    }
-    const { atlas, cell } = source;
-    const info = getAtlasCell(atlas, cell);
-    const slotTexture =
-      info && ctx.getTexture(getAtlasSlotTextureId(atlas, DECAL_ATLAS_SLOTS.albedoAlpha));
-    const atlasInfo = slotTexture && getTextureAtlasInfo(slotTexture);
-    if (!info || !atlasInfo) {
+    let rect: readonly number[] | undefined;
+    let atlasSize: { width: number; height: number } | undefined;
+    if (source.kind === 'ATLAS') {
+      const info = getAtlasCell(source.atlas, source.cell);
+      const slotTexture =
+        info && ctx.getTexture(getAtlasSlotTextureId(source.atlas, DECAL_ATLAS_SLOTS.albedoAlpha));
+      atlasSize = (slotTexture && getTextureAtlasInfo(slotTexture)) || undefined;
+      if (!info || !atlasSize) {
+        lwarn(
+          `${where}'s decal ${index}: the atlas "${source.atlas}" has no cell "${source.cell}", or its slots aren't loaded: the decal is left out.`
+        );
+        return;
+      }
+      rect = info.uv;
+    } else if (!text) {
       lwarn(
-        `${where}'s decal ${index}: the atlas "${atlas}" has no cell "${cell}", or its slots aren't loaded: the decal is left out.`
+        `${where}'s decal ${index}: its text decal's code isn't loaded (the text() feature, listed before decals(); ensureMaterialDependencies for a material made in code): the decal is left out.`
       );
       return;
     }
-    built++;
-    const u = createDecalUniforms(decal, info.uv, sockets);
-    for (const [name, node] of Object.entries(u)) uniforms[`decal${index}_${name}`] = node;
+    const u = createDecalUniforms(decal, rect, sockets);
 
     // The pixel in the decal's frame: 0..1 over it (getMaterialDecalLocalUv's maths)
     const c = cos(u.rotation);
     const s = sin(u.rotation);
-    const d = uvSet(decal.uv.set ?? 0).sub(u.center);
+    const set = decal.uv.set ?? 0;
+    const d = uvSet(set).sub(u.center);
     const local = vec2(d.x.mul(c).add(d.y.mul(s)), d.y.mul(c).sub(d.x.mul(s)))
       .div(u.size)
       .add(0.5) as N<'vec2'>;
@@ -248,46 +339,49 @@ export const applyMaterialDecals = (
       .mul(step(local.x, 1))
       .mul(step(0, local.y))
       .mul(step(local.y, 1)) as N<'float'>;
-    // Into the cell, kept half a texel inside it (no bilinear tap past its edge texels)
-    const half = vec2(0.5 / atlasInfo.width, 0.5 / atlasInfo.height);
-    const lo = u.rect.xy as N<'vec2'>;
-    const hi = u.rect.zw as N<'vec2'>;
-    const cellUv = clamp(mix(lo, hi, local), lo.add(half), hi.sub(half)) as N<'vec2'>;
+    const place: MaterialDecalPlace = {
+      local,
+      inside,
+      cos: c as N<'float'>,
+      sin: s as N<'float'>,
+      color: u.color,
+      opacity: u.opacity,
+      normalStrength: u.normalStrength,
+      set,
+    };
+    let paint: MaterialDecalLayerPaint | null;
+    if (source.kind === 'ATLAS') {
+      paint = paintAtlasDecal(
+        { ...decal, source },
+        u as MaterialDecalUniforms & { rect: NonNullable<MaterialDecalUniforms['rect']> },
+        place,
+        atlasSize as { width: number; height: number },
+        nodes,
+        sampleSlot
+      );
+    } else {
+      texts ??= (text as MaterialTextDecalsModule).createMaterialTextDecals(
+        material,
+        uniforms,
+        where
+      );
+      paint = texts.build({ ...decal, source }, index, place);
+    }
+    if (!paint) return;
+    built++;
+    for (const [name, node] of Object.entries(u)) uniforms[`decal${index}_${name}`] = node;
 
-    const albedoAlpha = sampleSlot(atlas, DECAL_ATLAS_SLOTS.albedoAlpha, cellUv);
-    const alpha = albedoAlpha.a.mul(u.opacity).mul(inside) as N<'float'>;
-    nodes.color = vec4(
-      mix(nodes.color.rgb, albedoAlpha.rgb.mul(u.color), alpha),
-      nodes.color.a
-    ) as N<'vec4'>;
-
-    if (nodes.normal || nodes.roughness) {
-      const data = sampleSlot(atlas, DECAL_ATLAS_SLOTS.normalRough, cellUv);
-      if (nodes.normal) {
-        const xy = data.rg.mul(2).sub(1) as N<'vec2'>;
-        // Z of a unit normal; the max keeps a filtered texel past the unit circle from going NaN
-        const z = max(float(0), float(1).sub(xy.dot(xy))).sqrt();
-        const scaled = xy.mul(u.normalStrength) as N<'vec2'>;
-        // The decal's frame turned back by its rotation into the UV's
-        const turned = vec3(
-          scaled.x.mul(c).sub(scaled.y.mul(s)),
-          scaled.x.mul(s).add(scaled.y.mul(c)),
-          z
-        );
-        const normal = getUvFrame(decal.uv.set ?? 0)
-          .mul(turned)
-          .normalize() as N<'vec3'>;
-        nodes.normal = mix(nodes.normal, normal, alpha).normalize() as N<'vec3'>;
-      }
-      if (nodes.roughness && nodes.metalness) {
-        const roughness = (u.roughness ?? data.b) as N<'float'>;
-        nodes.roughness = mix(nodes.roughness, roughness, alpha) as N<'float'>;
-        // A decal is paint or grime: no metal
-        nodes.metalness = mix(nodes.metalness, float(0), alpha) as N<'float'>;
-      }
+    const { alpha } = paint;
+    nodes.color = vec4(mix(nodes.color.rgb, paint.albedo, alpha), nodes.color.a) as N<'vec4'>;
+    if (nodes.normal && paint.normal) {
+      nodes.normal = mix(nodes.normal, paint.normal, alpha).normalize() as N<'vec3'>;
+    }
+    if (nodes.roughness && nodes.metalness && paint.roughness && paint.metalness) {
+      nodes.roughness = mix(nodes.roughness, paint.roughness, alpha) as N<'float'>;
+      nodes.metalness = mix(nodes.metalness, paint.metalness, alpha) as N<'float'>;
     }
     if (nodes.emissive) {
-      nodes.emissive = mix(nodes.emissive, u.emissive ?? vec3(0, 0, 0), alpha) as N<'vec3'>;
+      nodes.emissive = mix(nodes.emissive, paint.emissive ?? vec3(0, 0, 0), alpha) as N<'vec3'>;
     }
   });
 
