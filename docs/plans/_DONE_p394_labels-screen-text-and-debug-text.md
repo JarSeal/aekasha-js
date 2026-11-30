@@ -1,4 +1,4 @@
-Status: in progress | Phases 1-4 implemented
+Status: implemented (Phases 1-5)
 Category: Text, Debugger
 Epic: p390_text-rendering-and-text-decals.md
 Blocks: p399_text-showcase-scene-and-hub.md
@@ -830,7 +830,7 @@ As built (step 4, 2026-11-30; macOS, Chrome, Apple GPU):
   is the bullet's).
 - `yarn test` (5,336 pass), `tsc` (both), lint, the docs ratchet and `yarn hub:build` clean.
 
-### Phase 5: Versions and done
+### Phase 5: Versions and done — done
 
 On the `p390-text` branch's bump. `CHANGELOG.md`; mark the plan done. If p395 isn't built on the
 branch, this is the time for the `p390-text` PR into `main` (the epic's Branches and PRs).
@@ -932,6 +932,18 @@ As built (step 3, 2026-11-30):
   runner's views, the SBP budgets, the baselines with p105's, the notes, i175). p394's done line is
   step 4's.
 - `yarn checkVersions --against main`: passes.
+
+As built (step 4, 2026-11-30):
+
+- **The plan done:** this file `git mv`ed to `_DONE_p394_labels-screen-text-and-debug-text.md`; the
+  references updated: p399's `Blocked by` (now p398 only), p390's `Blocks`, `_DONE_p392`'s and
+  `_DONE_p393`'s `Blocks`. No `CLAUDE.md` file or Hub page named the file.
+- **The epic's Branches and PRs:** p394 done; p395 not built (its spike not started), so the
+  `p390-text` PR into `main` is due now and p395 lands on a later branch of its own; the "Before
+  the PR" items' state.
+- **The root `CLAUDE.md`:** the Bootstrap flow's `text()` sentence names p394's labels, screen text
+  pools and debug text.
+- **`CHANGELOG.md`:** the Project's done line names `_DONE_p394_…`.
 
 ## Verification
 
