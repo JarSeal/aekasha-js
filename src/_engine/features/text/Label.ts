@@ -29,8 +29,8 @@ export const LABEL_OCCLUSIONS = ['DEPTH', 'NONE'] as const;
  */
 export type LabelOcclusion = (typeof LABEL_OCCLUSIONS)[number];
 
-/** A label's own options, beside a text's. */
-type LabelOptions = {
+/** A label's own options, beside a text's (`LabelProps`, `LabelEntityProps`). */
+export type LabelOptions = {
   /** From the labelled point to the label's anchor (the plate's bottom edge by default), in
    * metres along the world axes: it stays above a target that turns. Default `{ x: 0, y: 0, z: 0
    * }`. */

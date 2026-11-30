@@ -51,6 +51,7 @@ export const createLabelsStationAsync = async (x: number, world: ECSWorld) => {
     { x: x + PLACE.crate, y: 0.5, z: 0 },
     '#8a6a45'
   );
+  // #region text-labels (shown in the Hub: features/text, "Labels")
   createLabel({
     text: 'Crate',
     font: TEXT_SHOWCASE_FONTS.SANS,
@@ -59,6 +60,7 @@ export const createLabelsStationAsync = async (x: number, world: ECSWorld) => {
     fade: { near: 15, far: 30 },
     leader: true, // a line from the crate's centre to the plate's bottom edge
   });
+  // #endregion text-labels
 
   // The falling box: a dynamic body on a plinth, dropped again from the step system
   const plinthId = createTextShowcaseBox(
@@ -157,6 +159,7 @@ const createOcclusionPair = (x: number) => {
       { x: x + post, y: POST.height / 2, z: POST.z },
       COLORS.marker
     );
+    // #region text-label-occlusion (shown in the Hub: features/text, "Labels")
     createLabel({
       text: 'Behind',
       font: TEXT_SHOWCASE_FONTS.SANS,
@@ -164,6 +167,7 @@ const createOcclusionPair = (x: number) => {
       offset: { x: 0, y: 0.6, z: 0 },
       occlusion, // 'DEPTH': hidden by what's in front; 'NONE': always drawn
     });
+    // #endregion text-label-occlusion
     // Its occlusion on the wall's face
     createText({
       text: `'${occlusion}'`,

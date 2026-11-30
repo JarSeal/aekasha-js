@@ -281,6 +281,152 @@ with a fade-in, and one halfway through is faded out:
 - An explicit `ALPHA_TO_COVERAGE` blend can't show a fade's partial opacity: it dithers or cuts
   it. Keep fading texts on `AUTO`.
 
+## Labels
+
+A label names a thing in the world: a crate, a door, a waypoint. [`createLabel`](api:createLabel)
+makes a text with a label's defaults: 14 screen pixels, facing the camera, on a dark plate whose
+bottom edge sits `offset` metres from what it labels. The showcase's Labels station labels a
+crate:
+
+<<< src/app/scenes/textShowcase/textShowcaseLabels.ts#text-labels
+
+- **`target`** is an entity id (another world's with `world`) or any Object3D (a bone, a
+  camera). The label follows its position, not its turn or scale, so the `offset` (metres along
+  the world's axes) stays above a box that tumbles. Without a target, `position` is a fixed point
+  and the label sits at `position` + `offset`.
+- **A label is a text:** `createLabel` returns its [`TextObject`](api:TextObject), so `setText`,
+  `setColor`, `setEffect`, `setVisible` and `dispose()` work on it, and it takes a text's props
+  (`size`, `sizing`, `orientation`, `anchor`, `effects`…) with other defaults: `SCREEN`, 14 px,
+  `BILLBOARD`, `BOTTOM_CENTER` and a plate. A `WORLD` label keeps a text's 1 m.
+- **A label follows its target but doesn't live with it.** When the entity is deleted the label
+  hides, with a warning in the debug env. Dispose of it with whatever deletes the target, or tie
+  them with [`bindTextToEntity`](api:bindTextToEntity) (an entity holds one text).
+- **`occlusion`**: `DEPTH` (the default) hides the label behind what's in front of it, `NONE`
+  draws it over everything. The station labels two posts behind a wall at the same height, one
+  each way:
+
+<<< src/app/scenes/textShowcase/textShowcaseLabels.ts#text-label-occlusion
+
+From the station's camera the wall's top cuts the `DEPTH` label, and the `NONE` one is drawn over
+the wall. Labels sort with the other transparent objects: give an on-top label a higher
+`renderOrder` when one drawn after it covers it.
+
+### Plates and distance fades
+
+Any text can have a plate and a distance fade, not only a label: `plate` and `distanceFade` in
+[`createText`](api:createText)'s props, `setPlate` and `setDistanceFade` on the handle. A label's
+are its `plate` (on by default, `null` for none) and its `fade`.
+
+```ts
+import { createText } from 'aekasha/text';
+
+const sign = createText({ text: 'Workshop', font: 'plexSans', size: 0.3, orientation: 'BILLBOARD_Y' });
+sign.setPlate({ color: '#102030', padding: { x: 0.5, y: 0.25 }, radius: 0.3 });
+sign.setDistanceFade({ near: 20, far: 35 });
+sign.setPlate({ opacity: 0.9 }); // a value: the colour and padding stay
+sign.setDistanceFade(null); // off
+```
+
+- **The plate** ([`TextPlate`](api:TextPlate)) is a rounded rectangle behind the text's box (its
+  lines' widths, ascender to descender), grown by `padding` em (`{ x: 0.4, y: 0.2 }`, or one
+  number for both), its corners `radius` em (0.25), `color` black at an `opacity` of 0.8. It's
+  drawn in the text's own draw, computed by the shader with no texture, its edge a pixel's ramp
+  at any size. With a plate the `anchor` is the plate's box: `BOTTOM_CENTER` puts the plate's
+  bottom edge at the text's position.
+- **The distance fade** ([`TextDistanceFade`](api:TextDistanceFade)) keeps the text whole up to
+  `near` metres from the camera (10) and fades it smoothly to nothing at `far` (40), from the
+  text's position. It runs on the GPU: no CPU work a frame, and a text faded out draws nothing.
+- As with an effect, turning either on or off moves the text to another batch; a value (a colour,
+  a distance, the radius) rewrites its row, and a padding lays it out again.
+
+::: warning A plate over a bright sky
+Texts blend before the tone mapping, so a partly transparent plate over a bright HDR sky reads
+paler than its opacity: at 0.6, a black plate came out lighter than the sky's grey in the
+showcase. Keep a plate that may be seen against the sky at 0.8 or more.
+:::
+
+### Leader lines
+
+`leader: true` in a label's props, or [`setLabelLeader`](api:setLabelLeader)`(label, true)`, draws
+a line from the labelled point (the target's position, or a fixed label's `position`) to the
+label's anchor, the plate's bottom edge. The station's crate, platform and falling box each have
+one.
+
+- **Every leader is one line** of the [`lines()`](hub:features/lines) feature, one draw, refilled
+  only on a frame when an end moved. Without `lines()` installed the leaders are off, logged once.
+- [`setLabelLeaderStyle`](api:setLabelLeaderStyle) styles them all: `color` (white), `opacity`
+  (0.85), `width` in CSS pixels (1.5) and `depthTest` (on).
+- A leader isn't drawn while its label is hidden, or faded past the middle of its distance fade:
+  the line has one opacity, so it can't fade with its label.
+
+### A label as an entity
+
+[`createLabelEntity`](api:createLabelEntity) makes the labelled point an entity: its transform
+places it, parenting moves it (make it a child of what it labels), and the label floats `offset`
+metres from it along the world's axes. Deleting the entity disposes the label, and disposing the
+label deletes the entity.
+
+```ts
+import { createLabelEntity } from 'aekasha/text';
+
+// A waypoint: the entity at the spot, its label 2 m above it
+const waypointId = createLabelEntity(
+  { text: 'Camp', font: 'plexSans', position: { x: 12, y: 0, z: -30 }, offset: { x: 0, y: 2, z: 0 } },
+  { appId: 'waypointCamp' }
+);
+```
+
+### Nameplates
+
+A nameplate is a label over a character, upright and fading with distance: a recipe, not an API.
+
+```ts
+import { bindTextToEntity, createLabel } from 'aekasha/text';
+
+const nameplate = createLabel({
+  text: 'Mira',
+  font: 'plexSans',
+  target: npcId,
+  offset: { x: 0, y: 2.1, z: 0 }, // above the head
+  orientation: 'BILLBOARD_Y', // upright when the camera looks down
+  size: 13,
+  fade: { near: 12, far: 25 }, // gone before it outgrows the character
+});
+bindTextToEntity(nameplate, npcId); // goes when the NPC is deleted
+```
+
+- **`BILLBOARD_Y`** turns it about the world's up only, so it stays upright when the camera looks
+  down on the character; a `BILLBOARD` one would tilt back with the camera.
+- **Screen pixels or metres:** in screen pixels it stays readable at any distance, so far away
+  it's larger than the character it names, and the distance fade takes it away first. In metres
+  (`sizing: 'WORLD'`, `size: 0.25`) it shrinks with its character instead, and the fade is where
+  it gets too small to read.
+- **A health bar** under it, or anything the player points at or clicks, is the UI kit's: a
+  [`createResourceBar`](api:createResourceBar) in a
+  [world anchor](hub:features/ui-kit/game#world-anchors) on the same entity.
+
+### HTML or MSDF labels
+
+The UI kit's [world anchors](hub:features/ui-kit/game#world-anchors) are the other way to put a
+label in the world: HTML over the canvas, moved to its entity every frame. Pick by what the label
+has to do:
+
+| Pick HTML world anchors when…                    | Pick MSDF labels when…                                     |
+| ------------------------------------------------ | ---------------------------------------------------------- |
+| It's interactive (buttons, focus, hover)         | It's only read                                             |
+| Screen readers must read it                      | It must hide behind walls (`occlusion: 'DEPTH'`)           |
+| It needs rich layout (icons, bars, mixed styles) | It must be in snapshots, PostFX or a viewport              |
+| A handful at a time                              | Dozens to thousands at once                                |
+| It's a HUD element                               | It lives in the world (signs, damage numbers)              |
+
+- **An MSDF label is pixels in the 3D picture:** assistive tech doesn't read it, nothing focuses
+  or selects it, and its look is the text's options, not CSS. A world anchor is the DOM's: all of
+  CSS, but on top of the canvas, never behind a wall, and out of the canvas's snapshots.
+- **The cost grows differently:** each world anchor is an element the browser lays out and
+  composites when it moves (200 measured about 0.1 ms a frame), while MSDF labels are
+  one draw per font and style, their cost the glyphs' quads on the GPU.
+- They mix: a nameplate's name as an MSDF label, its health bar as a world anchor.
+
 ## How texts are drawn
 
 - **A batch** draws many texts as one instanced draw, a quad per glyph: texts of one font,

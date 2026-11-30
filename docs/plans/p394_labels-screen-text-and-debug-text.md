@@ -739,6 +739,31 @@ As built (step 1, 2026-11-30):
 - `yarn hub:build --no-api --no-embed`: no coverage warning. Its search index warning (616 KiB
   gzipped, over 450) is the branch's already: 614 KiB at HEAD without this step.
 
+As built (step 2, 2026-11-30):
+
+- **The regions** (`textShowcaseLabels.ts`): `text-labels` (the crate's label: target, offset,
+  fade, leader) and `text-label-occlusion` (the wall pair's `createLabel`, its `occlusion` from the
+  loop).
+- **The Text page's `## Labels`** (after Fades): the crate's include, `target` / `offset` /
+  `position`, a label is a text (its defaults), it follows but doesn't live with its target,
+  `occlusion` with the wall pair's include and the `renderOrder` note; `### Plates and distance
+  fades` (any text's: a `createText` example with `setPlate` / `setDistanceFade`, the plate's
+  options and anchor, the fade's, the batch and row rules, a `::: warning` for the plate over a
+  bright sky); `### Leader lines` (one `lines()` line, the style, when one isn't drawn); `### A
+  label as an entity` (`createLabelEntity`'s JSDoc example); `### Nameplates` (D3's recipe:
+  `createLabel` on an NPC, `BILLBOARD_Y`, 13 px, a fade from 12 to 25 m, `bindTextToEntity`; screen
+  pixels or metres; a health bar as a world anchor's `createResourceBar`); `### HTML or MSDF
+  labels` (D5's table, then what an MSDF label can't do, how the two costs grow, with the UI kit
+  page's 200-anchor figure until step 4's, and that they mix).
+- **The UI kit's game page** (`world-guide.md`): an "Or MSDF labels" bullet after "Many anchors",
+  linking `features/text#html-or-msdf-labels`.
+- **Fixed, found by the build:** `LabelOptions` (`Label.ts`, the label's own options, which the
+  public `LabelProps` and `LabelEntityProps` name) was on no entry, a leaked type warning: now
+  exported and on `aekasha/text` (its JSDoc names the two). Not in the earlier As built lists.
+- `yarn hub:build` (API included): no warning of this branch's left (the terrain and physics
+  `{@link}`s, `fogShowcase`'s missing image and the search index size are older). `tsc`, lint,
+  `yarn test` (5,332 pass) and the docs ratchet clean.
+
 ### Phase 5: Versions and done
 
 On the `p390-text` branch's bump. `CHANGELOG.md`; mark the plan done. If p395 isn't built on the

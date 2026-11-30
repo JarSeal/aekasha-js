@@ -11,7 +11,7 @@ export {
   setTextEffectClock,
 } from './Texts';
 export { createLabel, createLabelEntity, LABEL_OCCLUSIONS } from './Label';
-export type { LabelEntityProps, LabelOcclusion, LabelProps } from './Label';
+export type { LabelEntityProps, LabelOcclusion, LabelOptions, LabelProps } from './Label';
 export { hasLabelLeader, setLabelLeader, setLabelLeaderStyle } from './LabelLeaders';
 export type { LabelLeaderStyle } from './LabelLeaders';
 export { createTextPool, TEXT_NUMBER_SIGNS } from './TextPool';

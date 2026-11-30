@@ -36,6 +36,9 @@ const beacon = layer.addAnchor({ content: waypoint, offScreen: 'clamp', maxDista
   where the order changed.
 - **Many anchors.** 200 anchors measured about 0.1 ms a frame; the layer's `contain: strict`
   keeps its layout to itself.
+- **Or MSDF labels.** The text feature's labels ([`createLabel`](api:createLabel)) are drawn in
+  the 3D picture: hidden behind walls, in snapshots and PostFX, by the thousand. Its
+  [HTML or MSDF labels](hub:features/text#html-or-msdf-labels) table says which to pick.
 
 | World anchors     |                                                                                                                                   |
 | ----------------- | --------------------------------------------------------------------------------------------------------------------------------- |
