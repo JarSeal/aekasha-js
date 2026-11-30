@@ -427,6 +427,53 @@ has to do:
   one draw per font and style, their cost the glyphs' quads on the GPU.
 - They mix: a nameplate's name as an MSDF label, its health bar as a world anchor.
 
+## Screen text
+
+Damage numbers, pickups, "+25 gold": text that appears and goes many times a second. A pool
+([`createTextPool`](api:createTextPool)) draws it: a fixed number of slots in one batch of its
+own, a spawn written into a slot, its motion and fade run by the shader. The showcase's Screen
+text station has three pools:
+
+<<< src/app/scenes/textShowcase/textShowcaseScreenText.ts#text-pools
+
+A target dummy is hit every half second, each hit a number, a crit bigger and higher, a heal with
+its sign or a miss as a word:
+
+<<< src/app/scenes/textShowcase/textShowcaseScreenText.ts#text-pool-spawns
+
+- **A spawn** (`spawn({ text, position, … })`, or `spawnNumber(value, { position, … })`) takes a
+  free slot, else the oldest spawn's, and writes into it without allocating: pass a colour as a
+  number or a `THREE.Color` (a CSS string is parsed once and kept). `spawnNumber` formats the
+  number itself, with `decimals`, `sign` (`'NEGATIVE'`, the default, or `'ALWAYS'` for `+18`),
+  `prefix` and `suffix` (`+25 gold`), so a hit makes no string. Each returns `false` when it's
+  refused (a number that isn't finite, a disposed pool).
+- **The motion** is each spawn's, its defaults the pool's: `rise` and `drift` (em up and right
+  over its life, eased out; a negative drift goes left), `scale` (`{ from, to }`: 1.5 to 1 pops),
+  `lifetime` (ms, 1,000) and `fadeOut` (its last ms: the lesser of 300 and the lifetime). The CPU
+  writes a spawn once; the shader moves, scales and fades it from its start, and it's gone at the
+  end of its lifetime. The distances are in em, so they grow with the pool's `size`.
+- **The pool's options** are the spawns' look: `font`, `size` (16 CSS pixels, or metres with
+  `sizing: 'WORLD'`, as the station's gold), `orientation` (`BILLBOARD`), `anchor`
+  (`MIDDLE_CENTER`), `letterSpacing` and `effects` (any of the six, one set of values for every
+  spawn, which `setEffect` changes). `capacity` is the spawns alive at once (32, up to 4,096) and
+  `maxGlyphs` a spawn's glyphs at most (8, up to 256: a longer one is cut, with a warning). A pool
+  has no plate or distance fade.
+- **Over the world by default:** `depthTest` is off (a number spawned at a hit point on a wall
+  would be half hidden by it) and `renderOrder` is 1, so the spawns draw after the world's texts
+  and other transparent objects.
+- **On the effects' clock:** a spawn starts at its first drawn frame, follows the play speed and
+  waits while the game is paused (see [The effects' clock](#the-effects-clock)). Reduced motion
+  scales the rise, drift, change of scale and fade out by the UI kit's motion factor, not the
+  lifetime.
+- **Its life:** `clear()` removes every spawn at once and `dispose()` the pool; a scene exit
+  disposes the pools that aren't `persistent`. A pool is no entity and its spawns aren't texts
+  (`getText` doesn't find them). It throws, as `createText` does, without `text()` or with a font
+  that isn't loaded.
+- **What it costs:** the pool's renderer is a chunk of its own
+  ({{sbp:app.chunk:assets/TextPoolRenderer.js}}), downloaded with the first pool. A frame with
+  spawns uploads the slots from its first spawned one to its last; once the last spawn has ended
+  the batch isn't drawn at all.
+
 ## How texts are drawn
 
 - **A batch** draws many texts as one instanced draw, a quad per glyph: texts of one font,
@@ -466,6 +513,45 @@ rotation, its box and batch. "Show text boxes" outlines each text where it's dra
 pane shows each batch's font, variant (its effects included), cell and fill, and a font's row
 opens its atlas at 1:1 with
 a channel picker (the RGB median, each channel, the true distance in alpha).
+
+### Debug text
+
+Debug code can write at a point in the world, from `aekasha/debug`:
+
+```ts
+import { drawDebugText } from 'aekasha/debug';
+
+// In a _dbg__ module's system, every frame
+drawDebugText(body.position, `v=${speed.toFixed(1)}`, { color: '#00ff00', size: 12 });
+```
+
+- **Immediate mode:** [`drawDebugText`](api:drawDebugText) draws its text in this frame's render
+  only, so call it every frame it should show. It's 12 screen pixels, faces the camera, is set in
+  `plexMono` on a dark plate (an outline alone didn't read over a bright sky) and draws over
+  everything unless `onTop` is false; `color`, `size` and `anchor` are its other options
+  ([`DebugTextOptions`](api:DebugTextOptions)).
+- **Debug builds only:** outside the debug env it returns at once, and a production build has
+  none of it (`yarn verify:baselines` checks). Its first call loads it, so that call and the ones
+  until it's in draw nothing. It needs `text()` (without it, one log line) and the toolkit's
+  `plexMono`, which has ASCII only.
+- **Keep the calls in debug code** (see
+  [Load it only in debug builds](hub:features/debug-suite#load-it-only-in-debug-builds)): the call
+  costs nothing in production, but the string you build for it still is.
+- **When it shows:** a call from a system up to `APP_RENDER_SYNC` draws in its own frame, one from
+  `LATE_MAIN` (after the render) in the next. While the app loop is paused the `APP_*` stages don't
+  run, so text drawn from them stops; draw from `MAIN` or `LATE_MAIN` to keep it. A frame draws
+  1,024 calls and 4,096 glyphs at most; past them a call is dropped, with a warning.
+
+The debugger's own overlays draw with it, each a checkbox off by default and saved with its tab:
+
+- the ECS tab's **Entity names (default world)**: each entity in view that has an object, named
+  by its fixed app id, else its object's name, else `#<id>`, within **Entity names radius (m)**
+  (30) of the camera;
+- the Physics API tab's **Names and states (debug text)**, in Bodies (live): each body's name and
+  state (`awake`, `sleeping`, `kinematic`, `fixed`, `disabled` or a simulation tier's) in its
+  wireframe colour, within 50 m;
+- the Spatial index tab's **Show cell counts (debug text)**, per domain in Visualizer: each
+  occupied cell's member count on its floor, within 150 m.
 
 ## Fonts
 
@@ -639,6 +725,20 @@ doesn't. The handbook has the
   [`TextPulse`](api:TextPulse), [`TextGradient`](api:TextGradient), [`TextGlow`](api:TextGlow)
   and [`TextShadow`](api:TextShadow); [`TextEffectName`](api:TextEffectName) for `setEffect`;
   [`setTextEffectClock`](api:setTextEffectClock) for the pulses' and fades' time.
+- Plates and distance fades: [`TextPlate`](api:TextPlate) and
+  [`TextDistanceFade`](api:TextDistanceFade); a target's position only:
+  [`TextFollow`](api:TextFollow).
+- Labels: [`createLabel`](api:createLabel) and [`createLabelEntity`](api:createLabelEntity), with
+  [`LabelProps`](api:LabelProps), [`LabelEntityProps`](api:LabelEntityProps),
+  [`LabelOptions`](api:LabelOptions) and [`LabelOcclusion`](api:LabelOcclusion); leaders:
+  [`setLabelLeader`](api:setLabelLeader), [`hasLabelLeader`](api:hasLabelLeader) and
+  [`setLabelLeaderStyle`](api:setLabelLeaderStyle) with [`LabelLeaderStyle`](api:LabelLeaderStyle).
+- Screen text: [`createTextPool`](api:createTextPool) and [`TextPool`](api:TextPool), with
+  [`TextPoolProps`](api:TextPoolProps), [`TextSpawn`](api:TextSpawn),
+  [`TextNumberSpawn`](api:TextNumberSpawn), [`TextSpawnOptions`](api:TextSpawnOptions),
+  [`TextSpawnScale`](api:TextSpawnScale) and [`TextNumberSign`](api:TextNumberSign).
+- Debug text, on `aekasha/debug`: [`drawDebugText`](api:drawDebugText) and
+  [`DebugTextOptions`](api:DebugTextOptions).
 - [`preloadTextRendererAsync`](api:preloadTextRendererAsync).
 - [`loadFontAsync`](api:loadFontAsync) and [`getFont`](api:getFont), with
   [`FontData`](api:FontData) and [`FontMetrics`](api:FontMetrics).

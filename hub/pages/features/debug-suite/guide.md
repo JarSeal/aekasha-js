@@ -398,6 +398,11 @@ snapshots without it, but they need the mark to stay out of the fog.
 [`registerEntityWindowOpener`](api:registerEntityWindowOpener) lets the Objects tab's heaviest
 rows open your own entity edit window.
 
+[`drawDebugText`](api:drawDebugText) writes a text at a world point for one frame (a speed over a
+body, a state over an AI), in debug builds only; the ECS, Physics API and Spatial index tabs draw
+their name and count overlays with it. The Text page's
+[Debug text](hub:features/text#debug-text) has the details.
+
 ## Undo and redo
 
 Changes made in the debugger can be undone, from the buttons at the top of the screen or with

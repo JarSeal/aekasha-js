@@ -764,6 +764,30 @@ As built (step 2, 2026-11-30):
   `{@link}`s, `fogShowcase`'s missing image and the search index size are older). `tsc`, lint,
   `yarn test` (5,332 pass) and the docs ratchet clean.
 
+As built (step 3, 2026-11-30):
+
+- **The Text page's `## Screen text`** (after Labels, before How texts are drawn): the two pool
+  regions (their markers now "shown in the Hub: features/text, "Screen text""), a spawn and
+  `spawnNumber` (no allocation, the formats, `false` when refused), the motion, the pool's options,
+  over the world by default (`depthTest`, `renderOrder`), the effects' clock and reduced motion,
+  its life (`clear`, `dispose`, the scene exit, the throws), the cost (the chunk's size from
+  `{{sbp:app.chunk:assets/TextPoolRenderer.js}}`, 2.0 KiB; the upload span; hidden once the last
+  spawn ended).
+- **`### Debug text`** at the end of Debugging: `drawDebugText`'s JSDoc example, immediate mode and
+  its look, debug builds only (the load drops the first calls; `text()`, `plexMono` ASCII), keep
+  the calls in debug code (the string is still built in production), when a call shows (the
+  stages, the pause, the limits), and the three overlays by their checkboxes' labels, ranges and
+  what each draws.
+- **The rest of the page:** the intro's first paragraph names labels, pools and `drawDebugText`,
+  the scene panel eleven stations with Labels and Screen text; `aek:tags` and `aek:description`;
+  Key APIs' four new bullets (plates and fades with `TextFollow`, labels and leaders with
+  `LabelOptions`, screen text, debug text on `aekasha/debug`).
+- **The Debug suite page:** a paragraph in Debug helpers linking `features/text#debug-text`, and
+  `debug text, drawDebugText` in its tags.
+- **`readme.md`:** the Text feature's line names labels and screen text pools; a Debug text bullet
+  in the debug tooling list after the physics visualizers.
+- `yarn hub:build` (API included): no warning from these pages; lint clean.
+
 ### Phase 5: Versions and done
 
 On the `p390-text` branch's bump. `CHANGELOG.md`; mark the plan done. If p395 isn't built on the

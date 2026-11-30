@@ -67,7 +67,7 @@ export const createScreenTextStation = (x: number) => {
     '#6b4a2b'
   );
 
-  // #region text-pools (for the Hub: features/text, "Screen text", p394 Phase 4)
+  // #region text-pools (shown in the Hub: features/text, "Screen text")
   // Damage numbers: 24 px, outlined, popping from 1.5× and rising 3.5 em over 1.6 s
   const damage = createTextPool({
     id: 'textShowcaseDamage',
@@ -111,7 +111,7 @@ export const createScreenTextStation = (x: number) => {
     hitPoint.x = dummyX + (random() * 2 - 1) * DUMMY.halfWidth;
     hitPoint.y = DUMMY.minY + random() * (DUMMY.maxY - DUMMY.minY);
     const drift = (random() * 2 - 1) * 1.5;
-    // #region text-pool-spawns (for the Hub: features/text, "Screen text", p394 Phase 4)
+    // #region text-pool-spawns (shown in the Hub: features/text, "Screen text")
     if (kind === 'MISS') {
       words.spawn({ text: 'MISS', position: hitPoint, drift: -3.5 });
     } else if (kind === 'HEAL') {
