@@ -4,7 +4,7 @@ One entry per branch merged to `main`, newest first, written in that branch's PR
 
 Earlier releases are only recorded in the git history.
 
-## 2026-11-29 — p390-text (p391 Phases 1-6, p392 Phases 1-7, p393 Phases 1-6)
+## 2026-11-30 — p390-text (p391 Phases 1-6, p392 Phases 1-7, p393 Phases 1-6, p394 Phases 1-5)
 
 Fonts (p391), the first part of text in the 3D world: a font is now an asset. A `*.font.json` next to a TTF, OTF or WOFF names the characters an app needs, as presets (`ASCII`, `LATIN_1`, `GREEK`, …), extra characters, or the texts scenes write, and `yarn assets` encodes exactly those into a lossless distance-field atlas and a small layout file with the metrics and the kerning. The default atlas type, MTSDF, keeps letters sharp at any size and leaves room for outlines, glow and shadows. `yarn importFont` starts a font in one command: it refuses a font the encoder can't read before it writes anything, copies the font, writes its JSON and licence note, shows what the font covers and encodes it. The toolkit ships three fonts from IBM Plex. At runtime a new `text()` feature loads a scene's fonts with its other assets.
 
@@ -12,7 +12,9 @@ Texts in the 3D world (p392): `createText` draws a string in a loaded font as si
 
 Text effects (p393): a text can wear an outline, a soft edge, a glow, a drop shadow, a colour pulse and a top-to-bottom gradient, each drawn from the font's distance field and built into the texts' shader only for the texts that use it, so a text without effects costs what it did. Texts with the same effects share a draw whatever their values, and changing a value writes a few floats. Texts fade in when they're made and out when they're removed, at once under reduced motion. On 10,000 texts all six effects together cost about 1.7 ms of GPU time on WebGPU and 2.7 ms on WebGL2, the drop shadow half of it; the handbook has each effect's figure. A fourth toolkit font, `plexSansDisplay`, has twice the distance range, for glows and soft shadows twice as wide.
 
-### Engine (a minor, numbered at the p390-text merge)
+Labels, screen text and debug text (p394): `createLabel` puts a label over a thing in the world in a few lines: it follows an entity or any Object3D, stays a fixed size on screen, sits on a rounded plate, fades with distance, hides behind walls or draws over them, and can point at its target with a leader line. Any text can have the plate and the distance fade. A screen text pool shows damage numbers, pickups and other text that appears and disappears many times a second: a spawn writes one slot and allocates nothing, and its rise, drift, scale and fade out run on the GPU. Debug code draws text with one call a frame, `drawDebugText`, which a production build doesn't contain, and three debugger overlays use it: entity names, the physics bodies' names and states, and the spatial cells' counts. The Hub's Text page has a guide to choosing MSDF labels or the UI kit's HTML world anchors, with measured figures: at 1,000 moving labels the MSDF ones took 0.5 to 1.6 ms less of the page's main thread per frame than HTML anchors (WebGL2, WebGPU), and 2.7 to 4.4 ms more GPU time (WebGPU, WebGL2). Snapshots now draw text and thick lines sized in screen pixels as the canvas shows them, at any snapshot size.
+
+### Engine 6.32.0 (Sunset)
 
 **Added**
 
@@ -39,8 +41,24 @@ Text effects (p393): a text can wear an outline, a soft edge, a glow, a drop sha
 - Fonts as assets: the `*.font.json` (`fileName`, `type` `MTSDF` (the default), `MSDF` or `SDF`, `size`, `pxRange`, `charset` with `presets`, `chars`, `charsFromFiles` and `collectFromScenes`, `fallbackGlyph`, `kerning`, `atlas`), and a scene JSON's `fonts` list. A scene that lists fonts needs the feature (the boot's feature check). On `aekasha/schemas`: `FontAssetSchema`, `FONT_TYPES`, `FONT_CHARSET_PRESETS`, `FONT_DEFAULTS`, `textSchemaPart` and the font types.
 - `SceneData.fonts`: the scene's fonts as the gatherer resolved them, with their layout's and atlas's URLs. `SceneData.texts`: the scene's text entities.
 - A scene hook phase for features, `objectsCreated(sceneData)`, right after a load's JSON lights and meshes are made: the texts' JSON entities use it.
+- Plates and distance fades on any text: `plate` (a rounded rectangle behind the text: `padding` and `radius` in em, `color`, `opacity`; the text's anchor moves to the plate's box) and `distanceFade` (`near` to `far` metres from the camera) in a text's props, `setPlate` and `setDistanceFade` on the handle (`null` takes one away). Each is a part of the texts' shader like an effect: zero cost when off, a value is a row write. The types `TextPlate` and `TextDistanceFade`.
+- Labels: `createLabel(props)` returns a text with a label's defaults (`SCREEN` 14 px, `BILLBOARD`, `BOTTOM_CENTER`, a plate) over a `target` (an entity id or any Object3D) at a world-space `offset`, or at a `position`; `occlusion` `'DEPTH'` (hidden by what's in front) or `'NONE'` (drawn over it), `fade` for the distance fade, `leader` for a line to the target. A label follows its target's position only, so its offset stays above a tumbling body, and it doesn't live with its target: when the entity goes, the label hides. `createLabelEntity(props, opts)` is a text entity with a label's defaults, its own Object3D the point it labels. The types `LabelProps`, `LabelEntityProps`, `LabelOptions`, `LabelOcclusion` and `LABEL_OCCLUSIONS`.
+- `follow: 'TRANSFORM' | 'POSITION'` on a text's `ENTITY` and `OBJECT3D` attachments (`TextFollow`): `POSITION` takes the target's world position only, not its rotation and scale.
+- Leader lines: `setLabelLeader(label, on)`, `hasLabelLeader` and `setLabelLeaderStyle` (`LabelLeaderStyle`: colour, opacity, width in CSS pixels, depth test). Every leader is one `FAT` line of `lines()`, refilled only when an end moved; a leader isn't drawn while its label is hidden or faded past half. Without `lines()` the leaders are off, logged once.
+- Screen text pools: `createTextPool(props)` (`capacity` spawns of up to `maxGlyphs` glyphs in one draw; the font, size, sizing, orientation, effects and the spawns' defaults) returns a `TextPool`: `spawn({ text, position, color, rise, drift, scale, lifetime, fadeOut })`, `spawnNumber(value, { decimals, sign, prefix, suffix, … })`, `setEffect`, `clear()`, `dispose()` and `liveCount`. A spawn takes a free slot or the oldest and allocates nothing; its motion (rising and drifting in em, scaling, fading out, eased out) runs in the vertex stage on the effects' clock, so the CPU writes once per spawn; reduced motion scales the motion, not the lifetime. Drawn over the world by default (`depthTest: false`, `renderOrder` 1). Disposed with its scene unless `persistent`. Its renderer is its own chunk (2.0 kB gzip), loaded with the first pool. The types `TextPoolProps`, `TextSpawn`, `TextNumberSpawn`, `TextSpawnOptions`, `TextSpawnScale`, `TextNumberSign` and `TEXT_NUMBER_SIGNS`.
+- Debug text on `aekasha/debug`: `drawDebugText(position, text, { color, size, onTop, anchor })` draws a line of `plexMono` text on a dark plate for one frame, from any stage (`DebugTextOptions`). Immediate mode: up to 1,024 calls and 4,096 glyphs a frame, the rest dropped with one warning. Outside the debug env it returns at once, and a production build has none of its code. Without `text()` it logs once and draws nothing.
+- Debug overlays drawn with it (debug env, each off by default and saved with its tab): the ECS tab's "Entity names" (each visible entity's fixed app id, name or id within a radius), the Physics API tab's "Names and states" (each body's name and its state: awake, sleeping, kinematic, fixed, disabled or its simulation tier, in its wireframe colour) and the Spatial index tab's "Show cell counts" per domain (each occupied cell's member count on its floor).
+- `APP_RENDER_SYNC_ORDER.DEBUG_DRAW` (−3): the debug text's flush, last in `APP_RENDER_SYNC`. `SpatialGrid.getOccupiedCellCountsInto(out)`: each occupied cell's member count, for debug tooling.
 
-### Toolkit (a minor, numbered at the p390-text merge)
+**Changed**
+
+- The ECS tab saves its settings under a key of its own (`AEK_debugECS`), so its clear button clears the entity names overlay's settings; `AEK_ecs` stays the storage modes' list.
+
+**Fixed**
+
+- Snapshots (`takeSnapshotAsync`) drew sizes given in CSS pixels at the snapshot's own pixels, so a snapshot smaller than the canvas drew `FAT` lines thicker relative to the frame, and larger ones thinner (the renderer's pixel ratio changed it too). Now `FAT` lines and `SCREEN` texts keep the share of the frame the canvas gives them, at any snapshot size, on both paths.
+
+### Toolkit 3.9.0 (Gibbous)
 
 **Added**
 
@@ -50,13 +68,16 @@ Text effects (p393): a text can wear an outline, a soft edge, a glow, a drop sha
   - `digitsDisplay`: IBM Plex Sans Bold, the digits and `+-.,:%` only, for damage numbers and counters (18 glyphs, 256², 41 kB).
   - `plexSansDisplay`: IBM Plex Sans Bold, ASCII, `Ææ` and typographic punctuation, at `pxRange` 16 for titles with effects: twice the others' reach, so glows and soft shadows 0.15 em wide (107 glyphs, 512², 336 kB). Its quads are 1.5 times the others' area for every text in it, effects or none (about 1.3 ms of GPU time on WebGPU at 10,000 texts), so a scene lists it only where a text needs the wider reach.
 
-### App (a minor, numbered at the p390-text merge)
+### App 1.39.0 (Preschooler)
 
 **Added**
 
 - `textShowcase`'s measurement station: `?textMeasure=<case>` builds, in place of the stations, a wall of 12-glyph texts filling the view (`world`, with `textMeasureCount` and `textMeasureView=behind`, and with `textMeasureEffect` (`none`, one of the six, `all` or a set joined by `+`) in `textMeasureFont` (`plexSans` or `plexSansDisplay`); `setText`; `followers`, still or moving, beside static texts), with a probe in the debug env (`window.__aekTextMeasure`: the text sync, the render submit, the CPU and GPU frame, the draws).
 - `textShowcase`, the text feature's showcase scene: signposted stations for sizing (metres beside screen pixels at four distances), orientation, wrapping and alignment, texts attached to a moving cart (a nameplate and a counter rewritten every step), sharpness (a 3 m glyph, 4 and 6 px text, a line lying on the ground, a swinging text), and texts written in the scene JSON (one a child of a JSON crate); and two close views (the glyph magnified, the ground line at a grazing angle). Its debug tab flies the camera to each and tours the stations; `?textShowcaseStation=<id>` starts there, and the scene runner checks each.
 - `textShowcase`'s effects stations, east of the others on a ground grown to 180 m: Effects (an outline, a softness, a pulse and a gradient each alone and all four together, a 2 m Æ with an outline and a gradient, a soft `blur`), Glow and shadow (in `plexSansDisplay`: glows on a dark wall, shadows and a dark halo on a light one, an 18 px `SCREEN` text over each; a second view from 25 m) and Fades (texts made and removed with fades on a 4 s cycle: a plain one, one with effects, a text entity and a `SCREEN` text, and a fade-in cut by a fade-out). The scene runs its pulses and fades on the physics step (`setTextEffectClock`), so the scene runner's `effects`, `glow`, `glowFar` and `fades` views are the same on every run.
+- `textShowcase`'s Labels station: labels with leaders on a crate (a distance fade), the toolkit's moving platform and a physics box dropped again every 4 s, and two world labels behind a wall, depth-tested beside drawn on top. Its platform, plinth and box are the scene's first physics bodies.
+- `textShowcase`'s Screen text station: a target dummy hit every half second by the scene's step (damage numbers, yellow crits, green heals, `MISS` from a second pool, the hits drawn from a seeded stream) and `+25 gold` over a chest in metres; the scene's tab has a button per kind of hit.
+- The measurement station's `labels` and `anchors` cases: `textMeasureCount` moving entities, each with an MSDF label or a UI kit HTML world anchor of the same string and look, and the probe's `LATE_MAIN` time.
 
 **Changed**
 
@@ -74,6 +95,9 @@ Text effects (p393): a text can wear an outline, a soft edge, a glow, a drop sha
 - The handbook's `docs/techniques/text-fonts.md`: the atlas types, charsets, the collection, `yarn importFont`, choosing `size` and `pxRange` (the effects' reach, and a wider range for effects), licences and the measured atlas cost table. `asset-optimization.md` has a Fonts section.
 - `npx tsx devTools/bench/textMeasure.ts`: the text feature's bench, `textShowcase`'s measurement station case by case on WebGPU and on WebGL2 on the same GPU (the Renderer tab's `forceWebGL`), each figure the median of `--repeat` pages; its suites `world`, `behind`, `setText` and `followers`, and `effects` (`--effects`, `--effect-counts`), run only when `--suites` names it: each effect's GPU cost against the fill alone in `plexSansDisplay`; `--dpr` sets the pages' device scale factor. `text-fonts.md` has its drawing and effects cost tables.
 - The Hub's Text feature page (World): drawing text (sizing, orientation, layout, following an entity, texts in a scene JSON, effects (each of the six, how far they reach, changing one, what they cost, their clock), fades, how texts are drawn and what they cost, scene changes, the Text tab), with snippets from the showcase, then font assets and loading them. The Scenes and assets, Toolkit and Asset optimization pages list fonts (the Toolkit page all four), and the entry table lists `aekasha/text`.
+- The Hub's Text page: Labels (plates and distance fades, leader lines, a label as an entity, the nameplate recipe, and "HTML or MSDF labels": when to pick which, with measured figures), Screen text and Debug text; the Debug suite page links Debug text, and the UI kit's game page the HTML or MSDF guide.
+- The text bench's `labels` suite (`--suites labels`, `--label-counts`): MSDF labels against HTML world anchors on the same moving entities, with every page's main thread from Chrome's performance metrics (the new columns Late main, Main thread, Main vs ref, Style + layout). `text-fonts.md` has the table at 1,000 and 2,000 on both backends.
+- The scene runner's `labels` and `screenText` views of `textShowcase`.
 
 **Changed**
 
@@ -81,6 +105,10 @@ Text effects (p393): a text can wear an outline, a soft edge, a glow, a drop sha
 - The docs: a new `src/_engine/features/text/CLAUDE.md`, the root `CLAUDE.md` (the command, the text folder, the toolkit's and the app's fonts), the asset pipeline's, the gather's and init's `CLAUDE.md` files, `hub/CLAUDE.md` and the readme. `src/_engine/features/text/CLAUDE.md` has a section per part of the texts (the API, scene texts, layout, batches, the graph, effects, disposal, debugging), each covered by the Hub's Text page. p391, p392 and p393 are marked done (`_DONE_p391_font-assets-and-msdf-font-tool.md`, `_DONE_p392_text-feature-msdf-renderer.md`, `_DONE_p393_text-effects.md`).
 - The feature counts are eighteen in the root and init `CLAUDE.md` files and the Hub's pages, with `text()` in their lists.
 - `sbp.config.ts`: the app's initial budget 420 → 425 KiB and `assets/index.js`' 416 → 420 KiB, for `text()` in the template (2.6 KiB: the font load, the texts' install and the renderer's loader) and the `textShowcase` scene's data (the `app` group 27 → 29 KiB). A budget for the `_engine/features/text` group (4 KiB), and 0 for the lazy text modules in the first download: the renderer, the handle, the API, the JSON texts' spawn, and the effects' row layout (with the renderer) and state (with the handle).
+- `sbp.config.ts`: 0 budgets in the first download for the screen text pools' handle, renderer and number formatting.
+- `devTools/verify/baselines/` recorded for the branch (the API, bundle and docs baselines), including p105's themed scrollbars, merged without them.
+- The notes: `features/text/CLAUDE.md`'s Labels, Screen text pools and Debug text sections (covered by the Hub's Text page), `debug/CLAUDE.md`'s Debug text, the ECS, physics and spatial notes' overlays, `ui/CLAUDE.md`'s world anchors, `kernel/render/CLAUDE.md`'s CSS-pixel sizes in snapshots, and `devTools/sbp/CLAUDE.md`'s `import()` trap (Vite's preload wrapper keeps a dynamic import's whole namespace, so a module in the first download keeps every export). The readme names labels, screen text pools and debug text.
+- `docs/issues/_DONE_i175_screen-text-twice-as-large-in-scene-runner-webgpu.md`: the snapshot sizing, found by the scene runner and fixed (see the Engine's Fixed).
 
 ## 2026-11-27 — p104_p105-remove-plan-references_and_themed-scrollbar (p104 Phases 1-3, p105 Phases 1-3)
 

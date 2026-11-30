@@ -918,6 +918,21 @@ As built (step 2, 2026-11-30; macOS, Chrome, Apple GPU):
   generated data unchanged.
 - `yarn test`: 5,339 pass; `tsc` (both) and lint clean.
 
+As built (step 3, 2026-11-30):
+
+- **`package.json`:** engine and project 6.31.0 → 6.32.0, toolkit 3.8.2 → 3.9.0, app 1.38.1 →
+  1.39.0; codenames unchanged (Sunset, Gibbous, Preschooler).
+- **`CHANGELOG.md`:** the branch's entry `## 2026-11-30 — p390-text (… p394 Phases 1-5)`, its part
+  headings numbered; a p394 paragraph (the guide's figures at 1,000: 0.5-1.6 ms less main thread,
+  2.7-4.4 ms more GPU); the Engine's p394 items under Added (plates and fades, labels, `follow`,
+  leaders, pools, `drawDebugText`, the three overlays, `DEBUG_DRAW` and
+  `getOccupiedCellCountsInto`), Changed (the ECS tab's key) and Fixed (the snapshots' CSS-pixel
+  sizes: `FAT` lines were wrong on `main` too); the App's three items (the Labels and Screen text
+  stations, the measurement cases); the Project's (the Hub, the bench's `labels` suite, the scene
+  runner's views, the SBP budgets, the baselines with p105's, the notes, i175). p394's done line is
+  step 4's.
+- `yarn checkVersions --against main`: passes.
+
 ## Verification
 
 `yarn test`; `yarn verify:scenes --only textShowcase` (the stations); a 1,000-label figure on the
