@@ -110,3 +110,28 @@ export type TextDecalSource = {
   /** How it's drawn (default `BLEND`): its scene pool's, so a placed decal's pool is by its font and blend. */
   blend?: TextDecalBlend;
 };
+
+/**
+ * A text decal source's defaults, and a text decal pool's (here, import-free: the material
+ * editor's Decals tab reads them without the text decals' code).
+ * @internal
+ */
+export const TEXT_DECAL_DEFAULTS = {
+  fit: 'CONTAIN' as TextDecalFit,
+  align: 'CENTER' as TextAlign,
+  blend: 'BLEND' as TextDecalBlend,
+  fontSize: 0.1,
+  color: 0xffffff,
+  outlineWidth: 0.05,
+  outlineColor: 0x000000,
+  roughness: 0.6,
+  metalness: 0,
+  wearAmount: 0.4,
+  wearScale: 6,
+  wearEdge: 0.6,
+  stencilWidth: 0.08,
+  stencilSpacing: 0.6,
+  emissiveIntensity: 1,
+  /** `createDecalPool`'s */
+  maxDecals: 128,
+};

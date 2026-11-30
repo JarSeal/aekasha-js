@@ -48,7 +48,6 @@ import {
   checkTextDecalSource,
   layoutTextDecalGlyphs,
   resolveTextDecalPaint,
-  TEXT_DECAL_DEFAULTS,
 } from './TextDecalResolve';
 import {
   describeTextDecalEffects,
@@ -63,6 +62,7 @@ import {
 } from './TextDecalRow';
 import {
   TEXT_DECAL_BLENDS,
+  TEXT_DECAL_DEFAULTS,
   TEXT_DECAL_EFFECTS,
   type TextDecalBlend,
   type TextDecalEffect,

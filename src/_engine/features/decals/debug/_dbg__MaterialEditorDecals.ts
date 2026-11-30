@@ -1,9 +1,10 @@
 // p398 D1: the material editor's Decals tab, the decals feature's own (the editor imports no
 // feature code: `_registerDecalsDebug` registers it as a layer tab). It lists the selected
-// material's decals with their fields, adds, removes, moves and duplicates them, and hands every
-// change to the editor as the whole list (`host.setLayerValue`): the editor writes it into the copy
-// (`updateMaterialDecalUniforms`, else by making the copy again), the material's record and the
-// undo history, and saves it with the material's other edits.
+// material's decals with their fields (an atlas decal's here, a text decal's source and effects
+// in `_dbg__MaterialTextDecalItems.ts`, Phase 2), adds, removes, moves and duplicates them, and
+// hands every change to the editor as the whole list (`host.setLayerValue`): the editor writes it
+// into the copy (`updateMaterialDecalUniforms`, else by making the copy again), the material's
+// record and the undo history, and saves it with the material's other edits.
 import * as THREE from 'three/webgpu';
 import { CMP } from '../../../ui/core/CMP';
 import type {
@@ -12,7 +13,7 @@ import type {
   DebuggerTabSection,
 } from '../../../debug/DebuggerGUI';
 import type { MaterialEditorTabHost } from '../../../debug/editors/material/_dbg__MaterialEditorLayerTabs';
-import { toThreeColor } from '../../../kernel/render/ThreeMath';
+import { getCurrentSceneId } from '../../../kernel/scene/Scene';
 import { lsGetItem, lsSetItem } from '../../../utils/LocalAndSessionStorage';
 import { createDecalCellPicker } from './_dbg__MaterialDecalCells';
 import { addDecalPlaceGestures, type DecalGestureField } from './_dbg__MaterialDecalGestures';
@@ -30,6 +31,22 @@ import {
   type MaterialDecalField,
   type MaterialDecalJSON,
 } from './_dbg__MaterialDecalEdits';
+import {
+  createTextDecal,
+  getDecalFonts,
+  setTextDecalField,
+  toHexColor,
+  type DecalFontEntry,
+  type TextDecalField,
+} from './_dbg__MaterialTextDecalEdits';
+import {
+  createTextDecalTarget,
+  fillTextDecalTarget,
+  getTextDecalItems,
+  type TextDecalEdit,
+  type TextDecalTarget,
+} from './_dbg__MaterialTextDecalItems';
+import { getFont } from '../../text/Fonts';
 import styles from './MaterialEditorDecals.module.scss';
 
 export const MATERIAL_DECALS_TAB_ID = 'matEditorDecals';
@@ -76,12 +93,11 @@ type DecalTarget = {
   roughness: number;
   hasEmissive: boolean;
   emissive: string;
+  /** A text decal's source and effects */
+  text: TextDecalTarget;
 };
 
-const toHex = (color: string | object | null | undefined, fallback: string) => {
-  if (color == null) return fallback;
-  return `#${new THREE.Color(toThreeColor(color as THREE.ColorRepresentation)).getHexString()}`;
-};
+const toHex = toHexColor;
 
 const fillTarget = (target: DecalTarget, decal: MaterialDecalJSON) => {
   const { source, uv } = decal;
@@ -100,6 +116,7 @@ const fillTarget = (target: DecalTarget, decal: MaterialDecalJSON) => {
   if (target.hasRoughness) target.roughness = decal.roughness as number;
   target.hasEmissive = decal.emissive != null;
   if (target.hasEmissive) target.emissive = toHex(decal.emissive, '#000000');
+  fillTextDecalTarget(target.text, decal);
 };
 
 const createTarget = (): DecalTarget => ({
@@ -116,6 +133,7 @@ const createTarget = (): DecalTarget => ({
   roughness: 0.5,
   hasEmissive: false,
   emissive: '#ff8000',
+  text: createTextDecalTarget(),
 });
 
 const UV_SET_OPTIONS = [
@@ -163,7 +181,7 @@ const getNoteText = (host: MaterialEditorTabHost) => {
   const count = toDecalList(host.getLayerValue(MATERIAL_DECALS_LAYER_KEY)).length;
   if (!count)
     return 'No decals. Add one: it’s placed in the shape’s UVs (the Settings tab’s Shape).';
-  return `${count} of ${MAX_MATERIAL_DECALS} decals, drawn in order (a later one over an earlier one). Text decals: Phase 2.`;
+  return `${count} of ${MAX_MATERIAL_DECALS} decals, drawn in order (a later one over an earlier one).`;
 };
 
 /** A decal's list buttons: move up and down (the draw order), duplicate, remove */
@@ -210,7 +228,16 @@ const getDecalButtons = (
 
 /** A decal's folder: its source, placement and look, then its list buttons. Each field's reset
  * value is `base`'s (the material's own decal at its index, when it has one of the same kind),
- * else the value the field was made with. */
+ * else the value the field was made with. A text decal's source and effects are `text`'s; it has
+ * no roughness or emissive of its own (its paint's and its glow). */
+/** A decal field's binding: its target, label, reset value and edit */
+type DecalFieldOf = (key: MaterialDecalField) => {
+  target: DecalTarget;
+  label: string;
+  default?: unknown;
+  onChange: (value: unknown, e: { last: boolean }) => void;
+};
+
 const getDecalItems = (
   index: number,
   count: number,
@@ -219,9 +246,10 @@ const getDecalItems = (
   atlases: DecalAtlasEntry[],
   edit: (field: MaterialDecalField, value: unknown, last: boolean) => void,
   editList: (label: string, next: MaterialDecalJSON[] | null) => void,
-  getDecals: () => MaterialDecalJSON[]
+  getDecals: () => MaterialDecalJSON[],
+  text: ReturnType<typeof getTextDecalItems> | null
 ): DebuggerPaneItem => {
-  const field = (key: MaterialDecalField) => ({
+  const field: DecalFieldOf = (key) => ({
     target,
     label: FIELD_LABELS[key],
     ...(base ? { default: base[key] } : {}),
@@ -270,46 +298,63 @@ const getDecalItems = (
               ],
             },
           ]
-        : []),
+        : text?.source ?? []),
       { ...field('set'), key: 'set', options: UV_SET_OPTIONS },
       { ...field('center'), key: 'center', step: 0.01, precision: 3 },
       { ...field('size'), key: 'size', min: 0.001, step: 0.01, precision: 3, linkable: true },
       { ...field('rotation'), key: 'rotation', kind: 'angle', angleUnit: 'radians' },
       { ...field('color'), key: 'color' },
       { ...field('opacity'), key: 'opacity', min: 0, max: 1, step: 0.01 },
-      { ...field('normalStrength'), key: 'normalStrength', min: 0, max: 3, step: 0.01 },
       {
-        target,
-        key: 'hasRoughness',
-        label: 'Own roughness',
-        ...(base ? { default: base.hasRoughness } : {}),
-        onChange: (value: unknown) => edit('roughness', value ? target.roughness : null, true),
-      },
-      {
-        ...field('roughness'),
-        key: 'roughness',
+        ...field('normalStrength'),
+        key: 'normalStrength',
         min: 0,
-        max: 1,
+        max: 3,
         step: 0.01,
-        hidden: () => !target.hasRoughness,
+        ...(isAtlas ? {} : { hint: 'Scales the raised paint’s bevel (Text effects).' }),
       },
-      {
-        target,
-        key: 'hasEmissive',
-        label: 'Emissive',
-        ...(base ? { default: base.hasEmissive } : {}),
-        onChange: (value: unknown) => edit('emissive', value ? target.emissive : null, true),
-      },
-      {
-        ...field('emissive'),
-        key: 'emissive',
-        label: 'Emissive colour',
-        hidden: () => !target.hasEmissive,
-      },
+      ...(text ? [text.effects] : getAtlasLookItems(target, base, field, edit)),
       ...getDecalButtons(index, count, editList, getDecals),
     ],
   };
 };
+
+/** An atlas decal's own roughness and emissive, each a switch and its value */
+const getAtlasLookItems = (
+  target: DecalTarget,
+  base: DecalTarget | null,
+  field: DecalFieldOf,
+  edit: (field: MaterialDecalField, value: unknown, last: boolean) => void
+): DebuggerPaneItem[] => [
+  {
+    target,
+    key: 'hasRoughness',
+    label: 'Own roughness',
+    ...(base ? { default: base.hasRoughness } : {}),
+    onChange: (value: unknown) => edit('roughness', value ? target.roughness : null, true),
+  },
+  {
+    ...field('roughness'),
+    key: 'roughness',
+    min: 0,
+    max: 1,
+    step: 0.01,
+    hidden: () => !target.hasRoughness,
+  },
+  {
+    target,
+    key: 'hasEmissive',
+    label: 'Emissive',
+    ...(base ? { default: base.hasEmissive } : {}),
+    onChange: (value: unknown) => edit('emissive', value ? target.emissive : null, true),
+  },
+  {
+    ...field('emissive'),
+    key: 'emissive',
+    label: 'Emissive colour',
+    hidden: () => !target.hasEmissive,
+  },
+];
 
 /** A counter for the list's actions' undo keys: two quick moves are two entries */
 let listActionCount = 0;
@@ -433,11 +478,78 @@ const getPlacingItems = (ctx: DecalsTabCtx): DebuggerPaneItem[] => {
   ];
 };
 
-/** The list: "Add atlas decal", the placing items, then a folder per decal */
+const TEXT_FIELD_LABELS: Record<TextDecalField, string> = {
+  text: 'text',
+  font: 'font',
+  align: 'align',
+  fit: 'fit',
+  fontSize: 'font size',
+  lineHeight: 'line height',
+  letterSpacing: 'letter spacing',
+  textColor: 'text colour',
+  outline: 'outline',
+  outlineWidth: 'outline width',
+  outlineColor: 'outline colour',
+  wear: 'wear',
+  wearAmount: 'wear amount',
+  wearScale: 'wear scale',
+  wearEdge: 'wear edge',
+  wearSeed: 'wear seed',
+  thickness: 'thickness',
+  paintRoughness: 'paint roughness',
+  paintMetalness: 'paint metalness',
+  stencil: 'stencil',
+  stencilWidth: 'stencil gap',
+  stencilSpacing: 'stencil spacing',
+  stencilOffset: 'stencil offset',
+  emissive: 'glow',
+  emissiveIntensity: 'glow intensity',
+  emissiveColor: 'glow colour',
+};
+
+/** A text decal's font id ('' for an atlas decal) */
+const getTextFont = ({ source }: MaterialDecalJSON) =>
+  source.kind === 'TEXT' ? String(source.font) : '';
+
+/** A new text decal's font: the last text decal's, else the scene's first with an output, else
+ * any with one */
+const getNewTextFont = (decals: readonly MaterialDecalJSON[], fonts: DecalFontEntry[]) => {
+  const last = [...decals].reverse().find((decal) => decal.source.kind === 'TEXT');
+  if (last) return getTextFont(last);
+  return (fonts.find((font) => font.hasOutput && font.isInScene) ?? fonts.find((f) => f.hasOutput))
+    ?.id;
+};
+
+/** A text decal's edit: its source's field, the undo entry per field (a text cleared while typing
+ * waits for a glyph or the field's blur: a text without one makes the copy again, which would
+ * rebuild the tab under the cursor) */
+const getTextEdit =
+  (ctx: DecalsTabCtx, index: number): TextDecalEdit =>
+  (field, value, last) => {
+    if (field === 'text' && !last && !String(value).trim()) return;
+    const decals = ctx.getDecals();
+    const font = decals[index] && getTextFont(decals[index]);
+    const lineHeight = font ? getFont(font)?.metrics.lineHeight : undefined;
+    const next = setTextDecalField(decals, index, field, value, lineHeight);
+    const label = `Decal ${index + 1}: ${TEXT_FIELD_LABELS[field]}`;
+    ctx.setDecals(next, label, `${index}.text.${field}`, last);
+    // A switch or the fit shows other fields; the text its note
+    ctx.host.refresh();
+  };
+
+/** The list: "Add atlas decal" and "Add text decal", the placing items, then a folder per decal */
 const getListItems = (ctx: DecalsTabCtx, getTarget: (index: number) => DecalTarget) => {
   const { host, ui, getDecals, setDecals, editList } = ctx;
   const decals = getDecals();
   const atlases = getDecalAtlases();
+  const getFonts = () => getDecalFonts(getCurrentSceneId());
+  const addDecal = (decal: MaterialDecalJSON) => {
+    const current = getDecals();
+    // The new one is the active one
+    ui.active = current.length;
+    saveTabUI();
+    editList(`Decal ${current.length + 1}: add`, [...cloneDecals(current), decal]);
+  };
   // The material's own decals: each field's reset value
   const baseDecals = toDecalList(host.getLayerBaseValue(MATERIAL_DECALS_LAYER_KEY));
   const items: DebuggerPaneItem[] = [
@@ -446,19 +558,21 @@ const getListItems = (ctx: DecalsTabCtx, getTarget: (index: number) => DecalTarg
       title: 'Add atlas decal',
       disabled: () => getDecals().length >= MAX_MATERIAL_DECALS || !atlases.length,
       onClick: () => {
-        const current = getDecals();
         // The last decal's atlas, else the first
-        const last = current[current.length - 1]?.source;
+        const last = getDecals()[getDecals().length - 1]?.source;
         const atlas =
           atlases.find((a) => last?.kind === 'ATLAS' && a.id === last.atlas) ?? atlases[0];
-        const cell = Object.keys(atlas.cells)[0];
-        // The new one is the active one
-        ui.active = current.length;
-        saveTabUI();
-        editList(`Decal ${current.length + 1}: add`, [
-          ...cloneDecals(current),
-          createAtlasDecal(atlas, cell),
-        ]);
+        addDecal(createAtlasDecal(atlas, Object.keys(atlas.cells)[0]));
+      },
+    },
+    {
+      type: 'button',
+      title: 'Add text decal',
+      disabled: () =>
+        getDecals().length >= MAX_MATERIAL_DECALS || !getNewTextFont(getDecals(), getFonts()),
+      onClick: () => {
+        const font = getNewTextFont(getDecals(), getFonts());
+        if (font) addDecal(createTextDecal(font));
       },
     },
     ...getPlacingItems(ctx),
@@ -479,8 +593,18 @@ const getListItems = (ctx: DecalsTabCtx, getTarget: (index: number) => DecalTarg
       base = createTarget();
       fillTarget(base, baseDecal);
     }
+    const text =
+      decal.source.kind === 'TEXT'
+        ? getTextDecalItems(
+            index,
+            target.text,
+            base?.text ?? null,
+            getFonts,
+            getTextEdit(ctx, index)
+          )
+        : null;
     items.push(
-      getDecalItems(index, decals.length, target, base, atlases, edit, editList, getDecals)
+      getDecalItems(index, decals.length, target, base, atlases, edit, editList, getDecals, text)
     );
   });
   return items;
