@@ -13,7 +13,9 @@
 // last `fadeSec` by time (the pool's system, only the decals fading), and the oldest `fifoFade`
 // decals by their place in line for reuse (on a spawn or an expiry), so the decal a full pool takes
 // next is already faded out. Visual only: no physics, and the draws a spawn makes come from a
-// named random stream. The spawns are `DecalSpawn.ts`.
+// named random stream. The spawns are `DecalSpawn.ts`. A placed decal (`DecalEntities.ts`, p396
+// Phase 3) holds its place: out of the line, no lifetime, its patch rewritten in place when its
+// target or placement changes; a spawn never takes a held place.
 import * as THREE from 'three/webgpu';
 import { saveBufferGeometry } from '../../kernel/assets/Geometry';
 import { getMaterial } from '../../kernel/assets/Material';
@@ -153,6 +155,11 @@ export type PoolState = {
   written: Float32Array;
   /** The places drawn with a finite lifetime */
   timedCount: number;
+  /** Per place: 1 while a placed decal holds it (out of the line, never taken by a spawn) */
+  held: Uint8Array;
+  heldCount: number;
+  /** Whether a spawn into a pool whose places are all held was warned of */
+  isFullWarned: boolean;
   /** Each source kind's context, its looks cached in it */
   sourceContexts: Map<string, DecalSourceContext & { where: string }>;
   patch: PoolPatchTarget;
@@ -165,6 +172,12 @@ const states = new WeakMap<DecalPool, PoolState>();
 const colorOpts: { color?: THREE.ColorRepresentation; opacity?: number } = {};
 
 const getSystemId = (id: string) => `decalPool:${id}`;
+
+/**
+ * A pool place's entity's app id.
+ * @internal
+ */
+export const getDecalPlaceAppId = (poolId: string, index: number) => `decalPool/${poolId}/${index}`;
 
 const checkInteger = (name: string, value: number, min: number, max: number) => {
   if (!Number.isInteger(value) || value < min || value > max) {
@@ -241,7 +254,7 @@ export const createDecalPool = (opts: CreateDecalPoolOpts): DecalPool => {
     maxPatchVertices,
     randomStream: opts.randomStream ?? DEFAULTS.randomStream,
     world,
-    getDecalCount: () => state.orderCount,
+    getDecalCount: () => state.orderCount + state.heldCount,
     isDisposed: () => state.isDisposed,
     dispose: () => {
       if (state.isDisposed) return;
@@ -268,6 +281,9 @@ export const createDecalPool = (opts: CreateDecalPoolOpts): DecalPool => {
     fifoFactor: new Float32Array(maxDecals),
     written: new Float32Array(maxDecals),
     timedCount: 0,
+    held: new Uint8Array(maxDecals),
+    heldCount: 0,
+    isFullWarned: false,
     sourceContexts: new Map(),
     patch: {
       world,
@@ -359,11 +375,20 @@ const takePatchArrays = (state: PoolState, minVertices?: number) => {
 const placeDraft: { arrays: DecalPatchArrays | undefined } = { arrays: undefined };
 
 /**
- * Starts a spawn's write: the patch target's place not taken yet, its `where` set.
+ * Whether the pool has a place for a new decal: a free one, one not made yet, or a spawned
+ * decal's (not when placed decals hold every place).
  * @internal
  */
-export const beginPatch = (state: PoolState, where: string) => {
-  state.patch.index = -1;
+export const hasPlaceFor = (state: PoolState) =>
+  state.free.length > 0 || state.places.length < state.pool.maxDecals || state.orderCount > 0;
+
+/**
+ * Starts a spawn's write: the patch target's place not taken yet (or `heldIndex`, the place a
+ * placed decal holds, to rewrite it), its `where` set.
+ * @internal
+ */
+export const beginPatch = (state: PoolState, where: string, heldIndex = -1) => {
+  state.patch.index = heldIndex;
   state.patch.where = where;
   placeDraft.arrays = undefined;
   return state.patch;
@@ -371,14 +396,16 @@ export const beginPatch = (state: PoolState, where: string) => {
 
 /**
  * Ends a spawn's write: a patch written (`isWritten`) is drawn in the place `getArrays` took
- * ({@link finishSpawn}); a miss gives a taken place back. Returns the decal's entity, or null.
+ * ({@link finishSpawn}), held by a placed decal with `hold`; a miss gives a taken place back.
+ * Returns the decal's entity, or null.
  * @internal
  */
 export const endPatch = (
   state: PoolState,
   isWritten: boolean,
   counts: DecalPatchCounts,
-  opts: Pick<DecalSpawnLife, 'color' | 'opacity' | 'lifetimeSec' | 'fadeSec'>
+  opts: Pick<DecalSpawnLife, 'color' | 'opacity' | 'lifetimeSec' | 'fadeSec'>,
+  hold = false
 ) => {
   const index = state.patch.index;
   state.patch.index = -1;
@@ -390,7 +417,44 @@ export const endPatch = (
   }
   const place = state.places[index] ?? createPlace(placeDraft.arrays!);
   placeDraft.arrays = undefined;
-  return finishSpawn(state, index, place, counts, opts);
+  return finishSpawn(state, index, place, counts, opts, hold);
+};
+
+/**
+ * Ends the rewrite of a held place's patch (begun with its index): a patch written is drawn
+ * there, shown again when a miss hid it; a miss hides the place, still held. Returns whether it's
+ * drawn.
+ * @internal
+ */
+export const endHeldPatch = (
+  state: PoolState,
+  index: number,
+  isWritten: boolean,
+  counts: DecalPatchCounts
+) => {
+  state.patch.index = -1;
+  const { world } = state;
+  const { entityId, geometry, arrays } = state.places[index];
+  if (!isWritten) {
+    if (!world.isDisabled(entityId)) world.setDisabled(entityId, true);
+    return false;
+  }
+  setPatchAttributes(geometry, arrays, counts);
+  updateMergeMember(entityId, world);
+  return true;
+};
+
+/**
+ * Gives a held place back to the pool: free, hidden (its entity, if alive, a spawn's again; one
+ * deleted is made again by the spawn that takes the place).
+ * @internal
+ */
+export const releaseHeldPlace = (state: PoolState, index: number) => {
+  if (!state.held[index]) return;
+  state.held[index] = 0;
+  state.heldCount--;
+  releasePlace(state, index);
+  writeFifoFades(state);
 };
 
 /**
@@ -402,7 +466,8 @@ export const abandonPatch = (state: PoolState) => {
   const index = state.patch.index;
   state.patch.index = -1;
   placeDraft.arrays = undefined;
-  if (index >= 0) releasePlace(state, index);
+  // A held place's rewrite that threw keeps its place (and the patch it had)
+  if (index >= 0 && !state.held[index]) releasePlace(state, index);
 };
 
 /** What a decal's life and colour are: the spawns' shared options. */
@@ -421,22 +486,28 @@ export type DecalSpawnLife = {
 const releasePlace = (state: PoolState, index: number) => {
   if (index >= state.places.length) return;
   const { entityId } = state.places[index];
-  if (!state.world.isDisabled(entityId)) state.world.setDisabled(entityId, true);
+  const { world } = state;
+  if (world.isAlive(entityId) && !world.isDisabled(entityId)) world.setDisabled(entityId, true);
   state.free.push(index);
 };
 
-/** A spawn's end: the place's geometry from its arrays, its entity made and joined (a new place)
- * or shown and its slot rewritten, its lifetime, colour and the FIFO's fades */
+/** A spawn's end: the place's geometry from its arrays, its entity made and joined (a new place,
+ * or one whose entity was deleted: a placed decal's) or shown and its slot rewritten, its
+ * lifetime, colour and the FIFO's fades; with `hold`, held by a placed decal instead of in line */
 const finishSpawn = (
   state: PoolState,
   index: number,
   place: DecalPlace,
   patchCounts: DecalPatchCounts,
-  opts: DecalSpawnLife
+  opts: DecalSpawnLife,
+  hold: boolean
 ) => {
   const { world, pool } = state;
+  const isMade = index < state.places.length && world.isAlive(place.entityId);
+  // A deleted entity's geometry went with it (released): the place's arrays get a new one
+  if (index < state.places.length && !isMade) place.geometry = new THREE.BufferGeometry();
   setPatchAttributes(place.geometry, place.arrays, patchCounts);
-  if (index < state.places.length) {
+  if (isMade) {
     if (world.isDisabled(place.entityId)) world.setDisabled(place.entityId, false);
     updateMergeMember(place.entityId, world);
   } else {
@@ -448,20 +519,25 @@ const finishSpawn = (
         receiveShadow: state.receiveShadow,
         renderOrder: state.renderOrder,
       },
-      { world, appId: `decalPool/${pool.id}/${index}` }
+      { world, appId: getDecalPlaceAppId(pool.id, index) }
     );
-    state.places.push(place);
+    if (index >= state.places.length) state.places.push(place);
     addToMergeGroup(pool.id, [place.entityId], world);
   }
 
-  const lifetime = opts.lifetimeSec ?? Infinity;
+  const lifetime = hold ? Infinity : opts.lifetimeSec ?? Infinity;
   if (lifetime !== Infinity) state.timedCount++;
   state.age[index] = 0;
   state.lifetime[index] = lifetime;
   state.fadeSec[index] = opts.fadeSec ?? DEFAULTS.fadeSec;
   state.opacity[index] = opts.opacity ?? 1;
   state.fifoFactor[index] = 1;
-  state.order[state.orderCount++] = index;
+  if (hold) {
+    state.held[index] = 1;
+    state.heldCount++;
+  } else {
+    state.order[state.orderCount++] = index;
+  }
   colorOpts.color = opts.color ?? 0xffffff;
   writeOpacity(state, index, true);
   colorOpts.color = undefined;
@@ -474,6 +550,8 @@ const finishSpawn = (
 const takePlace = (state: PoolState) => {
   if (state.free.length) return state.free.pop()!;
   if (state.places.length < state.pool.maxDecals) return state.places.length;
+  // The callers check `hasPlaceFor` first
+  if (!state.orderCount) throw new Error(`The decal pool "${state.pool.id}" has no place left.`);
   const index = state.order[0];
   removeFromOrder(state, 0);
   if (state.lifetime[index] !== Infinity) state.timedCount--;
@@ -583,6 +661,22 @@ const setPatchAttributes = (
   (index as { count: number }).count = indexCount;
   index.needsUpdate = true;
   setPatchBounds(geometry, arrays.positions, vertexCount);
+};
+
+/**
+ * A held place's colour (undefined keeps it) and own opacity, written now.
+ * @internal
+ */
+export const setHeldPlaceColor = (
+  state: PoolState,
+  index: number,
+  color: THREE.ColorRepresentation | undefined,
+  opacity: number
+) => {
+  state.opacity[index] = opacity;
+  colorOpts.color = color;
+  writeOpacity(state, index, true);
+  colorOpts.color = undefined;
 };
 
 /** A decal's opacity: its own × its FIFO factor × its lifetime's fade; written on a change (or

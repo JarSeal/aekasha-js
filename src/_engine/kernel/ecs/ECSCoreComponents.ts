@@ -15,6 +15,7 @@ import type { LodData } from '../../features/lod/LodTypes';
 import type { InstancedMeshSlotData } from '../../features/instancing/InstancedMeshPoolTypes';
 import type { InstanceSetData } from '../../features/instancing/InstanceSetTypes';
 import type { MergeGroupData, MergeMemberData } from '../../features/merging/MergeTypes';
+import type { DecalData } from '../../features/decals/DecalTypes';
 
 /**
  * The engine's own component keys, whose values (`'CORE_…'`) the debug listings print. App and
@@ -82,6 +83,8 @@ export const ComponentType = {
   MERGE_GROUP: 'CORE_MERGE_GROUP', // runtime-only, on a merge group's entity
   MERGE_MEMBER: 'CORE_MERGE_MEMBER', // runtime-only, on a merge group's member
   TAG_MERGED: 'CORE_TAG_MERGED', // runtime-only, drawn by its group's merged mesh
+  // Placed decals (p396 Phase 3) — see features/decals/DecalEntities.ts
+  DECAL: 'CORE_DECAL', // runtime-only, set by createDecalEntityAsync
   // Debug
   DEBUG_DATA: 'CORE_DEBUG_DATA',
   DEBUG_LIGHT_HELPER: 'CORE_DEBUG_LIGHT_HELPER',
@@ -256,6 +259,11 @@ export interface CoreComponentData {
   /** Runtime state: the entity is drawn by its merge group's mesh, its own Object3D hidden. Don't
    * add it. */
   [ComponentType.TAG_MERGED]: boolean;
+  // Placed decals
+  /** A placed decal's target, placement and look (`aekasha/decals`' `createDecalEntityAsync`):
+   * the entity is its pool's place, its patch rebuilt when the target or the placement changes.
+   * Change it with `updateDecalEntity`. Don't add it. */
+  [ComponentType.DECAL]: DecalData;
   // Debug
   /** What the debug tools show for the entity ({@link EntityDebugData}); stored only in the debug
    * env and prod test mode. */

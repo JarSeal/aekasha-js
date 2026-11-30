@@ -159,18 +159,29 @@ export const terrainBlockDecalSurface: DecalSurfaceProvider = {
  * Registers the toolkit's terrain block decal surface with `aekasha/decals`: a decal spawned onto
  * a terrain block's mesh entity (`spawnTerrainBlock`'s `meshEntityId`) is a window of the block's
  * own grid, so it follows the block exactly at any grid spacing and reads only the cells under it
- * (the engine's mesh surface reads every triangle of the mesh). Call it once, from an install (an
- * app's `appECSPlugins`), never at module load; again does nothing.
+ * (the engine's mesh surface reads every triangle of the mesh). Call it from the code that spawns
+ * decals on blocks, before its first one (a scene's code), never at module load; again does
+ * nothing.
+ * @remarks Not from an app's install: its code (the block's patch, and `aekasha/terrain`'s spawn
+ * it reads blocks through) would join the first download, where only the scenes stamping decals
+ * on blocks need it.
  * @example
  * ```ts
- * import type { EngineFeature } from 'aekasha';
+ * import { createDecalPool, spawnDecal } from 'aekasha/decals';
+ * import { spawnTerrainBlock } from 'aekasha/terrain';
  * import { registerTerrainDecalSurface } from 'aekasha/toolkit/terrain';
  *
- * export const appECSPlugins: EngineFeature = {
- *   id: 'app',
- *   install: () => {
- *     registerTerrainDecalSurface();
- *   },
+ * // A scene file's scene function: prints that follow the block's grid
+ * export const scene = async () => {
+ *   const block = await spawnTerrainBlock('meadow');
+ *   if (!block) return;
+ *   registerTerrainDecalSurface();
+ *   const prints = createDecalPool({ id: 'prints', material: 'decalsGround_cutout', atlas: 'decalsGround' });
+ *   spawnDecal(prints, {
+ *     target: block.meshEntityId,
+ *     position: { x: 2, y: 0, z: -1 },
+ *     source: { kind: 'ATLAS', cell: 'footprintBoot' },
+ *   });
  * };
  * ```
  */

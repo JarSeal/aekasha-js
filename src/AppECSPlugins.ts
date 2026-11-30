@@ -11,11 +11,7 @@ import {
 import { setFogColorSource, setFogSunSource } from 'aekasha/fog';
 import { getSkyHorizonColor, getSunDirection, getSunElevation } from 'aekasha/skybox';
 import { setSurfaceSunSource } from 'aekasha/surface';
-import {
-  registerTerrainDecalSurface,
-  registerTerrainGenerators,
-  registerTerrainScatter,
-} from 'aekasha/toolkit/terrain';
+import { registerTerrainGenerators, registerTerrainScatter } from 'aekasha/toolkit/terrain';
 import { registerSpinSystem } from './app/examples/ecs/SpinSystem';
 import { registerGymDummyBrain } from './app/scenes/thirdPersonGymScene/GymDummyBrain';
 
@@ -45,8 +41,6 @@ export const appECSPlugins: EngineFeature = {
     registerTerrainGenerators();
     // The toolkit's terrain scatter generator (`terrainScatter`), which scatters name
     registerTerrainScatter();
-    // The toolkit's terrain block decal surface: a decal spawned onto a block follows its own grid
-    registerTerrainDecalSurface();
     // Wet surfaces dry with the sky box's sun: fastest under a high sun, slowest at night
     setSurfaceSunSource(() => getSunElevation());
     // The fog takes the sky's horizon colour away from the sun, and glows toward the sky's

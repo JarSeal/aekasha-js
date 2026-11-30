@@ -2,8 +2,10 @@ import { ECSSystemStage, getECSWorld, getRandomStream } from 'aekasha';
 import { getPhysicsSimClock } from 'aekasha/physics';
 import { getTerrainBlock } from 'aekasha/terrain';
 import type { TerrainBlock } from 'aekasha/terrain';
-import { createDecalPool, createDecalTrail, spawnDecal } from 'aekasha/toolkit/terrain';
-import type { DecalPool, DecalTrail } from 'aekasha/toolkit/terrain';
+import { createDecalPool, spawnDecal } from 'aekasha/decals';
+import type { AtlasDecalSource, DecalPool } from 'aekasha/decals';
+import { createDecalTrail, registerTerrainDecalSurface } from 'aekasha/toolkit/terrain';
+import type { DecalTrail } from 'aekasha/toolkit/terrain';
 
 // p309 Phase 4's check (section 5): runtime decals on the decal block. A walker (a point, not a
 // character: no scene with blocks has one) goes round a seeded loop over the ridge, stamping a
@@ -26,6 +28,8 @@ import type { DecalPool, DecalTrail } from 'aekasha/toolkit/terrain';
 
 const STREAM = 'terrainBlockTestWalk';
 const SYSTEM_ID = 'terrainBlockTestDecalWalk';
+/** The walker's print */
+const BOOT_PRINT: AtlasDecalSource = { kind: 'ATLAS', cell: 'footprintBoot' };
 /** `CONFIG.ts`' fixed steps a second (the clock counts steps) */
 const STEPS_PER_SECOND = 60;
 /** Metres between a foot's print and the other's */
@@ -178,6 +182,8 @@ export const startDecalWalk = (block: TerrainBlock) => {
   const walkerLoop = createLoop(cx, cz, half * 0.72, random);
   const cartLoop = createLoop(cx, cz, half * 0.45, random);
 
+  // The prints follow the block's own grid
+  registerTerrainDecalSurface();
   state.footprints = createDecalPool({
     id: 'terrainBlockTestFootprints',
     material: decalWalkSettings.mode === 'CUTOUT' ? 'decalsGround_cutout' : 'decalsGround_blend',
@@ -230,14 +236,16 @@ export const startDecalWalk = (block: TerrainBlock) => {
       // Left foot (−1) then right (+1): left of the heading seen from above is (dz, −dx)
       const side = footIndex % 2 === 0 ? -1 : 1;
       spawnDecal(footprints, {
-        target: block,
+        target: block.meshEntityId,
+        // The block's surface gives the height
         position: {
           x: walker.x - side * FOOT_OFFSET * walker.dz,
+          y: 0,
           z: walker.z + side * FOOT_OFFSET * walker.dx,
         },
         // v (the cell's top: the toe) along the heading
         rotation: Math.atan2(-walker.dx, -walker.dz),
-        cell: 'footprintBoot',
+        source: BOOT_PRINT,
       });
       state.footprintsSpawned++;
       spawns++;

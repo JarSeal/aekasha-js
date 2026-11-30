@@ -1,4 +1,4 @@
-Status: in progress | Phase 1 implemented
+Status: in progress | Phases 1-2 implemented
 Category: Decals, Rendering
 Epic: p390_text-rendering-and-text-decals.md
 Blocks: p397_text-decals.md, p398_decal-editing-and-bake.md
@@ -187,13 +187,77 @@ As built:
   a shared test helper then, `kernel/render/testing/` or next to it).
 - No scene changed: the first scene work is Phase 3's decals station in `textShowcase`.
 
-### Phase 2: The feature and the moved pools
+### Phase 2: The feature and the moved pools — done
 
 1. `decals()`, `DecalPools.ts`, `DecalSurfaces.ts` (the mesh provider), `DecalSources.ts`
    (`ATLAS`); the toolkit's wrappers; the block provider; the moved tests passing unchanged in
    meaning.
 2. The app's scenes on the new names; `yarn verify:scenes --only terrainShowcase,terrainGallery,
    terrainBlockTest` unchanged against `main`'s baselines; the bench's figures within noise.
+
+As built (2026-11-30, with the user; D1 and D3 changed where marked):
+
+- **The feature** (`features/decals/`, `aekasha/decals`): `decals()` (`requires: ['merging']`, the
+  second feature → feature runtime import after character → physics); its install imports only
+  `DecalState.ts` (the flag and the exit hook ending the live pools), so the first download carries
+  0.3 kB of it. `DecalPools.ts` (the pool, its places, fades and system: p309's, the block code
+  out), `DecalSpawn.ts` (the spawns), `DecalSurfaces.ts`, `DecalSources.ts`, `DecalPatch.ts` (the
+  arrays, `getDecalFrame`, the mesh patch). Without the feature `createDecalPool` throws naming it.
+- **The spawn:** `spawnDecal(pool, { target: entityId, position: { x, y, z }, normal?, source,
+  size?, rotation?, depth?, color?, opacity?, lifetimeSec?, fadeSec? })`, synchronous (a spawn
+  allocates nothing); it throws for a target whose surface's code isn't loaded yet (a mesh's
+  `DecalGeometry`), which `spawnDecalAsync` loads first. `lifetimeSec` kept (D1's `lifetime`). The
+  pool's `atlas` is optional, the `ATLAS` sources' default; the pool exposes `material`, `atlas`,
+  `maxPatchVertices`, `randomStream` and `world`. The look (a list's choice, a missing rotation:
+  the random draws) is resolved before the surface says it missed: p309's block path checked
+  "off the block" first, but no app spawn draws randomly.
+- **Sources (D1 changed):** a kind resolves a source to a look, its UV rect and default size
+  (`DecalSourceLook`), which every surface maps the decal's 0..1 into; no `writeUVs` pass.
+  `registerDecalSource({ kind, resolve })`, `ATLAS` built in; a kind adds its source type to the
+  `DecalSourceMap` interface (`declare module 'aekasha/decals'`), which `DecalSource` unions: p397's
+  `TEXT` goes there. `resolveDecalSource(pool, source)` (in place of a `pickDecalAtlasCell`).
+- **Surfaces:** `registerDecalSurfaceProvider({ id, matches(entityId, world), isLoaded?, loadAsync?,
+  writePatch(entityId, spec, patch, out) })`, asked newest first, the engine's mesh provider last;
+  `patch.getArrays(minVertices?)` takes the pool's place on its first call, so a miss takes none
+  (and leaves a full pool's oldest decal drawn); `unregisterDecalSurfaceProvider`.
+  `spawnDecalPatch(pool, { write, … })` draws a patch the caller writes (the toolkit's ribbons).
+- **Terrain:** `getTerrainBlockOfEntity(entityId)` on `aekasha/terrain` (a map the spawn fills, its
+  `dispose` and the scene exit clear), which the block provider matches by.
+- **Toolkit:** `decals/BlockDecalSurface.ts` (`writeBlockDecalPatch`, the block-grid patch moved from
+  `DecalPatch.ts` unchanged; `readDecalBlockTarget`; the provider; `registerTerrainDecalSurface()`),
+  `DeprecatedDecals.ts` (`createDecalPool`, `spawnDecal`, `spawnMeshDecalAsync` and their types,
+  "Removed in toolkit 4.0.0"; `spawnDecal` registers the block surface itself), the ribbons on
+  `spawnDecalPatch` and `resolveDecalSource` with their own option type (they stay past 4.0);
+  `RuntimeDecals.ts`, `MeshDecals.ts` and the toolkit's `DecalPatch.ts` removed. A deprecated
+  `spawnDecal` with a block handle from a scene left returns `null` (the stale entity matches no
+  surface) instead of throwing; `createDecalPool` now needs `decals()` (both for the CHANGELOG).
+- **D3 changed: `registerTerrainDecalSurface()` is called by the scene code that stamps on blocks**
+  (`showcasePlayer.ts`, the decal walk, the gallery pad), not the app's install: its static import
+  from `appECSPlugins` pulled `aekasha/terrain`'s `TerrainBlocks.ts` and with it the import spawner
+  (`ImportRegistry`, `SpawnImported`, the decal sets) into the first download, 438.6 kB against
+  the 425 kB budget. `registerTerrainScatter` avoids it by an `import()`; a lazy block provider
+  would make the first `spawnDecal` on a block throw.
+- **Tests:** the engine's `DecalPools.test.ts` (the pool tests on a coarse plane under the mesh
+  provider, since an engine test can't import the toolkit's terrain generator; a stub provider for
+  the seam, a load and the pool going during it) and `DecalPatch.test.ts` (the frame and mesh patch
+  tests as they were); the toolkit's `BlockDecalSurface.test.ts` (the block-patch tests, and the
+  block-specific spawn tests as provider tests), `DeprecatedDecals.test.ts`, and `DecalRibbons.test.ts`
+  on a stand-in for `aekasha/decals`' pool (its assertions unchanged).
+- **Verified:** `yarn test`; the three terrain scenes' 14 configurations pass against baselines
+  recorded on `88adc9c7` (Phase 1, no shader changed for them) before the change. The bench
+  (`terrainBlockTestDecals.ts`, both backends, 3 runs; `.cache/bench/p396-before.json`,
+  `p396-after.json`), CPU frame of the merged cases before → after: WebGPU walk 0.78 → 0.82, churn
+  blend 0.90 → 0.88 (a 5-run recheck: the first run's 1.45 had one run of three at 0.88), churn
+  cutout 0.87 → 0.82; WebGL2 walk 0.77 → 0.72, churn blend 0.91 → 0.74, churn cutout 0.88 → 0.81;
+  2 pool objects throughout. `yarn sbp`: every budget within, the first download 424.0 kB
+  (budget 425: 1.0 kB left, which Phase 4's install registration counts against), `decals` 0.3 kB
+  initial and 5.0 kB lazy (`DecalGeometry` a chunk of its own). `yarn verify:baselines`: the new
+  entry (29 exports), the `DecalGeometry` chunk and the API's moves, no debug code; `--update` at
+  the PR (the epic's Before the PR).
+- **Left for Phase 5:** the Hub's terrain and toolkit guides, `docs/techniques/terrain-decals.md`
+  and `structure-materials.md` still show the deprecated names (they work); the toolkit
+  `CLAUDE.md`'s runtime decals entry past its first lines, `features/terrain/CLAUDE.md`'s pointer to
+  "the toolkit's runtime decals", the root `CLAUDE.md`'s feature list (nineteen) and `readme.md`.
 
 ### Phase 3: Placed decal entities
 

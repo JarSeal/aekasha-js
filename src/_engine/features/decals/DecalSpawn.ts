@@ -12,6 +12,7 @@ import {
   getLiveState,
   getPoolState,
   getSourceContext,
+  hasPlaceFor,
   type DecalPool,
   type DecalSpawnLife,
   type PoolState,
@@ -49,10 +50,22 @@ export type SpawnDecalPatchOpts = DecalSpawnLife & {
   write: (patch: DecalPatchTarget, out: DecalPatchCounts) => boolean;
 };
 
-/** A decal's source look, size and rotation: what a spawn resolves before its patch */
-type DecalLook = { source: DecalSourceLook; width: number; height: number; rotation: number };
+/**
+ * A decal's source look, size and rotation: what a spawn resolves before its patch.
+ * @internal
+ */
+export type DecalLook = {
+  source: DecalSourceLook;
+  width: number;
+  height: number;
+  rotation: number;
+};
 
-const createLook = (): DecalLook => ({
+/**
+ * A look to fill.
+ * @internal
+ */
+export const createDecalLook = (): DecalLook => ({
   source: { id: '', rect: [0, 0, 1, 1], size: undefined },
   width: 1,
   height: 1,
@@ -71,7 +84,7 @@ const spec = {
   depth: undefined as number | undefined,
 };
 const counts: DecalPatchCounts = { vertexCount: 0, indexCount: 0, stride: 1 };
-const look = createLook();
+const look = createDecalLook();
 
 /**
  * Stamps a decal on an entity's surface, drawn by the pool's batch: its patch is made by the
@@ -106,7 +119,7 @@ const look = createLook();
 export const spawnDecal = (pool: DecalPool, opts: SpawnDecalOpts): number | null => {
   const where = 'spawnDecal';
   const state = getLiveState(pool, where);
-  if (!state) return null;
+  if (!state || !hasPlaceForSpawn(state, where)) return null;
   const provider = findDecalSurfaceProvider(opts.target, state.world);
   if (!provider) return null;
   if (provider.isLoaded && !provider.isLoaded()) {
@@ -151,17 +164,17 @@ export const spawnDecalAsync = async (
 ): Promise<number | null> => {
   const where = 'spawnDecalAsync';
   const before = getLiveState(pool, where);
-  if (!before) return null;
+  if (!before || !hasPlaceForSpawn(before, where)) return null;
   const first = findDecalSurfaceProvider(opts.target, before.world);
   if (!first) return null;
   if (!first.loadAsync || !first.isLoaded || first.isLoaded()) {
     resolveLook(before, opts, look, where);
     return writeDecal(before, first, opts, look, where);
   }
-  const ownLook = resolveLook(before, opts, createLook(), where);
+  const ownLook = resolveLook(before, opts, createDecalLook(), where);
   await first.loadAsync();
   const state = getLiveState(pool, where);
-  if (!state) return null;
+  if (!state || !hasPlaceForSpawn(state, where)) return null;
   const provider = findDecalSurfaceProvider(opts.target, state.world);
   if (!provider) return null;
   if (provider !== first && provider.isLoaded && !provider.isLoaded()) await provider.loadAsync?.();
@@ -202,7 +215,7 @@ export const spawnDecalAsync = async (
 export const spawnDecalPatch = (pool: DecalPool, opts: SpawnDecalPatchOpts): number | null => {
   const where = 'spawnDecalPatch';
   const state = getLiveState(pool, where);
-  if (!state) return null;
+  if (!state || !hasPlaceForSpawn(state, where)) return null;
   const patch = beginPatch(state, where);
   let isWritten: boolean;
   try {
@@ -240,7 +253,11 @@ export const resolveDecalSource = (
   return resolveSource(state, source, where);
 };
 
-const resolveSource = (state: PoolState, source: DecalSource, where: string) =>
+/**
+ * A source's look for the pool's decal (cached with the pool).
+ * @internal
+ */
+export const resolveSource = (state: PoolState, source: DecalSource, where: string) =>
   getDecalSourceKind(source.kind, where).resolve(
     source,
     getSourceContext(state, source.kind, where)
@@ -256,8 +273,11 @@ const resolveLook = (state: PoolState, opts: SpawnDecalOpts, out: DecalLook, whe
   return out;
 };
 
-/** A decal's width and height into `out`: the option's, else the source's size */
-const setDecalSize = (
+/**
+ * A decal's width and height into `out`: the option's, else the source's size.
+ * @internal
+ */
+export const setDecalSize = (
   source: DecalSourceLook,
   size: SpawnDecalOpts['size'],
   out: DecalLook,
@@ -284,6 +304,18 @@ const setDecalSize = (
   }
 };
 
+/** Whether a spawn has a place: none when placed decals hold every place (warned once a pool) */
+const hasPlaceForSpawn = (state: PoolState, where: string) => {
+  if (hasPlaceFor(state)) return true;
+  if (!state.isFullWarned) {
+    state.isFullWarned = true;
+    lwarn(
+      `${where}: every place of the decal pool "${state.pool.id}" is held by a placed decal (createDecalEntityAsync): nothing is spawned (raise its maxDecals).`
+    );
+  }
+  return false;
+};
+
 /** The spawn's patch by the provider, into the pool's place; a miss takes none */
 const writeDecal = (
   state: PoolState,
@@ -292,20 +324,52 @@ const writeDecal = (
   decalLook: DecalLook,
   where: string
 ) => {
-  spec.position.x = opts.position.x;
-  spec.position.y = opts.position.y;
-  spec.position.z = opts.position.z;
-  spec.normal = opts.normal;
+  const isWritten = writeDecalPatch(
+    state,
+    provider,
+    opts.target,
+    opts.position,
+    opts.normal,
+    opts.depth,
+    decalLook,
+    where,
+    -1
+  );
+  return endPatch(state, isWritten, counts, opts);
+};
+
+/**
+ * Writes a decal's patch by the provider into the pool's place (`heldIndex`, a held place's, else
+ * the place its `getArrays` takes) and the shared counts; the place is given back for a throw
+ * (a held one kept). Returns whether it's written: the caller ends the patch (`endPatch`,
+ * `endHeldPatch`) with {@link getDecalPatchCounts}.
+ * @internal
+ */
+export const writeDecalPatch = (
+  state: PoolState,
+  provider: DecalSurfaceProvider,
+  target: number,
+  position: DecalSurfaceSpec['position'],
+  normal: DecalSurfaceSpec['normal'],
+  depth: number | undefined,
+  decalLook: DecalLook,
+  where: string,
+  heldIndex: number
+) => {
+  spec.position.x = position.x;
+  spec.position.y = position.y;
+  spec.position.z = position.z;
+  spec.normal = normal;
   spec.rotation = decalLook.rotation;
   spec.width = decalLook.width;
   spec.height = decalLook.height;
   spec.uvRect = decalLook.source.rect;
   spec.lift = state.lift;
-  spec.depth = opts.depth;
-  const patch = beginPatch(state, where);
+  spec.depth = depth;
+  const patch = beginPatch(state, where, heldIndex);
   let isWritten: boolean;
   try {
-    isWritten = provider.writePatch(opts.target, spec, patch, counts);
+    isWritten = provider.writePatch(target, spec, patch, counts);
   } catch (error) {
     abandonPatch(state);
     throw error;
@@ -316,5 +380,11 @@ const writeDecal = (
       `${where}: a decal of the pool "${state.pool.id}" covers more of its surface's grid than its maxPatchVertices (${state.pool.maxPatchVertices}) holds: it takes every ${counts.stride}th grid line, no longer on the surface's triangles (raise maxPatchVertices or the lift).`
     );
   }
-  return endPatch(state, isWritten, counts, opts);
+  return isWritten;
 };
+
+/**
+ * The counts {@link writeDecalPatch} wrote.
+ * @internal
+ */
+export const getDecalPatchCounts = () => counts;
