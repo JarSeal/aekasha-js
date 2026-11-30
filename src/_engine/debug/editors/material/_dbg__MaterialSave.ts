@@ -4,7 +4,9 @@
 // editor changes stay). The entry is the latest one with the overrides over it, `params` and
 // `inputs` by key and `nodes` by socket then input (the gather's merge), without the values the
 // file has already, each value compared whole: the gather replaces a value whole, so a vector cut
-// down to its changed components would lose the others.
+// down to its changed components would lose the others. A material layer's value (`decals`, p398
+// D1) is the entry's key whole, as the gather replaces it whole (a list merged by index couldn't
+// remove or reorder an item); only a registered layer tab's key is saved.
 import { getCurrentSceneId } from '../../../kernel/scene/Scene';
 import { registerSaveSource, type SaveChange } from '../../SaveData';
 import {
@@ -16,6 +18,7 @@ import {
   toSaveEntryWrite,
 } from '../../_dbg__SaveEntries';
 import { getMaterialAssets } from './_dbg__MaterialEditorAssets';
+import { getMaterialEditorLayerKeys } from './_dbg__MaterialEditorLayerTabs';
 import { SETUP_INPUTS } from './_dbg__MaterialEditorParams';
 import {
   getMaterialRecordIds,
@@ -45,8 +48,13 @@ type OverridePath = { section: MaterialOverrideSection; path: string };
 const changeKeys = new WeakMap<SaveChange, { materialId: string; paths: OverridePath[] }>();
 
 /** The overrides' places, in the record's terms (`setup.<key>` for `inputs`) and as the change's
- * summary ('params.roughness', 'inputs.glow', 'nodes.colorNode.gridScale') */
-const getOverridePaths = ({ params = {}, nodes = {}, inputs = {} }: MaterialEditorOverrides) => [
+ * summary ('params.roughness', 'inputs.glow', 'nodes.colorNode.gridScale', 'decals') */
+const getOverridePaths = ({
+  params = {},
+  nodes = {},
+  inputs = {},
+  layers = {},
+}: MaterialEditorOverrides) => [
   ...Object.keys(params).map((key) => ({
     record: { section: 'params' as const, path: key },
     summary: `params.${key}`,
@@ -61,10 +69,14 @@ const getOverridePaths = ({ params = {}, nodes = {}, inputs = {} }: MaterialEdit
       summary: `nodes.${socket}.${input}`,
     }))
   ),
+  ...Object.keys(layers).map((key) => ({
+    record: { section: 'layers' as const, path: key },
+    summary: key,
+  })),
 ];
 
 /** The latest entry with the overrides over it: `params` and `inputs` by key, `nodes` by socket
- * then input, each value replaced whole */
+ * then input, each value replaced whole, and each layer's value (`decals`) whole */
 export const mergeMaterialEntry = (latest: Obj, overrides: MaterialEditorOverrides): Obj => {
   const entry: Obj = { ...latest };
   for (const key of ['params', 'inputs'] as const) {
@@ -82,6 +94,7 @@ export const mergeMaterialEntry = (latest: Obj, overrides: MaterialEditorOverrid
     }
     entry.nodes = nodes;
   }
+  for (const [key, value] of Object.entries(overrides.layers ?? {})) entry[key] = value;
   return entry;
 };
 
@@ -96,8 +109,8 @@ const pruneValues = (values: unknown, base: unknown) => {
 
 /**
  * An entry without the values the file has already (`file`: its JSON without the entry): a
- * `params` or `inputs` value and a `nodes` socket's input compared whole, any other key flat; an
- * emptied group or socket is dropped.
+ * `params` or `inputs` value and a `nodes` socket's input compared whole, any other key (a layer's
+ * value too) flat; an emptied group or socket is dropped.
  */
 export const pruneMaterialEntry = (entry: Obj, file: unknown): Obj => {
   const fileObj = isObj(file) ? file : {};
@@ -131,8 +144,14 @@ const findMaterialFile = (sceneId: string | null, materialId: string) => {
 const collectMaterialChanges = (): SaveChange[] => {
   const sceneId = getCurrentSceneId();
   const changes: SaveChange[] = [];
+  const layerKeys = getMaterialEditorLayerKeys();
   for (const materialId of getMaterialRecordIds()) {
-    const overrides = readMaterialOverrides(materialId);
+    const { layers, ...groups } = readMaterialOverrides(materialId);
+    // A layer nothing edits now (its feature isn't installed) stays in the record, unsaved
+    const overrides: MaterialEditorOverrides = {
+      ...groups,
+      layers: Object.fromEntries(Object.entries(layers).filter(([key]) => layerKeys.has(key))),
+    };
     const paths = getOverridePaths(overrides);
     if (!paths.length) continue;
     const file = findMaterialFile(sceneId, materialId);

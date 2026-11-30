@@ -190,6 +190,38 @@ describe("p396 D2: a material's decals", () => {
     expect((saved.out?.materials as { decals?: unknown }[])[0].decals).toEqual([arrow]);
   });
 
+  // p398 D1: the material editor saves its decal list whole
+  it("a save entry's decals replace the list whole: removed, reordered or emptied", () => {
+    const arrow = { ...stripe, source: { ...stripe.source, cell: 'arrow' } };
+    const savedDecals = (entryDecals: unknown[]) =>
+      (
+        gather(
+          materialFiles({ decals: [stripe, arrow], __saveData: { s: [{ decals: entryDecals }] } })
+        ).out?.materials as { decals?: unknown }[]
+      )[0].decals;
+    expect(savedDecals([arrow])).toEqual([arrow]);
+    expect(savedDecals([arrow, stripe])).toEqual([arrow, stripe]);
+    expect(savedDecals([])).toEqual([]);
+  });
+
+  it("a mesh save entry's material decals replace its inline material's whole", () => {
+    const arrow = { ...stripe, source: { ...stripe.source, cell: 'arrow' } };
+    const files = {
+      ...materialFiles({}, { meshes: ['m'] }),
+      'app/m.mesh.json': {
+        props: {
+          geo: { type: 'BOX' },
+          mat: { id: 'm', type: 'STANDARD', decals: [stripe, arrow] },
+        },
+        __saveData: { s: [{ mat: { decals: [arrow] } }] },
+      },
+    };
+    const { isGathered, out } = gather(files);
+    expect(isGathered).toBe(true);
+    const [mesh] = out?.meshes as { props: { mat: { decals?: unknown } } }[];
+    expect(mesh.props.mat.decals).toEqual([arrow]);
+  });
+
   it('names no feature for a material without decals', () => {
     expect(gather(materialFiles({ decals: [] })).out?.__features).toEqual([]);
   });

@@ -4,7 +4,8 @@
  * - the editor's UI state, `AEK_debugMatEditorUI`: the selected material, the selector's and the
  *   right drawer's state;
  * - one record per material, `AEK_debugMatEditorMat_<id>`: its overrides (the edited
- *   params and TSL inputs), its editor settings and its camera pose here. The editor module owns
+ *   params and TSL inputs, and material layers' values such as `decals`), its editor settings and
+ *   its camera pose here. The editor module owns
  *   the record: every write is a read, merge, write of the fields it changes, so the fields
  *   another part wrote are kept;
  * - the folder open states of the right drawer's tabs, `AEK_debugMatEditorTabsUI`, shared by
@@ -47,17 +48,24 @@ export type MaterialEditorUIState = {
 /** A material's edits in the editor, deviation-only (a value the user changed): the shape of
  * `MaterialOverridesSchema`'s `params`, `nodes` and `inputs` (schemas/MaterialSchema.ts), with
  * JSON values only (colours as `#rrggbb`, numbers, booleans, vectors as `{ x, y(, z, w) }`), so it
- * can be written into the material JSON or its `__saveData` as it is. */
+ * can be written into the material JSON or its `__saveData` as it is. Its other keys are material
+ * layers' values (`decals`), each the whole value: the record keeps them as the JSON's own keys,
+ * and `layers` here holds them by key. */
 export type MaterialEditorOverrides = {
   params?: Record<string, unknown>;
   nodes?: Record<string, Record<string, unknown>>;
   inputs?: Record<string, unknown>;
+  /** A material layer's whole value by its key (`decals`): the record's other keys. */
+  layers?: Record<string, unknown>;
 };
 
-/** Where a value of the record's overrides is: a `params` key, or a TSL input as
+/** The record's `overrides` keys that aren't a layer's */
+const OVERRIDE_GROUP_KEYS = new Set(['params', 'nodes', 'inputs']);
+
+/** Where a value of the record's overrides is: a `params` key, a TSL input as
  * `<group>.<input>` (eg. `colorNode.gridScale`; `setup.scale` for the material's `inputs`,
- * {@link SETUP_INPUTS}). */
-export type MaterialOverrideSection = 'params' | 'nodes';
+ * {@link SETUP_INPUTS}), or a material layer's key (`layers`: `decals`). */
+export type MaterialOverrideSection = 'params' | 'nodes' | 'layers';
 
 /** The structure of a material's 'AEK_debugMatEditorMat_<id>' record in LocalStorage. */
 export type MaterialEditorRecord = {
@@ -131,6 +139,7 @@ export const readMaterialOverrides = (materialId: string) => {
   const params: Record<string, unknown> = {};
   const nodes: Record<string, Record<string, unknown>> = {};
   const inputs: Record<string, unknown> = {};
+  const layers: Record<string, unknown> = {};
   if (isPlainObject(saved)) {
     if (isPlainObject(saved.params)) Object.assign(params, saved.params);
     if (isPlainObject(saved.nodes)) {
@@ -139,8 +148,29 @@ export const readMaterialOverrides = (materialId: string) => {
       }
     }
     if (isPlainObject(saved.inputs)) Object.assign(inputs, saved.inputs);
+    for (const [key, value] of Object.entries(saved)) {
+      if (!OVERRIDE_GROUP_KEYS.has(key) && value !== undefined) layers[key] = value;
+    }
   }
-  return { params, nodes, inputs };
+  return { params, nodes, inputs, layers };
+};
+
+/** Writes the overrides back as the record keeps them (the layers as their own keys), emptied
+ * groups left out, and an emptied `overrides` removed */
+const writeMaterialOverrides = (
+  materialId: string,
+  { params, nodes, inputs, layers }: Required<MaterialEditorOverrides>
+) => {
+  const overrides: Record<string, unknown> = {};
+  if (Object.keys(params).length) overrides.params = params;
+  if (Object.keys(nodes).length) overrides.nodes = nodes;
+  if (Object.keys(inputs).length) overrides.inputs = inputs;
+  for (const [key, value] of Object.entries(layers)) {
+    if (value !== undefined) overrides[key] = value;
+  }
+  patchMaterialRecord(materialId, {
+    overrides: Object.keys(overrides).length ? overrides : undefined,
+  });
 };
 
 /**
@@ -148,8 +178,8 @@ export const readMaterialOverrides = (materialId: string) => {
  * removed, and so is an emptied record.
  * @param materialId (string) a `*.material.json` id
  * @param section ({@link MaterialOverrideSection})
- * @param path (string) a `params` key, or `<group>.<input>` for `nodes` (`setup.<input>` for the
- * material's `inputs`)
+ * @param path (string) a `params` key, `<group>.<input>` for `nodes` (`setup.<input>` for the
+ * material's `inputs`), or a layer's key for `layers` (`decals`: its whole value)
  * @param value (unknown) a JSON value, or undefined to remove it (the asset's value applies again)
  */
 export const setMaterialOverride = (
@@ -158,10 +188,16 @@ export const setMaterialOverride = (
   path: string,
   value: unknown
 ) => {
-  const { params, nodes, inputs } = readMaterialOverrides(materialId);
+  const overrides = readMaterialOverrides(materialId);
+  const { params, nodes, inputs, layers } = overrides;
   if (section === 'params') {
     if (value === undefined) delete params[path];
     else params[path] = value;
+  } else if (section === 'layers') {
+    // A group's key isn't a layer's: it would be read back as that group
+    if (OVERRIDE_GROUP_KEYS.has(path)) return;
+    if (value === undefined) delete layers[path];
+    else layers[path] = value;
   } else {
     const dotIndex = path.indexOf('.');
     if (dotIndex <= 0) return;
@@ -172,13 +208,7 @@ export const setMaterialOverride = (
     else groupInputs[input] = value;
     if (socket !== SETUP_INPUTS && !Object.keys(groupInputs).length) delete nodes[socket];
   }
-  const overrides: MaterialEditorOverrides = {};
-  if (Object.keys(params).length) overrides.params = params;
-  if (Object.keys(nodes).length) overrides.nodes = nodes;
-  if (Object.keys(inputs).length) overrides.inputs = inputs;
-  patchMaterialRecord(materialId, {
-    overrides: Object.keys(overrides).length ? overrides : undefined,
-  });
+  writeMaterialOverrides(materialId, overrides);
 };
 
 /**
