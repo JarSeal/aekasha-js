@@ -5,7 +5,8 @@
 // grid store (`TextDecalGrid.ts`): its cell's list, each listed glyph's rect and tile, a sample
 // each (at level 0: in a branch), their distances' max (the glyphs' union). The row says which:
 // its grid start, -1 for a flat decal. Phase 3: the variant's effects (`TextDecalEffects.ts`),
-// wear and stencil changing the distances, the emissive from the fill. The fill is p392's MTSDF
+// wear and stencil changing the distances, the paint's normal from its height, the emissive from
+// the fill. The fill is p392's MTSDF
 // coverage (`MtsdfNode.ts`), the
 // outline a coverage of the true distance under it (p393's, composited the same way), both from
 // the distances after the branch, so the screen range's derivatives stay in uniform control flow
@@ -41,6 +42,7 @@ import {
   getTextDecalBoxUv,
   getTextDecalEmissive,
   getTextDecalFieldPerEm,
+  getTextDecalPaintNormal,
   type TextDecalEffectContext,
 } from './TextDecalEffects';
 import { describeTextDecalEffects, getTextDecalRowLayout } from './TextDecalRow';
@@ -143,6 +145,8 @@ export const createTextDecalMaterial = (
   material.colorNode = vec4(rgb, 1) as unknown as THREE.Node<'vec4'>;
   const emissive = getTextDecalEmissive(effectContext, fill);
   if (emissive) material.emissiveNode = emissive as unknown as THREE.Node<'vec3'>;
+  const normal = getTextDecalPaintNormal(effectContext, distance);
+  if (normal) material.normalNode = normal as unknown as THREE.Node<'vec3'>;
   material.opacityNode = alpha as unknown as THREE.Node<'float'>;
   // The paint's surface: the outline texel's w and the scale texel's z
   material.roughnessNode = outlineTexel.w as unknown as THREE.Node<'float'>;

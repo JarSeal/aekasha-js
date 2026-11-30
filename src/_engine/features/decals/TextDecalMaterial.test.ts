@@ -108,6 +108,7 @@ describe('createTextDecalMaterial', () => {
     const plain = buildShader(plainMaterial, createQuad());
     expect(plain).not.toMatch(/aekTextDecalNoise|vTextDecalBoxUv|fract\(/);
     expect(plainMaterial.emissiveNode).toBeNull();
+    expect(plainMaterial.normalNode).toBeNull();
     // Wear: the noise over the box's em; it reads the box and wear texels
     const worn = buildShader(createMaterial('BLEND', wear), createQuad());
     expect(worn).toMatch(/fn aekTextDecalNoise ?\(/);
@@ -121,16 +122,25 @@ describe('createTextDecalMaterial', () => {
     const glowing = createMaterial('BLEND', emissive);
     expect(glowing.emissiveNode).not.toBeNull();
     expect(buildShader(glowing, createQuad())).not.toMatch(/vTextDecalBoxUv/);
-    // All of them: the derivatives still after the grid's samples, at main's top level
+    // Thickness: the paint's normal, from the height's and the view position's derivatives
+    const thick = createMaterial('BLEND', thickness);
+    expect(thick.normalNode).not.toBeNull();
+    const thickMain = buildShader(thick, createQuad());
+    expect(thickMain.match(/dpdx\( v_positionView \)/g)).toHaveLength(1);
+    // All of them: every derivative after the grid's samples, at main's top level
     const all = buildShader(
       createMaterial('CUTOUT', wear | thickness | stencil | emissive),
       createQuad()
     );
     const main = all.slice(all.lastIndexOf('fn main('));
-    const derivative = main.search(/dpdx\(/);
-    expect(derivative).toBeGreaterThan(main.lastIndexOf('textureSampleLevel('));
-    const before = main.slice(0, derivative);
-    expect(before.split('{').length - before.split('}').length).toBe(1);
+    const lastSample = main.lastIndexOf('textureSampleLevel(');
+    const derivatives = [...main.matchAll(/dpdx\(|dpdy\(|fwidth\(/g)].map((match) => match.index);
+    expect(derivatives.length).toBeGreaterThanOrEqual(7);
+    for (const at of derivatives) {
+      expect(at).toBeGreaterThan(lastSample);
+      const before = main.slice(0, at);
+      expect(before.split('{').length - before.split('}').length).toBe(1);
+    }
   });
 
   it('disposes its table and grids with it', () => {

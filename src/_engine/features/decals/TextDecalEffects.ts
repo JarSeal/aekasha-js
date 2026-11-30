@@ -4,14 +4,30 @@
 // the anti-aliasing ramp and the paint's bevel all follow the worn or cut edge as they follow a
 // glyph's: the wear raises the threshold by a seeded noise in em over the decal's box, less deep
 // inside the strokes by its `edge`; a stencil gap is a distance field of its own (bars across the
-// box), intersected with the glyphs' (their min). The emissive is the fill's coverage × its colour
-// × its intensity.
-import { abs, attribute, float, fract, int, smoothstep, varying } from 'three/tsl';
+// box), intersected with the glyphs' (their min). The paint's thickness is a height over the
+// distance (0 at the edge, its bevel's height 0.45 of the field's range in), its normal from the
+// height's screen derivatives (Mikkelsen's surface gradient, 2010) over the patch's view position:
+// unnormalised, so the bevel's slope is the thickness whatever the decal's size (three's bump
+// node normalises them, a look the same at any scale). The emissive is the fill's coverage × its
+// colour × its intensity.
+import {
+  abs,
+  attribute,
+  dFdx,
+  dFdy,
+  float,
+  fract,
+  int,
+  normalView,
+  positionView,
+  smoothstep,
+  varying,
+} from 'three/tsl';
 import type { Node } from 'three/webgpu';
 import type { FontData } from '../text/Fonts';
 import type { TextTable } from '../text/TextTable';
 import { textDecalNoise } from './TextDecalNoise';
-import type { TextDecalRowLayout } from './TextDecalRow';
+import { TEXT_DECAL_EFFECT_BITS, type TextDecalRowLayout } from './TextDecalRow';
 
 type FloatNode = Node<'float'>;
 type Vec2Node = Node<'vec2'>;
@@ -95,6 +111,32 @@ export const applyTextDecalDistanceEffects = (
     wornTrue = wornTrue.min(gap) as unknown as FloatNode;
   }
   return { distance: worn, trueDistance: wornTrue };
+};
+
+/**
+ * The paint's normal in view space, `null` without the thickness bit: its height (the box texel's
+ * bevel height × a smoothstep from the edge in) bent over the patch's normal by the height's
+ * screen derivatives. Outside the glyphs and on their flat tops the height doesn't change, so
+ * the normal is the patch's. Uses derivatives: call it outside any branch.
+ * @internal
+ * @param distance the glyphs' distance after wear and stencil
+ */
+export const getTextDecalPaintNormal = (ctx: TextDecalEffectContext, distance: FloatNode) => {
+  const { layout } = ctx;
+  if (!(layout.effects & TEXT_DECAL_EFFECT_BITS.thickness)) return null;
+  const bevelHeight = ctx.table.readTexel(ctx.row, layout.box).z;
+  const height = bevelHeight.mul(smoothstep(0.5, INSIDE_DISTANCE, distance));
+  const sigmaX = dFdx(positionView) as unknown as Node<'vec3'>;
+  const sigmaY = dFdy(positionView) as unknown as Node<'vec3'>;
+  const n = normalView as unknown as Node<'vec3'>;
+  const r1 = sigmaY.cross(n);
+  const r2 = n.cross(sigmaX);
+  const det = sigmaX.dot(r1);
+  const gradient = r1
+    .mul(dFdx(height))
+    .add(r2.mul(dFdy(height)))
+    .mul(det.sign());
+  return n.mul(det.abs()).sub(gradient).normalize() as unknown as Node<'vec3'>;
 };
 
 /**
