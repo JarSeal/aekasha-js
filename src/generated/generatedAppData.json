@@ -33875,6 +33875,10 @@
         },
         {
           "id": "textShowcaseDecalSerial",
+          "debugData": {
+            "name": "Text showcase: serial crate",
+            "description": "The material text decals station's crate: a worn LOT 4471-B (plexMono) and a raised, stencilled THIS SIDE UP (plexSansDisplay) on every face."
+          },
           "params": {
             "color": "#7d5c3a",
             "roughness": 0.85,
@@ -53980,6 +53984,72 @@
         }
       ],
       "__sourcePath": "src/app/scenes/textShowcase/textShowcaseDecalPanel.material.json"
+    },
+    "textShowcaseDecalSerial": {
+      "id": "textShowcaseDecalSerial",
+      "debugData": {
+        "name": "Text showcase: serial crate",
+        "description": "The material text decals station's crate: a worn LOT 4471-B (plexMono) and a raised, stencilled THIS SIDE UP (plexSansDisplay) on every face."
+      },
+      "params": {
+        "color": "#7d5c3a",
+        "roughness": 0.85,
+        "metalness": 0
+      },
+      "type": "STANDARD",
+      "decals": [
+        {
+          "source": {
+            "kind": "TEXT",
+            "text": "LOT 4471-B",
+            "font": "plexMono",
+            "color": "#2a2420",
+            "wear": {
+              "amount": 0.45,
+              "scale": 8,
+              "seed": 5
+            }
+          },
+          "uv": {
+            "center": [
+              0.5,
+              0.66
+            ],
+            "size": [
+              0.8,
+              0.18
+            ]
+          }
+        },
+        {
+          "source": {
+            "kind": "TEXT",
+            "text": "THIS SIDE UP",
+            "font": "plexSansDisplay",
+            "color": "#b8231c",
+            "paint": {
+              "thickness": 0.6,
+              "roughness": 0.45
+            },
+            "stencil": {
+              "width": 0.07,
+              "spacing": 0.55,
+              "offset": 0.3
+            }
+          },
+          "uv": {
+            "center": [
+              0.5,
+              0.3
+            ],
+            "size": [
+              0.84,
+              0.17
+            ]
+          }
+        }
+      ],
+      "__sourcePath": "src/app/scenes/textShowcase/textShowcaseDecalSerial.material.json"
     },
     "textShowcaseDecalStamped": {
       "id": "textShowcaseDecalStamped",
