@@ -1,4 +1,4 @@
-Status: in progress | Phases 1-2 implemented
+Status: in progress | Phases 1-3 implemented
 Category: Decals, Rendering
 Epic: p390_text-rendering-and-text-decals.md
 Blocks: p397_text-decals.md, p398_decal-editing-and-bake.md
@@ -259,12 +259,93 @@ As built (2026-11-30, with the user; D1 and D3 changed where marked):
   `CLAUDE.md`'s runtime decals entry past its first lines, `features/terrain/CLAUDE.md`'s pointer to
   "the toolkit's runtime decals", the root `CLAUDE.md`'s feature list (nineteen) and `readme.md`.
 
-### Phase 3: Placed decal entities
+### Phase 3: Placed decal entities — done
 
 `DECAL` component, `createDecalEntityAsync`, the scene JSON's `decals` (gathered), the patch
 rebuilt on a target's or placement's change (in `APP_RENDER_SYNC`, at most N per frame, the rest
 queued), `__saveData`; tests. The `textShowcase` gets a decals station (atlas decals on a crate, a
 barrel and a wall).
+
+1. The pool's held places, the `DECAL` component, `createDecalEntityAsync`, `updateDecalEntity`
+   and the decals' system; tests.
+2. The scene JSON's `decals`: the schema part, the gather, `__saveData`, the lazy spawn and the
+   scene hooks; tests; `yarn sbp`.
+3. `textShowcase`'s Decals station; `scenes.config.ts`' `decals` variant; the scene runner.
+
+As built (2026-11-30, with the user; D1 changed where marked):
+
+- **A placed decal is its pool place's own mesh entity, held** (D1's "an entity with a `DECAL`
+  component", made concrete): the kernel's `ComponentType.DECAL` (`'CORE_DECAL'`, its data
+  `DecalData`, `DecalTypes.ts`, `import type` in the kernel, read-only on `aekasha/decals` with
+  `DecalVector`). `DecalPools.ts`: a held place is out of the FIFO line, has no lifetime or FIFO
+  fade, and no spawn takes it (`held`, `heldCount`, `hasPlaceFor`); `getDecalCount` counts the held
+  ones; a spawn into a pool whose places are all held returns `null` and warns once per pool; a
+  place whose entity was deleted gets a new entity and a fresh geometry (the old one went with
+  it). `DecalSpawn.ts`' patch write is shared (`writeDecalPatch`).
+- **The API** (`DecalEntities.ts`, on `aekasha/decals`): `createDecalEntityAsync(props, opts?)`,
+  props `target`, `position`, `normal`, `up?`, `rotation?`, `space?` (`'TARGET'`, the default, or
+  `'WORLD'`, turned into the target's space at the call), `source`, `size?`, `depth?`, `material?`
+  or `pool?`, `color?`, `opacity?`; opts `appId`, `disabled`, `userData`, `debugData`, `world`.
+  **D1 changed: `up`**, the target's +y by default (along the normal: the plane's own frame), then
+  `rotation`: with `spawnDecal`'s rotation alone a decal on a face toward −z or +x came out upside
+  down. It returns `null` on a miss (no place taken); a list's cell is drawn once and kept in the
+  component; the size is metres (the target's scale doesn't stretch it). `updateDecalEntity(entityId,
+  changes, world?)`: colour and opacity at once; target, placement, source, size, depth and
+  rotation by a rebuild (a source resolved at the call; a `WORLD` change's parts left out read from
+  the decal's world placement on its old target). Without `pool`, the scene's pool for the material
+  (`decals:<material>`, per world, `maxDecals` 1024, its places made lazily, `fifoFade` 0). The
+  internal synchronous `createDecalEntity` is the scene spawn's (`objectsCreated` is synchronous).
+- **The rebuild** (`decalSyncSystem`, `APP_RENDER_SYNC` at the kernel's new
+  `APP_RENDER_SYNC_ORDER.DECAL_SYNC`, −0.55; added to a world with its first placed decal): at most
+  8 a frame, round robin. A target's change is its `OBJECT3D._lastVersion` (the batch sync's
+  signal), its Object3D or geometry replaced (a LOD level), and for a `BODY_DYNAMIC_VISUAL` mesh its
+  world matrix (it moves without a version); a target moved by writing its Object3D directly isn't
+  seen (`updateDecalEntity` then). A rebuild that misses hides the decal (`DISABLED`, `isDrawn`
+  false) and keeps its place; one that hits again shows it, but a decal the app disabled stays so;
+  one that throws is warned once and keeps its patch. No component hooks: the system lets a place
+  go when its decal entity was deleted, makes the place a spawn's again when `DECAL` was removed
+  (its app id `decalPool/<id>/<place>`, its user data reset), deletes the decal when its target is
+  gone, and drops the records of a pool that's gone.
+- **The scene JSON** (`DecalSchema.ts`: `DecalEntitySchema`, `AtlasDecalSourceSchema` (its
+  `atlas` required: no pool gives one), `decalsSchemaPart`, feature `decals`, last in
+  `ENGINE_SCHEMA_PARTS`; on `aekasha/schemas` with `DecalEntityDef`; `SceneData.decals`): each `id`
+  once (the entity's app id), a `target` app id, the placement in the target's space, a required
+  `material`, `entityOpts` `disabled`, `userData`, `debugData`. The gather
+  (`devTools/gather/sceneDecals.ts`, before the materials) appends each decal's material, fails on
+  a source atlas or cell pass 1 hasn't, drops `debugData` in production; a scene save entry's
+  `decals` merge by id (an entry's decal repeats the schema's required fields, as a text's `font`:
+  p398's save source writes them). The runtime: `DecalSceneLoad.ts`, the install's scene hooks (its
+  first-download part): `assetsLoaded` loads `DecalSceneSpawn.ts` (a lazy chunk) and the mesh
+  surface's code, `objectsCreated` places the decals at once, `entered` awaits those on a surface
+  whose code loads later. A decal whose target isn't there, whose app id is taken, that misses or
+  that throws is logged naming the scene and skipped. A decal on a streamed cell's mesh isn't
+  placed (the decals stay in the base data and are placed at the load).
+- **Tests:** `DecalEntities.test.ts` (placement and its space, `up` on every face, held places and
+  a full pool, the scene pool, the refusals, the rebuilds' triggers and cap, the lifetimes,
+  `updateDecalEntity`), `DecalSceneSpawn.test.ts` (the schema, the spawn and its skips, a surface
+  loading later, the hooks), `devTools/gather/sceneDecals.test.ts`; `engineSchemas.test.ts`' field
+  list; `DecalPools.test.ts` unchanged.
+- **`yarn sbp`:** every budget within; the first download 424.2 kB (budget 425: **0.8 kB left for
+  Phase 4**); `decals` 0.6 kB initial (the scene hooks +0.3), 8.6 kB lazy (`DecalSceneSpawn.js`
+  3.3 kB). The new chunks are `verify:baselines --update`'s at the PR.
+- **`textShowcase`'s Decals station** (x 117, `textShowcaseDecals.ts`; its crate, barrel and
+  concrete wall and eight decals the scene JSON's): a leak, formwork marks, a crack and a tinted
+  stain on the wall (`depth` 0.2: the default reached the wall's back face), cracks on the crate's
+  front and side (upright through `up`), a stain from a list on its top, a leak wrapped round the
+  barrel, and a crack placed by code on a box turned ±50° on the step clock (made last, after the
+  Screen text station: the probe hash `50e01f81` unchanged). Found there: **a `CUTOUT` decal of a
+  hairline cell (the cracks, the leaks) all but vanishes** (its alpha under the 0.5 cut, without
+  MSAA and in the far mips), so the cracks and leaks are `BLEND` and the crate's solid stain is the
+  `CUTOUT` one; and a crack's light-concrete albedo reads pale on other surfaces (a decal's albedo
+  replaces its surface's), so the cracks are darkened by their `color`. `scenes.config.ts`'
+  `decals` variant; the scene's 80 runs recorded on WebGPU (Windows Chrome; it had no local
+  baselines), no errors.
+- **Left for Phase 5:** the Hub snippet (the station's `createDecalEntityAsync` call: its
+  `#region` marker comes with the Decals page), `features/decals/CLAUDE.md`'s placed decals
+  section (the rules above), the root `CLAUDE.md`'s `decals` mention (the scene JSON field, the
+  `DECAL` component) and the readme. A placed decal
+  following its target rigidly (its patch in the target's space, the batch's instance matrix: no
+  rebuild for a moving target) and persistent placed decals are follow-ups.
 
 ### Phase 4: The material decal layer
 

@@ -499,9 +499,10 @@ export const SCENE_VERIFY_CONFIG: Record<string, SceneVerifyConfig> = {
   // station (the scene's `textShowcaseStation` parameter starts the camera there). What moves
   // (the cart, the counter, the swinging text, the effects' pulses and the fades: their clock is
   // the step's; the Labels station's platform and dropped box, its only physics bodies; the Screen
-  // text station's spawns, made by the step system from a seeded stream and started on the clock)
-  // moves by the physics step index and the sky stands still, so each frozen snapshot is the same
-  // on every run
+  // text station's spawns, made by the step system from a seeded stream and started on the clock;
+  // the Decals station's turning box, p396 Phase 3, its decal's patch rebuilt as it turns) moves by
+  // the physics step index and the sky stands still, so each frozen snapshot is the same on every
+  // run
   textShowcase: {
     variants: [
       { id: 'overview', params: {}, reason: 'Every station from the scene camera' },
@@ -517,6 +518,7 @@ export const SCENE_VERIFY_CONFIG: Record<string, SceneVerifyConfig> = {
         'fades',
         'labels',
         'screenText',
+        'decals',
       ].map((station) => ({
         id: station,
         params: { textShowcaseStation: station },

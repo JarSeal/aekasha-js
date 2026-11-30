@@ -8,7 +8,9 @@
 // `plexSansDisplay` (encoded with twice the others' distance range), seen near and from afar; the
 // Fades station (p393 Phase 3) texts spawned and removed with fades on the step clock. The Labels
 // station (p394 Phase 1) is its own module, `textShowcaseLabels.ts`, sharing the box and palette,
-// and the Screen text station (p394 Phase 2) too, `textShowcaseScreenText.ts`.
+// and the Screen text station (p394 Phase 2) too, `textShowcaseScreenText.ts`, and the Decals
+// station (p396 Phase 3: the epic p390's decals), `textShowcaseDecals.ts`, its crate, barrel, wall
+// and decals the scene JSON's.
 import * as THREE from 'three/webgpu';
 import { createMaterial, createMeshEntity, type ECSWorld } from 'aekasha';
 import {
@@ -54,6 +56,12 @@ export const TEXT_SHOWCASE_STATIONS: TextShowcaseStation[] = [
     title: 'Screen text',
     line: 'createTextPool · spawnNumber · rise · scale · fade out',
     x: 104,
+  },
+  {
+    id: 'decals',
+    title: 'Decals',
+    line: 'scene decals · createDecalEntityAsync · up · a turning target',
+    x: 117,
   },
 ];
 

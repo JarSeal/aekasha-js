@@ -23,6 +23,7 @@ import {
   TEXT_SHOWCASE_STATIONS,
   TEXT_SHOWCASE_VIEWS,
 } from './textShowcaseStations';
+import { createDecalsStationAsync } from './textShowcaseDecals';
 import { createLabelsStationAsync } from './textShowcaseLabels';
 import { clearScreenTextStation, createScreenTextStation } from './textShowcaseScreenText';
 import {
@@ -62,6 +63,10 @@ import {
  * - **Screen text** (p394 Phase 2, `textShowcaseScreenText.ts`): screen text pools, a dummy hit
  *   every 0.5 s (damage numbers, crits, heals, misses) and a chest paying out gold in a
  *   WORLD-sized pool; the tab's buttons hit it too.
+ * - **Decals** (p396 Phase 3, `textShowcaseDecals.ts`): placed decals, the scene JSON's `decals`
+ *   on a crate, a barrel and a wall (each in its target's space, upright on every face), and one
+ *   placed by `createDecalEntityAsync` on a box turned on the step clock, its patch rebuilt as it
+ *   turns.
  *
  * What moves moves by the step index (an `APP_PHYSICS_STEP` system), the pulses and fades too (the texts'
  * effect clock is the step's while the scene runs), so the scene runner's frozen snapshot is the
@@ -128,6 +133,8 @@ export const scene = async () => {
   const stepLabels = await createLabelsStationAsync(getStationX('labels'), world);
   // After the Labels station's bodies: the entities before them keep their ids
   const stepScreenText = createScreenTextStation(getStationX('screenText'));
+  // After the Screen text station: the entities before it keep their ids
+  const stepDecals = await createDecalsStationAsync(getStationX('decals'), world);
   stepAttached(0);
   stepSharpness(0);
   placeCameraFromUrl(null);
@@ -144,6 +151,7 @@ export const scene = async () => {
     stepFades(step);
     stepLabels(step);
     stepScreenText(step);
+    stepDecals(step);
   });
   // #endregion text-effect-clock
   // One exit function per scene: the system's removal and the tab's cleanup together

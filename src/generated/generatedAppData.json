@@ -33654,7 +33654,7 @@
     },
     "textShowcase": {
       "name": "Text showcase (p392)",
-      "description": "The text feature's verification scene (p390's epic, built up by each plan; p392 Phase 2 starts it): signposted stations along a ground plane, each sign itself a text. Sizing: WORLD texts in metres beside SCREEN texts in CSS pixels at 0, 8, 20 and 40 m (the first shrink with distance, the second keep their size). Orientation: PLANE on a wall, on the ground and turned 40°, BILLBOARD facing the camera, BILLBOARD_Y turning about the world's up. Wrapping and alignment: a paragraph wrapped at 3.2 m, LEFT, CENTER and RIGHT, a hyphen break and a blank line, and a marker at each anchor point. Attached: a cart sliding on the physics step clock with a nameplate attached to its entity (bound, so it goes with it), and a counter in digitsDisplay as a text entity circling it, rewritten every step. Sharpness: a 3 m Æ, 4 and 6 px SCREEN texts, a long line lying on the ground for grazing angles, and a text swinging ±60° on the step clock (a plane text's back draws nothing). Scene JSON: texts written in this file's texts (made by the scene load after its meshes), one a child of a JSON crate (entityOpts.parent), with a JSON colour and a SCREEN size. Effects: an outline, a softness, a pulse (on the physics step clock) and a gradient each alone and all four together. Glow and shadow: glows on a dark wall, shadows and a dark halo on a light one, a SCREEN text with each, seen near and from 25 m. Fades: texts made with fadeIn and removed with dispose({ fade }) on 4 s cycles, and a fade-in cut by a fade-out. Labels: createLabel on a static crate (fading out from 15 to 30 m), a moving platform and a physics box dropped every 4 s, each on a plate with a leader line down to it, and two labels behind a wall, the depth-tested one cut by the wall's top, the other drawn over it. Screen text: screen text pools, a target dummy hit every 0.5 s on the step clock (damage numbers popping and rising from where it was hit, crits, heals, misses) and a chest paying out gold in a WORLD-sized pool. The fonts are the toolkit's plexSans, plexMono, digitsDisplay and plexSansDisplay (twice the others' distance range, for the glows). The DAY_NIGHT sky stands still at 11:00. Debug env: the scene's Text showcase tab flies the camera to each station and three other views (the Æ magnified, the ground line at a grazing angle, the Glow and shadow station from afar) and tours the stations.",
+      "description": "The text feature's verification scene (p390's epic, built up by each plan; p392 Phase 2 starts it): signposted stations along a ground plane, each sign itself a text. Sizing: WORLD texts in metres beside SCREEN texts in CSS pixels at 0, 8, 20 and 40 m (the first shrink with distance, the second keep their size). Orientation: PLANE on a wall, on the ground and turned 40°, BILLBOARD facing the camera, BILLBOARD_Y turning about the world's up. Wrapping and alignment: a paragraph wrapped at 3.2 m, LEFT, CENTER and RIGHT, a hyphen break and a blank line, and a marker at each anchor point. Attached: a cart sliding on the physics step clock with a nameplate attached to its entity (bound, so it goes with it), and a counter in digitsDisplay as a text entity circling it, rewritten every step. Sharpness: a 3 m Æ, 4 and 6 px SCREEN texts, a long line lying on the ground for grazing angles, and a text swinging ±60° on the step clock (a plane text's back draws nothing). Scene JSON: texts written in this file's texts (made by the scene load after its meshes), one a child of a JSON crate (entityOpts.parent), with a JSON colour and a SCREEN size. Effects: an outline, a softness, a pulse (on the physics step clock) and a gradient each alone and all four together. Glow and shadow: glows on a dark wall, shadows and a dark halo on a light one, a SCREEN text with each, seen near and from 25 m. Fades: texts made with fadeIn and removed with dispose({ fade }) on 4 s cycles, and a fade-in cut by a fade-out. Labels: createLabel on a static crate (fading out from 15 to 30 m), a moving platform and a physics box dropped every 4 s, each on a plate with a leader line down to it, and two labels behind a wall, the depth-tested one cut by the wall's top, the other drawn over it. Screen text: screen text pools, a target dummy hit every 0.5 s on the step clock (damage numbers popping and rising from where it was hit, crits, heals, misses) and a chest paying out gold in a WORLD-sized pool. Decals (p396): placed decals in this file's decals (placed by the scene load after its meshes, each in its target's space) on a crate (upright on its front and side, a stain drawn from a list on its top), a barrel (a leak wrapped round it) and a concrete wall (a leak, formwork marks, a crack and a tinted stain), the cracks darkened by their colour (a decal's albedo replaces its surface's), the crate's top CUTOUT and the rest BLEND, and a crack placed by code on a box turned on the step clock, its patch rebuilt as it turns. The fonts are the toolkit's plexSans, plexMono, digitsDisplay and plexSansDisplay (twice the others' distance range, for the glows). The DAY_NIGHT sky stands still at 11:00. Debug env: the scene's Text showcase tab flies the camera to each station and three other views (the Æ magnified, the ground line at a grazing angle, the Glow and shadow station from afar) and tours the stations.",
       "cameras": [
         {
           "camProps": {
@@ -33693,6 +33693,81 @@
             "metalness": 0
           },
           "type": "STANDARD"
+        },
+        {
+          "id": "decalsStructure_blend",
+          "debugData": {
+            "name": "Structure decals, BLEND",
+            "description": "Decals (p309 D2) of the decalsStructure atlas (leaks, cracks, stains on concrete and cliffs) in its DECAL packing: the mesh's UV in the atlas's space, its second UV set 0..1 over the decal for the edge fade (edgeFade UV1: a mesh without it draws nothing). BLEND: alpha-blended in the transparent pass, no depth writes (soft decals); polygon offset -1, -4 (params). Wet by the surface conditions (FULL: puddles fill the puddle mask first) with frost. Static defines: mode (BLEND, CUTOUT), edgeFade (UV1, NONE), wet (FULL, SIMPLE, NONE), frost, rainOcclusion (NORMAL_Y, MAP). Numbers and colours (optional inputs): tint, opacity, normalStrength, roughnessScale, edgeFade, puddleDepth, porosity, wetDarkening, wetRoughness, puddleResponse; optional snow ({ textureSet }). Draw it after the surface (the mesh's renderOrder, eg. 10), castShadow false, receiveShadow true."
+          },
+          "params": {
+            "polygonOffsetFactor": -1,
+            "polygonOffsetUnits": -4
+          },
+          "tslFile": "materials/decal/decal.tsl.ts",
+          "staticDefines": {
+            "mode": "BLEND",
+            "edgeFade": "UV1",
+            "wet": "FULL",
+            "frost": true,
+            "rainOcclusion": "NORMAL_Y"
+          },
+          "inputs": {
+            "albedoAlpha": {
+              "texture": "decalsStructure.albedoAlpha"
+            },
+            "normalRough": {
+              "texture": "decalsStructure.normalRough"
+            }
+          },
+          "type": "STANDARDNODEMATERIAL"
+        },
+        {
+          "id": "textShowcaseDecalConcrete",
+          "params": {
+            "color": "#7d7870",
+            "roughness": 0.9,
+            "metalness": 0
+          },
+          "type": "STANDARD"
+        },
+        {
+          "id": "textShowcaseDecalBarrel",
+          "params": {
+            "color": "#3f5a4a",
+            "roughness": 0.6,
+            "metalness": 0.3
+          },
+          "type": "STANDARD"
+        },
+        {
+          "id": "decalsStructure_cutout",
+          "debugData": {
+            "name": "Structure decals, CUTOUT",
+            "description": "Decals (p309 D2) of the decalsStructure atlas (leaks, cracks, stains on concrete and cliffs) in its DECAL packing: the mesh's UV in the atlas's space, its second UV set 0..1 over the decal for the edge fade (edgeFade UV1: a mesh without it draws nothing). CUTOUT: alpha-tested at 0.5 with alphaToCoverage under MSAA, in the opaque pass; polygon offset -1, -4 (params). Wet by the surface conditions (FULL: puddles fill the puddle mask first) with frost. Static defines: mode (BLEND, CUTOUT), edgeFade (UV1, NONE), wet (FULL, SIMPLE, NONE), frost, rainOcclusion (NORMAL_Y, MAP). Numbers and colours (optional inputs): tint, opacity, normalStrength, roughnessScale, edgeFade, puddleDepth, porosity, wetDarkening, wetRoughness, puddleResponse; optional snow ({ textureSet }). Draw it after the surface (the mesh's renderOrder, eg. 10), castShadow false, receiveShadow true."
+          },
+          "params": {
+            "polygonOffsetFactor": -1,
+            "polygonOffsetUnits": -4,
+            "alphaTest": 0.5
+          },
+          "tslFile": "materials/decal/decal.tsl.ts",
+          "staticDefines": {
+            "mode": "CUTOUT",
+            "edgeFade": "UV1",
+            "wet": "FULL",
+            "frost": true,
+            "rainOcclusion": "NORMAL_Y"
+          },
+          "inputs": {
+            "albedoAlpha": {
+              "texture": "decalsStructure.albedoAlpha"
+            },
+            "normalRough": {
+              "texture": "decalsStructure.normalRough"
+            }
+          },
+          "type": "STANDARDNODEMATERIAL"
         }
       ],
       "meshes": [
@@ -33719,6 +33794,86 @@
           "entityOpts": {
             "debugData": {
               "name": "Text showcase: JSON crate"
+            }
+          }
+        },
+        {
+          "props": {
+            "geo": {
+              "type": "BOX",
+              "params": {
+                "width": 4.4,
+                "height": 2.4,
+                "depth": 0.25
+              }
+            },
+            "mat": "textShowcaseDecalConcrete",
+            "castShadow": true,
+            "receiveShadow": true,
+            "position": {
+              "x": 116.6,
+              "y": 1.2,
+              "z": -1.4
+            },
+            "appId": "textShowcaseDecalWall"
+          },
+          "entityOpts": {
+            "debugData": {
+              "name": "Text showcase: decal wall"
+            }
+          }
+        },
+        {
+          "props": {
+            "geo": {
+              "type": "BOX",
+              "params": {
+                "width": 1,
+                "height": 1,
+                "depth": 1
+              }
+            },
+            "mat": "textShowcaseJsonCrate",
+            "castShadow": true,
+            "receiveShadow": true,
+            "position": {
+              "x": 114.4,
+              "y": 0.5,
+              "z": 0.6
+            },
+            "appId": "textShowcaseDecalCrate"
+          },
+          "entityOpts": {
+            "debugData": {
+              "name": "Text showcase: decal crate"
+            }
+          }
+        },
+        {
+          "props": {
+            "geo": {
+              "type": "CYLINDER",
+              "params": {
+                "radiusTop": 0.4,
+                "radiusBottom": 0.4,
+                "height": 1.1,
+                "radialSegments": 32,
+                "heightSegments": 4
+              }
+            },
+            "mat": "textShowcaseDecalBarrel",
+            "castShadow": true,
+            "receiveShadow": true,
+            "position": {
+              "x": 115.9,
+              "y": 0.55,
+              "z": 0.9
+            },
+            "appId": "textShowcaseDecalBarrel"
+          },
+          "entityOpts": {
+            "debugData": {
+              "name": "Text showcase: decal barrel"
             }
           }
         }
@@ -33900,12 +34055,656 @@
           }
         }
       ],
+      "decals": [
+        {
+          "id": "textShowcaseDecalWallLeak",
+          "target": "textShowcaseDecalWall",
+          "position": {
+            "x": -1.3,
+            "y": 0.25,
+            "z": 0.125
+          },
+          "normal": {
+            "x": 0,
+            "y": 0,
+            "z": 1
+          },
+          "source": {
+            "kind": "ATLAS",
+            "atlas": "decalsStructure",
+            "cell": "leak01"
+          },
+          "size": 1.5,
+          "depth": 0.2,
+          "material": "decalsStructure_blend"
+        },
+        {
+          "id": "textShowcaseDecalWallFormwork",
+          "target": "textShowcaseDecalWall",
+          "position": {
+            "x": 0.35,
+            "y": -0.2,
+            "z": 0.125
+          },
+          "normal": {
+            "x": 0,
+            "y": 0,
+            "z": 1
+          },
+          "source": {
+            "kind": "ATLAS",
+            "atlas": "decalsStructure",
+            "cell": "formworkMarks"
+          },
+          "size": 1.8,
+          "depth": 0.2,
+          "material": "decalsStructure_blend",
+          "opacity": 0.8
+        },
+        {
+          "id": "textShowcaseDecalWallCrack",
+          "target": "textShowcaseDecalWall",
+          "position": {
+            "x": 1.5,
+            "y": 0.5,
+            "z": 0.125
+          },
+          "normal": {
+            "x": 0,
+            "y": 0,
+            "z": 1
+          },
+          "rotation": 0.4,
+          "source": {
+            "kind": "ATLAS",
+            "atlas": "decalsStructure",
+            "cell": "crack01"
+          },
+          "size": 0.9,
+          "depth": 0.2,
+          "material": "decalsStructure_blend",
+          "color": {
+            "r": 70,
+            "g": 64,
+            "b": 58
+          }
+        },
+        {
+          "id": "textShowcaseDecalWallStain",
+          "target": "textShowcaseDecalWall",
+          "position": {
+            "x": 1.45,
+            "y": -0.7,
+            "z": 0.125
+          },
+          "normal": {
+            "x": 0,
+            "y": 0,
+            "z": 1
+          },
+          "source": {
+            "kind": "ATLAS",
+            "atlas": "decalsStructure",
+            "cell": "stain02"
+          },
+          "size": 0.8,
+          "depth": 0.2,
+          "material": "decalsStructure_blend",
+          "color": {
+            "r": 150,
+            "g": 110,
+            "b": 80
+          }
+        },
+        {
+          "id": "textShowcaseDecalCrateFront",
+          "target": "textShowcaseDecalCrate",
+          "position": {
+            "x": 0,
+            "y": 0.05,
+            "z": 0.5
+          },
+          "normal": {
+            "x": 0,
+            "y": 0,
+            "z": 1
+          },
+          "source": {
+            "kind": "ATLAS",
+            "atlas": "decalsStructure",
+            "cell": "crack02"
+          },
+          "size": 0.55,
+          "material": "decalsStructure_blend",
+          "color": {
+            "r": 70,
+            "g": 64,
+            "b": 58
+          }
+        },
+        {
+          "id": "textShowcaseDecalCrateSide",
+          "target": "textShowcaseDecalCrate",
+          "position": {
+            "x": 0.5,
+            "y": 0,
+            "z": 0
+          },
+          "normal": {
+            "x": 1,
+            "y": 0,
+            "z": 0
+          },
+          "source": {
+            "kind": "ATLAS",
+            "atlas": "decalsStructure",
+            "cell": "crack01"
+          },
+          "size": 0.5,
+          "material": "decalsStructure_blend",
+          "color": {
+            "r": 70,
+            "g": 64,
+            "b": 58
+          }
+        },
+        {
+          "id": "textShowcaseDecalCrateTop",
+          "target": "textShowcaseDecalCrate",
+          "position": {
+            "x": 0,
+            "y": 0.5,
+            "z": 0
+          },
+          "normal": {
+            "x": 0,
+            "y": 1,
+            "z": 0
+          },
+          "source": {
+            "kind": "ATLAS",
+            "atlas": "decalsStructure",
+            "cell": [
+              "stain01",
+              "stain02"
+            ]
+          },
+          "size": 0.7,
+          "material": "decalsStructure_cutout"
+        },
+        {
+          "id": "textShowcaseDecalBarrelLeak",
+          "target": "textShowcaseDecalBarrel",
+          "position": {
+            "x": 0,
+            "y": 0.15,
+            "z": 0.4
+          },
+          "normal": {
+            "x": 0,
+            "y": 0,
+            "z": 1
+          },
+          "source": {
+            "kind": "ATLAS",
+            "atlas": "decalsStructure",
+            "cell": "leak02"
+          },
+          "size": 0.75,
+          "depth": 0.6,
+          "material": "decalsStructure_blend"
+        }
+      ],
       "id": "textShowcase",
       "sceneFile": "./scenes/textShowcase/textShowcase.ts",
       "__sourcePath": "src/app/scenes/textShowcase/textShowcase.scene.json",
+      "textures": [
+        {
+          "id": "decalsStructure.albedoAlpha",
+          "texOpts": {
+            "colorSpace": "srgb"
+          },
+          "debugData": {
+            "name": "Structure decals",
+            "description": "p309 D1: the toolkit's structure decals in the DECAL packing (see decalsGround), 4 × 2 cells of 512 with 16 px of padding. leak01-03 (ambientCG Leaking012A, 017B, 019A) from their pack recipes (decalLeak01-03/: a constant stain colour, opacity from the displacement); the other cells are procedural (p309 D5): a generator's bake exported as source/<cellId>_albedoAlpha.png and _normalRough.png (480², the content size; the terrain gallery tab's procedural decals), the cell's data its recipe (generator, seed, params; params left out are the generator's defaults). Physical sizes are estimates (the leaks' downloads give none)."
+          },
+          "__atlas": {
+            "id": "decalsStructure",
+            "slot": "albedoAlpha",
+            "size": [
+              2048,
+              1024
+            ],
+            "padding": 16,
+            "levels": 5,
+            "cells": {
+              "leak01": {
+                "uv": [
+                  0.0078125,
+                  0.515625,
+                  0.2421875,
+                  0.984375
+                ],
+                "size": [
+                  480,
+                  480
+                ],
+                "data": {
+                  "physicalSize": [
+                    2,
+                    2
+                  ],
+                  "tileAlong": "NONE",
+                  "opacitySource": "HEIGHT"
+                }
+              },
+              "leak02": {
+                "uv": [
+                  0.2578125,
+                  0.515625,
+                  0.4921875,
+                  0.984375
+                ],
+                "size": [
+                  480,
+                  480
+                ],
+                "data": {
+                  "physicalSize": [
+                    2,
+                    2
+                  ],
+                  "tileAlong": "NONE",
+                  "opacitySource": "HEIGHT"
+                }
+              },
+              "leak03": {
+                "uv": [
+                  0.5078125,
+                  0.515625,
+                  0.7421875,
+                  0.984375
+                ],
+                "size": [
+                  480,
+                  480
+                ],
+                "data": {
+                  "physicalSize": [
+                    2,
+                    2
+                  ],
+                  "tileAlong": "NONE",
+                  "opacitySource": "HEIGHT"
+                }
+              },
+              "formworkMarks": {
+                "uv": [
+                  0.7578125,
+                  0.515625,
+                  0.9921875,
+                  0.984375
+                ],
+                "size": [
+                  480,
+                  480
+                ],
+                "data": {
+                  "physicalSize": [
+                    2,
+                    2
+                  ],
+                  "tileAlong": "NONE",
+                  "opacitySource": "GENERATED",
+                  "generator": "decalFormwork",
+                  "seed": 1,
+                  "params": {}
+                }
+              },
+              "crack01": {
+                "uv": [
+                  0.0078125,
+                  0.015625,
+                  0.2421875,
+                  0.484375
+                ],
+                "size": [
+                  480,
+                  480
+                ],
+                "data": {
+                  "physicalSize": [
+                    1,
+                    1
+                  ],
+                  "tileAlong": "NONE",
+                  "opacitySource": "GENERATED",
+                  "generator": "decalCracks",
+                  "seed": 2,
+                  "params": {
+                    "cells": 4,
+                    "width": 0.03,
+                    "dustColor": "#8a857d"
+                  }
+                }
+              },
+              "crack02": {
+                "uv": [
+                  0.2578125,
+                  0.015625,
+                  0.4921875,
+                  0.484375
+                ],
+                "size": [
+                  480,
+                  480
+                ],
+                "data": {
+                  "physicalSize": [
+                    1,
+                    1
+                  ],
+                  "tileAlong": "NONE",
+                  "opacitySource": "GENERATED",
+                  "generator": "decalCracks",
+                  "seed": 3,
+                  "params": {
+                    "cells": 6,
+                    "branching": 0.7,
+                    "width": 0.025
+                  }
+                }
+              },
+              "stain01": {
+                "uv": [
+                  0.5078125,
+                  0.015625,
+                  0.7421875,
+                  0.484375
+                ],
+                "size": [
+                  480,
+                  480
+                ],
+                "data": {
+                  "physicalSize": [
+                    1.5,
+                    1.5
+                  ],
+                  "tileAlong": "NONE",
+                  "opacitySource": "GENERATED",
+                  "generator": "decalStain",
+                  "seed": 3,
+                  "params": {
+                    "color": "#5a3a22",
+                    "roughness": 0.7
+                  }
+                }
+              },
+              "stain02": {
+                "uv": [
+                  0.7578125,
+                  0.015625,
+                  0.9921875,
+                  0.484375
+                ],
+                "size": [
+                  480,
+                  480
+                ],
+                "data": {
+                  "physicalSize": [
+                    1.5,
+                    1.5
+                  ],
+                  "tileAlong": "NONE",
+                  "opacitySource": "GENERATED",
+                  "generator": "decalStain",
+                  "seed": 4,
+                  "params": {
+                    "color": "#2b2b28",
+                    "roughness": 0.6,
+                    "rim": 0.3
+                  }
+                }
+              }
+            }
+          },
+          "__url": "/aek-assets/toolkit/textures/decalsStructure/decalsStructure.atlas.albedoAlpha.244cb2e2.ktx2",
+          "__bytes": {
+            "in": 757425,
+            "out": 392868
+          },
+          "__vramBytes": {
+            "in": 11184812,
+            "out": 2793472
+          },
+          "__codec": "uastc"
+        },
+        {
+          "id": "decalsStructure.normalRough",
+          "debugData": {
+            "name": "Structure decals",
+            "description": "p309 D1: the toolkit's structure decals in the DECAL packing (see decalsGround), 4 × 2 cells of 512 with 16 px of padding. leak01-03 (ambientCG Leaking012A, 017B, 019A) from their pack recipes (decalLeak01-03/: a constant stain colour, opacity from the displacement); the other cells are procedural (p309 D5): a generator's bake exported as source/<cellId>_albedoAlpha.png and _normalRough.png (480², the content size; the terrain gallery tab's procedural decals), the cell's data its recipe (generator, seed, params; params left out are the generator's defaults). Physical sizes are estimates (the leaks' downloads give none)."
+          },
+          "__atlas": {
+            "id": "decalsStructure",
+            "slot": "normalRough",
+            "size": [
+              2048,
+              1024
+            ],
+            "padding": 16,
+            "levels": 5,
+            "cells": {
+              "leak01": {
+                "uv": [
+                  0.0078125,
+                  0.515625,
+                  0.2421875,
+                  0.984375
+                ],
+                "size": [
+                  480,
+                  480
+                ],
+                "data": {
+                  "physicalSize": [
+                    2,
+                    2
+                  ],
+                  "tileAlong": "NONE",
+                  "opacitySource": "HEIGHT"
+                }
+              },
+              "leak02": {
+                "uv": [
+                  0.2578125,
+                  0.515625,
+                  0.4921875,
+                  0.984375
+                ],
+                "size": [
+                  480,
+                  480
+                ],
+                "data": {
+                  "physicalSize": [
+                    2,
+                    2
+                  ],
+                  "tileAlong": "NONE",
+                  "opacitySource": "HEIGHT"
+                }
+              },
+              "leak03": {
+                "uv": [
+                  0.5078125,
+                  0.515625,
+                  0.7421875,
+                  0.984375
+                ],
+                "size": [
+                  480,
+                  480
+                ],
+                "data": {
+                  "physicalSize": [
+                    2,
+                    2
+                  ],
+                  "tileAlong": "NONE",
+                  "opacitySource": "HEIGHT"
+                }
+              },
+              "formworkMarks": {
+                "uv": [
+                  0.7578125,
+                  0.515625,
+                  0.9921875,
+                  0.984375
+                ],
+                "size": [
+                  480,
+                  480
+                ],
+                "data": {
+                  "physicalSize": [
+                    2,
+                    2
+                  ],
+                  "tileAlong": "NONE",
+                  "opacitySource": "GENERATED",
+                  "generator": "decalFormwork",
+                  "seed": 1,
+                  "params": {}
+                }
+              },
+              "crack01": {
+                "uv": [
+                  0.0078125,
+                  0.015625,
+                  0.2421875,
+                  0.484375
+                ],
+                "size": [
+                  480,
+                  480
+                ],
+                "data": {
+                  "physicalSize": [
+                    1,
+                    1
+                  ],
+                  "tileAlong": "NONE",
+                  "opacitySource": "GENERATED",
+                  "generator": "decalCracks",
+                  "seed": 2,
+                  "params": {
+                    "cells": 4,
+                    "width": 0.03,
+                    "dustColor": "#8a857d"
+                  }
+                }
+              },
+              "crack02": {
+                "uv": [
+                  0.2578125,
+                  0.015625,
+                  0.4921875,
+                  0.484375
+                ],
+                "size": [
+                  480,
+                  480
+                ],
+                "data": {
+                  "physicalSize": [
+                    1,
+                    1
+                  ],
+                  "tileAlong": "NONE",
+                  "opacitySource": "GENERATED",
+                  "generator": "decalCracks",
+                  "seed": 3,
+                  "params": {
+                    "cells": 6,
+                    "branching": 0.7,
+                    "width": 0.025
+                  }
+                }
+              },
+              "stain01": {
+                "uv": [
+                  0.5078125,
+                  0.015625,
+                  0.7421875,
+                  0.484375
+                ],
+                "size": [
+                  480,
+                  480
+                ],
+                "data": {
+                  "physicalSize": [
+                    1.5,
+                    1.5
+                  ],
+                  "tileAlong": "NONE",
+                  "opacitySource": "GENERATED",
+                  "generator": "decalStain",
+                  "seed": 3,
+                  "params": {
+                    "color": "#5a3a22",
+                    "roughness": 0.7
+                  }
+                }
+              },
+              "stain02": {
+                "uv": [
+                  0.7578125,
+                  0.015625,
+                  0.9921875,
+                  0.484375
+                ],
+                "size": [
+                  480,
+                  480
+                ],
+                "data": {
+                  "physicalSize": [
+                    1.5,
+                    1.5
+                  ],
+                  "tileAlong": "NONE",
+                  "opacitySource": "GENERATED",
+                  "generator": "decalStain",
+                  "seed": 4,
+                  "params": {
+                    "color": "#2b2b28",
+                    "roughness": 0.6,
+                    "rim": 0.3
+                  }
+                }
+              }
+            }
+          },
+          "__url": "/aek-assets/toolkit/textures/decalsStructure/decalsStructure.atlas.normalRough.d2371b96.ktx2",
+          "__bytes": {
+            "in": 4853782,
+            "out": 231927
+          },
+          "__vramBytes": {
+            "in": 11184812,
+            "out": 2793472
+          },
+          "__codec": "uastc"
+        }
+      ],
       "__features": [
         "skybox",
-        "text"
+        "text",
+        "decals"
       ]
     },
     "textureArrays": {
