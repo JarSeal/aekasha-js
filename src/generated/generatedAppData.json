@@ -33742,6 +33742,10 @@
         },
         {
           "id": "textShowcaseDecalStamped",
+          "debugData": {
+            "name": "Text showcase: stamped crate",
+            "description": "The material decals station's crate: a stain and a crack from decalsStructure."
+          },
           "params": {
             "color": "#8a6a45",
             "roughness": 0.85,
@@ -33790,6 +33794,10 @@
         },
         {
           "id": "textShowcaseDecalPanel",
+          "debugData": {
+            "name": "Text showcase: decal panel",
+            "description": "The material decals station's panel: a scorch, a leak and a glowing stain, over an emissive."
+          },
           "params": {
             "color": "#56606b",
             "roughness": 0.5,
@@ -53899,6 +53907,132 @@
       },
       "type": "BASICNODEMATERIAL",
       "__sourcePath": "src/app/scenes/testDebugScene/p302ChannelMat.material.json"
+    },
+    "textShowcaseDecalPanel": {
+      "id": "textShowcaseDecalPanel",
+      "debugData": {
+        "name": "Text showcase: decal panel",
+        "description": "The material decals station's panel: a scorch, a leak and a glowing stain, over an emissive."
+      },
+      "params": {
+        "color": "#56606b",
+        "roughness": 0.5,
+        "metalness": 0.2,
+        "emissive": "#1a4a6a"
+      },
+      "type": "STANDARD",
+      "decals": [
+        {
+          "source": {
+            "kind": "ATLAS",
+            "atlas": "decalsGround",
+            "cell": "scorch"
+          },
+          "uv": {
+            "center": [
+              0.3,
+              0.5
+            ],
+            "size": [
+              0.43,
+              0.67
+            ],
+            "rotation": 0.5
+          }
+        },
+        {
+          "source": {
+            "kind": "ATLAS",
+            "atlas": "decalsStructure",
+            "cell": "leak02"
+          },
+          "uv": {
+            "center": [
+              0.7,
+              0.62
+            ],
+            "size": [
+              0.3,
+              0.55
+            ]
+          },
+          "color": "#7a5a3c",
+          "normalStrength": 1.5
+        },
+        {
+          "source": {
+            "kind": "ATLAS",
+            "atlas": "decalsStructure",
+            "cell": "stain01"
+          },
+          "uv": {
+            "center": [
+              0.78,
+              0.2
+            ],
+            "size": [
+              0.18,
+              0.28
+            ]
+          },
+          "roughness": 0.2,
+          "emissive": "#ff7a1a"
+        }
+      ],
+      "__sourcePath": "src/app/scenes/textShowcase/textShowcaseDecalPanel.material.json"
+    },
+    "textShowcaseDecalStamped": {
+      "id": "textShowcaseDecalStamped",
+      "debugData": {
+        "name": "Text showcase: stamped crate",
+        "description": "The material decals station's crate: a stain and a crack from decalsStructure."
+      },
+      "params": {
+        "color": "#8a6a45",
+        "roughness": 0.85,
+        "metalness": 0
+      },
+      "type": "STANDARD",
+      "decals": [
+        {
+          "source": {
+            "kind": "ATLAS",
+            "atlas": "decalsStructure",
+            "cell": "stain02"
+          },
+          "uv": {
+            "center": [
+              0.5,
+              0.45
+            ],
+            "size": [
+              0.8,
+              0.8
+            ]
+          },
+          "color": "#6b5238"
+        },
+        {
+          "source": {
+            "kind": "ATLAS",
+            "atlas": "decalsStructure",
+            "cell": "crack01"
+          },
+          "uv": {
+            "center": [
+              0.28,
+              0.74
+            ],
+            "size": [
+              0.42,
+              0.42
+            ],
+            "rotation": 0.7
+          },
+          "color": "#3a332c"
+        }
+      ],
+      "__sourcePath": "src/app/scenes/textShowcase/textShowcaseDecalStamped.material.json"
     },
     "p299ArrayLayerMat": {
       "id": "p299ArrayLayerMat",
