@@ -136,6 +136,14 @@ export const TEXT_SHOWCASE_VIEWS: TextShowcaseView[] = [
     pose: { pos: { x: 122.7, y: 1.5, z: 4.2 }, look: { x: 122.7, y: 0.5, z: 0.4 } },
   },
   {
+    // Behind and left of the material decals: the serial crates' material text decals, a worn
+    // stamp and a raised stencil on every face (p397 Phase 4)
+    id: 'materialTextDecals',
+    title: 'Material text decals',
+    // From the front right: past the turning box's sweep and the stamped crate's left edge
+    pose: { pos: { x: 120.6, y: 1.3, z: 1.0 }, look: { x: 119.95, y: 0.55, z: -1.3 } },
+  },
+  {
     // Right of the material decals: DANGER plain, worn, thick, stencilled and glowing (p397
     // Phase 3), and the same at night, where the emissive one glows
     id: 'textDecalEffects',

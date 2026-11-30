@@ -39,6 +39,7 @@ import { getAtlasCell, getTextureAtlasInfo } from '../../kernel/assets/TextureAt
 import { toThreeColor } from '../../kernel/render/ThreeMath';
 import { lwarn } from '../../utils/Logger';
 import type { MaterialAtlasDecalSource, MaterialDecal, MaterialDecalPlacement } from './DecalTypes';
+import { decalState } from './DecalState';
 import { DECAL_ATLAS_SLOTS, MAX_MATERIAL_DECALS } from './MaterialDecalRefs';
 
 // The layer's dependencies, asked once this chunk is loaded (the install's part stays small)
@@ -226,6 +227,34 @@ export type MaterialDecalLayerPaint = {
 /** The text decals' chunk (`MaterialTextDecals.ts`), when it's loaded */
 type MaterialTextDecalsModule = typeof import('./MaterialTextDecals');
 
+let textModule: MaterialTextDecalsModule | undefined;
+let textLoading: Promise<MaterialTextDecalsModule> | undefined;
+
+/**
+ * For decals with a `TEXT` source, when `text()` is installed (the `TEXT` source's loader is set
+ * then): loads the text decals' chunk (once; a failed load is tried again by the next
+ * material's) and the fonts they name, in `scope`. Nothing for other decals. Here, not in the
+ * layer's entry: the check and the build's preload list of the chunk stay out of the first
+ * download.
+ * @internal
+ * @param scope `getAssetOwnerScope()` when the material's load started
+ */
+export const loadMaterialTextDecalsAsync = async (
+  decals: readonly MaterialDecal[],
+  scope: string | null | undefined
+) => {
+  if (!decalState.sourceLoaders.has('TEXT')) return;
+  if (!decals.some((decal) => decal.source.kind === 'TEXT')) return;
+  const module = await (textLoading ??= import('./MaterialTextDecals').then(
+    (loaded) => (textModule = loaded),
+    (error: unknown) => {
+      textLoading = undefined;
+      throw error;
+    }
+  ));
+  await module.loadMaterialTextDecalFontsAsync(decals, scope);
+};
+
 /** An `ATLAS` decal's paint: its cell's albedo and opacity, its normal and roughness, no metal */
 const paintAtlasDecal = (
   decal: MaterialDecal & { source: MaterialAtlasDecalSource },
@@ -281,17 +310,16 @@ const paintAtlasDecal = (
  * (`MaterialTextDecals.ts`): its fill and outline (× `color`) over the colour, worn and cut by its
  * `wear` and `stencil`, its paint's bevel (`paint.thickness`, × `normalStrength`) over the normal,
  * its paint's roughness and metalness, covering the emissive, its `emissive` glow added. A decal whose atlas or cell isn't loaded, whose
- * font or text code isn't, is left out, warned; past `MAX_MATERIAL_DECALS` the rest, warned; a
+ * font or text code isn't (`loadMaterialTextDecalsAsync`), is left out, warned; past `MAX_MATERIAL_DECALS` the rest, warned; a
  * terrain material's all (a decal set is its route).
  * @internal
- * @param text the text decals' chunk, once loaded (a text decal is left out without it)
  */
 export const applyMaterialDecals = (
   material: THREE.NodeMaterial,
   decals: readonly MaterialDecal[],
-  ctx: MaterialLayerContext,
-  text?: MaterialTextDecalsModule
+  ctx: MaterialLayerContext
 ) => {
+  const text = textModule;
   if (!decals.length) return;
   const where = `Material "${ctx.materialId}"`;
   if (material.userData.terrainDefine) {

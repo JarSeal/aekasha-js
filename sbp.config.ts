@@ -98,11 +98,17 @@ const profiles: SbpProfile[] = [
     // decals' scene hooks) and Phase 4's material decal layer (the install's layer, 0.3 KiB, its
     // graph and dependencies a lazy chunk; the kernel's layer `loadAsync` and the scene loader's
     // layer loads, 0.2 KiB) took the initial to 425.3 and `assets/index.js` to 420.6 KiB:
-    // 425 → 427 and 420 → 422 KiB (at least 1 KiB over each)
+    // 425 → 427 and 420 → 422 KiB (at least 1 KiB over each). p397 Phases 1-4: the text decals
+    // (their code lazy: the `TEXT` kind's loader, the material layer's owner scope) and the
+    // `textShowcase` scene's decals (`app` 29.5 KiB), and Phase 4's lazy chunks shared by the
+    // projected and the material text decals (`TextDecalResolve.js` and the text code's chunks
+    // split out, each named in the first download's preload table, `__vite__mapDeps`) took the
+    // initial to 426.9 and `assets/index.js` to 422.2 KiB: 427 → 428 and 422 → 424 KiB (at least
+    // 1 KiB over each)
     budgets: {
-      initial: 427 * KIB,
+      initial: 428 * KIB,
       chunks: {
-        'assets/index.js': 422 * KIB,
+        'assets/index.js': 424 * KIB,
         // p613 D5: the draggable windows' styles left with the windows. p801: the UI kit's design
         // tokens (`ui/styles/tokens.css`, in every build) took it from 0.9 to 2.3 KiB. p808
         // Phase 8: 4 → 6 KiB (`suggestBudget` of 4.2 KiB): the game HUD example's minimap is the

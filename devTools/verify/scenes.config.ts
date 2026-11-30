@@ -555,7 +555,13 @@ export const SCENE_VERIFY_CONFIG: Record<string, SceneVerifyConfig> = {
         id: 'materialDecals',
         params: { textShowcaseStation: 'materialDecals' },
         reason:
-          "Material decals (p396 Phase 4): a crate's on every face, a panel's from two atlases over its glow, a basic sign's",
+          "Material decals (p396 Phase 4): a crate's on every face, a panel's from two atlases over its glow, a basic sign's (p397 Phase 4: a text over them)",
+      },
+      {
+        id: 'materialTextDecals',
+        params: { textShowcaseStation: 'materialTextDecals' },
+        reason:
+          "Material text decals (p397 Phase 4): a crate material's worn stamp and raised, stencilled THIS SIDE UP on every face of three crates, their glyphs through each decal's grid",
       },
       {
         id: 'textDecalEffects',

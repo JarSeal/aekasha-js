@@ -74,7 +74,10 @@ import {
  *   (p397 Phase 1), the JSON's too: FRAGILE stencilled on the crate's front and a number plate on
  *   the wall, a quad per glyph on each flat face; the close view `textDecals` looks at them. On
  *   curved surfaces (Phase 2, the glyph grid): UN 1203 round the barrel (the JSON's) and KM 116
- *   on a generated rock (the code's); the close view `curvedTextDecals` looks at them.
+ *   on a generated rock (the code's); the close view `curvedTextDecals` looks at them. Material
+ *   text decals (Phase 4, a `TEXT` source in a material's `decals`): the JSON's serial crates
+ *   behind and left of the material decals, a worn stamp and a raised, stencilled THIS SIDE UP
+ *   on every face, and STAFF ONLY on the basic sign; the close view `materialTextDecals`.
  *
  * What moves moves by the step index (an `APP_PHYSICS_STEP` system), the pulses and fades too (the texts'
  * effect clock is the step's while the scene runs), so the scene runner's frozen snapshot is the

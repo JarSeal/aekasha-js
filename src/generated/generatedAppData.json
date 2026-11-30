@@ -33654,7 +33654,7 @@
     },
     "textShowcase": {
       "name": "Text showcase (p392)",
-      "description": "The text feature's verification scene (p390's epic, built up by each plan; p392 Phase 2 starts it): signposted stations along a ground plane, each sign itself a text. Sizing: WORLD texts in metres beside SCREEN texts in CSS pixels at 0, 8, 20 and 40 m (the first shrink with distance, the second keep their size). Orientation: PLANE on a wall, on the ground and turned 40°, BILLBOARD facing the camera, BILLBOARD_Y turning about the world's up. Wrapping and alignment: a paragraph wrapped at 3.2 m, LEFT, CENTER and RIGHT, a hyphen break and a blank line, and a marker at each anchor point. Attached: a cart sliding on the physics step clock with a nameplate attached to its entity (bound, so it goes with it), and a counter in digitsDisplay as a text entity circling it, rewritten every step. Sharpness: a 3 m Æ, 4 and 6 px SCREEN texts, a long line lying on the ground for grazing angles, and a text swinging ±60° on the step clock (a plane text's back draws nothing). Scene JSON: texts written in this file's texts (made by the scene load after its meshes), one a child of a JSON crate (entityOpts.parent), with a JSON colour and a SCREEN size. Effects: an outline, a softness, a pulse (on the physics step clock) and a gradient each alone and all four together. Glow and shadow: glows on a dark wall, shadows and a dark halo on a light one, a SCREEN text with each, seen near and from 25 m. Fades: texts made with fadeIn and removed with dispose({ fade }) on 4 s cycles, and a fade-in cut by a fade-out. Labels: createLabel on a static crate (fading out from 15 to 30 m), a moving platform and a physics box dropped every 4 s, each on a plate with a leader line down to it, and two labels behind a wall, the depth-tested one cut by the wall's top, the other drawn over it. Screen text: screen text pools, a target dummy hit every 0.5 s on the step clock (damage numbers popping and rising from where it was hit, crits, heals, misses) and a chest paying out gold in a WORLD-sized pool. Decals (p396): placed decals in this file's decals (placed by the scene load after its meshes, each in its target's space) on a crate (upright on its front and side, a stain drawn from a list on its top), a barrel (a leak wrapped round it) and a concrete wall (a leak, formwork marks, a crack and a tinted stain), the cracks darkened by their colour (a decal's albedo replaces its surface's), the crate's top CUTOUT and the rest BLEND, and a crack placed by code on a box turned on the step clock, its patch rebuilt as it turns. Text decals (p397), in this file's decals too: FRAGILE stencilled on the crate's front (plexSansDisplay, CUTOUT, an outline) and a number plate on the wall (plexMono, BLEND), each a quad per glyph on its flat face, and UN 1203 round the barrel (CUTOUT, its leak over it), the barrel's own patch with the glyphs found through its glyph grid, their fonts the gather's; KM 116 painted by code on a generated rock (the grid on a lumpy surface). Their effects (p397 Phase 3), on a dark panel right of the material decals: DANGER plain, worn (a seeded noise eating it from the edges), thick (a raised bevel lit by its own normal), stencilled (gaps across it) and glowing (emissive), each in its scene pool for its effects; the views text decal effects and the same at night (the sky set to 22:00). Material decals (p396 Phase 4), right of it: a material's decals placed in its meshes' UV space, on a stamped crate (every face: each has the whole UV square), a panel (a scorch from the ground atlas turned over its glow, a tinted leak, a glowing stain) and a basic sign made by code (unlit: its decals write the colour alone). The fonts are the toolkit's plexSans, plexMono, digitsDisplay and plexSansDisplay (twice the others' distance range, for the glows). The DAY_NIGHT sky stands still at 11:00. Debug env: the scene's Text showcase tab flies the camera to each station and eight other views (the Æ magnified, the ground line at a grazing angle, the Glow and shadow station from afar, the text decals, the curved text decals, the material decals, the text decal effects by day and at night) and tours the stations.",
+      "description": "The text feature's verification scene (p390's epic, built up by each plan; p392 Phase 2 starts it): signposted stations along a ground plane, each sign itself a text. Sizing: WORLD texts in metres beside SCREEN texts in CSS pixels at 0, 8, 20 and 40 m (the first shrink with distance, the second keep their size). Orientation: PLANE on a wall, on the ground and turned 40°, BILLBOARD facing the camera, BILLBOARD_Y turning about the world's up. Wrapping and alignment: a paragraph wrapped at 3.2 m, LEFT, CENTER and RIGHT, a hyphen break and a blank line, and a marker at each anchor point. Attached: a cart sliding on the physics step clock with a nameplate attached to its entity (bound, so it goes with it), and a counter in digitsDisplay as a text entity circling it, rewritten every step. Sharpness: a 3 m Æ, 4 and 6 px SCREEN texts, a long line lying on the ground for grazing angles, and a text swinging ±60° on the step clock (a plane text's back draws nothing). Scene JSON: texts written in this file's texts (made by the scene load after its meshes), one a child of a JSON crate (entityOpts.parent), with a JSON colour and a SCREEN size. Effects: an outline, a softness, a pulse (on the physics step clock) and a gradient each alone and all four together. Glow and shadow: glows on a dark wall, shadows and a dark halo on a light one, a SCREEN text with each, seen near and from 25 m. Fades: texts made with fadeIn and removed with dispose({ fade }) on 4 s cycles, and a fade-in cut by a fade-out. Labels: createLabel on a static crate (fading out from 15 to 30 m), a moving platform and a physics box dropped every 4 s, each on a plate with a leader line down to it, and two labels behind a wall, the depth-tested one cut by the wall's top, the other drawn over it. Screen text: screen text pools, a target dummy hit every 0.5 s on the step clock (damage numbers popping and rising from where it was hit, crits, heals, misses) and a chest paying out gold in a WORLD-sized pool. Decals (p396): placed decals in this file's decals (placed by the scene load after its meshes, each in its target's space) on a crate (upright on its front and side, a stain drawn from a list on its top), a barrel (a leak wrapped round it) and a concrete wall (a leak, formwork marks, a crack and a tinted stain), the cracks darkened by their colour (a decal's albedo replaces its surface's), the crate's top CUTOUT and the rest BLEND, and a crack placed by code on a box turned on the step clock, its patch rebuilt as it turns. Text decals (p397), in this file's decals too: FRAGILE stencilled on the crate's front (plexSansDisplay, CUTOUT, an outline) and a number plate on the wall (plexMono, BLEND), each a quad per glyph on its flat face, and UN 1203 round the barrel (CUTOUT, its leak over it), the barrel's own patch with the glyphs found through its glyph grid, their fonts the gather's; KM 116 painted by code on a generated rock (the grid on a lumpy surface). Their effects (p397 Phase 3), on a dark panel right of the material decals: DANGER plain, worn (a seeded noise eating it from the edges), thick (a raised bevel lit by its own normal), stencilled (gaps across it) and glowing (emissive), each in its scene pool for its effects; the views text decal effects and the same at night (the sky set to 22:00). Material decals (p396 Phase 4), right of it: a material's decals placed in its meshes' UV space, on a stamped crate (every face: each has the whole UV square), a panel (a scorch from the ground atlas turned over its glow, a tinted leak, a glowing stain) and a basic sign made by code (unlit: its decals write the colour alone; a text over them). Material text decals (p397 Phase 4), behind and left of them: a crate material stamped with a worn LOT 4471-B (plexMono) and a raised, stencilled THIS SIDE UP (plexSansDisplay) on every face of every crate drawn with it, three crates stacked; the fonts' glyphs found through each decal's grid in its UV rect. The fonts are the toolkit's plexSans, plexMono, digitsDisplay and plexSansDisplay (twice the others' distance range, for the glows). The DAY_NIGHT sky stands still at 11:00. Debug env: the scene's Text showcase tab flies the camera to each station and nine other views (the Æ magnified, the ground line at a grazing angle, the Glow and shadow station from afar, the text decals, the curved text decals, the material decals, the material text decals, the text decal effects by day and at night) and tours the stations.",
       "cameras": [
         {
           "camProps": {
@@ -33864,6 +33864,67 @@
             "metalness": 0.3
           },
           "type": "STANDARD"
+        },
+        {
+          "id": "textShowcaseDecalSerial",
+          "params": {
+            "color": "#7d5c3a",
+            "roughness": 0.85,
+            "metalness": 0
+          },
+          "type": "STANDARD",
+          "decals": [
+            {
+              "source": {
+                "kind": "TEXT",
+                "text": "LOT 4471-B",
+                "font": "plexMono",
+                "color": "#2a2420",
+                "wear": {
+                  "amount": 0.45,
+                  "scale": 8,
+                  "seed": 5
+                }
+              },
+              "uv": {
+                "center": [
+                  0.5,
+                  0.66
+                ],
+                "size": [
+                  0.8,
+                  0.18
+                ]
+              }
+            },
+            {
+              "source": {
+                "kind": "TEXT",
+                "text": "THIS SIDE UP",
+                "font": "plexSansDisplay",
+                "color": "#b8231c",
+                "paint": {
+                  "thickness": 0.6,
+                  "roughness": 0.45
+                },
+                "stencil": {
+                  "width": 0.07,
+                  "spacing": 0.55,
+                  "offset": 0.3
+                }
+              },
+              "uv": {
+                "center": [
+                  0.5,
+                  0.3
+                ],
+                "size": [
+                  0.84,
+                  0.17
+                ]
+              }
+            }
+          ]
         },
         {
           "id": "decalsStructure_cutout",
@@ -34077,6 +34138,94 @@
           "entityOpts": {
             "debugData": {
               "name": "Text showcase: text decal effects panel"
+            }
+          }
+        },
+        {
+          "props": {
+            "geo": {
+              "type": "BOX",
+              "params": {
+                "width": 0.6,
+                "height": 0.6,
+                "depth": 0.6
+              }
+            },
+            "mat": "textShowcaseDecalSerial",
+            "castShadow": true,
+            "receiveShadow": true,
+            "position": {
+              "x": 119.65,
+              "y": 0.3,
+              "z": -1.3
+            },
+            "appId": "textShowcaseDecalSerialCrate1"
+          },
+          "entityOpts": {
+            "debugData": {
+              "name": "Text showcase: serial crate 1"
+            }
+          }
+        },
+        {
+          "props": {
+            "geo": {
+              "type": "BOX",
+              "params": {
+                "width": 0.6,
+                "height": 0.6,
+                "depth": 0.6
+              }
+            },
+            "mat": "textShowcaseDecalSerial",
+            "castShadow": true,
+            "receiveShadow": true,
+            "position": {
+              "x": 120.35,
+              "y": 0.3,
+              "z": -1.3
+            },
+            "rotation": {
+              "x": 0,
+              "y": 0.12,
+              "z": 0
+            },
+            "appId": "textShowcaseDecalSerialCrate2"
+          },
+          "entityOpts": {
+            "debugData": {
+              "name": "Text showcase: serial crate 2"
+            }
+          }
+        },
+        {
+          "props": {
+            "geo": {
+              "type": "BOX",
+              "params": {
+                "width": 0.6,
+                "height": 0.6,
+                "depth": 0.6
+              }
+            },
+            "mat": "textShowcaseDecalSerial",
+            "castShadow": true,
+            "receiveShadow": true,
+            "position": {
+              "x": 120,
+              "y": 0.9,
+              "z": -1.3
+            },
+            "rotation": {
+              "x": 0,
+              "y": -0.18,
+              "z": 0
+            },
+            "appId": "textShowcaseDecalSerialCrate3"
+          },
+          "entityOpts": {
+            "debugData": {
+              "name": "Text showcase: serial crate 3"
             }
           }
         }

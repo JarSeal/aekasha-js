@@ -250,7 +250,15 @@ export const createMaterialTextDecals = (
       const distance = float(0).toVar(`decal${index}Distance`);
       const trueDistance = float(0).toVar(`decal${index}TrueDistance`);
       If(inside.greaterThan(0), () => {
-        buildTextDecalGridDistances(atlas, store, local, texel(2), distance, trueDistance);
+        buildTextDecalGridDistances(
+          atlas,
+          store,
+          local,
+          texel(2),
+          distance,
+          trueDistance,
+          `decal${index}Cell`
+        );
       });
       return vec2(distance, trueDistance);
     })() as unknown as N<'vec2'>;

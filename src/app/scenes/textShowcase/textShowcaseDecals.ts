@@ -10,7 +10,9 @@
 // it, material decals (Phase 4: a material's `decals`, in its meshes' UV space): the scene JSON's
 // stamped crate (on every face: each has the whole UV square) and panel (two atlases, a turned
 // scorch over its glow, a tinted leak, a glowing stain), and a basic sign made here, its material
-// through `ensureMaterialDependencies` (unlit: its decals write the colour alone).
+// through `ensureMaterialDependencies` (unlit: its decals write the colour alone; p397 Phase 4 a
+// text over them, its font loaded with its decals' code). Behind and left of them the JSON's
+// serial crates (p397 Phase 4): a material's text decals, a worn stamp and a raised stencil.
 import * as THREE from 'three/webgpu';
 import {
   createMaterial,
@@ -28,7 +30,8 @@ import { createTextShowcaseBox } from './textShowcaseStations';
 const TURNER = { x: 2.7, z: 0.6, size: 0.8, swing: (50 * Math.PI) / 180, periodSteps: 360 };
 
 // #region material-decals (shown in the Hub: features/decals, "Material decals")
-/** The basic sign's material: a crack and a turned stain over a pale colour, unlit */
+/** The basic sign's material: a crack and a turned stain over a pale colour, and a text over
+ * them (a font's, laid out in its UV rect), unlit */
 const SIGN_MATERIAL: MatProps = {
   id: 'textShowcaseDecalSign',
   type: 'BASIC',
@@ -42,6 +45,10 @@ const SIGN_MATERIAL: MatProps = {
     {
       source: { kind: 'ATLAS', atlas: 'decalsStructure', cell: 'stain01' },
       uv: { center: [0.25, 0.3], size: [0.3, 0.4], rotation: -0.4 },
+    },
+    {
+      source: { kind: 'TEXT', text: 'STAFF ONLY', font: 'plexSansDisplay', color: '#1d3b52' },
+      uv: { center: [0.5, 0.8], size: [0.84, 0.22] },
     },
   ],
 };

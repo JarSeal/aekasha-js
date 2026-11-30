@@ -212,6 +212,7 @@ const CELL_SLOTS = ['x', 'y', 'z', 'w'] as const;
  * @internal
  * @param uv the pixel in the decal's box, 0..1
  * @param gridTexel the row's glyph start, cell start, columns and rows
+ * @param cellName the cell's var (one per lookup in a shader: a material's decals each name theirs)
  */
 export const buildTextDecalGridDistances = (
   atlas: MtsdfAtlas,
@@ -219,7 +220,8 @@ export const buildTextDecalGridDistances = (
   uv: Node<'vec2'>,
   gridTexel: Node<'vec4'>,
   distance: FloatNode,
-  trueDistance: FloatNode
+  trueDistance: FloatNode,
+  cellName = 'textDecalCell'
 ) => {
   distance.assign(0);
   trueDistance.assign(0);
@@ -227,7 +229,7 @@ export const buildTextDecalGridDistances = (
   const size = vec2(gridTexel.z, gridTexel.w);
   const cell = min(max(floor(uv.mul(size)), vec2(0)), size.sub(1));
   const cellIndex = gridTexel.y.add(cell.y.mul(size.x)).add(cell.x);
-  const list = grid.readTexel(int(cellIndex) as unknown as Node<'int'>).toVar('textDecalCell');
+  const list = grid.readTexel(int(cellIndex) as unknown as Node<'int'>).toVar(cellName);
   const sampleGlyph = (slot: number) => {
     const glyph = list[CELL_SLOTS[slot]] as unknown as FloatNode;
     If(glyph.greaterThanEqual(0), () => {
