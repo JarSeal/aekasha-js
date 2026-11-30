@@ -19,7 +19,6 @@ import {
   float,
   int,
   positionGeometry,
-  screenDPR,
   varying,
   vec2,
   vec3,
@@ -27,6 +26,7 @@ import {
   viewport,
 } from 'three/tsl';
 import type { Node } from 'three/webgpu';
+import { getViewPixelRatioNode } from '../../kernel/render/ViewPixelRatio';
 import {
   getMtsdfScreenPxRange,
   sampleMtsdf,
@@ -103,7 +103,7 @@ const buildAxes = (
 const worldUnitsPerCssPixel = (origin: Vec3Node): FloatNode => {
   const clipW = cameraProjectionMatrix.mul(cameraViewMatrix.mul(vec4(origin, 1))).w;
   const projectionY = cameraProjectionMatrix.mul(vec4(0, 1, 0, 0)).y;
-  const heightCss = viewport.w.div(screenDPR);
+  const heightCss = viewport.w.div(getViewPixelRatioNode());
   return clipW.mul(2).div(projectionY.mul(heightCss)) as unknown as FloatNode;
 };
 

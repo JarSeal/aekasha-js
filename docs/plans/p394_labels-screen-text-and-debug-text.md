@@ -731,7 +731,7 @@ As built (step 1, 2026-11-30):
   `_dbg__DebugTextView.ts`, the three overlays and their notes). **`ui/CLAUDE.md`'s** world
   anchors bullet names the MSDF labels and the Hub's "HTML or MSDF labels" table (step 2's
   heading).
-- **The issue:** `docs/issues/i175_screen-text-twice-as-large-in-scene-runner-webgpu.md` (the
+- **The issue:** `docs/issues/_DONE_i175_screen-text-twice-as-large-in-scene-runner-webgpu.md` (the
   dev tooling band; what's known, and where to look: `worldUnitsPerCssPixel`'s `viewport.w ÷
   screenDPR` during `takeSnapshotAsync`, which sets the pixel ratio to 1; it moves to the app-facing
   band if the snapshot path is the cause).
@@ -834,6 +834,56 @@ As built (step 4, 2026-11-30; macOS, Chrome, Apple GPU):
 
 On the `p390-text` branch's bump. `CHANGELOG.md`; mark the plan done. If p395 isn't built on the
 branch, this is the time for the `p390-text` PR into `main` (the epic's Branches and PRs).
+
+Steps (2026-11-30):
+
+1. i175: confirm the cause in a harness and fix it; the issue closed.
+2. The baselines: `yarn verify:scenes --only textShowcase --update` on WebGPU and with `--webgl`
+   (every variant looked at first); `yarn verify:baselines --update`, its changes checked by kind;
+   p391's D5 end-to-end check (a temporary character in a shipped scene's `texts`: `yarn build`
+   fails, passes after `yarn assets`; reverted).
+3. Versions and the changelog: engine and project 6.31.0 → 6.32.0, toolkit 3.8.2 → 3.9.0, app
+   1.38.1 → 1.39.0 (no codename changes); the branch's entry dated, `p394 Phases 1-5` in its
+   heading, its part headings numbered, p394's paragraph and items; `yarn checkVersions --against
+   main`.
+4. Mark the plan done: `_DONE_`, the references (p390's `Blocks`, p399's `Blocked by`, the done
+   plans' mentions), the epic's Branches and PRs, the root `CLAUDE.md`'s `text()` sentence.
+5. The final checks (`yarn test`, `yarn build`, `yarn hub:build`, `yarn verify:baselines`,
+   `yarn checkVersions --against main`) and the PR's contents; no PR opened, nothing committed.
+
+Decisions (2026-11-30, before step 1; approved):
+
+- **i175 is fixed in this phase**, before the baselines, in the branch's engine minor (not
+  recorded with the doubled size, not WebGL2 only).
+- **A `SCREEN` size in a snapshot keeps its share of the frame**, as the canvas shows it (not N
+  pixels of the snapshot).
+- **The epic's Status line stays** (`docs/plans/CLAUDE.md` has no rule for an epic's); its
+  Branches and PRs records p394 done.
+
+As built (step 1, 2026-11-30; macOS, Chrome, Apple GPU):
+
+- **The cause** (a scratchpad harness: the bridge's snapshots of the Labels station at 512 × 288
+  and 1024 × 576 beside a page shot, the renderer's state logged on each render): the snapshot
+  path, so an app's `takeSnapshotAsync` had it too. Inside a render target three's `viewport` is
+  the target's size while `screenDPR` stays the renderer's pixel ratio. WebGPU (ratio 1) drew a 512
+  × 288 snapshot's `SCREEN` texts against 288 px, twice their share of the frame; the runner's
+  WebGL2 page (SwiftShader) runs at a ratio of **0.5**, so its 512 × 288 shots were right by
+  coincidence and its 1024 × 576 one drew them at half size. `FAT` lines (the leaders) size their
+  width the same way.
+- **The fix:** `kernel/render/ViewPixelRatio.ts` (`@internal`): `getViewPixelRatioNode()`, a
+  shared `renderGroup` uniform made on first use, the renderer's pixel ratio or, while a snapshot
+  renders, the snapshot's (`setSnapshotPixelRatio(height ÷ the canvas's CSS height)`, set and
+  cleared by `takeSnapshotAsync` around the render on both paths). `TextMaterial.ts`'
+  `worldUnitsPerCssPixel` and `LineBackendFat.ts` divide `viewport` by it in place of
+  `screenDPR`. Other renders into a target (bakes) keep the renderer's ratio.
+- **Seen** (the harness again): both snapshot sizes match the page on WebGPU and WebGL2. The PostFX
+  path isn't exercised there (`textShowcase` has no PostFX); it sets the same ratio.
+- **The issue:** `docs/issues/_DONE_i175_screen-text-twice-as-large-in-scene-runner-webgpu.md`
+  (Status fixed, its cause and fix). **The notes:** `kernel/render/CLAUDE.md`'s Snapshots (a
+  CSS-pixel sizes bullet), `features/text/CLAUDE.md`'s `TextNodeMaterial`, `features/lines/CLAUDE.md`'s
+  backends; `Snapshot.ts`' header.
+- **Tests:** `ViewPixelRatio.test.ts` (new, 3). `yarn test`: 5,339 pass; `tsc` (both), lint and the
+  docs ratchet clean.
 
 ## Verification
 

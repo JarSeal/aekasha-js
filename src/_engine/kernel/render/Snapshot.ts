@@ -19,6 +19,10 @@
  * It starts a new node frame first, so nodes three updates once per frame (a PostFX pass, a
  * shadow map) render again for the snapshot's size and camera.
  *
+ * Sizes in CSS pixels (`SCREEN` texts, `FAT` lines) keep the share of the frame the canvas gives
+ * them: during the render the view's pixel ratio (`ViewPixelRatio.ts`) is the snapshot's height
+ * over the canvas's CSS height, whatever the size and the renderer's pixel ratio.
+ *
  * Everything the render changes (the renderer's target, size, clear and tone mapping state, the
  * camera's aspect, hidden helpers, a hidden background) is restored before the readback starts,
  * so the next frame renders as before.
@@ -33,6 +37,7 @@ import { getRenderer } from './Renderer';
 import { getRootScene } from '../scene/Scene';
 import { isDebugHelperObject } from './Object3DHelpers';
 import { getActiveView, isRuntimeViewActive } from './Views';
+import { setSnapshotPixelRatio } from './ViewPixelRatio';
 
 /** {@link takeSnapshotAsync}'s options: the image's size, and what it renders and how. */
 export type SnapshotOpts = {
@@ -291,6 +296,9 @@ export const takeSnapshotAsync = async (opts: SnapshotOpts): Promise<Snapshot> =
     let restoreCamera: (() => void) | null = null;
     try {
       for (const obj of hidden) obj.visible = false;
+      // CSS-pixel sizes (SCREEN texts, FAT lines) keep their share of the frame the canvas gives
+      // them: the snapshot's pixels per the canvas's CSS pixel, on either path
+      setSnapshotPixelRatio(prevSize.y > 0 ? height / prevSize.y : null);
       if (transparent) {
         scene.background = null;
         scene.backgroundNode = null;
@@ -312,6 +320,7 @@ export const takeSnapshotAsync = async (opts: SnapshotOpts): Promise<Snapshot> =
       output.dispose();
       throw err;
     } finally {
+      setSnapshotPixelRatio(null);
       renderer.setRenderTarget(prevTarget, prevCubeFace, prevMipmapLevel);
       renderer.setClearColor(prevClearColor, prevClearAlpha);
       restoreCamera?.();

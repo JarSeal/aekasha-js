@@ -15,7 +15,6 @@ import {
   positionGeometry,
   positionLocal,
   positionPrevious,
-  screenDPR,
   smoothstep,
   uniform,
   varyingProperty,
@@ -23,6 +22,7 @@ import {
   vec4,
   viewport,
 } from 'three/tsl';
+import { getViewPixelRatioNode } from '../../kernel/render/ViewPixelRatio';
 import type { LineBackend, LineColorNode, LineOpacityNode } from './LineBackend';
 import { FLOATS_PER_SEGMENT } from './LineWriter';
 
@@ -114,14 +114,14 @@ const buildSegmentQuadClipPosition = (dashed: boolean) =>
     });
 
     // Pixels → NDC (viewport is in physical pixels, width is in CSS pixels)
-    offset.assign(offset.mul(lineWidth).div(viewport.w.div(screenDPR)));
+    offset.assign(offset.mul(lineWidth).div(viewport.w.div(getViewPixelRatioNode())));
 
     const clip = positionGeometry.y.lessThan(0.5).select(clipStart, clipEnd).toVar();
     clip.assign(clip.add(vec4(offset.mul(clip.w), 0, 0)));
 
     if (dashed) {
       // Caps clamp to the ends, so they carry the pattern's first and last value
-      const halfViewportCss = viewport.zw.div(screenDPR.mul(2));
+      const halfViewportCss = viewport.zw.div(getViewPixelRatioNode().mul(2));
       const lengthPx = ndcEnd.xy.sub(ndcStart.xy).mul(halfViewportCss).length();
       const w = clip.w;
       dashDistanceW.assign(positionGeometry.y.clamp(0, 1).mul(lengthPx).mul(w));
