@@ -1,7 +1,15 @@
+import { IS_DEBUG_ENV } from '../../kernel/config/Config';
+import { loadDebugModuleAsync } from '../../kernel/config/DebugModules';
 import type { EngineFeature } from '../../kernel/init/Features';
 import { decalSceneHooks } from './DecalSceneLoad';
 import { decalState } from './DecalState';
 import { materialDecalLayer } from './MaterialDecalLayerEntry';
+
+/** Loads the decals' debug tools (the material editor's Decals tab): the install's `onDebug` */
+const registerDecalsDebugAsync = async () => {
+  const ref = await loadDebugModuleAsync(() => import('./debug/_dbg__Decals'));
+  ref?.current?._registerDecalsDebug();
+};
 
 /** Loads the text decals' code, which registers the `TEXT` kind */
 const loadTextDecalsAsync = async () => {
@@ -44,5 +52,7 @@ export const decals = (): EngineFeature => ({
     ctx.registerMaterialLayer(materialDecalLayer);
     // Text decals: their kind and code loaded with the first
     if (ctx.isInstalled('text')) decalState.sourceLoaders.set('TEXT', loadTextDecalsAsync);
+    // Gated like every debug hook: a production build drops the call and the loader it names
+    if (IS_DEBUG_ENV) ctx.onDebug(registerDecalsDebugAsync);
   },
 });

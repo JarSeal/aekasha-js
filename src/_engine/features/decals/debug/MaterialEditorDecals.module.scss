@@ -1,0 +1,8 @@
+// The material editor's Decals tab (p398 D1): its note over the list. Unlayered, on the tokens,
+// like the editor's own (p806 D9).
+.note {
+  margin: 0;
+  padding: var(--aek-space-2) var(--aek-space-3);
+  color: var(--aek-text-muted);
+  font-size: var(--aek-font-size-sm);
+}
