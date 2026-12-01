@@ -130,9 +130,10 @@ describe('recordBaseline', () => {
       ...extra,
     }) as RunResult;
 
-  it('merges the passed and new runs, copies their snapshots and marks them recorded', () => {
+  it('merges the passed and new runs, copies their snapshots and page shots and marks them recorded', () => {
     const paths = getResultPaths('webgl', TMP);
     file(path.relative(TMP, path.join(paths.lastRunDir, 'a.workerSab.png')), 'png');
+    file(path.relative(TMP, path.join(paths.lastRunDir, 'a.workerSab.page.png')), 'page');
     const baseline = baselineOf({ 'old|workerSab': entry('o'), 'b|workerSab': entry('kept') });
     const results = [
       result('a', 'PASS', {
@@ -140,6 +141,7 @@ describe('recordBaseline', () => {
         steps: 600,
         probeConfig: 'P',
         snapshotFile: 'a.workerSab.png',
+        pageShotFile: 'a.workerSab.page.png',
       }),
       result('b', 'FAIL', { hash: 'bad' }),
       result('c', 'NEW', { pathHash: 'p', pathSteps: 600 }),
@@ -157,6 +159,7 @@ describe('recordBaseline', () => {
         steps: 600,
         probeConfig: 'P',
         snapshot: 'a.workerSab.png',
+        pageShot: 'a.workerSab.page.png',
       },
       'c|workerSab': {
         recordedAt: '2026-10-22T00:00:00Z',
@@ -166,6 +169,9 @@ describe('recordBaseline', () => {
       },
     });
     expect(fs.readFileSync(path.join(paths.baselineDir, 'a.workerSab.png'), 'utf8')).toBe('png');
+    expect(fs.readFileSync(path.join(paths.baselineDir, 'a.workerSab.page.png'), 'utf8')).toBe(
+      'page'
+    );
     expect(results.map((r) => r.status)).toEqual(['UPDATED', 'FAIL', 'UPDATED']);
   });
 });

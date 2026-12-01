@@ -50,6 +50,38 @@ Distance field fonts are for **text in the 3D world and in the canvas**: names o
 - **Encode:** about a second for Latin-1, four for a 500-glyph atlas (on an Apple silicon Mac). Only `yarn assets`, the dev server on save and `yarn importFont` encode; everyone else uses the committed outputs.
 - **Drawing:** a glyph is an instanced quad, and its vertex work is most of a text's GPU cost. Texts of one font, orientation, sizing, blend, depth test and render order share a draw: a world text in metres one per 32 m cell of the ground (x and z) it stands in, culled with its cell; texts attached to an entity or an Object3D, and `SCREEN` texts, one draw for all of them, never culled. See [the drawing cost table](#the-drawing-cost-table).
 
+### At a glance
+
+Every measurement of the text showcase's measurement station (`/?isDebug=true&startScene=textShowcase&textMeasure=<case>`) in one run of `npx tsx devTools/bench/textMeasure.ts --suites world,behind,setText,followers,effects,labels,decals,decalBake --label-counts 1k,2k` (Windows Chrome 157, AMD RDNA 3, 1600 × 900 at a device scale of 1, the median of 3 pages a case, the debug env on the dev server). Each figure is against its case's reference (no text, no label, the wall alone, the plain material), except the text sync, which is the frame's own; within about ±0.05 ms is noise. The tables after this one break each row down, on an Apple GPU where they say so.
+
+| Case                                                      | Figure      |   WebGPU |   WebGL2 | Detail                                                       |
+| --------------------------------------------------------- | ----------- | -------: | -------: | ------------------------------------------------------------ |
+| 1,000 world texts in view (12 glyphs each)                | GPU frame   | +0.02 ms | −0.02 ms | [Drawing](#the-drawing-cost-table)                           |
+|                                                           | Main thread | +0.27 ms | +0.02 ms |                                                              |
+| 10,000 world texts in view                                | GPU frame   | +0.07 ms | +0.15 ms |                                                              |
+|                                                           | Main thread | +2.68 ms | +0.33 ms |                                                              |
+| 10,000 world texts behind the camera                      | GPU frame   | +0.01 ms | +0.01 ms |                                                              |
+| `setText` on 100 of 1,000 texts a frame                   | Text sync   |  0.15 ms |  0.15 ms |                                                              |
+| 1,000 texts attached to entities, all moving              | Text sync   |  0.30 ms |  0.28 ms |                                                              |
+| All six effects on 10,000 texts (`plexSansDisplay`)       | GPU frame   | +0.03 ms | +0.09 ms | [Effects](#the-effects-cost-table)                           |
+| 1,000 MSDF labels on moving entities (14 px, plates)      | Main thread | +0.79 ms | +0.64 ms | [Labels against anchors](#labels-against-html-world-anchors) |
+|                                                           | GPU frame   | +0.04 ms | −0.02 ms |                                                              |
+| 1,000 HTML world anchors on the same entities             | Main thread | +2.89 ms | +2.92 ms |                                                              |
+|                                                           | GPU frame   | +0.00 ms | −0.07 ms |                                                              |
+| 2,000 MSDF labels                                         | Main thread | +1.44 ms | +1.21 ms |                                                              |
+| 2,000 HTML world anchors                                  | Main thread | +6.55 ms | +6.68 ms |                                                              |
+| 64 text decals on a flat wall (a quad per glyph)          | GPU frame   | +0.14 ms | +2.63 ms | [Text decals](decals.md#performance)                         |
+| 64 text decals on a rippled wall (the glyph grid)         | GPU frame   | +0.22 ms | +2.63 ms |                                                              |
+| A crate face filling the view: eight live material decals | GPU frame   | +0.22 ms | +0.20 ms | [Baked material decals](decals.md#performance)               |
+| The same eight baked into one `BAKED` decal               | GPU frame   | +0.03 ms | +0.05 ms |                                                              |
+
+Read it as:
+
+- **On this GPU drawing text is cheap:** 10,000 texts filling the view are about 0.2 ms of GPU time or less, all six effects included; the Apple GPU's tables below measured 35 to 65 times more for the same cases (its timer overestimates on a tile-based GPU, [`i120`](../issues/i120_gpu-timer-webgpu-frame-sum.md), and the GPU is smaller).
+- **On WebGPU the CPU pays for the texts in view:** the render submit grows from 0.28 ms to 2.94 at 10,000 texts while the GPU frame stays at 0.22 ms; WebGL2's is 0.60 ms. Not explained yet: [`i135`](../issues/i135_text-webgpu-render-submit-grows-with-texts-in-view.md). Texts behind the camera cost neither.
+- **HTML anchors cost the main thread about 4 times what MSDF labels do** (3.7 at 1,000, 4.5 at 2,000; 1.1 ms of the 1,000 anchors' 2.9 is the browser's style and layout), and MSDF labels cost almost no GPU time here: the choice between them is the Hub Text page's [HTML or MSDF labels](../../hub/pages/features/text/guide.md#html-or-msdf-labels), not their cost, until a thousand or so.
+- **Text decals on WebGL2 cost 12 to 19 times WebGPU's** on the same GPU: [`i145`](../issues/i145_text-decals-webgl2-gpu-cost.md). A baked material's decals cost a seventh (WebGPU) to a quarter (WebGL2) of the live ones.
+
 ### The drawing cost table
 
 Texts of 12 glyphs on a wall filling the view, measured with `npx tsx devTools/bench/textMeasure.ts` (macOS, Chrome, an Apple GPU, 1600 × 900; the GPU frame from the timer queries, so compare within a column, not across). "Behind" is the same texts with the camera turned away: their cells are culled.

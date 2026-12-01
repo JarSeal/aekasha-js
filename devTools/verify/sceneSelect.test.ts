@@ -138,6 +138,29 @@ describe('getSceneTargets', () => {
     expect(getTargetSceneId('space')).toBe('space');
   });
 
+  it("gives a run its variant's page shot, else the scene's", () => {
+    const scene = { reason: 'the scene' };
+    const own = { reason: 'its own', hide: ['.stats'] };
+    expect(getSceneTargets('hud', { pageShot: scene })).toEqual([
+      { id: 'hud', sceneId: 'hud', params: {}, pageShot: scene },
+    ]);
+    const targets = getSceneTargets('show', {
+      variants: [
+        { id: 'a', params: {}, reason: 'a' },
+        { id: 'b', params: {}, reason: 'b', pageShot: own },
+      ],
+    });
+    expect(targets.map((t) => t.pageShot)).toEqual([undefined, own]);
+    const withScene = getSceneTargets('show', {
+      pageShot: scene,
+      variants: [
+        { id: 'a', params: {}, reason: 'a' },
+        { id: 'b', params: {}, reason: 'b', pageShot: own },
+      ],
+    });
+    expect(withScene.map((t) => t.pageShot)).toEqual([scene, own]);
+  });
+
   it("refuses a bad or repeated variant id, and the runner's own parameters", () => {
     const variant = (id: string) => ({ id, params: {}, reason: id });
     expect(() => getSceneTargets('s', { variants: [variant('a@b')] })).toThrow('variant id');

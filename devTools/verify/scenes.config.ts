@@ -226,6 +226,8 @@ export type SceneVerifyConfig = {
     | { tolerance: Partial<SnapshotTolerance>; reason: string };
   /** The `debugger` configuration runs only on the scenes that have these */
   debugger?: SceneDebuggerConfig;
+  /** The page shot too, on every run of the scene (a variant's own takes its place) */
+  pageShot?: PageShotSettings;
   /** URL parameters every page of the scene gets (its variants' too), after the runner's own,
    * which they can't replace (`isDebug`, `isProdTest`, `aekTest`, `startScene`, `physicsProbe`) */
   params?: Record<string, string>;
@@ -244,7 +246,19 @@ export type SceneVariant = {
   params: Record<string, string>;
   /** What it covers */
   reason: string;
+  /** The page shot too, for this run only */
+  pageShot?: PageShotSettings;
 };
+
+/**
+ * A page shot: on the debug configurations' frozen page, after the snapshot, a screenshot of the
+ * whole page at the viewport's size (`<run>.<config>.page.png`), so what's drawn in HTML over the
+ * canvas (the UI kit's world anchors, a HUD) is compared too, with the snapshot's tolerance. CSS
+ * animations and transitions are stopped for it (Playwright's `animations: 'disabled'`: an
+ * infinite one at its start, a finite one at its end), and `hide` (CSS selectors: the debug env's
+ * live figures) is hidden. Chromium only
+ */
+export type PageShotSettings = { reason: string; hide?: string[] };
 
 /** By scene id. A scene that isn't listed runs with the defaults */
 export const SCENE_VERIFY_CONFIG: Record<string, SceneVerifyConfig> = {
@@ -503,8 +517,8 @@ export const SCENE_VERIFY_CONFIG: Record<string, SceneVerifyConfig> = {
   // stream and started on the clock; the Decals station's turning box, p396 Phase 3, its decal's
   // patch rebuilt as it turns) moves by the physics step index and the sky stands still, so each
   // frozen snapshot is the same on every run. The walk's player (p399 Phase 1) stands at the start
-  // sign without input, and the camera stays on the run's view; the HTML / CSS station's world
-  // anchors are HTML, which the snapshot of the canvas doesn't show
+  // sign without input, and the camera stays on the run's view (`start` looks at it); the HTML /
+  // CSS station's world anchors are HTML, which the snapshot of the canvas doesn't show
   textShowcase: {
     variants: [
       { id: 'overview', params: {}, reason: 'Every station from the scene camera' },
@@ -582,6 +596,31 @@ export const SCENE_VERIFY_CONFIG: Record<string, SceneVerifyConfig> = {
         params: { textShowcaseStation: 'textDecalEffectsNight' },
         reason:
           'Text decal effects at night (p397 Phase 3): the sky at 22:00, the emissive DANGER glowing, the thick one lit by the night',
+      },
+      {
+        id: 'start',
+        params: { textShowcaseStation: 'start' },
+        reason:
+          'The walk’s start (p399 Phase 1): its sign, the board listing the stations and the player standing in front of it',
+      },
+      {
+        id: 'htmlLabels',
+        params: { textShowcaseStation: 'htmlLabels' },
+        reason:
+          'The HTML / CSS station (p399 Phase 1): its crate, platform, falling box, wall and cart, and the effects’ posts; the canvas only, without the world anchors',
+        pageShot: {
+          reason:
+            'The world anchors over the canvas (p399 Phase 2): the labels, the nameplate, the one over the wall and the CSS effects (the pulse at its start, the fade shown)',
+          // The debugger's bars, drawer and stats panels (their figures change run to run): every
+          // HUD root child but the anchors' layer
+          hide: ['#hudRoot > :not(.aekWorldAnchorLayer)'],
+        },
+      },
+      {
+        id: 'htmlLabelsGuide',
+        params: { textShowcaseStation: 'htmlLabelsGuide' },
+        reason:
+          'The HTML / CSS station’s board: the Hub guide’s "HTML or MSDF labels" in world text',
       },
     ],
     // The scene's tab (its stations and camera path), the Text tab and the first text's edit

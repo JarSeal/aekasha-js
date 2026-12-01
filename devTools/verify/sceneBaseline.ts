@@ -31,6 +31,8 @@ export type BaselineEntry = {
   probeConfig?: string;
   /** File name in the baseline folder */
   snapshot?: string;
+  /** The page shot's (`PageShotSettings`), in the baseline folder */
+  pageShot?: string;
   /** Every world's systems per stage once the scene ran (p607) */
   systemOrder?: TestBridgeSystemOrder;
   /** The `debugger` configuration's (p806 D14): each tab host's tab ids in menu order, */
@@ -68,6 +70,7 @@ export type RunResult = {
   pathSteps?: number;
   probeConfig?: string;
   snapshotFile?: string;
+  pageShotFile?: string;
   systemOrder?: TestBridgeSystemOrder;
   tabOrder?: TestBridgeTabOrder;
   debuggerShots?: string[];
@@ -99,6 +102,9 @@ export const runKey = (sceneId: string, config: VerifyConfigName) => `${sceneId}
 /** A snapshot's file name in the last run's and the baseline's folders */
 export const snapshotFileName = (sceneId: string, config: VerifyConfigName) =>
   `${sceneId}.${config}.png`;
+/** A page shot's file name in the last run's and the baseline's folders */
+export const pageShotFileName = (sceneId: string, config: VerifyConfigName) =>
+  `${sceneId}.${config}.page.png`;
 
 /** A JSON file's content; null when it's missing or doesn't parse */
 export const readJSON = <T>(file: string): T | null => {
@@ -190,7 +196,8 @@ export const findBackendHashMismatches = (ctx: BaselineContext) => {
 
 /**
  * Records the runs that passed or were new into the baseline (merged: the other entries stay),
- * each snapshot and debugger shot copied from the last run's folder, and marks them `UPDATED`;
+ * each snapshot, page shot and debugger shot copied from the last run's folder, and marks them
+ * `UPDATED`;
  * writes the file atomically.
  * @param now the entries' `recordedAt`
  */
@@ -224,6 +231,13 @@ export const recordBaseline = (opts: {
         path.join(paths.baselineDir, r.snapshotFile)
       );
       entry.snapshot = r.snapshotFile;
+    }
+    if (r.pageShotFile) {
+      fs.copyFileSync(
+        path.join(paths.lastRunDir, r.pageShotFile),
+        path.join(paths.baselineDir, r.pageShotFile)
+      );
+      entry.pageShot = r.pageShotFile;
     }
     baseline.entries[runKey(r.sceneId, r.config)] = entry;
     r.status = 'UPDATED';

@@ -1,4 +1,4 @@
-Status: in progress | Phase 1 implemented
+Status: in progress | Phases 1-2 implemented
 Category: Text, Hub
 Epic: p390_text-rendering-and-text-decals.md
 Related: `hub/CLAUDE.md` (pages, examples, scenes, `aek:covers`), `devTools/verify/CLAUDE.md` (the scene runner's configurations and baselines), `src/_engine/ui/CLAUDE.md`'s Game UI (the HTML world anchors and the `exampleGameHud` wiring)
@@ -126,7 +126,7 @@ As built (2026-12-01, on `p399-text-showcase`; app code only, no engine or toolk
 - Found on the way: `docs/issues/i165_device-capabilities-test-flaky-cache-read.md` (an engine
   test failing one full `yarn test` run in four).
 
-### Phase 2: The scene runner and the measurements
+### Phase 2: The scene runner and the measurements — done
 
 `devTools/verify/scenes.config.ts`: `textShowcase` with a `debugger` configuration and a camera per
 station; baselines recorded on WebGPU and `--webgl`. The measurement station's figures collected
@@ -138,6 +138,47 @@ From Phase 1: the variants gain `start`, `htmlLabels` and `htmlLabelsGuide`
 in Phase 1's runs). Station 7's anchors aren't in the canvas snapshot: a page screenshot of the
 `htmlLabels` view (the anchors over the canvas, the pulse and the fade paused or masked) is the
 check to add, in the runner or as a one-off.
+
+Decisions (2026-12-01, with the user): the HTML check is a runner setting (a page shot), not a
+one-off; the measurements are run again on the PC, so the summary table is one machine's.
+
+As built (2026-12-01; devTools and docs only, no engine, toolkit or scene change):
+
+- **The variants:** `start` (the start sign, its board and the player), `htmlLabels` (the
+  station's canvas) and `htmlLabelsGuide` (the guide's board), 26 runs of `textShowcase`. The
+  plain runs on both backends showed only Phase 1's differences (the hash `061de1e3` everywhere,
+  `textShowcaseWalk` and `worldAnchorSync` in the system order, `drawer.textShowcase`, the five
+  views); the new views' snapshots agree across the configurations, the player's on the worker
+  targets too (no tolerance). Then `--update` and a plain run on each: 130 of 130 pass on WebGPU
+  (Windows Chrome 157, RDNA 3) and on WebGL2 (SwiftShader). The PC's local baselines are this
+  branch's now.
+- **The page shot** (a runner setting, `PageShotSettings`: `pageShot` on a variant or a scene,
+  `devTools/verify/CLAUDE.md`): on the debug configurations' frozen page, after the snapshot,
+  Playwright's screenshot of the whole page at 1024 × 576 (`<run>.<config>.page.png`, its own
+  baseline entry `pageShot`, the snapshot's tolerance), with `animations: 'disabled'` and the
+  setting's `hide` selectors hidden. `textShowcase@htmlLabels` hides `#hudRoot >
+  :not(.aekWorldAnchorLayer)` (the debugger's bars, drawer and stats panels): every anchor shows
+  (the labels, Behind over the wall, the Cart nameplate, the five effects; the fade's anchor
+  shown, since the step system's last index is 119, the pulse at its start). Repeated runs differ
+  by at most 2 of 255 (WebGPU), none on WebGL2, whose canvas draws softer under the sharp HTML in
+  every configuration alike. Tests in `sceneSelect.test.ts` and `sceneBaseline.test.ts`.
+  Pulse, Blur and Fade read faintly in it (light text on the light sky): the station's look,
+  left as Phase 1 made it.
+- **The measurements:** `npx tsx devTools/bench/textMeasure.ts --suites
+  world,behind,setText,followers,effects,labels,decals,decalBake --label-counts 1k,2k` on the PC
+  (Windows Chrome 157, AMD RDNA 3, 1600 × 900, 3 pages a case), 47 cases on both APIs. The
+  handbook's `text-fonts.md` has them as one table, "At a glance", at the head of its Performance
+  tables, each row group linking its detailed table (those stay as measured, mostly on the Apple
+  GPU); `decals.md`'s baked decals have RDNA 3's beside the M2's. On RDNA 3 the GPU costs are 35
+  to 65 times smaller than the Apple GPU's (10,000 texts with all six effects about 0.2 ms); HTML
+  anchors cost the main thread about 4 times MSDF labels (2,000 anchors +6.6 ms); i145's WebGL2
+  text decal cost repeats (+2.63 ms).
+- **Found:** `docs/issues/i135_text-webgpu-render-submit-grows-with-texts-in-view.md`: on
+  WebGPU the render submit grows to 2.94 ms with 10,000 static texts in view while the GPU frame
+  stays at 0.22 ms (WebGL2 0.60 ms); not investigated.
+- For Phase 3: the Hub Text page's cost figures ("What effects cost", "HTML or MSDF labels") are
+  the Apple GPU's; its Performance section takes the "At a glance" table (or links it) and says
+  which machine each figure is from.
 
 ### Phase 3: The Hub
 

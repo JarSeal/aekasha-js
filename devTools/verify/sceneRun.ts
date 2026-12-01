@@ -2,8 +2,8 @@
  * One page load of the scene runner (`yarn verify:scenes`, `scenes.ts`): a scene in a
  * configuration, through the dev-only test bridge (`window.__AEK_TEST__`,
  * `src/_engine/debug/TestBridge.ts`), compared with its baseline (`sceneBaseline.ts`): the errors,
- * the probe and character path hashes, the snapshot and the system order, and in the `debugger`
- * configuration the debugger's (`sceneDebugger.ts`).
+ * the probe and character path hashes, the snapshot (and a page shot) and the system order, and
+ * in the `debugger` configuration the debugger's (`sceneDebugger.ts`).
  */
 import fs from 'fs';
 import path from 'path';
@@ -25,6 +25,7 @@ import {
   READY_TIMEOUT_MS,
   SNAPSHOT_SIZE,
   VERIFY_CONFIGS,
+  type PageShotSettings,
   type SceneVerifyConfig,
   type VerifyBrowser,
   type VerifyConfigDef,
@@ -41,6 +42,7 @@ import {
   readJSON,
   RunAbort,
   type RunResult,
+  pageShotFileName,
   runKey,
   snapshotFileName,
 } from './sceneBaseline';
@@ -165,9 +167,14 @@ const compareSystemOrder = (entry: BaselineEntry | undefined, result: RunResult)
   }
 };
 
-/** Writes the snapshot into the last run's folder and, unless recording (`baseline` null),
- * compares it with the baseline's within the scene's tolerance */
+/** The runner's images: the canvas's snapshot, or the page shot (`PageShotSettings`) */
+type ShotKind = 'snapshot' | 'pageShot';
+const SHOT_LABELS: Record<ShotKind, string> = { snapshot: 'snapshot', pageShot: 'page shot' };
+
+/** Writes a snapshot or a page shot into the last run's folder and, unless recording (`baseline`
+ * null), compares it with the baseline's within the scene's tolerance */
 const handleSnapshot = async (
+  kind: ShotKind,
   backend: Backend,
   baseline: BaselineFile | null,
   result: RunResult,
@@ -175,19 +182,25 @@ const handleSnapshot = async (
   cacheDir?: string
 ) => {
   const paths = getResultPaths(backend, cacheDir);
-  const fileName = snapshotFileName(result.sceneId, result.config);
+  const fileName = (kind === 'snapshot' ? snapshotFileName : pageShotFileName)(
+    result.sceneId,
+    result.config
+  );
   fs.mkdirSync(paths.lastRunDir, { recursive: true });
   const currentFile = path.join(paths.lastRunDir, fileName);
   const diffFile = currentFile.replace(/\.png$/, '.diff.png');
   fs.writeFileSync(currentFile, png);
   fs.rmSync(diffFile, { force: true });
-  result.snapshotFile = fileName;
+  if (kind === 'snapshot') result.snapshotFile = fileName;
+  else result.pageShotFile = fileName;
   if (!baseline) return; // Recording: the image only
 
+  const label = SHOT_LABELS[kind];
   const entry = baseline.entries[runKey(result.sceneId, result.config)];
-  const baselineFile = entry?.snapshot ? path.join(paths.baselineDir, entry.snapshot) : null;
+  const recorded = kind === 'snapshot' ? entry?.snapshot : entry?.pageShot;
+  const baselineFile = recorded ? path.join(paths.baselineDir, recorded) : null;
   if (!baselineFile || !fs.existsSync(baselineFile)) {
-    result.notes.push('no baseline snapshot');
+    result.notes.push(`no baseline ${label}`);
     return;
   }
   const sceneSnapshot = getSceneVerifyConfig(result.sceneId)?.snapshot;
@@ -197,14 +210,14 @@ const handleSnapshot = async (
   };
   const diff = await compareSnapshots(png, baselineFile, tolerance, diffFile);
   if ('sizeMismatch' in diff) {
-    result.failures.push(`snapshot size ${diff.sizeMismatch}`);
+    result.failures.push(`${label} size ${diff.sizeMismatch}`);
     return;
   }
   const summary = `mean ${diff.meanDelta.toFixed(3)}, changed ${(diff.changedRatio * 100).toFixed(2)} %, max ${diff.maxDelta}`;
   if (diff.meanDelta > tolerance.maxMeanDelta || diff.changedRatio > tolerance.maxChangedRatio) {
-    result.failures.push(`snapshot differs (${summary}): ${path.relative(ROOT, diffFile)}`);
+    result.failures.push(`${label} differs (${summary}): ${path.relative(ROOT, diffFile)}`);
   } else if (diff.maxDelta > 0) {
-    result.notes.push(`snapshot within tolerance (${summary})`);
+    result.notes.push(`${label} within tolerance (${summary})`);
   }
 };
 
@@ -300,7 +313,7 @@ const loadScene = async (
 };
 
 /** The debug configurations' checks: the probe's hash and configuration, the characters' paths
- * (`MAIN_THREAD` only) and the snapshot */
+ * (`MAIN_THREAD` only), the snapshot and the run's page shot */
 const runProbe = async (
   ctx: LoadContext,
   page: Page,
@@ -308,6 +321,7 @@ const runProbe = async (
   baseline: BaselineFile,
   def: VerifyConfigDef,
   sceneConfig: SceneVerifyConfig,
+  pageShot: PageShotSettings | undefined,
   steps: number,
   result: RunResult
 ) => {
@@ -367,12 +381,35 @@ const runProbe = async (
       'snapshot'
     );
     await handleSnapshot(
+      'snapshot',
       backend,
       ctx.isRecording ? null : baseline,
       result,
       Buffer.from(shot.pngBase64, 'base64'),
       ctx.cacheDir
     );
+    if (pageShot) {
+      // The page as shown: the frozen canvas and the HTML over it
+      const png = await withTimeout(
+        page.screenshot({
+          animations: 'disabled',
+          caret: 'hide',
+          style: pageShot.hide?.length
+            ? `${pageShot.hide.join(', ')} { visibility: hidden !important; }`
+            : undefined,
+        }),
+        EVALUATE_MARGIN_MS,
+        'page shot'
+      );
+      await handleSnapshot(
+        'pageShot',
+        backend,
+        ctx.isRecording ? null : baseline,
+        result,
+        png,
+        ctx.cacheDir
+      );
+    }
   }
 };
 
@@ -435,7 +472,19 @@ const runAttempt = async (
     const baseline = getBaseline(ctx, backend);
 
     if (def.mode === 'PROD_TEST') await page.waitForTimeout(PROD_TEST_SETTLE_MS);
-    else await runProbe(ctx, page, backend, baseline, def, sceneConfig, steps, result);
+    else {
+      await runProbe(
+        ctx,
+        page,
+        backend,
+        baseline,
+        def,
+        sceneConfig,
+        target.pageShot,
+        steps,
+        result
+      );
+    }
     // On the frozen page (p806 D14); Firefox's runs are hashes only
     if (def.debugger && sceneConfig.debugger && ctx.browserName === 'chromium') {
       await runDebuggerChecksAsync({

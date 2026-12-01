@@ -10,6 +10,7 @@ import {
   VERIFY_BROWSERS,
   VERIFY_CONFIG_SETS,
   VERIFY_CONFIGS,
+  type PageShotSettings,
   type SceneVerifyConfig,
   type VerifyBrowser,
   type VerifyConfigDef,
@@ -118,6 +119,8 @@ export type SceneTarget = {
   sceneId: string;
   /** Its URL parameters: the scene's `params` and the variant's */
   params: Record<string, string>;
+  /** Its page shot: the variant's, else the scene's */
+  pageShot?: PageShotSettings;
 };
 
 /** The scene a run's name (`RunResult.sceneId`) is of */
@@ -141,13 +144,22 @@ export const getSceneTargets = (
             `scenes.config.ts: ${sceneId}'s variant id "${variant.id}" isn't [\\w-]+`
           );
         }
+        const pageShot = variant.pageShot ?? sceneConfig?.pageShot;
         return {
           id: `${sceneId}${VARIANT_SEPARATOR}${variant.id}`,
           sceneId,
           params: { ...base, ...variant.params },
+          ...(pageShot ? { pageShot } : {}),
         };
       })
-    : [{ id: sceneId, sceneId, params: { ...base } }];
+    : [
+        {
+          id: sceneId,
+          sceneId,
+          params: { ...base },
+          ...(sceneConfig?.pageShot ? { pageShot: sceneConfig.pageShot } : {}),
+        },
+      ];
   const ids = new Set(targets.map((t) => t.id));
   if (ids.size !== targets.length)
     throw new Error(`scenes.config.ts: ${sceneId} repeats a variant id`);
