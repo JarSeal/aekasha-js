@@ -1,4 +1,4 @@
-Status: in progress | Phases 1-2 implemented
+Status: in progress | Phases 1-3 implemented
 Category: Decals, Debugger
 Epic: p390_text-rendering-and-text-decals.md
 Blocks: p399_text-showcase-scene-and-hub.md
@@ -243,9 +243,77 @@ As built:
   `_dbg__MaterialDecalFonts.test.ts` (through the editor's `loadMissingTextures`, so its order
   too), `devTools/gather/fonts.test.ts` (the listing and the collection with save entries).
 
-### Phase 3: Placed decals' edit window and the Decals tab
+### Phase 3: Placed decals' edit window and the Decals tab — done
 
 D2; the window's undo and save; the showcase's placed decals edited and saved in a test run.
+
+As built:
+
+- **Engine (shipping code):** `DecalPools.ts` keeps the live pools in a set (`getLiveDecalPoolStates`,
+  `@internal`; added at the pool's creation, removed when it ends) and counts the FIFO's evictions
+  (`PoolState.evictions`: a spawn that took the oldest drawn decal's place), the tab's pressure
+  figure; `isDecalPlaceAppId` (a pool place's own fixed app id, `decalPool/<pool>/<place>`, isn't
+  a decal's: a code decal's key is `#<entityId>`); `getDecalEntityPlace` gives the decal's size as
+  drawn. All in the pools' lazy chunk.
+- **The schema:** `up`, `size`, `depth` and `material` take `null`, the default, as the texts'
+  `maxWidth` and `lineHeight` (a save entry's decal merges over the file's field by field, so it
+  can't drop a field: a size back to the source's, or a text decal over a file's atlas one with a
+  `material`); `ATLAS` needs a non-null material, `TEXT` refuses one; the spawn drops the nulls.
+- **Kept edits:** `debug/DecalDebugStorage.ts` (not `_dbg__`: the scene spawn applies it behind
+  `IS_DEBUG_ENV`, as the texts' `TextDebugStorage.ts`): `AEK_debugDecals`, per scene and decal id,
+  the edit keys `target`, `position`, `normal`, `up`, `rotation`, `size`, `depth`, `source`,
+  `material`, `color`, `opacity`, `disabled` (its `entityOpts`'), in their scene JSON form.
+- **The edits** (`_dbg__DecalEntityEdits.ts`): a decal's key is its fixed app id, else
+  `#<entityId>`; `applyDecalEditsAsync` changes it in place through `updateDecalEntity`, or places
+  it again (D2's open question, decided: another material or source kind, a text source another
+  pool draws, a field back to its default): a new entity with the old one's app id, user and debug
+  data and state, the old one deleted once the new one is placed; a failed edit is warned and
+  changes nothing; one decal's edits run in order. Kept per field (an edit back to the scene's value
+  dropped), undo `decal.edit` with `prev` / `next` edits (one entry per gesture), a code decal live
+  only. `setPlacedDecalSourceField` (atlas and cell, a text's blend, and Phase 2's text fields
+  through `setTextSourceField`, split out of `setTextDecalField`).
+- **The save source** (`_dbg__DecalSave.ts`, `decals`): an item in the scene entry's `decals`
+  repeats the required fields and holds the changed ones, compared with the defaults filled in (an
+  `opacity` of 1 over a file without one is no change); `disabled` goes into `entityOpts` with the
+  file's other options; a text decal over the file's atlas one gets `material: null`.
+- **"Snap to target"** (`_dbg__DecalSnap.ts`): the nearest point on the target's plain meshes
+  (itself or its children) and that triangle's normal, in the target's space.
+- **"Select in scene"** (D2's open question, decided): switches to the debug camera as F1 does,
+  then places it along the decal's normal at 3× its larger side (at least 0.6 m), a little above;
+  the move is the kernel debug camera's new `moveDebugCameraTo(position, target)`, saved as an
+  orbit's end. No click placement (a raycast writing position and normal): left to p090's tools.
+- **The window** (`_dbg__DecalEntityWindow.ts`, `_dbg__DecalEntityItems.ts`; kind
+  `decalEditWindow`, 400 × 560 px): target (a searchable select of the entities with a fixed app id
+  and a mesh, not a decal), placement (position, normal and up in the target's space, rotation, size
+  as the source's / a width / w × h in metres, "Own depth"), "Snap to target", the source (a kind
+  switch, which places the decal again: to text in the scene's text decals' font, else its first
+  font with an output; to an atlas cell in its atlas decals' material; atlas, cell, the cell
+  thumbnails, material; or Phase 2's text fields and effects with `fontSize` in m/em, and blend),
+  colour, opacity, visible, "Select in scene", the pool's rows, "Drawn" with a note when it misses,
+  the entity's rows, where its values come from, "Clear local storage". `getTextDecalItems` takes
+  options (the effects folder's id, the font size's unit, the not-loaded note); a pane folder's
+  `content` is converted to a grid folder's `items`.
+- **The Decals tab** (`_dbg__DecalsTab.ts`, `decalsControls`, after `textControls` in
+  `DEFAULT_DEBUG_DRAWER_TAB_ORDER`; kept across scene changes): the pools, placed and spawned
+  decals; a search; a row per placed decal (`AT` / `TX`, what it shows on what, its pool; the
+  warning icon when it misses; its visibility toggle an edit; a click opens its window); a row per
+  live pool (used of its size, placed and spawned, its material; full, or the warning icon and the
+  FIFO's evictions a second). The icon is `texture` (no decal icon among the built-ins).
+- **Registered** by `_registerDecalsDebug`: the window kind, the undo handler, the save source, the
+  profiler's "Edit decal" entity window opener and the tab.
+- **Checked in Chrome on WebGPU** (M2, `textShowcase` through the test bridge): the tab's rows
+  (18 placed decals, 9 pools); the leak's window from its row; Opacity and Width typed in the
+  window, live and kept; Select in scene; Snap to target (the stain moved 0.3 m off the wall and
+  back); a material change and a font change placed again under the same app id; typing a text in
+  place; the kind switch from the window and its undo and redo (a first run found the undo without a
+  material to go back to, and the font chosen `digitsDisplay`: both fixed); a code decal live only;
+  Save writing the three changed decals' items into `textShowcase.scene.json`'s
+  `__saveData.textShowcase`, the reload placing them from the entry with `AEK_debugDecals` emptied
+  and nothing left to save (the file put back after).
+- Tests: `DecalPools.test.ts` (the live set, evictions), `DecalSceneSpawn.test.ts` (kept edits in
+  the debug env only, `null` in the schema and the spawn), `_dbg__DecalEntityEdits.test.ts` (the
+  JSON form, in place and placed again, the order, failures, kept edits, undo, the source fields,
+  the snap, the tab's rows), `_dbg__DecalSave.test.ts`.
 
 ### Phase 4: The bake
 
@@ -258,7 +326,8 @@ showcase next to its live twin (GPU ms of each with 8 decals).
 `debug/editors/CLAUDE.md` (the Decals tab: Phase 1's and Phase 2's text fields, the layer tabs,
 the preview shapes; Phase 2 already wrote its preparer order and `decals:fonts` there, and the
 change in place into `features/decals/CLAUDE.md`'s Text decals), `features/decals/CLAUDE.md` (the
-window, the bake),
+window and the tab, from Phase 3's As built: a bullet in Placed decals has the essentials, the
+bake),
 the Debug suite and Decals pages; `docs/techniques/decals.md`'s editing and baking sections.
 
 ### Phase 6: Versions and done

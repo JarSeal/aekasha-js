@@ -152,6 +152,21 @@ const guessDecalMaterial = (t: DecalWindowTarget) => {
   return getMaterialOptions(t).find((option) => /decal/i.test(option.value))?.value ?? null;
 };
 
+/** The font a decal switched to text gets: its scene's text decals' first, else the scene's first
+ * font with an output (a font of every letter, not a digits-only one, is the likelier) */
+const guessDecalFont = () => {
+  const sceneId = getCurrentSceneId();
+  const fonts = getDecalFonts(sceneId).filter((font) => font.hasOutput);
+  const decals = sceneId ? getDevScene(sceneId)?.decals : undefined;
+  if (Array.isArray(decals)) {
+    for (const def of decals as DecalEntityDef[]) {
+      const id = def.source.kind === 'TEXT' ? def.source.font : undefined;
+      if (id && fonts.some((font) => font.id === id)) return id;
+    }
+  }
+  return fonts[0]?.id;
+};
+
 /** Opens the window of a decal under its key now (a re-placed decal keyed by its entity id) */
 const reopenWindow = (oldKey: string, newKey: string) => {
   closeDraggableWindow(getKindWindowId(DECAL_EDIT_WINDOW_KIND, oldKey));
@@ -360,13 +375,14 @@ const setKindAsync = async (
     const cell = Object.keys(atlas.cells)[0];
     edits = { source: { kind: 'ATLAS', atlas: atlas.id, cell }, material };
   } else {
-    const font = getDecalFonts(getCurrentSceneId()).find((f) => f.hasOutput)?.id;
+    const font = guessDecalFont();
     if (!font) {
       lwarn('[Decals] No text: no font has an output (yarn assets).');
       updateDraggableWindow(getKindWindowId(DECAL_EDIT_WINDOW_KIND, key));
       return;
     }
-    edits = { source: { kind: 'TEXT', text: 'TEXT', font } };
+    // The material too (none), so the undo entry has the atlas decal's to go back to
+    edits = { source: { kind: 'TEXT', text: 'TEXT', font }, material: null };
   }
   const result = await editDecalAsync(entityId, edits, world);
   if (!afterEdit(key, entityId, result)) {
@@ -432,6 +448,8 @@ export const toggleDecalEditWindow = (key: string, world: ECSWorld = getECSWorld
     title: getWindowTitle(key, world),
     icon: 'texture',
     isDebugWindow: true,
+    // Wider and taller than the 320 px default: three vectors of three decimals, and a long grid
+    size: { w: 400, h: 560 },
     data: { key },
     closeOnSceneChange: true,
     saveToLS: true,
