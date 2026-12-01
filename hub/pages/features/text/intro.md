@@ -16,7 +16,9 @@ for thousands of them, and the renderer is a chunk of its own that an app withou
 downloads.
 
 ::: scene textShowcase
-Eleven signposted stations along a ground plane, each sign a text itself. **Sizing**: `WORLD` texts
+A walk along an avenue of signposted stations, each sign a text itself: a player starts at the
+first sign (WASD to walk, Shift to run, Space to jump, N to switch day and night), and the camera
+follows it once it moves. **Sizing**: `WORLD` texts
 in metres beside `SCREEN` texts in CSS pixels at 0, 8, 20 and 40 m. **Orientation**: `PLANE` on a
 wall, on the ground and turned, `BILLBOARD` and `BILLBOARD_Y`. **Wrapping and alignment**: one
 paragraph three ways, and four anchors over a marker at their point. **Attached**: a cart with a
@@ -28,6 +30,9 @@ dark halo on a light one, near and from 25 m. **Fades**: texts fading in and out
 fade-in cut short by a fade-out. **Labels**: a crate, a moving platform and a falling box
 labelled, each with a leader line, and two labels behind a wall, one hidden by it and one drawn
 over it. **Screen text**: damage numbers, crits, heals and misses over a dummy hit every half
-second, and gold paid out by a chest. The debug drawer's Text showcase tab flies the camera to
-each station; the Text tab lists and edits every text.
+second, and gold paid out by a chest. **Decals**: text painted on a crate, a barrel, a wall and a
+rock, and in materials (the [Decals](hub:features/decals) page's). **HTML / CSS**: the Labels
+station again with the UI kit's world anchors in place of the MSDF labels, CSS effects beside
+them, and the [HTML or MSDF labels](#html-or-msdf-labels) table on a board. The debug drawer's
+Text showcase tab flies the camera to each station; the Text tab lists and edits every text.
 :::

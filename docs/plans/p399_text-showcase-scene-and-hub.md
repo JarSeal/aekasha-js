@@ -24,7 +24,7 @@ to walk it.
 | 5. Labels | Labels on a static crate, a moving platform and a falling physics box (with offsets); occluded vs on top; plates, distance fade, leader lines | p394 |
 | 6. Nameplates and damage numbers | Characters with nameplates; a dummy taking hits that spawn damage numbers from a pool | p394 |
 | 7. HTML / CSS | The same labels and nameplates as UI kit world anchors (CSS outline, glow with `text-shadow`, a blur with `filter`, a pulse with a keyframe animation, a fade with a transition), beside station 5's MSDF ones, with the guide's table on a sign | p394 D5 |
-| 8. Debug text | The debug overlays' toggles (debug env only; the station says so in production) | p394 |
+| 8. Debug text | The debug overlays' toggles (debug env only; the station says so in production). **Dropped** (Phase 3's decisions) | p394 |
 | 9. Projected decals | Atlas and text decals on a crate, a barrel (curved), a wall and a rock; wear, thickness, stencil, emissive at night | p396, p397 |
 | 10. Material decals and the bake | A crate material with a serial number decal on several crates; its baked twin beside it | p396-p398 |
 | 11. Dynamic glyphs | "Type your name" (when p395 is built) | p395 |
@@ -39,7 +39,7 @@ From p394 (Phase 4, 2026-11-30): **a `SCREEN` text's world size clamp** (`minSca
 `BILLBOARD_Y` and a `distanceFade` that hides the plate before it outgrows its character. Station
 6's nameplates decide whether the clamp is needed (a variant bit, a row texel and the vertex
 stage's `SCREEN` scale clamped to a world size range); if so it's an engine minor here, or a plan
-of its own.
+of its own. Decided in Phase 3: not needed in p399 (the recipe stands).
 
 Also from p394 Phase 4: the measurement row's "1,000 labels vs 1,000 HTML anchors" is measured
 (the station's `labels` and `anchors` cases, the bench's `--suites labels`; the handbook's "Labels
@@ -181,6 +181,24 @@ As built (2026-12-01; devTools and docs only, no engine, toolkit or scene change
   which machine each figure is from.
 
 ### Phase 3: The Hub
+
+Decisions (2026-12-01, with the user, at the phase's start):
+
+- **Station 8 (Debug text) is dropped:** it was never built (no `drawDebugText` in the scene),
+  and the Text page's "Debug text" with the debugger's three overlays (the ECS, Physics API and
+  Spatial index tabs) shows it; a station would record the baselines again on both backends.
+- **The example page walks `textShowcase`,** not a new `src/app/examples/text/` scene: a tour
+  linking each station to the feature page section that includes its code (the Text and Decals
+  pages include every existing region already), and the HTML / CSS station in full from new
+  regions in `textShowcaseHtmlLabels.ts` and its stylesheet (comments only).
+- **No `SCREEN` world size clamp in p399:** the Text page's nameplate recipe (`SCREEN`,
+  `BILLBOARD_Y`, a distance fade) stands, and nothing in the showcase needed the clamp (the
+  Attached station's cart nameplate, the Labels station's distance-faded crate label); an issue
+  reopens it if a game needs it.
+- **No "dynamic fonts" on the Text page:** p395 isn't built; its own Phase 4 adds it.
+- The feature pages' `aek:covers` already name every section of both notes, and step 4's links
+  (the UI kit's world guide → the guide, the Terrain page → the Decals page) were in from p394
+  and p396: the step adds the example page's links only.
 
 1. The Text feature page (`hub/pages/features/text/`): overview, fonts, the API, effects, labels,
    screen text, debug text, dynamic fonts, the HTML-or-MSDF guide, performance; `aek:covers` over
