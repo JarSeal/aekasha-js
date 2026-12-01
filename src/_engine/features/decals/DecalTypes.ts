@@ -70,10 +70,10 @@ export type MaterialTextDecalSource = Omit<TextDecalSource, 'blend' | 'fontSize'
  */
 export type MaterialBakedDecalSource = {
   readonly kind: 'BAKED';
-  /** The colour (sRGB) and, in A, the decals' coverage, not premultiplied. */
+  /** The colour (sRGB) premultiplied by the decals' coverage, and in A the coverage. */
   readonly albedo: string;
-  /** RG the normal's XY in the UV set's tangent space, B roughness, A metalness (none: the
-   * material's normal, roughness and metalness show through). */
+  /** RG the normal's XY in the UV set's tangent space, B roughness, A metalness, each premultiplied
+   * by the coverage (none: the material's normal, roughness and metalness show through). */
   readonly normalRough?: string;
   /** The light the decals emit, premultiplied by their coverage, × `emissiveScale` (none: they
    * cover the material's emissive by their coverage). */

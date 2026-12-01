@@ -340,21 +340,22 @@ const MaterialBakedDecalSourceSchema = z
     kind: z
       .literal('BAKED')
       .describe("BAKED: a material's decals baked into textures in its mesh's UV space."),
-    /** The colour (sRGB) and, in A, the decals' coverage, not premultiplied: a texture's id. */
+    /** The colour (sRGB) premultiplied by the decals' coverage, and in A the coverage: a
+     * texture's id. */
     albedo: z
       .string()
       .min(1)
       .describe(
-        "The colour (sRGB) and, in A, the decals' coverage, not premultiplied: a texture's id."
+        "The colour (sRGB) premultiplied by the decals' coverage, and in A the coverage: a texture's id."
       ),
-    /** RG the normal's XY in the UV set's tangent space, B roughness, A metalness: a texture's id
-     * (none: the material's show through). */
+    /** RG the normal's XY in the UV set's tangent space, B roughness, A metalness, premultiplied
+     * by the coverage: a texture's id (none: the material's show through). */
     normalRough: z
       .string()
       .min(1)
       .optional()
       .describe(
-        "RG the normal's XY in the UV set's tangent space, B roughness, A metalness: a texture's id (none: the material's show through)."
+        "RG the normal's XY in the UV set's tangent space, B roughness, A metalness, premultiplied by the coverage: a texture's id (none: the material's show through)."
       ),
     /** The light the decals emit, premultiplied by their coverage: a texture's id (none: they
      * cover the material's emissive). */

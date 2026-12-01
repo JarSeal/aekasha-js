@@ -20,9 +20,11 @@
 // the load), its first bake counted for the loader's `updateBakeStatusFn`. Outside a load the
 // render (the first one too) is queued (`TextureBakeQueue.ts`) for `textureBakeSystem` (MAIN),
 // which runs one bake a frame and a rebake of an id at most once per 150 ms of the loop's elapsed
-// time, the latest request always running. The system is added to the default world by the first
-// queued render, so an app that never bakes runs none of it. In the debug env each bake is timed
-// (`debug/_dbg__TextureBakeStats.ts`, through the debug loader; `getTextureBakeStats`).
+// time, the latest request always running; in an editor view (no world's systems run) a view frame
+// listener runs it, the throttle's clock the elapsed time plus the views' frames. Both are added
+// by the first queued render, so an app that never bakes runs none of it. In the debug env each
+// bake is timed (`debug/_dbg__TextureBakeStats.ts`, through the debug loader;
+// `getTextureBakeStats`).
 import * as THREE from 'three/webgpu';
 import { array, float, mrt, uniform, uv, vec2, vec4, vertexIndex } from 'three/tsl';
 import { lwarn } from '../../utils/Logger';
@@ -38,6 +40,7 @@ import {
   runWhenSceneLoadSettled,
 } from '../scene/SceneLoader';
 import { clearBakeTarget, getBakeRenderer, withBakeRendererState } from './BakeRenderer';
+import { addViewFrameListener } from './Views';
 import { runCompileAsync } from './CompileQueue';
 import { getBakedTextureMemoryBytes, getBakeSize, type BakeOutputType } from './TextureBakeMemory';
 import { createBakeQueue, TEXTURE_BAKE_THROTTLE_MS } from './TextureBakeQueue';
@@ -185,6 +188,11 @@ const SYSTEM_ID = 'textureBakeSystem';
 const queue = createBakeQueue(TEXTURE_BAKE_THROTTLE_MS);
 /** The worlds `textureBakeSystem` is added to (the default one, again if it's replaced). */
 const systemWorlds = new WeakSet<ECSWorld>();
+/** Whether the editor views' runner (a view frame listener) is added: with the first queued
+ * render, for the page's life */
+let hasViewRunner = false;
+/** The editor views' frames' time, ms: the loop's elapsed time stands still in them */
+let editorViewMs = 0;
 
 /** The bakes started during the running scene load (null between them): the loader's
  * `updateBakeStatusFn` gets them. */
@@ -404,8 +412,18 @@ const renderBakeTimed = (renderer: THREE.Renderer, state: BakeState) => {
   stats?.onTextureBakeEnd(state.id, performance.now() - startMs);
 };
 
+/** The queue's clock, ms: the loop's elapsed time plus the editor views' frames, so it only runs
+ * forward and a rebake's throttle passes in either (and follows the test clock) */
+const getQueueClockMs = () => getElapsedTime() * 1000 + editorViewMs;
+
 const textureBakeSystem = () => {
-  queue.runNext(getElapsedTime() * 1000);
+  queue.runNext(getQueueClockMs());
+};
+
+// An editor view runs no world's systems: its frames run the queue (the material editor's bakes)
+const runQueueInEditorView = (delta: number) => {
+  editorViewMs += delta * 1000;
+  queue.runNext(getQueueClockMs());
 };
 
 /**
@@ -417,13 +435,17 @@ const requestRender = (renderer: THREE.Renderer, state: BakeState): Promise<void
   if (state.isDisposed) return Promise.resolve();
   if (isCurrentlyLoading()) {
     renderBakeTimed(renderer, state);
-    queue.markRun(state.id, getElapsedTime() * 1000);
+    queue.markRun(state.id, getQueueClockMs());
     return Promise.resolve();
   }
   const world = getECSWorld();
   if (!systemWorlds.has(world)) {
     world.addSystem(ECSSystemStage.MAIN, SYSTEM_ID, textureBakeSystem);
     systemWorlds.add(world);
+  }
+  if (!hasViewRunner) {
+    addViewFrameListener(runQueueInEditorView);
+    hasViewRunner = true;
   }
   return queue.request(state.id, () => {
     if (!state.isDisposed) renderBakeTimed(renderer, state);

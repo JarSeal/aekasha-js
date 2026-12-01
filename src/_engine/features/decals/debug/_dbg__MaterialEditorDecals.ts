@@ -16,6 +16,7 @@ import type { MaterialEditorTabHost } from '../../../debug/editors/material/_dbg
 import { getNoteItem } from '../../../debug/_dbg__DebugWindowGrid';
 import { getCurrentSceneId } from '../../../kernel/scene/Scene';
 import { lsGetItem, lsSetItem } from '../../../utils/LocalAndSessionStorage';
+import { getDecalBakeItems } from './_dbg__MaterialDecalBake';
 import { createDecalCellPicker } from './_dbg__MaterialDecalCells';
 import { addDecalPlaceGestures, type DecalGestureField } from './_dbg__MaterialDecalGestures';
 import { createDecalUvPanel } from './_dbg__MaterialDecalUvPanel';
@@ -618,6 +619,8 @@ const getListItems = (ctx: DecalsTabCtx, getTarget: (index: number) => DecalTarg
       getDecalItems(index, decals.length, target, base, atlases, edit, editList, getDecals, text)
     );
   });
+  // The bake (D3): with decals to bake, or a bake to show
+  if (decals.length) items.push(getDecalBakeItems(host));
   return items;
 };
 

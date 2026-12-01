@@ -66,6 +66,7 @@ import {
   getViewCam,
   getViewCamera,
   MATERIAL_EDITOR_VIEW_ID,
+  setPreviewGeometry,
   showPreview,
   turnPreview,
 } from './_dbg__MaterialEditorStage';
@@ -78,9 +79,12 @@ import {
   editCopyNodeInput,
   editCopyParam,
   editStageSetting,
+  endMaterialPreviews,
   getCopyLayerValues,
+  getLayerPreviewValues,
   getSelectedCopy,
   getSelectedLayerBaseValue,
+  getSelectedLayerPreview,
   getSelectedLayerValue,
   getSelectedMaterialId,
   getSelectedSettings,
@@ -88,6 +92,7 @@ import {
   resetMaterialParams,
   setCurrentCopy,
   setMaterialEditorHooks,
+  setSelectedLayerPreview,
   setSelectedMaterialIdValue,
 } from './_dbg__MaterialEditorEdits';
 import { lerror, lwarn } from '../../../utils/Logger';
@@ -249,7 +254,11 @@ export const loadEditorMaterial = async (materialId: string | null) => {
   // or an undo meanwhile loads again, overtaking this one
   const overrides = readMaterialOverrides(materialId);
   const layers = getCopyLayerValues(materialId, getMaterialEditorLayerKeys(), overrides.layers);
-  const props = getCopyProps(asset, { ...overrides, layers });
+  // A layer tab's preview shows on the copy only (the copy's `layers` stay the material's)
+  const props = getCopyProps(asset, {
+    ...overrides,
+    layers: { ...layers, ...getLayerPreviewValues() },
+  });
   // Its TSL file too (loaded on demand, p607 D11): a failure shows as the load's error below
   let tslFileError: unknown = null;
   await Promise.all([
@@ -304,8 +313,11 @@ const layerTabHost: MaterialEditorTabHost = {
   getLayerValue: getSelectedLayerValue,
   getLayerBaseValue: getSelectedLayerBaseValue,
   setLayerValue: editCopyLayer,
+  getLayerPreview: getSelectedLayerPreview,
+  setLayerPreview: setSelectedLayerPreview,
   refresh: () => ui?.drawer.refresh(),
   getPreviewMesh,
+  setPreviewGeometry,
   getCamera: () => getViewCam()?.camera ?? null,
   getCanvas: () => getRenderer()?.domElement ?? null,
 };
@@ -409,6 +421,7 @@ const onExit = () => {
   loadToken++;
   loadingMaterialId = null;
   // Nothing the editor holds outlives the view (a scene switch can release the copy's textures)
+  endMaterialPreviews();
   deleteCurrentCopy();
   retagLoadedTextures();
 };

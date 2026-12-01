@@ -236,8 +236,8 @@ describe('the bake’s graph (buildMaterialDecalBakeNodes)', () => {
     const albedo = buildOutputShader(nodes!.albedo, 1);
     // The vertex at its uv1: the bake's set
     expect(albedo).toMatch(/uv1\.x \* 2\.0/);
-    // Straight: the sums over the coverage, kept off 0
-    expect(albedo).toMatch(/max\( [^;]*1e-4|max\( [^;]*0\.0001/);
+    // Premultiplied: the sums as they are, not over the coverage
+    expect(albedo.slice(albedo.lastIndexOf('fn main('))).not.toMatch(/ \/ max\(/);
   });
 
   test('a decal in the bake’s set keeps its tangent normal; another goes through both frames', async () => {

@@ -84,6 +84,8 @@ let viewCam: ViewCamera | null = null;
  * one. They change with the swap to a material's copy, not with its selection (the previous
  * material stays on the stage while the textures load). */
 let stageSettings: MaterialEditorSettings = readMaterialSettings(null);
+/** The geometry the mesh preview shows in place of the settings' shape (`setPreviewGeometry`) */
+let previewGeometry: THREE.BufferGeometry | null = null;
 /** The material `stageSettings` belong to. */
 let stageSettingsMaterialId: string | null = null;
 
@@ -192,9 +194,42 @@ const applyStageSettings = () => {
   lights.key.intensity = stageSettings.keyLightIntensity;
   lights.fill.intensity = stageSettings.fillLightIntensity;
   lights.hemi.intensity = stageSettings.hemiLightIntensity;
-  const shape = stageSettings.previewShape;
-  stage.objects.MESH.geometry = stage.shapes[shape] ??= createPreviewShapeGeometry(shape);
+  applyPreviewGeometry();
 };
+
+/** The mesh preview's geometry: the preview geometry, its bounding sphere the ball's (radius 1,
+ * centred), else the settings' shape */
+const applyPreviewGeometry = () => {
+  if (!stage) return;
+  const mesh = stage.objects.MESH;
+  if (previewGeometry) {
+    if (!previewGeometry.boundingSphere) previewGeometry.computeBoundingSphere();
+    const { center, radius } = previewGeometry.boundingSphere!;
+    const scale = radius > 0 ? 1 / radius : 1;
+    mesh.geometry = previewGeometry;
+    mesh.scale.setScalar(scale);
+    mesh.position.copy(center).multiplyScalar(-scale);
+    return;
+  }
+  const shape = stageSettings.previewShape;
+  mesh.geometry = stage.shapes[shape] ??= createPreviewShapeGeometry(shape);
+  mesh.scale.setScalar(1);
+  mesh.position.set(0, 0, 0);
+};
+
+// p398 D3: the decal bake on a scene mesh
+/**
+ * Shows a geometry on the mesh preview in place of the settings' shape (fitted to the ball's
+ * size), null for the shape again. The editor never disposes it (a scene mesh's).
+ */
+export const setPreviewGeometry = (geometry: THREE.BufferGeometry | null) => {
+  if (previewGeometry === geometry) return;
+  previewGeometry = geometry;
+  applyPreviewGeometry();
+};
+
+/** The geometry shown in place of the shape, null for the shape. */
+export const getPreviewGeometry = () => previewGeometry;
 
 /** The mesh preview (the ball, or the settings' other shape): what a pick on the stage hits. */
 export const getPreviewMesh = () => (stage?.objects.MESH as THREE.Mesh | undefined) ?? null;

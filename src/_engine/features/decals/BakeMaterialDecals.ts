@@ -75,8 +75,9 @@ export const getBakeMaterialDecalsError = (opts: BakeMaterialDecalsOpts): string
  * transparent base, so one `BAKED` decal (`decal`) in the material's `decals` draws them with one
  * fetch per texture whatever their number. `albedo` is sRGB with the decals' coverage in A,
  * `normalRough` (when the type reads a normal or a roughness) the normal's XY in the UV set's
- * tangent space, the roughness and the metalness, and `emissive` (`HALF_FLOAT`, when a decal
- * emits) their light. It loads what the decals need first (`ensureMaterialDependencies`), then
+ * tangent space, the roughness and the metalness, each premultiplied by the coverage (the decal
+ * divides a filtered sample by its coverage, so an edge doesn't blend in the empty texels), and
+ * `emissive` (`HALF_FLOAT`, when a decal emits) their light. It loads what the decals need first (`ensureMaterialDependencies`), then
  * renders as `bakeTexture` does (during a scene load at once, else on a frame; owned by the
  * loading or current scene unless `isPersistent`).
  *

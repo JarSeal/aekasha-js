@@ -47,6 +47,7 @@ import {
   getStageSettings,
   getStageSettingsMaterialId,
   getViewCam,
+  setPreviewGeometry,
   setStageSettingValue,
   showPreview,
 } from './_dbg__MaterialEditorStage';
@@ -86,15 +87,48 @@ export type MaterialEditorCopy = {
 /** The project material picked in the selector (also while it loads or after it failed). */
 let selectedMaterialId: string | null = null;
 let current: MaterialEditorCopy | null = null;
+// p398 D3: the decal bake's comparison
+/** The layer values shown on the selected material's copy in place of its own, by key (a layer
+ * tab's comparison: the decal bake): outside the record, the undo and the save */
+let layerPreviews: Record<string, unknown> = {};
 
 /** The project material picked in the selector (also while it loads or after it failed). */
 export const getSelectedMaterialId = () => selectedMaterialId;
 
-/** Sets the selected material; returns whether it changed (the editor saves it then). */
+/** Sets the selected material; returns whether it changed (the editor saves it then). Another
+ * material ends the previous one's layer previews and preview geometry. */
 export const setSelectedMaterialIdValue = (materialId: string | null) => {
   if (selectedMaterialId === materialId) return false;
   selectedMaterialId = materialId;
+  endMaterialPreviews();
   return true;
+};
+
+/** Ends the layer previews and the stage's preview geometry (another material, the exit). */
+export const endMaterialPreviews = () => {
+  layerPreviews = {};
+  setPreviewGeometry(null);
+};
+
+/** The layer values a new copy shows in place of the material's own (`setSelectedLayerPreview`). */
+export const getLayerPreviewValues = (): Readonly<Record<string, unknown>> => layerPreviews;
+
+/** A layer's preview value on the selected material's copy, undefined without one. */
+export const getSelectedLayerPreview = (key: string) => layerPreviews[key];
+
+/**
+ * Shows another value of a layer on the selected material's copy (made again with it), outside the
+ * record, the undo and the save; null (or undefined) ends it. An edit of the layer ends it too.
+ */
+export const setSelectedLayerPreview = (key: string, value: unknown) => {
+  if (!selectedMaterialId) return;
+  if (value === null || value === undefined) {
+    if (!(key in layerPreviews)) return;
+    delete layerPreviews[key];
+  } else {
+    layerPreviews[key] = value;
+  }
+  hooks.loadMaterial(selectedMaterialId);
 };
 
 /** Puts a new copy on record (the load's), after the previous one was deleted. */
@@ -207,8 +241,11 @@ const setCopyLayer = (key: string, value: unknown, persist: boolean) => {
   const { materialId } = current;
   const prev = current.layers[key];
   current.layers[key] = value;
+  // A preview's copy shows another value: the edit ends it and makes the copy again
+  const hadPreview = key in layerPreviews;
+  delete layerPreviews[key];
   const tab = getMaterialEditorLayerTab(key);
-  const isLive = tab ? tab.layer.updateCopy(copy, prev, value) : false;
+  const isLive = !hadPreview && tab ? tab.layer.updateCopy(copy, prev, value) : false;
   if (persist || !isLive) saveLayerOverride(materialId, key, value);
   if (!isLive) hooks.loadMaterial(materialId);
 };

@@ -43,10 +43,20 @@ export type MaterialEditorTabHost = {
   /** Sets the layer's value: on the copy (live, or by making it again), in the record, and for
    * undo. Nothing when no copy is on the stage. */
   setLayerValue: (key: string, value: unknown, edit: MaterialEditorLayerEdit) => void;
+  /** The layer's preview value on the copy (`setLayerPreview`), undefined without one. */
+  getLayerPreview: (key: string) => unknown;
+  /** Shows another value of the layer on the copy (made again with it), outside the record, the
+   * undo and the save: a comparison (the decal bake's). Null ends it; so do an edit of the layer,
+   * another material and the editor's exit. */
+  setLayerPreview: (key: string, value: unknown) => void;
   /** Refreshes the drawer's mounted tab (its values, not its build). */
   refresh: () => void;
   /** The stage's mesh preview (the settings' shape), what a pick on the stage hits. */
   getPreviewMesh: () => THREE.Mesh | null;
+  /** Shows a geometry on the mesh preview in place of the shape (fitted to the ball's size), null
+   * for the shape again; another material and the editor's exit end it. The editor never disposes
+   * it (a scene mesh's). */
+  setPreviewGeometry: (geometry: THREE.BufferGeometry | null) => void;
   /** The editor view's camera, once the view was entered. */
   getCamera: () => THREE.Camera | null;
   /** The renderer's canvas the stage is drawn on (the view's input element). */

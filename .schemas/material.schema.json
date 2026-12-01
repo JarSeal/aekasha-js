@@ -1281,10 +1281,10 @@
     "__schema117": {
       "type": "string",
       "minLength": 1,
-      "description": "The colour (sRGB) and, in A, the decals' coverage, not premultiplied: a texture's id."
+      "description": "The colour (sRGB) premultiplied by the decals' coverage, and in A the coverage: a texture's id."
     },
     "__schema118": {
-      "description": "RG the normal's XY in the UV set's tangent space, B roughness, A metalness: a texture's id (none: the material's show through).",
+      "description": "RG the normal's XY in the UV set's tangent space, B roughness, A metalness, premultiplied by the coverage: a texture's id (none: the material's show through).",
       "allOf": [
         {
           "$ref": "#/definitions/__schema119"

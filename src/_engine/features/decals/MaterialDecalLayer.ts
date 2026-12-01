@@ -290,14 +290,17 @@ export const loadMaterialTextDecalsAsync = async (
   await module.loadMaterialTextDecalFontsAsync(decals, scope);
 };
 
-/** A tangent-space normal's XY as a texture stores it (0..1), × `strength` (Z from the stored XY,
- * so 0 is flat), turned by the decal's rotation into the UV's axes: the paint's normal */
+/** A tangent-space normal's XY as a texture stores it (0..1; premultiplied by a coverage: × its
+ * inverse), × `strength` (Z from the stored XY, so 0 is flat), turned by the decal's rotation into
+ * the UV's axes: the paint's normal */
 const decodeDecalNormal = (
   stored: N<'vec2'>,
   strength: N<'float'>,
-  place: MaterialDecalPlace
+  place: MaterialDecalPlace,
+  unpremultiply?: N<'float'>
 ): N<'vec3'> => {
-  const xy = stored.mul(2).sub(1) as N<'vec2'>;
+  const signed = stored.mul(2).sub(1) as N<'vec2'>;
+  const xy = (unpremultiply ? signed.mul(unpremultiply) : signed) as N<'vec2'>;
   // Z of a unit normal; the max keeps a filtered texel past the unit circle from going NaN
   const z = max(float(0), float(1).sub(xy.dot(xy))).sqrt();
   const scaled = xy.mul(strength) as N<'vec2'>;
@@ -346,11 +349,13 @@ const paintAtlasDecal = (
 };
 
 /**
- * A `BAKED` decal's paint: its textures sampled at its 0..1 (the UV square, placed whole): the
- * albedo (× `color`) by its coverage (× `opacity`); the normal (× `normalStrength`), roughness and
- * metalness from `normalRough`; the emissive added as a glow (premultiplied: the material's own is
- * covered by the coverage). Composited as one decal, it gives what the decals it was baked from
- * gave (their paints over a transparent base).
+ * A `BAKED` decal's paint: its textures sampled at its 0..1 (the UV square, placed whole), each
+ * premultiplied by the coverage (`albedo`'s A) and divided by the sampled coverage (a filtered or
+ * mipmapped sample at a decal's edge blends in the empty texels' zeros, which a straight texture
+ * would darken and flatten by): the albedo (× `color`) by its coverage (× `opacity`); the normal
+ * (× `normalStrength`), roughness and metalness from `normalRough`; the emissive added as a glow
+ * (the material's own covered by the coverage). Composited as one decal, it gives what the decals
+ * it was baked from gave (their paints over a transparent base).
  */
 const paintBakedDecal = (
   source: MaterialBakedDecalSource,
@@ -361,16 +366,20 @@ const paintBakedDecal = (
 ): MaterialDecalLayerPaint => {
   const { local, inside } = place;
   const albedo = sampleTexture(source.albedo, local);
+  // The premultiplied values over the sampled coverage (0 past the decals: nothing to divide)
+  const unpremultiply = float(1).div(max(albedo.a, float(1 / 255))) as unknown as N<'float'>;
   const paint: MaterialDecalLayerPaint = {
-    albedo: albedo.rgb.mul(u.color) as N<'vec3'>,
+    albedo: albedo.rgb.mul(unpremultiply).mul(u.color) as N<'vec3'>,
     alpha: albedo.a.mul(u.opacity).mul(inside) as N<'float'>,
   };
   if (source.normalRough && (sockets.normal || sockets.surface)) {
     const data = sampleTexture(source.normalRough, local);
-    if (sockets.normal)
-      paint.normal = decodeDecalNormal(data.rg as N<'vec2'>, u.normalStrength, place);
-    paint.roughness = data.b as N<'float'>;
-    paint.metalness = data.a as N<'float'>;
+    if (sockets.normal) {
+      const stored = data.rg as N<'vec2'>;
+      paint.normal = decodeDecalNormal(stored, u.normalStrength, place, unpremultiply);
+    }
+    paint.roughness = data.b.mul(unpremultiply) as N<'float'>;
+    paint.metalness = data.a.mul(unpremultiply) as N<'float'>;
   }
   if (source.emissive && sockets.emissive) {
     paint.glow = sampleTexture(source.emissive, local)
@@ -569,15 +578,18 @@ export const applyMaterialDecals = (
 
 /**
  * The graphs of a decal bake's outputs: the decals alone, composited over a transparent base as
- * they are over a material's sockets, premultiplied, then stored straight (so one `BAKED` decal
- * over the sockets by `albedo`'s alpha gives what the decals gave).
+ * they are over a material's sockets, stored premultiplied by their coverage (so a filtered
+ * sample over a decal's edge is right once divided by the sampled coverage; one `BAKED` decal over
+ * the sockets by `albedo`'s alpha gives what the decals gave).
  * @internal
  */
 export type MaterialDecalBakeNodes = {
-  /** RGB the decals' colour, straight; A their coverage. */
+  /** RGB the decals' colour, A their coverage, the colour premultiplied (an sRGB texture stores the
+   * linear premultiplied colour, which its sample decodes before filtering). */
   albedo: N<'vec4'>;
-  /** RG the normal's XY in the bake's UV set's tangent space (0..1), B roughness, A metalness:
-   * when the type reads a normal or a surface. */
+  /** RG the normal's XY in the bake's UV set's tangent space (signed XY × the coverage, then × 0.5
+   * + 0.5), B roughness, A metalness, each premultiplied: when the type reads a normal or a
+   * surface. */
   normalRough?: N<'vec4'>;
   /** RGB the light the decals emit, premultiplied by their coverage, A 1: when a decal emits. */
   emissive?: N<'vec4'>;
@@ -641,14 +653,11 @@ export const buildMaterialDecalBakeNodes = (
       if (paint.glow) emissive = emissive.add(paint.glow) as N<'vec3'>;
     }
   }
-  // Straight: each sum over the coverage (0 past the decals)
-  const over = max(coverage, float(1e-4));
-  const nodes: MaterialDecalBakeNodes = {
-    albedo: vec4(color.div(over), coverage) as N<'vec4'>,
-  };
+  // Premultiplied: the sums as they are (0 past the decals)
+  const nodes: MaterialDecalBakeNodes = { albedo: vec4(color, coverage) as N<'vec4'> };
   if (sockets.normal || sockets.surface) {
-    const xy = clamp(normal.xy.div(over), -1, 1).mul(0.5).add(0.5);
-    nodes.normalRough = vec4(xy, roughness.div(over), metalness.div(over)) as N<'vec4'>;
+    const xy = clamp(normal.xy, -1, 1).mul(0.5).add(0.5);
+    nodes.normalRough = vec4(xy, roughness, metalness) as N<'vec4'>;
   }
   if (sockets.emissive) nodes.emissive = vec4(emissive, 1) as N<'vec4'>;
   return nodes;
