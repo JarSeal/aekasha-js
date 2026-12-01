@@ -302,7 +302,13 @@ texture and the material JSON change; a production build has no saving (that nee
     baseline recorded (the scene's chunks), `yarn checkVersions --against main` passes. After the
     merge, `yarn tagRelease` tags `app-v1.41.0`. The epic stays open (its status line unchanged)
     for p395, whose Phase 4 adds the "Type your name" station.
-- p395 may also land on its own later branch if its spike says go after `p390-text` merged.
+- **`p395_dynamic-glyph-atlas`** (from `main` after both `p390-text` and `p396-decals` merged): p395
+  alone, its own PR into `main`.
+  - **Started 2026-12-01** from `main` at `8cda55ab` (the `p399-text-showcase` merge, tagged
+    `app-v1.41.0`), with Phase 1's spike (go / no-go). On a go: engine minor (the dynamic atlas),
+    app minor (Phase 4's "Type your name" station in `textShowcase`, which joins p399's walk). On a
+    no-go: the plan's no-go steps, no version bump unless docs changed, and the epic is
+    `implemented` with p395 dropped.
 
 Each plan's last phase says when its PR is due, from this section.
 

@@ -1,4 +1,4 @@
-Status: draft | feasibility study — not-implemented
+Status: in progress | Phase 1 (spike)
 Category: Text, Assets
 Epic: p390_text-rendering-and-text-decals.md
 Related: `src/_engine/kernel/init/CLAUDE.md` (the assets worker and its lazily imported jobs), `devTools/sbp/CLAUDE.md` (the lazy chunk's budget)
@@ -52,6 +52,37 @@ comes from the source font's `kern` / `GPOS` pairs read by the worker.
 2. **Go** when a glyph costs under 2 ms in the worker, the chunk is under 300 kB gzipped, and a
    one-page update doesn't hitch the frame (measured with the profiler). **No go:** record the
    figures here, keep static atlases, and move the idea to p990 with the figures.
+
+Spike figures (2026-12-01, the PC, WSL2, Node 22.13.0; the spike's code is in a scratchpad, none
+of it in the repo):
+
+- **The source font, subset** (`subset-font` 2.9.0, HarfBuzz; Latin and Cyrillic from `plexSans`'
+  IBM Plex Sans Medium WOFF, 1,076 glyphs; CJK from IBM Plex Sans JP Medium 3.0.0's hinted WOFF,
+  23,081 glyphs, 3.3 MB; both TrueType `glyf` outlines, GPOS kerning, no `kern`). "Lean" is
+  `noHinting` and `noLayoutClosure`: hints mean nothing to a distance field, and a renderer without
+  shaping needs no glyph reached only through GSUB (with the closure, adding ASCII to the CJK set
+  added 250 kB of alternates). Sizes in kB:
+
+  | Set | Characters | Subset as shipped (hinted) | Lean TTF | gzip | brotli | Lean WOFF | Lean WOFF2 |
+  |---|---|---|---|---|---|---|---|
+  | Latin (ASCII, Latin-1, Ext-A) | 319 | 69.6 | 35.5 | 19.2 | 16.6 | 19.0 | 14.1 |
+  | Cyrillic (U+0400-04FF) | 192 of 256 | 53.7 | 26.2 | 14.9 | 12.9 | 14.7 | 11.1 |
+  | Latin + Cyrillic | 511 | 124.1 | 63.6 | 33.7 | 28.8 | 33.6 | 25.2 |
+  | CJK (kana, CJK punctuation, the 2,136 Jōyō kanji) | 2,360 of 2,386 | 1,089.2 | 545.4 | 370.2 | 328.9 | 369.4 | 289.5 |
+  | CJK + ASCII | 2,455 | 1,337.0 | 558.8 | 378.0 | 335.7 | 377.0 | 295.5 |
+
+  - A flat binary of the same outlines (fontkit's path commands, int16 deltas) is larger than the
+    lean TTF (CJK 812.8 kB, 449.2 gzip): `glyf`'s own encoding is already compact, so the worker
+    reads a lean TTF and no format of our own is needed.
+  - WOFF2 saves 12 % on CJK against the TTF over HTTP brotli (290 against 329 kB), at the cost of a
+    brotli decoder in the worker's chunk; the TTF served with the host's compression is the
+    simpler route (step 2 sizes the decoder).
+  - Per glyph, CJK: about 230 bytes lean, 157 gzipped. The subset takes 3-110 ms in Node (encode
+    time only).
+  - Open for Phase 2: a CFF-outline source (an OTF) stays CFF in HarfBuzz' subset, so the worker
+    would need a CFF reader too, or the encoder refuses one for `dynamic`; and the OFL treats a
+    subset as a Modified Version, so a font with a Reserved Font Name (IBM Plex reserves "Plex")
+    ships its subset under another name (the encoder rewrites the name table).
 
 ### Phase 2: The worker job and the atlas pages
 
