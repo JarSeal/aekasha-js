@@ -47,8 +47,8 @@ export type TextDecalField =
   | 'emissiveIntensity'
   | 'emissiveColor';
 
-/** A text decal's source, plain and mutable */
-type TextSourceJSON = { kind: 'TEXT'; text: string; font: string } & Record<string, unknown>;
+/** A text decal's source, plain and mutable. */
+export type TextSourceJSON = { kind: 'TEXT'; text: string; font: string } & Record<string, unknown>;
 type Fields = Record<string, unknown>;
 
 /** A new text decal in a font: centred, 0.4 of the UV square wide, its text fitted in it. */
@@ -88,11 +88,8 @@ const setPaint = (source: TextSourceJSON, key: string, value: unknown, fallback:
 };
 
 /**
- * A new copy of the list with one text decal's source field set. A value equal to its default is
- * left out of the JSON; `lineHeight` null (or `fontLineHeight`, the font's) is the font's;
- * `outline`, `wear`, `stencil` and `emissive` take a boolean (on: their object with every value
- * its default; off: none), `thickness` null for none; `emissiveColor` null is the fill's. Nothing
- * for a decal that isn't a text decal.
+ * A new copy of the list with one text decal's source field set ({@link setTextSourceField}).
+ * Nothing for a decal that isn't a text decal.
  * @param fontLineHeight the font's line height, when it's loaded: a `lineHeight` equal to it is
  * left out
  */
@@ -105,7 +102,26 @@ export const setTextDecalField = (
 ): MaterialDecalJSON[] => {
   const next = cloneDecals(decals);
   const source = next[index]?.source as TextSourceJSON | undefined;
-  if (source?.kind !== 'TEXT') return next;
+  if (source?.kind === 'TEXT') setTextSourceField(source, field, value, fontLineHeight);
+  return next;
+};
+
+/**
+ * Sets a field of a text decal's source (a material's or a placed decal's: the fields they share),
+ * in place. A value equal to its default is left out of the JSON; `lineHeight` null (or
+ * `fontLineHeight`, the font's) is the font's; `outline`, `wear`, `stencil` and `emissive` take a
+ * boolean (on: their object with every value its default; off: none), `thickness` null for none;
+ * `emissiveColor` null is the fill's.
+ * @param source a plain, mutable copy of the source
+ * @param fontLineHeight the font's line height, when it's loaded: a `lineHeight` equal to it is
+ * left out
+ */
+export const setTextSourceField = (
+  source: TextSourceJSON,
+  field: TextDecalField,
+  value: unknown,
+  fontLineHeight?: number
+) => {
   const num = Number(value);
   switch (field) {
     case 'text':
@@ -180,7 +196,6 @@ export const setTextDecalField = (
       setColor(getPart(source, 'emissive'), 'color', value, null);
       break;
   }
-  return next;
 };
 
 /** A font a text decal can name: its id, whether it has an output (an atlas to load), whether the

@@ -123,7 +123,7 @@
       "description": "Per scene id, its save entries, newest first: the gatherer applies only the first, over the asset. Written by the debugger and the dev files.",
       "allOf": [
         {
-          "$ref": "#/definitions/__schema860"
+          "$ref": "#/definitions/__schema861"
         }
       ]
     }
@@ -9862,28 +9862,28 @@
           "$ref": "#/definitions/__schema833"
         },
         "rotation": {
-          "$ref": "#/definitions/__schema834"
+          "$ref": "#/definitions/__schema835"
         },
         "source": {
-          "$ref": "#/definitions/__schema836"
+          "$ref": "#/definitions/__schema837"
         },
         "size": {
-          "$ref": "#/definitions/__schema849"
+          "$ref": "#/definitions/__schema850"
         },
         "depth": {
-          "$ref": "#/definitions/__schema851"
+          "$ref": "#/definitions/__schema852"
         },
         "material": {
-          "$ref": "#/definitions/__schema853"
+          "$ref": "#/definitions/__schema854"
         },
         "color": {
-          "$ref": "#/definitions/__schema855"
-        },
-        "opacity": {
           "$ref": "#/definitions/__schema856"
         },
+        "opacity": {
+          "$ref": "#/definitions/__schema857"
+        },
         "entityOpts": {
-          "$ref": "#/definitions/__schema858"
+          "$ref": "#/definitions/__schema859"
         }
       },
       "required": [
@@ -9923,46 +9923,56 @@
       ]
     },
     "__schema833": {
-      "description": "The direction its top points along, projected onto its plane, in the target's space. Default the target's +y.",
+      "description": "The direction its top points along, projected onto its plane, in the target's space. Default (or null) the target's +y.",
       "allOf": [
         {
-          "$ref": "#/definitions/__schema32"
+          "$ref": "#/definitions/__schema834"
         }
       ]
     },
     "__schema834": {
-      "description": "Radians around the normal after up, counter-clockwise seen from its tip. Default 0.",
-      "allOf": [
+      "anyOf": [
         {
-          "$ref": "#/definitions/__schema835"
+          "$ref": "#/definitions/__schema32"
+        },
+        {
+          "type": "null"
         }
       ]
     },
     "__schema835": {
-      "type": "number"
+      "description": "Radians around the normal after up, counter-clockwise seen from its tip. Default 0.",
+      "allOf": [
+        {
+          "$ref": "#/definitions/__schema836"
+        }
+      ]
     },
     "__schema836": {
+      "type": "number"
+    },
+    "__schema837": {
       "oneOf": [
         {
-          "$ref": "#/definitions/__schema837"
+          "$ref": "#/definitions/__schema838"
         },
         {
-          "$ref": "#/definitions/__schema844"
+          "$ref": "#/definitions/__schema845"
         }
       ],
       "description": "What it shows: a cell of a DECAL atlas, or a font's text."
     },
-    "__schema837": {
+    "__schema838": {
       "type": "object",
       "properties": {
         "kind": {
-          "$ref": "#/definitions/__schema838"
-        },
-        "atlas": {
           "$ref": "#/definitions/__schema839"
         },
-        "cell": {
+        "atlas": {
           "$ref": "#/definitions/__schema840"
+        },
+        "cell": {
+          "$ref": "#/definitions/__schema841"
         }
       },
       "required": [
@@ -9973,43 +9983,43 @@
       "additionalProperties": false,
       "description": "A cell of a DECAL atlas."
     },
-    "__schema838": {
+    "__schema839": {
       "type": "string",
       "const": "ATLAS",
       "description": "ATLAS: a cell of a DECAL atlas."
     },
-    "__schema839": {
+    "__schema840": {
       "type": "string",
       "minLength": 1,
       "description": "The atlas (a *.textureAtlas.json id): the decal's material samples it."
     },
-    "__schema840": {
+    "__schema841": {
       "anyOf": [
         {
-          "$ref": "#/definitions/__schema841"
+          "$ref": "#/definitions/__schema842"
         },
         {
-          "$ref": "#/definitions/__schema842"
+          "$ref": "#/definitions/__schema843"
         }
       ],
       "description": "The cell, or a list to draw one from (once, at the load)."
     },
-    "__schema841": {
+    "__schema842": {
       "type": "string",
       "minLength": 1
     },
-    "__schema842": {
+    "__schema843": {
       "minItems": 1,
       "type": "array",
       "items": {
-        "$ref": "#/definitions/__schema843"
+        "$ref": "#/definitions/__schema844"
       }
     },
-    "__schema843": {
+    "__schema844": {
       "type": "string",
       "minLength": 1
     },
-    "__schema844": {
+    "__schema845": {
       "type": "object",
       "properties": {
         "kind": {
@@ -10028,7 +10038,7 @@
           "$ref": "#/definitions/__schema311"
         },
         "fontSize": {
-          "$ref": "#/definitions/__schema845"
+          "$ref": "#/definitions/__schema846"
         },
         "lineHeight": {
           "$ref": "#/definitions/__schema315"
@@ -10055,7 +10065,7 @@
           "$ref": "#/definitions/__schema339"
         },
         "blend": {
-          "$ref": "#/definitions/__schema847"
+          "$ref": "#/definitions/__schema848"
         }
       },
       "required": [
@@ -10066,118 +10076,139 @@
       "additionalProperties": false,
       "description": "A font's text: the decal's material is its font's."
     },
-    "__schema845": {
+    "__schema846": {
       "description": "Metres per em: the size with fit NONE and the decal's default size. Default 0.1.",
       "allOf": [
         {
-          "$ref": "#/definitions/__schema846"
+          "$ref": "#/definitions/__schema847"
         }
       ]
     },
-    "__schema846": {
+    "__schema847": {
       "type": "number",
       "exclusiveMinimum": 0
     },
-    "__schema847": {
+    "__schema848": {
       "description": "How it's drawn: BLEND alpha-blended, CUTOUT alpha-tested. Default BLEND.",
       "allOf": [
         {
-          "$ref": "#/definitions/__schema848"
+          "$ref": "#/definitions/__schema849"
         }
       ]
     },
-    "__schema848": {
+    "__schema849": {
       "type": "string",
       "enum": [
         "BLEND",
         "CUTOUT"
       ]
     },
-    "__schema849": {
-      "description": "Its size in metres along u and v, or its width with the source's aspect. Default the cell's physicalSize, or a text's box at its fontSize.",
+    "__schema850": {
+      "description": "Its size in metres along u and v, or its width with the source's aspect. Default (or null) the cell's physicalSize, or a text's box at its fontSize.",
       "allOf": [
         {
-          "$ref": "#/definitions/__schema850"
+          "$ref": "#/definitions/__schema851"
         }
       ]
     },
-    "__schema850": {
+    "__schema851": {
+      "anyOf": [
+        {
+          "anyOf": [
+            {
+              "type": "number",
+              "exclusiveMinimum": 0
+            },
+            {
+              "type": "array",
+              "items": [
+                {
+                  "type": "number",
+                  "exclusiveMinimum": 0
+                },
+                {
+                  "type": "number",
+                  "exclusiveMinimum": 0
+                }
+              ],
+              "minItems": 2,
+              "maxItems": 2,
+              "additionalItems": false
+            }
+          ]
+        },
+        {
+          "type": "null"
+        }
+      ]
+    },
+    "__schema852": {
+      "description": "How far a mesh's projection reaches along the normal, metres, half each side. Default (or null) the decal's larger side.",
+      "allOf": [
+        {
+          "$ref": "#/definitions/__schema853"
+        }
+      ]
+    },
+    "__schema853": {
       "anyOf": [
         {
           "type": "number",
           "exclusiveMinimum": 0
         },
         {
-          "type": "array",
-          "items": [
-            {
-              "type": "number",
-              "exclusiveMinimum": 0
-            },
-            {
-              "type": "number",
-              "exclusiveMinimum": 0
-            }
-          ],
-          "minItems": 2,
-          "maxItems": 2,
-          "additionalItems": false
-        }
-      ]
-    },
-    "__schema851": {
-      "description": "How far a mesh's projection reaches along the normal, metres, half each side. Default the decal's larger side.",
-      "allOf": [
-        {
-          "$ref": "#/definitions/__schema852"
-        }
-      ]
-    },
-    "__schema852": {
-      "type": "number",
-      "exclusiveMinimum": 0
-    },
-    "__schema853": {
-      "description": "The decal material an ATLAS decal is drawn with; the gather adds it to the scene's materials. A TEXT decal has none (its font's).",
-      "allOf": [
-        {
-          "$ref": "#/definitions/__schema854"
+          "type": "null"
         }
       ]
     },
     "__schema854": {
-      "type": "string",
-      "minLength": 1
+      "description": "The decal material an ATLAS decal is drawn with; the gather adds it to the scene's materials. A TEXT decal has none, or null (its font's).",
+      "allOf": [
+        {
+          "$ref": "#/definitions/__schema855"
+        }
+      ]
     },
     "__schema855": {
+      "anyOf": [
+        {
+          "type": "string",
+          "minLength": 1
+        },
+        {
+          "type": "null"
+        }
+      ]
+    },
+    "__schema856": {
       "allOf": [
         {
           "$ref": "#/definitions/__schema13"
         }
       ]
     },
-    "__schema856": {
+    "__schema857": {
       "description": "0..1, default 1.",
       "allOf": [
         {
-          "$ref": "#/definitions/__schema857"
+          "$ref": "#/definitions/__schema858"
         }
       ]
     },
-    "__schema857": {
+    "__schema858": {
       "type": "number",
       "minimum": 0,
       "maximum": 1
     },
-    "__schema858": {
+    "__schema859": {
       "description": "The decal entity's options: disabled and its data.",
       "allOf": [
         {
-          "$ref": "#/definitions/__schema859"
+          "$ref": "#/definitions/__schema860"
         }
       ]
     },
-    "__schema859": {
+    "__schema860": {
       "type": "object",
       "properties": {
         "disabled": {
@@ -10192,7 +10223,7 @@
       },
       "additionalProperties": false
     },
-    "__schema860": {
+    "__schema861": {
       "type": "object",
       "propertyNames": {
         "type": "string"

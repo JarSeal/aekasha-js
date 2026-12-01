@@ -212,10 +212,12 @@ export const DecalEntitySchema = z
       "The normal of its plane (the surface's at position), in the target's space."
     ),
     /** The direction its top points along, projected onto its plane, in the target's space.
-     * Default the target's +y. */
-    up: Vector3Schema.optional().describe(
-      "The direction its top points along, projected onto its plane, in the target's space. Default the target's +y."
-    ),
+     * Default (or null, so a save entry can undo a file's value) the target's +y. */
+    up: Vector3Schema.nullable()
+      .optional()
+      .describe(
+        "The direction its top points along, projected onto its plane, in the target's space. Default (or null) the target's +y."
+      ),
     /** Radians around the normal after `up`, counter-clockwise seen from its tip. Default 0. */
     rotation: z
       .number()
@@ -227,32 +229,37 @@ export const DecalEntitySchema = z
     source: z
       .discriminatedUnion('kind', [AtlasDecalSourceSchema, TextDecalSourceSchema])
       .describe("What it shows: a cell of a DECAL atlas, or a font's text."),
-    /** Its size in metres along u and v, or its width with the source's aspect. Default the
-     * cell's `physicalSize`, or a text's box at its `fontSize`. */
+    /** Its size in metres along u and v, or its width with the source's aspect. Default (or
+     * null, so a save entry can undo a file's value) the cell's `physicalSize`, or a text's box at
+     * its `fontSize`. */
     size: z
       .union([z.number().positive(), z.tuple([z.number().positive(), z.number().positive()])])
+      .nullable()
       .optional()
       .describe(
-        "Its size in metres along u and v, or its width with the source's aspect. Default the cell's physicalSize, or a text's box at its fontSize."
+        "Its size in metres along u and v, or its width with the source's aspect. Default (or null) the cell's physicalSize, or a text's box at its fontSize."
       ),
-    /** How far a mesh's projection reaches along the normal, metres, half each side. Default the
-     * decal's larger side. */
+    /** How far a mesh's projection reaches along the normal, metres, half each side. Default (or
+     * null) the decal's larger side. */
     depth: z
       .number()
       .positive()
+      .nullable()
       .optional()
       .describe(
-        "How far a mesh's projection reaches along the normal, metres, half each side. Default the decal's larger side."
+        "How far a mesh's projection reaches along the normal, metres, half each side. Default (or null) the decal's larger side."
       ),
     /** The material an `ATLAS` decal is drawn with (a decal material, eg. the toolkit's
      * `decalsStructure_cutout`): the gather adds it to the scene's `materials`, and the scene's
-     * pool for it draws the decal. A `TEXT` decal has none: its font's draws it. */
+     * pool for it draws the decal. A `TEXT` decal has none (or null: a save entry's text decal
+     * over a file's atlas decal): its font's draws it. */
     material: z
       .string()
       .min(1)
+      .nullable()
       .optional()
       .describe(
-        "The decal material an ATLAS decal is drawn with; the gather adds it to the scene's materials. A TEXT decal has none (its font's)."
+        "The decal material an ATLAS decal is drawn with; the gather adds it to the scene's materials. A TEXT decal has none, or null (its font's)."
       ),
     /** Multiplied into the material's colour. Default white. */
     color: ColorJSONSchema.optional(),
@@ -286,13 +293,13 @@ const SceneDecalsSchema = z
         });
       }
       seen.add(id);
-      if (source.kind === 'ATLAS' && material === undefined) {
+      if (source.kind === 'ATLAS' && material == null) {
         ctx.addIssue({
           code: 'custom',
           path: [i, 'material'],
           message: `The decal '${id}' needs a 'material': the decal material its atlas cell is drawn with.`,
         });
-      } else if (source.kind === 'TEXT' && material !== undefined) {
+      } else if (source.kind === 'TEXT' && material != null) {
         ctx.addIssue({
           code: 'custom',
           path: [i, 'material'],

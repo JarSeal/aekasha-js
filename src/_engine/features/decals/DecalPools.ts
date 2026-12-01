@@ -189,6 +189,13 @@ const getSystemId = (id: string) => `decalPool:${id}`;
  */
 export const getDecalPlaceAppId = (poolId: string, index: number) => `decalPool/${poolId}/${index}`;
 
+/**
+ * Whether an app id is a pool place's own (a spawned decal's, or a placed decal's without an app
+ * id of its own): the debugger's.
+ * @internal
+ */
+export const isDecalPlaceAppId = (appId: string) => appId.startsWith('decalPool/');
+
 const checkInteger = (name: string, value: number, min: number, max: number) => {
   if (!Number.isInteger(value) || value < min || value > max) {
     throw new Error(`createDecalPool: ${name} is ${value}: use an integer from ${min} to ${max}.`);

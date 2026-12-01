@@ -39,17 +39,12 @@ export const DECAL_EDIT_KEYS = [
 export type DecalEditKey = (typeof DECAL_EDIT_KEYS)[number];
 
 /**
- * A decal's edited fields, as its JSON entry writes them (`disabled` its `entityOpts`'; a field
- * the JSON leaves out set back to its default is null).
+ * A decal's edited fields, as its JSON entry writes them (`disabled` its `entityOpts`'; null for
+ * `up`, `size`, `depth` and `material`: none, the default).
  * @internal
  */
 export type DecalDebugEdits = Partial<
-  Omit<Pick<DecalEntityDef, Exclude<DecalEditKey, 'disabled'>>, 'up' | 'size' | 'depth'> & {
-    up: DecalEntityDef['up'] | null;
-    size: DecalEntityDef['size'] | null;
-    depth: DecalEntityDef['depth'] | null;
-    disabled: boolean;
-  }
+  Pick<DecalEntityDef, Exclude<DecalEditKey, 'disabled'>> & { disabled: boolean }
 >;
 
 /**

@@ -134,6 +134,15 @@ describe('the scene schema', () => {
     ).toBe(true);
   });
 
+  it('takes null for up, size, depth and a text decal’s material (a save entry undoing a file’s value), not an atlas decal’s', () => {
+    expect(parse([crack({ up: null, size: null, depth: null })]).success).toBe(true);
+    const text = { kind: 'TEXT', text: 'A', font: 'plexSans' } as const;
+    expect(parse([crack({ source: text, material: null })]).success).toBe(true);
+    expect(parse([crack({ material: null })]).error?.issues[0].message).toMatch(
+      /'crack' needs a 'material'/
+    );
+  });
+
   it('refuses an id twice, a source without its atlas, a decal without a material and a size not over 0', () => {
     expect(parse([crack(), crack()]).error?.issues[0].message).toMatch(
       /'crack' is listed more than once/
@@ -232,6 +241,19 @@ describe('spawnSceneDecals', () => {
       .color as THREE.Color;
     expect([red.r, red.g, red.b]).toEqual([1, 0, 0]);
     expect(merging.createMergeGroup).toHaveBeenCalledTimes(1);
+    expect(kernel.error).not.toHaveBeenCalled();
+  });
+
+  it('places a decal whose up, size and depth are null at their defaults', () => {
+    addWall();
+    const [entityId] = spawnSceneDecals(
+      sceneData([crack({ up: null, size: null, depth: null })])
+    ).entityIds;
+    expect(world.getComponent(entityId, ComponentType.DECAL)).toMatchObject({
+      up: { x: 0, y: 1, z: 0 },
+      size: undefined,
+      depth: undefined,
+    });
     expect(kernel.error).not.toHaveBeenCalled();
   });
 

@@ -79,9 +79,14 @@ export const spawnSceneDecals = (sceneData: Pick<SceneData, 'id' | 'decals'>) =>
       logSkipped(sceneData.id, def, `an entity with the app id "${def.id}" exists already`);
       continue;
     }
-    const { id, target: _appId, color, entityOpts, ...props } = def;
+    const { id, target: _appId, color, entityOpts, up, size, depth, material, ...props } = def;
+    // null is the default: a save entry's way to undo a file's value
     const decalProps: CreateDecalEntityProps = {
       ...props,
+      ...(up == null ? {} : { up }),
+      ...(size == null ? {} : { size }),
+      ...(depth == null ? {} : { depth }),
+      ...(material == null ? {} : { material }),
       target,
       ...(color === undefined ? {} : { color: toThreeColor(color) }),
     };
