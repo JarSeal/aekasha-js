@@ -19,6 +19,7 @@ import { bakeMaterialDecalsAsync } from '../BakeMaterialDecals';
 import type { MaterialDecal } from '../DecalTypes';
 import { getFixedAppId } from './_dbg__DecalEntityEdits';
 import { getUvOverlapShare, rasterizeUvCoverage, type UvCoverage } from './_dbg__DecalUvCoverage';
+import { exportEditorDecalBakeAsync, type DecalExportTarget } from './_dbg__MaterialDecalExport';
 import {
   MATERIAL_DECALS_LAYER_KEY,
   toDecalList,
@@ -60,6 +61,13 @@ let isBaking = false;
 let bakeCount = 0;
 let lastError: string | null = null;
 const choices: BakeChoices = { mesh: '', set: null, size: 1024 };
+
+/** The export's choices: into the material or a new one, the textures' folder ('' the default:
+ * `textures/` beside the material), whether an earlier export's files are replaced */
+const exportChoices = { target: 'REPLACE' as DecalExportTarget, dir: '', overwrite: false };
+let isExporting = false;
+/** The last export's outcome, shown under its button (for its material) */
+let exportNote: { materialId: string; text: string } | null = null;
 
 /** The coverage of a geometry's UV sets at the check's resolution, measured once each */
 const coverages = new WeakMap<THREE.BufferGeometry, Map<number, UvCoverage | null>>();
@@ -268,9 +276,113 @@ const bakeAsync = async (host: MaterialEditorTabHost, materialId: string) => {
   }
 };
 
+/** Why the export button is off, or null */
+const getExportBlocker = (materialId: string, decals: readonly MaterialDecalJSON[]) => {
+  if (isExporting) return 'Exporting…';
+  if (!editorBake || editorBake.materialId !== materialId) return 'Bake first.';
+  if (editorBake.decalsJson !== JSON.stringify(decals)) {
+    return 'The decals changed since the bake: bake again first.';
+  }
+  return null;
+};
+
+/** Exports the bake (`exportEditorDecalBakeAsync`), its outcome the note under the button */
+const exportAsync = async (host: MaterialEditorTabHost, materialId: string) => {
+  const bake = editorBake;
+  const decals = toDecalList(host.getLayerValue(MATERIAL_DECALS_LAYER_KEY));
+  if (!bake || getExportBlocker(materialId, decals)) return;
+  isExporting = true;
+  exportNote = null;
+  host.refresh();
+  let text: string;
+  try {
+    const result = await exportEditorDecalBakeAsync(host, bake, {
+      target: exportChoices.target,
+      dir: exportChoices.dir.trim() || undefined,
+      overwrite: exportChoices.overwrite,
+    });
+    if (result.status === 'WRITTEN') {
+      const { plan, changed } = result;
+      const use = plan.isNewMaterial
+        ? ` List "${plan.materialId}" in a scene's materials to use it.`
+        : '';
+      text = changed.length
+        ? `Wrote ${changed.length} of ${result.paths.length} files (${plan.materialPath}, ${plan.textures.map((t) => t.id).join(', ')}); the page reloads after the gather. Run yarn assets before committing them.${use}`
+        : `Nothing changed: ${plan.materialPath} and its textures have this bake already.${use}`;
+      addDebugToast({ type: 'success', title: 'Decal bake exported', message: plan.materialPath });
+    } else if (result.status === 'EXISTS') {
+      text = `An earlier export's files are there (${result.paths.join(', ')}): turn Overwrite on to replace them.`;
+    } else {
+      text = result.reason;
+    }
+  } catch (error) {
+    text = `The export failed: ${(error as Error).message}`;
+    lwarn(`Material editor: the decal bake export of "${materialId}" failed.`, error);
+  } finally {
+    isExporting = false;
+  }
+  exportNote = { materialId, text };
+  host.refresh();
+};
+
+/** A baked material's decals it was baked from (its `decalsSource`), while it shows its bake */
+const getSourceDecals = (host: MaterialEditorTabHost, decals: readonly MaterialDecalJSON[]) => {
+  const source = (host.getAsset() as Record<string, unknown> | null)?.decalsSource;
+  const isBaked = decals.length === 1 && decals[0].source.kind === 'BAKED';
+  return isBaked && Array.isArray(source) && source.length ? (source as MaterialDecalJSON[]) : null;
+};
+
+/** The export's items: the target, the folder, overwrite, the button and its note */
+const getExportItems = (host: MaterialEditorTabHost, materialId: string): DebuggerPaneItem[] => {
+  const getDecals = () => toDecalList(host.getLayerValue(MATERIAL_DECALS_LAYER_KEY));
+  const sourcePath = (host.getAsset() as Record<string, unknown> | null)?.__sourcePath;
+  const folder =
+    typeof sourcePath === 'string' ? sourcePath.slice(0, sourcePath.lastIndexOf('/')) : '';
+  return [
+    { type: 'separator' },
+    {
+      target: exportChoices,
+      key: 'target',
+      label: 'Export into',
+      options: [
+        { text: 'This material', value: 'REPLACE' },
+        { text: `A new material, ${materialId}Baked`, value: 'NEW' },
+      ],
+    },
+    {
+      target: exportChoices,
+      key: 'dir',
+      label: 'Texture folder',
+      hint: `Empty: ${folder}/textures. A folder in src/app/ or src/toolkit/.`,
+    },
+    {
+      target: exportChoices,
+      key: 'overwrite',
+      kind: 'switch',
+      label: 'Overwrite',
+      hint: 'Replaces the files an earlier export wrote (they are backed up as any dev files write).',
+    },
+    {
+      type: 'button',
+      title: 'Export baked',
+      disabled: () => Boolean(getExportBlocker(materialId, getDecals())),
+      onClick: () => void exportAsync(host, materialId),
+    },
+    getNoteItem(() => {
+      if (isExporting) return 'Exporting…';
+      if (exportNote?.materialId === materialId) return exportNote.text;
+      const blocker = getExportBlocker(materialId, getDecals());
+      return blocker && blocker !== 'Bake first.'
+        ? blocker
+        : 'Writes the textures (PNGs and their texture JSONs) and the material: its decals the baked one, the decals as its decalsSource. One dev files commit.';
+    }),
+  ];
+};
+
 /**
- * The Decals tab's Bake folder: the mesh, the UV set and its overlap check, the size, "Bake" and
- * the live ↔ baked switch. A bake of another material is disposed (the tab is made for each).
+ * The Decals tab's Bake folder: a baked material's "Edit the source decals"; the mesh, the UV set
+ * and its overlap check, the size, "Bake" and the live ↔ baked switch; the export. A bake of
+ * another material is disposed (the tab is made for each).
  */
 export const getDecalBakeItems = (host: MaterialEditorTabHost): DebuggerPaneItem => {
   const materialId = host.getAsset()?.id ?? '';
@@ -314,6 +426,26 @@ export const getDecalBakeItems = (host: MaterialEditorTabHost): DebuggerPaneItem
     id: 'decals/bake',
     title: 'Bake',
     content: [
+      getNoteItem(() =>
+        getSourceDecals(host, getDecals())
+          ? 'This material draws baked decals. Edit the decals they were baked from (its decalsSource), then bake and export again.'
+          : ''
+      ),
+      {
+        type: 'button',
+        title: 'Edit the source decals',
+        hidden: () => !getSourceDecals(host, getDecals()),
+        onClick: () => {
+          const source = getSourceDecals(host, getDecals());
+          if (!source) return;
+          host.setLayerValue(MATERIAL_DECALS_LAYER_KEY, structuredClone(source), {
+            label: 'Decals: the source decals',
+            coalesceKey: 'source',
+            last: true,
+          });
+          host.refresh();
+        },
+      },
       getNoteItem(() => getStatusText(host, materialId, getDecals())),
       {
         target,
@@ -382,6 +514,7 @@ export const getDecalBakeItems = (host: MaterialEditorTabHost): DebuggerPaneItem
           );
         },
       },
+      ...getExportItems(host, materialId),
     ],
   };
 };

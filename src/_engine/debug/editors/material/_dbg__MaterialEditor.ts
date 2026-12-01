@@ -73,6 +73,7 @@ import {
 import {
   applyParamOverrides,
   clearAllMaterialEditorData,
+  clearSelectedLayerOverride,
   deleteCurrentCopy,
   editCameraFov,
   editCopyLayer,
@@ -313,6 +314,7 @@ const layerTabHost: MaterialEditorTabHost = {
   getLayerValue: getSelectedLayerValue,
   getLayerBaseValue: getSelectedLayerBaseValue,
   setLayerValue: editCopyLayer,
+  clearLayerOverride: clearSelectedLayerOverride,
   getLayerPreview: getSelectedLayerPreview,
   setLayerPreview: setSelectedLayerPreview,
   refresh: () => ui?.drawer.refresh(),

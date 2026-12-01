@@ -27,6 +27,7 @@ vi.mock(import('./_dbg__MaterialEditorStage'), async (importOriginal) => ({
 }));
 
 const {
+  clearSelectedLayerOverride,
   editCopyLayer,
   getLayerPreviewValues,
   getSelectedLayerPreview,
@@ -120,5 +121,15 @@ describe('the layer previews', () => {
     });
     expect(updateCopy).toHaveBeenCalled();
     expect(loadMaterial).not.toHaveBeenCalled();
+  });
+
+  it('clearing a layer’s override (an export wrote it into the file) ends its preview and makes the copy again', () => {
+    selectCrate();
+    setSelectedLayerPreview('decals', [baked]);
+    loadMaterial.mockClear();
+    clearSelectedLayerOverride('decals');
+    expect(fns.overrides).toEqual([{ key: 'decals', value: undefined }]);
+    expect(getSelectedLayerPreview('decals')).toBeUndefined();
+    expect(loadMaterial).toHaveBeenCalledWith('crate');
   });
 });

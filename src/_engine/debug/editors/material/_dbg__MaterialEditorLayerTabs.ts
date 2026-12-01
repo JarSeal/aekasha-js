@@ -43,6 +43,10 @@ export type MaterialEditorTabHost = {
   /** Sets the layer's value: on the copy (live, or by making it again), in the record, and for
    * undo. Nothing when no copy is on the stage. */
   setLayerValue: (key: string, value: unknown, edit: MaterialEditorLayerEdit) => void;
+  /** Ends the record's override of the layer (not recorded for undo) and makes the copy again
+   * with the material's own value: a tool that wrote the value into the material's file (the
+   * decal bake's export). */
+  clearLayerOverride: (key: string) => void;
   /** The layer's preview value on the copy (`setLayerPreview`), undefined without one. */
   getLayerPreview: (key: string) => unknown;
   /** Shows another value of the layer on the copy (made again with it), outside the record, the

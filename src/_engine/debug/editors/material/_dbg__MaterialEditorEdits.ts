@@ -113,6 +113,15 @@ export const endMaterialPreviews = () => {
 /** The layer values a new copy shows in place of the material's own (`setSelectedLayerPreview`). */
 export const getLayerPreviewValues = (): Readonly<Record<string, unknown>> => layerPreviews;
 
+/** Ends the selected material's override of a layer in its record (no undo entry: a tool wrote
+ * the value into the material's file) and makes the copy again, which shows the material's own. */
+export const clearSelectedLayerOverride = (key: string) => {
+  if (!selectedMaterialId) return;
+  setMaterialOverride(selectedMaterialId, 'layers', key, undefined);
+  delete layerPreviews[key];
+  hooks.loadMaterial(selectedMaterialId);
+};
+
 /** A layer's preview value on the selected material's copy, undefined without one. */
 export const getSelectedLayerPreview = (key: string) => layerPreviews[key];
 
