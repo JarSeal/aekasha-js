@@ -2,7 +2,7 @@ import * as THREE from 'three/webgpu';
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 
 // p398 D2: a placed decal's edits (their JSON form, in place or by placing it again, kept, undo),
-// its source's fields and "Snap to target". The pool's kernel and merging calls are recorded as in
+// its source's fields, "Snap to target", and the Decals tab's rows. The pool's kernel and merging calls are recorded as in
 // DecalSceneSpawn.test.ts; `AEK_debugDecals`, the generated data and the undo history are this
 // test's.
 const m = vi.hoisted(() => ({
@@ -76,7 +76,7 @@ vi.mock(import('../../merging/MergeMemberColor'), () => ({ setMergeMemberColor: 
 import { DEFAULT_ECS_WORLD_ID, ECSWorld } from '../../../kernel/ecs/ECS';
 import { ComponentType } from '../../../kernel/ecs/ECSCoreComponents';
 import type { MeshProps } from '../../../kernel/mesh/Mesh';
-import { createDecalEntityAsync } from '../DecalEntities';
+import { createDecalEntityAsync, decalSyncSystem } from '../DecalEntities';
 import type { DecalEntityDef } from '../DecalSchema';
 import { decalState } from '../DecalState';
 import { meshDecalSurface } from '../DecalSurfaces';
@@ -95,6 +95,9 @@ import {
   setPlacedDecalSourceField,
 } from './_dbg__DecalEntityEdits';
 import { findNearestDecalSurfacePoint } from './_dbg__DecalSnap';
+import { getPlacedDecalListData, getPoolListData, readDecalSummary } from './_dbg__DecalsTab';
+import { createDecalPool } from '../DecalPools';
+import { spawnDecal } from '../DecalSpawn';
 
 let world: ECSWorld;
 beforeAll(async () => {
@@ -329,5 +332,75 @@ describe('findNearestDecalSurfacePoint', () => {
     ]);
     expect(snap.distance).toBeCloseTo(0.4, 6);
     expect(findNearestDecalSurfacePoint(new THREE.Group(), { x: 0, y: 0, z: 0 })).toBeNull();
+  });
+});
+
+describe('the Decals tab', () => {
+  it('sums the pools and decals, and lists the placed decals, searched, a missing one marked', async () => {
+    const id = await placeCrack();
+    await placeCrack({ isJson: false });
+    world.addComponent(id, ComponentType.DEBUG_DATA, { name: 'Wall crack' });
+    // Off the wall: it misses, hidden until it hits
+    const missing = (await applyDecalEditsAsync(
+      'crack',
+      { position: { x: 5, y: 0, z: 0 } },
+      world
+    ))!;
+    decalSyncSystem(world);
+    expect(readDecalSummary(world)).toEqual({
+      pools: '1 (2 of 1024 places used)',
+      placed: '2 (1 drawn)',
+      spawned: '0',
+    });
+    const rows = getPlacedDecalListData('', world);
+    expect(rows.map((row) => [row.itemId, row.title, row.badge, row.suffix])).toEqual([
+      ['crack', 'Wall crack', 'AT', 'misses its target'],
+      [expect.stringMatching(/^#\d+$/), expect.stringMatching(/^#\d+$/), 'AT', undefined],
+    ]);
+    expect(rows[0].description).toBe('crack on wall · decals:walls_cutout');
+    // The app's disabled decal is a dimmed row with its toggle off; a missing one isn't
+    expect([rows[0].toggleValues, rows[0].disabled]).toEqual([[true], false]);
+    expect(missing).toBe(id);
+    expect(getPlacedDecalListData('wall CRACK', world).map((row) => row.itemId)).toEqual(['crack']);
+    expect(getPlacedDecalListData('nothing', world)).toEqual([]);
+  });
+
+  it("lists the live pools with their places, and the FIFO's pressure while full", () => {
+    const wall = addWall();
+    const pool = createDecalPool({
+      id: 'prints',
+      material: 'walls_cutout',
+      atlas: 'walls',
+      maxDecals: 2,
+      world,
+    });
+    const spawn = () =>
+      spawnDecal(pool, {
+        target: wall,
+        position: { x: 0, y: 1, z: 0 },
+        normal: { x: 0, y: 0, z: 1 },
+        source: { kind: 'ATLAS', cell: 'crack' },
+      });
+    spawn();
+    const row = () => getPoolListData(performance.now(), world).find((r) => r.itemId === 'prints')!;
+    expect(row()).toMatchObject({
+      suffix: '1 of 2',
+      description: '0 placed, 1 spawned · walls_cutout',
+    });
+    spawn();
+    expect(row().suffix).toBe('2 of 2, full');
+    // Full and taking the oldest's place: the warning and the rate
+    spawn();
+    spawn();
+    const pressed = getPoolListData(performance.now() + 1000, world).find(
+      (r) => r.itemId === 'prints'
+    )!;
+    expect(pressed.icon).toBe('warning');
+    expect(pressed.suffix).toMatch(/^2 of 2, FIFO \d+\.\d\/s$/);
+    expect(pressed.tooltip).toMatch(/^2 spawns took the oldest decal's place/);
+    pool.dispose();
+    expect(
+      getPoolListData(performance.now(), world).find((r) => r.itemId === 'prints')
+    ).toBeUndefined();
   });
 });

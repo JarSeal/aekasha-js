@@ -2,7 +2,7 @@
 // editor's Decals tab (D1), a layer tab the editor shows between Params and Settings, and the
 // preparer handing the fonts its text decals loaded to the current scene (Phase 2); the placed
 // decals' edit window (D2: its kind, the edits' undo, the save source and the profiler's entity
-// window opener).
+// window opener) and the Decals drawer tab.
 import { registerEntityWindowOpener } from '../../../debug/Profiler';
 import { registerMaterialEditorLayerTab } from '../../../debug/editors/material/_dbg__MaterialEditorLayerTabs';
 import { registerMaterialEditorPreparer } from '../../../debug/editors/material/_dbg__MaterialEditorPreparers';
@@ -18,6 +18,7 @@ import {
 } from './_dbg__DecalEntityEdits';
 import { createDecalEditContent, toggleDecalEditWindow } from './_dbg__DecalEntityWindow';
 import { registerDecalSaveSource } from './_dbg__DecalSave';
+import { createDecalsTab } from './_dbg__DecalsTab';
 import { materialDecalFontsPreparer } from './_dbg__MaterialDecalFonts';
 import { MATERIAL_DECALS_LAYER_KEY, updateMaterialDecalUniforms } from './_dbg__MaterialDecalEdits';
 import { createMaterialDecalsTab, MATERIAL_DECALS_TAB_ID } from './_dbg__MaterialEditorDecals';
@@ -42,7 +43,7 @@ const registerPlacedDecalsDebug = () => {
 
 /**
  * Registers the decals' debug tools: the material editor's Decals tab and its fonts' preparer,
- * and the placed decals' edit window.
+ * the placed decals' edit window and the Decals drawer tab.
  * @internal
  */
 export const _registerDecalsDebug = () => {
@@ -53,4 +54,5 @@ export const _registerDecalsDebug = () => {
   });
   registerMaterialEditorPreparer(materialDecalFontsPreparer);
   registerPlacedDecalsDebug();
+  createDecalsTab();
 };
