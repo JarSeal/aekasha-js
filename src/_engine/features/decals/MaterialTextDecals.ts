@@ -15,9 +15,9 @@
 // (`composeTextDecalPaint`), after a grid lookup inside the decal's rect only; its effects are
 // the text decals' parts (`TextDecalEffects.ts`, the context's texels its uniforms): wear and
 // stencil on the distances, the glow added over the emissive, and the paint's bevel as a slope in
-// em (`getTextDecalPaintSlope`), its normal built in the decal's frame and taken through the
-// mesh's UV frame as an atlas decal's normal (a material has no metres per em: its meshes'
-// scales differ), so `normalStrength` scales it.
+// em (`getTextDecalPaintSlope`), its normal built in the decal's frame, which the layer's
+// composite takes through the mesh's UV frame as an atlas decal's normal (a material has no
+// metres per em: its meshes' scales differ), so `normalStrength` scales it.
 import { float, Fn, If, texture, uniform, vec2, vec3 } from 'three/tsl';
 import * as THREE from 'three/webgpu';
 import { runInAssetOwnerScope } from '../../kernel/assets/AssetOwners';
@@ -27,11 +27,7 @@ import { getFont, loadFontAsync, type FontData } from '../text/Fonts';
 import { getMtsdfScreenPxRange, type MtsdfAtlas } from '../text/MtsdfNode';
 import { getTextEffectReach } from '../text/TextEffectLayout';
 import type { MaterialDecal, MaterialTextDecalSource } from './DecalTypes';
-import {
-  getMaterialDecalUvFrame,
-  type MaterialDecalLayerPaint,
-  type MaterialDecalPlace,
-} from './MaterialDecalLayer';
+import type { MaterialDecalLayerPaint, MaterialDecalPlace } from './MaterialDecalLayer';
 import {
   buildTextDecalGrid,
   TEXT_DECAL_CELL_GLYPHS,
@@ -133,8 +129,9 @@ const toMtsdfAtlas = (font: FontData): MtsdfAtlas => ({
   type: font.type,
 });
 
-/** The bevel's normal in view space: `(−slope × normalStrength, 1)` in the decal's frame, turned
- * by its rotation into the UV's axes, through the mesh's UV frame (an atlas decal's normal's way) */
+/** The bevel's normal: `(−slope × normalStrength, 1)` in the decal's frame, turned by its
+ * rotation into the UV's axes (the paint's normal, which the composite takes through the mesh's UV
+ * frame, as an atlas decal's) */
 const getBevelNormal = (slope: N<'vec2'>, place: MaterialDecalPlace) => {
   const { cos: c, sin: s } = place;
   const scaled = slope.mul(place.normalStrength).negate() as unknown as N<'vec2'>;
@@ -143,7 +140,7 @@ const getBevelNormal = (slope: N<'vec2'>, place: MaterialDecalPlace) => {
     scaled.x.mul(s).add(scaled.y.mul(c)),
     1
   );
-  return getMaterialDecalUvFrame(place.set).mul(turned).normalize() as unknown as N<'vec3'>;
+  return turned as unknown as N<'vec3'>;
 };
 
 /** What `createMaterialTextDecals` gives the layer: a decal's paint, or `null` (left out). */

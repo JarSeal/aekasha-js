@@ -32,6 +32,8 @@ export type {
   MaterialDecalSource,
   MaterialTextDecalSource,
 } from './DecalTypes';
+export { bakeMaterialDecalsAsync } from './BakeMaterialDecals';
+export type { BakedMaterialDecals, BakeMaterialDecalsOpts } from './BakeMaterialDecals';
 export { decals } from './DecalsFeature';
 export { createTextDecalPool } from './TextDecals';
 export type { CreateTextDecalPoolOpts } from './TextDecals';

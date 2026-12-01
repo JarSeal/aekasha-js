@@ -26,6 +26,7 @@ import {
   step,
   TBNViewMatrix,
   texture,
+  transpose,
   uniform,
   uv,
   vec2,
@@ -56,8 +57,13 @@ type N<T extends string> = THREE.Node<T>;
 /** A UV set's attribute (three's `uv(index)`, whose index the local typings leave out) */
 const uvSet = uv as unknown as (index: number) => N<'vec2'>;
 
-/** The sockets a material's decals write: colour always, the rest where the type has them */
-type DecalSockets = { normal: boolean; surface: boolean; emissive: boolean };
+/**
+ * The sockets a material's decals write: colour always, the normal where the type reads one, the
+ * roughness and metalness on a standard or physical material, the emissive where it has one or a
+ * decal emits.
+ * @internal
+ */
+export type MaterialDecalSockets = { normal: boolean; surface: boolean; emissive: boolean };
 
 /** A decal's uniforms (its placement and values), kept in `userData.uniforms.decal<i>_<name>`. */
 export type MaterialDecalUniforms = {
@@ -102,21 +108,41 @@ export const getMaterialDecalLocalUv = (
 /** The sockets the material's type reads (basic: no normal, its shader's is the geometry's), and
  * the emissive only when the material has one or a decal sets one, an `ATLAS` decal's `emissive`,
  * a `TEXT` decal's glowing fill or a `BAKED` decal's emissive texture (setting it adds a term) */
-const getDecalSockets = (material: THREE.NodeMaterial, decals: readonly MaterialDecal[]) => {
+const getDecalSockets = (
+  material: THREE.NodeMaterial,
+  decals: readonly MaterialDecal[]
+): MaterialDecalSockets => {
   const flags = material as Partial<Record<string, unknown>>;
   return {
     normal: !flags.isMeshBasicMaterial,
     surface: Boolean(flags.isMeshStandardMaterial),
-    emissive:
-      Boolean(flags.emissive) ||
-      decals.some(
-        (decal) =>
-          decal.emissive != null ||
-          ((decal.source.kind === 'TEXT' || decal.source.kind === 'BAKED') &&
-            Boolean(decal.source.emissive))
-      ),
-  } satisfies DecalSockets;
+    emissive: Boolean(flags.emissive) || doDecalsEmit(decals),
+  };
 };
+
+/** Whether a decal emits: an `ATLAS` decal's `emissive`, a `TEXT` or `BAKED` source's emissive */
+const doDecalsEmit = (decals: readonly MaterialDecal[]) =>
+  decals.some(
+    (decal) =>
+      decal.emissive != null ||
+      ((decal.source.kind === 'TEXT' || decal.source.kind === 'BAKED') &&
+        Boolean(decal.source.emissive))
+  );
+
+/**
+ * The sockets a material type's decals write, for their bake: the normal unless basic, the
+ * roughness and metalness on a standard or physical type (or its node material), the emissive
+ * only when a decal emits (a covered emissive is the bake's coverage).
+ * @internal
+ */
+export const getMaterialTypeDecalSockets = (
+  type: string,
+  decals: readonly MaterialDecal[]
+): MaterialDecalSockets => ({
+  normal: !type.startsWith('BASIC'),
+  surface: /^(STANDARD|PHYSICAL)/.test(type),
+  emissive: doDecalsEmit(decals),
+});
 
 /**
  * The view-space frame of a UV set: three's TBN for set 0 (the normal map's, its tangents or its
@@ -144,7 +170,7 @@ export const getMaterialDecalUvFrame = (set: number) => {
 const createDecalUniforms = (
   decal: MaterialDecal,
   rect: readonly number[] | undefined,
-  sockets: DecalSockets
+  sockets: MaterialDecalSockets
 ): MaterialDecalUniforms => {
   const { center, size, rotation = 0 } = decal.uv;
   const uniforms: MaterialDecalUniforms = {
@@ -172,7 +198,7 @@ type SocketNodes = {
   emissive?: N<'vec3'>;
 };
 
-const readSockets = (material: THREE.NodeMaterial, sockets: DecalSockets): SocketNodes => {
+const readSockets = (material: THREE.NodeMaterial, sockets: MaterialDecalSockets): SocketNodes => {
   const mat = material as THREE.MeshStandardNodeMaterial;
   const hasEmissive = Boolean((mat as { emissive?: unknown }).emissive);
   return {
@@ -217,8 +243,9 @@ export type MaterialDecalPlace = {
 
 /**
  * What a decal's source paints over the sockets: its albedo by its alpha (its opacity and the
- * rect's in it), and where it has them its normal (view space), roughness and metalness, and
- * emissive (none: the material's covered by its alpha).
+ * rect's in it), and where it has them its normal (in its UV set's tangent space: u, v and out of
+ * the surface, not normalised; the composite takes it through the set's frame), roughness and
+ * metalness, and emissive (none: the material's covered by its alpha).
  * @internal
  */
 export type MaterialDecalLayerPaint = {
@@ -264,8 +291,7 @@ export const loadMaterialTextDecalsAsync = async (
 };
 
 /** A tangent-space normal's XY as a texture stores it (0..1), × `strength` (Z from the stored XY,
- * so 0 is flat), turned by the decal's rotation into the UV's axes, through the UV set's frame
- * into view space */
+ * so 0 is flat), turned by the decal's rotation into the UV's axes: the paint's normal */
 const decodeDecalNormal = (
   stored: N<'vec2'>,
   strength: N<'float'>,
@@ -282,7 +308,7 @@ const decodeDecalNormal = (
     scaled.x.mul(s).add(scaled.y.mul(c)),
     z
   );
-  return getMaterialDecalUvFrame(place.set).mul(turned).normalize() as N<'vec3'>;
+  return turned as N<'vec3'>;
 };
 
 /** An `ATLAS` decal's paint: its cell's albedo and opacity, its normal and roughness, no metal */
@@ -291,7 +317,7 @@ const paintAtlasDecal = (
   u: MaterialDecalUniforms & { rect: NonNullable<MaterialDecalUniforms['rect']> },
   place: MaterialDecalPlace,
   atlasSize: { width: number; height: number },
-  nodes: SocketNodes,
+  sockets: MaterialDecalSockets,
   sampleSlot: (atlas: string, slot: string, cellUv: N<'vec2'>) => N<'vec4'>
 ): MaterialDecalLayerPaint => {
   const { atlas } = decal.source;
@@ -307,9 +333,9 @@ const paintAtlasDecal = (
     albedo: albedoAlpha.rgb.mul(u.color) as N<'vec3'>,
     alpha: albedoAlpha.a.mul(u.opacity).mul(inside) as N<'float'>,
   };
-  if (nodes.normal || nodes.roughness) {
+  if (sockets.normal || sockets.surface) {
     const data = sampleSlot(atlas, DECAL_ATLAS_SLOTS.normalRough, cellUv);
-    if (nodes.normal)
+    if (sockets.normal)
       paint.normal = decodeDecalNormal(data.rg as N<'vec2'>, u.normalStrength, place);
     // A decal is paint or grime: no metal
     paint.roughness = (u.roughness ?? data.b) as N<'float'>;
@@ -330,7 +356,7 @@ const paintBakedDecal = (
   source: MaterialBakedDecalSource,
   u: MaterialDecalUniforms,
   place: MaterialDecalPlace,
-  nodes: SocketNodes,
+  sockets: MaterialDecalSockets,
   sampleTexture: (id: string, at: N<'vec2'>) => N<'vec4'>
 ): MaterialDecalLayerPaint => {
   const { local, inside } = place;
@@ -339,14 +365,14 @@ const paintBakedDecal = (
     albedo: albedo.rgb.mul(u.color) as N<'vec3'>,
     alpha: albedo.a.mul(u.opacity).mul(inside) as N<'float'>,
   };
-  if (source.normalRough && (nodes.normal || nodes.roughness)) {
+  if (source.normalRough && (sockets.normal || sockets.surface)) {
     const data = sampleTexture(source.normalRough, local);
-    if (nodes.normal)
+    if (sockets.normal)
       paint.normal = decodeDecalNormal(data.rg as N<'vec2'>, u.normalStrength, place);
     paint.roughness = data.b as N<'float'>;
     paint.metalness = data.a as N<'float'>;
   }
-  if (source.emissive && nodes.emissive) {
+  if (source.emissive && sockets.emissive) {
     paint.glow = sampleTexture(source.emissive, local)
       .rgb.mul(source.emissiveScale ?? 1)
       .mul(u.opacity)
@@ -357,47 +383,32 @@ const paintBakedDecal = (
 
 /** The textures a `BAKED` decal samples on these sockets that aren't registered (it's left out
  * then: a missing one would be a white texel over the whole mesh) */
-const getMissingBakedTextures = (source: MaterialBakedDecalSource, nodes: SocketNodes) =>
+const getMissingBakedTextures = (source: MaterialBakedDecalSource, sockets: MaterialDecalSockets) =>
   [
     source.albedo,
-    nodes.normal || nodes.roughness ? source.normalRough : undefined,
-    nodes.emissive ? source.emissive : undefined,
+    sockets.normal || sockets.surface ? source.normalRough : undefined,
+    sockets.emissive ? source.emissive : undefined,
   ].filter((id): id is string => Boolean(id) && !doesTextureExist(id as string));
 
+/** A decal's paint as built: its index in the list and its UV set */
+type BuiltDecalPaint = { index: number; set: number; paint: MaterialDecalLayerPaint };
+
 /**
- * Builds a material's decals into its sockets (`decals()`' material layer): each decal's source
- * painted where its UV rect covers the mesh, in order, each by its alpha (× its opacity). An
- * `ATLAS` decal's cell: its albedo (× `color`) over the colour, its normal (× `normalStrength`,
- * turned by its rotation, through the mesh's tangent frame into view space) over the normal, its
- * roughness (its cell's, or `roughness`) and metalness 0 over a standard or physical material's,
- * its `emissive` (or none, covering the material's) over the emissive. A `TEXT` decal's text
- * (`MaterialTextDecals.ts`): its fill and outline (× `color`) over the colour, worn and cut by its
- * `wear` and `stencil`, its paint's bevel (`paint.thickness`, × `normalStrength`) over the normal,
- * its paint's roughness and metalness, covering the emissive, its `emissive` glow added. A
- * `BAKED` decal's textures (`paintBakedDecal`): the decals baked into them, as one decal. A decal
- * whose atlas, cell or baked textures aren't loaded, whose font or text code isn't
- * (`loadMaterialTextDecalsAsync`), is left out, warned; past `MAX_MATERIAL_DECALS` the rest,
- * warned; a terrain material's all (a decal set is its route).
- * @internal
+ * Each decal's paint, in order: its uniforms (kept in `uniforms` as `decal<i>_<name>`), its place
+ * and its source's paint. A decal whose atlas, cell or baked textures aren't loaded, whose font or
+ * text code isn't (`loadMaterialTextDecalsAsync`), is left out, warned; past `MAX_MATERIAL_DECALS`
+ * the rest, silently (the caller warns).
+ * @param owner what a text decal's glyph grid store is disposed with
  */
-export const applyMaterialDecals = (
-  material: THREE.NodeMaterial,
+const buildDecalPaints = (
+  owner: THREE.Material,
   decals: readonly MaterialDecal[],
-  ctx: MaterialLayerContext
-) => {
+  ctx: MaterialLayerContext,
+  sockets: MaterialDecalSockets,
+  uniforms: Record<string, unknown>,
+  where: string
+): BuiltDecalPaint[] => {
   const text = textModule;
-  if (!decals.length) return;
-  const where = `Material "${ctx.materialId}"`;
-  if (material.userData.terrainDefine) {
-    lwarn(`${where} is a terrain material: its decals are left out (use a decal set).`);
-    return;
-  }
-  if (decals.length > MAX_MATERIAL_DECALS) {
-    lwarn(`${where} has ${decals.length} decals: only the first ${MAX_MATERIAL_DECALS} are built.`);
-  }
-  const sockets = getDecalSockets(material, decals);
-  const nodes = readSockets(material, sockets);
-  const uniforms = (material.userData.uniforms ??= {}) as Record<string, unknown>;
   // One texture node per texture (an atlas slot, a baked output), its samples `.sample()`s of it:
   // one binding each
   const textureNodes = new Map<string, THREE.TextureNode>();
@@ -415,7 +426,7 @@ export const applyMaterialDecals = (
     sampleTexture(getAtlasSlotTextureId(atlas, slot), cellUv);
   let texts: ReturnType<MaterialTextDecalsModule['createMaterialTextDecals']> | undefined;
 
-  let built = 0;
+  const built: BuiltDecalPaint[] = [];
   decals.slice(0, MAX_MATERIAL_DECALS).forEach((decal, index) => {
     const { source } = decal;
     let rect: readonly number[] | undefined;
@@ -433,7 +444,7 @@ export const applyMaterialDecals = (
       }
       rect = info.uv;
     } else if (source.kind === 'BAKED') {
-      const missing = getMissingBakedTextures(source, nodes);
+      const missing = getMissingBakedTextures(source, sockets);
       if (missing.length) {
         lwarn(
           `${where}'s decal ${index}: its baked texture${missing.length > 1 ? 's' : ''} ${missing.map((id) => `"${id}"`).join(', ')} ${missing.length > 1 ? "aren't" : "isn't"} loaded: the decal is left out.`
@@ -469,8 +480,8 @@ export const applyMaterialDecals = (
       opacity: u.opacity,
       normalStrength: u.normalStrength,
       set,
-      hasNormal: Boolean(nodes.normal),
-      hasEmissive: Boolean(nodes.emissive),
+      hasNormal: sockets.normal,
+      hasEmissive: sockets.emissive,
     };
     let paint: MaterialDecalLayerPaint | null;
     if (source.kind === 'ATLAS') {
@@ -479,27 +490,65 @@ export const applyMaterialDecals = (
         u as MaterialDecalUniforms & { rect: NonNullable<MaterialDecalUniforms['rect']> },
         place,
         atlasSize as { width: number; height: number },
-        nodes,
+        sockets,
         sampleSlot
       );
     } else if (source.kind === 'BAKED') {
-      paint = paintBakedDecal(source, u, place, nodes, sampleTexture);
+      paint = paintBakedDecal(source, u, place, sockets, sampleTexture);
     } else {
-      texts ??= (text as MaterialTextDecalsModule).createMaterialTextDecals(
-        material,
-        uniforms,
-        where
-      );
+      texts ??= (text as MaterialTextDecalsModule).createMaterialTextDecals(owner, uniforms, where);
       paint = texts.build({ ...decal, source }, index, place);
     }
     if (!paint) return;
-    built++;
     for (const [name, node] of Object.entries(u)) uniforms[`decal${index}_${name}`] = node;
+    built.push({ index, set, paint });
+  });
+  return built;
+};
 
+/**
+ * Builds a material's decals into its sockets (`decals()`' material layer): each decal's source
+ * painted where its UV rect covers the mesh, in order, each by its alpha (× its opacity). An
+ * `ATLAS` decal's cell: its albedo (× `color`) over the colour, its normal (× `normalStrength`,
+ * turned by its rotation, through the mesh's tangent frame into view space) over the normal, its
+ * roughness (its cell's, or `roughness`) and metalness 0 over a standard or physical material's,
+ * its `emissive` (or none, covering the material's) over the emissive. A `TEXT` decal's text
+ * (`MaterialTextDecals.ts`): its fill and outline (× `color`) over the colour, worn and cut by its
+ * `wear` and `stencil`, its paint's bevel (`paint.thickness`, × `normalStrength`) over the normal,
+ * its paint's roughness and metalness, covering the emissive, its `emissive` glow added. A
+ * `BAKED` decal's textures (`paintBakedDecal`): the decals baked into them, as one decal. A decal
+ * whose atlas, cell or baked textures aren't loaded, whose font or text code isn't
+ * (`loadMaterialTextDecalsAsync`), is left out, warned; past `MAX_MATERIAL_DECALS` the rest,
+ * warned; a terrain material's all (a decal set is its route).
+ * @internal
+ */
+export const applyMaterialDecals = (
+  material: THREE.NodeMaterial,
+  decals: readonly MaterialDecal[],
+  ctx: MaterialLayerContext
+) => {
+  if (!decals.length) return;
+  const where = `Material "${ctx.materialId}"`;
+  if (material.userData.terrainDefine) {
+    lwarn(`${where} is a terrain material: its decals are left out (use a decal set).`);
+    return;
+  }
+  if (decals.length > MAX_MATERIAL_DECALS) {
+    lwarn(`${where} has ${decals.length} decals: only the first ${MAX_MATERIAL_DECALS} are built.`);
+  }
+  const sockets = getDecalSockets(material, decals);
+  const nodes = readSockets(material, sockets);
+  const uniforms = (material.userData.uniforms ??= {}) as Record<string, unknown>;
+  const built = buildDecalPaints(material, decals, ctx, sockets, uniforms, where);
+  // None built: the sockets stay as they were
+  if (!built.length) return;
+
+  for (const { set, paint } of built) {
     const { alpha } = paint;
     nodes.color = vec4(mix(nodes.color.rgb, paint.albedo, alpha), nodes.color.a) as N<'vec4'>;
     if (nodes.normal && paint.normal) {
-      nodes.normal = mix(nodes.normal, paint.normal, alpha).normalize() as N<'vec3'>;
+      const normal = getMaterialDecalUvFrame(set).mul(paint.normal).normalize();
+      nodes.normal = mix(nodes.normal, normal, alpha).normalize() as N<'vec3'>;
     }
     if (nodes.roughness && nodes.metalness && paint.roughness && paint.metalness) {
       nodes.roughness = mix(nodes.roughness, paint.roughness, alpha) as N<'float'>;
@@ -509,14 +558,98 @@ export const applyMaterialDecals = (
       const covered = mix(nodes.emissive, paint.emissive ?? vec3(0, 0, 0), alpha) as N<'vec3'>;
       nodes.emissive = (paint.glow ? covered.add(paint.glow) : covered) as N<'vec3'>;
     }
-  });
-
-  // None built: the sockets stay as they were
-  if (!built) return;
+  }
   const mat = material as THREE.MeshStandardNodeMaterial;
   mat.colorNode = nodes.color;
   if (nodes.normal) mat.normalNode = nodes.normal;
   if (nodes.roughness) mat.roughnessNode = nodes.roughness;
   if (nodes.metalness) mat.metalnessNode = nodes.metalness;
   if (nodes.emissive) mat.emissiveNode = nodes.emissive;
+};
+
+/**
+ * The graphs of a decal bake's outputs: the decals alone, composited over a transparent base as
+ * they are over a material's sockets, premultiplied, then stored straight (so one `BAKED` decal
+ * over the sockets by `albedo`'s alpha gives what the decals gave).
+ * @internal
+ */
+export type MaterialDecalBakeNodes = {
+  /** RGB the decals' colour, straight; A their coverage. */
+  albedo: N<'vec4'>;
+  /** RG the normal's XY in the bake's UV set's tangent space (0..1), B roughness, A metalness:
+   * when the type reads a normal or a surface. */
+  normalRough?: N<'vec4'>;
+  /** RGB the light the decals emit, premultiplied by their coverage, A 1: when a decal emits. */
+  emissive?: N<'vec4'>;
+};
+
+/** A paint's normal in the bake's UV set's tangent space: as it is in the same set, else through
+ * the decal's set's frame into view space and back through the bake set's (its transpose: the
+ * frames are near orthonormal) */
+const toBakeTangentNormal = (normal: N<'vec3'>, set: number, bakeSet: number) => {
+  if (set === bakeSet) return normal.normalize() as N<'vec3'>;
+  const view = getMaterialDecalUvFrame(set).mul(normal);
+  return transpose(getMaterialDecalUvFrame(bakeSet)).mul(view).normalize() as N<'vec3'>;
+};
+
+/**
+ * A material's decals as a bake's output graphs, in the UV space of `bakeSet` (the bake draws the
+ * mesh there): each decal built as the layer builds it (its uniforms in `owner.userData.uniforms`,
+ * a text decal's grid store disposed with `owner`), composited over a transparent base. A decal
+ * without a normal of its own (a text decal without raised paint) bakes a flat one: under it the
+ * material's own normal no longer shows through. Null when no decal is built (each warned).
+ * @internal
+ * @param owner a material standing for the bake: its uniforms and disposal (never drawn)
+ * @param sockets the sockets the material type has (`getMaterialTypeDecalSockets`)
+ * @param bakeSet the UV set the bake is laid out in
+ */
+export const buildMaterialDecalBakeNodes = (
+  owner: THREE.Material,
+  decals: readonly MaterialDecal[],
+  ctx: MaterialLayerContext,
+  sockets: MaterialDecalSockets,
+  bakeSet: number
+): MaterialDecalBakeNodes | null => {
+  const where = `The decal bake "${ctx.materialId}"`;
+  const uniforms = (owner.userData.uniforms ??= {}) as Record<string, unknown>;
+  const built = buildDecalPaints(owner, decals, ctx, sockets, uniforms, where);
+  if (!built.length) return null;
+
+  let color = vec3(0, 0, 0) as N<'vec3'>;
+  let coverage = float(0) as unknown as N<'float'>;
+  let normal = vec3(0, 0, 0) as N<'vec3'>;
+  let roughness = float(0) as unknown as N<'float'>;
+  let metalness = float(0) as unknown as N<'float'>;
+  let emissive = vec3(0, 0, 0) as N<'vec3'>;
+  for (const { set, paint } of built) {
+    const { alpha } = paint;
+    // Premultiplied: mix(sum, value, alpha) is value × alpha over the sum × (1 − alpha)
+    color = mix(color, paint.albedo, alpha) as N<'vec3'>;
+    coverage = mix(coverage, float(1), alpha) as unknown as N<'float'>;
+    if (sockets.normal) {
+      const tangent = paint.normal
+        ? toBakeTangentNormal(paint.normal, set, bakeSet)
+        : (vec3(0, 0, 1) as N<'vec3'>);
+      normal = mix(normal, tangent, alpha) as N<'vec3'>;
+    }
+    if (sockets.surface && paint.roughness && paint.metalness) {
+      roughness = mix(roughness, paint.roughness, alpha) as unknown as N<'float'>;
+      metalness = mix(metalness, paint.metalness, alpha) as unknown as N<'float'>;
+    }
+    if (sockets.emissive) {
+      emissive = mix(emissive, paint.emissive ?? vec3(0, 0, 0), alpha) as N<'vec3'>;
+      if (paint.glow) emissive = emissive.add(paint.glow) as N<'vec3'>;
+    }
+  }
+  // Straight: each sum over the coverage (0 past the decals)
+  const over = max(coverage, float(1e-4));
+  const nodes: MaterialDecalBakeNodes = {
+    albedo: vec4(color.div(over), coverage) as N<'vec4'>,
+  };
+  if (sockets.normal || sockets.surface) {
+    const xy = clamp(normal.xy.div(over), -1, 1).mul(0.5).add(0.5);
+    nodes.normalRough = vec4(xy, roughness.div(over), metalness.div(over)) as N<'vec4'>;
+  }
+  if (sockets.emissive) nodes.emissive = vec4(emissive, 1) as N<'vec4'>;
+  return nodes;
 };

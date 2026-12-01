@@ -70,15 +70,27 @@ export type BakeBuildContext = {
 };
 
 /**
- * A mesh a bake draws in its UV space ({@link BakeTextureOpts}' `mesh`): its geometry, with a `uv`
- * attribute, placed in the world by `matrixWorld`.
+ * A mesh a bake draws in its UV space ({@link BakeTextureOpts}' `mesh`): its geometry, with the
+ * UV set's attribute, placed in the world by `matrixWorld`.
  */
 export type BakeMesh = {
-  /** The geometry drawn: each vertex at its `uv` in the texture. Keep it alive for `rebake()`. */
+  /** The geometry drawn: each vertex at its UV in the texture. Keep it alive for `rebake()`. */
   geometry: THREE.BufferGeometry;
   /** Where the mesh stands, for the graph's world position and normal (default the identity). */
   matrixWorld?: THREE.Matrix4;
+  /** The UV set the texture is laid out in, 0 to 3 (`uv`, `uv1`, …; default 0): the build
+   * context's `uv` is that set's. */
+  uvSet?: number;
 };
+
+/**
+ * A UV set's attribute name: `uv`, `uv1`, `uv2`, `uv3`.
+ * @internal
+ */
+export const getUvSetAttributeName = (set: number) => (set ? `uv${set}` : 'uv');
+
+/** A UV set's attribute node (three's `uv(index)`, whose index the local typings leave out) */
+const uvSetNode = (set: number) => (uv as unknown as (index: number) => THREE.Node<'vec2'>)(set);
 
 /** What {@link bakeTexture} bakes. */
 export type BakeTextureOpts = {
@@ -109,8 +121,9 @@ export type BakeTextureOpts = {
    * Bakes in a mesh's UV space instead of over the whole texture: its triangles drawn at their
    * UVs, both faces, so a texel holds the graph at the surface point its UV maps to (the mesh's
    * attributes, `positionWorld`, `normalWorldGeometry`; `ctx.uv` the mesh's UV), eg. a block's
-   * colour map. A texel no triangle covers keeps the clear (transparent black: no dilation), and
-   * the camera is the bake's (at the origin), so a graph shouldn't read the view or the facing.
+   * colour map, in its `uvSet` (default 0). A texel no triangle covers keeps the clear
+   * (transparent black: no dilation), and the camera is the bake's (at the origin), so a graph
+   * shouldn't read the view or the facing.
    */
   mesh?: BakeMesh;
 };
@@ -192,8 +205,8 @@ const createFullScreenVertexNode = () =>
 // A mesh vertex at its UV: u across, v = 0 the target's top row (a render target's v = 0 is the
 // top of the rendered image on both backends), so a material sampling the bake at the mesh's UV
 // reads what the graph wrote for that point
-const createUvSpaceVertexNode = () => {
-  const meshUv = uv() as unknown as THREE.Node<'vec2'>;
+const createUvSpaceVertexNode = (set: number) => {
+  const meshUv = uvSetNode(set);
   const x = meshUv.x.mul(2).sub(1) as THREE.Node<'float'>;
   const y = float(1).sub(meshUv.y.mul(2)) as unknown as THREE.Node<'float'>;
   return vec4(x, y, 0, 1);
@@ -214,8 +227,15 @@ const resolveOutputNodes = (opts: BakeTextureOpts, ctx: BakeBuildContext) => {
 
 const validateOpts = (opts: BakeTextureOpts) => {
   const { id, outputs, layers = 1, mesh } = opts;
-  if (mesh && !mesh.geometry.getAttribute('uv')) {
-    throw new Error(`bakeTexture: the mesh of "${id}" has no uv attribute to bake in.`);
+  if (mesh) {
+    const set = mesh.uvSet ?? 0;
+    if (!Number.isInteger(set) || set < 0 || set > 3) {
+      throw new Error(`bakeTexture: the mesh of "${id}" has the UV set ${set}; it takes 0 to 3.`);
+    }
+    const name = getUvSetAttributeName(set);
+    if (!mesh.geometry.getAttribute(name)) {
+      throw new Error(`bakeTexture: the mesh of "${id}" has no ${name} attribute to bake in.`);
+    }
   }
   if (outputs.length < 1 || outputs.length > MAX_OUTPUTS) {
     throw new Error(
@@ -293,7 +313,14 @@ const createOutputNode = (target: THREE.RenderTarget, nodes: THREE.Node[]) => {
   return mrt(outputs);
 };
 
-const createBakeMaterial = (id: string, node: THREE.Node, isMesh: boolean) => {
+/**
+ * A bake's material: no blending, depth or fog, the full-screen triangle's vertices, or a mesh's
+ * at its UVs in a set (both faces: a mirrored island's triangles face away).
+ * @internal
+ * @param meshUvSet the mesh's UV set, or null for the full-screen triangle
+ */
+export const createBakeMaterial = (id: string, node: THREE.Node, meshUvSet: number | null) => {
+  const isMesh = meshUvSet !== null;
   const material = new THREE.NodeMaterial();
   material.name = `TextureBaker.${id}`;
   material.blending = THREE.NoBlending;
@@ -302,7 +329,7 @@ const createBakeMaterial = (id: string, node: THREE.Node, isMesh: boolean) => {
   material.fog = false;
   // A UV island may be mirrored: its triangles face away in UV space
   if (isMesh) material.side = THREE.DoubleSide;
-  material.vertexNode = isMesh ? createUvSpaceVertexNode() : createFullScreenVertexNode();
+  material.vertexNode = isMesh ? createUvSpaceVertexNode(meshUvSet) : createFullScreenVertexNode();
   material.fragmentNode = node;
   return material;
 };
@@ -553,14 +580,18 @@ export const bakeTexture = (opts: BakeTextureOpts): Promise<BakedTexture> => {
   const { width, height } = getBakeSize(opts.size, 'bakeTexture');
   const layerNode = uniform(0, 'int') as THREE.UniformNode<'int', number>;
   const ctx: BakeBuildContext = {
-    uv: uv() as unknown as THREE.Node<'vec2'>,
+    uv: uvSetNode(opts.mesh?.uvSet ?? 0),
     layer: layerNode as unknown as THREE.Node<'int'>,
     texel: vec2(1 / width, 1 / height) as unknown as THREE.Node<'vec2'>,
   };
   const nodes = resolveOutputNodes(opts, ctx);
 
   const target = createBakeTarget(renderer, opts, width, height);
-  const material = createBakeMaterial(opts.id, createOutputNode(target, nodes), Boolean(opts.mesh));
+  const material = createBakeMaterial(
+    opts.id,
+    createOutputNode(target, nodes),
+    opts.mesh ? opts.mesh.uvSet ?? 0 : null
+  );
   const { object, camera } = createBakeObject(opts, material);
 
   const textures: Record<string, THREE.Texture> = {};
