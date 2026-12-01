@@ -111,6 +111,86 @@ of it in the repo):
     all it reads.
   - Not measured, not needed: route 3 (a TypeScript port of msdfgen's core), since B2 leaves
     170 kB of room.
+- **The time in a browser worker, the PC** (Windows Chrome 157 from WSL2, headless, one worker on
+  a 16-thread CPU; the production build of the spike page; the lean subsets of step 1, Latin +
+  Cyrillic 508 inked glyphs and the CJK set's 2,135 kanji; each count on fresh glyphs, the
+  median of 5 runs, 3 for 500; `pxRange` 8; ms per glyph, everything the worker does for it):
+
+  | Candidate | Size | Latin: 1 / 50 / 500 | CJK: 1 / 50 / 500 | Of it, the true SDF (Latin / CJK) |
+  |---|---|---|---|---|
+  | A: msdfgen-wasm + fontkit | 48 | 7.3 / 3.89 / 3.98 | 8.3 / 9.93 / 11.68 | 0.49-0.61 / 1.44-1.60 |
+  | B1: Zappar + fontkit | 48 | 8.3 / 3.79 / 3.82 | 7.7 / 8.86 / 11.60 | 0.53-1.1 / 1.2-1.5 |
+  | B2: Zappar + `glyf` reader | 48 | 10.2 / 3.95 / 3.84 | 7.2 / 9.54 / 11.41 | 0.50-2.0 / 1.3-1.5 |
+  | B2, no overlap fix | 48 | 7.1 / 4.41 / 3.77 | 6.4 / 8.98 / 11.36 | |
+  | B2 | 32 | 5.3 / 2.52 / 2.27 | 3.4 / 4.87 / 6.50 | 0.27-0.8 / 0.4-0.7 |
+  | B2, no overlap fix | 32 | 5.1 / 2.13 / 2.42 | 4.2 / 5.32 / 6.37 | |
+  | **S: `glyf` reader + true SDF only** | 48 | 2.1 / **0.61** / **0.55** | 1.3 / **1.44** / **1.57** | all of it |
+  | **S** | 32 | 0.7 / **0.24** / **0.29** | 0.8 / **0.61** / **0.77** | all of it |
+
+  - **msdfgen's MSDF is the cost:** about 3.3 ms a Latin glyph and 8-10 a CJK one at 48 px, the
+    same in both WebAssembly builds (one msdfgen, its error correction included; neither exposes
+    its settings). Zappar's overlap fix costs nothing measurable on this font (no overlapping
+    contours). At 32 px it's about 2 and 4.5-5.8 ms. **No msdfgen route meets the 2 ms limit,
+    even on the desktop.** The single glyph is slower per glyph than a batch (the first call's
+    warm-up), and CJK's 500 more than its 50 (the later Jōyō slices are denser kanji).
+  - **Candidate S** (found by this step, not in the plan): no msdfgen, the true SDF written into
+    all four channels, so the text graph's median of RGB reads the same field as its alpha and
+    the graph doesn't change. Its worker is **6.3 kB minified, 2.9 kB gzipped, no `.wasm`**. What
+    it gives up: an SDF rounds sharp corners when magnified, which MSDF exists to keep; p391
+    measured the true SDF's corners within 0.45 atlas px of the outline at 48 px, against 0.41 for
+    msdfgen's median, so the rounding shows only on text drawn many times its atlas size.
+  - **Correctness** against A (the encoder's generator), the median's side of the edge per pixel
+    on a sample (60 Latin and Cyrillic glyphs, 30 kanji): B1 and B2's tiles the same sizes as A's
+    (with the box from the flattened outline: Zappar's `getGlyphShape` is in em units, its box
+    always holding the origin), the median within 3 of 255 (0.1 px of the range), 0.47 % of
+    pixels on the other side, all at the edge; the alpha within 1. S: 0.03 % on the other side
+    (24 of 84,868 at 48 px), its alpha A's own; its median differs from A's by up to 76 away from
+    the edge, where an MSDF's channels disagree by design.
+- **The time on a phone** (Honor MRK-NX1, Chrome 158 on Android, 8 cores; the same page over
+  `https://<LAN address>:8444` from WSL2; the median of 3 runs, 2 for 500; ms per glyph):
+
+  | Candidate | Size | Latin: 1 / 50 / 500 | CJK: 1 / 50 / 500 | Start (module, parse) |
+  |---|---|---|---|---|
+  | B2: Zappar + `glyf` reader | 48 | 16.0 / 8.24 / 8.61 | 20.7 / 19.39 / 24.96 | 38-61 ms, 9 / 30 ms |
+  | B2 | 32 | 14.6 / 4.83 / 7.55 | 29.1 / 10.99 / 14.15 | 39-48 ms, 10 / 26 ms |
+  | **S: `glyf` reader + true SDF only** | 48 | 1.7 / **1.27** / **1.28** | 3.3 / **2.78** / **3.38** | none, 0.4-1.6 ms |
+  | **S** | 32 | 1.2 / **0.65** / **0.63** | 2.3 / **1.43** / **1.61** | none, 0.4-0.5 ms |
+
+  - The phone is 2.2-2.4× the PC for S and about 2× for msdfgen. msdfgen's MSDF is 6.6-7.3 ms a
+    Latin glyph and 16.6-21.5 a CJK one at 48 px: a 50-glyph chat line of kanji almost a second.
+  - **S at 48 px is over the limit for CJK on the phone** (2.8-3.4 ms; Latin 1.3), and **under it at
+    32 px** (CJK 1.4-1.6, Latin 0.6). The true SDF is brute force over every segment of a curve
+    flattened to 1/100 px (the encoder's, built for accuracy, not speed); there's room in it: a
+    coarser tolerance for runtime glyphs, segments bucketed by row so a pixel reads only those
+    within the range, the winding from each row's crossings instead of every segment per pixel.
+    Step 3b tried them (next item).
+- **Step 3b: the fast true SDF** (candidate S2, `fastSdf.ts` in the spike, about 130 lines; its
+  worker 7.9 kB minified, 3.6 kB gzipped): the sign from each row's crossings, sorted once a row
+  (the encoder's half-open non-zero rule), and the distance from only the segments within half
+  the range plus 1 px of the pixel (past it the byte saturates), through a grid of 8 px cells
+  each listing the segments whose grown box overlaps it; typed arrays reused between glyphs.
+  - **Against the encoder's `generateTrueSdf`**, every inked glyph of both subsets in Node, at 48
+    and 32 px: at the encoder's 1/100 px tolerance **byte-identical** (max diff 0), and 2.3×
+    (Latin) to 3.8× (CJK) faster, the flattening included. A coarser tolerance buys 10-30 % more
+    for a byte or two of difference (1/50 px: max 1; 1/20 px: max 2, 0.1-0.4 % of pixels off by
+    more than 1; 1/10 px: max 4, 3-8 %), so runtime glyphs keep 1/100 px: a dynamic glyph's field
+    is what the static atlas would hold.
+  - PC, the same run as above (ms per glyph, 1 / 50 / 500): 48 px Latin 1.3 / **0.27** / **0.21**,
+    CJK 1.1 / **0.36** / **0.44**; 32 px Latin 0.9 / 0.16 / 0.16, CJK 0.5 / 0.36 / 0.33. Its tiles
+    against A's: as S's (the same bytes).
+  - **The phone** (Honor MRK-NX1, the same page; ms per glyph, 1 / 50 / 500): 48 px Latin
+    2.4 / **0.61** / **0.43**, CJK 1.8 / **1.10** / **0.71**; 32 px Latin 3.5 / 0.52 / 0.33, CJK
+    4.0 / 0.81 / 0.55. The start: the worker's round trip 26-53 ms (its script's fetch and the
+    font's copy), the parse 0.5-0.8 ms, the first glyph after it 2.8-12 ms. **Every batch is
+    under the 2 ms limit at 48 px, CJK included.** A lone glyph costs 1.8-4 ms (the 32 px ones
+    more than the 48 px ones: the JIT's warm-up in a fresh worker, not the glyph), a few
+    milliseconds of latency in a worker, against a frame's 16.7.
+  - The encoder could use it too (the same output, faster encodes); not this plan's.
+  - Correctness on the phone: the same comparison figures as the PC's, to the pixel.
+  - **The rest:** the module's instantiation 4-7 ms (a compiled `.wasm` in the cache; 300-350 ms
+    on a cold cache, the fetch and compile, in A and B), the font's parse 2-3 ms (Latin) and
+    8 ms (CJK) in B2 against 0.1-0.2 ms in S (whose reader is lazy), the reply's transfer
+    0.1-0.4 ms for 500 tiles.
 
 ### Phase 2: The worker job and the atlas pages
 
