@@ -4,6 +4,39 @@ One entry per branch merged to `main`, newest first, written in that branch's PR
 
 Earlier releases are only recorded in the git history.
 
+## 2026-12-01 — p399-text-showcase (p399 Phases 1-5)
+
+The text showcase is finished (p399), and the Hub has a tour of it. `textShowcase` is now a walk: a player starts at a sign listing the stations and the keys, W walks the avenue of stations from p392-p398, and the camera follows the player until the scene's tab flies it to a station. N switches between day and night, where the glowing text decals glow. A new station at the east end shows station 5's labels and a nameplate again as the UI kit's HTML world anchors, with the CSS effects (an outline, a glow, a blur, a pulse and a fade) beside the MSDF texts' own, and the guide's table on a board. The Hub's new example page walks the scene station by station, linking each to the Text or Decals page section that shows its code, and shows the HTML station's code in full. The Text and Decals pages name the machine behind each measured figure and add a desktop GPU's (AMD RDNA 3), and the handbook gains "Which text for my game", a table from need to API, cost and docs.
+
+### App 1.41.0 (Preschooler)
+
+**Added**
+
+- `textShowcase`'s walk (`textShowcaseWalk.ts`): a ground collider; a start station west of the first (a "Text showcase" sign with the keys and a board listing the stations); the `terrainShowcase` player (a TANK brain on `characterVisual`: WASD, Shift to run, Space to jump, Ctrl to crouch) in front of it, facing east. The camera starts on the overview, or on a `?textShowcaseStation=` view; the player's first step hands it to a follow camera, and the tab's flights take it back. The tab's new Walk pane has "Walk (the camera on the player)" and "Day / night (N)".
+- Day and night: N (the gamepad's NORTH; production too) and the tab's toggle switch the sky between 11:00 and 22:00.
+- `textShowcase`'s HTML / CSS station (`htmlLabels`, `textShowcaseHtmlLabels.ts` and `.scss`, loaded with `import()` so the UI kit's world anchors and `registerWorldAnchorSync` stay out of the scene's chunk): station 5's crate, falling box and moving platform again, a post behind a wall ("HTML: always on top") and a cart with a nameplate, each with a UI kit world anchor in the MSDF label's look; a row of posts each showing one CSS effect (`-webkit-text-stroke`, a `text-shadow` glow, `filter: blur`, a `@keyframes` pulse and a `transition` fade switched on the physics step; the pulse and the fade off under reduced motion); and the guide's table on a board. Close views `start`, `htmlLabels` and `htmlLabelsGuide`, on the tab and `?textShowcaseStation=`.
+
+**Changed**
+
+- `textShowcase`'s ground reaches x 160, past the new station. Its name is "Text showcase" (the Hub image's alt), and its description names the walk and the stations, without plan numbers.
+
+### Project
+
+**Added**
+
+- The scene runner's page shot (`pageShot` on a scene or a variant, `PageShotSettings`): on the debug configurations' frozen page, after the snapshot, a screenshot of the whole page (`<run>.<config>.page.png`, a baseline entry of its own, the snapshot's tolerance) with CSS animations stopped and its `hide` selectors hidden, for HTML over the canvas the snapshot doesn't show. `textShowcase@htmlLabels` has one (its world anchors, the debugger hidden).
+- The scene runner's `start`, `htmlLabels` and `htmlLabelsGuide` views of `textShowcase` (26 runs).
+- The Hub's example page "Example: Text showcase" (`hub/pages/examples/text/`): walking the scene, a table of its stations linking the feature page sections that include their code, the scene file's step clock and exit, and the HTML / CSS station in full from new regions in `textShowcaseHtmlLabels.ts` and its stylesheet. The Text and Decals pages, and the UI kit's world guide, link it.
+- The Hub's Text page: a Performance section with the text bench's figures on one machine (Windows Chrome 157, AMD RDNA 3, WebGPU and WebGL2): a desktop GPU 35 to 65 times below the Apple GPU's figures, WebGPU's render submit growing with the texts in view, HTML anchors about 4 times the MSDF labels' main thread. The effects, drawing and labels tables name their machine and add RDNA 3's figures. The Decals page's baked decals table has the M2's and RDNA 3's columns.
+- The handbook: "At a glance" at the head of `text-fonts.md`'s Performance tables (every bench suite on RDNA 3 in one table, linking the detailed ones), RDNA 3's column in `decals.md`'s baked decals, and `docs/techniques/README.md`'s "Which text for my game": a row per need (world signs, labels, nameplates, screen text pools, effects, text decals and the bake, the UI kit's HTML, `drawDebugText`) with its API, its cost and its docs.
+- Issues: `docs/issues/i135_text-webgpu-render-submit-grows-with-texts-in-view.md` (on WebGPU the render submit grows to 2.94 ms with 10,000 static texts in view, while the GPU frame stays at 0.22 ms), `i165_device-capabilities-test-flaky-cache-read.md` (an engine test failing about one full `yarn test` run in four) and `i195_hub-api-unresolved-links-terrain-and-physics.md` (14 `{@link}`s in the terrain toolkit and the physics types the Hub's API pages show as code, and `TerrainQualityLevel` naming an internal constant).
+
+**Changed**
+
+- The readme: the debug drawer's Decals tab and the placed decals' edit windows, a Technical highlights row for text, the text showcase among the examples, and "Text typed by players" (p395) on the Roadmap. The root `CLAUDE.md`'s `verify:scenes` line names the page shots, and its text bench line the RDNA 3 run; `devTools/verify/CLAUDE.md` describes the page shot. The Hub's examples intro no longer says every example scene is in `src/app/examples/`.
+- `devTools/verify/baselines/bundle.json` recorded for the branch: `textShowcase.js` 12.8 → 14.1 kB gzip (the walk), and the HTML / CSS station's own chunk (2.5 kB) and stylesheet (0.4 kB). The first download is unchanged (427.4 kB gzip, every budget within).
+- p399 is marked done (`_DONE_p399_text-showcase-scene-and-hub.md`). The epic, p390, stays open until p395 is done or dropped.
+
 ## 2026-12-01 — p396-decals (p396 Phases 1-6, p397 Phases 1-6, p398 Phases 1-6)
 
 Decals become an engine feature (p396). `decals()`, on a new entry `aekasha/decals`, draws decals on any mesh and any material, three ways. Pools stamp short-lived decals by the hundred (bullet holes, footprints, scorch marks): a spawn takes a place in one batched draw and allocates nothing, a full pool reuses its oldest decal, and a decal can fade out at the end of its lifetime. Placed decals are entities: a decal put on a wall, a crate or a moving box, from code or from a scene JSON's `decals`, stays on its target, is rebuilt when the target moves or changes, and can be changed later. Material decals belong to a material: a `*.material.json`'s `decals` puts up to eight atlas cells in its meshes' UV space, over its colour, normal, roughness and emissive, so every mesh drawn with it carries them, and a material without decals builds the same shader as before. What a decal sticks to (a mesh's triangles, a terrain block's grid) and what it draws (an atlas cell, or a font's text) are registries, so a new surface or source plugs in. The terrain toolkit's decal pools moved into the feature, and their old names keep working, deprecated. The feature adds 0.9 kB to an app's first download; the rest loads with the first decal. A new handbook page, `docs/techniques/decals.md`, and a Hub Decals page explain all three.

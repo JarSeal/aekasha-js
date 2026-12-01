@@ -1,4 +1,4 @@
-Status: in progress | Phases 1-4 implemented
+Status: implemented (Phases 1-5)
 Category: Text, Hub
 Epic: p390_text-rendering-and-text-decals.md
 Related: `hub/CLAUDE.md` (pages, examples, scenes, `aek:covers`), `devTools/verify/CLAUDE.md` (the scene runner's configurations and baselines), `src/_engine/ui/CLAUDE.md`'s Game UI (the HTML world anchors and the `exampleGameHud` wiring)
@@ -281,13 +281,39 @@ As built (2026-12-01; docs, one Hub page and the scene JSON's strings, no code c
   branch before Phase 4: `fogShowcase` has no Hub image (the Fog page's panel), and the search
   index is 809 KiB gzipped, over its 450 KiB warning. `yarn test` passes.
 
-### Phase 5: Versions and done
+### Phase 5: Versions and done — done
 
 App minor (the scene), engine patch only if engine docs or JSDoc changed. `CHANGELOG.md`;
 `yarn checkVersions --against main`; mark the plan done, and the epic: every child done (p395
 dropped or done) moves the epic to `implemented`; while p395 is open (it isn't built, 2026-12-01),
 the epic stays open. Time for the `p399-text-showcase` PR into
 `main`.
+
+Decisions (2026-12-01, with the user): the bundle baseline's three changes are recorded; the Hub's
+API warnings get an issue; the WebGL2 scene run is skipped (Phase 4 changed only the scene JSON's
+strings, and Phase 2 recorded both backends); the epic's status line stays as it is until p395 is
+done or dropped.
+
+As built (2026-12-01; versions, the changelog, a baseline, an issue and the plans):
+
+- **The checks:** `yarn build` passes (both type-checks, the build, `yarn sbp --profile all` and
+  the Hub): every SBP budget within on the three profiles, the app's first download 427.4 kB gzip
+  (its budget 428 KiB), so the branch adds nothing before the first frame. `yarn test` (566 files,
+  5,619 tests) and `yarn lint` (no errors) pass; one run of `yarn test` alongside `yarn build`
+  failed a Hub build test reading an output folder the build was writing, and passed alone.
+- **`yarn verify:baselines`:** three bundle changes, all the scene's lazy chunks, recorded with
+  `--update`: `textShowcase.js` 12.8 → 14.1 kB gzip (the walk), and the HTML / CSS station's
+  `textShowcaseHtmlLabels.js` (2.5 kB) and `.css` (0.4 kB). The API, the docs (100 %) and both
+  embeds unchanged, no debug code in a production build.
+- **The Hub:** `yarn hub:build` (151 pages) warns 17 times, not Phase 4's two: also 15 API
+  Documentation warnings in engine physics and toolkit terrain files this branch doesn't change,
+  so `main` has them too. Filed as `docs/issues/i195_hub-api-unresolved-links-terrain-and-physics.md`.
+- **Versions:** app 1.40.0 → 1.41.0 (Preschooler); engine 6.33.0 and toolkit 3.10.0 unchanged (no
+  `src/_engine/` or `src/toolkit/` file changed; the Hub, the handbook and the scene runner are the
+  changelog's Project). `CHANGELOG.md`'s entry `2026-12-01 — p399-text-showcase (p399 Phases
+  1-5)`. `yarn checkVersions --against main` passes.
+- The plan is `_DONE_p399_text-showcase-scene-and-hub.md`; the epic's, p394's and p398's `Blocks`
+  lines name it, and the epic's Branches and PRs says the PR is due.
 
 ## Verification
 
