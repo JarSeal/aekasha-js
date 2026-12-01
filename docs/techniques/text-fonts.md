@@ -4,7 +4,7 @@ A font in Ækasha is a `*.font.json` next to a font file: the asset pipeline enc
 
 The Hub's [Text page](../../hub/pages/features/text/guide.md) has the API (drawing text, its options, entities and scene texts); this page is how to choose, import and size a font, and what text costs. The [Asset optimization](asset-optimization.md) page has the pipeline every output goes through.
 
-> **Note:** this page covers the fonts (the asset, its encode and its load) and what drawing text with them costs, effects included. The texts' API (`createText`, a scene's `texts`, sizing, orientation, layout, entities, the effects and fades) is the Hub's Text page; screen labels and debug text come with the text feature's next plan (p394).
+> **Note:** this page covers the fonts (the asset, its encode and its load) and what drawing text with them costs: effects, labels, HTML world anchors and text decals included. The texts' API (`createText`, a scene's `texts`, sizing, orientation, layout, entities, effects and fades, labels and nameplates, screen text pools, debug text) and the choice between MSDF labels and HTML world anchors are the Hub's Text page; text painted on a mesh is [Decals](decals.md#text-decals). The handbook's index has [which text for my game](README.md#which-text-for-my-game).
 
 ## What it is
 
@@ -339,6 +339,8 @@ A font's encode warns (it doesn't fail) past 2048² atlas pixels or 2,000 glyphs
 ## Template file and example asset ids
 
 No template file: `yarn importFont` writes the JSON.
+
+- **The showcase:** `textShowcase` (`/?isDebug=true&startScene=textShowcase`), a station along an avenue for each option of the text and decals features, walked by a player, with the same labels as HTML world anchors at its east end; its measurement station (`&textMeasure=<case>`) is what this page's tables measured. The Hub's [text showcase example](../../hub/pages/examples/text/intro.md) walks it.
 
 - **The toolkit's fonts** (`src/toolkit/fonts/<id>/`; the sources and licences: `CREDITS.md`), all IBM Plex (OFL 1.1), `MTSDF` at 48, `pxRange` 8 but `plexSansDisplay`'s 16:
 

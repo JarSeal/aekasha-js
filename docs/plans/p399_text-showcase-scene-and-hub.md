@@ -1,4 +1,4 @@
-Status: in progress | Phases 1-3 implemented
+Status: in progress | Phases 1-4 implemented
 Category: Text, Hub
 Epic: p390_text-rendering-and-text-decals.md
 Related: `hub/CLAUDE.md` (pages, examples, scenes, `aek:covers`), `devTools/verify/CLAUDE.md` (the scene runner's configurations and baselines), `src/_engine/ui/CLAUDE.md`'s Game UI (the HTML world anchors and the `exampleGameHud` wiring)
@@ -238,11 +238,48 @@ change):
 - Left for later: the scene's Hub image alt reads the scene JSON's `name`, "Text showcase
   (p392)", a plan number in public text.
 
-### Phase 4: The docs and the readme
+### Phase 4: The docs and the readme — done
 
 `readme.md`'s Features (text, decals), its asset types (`*.font.json`) and commands
 (`yarn importFont`); the root `CLAUDE.md` where the earlier plans left anything; the handbook
 README's matrix row for text.
+
+Found at the phase's start (2026-12-01): p391-p398 had written the readme's Text, Decals and
+toolkit Fonts entries, `*.font.json` in its asset types and `yarn importFont` in its commands, and
+the root `CLAUDE.md`'s feature list, data pipeline, `importFont`, the text bench and the toolkit
+fonts; the phase filled the gaps, in five steps reviewed one at a time.
+
+As built (2026-12-01; docs, one Hub page and the scene JSON's strings, no code change):
+
+- **`readme.md`:** the debug drawer's tabs gain `decals` and the edit windows placed decals (both
+  p398's, never listed); a Technical highlights row "Text" (a glyph an instanced quad from the
+  atlas, a font's texts a few draws, world texts one per 32 m cell culled with it, effects built
+  only for the texts using them; RDNA 3: 10,000 texts with all six effects 0.2 ms of GPU or less,
+  HTML anchors 4 times MSDF labels' main thread), narrower than the table's widest cell so it
+  isn't re-padded; the Examples paragraph's count is fourteen, ending with the text showcase's
+  tour (`textShowcase`, in `src/app/scenes/`, its stations named); the Roadmap gains "Text typed
+  by players" (p395). No new command or URL flag (`?textShowcaseStation=` is the scene's own).
+- **The handbook:** the matrix's columns are terrain's, so text got its own table,
+  `docs/techniques/README.md`'s "Which text for my game" (after the general pages): a row per need
+  (world signs, labels, nameplates, screen text pools, effects, text decals and the bake, the UI
+  kit's HTML for interactive or accessible text, for typed text and shaping, `drawDebugText`),
+  each with its API, its "At a glance" cost (RDNA 3, WebGPU; i135 linked; the pools not measured)
+  and the Hub and handbook sections; the pages table gains `text-fonts.md`, and the general list's
+  line names its cost tables. `text-fonts.md`: the note that said labels and debug text "come with
+  the next plan (p394)" names what the Hub's Text page has now and links the new table; its
+  Template section names the showcase and its measurement station, linking the example.
+- **The root `CLAUDE.md`:** the `verify:scenes` line points at the page shots too; the text
+  bench's "what it measured" adds Phase 2's RDNA 3 run.
+- **The Hub:** `hub/pages/examples/intro.md` said every example scene is in `src/app/examples/`
+  (stale since Phase 3): the text example walks `textShowcase`.
+- **The scene JSON** (a test and example scene): `name` "Text showcase" (was "Text showcase
+  (p392)", the Hub image's alt; Phase 3's left-for-later), and the plan numbers out of its
+  `description`. `yarn verify:scenes --only textShowcase` on WebGPU, `quick` and `debugger`: 26 of
+  26 each against the existing baselines (the hash `061de1e3`, the drawer and the `htmlLabels`
+  page shot within tolerance), nothing recorded; `--webgl` not run (only strings changed).
+- `yarn hub:build` (150 pages, the API 100 % documented) passes with two warnings already on the
+  branch before Phase 4: `fogShowcase` has no Hub image (the Fog page's panel), and the search
+  index is 809 KiB gzipped, over its 450 KiB warning. `yarn test` passes.
 
 ### Phase 5: Versions and done
 
