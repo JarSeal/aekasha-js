@@ -132,9 +132,9 @@ export const fillTextDecalTarget = (target: TextDecalTarget, decal: MaterialDeca
 };
 
 /** The note under the text: the font not loaded, or the characters its atlas lacks. */
-const getCharactersNote = (target: TextDecalTarget) => {
+const getCharactersNote = (target: TextDecalTarget, opts: TextDecalItemsOpts) => {
   const font = getFont(target.font);
-  if (!font) return `The font "${target.font}" isn't loaded (the copy loads it).`;
+  if (!font) return `The font "${target.font}" isn't loaded (${opts.loadsFont}).`;
   const missing = getMissingCharacters(target.text, font);
   if (!missing.length) return '';
   const list = missing
@@ -142,6 +142,16 @@ const getCharactersNote = (target: TextDecalTarget) => {
     .map((c) => `"${c}"`)
     .join(' ');
   return `Not in ${font.id}'s atlas, drawn as its fallback glyph: ${list}${missing.length > 12 ? ' …' : ''}. Save the scene, then run yarn assets --only ${font.id} (a font that collects its scenes' characters gets them; else add them to its charset).`;
+};
+
+/** Where the items differ between a material's decal and a placed one. */
+export type TextDecalItemsOpts = {
+  /** The effects folder's id (its open state's key). */
+  folderId: string;
+  /** The font size's unit: `UV/em` (a material's decal), `m/em` (a placed one). */
+  fontSizeUnit: string;
+  /** What loads a font that isn't loaded, for the note under the text. */
+  loadsFont: string;
 };
 
 /** What the items write through: a field's value, with the gesture's end */
@@ -154,7 +164,8 @@ const getSourceItems = (
   target: TextDecalTarget,
   base: TextDecalTarget | null,
   fonts: () => DecalFontEntry[],
-  edit: TextDecalEdit
+  edit: TextDecalEdit,
+  opts: TextDecalItemsOpts
 ): DebuggerPaneItem[] => {
   const field = (key: keyof TextDecalTarget & TextDecalField, label: string) => ({
     target,
@@ -165,7 +176,7 @@ const getSourceItems = (
   });
   return [
     { ...field('text', 'Text'), multiline: true, rows: 2, live: true },
-    getNoteItem(() => getCharactersNote(target)),
+    getNoteItem(() => getCharactersNote(target, opts)),
     {
       ...field('font', 'Font'),
       searchable: true,
@@ -188,7 +199,7 @@ const getSourceItems = (
     },
     {
       ...field('fontSize', 'Font size'),
-      unit: 'UV/em',
+      unit: opts.fontSizeUnit,
       // Each min on its step's grid: the kit snaps a typed value to `min + k × step`
       min: 0.005,
       step: 0.005,
@@ -317,12 +328,17 @@ export const getTextDecalItems = (
   target: TextDecalTarget,
   base: TextDecalTarget | null,
   fonts: () => DecalFontEntry[],
-  edit: TextDecalEdit
+  edit: TextDecalEdit,
+  opts: TextDecalItemsOpts = {
+    folderId: `decals/${index}/effects`,
+    fontSizeUnit: 'UV/em',
+    loadsFont: 'the copy loads it',
+  }
 ): { source: DebuggerPaneItem[]; effects: DebuggerPaneItem } => ({
-  source: getSourceItems(target, base, fonts, edit),
+  source: getSourceItems(target, base, fonts, edit, opts),
   effects: {
     type: 'folder',
-    id: `decals/${index}/effects`,
+    id: opts.folderId,
     title: 'Text effects',
     expanded: false,
     content: getEffectItems(target, base, edit),

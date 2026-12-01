@@ -221,6 +221,39 @@ export const debugCamSceneChange = (newSceneId: string, world: ECSWorld) => {
   }
 };
 
+/**
+ * Moves the debug camera to `position`, its orbit around `target` (a debug tool's "show me", eg.
+ * a placed decal's window's "Select in scene"), saved as an orbit's end saves it. Doesn't switch
+ * to the debug camera. Returns false when the world has none.
+ */
+export const moveDebugCameraTo = (
+  position: THREE.Vector3Like,
+  target: THREE.Vector3Like,
+  world: ECSWorld = getECSWorld()
+) => {
+  const debugCamId = world.getEntitiesWith(ComponentType.DEBUG_TAG_IS_DEBUG_CAMERA).next().value;
+  if (debugCamId === undefined) return false;
+  const obj = world.getComponent(debugCamId, ComponentType.OBJECT3D)?.value;
+  const controls = world.getComponent(debugCamId, ComponentType.ORBIT_CONTROLS)?.controls;
+  if (!obj || !controls) return false;
+  obj.position.set(position.x, position.y, position.z);
+  controls.target.set(target.x, target.y, target.z);
+  controls.update();
+  const transform = world.getComponent(debugCamId, ComponentType.TRANSFORM);
+  if (transform) {
+    transform.position.copy(obj.position);
+    transform.quaternion.copy(obj.quaternion);
+    transform.setDirty();
+    world.commitTransform(debugCamId, transform);
+  }
+  saveDebugCameraToLS({
+    position: { x: obj.position.x, y: obj.position.y, z: obj.position.z },
+    target: { x: target.x, y: target.y, z: target.z },
+  });
+  panelRefreshCallback?.();
+  return true;
+};
+
 export const setLatestAppCameraId = (appId: string) => {
   saveDebugCameraToLS({ latestAppCameraId: appId });
   updateCamerasDebuggerGUI('LIST');

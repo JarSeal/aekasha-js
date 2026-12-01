@@ -734,7 +734,8 @@ export const decalSyncSystem = (world: ECSWorld) => {
 };
 
 /**
- * A placed decal's pool state (tests and the debugger), undefined for an entity that isn't one.
+ * A placed decal's pool state, place and size as drawn (tests and the debugger), undefined for an
+ * entity that isn't one.
  * @internal
  */
 export const getDecalEntityPlace = (entityId: number, world: ECSWorld = getECSWorld()) => {
@@ -745,6 +746,9 @@ export const getDecalEntityPlace = (entityId: number, world: ECSWorld = getECSWo
       state: getPoolState(record.data.pool),
       place: record.place,
       isDirty: record.isDirty,
+      /** Its size in metres as drawn (its own, or its source's) */
+      width: record.look.width,
+      height: record.look.height,
     }
   );
 };
