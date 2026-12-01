@@ -2,6 +2,8 @@
 // look in CSS, and an effect per anchor in the effects' row. Unlayered, so these rules beat the
 // kit's layered defaults. The colours are the scene's palette (TEXT_SHOWCASE_COLORS).
 
+// #region html-anchor-plate (shown in the Hub: examples/text, "The HTML / CSS station")
+// No kit halo by default: the plates are the labels' look
 .textShowcaseHtml {
   --aek-world-anchor-halo: none;
 }
@@ -26,7 +28,9 @@
   color: #ffcc4d;
   font-size: 16px;
 }
+// #endregion html-anchor-plate
 
+// #region html-anchor-effects (shown in the Hub: examples/text, "The HTML / CSS station")
 // The effects' row: 22 px, no plate
 .textShowcaseHtml_effect .aekWorldAnchor__body {
   color: #f4efe6;
@@ -81,3 +85,4 @@
     transition: none;
   }
 }
+// #endregion html-anchor-effects

@@ -97,6 +97,7 @@ export const createHtmlLabelsStationAsync = async (
 ) => {
   const { x } = station;
   createTextShowcaseSign(station);
+  // #region html-anchor-layer (shown in the Hub: examples/text, "The HTML / CSS station")
   const layer = createWorldAnchorLayer({ cullDistance: MAX_DISTANCE });
   getHUDRootCMP().add(layer.cmp);
   registerWorldAnchorSync(world, { layer });
@@ -112,6 +113,7 @@ export const createHtmlLabelsStationAsync = async (
     '#8a6a45'
   );
   anchorOn(crateId, layer.addAnchor({ content: 'Crate', class: CLASS.plate, align: 'above' }), 1.1);
+  // #endregion html-anchor-layer
 
   const stepDrop = await createDropAsync(x, world, layer.addAnchor, anchorOn);
   await createPlatformAsync(x, layer.addAnchor, anchorOn);
@@ -120,6 +122,7 @@ export const createHtmlLabelsStationAsync = async (
   const fade = createEffectsRow(x, layer.addAnchor);
   createGuideBoard(x);
 
+  // #region html-anchor-step (shown in the Hub: examples/text, "The HTML / CSS station")
   const step = (step: number) => {
     stepDrop(step);
     stepCart(step);
@@ -130,6 +133,7 @@ export const createHtmlLabelsStationAsync = async (
     layer.clear();
     layer.cmp.remove();
   };
+  // #endregion html-anchor-step
   return { step, remove };
 };
 
@@ -223,12 +227,14 @@ const createBehindPair = (x: number, addAnchor: AddAnchor) => {
     { x: x + PLACE.post, y: POST.height / 2, z: POST.z },
     COLORS.marker
   );
+  // #region html-anchor-fixed (shown in the Hub: examples/text, "The HTML / CSS station")
   addAnchor({
     content: 'Behind',
     class: CLASS.plate,
     align: 'above',
     position: { x: x + PLACE.post, y: POST.height + 0.6, z: POST.z },
   });
+  // #endregion html-anchor-fixed
   createText({
     text: 'HTML: always\non top',
     font: TEXT_SHOWCASE_FONTS.MONO,

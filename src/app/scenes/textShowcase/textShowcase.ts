@@ -195,7 +195,7 @@ export const scene = async () => {
   stepSharpness(0);
   placeCameraFromUrl(null);
 
-  // #region text-effect-clock (shown in the Hub: features/text, "Effects")
+  // #region text-effect-clock (shown in the Hub: features/text, "Effects"; examples/text, "The scene file")
   // The pulses run on the physics step (60 a second), not the frame time: the same on every run
   let stepSeconds = 0;
   setTextEffectClock(() => stepSeconds);
