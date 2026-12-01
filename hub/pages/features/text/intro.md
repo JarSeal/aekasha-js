@@ -34,5 +34,6 @@ second, and gold paid out by a chest. **Decals**: text painted on a crate, a bar
 rock, and in materials (the [Decals](hub:features/decals) page's). **HTML / CSS**: the Labels
 station again with the UI kit's world anchors in place of the MSDF labels, CSS effects beside
 them, and the [HTML or MSDF labels](#html-or-msdf-labels) table on a board. The debug drawer's
-Text showcase tab flies the camera to each station; the Text tab lists and edits every text.
+Text showcase tab flies the camera to each station; the Text tab lists and edits every text. The
+[text showcase example](hub:examples/text) walks through it.
 :::

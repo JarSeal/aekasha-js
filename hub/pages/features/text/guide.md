@@ -449,7 +449,8 @@ has to do:
   platform and falling box world anchors in place of MSDF labels, a cart a nameplate and a post
   behind a wall an anchor that stays on top of it, with CSS effects beside them (an outline with
   `-webkit-text-stroke`, a glow with `text-shadow`, a blur with `filter`, a pulse with
-  `@keyframes`, a fade with a `transition`), and this table on a board.
+  `@keyframes`, a fade with a `transition`), and this table on a board; the example's
+  [HTML / CSS station](hub:examples/text#the-html-css-station) has its code.
 - They mix: a nameplate's name as an MSDF label, its health bar as a world anchor.
 
 ## Screen text
@@ -841,6 +842,7 @@ doesn't. The handbook has the
   drawing, effects and atlas cost tables, charsets, choosing `size` and `pxRange`, licences and
   the checklist.
 - Text painted on meshes: the Decals page's [Text decals](hub:features/decals#text-decals).
+- The example: the [text showcase](hub:examples/text), a station for each part of this page.
 - The API reference: [`aekasha/text`](hub:documentation/aekasha/text).
 
 ::: claude-md

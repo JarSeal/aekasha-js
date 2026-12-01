@@ -38,7 +38,9 @@ const beacon = layer.addAnchor({ content: waypoint, offScreen: 'clamp', maxDista
   keeps its layout to itself.
 - **Or MSDF labels.** The text feature's labels ([`createLabel`](api:createLabel)) are drawn in
   the 3D picture: hidden behind walls, in snapshots and PostFX, by the thousand. Its
-  [HTML or MSDF labels](hub:features/text#html-or-msdf-labels) table says which to pick.
+  [HTML or MSDF labels](hub:features/text#html-or-msdf-labels) table says which to pick, and the
+  text showcase's [HTML / CSS station](hub:examples/text#the-html-css-station) puts the two side
+  by side, with CSS effects on world anchors.
 
 | World anchors     |                                                                                                                                   |
 | ----------------- | --------------------------------------------------------------------------------------------------------------------------------- |

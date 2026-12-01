@@ -3,7 +3,7 @@
 The player starts at the start sign, facing the avenue: **W** walks east along it, **A** and
 **D** turn, **Shift** runs, **Space** jumps, **Ctrl** crouches (a gamepad's left stick too). The
 camera stays on the overview until the player moves, then follows it. **N** switches the sky
-between 11:00 and 22:00, where the glowing text decals light up; it works in production too.
+between 11:00 and 22:00, where the glowing decals stand out; it works in production too.
 
 In debug mode the drawer's **Text showcase** tab flies the camera to each station and to the
 close views (the Æ magnified, a line at a grazing angle, the text decals, the baked crates…);
@@ -19,25 +19,31 @@ http://localhost:8080/?isDebug=true&startScene=textShowcase&textShowcaseStation=
 Each station stands 13 m east of the last, facing the avenue (+z), with its title and a line of
 what it shows on its sign. Its id is its `textShowcaseStation`:
 
-| Station (id)                      | Shows                                                                              | Its code                                                                                                                                                                                                         |
-| --------------------------------- | ---------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Sizing (`sizing`)                 | `WORLD` metres beside `SCREEN` pixels at 0 to 40 m                                 | [Sizing and orientation](hub:features/text#sizing-and-orientation)                                                                                                                                               |
-| Orientation (`orientation`)       | `PLANE` on a wall, on the ground and turned; `BILLBOARD`, `BILLBOARD_Y`            | [Sizing and orientation](hub:features/text#sizing-and-orientation)                                                                                                                                               |
-| Wrapping and alignment (`layout`) | One paragraph three ways; the anchors over a marker                                | [Layout](hub:features/text#layout)                                                                                                                                                                               |
-| Attached (`attached`)             | A cart's nameplate; a counter as a text entity, rewritten every step               | [Following an entity](hub:features/text#following-an-entity)                                                                                                                                                     |
-| Sharpness (`sharpness`)           | A 3 m Æ, 4 and 6 px texts, a line at a grazing angle, a swinging sign              | [Sizing and orientation](hub:features/text#sizing-and-orientation)                                                                                                                                               |
-| Scene JSON (`json`)               | The scene JSON's `texts`, one a child of a JSON crate                              | [Texts in a scene JSON](hub:features/text#texts-in-a-scene-json)                                                                                                                                                 |
-| Effects (`effects`)               | Outline, softness, pulse and gradient, alone and together                          | [Effects](hub:features/text#effects)                                                                                                                                                                             |
-| Glow and shadow (`glow`)          | Glows on a dark wall, shadows and a dark halo on a light one, near and from 25 m   | [Effects](hub:features/text#effects)                                                                                                                                                                             |
-| Fades (`fades`)                   | Texts fading in and out on a cycle; a fade-in cut short                            | [Fades](hub:features/text#fades)                                                                                                                                                                                 |
-| Labels (`labels`)                 | A crate, a moving platform and a falling box labelled with leaders; occlusion      | [Labels](hub:features/text#labels)                                                                                                                                                                               |
-| Screen text (`screenText`)        | Damage numbers, crits, heals and misses over a dummy; gold from a chest            | [Screen text](hub:features/text#screen-text)                                                                                                                                                                     |
-| Decals (`decals`)                 | Placed, text, material and baked decals; text decal effects by day and night       | [Placed decals](hub:features/decals#placed-decals), [Text decals](hub:features/decals#text-decals), [Material decals](hub:features/decals#material-decals), [Baking](hub:features/decals#baking-material-decals) |
-| HTML / CSS (`htmlLabels`)         | The Labels station's things under HTML world anchors, CSS effects, the guide table | [Below](#the-html-css-station)                                                                                                                                                                                   |
+| Station (id)                      | Shows                                                                              | Its code                                                           |
+| --------------------------------- | ---------------------------------------------------------------------------------- | ------------------------------------------------------------------ |
+| Sizing (`sizing`)                 | `WORLD` metres beside `SCREEN` pixels at 0 to 40 m                                 | [Sizing and orientation](hub:features/text#sizing-and-orientation) |
+| Orientation (`orientation`)       | `PLANE` on a wall, on the ground and turned; `BILLBOARD`, `BILLBOARD_Y`            | [Sizing and orientation](hub:features/text#sizing-and-orientation) |
+| Wrapping and alignment (`layout`) | One paragraph three ways; the anchors over a marker                                | [Layout](hub:features/text#layout)                                 |
+| Attached (`attached`)             | A cart's nameplate; a counter as a text entity, rewritten every step               | [Following an entity](hub:features/text#following-an-entity)       |
+| Sharpness (`sharpness`)           | A 3 m Æ, 4 and 6 px texts, a line at a grazing angle, a swinging sign              | [Sizing and orientation](hub:features/text#sizing-and-orientation) |
+| Scene JSON (`json`)               | The scene JSON's `texts`, one a child of a JSON crate                              | [Texts in a scene JSON](hub:features/text#texts-in-a-scene-json)   |
+| Effects (`effects`)               | Outline, softness, pulse and gradient, alone and together                          | [Effects](hub:features/text#effects)                               |
+| Glow and shadow (`glow`)          | Glows on a dark wall, shadows and a dark halo on a light one, near and from 25 m   | [Effects](hub:features/text#effects)                               |
+| Fades (`fades`)                   | Texts fading in and out on a cycle; a fade-in cut short                            | [Fades](hub:features/text#fades)                                   |
+| Labels (`labels`)                 | A crate, a moving platform and a falling box labelled with leaders; occlusion      | [Labels](hub:features/text#labels)                                 |
+| Screen text (`screenText`)        | Damage numbers, crits, heals and misses over a dummy; gold from a chest            | [Screen text](hub:features/text#screen-text)                       |
+| Decals (`decals`)                 | Placed, text, material and baked decals; text decal effects by day and night       | [Decals](hub:features/decals): its sections below the table        |
+| HTML / CSS (`htmlLabels`)         | The Labels station's things under HTML world anchors, CSS effects, the guide table | [Below](#the-html-css-station)                                     |
 
-The code is in the scene's folder, [`src/app/scenes/textShowcase/`](repo:src/app/scenes/textShowcase/textShowcase.ts):
-`textShowcaseStations.ts` the text stations, `textShowcaseLabels.ts`, `textShowcaseScreenText.ts`,
-`textShowcaseDecals.ts` with `textShowcaseDecalCrates.ts`, `textShowcaseHtmlLabels.ts`, and
+The Decals station's parts are the Decals page's
+[Placed decals](hub:features/decals#placed-decals), [Text decals](hub:features/decals#text-decals),
+[Material decals](hub:features/decals#material-decals) and
+[Baking material decals](hub:features/decals#baking-material-decals).
+
+The code is in the scene's folder,
+[`src/app/scenes/textShowcase/`](repo:src/app/scenes/textShowcase/textShowcase.ts):
+`textShowcaseStations.ts` the text stations, `textShowcaseLabels.ts`,
+`textShowcaseScreenText.ts`, `textShowcaseDecals.ts` with `textShowcaseDecalCrates.ts`, `textShowcaseHtmlLabels.ts`, and
 `textShowcaseWalk.ts` the player. The scene JSON holds the JSON texts and the placed decals.
 
 ## The scene file

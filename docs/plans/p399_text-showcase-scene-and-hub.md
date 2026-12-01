@@ -1,4 +1,4 @@
-Status: in progress | Phases 1-2 implemented
+Status: in progress | Phases 1-3 implemented
 Category: Text, Hub
 Epic: p390_text-rendering-and-text-decals.md
 Related: `hub/CLAUDE.md` (pages, examples, scenes, `aek:covers`), `devTools/verify/CLAUDE.md` (the scene runner's configurations and baselines), `src/_engine/ui/CLAUDE.md`'s Game UI (the HTML world anchors and the `exampleGameHud` wiring)
@@ -180,7 +180,7 @@ As built (2026-12-01; devTools and docs only, no engine, toolkit or scene change
   the Apple GPU's; its Performance section takes the "At a glance" table (or links it) and says
   which machine each figure is from.
 
-### Phase 3: The Hub
+### Phase 3: The Hub — done
 
 Decisions (2026-12-01, with the user, at the phase's start):
 
@@ -209,6 +209,34 @@ Decisions (2026-12-01, with the user, at the phase's start):
    `#region`s (each marker's note naming the page).
 4. Links from the UI kit's Game UI page (world anchors → the guide) and the Terrain page (decals →
    the Decals page). `yarn hub:build`.
+
+As built (2026-12-01; Hub pages and comments in the scene only, no engine, toolkit or behaviour
+change):
+
+- **The Text page:** the intro's scene panel describes the walk (the player, the keys, the
+  follow camera), the Decals and the HTML / CSS stations, and links the example. The guide's new
+  `## Performance` (after "How texts are drawn") has Phase 2's "At a glance" text rows with the
+  machine named (Windows Chrome 157, RDNA 3), what they say (a desktop GPU 35-65 times below the
+  Apple GPU's figures, linking i120; WebGPU's render submit, linking i135; anchors 4 times the
+  main thread), and a `::: dev-only` with the station's URL and the bench command. "What effects
+  cost", "How texts are drawn" and "HTML or MSDF labels" keep their Apple GPU figures, now named,
+  with RDNA 3's beside them; "HTML or MSDF labels" adds "See both" (the station, linking the
+  example). "Read more" links the example.
+- **The Decals page:** the baked table has the M2's and RDNA 3's columns, with the ratios and
+  i120; the pools' measurement names its machine; the scene panel adds the N key and links the
+  example; "Read more" links it.
+- **The example page** `hub/pages/examples/text/` ("Example: Text showcase", order 45,
+  `aek:image` `scene:textShowcase`): walking it (the keys, the camera's hand-off, the tab,
+  `textShowcaseStation`), a table of the 13 stations linking the feature page sections that
+  include their code, the scene file (`text-effect-clock`: the step clock, the order, the exit)
+  and the HTML / CSS station in full from new regions: `html-anchor-layer`, `html-anchor-fixed`
+  and `html-anchor-step` in `textShowcaseHtmlLabels.ts`, `html-anchor-plate` and
+  `html-anchor-effects` in its stylesheet (`text-effect-clock`'s note names the example too);
+  the page shot and the measurement in `::: dev-only`; "Try it".
+- **Links:** the UI kit's world guide's "Or MSDF labels" also links the example's station.
+- `yarn hub:build` (full, with the API: 150 pages, 100 % documented) passes with no warning.
+- Left for later: the scene's Hub image alt reads the scene JSON's `name`, "Text showcase
+  (p392)", a plan number in public text.
 
 ### Phase 4: The docs and the readme
 

@@ -670,6 +670,7 @@ variants.
 - The handbook: [Decals](repo:docs/techniques/decals.md): which kind to use, the atlases' maps and
   your own cells, text decals, every parameter, the variations and the checklist; decals on terrain blocks:
   [Terrain decals](repo:docs/techniques/terrain-decals.md).
+- The example: the [text showcase](hub:examples/text), whose Decals station has every kind.
 - The API reference: [`aekasha/decals`](hub:documentation/aekasha/decals).
 
 ::: claude-md
