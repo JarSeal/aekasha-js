@@ -78,9 +78,9 @@ await spawnDecalAsync(hits, {
   member's colour in the batch, written only when they change.
 - **It belongs to its scene:** the scene's exit deletes its decals and its group;
   [`dispose()`](api:DecalPools.DecalPool) does it sooner.
-- Measured on a terrain block's walk (`terrainBlockTest`): 128 footprints and 64 track segments in
-  two pools were 2 render objects against 192 separate meshes, and the CPU frame about 1 ms lower
-  on WebGPU and WebGL2 (the figures: the handbook's
+- Measured on a terrain block's walk (`terrainBlockTest`; AMD RDNA 3, Windows Chrome): 128
+  footprints and 64 track segments in two pools were 2 render objects against 192 separate
+  meshes, and the CPU frame about 1 ms lower on WebGPU and WebGL2 (the figures: the handbook's
   [Decals](repo:docs/techniques/decals.md#performance)).
 
 ## Placed decals
@@ -507,15 +507,18 @@ and resolves the bake (its textures `crateDecals.albedo`, …, owned by the scen
 decals, a `BAKED` decal among them, a material type that takes no decals, a UV set the geometry
 lacks, or an id whose bake is still alive. Placed decals don't bake: they're on any surface, per entity.
 
-**What it saves** (the showcase's crate, its front face filling a 1600 × 900 frame, MacBook Air
-M2, Chrome; the GPU time over the plain material):
+**What it saves** (the showcase's crate, its front face filling a 1600 × 900 frame, Chrome; the
+GPU time over the plain material, on a MacBook Air M2 and on a desktop's AMD RDNA 3 under
+Windows):
 
-| One crate face        | WebGPU   | WebGL2   |
-| --------------------- | -------- | -------- |
-| Eight live decals     | +7.65 ms | +9.46 ms |
-| The same eight, baked | +0.94 ms | +1.42 ms |
+| One crate face        | M2, WebGPU | M2, WebGL2 | RDNA 3, WebGPU | RDNA 3, WebGL2 |
+| --------------------- | ---------: | ---------: | -------------: | -------------: |
+| Eight live decals     |   +7.65 ms |   +9.46 ms |       +0.22 ms |       +0.20 ms |
+| The same eight, baked |   +0.94 ms |   +1.42 ms |       +0.03 ms |       +0.05 ms |
 
-Live and baked differ by a mean of 2.5 of 255 there, at the glyph edges and the raised paint's
+Baked costs an eighth to a seventh of live on the M2, a seventh to a quarter on RDNA 3, at a
+fraction of the M2's figures (whose WebGPU timer also overestimates on a tile-based GPU:
+[GPU timer on WebGPU](hub:issues/gpu-timer-webgpu-frame-sum)). Live and baked differ by a mean of 2.5 of 255 there, at the glyph edges and the raised paint's
 bevel, with the face magnified about 5×. The showcase's **Baked material decals** view shows the
 live crate and its baked twin side by side.
 
