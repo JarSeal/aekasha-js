@@ -189,7 +189,8 @@ const getSourceItems = (
     {
       ...field('fontSize', 'Font size'),
       unit: 'UV/em',
-      min: 0.001,
+      // Each min on its step's grid: the kit snaps a typed value to `min + k × step`
+      min: 0.005,
       step: 0.005,
       precision: 3,
       hidden: () => target.fit !== 'NONE',
@@ -240,7 +241,13 @@ const getEffectItems = (
     { ...field('outlineColor', 'Colour', 'outlineColor', outline) },
     toggle('wear', 'Wear'),
     { ...field('wearAmount', 'Amount', 'wearAmount', wear), min: 0, max: 1, step: 0.01 },
-    { ...field('wearScale', 'Scale', 'wearScale', wear), unit: '/em', min: 0.5, max: 40 },
+    {
+      ...field('wearScale', 'Scale', 'wearScale', wear),
+      unit: '/em',
+      min: 0.5,
+      max: 40,
+      step: 0.5,
+    },
     { ...field('wearEdge', 'Edge', 'wearEdge', wear), min: 0, max: 1, step: 0.01 },
     { ...field('wearSeed', 'Seed', 'wearSeed', wear), step: 1, precision: 0 },
     {

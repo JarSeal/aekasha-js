@@ -1,4 +1,4 @@
-Status: in progress | Phase 1 implemented
+Status: in progress | Phases 1-2 implemented
 Category: Decals, Debugger
 Epic: p390_text-rendering-and-text-decals.md
 Blocks: p399_text-showcase-scene-and-hub.md
@@ -153,7 +153,7 @@ As built:
   `_dbg__MaterialEditorShapes.test.ts`, `_dbg__MaterialDecalEdits.test.ts` (on copies built in
   Node), `_dbg__MaterialDecalGestures.test.ts`, `devTools/gather/sceneDecals.test.ts`.
 
-### Phase 2: Text decals in the tab
+### Phase 2: Text decals in the tab — done
 
 D1's text source and look, the font picker; the editor's preparer loads a font the material names
 (`registerMaterialEditorPreparer` from the text feature's debug module, the editor importing no
@@ -182,6 +182,67 @@ From p397 (`_DONE_p397_text-decals.md`; the text decals' code is in `features/de
   JSON as written, not with its save entries (`__saveData`), so a text changed in the editor and
   saved needs them applied there, or its new characters aren't collected.
 
+As built:
+
+- **No font preparer for the load** (Phase 1's note held): the layer's `loadAsync` loads a copy's
+  fonts. **A preparer for the exit** (`_dbg__MaterialDecalFonts.ts`, `decals:fonts`, registered by
+  `_registerDecalsDebug`): it records the fonts a copy's text decals name that aren't loaded, and
+  the exit gives their atlases (`font:<id>`) the current scene as an owner, as
+  `retagLoadedTextures` does the editor's textures. The editor's `loadMissingTextures` now starts
+  the preparers before the layers' load (each one's synchronous part sees what isn't loaded yet;
+  the texture sets' preparer doesn't read the layers).
+- **A text decal changes in place** (D1's "live on the copy" for text): `MaterialTextDecals.ts`
+  keeps each built decal's font, effect bits and row uniforms, and registers per material
+  (`MaterialTextDecalUpdates.ts`, a `WeakMap`, import-free beside types so the tab doesn't load
+  the text decals' chunk) `prepareMaterialTextDecalUpdate(material, index, decal)`: the decal laid
+  out again into its own grid buffer, and the write of its grid span and row, or null for a new
+  copy (another font, an effect bit on or off, values that don't check, no glyph, a decal left
+  out). `updateMaterialDecalUniforms` uses it for a `TEXT` decal whose source **or size** changed:
+  Phase 1 wrote only the size uniform, which stretched the text (its grid and the row's box in em
+  are laid out in the rect). Live: the text, align, fit, sizes, colours, the outline (no effect
+  bit: its width is a row value) and every effect's values; a new copy: the font, an effect
+  turned on or off.
+- **The tab** (`_dbg__MaterialTextDecalItems.ts`, the fields; `_dbg__MaterialTextDecalEdits.ts`,
+  the edits without UI): "Add text decal" (the last text decal's font, else the scene's first
+  font with an output); a text decal's source in its folder where an atlas decal's atlas and cell
+  are (the text, two lines, written per keystroke; the font, searchable, the scene's fonts first,
+  marked "not in this scene" and "no output: yarn assets"; align and fit, segmented; the font size
+  with fit `NONE` only; line height, letter spacing, text colour), a note under the text naming
+  the characters a loaded font's atlas lacks (its fallback is drawn) and the fix, and a "Text
+  effects" folder (outline, wear, stencil and glow each a switch and its values; "Raised paint"
+  (thickness) and the paint's roughness and metalness). A default is left out of the JSON, an
+  effect's object made with its first value and removed when turned off (a thickness of 0 keeps
+  the bit). No own roughness or emissive on a text decal (the schema refuses both with `TEXT`).
+  A text cleared while typing writes nothing until a glyph or the blur (a text without a glyph
+  makes the copy again, which rebuilt the tab under the cursor). Undo: one entry per field
+  (`<index>.text.<field>`). No text thumbnail (D1 asks none; the stage shows it).
+- `TEXT_DECAL_DEFAULTS` moved from `TextDecalResolve.ts` to the import-free `TextDecalSource.ts`
+  (the tab reads them; `TextDecalResolve.ts` would have pulled the text layout into the debug
+  chunk).
+- A number field's `min` off its step's grid shifted typed values (the kit snaps to `min + k ×
+  step`: Phase 1's size, min 0.001 and step 0.01, saved a typed 0.4 as 0.401): the size's min is
+  0.01, the font size's 0.005, the wear scale steps by 0.5.
+- **The gather's collection applies the save entries** (p397's follow-up):
+  `listSceneMaterialTextDecals(scene, registries, sceneId?)` applies a listed material's and a
+  listed mesh's latest entry for the scene first, through `saveEntries.ts`' `mergeMaterialProps`
+  and `mergeGeoOrMat` (moved from `sceneAssets.ts`, which `sceneDecals.ts` can't import: a
+  cycle); `listSceneFontTexts` and `collectFontChars` pass the scene id.
+- `textShowcaseDecalSerial` moved from the scene JSON into
+  `scenes/textShowcase/textShowcaseDecalSerial.material.json` (the resolved data gains only its
+  `debugData`; Prettier's compact arrays, as the dev file server writes them).
+- Checked in Chrome on WebGPU (M2, `textShowcase` through the test bridge): the serial crate's
+  fields; typing (with an "Ö" plexMono lacks: the note named it, the fallback drew), a resize
+  across (the text re-fitted, not stretched), the wear amount, undo and redo, the outline, all
+  live (the tab kept); the font change a new copy; "Add text decal"; Save scene writing the whole
+  list into the material's `__saveData.textShowcase` (the file put back after). From
+  `exampleEcs` (no fonts): the editor loaded both fonts in its scope and drew them; the exit ran
+  clean. Not checked end to end: the gather's stale-font warning (no font in the repo collects its
+  scenes' characters; `fonts.test.ts` covers it).
+- Tests: `MaterialTextDecals.test.ts` (the change in place), `_dbg__MaterialDecalEdits.test.ts`
+  (a text decal's live and new-copy changes), `_dbg__MaterialTextDecalEdits.test.ts`,
+  `_dbg__MaterialDecalFonts.test.ts` (through the editor's `loadMissingTextures`, so its order
+  too), `devTools/gather/fonts.test.ts` (the listing and the collection with save entries).
+
 ### Phase 3: Placed decals' edit window and the Decals tab
 
 D2; the window's undo and save; the showcase's placed decals edited and saved in a test run.
@@ -194,7 +255,10 @@ showcase next to its live twin (GPU ms of each with 8 decals).
 
 ### Phase 5: The Hub and the docs
 
-`debug/editors/CLAUDE.md` (the Decals tab), `features/decals/CLAUDE.md` (the window, the bake),
+`debug/editors/CLAUDE.md` (the Decals tab: Phase 1's and Phase 2's text fields, the layer tabs,
+the preview shapes; Phase 2 already wrote its preparer order and `decals:fonts` there, and the
+change in place into `features/decals/CLAUDE.md`'s Text decals), `features/decals/CLAUDE.md` (the
+window, the bake),
 the Debug suite and Decals pages; `docs/techniques/decals.md`'s editing and baking sections.
 
 ### Phase 6: Versions and done

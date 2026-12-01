@@ -301,7 +301,8 @@ const getDecalItems = (
         : text?.source ?? []),
       { ...field('set'), key: 'set', options: UV_SET_OPTIONS },
       { ...field('center'), key: 'center', step: 0.01, precision: 3 },
-      { ...field('size'), key: 'size', min: 0.001, step: 0.01, precision: 3, linkable: true },
+      // A min on the step's grid: the kit snaps a typed value to `min + k × step`
+      { ...field('size'), key: 'size', min: 0.01, step: 0.01, precision: 3, linkable: true },
       { ...field('rotation'), key: 'rotation', kind: 'angle', angleUnit: 'radians' },
       { ...field('color'), key: 'color' },
       { ...field('opacity'), key: 'opacity', min: 0, max: 1, step: 0.01 },
