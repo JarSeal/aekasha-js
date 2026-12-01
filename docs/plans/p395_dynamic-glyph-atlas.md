@@ -68,15 +68,21 @@ generated in a worker and added to the atlas while the text draws its fallback f
    - r187 has no public sub-rect upload, so the band goes through the backend's internals
      (`backend.get(texture).texture` and `device.queue`; `.textureGPU`, `backend.state.bindTexture`
      and `gl`): one module, with a test that fails on a three upgrade that renames them.
-   - **Open (Phase 2):** the CPU copy is 16 MB of main-thread memory a page; the alternative is a
-     packer that gives each batch rows of its own, so the band holds only new tiles and no copy is
-     kept (a context loss then regenerates the glyphs). And a cap of rows a frame, if a large batch
-     shows on a phone.
+   - **Decided (Phase 2 step 4): no CPU copy.** A shelf packer (rows of 8 px height classes, filled
+     left to right) puts a batch's tiles on a shelf edge to edge: one upload a run from a buffer
+     of its own (a batch of 50 glyphs touches about 6 shelves). On the PC it costs less than the
+     band (fewer bytes) and holds 3.5 % fewer tiles a page than a skyline packer. A context loss
+     regenerates the glyphs. **A cap of glyphs a frame** is needed: placing and writing 522 tiles
+     was 3.8-5.6 ms of main-thread work on the PC (step 5).
 4. A full page adds another page: the atlas becomes a 2D array texture (a page per layer; the
    glyph's `atlasRect` gains a layer), so the graph reads with a layer index (a variant bit:
    only dynamic fonts pay it). **Open (Phase 2):** growing an array texture reallocates it and
    copies its layers (`copyTextureToTexture` takes a layer in `dstPosition.z`), measured there,
    against a texture a page and a batch key per page (no variant bit).
+   - **Decided (Phase 2 step 4): the array texture**, grown a layer at a time on the GPU (0.2 ms of
+     work on the PC). Page 0 is the static atlas copied into its corner (a static font's draw path
+     doesn't change). A glyph's page goes in its `u` as `u + 2 × page`, so no attribute and no
+     variant bit: a dynamic font's material (a table is per font) decodes it.
 
 ### D3. Limits
 
@@ -388,6 +394,23 @@ D1-D2, in this order:
 4. **The page and the uploads:** the skyline packer over a page, the band upload module (both
    backends, its three-internals test), D2's open choices decided by measuring (the CPU copy or
    batch-owned rows; the array texture or a texture a page).
+   - As built: `GlyphShelfPacker.ts`, `GlyphPageGpu.ts`, `GlyphPages.ts` (the text notes' Dynamic
+     pages). Packing, offline on the real tiles (Latin, Greek, Cyrillic, 2048² pages, padding 2):
+     a skyline packer 2,335 tiles on a page at 48 px and 4,176 at 32, shelves of 8 px classes
+     2,254 and 4,085 (16 px classes 2,191 for 4 runs a 50-glyph batch instead of 6), alike on
+     CJK-like squares. The upload probe (`.cache/p395/pagesProbe.js` in the app on the scene
+     runner's Windows Chrome, the RDNA 3 GPU; work per update, median / p90 ms, WebGPU and
+     WebGL2): a tile's run 0.03 / 0.04 and 0.02 / 0.03 against the band's 0.20 / 0.29 and
+     0.03 / 0.05; 50 tiles in 6 runs 0.38 / 0.45 and 0.21 / 0.27 against the band's 0.68 / 1.10
+     and 0.36 / 0.58; the static atlas's copy 0.03; a growth (2 to 5 pages copied) 0.20 / 0.61
+     and 0.19 / 0.84 (WebGL2's GPU frame p90 2.9 ms in it); no interval past the display's 6.95
+     ms. The real modules on both backends (`.cache/p395/pagesCheck.js`): `plexSansDynamic`'s
+     ASCII atlas on page 0, 16, 522 and 522 (at 96 px) glyphs from the worker, page 1 opened by
+     the last; the tiles 150 ms in the worker for 522 at 48 px, placing and writing 3.8-5.6 ms
+     on the main thread (13 at 96 px). A texture without data is allocated with `needsUpdate`
+     and `source.dataReady = false` (without the flag it stays a 1 × 1 placeholder on WebGPU).
+     **Still to take: the phone's figures** for the runs and a growth (the spike's hitch page,
+     `.cache/p395-spike/`, kept for it).
 5. **The font map's growth:** `FontData` taking glyphs after the parse (it's "never written after
    the parse" today: the readers' assumptions checked), the texts that wanted them relaid out;
    tests on the packer and the map.
