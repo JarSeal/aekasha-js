@@ -61,15 +61,34 @@ export const readFonts = (ctx: GatherContext, reg: Registries, taken: TakenIds) 
     reg.fonts[id] = { id, name: data.name, jsonFile: fullPath, sourcePath, font: source.font };
   });
 
-/** A font as scenes' data holds it: the development data also names it and its file */
-export const toSceneFont = (ctx: GatherContext, font: RegisteredFont): SceneFontDef => ({
-  id: font.id,
-  type: font.font.type,
-  ...(ctx.isProduction
-    ? {}
-    : { ...(font.name ? { name: font.name } : {}), __sourcePath: font.sourcePath }),
-  ...getFontGeneratedFields(ctx.pipeline, font.jsonFile),
-});
+/**
+ * A font as scenes' data holds it: the development data also names it and its file. A dynamic
+ * font's (p395) `dynamic` holds its pages and its subset's and kerning file's URLs.
+ */
+export const toSceneFont = (ctx: GatherContext, font: RegisteredFont): SceneFontDef => {
+  const { __subsetUrl, __kerningUrl, ...fields } = getFontGeneratedFields(
+    ctx.pipeline,
+    font.jsonFile
+  );
+  const { dynamic } = font.font;
+  return {
+    id: font.id,
+    type: font.font.type,
+    ...(ctx.isProduction
+      ? {}
+      : { ...(font.name ? { name: font.name } : {}), __sourcePath: font.sourcePath }),
+    ...fields,
+    ...(dynamic
+      ? {
+          dynamic: {
+            maxPages: dynamic.maxPages,
+            ...(__subsetUrl ? { __subsetUrl } : {}),
+            ...(__kerningUrl ? { __kerningUrl } : {}),
+          },
+        }
+      : {}),
+  };
+};
 
 /**
  * The scene pass, before the fonts (p392 D2): the scene's texts (their entries as they are, a

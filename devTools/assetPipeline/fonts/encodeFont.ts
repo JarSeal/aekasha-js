@@ -4,6 +4,7 @@ import { getFontBudgetWarnings } from '../budgets';
 import { encodeKtx2Raw, type KtxProvider } from '../ktxEncode';
 import { getFontLogicalPath, writeOutput, type PipelineOutput } from '../outputs';
 import { resolveRequestedCharset, type RequestedCharset } from './charset';
+import { generateFontDynamicSourceAsync, getDynamicOutlineError } from './dynamicSource';
 import { getFontKerning, getFontMetrics, openFont } from './fontFile';
 import type { FontEncodeStats, FontSource } from './fontSource';
 import { buildFontLayout, type FontLayout, type FontLayoutGlyphInput } from './layout';
@@ -106,6 +107,9 @@ export const generateFontAtlasAsync = async (
   } catch (error) {
     throw new Error(`${source.repoPath}: ${(error as Error).message}`);
   }
+  // A dynamic font's source must be TrueType: refused before the atlas's work (p395 D1)
+  const outlineError = def.dynamic ? getDynamicOutlineError(font) : null;
+  if (outlineError) throw new Error(`${source.repoPath}: ${outlineError}`);
 
   // The characters: what's asked for, less what the font's cmap lacks
   const requested = resolveRequestedCharset(source, { collected: opts.collected });
@@ -226,16 +230,22 @@ export const generateFontAtlasAsync = async (
   };
 };
 
-/** The encode's result: the layout (the output the runtime loads), its atlas, and the stats */
+/**
+ * The encode's result: the layout (the output the runtime loads), its atlas, a dynamic font's
+ * source subset and kerning file (p395; the kerning file only when it has pairs), and the stats
+ */
 export type EncodedFont = {
   output: PipelineOutput;
   atlas: PipelineOutput;
+  subset?: PipelineOutput;
+  kerning?: PipelineOutput;
   stats: FontEncodeStats;
 };
 
 /**
  * Encodes a font into its atlas and layout ({@link generateFontAtlasAsync}, then the atlas
- * through `ktx` and both written). Throws like it, and when `ktx create` fails
+ * through `ktx` and both written), and a dynamic font's subset and kerning file
+ * (`generateFontDynamicSourceAsync`). Throws like them, and when `ktx create` fails
  * (`EncoderMissingError` without `ktx`).
  */
 export const encodeFontAsset = async (
@@ -257,5 +267,25 @@ export const encodeFontAsset = async (
     '.json',
     Buffer.from(JSON.stringify(layout))
   );
-  return { output, atlas, stats };
+  if (!source.font.dynamic) return { output, atlas, stats };
+
+  const dynamic = await generateFontDynamicSourceAsync(
+    source,
+    generated.layout.glyphs.map((glyph) => glyph.codePoint)
+  );
+  const subset = writeOutput(getFontLogicalPath(source.jsonFile, 'subset'), '.ttf', dynamic.subset);
+  const kerning = dynamic.kerning
+    ? writeOutput(
+        getFontLogicalPath(source.jsonFile, 'kerning'),
+        '.json',
+        Buffer.from(JSON.stringify(dynamic.kerning))
+      )
+    : undefined;
+  return {
+    output,
+    atlas,
+    subset,
+    ...(kerning ? { kerning } : {}),
+    stats: { ...stats, dynamic: dynamic.stats },
+  };
 };

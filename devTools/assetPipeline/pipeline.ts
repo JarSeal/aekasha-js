@@ -662,7 +662,11 @@ const encodeAsync = async (
     return {
       status: 'optimized',
       output: encoded.output,
-      extraOutputs: [encoded.atlas],
+      // The atlas first (the generated data's `__atlasUrl`), then a dynamic font's subset and
+      // kerning file (p395), each told by its extension (`getFontGeneratedFields`)
+      extraOutputs: [encoded.atlas, encoded.subset, encoded.kerning].filter(
+        (extra): extra is PipelineOutput => !!extra
+      ),
       font: encoded.stats,
       settings,
       textures: [],

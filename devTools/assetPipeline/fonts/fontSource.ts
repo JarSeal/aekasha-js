@@ -2,14 +2,18 @@ import fs from 'fs';
 import path from 'path';
 import {
   FONT_DEFAULTS,
+  FONT_DYNAMIC_DEFAULTS,
   type FontAsset,
   type FontCharsetPreset,
+  type FontDynamicScript,
   type FontType,
 } from '../../../src/_engine/schemas';
 import { GENERATED_DIR } from '../../paths';
+import { getPackageVersion } from '../cache';
 import { getFontLogicalPath } from '../outputs';
 import { toRepoPath } from '../sources';
 import { getRequestedCharsetHash, resolveRequestedCharset } from './charset';
+import type { FontDynamicStats } from './dynamicSource';
 
 /**
  * A font's source for the pipeline (p391 D2, D3): its JSON with the defaults filled in, its font
@@ -22,6 +26,12 @@ import { getRequestedCharsetHash, resolveRequestedCharset } from './charset';
  * the packer, the layout's format). Every font then encodes once more.
  */
 export const FONT_ENCODER_VERSION = 1;
+
+/**
+ * Bump when a dynamic font's source changes for the same inputs (the subset's tables or names, the
+ * kerning file): only the dynamic fonts encode once more (p395 D1).
+ */
+export const FONT_DYNAMIC_VERSION = 1;
 
 /**
  * The characters the scenes' texts write with each font that collects them (`collectFromScenes`,
@@ -70,6 +80,8 @@ export type ResolvedFont = {
   fallbackGlyph: string;
   kerning: boolean;
   atlas: { maxSize: number; padding: number; pot: boolean };
+  /** Absent for a static font, so a static font's key is what it was before p395 */
+  dynamic?: { scripts: FontDynamicScript[]; maxPages: number };
 };
 
 /** A font asset's source: what its encode reads */
@@ -101,6 +113,8 @@ export type FontEncodeStats = {
   /** Glyphs whose contours overlap (their alpha is off inside near an overlap) */
   overlaps: number;
   atlas: { width: number; height: number; channels: 1 | 4 };
+  /** A dynamic font's source and kerning file (p395) */
+  dynamic?: FontDynamicStats;
 };
 
 /** A font JSON with its defaults: a font without `charset` gets ASCII, a `charset` without
@@ -125,6 +139,14 @@ export const resolveFont = (data: FontAsset): ResolvedFont => {
       padding: data.atlas?.padding ?? defaults.atlas.padding,
       pot: data.atlas?.pot ?? defaults.atlas.pot,
     },
+    ...(data.dynamic
+      ? {
+          dynamic: {
+            scripts: [...new Set(data.dynamic.scripts)],
+            maxPages: data.dynamic.maxPages ?? FONT_DYNAMIC_DEFAULTS.maxPages,
+          },
+        }
+      : {}),
   };
 };
 
@@ -165,8 +187,9 @@ export const listFontFiles = (source: FontSource) => [source.file, ...source.cha
  * A font encode's cache key params (with {@link listFontFiles}' bytes and the tools' versions):
  * the resolved JSON, the requested characters' hash (D3; a `charsFromFiles` file is in the key's
  * files too, and the collected characters in the hash: a collected one a preset already holds
- * changes no key), the encoder's version and the outputs' logical path. Throws like
- * `resolveRequestedCharset` (a `charsFromFiles` JSON that doesn't parse).
+ * changes no key), the encoder's version and the outputs' logical path; a dynamic font's also
+ * `subset-font`'s version and {@link FONT_DYNAMIC_VERSION} (p395: a static font's key is as it
+ * was). Throws like `resolveRequestedCharset` (a `charsFromFiles` JSON that doesn't parse).
  */
 export const getFontKeyParams = (source: FontSource) => ({
   kind: 'font',
@@ -176,4 +199,12 @@ export const getFontKeyParams = (source: FontSource) => ({
   ),
   encoder: FONT_ENCODER_VERSION,
   output: getFontLogicalPath(source.jsonFile, 'layout'),
+  ...(source.font.dynamic
+    ? {
+        dynamic: {
+          encoder: FONT_DYNAMIC_VERSION,
+          subsetFont: getPackageVersion('subset-font'),
+        },
+      }
+    : {}),
 });

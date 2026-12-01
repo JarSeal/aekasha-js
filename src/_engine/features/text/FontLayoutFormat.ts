@@ -58,3 +58,36 @@ export type FontLayout = {
    * `kerningUnitsPerEm`; absent without kerning */
   kerning?: Record<string, number[]>;
 };
+
+// p395 D1: a dynamic font's kerning, a lazy file beside its source's subset: the encoder's pairs
+// between the subset's characters and the atlas's (at least one of the two the subset's), as
+// classes: characters with the same kerning against every other share a left class (as the first
+// of a pair) or a right class (as the second), and a pair's amount is its classes' entry. A font's
+// class kerning written pair by pair grows with the square of its characters (Plex Sans' Latin,
+// Greek and Cyrillic: 73,160 pairs, 91 kB gzipped; as classes 22 kB). The runtime's worker reads
+// no `kern` or `GPOS`; a pair of two atlas characters is the layout's.
+
+/**
+ * The dynamic kerning file's version: the encoder writes it, and the runtime refuses another.
+ * @internal
+ */
+export const FONT_KERNING_FORMAT = 1;
+
+/**
+ * A dynamic font's kerning file, minified: a pair `(first, second)`'s amount is
+ * `classes[left(first) - 1]`'s entry for `right(second)`, 0 when either has no class (class 0)
+ * or the row has no entry.
+ * @internal
+ */
+export type FontKerningFile = {
+  format: number;
+  /** The font units the amounts are in */
+  unitsPerEm: number;
+  /** `[codePoint, leftClass, codePoint, leftClass, …]`, code points ascending, classes from 1 */
+  left: number[];
+  /** `[codePoint, rightClass, …]`, as `left` */
+  right: number[];
+  /** Per left class (class 1 first): `[rightClass, amount, rightClass, amount, …]`, right
+   * classes ascending, amounts in `unitsPerEm`, none 0 */
+  classes: number[][];
+};

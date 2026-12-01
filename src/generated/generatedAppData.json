@@ -57785,6 +57785,27 @@
     }
   },
   "fonts": {
+    "plexSansDynamic": {
+      "id": "plexSansDynamic",
+      "type": "MTSDF",
+      "name": "IBM Plex Sans Medium, dynamic",
+      "__sourcePath": "src/app/scenes/textShowcase/plexSansDynamic.font.json",
+      "__url": "/aek-assets/app/scenes/textShowcase/plexSansDynamic.layout.4ba92859.json",
+      "__atlasUrl": "/aek-assets/app/scenes/textShowcase/plexSansDynamic.atlas.1f542807.ktx2",
+      "__bytes": {
+        "in": 90692,
+        "out": 322660
+      },
+      "__vramBytes": {
+        "in": 1048576,
+        "out": 1048576
+      },
+      "dynamic": {
+        "maxPages": 4,
+        "__subsetUrl": "/aek-assets/app/scenes/textShowcase/plexSansDynamic.subset.ec28a38c.ttf",
+        "__kerningUrl": "/aek-assets/app/scenes/textShowcase/plexSansDynamic.kerning.881c8839.json"
+      }
+    },
     "digitsDisplay": {
       "id": "digitsDisplay",
       "type": "MTSDF",

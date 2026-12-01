@@ -301,22 +301,34 @@ export const getMergeMaterialSlotGeneratedFields = (
 /**
  * A font's generated fields (p391 D6): its layout's `__url`, its atlas's `__atlasUrl` (the
  * layout names it too; the data names it so the load starts both at once and a build's copy,
- * `collectUrls`, keeps it), `__bytes` (both outputs) and `__vramBytes` (the atlas). None without a
- * run, or for a font the run has no output for.
+ * `collectUrls`, keeps it), `__bytes` (every output) and `__vramBytes` (the atlas); a dynamic
+ * font's (p395) subset's `__subsetUrl` and kerning file's `__kerningUrl` too, which the gather
+ * puts in the entry's `dynamic`. The extra outputs are told by their extension (`.ktx2`, `.ttf`,
+ * `.json`). None without a run, or for a font the run has no output for.
  * @param jsonFile The font's JSON, absolute or relative to the repo root
  */
 export const getFontGeneratedFields = (
   run: PipelineRun | undefined,
   jsonFile: string
-): Pick<GeneratedAssetFields, '__url' | '__bytes' | '__vramBytes'> & { __atlasUrl?: string } => {
+): Pick<GeneratedAssetFields, '__url' | '__bytes' | '__vramBytes'> & {
+  __atlasUrl?: string;
+  __subsetUrl?: string;
+  __kerningUrl?: string;
+} => {
   if (!run) return {};
   const result = run.results.get(getFontAssetKey(jsonFile));
   const { __url, __bytes, __vramBytes } = getOutputFields('font', result);
-  const __atlasUrl =
-    __url && result?.status === 'optimized' ? result.extraOutputs?.[0]?.url : undefined;
+  const extras = __url && result?.status === 'optimized' ? result.extraOutputs ?? [] : [];
+  const findUrl = (extension: string) =>
+    extras.find((output) => output.url.endsWith(extension))?.url;
+  const __atlasUrl = findUrl('.ktx2');
+  const __subsetUrl = findUrl('.ttf');
+  const __kerningUrl = findUrl('.json');
   return {
     ...(__url ? { __url } : {}),
     ...(__atlasUrl ? { __atlasUrl } : {}),
+    ...(__subsetUrl ? { __subsetUrl } : {}),
+    ...(__kerningUrl ? { __kerningUrl } : {}),
     ...(__bytes ? { __bytes } : {}),
     ...(__vramBytes ? { __vramBytes } : {}),
   };

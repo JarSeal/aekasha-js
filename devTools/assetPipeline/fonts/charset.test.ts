@@ -2,7 +2,10 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { afterAll, describe, expect, it } from 'vitest';
-import { getFontCharsetPresetCodePoints } from '../../../src/_engine/features/text/FontCharsets';
+import {
+  getFontCharsetPresetCodePoints,
+  getFontDynamicScriptCodePoints,
+} from '../../../src/_engine/features/text/FontCharsets';
 import { getRequestedCharsetHash, resolveRequestedCharset } from './charset';
 import { resolveFont } from './fontSource';
 
@@ -36,6 +39,25 @@ describe('the presets', () => {
     for (const unassigned of [0x38b, 0x38d, 0x3a2]) expect(greek).not.toContain(unassigned);
     expect(greek).toContain(0x3a9); // Ω
     expect(getFontCharsetPresetCodePoints('CYRILLIC')).toContain(0x490); // Ґ
+  });
+});
+
+describe('the dynamic scripts (p395)', () => {
+  it('are whole blocks, ascending, without control characters', () => {
+    const latin = getFontDynamicScriptCodePoints('LATIN');
+    // å, ä, ö, Ŝ, ơ, ẞ, €, the en dash
+    for (const cp of [0xe5, 0xe4, 0xf6, 0x15c, 0x1a1, 0x1e9e, 0x20ac, 0x2013]) {
+      expect(latin).toContain(cp);
+    }
+    for (const control of [0x0a, 0x7f, 0x85, 0x9f]) expect(latin).not.toContain(control);
+    expect(getFontDynamicScriptCodePoints('GREEK')).toContain(0x1f00);
+    expect(getFontDynamicScriptCodePoints('CYRILLIC')).toEqual(
+      Array.from({ length: 0x130 }, (_, i) => 0x400 + i)
+    );
+    for (const script of ['LATIN', 'GREEK', 'CYRILLIC'] as const) {
+      const codePoints = getFontDynamicScriptCodePoints(script);
+      expect(codePoints.every((cp, i) => !i || cp > codePoints[i - 1])).toBe(true);
+    }
   });
 });
 

@@ -25,9 +25,13 @@ generated in a worker and added to the atlas while the text draws its fallback f
     and the worker reads `glyf` only), with a message naming a TrueType-flavoured build.
   - **A Reserved Font Name** (the OFL counts a subset as a Modified Version; IBM Plex reserves
     "Plex"): the encoder renames the subset's name table.
-  - **The subset's kerning** is the encoder's, not the worker's: the pairs between the subset's
-    glyphs (fontkit, as p391's kerning), in the layout format's grouped form, a lazy file beside
-    the subset (its size measured in Phase 2: Plex Sans' Latin-1 pairs were 37 kB, 6.8 gzipped).
+  - **The subset's kerning** is the encoder's, not the worker's: the pairs with at least one
+    subset character (the GPOS `kern` feature's pair adjustments, read as fontkit's layout applies
+    them: per covered pair, where p391's layout of each pair is quadratic in the characters), **as
+    classes**, a lazy file beside the subset (Phase 2 step 2: written pair by pair, Plex Sans'
+    Latin, Greek and Cyrillic past an ASCII atlas were 73,160 pairs, 583 kB, 91 gzipped, three
+    times the subset; as 240 × 203 classes 73 kB, 22 gzipped, lossless. Keeping only same-script
+    pairs saved nothing: the font's classes already keep scripts apart).
 - **The generator: no msdfgen.** A dynamic glyph is **the true SDF written into all four
   channels**: the encoder's own field (byte-identical, by a faster algorithm), so the text graph's
   median of RGB reads the same field as its alpha and the graph doesn't change, nor do the
@@ -352,6 +356,20 @@ D1-D2, in this order:
    `assets.lock.json`, the generated data's URLs (`__sourceUrl`-like keys in `OUTPUT_URL_KEYS`, so a
    build copies them); `subset-font` pinned. Measure the kerning file's size (Latin + Cyrillic,
    CJK).
+   - As built: `FONT_DYNAMIC_SCRIPTS` `LATIN` (ASCII, Latin-1, Extended-A, -B and Additional,
+     General Punctuation, Currency), `GREEK` (and Greek Extended), `CYRILLIC` (and its
+     Supplement), as whole blocks (the font decides what it has); `CJK` waits for Phase 4's font.
+     `FONT_DYNAMIC_DEFAULTS` (`maxPages` 4) apart from `FONT_DEFAULTS`, which spreads into a valid
+     JSON. The generated entry's `dynamic: { maxPages, __subsetUrl?, __kerningUrl? }` (not
+     `__sourceUrl`: the development data's source fallback has that name). The subset is always
+     renamed `AekashaDynamicSubset` and keeps only `cmap`, `glyf`, `loca`, `head`, `hhea`, `hmtx`,
+     `maxp`, `name`, `post` (v3) and `OS/2` (no GSUB, GPOS, GDEF, hinting); HarfBuzz drops the
+     licence name record by default, so the encode preserves it with the copyright, trademark,
+     maker, designer and URLs. A static font's cache key is unchanged (the resolved font has
+     `dynamic` only when set). The app's `plexSansDynamic` (`textShowcase`'s folder, the toolkit's
+     Plex Sans Medium WOFF, an ASCII atlas, the three scripts): 730 characters, the subset 52.5 kB
+     (28.3 gzipped), the kerning file 72.8 kB (21.8 gzipped), encoded in 1.1 s. CJK's kerning
+     file is measured with Phase 4's font.
 3. **The worker job:** the `glyf` reader and the generation as an assets worker job, `import()`ed
    on the first dynamic glyph; tests against fontkit on the toolkit's fonts (the spike's check:
    every glyph's index, advance and field).

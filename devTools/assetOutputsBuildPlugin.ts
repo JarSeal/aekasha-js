@@ -11,17 +11,18 @@ import { GENERATED_APP_DATA_FILE } from './gather/output';
  * `src/public/aek-assets/` into `dist/`, which holds more than the build loads: stale outputs
  * (only a full `yarn assets` removes them) and the outputs of debug scenes, which the production
  * data leaves out. After the bundle is written, this removes from `dist/aek-assets/` every file
- * that no `__url` (or a font's `__atlasUrl`) in the bundled generated data points to. `src/public/aek-assets/` is untouched.
+ * that no `__url` (or a font's `__atlasUrl`, `__subsetUrl` or `__kerningUrl`) in the bundled generated data points to. `src/public/aek-assets/` is untouched.
  *
  * Every one counts, so a build of dev data (eg. `vite build` without the production gather)
  * keeps every current output instead of too few.
  */
 
-/** The generated data's keys that name an output a build ships: an asset's, and a font's atlas
- * beside its layout (p391) */
-const OUTPUT_URL_KEYS = new Set(['__url', '__atlasUrl']);
+/** The generated data's keys that name an output a build ships: an asset's, a font's atlas
+ * beside its layout (p391), and a dynamic font's subset and kerning file (p395, in its `dynamic`) */
+const OUTPUT_URL_KEYS = new Set(['__url', '__atlasUrl', '__subsetUrl', '__kerningUrl']);
 
-/** Every output URL in the generated data (`__url`, a font's `__atlasUrl`), into `urls` */
+/** Every output URL in the generated data (`__url`, a font's `__atlasUrl`, `__subsetUrl` and
+ * `__kerningUrl`), into `urls` */
 export const collectUrls = (value: unknown, urls: Set<string>) => {
   if (Array.isArray(value)) {
     for (const item of value) collectUrls(item, urls);

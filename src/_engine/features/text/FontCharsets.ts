@@ -1,7 +1,8 @@
-import type { FontCharsetPreset } from './FontSchema';
+import type { FontCharsetPreset, FontDynamicScript } from './FontSchema';
 
-// The characters of a font's charset presets (p391 D2). Import-free: the asset pipeline's font
-// encoder resolves a font's charset with it, and the text debug tab shows what of each a font has.
+// The characters of a font's charset presets (p391 D2) and of a dynamic font's scripts (p395 D1).
+// Import-free: the asset pipeline's font encoder resolves a font's charset and its dynamic source
+// with it, and the text debug tab shows what of each a font has.
 
 /** A run of code points, both ends included */
 type CodePointRange = readonly [first: number, last: number];
@@ -50,17 +51,53 @@ const PRESET_RANGES: Record<FontCharsetPreset, readonly CodePointRange[]> = {
   ],
 };
 
-/**
- * A charset preset's code points, ascending.
- * @internal
- */
-export const getFontCharsetPresetCodePoints = (preset: FontCharsetPreset): number[] => {
+/** Every code point of the ranges, in their order */
+const listRanges = (ranges: readonly CodePointRange[]) => {
   const codePoints: number[] = [];
-  for (const [first, last] of PRESET_RANGES[preset]) {
+  for (const [first, last] of ranges) {
     for (let codePoint = first; codePoint <= last; codePoint++) codePoints.push(codePoint);
   }
   return codePoints;
 };
+
+/**
+ * A charset preset's code points, ascending.
+ * @internal
+ */
+export const getFontCharsetPresetCodePoints = (preset: FontCharsetPreset): number[] =>
+  listRanges(PRESET_RANGES[preset]);
+
+// p395 D1
+/**
+ * A dynamic font script's Unicode blocks: whole blocks, not a preset's chosen
+ * characters, since the font decides what it has (an unassigned code point or one it lacks
+ * isn't in the source). No combining marks: the layout places no mark on its base.
+ */
+const SCRIPT_RANGES: Record<FontDynamicScript, readonly CodePointRange[]> = {
+  LATIN: [
+    // Basic Latin, Latin-1 Supplement (Å, Ä, Ö), Latin Extended-A and -B
+    [0x20, 0x7e],
+    [0xa0, 0x24f],
+    // Latin Extended Additional (Vietnamese)
+    [0x1e00, 0x1eff],
+    // General Punctuation, Currency Symbols
+    [0x2000, 0x206f],
+    [0x20a0, 0x20cf],
+  ],
+  GREEK: [
+    [0x370, 0x3ff],
+    [0x1f00, 0x1fff],
+  ],
+  // Cyrillic and its Supplement
+  CYRILLIC: [[0x400, 0x52f]],
+};
+
+/**
+ * A dynamic font script's code points, ascending, control characters left out.
+ * @internal
+ */
+export const getFontDynamicScriptCodePoints = (script: FontDynamicScript): number[] =>
+  listRanges(SCRIPT_RANGES[script]).filter((codePoint) => !isControlCodePoint(codePoint));
 
 /**
  * Whether a code point is a control character (C0, DEL, C1): never a glyph, so a charset leaves

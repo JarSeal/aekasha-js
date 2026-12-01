@@ -34,6 +34,9 @@
     },
     "atlas": {
       "$ref": "#/definitions/__schema25"
+    },
+    "dynamic": {
+      "$ref": "#/definitions/__schema32"
     }
   },
   "required": [
@@ -268,6 +271,51 @@
     },
     "__schema31": {
       "type": "boolean"
+    },
+    "__schema32": {
+      "type": "object",
+      "properties": {
+        "scripts": {
+          "$ref": "#/definitions/__schema33"
+        },
+        "maxPages": {
+          "$ref": "#/definitions/__schema35"
+        }
+      },
+      "required": [
+        "scripts"
+      ],
+      "additionalProperties": false,
+      "description": "Glyphs the atlas lacks made at runtime from a subset of the source font (a TrueType one: CFF outlines are refused), so text the build can't know draws."
+    },
+    "__schema33": {
+      "minItems": 1,
+      "type": "array",
+      "items": {
+        "$ref": "#/definitions/__schema34"
+      },
+      "description": "The scripts whose characters the runtime can add: LATIN (ASCII, Latin-1, Latin Extended-A, -B and Additional, punctuation, currency), GREEK, CYRILLIC. The atlas's own characters aren't in the source."
+    },
+    "__schema34": {
+      "type": "string",
+      "enum": [
+        "LATIN",
+        "GREEK",
+        "CYRILLIC"
+      ]
+    },
+    "__schema35": {
+      "description": "The most atlas pages (2048² each) the runtime's glyphs fill before the least recently used of them are evicted (1-16). Default: 4.",
+      "allOf": [
+        {
+          "$ref": "#/definitions/__schema36"
+        }
+      ]
+    },
+    "__schema36": {
+      "type": "integer",
+      "minimum": 1,
+      "maximum": 16
     }
   }
 }

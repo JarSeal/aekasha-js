@@ -113,12 +113,15 @@ export type { FogDef } from '../features/fog/FogTypes';
 export {
   FONT_CHARSET_PRESETS,
   FONT_DEFAULTS,
+  FONT_DYNAMIC_DEFAULTS,
+  FONT_DYNAMIC_SCRIPTS,
   FONT_TYPES,
   FontAssetSchema,
 } from '../features/text/FontSchema';
 export type {
   FontAsset,
   FontCharsetPreset,
+  FontDynamicScript,
   FontType,
   SceneFontDef,
 } from '../features/text/FontSchema';
