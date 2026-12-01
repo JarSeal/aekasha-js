@@ -421,6 +421,104 @@ its atlas decals.
   its rect only**, unlike an atlas decal's fetches on every pixel of the material.
 - **Each effect** is a few instructions of its pool's or material's shader, nothing when off.
 
+## Baking material decals
+
+A material's decals cost their fetches on every pixel it draws, and the cost adds up: a crate
+with eight stencils pays for all eight everywhere. Baked, they are rendered once into textures
+in the mesh's UV space and drawn by **one decal of the `BAKED` kind**: one fetch per texture,
+whatever the number of decals baked. In a material JSON:
+
+```jsonc
+{
+  "id": "crate8Baked",
+  "type": "STANDARD",
+  "params": { "color": "#9a7a52", "roughness": 0.8 },
+  "decals": [
+    {
+      "source": {
+        "kind": "BAKED",
+        "albedo": "crate8Baked_decals_albedo",
+        "normalRough": "crate8Baked_decals_normalRough",
+        "emissive": "crate8Baked_decals_emissive",
+        "emissiveScale": 1.5,
+      },
+      "uv": { "set": 1, "center": [0.5, 0.5], "size": [1, 1] },
+    },
+  ],
+  // The decals the textures were baked from: never drawn, kept to edit and bake again
+  "decalsSource": [
+    {
+      "source": { "kind": "ATLAS", "atlas": "decalsStructure", "cell": "stain02" },
+      "uv": { "set": 1, "center": [0.5, 0.5], "size": [0.28, 0.28] },
+    },
+    // … the other seven
+  ],
+}
+```
+
+- **The textures** are ordinary texture assets (each a `*.texture.json`, encoded by
+  `yarn assets`): `albedo` the colour with the decals' coverage in A; `normalRough` (left out on
+  `BASIC`) the normal, roughness and metalness; `emissive` when a decal glows, × `emissiveScale`.
+  Each is premultiplied by the coverage, so the decal's edges filter and mip cleanly; a missing
+  `normalRough` lets the material's normal and roughness show through. The decal still takes
+  `color`, `opacity` and `normalStrength`, as uniforms.
+- **The bake's UV set must not overlap:** each texel holds one point of the surface, so where
+  islands overlap a texel is baked for one of them and read by all (a decal placed in another UV
+  set lands on the others too, and a normal is in one face's frame). Bake into a UV set laid out
+  without overlaps (a second set, `uv1`, like the editor's preview shapes' and the showcase
+  crate's), at a texel density the decals' detail needs.
+- **What changes:** a decal without a normal of its own (a text decal without raised paint)
+  bakes a flat one, so the material's normal map no longer shows through it; a text decal's edge
+  is smoothed over a texel of the bake instead of a screen pixel. A baked decal can't move: edit
+  `decalsSource` and bake again.
+
+**In the debugger**, the material editor's Decals tab has a **Bake** folder: the mesh (the
+preview shape, or a mesh of the scene drawn with the material), the UV set (it warns with the
+share that overlaps and offers the first set that doesn't), the size (512² to 2048²), **Bake
+decals**, and **Show the bake** to switch the preview between the live decals and the bake.
+**Export baked** writes the textures (PNGs and their JSONs, in `textures/` beside the material)
+and the material, either the material itself or a new `<id>Baked` beside it, in one write
+through the [dev file server](hub:features/debug-suite#dev-file-server); run `yarn assets` to
+encode the textures. On a baked material, **Edit the source decals** puts its `decalsSource`
+back in the tab to change and bake again.
+
+**From code**, [`bakeMaterialDecalsAsync`](api:bakeMaterialDecalsAsync) bakes at runtime, for a
+game that composes its decals itself (a bake at load, never saved):
+
+```ts
+import { createMaterial, createMeshEntity } from 'aekasha';
+import { bakeMaterialDecalsAsync } from 'aekasha/decals';
+
+// The crate's eight decals, baked into its uv1 once, at the scene's load
+const { decal } = await bakeMaterialDecalsAsync({
+  id: 'crateDecals',
+  decals: crateDecals,
+  geometry: crateGeometry,
+  uvSet: 1,
+  size: 1024,
+});
+const material = createMaterial({ id: 'crateBaked', type: 'STANDARD', decals: [decal] });
+createMeshEntity({ geo: crateGeometry, mat: material });
+```
+
+It loads what the decals need, renders them (at once during a scene load, else on the next frame)
+and resolves the bake (its textures `crateDecals.albedo`, …, owned by the scene unless
+`isPersistent`) and the `BAKED` decal naming them. It throws for an empty list or more than 8
+decals, a `BAKED` decal among them, a material type that takes no decals, a UV set the geometry
+lacks, or an id whose bake is still alive. Placed decals don't bake: they're on any surface, per entity.
+
+**What it saves** (the showcase's crate, its front face filling a 1600 × 900 frame, MacBook Air
+M2, Chrome; the GPU time over the plain material):
+
+| One crate face        | WebGPU   | WebGL2   |
+| --------------------- | -------- | -------- |
+| Eight live decals     | +7.65 ms | +9.46 ms |
+| The same eight, baked | +0.94 ms | +1.42 ms |
+
+Live and baked differ by a mean of 2.5 of 255 there, at the glyph edges and the raised paint's
+bevel, with the face magnified about 5×. The showcase's **Baked material decals** view shows the
+live crate and its baked twin side by side.
+
 ## Surfaces and sources
 
 - **A surface** is how a projected decal's patch is made on what it's spawned onto. The engine's
@@ -466,6 +564,8 @@ so tint it to the surface with its `color`: the showcase darkens its cracks to r
 - **A material decal:** 2 fetches (1 on `BASIC`) on **every pixel** of every mesh drawn with its
   material, inside its rect or not: the rect is a mask, not a branch. A material with 4 decals
   pays 8 fetches more everywhere. Each atlas the decals use binds its slots once.
+- **Baked material decals:** one fetch per texture (one to three) on every pixel, whatever the
+  number baked; see [Baking material decals](#baking-material-decals).
 - **A placed decal's rebuild:** a mesh projection's cost (every triangle of the target clipped),
   at most 8 a frame; a decal on a static target costs nothing after it's placed.
 - **A text decal:** its glyphs' samples where it lies, or inside its rect in a material; see
@@ -479,14 +579,38 @@ A pool belongs to the scene it was made in: the scene's exit deletes its decals 
 group, and the pool reports itself disposed. A placed decal is its scene's entity, and a scene's
 JSON decals are placed again by every load of it. A material's decals are the material's.
 
-## Debugging
+## Editing decals in the debugger
 
-The feature has no debug tab of its own. Its decals are mesh entities in a merge group, so the
-debugger's Merging tab shows each pool as a batched group (its members, and drawn unmerged for an
-A/B); a text decal pool's material is named `textDecal:<font>:<blend>:<effects>`. The
-showcase's Decals station is the feature's check, with the scene runner's `decals`,
-`materialDecals`, `textDecals`, `curvedTextDecals`, `textDecalEffects`, `textDecalEffectsNight`
-and `materialTextDecals` variants.
+In the debug env (`?isDebug=true`) both kinds you write by hand are edited live:
+
+- **Material decals** in the [material editor](hub:features/debug-suite#editor-views)'s
+  **Decals** tab: the material's decals as a list (add an atlas or a text decal, move one up or
+  down the draw order, duplicate, remove) and a folder per decal: its atlas and cell, picked from
+  the cells' thumbnails, or its text, font and effects; its UV set, centre, size and rotation; its
+  colour, opacity and normal strength. **Pick on the shape** places the active decal where you
+  click the preview (Shift + drag scales it, Alt + drag turns it), and a panel draws the shape's
+  UV layout with every decal's rect, which you can drag the active decal on. The Settings tab's
+  Shape gives the preview a rounded box, a plane or a cylinder in place of the ball, each with a
+  second UV set (`uv1`) without overlaps. Moving, resizing or recolouring a decal and typing its
+  text change the preview at once; a new decal, another atlas or font rebuilds it.
+- **Placed decals** in the drawer's **Decals** tab: every placed decal of the scene (what it
+  shows on what, its pool, whether it's drawn, a visibility toggle) and every live pool (used of
+  its size, placed and spawned, and how many decals a second the full pool recycles). A row opens
+  the decal's edit window: its target, its placement on it (position, normal and up in the
+  target's space, rotation, size), **Snap to target** (back onto the target's nearest point),
+  its source and look, and **Select in scene**, which frames it with the debug camera. A change of
+  material, source kind or text pool places the decal again under the same id.
+- **Undo, redo and saving:** each edit is one undo entry. The Æ menu's **Save scene**
+  ([Saving your edits](hub:features/debug-suite#saving-your-edits)) writes a material's decals
+  into the scene's entry for that material and a scene JSON decal's edits into the scene's own
+  entry's `decals`, merged by id; a decal placed by code is edited live only.
+
+A pool's decals are mesh entities in a merge group, so the Merging tab shows each pool as a
+batched group too (its members, and drawn unmerged for an A/B); a text decal pool's material is
+named `textDecal:<font>:<blend>:<effects>`. The showcase's Decals station is the feature's check,
+with the scene runner's `decals`, `materialDecals`, `textDecals`, `curvedTextDecals`,
+`textDecalEffects`, `textDecalEffectsNight`, `materialTextDecals` and `bakedMaterialDecals`
+variants.
 
 ## Key APIs
 
@@ -505,7 +629,11 @@ and `materialTextDecals` variants.
 - Material decals: [`MaterialDecal`](api:MaterialDecal),
   [`MaterialDecalSource`](api:MaterialDecalSource) and
   [`MaterialDecalPlacement`](api:MaterialDecalPlacement); a JSON's are
-  [`MaterialDecalDef`](api:MaterialDecalDef)s; the kernel's
+  [`MaterialDecalDef`](api:MaterialDecalDef)s; baked:
+  [`bakeMaterialDecalsAsync`](api:bakeMaterialDecalsAsync) with
+  [`BakeMaterialDecalsOpts`](api:BakeMaterialDecalsOpts) and
+  [`BakedMaterialDecals`](api:BakedMaterialDecals), and the `BAKED` source
+  [`MaterialBakedDecalSource`](api:MaterialBakedDecalSource); the kernel's
   [`registerMaterialLayer`](api:registerMaterialLayer) and
   [`ensureMaterialDependencies`](api:ensureMaterialDependencies).
 - Text decals: [`TextDecalSource`](api:TextDecalSource) with

@@ -460,11 +460,19 @@ ball, picked from a list, with its params and TSL inputs edited live. Each mater
 the stage and the camera are kept over reloads. A material the current scene lists is shown as
 that scene has it (its save entry included), and "Save scene" writes its edits there.
 
+The Settings tab's Shape swaps the ball for a rounded box, a plane or a cylinder, each with a
+second UV set (`uv1`) without overlapping islands. A feature adds a tab of its own for a
+material key it owns: the decals feature's **Decals** tab edits a material's
+[decals](hub:features/decals#editing-decals-in-the-debugger) on the preview, placed with a click
+on the shape, and [bakes them](hub:features/decals#baking-material-decals) into textures, shown
+against the live decals and exported into the repo.
+
 ## Saving your edits
 
-The debugger keeps your edits in localStorage: a sky box's layers, a PostFX pass's params, a
-camera's or light's values, the material editor's materials, a scene's PostFX switch and a
-spatial domain's cell size. The Æ menu, the Æ button at the top left, writes them into the asset
+The debugger keeps your edits in localStorage: a sky box's layers, a fog's values, a PostFX
+pass's params, a camera's or light's values, the material editor's materials (their decals
+included), a scene's PostFX switch, a spatial domain's cell size, and a scene JSON's texts and
+placed decals. The Æ menu, the Æ button at the top left, writes them into the asset
 JSONs as [per-scene overrides](hub:features/scenes-and-assets#per-scene-overrides), through the
 [dev file server](#dev-file-server):
 
