@@ -19,6 +19,7 @@ import {
 import type { DecalEntityDef } from './DecalSchema';
 import { isDecalSourceLoaded, loadDecalSourceAsync } from './DecalSources';
 import { meshDecalSurface } from './DecalSurfaces';
+import { applyDecalDebugEdits } from './debug/DecalDebugStorage';
 
 /**
  * Loads the engine's mesh surface's code (three's `DecalGeometry`) and the code of the source
@@ -66,7 +67,9 @@ export const spawnSceneDecals = (sceneData: Pick<SceneData, 'id' | 'decals'>) =>
   const defs = sceneData.decals;
   if (!defs?.length) return { entityIds, pending: Promise.resolve() };
   const world = getECSWorld();
-  for (const def of defs) {
+  for (const jsonDef of defs) {
+    // The debug env's unsaved edits (the placed decal's edit window) over the scene's
+    const def = IS_DEBUG_ENV ? applyDecalDebugEdits(sceneData.id, jsonDef) : jsonDef;
     const target = world.getEntityIdByAppId(def.target);
     if (target === undefined) {
       logSkipped(sceneData.id, def, `its target "${def.target}" is no entity`);

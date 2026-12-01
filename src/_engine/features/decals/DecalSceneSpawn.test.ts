@@ -12,6 +12,7 @@ import { decalsSchemaPart } from './DecalSchema';
 import type { DecalEntityDef } from './DecalSchema';
 import { registerDecalSource } from './DecalSources';
 import { decalState } from './DecalState';
+import { applyDecalDebugEdits, LS_DECALS_KEY } from './debug/DecalDebugStorage';
 import {
   meshDecalSurface,
   registerDecalSurfaceProvider,
@@ -22,6 +23,20 @@ import {
 const kernel = vi.hoisted(() => ({
   materials: new Map<string, { transparent: boolean }>(),
   error: vi.fn(),
+  isDebug: false,
+  store: {} as Record<string, unknown>,
+}));
+vi.mock(import('../../kernel/config/Config'), async (importOriginal) => {
+  const original = await importOriginal();
+  return Object.defineProperties(
+    { ...original },
+    { IS_DEBUG_ENV: { get: () => kernel.isDebug, enumerable: true } }
+  );
+});
+// `AEK_debugDecals`, the edit window's kept edits (p398 D2)
+vi.mock(import('../../utils/LocalAndSessionStorage'), async (importOriginal) => ({
+  ...(await importOriginal()),
+  lsGetItem: (key: string) => structuredClone(kernel.store[key] ?? {}) as never,
 }));
 vi.mock(import('../../utils/Logger'), async (importOriginal) => ({
   ...(await importOriginal()),
@@ -74,6 +89,8 @@ beforeEach(() => {
   kernel.materials.clear();
   kernel.materials.set('walls_cutout', { transparent: false });
   kernel.error.mockClear();
+  kernel.isDebug = false;
+  kernel.store = {};
   merging.createMergeGroup.mockClear();
   merging.colors.length = 0;
   setRandomSeed(396);
@@ -265,6 +282,51 @@ describe('spawnSceneDecals', () => {
     } finally {
       unregisterDecalSurfaceProvider('test.lazy');
     }
+  });
+});
+
+describe('spawnSceneDecals with kept edits', () => {
+  // The edits of the decal "crack" in the scene "decalScene"
+  const keepEdits = (edits: Record<string, unknown>) => {
+    kernel.store[LS_DECALS_KEY] = { decalScene: { crack: edits } };
+  };
+
+  it('places a decal with its kept edits over its JSON in the debug env, and the JSON outside it', () => {
+    addWall();
+    keepEdits({ opacity: 0.25, position: { x: 0.5, y: 0, z: 0 }, disabled: true });
+    const { entityIds } = spawnSceneDecals(
+      sceneData([crack({ entityOpts: { userData: { a: 1 } } })])
+    );
+    expect(world.getComponent(entityIds[0], ComponentType.DECAL)).toMatchObject({ opacity: 1 });
+    expect(world.isDisabled(entityIds[0])).toBe(false);
+    world.deleteEntity(entityIds[0]);
+
+    kernel.isDebug = true;
+    const [edited] = spawnSceneDecals(
+      sceneData([crack({ entityOpts: { userData: { a: 1 } } })])
+    ).entityIds;
+    expect(world.getComponent(edited, ComponentType.DECAL)).toMatchObject({
+      opacity: 0.25,
+      position: { x: 0.5, y: 0, z: 0 },
+    });
+    // `disabled` goes into the entity options, the others kept
+    expect(world.isDisabled(edited)).toBe(true);
+    expect(world.getComponent(edited, ComponentType.USER_DATA)).toEqual({ a: 1 });
+  });
+
+  it("drops a field an edit sets back to null (its default), and a TEXT source's material", () => {
+    kernel.isDebug = true;
+    keepEdits({ size: null, depth: null, source: { kind: 'TEXT', text: 'HI', font: 'plexMono' } });
+    const def = applyDecalDebugEdits('decalScene', crack({ size: 0.5, depth: 0.1 }));
+    expect(def).not.toHaveProperty('size');
+    expect(def).not.toHaveProperty('depth');
+    expect(def).not.toHaveProperty('material');
+    expect(def.source).toEqual({ kind: 'TEXT', text: 'HI', font: 'plexMono' });
+    // Another scene's or decal's edits aren't this one's
+    expect(applyDecalDebugEdits('otherScene', crack())).toEqual(crack());
+    expect(applyDecalDebugEdits('decalScene', crack({ id: 'other' }))).toEqual(
+      crack({ id: 'other' })
+    );
   });
 });
 

@@ -5,7 +5,7 @@ import { ComponentType } from '../../kernel/ecs/ECSCoreComponents';
 import type { ECSSystem } from '../../kernel/ecs/ECS';
 import type { MeshProps } from '../../kernel/mesh/Mesh';
 import { setRandomSeed } from '../../utils/RandomStreams';
-import { createDecalPool } from './DecalPools';
+import { createDecalPool, getLiveDecalPoolStates, getPoolState } from './DecalPools';
 import type { CreateDecalPoolOpts } from './DecalPools';
 import { registerDecalSource } from './DecalSources';
 import { resolveDecalSource, spawnDecal, spawnDecalAsync, spawnDecalPatch } from './DecalSpawn';
@@ -309,6 +309,8 @@ describe('spawnDecal', () => {
         rotation: 0,
       })!;
     const ids = [6.5, 7, 9, 9.5].map(spawn);
+    const state = getPoolState(pool)!;
+    expect(state.evictions).toBe(0);
     // Full: the oldest two go next, at a third and two thirds
     expect(getOpacity(ids[0])).toBeCloseTo(1 / 3, 6);
     expect(getOpacity(ids[1])).toBeCloseTo(2 / 3, 6);
@@ -317,6 +319,8 @@ describe('spawnDecal', () => {
     const buffer = geometry.getAttribute('position').array.buffer;
 
     expect(spawn(10.5)).toBe(ids[0]);
+    // The FIFO took the oldest's place: the debugger's pressure figure
+    expect(state.evictions).toBe(1);
     expect(kernel.meshes).toHaveLength(4);
     expect(merging.updateMergeMember).toHaveBeenCalledWith(ids[0], world);
     expect(getOpacity(ids[0])).toBe(1);
@@ -432,8 +436,11 @@ describe('spawnDecal', () => {
       source: cell('footprint'),
     };
     const entityId = spawnDecal(pool, opts)!;
+    const state = getPoolState(pool)!;
+    expect(getLiveDecalPoolStates().has(state)).toBe(true);
     runDecalSceneExit();
     expect(pool.isDisposed()).toBe(true);
+    expect(getLiveDecalPoolStates().has(state)).toBe(false);
     expect(removeSystem).toHaveBeenCalledWith('decalPool:prints');
     expect(spawnDecal(pool, opts)).toBeNull();
     expect(kernel.warn).toHaveBeenCalledWith(expect.stringMatching(/"prints" is gone/));
@@ -441,7 +448,9 @@ describe('spawnDecal', () => {
     const other = createPool(world, { id: 'other' });
     const otherId = spawnDecal(other, opts)!;
     expect(decalState.exitListeners.size).toBe(1);
+    expect(getLiveDecalPoolStates().has(getPoolState(other)!)).toBe(true);
     other.dispose();
+    expect(getLiveDecalPoolStates().has(getPoolState(other)!)).toBe(false);
     other.dispose();
     expect(world.isAlive(otherId)).toBe(false);
     expect(world.isAlive(entityId)).toBe(true);

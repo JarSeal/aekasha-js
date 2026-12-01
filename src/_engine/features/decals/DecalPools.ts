@@ -165,6 +165,9 @@ export type PoolState = {
   heldCount: number;
   /** Whether a spawn into a pool whose places are all held was warned of */
   isFullWarned: boolean;
+  /** The spawns that took the oldest drawn decal's place (the FIFO's line): the debugger's
+   * pressure figure */
+  evictions: number;
   /** Each source kind's context, its looks cached in it */
   sourceContexts: Map<string, DecalSourceContext & { where: string }>;
   patch: PoolPatchTarget;
@@ -174,6 +177,8 @@ export type PoolState = {
 };
 
 const states = new WeakMap<DecalPool, PoolState>();
+/** The pools not ended yet, in creation order (the debugger's Decals tab) */
+const liveStates = new Set<PoolState>();
 const colorOpts: { color?: THREE.ColorRepresentation; opacity?: number } = {};
 
 const getSystemId = (id: string) => `decalPool:${id}`;
@@ -304,6 +309,7 @@ export const createDecalPool = (opts: CreateDecalPoolOpts): DecalPool => {
     held: new Uint8Array(maxDecals),
     heldCount: 0,
     isFullWarned: false,
+    evictions: 0,
     sourceContexts: new Map(),
     patch: {
       world,
@@ -318,6 +324,7 @@ export const createDecalPool = (opts: CreateDecalPoolOpts): DecalPool => {
     end: () => endPool(state),
   };
   states.set(pool, state);
+  liveStates.add(state);
   world.addSystem(ECSSystemStage.APP_LOGIC, getSystemId(opts.id), (_world, dt) =>
     ageDecals(state, dt)
   );
@@ -330,6 +337,7 @@ export const createDecalPool = (opts: CreateDecalPoolOpts): DecalPool => {
 const endPool = (state: PoolState) => {
   if (state.isDisposed) return;
   state.isDisposed = true;
+  liveStates.delete(state);
   state.world.removeSystem(getSystemId(state.pool.id));
   decalState.exitListeners.delete(state.end);
 };
@@ -339,6 +347,12 @@ const endPool = (state: PoolState) => {
  * @internal
  */
 export const getPoolState = (pool: DecalPool) => states.get(pool);
+
+/**
+ * The pools not ended yet (disposed, or their scene left), in creation order: the debugger's.
+ * @internal
+ */
+export const getLiveDecalPoolStates = (): ReadonlySet<PoolState> => liveStates;
 
 /**
  * The pool's state while it lives; a warning and undefined once it's gone.
@@ -577,6 +591,7 @@ const takePlace = (state: PoolState) => {
   if (!state.orderCount) throw new Error(`The decal pool "${state.pool.id}" has no place left.`);
   const index = state.order[0];
   removeFromOrder(state, 0);
+  state.evictions++;
   if (state.lifetime[index] !== Infinity) state.timedCount--;
   return index;
 };
