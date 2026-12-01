@@ -233,8 +233,9 @@ The shader parts of an effect are built only into the batches whose texts use it
 no text wears costs nothing. Measured on an Apple GPU with 10,000 texts of 12 glyphs filling the
 view, each with the effect, in `plexSansDisplay`: an outline, a softness, a pulse, a gradient or
 a glow alone is within about half a millisecond of the plain fill, the shadow (a second sample
-and a larger quad) +0.9 ms on WebGPU and +1.4 on WebGL2, all six together +1.7 and +2.7. Effects
-are for titles, labels and numbers, not a city's worth of signs. The handbook's
+and a larger quad) +0.9 ms on WebGPU and +1.4 on WebGL2, all six together +1.7 and +2.7. On a
+desktop GPU (AMD RDNA 3) all six were +0.03 ms and +0.09 (see [Performance](#performance)).
+Effects are for titles, labels and numbers, not a city's worth of signs. The handbook's
 [effects cost table](repo:docs/techniques/text-fonts.md#the-effects-cost-table) has each effect
 at 1,000 and 10,000 texts on both backends.
 
@@ -440,6 +441,16 @@ has to do:
   `maxDistance` (HTML) keeps the count drawn small. The handbook's
   [labels against world anchors](repo:docs/techniques/text-fonts.md#labels-against-html-world-anchors)
   has the figures at 1,000 and 2,000 on both backends.
+- **On a desktop GPU the main thread decides.** On AMD RDNA 3 (Windows, Chrome) the same 1,000
+  labels cost the main thread +0.8 ms as MSDF labels and +2.9 ms as anchors, over no label, and
+  the MSDF labels' GPU time was within the noise; at 2,000, +1.4 ms and +6.6 ms (see
+  [Performance](#performance)).
+- **See both:** the showcase's HTML / CSS station gives the Labels station's crate, moving
+  platform and falling box world anchors in place of MSDF labels, a cart a nameplate and a post
+  behind a wall an anchor that stays on top of it, with CSS effects beside them (an outline with
+  `-webkit-text-stroke`, a glow with `text-shadow`, a blur with `filter`, a pulse with
+  `@keyframes`, a fade with a `transition`), and this table on a board; the example's
+  [HTML / CSS station](hub:examples/text#the-html-css-station) has its code.
 - They mix: a nameplate's name as an MSDF label, its health bar as a world anchor.
 
 ## Screen text
@@ -505,9 +516,10 @@ before `decals()`. See the Decals page's [Text decals](hub:features/decals#text-
   isn't drawn. Texts attached to an entity or an Object3D, and `SCREEN` texts, have a batch of
   their own per key, drawn wherever they are.
 - **The cost is mostly the glyphs' quads.** Measured on an Apple GPU with texts of 12 glyphs
-  filling the view: 1,000 texts +0.17 ms of GPU time on WebGPU, 10,000 about +4.6 ms; the same
-  10,000 behind the camera about nothing. A static text costs nothing on the CPU; an attached one
-  about 0.3 µs a frame, moved or not. The handbook's
+  filling the view: 1,000 texts +0.17 ms of GPU time on WebGPU, 10,000 about +4.6 ms (on AMD
+  RDNA 3 +0.07 ms: see [Performance](#performance)); the same 10,000 behind the camera about
+  nothing. A static text costs nothing on the CPU; an attached one about 0.3 µs a frame, moved or
+  not. The handbook's
   [drawing cost table](repo:docs/techniques/text-fonts.md#the-drawing-cost-table) has every case
   on both backends.
 - **A text moved every frame** with `setLocalTransform` re-uploads its batch's whole table (64
@@ -520,6 +532,58 @@ before `decals()`. See the Decals page's [Text decals](hub:features/decals#text-
 - **`depthTest: false`** draws a text over whatever would hide it: a marker seen through walls.
 - `visible: false` and an opacity of 0 draw nothing, but the text's quads still run: dispose of
   texts nobody will see again.
+
+## Performance
+
+What texts cost on a desktop GPU: the showcase's measurement station, every case in one run of
+its bench (Windows, Chrome 157, AMD RDNA 3, a 1600 × 900 view at a device scale of 1, the median
+of 3 pages a case, the debug env on the dev server). Each figure is against the same scene without
+the texts or labels, except the text sync, the texts' system's own time a frame; within about
+±0.05 ms is noise.
+
+| Case                                                 | Figure      |   WebGPU |   WebGL2 |
+| ---------------------------------------------------- | ----------- | -------: | -------: |
+| 1,000 world texts in view (12 glyphs each)           | GPU frame   | +0.02 ms | −0.02 ms |
+|                                                      | Main thread | +0.27 ms | +0.02 ms |
+| 10,000 world texts in view                           | GPU frame   | +0.07 ms | +0.15 ms |
+|                                                      | Main thread | +2.68 ms | +0.33 ms |
+| 10,000 world texts behind the camera                 | GPU frame   | +0.01 ms | +0.01 ms |
+| `setText` on 100 of 1,000 texts a frame              | Text sync   |  0.15 ms |  0.15 ms |
+| 1,000 texts attached to entities, all moving         | Text sync   |  0.30 ms |  0.28 ms |
+| All six effects on 10,000 texts (`plexSansDisplay`)  | GPU frame   | +0.03 ms | +0.09 ms |
+| 1,000 MSDF labels on moving entities (14 px, plates) | Main thread | +0.79 ms | +0.64 ms |
+|                                                      | GPU frame   | +0.04 ms | −0.02 ms |
+| 1,000 HTML world anchors on the same entities        | Main thread | +2.89 ms | +2.92 ms |
+| 2,000 MSDF labels                                    | Main thread | +1.44 ms | +1.21 ms |
+| 2,000 HTML world anchors                             | Main thread | +6.55 ms | +6.68 ms |
+
+- **On a desktop GPU text is cheap:** 10,000 texts filling the view are about 0.2 ms of GPU time
+  or less, all six effects included. The other figures on this page are an Apple GPU's (a MacBook,
+  Chrome), 35 to 65 times these for the same cases: a smaller, tile-based GPU, whose WebGPU timer
+  also overestimates ([GPU timer on WebGPU](hub:issues/gpu-timer-webgpu-frame-sum)). Plan for the
+  smallest GPU you ship to.
+- **On WebGPU the CPU pays for the texts in view:** the render's submit grows from 0.28 ms to
+  2.94 with 10,000 texts in view while their GPU frame stays at 0.22 ms; WebGL2's is 0.60 ms. It
+  isn't explained yet:
+  [the render submit grows with texts in view](hub:issues/text-webgpu-render-submit-grows-with-texts-in-view).
+  Texts behind the camera cost neither.
+- **HTML anchors cost the main thread about 4 times what MSDF labels do**, and the MSDF labels
+  almost no GPU time here: pick by what the label does ([HTML or MSDF labels](#html-or-msdf-labels)),
+  not by its cost, until a thousand or so.
+- Fonts cost their atlas's VRAM and download ([What a font costs](#what-a-font-costs)), text
+  decals their samples where they lie (the Decals page's
+  [What text decals cost](hub:features/decals#what-text-decals-cost)).
+
+The handbook's [at a glance](repo:docs/techniques/text-fonts.md#at-a-glance) table has these with
+the text decals and the decal bake, and its detailed tables each case on the Apple GPU.
+
+::: dev-only Measuring it again
+The measurement station is the showcase built for one case
+(`/?isDebug=true&startScene=textShowcase&textMeasure=<case>`); the bench runs every case on both
+backends and prints the tables: `npx tsx devTools/bench/textMeasure.ts --suites
+world,behind,setText,followers,effects,labels,decals,decalBake --label-counts 1k,2k` (its options:
+[its header](repo:devTools/bench/textMeasure.ts)).
+:::
 
 ## Scene changes
 
@@ -778,6 +842,7 @@ doesn't. The handbook has the
   drawing, effects and atlas cost tables, charsets, choosing `size` and `pxRange`, licences and
   the checklist.
 - Text painted on meshes: the Decals page's [Text decals](hub:features/decals#text-decals).
+- The example: the [text showcase](hub:examples/text), a station for each part of this page.
 - The API reference: [`aekasha/text`](hub:documentation/aekasha/text).
 
 ::: claude-md

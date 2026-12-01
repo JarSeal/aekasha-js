@@ -109,6 +109,8 @@ A material decal has no mode: it's mixed into the material by its opacity.
   | Eight live decals (4 atlas, 4 text)      |   +7.65 |   +9.46 |
   | The same eight baked (3 textures, 1024²) |   +0.94 |   +1.42 |
 
+  On AMD RDNA 3 (Windows Chrome 157, the same bench; the text handbook's [at a glance](text-fonts.md#at-a-glance) table) the eight live decals are +0.22 ms (WebGPU) and +0.20 (WebGL2), baked +0.03 and +0.05: baked costs a seventh to a quarter of live, as on the M2 (an eighth to a seventh), at a fraction of its figures.
+
   A baked decal fetches one texel per texture (`albedo`, `normalRough` unless `BASIC`, `emissive` when one glows) on every pixel of the material, whatever the number baked: 2 or 3 fetches in place of 2 per atlas decal and a text decal's lookup. Its VRAM is its textures', encoded by `yarn assets` by their slots as any texture (at 8 bits a texel, UASTC's, a 1024² texture with mips is 1.4 MB). Live against baked on that face: a mean difference of 2.5 of 255, 2.5 % of the pixels over 24 (the face magnified about 5×: the glyph edges and the raised paint's bevel).
 
 - **Atlas VRAM:** UASTC is 8 bits a texel, so a 2K slot with mips is 5.6 MB and an atlas of two slots 11.2 MB. `decalsGround` (2048²) 5.59 MB a slot, `decalsStructure` (2048 × 1024) 2.79 MB a slot; on disk 0.89 + 1.00 MB and 0.32 + 0.23 MB.

@@ -25,8 +25,9 @@ wall (a leak, formwork marks, cracks upright on every face, a stain drawn from a
 wrapped round the barrel), and a crack placed by code on a box that turns on the step clock, its
 patch rebuilt as it turns. Text decals among them: FRAGILE on the crate and a bay number on the
 wall, a number round the barrel and on a generated rock, and a panel of the effects (worn,
-raised, stencilled, glowing; by day and at night). Beside it, material decals: a crate stamped
-on every face, a panel with a scorch over its glow, a tinted leak and a glowing stain, crates
+raised, stencilled, glowing; by day and at night, N switching the sky between them). Beside it,
+material decals: a crate stamped on every face, a panel with a scorch over its glow, a tinted leak and a glowing stain, crates
 stamped with a worn lot number and a raised stencil, an unlit sign made in code with a text
-over its decals, and behind them a crate with eight decals beside its baked twin.
+over its decals, and behind them a crate with eight decals beside its baked twin. The
+[text showcase example](hub:examples/text) walks through the scene.
 :::

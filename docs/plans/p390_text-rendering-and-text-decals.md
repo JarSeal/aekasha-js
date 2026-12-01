@@ -1,6 +1,6 @@
 Status: draft | not-implemented
 Category: Text
-Blocks: _DONE_p391_font-assets-and-msdf-font-tool.md, _DONE_p392_text-feature-msdf-renderer.md, _DONE_p393_text-effects.md, _DONE_p394_labels-screen-text-and-debug-text.md, p395_dynamic-glyph-atlas.md, _DONE_p396_engine-decals-feature.md, _DONE_p397_text-decals.md, _DONE_p398_decal-editing-and-bake.md, p399_text-showcase-scene-and-hub.md
+Blocks: _DONE_p391_font-assets-and-msdf-font-tool.md, _DONE_p392_text-feature-msdf-renderer.md, _DONE_p393_text-effects.md, _DONE_p394_labels-screen-text-and-debug-text.md, p395_dynamic-glyph-atlas.md, _DONE_p396_engine-decals-feature.md, _DONE_p397_text-decals.md, _DONE_p398_decal-editing-and-bake.md, _DONE_p399_text-showcase-scene-and-hub.md
 Related: `src/_engine/features/lines/CLAUDE.md` (the handle + entity pattern text copies), `src/_engine/ui/CLAUDE.md`'s Game UI (the HTML world anchors, the other label route), `src/toolkit/terrain/CLAUDE.md` (p309's decal material and runtime decals, which p396 generalizes), `src/_engine/features/terrain/CLAUDE.md` (decal sets), `src/_engine/debug/editors/CLAUDE.md` (the material editor p398 extends), `src/_engine/kernel/render/CLAUDE.md` (texture bakes, p398's bake), `devTools/assetPipeline/CLAUDE.md` (where p391's font encoder goes)
 
 # Text Rendering and Text Decals — Epic
@@ -293,6 +293,15 @@ texture and the material JSON change; a production build has no saving (that nee
     --against main` passes. p399 starts on its own branch from `main` after the merge.
 - **`p399-text-showcase`** (from `main` after both): the showcase's last pass and the Hub. Its
   own PR, app minor and the engine's patch for the Hub only if engine docs changed.
+  - **Started 2026-12-01** from `main` at `fad07964` (the `p396-decals` merge, tagged). p395 isn't
+    built, so p399 leaves out its station ("Type your name", p395's Phase 4 adds it) and its PR
+    doesn't close the epic: the epic is `implemented` once p395 is done or dropped.
+  - **p399 done (2026-12-01): the PR is due**, `p399-text-showcase` into `main` with p399 alone
+    (Phases 1-5): app 1.41.0, engine 6.33.0 and toolkit 3.10.0 unchanged (no engine or toolkit
+    file changed), the entry `2026-12-01 — p399-text-showcase (p399 Phases 1-5)`, the bundle
+    baseline recorded (the scene's chunks), `yarn checkVersions --against main` passes. After the
+    merge, `yarn tagRelease` tags `app-v1.41.0`. The epic stays open (its status line unchanged)
+    for p395, whose Phase 4 adds the "Type your name" station.
 - p395 may also land on its own later branch if its spike says go after `p390-text` merged.
 
 Each plan's last phase says when its PR is due, from this section.
