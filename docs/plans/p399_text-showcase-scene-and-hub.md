@@ -1,4 +1,4 @@
-Status: draft | not-implemented
+Status: in progress | Phase 1 implemented
 Category: Text, Hub
 Epic: p390_text-rendering-and-text-decals.md
 Related: `hub/CLAUDE.md` (pages, examples, scenes, `aek:covers`), `devTools/verify/CLAUDE.md` (the scene runner's configurations and baselines), `src/_engine/ui/CLAUDE.md`'s Game UI (the HTML world anchors and the `exampleGameHud` wiring)
@@ -30,6 +30,10 @@ to walk it.
 | 11. Dynamic glyphs | "Type your name" (when p395 is built) | p395 |
 | Measurement | 1,000 / 10,000 world texts, 1,000 labels vs 1,000 HTML anchors, the GPU and CPU ms | p392, p394 |
 
+**Station 11 isn't in p399** (2026-12-01, with the user): p395 (the dynamic glyph atlas) isn't
+built, so its "Type your name" station comes with p395's own Phase 4 ("The showcase and the Hub"),
+on p395's branch. The epic stays open after p399's PR until p395 is done or dropped.
+
 From p394 (Phase 4, 2026-11-30): **a `SCREEN` text's world size clamp** (`minScale` /
 `maxScale`, D3's nameplate sketch) wasn't built: the Hub's nameplate recipe is `SCREEN`,
 `BILLBOARD_Y` and a `distanceFade` that hides the plate before it outgrows its character. Station
@@ -44,17 +48,96 @@ against HTML world anchors"), and Phase 3's link from the UI kit's Game UI page 
 
 ## Phases
 
-### Phase 1: The walk and the HTML / CSS station
+### Phase 1: The walk and the HTML / CSS station — done
 
 Station 7 (the UI kit's world anchor layer, `WorldAnchorSync` from `aekasha/toolkit/ecs`, CSS in
 the scene's own stylesheet); the plaza's layout and signs; the camera presets; the player; a day /
 night toggle for the emissive decals. The scene's `textShowcase.hub.png`.
+
+Decisions (2026-12-01, with the user, at the phase's start):
+
+- **A walk along a line, not a ring.** The stations stay where p392-p398 put them, along x
+  (13 m apart, each facing +z): a ring would rewrite every station's builder to a frame of its
+  own and move all 23 scene runner views. The "plaza" is the avenue they stand on, with a start
+  sign west of the first station listing the stations and the keys.
+- **Station 7 is a station of its own at the east end** (`htmlLabels`, x 143, after the Decals
+  station's views, which reach about x 131; the ground extended east to match): station 5's crate,
+  moving platform and falling box again, and a cart with a nameplate, each with a UI kit world
+  anchor instead of an MSDF label, the CSS effects on them, and the guide's table on a board in
+  world text. Its module and stylesheet are a dynamic `import()` (as the measurement's label
+  cases), so the UI kit's anchors and the toolkit's sync stay out of the scene's chunk; its
+  entities and bodies are made after the Decals station's, so every earlier entity keeps its id.
+- **The player** (the `terrainShowcase` player's setup: a TANK brain on `characterVisual`) stands
+  at the start sign, on a ground collider. The camera starts on the fixed overview (or a
+  `?textShowcaseStation=` pose); the first move key hands it to a follow camera on the player, and
+  the tab's flights take it back. The station boxes have no colliders: the player walks through
+  them.
+- **Day / night:** the `N` key (production too: it has no tab) and the tab's toggle switch the
+  sky between 11:00 and 22:00, where the emissive decals glow.
+- **The scene runner can't see station 7:** its snapshot is the canvas alone, and world anchors
+  are HTML over it. Phase 2 checks the station another way (a page screenshot).
+
+As built (2026-12-01, on `p399-text-showcase`; app code only, no engine or toolkit change):
+
+- **The HTML / CSS station** (`textShowcaseHtmlLabels.ts` and its `textShowcaseHtmlLabels.scss`,
+  imported by the scene with `import()` right after the Decals station): station `htmlLabels` at
+  x 143 (`ownSign: true` on `TEXT_SHOWCASE_STATIONS`' entry: its module makes its sign through
+  the new `createTextShowcaseSign`, so the ground's signs keep their ids). Station 5's crate,
+  falling box (on a plinth, the same drop cycle) and moving platform again, a post behind a 1.6 m
+  wall ("HTML: always on top") and a cart sliding on z on the step clock, right of the wall: each
+  a world anchor (`createWorldAnchorLayer({ cullDistance: 30 })` on the HUD root,
+  `registerWorldAnchorSync`), the labels in the MSDF label's look (14 px on a black plate at
+  0.8), the cart's a nameplate in the kit's (no plate, a black halo). Behind them a row of five
+  2.1 m posts, each anchor one effect above the labels' band: `-webkit-text-stroke`, a
+  `text-shadow` glow, `filter: blur(1.5px)`, a 2 s `@keyframes` pulse and a 1 s `transition`
+  fade the step clock switches every 120 steps (`data-faded`); each post's CSS name under its
+  anchor in `plexMono` (dark: the sky is behind it), and `prefers-reduced-motion` turns the pulse
+  and the fade off. The guide's table on a board right of the station as two lists in
+  `plexSans` (`plexMono` is ASCII only: no `…`, `’` or `·`), with its close view
+  `htmlLabelsGuide`. An anchor's `class` takes an array (a string with a space throws in
+  `DOMTokenList.add`). The scene's exit removes the sync and the layer; the stylesheet stays
+  loaded (its rules only match the station's classes). The ground reaches x 160 (203 m wide,
+  centred at x 58.5).
+- **The walk** (`textShowcaseWalk.ts`, made last, after the HTML / CSS station): the ground's
+  fixed collider; a start station `start` (x −37, `ownSign`: "Text showcase", "WASD walk · Shift
+  run · Space jump · N day / night") with a board listing the stations under it; the player (the
+  `terrainShowcase` player's TANK brain and `characterVisual`, Ctrl to crouch as there) in front
+  of it, facing east, so W walks the avenue. An `APP_LOGIC` system (`textShowcaseWalk`, reads the
+  frame's position only) hands the scene camera to a follow camera (from the south, offset
+  0 / 3.2 / 7.5) once the grounded player is 0.15 m from where it landed; the tab's `fly()`
+  takes it back (`releaseTextShowcaseCamera`) and the next walk hands it over again. The debug
+  env warns that S (back) also has the debug save key Ctrl+S: `terrainShowcase` does too.
+- **Day / night:** `toggleTextShowcaseDayNight` (to `TEXT_SHOWCASE_NIGHT_HOUR`, 22, from an hour
+  between 6 and 18, else to 11), on the scene map `textShowcaseKeys` (`N`, the gamepad's NORTH)
+  and the tab's new Walk pane ("Walk (the camera on the player)", "Day / night (N)"). A tab
+  flight still sets the sky to the scene's 11:00 unless its view has an hour, as before.
+- **The scene runner** (both backends, against the PC's baselines from the `p396-decals` tip):
+  no errors; the probe hash `061de1e3` in every configuration on both (the new bodies and the
+  idle player are deterministic), so every run's hash and system order (`textShowcaseWalk`,
+  `worldAnchorSync`) differ from the baselines; the debugger's `drawer.textShowcase` shot (the
+  Walk pane, the Start button); and five views' snapshots: `sizing` (the start sign at its left
+  edge) and `decals`, `textDecals`, `materialDecals`, `textDecalEffects` (the ground past the old
+  east edge, x 137, where sky was). The other 18 views are within tolerance. Nothing recorded:
+  Phase 2 records the baselines with the new views (`htmlLabels`, `htmlLabelsGuide`, `start`).
+- `textShowcase.hub.png` saved again (by the user, WebGPU). The scene JSON's description and the
+  `textShowcase` comment in `devTools/verify/scenes.config.ts` describe the walk and the station.
+- The text effect clock's Hub region (`text-effect-clock`, the Text page's "Effects") has one
+  more line, `htmlLabels.step(step)`.
+- Found on the way: `docs/issues/i165_device-capabilities-test-flaky-cache-read.md` (an engine
+  test failing one full `yarn test` run in four).
 
 ### Phase 2: The scene runner and the measurements
 
 `devTools/verify/scenes.config.ts`: `textShowcase` with a `debugger` configuration and a camera per
 station; baselines recorded on WebGPU and `--webgl`. The measurement station's figures collected
 in one table for the Hub and the handbook.
+
+From Phase 1: the variants gain `start`, `htmlLabels` and `htmlLabelsGuide`
+(`?textShowcaseStation=` takes them); `--update` on both backends then records Phase 1's changes
+(the hash `061de1e3`, the system order, the five views and the drawer's tab shot, all looked at
+in Phase 1's runs). Station 7's anchors aren't in the canvas snapshot: a page screenshot of the
+`htmlLabels` view (the anchors over the canvas, the pulse and the fade paused or masked) is the
+check to add, in the runner or as a one-off.
 
 ### Phase 3: The Hub
 
@@ -78,7 +161,8 @@ README's matrix row for text.
 
 App minor (the scene), engine patch only if engine docs or JSDoc changed. `CHANGELOG.md`;
 `yarn checkVersions --against main`; mark the plan done, and the epic: every child done (p395
-dropped or done) moves the epic to `implemented`. Time for the `p399-text-showcase` PR into
+dropped or done) moves the epic to `implemented`; while p395 is open (it isn't built, 2026-12-01),
+the epic stays open. Time for the `p399-text-showcase` PR into
 `main`.
 
 ## Verification

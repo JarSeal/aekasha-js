@@ -4,7 +4,8 @@
 // p397 Phase 3: one at night, the sky set to its hour, every other flight setting the scene's
 // back), back to the overview, and a tour that flies station to station, holding at each, until
 // it's stopped. It moves the scene's own camera; in the debug camera (F1)
-// the view doesn't follow.
+// the view doesn't follow. p399 Phase 1: a flight takes the camera from the walk's follow camera,
+// and the Walk pane hands it back and switches day and night (the `N` key's).
 import * as THREE from 'three/webgpu';
 import {
   cameraLookAtPoint,
@@ -17,6 +18,11 @@ import { createDebuggerTab } from 'aekasha/debug';
 import { setTimeOfDay } from 'aekasha/skybox';
 import { TEXT_SHOWCASE_CAMERA_APP_ID, TEXT_SHOWCASE_SCENE_ID } from './textShowcase';
 import { hitTextShowcaseDummy, TEXT_SHOWCASE_HIT_KINDS } from './textShowcaseScreenText';
+import {
+  followTextShowcasePlayer,
+  releaseTextShowcaseCamera,
+  toggleTextShowcaseDayNight,
+} from './textShowcaseWalk';
 import {
   getTextShowcaseStationPose,
   TEXT_SHOWCASE_DAY_HOUR,
@@ -53,6 +59,8 @@ const fly = (
   onDone?: () => void,
   timeOfDay = TEXT_SHOWCASE_DAY_HOUR
 ) => {
+  // The follow camera lets go of the camera; the player's next move takes it again
+  releaseTextShowcaseCamera();
   setTimeOfDay(timeOfDay);
   const world = getECSWorld();
   const cameraId = getEntityIdByAppId(TEXT_SHOWCASE_CAMERA_APP_ID, world);
@@ -138,6 +146,26 @@ export const createTextShowcaseTab = () => {
               tourIndex = null;
               fly(TEXT_SHOWCASE_OVERVIEW);
             },
+          },
+        ],
+      },
+      {
+        pane: true,
+        title: 'Walk',
+        id: 'textShowcaseWalk',
+        content: [
+          {
+            type: 'button',
+            title: 'Walk (the camera on the player)',
+            onClick: () => {
+              stop();
+              followTextShowcasePlayer();
+            },
+          },
+          {
+            type: 'button',
+            title: 'Day / night (N)',
+            onClick: toggleTextShowcaseDayNight,
           },
         ],
       },

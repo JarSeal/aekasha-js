@@ -293,6 +293,9 @@ texture and the material JSON change; a production build has no saving (that nee
     --against main` passes. p399 starts on its own branch from `main` after the merge.
 - **`p399-text-showcase`** (from `main` after both): the showcase's last pass and the Hub. Its
   own PR, app minor and the engine's patch for the Hub only if engine docs changed.
+  - **Started 2026-12-01** from `main` at `fad07964` (the `p396-decals` merge, tagged). p395 isn't
+    built, so p399 leaves out its station ("Type your name", p395's Phase 4 adds it) and its PR
+    doesn't close the epic: the epic is `implemented` once p395 is done or dropped.
 - p395 may also land on its own later branch if its spike says go after `p390-text` merged.
 
 Each plan's last phase says when its PR is due, from this section.

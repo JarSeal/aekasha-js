@@ -498,11 +498,13 @@ export const SCENE_VERIFY_CONFIG: Record<string, SceneVerifyConfig> = {
   // p392 Phase 2: the text feature's verification scene, a run from the overview and one per
   // station (the scene's `textShowcaseStation` parameter starts the camera there). What moves
   // (the cart, the counter, the swinging text, the effects' pulses and the fades: their clock is
-  // the step's; the Labels station's platform and dropped box, its only physics bodies; the Screen
-  // text station's spawns, made by the step system from a seeded stream and started on the clock;
-  // the Decals station's turning box, p396 Phase 3, its decal's patch rebuilt as it turns) moves by
-  // the physics step index and the sky stands still, so each frozen snapshot is the same on every
-  // run
+  // the step's; the Labels station's platform and dropped box, and the HTML / CSS station's copies
+  // of them, p399 Phase 1; the Screen text station's spawns, made by the step system from a seeded
+  // stream and started on the clock; the Decals station's turning box, p396 Phase 3, its decal's
+  // patch rebuilt as it turns) moves by the physics step index and the sky stands still, so each
+  // frozen snapshot is the same on every run. The walk's player (p399 Phase 1) stands at the start
+  // sign without input, and the camera stays on the run's view; the HTML / CSS station's world
+  // anchors are HTML, which the snapshot of the canvas doesn't show
   textShowcase: {
     variants: [
       { id: 'overview', params: {}, reason: 'Every station from the scene camera' },

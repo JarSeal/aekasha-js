@@ -1,6 +1,7 @@
 import {
   cameraLookAtPoint,
   ECSSystemStage,
+  existsOrThrow,
   getECSWorld,
   getEntityIdByAppId,
   getLoaderStatusUpdater,
@@ -27,6 +28,7 @@ import {
 import { createDecalsStationAsync } from './textShowcaseDecals';
 import { createLabelsStationAsync } from './textShowcaseLabels';
 import { clearScreenTextStation, createScreenTextStation } from './textShowcaseScreenText';
+import { createTextShowcaseWalkAsync } from './textShowcaseWalk';
 import {
   createTextMeasureStation,
   readTextMeasureParams,
@@ -82,6 +84,15 @@ import {
  *   eight material decals in its code-made geometry's `uv1` live, and on its twin the same baked
  *   by the material editor's Decals tab into one `BAKED` decal; the close view
  *   `bakedMaterialDecals`.
+ * - **HTML / CSS** (p399 Phase 1, `textShowcaseHtmlLabels.ts`, the epic's station 7): the Labels
+ *   station's crate, platform and falling box again, a post behind a wall and a cart with a
+ *   nameplate, each labelled by a UI kit world anchor (HTML over the canvas, which its snapshots
+ *   don't show), a row of CSS effects (an outline, a glow, a blur, a pulse, a fade) and the Hub
+ *   guide's "HTML or MSDF labels" table on a board; the close view `htmlLabelsGuide` reads it.
+ * - **The walk** (p399 Phase 1, `textShowcaseWalk.ts`): a start sign west of the first station
+ *   listing the stations and the keys, and a player in front of it on the ground's collider; the
+ *   camera stays on the overview (or a `?textShowcaseStation=` pose) until the player moves, then
+ *   a follow camera takes it.
  *
  * What moves moves by the step index (an `APP_PHYSICS_STEP` system), the pulses and fades too (the texts'
  * effect clock is the step's while the scene runs), so the scene runner's frozen snapshot is the
@@ -101,8 +112,12 @@ export const TEXT_SHOWCASE_SCENE_ID = 'textShowcase';
 export const TEXT_SHOWCASE_CAMERA_APP_ID = 'textShowcaseCamera';
 const STEP_SYSTEM_ID = 'textShowcaseStep';
 
-const getStationX = (id: string) =>
-  TEXT_SHOWCASE_STATIONS.find((station) => station.id === id)?.x ?? 0;
+const getStation = (id: string) =>
+  existsOrThrow(
+    TEXT_SHOWCASE_STATIONS.find((station) => station.id === id),
+    `[textShowcase] No station "${id}".`
+  );
+const getStationX = (id: string) => getStation(id).x;
 
 /**
  * `?textShowcaseStation=<id>` starts the camera at that station or close view (the scene runner's
@@ -166,6 +181,16 @@ export const scene = async () => {
   const stepScreenText = createScreenTextStation(getStationX('screenText'));
   // After the Screen text station: the entities before it keep their ids
   const stepDecals = await createDecalsStationAsync(getStationX('decals'), world);
+  // After the Decals station: the entities before it keep their ids. A module of its own, so the
+  // UI kit's anchors and the toolkit's sync are loaded for it only
+  const { createHtmlLabelsStationAsync } = await import('./textShowcaseHtmlLabels');
+  const htmlLabels = await createHtmlLabelsStationAsync(getStation('htmlLabels'), world);
+  // Last: the ground's collider and the player, after every other body
+  const stopWalk = await createTextShowcaseWalkAsync(
+    TEXT_SHOWCASE_SCENE_ID,
+    getStation('start'),
+    world
+  );
   stepAttached(0);
   stepSharpness(0);
   placeCameraFromUrl(null);
@@ -183,6 +208,7 @@ export const scene = async () => {
     stepLabels(step);
     stepScreenText(step);
     stepDecals(step);
+    htmlLabels.step(step);
   });
   // #endregion text-effect-clock
   // One exit function per scene: the system's removal and the tab's cleanup together
@@ -194,6 +220,8 @@ export const scene = async () => {
     stopSkyListener();
     stopSkyListener = () => {};
     clearScreenTextStation();
+    htmlLabels.remove();
+    stopWalk();
     visit.cleanup();
   });
   updateLoaderFn({ loadedCount: 1, totalCount: 1 });

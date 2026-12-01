@@ -11,7 +11,9 @@
 // and the Screen text station (p394 Phase 2) too, `textShowcaseScreenText.ts`, and the Decals
 // station (p396 Phase 3: the epic p390's decals), `textShowcaseDecals.ts`, its crate, barrel, wall
 // and decals the scene JSON's (p397's text decals among them; its rock's made by code), and right
-// of it material decals (Phase 4).
+// of it material decals (Phase 4). The HTML / CSS station (p399 Phase 1) is its own module too,
+// `textShowcaseHtmlLabels.ts`, made after the Decals station with its own sign
+// (`createTextShowcaseSign`), so the entities before it keep their ids.
 import * as THREE from 'three/webgpu';
 import { createMaterial, createMeshEntity, type ECSWorld } from 'aekasha';
 import {
@@ -32,11 +34,26 @@ export const TEXT_SHOWCASE_FONTS = {
   DISPLAY: 'plexSansDisplay',
 } as const;
 
-/** A station: its id, its title and its line, its centre on x */
-export type TextShowcaseStation = { id: string; title: string; line: string; x: number };
+/** A station: its id, its title and its line, its centre on x; `ownSign` when its module makes
+ * its sign (a station made after the others, so the ground's signs don't shift their ids) */
+export type TextShowcaseStation = {
+  id: string;
+  title: string;
+  line: string;
+  x: number;
+  ownSign?: boolean;
+};
 
 /** The stations, west to east */
 export const TEXT_SHOWCASE_STATIONS: TextShowcaseStation[] = [
+  {
+    // The walk's start (`textShowcaseWalk.ts`): the player in front of it, the stations listed
+    id: 'start',
+    title: 'Text showcase',
+    line: 'WASD walk · Shift run · Space jump · N day / night',
+    x: -37,
+    ownSign: true,
+  },
   { id: 'sizing', title: 'Sizing', line: 'WORLD metres · SCREEN pixels', x: -26 },
   { id: 'orientation', title: 'Orientation', line: 'PLANE · BILLBOARD · BILLBOARD_Y', x: -13 },
   { id: 'layout', title: 'Wrapping and alignment', line: 'maxWidth · align · anchor', x: 0 },
@@ -64,6 +81,14 @@ export const TEXT_SHOWCASE_STATIONS: TextShowcaseStation[] = [
     line: 'scene · text · createDecalEntityAsync · turning · material decals',
     x: 117,
   },
+  {
+    // East of the Decals station's views (to about x 131)
+    id: 'htmlLabels',
+    title: 'HTML / CSS',
+    line: 'world anchors · stroke · glow · blur · @keyframes · transition',
+    x: 143,
+    ownSign: true,
+  },
 ];
 
 /** A camera pose: where it stands and the point it looks at */
@@ -87,6 +112,9 @@ export const getTextShowcaseStationPose = (x: number): TextShowcasePose => ({
 /** The hour the scene's sky stands still at (`textShowcaseSky.skybox.json`'s `timeOfDay`): a view
  * at another time sets it back when the camera flies elsewhere */
 export const TEXT_SHOWCASE_DAY_HOUR = 11;
+/** The night's hour (the walk's `N` key, the tab's Day / night and the night view): the emissive
+ * decals glow */
+export const TEXT_SHOWCASE_NIGHT_HOUR = 22;
 
 /** A close view: its id, title and pose, and the hour its sky is set to (default the scene's) */
 export type TextShowcaseView = {
@@ -161,7 +189,13 @@ export const TEXT_SHOWCASE_VIEWS: TextShowcaseView[] = [
     id: 'textDecalEffectsNight',
     title: 'Text decal effects at night',
     pose: { pos: { x: 128.2, y: 1.4, z: 5.4 }, look: { x: 128.2, y: 0.8, z: 0.3 } },
-    timeOfDay: 22,
+    timeOfDay: TEXT_SHOWCASE_NIGHT_HOUR,
+  },
+  {
+    // Right of the HTML / CSS station: the Hub guide's "HTML or MSDF labels" table on its board
+    id: 'htmlLabelsGuide',
+    title: 'HTML or MSDF labels',
+    pose: { pos: { x: 150.6, y: 1.9, z: 4.6 }, look: { x: 150.6, y: 1.75, z: -1 } },
   },
 ];
 
@@ -221,38 +255,45 @@ const text = (props: Omit<TextProps, 'font'> & { font?: string }) =>
 export const createTextShowcaseGround = () => {
   createMeshEntity(
     {
-      // West edge at x -43; east to 137, so the Glow and shadow station's far view sees no corner
-      geo: { type: 'BOX', params: { width: 180, height: 0.2, depth: 100 } },
+      // West edge at x -43, behind the start sign (the Glow and shadow station's far view sees no
+      // corner); east to 160,
+      // past the HTML / CSS station's guide board
+      geo: { type: 'BOX', params: { width: 203, height: 0.2, depth: 100 } },
       mat: material('#4c5248'),
-      position: { x: 47, y: -0.1, z: 0 },
+      position: { x: 58.5, y: -0.1, z: 0 },
       receiveShadow: true,
     },
     { appId: 'textShowcaseGround', debugData: { name: 'Text showcase: ground' } }
   );
   for (const station of TEXT_SHOWCASE_STATIONS) {
-    box(
-      `${station.id}Board`,
-      { x: 7.5, y: 1.6, z: 0.15 },
-      { x: station.x, y: 3.9, z: SIGN.z - 0.1 },
-      COLORS.dark
-    );
-    text({
-      id: `textShowcase_${station.id}_title`,
-      text: station.title,
-      size: SIGN.titleSize,
-      color: COLORS.title,
-      anchor: 'BASELINE_CENTER',
-      position: { x: station.x, y: SIGN.titleY, z: SIGN.z },
-    });
-    text({
-      id: `textShowcase_${station.id}_line`,
-      text: station.line,
-      size: SIGN.lineSize,
-      color: COLORS.line,
-      anchor: 'BASELINE_CENTER',
-      position: { x: station.x, y: SIGN.lineY, z: SIGN.z },
-    });
+    if (!station.ownSign) createTextShowcaseSign(station);
   }
+};
+
+/** A station's sign: a board behind it, its title and its line */
+export const createTextShowcaseSign = (station: TextShowcaseStation) => {
+  box(
+    `${station.id}Board`,
+    { x: 7.5, y: 1.6, z: 0.15 },
+    { x: station.x, y: 3.9, z: SIGN.z - 0.1 },
+    COLORS.dark
+  );
+  text({
+    id: `textShowcase_${station.id}_title`,
+    text: station.title,
+    size: SIGN.titleSize,
+    color: COLORS.title,
+    anchor: 'BASELINE_CENTER',
+    position: { x: station.x, y: SIGN.titleY, z: SIGN.z },
+  });
+  text({
+    id: `textShowcase_${station.id}_line`,
+    text: station.line,
+    size: SIGN.lineSize,
+    color: COLORS.line,
+    anchor: 'BASELINE_CENTER',
+    position: { x: station.x, y: SIGN.lineY, z: SIGN.z },
+  });
 };
 
 /** Sizing: at each distance a WORLD text (0.35 m) left of a SCREEN one (18 px), both turning

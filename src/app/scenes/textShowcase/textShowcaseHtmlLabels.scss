@@ -1,0 +1,83 @@
+// The text showcase's HTML / CSS station's anchors (textShowcaseHtmlLabels.ts): the MSDF labels'
+// look in CSS, and an effect per anchor in the effects' row. Unlayered, so these rules beat the
+// kit's layered defaults. The colours are the scene's palette (TEXT_SHOWCASE_COLORS).
+
+.textShowcaseHtml {
+  --aek-world-anchor-halo: none;
+}
+
+// The MSDF label's defaults: 14 px on a black plate at 0.8, rounded
+.textShowcaseHtml_plate .aekWorldAnchor__body {
+  padding: 3px 6px;
+  border-radius: 4px;
+  background: rgb(0 0 0 / 0.8);
+  color: #f4efe6;
+  font-size: 14px;
+  line-height: 1.2;
+  text-shadow: none;
+}
+
+// A nameplate: no plate, the kit's dark halo keeping it legible over any scene
+.textShowcaseHtml_nameplate {
+  --aek-world-anchor-halo: #000;
+}
+
+.textShowcaseHtml_nameplate .aekWorldAnchor__body {
+  color: #ffcc4d;
+  font-size: 16px;
+}
+
+// The effects' row: 22 px, no plate
+.textShowcaseHtml_effect .aekWorldAnchor__body {
+  color: #f4efe6;
+  font-size: 22px;
+  font-weight: 700;
+  text-shadow: none;
+}
+
+.textShowcaseHtml_outline .aekWorldAnchor__body {
+  -webkit-text-stroke: 3px #1d2228;
+  paint-order: stroke fill;
+}
+
+.textShowcaseHtml_glow .aekWorldAnchor__body {
+  text-shadow:
+    0 0 4px #ff8a3d,
+    0 0 10px #ff8a3d,
+    0 0 18px #ff5a2d;
+}
+
+.textShowcaseHtml_blur .aekWorldAnchor__body {
+  filter: blur(1.5px);
+}
+
+// The Effects station's pulse: to red and back every 2 s
+.textShowcaseHtml_pulse .aekWorldAnchor__body {
+  animation: textShowcaseHtmlPulse 2s ease-in-out infinite;
+}
+
+@keyframes textShowcaseHtmlPulse {
+  50% {
+    color: #ff5a4d;
+  }
+}
+
+// The step toggles `data-faded` every 2 s: out over 1 s (ease-out, as the Fades station's), in
+// over 1 s
+.textShowcaseHtml_fade .aekWorldAnchor__body {
+  transition: opacity 1s ease-out;
+}
+
+.textShowcaseHtml_fade[data-faded] .aekWorldAnchor__body {
+  opacity: 0;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .textShowcaseHtml_pulse .aekWorldAnchor__body {
+    animation: none;
+  }
+
+  .textShowcaseHtml_fade .aekWorldAnchor__body {
+    transition: none;
+  }
+}
