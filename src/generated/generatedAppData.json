@@ -33939,6 +33939,402 @@
           ]
         },
         {
+          "id": "textShowcaseDecalCrate8",
+          "debugData": {
+            "name": "Text showcase: decal crate, live",
+            "description": "The baked crates' live twin: eight decals in the crate geometry's uv1 (its faces in a 3 × 2 grid of thirds), a stain and two texts on the front, a crack and a text on the right, a stain and a glowing number on the top, a leak on the back. textShowcaseDecalCrate8Baked is the same decals baked (the material editor's Decals tab: Bake in uv1 on textShowcaseDecalCrateLive, then Export baked as a new material)."
+          },
+          "params": {
+            "color": "#9a7a52",
+            "roughness": 0.8,
+            "metalness": 0
+          },
+          "type": "STANDARD",
+          "decals": [
+            {
+              "source": {
+                "kind": "ATLAS",
+                "atlas": "decalsStructure",
+                "cell": "stain02"
+              },
+              "uv": {
+                "set": 1,
+                "center": [
+                  0.5,
+                  0.5
+                ],
+                "size": [
+                  0.28,
+                  0.28
+                ]
+              },
+              "opacity": 0.8,
+              "color": "#5a4632"
+            },
+            {
+              "source": {
+                "kind": "TEXT",
+                "text": "FRAGILE",
+                "font": "plexSansDisplay",
+                "color": "#b8231c",
+                "paint": {
+                  "thickness": 0.5,
+                  "roughness": 0.45
+                },
+                "stencil": {
+                  "width": 0.07,
+                  "spacing": 0.55,
+                  "offset": 0.3
+                }
+              },
+              "uv": {
+                "set": 1,
+                "center": [
+                  0.5,
+                  0.56
+                ],
+                "size": [
+                  0.26,
+                  0.07
+                ]
+              }
+            },
+            {
+              "source": {
+                "kind": "TEXT",
+                "text": "BAKE 08",
+                "font": "plexMono",
+                "color": "#2a2420",
+                "wear": {
+                  "amount": 0.4,
+                  "scale": 8,
+                  "seed": 3
+                }
+              },
+              "uv": {
+                "set": 1,
+                "center": [
+                  0.5,
+                  0.43
+                ],
+                "size": [
+                  0.2,
+                  0.045
+                ]
+              }
+            },
+            {
+              "source": {
+                "kind": "ATLAS",
+                "atlas": "decalsStructure",
+                "cell": "crack01"
+              },
+              "uv": {
+                "set": 1,
+                "center": [
+                  0.1667,
+                  0.16
+                ],
+                "size": [
+                  0.22,
+                  0.22
+                ],
+                "rotation": 0.6
+              },
+              "color": "#3a332c"
+            },
+            {
+              "source": {
+                "kind": "TEXT",
+                "text": "THIS SIDE UP",
+                "font": "plexSans",
+                "color": "#1d2228"
+              },
+              "uv": {
+                "set": 1,
+                "center": [
+                  0.1667,
+                  0.27
+                ],
+                "size": [
+                  0.26,
+                  0.04
+                ]
+              }
+            },
+            {
+              "source": {
+                "kind": "ATLAS",
+                "atlas": "decalsStructure",
+                "cell": "stain01"
+              },
+              "uv": {
+                "set": 1,
+                "center": [
+                  0.8333,
+                  0.1667
+                ],
+                "size": [
+                  0.24,
+                  0.24
+                ]
+              },
+              "opacity": 0.7,
+              "color": "#6b5238"
+            },
+            {
+              "source": {
+                "kind": "TEXT",
+                "text": "No. 8",
+                "font": "plexSansDisplay",
+                "color": "#ffcc4d",
+                "emissive": {
+                  "intensity": 1.5
+                }
+              },
+              "uv": {
+                "set": 1,
+                "center": [
+                  0.8333,
+                  0.1667
+                ],
+                "size": [
+                  0.14,
+                  0.07
+                ]
+              }
+            },
+            {
+              "source": {
+                "kind": "ATLAS",
+                "atlas": "decalsStructure",
+                "cell": "leak01"
+              },
+              "uv": {
+                "set": 1,
+                "center": [
+                  0.8333,
+                  0.5
+                ],
+                "size": [
+                  0.25,
+                  0.25
+                ]
+              },
+              "color": "#4a3c30"
+            }
+          ]
+        },
+        {
+          "id": "textShowcaseDecalCrate8Baked",
+          "debugData": {
+            "name": "Text showcase: decal crate, baked",
+            "description": "The baked crates' baked twin: textShowcaseDecalCrate8's eight decals baked into textures in the crate geometry's uv1, drawn as one BAKED decal (the material editor's Decals tab: Bake on textShowcaseDecalCrateLive in uv1, then Export baked as a new material; its decalsSource is the decals baked)."
+          },
+          "params": {
+            "color": "#9a7a52",
+            "roughness": 0.8,
+            "metalness": 0
+          },
+          "type": "STANDARD",
+          "decals": [
+            {
+              "source": {
+                "kind": "BAKED",
+                "albedo": "textShowcaseDecalCrate8Baked_decals_albedo",
+                "normalRough": "textShowcaseDecalCrate8Baked_decals_normalRough",
+                "emissive": "textShowcaseDecalCrate8Baked_decals_emissive",
+                "emissiveScale": 1.5
+              },
+              "uv": {
+                "set": 1,
+                "center": [
+                  0.5,
+                  0.5
+                ],
+                "size": [
+                  1,
+                  1
+                ]
+              }
+            }
+          ],
+          "decalsSource": [
+            {
+              "source": {
+                "kind": "ATLAS",
+                "atlas": "decalsStructure",
+                "cell": "stain02"
+              },
+              "uv": {
+                "set": 1,
+                "center": [
+                  0.5,
+                  0.5
+                ],
+                "size": [
+                  0.28,
+                  0.28
+                ]
+              },
+              "opacity": 0.8,
+              "color": "#5a4632"
+            },
+            {
+              "source": {
+                "kind": "TEXT",
+                "text": "FRAGILE",
+                "font": "plexSansDisplay",
+                "color": "#b8231c",
+                "paint": {
+                  "thickness": 0.5,
+                  "roughness": 0.45
+                },
+                "stencil": {
+                  "width": 0.07,
+                  "spacing": 0.55,
+                  "offset": 0.3
+                }
+              },
+              "uv": {
+                "set": 1,
+                "center": [
+                  0.5,
+                  0.56
+                ],
+                "size": [
+                  0.26,
+                  0.07
+                ]
+              }
+            },
+            {
+              "source": {
+                "kind": "TEXT",
+                "text": "BAKE 08",
+                "font": "plexMono",
+                "color": "#2a2420",
+                "wear": {
+                  "amount": 0.4,
+                  "scale": 8,
+                  "seed": 3
+                }
+              },
+              "uv": {
+                "set": 1,
+                "center": [
+                  0.5,
+                  0.43
+                ],
+                "size": [
+                  0.2,
+                  0.045
+                ]
+              }
+            },
+            {
+              "source": {
+                "kind": "ATLAS",
+                "atlas": "decalsStructure",
+                "cell": "crack01"
+              },
+              "uv": {
+                "set": 1,
+                "center": [
+                  0.1667,
+                  0.16
+                ],
+                "size": [
+                  0.22,
+                  0.22
+                ],
+                "rotation": 0.6
+              },
+              "color": "#3a332c"
+            },
+            {
+              "source": {
+                "kind": "TEXT",
+                "text": "THIS SIDE UP",
+                "font": "plexSans",
+                "color": "#1d2228"
+              },
+              "uv": {
+                "set": 1,
+                "center": [
+                  0.1667,
+                  0.27
+                ],
+                "size": [
+                  0.26,
+                  0.04
+                ]
+              }
+            },
+            {
+              "source": {
+                "kind": "ATLAS",
+                "atlas": "decalsStructure",
+                "cell": "stain01"
+              },
+              "uv": {
+                "set": 1,
+                "center": [
+                  0.8333,
+                  0.1667
+                ],
+                "size": [
+                  0.24,
+                  0.24
+                ]
+              },
+              "opacity": 0.7,
+              "color": "#6b5238"
+            },
+            {
+              "source": {
+                "kind": "TEXT",
+                "text": "No. 8",
+                "font": "plexSansDisplay",
+                "color": "#ffcc4d",
+                "emissive": {
+                  "intensity": 1.5
+                }
+              },
+              "uv": {
+                "set": 1,
+                "center": [
+                  0.8333,
+                  0.1667
+                ],
+                "size": [
+                  0.14,
+                  0.07
+                ]
+              }
+            },
+            {
+              "source": {
+                "kind": "ATLAS",
+                "atlas": "decalsStructure",
+                "cell": "leak01"
+              },
+              "uv": {
+                "set": 1,
+                "center": [
+                  0.8333,
+                  0.5
+                ],
+                "size": [
+                  0.25,
+                  0.25
+                ]
+              },
+              "color": "#4a3c30"
+            }
+          ]
+        },
+        {
           "id": "decalsStructure_cutout",
           "debugData": {
             "name": "Structure decals, CUTOUT",
@@ -36097,6 +36493,90 @@
             "out": 5586944
           },
           "__codec": "uastc"
+        },
+        {
+          "id": "textShowcaseDecalCrate8Baked_decals_albedo",
+          "fileName": "./textShowcaseDecalCrate8Baked_decals_albedo.png",
+          "texOpts": {
+            "wrapS": 1001,
+            "wrapT": 1001,
+            "colorSpace": "srgb"
+          },
+          "debugData": {
+            "name": "Text showcase: decal crate, baked: decals (albedo)",
+            "description": "RGB the colour premultiplied by the coverage, A the coverage, in uv1: the material \"textShowcaseDecalCrate8Baked\"'s decals, baked by the material editor (its decalsSource)."
+          },
+          "__fileSize": 131751,
+          "__sourceUrl": "/app/scenes/textShowcase/textures/textShowcaseDecalCrate8Baked_decals_albedo.png",
+          "__url": "/aek-assets/app/scenes/textShowcase/textures/textShowcaseDecalCrate8Baked_decals_albedo.92c9e875.ktx2",
+          "__bytes": {
+            "in": 131751,
+            "out": 86932
+          },
+          "__vramBytes": {
+            "in": 5592404,
+            "out": 1398128
+          },
+          "__codec": "uastc",
+          "__averageColor": [
+            0.0041,
+            0.0014,
+            0.0003
+          ]
+        },
+        {
+          "id": "textShowcaseDecalCrate8Baked_decals_normalRough",
+          "fileName": "./textShowcaseDecalCrate8Baked_decals_normalRough.png",
+          "texOpts": {
+            "wrapS": 1001,
+            "wrapT": 1001
+          },
+          "debugData": {
+            "name": "Text showcase: decal crate, baked: decals (normalRough)",
+            "description": "RG the normal's XY in the UV set's tangent space, B roughness, A metalness, each premultiplied by the coverage, in uv1: the material \"textShowcaseDecalCrate8Baked\"'s decals, baked by the material editor (its decalsSource)."
+          },
+          "__fileSize": 91378,
+          "__sourceUrl": "/app/scenes/textShowcase/textures/textShowcaseDecalCrate8Baked_decals_normalRough.png",
+          "__url": "/aek-assets/app/scenes/textShowcase/textures/textShowcaseDecalCrate8Baked_decals_normalRough.29bee383.ktx2",
+          "__bytes": {
+            "in": 91378,
+            "out": 72949
+          },
+          "__vramBytes": {
+            "in": 5592404,
+            "out": 1398128
+          },
+          "__codec": "uastc"
+        },
+        {
+          "id": "textShowcaseDecalCrate8Baked_decals_emissive",
+          "fileName": "./textShowcaseDecalCrate8Baked_decals_emissive.png",
+          "texOpts": {
+            "wrapS": 1001,
+            "wrapT": 1001,
+            "colorSpace": "srgb"
+          },
+          "debugData": {
+            "name": "Text showcase: decal crate, baked: decals (emissive)",
+            "description": "RGB the light the decals emit, premultiplied, ÷ the material decal’s emissiveScale, in uv1: the material \"textShowcaseDecalCrate8Baked\"'s decals, baked by the material editor (its decalsSource)."
+          },
+          "__fileSize": 9992,
+          "__sourceUrl": "/app/scenes/textShowcase/textures/textShowcaseDecalCrate8Baked_decals_emissive.png",
+          "__url": "/aek-assets/app/scenes/textShowcase/textures/textShowcaseDecalCrate8Baked_decals_emissive.1e7dca55.ktx2",
+          "__bytes": {
+            "in": 9992,
+            "out": 5463
+          },
+          "__vramBytes": {
+            "in": 5592404,
+            "out": 1398128
+          },
+          "__codec": "uastc",
+          "__averageColor": [
+            0.0021,
+            0.0013,
+            0.0002
+          ]
         }
       ],
       "__features": [
@@ -42761,6 +43241,108 @@
       },
       "__vramBytes": {
         "in": 22369620,
+        "out": 1398128
+      },
+      "__codec": "uastc"
+    },
+    "textShowcaseDecalCrate8Baked_decals_albedo": {
+      "id": "textShowcaseDecalCrate8Baked_decals_albedo",
+      "fileName": "./textShowcaseDecalCrate8Baked_decals_albedo.png",
+      "texOpts": {
+        "wrapS": 1001,
+        "wrapT": 1001,
+        "colorSpace": "srgb"
+      },
+      "debugData": {
+        "name": "Text showcase: decal crate, baked: decals (albedo)",
+        "description": "RGB the colour premultiplied by the coverage, A the coverage, in uv1: the material \"textShowcaseDecalCrate8Baked\"'s decals, baked by the material editor (its decalsSource)."
+      },
+      "optimize": {
+        "slot": "baseColor"
+      },
+      "__sourcePath": "src/app/scenes/textShowcase/textures/textShowcaseDecalCrate8Baked_decals_albedo.texture.json",
+      "__fileSize": 131751,
+      "__sourceUrl": "/app/scenes/textShowcase/textures/textShowcaseDecalCrate8Baked_decals_albedo.png",
+      "__url": "/aek-assets/app/scenes/textShowcase/textures/textShowcaseDecalCrate8Baked_decals_albedo.92c9e875.ktx2",
+      "__bytes": {
+        "in": 131751,
+        "out": 86932
+      },
+      "__vramBytes": {
+        "in": 5592404,
+        "out": 1398128
+      },
+      "__codec": "uastc",
+      "__averageColor": [
+        0.0041,
+        0.0014,
+        0.0003
+      ]
+    },
+    "textShowcaseDecalCrate8Baked_decals_emissive": {
+      "id": "textShowcaseDecalCrate8Baked_decals_emissive",
+      "fileName": "./textShowcaseDecalCrate8Baked_decals_emissive.png",
+      "texOpts": {
+        "wrapS": 1001,
+        "wrapT": 1001,
+        "colorSpace": "srgb"
+      },
+      "debugData": {
+        "name": "Text showcase: decal crate, baked: decals (emissive)",
+        "description": "RGB the light the decals emit, premultiplied, ÷ the material decal’s emissiveScale, in uv1: the material \"textShowcaseDecalCrate8Baked\"'s decals, baked by the material editor (its decalsSource)."
+      },
+      "optimize": {
+        "slot": "emissive"
+      },
+      "__sourcePath": "src/app/scenes/textShowcase/textures/textShowcaseDecalCrate8Baked_decals_emissive.texture.json",
+      "__fileSize": 9992,
+      "__sourceUrl": "/app/scenes/textShowcase/textures/textShowcaseDecalCrate8Baked_decals_emissive.png",
+      "__url": "/aek-assets/app/scenes/textShowcase/textures/textShowcaseDecalCrate8Baked_decals_emissive.1e7dca55.ktx2",
+      "__bytes": {
+        "in": 9992,
+        "out": 5463
+      },
+      "__vramBytes": {
+        "in": 5592404,
+        "out": 1398128
+      },
+      "__codec": "uastc",
+      "__averageColor": [
+        0.0021,
+        0.0013,
+        0.0002
+      ]
+    },
+    "textShowcaseDecalCrate8Baked_decals_normalRough": {
+      "id": "textShowcaseDecalCrate8Baked_decals_normalRough",
+      "fileName": "./textShowcaseDecalCrate8Baked_decals_normalRough.png",
+      "texOpts": {
+        "wrapS": 1001,
+        "wrapT": 1001
+      },
+      "debugData": {
+        "name": "Text showcase: decal crate, baked: decals (normalRough)",
+        "description": "RG the normal's XY in the UV set's tangent space, B roughness, A metalness, each premultiplied by the coverage, in uv1: the material \"textShowcaseDecalCrate8Baked\"'s decals, baked by the material editor (its decalsSource)."
+      },
+      "optimize": {
+        "slot": "data",
+        "textures": {
+          "data": {
+            "codec": "uastc",
+            "rdo": 0
+          }
+        }
+      },
+      "__sourcePath": "src/app/scenes/textShowcase/textures/textShowcaseDecalCrate8Baked_decals_normalRough.texture.json",
+      "__fileSize": 91378,
+      "__sourceUrl": "/app/scenes/textShowcase/textures/textShowcaseDecalCrate8Baked_decals_normalRough.png",
+      "__url": "/aek-assets/app/scenes/textShowcase/textures/textShowcaseDecalCrate8Baked_decals_normalRough.29bee383.ktx2",
+      "__bytes": {
+        "in": 91378,
+        "out": 72949
+      },
+      "__vramBytes": {
+        "in": 5592404,
         "out": 1398128
       },
       "__codec": "uastc"
@@ -53911,6 +54493,404 @@
       },
       "type": "BASICNODEMATERIAL",
       "__sourcePath": "src/app/scenes/testDebugScene/p302ChannelMat.material.json"
+    },
+    "textShowcaseDecalCrate8": {
+      "id": "textShowcaseDecalCrate8",
+      "debugData": {
+        "name": "Text showcase: decal crate, live",
+        "description": "The baked crates' live twin: eight decals in the crate geometry's uv1 (its faces in a 3 × 2 grid of thirds), a stain and two texts on the front, a crack and a text on the right, a stain and a glowing number on the top, a leak on the back. textShowcaseDecalCrate8Baked is the same decals baked (the material editor's Decals tab: Bake in uv1 on textShowcaseDecalCrateLive, then Export baked as a new material)."
+      },
+      "params": {
+        "color": "#9a7a52",
+        "roughness": 0.8,
+        "metalness": 0
+      },
+      "type": "STANDARD",
+      "decals": [
+        {
+          "source": {
+            "kind": "ATLAS",
+            "atlas": "decalsStructure",
+            "cell": "stain02"
+          },
+          "uv": {
+            "set": 1,
+            "center": [
+              0.5,
+              0.5
+            ],
+            "size": [
+              0.28,
+              0.28
+            ]
+          },
+          "opacity": 0.8,
+          "color": "#5a4632"
+        },
+        {
+          "source": {
+            "kind": "TEXT",
+            "text": "FRAGILE",
+            "font": "plexSansDisplay",
+            "color": "#b8231c",
+            "paint": {
+              "thickness": 0.5,
+              "roughness": 0.45
+            },
+            "stencil": {
+              "width": 0.07,
+              "spacing": 0.55,
+              "offset": 0.3
+            }
+          },
+          "uv": {
+            "set": 1,
+            "center": [
+              0.5,
+              0.56
+            ],
+            "size": [
+              0.26,
+              0.07
+            ]
+          }
+        },
+        {
+          "source": {
+            "kind": "TEXT",
+            "text": "BAKE 08",
+            "font": "plexMono",
+            "color": "#2a2420",
+            "wear": {
+              "amount": 0.4,
+              "scale": 8,
+              "seed": 3
+            }
+          },
+          "uv": {
+            "set": 1,
+            "center": [
+              0.5,
+              0.43
+            ],
+            "size": [
+              0.2,
+              0.045
+            ]
+          }
+        },
+        {
+          "source": {
+            "kind": "ATLAS",
+            "atlas": "decalsStructure",
+            "cell": "crack01"
+          },
+          "uv": {
+            "set": 1,
+            "center": [
+              0.1667,
+              0.16
+            ],
+            "size": [
+              0.22,
+              0.22
+            ],
+            "rotation": 0.6
+          },
+          "color": "#3a332c"
+        },
+        {
+          "source": {
+            "kind": "TEXT",
+            "text": "THIS SIDE UP",
+            "font": "plexSans",
+            "color": "#1d2228"
+          },
+          "uv": {
+            "set": 1,
+            "center": [
+              0.1667,
+              0.27
+            ],
+            "size": [
+              0.26,
+              0.04
+            ]
+          }
+        },
+        {
+          "source": {
+            "kind": "ATLAS",
+            "atlas": "decalsStructure",
+            "cell": "stain01"
+          },
+          "uv": {
+            "set": 1,
+            "center": [
+              0.8333,
+              0.1667
+            ],
+            "size": [
+              0.24,
+              0.24
+            ]
+          },
+          "opacity": 0.7,
+          "color": "#6b5238"
+        },
+        {
+          "source": {
+            "kind": "TEXT",
+            "text": "No. 8",
+            "font": "plexSansDisplay",
+            "color": "#ffcc4d",
+            "emissive": {
+              "intensity": 1.5
+            }
+          },
+          "uv": {
+            "set": 1,
+            "center": [
+              0.8333,
+              0.1667
+            ],
+            "size": [
+              0.14,
+              0.07
+            ]
+          }
+        },
+        {
+          "source": {
+            "kind": "ATLAS",
+            "atlas": "decalsStructure",
+            "cell": "leak01"
+          },
+          "uv": {
+            "set": 1,
+            "center": [
+              0.8333,
+              0.5
+            ],
+            "size": [
+              0.25,
+              0.25
+            ]
+          },
+          "color": "#4a3c30"
+        }
+      ],
+      "__sourcePath": "src/app/scenes/textShowcase/textShowcaseDecalCrate8.material.json"
+    },
+    "textShowcaseDecalCrate8Baked": {
+      "id": "textShowcaseDecalCrate8Baked",
+      "debugData": {
+        "name": "Text showcase: decal crate, baked",
+        "description": "The baked crates' baked twin: textShowcaseDecalCrate8's eight decals baked into textures in the crate geometry's uv1, drawn as one BAKED decal (the material editor's Decals tab: Bake on textShowcaseDecalCrateLive in uv1, then Export baked as a new material; its decalsSource is the decals baked)."
+      },
+      "params": {
+        "color": "#9a7a52",
+        "roughness": 0.8,
+        "metalness": 0
+      },
+      "type": "STANDARD",
+      "decals": [
+        {
+          "source": {
+            "kind": "BAKED",
+            "albedo": "textShowcaseDecalCrate8Baked_decals_albedo",
+            "normalRough": "textShowcaseDecalCrate8Baked_decals_normalRough",
+            "emissive": "textShowcaseDecalCrate8Baked_decals_emissive",
+            "emissiveScale": 1.5
+          },
+          "uv": {
+            "set": 1,
+            "center": [
+              0.5,
+              0.5
+            ],
+            "size": [
+              1,
+              1
+            ]
+          }
+        }
+      ],
+      "decalsSource": [
+        {
+          "source": {
+            "kind": "ATLAS",
+            "atlas": "decalsStructure",
+            "cell": "stain02"
+          },
+          "uv": {
+            "set": 1,
+            "center": [
+              0.5,
+              0.5
+            ],
+            "size": [
+              0.28,
+              0.28
+            ]
+          },
+          "opacity": 0.8,
+          "color": "#5a4632"
+        },
+        {
+          "source": {
+            "kind": "TEXT",
+            "text": "FRAGILE",
+            "font": "plexSansDisplay",
+            "color": "#b8231c",
+            "paint": {
+              "thickness": 0.5,
+              "roughness": 0.45
+            },
+            "stencil": {
+              "width": 0.07,
+              "spacing": 0.55,
+              "offset": 0.3
+            }
+          },
+          "uv": {
+            "set": 1,
+            "center": [
+              0.5,
+              0.56
+            ],
+            "size": [
+              0.26,
+              0.07
+            ]
+          }
+        },
+        {
+          "source": {
+            "kind": "TEXT",
+            "text": "BAKE 08",
+            "font": "plexMono",
+            "color": "#2a2420",
+            "wear": {
+              "amount": 0.4,
+              "scale": 8,
+              "seed": 3
+            }
+          },
+          "uv": {
+            "set": 1,
+            "center": [
+              0.5,
+              0.43
+            ],
+            "size": [
+              0.2,
+              0.045
+            ]
+          }
+        },
+        {
+          "source": {
+            "kind": "ATLAS",
+            "atlas": "decalsStructure",
+            "cell": "crack01"
+          },
+          "uv": {
+            "set": 1,
+            "center": [
+              0.1667,
+              0.16
+            ],
+            "size": [
+              0.22,
+              0.22
+            ],
+            "rotation": 0.6
+          },
+          "color": "#3a332c"
+        },
+        {
+          "source": {
+            "kind": "TEXT",
+            "text": "THIS SIDE UP",
+            "font": "plexSans",
+            "color": "#1d2228"
+          },
+          "uv": {
+            "set": 1,
+            "center": [
+              0.1667,
+              0.27
+            ],
+            "size": [
+              0.26,
+              0.04
+            ]
+          }
+        },
+        {
+          "source": {
+            "kind": "ATLAS",
+            "atlas": "decalsStructure",
+            "cell": "stain01"
+          },
+          "uv": {
+            "set": 1,
+            "center": [
+              0.8333,
+              0.1667
+            ],
+            "size": [
+              0.24,
+              0.24
+            ]
+          },
+          "opacity": 0.7,
+          "color": "#6b5238"
+        },
+        {
+          "source": {
+            "kind": "TEXT",
+            "text": "No. 8",
+            "font": "plexSansDisplay",
+            "color": "#ffcc4d",
+            "emissive": {
+              "intensity": 1.5
+            }
+          },
+          "uv": {
+            "set": 1,
+            "center": [
+              0.8333,
+              0.1667
+            ],
+            "size": [
+              0.14,
+              0.07
+            ]
+          }
+        },
+        {
+          "source": {
+            "kind": "ATLAS",
+            "atlas": "decalsStructure",
+            "cell": "leak01"
+          },
+          "uv": {
+            "set": 1,
+            "center": [
+              0.8333,
+              0.5
+            ],
+            "size": [
+              0.25,
+              0.25
+            ]
+          },
+          "color": "#4a3c30"
+        }
+      ],
+      "__sourcePath": "src/app/scenes/textShowcase/textShowcaseDecalCrate8Baked.material.json"
     },
     "textShowcaseDecalPanel": {
       "id": "textShowcaseDecalPanel",

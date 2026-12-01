@@ -56,7 +56,9 @@
         "metalness": 0.3
       }
     },
-    "textShowcaseDecalSerial"
+    "textShowcaseDecalSerial",
+    "textShowcaseDecalCrate8",
+    "textShowcaseDecalCrate8Baked"
   ],
   "meshes": [
     {

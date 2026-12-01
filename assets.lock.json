@@ -141,6 +141,34 @@
       "ktxVersion": "4.4.2",
       "recipeKey": "252a354f8d0f55662c3065eb5b42013c2910cbb3a532cb89563f4d3e5eaa1c0d"
     },
+    "0993515a1d97eb123700d843e41729dfdf4c50b46f97eb3209498388619bc734": {
+      "source": "src/app/scenes/textShowcase/textures/textShowcaseDecalCrate8Baked_decals_albedo.png",
+      "url": "/aek-assets/app/scenes/textShowcase/textures/textShowcaseDecalCrate8Baked_decals_albedo.92c9e875.ktx2",
+      "bytes": 86932,
+      "textures": [
+        {
+          "slot": "baseColor",
+          "bytes": 86932,
+          "source": {
+            "width": 1024,
+            "height": 1024,
+            "bytes": 131751
+          },
+          "codec": "uastc",
+          "width": 1024,
+          "height": 1024,
+          "hasAlpha": true,
+          "mipmaps": true,
+          "normalMode": false,
+          "averageColor": [
+            0.0041,
+            0.0014,
+            0.0003
+          ]
+        }
+      ],
+      "ktxVersion": "4.4.2"
+    },
     "0a7eb62a29d0c53fc2c31a006ea88b36514565d86bd4bf7c5f4680c19487ceb6": {
       "source": "src/app/scenes/scatterTest/blenderScatter/scatterTestGnGpu.glb",
       "url": "/aek-assets/app/scenes/scatterTest/blenderScatter/scatterTestGnGpu.fa2289d8.glb",
@@ -306,6 +334,34 @@
         "in": 928812,
         "out": 928812
       }
+    },
+    "163afaf2fa9617084a314d7eec8603d7fd5ca307fb2efc52bb1569c7224c9f3c": {
+      "source": "src/app/scenes/textShowcase/textures/textShowcaseDecalCrate8Baked_decals_emissive.png",
+      "url": "/aek-assets/app/scenes/textShowcase/textures/textShowcaseDecalCrate8Baked_decals_emissive.1e7dca55.ktx2",
+      "bytes": 5463,
+      "textures": [
+        {
+          "slot": "emissive",
+          "bytes": 5463,
+          "source": {
+            "width": 1024,
+            "height": 1024,
+            "bytes": 9992
+          },
+          "codec": "uastc",
+          "width": 1024,
+          "height": 1024,
+          "hasAlpha": true,
+          "mipmaps": true,
+          "normalMode": false,
+          "averageColor": [
+            0.0021,
+            0.0013,
+            0.0002
+          ]
+        }
+      ],
+      "ktxVersion": "4.4.2"
     },
     "169593201d9f08418ff9cffa71cb47cd3eb6a0f3df3e59a95b18290e09a279c5": {
       "source": "src/toolkit/models/brand/aekashaSymbol/aekashaSymbol.glb",
@@ -1894,6 +1950,29 @@
         "in": 862248,
         "out": 862248
       }
+    },
+    "aac71a74fee2ba070edbf0c093ea0f4a43b1c428f587c514f12fc3e09e50703b": {
+      "source": "src/app/scenes/textShowcase/textures/textShowcaseDecalCrate8Baked_decals_normalRough.png",
+      "url": "/aek-assets/app/scenes/textShowcase/textures/textShowcaseDecalCrate8Baked_decals_normalRough.29bee383.ktx2",
+      "bytes": 72949,
+      "textures": [
+        {
+          "slot": "data",
+          "bytes": 72949,
+          "source": {
+            "width": 1024,
+            "height": 1024,
+            "bytes": 91378
+          },
+          "codec": "uastc",
+          "width": 1024,
+          "height": 1024,
+          "hasAlpha": true,
+          "mipmaps": true,
+          "normalMode": false
+        }
+      ],
+      "ktxVersion": "4.4.2"
     },
     "af6bc6d46193676132f5d07cf066e179b52965ac624be086f0abdb307c41fd24": {
       "source": "src/toolkit/textures/grass01/grass01_normal.texture.json",

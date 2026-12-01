@@ -1,4 +1,4 @@
-Status: in progress | Phases 1-3 implemented
+Status: in progress | Phases 1-4 implemented
 Category: Decals, Debugger
 Epic: p390_text-rendering-and-text-decals.md
 Blocks: p399_text-showcase-scene-and-hub.md
@@ -315,11 +315,113 @@ As built:
   JSON form, in place and placed again, the order, failures, kept edits, undo, the source fields,
   the snap, the tab's rows), `_dbg__DecalSave.test.ts`.
 
-### Phase 4: The bake
+### Phase 4: The bake — done
 
 D3's bake, the `BAKED` source, the overlap check, live comparison, export and the material JSON
 rewrite in dev; tests on the overlap check and the JSON rewrite; a baked crate material in the
 showcase next to its live twin (GPU ms of each with 8 decals).
+
+As built:
+
+- **The `BAKED` source** is one item of the `decals` list: `{ source: { kind: 'BAKED', albedo,
+  normalRough?, emissive?, emissiveScale? }, uv: { set, center: [0.5, 0.5], size: [1, 1] } }`,
+  each source field a texture's id (`MaterialBakedDecalSource`, on `aekasha/decals`), so it
+  reuses the placement and the `opacity`, `color` and `normalStrength` uniforms; the schema
+  refuses its own `roughness` and `emissive` (as `TEXT`'s). `decalsSource` (the material part's
+  second field, `MatProps.decalsSource`): the decals a bake was made from, never built, dropped
+  by a production gather (`sceneAssets.ts`). `getMaterialDecalDependencies` names a `BAKED`
+  decal's textures its type samples (`getBakedDecalTextureIds`: no `normalRough` on basic), so
+  the texture closure loads them and an unknown id fails the gather. A texture that isn't
+  registered leaves the decal out, warned (the context's white texel would cover the mesh).
+- **The bake is stored premultiplied by its coverage** (D3 had it "over a transparent base"):
+  `albedo` sRGB, the coverage in A (an `rgba8unorm-srgb` texture decodes the linear premultiplied
+  colour before filtering); `normalRough` RG the normal's XY in the bake's UV set's tangent space
+  (× the coverage, × 0.5 + 0.5), B roughness, A metalness (the atlas's A, the puddle mask, isn't
+  the layer's); `emissive` `HALF_FLOAT`, premultiplied, the text glows added. The `BAKED` paint
+  divides each sample by the sampled coverage. Stored straight, a filtered or mipmapped sample at
+  a decal's edge blended in the empty texels' zeros (found in the browser check, step 4). The
+  composite: `mix(sum, value, alpha)` per decal over zeros, so one `BAKED` decal over the sockets
+  gives what the decals gave. **A decal without a normal of its own** (a text decal without raised
+  paint) bakes a flat one: live the material's normal map shows through it, baked it doesn't
+  (keeping it would need a normal coverage channel: metalness out, or a fourth texture).
+- **One paint builder, two composites** (`MaterialDecalLayer.ts`' `buildDecalPaints`): a paint's
+  normal is now in its UV set's tangent space (`decodeDecalNormal`, the text bevel's
+  `getBevelNormal`), the live composite takes it through `getMaterialDecalUvFrame(set)`, the
+  bake's (`buildMaterialDecalBakeNodes`) keeps it in the bake's set, through both frames
+  (`transpose` of the bake set's) for a decal in another set. Eight live shaders (atlas, baked and
+  text decals; standard, lambert, basic; sets 0 and 1) were byte-identical before and after
+  (a temporary snapshot test).
+- **The API:** `bakeMaterialDecalsAsync({ id, decals, geometry, type?, uvSet?, size?,
+  matrixWorld?, isPersistent? })` on `aekasha/decals` (`BakeMaterialDecals.ts`, its graph a lazy
+  chunk, `MaterialDecalBake.ts`): checks (`getBakeMaterialDecalsError`: 1 to 8 decals, no
+  `BAKED` one, a decal type, the UV sets the geometry has), `ensureMaterialDependencies`, then the
+  kernel's mesh bake; resolves `{ bake, decal }`, `decal` the `BAKED` decal naming `<id>.albedo`,
+  … A stand-in material (never drawn) holds the layer's uniforms and a text decal's grid store,
+  disposed with the bake's albedo texture.
+- **Kernel:** `BakeMesh.uvSet` (0 to 3; `getUvSetAttributeName`), `createBakeMaterial` exported
+  `@internal`, `TextureBaker.test.ts`. **The bake queue runs in editor views:** queued bakes
+  waited while an editor view showed (no world's systems run there), so the editor's bake never
+  rendered; a view frame listener runs the queue there, the throttle's clock the elapsed time plus
+  the editor views' frames. `readBakedTexturePixelsAsync` (`_dbg__TextureBaker.ts`, `@internal`):
+  an output's pixels, a `HALF_FLOAT` one's floats unclamped.
+- **The overlap check and padding** (`debug/_dbg__DecalUvCoverage.ts`): `rasterizeUvCoverage`
+  counts the triangles covering each texel centre (a shared edge's centres for one of its two
+  triangles: a tie-break per edge direction), `getUvOverlapShare`, `padUvIslands` (rings of the
+  covered neighbours' mean). On the editor's shapes `uv` overlaps on the box and the cylinder,
+  `uv1` nowhere. 1024²: 17-27 ms to rasterize, 20-72 ms to pad 4 rings.
+- **The editor:** a layer preview (`getLayerPreview` / `setLayerPreview` on the host: the copy made
+  again with another value, outside the record, the undo and the save; an edit of the layer, another
+  material and the exit end it), a preview geometry (`setPreviewGeometry`: the stage shows a scene
+  mesh's geometry in place of the shape, fitted to the ball's size) and `clearLayerOverride` (the
+  record's override ended and the copy made again: the export's). `_dbg__MaterialEditorEdits.test.ts`.
+- **The tab's Bake folder** (`debug/_dbg__MaterialDecalBake.ts`): the status line; Mesh (the
+  stage's shape or a scene mesh drawn with the material, by app id); UV set (the decals' when it
+  has no overlaps, else the first that hasn't) with the overlap note and "Use the set without
+  overlaps"; Size (512², 1024², 2048²); "Bake decals" (a new bake id each time: the queue throttles
+  a rebake of an id); "Show the bake" (the layer preview); the export's items; and on a baked
+  material "Edit the source decals" (its `decalsSource` as the override). One bake at a time,
+  disposed by another material, a new bake and the exit (the `decals:bake` preparer).
+- **The export** (`debug/_dbg__MaterialDecalExport.ts`): into the material (`REPLACE`) or a new
+  `<id>Baked` beside it (`NEW`, from the material as the scene shows it; refused for a TSL
+  material); the textures `<material>_decals_<output>` (PNG and `*.texture.json`: clamped, the
+  colour ones sRGB, `normalRough` `data` UASTC without RDO, the emissive slot `emissive`) in
+  `textures/` beside the material or a folder given; the PNGs padded 8 texels; the emissive over its
+  brightest value (`emissiveScale`) and sRGB-encoded. One `writeDevFiles` commit: the material over
+  the file read, a new file with `expectedHash: null` unless Overwrite (a `CONFLICT` is the "an
+  earlier export's files are there" note: no read probes them, whose 404s the console logged). The
+  current scene's latest save entry's `decals` dropped; another scene's latest entry setting them
+  refuses. An export that changes no byte writes nothing and says so. `exportBakedTexture` still
+  probes with `readDevFile` (a 404 logged per new file): not changed here.
+- **Checked in Chrome on WebGPU** (M2, `textShowcase` through the test bridge), live against baked
+  (snapshots, pixels over 24 of 255): the stamped crate on the ball (13 pixels) and on the rounded
+  box (`uv1` chosen: 33); the serial crate's text decals 0.26 % (glyph edges: live antialiased per
+  screen pixel, baked per texel and filtered; the same at 2048²); a scene mesh (the serial crate,
+  `uv` 100 % overlapping, warned). The export: as a new material and into the material (an unsaved
+  edit in it, the override ended), each reloaded and drawn as the live decals (18-20 pixels); the
+  refusal without Overwrite; "Edit the source decals", a rebake and an overwrite. The files those
+  runs wrote were removed.
+- **The showcase** (`textShowcaseDecalCrates.ts`): a code-made crate geometry with `uv1` (its faces
+  in a 3 × 2 grid of thirds) and two crates behind the material decals' panel,
+  `textShowcaseDecalCrate8` (eight decals in `uv1`: four atlas cells, four texts, one glowing) and
+  `textShowcaseDecalCrate8Baked` (the tab's bake on the live crate in `uv1`, exported as a new
+  material: its three textures in `scenes/textShowcase/textures/`, `emissiveScale` 1.5; its names
+  corrected by hand from the export's "live"); the close view and scene runner variant
+  `bakedMaterialDecals`.
+- **Measured** (the measurement station's `decalBake` case, `textShowcaseMeasureDecalBake.ts`: a
+  24 m cube of the crate's geometry whose front face fills a 1600 × 900 frame;
+  `devTools/bench/textMeasure.ts --suites decalBake`, 3 pages each, M2, Chrome; the frame's GPU
+  time, which overestimates on a tile-based GPU, `docs/issues/i120_gpu-timer-webgpu-frame-sum.md`,
+  so the differences are the figures): the plain material 2.14 ms on WebGPU, 9.33 on WebGL2; the
+  eight live decals +7.65 and +9.46 ms; the bake +0.94 and +1.42 ms. The same cube live against
+  baked: mean 2.5 of 255, 2.5 % of pixels over 24 (the face magnified about 5×: 320 texels across
+  1600 px; the glyph edges and the bevel, the stain the same).
+- **The scene runner** (`yarn verify:scenes --only textShowcase`, against local baselines from
+  2026-11-30, before p397 Phase 4): the new crates show in the `materialDecals`, `decals` and
+  `textDecalEffects` views; the serial crates and STAFF ONLY (p397 Phase 4) in those and
+  `textDecals` and `curvedTextDecals`; the debugger's tab orders add `decalsControls` (Phase 3)
+  and `matEditorDecals` (Phase 1), the scene tab's shot the new view; nothing older changed (the
+  layer's refactor drew the stations' decals as before). `bakedMaterialDecals` is new. Not
+  recorded (`--update`): the baselines are local.
 
 ### Phase 5: The Hub and the docs
 
@@ -329,6 +431,21 @@ change in place into `features/decals/CLAUDE.md`'s Text decals), `features/decal
 window and the tab, from Phase 3's As built: a bullet in Placed decals has the essentials, the
 bake),
 the Debug suite and Decals pages; `docs/techniques/decals.md`'s editing and baking sections.
+
+From Phase 4 (its As built has the detail):
+
+- `features/decals/CLAUDE.md`: the material decal layer's `BAKED` source (premultiplied, the
+  paint's division, the flat normal of a decal without one), `decalsSource`, the paints' tangent
+  normals and the two composites, `bakeMaterialDecalsAsync`, the Bake folder and the export, the
+  overlap check. `kernel/render/CLAUDE.md` already has `BakeMesh.uvSet` and the queue in editor
+  views (Phase 4); `debug/editors/CLAUDE.md` gets the host's layer preview, preview geometry and
+  `clearLayerOverride`.
+- The Hub's Decals page: `bakeMaterialDecalsAsync` (its `@example`), the `BAKED` source in the
+  material JSON; the handbook's baking section with the measured figures.
+- The root `CLAUDE.md`'s `textMeasure.ts` line: its `--suites` list lacks `decals` and now
+  `decalBake`.
+- `exportBakedTexture`'s `readDevFile` probes log a 404 per new file: an issue file (its fix is
+  the decal export's `expectedHash: null`).
 
 ### Phase 6: Versions and done
 

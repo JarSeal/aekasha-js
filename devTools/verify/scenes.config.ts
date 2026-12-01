@@ -564,6 +564,12 @@ export const SCENE_VERIFY_CONFIG: Record<string, SceneVerifyConfig> = {
           "Material text decals (p397 Phase 4): a crate material's worn stamp and raised, stencilled THIS SIDE UP on every face of three crates, their glyphs through each decal's grid",
       },
       {
+        id: 'bakedMaterialDecals',
+        params: { textShowcaseStation: 'bakedMaterialDecals' },
+        reason:
+          'Baked material decals (p398 Phase 4): a crate material’s eight decals (four atlas cells, four texts) live, and its twin’s baked into one BAKED decal in uv1',
+      },
+      {
         id: 'textDecalEffects',
         params: { textShowcaseStation: 'textDecalEffects' },
         reason:

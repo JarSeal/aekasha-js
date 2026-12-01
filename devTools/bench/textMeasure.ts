@@ -6,7 +6,7 @@
  * on WebGPU and on WebGL2 on the same GPU, the tables printed.
  *
  *   npx tsx devTools/bench/textMeasure.ts [--apis webgpu,webgl]
- *     [--suites world,behind,setText,followers,effects,labels,decals] [--counts 0,100,1k,2k,10k]
+ *     [--suites world,behind,setText,followers,effects,labels,decals,decalBake] [--counts 0,100,1k,2k,10k]
  *     [--dynamic-count 1000] [--static-count 10000] [--set-text 100] [--decal-count 64]
  *     [--effects none,outline,softness,pulse,gradient,glow,shadow,all,plexSans]
  *     [--effect-counts 1k,10k] [--label-counts 0,100,1k] [--dpr 1]
@@ -30,6 +30,9 @@
  * compositor's and the GPU's work on the DOM isn't in any figure. `decals` (by name too):
  * `--decal-count` text decals of the grid's strings on a flat wall (a quad per glyph) and on the
  * same wall rippled 3 mm (the glyph grid over the same area), each against its wall alone.
+ * `decalBake` (by name too, p398 Phase 4): a cube filling the view in the baked crates' live
+ * material (eight material decals), their baked twin's (one `BAKED` decal) and a plain one of
+ * the same params, the reference.
  *
  * Each case is `--repeat` pages of its own (a fresh context: the case's localStorage alone): the
  * test bridge's fixed frame delta, the scene's probe (`_dbg__textShowcaseMeasure.ts`) averaging

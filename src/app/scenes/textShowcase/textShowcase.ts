@@ -77,7 +77,11 @@ import {
  *   on a generated rock (the code's); the close view `curvedTextDecals` looks at them. Material
  *   text decals (Phase 4, a `TEXT` source in a material's `decals`): the JSON's serial crates
  *   behind and left of the material decals, a worn stamp and a raised, stencilled THIS SIDE UP
- *   on every face, and STAFF ONLY on the basic sign; the close view `materialTextDecals`.
+ *   on every face, and STAFF ONLY on the basic sign; the close view `materialTextDecals`. Baked
+ *   material decals (p398 Phase 4, `textShowcaseDecalCrates.ts`): behind the panel, a crate's
+ *   eight material decals in its code-made geometry's `uv1` live, and on its twin the same baked
+ *   by the material editor's Decals tab into one `BAKED` decal; the close view
+ *   `bakedMaterialDecals`.
  *
  * What moves moves by the step index (an `APP_PHYSICS_STEP` system), the pulses and fades too (the texts'
  * effect clock is the step's while the scene runs), so the scene runner's frozen snapshot is the
@@ -206,7 +210,7 @@ export const scene = async () => {
 const createMeasureScene = async (measure: TextMeasureParams) => {
   const world = getECSWorld();
   // The label cases' module brings the UI kit's anchors and the toolkit's sync, the decals case's
-  // the decals: each loaded for them only
+  // the decals, the decalBake case's the baked crates' geometry: each loaded for them only
   const station =
     measure.case === 'labels' || measure.case === 'anchors'
       ? (await import('./textShowcaseMeasureLabels')).createLabelMeasureStation(measure, world)
@@ -214,7 +218,12 @@ const createMeasureScene = async (measure: TextMeasureParams) => {
         ? await (
             await import('./textShowcaseMeasureDecals')
           ).createDecalMeasureStationAsync(measure, world)
-        : createTextMeasureStation(measure, world);
+        : measure.case === 'decalBake'
+          ? (await import('./textShowcaseMeasureDecalBake')).createDecalBakeMeasureStation(
+              measure,
+              world
+            )
+          : createTextMeasureStation(measure, world);
   placeCameraFromUrl(measure);
   const visit = { isCurrent: true, cleanup: () => {} };
   registerOnSceneExit(TEXT_SHOWCASE_SCENE_ID, () => {

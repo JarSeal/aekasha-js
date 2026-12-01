@@ -14,6 +14,7 @@
 // text over them, its font loaded with its decals' code). Behind and left of them the JSON's
 // serial crates (p397 Phase 4): a material's text decals, a worn stamp and a raised stencil.
 import * as THREE from 'three/webgpu';
+import { createDecalCrates } from './textShowcaseDecalCrates';
 import {
   createMaterial,
   createMeshEntity,
@@ -150,6 +151,8 @@ export const createDecalsStationAsync = async (x: number, world: ECSWorld) => {
     { appId: 'textShowcaseDecalRockText', world }
   );
   // #endregion text-decal-curved
+  // The baked crates (p398 Phase 4): eight material decals live and baked
+  createDecalCrates(x);
   return (step: number) => {
     const angle = TURNER.swing * Math.sin((2 * Math.PI * step) / TURNER.periodSteps);
     world.setTransform(turnerId, {

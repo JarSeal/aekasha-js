@@ -144,6 +144,13 @@ export const TEXT_SHOWCASE_VIEWS: TextShowcaseView[] = [
     pose: { pos: { x: 120.6, y: 1.3, z: 1.0 }, look: { x: 119.95, y: 0.55, z: -1.3 } },
   },
   {
+    // Behind the material decals' panel: a crate's eight material decals live, and its twin's
+    // baked into one BAKED decal (p398 Phase 4), from between them and the panel
+    id: 'bakedMaterialDecals',
+    title: 'Baked material decals',
+    pose: { pos: { x: 123.75, y: 1.35, z: 0.3 }, look: { x: 123.75, y: 0.35, z: -1.3 } },
+  },
+  {
     // Right of the material decals: DANGER plain, worn, thick, stencilled and glowing (p397
     // Phase 3), and the same at night, where the emissive one glows
     id: 'textDecalEffects',

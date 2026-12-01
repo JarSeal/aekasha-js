@@ -236,6 +236,23 @@ describe('the decals suite', () => {
   });
 });
 
+describe('the decalBake suite', () => {
+  it('makes the plain crate, then its decals live and baked against it', () => {
+    const cases = getTextBenchCases(parse(['--suites', 'decalBake']));
+    expect(cases.map((c) => c.label)).toEqual([
+      'decalBake none',
+      'decalBake live',
+      'decalBake baked',
+    ]);
+    expect(cases[0].reference).toBeUndefined();
+    expect(cases[2]).toMatchObject({
+      suite: 'decalBake',
+      reference: 'decalBake none',
+      params: { textMeasure: 'decalBake', textMeasureDecalBake: 'baked' },
+    });
+  });
+});
+
 describe('the labels suite', () => {
   it("makes MSDF labels, then HTML anchors, at each count with its kind's 0 as the reference", () => {
     const cases = getTextBenchCases(parse(['--suites', 'labels', '--label-counts', '1k,100']));

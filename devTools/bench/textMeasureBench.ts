@@ -18,7 +18,8 @@ export type TextBenchSuite =
   | 'followers'
   | 'effects'
   | 'labels'
-  | 'decals';
+  | 'decals'
+  | 'decalBake';
 const TEXT_BENCH_SUITES: readonly string[] = [
   'world',
   'behind',
@@ -27,9 +28,10 @@ const TEXT_BENCH_SUITES: readonly string[] = [
   'effects',
   'labels',
   'decals',
+  'decalBake',
 ];
-/** The suites run without `--suites`: p392's (`effects`, `labels` and `decals` are asked for by
- * name) */
+/** The suites run without `--suites`: p392's (`effects`, `labels`, `decals` and `decalBake` are
+ * asked for by name) */
 const DEFAULT_TEXT_BENCH_SUITES: TextBenchSuite[] = ['world', 'behind', 'setText', 'followers'];
 
 /** The `effects` suite's default cases: the station's `textMeasureEffect` values in
@@ -302,9 +304,21 @@ export const getTextBenchCases = (args: TextBenchArgs): TextBenchCase[] => {
       }
     }
   };
+  // A crate's eight material decals live and baked (p398 Phase 4), each against the plain material
+  const decalBake = () => {
+    for (const bake of ['none', 'live', 'baked'] as const) {
+      cases.push({
+        suite: 'decalBake',
+        label: `decalBake ${bake}`,
+        params: { textMeasure: 'decalBake', textMeasureDecalBake: bake },
+        ...(bake !== 'none' ? { reference: 'decalBake none' } : {}),
+      });
+    }
+  };
   for (const suite of args.suites) {
     if (suite === 'labels') labels();
     else if (suite === 'decals') decals();
+    else if (suite === 'decalBake') decalBake();
     else if (suite === 'effects') {
       for (const count of args.effectCounts) effects(count);
     } else if (suite === 'world') grid('world', 'front');

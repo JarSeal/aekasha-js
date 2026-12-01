@@ -1,0 +1,22 @@
+{
+  "$schema": "../../../../../.schemas/texture.schema.json",
+  "id": "textShowcaseDecalCrate8Baked_decals_normalRough",
+  "fileName": "./textShowcaseDecalCrate8Baked_decals_normalRough.png",
+  "optimize": {
+    "slot": "data",
+    "textures": {
+      "data": {
+        "codec": "uastc",
+        "rdo": 0
+      }
+    }
+  },
+  "texOpts": {
+    "wrapS": "CLAMP_TO_EDGE",
+    "wrapT": "CLAMP_TO_EDGE"
+  },
+  "debugData": {
+    "name": "Text showcase: decal crate, baked: decals (normalRough)",
+    "description": "RG the normal's XY in the UV set's tangent space, B roughness, A metalness, each premultiplied by the coverage, in uv1: the material \"textShowcaseDecalCrate8Baked\"'s decals, baked by the material editor (its decalsSource)."
+  }
+}

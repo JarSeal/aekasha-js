@@ -1,0 +1,17 @@
+{
+  "$schema": "../../../../../.schemas/texture.schema.json",
+  "id": "textShowcaseDecalCrate8Baked_decals_emissive",
+  "fileName": "./textShowcaseDecalCrate8Baked_decals_emissive.png",
+  "optimize": {
+    "slot": "emissive"
+  },
+  "texOpts": {
+    "wrapS": "CLAMP_TO_EDGE",
+    "wrapT": "CLAMP_TO_EDGE",
+    "colorSpace": "srgb"
+  },
+  "debugData": {
+    "name": "Text showcase: decal crate, baked: decals (emissive)",
+    "description": "RGB the light the decals emit, premultiplied, ÷ the material decal’s emissiveScale, in uv1: the material \"textShowcaseDecalCrate8Baked\"'s decals, baked by the material editor (its decalsSource)."
+  }
+}
