@@ -207,6 +207,10 @@ texture and the material JSON change; a production build has no saving (that nee
    confirmed), the native tool where present, then a TypeScript port of msdfgen's core (edge
    colouring, the distance per channel, error correction) as the last resort. The spike's
    go / no-go decides p395 too (it needs a generator that runs in a browser worker).
+   **p395 decided otherwise** (its Phase 1, 2026-12-02): msdfgen in a browser worker is too slow
+   (3-4 ms a Latin glyph on the PC, 7-25 ms on a phone) and too big (117-404 kB of `.wasm`), so a
+   dynamic glyph is the true SDF in all four channels (the encoder's field, 3.6 kB of worker); the
+   static atlases stay MTSDF.
    **Decided** (p391 Phase 1, 2026-11-27): msdfgen-wasm is MSDF-only, so a hybrid: its MSDF in RGB,
    our own true SDF in alpha, fontkit for metrics and GPOS kerning (msdfgen-wasm reads none).
    p391 D1 has the figures and what the hybrid can't read (WOFF2, variable fonts).
@@ -305,10 +309,10 @@ texture and the material JSON change; a production build has no saving (that nee
 - **`p395_dynamic-glyph-atlas`** (from `main` after both `p390-text` and `p396-decals` merged): p395
   alone, its own PR into `main`.
   - **Started 2026-12-01** from `main` at `8cda55ab` (the `p399-text-showcase` merge, tagged
-    `app-v1.41.0`), with Phase 1's spike (go / no-go). On a go: engine minor (the dynamic atlas),
-    app minor (Phase 4's "Type your name" station in `textShowcase`, which joins p399's walk). On a
-    no-go: the plan's no-go steps, no version bump unless docs changed, and the epic is
-    `implemented` with p395 dropped.
+    `app-v1.41.0`), with Phase 1's spike (go / no-go): engine minor (the dynamic atlas), app minor
+    (Phase 4's "Type your name" station in `textShowcase`, which joins p399's walk).
+  - **Phase 1 done (2026-12-02): a go**, with the true SDF in four channels as the generator and
+    one band upload a batch (p395's D1, D2). The PR is due after Phase 5, and closes the epic.
 
 Each plan's last phase says when its PR is due, from this section.
 

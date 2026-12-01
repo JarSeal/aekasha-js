@@ -1,4 +1,4 @@
-Status: in progress | Phase 1 (spike)
+Status: in progress | Phase 1 implemented
 Category: Text, Assets
 Epic: p390_text-rendering-and-text-decals.md
 Related: `src/_engine/kernel/init/CLAUDE.md` (the assets worker and its lazily imported jobs), `devTools/sbp/CLAUDE.md` (the lazy chunk's budget)
@@ -11,40 +11,79 @@ that renders missing glyphs at runtime from the font file. This plan studies and
 the same: a font with `dynamic: true` ships its (subsetted) source font, and a missing glyph is
 generated in a worker and added to the atlas while the text draws its fallback for a frame or two.
 
-## Design (to confirm in Phase 1)
+## Design (D1 and D2's uploads decided by Phase 1, 2026-12-02, with the user)
 
 ### D1. What ships
 
-- The static atlas and layout (p391), plus the source font as a lazy asset
-  (`<id>.source.ttf`, subset to the scripts the font's `dynamic.scripts` lists: `LATIN`,
-  `GREEK`, `CYRILLIC`, `CJK`; subsetting with `subset-font` (HarfBuzz' subsetter) at encode time).
-- The generator: p391's choice if it runs in a browser worker (WebAssembly or the TypeScript
-  port), as a job of the assets worker `import()`ed on the first dynamic glyph (its own chunk),
-  plus the font parser.
-- Nothing of it in a build whose fonts are all static.
+- The static atlas and layout (p391), plus the source font as a lazy asset: a **lean TrueType
+  subset** (`<id>.source.<hash>.ttf`, HarfBuzz' subsetter through `subset-font` at encode time,
+  `noHinting` and `noLayoutClosure`) of the scripts the font's `dynamic.scripts` lists (`LATIN`,
+  `GREEK`, `CYRILLIC`, `CJK`, …). Phase 1: Latin + Cyrillic about 34 kB gzipped, kana and the
+  Jōyō kanji about 370 kB. Served as a TTF with the host's compression, not WOFF2 (12 % smaller
+  on CJK, but a brotli decoder in the worker).
+  - **Refused for `dynamic`:** a font with CFF outlines (`CFF ` / `CFF2`: HarfBuzz keeps them CFF,
+    and the worker reads `glyf` only), with a message naming a TrueType-flavoured build.
+  - **A Reserved Font Name** (the OFL counts a subset as a Modified Version; IBM Plex reserves
+    "Plex"): the encoder renames the subset's name table.
+  - **The subset's kerning** is the encoder's, not the worker's: the pairs between the subset's
+    glyphs (fontkit, as p391's kerning), in the layout format's grouped form, a lazy file beside
+    the subset (its size measured in Phase 2: Plex Sans' Latin-1 pairs were 37 kB, 6.8 gzipped).
+- **The generator: no msdfgen.** A dynamic glyph is **the true SDF written into all four
+  channels**: the encoder's own field (byte-identical, by a faster algorithm), so the text graph's
+  median of RGB reads the same field as its alpha and the graph doesn't change, nor do the
+  effects (they read alpha). The price: an SDF rounds sharp corners when magnified far past its
+  atlas size, which MSDF exists to keep (p391: the corners within 0.45 atlas px at 48 px, the
+  median's 0.41). msdfgen in a browser is 3-4 ms a Latin glyph on the PC, 7-25 ms on a phone, and
+  its smallest build 117 kB of `.wasm` (Phase 1).
+- **The code:** a minimal `glyf` reader (about 200 lines: `cmap` 4 and 12, `loca`, `glyf` simple
+  and composite, `hmtx`), the encoder's `flattenOutline` and the fast true SDF (about 130 lines:
+  each row's crossings for the sign, a grid of the segments within reach for the distance). The
+  fast SDF and the flattening move into the engine (`features/text/`, import-free, on
+  `devTools/engineImports.test.ts`' list), and the encoder imports them: one definition, and
+  faster encodes (2.3-3.8× on the true SDF). Phase 1's worker was 3.6 kB gzipped.
+- Where it runs: a job of the assets worker `import()`ed on the first dynamic glyph (its own
+  chunk, `src/_engine/kernel/init/CLAUDE.md`'s lazily imported jobs). Nothing of it in a build
+  whose fonts are all static (`yarn sbp`).
 
 ### D2. The flow
 
 1. Layout meets a code point the font lacks: a dynamic font queues it (once), the text draws the
    fallback.
-2. The worker parses the source font once, generates the queued glyphs' MTSDF tiles and metrics,
-   and sends them back (transferables).
-3. The main thread packs each tile into the atlas' free space (a skyline packer over the page),
-   uploads the rect (`texSubImage` / `writeTexture` through three's texture update ranges), adds
-   the glyph to the font's map, and marks the texts that wanted it dirty.
+2. The worker parses the source font once (0.5-0.8 ms on a phone), generates the queued glyphs'
+   tiles (the fast true SDF in RGBA) and their advances and plane rects (`hmtx`, the tile's
+   projection as the encoder's), and sends them back (transferables).
+3. The main thread packs each tile into the page's free space (a skyline packer), adds the glyph
+   to the font's map, and marks the texts that wanted it dirty. **One upload a batch:** the
+   bounding rect of the batch's tiles (the band), from the page's CPU copy, in one sub-rect call
+   (`queue.writeTexture` with the page's `bytesPerRow` and an offset; `texSubImage2D` /
+   `texSubImage3D` with `UNPACK_ROW_LENGTH` and a source offset).
+   - **Never `needsUpdate` on a page:** three r187 ignores a texture's `updateRanges` and uploads
+     the whole page, 16 MB, which dropped 1-2 frames on a phone for one glyph (Phase 1 step 4).
+   - **Not one call a tile:** on the phone a call costs 0.1-0.2 ms whatever its size, so 50
+     tiles one by one were 3.5-4.8 ms of work, the band 1.6-2.3 (step 4b).
+   - r187 has no public sub-rect upload, so the band goes through the backend's internals
+     (`backend.get(texture).texture` and `device.queue`; `.textureGPU`, `backend.state.bindTexture`
+     and `gl`): one module, with a test that fails on a three upgrade that renames them.
+   - **Open (Phase 2):** the CPU copy is 16 MB of main-thread memory a page; the alternative is a
+     packer that gives each batch rows of its own, so the band holds only new tiles and no copy is
+     kept (a context loss then regenerates the glyphs). And a cap of rows a frame, if a large batch
+     shows on a phone.
 4. A full page adds another page: the atlas becomes a 2D array texture (a page per layer; the
    glyph's `atlasRect` gains a layer), so the graph reads with a layer index (a variant bit:
-   only dynamic fonts pay it).
+   only dynamic fonts pay it). **Open (Phase 2):** growing an array texture reallocates it and
+   copies its layers (`copyTextureToTexture` takes a layer in `dstPosition.z`), measured there,
+   against a texture a page and a batch key per page (no variant bit).
 
 ### D3. Limits
 
 Pages up to `dynamic.maxPages` (default 4 × 2048²). When full, the least recently used dynamic
 glyphs (never the static ones) are evicted and their texts relaid out. Kerning for dynamic glyphs
-comes from the source font's `kern` / `GPOS` pairs read by the worker.
+is the encoder's pairs between the subset's glyphs (D1), read with the subset; the worker reads no
+`kern` or `GPOS`.
 
 ## Phases
 
-### Phase 1: The spike (go / no-go)
+### Phase 1: The spike (go / no-go) — done
 
 1. Run p391's generator in a browser worker: the time to generate 1, 50 and 500 glyphs (Latin and
    CJK) on the dev machine and a mid-range phone, the chunk's size (minified and gzipped), the
@@ -53,8 +92,24 @@ comes from the source font's `kern` / `GPOS` pairs read by the worker.
    one-page update doesn't hitch the frame (measured with the profiler). **No go:** record the
    figures here, keep static atlases, and move the idea to p990 with the figures.
 
-Spike figures (2026-12-01, the PC, WSL2, Node 22.13.0; the spike's code is in a scratchpad, none
-of it in the repo):
+**Decided: go** (2026-12-02, with the user), **with another generator than the plan's and an
+upload rule** (D1, D2 rewritten):
+
+| Criterion | p391's generator (msdfgen in a worker) | **The true SDF in four channels (S2)** |
+|---|---|---|
+| Under 2 ms a glyph in the worker | No: 3.8-11.7 ms on the PC, 8.2-25 on the phone | **Yes:** a batch's glyphs 0.21-0.44 ms on the PC, 0.43-1.10 on the phone, at 48 px, CJK included; a fresh worker's lone glyph 1.8-4 ms on the phone (the JIT's warm-up) |
+| Chunk under 300 kB gzipped | No: 569.5 kB (msdfgen-wasm and fontkit); 128.9 with Zappar's build and our reader | **Yes:** 3.6 kB, no `.wasm` |
+| No hitch from a one-page update | — | **Yes, with one band upload a batch** (no dropped frame on the phone, WebGL2 or WebGPU); no with three's own upload (the whole page: 1-2 frames dropped on the phone) |
+
+As built (the spike, none of it in the repo): its code was in a session scratchpad, with the
+reusable parts copied to the gitignored `.cache/p395-spike/` for Phase 2 (`glyf.ts`,
+`fastSdf.ts`, `protocol.ts` (the tile projection, as msdfgen-wasm's `computeGlpyhMsdfData`), the
+workers, the pages, the hitch probe `hitchPage.js` / `hitch.mts`, the results' JSON): read them
+there, then delete the folder. The dependencies it installed (`subset-font` 2.9.0,
+`@ibm/plex-sans-jp` 3.0.0, `@zappar/msdf-generator` 1.2.4, `joyo-kanji` 0.2.1) are in no
+`package.json`; Phase 2 adds `subset-font` (the encoder's).
+
+Spike figures (2026-12-01 to 12-02, the PC, WSL2, Node 22.13.0, and the phone):
 
 - **The source font, subset** (`subset-font` 2.9.0, HarfBuzz; Latin and Cyrillic from `plexSans`'
   IBM Plex Sans Medium WOFF, 1,076 glyphs; CJK from IBM Plex Sans JP Medium 3.0.0's hinted WOFF,
@@ -146,6 +201,10 @@ of it in the repo):
     pixels on the other side, all at the edge; the alpha within 1. S: 0.03 % on the other side
     (24 of 84,868 at 48 px), its alpha A's own; its median differs from A's by up to 76 away from
     the edge, where an MSDF's channels disagree by design.
+  - **The rest:** the module's instantiation 4-7 ms (a compiled `.wasm` in the cache; 300-350 ms
+    on a cold cache, the fetch and compile, in A and B), the font's parse 2-3 ms (Latin) and
+    8 ms (CJK) in B2 against 0.1-0.2 ms in S (whose reader is lazy), the reply's transfer
+    0.1-0.4 ms for 500 tiles.
 - **The time on a phone** (Honor MRK-NX1, Chrome 158 on Android, 8 cores; the same page over
   `https://<LAN address>:8444` from WSL2; the median of 3 runs, 2 for 500; ms per glyph):
 
@@ -164,6 +223,7 @@ of it in the repo):
     coarser tolerance for runtime glyphs, segments bucketed by row so a pixel reads only those
     within the range, the winding from each row's crossings instead of every segment per pixel.
     Step 3b tried them (next item).
+  - Correctness on the phone: the same comparison figures as the PC's, to the pixel.
 - **Step 3b: the fast true SDF** (candidate S2, `fastSdf.ts` in the spike, about 130 lines; its
   worker 7.9 kB minified, 3.6 kB gzipped): the sign from each row's crossings, sorted once a row
   (the encoder's half-open non-zero rule), and the distance from only the segments within half
@@ -186,16 +246,122 @@ of it in the repo):
     more than the 48 px ones: the JIT's warm-up in a fresh worker, not the glyph), a few
     milliseconds of latency in a worker, against a frame's 16.7.
   - The encoder could use it too (the same output, faster encodes); not this plan's.
-  - Correctness on the phone: the same comparison figures as the PC's, to the pixel.
-  - **The rest:** the module's instantiation 4-7 ms (a compiled `.wasm` in the cache; 300-350 ms
-    on a cold cache, the fetch and compile, in A and B), the font's parse 2-3 ms (Latin) and
-    8 ms (CJK) in B2 against 0.1-0.2 ms in S (whose reader is lazy), the reply's transfer
-    0.1-0.4 ms for 500 tiles.
+- **Step 4: a page update's frame hitch, the PC** (the app on the scene runner's dev server,
+  `textShowcase` in the debug env with the test bridge, on WebGPU and on WebGL2 (the Renderer tab's
+  `forceWebGL`) in the Windows Chrome on the AMD RDNA 3 GPU, a 144 Hz display; the probe a page
+  script through `page.evaluate`, nothing in the repo: a 2048² RGBA page on a quad in front of
+  the camera, an update every 10 frames, 30 of them per case, 56 × 56 px tiles (a 48 px glyph's
+  with its range); the CPU frame from `MAIN`'s first system to `LATE_MAIN`'s first, the update
+  in `APP_RENDER_SYNC` last, the GPU from `onGpuFrameTime`; median / p90 in ms):
+
+  | Case | WebGPU: CPU frame, update frames | WebGL2: CPU frame, update frames | The update's own work (WebGPU / WebGL2) |
+  |---|---|---|---|
+  | Quiet (no update) | 0.90-1.04 / 1.11-1.26 | 0.80-0.92 / 0.97-1.09 | |
+  | Whole page (three's `needsUpdate`: 16 MB, r187 ignores `updateRanges`), 1 tile | 1.79 / 1.94 | 2.78 / 3.08 | 0.01 (the upload is in the render) |
+  | Whole page, 50 tiles | 1.82 / 1.97 | 3.04 / 3.42 | 0.13 |
+  | Direct sub-rect (`queue.writeTexture` / `texSubImage2D` through the backend's texture), 1 tile | 1.00 / 1.28 | 1.04 / 1.46 | 0.03 |
+  | Direct sub-rect, 50 tiles | 1.25 / 1.55 | 1.21 / 1.44 | 0.46 / 0.28 |
+  | Staging 512² texture (`needsUpdate`, 1 MB) + `copyTextureToTexture` per tile, 1 tile | 1.41 / 1.77 | 1.09 / 1.32 | 0.38 / 0.10 |
+  | Staging + copies, 50 tiles | 1.99 / 2.49 | 1.50 / 1.76 | 1.09 / 0.57 |
+
+  - **No case dropped a frame:** the interval between frames after an update stayed 6.92-6.97 ms
+    (the display's 6.95) in every case on both backends; the GPU frame time didn't move on WebGPU
+    (0.22-0.25 ms: a texture write isn't in the render pass' timestamps), and on WebGL2 its p90
+    rose with the whole page (0.9 ms) within the quiet run's own outliers (max 3-4 ms).
+  - **The whole page costs the most CPU** (+0.8 ms WebGPU, +2 ms WebGL2: 16 MB through the driver
+    every update), the direct sub-rect the least (+0.03 ms a tile, +0.3-0.5 ms for 50). The
+    staging route (`copyTextureToTexture`, three's public API, which takes a `Box2` and a layer in
+    `dstPosition.z`) costs about 20 µs a copy on WebGPU (each a command encoder and a submit of its
+    own) and its staging texture's whole upload.
+  - The spike page's own hitch test (a bare three `WebGPURenderer`, `?hitch=1`, for the phone) in
+    the same Windows Chrome: the same picture (whole page 1.0-1.1 ms, direct 50 0.7 ms, copy 50
+    1.4 ms, no interval over 7.1 ms).
+- **Step 4 on the phone** (Honor MRK-NX1, Chrome 158; the spike page's hitch test: a bare three
+  `WebGPURenderer` drawing the page on a quad full screen at DPR 2, the same cases; the CPU from
+  the update through the render call and the copies; median / p90 / max in ms):
+
+  | Case | WebGL2: CPU, update frames | WebGL2: interval after an update | WebGPU: CPU, update frames | WebGPU: interval after an update |
+  |---|---|---|---|---|
+  | Quiet | 1.0-1.2 / 1.6-1.9 | 16.6-16.7 / 16.7-16.8 | 1.2-2.4 / 2.2-4.1 | 22-33 / 33-50 |
+  | Whole page, 1 tile | **34.6 / 44.5 / 61** | **33.3 / 44.5 / 55.7** | 7.1 / 13 / 17 | 33.3 / 33.4 / 50 |
+  | Whole page, 50 tiles | **43.5 / 50.5 / 54.9** | **33.3 / 50 / 50.1** | 11.0 / 16.9 / 17.3 | 33.3 / 50 / 55.5 |
+  | Direct sub-rect, 1 tile | 1.7 / 2.5 / 4.1 | 16.7 / 16.7 / 16.8 | 2.9 / 4.2 / 4.5 | 33.3 / 50 / 50 |
+  | Direct sub-rect, 50 tiles | 6.4 / 9.4 / 11.5 | 16.7 / 16.7 / 16.8 | 11.4 / 17.7 / 19.7 | 33.3 / 50 / 66.6 |
+  | Staging + copies, 1 tile | 2.3 / 3.2 / 23.4 | 16.7 / 16.8 / 16.8 | 6.2 / 9.7 / 12.6 | 33.3 / 33.4 / 50 |
+  | Staging + copies, 50 tiles | 7.8 / 15 / 16.6 | 16.7 / 16.7 / 16.7 | 11.9 / 31.5 / 35.1 | 33.3 / 33.4 / 50 |
+
+  - **The whole page hitches on WebGL2:** a 35-60 ms frame, one or two frames dropped at 60 Hz,
+    for one glyph. Three's own update path (r187 uploads the whole texture) is out.
+  - **A direct sub-rect doesn't drop a frame on WebGL2:** 1.7 ms for a tile, 6.4 / 9.4 / 11.5 ms
+    for 50 (texSubImage2D about 0.1-0.2 ms each), every interval 16.7-16.8.
+  - **WebGPU on this phone runs the spike at 30 fps when quiet** (intervals 22-33 ms, p90 33-50;
+    WebGL2 holds 60 on the same page; why wasn't looked into), so its intervals can't show a hitch under 33 ms; its CPU
+    figures can: `queue.writeTexture` costs about 0.18 ms a call here (50 tiles 8.9 ms of work,
+    11.4 ms with the frame), the whole page's 16 MB 7-11 ms, the staging route's copies the most
+    (50 of them 12-31 ms, each copy a command encoder and a submit).
+  - So the cost is per call on the phone, not per byte: 50 tiles want one upload, not 50.
+- **Step 4b: the band upload** (the batch's tiles into the page's CPU copy, then one sub-rect
+  upload of their bounding rect from it: `writeTexture` with the page's `bytesPerRow` and an
+  offset, `texSubImage2D` with `UNPACK_ROW_LENGTH` and a source offset; a lone tile its 56 × 56,
+  50 tiles the full rows they span, 2048 × 112-168 px, 0.9-1.4 MB). The app again, every case,
+  PC (CPU frame of the update frames, median / p90 ms; the update's work):
+
+  | Case | WebGPU | WebGL2 |
+  |---|---|---|
+  | Quiet | 0.74-0.87 / 0.88-1.1 | 0.67-0.78 / 0.81-0.95 |
+  | Whole page, 1 tile | 1.51 / 1.85 | 2.68 / 2.84 |
+  | Direct, 50 tiles (50 calls) | 1.15 / 1.49 (work 0.41) | 0.82 / 1.05 (work 0.20) |
+  | **Band, 1 tile** | 0.91 / 1.07 (work 0.16) | 0.73 / 0.88 (work 0.02) |
+  | **Band, 50 tiles** (one call) | 1.20 / 1.74 (work 0.43) | 0.87 / 1.15 (work 0.18) |
+  | Staging + copies, 50 tiles | 1.52 / 2.06 (work 0.80) | 1.08 / 1.25 (work 0.40) |
+
+  On the PC a band costs what the tiles one by one do (the bytes, not the calls, at this speed);
+  no interval after an update over 8.4 ms.
+- **Step 4b on the phone** (the spike page again, every case; this time WebGPU held 60 fps when
+  quiet, where step 4's run held 30: the phone's state between runs, which also moves the
+  figures run to run; median / p90 / max ms):
+
+  | Case | WebGL2: CPU, update frames | WebGL2: interval after | WebGPU: CPU, update frames | WebGPU: interval after |
+  |---|---|---|---|---|
+  | Quiet | 0.9-1.6 / 1.8-3.7 | 16.7 / 16.7 / 16.8 | 1.5-1.9 / 3.1-3.6 | 16.7 / 16.7 / 16.8-33.4 |
+  | Whole page, 1 tile | 15.7 / 20.5 / 37.6 | 16.7 / 16.8 / **33.4** | 5.7 / 8.0 / 10.6 | 16.7 / **33.4** / 33.4 |
+  | Whole page, 50 tiles | 19.2 / 49.4 / 52.3 | 16.7 / **50** / 50.1 | 7.5 / 15.8 / 20.8 | 16.7 / **33.4** / 33.4 |
+  | Direct, 50 tiles (50 calls) | 4.7 / 7.5 / 9.6 (work 3.5 / 6.1 / 8.2) | 16.7 / 16.7 / 16.8 | 6.2 / 11.5 / 17.4 (work 4.8 / 9.6 / 16) | 16.7 / 16.7 / 16.8 |
+  | **Band, 1 tile** | 1.5 / 2.4 / 2.6 (work 0.3 / 0.6 / 1.3) | 16.7 / 16.8 / 16.8 | 2.3 / 2.7 / 6.0 (work 0.8 / 1.1 / 2.2) | 16.7 / 16.7 / 16.8 |
+  | **Band, 50 tiles** | 2.6 / 7.2 / 14.3 (work **1.6** / 4.9 / 13.1) | 16.7 / 16.7 / 16.8 | 3.8 / 10.1 / 11.2 (work **2.3** / 6.8 / 7.4) | 16.6 / 16.7 / 16.8 |
+  | Staging + copies, 50 tiles | 5.5 / 13.4 / 15.5 | 16.7 / 16.7 / 16.8 | 10.6 / 28.9 / 31.4 | 16.7 / **33.3** / 33.4 |
+
+  - **The band upload drops no frame on either backend**, 1 tile or 50: a lone glyph's upload
+    0.3-0.8 ms of work, a 50-glyph batch's 1.6-2.3 (p90 4.9-6.8), half to a third of the per-tile
+    route's. The whole page drops frames on both (p90 33-50 ms intervals), and so do the staging
+    copies on WebGPU.
+  - The p90s and maxima are the phone's noise as much as the upload's (the quiet frames' own max
+    3.4-7.5 ms CPU, an occasional 33 ms interval when quiet).
 
 ### Phase 2: The worker job and the atlas pages
 
-D1-D2: the job, the packer, the uploads, the array pages and their variant bit; tests on the packer
-and the font map's growth.
+D1-D2, in this order:
+
+1. **The fast true SDF into the engine:** `flattenOutline` and the fast SDF (`.cache/p395-spike/`'s
+   `fastSdf.ts`) as import-free modules in `features/text/`, on `devTools/engineImports.test.ts`'
+   list; the encoder's `trueSdf.ts` replaced by them (its tests kept, plus one that the two
+   agree byte for byte; the golden `DIGITS` atlas unchanged, so no `FONT_ENCODER_VERSION` bump
+   unless it moves).
+2. **The schema and the encoder:** `dynamic: { scripts, maxPages }` on `FontSchema.ts`; the lean
+   subset, its renamed name table, the CFF refusal, the subset's kerning file; their outputs in
+   `assets.lock.json`, the generated data's URLs (`__sourceUrl`-like keys in `OUTPUT_URL_KEYS`, so a
+   build copies them); `subset-font` pinned. Measure the kerning file's size (Latin + Cyrillic,
+   CJK).
+3. **The worker job:** the `glyf` reader and the generation as an assets worker job, `import()`ed
+   on the first dynamic glyph; tests against fontkit on the toolkit's fonts (the spike's check:
+   every glyph's index, advance and field).
+4. **The page and the uploads:** the skyline packer over a page, the band upload module (both
+   backends, its three-internals test), D2's open choices decided by measuring (the CPU copy or
+   batch-owned rows; the array texture or a texture a page).
+5. **The font map's growth:** `FontData` taking glyphs after the parse (it's "never written after
+   the parse" today: the readers' assumptions checked), the texts that wanted them relaid out;
+   tests on the packer and the map.
+6. `yarn sbp`: nothing of it in the app's first download, nor in a build without a dynamic font.
 
 ### Phase 3: Eviction and the debug tab
 
@@ -209,13 +375,16 @@ Latin, Cyrillic and a few CJK characters); the Text page's Dynamic fonts section
 
 ### Phase 5: Versions and done
 
-On the `p390-text` branch if it's still open, else its own branch (engine minor, app minor).
-`CHANGELOG.md`; mark the plan done.
+On its own branch, `p395_dynamic-glyph-atlas` (the epic's Branches and PRs): engine minor (the
+dynamic atlas), toolkit minor only if a toolkit font turns dynamic, app minor (the station).
+`CHANGELOG.md`; mark the plan done, and the epic `implemented` with it (p395 is its last child).
 
 ## Verification
 
-Phase 1's figures; `yarn test`; `yarn sbp` (the chunk is lazy: nothing before the first frame);
-the showcase's station on WebGPU and WebGL2.
+Phase 1's figures; `yarn test` (the fast SDF byte-identical to the encoder's, the reader against
+fontkit, the packer, the map's growth); `yarn sbp` (the chunk is lazy: nothing before the first
+frame); the showcase's station on WebGPU and WebGL2, and on a phone (a band upload drops no frame,
+the spike's hitch probe).
 
 ## Non-goals
 
