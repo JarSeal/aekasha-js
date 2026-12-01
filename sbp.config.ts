@@ -93,11 +93,22 @@ const profiles: SbpProfile[] = [
     // download (`_engine/features/text` 1.9 → 2.6 KiB: the renderer's loader and systems, the
     // install's scene hooks; the renderer, the handle, the API and the scene spawn are lazy) and
     // the `textShowcase` scene's data (`app` +0.9 KiB) took the initial to 423.2 and
-    // `assets/index.js` to 418.5 KiB: 423 → 425 and 418 → 420 KiB (at least 1 KiB over each)
+    // `assets/index.js` to 418.5 KiB: 423 → 425 and 418 → 420 KiB (at least 1 KiB over each).
+    // p396: the `decals()` feature (Phases 2-3: its install, the pools' scene exit and the JSON
+    // decals' scene hooks) and Phase 4's material decal layer (the install's layer, 0.3 KiB, its
+    // graph and dependencies a lazy chunk; the kernel's layer `loadAsync` and the scene loader's
+    // layer loads, 0.2 KiB) took the initial to 425.3 and `assets/index.js` to 420.6 KiB:
+    // 425 → 427 and 420 → 422 KiB (at least 1 KiB over each). p397 Phases 1-4: the text decals
+    // (their code lazy: the `TEXT` kind's loader, the material layer's owner scope) and the
+    // `textShowcase` scene's decals (`app` 29.5 KiB), and Phase 4's lazy chunks shared by the
+    // projected and the material text decals (`TextDecalResolve.js` and the text code's chunks
+    // split out, each named in the first download's preload table, `__vite__mapDeps`) took the
+    // initial to 426.9 and `assets/index.js` to 422.2 KiB: 427 → 428 and 422 → 424 KiB (at least
+    // 1 KiB over each)
     budgets: {
-      initial: 425 * KIB,
+      initial: 428 * KIB,
       chunks: {
-        'assets/index.js': 420 * KIB,
+        'assets/index.js': 424 * KIB,
         // p613 D5: the draggable windows' styles left with the windows. p801: the UI kit's design
         // tokens (`ui/styles/tokens.css`, in every build) took it from 0.9 to 2.3 KiB. p808
         // Phase 8: 4 → 6 KiB (`suggestBudget` of 4.2 KiB): the game HUD example's minimap is the
@@ -214,8 +225,9 @@ const profiles: SbpProfile[] = [
         // p377 Phase 3: 15 → 19 KiB (18.0 KiB): `streamingGrid`'s ruin kit, kept to 16 cells for it.
         // p310: 19 → 27 KiB (25.9 KiB): `terrainShowcase`'s data (6.5 KiB) and `exampleTerrain`'s
         // (1.5 KiB). p392: 27 → 29 KiB (27.7 KiB): `textShowcase`'s data (six stations, three
-        // fonts, the JSON texts)
-        app: 29 * KIB,
+        // fonts, the JSON texts). p397 Phase 3: 29 → 30 KiB (29.3 KiB): its text decal effects
+        // panel (five decals and their captions)
+        app: 30 * KIB,
         toolkit: 7 * KIB,
       },
       modules: {

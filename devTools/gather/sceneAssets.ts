@@ -8,7 +8,6 @@ import {
   applySkyBoxSaveEntry,
   getAtlasSlotTextureId,
   type ImpostorDef,
-  type MaterialAsset,
   resolveFogDef,
 } from '../../src/_engine/schemas';
 import {
@@ -17,10 +16,19 @@ import {
 } from '../../src/_engine/features/lod/impostors/ImpostorFormat';
 import { mergeSkyBoxPreset } from '../../src/_engine/features/skybox/Presets';
 import { getSourceOnlyTextureError, type GatherContext, type Registries } from './context';
-import { EngineMeshAssetSchema, type EngineSceneAsset } from './engineSchemas';
+import {
+  type EngineMaterialAsset,
+  EngineMeshAssetSchema,
+  type EngineSceneAsset,
+} from './engineSchemas';
 import { checkSceneMergedGeometries } from './mergedGeometries';
 import { resolveSceneMergeMaterials } from './mergeMaterials';
-import { getSaveEntry } from './saveEntries';
+import {
+  getSaveEntry,
+  mergeGeoOrMat,
+  mergeMaterialProps,
+  type MaterialFields,
+} from './saveEntries';
 import type { ShipChecks } from './shipChecks';
 import { getSourceFileSize, getTextureSourceFileSize, setGeneratedFields } from './sources';
 import { resolveScatters } from './scatters';
@@ -30,6 +38,7 @@ import { addTextureClosure } from './textureClosure';
 import { declareTextureSetArrayMembers } from './textureSetArrays';
 import { resolveTextureSets } from './textureSets';
 import { resolveFonts, resolveTexts } from './fonts';
+import { resolveMaterialDecalFonts, resolveSceneDecals } from './sceneDecals';
 
 /** A scene as the scene pass resolves it: its JSON with its own save entry */
 export type SceneJSON = Omit<EngineSceneAsset, '$schema' | '__saveData'>;
@@ -222,25 +231,6 @@ const resolveTextures = (run: SceneRun) => {
   });
 };
 
-type MaterialFields = { params?: object; nodes?: Record<string, object>; inputs?: object };
-
-/** A material's props with save entry props over them: `params` merged key by key, and a TSL
- * material's own `inputs` and each of its own `nodes` too */
-const mergeMaterialProps = <M extends MaterialFields>(base: M, entry: MaterialFields = {}): M => {
-  const nodeKeys = base.nodes ? Object.keys(base.nodes) : [];
-  const nodes = Object.fromEntries(
-    nodeKeys.map((key) => [key, { ...base.nodes?.[key], ...entry.nodes?.[key] }])
-  );
-  return {
-    ...base,
-    ...entry,
-    // Only a material with nodes (a TSL one) gets them, not an empty object (G6)
-    ...(nodeKeys.length ? { nodes } : {}),
-    ...('params' in base ? { params: { ...base.params, ...entry.params } } : {}),
-    ...('inputs' in base ? { inputs: { ...base.inputs, ...entry.inputs } } : {}),
-  };
-};
-
 const resolveMaterials = ({ ctx, reg, sceneId, scene, reportUnknownId }: SceneRun) => {
   if (!Array.isArray(scene.materials)) return;
   scene.materials = scene.materials.map((matId) => {
@@ -251,32 +241,16 @@ const resolveMaterials = ({ ctx, reg, sceneId, scene, reportUnknownId }: SceneRu
       ...mergeMaterialProps<MaterialFields>(material, getSaveEntry(material, sceneId)),
       id: matId,
       type: material.type,
-    } as MaterialAsset;
-    if (ctx.isProduction) delete matData.debugData;
+    } as EngineMaterialAsset;
+    if (ctx.isProduction) {
+      delete matData.debugData;
+      // An editor's rebake list (p398 D3): never built
+      delete matData.decalsSource;
+    }
     delete matData.__sourcePath;
     delete matData.__saveData;
     return matData;
   });
-};
-
-type GeoOrMat = { type?: string; params?: object };
-
-/**
- * A mesh's `geo` or `mat` with its save entry's over it (p619 G13). Props over props of the
- * same type merge (`params` key by key, a material's `nodes` too); an id, or props of another
- * type, replace it whole.
- */
-const mergeGeoOrMat = <V>(base: V, entry: V | undefined, isMaterial: boolean): V => {
-  if (entry === undefined) return base;
-  if (typeof base !== 'object' || typeof entry !== 'object' || !base || !entry) return entry;
-  const [from, over] = [base as GeoOrMat, entry as GeoOrMat];
-  if (over.type !== undefined && over.type !== from.type) return entry;
-  if (isMaterial) return mergeMaterialProps(from, over) as V;
-  return {
-    ...from,
-    ...over,
-    ...('params' in from || 'params' in over ? { params: { ...from.params, ...over.params } } : {}),
-  } as V;
 };
 
 const resolveMeshes = ({ ctx, reg, sceneId, scene, reportUnknownId }: SceneRun) => {
@@ -425,7 +399,9 @@ const resolvePostFx = ({ ctx, reg, sceneId, scene, reportUnknownId }: SceneRun) 
 /** Resolves every list of a scene, in the scene pass's order (the terrain blocks before the
  * scatters, decal sets, geometries and materials: they add their scatters, decal sets, materials
  * and imports, p306 D2; the scatters before the geometries and materials: they add their items',
- * p308 D2; the decal sets before the materials: they add theirs and their imports, p309 D3; the
+ * p308 D2; the decal sets and the scene's decals before the materials: they add theirs (and the
+ * sets their imports), p309 D3, p396 Phase 3; the materials' text decals after the materials and
+ * meshes and before the fonts: they add their fonts, p397 Phase 4; the
  * impostors, the merge materials, the texture sets and the texture closure before the textures:
  * they add their atlas and array slots, the sets' default packings (p303 D1) and the textures the
  * resolved materials, lights, meshes and blocks name, p302 D6, and the sky boxes before the
@@ -437,6 +413,7 @@ export const resolveSceneAssets = (run: SceneRun) => {
   resolveTerrainBlocks(run);
   resolveScatters(run);
   resolveDecalSets(run);
+  resolveSceneDecals(run);
   resolveGeometries(run);
   resolveImpostors(run);
   resolveSceneMergeMaterials(run);
@@ -446,6 +423,7 @@ export const resolveSceneAssets = (run: SceneRun) => {
   resolveTextureSets(run);
   resolveSkyBoxes(run);
   resolveFogs(run);
+  resolveMaterialDecalFonts(run);
   resolveTexts(run);
   resolveFonts(run);
   addTextureClosure(run);

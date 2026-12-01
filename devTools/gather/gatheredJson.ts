@@ -13,7 +13,6 @@ import {
   ImportedAssetSchema,
   ImpostorAssetSchema,
   LightAssetSchema,
-  MaterialAssetSchema,
   MergeMaterialAssetSchema,
   PostFxAssetSchema,
   SkyBoxAssetSchema,
@@ -24,7 +23,11 @@ import {
   TerrainBlockAssetSchema,
   TextureSetAssetSchema,
 } from '../../src/_engine/schemas';
-import { EngineMeshAssetSchema, EngineSceneAssetSchema } from './engineSchemas';
+import {
+  EngineMaterialAssetSchema,
+  EngineMeshAssetSchema,
+  EngineSceneAssetSchema,
+} from './engineSchemas';
 
 /** Each gathered type's file suffix, in the gather's pass order */
 export const GATHERED_SUFFIXES = {
@@ -66,7 +69,7 @@ const GATHERED_SCHEMAS: Record<GatheredJsonType, z.ZodType> = {
   textureAtlas: TextureAtlasAssetSchema,
   textureSet: TextureSetAssetSchema,
   impostor: ImpostorAssetSchema,
-  material: MaterialAssetSchema,
+  material: EngineMaterialAssetSchema,
   mergeMaterial: MergeMaterialAssetSchema,
   mesh: EngineMeshAssetSchema,
   importedAsset: ImportedAssetSchema,

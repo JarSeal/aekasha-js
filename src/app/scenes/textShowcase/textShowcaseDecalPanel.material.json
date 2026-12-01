@@ -1,0 +1,55 @@
+{
+  "$schema": "../../../../.schemas/material.schema.json",
+  "id": "textShowcaseDecalPanel",
+  "type": "STANDARD",
+  "debugData": {
+    "name": "Text showcase: decal panel",
+    "description": "The material decals station's panel: a scorch, a leak and a glowing stain, over an emissive."
+  },
+  "params": {
+    "color": "#56606b",
+    "roughness": 0.5,
+    "metalness": 0.2,
+    "emissive": "#1a4a6a"
+  },
+  "decals": [
+    {
+      "source": {
+        "kind": "ATLAS",
+        "atlas": "decalsGround",
+        "cell": "scorch"
+      },
+      "uv": {
+        "center": [0.3, 0.5],
+        "size": [0.43, 0.67],
+        "rotation": 0.5
+      }
+    },
+    {
+      "source": {
+        "kind": "ATLAS",
+        "atlas": "decalsStructure",
+        "cell": "leak02"
+      },
+      "uv": {
+        "center": [0.7, 0.62],
+        "size": [0.3, 0.55]
+      },
+      "color": "#7a5a3c",
+      "normalStrength": 1.5
+    },
+    {
+      "source": {
+        "kind": "ATLAS",
+        "atlas": "decalsStructure",
+        "cell": "stain01"
+      },
+      "uv": {
+        "center": [0.78, 0.2],
+        "size": [0.18, 0.28]
+      },
+      "roughness": 0.2,
+      "emissive": "#ff7a1a"
+    }
+  ]
+}

@@ -15,6 +15,7 @@
  */
 import type * as THREE from 'three/webgpu';
 import { getActiveViewId, registerView } from '../../../kernel/render/Views';
+import { getRenderer } from '../../../kernel/render/Renderer';
 import { createMaterial } from '../../../kernel/assets/Material';
 import { loadTslMaterialFileAsync } from '../../../kernel/assets/MaterialTsl';
 import { getTexture } from '../../../kernel/assets/Texture';
@@ -33,6 +34,11 @@ import {
   type MaterialSelectorState,
 } from './_dbg__MaterialEditorSelector';
 import { createMaterialEditorTabs } from './_dbg__MaterialEditorTabs';
+import {
+  getMaterialEditorLayerKeys,
+  getMaterialEditorLayerTabs,
+  type MaterialEditorTabHost,
+} from './_dbg__MaterialEditorLayerTabs';
 import {
   readMaterialEditorUIState,
   readMaterialOverrides,
@@ -55,28 +61,39 @@ import {
   ensureEnvironment,
   ensureStage,
   getPreviewKind,
+  getPreviewMesh,
   getStage,
   getViewCam,
   getViewCamera,
   MATERIAL_EDITOR_VIEW_ID,
+  setPreviewGeometry,
   showPreview,
   turnPreview,
 } from './_dbg__MaterialEditorStage';
 import {
   applyParamOverrides,
   clearAllMaterialEditorData,
+  clearSelectedLayerOverride,
   deleteCurrentCopy,
   editCameraFov,
+  editCopyLayer,
   editCopyNodeInput,
   editCopyParam,
   editStageSetting,
+  endMaterialPreviews,
+  getCopyLayerValues,
+  getLayerPreviewValues,
   getSelectedCopy,
+  getSelectedLayerBaseValue,
+  getSelectedLayerPreview,
+  getSelectedLayerValue,
   getSelectedMaterialId,
   getSelectedSettings,
   onMaterialRecordCleared,
   resetMaterialParams,
   setCurrentCopy,
   setMaterialEditorHooks,
+  setSelectedLayerPreview,
   setSelectedMaterialIdValue,
 } from './_dbg__MaterialEditorEdits';
 import { lerror, lwarn } from '../../../utils/Logger';
@@ -234,10 +251,19 @@ export const loadEditorMaterial = async (materialId: string | null) => {
   // The previous copy stays on the stage until this one is ready
   loadingMaterialId = materialId;
   refreshUI();
+  // Read before the load: what it loads is what the copy names (its decals' atlases too). An edit
+  // or an undo meanwhile loads again, overtaking this one
+  const overrides = readMaterialOverrides(materialId);
+  const layers = getCopyLayerValues(materialId, getMaterialEditorLayerKeys(), overrides.layers);
+  // A layer tab's preview shows on the copy only (the copy's `layers` stay the material's)
+  const props = getCopyProps(asset, {
+    ...overrides,
+    layers: { ...layers, ...getLayerPreviewValues() },
+  });
   // Its TSL file too (loaded on demand, p607 D11): a failure shows as the load's error below
   let tslFileError: unknown = null;
   await Promise.all([
-    loadMissingTextures(asset),
+    loadMissingTextures(props),
     loadTslMaterialFileAsync(materialId).catch((err: unknown) => {
       tslFileError = err;
     }),
@@ -252,9 +278,8 @@ export const loadEditorMaterial = async (materialId: string | null) => {
   applyMaterialStage(materialId);
   try {
     if (tslFileError) throw tslFileError;
-    const overrides = readMaterialOverrides(materialId);
     const copy = createMaterial({
-      ...getCopyProps(asset, overrides),
+      ...props,
       id: copyId,
       tslMaterialId: materialId,
       // A scene loaded while the view is active (app code, HMR) must not release it
@@ -262,7 +287,7 @@ export const loadEditorMaterial = async (materialId: string | null) => {
     });
     const baseParams = readMaterialParams(copy);
     applyParamOverrides(materialId, copy, overrides.params, baseParams);
-    setCurrentCopy({ materialId, copyId, copy, baseParams });
+    setCurrentCopy({ materialId, copyId, copy, baseParams, layers });
     showPreview(kind, copy);
     failures.delete(materialId);
   } catch (err) {
@@ -278,9 +303,31 @@ const onSelect = (materialId: string) => {
   void loadEditorMaterial(materialId);
 };
 
-/** The drawer's tabs (`createUI`'s, and the test bridge's tab ids before the first enter) */
-const getDrawerTabs = () =>
-  createMaterialEditorTabs({
+/** What a feature's layer tab gets of the editor */
+const layerTabHost: MaterialEditorTabHost = {
+  getAsset: () => {
+    const id = getSelectedMaterialId();
+    return (id && getMaterialBase(id)) || null;
+  },
+  getCopy: getSelectedCopy,
+  getStatus: getSelectedStatus,
+  getLayerValue: getSelectedLayerValue,
+  getLayerBaseValue: getSelectedLayerBaseValue,
+  setLayerValue: editCopyLayer,
+  clearLayerOverride: clearSelectedLayerOverride,
+  getLayerPreview: getSelectedLayerPreview,
+  setLayerPreview: setSelectedLayerPreview,
+  refresh: () => ui?.drawer.refresh(),
+  getPreviewMesh,
+  setPreviewGeometry,
+  getCamera: () => getViewCam()?.camera ?? null,
+  getCanvas: () => getRenderer()?.domElement ?? null,
+};
+
+/** The drawer's tabs (`createUI`'s, and the test bridge's tab ids before the first enter): Params,
+ * the features' layer tabs, Settings */
+const getDrawerTabs = () => {
+  const [paramsTab, settingsTab] = createMaterialEditorTabs({
     getAsset: () => {
       const id = getSelectedMaterialId();
       return (id && getMaterialBase(id)) || null;
@@ -300,6 +347,9 @@ const getDrawerTabs = () =>
     clearAllRecords: clearAllMaterialEditorData,
     refresh: () => ui?.drawer.refresh(),
   });
+  const layerTabs = getMaterialEditorLayerTabs().map((tab) => tab.createTab(layerTabHost));
+  return [paramsTab, ...layerTabs, settingsTab];
+};
 
 // p806 D8
 /** The HUD: a debugger root (the debugger's theme and density, spared by an app modal's
@@ -373,6 +423,7 @@ const onExit = () => {
   loadToken++;
   loadingMaterialId = null;
   // Nothing the editor holds outlives the view (a scene switch can release the copy's textures)
+  endMaterialPreviews();
   deleteCurrentCopy();
   retagLoadedTextures();
 };

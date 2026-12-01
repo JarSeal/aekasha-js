@@ -102,10 +102,14 @@ export { decalWetPatch } from './decals/generators/DecalWetPatch';
 export type { DecalMaterialInputs } from './decals/DecalMaterial';
 export { createDecalTrail, spawnRibbonDecal } from './decals/DecalRibbons';
 export type { CreateDecalTrailOpts, DecalTrail, SpawnRibbonDecalOpts } from './decals/DecalRibbons';
-export { spawnMeshDecalAsync } from './decals/MeshDecals';
-export type { SpawnMeshDecalOpts } from './decals/MeshDecals';
-export { createDecalPool, spawnDecal } from './decals/RuntimeDecals';
-export type { CreateDecalPoolOpts, DecalPool, SpawnDecalOpts } from './decals/RuntimeDecals';
+export { registerTerrainDecalSurface } from './decals/BlockDecalSurface';
+export { createDecalPool, spawnDecal, spawnMeshDecalAsync } from './decals/DeprecatedDecals';
+export type {
+  CreateDecalPoolOpts,
+  DecalPool,
+  SpawnDecalOpts,
+  SpawnMeshDecalOpts,
+} from './decals/DeprecatedDecals';
 export { setupRockMaterial } from './material/RockMaterial';
 export type { RockMaterialInputs } from './material/RockMaterial';
 export { getTerrainQualityPreset } from './material/TerrainQualityPreset';

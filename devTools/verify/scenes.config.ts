@@ -499,9 +499,10 @@ export const SCENE_VERIFY_CONFIG: Record<string, SceneVerifyConfig> = {
   // station (the scene's `textShowcaseStation` parameter starts the camera there). What moves
   // (the cart, the counter, the swinging text, the effects' pulses and the fades: their clock is
   // the step's; the Labels station's platform and dropped box, its only physics bodies; the Screen
-  // text station's spawns, made by the step system from a seeded stream and started on the clock)
-  // moves by the physics step index and the sky stands still, so each frozen snapshot is the same
-  // on every run
+  // text station's spawns, made by the step system from a seeded stream and started on the clock;
+  // the Decals station's turning box, p396 Phase 3, its decal's patch rebuilt as it turns) moves by
+  // the physics step index and the sky stands still, so each frozen snapshot is the same on every
+  // run
   textShowcase: {
     variants: [
       { id: 'overview', params: {}, reason: 'Every station from the scene camera' },
@@ -517,6 +518,7 @@ export const SCENE_VERIFY_CONFIG: Record<string, SceneVerifyConfig> = {
         'fades',
         'labels',
         'screenText',
+        'decals',
       ].map((station) => ({
         id: station,
         params: { textShowcaseStation: station },
@@ -536,6 +538,48 @@ export const SCENE_VERIFY_CONFIG: Record<string, SceneVerifyConfig> = {
         id: 'glowFar',
         params: { textShowcaseStation: 'glowFar' },
         reason: 'The glows and shadows from 25 m: about 10 px tall, the SCREEN ones as near',
+      },
+      {
+        id: 'textDecals',
+        params: { textShowcaseStation: 'textDecals' },
+        reason:
+          "Text decals (p397 Phase 1): FRAGILE stencilled on the crate (CUTOUT, an outline), the wall's number plate (BLEND)",
+      },
+      {
+        id: 'curvedTextDecals',
+        params: { textShowcaseStation: 'curvedTextDecals' },
+        reason:
+          'Text decals on curved surfaces (p397 Phase 2): round the barrel (CUTOUT, under its leak) and on a generated rock (BLEND), their glyphs through the glyph grid',
+      },
+      {
+        id: 'materialDecals',
+        params: { textShowcaseStation: 'materialDecals' },
+        reason:
+          "Material decals (p396 Phase 4): a crate's on every face, a panel's from two atlases over its glow, a basic sign's (p397 Phase 4: a text over them)",
+      },
+      {
+        id: 'materialTextDecals',
+        params: { textShowcaseStation: 'materialTextDecals' },
+        reason:
+          "Material text decals (p397 Phase 4): a crate material's worn stamp and raised, stencilled THIS SIDE UP on every face of three crates, their glyphs through each decal's grid",
+      },
+      {
+        id: 'bakedMaterialDecals',
+        params: { textShowcaseStation: 'bakedMaterialDecals' },
+        reason:
+          'Baked material decals (p398 Phase 4): a crate material’s eight decals (four atlas cells, four texts) live, and its twin’s baked into one BAKED decal in uv1',
+      },
+      {
+        id: 'textDecalEffects',
+        params: { textShowcaseStation: 'textDecalEffects' },
+        reason:
+          'Text decal effects (p397 Phase 3): DANGER plain, worn, thick, stencilled and glowing, each in its pool for its effects',
+      },
+      {
+        id: 'textDecalEffectsNight',
+        params: { textShowcaseStation: 'textDecalEffectsNight' },
+        reason:
+          'Text decal effects at night (p397 Phase 3): the sky at 22:00, the emissive DANGER glowing, the thick one lit by the night',
       },
     ],
     // The scene's tab (its stations and camera path), the Text tab and the first text's edit

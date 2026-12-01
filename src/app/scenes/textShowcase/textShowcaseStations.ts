@@ -8,7 +8,10 @@
 // `plexSansDisplay` (encoded with twice the others' distance range), seen near and from afar; the
 // Fades station (p393 Phase 3) texts spawned and removed with fades on the step clock. The Labels
 // station (p394 Phase 1) is its own module, `textShowcaseLabels.ts`, sharing the box and palette,
-// and the Screen text station (p394 Phase 2) too, `textShowcaseScreenText.ts`.
+// and the Screen text station (p394 Phase 2) too, `textShowcaseScreenText.ts`, and the Decals
+// station (p396 Phase 3: the epic p390's decals), `textShowcaseDecals.ts`, its crate, barrel, wall
+// and decals the scene JSON's (p397's text decals among them; its rock's made by code), and right
+// of it material decals (Phase 4).
 import * as THREE from 'three/webgpu';
 import { createMaterial, createMeshEntity, type ECSWorld } from 'aekasha';
 import {
@@ -55,6 +58,12 @@ export const TEXT_SHOWCASE_STATIONS: TextShowcaseStation[] = [
     line: 'createTextPool · spawnNumber · rise · scale · fade out',
     x: 104,
   },
+  {
+    id: 'decals',
+    title: 'Decals',
+    line: 'scene · text · createDecalEntityAsync · turning · material decals',
+    x: 117,
+  },
 ];
 
 /** A camera pose: where it stands and the point it looks at */
@@ -75,9 +84,21 @@ export const getTextShowcaseStationPose = (x: number): TextShowcasePose => ({
   look: { x, y: 1.6, z: -1 },
 });
 
+/** The hour the scene's sky stands still at (`textShowcaseSky.skybox.json`'s `timeOfDay`): a view
+ * at another time sets it back when the camera flies elsewhere */
+export const TEXT_SHOWCASE_DAY_HOUR = 11;
+
+/** A close view: its id, title and pose, and the hour its sky is set to (default the scene's) */
+export type TextShowcaseView = {
+  id: string;
+  title: string;
+  pose: TextShowcasePose;
+  timeOfDay?: number;
+};
+
 /** Closer looks than a station's (`?textShowcaseStation=<id>` takes these ids too): the Æ
  * magnified past the screen's height, and low over the ground line toward its far end */
-export const TEXT_SHOWCASE_VIEWS: { id: string; title: string; pose: TextShowcasePose }[] = [
+export const TEXT_SHOWCASE_VIEWS: TextShowcaseView[] = [
   {
     id: 'closeUp',
     title: 'Æ close up',
@@ -94,6 +115,53 @@ export const TEXT_SHOWCASE_VIEWS: { id: string; title: string; pose: TextShowcas
     id: 'glowFar',
     title: 'Glow and shadow from afar',
     pose: { pos: { x: 65, y: 2.6, z: 24 }, look: { x: 65, y: 1.3, z: -1 } },
+  },
+  {
+    // The Decals station's text decals (p397 Phase 1): FRAGILE on the crate, the wall's plate
+    id: 'textDecals',
+    title: 'Text decals',
+    pose: { pos: { x: 115.6, y: 1.6, z: 3.6 }, look: { x: 115.6, y: 1.2, z: -0.6 } },
+  },
+  {
+    // The Decals station's text decals on curved surfaces (p397 Phase 2): round the barrel and on
+    // the rock, low enough to see them wrap
+    id: 'curvedTextDecals',
+    title: 'Curved text decals',
+    pose: { pos: { x: 116.9, y: 1.1, z: 3 }, look: { x: 116.9, y: 0.5, z: 0.9 } },
+  },
+  {
+    // Right of the Decals station: the material decals' crate, panel and sign (p396 Phase 4)
+    id: 'materialDecals',
+    title: 'Material decals',
+    pose: { pos: { x: 122.7, y: 1.5, z: 4.2 }, look: { x: 122.7, y: 0.5, z: 0.4 } },
+  },
+  {
+    // Behind and left of the material decals: the serial crates' material text decals, a worn
+    // stamp and a raised stencil on every face (p397 Phase 4)
+    id: 'materialTextDecals',
+    title: 'Material text decals',
+    // From the front right: past the turning box's sweep and the stamped crate's left edge
+    pose: { pos: { x: 120.6, y: 1.3, z: 1.0 }, look: { x: 119.95, y: 0.55, z: -1.3 } },
+  },
+  {
+    // Behind the material decals' panel: a crate's eight material decals live, and its twin's
+    // baked into one BAKED decal (p398 Phase 4), from between them and the panel
+    id: 'bakedMaterialDecals',
+    title: 'Baked material decals',
+    pose: { pos: { x: 123.75, y: 1.35, z: 0.3 }, look: { x: 123.75, y: 0.35, z: -1.3 } },
+  },
+  {
+    // Right of the material decals: DANGER plain, worn, thick, stencilled and glowing (p397
+    // Phase 3), and the same at night, where the emissive one glows
+    id: 'textDecalEffects',
+    title: 'Text decal effects',
+    pose: { pos: { x: 128.2, y: 1.4, z: 5.4 }, look: { x: 128.2, y: 0.8, z: 0.3 } },
+  },
+  {
+    id: 'textDecalEffectsNight',
+    title: 'Text decal effects at night',
+    pose: { pos: { x: 128.2, y: 1.4, z: 5.4 }, look: { x: 128.2, y: 0.8, z: 0.3 } },
+    timeOfDay: 22,
   },
 ];
 

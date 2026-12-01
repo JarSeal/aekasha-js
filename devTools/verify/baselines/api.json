@@ -426,6 +426,259 @@
       "createWallSensorHandler": "Function",
       "slideAlongWall": "Function"
     },
+    "src/_engine/features/decals/BakeMaterialDecals.ts": {
+      "BakedMaterialDecals": "TypeAlias",
+      "bakeMaterialDecalsAsync": "Function",
+      "BakeMaterialDecalsOpts": "TypeAlias",
+      "getBakeMaterialDecalsError": "Function"
+    },
+    "src/_engine/features/decals/debug/DecalDebugStorage.ts": {
+      "applyDecalDebugEdits": "Function",
+      "DECAL_EDIT_KEYS": "Variable",
+      "DecalDebugEdits": "TypeAlias",
+      "DecalDebugLSData": "TypeAlias",
+      "DecalEditKey": "TypeAlias",
+      "LS_DECALS_KEY": "Variable",
+      "readDecalDebugData": "Function",
+      "readDecalDebugEdits": "Function"
+    },
+    "src/_engine/features/decals/DecalEntities.ts": {
+      "createDecalEntity": "Function",
+      "createDecalEntityAsync": "Function",
+      "CreateDecalEntityOpts": "TypeAlias",
+      "CreateDecalEntityProps": "TypeAlias",
+      "DecalSpace": "TypeAlias",
+      "decalSyncSystem": "Function",
+      "getDecalEntityPlace": "Function",
+      "isDecalSurfaceLoaded": "Function",
+      "updateDecalEntity": "Function",
+      "UpdateDecalEntityProps": "TypeAlias"
+    },
+    "src/_engine/features/decals/DecalPatch.ts": {
+      "createDecalPatchArrays": "Function",
+      "DecalFrame": "TypeAlias",
+      "DecalPatchArrays": "TypeAlias",
+      "DecalPatchCounts": "TypeAlias",
+      "getDecalFrame": "Function",
+      "getDecalPatchMaxIndices": "Function",
+      "writeMeshDecalPatch": "Function"
+    },
+    "src/_engine/features/decals/DecalPools.ts": {
+      "abandonPatch": "Function",
+      "beginPatch": "Function",
+      "createDecalPool": "Function",
+      "CreateDecalPoolOpts": "TypeAlias",
+      "DecalPlace": "TypeAlias",
+      "DecalPool": "TypeAlias",
+      "DecalSpawnLife": "TypeAlias",
+      "endHeldPatch": "Function",
+      "endPatch": "Function",
+      "getDecalPlaceAppId": "Function",
+      "getLiveDecalPoolStates": "Function",
+      "getLiveState": "Function",
+      "getPoolState": "Function",
+      "getSourceContext": "Function",
+      "hasPlaceFor": "Function",
+      "isDecalPlaceAppId": "Function",
+      "PoolPatchTarget": "TypeAlias",
+      "PoolState": "TypeAlias",
+      "releaseHeldPlace": "Function",
+      "setHeldPlaceColor": "Function"
+    },
+    "src/_engine/features/decals/DecalSceneLoad.ts": {
+      "decalSceneHooks": "Variable"
+    },
+    "src/_engine/features/decals/DecalSceneSpawn.ts": {
+      "preloadSceneDecalsAsync": "Function",
+      "spawnSceneDecals": "Function"
+    },
+    "src/_engine/features/decals/DecalSchema.ts": {
+      "AtlasDecalSourceSchema": "Variable",
+      "DecalEntityDef": "TypeAlias",
+      "DecalEntitySchema": "Variable",
+      "decalsSchemaPart": "Variable",
+      "MaterialDecalDef": "TypeAlias",
+      "MaterialDecalSchema": "Variable",
+      "MaterialTextDecalSourceSchema": "Variable",
+      "TextDecalSourceSchema": "Variable"
+    },
+    "src/_engine/features/decals/DecalsFeature.ts": {
+      "decals": "Function"
+    },
+    "src/_engine/features/decals/DecalSources.ts": {
+      "AtlasDecalSource": "TypeAlias",
+      "DecalSource": "TypeAlias",
+      "DecalSourceContext": "TypeAlias",
+      "DecalSourceKind": "TypeAlias",
+      "DecalSourceLook": "TypeAlias",
+      "DecalSourceMap": "Interface",
+      "getDecalSourceKind": "Function",
+      "getLoadedDecalSourceKind": "Function",
+      "isDecalSourceLoaded": "Function",
+      "loadDecalSourceAsync": "Function",
+      "registerDecalSource": "Function"
+    },
+    "src/_engine/features/decals/DecalSpawn.ts": {
+      "createDecalLook": "Function",
+      "DecalLook": "TypeAlias",
+      "getDecalPatchCounts": "Function",
+      "resolveDecalSource": "Function",
+      "resolveSource": "Function",
+      "setDecalSize": "Function",
+      "setLookSource": "Function",
+      "spawnDecal": "Function",
+      "spawnDecalAsync": "Function",
+      "SpawnDecalOpts": "TypeAlias",
+      "spawnDecalPatch": "Function",
+      "SpawnDecalPatchOpts": "TypeAlias",
+      "writeDecalPatch": "Function"
+    },
+    "src/_engine/features/decals/DecalState.ts": {
+      "assertDecalsInstalled": "Function",
+      "decalState": "Variable",
+      "runDecalSceneExit": "Function"
+    },
+    "src/_engine/features/decals/DecalSurfaces.ts": {
+      "DecalPatchTarget": "TypeAlias",
+      "DecalSurfaceProvider": "TypeAlias",
+      "DecalSurfaceSpec": "TypeAlias",
+      "findDecalSurfaceProvider": "Function",
+      "meshDecalSurface": "Variable",
+      "registerDecalSurfaceProvider": "Function",
+      "unregisterDecalSurfaceProvider": "Function"
+    },
+    "src/_engine/features/decals/DecalTypes.ts": {
+      "DecalData": "TypeAlias",
+      "DecalVector": "TypeAlias",
+      "MaterialAtlasDecalSource": "TypeAlias",
+      "MaterialBakedDecalSource": "TypeAlias",
+      "MaterialDecal": "TypeAlias",
+      "MaterialDecalPlacement": "TypeAlias",
+      "MaterialDecalSource": "TypeAlias",
+      "MaterialTextDecalSource": "TypeAlias"
+    },
+    "src/_engine/features/decals/MaterialDecalBake.ts": {
+      "createMaterialDecalBakeAsync": "Function"
+    },
+    "src/_engine/features/decals/MaterialDecalLayer.ts": {
+      "applyMaterialDecals": "Function",
+      "buildMaterialDecalBakeNodes": "Function",
+      "getMaterialDecalDependencies": "Reference",
+      "getMaterialDecalLocalUv": "Function",
+      "getMaterialDecalUvFrame": "Function",
+      "getMaterialTypeDecalSockets": "Function",
+      "loadMaterialTextDecalsAsync": "Function",
+      "MaterialDecalBakeNodes": "TypeAlias",
+      "MaterialDecalLayerPaint": "TypeAlias",
+      "MaterialDecalPlace": "TypeAlias",
+      "MaterialDecalSockets": "TypeAlias",
+      "MaterialDecalUniforms": "TypeAlias"
+    },
+    "src/_engine/features/decals/MaterialDecalLayerEntry.ts": {
+      "materialDecalLayer": "Variable"
+    },
+    "src/_engine/features/decals/MaterialDecalRefs.ts": {
+      "DECAL_ATLAS_SLOTS": "Variable",
+      "getBakedDecalTextureIds": "Function",
+      "getMaterialDecalDependencies": "Function",
+      "getMaterialDecalSlots": "Function",
+      "isDecalMaterialType": "Function",
+      "MAX_MATERIAL_DECALS": "Variable"
+    },
+    "src/_engine/features/decals/MaterialTextDecals.ts": {
+      "createMaterialTextDecals": "Function",
+      "isMaterialTextDecal": "Function",
+      "loadMaterialTextDecalFontsAsync": "Function",
+      "MaterialTextDecals": "TypeAlias"
+    },
+    "src/_engine/features/decals/MaterialTextDecalUpdates.ts": {
+      "MaterialTextDecalUpdate": "TypeAlias",
+      "prepareMaterialTextDecalUpdate": "Function",
+      "setMaterialTextDecalUpdate": "Function"
+    },
+    "src/_engine/features/decals/TextDecalEffects.ts": {
+      "applyTextDecalDistanceEffects": "Function",
+      "getTextDecalBoxUv": "Function",
+      "getTextDecalEmissive": "Function",
+      "getTextDecalFieldPerEm": "Function",
+      "getTextDecalPaintNormal": "Function",
+      "getTextDecalPaintSlope": "Function",
+      "TextDecalEffectContext": "TypeAlias"
+    },
+    "src/_engine/features/decals/TextDecalGrid.ts": {
+      "buildTextDecalGrid": "Function",
+      "TEXT_DECAL_CELL_GLYPHS": "Variable",
+      "TEXT_DECAL_GRID_MAX_CELLS": "Variable",
+      "TEXT_DECAL_GRID_MAX_LINES": "Variable",
+      "TEXT_DECAL_GRID_WIDTH": "Variable",
+      "TextDecalGridBuffer": "Class",
+      "TextDecalGridStore": "Class"
+    },
+    "src/_engine/features/decals/TextDecalLayout.ts": {
+      "findTextDecalPlane": "Function",
+      "getTextDecalOffset": "Function",
+      "getTextDecalScale": "Function",
+      "getTextDecalVertexCount": "Function",
+      "TextDecalGlyphs": "TypeAlias",
+      "TextDecalPlacement": "TypeAlias",
+      "TextDecalPlane": "TypeAlias",
+      "writeTextDecalQuads": "Function"
+    },
+    "src/_engine/features/decals/TextDecalMaterial.ts": {
+      "buildTextDecalGridDistances": "Function",
+      "composeTextDecalPaint": "Function",
+      "createTextDecalMaterial": "Function",
+      "TEXT_DECAL_ROW_ATTRIBUTE": "Variable"
+    },
+    "src/_engine/features/decals/TextDecalNoise.ts": {
+      "textDecalNoise": "Variable"
+    },
+    "src/_engine/features/decals/TextDecalResolve.ts": {
+      "checkTextDecalChoice": "Function",
+      "checkTextDecalSource": "Function",
+      "layoutTextDecalGlyphs": "Function",
+      "resolveTextDecalPaint": "Function",
+      "TextDecalPaintValues": "TypeAlias"
+    },
+    "src/_engine/features/decals/TextDecalRow.ts": {
+      "describeTextDecalEffects": "Function",
+      "getTextDecalBevelEm": "Function",
+      "getTextDecalEffectBits": "Function",
+      "getTextDecalRowLayout": "Function",
+      "getTextDecalSourceEffects": "Function",
+      "packTextDecalRow": "Function",
+      "TEXT_DECAL_BASE_TEXELS": "Variable",
+      "TEXT_DECAL_EFFECT_BITS": "Variable",
+      "TEXT_DECAL_PAINT_BEVEL_EM": "Variable",
+      "TEXT_DECAL_ROW_MAX_FLOATS": "Variable",
+      "TEXT_DECAL_WEAR_DEPTH_EM": "Variable",
+      "TEXT_DECAL_WEAR_INSIDE_EM": "Variable",
+      "TextDecalEffectValues": "TypeAlias",
+      "TextDecalRowLayout": "TypeAlias",
+      "TextDecalRowValues": "TypeAlias",
+      "writeTextDecalRow": "Function"
+    },
+    "src/_engine/features/decals/TextDecals.ts": {
+      "createTextDecalPool": "Function",
+      "CreateTextDecalPoolOpts": "TypeAlias",
+      "registerTextDecalSource": "Function",
+      "TextDecalLook": "TypeAlias"
+    },
+    "src/_engine/features/decals/TextDecalSource.ts": {
+      "TEXT_DECAL_BLENDS": "Variable",
+      "TEXT_DECAL_DEFAULTS": "Variable",
+      "TEXT_DECAL_EFFECTS": "Variable",
+      "TEXT_DECAL_FITS": "Variable",
+      "TextDecalBlend": "TypeAlias",
+      "TextDecalEffect": "TypeAlias",
+      "TextDecalEmissive": "TypeAlias",
+      "TextDecalFit": "TypeAlias",
+      "TextDecalOutline": "TypeAlias",
+      "TextDecalPaint": "TypeAlias",
+      "TextDecalSource": "TypeAlias",
+      "TextDecalStencil": "TypeAlias",
+      "TextDecalWear": "TypeAlias"
+    },
     "src/_engine/features/fog/Fog.ts": {
       "_getFogViewNode": "Function",
       "_getSceneFogs": "Function",
@@ -2541,6 +2794,7 @@
     },
     "src/_engine/features/terrain/TerrainBlocks.ts": {
       "getTerrainBlock": "Function",
+      "getTerrainBlockOfEntity": "Function",
       "spawnTerrainBlock": "Function",
       "SpawnTerrainBlockOpts": "TypeAlias",
       "TerrainBlock": "TypeAlias"
@@ -3220,8 +3474,19 @@
       "ResolvedInputNode": "TypeAlias",
       "resolveRegisteredInput": "Function"
     },
+    "src/_engine/kernel/assets/MaterialLayers.ts": {
+      "applyMaterialLayers": "Function",
+      "getMaterialLayerDependencies": "Function",
+      "hasMaterialLayers": "Function",
+      "loadMaterialLayersAsync": "Function",
+      "MaterialLayer": "TypeAlias",
+      "MaterialLayerContext": "TypeAlias",
+      "MaterialLayerProps": "TypeAlias",
+      "registerMaterialLayer": "Function"
+    },
     "src/_engine/kernel/assets/MaterialTsl.ts": {
       "applyTslGraph": "Function",
+      "getInputTexture": "Function",
       "loadTslMaterialFileAsync": "Function",
       "registerTslMaterial": "Function",
       "TslInputs": "TypeAlias",
@@ -4043,6 +4308,9 @@
       "snapshotToBlobAsync": "Function",
       "takeSnapshotAsync": "Function"
     },
+    "src/_engine/kernel/render/testing/BuildShader.ts": {
+      "buildShader": "Function"
+    },
     "src/_engine/kernel/render/TextureBakeMemory.ts": {
       "BakedTextureMemoryOpts": "TypeAlias",
       "BakeOutputType": "TypeAlias",
@@ -4063,9 +4331,11 @@
       "BakeOutput": "TypeAlias",
       "bakeTexture": "Function",
       "BakeTextureOpts": "TypeAlias",
+      "createBakeMaterial": "Function",
       "exportBakedTexture": "Function",
       "ExportBakedTextureOpts": "TypeAlias",
       "getTextureBakeStats": "Function",
+      "getUvSetAttributeName": "Function",
       "TextureBakeStats": "TypeAlias"
     },
     "src/_engine/kernel/render/ThreeMath.ts": {
@@ -4252,6 +4522,7 @@
       "CameraProps": "TypeAlias, Variable"
     },
     "src/_engine/schemas/FeatureSchemas.ts": {
+      "FeatureSchemaKey": "TypeAlias",
       "FeatureSchemaPart": "TypeAlias",
       "FeatureSchemaShape": "TypeAlias",
       "mergeFeatureSchemaShapes": "Function",
@@ -4281,6 +4552,7 @@
     },
     "src/_engine/schemas/MaterialSchema.ts": {
       "AtlasCellInputSchema": "Variable",
+      "createMaterialAssetSchema": "Function",
       "MaterialAsset": "TypeAlias",
       "MaterialAssetSchema": "Variable",
       "MaterialVariantOverridesSchema": "Variable",
@@ -5858,6 +6130,14 @@
       "bakeDecalGenerator": "Function",
       "BakeDecalGeneratorOpts": "TypeAlias"
     },
+    "src/toolkit/terrain/decals/BlockDecalSurface.ts": {
+      "BlockDecalPatchSpec": "TypeAlias",
+      "DecalBlockTarget": "TypeAlias",
+      "readDecalBlockTarget": "Function",
+      "registerTerrainDecalSurface": "Function",
+      "terrainBlockDecalSurface": "Variable",
+      "writeBlockDecalPatch": "Function"
+    },
     "src/toolkit/terrain/decals/DecalGenerator.ts": {
       "buildDecalPacking": "Function",
       "DECAL_BAKE_OUTPUTS": "Variable",
@@ -5875,17 +6155,6 @@
       "readDecalDefine": "Function",
       "setupDecalMaterial": "Function"
     },
-    "src/toolkit/terrain/decals/DecalPatch.ts": {
-      "createDecalPatchArrays": "Function",
-      "DecalFrame": "TypeAlias",
-      "DecalPatchArrays": "TypeAlias",
-      "DecalPatchCounts": "TypeAlias",
-      "DecalPatchSpec": "TypeAlias",
-      "getDecalFrame": "Function",
-      "getDecalPatchMaxIndices": "Function",
-      "writeDecalPatch": "Function",
-      "writeMeshDecalPatch": "Function"
-    },
     "src/toolkit/terrain/decals/DecalRibbonPatch.ts": {
       "DecalRibbonCounts": "TypeAlias",
       "DecalRibbonSpec": "TypeAlias",
@@ -5897,6 +6166,15 @@
       "DecalTrail": "TypeAlias",
       "spawnRibbonDecal": "Function",
       "SpawnRibbonDecalOpts": "TypeAlias"
+    },
+    "src/toolkit/terrain/decals/DeprecatedDecals.ts": {
+      "createDecalPool": "Function",
+      "CreateDecalPoolOpts": "TypeAlias",
+      "DecalPool": "TypeAlias",
+      "spawnDecal": "Function",
+      "SpawnDecalOpts": "TypeAlias",
+      "spawnMeshDecalAsync": "Function",
+      "SpawnMeshDecalOpts": "TypeAlias"
     },
     "src/toolkit/terrain/decals/generators/DecalCracks.ts": {
       "decalCracks": "Variable"
@@ -5937,31 +6215,6 @@
     },
     "src/toolkit/terrain/decals/generators/DecalWetPatch.ts": {
       "decalWetPatch": "Variable"
-    },
-    "src/toolkit/terrain/decals/MeshDecals.ts": {
-      "spawnMeshDecalAsync": "Function",
-      "SpawnMeshDecalOpts": "TypeAlias"
-    },
-    "src/toolkit/terrain/decals/RuntimeDecals.ts": {
-      "createDecalPool": "Function",
-      "CreateDecalPoolOpts": "TypeAlias",
-      "createLook": "Function",
-      "createPlace": "Function",
-      "DecalBlockTarget": "TypeAlias",
-      "DecalCell": "TypeAlias",
-      "DecalLook": "TypeAlias",
-      "DecalPlace": "TypeAlias",
-      "DecalPool": "TypeAlias",
-      "finishSpawn": "Function",
-      "getLiveState": "Function",
-      "pickCell": "Function",
-      "PoolState": "TypeAlias",
-      "readDecalBlockTarget": "Function",
-      "releasePlace": "Function",
-      "resolveLook": "Function",
-      "spawnDecal": "Function",
-      "SpawnDecalOpts": "TypeAlias",
-      "takePlace": "Function"
     },
     "src/toolkit/terrain/material/RockMaterial.ts": {
       "readRockDefine": "Function",
@@ -6585,6 +6838,9 @@
       "MaterialInputContext",
       "MaterialInputDependency",
       "MaterialInputResolver",
+      "MaterialLayer",
+      "MaterialLayerContext",
+      "MaterialLayerProps",
       "MaterialVariantOverrides",
       "Materials",
       "MergeGeometryOptions",
@@ -6790,6 +7046,7 @@
       "playActionRecording",
       "recordActions",
       "registerMaterialInputResolver",
+      "registerMaterialLayer",
       "registerMergedGeometry",
       "registerMergedGeometryAsync",
       "registerOnAllSceneEnters",
@@ -6977,6 +7234,68 @@
       "updateDebuggerTab",
       "updateProfilerTab",
       "writeDevFiles"
+    ],
+    "aekasha/decals": [
+      "AtlasDecalSource",
+      "BakeMaterialDecalsOpts",
+      "BakedMaterialDecals",
+      "CreateDecalEntityOpts",
+      "CreateDecalEntityProps",
+      "CreateDecalPoolOpts",
+      "CreateTextDecalPoolOpts",
+      "DecalData",
+      "DecalFrame",
+      "DecalPatchArrays",
+      "DecalPatchCounts",
+      "DecalPatchTarget",
+      "DecalPool",
+      "DecalSource",
+      "DecalSourceContext",
+      "DecalSourceKind",
+      "DecalSourceLook",
+      "DecalSourceMap",
+      "DecalSpace",
+      "DecalSpawnLife",
+      "DecalSurfaceProvider",
+      "DecalSurfaceSpec",
+      "DecalVector",
+      "MaterialAtlasDecalSource",
+      "MaterialBakedDecalSource",
+      "MaterialDecal",
+      "MaterialDecalPlacement",
+      "MaterialDecalSource",
+      "MaterialTextDecalSource",
+      "SpawnDecalOpts",
+      "SpawnDecalPatchOpts",
+      "TEXT_DECAL_BLENDS",
+      "TEXT_DECAL_EFFECTS",
+      "TEXT_DECAL_FITS",
+      "TextDecalBlend",
+      "TextDecalEffect",
+      "TextDecalEmissive",
+      "TextDecalFit",
+      "TextDecalOutline",
+      "TextDecalPaint",
+      "TextDecalSource",
+      "TextDecalStencil",
+      "TextDecalWear",
+      "UpdateDecalEntityProps",
+      "bakeMaterialDecalsAsync",
+      "createDecalEntityAsync",
+      "createDecalPatchArrays",
+      "createDecalPool",
+      "createTextDecalPool",
+      "decals",
+      "getDecalFrame",
+      "getDecalPatchMaxIndices",
+      "registerDecalSource",
+      "registerDecalSurfaceProvider",
+      "resolveDecalSource",
+      "spawnDecal",
+      "spawnDecalAsync",
+      "spawnDecalPatch",
+      "unregisterDecalSurfaceProvider",
+      "updateDecalEntity"
     ],
     "aekasha/fog": [
       "FogBackground",
@@ -7283,6 +7602,7 @@
       "AssetsConfig",
       "AssetsConfigSchema",
       "AtlasCellInputSchema",
+      "AtlasDecalSourceSchema",
       "AtlasMipChain",
       "CameraAsset",
       "CameraAssetSchema",
@@ -7293,6 +7613,8 @@
       "DECAL_SET_DEFAULTS",
       "DEFAULT_ATLAS_PADDING",
       "DebugData",
+      "DecalEntityDef",
+      "DecalEntitySchema",
       "DecalSetAsset",
       "DecalSetAssetSchema",
       "DecalSetDef",
@@ -7301,6 +7623,7 @@
       "FONT_CHARSET_PRESETS",
       "FONT_DEFAULTS",
       "FONT_TYPES",
+      "FeatureSchemaKey",
       "FeatureSchemaPart",
       "FeatureSchemaShape",
       "FogAsset",
@@ -7328,6 +7651,8 @@
       "MERGE_MATERIAL_SLOTS",
       "MaterialAsset",
       "MaterialAssetSchema",
+      "MaterialDecalDef",
+      "MaterialDecalSchema",
       "MergeMaterialAsset",
       "MergeMaterialAssetSchema",
       "MergeMaterialEntry",
@@ -7426,8 +7751,10 @@
       "UnionToIntersection",
       "applyFogSaveEntry",
       "applySkyBoxSaveEntry",
+      "createMaterialAssetSchema",
       "createMeshAssetSchema",
       "createSceneAssetSchema",
+      "decalsSchemaPart",
       "fogSchemaPart",
       "getAtlasSlotTextureId",
       "getFullMipLevelCount",
@@ -7573,6 +7900,7 @@
       "TerrainGeneratorResult",
       "getDecalSet",
       "getTerrainBlock",
+      "getTerrainBlockOfEntity",
       "getTerrainGenerator",
       "registerTerrainGenerator",
       "spawnDecalSet",
@@ -7916,6 +8244,7 @@
       "mudSmooth",
       "packSurfaceOutputs",
       "readTextureTexelsAsync",
+      "registerTerrainDecalSurface",
       "registerTerrainGenerators",
       "registerTerrainScatter",
       "rockyGround",

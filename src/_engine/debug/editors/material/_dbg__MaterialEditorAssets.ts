@@ -4,13 +4,14 @@
 import * as THREE from 'three/webgpu';
 import { getCurrentSceneId, getGeneratedAppData } from '../../../kernel/scene/Scene';
 import { getSceneListItem } from '../../_dbg__SaveEntries';
-import type { MaterialVariantOverrides, MatProps } from '../../../kernel/assets/Material';
+import type { MatProps } from '../../../kernel/assets/Material';
 import { getTexture } from '../../../kernel/assets/Texture';
 import { retagAssetOwner } from '../../../kernel/assets/AssetOwners';
 import {
   ensureMaterialDependencies,
   getMaterialTextureIds as getTextureIdsOf,
 } from '../../../kernel/assets/MaterialDependencies';
+import { loadMaterialLayersAsync } from '../../../kernel/assets/MaterialLayers';
 import { getAppData } from '../../../kernel/scene/AppData';
 import type { MaterialAsset } from '../../../schemas/MaterialSchema';
 import type { MaterialSelectorEntry } from './_dbg__MaterialEditorSelector';
@@ -25,6 +26,7 @@ import {
   toNodeInputGroups,
   type MaterialTslInputs,
 } from './_dbg__MaterialEditorParams';
+import { getMaterialEditorLayerKeys } from './_dbg__MaterialEditorLayerTabs';
 
 type GeneratedData = {
   materials?: Record<string, MaterialAsset>;
@@ -85,18 +87,24 @@ const getMaterialProps = (asset: MaterialAsset): MatProps => {
 
 /** The copy's creation props: the asset's, with the editor's TSL input overrides merged over its
  * `nodes` and `inputs` (before creation: an input's uniform kind comes from its value, and a graph
- * may read a value at build time). The param overrides are set on the created copy instead
- * (`applyParamOverrides`), where only the params the copy has are taken. */
-export const getCopyProps = (asset: MaterialAsset, tslOverrides: MaterialTslInputs) => {
+ * may read a value at build time), and its layer overrides (`decals`) in place of the asset's, each
+ * whole (only a registered layer tab's key: an override nothing edits any more stays out). The
+ * param overrides are set on the created copy instead (`applyParamOverrides`), where only the
+ * params the copy has are taken. */
+export const getCopyProps = (
+  asset: MaterialAsset,
+  overrides: MaterialTslInputs & { layers?: Record<string, unknown> }
+) => {
   const props = getMaterialProps(asset) as MatProps & MaterialTslInputs;
-  const merged = mergeNodeOverrides(
-    getAssetNodeInputs(asset),
-    toNodeInputGroups(tslOverrides) ?? {}
-  );
+  const merged = mergeNodeOverrides(getAssetNodeInputs(asset), toNodeInputGroups(overrides) ?? {});
   if (merged) {
     const { nodes, inputs } = fromNodeInputGroups(merged);
     if (props.nodes) props.nodes = nodes;
     if (props.inputs) props.inputs = inputs;
+  }
+  const layerKeys = getMaterialEditorLayerKeys();
+  for (const [key, value] of Object.entries(overrides.layers ?? {})) {
+    if (layerKeys.has(key)) (props as Record<string, unknown>)[key] = value;
   }
   return props as MatProps;
 };
@@ -119,17 +127,20 @@ export const getUnavailableReason = (asset: MaterialAsset) => {
 /** The textures the editor loaded during this visit, which the exit retags to the current scene. */
 const loadedTextureIds = new Set<string>();
 
-/** Loads the material's textures that aren't loaded yet (`ensureMaterialDependencies`, its
- * textures only: the editor loads the TSL file itself, to show its error), and runs the features'
- * preparers beside them (`_dbg__MaterialEditorPreparers.ts`: a texture set array's build). A
- * texture that fails is logged and left out (the material samples one white texel). */
-export const loadMissingTextures = async (asset: MaterialAsset) => {
-  for (const id of getMaterialTextureIds(asset)) if (!getTexture(id)) loadedTextureIds.add(id);
-  const { params, nodes, inputs } = asset as MaterialAsset & MaterialVariantOverrides;
-  await Promise.all([
-    ensureMaterialDependencies({ params, nodes, inputs }),
-    runMaterialEditorPreparersAsync(asset),
-  ]);
+/** Loads what the copy's props need that isn't loaded yet: the features' preparers first
+ * (`_dbg__MaterialEditorPreparers.ts`: a texture set array's build; the decals' fonts, which see
+ * what the layers' load will load) with the props as the asset (its layer overrides in it), then
+ * its layers' code (their dependencies are that code's: the decals' atlas slots), then its
+ * textures through `ensureMaterialDependencies` (without its TSL file: the editor loads it itself,
+ * to show its error). A texture that fails is logged and left out (the material samples one white
+ * texel). */
+export const loadMissingTextures = async (props: MatProps) => {
+  // Started first: each preparer's synchronous part runs now (it never rejects)
+  const prepared = runMaterialEditorPreparersAsync(props as unknown as MaterialAsset);
+  await loadMaterialLayersAsync(props);
+  for (const id of getTextureIdsOf(props)) if (!getTexture(id)) loadedTextureIds.add(id);
+  const { tslFile: _tslFile, ...dependencies } = props as MatProps & { tslFile?: string };
+  await Promise.all([ensureMaterialDependencies(dependencies), prepared]);
 };
 
 /** Hands the textures the editor loaded during this visit to the current scene (the view's exit). A

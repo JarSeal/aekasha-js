@@ -21,7 +21,12 @@ export type {
   TextureSlot,
 } from './AssetsConfigSchema';
 export { CameraAssetSchema, CameraProps } from './CameraSchema';
-export type { FeatureSchemaPart, FeatureSchemaShape, UnionToIntersection } from './FeatureSchemas';
+export type {
+  FeatureSchemaKey,
+  FeatureSchemaPart,
+  FeatureSchemaShape,
+  UnionToIntersection,
+} from './FeatureSchemas';
 export type { CameraAsset } from './CameraSchema';
 export { GeoAssetSchema } from './GeometrySchema';
 export type { GeoAsset } from './GeometrySchema';
@@ -34,6 +39,7 @@ export { lodSchemaPart } from '../features/lod/LodSchema';
 export type { LightAsset } from './LightSchema';
 export {
   AtlasCellInputSchema,
+  createMaterialAssetSchema,
   MaterialAssetSchema,
   TextureArrayInputSchema,
   TextureInputRefSchema,
@@ -118,6 +124,13 @@ export type {
 } from '../features/text/FontSchema';
 export { TextEntitySchema, textSchemaPart } from '../features/text/TextSchema';
 export type { TextEntityDef } from '../features/text/TextSchema';
+export {
+  AtlasDecalSourceSchema,
+  DecalEntitySchema,
+  decalsSchemaPart,
+  MaterialDecalSchema,
+} from '../features/decals/DecalSchema';
+export type { DecalEntityDef, MaterialDecalDef } from '../features/decals/DecalSchema';
 export type {
   TerrainBlockAsset,
   TerrainBlockColliderType,

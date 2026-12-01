@@ -25,6 +25,7 @@ vi.mock(import('../../../kernel/scene/Scene'), async (importOriginal) => ({
           materials: [
             { id: 'glow', type: 'STANDARDNODEMATERIAL', inputs: { strength: 2 } },
             { id: 'grid', type: 'STANDARDNODEMATERIAL', nodes: { colorNode: {} } },
+            { id: 'crate', type: 'STANDARD', decals: [] },
           ],
         },
         sceneB: { materials: [] },
@@ -33,6 +34,7 @@ vi.mock(import('../../../kernel/scene/Scene'), async (importOriginal) => ({
         glow: { id: 'glow', __sourcePath: 'src/app/materials/glow.material.json' },
         grid: { id: 'grid', __sourcePath: 'src/app/materials/grid.material.json' },
         rock: { id: 'rock', __sourcePath: 'src/app/materials/rock.material.json' },
+        crate: { id: 'crate', __sourcePath: 'src/app/materials/crate.material.json' },
       },
     }) as never,
 }));
@@ -44,6 +46,8 @@ import {
   pruneMaterialEntry,
   registerMaterialSaveSource,
 } from './_dbg__MaterialSave';
+import { registerMaterialEditorLayerTab } from './_dbg__MaterialEditorLayerTabs';
+import { readMaterialOverrides, setMaterialOverride } from './_dbg__MaterialEditorStore';
 
 const RECORD = 'AEK_debugMatEditorMat_';
 
@@ -220,6 +224,95 @@ describe('the material editor’s save source (p355 Phase 6)', () => {
       [`${RECORD}glow`]: { settings: { autoRotate: false }, camera: { fov: 40 } },
       [`${RECORD}grid`]: { overrides: { nodes: { colorNode: { tint: 1 } } } },
       [`${RECORD}rock`]: { overrides: { params: { roughness: 1 } } },
+    });
+  });
+});
+
+// p398 D1: a material layer's value (the decals) in the record and the save
+describe('a layer’s overrides (the decals)', () => {
+  const stain = {
+    source: { kind: 'ATLAS', atlas: 'walls', cell: 'stain' },
+    uv: { center: [0.5, 0.5], size: [0.4, 0.4] },
+  };
+  const crack = { ...stain, source: { ...stain.source, cell: 'crack' } };
+  const CRATE_FILE = { id: 'crate', type: 'STANDARD', decals: [stain] };
+
+  let removeTab: (() => void) | null = null;
+  const registerDecalsTab = () => {
+    removeTab = registerMaterialEditorLayerTab({
+      id: 'decals',
+      createTab: () => ({ id: 'decals', title: 'Decals', icon: 'material', content: () => [] }),
+      layer: { key: 'decals', updateCopy: () => true },
+    });
+  };
+  afterEach(() => {
+    removeTab?.();
+    removeTab = null;
+  });
+
+  it('are the record’s own keys, kept by the groups’ writes and theirs by a layer’s', () => {
+    setMaterialOverride('crate', 'params', 'roughness', 0.4);
+    setMaterialOverride('crate', 'layers', 'decals', [crack]);
+    setMaterialOverride('crate', 'nodes', 'colorNode.scale', 2);
+    expect(store.data[`${RECORD}crate`]).toEqual({
+      overrides: {
+        params: { roughness: 0.4 },
+        nodes: { colorNode: { scale: 2 } },
+        decals: [crack],
+      },
+    });
+    expect(readMaterialOverrides('crate').layers).toEqual({ decals: [crack] });
+    // A group's key is never a layer's
+    setMaterialOverride('crate', 'layers', 'params', [crack]);
+    expect(readMaterialOverrides('crate').params).toEqual({ roughness: 0.4 });
+    setMaterialOverride('crate', 'layers', 'decals', undefined);
+    setMaterialOverride('crate', 'params', 'roughness', undefined);
+    setMaterialOverride('crate', 'nodes', 'colorNode.scale', undefined);
+    expect(store.data).toEqual({});
+  });
+
+  it('are saved whole, as the entry’s key, only for a registered layer tab', () => {
+    store.data = { [`${RECORD}crate`]: { overrides: { decals: [crack, stain] } } };
+    // No tab edits the decals: nothing to save, the record kept
+    expect(getSource().collect()).toEqual([]);
+    registerDecalsTab();
+    const [change] = getSource().collect();
+    expect(change).toMatchObject({ path: 'src/app/materials/crate.material.json' });
+    expect(change.summary).toEqual(['decals']);
+    expect(change.build({ json: structuredClone(CRATE_FILE) })).toEqual({
+      saveData: { sceneId: 'sceneA', entry: { decals: [crack, stain] } },
+    });
+    // An empty list removes the file's decals
+    store.data = { [`${RECORD}crate`]: { overrides: { decals: [] } } };
+    expect(
+      getSource()
+        .collect()[0]
+        .build({ json: structuredClone(CRATE_FILE) })
+    ).toEqual({
+      saveData: { sceneId: 'sceneA', entry: { decals: [] } },
+    });
+  });
+
+  it('a list equal to the file’s is left out of the entry', () => {
+    registerDecalsTab();
+    store.data = { [`${RECORD}crate`]: { overrides: { decals: [stain] } } };
+    const json = { ...CRATE_FILE, __saveData: { sceneA: [{ decals: [crack] }] } };
+    expect(getSource().collect()[0].build({ json })).toEqual({
+      saveData: { sceneId: 'sceneA', entry: {} },
+    });
+  });
+
+  it('a save drops the saved list, the other overrides stay', () => {
+    registerDecalsTab();
+    store.data = {
+      [`${RECORD}crate`]: { overrides: { decals: [crack] }, camera: { fov: 40 } },
+      [`${RECORD}rock`]: { overrides: { decals: [crack] } },
+    };
+    const source = getSource();
+    source.onSaved(source.collect().filter((change) => !change.unsaveable));
+    expect(store.data).toEqual({
+      [`${RECORD}crate`]: { camera: { fov: 40 } },
+      [`${RECORD}rock`]: { overrides: { decals: [crack] } },
     });
   });
 });

@@ -1,7 +1,6 @@
 Status: draft | not-implemented
 Category: Text, Hub
 Epic: p390_text-rendering-and-text-decals.md
-Blocked by: p398_decal-editing-and-bake.md
 Related: `hub/CLAUDE.md` (pages, examples, scenes, `aek:covers`), `devTools/verify/CLAUDE.md` (the scene runner's configurations and baselines), `src/_engine/ui/CLAUDE.md`'s Game UI (the HTML world anchors and the `exampleGameHud` wiring)
 
 # The Text Showcase and the Hub — Plan

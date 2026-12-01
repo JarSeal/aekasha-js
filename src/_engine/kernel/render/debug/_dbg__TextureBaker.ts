@@ -38,9 +38,9 @@ export const convertHalfFloatsToBytes = (halves: ArrayLike<number>) => {
   return { bytes, clamped };
 };
 
-/** A half float target's level 0 as RGBA8, top row first on both backends (WebGPU pads its rows,
- * WebGL reads them bottom-up), as `readRenderTargetRGBA8Async` reads an RGBA8 one. */
-const readHalfFloatTargetAsync = async (target: THREE.RenderTarget, textureIndex: number) => {
+/** A half float target's level 0, top row first on both backends (WebGPU pads its rows, WebGL
+ * reads them bottom-up), as `readRenderTargetRGBA8Async` reads an RGBA8 one. */
+const readHalfFloatRowsAsync = async (target: THREE.RenderTarget, textureIndex: number) => {
   const renderer = getRenderer(true)!;
   const { width, height } = target;
   const isBottomUp = Boolean((renderer.backend as { isWebGLBackend?: boolean }).isWebGLBackend);
@@ -59,11 +59,17 @@ const readHalfFloatTargetAsync = async (target: THREE.RenderTarget, textureIndex
     const start = (isBottomUp ? height - 1 - row : row) * stride;
     rows.set(data.subarray(start, start + rowLength), row * rowLength);
   }
-  return convertHalfFloatsToBytes(rows);
+  return rows;
 };
 
-/** The output's level 0 as RGBA8 bytes, top row first (the bake's v = 0). */
-const readOutputAsync = async (id: string, output: string) => {
+/** A baked output's level 0 as it's stored: RGBA8 bytes, or a `HALF_FLOAT` output's floats. */
+export type BakedTexturePixels = { width: number; height: number } & (
+  | { type: 'UNSIGNED_BYTE'; bytes: Uint8Array | Uint8ClampedArray }
+  | { type: 'HALF_FLOAT'; floats: Float32Array }
+);
+
+/** A bake's output: its texture, render target and the texture's index there (or a throw) */
+const findBakedOutput = (id: string, output: string) => {
   const textureId = `${id}.${output}`;
   const texture = getTexture(textureId);
   const target = texture?.renderTarget;
@@ -78,9 +84,39 @@ const readOutputAsync = async (id: string, output: string) => {
       `exportBakedTexture: "${textureId}" is an array bake (${target.depth} layers), which can't be exported: bake the layer on its own.`
     );
   }
+  return { textureId, texture, target, textureIndex };
+};
+
+/**
+ * A baked output's level 0 read back, top row first (the bake's v = 0): its bytes, or a
+ * `HALF_FLOAT` output's floats unclamped (a tool scales them into a range of its own: the decal
+ * bake's emissive). Throws for an id that isn't a bake's output, or an array bake's.
+ * @internal
+ */
+export const readBakedTexturePixelsAsync = async (
+  id: string,
+  output: string
+): Promise<BakedTexturePixels> => {
+  const { texture, target, textureIndex } = findBakedOutput(id, output);
   const { width, height } = target;
   if (texture.type === THREE.HalfFloatType) {
-    const { bytes, clamped } = await readHalfFloatTargetAsync(target, textureIndex);
+    const halves = await readHalfFloatRowsAsync(target, textureIndex);
+    const floats = new Float32Array(halves.length);
+    for (let i = 0; i < halves.length; i++) floats[i] = THREE.DataUtils.fromHalfFloat(halves[i]);
+    return { type: 'HALF_FLOAT', width, height, floats };
+  }
+  const bytes = await readRenderTargetRGBA8Async(target, textureIndex);
+  return { type: 'UNSIGNED_BYTE', width, height, bytes };
+};
+
+/** The output's level 0 as RGBA8 bytes, top row first (the bake's v = 0). */
+const readOutputAsync = async (id: string, output: string) => {
+  const { textureId, texture, target, textureIndex } = findBakedOutput(id, output);
+  const { width, height } = target;
+  if (texture.type === THREE.HalfFloatType) {
+    const { bytes, clamped } = convertHalfFloatsToBytes(
+      await readHalfFloatRowsAsync(target, textureIndex)
+    );
     if (clamped) {
       lwarn(
         `exportBakedTexture: "${textureId}" is HALF_FLOAT and the PNG is 8-bit: ${clamped} values outside 0..1 were clamped.`

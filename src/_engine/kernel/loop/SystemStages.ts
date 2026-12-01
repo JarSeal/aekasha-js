@@ -42,7 +42,7 @@ export enum ECSSystemStage {
 }
 
 // MERGE_BATCH_SYNC: p375 (a batched member's level swap: p375 Phase 2); TEXT_SYNC: p392;
-// DEBUG_DRAW: p394 D4
+// DEBUG_DRAW: p394 D4; DECAL_SYNC: p396 Phase 3
 /**
  * `addSystem` order values for `ECSSystemStage.APP_RENDER_SYNC` (higher runs earlier, equal
  * values run in registration order).
@@ -60,6 +60,9 @@ export enum ECSSystemStage {
  *   registration sequence (the follow camera rig registers before physics() does), and
  *   still before frustum culling, which reads the main camera's matrices — running a rig after
  *   culling would cull against a one-frame-stale camera and pop objects at the frustum edges.
+ * - DECAL_SYNC: decalSyncSystem (features/decals/DecalEntities.ts), which rebuilds the patches of
+ *   the placed decals whose target moved or placement changed: after the pose producers and the
+ *   camera rigs (a target's final pose), before culling (a rewritten slot's bounds).
  * - TEXT_SYNC: textSyncSystem (features/text/TextSystem.ts), which lays out the changed texts
  *   and writes the attached ones' rows from their targets' final poses: after the camera rigs
  *   (a text attached to a rig's camera), before the render.
@@ -77,6 +80,7 @@ export const APP_RENDER_SYNC_ORDER = {
   POSE_PRODUCERS: 0,
   MERGE_BATCH_SYNC: -0.25,
   POSE_CONSUMERS: -0.5,
+  DECAL_SYNC: -0.55,
   TEXT_SYNC: -0.6,
   SHADOW_FIT: -0.75,
   FRUSTUM_CULLING: -1,

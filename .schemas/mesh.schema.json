@@ -19,40 +19,40 @@
           "$ref": "#/definitions/__schema71"
         },
         "matOverrides": {
-          "$ref": "#/definitions/__schema142"
+          "$ref": "#/definitions/__schema218"
         },
         "castShadow": {
-          "$ref": "#/definitions/__schema147"
+          "$ref": "#/definitions/__schema223"
         },
         "receiveShadow": {
-          "$ref": "#/definitions/__schema149"
+          "$ref": "#/definitions/__schema225"
         },
         "preWarm": {
-          "$ref": "#/definitions/__schema151"
+          "$ref": "#/definitions/__schema227"
         },
         "position": {
-          "$ref": "#/definitions/__schema153"
+          "$ref": "#/definitions/__schema229"
         },
         "rotation": {
-          "$ref": "#/definitions/__schema155"
+          "$ref": "#/definitions/__schema231"
         },
         "quaternion": {
-          "$ref": "#/definitions/__schema156"
+          "$ref": "#/definitions/__schema232"
         },
         "appId": {
-          "$ref": "#/definitions/__schema158"
+          "$ref": "#/definitions/__schema234"
         },
         "frustumCullingEnabled": {
-          "$ref": "#/definitions/__schema160"
+          "$ref": "#/definitions/__schema236"
         },
         "renderOrder": {
-          "$ref": "#/definitions/__schema162"
+          "$ref": "#/definitions/__schema238"
         },
         "lod": {
-          "$ref": "#/definitions/__schema164"
+          "$ref": "#/definitions/__schema240"
         },
         "merge": {
-          "$ref": "#/definitions/__schema185"
+          "$ref": "#/definitions/__schema261"
         }
       },
       "required": [
@@ -66,28 +66,28 @@
       "type": "object",
       "properties": {
         "appId": {
-          "$ref": "#/definitions/__schema194"
+          "$ref": "#/definitions/__schema270"
         },
         "disabled": {
-          "$ref": "#/definitions/__schema196"
+          "$ref": "#/definitions/__schema272"
         },
         "persistent": {
-          "$ref": "#/definitions/__schema198"
+          "$ref": "#/definitions/__schema274"
         },
         "doNotAddToScene": {
-          "$ref": "#/definitions/__schema200"
+          "$ref": "#/definitions/__schema276"
         },
         "userData": {
-          "$ref": "#/definitions/__schema202"
+          "$ref": "#/definitions/__schema278"
         },
         "debugData": {
-          "$ref": "#/definitions/__schema203"
+          "$ref": "#/definitions/__schema279"
         },
         "spatialIndex": {
-          "$ref": "#/definitions/__schema204"
+          "$ref": "#/definitions/__schema280"
         },
         "ecsFrustumCullingEnabled": {
-          "$ref": "#/definitions/__schema206"
+          "$ref": "#/definitions/__schema282"
         }
       },
       "additionalProperties": false,
@@ -104,7 +104,7 @@
       "description": "Per scene id, its save entries, newest first: the gatherer applies only the first, over the asset. Written by the debugger and the dev files.",
       "allOf": [
         {
-          "$ref": "#/definitions/__schema208"
+          "$ref": "#/definitions/__schema284"
         }
       ]
     }
@@ -842,7 +842,7 @@
           "$ref": "#/definitions/__schema72"
         },
         {
-          "$ref": "#/definitions/__schema141"
+          "$ref": "#/definitions/__schema217"
         }
       ],
       "description": "The material: its props, or a material's id."
@@ -853,7 +853,7 @@
           "$ref": "#/definitions/__schema73"
         },
         {
-          "$ref": "#/definitions/__schema139"
+          "$ref": "#/definitions/__schema215"
         }
       ],
       "description": "A material: its type and three parameters, and a node material's TSL file and inputs."
@@ -886,19 +886,25 @@
           "$ref": "#/definitions/__schema89"
         },
         "tslFile": {
-          "$ref": "#/definitions/__schema134"
+          "$ref": "#/definitions/__schema210"
         },
         "staticDefines": {
-          "$ref": "#/definitions/__schema135"
+          "$ref": "#/definitions/__schema211"
         },
         "nodes": {
-          "$ref": "#/definitions/__schema136"
+          "$ref": "#/definitions/__schema212"
         },
         "inputs": {
-          "$ref": "#/definitions/__schema137"
+          "$ref": "#/definitions/__schema213"
         },
         "type": {
-          "$ref": "#/definitions/__schema138"
+          "$ref": "#/definitions/__schema214"
+        },
+        "decals": {
+          "$ref": "#/definitions/__schema134"
+        },
+        "decalsSource": {
+          "$ref": "#/definitions/__schema208"
         }
       },
       "required": [
@@ -1059,6 +1065,12 @@
             },
             "isPersistent": {
               "type": "boolean"
+            },
+            "decals": {
+              "$ref": "#/definitions/__schema134"
+            },
+            "decalsSource": {
+              "$ref": "#/definitions/__schema208"
             }
           },
           "additionalProperties": false
@@ -1441,31 +1453,812 @@
       ]
     },
     "__schema134": {
+      "description": "Decals placed in the UV space of every mesh drawn with the material, a later one over an earlier one, at most 8; a mesh or node material type takes them.",
+      "allOf": [
+        {
+          "$ref": "#/definitions/__schema135"
+        }
+      ]
+    },
+    "__schema135": {
+      "maxItems": 8,
+      "type": "array",
+      "items": {
+        "$ref": "#/definitions/__schema136"
+      }
+    },
+    "__schema136": {
+      "type": "object",
+      "properties": {
+        "source": {
+          "$ref": "#/definitions/__schema137"
+        },
+        "uv": {
+          "$ref": "#/definitions/__schema188"
+        },
+        "opacity": {
+          "$ref": "#/definitions/__schema199"
+        },
+        "color": {
+          "$ref": "#/definitions/__schema201"
+        },
+        "normalStrength": {
+          "$ref": "#/definitions/__schema202"
+        },
+        "roughness": {
+          "$ref": "#/definitions/__schema204"
+        },
+        "emissive": {
+          "$ref": "#/definitions/__schema206"
+        }
+      },
+      "required": [
+        "source",
+        "uv"
+      ],
+      "additionalProperties": false,
+      "description": "A decal placed in the material's meshes' UV space: a cell of a DECAL atlas, a font's text, or baked decals."
+    },
+    "__schema137": {
+      "oneOf": [
+        {
+          "type": "object",
+          "properties": {
+            "kind": {
+              "$ref": "#/definitions/__schema138"
+            },
+            "atlas": {
+              "$ref": "#/definitions/__schema139"
+            },
+            "cell": {
+              "$ref": "#/definitions/__schema140"
+            }
+          },
+          "required": [
+            "kind",
+            "atlas",
+            "cell"
+          ],
+          "additionalProperties": false,
+          "description": "A cell of a DECAL atlas."
+        },
+        {
+          "type": "object",
+          "properties": {
+            "kind": {
+              "$ref": "#/definitions/__schema141"
+            },
+            "text": {
+              "$ref": "#/definitions/__schema142"
+            },
+            "font": {
+              "$ref": "#/definitions/__schema143"
+            },
+            "align": {
+              "$ref": "#/definitions/__schema144"
+            },
+            "fit": {
+              "$ref": "#/definitions/__schema146"
+            },
+            "fontSize": {
+              "$ref": "#/definitions/__schema148"
+            },
+            "lineHeight": {
+              "$ref": "#/definitions/__schema150"
+            },
+            "letterSpacing": {
+              "$ref": "#/definitions/__schema152"
+            },
+            "color": {
+              "$ref": "#/definitions/__schema154"
+            },
+            "outline": {
+              "$ref": "#/definitions/__schema158"
+            },
+            "wear": {
+              "$ref": "#/definitions/__schema161"
+            },
+            "paint": {
+              "$ref": "#/definitions/__schema167"
+            },
+            "stencil": {
+              "$ref": "#/definitions/__schema172"
+            },
+            "emissive": {
+              "$ref": "#/definitions/__schema177"
+            }
+          },
+          "required": [
+            "kind",
+            "text",
+            "font"
+          ],
+          "additionalProperties": false,
+          "description": "A font's text laid out in the decal's UV rect (the gather adds its font to the scenes using the material)."
+        },
+        {
+          "type": "object",
+          "properties": {
+            "kind": {
+              "$ref": "#/definitions/__schema180"
+            },
+            "albedo": {
+              "$ref": "#/definitions/__schema181"
+            },
+            "normalRough": {
+              "$ref": "#/definitions/__schema182"
+            },
+            "emissive": {
+              "$ref": "#/definitions/__schema184"
+            },
+            "emissiveScale": {
+              "$ref": "#/definitions/__schema186"
+            }
+          },
+          "required": [
+            "kind",
+            "albedo"
+          ],
+          "additionalProperties": false,
+          "description": "A material's decals baked into textures in its mesh's UV space, placed over the whole UV square."
+        }
+      ]
+    },
+    "__schema138": {
+      "type": "string",
+      "const": "ATLAS",
+      "description": "ATLAS: a cell of a DECAL atlas."
+    },
+    "__schema139": {
+      "type": "string",
+      "minLength": 1,
+      "description": "The atlas (a *.textureAtlas.json id in the DECAL packing)."
+    },
+    "__schema140": {
+      "type": "string",
+      "minLength": 1,
+      "description": "The atlas cell's id: what the decal shows."
+    },
+    "__schema141": {
+      "type": "string",
+      "const": "TEXT",
+      "description": "TEXT: a font's text."
+    },
+    "__schema142": {
+      "type": "string",
+      "description": "The text (a line feed breaks a line)."
+    },
+    "__schema143": {
+      "type": "string",
+      "minLength": 1,
+      "description": "The font's id (a *.font.json); the gather adds it to the scene's fonts."
+    },
+    "__schema144": {
+      "description": "Each line's place across the box. Default CENTER.",
+      "allOf": [
+        {
+          "$ref": "#/definitions/__schema145"
+        }
+      ]
+    },
+    "__schema145": {
+      "type": "string",
+      "enum": [
+        "LEFT",
+        "CENTER",
+        "RIGHT"
+      ]
+    },
+    "__schema146": {
+      "description": "How the text fits the decal's box: CONTAIN both ways, WIDTH across, NONE at its fontSize. Default CONTAIN.",
+      "allOf": [
+        {
+          "$ref": "#/definitions/__schema147"
+        }
+      ]
+    },
+    "__schema147": {
+      "type": "string",
+      "enum": [
+        "CONTAIN",
+        "WIDTH",
+        "NONE"
+      ]
+    },
+    "__schema148": {
+      "description": "UV units per em: the size with fit NONE. Default 0.1.",
+      "allOf": [
+        {
+          "$ref": "#/definitions/__schema149"
+        }
+      ]
+    },
+    "__schema149": {
+      "type": "number",
+      "exclusiveMinimum": 0
+    },
+    "__schema150": {
+      "description": "Baseline to baseline, em. Default the font's.",
+      "allOf": [
+        {
+          "$ref": "#/definitions/__schema151"
+        }
+      ]
+    },
+    "__schema151": {
+      "type": "number",
+      "exclusiveMinimum": 0
+    },
+    "__schema152": {
+      "description": "Between a line's glyphs, em. Default 0.",
+      "allOf": [
+        {
+          "$ref": "#/definitions/__schema153"
+        }
+      ]
+    },
+    "__schema153": {
+      "type": "number"
+    },
+    "__schema154": {
+      "allOf": [
+        {
+          "$ref": "#/definitions/__schema155"
+        }
+      ]
+    },
+    "__schema155": {
+      "anyOf": [
+        {
+          "$ref": "#/definitions/__schema156"
+        },
+        {
+          "$ref": "#/definitions/__schema157"
+        }
+      ],
+      "description": "A CSS colour string (\"#ff8800\", \"orange\") or { r, g, b } in 0-255, both sRGB."
+    },
+    "__schema156": {
+      "type": "string"
+    },
+    "__schema157": {
+      "type": "object",
+      "properties": {
+        "r": {
+          "type": "number",
+          "description": "Red, 0-255."
+        },
+        "g": {
+          "type": "number",
+          "description": "Green, 0-255."
+        },
+        "b": {
+          "type": "number",
+          "description": "Blue, 0-255."
+        }
+      },
+      "required": [
+        "r",
+        "g",
+        "b"
+      ],
+      "additionalProperties": false
+    },
+    "__schema158": {
+      "description": "An outline around the glyphs; null or left out: none.",
+      "allOf": [
+        {
+          "$ref": "#/definitions/__schema159"
+        }
+      ]
+    },
+    "__schema159": {
+      "anyOf": [
+        {
+          "type": "object",
+          "properties": {
+            "width": {
+              "description": "Its width outwards, em (at most the font's reach). Default 0.05.",
+              "allOf": [
+                {
+                  "$ref": "#/definitions/__schema160"
+                }
+              ]
+            },
+            "color": {
+              "allOf": [
+                {
+                  "$ref": "#/definitions/__schema155"
+                }
+              ]
+            }
+          },
+          "additionalProperties": false
+        },
+        {
+          "type": "null"
+        }
+      ]
+    },
+    "__schema160": {
+      "type": "number",
+      "minimum": 0
+    },
+    "__schema161": {
+      "description": "Worn paint: a seeded noise eats the glyphs from their edges in; null or left out: none.",
+      "allOf": [
+        {
+          "$ref": "#/definitions/__schema162"
+        }
+      ]
+    },
+    "__schema162": {
+      "anyOf": [
+        {
+          "type": "object",
+          "properties": {
+            "amount": {
+              "description": "How much is worn away, 0..1. Default 0.4.",
+              "allOf": [
+                {
+                  "$ref": "#/definitions/__schema163"
+                }
+              ]
+            },
+            "scale": {
+              "description": "The noise's cells per em. Default 6.",
+              "allOf": [
+                {
+                  "$ref": "#/definitions/__schema164"
+                }
+              ]
+            },
+            "edge": {
+              "description": "How much the wear keeps to the edges, 0..1 (0 even, 1 only from the edges). Default 0.6.",
+              "allOf": [
+                {
+                  "$ref": "#/definitions/__schema165"
+                }
+              ]
+            },
+            "seed": {
+              "description": "The noise's seed, an integer. Default 0.",
+              "allOf": [
+                {
+                  "$ref": "#/definitions/__schema166"
+                }
+              ]
+            }
+          },
+          "additionalProperties": false
+        },
+        {
+          "type": "null"
+        }
+      ]
+    },
+    "__schema163": {
+      "type": "number",
+      "minimum": 0,
+      "maximum": 1
+    },
+    "__schema164": {
+      "type": "number",
+      "exclusiveMinimum": 0
+    },
+    "__schema165": {
+      "type": "number",
+      "minimum": 0,
+      "maximum": 1
+    },
+    "__schema166": {
+      "type": "integer",
+      "minimum": -9007199254740991,
+      "maximum": 9007199254740991
+    },
+    "__schema167": {
+      "description": "The paint's thickness, roughness and metalness. Default flat, 0.6 and 0.",
+      "allOf": [
+        {
+          "$ref": "#/definitions/__schema168"
+        }
+      ]
+    },
+    "__schema168": {
+      "anyOf": [
+        {
+          "type": "object",
+          "properties": {
+            "thickness": {
+              "description": "The paint's raised edge, its bevel's slope (0 flat, 1 at 45°). Default none.",
+              "allOf": [
+                {
+                  "$ref": "#/definitions/__schema169"
+                }
+              ]
+            },
+            "roughness": {
+              "description": "Its roughness, 0..1. Default 0.6.",
+              "allOf": [
+                {
+                  "$ref": "#/definitions/__schema170"
+                }
+              ]
+            },
+            "metalness": {
+              "description": "Its metalness, 0..1. Default 0.",
+              "allOf": [
+                {
+                  "$ref": "#/definitions/__schema171"
+                }
+              ]
+            }
+          },
+          "additionalProperties": false
+        },
+        {
+          "type": "null"
+        }
+      ]
+    },
+    "__schema169": {
+      "type": "number",
+      "minimum": 0
+    },
+    "__schema170": {
+      "type": "number",
+      "minimum": 0,
+      "maximum": 1
+    },
+    "__schema171": {
+      "type": "number",
+      "minimum": 0,
+      "maximum": 1
+    },
+    "__schema172": {
+      "description": "Stencil gaps across the text at intervals along its width; null or left out: none.",
+      "allOf": [
+        {
+          "$ref": "#/definitions/__schema173"
+        }
+      ]
+    },
+    "__schema173": {
+      "anyOf": [
+        {
+          "type": "object",
+          "properties": {
+            "width": {
+              "description": "A gap's width, em. Default 0.08.",
+              "allOf": [
+                {
+                  "$ref": "#/definitions/__schema174"
+                }
+              ]
+            },
+            "spacing": {
+              "description": "From a gap to the next, em (more than the width). Default 0.6.",
+              "allOf": [
+                {
+                  "$ref": "#/definitions/__schema175"
+                }
+              ]
+            },
+            "offset": {
+              "description": "The first gap's centre from the box's left edge, em. Default 0.",
+              "allOf": [
+                {
+                  "$ref": "#/definitions/__schema176"
+                }
+              ]
+            }
+          },
+          "additionalProperties": false
+        },
+        {
+          "type": "null"
+        }
+      ]
+    },
+    "__schema174": {
+      "type": "number",
+      "minimum": 0
+    },
+    "__schema175": {
+      "type": "number",
+      "exclusiveMinimum": 0
+    },
+    "__schema176": {
+      "type": "number"
+    },
+    "__schema177": {
+      "description": "A glowing fill; null or left out: none.",
+      "allOf": [
+        {
+          "$ref": "#/definitions/__schema178"
+        }
+      ]
+    },
+    "__schema178": {
+      "anyOf": [
+        {
+          "type": "object",
+          "properties": {
+            "intensity": {
+              "description": "How bright, 0 or more (past 1 for bloom). Default 1.",
+              "allOf": [
+                {
+                  "$ref": "#/definitions/__schema179"
+                }
+              ]
+            },
+            "color": {
+              "allOf": [
+                {
+                  "$ref": "#/definitions/__schema155"
+                }
+              ]
+            }
+          },
+          "additionalProperties": false
+        },
+        {
+          "type": "null"
+        }
+      ]
+    },
+    "__schema179": {
+      "type": "number",
+      "minimum": 0
+    },
+    "__schema180": {
+      "type": "string",
+      "const": "BAKED",
+      "description": "BAKED: a material's decals baked into textures in its mesh's UV space."
+    },
+    "__schema181": {
+      "type": "string",
+      "minLength": 1,
+      "description": "The colour (sRGB) premultiplied by the decals' coverage, and in A the coverage: a texture's id."
+    },
+    "__schema182": {
+      "description": "RG the normal's XY in the UV set's tangent space, B roughness, A metalness, premultiplied by the coverage: a texture's id (none: the material's show through).",
+      "allOf": [
+        {
+          "$ref": "#/definitions/__schema183"
+        }
+      ]
+    },
+    "__schema183": {
+      "type": "string",
+      "minLength": 1
+    },
+    "__schema184": {
+      "description": "The light the decals emit, premultiplied by their coverage: a texture's id (none: they cover the material's emissive).",
+      "allOf": [
+        {
+          "$ref": "#/definitions/__schema185"
+        }
+      ]
+    },
+    "__schema185": {
+      "type": "string",
+      "minLength": 1
+    },
+    "__schema186": {
+      "description": "× the emissive texture (an 8-bit texture's range scaled to its brightest texel). Default 1.",
+      "allOf": [
+        {
+          "$ref": "#/definitions/__schema187"
+        }
+      ]
+    },
+    "__schema187": {
+      "type": "number",
+      "exclusiveMinimum": 0
+    },
+    "__schema188": {
+      "type": "object",
+      "properties": {
+        "set": {
+          "$ref": "#/definitions/__schema189"
+        },
+        "center": {
+          "$ref": "#/definitions/__schema191"
+        },
+        "size": {
+          "$ref": "#/definitions/__schema194"
+        },
+        "rotation": {
+          "$ref": "#/definitions/__schema197"
+        }
+      },
+      "required": [
+        "center",
+        "size"
+      ],
+      "additionalProperties": false,
+      "description": "Where it is in the mesh's UV space."
+    },
+    "__schema189": {
+      "description": "The mesh's UV set (0 uv, 1 uv1, …). Default 0.",
+      "allOf": [
+        {
+          "$ref": "#/definitions/__schema190"
+        }
+      ]
+    },
+    "__schema190": {
+      "type": "integer",
+      "minimum": 0,
+      "maximum": 3
+    },
+    "__schema191": {
+      "type": "array",
+      "items": [
+        {
+          "$ref": "#/definitions/__schema192"
+        },
+        {
+          "$ref": "#/definitions/__schema193"
+        }
+      ],
+      "description": "Its centre in UV units.",
+      "minItems": 2,
+      "maxItems": 2,
+      "additionalItems": false
+    },
+    "__schema192": {
+      "type": "number"
+    },
+    "__schema193": {
+      "type": "number"
+    },
+    "__schema194": {
+      "type": "array",
+      "items": [
+        {
+          "$ref": "#/definitions/__schema195"
+        },
+        {
+          "$ref": "#/definitions/__schema196"
+        }
+      ],
+      "description": "Its width and height in UV units.",
+      "minItems": 2,
+      "maxItems": 2,
+      "additionalItems": false
+    },
+    "__schema195": {
+      "type": "number",
+      "exclusiveMinimum": 0
+    },
+    "__schema196": {
+      "type": "number",
+      "exclusiveMinimum": 0
+    },
+    "__schema197": {
+      "description": "Radians, counter-clockwise in the UV space (u right, v up). Default 0.",
+      "allOf": [
+        {
+          "$ref": "#/definitions/__schema198"
+        }
+      ]
+    },
+    "__schema198": {
+      "type": "number"
+    },
+    "__schema199": {
+      "description": "× its cell's opacity, 0..1. Default 1.",
+      "allOf": [
+        {
+          "$ref": "#/definitions/__schema200"
+        }
+      ]
+    },
+    "__schema200": {
+      "type": "number",
+      "minimum": 0,
+      "maximum": 1
+    },
+    "__schema201": {
+      "allOf": [
+        {
+          "$ref": "#/definitions/__schema155"
+        }
+      ]
+    },
+    "__schema202": {
+      "description": "× its cell's normal XY (0: the surface's normal shows through). Default 1.",
+      "allOf": [
+        {
+          "$ref": "#/definitions/__schema203"
+        }
+      ]
+    },
+    "__schema203": {
+      "type": "number",
+      "minimum": 0
+    },
+    "__schema204": {
+      "description": "Its roughness, 0..1; null (the default) its cell's.",
+      "allOf": [
+        {
+          "$ref": "#/definitions/__schema205"
+        }
+      ]
+    },
+    "__schema205": {
+      "anyOf": [
+        {
+          "type": "number",
+          "minimum": 0,
+          "maximum": 1
+        },
+        {
+          "type": "null"
+        }
+      ]
+    },
+    "__schema206": {
+      "description": "The colour it emits; null (the default) none, covering the material's emissive by its opacity.",
+      "allOf": [
+        {
+          "$ref": "#/definitions/__schema207"
+        }
+      ]
+    },
+    "__schema207": {
+      "anyOf": [
+        {
+          "$ref": "#/definitions/__schema155"
+        },
+        {
+          "type": "null"
+        }
+      ]
+    },
+    "__schema208": {
+      "description": "The decals a BAKED decal in decals was baked from, kept so an editor can change and bake them again. Not built: a production build drops it.",
+      "allOf": [
+        {
+          "$ref": "#/definitions/__schema209"
+        }
+      ]
+    },
+    "__schema209": {
+      "maxItems": 8,
+      "type": "array",
+      "items": {
+        "$ref": "#/definitions/__schema136"
+      }
+    },
+    "__schema210": {
       "type": "string",
       "description": "The TSL file, relative to the first folder under src/ (\"materials/asteroid/asteroid.tsl.ts\")."
     },
-    "__schema135": {
+    "__schema211": {
       "allOf": [
         {
           "$ref": "#/definitions/__schema100"
         }
       ]
     },
-    "__schema136": {
+    "__schema212": {
       "allOf": [
         {
           "$ref": "#/definitions/__schema103"
         }
       ]
     },
-    "__schema137": {
+    "__schema213": {
       "allOf": [
         {
           "$ref": "#/definitions/__schema131"
         }
       ]
     },
-    "__schema138": {
+    "__schema214": {
       "type": "string",
       "enum": [
         "BASICNODEMATERIAL",
@@ -1479,7 +2272,7 @@
       ],
       "description": "A node material: three's node material of that name, with the TSL file's sockets."
     },
-    "__schema139": {
+    "__schema215": {
       "type": "object",
       "properties": {
         "id": {
@@ -1507,7 +2300,13 @@
           "$ref": "#/definitions/__schema89"
         },
         "type": {
-          "$ref": "#/definitions/__schema140"
+          "$ref": "#/definitions/__schema216"
+        },
+        "decals": {
+          "$ref": "#/definitions/__schema134"
+        },
+        "decalsSource": {
+          "$ref": "#/definitions/__schema208"
         }
       },
       "required": [
@@ -1516,7 +2315,7 @@
       ],
       "additionalProperties": false
     },
-    "__schema140": {
+    "__schema216": {
       "type": "string",
       "enum": [
         "LINEBASIC",
@@ -1539,98 +2338,98 @@
       ],
       "description": "A three material: STANDARD is MeshStandardMaterial, LINEBASIC LineBasicMaterial, …"
     },
-    "__schema141": {
+    "__schema217": {
       "type": "string"
     },
-    "__schema142": {
+    "__schema218": {
       "type": "object",
       "properties": {
         "params": {
-          "$ref": "#/definitions/__schema143"
+          "$ref": "#/definitions/__schema219"
         },
         "staticDefines": {
-          "$ref": "#/definitions/__schema144"
+          "$ref": "#/definitions/__schema220"
         },
         "nodes": {
-          "$ref": "#/definitions/__schema145"
+          "$ref": "#/definitions/__schema221"
         },
         "inputs": {
-          "$ref": "#/definitions/__schema146"
+          "$ref": "#/definitions/__schema222"
         }
       },
       "additionalProperties": false,
       "description": "The mesh's variant of its material: params, staticDefines, nodes and inputs over its own."
     },
-    "__schema143": {
+    "__schema219": {
       "allOf": [
         {
           "$ref": "#/definitions/__schema83"
         }
       ]
     },
-    "__schema144": {
+    "__schema220": {
       "allOf": [
         {
           "$ref": "#/definitions/__schema100"
         }
       ]
     },
-    "__schema145": {
+    "__schema221": {
       "allOf": [
         {
           "$ref": "#/definitions/__schema103"
         }
       ]
     },
-    "__schema146": {
+    "__schema222": {
       "allOf": [
         {
           "$ref": "#/definitions/__schema131"
         }
       ]
     },
-    "__schema147": {
+    "__schema223": {
       "description": "Casts shadows. Default false.",
       "allOf": [
         {
-          "$ref": "#/definitions/__schema148"
+          "$ref": "#/definitions/__schema224"
         }
       ]
     },
-    "__schema148": {
+    "__schema224": {
       "type": "boolean"
     },
-    "__schema149": {
+    "__schema225": {
       "description": "Receives shadows. Default false.",
       "allOf": [
         {
-          "$ref": "#/definitions/__schema150"
+          "$ref": "#/definitions/__schema226"
         }
       ]
     },
-    "__schema150": {
+    "__schema226": {
       "type": "boolean"
     },
-    "__schema151": {
+    "__schema227": {
       "description": "Compiles its pipelines at creation, so its first frame doesn't stall on it.",
       "allOf": [
         {
-          "$ref": "#/definitions/__schema152"
+          "$ref": "#/definitions/__schema228"
         }
       ]
     },
-    "__schema152": {
+    "__schema228": {
       "type": "boolean"
     },
-    "__schema153": {
+    "__schema229": {
       "description": "Where the mesh is. Default: the origin.",
       "allOf": [
         {
-          "$ref": "#/definitions/__schema154"
+          "$ref": "#/definitions/__schema230"
         }
       ]
     },
-    "__schema154": {
+    "__schema230": {
       "type": "object",
       "properties": {
         "x": {
@@ -1653,23 +2452,23 @@
       ],
       "additionalProperties": false
     },
-    "__schema155": {
+    "__schema231": {
       "description": "Euler angles in radians; quaternion wins over it.",
       "allOf": [
         {
-          "$ref": "#/definitions/__schema154"
+          "$ref": "#/definitions/__schema230"
         }
       ]
     },
-    "__schema156": {
+    "__schema232": {
       "description": "A rotation quaternion.",
       "allOf": [
         {
-          "$ref": "#/definitions/__schema157"
+          "$ref": "#/definitions/__schema233"
         }
       ]
     },
-    "__schema157": {
+    "__schema233": {
       "type": "object",
       "properties": {
         "x": {
@@ -1697,58 +2496,58 @@
       ],
       "additionalProperties": false
     },
-    "__schema158": {
+    "__schema234": {
       "description": "The id scenes list it by (default: the file's name), and the entity's app id (default: a UUID).",
       "allOf": [
         {
-          "$ref": "#/definitions/__schema159"
+          "$ref": "#/definitions/__schema235"
         }
       ]
     },
-    "__schema159": {
+    "__schema235": {
       "type": "string"
     },
-    "__schema160": {
+    "__schema236": {
       "description": "three's own render-list culling (Object3D.frustumCulled). Default true.",
       "allOf": [
         {
-          "$ref": "#/definitions/__schema161"
+          "$ref": "#/definitions/__schema237"
         }
       ]
     },
-    "__schema161": {
+    "__schema237": {
       "type": "boolean"
     },
-    "__schema162": {
+    "__schema238": {
       "description": "Object3D.renderOrder: within its pass, meshes draw in ascending order (eg. decals after the terrain). Default 0.",
       "allOf": [
         {
-          "$ref": "#/definitions/__schema163"
+          "$ref": "#/definitions/__schema239"
         }
       ]
     },
-    "__schema163": {
+    "__schema239": {
       "type": "number"
     },
-    "__schema164": {
+    "__schema240": {
       "anyOf": [
         {
           "type": "object",
           "properties": {
             "levels": {
-              "$ref": "#/definitions/__schema165"
+              "$ref": "#/definitions/__schema241"
             },
             "cullScreenSize": {
-              "$ref": "#/definitions/__schema174"
+              "$ref": "#/definitions/__schema250"
             },
             "hysteresis": {
-              "$ref": "#/definitions/__schema176"
+              "$ref": "#/definitions/__schema252"
             },
             "bias": {
-              "$ref": "#/definitions/__schema178"
+              "$ref": "#/definitions/__schema254"
             },
             "fadeSeconds": {
-              "$ref": "#/definitions/__schema180"
+              "$ref": "#/definitions/__schema256"
             }
           },
           "required": [
@@ -1761,22 +2560,22 @@
           "type": "object",
           "properties": {
             "auto": {
-              "$ref": "#/definitions/__schema182"
+              "$ref": "#/definitions/__schema258"
             },
             "maxPixelError": {
-              "$ref": "#/definitions/__schema183"
+              "$ref": "#/definitions/__schema259"
             },
             "cullScreenSize": {
-              "$ref": "#/definitions/__schema174"
+              "$ref": "#/definitions/__schema250"
             },
             "hysteresis": {
-              "$ref": "#/definitions/__schema176"
+              "$ref": "#/definitions/__schema252"
             },
             "bias": {
-              "$ref": "#/definitions/__schema178"
+              "$ref": "#/definitions/__schema254"
             },
             "fadeSeconds": {
-              "$ref": "#/definitions/__schema180"
+              "$ref": "#/definitions/__schema256"
             }
           },
           "required": [
@@ -1792,28 +2591,28 @@
         }
       ]
     },
-    "__schema165": {
+    "__schema241": {
       "minItems": 1,
       "type": "array",
       "items": {
-        "$ref": "#/definitions/__schema166"
+        "$ref": "#/definitions/__schema242"
       },
       "description": "Level 0 (the finest) first, screenSize descending."
     },
-    "__schema166": {
+    "__schema242": {
       "type": "object",
       "properties": {
         "screenSize": {
-          "$ref": "#/definitions/__schema167"
+          "$ref": "#/definitions/__schema243"
         },
         "geo": {
-          "$ref": "#/definitions/__schema168"
+          "$ref": "#/definitions/__schema244"
         },
         "mat": {
-          "$ref": "#/definitions/__schema170"
+          "$ref": "#/definitions/__schema246"
         },
         "castShadow": {
-          "$ref": "#/definitions/__schema172"
+          "$ref": "#/definitions/__schema248"
         }
       },
       "required": [
@@ -1822,112 +2621,112 @@
       "additionalProperties": false,
       "description": "A level of detail."
     },
-    "__schema167": {
+    "__schema243": {
       "type": "number",
       "minimum": 0,
       "description": "Smallest screen size (bounding-sphere diameter / viewport height) this level is used at. Coarser levels need smaller values. Moving to a coarser level waits for `hysteresis` below it."
     },
-    "__schema168": {
+    "__schema244": {
       "description": "Registered geometry id (the scene must load it). Omitted = the previous level's (level 0: the mesh's own).",
       "allOf": [
         {
-          "$ref": "#/definitions/__schema169"
+          "$ref": "#/definitions/__schema245"
         }
       ]
     },
-    "__schema169": {
+    "__schema245": {
       "type": "string",
       "minLength": 1
     },
-    "__schema170": {
+    "__schema246": {
       "description": "Registered material id (the scene must load it). Omitted = the previous level's (level 0: the mesh's own).",
       "allOf": [
         {
-          "$ref": "#/definitions/__schema171"
+          "$ref": "#/definitions/__schema247"
         }
       ]
     },
-    "__schema171": {
+    "__schema247": {
       "type": "string",
       "minLength": 1
     },
-    "__schema172": {
+    "__schema248": {
       "description": "Omitted = the previous level's (level 0: the mesh's own).",
       "allOf": [
         {
-          "$ref": "#/definitions/__schema173"
+          "$ref": "#/definitions/__schema249"
         }
       ]
     },
-    "__schema173": {
+    "__schema249": {
       "type": "boolean"
     },
-    "__schema174": {
+    "__schema250": {
       "description": "Below this screen size the mesh is hidden (with hysteresis, like the levels). 0 = never hidden. Default 0.",
       "allOf": [
         {
-          "$ref": "#/definitions/__schema175"
+          "$ref": "#/definitions/__schema251"
         }
       ]
     },
-    "__schema175": {
+    "__schema251": {
       "type": "number",
       "minimum": 0
     },
-    "__schema176": {
+    "__schema252": {
       "description": "Moving to a coarser level (or hiding) waits until the screen size is this fraction below the threshold, so a mesh on a boundary does not flip every frame. Default 0.1.",
       "allOf": [
         {
-          "$ref": "#/definitions/__schema177"
+          "$ref": "#/definitions/__schema253"
         }
       ]
     },
-    "__schema177": {
+    "__schema253": {
       "type": "number",
       "minimum": 0,
       "exclusiveMaximum": 1
     },
-    "__schema178": {
+    "__schema254": {
       "description": "Multiplies the screen size: >1 keeps detail longer. Default 1. The global bias (AppConfig.lod.bias, setLodBias) applies on top.",
       "allOf": [
         {
-          "$ref": "#/definitions/__schema179"
+          "$ref": "#/definitions/__schema255"
         }
       ]
     },
-    "__schema179": {
+    "__schema255": {
       "type": "number",
       "exclusiveMinimum": 0
     },
-    "__schema180": {
+    "__schema256": {
       "description": "How long a level change (or hiding and showing) cross-fades with a dither, in seconds; 0 switches at once and leaves the level materials undithered. Default AppConfig.lod.fadeSeconds (0.25, setLodFadeSeconds).",
       "allOf": [
         {
-          "$ref": "#/definitions/__schema181"
+          "$ref": "#/definitions/__schema257"
         }
       ]
     },
-    "__schema181": {
+    "__schema257": {
       "type": "number",
       "minimum": 0
     },
-    "__schema182": {
+    "__schema258": {
       "type": "boolean",
       "const": true
     },
-    "__schema183": {
+    "__schema259": {
       "description": "The largest simplification error, in pixels at a viewport height of 1080, a level may show. Smaller keeps detail longer. Default 1.",
       "allOf": [
         {
-          "$ref": "#/definitions/__schema184"
+          "$ref": "#/definitions/__schema260"
         }
       ]
     },
-    "__schema184": {
+    "__schema260": {
       "type": "number",
       "exclusiveMinimum": 0
     },
-    "__schema185": {
+    "__schema261": {
       "anyOf": [
         {
           "type": "string",
@@ -1938,7 +2737,7 @@
           "description": "The merge group's id: made on first use (the scene's mergeGroups entry's settings).",
           "allOf": [
             {
-              "$ref": "#/definitions/__schema186"
+              "$ref": "#/definitions/__schema262"
             }
           ]
         },
@@ -1946,19 +2745,19 @@
           "type": "object",
           "properties": {
             "group": {
-              "$ref": "#/definitions/__schema187"
+              "$ref": "#/definitions/__schema263"
             },
             "mode": {
-              "$ref": "#/definitions/__schema189"
+              "$ref": "#/definitions/__schema265"
             },
             "cellSize": {
-              "$ref": "#/definitions/__schema190"
+              "$ref": "#/definitions/__schema266"
             },
             "maxVertices": {
-              "$ref": "#/definitions/__schema191"
+              "$ref": "#/definitions/__schema267"
             },
             "palettes": {
-              "$ref": "#/definitions/__schema192"
+              "$ref": "#/definitions/__schema268"
             }
           },
           "additionalProperties": false,
@@ -1966,30 +2765,30 @@
         }
       ]
     },
-    "__schema186": {
+    "__schema262": {
       "type": "string",
       "minLength": 1
     },
-    "__schema187": {
+    "__schema263": {
       "description": "The group's id, or AUTO (the default).",
       "allOf": [
         {
-          "$ref": "#/definitions/__schema188"
+          "$ref": "#/definitions/__schema264"
         }
       ]
     },
-    "__schema188": {
+    "__schema264": {
       "anyOf": [
         {
           "type": "string",
           "const": "AUTO"
         },
         {
-          "$ref": "#/definitions/__schema186"
+          "$ref": "#/definitions/__schema262"
         }
       ]
     },
-    "__schema189": {
+    "__schema265": {
       "type": "string",
       "enum": [
         "BAKED",
@@ -1997,109 +2796,109 @@
       ],
       "description": "How the group draws its members: BAKED (the default) merges them into one geometry, for static content; BATCHED draws them as instances of one BatchedMesh, each member's matrix written when it moves and each culled on its own, for moving members (bodies included)."
     },
-    "__schema190": {
+    "__schema266": {
       "type": "number",
       "exclusiveMinimum": 0,
       "description": "AUTO only: the side of the square x/z cells that bound an automatic group, in metres (default 32). In a streaming scene it divides the streaming cell size, or a group can span two streaming cells."
     },
-    "__schema191": {
+    "__schema267": {
       "type": "integer",
       "exclusiveMinimum": 0,
       "maximum": 9007199254740991,
       "description": "AUTO only: an automatic group's vertex cap (default 262144); a full one opens another in its cell."
     },
-    "__schema192": {
+    "__schema268": {
       "type": "array",
       "items": {
-        "$ref": "#/definitions/__schema193"
+        "$ref": "#/definitions/__schema269"
       },
       "description": "AUTO only: merge material palettes the scene lists (mergeMaterials) whose materials share an automatic group, drawn in one draw by the palette's merge material; the first that has a mesh's material wins. [] for none."
     },
-    "__schema193": {
+    "__schema269": {
       "type": "string",
       "minLength": 1
     },
-    "__schema194": {
+    "__schema270": {
       "description": "The entity's app id, for getEntityIdByAppId. Default: a generated UUID.",
       "allOf": [
         {
-          "$ref": "#/definitions/__schema195"
+          "$ref": "#/definitions/__schema271"
         }
       ]
     },
-    "__schema195": {
+    "__schema271": {
       "type": "string"
     },
-    "__schema196": {
+    "__schema272": {
       "description": "Creates the entity disabled.",
       "allOf": [
         {
-          "$ref": "#/definitions/__schema197"
+          "$ref": "#/definitions/__schema273"
         }
       ]
     },
-    "__schema197": {
+    "__schema273": {
       "type": "boolean"
     },
-    "__schema198": {
+    "__schema274": {
       "description": "Keeps the entity on a scene switch. A scene's JSON entity needs an app id: later loads reuse it with its first props.",
       "allOf": [
         {
-          "$ref": "#/definitions/__schema199"
+          "$ref": "#/definitions/__schema275"
         }
       ]
     },
-    "__schema199": {
+    "__schema275": {
       "type": "boolean"
     },
-    "__schema200": {
+    "__schema276": {
       "description": "Leaves the entity's object out of the root scene.",
       "allOf": [
         {
-          "$ref": "#/definitions/__schema201"
+          "$ref": "#/definitions/__schema277"
         }
       ]
     },
-    "__schema201": {
+    "__schema277": {
       "type": "boolean"
     },
-    "__schema202": {
+    "__schema278": {
       "allOf": [
         {
           "$ref": "#/definitions/__schema79"
         }
       ]
     },
-    "__schema203": {
+    "__schema279": {
       "allOf": [
         {
           "$ref": "#/definitions/__schema7"
         }
       ]
     },
-    "__schema204": {
+    "__schema280": {
       "description": "false keeps a mesh or a point or spot light out of the spatial index.",
       "allOf": [
         {
-          "$ref": "#/definitions/__schema205"
+          "$ref": "#/definitions/__schema281"
         }
       ]
     },
-    "__schema205": {
+    "__schema281": {
       "type": "boolean"
     },
-    "__schema206": {
+    "__schema282": {
       "description": "A mesh's TAG_FRUSTUM_CULLED follows the camera's frustum, for gameplay systems to read (not three's render culling).",
       "allOf": [
         {
-          "$ref": "#/definitions/__schema207"
+          "$ref": "#/definitions/__schema283"
         }
       ]
     },
-    "__schema207": {
+    "__schema283": {
       "type": "boolean"
     },
-    "__schema208": {
+    "__schema284": {
       "type": "object",
       "propertyNames": {
         "type": "string"
@@ -2356,35 +3155,49 @@
                         "tslFile": {
                           "allOf": [
                             {
-                              "$ref": "#/definitions/__schema134"
+                              "$ref": "#/definitions/__schema210"
                             }
                           ]
                         },
                         "staticDefines": {
                           "allOf": [
                             {
-                              "$ref": "#/definitions/__schema135"
+                              "$ref": "#/definitions/__schema211"
                             }
                           ]
                         },
                         "nodes": {
                           "allOf": [
                             {
-                              "$ref": "#/definitions/__schema136"
+                              "$ref": "#/definitions/__schema212"
                             }
                           ]
                         },
                         "inputs": {
                           "allOf": [
                             {
-                              "$ref": "#/definitions/__schema137"
+                              "$ref": "#/definitions/__schema213"
                             }
                           ]
                         },
                         "type": {
                           "allOf": [
                             {
-                              "$ref": "#/definitions/__schema138"
+                              "$ref": "#/definitions/__schema214"
+                            }
+                          ]
+                        },
+                        "decals": {
+                          "allOf": [
+                            {
+                              "$ref": "#/definitions/__schema134"
+                            }
+                          ]
+                        },
+                        "decalsSource": {
+                          "allOf": [
+                            {
+                              "$ref": "#/definitions/__schema208"
                             }
                           ]
                         }
@@ -2453,7 +3266,21 @@
                         "type": {
                           "allOf": [
                             {
-                              "$ref": "#/definitions/__schema140"
+                              "$ref": "#/definitions/__schema216"
+                            }
+                          ]
+                        },
+                        "decals": {
+                          "allOf": [
+                            {
+                              "$ref": "#/definitions/__schema134"
+                            }
+                          ]
+                        },
+                        "decalsSource": {
+                          "allOf": [
+                            {
+                              "$ref": "#/definitions/__schema208"
                             }
                           ]
                         }
@@ -2468,37 +3295,37 @@
               ]
             },
             "matOverrides": {
-              "$ref": "#/definitions/__schema142"
+              "$ref": "#/definitions/__schema218"
             },
             "castShadow": {
-              "$ref": "#/definitions/__schema147"
+              "$ref": "#/definitions/__schema223"
             },
             "receiveShadow": {
-              "$ref": "#/definitions/__schema149"
+              "$ref": "#/definitions/__schema225"
             },
             "preWarm": {
-              "$ref": "#/definitions/__schema151"
+              "$ref": "#/definitions/__schema227"
             },
             "position": {
-              "$ref": "#/definitions/__schema153"
+              "$ref": "#/definitions/__schema229"
             },
             "rotation": {
-              "$ref": "#/definitions/__schema155"
+              "$ref": "#/definitions/__schema231"
             },
             "quaternion": {
-              "$ref": "#/definitions/__schema156"
+              "$ref": "#/definitions/__schema232"
             },
             "frustumCullingEnabled": {
-              "$ref": "#/definitions/__schema160"
+              "$ref": "#/definitions/__schema236"
             },
             "renderOrder": {
-              "$ref": "#/definitions/__schema162"
+              "$ref": "#/definitions/__schema238"
             },
             "lod": {
-              "$ref": "#/definitions/__schema164"
+              "$ref": "#/definitions/__schema240"
             },
             "merge": {
-              "$ref": "#/definitions/__schema185"
+              "$ref": "#/definitions/__schema261"
             },
             "__meta": {
               "allOf": [

@@ -12,6 +12,11 @@
  * whose layer, slot or cell its asset doesn't have fails it too (p299 D5). A texture set input
  * (p303 D1) adds its packing's textures and writes the set into the scene's `textureSets`, where
  * the `textureSets()` feature reads it; a set no JSON has, or a packing it lacks, fails the gather.
+ * A material's `decals` (p396 D2, the `decals()` feature's layer) add each `ATLAS` source atlas's
+ * slots its type samples (`getMaterialDecalDependencies`; a `TEXT` source, p397 Phase 4, none: its
+ * font is the scene's, `resolveMaterialDecalFonts`; a `BAKED` source, p398 D3, its textures); an
+ * atlas no JSON has, a slot or cell it lacks, and decals on a type that takes none (`LINEBASIC`, …)
+ * fail it.
  * A texture set array input (p303 D4) adds its list to the scene's `textureSetArrays` and its sets
  * to `textureSets`, but no textures (`textureSetArrays.ts` declares the members); an id names a
  * set array the scene lists.
@@ -33,7 +38,12 @@ import {
   isTextureSetInputRef,
   type TextureSetInputRef,
 } from '../../src/_engine/features/texturesets/TextureSetRefs';
-import type { TextureSetPacking } from '../../src/_engine/schemas';
+import {
+  getMaterialDecalDependencies,
+  getMaterialDecalSlots,
+  isDecalMaterialType,
+} from '../../src/_engine/features/decals/MaterialDecalRefs';
+import type { MaterialDecalDef, TextureSetPacking } from '../../src/_engine/schemas';
 import { textureMapKeys } from '../../src/_engine/utils/Constants';
 import { getSourceOnlyTextureError, type Registries } from './context';
 import type { SceneRun } from './sceneAssets';
@@ -176,10 +186,49 @@ const addInputGroupIds = (group: unknown, collect: Collect, by: string) => {
   }
 };
 
-/** A material's (or its overrides') textures: its `params` slots, its `inputs` and `nodes` */
+/** A material's decals' textures: each source atlas's slots its type samples. A source that
+ * doesn't fit its atlas, or decals on a type that takes none, adds an error, not its ids. */
+const addMaterialDecalIds = (type: unknown, decals: unknown, collect: Collect, by: string) => {
+  if (!Array.isArray(decals) || !decals.length) return;
+  if (!isDecalMaterialType(type)) {
+    collect.errors.push(
+      `${by} is a ${String(type)} material, which takes no decals (a mesh or node material type does)`
+    );
+    return;
+  }
+  const slots = getMaterialDecalSlots(type);
+  (decals as MaterialDecalDef[]).forEach((decal, index) => {
+    // A text decal samples its font's atlas, which its scene's fonts load (no texture); a baked
+    // one names its textures by id (an unknown one fails as any named id does)
+    if (decal.source.kind === 'BAKED') {
+      for (const { id } of getMaterialDecalDependencies([decal], type))
+        addId(collect.named, id, by);
+      return;
+    }
+    if (decal.source.kind !== 'ATLAS') return;
+    const { atlas, cell } = decal.source;
+    const error = slots
+      .map((slot) => getAtlasCellError(collect.reg, { atlas, slot, cell }))
+      .find(Boolean);
+    if (error) {
+      collect.errors.push(`${by}'s decal ${index}: ${error}`);
+      return;
+    }
+    for (const { id } of getMaterialDecalDependencies([decal], type)) addId(collect.named, id, by);
+  });
+};
+
+/** A material's (or its overrides') textures: its `params` slots, its `inputs` and `nodes`, its
+ * decals */
 const addMaterialIds = (mat: unknown, collect: Collect, by: string) => {
   if (!mat || typeof mat !== 'object') return;
-  const { params, inputs, nodes } = mat as { params?: unknown; inputs?: unknown; nodes?: unknown };
+  const { params, inputs, nodes, type, decals } = mat as {
+    params?: unknown;
+    inputs?: unknown;
+    nodes?: unknown;
+    type?: unknown;
+    decals?: unknown;
+  };
   if (params && typeof params === 'object') {
     for (const key of textureMapKeys) {
       const id = (params as Record<string, unknown>)[key];
@@ -190,6 +239,7 @@ const addMaterialIds = (mat: unknown, collect: Collect, by: string) => {
   if (nodes && typeof nodes === 'object') {
     for (const socket of Object.values(nodes)) addInputGroupIds(socket, collect, by);
   }
+  addMaterialDecalIds(type, decals, collect, by);
 };
 
 /** Every texture id the scene's resolved data names, by what names it, and the inputs that don't
@@ -262,7 +312,8 @@ const isKnownTextureId = ({ reg }: SceneRun, id: string) =>
  * name, and its `textures` doesn't list, to its `textures` (each once, in the order they're
  * named). Runs after the materials, lights, meshes and sky boxes are resolved (their save entries
  * applied), before the textures are. An id no asset JSON has, and a texture array layer, atlas cell or texture set
- * input its asset doesn't have, is logged, naming what names it, and fails the gather. The texture
+ * input or a material decal its asset doesn't have, is logged, naming what names it, and fails the
+ * gather. The texture
  * sets the inputs name are written into the scene's `textureSets` (after its own, each once), with
  * the sets of its set arrays (listed, and the lists the inputs name, `resolveTextureSetArrays`).
  */

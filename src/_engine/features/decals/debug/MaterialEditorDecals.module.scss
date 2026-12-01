@@ -1,0 +1,66 @@
+// The material editor's Decals tab (p398 D1): its note over the list. Unlayered, on the tokens,
+// like the editor's own (p806 D9).
+.note {
+  margin: 0;
+  padding: var(--aek-space-2) var(--aek-space-3);
+  color: var(--aek-text-muted);
+  font-size: var(--aek-font-size-sm);
+}
+
+// The UV panel: a square canvas the tab's width, at most 320 px
+.uvPanel {
+  padding: 0 var(--aek-space-3) var(--aek-space-2);
+}
+
+.uvCanvas {
+  display: block;
+  width: 100%;
+  max-width: 320px;
+  aspect-ratio: 1;
+  margin: 0 auto var(--aek-space-2);
+  border: 1px solid var(--aek-border);
+  border-radius: var(--aek-radius-sm);
+  background: var(--aek-bg);
+  touch-action: none;
+  cursor: crosshair;
+}
+
+// The cell picker: a wrapping grid of thumbnail toggles
+.cells {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--aek-space-2);
+  padding: var(--aek-space-2) 0;
+
+  .note {
+    padding: 0;
+  }
+}
+
+.cell {
+  display: block;
+  padding: 2px;
+  border: 1px solid var(--aek-border);
+  border-radius: var(--aek-radius-sm);
+  background: var(--aek-surface);
+  cursor: pointer;
+
+  img {
+    display: block;
+  }
+
+  &:hover {
+    background: var(--aek-surface-hover);
+  }
+
+  // The decal's cell: the accent's border, thicker (not colour alone)
+  &[aria-pressed='true'] {
+    padding: 0;
+    border: 3px solid var(--aek-accent);
+  }
+
+  &:focus-visible {
+    outline: var(--aek-focus-ring-width) solid var(--aek-focus-ring-color);
+    outline-offset: var(--aek-focus-ring-offset);
+  }
+}

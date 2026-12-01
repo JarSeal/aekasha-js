@@ -8,8 +8,8 @@ import {
   sampleBlockSurface,
 } from '../blocks/BlockSurface';
 import type { BlockSurface } from '../blocks/BlockSurface';
-import { createDecalPatchArrays } from './DecalPatch';
-import type { DecalPatchArrays } from './DecalPatch';
+import { createDecalPatchArrays } from 'aekasha/decals';
+import type { DecalPatchArrays } from 'aekasha/decals';
 import { writeRibbonPatch } from './DecalRibbonPatch';
 import type { DecalRibbonCounts, DecalRibbonSpec } from './DecalRibbonPatch';
 

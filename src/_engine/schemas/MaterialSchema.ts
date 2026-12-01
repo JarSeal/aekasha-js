@@ -7,6 +7,11 @@ import {
 } from './_SaveDataSchema';
 import { DebugDataSchema, UserDataSchema } from './_HelperSchemas';
 import { TextureSetArrayInputSchema, TextureSetInputSchema } from './TextureSetSchema';
+import {
+  type FeatureSchemaPart,
+  type FeatureSchemaShape,
+  mergeFeatureSchemaShapes,
+} from './FeatureSchemas';
 
 // `any`, not `unknown`: the runtime's `MatProps` types each material type's three parameters, and
 // a record of `unknown` isn't assignable to them (RuntimeTypes.test.ts). The JSON can't type them.
@@ -150,7 +155,9 @@ const NodesSchema = z
     "Per socket (colorNode, …), its inputs: a texture id or { texture: id, channel }, { textureArray: id, layer }, { atlas: id, slot, cell }, { textureSet: id, packing? }, { textureSetArray: [ids] | id, packing }, a '#rrggbb' colour, a number, a boolean, a vector as an array or { x, y, z }, or a form a registered input resolver takes. Each becomes a node the TSL file's socket function gets."
   );
 
-const MaterialOverridesSchema = z.object({
+// The kernel's fields of a material's save entry; the parts' follow them
+// (createMaterialAssetSchema)
+const KERNEL_MATERIAL_OVERRIDES_SHAPE = {
   /** When the entry was saved, and the versions then. */
   __meta: MetaSchema.optional(),
   /** Over the material's `params` (shallowly). */
@@ -167,7 +174,7 @@ const MaterialOverridesSchema = z.object({
   userData: UserDataSchema.optional(),
   /** Over the material's `isPersistent`. */
   isPersistent: z.boolean().optional(),
-});
+};
 
 /**
  * A mesh's `matOverrides`: what its variant of the material changes (the runtime's
@@ -191,7 +198,8 @@ export const MaterialVariantOverridesSchema = z
     "The mesh's variant of its material: params, staticDefines, nodes and inputs over its own."
   );
 
-const MaterialBaseProps = z.object({
+// The fields both branches have, `__saveData` aside (it holds the parts' fields too)
+const MATERIAL_BASE_SHAPE = {
   /** The registry id, which scenes and meshes name the material by. */
   id: z
     .string({ error: "Material 'id' key is required." })
@@ -211,12 +219,10 @@ const MaterialBaseProps = z.object({
   $schema: JsonSchemaRefSchema.optional(),
   /** Set by the gatherer: the file it came from. */
   __sourcePath: SourcePathSchema.optional(),
-  /** Per scene id, its save entries over the material (the first applies). */
-  __saveData: createSaveDataSchema(MaterialOverridesSchema),
-});
+};
 
-// The TSL node materials: a `tslFile` and its inputs
-const TslMaterialSchema = MaterialBaseProps.extend({
+// The TSL node materials' own fields: a `tslFile` and its inputs
+const TSL_MATERIAL_SHAPE = {
   /** The TSL file (exporting the socket functions), relative to the first folder under `src/`
    * (`"materials/asteroid/asteroid.tsl.ts"`). */
   tslFile: z
@@ -248,10 +254,10 @@ const TslMaterialSchema = MaterialBaseProps.extend({
       'TOONNODEMATERIAL',
     ])
     .describe("A node material: three's node material of that name, with the TSL file's sockets."),
-});
+};
 
 // three's other materials: `params` only
-const PlainMaterialSchema = MaterialBaseProps.extend({
+const PLAIN_MATERIAL_SHAPE = {
   /** A three material type (`STANDARD` is `MeshStandardMaterial`, `LINEBASIC` `LineBasicMaterial`). */
   type: z
     .enum([
@@ -274,18 +280,90 @@ const PlainMaterialSchema = MaterialBaseProps.extend({
       'SPRITE',
     ])
     .describe('A three material: STANDARD is MeshStandardMaterial, LINEBASIC LineBasicMaterial, …'),
-});
+};
+
+/** Every kernel field of a material, either branch's and its save entry's: no part may give one */
+const KERNEL_MATERIAL_SHAPE = {
+  ...KERNEL_MATERIAL_OVERRIDES_SHAPE,
+  ...MATERIAL_BASE_SHAPE,
+  ...TSL_MATERIAL_SHAPE,
+  __saveData: z.unknown(),
+};
+
+/** The parts' material fields alone, in part order (throws on a field two owners give) */
+const getMaterialPartsShape = (parts: readonly FeatureSchemaPart[]) =>
+  Object.fromEntries(
+    Object.entries(mergeFeatureSchemaShapes(KERNEL_MATERIAL_SHAPE, parts, 'material')).filter(
+      ([field]) => !(field in KERNEL_MATERIAL_SHAPE)
+    )
+  );
+
+const buildMaterialAssetSchema = <const P extends readonly FeatureSchemaPart[]>(parts: P) => {
+  type PartsShape = FeatureSchemaShape<P, 'material'>;
+  const partsShape = getMaterialPartsShape(parts);
+  const MaterialOverridesSchema = z.object({
+    ...KERNEL_MATERIAL_OVERRIDES_SHAPE,
+    ...partsShape,
+  } as typeof KERNEL_MATERIAL_OVERRIDES_SHAPE & PartsShape);
+  const baseShape = {
+    ...MATERIAL_BASE_SHAPE,
+    /** Per scene id, its save entries over the material (the first applies). */
+    __saveData: createSaveDataSchema(MaterialOverridesSchema),
+  };
+  return z
+    .discriminatedUnion('type', [
+      z.object({ ...baseShape, ...TSL_MATERIAL_SHAPE, ...partsShape } as typeof baseShape &
+        typeof TSL_MATERIAL_SHAPE &
+        PartsShape),
+      z.object({ ...baseShape, ...PLAIN_MATERIAL_SHAPE, ...partsShape } as typeof baseShape &
+        typeof PLAIN_MATERIAL_SHAPE &
+        PartsShape),
+    ])
+    .describe(
+      "A material: its type and three parameters, and a node material's TSL file and inputs."
+    );
+};
+
+/** The schema built for each parts list: a scene's inline materials and its meshes' are one
+ * definition in its JSON Schema */
+const builtSchemas = new WeakMap<readonly FeatureSchemaPart[], unknown>();
 
 /**
- * A material JSON (`*.material.json`, a scene's or a mesh's inline material): the runtime's
- * `MatProps` for `createMaterial`. A node material type with its TSL file, `staticDefines`,
- * `inputs` and `nodes`, or another three material type with its `params`.
+ * The material schema (`*.material.json`, a scene's or a mesh's inline material) with the
+ * features' fields: the runtime's `MatProps` for `createMaterial`. A node material type with its
+ * TSL file, `staticDefines`, `inputs` and `nodes`, or another three material type with its
+ * `params`; each part's `material` fields in both, after the kernel's, also allowed in the
+ * material's save entries. `createSceneAssetSchema` and `createMeshAssetSchema` compose their
+ * inline materials with their parts; the gatherer composes it with every engine feature's part.
+ * Throws on a field two parts give, or a part gives that the kernel has. The same parts list gives
+ * the same schema.
+ * @example
+ * ```ts
+ * import { createMaterialAssetSchema, decalsSchemaPart } from 'aekasha/schemas';
+ *
+ * const MaterialSchema = createMaterialAssetSchema([decalsSchemaPart]);
+ * const isValid = MaterialSchema.safeParse({ id: 'crate', type: 'STANDARD' }).success;
+ * ```
  */
-export const MaterialAssetSchema = z
-  .discriminatedUnion('type', [TslMaterialSchema, PlainMaterialSchema])
-  .describe(
-    "A material: its type and three parameters, and a node material's TSL file and inputs."
-  );
+export const createMaterialAssetSchema = <const P extends readonly FeatureSchemaPart[]>(
+  parts: P
+) => {
+  type Schema = ReturnType<typeof buildMaterialAssetSchema<P>>;
+  let schema = builtSchemas.get(parts) as Schema | undefined;
+  if (!schema) {
+    schema = buildMaterialAssetSchema(parts);
+    builtSchemas.set(parts, schema);
+  }
+  return schema;
+};
+
+/**
+ * A material JSON (`*.material.json`, a scene's or a mesh's inline material) with the kernel's
+ * fields: the runtime's `MatProps` for `createMaterial`, a feature's fields aside (see
+ * `createMaterialAssetSchema`). A node material type with its TSL file, `staticDefines`, `inputs`
+ * and `nodes`, or another three material type with its `params`.
+ */
+export const MaterialAssetSchema = createMaterialAssetSchema([]);
 
 /**
  * A union with one member per `type` literal, as the runtime's `MatProps` has them: zod infers one
@@ -299,6 +377,7 @@ export type PerType<T> = T extends { type: infer Type }
     : never
   : never;
 
-/** A material JSON (`*.material.json`), one member per `type`, as {@link MaterialAssetSchema}
- * validates it. */
+/** A material JSON (`*.material.json`) with the kernel's fields, one member per `type`, as
+ * {@link MaterialAssetSchema} validates it (a feature's fields are typed by
+ * `createMaterialAssetSchema` with its parts). */
 export type MaterialAsset = PerType<z.infer<typeof MaterialAssetSchema>>;

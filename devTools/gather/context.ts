@@ -10,7 +10,6 @@ import type {
   ImportedAsset,
   ImpostorAsset,
   LightAsset,
-  MaterialAsset,
   MergeMaterialAsset,
   MergeMaterialSlotTexture,
   PostFxAsset,
@@ -27,7 +26,7 @@ import { listSourceFiles } from '../files';
 import type { createSettingsResolver } from '../assetPipeline/settings';
 import type { RegisteredFont } from './fonts';
 import type { GeneratedLoaders } from './output';
-import type { EngineMeshAsset, EngineSceneAsset } from './engineSchemas';
+import type { EngineMaterialAsset, EngineMeshAsset, EngineSceneAsset } from './engineSchemas';
 import { GATHERED_SUFFIXES, hasGatheredSaveData, type GatheredJsonType } from './gatheredJson';
 import type { GatherLog } from './log';
 import { warnOnStaleSaveData, type SaveDataHolder } from './saveEntries';
@@ -78,7 +77,7 @@ export type Registries = {
   /** Texture sets (p303 D1), in their own id space: their defaults filled in, as scenes get them */
   textureSets: Record<string, TextureSetDef & { __sourcePath?: string }>;
   impostors: Record<string, ImpostorAsset>;
-  materials: Record<string, MaterialAsset>;
+  materials: Record<string, EngineMaterialAsset>;
   /** Merge material palettes (p374), in the materials' id space */
   mergeMaterials: Record<string, MergeMaterialAsset>;
   /** Each palette slot's array, by its texture id (`<paletteId>.<slot>`), in the textures' id

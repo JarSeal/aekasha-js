@@ -1,5 +1,7 @@
+import type { TerrainBlock } from './TerrainBlocks';
+
 /**
- * The terrain feature's install state, which its API reads (a leaf: imports nothing).
+ * The terrain feature's install state, which its API reads (a leaf: imports types only).
  * @internal
  */
 export const terrainState = {
@@ -11,6 +13,9 @@ export const terrainState = {
   hasInstancing: false,
   /** Counts the scene exits: a spawn whose count changed while it awaited was left behind */
   sceneVisit: 0,
+  /** The spawned blocks by their mesh entity (`getTerrainBlockOfEntity`): set when a spawn ends,
+   * deleted by its `dispose`, cleared by the scene's exit */
+  blocksByEntity: new Map<number, TerrainBlock>(),
 };
 
 /**

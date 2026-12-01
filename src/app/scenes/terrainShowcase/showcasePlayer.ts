@@ -8,7 +8,8 @@ import {
   deleteFollowObjectCameraRig,
   type FollowObjectCameraParams,
 } from 'aekasha/toolkit/ecs';
-import { createDecalPool, spawnDecal } from 'aekasha/toolkit/terrain';
+import { createDecalPool, spawnDecal, type AtlasDecalSource } from 'aekasha/decals';
+import { registerTerrainDecalSurface } from 'aekasha/toolkit/terrain';
 import { createCharacterVisualAsync } from '../../shared/characterVisual';
 
 // The showcase's player (p310 Phase 2): the gym's dynamic character with its TANK brain (WASD,
@@ -37,6 +38,8 @@ const PRINT_TINTS: Record<string, string> = {
   showcaseWetlands: '#666666',
 };
 const PRINT_LIFETIME_SEC = 60;
+/** The print every step stamps */
+const BOOT_PRINT: AtlasDecalSource = { kind: 'ATLAS', cell: 'footprintBoot' };
 
 const getGridKey = (gridX: number, gridZ: number) => `${gridX},${gridZ}`;
 
@@ -134,6 +137,8 @@ const startFootprints = (player: DynamicCharacter, blocks: TerrainBlock[]) => {
     const grid = getTerrainBlock(block.id)?.grid;
     if (grid) byGrid.set(getGridKey(grid.x, grid.z), block);
   }
+  // The prints follow each block's own grid
+  registerTerrainDecalSurface();
   const pool = createDecalPool({
     id: SYSTEM_ID,
     material: 'decalsGround_blend',
@@ -141,7 +146,8 @@ const startFootprints = (player: DynamicCharacter, blocks: TerrainBlock[]) => {
     maxDecals: 128,
   });
   const { state } = player.controller;
-  const position = { x: 0, z: 0 };
+  // A block's surface gives the height: y is read only on other meshes
+  const position = { x: 0, y: 0, z: 0 };
   let lastX = state.position.x;
   let lastZ = state.position.z;
   let walked = 0;
@@ -170,11 +176,11 @@ const startFootprints = (player: DynamicCharacter, blocks: TerrainBlock[]) => {
     position.x = lastX - side * FOOT_OFFSET * headZ;
     position.z = lastZ + side * FOOT_OFFSET * headX;
     spawnDecal(pool, {
-      target: block,
+      target: block.meshEntityId,
       position,
       // v (the cell's top: the toe) along the heading
       rotation: Math.atan2(-headX, -headZ),
-      cell: 'footprintBoot',
+      source: BOOT_PRINT,
       color: PRINT_TINTS[block.id],
       lifetimeSec: PRINT_LIFETIME_SEC,
     });

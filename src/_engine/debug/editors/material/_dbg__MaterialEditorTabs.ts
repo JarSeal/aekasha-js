@@ -143,12 +143,12 @@ const getRecordProps = (
   },
 });
 
-/** "Reset params": removes the material's overrides only (its settings and camera stay), disabled
- * while it has none. */
+/** "Reset params": removes the material's overrides only (params, TSL inputs and layers such as
+ * decals; its settings and camera stay), disabled while it has none. */
 const createResetParamsButton = (ctx: MaterialEditorTabsCtx, materialId: string | undefined) =>
   createClearLSButton({
     icon: 'arrowCounterClockwise',
-    title: 'Reset params (removes the edited params and TSL inputs of this material)',
+    title: 'Reset params (removes the edited params, TSL inputs and decals of this material)',
     hasData: () => Boolean(materialId && readMaterialRecord(materialId).overrides),
     watchKey: materialId ? getMaterialRecordKey(materialId) : undefined,
     onClear: () => {

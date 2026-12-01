@@ -116,11 +116,11 @@ export const installTextMeasureProbe = (world: ECSWorld, state: TextMeasureState
     for (const key of FIGURE_KEYS) avg[key] = p.sum[key] / p.frames;
     const { params } = state;
     // The station's batch: the grid's texts (and the followers', which share it), the labels'
-    // (a plate: 2 texels), none for the anchors
+    // (a plate: 2 texels), none for the anchors and the decals (their pool's table)
     const rows =
       params.case === 'followers'
         ? params.count + params.staticCount
-        : params.case === 'anchors'
+        : params.case === 'anchors' || params.case === 'decals'
           ? 0
           : params.count;
     const effectTexels =

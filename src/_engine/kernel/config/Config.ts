@@ -39,6 +39,7 @@ export const DEFAULT_DEBUG_DRAWER_TAB_ORDER = [
   'streamingControls',
   'mergingControls',
   'textControls',
+  'decalsControls',
   'deviceCapabilitiesControls',
 ];
 

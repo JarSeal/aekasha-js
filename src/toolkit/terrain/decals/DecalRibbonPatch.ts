@@ -16,7 +16,7 @@
 import type { AtlasCellRect } from 'aekasha';
 import { createBlockSurfaceSample, sampleBlockSurface } from '../blocks/BlockSurface';
 import type { BlockSurface } from '../blocks/BlockSurface';
-import type { DecalPatchArrays, DecalPatchCounts } from './DecalPatch';
+import type { DecalPatchArrays, DecalPatchCounts } from 'aekasha/decals';
 
 /** A step's growth when the rows don't fit the arrays */
 const STEP_GROWTH = 1.25;

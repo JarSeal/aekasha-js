@@ -14,8 +14,9 @@
   [Spatial index](hub:features/spatial-index)), `impostors` (see
   [LOD and impostors](hub:features/lod#exporting-an-impostor)) and `mergeGroups` (see
   [Mesh merging](hub:features/mesh-merging#auto)), `textureSets` and `textureSetArrays` (see
-  [Terrain](hub:features/terrain#using-a-set)), and `fonts` (see
-  [Text](hub:features/text#loading-a-font)).
+  [Terrain](hub:features/terrain#using-a-set)), `fonts` (see
+  [Text](hub:features/text#loading-a-font)), and `decals`, the decals its load places on its
+  meshes (see [Decals](hub:features/decals#in-a-scene-json)).
 - `name` is the scene's name in the debugger's scene lists.
 
 ## The asset types
@@ -32,7 +33,7 @@ The engine finds every file with one of these suffixes under `src/` by itself:
 | `*.textureArray.json`  | Textures of one size as the layers of one array texture.                                                                     |
 | `*.textureAtlas.json`  | Images packed into one layout as cells, a texture per map slot.                                                              |
 | `*.textureSet.json`    | A [texture set](hub:features/terrain): a surface's packed PBR maps and size.                                                 |
-| `*.material.json`      | A material: a three.js one, or a TSL node material with its `tslFile`.                                                       |
+| `*.material.json`      | A material: three.js's, or a TSL node material (`tslFile`); its [decals](hub:features/decals#material-decals).               |
 | `*.mergeMaterial.json` | A [merge material palette](hub:features/mesh-merging#palettes-several-materials-in-one-draw): several materials in one draw. |
 | `*.mesh.json`          | A mesh: its geometry, material, transform, shadows and levels of detail.                                                     |
 | `*.importedAsset.json` | A glTF or GLB model to import, and how the asset pipeline optimizes it.                                                      |
@@ -217,7 +218,8 @@ A scene lists the materials it uses, and the gather adds the textures they name 
 `params` texture slots (`map`, `normalMap`, …) and their TSL `inputs` and `nodes` (a texture id,
 `{ "texture": … }`, a texture array's `{ "textureArray": … }`, an atlas cell's
 `{ "atlas": …, "slot": … }`, which adds the slot's texture, and a texture set's
-`{ "textureSet": … }`, which adds its packing's); and the scene's spot lights' cookies
+`{ "textureSet": … }`, which adds its packing's); a material's
+[`decals`](hub:features/decals#material-decals) (each decal's atlas slots); and the scene's spot lights' cookies
 (`map`), its `backgroundTexture` and the cube texture a sky box it lists names by `textureId`
 alone (see [a cube map](hub:features/sky-box#a-cube-map)). The added textures come after the listed ones, each once,
 and load, release and stream with the scene as listed ones do.
@@ -247,7 +249,8 @@ and `postFxEnabled` to PostFX (`postFx()`), `spatialDomains` to the spatial inde
 `impostors` and a mesh's `lod` to LOD (`lod()`), `mergeGroups` and a mesh's `merge` to mesh
 merging (`merging()`), and `textureSets` and `textureSetArrays` (which the gather fills from the
 materials' `{ textureSet }` and `{ textureSetArray }` inputs too) to texture sets
-(`textureSets()`), `fonts` to [text](hub:features/text) (`text()`), and `worldBounds` (unless
+(`textureSets()`), `fonts` to [text](hub:features/text) (`text()`), `decals` and a material's `decals` to
+[decals](hub:features/decals) (`decals()`), and `worldBounds` (unless
 `null`) to [physics](hub:features/physics#world-bounds) (`physics()`). The gatherer writes the features each scene's data uses into the generated data
 (the scene's `__features`), and `InitEngine` checks every scene, loaded or not, against its
 `features` before anything boots:

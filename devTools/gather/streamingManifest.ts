@@ -25,6 +25,7 @@ import {
   isTextureSetInputRef,
   type TextureSetPackingData,
 } from '../../src/_engine/features/texturesets/TextureSetRefs';
+import { getMaterialDecalDependencies } from '../../src/_engine/features/decals/MaterialDecalRefs';
 import { isCellInRange, packCellKey } from '../../src/_engine/utils/CellKey';
 import type { GatherContext } from './context';
 import type { SceneJSON } from './sceneAssets';
@@ -135,15 +136,22 @@ const addTextureRefs = (value: unknown, listed: Listed, refs: Refs) => {
   }
 };
 
+/** A material's listed textures: what its `params`, `inputs` and `nodes` name, and its decals'
+ * atlas slots (p396 D2) */
 const addMaterialFieldRefs = (mat: unknown, listed: Listed, refs: Refs) => {
-  const { params, inputs, nodes } = (mat ?? {}) as {
+  const { params, inputs, nodes, type, decals } = (mat ?? {}) as {
     params?: unknown;
     inputs?: unknown;
     nodes?: unknown;
+    type?: unknown;
+    decals?: unknown;
   };
   addTextureRefs(params, listed, refs);
   addTextureRefs(inputs, listed, refs);
   addTextureRefs(nodes, listed, refs);
+  for (const { id } of getMaterialDecalDependencies(decals, type)) {
+    if (listed.textures.has(id)) refs.textures.add(id);
+  }
 };
 
 /** A geometry id's references: a listed geometry (a LOD level `<geo>#lod<n>` names its base), or

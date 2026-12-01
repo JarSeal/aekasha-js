@@ -55,8 +55,8 @@ toolkit's block generators register from an install with
 A block with a [scatter](#terrain-scatter) needs [`instancing()`](api:instancing) too, and the
 toolkit's scatter generator registers the same way, with
 [`registerTerrainScatter()`](api:registerTerrainScatter). [Decal sets](#terrain-decals) are
-`terrain()`'s; the toolkit's runtime decal pools are merge groups, so they need
-[`merging()`](api:merging).
+`terrain()`'s; runtime decals are the [decals](hub:features/decals) feature's pools, which need
+[`decals()`](api:decals) and [`merging()`](api:merging).
 
 ## A texture set
 
@@ -700,7 +700,10 @@ Decals add the unique detail no tiling has, and cost only where they lie: tyre t
 stains, scorch marks, footprints, wet patches. A decal is a small mesh on the surface, UV'd into a
 cell of a decal atlas, drawn after the ground (`renderOrder` 10) in a decal material. Ækasha
 renders forward, with no G-buffer to project screen-space decals into, so its decals are meshes:
-lit, shadowed, culled, merged and wet like any surface.
+lit, shadowed, culled, merged and wet like any surface. The pools, decals placed on any mesh and a
+material's own decals are the [Decals](hub:features/decals) feature's; this section is what
+terrain adds: the atlases and the decal material, decal sets from Blender, and decals that follow
+a block's own grid.
 
 ### Decal atlases and the material
 
@@ -758,28 +761,33 @@ scene's `decalSets` and spawns with [`spawnDecalSet`](api:spawnDecalSet). Its me
 `renderOrder` (default 10), receive shadows and never cast; a node's `merge` custom prop merges
 them (`CUTOUT` into a `BAKED` group, `BLEND` into a `BATCHED` one).
 
-### Runtime decals
+### Runtime decals on blocks
 
-A pool ([`createDecalPool`](api:createDecalPool)) is a [`BATCHED` merge
-group](hub:features/mesh-merging#pools-decals-and-other-short-lived-members) of up to `maxDecals`
-decals (128), drawn as **one render object**, which recycles its oldest decal when it's full:
+The pools are the [decals](hub:features/decals#stamping-decals-pools) feature's: a
+[`BATCHED` merge group](hub:features/mesh-merging#pools-decals-and-other-short-lived-members) of up
+to `maxDecals` decals (128), drawn as **one render object**, which recycles its oldest decal when
+it's full. On a block, a decal follows the block's own grid once the scene's code has called
+[`registerTerrainDecalSurface()`](api:registerTerrainDecalSurface) (from the code that stamps, not
+the app's install: the block surface's code would join the first download):
 
 ```ts
+import { createDecalPool, spawnDecal } from 'aekasha/decals';
 import { spawnTerrainBlock } from 'aekasha/terrain';
-import { createDecalPool, createDecalTrail, spawnDecal } from 'aekasha/toolkit/terrain';
+import { createDecalTrail, registerTerrainDecalSurface } from 'aekasha/toolkit/terrain';
 
 const block = await spawnTerrainBlock('meadow');
 if (!block) return;
+registerTerrainDecalSurface();
 const prints = createDecalPool({
   id: 'prints',
   material: 'decalsGround_blend',
   atlas: 'decalsGround',
 });
 spawnDecal(prints, {
-  target: block,
-  position: foot,
+  target: block.meshEntityId,
+  position: { x: foot.x, y: 0, z: foot.z }, // the block gives the height
   rotation: heading,
-  cell: 'footprintBoot',
+  source: { kind: 'ATLAS', cell: 'footprintBoot' },
   lifetimeSec: 20,
 });
 
@@ -798,23 +806,26 @@ const wheel = createDecalTrail(tracks, {
 // each frame: wheel.addPoint(x, z)
 ```
 
-- [`spawnDecal`](api:spawnDecal) stamps a patch of the block's own grid under the decal, so it
-  follows the ground exactly, without reading more than the cells under it.
-  [`spawnRibbonDecal`](api:spawnRibbonDecal) lays a strip along a path, its cell repeating along
-  it, and [`createDecalTrail`](api:createDecalTrail) stamps one every 2 m behind a moving point.
-  [`spawnMeshDecalAsync`](api:spawnMeshDecalAsync) projects onto any plain mesh with three's
-  `DecalGeometry` (loaded on first use; fine on props, costly on large meshes).
-- A decal with `lifetimeSec` fades out over its last `fadeSec`; a full pool fades its oldest
-  eighth out by their place in line. The pool belongs to its scene: the exit deletes it.
-- Visual only: a cell drawn from a list and a missing rotation come from the named stream
-  `decals`, so a replayed scene stamps the same decals.
+- [`spawnDecal`](api:DecalSpawn.spawnDecal) on a block's mesh stamps a patch of the block's own
+  grid under the decal, so it follows the ground exactly, without reading more than the cells
+  under it; a decal whose centre is off the block misses (`null`), and one across two blocks is
+  cut at the edge. Without `registerTerrainDecalSurface()` the block is a plain mesh: the decal is
+  clipped from its triangles and needs a `normal`.
+- [`spawnRibbonDecal`](api:spawnRibbonDecal) lays a strip along a path, its cell repeating along
+  it, and [`createDecalTrail`](api:createDecalTrail) stamps one every 2 m behind a moving point:
+  both sample the block and draw into an engine pool.
+- [`getTerrainBlockOfEntity`](api:getTerrainBlockOfEntity) is how the block surface knows a
+  block's mesh.
+- The old `createDecalPool`, `spawnDecal` and `spawnMeshDecalAsync` on `aekasha/toolkit/terrain`
+  still work, deprecated wrappers over `aekasha/decals` until toolkit 4.0.0.
 - **Measured** (Windows Chrome, RDNA 3): 128 footprints and 64 track segments are 2 render
   objects; the CPU frame 0.75 ms against 1.74 with a mesh per decal (WebGPU), 0.61 against 1.66
   (WebGL2, one multi-draw a pool); the batch's buffers the same size after 10 minutes of 60
   spawns a second.
 
-Choosing a mode, the atlases' maps and your own decals, the Blender steps, the parameters and
-the pitfalls: [Terrain decals](repo:docs/techniques/terrain-decals.md).
+The Blender steps, decal sets' and ribbons' parameters and the terrain pitfalls:
+[Terrain decals](repo:docs/techniques/terrain-decals.md); the atlases' maps, your own cells,
+choosing a mode and the pools' parameters: [Decals](repo:docs/techniques/decals.md).
 
 ## Debugging
 
@@ -946,9 +957,11 @@ handbook's matrix.
   [`generateLeafCard`](api:generateLeafCard) and
   [`saveLeafCardGeometry`](api:saveLeafCardGeometry): the items.
 - [`spawnDecalSet`](api:spawnDecalSet) and [`getDecalSet`](api:getDecalSet) (`aekasha/terrain`):
-  decal sets; [`createDecalPool`](api:createDecalPool), [`spawnDecal`](api:spawnDecal),
-  [`spawnRibbonDecal`](api:spawnRibbonDecal), [`createDecalTrail`](api:createDecalTrail) and
-  [`spawnMeshDecalAsync`](api:spawnMeshDecalAsync): runtime decals;
+  decal sets; [`getTerrainBlockOfEntity`](api:getTerrainBlockOfEntity) (`aekasha/terrain`),
+  [`registerTerrainDecalSurface`](api:registerTerrainDecalSurface),
+  [`spawnRibbonDecal`](api:spawnRibbonDecal) and [`createDecalTrail`](api:createDecalTrail):
+  runtime decals on blocks, in the [decals](hub:features/decals) feature's pools
+  ([`createDecalPool`](api:DecalPools.createDecalPool), [`spawnDecal`](api:DecalSpawn.spawnDecal));
   [`setupDecalMaterial`](api:setupDecalMaterial): the decal material;
   [`defineDecalGenerator`](api:defineDecalGenerator) and
   [`bakeDecalGenerator`](api:bakeDecalGenerator): decal generators.
@@ -987,7 +1000,8 @@ handbook's matrix.
   ([terrain blocks from Blender](repo:docs/techniques/terrain-blocks-blender.md) and
   [procedural terrain meshes](repo:docs/techniques/terrain-procedural-meshes.md)), its dressing
   ([terrain scatter](repo:docs/techniques/terrain-scatter.md),
-  [terrain decals](repo:docs/techniques/terrain-decals.md)) and the
+  [terrain decals](repo:docs/techniques/terrain-decals.md), over the general
+  [decals](repo:docs/techniques/decals.md)) and the
   [techniques index](repo:docs/techniques/README.md) (which technique for which game).
 - The API reference: [`aekasha/texturesets`](hub:documentation/aekasha/texturesets),
   [`aekasha/terrain`](hub:documentation/aekasha/terrain),

@@ -13,8 +13,10 @@ import type { CameraAsset } from './CameraSchema';
 import type { GeoAssetProps, GeoProps as GeoPropsJson } from './GeometrySchema';
 import type { ImportedAsset } from './ImportedAssetSchema';
 import type { LightAsset } from './LightSchema';
+import type { decalsSchemaPart } from '../features/decals/DecalSchema';
 import type {
   AtlasCellInputSchema,
+  createMaterialAssetSchema,
   MaterialAsset,
   PerType,
   TextureArrayInputSchema,
@@ -114,6 +116,18 @@ describe('the asset JSONs fit their runtime types', () => {
   test('material (*.material.json) → MatProps', () => {
     expectTypeOf<MaterialAsset>().toExtend<MatProps>();
     expectTypeOf<ExtraKeys<MaterialAsset, MatProps>>().toEqualTypeOf<ToolingKeys>();
+  });
+
+  test("material with the decals feature's field (p396 D2) → MatProps", () => {
+    type DecalsMaterialAsset = PerType<
+      z.infer<ReturnType<typeof createMaterialAssetSchema<[typeof decalsSchemaPart]>>>
+    >;
+    type DecalJson = NonNullable<DecalsMaterialAsset['decals']>[number];
+    type Decal = NonNullable<MatProps['decals']>[number];
+    expectTypeOf<DecalsMaterialAsset>().toExtend<MatProps>();
+    expectTypeOf<ExtraKeys<DecalsMaterialAsset, MatProps>>().toEqualTypeOf<ToolingKeys>();
+    expectTypeOf<ExtraKeys<DecalJson, Decal>>().toEqualTypeOf<never>();
+    expectTypeOf<ExtraKeys<DecalJson['uv'], Decal['uv']>>().toEqualTypeOf<never>();
   });
 
   test('texture (*.texture.json) → TextureProps', () => {

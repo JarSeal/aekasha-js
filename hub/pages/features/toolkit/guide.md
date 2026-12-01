@@ -22,7 +22,7 @@ src/toolkit/
     debug/                  the terrain material's debug views (debug builds only)
     procedural/             the surface generators' API; <id>/<id>.generator.ts, ten of them
     scatter/                terrainScatter: the terrain scatter generator
-    decals/                 the decal material, runtime decals; generators/: nine decal generators
+    decals/                 the decal material, decals on blocks; generators/: nine decal generators
     textures/               MacroNoise, RippleAtlas: the shared textures' bakes
   models/<category>/<id>/   the model next to its *.importedAsset.json
   fonts/<id>/               a font next to its *.font.json and licences; CREDITS.md
@@ -129,8 +129,9 @@ any material:
   one draw a scatter cell), fitted at its aspect, a share of them turned brown (`autumn`),
   alpha-tested with `alphaToCoverage`, wet by the surface conditions.
 - **`decalsGround_blend`**, **`decalsGround_cutout`**, **`decalsStructure_blend`** and
-  **`decalsStructure_cutout`**: [decals](hub:features/terrain#terrain-decals)
-  ([`setupDecalMaterial`](api:setupDecalMaterial), one TSL file) of the two decal atlases, any cell
+  **`decalsStructure_cutout`**: what the [decals](hub:features/decals) feature's pools and placed
+  decals draw with ([`setupDecalMaterial`](api:setupDecalMaterial), one TSL file), any cell of the
+  two decal atlases
   at the mesh's UV, faded at its edges by its second UV set, wet by the surface conditions with
   their puddles in the decal's puddle mask; `BLEND` sorted and soft, `CUTOUT` opaque and
   alpha-tested.
@@ -206,14 +207,18 @@ The surfaces and the TSL pieces terrain materials are built from (the
   blocks by the conventions and export them ([the
   workflow](repo:docs/techniques/terrain-blocks-blender.md)), and scatter rocks and lay decals on
   them.
-- **Decals** (`decals/`): the decal material, runtime decal pools
-  ([`createDecalPool`](api:createDecalPool), [`spawnDecal`](api:spawnDecal),
-  [`spawnRibbonDecal`](api:spawnRibbonDecal), [`createDecalTrail`](api:createDecalTrail),
-  [`spawnMeshDecalAsync`](api:spawnMeshDecalAsync)) and nine decal generators
-  ([`defineDecalGenerator`](api:defineDecalGenerator), [`bakeDecalGenerator`](api:bakeDecalGenerator)),
-  over the decal atlases `decalsGround` and `decalsStructure` (ambientCG scans and generated cells)
-  ([Terrain decals](hub:features/terrain#terrain-decals),
-  [the handbook](repo:docs/techniques/terrain-decals.md)).
+- **Decals** (`decals/`): the decal material, decals on terrain blocks
+  ([`registerTerrainDecalSurface`](api:registerTerrainDecalSurface): a decal of the
+  [decals](hub:features/decals) feature's pools following a block's own grid;
+  [`spawnRibbonDecal`](api:spawnRibbonDecal), [`createDecalTrail`](api:createDecalTrail)) and nine
+  decal generators ([`defineDecalGenerator`](api:defineDecalGenerator),
+  [`bakeDecalGenerator`](api:bakeDecalGenerator)), over the decal atlases `decalsGround` and
+  `decalsStructure` (ambientCG scans and generated cells)
+  ([Terrain decals](hub:features/terrain#terrain-decals), the handbook's
+  [Decals](repo:docs/techniques/decals.md) and
+  [Terrain decals](repo:docs/techniques/terrain-decals.md)). The pools moved into the engine:
+  `createDecalPool`, `spawnDecal` and `spawnMeshDecalAsync` here are deprecated wrappers over
+  `aekasha/decals`, removed in toolkit 4.0.0.
 - **Terrain scatter** (`scatter/`): the generator `terrainScatter`, which
   [`registerTerrainScatter`](api:registerTerrainScatter) registers (from an install) for the
   `instancing()` feature's `*.scatter.json`s: Poisson-disk points on a block, kept by its painted

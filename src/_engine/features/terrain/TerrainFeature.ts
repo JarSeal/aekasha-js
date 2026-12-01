@@ -32,6 +32,7 @@ export const terrain = (): EngineFeature => ({
     ctx.addSceneHooks({
       exit: () => {
         terrainState.sceneVisit++;
+        terrainState.blocksByEntity.clear();
       },
     });
   },

@@ -11,7 +11,15 @@ export type TextBenchApi = 'webgpu' | 'webgl';
 const TEXT_BENCH_APIS: readonly string[] = ['webgpu', 'webgl'];
 
 /** The suites: the station's cases (`src/app/scenes/textShowcase/textShowcaseMeasure.ts`) */
-export type TextBenchSuite = 'world' | 'behind' | 'setText' | 'followers' | 'effects' | 'labels';
+export type TextBenchSuite =
+  | 'world'
+  | 'behind'
+  | 'setText'
+  | 'followers'
+  | 'effects'
+  | 'labels'
+  | 'decals'
+  | 'decalBake';
 const TEXT_BENCH_SUITES: readonly string[] = [
   'world',
   'behind',
@@ -19,8 +27,11 @@ const TEXT_BENCH_SUITES: readonly string[] = [
   'followers',
   'effects',
   'labels',
+  'decals',
+  'decalBake',
 ];
-/** The suites run without `--suites`: p392's (`effects` and `labels` are asked for by name) */
+/** The suites run without `--suites`: p392's (`effects`, `labels`, `decals` and `decalBake` are
+ * asked for by name) */
 const DEFAULT_TEXT_BENCH_SUITES: TextBenchSuite[] = ['world', 'behind', 'setText', 'followers'];
 
 /** The `effects` suite's default cases: the station's `textMeasureEffect` values in
@@ -66,6 +77,9 @@ export type TextBenchArgs = {
   /** The `labels` suite's counts: MSDF labels and HTML world anchors at each (0: their
    * references) */
   labelCounts: number[];
+  /** The `decals` suite's text decals, on the flat wall and on the rippled one (each against its
+   * wall alone) */
+  decalCount: number;
   /** The pages' device scale factor: the canvas's pixels per CSS pixel (2: four times the
    * fragments) */
   dpr: number;
@@ -105,6 +119,7 @@ export const parseTextBenchArgs = (argv: string[]): { args: TextBenchArgs } | { 
     effects: [...TEXT_BENCH_EFFECTS],
     effectCounts: [1_000, 10_000],
     labelCounts: [0, 100, 1_000],
+    decalCount: 64,
     dpr: 1,
     warmupFrames: 120,
     frames: 300,
@@ -120,6 +135,7 @@ export const parseTextBenchArgs = (argv: string[]): { args: TextBenchArgs } | { 
     '--dynamic-count',
     '--static-count',
     '--set-text',
+    '--decal-count',
     '--effects',
     '--effect-counts',
     '--label-counts',
@@ -170,11 +186,17 @@ export const parseTextBenchArgs = (argv: string[]): { args: TextBenchArgs } | { 
       const n = Number(value);
       if (!(n >= 0.5 && n <= 4)) return { error: `--dpr: 0.5 to 4 (${value})` };
       args.dpr = n;
-    } else if (arg === '--dynamic-count' || arg === '--static-count' || arg === '--set-text') {
+    } else if (
+      arg === '--dynamic-count' ||
+      arg === '--static-count' ||
+      arg === '--set-text' ||
+      arg === '--decal-count'
+    ) {
       const n = toCount(value!);
       if (!isCount(n)) return { error: `${arg}: 0 to ${MAX_TEXT_BENCH_COUNT} (${value})` };
       if (arg === '--dynamic-count') args.dynamicCount = n;
       else if (arg === '--static-count') args.staticCount = n;
+      else if (arg === '--decal-count') args.decalCount = n;
       else args.setTextCount = n;
     } else if (arg === '--warmup' || arg === '--frames' || arg === '--repeat') {
       const n = Number(value);
@@ -263,8 +285,40 @@ export const getTextBenchCases = (args: TextBenchArgs): TextBenchCase[] => {
       }
     }
   };
+  // Text decals on the flat wall (a quad per glyph) and the rippled one (the glyph grid), each
+  // against its wall alone
+  const decals = () => {
+    const counts = [...new Set([0, args.decalCount])].sort((a, b) => a - b);
+    for (const surface of ['flat', 'ripple'] as const) {
+      for (const count of counts) {
+        cases.push({
+          suite: 'decals',
+          label: `decals ${surface} ${fmt(count)}`,
+          params: {
+            textMeasure: 'decals',
+            textMeasureCount: String(count),
+            textMeasureDecalSurface: surface,
+          },
+          ...(count > 0 ? { reference: `decals ${surface} 0` } : {}),
+        });
+      }
+    }
+  };
+  // A crate's eight material decals live and baked (p398 Phase 4), each against the plain material
+  const decalBake = () => {
+    for (const bake of ['none', 'live', 'baked'] as const) {
+      cases.push({
+        suite: 'decalBake',
+        label: `decalBake ${bake}`,
+        params: { textMeasure: 'decalBake', textMeasureDecalBake: bake },
+        ...(bake !== 'none' ? { reference: 'decalBake none' } : {}),
+      });
+    }
+  };
   for (const suite of args.suites) {
     if (suite === 'labels') labels();
+    else if (suite === 'decals') decals();
+    else if (suite === 'decalBake') decalBake();
     else if (suite === 'effects') {
       for (const count of args.effectCounts) effects(count);
     } else if (suite === 'world') grid('world', 'front');

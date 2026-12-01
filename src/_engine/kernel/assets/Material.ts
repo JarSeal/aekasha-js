@@ -15,6 +15,8 @@ import { recordAssetOwner, retagAssetOwner } from './AssetOwners';
 import { warnIfAssetPropsIgnored } from './AssetPropsDiff';
 import { getSceneRetainedTextures } from '../scene/SceneHooks';
 import { applyTslGraph } from './MaterialTsl';
+import { applyMaterialLayers, hasMaterialLayers } from './MaterialLayers';
+import type { MaterialDecal } from '../../features/decals/DecalTypes';
 
 /**
  * A material the registry holds: any of three's materials. The same type as `THREE.Material`
@@ -98,6 +100,13 @@ export type MatProps = {
   /** The id of the TSL functions: a {@link _engine/kernel/assets/MaterialTsl!registerTslMaterial} registration (looked up first) or
    * a loaded TSL file's material id. Default: `id` (variants use their base's). */
   tslMaterialId?: string;
+  /** Decals placed in the UV space of every mesh drawn with the material, a later one over an
+   * earlier one, at most 8: the `decals()` feature's material decal layer builds them in (a mesh or
+   * node material type; a variant has its base's). Without the feature the key does nothing. */
+  decals?: readonly MaterialDecal[];
+  /** The decals a `BAKED` decal in `decals` was baked from (the material editor's rebake): not
+   * built, dropped from a production build's data. */
+  decalsSource?: readonly MaterialDecal[];
 } & (
   | { type: 'LINEBASIC'; params?: AllowTextureStrings<THREE.LineBasicMaterialParameters> }
   | { type: 'LINEDASHED'; params?: AllowTextureStrings<THREE.LineDashedMaterialParameters> }
@@ -237,6 +246,19 @@ const MATERIAL_CLASSES: Record<MatProps['type'], MaterialClass> = {
   TOONNODEMATERIAL: THREE.MeshToonNodeMaterial,
 };
 
+/** A plain mesh type's node class, which a material with layers is built as (the class three's
+ * renderer converts it to anyway, `NodeLibrary.fromMaterial`, from the same params) */
+const LAYERED_PLAIN_CLASSES: Partial<Record<MatProps['type'], MaterialClass>> = {
+  BASIC: THREE.MeshBasicNodeMaterial,
+  LAMBERT: THREE.MeshLambertNodeMaterial,
+  MATCAP: THREE.MeshMatcapNodeMaterial,
+  NORMAL: THREE.MeshNormalNodeMaterial,
+  PHONG: THREE.MeshPhongNodeMaterial,
+  PHYSICAL: THREE.MeshPhysicalNodeMaterial,
+  STANDARD: THREE.MeshStandardNodeMaterial,
+  TOON: THREE.MeshToonNodeMaterial,
+};
+
 /** A material's `params` as its constructor takes them: a texture slot's id as the registered
  * texture (an unregistered one left out, warned), a `[x, y]` normal scale as a `Vector2` */
 const resolveMaterialParams = (params: MatProps['params'], id: string | undefined) => {
@@ -270,7 +292,10 @@ const resolveMaterialParams = (params: MatProps['params'], id: string | undefine
  * TSL input it samples one white texel (warned). A `normalScale` or `clearcoatNormalScale` given as
  * `[x, y]` or `{ x, y }` (a material JSON's) becomes a `Vector2`. A node material's TSL graph
  * ({@link TslMaterialProps}) runs its `setup` first, then its `nodes` sockets' functions, which
- * may set a socket `setup` set again (the debug env warns).
+ * may set a socket `setup` set again (the debug env warns). Then each registered material layer
+ * whose key the props have builds its value in ({@link _engine/kernel/assets/MaterialLayers!registerMaterialLayer}); a plain mesh type
+ * with one (`STANDARD`, …) is built as its node class (`MeshStandardNodeMaterial`, …), `userData.type`
+ * still the props' type.
  * @throws for an unknown `type`; for a TSL material whose file isn't loaded (see
  * {@link _engine/kernel/assets/MaterialTsl!loadTslMaterialFileAsync}) and that no {@link _engine/kernel/assets/MaterialTsl!registerTslMaterial} call registered, whose
  * TSL export isn't a function, or whose input value can't be made into a uniform
@@ -297,7 +322,9 @@ export const createMaterial = (props: MatProps) => {
   }
 
   const type = props.type;
-  const MaterialClass: MaterialClass | undefined = MATERIAL_CLASSES[type];
+  const hasLayers = hasMaterialLayers(props);
+  const MaterialClass: MaterialClass | undefined =
+    (hasLayers ? LAYERED_PLAIN_CLASSES[type] : undefined) ?? MATERIAL_CLASSES[type];
   if (!MaterialClass) {
     const msg = `Incomplete properties for material (id: ${id}).`;
     lerror(msg);
@@ -305,10 +332,19 @@ export const createMaterial = (props: MatProps) => {
   }
   const mat = new MaterialClass(resolveMaterialParams(props.params, id));
   if (props.userData) mat.userData = props.userData;
+  // The props' type, also for a plain type built as its node class
   mat.userData.type = type;
 
-  // Only a node material has a TSL graph (a plain one's id may name a registration)
-  if ((mat as THREE.NodeMaterial).isNodeMaterial) applyTslGraph(mat as THREE.NodeMaterial, props);
+  // Only a node material has a TSL graph (a plain one's id may name a registration) and layers,
+  // which apply after it, wrapping the sockets it set
+  if ((mat as THREE.NodeMaterial).isNodeMaterial) {
+    applyTslGraph(mat as THREE.NodeMaterial, props);
+    if (hasLayers) applyMaterialLayers(mat as THREE.NodeMaterial, props);
+  } else if (hasLayers) {
+    lwarn(
+      `Material "${id}" of type ${type} has a material layer's key, which only a mesh or node material type takes: the layer is left out.`
+    );
+  }
 
   if (props.debugData) {
     if (props.debugData.name) {

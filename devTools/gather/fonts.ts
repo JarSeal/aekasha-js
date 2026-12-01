@@ -31,6 +31,7 @@ import type { EngineSceneAsset } from './engineSchemas';
 import { getIdFromFileName } from './gatheredJson';
 import { applySceneSaveEntry } from './saveEntries';
 import type { SceneRun } from './sceneAssets';
+import { listSceneMaterialTextDecals } from './sceneDecals';
 
 /** A font pass 1 registered */
 export type RegisteredFont = {
@@ -109,11 +110,27 @@ export const resolveFonts = ({ ctx, reg, ship, sceneId, scene, reportUnknownId }
 export type FontText = { font: string; text: string };
 
 /**
- * The texts a scene's data writes with fonts, for the collection (D5): its `texts` (p392 D2).
+ * The texts a scene's data writes with fonts, for the collection (D5): its `texts` (p392 D2), its
+ * `TEXT` decals' (p397 D5), then its materials' `TEXT` decals' (p397 Phase 4; its listed materials
+ * and meshes through pass 1's registries with their save entries for the scene,
+ * `listSceneMaterialTextDecals`).
+ * @param registries pass 1's materials and meshes (none: only the scene's inline ones)
+ * @param sceneId the scene: its listed materials' and meshes' save entries are applied
  */
-// TODO p397: its text decals'
-export const listSceneFontTexts = (scene: EngineSceneAsset): FontText[] =>
-  (scene.texts ?? []).map(({ font, text }) => ({ font, text: text ?? '' }));
+export const listSceneFontTexts = (
+  scene: EngineSceneAsset,
+  registries?: Pick<Registries, 'materials' | 'meshes'>,
+  sceneId?: string
+): FontText[] => {
+  const texts = (scene.texts ?? []).map(({ font, text }) => ({ font, text: text ?? '' }));
+  for (const { source } of scene.decals ?? []) {
+    if (source.kind === 'TEXT') texts.push({ font: source.font, text: source.text });
+  }
+  for (const { font, text } of listSceneMaterialTextDecals(scene, registries, sceneId)) {
+    texts.push({ font, text });
+  }
+  return texts;
+};
 
 /** The characters collected for a font: each code point with the scenes writing it */
 export type CollectedFontChars = Map<number, Set<string>>;
@@ -127,7 +144,8 @@ export type CollectedFontChars = Map<number, Set<string>>;
  */
 export const collectFontChars = (
   reg: Registries,
-  listTexts: (scene: EngineSceneAsset) => FontText[] = listSceneFontTexts
+  listTexts: (scene: EngineSceneAsset, sceneId: string) => FontText[] = (scene, sceneId) =>
+    listSceneFontTexts(scene, reg, sceneId)
 ): Map<string, CollectedFontChars> => {
   const collected = new Map<string, CollectedFontChars>();
   for (const font of Object.values(reg.fonts)) {
@@ -135,7 +153,7 @@ export const collectFontChars = (
   }
   if (!collected.size) return collected;
   for (const { id: sceneId, data } of reg.scenes) {
-    for (const { font, text } of listTexts(applySceneSaveEntry(data, sceneId))) {
+    for (const { font, text } of listTexts(applySceneSaveEntry(data, sceneId), sceneId)) {
       const chars = collected.get(font);
       if (!chars) continue;
       for (const character of text) {

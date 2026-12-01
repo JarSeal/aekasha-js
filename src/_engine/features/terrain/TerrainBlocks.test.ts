@@ -4,7 +4,7 @@ import type { FeatureContext } from '../../kernel/init/Features';
 import type { ImportedGeometryInfo } from '../../kernel/assets/import/ImportTypes';
 import type { SceneHooks } from '../../kernel/scene/SceneHooks';
 import type { TerrainBlockDef } from './TerrainBlockSchema';
-import { getTerrainBlock, spawnTerrainBlock } from './TerrainBlocks';
+import { getTerrainBlock, getTerrainBlockOfEntity, spawnTerrainBlock } from './TerrainBlocks';
 import { terrain } from './TerrainFeature';
 import {
   getTerrainGeneratorIds,
@@ -158,6 +158,18 @@ describe('spawnTerrainBlock', () => {
     expect(spawned).toMatchObject({ scatterIds: [], decalIds: [] });
     spawned?.dispose();
     expect(fns.deleteEntity).toHaveBeenCalledWith(7);
+  });
+
+  test('finds a block by its mesh entity until it’s disposed or its scene left', async () => {
+    const spawned = (await spawnTerrainBlock('coast'))!;
+    expect(getTerrainBlockOfEntity(7)).toBe(spawned);
+    expect(getTerrainBlockOfEntity(8)).toBeUndefined();
+    spawned.dispose();
+    expect(getTerrainBlockOfEntity(7)).toBeUndefined();
+    const again = (await spawnTerrainBlock('coast'))!;
+    expect(getTerrainBlockOfEntity(7)).toBe(again);
+    exitHook!();
+    expect(getTerrainBlockOfEntity(7)).toBeUndefined();
   });
 
   test('gives the mesh its inputs’ material variant, and the app id asked for', async () => {

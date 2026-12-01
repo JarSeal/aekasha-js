@@ -7,7 +7,8 @@ import * as THREE from 'three/webgpu';
 import { getActiveCamera, getMeshByAppId, getRenderer } from 'aekasha';
 import { updateDebuggerTab, type DebuggerTabSection } from 'aekasha/debug';
 import { getSurfaceConditions, setSurfaceConditions } from 'aekasha/surface';
-import { createDecalPool, spawnDecal, type DecalPool } from 'aekasha/toolkit/terrain';
+import { createDecalPool, spawnDecal, type DecalPool } from 'aekasha/decals';
+import { registerTerrainDecalSurface } from 'aekasha/toolkit/terrain';
 import { flyGalleryCamera } from './_dbg__terrainGalleryCamera';
 import { getPadBlock, PAD_BLOCK, PAD_BLOCK_ID } from './padBlock';
 
@@ -33,6 +34,8 @@ const forward = new THREE.Vector3();
 
 const getPool = () => {
   if (!pool || pool.isDisposed()) {
+    // The prints follow the pad's own grid
+    registerTerrainDecalSurface();
     pool = createDecalPool({
       id: POOL_ID,
       material: 'decalsGround_blend',
@@ -59,11 +62,11 @@ const stampAt = (canvas: HTMLElement, clientX: number, clientY: number) => {
   if (!hit) return;
   camera.getWorldDirection(forward);
   spawnDecal(getPool(), {
-    target: block,
-    position: { x: hit.point.x, z: hit.point.z },
+    target: block.meshEntityId,
+    position: hit.point,
     // v (the toe) along the camera's heading, as the walk's prints along the walker's
     rotation: Math.atan2(-forward.x, -forward.z),
-    cell: padState.cell,
+    source: { kind: 'ATLAS', cell: padState.cell },
   });
 };
 

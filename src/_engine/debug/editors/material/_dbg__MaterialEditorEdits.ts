@@ -12,6 +12,7 @@ import {
 import {
   clearAllMaterialRecords,
   patchMaterialRecord,
+  readMaterialOverrides,
   readMaterialRecord,
   setMaterialOverride,
   setMaterialSetting,
@@ -37,10 +38,16 @@ import {
 } from './_dbg__MaterialEditorParams';
 import { getMaterialAssets, getMaterialBase } from './_dbg__MaterialEditorAssets';
 import {
+  getMaterialEditorLayerTab,
+  isSameLayerValue,
+  type MaterialEditorLayerEdit,
+} from './_dbg__MaterialEditorLayerTabs';
+import {
   DEFAULT_CAMERA_POSE,
   getStageSettings,
   getStageSettingsMaterialId,
   getViewCam,
+  setPreviewGeometry,
   setStageSettingValue,
   showPreview,
 } from './_dbg__MaterialEditorStage';
@@ -72,20 +79,65 @@ export type MaterialEditorCopy = {
   /** The copy's catalogue params as the asset alone gives them (before the overrides): an edit
    * back to one of these removes its override, so the param follows the JSON again. */
   baseParams: Record<string, unknown>;
+  /** Each registered layer tab's value as the copy shows it, by its key (undefined: none), kept
+   * live by the edits (the record gets it at a gesture's end). */
+  layers: Record<string, unknown>;
 };
 
 /** The project material picked in the selector (also while it loads or after it failed). */
 let selectedMaterialId: string | null = null;
 let current: MaterialEditorCopy | null = null;
+// p398 D3: the decal bake's comparison
+/** The layer values shown on the selected material's copy in place of its own, by key (a layer
+ * tab's comparison: the decal bake): outside the record, the undo and the save */
+let layerPreviews: Record<string, unknown> = {};
 
 /** The project material picked in the selector (also while it loads or after it failed). */
 export const getSelectedMaterialId = () => selectedMaterialId;
 
-/** Sets the selected material; returns whether it changed (the editor saves it then). */
+/** Sets the selected material; returns whether it changed (the editor saves it then). Another
+ * material ends the previous one's layer previews and preview geometry. */
 export const setSelectedMaterialIdValue = (materialId: string | null) => {
   if (selectedMaterialId === materialId) return false;
   selectedMaterialId = materialId;
+  endMaterialPreviews();
   return true;
+};
+
+/** Ends the layer previews and the stage's preview geometry (another material, the exit). */
+export const endMaterialPreviews = () => {
+  layerPreviews = {};
+  setPreviewGeometry(null);
+};
+
+/** The layer values a new copy shows in place of the material's own (`setSelectedLayerPreview`). */
+export const getLayerPreviewValues = (): Readonly<Record<string, unknown>> => layerPreviews;
+
+/** Ends the selected material's override of a layer in its record (no undo entry: a tool wrote
+ * the value into the material's file) and makes the copy again, which shows the material's own. */
+export const clearSelectedLayerOverride = (key: string) => {
+  if (!selectedMaterialId) return;
+  setMaterialOverride(selectedMaterialId, 'layers', key, undefined);
+  delete layerPreviews[key];
+  hooks.loadMaterial(selectedMaterialId);
+};
+
+/** A layer's preview value on the selected material's copy, undefined without one. */
+export const getSelectedLayerPreview = (key: string) => layerPreviews[key];
+
+/**
+ * Shows another value of a layer on the selected material's copy (made again with it), outside the
+ * record, the undo and the save; null (or undefined) ends it. An edit of the layer ends it too.
+ */
+export const setSelectedLayerPreview = (key: string, value: unknown) => {
+  if (!selectedMaterialId) return;
+  if (value === null || value === undefined) {
+    if (!(key in layerPreviews)) return;
+    delete layerPreviews[key];
+  } else {
+    layerPreviews[key] = value;
+  }
+  hooks.loadMaterial(selectedMaterialId);
 };
 
 /** Puts a new copy on record (the load's), after the previous one was deleted. */
@@ -177,19 +229,88 @@ const setCopyNodeInput = (socket: string, input: string, value: unknown, persist
   );
 };
 
+/** A layer's value as the material itself has it (the scene's, else its file's) */
+const getLayerBaseValue = (materialId: string, key: string) =>
+  (getMaterialBase(materialId) as Record<string, unknown> | undefined)?.[key];
+
+/** Saves a layer's value to the record: as an override, or none when it's the material's own. */
+const saveLayerOverride = (materialId: string, key: string, value: unknown) => {
+  const isDeviation = !isSameLayerValue(value, getLayerBaseValue(materialId, key));
+  setMaterialOverride(materialId, 'layers', key, isDeviation ? value : undefined);
+};
+
+/**
+ * Sets a layer's value on the selected material's copy: live through its tab's `updateCopy`
+ * (uniforms), else saved and the copy made again (its load builds from the record). With `persist`
+ * (a gesture's last change) a live change is saved too.
+ */
+const setCopyLayer = (key: string, value: unknown, persist: boolean) => {
+  const copy = getSelectedCopy();
+  if (!copy || !current) return;
+  const { materialId } = current;
+  const prev = current.layers[key];
+  current.layers[key] = value;
+  // A preview's copy shows another value: the edit ends it and makes the copy again
+  const hadPreview = key in layerPreviews;
+  delete layerPreviews[key];
+  const tab = getMaterialEditorLayerTab(key);
+  const isLive = !hadPreview && tab ? tab.layer.updateCopy(copy, prev, value) : false;
+  if (persist || !isLive) saveLayerOverride(materialId, key, value);
+  if (!isLive) hooks.loadMaterial(materialId);
+};
+
+/**
+ * A layer's value the selected material shows: its copy's (a live edit's too) when it is on the
+ * stage, else the record's override or the material's own.
+ */
+export const getSelectedLayerValue = (key: string) => {
+  if (!selectedMaterialId) return undefined;
+  if (current && current.materialId === selectedMaterialId) return current.layers[key];
+  const override = readMaterialOverrides(selectedMaterialId).layers;
+  return key in override ? override[key] : getLayerBaseValue(selectedMaterialId, key);
+};
+
+/** The selected material's own value of a layer (no override). */
+export const getSelectedLayerBaseValue = (key: string) =>
+  selectedMaterialId ? getLayerBaseValue(selectedMaterialId, key) : undefined;
+
+/**
+ * The layer values of a new copy: each registered key's override, else the material's own, an
+ * override equal to the material's own removed (it follows the JSON again, as a param does).
+ */
+export const getCopyLayerValues = (
+  materialId: string,
+  keys: Iterable<string>,
+  overrides: Record<string, unknown>
+) => {
+  const layers: Record<string, unknown> = {};
+  for (const key of keys) {
+    const base = getLayerBaseValue(materialId, key);
+    if (!(key in overrides)) {
+      layers[key] = base;
+    } else if (isSameLayerValue(overrides[key], base)) {
+      setMaterialOverride(materialId, 'layers', key, undefined);
+      layers[key] = base;
+    } else {
+      layers[key] = overrides[key];
+    }
+  }
+  return layers;
+};
+
 // Undo and redo (p085 DD4): one action type for every value a binding sets, kept in the editor
 // view's bucket ('perScene' recorded in an editor view)
 
 const UNDO_SET_VALUE = 'materialEditor.setValue';
 
-/** Where a value goes: the record's overrides, its settings, or its camera pose (`fov`, the only
- * part of the pose a binding sets). */
+/** Where a value goes: the record's overrides (`layers`: a layer's whole value, none as `null`),
+ * its settings, or its camera pose (`fov`, the only part of the pose a binding sets). */
 type MaterialEditorValueSection = MaterialOverrideSection | 'settings' | 'camera';
 
 type SetValuePayload = {
   materialId: string;
   section: MaterialEditorValueSection;
-  /** A param key, `<socket>.<input>`, a setting key or `fov`. */
+  /** A param key, `<socket>.<input>`, a layer key, a setting key or `fov`. */
   path: string;
   /** The JSON values shown before and after the change (never "removed"). */
   prev: unknown;
@@ -204,7 +325,8 @@ const recordValueChange = (
   path: string,
   label: string,
   prev: unknown,
-  next: unknown
+  next: unknown,
+  coalesceKey = path
 ) => {
   if (prev === undefined || next === undefined || isSameNodeInputValue(prev, next)) return;
   const asset = getMaterialAssets()[materialId];
@@ -212,7 +334,7 @@ const recordValueChange = (
     UNDO_SET_VALUE,
     `Material ${asset?.debugData?.name || materialId}: ${label}`,
     { materialId, section, path, prev, next },
-    `${materialId}.${section}.${path}`
+    `${materialId}.${section}.${coalesceKey}`
   );
 };
 
@@ -242,6 +364,29 @@ export const editCopyNodeInput = (
   setCopyNodeInput(socket, input, value, persist);
   const next = getNodeInputValue(copy, assetNodes, socket, input);
   recordValueChange(current.materialId, 'nodes', path, path, prev, next);
+};
+
+/** A layer tab's edit: {@link setCopyLayer}, recorded for undo (the whole value before and after,
+ * none as `null`: the history is JSON), its gesture's ticks coalesced by `edit.coalesceKey`. */
+export const editCopyLayer = (key: string, value: unknown, edit: MaterialEditorLayerEdit) => {
+  if (!getSelectedCopy() || !current) return;
+  const { materialId } = current;
+  const prev = current.layers[key];
+  if (isSameLayerValue(prev, value)) {
+    // The gesture's end saves what its ticks set
+    if (edit.last) saveLayerOverride(materialId, key, value);
+    return;
+  }
+  setCopyLayer(key, value, edit.last);
+  recordValueChange(
+    materialId,
+    'layers',
+    key,
+    edit.label,
+    prev ?? null,
+    value ?? null,
+    `${key}.${edit.coalesceKey}`
+  );
 };
 
 /** The Settings tab's setting bindings: {@link setStageSetting}, recorded for undo. */
@@ -301,6 +446,10 @@ const applyLiveValue = ({ materialId, section, path }: SetValuePayload, value: u
       setCopyNodeInput(node.socket, node.input, value, true);
       return true;
     }
+    case 'layers':
+      if (!getSelectedCopy()) return false;
+      setCopyLayer(path, value ?? undefined, true);
+      return true;
     case 'settings':
       if (!getSelectedSettings()) return false;
       setStageSetting(path as MaterialEditorSettingKey, value, true);
@@ -332,6 +481,9 @@ const writeRecordValue = ({ materialId, section, path }: SetValuePayload, value:
       setMaterialOverride(materialId, 'nodes', path, isDeviation ? next : undefined);
       return;
     }
+    case 'layers':
+      saveLayerOverride(materialId, path, value ?? undefined);
+      return;
     case 'settings': {
       const next = normalizeMaterialEditorSetting(path, value);
       if (next !== undefined)
