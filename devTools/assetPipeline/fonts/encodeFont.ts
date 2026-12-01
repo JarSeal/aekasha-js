@@ -8,9 +8,9 @@ import { getFontKerning, getFontMetrics, openFont } from './fontFile';
 import type { FontEncodeStats, FontSource } from './fontSource';
 import { buildFontLayout, type FontLayout, type FontLayoutGlyphInput } from './layout';
 import { createMsdfgenAsync, type MsdfData, type MsdfGlyph } from './msdfgen';
+import { generateGlyphSdf } from '../../../src/_engine/features/text/GlyphSdf';
 import { flattenOutline, hasOverlappingContours, type OutlineCommand } from './outline';
 import { packFontAtlas } from './pack';
-import { generateTrueSdf } from './trueSdf';
 
 /**
  * A font's encode (p391 D1-D3): fontkit reads the font (the refusals, the cmap, metrics,
@@ -166,7 +166,7 @@ export const generateFontAtlasAsync = async (
       const commands = font.glyphForCodePoint(codePoint).path.commands as OutlineCommand[];
       const contours = flattenOutline(commands, em, tolerance);
       if (hasOverlappingContours(contours)) overlapping.push(codePoint);
-      const alpha = generateTrueSdf(contours, data, data.width, data.height);
+      const alpha = generateGlyphSdf(contours, data, data.width, data.height);
       if (tilePixels) for (let p = 0; p < alpha.length; p++) tilePixels[p * 4 + 3] = alpha[p];
       else tilePixels = alpha;
     }

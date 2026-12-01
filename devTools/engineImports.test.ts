@@ -51,6 +51,14 @@ const ALLOWED_MODULES: Record<string, AllowedModule> = {
     reason:
       'a font’s layout JSON format, which the asset pipeline’s font encoder writes and the text feature parses (p391 D3)',
   },
+  'src/_engine/features/text/GlyphOutline.ts': {
+    reason:
+      'a glyph’s outline flattened into polygons, which the font encoder and the dynamic atlas’s worker job share (p395 D1)',
+  },
+  'src/_engine/features/text/GlyphSdf.ts': {
+    reason:
+      'a glyph’s true signed distance field, which the font encoder writes into an atlas and the dynamic atlas’s worker job into its tiles (p395 D1)',
+  },
   'src/_engine/features/lod/LodChainOptions.ts': {
     reason: 'the LOD chain options and a GLB’s chain description, which the asset pipeline writes',
   },
