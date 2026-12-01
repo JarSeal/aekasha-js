@@ -373,6 +373,18 @@ D1-D2, in this order:
 3. **The worker job:** the `glyf` reader and the generation as an assets worker job, `import()`ed
    on the first dynamic glyph; tests against fontkit on the toolkit's fonts (the spike's check:
    every glyph's index, advance and field).
+   - As built: `GlyfReader.ts`, `GlyphTiles.ts` (both on `devTools/engineImports.test.ts`' list
+     for the encoder's tests), the job `features/text/worker/AssetsSwitchGlyphs.ts`
+     (`GENERATE_GLYPHS`, kind `GLYPHS`: always the worker, no `AppConfig` key; the subset fetched
+     by the worker, once per URL) and `DynamicGlyphTiles.ts`' `generateGlyphTilesAsync` (lazy;
+     the kernel's `requestAssetsWorker` exported `@internal` instead of a request function in
+     `AssetsAPI.ts`, which every build would ship). **A dynamic tile is the static atlas's tile
+     exactly** (every ASCII and Latin-1 glyph of `plexSans`: size, plane, advance, every byte of
+     the true SDF): the box is the outline's exact one (the quadratics' extrema, msdfgen's
+     `bound()`), as 32-bit floats (msdfgen-wasm keeps a glyph's bounds so; with the flattened box,
+     or in doubles, Å's ring was a byte off). The reader matches fontkit on every glyph of the
+     three toolkit fonts' Latin, Greek and Cyrillic subsets; no toolkit glyph uses point
+     matching. Node: 0.25 ms a glyph at 48 px, 0.18 at 32, the parse 0.2 ms.
 4. **The page and the uploads:** the skyline packer over a page, the band upload module (both
    backends, its three-internals test), D2's open choices decided by measuring (the CPU copy or
    batch-owned rows; the array texture or a texture a page).
