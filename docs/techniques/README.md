@@ -5,7 +5,7 @@ Long-form how-to pages: how to build something with Ækasha from the source file
 Most pages are about texturing terrain and large structures (the terrain texturing epic, p301). Four are general:
 
 - [Asset optimization](asset-optimization.md): the KTX2 and meshopt pipeline, its profiles and slots, pack channels, texture arrays and atlases, and the codec cheat sheet. Every texture on the other pages goes through it.
-- [Decals](decals.md): the `decals()` feature's pools, placed decals, material decals and text decals on any mesh, the decal atlases and the decal material.
+- [Decals](decals.md): the `decals()` feature's pools, placed decals, material decals and text decals on any mesh, baking a material's decals, editing them in the debugger, the decal atlases and the decal material.
 - [Fonts for 3D text](text-fonts.md): `*.font.json` fonts, `yarn importFont`, the atlas types, charsets, sizes, licences and what an atlas costs.
 - [Writing Ækasha Hub pages](hub-authoring.md): authoring the Hub.
 
@@ -45,7 +45,7 @@ The plan that implements a technique writes its page, in its last phase. Pages n
 | [`terrain-procedural-meshes.md`](terrain-procedural-meshes.md)   | Engine-generated terrain: noise, rules to vertex splat, CPU AO, colliders                                        | Written (p306)                                 |
 | [`wet-dry-surfaces.md`](wet-dry-surfaces.md)                     | Wetness and drying, puddles, rain ripples, streaks, shoreline, snow and frost; the rain occlusion map            | Written (p307)                                 |
 | [`terrain-scatter.md`](terrain-scatter.md)                       | Instanced rocks, pebbles and leaf litter in cells, from Blender's Geometry Nodes or the engine's masks           | Written (p308)                                 |
-| [`decals.md`](decals.md)                                         | Decals on any mesh: pools, placed, material, text decals; the decal atlases, your own cells, the decal material  | Written (p309; the engine's: p396, p397)       |
+| [`decals.md`](decals.md)                                         | Decals on any mesh: pools, placed, material, text decals, the bake, the editor; atlases, own cells, the material | Written (p309; the engine's: p396-p398)        |
 | [`terrain-decals.md`](terrain-decals.md)                         | Decals on terrain: decal sets from Blender, decals on a block's grid, ribbons and trails                         | Written (p309; split by p396)                  |
 | [`terrain-modular-kits.md`](terrain-modular-kits.md)             | Terrain from kit modules and tile-chunk worlds, merged per cell                                                  | Written (p372; array-material variation: p374) |
 
