@@ -1,4 +1,4 @@
-Status: in progress | Phases 1-4 implemented
+Status: in progress | Phases 1-5 implemented
 Category: Decals, Debugger
 Epic: p390_text-rendering-and-text-decals.md
 Blocks: p399_text-showcase-scene-and-hub.md
@@ -423,7 +423,7 @@ As built:
   layer's refactor drew the stations' decals as before). `bakedMaterialDecals` is new. Not
   recorded (`--update`): the baselines are local.
 
-### Phase 5: The Hub and the docs
+### Phase 5: The Hub and the docs — done
 
 `debug/editors/CLAUDE.md` (the Decals tab: Phase 1's and Phase 2's text fields, the layer tabs,
 the preview shapes; Phase 2 already wrote its preparer order and `decals:fonts` there, and the
@@ -446,6 +446,40 @@ From Phase 4 (its As built has the detail):
   `decalBake`.
 - `exportBakedTexture`'s `readDevFile` probes log a 404 per new file: an issue file (its fix is
   the decal export's `expectedHash: null`).
+
+As built:
+
+- **`debug/editors/CLAUDE.md`** (under its `## Views`, so no Hub `aek:covers` changed): the
+  record's layer overrides, the Settings tab's preview shapes and "Reset params", a Layer tabs
+  bullet (`registerMaterialEditorLayerTab`, the whole `MaterialEditorTabHost` with Phase 4's layer
+  preview, preview geometry and `clearLayerOverride`, whole-value overrides, the save, the load
+  order, the tests), undo's `layers` section.
+- **`features/decals/CLAUDE.md`:** the material decal layer's `BAKED` source, `decalsSource`, the
+  `BAKED` dependencies, `buildDecalPaints` and the two composites with tangent-space normals; two
+  new `##` sections, **The decal bake** (the API, the composite, the overlap check, the Bake folder,
+  the export, production, the figures, tests) and **Decal debugging** (the material editor's
+  Decals tab and its edits, the edit window and its edits, the save source, the Decals tab, tests);
+  Placed decals' Debugging bullet now points there. Both sections are in the Decals page's
+  `aek:covers`, and the root `CLAUDE.md`'s map lines for both nested files name them.
+- **The Hub:** the Decals page's **Baking material decals** (a trimmed `jsonc` example written by
+  hand rather than an include: the showcase's material JSON is 156 lines, and no `#region` was
+  added to `textShowcaseDecalCrates.ts`; `bakeMaterialDecalsAsync` from code; the M2 table) and
+  **Editing decals in the debugger** (replacing "no debug tab of its own"), a cost bullet, Key
+  APIs, tags, the intro's view and caption; the Debug suite page's Editor views (the shapes, layer
+  tabs, the Decals tab) and Saving your edits (decals, texts and fogs, which were missing).
+  `yarn hub:build`: 146 pages, no warnings.
+- **The handbook** (`docs/techniques/decals.md`): the intro's two lines; Performance's baked
+  decals table (M2); the sections **Baking material decals** (when, the five-step workflow, the
+  JSON, the textures, rebaking, baked against live, the API) and **Editing decals in the
+  debugger**; the `decalsSource` line, the `BAKED` source and `bakeMaterialDecalsAsync` tables; a
+  variation, a checklist item and six pitfalls; the example ids and the API list. Its README's
+  line and table row (kept within the table's column widths).
+- **The root `CLAUDE.md`:** `textMeasure.ts`' `--suites` (`decals`, `decalBake`) and
+  `--decal-count`, both suites' one-line descriptions and their measuring phases; the `decals()`
+  entry in Bootstrap flow names p398. **`readme.md`:** the Decals feature line (the bake, the
+  editing), the material editor's layer tabs and shapes, and the saved decals.
+- **The issue file:** `docs/issues/i185_export-baked-texture-404-probes.md` (the fix: write with
+  `expectedHash: null` first, read only on `CONFLICT`).
 
 ### Phase 6: Versions and done
 
