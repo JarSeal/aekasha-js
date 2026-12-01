@@ -83,6 +83,34 @@ of it in the repo):
     would need a CFF reader too, or the encoder refuses one for `dynamic`; and the OFL treats a
     subset as a Modified Version, so a font with a Reserved Font Name (IBM Plex reserves "Plex")
     ships its subset under another name (the encoder rewrites the name table).
+- **The worker's chunk** (each candidate a module worker built by the repo's Vite 6.4.3, minified, ES
+  format as the app's; the generation code complete, as step 3 times it; the true SDF is the
+  encoder's own `flattenOutline` and `generateTrueSdf`). Sizes in kB:
+
+  | Candidate | Worker JS (raw / gzip / brotli) | `.wasm` (raw / gzip / brotli) | Total gzip | Total brotli |
+  |---|---|---|---|---|
+  | A: p391's hybrid (msdfgen-wasm, fontkit) | 406.4 / 165.2 / 145.4 | 1,126.8 / 404.3 / 331.1 | **569.5** | 476.5 |
+  | B1: Zappar's msdfgen core, fontkit | 400.7 / 165.8 / 146.0 | 296.0 / 117.1 / 94.9 | **282.9** | 240.9 |
+  | B2: Zappar's msdfgen core, a minimal `glyf` reader | 27.9 / 11.8 / 10.6 | 296.0 / 117.1 / 94.9 | **128.9** | 105.5 |
+
+  - **A fails the 300 kB limit on its `.wasm` alone**: msdfgen-wasm carries FreeType and Skia's
+    path ops (its overlap preprocessing). The encoder keeps it; a browser can't afford it.
+  - **`@zappar/msdf-generator` 1.2.4** (MIT, last release 2025-12; Chlumsky's msdfgen through
+    embind, with its own font loader: `Font.loadFromMemory`, `getGlyphShape` (bounds only, no
+    outline), `generateMSDF` / `generateMSDFWithOverlapFix`): used without its comlink worker
+    wrapper (`dist/msdfgen_wasm.js`, its module factory, given `wasmBinary`). MSDF only, so the
+    true SDF still writes alpha, and it needs the outline from a reader of ours.
+  - **fontkit in a browser bundle is 378 kB minified**: fontkit 250.8, `brotli` 86.8 (its WOFF2
+    decoder), `unicode-properties` 19.3, `restructure` 13.6. B1 passes the limit by 17 kB; only
+    the kerning (GPOS) would need it, and the encoder can write the subset's kerning pairs in the
+    layout format instead.
+  - **The minimal `glyf` reader** (about 200 lines: `cmap` formats 4 and 12, `loca`, `glyf` simple
+    and composite with their transforms, `hmtx`; point-matched composites not handled) matched
+    fontkit exactly on every glyph of the three lean subsets (Latin, Cyrillic, CJK: the same glyph
+    index and advance, and a byte-identical true SDF from the outline). A lean TTF (step 1) is
+    all it reads.
+  - Not measured, not needed: route 3 (a TypeScript port of msdfgen's core), since B2 leaves
+    170 kB of room.
 
 ### Phase 2: The worker job and the atlas pages
 
