@@ -1,4 +1,4 @@
-Status: in progress | Phases 1-5 implemented
+Status: implemented (Phases 1-6)
 Category: Decals, Debugger
 Epic: p390_text-rendering-and-text-decals.md
 Blocks: p399_text-showcase-scene-and-hub.md
@@ -481,10 +481,36 @@ As built:
 - **The issue file:** `docs/issues/i185_export-baked-texture-404-probes.md` (the fix: write with
   `expectedHash: null` first, read only on `CONFLICT`).
 
-### Phase 6: Versions and done
+### Phase 6: Versions and done — done
 
 On the `p396-decals` branch's bump; this plan's end is the `p396-decals` PR into `main` (the
 epic's Branches and PRs). `CHANGELOG.md`; mark the plan done.
+
+As built (2026-12-01, the epic's "Before the PR" list for `p396-decals`):
+
+- **Versions:** engine 6.33.0, toolkit 3.10.0, app 1.40.0, each a minor once for the branch
+  (`main` hadn't moved from 6.32.0, 3.9.0, 1.39.0), no codename change. `yarn checkVersions
+  --against main` passes.
+- **`CHANGELOG.md`:** the branch's entry dated 2026-12-01 with the three plans in its heading, its
+  part headings numbered (`Engine 6.33.0 (Sunset)`, `Toolkit 3.10.0 (Gibbous)`, `App 1.40.0
+  (Preschooler)`), and p398's intro paragraph and lines (the Engine's bake, `BAKED` source and
+  debugger editing; the App's crates; the Project's gather, bench, issue and docs). p398 changed
+  no toolkit code: the toolkit's minor is p396's.
+- **`yarn verify:baselines --update`:** the bundle, API and docs baselines for the whole branch
+  (`aekasha/decals` now 60 exports; p398 adds `bakeMaterialDecalsAsync`, `BakeMaterialDecalsOpts`,
+  `BakedMaterialDecals` and `MaterialBakedDecalSource`); no debug code in the production build or
+  the embeds; docs 100 %. `bakeMaterialDecalsAsync` isn't in the production build (the app doesn't
+  call it). `yarn sbp`: 427.4 kB gzip before the first frame, all 52 budgets within.
+- **The scene runner (PC, WSL2, local baselines):** `terrainShowcase`, `terrainGallery` and
+  `terrainBlockTest` passed unchanged in the four runtime configurations on WebGPU (Windows Chrome
+  157, RDNA 3), against baselines recorded at `88adc9c7` (p396 Phase 1, before any decal moved out
+  of the toolkit), not on `main` itself. `textShowcase` recorded on both backends (`--update`, and
+  `--webgl` on SwiftShader): 23 views × 5 configurations each, no errors. The `debugger`
+  configuration recorded for its 14 runs after looking at each difference: the drawer's
+  `decalsControls` and the material editor's `matEditorDecals` tabs, the Settings tab's Shape row,
+  the selector's new material files, and changes `main` already had (these baselines were from
+  2026-11-24 to 26: the fog and text tabs and systems, the save keys, the spatial grid's debug
+  text option).
 
 ## Verification
 

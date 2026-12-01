@@ -2,29 +2,29 @@
   "formatVersion": 2,
   "total": {
     "exports": {
-      "documented": 4884,
-      "total": 4884
+      "documented": 5076,
+      "total": 5076
     },
     "members": {
-      "documented": 1499,
-      "total": 1499
+      "documented": 1525,
+      "total": 1525
     }
   },
   "subtrees": {
     "engine": {
       "exports": {
-        "documented": 4311,
-        "total": 4311
+        "documented": 4520,
+        "total": 4520
       },
       "members": {
-        "documented": 1323,
-        "total": 1323
+        "documented": 1349,
+        "total": 1349
       }
     },
     "toolkit": {
       "exports": {
-        "documented": 573,
-        "total": 573
+        "documented": 556,
+        "total": 556
       },
       "members": {
         "documented": 176,
@@ -93,6 +93,34 @@
       "exports": {
         "documented": 46,
         "total": 46
+      },
+      "members": {
+        "documented": 0,
+        "total": 0
+      },
+      "undocumented": {
+        "exports": [],
+        "members": []
+      }
+    },
+    "engine/features/decals": {
+      "exports": {
+        "documented": 186,
+        "total": 186
+      },
+      "members": {
+        "documented": 25,
+        "total": 25
+      },
+      "undocumented": {
+        "exports": [],
+        "members": []
+      }
+    },
+    "engine/features/decals/debug": {
+      "exports": {
+        "documented": 8,
+        "total": 8
       },
       "members": {
         "documented": 0,
@@ -427,8 +455,8 @@
     },
     "engine/features/terrain": {
       "exports": {
-        "documented": 31,
-        "total": 31
+        "documented": 32,
+        "total": 32
       },
       "members": {
         "documented": 0,
@@ -497,8 +525,8 @@
     },
     "engine/kernel/assets": {
       "exports": {
-        "documented": 192,
-        "total": 192
+        "documented": 201,
+        "total": 201
       },
       "members": {
         "documented": 0,
@@ -599,8 +627,8 @@
         "total": 102
       },
       "members": {
-        "documented": 166,
-        "total": 166
+        "documented": 167,
+        "total": 167
       },
       "undocumented": {
         "exports": [],
@@ -693,8 +721,22 @@
     },
     "engine/kernel/render": {
       "exports": {
-        "documented": 128,
-        "total": 128
+        "documented": 130,
+        "total": 130
+      },
+      "members": {
+        "documented": 0,
+        "total": 0
+      },
+      "undocumented": {
+        "exports": [],
+        "members": []
+      }
+    },
+    "engine/kernel/render/testing": {
+      "exports": {
+        "documented": 1,
+        "total": 1
       },
       "members": {
         "documented": 0,
@@ -721,8 +763,8 @@
     },
     "engine/schemas": {
       "exports": {
-        "documented": 120,
-        "total": 120
+        "documented": 122,
+        "total": 122
       },
       "members": {
         "documented": 0,
@@ -1253,8 +1295,8 @@
     },
     "toolkit/terrain/decals": {
       "exports": {
-        "documented": 54,
-        "total": 54
+        "documented": 37,
+        "total": 37
       },
       "members": {
         "documented": 0,

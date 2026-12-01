@@ -1,7 +1,7 @@
 Status: implemented (Phases 1-6)
 Category: Decals, Rendering
 Epic: p390_text-rendering-and-text-decals.md
-Blocks: _DONE_p397_text-decals.md, p398_decal-editing-and-bake.md
+Blocks: _DONE_p397_text-decals.md, _DONE_p398_decal-editing-and-bake.md
 Related: `src/toolkit/terrain/CLAUDE.md` (the decal material, the runtime decals and their measured figures, p309 D2, D4), `src/_engine/features/terrain/CLAUDE.md` (decal sets, p309 D3), `src/_engine/features/merging/CLAUDE.md` (`BATCHED` groups, `updateMergeMember`, `setMergeMemberColor`), `src/_engine/kernel/assets/MaterialInputResolvers.ts` (the registration pattern the material decal layer's hook follows), `src/_engine/kernel/assets/MaterialLayers.ts` and its test (the hook, Phase 1; the test's `buildShader` builds a material's WGSL in Node), `docs/techniques/terrain-decals.md` (the handbook page that moves with the core), `devTools/migrate/CLAUDE.md` (the codemod pattern, if the move gets one)
 
 # The Engine Decals Feature — Plan
