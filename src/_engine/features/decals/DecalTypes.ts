@@ -63,8 +63,30 @@ export type MaterialTextDecalSource = Omit<TextDecalSource, 'blend' | 'fontSize'
   readonly fontSize?: number;
 };
 
-/** What a material decal shows: a cell of a `DECAL` atlas, or a font's text. */
-export type MaterialDecalSource = MaterialAtlasDecalSource | MaterialTextDecalSource;
+/**
+ * A material's decals baked into textures in its mesh's UV space (`bakeMaterialDecalsAsync`, the
+ * material editor's export): one decal over the whole UV square (`uv` centred, size 1) drawing
+ * every baked decal with one fetch per texture. Each field is a registered texture's id.
+ */
+export type MaterialBakedDecalSource = {
+  readonly kind: 'BAKED';
+  /** The colour (sRGB) and, in A, the decals' coverage, not premultiplied. */
+  readonly albedo: string;
+  /** RG the normal's XY in the UV set's tangent space, B roughness, A metalness (none: the
+   * material's normal, roughness and metalness show through). */
+  readonly normalRough?: string;
+  /** The light the decals emit, premultiplied by their coverage, × `emissiveScale` (none: they
+   * cover the material's emissive by their coverage). */
+  readonly emissive?: string;
+  /** × the emissive texture (an 8-bit texture's range scaled to its brightest texel). Default 1. */
+  readonly emissiveScale?: number;
+};
+
+/** What a material decal shows: a cell of a `DECAL` atlas, a font's text, or baked decals. */
+export type MaterialDecalSource =
+  | MaterialAtlasDecalSource
+  | MaterialTextDecalSource
+  | MaterialBakedDecalSource;
 
 /** Where a material decal is, in its meshes' UV space. */
 export type MaterialDecalPlacement = {
@@ -96,9 +118,9 @@ export type MaterialDecal = {
    * Default 1. */
   readonly normalStrength?: number;
   /** Its roughness, 0..1; null or undefined: its cell's. Not for a `TEXT` source (its
-   * `paint.roughness`). */
+   * `paint.roughness`) or a `BAKED` one (its `normalRough`). */
   readonly roughness?: number | null;
   /** The colour it emits; null or undefined: none, covering the material's emissive by its
-   * opacity. Not for a `TEXT` source (its `emissive`). */
+   * opacity. Not for a `TEXT` source (its `emissive`) or a `BAKED` one. */
   readonly emissive?: THREE.ColorRepresentation | ColorJSON | null;
 };

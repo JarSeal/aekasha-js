@@ -70,12 +70,31 @@ const getUniforms = (material: THREE.Material, index: number) => {
 /** The texture bindings a WGSL declares */
 const countTextureBindings = (wgsl: string) => wgsl.match(/: texture_2d<f32>;/g)?.length ?? 0;
 
+/** A baked decal's textures, `crateBake_<output>`, each one texel */
+const saveBakedOutput = (output: string) =>
+  saveTexture(
+    new THREE.DataTexture(new Uint8Array([128, 128, 255, 255]), 1, 1),
+    `crateBake_${output}`
+  );
+
+const baked: MaterialDecal = {
+  source: {
+    kind: 'BAKED',
+    albedo: 'crateBake_albedo',
+    normalRough: 'crateBake_normalRough',
+    emissive: 'crateBake_emissive',
+    emissiveScale: 3,
+  },
+  uv: { set: 1, center: [0.5, 0.5], size: [1, 1] },
+};
+
 beforeAll(() => {
   initEnvironment({ search: '?isDebug=true', env: { VITE_APP_ENV: 'development' } });
   const { ctx } = createFeatureHost({});
   decals().install(ctx);
   saveSlot('albedoAlpha');
   saveSlot('normalRough');
+  for (const output of ['albedo', 'normalRough', 'emissive']) saveBakedOutput(output);
 });
 
 afterEach(() => {
@@ -256,6 +275,88 @@ describe('the decal layer', () => {
     expect(getUniforms(mat, 1).center.value.toArray()).toEqual([0.25, 0.25]);
     const none = createMaterial(props({ decals: [missing] })) as THREE.MeshStandardNodeMaterial;
     expect(none.colorNode).toBeNull();
+  });
+
+  describe('a BAKED decal', () => {
+    // UV set 1 in its shaders
+    const geometry = new THREE.BoxGeometry();
+    geometry.setAttribute('uv1', geometry.getAttribute('uv').clone());
+
+    test('samples its textures, one binding each, and keeps its placement’s uniforms (no rect)', () => {
+      const mat = createMaterial(props({ decals: [baked] }));
+      const u = getUniforms(mat, 0);
+      expect(u.center.value.toArray()).toEqual([0.5, 0.5]);
+      expect(u.size.value.toArray()).toEqual([1, 1]);
+      expect(u.rect).toBeUndefined();
+      expect(u.roughness).toBeUndefined();
+      expect(u.emissive).toBeUndefined();
+      const uniforms = mat.userData.uniforms as Record<string, THREE.TextureNode>;
+      for (const output of ['albedo', 'normalRough', 'emissive']) {
+        expect(uniforms[`decals_crateBake_${output}`].isTextureNode, output).toBe(true);
+      }
+      const added =
+        countTextureBindings(buildShader(mat, geometry)) -
+        countTextureBindings(buildShader(createMaterial(props({})), geometry));
+      expect(added).toBe(3);
+    });
+
+    test('writes the sockets its textures give: the emissive with one, basic its colour and glow', () => {
+      type Sockets = Record<'colorNode' | 'normalNode' | 'roughnessNode' | 'emissiveNode', unknown>;
+      const sockets = (type: string, decal: MaterialDecal) => {
+        const mat = createMaterial(props({ type, decals: [decal] })) as unknown as Sockets;
+        return ['colorNode', 'normalNode', 'roughnessNode', 'emissiveNode'].filter(
+          (key) => mat[key as keyof Sockets]
+        );
+      };
+      expect(sockets('STANDARD', baked)).toEqual([
+        'colorNode',
+        'normalNode',
+        'roughnessNode',
+        'emissiveNode',
+      ]);
+      expect(sockets('BASIC', baked)).toEqual(['colorNode', 'emissiveNode']);
+      const albedoOnly = { ...baked, source: { kind: 'BAKED', albedo: 'crateBake_albedo' } };
+      expect(sockets('BASIC', albedoOnly as MaterialDecal)).toEqual(['colorNode']);
+      // Without normalRough the material's own normal and roughness are read through, uncovered
+      const standard = createMaterial(props({ decals: [albedoOnly] }));
+      expect(Object.keys(standard.userData.uniforms as object)).not.toContain(
+        'decals_crateBake_normalRough'
+      );
+      // Basic samples neither normalRough nor (with no emissive socket asked) anything else
+      const basic = createMaterial(props({ type: 'BASIC', decals: [albedoOnly] }));
+      expect(Object.keys(basic.userData.uniforms as object)).toContain('decals_crateBake_albedo');
+      expect(Object.keys(basic.userData.uniforms as object)).not.toContain(
+        'decals_crateBake_normalRough'
+      );
+    });
+
+    test('adds its emissive × its scale over the covered emissive, its normal through its set’s frame', () => {
+      const wgsl = buildShader(createMaterial(props({ decals: [baked] })), geometry);
+      const uv1 = wgsl.match(/varyings\.(nodeVarying\d+) = uv1;/)?.[1];
+      expect(uv1).toBeDefined();
+      expect(wgsl).toContain(`dpdx( ${uv1} )`);
+      // The glow: added after the cover, scaled
+      expect(wgsl).toMatch(
+        /EmissiveColor = \( mix\([^;]*\+ \( \( \( \w+\.xyz \* vec3<f32>\( 3\.0 \) \)/
+      );
+    });
+
+    test('leaves out a decal whose texture isn’t registered, warned (no white texel over the mesh)', () => {
+      const missing = { ...baked, source: { kind: 'BAKED', albedo: 'nope_albedo' } };
+      const mat = createMaterial(props({ decals: [missing as MaterialDecal, stripe] }));
+      expect(fns.lwarn).toHaveBeenCalledWith(
+        expect.stringContaining('its baked texture "nope_albedo" isn\'t loaded')
+      );
+      expect(getUniforms(mat, 0).center).toBeUndefined();
+      expect(getUniforms(mat, 1).center).toBeDefined();
+      fns.lwarn.mockClear();
+      // A texture its sockets don't sample isn't needed: basic reads no normalRough
+      const noNormal = { ...baked, source: { ...baked.source, normalRough: 'nope_nr' } };
+      createMaterial(props({ type: 'BASIC', decals: [noNormal as MaterialDecal] }));
+      expect(fns.lwarn).not.toHaveBeenCalled();
+      createMaterial(props({ decals: [noNormal as MaterialDecal] }));
+      expect(fns.lwarn).toHaveBeenCalledWith(expect.stringContaining('"nope_nr"'));
+    });
   });
 
   test('builds the first 8, warned, and refuses a terrain material’s, warned', () => {

@@ -332,11 +332,59 @@ export const MaterialTextDecalSourceSchema = TextDecalSourceSchema.omit({ blend:
     "A font's text laid out in the decal's UV rect (the gather adds its font to the scenes using the material)."
   );
 
+// p398 D3: a material's decals baked into textures in its mesh's UV space
+/** Baked decals, as a material's decal names them (`MaterialBakedDecalSource` at runtime). */
+const MaterialBakedDecalSourceSchema = z
+  .object({
+    /** `BAKED`: a material's decals baked into textures in its mesh's UV space. */
+    kind: z
+      .literal('BAKED')
+      .describe("BAKED: a material's decals baked into textures in its mesh's UV space."),
+    /** The colour (sRGB) and, in A, the decals' coverage, not premultiplied: a texture's id. */
+    albedo: z
+      .string()
+      .min(1)
+      .describe(
+        "The colour (sRGB) and, in A, the decals' coverage, not premultiplied: a texture's id."
+      ),
+    /** RG the normal's XY in the UV set's tangent space, B roughness, A metalness: a texture's id
+     * (none: the material's show through). */
+    normalRough: z
+      .string()
+      .min(1)
+      .optional()
+      .describe(
+        "RG the normal's XY in the UV set's tangent space, B roughness, A metalness: a texture's id (none: the material's show through)."
+      ),
+    /** The light the decals emit, premultiplied by their coverage: a texture's id (none: they
+     * cover the material's emissive). */
+    emissive: z
+      .string()
+      .min(1)
+      .optional()
+      .describe(
+        "The light the decals emit, premultiplied by their coverage: a texture's id (none: they cover the material's emissive)."
+      ),
+    /** × the emissive texture (an 8-bit texture's range scaled to its brightest texel). Default 1. */
+    emissiveScale: z
+      .number()
+      .positive()
+      .optional()
+      .describe(
+        "× the emissive texture (an 8-bit texture's range scaled to its brightest texel). Default 1."
+      ),
+  })
+  .strict()
+  .describe(
+    "A material's decals baked into textures in its mesh's UV space, placed over the whole UV square."
+  );
+
 /**
- * A material's decal (`MaterialDecal` at runtime), in its `decals`: a cell of a `DECAL` atlas or a
- * font's text, placed in the UV space of every mesh drawn with the material, over its colour,
- * normal, roughness, metalness and emissive. A `TEXT` decal takes no `roughness` or `emissive` of
- * its own (its source's `paint.roughness` and `emissive`).
+ * A material's decal (`MaterialDecal` at runtime), in its `decals`: a cell of a `DECAL` atlas, a
+ * font's text or baked decals, placed in the UV space of every mesh drawn with the material, over
+ * its colour, normal, roughness, metalness and emissive. A `TEXT` decal takes no `roughness` or
+ * `emissive` of its own (its source's `paint.roughness` and `emissive`), a `BAKED` one neither
+ * (its textures').
  */
 export const MaterialDecalSchema = z
   .object({
@@ -357,6 +405,7 @@ export const MaterialDecalSchema = z
         .strict()
         .describe('A cell of a DECAL atlas.'),
       MaterialTextDecalSourceSchema,
+      MaterialBakedDecalSourceSchema,
     ]),
     /** Where it is in the mesh's UV space. */
     uv: z
@@ -411,18 +460,22 @@ export const MaterialDecalSchema = z
   })
   .strict()
   .superRefine((decal, ctx) => {
-    if (decal.source.kind !== 'TEXT') return;
+    const { kind } = decal.source;
+    if (kind === 'ATLAS') return;
     for (const key of ['roughness', 'emissive'] as const) {
       if (decal[key] === undefined) continue;
       ctx.addIssue({
         code: 'custom',
         path: [key],
-        message: `A text decal takes no '${key}': its source's ${key === 'roughness' ? 'paint.roughness' : 'emissive'} sets it.`,
+        message:
+          kind === 'TEXT'
+            ? `A text decal takes no '${key}': its source's ${key === 'roughness' ? 'paint.roughness' : 'emissive'} sets it.`
+            : `A baked decal takes no '${key}': its source's ${key === 'roughness' ? 'normalRough' : 'emissive'} texture sets it.`,
       });
     }
   })
   .describe(
-    "A decal placed in the material's meshes' UV space: a cell of a DECAL atlas, or a font's text."
+    "A decal placed in the material's meshes' UV space: a cell of a DECAL atlas, a font's text, or baked decals."
   );
 
 /** A material's decals in a material JSON's `decals` (`MaterialDecalSchema`). */
@@ -447,6 +500,15 @@ export const decalsSchemaPart = {
       .optional()
       .describe(
         `Decals placed in the UV space of every mesh drawn with the material, a later one over an earlier one, at most ${MAX_MATERIAL_DECALS}; a mesh or node material type takes them.`
+      ),
+    /** The decals a `BAKED` decal in `decals` was baked from, kept so an editor can change and
+     * bake them again. Not built: a production build drops it. */
+    decalsSource: z
+      .array(MaterialDecalSchema)
+      .max(MAX_MATERIAL_DECALS)
+      .optional()
+      .describe(
+        'The decals a BAKED decal in decals was baked from, kept so an editor can change and bake them again. Not built: a production build drops it.'
       ),
   },
 } satisfies FeatureSchemaPart;

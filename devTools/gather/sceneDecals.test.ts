@@ -244,3 +244,41 @@ describe("p396 D2: a material's decals", () => {
     expect(gather(materialFiles({ decals: Array(9).fill(stripe) })).isGathered).toBe(false);
   });
 });
+
+describe("p398 D3: a material's baked decals", () => {
+  const baked = {
+    source: { kind: 'BAKED', albedo: 'rock', normalRough: 'rockNr' },
+    uv: { set: 1, center: [0.5, 0.5], size: [1, 1] },
+  };
+  /** The material files with the baked textures `rock` (in files()) and `rockNr` */
+  const bakedFiles = (fields: Record<string, unknown>) => ({
+    ...materialFiles(fields),
+    'app/textures/rockNr.texture.json': { id: 'rockNr', fileName: albedo },
+  });
+
+  it('adds the textures its type samples, and keeps decalsSource out of a production build', () => {
+    const decalsSource = [stripe];
+    let result = gather(bakedFiles({ decals: [baked], decalsSource }));
+    expect(result.isGathered).toBe(true);
+    expect(ids(result.out?.textures)).toEqual(['rock', 'rockNr']);
+    // decalsSource's atlas isn't loaded: only the decals are built
+    expect(result.out?.__features).toEqual(['decals']);
+    const [crate] = result.out?.materials as { decalsSource?: unknown }[];
+    expect(crate.decalsSource).toEqual(decalsSource);
+
+    result = gather(bakedFiles({ decals: [baked], decalsSource }), { isProduction: true });
+    expect(result.isGathered).toBe(true);
+    expect((result.out?.materials as { decalsSource?: unknown }[])[0].decalsSource).toBeUndefined();
+
+    result = gather(bakedFiles({ type: 'BASIC', decals: [baked] }));
+    expect(ids(result.out?.textures)).toEqual(['rock']);
+  });
+
+  it('fails on a baked texture no asset JSON has', () => {
+    const result = gather(
+      bakedFiles({ decals: [{ ...baked, source: { kind: 'BAKED', albedo: 'nope' } }] })
+    );
+    expect(result.isGathered).toBe(false);
+    expect(result.errors).toMatch(/"nope"/);
+  });
+});

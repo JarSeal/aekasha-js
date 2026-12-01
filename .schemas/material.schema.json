@@ -5,7 +5,7 @@
       "$ref": "#/definitions/__schema0"
     },
     {
-      "$ref": "#/definitions/__schema136"
+      "$ref": "#/definitions/__schema146"
     }
   ],
   "description": "A material: its type and three parameters, and a node material's TSL file and inputs.",
@@ -78,6 +78,9 @@
         },
         "decals": {
           "$ref": "#/definitions/__schema70"
+        },
+        "decalsSource": {
+          "$ref": "#/definitions/__schema144"
         }
       },
       "required": [
@@ -349,6 +352,9 @@
             },
             "decals": {
               "$ref": "#/definitions/__schema70"
+            },
+            "decalsSource": {
+              "$ref": "#/definitions/__schema144"
             }
           },
           "additionalProperties": false
@@ -730,22 +736,22 @@
           "$ref": "#/definitions/__schema73"
         },
         "uv": {
-          "$ref": "#/definitions/__schema116"
+          "$ref": "#/definitions/__schema124"
         },
         "opacity": {
-          "$ref": "#/definitions/__schema127"
+          "$ref": "#/definitions/__schema135"
         },
         "color": {
-          "$ref": "#/definitions/__schema129"
+          "$ref": "#/definitions/__schema137"
         },
         "normalStrength": {
-          "$ref": "#/definitions/__schema130"
+          "$ref": "#/definitions/__schema138"
         },
         "roughness": {
-          "$ref": "#/definitions/__schema132"
+          "$ref": "#/definitions/__schema140"
         },
         "emissive": {
-          "$ref": "#/definitions/__schema134"
+          "$ref": "#/definitions/__schema142"
         }
       },
       "required": [
@@ -753,7 +759,7 @@
         "uv"
       ],
       "additionalProperties": false,
-      "description": "A decal placed in the material's meshes' UV space: a cell of a DECAL atlas, or a font's text."
+      "description": "A decal placed in the material's meshes' UV space: a cell of a DECAL atlas, a font's text, or baked decals."
     },
     "__schema73": {
       "oneOf": [
@@ -831,6 +837,32 @@
           ],
           "additionalProperties": false,
           "description": "A font's text laid out in the decal's UV rect (the gather adds its font to the scenes using the material)."
+        },
+        {
+          "type": "object",
+          "properties": {
+            "kind": {
+              "$ref": "#/definitions/__schema116"
+            },
+            "albedo": {
+              "$ref": "#/definitions/__schema117"
+            },
+            "normalRough": {
+              "$ref": "#/definitions/__schema118"
+            },
+            "emissive": {
+              "$ref": "#/definitions/__schema120"
+            },
+            "emissiveScale": {
+              "$ref": "#/definitions/__schema122"
+            }
+          },
+          "required": [
+            "kind",
+            "albedo"
+          ],
+          "additionalProperties": false,
+          "description": "A material's decals baked into textures in its mesh's UV space, placed over the whole UV square."
         }
       ]
     },
@@ -1242,19 +1274,65 @@
       "minimum": 0
     },
     "__schema116": {
+      "type": "string",
+      "const": "BAKED",
+      "description": "BAKED: a material's decals baked into textures in its mesh's UV space."
+    },
+    "__schema117": {
+      "type": "string",
+      "minLength": 1,
+      "description": "The colour (sRGB) and, in A, the decals' coverage, not premultiplied: a texture's id."
+    },
+    "__schema118": {
+      "description": "RG the normal's XY in the UV set's tangent space, B roughness, A metalness: a texture's id (none: the material's show through).",
+      "allOf": [
+        {
+          "$ref": "#/definitions/__schema119"
+        }
+      ]
+    },
+    "__schema119": {
+      "type": "string",
+      "minLength": 1
+    },
+    "__schema120": {
+      "description": "The light the decals emit, premultiplied by their coverage: a texture's id (none: they cover the material's emissive).",
+      "allOf": [
+        {
+          "$ref": "#/definitions/__schema121"
+        }
+      ]
+    },
+    "__schema121": {
+      "type": "string",
+      "minLength": 1
+    },
+    "__schema122": {
+      "description": "× the emissive texture (an 8-bit texture's range scaled to its brightest texel). Default 1.",
+      "allOf": [
+        {
+          "$ref": "#/definitions/__schema123"
+        }
+      ]
+    },
+    "__schema123": {
+      "type": "number",
+      "exclusiveMinimum": 0
+    },
+    "__schema124": {
       "type": "object",
       "properties": {
         "set": {
-          "$ref": "#/definitions/__schema117"
+          "$ref": "#/definitions/__schema125"
         },
         "center": {
-          "$ref": "#/definitions/__schema119"
+          "$ref": "#/definitions/__schema127"
         },
         "size": {
-          "$ref": "#/definitions/__schema122"
+          "$ref": "#/definitions/__schema130"
         },
         "rotation": {
-          "$ref": "#/definitions/__schema125"
+          "$ref": "#/definitions/__schema133"
         }
       },
       "required": [
@@ -1264,65 +1342,8 @@
       "additionalProperties": false,
       "description": "Where it is in the mesh's UV space."
     },
-    "__schema117": {
-      "description": "The mesh's UV set (0 uv, 1 uv1, …). Default 0.",
-      "allOf": [
-        {
-          "$ref": "#/definitions/__schema118"
-        }
-      ]
-    },
-    "__schema118": {
-      "type": "integer",
-      "minimum": 0,
-      "maximum": 3
-    },
-    "__schema119": {
-      "type": "array",
-      "items": [
-        {
-          "$ref": "#/definitions/__schema120"
-        },
-        {
-          "$ref": "#/definitions/__schema121"
-        }
-      ],
-      "description": "Its centre in UV units.",
-      "minItems": 2,
-      "maxItems": 2,
-      "additionalItems": false
-    },
-    "__schema120": {
-      "type": "number"
-    },
-    "__schema121": {
-      "type": "number"
-    },
-    "__schema122": {
-      "type": "array",
-      "items": [
-        {
-          "$ref": "#/definitions/__schema123"
-        },
-        {
-          "$ref": "#/definitions/__schema124"
-        }
-      ],
-      "description": "Its width and height in UV units.",
-      "minItems": 2,
-      "maxItems": 2,
-      "additionalItems": false
-    },
-    "__schema123": {
-      "type": "number",
-      "exclusiveMinimum": 0
-    },
-    "__schema124": {
-      "type": "number",
-      "exclusiveMinimum": 0
-    },
     "__schema125": {
-      "description": "Radians, counter-clockwise in the UV space (u right, v up). Default 0.",
+      "description": "The mesh's UV set (0 uv, 1 uv1, …). Default 0.",
       "allOf": [
         {
           "$ref": "#/definitions/__schema126"
@@ -1330,49 +1351,106 @@
       ]
     },
     "__schema126": {
-      "type": "number"
+      "type": "integer",
+      "minimum": 0,
+      "maximum": 3
     },
     "__schema127": {
-      "description": "× its cell's opacity, 0..1. Default 1.",
-      "allOf": [
+      "type": "array",
+      "items": [
         {
           "$ref": "#/definitions/__schema128"
+        },
+        {
+          "$ref": "#/definitions/__schema129"
+        }
+      ],
+      "description": "Its centre in UV units.",
+      "minItems": 2,
+      "maxItems": 2,
+      "additionalItems": false
+    },
+    "__schema128": {
+      "type": "number"
+    },
+    "__schema129": {
+      "type": "number"
+    },
+    "__schema130": {
+      "type": "array",
+      "items": [
+        {
+          "$ref": "#/definitions/__schema131"
+        },
+        {
+          "$ref": "#/definitions/__schema132"
+        }
+      ],
+      "description": "Its width and height in UV units.",
+      "minItems": 2,
+      "maxItems": 2,
+      "additionalItems": false
+    },
+    "__schema131": {
+      "type": "number",
+      "exclusiveMinimum": 0
+    },
+    "__schema132": {
+      "type": "number",
+      "exclusiveMinimum": 0
+    },
+    "__schema133": {
+      "description": "Radians, counter-clockwise in the UV space (u right, v up). Default 0.",
+      "allOf": [
+        {
+          "$ref": "#/definitions/__schema134"
         }
       ]
     },
-    "__schema128": {
+    "__schema134": {
+      "type": "number"
+    },
+    "__schema135": {
+      "description": "× its cell's opacity, 0..1. Default 1.",
+      "allOf": [
+        {
+          "$ref": "#/definitions/__schema136"
+        }
+      ]
+    },
+    "__schema136": {
       "type": "number",
       "minimum": 0,
       "maximum": 1
     },
-    "__schema129": {
+    "__schema137": {
       "allOf": [
         {
           "$ref": "#/definitions/__schema91"
         }
       ]
     },
-    "__schema130": {
+    "__schema138": {
       "description": "× its cell's normal XY (0: the surface's normal shows through). Default 1.",
       "allOf": [
         {
-          "$ref": "#/definitions/__schema131"
+          "$ref": "#/definitions/__schema139"
         }
       ]
     },
-    "__schema131": {
+    "__schema139": {
       "type": "number",
       "minimum": 0
     },
-    "__schema132": {
+    "__schema140": {
       "description": "Its roughness, 0..1; null (the default) its cell's.",
       "allOf": [
         {
-          "$ref": "#/definitions/__schema133"
+          "$ref": "#/definitions/__schema141"
         }
       ]
     },
-    "__schema133": {
+    "__schema141": {
       "anyOf": [
         {
           "type": "number",
@@ -1384,15 +1462,15 @@
         }
       ]
     },
-    "__schema134": {
+    "__schema142": {
       "description": "The colour it emits; null (the default) none, covering the material's emissive by its opacity.",
       "allOf": [
         {
-          "$ref": "#/definitions/__schema135"
+          "$ref": "#/definitions/__schema143"
         }
       ]
     },
-    "__schema135": {
+    "__schema143": {
       "anyOf": [
         {
           "$ref": "#/definitions/__schema91"
@@ -1402,7 +1480,22 @@
         }
       ]
     },
-    "__schema136": {
+    "__schema144": {
+      "description": "The decals a BAKED decal in decals was baked from, kept so an editor can change and bake them again. Not built: a production build drops it.",
+      "allOf": [
+        {
+          "$ref": "#/definitions/__schema145"
+        }
+      ]
+    },
+    "__schema145": {
+      "maxItems": 8,
+      "type": "array",
+      "items": {
+        "$ref": "#/definitions/__schema72"
+      }
+    },
+    "__schema146": {
       "type": "object",
       "properties": {
         "id": {
@@ -1454,6 +1547,9 @@
         },
         "decals": {
           "$ref": "#/definitions/__schema70"
+        },
+        "decalsSource": {
+          "$ref": "#/definitions/__schema144"
         }
       },
       "required": [

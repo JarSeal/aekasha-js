@@ -26,6 +26,7 @@ export type {
   DecalData,
   DecalVector,
   MaterialAtlasDecalSource,
+  MaterialBakedDecalSource,
   MaterialDecal,
   MaterialDecalPlacement,
   MaterialDecalSource,

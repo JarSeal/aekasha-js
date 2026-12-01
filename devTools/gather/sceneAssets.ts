@@ -242,7 +242,11 @@ const resolveMaterials = ({ ctx, reg, sceneId, scene, reportUnknownId }: SceneRu
       id: matId,
       type: material.type,
     } as EngineMaterialAsset;
-    if (ctx.isProduction) delete matData.debugData;
+    if (ctx.isProduction) {
+      delete matData.debugData;
+      // An editor's rebake list (p398 D3): never built
+      delete matData.decalsSource;
+    }
     delete matData.__sourcePath;
     delete matData.__saveData;
     return matData;

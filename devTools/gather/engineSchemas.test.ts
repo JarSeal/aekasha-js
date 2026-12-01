@@ -114,9 +114,10 @@ describe('getSceneFeatureIds (the scene manifest)', () => {
       'worldBounds',
       'fonts',
       'texts',
-      // A scene's placed decals, then a material's
+      // A scene's placed decals, then a material's, and a material's baked decals' source (p398)
       'decals',
       'decals',
+      'decalsSource',
     ]);
   });
 });

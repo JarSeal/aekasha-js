@@ -35,10 +35,16 @@ import {
 import * as THREE from 'three/webgpu';
 import type { MaterialLayerContext } from '../../kernel/assets/MaterialLayers';
 import { getAtlasSlotTextureId } from '../../kernel/assets/MaterialInputRefs';
+import { doesTextureExist } from '../../kernel/assets/Texture';
 import { getAtlasCell, getTextureAtlasInfo } from '../../kernel/assets/TextureAtlas';
 import { toThreeColor } from '../../kernel/render/ThreeMath';
 import { lwarn } from '../../utils/Logger';
-import type { MaterialAtlasDecalSource, MaterialDecal, MaterialDecalPlacement } from './DecalTypes';
+import type {
+  MaterialAtlasDecalSource,
+  MaterialBakedDecalSource,
+  MaterialDecal,
+  MaterialDecalPlacement,
+} from './DecalTypes';
 import { decalState } from './DecalState';
 import { DECAL_ATLAS_SLOTS, MAX_MATERIAL_DECALS } from './MaterialDecalRefs';
 
@@ -94,8 +100,8 @@ export const getMaterialDecalLocalUv = (
 };
 
 /** The sockets the material's type reads (basic: no normal, its shader's is the geometry's), and
- * the emissive only when the material has one or a decal sets one, an `ATLAS` decal's `emissive`
- * or a `TEXT` decal's glowing fill (setting it adds a term) */
+ * the emissive only when the material has one or a decal sets one, an `ATLAS` decal's `emissive`,
+ * a `TEXT` decal's glowing fill or a `BAKED` decal's emissive texture (setting it adds a term) */
 const getDecalSockets = (material: THREE.NodeMaterial, decals: readonly MaterialDecal[]) => {
   const flags = material as Partial<Record<string, unknown>>;
   return {
@@ -105,7 +111,9 @@ const getDecalSockets = (material: THREE.NodeMaterial, decals: readonly Material
       Boolean(flags.emissive) ||
       decals.some(
         (decal) =>
-          decal.emissive != null || (decal.source.kind === 'TEXT' && Boolean(decal.source.emissive))
+          decal.emissive != null ||
+          ((decal.source.kind === 'TEXT' || decal.source.kind === 'BAKED') &&
+            Boolean(decal.source.emissive))
       ),
   } satisfies DecalSockets;
 };
@@ -255,6 +263,28 @@ export const loadMaterialTextDecalsAsync = async (
   await module.loadMaterialTextDecalFontsAsync(decals, scope);
 };
 
+/** A tangent-space normal's XY as a texture stores it (0..1), × `strength` (Z from the stored XY,
+ * so 0 is flat), turned by the decal's rotation into the UV's axes, through the UV set's frame
+ * into view space */
+const decodeDecalNormal = (
+  stored: N<'vec2'>,
+  strength: N<'float'>,
+  place: MaterialDecalPlace
+): N<'vec3'> => {
+  const xy = stored.mul(2).sub(1) as N<'vec2'>;
+  // Z of a unit normal; the max keeps a filtered texel past the unit circle from going NaN
+  const z = max(float(0), float(1).sub(xy.dot(xy))).sqrt();
+  const scaled = xy.mul(strength) as N<'vec2'>;
+  const { cos: c, sin: s } = place;
+  // The decal's frame turned back by its rotation into the UV's
+  const turned = vec3(
+    scaled.x.mul(c).sub(scaled.y.mul(s)),
+    scaled.x.mul(s).add(scaled.y.mul(c)),
+    z
+  );
+  return getMaterialDecalUvFrame(place.set).mul(turned).normalize() as N<'vec3'>;
+};
+
 /** An `ATLAS` decal's paint: its cell's albedo and opacity, its normal and roughness, no metal */
 const paintAtlasDecal = (
   decal: MaterialDecal & { source: MaterialAtlasDecalSource },
@@ -265,7 +295,7 @@ const paintAtlasDecal = (
   sampleSlot: (atlas: string, slot: string, cellUv: N<'vec2'>) => N<'vec4'>
 ): MaterialDecalLayerPaint => {
   const { atlas } = decal.source;
-  const { local, inside, cos: c, sin: s } = place;
+  const { local, inside } = place;
   // Into the cell, kept half a texel inside it (no bilinear tap past its edge texels)
   const half = vec2(0.5 / atlasSize.width, 0.5 / atlasSize.height);
   const lo = u.rect.xy as N<'vec2'>;
@@ -279,19 +309,8 @@ const paintAtlasDecal = (
   };
   if (nodes.normal || nodes.roughness) {
     const data = sampleSlot(atlas, DECAL_ATLAS_SLOTS.normalRough, cellUv);
-    if (nodes.normal) {
-      const xy = data.rg.mul(2).sub(1) as N<'vec2'>;
-      // Z of a unit normal; the max keeps a filtered texel past the unit circle from going NaN
-      const z = max(float(0), float(1).sub(xy.dot(xy))).sqrt();
-      const scaled = xy.mul(u.normalStrength) as N<'vec2'>;
-      // The decal's frame turned back by its rotation into the UV's
-      const turned = vec3(
-        scaled.x.mul(c).sub(scaled.y.mul(s)),
-        scaled.x.mul(s).add(scaled.y.mul(c)),
-        z
-      );
-      paint.normal = getMaterialDecalUvFrame(place.set).mul(turned).normalize() as N<'vec3'>;
-    }
+    if (nodes.normal)
+      paint.normal = decodeDecalNormal(data.rg as N<'vec2'>, u.normalStrength, place);
     // A decal is paint or grime: no metal
     paint.roughness = (u.roughness ?? data.b) as N<'float'>;
     paint.metalness = float(0) as unknown as N<'float'>;
@@ -299,6 +318,51 @@ const paintAtlasDecal = (
   if (u.emissive) paint.emissive = u.emissive as unknown as N<'vec3'>;
   return paint;
 };
+
+/**
+ * A `BAKED` decal's paint: its textures sampled at its 0..1 (the UV square, placed whole): the
+ * albedo (× `color`) by its coverage (× `opacity`); the normal (× `normalStrength`), roughness and
+ * metalness from `normalRough`; the emissive added as a glow (premultiplied: the material's own is
+ * covered by the coverage). Composited as one decal, it gives what the decals it was baked from
+ * gave (their paints over a transparent base).
+ */
+const paintBakedDecal = (
+  source: MaterialBakedDecalSource,
+  u: MaterialDecalUniforms,
+  place: MaterialDecalPlace,
+  nodes: SocketNodes,
+  sampleTexture: (id: string, at: N<'vec2'>) => N<'vec4'>
+): MaterialDecalLayerPaint => {
+  const { local, inside } = place;
+  const albedo = sampleTexture(source.albedo, local);
+  const paint: MaterialDecalLayerPaint = {
+    albedo: albedo.rgb.mul(u.color) as N<'vec3'>,
+    alpha: albedo.a.mul(u.opacity).mul(inside) as N<'float'>,
+  };
+  if (source.normalRough && (nodes.normal || nodes.roughness)) {
+    const data = sampleTexture(source.normalRough, local);
+    if (nodes.normal)
+      paint.normal = decodeDecalNormal(data.rg as N<'vec2'>, u.normalStrength, place);
+    paint.roughness = data.b as N<'float'>;
+    paint.metalness = data.a as N<'float'>;
+  }
+  if (source.emissive && nodes.emissive) {
+    paint.glow = sampleTexture(source.emissive, local)
+      .rgb.mul(source.emissiveScale ?? 1)
+      .mul(u.opacity)
+      .mul(inside) as N<'vec3'>;
+  }
+  return paint;
+};
+
+/** The textures a `BAKED` decal samples on these sockets that aren't registered (it's left out
+ * then: a missing one would be a white texel over the whole mesh) */
+const getMissingBakedTextures = (source: MaterialBakedDecalSource, nodes: SocketNodes) =>
+  [
+    source.albedo,
+    nodes.normal || nodes.roughness ? source.normalRough : undefined,
+    nodes.emissive ? source.emissive : undefined,
+  ].filter((id): id is string => Boolean(id) && !doesTextureExist(id as string));
 
 /**
  * Builds a material's decals into its sockets (`decals()`' material layer): each decal's source
@@ -309,9 +373,11 @@ const paintAtlasDecal = (
  * its `emissive` (or none, covering the material's) over the emissive. A `TEXT` decal's text
  * (`MaterialTextDecals.ts`): its fill and outline (× `color`) over the colour, worn and cut by its
  * `wear` and `stencil`, its paint's bevel (`paint.thickness`, × `normalStrength`) over the normal,
- * its paint's roughness and metalness, covering the emissive, its `emissive` glow added. A decal whose atlas or cell isn't loaded, whose
- * font or text code isn't (`loadMaterialTextDecalsAsync`), is left out, warned; past `MAX_MATERIAL_DECALS` the rest, warned; a
- * terrain material's all (a decal set is its route).
+ * its paint's roughness and metalness, covering the emissive, its `emissive` glow added. A
+ * `BAKED` decal's textures (`paintBakedDecal`): the decals baked into them, as one decal. A decal
+ * whose atlas, cell or baked textures aren't loaded, whose font or text code isn't
+ * (`loadMaterialTextDecalsAsync`), is left out, warned; past `MAX_MATERIAL_DECALS` the rest,
+ * warned; a terrain material's all (a decal set is its route).
  * @internal
  */
 export const applyMaterialDecals = (
@@ -332,19 +398,21 @@ export const applyMaterialDecals = (
   const sockets = getDecalSockets(material, decals);
   const nodes = readSockets(material, sockets);
   const uniforms = (material.userData.uniforms ??= {}) as Record<string, unknown>;
-  // One texture node per atlas slot, its samples `.sample()`s of it: one binding each
-  const slotNodes = new Map<string, THREE.TextureNode>();
-  const sampleSlot = (atlas: string, slot: string, cellUv: N<'vec2'>) => {
-    const id = getAtlasSlotTextureId(atlas, slot);
-    let base = slotNodes.get(id);
+  // One texture node per texture (an atlas slot, a baked output), its samples `.sample()`s of it:
+  // one binding each
+  const textureNodes = new Map<string, THREE.TextureNode>();
+  const sampleTexture = (id: string, at: N<'vec2'>) => {
+    let base = textureNodes.get(id);
     if (!base) {
       base = texture(ctx.getTexture(id)) as unknown as THREE.TextureNode;
-      slotNodes.set(id, base);
+      textureNodes.set(id, base);
       // Where a release looks for the textures a material holds
       uniforms[`decals_${id}`] = base;
     }
-    return base.sample(cellUv) as unknown as N<'vec4'>;
+    return base.sample(at) as unknown as N<'vec4'>;
   };
+  const sampleSlot = (atlas: string, slot: string, cellUv: N<'vec2'>) =>
+    sampleTexture(getAtlasSlotTextureId(atlas, slot), cellUv);
   let texts: ReturnType<MaterialTextDecalsModule['createMaterialTextDecals']> | undefined;
 
   let built = 0;
@@ -364,6 +432,14 @@ export const applyMaterialDecals = (
         return;
       }
       rect = info.uv;
+    } else if (source.kind === 'BAKED') {
+      const missing = getMissingBakedTextures(source, nodes);
+      if (missing.length) {
+        lwarn(
+          `${where}'s decal ${index}: its baked texture${missing.length > 1 ? 's' : ''} ${missing.map((id) => `"${id}"`).join(', ')} ${missing.length > 1 ? "aren't" : "isn't"} loaded: the decal is left out.`
+        );
+        return;
+      }
     } else if (!text) {
       lwarn(
         `${where}'s decal ${index}: its text decal's code isn't loaded (the text() feature, listed before decals(); ensureMaterialDependencies for a material made in code): the decal is left out.`
@@ -406,6 +482,8 @@ export const applyMaterialDecals = (
         nodes,
         sampleSlot
       );
+    } else if (source.kind === 'BAKED') {
+      paint = paintBakedDecal(source, u, place, nodes, sampleTexture);
     } else {
       texts ??= (text as MaterialTextDecalsModule).createMaterialTextDecals(
         material,

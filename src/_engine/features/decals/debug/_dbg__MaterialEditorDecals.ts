@@ -13,6 +13,7 @@ import type {
   DebuggerTabSection,
 } from '../../../debug/DebuggerGUI';
 import type { MaterialEditorTabHost } from '../../../debug/editors/material/_dbg__MaterialEditorLayerTabs';
+import { getNoteItem } from '../../../debug/_dbg__DebugWindowGrid';
 import { getCurrentSceneId } from '../../../kernel/scene/Scene';
 import { lsGetItem, lsSetItem } from '../../../utils/LocalAndSessionStorage';
 import { createDecalCellPicker } from './_dbg__MaterialDecalCells';
@@ -255,11 +256,13 @@ const getDecalItems = (
     ...(base ? { default: base[key] } : {}),
     onChange: (value: unknown, e: { last: boolean }) => edit(key, value, e.last),
   });
-  const isAtlas = getDecals()[index]?.source.kind === 'ATLAS';
+  const { source } = getDecals()[index] ?? {};
+  const isAtlas = source?.kind === 'ATLAS';
+  const baked = source?.kind === 'BAKED' ? source : null;
   return {
     type: 'folder',
     id: `decals/${index}`,
-    title: `Decal ${index + 1}`,
+    title: `Decal ${index + 1}${baked ? ' (baked)' : ''}`,
     content: [
       ...(isAtlas
         ? [
@@ -298,7 +301,9 @@ const getDecalItems = (
               ],
             },
           ]
-        : text?.source ?? []),
+        : baked
+          ? [getNoteItem(getBakedNote(baked))]
+          : text?.source ?? []),
       { ...field('set'), key: 'set', options: UV_SET_OPTIONS },
       { ...field('center'), key: 'center', step: 0.01, precision: 3 },
       // A min on the step's grid: the kit snaps a typed value to `min + k × step`
@@ -312,13 +317,18 @@ const getDecalItems = (
         min: 0,
         max: 3,
         step: 0.01,
-        ...(isAtlas ? {} : { hint: 'Scales the raised paint’s bevel (Text effects).' }),
+        ...(text ? { hint: 'Scales the raised paint’s bevel (Text effects).' } : {}),
       },
-      ...(text ? [text.effects] : getAtlasLookItems(target, base, field, edit)),
+      // A baked decal's roughness, metalness and emissive are its textures'
+      ...(text ? [text.effects] : baked ? [] : getAtlasLookItems(target, base, field, edit)),
       ...getDecalButtons(index, count, editList, getDecals),
     ],
   };
 };
+
+/** What a baked decal draws: its textures (its decals are the material's `decalsSource`) */
+const getBakedNote = (source: { albedo: string; normalRough?: string; emissive?: string }) =>
+  `Baked decals: ${[source.albedo, source.normalRough, source.emissive].filter(Boolean).join(', ')}.`;
 
 /** An atlas decal's own roughness and emissive, each a switch and its value */
 const getAtlasLookItems = (

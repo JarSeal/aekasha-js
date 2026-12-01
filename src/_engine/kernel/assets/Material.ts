@@ -104,6 +104,9 @@ export type MatProps = {
    * earlier one, at most 8: the `decals()` feature's material decal layer builds them in (a mesh or
    * node material type; a variant has its base's). Without the feature the key does nothing. */
   decals?: readonly MaterialDecal[];
+  /** The decals a `BAKED` decal in `decals` was baked from (the material editor's rebake): not
+   * built, dropped from a production build's data. */
+  decalsSource?: readonly MaterialDecal[];
 } & (
   | { type: 'LINEBASIC'; params?: AllowTextureStrings<THREE.LineBasicMaterialParameters> }
   | { type: 'LINEDASHED'; params?: AllowTextureStrings<THREE.LineDashedMaterialParameters> }

@@ -5,7 +5,7 @@ import {
   getAtlasSlotTextureId,
   type MaterialInputDependency,
 } from '../../kernel/assets/MaterialInputRefs';
-import type { MaterialDecal } from './DecalTypes';
+import type { MaterialBakedDecalSource, MaterialDecal } from './DecalTypes';
 
 /**
  * The most decals a material takes: each is its own block in the shader.
@@ -50,8 +50,25 @@ export const getMaterialDecalSlots = (type: unknown): readonly string[] => {
 };
 
 /**
+ * The textures a `BAKED` decal samples on a material type: its `albedo`, its `normalRough` unless
+ * the type reads no normal (basic), its `emissive`; none for a type that takes no decals.
+ * @internal
+ */
+export const getBakedDecalTextureIds = (
+  source: Partial<MaterialBakedDecalSource>,
+  type: unknown
+): string[] => {
+  if (!isDecalMaterialType(type)) return [];
+  const ids = [source.albedo];
+  if (!type.startsWith('BASIC')) ids.push(source.normalRough);
+  ids.push(source.emissive);
+  return ids.filter((id): id is string => typeof id === 'string' && id.length > 0);
+};
+
+/**
  * The textures a material's decals need: each `ATLAS` source's slots its type samples
- * (`<atlas>.<slot>`), each once. Anything that isn't a decal list gives none.
+ * (`<atlas>.<slot>`) and each `BAKED` source's textures, each once. Anything that isn't a decal
+ * list gives none.
  * @internal
  */
 export const getMaterialDecalDependencies = (
@@ -62,7 +79,12 @@ export const getMaterialDecalDependencies = (
   const slots = getMaterialDecalSlots(type);
   const ids = new Set<string>();
   for (const decal of decals as Partial<MaterialDecal>[]) {
-    const atlas = decal?.source?.kind === 'ATLAS' ? decal.source.atlas : undefined;
+    const source = decal?.source;
+    if (source?.kind === 'BAKED') {
+      for (const id of getBakedDecalTextureIds(source, type)) ids.add(id);
+      continue;
+    }
+    const atlas = source?.kind === 'ATLAS' ? source.atlas : undefined;
     if (typeof atlas !== 'string') continue;
     for (const slot of slots) ids.add(getAtlasSlotTextureId(atlas, slot));
   }

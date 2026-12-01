@@ -14,8 +14,9 @@
  * the `textureSets()` feature reads it; a set no JSON has, or a packing it lacks, fails the gather.
  * A material's `decals` (p396 D2, the `decals()` feature's layer) add each `ATLAS` source atlas's
  * slots its type samples (`getMaterialDecalDependencies`; a `TEXT` source, p397 Phase 4, none: its
- * font is the scene's, `resolveMaterialDecalFonts`); an atlas no JSON has, a slot or cell it lacks,
- * and decals on a type that takes none (`LINEBASIC`, …) fail it.
+ * font is the scene's, `resolveMaterialDecalFonts`; a `BAKED` source, p398 D3, its textures); an
+ * atlas no JSON has, a slot or cell it lacks, and decals on a type that takes none (`LINEBASIC`, …)
+ * fail it.
  * A texture set array input (p303 D4) adds its list to the scene's `textureSetArrays` and its sets
  * to `textureSets`, but no textures (`textureSetArrays.ts` declares the members); an id names a
  * set array the scene lists.
@@ -197,7 +198,13 @@ const addMaterialDecalIds = (type: unknown, decals: unknown, collect: Collect, b
   }
   const slots = getMaterialDecalSlots(type);
   (decals as MaterialDecalDef[]).forEach((decal, index) => {
-    // A text decal samples its font's atlas, which its scene's fonts load (no texture)
+    // A text decal samples its font's atlas, which its scene's fonts load (no texture); a baked
+    // one names its textures by id (an unknown one fails as any named id does)
+    if (decal.source.kind === 'BAKED') {
+      for (const { id } of getMaterialDecalDependencies([decal], type))
+        addId(collect.named, id, by);
+      return;
+    }
     if (decal.source.kind !== 'ATLAS') return;
     const { atlas, cell } = decal.source;
     const error = slots

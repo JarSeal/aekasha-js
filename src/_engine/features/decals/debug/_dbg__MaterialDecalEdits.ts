@@ -18,7 +18,14 @@ export const MATERIAL_DECALS_LAYER_KEY = 'decals';
 export type MaterialDecalJSON = {
   source:
     | { kind: 'ATLAS'; atlas: string; cell: string }
-    | ({ kind: 'TEXT' } & Record<string, unknown>);
+    | ({ kind: 'TEXT' } & Record<string, unknown>)
+    | {
+        kind: 'BAKED';
+        albedo: string;
+        normalRough?: string;
+        emissive?: string;
+        emissiveScale?: number;
+      };
   uv: { set?: number; center: [number, number]; size: [number, number]; rotation?: number };
   opacity?: number;
   color?: string | ColorJSON;
@@ -157,10 +164,11 @@ const isSameJson = (a: unknown, b: unknown) => JSON.stringify(a) === JSON.string
 
 /** Whether a decal's change is uniforms only (a text decal's source aside: its grid and row are
  * written again, `prepareMaterialTextDecalUpdate`): the same source kind and atlas (a cell of it
- * may differ), the same UV set, and its roughness and emissive kept on or off (their uniforms
- * exist only when set). */
+ * may differ), a baked decal's same textures, the same UV set, and its roughness and emissive
+ * kept on or off (their uniforms exist only when set). */
 const isUniformChange = (a: MaterialDecalJSON, b: MaterialDecalJSON) => {
   if (a.source.kind !== b.source.kind) return false;
+  if (a.source.kind === 'BAKED' && !isSameJson(a.source, b.source)) return false;
   if (a.source.kind === 'ATLAS' && b.source.kind === 'ATLAS') {
     if (a.source.atlas !== b.source.atlas) return false;
   }
@@ -178,7 +186,7 @@ type Uniforms = Record<string, { value: unknown } | undefined>;
  * emissive value, another cell of its atlas; a text decal's text, layout, colours, effect values
  * and size, its grid and row written again) and its uniforms are there; false (nothing written)
  * when the copy must be made again (a decal added, removed or moved, another source kind, atlas,
- * font or UV set, a roughness, an emissive or a text effect turned on or off, values that don't
+ * font, baked texture or UV set, a roughness, an emissive or a text effect turned on or off, values that don't
  * check, or a decal the build left out).
  */
 export const updateMaterialDecalUniforms = (
