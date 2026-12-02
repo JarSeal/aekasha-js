@@ -129,8 +129,13 @@ const warnMissingGlyph = (font: FontData, codePoint: number) => {
   const key = `${font.id}/${codePoint}`;
   if (warnedGlyphs.has(key)) return;
   warnedGlyphs.add(key);
+  const character = `"${String.fromCodePoint(codePoint)}" (U+${codePoint.toString(16).toUpperCase()})`;
+  // A dynamic font's runtime glyph is on its pages, which a decal doesn't sample
+  const why = font.glyphIndices.has(codePoint)
+    ? `draws ${character} only from its dynamic pages, and a decal samples its atlas`
+    : `has no glyph for ${character}`;
   lwarn(
-    `A text decal's font "${font.id}" has no glyph for "${String.fromCodePoint(codePoint)}" (U+${codePoint.toString(16).toUpperCase()}): its fallback is drawn (add it to the font's charset and run "yarn assets --only ${font.id}").`
+    `A text decal's font "${font.id}" ${why}: its fallback is drawn (add it to the font's charset and run "yarn assets --only ${font.id}").`
   );
 };
 
@@ -197,6 +202,8 @@ export const layoutTextDecalGlyphs = (
       letterSpacing: source.letterSpacing ?? 0,
       align,
       anchor: 'MIDDLE_CENTER',
+      // A decal's material samples the atlas: a dynamic font's runtime glyphs are on its pages
+      staticGlyphsOnly: true,
     },
     layout,
     warnMissingGlyph

@@ -4,7 +4,7 @@
 // text's row is the table's, so the 2^16 texts are per table. A static key's cells and its dynamic
 // batch are two tables, so a follower's row write doesn't re-upload the static rows (three r187
 // uploads a table whole: `TextTable.ts`).
-import type { FontData } from './Fonts';
+import { getFontPages, type FontData } from './Fonts';
 import type { TextBatch } from './TextBatch';
 import { getTextEffectLayout, type TextEffectLayout } from './TextEffectLayout';
 import { TextNodeMaterial } from './TextMaterial';
@@ -52,6 +52,8 @@ export class TextBatchTable {
   readonly material: TextNodeMaterial;
   /** Its batches by cell key (`getTextCellKey`; `TEXT_DYNAMIC_CELL` for the dynamic one). */
   readonly batches = new Map<number, TextBatch>();
+  /** A dynamic font's pages' growth listener's remover */
+  private readonly removePagesListener: (() => void) | null = null;
 
   /** A table and its material; its batches are made by the system. */
   constructor(font: FontData, opts: TextBatchTableOptions) {
@@ -64,22 +66,35 @@ export class TextBatchTable {
     this.isDynamic = isDynamic;
     this.effectLayout = getTextEffectLayout(variant);
     this.table = new TextTable(TEXT_TABLE_BASE_TEXELS + this.effectLayout.texels);
+    // A dynamic font draws from its pages (p395 D2), made with its first table; a static one
+    // from its atlas
+    const pages = getFontPages(font);
+    const { pxRange, type } = font;
     this.material = new TextNodeMaterial(
       this.table,
-      {
-        texture: font.atlas,
-        width: font.atlasWidth,
-        height: font.atlasHeight,
-        pxRange: font.pxRange,
-        type: font.type,
-      },
+      pages
+        ? {
+            texture: pages.texture,
+            width: pages.pageSize,
+            height: pages.pageSize,
+            pxRange,
+            type,
+            atlasSize: { width: font.atlasWidth, height: font.atlasHeight },
+          }
+        : { texture: font.atlas, width: font.atlasWidth, height: font.atlasHeight, pxRange, type },
       variant,
       depthTest
     );
+    if (pages) {
+      this.removePagesListener = pages.onTexture((texture) =>
+        this.material.setPagesTexture(texture)
+      );
+    }
   }
 
-  /** Frees the material and the table (the font's atlas is the font's). */
+  /** Frees the material and the table (the font's atlas and pages are the font's). */
   dispose() {
+    this.removePagesListener?.();
     this.material.dispose();
     this.table.dispose();
   }

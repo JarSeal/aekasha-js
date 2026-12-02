@@ -60,6 +60,7 @@ const sans = {
     underlineThickness: 0.05,
   },
   glyphCount: 2,
+  staticGlyphCount: 2,
   codePoints: new Uint32Array([0x3f, 0x41]),
   advances: new Float32Array([0.5, 0.5]),
   planeRects: new Float32Array([0, -0.1, 0.5, 1, 0, -0.1, 0.5, 1]),

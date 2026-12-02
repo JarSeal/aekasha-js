@@ -91,3 +91,13 @@ export type FontKerningFile = {
    * classes ascending, amounts in `unitsPerEm`, none 0 */
   classes: number[][];
 };
+
+// p395 D2, Phase 2 step 5: the page goes in the tile's `u`, so a glyph needs no attribute more
+/**
+ * A dynamic font's runtime glyph's page in its atlas `u`: `u + GLYPH_PAGE_U_STRIDE ×
+ * (page + 1)`, `u` in its page's UV. An atlas glyph's `u` is below 1 and a plate's −1, so the
+ * graph tells the three apart; as a 32-bit float the `u` of page 15 keeps about 1/128 of a pixel
+ * of a 2048 px page.
+ * @internal
+ */
+export const GLYPH_PAGE_U_STRIDE = 2;

@@ -81,8 +81,10 @@ generated in a worker and added to the atlas while the text draws its fallback f
    against a texture a page and a batch key per page (no variant bit).
    - **Decided (Phase 2 step 4): the array texture**, grown a layer at a time on the GPU (0.2 ms of
      work on the PC). Page 0 is the static atlas copied into its corner (a static font's draw path
-     doesn't change). A glyph's page goes in its `u` as `u + 2 × page`, so no attribute and no
-     variant bit: a dynamic font's material (a table is per font) decodes it.
+     doesn't change). A glyph's page goes in its `u` as `u + 2 × (page + 1)` (Phase 2 step 5: an
+     atlas glyph keeps its atlas UV, `u` below 1, so the text decals, which sample the atlas, read
+     the same rects), so no attribute and no variant bit: a dynamic font's material (a table is
+     per font) decodes it.
 
 ### D3. Limits
 
@@ -414,6 +416,56 @@ D1-D2, in this order:
 5. **The font map's growth:** `FontData` taking glyphs after the parse (it's "never written after
    the parse" today: the readers' assumptions checked), the texts that wanted them relaid out;
    tests on the packer and the map.
+   - As built, in four sub-steps (the text notes' Dynamic fonts at runtime, Text layout, The text
+     graph, Text batches' system):
+     - **5a, the map:** `FontData.staticGlyphCount` (public) and `kerningClasses` (internal);
+       `FontGrowth.ts`' `addFontGlyphs` (the arrays replaced by longer ones, so readers read them
+       through the font each call) and `setFontKerningClasses`; the layout's `getKerning` reads
+       the map, then the classes; `staticGlyphsOnly` for the text decals, which draw a runtime
+       glyph as the fallback (their material samples the atlas; dynamic glyphs in decals would
+       need paged decal materials: not this plan's). The readers checked: the layout (through the
+       font each call), the materials (`font.atlas`: the paged path below), the text decals (the
+       atlas: static glyphs only), the material editor's missing characters, the debug tab (the
+       atlas's figures, still right).
+     - **5b, the paged graph:** a table of a font with pages builds `TextAtlas` with
+       `atlasSize`: the vertex stage decodes the page and the tile (an atlas glyph's scaled into
+       page 0's corner), the layer a flat varying, every sample through one base texture node a
+       growth re-points (no rebuild). A static font's WGSL is byte for byte the same (six
+       variants); `textShowcase` passes its 130 scene runner cases on its baselines. Trap: an
+       array texture filtered nearest both ways builds `textureLoad` (the pages are linear).
+     - **5c, the runtime side:** `DynamicFonts.ts`, a lazy chunk the font's load `import()`s; a
+       handle per font on `Fonts.ts` (`getPages`, `requestGlyph`, `dispose`) and the lander. The
+       pages are made by the font's **first text table** (decided with the user: 16 MB of GPU
+       memory from its first text, against a material rebuild and a pipeline compile mid-play at
+       its first runtime glyph). A request of 64 code points at most, one in flight a font; the
+       kerning file with the first request, the first tiles waiting for it. Freed with the atlas;
+       **the worker keeps a subset it parsed** (by URL: a scene coming back reuses it; dropping it
+       needs a worker message of its own).
+     - **5d, the wiring:** a text's layout asks its dynamic font for a character it lacks and
+       waits by font; the texts' system adds the glyphs that came first in its frame (once a
+       frame, 64 inked tiles) and queues the waiting texts, so they draw their glyphs that frame.
+       Pools and debug text ask without waiting. A static font's missing character warns as
+       before; a dynamic font warns about what it can't make itself, **one warning a batch** (8
+       characters named, the rest counted): a warning a character was 1,290 lines for a page of
+       Latin to Cyrillic, and the first run's landing frames took a median of 2.5 ms with them against
+       0.4 without (the check below).
+   - **Checked in the app** (`.cache/p395/textCheck.js` / `.mts`: the scene runner's Windows Chrome
+     157, the RDNA 3 GPU, `textShowcase` in the debug env; `plexSansDynamic`, an ASCII atlas of 95
+     glyphs, through the public API): three texts in Latin-1, Cyrillic and Greek (one with an
+     outline and a shadow, one `SCREEN`) drew the fallback, then their 41 runtime glyphs within
+     21 frames, on WebGPU and WebGL2 alike (WebGL2's `sampler2DArray` path compiles and draws);
+     `一`, outside the subset, kept the fallback. Kerning laid out to the kerning file's amount for
+     an atlas + runtime, a runtime + atlas and a runtime + runtime pair (−0.05, −0.05, −0.068 em).
+     **The text system's frame** (two systems around `TEXT_SYNC`; median / p90 / max ms, WebGPU
+     and WebGL2): every Latin-1 to Cyrillic code point asked at once (484 runtime glyphs more in 11
+     frames, 64 a frame at most; the subset has 525 of them) 0.43 / 0.70 / 0.70 and 0.39 / 0.60 / 1.05 in the frames that
+     added glyphs, 0.035 in the others; a 900-character text laid out again alone 0.26 / 0.33 /
+     0.40 and 0.25 / 0.37 / 0.40.
+   - **Still open:** the phone's figures (step 4's, and these frames'); a context loss (D2: the
+     glyphs regenerated) isn't handled yet (Phase 3, with the eviction); and a public
+     `unloadFont(id)` for a font loaded `isPersistent` (a font a scene loads already goes with that
+     scene's release; a persistent one only when its atlas `font:<id>` is deleted by hand), refusing
+     while a live text uses it: a text feature follow-up, not this plan's (raised 2026-12-02).
 6. `yarn sbp`: nothing of it in the app's first download, nor in a build without a dynamic font.
 
 ### Phase 3: Eviction and the debug tab

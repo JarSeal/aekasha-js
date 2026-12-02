@@ -22,7 +22,7 @@ import {
   type TextLayoutParams,
 } from './TextLayout';
 import { formatTextNumber, type TextNumberFormat } from './TextNumber';
-import { warnMissingTextGlyph } from './TextObjectLayout';
+import { requestMissingTextGlyph } from './TextObjectLayout';
 import {
   TEXT_POOL_EMPTY,
   TEXT_POOL_MOTION_FLOATS,
@@ -201,7 +201,7 @@ const writeSlot = (
 
   const { font } = pool;
   if (kind === TEXT_POOL_STRING) {
-    layoutText(font, s.strings[index] ?? '', drawing.params, layoutBuffer, warnMissingTextGlyph);
+    layoutText(font, s.strings[index] ?? '', drawing.params, layoutBuffer, requestMissingTextGlyph);
   } else {
     numberFormat.decimals = s.decimals[index];
     numberFormat.sign = s.signs[index] === 1 ? 'ALWAYS' : 'NEGATIVE';
@@ -214,7 +214,7 @@ const writeSlot = (
       length,
       drawing.params,
       layoutBuffer,
-      warnMissingTextGlyph
+      requestMissingTextGlyph
     );
   }
   if (layoutBuffer.glyphCount > pool.maxGlyphs) {

@@ -10,10 +10,13 @@ import { releaseSceneOwnedAssets } from '../../kernel/assets/SceneAssetRelease';
 import type { SceneFontDef } from './FontSchema';
 import { FONT_LAYOUT_FORMAT, type FontLayout } from './FontLayoutFormat';
 import {
+  getDynamicFontHandle,
   getFont,
   getFontGlyphIndex,
+  getFontPages,
   getFontKerningKey,
   installFonts,
+  landDynamicGlyphs,
   loadFontAsync,
   parseFontLayout,
 } from './Fonts';
@@ -141,6 +144,7 @@ describe('parseFontLayout', () => {
       size: 48,
       pxRange: 8,
       glyphCount: 4,
+      staticGlyphCount: 4,
       metrics: { ascender: 1.025, descender: -0.275, lineHeight: 1.3 },
     });
     expect(font.codePoints).toBeInstanceOf(Uint32Array);
@@ -239,6 +243,33 @@ describe('loadFontAsync', () => {
     // A loaded font resolves without loading
     expect(await loadFontAsync('loadSans')).toBe(font);
     expect(fns.fetch).toHaveBeenCalledTimes(1);
+  });
+
+  // p395 Phase 2 step 5
+  test("a dynamic font's load makes its runtime side, nothing asked yet; the atlas's dispose ends it", async () => {
+    const def = {
+      ...serveFont('dynSans'),
+      dynamic: { maxPages: 2, __subsetUrl: '/aek-assets/fonts/dynSans.subset.1.ttf' },
+    };
+    setFontsData([def]);
+    const font = await loadFontAsync('dynSans');
+    const handle = getDynamicFontHandle(font);
+    expect(handle).toBeDefined();
+    // Only the layout's fetch: the subset is the worker's, on the first glyph asked for
+    expect(fns.fetch).toHaveBeenCalledTimes(1);
+    expect(landDynamicGlyphs(64)).toEqual([]);
+    const dispose = vi.spyOn(handle!, 'dispose');
+    deleteTexture('font:dynSans');
+    expect(dispose).toHaveBeenCalledTimes(1);
+    expect(getFont('dynSans')).toBeUndefined();
+  });
+
+  test('a font without a subset output (or without `dynamic`) stays static', async () => {
+    setFontsData([{ ...serveFont('noSubsetSans'), dynamic: { maxPages: 2 } }, serveFont('plain')]);
+    expect(getDynamicFontHandle(await loadFontAsync('noSubsetSans'))).toBeUndefined();
+    const plain = await loadFontAsync('plain');
+    expect(getDynamicFontHandle(plain)).toBeUndefined();
+    expect(getFontPages(plain)).toBeNull();
   });
 
   test('shares a running load', async () => {

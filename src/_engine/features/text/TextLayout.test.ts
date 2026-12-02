@@ -49,6 +49,7 @@ const createTestFont = (): FontData => {
       underlineThickness: 0.05,
     },
     glyphCount: count,
+    staticGlyphCount: count,
     codePoints: new Uint32Array(codePoints),
     advances,
     planeRects,

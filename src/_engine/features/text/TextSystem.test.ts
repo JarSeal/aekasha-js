@@ -35,7 +35,9 @@ import { APP_RENDER_SYNC_ORDER, ECSSystemStage } from '../../kernel/loop/SystemS
 import { createRootScene, getRootScene } from '../../kernel/scene/Scene';
 import type { SceneHooks } from '../../kernel/scene/SceneHooks';
 import type { CMPHandle } from '../../ui/core/CMPTypes';
-import type { FontData } from './Fonts';
+import { addFontGlyphs } from './FontGrowth';
+import { setDynamicFontHandle, setDynamicGlyphLander, type FontData } from './Fonts';
+import { requestMissingTextGlyph } from './TextObjectLayout';
 import { TEXT_PLATE_TILE_U } from './TextLayout';
 import { TEXT_ATLAS_ATTRIBUTE, TEXT_PLANE_ATTRIBUTE } from './TextMaterial';
 import type { TextObject } from './TextObject';
@@ -66,6 +68,7 @@ const createFont = (id: string): FontData => ({
     underlineThickness: 0.05,
   },
   glyphCount: 3,
+  staticGlyphCount: 3,
   codePoints: new Uint32Array([0x20, 0x3f, 0x41]),
   advances: new Float32Array([0.25, 0.5, 0.5]),
   planeRects: new Float32Array([0, 0, 0, 0, 0, -0.1, 0.5, 1, 0, -0.1, 0.5, 1]),
@@ -748,5 +751,106 @@ describe('the texts’ system', () => {
       expect.any(Function)
     );
     expect(APP_RENDER_SYNC_ORDER.TEXT_SYNC).toBeLessThan(APP_RENDER_SYNC_ORDER.POSE_CONSUMERS);
+  });
+
+  // p395 Phase 2 step 5
+  describe("a dynamic font's glyphs", () => {
+    const ZHE = 0x416;
+    /** A dynamic stand-in: the code points asked for, the ones that won't come, the frames'
+     * landings; `grow` adds Ж on the next landing */
+    const createDynamic = () => {
+      const font = { ...createFont('dyn'), glyphIndices: new Map(sans.glyphIndices) };
+      const state = { asked: [] as number[], failed: new Set<number>(), landings: 0, grow: false };
+      setDynamicFontHandle(font, {
+        getPages: () => null,
+        requestGlyph: (codePoint) => {
+          state.asked.push(codePoint);
+          return !state.failed.has(codePoint);
+        },
+        dispose: () => {},
+      });
+      setDynamicGlyphLander(() => {
+        state.landings++;
+        if (!state.grow) return [];
+        state.grow = false;
+        const glyphs = Float32Array.from([ZHE, 0.6, -0.05, -0.1, 0.6, 0.8, 40, 44]);
+        addFontGlyphs(
+          font,
+          { glyphs, pixels: new Uint8Array(0), missing: [] },
+          [{ page: 0, x: 64, y: 0 }],
+          2048
+        );
+        return [font];
+      });
+      m.fonts.set('dyn', font);
+      return { font, state };
+    };
+    /** Each quad's atlas u in the text's range */
+    const tileUs = (text: TextObject) => {
+      const slot = text.batchSlot!;
+      const tiles = slot.batch.mesh.geometry.getAttribute(TEXT_ATLAS_ATTRIBUTE).array;
+      return Array.from({ length: text.glyphCount }, (_, i) => tiles[(slot.start + i) * 4]);
+    };
+
+    test('a missing glyph is asked for, not warned; the text lays out again in the frame its font grows', () => {
+      const { state } = createDynamic();
+      const text = createText({ font: 'dyn', text: 'AЖ' });
+      step();
+      expect(state.asked).toEqual([ZHE]);
+      expect(m.lwarn).not.toHaveBeenCalled();
+      // The fallback meanwhile (its tile's u 0)
+      expect(tileUs(text)).toEqual([0.5, 0]);
+      step();
+      expect(text.dirtyFlags).toBe(0);
+      state.grow = true;
+      step();
+      expect(tileUs(text)[1]).toBeCloseTo(2 + 64 / 2048, 5);
+      // Laid out with the glyph: nothing asked again
+      expect(state.asked).toEqual([ZHE]);
+    });
+
+    test('the glyphs are added once a frame, whatever the worlds', () => {
+      const { state } = createDynamic();
+      step();
+      const before = state.landings;
+      updateTexts(frame);
+      expect(state.landings).toBe(before);
+      step();
+      expect(state.landings).toBe(before + 1);
+    });
+
+    test('a disposed text, or one in another font now, isn’t laid out again; one that won’t come isn’t waited for', () => {
+      const { state } = createDynamic();
+      const gone = createText({ font: 'dyn', text: 'Ж' });
+      const moved = createText({ font: 'dyn', text: 'Ж' });
+      state.failed.add(0x4e00);
+      const never = createText({ font: 'dyn', text: '一' });
+      step();
+      gone.dispose();
+      moved.setFont('sans');
+      step();
+      expect([moved.dirtyFlags, never.dirtyFlags]).toEqual([0, 0]);
+      state.grow = true;
+      step();
+      // Only the moved text laid out again: by its font change, not the growth (sans lacks Ж)
+      expect(getTextUpdateQueue()).toHaveLength(0);
+      expect(tileUs(moved)).toEqual([0]);
+      expect(tileUs(never)).toEqual([0]);
+      // The dynamic font warns about what won't come itself; a static one is warned here
+      expect(m.lwarn).toHaveBeenCalledTimes(1);
+      expect(m.lwarn.mock.calls[0][0]).toMatch(/"sans" has no "Ж"/);
+    });
+
+    test("pools' and debug text's handler: a dynamic font asked (whether it's coming), a static one warned", () => {
+      const { state } = createDynamic();
+      state.failed.add(0x4e00);
+      const dyn = m.fonts.get('dyn') as FontData;
+      expect(requestMissingTextGlyph(dyn, ZHE)).toBe(true);
+      expect(requestMissingTextGlyph(dyn, 0x4e00)).toBe(false);
+      expect(m.lwarn).not.toHaveBeenCalled();
+      // Я: the warnings are once per character and font, and the test before warned Ж
+      expect(requestMissingTextGlyph(sans, 0x42f)).toBe(false);
+      expect(m.lwarn).toHaveBeenCalledTimes(1);
+    });
   });
 });

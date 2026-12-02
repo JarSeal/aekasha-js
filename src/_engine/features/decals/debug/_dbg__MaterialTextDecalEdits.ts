@@ -234,13 +234,20 @@ export const getDecalFonts = (sceneId: string | null): DecalFontEntry[] => {
 
 /**
  * The characters of a text a loaded font's atlas lacks (drawn as its fallback glyph), each once,
- * in the text's order; line breaks and other control characters aren't glyphs.
+ * in the text's order; line breaks and other control characters aren't glyphs. A dynamic font's
+ * runtime glyph counts as missing: a decal samples the atlas.
  */
-export const getMissingCharacters = (text: string, font: Pick<FontData, 'glyphIndices'>) => {
+export const getMissingCharacters = (
+  text: string,
+  font: Pick<FontData, 'glyphIndices' | 'staticGlyphCount'>
+) => {
   const missing: string[] = [];
   for (const character of text) {
     const codePoint = character.codePointAt(0) as number;
-    if (isControlCodePoint(codePoint) || font.glyphIndices.has(codePoint)) continue;
+    const glyph = font.glyphIndices.get(codePoint);
+    if (isControlCodePoint(codePoint) || (glyph !== undefined && glyph < font.staticGlyphCount)) {
+      continue;
+    }
     if (!missing.includes(character)) missing.push(character);
   }
   return missing;
