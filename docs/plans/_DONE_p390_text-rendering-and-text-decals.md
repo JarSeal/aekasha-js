@@ -1,6 +1,6 @@
-Status: draft | not-implemented
+Status: implemented (an epic: every child done, 2026-12-02) | p391, p392, p393, p394, p395, p396, p397, p398 and p399 implemented
 Category: Text
-Blocks: _DONE_p391_font-assets-and-msdf-font-tool.md, _DONE_p392_text-feature-msdf-renderer.md, _DONE_p393_text-effects.md, _DONE_p394_labels-screen-text-and-debug-text.md, p395_dynamic-glyph-atlas.md, _DONE_p396_engine-decals-feature.md, _DONE_p397_text-decals.md, _DONE_p398_decal-editing-and-bake.md, _DONE_p399_text-showcase-scene-and-hub.md
+Blocks: _DONE_p391_font-assets-and-msdf-font-tool.md, _DONE_p392_text-feature-msdf-renderer.md, _DONE_p393_text-effects.md, _DONE_p394_labels-screen-text-and-debug-text.md, _DONE_p395_dynamic-glyph-atlas.md, _DONE_p396_engine-decals-feature.md, _DONE_p397_text-decals.md, _DONE_p398_decal-editing-and-bake.md, _DONE_p399_text-showcase-scene-and-hub.md
 Related: `src/_engine/features/lines/CLAUDE.md` (the handle + entity pattern text copies), `src/_engine/ui/CLAUDE.md`'s Game UI (the HTML world anchors, the other label route), `src/toolkit/terrain/CLAUDE.md` (p309's decal material and runtime decals, which p396 generalizes), `src/_engine/features/terrain/CLAUDE.md` (decal sets), `src/_engine/debug/editors/CLAUDE.md` (the material editor p398 extends), `src/_engine/kernel/render/CLAUDE.md` (texture bakes, p398's bake), `devTools/assetPipeline/CLAUDE.md` (where p391's font encoder goes)
 
 # Text Rendering and Text Decals — Epic
@@ -147,9 +147,10 @@ the table, no variant. A variant is built once per font, effect set and blend mo
 - **This is what current engines do:** Unity's TextMeshPro and Godot both ship static atlases with
   a chosen set, and both offer a dynamic atlas that renders missing glyphs at runtime from the
   font file. Collecting the used characters at build time is the same idea as web font subsetting.
-  p395 is the dynamic atlas: a lazy chunk, opt-in per font (`dynamic: true`).
+  p395 is the dynamic atlas: a lazy chunk, opt-in per font (as built: `dynamic: { scripts,
+  maxPages }`, a subset of the source font for the scripts listed).
 - **A missing glyph** draws the font's `fallbackGlyph` (default `?`, else a box) and warns once
-  per character in debug.
+  per character in debug (a dynamic font: once a batch, naming what it can't make).
 
 ### D6. Decals become an engine feature
 
@@ -218,7 +219,7 @@ texture and the material JSON change; a production build has no saving (that nee
    of a larger range.
 3. **Complex scripts** (Arabic, Indic, Thai) need shaping (HarfBuzz), and colour emoji need colour
    glyphs. Out of scope: Latin, Greek and Cyrillic with kerning pairs. The route, recorded in the
-   Non-goals and moved to p990 when the epic is done: `harfbuzzjs` (about 300 kB of WebAssembly, a
+   Non-goals and moved to p990 when this file is removed: `harfbuzzjs` (about 300 kB of WebAssembly, a
    lazy chunk) shaping into the same glyph quads.
 4. **Transparency order:** a blended batch draws its texts in insertion order, so overlapping
    blended texts at different depths can blend in the wrong order. `ALPHA_TO_COVERAGE` (the
@@ -313,6 +314,11 @@ texture and the material JSON change; a production build has no saving (that nee
     (Phase 4's "Type your name" station in `textShowcase`, which joins p399's walk).
   - **Phase 1 done (2026-12-02): a go**, with the true SDF in four channels as the generator and
     one band upload a batch (p395's D1, D2). The PR is due after Phase 5, and closes the epic.
+  - **p395 done (2026-12-02): the PR is due**, `p395_dynamic-glyph-atlas` into `main` with p395
+    alone (Phases 1-5): engine 6.34.0, app 1.42.0, toolkit 3.10.0 unchanged (no toolkit file
+    changed), the entry `2026-12-02 — p395_dynamic-glyph-atlas (p395 Phases 1-5)`, the baselines
+    recorded in its phases, `yarn checkVersions --against main` passes. After the merge, `yarn
+    tagRelease` tags `engine-v6.34.0` and `app-v1.42.0`. **The epic is implemented** with it.
 
 Each plan's last phase says when its PR is due, from this section.
 

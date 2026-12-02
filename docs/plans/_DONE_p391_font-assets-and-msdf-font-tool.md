@@ -1,7 +1,7 @@
 Status: implemented (Phases 1-6)
 Category: Text, Assets
-Epic: p390_text-rendering-and-text-decals.md
-Blocks: _DONE_p392_text-feature-msdf-renderer.md, p395_dynamic-glyph-atlas.md
+Epic: _DONE_p390_text-rendering-and-text-decals.md
+Blocks: _DONE_p392_text-feature-msdf-renderer.md, _DONE_p395_dynamic-glyph-atlas.md
 Related: `devTools/assetPipeline/CLAUDE.md` (the encoders, `assets.lock.json`, budgets, `ktxTool.ts`' pinned download), `devTools/gather/CLAUDE.md` (`GATHERED_SUFFIXES`, the scene's asset lists), `src/_engine/features/texturesets/CLAUDE.md` (a feature that owns an asset type: its schema, gather and load), `src/_engine/ui/fonts/` (the IBM Plex WOFF2s and their OFL licences)
 
 # Font Assets and the MSDF Font Tool — Plan

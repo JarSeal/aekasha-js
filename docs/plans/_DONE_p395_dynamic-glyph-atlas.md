@@ -1,6 +1,6 @@
-Status: in progress | Phases 1-4 implemented
+Status: implemented (Phases 1-5)
 Category: Text, Assets
-Epic: p390_text-rendering-and-text-decals.md
+Epic: _DONE_p390_text-rendering-and-text-decals.md
 Related: `src/_engine/kernel/init/CLAUDE.md` (the assets worker and its lazily imported jobs), `devTools/sbp/CLAUDE.md` (the lazy chunk's budget)
 
 # The Dynamic Glyph Atlas — Plan
@@ -780,11 +780,45 @@ Steps:
      `guide.md` wasn't Prettier-clean before the step (code blocks and tables elsewhere): only
      the step's lines were kept to 100 columns, the rest left as it was.
 
-### Phase 5: Versions and done
+### Phase 5: Versions and done — done
 
 On its own branch, `p395_dynamic-glyph-atlas` (the epic's Branches and PRs): engine minor (the
 dynamic atlas), toolkit minor only if a toolkit font turns dynamic, app minor (the station).
 `CHANGELOG.md`; mark the plan done, and the epic `implemented` with it (p395 is its last child).
+
+As built (2026-12-02):
+
+- Engine 6.33.0 → 6.34.0 (and the project version), app 1.41.0 → 1.42.0, no codename change;
+  the toolkit stays 3.10.0 (no toolkit file changed: both dynamic fonts are app assets).
+  `CHANGELOG.md`'s entry `2026-12-02 — p395_dynamic-glyph-atlas (p395 Phases 1-5)`, its chunk
+  sizes from the committed `bundle.json` (`DynamicFonts.js` 5.6 kB gzipped, the worker's job
+  4.2). `yarn checkVersions --against main` passes (`main` still at `8cda55ab`).
+- The plan and the epic marked done (`_DONE_p395_…`, `_DONE_p390_…`, the references to both
+  updated); the root `CLAUDE.md`'s `text()` line and the data pipeline's font line name dynamic
+  fonts.
+
+## Follow-ups
+
+Open after the plan (to `p990_follow-ups-from-done-plans.md` when this file is removed):
+
+- **`unloadFont(id)`** for a font loaded `isPersistent` (a scene's font goes with the scene's
+  release; a persistent one only when its atlas `font:<id>` is deleted by hand), refusing while a
+  live text uses it: a text feature follow-up (Phase 2 step 5).
+- **The worker keeps every subset it parsed** (by URL, so a scene coming back reuses it): dropping
+  one needs a worker message of its own (Phase 2 step 5c).
+- **A context loss:** three r187 doesn't recover from one, so nothing is regenerated. When the
+  engine gets a restore path, the pages' part is "evict every runtime glyph and ask again"
+  (Phase 3).
+- **`initialPages`:** a page's growth is a long frame on a phone (22-25 ms on WebGPU, one of three
+  118 ms on WebGL2; Phase 2 step 4). Grown at the first text instead, if a game needs it.
+- **Folding the dynamic chunks out of a build without a dynamic font:** they're emitted (an
+  `import()` names them) but never downloaded; a define from the gathered fonts would drop them
+  (Phase 2 step 6).
+- **Dynamic glyphs in text decals:** they draw a runtime glyph as the fallback, since their
+  material samples the static atlas; paged decal materials would take them (Phase 2 step 5a).
+- **A font fallback:** a text has one font, so a character no script of its font covers (Hangul
+  in both of the showcase's fonts, Vietnamese `ặ` in Plex Sans JP) draws the fallback. A second
+  font to ask, or more scripts (`HANGUL`, Chinese lists), when a game needs them (Phase 4).
 
 ## Verification
 
