@@ -149,6 +149,9 @@ export class ColliderProxyAPI implements ColliderAPI {
   setFriction(friction: number): void {
     this.command({ type: PhysicsProtocolType.COLL_SET_FRICTION, friction });
   }
+  setFrictionCombineRule(rule: 'MAX' | 'MULTIPLY' | 'MIN' | 'AVERAGE'): void {
+    this.command({ type: PhysicsProtocolType.COLL_SET_FRICTION_COMBINE_RULE, rule });
+  }
 
   async restitution(): Promise<number> {
     return (await this.ask(PhysicsProtocolType.COLL_RESTITUTION)).restitution;

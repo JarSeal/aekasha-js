@@ -321,7 +321,8 @@ export const COURSE_STATIONS: CourseStation[] = [
     ],
   },
   {
-    // A wall corner (North and East), walked into, then turned in crouched
+    // A wall corner (North and East): walked into along the East wall, pushed into and jumped in
+    // (the walls' friction used to eat the jump), then turned in crouched
     id: 'CrouchCorner',
     name: 'Crouch corner',
     build: async (x, { grid }) => {
@@ -340,10 +341,21 @@ export const COURSE_STATIONS: CourseStation[] = [
     },
     spawn: GROUND_SPAWN,
     script: [
-      { move: [0.4, -1] },
-      { afterMs: 2500, move: STOP, crouch: true },
+      { move: [0.1, -1] },
+      { afterMs: 2500, move: [0.5, -1], jump: true },
+      { afterMs: 1200, jump: true },
+      { afterMs: 1200, move: STOP, crouch: true },
       { afterMs: 500, turn: 1 },
       { afterMs: 3000, turn: 0, crouch: false },
     ],
+  },
+  {
+    // A 60° ramp, jumped into from its foot at a slant (North-West): the character lands on the
+    // face with its move partly along it, and slides down
+    id: 'SteepSide',
+    name: 'Steep slope from the side',
+    build: (x, { flatSlopes }) => createRampAsync('courseSteepSide', x, 1, 60, flatSlopes),
+    spawn: { x: 2.5, y: 1, z: 4 },
+    script: [{ move: [-0.6, -1] }, { atZ: 2.4, jump: true }, { afterMs: 3000, move: STOP }],
   },
 ];

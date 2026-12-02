@@ -10,7 +10,13 @@ import type {
 import type { PhysRotation, PhysVector } from '../../../types/PhysicsCommonTypes';
 import { existsOrThrow } from '../../../../../utils/Assert';
 import { fromRapierShapeType } from '../RapierEnums';
-import { backend, getCollider, toPlainRotation, toPlainVec } from '../RapierState';
+import {
+  backend,
+  getCollider,
+  toPlainRotation,
+  toPlainVec,
+  toRapierCombineRule,
+} from '../RapierState';
 /**
  * A collider's mass, as last given: a density, a mass, or full mass properties.
  * @internal
@@ -184,6 +190,9 @@ export class EngineColliderProxyAPI implements ColliderAPI {
   }
   setFriction(friction: number) {
     this.coll.setFriction(friction);
+  }
+  setFrictionCombineRule(rule: 'MAX' | 'MULTIPLY' | 'MIN' | 'AVERAGE') {
+    this.coll.setFrictionCombineRule(toRapierCombineRule(rule));
   }
 
   restitutionSync() {

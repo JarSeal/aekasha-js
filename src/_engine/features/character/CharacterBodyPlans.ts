@@ -26,23 +26,29 @@ export type HumanoidCapsuleDimensions = CharacterDimensions & {
 };
 
 const WALL_SENSOR_LIFT = 0.05;
-/** The wall cast sits this much above the active capsule's center. */
-const WALL_CAST_LIFT = 0.1;
-/** The wall cast's cylinder, as a fraction of the active capsule's cylinder part. */
-const WALL_CAST_HEIGHT_FACTOR = 0.9;
+/** The wall cast starts this far (m) above the active capsule's bottom: an edge lower than this is
+ * a step to walk up or a ledge to land on, not a wall to slide along. */
+const WALL_CAST_STEP_CLEARANCE = 0.25;
 
-/** The probes around a capsule whose center is at `centerY`. */
+/** The probes around a capsule whose center is at `centerY`: the wall cast covers it from the step
+ * clearance above its bottom to its top. */
 const getCapsuleProbes = (
   halfHeight: number,
   centerY: number,
   wallCastRadius: number,
   radius: number
-): CharacterProbeDimensions => ({
-  wallCastOffsetY: centerY + WALL_CAST_LIFT,
-  wallCastHalfHeight: Math.max(0.01, halfHeight * WALL_CAST_HEIGHT_FACTOR),
-  wallCastRadius,
-  floorRayLength: halfHeight * 2 + radius * 4,
-});
+): CharacterProbeDimensions => {
+  const capsuleHalfHeight = halfHeight + radius;
+  const castBottomY =
+    centerY - capsuleHalfHeight + Math.min(WALL_CAST_STEP_CLEARANCE, capsuleHalfHeight);
+  const castTopY = centerY + capsuleHalfHeight;
+  return {
+    wallCastOffsetY: (castBottomY + castTopY) / 2,
+    wallCastHalfHeight: Math.max(0.01, (castTopY - castBottomY) / 2),
+    wallCastRadius,
+    floorRayLength: halfHeight * 2 + radius * 4,
+  };
+};
 
 /**
  * An upright capsule body (`bodyKind: 'HUMANOID'`): a walk capsule (`MAIN`), a shorter crouch capsule

@@ -173,7 +173,7 @@ const applyMove = (
     );
   }
 
-  if (state.isNearWall) slideAlongWall(c, vel);
+  slideAlongWall(c, vel, delta);
   // From the latest resolved ground normal
   if (!state.groundIsWalkable) applySteepSlope(c, vel, bodyVelX, bodyVelZ, delta);
 

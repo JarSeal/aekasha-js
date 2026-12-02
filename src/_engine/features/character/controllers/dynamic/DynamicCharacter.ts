@@ -34,6 +34,7 @@ import {
   type DynamicCharacterContext,
   type DynamicCharacterController,
   type DynamicCharacterDataObjects,
+  type DynamicCharacterGrip,
 } from './DynamicCharacterData';
 import {
   applyPendingLanding,
@@ -41,6 +42,7 @@ import {
   refreshFloorNormal,
   updateFalling,
 } from './Floor';
+import { updateFriction } from './Friction';
 import { tryJump, updateJumpPhase } from './Jump';
 import {
   moveFromIntent,
@@ -113,6 +115,10 @@ export type DynamicCharacter = {
   };
 };
 
+/** Rapier's friction and combine rule for a collider that sets none. */
+const DEFAULT_FRICTION = 0.5;
+const DEFAULT_FRICTION_COMBINE_RULE = 'AVERAGE';
+
 /** The collider roles the controller needs from a body plan. */
 const REQUIRED_COLLIDER_ROLES: CharacterColliderRole[] = [
   'MAIN',
@@ -163,6 +169,7 @@ const tickDynamicCharacter = (
   updateTumbling(c, step, stepMs, isControlled);
   updateGettingUp(c, step, stepMs, isControlled);
   updateFalling(c, step, stepMs);
+  updateFriction(c, isControlled);
 
   const worldVelo = writeVelocityState(c);
   followMovingPlatform(c, isControlled, dt);
@@ -190,6 +197,10 @@ const createContext = (
   bodyId: -1,
   mainCollider: null!,
   crouchCollider: null!,
+  grip: {
+    main: { friction: DEFAULT_FRICTION, rule: DEFAULT_FRICTION_COMBINE_RULE },
+    crouch: { friction: DEFAULT_FRICTION, rule: DEFAULT_FRICTION_COMBINE_RULE },
+  },
   state: data.state,
   config: data.config,
   internal: data.internal,
@@ -206,9 +217,17 @@ const createContext = (
   floor: { cast: createCast() },
 });
 
+/** Keeps a capsule's friction and combine rule from its params (Rapier's defaults for those not
+ * given). */
+const readGrip = (grip: DynamicCharacterGrip, params: ColliderParams) => {
+  grip.friction = params.friction ?? DEFAULT_FRICTION;
+  grip.rule = params.frictionCombineRule ?? DEFAULT_FRICTION_COMBINE_RULE;
+};
+
 /** The body plan's colliders (all sharing one rigid body), with the controller's parts added by
- * role: the crouch collider starts disabled, and the sensors get their collision handlers. Throws
- * on a missing role. */
+ * role: the capsules' friction is kept as the context's grip (switched by `updateFriction`), the
+ * crouch collider starts disabled, and the sensors get their collision handlers. Throws on a
+ * missing role. */
 const getBodyColliders = (c: DynamicCharacterContext, body: CharacterBodyPlan) => {
   // Capsule radii must be explicit: the Physics API doesn't derive them from the mesh
   const bodyColliders = body.getColliders(c.dims, c.config);
@@ -226,8 +245,10 @@ const getBodyColliders = (c: DynamicCharacterContext, body: CharacterBodyPlan) =
   const params: ColliderParams[] = bodyColliders.map(({ role, params }) => {
     switch (role) {
       case 'MAIN':
+        readGrip(c.grip.main, params);
         return { ...params, enabled: true };
       case 'CROUCH':
+        readGrip(c.grip.crouch, params);
         return { ...params, enabled: false };
       case 'WALL_SENSOR':
         return { ...params, collisionEventFn: createWallSensorHandler(c) };

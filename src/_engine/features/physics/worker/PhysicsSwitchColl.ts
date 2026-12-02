@@ -151,6 +151,11 @@ export const physicsSwitchColl = async (
       return collAPI.setFriction(data.friction);
     }
 
+    case PhysicsProtocolType.COLL_SET_FRICTION_COMBINE_RULE: {
+      if (!collAPI) return sendNoCollErrorMessage(sendMessage, data);
+      return collAPI.setFrictionCombineRule(data.rule);
+    }
+
     case PhysicsProtocolType.COLL_RESTITUTION: {
       if (!collAPI) return sendNoCollErrorMessage(sendMessage, data);
       return sendMessage({ type: data.type, restitution: collAPI.restitutionSync() }, data);

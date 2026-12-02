@@ -21,6 +21,10 @@ import type { DynamicCharacterContext } from './DynamicCharacterData';
 // Walls: the wall sensor (isNearWall, tumbling on a hard hit), the wall shape-cast along the move,
 // and the slide along the wall it finds.
 
+/** A wall cast hit this close (m) above the cast's bottom is the top edge of a ledge or a step under
+ * the cast, not a wall. */
+const LEDGE_EDGE_TOLERANCE = 0.01;
+
 const _moveDir = new THREE.Vector3();
 const _flatNormal = new THREE.Vector3();
 const _wallCastShape = { type: 'CYLINDER' as const, halfHeight: 0, radius: 0 };
@@ -35,7 +39,15 @@ const applyWallHit = (c: DynamicCharacterContext, hit: ShapeCastHitAPI | null, s
     copyVec(record.point, hit.witness1);
     copyVec(record.normal, hit.normal1);
   }
-  if (!hit || Math.abs(hit.normal1.y) > c.config.wallNormalMaxY) {
+  // The cast starts a step clearance above the capsule's bottom: a hit at its bottom edge is a
+  // ledge to step or land on
+  const probes = record.isCrouching ? c.dims.crouching : c.dims.standing;
+  const castBottomY = record.origin.y - probes.wallCastHalfHeight;
+  if (
+    !hit ||
+    Math.abs(hit.normal1.y) > c.config.wallNormalMaxY ||
+    hit.witness1.y < castBottomY + LEDGE_EDGE_TOLERANCE
+  ) {
     wallHit.isValid = false;
     return;
   }
@@ -130,13 +142,15 @@ const refreshWallHit = (c: DynamicCharacterContext, vel: THREE.Vector3) => {
     });
 };
 
-/** Near a wall, casts the wall probe and, when the move `vel` pushes into the wall it found,
- * slides along it instead (with a micro-push away from it). Leaves `vel.y` alone, so gravity and
- * jumping work. */
-export const slideAlongWall = (c: DynamicCharacterContext, vel: THREE.Vector3) => {
+/** Casts the wall probe along the move `vel` and, when the move pushes into a wall this step
+ * reaches (`dt` long), slides along it instead (with a micro-push away from it). Not gated on the
+ * wall sensor, which is lifted off the floor and so misses steep faces the capsule's rounded bottom
+ * touches. Leaves `vel.y` alone, so gravity and jumping work. */
+export const slideAlongWall = (c: DynamicCharacterContext, vel: THREE.Vector3, dt: number) => {
   refreshWallHit(c, vel);
   const wallHit = c.wall.hit;
-  if (!wallHit.isValid) return;
+  // A wall further than this step's move reaches is left for a later step
+  if (!wallHit.isValid || wallHit.distance > Math.hypot(vel.x, vel.z) * dt) return;
 
   // The wall's normal flattened: a leaning wall never pushes the character up or holds it in the
   // air

@@ -153,9 +153,9 @@ export type DynamicCharacterConfig = {
    * left to the floor sensor and the ground normal. */
   wallNormalMaxY: number;
   /** How far (m) the wall cast looks. The cast is a vertical cylinder as wide as the wall sensor,
-   * 0.9 of the active capsule's straight part high, 0.1 m above its center, swept from the body
-   * along the move the step is about to write; it runs only on a move while the wall sensor
-   * touches a non-dynamic body (`isNearWall`). */
+   * covering the active capsule from 0.25 m above its bottom (a lower edge is a step or a ledge,
+   * not a wall) to its top, swept from the body along the move the step is about to write, on every
+   * step with a move; the slide takes only a wall that step's move reaches. */
   wallCastDistance: number;
   /** Downhill acceleration (m/s²) on unwalkable slopes, up to `maxVelocity` (gravity can slide
    * the character faster). */
@@ -202,6 +202,9 @@ export type DynamicCharacterInternal = {
   pendingTumble: boolean;
   /** The floor sensor saw a landing with move input: the next tick drops the vertical speed. */
   pendingLanding: boolean;
+  /** Whether the capsules have their friction (idle and grounded on walkable ground, or moved by
+   * physics alone); else they have none, so no contact holds the character up or eats its jump. */
+  hasGrip: boolean;
 };
 
 /** The `DYNAMIC_CHARACTER` controller (`character.controller` of a dynamic character): its state,
@@ -301,6 +304,7 @@ const DEFAULT_INTERNAL: Readonly<DynamicCharacterInternal> = {
   currentPlatformVelocity: { x: 0, y: 0, z: 0 },
   pendingTumble: false,
   pendingLanding: false,
+  hasGrip: true,
 };
 
 /** The configuration keys the body plan sizes the colliders and probes from: read only at
@@ -377,6 +381,12 @@ export const createDynamicCharacterData = (
   return { state, config, internal, givenConfigKeys };
 };
 
+/** A capsule's friction and its combine rule while the character grips. */
+export type DynamicCharacterGrip = {
+  friction: number;
+  rule: 'MAX' | 'MULTIPLY' | 'MIN' | 'AVERAGE';
+};
+
 /**
  * What every part of the dynamic controller works on: one per character, made at creation. The
  * body and collider fields are set once `createCharacter` resolves, before anything reads them
@@ -395,6 +405,9 @@ export type DynamicCharacterContext = {
   mainCollider: ColliderAPI;
   /** The crouching collider (`CROUCH`, disabled at creation). */
   crouchCollider: ColliderAPI;
+  /** The capsules' friction from the body plan, given back while the character grips
+   * (`internal.hasGrip`). */
+  readonly grip: { readonly main: DynamicCharacterGrip; readonly crouch: DynamicCharacterGrip };
   readonly state: DynamicCharacterState;
   readonly config: DynamicCharacterConfig;
   readonly internal: DynamicCharacterInternal;

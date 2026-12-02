@@ -164,6 +164,9 @@ export type ColliderAPI = {
   frictionSync(): number;
   /** Sets the friction coefficient (0 is frictionless). */
   setFriction(friction: number): void;
+  /** Sets how its friction combines with another collider's (the params' `frictionCombineRule`):
+   * eg. `MIN` with a friction of 0 makes every contact frictionless, whatever the other's. */
+  setFrictionCombineRule(rule: 'MAX' | 'MULTIPLY' | 'MIN' | 'AVERAGE'): void;
   /** The restitution (bounciness) coefficient. */
   restitution(): Promise<number>;
   /** `restitution()` without the wait: MAIN_THREAD only. */
