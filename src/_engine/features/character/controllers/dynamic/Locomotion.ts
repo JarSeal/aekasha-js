@@ -129,10 +129,9 @@ const applyMove = (
         ? config.crouchingMultiplier
         : 1;
   const maxVelo = config.maxVelocity * maxVeloMultiplier * magnitude;
-  const inTheAirDiminisher = isGrounded && !state.isFalling ? 1 : config.inTheAirDiminisher;
+  const airControl = isGrounded && !state.isFalling ? 1 : config.airControl;
   const crouchVeloAccuMultiplier = state.isCrouching ? config.crouchingMultiplier + 1 : 1;
-  const veloAccu =
-    config.accumulateVeloPerInterval * inTheAirDiminisher * crouchVeloAccuMultiplier * delta;
+  const veloAccu = config.accumulateVeloPerInterval * airControl * crouchVeloAccuMultiplier * delta;
 
   // The velocity the move builds on: on a moving platform it's relative to the platform. This
   // sub-step's collision events ran before the tick, so when one of them just took the character

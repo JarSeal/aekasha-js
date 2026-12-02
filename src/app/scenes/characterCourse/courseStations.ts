@@ -2,6 +2,7 @@ import * as THREE from 'three/webgpu';
 import { createGeometry, createMeshEntity } from 'aekasha';
 import { createPhysicsEntity } from 'aekasha/physics';
 import { createMovingPlatform } from 'aekasha/toolkit/ecs';
+import type { DynamicCharacterConfig } from 'aekasha/character';
 import type { CourseScriptEntry } from './CourseScriptBrain';
 
 // The character course's stations (p072 D1): a lane each, side by side along X, every station's
@@ -24,6 +25,8 @@ export type CourseStation = {
   build: (x: number, materials: CourseMaterials) => Promise<void>;
   spawn: { x: number; y: number; z: number };
   script: CourseScriptEntry[];
+  /** The character's configuration over the course's (eg. a feature this station shows). */
+  config?: Partial<DynamicCharacterConfig>;
 };
 
 /** The scripted characters' spawn on the ground: their centre 1 m up (the capsule is 1.6 m). */
@@ -249,7 +252,7 @@ export const COURSE_STATIONS: CourseStation[] = [
   },
   {
     // A 1 m ledge and a 2.4 m gap: the jump is pressed ~0.1 s after the ground is gone, which only
-    // grace time (D8) lets through
+    // grace time (D8) lets through (0 in the state window: it falls into the gap)
     id: 'CoyoteGap',
     name: 'Coyote gap',
     build: async (x, { grid }) => {
@@ -268,6 +271,7 @@ export const COURSE_STATIONS: CourseStation[] = [
     },
     spawn: { x: 0, y: 2, z: 1.5 },
     script: [{ move: NORTH }, { atZ: -2.8, jump: true }, { afterMs: 3000, move: STOP }],
+    config: { jumpGraceTime: 150 },
   },
   {
     // A 3 m gap, jumped at its edge and steered West in the air (D4's air control)

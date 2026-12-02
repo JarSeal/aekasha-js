@@ -33,9 +33,17 @@ export const isSameConfigValue = (a: unknown, b: unknown) =>
 
 /** A configuration key as saved. */
 const toSavedKey = (key: string) => `_${key}`;
-/** A saved key as a configuration key, or null when it isn't one (no single underscore). */
-const fromSavedKey = (savedKey: string) =>
-  savedKey.startsWith('_') && !savedKey.startsWith('__') ? savedKey.slice(1) : null;
+/** Configuration keys since renamed → their new key: a value saved under the old one applies to
+ * the new (`_applySavedCharacterConfig` moves it there). */
+const RENAMED_CONFIG_KEYS = new Map<string, string>([['inTheAirDiminisher', 'airControl']]);
+
+/** A saved key as a configuration key (a renamed key's new name), or null when it isn't one (no
+ * single underscore). */
+const fromSavedKey = (savedKey: string) => {
+  if (!savedKey.startsWith('_') || savedKey.startsWith('__')) return null;
+  const key = savedKey.slice(1);
+  return RENAMED_CONFIG_KEYS.get(key) ?? key;
+};
 
 const isObject = (value: unknown): value is object =>
   typeof value === 'object' && value !== null && !Array.isArray(value);
@@ -89,7 +97,14 @@ export const getSavedCharacterConfig = (
   const byKey: SavedCharacterConfig = {};
   for (const savedKey of Object.keys(saved)) {
     const key = fromSavedKey(savedKey);
-    if (key !== null) byKey[key] = saved[savedKey];
+    if (key === null) continue;
+    // A renamed key's value only when its new key has none
+    if (
+      savedKey !== toSavedKey(key) &&
+      Object.prototype.hasOwnProperty.call(saved, toSavedKey(key))
+    )
+      continue;
+    byKey[key] = saved[savedKey];
   }
   return Object.keys(byKey).length ? byKey : null;
 };
@@ -167,7 +182,7 @@ export const saveCharacterConfig = (character: CharacterObject, keys: string[]) 
  * controller's configuration values and lets it recompute what derives from it. A key the
  * character no longer has with the same type (eg. a renamed config key) or a baked key is skipped,
  * with one warning, and kept (it may come back). A saved value equal to the creation-time one (the
- * code caught up) is dropped.
+ * code caught up) is dropped, and one saved under a renamed key moves to its new key.
  */
 export const _applySavedCharacterConfig = (character: CharacterObject) => {
   if (!IS_DEBUG_ENV) return;
@@ -184,10 +199,18 @@ export const _applySavedCharacterConfig = (character: CharacterObject) => {
   const initials = config.initial as Record<string, unknown>;
   const applied: string[] = [];
   const skipped: string[] = [];
-  let hasDropped = false;
+  let isRewritten = false;
   for (const savedKey of Object.keys(saved)) {
     const value = saved[savedKey];
     const key = fromSavedKey(savedKey);
+    // A renamed key's value moves to its new key, unless that has its own
+    if (key !== null && savedKey !== toSavedKey(key)) {
+      const hasNewKey = Object.prototype.hasOwnProperty.call(saved, toSavedKey(key));
+      if (!hasNewKey) saved[toSavedKey(key)] = value;
+      delete saved[savedKey];
+      isRewritten = true;
+      if (hasNewKey) continue;
+    }
     const initial = key === null ? undefined : initials[key];
     if (
       key === null ||
@@ -199,15 +222,15 @@ export const _applySavedCharacterConfig = (character: CharacterObject) => {
       continue;
     }
     if (isSameConfigValue(value, initial)) {
-      delete saved[savedKey];
-      hasDropped = true;
+      delete saved[toSavedKey(key)];
+      isRewritten = true;
       continue;
     }
     values[key] = value;
     config.onChange(key);
     applied.push(key);
   }
-  if (hasDropped) writeSavedConfigs(all);
+  if (isRewritten) writeSavedConfigs(all);
 
   const name = `'${character.id}'`;
   if (skipped.length) {

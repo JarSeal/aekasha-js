@@ -77,8 +77,20 @@ describe('sceneId', () => {
 });
 
 describe('turnToLastMoveDirection', () => {
-  it('is off by default: no faceYaw', () => {
-    expect(runBrain({}, hold(UP, 2, 2), 6)).toEqual([null, null, null, null, null, null, null]);
+  it('is on by default', () => {
+    expect(runBrain({}, hold(UP, 2, 2), 6)).toEqual([null, null, null, NORTH, NORTH, NORTH, NORTH]);
+  });
+
+  it('is off with false: no faceYaw', () => {
+    expect(runBrain({ turnToLastMoveDirection: false }, hold(UP, 2, 2), 6)).toEqual([
+      null,
+      null,
+      null,
+      null,
+      null,
+      null,
+      null,
+    ]);
   });
 
   it('turns all the way to a tap: faceYaw is the last move once it stops', () => {

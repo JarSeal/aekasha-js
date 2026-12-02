@@ -43,6 +43,7 @@ export type {
   CharacterControlMode,
   CharacterDimensions,
   CharacterIntent,
+  CharacterMovementConfig,
   CharacterObject,
   CharacterProbeDimensions,
   CharacterProbes,
@@ -68,6 +69,7 @@ export type {
 export type {
   DynamicCharacterConfig,
   DynamicCharacterController,
+  DynamicCharacterDeprecatedConfig,
   DynamicCharacterInternal,
   DynamicCharacterState,
 } from './controllers/dynamic/DynamicCharacterData';

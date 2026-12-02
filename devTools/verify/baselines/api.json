@@ -354,6 +354,7 @@
       "CharacterControlMode": "TypeAlias",
       "CharacterDimensions": "TypeAlias",
       "CharacterIntent": "TypeAlias",
+      "CharacterMovementConfig": "TypeAlias",
       "CharacterObject": "TypeAlias",
       "CharacterProbeDimensions": "TypeAlias",
       "CharacterProbes": "TypeAlias",
@@ -392,9 +393,11 @@
       "DynamicCharacterContext": "TypeAlias",
       "DynamicCharacterController": "TypeAlias",
       "DynamicCharacterDataObjects": "TypeAlias",
+      "DynamicCharacterDeprecatedConfig": "TypeAlias",
       "DynamicCharacterGrip": "TypeAlias",
       "DynamicCharacterInternal": "TypeAlias",
-      "DynamicCharacterState": "TypeAlias"
+      "DynamicCharacterState": "TypeAlias",
+      "toCurrentConfigKey": "Function"
     },
     "src/_engine/features/character/controllers/dynamic/Floor.ts": {
       "applyPendingLanding": "Function",
@@ -7210,6 +7213,7 @@
       "CharacterControllerSpec",
       "CharacterDimensions",
       "CharacterIntent",
+      "CharacterMovementConfig",
       "CharacterObject",
       "CharacterProbeDimensions",
       "CharacterProbes",
@@ -7219,6 +7223,7 @@
       "DynamicCharacter",
       "DynamicCharacterConfig",
       "DynamicCharacterController",
+      "DynamicCharacterDeprecatedConfig",
       "DynamicCharacterInternal",
       "DynamicCharacterOpts",
       "DynamicCharacterParams",

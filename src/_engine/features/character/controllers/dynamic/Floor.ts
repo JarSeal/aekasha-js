@@ -125,14 +125,17 @@ export const applyPendingLanding = (c: DynamicCharacterContext) => {
 };
 
 /** `isFalling`: off the ground for longer than `isFallingThreshold`, counted from the step the
- * character left it. */
+ * character left it. Leaving ground too steep to walk (the floor ray's last hit, from before it
+ * left) uses up the grace jump. */
 export const updateFalling = (c: DynamicCharacterContext, step: number, stepMs: number) => {
   const { state, internal } = c;
   if (state.isGrounded) {
     internal.isFallingStartStep = -1;
+    internal.graceJumpUsed = false;
     state.isFalling = false;
   } else if (internal.isFallingStartStep < 0) {
     internal.isFallingStartStep = step;
+    if (!state.groundIsWalkable && !state.isOnStairs) internal.graceJumpUsed = true;
   } else if ((step - internal.isFallingStartStep) * stepMs > c.config.isFallingThreshold) {
     state.isFalling = true;
   }

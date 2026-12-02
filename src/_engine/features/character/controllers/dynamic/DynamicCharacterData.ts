@@ -6,12 +6,14 @@ import type {
   CharacterControllerConfig,
   CharacterDimensions,
   CharacterIntent,
+  CharacterMovementConfig,
   CharacterObject,
   CharacterProbes,
   LocomotionState,
 } from '../../CharacterTypes';
 import type { RigidBodyAPI } from '../../../physics/types/PhysicsBodyTypes';
 import type { ColliderAPI } from '../../../physics/types/PhysicsColliderTypes';
+import { lwarn } from '../../../../utils/Logger';
 import type { CharacterCast } from './Casts';
 
 // The dynamic character's data, as three objects on its controller (p610 D5): `state` (written by
@@ -71,103 +73,96 @@ export type DynamicCharacterState = {
   groundNormal: { x: number; y: number; z: number };
 };
 
-/** A dynamic character's configuration: read live by the tick, except the body sizes (baked into
- * the colliders at creation). Give it with `createDynamicCharacter`'s `config`. */
-export type DynamicCharacterConfig = {
-  /** Standing height, from the capsule's bottom to its top (m). */
-  height: number;
-  /** Capsule radius (m). */
-  radius: number;
-  /** Crouching height, from the crouch capsule's bottom to its top (m). Its bottom stays where the
-   * walk capsule's is. */
-  crouchHeight: number;
-  /** How much wider than the capsule the wall sensor is, as a fraction of `radius`. */
-  skinThickness: number;
-  /** Height of the floor sensor's center above the capsule's bottom (m). */
-  groundDetectorOffset: number;
-  /** Floor sensor radius, as a fraction of `radius`. */
-  groundDetectorRadius: number;
-  /** Relative speed (m/s) above which landing starts tumbling. */
-  tumblingGroundSpeedThreshold: number;
-  /** Relative horizontal speed (m/s) above which touching a wall starts tumbling. */
-  tumblingWallSpeedThreshold: number;
-  /** Minimum tumbling time (ms) before getting up. */
-  tumblingMinTime: number;
-  /** Tumbling can end only below this relative speed (m/s). */
-  tumblingEndMinVelo: number;
-  /** Tumbling can end only below this angular speed (rad/s). */
-  tumblingEndMinAngVelo: number;
-  /** Max angular speed while tumbling (rad/s). */
-  tumblingMaxAngVelo: number;
-  /** The body's angular damping while tumbling. */
-  tumblingAngularDamping: number;
-  /** How long getting up takes (ms). */
-  gettingUpDuration: number;
-  /** The body's angular damping while getting up. */
-  gettingUpAngularDamping: number;
-  /** Max angular speed while getting up (rad/s). */
-  gettingUpMaxAngVelo: number;
-  /** Strength of the uprighting torque impulse (per radian off upright), once fully eased in. */
-  gettingUpTorque: number;
-  /** Turn speed (rad/s), for turn input and for turning toward a yaw or the move direction. */
-  rotateSpeed: number;
-  /** Turn toward the move direction while moving (default: the brain's, on for the `WORLD_FIXED`
-   * and `CAMERA_RELATIVE` player brains). The intent's `turn` and `faceYaw` override it. */
-  turnToMoveDirection: boolean;
-  /** Max walking speed (m/s). */
-  maxVelocity: number;
-  /** Steepest walkable slope (radians). */
-  maxWalkableAngle: number;
-  /** Speed (m/s) above which a grounded character without move input is sliding. */
-  minSlidingVelocity: number;
-  /** Upward velocity (m/s) added to grounded moves (eg. 0.15 climbs steeper slopes). */
-  moveYOffset: number;
-  /** Upward jump impulse: the jump sets the vertical speed to it over the body's mass (times the
-   * floor's `jumpMultiplier`, plus a moving platform's vertical speed), so a jump never grows with
-   * the speed the body already has. */
-  jumpAmount: number;
-  /** Minimum time between jumps (ms). */
-  jumpCooldown: number;
-  /** `accumulateVeloPerInterval`'s multiplier off the ground or falling (0..1): 0 keeps the
-   * velocity the character left the ground with, 1 steers as on the ground. */
-  inTheAirDiminisher: number;
-  /** How fast (m/s²) a move changes the horizontal velocity: each step it moves toward the move
-   * direction × the max speed by at most this × the step's length, also when it turns or slows
-   * the character. Times `inTheAirDiminisher` off the ground or falling, and times
-   * 1 + `crouchingMultiplier` while crouching. Grounded speed above the max along the move is cut
-   * at once; without move input the contacts' friction slows it, not this. The default 30
-   * reaches the walking speed (3.7) in about 0.12 s. */
-  accumulateVeloPerInterval: number;
-  /** How long (ms) the character can be off the ground before it is falling (`isFalling`). */
-  isFallingThreshold: number;
-  /** Max speed multiplier while running. */
-  runningMultiplier: number;
-  /** Max speed multiplier while crouching (the acceleration gets 1 + this). */
-  crouchingMultiplier: number;
-  /** On a landing with move input (the floor sensor touching again before `isFalling`), the next
-   * step zeroes the vertical speed when it's above this (m/s), so the move goes on along the
-   * ground at once instead of the contact absorbing the impact. The default -10 takes every
-   * landing slower than 10 m/s downward; a touch while still rising in a jump is never one. */
-  keepMovingAfterJumpThreshold: number;
-  /** Speed (m/s) away from a wall added to a move the wall slide redirects (one into the wall):
-   * it breaks the contact, whose friction would otherwise hold the character up against it. */
-  wallMicroPush: number;
-  /** A wall cast hit is a wall to slide along only when its normal's |y| is at most this, or at
-   * most cos(`maxWalkableAngle`) (a slope too steep to walk is always a wall): with the defaults
-   * (0.7 and 45°), surfaces steeper than 45°; flatter ones (floors, ceilings, slopes) are left to
-   * the floor sensor and the ground normal. */
-  wallNormalMaxY: number;
-  /** How far (m) the wall cast looks. The cast is a vertical cylinder as wide as the wall sensor,
-   * covering the active capsule from 0.25 m above its bottom (a lower edge is a step or a ledge,
-   * not a wall) to its top, swept from the body along the move the step is about to write, on every
-   * step with a move; the slide takes only a wall that step's move reaches. */
-  wallCastDistance: number;
-  /** Downhill acceleration (m/s²) on unwalkable slopes, up to `maxVelocity` (gravity can slide
-   * the character faster). */
-  slopeSlideSpeed: number;
-  /** How long (ms) the character must be off the ground, without a jump, before its locomotion
-   * state is `FALL` (shorter gaps, like a stair step, keep the grounded state). */
-  fallStateDelay: number;
+/** A dynamic character's configuration: the body sizes (`CharacterBodyData`, baked into the
+ * colliders at creation), the shared movement settings (`CharacterMovementConfig`) and the
+ * controller's own, read live by the tick. Give it with `createDynamicCharacter`'s `config`. */
+export type DynamicCharacterConfig = CharacterBodyData &
+  CharacterMovementConfig & {
+    /** Relative speed (m/s) above which landing starts tumbling. */
+    tumblingGroundSpeedThreshold: number;
+    /** Relative horizontal speed (m/s) above which touching a wall starts tumbling. */
+    tumblingWallSpeedThreshold: number;
+    /** Minimum tumbling time (ms) before getting up. */
+    tumblingMinTime: number;
+    /** Tumbling can end only below this relative speed (m/s). */
+    tumblingEndMinVelo: number;
+    /** Tumbling can end only below this angular speed (rad/s). */
+    tumblingEndMinAngVelo: number;
+    /** Max angular speed while tumbling (rad/s). */
+    tumblingMaxAngVelo: number;
+    /** The body's angular damping while tumbling. */
+    tumblingAngularDamping: number;
+    /** How long getting up takes (ms). */
+    gettingUpDuration: number;
+    /** The body's angular damping while getting up. */
+    gettingUpAngularDamping: number;
+    /** Max angular speed while getting up (rad/s). */
+    gettingUpMaxAngVelo: number;
+    /** Strength of the uprighting torque impulse (per radian off upright), once fully eased in. */
+    gettingUpTorque: number;
+    /** Turn speed (rad/s), for turn input and for turning toward a yaw or the move direction. */
+    rotateSpeed: number;
+    /** Turn toward the move direction while moving (default: the brain's, on for the `WORLD_FIXED`
+     * and `CAMERA_RELATIVE` player brains). The intent's `turn` and `faceYaw` override it. */
+    turnToMoveDirection: boolean;
+    /** Max walking speed (m/s). */
+    maxVelocity: number;
+    /** Steepest walkable slope (radians). */
+    maxWalkableAngle: number;
+    /** Speed (m/s) above which a grounded character without move input is sliding. */
+    minSlidingVelocity: number;
+    /** Upward velocity (m/s) added to grounded moves (eg. 0.15 climbs steeper slopes). */
+    moveYOffset: number;
+    /** Upward jump impulse: the jump sets the vertical speed to it over the body's mass (times the
+     * floor's `jumpMultiplier`, plus a moving platform's vertical speed), so a jump never grows with
+     * the speed the body already has. */
+    jumpAmount: number;
+    /** Minimum time between jumps (ms). */
+    jumpCooldown: number;
+    /** How fast (m/s²) a move changes the horizontal velocity: each step it moves toward the move
+     * direction × the max speed by at most this × the step's length, also when it turns or slows
+     * the character. Times `airControl` off the ground or falling, and times
+     * 1 + `crouchingMultiplier` while crouching. Grounded speed above the max along the move is cut
+     * at once; without move input the contacts' friction slows it, not this. The default 30
+     * reaches the walking speed (3.7) in about 0.12 s. */
+    accumulateVeloPerInterval: number;
+    /** How long (ms) the character can be off the ground before it is falling (`isFalling`). */
+    isFallingThreshold: number;
+    /** Max speed multiplier while running. */
+    runningMultiplier: number;
+    /** Max speed multiplier while crouching (the acceleration gets 1 + this). */
+    crouchingMultiplier: number;
+    /** On a landing with move input (the floor sensor touching again before `isFalling`), the next
+     * step zeroes the vertical speed when it's above this (m/s), so the move goes on along the
+     * ground at once instead of the contact absorbing the impact. The default -10 takes every
+     * landing slower than 10 m/s downward; a touch while still rising in a jump is never one. */
+    keepMovingAfterJumpThreshold: number;
+    /** Speed (m/s) away from a wall added to a move the wall slide redirects (one into the wall):
+     * it breaks the contact, whose friction would otherwise hold the character up against it. */
+    wallMicroPush: number;
+    /** A wall cast hit is a wall to slide along only when its normal's |y| is at most this, or at
+     * most cos(`maxWalkableAngle`) (a slope too steep to walk is always a wall): with the defaults
+     * (0.7 and 45°), surfaces steeper than 45°; flatter ones (floors, ceilings, slopes) are left to
+     * the floor sensor and the ground normal. */
+    wallNormalMaxY: number;
+    /** How far (m) the wall cast looks. The cast is a vertical cylinder as wide as the wall sensor,
+     * covering the active capsule from 0.25 m above its bottom (a lower edge is a step or a ledge,
+     * not a wall) to its top, swept from the body along the move the step is about to write, on every
+     * step with a move; the slide takes only a wall that step's move reaches. */
+    wallCastDistance: number;
+    /** Downhill acceleration (m/s²) on unwalkable slopes, up to `maxVelocity` (gravity can slide
+     * the character faster). */
+    slopeSlideSpeed: number;
+    /** How long (ms) the character must be off the ground, without a jump, before its locomotion
+     * state is `FALL` (shorter gaps, like a stair step, keep the grounded state). */
+    fallStateDelay: number;
+  };
+
+/** The configuration keys kept as aliases of their new names: `createDynamicCharacter`'s `config`
+ * (and a brain's `configDefaults`) may still give them, and each writes its new key. */
+export type DynamicCharacterDeprecatedConfig = {
+  /** @deprecated Use `airControl` (the same value); removed in engine 7.0.0. */
+  inTheAirDiminisher?: number;
 };
 
 /** A dynamic character's internal memory: what its tick keeps between steps (not configurable;
@@ -186,6 +181,9 @@ export type DynamicCharacterInternal = {
   isTumblingStartStep: number;
   /** The step the last jump was applied in (-1 before the first). */
   jumpStep: number;
+  /** No jump of `jumpGraceTime` is left: one was taken since the character left the ground, or the
+   * ground it left was too steep to walk. Cleared on the ground. */
+  graceJumpUsed: boolean;
   /** `isGrounded` as of the floor sensor's last collision event (the landing logic reads it). */
   lastIsGroundedState: boolean;
   /** cos(`maxWalkableAngle`), derived from the configuration. */
@@ -283,7 +281,8 @@ const DEFAULT_CONFIG: Readonly<DynamicCharacterConfig> = {
   moveYOffset: 0,
   jumpAmount: 5,
   jumpCooldown: 100,
-  inTheAirDiminisher: 0.6,
+  jumpGraceTime: 0,
+  airControl: 0.6,
   accumulateVeloPerInterval: 30,
   isFallingThreshold: 1200,
   runningMultiplier: 1.5,
@@ -303,6 +302,7 @@ const DEFAULT_INTERNAL: Readonly<DynamicCharacterInternal> = {
   isFallingStartStep: -1,
   isTumblingStartStep: -1,
   jumpStep: -1,
+  graceJumpUsed: false,
   lastIsGroundedState: false,
   maxWalkableAngleCos: 0,
   touchingWallColliders: [],
@@ -344,6 +344,27 @@ export const DERIVED_CONFIG = new Map<
   ],
 ]);
 
+/** Deprecated configuration key → the key it writes now. */
+const DEPRECATED_CONFIG_KEYS = new Map<string, keyof DynamicCharacterConfig>([
+  ['inTheAirDiminisher' satisfies keyof DynamicCharacterDeprecatedConfig, 'airControl'],
+]);
+/** The deprecated keys already warned about (once per page load each). */
+const warnedDeprecatedKeys = new Set<string>();
+
+/** The key a configuration key writes: its new name when it's a deprecated alias (warning once
+ * per page load), else itself. */
+export const toCurrentConfigKey = (key: string): string => {
+  const currentKey = DEPRECATED_CONFIG_KEYS.get(key);
+  if (currentKey === undefined) return key;
+  if (!warnedDeprecatedKeys.has(key)) {
+    warnedDeprecatedKeys.add(key);
+    lwarn(
+      `[Character] The dynamic character's config key '${key}' is deprecated: use '${currentKey}' (the same value). It goes in engine 7.0.0.`
+    );
+  }
+  return currentKey;
+};
+
 /** A dynamic character's three data objects. */
 export type DynamicCharacterDataObjects = {
   state: DynamicCharacterState;
@@ -359,7 +380,7 @@ export type DynamicCharacterDataObjects = {
  * configuration.
  */
 export const createDynamicCharacterData = (
-  configOpts: Partial<DynamicCharacterConfig> | undefined
+  configOpts: (Partial<DynamicCharacterConfig> & DynamicCharacterDeprecatedConfig) | undefined
 ): DynamicCharacterDataObjects => {
   const d = DEFAULT_STATE;
   const state: DynamicCharacterState = {
@@ -383,9 +404,15 @@ export const createDynamicCharacterData = (
 
   const givenConfigKeys = new Set<string>();
   if (configOpts) {
-    Object.assign(config, configOpts);
-    for (const key of Object.keys(configOpts)) {
-      if ((configOpts as Record<string, unknown>)[key] !== undefined) givenConfigKeys.add(key);
+    const opts = configOpts as Record<string, unknown>;
+    const values = config as Record<string, unknown>;
+    for (const key of Object.keys(opts)) {
+      if (opts[key] === undefined) continue;
+      const configKey = toCurrentConfigKey(key);
+      // The new name wins over its deprecated alias
+      if (configKey !== key && opts[configKey] !== undefined) continue;
+      values[configKey] = opts[key];
+      givenConfigKeys.add(configKey);
     }
   }
   for (const derive of DERIVED_CONFIG.values()) derive(config, internal);

@@ -30,10 +30,12 @@ import {
   BAKED_CONFIG_KEYS,
   createDynamicCharacterData,
   DERIVED_CONFIG,
+  toCurrentConfigKey,
   type DynamicCharacterConfig,
   type DynamicCharacterContext,
   type DynamicCharacterController,
   type DynamicCharacterDataObjects,
+  type DynamicCharacterDeprecatedConfig,
   type DynamicCharacterGrip,
 } from './DynamicCharacterData';
 import {
@@ -63,8 +65,9 @@ import { createWallSensorHandler } from './Wall';
 export type DynamicCharacterParams = {
   /** The body's shape and kind (default `HUMANOID_CAPSULE`). */
   body?: CharacterBodyPlan;
-  /** The configuration, over the defaults (see {@link DynamicCharacterConfig}). */
-  config?: Partial<DynamicCharacterConfig>;
+  /** The configuration, over the defaults (see {@link DynamicCharacterConfig}; a deprecated key
+   * writes its new one, with a warning). */
+  config?: Partial<DynamicCharacterConfig> & DynamicCharacterDeprecatedConfig;
 };
 
 /** {@link createDynamicCharacter}'s options. */
@@ -299,10 +302,11 @@ const createControllerConfig = (
     bakedKeys: BAKED_CONFIG_KEYS,
     onChange: (key) => DERIVED_CONFIG.get(key)?.(config, internal),
     applyDefaults: (defaults: CharacterConfigValues) => {
-      for (const key of Object.keys(defaults)) {
+      for (const defaultKey of Object.keys(defaults)) {
+        const key = toCurrentConfigKey(defaultKey);
         if (givenConfigKeys.has(key) || !Object.prototype.hasOwnProperty.call(values, key))
           continue;
-        values[key] = defaults[key];
+        values[key] = defaults[defaultKey];
         DERIVED_CONFIG.get(key)?.(config, internal);
       }
     },

@@ -51,6 +51,20 @@ export type CharacterBodyData = {
   groundDetectorRadius: number;
 };
 
+/** The movement settings every character controller takes by these names (the matching keys of
+ * its configuration, eg. `DynamicCharacterConfig`), so a brain's `configDefaults` or a game's
+ * tuning works on any of them. */
+export type CharacterMovementConfig = {
+  /** How long (ms) after leaving walkable ground without a jump the character can still jump,
+   * once (coyote time). 0: only from the ground. */
+  jumpGraceTime: number;
+  /** How much of the ground acceleration the character has in the air, 0..1: 0 can't change the
+   * velocity it left the ground with (it still turns), 1 steers as on the ground. */
+  airControl: number;
+  /** Crouching height, from the bottom of the body to its top (m). */
+  crouchHeight: number;
+};
+
 /** The sizes of a character's probes in one stance (standing or crouching), in body space. */
 export type CharacterProbeDimensions = {
   /** Y of the wall cast's center (above the body's center). */

@@ -90,7 +90,7 @@ export type WorldFixedBrainParams = PlayerBrainCommonParams & {
   /** Each action's bindings (an action without any reads idle). */
   bindings: ActionBindings<DirectionalBrainActions>;
   /** When the move stops, keep turning in place (at `rotateSpeed`) until the character faces the
-   * last direction it moved in: a tap turns it all the way. Default false. */
+   * last direction it moved in: a tap turns it all the way. Default true. */
   turnToLastMoveDirection?: boolean;
   /**
    * With `turnToLastMoveDirection`: a diagonal held this long (ms, counted in steps) before the
@@ -216,16 +216,16 @@ type LastHeadingFn = (
 ) => void;
 
 /**
- * D10's turn to the last heading (`turnToLastMoveDirection`), or null when it's off. While there's
- * move input it remembers the move's yaw and leaves `faceYaw` to the controller's turn toward the
- * move; on the first step without one it writes the last heading to `faceYaw`, which the
- * controller turns toward until it's reached. The last heading is the last diagonal when one was
- * held within `releaseGraceMs` (counted in steps) of the move's last step, else the last move. A
- * turn in the intent (code, before the brain) cancels it, and a `faceYaw` written by anyone else
- * is left alone (and kept over the last heading).
+ * The turn to the last heading (`turnToLastMoveDirection`, on by default), or null when it's off.
+ * While there's move input it remembers the move's yaw and leaves `faceYaw` to the controller's
+ * turn toward the move; on the first step without one it writes the last heading to `faceYaw`,
+ * which the controller turns toward until it's reached. The last heading is the last diagonal when
+ * one was held within `releaseGraceMs` (counted in steps) of the move's last step, else the last
+ * move. A turn in the intent (code, before the brain) cancels it, and a `faceYaw` written by
+ * anyone else is left alone (and kept over the last heading).
  */
 const createLastHeading = (params: WorldFixedBrainParams): LastHeadingFn | null => {
-  if (!params.turnToLastMoveDirection) return null;
+  if (params.turnToLastMoveDirection === false) return null;
   const graceMs = Math.max(0, params.releaseGraceMs ?? DEFAULT_RELEASE_GRACE_MS);
   let isMoving = false;
   let lastStep = -1;

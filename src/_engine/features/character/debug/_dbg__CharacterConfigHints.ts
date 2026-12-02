@@ -148,17 +148,24 @@ const CONFIG_KEY_HINTS: Record<string, ConfigKeyHint> = {
     note: "Jump impulse: the take-off speed is it over the body mass, times a trampoline floor's jumpMultiplier.",
   },
   jumpCooldown: { step: 10, min: 0, unit: 'ms', note: 'Minimum time between jumps.' },
-  inTheAirDiminisher: {
+  jumpGraceTime: {
+    step: 10,
+    min: 0,
+    unit: 'ms',
+    note: 'How long after leaving walkable ground without a jump the character can still jump, once (coyote time). 0: only from the ground.',
+  },
+  airControl: {
     step: 0.05,
     min: 0,
+    max: 1,
     unit: '×',
-    note: "accumulateVeloPerInterval's multiplier off the ground or falling: 0 keeps the take-off velocity, 1 steers as on the ground.",
+    note: 'How much of the ground acceleration (accumulateVeloPerInterval) the character has off the ground or falling: 0 keeps the take-off velocity (it still turns), 1 steers as on the ground.',
   },
   accumulateVeloPerInterval: {
     step: 1,
     min: 0,
     unit: 'm/s²',
-    note: 'How fast a move changes the horizontal velocity, turning and slowing included (× inTheAirDiminisher in the air, × 1 + crouchingMultiplier crouched).',
+    note: 'How fast a move changes the horizontal velocity, turning and slowing included (× airControl in the air, × 1 + crouchingMultiplier crouched).',
   },
   isFallingThreshold: {
     step: 50,

@@ -81,7 +81,7 @@ const createStationCharacterAsync = async (station: CourseStation, laneX: number
     id,
     name: `Course: ${station.name}`,
     visual,
-    config: CHARACTER,
+    config: { ...CHARACTER, ...station.config },
     brain: { kind: 'COURSE_SCRIPT', params: { script: station.script } },
   });
   const { x, y, z } = station.spawn;

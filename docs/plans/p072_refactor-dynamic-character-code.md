@@ -1,4 +1,4 @@
-Status: in progress | Phases 0-3 implemented
+Status: in progress | Phases 0-4 implemented
 Category: Characters, Physics
 Blocks: p421_kinematic-character-controller.md (soft: the shared movement config, D3)
 Related: `src/_engine/features/character/CLAUDE.md` (the dynamic controller's modules, the tick's order, step time, the checks), p421_kinematic-character-controller.md (takes D3's keys and D10's crouch shape), p428_character-determinism-in-worker-targets.md (characters stay deterministic on `MAIN_THREAD` only), p422_animation-state-graph-and-ik.md (a skinned mesh's crouch follows D10's pose), p990_follow-ups-from-done-plans.md (its `isMovingTowardsImpossibleSlope` item moved here: D6)
@@ -462,7 +462,7 @@ As built, a section at a time:
    (`bundle.json`); API and docs unchanged, no debug code. The perf audit of the step path: no
    allocation and nothing worth changing.
 
-### Phase 4: The shared config, grace time, air control and the turn default (D3, D4, D8, D9)
+### Phase 4: The shared config, grace time, air control and the turn default (D3, D4, D8, D9) — done
 
 **Review:** at the course's `coyoteGap`: with `jumpGraceTime` 0 a late jump fails; set 150 in the
 state window and jump right after the edge: it works, and only once. At `airGap`: jump across with
@@ -470,7 +470,57 @@ state window and jump right after the edge: it works, and only once. At `airGap`
 the arrow-key player: tap the arrow opposite to its heading briefly: it keeps turning until it faces
 that way. Check that an old `inTheAirDiminisher` in a `config` still works (with its warning).
 
+As built, a section at a time:
+
+1. D3, D4. `CharacterMovementConfig` (`CharacterTypes.ts`, on the entry): `airControl` and
+   `crouchHeight` (section 2 added `jumpGraceTime`). `crouchTransitionTime` waits for Phase 5,
+   which reads it: an unread key would show in the state window doing nothing. `DynamicCharacterConfig`
+   is `CharacterBodyData & CharacterMovementConfig & { …its own }`, the body keys documented once on
+   `CharacterBodyData`. `airControl` (0.6) replaces `inTheAirDiminisher` in `applyMove`; the old key
+   is `DynamicCharacterDeprecatedConfig` (on the entry), which `createDynamicCharacter`'s `config`
+   takes: `toCurrentConfigKey` (`DynamicCharacterData.ts`) maps it in the creation `config` and in
+   `applyDefaults`, warning once per page load, `airControl` winning when both are given. A
+   creation `config` key given as `undefined` is now left out (`Object.assign` wrote it over the
+   default). The debugger's saved `_inTheAirDiminisher` applies to `airControl` and is moved to
+   `_airControl` (`RENAMED_CONFIG_KEYS`, `_dbg__CharacterConfigOverrides.ts`; a saved
+   `_airControl` wins and the old entry goes). The hint is `airControl`, 0..1. Tests:
+   `DynamicCharacterData.test.ts`, `_dbg__CharacterConfigOverrides.test.ts`. No path moved.
+2. D8, grace time. `jumpGraceTime` (default 0) and `internal.graceJumpUsed`: `canGraceJump`
+   (`Jump.ts`) lets one jump through in the air within `jumpGraceTime` of `isFallingStartStep`,
+   not in a jump, `graceJumpUsed` clear; `tryJump` sets it on that jump. `updateFalling` clears it
+   on the ground and sets it when the character leaves ground too steep to walk (the floor ray's
+   hit from before it left, so no grace off a steep slope's edge whatever lies below; stairs
+   excepted). A course station takes its own `config` (`CourseStation.config`); `CoyoteGap`'s is
+   `jumpGraceTime: 150`. Tests: `Jump.test.ts`. Moved: `courseCoyoteGap` (it leaves the ledge at
+   step 70; its jump at 78, 133 ms later, now goes: it lands on the far ledge at 136, where it
+   used to fall into the gap) and `courseCrouchCorner` (≤ 8 mm from step 247: the cross-lane
+   coupling Phase 3 saw at the same step, from `CoyoteGap`'s character landing elsewhere; its
+   `jumpGraceTime` is 0).
+3. D9. `turnToLastMoveDirection` is on unless `false` (`PlayerBrains.ts`, its test "is on by
+   default" and "is off with false"). The gym's input script didn't show it: its arrow keys let go
+   only at step 480, after a 60-step diagonal the character already faced, so no path moved, the
+   facing included (traced with the default on and off). The script got a tap of ArrowLeft at steps
+   515-518 (about 135° off the heading): with the default `arrowKeysChar` keeps turning after the
+   release, from yaw -0.25 to the tap's -2.36 (about step 543); off, it stays at -0.25. Its
+   position moves under 4 cm (it rides the descending platform while turning). Nothing else moved:
+   the course's and `topDownTestScene`'s `WORLD_FIXED` players have no input in their runs. The
+   `gameHud` example's `CAMERA_RELATIVE` player turns to its last heading too (no path hash);
+   the character example's explicit `true`, the Hub's guide and walkthrough are Phase 6's.
+4. The phase's checks. `yarn verify:scenes --only thirdPersonGymScene,topDownTestScene,characterCourse`:
+   the course's `mainThread` path failed naming `courseCoyoteGap` and `courseCrouchCorner`, the
+   gym's `mainThread` and `debugger` naming `arrowKeysChar`, `topDownTestScene` passed; the gym's
+   `debugger` shot `drawer.deviceCapabilitiesControls` differed by 0.12 % (the Device capabilities
+   tab, as in Phase 3). Recorded with `--update`: the course path `82ee9350`, the gym `45dc0c37`,
+   `topDownTestScene` `9c4d47e7`. The perf audit of the changed step path: clean (`canGraceJump`
+   runs only on a jump press in the air; `toCurrentConfigKey` only at creation and in
+   `applyDefaults`). `yarn verify:baselines`: the `DynamicCharacter` chunk 7.7 → 7.9 kB gzip; new
+   exports `CharacterMovementConfig`, `DynamicCharacterDeprecatedConfig` (both on
+   `aekasha/character`) and `toCurrentConfigKey`; docs 100 %, no debug code. Recorded.
+
 ### Phase 5: The tilting crouch (D10)
+
+Also: `crouchTransitionTime` (default 250, ms) goes into `CharacterMovementConfig` with its hint
+(Phase 4 left it out until something reads it).
 
 **Review:** at the course's `crouchTunnel`: crouch (Ctrl) and watch the capsule tilt forward over a
 quarter second, walk through; release crouch inside: it stays crouched until clear of the ceiling,
@@ -485,7 +535,8 @@ agreeing in every frame, and for no jitter while standing still crouched.
   `airControl` and `jumpGraceTime` in its config; `hub/pages/examples/character/walkthrough.md` with
   them.
 - `hub/pages/features/characters/guide.md`: the movement config (D3), the trampoline's user data, the
-  crouch and `getCrouchPose`, the turn default.
+  crouch and `getCrouchPose`, the turn default (and `walkthrough.md`'s `turnToLastMoveDirection`
+  line: the example's explicit `true` is now the default; drop it or show `false`).
 - `src/_engine/features/character/CLAUDE.md`: the known limit goes; the crouch, the jump, the
   walkability rules and the course scene; `readme.md` if its Features change. `yarn hub:build`.
 
