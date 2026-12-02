@@ -99,7 +99,7 @@ describe('createInstancedMeshPool', () => {
     expect(world.getComponent(first, ComponentType.INSTANCED_MESH_SLOT)!.index).toBe(0);
   });
 
-  // docs/issues/_DONE_i060_entity-persistent-flag-not-applied.md
+  // i060 (fixed): the persistent flag wasn't applied
   test('a persistent pool and its persistent instances outlive a scene switch', () => {
     const sceneWorld = new ECSWorld({ id: 'persistentPools' });
     const pool = createInstancedMeshPool({

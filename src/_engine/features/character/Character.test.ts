@@ -49,7 +49,7 @@ const charOpts = (id: string, visual: THREE.Object3D) => ({
   physicsParams: { colliders: { type: 'BALL', radius: 0.5 } } as never,
 });
 
-// docs/issues/_DONE_i040_ecs-components-on-deleted-entities.md
+// i040 (fixed): components added to a deleted entity
 describe('a visual deleted while its body is created', () => {
   it('creates the character when the visual stays', async () => {
     const { entityId, object } = createVisual('stays');

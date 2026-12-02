@@ -515,7 +515,7 @@ describe('p353 Phase 3: a streaming scene’s cell manifest', () => {
   });
 });
 
-// docs/issues/_DONE_i060_entity-persistent-flag-not-applied.md
+// i060 (fixed): the persistent flag wasn't applied
 describe('i060: a persistent entity needs an app id', () => {
   const box = {
     'app/i060Box.geometry.json': { geoProps: { id: 'i060Box', type: 'BOX' } },

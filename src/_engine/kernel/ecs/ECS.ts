@@ -540,7 +540,7 @@ export class ECSWorld {
     return id;
   }
 
-  // The reuse: docs/issues/_DONE_i060_entity-persistent-flag-not-applied.md
+  // The persistent flag and a scene load's reuse: i060 (fixed)
   /**
    * Creates an entity with the core components: `APP_ID` (`opts.appId`, else a generated UUID),
    * `TRANSFORM` (identity), `USER_DATA`, `DEBUG_DATA` (debug env and prod test only, a copy of
@@ -607,7 +607,7 @@ export class ECSWorld {
     // the packed id's 12 bits: isAlive compares it with the id's masked
     // generation, so an unwrapped 4096 would make every later entity in the
     // slot dead on creation and undeletable. An id repeats after 4096 reuses
-    // of its slot (docs/issues/_DONE_ecs-generation-wrap-after-4096-reuses.md).
+    // of its slot (fixed in p601).
     this.generations[index] = (this.generations[index] + 1) & this.GEN_MASK;
 
     // Clear ECS data using the packed ID as the key for Map consistency
@@ -632,7 +632,7 @@ export class ECSWorld {
   addComponent<K extends ComponentType>(entityId: number, type: K, data: ComponentData[K]): void {
     // A deleted entity's storages were cleared once, by deleteEntity: data added now would stay
     // until the slot's next delete, and a TYPED_ARRAY TRANSFORM would take over the slot's
-    // current entity's (docs/issues/_DONE_i040_ecs-components-on-deleted-entities.md)
+    // current entity's (i040)
     if (!this.isAlive(entityId)) return this._warnDeadWrite(entityId, type);
     // DEBUG_DATA is only stored where it is read: debug and prodTest mode (eg. the on-screen
     // tools' camera names). Production never stores it. The flags are read here, not at load:

@@ -551,7 +551,7 @@ export const _updateOnScreenTools = (tools?: ToolTypes[] | ToolTypes) => {
   syncGroup(tools);
 };
 
-// p806 D7; docs/issues/_DONE_on-screen-tools-during-scene-load.md
+// p806 D7
 /**
  * Disables every on-screen tool during a scene load, or enables them again: each control is
  * `aria-disabled` (still focusable, so the focus stays where it is) with the tooltip "Loading the

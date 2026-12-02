@@ -120,7 +120,7 @@ export type ImportedGeometryInfo = {
   meshName?: string;
   /** The primitive came from KHR_draco_mesh_compression (vertex order is not preserved). */
   isDracoCompressed: boolean;
-  // docs/issues/_DONE_i020_quantized-glb-geometry-by-id.md
+  // i020 (fixed): a quantized GLB's geometry used by its id
   /** Its positions were quantized by the asset pipeline and the import made them floats again:
    * in its node's space like any other, but only within the encode's precision of the
    * source's (a terrain block needs them exact). */

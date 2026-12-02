@@ -106,7 +106,7 @@ describe('entity ids and generations', () => {
     expect(world.isAlive(world.createRawEntity())).toBe(true);
   });
 
-  // docs/issues/_DONE_ecs-generation-wrap-after-4096-reuses.md
+  // The generation wrap after 4096 reuses (fixed in p601 Phase 1)
   test('a slot reused 4096 times still gives live, deletable entities', () => {
     const world = createWorld();
     const first = world.createRawEntity();
@@ -143,7 +143,7 @@ describe('entity ids and generations', () => {
     expect(world.hasComponent(generated, ComponentType.PERSISTENT)).toBe(false);
   });
 
-  // docs/issues/_DONE_i060_entity-persistent-flag-not-applied.md
+  // i060 (fixed): the persistent flag wasn't applied
   test('createEntity adds PERSISTENT for persistent, which clearNonPersistent keeps', () => {
     const world = createWorld();
     const kept = world.createEntity({ appId: 'kept', persistent: true });
@@ -156,7 +156,7 @@ describe('entity ids and generations', () => {
   });
 });
 
-// docs/issues/_DONE_i040_ecs-components-on-deleted-entities.md
+// i040 (fixed): components added to a deleted entity
 describe('writes to a deleted entity', () => {
   afterEach(() => initEnvironment({ search: '', env: {} }));
 

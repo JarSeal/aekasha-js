@@ -139,7 +139,7 @@ describe('createSceneObject3Ds', () => {
   });
 });
 
-// docs/issues/_DONE_i060_entity-persistent-flag-not-applied.md
+// i060 (fixed): the persistent flag wasn't applied
 describe('persistent JSON entities', () => {
   const countAppId = (appId: string) =>
     Array.from(world.getStorage(ComponentType.APP_ID)).filter(([, data]) => data.id === appId)
