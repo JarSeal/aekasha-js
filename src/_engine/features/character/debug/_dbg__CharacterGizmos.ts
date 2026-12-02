@@ -9,6 +9,7 @@ import { getCharacterById } from '../Character';
 import type {
   CharacterBodyData,
   CharacterCastRecord,
+  CharacterCrouchPose,
   CharacterObject,
   CharacterProbes,
 } from '../CharacterTypes';
@@ -52,6 +53,7 @@ export type CharacterGizmoId =
   | 'groundNormal'
   | 'floorRay'
   | 'floorSensor'
+  | 'body'
   | 'wallCast'
   | 'trail';
 
@@ -88,10 +90,16 @@ export const CHARACTER_GIZMOS: {
     title: 'Floor sensor (isGrounded): lit while grounded, grey in the air',
   },
   {
+    id: 'body',
+    label: 'Body capsule',
+    title:
+      'The solid capsule (MAIN, or CROUCH swapped in) as the step posed it, leaning with crouchBlend: red while standing up is blocked (isCrouchBlocked)',
+  },
+  {
     id: 'wallCast',
     label: 'Wall cast',
     title:
-      'The last wall cast (its cylinder and sweep): solid on a hit, dashed on a miss, gone 300 ms after it. ' +
+      'The last wall cast (its cylinder, or capsule while crouching, and sweep): solid on a hit, dashed on a miss, gone 300 ms after it. ' +
       'Hit normal: green used as a wall, red rejected (|y| over wallNormalMaxY and cos(maxWalkableAngle))',
     isLate: true,
   },
@@ -118,6 +126,7 @@ const DEFAULT_SETTINGS: CharacterGizmoSettings = {
     groundNormal: true,
     floorRay: false,
     floorSensor: true,
+    body: false,
     wallCast: false,
     trail: false,
   },
@@ -158,6 +167,7 @@ const GIZMO_COLORS = {
   floorRay: 0xd0d0d0,
   sensorGrounded: 0xc6ff00,
   sensorAirborne: 0x707070,
+  body: 0x4dd0e1,
   wallCast: 0xff9a1f,
   trail: 0xb388ff,
 };
@@ -175,6 +185,8 @@ const CIRCLE_SEGMENTS = 24;
 const SPHERE_SEGMENTS = CIRCLE_SEGMENTS * 3;
 /** Two circles, 4 sides, the axis and the sweep */
 const WALL_CAST_SEGMENTS = CIRCLE_SEGMENTS * 2 + 6;
+/** Two circles, 4 sides and two half circles per cap */
+const CAPSULE_SEGMENTS = CIRCLE_SEGMENTS * 4 + 4;
 /** A wall cast is drawn this long after its result arrived (physics time) */
 const WALL_CAST_HOLD_MS = 300;
 const TRAIL_SAMPLES = 64;
@@ -201,6 +213,9 @@ type GizmoState = Partial<
     | 'groundNormal'
     | 'groundIsWalkable'
     | 'isGrounded'
+    | 'isCrouching'
+    | 'crouchBlend'
+    | 'isCrouchBlocked'
   >
 >;
 /** The configuration keys the gizmos read */
@@ -299,15 +314,20 @@ const _castAxis = new THREE.Vector3();
 const _castSideA = new THREE.Vector3();
 const _castSideB = new THREE.Vector3();
 
-/** Appends a wall cast as it was fired (its record's shape: a cylinder or a capsule, its axis
- * along the record's rotation): the circles at its axis' ends, 4 sides, the axis (a capsule's to
- * its caps' tips) and the sweep along `dir`. */
-const writeWallCast = (w: LineWriter, cast: CharacterCastRecord) => {
-  const { origin: o, dir: d, rotation: q, halfHeight: h, radius: r } = cast;
-  _castQuat.set(q.x, q.y, q.z, q.w);
-  const u = _castAxis.set(0, 1, 0).applyQuaternion(_castQuat);
-  const a = _castSideA.set(1, 0, 0).applyQuaternion(_castQuat);
-  const b = _castSideB.set(0, 0, 1).applyQuaternion(_castQuat);
+/** Points the tube axes (`_castAxis` along the shape's Y, `_castSideA`, `_castSideB` across it)
+ * by `_castQuat`. */
+const setTubeAxes = () => {
+  _castAxis.set(0, 1, 0).applyQuaternion(_castQuat);
+  _castSideA.set(1, 0, 0).applyQuaternion(_castQuat);
+  _castSideB.set(0, 0, 1).applyQuaternion(_castQuat);
+};
+
+/** Appends a tube centred on `o` along the tube axes (`setTubeAxes`): the circles at its axis'
+ * ends (`h` from `o`) and 4 sides. */
+const writeTube = (w: LineWriter, o: Vec3, h: number, r: number) => {
+  const u = _castAxis;
+  const a = _castSideA;
+  const b = _castSideB;
   for (let end = -1; end <= 1; end += 2) {
     const cx = o.x + u.x * h * end;
     const cy = o.y + u.y * h * end;
@@ -335,6 +355,17 @@ const writeWallCast = (w: LineWriter, cast: CharacterCastRecord) => {
     const sz = o.z + side.z * sign;
     w.segment(sx - u.x * h, sy - u.y * h, sz - u.z * h, sx + u.x * h, sy + u.y * h, sz + u.z * h);
   }
+};
+
+/** Appends a wall cast as it was fired (its record's shape: a cylinder or a capsule, its axis
+ * along the record's rotation): the circles at its axis' ends, 4 sides, the axis (a capsule's to
+ * its caps' tips) and the sweep along `dir`. */
+const writeWallCast = (w: LineWriter, cast: CharacterCastRecord) => {
+  const { origin: o, dir: d, rotation: q, halfHeight: h, radius: r } = cast;
+  _castQuat.set(q.x, q.y, q.z, q.w);
+  setTubeAxes();
+  writeTube(w, o, h, r);
+  const u = _castAxis;
   const tip = cast.shape === 'CAPSULE' ? h + r : h;
   w.segment(
     o.x - u.x * tip,
@@ -346,6 +377,37 @@ const writeWallCast = (w: LineWriter, cast: CharacterCastRecord) => {
   );
   const sweep = cast.isHit ? cast.distance : cast.maxDistance;
   if (sweep > 0) w.segment(o.x, o.y, o.z, o.x + d.x * sweep, o.y + d.y * sweep, o.z + d.z * sweep);
+};
+
+/** Appends a capsule centred on `o` along the tube axes (`setTubeAxes`): the tube, and each cap
+ * as two half circles across each other. */
+const writeCapsule = (w: LineWriter, o: Vec3, h: number, r: number) => {
+  writeTube(w, o, h, r);
+  const u = _castAxis;
+  const half = CIRCLE_SEGMENTS / 2;
+  for (let end = -1; end <= 1; end += 2) {
+    const cx = o.x + u.x * h * end;
+    const cy = o.y + u.y * h * end;
+    const cz = o.z + u.z * h * end;
+    for (let side = 0; side < 2; side++) {
+      const p = side === 0 ? _castSideA : _castSideB;
+      // From +p over the cap's tip to −p: the circle's sine along the axis, outward
+      for (let i = 0; i < half; i++) {
+        const c0 = CIRCLE_COS[i] * r;
+        const s0 = CIRCLE_SIN[i] * r * end;
+        const c1 = CIRCLE_COS[i + 1] * r;
+        const s1 = CIRCLE_SIN[i + 1] * r * end;
+        w.segment(
+          cx + p.x * c0 + u.x * s0,
+          cy + p.y * c0 + u.y * s0,
+          cz + p.z * c0 + u.z * s0,
+          cx + p.x * c1 + u.x * s1,
+          cy + p.y * c1 + u.y * s1,
+          cz + p.z * c1 + u.z * s1
+        );
+      }
+    }
+  }
 };
 
 /** The radius of a ball around a collider's shape, centred on its origin (null: a mesh-like
@@ -411,6 +473,52 @@ const getFloorSensorBall = (probes: Readonly<CharacterProbes>, character: Charac
 };
 
 const _sensorCenter = new THREE.Vector3();
+
+/** A solid collider as a capsule in body space at rest (a ball's half height 0). */
+type BodyCapsule = { x: number; y: number; z: number; halfHeight: number; radius: number };
+/** Per controller (its probes object): `MAIN`'s and `CROUCH`'s capsules (null: none, or not a
+ * capsule or ball) */
+const bodyCapsules = new WeakMap<
+  object,
+  { main: BodyCapsule | null; crouch: BodyCapsule | null }
+>();
+
+const toBodyCapsule = (params: ColliderParams | undefined): BodyCapsule | null => {
+  if (!params) return null;
+  if (params.type !== 'CAPSULE' && params.type !== 'BALL' && params.type !== 'SPHERE') return null;
+  const t = params.translation;
+  return {
+    x: t?.x ?? 0,
+    y: t?.y ?? 0,
+    z: t?.z ?? 0,
+    halfHeight: params.type === 'CAPSULE' ? params.halfHeight ?? 0 : 0,
+    radius: params.radius ?? 0,
+  };
+};
+
+/** The `MAIN` and `CROUCH` colliders' capsules, looked up by role once per controller. */
+const getBodyCapsules = (probes: Readonly<CharacterProbes>, character: CharacterObject) => {
+  let capsules = bodyCapsules.get(probes);
+  if (capsules) return capsules;
+  const colliders = probes.body.getColliders(
+    probes.dims,
+    (character.controller?.config?.values ?? {}) as unknown as CharacterBodyData
+  );
+  capsules = {
+    main: toBodyCapsule(colliders.find((c) => c.role === 'MAIN')?.params),
+    crouch: toBodyCapsule(colliders.find((c) => c.role === 'CROUCH')?.params),
+  };
+  bodyCapsules.set(probes, capsules);
+  return capsules;
+};
+
+const _crouchPose: CharacterCrouchPose = {
+  pivot: { x: 0, y: 0, z: 0 },
+  rotation: { x: 0, y: 0, z: 0, w: 1 },
+  translation: { x: 0, y: 0, z: 0 },
+};
+const _poseQuat = new THREE.Quaternion();
+const _bodyCenter = new THREE.Vector3();
 
 /** A ring of anchor positions, oldest overwritten first. */
 type TrailBuffer = {
@@ -579,6 +687,50 @@ const GIZMO_IMPLS: Partial<Record<CharacterGizmoId, GizmoImpl>> = {
         const w = lines[i].beginWrite();
         if (ball && isGrounded === (i === 0)) {
           writeSphere(w, _sensorCenter.x, _sensorCenter.y, _sensorCenter.z, ball.radius);
+        }
+        lines[i].endWrite();
+      }
+    },
+  },
+  body: {
+    // One line per colour: the one not in use is emptied
+    lines: [
+      { capacity: CAPSULE_SEGMENTS, color: GIZMO_COLORS.body },
+      { capacity: CAPSULE_SEGMENTS, color: GIZMO_COLORS.steep },
+    ],
+    write: (lines, frame) => {
+      const { probes } = frame;
+      const data = getGizmoState(frame.character);
+      const capsules = probes ? getBodyCapsules(probes, frame.character) : null;
+      const getPose = probes?.body.getCrouchPose;
+      // A plan without a crouch pose swaps CROUCH in
+      const capsule =
+        !getPose && data.isCrouching && capsules?.crouch ? capsules.crouch : capsules?.main;
+      if (capsule) {
+        // At rest at t, posed at pivot + rotation × (t − pivot) + translation; then the visual's pose, as the
+        // body's carries the collider
+        _bodyCenter.set(capsule.x, capsule.y, capsule.z);
+        _poseQuat.identity();
+        const blend = data.crouchBlend ?? 0;
+        if (getPose && blend > 0) {
+          const { pivot, rotation: q, translation: m } = getPose(probes!.dims, blend, _crouchPose);
+          _poseQuat.set(q.x, q.y, q.z, q.w);
+          _bodyCenter
+            .set(capsule.x - pivot.x, capsule.y - pivot.y, capsule.z - pivot.z)
+            .applyQuaternion(_poseQuat);
+          _bodyCenter.x += pivot.x + m.x;
+          _bodyCenter.y += pivot.y + m.y;
+          _bodyCenter.z += pivot.z + m.z;
+        }
+        _bodyCenter.applyQuaternion(frame.rotation).add(frame.anchor);
+        _castQuat.copy(frame.rotation).multiply(_poseQuat);
+        setTubeAxes();
+      }
+      const isBlocked = data.isCrouchBlocked === true;
+      for (let i = 0; i < 2; i++) {
+        const w = lines[i].beginWrite();
+        if (capsule && isBlocked === (i === 1)) {
+          writeCapsule(w, _bodyCenter, capsule.halfHeight, capsule.radius);
         }
         lines[i].endWrite();
       }

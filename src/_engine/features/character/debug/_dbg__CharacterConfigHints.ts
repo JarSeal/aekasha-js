@@ -37,6 +37,12 @@ const CONFIG_KEY_HINTS: Record<string, ConfigKeyHint> = {
     unit: 'm',
     note: "Crouching height, from the capsule's bottom to its top (the leaning capsule's).",
   },
+  crouchBalance: {
+    step: 0.05,
+    min: 0,
+    max: 1,
+    note: "How far the body moves back as it crouches: the share of the lean's forward reach of its middle (0: the feet stay, 1: its middle stays over where it stood).",
+  },
   crouchTransitionTime: {
     step: 10,
     min: 0,

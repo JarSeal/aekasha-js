@@ -20,6 +20,9 @@ export type HumanoidCapsuleDimensions = CharacterDimensions & {
   /** How far (radians) the walk capsule leans forward crouched, so its top is at `crouchHeight`:
    * acos((crouchHeight − 2 × radius) / (height − 2 × radius)), at most π/2. */
   crouchTiltAngle: number;
+  /** The share of the lean's forward reach of the walk capsule's middle that it moves back
+   * (`crouchBalance`, 0..1). */
+  crouchBalance: number;
   /** The wall sensor capsule's radius: `radius` widened by `skinThickness`. */
   wallSensorRadius: number;
   /** Half the wall sensor capsule's cylinder part. */
@@ -92,6 +95,7 @@ export const HUMANOID_CAPSULE: CharacterBodyPlan<HumanoidCapsuleDimensions> = {
       crouchOffsetY,
       crouchPivotY: -walkHalfHeight,
       crouchTiltAngle: getCrouchTiltAngle(d),
+      crouchBalance: Math.max(0, Math.min(1, d.crouchBalance)),
       wallSensorRadius,
       wallSensorHalfHeight: Math.max(0, walkHalfHeight + d.radius - wallSensorRadius),
       wallSensorOffsetY: WALL_SENSOR_LIFT,
@@ -135,11 +139,15 @@ export const HUMANOID_CAPSULE: CharacterBodyPlan<HumanoidCapsuleDimensions> = {
     out.pivot.y = dims.crouchPivotY;
     out.pivot.z = 0;
     // About the body's Z axis, negative: +Y leans toward +X (forward)
-    const halfAngle = (-dims.crouchTiltAngle * Math.max(0, Math.min(1, blend))) / 2;
+    const angle = dims.crouchTiltAngle * Math.max(0, Math.min(1, blend));
     out.rotation.x = 0;
     out.rotation.y = 0;
-    out.rotation.z = Math.sin(halfAngle);
-    out.rotation.w = Math.cos(halfAngle);
+    out.rotation.z = Math.sin(-angle / 2);
+    out.rotation.w = Math.cos(-angle / 2);
+    // Back (−X) by the balance's share of how far the lean takes the capsule's middle forward
+    out.translation.x = -dims.crouchBalance * dims.walkHalfHeight * Math.sin(angle);
+    out.translation.y = 0;
+    out.translation.z = 0;
     return out;
   },
 };

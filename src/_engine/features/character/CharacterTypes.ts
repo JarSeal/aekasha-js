@@ -43,6 +43,10 @@ export type CharacterBodyData = {
   radius: number;
   /** Crouching height, from the bottom of the body to its top. */
   crouchHeight: number;
+  /** How far the body moves back as it crouches, 0..1: the share of the lean's forward reach of
+   * the body's middle (0: the feet stay and the body bows over them, 1: its middle stays over
+   * where it stood). Standing up moves it forward as much. */
+  crouchBalance: number;
   /** How much wider than the body the wall sensor is, as a fraction of `radius`. */
   skinThickness: number;
   /** Height of the floor sensor's center above the bottom of the body. */
@@ -151,15 +155,18 @@ export type CharacterProbes = {
  * - `FLOOR_SENSOR`: a sensor under the body that tells when it is grounded. */
 export type CharacterColliderRole = 'MAIN' | 'CROUCH' | 'WALL_SENSOR' | 'FLOOR_SENSOR';
 
-/** A body plan's crouch pose at one blend: a rotation about a pivot, both in body space. The
- * colliders that crouch (the dynamic controller's `MAIN` and `WALL_SENSOR`) and a visual that
- * follows them are turned by `rotation` about `pivot`: a part at rest at `t` is at
- * `pivot + rotation × (t − pivot)`. */
+/** A body plan's crouch pose at one blend: a rotation about a pivot, then a move, all in body
+ * space. The solid body (the dynamic controller's `MAIN`) and a visual that follows it are turned
+ * by `rotation` about `pivot` and moved by `translation`: a part at rest at `t` is at
+ * `pivot + rotation × (t − pivot) + translation`. The dynamic controller's `WALL_SENSOR` turns
+ * with `MAIN` and keeps its rest offset from it upright (its lift off the floor). */
 export type CharacterCrouchPose = {
   /** The point the body turns about (eg. the capsule's bottom sphere's center). */
   pivot: { x: number; y: number; z: number };
   /** The turn, a unit quaternion (the identity standing). */
   rotation: { x: number; y: number; z: number; w: number };
+  /** The move after the turn (eg. back, so a leaning body keeps its balance; zero standing). */
+  translation: { x: number; y: number; z: number };
 };
 
 /** One collider of a body plan. */

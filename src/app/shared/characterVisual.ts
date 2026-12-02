@@ -18,6 +18,7 @@ import type { CharacterCrouchPose } from 'aekasha/character';
 const _pose: CharacterCrouchPose = {
   pivot: { x: 0, y: 0, z: 0 },
   rotation: { x: 0, y: 0, z: 0, w: 1 },
+  translation: { x: 0, y: 0, z: 0 },
 };
 
 /**
@@ -49,8 +50,12 @@ const followCrouchPose = (entityId: number, pivot: THREE.Object3D, offset: THREE
       blend > shownBlend
         ? Math.min(blend, shownBlend + maxChange)
         : Math.max(blend, shownBlend - maxChange);
-    const { pivot: p, rotation: r } = probes.body.getCrouchPose(probes.dims, shownBlend, _pose);
-    pivot.position.set(p.x, p.y, p.z);
+    const {
+      pivot: p,
+      rotation: r,
+      translation: m,
+    } = probes.body.getCrouchPose(probes.dims, shownBlend, _pose);
+    pivot.position.set(p.x + m.x, p.y + m.y, p.z + m.z);
     pivot.quaternion.set(r.x, r.y, r.z, r.w);
     offset.position.set(-p.x, -p.y, -p.z);
   };

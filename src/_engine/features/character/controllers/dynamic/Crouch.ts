@@ -9,9 +9,10 @@ import { castPos, isWorkerTarget, setRot, setVec } from './Casts';
 import type { DynamicCharacterContext } from './DynamicCharacterData';
 
 // Crouching: `crouchBlend` moves toward the intent's `crouch` over `crouchTransitionTime`, and the
-// body plan's crouch pose turns the solid collider (MAIN) and the wall sensor about its pivot (the
-// humanoid capsule leans forward). A body plan without a crouch pose swaps MAIN for its CROUCH
-// collider at once. Standing up waits until the standing capsule fits (`isCrouchBlocked`).
+// body plan's crouch pose turns the solid collider (MAIN) about its pivot (the humanoid capsule
+// leans forward), the wall sensor with it, keeping its rest offset from MAIN upright (its lift off
+// the floor). A body plan without a crouch pose swaps MAIN for its CROUCH collider at once.
+// Standing up waits until the standing capsule fits (`isCrouchBlocked`).
 
 /** A blend this close to its target is at it (the per-step amounts don't add up exactly). */
 const BLEND_EPSILON = 1e-6;
@@ -30,6 +31,7 @@ const _up = { x: 0, y: 1, z: 0 };
 const _pose: CharacterCrouchPose = {
   pivot: { x: 0, y: 0, z: 0 },
   rotation: { x: 0, y: 0, z: 0, w: 1 },
+  translation: { x: 0, y: 0, z: 0 },
 };
 const _rotation = new THREE.Quaternion();
 const _offset = new THREE.Vector3();
@@ -42,13 +44,22 @@ const setCrouching = (c: DynamicCharacterContext, crouch: ColliderAPI, isCrouchi
   (isCrouching ? crouch : c.mainCollider).setEnabled(true);
 };
 
-/** Places a collider at rest at `rest` (body space) by the crouch pose `_pose`. */
-const poseCollider = (collider: ColliderAPI, rest: PhysVector) => {
-  const { pivot, rotation } = _pose;
+/** Places a collider at rest at `rest` (body space) by the crouch pose `_pose`: the point `anchor`
+ * turns about the pivot, and the collider keeps its rest offset from it unturned (`rest` itself
+ * for MAIN; MAIN's rest for the wall sensor, so its lift stays vertical: turned with the lean, it
+ * would point sideways and the sensor would touch the floor). */
+const poseCollider = (collider: ColliderAPI, rest: PhysVector, anchor: PhysVector) => {
+  const { pivot, rotation, translation: m } = _pose;
   _rotation.set(rotation.x, rotation.y, rotation.z, rotation.w);
-  _offset.set(rest.x - pivot.x, rest.y - pivot.y, rest.z - pivot.z).applyQuaternion(_rotation);
+  _offset
+    .set(anchor.x - pivot.x, anchor.y - pivot.y, anchor.z - pivot.z)
+    .applyQuaternion(_rotation);
   collider.setTranslationWrtParent(
-    setVec(pivot.x + _offset.x, pivot.y + _offset.y, pivot.z + _offset.z)
+    setVec(
+      pivot.x + _offset.x + m.x + rest.x - anchor.x,
+      pivot.y + _offset.y + m.y + rest.y - anchor.y,
+      pivot.z + _offset.z + m.z + rest.z - anchor.z
+    )
   );
   collider.setRotationWrtParent(setRot(rotation.x, rotation.y, rotation.z, rotation.w));
 };
@@ -161,8 +172,9 @@ export const updateCrouch = (
     if (Math.abs(target - blend) < BLEND_EPSILON) blend = target;
     state.crouchBlend = blend;
     bodyPlan.getCrouchPose(c.dims, blend, _pose);
-    poseCollider(c.mainCollider, c.restTranslations.main);
-    poseCollider(c.wallSensorCollider, c.restTranslations.wallSensor);
+    const { main, wallSensor } = c.restTranslations;
+    poseCollider(c.mainCollider, main, main);
+    poseCollider(c.wallSensorCollider, wallSensor, main);
   }
   state.isCrouching = keepsCrouch || state.crouchBlend > 0;
 };

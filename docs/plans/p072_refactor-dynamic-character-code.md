@@ -1,4 +1,4 @@
-Status: in progress | Phases 0-4 implemented
+Status: in progress | Phases 0-5 implemented
 Category: Characters, Physics
 Blocks: p421_kinematic-character-controller.md (soft: the shared movement config, D3)
 Related: `src/_engine/features/character/CLAUDE.md` (the dynamic controller's modules, the tick's order, step time, the checks), p421_kinematic-character-controller.md (takes D3's keys and D10's crouch shape), p428_character-determinism-in-worker-targets.md (characters stay deterministic on `MAIN_THREAD` only), p422_animation-state-graph-and-ik.md (a skinned mesh's crouch follows D10's pose), p990_follow-ups-from-done-plans.md (its `isMovingTowardsImpossibleSlope` item moved here: D6)
@@ -517,7 +517,7 @@ As built, a section at a time:
    exports `CharacterMovementConfig`, `DynamicCharacterDeprecatedConfig` (both on
    `aekasha/character`) and `toCurrentConfigKey`; docs 100 %, no debug code. Recorded.
 
-### Phase 5: The tilting crouch (D10)
+### Phase 5: The tilting crouch (D10) — done
 
 Also: `crouchTransitionTime` (default 250, ms) goes into `CharacterMovementConfig` with its hint
 (Phase 4 left it out until something reads it).
@@ -623,6 +623,55 @@ As built, a section at a time:
    without a key falls back to the param), so the state window's checkbox switches it live. Off,
    the character turns only while the move lasts. Tests: the checkbox over the param, the
    defaults. No path moved (the gym traced again).
+4. The gizmos and the checks. A `body` gizmo (Body capsule, off by default): the solid capsule
+   (`MAIN`, or `CROUCH` while a plan without `getCrouchPose` crouches) posed by `getCrouchPose`
+   at the state's `crouchBlend`, at the visual's pose (as the floor sensor), red while
+   `isCrouchBlocked`; its capsule read from the body plan once per controller (a ball is a
+   capsule of half height 0, another shape isn't drawn). The wall cast's and the capsule's
+   circles share `writeTube`. The state window needed nothing more: `crouchBlend` is a state
+   number, `isCrouchBlocked` a late value (section 3). A new lane, `CrouchSlide`: a 6 m wall,
+   walked into crouched at North-East with `turnToMoveDirection` on (the course's characters
+   don't turn otherwise, so the lean would run along the wall): the leaning top meets the wall
+   1 m short of it (step 77), the posed cast slides it East at 1.49 m/s, round the wall's end
+   (step ~260), and it stands up when it stops. The lane moved every other lane's rounding as a
+   new lane does (the ground widened): ≤ 2 cm, `courseSteep60` 1.45 m mid-run (its bounce), every
+   end pose the same to the cm. `perf-auditor`: nothing allocated per step on the controller's
+   path; below it, a crouch transition's four pose commands allocate in the backend
+   (`new RAPIER.Vector3` per call; the worker's command object), p614's and p428's kind, and the
+   Physics tab's wireframe pose refresh reads async on MAIN_THREAD too (debug only).
+   `yarn verify:scenes` against the baselines of Phase 3 (+ Phase 4's work): the paths that
+   Phase 5 moved (`courseCrouchTunnel`, `courseCrouchCorner`, `topDownChar`, `arrowKeysChar` by
+   coupling), every course lane (the new lane), the gym's snapshot (its follow camera is on
+   `topDownChar`, which ends 0.24 m off), the state window's shot (the Body capsule row) and
+   `characterVisualCrouch` in the system order; `--update` recorded them. `yarn verify:baselines`:
+   Phase 5's API (`CharacterCrouchPose` on `aekasha/character`; `WALL_CAST_STEP_CLEARANCE`,
+   `copyRot`, `getCastBottomY`, `recordCastShape` internal) and chunks (`DynamicCharacter.js`
+   +1.4 kB gzip, `characterVisual.js` +0.5 kB), docs at 100 %, no debug code in the builds;
+   recorded.
+
+   After the review (the user's ask): fully crouched, the wall sensor touched the floor (its
+   5 cm lift turned sideways with the lean, so its bottom sphere sat at the ground), making
+   `isNearWall` true on open ground and a crouched touch at over `tumblingWallSpeedThreshold` a
+   tumble. The sensor now turns with `MAIN` and keeps its rest offset from it upright
+   (`poseCollider`'s `anchor`, `Crouch.ts`): 3.3 cm clear at full lean. `CharacterCrouchPose`'s
+   doc says so. No position moved (the course, the gym, `topDownTestScene`): only `isNearWall`
+   while crouched (`courseCrouchSlide`, `courseCrouchTunnel`, `topDownChar`: no longer near a wall
+   on open ground; `courseCrouchCorner` touches only its walls).
+
+   Then (the user's ask: the body bowed over feet that stayed put, unlike a person crouching) the
+   crouch moves the body back as it leans and forward as much standing up. `CharacterCrouchPose`
+   gets `translation` (a part at rest at `t` is at `pivot + rotation × (t − pivot) +
+   translation`), and `CharacterBodyData` `crouchBalance` (0..1, default 0.5, baked, its hint):
+   `HUMANOID_CAPSULE` moves back (−X) by that share of how far the lean takes the walk capsule's
+   middle forward (`walkHalfHeight × sin(angle)`), 0.14 m at full crouch at the defaults. A pose,
+   not a body move (a velocity would be eaten unevenly by the idle grip's friction, a teleport
+   ignores what's behind): the colliders, the wall cast, the gizmo and the app's visual all
+   follow it; the body's origin, the floor sensor and the floor ray stay where it stands. Moved:
+   only crouching against something: `courseCrouchCorner` pushed 0.15 m less from its corner,
+   `courseCrouchSlide` meets its wall 2 steps later and slides 0.135 m closer to it, and
+   `arrowKeysChar` by coupling (under 1 cm from step 467); `courseCrouchTunnel` and
+   `topDownChar` crouch in the open: the same to the mm on every step, their path hashes changed
+   by rounding (the posed colliders move the body's center of mass).
 
 ### Phase 6: The Hub and the docs
 
@@ -630,10 +679,15 @@ As built, a section at a time:
   `airControl` and `jumpGraceTime` in its config; `hub/pages/examples/character/walkthrough.md` with
   them.
 - `hub/pages/features/characters/guide.md`: the movement config (D3), the trampoline's user data, the
-  crouch and `getCrouchPose`, the turn default (and `walkthrough.md`'s `turnToLastMoveDirection`
-  line: the example's explicit `true` is now the default; drop it or show `false`).
-- `src/_engine/features/character/CLAUDE.md`: the known limit goes; the crouch, the jump, the
-  walkability rules and the course scene; `readme.md` if its Features change. `yarn hub:build`.
+  crouch (`crouchTransitionTime`, `crouchBalance`, the stand-up wait and `isCrouchBlocked`) and
+  `getCrouchPose` with `CharacterCrouchPose` (`pivot`, `rotation`, `translation`; a visual follows
+  it as `src/app/shared/characterVisual.ts` does), the turn default (and `walkthrough.md`'s
+  `turnToLastMoveDirection` line: the example's explicit `true` is now the default; drop it or
+  show `false`; the controller's `turnToLastMoveDirection` key and checkbox: the brain writes the
+  last heading only while the controller has it and `turnToMoveDirection` on, Phase 5 section 3).
+- `src/_engine/features/character/CLAUDE.md`: Phase 5 rewrote the crouch lines (the known limit
+  went); check the jump, the walkability rules and the course scene are current; `readme.md` if
+  its Features change. `yarn hub:build`.
 
 **Review:** the example scene on the Hub (`yarn dev`, `/hub/`): try each new piece there.
 

@@ -39,6 +39,7 @@ const _wallCastShape: { type: 'CYLINDER' | 'CAPSULE'; halfHeight: number; radius
 const _crouchPose: CharacterCrouchPose = {
   pivot: { x: 0, y: 0, z: 0 },
   rotation: { x: 0, y: 0, z: 0, w: 1 },
+  translation: { x: 0, y: 0, z: 0 },
 };
 const _poseQuat = new THREE.Quaternion();
 const _castQuat = new THREE.Quaternion();
@@ -75,11 +76,11 @@ const applyWallHit = (c: DynamicCharacterContext, hit: ShapeCastHitAPI | null, s
   wallHit.distance = hit.timeOfImpact;
 };
 
-/** Turns a body-space point at rest by the crouch pose `_crouchPose` (`_poseQuat` set), in place. */
+/** Poses a body-space point at rest by the crouch pose `_crouchPose` (`_poseQuat` set), in place. */
 const posePoint = (v: THREE.Vector3) => {
-  const { pivot } = _crouchPose;
+  const { pivot, translation: m } = _crouchPose;
   v.set(v.x - pivot.x, v.y - pivot.y, v.z - pivot.z).applyQuaternion(_poseQuat);
-  return v.set(v.x + pivot.x, v.y + pivot.y, v.z + pivot.z);
+  return v.set(v.x + pivot.x + m.x, v.y + pivot.y + m.y, v.z + pivot.z + m.z);
 };
 
 /**

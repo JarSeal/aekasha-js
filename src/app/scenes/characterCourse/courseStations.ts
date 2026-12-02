@@ -395,4 +395,24 @@ export const COURSE_STATIONS: CourseStation[] = [
     spawn: { x: 0, y: 3.8, z: 0.5 },
     script: [{ move: NORTH }, ...jumpRepeatedly(30, 100), { move: STOP }],
   },
+  {
+    // A wall, walked into crouched at a slant (North-East), facing the move: the leaning capsule's
+    // top reaches it first, and the posed wall cast slides the character East along it and round
+    // its end
+    id: 'CrouchSlide',
+    name: 'Crouch slide along a wall',
+    build: (x, { grid }) =>
+      createBoxAsync({
+        id: 'courseCrouchSlideWall',
+        size: [6, 2, 0.3],
+        position: { x: x + 1.5, y: 1, z: -1 },
+        mat: grid,
+      }),
+    spawn: { x: -2, y: 1, z: 4 },
+    config: { turnToMoveDirection: true },
+    script: [
+      { move: NORTH_EAST, crouch: true },
+      { afterMs: 7000, move: STOP, crouch: false },
+    ],
+  },
 ];

@@ -326,7 +326,8 @@
     },
     "src/_engine/features/character/CharacterBodyPlans.ts": {
       "HUMANOID_CAPSULE": "Variable",
-      "HumanoidCapsuleDimensions": "TypeAlias"
+      "HumanoidCapsuleDimensions": "TypeAlias",
+      "WALL_CAST_STEP_CLEARANCE": "Variable"
     },
     "src/_engine/features/character/CharacterFeature.ts": {
       "character": "Function",
@@ -352,6 +353,7 @@
       "CharacterController": "TypeAlias",
       "CharacterControllerConfig": "TypeAlias",
       "CharacterControlMode": "TypeAlias",
+      "CharacterCrouchPose": "TypeAlias",
       "CharacterDimensions": "TypeAlias",
       "CharacterIntent": "TypeAlias",
       "CharacterMovementConfig": "TypeAlias",
@@ -366,11 +368,14 @@
       "castPos": "Variable",
       "castRot": "Variable",
       "CharacterCast": "TypeAlias",
+      "copyRot": "Function",
       "copyVec": "Function",
       "createCast": "Function",
       "floorRay": "Variable",
+      "getCastBottomY": "Function",
       "isWorkerTarget": "Function",
       "rayDown": "Variable",
+      "recordCastShape": "Function",
       "recordCastShot": "Function",
       "resolveCastRecord": "Function",
       "setRot": "Function",
@@ -7211,6 +7216,7 @@
       "CharacterControllerFactoryOpts",
       "CharacterControllerKinds",
       "CharacterControllerSpec",
+      "CharacterCrouchPose",
       "CharacterDimensions",
       "CharacterIntent",
       "CharacterMovementConfig",
