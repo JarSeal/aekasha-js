@@ -37,6 +37,7 @@ import {
   type BaselineEntry,
   type BaselineFile,
   getBaseline,
+  getChangedCharacters,
   getChromiumEntry,
   getResultPaths,
   readJSON,
@@ -126,7 +127,8 @@ const compareRunHash = (
     return;
   }
   if (baseHash === hash) return;
-  const msg = `${label} ${hash}, baseline ${baseHash} (${source ? `${source}, ` : ''}${entry!.commit})`;
+  const changed = which === 'path' ? getChangedCharacters(entry!, result) : '';
+  const msg = `${label} ${hash}, baseline ${baseHash} (${source ? `${source}, ` : ''}${entry!.commit})${changed}`;
   const unstable = getSceneVerifyConfig(result.sceneId)?.unstableHash;
   if (unstable && appliesTo(unstable, result.config, browser)) {
     result.warnings.push(`${msg}: ${unstable.reason}`);
@@ -359,11 +361,10 @@ const runProbe = async (
   // depends on the frame timing (p610 D1, p428)
   if (paths.status === 'DONE' && probe.config.startsWith('MAIN_THREAD')) {
     result.pathHash = paths.hash;
+    result.pathHashes = paths.hashes;
     result.pathSteps = paths.steps;
-    if (sceneConfig.inputScript) {
-      const states = Object.entries(paths.states).map(([id, s]) => `${id} ${s.join('/')}`);
-      result.notes.push(`character paths ${paths.hash}: ${states.join(', ')}`);
-    }
+    const states = Object.entries(paths.states).map(([id, s]) => `${id} ${s.join('/')}`);
+    result.notes.push(`character paths ${paths.hash}: ${states.join(', ')}`);
     compareWithBaseline(ctx, 'path', baseline, result);
   }
   if (probe.characterCount && !result.pathHash && !sceneConfig.unstableHash) {

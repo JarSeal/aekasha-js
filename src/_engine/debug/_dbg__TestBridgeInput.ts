@@ -32,9 +32,13 @@ const fnvString = (hash: number, text: string) => {
   return h;
 };
 
+const toHex = (hash: number) => hash.toString(16).padStart(8, '0');
+
 type PathRun = {
   steps: number;
   hash: number;
+  /** Each character's own path (its pose and state per step), so a run names who changed */
+  hashes: Map<string, number>;
   characterIds: Set<string>;
   states: Map<string, Set<string>>;
 };
@@ -48,6 +52,7 @@ const heldKeys = new Set<string>();
 const newRun = (): PathRun => ({
   steps: 0,
   hash: FNV_OFFSET,
+  hashes: new Map(),
   characterIds: new Set(),
   states: new Map(),
 });
@@ -67,7 +72,7 @@ const dispatchKey = (type: 'keydown' | 'keyup', key: string) => {
 };
 
 /** Hashes every character's pose (the state the previous step left) and locomotion state, in id
- * order. */
+ * order, into the run's hash and into the character's own. */
 const recordPaths = (pathRun: PathRun) => {
   const world = getECSWorld();
   const characters = getCharacters(world).sort((a, b) => (a.id < b.id ? -1 : a.id > b.id ? 1 : 0));
@@ -77,12 +82,15 @@ const recordPaths = (pathRun: PathRun) => {
     if (!body) continue;
     body.readPoseInto(pose);
     h = fnvString(h, char.id);
+    let own = pathRun.hashes.get(char.id) ?? FNV_OFFSET;
     for (let i = 0; i < pose.length; i++) {
       f32[0] = pose[i];
       h = fnvWord(h, f32Bits[0]);
+      own = fnvWord(own, f32Bits[0]);
     }
     const state = String(char.controller?.state?.locomotionState ?? '');
     h = fnvString(h, state);
+    pathRun.hashes.set(char.id, fnvString(own, state));
     pathRun.characterIds.add(char.id);
     let states = pathRun.states.get(char.id);
     if (!states) {
@@ -130,10 +138,13 @@ export const getCharacterPaths = (): TestBridgeCharacterPaths => {
   if (!run || !run.characterIds.size) return { status: 'NONE' };
   const states: Record<string, string[]> = {};
   for (const [id, set] of run.states) states[id] = [...set].sort();
+  const hashes: Record<string, string> = {};
+  for (const [id, h] of run.hashes) hashes[id] = toHex(h);
   return {
     status: 'DONE',
     steps: run.steps,
-    hash: run.hash.toString(16).padStart(8, '0'),
+    hash: toHex(run.hash),
+    hashes,
     characterCount: run.characterIds.size,
     states,
   };

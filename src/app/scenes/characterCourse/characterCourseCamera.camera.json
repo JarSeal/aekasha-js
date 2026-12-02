@@ -1,0 +1,19 @@
+{
+  "$schema": "../../../../.schemas/camera.schema.json",
+  "camProps": {
+    "type": "PERSPECTIVE",
+    "fov": 55,
+    "near": 0.5,
+    "far": 400,
+    "position": { "x": -10, "y": 11, "z": 14 },
+    "lookAtPoint": { "x": -10, "y": 1, "z": 4 },
+    "active": true
+  },
+  "entityOpts": {
+    "appId": "characterCourseCamera",
+    "debugData": {
+      "name": "Character course camera",
+      "description": "Follow camera driven by createFollowObjectCameraRig at a (0, 10, 10) offset: South of and above the player, so North (-Z) is screen-up. This initial position/lookAt only matters until the rig takes over."
+    }
+  }
+}

@@ -1,4 +1,4 @@
-Status: draft | not-implemented
+Status: in progress | Phase 0 implemented
 Category: Characters, Physics
 Blocks: p421_kinematic-character-controller.md (soft: the shared movement config, D3)
 Related: `src/_engine/features/character/CLAUDE.md` (the dynamic controller's modules, the tick's order, step time, the checks), p421_kinematic-character-controller.md (takes D3's keys and D10's crouch shape), p428_character-determinism-in-worker-targets.md (characters stay deterministic on `MAIN_THREAD` only), p422_animation-state-graph-and-ik.md (a skinned mesh's crouch follows D10's pose), p990_follow-ups-from-done-plans.md (its `isMovingTowardsImpossibleSlope` item moved here: D6)
@@ -149,6 +149,10 @@ changes nothing but the wall slide's push and the moving platform's carry.
 
 ### D5: Walls, ledges and the jump over
 
+- The wall cast is aimed along the move the tick is about to write (`slideAlongWall`'s `vel`), not
+  along the body's velocity before it (`refreshWallHit` reads `vels`): a character a wall has stopped
+  has about no body velocity, so today the cast is skipped as "standing still", nothing slides and
+  the character stays stuck against the face (Phase 0's finding 1).
 - A landing (`pendingLanding`) applies only when the vertical speed is 0 or less: a rising jump is
   never cut.
 - A floor sensor touch while rising in a jump (`internal.isJumping`, `vy > 0`) doesn't make the
@@ -156,10 +160,12 @@ changes nothing but the wall slide's push and the moving platform's carry.
 - The wall cast covers the active capsule from a step clearance above its bottom to its top
   (`getCapsuleProbes`); a hit whose point is below the clearance above the capsule's bottom is a
   ledge to step or land on, not a wall to slide along.
-- If Phase 0 shows friction holding the character on an edge: friction by state. The body's
+- Friction by state only if the cast fix leaves a character stuck in Phase 2's checks: the body's
   colliders get friction 0 (`frictionCombineRule: 'MIN'`) while moving or in the air, and their grip
   back while idle and grounded on walkable ground (so the character still stands on a slope).
-  `ColliderAPI.setFriction` exists; the switch happens only on a change.
+  `ColliderAPI.setFriction` exists; the switch happens only on a change. Phase 0 saw the contact's
+  friction holding the along-wall speed only while the move kept pushing into the face, which the
+  slide (with its push away) ends.
 
 ### D6: Slopes
 
@@ -213,7 +219,8 @@ Crouching leans the standing capsule forward, about its bottom sphere's centre, 
   swap to its `CROUCH` collider (required only then).
 - Standing up waits while the standing capsule doesn't fit: a shape cast of it at time of impact 0
   (sync on `MAIN_THREAD`, async and a step late in the worker targets, like the other casts);
-  `state.isCrouchBlocked` says so.
+  `state.isCrouchBlocked` says so. Today standing up under a ceiling wedges the character (Phase 0's
+  finding 5).
 - The wall cast and the floor ray take the posed capsule (the cast's shape a capsule rotated by the
   pose).
 - The visual: the controller never touches it (any Object3D can be the visual). `getCrouchPose` is
@@ -230,7 +237,7 @@ check: `yarn test`, `yarn verify:scenes --only thirdPersonGymScene,topDownTestSc
 (the path hashes, `MAIN_THREAD`) and `yarn verify:baselines`; Phases 2-5 also the `perf-auditor`
 agent on the step path (nothing allocated per step).
 
-### Phase 0: The baselines and the course
+### Phase 0: The baselines and the course — done
 
 1. On `main`, record the scene baselines (`yarn verify:scenes --update`).
 2. On the branch: the per-character path hashes (D1), the `COURSE_SCRIPT` brain kind, the
@@ -243,10 +250,47 @@ agent on the step path (nothing allocated per step).
    says friction.
 
 **Review:** `?isDebug=true&startScene=characterCourse`. Watch each station's character, then walk
-each station with the player (WASD or the arrows, Space to jump, Shift to run, Ctrl to crouch) and
-check that each bug shows: the stuck character at `stairSide`, `thinLedge` and `platformEdge`, the
-stop at `jumpOver`, the climb at `steepSlopes`, the growing jump at `boxStack`. Open a character's
-state window and pin its gizmos (the Characters tab) to see the values the table records.
+each station with the player (WASD or the arrows, Space to jump, Shift to run, Ctrl held to crouch)
+and check what the findings below say shows: the stuck character at `StairSide`, `LowLedge` and
+`CrouchCorner`, the uneven jumps at `BoxStack`, the wedged stand-up in `CrouchTunnel`. Open a
+character's state window and pin its gizmos (the Characters tab) to see the values the table records.
+
+As built:
+
+- The scene is `src/app/scenes/characterCourse/` (`characterCourse.ts`, `courseStations.ts`,
+  `CourseScriptBrain.ts`, its JSONs); no `.hub.png` (only the Hub's example scenes have one). 13
+  lanes 10 m apart along X, from x 0: `StairSide`, `LowLedge`, `ThinLedge`, `PlatformEdge`,
+  `JumpOver`, `Steep50`, `Steep60`, `BoxStack`, `Trampoline`, `CoyoteGap`, `AirGap`,
+  `CrouchTunnel`, `CrouchCorner`; each lane's character is `course<Lane>`. The table's `stairSide`
+  became two lanes (the steps and the 0.4 m ledge) and `steepSlopes` two (50°, started on the slope;
+  60°, from its foot). The player `coursePlayer` starts at x -10 (crouch is `HOLD`).
+- `COURSE_SCRIPT` entries fire in order, each after its `afterMs` (counted in steps) and, with
+  `atZ`, once the character's centre is at or North of that z, read from its controller's
+  `state.position` as the previous step left it (never on the first think: the state is the
+  default until the first tick). What an entry sets (move, turn, run, crouch) is held; `jump` lasts
+  its step.
+- The scene runner prints every scene's locomotion states per character (no longer only with an
+  input script), and a changed path hash ends with the characters whose own hash changed, came or
+  went (`getChangedCharacters`, `devTools/verify/sceneBaseline.ts`). The course: 600 steps, its
+  worker-target hashes warnings only (as the gym's).
+- Baselines (WebGPU, 2026-12-02, recorded on the branch): `characterCourse` path `d682823c`, the gym
+  `b32821e1` and `topDownTestScene` `9c4d47e7` (the last two as on `main`: the per-character hashes
+  leave the combined one alone).
+
+Findings (traces of every course character per step, `MAIN_THREAD`, sampled by a page script that
+imports `Character.ts` through the runner's dev server):
+
+| # | Bug | Lane | What was seen | Cause |
+| - | --- | ---- | ------------- | ----- |
+| 1 | Wall glide stuck | `StairSide`, `LowLedge`, `CrouchCorner` | The jump lands short against the side face; pushing North-East (along it and into it) the character stands still, `isNearWall` on, its intended speed along the face (1.65 m/s) never reached; the wall cast's record stays unresolved (it never fires) | Not the Grounding's hypothesis 2: `refreshWallHit` aims the cast along the body's velocity before the move, about 0 against the face, so it skips the cast and `slideAlongWall` does nothing; the move keeps pushing into the face and the contact's friction eats the along-face part. Fix: D5's first item |
+| 2 | Jump-over nudge | `JumpOver` | Not reproduced: three jump timings clear the 0.8 m box with the speed kept, no floor or wall sensor touch | Hypothesis 1 stays a code-read bug (a landing zeroes a rising `vy`); D5 fixes it anyway; the lane guards the clean jump. Ask the user for a spot that shows it |
+| 3 | Steep-slope climb | `Steep50`, `Steep60` | Not reproduced: from the foot or started on the slope, the character slides down; the uphill speed is dropped in the air (the floor ray keeps hitting the slope there); but it does jump off unwalkable ground (`groundIsWalkable` false, a full jump) | Hypothesis 3's ray miss needs a slope it can jump clear of; the jump from unwalkable ground is real. D6 as planned. Ask the user for a spot that shows it |
+| 4 | Jump growth | `BoxStack` | With the jump held, the take-off speed is the body's own plus the jump's: 3.72, 4.61, 4.69, 4.83 m/s as the boxes rebound, then 2.43 and 1.57 when it jumps before a landing settles (apexes 1.80 to 3.22); `Trampoline`, with no rebound, is 4.54 every time | Hypothesis 4 confirmed: the impulse adds to the body's vertical speed. D7 as planned |
+| 5 | Stand-up under a ceiling | `CrouchTunnel` | The 1.4 m ceiling doesn't stop the crouched character (the known limit didn't show at that height); letting go of crouch inside swaps in the standing capsule under the roof: it's pushed 10 cm into the ground and stays stuck with its move on | No headroom check. D10's stand-up wait fixes it |
+
+The other lanes as expected: `CoyoteGap` falls into its gap (no grace time), `AirGap` turns its whole
+northward speed West in about 0.5 s and falls short (`airControl` 0.6's baseline), `ThinLedge`
+lands on the rail and rolls over it, `PlatformEdge` lands on the edge and gets on.
 
 ### Phase 1: Readability, behaviour kept
 

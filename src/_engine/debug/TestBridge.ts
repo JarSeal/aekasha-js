@@ -10,7 +10,7 @@ const TEST_BRIDGE_QUERY_PARAM = 'aekTest';
  * bridge's and the scene runner's.
  * @internal
  */
-export const TEST_BRIDGE_VERSION = 8;
+export const TEST_BRIDGE_VERSION = 9;
 
 /**
  * Key events the bridge dispatches right before fixed physics steps of the first scene's world
@@ -33,11 +33,13 @@ export type TestBridgeInputScript = {
  */
 export type TestBridgeCharacterPaths =
   /** Every character's pose (and locomotion state) per step, over the probe's steps: `hash` covers
-   * them all, `states` lists the locomotion states each character went through */
+   * them all, `hashes` each character's own path by id, `states` the locomotion states each
+   * character went through */
   | {
       status: 'DONE';
       steps: number;
       hash: string;
+      hashes: Record<string, string>;
       characterCount: number;
       states: Record<string, string[]>;
     }
