@@ -1,6 +1,7 @@
 import type * as THREE from 'three/webgpu';
 import type {
   CharacterBodyData,
+  CharacterBodyPlan,
   CharacterControlMode,
   CharacterController,
   CharacterControllerConfig,
@@ -13,6 +14,7 @@ import type {
 } from '../../CharacterTypes';
 import type { RigidBodyAPI } from '../../../physics/types/PhysicsBodyTypes';
 import type { ColliderAPI } from '../../../physics/types/PhysicsColliderTypes';
+import type { PhysVector } from '../../../physics/types/PhysicsCommonTypes';
 import { lwarn } from '../../../../utils/Logger';
 import type { CharacterCast } from './Casts';
 
@@ -47,8 +49,13 @@ export type DynamicCharacterState = {
   /** Running (the intent's `run`): raises the max speed by `runningMultiplier` while grounded and
    * standing. */
   isRunning: boolean;
-  /** Crouching (the intent's `crouch`): the crouch capsule replaces the walk capsule. */
+  /** Crouching: from the step the intent's `crouch` turns on until the body is upright again
+   * (`crouchBlend` back at 0). */
   isCrouching: boolean;
+  /** How far the crouch pose has moved, 0 (standing) to 1 (crouched): toward the intent's
+   * `crouch` by the step's length over `crouchTransitionTime`. A body plan without a crouch pose
+   * swaps its colliders at once (0 or 1). */
+  crouchBlend: number;
   /** Whether the wall sensor touches a non-dynamic body. */
   isNearWall: boolean;
   /** Whether the floor sensor touches a body whose user data has `isStairs`. */
@@ -244,6 +251,7 @@ const DEFAULT_STATE: Readonly<DynamicCharacterState> = {
   isFalling: false,
   isRunning: false,
   isCrouching: false,
+  crouchBlend: 0,
   isNearWall: false,
   isOnStairs: false,
   isOnMovingPlatform: false,
@@ -259,6 +267,7 @@ const DEFAULT_CONFIG: Readonly<DynamicCharacterConfig> = {
   height: 1.6,
   radius: 0.5,
   crouchHeight: 1.32,
+  crouchTransitionTime: 250,
   skinThickness: 0.05,
   groundDetectorOffset: 0.3,
   groundDetectorRadius: 0.8,
@@ -442,10 +451,18 @@ export type DynamicCharacterContext = {
   /** Its mass with the standing collider (read once it exists; 1 until then): the jump's speed is
    * `jumpAmount` over it. */
   mass: number;
-  /** The standing collider (`MAIN`, enabled at creation). */
+  /** The body plan the character was made with (its crouch pose, when it has one). */
+  readonly bodyPlan: CharacterBodyPlan;
+  /** The solid collider (`MAIN`): standing, and posed by the body plan's crouch pose. */
   mainCollider: ColliderAPI;
-  /** The crouching collider (`CROUCH`, disabled at creation). */
-  crouchCollider: ColliderAPI;
+  /** The crouching collider (`CROUCH`, disabled at creation) of a body plan without a crouch
+   * pose; null with one. */
+  crouchCollider: ColliderAPI | null;
+  /** The wall sensor (`WALL_SENSOR`), posed with `MAIN`. */
+  wallSensorCollider: ColliderAPI;
+  /** The body-space translations `MAIN` and `WALL_SENSOR` have standing (their params'), which
+   * the crouch pose turns about its pivot. */
+  readonly restTranslations: { readonly main: PhysVector; readonly wallSensor: PhysVector };
   /** The capsules' friction from the body plan, given back while the character grips
    * (`internal.hasGrip`). */
   readonly grip: { readonly main: DynamicCharacterGrip; readonly crouch: DynamicCharacterGrip };

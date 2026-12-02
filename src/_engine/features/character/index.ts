@@ -41,6 +41,7 @@ export type {
   CharacterController,
   CharacterControllerConfig,
   CharacterControlMode,
+  CharacterCrouchPose,
   CharacterDimensions,
   CharacterIntent,
   CharacterMovementConfig,

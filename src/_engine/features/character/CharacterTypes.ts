@@ -63,6 +63,9 @@ export type CharacterMovementConfig = {
   airControl: number;
   /** Crouching height, from the bottom of the body to its top (m). */
   crouchHeight: number;
+  /** How long (ms) crouching down or standing up takes: the body plan's crouch pose (eg. the
+   * standing capsule leaning forward) moves over it. 0: at once. */
+  crouchTransitionTime: number;
 };
 
 /** The sizes of a character's probes in one stance (standing or crouching), in body space. */
@@ -129,12 +132,25 @@ export type CharacterProbes = {
 };
 
 /** The collider roles the dynamic controller looks up. A body plan has exactly one collider for
- * each of them, and can add colliders with roles of its own (eg. `'TAIL'`).
- * - `MAIN`: the solid body while standing (enabled at creation).
- * - `CROUCH`: the solid body while crouching (the controller creates it disabled).
+ * each of them (`CROUCH` only without `getCrouchPose`), and can add colliders with roles of its
+ * own (eg. `'TAIL'`).
+ * - `MAIN`: the solid body (enabled at creation), posed by `getCrouchPose` while crouching.
+ * - `CROUCH`: the solid body while crouching, for a plan without `getCrouchPose` (the controller
+ *   creates it disabled and swaps it with `MAIN`).
  * - `WALL_SENSOR`: a sensor around the body that tells when a wall is near.
  * - `FLOOR_SENSOR`: a sensor under the body that tells when it is grounded. */
 export type CharacterColliderRole = 'MAIN' | 'CROUCH' | 'WALL_SENSOR' | 'FLOOR_SENSOR';
+
+/** A body plan's crouch pose at one blend: a rotation about a pivot, both in body space. The
+ * colliders that crouch (the dynamic controller's `MAIN` and `WALL_SENSOR`) and a visual that
+ * follows them are turned by `rotation` about `pivot`: a part at rest at `t` is at
+ * `pivot + rotation × (t − pivot)`. */
+export type CharacterCrouchPose = {
+  /** The point the body turns about (eg. the capsule's bottom sphere's center). */
+  pivot: { x: number; y: number; z: number };
+  /** The turn, a unit quaternion (the identity standing). */
+  rotation: { x: number; y: number; z: number; w: number };
+};
 
 /** One collider of a body plan. */
 export type CharacterBodyCollider = {
@@ -162,6 +178,10 @@ export type CharacterBodyPlan<Dims extends CharacterDimensions = CharacterDimens
     getDimensions(data: CharacterBodyData): Dims;
     /** The colliders, by role, sized from `getDimensions`' result. */
     getColliders(dims: Dims, data: CharacterBodyData): CharacterBodyCollider[];
+    /** The crouch pose at `blend` (0 standing, 1 crouched), written into `out` and returned (no
+     * allocation: a controller calls it on every step the crouch moves). Without it, crouching
+     * swaps the `MAIN` collider for the `CROUCH` one. */
+    getCrouchPose?(dims: Dims, blend: number, out: CharacterCrouchPose): CharacterCrouchPose;
   };
 
 /**

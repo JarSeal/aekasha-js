@@ -35,7 +35,13 @@ const CONFIG_KEY_HINTS: Record<string, ConfigKeyHint> = {
     step: 0.05,
     min: 0.1,
     unit: 'm',
-    note: "Crouching height, from the crouch capsule's bottom to its top.",
+    note: "Crouching height, from the capsule's bottom to its top (the leaning capsule's).",
+  },
+  crouchTransitionTime: {
+    step: 10,
+    min: 0,
+    unit: 'ms',
+    note: 'How long crouching down or standing up takes (the capsule leaning forward or back). 0: at once.',
   },
   skinThickness: {
     step: 0.01,

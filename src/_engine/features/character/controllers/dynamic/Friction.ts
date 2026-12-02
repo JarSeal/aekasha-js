@@ -1,9 +1,10 @@
 import type { ColliderAPI } from '../../../physics/types/PhysicsColliderTypes';
 import type { DynamicCharacterContext, DynamicCharacterGrip } from './DynamicCharacterData';
 
-// Friction by state: the capsules (MAIN, CROUCH) grip only while the character stands still on
-// walkable ground. A move pushing into a wall, a corner or a slanted face makes the contact push
-// back hard every step, and its friction would hold the character up there and eat its jump.
+// Friction by state: the capsules (MAIN, and a body plan's CROUCH collider) grip only while the
+// character stands still on walkable ground. A move pushing into a wall, a corner or a slanted
+// face makes the contact push back hard every step, and its friction would hold the character up
+// there and eat its jump.
 
 /** Sets a capsule's friction and combine rule: its grip, or none (`MIN` makes 0 win over the
  * other collider's friction, unless that one's rule is `MAX`). */
@@ -26,5 +27,5 @@ export const updateFriction = (c: DynamicCharacterContext, isControlled: boolean
   if (hasGrip === internal.hasGrip) return;
   internal.hasGrip = hasGrip;
   setGrip(c.mainCollider, c.grip.main, hasGrip);
-  setGrip(c.crouchCollider, c.grip.crouch, hasGrip);
+  if (c.crouchCollider) setGrip(c.crouchCollider, c.grip.crouch, hasGrip);
 };

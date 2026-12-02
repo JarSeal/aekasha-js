@@ -529,6 +529,39 @@ back a little, never stuck in it. Pin the gizmos: the posed capsule and its wall
 In the gym: crouch on a moving platform and on the stairs. Look for the mesh and the collider
 agreeing in every frame, and for no jitter while standing still crouched.
 
+Sections: 1. the tilt (config, pose, blend, the posed colliders, the visual); 2. the wall cast and
+floor ray take the posed capsule; 3. the stand-up wait (`isCrouchBlocked`); 4. the gizmos' posed
+capsule, the state window, the checks.
+
+As built, a section at a time:
+
+1. The tilt. `crouchTransitionTime` (250) in `CharacterMovementConfig`, its hint. The pose is a
+   rotation about a pivot (`CharacterCrouchPose`: `pivot`, `rotation`, on `aekasha/character`), not
+   one collider's translation and rotation as D10 said: the controller poses two colliders and the
+   visual a pivot node with it (a part at rest at `t` goes to `pivot + rotation × (t − pivot)`).
+   `CharacterBodyPlan.getCrouchPose(dims, blend, out)` writes into `out` (called per step);
+   `HUMANOID_CAPSULE`'s pivots about the walk capsule's bottom sphere's center
+   (`crouchPivotY`), leaning +X by `crouchTiltAngle` × blend (57.8° at the defaults), and has no
+   `CROUCH` collider (required only from a plan without `getCrouchPose`, which keeps the swap).
+   `state.crouchBlend` moves by `stepMs / crouchTransitionTime` toward the intent's `crouch` while
+   controlled (`Crouch.ts`), posing `MAIN` and `WALL_SENSOR` (`setTranslationWrtParent` /
+   `setRotationWrtParent`, from their params' rest translations) on each step it changes.
+   `isCrouching` is now from the crouch's first step until the blend is back at 0 (so the crouch
+   speed and the no-jump rule last through standing up). The probes still use the upright
+   `crouching` dims (section 2). The app's visual (`characterVisual.ts`): a group entity root
+   (`characterVisual-<key>`) → a pivot → an offset → the capsule mesh and beak; a system per visual
+   (`APP_RENDER_SYNC`, `POSE_PRODUCERS`, removed with its entity) poses the pivot from the
+   character's `getCrouchPose`, following `crouchBlend` at the crouch's own speed per frame (there's
+   no public interpolation alpha to blend by, as D10 had it; it lags the collider by under a step,
+   as the interpolated body does). Removing `CROUCH` moved no character that doesn't crouch.
+   Moved (traced against Phase 4): `courseCrouchTunnel` (crouch walk 15 steps longer while
+   standing up; ends 0.18 m short), `courseCrouchCorner` (leaning in the corner pushes it 0.5 m
+   West, turning pushes it 0.48 m South; it stands up 15 steps later), the gym's `topDownChar`
+   (crouches 280-330: stands up over 15 steps, ends 0.24 m off); coupling only: `courseCrouchCorner`
+   from step 111, before it crouches (a contact velocity flip, under 1 cm; with the tunnel's crouch
+   turned off it parts at the same step) and the gym's `arrowKeysChar` (≤ 9 mm from step 341,
+   18 m from `topDownChar`).
+
 ### Phase 6: The Hub and the docs
 
 - `src/app/examples/character/exampleCharacter.ts`: a trampoline pad, a coyote ledge, crouching, and

@@ -1,6 +1,7 @@
 import type {
   CharacterBodyData,
   CharacterBodyPlan,
+  CharacterCrouchPose,
   CharacterDimensions,
   CharacterProbeDimensions,
 } from './CharacterTypes';
@@ -9,10 +10,16 @@ import type {
 export type HumanoidCapsuleDimensions = CharacterDimensions & {
   /** Half the walk capsule's cylinder part (its total height is 2 × (this + radius)). */
   walkHalfHeight: number;
-  /** Half the crouch capsule's cylinder part. */
+  /** Half the cylinder part of an upright capsule `crouchHeight` tall (the crouching probes'
+   * size). */
   crouchHalfHeight: number;
-  /** Y of the crouch capsule's center: its bottom lines up with the walk capsule's. */
+  /** Y of that upright crouch capsule's center: its bottom lines up with the walk capsule's. */
   crouchOffsetY: number;
+  /** Y of the crouch's pivot: the walk capsule's bottom sphere's center. */
+  crouchPivotY: number;
+  /** How far (radians) the walk capsule leans forward crouched, so its top is at `crouchHeight`:
+   * acos((crouchHeight − 2 × radius) / (height − 2 × radius)), at most π/2. */
+  crouchTiltAngle: number;
   /** The wall sensor capsule's radius: `radius` widened by `skinThickness`. */
   wallSensorRadius: number;
   /** Half the wall sensor capsule's cylinder part. */
@@ -50,11 +57,22 @@ const getCapsuleProbes = (
   };
 };
 
+/** The tilt angle that brings a capsule's top from `height` down to `crouchHeight` when it leans
+ * about its bottom sphere's center (0 when it can't lean: no cylinder part, or `crouchHeight` not
+ * lower). */
+const getCrouchTiltAngle = (d: CharacterBodyData) => {
+  const axisLength = d.height - 2 * d.radius;
+  if (axisLength <= 0) return 0;
+  const cos = (Math.min(d.crouchHeight, d.height) - 2 * d.radius) / axisLength;
+  return Math.acos(Math.max(0, Math.min(1, cos)));
+};
+
 /**
- * An upright capsule body (`bodyKind: 'HUMANOID'`): a walk capsule (`MAIN`), a shorter crouch capsule
- * (`CROUCH`, its bottom where the walk capsule's is), a slightly wider capsule sensor (`WALL_SENSOR`)
- * and a ball sensor at the bottom (`FLOOR_SENSOR`). `height` is the walk capsule's full height,
- * so a capsule mesh of `height` and `radius` matches it.
+ * An upright capsule body (`bodyKind: 'HUMANOID'`): a walk capsule (`MAIN`), a slightly wider
+ * capsule sensor (`WALL_SENSOR`) and a ball sensor at the bottom (`FLOOR_SENSOR`). `height` is the
+ * walk capsule's full height, so a capsule mesh of `height` and `radius` matches it. Crouching
+ * leans the walk capsule and the wall sensor forward (+X, the facing at yaw 0) about the capsule's
+ * bottom sphere's center until its top is at `crouchHeight` (`getCrouchPose`).
  */
 export const HUMANOID_CAPSULE: CharacterBodyPlan<HumanoidCapsuleDimensions> = {
   bodyKind: 'HUMANOID',
@@ -68,6 +86,8 @@ export const HUMANOID_CAPSULE: CharacterBodyPlan<HumanoidCapsuleDimensions> = {
       walkHalfHeight,
       crouchHalfHeight,
       crouchOffsetY,
+      crouchPivotY: -walkHalfHeight,
+      crouchTiltAngle: getCrouchTiltAngle(d),
       wallSensorRadius,
       wallSensorHalfHeight: Math.max(0, walkHalfHeight + d.radius - wallSensorRadius),
       wallSensorOffsetY: WALL_SENSOR_LIFT,
@@ -82,16 +102,6 @@ export const HUMANOID_CAPSULE: CharacterBodyPlan<HumanoidCapsuleDimensions> = {
     {
       role: 'MAIN',
       params: { type: 'CAPSULE', halfHeight: dims.walkHalfHeight, radius: d.radius },
-    },
-    {
-      role: 'CROUCH',
-      params: {
-        type: 'CAPSULE',
-        friction: 0.9,
-        halfHeight: dims.crouchHalfHeight,
-        radius: d.radius,
-        translation: { x: 0, y: dims.crouchOffsetY, z: 0 },
-      },
     },
     {
       role: 'WALL_SENSOR',
@@ -115,4 +125,17 @@ export const HUMANOID_CAPSULE: CharacterBodyPlan<HumanoidCapsuleDimensions> = {
       },
     },
   ],
+
+  getCrouchPose: (dims, blend, out: CharacterCrouchPose) => {
+    out.pivot.x = 0;
+    out.pivot.y = dims.crouchPivotY;
+    out.pivot.z = 0;
+    // About the body's Z axis, negative: +Y leans toward +X (forward)
+    const halfAngle = (-dims.crouchTiltAngle * Math.max(0, Math.min(1, blend))) / 2;
+    out.rotation.x = 0;
+    out.rotation.y = 0;
+    out.rotation.z = Math.sin(halfAngle);
+    out.rotation.w = Math.cos(halfAngle);
+    return out;
+  },
 };
