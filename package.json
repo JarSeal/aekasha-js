@@ -1,11 +1,11 @@
 {
   "name": "aekasha-js",
-  "version": "6.33.0",
+  "version": "6.34.0",
   "description": "High-performance WebGPU application powered by the Ækasha framework.",
   "repository": "https://github.com/JarSeal/aekasha-js.git",
   "author": "JarSeal",
   "engine_metadata": {
-    "version": "6.33.0",
+    "version": "6.34.0",
     "codename": "Sunset",
     "name": "Ækasha",
     "fullName": "Ækasha Framework",
@@ -23,7 +23,7 @@
     "url": ""
   },
   "app_metadata": {
-    "version": "1.41.0",
+    "version": "1.42.0",
     "codename": "Preschooler",
     "name": "Example App",
     "fullName": "Example App for Ækasha",
@@ -122,6 +122,7 @@
     "sass": "1.104.0",
     "sharp": "0.35.5",
     "shiki": "4.5.0",
+    "subset-font": "2.9.0",
     "tsx": "4.23.13",
     "typedoc": "0.28.20",
     "typedoc-plugin-zod": "1.4.3",

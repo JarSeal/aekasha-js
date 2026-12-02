@@ -82,8 +82,9 @@ export const toggleTextShowcaseDayNight = () => {
  * The walk: the ground's collider, the start sign (`station`'s) with the stations' list, the player
  * in front of it, the system that hands the camera to its follow camera when it moves, and the
  * `N` key's map.
- * @returns what the scene's exit calls: the system's removal (the rig, the character and the
- *   bodies go with the scene)
+ * @returns the player's capsule (the Dynamic fonts station's label follows it), and `remove`,
+ *   what the scene's exit calls: the system's removal (the rig, the character and the bodies go
+ *   with the scene)
  */
 export const createTextShowcaseWalkAsync = async (
   sceneId: string,
@@ -159,10 +160,11 @@ export const createTextShowcaseWalkAsync = async (
     const walked = Math.hypot(state.position.x - rest.x, state.position.z - rest.z);
     if (walked > HANDOVER_DISTANCE) follow();
   });
-  return () => {
+  const remove = () => {
     walk = null;
     world.removeSystem(SYSTEM_ID);
   };
+  return { player: player.visual, remove };
 };
 
 /** The player's character and its capsule mesh (the follow camera's target) */

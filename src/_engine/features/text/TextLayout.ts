@@ -29,6 +29,9 @@ export type TextLayoutParams = {
   padX?: number;
   /** A plate's padding top and bottom, in em. Default 0. */
   padY?: number;
+  /** Only the font's atlas glyphs: a dynamic font's runtime glyphs read as missing (drawn as the
+   * fallback), for a drawing that samples the atlas alone (a text decal). Default false. */
+  staticGlyphsOnly?: boolean;
 };
 
 /**
@@ -129,6 +132,8 @@ export class TextLayoutBuffer {
 
   /** The decoded code points (tab as a space; controls and CR dropped). */
   codePoints: Uint32Array;
+  /** How many code points were decoded (`codePoints` and `glyphs`' used length). */
+  codePointCount = 0;
   /** Each code point's glyph index (-1 for a line feed). */
   glyphs: Int32Array;
   /** Each line's first code point. */
@@ -173,6 +178,7 @@ const pushCodePoint = (
   codePoint: number,
   out: TextLayoutBuffer,
   count: number,
+  glyphLimit: number,
   onMissingGlyph: TextMissingGlyphHandler | undefined
 ) => {
   if (codePoint >= 0xd800 && codePoint <= 0xdfff) codePoint = REPLACEMENT_CHARACTER;
@@ -184,7 +190,7 @@ const pushCodePoint = (
   if (codePoint === TAB) codePoint = SPACE;
   if (codePoint === CARRIAGE_RETURN || isSkippedControl(codePoint)) return count;
   let glyph = font.glyphIndices.get(codePoint);
-  if (glyph === undefined) {
+  if (glyph === undefined || glyph >= glyphLimit) {
     glyph = font.fallbackIndex;
     onMissingGlyph?.(font, codePoint);
   }
@@ -193,11 +199,16 @@ const pushCodePoint = (
   return count + 1;
 };
 
+/** The glyphs a layout may use: `staticGlyphsOnly` stops at the atlas's */
+const getGlyphLimit = (font: FontData, params: TextLayoutParams) =>
+  params.staticGlyphsOnly ? font.staticGlyphCount : Infinity;
+
 /** Decodes `text` into the buffer's code points and glyphs; returns their count */
 const decode = (
   font: FontData,
   text: string,
   out: TextLayoutBuffer,
+  glyphLimit: number,
   onMissingGlyph: TextMissingGlyphHandler | undefined
 ) => {
   // A string's UTF-16 length bounds its code point count
@@ -212,7 +223,7 @@ const decode = (
         i++;
       }
     }
-    count = pushCodePoint(font, codePoint, out, count, onMissingGlyph);
+    count = pushCodePoint(font, codePoint, out, count, glyphLimit, onMissingGlyph);
   }
   return count;
 };
@@ -224,19 +235,29 @@ const decodeCodePoints = (
   codePoints: ArrayLike<number>,
   length: number,
   out: TextLayoutBuffer,
+  glyphLimit: number,
   onMissingGlyph: TextMissingGlyphHandler | undefined
 ) => {
   out.reserveCodePoints(length);
   let count = 0;
   for (let i = 0; i < length; i++) {
-    count = pushCodePoint(font, codePoints[i], out, count, onMissingGlyph);
+    count = pushCodePoint(font, codePoints[i], out, count, glyphLimit, onMissingGlyph);
   }
   return count;
 };
 
-/** The kerning between two glyphs in em */
-const getKerning = (font: FontData, first: number, second: number) =>
-  font.kerning.get(getFontKerningKey(font.codePoints[first], font.codePoints[second])) ?? 0;
+/** The kerning between two glyphs in em: the atlas's pairs, then a dynamic font's classes (a
+ * pair with a runtime glyph; 0 for two atlas glyphs the map lacks) */
+const getKerning = (font: FontData, first: number, second: number) => {
+  const amount = font.kerning.get(
+    getFontKerningKey(font.codePoints[first], font.codePoints[second])
+  );
+  if (amount !== undefined) return amount;
+  const classes = font.kerningClasses;
+  return classes
+    ? classes.amounts[classes.left[first] * classes.stride + classes.right[second]]
+    : 0;
+};
 
 /** Adds a line, its trailing spaces trimmed, and returns the line count */
 const pushLine = (out: TextLayoutBuffer, lineCount: number, start: number, end: number) => {
@@ -359,7 +380,13 @@ export const layoutText = (
   params: TextLayoutParams,
   out: TextLayoutBuffer,
   onMissingGlyph?: TextMissingGlyphHandler
-) => layoutDecoded(font, decode(font, text, out, onMissingGlyph), params, out);
+) =>
+  layoutDecoded(
+    font,
+    decode(font, text, out, getGlyphLimit(font, params), onMissingGlyph),
+    params,
+    out
+  );
 
 /**
  * `layoutText` from code points instead of a string (a screen text pool's spawn: a number
@@ -377,7 +404,12 @@ export const layoutTextCodePoints = (
   out: TextLayoutBuffer,
   onMissingGlyph?: TextMissingGlyphHandler
 ) =>
-  layoutDecoded(font, decodeCodePoints(font, codePoints, length, out, onMissingGlyph), params, out);
+  layoutDecoded(
+    font,
+    decodeCodePoints(font, codePoints, length, out, getGlyphLimit(font, params), onMissingGlyph),
+    params,
+    out
+  );
 
 /** The layout of the `count` code points decoded into `out` */
 const layoutDecoded = (
@@ -389,6 +421,7 @@ const layoutDecoded = (
   const { size, letterSpacing, lineHeight } = params;
   // A negative or NaN width wraps nothing; 0 puts each word's glyphs on lines of their own
   const maxWidth = params.maxWidth / size >= 0 ? params.maxWidth / size : Infinity;
+  out.codePointCount = count;
   const lineCount = breakLines(font, out, count, maxWidth, letterSpacing);
 
   let boxWidth = 0;

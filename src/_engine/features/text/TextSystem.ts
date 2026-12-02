@@ -14,6 +14,10 @@
 // follower, a screen-sized text) in its table's one batch, drawn whole. A text crossing into another
 // cell moves batch; one moving inside its cell only writes its row and its sphere.
 //
+// A dynamic font's glyphs that came (p395 D2) are added first, at most `DYNAMIC_GLYPHS_PER_FRAME`
+// tiles a frame, and the texts that waited for them are queued for a layout, so they draw them in
+// the same frame.
+//
 // Texts belong to no world, but a system is per world: every world's calls it (the queue drains
 // on the first; a follower's row is written only when it changed), and an empty batch waits whole
 // main loop frames. No allocation once the buffers have grown.
@@ -24,7 +28,8 @@ import { getRootScene } from '../../kernel/scene/Scene';
 import { getHUDRootCMP, hasHudRoot } from '../../ui/core/HUD';
 import { getMotionFactor } from '../../ui/core/Motion';
 import { lerror, lwarn } from '../../utils/Logger';
-import type { FontData } from './Fonts';
+import { landDynamicGlyphs, type FontData } from './Fonts';
+import { releaseGlyphHold } from './GlyphHolds';
 import { getTextCellKey, TEXT_DYNAMIC_CELL, TextBatch, type TextBatchSlot } from './TextBatch';
 import { TextBatchTable } from './TextBatchTable';
 import { packTextEffects } from './TextEffectLayout';
@@ -40,7 +45,7 @@ import {
   TEXT_DIRTY_ROW,
   type TextObject,
 } from './TextObject';
-import { layoutTextObject } from './TextObjectLayout';
+import { layoutTextObject, takeTextsWaitingFor } from './TextObjectLayout';
 import {
   clearTextUpdateQueue,
   getTextEffectClock,
@@ -48,6 +53,7 @@ import {
   getTextPoolUpdater,
   getTextUpdateQueue,
   isTextSceneLoading,
+  queueTextUpdate,
 } from './TextRegistry';
 import { TEXT_TABLE_BASE_FLOATS, TEXT_TABLE_MAX_ROWS } from './TextTable';
 import { getTextObjectVariant, TEXT_EFFECT_BITS } from './TextVariants';
@@ -80,6 +86,30 @@ const scratchWorld = new THREE.Matrix4();
 const scratchEffects = new Float32Array(64);
 /** `updateTexts`' calls: a follower written from the queue isn't written again in its pass */
 let pass = 0;
+
+// p395 D2
+/** A dynamic font's tiles placed and written a frame at most: 522 at once were 3.8-5.6 ms of
+ * main-thread work on the PC */
+const DYNAMIC_GLYPHS_PER_FRAME = 64;
+/** The frame the dynamic glyphs were last added in: once a frame, whatever the worlds */
+let landedFrame = -1;
+
+/** Adds the dynamic fonts' glyphs that came, and queues the texts that waited for them */
+const landGlyphs = (frame: number) => {
+  if (frame === landedFrame) return;
+  landedFrame = frame;
+  const grown = landDynamicGlyphs(DYNAMIC_GLYPHS_PER_FRAME);
+  for (let i = 0; i < grown.length; i++) {
+    const font = grown[i];
+    const waiting = takeTextsWaitingFor(font);
+    if (!waiting) continue;
+    for (const text of waiting) {
+      if (text.isDisposed || text.font !== font) continue;
+      text.dirtyFlags |= TEXT_DIRTY_LAYOUT;
+      queueTextUpdate(text);
+    }
+  }
+};
 
 /** A text whose bound isn't fixed: it follows a target, or its world size grows with its
  * distance (`SCREEN`). Drawn by its table's uncelled batch. */
@@ -298,6 +328,8 @@ const updateQueuedText = (text: TextObject) => {
   if (text.isDisposed) {
     if (slot) releaseSlot(slot);
     text.batchSlot = null;
+    releaseGlyphHold(text.glyphHold);
+    text.glyphHold = null;
     return;
   }
   let flags = text.dirtyFlags;
@@ -350,6 +382,7 @@ export const updateTexts = (frame = getMainLoopFrame()) => {
   // The effects' clock (p393): the app's (`setTextEffectClock`), else the main loop's time
   const clock = getTextEffectClock();
   textTimeUniform.value = clock ? clock() : getElapsedTime();
+  landGlyphs(frame);
   const queue = getTextUpdateQueue();
   for (let i = 0; i < queue.length; i++) updateQueuedText(queue[i]);
   clearTextUpdateQueue();

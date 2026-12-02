@@ -1,0 +1,24 @@
+// The text showcase's Dynamic fonts station's HUD panel (textShowcaseDynamic.ts), on the kit's
+// design tokens (ui/styles/tokens.css): it follows the theme, the density and the UI scale. The
+// field, the switch and the buttons are the kit's; these rules only lay them out.
+
+.textShowcaseDynamicHud {
+  position: fixed;
+  left: var(--aek-space-5);
+  bottom: var(--aek-space-5);
+  display: flex;
+  flex-direction: column;
+  gap: var(--aek-space-3);
+  width: 20em;
+  padding: var(--aek-space-4);
+  border: 1px solid var(--aek-border);
+  border-radius: var(--aek-radius-lg);
+  background: var(--aek-surface);
+  box-shadow: var(--aek-shadow-sm);
+}
+
+.textShowcaseDynamicHud__samples {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--aek-space-2);
+}

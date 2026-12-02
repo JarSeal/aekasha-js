@@ -4,6 +4,62 @@ One entry per branch merged to `main`, newest first, written in that branch's PR
 
 Earlier releases are only recorded in the git history.
 
+## 2026-12-02 — p395_dynamic-glyph-atlas (p395 Phases 1-5)
+
+Text the build can't know now draws: a player's name, a chat line, a language added later (p395). A font with `dynamic` ships, beside its atlas, a subset of its source font for the scripts it lists (Latin, Greek, Cyrillic, kana, the jōyō and jinmeiyō kanji). A character its atlas lacks is drawn as the fallback glyph for a frame or two while the assets worker makes it from the subset, then as itself: a typed kanji draws 2 frames after it's written, on a desktop and on a phone. A runtime glyph is the font's true signed distance field in all four channels, the bytes the static atlas would hold in its alpha, so every text effect works on it; the worker makes one in 0.2-0.4 ms on a desktop and 0.4-1.1 ms on a phone, with 4.2 kB of code and no WebAssembly. The glyphs go onto 2048² pages, uploaded a few rows at a time so a landing drops no frame, up to `maxPages` (4), after which the glyphs no text draws any more make room. A build whose fonts are all static downloads none of it, and a dynamic font's code (5.6 kB) loads with the font. The text showcase's new station writes your name, typed in Latin, Cyrillic or kanji, on a board and over the player. The text epic (p390) is done with it.
+
+### Engine 6.34.0 (Sunset)
+
+**Added**
+
+- Dynamic fonts in `text()`: a `*.font.json`'s `dynamic: { scripts, maxPages }`. `scripts` from `FONT_DYNAMIC_SCRIPTS`: `LATIN` (ASCII, Latin-1, Latin Extended-A, -B and Additional, General Punctuation, Currency), `GREEK` (and Greek Extended), `CYRILLIC` (and its Supplement), `KANA` (hiragana, katakana and its phonetic extensions, CJK Symbols and Punctuation, the halfwidth and fullwidth forms), `JOYO_KANJI` (2,140: the 2,136 and the four alternative forms the list allows) and `JINMEIYO_KANJI` (864), the characters the font has and its atlas doesn't; `maxPages` 1-16, 4 by default (`FONT_DYNAMIC_DEFAULTS`). On `aekasha/schemas`: `FONT_DYNAMIC_SCRIPTS`, `FONT_DYNAMIC_DEFAULTS` and `FontDynamicScript`, the type also on `aekasha/text`. The generated font entry's `dynamic` (`maxPages`, `__subsetUrl`, `__kerningUrl`).
+  - The runtime: a dynamic font's load `import()`s its runtime side (`DynamicFonts.js`, 5.6 kB gzip). A text, a label or a screen text pool meeting a character its font's atlas lacks asks the font for it (once) and draws the fallback; the assets worker's new `GLYPHS` job (its own lazy chunk, 4.2 kB gzip) reads the subset with a minimal TrueType reader (`cmap` formats 4 and 12, `loca`, simple and composite glyphs, `hmtx`) and makes the glyphs' tiles, at most 64 code points a request and one request in flight a font, the font's kerning file loaded with the first. Where the worker can't run it (`AppConfig.assets.fallbackToMainThread`), the main thread makes the same tiles, its code another lazy chunk.
+  - A runtime glyph is the static atlas's tile exactly (the size, plane rect, advance and every byte of the true SDF, for every ASCII and Latin-1 glyph of `plexSans`), the true SDF written into all four channels: the text graph's median of RGB reads the field its alpha holds, so the effects and the graph don't change. Its corners round when it's drawn far larger than its atlas size, where an MTSDF glyph's stay sharp.
+  - The pages: a dynamic font's atlas becomes a 2D array texture of 2048² RGBA pages (16 MiB each), the static atlas copied into page 0's corner, made by the font's first text (not at its first runtime glyph, which would rebuild its material mid-play) and grown a page at a time on the GPU. Tiles are packed on shelves of 8 px height classes and uploaded a shelf run at a time through the backend's sub-rect write (three r187 would upload the whole page, which drops one or two frames on a phone); a test fails when a three upgrade renames the internals it uses. A frame lands at most 64 tiles, and the texts waiting for them draw them that frame. A glyph's page rides in its `u`, so a static font's shader is the same as before, byte for byte, and a dynamic font's needs no attribute or variant of its own.
+  - Eviction: a runtime glyph counts the texts and pool slots that draw it. Past `maxPages`, a tile that doesn't fit evicts the runtime glyphs idle longest (no text or slot draws them), never an atlas glyph and never one in use; with none idle the character draws the fallback, warned.
+  - Kerning: the subset's pairs with a runtime glyph, as the encoder's classes, read by the layout after the atlas's pairs.
+  - `FontData.staticGlyphCount` (the atlas's glyphs). `glyphCount` counts the runtime glyphs too (an evicted glyph's index stays, its code point 0, until the next glyph reuses it), and the glyph arrays are replaced as the font grows: read them through the font each time.
+  - The Text debug tab: a dynamic font's row (`MTSDF · dynamic`, atlas + runtime glyphs, pages of `maxPages`), and in its atlas window a page picker, the live figures (runtime, in use, idle, queued, in flight, waiting to land, failed, evicted, the kerning file), the queued and evicted characters, "Evict idle glyphs" and "Read back".
+  - Measured in the text showcase's station, typing a kanji every 6 frames: each drawn 2 frames after it was written; the text system's frame 0.10 ms in a landing frame on a desktop (Windows Chrome, AMD RDNA 3) and 0.53 ms on a phone (Chrome on Android, Adreno 6xx), WebGPU and WebGL2 alike, and no dropped frame from the uploads. A page's growth costs a phone a long frame (22-25 ms on WebGPU; on WebGL2 one of three was 118 ms), once or twice a session per font.
+
+**Changed**
+
+- A dynamic font's missing characters warn once a batch (eight named, the rest counted), not once a character; a static font's warn as before.
+- Text decals draw a runtime glyph as their font's fallback (their material samples the static atlas).
+- The first download gains a dynamic font's hook alone (the text group 3.0 → 3.2 kB gzip).
+- The outline's flattening and the true SDF are the engine's (`features/text/`, import-free): the font encoder uses them too, the same bytes 2.3-3.8× faster.
+
+**Fixed**
+
+- The Text tab's atlas window showed every font's atlas upside down.
+
+### App 1.42.0 (Preschooler)
+
+**Added**
+
+- `textShowcase`'s Dynamic fonts station (`textShowcaseDynamic.ts` and `.scss`, `import()`ed after the walk so every earlier entity keeps its id), east of the HTML / CSS station on a ground and collider of its own: a board with the name in `plexSansJpDynamic` (the load's `Zoë 山田さくら`) and the font's atlas + runtime glyph counts under it, a guest book (Latin, Greek, Cyrillic, kana and kanji names, and two the font can't make whole: Vietnamese `Đặng Thị Hà` and Hangul `김민준`) and a label over the player with the name. A HUD panel, shown while the camera is within 15 m of the station: a UI kit text field writing the name as it's typed (its keys stop at the panel, so typing moves no player and opens no drawer), a switch between `plexSansJpDynamic` and `plexSansDynamic` (which gives the other font's glyphs back), and a button per sample name. A close view `dynamic` (the scene's tab and `?textShowcaseStation=dynamic`), and the tab's Dynamic fonts pane.
+- Two dynamic fonts in `textShowcase`'s folder, each with an ASCII atlas: `plexSansDynamic` (the toolkit's IBM Plex Sans Medium; Latin, Greek and Cyrillic: a 52.5 kB subset, 28.3 gzip, and a 72.8 kB kerning file, 21.8 gzip) and `plexSansJpDynamic` (IBM Plex Sans JP Medium 3.0.0, OFL, committed with its `LICENSE.txt`, `OFL.txt` and `CREDITS.md`; every script: an 833.8 kB subset, 565 gzip, and a 67.6 kB kerning file, 17.7 gzip). The load's names have kana and kanji, so every visit downloads the Japanese subset.
+
+**Changed**
+
+- `textShowcase`'s walk returns `{ player, remove }`, and the scene's description names the new station.
+
+### Project
+
+**Added**
+
+- The font encoder's dynamic source (`devTools/assetPipeline/fonts/dynamicSource.ts`, `sfnt.ts`, `gposKerning.ts`): a dynamic font's characters as a lean TrueType subset (HarfBuzz' subsetter through `subset-font` 2.9.0, a new dev dependency, without hinting or GSUB's closure), cut to the tables the worker reads and renamed `AekashaDynamicSubset` (the OFL counts a subset as a Modified Version, which may not carry a Reserved Font Name such as IBM Plex's "Plex"), its licence and copyright records kept; and the kerning pairs with one of its glyphs, read from GPOS as fontkit's layout applies them and written as classes (Plex Sans' Latin, Greek and Cyrillic: 73,160 pairs, 73 kB as classes against 583 kB pair by pair). A font with CFF outlines is refused for `dynamic`, the error naming a TrueType build. Their outputs are in `assets.lock.json`; the gather writes their URLs into the font's entry, a build copies them (`assetOutputsBuildPlugin`), and `.schemas/font.schema.json` has `dynamic`.
+- The scene runner's `dynamic` view of `textShowcase`, with a page shot of the HUD panel.
+- `sbp.config.ts`: a 0 budget for each dynamic font module in the first download, so a static import of one fails `yarn sbp` by name.
+- Dynamic fonts in the docs: the Hub's Text page (a Dynamic fonts section: the JSON, what a dynamic font ships, when a character comes, pages and eviction, what it doesn't do; and its Licences, Debugging, Performance and Key APIs), the Text example page's Dynamic fonts station, the handbook's `text-fonts.md` (Dynamic fonts: the fields, the scripts, what the source needs, what it costs on a desktop and a phone) and `docs/techniques/README.md`'s "Which text for my game" (typed names and chat).
+
+**Changed**
+
+- The encoder's true SDF is the engine's (`devTools/assetPipeline/fonts/trueSdf.ts` removed; the tests check the two byte for byte, the golden atlas unchanged).
+- `sbp.config.ts`: the first download's budget 428 → 429 KiB and the `app` group's 30 → 31 KiB, for the dynamic font hook and `textShowcase`'s two dynamic fonts' entries.
+- `devTools/verify/baselines/` recorded for the branch (the bundle, API and docs baselines: the dynamic font chunks, `textShowcase`'s station chunk, the text feature's new internal exports).
+- The docs: `features/text/CLAUDE.md` (dynamic pages, dynamic fonts at runtime, their layout, graph and debugging), `kernel/init/CLAUDE.md` (the `GLYPHS` job), `features/decals/CLAUDE.md`, `devTools/assetPipeline/CLAUDE.md`, `devTools/gather/CLAUDE.md` and the readme (the Text feature, the examples; the Roadmap's "Text typed by players" item landed). p395 is marked done (`_DONE_p395_dynamic-glyph-atlas.md`), and with it the text epic (`_DONE_p390_text-rendering-and-text-decals.md`).
+
 ## 2026-12-01 — p399-text-showcase (p399 Phases 1-5)
 
 The text showcase is finished (p399), and the Hub has a tour of it. `textShowcase` is now a walk: a player starts at a sign listing the stations and the keys, W walks the avenue of stations from p392-p398, and the camera follows the player until the scene's tab flies it to a station. N switches between day and night, where the glowing text decals glow. A new station at the east end shows station 5's labels and a nameplate again as the UI kit's HTML world anchors, with the CSS effects (an outline, a glow, a blur, a pulse and a fade) beside the MSDF texts' own, and the guide's table on a board. The Hub's new example page walks the scene station by station, linking each to the Text or Decals page section that shows its code, and shows the HTML station's code in full. The Text and Decals pages name the machine behind each measured figure and add a desktop GPU's (AMD RDNA 3), and the handbook gains "Which text for my game", a table from need to API, cost and docs.

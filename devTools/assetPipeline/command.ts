@@ -98,10 +98,15 @@ const formatResult = (
       ...new Set(result.textures.map((texture) => texture.codec)),
     ];
     if (result.font) {
-      const { atlas, glyphs, kerningPairs } = result.font;
+      const { atlas, glyphs, kerningPairs, dynamic } = result.font;
       details.push(
         `${atlas.width}×${atlas.height} atlas, ${glyphs} glyphs, ${kerningPairs} kerning pairs`
       );
+      if (dynamic) {
+        details.push(
+          `dynamic: ${dynamic.characters} characters, ${formatBytes(dynamic.subsetBytes)} subset, ${dynamic.kerningPairs} kerning pairs`
+        );
+      }
     } else {
       details.push(codecs.join(' + '));
     }

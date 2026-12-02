@@ -88,9 +88,10 @@ const gather = (
   return { isGathered, json, logs, ...tree };
 };
 
-/** A run with an optimized output for each font JSON (from `src/`) */
+/** A run with an optimized output for each font JSON (from `src/`); `extras` the extra outputs'
+ * extensions past the atlas (a dynamic font's `.ttf` and `.json`, p395) */
 const runWith =
-  (fontJsons: string[], status: PipelineRunResult['status'] = 'optimized') =>
+  (fontJsons: string[], status: PipelineRunResult['status'] = 'optimized', extras: string[] = []) =>
   (srcDir: string): PipelineRun => ({
     results: new Map(
       fontJsons.map((rel) => {
@@ -101,7 +102,13 @@ const runWith =
           status,
           asset: { type: 'font', id: path.basename(rel, '.font.json'), jsonFile, source },
           output: { file: '', url: `/aek-assets/${rel}.layout.json`, bytes: 100 },
-          extraOutputs: [{ url: `/aek-assets/${rel}.atlas.ktx2`, bytes: 1000 }],
+          extraOutputs: [
+            { url: `/aek-assets/${rel}.atlas.ktx2`, bytes: 1000 },
+            ...extras.map((extension) => ({
+              url: `/aek-assets/${rel}.dyn${extension}`,
+              bytes: 10,
+            })),
+          ],
           font: { atlas: { width: 64, height: 64, channels: 4 } },
           sourceBytes: 90,
           settings: { budget: { isOwn: false, profileTextures: {} } },
@@ -165,6 +172,36 @@ describe('fonts in the generated data', () => {
       },
     ]);
     expect(production.json?.fonts).toBeUndefined();
+  });
+
+  it('writes a dynamic font’s pages and its subset’s and kerning file’s URLs (p395)', () => {
+    const dynamic = { dynamic: { scripts: ['LATIN'], maxPages: 2 } };
+    const files = { ...font('sans', dynamic), ...scene('a', { fonts: ['sans'] }) };
+    const json = 'app/fonts/sans/sans.font.json';
+    const built = gather(files, {
+      isProduction: true,
+      pipeline: runWith([json], 'optimized', ['.ttf', '.json']),
+    });
+    expect(built.json?.scenes.a.fonts?.[0]).toEqual({
+      id: 'sans',
+      type: 'MTSDF',
+      __url: `/aek-assets/${json}.layout.json`,
+      __atlasUrl: `/aek-assets/${json}.atlas.ktx2`,
+      __bytes: { in: 90, out: 1120 },
+      __vramBytes: { in: 64 * 64 * 4, out: 64 * 64 * 4 },
+      dynamic: {
+        maxPages: 2,
+        __subsetUrl: `/aek-assets/${json}.dyn.ttf`,
+        __kerningUrl: `/aek-assets/${json}.dyn.json`,
+      },
+    });
+    // Without kerning pairs, no kerning file; without a run, the pages alone
+    const noKerning = gather(files, { pipeline: runWith([json], 'optimized', ['.ttf']) });
+    expect(noKerning.json?.scenes.a.fonts?.[0].dynamic).toEqual({
+      maxPages: 2,
+      __subsetUrl: `/aek-assets/${json}.dyn.ttf`,
+    });
+    expect(gather(files).json?.scenes.a.fonts?.[0].dynamic).toEqual({ maxPages: 2 });
   });
 
   it('fails a production build whose shipped scene lists a font without an output', () => {

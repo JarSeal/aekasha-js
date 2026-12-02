@@ -1,9 +1,10 @@
 // p392 D7: the Text tab (`textControls`): the texts at a glance (their count, batches and glyphs,
 // whether the renderer's chunk is in), a search over the texts, a row per text opening its edit
 // window (`_dbg__TextEditWindow.ts`), the batches (font, variant, depth test and order, texts,
-// glyphs of their capacity), the loaded fonts (a row opens the atlas window,
-// `_dbg__TextAtlasWindow.ts`) and the box overlay (`_dbg__TextBoxes.ts`). Everything is read through
-// getters, so the tab is kept across scene changes. The module `registerTextDebug` loads
+// glyphs of their capacity), the loaded fonts (a dynamic one's runtime glyphs and pages, p395; a
+// row opens the atlas window, `_dbg__TextAtlasWindow.ts`) and the box overlay
+// (`_dbg__TextBoxes.ts`). Everything is read through getters, so the tab is kept across scene
+// changes. The module `registerTextDebug` loads
 // (TextInstall.ts, the `text()` feature's debug hook): its `_createTextDebugGUI` registers the
 // windows' kinds, the edits' undo, the save source and the profiler's entity window opener.
 import {
@@ -31,6 +32,7 @@ import {
   TEXT_ATLAS_WINDOW_KIND,
   toggleTextAtlasWindow,
 } from './_dbg__TextAtlasWindow';
+import { getDynamicFontDebugInfo } from './_dbg__DynamicFontInfo';
 import { isTextBoxOverlayEnabled, setTextBoxOverlayEnabled } from './_dbg__TextBoxes';
 import {
   createTextEditContent,
@@ -142,15 +144,29 @@ export const getBatchListData = (): DebuggerListItem[] =>
     };
   });
 
-/** A row per loaded font: its type, glyphs and atlas */
+/** A row per loaded font: its type, glyphs and atlas; a dynamic font's runtime glyphs and
+ * pages too */
 export const getFontListData = (): DebuggerListItem[] =>
-  [...getLoadedFonts().values()].map((font) => ({
-    itemId: font.id,
-    title: font.id,
-    badge: font.type,
-    suffix: `${font.glyphCount} glyphs`,
-    description: `${font.atlasWidth} × ${font.atlasHeight} atlas, ${font.size} px, range ${font.pxRange}`,
-  }));
+  [...getLoadedFonts().values()].map((font) => {
+    const dynamic = getDynamicFontDebugInfo(font);
+    const atlas = `${font.atlasWidth} × ${font.atlasHeight} atlas, ${font.size} px, range ${font.pxRange}`;
+    if (!dynamic) {
+      return {
+        itemId: font.id,
+        title: font.id,
+        badge: font.type,
+        suffix: `${font.glyphCount} glyphs`,
+        description: atlas,
+      };
+    }
+    return {
+      itemId: font.id,
+      title: font.id,
+      badge: `${font.type} · dynamic`,
+      suffix: `${font.staticGlyphCount} + ${dynamic.runtimeGlyphs} glyphs`,
+      description: `${atlas}; ${dynamic.pageCount} of ${dynamic.maxPages} pages`,
+    };
+  });
 
 /** A row's visibility toggle: the edit window's Visible field's path (an edit, undo, kept) */
 const toggleTextVisible = (textId: string, isOn: boolean) => {

@@ -77,17 +77,23 @@ const REQUIRED_CAPABILITY: Record<AssetKind, keyof AssetsWorkerCapabilities | nu
   TEXTURE: 'createImageBitmap',
   SIMPLIFY: null,
   MERGE: null,
+  GLYPHS: null,
 };
 
 /** Each asset kind's per-kind workerTarget override. */
 const KIND_TARGET_KEY: Record<
   AssetKind,
-  'gltfWorkerTarget' | 'textureWorkerTarget' | 'simplifyWorkerTarget' | 'mergeWorkerTarget'
+  | 'gltfWorkerTarget'
+  | 'textureWorkerTarget'
+  | 'simplifyWorkerTarget'
+  | 'mergeWorkerTarget'
+  | 'glyphWorkerTarget'
 > = {
   GLTF: 'gltfWorkerTarget',
   TEXTURE: 'textureWorkerTarget',
   SIMPLIFY: 'simplifyWorkerTarget',
   MERGE: 'mergeWorkerTarget',
+  GLYPHS: 'glyphWorkerTarget',
 };
 
 let assetsState: AssetsState = { ...DEFAULT_ASSETS_STATE };
@@ -132,6 +138,9 @@ export const initAssets = () => {
     // Unlike the loads, not the shared workerTarget: simplifying is pure CPU work
     simplifyWorkerTarget: assetsConfig.simplifyWorkerTarget ?? 'WORKER_THREAD',
     mergeWorkerTarget: assetsConfig.mergeWorkerTarget ?? 'WORKER_THREAD',
+    // p395: a dynamic font's glyphs, pure CPU work; no config key (the fallback covers a worker
+    // that can't)
+    glyphWorkerTarget: 'WORKER_THREAD',
     maxConcurrentLoads: Math.max(
       1,
       Math.floor(assetsConfig.maxConcurrentLoads ?? DEFAULT_ASSETS_STATE.maxConcurrentLoads)
@@ -276,12 +285,16 @@ const releaseSlot = () => {
   else usedSlots -= 1;
 };
 
+// p395: exported for the dynamic glyphs
 /**
  * Sends one request to the worker and waits for its response, once a slot is free
  * (maxConcurrentLoads). The request timeout starts when the request is sent, not while it waits
- * in the queue. Rejects with an {@link AssetsWorkerRequestError}.
+ * in the queue. Rejects with an `AssetsWorkerRequestError`. Call it inside {@link runAssetTask}.
+ * Exported for a feature's lazily loaded job (the text feature's dynamic glyphs), so the first
+ * download holds no request function of a job only some apps run.
+ * @internal
  */
-const requestAssetsWorker = async <R extends AssetsDownProtocol>(
+export const requestAssetsWorker = async <R extends AssetsDownProtocol>(
   message: DistributiveOmit<AssetsUpProtocol, 'requestId'>,
   transfer: Transferable[] = []
 ): Promise<R> => {

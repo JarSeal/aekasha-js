@@ -1,12 +1,20 @@
 import type { FontType } from '../../../src/_engine/schemas';
 import {
+  FONT_KERNING_FORMAT,
   FONT_LAYOUT_FORMAT,
+  type FontKerningFile,
   type FontLayout,
   type FontLayoutGlyph,
 } from '../../../src/_engine/features/text/FontLayoutFormat';
 
-// The format's version and types are the engine's (the runtime parses what this writes)
-export { FONT_LAYOUT_FORMAT, type FontLayout, type FontLayoutGlyph };
+// The formats' versions and types are the engine's (the runtime parses what this writes)
+export {
+  FONT_KERNING_FORMAT,
+  FONT_LAYOUT_FORMAT,
+  type FontKerningFile,
+  type FontLayout,
+  type FontLayoutGlyph,
+};
 
 /**
  * A font's layout JSON (p391 D3): what the text layout needs and nothing else, minified. Em values
@@ -69,11 +77,86 @@ export const buildFontLayout = (input: {
   };
   if (input.kerning && input.kerning.pairs.size) {
     layout.kerningUnitsPerEm = input.kerning.unitsPerEm;
-    layout.kerning = {};
-    for (const first of [...input.kerning.pairs.keys()].sort((a, b) => a - b)) {
-      const pairs = [...(input.kerning.pairs.get(first) ?? [])].sort((a, b) => a[0] - b[0]);
-      layout.kerning[first] = pairs.flat();
-    }
+    layout.kerning = groupKerning(input.kerning.pairs);
   }
   return layout;
+};
+
+/** Kerning pairs by first code point in the formats' grouped form, both levels ascending */
+const groupKerning = (pairs: Map<number, [number, number][]>) => {
+  const grouped: Record<string, number[]> = {};
+  for (const first of [...pairs.keys()].sort((a, b) => a - b)) {
+    grouped[first] = [...(pairs.get(first) ?? [])].sort((a, b) => a[0] - b[0]).flat();
+  }
+  return grouped;
+};
+
+/**
+ * Numbers the distinct keys in order of first appearance, from 1: each member's class
+ * @param members ascending
+ */
+const classify = (members: readonly number[], getKey: (member: number) => string) => {
+  const classes = new Map<string, number>();
+  const classOf = new Map<number, number>();
+  for (const member of members) {
+    const key = getKey(member);
+    let id = classes.get(key);
+    if (id === undefined) classes.set(key, (id = classes.size + 1));
+    classOf.set(member, id);
+  }
+  return { classOf, count: classes.size };
+};
+
+/**
+ * A dynamic font's kerning file (p395 D1) as classes (`FontKerningFile`): the characters whose
+ * row (as the first of a pair) is the same share a left class, those whose column is the same a
+ * right class. Lossless: every listed pair's amount comes back, and every unlisted one between
+ * characters of the table is 0.
+ * @param pairs By first code point, amounts in `unitsPerEm`
+ */
+export const buildFontKerningFile = (
+  unitsPerEm: number,
+  pairs: Map<number, [number, number][]>
+): FontKerningFile => {
+  const amounts = new Map<number, Map<number, number>>();
+  const seconds = new Set<number>();
+  for (const [first, list] of pairs) {
+    const row = new Map<number, number>();
+    for (const [second, amount] of list) {
+      if (!amount) continue;
+      row.set(second, amount);
+      seconds.add(second);
+    }
+    if (row.size) amounts.set(first, row);
+  }
+  const firstList = [...amounts.keys()].sort((a, b) => a - b);
+  const secondList = [...seconds].sort((a, b) => a - b);
+  const left = classify(firstList, (first) => {
+    const row = amounts.get(first) as Map<number, number>;
+    return secondList.map((second) => row.get(second) ?? 0).join(',');
+  });
+  const right = classify(secondList, (second) =>
+    firstList.map((first) => amounts.get(first)?.get(second) ?? 0).join(',')
+  );
+  // Each class's row from its first member's (every member's is the same)
+  const classes: number[][] = Array.from({ length: left.count }, () => []);
+  const seen = new Set<number>();
+  for (const first of firstList) {
+    const leftClass = left.classOf.get(first) as number;
+    if (seen.has(leftClass)) continue;
+    seen.add(leftClass);
+    const entries = new Map<number, number>();
+    for (const [second, amount] of amounts.get(first) as Map<number, number>) {
+      entries.set(right.classOf.get(second) as number, amount);
+    }
+    classes[leftClass - 1] = [...entries].sort((a, b) => a[0] - b[0]).flat();
+  }
+  const toList = (classOf: Map<number, number>) => [...classOf].sort((a, b) => a[0] - b[0]).flat();
+  return {
+    format: FONT_KERNING_FORMAT,
+    unitsPerEm,
+    left: toList(left.classOf),
+    right: toList(right.classOf),
+    classes,
+  };
 };

@@ -1,6 +1,12 @@
 export { getFont, getFontGlyphIndex, getFontKerningKey, loadFontAsync } from './Fonts';
 export type { FontData, FontMetrics } from './Fonts';
-export type { FontAsset, FontCharsetPreset, FontType, SceneFontDef } from './FontSchema';
+export type {
+  FontAsset,
+  FontCharsetPreset,
+  FontDynamicScript,
+  FontType,
+  SceneFontDef,
+} from './FontSchema';
 export type { TextEntityDef } from './TextSchema';
 export {
   bindTextToEntity,

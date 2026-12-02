@@ -1,6 +1,6 @@
 Status: implemented (Phases 1-5)
 Category: Text, Debugger
-Epic: p390_text-rendering-and-text-decals.md
+Epic: _DONE_p390_text-rendering-and-text-decals.md
 Blocks: _DONE_p399_text-showcase-scene-and-hub.md
 Related: `src/_engine/ui/CLAUDE.md`'s Game UI (the world anchors: `ui/game/anchors/WorldAnchorLayer.ts`, `AnchorProjection.ts`; `toolkit/ecs/effects/WorldAnchorSync.ts`), `src/_engine/features/lines/CLAUDE.md` (leader lines, the per-frame refill pattern debug text copies), `src/_engine/debug/CLAUDE.md` (the debug overlays that get labels)
 

@@ -11,16 +11,18 @@ import type { ImportedGeometryInfo, ImportedPointCloudInfo } from './import/Impo
 import type { TransferableImage, TransferableTexture } from './import/TextureTransfer';
 import type { TextureMapKeys } from './Material';
 import type { MergeGeometryOptions } from './GeometryMergeCore';
+import type { GlyphTileOptions } from '../../features/text/GlyphTileFormat';
 
 /** Where an asset kind is loaded. */
 export type AssetsWorkerTarget = 'MAIN_THREAD' | 'WORKER_THREAD';
 
 /**
  * The asset kinds that can be loaded (or, for SIMPLIFY, LOD chains generated, for MERGE,
- * geometries merged) in the assets worker. Each has its own workerTarget.
+ * geometries merged, for GLYPHS a dynamic font's glyph tiles made) in the assets worker. Each
+ * has its own workerTarget.
  * @internal
  */
-export type AssetKind = 'GLTF' | 'TEXTURE' | 'SIMPLIFY' | 'MERGE';
+export type AssetKind = 'GLTF' | 'TEXTURE' | 'SIMPLIFY' | 'MERGE' | 'GLYPHS';
 
 /**
  * Resolved assets config (AppConfig.assets with the defaults filled in).
@@ -35,6 +37,8 @@ export type AssetsState = {
   textureWorkerTarget?: AssetsWorkerTarget;
   simplifyWorkerTarget?: AssetsWorkerTarget;
   mergeWorkerTarget?: AssetsWorkerTarget;
+  /** Always 'WORKER_THREAD' (no config key: `fallbackToMainThread` covers a worker that can't). */
+  glyphWorkerTarget?: AssetsWorkerTarget;
   /** Max number of requests in flight in the worker at once, the rest wait in a queue. */
   maxConcurrentLoads: number;
   /** A worker request (and the worker handshake) not answered in this time falls back (or fails). */
@@ -150,6 +154,8 @@ export enum AssetsProtocolType {
   SIMPLIFY_GEOMETRY = 5,
   /** Geometries merged into one (kernel/assets/GeometryMergeCore.ts). */
   MERGE_GEOMETRY = 6,
+  /** A dynamic font's glyph tiles made from its subset (features/text/GlyphTiles.ts). */
+  GENERATE_GLYPHS = 7,
 }
 
 // UP (main thread → worker). Every request has a requestId; the worker answers each one with
@@ -249,6 +255,20 @@ export type AssetsMergeGeometryRequest = {
 };
 
 /**
+ * A dynamic font's glyph tiles: the worker fetches the subset once (by its URL), keeps it parsed,
+ * and makes the code points' tiles.
+ * @internal
+ */
+export type AssetsGenerateGlyphsRequest = {
+  type: AssetsProtocolType.GENERATE_GLYPHS;
+  requestId: number;
+  /** The font's subset (a TrueType file), absolute URL */
+  url: string;
+  codePoints: number[];
+  options: GlyphTileOptions;
+};
+
+/**
  * Every message the main thread sends the worker (`AssetsAPI.ts`' requests).
  * @internal
  */
@@ -258,7 +278,8 @@ export type AssetsUpProtocol =
   | AssetsLoadHDRTextureRequest
   | AssetsLoadGLTFRequest
   | AssetsSimplifyGeometryRequest
-  | AssetsMergeGeometryRequest;
+  | AssetsMergeGeometryRequest
+  | AssetsGenerateGlyphsRequest;
 
 // DOWN (worker → main thread)
 
@@ -365,6 +386,19 @@ export type AssetsMergeGeometryResponse = {
 };
 
 /**
+ * GlyphTiles.ts' generateGlyphTiles() result, run in the worker: its two arrays transferred.
+ * @internal
+ */
+export type AssetsGenerateGlyphsResponse = {
+  type: AssetsProtocolType.GENERATE_GLYPHS;
+  requestId: number;
+  /** `GLYPH_TILE_STRIDE` floats per glyph */
+  glyphs: Float32Array;
+  pixels: Uint8Array;
+  missing: number[];
+};
+
+/**
  * Every message the worker sends the main thread but its handshake
  * ({@link AssetsWorkerReadyMessage}): one response per request, by `requestId`.
  * @internal
@@ -376,4 +410,5 @@ export type AssetsDownProtocol =
   | AssetsLoadHDRTextureResponse
   | AssetsLoadGLTFResponse
   | AssetsSimplifyGeometryResponse
-  | AssetsMergeGeometryResponse;
+  | AssetsMergeGeometryResponse
+  | AssetsGenerateGlyphsResponse;

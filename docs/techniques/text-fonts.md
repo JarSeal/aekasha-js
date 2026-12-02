@@ -19,18 +19,18 @@ The Hub's [Text page](../../hub/pages/features/text/guide.md) has the API (drawi
 
 - **The atlas** holds a tile per glyph: in `MTSDF`, the multi-channel distance (the median of RGB, which keeps corners sharp) and the true distance in alpha (smooth, for soft effects). It's stored losslessly (`R8G8B8A8_UNORM` with zstd): a GPU block format's error would move the outline. It has no mips: the text shader reads the field with its screen-space derivatives instead.
 - **The layout** has each glyph's advance and quad in em (the em is 1), its tile in the atlas, the font's line metrics and its kerning between the atlas's characters.
-- **The source font never ships.** A build copies the atlas and the layout; the font file stays in `src/`.
-- **Only the characters you ask for** are in the atlas, from presets (`ASCII`, `LATIN_1`, …), your own strings, string files, and (opt-in) every text your scenes write with the font. A character not in the atlas draws the fallback glyph (`?`).
+- **The source font never ships** (a static font's). A build copies the atlas and the layout; the font file stays in `src/`. A [dynamic font](#dynamic-fonts) ships a subset of it too.
+- **Only the characters you ask for** are in the atlas, from presets (`ASCII`, `LATIN_1`, …), your own strings, string files, and (opt-in) every text your scenes write with the font. A character not in the atlas draws the fallback glyph (`?`), unless the font is [dynamic](#dynamic-fonts): then its glyph is made at runtime from a subset of the font, for the scripts you name.
 
 ## Best for
 
 Distance field fonts are for **text in the 3D world and in the canvas**: names over heads, signs, damage numbers, scores, labels on objects, debug readouts, text that scales, rotates, tilts away from the camera or glows.
 
-|           | Good fit                                                                                             | Poor fit                                                                                                             |
-| --------- | ---------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------- |
-| Text      | Known in advance: UI strings, names you ship, numbers; a language or two in Latin, Greek or Cyrillic | Typed by players (chat, names) in any script; CJK's thousands of characters (a static atlas holds hundreds)          |
-| Scripts   | Latin, Greek, Cyrillic: one glyph per character, kerned pairs                                        | Arabic, Hebrew, Devanagari, Thai and other scripts that need shaping; ligatures; colour fonts and emoji              |
-| Placement | World space, billboards, the canvas at any scale                                                     | Long paragraphs of body text in menus: the UI kit's HTML text (`aekasha/ui`) has the browser's shaping and selection |
+|           | Good fit                                                                                                                                                                                            | Poor fit                                                                                                                                   |
+| --------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------ |
+| Text      | Known in advance: UI strings, names you ship, numbers; a language or two in Latin, Greek or Cyrillic; typed by players in Latin, Greek, Cyrillic or Japanese, with a [dynamic font](#dynamic-fonts) | Typed by players in a script no dynamic list covers (Chinese, Korean); CJK's thousands of characters in a static atlas (it holds hundreds) |
+| Scripts   | Latin, Greek, Cyrillic: one glyph per character, kerned pairs                                                                                                                                       | Arabic, Hebrew, Devanagari, Thai and other scripts that need shaping; ligatures; colour fonts and emoji                                    |
+| Placement | World space, billboards, the canvas at any scale                                                                                                                                                    | Long paragraphs of body text in menus: the UI kit's HTML text (`aekasha/ui`) has the browser's shaping and selection                       |
 
 ### Which atlas type
 
@@ -179,7 +179,7 @@ Read it as: **about 100 glyphs fit 512² at the default size, 200 fit 1024 × 51
 - **A font collection** (`.ttc`) is refused: extract the face.
 - **Overlapping contours** (a static font cut from a variable one without `--remove-overlaps`) encode, with a warning naming the glyphs: the true distance in alpha is too small inside them near the overlap, which an effect reading inside the outline shows as a seam. Remove the overlaps and encode again.
 
-**Out:** the atlas (`<json path>.atlas.<hash>.ktx2`, `R8G8B8A8_UNORM`, or `R8_UNORM` for `SDF`, linear, zstd 19, no mips) and the layout (`<json path>.layout.<hash>.json`) in `src/public/aek-assets/`, recorded in `assets.lock.json`.
+**Out:** the atlas (`<json path>.atlas.<hash>.ktx2`, `R8G8B8A8_UNORM`, or `R8_UNORM` for `SDF`, linear, zstd 19, no mips) and the layout (`<json path>.layout.<hash>.json`) in `src/public/aek-assets/`, recorded in `assets.lock.json`. A dynamic font adds its subset (`<json path>.subset.<hash>.ttf`) and its kerning file (`<json path>.kerning.<hash>.json`, none without kerning pairs).
 
 ## Charsets
 
@@ -215,9 +215,71 @@ With `"collectFromScenes": true`, the gather adds every character a scene's text
 
 - A scene that writes a new character makes the font **stale**. The gather warns, naming the font, up to 20 characters, the scenes writing them and the command: `yarn assets --only <id>`. Until then, `yarn dev` draws the fallback glyph for it.
 - **`yarn build` fails** on a stale font that a shipped scene writes (a debug scene's only warns).
-- It finds only what's in the data: text your code builds (a score, a player's name) isn't collected. Name those characters in `chars` or a strings file.
+- It finds only what's in the data: text your code builds (a score) isn't collected. Name those characters in `chars` or a strings file. Text nobody can know at build time (a player's name, a chat line) needs a [dynamic font](#dynamic-fonts).
 
 > **Note:** a material's text decals are read from its material JSON as written: its save entries (`__saveData`) aren't applied to the collection yet.
+
+## Dynamic fonts
+
+A player's name, a chat line or a language added after the build holds characters no atlas was encoded with. A dynamic font makes them at runtime: its atlas ships as any font's, and beside it a subset of its font file, from which the assets worker makes a character the atlas lacks; the text draws the fallback glyph meanwhile, a frame or two. The Hub's Text page has [how it behaves at runtime](../../hub/pages/features/text/guide.md#dynamic-fonts) (the fallback's frames, pages and eviction, what it doesn't do); this section is choosing its scripts, its source and what it costs.
+
+```json
+{
+  "fileName": "./IBMPlexSansJP-Medium.woff",
+  "charset": { "presets": ["ASCII"] },
+  "dynamic": { "scripts": ["LATIN", "GREEK", "CYRILLIC", "KANA", "JOYO_KANJI", "JINMEIYO_KANJI"] }
+}
+```
+
+| Field              | What it is                                                                                                 | Default                |
+| ------------------ | ---------------------------------------------------------------------------------------------------------- | ---------------------- |
+| `dynamic.scripts`  | The scripts whose characters the runtime can make (below); the atlas's own characters aren't in the subset | Required, at least one |
+| `dynamic.maxPages` | The most 2048² pages its runtime glyphs fill (1–16) before glyphs no text draws are evicted                | 4                      |
+
+| Script           | Characters                                                                                                         |
+| ---------------- | ------------------------------------------------------------------------------------------------------------------ |
+| `LATIN`          | ASCII, Latin-1, Latin Extended-A, -B and Additional, General Punctuation, the currency symbols                     |
+| `GREEK`          | Greek and Coptic, Greek Extended                                                                                   |
+| `CYRILLIC`       | Cyrillic and its supplement                                                                                        |
+| `KANA`           | Hiragana, Katakana, Katakana Phonetic Extensions, CJK Symbols and Punctuation, Halfwidth and Fullwidth Forms (512) |
+| `JOYO_KANJI`     | The 2,136 jōyō kanji (2,140 code points: four have an allowed second form), from Unicode's Unihan `kJoyoKanji`     |
+| `JINMEIYO_KANJI` | The 864 jinmeiyō kanji, used in given names (`kJinmeiyoKanji`), none of them jōyō                                  |
+
+The kanji are Japan's official lists, not a Unicode block: a Japanese font has 10,000 kanji or more (IBM Plex Sans JP 12,710), about 3 MB of subset. Only the characters the font has go in; the rest keep the fallback. Chinese and Korean have no list: a Hangul name draws the fallback in both of the showcase's fonts.
+
+**Pick the scripts your players write, and keep what you know in the atlas.** An atlas glyph is there from the first frame, keeps an MTSDF's sharp corners and costs no worker time; the dynamic glyphs are for the rest. The showcase's two fonts (`src/app/scenes/textShowcase/`, both an `ASCII` atlas):
+
+| Font                | Source                         | Scripts                | Runtime characters | Subset                                                                           | Kerning file                                    | Encode |
+| ------------------- | ------------------------------ | ---------------------- | -----------------: | -------------------------------------------------------------------------------- | ----------------------------------------------- | -----: |
+| `plexSansDynamic`   | IBM Plex Sans Medium (WOFF)    | Latin, Greek, Cyrillic |                730 | 52.5 kB, 28.3 gzipped                                                            | 72.8 kB, 21.8 gzipped                           |  1.1 s |
+| `plexSansJpDynamic` | IBM Plex Sans JP Medium (WOFF) | All six                |              3,866 | 834 kB, 565 gzipped (Latin, Greek, Cyrillic 23; kana 28; jōyō 350; jinmeiyō 156) | 67.6 kB, 17.7 gzipped (30,816 pairs as classes) |  1.6 s |
+
+Both files download with the font's first runtime glyph, not with the scene: a font that only ever draws its atlas's characters downloads neither. The kanji kern nothing; Latin, Greek and Cyrillic are most of the pairs.
+
+### What the source needs
+
+- **TrueType outlines** (`glyf`): the worker reads no CFF. An OTF with `CFF ` or `CFF2` outlines is refused with `dynamic`, naming the family's TrueType-flavoured build (a TTF, or a WOFF made from one). The rest of [Formats](#formats) applies: no WOFF2, no variable font.
+- **At least one character of its scripts the atlas lacks**, else the encode fails (there's nothing to make).
+- **A licence that allows shipping the font file**, not only images of its glyphs: the subset ships ([Licences](#licences)).
+- The subset (HarfBuzz' subsetter, `subset-font`) keeps the outlines, the metrics and the name table's notices, and drops the hinting and the layout tables; it's renamed `AekashaDynamicSubset`. A composite glyph positioned by point matching isn't read and keeps the fallback.
+
+### What a dynamic font costs
+
+Measured with the text showcase's Dynamic fonts station on Windows Chrome 157 with an AMD RDNA 3 GPU (144 Hz) and an Honor MRK-NX1 phone (Adreno 6xx, Chrome 158, 60 Hz), WebGPU and WebGL2 alike, unless a figure says which.
+
+| What                                           | Desktop                     | Phone                                                  |
+| ---------------------------------------------- | --------------------------- | ------------------------------------------------------ |
+| A kanji typed: frames until it's drawn         | 2                           | 2 (at most 3)                                          |
+| The texts' time in its landing frame           | 0.10 ms (at most 0.16)      | 0.53 ms (at most 1.27)                                 |
+| A pasted name of 31 new kanji: frames, landing | 4 frames, 0.5–0.7 ms        | 5–6 frames, 1.6–1.8 ms                                 |
+| A landing that evicts (up to 48 glyphs)        | 0.68 ms (at most 1.14)      | 1.66 ms (at most 2.91)                                 |
+| A page added (the font's pages full)           | 0.2 ms of work              | A dropped frame: 22–25 ms (WebGPU), up to 118 (WebGL2) |
+| The font's first text (its pages and shader)   | Once a 14 ms frame (WebGL2) | 2–3 frames of 33–50 ms                                 |
+
+- **The worker's time** (Node, IBM Plex Sans JP at 48 px): reading the subset 0.24 ms, once; a glyph 0.22 ms (Cyrillic, kana) to 0.45 (jōyō) and 0.52 (jinmeiyō). Plex Sans's Latin 0.25 ms, 0.18 at 32 px.
+- **GPU memory:** pages of 2048², 16 MiB each (an `SDF` font's 4 MiB), the first made by the font's first text, holding the atlas in its corner. A kanji's tile at 48 px is about 10.5 KiB, so about 1,400 fit a page: Latin, Greek and Cyrillic fill the first page and at most one more, the jōyō kanji two, Plex Sans JP's whole subset three of its four.
+- **The code:** about 5.5 kB gzipped loaded with a dynamic font, 4.1 kB in the assets worker with its first glyph; an app whose fonts are all static downloads neither (the Hub's [Text page](../../hub/pages/features/text/guide.md#what-a-dynamic-font-ships) has the build's own figures).
+- **Make a dynamic font's first text early** (a loading screen, or a hidden text): on the phone it cost the frames above, which a player typing would see.
 
 ## Import into Ækasha
 
@@ -283,6 +345,7 @@ The atlas is an ordinary texture (`font:<id>`), so the Assets and GPU memory deb
 | `atlas.maxSize` | The largest side in pixels, a power of two (64–8192): the atlas grows to it, and the encode fails past it, naming how many glyphs fit | 2048                       |
 | `atlas.padding` | Empty pixels around each tile, so a bilinear tap never reads a neighbour                                                              | 2                          |
 | `atlas.pot`     | Both sides powers of two                                                                                                              | `true`                     |
+| `dynamic`       | Makes the characters the atlas lacks at runtime, for its `scripts` ([Dynamic fonts](#dynamic-fonts))                                  | None: a static font        |
 
 ### Choosing `size`
 
@@ -305,17 +368,19 @@ A wider range spends the atlas's 8 bits over more distance (`pxRange / 256` atla
 
 - **The atlas carries the glyphs' shapes**, so the font's licence decides whether you may ship it in an app or a game. Read it before you ship: a desktop licence bought from a foundry often doesn't allow embedding in an app, and foundries sell app or game licences for that.
 - **Open fonts** (the SIL Open Font License, OFL, of most of Google Fonts and IBM Plex; Apache 2.0) allow bundling with software, sold or not. Keep the licence with the font: `yarn importFont` writes `LICENSE.txt` from the font's own name table, and the toolkit's fonts carry the OFL's full text as `OFL.txt` too. Credit the fonts in your app's credits.
-- **A Reserved Font Name** (the OFL's: "Plex" for IBM Plex) restricts the name of a modified font, not what you write with it.
+- **A Reserved Font Name** (the OFL's: "Plex" for IBM Plex) restricts the name of a modified font, not what you write with it. A dynamic font's subset is a modified font in the OFL's terms, so the encoder always renames it (`AekashaDynamicSubset`) and keeps its copyright, trademark, designer and licence notices.
 - **A font with no licence in its name table** gets no note and a warning from `yarn importFont`: find out where it came from and what it allows before you ship it.
-- **The source file never ships** (only the atlas and the layout are in a build), but it's in your repository: a font whose licence forbids sharing the file doesn't belong in a public repo.
+- **A static font's file never ships** (only the atlas and the layout are in a build), but it's in your repository: a font whose licence forbids sharing the file doesn't belong in a public repo.
+- **A dynamic font ships a subset of its file**, which any player can save from the network: its licence must allow distributing the font with an app (the OFL and Apache 2.0 do; a foundry's app or web licence may, a desktop licence usually doesn't).
 
 ## Variations
 
 - **Several weights:** one font asset per face (`plexSans` and `digitsDisplay` are Medium and Bold of one family). Each is an atlas of its own; give the second only the characters it draws.
 - **A wider range for effects:** an effect reaching out from the edge (an outline, a glow, a shadow's softness) is bounded by the field's range: `0.45 × pxRange ÷ size` em (0.075 em at 8 px over 48). `plexSansDisplay` is encoded with `pxRange` 16 (0.15 em) for titles with glows: the same 512² atlas as at 8, but its download is about two-thirds larger and every glyph quad about 1.5× the area, so only the font that wears the effects gets it. A text past its font's reach is clamped, and a debug build's warning names the `pxRange` that reaches.
 - **A small atlas for numbers:** `DIGITS` alone (`digitsDisplay`, 18 glyphs, 256², 40 KiB) for damage numbers, timers and scores.
-- **Text players type:** a static atlas can't know it. Give the font the scripts your players use (Latin with Extended-A, Greek and Cyrillic fit 1024² at 48), and accept the fallback glyph for the rest, or show it with the UI kit's HTML text, which has the browser's fonts. A dynamic atlas that generates a missing glyph at runtime from the shipped font (subset to its scripts) in a worker is planned (p395, a feasibility study first); until then, everything is static.
-- **CJK:** thousands of characters, beyond one atlas page (more pages are the dynamic atlas's). For a few known strings, `charsFromFiles` with your strings file keeps the atlas to the characters they use.
+- **Text players type:** a [dynamic font](#dynamic-fonts) with the scripts your players use, its atlas the characters you know they'll write. A static font can hold them instead (Latin with Extended-A, Greek and Cyrillic fit 1024² at 48), at its VRAM from the first frame; a script no dynamic list covers draws the fallback glyph, or shows with the UI kit's HTML text, which has the browser's fonts.
+- **CJK:** thousands of characters, beyond one atlas page. Japanese typed by players: a dynamic font with `KANA` and the kanji lists. For a few known strings, `charsFromFiles` with your strings file keeps a static atlas to the characters they use.
+- **Two fonts for one name:** a text has one font, and no other is tried for a character it lacks. A name mixing Latin and kanji needs a font with both: IBM Plex Sans JP has Latin, Greek and Cyrillic too (some of them: not every Vietnamese letter).
 
 ## Pitfalls and checklist
 
@@ -328,6 +393,9 @@ A wider range spends the atlas's 8 bits over more distance (`pxRange / 256` atla
 - [ ] The atlas within 1024² for one font, and well under the 2,000-glyph budget.
 - [ ] `kerning: false` on a monospaced face (its layout drops to a fraction).
 - [ ] A full `yarn assets` before committing; the outputs and `assets.lock.json` committed.
+- [ ] A dynamic font: TrueType outlines; a licence that allows shipping the font; only the scripts your players write (the kanji lists are most of a subset); the characters you know in the atlas; its first text made before the player types.
+- **A text decal in a dynamic font** draws a runtime glyph as the fallback (warned): a decal samples the atlas, not the pages. Put a decal's characters in the atlas.
+- **A dynamic font's character that stays the fallback:** its subset doesn't have it (warned once a character, debug builds), or its pages are full of glyphs texts draw (warned once): raise `maxPages`, or keep fewer characters on screen.
 - **A font missing in a production build:** no shipped scene lists it in its `fonts`, so neither its data nor its outputs are in the build: list it in a scene, or `loadFontAsync` fails.
 - **"Its layout names the atlas …, and its data another":** the generated data is older than the outputs: `yarn gatherAppData`.
 - **"Has no asset pipeline output":** the font was never encoded, or its encode failed (the dev server's log has why): `yarn assets --only <id>`.
@@ -340,7 +408,7 @@ A font's encode warns (it doesn't fail) past 2048² atlas pixels or 2,000 glyphs
 
 No template file: `yarn importFont` writes the JSON.
 
-- **The showcase:** `textShowcase` (`/?isDebug=true&startScene=textShowcase`), a station along an avenue for each option of the text and decals features, walked by a player, with the same labels as HTML world anchors at its east end; its measurement station (`&textMeasure=<case>`) is what this page's tables measured. The Hub's [text showcase example](../../hub/pages/examples/text/intro.md) walks it.
+- **The showcase:** `textShowcase` (`/?isDebug=true&startScene=textShowcase`), a station along an avenue for each option of the text and decals features, walked by a player, with the same labels as HTML world anchors at its east end; its measurement station (`&textMeasure=<case>`) is what this page's tables measured. Its Dynamic fonts station (`&textShowcaseStation=dynamic`) writes a name typed into a HUD field in the scene's two dynamic fonts, `plexSansJpDynamic` and `plexSansDynamic` ([Dynamic fonts](#dynamic-fonts)), which no other scene uses. The Hub's [text showcase example](../../hub/pages/examples/text/intro.md) walks it.
 
 - **The toolkit's fonts** (`src/toolkit/fonts/<id>/`; the sources and licences: `CREDITS.md`), all IBM Plex (OFL 1.1), `MTSDF` at 48, `pxRange` 8 but `plexSansDisplay`'s 16:
 

@@ -2,7 +2,11 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { afterAll, describe, expect, it } from 'vitest';
-import { getFontCharsetPresetCodePoints } from '../../../src/_engine/features/text/FontCharsets';
+import {
+  getFontCharsetPresetCodePoints,
+  getFontDynamicScriptCodePoints,
+} from '../../../src/_engine/features/text/FontCharsets';
+import { FONT_DYNAMIC_SCRIPTS } from '../../../src/_engine/schemas';
 import { getRequestedCharsetHash, resolveRequestedCharset } from './charset';
 import { resolveFont } from './fontSource';
 
@@ -36,6 +40,43 @@ describe('the presets', () => {
     for (const unassigned of [0x38b, 0x38d, 0x3a2]) expect(greek).not.toContain(unassigned);
     expect(greek).toContain(0x3a9); // Ω
     expect(getFontCharsetPresetCodePoints('CYRILLIC')).toContain(0x490); // Ґ
+  });
+});
+
+describe('the dynamic scripts (p395)', () => {
+  it('are whole blocks, ascending, without control characters', () => {
+    const latin = getFontDynamicScriptCodePoints('LATIN');
+    // å, ä, ö, Ŝ, ơ, ẞ, €, the en dash
+    for (const cp of [0xe5, 0xe4, 0xf6, 0x15c, 0x1a1, 0x1e9e, 0x20ac, 0x2013]) {
+      expect(latin).toContain(cp);
+    }
+    for (const control of [0x0a, 0x7f, 0x85, 0x9f]) expect(latin).not.toContain(control);
+    expect(getFontDynamicScriptCodePoints('GREEK')).toContain(0x1f00);
+    expect(getFontDynamicScriptCodePoints('CYRILLIC')).toEqual(
+      Array.from({ length: 0x130 }, (_, i) => 0x400 + i)
+    );
+    for (const script of FONT_DYNAMIC_SCRIPTS) {
+      const codePoints = getFontDynamicScriptCodePoints(script);
+      expect(codePoints.every((cp, i) => !i || cp > codePoints[i - 1])).toBe(true);
+    }
+  });
+
+  it('give Japanese its kana blocks and its two kanji lists (p395 Phase 4)', () => {
+    const kana = getFontDynamicScriptCodePoints('KANA');
+    // the ideographic space, 。, あ, ア, ㇰ, Ａ, ｱ
+    for (const cp of [0x3000, 0x3002, 0x3042, 0x30a2, 0x31f0, 0xff21, 0xff71]) {
+      expect(kana).toContain(cp);
+    }
+    expect(kana).toHaveLength(64 + 96 + 96 + 16 + 240);
+    const joyo = getFontDynamicScriptCodePoints('JOYO_KANJI');
+    const jinmeiyo = getFontDynamicScriptCodePoints('JINMEIYO_KANJI');
+    // The 2,136 of 2010 and the 4 forms allowed beside 4 of them; the jinmeiyō list's 864
+    expect(joyo).toHaveLength(2140);
+    expect(jinmeiyo).toHaveLength(864);
+    // 一, 𠮟 (past the BMP) and 叱 beside it; 翔, 凛 and 蓮, names' kanji
+    for (const cp of [0x4e00, 0x20b9f, 0x53f1]) expect(joyo).toContain(cp);
+    for (const cp of [0x7fd4, 0x51db, 0x84ee]) expect(jinmeiyo).toContain(cp);
+    expect(joyo.filter((cp) => jinmeiyo.includes(cp))).toEqual([]);
   });
 });
 

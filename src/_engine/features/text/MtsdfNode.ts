@@ -24,6 +24,11 @@ export type MtsdfAtlas = {
   pxRange: number;
   /** How the distance is stored. */
   type: FontType;
+  /** A node of `texture` to sample from (its samples follow its `value`: a texture changed
+   * there, as a dynamic font's grown pages, reaches every sample); none: a node per sample. */
+  node?: THREE.TextureNode;
+  /** An array texture's layer to sample (a dynamic font's page). */
+  layer?: Node<'float'>;
 };
 
 /**
@@ -47,7 +52,10 @@ export const sampleMtsdfFields = (
   uv: Node<'vec2'>,
   level?: number
 ): { distance: Node<'float'>; trueDistance: Node<'float'> } => {
-  const sampled = texture(atlas.texture, uv as unknown as Parameters<typeof texture>[1]);
+  let sampled = atlas.node
+    ? atlas.node.sample(uv)
+    : texture(atlas.texture, uv as unknown as Parameters<typeof texture>[1]);
+  if (atlas.layer) sampled = sampled.depth(atlas.layer);
   const sample = level === undefined ? sampled : sampled.level(float(level));
   if (atlas.type === 'SDF') {
     const r = sample.r as unknown as Node<'float'>;

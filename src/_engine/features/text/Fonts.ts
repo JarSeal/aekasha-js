@@ -39,7 +39,8 @@ export type FontMetrics = {
  * A loaded font: its layout in typed arrays by glyph index (the glyphs in code point order) and
  * its distance field atlas. A glyph's index is {@link getFontGlyphIndex}'s, a pair's kerning
  * `kerning.get(getFontKerningKey(first, second)) ?? 0`. Read it, never write it: every reader
- * shares it.
+ * shares it. A dynamic font gains glyphs at the start of the texts' frame (its arrays then
+ * replaced by longer ones): read the arrays through the font, don't keep them across frames.
  */
 export type FontData = {
   /** The font's id (its `*.font.json`). */
@@ -60,9 +61,17 @@ export type FontData = {
   pxRange: number;
   /** The vertical metrics in em. */
   metrics: FontMetrics;
-  /** How many glyphs the atlas holds (with the ones without ink: space). */
+  /** How many glyphs the font has (with the ones without ink: space): its atlas's, then a
+   * dynamic font's glyphs made at runtime. A dynamic font's runtime glyph that no text uses can
+   * be evicted when its pages are full: its index then stays in the count, its code point 0 and
+   * its rects zeros, until the next glyph made takes it. */
   glyphCount: number;
-  /** Each glyph's code point, ascending. */
+  /** How many of the glyphs are its atlas's: the first ones (a dynamic font's runtime glyphs
+   * come after them, and draw from its pages, not `atlas`). */
+  staticGlyphCount: number;
+  /** Each glyph's code point: the atlas's ascending, then a dynamic font's in the order they
+   * came. The arrays are longer than `glyphCount` once a dynamic font has grown: read the first
+   * `glyphCount`. */
   codePoints: Uint32Array;
   /** Each glyph's advance in em. */
   advances: Float32Array;
@@ -70,15 +79,113 @@ export type FontData = {
    * the baseline (y up; its distance range included); zeros for a glyph without ink. */
   planeRects: Float32Array;
   /** Four per glyph, its tile's `u, v, width, height` in the atlas's UV, `v` from the top; zeros
-   * for a glyph without ink. */
+   * for a glyph without ink. A dynamic font's runtime glyph is in its page's UV, `u` plus twice
+   * its page's number plus 2 (so from 2: an atlas glyph's `u` is below 1). */
   atlasRects: Float32Array;
   /** Glyph index by code point. */
   glyphIndices: ReadonlyMap<number, number>;
   /** The fallback glyph's index: what a code point the font lacks draws. */
   fallbackIndex: number;
-  /** Kerning in em by {@link getFontKerningKey} of a pair; a pair without kerning isn't there. */
+  /** Kerning in em by {@link getFontKerningKey} of a pair of the atlas's glyphs; a pair without
+   * kerning isn't there. A dynamic font's pairs with a runtime glyph are in its kerning classes,
+   * which the layout reads after this map. */
   kerning: ReadonlyMap<number, number>;
+  /**
+   * A dynamic font's kerning classes, once its kerning file has loaded: the pairs with a runtime
+   * glyph.
+   * @internal
+   */
+  kerningClasses?: FontKerningClasses;
 };
+
+/**
+ * A dynamic font's kerning classes in glyph indices: a pair's amount (em) is
+ * `amounts[left[first] × stride + right[second]]`, class 0 (no class) a row and a column of
+ * zeros. `left` and `right` are as long as the font's arrays and grow with them.
+ * @internal
+ */
+export type FontKerningClasses = {
+  left: Uint16Array;
+  right: Uint16Array;
+  stride: number;
+  amounts: Float32Array;
+};
+
+/**
+ * A dynamic font's pages as its materials read them: the array texture (page 0 the atlas in its
+ * top left corner, the runtime glyphs' pages after), its pages' side, and a growth's new texture.
+ * @internal
+ */
+export type FontPages = {
+  readonly texture: THREE.DataArrayTexture;
+  readonly pageSize: number;
+  /** Calls `listener` with the new texture after each growth; returns its remover. */
+  onTexture(listener: (texture: THREE.DataArrayTexture) => void): () => void;
+};
+
+/**
+ * A dynamic font's runtime side, set by the dynamic glyphs' module (a lazy chunk) when the font
+ * loads, and disposed with the font's atlas.
+ * @internal
+ */
+export type DynamicFontHandle = {
+  /** The pages, made on the first call (the font's first text table); null when they can't be
+   * made (no renderer yet): the font draws its atlas alone. */
+  getPages(): FontPages | null;
+  /** Asks for a code point the font lacks (once: later calls only answer); false when it won't
+   * come (its subset lacks it, its subset didn't load, or its pages are full of glyphs in use:
+   * asked again once a glyph is idle). */
+  requestGlyph(codePoint: number): boolean;
+  /** Counts a layout's runtime glyphs as used (`delta` 1) or no longer (−1): a runtime glyph
+   * nothing uses is idle, and the oldest idle ones make room on full pages. */
+  useGlyphs(glyphs: Int32Array, count: number, delta: 1 | -1): void;
+  /** Frees the pages and forgets what's pending. */
+  dispose(): void;
+};
+
+/** Each dynamic font's runtime side */
+const dynamicFonts = new WeakMap<FontData, DynamicFontHandle>();
+/** Adds the glyphs that came to the dynamic fonts, at most `maxTiles` a call; returns the fonts
+ * that grew (set by the dynamic glyphs' module) */
+let dynamicGlyphLander: ((maxTiles: number) => readonly FontData[]) | null = null;
+const NO_FONTS: readonly FontData[] = [];
+
+/**
+ * Sets a dynamic font's runtime side (the dynamic glyphs' module, at the font's load).
+ * @internal
+ */
+export const setDynamicFontHandle = (font: FontData, handle: DynamicFontHandle) =>
+  dynamicFonts.set(font, handle);
+
+/**
+ * A dynamic font's runtime side; undefined for a static font.
+ * @internal
+ */
+export const getDynamicFontHandle = (font: FontData) => dynamicFonts.get(font);
+
+/**
+ * A dynamic font's pages, made on the first call; null for a static font (and a dynamic one whose
+ * pages can't be made: it draws its atlas alone).
+ * @internal
+ */
+export const getFontPages = (font: FontData) => dynamicFonts.get(font)?.getPages() ?? null;
+
+/**
+ * Sets what adds the dynamic fonts' glyphs that came (the dynamic glyphs' module, once loaded).
+ * @internal
+ */
+export const setDynamicGlyphLander = (lander: (maxTiles: number) => readonly FontData[]) => {
+  dynamicGlyphLander = lander;
+};
+
+/**
+ * Adds the glyphs that came to the dynamic fonts since the last call, at most `maxTiles` inked
+ * ones (whole batches: at least one); returns the fonts that grew, whose texts lay out again
+ * (the texts' system, once a frame; an empty list without a dynamic font). The list is reused.
+ * @internal
+ */
+export const landDynamicGlyphs = (maxTiles: number) =>
+  dynamicGlyphLander ? dynamicGlyphLander(maxTiles) : NO_FONTS;
 
 /** The loaded fonts by id; one leaves when its atlas is disposed */
 const fonts = new Map<string, FontData>();
@@ -192,6 +299,7 @@ export const parseFontLayout = (id: string, layout: FontLayout, atlas: THREE.Tex
     pxRange: layout.atlas.pxRange,
     metrics: { ...layout.metrics },
     glyphCount,
+    staticGlyphCount: glyphCount,
     codePoints,
     advances,
     planeRects,
@@ -260,10 +368,20 @@ const loadFontFilesAsync = async (
   def: SceneFontDef & { __url: string; __atlasUrl: string },
   isPersistent: boolean
 ): Promise<FontData> => {
-  const { id } = def;
+  const { id, dynamic } = def;
   const layoutUrl = toAppUrl(def.__url);
+  // A dynamic font's runtime side (p395): its module loads beside the files; a failed load
+  // leaves the font static
+  const dynamicLoad = dynamic?.__subsetUrl
+    ? import('./DynamicFonts').catch((err: unknown) => {
+        lerror(
+          `[Text] The font "${id}"'s dynamic glyphs' code didn't load: it draws its atlas alone (${(err as Error).message}).`
+        );
+        return null;
+      })
+    : null;
   try {
-    const [layout, atlas] = await Promise.all([
+    const [layout, atlas, dynamicModule] = await Promise.all([
       fetchFontLayoutAsync(id, layoutUrl),
       loadTextureAsync({
         id: getFontAtlasId(id),
@@ -273,6 +391,7 @@ const loadFontFilesAsync = async (
         isPersistent,
         debugData: { name: `${def.name ?? id} atlas`, description: `The font "${id}"'s atlas` },
       }),
+      dynamicLoad,
     ]);
     // Generated data older than the outputs names another encode's atlas
     if (!def.__atlasUrl.endsWith(`/${layout.atlas.file}`)) {
@@ -287,8 +406,10 @@ const loadFontFilesAsync = async (
       );
     }
     const font = parseFontLayout(id, layout, atlas);
+    if (dynamicModule && dynamic) dynamicModule.createDynamicFont(font, dynamic);
     fonts.set(id, font);
     atlas.addEventListener('dispose', () => {
+      dynamicFonts.get(font)?.dispose();
       if (fonts.get(id) === font) fonts.delete(id);
     });
     return font;

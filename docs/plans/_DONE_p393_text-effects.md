@@ -1,6 +1,6 @@
 Status: implemented (Phases 1-6)
 Category: Text, Rendering
-Epic: p390_text-rendering-and-text-decals.md
+Epic: _DONE_p390_text-rendering-and-text-decals.md
 Blocks: _DONE_p394_labels-screen-text-and-debug-text.md
 Related: `src/_engine/features/lines/CLAUDE.md` (`LinePulse.ts`: one time uniform for every pulse), _DONE_p397_text-decals.md (reuses the outline and the field reads)
 

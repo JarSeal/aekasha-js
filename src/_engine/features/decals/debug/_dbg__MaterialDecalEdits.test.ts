@@ -52,6 +52,7 @@ const createTestFont = (id: string): FontData => {
       underlineThickness: 0.05,
     },
     glyphCount: 3,
+    staticGlyphCount: 3,
     codePoints: new Uint32Array(codePoints),
     advances: new Float32Array([0.25, 0.5, 0.5]),
     planeRects,

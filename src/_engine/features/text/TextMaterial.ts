@@ -18,7 +18,9 @@ import {
   diffuseColor,
   float,
   int,
+  max,
   positionGeometry,
+  texture,
   varying,
   vec2,
   vec3,
@@ -27,6 +29,7 @@ import {
 } from 'three/tsl';
 import type { Node } from 'three/webgpu';
 import { getViewPixelRatioNode } from '../../kernel/render/ViewPixelRatio';
+import { GLYPH_PAGE_U_STRIDE } from './FontLayoutFormat';
 import {
   getMtsdfScreenPxRange,
   sampleMtsdf,
@@ -65,6 +68,34 @@ export const TEXT_ROW_ATTRIBUTE = 'textRow';
 
 type Vec3Node = Node<'vec3'>;
 type FloatNode = Node<'float'>;
+
+// p395 D2: a dynamic font's material samples its pages
+/**
+ * A text material's atlas: a font's, or a dynamic font's pages (`texture` the array
+ * texture, `width` and `height` a page's side) with `atlasSize`, its atlas's size in page 0's top
+ * left corner.
+ * @internal
+ */
+export type TextAtlas = MtsdfAtlas & { atlasSize?: { width: number; height: number } };
+
+/** A dynamic font's glyph tile in its page's UV, and its page's layer: a runtime glyph's `u` is
+ * `u + 2 × (page + 1)` (FontLayoutFormat.ts' `GLYPH_PAGE_U_STRIDE`), an atlas glyph's below 1 is
+ * scaled into page 0's corner (a plate's −1 too: its UV isn't read) */
+const decodePagedTile = (
+  tile: Node<'vec4'>,
+  pageSize: number,
+  atlasSize: { width: number; height: number }
+) => {
+  const page = tile.x.div(GLYPH_PAGE_U_STRIDE).floor();
+  const scale = vec2(atlasSize.width / pageSize, atlasSize.height / pageSize);
+  const decoded = page
+    .greaterThan(0.5)
+    .select(
+      vec4(tile.x.sub(page.mul(GLYPH_PAGE_U_STRIDE)), tile.y, tile.z, tile.w),
+      vec4(tile.xy.mul(scale), tile.zw.mul(scale))
+    ) as unknown as Node<'vec4'>;
+  return { tile: decoded, layer: max(page.sub(1), 0) as unknown as FloatNode };
+};
 
 /** A matrix column's length: the scale along that axis */
 const columnLength = (column: Vec3Node) => column.length() as unknown as FloatNode;
@@ -119,6 +150,8 @@ export class TextNodeMaterial extends THREE.MeshBasicNodeMaterial {
   readonly variant: number;
 
   private readonly atlas: MtsdfAtlas;
+  /** A dynamic font's pages' texture node, every sample's base: a growth re-points it */
+  private readonly pagesNode: THREE.TextureNode | null = null;
   private readonly uvNode: Node<'vec2'>;
   /** A shadow's: its UV (the fill's less its offset) and the glyph's tile, the samples' clamp */
   private readonly shadow: { uv: Node<'vec2'>; tile: Node<'vec4'> } | null = null;
@@ -136,17 +169,33 @@ export class TextNodeMaterial extends THREE.MeshBasicNodeMaterial {
   /**
    * The material of a batch.
    * @param table the batch's rows
-   * @param atlas the font's atlas
+   * @param atlas the font's atlas, or a dynamic font's pages
    * @param variant the graph's variant bits
    * @param depthTest whether the text is hidden by what's in front of it
    */
-  constructor(table: TextTable, atlas: MtsdfAtlas, variant: number, depthTest: boolean) {
+  constructor(table: TextTable, atlas: TextAtlas, variant: number, depthTest: boolean) {
     super();
     this.variant = variant;
-    this.atlas = atlas;
 
     const plane = attribute(TEXT_PLANE_ATTRIBUTE, 'vec4');
+    // The instance's tile (a plate's `u` tells it apart), and its tile in what's sampled
     const tile = attribute(TEXT_ATLAS_ATTRIBUTE, 'vec4');
+    let atlasTile = tile as unknown as Node<'vec4'>;
+    if (atlas.atlasSize) {
+      const paged = decodePagedTile(atlasTile, atlas.width, atlas.atlasSize);
+      atlasTile = paged.tile;
+      const pagesNode = texture(atlas.texture) as unknown as THREE.TextureNode;
+      this.pagesNode = pagesNode;
+      this.atlas = {
+        ...atlas,
+        node: pagesNode,
+        layer: varying(paged.layer, 'vTextLayer').setInterpolation(
+          THREE.InterpolationSamplingType.FLAT
+        ) as unknown as FloatNode,
+      };
+    } else {
+      this.atlas = atlas;
+    }
     const row = int(attribute(TEXT_ROW_ATTRIBUTE, 'float')) as unknown as Node<'int'>;
     const m0 = table.readTexel(row, 0);
     const m1 = table.readTexel(row, 1);
@@ -158,7 +207,7 @@ export class TextNodeMaterial extends THREE.MeshBasicNodeMaterial {
     const corner = positionGeometry.xy as unknown as Node<'vec2'>;
     // A shadow grows the quad towards its offset: its UV carries on past the tile
     const shadowQuad = hasVariantEffect(variant, 'shadow')
-      ? growTextShadowQuad(this.effects, plane, tile, corner)
+      ? growTextShadowQuad(this.effects, plane, atlasTile, corner)
       : null;
     const local = shadowQuad ? shadowQuad.local : plane.xy.add(corner.mul(plane.zw));
     // A pool spawn's motion moves the quad (the gradient and the plate keep the unmoved place)
@@ -179,13 +228,16 @@ export class TextNodeMaterial extends THREE.MeshBasicNodeMaterial {
     this.uvNode = varying(
       shadowQuad
         ? shadowQuad.uv
-        : vec2(tile.x.add(corner.x.mul(tile.z)), tile.y.add(float(1).sub(corner.y).mul(tile.w))),
+        : vec2(
+            atlasTile.x.add(corner.x.mul(atlasTile.z)),
+            atlasTile.y.add(float(1).sub(corner.y).mul(atlasTile.w))
+          ),
       'vTextUv'
     ) as unknown as Node<'vec2'>;
     if (shadowQuad) {
       this.shadow = {
         uv: varying(shadowQuad.shadowUv, 'vTextShadowUv') as unknown as Node<'vec2'>,
-        tile: varying(tile, 'vTextTile').setInterpolation(
+        tile: varying(atlasTile, 'vTextTile').setInterpolation(
           THREE.InterpolationSamplingType.FLAT
         ) as unknown as Node<'vec4'>,
       };
@@ -261,6 +313,11 @@ export class TextNodeMaterial extends THREE.MeshBasicNodeMaterial {
     // matrix' handedness
     this.side = getVariantOrientation(variant) === 'PLANE' ? THREE.FrontSide : THREE.DoubleSide;
     this.name = 'text';
+  }
+
+  /** Points every sample at a dynamic font's grown pages (no rebuild: the same graph). */
+  setPagesTexture(pages: THREE.DataArrayTexture) {
+    if (this.pagesNode) this.pagesNode.value = pages;
   }
 
   setupDiffuseColor(builder: THREE.NodeBuilder) {

@@ -33654,7 +33654,7 @@
     },
     "textShowcase": {
       "name": "Text showcase",
-      "description": "The text and decals features' verification scene: signposted stations along an avenue on a ground plane, each sign itself a text, walked by a player from a start sign west of the first station (WASD, Shift to run, Space to jump; the camera stays on the scene's view until the player moves, then follows it; N switches the sky between 11:00 and 22:00). Sizing: WORLD texts in metres beside SCREEN texts in CSS pixels at 0, 8, 20 and 40 m (the first shrink with distance, the second keep their size). Orientation: PLANE on a wall, on the ground and turned 40°, BILLBOARD facing the camera, BILLBOARD_Y turning about the world's up. Wrapping and alignment: a paragraph wrapped at 3.2 m, LEFT, CENTER and RIGHT, a hyphen break and a blank line, and a marker at each anchor point. Attached: a cart sliding on the physics step clock with a nameplate attached to its entity (bound, so it goes with it), and a counter in digitsDisplay as a text entity circling it, rewritten every step. Sharpness: a 3 m Æ, 4 and 6 px SCREEN texts, a long line lying on the ground for grazing angles, and a text swinging ±60° on the step clock (a plane text's back draws nothing). Scene JSON: texts written in this file's texts (made by the scene load after its meshes), one a child of a JSON crate (entityOpts.parent), with a JSON colour and a SCREEN size. Effects: an outline, a softness, a pulse (on the physics step clock) and a gradient each alone and all four together. Glow and shadow: glows on a dark wall, shadows and a dark halo on a light one, a SCREEN text with each, seen near and from 25 m. Fades: texts made with fadeIn and removed with dispose({ fade }) on 4 s cycles, and a fade-in cut by a fade-out. Labels: createLabel on a static crate (fading out from 15 to 30 m), a moving platform and a physics box dropped every 4 s, each on a plate with a leader line down to it, and two labels behind a wall, the depth-tested one cut by the wall's top, the other drawn over it. Screen text: screen text pools, a target dummy hit every 0.5 s on the step clock (damage numbers popping and rising from where it was hit, crits, heals, misses) and a chest paying out gold in a WORLD-sized pool. Decals: placed decals in this file's decals (placed by the scene load after its meshes, each in its target's space) on a crate (upright on its front and side, a stain drawn from a list on its top), a barrel (a leak wrapped round it) and a concrete wall (a leak, formwork marks, a crack and a tinted stain), the cracks darkened by their colour (a decal's albedo replaces its surface's), the crate's top CUTOUT and the rest BLEND, and a crack placed by code on a box turned on the step clock, its patch rebuilt as it turns. Text decals, in this file's decals too: FRAGILE stencilled on the crate's front (plexSansDisplay, CUTOUT, an outline) and a number plate on the wall (plexMono, BLEND), each a quad per glyph on its flat face, and UN 1203 round the barrel (CUTOUT, its leak over it), the barrel's own patch with the glyphs found through its glyph grid, their fonts the gather's; KM 116 painted by code on a generated rock (the grid on a lumpy surface). Their effects, on a dark panel right of the material decals: DANGER plain, worn (a seeded noise eating it from the edges), thick (a raised bevel lit by its own normal), stencilled (gaps across it) and glowing (emissive), each in its scene pool for its effects; the views text decal effects and the same at night (the sky set to 22:00). Material decals, right of it: a material's decals placed in its meshes' UV space, on a stamped crate (every face: each has the whole UV square), a panel (a scorch from the ground atlas turned over its glow, a tinted leak, a glowing stain) and a basic sign made by code (unlit: its decals write the colour alone; a text over them). Material text decals, behind and left of them: a crate material stamped with a worn LOT 4471-B (plexMono) and a raised, stencilled THIS SIDE UP (plexSansDisplay) on every face of every crate drawn with it, three crates stacked; the fonts' glyphs found through each decal's grid in its UV rect. HTML / CSS: the Labels station's crate, moving platform and falling box again, a post behind a wall and a cart with a nameplate, each labelled by a UI kit world anchor (HTML over the canvas, always on top, which snapshots of the canvas don't show), a row of CSS effects (an outline with -webkit-text-stroke, a glow with text-shadow, a blur with filter, a pulse with @keyframes, a fade with a transition), and the Hub guide's HTML or MSDF labels table on a board. The fonts are the toolkit's plexSans, plexMono, digitsDisplay and plexSansDisplay (twice the others' distance range, for the glows). The DAY_NIGHT sky stands still at 11:00. Debug env: the scene's Text showcase tab flies the camera to each station and eleven other views (the Æ magnified, the ground line at a grazing angle, the Glow and shadow station from afar, the text decals, the curved text decals, the material decals, the material text decals, the baked material decals, the text decal effects by day and at night, the HTML or MSDF labels board) tours the stations, hands the camera to the player and switches day and night.",
+      "description": "The text and decals features' verification scene: signposted stations along an avenue on a ground plane, each sign itself a text, walked by a player from a start sign west of the first station (WASD, Shift to run, Space to jump; the camera stays on the scene's view until the player moves, then follows it; N switches the sky between 11:00 and 22:00). Sizing: WORLD texts in metres beside SCREEN texts in CSS pixels at 0, 8, 20 and 40 m (the first shrink with distance, the second keep their size). Orientation: PLANE on a wall, on the ground and turned 40°, BILLBOARD facing the camera, BILLBOARD_Y turning about the world's up. Wrapping and alignment: a paragraph wrapped at 3.2 m, LEFT, CENTER and RIGHT, a hyphen break and a blank line, and a marker at each anchor point. Attached: a cart sliding on the physics step clock with a nameplate attached to its entity (bound, so it goes with it), and a counter in digitsDisplay as a text entity circling it, rewritten every step. Sharpness: a 3 m Æ, 4 and 6 px SCREEN texts, a long line lying on the ground for grazing angles, and a text swinging ±60° on the step clock (a plane text's back draws nothing). Scene JSON: texts written in this file's texts (made by the scene load after its meshes), one a child of a JSON crate (entityOpts.parent), with a JSON colour and a SCREEN size. Effects: an outline, a softness, a pulse (on the physics step clock) and a gradient each alone and all four together. Glow and shadow: glows on a dark wall, shadows and a dark halo on a light one, a SCREEN text with each, seen near and from 25 m. Fades: texts made with fadeIn and removed with dispose({ fade }) on 4 s cycles, and a fade-in cut by a fade-out. Labels: createLabel on a static crate (fading out from 15 to 30 m), a moving platform and a physics box dropped every 4 s, each on a plate with a leader line down to it, and two labels behind a wall, the depth-tested one cut by the wall's top, the other drawn over it. Screen text: screen text pools, a target dummy hit every 0.5 s on the step clock (damage numbers popping and rising from where it was hit, crits, heals, misses) and a chest paying out gold in a WORLD-sized pool. Decals: placed decals in this file's decals (placed by the scene load after its meshes, each in its target's space) on a crate (upright on its front and side, a stain drawn from a list on its top), a barrel (a leak wrapped round it) and a concrete wall (a leak, formwork marks, a crack and a tinted stain), the cracks darkened by their colour (a decal's albedo replaces its surface's), the crate's top CUTOUT and the rest BLEND, and a crack placed by code on a box turned on the step clock, its patch rebuilt as it turns. Text decals, in this file's decals too: FRAGILE stencilled on the crate's front (plexSansDisplay, CUTOUT, an outline) and a number plate on the wall (plexMono, BLEND), each a quad per glyph on its flat face, and UN 1203 round the barrel (CUTOUT, its leak over it), the barrel's own patch with the glyphs found through its glyph grid, their fonts the gather's; KM 116 painted by code on a generated rock (the grid on a lumpy surface). Their effects, on a dark panel right of the material decals: DANGER plain, worn (a seeded noise eating it from the edges), thick (a raised bevel lit by its own normal), stencilled (gaps across it) and glowing (emissive), each in its scene pool for its effects; the views text decal effects and the same at night (the sky set to 22:00). Material decals, right of it: a material's decals placed in its meshes' UV space, on a stamped crate (every face: each has the whole UV square), a panel (a scorch from the ground atlas turned over its glow, a tinted leak, a glowing stain) and a basic sign made by code (unlit: its decals write the colour alone; a text over them). Material text decals, behind and left of them: a crate material stamped with a worn LOT 4471-B (plexMono) and a raised, stencilled THIS SIDE UP (plexSansDisplay) on every face of every crate drawn with it, three crates stacked; the fonts' glyphs found through each decal's grid in its UV rect. HTML / CSS: the Labels station's crate, moving platform and falling box again, a post behind a wall and a cart with a nameplate, each labelled by a UI kit world anchor (HTML over the canvas, always on top, which snapshots of the canvas don't show), a row of CSS effects (an outline with -webkit-text-stroke, a glow with text-shadow, a blur with filter, a pulse with @keyframes, a fade with a transition), and the Hub guide's HTML or MSDF labels table on a board. Dynamic fonts: type your name into a UI kit text field (a HUD panel shown near the station; its keys move no player) and it's written on a board and in a label over the player, in a dynamic font whose atlas holds only ASCII: the other characters are drawn as the fallback for a frame or two, then as glyphs the assets worker made from the font's subset; a guest book of names in Latin, Greek, Cyrillic, kana, kanji, Vietnamese and Hangul beside it, and the font's atlas and runtime glyph counts under the name. The panel switches the station between plexSansJpDynamic (IBM Plex Sans JP: kana, the jōyō and jinmeiyō kanji; no Vietnamese ặ) and plexSansDynamic (IBM Plex Sans: Latin, Greek and Cyrillic only); Hangul is in neither and stays the fallback. The fonts are the toolkit's plexSans, plexMono, digitsDisplay and plexSansDisplay (twice the others' distance range, for the glows), and the dynamic station's two. The DAY_NIGHT sky stands still at 11:00. Debug env: the scene's Text showcase tab flies the camera to each station and eleven other views (the Æ magnified, the ground line at a grazing angle, the Glow and shadow station from afar, the text decals, the curved text decals, the material decals, the material text decals, the baked material decals, the text decal effects by day and at night, the HTML or MSDF labels board) tours the stations, hands the camera to the player and switches day and night.",
       "cameras": [
         {
           "camProps": {
@@ -34744,6 +34744,48 @@
           "__vramBytes": {
             "in": 1048576,
             "out": 1048576
+          }
+        },
+        {
+          "id": "plexSansJpDynamic",
+          "type": "MTSDF",
+          "name": "IBM Plex Sans JP Medium, dynamic",
+          "__sourcePath": "src/app/scenes/textShowcase/plexSansJpDynamic/plexSansJpDynamic.font.json",
+          "__url": "/aek-assets/app/scenes/textShowcase/plexSansJpDynamic/plexSansJpDynamic.layout.95c1ac86.json",
+          "__atlasUrl": "/aek-assets/app/scenes/textShowcase/plexSansJpDynamic/plexSansJpDynamic.atlas.3b281003.ktx2",
+          "__bytes": {
+            "in": 3375204,
+            "out": 1106502
+          },
+          "__vramBytes": {
+            "in": 1048576,
+            "out": 1048576
+          },
+          "dynamic": {
+            "maxPages": 4,
+            "__subsetUrl": "/aek-assets/app/scenes/textShowcase/plexSansJpDynamic/plexSansJpDynamic.subset.528d5e73.ttf",
+            "__kerningUrl": "/aek-assets/app/scenes/textShowcase/plexSansJpDynamic/plexSansJpDynamic.kerning.74948a2a.json"
+          }
+        },
+        {
+          "id": "plexSansDynamic",
+          "type": "MTSDF",
+          "name": "IBM Plex Sans Medium, dynamic",
+          "__sourcePath": "src/app/scenes/textShowcase/plexSansDynamic.font.json",
+          "__url": "/aek-assets/app/scenes/textShowcase/plexSansDynamic.layout.4ba92859.json",
+          "__atlasUrl": "/aek-assets/app/scenes/textShowcase/plexSansDynamic.atlas.1f542807.ktx2",
+          "__bytes": {
+            "in": 90692,
+            "out": 322660
+          },
+          "__vramBytes": {
+            "in": 1048576,
+            "out": 1048576
+          },
+          "dynamic": {
+            "maxPages": 4,
+            "__subsetUrl": "/aek-assets/app/scenes/textShowcase/plexSansDynamic.subset.ec28a38c.ttf",
+            "__kerningUrl": "/aek-assets/app/scenes/textShowcase/plexSansDynamic.kerning.881c8839.json"
           }
         }
       ],
@@ -57785,6 +57827,27 @@
     }
   },
   "fonts": {
+    "plexSansDynamic": {
+      "id": "plexSansDynamic",
+      "type": "MTSDF",
+      "name": "IBM Plex Sans Medium, dynamic",
+      "__sourcePath": "src/app/scenes/textShowcase/plexSansDynamic.font.json",
+      "__url": "/aek-assets/app/scenes/textShowcase/plexSansDynamic.layout.4ba92859.json",
+      "__atlasUrl": "/aek-assets/app/scenes/textShowcase/plexSansDynamic.atlas.1f542807.ktx2",
+      "__bytes": {
+        "in": 90692,
+        "out": 322660
+      },
+      "__vramBytes": {
+        "in": 1048576,
+        "out": 1048576
+      },
+      "dynamic": {
+        "maxPages": 4,
+        "__subsetUrl": "/aek-assets/app/scenes/textShowcase/plexSansDynamic.subset.ec28a38c.ttf",
+        "__kerningUrl": "/aek-assets/app/scenes/textShowcase/plexSansDynamic.kerning.881c8839.json"
+      }
+    },
     "digitsDisplay": {
       "id": "digitsDisplay",
       "type": "MTSDF",
@@ -57847,6 +57910,27 @@
       "__vramBytes": {
         "in": 1048576,
         "out": 1048576
+      }
+    },
+    "plexSansJpDynamic": {
+      "id": "plexSansJpDynamic",
+      "type": "MTSDF",
+      "name": "IBM Plex Sans JP Medium, dynamic",
+      "__sourcePath": "src/app/scenes/textShowcase/plexSansJpDynamic/plexSansJpDynamic.font.json",
+      "__url": "/aek-assets/app/scenes/textShowcase/plexSansJpDynamic/plexSansJpDynamic.layout.95c1ac86.json",
+      "__atlasUrl": "/aek-assets/app/scenes/textShowcase/plexSansJpDynamic/plexSansJpDynamic.atlas.3b281003.ktx2",
+      "__bytes": {
+        "in": 3375204,
+        "out": 1106502
+      },
+      "__vramBytes": {
+        "in": 1048576,
+        "out": 1048576
+      },
+      "dynamic": {
+        "maxPages": 4,
+        "__subsetUrl": "/aek-assets/app/scenes/textShowcase/plexSansJpDynamic/plexSansJpDynamic.subset.528d5e73.ttf",
+        "__kerningUrl": "/aek-assets/app/scenes/textShowcase/plexSansJpDynamic/plexSansJpDynamic.kerning.74948a2a.json"
       }
     }
   }

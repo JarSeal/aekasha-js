@@ -137,6 +137,7 @@ const createTestFont = (id: string): FontData => {
       underlineThickness: 0.05,
     },
     glyphCount: count,
+    staticGlyphCount: count,
     codePoints: new Uint32Array(codePoints),
     advances,
     planeRects,
@@ -303,6 +304,23 @@ describe('a text decal on a flat surface', () => {
     }))!;
     expect(getGeometry(world, id).index!.count).toBe(12);
     expect(kernel.warn.mock.calls[0][0]).toMatch(/has no glyph for "Z"/);
+  });
+
+  it("draws a dynamic font's runtime glyph as the fallback: a decal samples the atlas", async () => {
+    const { world, wall } = createWorld();
+    const font = createTestFont('testSans');
+    // C as a runtime glyph past the atlas's four (on the font's pages, `u` from 2)
+    (font.glyphIndices as Map<number, number>).set(0x43, 4);
+    font.glyphCount = 5;
+    kernel.fonts.set('testSans', font);
+    const id = (await createDecalEntityAsync(onWall(wall, { source: text({ text: 'AC' }) }), {
+      world,
+    }))!;
+    // Two quads: A and the fallback
+    expect(getGeometry(world, id).index!.count).toBe(12);
+    expect(kernel.warn.mock.calls[0][0]).toMatch(
+      /draws "C" \(U\+43\) only from its dynamic pages, and a decal samples its atlas/
+    );
   });
 
   it('refuses a font not loaded, a pool of another font, blend or source, and a fit it doesn’t know', async () => {

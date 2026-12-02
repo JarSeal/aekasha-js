@@ -69,12 +69,14 @@ export const getAtlasLogicalPath = (jsonFile: string, slot: string) =>
 
 /**
  * A font's output's logical path (p391 D3): its JSON's, eg. 'toolkit/fonts/plexSans/plexSans.atlas'
- * for plexSans.font.json's atlas. The two outputs share a folder, so the layout names its atlas by
- * file name.
+ * for plexSans.font.json's atlas. The outputs share a folder, so the layout names its atlas by
+ * file name. A dynamic font (p395) adds its source's subset and its kerning file.
  * @param jsonFile Absolute
  */
-export const getFontLogicalPath = (jsonFile: string, part: 'atlas' | 'layout') =>
-  getJsonLogicalPath(jsonFile, `.${part}`);
+export const getFontLogicalPath = (
+  jsonFile: string,
+  part: 'atlas' | 'layout' | 'subset' | 'kerning'
+) => getJsonLogicalPath(jsonFile, `.${part}`);
 
 /** An output written into `aek-assets/` (or a public source used where it is) */
 export type PipelineOutput = {

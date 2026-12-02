@@ -5,7 +5,8 @@
 // back), back to the overview, and a tour that flies station to station, holding at each, until
 // it's stopped. It moves the scene's own camera; in the debug camera (F1)
 // the view doesn't follow. p399 Phase 1: a flight takes the camera from the walk's follow camera,
-// and the Walk pane hands it back and switches day and night (the `N` key's).
+// and the Walk pane hands it back and switches day and night (the `N` key's). p395 Phase 4: the
+// Dynamic fonts station's names, written as its panel's buttons do.
 import * as THREE from 'three/webgpu';
 import {
   cameraLookAtPoint,
@@ -17,6 +18,7 @@ import {
 import { createDebuggerTab } from 'aekasha/debug';
 import { setTimeOfDay } from 'aekasha/skybox';
 import { TEXT_SHOWCASE_CAMERA_APP_ID, TEXT_SHOWCASE_SCENE_ID } from './textShowcase';
+import { setTextShowcaseName, TEXT_SHOWCASE_DYNAMIC_SAMPLES } from './textShowcaseDynamic';
 import { hitTextShowcaseDummy, TEXT_SHOWCASE_HIT_KINDS } from './textShowcaseScreenText';
 import {
   followTextShowcasePlayer,
@@ -177,6 +179,16 @@ export const createTextShowcaseTab = () => {
           type: 'button' as const,
           title: `Hit the dummy: ${kind.toLowerCase()}`,
           onClick: () => hitTextShowcaseDummy(kind),
+        })),
+      },
+      {
+        pane: true,
+        title: 'Dynamic fonts',
+        id: 'textShowcaseDynamic',
+        content: TEXT_SHOWCASE_DYNAMIC_SAMPLES.map((sample) => ({
+          type: 'button' as const,
+          title: `Name: ${sample.name} (${sample.script})`,
+          onClick: () => setTextShowcaseName(sample.name),
         })),
       },
       {

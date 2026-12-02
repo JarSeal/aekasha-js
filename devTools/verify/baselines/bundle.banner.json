@@ -3,7 +3,11 @@
   "chunks": {
     "assets/AssetsSwitchGLTF.js": {
       "bytes": 154774,
-      "gzip": 54145
+      "gzip": 54147
+    },
+    "assets/AssetsSwitchGlyphs.js": {
+      "bytes": 9215,
+      "gzip": 4152
     },
     "assets/AssetsSwitchMerge.js": {
       "bytes": 6563,
@@ -15,27 +19,27 @@
     },
     "assets/AssetsSwitchTexture.js": {
       "bytes": 4093,
-      "gzip": 1965
+      "gzip": 1964
     },
     "assets/AssetsWorker.js": {
       "bytes": 158,
       "gzip": 158
     },
     "assets/AssetsWorker.js@AssetsWorker": {
-      "bytes": 2180,
-      "gzip": 1093
+      "bytes": 2344,
+      "gzip": 1146
     },
     "assets/banner.css": {
       "bytes": 10853,
       "gzip": 2477
     },
     "assets/banner.embed.js": {
-      "bytes": 979367,
-      "gzip": 274301
+      "bytes": 979481,
+      "gzip": 274345
     },
     "assets/banner.js": {
       "bytes": 483,
-      "gzip": 343
+      "gzip": 341
     },
     "assets/bannerAether.tsl.js": {
       "bytes": 407,
@@ -63,7 +67,7 @@
     },
     "assets/DeviceObserver.js": {
       "bytes": 2735,
-      "gzip": 1472
+      "gzip": 1471
     },
     "assets/draco_decoder.js": {
       "bytes": 719410,
@@ -87,15 +91,15 @@
     },
     "assets/DRACOLoader.js": {
       "bytes": 7637,
-      "gzip": 3097
+      "gzip": 3095
     },
     "assets/GeometryMerge.js": {
       "bytes": 8249,
-      "gzip": 3426
+      "gzip": 3427
     },
     "assets/GeometryTransfer.js": {
       "bytes": 1934,
-      "gzip": 863
+      "gzip": 864
     },
     "assets/GeometryTransfer.js@AssetsWorker": {
       "bytes": 2051,
@@ -107,11 +111,11 @@
     },
     "assets/HDRLoader.js": {
       "bytes": 3407,
-      "gzip": 1633
+      "gzip": 1631
     },
     "assets/ImportRegistry.js": {
       "bytes": 20477,
-      "gzip": 8233
+      "gzip": 8229
     },
     "assets/KTX2Loader.js": {
       "bytes": 60312,
@@ -135,7 +139,7 @@
     },
     "assets/TextureInputResolvers.js": {
       "bytes": 3306,
-      "gzip": 1364
+      "gzip": 1363
     },
     "assets/three.core.js": {
       "bytes": 199218,
@@ -143,7 +147,7 @@
     },
     "assets/three.module.js": {
       "bytes": 220,
-      "gzip": 182
+      "gzip": 183
     },
     "assets/three.module.js@AssetsWorker": {
       "bytes": 218,
@@ -157,14 +161,14 @@
   "main": {
     "chunk": "assets/banner.embed.js",
     "modules": 69,
-    "minified": 1003963,
-    "gzip": 280592
+    "minified": 1004077,
+    "gzip": 280628
   },
   "mainGroups": {
     "_engine/kernel/assets": {
       "modules": 16,
-      "minified": 33425,
-      "gzip": 11775
+      "minified": 33539,
+      "gzip": 11811
     },
     "_engine/kernel/camera": {
       "modules": 1,

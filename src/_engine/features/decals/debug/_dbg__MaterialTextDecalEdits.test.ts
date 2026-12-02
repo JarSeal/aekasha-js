@@ -139,7 +139,11 @@ describe('getDecalFonts', () => {
 });
 
 describe('getMissingCharacters', () => {
-  const font = { glyphIndices: new Map([0x20, 0x41, 0x42].map((cp, i) => [cp, i])) };
+  const font = {
+    glyphIndices: new Map([0x20, 0x41, 0x42, 0xe9].map((cp, i) => [cp, i])),
+    // é is a dynamic font's runtime glyph: a decal can't draw it
+    staticGlyphCount: 3,
+  };
 
   it('each character the atlas lacks once, in order; line breaks aren’t glyphs', () => {
     expect(getMissingCharacters('AB A', font)).toEqual([]);

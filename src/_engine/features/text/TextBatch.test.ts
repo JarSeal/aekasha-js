@@ -2,7 +2,8 @@ import { describe, expect, test } from 'vitest';
 import * as THREE from 'three/webgpu';
 import { float, int, vec2, vec3, vec4 } from 'three/tsl';
 import type { Node } from 'three/webgpu';
-import type { FontData } from './Fonts';
+import { buildShader } from '../../kernel/render/testing/BuildShader';
+import { setDynamicFontHandle, type FontData } from './Fonts';
 import {
   getGlyphCapacity,
   getTextCell,
@@ -518,5 +519,105 @@ describe('the variants', () => {
     expect(variant).toBe(2 | TEXT_VARIANT_SCREEN | TEXT_VARIANT_BLEND);
     expect(describeTextVariant(variant)).toBe('BILLBOARD_Y · SCREEN · BLEND');
     expect(describeTextVariant(0)).toBe('PLANE · WORLD · ALPHA_TO_COVERAGE');
+  });
+});
+
+// p395 Phase 2 step 5: a dynamic font's tables draw from its pages
+describe("a dynamic font's pages", () => {
+  /** Linear filtered, as the pages are (`GlyphPageGpu.ts`): a nearest one builds a load */
+  const createPages = () => {
+    const pages = new THREE.DataArrayTexture(null, 2048, 2048, 1);
+    pages.minFilter = THREE.LinearFilter;
+    pages.magFilter = THREE.LinearFilter;
+    return pages;
+  };
+
+  /** A font of a 512² atlas whose pages are `pages`; the growth listeners kept */
+  const createPagedFont = (pages: THREE.DataArrayTexture) => {
+    const listeners = new Set<(texture: THREE.DataArrayTexture) => void>();
+    const paged = { ...font, id: 'paged', atlasWidth: 512, atlasHeight: 512 } as FontData;
+    setDynamicFontHandle(paged, {
+      getPages: () => ({
+        texture: pages,
+        pageSize: 2048,
+        onTexture: (listener) => {
+          listeners.add(listener);
+          return () => listeners.delete(listener);
+        },
+      }),
+      requestGlyph: () => false,
+      useGlyphs: () => {},
+      dispose: () => {},
+    });
+    return { paged, listeners };
+  };
+
+  const shaderOf = (table: TextBatchTable) =>
+    buildShader(table.material, new TextBatch(table, TEXT_DYNAMIC_CELL).mesh.geometry);
+
+  test('samples the array texture at a flat layer, the tile decoded in the vertex stage', () => {
+    const { paged } = createPagedFont(createPages());
+    const shader = shaderOf(
+      new TextBatchTable(paged, {
+        key: 'k',
+        variant: TEXT_VARIANT_BLEND,
+        depthTest: true,
+        renderOrder: 0,
+        isDynamic: true,
+      })
+    );
+    expect(shader).toMatch(/texture_2d_array<f32>/);
+    expect(shader).toMatch(/@interpolate\( flat \) vTextLayer : f32/);
+    expect(shader).toMatch(/textureSample\( \w+, \w+_sampler, vTextUv, i32\( vTextLayer \) \)/);
+    // The page from u ÷ 2, a runtime glyph's u less it; an atlas glyph's tile scaled into page
+    // 0's corner (512 of 2048); the layer the page less 1
+    expect(shader).toMatch(/floor\( \( textAtlas\.x \/ 2\.0 \) \)/);
+    expect(shader).toMatch(/textAtlas\.xy \* vec2<f32>\( 0\.25, 0\.25 \)/);
+    expect(shader).toMatch(/vTextLayer = max\( \( \w+ - 1\.0 \), 0\.0 \)/);
+    // The screen range in page pixels: pxRange 8 of 2048
+    expect(shader).toMatch(/vec2<f32>\( 0\.00390625, 0\.00390625 \)/);
+  });
+
+  test("a shadow's samples are clamped into the decoded tile, both on the glyph's layer", () => {
+    const { paged } = createPagedFont(createPages());
+    const shader = shaderOf(
+      new TextBatchTable(paged, {
+        key: 'k',
+        variant: TEXT_VARIANT_BLEND | TEXT_EFFECT_BITS.shadow,
+        depthTest: true,
+        renderOrder: 0,
+        isDynamic: true,
+      })
+    );
+    const samples = shader.match(/textureSample\([^;]*vTextTile[^;]*i32\( vTextLayer \) \)/g);
+    expect(samples).toHaveLength(2);
+    // Half a texel of a page
+    expect(samples![0]).toMatch(/0\.000244140625/);
+  });
+
+  test("a static font's graph samples its atlas: no array, no layer", () => {
+    const shader = shaderOf(newTable(TEXT_VARIANT_BLEND));
+    expect(shader).toMatch(/texture_2d<f32>/);
+    expect(shader).not.toMatch(/texture_2d_array|vTextLayer|textAtlas\.x \/ 2\.0/);
+  });
+
+  test('a growth re-points the material at the new texture; the table’s dispose stops listening', () => {
+    const pages = createPages();
+    const { paged, listeners } = createPagedFont(pages);
+    const table = new TextBatchTable(paged, {
+      key: 'k',
+      variant: TEXT_VARIANT_BLEND,
+      depthTest: true,
+      renderOrder: 0,
+      isDynamic: true,
+    });
+    const pagesNode = (table.material as unknown as { pagesNode: { value: THREE.Texture } })
+      .pagesNode;
+    expect(pagesNode.value).toBe(pages);
+    const grown = createPages();
+    for (const listener of listeners) listener(grown);
+    expect(pagesNode.value).toBe(grown);
+    table.dispose();
+    expect(listeners.size).toBe(0);
   });
 });

@@ -29,7 +29,7 @@ import {
   TextLayoutBuffer,
   type TextLayoutParams,
 } from '../TextLayout';
-import { warnMissingTextGlyph } from '../TextObjectLayout';
+import { requestMissingTextGlyph } from '../TextObjectLayout';
 import { writeTextLinearColor } from '../TextPool';
 import { isTextFeatureInstalled } from '../TextRegistry';
 import { TEXT_TABLE_BASE_FLOATS } from '../TextTable';
@@ -238,7 +238,7 @@ export const _drawDebugText = (
   params.size = size !== undefined && Number.isFinite(size) && size > 0 ? size : DEFAULT_SIZE;
   params.anchor = opts?.anchor ?? 'MIDDLE_CENTER';
   params.lineHeight = loaded.metrics.lineHeight;
-  layoutText(loaded, text, params, layoutBuffer, warnMissingTextGlyph);
+  layoutText(loaded, text, params, layoutBuffer, requestMissingTextGlyph);
   if (layoutBuffer.glyphCount === 0) return;
   prependTextPlate(layoutBuffer, PLATE.padding.x * params.size, PLATE.padding.y * params.size);
   const row = drawing.rows[drawing.calls];

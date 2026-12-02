@@ -27,6 +27,20 @@ export const FONT_CHARSET_PRESETS = [
 /** A named character set ({@link FONT_CHARSET_PRESETS}) */
 export type FontCharsetPreset = (typeof FONT_CHARSET_PRESETS)[number];
 
+/** The scripts a dynamic font's runtime glyphs come from (`dynamic.scripts`): Unicode blocks, but
+ * the kanji, which are Japan's official lists; a character the font lacks isn't in its source */
+export const FONT_DYNAMIC_SCRIPTS = [
+  'LATIN',
+  'GREEK',
+  'CYRILLIC',
+  'KANA',
+  'JOYO_KANJI',
+  'JINMEIYO_KANJI',
+] as const;
+
+/** A dynamic font's script ({@link FONT_DYNAMIC_SCRIPTS}) */
+export type FontDynamicScript = (typeof FONT_DYNAMIC_SCRIPTS)[number];
+
 /** The source formats the encoder reads (WOFF2 and variable fonts are refused, by the encoder) */
 const FONT_SOURCE_EXTENSIONS = ['.ttf', '.otf', '.woff'];
 
@@ -58,6 +72,10 @@ export const FONT_DEFAULTS = {
   kerning: boolean;
   atlas: { maxSize: number; padding: number; pot: boolean };
 };
+
+/** The defaults the encoder fills in for a dynamic font's optional fields (a font is static
+ * without `dynamic`) */
+export const FONT_DYNAMIC_DEFAULTS = { maxPages: 4 } as const;
 
 const isPowerOfTwo = (value: number) => value > 0 && (value & (value - 1)) === 0;
 
@@ -162,6 +180,36 @@ const FontAtlasSchema = z
   })
   .describe("The atlas page's size limits and the space around each glyph.");
 
+/** A dynamic font's runtime glyphs: the scripts its source is subset to, and its pages */
+const FontDynamicSchema = z
+  .strictObject({
+    /** The scripts whose characters the runtime can add (`LATIN`: ASCII, Latin-1, Latin
+     * Extended-A, -B and Additional, punctuation and currency; `GREEK`; `CYRILLIC`; `KANA`:
+     * hiragana, katakana, CJK punctuation and the fullwidth forms; `JOYO_KANJI`: the 2,136 jōyō
+     * kanji; `JINMEIYO_KANJI`: the 864 jinmeiyō kanji of given names). The atlas's own characters
+     * aren't in the source. */
+    scripts: z
+      .array(z.enum(FONT_DYNAMIC_SCRIPTS))
+      .min(1)
+      .describe(
+        "The scripts whose characters the runtime can add: LATIN (ASCII, Latin-1, Latin Extended-A, -B and Additional, punctuation, currency), GREEK, CYRILLIC, KANA (hiragana, katakana, CJK punctuation, fullwidth forms), JOYO_KANJI (the 2,136 jōyō kanji), JINMEIYO_KANJI (the 864 jinmeiyō kanji of given names). The atlas's own characters aren't in the source."
+      ),
+    /** The most atlas pages (2048² each) the runtime's glyphs fill before the least recently
+     * used of them are evicted (1-16). Default: 4. */
+    maxPages: z
+      .number()
+      .int()
+      .min(1)
+      .max(16)
+      .optional()
+      .describe(
+        "The most atlas pages (2048² each) the runtime's glyphs fill before the least recently used of them are evicted (1-16). Default: 4."
+      ),
+  })
+  .describe(
+    "Glyphs the atlas lacks made at runtime from a subset of the source font (a TrueType one: CFF outlines are refused), so text the build can't know draws."
+  );
+
 /**
  * A font (`*.font.json`): a static TTF, OTF or WOFF beside it, encoded by `yarn assets` into a
  * distance field atlas and a layout JSON holding only the characters `charset` asks for.
@@ -219,6 +267,9 @@ export const FontAssetSchema = z
       ),
     /** The atlas page's limits. */
     atlas: FontAtlasSchema.optional(),
+    /** Glyphs the atlas lacks made at runtime from a subset of the source font. Default: none
+     * (a character the atlas lacks draws the fallback glyph). */
+    dynamic: FontDynamicSchema.optional(),
   })
   .superRefine((font, ctx) => {
     const size = font.size ?? FONT_DEFAULTS.size;
@@ -256,6 +307,16 @@ export type SceneFontDef = {
   __bytes?: { in: number; out: number };
   /** The atlas's GPU memory in bytes. */
   __vramBytes?: { in: number; out: number };
+  /** A dynamic font's runtime glyphs: its pages, and its source and kerning, the asset
+   * pipeline's outputs (none without an output). */
+  dynamic?: {
+    /** The most atlas pages */
+    maxPages: number;
+    /** The source font's subset (a TrueType file) the runtime's glyphs are made from */
+    __subsetUrl?: string;
+    /** The kerning pairs with a glyph of the subset (JSON); none for a font without kerning */
+    __kerningUrl?: string;
+  };
   /** The font JSON, from the repo root (development data only) */
   __sourcePath?: string;
 };

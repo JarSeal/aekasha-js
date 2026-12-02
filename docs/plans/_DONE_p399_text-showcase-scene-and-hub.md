@@ -1,6 +1,6 @@
 Status: implemented (Phases 1-5)
 Category: Text, Hub
-Epic: p390_text-rendering-and-text-decals.md
+Epic: _DONE_p390_text-rendering-and-text-decals.md
 Related: `hub/CLAUDE.md` (pages, examples, scenes, `aek:covers`), `devTools/verify/CLAUDE.md` (the scene runner's configurations and baselines), `src/_engine/ui/CLAUDE.md`'s Game UI (the HTML world anchors and the `exampleGameHud` wiring)
 
 # The Text Showcase and the Hub — Plan

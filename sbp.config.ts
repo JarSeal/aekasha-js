@@ -104,9 +104,12 @@ const profiles: SbpProfile[] = [
     // projected and the material text decals (`TextDecalResolve.js` and the text code's chunks
     // split out, each named in the first download's preload table, `__vite__mapDeps`) took the
     // initial to 426.9 and `assets/index.js` to 422.2 KiB: 427 → 428 and 422 → 424 KiB (at least
-    // 1 KiB over each)
+    // 1 KiB over each). p395 Phases 2-4: a dynamic font's hook in `Fonts.ts` (0.16 KiB) and the
+    // `textShowcase` scene's two dynamic fonts' entries (`app` 30.1 KiB; the Dynamic fonts
+    // station's code is a lazy chunk) took the initial to 428.0 and `assets/index.js` to 423.3
+    // KiB: 428 → 429 KiB (`assets/index.js` stays within 424)
     budgets: {
-      initial: 428 * KIB,
+      initial: 429 * KIB,
       chunks: {
         'assets/index.js': 424 * KIB,
         // p613 D5: the draggable windows' styles left with the windows. p801: the UI kit's design
@@ -226,8 +229,9 @@ const profiles: SbpProfile[] = [
         // p310: 19 → 27 KiB (25.9 KiB): `terrainShowcase`'s data (6.5 KiB) and `exampleTerrain`'s
         // (1.5 KiB). p392: 27 → 29 KiB (27.7 KiB): `textShowcase`'s data (six stations, three
         // fonts, the JSON texts). p397 Phase 3: 29 → 30 KiB (29.3 KiB): its text decal effects
-        // panel (five decals and their captions)
-        app: 30 * KIB,
+        // panel (five decals and their captions). p395 Phase 4: 30 → 31 KiB (30.1 KiB): its Dynamic
+        // fonts station's two fonts (the layout, atlas, subset and kerning URLs and their sizes)
+        app: 31 * KIB,
         toolkit: 7 * KIB,
       },
       modules: {
@@ -265,6 +269,20 @@ const profiles: SbpProfile[] = [
         '_engine/features/text/TextPool.ts': 0,
         '_engine/features/text/TextPoolRenderer.ts': 0,
         '_engine/features/text/TextNumber.ts': 0,
+        // p395: a dynamic font's runtime side loads with the font (`Fonts.ts`' `import()` of
+        // `DynamicFonts.ts`, 4.2 KiB), the generator in the assets worker's job, and on the main
+        // thread only as its fallback's `import()`; the first download holds the hook alone
+        '_engine/features/text/DynamicFonts.ts': 0,
+        '_engine/features/text/DynamicGlyphTiles.ts': 0,
+        '_engine/features/text/FontGrowth.ts': 0,
+        '_engine/features/text/GlyphPages.ts': 0,
+        '_engine/features/text/GlyphPageGpu.ts': 0,
+        '_engine/features/text/GlyphShelfPacker.ts': 0,
+        '_engine/features/text/GlyfReader.ts': 0,
+        '_engine/features/text/GlyphTiles.ts': 0,
+        '_engine/features/text/GlyphSdf.ts': 0,
+        '_engine/features/text/GlyphOutline.ts': 0,
+        '_engine/features/text/worker/': 0,
       },
     },
   },

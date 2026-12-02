@@ -17,7 +17,7 @@ const STATUS_READY_STRING = 'INIT_READY';
 // Each job kind's module (and the loaders and decoders it brings) loads on its first job (p607
 // D5): a worker can't be handed code, so the job kinds are named here, not registered. An app
 // that never simplifies a geometry (no LOD) never loads LodSimplify, one that merges none never
-// loads GeometryMergeCore.
+// loads GeometryMergeCore, one without a dynamic font never loads the glyph reader (p395).
 /** Loads a job module once; a failed load is tried again by the next job. */
 const createJobLoader = <T>(load: () => Promise<T>) => {
   let loading: Promise<T> | null = null;
@@ -33,6 +33,9 @@ const loadSimplifyJob = createJobLoader(
   () => import('../../../features/lod/worker/AssetsSwitchSimplify')
 );
 const loadMergeJob = createJobLoader(() => import('./AssetsSwitchMerge'));
+const loadGlyphJob = createJobLoader(
+  () => import('../../../features/text/worker/AssetsSwitchGlyphs')
+);
 
 /** The same test GLTFLoader runs (three 0.186.1 and 0.187.0, GLTFParser constructor; check it on a
  * three update) to choose between ImageBitmapLoader and the `document`-dependent TextureLoader. */
@@ -73,6 +76,8 @@ const handleMessage = async (data: AssetsUpProtocol) => {
         return await (await loadSimplifyJob()).assetsSwitchSimplify(data, sendMessage);
       case AssetsProtocolType.MERGE_GEOMETRY:
         return (await loadMergeJob()).assetsSwitchMerge(data, sendMessage);
+      case AssetsProtocolType.GENERATE_GLYPHS:
+        return await (await loadGlyphJob()).assetsSwitchGlyphs(data, sendMessage);
       default:
         return sendMessage({
           type: AssetsProtocolType.ERROR,

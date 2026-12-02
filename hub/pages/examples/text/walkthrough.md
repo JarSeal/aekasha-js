@@ -34,6 +34,7 @@ what it shows on its sign. Its id is its `textShowcaseStation`:
 | Screen text (`screenText`)        | Damage numbers, crits, heals and misses over a dummy; gold from a chest            | [Screen text](hub:features/text#screen-text)                       |
 | Decals (`decals`)                 | Placed, text, material and baked decals; text decal effects by day and night       | [Decals](hub:features/decals): its sections below the table        |
 | HTML / CSS (`htmlLabels`)         | The Labels station's things under HTML world anchors, CSS effects, the guide table | [Below](#the-html-css-station)                                     |
+| Dynamic fonts (`dynamic`)         | Your name typed into a HUD field in a dynamic font; names in every script          | [Below](#the-dynamic-fonts-station)                                |
 
 The Decals station's parts are the Decals page's
 [Placed decals](hub:features/decals#placed-decals), [Text decals](hub:features/decals#text-decals),
@@ -43,8 +44,9 @@ The Decals station's parts are the Decals page's
 The code is in the scene's folder,
 [`src/app/scenes/textShowcase/`](repo:src/app/scenes/textShowcase/textShowcase.ts):
 `textShowcaseStations.ts` the text stations, `textShowcaseLabels.ts`,
-`textShowcaseScreenText.ts`, `textShowcaseDecals.ts` with `textShowcaseDecalCrates.ts`, `textShowcaseHtmlLabels.ts`, and
-`textShowcaseWalk.ts` the player. The scene JSON holds the JSON texts and the placed decals.
+`textShowcaseScreenText.ts`, `textShowcaseDecals.ts` with `textShowcaseDecalCrates.ts`,
+`textShowcaseHtmlLabels.ts`, `textShowcaseDynamic.ts`, and `textShowcaseWalk.ts` the player. The
+scene JSON holds the JSON texts and the placed decals, and lists the two dynamic fonts.
 
 ## The scene file
 
@@ -61,11 +63,12 @@ step system that moves them:
   it, not on the frame time, which counts the load's frames. The scene's exit sets it back to
   `null`, the main loop's (see [The effects' clock](hub:features/text#the-effects-clock)).
 - **The order is fixed:** a new station is made after the last one (the Labels station's bodies
-  came last when it was added, then Screen text, Decals, HTML / CSS and the player after them),
-  so every earlier entity and body keeps its id and the physics replays the same.
+  came last when it was added, then Screen text, Decals, HTML / CSS and the player after them,
+  and Dynamic fonts after the player), so every earlier entity and body keeps its id and the
+  physics replays the same.
 - **Each station returns its step work and, when it has one, its cleanup.** The scene's exit
-  removes the step system, the HTML station's layer and the player; the texts, meshes and bodies
-  go with the scene.
+  removes the step system, the HTML station's layer, the Dynamic fonts station's panel and the
+  player; the texts, meshes and bodies go with the scene.
 
 ## The HTML / CSS station
 
@@ -132,6 +135,33 @@ too: a screenshot of the whole page with the animations disabled and the debugge
 [Performance](hub:features/text#performance).
 :::
 
+## The Dynamic fonts station
+
+Type a name into the HUD panel's field and it's written on the board and over the player at every
+keystroke, in IBM Plex Sans JP: a dynamic font whose atlas holds ASCII only, so every other
+character is made while you type and drawn a frame or two later (the Text page's
+[Dynamic fonts](hub:features/text#dynamic-fonts) includes its code). Under the name, the font's
+glyph counts: its atlas's and the ones made so far. The panel's buttons write a name per script,
+the guest book beside the board shows them all, and the font switch sets the station's texts in
+IBM Plex Sans instead, which has no kana or kanji: they draw the fallback glyph. Two names keep
+fallbacks in both fonts: Vietnamese `Đặng Thị Hà` (Plex Sans JP lacks `ặ` and `ị`) and Hangul
+`김민준`, which neither has.
+
+- **The panel shows near the station:** while the camera is within 15 m of it on the ground.
+- **The panel's keys are its own:** a key typed into the field (W, Space, H) would also reach the
+  walk's action maps and the debug keys, which listen on the window. The panel stops `keydown`
+  from going further up; keyups pass, so a key held when the field took the focus is let go.
+- **Its own ground and collider:** the station stands past the end of the scene's ground. A longer
+  ground collider moved the player's path in its last bits (the scene runner compares it), a
+  second collider doesn't.
+- **Its own module,** `import()`ed after the walk, so the UI kit's fields load for it only.
+- **The Japanese subset downloads at every visit:** the board's first name has kana and kanji.
+
+::: dev-only Checking it
+The scene runner's `dynamic` variant starts at the station and takes a page shot with the panel
+(the debugger's HUD children hidden), as the `htmlLabels` variant does.
+:::
+
 ## Try it
 
 - Walk from the Labels station to the HTML / CSS station: behind the Labels station's wall the
@@ -141,6 +171,9 @@ too: a screenshot of the whole page with the animations disabled and the debugge
   pulse and fade stop, and the Fades station's texts appear and go at once.
 - Press **N** at the Decals station: at night the glowing DANGER and the panel's glowing stain
   stand out.
+- At the Dynamic fonts station, type your name, paste a long one in kanji, or switch the font:
+  in debug mode the **Text** tab's row for the font opens its atlas window, which shows the
+  glyphs made so far on its pages.
 - In debug mode, open the **Text** tab and edit a station's text: a scene JSON text keeps the
   edit over reloads, and the Æ menu's save writes it into the scene's save entry.
 - Change an effect's values in `textShowcaseStations.ts`' Effects station and save: the dev
