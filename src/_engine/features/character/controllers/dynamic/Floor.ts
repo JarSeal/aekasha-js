@@ -4,6 +4,7 @@ import {
   getPhysicsSnapshotStepIndex,
   getPhysicsSubStepIndex,
 } from '../../../physics/PhysicsStepping';
+import type { RigidBodyAPI } from '../../../physics/types/PhysicsBodyTypes';
 import type { ColliderAPI } from '../../../physics/types/PhysicsColliderTypes';
 import {
   QueryFilterFlags,
@@ -140,11 +141,73 @@ export const updateFalling = (c: DynamicCharacterContext, step: number, stepMs: 
   }
 };
 
-/** The user data the floor sensor reads from the body under the character. */
-type FloorUserData = {
+/** What the controller reads from a floor body's user data: the flags a scene or the toolkit sets
+ * on a body for the character standing on it. */
+export type FloorUserData = {
+  /** Stairs (eg. a ramp collider over the steps): `isOnStairs`, no sliding on them. */
   isStairs?: boolean;
-  stairsColliderIndex?: number | number[]; // Support array or number
+  /** A moving platform (the toolkit's `createMovingPlatform`): the character rides it, and the body
+   * keeps the platform's motion next to the flag (`Platform.ts`). */
   isMovingPlatform?: boolean;
+};
+
+/** The user data of `body` (a floor body: under the floor sensor or touching it), or undefined
+ * without a body. Synchronous on every target (the worker's proxy keeps its own copy). */
+export const readFloorUserData = (body: RigidBodyAPI | undefined): FloorUserData | undefined =>
+  body?.getUserDataSync() as FloorUserData | undefined;
+
+/** The floor sensor started touching `otherColliderId`: grounded, and a hard landing starts
+ * tumbling (which leaves the stairs and platform flags as they were); else a landing with move
+ * input is recorded, and the body's stairs and platform flags apply. */
+const onFloorTouchStart = (
+  c: DynamicCharacterContext,
+  otherColliderId: number,
+  userData: FloorUserData | undefined
+) => {
+  const { state, config, internal } = c;
+  internal.touchingGroundColliders.push(otherColliderId);
+  state.isGrounded = true;
+
+  // In PHYSICS_ONLY mode physics alone moves the body: no tumble or landing of the controller's
+  const isControlled = c.appliedControlMode === 'CONTROLLED';
+  if (
+    isControlled &&
+    state.relVelocity.length > config.tumblingGroundSpeedThreshold &&
+    !internal.lastIsGroundedState
+  ) {
+    internal.pendingTumble = true;
+    return;
+  }
+
+  // Collision events run before the tick, so this sub-step's move input is still only in the
+  // intent
+  if (
+    isControlled &&
+    !state.isFalling &&
+    !internal.lastIsGroundedState &&
+    (state.hasMoveInput || hasMoveIntent(c.intent))
+  ) {
+    internal.pendingLanding = true;
+  }
+  internal.lastIsGroundedState = state.isGrounded;
+  if (userData?.isStairs) state.isOnStairs = true;
+  if (userData?.isMovingPlatform) state.isOnMovingPlatform = true;
+};
+
+/** The floor sensor stopped touching `otherColliderId`: not grounded once it touches nothing, and
+ * off the stairs or the platform when that body was one. */
+const onFloorTouchEnd = (
+  c: DynamicCharacterContext,
+  otherColliderId: number,
+  userData: FloorUserData | undefined
+) => {
+  const { state, internal } = c;
+  const index = internal.touchingGroundColliders.indexOf(otherColliderId);
+  if (index !== -1) internal.touchingGroundColliders.splice(index, 1);
+  if (internal.touchingGroundColliders.length === 0) state.isGrounded = false;
+  internal.lastIsGroundedState = state.isGrounded;
+  if (userData?.isStairs) state.isOnStairs = false;
+  if (userData?.isMovingPlatform) state.isOnMovingPlatform = false;
 };
 
 /** The floor sensor's collision handler: grounded, stairs and moving platform state, landing, and
@@ -153,71 +216,11 @@ type FloorUserData = {
 export const createFloorSensorHandler =
   (c: DynamicCharacterContext) =>
   (collider1: ColliderAPI, collider2: ColliderAPI, started: boolean) => {
-    const { state, config, internal } = c;
-    // 1. Identify "The Other Collider" immediately
-    const isColl1Mine = collider1.parentId === c.bodyId;
-    const otherCollider = isColl1Mine ? collider2 : collider1;
-
-    // 2. Get the other body's userData ONCE
-    const otherBody = getPhysicsWorld().getRigidBodySync(otherCollider.parentId ?? -1);
-    const userData = otherBody?.getUserDataSync() as FloorUserData | undefined;
-
-    if (started) {
-      // --- STARTED TOUCHING ---
-      internal.touchingGroundColliders.push(otherCollider.id);
-      state.isGrounded = true;
-
-      // Tumble Check (in PHYSICS_ONLY mode, physics alone moves the body)
-      const isControlled = c.appliedControlMode === 'CONTROLLED';
-      if (
-        isControlled &&
-        state.relVelocity.length > config.tumblingGroundSpeedThreshold &&
-        !internal.lastIsGroundedState
-      ) {
-        internal.pendingTumble = true;
-        return;
-      }
-
-      // Keep Moving / Landing Logic. Collision events run before the tick, so this sub-step's
-      // move input is still only in the intent.
-      if (
-        isControlled &&
-        !state.isFalling &&
-        !internal.lastIsGroundedState &&
-        (state.hasMoveInput || hasMoveIntent(c.intent))
-      ) {
-        internal.pendingLanding = true;
-      }
-      internal.lastIsGroundedState = state.isGrounded;
-
-      // --- STAIRS CHECK ---
-      if (userData?.isStairs) {
-        state.isOnStairs = true;
-      }
-
-      // --- MOVING PLATFORM CHECK ---
-      if (userData?.isMovingPlatform) {
-        state.isOnMovingPlatform = true;
-      }
-    } else {
-      // --- STOPPED TOUCHING ---
-      const index = internal.touchingGroundColliders.indexOf(otherCollider.id);
-      if (index !== -1) {
-        internal.touchingGroundColliders.splice(index, 1);
-      }
-
-      if (internal.touchingGroundColliders.length === 0) {
-        state.isGrounded = false;
-      }
-
-      internal.lastIsGroundedState = state.isGrounded;
-
-      if (userData?.isStairs) {
-        state.isOnStairs = false;
-      }
-
-      if (userData?.isMovingPlatform) {
-        state.isOnMovingPlatform = false;
-      }
-    }
+    // The sensor's own collisionEventFn only fires for pairs that include it
+    const otherCollider = collider1.parentId === c.bodyId ? collider2 : collider1;
+    const userData = readFloorUserData(
+      getPhysicsWorld().getRigidBodySync(otherCollider.parentId ?? -1)
+    );
+    if (started) onFloorTouchStart(c, otherCollider.id, userData);
+    else onFloorTouchEnd(c, otherCollider.id, userData);
   };

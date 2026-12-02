@@ -398,6 +398,8 @@
     "src/_engine/features/character/controllers/dynamic/Floor.ts": {
       "applyPendingLanding": "Function",
       "createFloorSensorHandler": "Function",
+      "FloorUserData": "TypeAlias",
+      "readFloorUserData": "Function",
       "refreshFloorNormal": "Function",
       "updateFalling": "Function"
     },

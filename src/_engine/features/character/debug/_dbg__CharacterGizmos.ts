@@ -92,7 +92,7 @@ export const CHARACTER_GIZMOS: {
     label: 'Wall cast',
     title:
       'The last wall cast (its cylinder and sweep): solid on a hit, dashed on a miss, gone 300 ms after it. ' +
-      'Hit normal: green used as a wall, red rejected (|y| > _wallNormalMaxY)',
+      'Hit normal: green used as a wall, red rejected (|y| > wallNormalMaxY)',
     isLate: true,
   },
   {
@@ -601,7 +601,7 @@ const GIZMO_IMPLS: Partial<Record<CharacterGizmoId, GizmoImpl>> = {
       // The cast that hit, and the one that missed
       { capacity: WALL_CAST_SEGMENTS, color: GIZMO_COLORS.wallCast },
       { capacity: WALL_CAST_SEGMENTS, color: GIZMO_COLORS.wallCast, dashed: true },
-      // The hit normal: used as a wall, or rejected as too steep (_wallNormalMaxY)
+      // The hit normal: used as a wall, or rejected as too steep (wallNormalMaxY)
       { capacity: ARROW_SEGMENTS, color: GIZMO_COLORS.walkable },
       { capacity: ARROW_SEGMENTS, color: GIZMO_COLORS.steep },
     ],

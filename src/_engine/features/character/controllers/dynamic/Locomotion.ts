@@ -115,12 +115,11 @@ const applyMove = (
   const bodyVelX = vels[0];
   const bodyVelZ = vels[2];
   const vel = _moveVel.set(vels[0], vels[1], vels[2]);
+  // Running and crouching speeds apply only on the ground
   const maxVeloMultiplier =
-    // isRunning
     state.isRunning && state.isGrounded && !state.isCrouching
       ? config.runningMultiplier
-      : // isCrouching
-        state.isGrounded && state.isCrouching
+      : state.isGrounded && state.isCrouching
         ? config.crouchingMultiplier
         : 1;
   const maxVelo = config.maxVelocity * maxVeloMultiplier * magnitude;
@@ -164,7 +163,8 @@ const applyMove = (
 
   vel.set(xAddition, charLinvelY, zAddition);
 
-  // Is on moving platform compensation
+  // On a moving platform the move was relative to it: back to world space, the platform's
+  // velocity as the tick last wrote it added
   if (state.isOnMovingPlatform) {
     vel.set(
       xAddition + state.velocity.x - curLinvelX,
@@ -173,10 +173,8 @@ const applyMove = (
     );
   }
 
-  // Near wall check (and possible cancelation)
   if (state.isNearWall) slideAlongWall(c, vel);
-
-  // Unwalkable slope check (uses the latest resolved ground normal)
+  // From the latest resolved ground normal
   if (!state.groundIsWalkable) applySteepSlope(c, vel, bodyVelX, bodyVelZ, delta);
 
   c.body.setLinvel(setVec(vel.x, vel.y, vel.z), true);

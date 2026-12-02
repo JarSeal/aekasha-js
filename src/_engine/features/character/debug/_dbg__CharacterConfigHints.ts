@@ -148,13 +148,13 @@ const CONFIG_KEY_HINTS: Record<string, ConfigKeyHint> = {
     step: 0.05,
     min: 0,
     unit: '×',
-    note: 'Acceleration multiplier in the air.',
+    note: "accumulateVeloPerInterval's multiplier off the ground or falling: 0 keeps the take-off velocity, 1 steers as on the ground.",
   },
   accumulateVeloPerInterval: {
     step: 1,
     min: 0,
     unit: 'm/s²',
-    note: 'Acceleration toward the max speed.',
+    note: 'How fast a move changes the horizontal velocity, turning and slowing included (× inTheAirDiminisher in the air, × 1 + crouchingMultiplier crouched).',
   },
   isFallingThreshold: {
     step: 50,
@@ -177,25 +177,25 @@ const CONFIG_KEY_HINTS: Record<string, ConfigKeyHint> = {
   keepMovingAfterJumpThreshold: {
     step: 0.5,
     unit: 'm/s',
-    note: 'Landing with move input and a vertical speed above this zeroes the vertical speed.',
+    note: "A landing with move input zeroes the vertical speed when it's above this, so the move goes on at once (-10: every landing slower than 10 m/s down, and a touch while rising).",
   },
   wallMicroPush: {
     step: 0.01,
     min: 0,
     unit: 'm/s',
-    note: 'Speed away from a wall added while sliding along it: breaks the contact whose friction would hold the character up.',
+    note: 'Speed away from a wall added to a move the wall slide redirects: breaks the contact whose friction would hold the character up.',
   },
   wallNormalMaxY: {
     step: 0.05,
     min: 0,
     max: 1,
-    note: `Wall cast hits with a normal steeper than this (|y|) are floors or ceilings, not walls.\n${NEXT_WALL_CAST}`,
+    note: `A wall cast hit is a wall only when its normal's |y| is at most this (0.7: steeper than about 46°); flatter ones are floors, ceilings or slopes.\n${NEXT_WALL_CAST}`,
   },
   wallCastDistance: {
     step: 0.05,
     min: 0,
     unit: 'm',
-    note: `How far ahead the wall cast looks.\n${NEXT_WALL_CAST}`,
+    note: `How far the wall cast looks along the horizontal velocity (only on a move while isNearWall).\n${NEXT_WALL_CAST}`,
   },
   slopeSlideSpeed: {
     step: 1,

@@ -20,10 +20,10 @@ export type CharacterIntent = {
   /** Move along the facing, after this sub-step's turn (+1 forward, -1 backward). Added to
    * `moveX`/`moveZ`. */
   moveForward: number;
-  /** Turn input, -1..1 (positive = left / counter-clockwise), at `_rotateSpeed`. Overrides
+  /** Turn input, -1..1 (positive = left / counter-clockwise), at `rotateSpeed`. Overrides
    * `faceYaw` and turning to the move direction for this sub-step. */
   turn: number;
-  /** Yaw to turn toward (radians, along the shortest way at `_rotateSpeed`), or null. Overrides
+  /** Yaw to turn toward (radians, along the shortest way at `rotateSpeed`), or null. Overrides
    * turning to the move direction. */
   faceYaw: number | null;
   /** Edge-triggered: the tick tries one jump and clears it. */

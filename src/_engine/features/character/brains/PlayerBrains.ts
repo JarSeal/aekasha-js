@@ -89,7 +89,7 @@ export type TankBrainParams = PlayerBrainCommonParams & {
 export type WorldFixedBrainParams = PlayerBrainCommonParams & {
   /** Each action's bindings (an action without any reads idle). */
   bindings: ActionBindings<DirectionalBrainActions>;
-  /** When the move stops, keep turning in place (at `_rotateSpeed`) until the character faces the
+  /** When the move stops, keep turning in place (at `rotateSpeed`) until the character faces the
    * last direction it moved in: a tap turns it all the way. Default false. */
   turnToLastMoveDirection?: boolean;
   /**

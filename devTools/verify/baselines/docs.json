@@ -2,8 +2,8 @@
   "formatVersion": 2,
   "total": {
     "exports": {
-      "documented": 5140,
-      "total": 5140
+      "documented": 5142,
+      "total": 5142
     },
     "members": {
       "documented": 1529,
@@ -13,8 +13,8 @@
   "subtrees": {
     "engine": {
       "exports": {
-        "documented": 4584,
-        "total": 4584
+        "documented": 4586,
+        "total": 4586
       },
       "members": {
         "documented": 1353,
@@ -91,8 +91,8 @@
     },
     "engine/features/character/controllers/dynamic": {
       "exports": {
-        "documented": 46,
-        "total": 46
+        "documented": 48,
+        "total": 48
       },
       "members": {
         "documented": 0,

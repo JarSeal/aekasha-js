@@ -59,14 +59,14 @@ const refreshWallHit = (c: DynamicCharacterContext) => {
   if (cast.inFlight) return;
   const { state, config, pose, vels } = c;
   _moveDir.set(vels[0], 0, vels[2]);
-  // Optimization: If standing still, wall sliding is irrelevant.
+  // No horizontal velocity, no wall to slide along (nor a direction to cast in)
   if (_moveDir.lengthSq() < 0.001) {
     c.wall.hit.isValid = false;
     return;
   }
   _moveDir.normalize();
   castDir.x = _moveDir.x;
-  castDir.y = 0; // Force horizontal
+  castDir.y = 0;
   castDir.z = _moveDir.z;
 
   // The body plan's creation-time sizes (geometry can't be queried off the active collider
@@ -91,11 +91,11 @@ const refreshWallHit = (c: DynamicCharacterContext) => {
         _wallCastShape,
         0.0,
         config.wallCastDistance,
-        true, // Stop at Penetration
+        true, // Stop at penetration
         QueryFilterFlags.EXCLUDE_SENSORS,
         undefined,
         undefined,
-        c.body, // Exclude Self
+        c.body, // Not the character itself
         undefined,
         cast.debug
       ),
@@ -112,11 +112,11 @@ const refreshWallHit = (c: DynamicCharacterContext) => {
       _wallCastShape,
       0.0,
       config.wallCastDistance,
-      true, // Stop at Penetration
+      true, // Stop at penetration
       QueryFilterFlags.EXCLUDE_SENSORS,
       undefined,
       undefined,
-      c.body, // Exclude Self
+      c.body, // Not the character itself
       undefined,
       cast.debug
     )
@@ -137,38 +137,20 @@ export const slideAlongWall = (c: DynamicCharacterContext, vel: THREE.Vector3) =
   const wallHit = c.wall.hit;
   if (!wallHit.isValid) return;
 
-  // 1. Flatten the Normal (Critical for Vertical Stability)
-  // We strictly ignore the Y component of the wall.
-  // This prevents the wall from pushing us UP or holding us in the air.
+  // The wall's normal flattened: a leaning wall never pushes the character up or holds it in the
+  // air
   const rawNormal = wallHit.normal;
   const flatNormal = _flatNormal.set(rawNormal.x, 0, rawNormal.z).normalize();
 
-  // 2. Use the INTENDED velocity 'vel', not the old body velocity
-  // 'vel' is the vector you calculated from inputs (xAddition, zAddition)
-  const currentX = vel.x;
-  const currentZ = vel.z;
+  // The move about to be written (not the body's velocity before it), horizontally; only a move
+  // into the wall slides
+  const dot = vel.x * flatNormal.x + vel.z * flatNormal.z;
+  if (dot >= 0) return;
 
-  // 3. Calculate Dot Product (Horizontal Only)
-  const dot = currentX * flatNormal.x + currentZ * flatNormal.z;
-
-  // 4. Only slide if we are pushing INTO the wall
-  if (dot < 0) {
-    // Slide Math: Remove the velocity component that points into the wall
-    let slideX = currentX - dot * flatNormal.x;
-    let slideZ = currentZ - dot * flatNormal.z;
-
-    // 5. THE MICRO-PUSH (Fixes "Sticky/Floating" walls)
-    // We add a tiny velocity AWAY from the wall.
-    // This breaks physical contact for the next frame, ensuring Rapier
-    // doesn't apply vertical friction that fights gravity.
-    slideX += flatNormal.x * c.config.wallMicroPush;
-    slideZ += flatNormal.z * c.config.wallMicroPush;
-
-    // 6. Apply back to the output vector
-    vel.x = slideX;
-    vel.z = slideZ;
-    // We explicitly leave vel.y alone so gravity/jumping works perfectly
-  }
+  // The part into the wall goes, plus a push of `wallMicroPush` away from it: the contact breaks
+  // for the next step, so its friction can't fight gravity and hold the character up
+  vel.x = vel.x - dot * flatNormal.x + flatNormal.x * c.config.wallMicroPush;
+  vel.z = vel.z - dot * flatNormal.z + flatNormal.z * c.config.wallMicroPush;
 };
 
 /** The wall sensor's collision handler: counts the touching non-dynamic bodies (isNearWall), and a
@@ -178,10 +160,8 @@ export const createWallSensorHandler =
   (c: DynamicCharacterContext) =>
   (collider1: ColliderAPI, collider2: ColliderAPI, started: boolean) => {
     const { state, config, internal } = c;
-    // Whichever of the pair belongs to the character's own rigid body is "me" — the
-    // wall sensor's own collisionEventFn only ever fires for events that include it.
-    const isColl1Mine = collider1.parentId === c.bodyId;
-    const otherCollider = isColl1Mine ? collider2 : collider1;
+    // The sensor's own collisionEventFn only fires for pairs that include it
+    const otherCollider = collider1.parentId === c.bodyId ? collider2 : collider1;
 
     if (started) {
       const otherBody = getPhysicsWorld().getRigidBodySync(otherCollider.parentId ?? -1);

@@ -124,9 +124,15 @@ export type DynamicCharacterConfig = {
   jumpAmount: number;
   /** Minimum time between jumps (ms). */
   jumpCooldown: number;
-  /** Acceleration multiplier while in the air. */
+  /** `accumulateVeloPerInterval`'s multiplier off the ground or falling (0..1): 0 keeps the
+   * velocity the character left the ground with, 1 steers as on the ground. */
   inTheAirDiminisher: number;
-  /** Acceleration toward the max speed (m/s²). */
+  /** How fast (m/s²) a move changes the horizontal velocity: each step it moves toward the move
+   * direction × the max speed by at most this × the step's length, also when it turns or slows
+   * the character. Times `inTheAirDiminisher` off the ground or falling, and times
+   * 1 + `crouchingMultiplier` while crouching. Grounded speed above the max along the move is cut
+   * at once; without move input the contacts' friction slows it, not this. The default 30
+   * reaches the walking speed (3.7) in about 0.12 s. */
   accumulateVeloPerInterval: number;
   /** How long (ms) the character can be off the ground before it is falling (`isFalling`). */
   isFallingThreshold: number;
@@ -134,14 +140,22 @@ export type DynamicCharacterConfig = {
   runningMultiplier: number;
   /** Max speed multiplier while crouching (the acceleration gets 1 + this). */
   crouchingMultiplier: number;
-  /** Landing with move input and a vertical speed above this (m/s) zeroes the vertical speed. */
+  /** On a landing with move input (the floor sensor touching again before `isFalling`), the next
+   * step zeroes the vertical speed when it's above this (m/s), so the move goes on along the ground
+   * at once instead of the contact absorbing the impact. The default -10 takes every landing slower
+   * than 10 m/s downward, and a touch while still rising too. */
   keepMovingAfterJumpThreshold: number;
-  /** Speed (m/s) away from a wall added while sliding along it: it breaks the contact whose
-   * friction would otherwise hold the character up. */
+  /** Speed (m/s) away from a wall added to a move the wall slide redirects (one into the wall):
+   * it breaks the contact, whose friction would otherwise hold the character up against it. */
   wallMicroPush: number;
-  /** Wall cast hits with a normal steeper than this (|y|) are floors or ceilings, not walls. */
+  /** A wall cast hit is a wall to slide along only when its normal's |y| is at most this: the
+   * default 0.7 takes surfaces steeper than about 46°; flatter ones (floors, ceilings, slopes) are
+   * left to the floor sensor and the ground normal. */
   wallNormalMaxY: number;
-  /** How far ahead (m) the wall cast looks. */
+  /** How far (m) the wall cast looks. The cast is a vertical cylinder as wide as the wall sensor,
+   * 0.9 of the active capsule's straight part high, 0.1 m above its center, swept from the body
+   * along its horizontal velocity; it runs only on a move while the wall sensor touches a
+   * non-dynamic body (`isNearWall`). */
   wallCastDistance: number;
   /** Downhill acceleration (m/s²) on unwalkable slopes, up to `maxVelocity` (gravity can slide
    * the character faster). */

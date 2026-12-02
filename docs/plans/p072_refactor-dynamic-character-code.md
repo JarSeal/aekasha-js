@@ -1,4 +1,4 @@
-Status: in progress | Phase 0 implemented
+Status: in progress | Phases 0-1 implemented
 Category: Characters, Physics
 Blocks: p421_kinematic-character-controller.md (soft: the shared movement config, D3)
 Related: `src/_engine/features/character/CLAUDE.md` (the dynamic controller's modules, the tick's order, step time, the checks), p421_kinematic-character-controller.md (takes D3's keys and D10's crouch shape), p428_character-determinism-in-worker-targets.md (characters stay deterministic on `MAIN_THREAD` only), p422_animation-state-graph-and-ik.md (a skinned mesh's crouch follows D10's pose), p990_follow-ups-from-done-plans.md (its `isMovingTowardsImpossibleSlope` item moved here: D6)
@@ -292,7 +292,7 @@ The other lanes as expected: `CoyoteGap` falls into its gap (no grace time), `Ai
 northward speed West in about 0.5 s and falls short (`airControl` 0.6's baseline), `ThinLedge`
 lands on the rail and rolls over it, `PlatformEdge` lands on the edge and gets on.
 
-### Phase 1: Readability, behaviour kept
+### Phase 1: Readability, behaviour kept — done
 
 - The comments in the engine's style (no numbered upper-case steps); the floor sensor handler split
   into its touch start and touch end; one typed reader of a floor body's user data (stairs, moving
@@ -303,6 +303,24 @@ lands on the rail and rolls over it, `PlatformEdge` lands on the edge and gets o
 
 **Review:** read the diff of `controllers/dynamic/`; in the gym, walk, run, jump and crouch a
 minute with both players: nothing should feel different.
+
+As built:
+
+- `Floor.ts`: the sensor's handler finds the other collider and its body's user data, then calls
+  `onFloorTouchStart` or `onFloorTouchEnd`. `readFloorUserData(body)` and `FloorUserData`
+  (`isStairs`, `isMovingPlatform`) are the one reader, `Platform.ts`' platform lookup included
+  (Phase 3's `jumpMultiplier` goes into `FloorUserData`). `Platform.ts`' `MovingPlatformUserData`
+  is what the toolkit writes (`velo`, `angVelo?`, `friction`; the unread `currentPos` / `prevPos`
+  went). The gym no longer sets `stairsColliderIndex`.
+- The numbered comments rewritten in `Floor.ts`, `Wall.ts` (`slideAlongWall`, same arithmetic
+  order), `Platform.ts` and `Locomotion.ts`' `applyMove`. The config's JSDoc and the debugger's
+  hints say what `accumulateVeloPerInterval`, `inTheAirDiminisher`,
+  `keepMovingAfterJumpThreshold` and the wall settings do; `_rotateSpeed` → `rotateSpeed` in
+  `PlayerBrains.ts` and `CharacterTypes.ts`' intent docs, `_wallNormalMaxY` in the gizmos.
+- Kept for a later phase: a landing hard enough to tumble returns before it sets `isOnStairs`,
+  `isOnMovingPlatform` and `lastIsGroundedState` (`onFloorTouchStart`'s JSDoc says so).
+- Path hashes unchanged: the gym `b32821e1`, `topDownTestScene` `9c4d47e7`, the course
+  `d682823c`.
 
 ### Phase 2: Walls, ledges and the jump over (D5)
 
