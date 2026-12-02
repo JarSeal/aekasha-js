@@ -72,7 +72,8 @@ generated in a worker and added to the atlas while the text draws its fallback f
      left to right) puts a batch's tiles on a shelf edge to edge: one upload a run from a buffer
      of its own (a batch of 50 glyphs touches about 6 shelves). On the PC it costs less than the
      band (fewer bytes) and holds 3.5 % fewer tiles a page than a skyline packer. A context loss
-     regenerates the glyphs. **A cap of glyphs a frame** is needed: placing and writing 522 tiles
+     isn't handled (Phase 3: three r187 doesn't recover from one, so there's nothing to
+     regenerate into). **A cap of glyphs a frame** is needed: placing and writing 522 tiles
      was 3.8-5.6 ms of main-thread work on the PC (step 5).
 4. A full page adds another page: the atlas becomes a 2D array texture (a page per layer; the
    glyph's `atlasRect` gains a layer), so the graph reads with a layer index (a variant bit:
@@ -509,6 +510,54 @@ D1-D2, in this order:
 ### Phase 3: Eviction and the debug tab
 
 D3; the Text tab shows a dynamic font's pages, its queued and evicted glyphs.
+
+**Decided (2026-12-02, with the user):**
+
+- **Only idle glyphs are evicted.** A live text holds copies of its glyphs' atlas rects (its
+  glyph range), so evicting a glyph it draws would draw another glyph in its tile; relaying such
+  texts out (D3 as written) asks for the glyphs again and evicts others, a loop whenever the
+  glyphs in use outgrow the pages. So a runtime glyph counts its users (texts by their last
+  layout, pool slots by their spawn), a glyph at 0 is idle, and the oldest idle glyphs make room;
+  with none idle the pages are full of glyphs in use, and the fallback is drawn as before.
+- **Grow first, evict at `maxPages`** (the phone's growth hitch, Phase 2 step 4: 22-25 ms on
+  WebGPU, one of three 118 ms on WebGL2): a font grows once or twice a session (Latin, Greek and
+  Cyrillic fit on page 0 and at most one more; the Jōyō set on two), and evicting first would
+  flash a returning name's fallback while its glyphs come back. Documented, not changed; no
+  `initialPages`.
+- **Context loss isn't handled:** three r187 doesn't recover from one (`Renderer._onDeviceLost`
+  logs and sets `_isDeviceLost`; neither backend restores, and the engine has no handler), so
+  there are no pages to regenerate into. D2's line amended; when the engine gets a restore path,
+  the pages' part is "evict every runtime glyph and ask again", step 2's path.
+- **The debug tab:** figures and character lists, no per-tile overlay on the page view.
+
+Steps:
+
+1. **Room on the pages** (`GlyphShelfPacker.ts`, `GlyphPages.ts`): `free(place)` leaves a gap on
+   its shelf (adjacent gaps merged); a tile of the shelf's height class takes the first gap it
+   fits; a shelf emptied whole takes any class up to its height. A tile placed in freed space
+   clears its whole slot, padding included (a run's write covers neither its last tile's right
+   padding nor the rows below its tallest: zeros on a fresh page, an old tile's pixels after an
+   eviction, which a bilinear tap at the new tile's edge would read). Tests: the packer, the
+   runs' bytes.
+2. **Glyph use and eviction** (`DynamicFonts.ts`, `FontGrowth.ts`, `TextObjectLayout.ts`,
+   `TextPoolRenderer.ts`, `TextObject.ts`): a use count per runtime glyph (the layout writes the
+   runtime glyphs' indices, a dynamic font only), taken by a text's layout and given back at its
+   next, a font change or its disposal, by a pool slot's spawn and given back at the slot's
+   next; idle glyphs in a `Set` in the order they went idle. A tile that doesn't fit evicts the
+   oldest idle glyphs, its height class's first, then whole shelves; an evicted glyph leaves
+   `glyphIndices` and `asked`, its index reused by the next glyph added (the arrays stop growing;
+   the kerning classes rewritten on reuse). "No room" lasts only while nothing is idle; the full
+   warning means full of glyphs in use. Debug text takes no counts (`plexMono`, static). Tests.
+3. **The debug tab** (`_dbg__TextTab.ts`, `_dbg__TextAtlasWindow.ts`): a dynamic font's row
+   (`dynamic`, atlas + runtime glyphs); the atlas window's page picker (the pages read back,
+   `renderTexturePreviewAsync`'s layers), the figures (pages of `maxPages`, runtime, in use,
+   idle, queued, in flight, waiting to land, failed, evicted, the kerning file), the queued and
+   evicted characters, "Evict idle glyphs"; a debug-info getter on the handle (`@internal`).
+   Tests in `_dbg__Text.test.ts`; the `textShowcase` debugger shot's baseline if the tab's font
+   list shows `plexSansDynamic`.
+4. **The check in the app:** an `@internal` override of the page size and `maxPages` (256² × 2,
+   say) for the check script, eviction under churn on the PC and the phone on both backends (the
+   landing frame, no wrong glyph drawn); `yarn sbp`, the baselines, the text notes, As built.
 
 ### Phase 4: The showcase and the Hub
 

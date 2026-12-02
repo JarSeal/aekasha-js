@@ -10,7 +10,9 @@ import { GLYPH_TILE_STRIDE, type GlyphTiles } from './GlyphTileFormat';
 // the page's 16 MB copy (50 tiles: 0.38 against 0.68 ms of work on WebGPU, 0.21 against 0.36 on
 // WebGL2, on the PC), and an array texture grown by a layer at a time (each growth a GPU copy of
 // the pages so far, 0.2 ms of work) against a texture a page, whose text would split over
-// batches. A growth gives the texture's users the new one (`onTexture`).
+// batches. A growth gives the texture's users the new one (`onTexture`). A run's write covers its
+// tiles' padding right and below too (Phase 3): a tile placed where an evicted one was gets its
+// whole slot cleared, so a bilinear tap at its edge never reads the old tile's pixels.
 
 /**
  * The space right of and below each tile, so a bilinear tap at a tile's edge never reads a
@@ -38,6 +40,9 @@ export type GlyphPages = {
    * and for one that didn't fit (`maxPages` full; listed in `unplaced` by code point).
    */
   addTiles(tiles: GlyphTiles): { places: (GlyphPlace | null)[]; unplaced: number[] };
+  /** Gives a placed tile's space back (an evicted glyph's); its pixels stay until a tile is
+   * placed there. */
+  freeTile(place: GlyphPlace, tileWidth: number): void;
   /** Calls `listener` with the new texture after each growth; returns its remover. */
   onTexture(listener: (texture: THREE.DataArrayTexture) => void): () => void;
   dispose(): void;
@@ -111,11 +116,14 @@ export const createGlyphPages = (opts: {
     }
     grow();
     for (const run of getGlyphRuns(inkedPlaces, sizes, GLYPH_PAGE_PADDING)) {
-      const rowBytes = run.width * channels;
-      const bytes = rowBytes * run.height;
+      // The last tile's padding right and the tallest's below, inside their shelf
+      const width = run.width + GLYPH_PAGE_PADDING;
+      const height = run.height + GLYPH_PAGE_PADDING;
+      const rowBytes = width * channels;
+      const bytes = rowBytes * height;
       if (runBuffer.length < bytes) runBuffer = new Uint8Array(bytes);
       const buffer = runBuffer.subarray(0, bytes);
-      // Zeros where no tile is: the padding and the shelf above a short tile
+      // Zeros where no tile is: the padding and the rows below a short tile
       buffer.fill(0);
       for (const t of run.tiles) {
         const { width, height } = sizes[t];
@@ -126,7 +134,7 @@ export const createGlyphPages = (opts: {
           buffer.set(tiles.pixels.subarray(from, from + tileRow), row * rowBytes + left);
         }
       }
-      gpu.writeRect(texture, run.page, run.x, run.y, run.width, run.height, buffer);
+      gpu.writeRect(texture, run.page, run.x, run.y, width, height, buffer);
     }
     return { places, unplaced };
   };
@@ -140,6 +148,7 @@ export const createGlyphPages = (opts: {
       return layers;
     },
     addTiles,
+    freeTile: (place, tileWidth) => packer.free(place, tileWidth),
     onTexture(listener) {
       listeners.add(listener);
       return () => listeners.delete(listener);

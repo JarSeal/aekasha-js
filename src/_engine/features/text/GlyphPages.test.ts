@@ -6,7 +6,8 @@ import { GLYPH_TILE_STRIDE, type GlyphTiles } from './GlyphTileFormat';
 
 // p395 Phase 2 step 4: a dynamic font's pages on a stand-in GPU (the texture operations
 // recorded): page 0 with the static atlas, a batch's runs and their bytes, the growth by a layer
-// and its listeners, a full font's unplaced glyphs. The real GPU path is GlyphPageGpu.ts'.
+// and its listeners, a full font's unplaced glyphs, a freed tile's slot cleared by the next (Phase
+// 3). The real GPU path is GlyphPageGpu.ts'.
 
 type FakeTexture = { layers: number; dispose: ReturnType<typeof vi.fn> };
 
@@ -77,16 +78,20 @@ describe('createGlyphPages', () => {
       { page: 0, x: 0, y: 32 },
     ]);
     expect(calls.writes.map(({ data, ...rect }) => rect)).toEqual([
-      { page: 0, x: 64, y: 0, width: 42, height: 20 },
-      { page: 0, x: 0, y: 32, width: 10, height: 28 },
+      { page: 0, x: 64, y: 0, width: 44, height: 22 },
+      { page: 0, x: 0, y: 32, width: 12, height: 30 },
     ]);
-    // The first run: tile 1's bytes, the padding's zeros, tile 2's, row after row
+    // The first run: tile 1's bytes, the padding's zeros, tile 2's, row after row, then the
+    // padding right of tile 2 and below both
     const run = calls.writes[0].data;
-    const at = (x: number, y: number) => run[(y * 42 + x) * 4];
+    const at = (x: number, y: number) => run[(y * 44 + x) * 4];
     expect([at(0, 0), at(19, 19), at(20, 5), at(21, 5), at(22, 0), at(41, 19)]).toEqual([
       1, 1, 0, 0, 2, 2,
     ]);
-    expect(calls.writes[1].data.every((value) => value === 4)).toBe(true);
+    expect([at(42, 0), at(43, 19), at(0, 20), at(41, 21)]).toEqual([0, 0, 0, 0]);
+    const second = calls.writes[1].data;
+    expect(second.filter((value) => value === 4)).toHaveLength(10 * 28 * 4);
+    expect(second[(28 * 12 + 10) * 4]).toBe(0);
   });
 
   it('grows by a layer when a batch opens a page, telling the texture’s users', () => {
@@ -136,6 +141,40 @@ describe('createGlyphPages', () => {
     });
     const tiles = makeTiles([[10, 10]]);
     pages.addTiles({ ...tiles, pixels: tiles.pixels.subarray(0, 100) });
-    expect(calls.writes[0].data).toHaveLength(100);
+    // The tile and its padding
+    expect(calls.writes[0].data).toHaveLength(12 * 12);
+  });
+
+  it('places a tile where a freed one was, clearing its whole slot', () => {
+    const { gpu, calls } = createFakeGpu();
+    const noAtlas = { ...staticAtlas, width: 0, height: 0 };
+    const pages = createGlyphPages({
+      gpu,
+      pageSize: 64,
+      channels: 4,
+      maxPages: 1,
+      staticAtlas: noAtlas,
+    });
+    // Two 30 × 20 tiles fill the 24 class's shelf, a 62 × 38 the 40 class's below: a third
+    // 30 × 20 has no room
+    const first = pages.addTiles(
+      makeTiles([
+        [30, 20],
+        [30, 20],
+      ])
+    );
+    pages.addTiles(makeTiles([[62, 38]]));
+    expect(pages.addTiles(makeTiles([[30, 20]])).unplaced).toEqual([0x100]);
+    pages.freeTile(first.places[0]!, 30);
+    calls.writes.length = 0;
+    const { places } = pages.addTiles(makeTiles([[20, 18]]));
+    expect(places).toEqual([{ page: 0, x: 0, y: 0 }]);
+    // Its 22 × 20 slot: the tile, then zeros where the freed tile's pixels were
+    expect(calls.writes.map(({ data, ...rect }) => rect)).toEqual([
+      { page: 0, x: 0, y: 0, width: 22, height: 20 },
+    ]);
+    const data = calls.writes[0].data;
+    expect(data.filter((value) => value === 1)).toHaveLength(20 * 18 * 4);
+    expect([data[(0 * 22 + 21) * 4], data[(19 * 22 + 0) * 4]]).toEqual([0, 0]);
   });
 });

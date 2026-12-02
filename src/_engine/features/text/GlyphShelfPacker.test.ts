@@ -97,3 +97,91 @@ describe('getGlyphRuns', () => {
     ]);
   });
 });
+
+describe('createGlyphShelfPacker’s free', () => {
+  // One page of 64: a 24 class shelf holds two 30 wide tiles (32 with the padding)
+  const small = { pageSize: 64, maxPages: 1, heightStep: 8, padding: 2 };
+
+  it('gives a slot to the next tile of the shelf’s class, and not to another class', () => {
+    const packer = createGlyphShelfPacker(small);
+    const a = packer.place(30, 20) as GlyphPlace;
+    packer.place(30, 20);
+    packer.place(62, 38);
+    expect(packer.place(30, 20)).toBeNull();
+    packer.free(a, 30);
+    // 10 high is the 16 class: the 24 class's gap isn't its
+    expect(packer.place(30, 10)).toBeNull();
+    expect(packer.place(20, 18)).toEqual({ page: 0, x: 0, y: 0 });
+    // The gap's other 10 pixels: 8 + 2
+    expect(packer.place(8, 20)).toEqual({ page: 0, x: 22, y: 0 });
+    expect(packer.place(1, 20)).toBeNull();
+  });
+
+  it('moves the free space back when the freed slot ends at it, and merges gaps', () => {
+    const packer = createGlyphShelfPacker({ ...small, pageSize: 128 });
+    const tiles = [0, 1, 2, 3].map(() => packer.place(30, 20) as GlyphPlace);
+    expect(tiles.map((t) => t.x)).toEqual([0, 32, 64, 96]);
+    packer.free(tiles[3], 30);
+    expect(packer.place(30, 20)).toEqual({ page: 0, x: 96, y: 0 });
+    packer.free(tiles[1], 30);
+    packer.free(tiles[2], 30);
+    // One gap of 64: a 62 wide tile fits where neither slot alone held it
+    expect(packer.place(62, 20)).toEqual({ page: 0, x: 32, y: 0 });
+  });
+
+  it('empties a shelf whole, and lets a lower class take it when no region has room', () => {
+    const packer = createGlyphShelfPacker(small);
+    const a = packer.place(30, 20) as GlyphPlace;
+    const b = packer.place(30, 20) as GlyphPlace;
+    packer.place(62, 38);
+    expect(packer.place(60, 10)).toBeNull();
+    packer.free(b, 30);
+    packer.free(a, 30);
+    // The 24 shelf, empty, takes the 16 class from its left
+    expect(packer.place(60, 10)).toEqual({ page: 0, x: 0, y: 0 });
+    expect(packer.place(30, 20)).toBeNull();
+  });
+
+  it('refuses a place that holds no tile', () => {
+    const packer = createGlyphShelfPacker(small);
+    const a = packer.place(30, 20) as GlyphPlace;
+    expect(() => packer.free({ ...a, y: 8 }, 30)).toThrow(/No tile/);
+    expect(() => packer.free({ ...a, x: 40 }, 30)).toThrow(/No tile/);
+  });
+
+  it('never overlaps two live tiles while tiles come and go', () => {
+    const packer = createGlyphShelfPacker({ ...options, maxPages: 2 });
+    let seed = 7;
+    const random = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
+    const live: { at: GlyphPlace; w: number; h: number }[] = [];
+    let placed = 0;
+    for (let i = 0; i < 4000; i++) {
+      if (live.length && random() < 0.45) {
+        const [gone] = live.splice(Math.floor(random() * live.length), 1);
+        packer.free(gone.at, gone.w);
+        continue;
+      }
+      const w = 4 + Math.floor(random() * 30);
+      const h = 10 + Math.floor(random() * 40);
+      const at = packer.place(w, h);
+      if (!at) continue;
+      placed++;
+      live.push({ at, w, h });
+    }
+    expect(placed).toBeGreaterThan(1500);
+    for (let i = 0; i < live.length; i++) {
+      const a = live[i];
+      expect(a.at.x + a.w + 2 <= 256 && a.at.y + a.h + 2 <= 256).toBe(true);
+      for (let j = i + 1; j < live.length; j++) {
+        const b = live[j];
+        const overlaps =
+          a.at.page === b.at.page &&
+          a.at.x < b.at.x + b.w + 2 &&
+          b.at.x < a.at.x + a.w + 2 &&
+          a.at.y < b.at.y + b.h + 2 &&
+          b.at.y < a.at.y + a.h + 2;
+        if (overlaps) expect.fail(`live tiles ${i} and ${j} overlap`);
+      }
+    }
+  });
+});

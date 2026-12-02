@@ -4,7 +4,9 @@
 // page (a skyline packer's batch spans old glyphs, so its band needs the page's 16 MB copy). On
 // Plex Sans' Latin, Greek and Cyrillic at 48 px, 8 px classes hold 3.5 % fewer tiles on a page
 // than a skyline packer, 2 % at 32 px. Page 0 starts with the static atlas in its top left
-// corner: its shelves open to the right of it and below it. Import-free.
+// corner: its shelves open to the right of it and below it. A freed tile (Phase 3, an evicted
+// glyph's) leaves a gap on its shelf, which a tile of the shelf's height class can take, and a
+// shelf emptied whole takes any class up to its own height. Import-free.
 
 /**
  * Where a tile goes: its page (the array texture's layer) and its top left pixel.
@@ -28,7 +30,20 @@ export type GlyphRun = {
 
 /** A rect of a page shelves open in, from its top */
 type Region = { page: number; left: number; right: number; top: number; bottom: number };
-type Shelf = { page: number; y: number; height: number; x: number; right: number };
+/** A shelf: `height` its rows, `classHeight` the tiles' class it takes now (`height` until it's
+ * emptied and taken by a lower class), `x` the free space's start, `gaps` freed slots left of it
+ * (by x, never touching each other or `x`), `tiles` how many it holds */
+type Shelf = {
+  page: number;
+  y: number;
+  height: number;
+  classHeight: number;
+  left: number;
+  x: number;
+  right: number;
+  gaps: { x: number; width: number }[];
+  tiles: number;
+};
 
 /**
  * The packer's options: the pages' side, how many there may be, the shelves' height step, the
@@ -46,7 +61,8 @@ export type GlyphShelfPackerOptions = {
 
 /**
  * A packer of tiles into shelves on up to `maxPages` pages. `place` returns null when no page
- * has room (the caller evicts or keeps the fallback). `pageCount` is how many pages hold a shelf.
+ * has room (the caller evicts or keeps the fallback), `free` gives a placed tile's slot back.
+ * `pageCount` is how many pages hold a shelf.
  * @internal
  */
 export const createGlyphShelfPacker = (opts: GlyphShelfPackerOptions) => {
@@ -77,41 +93,119 @@ export const createGlyphShelfPacker = (opts: GlyphShelfPackerOptions) => {
     });
   };
 
+  /** The shelves by page and row, for `free` */
+  const shelvesAt = new Map<number, Shelf>();
+  const shelfKey = (page: number, y: number) => page * (pageSize + 1) + y;
+
   const openShelf = (width: number, height: number): Shelf | null => {
     for (const region of regions) {
       if (region.right - region.left < width || region.bottom - region.top < height) continue;
-      const shelf = {
+      const shelf: Shelf = {
         page: region.page,
         y: region.top,
         height,
+        classHeight: height,
+        left: region.left,
         x: region.left,
         right: region.right,
+        gaps: [],
+        tiles: 0,
       };
       region.top += height;
       shelves.push(shelf);
+      shelvesAt.set(shelfKey(shelf.page, shelf.y), shelf);
       return shelf;
     }
     return null;
+  };
+
+  /** A tile more on a shelf, at `x` */
+  const take = (shelf: Shelf, x: number): GlyphPlace => {
+    shelf.tiles++;
+    return { page: shelf.page, x, y: shelf.y };
+  };
+
+  /** A gap of a shelf of the class wide enough: the first one, shrunk from its left */
+  const takeGap = (height: number, width: number): GlyphPlace | null => {
+    for (const shelf of shelves) {
+      if (shelf.classHeight !== height) continue;
+      for (let i = 0; i < shelf.gaps.length; i++) {
+        const gap = shelf.gaps[i];
+        if (gap.width < width) continue;
+        const x = gap.x;
+        gap.x += width;
+        gap.width -= width;
+        if (!gap.width) shelf.gaps.splice(i, 1);
+        return take(shelf, x);
+      }
+    }
+    return null;
+  };
+
+  /** The lowest empty shelf at least `height` high, taken by the class */
+  const takeEmptyShelf = (height: number, width: number): Shelf | null => {
+    let best: Shelf | null = null;
+    for (const shelf of shelves) {
+      if (shelf.tiles || shelf.height < height || shelf.right - shelf.left < width) continue;
+      if (!best || shelf.height < best.height) best = shelf;
+    }
+    if (best) best.classHeight = height;
+    return best;
   };
 
   const place = (tileWidth: number, tileHeight: number): GlyphPlace | null => {
     const width = tileWidth + padding;
     const height = Math.ceil((tileHeight + padding) / heightStep) * heightStep;
     if (width > pageSize || height > pageSize) return null;
-    let shelf = shelves.find((s) => s.height === height && s.x + width <= s.right) ?? null;
-    if (!shelf) shelf = openShelf(width, height);
+    let shelf = shelves.find((s) => s.classHeight === height && s.x + width <= s.right) ?? null;
+    if (!shelf) {
+      const gap = takeGap(height, width);
+      if (gap) return gap;
+      shelf = openShelf(width, height) ?? takeEmptyShelf(height, width);
+    }
     while (!shelf && pageCount < maxPages) {
       addPage();
       shelf = openShelf(width, height);
     }
     if (!shelf) return null;
-    const at = { page: shelf.page, x: shelf.x, y: shelf.y };
+    const at = take(shelf, shelf.x);
     shelf.x += width;
     return at;
   };
 
+  /** Gives a placed tile's slot back: a gap, merged with its neighbours, or the free space's
+   * start moved back when it ends there; a shelf left empty is whole again */
+  const free = (at: GlyphPlace, tileWidth: number) => {
+    const shelf = shelvesAt.get(shelfKey(at.page, at.y));
+    if (!shelf || !shelf.tiles || at.x < shelf.left || at.x >= shelf.x) {
+      throw new Error(`No tile at page ${at.page}, ${at.x}, ${at.y} to free.`);
+    }
+    if (!--shelf.tiles) {
+      shelf.x = shelf.left;
+      shelf.gaps.length = 0;
+      return;
+    }
+    const { gaps } = shelf;
+    let start = at.x;
+    let end = at.x + tileWidth + padding;
+    // The gaps are by x: merge with the one ending at the start and the one starting at the end
+    let i = 0;
+    while (i < gaps.length && gaps[i].x < start) i++;
+    if (i > 0 && gaps[i - 1].x + gaps[i - 1].width === start) {
+      start = gaps[--i].x;
+      gaps.splice(i, 1);
+    }
+    if (i < gaps.length && gaps[i].x === end) {
+      end += gaps[i].width;
+      gaps.splice(i, 1);
+    }
+    if (end === shelf.x) shelf.x = start;
+    else gaps.splice(i, 0, { x: start, width: end - start });
+  };
+
   return {
     place,
+    free,
     /** How many pages hold a shelf (the array texture's layers needed) */
     get pageCount() {
       return pageCount;
