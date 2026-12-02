@@ -570,8 +570,10 @@ the texts or labels, except the text sync, the texts' system's own time a frame;
 - **HTML anchors cost the main thread about 4 times what MSDF labels do**, and the MSDF labels
   almost no GPU time here: pick by what the label does ([HTML or MSDF labels](#html-or-msdf-labels)),
   not by its cost, until a thousand or so.
-- Fonts cost their atlas's VRAM and download ([What a font costs](#what-a-font-costs)), text
-  decals their samples where they lie (the Decals page's
+- Fonts cost their atlas's VRAM and download ([What a font costs](#what-a-font-costs)), a
+  dynamic font its pages and subset too
+  ([What a dynamic font ships](#what-a-dynamic-font-ships)), text decals their samples where they
+  lie (the Decals page's
   [What text decals cost](hub:features/decals#what-text-decals-cost)).
 
 The handbook's [at a glance](repo:docs/techniques/text-fonts.md#at-a-glance) table has these with
@@ -598,8 +600,10 @@ The debug drawer's **Text** tab lists every text (a search by id, name or string
 and size; a visibility toggle) and opens a text's edit window: every option, its position and
 rotation, its box and batch. "Show text boxes" outlines each text where it's drawn. The Batches
 pane shows each batch's font, variant (its effects included), cell and fill, and a font's row
-opens its atlas at 1:1 with
-a channel picker (the RGB median, each channel, the true distance in alpha).
+opens its atlas at 1:1 with a channel picker (the RGB median, each channel, the true distance in
+alpha). A dynamic font's row shows its atlas and runtime glyphs and its pages, and its window
+adds them live: the glyphs in use and idle, the requests, the evictions, the characters queued,
+evicted, without room or not in its subset, any page to show, and "Evict idle glyphs".
 
 ### Debug text
 
@@ -687,13 +691,115 @@ text decals; the save entries of its texts and decals and the debug scenes' incl
 which the encode reads. The gather never encodes: a new character makes the font stale, and the
 gather warns, naming the font, the characters, the scenes and `yarn assets --only <id>`. Until
 then the text draws the fallback glyph, and `yarn build` fails on a stale font a shipped scene
-writes. Text your code builds (a score, a player's name) isn't in the data: name its characters
-in `chars` or a strings file.
+writes. Text your code builds (a score) isn't in the data: name its characters in `chars` or a
+strings file. Text nobody can know at build time (a player's name) needs a
+[dynamic font](#dynamic-fonts).
 
 ::: note
 A material's text decals are collected from its JSON as written: a material's save entries
 (`__saveData`) aren't applied to the collection yet.
 :::
+
+## Dynamic fonts
+
+A player's name, a chat line or a language added later holds characters no atlas was made with.
+A dynamic font makes them while the app runs: it ships its atlas like any font, plus a subset of
+its font file, and a character the atlas lacks is drawn as the fallback glyph for a frame or two,
+then as itself, once the assets worker has made it from the subset. `dynamic` in the font's JSON
+is all it takes (the showcase's Plex Sans: an ASCII atlas, the rest of Latin, Greek and Cyrillic
+at runtime):
+
+<<< src/app/scenes/textShowcase/plexSansDynamic.font.json {14-16}
+
+A text in it is any text, from code or a scene JSON. The showcase's name board is set in Plex Sans
+JP, whose `dynamic` adds kana and kanji, and a UI kit text field writes into it at every
+keystroke:
+
+<<< src/app/scenes/textShowcase/textShowcaseDynamic.ts#text-dynamic-name
+
+<<< src/app/scenes/textShowcase/textShowcaseDynamic.ts#text-dynamic-field
+
+- **`scripts`** ([`FontDynamicScript`](api:FontDynamicScript)) is what the runtime can add:
+  `LATIN` (ASCII, Latin-1, Latin Extended-A, -B and Additional, punctuation and currency),
+  `GREEK`, `CYRILLIC`, `KANA` (hiragana, katakana, CJK punctuation and the fullwidth forms),
+  `JOYO_KANJI` (the 2,136 jōyō kanji) and `JINMEIYO_KANJI` (the 864 kanji of given names). The
+  kanji are Japan's official lists, not a Unicode block: Plex Sans JP's kanji would be about 3 MB
+  of subset. A character the font doesn't have isn't in the subset, and keeps the fallback.
+- **`maxPages`** (1 to 16, default 4) is how many pages its glyphs may fill (see
+  [Pages and eviction](#pages-and-eviction)).
+- **Put what you know in the atlas** (`charset`): an atlas glyph is there from the first frame, an
+  MTSDF with sharp corners, and costs no worker time. The dynamic glyphs are for the rest.
+
+### What a dynamic font ships
+
+- **Two more files**, which the encoder writes beside the atlas and its layout and the app
+  downloads with the font's first runtime glyph, not before: the font's subset (a TrueType file of
+  the scripts' characters the atlas lacks, without hinting or layout tables) and its kerning pairs
+  with a subset character. Measured, gzipped: Plex Sans with Latin, Greek and Cyrillic past an
+  ASCII atlas (730 characters) a 28.3 kB subset and a 21.8 kB kerning file; Plex Sans JP with
+  every script (3,866 characters) a 565 kB subset (Latin, Greek and Cyrillic 23 kB, kana 28, the
+  jōyō kanji 350, the jinmeiyō kanji 156) and 17.7 kB of kerning. Pick the scripts your players
+  write: the kanji are most of it.
+- **The code**, loaded the same way: the runtime side ({{sbp:app.chunk:assets/DynamicFonts.js}})
+  with a dynamic font's load, the glyph maker
+  ({{sbp:app.chunk:assets/AssetsSwitchGlyphs.js@AssetsWorker}}) in the assets worker with the
+  first glyph. An app whose fonts are all static downloads none of it.
+- **GPU memory:** a dynamic font draws from pages of 2048² pixels, 16 MiB each (4 MiB for an `SDF`
+  font), the first one made by the font's first text, with the atlas copied into its corner.
+
+### When a character comes
+
+- **The fallback first:** a text meeting a character its font's atlas lacks asks the font for it
+  (once per character) and draws the fallback glyph meanwhile. The worker reads the subset once,
+  makes the characters asked for (up to 64 a request), and the glyphs land on the font's pages at
+  the start of a frame (up to 64 a frame), where the texts that waited for them are laid out again:
+  they draw their glyphs in the frame they land, kerned.
+- **Measured in the showcase** (a desktop with an RDNA 3 GPU, and a phone with an Adreno 6xx, on
+  WebGPU and WebGL2 alike): a kanji typed into the field drew 2 frames after it was written (on
+  the phone at most 3), a pasted name of 31 new kanji in 4 frames (5 or 6). The texts' own time in
+  a frame where glyphs landed was 0.1 ms for a typed character and 0.5 to 0.7 for the 31 (on the
+  phone 0.5 and 1.6 to 1.8). The desktop dropped no frame; the phone's few long frames while
+  typing were its own (the texts' time never passed 1.3 ms).
+- **Make a dynamic font's first text early:** it makes the font's pages (16 MiB) and its shader,
+  which cost a phone 2 or 3 frames. A loading screen's text, or a hidden one, does it before the
+  player starts typing.
+- **Screen text pools ask without waiting:** a spawn draws the fallback, and a later spawn the
+  glyph.
+- **A character the subset doesn't have** keeps the fallback, named in a warning (debug builds).
+  A text has one font, and the engine falls back to no other: a name in two scripts needs a font
+  with both. The showcase's Plex Sans JP has Latin and kana, but not every Vietnamese letter
+  (`Đặng` keeps two fallbacks), and neither font has Hangul.
+
+### Pages and eviction
+
+- **A full page adds a page**, a layer of one texture, so a text whose glyphs are on two pages is
+  still one draw. Adding one cost a phone a frame (22 to 25 ms on WebGPU, up to 118 on WebGL2), so
+  it happens rarely: Latin, Greek and Cyrillic fit the first page and at most one more, the jōyō
+  kanji two.
+- **At `maxPages`, glyphs no text draws make room**, the least recently used first. A glyph a text
+  draws is never evicted. A text gives its glyphs back when it changes its string or font, or is
+  disposed, so a chat that scrolls on frees what it no longer shows.
+- **Full of glyphs in use**, a new character keeps the fallback (warned once) until a text lets
+  one go. Raise `maxPages`, or keep fewer characters on screen at once.
+
+### What a dynamic font doesn't do
+
+- **Sharp corners at any size:** a runtime glyph is a single-channel distance field (written into
+  every channel, so the effects work on it as on any glyph), not an MTSDF: magnified far past the
+  atlas's `size`, its corners round. An atlas glyph keeps them.
+- **CFF fonts:** a font whose outlines are CFF (most OTFs) is refused with `dynamic`, with a
+  message naming its TrueType-flavoured build (a TTF, or a WOFF made from one).
+- **Text decals:** a decal draws from the atlas, not the pages, so a runtime glyph is the fallback
+  in a [text decal](hub:features/decals#text-decals) (warned). Put a decal's characters in the
+  atlas.
+- **Shaping:** a character is a glyph, as in every font here: scripts whose letters join or
+  reorder (Arabic, the Indic scripts, Thai) don't draw right.
+- **`yarn importFont`** writes a static font: add `dynamic` to its JSON, and the dev server
+  encodes it again.
+- **The subset is renamed** `AekashaDynamicSubset`, its licence and copyright notices kept: the
+  SIL Open Font License counts a subset as a modified font, which may not use the family's
+  Reserved Font Name (IBM Plex reserves "Plex"). The subset ships, so the font's licence must allow
+  shipping the font itself, not only an atlas (see [Licences](#licences)).
 
 ## `yarn importFont`
 
@@ -794,10 +900,12 @@ its own.
 
 ## Licences
 
-The source font never ships: a build copies only the atlas and the layout. But the atlas holds the
-glyphs' shapes, so the font's licence decides whether you may ship it in an app: open licences
-(the OFL of most of Google Fonts and IBM Plex) allow it, a foundry's desktop licence often
-doesn't. The handbook has the
+A static font's file never ships: a build copies only the atlas and the layout. But the atlas
+holds the glyphs' shapes, so the font's licence decides whether you may ship it in an app: open
+licences (the OFL of most of Google Fonts and IBM Plex) allow it, a foundry's desktop licence
+often doesn't. A dynamic font ships a subset of its file too, renamed (see
+[What a dynamic font doesn't do](#what-a-dynamic-font-doesnt-do)): its licence must allow
+embedding the font itself. The handbook has the
 [checklist](repo:docs/techniques/text-fonts.md#licences).
 
 ## Key APIs
@@ -834,7 +942,8 @@ doesn't. The handbook has the
   [`FontData`](api:FontData) and [`FontMetrics`](api:FontMetrics).
 - [`getFontGlyphIndex`](api:getFontGlyphIndex) and [`getFontKerningKey`](api:getFontKerningKey).
 - The asset's types: [`FontAsset`](api:FontAsset), [`FontType`](api:FontType),
-  [`FontCharsetPreset`](api:FontCharsetPreset) and [`SceneFontDef`](api:SceneFontDef).
+  [`FontCharsetPreset`](api:FontCharsetPreset), [`FontDynamicScript`](api:FontDynamicScript)
+  (a dynamic font's `scripts`) and [`SceneFontDef`](api:SceneFontDef).
 
 ## Read more
 

@@ -11,9 +11,11 @@ numbers by the hundred without allocating; and debug code writes at any point wi
 The fonts are made for the GPU. A font is a `*.font.json` beside a TTF, OTF or WOFF: the asset
 pipeline encodes it into a distance field atlas, each glyph's shape stored as the distance to its
 outline, so it stays sharp at any size and angle. The atlas holds only the characters you ask for,
-and a scene loads its fonts with its assets. The texts of a font are drawn together, a few draws
-for thousands of them, and the renderer is a chunk of its own that an app without texts never
-downloads.
+and a scene loads its fonts with its assets. For text nobody can know at build time, a player's
+name or a chat line, a dynamic font makes the characters its atlas lacks while the app runs, in
+Latin, Greek, Cyrillic, kana or kanji, each drawn a frame or two after it's typed. The texts of a
+font are drawn together, a few draws for thousands of them, and the renderer is a chunk of its own
+that an app without texts never downloads.
 
 ::: scene textShowcase
 A walk along an avenue of signposted stations, each sign a text itself: a player starts at the
@@ -33,7 +35,9 @@ over it. **Screen text**: damage numbers, crits, heals and misses over a dummy h
 second, and gold paid out by a chest. **Decals**: text painted on a crate, a barrel, a wall and a
 rock, and in materials (the [Decals](hub:features/decals) page's). **HTML / CSS**: the Labels
 station again with the UI kit's world anchors in place of the MSDF labels, CSS effects beside
-them, and the [HTML or MSDF labels](#html-or-msdf-labels) table on a board. The debug drawer's
-Text showcase tab flies the camera to each station; the Text tab lists and edits every text. The
-[text showcase example](hub:examples/text) walks through it.
+them, and the [HTML or MSDF labels](#html-or-msdf-labels) table on a board. **Dynamic fonts**:
+type your name into a HUD field and see it on a board and over the player in Latin, Greek,
+Cyrillic, kana or kanji, made as you type, beside a guest book of names in every script. The
+debug drawer's Text showcase tab flies the camera to each station; the Text tab lists and edits
+every text. The [text showcase example](hub:examples/text) walks through it.
 :::

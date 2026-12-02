@@ -1,4 +1,4 @@
-Status: in progress | Phases 1-3 implemented
+Status: in progress | Phases 1-4 implemented
 Category: Text, Assets
 Epic: p390_text-rendering-and-text-decals.md
 Related: `src/_engine/kernel/init/CLAUDE.md` (the assets worker and its lazily imported jobs), `devTools/sbp/CLAUDE.md` (the lazy chunk's budget)
@@ -612,7 +612,7 @@ As built (the text notes' Dynamic pages, Dynamic fonts at runtime and Text debug
     chunks, the plan's internal exports in `api.json`, the docs at 100 %, no debug code in the
     production build or the embeds.
 
-### Phase 4: The showcase and the Hub
+### Phase 4: The showcase and the Hub — done
 
 A "type your name" station in `textShowcase` (a UI kit text field writing into a world text with
 Latin, Cyrillic and a few CJK characters); the Text page's Dynamic fonts section;
@@ -749,6 +749,36 @@ Steps:
    MSDF, the CFF refusal, the renamed subset, text decals' fallback, no shaping), its intro, tags
    and Key APIs; `docs/techniques/text-fonts.md`; `features/text/CLAUDE.md`,
    `devTools/assetPipeline/CLAUDE.md`, `readme.md`; `yarn hub:build`.
+   - As built: **the Text page** (`hub/pages/features/text/`): `## Dynamic fonts` between Fonts
+     and `yarn importFont` (`plexSansDynamic.font.json` whole, its `dynamic` lines highlighted,
+     and the station's `text-dynamic-name` and `text-dynamic-field` regions; `scripts`,
+     `maxPages`, the atlas for what you know), its `### What a dynamic font ships` (the subsets'
+     and kerning files' sizes by hand: assets, not in the SBP report; the code's with
+     `{{sbp:app.chunk:assets/DynamicFonts.js}}` and `…AssetsSwitchGlyphs.js@AssetsWorker}}`;
+     16 MiB a page), `### When a character comes` (step 3's frames and landing costs, the font's
+     first text early, pools, no font fallback), `### Pages and eviction` and `### What a
+     dynamic font doesn't do` (SDF corners, CFF, text decals, shaping, `yarn importFont` writes a
+     static font, the renamed subset). Also: Collecting points a player's name at it, Licences
+     (a static font's file never ships; a dynamic font's subset does), Debugging (the dynamic
+     row and atlas window), Performance, Key APIs (`FontDynamicScript`), the intro, the scene
+     panel's station, the tags and description. **The example page** (`hub/pages/examples/text/`,
+     not in the step's list): fourteen stations, the stations table's `dynamic` row, the file
+     list, the build order, a `## The Dynamic fonts station` section (the panel's keys in prose:
+     no region for the `keydown` stop) with a dev-only note on the `dynamic` variant, Try it.
+     **The handbook:** `text-fonts.md`'s `## Dynamic fonts` after Charsets (the fields, the
+     scripts table, the showcase's two fonts, `### What the source needs`, `### What a dynamic
+     font costs`: a desktop / phone table from step 3 and Phase 3 step 4) and its static-only
+     lines (What it is, Best for, Formats' Out, the set-up table, Licences, Variations' Text
+     players type and CJK, a new Two fonts for one name, the checklist, the example ids);
+     `docs/techniques/README.md`'s Which text for my game (typed names and chat a row of their
+     own). **The notes:** `features/text/CLAUDE.md` (the six scripts, `FontCharsets.ts`' lists,
+     `DynamicFonts.js` 5.5 kB, the verification scene's fourteen stations with Dynamic fonts;
+     its `FONT_DYNAMIC_SCRIPTS` still listed three until now), `devTools/assetPipeline/CLAUDE.md`
+     (the kanji lists, `plexSansJpDynamic`'s encode), `readme.md` (the Text feature, the
+     examples' fourteen stations; the Roadmap's item removed). `yarn hub:build`: 151 pages, no
+     new warning (the search index 817 KiB gzipped against its 450, as before). The Text page's
+     `guide.md` wasn't Prettier-clean before the step (code blocks and tables elsewhere): only
+     the step's lines were kept to 100 columns, the rest left as it was.
 
 ### Phase 5: Versions and done
 
