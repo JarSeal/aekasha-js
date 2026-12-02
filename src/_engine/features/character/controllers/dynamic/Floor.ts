@@ -67,7 +67,10 @@ export const refreshFloorNormal = (c: DynamicCharacterContext) => {
   castPos.x = pose[0];
   castPos.y = pose[1];
   castPos.z = pose[2];
-  const probes = state.isCrouching ? c.dims.crouching : c.dims.standing;
+  // A leaning crouch (a body plan's crouch pose) keeps the body's center and its support where they
+  // are standing; only a crouch collider swapped in shortens the body
+  const probes =
+    state.isCrouching && !c.bodyPlan.getCrouchPose ? c.dims.crouching : c.dims.standing;
   recordCastShot(cast.shot, castPos, rayDown, probes.floorRayLength, state.isCrouching);
   const world = getPhysicsWorld();
   if (!isWorkerTarget()) {

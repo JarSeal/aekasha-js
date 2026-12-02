@@ -128,6 +128,10 @@ const CONFIG_KEY_HINTS: Record<string, ConfigKeyHint> = {
     step: 1,
     note: "Turn toward the move direction while moving. The intent's turn and faceYaw override it.",
   },
+  turnToLastMoveDirection: {
+    step: 1,
+    note: 'With turnToMoveDirection: a move that stops early is turned all the way (a tap turns fully); off, the character turns only while the move lasts. The player brains read it at the release.',
+  },
   maxVelocity: { step: 0.1, min: 0, unit: 'm/s', note: 'Max walking speed.' },
   maxWalkableAngle: {
     step: 1,

@@ -1,17 +1,31 @@
 import * as THREE from 'three/webgpu';
+import { WALL_CAST_STEP_CLEARANCE } from '../../CharacterBodyPlans';
 import type { CharacterCrouchPose } from '../../CharacterTypes';
+import { getPhysicsWorld } from '../../../physics/PhysicsState';
 import type { ColliderAPI } from '../../../physics/types/PhysicsColliderTypes';
 import type { PhysVector } from '../../../physics/types/PhysicsCommonTypes';
-import { setRot, setVec } from './Casts';
+import { QueryFilterFlags } from '../../../physics/types/PhysicsQueryTypes';
+import { castPos, isWorkerTarget, setRot, setVec } from './Casts';
 import type { DynamicCharacterContext } from './DynamicCharacterData';
 
 // Crouching: `crouchBlend` moves toward the intent's `crouch` over `crouchTransitionTime`, and the
 // body plan's crouch pose turns the solid collider (MAIN) and the wall sensor about its pivot (the
 // humanoid capsule leans forward). A body plan without a crouch pose swaps MAIN for its CROUCH
-// collider at once.
+// collider at once. Standing up waits until the standing capsule fits (`isCrouchBlocked`).
 
 /** A blend this close to its target is at it (the per-step amounts don't add up exactly). */
 const BLEND_EPSILON = 1e-6;
+/** How much (m) narrower and lower than the standing capsule the stand-up check is: a wall or a
+ * ceiling the body only touches doesn't keep it crouched. */
+const STAND_UP_MARGIN = 0.02;
+/** How far (m) up the stand-up check is cast: Rapier (0.21.0) reports no hit for a shape cast
+ * whose max time of impact is 0, even when it starts overlapping something, while any length
+ * reports that overlap at time of impact 0. */
+const STAND_UP_CAST_DISTANCE = 1e-4;
+
+const _standUpShape = { type: 'CAPSULE' as const, halfHeight: 0, radius: 0 };
+const _bodyRotation = { x: 0, y: 0, z: 0, w: 1 };
+const _up = { x: 0, y: 1, z: 0 };
 
 const _pose: CharacterCrouchPose = {
   pivot: { x: 0, y: 0, z: 0 },
@@ -39,8 +53,83 @@ const poseCollider = (collider: ColliderAPI, rest: PhysVector) => {
   collider.setRotationWrtParent(setRot(rotation.x, rotation.y, rotation.z, rotation.w));
 };
 
-/** Moves `crouchBlend` one step toward the intent's `crouch` and poses the colliders when it
- * changed. Only while the controller moves the body: in `PHYSICS_ONLY` the pose holds. */
+/**
+ * Whether the standing capsule (`MAIN` at rest, from the step clearance above its bottom to its
+ * top, `STAND_UP_MARGIN` narrower and lower) overlaps anything but the character: a shape cast
+ * a hair upward that stops at a penetration, from the tick's pose scratch. Synchronous on MAIN_THREAD; in the worker targets
+ * an async cast is fired again once the last one resolved, and its latest result is used (a step
+ * or more late, as the wall cast's). Fits when `MAIN` isn't a capsule (nothing to check).
+ */
+const isStandUpBlocked = (c: DynamicCharacterContext) => {
+  const capsule = c.mainCapsule;
+  if (!capsule) return false;
+  const { pose, standUp } = c;
+  if (isWorkerTarget() && standUp.inFlight) return standUp.isBlocked;
+  const rest = c.restTranslations.main;
+  const radius = Math.max(0.01, capsule.radius - STAND_UP_MARGIN);
+  const bottomY = rest.y - capsule.halfHeight - capsule.radius + WALL_CAST_STEP_CLEARANCE;
+  const topY = rest.y + capsule.halfHeight + capsule.radius - STAND_UP_MARGIN;
+  _standUpShape.radius = radius;
+  _standUpShape.halfHeight = Math.max(0.01, (topY - bottomY) / 2 - radius);
+  // Body space to the world: the body's rotation (its yaw), then its position
+  _rotation.set(pose[3], pose[4], pose[5], pose[6]);
+  _offset.set(rest.x, (bottomY + topY) / 2, rest.z).applyQuaternion(_rotation);
+  castPos.x = pose[0] + _offset.x;
+  castPos.y = pose[1] + _offset.y;
+  castPos.z = pose[2] + _offset.z;
+  _bodyRotation.x = pose[3];
+  _bodyRotation.y = pose[4];
+  _bodyRotation.z = pose[5];
+  _bodyRotation.w = pose[6];
+  const world = getPhysicsWorld();
+  if (!isWorkerTarget()) {
+    const hit = world.castShapeSync(
+      castPos,
+      _bodyRotation,
+      _up,
+      _standUpShape,
+      0,
+      STAND_UP_CAST_DISTANCE, // About only what overlaps it where it is
+      true, // Stop at penetration
+      QueryFilterFlags.EXCLUDE_SENSORS,
+      undefined,
+      undefined,
+      c.body // Not the character itself
+    );
+    standUp.isBlocked = hit !== null;
+    return standUp.isBlocked;
+  }
+  standUp.inFlight = true;
+  world
+    .castShape(
+      castPos,
+      _bodyRotation,
+      _up,
+      _standUpShape,
+      0,
+      STAND_UP_CAST_DISTANCE,
+      true,
+      QueryFilterFlags.EXCLUDE_SENSORS,
+      undefined,
+      undefined,
+      c.body
+    )
+    .then((hit) => {
+      standUp.inFlight = false;
+      standUp.isBlocked = hit !== null;
+    })
+    .catch(() => {
+      standUp.inFlight = false;
+    });
+  return standUp.isBlocked;
+};
+
+/**
+ * Moves `crouchBlend` one step toward the intent's `crouch` and poses the colliders when it
+ * changed. Letting go of crouch stands up only while the standing capsule fits: blocked
+ * (`isCrouchBlocked`), the character crouches back down and waits. Only while the controller moves
+ * the body: in `PHYSICS_ONLY` the pose holds.
+ */
 export const updateCrouch = (
   c: DynamicCharacterContext,
   wantsCrouch: boolean,
@@ -49,13 +138,16 @@ export const updateCrouch = (
 ) => {
   if (!isControlled) return;
   const { state, config, bodyPlan } = c;
+  const isStandingUp = !wantsCrouch && (state.isCrouching || state.crouchBlend > 0);
+  state.isCrouchBlocked = isStandingUp && isStandUpBlocked(c);
+  const keepsCrouch = wantsCrouch || state.isCrouchBlocked;
   if (!bodyPlan.getCrouchPose) {
-    if (c.crouchCollider && wantsCrouch !== state.isCrouching) {
-      setCrouching(c, c.crouchCollider, wantsCrouch);
+    if (c.crouchCollider && keepsCrouch !== state.isCrouching) {
+      setCrouching(c, c.crouchCollider, keepsCrouch);
     }
     return;
   }
-  const target = wantsCrouch ? 1 : 0;
+  const target = keepsCrouch ? 1 : 0;
   const prevBlend = state.crouchBlend;
   if (prevBlend !== target) {
     const delta =
@@ -72,5 +164,5 @@ export const updateCrouch = (
     poseCollider(c.mainCollider, c.restTranslations.main);
     poseCollider(c.wallSensorCollider, c.restTranslations.wallSensor);
   }
-  state.isCrouching = wantsCrouch || state.crouchBlend > 0;
+  state.isCrouching = keepsCrouch || state.crouchBlend > 0;
 };

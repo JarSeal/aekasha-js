@@ -561,6 +561,68 @@ As built, a section at a time:
    from step 111, before it crouches (a contact velocity flip, under 1 cm; with the tunnel's crouch
    turned off it parts at the same step) and the gym's `arrowKeysChar` (≤ 9 mm from step 341,
    18 m from `topDownChar`).
+2. The posed probes (the user's choice A of two: one cast, not the upright cylinder plus the
+   posed one). While `crouchBlend` > 0 and the body plan has a crouch pose, the wall cast is
+   `MAIN`'s capsule axis posed (`setPosedWallCast`, `Wall.ts`; needs `MAIN` a capsule at rest
+   along Y, `c.mainCapsule`), trimmed from below so its lowest point stays
+   `WALL_CAST_STEP_CLEARANCE` (now exported, `@internal`) above the standing capsule's bottom,
+   as wide as the wall sensor, rotated by the body's rotation × the pose. At full lean only the
+   top's end is left (0.08 m of axis at the defaults): the bottom sphere's back and sides are
+   uncovered, so a crouched move backward or sideways into a wall has no slide (the contact,
+   frictionless while moving, still lets it slip). `CharacterCastRecord` carries the cast's shape
+   (`shape`: `RAY`, `CYLINDER`, `CAPSULE`; `halfHeight`, `radius`, `rotation`; `recordCastShape`,
+   `Casts.ts`), the ledge rule reads the shape's lowest point from it (`getCastBottomY`: the
+   upright cylinder's is the same number as before), and the gizmos draw the cast from it (their
+   stance dims went). The floor ray keeps the standing length while leaning (the body's center
+   and support don't move); a plan that swaps in `CROUCH` keeps the crouching length. No path
+   moved (the course, the gym, `topDownTestScene`): no scripted crouch walks into a wall, and
+   `topDownChar`'s crouch walk hits nothing. A throwaway run (`CrouchCorner` crouched, pushing
+   East and South into its East wall, not kept): with the upright cast it stuck at once and stayed
+   300 steps; with the posed one it slid South along the face at 1.49 m/s and round its end.
+
+   After the review (the user's asks):
+   - The physics wireframes (the Physics tab's per-entity helper) follow a collider posed after
+     their build: `ColliderAPI.localPoseVersion` (both proxies count `setTranslationWrtParent` /
+     `setRotationWrtParent`), and `_dbg__PhysicsDebugDraw.ts`' system reads the pose again
+     (`refreshLocalPoseAsync`, async on every target) when it moved; one compare per wireframed
+     collider per frame otherwise. On WORKER_THREAD the read is sent after the step that carried
+     the change (the transport keeps order), so the worker answers with the new pose.
+   - A deeper lean: `crouchHeight`'s default 1.32 → 1.2 (the lean 57.8° → 70.5° at the default
+     height and radius; D10's "about 58°" was at 1.32). Only crouching characters moved:
+     `courseCrouchCorner` pushed 6 cm further from its walls, `courseCrouchTunnel` ≤ 2 cm,
+     `topDownChar` < 5 mm.
+3. The stand-up wait (`Crouch.ts`' `isStandUpBlocked`). While the intent lets go of crouch and the
+   body still crouches, a capsule cast of `MAIN` at rest (from `WALL_CAST_STEP_CLEARANCE` above its
+   bottom, so the ground under the feet doesn't count, to its top; `STAND_UP_MARGIN` 2 cm narrower
+   and lower, so a wall or ceiling only touched doesn't count), in the body's rotation, excluding
+   the character and sensors. Blocked: `state.isCrouchBlocked` (the state window's late-value
+   note, as the other async results) and the blend goes back toward crouched; it stands up once
+   the check fits. Also for a body plan that swaps in `CROUCH` (the check needs only `MAIN`'s
+   capsule). Sync on MAIN_THREAD; in the worker targets async, fired again once resolved, its
+   latest result used (`c.standUp`). D10's "time of impact 0" cast is a 0.1 mm upward one
+   (`STAND_UP_CAST_DISTANCE`): Rapier 0.21.0 returns no hit for a max time of impact of 0, even
+   for a shape that starts overlapping (checked in Node: 1e-4 reports the roof at time of impact
+   0). Moved: only `courseCrouchTunnel`: blocked from step 181 (crouch let go at z -6 under the
+   roof) to z -9.42 (the roof ends at -9), then stands up over 15 steps; y stays 0.80 (it used to
+   press 10 cm into the floor), and it ends 0.61 m short (crouch speed under the roof).
+
+   After the review (the user's ask): unchecking the controller's `turnToMoveDirection` still
+   turned the character to its move, a moment after the release: the player brain's
+   `turnToLastMoveDirection` (on by default since D9) wrote the last heading to `faceYaw`
+   whatever the controller's setting. The last heading only finishes the turn toward the move, so
+   the brain now writes it only while its character's controller has `turnToMoveDirection` on
+   (read at the release through `getCharacterById`, so the state window's edit counts; a
+   controller without the key counts as on). `PlayerBrains.test.ts`: "follows the controller's
+   turnToMoveDirection". No path moved (the gym's `arrowKeysChar` has it on; the other players
+   have no input). Phase 6: the Hub's guide line on `turnToLastMoveDirection` says so.
+   Then (the user's ask) a checkbox for it: `turnToLastMoveDirection` is a controller config key
+   too (`DynamicCharacterConfig`, default false, its hint), set from the brain param by the
+   directional brains' `configDefaults` (default true, beside `turnToMoveDirection`;
+   `getDirectionalConfigDefaults`). The brain always keeps the last heading and, at the release,
+   writes it only while the controller has both keys on (`readControllerFlag`; a controller
+   without a key falls back to the param), so the state window's checkbox switches it live. Off,
+   the character turns only while the move lasts. Tests: the checkbox over the param, the
+   defaults. No path moved (the gym traced again).
 
 ### Phase 6: The Hub and the docs
 

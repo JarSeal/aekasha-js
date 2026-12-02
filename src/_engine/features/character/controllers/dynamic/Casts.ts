@@ -1,6 +1,6 @@
 import type { CharacterCastRecord } from '../../CharacterTypes';
 import { getPhysicsState } from '../../../physics/PhysicsState';
-import type { PhysVector } from '../../../physics/types/PhysicsCommonTypes';
+import type { PhysRotation, PhysVector } from '../../../physics/types/PhysicsCommonTypes';
 import type { RayDebugOpts } from '../../../../kernel/render/RayDebugTypes';
 
 // The dynamic controller's casts (their records and the state of the one in flight), and the
@@ -42,6 +42,14 @@ export const setRot = (x: number, y: number, z: number, w: number) => {
   return _rot;
 };
 
+/** Copies `from`'s x, y, z and w into `to`. */
+export const copyRot = (to: PhysRotation, from: PhysRotation) => {
+  to.x = from.x;
+  to.y = from.y;
+  to.z = from.z;
+  to.w = from.w;
+};
+
 /** Copies `from`'s x, y and z into `to`. */
 export const copyVec = (to: PhysVector, from: PhysVector) => {
   to.x = from.x;
@@ -69,6 +77,10 @@ const createCastRecord = (): CharacterCastRecord => ({
   origin: { x: 0, y: 0, z: 0 },
   dir: { x: 0, y: 0, z: 0 },
   maxDistance: 0,
+  shape: 'RAY',
+  halfHeight: 0,
+  radius: 0,
+  rotation: { x: 0, y: 0, z: 0, w: 1 },
   isHit: false,
   distance: 0,
   point: { x: 0, y: 0, z: 0 },
@@ -83,7 +95,8 @@ export const createCast = (): CharacterCast => ({
   debug: { id: '' },
 });
 
-/** Keeps a cast as it fires, in `shot`: the cast scratch is reused before the result arrives. */
+/** Keeps a ray cast as it fires, in `shot`: the cast scratch is reused before the result
+ * arrives. A shape cast then sets its shape with `recordCastShape`. */
 export const recordCastShot = (
   shot: CharacterCastRecord,
   origin: PhysVector,
@@ -95,6 +108,35 @@ export const recordCastShot = (
   copyVec(shot.dir, dir);
   shot.maxDistance = maxDistance;
   shot.isCrouching = isCrouching;
+  shot.shape = 'RAY';
+  shot.halfHeight = 0;
+  shot.radius = 0;
+  copyRot(shot.rotation, castRot);
+};
+
+/** Keeps a shape cast's shape in `shot`, after `recordCastShot`. */
+export const recordCastShape = (
+  shot: CharacterCastRecord,
+  shape: 'CYLINDER' | 'CAPSULE',
+  halfHeight: number,
+  radius: number,
+  rotation: PhysRotation
+) => {
+  shot.shape = shape;
+  shot.halfHeight = halfHeight;
+  shot.radius = radius;
+  copyRot(shot.rotation, rotation);
+};
+
+/** The lowest world Y of a cast's shape at its origin: a cylinder's rim, a capsule's cap, a ray's
+ * origin. */
+export const getCastBottomY = (record: CharacterCastRecord) => {
+  const { origin, rotation: q, shape, halfHeight, radius } = record;
+  if (shape === 'RAY') return origin.y;
+  // The Y of the shape's axis (its local Y) in the world
+  const axisY = Math.min(1, Math.abs(1 - 2 * (q.x * q.x + q.z * q.z)));
+  const reach = shape === 'CAPSULE' ? radius : radius * Math.sqrt(Math.max(0, 1 - axisY * axisY));
+  return origin.y - halfHeight * axisY - reach;
 };
 
 /** Publishes a cast's result into its record, with the cast it belongs to (`shot`), resolved at
@@ -111,6 +153,10 @@ export const resolveCastRecord = (
   copyVec(record.dir, shot.dir);
   record.maxDistance = shot.maxDistance;
   record.isCrouching = shot.isCrouching;
+  record.shape = shot.shape;
+  record.halfHeight = shot.halfHeight;
+  record.radius = shot.radius;
+  copyRot(record.rotation, shot.rotation);
   record.isHit = distance >= 0;
   record.distance = Math.max(0, distance);
 };

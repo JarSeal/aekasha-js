@@ -7,12 +7,16 @@ import {
 import { RigidBodyTypeAPI } from '../../../physics/types/PhysicsBodyTypes';
 import type { ColliderAPI } from '../../../physics/types/PhysicsColliderTypes';
 import { QueryFilterFlags, type ShapeCastHitAPI } from '../../../physics/types/PhysicsQueryTypes';
+import { WALL_CAST_STEP_CLEARANCE } from '../../CharacterBodyPlans';
+import type { CharacterCrouchPose } from '../../CharacterTypes';
 import {
   castDir,
   castPos,
   castRot,
   copyVec,
+  getCastBottomY,
   isWorkerTarget,
+  recordCastShape,
   recordCastShot,
   resolveCastRecord,
 } from './Casts';
@@ -27,7 +31,22 @@ const LEDGE_EDGE_TOLERANCE = 0.01;
 
 const _moveDir = new THREE.Vector3();
 const _flatNormal = new THREE.Vector3();
-const _wallCastShape = { type: 'CYLINDER' as const, halfHeight: 0, radius: 0 };
+const _wallCastShape: { type: 'CYLINDER' | 'CAPSULE'; halfHeight: number; radius: number } = {
+  type: 'CYLINDER',
+  halfHeight: 0,
+  radius: 0,
+};
+const _crouchPose: CharacterCrouchPose = {
+  pivot: { x: 0, y: 0, z: 0 },
+  rotation: { x: 0, y: 0, z: 0, w: 1 },
+};
+const _poseQuat = new THREE.Quaternion();
+const _castQuat = new THREE.Quaternion();
+const _axisBottom = new THREE.Vector3();
+const _axisTop = new THREE.Vector3();
+const _castCenter = new THREE.Vector3();
+/** The posed cast's world rotation (a plain object: see `Casts.ts`' `setRot`). */
+const _castRotation = { x: 0, y: 0, z: 0, w: 1 };
 
 /** A wall cast's result, resolved at `step`: its record and the context's wall hit. */
 const applyWallHit = (c: DynamicCharacterContext, hit: ShapeCastHitAPI | null, step: number) => {
@@ -41,8 +60,7 @@ const applyWallHit = (c: DynamicCharacterContext, hit: ShapeCastHitAPI | null, s
   }
   // The cast starts a step clearance above the capsule's bottom: a hit at its bottom edge is a
   // ledge to step or land on. A slope too steep to walk is a wall whatever `wallNormalMaxY` is.
-  const probes = record.isCrouching ? c.dims.crouching : c.dims.standing;
-  const castBottomY = record.origin.y - probes.wallCastHalfHeight;
+  const castBottomY = getCastBottomY(record);
   const wallMaxY = Math.max(c.config.wallNormalMaxY, c.internal.maxWalkableAngleCos);
   if (
     !hit ||
@@ -55,6 +73,52 @@ const applyWallHit = (c: DynamicCharacterContext, hit: ShapeCastHitAPI | null, s
   wallHit.isValid = true;
   wallHit.normal.set(hit.normal1.x, hit.normal1.y, hit.normal1.z);
   wallHit.distance = hit.timeOfImpact;
+};
+
+/** Turns a body-space point at rest by the crouch pose `_crouchPose` (`_poseQuat` set), in place. */
+const posePoint = (v: THREE.Vector3) => {
+  const { pivot } = _crouchPose;
+  v.set(v.x - pivot.x, v.y - pivot.y, v.z - pivot.z).applyQuaternion(_poseQuat);
+  return v.set(v.x + pivot.x, v.y + pivot.y, v.z + pivot.z);
+};
+
+/**
+ * The wall cast leaning with the crouch pose: `MAIN`'s capsule axis (at rest along Y) posed,
+ * trimmed from below so the cast's lowest point stays the step clearance above the standing
+ * capsule's bottom (at full lean only the top's end is left), as wide as `radius`. Sets `castPos`,
+ * the shape and `_castRotation` from the body's pose scratch. False without a pose to follow (no
+ * crouch pose, not a capsule, or upright): the upright cylinder then.
+ */
+const setPosedWallCast = (c: DynamicCharacterContext, radius: number): boolean => {
+  const { bodyPlan, mainCapsule, state, pose } = c;
+  if (!bodyPlan.getCrouchPose || !mainCapsule || state.crouchBlend <= 0) return false;
+  const { rotation } = bodyPlan.getCrouchPose(c.dims, state.crouchBlend, _crouchPose);
+  _poseQuat.set(rotation.x, rotation.y, rotation.z, rotation.w);
+  const rest = c.restTranslations.main;
+  const halfHeight = mainCapsule.halfHeight;
+  posePoint(_axisBottom.set(rest.x, rest.y - halfHeight, rest.z));
+  posePoint(_axisTop.set(rest.x, rest.y + halfHeight, rest.z));
+  // The cast's lowest point (its bottom cap's) the clearance above the standing capsule's bottom
+  const minAxisY = rest.y - halfHeight - mainCapsule.radius + WALL_CAST_STEP_CLEARANCE + radius;
+  if (_axisTop.y <= minAxisY) _axisBottom.copy(_axisTop);
+  else if (_axisBottom.y < minAxisY) {
+    _axisBottom.lerp(_axisTop, (minAxisY - _axisBottom.y) / (_axisTop.y - _axisBottom.y));
+  }
+  _wallCastShape.type = 'CAPSULE';
+  _wallCastShape.halfHeight = Math.max(0.01, _axisBottom.distanceTo(_axisTop) / 2);
+  _wallCastShape.radius = radius;
+  // Into the world: the body's rotation (its yaw), then its position
+  _castQuat.set(pose[3], pose[4], pose[5], pose[6]);
+  _castCenter.addVectors(_axisBottom, _axisTop).multiplyScalar(0.5).applyQuaternion(_castQuat);
+  castPos.x = pose[0] + _castCenter.x;
+  castPos.y = pose[1] + _castCenter.y;
+  castPos.z = pose[2] + _castCenter.z;
+  _castQuat.multiply(_poseQuat);
+  _castRotation.x = _castQuat.x;
+  _castRotation.y = _castQuat.y;
+  _castRotation.z = _castQuat.z;
+  _castRotation.w = _castQuat.w;
+  return true;
 };
 
 // p428
@@ -84,23 +148,35 @@ const refreshWallHit = (c: DynamicCharacterContext, vel: THREE.Vector3) => {
   castDir.z = _moveDir.z;
 
   // The body plan's creation-time sizes (geometry can't be queried off the active collider
-  // synchronously in WORKER_THREAD mode)
-  const probes = state.isCrouching ? c.dims.crouching : c.dims.standing;
-
-  castPos.x = pose[0];
-  castPos.y = pose[1] + probes.wallCastOffsetY;
-  castPos.z = pose[2];
+  // synchronously in WORKER_THREAD mode): the posed capsule leaning with the crouch, else the
+  // stance's upright cylinder (a body plan without a crouch pose has a crouch stance)
+  const isPosed = setPosedWallCast(c, c.dims.standing.wallCastRadius);
+  const rot = isPosed ? _castRotation : castRot;
+  if (!isPosed) {
+    const probes = state.isCrouching ? c.dims.crouching : c.dims.standing;
+    castPos.x = pose[0];
+    castPos.y = pose[1] + probes.wallCastOffsetY;
+    castPos.z = pose[2];
+    _wallCastShape.type = 'CYLINDER';
+    _wallCastShape.halfHeight = probes.wallCastHalfHeight;
+    _wallCastShape.radius = probes.wallCastRadius;
+  }
 
   recordCastShot(cast.shot, castPos, castDir, config.wallCastDistance, state.isCrouching);
-  _wallCastShape.halfHeight = probes.wallCastHalfHeight;
-  _wallCastShape.radius = probes.wallCastRadius;
+  recordCastShape(
+    cast.shot,
+    _wallCastShape.type,
+    _wallCastShape.halfHeight,
+    _wallCastShape.radius,
+    rot
+  );
   const world = getPhysicsWorld();
   if (!isWorkerTarget()) {
     applyWallHit(
       c,
       world.castShapeSync(
         castPos,
-        castRot,
+        rot,
         castDir,
         _wallCastShape,
         0.0,
@@ -121,7 +197,7 @@ const refreshWallHit = (c: DynamicCharacterContext, vel: THREE.Vector3) => {
   world
     .castShape(
       castPos,
-      castRot,
+      rot,
       castDir,
       _wallCastShape,
       0.0,

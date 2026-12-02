@@ -1,4 +1,4 @@
-import { afterEach, describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import { playActionRecording } from '../../../kernel/input/ActionRecording';
 import { getActionMap, sampleActions } from '../../../kernel/input/Actions';
 import type { ActionFrame, ActionFrameState } from '../../../kernel/input/ActionTypes';
@@ -14,6 +14,16 @@ import {
 // The brains are driven by a replayed recording of their action map (no bindings, so no device),
 // with the controller's part played by clearing the intent's per-step fields after each think.
 
+/** The test character's controller's config values (undefined: no character). */
+let controllerValues: Record<string, boolean> | undefined;
+vi.mock('../Character', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('../Character')>()),
+  getCharacterById: () =>
+    controllerValues === undefined
+      ? undefined
+      : { controller: { config: { values: controllerValues } } },
+}));
+
 const DT = 1 / 60;
 const NORTH = Math.PI / 2;
 const EAST = 0;
@@ -28,6 +38,7 @@ let brain: ActorBrain<CharacterIntent> | null = null;
 afterEach(() => {
   brain?.dispose?.();
   brain = null;
+  controllerValues = undefined;
 });
 
 /** Plays `moves` (step → the move action, idle when missing) through a WORLD_FIXED brain for
@@ -91,6 +102,39 @@ describe('turnToLastMoveDirection', () => {
       null,
       null,
     ]);
+  });
+
+  it("follows the controller's turnToMoveDirection: none while it's off", () => {
+    controllerValues = { turnToMoveDirection: false, turnToLastMoveDirection: true };
+    expect(runBrain({}, hold(UP, 2, 2), 6)).toEqual([null, null, null, null, null, null, null]);
+    controllerValues = { turnToMoveDirection: true, turnToLastMoveDirection: true };
+    expect(runBrain({}, hold(UP, 2, 2), 6)).toEqual([null, null, null, NORTH, NORTH, NORTH, NORTH]);
+  });
+
+  it("follows the controller's turnToLastMoveDirection over the param (the checkbox)", () => {
+    controllerValues = { turnToMoveDirection: true, turnToLastMoveDirection: false };
+    expect(runBrain({}, hold(UP, 2, 2), 6)).toEqual([null, null, null, null, null, null, null]);
+    controllerValues = { turnToMoveDirection: true, turnToLastMoveDirection: true };
+    expect(runBrain({ turnToLastMoveDirection: false }, hold(UP, 2, 2), 6)).toEqual([
+      null,
+      null,
+      null,
+      NORTH,
+      NORTH,
+      NORTH,
+      NORTH,
+    ]);
+  });
+
+  it("sets the controller's defaults from the params", () => {
+    brain = createWorldFixedBrain({ bindings: {} }, 'brainTest');
+    expect(brain.configDefaults).toEqual({
+      turnToMoveDirection: true,
+      turnToLastMoveDirection: true,
+    });
+    brain.dispose?.();
+    brain = createWorldFixedBrain({ bindings: {}, turnToLastMoveDirection: false }, 'brainTest');
+    expect(brain.configDefaults?.turnToLastMoveDirection).toBe(false);
   });
 
   it('turns all the way to a tap: faceYaw is the last move once it stops', () => {

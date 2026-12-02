@@ -173,8 +173,8 @@ const ARROW_SEGMENTS = 5;
 const CIRCLE_SEGMENTS = 24;
 /** Three great circles */
 const SPHERE_SEGMENTS = CIRCLE_SEGMENTS * 3;
-/** Two circles, 4 verticals and the sweep */
-const WALL_CAST_SEGMENTS = CIRCLE_SEGMENTS * 2 + 5;
+/** Two circles, 4 sides, the axis and the sweep */
+const WALL_CAST_SEGMENTS = CIRCLE_SEGMENTS * 2 + 6;
 /** A wall cast is drawn this long after its result arrived (physics time) */
 const WALL_CAST_HOLD_MS = 300;
 const TRAIL_SAMPLES = 64;
@@ -294,42 +294,56 @@ const writeSphere = (w: LineWriter, x: number, y: number, z: number, radius: num
   }
 };
 
-/** Appends a horizontal circle centred on (x, y, z). */
-const writeCircleXZ = (w: LineWriter, x: number, y: number, z: number, radius: number) => {
-  for (let i = 0; i < CIRCLE_SEGMENTS; i++) {
-    w.segment(
-      x + CIRCLE_COS[i] * radius,
-      y,
-      z + CIRCLE_SIN[i] * radius,
-      x + CIRCLE_COS[i + 1] * radius,
-      y,
-      z + CIRCLE_SIN[i + 1] * radius
-    );
-  }
-};
+const _castQuat = new THREE.Quaternion();
+const _castAxis = new THREE.Vector3();
+const _castSideA = new THREE.Vector3();
+const _castSideB = new THREE.Vector3();
 
-/** Appends a wall cast: its upright cylinder at the cast's origin (the verticals ahead, behind
- * and to the sides of `dir`) and the sweep along `dir`. */
-const writeWallCast = (
-  w: LineWriter,
-  cast: CharacterCastRecord,
-  halfHeight: number,
-  radius: number
-) => {
-  const { origin: o, dir: d } = cast;
-  writeCircleXZ(w, o.x, o.y - halfHeight, o.z, radius);
-  writeCircleXZ(w, o.x, o.y + halfHeight, o.z, radius);
-  // dir is horizontal: (-dz, 0, dx) is its side
-  const fx = d.x * radius;
-  const fz = d.z * radius;
-  const sx = -d.z * radius;
-  const sz = d.x * radius;
-  const bottom = o.y - halfHeight;
-  const top = o.y + halfHeight;
-  w.segment(o.x + fx, bottom, o.z + fz, o.x + fx, top, o.z + fz);
-  w.segment(o.x - fx, bottom, o.z - fz, o.x - fx, top, o.z - fz);
-  w.segment(o.x + sx, bottom, o.z + sz, o.x + sx, top, o.z + sz);
-  w.segment(o.x - sx, bottom, o.z - sz, o.x - sx, top, o.z - sz);
+/** Appends a wall cast as it was fired (its record's shape: a cylinder or a capsule, its axis
+ * along the record's rotation): the circles at its axis' ends, 4 sides, the axis (a capsule's to
+ * its caps' tips) and the sweep along `dir`. */
+const writeWallCast = (w: LineWriter, cast: CharacterCastRecord) => {
+  const { origin: o, dir: d, rotation: q, halfHeight: h, radius: r } = cast;
+  _castQuat.set(q.x, q.y, q.z, q.w);
+  const u = _castAxis.set(0, 1, 0).applyQuaternion(_castQuat);
+  const a = _castSideA.set(1, 0, 0).applyQuaternion(_castQuat);
+  const b = _castSideB.set(0, 0, 1).applyQuaternion(_castQuat);
+  for (let end = -1; end <= 1; end += 2) {
+    const cx = o.x + u.x * h * end;
+    const cy = o.y + u.y * h * end;
+    const cz = o.z + u.z * h * end;
+    for (let i = 0; i < CIRCLE_SEGMENTS; i++) {
+      const c0 = CIRCLE_COS[i] * r;
+      const s0 = CIRCLE_SIN[i] * r;
+      const c1 = CIRCLE_COS[i + 1] * r;
+      const s1 = CIRCLE_SIN[i + 1] * r;
+      w.segment(
+        cx + a.x * c0 + b.x * s0,
+        cy + a.y * c0 + b.y * s0,
+        cz + a.z * c0 + b.z * s0,
+        cx + a.x * c1 + b.x * s1,
+        cy + a.y * c1 + b.y * s1,
+        cz + a.z * c1 + b.z * s1
+      );
+    }
+  }
+  for (let i = 0; i < 4; i++) {
+    const side = i < 2 ? a : b;
+    const sign = i % 2 === 0 ? r : -r;
+    const sx = o.x + side.x * sign;
+    const sy = o.y + side.y * sign;
+    const sz = o.z + side.z * sign;
+    w.segment(sx - u.x * h, sy - u.y * h, sz - u.z * h, sx + u.x * h, sy + u.y * h, sz + u.z * h);
+  }
+  const tip = cast.shape === 'CAPSULE' ? h + r : h;
+  w.segment(
+    o.x - u.x * tip,
+    o.y - u.y * tip,
+    o.z - u.z * tip,
+    o.x + u.x * tip,
+    o.y + u.y * tip,
+    o.z + u.z * tip
+  );
   const sweep = cast.isHit ? cast.distance : cast.maxDistance;
   if (sweep > 0) w.segment(o.x, o.y, o.z, o.x + d.x * sweep, o.y + d.y * sweep, o.z + d.z * sweep);
 };
@@ -631,8 +645,7 @@ const GIZMO_IMPLS: Partial<Record<CharacterGizmoId, GizmoImpl>> = {
         if (isShown) {
           const c = cast!;
           if (i < 2 && c.isHit === (i === 0)) {
-            const stance = c.isCrouching ? probes!.dims.crouching : probes!.dims.standing;
-            writeWallCast(w, c, stance.wallCastHalfHeight, stance.wallCastRadius);
+            writeWallCast(w, c);
           } else if (i >= 2 && c.isHit && isRejected === (i === 3)) {
             const { point: p, normal: n } = c;
             writeArrow(

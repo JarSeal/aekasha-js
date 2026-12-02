@@ -105,6 +105,15 @@ export type CharacterCastRecord = {
   dir: { x: number; y: number; z: number };
   /** The cast's length along `dir` (m). */
   maxDistance: number;
+  /** The cast's shape: a `RAY`, or a `CYLINDER` or `CAPSULE` centered at `origin`, its axis along
+   * `rotation`'s Y (a capsule's `halfHeight` without its caps). */
+  shape: 'RAY' | 'CYLINDER' | 'CAPSULE';
+  /** Half the shape's height (0 for a ray). */
+  halfHeight: number;
+  /** The shape's radius (0 for a ray). */
+  radius: number;
+  /** The shape's world rotation (the identity for a ray and an upright cylinder). */
+  rotation: { x: number; y: number; z: number; w: number };
   /** Whether the cast hit something (a hit the controller then rejected counts too). */
   isHit: boolean;
   /** Distance to the hit along `dir` (valid when `isHit`). */
@@ -126,8 +135,9 @@ export type CharacterProbes = {
   colliderRoles: readonly string[];
   /** The last floor ray (straight down from the body's center). */
   floorRay: CharacterCastRecord;
-  /** The last wall shape-cast (a cylinder along the horizontal move direction). Fired only while
-   * the character is near a wall and moving, so it can be old: check `resolvedAtStep`. */
+  /** The last wall shape-cast (along the horizontal move direction: an upright cylinder, or a
+   * capsule leaning with the crouch pose). Fired only on steps with a move, so it can be old:
+   * check `resolvedAtStep`. */
   wallCast: CharacterCastRecord;
 };
 

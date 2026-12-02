@@ -33,9 +33,13 @@ export type HumanoidCapsuleDimensions = CharacterDimensions & {
 };
 
 const WALL_SENSOR_LIFT = 0.05;
-/** The wall cast starts this far (m) above the active capsule's bottom: an edge lower than this is
- * a step to walk up or a ledge to land on, not a wall to slide along. */
-const WALL_CAST_STEP_CLEARANCE = 0.25;
+/**
+ * The wall cast starts this far (m) above the active capsule's bottom: an edge lower than this is
+ * a step to walk up or a ledge to land on, not a wall to slide along. The dynamic controller's
+ * cast of a leaning crouch keeps it too.
+ * @internal
+ */
+export const WALL_CAST_STEP_CLEARANCE = 0.25;
 
 /** The probes around a capsule whose center is at `centerY`: the wall cast covers it from the step
  * clearance above its bottom to its top. */

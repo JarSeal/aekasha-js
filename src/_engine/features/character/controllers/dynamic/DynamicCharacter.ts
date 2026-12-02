@@ -201,6 +201,7 @@ const createContext = (
   mainCollider: null!,
   crouchCollider: null,
   wallSensorCollider: null!,
+  mainCapsule: null,
   restTranslations: { main: { x: 0, y: 0, z: 0 }, wallSensor: { x: 0, y: 0, z: 0 } },
   grip: {
     main: { friction: DEFAULT_FRICTION, rule: DEFAULT_FRICTION_COMBINE_RULE },
@@ -220,6 +221,7 @@ const createContext = (
     hit: { isValid: false, normal: new THREE.Vector3(), distance: 0 },
   },
   floor: { cast: createCast() },
+  standUp: { inFlight: false, isBlocked: false },
 });
 
 /** Keeps a capsule's friction and combine rule from its params (Rapier's defaults for those not
@@ -263,6 +265,10 @@ const getBodyColliders = (c: DynamicCharacterContext, body: CharacterBodyPlan) =
       case 'MAIN':
         readGrip(c.grip.main, params);
         readRestTranslation(c.restTranslations.main, params);
+        if (params.type === 'CAPSULE') {
+          // 0 or none is the physics backend's default size (0.25), as it builds the shape
+          c.mainCapsule = { halfHeight: params.halfHeight || 0.25, radius: params.radius || 0.25 };
+        }
         return { ...params, enabled: true };
       case 'CROUCH':
         // A plan with a crouch pose doesn't use it

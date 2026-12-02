@@ -288,9 +288,14 @@ type ColliderWireframe = {
   /** Read `line.object3D` fresh every time — never cache it (it would go stale across a
    * backend swap, should the thick-line backend arrive late). */
   line: LineObject;
-  /** Collider pose relative to its rigid body, fetched once at build time. */
+  /** Collider pose relative to its rigid body, fetched at build time and again after the
+   * collider's `localPoseVersion` moves (a character's crouch poses its capsule). */
   localPos: THREE.Vector3;
   localQuat: THREE.Quaternion;
+  /** The collider's `localPoseVersion` the pose above was read at. */
+  localPoseVersion: number;
+  /** A pose read is in flight. */
+  isReadingLocalPose: boolean;
   /** Last painted state, so the line colour is only written when it actually changes. */
   lastState: WireframeColorState | null;
 };
@@ -741,6 +746,8 @@ const buildEntityWireframes = async (entityId: number, world: ECSWorld) => {
 
       let localPos: THREE.Vector3;
       let localQuat: THREE.Quaternion;
+      // Before the reads: a change while they're awaited is read again by the system
+      const localPoseVersion = collider.localPoseVersion;
       if (parent || needsTransformSync) {
         // Positioned relative to the body, which either the scene graph or the sync
         // system below keeps current.
@@ -752,7 +759,15 @@ const buildEntityWireframes = async (entityId: number, world: ECSWorld) => {
         localQuat = toQuat(await collider.rotation());
       }
 
-      built.push({ collider, line, localPos, localQuat, lastState: null });
+      built.push({
+        collider,
+        line,
+        localPos,
+        localQuat,
+        localPoseVersion,
+        isReadingLocalPose: false,
+        lastState: null,
+      });
     }
 
     // The component may have been removed (or the entity deleted, or its colliders taken out
@@ -801,6 +816,27 @@ const buildEntityWireframes = async (entityId: number, world: ECSWorld) => {
 };
 
 const disposeColliderWireframe = (cw: ColliderWireframe) => cw.line.dispose();
+
+/** Reads a collider's pose relative to its body again (its `localPoseVersion` moved) and places
+ * its wireframe there. On WORKER_THREAD a round trip: the system's read follows the step that
+ * carried the change, so the worker answers with it. A read for an entry since disposed or
+ * rebuilt, or for a collider gone, is dropped. */
+const refreshLocalPoseAsync = async (entry: EntityWireframes, cw: ColliderWireframe) => {
+  cw.isReadingLocalPose = true;
+  cw.localPoseVersion = cw.collider.localPoseVersion;
+  try {
+    const translation = await cw.collider.translationWrtParent();
+    const rotation = await cw.collider.rotationWrtParent();
+    if (wireframes.get(entry.entityId) !== entry || !translation || !rotation) return;
+    cw.localPos.set(translation.x, translation.y, translation.z);
+    cw.localQuat.set(rotation.x, rotation.y, rotation.z, rotation.w);
+    applyLocalTransforms(entry);
+  } catch {
+    // The collider is gone (a delete, a scene switch): its wireframe goes with its entity
+  } finally {
+    cw.isReadingLocalPose = false;
+  }
+};
 
 const disposeEntityWireframes = (entityId: number) => {
   const entry = wireframes.get(entityId);
@@ -1015,6 +1051,14 @@ const physicsWireframeSystem = () => {
     if (entry.parent) applyLocalTransforms(entry);
 
     for (const cw of entry.colliders) {
+      // A static body's baked world pose (no parent, no host sync) is never re-read
+      if (
+        (entry.parent || entry.needsTransformSync) &&
+        !cw.isReadingLocalPose &&
+        cw.collider.localPoseVersion !== cw.localPoseVersion
+      ) {
+        void refreshLocalPoseAsync(entry, cw);
+      }
       const state = resolveColorState(entry, cw, worker);
       if (!state || state === cw.lastState) continue;
       cw.line.setColor(colorFor(entry, state, globals));

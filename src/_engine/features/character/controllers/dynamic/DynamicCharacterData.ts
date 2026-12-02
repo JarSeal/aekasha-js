@@ -56,6 +56,9 @@ export type DynamicCharacterState = {
    * `crouch` by the step's length over `crouchTransitionTime`. A body plan without a crouch pose
    * swaps its colliders at once (0 or 1). */
   crouchBlend: number;
+  /** Standing up (crouch let go) is waiting: the standing capsule doesn't fit (eg. under a low
+   * ceiling), so the character stays crouched. In WORKER_THREAD mode a step or more late. */
+  isCrouchBlocked: boolean;
   /** Whether the wall sensor touches a non-dynamic body. */
   isNearWall: boolean;
   /** Whether the floor sensor touches a body whose user data has `isStairs`. */
@@ -112,6 +115,11 @@ export type DynamicCharacterConfig = CharacterBodyData &
     /** Turn toward the move direction while moving (default: the brain's, on for the `WORLD_FIXED`
      * and `CAMERA_RELATIVE` player brains). The intent's `turn` and `faceYaw` override it. */
     turnToMoveDirection: boolean;
+    /** With `turnToMoveDirection`: a move that stops before the character faces it is turned all
+     * the way (a tap turns it fully); off, it turns only while the move lasts. Read at the
+     * release by the `WORLD_FIXED` and `CAMERA_RELATIVE` player brains, which write the last
+     * heading to the intent's `faceYaw` (default: the brain's, on for those two). */
+    turnToLastMoveDirection: boolean;
     /** Max walking speed (m/s). */
     maxVelocity: number;
     /** Steepest walkable slope (radians). */
@@ -252,6 +260,7 @@ const DEFAULT_STATE: Readonly<DynamicCharacterState> = {
   isRunning: false,
   isCrouching: false,
   crouchBlend: 0,
+  isCrouchBlocked: false,
   isNearWall: false,
   isOnStairs: false,
   isOnMovingPlatform: false,
@@ -266,7 +275,7 @@ const DEFAULT_STATE: Readonly<DynamicCharacterState> = {
 const DEFAULT_CONFIG: Readonly<DynamicCharacterConfig> = {
   height: 1.6,
   radius: 0.5,
-  crouchHeight: 1.32,
+  crouchHeight: 1.2,
   crouchTransitionTime: 250,
   skinThickness: 0.05,
   groundDetectorOffset: 0.3,
@@ -284,6 +293,7 @@ const DEFAULT_CONFIG: Readonly<DynamicCharacterConfig> = {
   gettingUpTorque: 0.2,
   rotateSpeed: 5,
   turnToMoveDirection: false,
+  turnToLastMoveDirection: false,
   maxVelocity: 3.7,
   maxWalkableAngle: Math.PI / 4, // 45 degrees (radians)
   minSlidingVelocity: 2,
@@ -460,6 +470,9 @@ export type DynamicCharacterContext = {
   crouchCollider: ColliderAPI | null;
   /** The wall sensor (`WALL_SENSOR`), posed with `MAIN`. */
   wallSensorCollider: ColliderAPI;
+  /** `MAIN`'s capsule (its params' half height and radius; null when it isn't a capsule): the
+   * wall cast leans with it in the crouch pose. */
+  mainCapsule: { halfHeight: number; radius: number } | null;
   /** The body-space translations `MAIN` and `WALL_SENSOR` have standing (their params'), which
    * the crouch pose turns about its pivot. */
   readonly restTranslations: { readonly main: PhysVector; readonly wallSensor: PhysVector };
@@ -488,4 +501,6 @@ export type DynamicCharacterContext = {
   };
   /** The floor ray. */
   readonly floor: { readonly cast: CharacterCast };
+  /** The stand-up check's latest result, and whether one is in flight (WORKER_THREAD only). */
+  readonly standUp: { inFlight: boolean; isBlocked: boolean };
 };

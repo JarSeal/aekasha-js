@@ -99,6 +99,10 @@ export type ColliderAPI = {
   /** Set when the facade deletes the collider, with its body or its world too: true for a
    * reference kept past the delete. */
   isBeingDeleted: boolean;
+  /** Counts this side's changes of the collider's pose relative to its body
+   * (`setTranslationWrtParent`, `setRotationWrtParent`), so a reader that keeps the pose (eg. a
+   * debug wireframe) reads it again only after a change. */
+  readonly localPoseVersion: number;
 
   // --- Metadata ---
   /** The user data as this side last saw it (set here, or fetched by `getUserData`). */
