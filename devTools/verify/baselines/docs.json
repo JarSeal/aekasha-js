@@ -2,23 +2,23 @@
   "formatVersion": 2,
   "total": {
     "exports": {
-      "documented": 5131,
-      "total": 5131
+      "documented": 5140,
+      "total": 5140
     },
     "members": {
-      "documented": 1526,
-      "total": 1526
+      "documented": 1529,
+      "total": 1529
     }
   },
   "subtrees": {
     "engine": {
       "exports": {
-        "documented": 4575,
-        "total": 4575
+        "documented": 4584,
+        "total": 4584
       },
       "members": {
-        "documented": 1350,
-        "total": 1350
+        "documented": 1353,
+        "total": 1353
       }
     },
     "toolkit": {
@@ -469,12 +469,12 @@
     },
     "engine/features/text": {
       "exports": {
-        "documented": 266,
-        "total": 266
+        "documented": 275,
+        "total": 275
       },
       "members": {
-        "documented": 258,
-        "total": 258
+        "documented": 261,
+        "total": 261
       },
       "undocumented": {
         "exports": [],

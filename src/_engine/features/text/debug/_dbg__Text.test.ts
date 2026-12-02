@@ -37,7 +37,7 @@ vi.mock(import('../Fonts'), async (importOriginal) => ({
   getFont: (id: string) => m.fonts.get(id) as FontData | undefined,
   getLoadedFonts: () => m.fonts as Map<string, FontData>,
 }));
-vi.mock(import('../DynamicFonts'), async (importOriginal) => ({
+vi.mock(import('./_dbg__DynamicFontInfo'), async (importOriginal) => ({
   ...(await importOriginal()),
   getDynamicFontDebugInfo: (font: FontData) =>
     (m.dynamic.get(font.id) as DynamicFontDebugInfo | undefined) ?? null,
@@ -59,7 +59,7 @@ import type { FeatureContext } from '../../../kernel/init/Features';
 import { createRootScene } from '../../../kernel/scene/Scene';
 import type { SceneHooks } from '../../../kernel/scene/SceneHooks';
 import type { LineWriter } from '../../lines/LineWriter';
-import type { DynamicFontDebugInfo } from '../DynamicFonts';
+import type { DynamicFontDebugInfo } from './_dbg__DynamicFontInfo';
 import type { FontData } from '../Fonts';
 import { installTexts } from '../TextInstall';
 import { spawnSceneTexts } from '../TextSceneSpawn';

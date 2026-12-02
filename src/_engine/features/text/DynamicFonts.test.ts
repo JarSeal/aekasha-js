@@ -73,12 +73,20 @@ const load = async () => {
   vi.resetModules();
   const Fonts = await import('./Fonts');
   const DynamicFonts = await import('./DynamicFonts');
-  return { ...Fonts, ...DynamicFonts };
+  const DebugInfo = await import('./debug/_dbg__DynamicFontInfo');
+  return { ...Fonts, ...DynamicFonts, ...DebugInfo };
 };
 
 /** A font of three atlas glyphs (space, `?`, `A`), made dynamic: its subset and kerning file */
-const createFont = async (opts: { maxPages?: number; kerning?: boolean } = {}) => {
+const createFont = async (
+  opts: {
+    maxPages?: number;
+    kerning?: boolean;
+    pagesOverride?: { pageSize: number; maxPages: number };
+  } = {}
+) => {
   const modules = await load();
+  if (opts.pagesOverride) modules.setDynamicFontPagesOverride(opts.pagesOverride);
   const font = modules.parseFontLayout(
     'dyn',
     {
@@ -453,6 +461,14 @@ describe('eviction', () => {
     expect(handle.requestGlyph(0x425)).toBe(true);
     handle.dispose();
     expect(env.getDynamicFontDebugInfo(font)).toBeNull();
+  });
+
+  it('a check’s override of the page size (at least the atlas’s) and maxPages', async () => {
+    const { font, handle, getDynamicFontDebugInfo } = await createFont({
+      pagesOverride: { pageSize: 32, maxPages: 2 },
+    });
+    expect(handle.getPages()?.pageSize).toBe(64);
+    expect(getDynamicFontDebugInfo(font)?.maxPages).toBe(2);
   });
 
   it('a tile of another class empties a shelf whose glyphs are all idle', async () => {

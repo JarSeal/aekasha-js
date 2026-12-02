@@ -26,12 +26,9 @@ import {
   toggleDraggableWindow,
 } from '../../../ui/overlays/windows/DraggableWindow';
 import { renderTexturePreviewAsync } from '../../../kernel/assets/debug/_dbg__TexturePreview';
-import {
-  evictIdleDynamicGlyphs,
-  getDynamicFontDebugInfo,
-  type DynamicFontDebugInfo,
-} from '../DynamicFonts';
+import { evictIdleDynamicGlyphs } from '../DynamicFonts';
 import { getFont, type FontData } from '../Fonts';
+import { getDynamicFontDebugInfo, type DynamicFontDebugInfo } from './_dbg__DynamicFontInfo';
 import styles from './TextDebug.module.scss';
 
 /** The font atlas windows' kind. */

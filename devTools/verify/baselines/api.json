@@ -2841,7 +2841,11 @@
     "src/_engine/features/text/DynamicFonts.ts": {
       "createDynamicFont": "Function",
       "DYNAMIC_GLYPH_PAGE_SIZE": "Variable",
-      "DYNAMIC_GLYPH_REQUEST_SIZE": "Variable"
+      "DYNAMIC_GLYPH_REQUEST_SIZE": "Variable",
+      "DynamicFontState": "TypeAlias",
+      "evictIdleDynamicGlyphs": "Function",
+      "getDynamicFontState": "Function",
+      "setDynamicFontPagesOverride": "Function"
     },
     "src/_engine/features/text/DynamicGlyphTiles.ts": {
       "generateGlyphTilesAsync": "Function"
@@ -2855,6 +2859,7 @@
       "addFontGlyphs": "Function",
       "encodeGlyphPageU": "Function",
       "FontKerningClassMaps": "TypeAlias",
+      "removeFontGlyph": "Function",
       "setFontKerningClasses": "Function"
     },
     "src/_engine/features/text/FontLayoutFormat.ts": {
@@ -2903,6 +2908,11 @@
       "GlyfFont": "TypeAlias",
       "openGlyfFont": "Function"
     },
+    "src/_engine/features/text/GlyphHolds.ts": {
+      "GlyphHold": "TypeAlias",
+      "holdLayoutGlyphs": "Function",
+      "releaseGlyphHold": "Function"
+    },
     "src/_engine/features/text/GlyphOutline.ts": {
       "Contour": "TypeAlias",
       "flattenOutline": "Function",
@@ -2926,6 +2936,7 @@
       "getGlyphRuns": "Function",
       "GlyphPlace": "TypeAlias",
       "GlyphRun": "TypeAlias",
+      "GlyphShelfInfo": "TypeAlias",
       "GlyphShelfPackerOptions": "TypeAlias"
     },
     "src/_engine/features/text/GlyphTileFormat.ts": {

@@ -21,7 +21,6 @@ import {
   getDraggableWindowsOfKind,
   registerDraggableWindowKind,
 } from '../../../ui/overlays/windows/DraggableWindow';
-import { getDynamicFontDebugInfo } from '../DynamicFonts';
 import { getLoadedFonts } from '../Fonts';
 import type { TextObject } from '../TextObject';
 import { getLoadedTextRenderer } from '../TextRendererLoad';
@@ -33,6 +32,7 @@ import {
   TEXT_ATLAS_WINDOW_KIND,
   toggleTextAtlasWindow,
 } from './_dbg__TextAtlasWindow';
+import { getDynamicFontDebugInfo } from './_dbg__DynamicFontInfo';
 import { isTextBoxOverlayEnabled, setTextBoxOverlayEnabled } from './_dbg__TextBoxes';
 import {
   createTextEditContent,

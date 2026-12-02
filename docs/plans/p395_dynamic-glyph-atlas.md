@@ -1,4 +1,4 @@
-Status: in progress | Phases 1-2 implemented
+Status: in progress | Phases 1-3 implemented
 Category: Text, Assets
 Epic: p390_text-rendering-and-text-decals.md
 Related: `src/_engine/kernel/init/CLAUDE.md` (the assets worker and its lazily imported jobs), `devTools/sbp/CLAUDE.md` (the lazy chunk's budget)
@@ -507,7 +507,7 @@ D1-D2, in this order:
      8444 with `runner.js` injected, `?p395=start` running the pages probe and the text check on
      WebGPU then WebGL2 and posting each result; `dryRun.mts` the same in the Windows Chrome).
 
-### Phase 3: Eviction and the debug tab
+### Phase 3: Eviction and the debug tab — done
 
 D3; the Text tab shows a dynamic font's pages, its queued and evicted glyphs.
 
@@ -558,6 +558,59 @@ Steps:
 4. **The check in the app:** an `@internal` override of the page size and `maxPages` (256² × 2,
    say) for the check script, eviction under churn on the PC and the phone on both backends (the
    landing frame, no wrong glyph drawn); `yarn sbp`, the baselines, the text notes, As built.
+
+As built (the text notes' Dynamic pages, Dynamic fonts at runtime and Text debugging):
+
+- **Step 1:** `GlyphShelfPacker`'s `free(place, tileWidth)` (a gap merged with its neighbours, or
+  the shelf's free space moved back when the slot ends at it; a wrong place throws) and a place's
+  order: a shelf of the class with room at its end, a gap of the class, a new shelf, an emptied
+  shelf taken by a lower class, a new page. **Every run's write covers its padding** right and
+  below (not only a tile in freed space: one rule, a few bytes a run), so a reused slot is
+  cleared. `GlyphPages`' `freeTile`, `getHeightClass`, `getShelf`, and `addTiles`' `makeRoom`
+  callback.
+- **Step 2:** `GlyphHolds.ts` (the renderer's chunk): `holdLayoutGlyphs` (the layout's decoded
+  glyphs, `TextLayoutBuffer.codePointCount`; the new taken before the old given back) on
+  `TextObject.glyphHold` and `TextPoolDrawing.holds` (a pool's batch made again gives back and
+  writes every live spawn again); the handle's `useGlyphs`. `DynamicFonts.ts`: users by glyph
+  index, `idle` (a `Set`, oldest first), `fresh` (a landing's glyphs idle only from the next
+  landing: the texts that waited lay out after it), `makeRoom` (the oldest idle of the class at
+  least as wide, else the oldest of the class, else a shelf whose glyphs are all idle),
+  `noRoom` (false while nothing is idle). `FontGrowth.ts`' `removeFontGlyph` and `addFontGlyphs`'
+  `freeGlyphs`; `FontData.glyphCount`'s JSDoc says an evicted index stays in it, code point 0.
+- **Step 3:** a dynamic font's row (`MTSDF · dynamic`, atlas + runtime glyphs, pages of
+  `maxPages`) and the atlas window's live figures, character lists, "Evict idle glyphs" (which
+  also lets what had no room be asked again), "Show" (the atlas or a page) and "Read back". **Not
+  a getter on the handle:** `debug/_dbg__DynamicFontInfo.ts` reads `DynamicFonts.ts`'
+  `getDynamicFontState`, since the font's load `import()`s `DynamicFonts.ts` and a lazy
+  module's namespace keeps every export in its chunk (the first `yarn sbp` found the readers in
+  production, +0.4 kB). **Found and fixed: the atlas window showed every atlas upside down since
+  p392** (`renderTexturePreviewAsync` takes a texture's v as up, a font's atlas has v from the
+  top: `flipImageRows`). The `textShowcase` debugger shot unchanged (its scene doesn't load
+  `plexSansDynamic`).
+- **Step 4:** `setDynamicFontPagesOverride` (debug env only; `maxPages` read at the load, the page
+  size by the first text table). The check (`.cache/p395/evictionCheck.js` / `.mts`, the phone's
+  `phone/runner.js` `&p395steps=evict-webgpu,evict-webgl`): `plexSansDynamic` (a 512² ASCII atlas)
+  on a forced 1024² × 1 page (418 tiles at 48 px), a "chat" text through the subset's 522 inked
+  Latin-1 to Cyrillic glyphs 48 at a time, a kept text throughout; at each settled step the drawn
+  rects against a fresh layout, every third step page 0 read back and each runtime tile against
+  its tile made again.
+  - **The PC** (Windows Chrome 157, the RDNA 3 GPU; WebGPU and WebGL2 alike): 205 glyphs evicted
+    in 14 steps, 0 rects off a fresh layout, 0 fallbacks left, 277 tiles read back byte for byte
+    their own (max diff 0), no padding left dirty, the kept text's glyphs never moved; each step
+    settled in 6-8 frames. The text system's frame (median / p90 / max ms, WebGPU and WebGL2): a
+    landing with evictions (up to 48 in a frame) 0.68 / 1.14 / 1.14 and 0.63 / 1.07 / 1.07,
+    one without 0.67 / 0.81 / 0.81 and 0.49 / 0.74 / 0.74, the others 0.055 and 0.045.
+  - **The phone** (Honor MRK-NX1, Adreno 6xx, Chrome 158; WebGPU and WebGL2 alike): the same
+    205 evictions, 0 rects off, 0 fallbacks, 277 tiles byte for byte, no dirty padding, the kept
+    text intact; each step settled in 6-12 frames. The text system's frame (median / p90 / max
+    ms, WebGPU and WebGL2): a landing with evictions (up to 48 in a frame) 1.66 / 2.91 / 2.91 and
+    1.37 / 2.77 / 2.77, one without 1.94 / 4.42 / 4.42 and 1.65 / 4.91 / 4.91, the others 0.26
+    and 0.27: an eviction costs no more than the landing it makes room for.
+  - `yarn sbp --profile all`: every budget within; the first download unchanged (the text group
+    3.2 kB); `DynamicFonts.js` 4.2 → 5.5 kB gzipped (the eviction, the debug hooks it keeps),
+    `TextObjectLayout.js` 5.9 → 6.1 (the holds). `yarn verify:baselines --update`: those two
+    chunks, the plan's internal exports in `api.json`, the docs at 100 %, no debug code in the
+    production build or the embeds.
 
 ### Phase 4: The showcase and the Hub
 
