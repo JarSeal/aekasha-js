@@ -65,7 +65,8 @@ type DynamicFontState = {
   /** Asked, not sent yet */
   queue: number[];
   isSendScheduled: boolean;
-  isInFlight: boolean;
+  /** The code points of the request in flight (0: none) */
+  inFlightCount: number;
   /** The batches that came, waiting for the texts' system */
   arrived: GlyphTiles[];
   /** The kerning file: not asked, loading (the tiles wait), or settled (its classes, or none) */
@@ -90,9 +91,14 @@ type DynamicFontState = {
   /** The code points that didn't fit while nothing was idle: asked again once a glyph is */
   noRoom: Set<number>;
   evictedCount: number;
+  /** The latest evicted code points, oldest first (the debug env's: the Text tab's) */
+  recentEvicted: number[];
   /** `makeRoom` for this font's pages (one closure) */
   makeRoom: (tileWidth: number, tileHeight: number) => boolean;
 };
+
+/** The evicted code points the debug env keeps */
+const RECENT_EVICTED = 64;
 
 /** A runtime glyph's tile on the pages */
 type PlacedTile = { place: GlyphPlace; width: number; height: number };
@@ -174,11 +180,11 @@ const loadKerningAsync = async (state: DynamicFontState, url: string) => {
 
 /** Sends the next request when none is in flight */
 const send = (state: DynamicFontState) => {
-  if (state.isInFlight || state.isBroken || state.isDisposed || !state.queue.length) return;
+  if (state.inFlightCount || state.isBroken || state.isDisposed || !state.queue.length) return;
   if (state.kerning === 'NONE' && state.kerningUrl) void loadKerningAsync(state, state.kerningUrl);
   const codePoints = state.queue.splice(0, DYNAMIC_GLYPH_REQUEST_SIZE);
   const { font } = state;
-  state.isInFlight = true;
+  state.inFlightCount = codePoints.length;
   generateGlyphTilesAsync(state.subsetUrl, codePoints, {
     size: font.size,
     pxRange: font.pxRange,
@@ -198,7 +204,7 @@ const send = (state: DynamicFontState) => {
       }
     )
     .finally(() => {
-      state.isInFlight = false;
+      state.inFlightCount = 0;
       send(state);
     });
 };
@@ -229,9 +235,14 @@ const evict = (state: DynamicFontState, glyph: number) => {
   (state.pages as GlyphPages).freeTile(tile.place, tile.width);
   state.tiles.delete(glyph);
   state.idle.delete(glyph);
-  state.asked.delete(removeFontGlyph(state.font, glyph));
+  const codePoint = removeFontGlyph(state.font, glyph);
+  state.asked.delete(codePoint);
   state.freeGlyphs.push(glyph);
   state.evictedCount++;
+  if (IS_DEBUG_ENV) {
+    state.recentEvicted.push(codePoint);
+    if (state.recentEvicted.length > RECENT_EVICTED) state.recentEvicted.shift();
+  }
 };
 
 /** Frees room for a tile on full pages: the longest idle glyph of its height class at least as
@@ -371,7 +382,7 @@ export const createDynamicFont = (font: FontData, def: DynamicFontDef) => {
     failed: new Set(),
     queue: [],
     isSendScheduled: false,
-    isInFlight: false,
+    inFlightCount: 0,
     arrived: [],
     kerning: 'NONE',
     classMaps: undefined,
@@ -385,6 +396,7 @@ export const createDynamicFont = (font: FontData, def: DynamicFontDef) => {
     freeGlyphs: [],
     noRoom: new Set(),
     evictedCount: 0,
+    recentEvicted: [],
     makeRoom: (tileWidth, tileHeight) => makeRoom(state, tileWidth, tileHeight),
   };
   states.add(state);
@@ -431,4 +443,104 @@ export const createDynamicFont = (font: FontData, def: DynamicFontDef) => {
       state.pages = null;
     },
   });
+};
+
+/**
+ * A dynamic font's state as the Text tab shows it: its pages, its runtime glyphs (in use, idle,
+ * just added), its requests and what didn't come.
+ * @internal
+ */
+export type DynamicFontDebugInfo = {
+  maxPages: number;
+  /** The pages' array texture: null until the font's first text table makes it. */
+  pages: GlyphPages['texture'] | null;
+  pageCount: number;
+  pageSize: number;
+  /** The runtime glyphs in the font's map (an evicted one's index left out). */
+  runtimeGlyphs: number;
+  /** The inked ones' tiles on the pages: in use, idle and added by the last landing. */
+  onPages: number;
+  inUse: number;
+  idle: number;
+  fresh: number;
+  /** Asked for, not sent yet. */
+  queued: readonly number[];
+  inFlight: number;
+  /** The glyphs that came, waiting for the texts' system to add them. */
+  arrived: number;
+  /** The code points that won't come: not in the subset (or no pages). */
+  failed: readonly number[];
+  /** The code points that didn't fit while nothing was idle. */
+  noRoom: readonly number[];
+  evictedCount: number;
+  /** The latest evicted code points (the debug env keeps 64), oldest first. */
+  recentEvicted: readonly number[];
+  kerning: 'NO_FILE' | 'NOT_LOADED' | 'LOADING' | 'LOADED' | 'FAILED';
+  subsetUrl: string;
+  /** Its subset didn't load: nothing more is asked. */
+  isBroken: boolean;
+};
+
+const getState = (font: FontData) => {
+  for (const state of states) if (state.font === font) return state;
+  return undefined;
+};
+
+/**
+ * A dynamic font's state for the Text tab; null for a static font (or one disposed).
+ * @internal
+ */
+export const getDynamicFontDebugInfo = (font: FontData): DynamicFontDebugInfo | null => {
+  const state = getState(font);
+  if (!state) return null;
+  let inUse = 0;
+  for (const glyph of state.tiles.keys()) if (state.users[glyph]) inUse++;
+  let arrived = 0;
+  for (const tiles of state.arrived) arrived += tiles.glyphs.length / GLYPH_TILE_STRIDE;
+  const { kerning, kerningUrl } = state;
+  return {
+    maxPages: state.maxPages,
+    pages: state.pages?.texture ?? null,
+    pageCount: state.pages?.pageCount ?? 0,
+    pageSize: state.pages?.pageSize ?? 0,
+    runtimeGlyphs: font.glyphCount - font.staticGlyphCount - state.freeGlyphs.length,
+    onPages: state.tiles.size,
+    inUse,
+    idle: state.idle.size,
+    fresh: state.fresh.filter((glyph) => !state.users[glyph]).length,
+    queued: [...state.queue],
+    inFlight: state.inFlightCount,
+    arrived,
+    failed: [...state.failed],
+    noRoom: [...state.noRoom],
+    evictedCount: state.evictedCount,
+    recentEvicted: [...state.recentEvicted],
+    kerning: !kerningUrl
+      ? 'NO_FILE'
+      : kerning === 'NONE'
+        ? 'NOT_LOADED'
+        : kerning === 'LOADING'
+          ? 'LOADING'
+          : state.classMaps
+            ? 'LOADED'
+            : 'FAILED',
+    subsetUrl: state.subsetUrl,
+    isBroken: state.isBroken,
+  };
+};
+
+/**
+ * Evicts every idle runtime glyph of a dynamic font (the Text tab's button: eviction seen without
+ * filling the pages); nothing a text or pool draws goes.
+ * @internal
+ * @returns the glyphs evicted
+ */
+export const evictIdleDynamicGlyphs = (font: FontData) => {
+  const state = getState(font);
+  if (!state?.pages) return 0;
+  const idle = [...state.idle];
+  for (const glyph of idle) evict(state, glyph);
+  // The room is free now, with nothing idle: what didn't fit is asked again
+  if (idle.length) state.noRoom.clear();
+  return idle.length;
 };

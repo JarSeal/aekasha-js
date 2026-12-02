@@ -2,14 +2,16 @@ import { afterEach, beforeAll, beforeEach, describe, expect, test, vi } from 'vi
 import * as THREE from 'three/webgpu';
 
 // p392 D2, D7: the text edit window's model, the scene texts' save source, the atlas view, the box
-// overlay and the tab's rows. `AEK_debugTexts`, the generated data, the fonts, the camera and the
-// undo history are this test's.
+// overlay and the tab's rows; p395 Phase 3: a dynamic font's figures and row (its state stood in
+// for). `AEK_debugTexts`, the generated data, the fonts, the camera, the undo history and the
+// dynamic fonts' state are this test's.
 const m = vi.hoisted(() => ({
   store: {} as Record<string, unknown>,
   scenes: {} as Record<string, unknown>,
   fonts: new Map<string, unknown>(),
   camera: null as unknown,
   recorded: [] as { type: string; payload: unknown }[],
+  dynamic: new Map<string, unknown>(),
 }));
 vi.mock(import('../../../kernel/config/Config'), async (importOriginal) => {
   const original = await importOriginal();
@@ -35,6 +37,11 @@ vi.mock(import('../Fonts'), async (importOriginal) => ({
   getFont: (id: string) => m.fonts.get(id) as FontData | undefined,
   getLoadedFonts: () => m.fonts as Map<string, FontData>,
 }));
+vi.mock(import('../DynamicFonts'), async (importOriginal) => ({
+  ...(await importOriginal()),
+  getDynamicFontDebugInfo: (font: FontData) =>
+    (m.dynamic.get(font.id) as DynamicFontDebugInfo | undefined) ?? null,
+}));
 vi.mock(import('../../../kernel/camera/Camera'), async (importOriginal) => ({
   ...(await importOriginal()),
   getActiveCamera: () => m.camera as THREE.Camera,
@@ -52,13 +59,19 @@ import type { FeatureContext } from '../../../kernel/init/Features';
 import { createRootScene } from '../../../kernel/scene/Scene';
 import type { SceneHooks } from '../../../kernel/scene/SceneHooks';
 import type { LineWriter } from '../../lines/LineWriter';
+import type { DynamicFontDebugInfo } from '../DynamicFonts';
 import type { FontData } from '../Fonts';
 import { installTexts } from '../TextInstall';
 import { spawnSceneTexts } from '../TextSceneSpawn';
 import type { TextEntityDef } from '../TextSchema';
 import { createText, getText, getTextForEntity } from '../Texts';
 import { LS_TEXTS_KEY, TEXT_EDIT_KEYS } from './TextDebugStorage';
-import { toAtlasView } from './_dbg__TextAtlasWindow';
+import {
+  flipImageRows,
+  formatCharacters,
+  getDynamicFontFigures,
+  toAtlasView,
+} from './_dbg__TextAtlasWindow';
 import { writeTextBoxes } from './_dbg__TextBoxes';
 import {
   applyTextValue,
@@ -304,6 +317,16 @@ describe('the atlas view', () => {
   });
 });
 
+describe('the atlas read-back', () => {
+  // p395 Phase 3: the preview's read-back of a font's atlas (v from the top) is upside down
+  test('its rows turned over, an odd row count’s middle row kept', () => {
+    const rows = (n: number) =>
+      Uint8ClampedArray.from({ length: n * 8 }, (_, i) => Math.floor(i / 8));
+    expect([...flipImageRows(rows(3), 2, 3)]).toEqual([...rows(3)].reverse());
+    expect([...flipImageRows(rows(4), 2, 4)].filter((_, i) => i % 8 === 0)).toEqual([3, 2, 1, 0]);
+  });
+});
+
 describe('the box overlay', () => {
   /** The overlay's segments' ends, rounded */
   const draw = () => {
@@ -378,5 +401,56 @@ describe("the tab's rows", () => {
       ['sans', 'MTSDF'],
       ['mono', 'SDF'],
     ]);
+  });
+
+  // p395 Phase 3
+  test("a dynamic font's row, figures and character lists", () => {
+    const sans = m.fonts.get('sans') as FontData;
+    const info: DynamicFontDebugInfo = {
+      maxPages: 4,
+      pages: {} as THREE.DataArrayTexture,
+      pageCount: 2,
+      pageSize: 2048,
+      runtimeGlyphs: 40,
+      onPages: 38,
+      inUse: 30,
+      idle: 6,
+      fresh: 2,
+      queued: [0x416, 0x42f],
+      inFlight: 64,
+      arrived: 12,
+      failed: [],
+      noRoom: [],
+      evictedCount: 7,
+      recentEvicted: Array.from({ length: 34 }, (_, i) => 0x410 + i),
+      kerning: 'LOADED',
+      subsetUrl: '/aek-assets/sans.subset.ttf',
+      isBroken: false,
+    };
+    m.dynamic.set('sans', info);
+    try {
+      expect(getFontListData()[0]).toMatchObject({
+        badge: 'MTSDF · dynamic',
+        suffix: `${sans.staticGlyphCount} + 40 glyphs`,
+      });
+      expect(getFontListData()[0].description).toMatch(/; 2 of 4 pages$/);
+      expect(getDynamicFontFigures(sans, info)).toEqual({
+        Glyphs: `${sans.staticGlyphCount} in the atlas, 40 made at runtime`,
+        Pages: '2 of 4, 2048 × 2048',
+        'On the pages': '38: 30 in use, 6 idle, 2 just added',
+        Requests: '2 queued, 64 in flight, 12 waiting to land',
+        'Kerning file': 'Loaded',
+        Evicted: '7',
+      });
+      expect(getDynamicFontFigures(sans, { ...info, pages: null, isBroken: true })).toMatchObject({
+        Pages: 'None yet: its first text makes them (4 at most)',
+        Requests: 'None: its subset didn’t load',
+      });
+      expect(formatCharacters(info.queued)).toBe('Ж Я');
+      expect(formatCharacters(info.recentEvicted)).toMatch(/^А Б .* Я and 2 more$/);
+      expect(formatCharacters([])).toBe('None');
+    } finally {
+      m.dynamic.clear();
+    }
   });
 });

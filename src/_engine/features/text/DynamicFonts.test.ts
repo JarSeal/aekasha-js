@@ -420,6 +420,41 @@ describe('eviction', () => {
     expect(font.glyphIndices.has(0x500)).toBe(false);
   });
 
+  it('the debug info; evicting every idle glyph by hand asks again what had no room', async () => {
+    const env = await createFullFont();
+    const { font, handle, landDynamicGlyphs, use, range } = env;
+    use(range(0x400, 0x41f));
+    landDynamicGlyphs(64);
+    handle.requestGlyph(0x500);
+    await settle();
+    expect(env.getDynamicFontDebugInfo(font)).toMatchObject({
+      maxPages: 1,
+      pageCount: 1,
+      pageSize: 2048,
+      runtimeGlyphs: 36,
+      onPages: 36,
+      inUse: 32,
+      idle: 4,
+      fresh: 0,
+      queued: [],
+      inFlight: 1,
+      noRoom: [0x424, 0x425, 0x426, 0x427],
+      evictedCount: 0,
+      kerning: 'NO_FILE',
+      isBroken: false,
+    });
+    expect(handle.requestGlyph(0x424)).toBe(true);
+    expect(env.evictIdleDynamicGlyphs(font)).toBe(4);
+    const info = env.getDynamicFontDebugInfo(font)!;
+    expect([info.runtimeGlyphs, info.idle, info.evictedCount]).toEqual([32, 0, 4]);
+    expect(info.recentEvicted).toEqual(range(0x420, 0x423));
+    // Nothing idle, but room: what didn't fit is asked again
+    expect(info.noRoom).toEqual([]);
+    expect(handle.requestGlyph(0x425)).toBe(true);
+    handle.dispose();
+    expect(env.getDynamicFontDebugInfo(font)).toBeNull();
+  });
+
   it('a tile of another class empties a shelf whose glyphs are all idle', async () => {
     const { font, handle, landDynamicGlyphs, use, range } = await createFullFont();
     // The first shelf (0x400 to 0x405) has a glyph in use: the second goes
