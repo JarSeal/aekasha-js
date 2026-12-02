@@ -1,0 +1,327 @@
+Status: draft | not-implemented
+Category: Characters, Physics
+Blocks: p421_kinematic-character-controller.md (soft: the shared movement config, D3)
+Related: `src/_engine/features/character/CLAUDE.md` (the dynamic controller's modules, the tick's order, step time, the checks), p421_kinematic-character-controller.md (takes D3's keys and D10's crouch shape), p428_character-determinism-in-worker-targets.md (characters stay deterministic on `MAIN_THREAD` only), p422_animation-state-graph-and-ik.md (a skinned mesh's crouch follows D10's pose), p990_follow-ups-from-done-plans.md (its `isMovingTowardsImpossibleSlope` item moved here: D6)
+
+# Refactor Dynamic Character Code
+
+Fix the dynamic character's sensor bugs, finish the readability work p610 started, and add the
+movement options a game expects: coyote time, an air control limit, a jump that can't grow by
+itself (but can on a trampoline), a crouch that tilts the capsule, and turning to the last heading
+by default.
+
+The bugs, as reported:
+
+- The wall glide fails when the character jumps onto a ledge: it gets stuck, eg. against the side
+  of the stairs when it's partly over a step, on a thin ledge, or on a moving platform's edge.
+- The slope check fails: the character can jump up a slope it shouldn't be able to climb.
+- Jumping over an object it should clear, a sensor gives it a small nudge, or stops it from moving
+  the way it was heading.
+- Jumping on a dynamic object (a box) several times in a row, the jump grows.
+
+**Review rule (for whoever implements this):** after each phase, and after each section within a
+phase, stop and tell the user what changed and what to test with the dynamic character: the scene,
+what to do there (eg. jump against a wall) and what to look for. Each phase below has its Review
+block; extend it with what the implementation actually changed.
+
+## Grounding (2026-12-02, on `main` at `7640d080`)
+
+p610 already did the structural refactor: one module per behaviour in
+`features/character/controllers/dynamic/`, a `DynamicCharacterContext` per character, the tick's
+order written as calls (`DynamicCharacter.ts`' `tickDynamicCharacter`), only the tick writing the
+body (the sensors record `pendingTumble` / `pendingLanding`), durations counted in steps, and the
+tumble's `Math.random` replaced by the seeded stream `character:<id>`. What's left for readability:
+
+- Numbered, upper-case step comments in the floor sensor's handler (`Floor.ts`, `createFloorSensorHandler`),
+  `slideAlongWall` (`Wall.ts`) and `rideOnPlatform` (`Platform.ts`), unlike the rest of the engine.
+- `FloorUserData.stairsColliderIndex` (`Floor.ts`) is typed but never read (the gym sets it).
+- `state.isMovingTowardsImpossibleSlope` (`DynamicCharacterData.ts:66`) is never written (p990's item).
+- Config names that don't say what they do: `inTheAirDiminisher`, `accumulateVeloPerInterval`,
+  `keepMovingAfterJumpThreshold`; `PlayerBrains.ts:92` still says `_rotateSpeed`.
+
+The likely causes of the bugs, read from the code. **They are hypotheses** until Phase 0 reproduces
+each one:
+
+1. **The jump-over nudge or stop.** `applyPendingLanding` (`Floor.ts:119`) zeroes the vertical speed
+   whenever it's above `keepMovingAfterJumpThreshold` (-10), a rising jump's included. The floor
+   sensor (a ball 0.4 m in radius, 0.3 m above the capsule's bottom) brushing an obstacle's top edge
+   on the way up counts as a landing (not `lastIsGroundedState`, with move input), so the jump dies.
+   The same touch sets `isGrounded`, so `applyMove` (`Locomotion.ts:107`) cuts the speed to the
+   grounded max mid-air. Second suspect: the wall sensor touches the edge, the wall cast hits it with
+   `|normal.y|` under `wallNormalMaxY` and `slideAlongWall` removes the forward part of the move.
+2. **Stuck on a ledge or a stair's side.** The wall cast's cylinder covers only about -0.17 to
+   +0.37 m around the body's centre (`CharacterBodyPlans.ts:35`, `getCapsuleProbes`: lifted 0.1 m,
+   0.9 × the 0.3 m half height), so an edge lower than that is no wall to the controller, and the move
+   keeps pushing into it. The walk capsule (`MAIN`) has Rapier's default friction (the crouch capsule
+   0.9), which then holds the character perched on the edge or against it. A thin ledge or a
+   platform's edge under the capsule's rounded bottom may also miss the floor sensor, so the
+   character is in the air (`inTheAirDiminisher`) while resting on the edge.
+3. **Jumping up a too steep slope.** `applyFloorHit` (`Floor.ts:61`) sets
+   `groundIsWalkable = !hit || …`: a floor ray that misses (2.6 m long, straight down from the
+   centre) reads as walkable, so at a jump's apex the air control pushes uphill again. `tryJump`
+   (`Jump.ts:29`) never checks `groundIsWalkable`, so a character sliding on a steep slope can jump
+   off it again and again.
+4. **The jump grows on a dynamic box.** `tryJump` adds an impulse (`Jump.ts:45`) to whatever vertical
+   speed the body has, eg. from a box rebounding under it.
+
+What already exists:
+
+- The air control limit: `inTheAirDiminisher` (default 0.6) multiplies the acceleration while not
+  grounded or falling (`Locomotion.ts:127`). At 0 the velocity can't change in the air, while the
+  character can still turn.
+- Turning to the last heading after the key is released: p610 D10, the `WORLD_FIXED` and
+  `CAMERA_RELATIVE` player brains' `turnToLastMoveDirection` (with `releaseGraceMs`), default false.
+- The physics API can move and rotate an attached collider through the worker
+  (`setTranslationWrtParent`, `setRotationWrtParent`: `ColliderProxyAPI.ts`, `PhysicsSwitchColl.ts`),
+  so a tilted crouch needs no new physics command. It has no shape resize (a capsule's half height).
+- `RigidBodyAPI.massSync()` on every target. The floor sensor already reads the other body's user
+  data (`isStairs`, `isMovingPlatform`).
+- The checks: the scene runner's character path hash (`getCharacterPaths`,
+  `debug/_dbg__TestBridgeInput.ts`, `MAIN_THREAD`) is one hash over every character, with the
+  locomotion states listed per character. The gym's input script
+  (`devTools/verify/inputs/thirdPersonGymScene.json`) drives its two players; `topDownTestScene`
+  has no script (its character idles, its path still hashed).
+- Test places: the gym (`thirdPersonGymScene`) has straight stairs at x 37-77, z 5, the
+  `characterSlideAngles` ramps (gentle to too steep), the `obstacles` model at (-30, 30), six moving
+  platforms and dynamic props (Suzanne). `topDownTestScene` has hills (about 5 % steeper than 45°),
+  an 18° ramp and dynamic boxes, balls, cylinders and capsules. Neither has a low ceiling, a thin
+  ledge, a trampoline or a gap for coyote time.
+
+## Design decisions
+
+### D1: Reproduce first, in a course scene
+
+A new app scene, `src/app/scenes/characterCourse/` (its scene JSON, `characterCourse.ts`, a
+`.hub.png`), a station per item, spaced so no two interact:
+
+| Station          | What it holds                                                          |
+| ---------------- | ---------------------------------------------------------------------- |
+| `stairSide`      | a flight of steps and a 0.4 m ledge, approached across their side       |
+| `thinLedge`      | a 0.15 m wide rail at 1 m                                               |
+| `platformEdge`   | a moving platform (the toolkit's `createMovingPlatform`) to jump onto   |
+| `jumpOver`       | a 0.8 m box in the path                                                 |
+| `steepSlopes`    | a 50° and a 60° ramp (`maxWalkableAngle` is 45°)                        |
+| `boxStack`       | dynamic boxes to jump on repeatedly                                     |
+| `trampoline`     | a fixed pad with `userData: { jumpMultiplier: 2 }` (D7)                 |
+| `coyoteGap`      | a ledge and a gap a late jump only clears with grace time (D8)          |
+| `airGap`         | a gap to steer across in the air (D4)                                   |
+| `crouchTunnel`   | a 1.4 m ceiling over a 6 m tunnel (D10)                                 |
+| `crouchCorner`   | a wall corner to turn in while crouched (D10)                           |
+
+Each station has its own scripted character: an app brain kind `COURSE_SCRIPT` (in the scene's
+folder, registered in `AppECSPlugins.ts` like the gym's `GYM_DUMMY`), replaying a step-indexed table
+of intents (move, turn, jump, crouch) from its first think. So a station's run is deterministic,
+and a fix changes only its station's path. A `WORLD_FIXED` player (WASD and the arrows, Space,
+Shift, Ctrl) starts at the course's entrance for testing by hand.
+
+The test bridge's character paths get a hash per character (`hashes: Record<id, string>` beside
+`hash`; `TEST_BRIDGE_VERSION` 9, `TestBridgeCharacterPaths` in `debug/TestBridge.ts`), and the scene
+runner names the characters whose path changed. The course gets its `scenes.config.ts` entry.
+
+### D2: A behaviour-kept refactor before any fix
+
+Phase 1 changes no behaviour: the gym's, `topDownTestScene`'s and the course's path hashes stay. Every
+later phase changes them on purpose, and its baseline update says why.
+
+### D3: A shared movement config on the controller contract
+
+`CharacterMovementConfig` in `CharacterTypes.ts` (exported on `aekasha/character`), unprefixed like
+`CharacterBodyData`:
+
+- `jumpGraceTime`: ms after leaving the ground in which a jump still works (coyote time; default 0).
+  The prompt's "graceTime", named for what it lets through.
+- `airControl`: 0..1, how much of the ground acceleration the character has in the air (default 0.6,
+  today's `inTheAirDiminisher`). 0 = it can't change its velocity after leaving the ground, only its
+  facing; 1 = as on the ground.
+- `crouchHeight` (moved here from the dynamic type, same meaning) and `crouchTransitionTime` (ms,
+  the tilt's duration; default 250).
+
+`DynamicCharacterConfig` becomes `CharacterBodyData & CharacterMovementConfig & { …the dynamic
+controller's own }`. p421's kinematic controller takes the same keys, so a brain's `configDefaults`
+or a game's tuning works on either.
+
+### D4: `airControl` replaces `inTheAirDiminisher`
+
+`inTheAirDiminisher` stays as a `@deprecated` alias until engine 7.0.0: a creation `config` naming it
+writes `airControl` (with a one-time warning), and so do `applyDefaults` and the saved debug edits
+(`_dbg__CharacterConfigOverrides.ts`' `fromSavedKey` maps the old key). At 0, the in-air move
+changes nothing but the wall slide's push and the moving platform's carry.
+
+### D5: Walls, ledges and the jump over
+
+- A landing (`pendingLanding`) applies only when the vertical speed is 0 or less: a rising jump is
+  never cut.
+- A floor sensor touch while rising in a jump (`internal.isJumping`, `vy > 0`) doesn't make the
+  character grounded for the move's speed cap and acceleration.
+- The wall cast covers the active capsule from a step clearance above its bottom to its top
+  (`getCapsuleProbes`); a hit whose point is below the clearance above the capsule's bottom is a
+  ledge to step or land on, not a wall to slide along.
+- If Phase 0 shows friction holding the character on an edge: friction by state. The body's
+  colliders get friction 0 (`frictionCombineRule: 'MIN'`) while moving or in the air, and their grip
+  back while idle and grounded on walkable ground (so the character still stands on a slope).
+  `ColliderAPI.setFriction` exists; the switch happens only on a change.
+
+### D6: Slopes
+
+- A floor ray that misses keeps the last ground's normal and walkability (`applyFloorHit`), so the
+  air control never pushes uphill on a slope the character just left.
+- No jump from unwalkable ground (stairs excepted: their ramp collider is walkable by `isStairs`).
+- A wall cast hit is a wall when `|normal.y|` is under `max(wallNormalMaxY, cos(maxWalkableAngle))`,
+  so a slope too steep to walk is a wall to slide along whatever the two settings are.
+- `state.isMovingTowardsImpossibleSlope` gets written: grounded on unwalkable ground with a move that
+  has an uphill part. (p990's item; the state window already shows it.)
+
+### D7: A jump that can't grow, and trampolines
+
+- The jump sets the vertical speed instead of adding to it:
+  `vy = (jumpAmount / mass) × floorJumpMultiplier + the moving platform's vy`. The body's mass is read
+  once after creation (`massSync`), so `jumpAmount` keeps its meaning and a jump from rest is today's.
+  A dynamic body's speed under the character never counts; a moving platform's does
+  (`internal.currentPlatformVelocity`).
+- A trampoline is a body whose user data has `jumpMultiplier` (> 1 jumps higher). The floor sensor
+  keeps the touching colliders' multipliers next to `touchingGroundColliders` and the jump takes
+  the largest. A passive bounce (landing on it without jumping) stays the physics engine's
+  restitution.
+
+### D8: Grace time (coyote time)
+
+One jump is allowed within `jumpGraceTime` of leaving walkable ground without jumping, counted in
+steps from `internal.isFallingStartStep` (D6's walkability: no grace off a slope too steep to walk).
+A new `internal.graceJumpUsed` makes it one jump. Default 0: no change.
+
+### D9: `turnToLastMoveDirection` on by default
+
+As asked: the default of the `WORLD_FIXED` and `CAMERA_RELATIVE` player brains becomes true. It
+changes the gym's arrow-key player's recorded path (and any `WORLD_FIXED` character's with input);
+the baseline update says so. An app turns it off with the brain's param.
+
+### D10: A tilting crouch
+
+Crouching leans the standing capsule forward, about its bottom sphere's centre, until its top is at
+`crouchHeight`; standing up tilts it back. Both animate over `crouchTransitionTime`.
+
+- `CharacterBodyPlan.getCrouchPose(dims, blend)` (optional; `HUMANOID_CAPSULE` has it) returns the
+  collider's local translation and rotation at a blend of 0..1. The lean is along the facing (+X at
+  yaw 0); the angle is `acos((crouchHeight − 2r) / (height − 2r))`, about 58° at the defaults (1.6 m,
+  0.5 m, 1.32 m), clamped to 90°.
+- The controller keeps `state.crouchBlend` (0..1, moved by `step / crouchTransitionTime` toward the
+  intent's `crouch`) and poses `MAIN` and `WALL_SENSOR` each step it changes, with
+  `setTranslationWrtParent` / `setRotationWrtParent`. The wall sensor posed with the capsule fixes
+  the known limit (a crouched character couldn't pass under a low ceiling: the sensor kept the
+  standing size, so `slideAlongWall` cancelled the move).
+- `HUMANOID_CAPSULE` no longer needs `CROUCH`. A body plan without `getCrouchPose` keeps today's
+  swap to its `CROUCH` collider (required only then).
+- Standing up waits while the standing capsule doesn't fit: a shape cast of it at time of impact 0
+  (sync on `MAIN_THREAD`, async and a step late in the worker targets, like the other casts);
+  `state.isCrouchBlocked` says so.
+- The wall cast and the floor ray take the posed capsule (the cast's shape a capsule rotated by the
+  pose).
+- The visual: the controller never touches it (any Object3D can be the visual). `getCrouchPose` is
+  exported, and the app's `src/app/shared/characterVisual.ts` gets a pivot child under the capsule
+  mesh's root that follows `crouchBlend`, blended between steps by the physics interpolation, so the
+  mesh fits the collider. A skinned mesh's crouch is an animation (p422).
+- The character gizmos (`_dbg__CharacterGizmos.ts`) draw the posed capsule; the state window gets
+  `crouchBlend` and `isCrouchBlocked`.
+
+## Phases
+
+The branch is `p072_refactor-dynamic-character-code`, from `main`, into `main` (no epic). Each phase's
+check: `yarn test`, `yarn verify:scenes --only thirdPersonGymScene,topDownTestScene,characterCourse`
+(the path hashes, `MAIN_THREAD`) and `yarn verify:baselines`; Phases 2-5 also the `perf-auditor`
+agent on the step path (nothing allocated per step).
+
+### Phase 0: The baselines and the course
+
+1. On `main`, record the scene baselines (`yarn verify:scenes --update`).
+2. On the branch: the per-character path hashes (D1), the `COURSE_SCRIPT` brain kind, the
+   `characterCourse` scene with its stations and scripted characters, the hand-test player and the
+   `scenes.config.ts` entry. Record its baseline: it reproduces the bugs.
+3. Reproduce each bug and write what was seen into this plan, a row per bug: the station, the state
+   window's values (`isGrounded`, `isNearWall`, `groundIsWalkable`, `pendingLanding`, the velocity)
+   and the gizmos' wall cast and floor ray at the moment it happens, and which of the Grounding's
+   hypotheses it confirms or what the cause is instead. D5's friction switch goes in only if this
+   says friction.
+
+**Review:** `?isDebug=true&startScene=characterCourse`. Watch each station's character, then walk
+each station with the player (WASD or the arrows, Space to jump, Shift to run, Ctrl to crouch) and
+check that each bug shows: the stuck character at `stairSide`, `thinLedge` and `platformEdge`, the
+stop at `jumpOver`, the climb at `steepSlopes`, the growing jump at `boxStack`. Open a character's
+state window and pin its gizmos (the Characters tab) to see the values the table records.
+
+### Phase 1: Readability, behaviour kept
+
+- The comments in the engine's style (no numbered upper-case steps); the floor sensor handler split
+  into its touch start and touch end; one typed reader of a floor body's user data (stairs, moving
+  platform, later the jump multiplier), without the unread `stairsColliderIndex`.
+- JSDoc that says what `accumulateVeloPerInterval`, `keepMovingAfterJumpThreshold` and the wall
+  settings do; `PlayerBrains.ts`' `_rotateSpeed` → `rotateSpeed`.
+- Check: every path hash unchanged (the gym's, `topDownTestScene`'s, the course's).
+
+**Review:** read the diff of `controllers/dynamic/`; in the gym, walk, run, jump and crouch a
+minute with both players: nothing should feel different.
+
+### Phase 2: Walls, ledges and the jump over (D5)
+
+**Review:** in the course: at `stairSide`, `thinLedge` and `platformEdge`, jump so the character
+lands half on the edge and keep pushing along and into it: it slides along or climbs on, never hangs
+in the air. At `jumpOver`, run and jump over the box: no nudge, no stop, the speed kept. In the gym:
+the stairs' sides (x 37-77, z 5) and the `obstacles` (-30, 30) the same way. Look also that walking
+into a plain wall still slides along it, and that landing still keeps the run going.
+
+### Phase 3: Slopes and the jump cap (D6, D7)
+
+**Review:** in the gym's `characterSlideAngles` and `topDownTestScene`'s hills: hold uphill and jump
+repeatedly on the slopes steeper than 45°: no climbing; the character slides down; the gentle ones
+still walk and jump. In the state window, `isMovingTowardsImpossibleSlope` turns on while pushing
+uphill on a steep one. At the course's `boxStack` (or `topDownTestScene`'s boxes): jump ten times
+in a row on a box: each jump the same height. At `trampoline`: a jump from it goes about twice as
+high (`jumpMultiplier: 2`). On a moving platform (the gym's elevator): a jump still carries the
+platform's speed.
+
+### Phase 4: The shared config, grace time, air control and the turn default (D3, D4, D8, D9)
+
+**Review:** at the course's `coyoteGap`: with `jumpGraceTime` 0 a late jump fails; set 150 in the
+state window and jump right after the edge: it works, and only once. At `airGap`: jump across with
+`airControl` 0 (no steering after take-off, the facing still turns), 0.6 (today's) and 1. In the gym,
+the arrow-key player: tap the arrow opposite to its heading briefly: it keeps turning until it faces
+that way. Check that an old `inTheAirDiminisher` in a `config` still works (with its warning).
+
+### Phase 5: The tilting crouch (D10)
+
+**Review:** at the course's `crouchTunnel`: crouch (Ctrl) and watch the capsule tilt forward over a
+quarter second, walk through; release crouch inside: it stays crouched until clear of the ceiling,
+then tilts back up. At `crouchCorner`: turn in place while crouched next to the wall: it gets pushed
+back a little, never stuck in it. Pin the gizmos: the posed capsule and its wall cast match the mesh.
+In the gym: crouch on a moving platform and on the stairs. Look for the mesh and the collider
+agreeing in every frame, and for no jitter while standing still crouched.
+
+### Phase 6: The Hub and the docs
+
+- `src/app/examples/character/exampleCharacter.ts`: a trampoline pad, a coyote ledge, crouching, and
+  `airControl` and `jumpGraceTime` in its config; `hub/pages/examples/character/walkthrough.md` with
+  them.
+- `hub/pages/features/characters/guide.md`: the movement config (D3), the trampoline's user data, the
+  crouch and `getCrouchPose`, the turn default.
+- `src/_engine/features/character/CLAUDE.md`: the known limit goes; the crouch, the jump, the
+  walkability rules and the course scene; `readme.md` if its Features change. `yarn hub:build`.
+
+**Review:** the example scene on the Hub (`yarn dev`, `/hub/`): try each new piece there.
+
+### Phase 7: Versions, changelog, done
+
+Engine minor (new keys, a deprecation, fixes, a changed default); app minor (the course scene, the
+example); toolkit unchanged. The `CHANGELOG.md` entry names the path hash changes and why.
+`yarn checkVersions --against main`; `yarn verify:scenes --browser firefox` on the characters'
+scenes before the PR. Mark the plan done (`docs/plans/CLAUDE.md`).
+
+## Risks
+
+- The causes are read from the code, not seen yet: Phase 0 can move a fix elsewhere.
+- Friction by state (D5, if needed) changes how every character feels on every surface; the gym and
+  `topDownTestScene` get the hand test too.
+- The tilted crouch reaches about 0.5 m forward of the feet: turning crouched next to a wall pushes
+  the character back. In the worker targets the stand-up check is a step late (the casts are async
+  there).
+- Characters stay deterministic only on `MAIN_THREAD` (p428): the course checks that target only.
+- Every phase after 1 changes path hashes on purpose; a change outside the station a phase works on
+  is a regression until explained.
