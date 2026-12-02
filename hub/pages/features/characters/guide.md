@@ -14,9 +14,14 @@ character. The [character example](hub:examples/character) makes its player like
 - `brain` decides what it wants to do: here a player brain reading an action map's bindings. The
   brain is the character's, and it's deleted with it.
 - `config` tunes it ([`DynamicCharacterConfig`](api:DynamicCharacterConfig)): its size, speeds,
-  jump and slope limits, over the defaults (`config: { maxVelocity: 5 }`{ts}).
-- `body` is its body plan: the colliders and how they're sized. The humanoid capsule is the
-  default (`HUMANOID_CAPSULE`), with a crouching collider and the sensors the controller reads.
+  jump and slope limits, over the defaults (`config: { maxVelocity: 5 }`{ts}). The example sets
+  two of the movement keys (see [Movement](#movement)).
+- `worldBounds` respawns it when it falls out of the level (see
+  [Falling out of the level](#falling-out-of-the-level)).
+- `body` is its body plan ([`CharacterBodyPlan`](api:CharacterBodyPlan)): the colliders, how
+  they're sized and how the body crouches. The humanoid capsule is the default
+  (`HUMANOID_CAPSULE`): a capsule that leans forward to crouch, and the sensors the controller
+  reads.
 - It resolves with the character, its controller and its intent. The controller's `state` is what
   its tick writes every step (position, velocities, `locomotionState`, `isGrounded`…), its
   `config.values` the live configuration, and its `internal` the tick's memory. Deleting the character's entity,
@@ -41,9 +46,15 @@ character stands still while the debug camera is on or an editor view is open, a
 screen rebinds it through [`getActionMap`](api:getActionMap)`('player:input')`. A character that
 goes with its scene gives its brain that scene's `sceneId`: the map is then active only while the
 scene is current, and the debugger lists its keys under that scene. Leave it out for a character
-that lives across scenes. With
-`turnToLastMoveDirection`, the two directional brains keep turning the character in place, after
-the move stops, until it faces the last direction it moved in.
+that lives across scenes.
+
+The two directional brains turn the character to face its move (they set the controller's
+`turnToMoveDirection`), and by default keep turning it in place after the move stops, until it
+faces the last direction it moved in: a tap of a key turns it all the way round.
+`turnToLastMoveDirection: false` in the brain's params turns that off. The brain's params are
+the defaults of the controller's keys of the same names, checkboxes in the state window: the
+brain finishes the turn only while the controller has both `turnToMoveDirection` and
+`turnToLastMoveDirection` on, so unchecking either stops it at once.
 
 [`setCharacterBrain`](api:setCharacterBrain) switches a character's brain at runtime (a
 cutscene, a possession, a disconnected player handed to an AI), or takes it away with `null`.
@@ -105,6 +116,78 @@ world.addSystem(ECSSystemStage.APP_PHYSICS_STEP, 'guardBrain', () => {
 
 `moveX` / `moveZ` move in world directions, `moveForward` and `turn` relative to the facing,
 `faceYaw` turns it to face a direction, and `run` and `crouch` stay set until you change them.
+
+## Movement
+
+[`CharacterMovementConfig`](api:CharacterMovementConfig) is the part of the configuration every
+character controller takes by the same names, so a brain's defaults or a game's tuning works on
+any of them:
+
+| Key                    | Default | What it does                                                                                                                                    |
+| ---------------------- | ------- | ----------------------------------------------------------------------------------------------------------------------------------------------- |
+| `jumpGraceTime`        | 0       | Coyote time: how long (ms) after walking off walkable ground the character can still jump, once. 0: only from the ground.                       |
+| `airControl`           | 0.6     | How much of the ground acceleration it has in the air, 0..1. 0 keeps the velocity it took off with (it still turns), 1 steers as on the ground. |
+| `crouchHeight`         | 1.2     | Its height crouched (m), from the bottom of the body to its top.                                                                                |
+| `crouchTransitionTime` | 250     | How long (ms) crouching down or standing up takes.                                                                                              |
+
+`airControl` was `inTheAirDiminisher`, which still works until engine 7.0.0: a `config` naming
+it writes `airControl`, with a warning once per page load.
+
+## Jumps and trampolines
+
+A jump sets the character's vertical speed to the same value every time (`jumpAmount` over the
+body's mass): a box rebounding under it never makes a jump higher. A moving platform's vertical
+speed is added, so a jump from a rising lift goes as high relative to the lift. There's no jump
+from ground too steep to walk (steeper than `maxWalkableAngle`), and no grace jump after sliding
+off one.
+
+A trampoline is any body whose user data has `jumpMultiplier`: a jump from it leaves that many
+times as fast (1.41 goes about twice as high). Standing on several, the largest counts. Landing
+on it without jumping bounces only by its collider's restitution.
+
+```ts
+await createPhysicsEntity({
+  colliders: { type: 'BOX', hx: 1, hy: 0.1, hz: 1 },
+  body: {
+    rigidType: 'FIXED',
+    translation: { x: -10, y: 0.1, z: 3.5 },
+    userData: { jumpMultiplier: 1.41 },
+  },
+  target: padEntityId,
+});
+```
+
+The controller reads two other flags from the body under it: `isStairs` (a ramp collider over
+steps: walkable, no sliding on it) and `isMovingPlatform` (the toolkit's
+[`createMovingPlatform`](api:createMovingPlatform) sets it: the character rides the platform).
+
+## Crouching
+
+The intent's `crouch` (a player brain's `crouch` action) leans the humanoid capsule forward along
+the facing, about its bottom sphere's centre, until its top is at `crouchHeight`, over
+`crouchTransitionTime`. It moves back a little as it leans so it keeps its balance:
+`crouchBalance` (0..1, default 0.5) is the share of the lean's forward reach it takes back
+(0: the feet stay and the body bows over them; 1: its middle stays over where it stood).
+`crouchHeight` and `crouchBalance` size the body, so they're read when the character is made.
+While crouching, the character moves at the crouch speed and doesn't jump.
+
+Letting go of crouch where the standing capsule doesn't fit (under a low roof) keeps the
+character crouched: `state.isCrouchBlocked` is true, and it stands up once there's room. In the
+worker targets that check is a step late, like the controller's other casts. The controller's
+`state.crouchBlend` is how far the crouch has gone, 0 standing to 1 crouched.
+
+The controller leans only the colliders: the visual is yours. The body plan's `getCrouchPose`
+gives the pose at a blend as a [`CharacterCrouchPose`](api:CharacterCrouchPose): a `rotation`
+about a `pivot`, then a `translation`, in the body's space (a point at rest at `t` goes to
+`pivot + rotation × (t − pivot) + translation`). The example leans its capsule mesh by it every
+frame the blend has changed:
+
+<<< src/app/examples/character/exampleCharacter.ts#crouch-pose
+
+The app's test characters do the same with a pivot node, easing it at the crouch's speed per
+frame ([`characterVisual.ts`](repo:src/app/shared/characterVisual.ts)). A skinned character
+plays a crouch animation instead. A body plan of your own without `getCrouchPose` crouches by
+swapping its `MAIN` collider for a `CROUCH` one at once.
 
 ## Falling out of the level
 
@@ -172,8 +255,8 @@ ragdoll or a knock-back, and `CONTROLLED` takes it back.
 The drawer's Characters tab lists them. A character's state window shows its live data, grouped
 and formatted, with freeze and copy. Its configuration can be edited live, with undo, and is kept
 over reloads per scene. Its gizmos draw what the controller decides from (velocity, facing, the
-ground normal, the floor ray, the wall cast, a trail), and can be pinned to stay after the window
-closes.
+ground normal, the floor ray, the wall cast, a trail) and its body capsule as the crouch poses
+it (red while standing up is blocked), and can be pinned to stay after the window closes.
 
 ## Determinism
 
@@ -202,9 +285,11 @@ players through the course.
 :::
 
 Besides the [example](hub:examples/character), the app's `thirdPersonGymScene` (an obstacle
-course with moving platforms, two players and a character driven by a brain of its own) and
-`topDownTestScene` (a `WORLD_FIXED` player among hills and props) are the ones to try: open them
-with `?isDebug=true&startScene=<id>`.
+course with moving platforms, two players and a character driven by a brain of its own),
+`topDownTestScene` (a `WORLD_FIXED` player among hills and props) and `characterCourse` (a lane
+per behaviour: ledges, steep slopes, a box stack, a trampoline, coyote and air gaps, crouch
+tunnels and corners, each with a scripted character, and a player at its entrance) are the ones
+to try: open them with `?isDebug=true&startScene=<id>`.
 
 ## Key APIs
 
@@ -218,6 +303,9 @@ with `?isDebug=true&startScene=<id>`.
 - [`createCharacterOfKind`](api:createCharacterOfKind) and
   [`registerControllerKind`](api:registerControllerKind); [`ActorController`](api:ActorController).
 - [`createCharacter`](api:createCharacter): the base a controller builds on, for writing your own.
+- [`CharacterMovementConfig`](api:CharacterMovementConfig) and
+  [`DynamicCharacterConfig`](api:DynamicCharacterConfig); [`CharacterBodyPlan`](api:CharacterBodyPlan)
+  and [`CharacterCrouchPose`](api:CharacterCrouchPose).
 
 ## Read more
 

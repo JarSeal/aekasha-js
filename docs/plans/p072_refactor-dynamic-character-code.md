@@ -691,6 +691,29 @@ As built, a section at a time:
 
 **Review:** the example scene on the Hub (`yarn dev`, `/hub/`): try each new piece there.
 
+Sections: 1. the example scene and its walkthrough; 2. the characters guide; 3. the character
+`CLAUDE.md` and `readme.md`; 4. `yarn hub:build`.
+
+As built, a section at a time:
+
+1. The example (`exampleCharacter.ts`, its scene JSON, `walkthrough.md`, `intro.md`). A red
+   trampoline pad (`userData: { jumpMultiplier: 1.41 }`, `Block.userData` passed to the body)
+   beside a 2 m block only its jump reaches; a 2 m ledge 2.5 m East of the ramp's 1.5 m platform
+   (2 m, not 1.5: a plain jump from the gap's floor rode up a 1.5 m ledge's edge, Phase 2's
+   ledge rule); a tunnel under a 1.4 m roof. `config: { jumpGraceTime: 150, airControl: 0.3 }`;
+   the brain's explicit `turnToLastMoveDirection: true` dropped (the default). The visual is a
+   group (`exampleCharacterVisual`, the body moves it) holding the capsule, which a new
+   `#crouch-pose` region's `followCrouchPose` leans (`controller.probes`' body plan and dims,
+   `getCrouchPose` at `state.crouchBlend`, `APP_RENDER_SYNC` / `POSE_PRODUCERS`, removed on the
+   scene's exit). Not in the plan: the scene had no world bounds and the 2 m blocks make the
+   1 m arena wall easy to jump over, so the scene JSON has a kill height (`min.y` -20) and the
+   character a `worldBounds` respawn at the start. Checked by driving keys in the browser (test
+   clock, a frame a step): the pad's jump lands on the block (centre 3.54 m at the top), a ground
+   jump beside it doesn't; a jump pressed 0-8 steps after leaving the platform reaches the ledge,
+   9-10 steps and one from the gap's floor don't; the tunnel's stand-up waits under the roof;
+   out over the wall the character respawns. The scene's Hub image and its scene runner
+   snapshot are to record again.
+
 ### Phase 7: Versions, changelog, done
 
 Engine minor (new keys, a deprecation, fixes, a changed default); app minor (the course scene, the
