@@ -1,6 +1,7 @@
 ::: scene exampleCharacter
-A character on a small course of crates, stairs and a ramp. W A S D or the arrow keys move it
-North, West, South and East, Space jumps, Shift held runs and C crouches.
+A character on a small course of crates, stairs and a ramp, a ledge across a gap to jump to a
+moment late, a trampoline pad and a low tunnel to crouch through. W A S D or the arrow keys move
+it North, West, South and East, Space jumps, Shift held runs and C crouches.
 :::
 
 The character is a dynamic [character](hub:features/characters): a physics body its controller

@@ -2,7 +2,7 @@
   "scenes": {
     "exampleCharacter": {
       "name": "Example: Character",
-      "description": "A dynamic character on a WORLD_FIXED player brain (W A S D or the arrows: North, West, South, East; Space jumps, Shift runs, C crouches), turning to its last heading, on a ground with crates, stairs and a ramp. The toolkit's follow camera rig keeps a fixed view direction and leads the character a little.",
+      "description": "A dynamic character on a WORLD_FIXED player brain (W A S D or the arrows: North, West, South, East; Space jumps, Shift runs, C crouches), turning to its last heading, on a ground with crates, stairs, a ramp, a ledge across a gap (coyote time), a trampoline pad and a low tunnel to crouch through. The toolkit's follow camera rig keeps a fixed view direction and leads the character a little.",
       "backgroundColor": "#1c212b",
       "cameras": [
         {
@@ -84,10 +84,17 @@
           }
         }
       ],
+      "worldBounds": {
+        "min": {
+          "y": -20
+        }
+      },
       "id": "exampleCharacter",
       "sceneFile": "./examples/character/exampleCharacter.ts",
       "__sourcePath": "src/app/examples/character/exampleCharacter.scene.json",
-      "__features": []
+      "__features": [
+        "physics"
+      ]
     },
     "exampleDebugTab": {
       "name": "Example: Your own debug tab",
