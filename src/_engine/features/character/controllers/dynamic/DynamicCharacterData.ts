@@ -154,8 +154,8 @@ export type DynamicCharacterConfig = {
   wallNormalMaxY: number;
   /** How far (m) the wall cast looks. The cast is a vertical cylinder as wide as the wall sensor,
    * 0.9 of the active capsule's straight part high, 0.1 m above its center, swept from the body
-   * along its horizontal velocity; it runs only on a move while the wall sensor touches a
-   * non-dynamic body (`isNearWall`). */
+   * along the move the step is about to write; it runs only on a move while the wall sensor
+   * touches a non-dynamic body (`isNearWall`). */
   wallCastDistance: number;
   /** Downhill acceleration (m/s²) on unwalkable slopes, up to `maxVelocity` (gravity can slide
    * the character faster). */

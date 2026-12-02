@@ -195,7 +195,7 @@ const CONFIG_KEY_HINTS: Record<string, ConfigKeyHint> = {
     step: 0.05,
     min: 0,
     unit: 'm',
-    note: `How far the wall cast looks along the horizontal velocity (only on a move while isNearWall).\n${NEXT_WALL_CAST}`,
+    note: `How far the wall cast looks along the move (only on a move while isNearWall).\n${NEXT_WALL_CAST}`,
   },
   slopeSlideSpeed: {
     step: 1,

@@ -18,8 +18,8 @@ import {
 } from './Casts';
 import type { DynamicCharacterContext } from './DynamicCharacterData';
 
-// Walls: the wall sensor (isNearWall, tumbling on a hard hit), the wall shape-cast along the
-// horizontal velocity, and the slide along the wall it finds.
+// Walls: the wall sensor (isNearWall, tumbling on a hard hit), the wall shape-cast along the move,
+// and the slide along the wall it finds.
 
 const _moveDir = new THREE.Vector3();
 const _flatNormal = new THREE.Vector3();
@@ -46,20 +46,21 @@ const applyWallHit = (c: DynamicCharacterContext, hit: ShapeCastHitAPI | null, s
 
 // p428
 /**
- * Casts the wall probe along the horizontal velocity and updates the wall hit. On MAIN_THREAD the
- * cast is synchronous, so the tick uses the result of its own step: the same on every run, whatever
- * the frame timing. The sync casts throw in WORKER_THREAD mode (spatial queries need the live
- * physics world, which lives off-thread there), so there an async cast is fired again once the
- * previous one resolved, and the latest resolved result is used meanwhile: a frame or so late,
- * depending on the frame timing, so the worker targets aren't deterministic. Reads the
- * tick's pose and velocity scratch.
+ * Casts the wall probe along `vel`'s horizontal part (the move the tick is about to write: a
+ * character a wall has stopped has about no body velocity, but its move still points into the
+ * wall) and updates the wall hit. On MAIN_THREAD the cast is synchronous, so the tick uses the
+ * result of its own step: the same on every run, whatever the frame timing. The sync casts throw
+ * in WORKER_THREAD mode (spatial queries need the live physics world, which lives off-thread
+ * there), so there an async cast is fired again once the previous one resolved, and the latest
+ * resolved result is used meanwhile: a frame or so late, depending on the frame timing, so the
+ * worker targets aren't deterministic. Reads the tick's pose scratch.
  */
-const refreshWallHit = (c: DynamicCharacterContext) => {
+const refreshWallHit = (c: DynamicCharacterContext, vel: THREE.Vector3) => {
   const cast = c.wall.cast;
   if (cast.inFlight) return;
-  const { state, config, pose, vels } = c;
-  _moveDir.set(vels[0], 0, vels[2]);
-  // No horizontal velocity, no wall to slide along (nor a direction to cast in)
+  const { state, config, pose } = c;
+  _moveDir.set(vel.x, 0, vel.z);
+  // No horizontal move, no wall to slide along (nor a direction to cast in)
   if (_moveDir.lengthSq() < 0.001) {
     c.wall.hit.isValid = false;
     return;
@@ -133,7 +134,7 @@ const refreshWallHit = (c: DynamicCharacterContext) => {
  * slides along it instead (with a micro-push away from it). Leaves `vel.y` alone, so gravity and
  * jumping work. */
 export const slideAlongWall = (c: DynamicCharacterContext, vel: THREE.Vector3) => {
-  refreshWallHit(c);
+  refreshWallHit(c, vel);
   const wallHit = c.wall.hit;
   if (!wallHit.isValid) return;
 
