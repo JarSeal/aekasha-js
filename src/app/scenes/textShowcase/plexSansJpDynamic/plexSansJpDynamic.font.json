@@ -1,0 +1,17 @@
+{
+  "$schema": "../../../../../.schemas/font.schema.json",
+  "id": "plexSansJpDynamic",
+  "name": "IBM Plex Sans JP Medium, dynamic",
+  "fileName": "./IBMPlexSansJP-Medium.woff",
+  "type": "MTSDF",
+  "size": 48,
+  "pxRange": 8,
+  "charset": {
+    "presets": ["ASCII"]
+  },
+  "fallbackGlyph": "?",
+  "kerning": true,
+  "dynamic": {
+    "scripts": ["LATIN", "GREEK", "CYRILLIC", "KANA", "JOYO_KANJI", "JINMEIYO_KANJI"]
+  }
+}

@@ -27,9 +27,16 @@ export const FONT_CHARSET_PRESETS = [
 /** A named character set ({@link FONT_CHARSET_PRESETS}) */
 export type FontCharsetPreset = (typeof FONT_CHARSET_PRESETS)[number];
 
-/** The scripts a dynamic font's runtime glyphs come from (`dynamic.scripts`); their Unicode blocks
- * are the encoder's, and a character the font lacks isn't in its source */
-export const FONT_DYNAMIC_SCRIPTS = ['LATIN', 'GREEK', 'CYRILLIC'] as const;
+/** The scripts a dynamic font's runtime glyphs come from (`dynamic.scripts`): Unicode blocks, but
+ * the kanji, which are Japan's official lists; a character the font lacks isn't in its source */
+export const FONT_DYNAMIC_SCRIPTS = [
+  'LATIN',
+  'GREEK',
+  'CYRILLIC',
+  'KANA',
+  'JOYO_KANJI',
+  'JINMEIYO_KANJI',
+] as const;
 
 /** A dynamic font's script ({@link FONT_DYNAMIC_SCRIPTS}) */
 export type FontDynamicScript = (typeof FONT_DYNAMIC_SCRIPTS)[number];
@@ -177,13 +184,15 @@ const FontAtlasSchema = z
 const FontDynamicSchema = z
   .strictObject({
     /** The scripts whose characters the runtime can add (`LATIN`: ASCII, Latin-1, Latin
-     * Extended-A, -B and Additional, punctuation and currency; `GREEK`; `CYRILLIC`). The atlas's
-     * own characters aren't in the source. */
+     * Extended-A, -B and Additional, punctuation and currency; `GREEK`; `CYRILLIC`; `KANA`:
+     * hiragana, katakana, CJK punctuation and the fullwidth forms; `JOYO_KANJI`: the 2,136 jōyō
+     * kanji; `JINMEIYO_KANJI`: the 864 jinmeiyō kanji of given names). The atlas's own characters
+     * aren't in the source. */
     scripts: z
       .array(z.enum(FONT_DYNAMIC_SCRIPTS))
       .min(1)
       .describe(
-        "The scripts whose characters the runtime can add: LATIN (ASCII, Latin-1, Latin Extended-A, -B and Additional, punctuation, currency), GREEK, CYRILLIC. The atlas's own characters aren't in the source."
+        "The scripts whose characters the runtime can add: LATIN (ASCII, Latin-1, Latin Extended-A, -B and Additional, punctuation, currency), GREEK, CYRILLIC, KANA (hiragana, katakana, CJK punctuation, fullwidth forms), JOYO_KANJI (the 2,136 jōyō kanji), JINMEIYO_KANJI (the 864 jinmeiyō kanji of given names). The atlas's own characters aren't in the source."
       ),
     /** The most atlas pages (2048² each) the runtime's glyphs fill before the least recently
      * used of them are evicted (1-16). Default: 4. */

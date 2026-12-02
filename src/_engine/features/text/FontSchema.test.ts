@@ -1,5 +1,10 @@
 import { describe, expect, it } from 'vitest';
-import { FONT_DEFAULTS, FONT_DYNAMIC_DEFAULTS, FontAssetSchema } from './FontSchema';
+import {
+  FONT_DEFAULTS,
+  FONT_DYNAMIC_DEFAULTS,
+  FONT_DYNAMIC_SCRIPTS,
+  FontAssetSchema,
+} from './FontSchema';
 
 /** The plan's example (p391 D2) */
 const example = {
@@ -97,7 +102,7 @@ describe('FontAssetSchema', () => {
 
   it('takes a dynamic font: one script at least, known ones, 1-16 pages (p395)', () => {
     expect(
-      issues({ fileName: './a.ttf', dynamic: { scripts: ['LATIN', 'GREEK', 'CYRILLIC'] } })
+      issues({ fileName: './a.ttf', dynamic: { scripts: [...FONT_DYNAMIC_SCRIPTS] } })
     ).toEqual([]);
     expect(issues({ fileName: './a.ttf', dynamic: { scripts: [] } })).toHaveLength(1);
     expect(issues({ fileName: './a.ttf', dynamic: { scripts: ['CJK'] } })).toHaveLength(1);

@@ -2087,6 +2087,43 @@
       ],
       "ktxVersion": "4.4.2"
     },
+    "b22b64c45c7f2946a1cef43ff2624d476d1463a3ee378dc750066aafcaf0129f": {
+      "source": "src/app/scenes/textShowcase/plexSansJpDynamic/IBMPlexSansJP-Medium.woff",
+      "url": "/aek-assets/app/scenes/textShowcase/plexSansJpDynamic/plexSansJpDynamic.layout.95c1ac86.json",
+      "bytes": 14348,
+      "extraOutputs": [
+        {
+          "url": "/aek-assets/app/scenes/textShowcase/plexSansJpDynamic/plexSansJpDynamic.atlas.3b281003.ktx2",
+          "bytes": 190805
+        },
+        {
+          "url": "/aek-assets/app/scenes/textShowcase/plexSansJpDynamic/plexSansJpDynamic.subset.528d5e73.ttf",
+          "bytes": 833780
+        },
+        {
+          "url": "/aek-assets/app/scenes/textShowcase/plexSansJpDynamic/plexSansJpDynamic.kerning.74948a2a.json",
+          "bytes": 67569
+        }
+      ],
+      "font": {
+        "type": "MTSDF",
+        "glyphs": 95,
+        "missing": 0,
+        "kerningPairs": 1223,
+        "overlaps": 0,
+        "atlas": {
+          "width": 512,
+          "height": 512,
+          "channels": 4
+        },
+        "dynamic": {
+          "characters": 3866,
+          "subsetBytes": 833780,
+          "kerningPairs": 30816
+        }
+      },
+      "ktxVersion": "4.4.2"
+    },
     "b517e978c40ee059e817cacd6969c2978a3d0ba31c72d519231ab7c2f93d07ad": {
       "source": "src/toolkit/textures/mud01/mud01_albedoRough.texture.json",
       "url": "/aek-assets/toolkit/textures/mud01/mud01_albedoRough.pack.0f09f635.ktx2",

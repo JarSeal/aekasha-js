@@ -294,14 +294,17 @@
       "items": {
         "$ref": "#/definitions/__schema34"
       },
-      "description": "The scripts whose characters the runtime can add: LATIN (ASCII, Latin-1, Latin Extended-A, -B and Additional, punctuation, currency), GREEK, CYRILLIC. The atlas's own characters aren't in the source."
+      "description": "The scripts whose characters the runtime can add: LATIN (ASCII, Latin-1, Latin Extended-A, -B and Additional, punctuation, currency), GREEK, CYRILLIC, KANA (hiragana, katakana, CJK punctuation, fullwidth forms), JOYO_KANJI (the 2,136 jōyō kanji), JINMEIYO_KANJI (the 864 jinmeiyō kanji of given names). The atlas's own characters aren't in the source."
     },
     "__schema34": {
       "type": "string",
       "enum": [
         "LATIN",
         "GREEK",
-        "CYRILLIC"
+        "CYRILLIC",
+        "KANA",
+        "JOYO_KANJI",
+        "JINMEIYO_KANJI"
       ]
     },
     "__schema35": {

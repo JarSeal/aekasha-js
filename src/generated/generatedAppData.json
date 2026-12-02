@@ -57869,6 +57869,27 @@
         "in": 1048576,
         "out": 1048576
       }
+    },
+    "plexSansJpDynamic": {
+      "id": "plexSansJpDynamic",
+      "type": "MTSDF",
+      "name": "IBM Plex Sans JP Medium, dynamic",
+      "__sourcePath": "src/app/scenes/textShowcase/plexSansJpDynamic/plexSansJpDynamic.font.json",
+      "__url": "/aek-assets/app/scenes/textShowcase/plexSansJpDynamic/plexSansJpDynamic.layout.95c1ac86.json",
+      "__atlasUrl": "/aek-assets/app/scenes/textShowcase/plexSansJpDynamic/plexSansJpDynamic.atlas.3b281003.ktx2",
+      "__bytes": {
+        "in": 3375204,
+        "out": 1106502
+      },
+      "__vramBytes": {
+        "in": 1048576,
+        "out": 1048576
+      },
+      "dynamic": {
+        "maxPages": 4,
+        "__subsetUrl": "/aek-assets/app/scenes/textShowcase/plexSansJpDynamic/plexSansJpDynamic.subset.528d5e73.ttf",
+        "__kerningUrl": "/aek-assets/app/scenes/textShowcase/plexSansJpDynamic/plexSansJpDynamic.kerning.74948a2a.json"
+      }
     }
   }
 }

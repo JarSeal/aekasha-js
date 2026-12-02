@@ -618,6 +618,66 @@ A "type your name" station in `textShowcase` (a UI kit text field writing into a
 Latin, Cyrillic and a few CJK characters); the Text page's Dynamic fonts section;
 `features/text/CLAUDE.md`.
 
+**Decided (2026-12-02, with the user):**
+
+- **The CJK source is IBM Plex Sans JP Medium** (`@ibm/plex-sans-jp` 3.0.0's hinted WOFF, OFL,
+  `glyf` outlines, 23,081 glyphs, 3.3 MB), committed unmodified beside its JSON with its
+  `LICENSE.txt` and `OFL.txt`, as the toolkit's fonts are. A text has one font and the engine no
+  font fallback, so the station's font is this one: ASCII and Latin-1 whole, Extended-A 120 of
+  128, Greek 75 of 144 and Cyrillic 92 of 256 (the JIS sets: Russian names), kana whole, 12,710
+  kanji, no Hangul (a Korean name draws the fallback).
+- **Japanese scripts as lists, not blocks:** the font decides what a block gives, and all its
+  kanji would be about 3 MB of subset. `KANA` (Hiragana, Katakana, Katakana Phonetic Extensions,
+  CJK Symbols and Punctuation, Halfwidth and Fullwidth Forms), `JOYO_KANJI` (2,136) and
+  `JINMEIYO_KANJI` (863: given names use them), the lists from Unicode's Unihan `kJoyoKanji` and
+  `kJinmeiyoKanji`.
+- **A new font, `plexSansJpDynamic`** (`textShowcase`'s folder, an ASCII atlas, every script);
+  `plexSansDynamic` stays (the checks' font, and the station's other choice: the HUD switches
+  the name between the two, which also gives a font change's glyphs back).
+- **The HUD shows near the station** (the player or the camera within about 15 m); its field's
+  focus turns the `GAMEPLAY` context off (a text field's keys still reach the action maps).
+- **Japanese at load:** the station's names include kana and kanji, so every visit downloads
+  the Japanese subset (lazily) and the scene runner checks it on every run.
+
+Steps:
+
+1. **The Japanese scripts and the font** (engine, app asset): `KANA`, `JOYO_KANJI`,
+   `JINMEIYO_KANJI` in `FONT_DYNAMIC_SCRIPTS` and `FontCharsets.ts` (tests: the counts);
+   `plexSansJpDynamic`; the subset's and the kerning file's sizes and the encode time measured;
+   the reader against fontkit on a sample of the Japanese subset.
+   - As built: `FontCharsets.ts`' `KANA` blocks (512 code points) and `SCRIPT_LISTS` (the kanji
+     as lines of 50, in code point order, from Unihan 18.0's `Unihan_OtherMappings.txt`):
+     `JOYO_KANJI` 2,140 (`kJoyoKanji`: the 2,136 and the 4 forms the list allows beside 4 of them,
+     𠮟 / 叱, 剝 / 剥, 塡 / 填, 頰 / 頬; 𠮟 is past the BMP), `JINMEIYO_KANJI` 864
+     (`kJinmeiyoKanji`, its traditional forms of jōyō kanji included, some of them CJK
+     Compatibility Ideographs), none in both. The font (`textShowcase/plexSansJpDynamic/`: the
+     WOFF, `yarn importFont`'s `LICENSE.txt`, the package's `OFL.txt`, a `CREDITS.md`) has every
+     listed kanji and 409 of `KANA`'s 512. Its encode (1.6 s): a 512² ASCII atlas (191 kB
+     KTX2), 3,866 runtime characters; **the subset 833.8 kB, 565 gzipped, 505 brotli** (by script,
+     gzipped: Latin, Greek and Cyrillic 23.2, kana 28.3, jōyō 350.4, jinmeiyō 155.8), **the
+     kerning file 30,816 pairs as 358 × 320 classes, 67.6 kB, 17.7 gzipped** (the kanji kern
+     nothing). The reader matches fontkit on all 3,862 inked glyphs (index, advance, the field
+     byte for byte; `.cache/p395/jpReaderCheck.mts`: an app asset, so not in the toolkit fonts'
+     test). Node (`.cache/p395/jpTileTime.mts`): the parse 0.24 ms, a glyph at 48 px 0.22 ms
+     (Cyrillic, kana) to 0.45 (jōyō) and 0.52 (jinmeiyō), a kanji's tile about 10.5 KiB (about
+     1,400 a 2048² page: the whole subset fits on 3 of the 4 pages).
+2. **The station** (app; changes the `textShowcase` test scene, its JSON's `fonts`, a new
+   `scenes.config.ts` variant and baselines, and the `text-effect-clock` region the Text example
+   page includes): `textShowcaseDynamic.ts`, `import()`ed and made after the walk (every earlier
+   entity keeps its id), east of the HTML / CSS station's board (the ground extended); a board
+   with the name in world text and its font's atlas + runtime glyph counts, the load's names
+   (Latin-1, Greek, Cyrillic, kana, kanji and a Hangul one drawing the fallback), the player's
+   nameplate, the HUD (a live text field, a preset per script, the font switch), the scene tab's
+   flight and presets.
+3. **The checks:** the station on the PC on both backends and on the phone (the glyphs land, the
+   landing frames while typing kanji, no dropped frame), `yarn sbp`, `yarn verify:scenes --only
+   textShowcase`.
+4. **The Hub and the notes:** the Text page's Dynamic fonts section (when, the JSON, what ships
+   with `{{sbp:…}}` sizes, the fallback's frames, eviction and `maxPages`, 16 MB a page, SDF not
+   MSDF, the CFF refusal, the renamed subset, text decals' fallback, no shaping), its intro, tags
+   and Key APIs; `docs/techniques/text-fonts.md`; `features/text/CLAUDE.md`,
+   `devTools/assetPipeline/CLAUDE.md`, `readme.md`; `yarn hub:build`.
+
 ### Phase 5: Versions and done
 
 On its own branch, `p395_dynamic-glyph-atlas` (the epic's Branches and PRs): engine minor (the
