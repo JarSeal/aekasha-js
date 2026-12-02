@@ -2,7 +2,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 import * as THREE from 'three/webgpu';
 import type { GlyphPageGpu } from './GlyphPageGpu';
 import { FONT_KERNING_FORMAT, FONT_LAYOUT_FORMAT, type FontKerningFile } from './FontLayoutFormat';
-import type { GlyphTileOptions, GlyphTiles } from './GlyphTiles';
+import type { GlyphTileOptions, GlyphTiles } from './GlyphTileFormat';
 
 // p395 Phase 2 step 5: a dynamic font's runtime side (DynamicFonts.ts) with the worker's job, the
 // GPU and the renderer stood in for: a glyph asked once, a request a frame's layouts, one in

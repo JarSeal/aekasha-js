@@ -265,6 +265,20 @@ const profiles: SbpProfile[] = [
         '_engine/features/text/TextPool.ts': 0,
         '_engine/features/text/TextPoolRenderer.ts': 0,
         '_engine/features/text/TextNumber.ts': 0,
+        // p395: a dynamic font's runtime side loads with the font (`Fonts.ts`' `import()` of
+        // `DynamicFonts.ts`, 4.2 KiB), the generator in the assets worker's job, and on the main
+        // thread only as its fallback's `import()`; the first download holds the hook alone
+        '_engine/features/text/DynamicFonts.ts': 0,
+        '_engine/features/text/DynamicGlyphTiles.ts': 0,
+        '_engine/features/text/FontGrowth.ts': 0,
+        '_engine/features/text/GlyphPages.ts': 0,
+        '_engine/features/text/GlyphPageGpu.ts': 0,
+        '_engine/features/text/GlyphShelfPacker.ts': 0,
+        '_engine/features/text/GlyfReader.ts': 0,
+        '_engine/features/text/GlyphTiles.ts': 0,
+        '_engine/features/text/GlyphSdf.ts': 0,
+        '_engine/features/text/GlyphOutline.ts': 0,
+        '_engine/features/text/worker/': 0,
       },
     },
   },

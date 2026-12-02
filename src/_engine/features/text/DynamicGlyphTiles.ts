@@ -3,14 +3,14 @@ import {
   AssetsProtocolType,
   type AssetsGenerateGlyphsResponse,
 } from '../../kernel/assets/AssetsAPITypes';
-import { generateGlyphTiles, type GlyphTileOptions, type GlyphTiles } from './GlyphTiles';
-import { loadGlyfFontAsync } from './worker/AssetsSwitchGlyphs';
+import type { GlyphTileOptions, GlyphTiles } from './GlyphTileFormat';
 
 // A dynamic font's glyph tiles on the main thread's side (p395 D2): the assets worker's glyph
 // job, or, where the worker can't run it (`AppConfig.assets.fallbackToMainThread`), the same
 // code here (the subset fetched and parsed once per URL on this thread too). A lazy module: the
 // dynamic glyphs' code imports it with the first dynamic font, so an app whose fonts are all
-// static downloads none of it.
+// static downloads none of it. The fallback's code (the reader and the field, 4.4 kB gzipped,
+// more than the rest of the dynamic glyphs' chunk) is `import()`ed only when it runs.
 
 /**
  * Makes a dynamic font's glyph tiles from its subset, in the assets worker (the main thread
@@ -38,7 +38,10 @@ export const generateGlyphTilesAsync = async (
       });
       return { glyphs: response.glyphs, pixels: response.pixels, missing: response.missing };
     },
-    async () => generateGlyphTiles(await loadGlyfFontAsync(url), codePoints, options)
+    async () => {
+      const { generateSubsetGlyphTilesAsync } = await import('./worker/AssetsSwitchGlyphs');
+      return generateSubsetGlyphTilesAsync(url, codePoints, options);
+    }
   );
   return result;
 };

@@ -4,7 +4,7 @@ import type {
   AssetsGenerateGlyphsRequest,
 } from '../../kernel/assets/AssetsAPITypes';
 import type { GlyfFont } from './GlyfReader';
-import { GLYPH_TILE_STRIDE } from './GlyphTiles';
+import { GLYPH_TILE_STRIDE } from './GlyphTileFormat';
 
 // p395 Phase 2 step 3: the dynamic glyphs' job on both threads. The worker task's request goes
 // through structuredClone with its transfer list into the worker's own job, and its response back

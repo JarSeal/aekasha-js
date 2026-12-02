@@ -1,7 +1,7 @@
 import type * as THREE from 'three/webgpu';
 import type { GlyphPageGpu } from './GlyphPageGpu';
 import { createGlyphShelfPacker, getGlyphRuns, type GlyphPlace } from './GlyphShelfPacker';
-import { GLYPH_TILE_STRIDE, type GlyphTiles } from './GlyphTiles';
+import { GLYPH_TILE_STRIDE, type GlyphTiles } from './GlyphTileFormat';
 
 // A dynamic font's pages (p395 D2, Phase 2 step 4): an array texture of `pageSize`² pages, page 0
 // the static atlas in its corner, the runtime's glyph tiles packed in shelves

@@ -1,6 +1,7 @@
 import type { GlyfFont } from './GlyfReader';
 import { flattenOutline, type OutlineCommand } from './GlyphOutline';
 import { generateGlyphSdf } from './GlyphSdf';
+import { GLYPH_TILE_STRIDE, type GlyphTileOptions, type GlyphTiles } from './GlyphTileFormat';
 
 // A dynamic font's glyph tiles (p395 D1, D2): what the encoder's atlas would hold for a glyph,
 // made at runtime from the font's subset (`GlyfReader.ts`): the outline flattened as the encoder
@@ -10,37 +11,11 @@ import { generateGlyphSdf } from './GlyphSdf';
 // every channel, so the text graph's median of RGB reads the field its alpha holds and the graph
 // doesn't change. The advance and the plane rounded to 4 decimals as the layout's are, so a
 // dynamic glyph's numbers are a static one's (`devTools/assetPipeline/fonts/glyphTiles.test.ts`).
-// The assets worker's glyph job runs it, and the main thread when the worker can't. Import-free.
+// The assets worker's glyph job runs it, and the main thread when the worker can't. Import-free
+// but the outline, the field and the batch's format (`GlyphTileFormat.ts`).
 
 /** The flattening's tolerance in atlas pixels: the encoder's */
 const FLATTEN_TOLERANCE_PX = 0.01;
-
-/**
- * Floats per glyph in {@link GlyphTiles}' `glyphs`: code point, advance, the plane's left,
- * bottom, right and top (em, rounded to 4 decimals, y up, the tile's whole quad), the tile's
- * width and height in pixels (0 without ink).
- * @internal
- */
-export const GLYPH_TILE_STRIDE = 8;
-
-/**
- * A batch of glyph tiles: each glyph's numbers, the inked ones' pixels one after the other (rows
- * top first, `channels` bytes a pixel), and the code points the font has no glyph for (or one
- * the reader can't place).
- * @internal
- */
-export type GlyphTiles = {
-  glyphs: Float32Array;
-  pixels: Uint8Array;
-  missing: number[];
-};
-
-/**
- * The tile options: the font's em size and distance range in atlas pixels, and the atlas's
- * channels (4 for `MTSDF` and `MSDF`, the field in each; 1 for `SDF`).
- * @internal
- */
-export type GlyphTileOptions = { size: number; pxRange: number; channels: 1 | 4 };
 
 /** Rounded to 4 decimals, never -0: the layout's em values (`roundEm` in the encoder) */
 const roundEm = (value: number) => Math.round(value * 1e4) / 1e4 || 0;

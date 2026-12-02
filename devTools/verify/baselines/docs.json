@@ -2,23 +2,23 @@
   "formatVersion": 2,
   "total": {
     "exports": {
-      "documented": 5076,
-      "total": 5076
+      "documented": 5131,
+      "total": 5131
     },
     "members": {
-      "documented": 1525,
-      "total": 1525
+      "documented": 1526,
+      "total": 1526
     }
   },
   "subtrees": {
     "engine": {
       "exports": {
-        "documented": 4520,
-        "total": 4520
+        "documented": 4575,
+        "total": 4575
       },
       "members": {
-        "documented": 1349,
-        "total": 1349
+        "documented": 1350,
+        "total": 1350
       }
     },
     "toolkit": {
@@ -469,12 +469,12 @@
     },
     "engine/features/text": {
       "exports": {
-        "documented": 217,
-        "total": 217
+        "documented": 266,
+        "total": 266
       },
       "members": {
-        "documented": 257,
-        "total": 257
+        "documented": 258,
+        "total": 258
       },
       "undocumented": {
         "exports": [],
@@ -485,6 +485,20 @@
       "exports": {
         "documented": 8,
         "total": 8
+      },
+      "members": {
+        "documented": 0,
+        "total": 0
+      },
+      "undocumented": {
+        "exports": [],
+        "members": []
+      }
+    },
+    "engine/features/text/worker": {
+      "exports": {
+        "documented": 3,
+        "total": 3
       },
       "members": {
         "documented": 0,
@@ -525,8 +539,8 @@
     },
     "engine/kernel/assets": {
       "exports": {
-        "documented": 201,
-        "total": 201
+        "documented": 204,
+        "total": 204
       },
       "members": {
         "documented": 0,

@@ -2838,37 +2838,105 @@
       "TextDebugLSData": "TypeAlias",
       "TextEditKey": "TypeAlias"
     },
+    "src/_engine/features/text/DynamicFonts.ts": {
+      "createDynamicFont": "Function",
+      "DYNAMIC_GLYPH_PAGE_SIZE": "Variable",
+      "DYNAMIC_GLYPH_REQUEST_SIZE": "Variable"
+    },
+    "src/_engine/features/text/DynamicGlyphTiles.ts": {
+      "generateGlyphTilesAsync": "Function"
+    },
     "src/_engine/features/text/FontCharsets.ts": {
       "getFontCharsetPresetCodePoints": "Function",
+      "getFontDynamicScriptCodePoints": "Function",
       "isControlCodePoint": "Function"
     },
+    "src/_engine/features/text/FontGrowth.ts": {
+      "addFontGlyphs": "Function",
+      "encodeGlyphPageU": "Function",
+      "FontKerningClassMaps": "TypeAlias",
+      "setFontKerningClasses": "Function"
+    },
     "src/_engine/features/text/FontLayoutFormat.ts": {
+      "FONT_KERNING_FORMAT": "Variable",
       "FONT_LAYOUT_FORMAT": "Variable",
+      "FontKerningFile": "TypeAlias",
       "FontLayout": "TypeAlias",
-      "FontLayoutGlyph": "TypeAlias"
+      "FontLayoutGlyph": "TypeAlias",
+      "GLYPH_PAGE_U_STRIDE": "Variable"
     },
     "src/_engine/features/text/Fonts.ts": {
+      "DynamicFontHandle": "TypeAlias",
       "FontData": "TypeAlias",
+      "FontKerningClasses": "TypeAlias",
       "FontMetrics": "TypeAlias",
+      "FontPages": "TypeAlias",
+      "getDynamicFontHandle": "Function",
       "getFont": "Function",
       "getFontAtlasId": "Function",
       "getFontGlyphIndex": "Function",
       "getFontKerningKey": "Function",
+      "getFontPages": "Function",
       "getLoadedFonts": "Function",
       "installFonts": "Function",
+      "landDynamicGlyphs": "Function",
       "loadFontAsync": "Function",
       "loadSceneFontsAsync": "Function",
-      "parseFontLayout": "Function"
+      "parseFontLayout": "Function",
+      "setDynamicFontHandle": "Function",
+      "setDynamicGlyphLander": "Function"
     },
     "src/_engine/features/text/FontSchema.ts": {
       "FONT_CHARSET_PRESETS": "Variable",
       "FONT_DEFAULTS": "Variable",
+      "FONT_DYNAMIC_DEFAULTS": "Variable",
+      "FONT_DYNAMIC_SCRIPTS": "Variable",
       "FONT_TYPES": "Variable",
       "FontAsset": "TypeAlias",
       "FontAssetSchema": "Variable",
       "FontCharsetPreset": "TypeAlias",
+      "FontDynamicScript": "TypeAlias",
       "FontType": "TypeAlias",
       "SceneFontDef": "TypeAlias"
+    },
+    "src/_engine/features/text/GlyfReader.ts": {
+      "GlyfFont": "TypeAlias",
+      "openGlyfFont": "Function"
+    },
+    "src/_engine/features/text/GlyphOutline.ts": {
+      "Contour": "TypeAlias",
+      "flattenOutline": "Function",
+      "OutlineCommand": "TypeAlias"
+    },
+    "src/_engine/features/text/GlyphPageGpu.ts": {
+      "createGlyphPageGpu": "Function",
+      "GlyphPageGpu": "TypeAlias"
+    },
+    "src/_engine/features/text/GlyphPages.ts": {
+      "createGlyphPages": "Function",
+      "GLYPH_PAGE_PADDING": "Variable",
+      "GlyphPages": "TypeAlias"
+    },
+    "src/_engine/features/text/GlyphSdf.ts": {
+      "generateGlyphSdf": "Function",
+      "SdfProjection": "TypeAlias"
+    },
+    "src/_engine/features/text/GlyphShelfPacker.ts": {
+      "createGlyphShelfPacker": "Function",
+      "getGlyphRuns": "Function",
+      "GlyphPlace": "TypeAlias",
+      "GlyphRun": "TypeAlias",
+      "GlyphShelfPackerOptions": "TypeAlias"
+    },
+    "src/_engine/features/text/GlyphTileFormat.ts": {
+      "GLYPH_TILE_STRIDE": "Variable",
+      "GlyphTileOptions": "TypeAlias",
+      "GlyphTiles": "TypeAlias"
+    },
+    "src/_engine/features/text/GlyphTiles.ts": {
+      "generateGlyphTiles": "Function",
+      "getGlyphTileProjection": "Function",
+      "getOutlineBox": "Function"
     },
     "src/_engine/features/text/Label.ts": {
       "createLabel": "Function",
@@ -2970,6 +3038,7 @@
       "TEXT_ATLAS_ATTRIBUTE": "Variable",
       "TEXT_PLANE_ATTRIBUTE": "Variable",
       "TEXT_ROW_ATTRIBUTE": "Variable",
+      "TextAtlas": "TypeAlias",
       "TextNodeMaterial": "Class"
     },
     "src/_engine/features/text/TextNumber.ts": {
@@ -2991,6 +3060,8 @@
     },
     "src/_engine/features/text/TextObjectLayout.ts": {
       "layoutTextObject": "Function",
+      "requestMissingTextGlyph": "Function",
+      "takeTextsWaitingFor": "Function",
       "warnMissingTextGlyph": "Function"
     },
     "src/_engine/features/text/TextPool.ts": {
@@ -3119,6 +3190,11 @@
       "TextGraphPartName": "TypeAlias",
       "TextPartName": "TypeAlias"
     },
+    "src/_engine/features/text/worker/AssetsSwitchGlyphs.ts": {
+      "assetsSwitchGlyphs": "Function",
+      "generateSubsetGlyphTilesAsync": "Function",
+      "loadGlyfFontAsync": "Function"
+    },
     "src/_engine/features/texturesets/TextureSetArrays.ts": {
       "buildSceneTextureSetArraysAsync": "Function",
       "buildTextureSetArray": "Function",
@@ -3227,6 +3303,7 @@
       "mergeGeometryInWorker": "Function",
       "pingAssetsWorker": "Function",
       "recordAssetLoadReport": "Function",
+      "requestAssetsWorker": "Function",
       "runAssetTask": "Function",
       "simplifyGeometryInWorker": "Function",
       "stopAssetsWorker": "Function"
@@ -3237,6 +3314,8 @@
       "AssetsDownProtocol": "TypeAlias",
       "AssetsErrorResponse": "TypeAlias",
       "AssetsFallbackCause": "TypeAlias",
+      "AssetsGenerateGlyphsRequest": "TypeAlias",
+      "AssetsGenerateGlyphsResponse": "TypeAlias",
       "AssetsLoadGLTFRequest": "TypeAlias",
       "AssetsLoadGLTFResponse": "TypeAlias",
       "AssetsLoadHDRTextureRequest": "TypeAlias",
@@ -7622,6 +7701,8 @@
       "FOG_MODES",
       "FONT_CHARSET_PRESETS",
       "FONT_DEFAULTS",
+      "FONT_DYNAMIC_DEFAULTS",
+      "FONT_DYNAMIC_SCRIPTS",
       "FONT_TYPES",
       "FeatureSchemaKey",
       "FeatureSchemaPart",
@@ -7635,6 +7716,7 @@
       "FontAsset",
       "FontAssetSchema",
       "FontCharsetPreset",
+      "FontDynamicScript",
       "FontType",
       "GeneratedAssetFields",
       "GeoAsset",
@@ -7912,6 +7994,7 @@
       "FontAsset",
       "FontCharsetPreset",
       "FontData",
+      "FontDynamicScript",
       "FontMetrics",
       "FontType",
       "LABEL_OCCLUSIONS",

@@ -9,7 +9,7 @@ import { setDynamicFontHandle, setDynamicGlyphLander, type FontData } from './Fo
 import type { SceneFontDef } from './FontSchema';
 import { createGlyphPageGpu } from './GlyphPageGpu';
 import { createGlyphPages, type GlyphPages } from './GlyphPages';
-import { GLYPH_TILE_STRIDE, type GlyphTiles } from './GlyphTiles';
+import { GLYPH_TILE_STRIDE, type GlyphTiles } from './GlyphTileFormat';
 
 // A dynamic font's runtime side (p395 D2, Phase 2 step 5), a lazy chunk the font's load imports
 // (Fonts.ts): a code point the font lacks is asked for once (`requestGlyph`, from the layout), the

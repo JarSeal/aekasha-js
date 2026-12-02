@@ -11,7 +11,7 @@ import type { ImportedGeometryInfo, ImportedPointCloudInfo } from './import/Impo
 import type { TransferableImage, TransferableTexture } from './import/TextureTransfer';
 import type { TextureMapKeys } from './Material';
 import type { MergeGeometryOptions } from './GeometryMergeCore';
-import type { GlyphTileOptions } from '../../features/text/GlyphTiles';
+import type { GlyphTileOptions } from '../../features/text/GlyphTileFormat';
 
 /** Where an asset kind is loaded. */
 export type AssetsWorkerTarget = 'MAIN_THREAD' | 'WORKER_THREAD';

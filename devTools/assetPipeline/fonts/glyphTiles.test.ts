@@ -4,8 +4,8 @@ import { getFontCharsetPresetCodePoints } from '../../../src/_engine/features/te
 import { openGlyfFont } from '../../../src/_engine/features/text/GlyfReader';
 import { flattenOutline } from '../../../src/_engine/features/text/GlyphOutline';
 import { generateGlyphSdf } from '../../../src/_engine/features/text/GlyphSdf';
+import { GLYPH_TILE_STRIDE } from '../../../src/_engine/features/text/GlyphTileFormat';
 import {
-  GLYPH_TILE_STRIDE,
   generateGlyphTiles,
   getGlyphTileProjection,
 } from '../../../src/_engine/features/text/GlyphTiles';

@@ -13,6 +13,14 @@
       "bytes": 154599,
       "gzip": 54137
     },
+    "assets/AssetsSwitchGlyphs.js": {
+      "bytes": 9461,
+      "gzip": 4329
+    },
+    "assets/AssetsSwitchGlyphs.js@AssetsWorker": {
+      "bytes": 9215,
+      "gzip": 4153
+    },
     "assets/AssetsSwitchMerge.js": {
       "bytes": 6563,
       "gzip": 2811
@@ -27,31 +35,31 @@
     },
     "assets/AssetsWorker.js": {
       "bytes": 133,
-      "gzip": 140
+      "gzip": 137
     },
     "assets/AssetsWorker.js@AssetsWorker": {
-      "bytes": 2180,
-      "gzip": 1093
+      "bytes": 2344,
+      "gzip": 1148
     },
     "assets/Asteroid.js": {
       "bytes": 10166,
-      "gzip": 3796
+      "gzip": 3794
     },
     "assets/asteroid.tsl.js": {
       "bytes": 1341,
-      "gzip": 778
+      "gzip": 779
     },
     "assets/BakeRenderer.js": {
       "bytes": 551,
-      "gzip": 356
+      "gzip": 353
     },
     "assets/banner.js": {
       "bytes": 483,
-      "gzip": 348
+      "gzip": 349
     },
     "assets/bannerAether.tsl.js": {
       "bytes": 405,
-      "gzip": 290
+      "gzip": 288
     },
     "assets/basis_transcoder.js": {
       "bytes": 57529,
@@ -79,7 +87,7 @@
     },
     "assets/characterVisual.js": {
       "bytes": 1010,
-      "gzip": 541
+      "gzip": 539
     },
     "assets/DebugModules.js": {
       "bytes": 52,
@@ -87,39 +95,39 @@
     },
     "assets/decal.tsl.js": {
       "bytes": 3755,
-      "gzip": 1840
+      "gzip": 1843
     },
     "assets/DecalEntities.js": {
       "bytes": 7043,
-      "gzip": 3063
+      "gzip": 3059
     },
     "assets/DecalGeometry.js": {
       "bytes": 2948,
-      "gzip": 1141
+      "gzip": 1140
     },
     "assets/DecalSceneSpawn.js": {
       "bytes": 1461,
-      "gzip": 809
+      "gzip": 807
     },
     "assets/DecalSources.js": {
       "bytes": 10970,
-      "gzip": 4709
+      "gzip": 4708
     },
     "assets/DecalSpawn.js": {
       "bytes": 4277,
-      "gzip": 2098
+      "gzip": 2093
     },
     "assets/DeviceBenchmark.js": {
       "bytes": 13911,
-      "gzip": 5906
+      "gzip": 5907
     },
     "assets/DeviceCapabilities.js": {
       "bytes": 17461,
-      "gzip": 6847
+      "gzip": 6849
     },
     "assets/DeviceObserver.js": {
       "bytes": 2808,
-      "gzip": 1518
+      "gzip": 1515
     },
     "assets/DialogWindow.css": {
       "bytes": 9486,
@@ -127,7 +135,7 @@
     },
     "assets/DialogWindow.js": {
       "bytes": 31851,
-      "gzip": 11481
+      "gzip": 11482
     },
     "assets/draco_decoder.js": {
       "bytes": 719410,
@@ -151,15 +159,19 @@
     },
     "assets/DRACOLoader.js": {
       "bytes": 7507,
-      "gzip": 3091
+      "gzip": 3090
     },
     "assets/DynamicCharacter.js": {
       "bytes": 19832,
-      "gzip": 7343
+      "gzip": 7338
+    },
+    "assets/DynamicFonts.js": {
+      "bytes": 9718,
+      "gzip": 4350
     },
     "assets/EngineRapier.js": {
       "bytes": 48068,
-      "gzip": 13263
+      "gzip": 13262
     },
     "assets/EngineRapier.js@PhysicsWorker": {
       "bytes": 48610,
@@ -167,7 +179,7 @@
     },
     "assets/exampleCharacter.js": {
       "bytes": 3522,
-      "gzip": 1561
+      "gzip": 1565
     },
     "assets/exampleDebugTab.js": {
       "bytes": 1027,
@@ -175,7 +187,7 @@
     },
     "assets/exampleEcs.js": {
       "bytes": 839,
-      "gzip": 465
+      "gzip": 466
     },
     "assets/exampleGameHud.css": {
       "bytes": 54232,
@@ -183,23 +195,23 @@
     },
     "assets/exampleGameHud.js": {
       "bytes": 131667,
-      "gzip": 47123
+      "gzip": 47129
     },
     "assets/exampleHubHero.js": {
       "bytes": 1335,
-      "gzip": 811
+      "gzip": 809
     },
     "assets/exampleHud.js": {
       "bytes": 430,
-      "gzip": 331
+      "gzip": 326
     },
     "assets/exampleLod.js": {
       "bytes": 1484,
-      "gzip": 902
+      "gzip": 903
     },
     "assets/exampleMerging.js": {
       "bytes": 2868,
-      "gzip": 1450
+      "gzip": 1448
     },
     "assets/examplePhysics.js": {
       "bytes": 1967,
@@ -211,15 +223,15 @@
     },
     "assets/exampleSkyBox.js": {
       "bytes": 2020,
-      "gzip": 977
+      "gzip": 979
     },
     "assets/exampleTerrain.js": {
       "bytes": 1347,
-      "gzip": 814
+      "gzip": 813
     },
     "assets/exampleToolkit.js": {
       "bytes": 759,
-      "gzip": 467
+      "gzip": 469
     },
     "assets/exampleUiKit.css": {
       "bytes": 15817,
@@ -227,7 +239,7 @@
     },
     "assets/exampleUiKit.js": {
       "bytes": 53620,
-      "gzip": 20324
+      "gzip": 20328
     },
     "assets/FocusTrap.css": {
       "bytes": 6144,
@@ -235,7 +247,7 @@
     },
     "assets/FocusTrap.js": {
       "bytes": 11466,
-      "gzip": 4895
+      "gzip": 4896
     },
     "assets/fogShowcase.js": {
       "bytes": 2984,
@@ -243,15 +255,15 @@
     },
     "assets/fogShowcaseGround.tsl.js": {
       "bytes": 322,
-      "gzip": 220
+      "gzip": 222
     },
     "assets/Foliage.js": {
       "bytes": 5797,
-      "gzip": 2787
+      "gzip": 2785
     },
     "assets/GeometryMerge.js": {
       "bytes": 8566,
-      "gzip": 3493
+      "gzip": 3491
     },
     "assets/GeometryTransfer.js": {
       "bytes": 2051,
@@ -263,11 +275,11 @@
     },
     "assets/GraphMonitor.js": {
       "bytes": 301,
-      "gzip": 244
+      "gzip": 243
     },
     "assets/HDRLoader.js": {
       "bytes": 3400,
-      "gzip": 1627
+      "gzip": 1628
     },
     "assets/HeightfieldColliderParams.js": {
       "bytes": 652,
@@ -275,7 +287,7 @@
     },
     "assets/heroBloom.tsl.js": {
       "bytes": 6309,
-      "gzip": 2034
+      "gzip": 2032
     },
     "assets/Hotbar.css": {
       "bytes": 13198,
@@ -283,7 +295,7 @@
     },
     "assets/Hotbar.js": {
       "bytes": 19056,
-      "gzip": 7173
+      "gzip": 7172
     },
     "assets/hsva.js": {
       "bytes": 6262,
@@ -315,7 +327,7 @@
     },
     "assets/ImportPhysics.js": {
       "bytes": 1871,
-      "gzip": 938
+      "gzip": 937
     },
     "assets/ImportPhysicsGroups.js": {
       "bytes": 1293,
@@ -323,31 +335,31 @@
     },
     "assets/ImportRegistry.js": {
       "bytes": 21330,
-      "gzip": 8529
+      "gzip": 8531
     },
     "assets/index.css": {
       "bytes": 21600,
       "gzip": 4791
     },
     "assets/index.js": {
-      "bytes": 1645239,
-      "gzip": 432876
+      "bytes": 1645997,
+      "gzip": 433217
     },
     "assets/InstanceMatrix.js": {
       "bytes": 405,
-      "gzip": 294
+      "gzip": 293
     },
     "assets/InstanceSetCpu.js": {
       "bytes": 4416,
-      "gzip": 2276
+      "gzip": 2275
     },
     "assets/InstanceSetGpu.js": {
       "bytes": 13096,
-      "gzip": 5704
+      "gzip": 5702
     },
     "assets/instanceStress.js": {
       "bytes": 9867,
-      "gzip": 4448
+      "gzip": 4450
     },
     "assets/Kbd.css": {
       "bytes": 700,
@@ -359,23 +371,23 @@
     },
     "assets/KTX2Loader.js": {
       "bytes": 60255,
-      "gzip": 24488
+      "gzip": 24489
     },
     "assets/LabelLeaderLine.js": {
       "bytes": 125,
-      "gzip": 133
+      "gzip": 131
     },
     "assets/largeWorld.js": {
       "bytes": 14821,
-      "gzip": 5421
+      "gzip": 5415
     },
     "assets/largeWorldRock.js": {
       "bytes": 403,
-      "gzip": 312
+      "gzip": 313
     },
     "assets/LineBackendFat.js": {
       "bytes": 4807,
-      "gzip": 1949
+      "gzip": 1948
     },
     "assets/LocalAndSessionStorage.js": {
       "bytes": 930,
@@ -383,43 +395,43 @@
     },
     "assets/LodAuto.js": {
       "bytes": 1676,
-      "gzip": 899
+      "gzip": 900
     },
     "assets/LodChainGLTF.js": {
       "bytes": 2210,
-      "gzip": 968
+      "gzip": 970
     },
     "assets/LodChains.js": {
       "bytes": 8044,
-      "gzip": 3541
+      "gzip": 3540
     },
     "assets/lodShowcase.js": {
       "bytes": 14513,
-      "gzip": 5836
+      "gzip": 5832
     },
     "assets/MaterialDecalLayer.js": {
       "bytes": 7778,
-      "gzip": 3415
+      "gzip": 3416
     },
     "assets/MaterialDependencies.js": {
       "bytes": 1578,
-      "gzip": 813
+      "gzip": 812
     },
     "assets/MaterialTextDecals.js": {
       "bytes": 3935,
-      "gzip": 2031
+      "gzip": 2029
     },
     "assets/MergeBatch.js": {
       "bytes": 12295,
-      "gzip": 4804
+      "gzip": 4803
     },
     "assets/MergeBatchLod.js": {
       "bytes": 1742,
-      "gzip": 756
+      "gzip": 754
     },
     "assets/MergeMaterialRegister.js": {
       "bytes": 3699,
-      "gzip": 1926
+      "gzip": 1925
     },
     "assets/MeshColliderGeometry.js": {
       "bytes": 5240,
@@ -439,15 +451,15 @@
     },
     "assets/OctahedralImpostor.js": {
       "bytes": 13449,
-      "gzip": 5790
+      "gzip": 5788
     },
     "assets/physicsTest.js": {
-      "bytes": 5929,
-      "gzip": 2113
+      "bytes": 5927,
+      "gzip": 2112
     },
     "assets/physicsTiers.js": {
       "bytes": 5297,
-      "gzip": 2604
+      "gzip": 2603
     },
     "assets/PhysicsWorker.js": {
       "bytes": 134,
@@ -463,7 +475,7 @@
     },
     "assets/ReadTexels.js": {
       "bytes": 1185,
-      "gzip": 718
+      "gzip": 715
     },
     "assets/Rock.js": {
       "bytes": 1978,
@@ -471,23 +483,23 @@
     },
     "assets/Scatter.js": {
       "bytes": 5950,
-      "gzip": 2636
+      "gzip": 2634
     },
     "assets/ScatterColliders.js": {
       "bytes": 1725,
-      "gzip": 924
+      "gzip": 923
     },
     "assets/ScatterImported.js": {
       "bytes": 3133,
-      "gzip": 1495
+      "gzip": 1494
     },
     "assets/scene01.js": {
       "bytes": 4937,
-      "gzip": 2068
+      "gzip": 2069
     },
     "assets/sceneTestECS.js": {
       "bytes": 554,
-      "gzip": 361
+      "gzip": 367
     },
     "assets/SimplexNoise.js": {
       "bytes": 4365,
@@ -503,7 +515,7 @@
     },
     "assets/Slider.js": {
       "bytes": 48977,
-      "gzip": 18449
+      "gzip": 18448
     },
     "assets/space.js": {
       "bytes": 3806,
@@ -511,7 +523,7 @@
     },
     "assets/SpawnImported.js": {
       "bytes": 4395,
-      "gzip": 1951
+      "gzip": 1950
     },
     "assets/StaticInstances.js": {
       "bytes": 2440,
@@ -519,15 +531,15 @@
     },
     "assets/StreamingBodies.js": {
       "bytes": 3893,
-      "gzip": 1841
+      "gzip": 1839
     },
     "assets/StreamingCells.js": {
       "bytes": 4000,
-      "gzip": 1811
+      "gzip": 1809
     },
     "assets/StreamingDataContent.js": {
       "bytes": 3490,
-      "gzip": 1647
+      "gzip": 1646
     },
     "assets/StreamingFades.js": {
       "bytes": 1174,
@@ -539,7 +551,7 @@
     },
     "assets/StreamingLayers.js": {
       "bytes": 7336,
-      "gzip": 2969
+      "gzip": 2968
     },
     "assets/streamingPhysics.js": {
       "bytes": 4824,
@@ -547,11 +559,11 @@
     },
     "assets/StreamingPriming.js": {
       "bytes": 3952,
-      "gzip": 1730
+      "gzip": 1729
     },
     "assets/structureBunker.tsl.js": {
       "bytes": 322,
-      "gzip": 220
+      "gzip": 222
     },
     "assets/Table.css": {
       "bytes": 14178,
@@ -567,31 +579,31 @@
     },
     "assets/Tabs.js": {
       "bytes": 5920,
-      "gzip": 2493
+      "gzip": 2494
     },
     "assets/Terrain.js": {
       "bytes": 7663,
-      "gzip": 3519
+      "gzip": 3518
     },
     "assets/TerrainBlockGenerators.js": {
       "bytes": 5112,
-      "gzip": 2390
+      "gzip": 2395
     },
     "assets/TerrainBlocks.js": {
       "bytes": 6522,
-      "gzip": 2563
+      "gzip": 2562
     },
     "assets/TerrainCollider.js": {
       "bytes": 956,
-      "gzip": 591
+      "gzip": 590
     },
     "assets/TerrainDefine.js": {
       "bytes": 21602,
-      "gzip": 7569
+      "gzip": 7570
     },
     "assets/TerrainMaterial.js": {
       "bytes": 42561,
-      "gzip": 15576
+      "gzip": 15574
     },
     "assets/TerrainRules.js": {
       "bytes": 1739,
@@ -599,11 +611,11 @@
     },
     "assets/TerrainScatter.js": {
       "bytes": 9191,
-      "gzip": 4440
+      "gzip": 4442
     },
     "assets/terrainShowcase.js": {
       "bytes": 7191,
-      "gzip": 3632
+      "gzip": 3634
     },
     "assets/TerrainWorker.js": {
       "bytes": 134,
@@ -615,15 +627,15 @@
     },
     "assets/testTslMat.tsl.js": {
       "bytes": 390,
-      "gzip": 290
+      "gzip": 288
     },
     "assets/TextDecalResolve.js": {
-      "bytes": 16127,
-      "gzip": 6963
+      "bytes": 16147,
+      "gzip": 6978
     },
     "assets/TextDecals.js": {
       "bytes": 4975,
-      "gzip": 2460
+      "gzip": 2459
     },
     "assets/TextField.css": {
       "bytes": 7055,
@@ -631,35 +643,35 @@
     },
     "assets/TextField.js": {
       "bytes": 22064,
-      "gzip": 8792
+      "gzip": 8793
     },
     "assets/TextLayout.js": {
-      "bytes": 7617,
-      "gzip": 3206
+      "bytes": 7866,
+      "gzip": 3328
     },
     "assets/TextObject.js": {
       "bytes": 13223,
-      "gzip": 4291
+      "gzip": 4294
     },
     "assets/TextObjectLayout.js": {
-      "bytes": 14756,
-      "gzip": 5585
+      "bytes": 15810,
+      "gzip": 5997
     },
     "assets/TextPoolRenderer.js": {
       "bytes": 4608,
-      "gzip": 2325
+      "gzip": 2324
     },
     "assets/Texts.js": {
       "bytes": 2223,
-      "gzip": 1123
+      "gzip": 1122
     },
     "assets/TextSceneSpawn.js": {
       "bytes": 1178,
-      "gzip": 703
+      "gzip": 701
     },
     "assets/textShowcase.js": {
       "bytes": 37713,
-      "gzip": 14451
+      "gzip": 14448
     },
     "assets/textShowcaseHtmlLabels.css": {
       "bytes": 1187,
@@ -667,7 +679,7 @@
     },
     "assets/textShowcaseHtmlLabels.js": {
       "bytes": 5292,
-      "gzip": 2540
+      "gzip": 2536
     },
     "assets/textShowcaseMeasureDecalBake.js": {
       "bytes": 1373,
@@ -675,19 +687,19 @@
     },
     "assets/textShowcaseMeasureDecals.js": {
       "bytes": 1641,
-      "gzip": 963
+      "gzip": 959
     },
     "assets/textShowcaseMeasureLabels.js": {
       "bytes": 1992,
-      "gzip": 1196
+      "gzip": 1194
     },
     "assets/TextSystem.js": {
-      "bytes": 4404,
-      "gzip": 2179
+      "bytes": 4624,
+      "gzip": 2284
     },
     "assets/TextTable.js": {
       "bytes": 2257,
-      "gzip": 1024
+      "gzip": 1023
     },
     "assets/TextTypes.js": {
       "bytes": 117,
@@ -703,7 +715,7 @@
     },
     "assets/TextureBaker.js": {
       "bytes": 6898,
-      "gzip": 3143
+      "gzip": 3146
     },
     "assets/TextureInputResolvers.js": {
       "bytes": 1518,
@@ -715,7 +727,7 @@
     },
     "assets/TextureSetBakes.js": {
       "bytes": 2270,
-      "gzip": 1130
+      "gzip": 1133
     },
     "assets/TextVariants.js": {
       "bytes": 561,
@@ -723,7 +735,7 @@
     },
     "assets/thirdPersonGymScene.js": {
       "bytes": 10271,
-      "gzip": 3727
+      "gzip": 3729
     },
     "assets/three.core.js": {
       "bytes": 199218,
@@ -731,7 +743,7 @@
     },
     "assets/three.module.js": {
       "bytes": 213,
-      "gzip": 178
+      "gzip": 177
     },
     "assets/three.module.js@AssetsWorker": {
       "bytes": 218,
@@ -747,23 +759,23 @@
     },
     "assets/topDownTestScene.js": {
       "bytes": 7718,
-      "gzip": 3257
+      "gzip": 3260
     },
     "assets/triplanarCheckerboard.tsl.js": {
       "bytes": 1182,
-      "gzip": 664
+      "gzip": 663
     },
     "assets/triplanarGrid.tsl.js": {
       "bytes": 2392,
       "gzip": 1133
     },
     "assets/TriplanarProjection.js": {
-      "bytes": 1608,
-      "gzip": 793
+      "bytes": 1613,
+      "gzip": 792
     },
     "assets/uiKitEmbed.js": {
       "bytes": 3803,
-      "gzip": 1620
+      "gzip": 1622
     },
     "assets/uiKitEmbedData.css": {
       "bytes": 4894,
@@ -771,15 +783,15 @@
     },
     "assets/uiKitEmbedData.js": {
       "bytes": 18248,
-      "gzip": 7254
+      "gzip": 7259
     },
     "assets/uiKitEmbedForm.js": {
       "bytes": 1117,
-      "gzip": 675
+      "gzip": 676
     },
     "assets/uiKitEmbedGame.js": {
       "bytes": 1925,
-      "gzip": 1068
+      "gzip": 1070
     },
     "assets/ViewPixelRatio.js": {
       "bytes": 197,
@@ -787,7 +799,7 @@
     },
     "assets/Wet.js": {
       "bytes": 16531,
-      "gzip": 6856
+      "gzip": 6854
     },
     "assets/WorldAnchorSync.css": {
       "bytes": 1633,
@@ -795,14 +807,14 @@
     },
     "assets/WorldAnchorSync.js": {
       "bytes": 4640,
-      "gzip": 2312
+      "gzip": 2311
     }
   },
   "main": {
     "chunk": "assets/index.js",
     "modules": 249,
-    "minified": 1693067,
-    "gzip": 447053
+    "minified": 1693747,
+    "gzip": 447322
   },
   "mainGroups": {
     "_engine/features/character": {
@@ -863,7 +875,7 @@
     "_engine/features/streaming": {
       "modules": 4,
       "minified": 6718,
-      "gzip": 2707
+      "gzip": 2706
     },
     "_engine/features/surface": {
       "modules": 6,
@@ -877,8 +889,8 @@
     },
     "_engine/features/text": {
       "modules": 7,
-      "minified": 6985,
-      "gzip": 3099
+      "minified": 7525,
+      "gzip": 3320
     },
     "_engine/features/texturesets": {
       "modules": 3,
@@ -892,8 +904,8 @@
     },
     "_engine/kernel/assets": {
       "modules": 18,
-      "minified": 36040,
-      "gzip": 12701
+      "minified": 36154,
+      "gzip": 12745
     },
     "_engine/kernel/camera": {
       "modules": 1,
@@ -902,8 +914,8 @@
     },
     "_engine/kernel/config": {
       "modules": 1,
-      "minified": 2407,
-      "gzip": 1074
+      "minified": 2433,
+      "gzip": 1080
     },
     "_engine/kernel/deviceCapabilities": {
       "modules": 1,
@@ -963,7 +975,7 @@
     "app": {
       "modules": 9,
       "minified": 283406,
-      "gzip": 30685
+      "gzip": 30684
     },
     "three": {
       "modules": 4,

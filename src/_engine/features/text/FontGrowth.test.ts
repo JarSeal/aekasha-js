@@ -8,7 +8,7 @@ import {
   type FontKerningFile,
 } from './FontLayoutFormat';
 import { getFontGlyphIndex, getFontKerningKey, parseFontLayout } from './Fonts';
-import type { GlyphTiles } from './GlyphTiles';
+import type { GlyphTiles } from './GlyphTileFormat';
 import { layoutText, TextLayoutBuffer, type TextLayoutParams } from './TextLayout';
 
 // p395 Phase 2 step 5: a dynamic font's map growing after the parse (FontGrowth.ts), and the

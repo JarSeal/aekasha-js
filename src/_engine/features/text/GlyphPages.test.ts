@@ -2,7 +2,7 @@ import type * as THREE from 'three/webgpu';
 import { describe, expect, it, vi } from 'vitest';
 import type { GlyphPageGpu } from './GlyphPageGpu';
 import { createGlyphPages, GLYPH_PAGE_PADDING } from './GlyphPages';
-import { GLYPH_TILE_STRIDE, type GlyphTiles } from './GlyphTiles';
+import { GLYPH_TILE_STRIDE, type GlyphTiles } from './GlyphTileFormat';
 
 // p395 Phase 2 step 4: a dynamic font's pages on a stand-in GPU (the texture operations
 // recorded): page 0 with the static atlas, a batch's runs and their bytes, the growth by a layer

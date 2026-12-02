@@ -1,4 +1,4 @@
-Status: in progress | Phase 1 implemented
+Status: in progress | Phases 1-2 implemented
 Category: Text, Assets
 Epic: p390_text-rendering-and-text-decals.md
 Related: `src/_engine/kernel/init/CLAUDE.md` (the assets worker and its lazily imported jobs), `devTools/sbp/CLAUDE.md` (the lazy chunk's budget)
@@ -350,7 +350,7 @@ Spike figures (2026-12-01 to 12-02, the PC, WSL2, Node 22.13.0, and the phone):
   - The p90s and maxima are the phone's noise as much as the upload's (the quiet frames' own max
     3.4-7.5 ms CPU, an occasional 33 ms interval when quiet).
 
-### Phase 2: The worker job and the atlas pages
+### Phase 2: The worker job and the atlas pages — done
 
 D1-D2, in this order:
 
@@ -411,8 +411,15 @@ D1-D2, in this order:
      the last; the tiles 150 ms in the worker for 522 at 48 px, placing and writing 3.8-5.6 ms
      on the main thread (13 at 96 px). A texture without data is allocated with `needsUpdate`
      and `source.dataReady = false` (without the flag it stays a 1 × 1 placeholder on WebGPU).
-     **Still to take: the phone's figures** for the runs and a growth (the spike's hitch page,
-     `.cache/p395-spike/`, kept for it).
+     **The phone** (Honor MRK-NX1, Adreno 6xx, Chrome 158, a 60 Hz display; the same probe in the
+     app through `.cache/p395/phone/`, step 6's as built; work per update, median / p90 ms,
+     WebGPU and WebGL2): a tile's run 0.11 / 0.14 and 0.09 / 0.19 against the band's 0.41 / 0.97
+     and 0.12 / 0.30; 50 tiles in 6 runs 0.88 / 1.13 and 0.69 / 0.92 against the band's 1.64 /
+     2.05 and 1.56 / 2.30; the static atlas's copy 0.26 and 0.16; a growth (2 to 5 pages
+     copied) 0.95 / 2.07 and 1.05 / 1.44. The runs dropped no frame (the next frame 16.5-16.8 ms
+     after, p90 17.4-18.8, as the quiet ones); **a growth did on both**: on WebGPU its next frame
+     22-25 ms after (3 growths), on WebGL2 one of 3 was 118 ms (the others 16), a page being 16 MB
+     of RGBA (Phase 3 weighs it, with the eviction).
 5. **The font map's growth:** `FontData` taking glyphs after the parse (it's "never written after
    the parse" today: the readers' assumptions checked), the texts that wanted them relaid out;
    tests on the packer and the map.
@@ -460,13 +467,44 @@ D1-D2, in this order:
      and WebGL2): every Latin-1 to Cyrillic code point asked at once (484 runtime glyphs more in 11
      frames, 64 a frame at most; the subset has 525 of them) 0.43 / 0.70 / 0.70 and 0.39 / 0.60 / 1.05 in the frames that
      added glyphs, 0.035 in the others; a 900-character text laid out again alone 0.26 / 0.33 /
-     0.40 and 0.25 / 0.37 / 0.40.
-   - **Still open:** the phone's figures (step 4's, and these frames'); a context loss (D2: the
+     0.40 and 0.25 / 0.37 / 0.40. **On the phone** (step 4's): the landing frames 2.27 / 3.80 /
+     4.73 and 1.37 / 1.82 / 2.07 (484 glyphs in 12 frames), the others 0.26 and 0.24; the
+     900-character relayout 0.78 / 0.93 / 2.22 and 0.78 / 1.27 / 1.71; the first texts' 41
+     glyphs within 21 frames, the kerning as on the PC. At 64 tiles a frame the landing is about
+     a quarter of a 60 Hz frame at its p90 on WebGPU: kept (a burst of a whole script is rare;
+     a lower cap would spread it over more frames of fallback).
+   - **Still open:** a context loss (D2: the
      glyphs regenerated) isn't handled yet (Phase 3, with the eviction); and a public
      `unloadFont(id)` for a font loaded `isPersistent` (a font a scene loads already goes with that
      scene's release; a persistent one only when its atlas `font:<id>` is deleted by hand), refusing
      while a live text uses it: a text feature follow-up, not this plan's (raised 2026-12-02).
 6. `yarn sbp`: nothing of it in the app's first download, nor in a build without a dynamic font.
+   - As built (`yarn sbp --profile all`, then the app's again after each fix): **the app's first
+     download** (427.7 kB gzipped, unchanged by the fixes) holds the hook alone: `Fonts.ts`'
+     `import()` of `DynamicFonts.ts` with its error, the handle registry and the lander, 0.16 kB
+     gzipped (the registry's 0.08 of it could move onto `FontData`, about 0.05 saved for four
+     test files' churn: left). The text group 3.0 → 3.2 kB against the committed baseline, within
+     its 4 KiB. **Two fixes:** `DynamicFonts.js` was 7.9 kB gzipped, more than half of it the
+     generator (the reader, the field, the flattening, the tiles), downloaded with every dynamic
+     font for the main-thread fallback only: (1) the fallback `import()`s the job module
+     (`generateSubsetGlyphTilesAsync`, which the job uses too), and (2) the batch's format
+     (`GLYPH_TILE_STRIDE`, `GlyphTiles`, `GlyphTileOptions`) moved into the import-free
+     `GlyphTileFormat.ts` (on `devTools/engineImports.test.ts`' list for the encoder's tests):
+     the pages, the map and the lander read the stride from `GlyphTiles.ts`, which kept the
+     generator in their chunk. Now `DynamicFonts.js` 4.2 kB, the worker's `AssetsSwitchGlyphs.js`
+     4.1 kB (key `assets/AssetsSwitchGlyphs.js@AssetsWorker`), the fallback's own chunk 4.2 kB.
+     **A build without a dynamic font** downloads none of it; the chunks are emitted (an
+     `import()` names them: `DynamicFonts.js` in any build with `text()`, the worker's job in
+     every build, the banner's and the UI kit embed's included), as every assets worker job is.
+     A define folding them out of such a build (from the gathered fonts) wasn't built.
+     `sbp.config.ts`: a 0 `modules` budget per dynamic module (`worker/` as a folder), so a
+     static import of one fails `yarn sbp` by name. The baselines recorded after the phone's run
+     (`yarn verify:baselines --update`: `bundle.json`'s three new chunks, `TextObjectLayout.js`
+     +0.4 kB, `TextLayout.js` and `TextSystem.js` +0.1; the embeds' the worker's job alone;
+     `api.json` the plan's exports so far; no debug code in the production build or the embeds).
+     The phone's run: `.cache/p395/phone/` (`phoneServe.mts`, the app's dev server over HTTPS on
+     8444 with `runner.js` injected, `?p395=start` running the pages probe and the text check on
+     WebGPU then WebGL2 and posting each result; `dryRun.mts` the same in the Windows Chrome).
 
 ### Phase 3: Eviction and the debug tab
 

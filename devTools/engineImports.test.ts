@@ -63,6 +63,10 @@ const ALLOWED_MODULES: Record<string, AllowedModule> = {
     reason:
       'a dynamic glyph’s tile, which the font encoder’s tests check against its own atlas’s (p395 D1)',
   },
+  'src/_engine/features/text/GlyphTileFormat.ts': {
+    reason:
+      'a batch of dynamic glyph tiles’ layout, which the font encoder’s tests read the worker job’s tiles by (p395 D2)',
+  },
   'src/_engine/features/text/GlyphSdf.ts': {
     reason:
       'a glyph’s true signed distance field, which the font encoder writes into an atlas and the dynamic atlas’s worker job into its tiles (p395 D1)',

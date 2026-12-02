@@ -1,7 +1,7 @@
 import type { FontData, FontKerningClasses } from './Fonts';
 import { GLYPH_PAGE_U_STRIDE, type FontKerningFile } from './FontLayoutFormat';
 import type { GlyphPlace } from './GlyphShelfPacker';
-import { GLYPH_TILE_STRIDE, type GlyphTiles } from './GlyphTiles';
+import { GLYPH_TILE_STRIDE, type GlyphTiles } from './GlyphTileFormat';
 
 // A dynamic font's map growing after the parse (p395 Phase 2 step 5): the runtime glyphs appended
 // to its arrays (grown by doubling, so the arrays are replaced: the layout reads them through the
