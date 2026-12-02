@@ -392,6 +392,7 @@
       "DynamicCharacterContext": "TypeAlias",
       "DynamicCharacterController": "TypeAlias",
       "DynamicCharacterDataObjects": "TypeAlias",
+      "DynamicCharacterGrip": "TypeAlias",
       "DynamicCharacterInternal": "TypeAlias",
       "DynamicCharacterState": "TypeAlias"
     },
@@ -403,7 +404,11 @@
       "refreshFloorNormal": "Function",
       "updateFalling": "Function"
     },
+    "src/_engine/features/character/controllers/dynamic/Friction.ts": {
+      "updateFriction": "Function"
+    },
     "src/_engine/features/character/controllers/dynamic/Jump.ts": {
+      "isRisingInJump": "Function",
       "tryJump": "Function",
       "updateJumpPhase": "Function"
     },
@@ -1549,7 +1554,8 @@
       "setBodyMovedObserver": "Function",
       "setQueryObserver": "Function",
       "toPlainRotation": "Function",
-      "toPlainVec": "Function"
+      "toPlainVec": "Function",
+      "toRapierCombineRule": "Function"
     },
     "src/_engine/features/physics/backends/rapier/RapierWorld.ts": {
       "createWorld": "Function",

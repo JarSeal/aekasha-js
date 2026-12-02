@@ -23,6 +23,7 @@ import {
   setVec,
 } from './Casts';
 import type { DynamicCharacterContext } from './DynamicCharacterData';
+import { isRisingInJump } from './Jump';
 
 // The ground: the floor sensor (grounded, stairs, moving platforms, landing, tumbling on a hard
 // landing), the floor ray (the ground normal and whether it's walkable) and falling.
@@ -116,11 +117,13 @@ export const refreshFloorNormal = (c: DynamicCharacterContext) => {
 };
 
 /** A landing the floor sensor recorded: with move input, it keeps the horizontal speed and drops
- * the vertical. Right after the tick reads the body. */
+ * the vertical, unless the character is still rising in a jump (the sensor brushing an edge on the
+ * way up never cuts the jump). Right after the tick reads the body, before the jump phase ends. */
 export const applyPendingLanding = (c: DynamicCharacterContext) => {
   const { internal, vels } = c;
   if (!internal.pendingLanding) return;
   internal.pendingLanding = false;
+  if (isRisingInJump(c)) return;
   if (c.config.keepMovingAfterJumpThreshold < vels[1]) {
     vels[1] = 0;
     c.body.setLinvel(setVec(vels[0], 0, vels[2]), true);

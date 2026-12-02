@@ -141,9 +141,9 @@ export type DynamicCharacterConfig = {
   /** Max speed multiplier while crouching (the acceleration gets 1 + this). */
   crouchingMultiplier: number;
   /** On a landing with move input (the floor sensor touching again before `isFalling`), the next
-   * step zeroes the vertical speed when it's above this (m/s), so the move goes on along the ground
-   * at once instead of the contact absorbing the impact. The default -10 takes every landing slower
-   * than 10 m/s downward, and a touch while still rising too. */
+   * step zeroes the vertical speed when it's above this (m/s), so the move goes on along the
+   * ground at once instead of the contact absorbing the impact. The default -10 takes every
+   * landing slower than 10 m/s downward; a touch while still rising in a jump is never one. */
   keepMovingAfterJumpThreshold: number;
   /** Speed (m/s) away from a wall added to a move the wall slide redirects (one into the wall):
    * it breaks the contact, whose friction would otherwise hold the character up against it. */
@@ -170,8 +170,8 @@ export type DynamicCharacterConfig = {
 export type DynamicCharacterInternal = {
   /** The step `locomotionState` last changed in. */
   locomotionStateStartStep: number;
-  /** In a jump (locomotionState `JUMP`): from the jump until the character stops rising in the
-   * air or lands. */
+  /** In a jump (locomotionState `JUMP`): from the jump until the character stops rising (a floor
+   * sensor touch on the way up doesn't end it). */
   isJumping: boolean;
   /** Whether the current jump has left the ground yet. */
   jumpLeftGround: boolean;
@@ -200,7 +200,8 @@ export type DynamicCharacterInternal = {
   /** A sensor saw a hit hard enough to tumble: the next tick starts tumbling (only the tick
    * writes the body). */
   pendingTumble: boolean;
-  /** The floor sensor saw a landing with move input: the next tick drops the vertical speed. */
+  /** The floor sensor saw a landing with move input: the next tick drops the vertical speed
+   * (unless the character is still rising in a jump). */
   pendingLanding: boolean;
   /** Whether the capsules have their friction (idle and grounded on walkable ground, or moved by
    * physics alone); else they have none, so no contact holds the character up or eats its jump. */

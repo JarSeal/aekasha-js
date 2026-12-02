@@ -177,7 +177,7 @@ const CONFIG_KEY_HINTS: Record<string, ConfigKeyHint> = {
   keepMovingAfterJumpThreshold: {
     step: 0.5,
     unit: 'm/s',
-    note: "A landing with move input zeroes the vertical speed when it's above this, so the move goes on at once (-10: every landing slower than 10 m/s down, and a touch while rising).",
+    note: "A landing with move input zeroes the vertical speed when it's above this, so the move goes on at once (-10: every landing slower than 10 m/s down; a touch while rising in a jump never is).",
   },
   wallMicroPush: {
     step: 0.01,

@@ -1,4 +1,4 @@
-Status: in progress | Phases 0-1 implemented
+Status: in progress | Phases 0-2 implemented
 Category: Characters, Physics
 Blocks: p421_kinematic-character-controller.md (soft: the shared movement config, D3)
 Related: `src/_engine/features/character/CLAUDE.md` (the dynamic controller's modules, the tick's order, step time, the checks), p421_kinematic-character-controller.md (takes D3's keys and D10's crouch shape), p428_character-determinism-in-worker-targets.md (characters stay deterministic on `MAIN_THREAD` only), p422_animation-state-graph-and-ik.md (a skinned mesh's crouch follows D10's pose), p990_follow-ups-from-done-plans.md (its `isMovingTowardsImpossibleSlope` item moved here: D6)
@@ -322,13 +322,80 @@ As built:
 - Path hashes unchanged: the gym `b32821e1`, `topDownTestScene` `9c4d47e7`, the course
   `d682823c`.
 
-### Phase 2: Walls, ledges and the jump over (D5)
+### Phase 2: Walls, ledges and the jump over (D5) — done
 
 **Review:** in the course: at `stairSide`, `thinLedge` and `platformEdge`, jump so the character
 lands half on the edge and keep pushing along and into it: it slides along or climbs on, never hangs
 in the air. At `jumpOver`, run and jump over the box: no nudge, no stop, the speed kept. In the gym:
 the stairs' sides (x 37-77, z 5) and the `obstacles` (-30, 30) the same way. Look also that walking
-into a plain wall still slides along it, and that landing still keeps the run going.
+into a plain wall still slides along it, and that landing still keeps the run going. Also (as
+built): at `LowLedge` push along the 0.4 m ledge; at `Steep50`, `Steep60` and `SteepSide` jump into
+the ramps from the side and straight on (slides down, never sticks or climbs); in the end corner
+(`CrouchCorner`) push in and jump (full height every time); run and let go on flat ground and a
+gentle slope (stops as quickly as before, stands on the slope); at `JumpOverLate` jump so the feet
+brush the box's edge (the state stays `JUMP`, the speed is kept).
+
+As built, a section at a time (each reviewed by hand in the course):
+
+1. The wall cast aims along the move the tick is about to write (`slideAlongWall`'s `vel`).
+   `courseStairSide` slides East along the steps' face instead of standing still; the gym dummy
+   (`testDummyChar`) no longer hangs on a wall after jumping into it (step 562 on).
+2. The cast covers the active capsule from 0.25 m above its bottom (`WALL_CAST_STEP_CLEARANCE`,
+   `CharacterBodyPlans.ts`, the user's choice: above the course's and gym's 0.2 m steps, below the
+   0.4 m ledge) to its top; a hit within 1 cm of its bottom is a ledge (`LEDGE_EDGE_TOLERANCE`,
+   `Wall.ts`). `courseLowLedge` slides along its ledge; `coursePlatformEdge` no longer hangs about
+   25 steps on the platform's edge before the contact pops it up, but drops in front (its jump is
+   too low to get on).
+3. Friction by state, D5's fallback, needed after all: the user still saw the character stuck in
+   the end corner (its jumps rose 6-8 cm: the walls' friction ate them) and on the steep ramps
+   jumped into from the side. `Friction.ts`' `updateFriction`, in the tick after falling: friction
+   0 under `MIN` while moving or in the air, the body plan's friction and rule back while idle and
+   grounded on walkable ground, tumbling or `PHYSICS_ONLY` (`internal.hasGrip`, switched on a
+   change). `MIN` kept all the time cut the idle grip on the ground's friction 2 from 1.25 to 0.5
+   (characters slid about 2 m further to a stop), so the rule switches too: a new
+   `ColliderAPI.setFrictionCombineRule` (types, `COLL_SET_FRICTION_COMBINE_RULE` = 642, the worker
+   proxy and switch, the Rapier proxy; `toRapierCombineRule` moved to `RapierState.ts`; a test in
+   `EngineRapier.test.ts`). Runs now reach the configured speed (ground friction took about 2 %),
+   so most course characters end 0.2-0.5 m further.
+4. The wall cast runs on every step with a move, not only while the wall sensor touches: the
+   sensor, lifted 5 cm off the floor, misses any face under about 70° the capsule's rounded bottom
+   touches, and the floor sensor reaches only about 60°, so at the ramps nothing fired the cast and,
+   without friction, the push into the face lifted the character up it. The slide takes only a
+   wall this step's move reaches (the hit's distance within speed × step), so it still starts at
+   contact. Steps rising faster than 2 m/s without a jump on `Steep50` / `Steep60` / `SteepSide`:
+   8 / 0 / 0 before this phase, 0 / 0 / 0 after (part of Phase 0's finding 3); `Steep50`'s 50° ramp
+   (normal y 0.64) already counts as a wall (D6's third item). The corner's jumps reach full
+   height.
+5. A landing never cuts a rising jump: `applyPendingLanding` skips it while `isRisingInJump` (in a
+   jump that has left the ground, still rising). The plan said "only when the vertical speed is 0
+   or less"; that also skipped ordinary landings whose contact had already bounced the body up
+   (`courseThinLedge` +0.3 m/s, the gym dummy +1.78 m/s), so it's narrowed to rising jumps.
+   Phase 0's finding 2 reproduced: of 15 trial jump-overs (box 0.8, 1.0, 1.2 m, five jump points) 8
+   brushed the box's top edge rising at 0.45-3.74 m/s, and without the rule each jump was zeroed
+   there (up to 0.43 m lower).
+6. A floor touch while rising in a jump is the air for the move (speed cap, acceleration, the run
+   and crouch multipliers, `moveYOffset`), and the jump phase ends only when the character stops
+   rising (`updateJumpPhase` no longer ends it on a touch). `courseJumpOverLate` stays `JUMP`
+   through the touch instead of flashing `RUN` in mid-air; its path is the same (at a full run the
+   grounded cap and the air rule give the same speed).
+
+- The course (app): `CrouchCorner`'s script walks into the real corner along the East wall and
+  jumps there twice (it used to hit the East wall's South end), then crouches and turns as before;
+  new lanes `SteepSide` (x 130: a 60° ramp jumped into from its foot at a slant) and `JumpOverLate`
+  (x 140: `JumpOver`'s box jumped at z 0.6, brushing its edge while rising). A new lane's bodies
+  shift the other lanes slightly (Rapier batches contacts across islands): under 5 cm, `Steep60`
+  up to 1.9 m mid-run.
+- Not changed: the wall sensor keeps the standing size while crouched (Phase 5), and the crouch
+  tunnel's stand-up still wedges the character (now sliding free, no friction) until D10's wait.
+- `perf-auditor` on the step path: clean (no allocation in the controller; the friction switch
+  sends its four commands only on a change). The backend's per-cast shape (p614) now comes on
+  every step with a move; its optional hysteresis idea (no resend on stop-and-go) is left until the
+  state window shows chatter.
+- `yarn verify:baselines`: `DynamicCharacter.js` +0.3 kB gzip; new exports `updateFriction`,
+  `isRisingInJump`, `DynamicCharacterGrip`, `toRapierCombineRule`; docs 100 %. Recorded.
+- Scene baselines (WebGPU, 2026-12-02, recorded at the phase's end): `characterCourse` path
+  `6417a73b` (probe `a9cc29cc`), the gym path `cf3a4dd6` (probe `81b331da`: the characters push the
+  props differently), `topDownTestScene` path `9c4d47e7` and probe `170fa4c7` unchanged.
 
 ### Phase 3: Slopes and the jump cap (D6, D7)
 

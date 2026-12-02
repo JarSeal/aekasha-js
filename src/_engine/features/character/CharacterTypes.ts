@@ -155,7 +155,8 @@ export type CharacterBodyPlan<Dims extends CharacterDimensions = CharacterDimens
  * animation-state system switches on.
  * - `IDLE`, `WALK`, `RUN`: grounded, without or with move input (RUN while running).
  * - `CROUCH`, `CROUCH_WALK`: crouching, without or with move input.
- * - `JUMP`: from a jump until the character stops rising in the air or lands.
+ * - `JUMP`: from a jump until the character stops rising (touching an edge on the way up doesn't
+ *   end it).
  * - `FALL`: in the air without a jump (eg. off a ledge), or after a jump's highest point.
  * - `SLIDE`: grounded and sliding on too steep ground, or faster than the character moves by
  *   itself (eg. pushed). Slowing down after a move is not a slide.

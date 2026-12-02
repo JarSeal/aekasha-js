@@ -358,4 +358,23 @@ export const COURSE_STATIONS: CourseStation[] = [
     spawn: { x: 2.5, y: 1, z: 4 },
     script: [{ move: [-0.6, -1] }, { atZ: 2.4, jump: true }, { afterMs: 3000, move: STOP }],
   },
+  {
+    // The jump-over's box, jumped at later: the floor sensor brushes the box's top edge while the
+    // character still rises, which must neither cut the jump nor count as a landing
+    id: 'JumpOverLate',
+    name: 'Jump over a box, late',
+    build: (x, { grid }) =>
+      createBoxAsync({
+        id: 'courseJumpOverLate',
+        size: [2, 0.8, 0.6],
+        position: { x, y: 0.4, z: -1.2 },
+        mat: grid,
+      }),
+    spawn: GROUND_SPAWN,
+    script: [
+      { move: NORTH, run: true },
+      { atZ: 0.6, jump: true },
+      { afterMs: 3000, move: STOP },
+    ],
+  },
 ];

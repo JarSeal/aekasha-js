@@ -4,6 +4,7 @@ import { emitLocomotionStateChange } from '../../Character';
 import { wrapToPi, yawFromDirection } from '../../CharacterIntent';
 import type { LocomotionState } from '../../CharacterTypes';
 import { setRot, setVec } from './Casts';
+import { isRisingInJump } from './Jump';
 import type {
   DynamicCharacterConfig,
   DynamicCharacterContext,
@@ -115,15 +116,17 @@ const applyMove = (
   const bodyVelX = vels[0];
   const bodyVelZ = vels[2];
   const vel = _moveVel.set(vels[0], vels[1], vels[2]);
+  // A floor sensor touch while rising in a jump (an edge brushed on the way up) is still the air
+  const isGrounded = state.isGrounded && !isRisingInJump(c);
   // Running and crouching speeds apply only on the ground
   const maxVeloMultiplier =
-    state.isRunning && state.isGrounded && !state.isCrouching
+    state.isRunning && isGrounded && !state.isCrouching
       ? config.runningMultiplier
-      : state.isGrounded && state.isCrouching
+      : isGrounded && state.isCrouching
         ? config.crouchingMultiplier
         : 1;
   const maxVelo = config.maxVelocity * maxVeloMultiplier * magnitude;
-  const inTheAirDiminisher = state.isGrounded && !state.isFalling ? 1 : config.inTheAirDiminisher;
+  const inTheAirDiminisher = isGrounded && !state.isFalling ? 1 : config.inTheAirDiminisher;
   const crouchVeloAccuMultiplier = state.isCrouching ? config.crouchingMultiplier + 1 : 1;
   const veloAccu =
     config.accumulateVeloPerInterval * inTheAirDiminisher * crouchVeloAccuMultiplier * delta;
@@ -142,10 +145,10 @@ const applyMove = (
   // grounded speed over the max is cut to it at once, while in the air it's kept (the target is
   // then the current speed).
   const along = curLinvelX * dirX + curLinvelZ * dirZ;
-  const overMax = state.isGrounded ? Math.max(0, along - maxVelo) : 0;
+  const overMax = isGrounded ? Math.max(0, along - maxVelo) : 0;
   const startX = curLinvelX - overMax * dirX;
   const startZ = curLinvelZ - overMax * dirZ;
-  const targetAlong = state.isGrounded ? maxVelo : Math.max(maxVelo, along);
+  const targetAlong = isGrounded ? maxVelo : Math.max(maxVelo, along);
   let stepX = dirX * targetAlong - startX;
   let stepZ = dirZ * targetAlong - startZ;
   const stepLength = Math.hypot(stepX, stepZ);
@@ -157,7 +160,7 @@ const applyMove = (
   const zAddition = startZ + stepZ;
 
   let charLinvelY = vels[1];
-  if (state.isGrounded) {
+  if (isGrounded) {
     charLinvelY += config.moveYOffset;
   }
 

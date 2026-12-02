@@ -9,14 +9,21 @@ const JUMP_LIFT_OFF_GRACE = 250;
 
 const _jumpImpulse = new THREE.Vector3();
 
-/** The jump phase (JUMP) lasts until the character stops rising in the air or lands. */
+/** Whether the character is still rising in a jump that has left the ground: a floor sensor touch
+ * then (an edge brushed on the way up) is no landing, and the move treats it as in the air. Reads
+ * the tick's velocity scratch. */
+export const isRisingInJump = (c: DynamicCharacterContext) =>
+  c.internal.isJumping && c.internal.jumpLeftGround && c.vels[1] > 0;
+
+/** The jump phase (JUMP) lasts until the character stops rising (a floor sensor touch on the way up
+ * doesn't end it). */
 export const updateJumpPhase = (c: DynamicCharacterContext, step: number, stepMs: number) => {
   const { state, internal } = c;
   if (!internal.isJumping) return;
   if (!state.isGrounded) internal.jumpLeftGround = true;
   if (
     state.isTumbling ||
-    (internal.jumpLeftGround && (state.isGrounded || state.relVelocity.y <= 0)) ||
+    (internal.jumpLeftGround && state.relVelocity.y <= 0) ||
     (!internal.jumpLeftGround && (step - internal.jumpStep) * stepMs > JUMP_LIFT_OFF_GRACE)
   ) {
     internal.isJumping = false;
