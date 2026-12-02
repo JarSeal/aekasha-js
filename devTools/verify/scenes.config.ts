@@ -518,7 +518,9 @@ export const SCENE_VERIFY_CONFIG: Record<string, SceneVerifyConfig> = {
   // patch rebuilt as it turns) moves by the physics step index and the sky stands still, so each
   // frozen snapshot is the same on every run. The walk's player (p399 Phase 1) stands at the start
   // sign without input, and the camera stays on the run's view (`start` looks at it); the HTML /
-  // CSS station's world anchors are HTML, which the snapshot of the canvas doesn't show
+  // CSS station's world anchors are HTML, which the snapshot of the canvas doesn't show. The
+  // Dynamic fonts station (p395 Phase 4) draws runtime glyphs, which land a few frames after the
+  // load: well before the frozen step
   textShowcase: {
     variants: [
       { id: 'overview', params: {}, reason: 'Every station from the scene camera' },
@@ -621,6 +623,19 @@ export const SCENE_VERIFY_CONFIG: Record<string, SceneVerifyConfig> = {
         params: { textShowcaseStation: 'htmlLabelsGuide' },
         reason:
           'The HTML / CSS station’s board: the Hub guide’s "HTML or MSDF labels" in world text',
+      },
+      {
+        id: 'dynamic',
+        params: { textShowcaseStation: 'dynamic' },
+        reason:
+          'The Dynamic fonts station (p395 Phase 4): the name and the guest book in plexSansJpDynamic, their Latin, Greek, Cyrillic, kana and kanji made at runtime, Vietnamese’s ặ and Hangul the fallback',
+        pageShot: {
+          reason:
+            'The station’s HUD panel over the canvas: the name’s field, the font switch and the sample names',
+          // The debugger's bars, drawer and stats panels (their figures change run to run): every
+          // HUD root child but the station's panel
+          hide: ['#hudRoot > :not(.textShowcaseDynamicHud)'],
+        },
       },
     ],
     // The scene's tab (its stations and camera path), the Text tab and the first text's edit

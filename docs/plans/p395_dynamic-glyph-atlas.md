@@ -669,6 +669,32 @@ Steps:
    (Latin-1, Greek, Cyrillic, kana, kanji and a Hangul one drawing the fallback), the player's
    nameplate, the HUD (a live text field, a preset per script, the font switch), the scene tab's
    flight and presets.
+   - As built: `textShowcaseDynamic.ts` (with `textShowcaseDynamic.scss`), the station `dynamic`
+     at x 166, `ownSign`. **Its own ground** (x 160-177) **and fixed collider**, made after the
+     walk: extending the scene's ground collider east moved the walk's player in the last bits
+     (the scene runner's character path hash on `MAIN_THREAD`), a second collider doesn't. The
+     name's board (`plexSansJpDynamic`, the load's name `Zoë 山田さくら`, the font's `atlas +
+     runtime glyphs` under it from `FontData`'s public counts, rewritten when they change), a
+     guest book (one text: Latin, Greek, Cyrillic, kana, kanji, and two the font can't make
+     whole: Vietnamese `Đặng Thị Hà`, whose ặ and ị Plex Sans JP lacks and Plex Sans has, and
+     Hangul `김민준`, in neither) and a label over the player (`createLabel`, the walk's capsule as
+     its target, faded 12-25 m; the walk now returns `{ player, remove }`). The HUD panel (the
+     kit's text field, `live`, 32 characters; a segmented control between `plexSansJpDynamic`
+     and `plexSansDynamic`, `setFont` on the station's four texts; a button per sample name)
+     shows while the scene camera is within 15 m of the station on the ground. **Its keys stop
+     at the panel** (`keydown`'s `stopPropagation`, keyups pass so a key held before is let go):
+     the window's listeners are the action maps' and the debug keys' (a debugger field's key
+     still fires the debug keys, `h` among them), so no context switch was needed. Both fonts in
+     the scene JSON's `fonts` (so a production build ships them; `plexSansDynamic`'s subset
+     downloads only with its first runtime glyph). The scene tab's Dynamic fonts pane writes the
+     sample names. `scenes.config.ts`' `dynamic` variant with a page shot (the panel, the
+     debugger's HUD children hidden). The first run against the old baselines: every variant's
+     system order (`textShowcaseDynamic@0` in `APP_LOGIC`), the scene tab's shot (its new pane),
+     and the snapshots of `start` (the player's label, the start board's list), `htmlLabels` and
+     `htmlLabelsGuide` (the station's ground past the old edge); the probe hash (061de1e3) and
+     the character path hash unchanged. 26 runtime glyphs landed before the frozen step.
+     Also changed: `glyphTiles.test.ts`' four slow cases got a 15 s timeout (about 2 s alone;
+     5.5 s under the scene runner's load timed out the Stop hook's run).
 3. **The checks:** the station on the PC on both backends and on the phone (the glyphs land, the
    landing frames while typing kanji, no dropped frame), `yarn sbp`, `yarn verify:scenes --only
    textShowcase`.

@@ -13,7 +13,8 @@
 // and decals the scene JSON's (p397's text decals among them; its rock's made by code), and right
 // of it material decals (Phase 4). The HTML / CSS station (p399 Phase 1) is its own module too,
 // `textShowcaseHtmlLabels.ts`, made after the Decals station with its own sign
-// (`createTextShowcaseSign`), so the entities before it keep their ids.
+// (`createTextShowcaseSign`), so the entities before it keep their ids, and the Dynamic fonts
+// station (p395 Phase 4), `textShowcaseDynamic.ts`, made after the walk.
 import * as THREE from 'three/webgpu';
 import { createMaterial, createMeshEntity, type ECSWorld } from 'aekasha';
 import {
@@ -87,6 +88,15 @@ export const TEXT_SHOWCASE_STATIONS: TextShowcaseStation[] = [
     title: 'HTML / CSS',
     line: 'world anchors · stroke · glow · blur · @keyframes · transition',
     x: 143,
+    ownSign: true,
+  },
+  {
+    // East of the HTML / CSS station's guide board (to about x 153); its module makes it after the
+    // walk (p395 Phase 4)
+    id: 'dynamic',
+    title: 'Dynamic fonts',
+    line: 'type your name · glyphs made at runtime · KANA · JOYO_KANJI',
+    x: 166,
     ownSign: true,
   },
 ];
@@ -257,7 +267,8 @@ export const createTextShowcaseGround = () => {
     {
       // West edge at x -43, behind the start sign (the Glow and shadow station's far view sees no
       // corner); east to 160,
-      // past the HTML / CSS station's guide board
+      // past the HTML / CSS station's guide board (the Dynamic fonts station has a ground of its
+      // own east of it: a longer collider moves the player's path)
       geo: { type: 'BOX', params: { width: 203, height: 0.2, depth: 100 } },
       mat: material('#4c5248'),
       position: { x: 58.5, y: -0.1, z: 0 },

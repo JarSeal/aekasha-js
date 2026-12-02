@@ -89,7 +89,7 @@ describe('openGlyfFont against fontkit', () => {
       expect(glyphs).toBeGreaterThan(300);
       // A character the subset lacks is glyph 0
       expect(reader.getGlyphIndex(0x4e00)).toBe(0);
-    });
+    }, 15_000); // About 2 s; slower when the whole suite shares the cores
   }
 });
 
@@ -150,7 +150,7 @@ describe('generateGlyphTiles against the static atlas', () => {
     }
     expect(offset).toBe(tiles.pixels.length);
     expect(inked).toBeGreaterThan(150);
-  });
+  }, 15_000); // About 2 s; slower when the whole suite shares the cores
 
   it('writes one channel for an SDF font, and lists what the font lacks', async () => {
     const { dir, file } = FONTS[0];

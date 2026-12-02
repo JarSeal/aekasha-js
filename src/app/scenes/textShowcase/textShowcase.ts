@@ -93,6 +93,11 @@ import {
  *   listing the stations and the keys, and a player in front of it on the ground's collider; the
  *   camera stays on the overview (or a `?textShowcaseStation=` pose) until the player moves, then
  *   a follow camera takes it.
+ * - **Dynamic fonts** (p395 Phase 4, `textShowcaseDynamic.ts`, made after the walk): "type your
+ *   name", a UI kit text field in a HUD panel (shown near the station) writing into a world text
+ *   and the player's label in a dynamic font (`plexSansJpDynamic`: an ASCII atlas, its Latin,
+ *   Greek, Cyrillic, kana and kanji made at runtime; or `plexSansDynamic` with the panel's
+ *   switch), a guest book of names in every script and the font's glyph counts.
  *
  * What moves moves by the step index (an `APP_PHYSICS_STEP` system), the pulses and fades too (the texts'
  * effect clock is the step's while the scene runs), so the scene runner's frozen snapshot is the
@@ -186,9 +191,17 @@ export const scene = async () => {
   const { createHtmlLabelsStationAsync } = await import('./textShowcaseHtmlLabels');
   const htmlLabels = await createHtmlLabelsStationAsync(getStation('htmlLabels'), world);
   // Last: the ground's collider and the player, after every other body
-  const stopWalk = await createTextShowcaseWalkAsync(
+  const walk = await createTextShowcaseWalkAsync(
     TEXT_SHOWCASE_SCENE_ID,
     getStation('start'),
+    world
+  );
+  // After the walk: the entities before it keep their ids. A module of its own, so the UI kit's
+  // fields are loaded for it only
+  const { createDynamicFontsStationAsync } = await import('./textShowcaseDynamic');
+  const removeDynamicFonts = await createDynamicFontsStationAsync(
+    getStation('dynamic'),
+    walk.player,
     world
   );
   stepAttached(0);
@@ -221,7 +234,8 @@ export const scene = async () => {
     stopSkyListener = () => {};
     clearScreenTextStation();
     htmlLabels.remove();
-    stopWalk();
+    walk.remove();
+    removeDynamicFonts();
     visit.cleanup();
   });
   updateLoaderFn({ loadedCount: 1, totalCount: 1 });
