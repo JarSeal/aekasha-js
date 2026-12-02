@@ -698,6 +698,52 @@ Steps:
 3. **The checks:** the station on the PC on both backends and on the phone (the glyphs land, the
    landing frames while typing kanji, no dropped frame), `yarn sbp`, `yarn verify:scenes --only
    textShowcase`.
+   - As built: `.cache/p395/stationCheck.js` (a page script: the PC's driver
+     `stationCheck.mts`, the phone's runner `phone/runner.js` with `station-webgpu`,
+     `station-webgl`, the default steps now) at `?textShowcaseStation=dynamic`. **The PC**
+     (Windows Chrome 157, the RDNA 3 GPU, a 144 Hz display; WebGPU and WebGL2 alike):
+     - The load's names: 30 runtime glyphs, one page, the kerning file loaded, every character
+       drawn as itself but `ặị김민준` (one warning naming them).
+     - Real typing (Playwright's keyboard into the field: `wasd hhh `, `w` held 0.8 s, `Жук
+       東京`): the player didn't move (0 m), the drawer stayed closed, the name and the label
+       took the text; outside the field `h` opened the drawer.
+     - Typing 52 fresh kanji, one every 6 frames: **each drawn 2 frames after it was written**
+       (median, p90 and max); the text system's frame 0.10 / 0.12 / 0.16 ms (median / p90 / max)
+       in a landing frame, 0.03 otherwise; no frame interval past 1.5 × the median (6.96 ms).
+     - A pasted name of 31 fresh kanji: drawn in 4 frames, its landing frame 0.5-0.7 ms.
+     - The font switch: Plex Sans's 21 runtime glyphs landed (its landing frame 0.5-0.8 ms) and
+       Plex Sans JP's were all given back (0 in use, 71 idle), the kana and kanji its fallback;
+       back to Plex Sans JP, nothing asked again. One run's first switch on WebGL2 had one
+       13.9 ms interval (the second font's pages and graph made by its first text), the next
+       run's none.
+     - The panel hidden at the overview, shown again at the station.
+     - `yarn sbp --profile all`: the station's chunks lazy (`textShowcaseDynamic.js` 2.0 kB
+       gzipped); the UI kit's modules the station shares with the other lazy chunks split out
+       (`Button.js`, `RadioGroup.js`, `TypedText.js`, `QuaternionField.js`, …, all lazy); **the
+       first download 428.0 KiB, over its 428 by a rounding, and the `app` group 30.1 over its
+       30**: the two fonts' entries in the production data (the description isn't shipped).
+       `sbp.config.ts`: initial 428 → 429, `app` 30 → 31 KiB, each with its note. `yarn
+       verify:baselines --update`: `bundle.json` alone (the API and docs unchanged, 100 %; no
+       debug code in the production build or the embeds).
+
+     **The phone** (Honor MRK-NX1, Adreno 6xx, Chrome 158, 60 Hz; the debug env's canvas
+     180 × 351 at DPR 2, as Phases 2 and 3's runs; WebGPU / WebGL2):
+     - The load's names: 26 runtime glyphs on one page (30 on the PC: the page script started
+       later there, after the typing test's `東京` and `Жук`), the same fallbacks.
+     - Typing 53 fresh kanji, one every 6 frames: each drawn 2 frames after it was written
+       (median; p90 3 / 2, max 3); the text system's frame 0.53 / 0.56 ms in a landing frame
+       (p90 0.68 / 0.70, max 1.27 / 1.25), 0.26 / 0.30 otherwise. Of 317 frame intervals (16.67
+       ms), 1 / 3 ran long (33.4 ms; 66.7 the longest on WebGL2): the phone's own (Phase 1's
+       quiet runs had an occasional 33 ms interval; the text system's frame never passed
+       1.3 ms; the per-frame correlation wasn't recorded).
+     - A pasted name of 31 fresh kanji: drawn in 6 / 5 frames, its landing frame 1.6 / 1.8 ms,
+       no long interval.
+     - The font switch: Plex Sans's glyphs landed (1.8 / 1.7 ms), Plex Sans JP's all given back,
+       nothing asked again on the way back; 2 / 3 long intervals in the switch (33-50 ms, its
+       quiet frames up to 2.7 ms: the second font's pages, 16 MB, and its graph made by its
+       first text, the cost Phase 2 step 5c chose to pay at a font's first text, not at its
+       first runtime glyph), 1 / 1 on the way back.
+     - The panel hidden away from the station, shown again at it.
 4. **The Hub and the notes:** the Text page's Dynamic fonts section (when, the JSON, what ships
    with `{{sbp:…}}` sizes, the fallback's frames, eviction and `maxPages`, 16 MB a page, SDF not
    MSDF, the CFF refusal, the renamed subset, text decals' fallback, no shaping), its intro, tags
