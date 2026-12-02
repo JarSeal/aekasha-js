@@ -67,13 +67,15 @@ const createBoxAsync = async ({ id, size, position, pitch, mat, rigidType, userD
   });
 };
 
-/** A ramp rising toward North at `degrees`, its low end's top at the ground at `lowZ`. */
+/** A ramp rising toward North at `degrees`, its low end's top at `lowZ`, `lowY` up (the ground by
+ * default; above it, the ramp floats). */
 const createRampAsync = (
   id: string,
   x: number,
   lowZ: number,
   degrees: number,
-  mat: THREE.Material
+  mat: THREE.Material,
+  lowY = 0
 ) => {
   const length = 6;
   const thickness = 0.4;
@@ -83,7 +85,7 @@ const createRampAsync = (
     size: [4, thickness, length],
     position: {
       x,
-      y: (length / 2) * Math.sin(pitch) - (thickness / 2) * Math.cos(pitch),
+      y: lowY + (length / 2) * Math.sin(pitch) - (thickness / 2) * Math.cos(pitch),
       z: lowZ - (length / 2) * Math.cos(pitch),
     },
     pitch,
@@ -195,12 +197,13 @@ export const COURSE_STATIONS: CourseStation[] = [
   },
   {
     // A 50° ramp (the walkable limit is 45°), the character starting on it a metre up, pushing
-    // uphill and jumping again and again
+    // uphill with the jump held (pressed every 0.1 s for 6 s): no jump off the slope, only from
+    // the flat ground at its foot
     id: 'Steep50',
     name: 'Steep slope 50°',
     build: (x, { flatSlopes }) => createRampAsync('courseSteep50', x, 1, 50, flatSlopes),
     spawn: { x: 0, y: 2.4, z: 0 },
-    script: [{ move: NORTH }, ...jumpRepeatedly(10, 600)],
+    script: [{ move: NORTH }, ...jumpRepeatedly(60, 100)],
   },
   {
     // A 60° ramp, pushed into from its foot and jumped at again and again
@@ -230,7 +233,7 @@ export const COURSE_STATIONS: CourseStation[] = [
     script: jumpRepeatedly(60, 100),
   },
   {
-    // A pad that will jump twice as high (D7's `jumpMultiplier`; until then, like the ground)
+    // A pad whose jumps are `jumpMultiplier` times as fast: 1.41 (about √2) jumps twice as high
     id: 'Trampoline',
     name: 'Trampoline pad',
     build: (x, { checkerboard }) =>
@@ -239,7 +242,7 @@ export const COURSE_STATIONS: CourseStation[] = [
         size: [2, 0.2, 2],
         position: { x, y: 0.1, z: 0 },
         mat: checkerboard,
-        userData: { jumpMultiplier: 2 },
+        userData: { jumpMultiplier: 1.41 },
       }),
     spawn: { x: 0, y: 1.1, z: 0 },
     script: jumpRepeatedly(6, 1200),
@@ -376,5 +379,16 @@ export const COURSE_STATIONS: CourseStation[] = [
       { atZ: 0.6, jump: true },
       { afterMs: 3000, move: STOP },
     ],
+  },
+  {
+    // A 50° ramp floating with its low end 2 m up, the character starting just above that end,
+    // pushing uphill with the jump held: sliding back off the low edge, the floor sensor still
+    // touches the ramp while the floor ray, past the edge, misses the ground below. A miss keeps
+    // the ramp's walkability, so no jump until the ground
+    id: 'SteepEdge',
+    name: 'Steep slope over a drop',
+    build: (x, { flatSlopes }) => createRampAsync('courseSteepEdge', x, 1, 50, flatSlopes, 2),
+    spawn: { x: 0, y: 3.8, z: 0.5 },
+    script: [{ move: NORTH }, ...jumpRepeatedly(30, 100), { move: STOP }],
   },
 ];

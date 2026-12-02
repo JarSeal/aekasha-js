@@ -24,7 +24,7 @@ import { ComponentType } from '../../../../kernel/ecs/ECSCoreComponents';
 import type { RigidBodyParams } from '../../../physics/types/PhysicsBodyTypes';
 import type { ColliderParams } from '../../../physics/types/PhysicsColliderTypes';
 import type { EntityWorldBounds } from '../../../physics/types/PhysicsWorldBoundsTypes';
-import { createCast } from './Casts';
+import { createCast, isWorkerTarget } from './Casts';
 import { updateCrouch } from './Crouch';
 import {
   BAKED_CONFIG_KEYS,
@@ -195,6 +195,7 @@ const createContext = (
   character: null!,
   body: null!,
   bodyId: -1,
+  mass: 1,
   mainCollider: null!,
   crouchCollider: null!,
   grip: {
@@ -365,6 +366,9 @@ export const createDynamicCharacter = async (
     throw err;
   }
   attachBody(c, character, colliders.indexes);
+  // With the standing collider (the crouching one starts disabled); massSync is MAIN_THREAD only,
+  // and there no await may let a step run before the controller is in place
+  c.mass = isWorkerTarget() ? await c.body.mass() : c.body.massSync();
   if (locomotionStateListener) onLocomotionStateChange(id, locomotionStateListener);
 
   const controller: DynamicCharacterController = {

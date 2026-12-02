@@ -31,7 +31,8 @@ import { isRisingInJump } from './Jump';
 const _groundDot = new THREE.Vector3();
 
 /** A floor ray's result, resolved at `step`: its record, the ground normal and whether the ground
- * is walkable. */
+ * is walkable. A miss (high in the air, over a drop) keeps the last ground's normal and
+ * walkability, so the air control never pushes uphill on a slope the character just left. */
 const applyFloorHit = (
   c: DynamicCharacterContext,
   hit: RayColliderIntersectionAPI | null,
@@ -40,27 +41,20 @@ const applyFloorHit = (
   const { record, shot } = c.floor.cast;
   const { state } = c;
   resolveCastRecord(record, shot, hit ? hit.timeOfImpact : -1, step);
-  if (hit) {
-    const { origin, dir, point } = record;
-    point.x = origin.x + dir.x * hit.timeOfImpact;
-    point.y = origin.y + dir.y * hit.timeOfImpact;
-    point.z = origin.z + dir.z * hit.timeOfImpact;
-    copyVec(record.normal, hit.normal);
-  }
+  if (!hit) return;
+  const { origin, dir, point } = record;
+  point.x = origin.x + dir.x * hit.timeOfImpact;
+  point.y = origin.y + dir.y * hit.timeOfImpact;
+  point.z = origin.z + dir.z * hit.timeOfImpact;
+  copyVec(record.normal, hit.normal);
   const groundNormal = state.groundNormal;
-  if (hit) {
-    groundNormal.x = hit.normal.x;
-    groundNormal.y = hit.normal.y;
-    groundNormal.z = hit.normal.z;
-  } else {
-    groundNormal.x = 0;
-    groundNormal.y = 1;
-    groundNormal.z = 0;
-  }
+  groundNormal.x = hit.normal.x;
+  groundNormal.y = hit.normal.y;
+  groundNormal.z = hit.normal.z;
   const groundDot = _groundDot
     .set(groundNormal.x, groundNormal.y, groundNormal.z)
     .dot(LEVEL_GROUND_NORMAL);
-  state.groundIsWalkable = !hit || groundDot > c.internal.maxWalkableAngleCos;
+  state.groundIsWalkable = groundDot > c.internal.maxWalkableAngleCos;
 };
 
 /** Casts the floor ray straight down from the body's center and updates the ground normal and
@@ -152,6 +146,10 @@ export type FloorUserData = {
   /** A moving platform (the toolkit's `createMovingPlatform`): the character rides it, and the body
    * keeps the platform's motion next to the flag (`Platform.ts`). */
   isMovingPlatform?: boolean;
+  /** A trampoline: a jump off it is `jumpMultiplier` times as fast (> 1 jumps higher; the largest of
+   * the floors under the character counts). Landing on it without jumping bounces by its
+   * collider's restitution alone. */
+  jumpMultiplier?: number;
 };
 
 /** The user data of `body` (a floor body: under the floor sensor or touching it), or undefined
@@ -169,6 +167,7 @@ const onFloorTouchStart = (
 ) => {
   const { state, config, internal } = c;
   internal.touchingGroundColliders.push(otherColliderId);
+  internal.touchingGroundJumpMultipliers.push(userData?.jumpMultiplier ?? 1);
   state.isGrounded = true;
 
   // In PHYSICS_ONLY mode physics alone moves the body: no tumble or landing of the controller's
@@ -206,7 +205,10 @@ const onFloorTouchEnd = (
 ) => {
   const { state, internal } = c;
   const index = internal.touchingGroundColliders.indexOf(otherColliderId);
-  if (index !== -1) internal.touchingGroundColliders.splice(index, 1);
+  if (index !== -1) {
+    internal.touchingGroundColliders.splice(index, 1);
+    internal.touchingGroundJumpMultipliers.splice(index, 1);
+  }
   if (internal.touchingGroundColliders.length === 0) state.isGrounded = false;
   internal.lastIsGroundedState = state.isGrounded;
   if (userData?.isStairs) state.isOnStairs = false;

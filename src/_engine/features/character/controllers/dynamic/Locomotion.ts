@@ -25,6 +25,9 @@ const MOVE_EPSILON_SQ = 1e-6;
 const YAW_EPSILON = 1e-4;
 /** How much faster (m/s) than its own top speed a sliding character must go to be in `SLIDE`. */
 const SLIDE_STATE_SPEED_MARGIN = 0.1;
+/** A move direction's (unit) part against the ground normal's horizontal part past which it has
+ * an uphill part. */
+const UPHILL_EPSILON = 1e-3;
 
 const _yawQuat = new THREE.Quaternion();
 const _moveVel = new THREE.Vector3();
@@ -186,6 +189,25 @@ const applyMove = (
   vels[2] = vel.z;
 };
 
+/** `isMovingTowardsImpossibleSlope`: grounded on ground too steep to walk, with a move along the
+ * unit (`dirX`, `dirZ`) that has an uphill part (`isMoving` false: no move). */
+const updateImpossibleSlope = (
+  c: DynamicCharacterContext,
+  isMoving: boolean,
+  dirX: number,
+  dirZ: number
+) => {
+  const { state } = c;
+  // The ground normal leans downhill: a move against its horizontal part goes uphill
+  const n = state.groundNormal;
+  state.isMovingTowardsImpossibleSlope =
+    isMoving &&
+    state.isGrounded &&
+    !isRisingInJump(c) &&
+    !state.groundIsWalkable &&
+    dirX * n.x + dirZ * n.z < -UPHILL_EPSILON;
+};
+
 /** The move: the intent's world move plus its forward move along the (new) facing, up to length 1
  * (`hasMoveInput`). Without one, too steep ground still slides the character down. */
 export const moveFromIntent = (
@@ -201,7 +223,14 @@ export const moveFromIntent = (
   const moveZ = worldMoveZ - moveForward * Math.sin(state.charRotation);
   const moveLength = Math.hypot(moveX, moveZ);
   state.hasMoveInput = moveLength * moveLength > MOVE_EPSILON_SQ;
-  if (isControlled && state.hasMoveInput && !state.isTumbling) {
+  const isMoving = isControlled && state.hasMoveInput && !state.isTumbling;
+  updateImpossibleSlope(
+    c,
+    isMoving,
+    isMoving ? moveX / moveLength : 0,
+    isMoving ? moveZ / moveLength : 0
+  );
+  if (isMoving) {
     applyMove(c, moveX / moveLength, moveZ / moveLength, Math.min(1, moveLength), dt);
   } else if (
     isControlled &&

@@ -60,12 +60,14 @@ export type DynamicCharacterState = {
   isTumbling: boolean;
   /** Turning upright again after tumbling (for `gettingUpDuration`). */
   isGettingUp: boolean;
-  /** Whether the ground under the character is no steeper than `maxWalkableAngle`. */
+  /** Whether the ground under the character is no steeper than `maxWalkableAngle` (kept from the
+   * last ground the floor ray hit while it misses). A jump needs it, or stairs. */
   groundIsWalkable: boolean;
-  /** Reserved, never set yet. */
+  /** Grounded on ground too steep to walk, with a move that has an uphill part (which the move
+   * drops). */
   isMovingTowardsImpossibleSlope: boolean;
   /** Normal of the ground under the character, from the floor ray (in WORKER_THREAD mode a step
-   * or more late). */
+   * or more late; kept from the last ground it hit while it misses). */
   groundNormal: { x: number; y: number; z: number };
 };
 
@@ -120,7 +122,9 @@ export type DynamicCharacterConfig = {
   minSlidingVelocity: number;
   /** Upward velocity (m/s) added to grounded moves (eg. 0.15 climbs steeper slopes). */
   moveYOffset: number;
-  /** Upward jump impulse. */
+  /** Upward jump impulse: the jump sets the vertical speed to it over the body's mass (times the
+   * floor's `jumpMultiplier`, plus a moving platform's vertical speed), so a jump never grows with
+   * the speed the body already has. */
   jumpAmount: number;
   /** Minimum time between jumps (ms). */
   jumpCooldown: number;
@@ -148,9 +152,10 @@ export type DynamicCharacterConfig = {
   /** Speed (m/s) away from a wall added to a move the wall slide redirects (one into the wall):
    * it breaks the contact, whose friction would otherwise hold the character up against it. */
   wallMicroPush: number;
-  /** A wall cast hit is a wall to slide along only when its normal's |y| is at most this: the
-   * default 0.7 takes surfaces steeper than about 46°; flatter ones (floors, ceilings, slopes) are
-   * left to the floor sensor and the ground normal. */
+  /** A wall cast hit is a wall to slide along only when its normal's |y| is at most this, or at
+   * most cos(`maxWalkableAngle`) (a slope too steep to walk is always a wall): with the defaults
+   * (0.7 and 45°), surfaces steeper than 45°; flatter ones (floors, ceilings, slopes) are left to
+   * the floor sensor and the ground normal. */
   wallNormalMaxY: number;
   /** How far (m) the wall cast looks. The cast is a vertical cylinder as wide as the wall sensor,
    * covering the active capsule from 0.25 m above its bottom (a lower edge is a step or a ledge,
@@ -189,6 +194,9 @@ export type DynamicCharacterInternal = {
   touchingWallColliders: number[];
   /** Ids of the colliders the floor sensor touches. */
   touchingGroundColliders: number[];
+  /** The `jumpMultiplier` of each collider in `touchingGroundColliders` (1 without one), in the
+   * same order. */
+  touchingGroundJumpMultipliers: number[];
   /** The angular damping restored when tumbling ends (the body's default, 0). */
   charAngDamping: number;
   /** The step getting up started in (-1 while not getting up). */
@@ -299,6 +307,7 @@ const DEFAULT_INTERNAL: Readonly<DynamicCharacterInternal> = {
   maxWalkableAngleCos: 0,
   touchingWallColliders: [],
   touchingGroundColliders: [],
+  touchingGroundJumpMultipliers: [],
   charAngDamping: 0,
   isGettingUpStartStep: -1,
   lastAppliedPlatformVelocity: { x: 0, y: 0, z: 0 },
@@ -367,6 +376,7 @@ export const createDynamicCharacterData = (
     ...i,
     touchingWallColliders: [...i.touchingWallColliders],
     touchingGroundColliders: [...i.touchingGroundColliders],
+    touchingGroundJumpMultipliers: [...i.touchingGroundJumpMultipliers],
     lastAppliedPlatformVelocity: { ...i.lastAppliedPlatformVelocity },
     currentPlatformVelocity: { ...i.currentPlatformVelocity },
   };
@@ -402,6 +412,9 @@ export type DynamicCharacterContext = {
   body: RigidBodyAPI;
   /** Its id (-1 until it exists): the sensors tell their own collider from the other by it. */
   bodyId: number;
+  /** Its mass with the standing collider (read once it exists; 1 until then): the jump's speed is
+   * `jumpAmount` over it. */
+  mass: number;
   /** The standing collider (`MAIN`, enabled at creation). */
   mainCollider: ColliderAPI;
   /** The crouching collider (`CROUCH`, disabled at creation). */

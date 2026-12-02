@@ -92,7 +92,7 @@ export const CHARACTER_GIZMOS: {
     label: 'Wall cast',
     title:
       'The last wall cast (its cylinder and sweep): solid on a hit, dashed on a miss, gone 300 ms after it. ' +
-      'Hit normal: green used as a wall, red rejected (|y| > wallNormalMaxY)',
+      'Hit normal: green used as a wall, red rejected (|y| over wallNormalMaxY and cos(maxWalkableAngle))',
     isLate: true,
   },
   {
@@ -204,7 +204,7 @@ type GizmoState = Partial<
   >
 >;
 /** The configuration keys the gizmos read */
-type GizmoConfig = Partial<Pick<DynamicCharacterConfig, 'wallNormalMaxY'>>;
+type GizmoConfig = Partial<Pick<DynamicCharacterConfig, 'wallNormalMaxY' | 'maxWalkableAngle'>>;
 const NO_DATA: Readonly<Record<string, unknown>> = Object.freeze({});
 
 /** The controller's state (empty without a controller). */
@@ -601,7 +601,7 @@ const GIZMO_IMPLS: Partial<Record<CharacterGizmoId, GizmoImpl>> = {
       // The cast that hit, and the one that missed
       { capacity: WALL_CAST_SEGMENTS, color: GIZMO_COLORS.wallCast },
       { capacity: WALL_CAST_SEGMENTS, color: GIZMO_COLORS.wallCast, dashed: true },
-      // The hit normal: used as a wall, or rejected as too steep (wallNormalMaxY)
+      // The hit normal: used as a wall, or rejected as too flat (wallNormalMaxY, and walkable)
       { capacity: ARROW_SEGMENTS, color: GIZMO_COLORS.walkable },
       { capacity: ARROW_SEGMENTS, color: GIZMO_COLORS.steep },
     ],
@@ -616,8 +616,16 @@ const GIZMO_IMPLS: Partial<Record<CharacterGizmoId, GizmoImpl>> = {
           getPhysicsState().timestepRatio *
           1000 <=
           WALL_CAST_HOLD_MS;
-      const maxY = getGizmoConfig(frame.character).wallNormalMaxY;
-      const isRejected = typeof maxY === 'number' && Math.abs(cast?.normal.y ?? 0) > maxY;
+      // As the controller's wall rule: a slope too steep to walk is always a wall
+      const { wallNormalMaxY, maxWalkableAngle } = getGizmoConfig(frame.character);
+      const maxY =
+        typeof wallNormalMaxY === 'number'
+          ? Math.max(
+              wallNormalMaxY,
+              typeof maxWalkableAngle === 'number' ? Math.cos(maxWalkableAngle) : 0
+            )
+          : undefined;
+      const isRejected = maxY !== undefined && Math.abs(cast?.normal.y ?? 0) > maxY;
       for (let i = 0; i < 4; i++) {
         const w = lines[i].beginWrite();
         if (isShown) {

@@ -1,4 +1,4 @@
-Status: in progress | Phases 0-2 implemented
+Status: in progress | Phases 0-3 implemented
 Category: Characters, Physics
 Blocks: p421_kinematic-character-controller.md (soft: the shared movement config, D3)
 Related: `src/_engine/features/character/CLAUDE.md` (the dynamic controller's modules, the tick's order, step time, the checks), p421_kinematic-character-controller.md (takes D3's keys and D10's crouch shape), p428_character-determinism-in-worker-targets.md (characters stay deterministic on `MAIN_THREAD` only), p422_animation-state-graph-and-ik.md (a skinned mesh's crouch follows D10's pose), p990_follow-ups-from-done-plans.md (its `isMovingTowardsImpossibleSlope` item moved here: D6)
@@ -102,7 +102,7 @@ A new app scene, `src/app/scenes/characterCourse/` (its scene JSON, `characterCo
 | `jumpOver`       | a 0.8 m box in the path                                                 |
 | `steepSlopes`    | a 50° and a 60° ramp (`maxWalkableAngle` is 45°)                        |
 | `boxStack`       | dynamic boxes to jump on repeatedly                                     |
-| `trampoline`     | a fixed pad with `userData: { jumpMultiplier: 2 }` (D7)                 |
+| `trampoline`     | a fixed pad with `userData: { jumpMultiplier: 1.41 }` (D7)              |
 | `coyoteGap`      | a ledge and a gap a late jump only clears with grace time (D8)          |
 | `airGap`         | a gap to steer across in the air (D4)                                   |
 | `crouchTunnel`   | a 1.4 m ceiling over a 6 m tunnel (D10)                                 |
@@ -397,15 +397,70 @@ As built, a section at a time (each reviewed by hand in the course):
   `6417a73b` (probe `a9cc29cc`), the gym path `cf3a4dd6` (probe `81b331da`: the characters push the
   props differently), `topDownTestScene` path `9c4d47e7` and probe `170fa4c7` unchanged.
 
-### Phase 3: Slopes and the jump cap (D6, D7)
+### Phase 3: Slopes and the jump cap (D6, D7) — done
 
 **Review:** in the gym's `characterSlideAngles` and `topDownTestScene`'s hills: hold uphill and jump
 repeatedly on the slopes steeper than 45°: no climbing; the character slides down; the gentle ones
 still walk and jump. In the state window, `isMovingTowardsImpossibleSlope` turns on while pushing
 uphill on a steep one. At the course's `boxStack` (or `topDownTestScene`'s boxes): jump ten times
 in a row on a box: each jump the same height. At `trampoline`: a jump from it goes about twice as
-high (`jumpMultiplier: 2`). On a moving platform (the gym's elevator): a jump still carries the
+high (`jumpMultiplier: 1.41`). On a moving platform (the gym's elevator): a jump still carries the
 platform's speed.
+
+As built, a section at a time:
+
+1. D6, slopes. A floor ray miss keeps the last ground's normal and walkability (`applyFloorHit`);
+   no jump unless `groundIsWalkable` or `isOnStairs` (`tryJump`); a wall cast hit is a wall up to
+   `max(wallNormalMaxY, cos(maxWalkableAngle))` of `|normal.y|` (`applyWallHit`, and the gizmos'
+   green / red normal and the hint by the same rule); `isMovingTowardsImpossibleSlope` is written
+   by the move (`updateImpossibleSlope`, `Locomotion.ts`: grounded, not rising in a jump, on
+   unwalkable ground, the move's direction against the ground normal's horizontal part). Engine
+   alone, no path moved in the course, the gym or `topDownTestScene` (traced from step 1): since
+   Phase 2 `Steep50` hops along its slope and every scripted jump fell on an airborne step, and no
+   floor ray misses in these scenes (every gap has ground within its 2.6 m). So `Steep50`'s script
+   holds the jump (pressed every 0.1 s for 6 s, as `BoxStack`): before the fix 5 of its 6 jumps
+   left the slope and took it to y 3.30 (spawn 2.40); after, none of its 5 does, it never rises
+   above its spawn and jumps only from the flat ground at the ramp's foot. Only `Steep50`'s path
+   moved. `isMovingTowardsImpossibleSlope` is on for 58 of `Steep50`'s steps, 9 of `Steep60`'s,
+   2 of `SteepSide`'s. The ray-miss rule has its own lane, `SteepEdge` (section 2, below).
+2. D7, the jump that can't grow, and trampolines. `tryJump` sets `vy = jumpAmount / mass ×
+   largest floor jumpMultiplier + internal.currentPlatformVelocity.y` with one `setLinvel` (the
+   horizontal parts from the tick's `vels`, which it updates). The mass is the context's `mass`,
+   read once at creation after `attachBody`: `massSync()` on MAIN_THREAD (no await there, so no
+   step runs before the controller is set), `await mass()` on the worker, whose proxy throws on
+   `massSync`. `FloorUserData.jumpMultiplier`; `internal.touchingGroundJumpMultipliers` is pushed
+   and spliced with `touchingGroundColliders` (the push before the tumble's return). The
+   multiplier is the take-off speed's, as D7 says: the course's pad (2) reaches 5.14 m over its
+   spawn against 1.28 (4×) and lands hard enough to tumble, so after the hand test the pad has
+   1.41 (about √2, twice as high): 2.55 m over its spawn, no tumble. Its airtime (1.45 s) is
+   longer than its script's 1.2 s, so every other press falls in the air: 3 of its 6 jumps go. New lane `SteepEdge` (last, x 150): a 50° ramp
+   floating with its low end 2 m up, the character spawned just above it pushing uphill with the
+   jump held (0.1 s for 3 s): it slides back off the low edge, where the floor sensor still
+   touches the ramp while the ray, past the edge, misses the ground. With HEAD's miss (flat,
+   walkable) it jumps there three times, up to y 4.34 (spawn 3.80); with D6's, never, only from
+   the ground (tops 1.25 under the ramp, 2.07). Adding the lane widened the ground and added a
+   body: the other lanes moved ≤ 0.04 m against section 1's traces, `Steep60` 1.90 m (its jumps
+   into the slope amplify anything). Section 2 against section 1 with the lane:
+   - `BoxStack`: apexes 3.03 to 3.13 every jump (before: 2.08 to 3.22 as the boxes rebounded).
+   - `Trampoline`: as above.
+   - `Steep50`, `Steep60`: their jumps from the foot while sliding (vy −0.14 to −0.82 before the
+     take-off) now reach full height, so their paths part from the second jump (gaps 1.60, 1.45).
+   - `CrouchCorner`, `LowLedge`, `PlatformEdge`, `StairSide`, `SteepSide`, `ThinLedge`, the gym's
+     `testDummyChar`, `arrowKeysChar` and `topDownChar`: ≤ 0.01 m, from the
+     jump set from a vy of about 0 instead of added to it.
+   - Unchanged: `AirGap`, `CoyoteGap`, `CrouchTunnel`, `JumpOver`, `JumpOverLate`, `SteepEdge`,
+     the players, `topDownTestScene`'s `topDownPlayer`.
+   - The pad's 2 → 1.41 moved `CrouchCorner` 0.01 m from step 247, 40 m away: the same coupling
+     across lanes as the added lane's (the physics engine's results for bodies that never meet
+     depend on the others a little).
+3. The phase's checks. `yarn verify:scenes --only thirdPersonGymScene,topDownTestScene,characterCourse`
+   against Phase 2's baselines: every `mainThread` / `debugger` path hash failed as expected (the
+   gym's three characters, every course lane, `SteepEdge` new; `topDownTestScene` passed), the
+   other configurations passed, and the gym's `debugger` shot `drawer.deviceCapabilitiesControls`
+   differed by 0.11 % (the Device capabilities tab, nothing of this phase's). Recorded with
+   `--update`. `yarn verify:baselines`: the `DynamicCharacter` chunk 7.5 → 7.7 kB gzip, recorded
+   (`bundle.json`); API and docs unchanged, no debug code. The perf audit of the step path: no
+   allocation and nothing worth changing.
 
 ### Phase 4: The shared config, grace time, air control and the turn default (D3, D4, D8, D9)
 

@@ -129,7 +129,7 @@ const CONFIG_KEY_HINTS: Record<string, ConfigKeyHint> = {
     max: 90,
     unit: '°',
     deg: true,
-    note: 'Steepest walkable slope (stored in radians, edited in degrees).',
+    note: 'Steepest walkable slope (stored in radians, edited in degrees): no jump from steeper ground, which is also a wall to the wall cast.',
   },
   minSlidingVelocity: {
     step: 0.1,
@@ -142,7 +142,11 @@ const CONFIG_KEY_HINTS: Record<string, ConfigKeyHint> = {
     unit: 'm/s',
     note: 'Upward velocity added to grounded moves (eg. 0.15 climbs steeper slopes).',
   },
-  jumpAmount: { step: 0.1, min: 0, note: 'Upward jump impulse.' },
+  jumpAmount: {
+    step: 0.1,
+    min: 0,
+    note: "Jump impulse: the take-off speed is it over the body mass, times a trampoline floor's jumpMultiplier.",
+  },
   jumpCooldown: { step: 10, min: 0, unit: 'ms', note: 'Minimum time between jumps.' },
   inTheAirDiminisher: {
     step: 0.05,
@@ -189,7 +193,7 @@ const CONFIG_KEY_HINTS: Record<string, ConfigKeyHint> = {
     step: 0.05,
     min: 0,
     max: 1,
-    note: `A wall cast hit is a wall only when its normal's |y| is at most this (0.7: steeper than about 46°); flatter ones are floors, ceilings or slopes.\n${NEXT_WALL_CAST}`,
+    note: `A wall cast hit is a wall only when its normal's |y| is at most this (0.7: steeper than about 46°) or cos(maxWalkableAngle) (a slope too steep to walk is always a wall); flatter ones are floors, ceilings or slopes.\n${NEXT_WALL_CAST}`,
   },
   wallCastDistance: {
     step: 0.05,

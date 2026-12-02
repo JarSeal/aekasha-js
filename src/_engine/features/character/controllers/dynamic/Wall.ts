@@ -40,12 +40,13 @@ const applyWallHit = (c: DynamicCharacterContext, hit: ShapeCastHitAPI | null, s
     copyVec(record.normal, hit.normal1);
   }
   // The cast starts a step clearance above the capsule's bottom: a hit at its bottom edge is a
-  // ledge to step or land on
+  // ledge to step or land on. A slope too steep to walk is a wall whatever `wallNormalMaxY` is.
   const probes = record.isCrouching ? c.dims.crouching : c.dims.standing;
   const castBottomY = record.origin.y - probes.wallCastHalfHeight;
+  const wallMaxY = Math.max(c.config.wallNormalMaxY, c.internal.maxWalkableAngleCos);
   if (
     !hit ||
-    Math.abs(hit.normal1.y) > c.config.wallNormalMaxY ||
+    Math.abs(hit.normal1.y) > wallMaxY ||
     hit.witness1.y < castBottomY + LEDGE_EDGE_TOLERANCE
   ) {
     wallHit.isValid = false;
