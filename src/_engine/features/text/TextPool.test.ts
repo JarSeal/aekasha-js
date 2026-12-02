@@ -37,7 +37,7 @@ import type { FeatureContext } from '../../kernel/init/Features';
 import { createRootScene, getRootScene } from '../../kernel/scene/Scene';
 import type { SceneHooks } from '../../kernel/scene/SceneHooks';
 import type { CMPHandle } from '../../ui/core/CMPTypes';
-import type { FontData } from './Fonts';
+import { setDynamicFontHandle, type FontData } from './Fonts';
 import { getTextEffectLayout } from './TextEffectLayout';
 import { installTexts } from './TextInstall';
 import { createTextPool, type TextPool } from './TextPool';
@@ -361,6 +361,46 @@ describe('screen text pools', () => {
     expect(pool.liveCount).toBe(0);
     stepAt(2.1);
     expect([rowOf(pool, 0)[15], rowOf(pool, 1)[15]]).toEqual([0, 0]);
+  });
+
+  // p395 Phase 3
+  test('a slot holds its spawn’s runtime glyphs until its next spawn, its clearing, a new batch or the dispose', () => {
+    // `x`, the last glyph, is a runtime glyph of a dynamic font
+    const dyn = { ...createFont('dyn'), staticGlyphCount: CHARS.length - 1 };
+    const x = CHARS.length - 1;
+    const users = new Map<number, number>();
+    setDynamicFontHandle(dyn, {
+      getPages: () => null,
+      requestGlyph: () => false,
+      useGlyphs: (glyphs, count, delta) => {
+        for (let i = 0; i < count; i++) users.set(glyphs[i], (users.get(glyphs[i]) ?? 0) + delta);
+      },
+      dispose: () => {},
+    });
+    m.fonts.set('dyn', dyn);
+    const pool = createTextPool({ font: 'dyn', capacity: 1, lifetime: 10_000 });
+    const at = { x: 0, y: 0, z: 0 };
+    pool.spawn({ text: 'xAx', position: at });
+    stepAt(1);
+    expect(users.get(x)).toBe(2);
+    // The slot's next spawn
+    pool.spawn({ text: 'A', position: at });
+    stepAt(1.1);
+    expect(users.get(x)).toBe(0);
+    pool.spawn({ text: 'x', position: at });
+    stepAt(1.2);
+    pool.clear();
+    stepAt(1.3);
+    expect(users.get(x)).toBe(0);
+    pool.spawn({ text: 'x', position: at });
+    stepAt(1.4);
+    // A new batch: the old one's given back, the live spawn written (and held) again
+    pool.setEffect('glow', { radius: 0.05 });
+    stepAt(1.5);
+    expect(users.get(x)).toBe(1);
+    pool.dispose();
+    expect(users.get(x)).toBe(0);
+    expect([...users.keys()]).toEqual([x]);
   });
 
   test('dispose and the scene exit: the batch freed, later spawns refused; a persistent one kept', () => {

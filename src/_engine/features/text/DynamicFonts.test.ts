@@ -8,8 +8,10 @@ import type { GlyphTileOptions, GlyphTiles } from './GlyphTileFormat';
 // GPU and the renderer stood in for: a glyph asked once, a request a frame's layouts, one in
 // flight; the tiles added by `landDynamicGlyphs` under a cap of tiles a call, after the kerning
 // file; the pages made by the first call; what never comes (not in the subset, no room, a subset
-// that didn't load) answered false and warned; the dispose with the atlas. Fresh modules per
-// test: the dynamic fonts are module-wide.
+// that didn't load) answered false and warned; the dispose with the atlas. Phase 3: full pages
+// evict the longest idle glyphs (none in use, none a landing has just added), a tile of its height
+// class first, else a whole shelf; what didn't fit is asked again once a glyph is idle. Fresh
+// modules per test: the dynamic fonts are module-wide.
 
 const fns = vi.hoisted(() => ({
   lerror: vi.fn(),
@@ -338,6 +340,103 @@ describe('what never comes', () => {
     expect(handle.requestGlyph(0x400)).toBe(false);
     await settle();
     expect(fns.requests).toHaveLength(1);
+  });
+});
+
+// p395 Phase 3
+describe('eviction', () => {
+  /** A one-page font filled with 36 tiles of 300 px (0x400 to 0x423; 0x424 to 0x427 didn't
+   * fit), and a way to count glyphs as used (or not) by code point */
+  const createFullFont = async () => {
+    const env = await createFont({ maxPages: 1 });
+    for (let i = 0; i < 40; i++) env.handle.requestGlyph(0x400 + i);
+    await settle();
+    fns.requests[0].resolve(tilesOf(fns.requests[0].codePoints, 300));
+    await settle();
+    env.landDynamicGlyphs(64);
+    const use = (codePoints: number[], delta: 1 | -1 = 1) =>
+      env.handle.useGlyphs(
+        Int32Array.from(codePoints, (codePoint) => env.font.glyphIndices.get(codePoint)!),
+        codePoints.length,
+        delta
+      );
+    const range = (from: number, to: number) =>
+      Array.from({ length: to - from + 1 }, (_, i) => from + i);
+    return { ...env, use, range };
+  };
+
+  /** Answers the next request with tiles of `size` px */
+  const answer = async (size: number) => {
+    await settle();
+    const request = fns.requests[fns.requests.length - 1];
+    request.resolve(tilesOf(request.codePoints, size));
+    await settle();
+  };
+
+  it('evicts the longest idle glyph of the tile’s class: its entry gone, its index reused, asked again', async () => {
+    const { font, handle, landDynamicGlyphs, use } = await createFullFont();
+    expect(font.glyphCount).toBe(3 + 36);
+    use([0x400]);
+    // The landing's glyphs are idle from the next one; nothing is before it
+    expect(handle.requestGlyph(0x424)).toBe(false);
+    landDynamicGlyphs(64);
+    expect(handle.requestGlyph(0x424)).toBe(true);
+    const freed = font.glyphIndices.get(0x401)!;
+    await answer(300);
+    landDynamicGlyphs(64);
+    expect(font.glyphIndices.has(0x400)).toBe(true);
+    expect(font.glyphIndices.has(0x401)).toBe(false);
+    expect(font.glyphIndices.get(0x424)).toBe(freed);
+    expect(font.glyphCount).toBe(3 + 36);
+    expect(fns.gpu.created).toEqual([1]);
+    // Asked again: a request of its own
+    expect(handle.requestGlyph(0x401)).toBe(true);
+    await settle();
+    expect(fns.requests[fns.requests.length - 1].codePoints).toEqual([0x401]);
+  });
+
+  it('nothing idle: false, warned once; asked again once a glyph is idle', async () => {
+    const { handle, landDynamicGlyphs, use, range } = await createFullFont();
+    use(range(0x400, 0x423));
+    landDynamicGlyphs(64);
+    expect(handle.requestGlyph(0x424)).toBe(false);
+    expect(fns.lwarn).toHaveBeenCalledTimes(1);
+    expect(fns.lwarn.mock.calls[0][0]).toMatch(
+      /"dyn"'s dynamic pages are full \(1\) of glyphs in use: "Ф" \(U\+0424\)/
+    );
+    use([0x405], -1);
+    expect(handle.requestGlyph(0x424)).toBe(true);
+  });
+
+  it('never evicts a glyph the same landing added', async () => {
+    const { font, handle, landDynamicGlyphs } = await createFont({ maxPages: 1 });
+    for (let i = 0; i < 36; i++) handle.requestGlyph(0x400 + i);
+    await answer(300);
+    handle.requestGlyph(0x500);
+    await answer(300);
+    // Both batches in one landing: the second finds the page full of the first's
+    landDynamicGlyphs(1000);
+    expect(font.glyphCount).toBe(3 + 36);
+    expect(font.glyphIndices.has(0x500)).toBe(false);
+  });
+
+  it('a tile of another class empties a shelf whose glyphs are all idle', async () => {
+    const { font, handle, landDynamicGlyphs, use, range } = await createFullFont();
+    // The first shelf (0x400 to 0x405) has a glyph in use: the second goes
+    use([0x400]);
+    landDynamicGlyphs(64);
+    // 200 px: the 208 class, which has no shelf and no room for one
+    handle.requestGlyph(0x500);
+    await answer(200);
+    landDynamicGlyphs(64);
+    expect(font.glyphIndices.has(0x500)).toBe(true);
+    expect(range(0x406, 0x40b).some((codePoint) => font.glyphIndices.has(codePoint))).toBe(false);
+    expect(
+      [...range(0x400, 0x405), ...range(0x40c, 0x423)].every((c) => font.glyphIndices.has(c))
+    ).toBe(true);
+    // The second shelf's row: page 0, below the 64 px atlas and the first 304 px shelf
+    const glyph = font.glyphIndices.get(0x500)!;
+    expect(font.atlasRects[glyph * 4 + 1]).toBeCloseTo((64 + 304) / 2048, 6);
   });
 });
 

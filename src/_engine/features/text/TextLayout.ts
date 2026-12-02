@@ -132,6 +132,8 @@ export class TextLayoutBuffer {
 
   /** The decoded code points (tab as a space; controls and CR dropped). */
   codePoints: Uint32Array;
+  /** How many code points were decoded (`codePoints` and `glyphs`' used length). */
+  codePointCount = 0;
   /** Each code point's glyph index (-1 for a line feed). */
   glyphs: Int32Array;
   /** Each line's first code point. */
@@ -419,6 +421,7 @@ const layoutDecoded = (
   const { size, letterSpacing, lineHeight } = params;
   // A negative or NaN width wraps nothing; 0 puts each word's glyphs on lines of their own
   const maxWidth = params.maxWidth / size >= 0 ? params.maxWidth / size : Infinity;
+  out.codePointCount = count;
   const lineCount = breakLines(font, out, count, maxWidth, letterSpacing);
 
   let boxWidth = 0;

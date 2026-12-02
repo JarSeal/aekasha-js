@@ -29,6 +29,7 @@ import { getHUDRootCMP, hasHudRoot } from '../../ui/core/HUD';
 import { getMotionFactor } from '../../ui/core/Motion';
 import { lerror, lwarn } from '../../utils/Logger';
 import { landDynamicGlyphs, type FontData } from './Fonts';
+import { releaseGlyphHold } from './GlyphHolds';
 import { getTextCellKey, TEXT_DYNAMIC_CELL, TextBatch, type TextBatchSlot } from './TextBatch';
 import { TextBatchTable } from './TextBatchTable';
 import { packTextEffects } from './TextEffectLayout';
@@ -327,6 +328,8 @@ const updateQueuedText = (text: TextObject) => {
   if (text.isDisposed) {
     if (slot) releaseSlot(slot);
     text.batchSlot = null;
+    releaseGlyphHold(text.glyphHold);
+    text.glyphHold = null;
     return;
   }
   let flags = text.dirtyFlags;

@@ -46,6 +46,12 @@ type Shelf = {
 };
 
 /**
+ * A shelf as the packer's caller sees it: its rows and how many tiles it holds.
+ * @internal
+ */
+export type GlyphShelfInfo = { readonly height: number; readonly tiles: number };
+
+/**
  * The packer's options: the pages' side, how many there may be, the shelves' height step, the
  * space around each tile (its right and bottom: a bilinear tap never reads a neighbour), and the
  * static atlas's corner of page 0 (none: page 0 is free).
@@ -153,9 +159,13 @@ export const createGlyphShelfPacker = (opts: GlyphShelfPackerOptions) => {
     return best;
   };
 
+  /** The shelves' height class a tile goes in */
+  const getHeightClass = (tileHeight: number) =>
+    Math.ceil((tileHeight + padding) / heightStep) * heightStep;
+
   const place = (tileWidth: number, tileHeight: number): GlyphPlace | null => {
     const width = tileWidth + padding;
-    const height = Math.ceil((tileHeight + padding) / heightStep) * heightStep;
+    const height = getHeightClass(tileHeight);
     if (width > pageSize || height > pageSize) return null;
     let shelf = shelves.find((s) => s.classHeight === height && s.x + width <= s.right) ?? null;
     if (!shelf) {
@@ -206,6 +216,11 @@ export const createGlyphShelfPacker = (opts: GlyphShelfPackerOptions) => {
   return {
     place,
     free,
+    getHeightClass,
+    /** The shelf a placed tile is on (the same object for every tile on it); undefined for a
+     * place that isn't a shelf's */
+    getShelf: (at: GlyphPlace): GlyphShelfInfo | undefined =>
+      shelvesAt.get(shelfKey(at.page, at.y)),
     /** How many pages hold a shelf (the array texture's layers needed) */
     get pageCount() {
       return pageCount;

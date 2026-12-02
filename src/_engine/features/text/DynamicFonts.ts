@@ -3,12 +3,18 @@ import { toAppUrl } from '../../kernel/assets/AssetUrl';
 import { getRenderer } from '../../kernel/render/Renderer';
 import { lerror, lwarn } from '../../utils/Logger';
 import { generateGlyphTilesAsync } from './DynamicGlyphTiles';
-import { addFontGlyphs, setFontKerningClasses, type FontKerningClassMaps } from './FontGrowth';
+import {
+  addFontGlyphs,
+  removeFontGlyph,
+  setFontKerningClasses,
+  type FontKerningClassMaps,
+} from './FontGrowth';
 import { FONT_KERNING_FORMAT, type FontKerningFile } from './FontLayoutFormat';
 import { setDynamicFontHandle, setDynamicGlyphLander, type FontData } from './Fonts';
 import type { SceneFontDef } from './FontSchema';
 import { createGlyphPageGpu } from './GlyphPageGpu';
 import { createGlyphPages, type GlyphPages } from './GlyphPages';
+import type { GlyphPlace, GlyphShelfInfo } from './GlyphShelfPacker';
 import { GLYPH_TILE_STRIDE, type GlyphTiles } from './GlyphTileFormat';
 
 // A dynamic font's runtime side (p395 D2, Phase 2 step 5), a lazy chunk the font's load imports
@@ -22,7 +28,10 @@ import { GLYPH_TILE_STRIDE, type GlyphTiles } from './GlyphTileFormat';
 // from then on: no material rebuilt when the first glyph comes) and freed with its atlas. The
 // kerning file loads with the first request, and the first tiles wait for it, so a runtime glyph
 // kerns from its first frame. The worker keeps a subset it parsed (by URL) after the font goes: a
-// scene coming back reuses it.
+// scene coming back reuses it. Full pages (Phase 3, D3) make room by evicting the runtime glyphs
+// nothing draws, the longest idle first: the texts' layouts and the pools' spawns hold what they
+// draw (GlyphHolds.ts, `useGlyphs`), and a glyph is idle at 0 users. A glyph that didn't fit
+// while nothing was idle is asked for again once a glyph is.
 
 /**
  * A page's side in pixels (at least the atlas's: page 0 holds it).
@@ -67,7 +76,26 @@ type DynamicFontState = {
   isDisposed: boolean;
   /** The pages full, warned once */
   hasWarnedFull: boolean;
+  /** Each glyph's users (texts' layouts, pool slots' spawns), by glyph index */
+  users: Uint32Array;
+  /** The runtime glyphs nothing uses, the longest idle first: what makes room */
+  idle: Set<number>;
+  /** The glyphs the last landing added: idle from the next one unless a text took them (the
+   * texts that waited for them lay out after the landing) */
+  fresh: number[];
+  /** Each placed runtime glyph's tile, by glyph index */
+  tiles: Map<number, PlacedTile>;
+  /** The evicted glyphs' indices, for the next glyphs */
+  freeGlyphs: number[];
+  /** The code points that didn't fit while nothing was idle: asked again once a glyph is */
+  noRoom: Set<number>;
+  evictedCount: number;
+  /** `makeRoom` for this font's pages (one closure) */
+  makeRoom: (tileWidth: number, tileHeight: number) => boolean;
 };
+
+/** A runtime glyph's tile on the pages */
+type PlacedTile = { place: GlyphPlace; width: number; height: number };
 
 /** The live dynamic fonts, in their load order */
 const states = new Set<DynamicFontState>();
@@ -194,8 +222,57 @@ const countInked = (tiles: GlyphTiles) => {
   return inked;
 };
 
-/** Places a batch on the pages and adds it to the font; whether the font grew, or null without
- * pages yet (no renderer: the batch waits) */
+/** Evicts an idle runtime glyph: its tile freed, its entry gone from the font's map (its index
+ * for the next glyph), its code point askable again */
+const evict = (state: DynamicFontState, glyph: number) => {
+  const tile = state.tiles.get(glyph) as PlacedTile;
+  (state.pages as GlyphPages).freeTile(tile.place, tile.width);
+  state.tiles.delete(glyph);
+  state.idle.delete(glyph);
+  state.asked.delete(removeFontGlyph(state.font, glyph));
+  state.freeGlyphs.push(glyph);
+  state.evictedCount++;
+};
+
+/** Frees room for a tile on full pages: the longest idle glyph of its height class at least as
+ * wide, else the longest idle of its class (a gap that may merge with another), else every glyph
+ * of a shelf whose tiles are all idle and that's at least the class high; false when nothing is */
+const makeRoom = (state: DynamicFontState, tileWidth: number, tileHeight: number) => {
+  const pages = state.pages as GlyphPages;
+  const height = pages.getHeightClass(tileHeight);
+  let narrower = -1;
+  for (const glyph of state.idle) {
+    const tile = state.tiles.get(glyph) as PlacedTile;
+    if (pages.getHeightClass(tile.height) !== height) continue;
+    if (tile.width >= tileWidth) {
+      evict(state, glyph);
+      return true;
+    }
+    if (narrower < 0) narrower = glyph;
+  }
+  if (narrower >= 0) {
+    evict(state, narrower);
+    return true;
+  }
+  const idleOn = new Map<GlyphShelfInfo, number>();
+  for (const glyph of state.idle) {
+    const shelf = pages.getShelf((state.tiles.get(glyph) as PlacedTile).place);
+    if (!shelf || shelf.height < height) continue;
+    const count = (idleOn.get(shelf) ?? 0) + 1;
+    idleOn.set(shelf, count);
+    if (count < shelf.tiles) continue;
+    for (const other of [...state.idle]) {
+      if (pages.getShelf((state.tiles.get(other) as PlacedTile).place) === shelf) {
+        evict(state, other);
+      }
+    }
+    return true;
+  }
+  return false;
+};
+
+/** Places a batch on the pages (evicting idle glyphs when they're full) and adds it to the font;
+ * whether the font grew, or null without pages yet (no renderer: the batch waits) */
 const landBatch = (state: DynamicFontState, tiles: GlyphTiles) => {
   const { font } = state;
   for (const codePoint of tiles.missing) state.failed.add(codePoint);
@@ -208,23 +285,57 @@ const landBatch = (state: DynamicFontState, tiles: GlyphTiles) => {
     }
     return false;
   }
-  const { places, unplaced } = pages.addTiles(tiles);
+  const { places, unplaced } = pages.addTiles(tiles, state.makeRoom);
   for (const codePoint of unplaced) {
-    state.failed.add(codePoint);
+    // Asked again once a glyph is idle
+    state.asked.delete(codePoint);
+    state.noRoom.add(codePoint);
     if (!state.hasWarnedFull) {
       state.hasWarnedFull = true;
       lwarn(
-        `[Text] The font "${font.id}"'s dynamic pages are full (${state.maxPages}): ${toCharacter(codePoint)} and what comes after it draw the fallback. Raise its dynamic.maxPages, or put the characters in its atlas's charset.`
+        `[Text] The font "${font.id}"'s dynamic pages are full (${state.maxPages}) of glyphs in use: ${toCharacter(codePoint)} and what comes after it draw the fallback until a glyph is free. Raise its dynamic.maxPages, or put the characters in its atlas's charset.`
       );
     }
   }
-  return addFontGlyphs(font, tiles, places, pages.pageSize, state.classMaps).length > 0;
+  const added = addFontGlyphs(
+    font,
+    tiles,
+    places,
+    pages.pageSize,
+    state.classMaps,
+    state.freeGlyphs
+  );
+  if (state.users.length < font.codePoints.length) {
+    const users = new Uint32Array(font.codePoints.length);
+    users.set(state.users);
+    state.users = users;
+  }
+  for (let i = 0; i < places.length; i++) {
+    const place = places[i];
+    if (!place) continue;
+    const at = i * GLYPH_TILE_STRIDE;
+    const width = tiles.glyphs[at + 6];
+    const glyph = font.glyphIndices.get(tiles.glyphs[at]);
+    // Not added (the font has it already): its tile back
+    if (glyph === undefined || state.tiles.has(glyph)) {
+      pages.freeTile(place, width);
+      continue;
+    }
+    state.tiles.set(glyph, { place, width, height: tiles.glyphs[at + 7] });
+    state.fresh.push(glyph);
+  }
+  return added.length > 0;
 };
 
 /** Adds the batches that came, whole, while the frame's tiles are under `maxTiles` (the first
  * batch always); returns the fonts that grew */
 const landGlyphs = (maxTiles: number): readonly FontData[] => {
   grown.length = 0;
+  // The last landing's glyphs that no text took are idle now
+  for (const state of states) {
+    for (const glyph of state.fresh) if (!state.users[glyph]) state.idle.add(glyph);
+    state.fresh.length = 0;
+  }
   let landed = 0;
   for (const state of states) {
     // The first tiles wait for the kerning file
@@ -267,6 +378,14 @@ export const createDynamicFont = (font: FontData, def: DynamicFontDef) => {
     isBroken: false,
     isDisposed: false,
     hasWarnedFull: false,
+    users: new Uint32Array(font.codePoints.length),
+    idle: new Set(),
+    fresh: [],
+    tiles: new Map(),
+    freeGlyphs: [],
+    noRoom: new Set(),
+    evictedCount: 0,
+    makeRoom: (tileWidth, tileHeight) => makeRoom(state, tileWidth, tileHeight),
   };
   states.add(state);
   setDynamicGlyphLander(landGlyphs);
@@ -275,6 +394,10 @@ export const createDynamicFont = (font: FontData, def: DynamicFontDef) => {
     requestGlyph: (codePoint) => {
       if (state.isBroken || state.isDisposed || state.hasNoPages) return false;
       if (state.failed.has(codePoint)) return false;
+      if (state.noRoom.has(codePoint)) {
+        if (!state.idle.size) return false;
+        state.noRoom.delete(codePoint);
+      }
       if (!state.asked.has(codePoint)) {
         state.asked.add(codePoint);
         state.queue.push(codePoint);
@@ -282,11 +405,28 @@ export const createDynamicFont = (font: FontData, def: DynamicFontDef) => {
       }
       return true;
     },
+    useGlyphs: (glyphs, count, delta) => {
+      if (state.isDisposed) return;
+      const { users, idle } = state;
+      for (let i = 0; i < count; i++) {
+        const glyph = glyphs[i];
+        const before = users[glyph];
+        if (delta > 0) {
+          users[glyph] = before + 1;
+          if (!before) idle.delete(glyph);
+        } else if (before) {
+          users[glyph] = before - 1;
+          if (before === 1) idle.add(glyph);
+        }
+      }
+    },
     dispose: () => {
       state.isDisposed = true;
       states.delete(state);
       state.queue.length = 0;
       state.arrived.length = 0;
+      state.idle.clear();
+      state.tiles.clear();
       state.pages?.dispose();
       state.pages = null;
     },

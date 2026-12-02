@@ -2,10 +2,12 @@
 // handle and `createText` don't bring the layout code into an app's first download. The
 // missing-glyph warning is here too: the layout stays pure. A dynamic font (p395 D2) is asked for a
 // character it lacks instead, and the text waits for it: laid out again by the texts' system when
-// the font grows (`takeTextsWaitingFor`), the fallback drawn meanwhile.
+// the font grows (`takeTextsWaitingFor`), the fallback drawn meanwhile; the runtime glyphs a
+// layout draws are held (GlyphHolds.ts: p395 Phase 3, only an idle glyph is evicted).
 import { IS_DEBUG_ENV } from '../../kernel/config/Config';
 import { lwarn } from '../../utils/Logger';
 import { getDynamicFontHandle, type FontData } from './Fonts';
+import { holdLayoutGlyphs } from './GlyphHolds';
 import { layoutText, prependTextPlate, type TextLayoutBuffer } from './TextLayout';
 import type { TextObject } from './TextObject';
 import { TEXT_EFFECT_BITS } from './TextVariants';
@@ -76,6 +78,7 @@ export const takeTextsWaitingFor = (font: FontData) => {
  * and bounds on the handle, clearing its layout bit; a text with a plate gets its plate quad as
  * the first (not counted in the text's `glyphCount`). A character its font lacks warns once
  * per character and font in the debug env; a dynamic font is asked for it, and the text waits.
+ * The runtime glyphs it draws are held (`text.glyphHold`), what its last layout held given back.
  * @internal
  * @returns the quads written (the plate's included)
  */
@@ -84,6 +87,7 @@ export const layoutTextObject = (text: TextObject, out: TextLayoutBuffer) => {
   layingOut = text;
   layoutText(text.font, text.text, params, out, onTextMissingGlyph);
   layingOut = null;
+  text.glyphHold = holdLayoutGlyphs(text.glyphHold, text.font, out);
   text.applyLayout(out);
   if (text.effectState.bits & TEXT_EFFECT_BITS.plate) {
     prependTextPlate(out, (params.padX ?? 0) * params.size, (params.padY ?? 0) * params.size);

@@ -757,15 +757,26 @@ describe('the texts’ system', () => {
   describe("a dynamic font's glyphs", () => {
     const ZHE = 0x416;
     /** A dynamic stand-in: the code points asked for, the ones that won't come, the frames'
-     * landings; `grow` adds Ж on the next landing */
+     * landings, each glyph's users; `grow` adds Ж on the next landing */
     const createDynamic = () => {
       const font = { ...createFont('dyn'), glyphIndices: new Map(sans.glyphIndices) };
-      const state = { asked: [] as number[], failed: new Set<number>(), landings: 0, grow: false };
+      const state = {
+        asked: [] as number[],
+        failed: new Set<number>(),
+        landings: 0,
+        grow: false,
+        users: new Map<number, number>(),
+      };
       setDynamicFontHandle(font, {
         getPages: () => null,
         requestGlyph: (codePoint) => {
           state.asked.push(codePoint);
           return !state.failed.has(codePoint);
+        },
+        useGlyphs: (glyphs, count, delta) => {
+          for (let i = 0; i < count; i++) {
+            state.users.set(glyphs[i], (state.users.get(glyphs[i]) ?? 0) + delta);
+          }
         },
         dispose: () => {},
       });
@@ -851,6 +862,32 @@ describe('the texts’ system', () => {
       // Я: the warnings are once per character and font, and the test before warned Ж
       expect(requestMissingTextGlyph(sans, 0x42f)).toBe(false);
       expect(m.lwarn).toHaveBeenCalledTimes(1);
+    });
+
+    // p395 Phase 3 (last: its font change warns that sans has no Ж, once per character)
+    test('a text holds the runtime glyphs its layout draws, given back at its next layout, a font change and its disposal', () => {
+      const { font, state } = createDynamic();
+      const zhe = font.glyphCount;
+      const text = createText({ font: 'dyn', text: 'AЖЖ' });
+      const other = createText({ font: 'dyn', text: 'Ж' });
+      step();
+      state.grow = true;
+      step();
+      expect(state.users.get(zhe)).toBe(3);
+      text.setText('A');
+      step();
+      expect(state.users.get(zhe)).toBe(1);
+      text.setText('ЖA');
+      step();
+      expect(state.users.get(zhe)).toBe(2);
+      other.setFont('sans');
+      step();
+      expect(state.users.get(zhe)).toBe(1);
+      text.dispose();
+      step();
+      expect(state.users.get(zhe)).toBe(0);
+      // Atlas glyphs are never held
+      expect([...state.users.keys()]).toEqual([zhe]);
     });
   });
 });

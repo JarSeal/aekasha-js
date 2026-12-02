@@ -7,8 +7,9 @@ import { GLYPH_TILE_STRIDE, type GlyphTiles } from './GlyphTileFormat';
 // to its arrays (grown by doubling, so the arrays are replaced: the layout reads them through the
 // font each call) and its glyph index map, each glyph's tile in its page's UV with the page in
 // `u` (`encodeGlyphPageU`), and its kerning classes from the kerning file, so a pair with a
-// runtime glyph kerns (the atlas's pairs stay in the font's `kerning` map). Imports no module with
-// code but `GlyphTiles.ts`' and `FontLayoutFormat.ts`' constants.
+// runtime glyph kerns (the atlas's pairs stay in the font's `kerning` map). An evicted glyph
+// (Phase 3, `removeFontGlyph`) leaves the map, its index reused by a later glyph. Imports no
+// module with code but `GlyphTiles.ts`' and `FontLayoutFormat.ts`' constants.
 
 /**
  * A runtime glyph's atlas `u`: its `u` in its page's UV, offset by its page.
@@ -99,9 +100,11 @@ const reserveGlyphs = (font: FontData, count: number) => {
  * yet, with its place on the pages (`places`, in the batch's order: null for a glyph without ink,
  * or for an inked one that didn't fit, which isn't added and keeps drawing the fallback). Its
  * plane rect is the tile's, its atlas rect its page's UV with the page in `u`; its kerning
- * classes from `classMaps` (the kerning file's, when it has loaded).
+ * classes from `classMaps` (the kerning file's, when it has loaded). A glyph takes an evicted
+ * glyph's index from `freeGlyphs` first, else one after the others.
  * @internal
  * @param pageSize the pages' side in pixels
+ * @param freeGlyphs the evicted glyphs' indices (`removeFontGlyph`'s): taken from its end
  * @returns the code points added
  */
 export const addFontGlyphs = (
@@ -109,7 +112,8 @@ export const addFontGlyphs = (
   tiles: GlyphTiles,
   places: readonly (GlyphPlace | null)[],
   pageSize: number,
-  classMaps?: FontKerningClassMaps
+  classMaps?: FontKerningClassMaps,
+  freeGlyphs?: number[]
 ) => {
   const glyphIndices = font.glyphIndices as Map<number, number>;
   const count = tiles.glyphs.length / GLYPH_TILE_STRIDE;
@@ -124,7 +128,7 @@ export const addFontGlyphs = (
     const place = places[i];
     const isInked = width > 0 && height > 0;
     if (glyphIndices.has(codePoint) || (isInked && !place)) continue;
-    const glyph = font.glyphCount++;
+    const glyph = freeGlyphs?.length ? (freeGlyphs.pop() as number) : font.glyphCount++;
     glyphIndices.set(codePoint, glyph);
     font.codePoints[glyph] = codePoint;
     font.advances[glyph] = tiles.glyphs[at + 1];
@@ -152,4 +156,26 @@ export const addFontGlyphs = (
     added.push(codePoint);
   }
   return added;
+};
+
+/**
+ * Removes a runtime glyph from a dynamic font (evicted: no text draws it): its code point leaves
+ * the map, its entries are zeroed (its code point 0) and its index stays in `glyphCount` for the
+ * next glyph added (`addFontGlyphs`' `freeGlyphs`).
+ * @internal
+ * @returns its code point
+ */
+export const removeFontGlyph = (font: FontData, glyph: number) => {
+  const codePoint = font.codePoints[glyph];
+  (font.glyphIndices as Map<number, number>).delete(codePoint);
+  font.codePoints[glyph] = 0;
+  font.advances[glyph] = 0;
+  font.planeRects.fill(0, glyph * 4, glyph * 4 + 4);
+  font.atlasRects.fill(0, glyph * 4, glyph * 4 + 4);
+  const classes = font.kerningClasses;
+  if (classes) {
+    classes.left[glyph] = 0;
+    classes.right[glyph] = 0;
+  }
+  return codePoint;
 };

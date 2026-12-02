@@ -62,7 +62,9 @@ export type FontData = {
   /** The vertical metrics in em. */
   metrics: FontMetrics;
   /** How many glyphs the font has (with the ones without ink: space): its atlas's, then a
-   * dynamic font's glyphs made at runtime. */
+   * dynamic font's glyphs made at runtime. A dynamic font's runtime glyph that no text uses can
+   * be evicted when its pages are full: its index then stays in the count, its code point 0 and
+   * its rects zeros, until the next glyph made takes it. */
   glyphCount: number;
   /** How many of the glyphs are its atlas's: the first ones (a dynamic font's runtime glyphs
    * come after them, and draw from its pages, not `atlas`). */
@@ -130,9 +132,13 @@ export type DynamicFontHandle = {
   /** The pages, made on the first call (the font's first text table); null when they can't be
    * made (no renderer yet): the font draws its atlas alone. */
   getPages(): FontPages | null;
-  /** Asks for a code point the font lacks (once: later calls only answer); false when it will
-   * never come (its subset lacks it, its pages are full, its subset didn't load). */
+  /** Asks for a code point the font lacks (once: later calls only answer); false when it won't
+   * come (its subset lacks it, its subset didn't load, or its pages are full of glyphs in use:
+   * asked again once a glyph is idle). */
   requestGlyph(codePoint: number): boolean;
+  /** Counts a layout's runtime glyphs as used (`delta` 1) or no longer (−1): a runtime glyph
+   * nothing uses is idle, and the oldest idle ones make room on full pages. */
+  useGlyphs(glyphs: Int32Array, count: number, delta: 1 | -1): void;
   /** Frees the pages and forgets what's pending. */
   dispose(): void;
 };

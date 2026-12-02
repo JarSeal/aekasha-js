@@ -1,6 +1,11 @@
 import type * as THREE from 'three/webgpu';
 import type { GlyphPageGpu } from './GlyphPageGpu';
-import { createGlyphShelfPacker, getGlyphRuns, type GlyphPlace } from './GlyphShelfPacker';
+import {
+  createGlyphShelfPacker,
+  getGlyphRuns,
+  type GlyphPlace,
+  type GlyphShelfInfo,
+} from './GlyphShelfPacker';
 import { GLYPH_TILE_STRIDE, type GlyphTiles } from './GlyphTileFormat';
 
 // A dynamic font's pages (p395 D2, Phase 2 step 4): an array texture of `pageSize`² pages, page 0
@@ -36,13 +41,22 @@ export type GlyphPages = {
   readonly pageCount: number;
   /**
    * Places a batch's inked tiles and writes them, growing the texture first when they need a
-   * page more. Returns each glyph's place in the batch's order: null for a glyph without ink,
-   * and for one that didn't fit (`maxPages` full; listed in `unplaced` by code point).
+   * page more. A tile that doesn't fit once `maxPages` are full calls `makeRoom` (which frees
+   * tiles: true when it freed one) until it fits or `makeRoom` gives up. Returns each glyph's
+   * place in the batch's order: null for a glyph without ink, and for one that didn't fit
+   * (listed in `unplaced` by code point).
    */
-  addTiles(tiles: GlyphTiles): { places: (GlyphPlace | null)[]; unplaced: number[] };
+  addTiles(
+    tiles: GlyphTiles,
+    makeRoom?: (tileWidth: number, tileHeight: number) => boolean
+  ): { places: (GlyphPlace | null)[]; unplaced: number[] };
   /** Gives a placed tile's space back (an evicted glyph's); its pixels stay until a tile is
    * placed there. */
   freeTile(place: GlyphPlace, tileWidth: number): void;
+  /** The shelves' height class a tile of `tileHeight` goes in (pixels). */
+  getHeightClass(tileHeight: number): number;
+  /** The shelf a placed tile is on: its rows and tiles (the same object for its every tile). */
+  getShelf(place: GlyphPlace): GlyphShelfInfo | undefined;
   /** Calls `listener` with the new texture after each growth; returns its remover. */
   onTexture(listener: (texture: THREE.DataArrayTexture) => void): () => void;
   dispose(): void;
@@ -85,7 +99,7 @@ export const createGlyphPages = (opts: {
     previous.dispose();
   };
 
-  const addTiles = (tiles: GlyphTiles) => {
+  const addTiles: GlyphPages['addTiles'] = (tiles, makeRoom) => {
     const count = tiles.glyphs.length / GLYPH_TILE_STRIDE;
     const places: (GlyphPlace | null)[] = [];
     const unplaced: number[] = [];
@@ -104,7 +118,8 @@ export const createGlyphPages = (opts: {
       }
       const tileOffset = offset;
       offset += width * height * channels;
-      const place = packer.place(width, height);
+      let place = packer.place(width, height);
+      while (!place && makeRoom?.(width, height)) place = packer.place(width, height);
       places.push(place);
       if (!place) {
         unplaced.push(tiles.glyphs[at]);
@@ -149,6 +164,8 @@ export const createGlyphPages = (opts: {
     },
     addTiles,
     freeTile: (place, tileWidth) => packer.free(place, tileWidth),
+    getHeightClass: packer.getHeightClass,
+    getShelf: packer.getShelf,
     onTexture(listener) {
       listeners.add(listener);
       return () => listeners.delete(listener);

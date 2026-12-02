@@ -1,6 +1,11 @@
 import { describe, expect, test } from 'vitest';
 import * as THREE from 'three/webgpu';
-import { addFontGlyphs, encodeGlyphPageU, setFontKerningClasses } from './FontGrowth';
+import {
+  addFontGlyphs,
+  encodeGlyphPageU,
+  removeFontGlyph,
+  setFontKerningClasses,
+} from './FontGrowth';
 import {
   FONT_KERNING_FORMAT,
   FONT_LAYOUT_FORMAT,
@@ -12,7 +17,8 @@ import type { GlyphTiles } from './GlyphTileFormat';
 import { layoutText, TextLayoutBuffer, type TextLayoutParams } from './TextLayout';
 
 // p395 Phase 2 step 5: a dynamic font's map growing after the parse (FontGrowth.ts), and the
-// layout reading it: the runtime glyphs, their kerning classes, a decal's atlas glyphs only
+// layout reading it: the runtime glyphs, their kerning classes, a decal's atlas glyphs only; Phase
+// 3: an evicted glyph removed, its index reused
 
 const PAGE_SIZE = 256;
 
@@ -171,6 +177,31 @@ describe('addFontGlyphs', () => {
       expect(font.glyphIndices.get(font.codePoints[glyph])).toBe(glyph);
     }
     expect(font.atlasRects[202 * 4 + 1]).toBeCloseTo((19 * 10) / PAGE_SIZE, 5);
+  });
+});
+
+// p395 Phase 3
+describe('removeFontGlyph', () => {
+  test('removes a runtime glyph from the map, zeroes its entries, and gives its index to the next', () => {
+    const font = createFont();
+    const classMaps = setFontKerningClasses(font, KERNING);
+    const place = { page: 0, x: 64, y: 0 };
+    addFontGlyphs(font, createTiles([ZHE, YA]), [place, place], PAGE_SIZE, classMaps);
+    const zhe = glyphOf(font, 0x416);
+    expect(removeFontGlyph(font, zhe)).toBe(0x416);
+    expect(font.glyphIndices.has(0x416)).toBe(false);
+    expect(getFontGlyphIndex(font, 0x416)).toBe(font.fallbackIndex);
+    expect([font.codePoints[zhe], font.advances[zhe]]).toEqual([0, 0]);
+    expect([...rect(font.planeRects, zhe), ...rect(font.atlasRects, zhe)]).toEqual(
+      new Array(8).fill(0)
+    );
+    expect([font.kerningClasses!.left[zhe], font.kerningClasses!.right[zhe]]).toEqual([0, 0]);
+    // A's glyph comes back in its index, with its classes; the count doesn't grow
+    const freeGlyphs = [zhe];
+    addFontGlyphs(font, createTiles([ZHE]), [place], PAGE_SIZE, classMaps, freeGlyphs);
+    expect([glyphOf(font, 0x416), freeGlyphs.length, font.glyphCount]).toEqual([zhe, 0, 5]);
+    expect(font.kerningClasses!.left[zhe]).toBe(2);
+    expect(font.advances[zhe]).toBeCloseTo(0.8);
   });
 });
 

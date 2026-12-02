@@ -8,6 +8,7 @@ import { ComponentType } from '../../kernel/ecs/ECSCoreComponents';
 import { existsOrThrow } from '../../utils/Assert';
 import { lerror, lwarn } from '../../utils/Logger';
 import { getFont, type FontData } from './Fonts';
+import type { GlyphHold } from './GlyphHolds';
 import type { TextLayoutBuffer, TextLayoutParams } from './TextLayout';
 import type { TextBatchSlot } from './TextBatch';
 import { TextEffectState, type TextEffectChange } from './TextEffectState';
@@ -181,6 +182,12 @@ export class TextObject {
    * @internal
    */
   batchSlot: TextBatchSlot | null = null;
+  /**
+   * The runtime glyphs of a dynamic font its last layout drew (GlyphHolds.ts), given back at its
+   * next layout or its disposal.
+   * @internal
+   */
+  glyphHold: GlyphHold | null = null;
   /**
    * The fade's factor on the row's opacity (1 without a fade), written by the feature's system.
    * @internal

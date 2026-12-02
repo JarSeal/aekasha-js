@@ -7,6 +7,8 @@
 // opacity, the effects' values (one set for the pool, the gradient on the spawn's box) and the
 // motion's (its start, the first frame drawing it, on the effects' clock). From then on the graph
 // moves it; the CPU only hides the batch once the last spawn has ended. No allocation per frame.
+// A slot holds its spawn's runtime glyphs of a dynamic font (GlyphHolds.ts) until its next spawn,
+// its clearing or the batch's dispose (a new batch writes every live spawn again).
 import * as THREE from 'three/webgpu';
 import { getMainLoopFrame } from '../../kernel/loop/MainLoop';
 import { getRootScene } from '../../kernel/scene/Scene';
@@ -21,6 +23,7 @@ import {
   TextLayoutBuffer,
   type TextLayoutParams,
 } from './TextLayout';
+import { holdLayoutGlyphs, releaseGlyphHold, type GlyphHold } from './GlyphHolds';
 import { formatTextNumber, type TextNumberFormat } from './TextNumber';
 import { requestMissingTextGlyph } from './TextObjectLayout';
 import {
@@ -84,6 +87,8 @@ export class TextPoolDrawing {
   readonly batch: TextBatch;
   /** Each pool slot's row and glyph range. */
   readonly slots: TextBatchSlot[] = [];
+  /** Each pool slot's runtime glyphs of a dynamic font (null: none). */
+  readonly holds: (GlyphHold | null)[] = [];
   /** The latest end of a drawn spawn on the effects' clock (s): drawn while it's ahead. */
   lastEnd = -Infinity;
   /** The layout's inputs, the pool's. */
@@ -108,6 +113,7 @@ export class TextPoolDrawing {
     // A pool holds at most 4,096 spawns: its table has room
     for (let i = 0; i < pool.capacity; i++) {
       this.slots.push(this.batch.reserveSlot(pool.maxGlyphs) as TextBatchSlot);
+      this.holds.push(null);
     }
     this.params = {
       size: pool.size,
@@ -126,8 +132,11 @@ export class TextPoolDrawing {
     };
   }
 
-  /** Frees the batch, its table and material (the font's atlas is the font's). */
+  /** Frees the batch, its table and material (the font's atlas is the font's), and gives back
+   * its slots' glyphs. */
   dispose() {
+    for (let i = 0; i < this.holds.length; i++) releaseGlyphHold(this.holds[i]);
+    this.holds.fill(null);
     this.batch.dispose();
   }
 }
@@ -196,6 +205,7 @@ const writeSlot = (
   const kind = s.kinds[index];
   if (kind === TEXT_POOL_EMPTY) {
     table.writeRow(slot.row, scratchMatrix, 0, 0, 0, 0);
+    releaseGlyphHold(drawing.holds[index]);
     return;
   }
 
@@ -217,6 +227,7 @@ const writeSlot = (
       requestMissingTextGlyph
     );
   }
+  drawing.holds[index] = holdLayoutGlyphs(drawing.holds[index], font, layoutBuffer);
   if (layoutBuffer.glyphCount > pool.maxGlyphs) {
     pool.warnCut(layoutBuffer.glyphCount);
     layoutBuffer.glyphCount = pool.maxGlyphs;

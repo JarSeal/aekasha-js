@@ -546,6 +546,7 @@ describe("a dynamic font's pages", () => {
         },
       }),
       requestGlyph: () => false,
+      useGlyphs: () => {},
       dispose: () => {},
     });
     return { paged, listeners };
