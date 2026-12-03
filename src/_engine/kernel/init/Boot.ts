@@ -31,6 +31,7 @@ import { DEBUGGER_ROOT_ATTR } from '../../ui/overlays/OverlayStack';
 import { registerStatsModule } from '../../debug/Stats';
 import { getSvgIcon, registerBuiltInIcons } from '../../ui/core/icons/SvgIcon';
 import { restoreSavedView } from '../render/Views';
+import { resolveBrowserBehavior } from '../input/BrowserBehaviorConfig';
 
 // The kernel's systems and hooks, installed by the boot (here, where their modules were
 // imported for their registrations, so the modules still load in the same order)
@@ -120,6 +121,7 @@ export const bootEngineAsync = async ({ config, data, features, start, hudSlot }
   checkSceneFeatures(data.json.scenes, features);
   setAppData(data);
   addWindowListeners();
+  startBrowserBehaviorAtBoot();
 
   // The debug tools' icons, before any debug module loads (prod test mode shows some too). A
   // production build drops the call and every built-in SVG: an app registers its own (registerIcon)
@@ -187,6 +189,22 @@ export const bootEngineAsync = async ({ config, data, features, start, hudSlot }
   // Back to the view that was active before the refresh: last, so the scene and every debug
   // GUI exist (hidden by the view) when switching back. Not awaited: the loop already runs
   if (IS_DEBUG_ENV) void restoreSavedView();
+};
+
+// p770 D6
+/** The browser behaviours the config prevents in this mode. Its module is imported only when
+ * there is one, so an app that doesn't set `defaultBrowserBehavior` loads none of it. Not awaited:
+ * the boot doesn't wait for a chunk the first frame doesn't need. */
+const startBrowserBehaviorAtBoot = () => {
+  const config = getConfig();
+  const mode = IS_DEBUG_ENV ? 'debug' : IS_PROD_TEST_MODE ? 'prodTest' : 'prod';
+  const prevented = resolveBrowserBehavior(config.defaultBrowserBehavior, mode);
+  if (!prevented.length) return;
+  import('../input/BrowserBehavior').then(
+    ({ startBrowserBehavior }) =>
+      startBrowserBehavior(prevented, { keyboardLock: config.browserKeyboardLock }),
+    (err: unknown) => lwarn('The browser behaviour prevention could not load.', err)
+  );
 };
 
 /** `runAtInit`'s check. Its module is imported here only, so an app that doesn't ask for the check

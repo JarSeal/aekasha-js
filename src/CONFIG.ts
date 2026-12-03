@@ -6,6 +6,13 @@ const config: AppConfig = {
   // change, `enabled: false` turns one off): { id: 'sc-toggle-debug-drawer', chord: { key: 'j' } }
   // moves the debug drawer from h to j. Any other id adds a debug key (needs `chord` and `fn`).
   debugKeys: [],
+  // The browser's own key and mouse behaviours the app prevents (by id, `false` prevents; the
+  // object form sets prod, prodTest and debug apart). A game's usual set:
+  // defaultBrowserBehavior: {
+  //   RIGHT_CLICK_CANVAS: false,
+  //   MOD_WHEEL_ZOOM: false,
+  //   TOUCH_PINCH_ZOOM: false,
+  // },
   physics: {
     enabled: true,
     worldStepEnabled: true,
