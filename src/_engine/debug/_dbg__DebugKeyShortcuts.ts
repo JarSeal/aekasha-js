@@ -1,4 +1,4 @@
-// The Debug key shortcuts dialog (p806 D10): a tab per view with a debug key list, built from the
+// The key shortcuts dialog (p806 D10): a tab per view with a debug key list, built from the
 // list alone, and the app's keys for the current scene (p770 D11; `createTabs`). Each tab's
 // sections are its groups, an accordion (`createAccordion`), each a kit list of rows with their
 // keys as key hints (`createKbd`) and their states as badges.
@@ -779,7 +779,7 @@ export const cycleDebugKeyShortcutsDialog = () => {
 };
 
 /**
- * Opens the Debug key shortcuts dialog on a tab (switching to it if the dialog is open): a view's
+ * Opens the key shortcuts dialog on a tab (switching to it if the dialog is open): a view's
  * debug keys (the Runtime view's with the production test mode keys), each with what CONFIG.ts
  * and app code changed about it, or the app's key bindings and action maps for the current scene.
  * @param tab a view's id or 'APP', default the active view's (the Runtime view's when the active

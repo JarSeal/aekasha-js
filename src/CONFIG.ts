@@ -12,11 +12,20 @@ const config: AppConfig = {
   //   prodTest: { keys: [{ id: 'sc-prod-test-stop', chord: { key: 'F5', shift: true } }] },
   // },
   // The browser's own key and mouse behaviours the app prevents (by id, `false` prevents; the
-  // object form sets prod, prodTest and debug apart). A game's usual set:
+  // object form sets prod, prodTest and debug apart). `browserKeyboardLock` lets the prevented tab
+  // and window keys reach the page in fullscreen (Chromium only), and `fullscreenOnFirstInput`
+  // goes fullscreen on the first click or key press:
+  // browserKeyboardLock: true,
+  // fullscreenOnFirstInput: { prodTest: true },
   // defaultBrowserBehavior: {
   //   RIGHT_CLICK_CANVAS: false,
+  //   TEXT_SELECTION: true,
   //   MOD_WHEEL_ZOOM: false,
-  //   TOUCH_PINCH_ZOOM: false,
+  //   MOD_A: false,
+  //   MOD_S: false,
+  //   MOD_P: false,
+  //   MOD_D: false,
+  //   MOD_W: false,
   // },
   physics: {
     enabled: true,
@@ -86,18 +95,6 @@ const config: AppConfig = {
     far: 1000,
     zoom: 1,
   },
-  // browserKeyboardLock: true,
-  // fullscreenOnFirstInput: { prodTest: true },
-  // defaultBrowserBehavior: {
-  //   RIGHT_CLICK_CANVAS: false,
-  //   TEXT_SELECTION: true,
-  //   MOD_WHEEL_ZOOM: false,
-  //   MOD_A: false,
-  //   MOD_S: false,
-  //   MOD_P: false,
-  //   MOD_D: false,
-  //   MOD_W: false,
-  // },
 };
 
 export default config;

@@ -459,7 +459,7 @@ describe('debugKeyBindings', () => {
       expect.stringContaining('"sc-open-app-key-shortcuts" in CONFIG.ts debugKeyBindings.'),
       expect.stringContaining('debugKeys is now "sc-open-key-shortcuts"'),
     ]);
-    expect(messages[1]).toContain("cycles the Debug key shortcuts dialog's tabs");
+    expect(messages[1]).toContain("cycles the key shortcuts dialog's tabs");
     // Not an app key of its own, and every view's I moved
     expect(getActionMap(APP_DEBUG_KEYS_ACTION_MAP_ID)).toBeUndefined();
     expect(getDebugKeyChordLabel('sc-open-key-shortcuts', 'runtime')).toBe('K');

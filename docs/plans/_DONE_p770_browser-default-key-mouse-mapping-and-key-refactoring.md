@@ -1,4 +1,4 @@
-Status: in progress | Phases 1-6 implemented
+Status: implemented (Phases 1-7)
 Category: Input, Shortcuts, Key bindings
 Blocks: p771_app-input-bindings-gather.md (the binding groups, D10)
 Related: `src/_engine/kernel/input/CLAUDE.md` (Input devices, Action maps), `src/_engine/debug/CLAUDE.md` (the default debug keys and the Debug key shortcuts dialog), `src/_engine/kernel/render/CLAUDE.md` (Views: Input)
@@ -697,14 +697,26 @@ As built:
 - `yarn hub:build` warns, as before Phase 6: the six check-scene functions on `aekasha` tagged
   `@internal` (Phase 2's), and the search index over its 450 KiB limit (783 KiB).
 
-### Phase 7: Versions and done
+### Phase 7: Versions and done — done
 
 `package.json` (D12), `CHANGELOG.md` (Engine, App), `yarn checkVersions --against main`. Add the
 removal of `debugKeys` (engine 7.0.0) to p990. Mark the plan done.
 
+As built:
+
+- Engine 6.35.0 → 6.36.0 (and the project version), app 1.43.0 → 1.44.0, toolkit 3.10.0 kept (no
+  `src/toolkit/` file changed). The changelog's entry has Engine, App and Project sections.
+- p990 has a new section, Engine 7.0.0 removals: `debugKeys` and the three earlier deprecations
+  marked for the same major that it didn't list (p072's `inTheAirDiminisher`, p057's sky box
+  `env.size` 64 and 128, p377's streaming far `instances`).
+- CONFIG.ts' commented example is the matrix runs' set, in place of D12's: `browserKeyboardLock`,
+  `fullscreenOnFirstInput: { prodTest: true }` and `defaultBrowserBehavior` with
+  `RIGHT_CLICK_CANVAS`, `MOD_WHEEL_ZOOM`, `MOD_A`, `MOD_S`, `MOD_P`, `MOD_D` and `MOD_W` `false`
+  (`TEXT_SELECTION: true`).
+
 ## Branches and PRs
 
-One branch, `p770_browser-defaults-and-key-bindings`, into `main`, with one PR when Phase 7 is done.
+One branch, `p770_browser-default-key-mouse-mapping-and-key-refactoring`, into `main`, with one PR when Phase 7 is done.
 If Part A is wanted earlier, Phases 1-2 can be their own PR from the same branch, with their own
 version bump. Decide at the end of Phase 2.
 

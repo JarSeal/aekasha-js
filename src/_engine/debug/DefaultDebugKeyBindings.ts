@@ -62,20 +62,20 @@ export const DEBUG_KEYS_ACTION_MAP_ID_PREFIX = 'aek:debugKeys:';
 /**
  * The id of a view's debug key map (`aek:debugKeys:<viewId>`): the engine's key list of that view,
  * with the CONFIG.ts `debugKeys` overrides applied (debug env), enabled only while the view is
- * active. An action per key, by the key's id. The debug keys' and the Debug key shortcuts dialog's.
+ * active. An action per key, by the key's id. The debug keys' and the key shortcuts dialog's.
  * @internal
  */
 export const getDebugKeysActionMapId = (viewId: string) =>
   `${DEBUG_KEYS_ACTION_MAP_ID_PREFIX}${viewId}`;
 /**
  * The action map of the CONFIG.ts `debugKeys` that add a key (debug env, made only when there
- * are some). The debug keys' and the Debug key shortcuts dialog's.
+ * are some). The debug keys' and the key shortcuts dialog's.
  * @internal
  */
 export const APP_DEBUG_KEYS_ACTION_MAP_ID = 'aek:appDebugKeys';
 /**
  * The action map of the production test mode keys (prod test mode). The prod test keys' and the
- * Debug key shortcuts dialog's.
+ * key shortcuts dialog's.
  * @internal
  */
 export const PROD_TEST_KEYS_ACTION_MAP_ID = 'aek:prodTestKeys';
@@ -124,7 +124,7 @@ export type DebugKeyHintEntry = {
 
 /**
  * An entry of a debug key list (`ViewDef.debugKeys`): a key, a group (`type: 'GROUP'`) or a hint
- * (`type: 'HINT'`), so the list alone says what the Debug key shortcuts dialog lists for it.
+ * (`type: 'HINT'`), so the list alone says what the key shortcuts dialog lists for it.
  * @example
  * ```ts
  * import type { DebugKeyListEntry } from 'aekasha/debug';
@@ -304,7 +304,7 @@ const RENAMED_DEBUG_KEY_IDS: { readonly [oldId: string]: string } = {
 /** Default debug key ids that were removed, with what replaces each, for an override's warning. */
 const REMOVED_DEBUG_KEY_IDS: { readonly [id: string]: string } = {
   'sc-open-app-key-shortcuts':
-    "sc-open-key-shortcuts (I) cycles the Debug key shortcuts dialog's tabs, App last",
+    "sc-open-key-shortcuts (I) cycles the key shortcuts dialog's tabs, App last",
 };
 
 const TOGGLE_DEBUG_CAMERA_KEY: DebugKeyEntry = {
@@ -793,7 +793,7 @@ const getViewListConfigs = (viewId: string): DebugKeyListConfig[] => {
 // p770 D10
 /**
  * A debug key list by kind, each in its order: its keys, its groups (the first definition of an
- * id) and its hints. The Debug key shortcuts dialog's.
+ * id) and its hints. The key shortcuts dialog's.
  * @internal
  */
 export type DebugKeyList = {
@@ -803,7 +803,7 @@ export type DebugKeyList = {
 };
 
 /**
- * Whether a debug key list's entry is a key (not a group or a hint). The Debug key shortcuts
+ * Whether a debug key list's entry is a key (not a group or a hint). The key shortcuts
  * dialog's.
  * @internal
  */
@@ -941,7 +941,7 @@ export const getConfiguredViewDebugKeyList = (viewId: string): DebugKeyList =>
 
 /**
  * The production test mode key list as CONFIG.ts configures it (`debugKeyBindings.prodTest`). The
- * Debug key shortcuts dialog's.
+ * key shortcuts dialog's.
  * @internal
  */
 export const getConfiguredProdTestKeyList = (): DebugKeyList => getConfiguredProdTestList();
@@ -957,7 +957,7 @@ export const getConfiguredViewDebugKey = (viewId: string, id: string) =>
 
 /**
  * A production test mode key as CONFIG.ts configures it (`debugKeyBindings.prodTest`), undefined
- * when it removed it or there's no such key. The Debug key shortcuts dialog's.
+ * when it removed it or there's no such key. The key shortcuts dialog's.
  * @internal
  */
 export const getConfiguredProdTestKey = (id: string) =>
@@ -1119,7 +1119,7 @@ export const registerDefaultProdTestKeyBindings = (): void => {
 /**
  * The engine's default key lists as defined (before any CONFIG.ts override), for listing them:
  * `debug` the view's list in the debug environment (empty for a view without one), `prodTest`
- * for production test mode. The Debug key shortcuts dialog's.
+ * for production test mode. The key shortcuts dialog's.
  * @internal
  * @param viewId the view, the Runtime view by default
  */

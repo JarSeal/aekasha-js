@@ -4,6 +4,61 @@ One entry per branch merged to `main`, newest first, written in that branch's PR
 
 Earlier releases are only recorded in the git history.
 
+## 2026-12-03 — p770_browser-default-key-mouse-mapping-and-key-refactoring (p770 Phases 1-7)
+
+An app now chooses which of the browser's own key and mouse behaviours stay, per mode (p770): F5's reload, Ctrl+wheel's page zoom, the canvas's "Save image as…" menu, the pinch zoom. `AppConfig.defaultBrowserBehavior` names them from a catalogue of 122 entries, each with what Chromium, Firefox and Safari let a page do about it, measured by hand on Windows and macOS in the new `browserDefaults` check scene and shown as a table on the Hub's Input page. The keys no page can block (the tab and window keys) are reachable through Chromium's Keyboard Lock in fullscreen, and fullscreen itself is new on `aekasha`, with an on-screen button in the debugger. An app that sets none of it loads none of it. The debug keys become a list per view, so only the active view's keys run and the material editor has its own; each list is changed from CONFIG.ts' `debugKeyBindings`, carries its own groups and the pointer gestures as hints, and builds its tab of the key shortcuts dialog, which `I` now opens on the active view's tab and cycles. An app's action maps and bindings take the same groups, and the dialog's App tab lists them by group.
+
+### Engine 6.36.0 (Sunset)
+
+**Added**
+
+- The browser's own behaviours (`kernel/input/`):
+  - The catalogue on `aekasha`: `BROWSER_BEHAVIORS` (each entry's id, chords with their physical `code` or gesture, platforms, browsers, `blockable`: `YES`, `KEYBOARD_LOCK` or `NO`, with exceptions per browser and platform, and how the engine prevents it), `getBrowserBehaviorChords(id, platform)` (Ctrl or ⌘ resolved for the `MOD_` chords), `getBrowserBehaviorBlockable(id, browser, platform)`, `isBrowserBehaviorOnPlatform`, `isMetaModPlatform` and the types `BrowserBehavior`, `BrowserBehaviorId`, `BrowserChord`, `BrowserPlatform`, `BrowserFamily`, `BrowserBehaviorBlockable`, `BrowserBehaviorHow`, `BrowserBlockableException`. Its `blockable` values are the manual matrix's (2026-12-03: Chrome 157 and Firefox 161 on Windows, Chrome 139, Safari 26.5 and Firefox 158 on macOS; Linux unchecked).
+  - `AppConfig.defaultBrowserBehavior`: by id, `false` prevents the behaviour, `true` or leaving it out keeps it; the object form (`{ prod?, prodTest?, debug? }`) sets each mode apart. `resolveBrowserBehavior(config, mode)` returns the ids a mode prevents (the boot's, and a desktop shell's), with the types `DefaultBrowserBehaviorConfig`, `BrowserBehaviorSetting` and `BrowserBehaviorMode`.
+  - The prevention, `BrowserBehavior.js` (a lazy chunk, 4.6 kB gzip, `import()`ed only when the mode prevents something): its listeners by the input scope (an embed's only on its canvas, keys only while it has focus), never in a text field, never stopping propagation, a non-passive wheel listener only for a wheel entry, and the touch, overscroll, selection and callout entries as CSS classes on the root and the canvas; removed with the input listeners (an embed's unmount). `true` never takes back what something else prevents (a debug key, an active action map's key, the UI kit's controls).
+  - `AppConfig.browserKeyboardLock`: in a fullscreen the page asked for, Chromium's Keyboard Lock (`navigator.keyboard.lock`) on the physical keys of the prevented `KEYBOARD_LOCK` entries (the tab and window keys, Escape: leaving fullscreen becomes holding Esc), unlocked on leaving it. Elsewhere a no-op.
+  - The debug env warns once for a `NO` entry set to `false` (naming its platforms and the Hub's desktop shell recipe) and for the keyboard lock outside Chromium.
+- Fullscreen on `aekasha` (`kernel/render/Fullscreen.ts`): `isFullscreenAvailable()`, `isFullscreen()`, `setFullscreenAsync(on)`, `toggleFullscreenAsync()` and `onFullscreenChange(fn)` (the remover), on the page's root, or the mount's container in an embed. `AppConfig.fullscreenOnFirstInput` (`boolean` or per mode, default off) goes fullscreen on the first click or key press after load, its module (0.5 kB gzip) loaded only then.
+- The on-screen tools' fullscreen group, left of the play tools in the debug env and prod test mode, its label and icon following the state. The built-in icons `fullscreen`, `fullscreenExit` and `cameraVideo` (Bootstrap Icons) on `aekasha/ui`.
+- Input groups: `InputGroupDef` on `aekasha` (`id`, `title`, `description`, `orderNr`, `icon`, `collapsed`, `hidden`), `ActionMapOpts.groups`, `ActionDef.groupId`, `BindingMeta.group` (a definition or a map's group id) and `ActionMap.getGroups()`. The first definition of an id wins, and a different one warns in the debug env.
+- A debug key list per view: the Runtime view's, the material editor's (its own keys, without F1, F5 and the scene and camera drop-downs) and prod test mode's, each its own `DEBUG` action map (`aek:debugKeys:<viewId>`); only the active view's runs. A list's entries are its keys (with a `groupId`), `GROUP` entries and `HINT` rows that are never bound (the debug camera's drags and wheel, the axes gizmo, the ray tester's pick). `ViewDef.debugKeys` gives an editor view its own list. On `aekasha/debug`: `DebugKeyListEntry`, `DebugKeyEntry`, `DebugKeyGroupEntry`, `DebugKeyHintEntry`.
+- `AppConfig.debugKeyBindings` (`DebugKeyBindingsConfig`: `runtimeView`, `materialEditorView`, `prodTest` and `views[id]`, each a `DebugKeyListConfig` of `replaceDefaults`, `keys` and `groups`; `DebugKeyListEntryConfig`, `DebugKeyGroupConfig` on `aekasha/debug`): a key changed by its id, removed with `enabled: false` or added, a group changed or added, and `replaceDefaults: true` keeping only the listed keys. The prod test keys can now be changed.
+- `AccordionItem.icon` in the UI kit (an icon in the item's header).
+
+**Changed**
+
+- The key shortcuts dialog ("Key shortcuts"): a tab per view with a key list (Runtime, Material editor, a later editor view's), built from the list alone (its groups, as a kit accordion, the hints, CONFIG.ts' added keys), the prod test keys a group of the Runtime tab; then App (current scene), whose rows a map's or a binding's group gathers into its section (an app without groups sees it as before). `I` (`sc-open-key-shortcuts`) opens it on the active view's tab and, open, selects the next tab. The Debug tools tab's one button is "Key shortcuts [I]". `DebugKeyShortcutsTab` is a view id or `'APP'`.
+- `u` (`sc-open-app-key-shortcuts`) and its button are gone: `I` reaches the App tab. A CONFIG.ts override of it is skipped with a warning, and one of `sc-open-engine-key-shortcuts` applies to `sc-open-key-shortcuts` with a warning to rename it.
+- F1, F5 and F7 check no view in their `fn`s: their view's list holding them is the rule. A `KEY_UP` debug key runs only when its map saw the press, so a view switch mid-key runs neither view's.
+- The debug camera's tool and toast icon is `cameraVideo` (`aspectRatio` looked like fullscreen; it stays a built-in).
+- The first download 434.2 → 435.0 kB gzip (the input group 8.0 → 8.3 kB: the resolver and the groups; the init group 2.1 → 2.3 kB: the boot's two lazy loads); the banner embed 274.3 → 274.7 kB.
+
+**Deprecated**
+
+- `AppConfig.debugKeys` and `DebugKeyBindingConfig` (until engine 7.0.0): use `debugKeyBindings`. Its overrides still apply to every view's list holding the id, and its new keys run in every view.
+
+### App 1.44.0 (Preschooler)
+
+**Added**
+
+- The `browserDefaults` scene (`src/app/scenes/browserDefaults/`), the catalogue's check: every entry in a table by group, a switch per entry, a live log of what the page saw and prevented, a result per entry saved per browser and platform ("Not tried", "Blocked", "Browser acted"), "Copy results" (the matrix's Markdown table), its own fullscreen button for the keyboard lock, and the debug keys off while it's open (a switch turns them on).
+
+**Changed**
+
+- `CONFIG.ts`: `debugKeys: []` gives way to a commented `debugKeyBindings` example (one change per list), and commented `browserKeyboardLock`, `fullscreenOnFirstInput: { prodTest: true }` and `defaultBrowserBehavior` (the canvas's context menu, the page zoom, and Ctrl/⌘ + A, S, P, D and W prevented).
+
+### Project
+
+**Added**
+
+- The Hub's browser behaviour table, a generated section of the Input page (`devTools/hub/generated/browserBehaviors.ts`, its test): the matrix's runs, then a table per catalogue group with each browser family's `blockable`. It reads the catalogue and the notes by path (on `devTools/engineImports.test.ts`' list).
+
+**Changed**
+
+- The scene runner's `testDebugScene` debugger shots: `keysAekasha` is `keysRuntime` (pressing "Key shortcuts [I]"), `keysApp` presses it and then the App tab; a step's windows are the last opening step's, so a later step can act in them.
+- The docs: the Hub's Input page (Groups, Debug keys, Fullscreen, The browser's own shortcuts: what wins, keyboard navigation, what a page can't block, the keyboard lock, desktop shells, the catalogue; a new `reference` slot), the Debug suite page (the per-view lists, the dialog, `debugKeyBindings`, keys for an editor view), the Viewports page, the UI kit's accordion texts, and the physics and sky box walkthroughs (`i` in place of `u`); `kernel/input/CLAUDE.md` (Browser behaviours, groups), `debug/CLAUDE.md`, `kernel/render/CLAUDE.md`, `kernel/init/CLAUDE.md`, `ui/CLAUDE.md`, `devTools/hub/CLAUDE.md`, the root `CLAUDE.md` and the readme (the browser's own shortcuts, fullscreen, the debug keys per view, the config example). p990's Firefox Shift+F7 check is done, and p990 lists the engine 7.0.0 removals (`debugKeys`, and the earlier `inTheAirDiminisher`, sky box `env.size` 64 and 128, and streaming far `instances`). p770 is marked done (`_DONE_p770_browser-default-key-mouse-mapping-and-key-refactoring.md`).
+- `devTools/verify/baselines/` recorded for the branch (`BrowserBehavior.js` and `Fullscreen.js` in the app and both embed profiles, the check scene's chunk, the UI kit's lazy chunks split anew; the new exports on `aekasha`, `aekasha/debug` and `aekasha/ui`).
+
 ## 2026-12-03 — p072_refactor-dynamic-character-code (p072 Phases 0-7)
 
 The dynamic character's reported bugs are fixed, and it gets the movement options a game expects (p072). A character that jumps against a stair's side, a ledge or a wall corner slides along it instead of hanging there; a jump that brushes an obstacle's edge on the way up keeps its height and speed; no jump leaves ground too steep to walk, so a character can't hop up a steep slope; and a jump is the same height every time, also from a box still bouncing under it. New: coyote time (`jumpGraceTime`), an air control limit (`airControl`, which replaces `inTheAirDiminisher`), trampolines (a body's `jumpMultiplier`), and a crouch that leans the standing capsule forward over a quarter second and waits to stand up until there's room. The player brains turn the character to its last heading by default. Each bug and option has a lane in the new `characterCourse` scene, where a scripted character replays it step for step, and the scene runner names the characters whose path changed.

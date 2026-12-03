@@ -1,6 +1,6 @@
 @use './styles/debugLayout' as layout;
 
-// The Debug key shortcuts dialog (_dbg__DebugKeyShortcuts.ts, p806 D9, D10): on the tokens,
+// The key shortcuts dialog (_dbg__DebugKeyShortcuts.ts, p806 D9, D10): on the tokens,
 // unlayered. The tab menu (`createTabs`) over the selected tab's panel, which scrolls, over the
 // footer. A tab's groups are an accordion's sections (p770 D11); the rows are a kit list's, their
 // keys `createKbd`'s and their states `createBadge`'s.

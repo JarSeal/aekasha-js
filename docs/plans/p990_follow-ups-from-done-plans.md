@@ -7,6 +7,15 @@ Not a plan. The open follow-ups, known limitations and deliberately deferred ite
 
 Each item names the plan it came from; the full plan text is in git history (e.g. `git log --all -- 'p059_*'`, then `git show <commit>^:<path>`). `_DONE_p050_spatial-index.md` was kept as is: the engine's runtime warnings link to it, and it holds the deferred spatial index optimizations. Re-check an item against the code before acting on it. When an item gets its own plan or is fixed, delete it here; delete this file when it's empty.
 
+## Engine 7.0.0 removals
+
+The deprecated paths that go with engine 7.0.0's major bump (a codemod or the migration page names each, as p622 did for 6.0.0). Each is marked "Removed in engine 7.0.0" in its JSDoc or warning; `grep -rn "7\.0\.0" src` finds them.
+
+- **`AppConfig.debugKeys`** (p770 D9): the type `DebugKeyBindingConfig` (`debug/DefaultDebugKeyBindings.ts`, on `aekasha/debug`), the key in `kernel/config/Config.ts`, its apply in `resolveDebugKeyList` (the first `debugKeys` entry of an id over each default), the `aek:appDebugKeys` map of its added keys (`debug/CLAUDE.md`'s default debug keys) and its old-id warnings in `registerDefaultDebugKeyBindings`. Its replacement is `debugKeyBindings`, a list per view. Keep `RENAMED_DEBUG_KEY_IDS` / `REMOVED_DEBUG_KEY_IDS` for `debugKeyBindings`, or drop them too.
+- **`inTheAirDiminisher`** (p072 D4): the dynamic character's alias of `airControl` (`DynamicCharacterDeprecatedConfig`, `DEPRECATED_CONFIG_KEYS` and `toCurrentConfigKey` in `controllers/dynamic/DynamicCharacterData.ts`). The debugger's saved-key move (`RENAMED_CONFIG_KEYS`, `_dbg__CharacterConfigOverrides.ts`) can stay longer: it only moves localStorage values.
+- **A sky box's `env.size` 64 and 128** (p057): the two literals in `SkyBoxEnvSizeSchema` (`features/skybox/SkyBoxSchema.ts`), `DEPRECATED_ENV_SIZES` (`layers/Base.ts`) and the debug env's warning in `SkyBox.ts`. Since three r187 they bake at 256.
+- **A streaming far group's `instances`** (p377 D3): `StreamingFarInstance` and `StreamingFarMesh.instances` (`features/streaming/StreamingManifest.ts`, on `aekasha/schemas`) and their draw in `StreamingDataContent.ts` (the gather writes `entries` since engine 6.9.0), and the Streaming tab's count of them.
+
 ## Physics and interpolation
 
 - **`NONE` interpolation shows each step one frame late** (p059). `object3DSyncSystem` copies TRANSFORM → Object3D at `MAIN`, before physics writes that frame's pose. Syncing the mesh after physics would remove it; it was left as is so `NONE` stays byte-identical to the old behaviour.

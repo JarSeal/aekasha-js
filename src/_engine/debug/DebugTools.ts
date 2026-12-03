@@ -13,7 +13,7 @@ export const DEBUG_CAMERA_ID = '_debugCamera';
 
 // p770 D11
 /**
- * A tab of the Debug key shortcuts dialog: a view's id (its debug keys), or `'APP'` (the app's
+ * A tab of the key shortcuts dialog: a view's id (its debug keys), or `'APP'` (the app's
  * keys in the current scene).
  * @internal
  */
@@ -244,7 +244,7 @@ export const toggleOnScreenToolsDisabled = (keyHint?: string) => {
 };
 
 /**
- * Opens the Debug key shortcuts dialog on a tab (default: the active view's), or switches the open
+ * Opens the key shortcuts dialog on a tab (default: the active view's), or switches the open
  * dialog to it (the Debug Tools tab's button). Debug env only. The Debug tools tab's.
  * @internal
  */
@@ -253,7 +253,7 @@ export const openDebugKeyShortcutsDialog = (tab?: DebugKeyShortcutsTab) => {
 };
 
 /**
- * Opens the Debug key shortcuts dialog on the active view's tab, or selects the open dialog's next
+ * Opens the key shortcuts dialog on the active view's tab, or selects the open dialog's next
  * tab (the I shortcut). Debug env only. The debug keys'.
  * @internal
  */

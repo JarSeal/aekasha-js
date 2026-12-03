@@ -183,7 +183,7 @@ beforeEach(() => {
   views.activeId = RUNTIME_VIEW_ID;
 });
 
-describe('the Debug key shortcuts dialog (p806 D10)', () => {
+describe('the key shortcuts dialog (p806 D10)', () => {
   it('is a kit tab per view with debug keys and App, the asked one selected, with a kit close button', () => {
     const elem = open(RUNTIME_VIEW_ID);
     const tabs = getTabs(elem);
