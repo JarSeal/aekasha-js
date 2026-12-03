@@ -6,7 +6,9 @@
 // prevention (BrowserBehavior.ts, loaded when the config prevents something) and the debug tooling
 // import it; the config's resolver is BrowserBehaviorConfig.ts. The descriptions and the
 // per-browser notes don't ship: they are in `debug/_dbg__BrowserBehaviorNotes.ts`. The `blockable`
-// values are expectations until the check scene's manual matrix (p770 Phase 2) has confirmed them.
+// values are the check scene's manual matrix (p770 Phase 2, 2026-12-03: Chromium and Firefox on
+// Windows and macOS, Safari on macOS; the tab keys in Chromium with the keyboard lock on); an entry
+// the matrix didn't reach is marked `unverified` in the notes, and Linux wasn't in it.
 // On macOS an Option chord's `key` is the composed character (⌥J gives ∆), so the `MOD_ALT_*`
 // entries are matched by `code`.
 import type { KeyChord } from './KeyboardInput';
@@ -228,7 +230,7 @@ export type BrowserBehavior = {
   platforms: 'ALL' | readonly BrowserPlatform[];
   /** The browsers that have it (all when left out) */
   browsers?: readonly BrowserFamily[];
-  /** Whether a page can block it (the expectation until the check scene's matrix confirms it) */
+  /** Whether a page can block it */
   blockable: BrowserBehaviorBlockable;
   /** Where `blockable` differs, by browser and platform */
   blockableExceptions?: readonly BrowserBlockableException[];
@@ -251,11 +253,20 @@ const k = (chords: BrowserChord[]): BrowserBehavior => ({
   how: ['KEYDOWN'],
 });
 
-/** A tab or window key: the browser keeps it, but Chromium's Keyboard Lock reaches it while
- * fullscreen */
-const tab = (chords: BrowserChord[]): BrowserBehavior => ({
+/** A tab or window key: Chromium keeps it, but its Keyboard Lock reaches it while fullscreen.
+ * Firefox and Safari have no Keyboard Lock: whether a page prevents it there is `firefox` and
+ * `safari` (`safari` left out: a key Safari doesn't have, or not on macOS) */
+const tab = (
+  chords: BrowserChord[],
+  firefox: 'YES' | 'NO',
+  safari?: 'YES' | 'NO'
+): BrowserBehavior => ({
   ...k(chords),
   blockable: 'KEYBOARD_LOCK',
+  blockableExceptions: [
+    { browsers: ['FIREFOX'], blockable: firefox },
+    ...(safari ? [{ browsers: ['SAFARI'] as const, blockable: safari }] : []),
+  ],
 });
 
 /** An OS key: out of a page's and a shell's reach */
@@ -294,17 +305,10 @@ export const BROWSER_BEHAVIORS: { readonly [id in BrowserBehaviorId]: BrowserBeh
   MOD_F5: k([{ key: 'F5', code: 'F5', mod: true }]),
   F6: k([{ key: 'F6', code: 'F6' }]),
   F7: k([{ key: 'F7', code: 'F7' }]),
-  SHIFT_F7: {
-    ...k([{ key: 'F7', code: 'F7', shift: true }]),
-    browsers: ['FIREFOX'],
-    blockableExceptions: [{ browsers: ['FIREFOX'], blockable: 'NO' }],
-  },
+  SHIFT_F7: { ...k([{ key: 'F7', code: 'F7', shift: true }]), browsers: ['FIREFOX'] },
   F10: { ...k([{ key: 'F10', code: 'F10' }]), platforms: DESKTOP_NOT_MAC },
-  F11: { ...k([{ key: 'F11', code: 'F11' }]), blockable: 'NO' },
-  F12: {
-    ...k([{ key: 'F12', code: 'F12' }]),
-    blockableExceptions: [{ browsers: ['FIREFOX'], blockable: 'NO' }],
-  },
+  F11: { ...k([{ key: 'F11', code: 'F11' }]), platforms: DESKTOP_NOT_MAC, blockable: 'NO' },
+  F12: k([{ key: 'F12', code: 'F12' }]),
 
   // Reload and navigation
   MOD_R: k([{ key: 'r', code: 'KeyR', mod: true }]),
@@ -323,7 +327,11 @@ export const BROWSER_BEHAVIORS: { readonly [id in BrowserBehaviorId]: BrowserBeh
   MOD_RIGHT: { ...k([{ key: 'ArrowRight', code: 'ArrowRight', mod: true }]), platforms: MAC },
   BACKSPACE: { ...k([{ key: 'Backspace', code: 'Backspace' }]), browsers: ['FIREFOX'] },
   ALT_HOME: { ...k([{ key: 'Home', code: 'Home', alt: true }]), platforms: DESKTOP_NOT_MAC },
-  ESCAPE: { ...k([{ key: 'Escape', code: 'Escape' }]), blockable: 'KEYBOARD_LOCK' },
+  ESCAPE: {
+    ...k([{ key: 'Escape', code: 'Escape' }]),
+    blockable: 'KEYBOARD_LOCK',
+    blockableExceptions: [{ browsers: ['FIREFOX', 'SAFARI'], blockable: 'NO' }],
+  },
 
   // Address bar and search
   MOD_L: k([{ key: 'l', code: 'KeyL', mod: true }]),
@@ -360,10 +368,7 @@ export const BROWSER_BEHAVIORS: { readonly [id in BrowserBehaviorId]: BrowserBeh
   MOD_Z: k([{ key: 'z', code: 'KeyZ', mod: true }]),
   MOD_Y: k([{ key: 'y', code: 'KeyY', mod: true }]),
   MOD_SHIFT_Z: k([{ key: 'z', code: 'KeyZ', mod: true, shift: true }]),
-  MOD_H: {
-    ...k([{ key: 'h', code: 'KeyH', mod: true }]),
-    blockableExceptions: [{ platforms: MAC, blockable: 'NO' }],
-  },
+  MOD_H: k([{ key: 'h', code: 'KeyH', mod: true }]),
   MOD_J: k([{ key: 'j', code: 'KeyJ', mod: true }]),
   MOD_SHIFT_B: k([{ key: 'b', code: 'KeyB', mod: true, shift: true }]),
   MOD_SHIFT_O: k([{ key: 'o', code: 'KeyO', mod: true, shift: true }]),
@@ -381,55 +386,38 @@ export const BROWSER_BEHAVIORS: { readonly [id in BrowserBehaviorId]: BrowserBeh
   MOD_SHIFT_I: {
     ...k([{ key: 'i', code: 'KeyI', mod: true, shift: true }]),
     platforms: DESKTOP_NOT_MAC,
-    blockableExceptions: [{ browsers: ['FIREFOX'], blockable: 'NO' }],
   },
   MOD_SHIFT_J: {
     ...k([{ key: 'j', code: 'KeyJ', mod: true, shift: true }]),
     platforms: DESKTOP_NOT_MAC,
-    blockableExceptions: [{ browsers: ['FIREFOX'], blockable: 'NO' }],
   },
-  MOD_SHIFT_C: {
-    ...k([{ key: 'c', code: 'KeyC', mod: true, shift: true }]),
-    blockableExceptions: [{ browsers: ['FIREFOX'], blockable: 'NO' }],
-  },
-  MOD_ALT_I: {
-    ...k([{ key: 'i', code: 'KeyI', mod: true, alt: true }]),
-    platforms: MAC,
-    blockableExceptions: [{ browsers: ['FIREFOX'], blockable: 'NO' }],
-  },
+  MOD_SHIFT_C: k([{ key: 'c', code: 'KeyC', mod: true, shift: true }]),
+  MOD_ALT_I: { ...k([{ key: 'i', code: 'KeyI', mod: true, alt: true }]), platforms: MAC },
   MOD_ALT_J: {
     ...k([{ key: 'j', code: 'KeyJ', mod: true, alt: true }]),
     platforms: MAC,
     browsers: ['CHROMIUM'],
   },
-  MOD_ALT_C: {
-    ...k([{ key: 'c', code: 'KeyC', mod: true, alt: true }]),
-    platforms: MAC,
-    blockableExceptions: [{ browsers: ['FIREFOX'], blockable: 'NO' }],
-  },
+  MOD_ALT_C: { ...k([{ key: 'c', code: 'KeyC', mod: true, alt: true }]), platforms: MAC },
   MOD_SHIFT_K: {
     ...k([{ key: 'k', code: 'KeyK', mod: true, shift: true }]),
     platforms: DESKTOP_NOT_MAC,
     browsers: ['FIREFOX'],
-    blockable: 'NO',
   },
   MOD_SHIFT_E: {
     ...k([{ key: 'e', code: 'KeyE', mod: true, shift: true }]),
     platforms: DESKTOP_NOT_MAC,
     browsers: ['FIREFOX'],
-    blockable: 'NO',
   },
   MOD_ALT_K: {
     ...k([{ key: 'k', code: 'KeyK', mod: true, alt: true }]),
     platforms: MAC,
     browsers: ['FIREFOX'],
-    blockable: 'NO',
   },
   MOD_ALT_E: {
     ...k([{ key: 'e', code: 'KeyE', mod: true, alt: true }]),
     platforms: MAC,
     browsers: ['FIREFOX'],
-    blockable: 'NO',
   },
 
   // Find as you type
@@ -471,54 +459,59 @@ export const BROWSER_BEHAVIORS: { readonly [id in BrowserBehaviorId]: BrowserBeh
   SHIFT_F10: { ...k([{ key: 'F10', code: 'F10', shift: true }]), how: ['KEYDOWN', 'CONTEXTMENU'] },
 
   // Tabs and windows
-  MOD_T: tab([{ key: 't', code: 'KeyT', mod: true }]),
-  MOD_N: tab([{ key: 'n', code: 'KeyN', mod: true }]),
-  MOD_SHIFT_N: tab([{ key: 'n', code: 'KeyN', mod: true, shift: true }]),
+  MOD_T: tab([{ key: 't', code: 'KeyT', mod: true }], 'NO', 'YES'),
+  MOD_N: tab([{ key: 'n', code: 'KeyN', mod: true }], 'NO', 'YES'),
+  MOD_SHIFT_N: tab([{ key: 'n', code: 'KeyN', mod: true, shift: true }], 'YES', 'YES'),
   MOD_SHIFT_P: {
-    ...tab([{ key: 'p', code: 'KeyP', mod: true, shift: true }]),
+    ...k([{ key: 'p', code: 'KeyP', mod: true, shift: true }]),
     browsers: ['FIREFOX'],
+    blockable: 'NO',
   },
-  MOD_W: tab([{ key: 'w', code: 'KeyW', mod: true }]),
-  MOD_F4: { ...tab([{ key: 'F4', code: 'F4', mod: true }]), platforms: DESKTOP_NOT_MAC },
-  MOD_SHIFT_W: tab([{ key: 'w', code: 'KeyW', mod: true, shift: true }]),
-  MOD_SHIFT_T: tab([{ key: 't', code: 'KeyT', mod: true, shift: true }]),
-  CTRL_TAB: tab([{ key: 'Tab', code: 'Tab', ctrl: true }]),
-  CTRL_SHIFT_TAB: tab([{ key: 'Tab', code: 'Tab', ctrl: true, shift: true }]),
+  MOD_W: tab([{ key: 'w', code: 'KeyW', mod: true }], 'NO', 'YES'),
+  MOD_F4: { ...tab([{ key: 'F4', code: 'F4', mod: true }], 'NO'), platforms: DESKTOP_NOT_MAC },
+  MOD_SHIFT_W: tab([{ key: 'w', code: 'KeyW', mod: true, shift: true }], 'NO', 'YES'),
+  MOD_SHIFT_T: tab([{ key: 't', code: 'KeyT', mod: true, shift: true }], 'YES', 'YES'),
+  CTRL_TAB: tab([{ key: 'Tab', code: 'Tab', ctrl: true }], 'NO', 'NO'),
+  CTRL_SHIFT_TAB: tab([{ key: 'Tab', code: 'Tab', ctrl: true, shift: true }], 'NO', 'NO'),
   MOD_PAGE_UP: {
-    ...tab([{ key: 'PageUp', code: 'PageUp', mod: true }]),
+    ...tab([{ key: 'PageUp', code: 'PageUp', mod: true }], 'NO'),
     platforms: DESKTOP_NOT_MAC,
   },
   MOD_PAGE_DOWN: {
-    ...tab([{ key: 'PageDown', code: 'PageDown', mod: true }]),
+    ...tab([{ key: 'PageDown', code: 'PageDown', mod: true }], 'NO'),
     platforms: DESKTOP_NOT_MAC,
   },
-  MOD_1: tab([{ key: '1', code: 'Digit1', mod: true }]),
-  MOD_2: tab([{ key: '2', code: 'Digit2', mod: true }]),
-  MOD_3: tab([{ key: '3', code: 'Digit3', mod: true }]),
-  MOD_4: tab([{ key: '4', code: 'Digit4', mod: true }]),
-  MOD_5: tab([{ key: '5', code: 'Digit5', mod: true }]),
-  MOD_6: tab([{ key: '6', code: 'Digit6', mod: true }]),
-  MOD_7: tab([{ key: '7', code: 'Digit7', mod: true }]),
-  MOD_8: tab([{ key: '8', code: 'Digit8', mod: true }]),
-  MOD_9: tab([{ key: '9', code: 'Digit9', mod: true }]),
+  MOD_1: tab([{ key: '1', code: 'Digit1', mod: true }], 'YES', 'YES'),
+  MOD_2: tab([{ key: '2', code: 'Digit2', mod: true }], 'YES', 'YES'),
+  MOD_3: tab([{ key: '3', code: 'Digit3', mod: true }], 'YES', 'YES'),
+  MOD_4: tab([{ key: '4', code: 'Digit4', mod: true }], 'YES', 'YES'),
+  MOD_5: tab([{ key: '5', code: 'Digit5', mod: true }], 'YES', 'YES'),
+  MOD_6: tab([{ key: '6', code: 'Digit6', mod: true }], 'YES', 'YES'),
+  MOD_7: tab([{ key: '7', code: 'Digit7', mod: true }], 'YES', 'YES'),
+  MOD_8: tab([{ key: '8', code: 'Digit8', mod: true }], 'YES', 'YES'),
+  MOD_9: tab([{ key: '9', code: 'Digit9', mod: true }], 'YES', 'YES'),
 
-  // Quit, close, minimise: a shell blocks these (its window's close event, before-input-event)
+  // Quit, close, minimise: a shell blocks the ones a page can't (its window's close event,
+  // before-input-event). On Windows a page prevents Alt+F4 and Ctrl+Shift+Q; Linux is unchecked.
   ALT_F4: {
     ...k([{ key: 'F4', code: 'F4', alt: true }]),
     platforms: DESKTOP_NOT_MAC,
     blockable: 'NO',
+    blockableExceptions: [{ platforms: ['WINDOWS'], blockable: 'YES' }],
   },
   MOD_Q: {
     ...k([{ key: 'q', code: 'KeyQ', mod: true }]),
     platforms: ['MACOS', 'LINUX'],
     blockable: 'NO',
+    blockableExceptions: [{ browsers: ['SAFARI'], blockable: 'YES' }],
   },
   MOD_SHIFT_Q: {
     ...k([{ key: 'q', code: 'KeyQ', mod: true, shift: true }]),
     platforms: DESKTOP_NOT_MAC,
     blockable: 'NO',
+    blockableExceptions: [{ platforms: ['WINDOWS'], blockable: 'YES' }],
   },
-  MOD_M: { ...k([{ key: 'm', code: 'KeyM', mod: true }]), platforms: MAC, blockable: 'NO' },
+  MOD_M: { ...k([{ key: 'm', code: 'KeyM', mod: true }]), platforms: MAC },
 
   // The OS: out of a shell's reach too
   META: {
@@ -543,7 +536,10 @@ export const BROWSER_BEHAVIORS: { readonly [id in BrowserBehaviorId]: BrowserBeh
   // Mouse
   RIGHT_CLICK_CANVAS: gesture('MOUSE', ['CONTEXTMENU']),
   MIDDLE_CLICK_CANVAS: gesture('MOUSE', ['MOUSEDOWN', 'MOUSEUP']),
-  BACK_FORWARD_BUTTONS: gesture('MOUSE', ['MOUSEUP']),
+  BACK_FORWARD_BUTTONS: {
+    ...gesture('MOUSE', ['MOUSEUP']),
+    blockableExceptions: [{ browsers: ['FIREFOX'], blockable: 'NO' }],
+  },
   MOD_WHEEL_ZOOM: gesture('MOUSE', ['WHEEL']),
   WHEEL_SCROLL: gesture('MOUSE', ['WHEEL']),
   SHIFT_WHEEL: gesture('MOUSE', ['WHEEL']),
@@ -608,8 +604,8 @@ export const getBrowserBehaviorChords = (
  * Whether a page can block a browser behaviour in a browser on a platform: the entry's
  * `blockable`, or the first exception that matches both.
  * @example
- * getBrowserBehaviorBlockable('F12', 'CHROMIUM', 'WINDOWS'); // 'YES'
- * getBrowserBehaviorBlockable('F12', 'FIREFOX', 'WINDOWS'); // 'NO'
+ * getBrowserBehaviorBlockable('MOD_W', 'CHROMIUM', 'WINDOWS'); // 'KEYBOARD_LOCK'
+ * getBrowserBehaviorBlockable('MOD_W', 'FIREFOX', 'WINDOWS'); // 'NO'
  */
 export const getBrowserBehaviorBlockable = (
   id: BrowserBehaviorId,

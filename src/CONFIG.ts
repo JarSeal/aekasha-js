@@ -81,18 +81,18 @@ const config: AppConfig = {
     far: 1000,
     zoom: 1,
   },
-  browserKeyboardLock: true,
-  fullscreenOnFirstInput: { prodTest: true },
-  defaultBrowserBehavior: {
-    RIGHT_CLICK_CANVAS: false,
-    TEXT_SELECTION: true,
-    MOD_WHEEL_ZOOM: false,
-    MOD_A: false,
-    MOD_S: false,
-    MOD_P: false,
-    MOD_D: false,
-    MOD_W: false,
-  },
+  // browserKeyboardLock: true,
+  // fullscreenOnFirstInput: { prodTest: true },
+  // defaultBrowserBehavior: {
+  //   RIGHT_CLICK_CANVAS: false,
+  //   TEXT_SELECTION: true,
+  //   MOD_WHEEL_ZOOM: false,
+  //   MOD_A: false,
+  //   MOD_S: false,
+  //   MOD_P: false,
+  //   MOD_D: false,
+  //   MOD_W: false,
+  // },
 };
 
 export default config;

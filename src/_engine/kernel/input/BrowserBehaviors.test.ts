@@ -98,13 +98,17 @@ describe('getBrowserBehaviorChords', () => {
 describe('getBrowserBehaviorBlockable', () => {
   it('reads the entry’s value, or the first exception matching the browser and platform', () => {
     expect(getBrowserBehaviorBlockable('F5', 'FIREFOX', 'LINUX')).toBe('YES');
-    expect(getBrowserBehaviorBlockable('F12', 'CHROMIUM', 'WINDOWS')).toBe('YES');
-    expect(getBrowserBehaviorBlockable('F12', 'FIREFOX', 'WINDOWS')).toBe('NO');
-    expect(getBrowserBehaviorBlockable('MOD_H', 'CHROMIUM', 'WINDOWS')).toBe('YES');
-    expect(getBrowserBehaviorBlockable('MOD_H', 'SAFARI', 'MACOS')).toBe('NO');
+    expect(getBrowserBehaviorBlockable('F12', 'FIREFOX', 'WINDOWS')).toBe('YES');
     expect(getBrowserBehaviorBlockable('MOD_W', 'CHROMIUM', 'LINUX')).toBe('KEYBOARD_LOCK');
+    expect(getBrowserBehaviorBlockable('MOD_W', 'FIREFOX', 'WINDOWS')).toBe('NO');
+    expect(getBrowserBehaviorBlockable('MOD_W', 'SAFARI', 'MACOS')).toBe('YES');
+    expect(getBrowserBehaviorBlockable('MOD_1', 'FIREFOX', 'MACOS')).toBe('YES');
+    expect(getBrowserBehaviorBlockable('MOD_PAGE_UP', 'CHROMIUM', 'WINDOWS')).toBe('KEYBOARD_LOCK');
+    expect(getBrowserBehaviorBlockable('ESCAPE', 'SAFARI', 'MACOS')).toBe('NO');
+    expect(getBrowserBehaviorBlockable('ALT_F4', 'CHROMIUM', 'WINDOWS')).toBe('YES');
+    expect(getBrowserBehaviorBlockable('ALT_F4', 'CHROMIUM', 'LINUX')).toBe('NO');
+    expect(getBrowserBehaviorBlockable('MOD_Q', 'SAFARI', 'MACOS')).toBe('YES');
+    expect(getBrowserBehaviorBlockable('MOD_Q', 'CHROMIUM', 'MACOS')).toBe('NO');
     expect(getBrowserBehaviorBlockable('META_TAB', 'SAFARI', 'MACOS')).toBe('NO');
-    expect(getBrowserBehaviorBlockable('MOD_ALT_C', 'CHROMIUM', 'MACOS')).toBe('YES');
-    expect(getBrowserBehaviorBlockable('MOD_ALT_C', 'FIREFOX', 'MACOS')).toBe('NO');
   });
 });

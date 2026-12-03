@@ -1,9 +1,9 @@
 // The browser behaviours' descriptions and per-browser notes (p770 D1): what the debug env's
 // warnings, the `browserDefaults` check scene and the Hub's table show. Debug only, so none of
-// it ships; the catalogue itself is `BrowserBehaviors.ts`. `unverified` marks an entry whose
-// `blockable` is still the plan's expectation: the check scene's manual matrix (p770 Phase 2)
-// clears it with the result.
-import type { BrowserBehaviorId } from '../BrowserBehaviors';
+// it ships; the catalogue itself is `BrowserBehaviors.ts`. Its `blockable` values are the check
+// scene's manual matrix (p770 Phase 2, `BROWSER_BEHAVIOR_MATRIX_RUNS`); `unverified` marks an entry
+// whose value is still the plan's expectation.
+import type { BrowserBehaviorId, BrowserFamily, BrowserPlatform } from '../BrowserBehaviors';
 
 /**
  * A browser behaviour's catalogue group, for the lists.
@@ -62,8 +62,74 @@ export const BROWSER_BEHAVIOR_GROUP_TITLES: { readonly [group in BrowserBehavior
   TOUCH: 'Touch',
 };
 
-const TAB_LOCK_NOTE =
-  'The browser keeps it. Chromium’s Keyboard Lock may reach it while the page is fullscreen.';
+/**
+ * A run of the manual matrix in the check scene (`browserDefaults`): a browser on a platform, each
+ * entry tried by hand.
+ * @internal
+ */
+export type BrowserBehaviorMatrixRun = {
+  /** The day it ran, `YYYY-MM-DD` */
+  date: string;
+  browser: BrowserFamily;
+  platform: BrowserPlatform;
+  /** The browser and its version, from the user agent */
+  version: string;
+  /** `browserKeyboardLock` was on, the tab keys tried fullscreen */
+  keyboardLock: boolean;
+};
+
+/**
+ * The manual matrix's runs the catalogue's `blockable` values and these notes record.
+ * @internal
+ */
+export const BROWSER_BEHAVIOR_MATRIX_RUNS: readonly BrowserBehaviorMatrixRun[] = [
+  {
+    date: '2026-12-03',
+    browser: 'CHROMIUM',
+    platform: 'WINDOWS',
+    version: 'Chrome 157',
+    keyboardLock: true,
+  },
+  {
+    date: '2026-12-03',
+    browser: 'FIREFOX',
+    platform: 'WINDOWS',
+    version: 'Firefox 161',
+    keyboardLock: true,
+  },
+  {
+    date: '2026-12-03',
+    browser: 'CHROMIUM',
+    platform: 'MACOS',
+    version: 'Chrome 139',
+    keyboardLock: true,
+  },
+  {
+    date: '2026-12-03',
+    browser: 'SAFARI',
+    platform: 'MACOS',
+    version: 'Safari 26.5',
+    keyboardLock: true,
+  },
+  {
+    date: '2026-12-03',
+    browser: 'FIREFOX',
+    platform: 'MACOS',
+    version: 'Firefox 158',
+    keyboardLock: true,
+  },
+];
+
+/** A tab or window key's note: Chromium's Keyboard Lock reaches it, and what Firefox and Safari
+ * (no Keyboard Lock) do */
+const tabNote = (firefox: 'YES' | 'NO', safari?: 'YES' | 'NO') =>
+  [
+    'Chromium keeps it unless the page is fullscreen with the keyboard lock.',
+    firefox === 'YES' ? 'Firefox lets a page prevent it.' : 'Firefox keeps it.',
+    safari && (safari === 'YES' ? 'Safari lets a page prevent it.' : 'Safari keeps it.'),
+  ]
+    .filter(Boolean)
+    .join(' ');
 
 /**
  * Every browser behaviour's description, by id.
@@ -81,22 +147,23 @@ export const BROWSER_BEHAVIOR_NOTES: { readonly [id in BrowserBehaviorId]: Brows
     group: 'FUNCTION_KEYS',
     behavior: 'Moves the focus to the address bar',
     note: 'Also the UI kit’s window cycle key, which takes it while a window is open.',
-    unverified: true,
   },
   F7: { group: 'FUNCTION_KEYS', behavior: 'Asks to turn caret browsing on' },
   SHIFT_F7: {
     group: 'FUNCTION_KEYS',
     behavior: 'Opens Firefox’s Style Editor',
-    note: 'The main loop’s debug key. Whether Firefox lets a page prevent it is p990’s open check.',
-    unverified: true,
+    note: 'The main loop’s debug key. Firefox lets a page prevent it.',
   },
   F10: { group: 'FUNCTION_KEYS', behavior: 'Shows the menu bar (Windows, Linux)' },
-  F11: { group: 'FUNCTION_KEYS', behavior: 'Toggles the browser’s fullscreen', unverified: true },
+  F11: {
+    group: 'FUNCTION_KEYS',
+    behavior: 'Toggles the browser’s fullscreen (Windows, Linux)',
+    note: 'macOS’s is ⌃⌘F, and F11 is the OS’s there.',
+  },
   F12: {
     group: 'FUNCTION_KEYS',
     behavior: 'Opens the DevTools',
-    note: 'Expected: Chromium lets a page prevent it, Firefox doesn’t.',
-    unverified: true,
+    note: 'The browser’s menu still opens them.',
   },
 
   // Reload and navigation
@@ -119,24 +186,24 @@ export const BROWSER_BEHAVIOR_NOTES: { readonly [id in BrowserBehaviorId]: Brows
     behavior: 'Stops loading; leaves fullscreen and pointer lock',
     note:
       'A page prevents the stop. Leaving fullscreen or pointer lock stays the browser’s, except ' +
-      'with Keyboard Lock in Chromium: then holding Esc leaves.',
+      'with Keyboard Lock in Chromium: then holding Esc leaves. Firefox and Safari leave on the ' +
+      'press, and the page never sees it.',
   },
 
   // Address bar and search
-  MOD_L: { group: 'ADDRESS_BAR', behavior: 'Focuses the address bar', unverified: true },
+  MOD_L: { group: 'ADDRESS_BAR', behavior: 'Focuses the address bar' },
   ALT_D: {
     group: 'ADDRESS_BAR',
     behavior: 'Focuses the address bar (Windows, Linux)',
-    unverified: true,
   },
-  MOD_K: { group: 'ADDRESS_BAR', behavior: 'Focuses the search bar', unverified: true },
-  MOD_E: { group: 'ADDRESS_BAR', behavior: 'Focuses the search bar', unverified: true },
+  MOD_K: { group: 'ADDRESS_BAR', behavior: 'Focuses the search bar' },
+  MOD_E: { group: 'ADDRESS_BAR', behavior: 'Focuses the search bar' },
 
   // Page
   MOD_S: { group: 'PAGE', behavior: 'Saves the page' },
   MOD_O: { group: 'PAGE', behavior: 'Opens a file' },
   MOD_P: { group: 'PAGE', behavior: 'Prints the page' },
-  MOD_U: { group: 'PAGE', behavior: 'Shows the page’s source', unverified: true },
+  MOD_U: { group: 'PAGE', behavior: 'Shows the page’s source' },
   MOD_F: { group: 'PAGE', behavior: 'Find' },
   MOD_G: { group: 'PAGE', behavior: 'Find next' },
   MOD_SHIFT_G: { group: 'PAGE', behavior: 'Find previous' },
@@ -158,62 +225,55 @@ export const BROWSER_BEHAVIOR_NOTES: { readonly [id in BrowserBehaviorId]: Brows
   MOD_H: {
     group: 'PAGE',
     behavior: 'Shows the history (Windows, Linux); hides the browser (macOS)',
-    note: 'macOS keeps ⌘H.',
+    note: 'A page prevents ⌘H on macOS too.',
   },
-  MOD_J: { group: 'PAGE', behavior: 'Shows the downloads', unverified: true },
-  MOD_SHIFT_B: { group: 'PAGE', behavior: 'Toggles the bookmarks bar', unverified: true },
-  MOD_SHIFT_O: { group: 'PAGE', behavior: 'Opens the bookmarks manager', unverified: true },
+  MOD_J: { group: 'PAGE', behavior: 'Shows the downloads' },
+  MOD_SHIFT_B: { group: 'PAGE', behavior: 'Toggles the bookmarks bar' },
+  MOD_SHIFT_O: { group: 'PAGE', behavior: 'Opens the bookmarks manager' },
   MOD_SHIFT_DELETE: {
     group: 'PAGE',
     behavior: 'Clears the browsing data (Windows, Linux)',
-    unverified: true,
   },
   MOD_SHIFT_BACKSPACE: {
     group: 'PAGE',
     behavior: 'Clears the browsing data (macOS: ⌘⇧⌫)',
-    unverified: true,
   },
 
   // DevTools
-  MOD_SHIFT_I: {
-    group: 'DEVTOOLS',
-    behavior: 'Opens the DevTools (Windows, Linux)',
-    note: 'Expected: Chromium lets a page prevent it, Firefox doesn’t.',
-    unverified: true,
-  },
+  MOD_SHIFT_I: { group: 'DEVTOOLS', behavior: 'Opens the DevTools (Windows, Linux)' },
   MOD_SHIFT_J: {
     group: 'DEVTOOLS',
     behavior: 'Opens the console (Chromium), the browser console (Firefox)',
-    unverified: true,
   },
-  MOD_SHIFT_C: { group: 'DEVTOOLS', behavior: 'Picks an element to inspect', unverified: true },
-  MOD_ALT_I: { group: 'DEVTOOLS', behavior: 'Opens the DevTools (macOS)', unverified: true },
-  MOD_ALT_J: { group: 'DEVTOOLS', behavior: 'Opens Chromium’s console (macOS)', unverified: true },
+  MOD_SHIFT_C: { group: 'DEVTOOLS', behavior: 'Picks an element to inspect' },
+  MOD_ALT_I: { group: 'DEVTOOLS', behavior: 'Opens the DevTools (macOS)' },
+  MOD_ALT_J: { group: 'DEVTOOLS', behavior: 'Opens Chromium’s console (macOS)' },
   MOD_ALT_C: {
     group: 'DEVTOOLS',
     behavior: 'Opens the Elements panel (Chromium), the inspector (Firefox), the console (Safari)',
     note: 'macOS only; Safari’s needs its Develop menu turned on.',
-    unverified: true,
   },
   MOD_SHIFT_K: {
     group: 'DEVTOOLS',
     behavior: 'Opens Firefox’s console (Windows, Linux)',
-    unverified: true,
   },
   MOD_SHIFT_E: {
     group: 'DEVTOOLS',
     behavior: 'Opens Firefox’s network panel (Windows, Linux)',
-    unverified: true,
   },
-  MOD_ALT_K: { group: 'DEVTOOLS', behavior: 'Opens Firefox’s console (macOS)', unverified: true },
+  MOD_ALT_K: { group: 'DEVTOOLS', behavior: 'Opens Firefox’s console (macOS)' },
   MOD_ALT_E: {
     group: 'DEVTOOLS',
     behavior: 'Opens Firefox’s network panel (macOS)',
-    unverified: true,
   },
 
   // Find as you type
-  SLASH: { group: 'FIND_AS_YOU_TYPE', behavior: 'Firefox’s quick find' },
+  SLASH: {
+    group: 'FIND_AS_YOU_TYPE',
+    behavior: 'Firefox’s quick find',
+    note: 'Matched without Shift: on a layout whose / needs Shift (Nordic, German) it isn’t prevented.',
+    unverified: true,
+  },
   APOSTROPHE: { group: 'FIND_AS_YOU_TYPE', behavior: 'Firefox’s quick find in links' },
 
   // Scrolling
@@ -255,164 +315,145 @@ export const BROWSER_BEHAVIOR_NOTES: { readonly [id in BrowserBehaviorId]: Brows
   MOD_T: {
     group: 'TABS_AND_WINDOWS',
     behavior: 'Opens a tab',
-    note: TAB_LOCK_NOTE,
-    unverified: true,
+    note: tabNote('NO', 'YES'),
   },
   MOD_N: {
     group: 'TABS_AND_WINDOWS',
     behavior: 'Opens a window',
-    note: TAB_LOCK_NOTE,
-    unverified: true,
+    note: tabNote('NO', 'YES'),
   },
   MOD_SHIFT_N: {
     group: 'TABS_AND_WINDOWS',
-    behavior: 'Opens a private window (Chromium)',
-    note: TAB_LOCK_NOTE,
-    unverified: true,
+    behavior: 'Opens a private window (Chromium, Safari); reopens the last closed window (Firefox)',
+    note: tabNote('YES', 'YES'),
   },
   MOD_SHIFT_P: {
     group: 'TABS_AND_WINDOWS',
     behavior: 'Opens a private window (Firefox)',
-    note: TAB_LOCK_NOTE,
-    unverified: true,
+    note: 'Firefox keeps it.',
   },
   MOD_W: {
     group: 'TABS_AND_WINDOWS',
     behavior: 'Closes the tab',
-    note: TAB_LOCK_NOTE,
-    unverified: true,
+    note: tabNote('NO', 'YES'),
   },
   MOD_F4: {
     group: 'TABS_AND_WINDOWS',
     behavior: 'Closes the tab (Windows, Linux)',
-    note: TAB_LOCK_NOTE,
-    unverified: true,
+    note: tabNote('NO'),
   },
   MOD_SHIFT_W: {
     group: 'TABS_AND_WINDOWS',
     behavior: 'Closes the window',
-    note: TAB_LOCK_NOTE,
-    unverified: true,
+    note: tabNote('NO', 'YES'),
   },
   MOD_SHIFT_T: {
     group: 'TABS_AND_WINDOWS',
     behavior: 'Reopens the last closed tab',
-    note: TAB_LOCK_NOTE,
-    unverified: true,
+    note: tabNote('YES', 'YES'),
   },
   CTRL_TAB: {
     group: 'TABS_AND_WINDOWS',
     behavior: 'Goes to the next tab',
-    note: `Ctrl on macOS too. ${TAB_LOCK_NOTE}`,
-    unverified: true,
+    note: `Ctrl on macOS too. ${tabNote('NO', 'NO')}`,
   },
   CTRL_SHIFT_TAB: {
     group: 'TABS_AND_WINDOWS',
     behavior: 'Goes to the previous tab',
-    note: `Ctrl on macOS too. ${TAB_LOCK_NOTE}`,
-    unverified: true,
+    note: `Ctrl on macOS too. ${tabNote('NO', 'NO')}`,
   },
   MOD_PAGE_UP: {
     group: 'TABS_AND_WINDOWS',
     behavior: 'Goes to the previous tab (Windows, Linux)',
-    note: TAB_LOCK_NOTE,
-    unverified: true,
+    note: tabNote('NO'),
   },
   MOD_PAGE_DOWN: {
     group: 'TABS_AND_WINDOWS',
     behavior: 'Goes to the next tab (Windows, Linux)',
-    note: TAB_LOCK_NOTE,
-    unverified: true,
+    note: tabNote('NO'),
   },
   MOD_1: {
     group: 'TABS_AND_WINDOWS',
     behavior: 'Goes to tab 1',
-    note: TAB_LOCK_NOTE,
-    unverified: true,
+    note: tabNote('YES', 'YES'),
   },
   MOD_2: {
     group: 'TABS_AND_WINDOWS',
     behavior: 'Goes to tab 2',
-    note: TAB_LOCK_NOTE,
-    unverified: true,
+    note: tabNote('YES', 'YES'),
   },
   MOD_3: {
     group: 'TABS_AND_WINDOWS',
     behavior: 'Goes to tab 3',
-    note: TAB_LOCK_NOTE,
-    unverified: true,
+    note: tabNote('YES', 'YES'),
   },
   MOD_4: {
     group: 'TABS_AND_WINDOWS',
     behavior: 'Goes to tab 4',
-    note: TAB_LOCK_NOTE,
-    unverified: true,
+    note: tabNote('YES', 'YES'),
   },
   MOD_5: {
     group: 'TABS_AND_WINDOWS',
     behavior: 'Goes to tab 5',
-    note: TAB_LOCK_NOTE,
-    unverified: true,
+    note: tabNote('YES', 'YES'),
   },
   MOD_6: {
     group: 'TABS_AND_WINDOWS',
     behavior: 'Goes to tab 6',
-    note: TAB_LOCK_NOTE,
-    unverified: true,
+    note: tabNote('YES', 'YES'),
   },
   MOD_7: {
     group: 'TABS_AND_WINDOWS',
     behavior: 'Goes to tab 7',
-    note: TAB_LOCK_NOTE,
-    unverified: true,
+    note: tabNote('YES', 'YES'),
   },
   MOD_8: {
     group: 'TABS_AND_WINDOWS',
     behavior: 'Goes to tab 8',
-    note: TAB_LOCK_NOTE,
-    unverified: true,
+    note: tabNote('YES', 'YES'),
   },
   MOD_9: {
     group: 'TABS_AND_WINDOWS',
     behavior: 'Goes to the last tab',
-    note: TAB_LOCK_NOTE,
-    unverified: true,
+    note: tabNote('YES', 'YES'),
   },
 
   // Quit, close, minimise
   ALT_F4: {
     group: 'QUIT',
     behavior: 'Closes the window (Windows, Linux)',
-    note: 'A desktop shell blocks it with its window’s close event.',
+    note:
+      'A page prevents it on Windows (Chromium, Firefox); Linux’s window manager is unchecked. ' +
+      'A desktop shell blocks it with its window’s close event.',
   },
   MOD_Q: {
     group: 'QUIT',
     behavior: 'Quits the browser (macOS; Firefox on Linux)',
-    note: 'A desktop shell blocks it with its window’s close event.',
+    note:
+      'Safari lets a page prevent it; Chromium keeps it. A desktop shell blocks it with its ' +
+      'window’s close event.',
   },
   MOD_SHIFT_Q: {
     group: 'QUIT',
     behavior: 'Quits the browser (Chrome on Linux, Firefox on Windows)',
-    note: 'A desktop shell blocks it.',
+    note: 'A page prevents it on Windows; Linux is unchecked. A desktop shell blocks it.',
   },
   MOD_M: {
     group: 'QUIT',
     behavior: 'Minimises the window (macOS)',
-    note: 'A desktop shell blocks it.',
+    note: 'Chromium, Firefox and Safari let a page prevent it.',
   },
 
   // The OS
   META: {
     group: 'OS',
     behavior: 'Opens the OS’s start menu (Windows, Linux)',
-    note: 'Keyboard Lock may reach it on some systems.',
-    unverified: true,
+    note: 'Chromium’s Keyboard Lock doesn’t reach it on Windows.',
   },
   ALT_TAB: {
     group: 'OS',
     behavior: 'Switches apps (Windows, Linux)',
-    note: 'Keyboard Lock may reach it on some systems.',
-    unverified: true,
+    note: 'Chromium’s Keyboard Lock doesn’t reach it on Windows.',
   },
   META_TAB: { group: 'OS', behavior: 'Switches apps (macOS)' },
   META_SPACE: { group: 'OS', behavior: 'Opens Spotlight (macOS)' },
@@ -431,7 +472,7 @@ export const BROWSER_BEHAVIOR_NOTES: { readonly [id in BrowserBehaviorId]: Brows
   BACK_FORWARD_BUTTONS: {
     group: 'MOUSE',
     behavior: 'The mouse’s back and forward buttons (4, 5) navigate',
-    unverified: true,
+    note: 'Firefox navigates without a mouseup the page could prevent. Safari is unchecked.',
   },
   MOD_WHEEL_ZOOM: {
     group: 'MOUSE',

@@ -1,7 +1,7 @@
 Status: in progress | Phase 1 implemented
 Category: Input, Shortcuts, Key bindings
 Blocks: p771_app-input-bindings-gather.md (the binding groups, D10)
-Related: `src/_engine/kernel/input/CLAUDE.md` (Input devices, Action maps), `src/_engine/debug/CLAUDE.md` (the default debug keys and the Debug key shortcuts dialog), `src/_engine/kernel/render/CLAUDE.md` (Views: Input), p990_follow-ups-from-done-plans.md (Checks never run by hand: whether Firefox opens its Style Editor on Shift+F7)
+Related: `src/_engine/kernel/input/CLAUDE.md` (Input devices, Action maps), `src/_engine/debug/CLAUDE.md` (the default debug keys and the Debug key shortcuts dialog), `src/_engine/kernel/render/CLAUDE.md` (Views: Input)
 
 # Browser Default Key and Mouse Behaviour Mapping and Key Binding Refactoring
 
@@ -421,7 +421,7 @@ As built:
 6. The `browserDefaults` check scene. The manual matrix, its results written back into the
    catalogue's `blockable` values and the notes. p990's Shift+F7 line removed.
 
-As built (steps 1-6, the matrix pending):
+As built:
 
 - `kernel/input/BrowserBehavior.ts` prevents the keys in the bubble phase, not D6's capture: the
   UI kit's game menus (`ui/game/SpatialNavigation.ts`) and its colour picker skip a key whose
@@ -452,6 +452,35 @@ As built (steps 1-6, the matrix pending):
   engine's), a result per entry ("Not tried", "Blocked", "Browser acted") saved in localStorage
   (`AEK_browserDefaultsCheck`) by `<browser>/<platform>` with the scene's prevented set and lock,
   and "Copy results" (a Markdown table for the matrix).
+- The matrix (2026-12-03): Chrome 157 and Firefox 161 on Windows, Chrome 139, Safari 26.5 and
+  Firefox 158 on macOS, each with `browserKeyboardLock` on (the tab keys tried fullscreen). No
+  Linux run. The runs are `BROWSER_BEHAVIOR_MATRIX_RUNS` in the notes module (for Phase 6's Hub
+  table). What it changed in the catalogue (D1's table above stays the expectation):
+  - `YES` where `NO` or "verify" was expected: `SHIFT_F7` (Firefox: p990's check, its line
+    removed), `F12`, `MOD_SHIFT_I`, `MOD_SHIFT_J`, `MOD_SHIFT_C`, `MOD_ALT_I`, `MOD_ALT_C`,
+    `MOD_SHIFT_K`, `MOD_SHIFT_E`, `MOD_ALT_K`, `MOD_ALT_E` (Firefox's DevTools keys), `MOD_H` and
+    `MOD_M` on macOS, `ALT_F4` and `MOD_SHIFT_Q` on Windows (Linux stays `NO`, unchecked), `MOD_Q`
+    in Safari.
+  - The tab and window keys: `KEYBOARD_LOCK` confirmed in Chromium (without the lock, untried),
+    and an exception each for Firefox and Safari, which have no Keyboard Lock (the `tab()`
+    helper's two arguments). Firefox prevents `MOD_SHIFT_N`, `MOD_SHIFT_T` and `MOD_1`…`MOD_9` and
+    keeps the rest; Safari prevents all but `CTRL_TAB` and `CTRL_SHIFT_TAB`. `MOD_SHIFT_P`
+    (Firefox only) is plain `NO`; `ESCAPE` is `NO` in Firefox and Safari.
+  - `F11` is Windows and Linux only (`NO`): macOS's browser fullscreen is ⌃⌘F, F11 the OS's.
+  - `META`, `ALT_TAB` stay `NO`: Chromium's Keyboard Lock doesn't reach them on Windows.
+  - `BACK_FORWARD_BUTTONS`: `NO` in Firefox (it navigated with no mouseup the page saw); Safari
+    untried.
+  - Every `unverified` mark is cleared but `SLASH`'s, newly set: Firefox's quick find opened on
+    both platforms and the page didn't see the key. The likely cause is the matching, not the
+    browser: the chord is `/` without Shift, and on a layout whose `/` needs Shift (Nordic,
+    German) neither the engine nor the scene's log matches it. Open: match the find-as-you-type
+    characters whatever Shift is.
+  - The debug env's Keyboard Lock note (outside Chromium) now reads the entries' Chromium value,
+    since Firefox's and Safari's are no longer `KEYBOARD_LOCK`.
+  - Results the catalogue doesn't follow, to try again: Safari marked `META_TAB` and `META_SPACE`
+    (OS keys) blocked, and Firefox on Windows `META`, with no event seen by the page. Safari's
+    "Page saw" column is empty for its keys because the scene's log isn't saved across a reload
+    (the results are).
 
 ### Phase 3: The per-view key lists and `debugKeyBindings`
 

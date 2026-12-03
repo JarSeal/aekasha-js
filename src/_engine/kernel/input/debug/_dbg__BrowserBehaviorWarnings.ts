@@ -44,6 +44,10 @@ export const warnBrowserBehaviors = ({
   let hasLockEntry = false;
   for (const id of prevented) {
     if (!isBrowserBehaviorOnPlatform(id, platform)) continue;
+    // Chromium's value: Firefox's and Safari's entries say what they do without the lock
+    if (getBrowserBehaviorBlockable(id, 'CHROMIUM', platform) === 'KEYBOARD_LOCK') {
+      hasLockEntry = true;
+    }
     const blockable = getBrowserBehaviorBlockable(id, family, platform);
     if (blockable === 'NO') {
       const shell =
@@ -56,7 +60,6 @@ export const warnBrowserBehaviors = ({
         `defaultBrowserBehavior: ${describe(id)} is set to false, but a page cannot prevent it in this browser (${family}, ${platform}). ${shell}`
       );
     } else if (blockable === 'KEYBOARD_LOCK') {
-      hasLockEntry = true;
       if (!keyboardLock) {
         warnOnce(
           `LOCK:${id}`,
@@ -70,7 +73,7 @@ export const warnBrowserBehaviors = ({
     warnOnce(
       'LOCK_API',
       llog,
-      `browserKeyboardLock: the Keyboard Lock API is Chromium only, so in this browser (${family}) the tab and window keys stay the browser's.`
+      `browserKeyboardLock: the Keyboard Lock API is Chromium only, so in this browser (${family}) a tab or window key is prevented only where a page can prevent it on its own.`
     );
   }
 };
