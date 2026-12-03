@@ -95,6 +95,14 @@ const createKernelSceneShape = <M extends z.ZodType, T extends z.ZodType>(
     .array(z.union([z.string(), InlineImportedAssetSchema]))
     .optional()
     .describe('Imported asset ids, or inline imports of src/public files.'),
+  /** The input maps (`*.inputMap.json` ids) the scene uses: the scene load creates them, active
+   * only in this scene. A map no scene names is the app's, active everywhere. */
+  inputMaps: z
+    .array(z.string())
+    .optional()
+    .describe(
+      'Input map ids (*.inputMap.json) the scene uses, active only in it. A map no scene names is active everywhere.'
+    ),
 });
 
 /**

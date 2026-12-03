@@ -30,6 +30,23 @@ export type ActionDef = {
 /** A map's actions by id. */
 export type ActionDefs = { readonly [actionId: string]: ActionDef };
 
+// p771 D2
+/**
+ * The app's input maps (`*.inputMap.json`) by id, each its actions' types by action id: what types
+ * a map read from the gathered data. Empty here; the gather's `src/generated/inputMaps.d.ts`
+ * augments it with every map, as an app augments `ComponentDataMap`.
+ * @example
+ * ```ts
+ * declare module 'aekasha' {
+ *   interface InputMapDefs {
+ *     player: { move: { type: 'AXIS_2D' }; jump: { type: 'BUTTON' } };
+ *   }
+ * }
+ * ```
+ */
+// eslint-disable-next-line @typescript-eslint/no-empty-object-type -- augmented by the gather
+export interface InputMapDefs {}
+
 /**
  * A set of maps enabled or suspended together
  * ({@link _engine/kernel/input/Actions!setActionContextEnabled}):

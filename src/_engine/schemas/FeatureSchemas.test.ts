@@ -27,7 +27,7 @@ const mesh = { props: { geo: 'box', mat: 'grey' } };
 describe('createSceneAssetSchema', () => {
   it('adds each part’s fields after the kernel’s, in part order', () => {
     const keys = Object.keys(createSceneAssetSchema([fogPart, wobblePart]).shape);
-    expect(keys.slice(keys.indexOf('importedAssets') + 1)).toEqual([
+    expect(keys.slice(keys.indexOf('inputMaps') + 1)).toEqual([
       'fogDensity',
       'wobbleScene',
       'id',

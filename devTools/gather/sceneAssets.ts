@@ -38,6 +38,7 @@ import { addTextureClosure } from './textureClosure';
 import { declareTextureSetArrayMembers } from './textureSetArrays';
 import { resolveTextureSets } from './textureSets';
 import { resolveFonts, resolveTexts } from './fonts';
+import { resolveInputMaps } from './inputMaps';
 import { resolveMaterialDecalFonts, resolveSceneDecals } from './sceneDecals';
 
 /** A scene as the scene pass resolves it: its JSON with its own save entry */
@@ -432,4 +433,5 @@ export const resolveSceneAssets = (run: SceneRun) => {
   declareTextureSetArrayMembers(run, (texId) => resolveTextureAsset(run, run.reg.textures[texId]));
   resolveImportedAssets(run);
   resolvePostFx(run);
+  resolveInputMaps(run);
 };

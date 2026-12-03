@@ -47,62 +47,65 @@
     "importedAssets": {
       "$ref": "#/definitions/__schema434"
     },
-    "skyboxes": {
+    "inputMaps": {
       "$ref": "#/definitions/__schema467"
     },
+    "skyboxes": {
+      "$ref": "#/definitions/__schema469"
+    },
     "postFx": {
-      "$ref": "#/definitions/__schema629"
+      "$ref": "#/definitions/__schema631"
     },
     "postFxEnabled": {
-      "$ref": "#/definitions/__schema648"
+      "$ref": "#/definitions/__schema650"
     },
     "spatialDomains": {
-      "$ref": "#/definitions/__schema649"
+      "$ref": "#/definitions/__schema651"
     },
     "impostors": {
-      "$ref": "#/definitions/__schema660"
-    },
-    "streaming": {
       "$ref": "#/definitions/__schema662"
     },
+    "streaming": {
+      "$ref": "#/definitions/__schema664"
+    },
     "mergeGroups": {
-      "$ref": "#/definitions/__schema679"
+      "$ref": "#/definitions/__schema681"
     },
     "mergeMaterials": {
-      "$ref": "#/definitions/__schema697"
+      "$ref": "#/definitions/__schema699"
     },
     "textureSets": {
-      "$ref": "#/definitions/__schema700"
-    },
-    "textureSetArrays": {
       "$ref": "#/definitions/__schema702"
     },
-    "terrainBlocks": {
-      "$ref": "#/definitions/__schema711"
+    "textureSetArrays": {
+      "$ref": "#/definitions/__schema704"
     },
-    "decalSets": {
+    "terrainBlocks": {
       "$ref": "#/definitions/__schema713"
     },
-    "surfaceConditions": {
+    "decalSets": {
       "$ref": "#/definitions/__schema715"
     },
+    "surfaceConditions": {
+      "$ref": "#/definitions/__schema717"
+    },
     "fogs": {
-      "$ref": "#/definitions/__schema734"
+      "$ref": "#/definitions/__schema736"
     },
     "scatters": {
-      "$ref": "#/definitions/__schema781"
-    },
-    "worldBounds": {
       "$ref": "#/definitions/__schema783"
     },
-    "fonts": {
-      "$ref": "#/definitions/__schema792"
+    "worldBounds": {
+      "$ref": "#/definitions/__schema785"
     },
-    "texts": {
+    "fonts": {
       "$ref": "#/definitions/__schema794"
     },
+    "texts": {
+      "$ref": "#/definitions/__schema796"
+    },
     "decals": {
-      "$ref": "#/definitions/__schema837"
+      "$ref": "#/definitions/__schema839"
     },
     "id": {
       "type": "string",
@@ -123,7 +126,7 @@
       "description": "Per scene id, its save entries, newest first: the gatherer applies only the first, over the asset. Written by the debugger and the dev files.",
       "allOf": [
         {
-          "$ref": "#/definitions/__schema871"
+          "$ref": "#/definitions/__schema873"
         }
       ]
     }
@@ -5524,6 +5527,20 @@
       }
     },
     "__schema467": {
+      "description": "Input map ids (*.inputMap.json) the scene uses, active only in it. A map no scene names is active everywhere.",
+      "allOf": [
+        {
+          "$ref": "#/definitions/__schema468"
+        }
+      ]
+    },
+    "__schema468": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      }
+    },
+    "__schema469": {
       "type": "array",
       "items": {
         "anyOf": [
@@ -5534,58 +5551,58 @@
             "type": "object",
             "properties": {
               "id": {
-                "$ref": "#/definitions/__schema468"
-              },
-              "isDefault": {
-                "$ref": "#/definitions/__schema469"
-              },
-              "preset": {
                 "$ref": "#/definitions/__schema470"
               },
-              "base": {
+              "isDefault": {
                 "$ref": "#/definitions/__schema471"
               },
+              "preset": {
+                "$ref": "#/definitions/__schema472"
+              },
+              "base": {
+                "$ref": "#/definitions/__schema473"
+              },
               "env": {
-                "$ref": "#/definitions/__schema489"
+                "$ref": "#/definitions/__schema491"
               },
               "atmosphere": {
-                "$ref": "#/definitions/__schema498"
+                "$ref": "#/definitions/__schema500"
               },
               "suns": {
-                "$ref": "#/definitions/__schema511"
+                "$ref": "#/definitions/__schema513"
               },
               "moons": {
-                "$ref": "#/definitions/__schema534"
+                "$ref": "#/definitions/__schema536"
               },
               "stars": {
-                "$ref": "#/definitions/__schema557"
+                "$ref": "#/definitions/__schema559"
               },
               "nebulae": {
-                "$ref": "#/definitions/__schema572"
+                "$ref": "#/definitions/__schema574"
               },
               "ambientLight": {
-                "$ref": "#/definitions/__schema588"
+                "$ref": "#/definitions/__schema590"
               },
               "clouds": {
-                "$ref": "#/definitions/__schema594"
+                "$ref": "#/definitions/__schema596"
               },
               "ground": {
-                "$ref": "#/definitions/__schema603"
+                "$ref": "#/definitions/__schema605"
               },
               "dayNight": {
-                "$ref": "#/definitions/__schema609"
+                "$ref": "#/definitions/__schema611"
               },
               "debugData": {
-                "$ref": "#/definitions/__schema620"
-              },
-              "$schema": {
-                "$ref": "#/definitions/__schema621"
-              },
-              "__sourcePath": {
                 "$ref": "#/definitions/__schema622"
               },
-              "__saveData": {
+              "$schema": {
                 "$ref": "#/definitions/__schema623"
+              },
+              "__sourcePath": {
+                "$ref": "#/definitions/__schema624"
+              },
+              "__saveData": {
+                "$ref": "#/definitions/__schema625"
               }
             },
             "required": [
@@ -5596,13 +5613,13 @@
         ]
       }
     },
-    "__schema468": {
+    "__schema470": {
       "type": "string"
     },
-    "__schema469": {
+    "__schema471": {
       "type": "boolean"
     },
-    "__schema470": {
+    "__schema472": {
       "type": "string",
       "enum": [
         "DAY_SKY",
@@ -5611,7 +5628,7 @@
         "SPACE"
       ]
     },
-    "__schema471": {
+    "__schema473": {
       "oneOf": [
         {
           "type": "object",
@@ -5634,25 +5651,25 @@
           "type": "object",
           "properties": {
             "type": {
-              "$ref": "#/definitions/__schema472"
-            },
-            "file": {
-              "$ref": "#/definitions/__schema473"
-            },
-            "path": {
               "$ref": "#/definitions/__schema474"
             },
-            "textureId": {
+            "file": {
               "$ref": "#/definitions/__schema475"
             },
-            "colorSpace": {
+            "path": {
               "$ref": "#/definitions/__schema476"
             },
-            "rotate": {
+            "textureId": {
               "$ref": "#/definitions/__schema477"
             },
-            "intensity": {
+            "colorSpace": {
               "$ref": "#/definitions/__schema478"
+            },
+            "rotate": {
+              "$ref": "#/definitions/__schema479"
+            },
+            "intensity": {
+              "$ref": "#/definitions/__schema480"
             }
           },
           "required": [
@@ -5664,31 +5681,31 @@
           "type": "object",
           "properties": {
             "type": {
-              "$ref": "#/definitions/__schema479"
+              "$ref": "#/definitions/__schema481"
             },
             "fileNames": {
-              "$ref": "#/definitions/__schema480"
-            },
-            "file": {
               "$ref": "#/definitions/__schema482"
             },
-            "path": {
-              "$ref": "#/definitions/__schema483"
-            },
-            "textureId": {
+            "file": {
               "$ref": "#/definitions/__schema484"
             },
-            "colorSpace": {
+            "path": {
               "$ref": "#/definitions/__schema485"
             },
-            "rotate": {
+            "textureId": {
               "$ref": "#/definitions/__schema486"
             },
-            "flipY": {
+            "colorSpace": {
               "$ref": "#/definitions/__schema487"
             },
-            "intensity": {
+            "rotate": {
               "$ref": "#/definitions/__schema488"
+            },
+            "flipY": {
+              "$ref": "#/definitions/__schema489"
+            },
+            "intensity": {
+              "$ref": "#/definitions/__schema490"
             }
           },
           "required": [
@@ -5698,50 +5715,44 @@
         }
       ]
     },
-    "__schema472": {
+    "__schema474": {
       "type": "string",
       "const": "EQUIRECTANGULAR"
-    },
-    "__schema473": {
-      "type": "string"
-    },
-    "__schema474": {
-      "type": "string"
     },
     "__schema475": {
       "type": "string"
     },
     "__schema476": {
+      "type": "string"
+    },
+    "__schema477": {
+      "type": "string"
+    },
+    "__schema478": {
       "allOf": [
         {
           "$ref": "#/definitions/__schema233"
         }
       ]
     },
-    "__schema477": {
+    "__schema479": {
       "type": "number"
     },
-    "__schema478": {
+    "__schema480": {
       "type": "number",
       "minimum": 0
     },
-    "__schema479": {
+    "__schema481": {
       "type": "string",
       "const": "CUBE_TEXTURE"
     },
-    "__schema480": {
+    "__schema482": {
       "minItems": 6,
       "maxItems": 6,
       "type": "array",
       "items": {
-        "$ref": "#/definitions/__schema481"
+        "$ref": "#/definitions/__schema483"
       }
-    },
-    "__schema481": {
-      "type": "string"
-    },
-    "__schema482": {
-      "type": "string"
     },
     "__schema483": {
       "type": "string"
@@ -5750,66 +5761,72 @@
       "type": "string"
     },
     "__schema485": {
+      "type": "string"
+    },
+    "__schema486": {
+      "type": "string"
+    },
+    "__schema487": {
       "allOf": [
         {
           "$ref": "#/definitions/__schema233"
         }
       ]
     },
-    "__schema486": {
+    "__schema488": {
       "type": "number"
     },
-    "__schema487": {
+    "__schema489": {
       "type": "boolean"
     },
-    "__schema488": {
+    "__schema490": {
       "type": "number",
       "minimum": 0
     },
-    "__schema489": {
+    "__schema491": {
       "type": "object",
       "properties": {
         "backgroundRoughness": {
-          "$ref": "#/definitions/__schema490"
-        },
-        "backgroundIntensity": {
-          "$ref": "#/definitions/__schema491"
-        },
-        "environmentIntensity": {
           "$ref": "#/definitions/__schema492"
         },
-        "size": {
+        "backgroundIntensity": {
           "$ref": "#/definitions/__schema493"
         },
-        "dynamic": {
+        "environmentIntensity": {
           "$ref": "#/definitions/__schema494"
         },
-        "updateAngleDeg": {
+        "size": {
           "$ref": "#/definitions/__schema495"
         },
-        "maxUpdatesPerSec": {
+        "dynamic": {
           "$ref": "#/definitions/__schema496"
         },
-        "nebulaSize": {
+        "updateAngleDeg": {
           "$ref": "#/definitions/__schema497"
+        },
+        "maxUpdatesPerSec": {
+          "$ref": "#/definitions/__schema498"
+        },
+        "nebulaSize": {
+          "$ref": "#/definitions/__schema499"
         }
       },
       "additionalProperties": false
     },
-    "__schema490": {
+    "__schema492": {
       "type": "number",
       "minimum": 0,
       "maximum": 1
     },
-    "__schema491": {
-      "type": "number",
-      "minimum": 0
-    },
-    "__schema492": {
-      "type": "number",
-      "minimum": 0
-    },
     "__schema493": {
+      "type": "number",
+      "minimum": 0
+    },
+    "__schema494": {
+      "type": "number",
+      "minimum": 0
+    },
+    "__schema495": {
       "anyOf": [
         {
           "type": "number",
@@ -5829,18 +5846,18 @@
         }
       ]
     },
-    "__schema494": {
+    "__schema496": {
       "type": "boolean"
     },
-    "__schema495": {
-      "type": "number",
-      "minimum": 0
-    },
-    "__schema496": {
-      "type": "number",
-      "minimum": 0
-    },
     "__schema497": {
+      "type": "number",
+      "minimum": 0
+    },
+    "__schema498": {
+      "type": "number",
+      "minimum": 0
+    },
+    "__schema499": {
       "anyOf": [
         {
           "type": "number",
@@ -5856,55 +5873,47 @@
         }
       ]
     },
-    "__schema498": {
+    "__schema500": {
       "type": "object",
       "properties": {
         "enabled": {
-          "$ref": "#/definitions/__schema499"
-        },
-        "turbidity": {
-          "$ref": "#/definitions/__schema500"
-        },
-        "rayleigh": {
           "$ref": "#/definitions/__schema501"
         },
-        "mieCoefficient": {
+        "turbidity": {
           "$ref": "#/definitions/__schema502"
         },
-        "mieDirectionalG": {
+        "rayleigh": {
           "$ref": "#/definitions/__schema503"
         },
-        "exposure": {
+        "mieCoefficient": {
           "$ref": "#/definitions/__schema504"
         },
-        "sunIntensity": {
+        "mieDirectionalG": {
           "$ref": "#/definitions/__schema505"
         },
-        "nightSkyColor": {
+        "exposure": {
           "$ref": "#/definitions/__schema506"
         },
-        "twilightLength": {
+        "sunIntensity": {
+          "$ref": "#/definitions/__schema507"
+        },
+        "nightSkyColor": {
           "$ref": "#/definitions/__schema508"
         },
+        "twilightLength": {
+          "$ref": "#/definitions/__schema510"
+        },
         "horizonTint": {
-          "$ref": "#/definitions/__schema509"
+          "$ref": "#/definitions/__schema511"
         },
         "zenithTint": {
-          "$ref": "#/definitions/__schema510"
+          "$ref": "#/definitions/__schema512"
         }
       },
       "additionalProperties": false
     },
-    "__schema499": {
-      "type": "boolean"
-    },
-    "__schema500": {
-      "type": "number",
-      "minimum": 0
-    },
     "__schema501": {
-      "type": "number",
-      "minimum": 0
+      "type": "boolean"
     },
     "__schema502": {
       "type": "number",
@@ -5912,8 +5921,7 @@
     },
     "__schema503": {
       "type": "number",
-      "minimum": 0,
-      "maximum": 0.999
+      "minimum": 0
     },
     "__schema504": {
       "type": "number",
@@ -5921,16 +5929,25 @@
     },
     "__schema505": {
       "type": "number",
-      "minimum": 0
+      "minimum": 0,
+      "maximum": 0.999
     },
     "__schema506": {
+      "type": "number",
+      "minimum": 0
+    },
+    "__schema507": {
+      "type": "number",
+      "minimum": 0
+    },
+    "__schema508": {
       "allOf": [
         {
-          "$ref": "#/definitions/__schema507"
+          "$ref": "#/definitions/__schema509"
         }
       ]
     },
-    "__schema507": {
+    "__schema509": {
       "anyOf": [
         {
           "type": "string",
@@ -5941,99 +5958,99 @@
         }
       ]
     },
-    "__schema508": {
+    "__schema510": {
       "type": "number",
       "minimum": 0.05
     },
-    "__schema509": {
-      "allOf": [
-        {
-          "$ref": "#/definitions/__schema13"
-        }
-      ]
-    },
-    "__schema510": {
-      "allOf": [
-        {
-          "$ref": "#/definitions/__schema13"
-        }
-      ]
-    },
     "__schema511": {
+      "allOf": [
+        {
+          "$ref": "#/definitions/__schema13"
+        }
+      ]
+    },
+    "__schema512": {
+      "allOf": [
+        {
+          "$ref": "#/definitions/__schema13"
+        }
+      ]
+    },
+    "__schema513": {
       "maxItems": 4,
       "type": "array",
       "items": {
-        "$ref": "#/definitions/__schema512"
+        "$ref": "#/definitions/__schema514"
       }
     },
-    "__schema512": {
+    "__schema514": {
       "type": "object",
       "properties": {
         "enabled": {
-          "$ref": "#/definitions/__schema513"
-        },
-        "elevation": {
-          "$ref": "#/definitions/__schema514"
-        },
-        "azimuth": {
           "$ref": "#/definitions/__schema515"
         },
-        "discSize": {
+        "elevation": {
           "$ref": "#/definitions/__schema516"
         },
-        "discIntensity": {
+        "azimuth": {
           "$ref": "#/definitions/__schema517"
         },
-        "glowIntensity": {
+        "discSize": {
           "$ref": "#/definitions/__schema518"
         },
-        "glowSize": {
+        "discIntensity": {
           "$ref": "#/definitions/__schema519"
         },
-        "color": {
+        "glowIntensity": {
           "$ref": "#/definitions/__schema520"
         },
-        "rotateWithSky": {
+        "glowSize": {
           "$ref": "#/definitions/__schema521"
+        },
+        "color": {
+          "$ref": "#/definitions/__schema522"
+        },
+        "rotateWithSky": {
+          "$ref": "#/definitions/__schema523"
         },
         "light": {
           "type": "object",
           "properties": {
             "enabled": {
-              "$ref": "#/definitions/__schema522"
-            },
-            "intensity": {
-              "$ref": "#/definitions/__schema523"
-            },
-            "color": {
               "$ref": "#/definitions/__schema524"
             },
-            "castShadow": {
+            "intensity": {
               "$ref": "#/definitions/__schema525"
             },
-            "shadowPreset": {
+            "color": {
               "$ref": "#/definitions/__schema526"
             },
-            "shadowBias": {
+            "castShadow": {
               "$ref": "#/definitions/__schema527"
             },
-            "shadowNormalBias": {
+            "shadowPreset": {
               "$ref": "#/definitions/__schema528"
             },
-            "shadowMapSize": {
+            "shadowBias": {
               "$ref": "#/definitions/__schema529"
             },
-            "shadowFrustumSize": {
+            "shadowNormalBias": {
               "$ref": "#/definitions/__schema530"
             },
-            "distance": {
+            "shadowMapSize": {
               "$ref": "#/definitions/__schema531"
             },
-            "shadowFollow": {
+            "shadowFrustumSize": {
               "$ref": "#/definitions/__schema532"
             },
-            "horizonFade": {
+            "distance": {
               "$ref": "#/definitions/__schema533"
+            },
+            "shadowFollow": {
+              "$ref": "#/definitions/__schema534"
+            },
+            "horizonFade": {
+              "$ref": "#/definitions/__schema535"
             }
           },
           "additionalProperties": false
@@ -6041,24 +6058,16 @@
       },
       "additionalProperties": false
     },
-    "__schema513": {
+    "__schema515": {
       "type": "boolean"
     },
-    "__schema514": {
+    "__schema516": {
       "type": "number",
       "minimum": -90,
       "maximum": 90
     },
-    "__schema515": {
-      "type": "number"
-    },
-    "__schema516": {
-      "type": "number",
-      "minimum": 0
-    },
     "__schema517": {
-      "type": "number",
-      "minimum": 0
+      "type": "number"
     },
     "__schema518": {
       "type": "number",
@@ -6066,70 +6075,78 @@
     },
     "__schema519": {
       "type": "number",
-      "minimum": 0.1,
-      "maximum": 90
+      "minimum": 0
     },
     "__schema520": {
-      "allOf": [
-        {
-          "$ref": "#/definitions/__schema507"
-        }
-      ]
-    },
-    "__schema521": {
-      "type": "boolean"
-    },
-    "__schema522": {
-      "type": "boolean"
-    },
-    "__schema523": {
       "type": "number",
       "minimum": 0
     },
-    "__schema524": {
+    "__schema521": {
+      "type": "number",
+      "minimum": 0.1,
+      "maximum": 90
+    },
+    "__schema522": {
       "allOf": [
         {
-          "$ref": "#/definitions/__schema507"
+          "$ref": "#/definitions/__schema509"
         }
       ]
     },
-    "__schema525": {
+    "__schema523": {
       "type": "boolean"
     },
+    "__schema524": {
+      "type": "boolean"
+    },
+    "__schema525": {
+      "type": "number",
+      "minimum": 0
+    },
     "__schema526": {
+      "allOf": [
+        {
+          "$ref": "#/definitions/__schema509"
+        }
+      ]
+    },
+    "__schema527": {
+      "type": "boolean"
+    },
+    "__schema528": {
       "allOf": [
         {
           "$ref": "#/definitions/__schema107"
         }
       ]
     },
-    "__schema527": {
-      "type": "number"
-    },
-    "__schema528": {
-      "type": "number"
-    },
     "__schema529": {
+      "type": "number"
+    },
+    "__schema530": {
+      "type": "number"
+    },
+    "__schema531": {
       "type": "integer",
       "exclusiveMinimum": 0,
       "maximum": 9007199254740991
     },
-    "__schema530": {
-      "type": "number",
-      "exclusiveMinimum": 0
-    },
-    "__schema531": {
-      "type": "number",
-      "exclusiveMinimum": 0
-    },
     "__schema532": {
+      "type": "number",
+      "exclusiveMinimum": 0
+    },
+    "__schema533": {
+      "type": "number",
+      "exclusiveMinimum": 0
+    },
+    "__schema534": {
       "type": "string",
       "enum": [
         "ACTIVE_CAMERA",
         "ORIGIN"
       ]
     },
-    "__schema533": {
+    "__schema535": {
       "type": "array",
       "items": [
         {
@@ -6143,93 +6160,93 @@
       "maxItems": 2,
       "additionalItems": false
     },
-    "__schema534": {
+    "__schema536": {
       "maxItems": 2,
       "type": "array",
       "items": {
-        "$ref": "#/definitions/__schema535"
+        "$ref": "#/definitions/__schema537"
       }
     },
-    "__schema535": {
+    "__schema537": {
       "type": "object",
       "properties": {
         "enabled": {
-          "$ref": "#/definitions/__schema536"
-        },
-        "elevation": {
-          "$ref": "#/definitions/__schema537"
-        },
-        "azimuth": {
           "$ref": "#/definitions/__schema538"
         },
-        "discSize": {
+        "elevation": {
           "$ref": "#/definitions/__schema539"
         },
-        "intensity": {
+        "azimuth": {
           "$ref": "#/definitions/__schema540"
         },
-        "color": {
+        "discSize": {
           "$ref": "#/definitions/__schema541"
         },
-        "limbDarkening": {
+        "intensity": {
           "$ref": "#/definitions/__schema542"
         },
-        "earthshine": {
+        "color": {
           "$ref": "#/definitions/__schema543"
         },
-        "texture": {
+        "limbDarkening": {
           "$ref": "#/definitions/__schema544"
         },
+        "earthshine": {
+          "$ref": "#/definitions/__schema545"
+        },
+        "texture": {
+          "$ref": "#/definitions/__schema546"
+        },
         "phase": {
-          "$ref": "#/definitions/__schema550"
-        },
-        "phaseMode": {
-          "$ref": "#/definitions/__schema551"
-        },
-        "lunarCycleDays": {
           "$ref": "#/definitions/__schema552"
         },
-        "inclination": {
+        "phaseMode": {
           "$ref": "#/definitions/__schema553"
+        },
+        "lunarCycleDays": {
+          "$ref": "#/definitions/__schema554"
+        },
+        "inclination": {
+          "$ref": "#/definitions/__schema555"
         },
         "light": {
           "type": "object",
           "properties": {
             "enabled": {
-              "$ref": "#/definitions/__schema522"
+              "$ref": "#/definitions/__schema524"
             },
             "intensity": {
-              "$ref": "#/definitions/__schema554"
-            },
-            "color": {
-              "$ref": "#/definitions/__schema555"
-            },
-            "castShadow": {
               "$ref": "#/definitions/__schema556"
             },
+            "color": {
+              "$ref": "#/definitions/__schema557"
+            },
+            "castShadow": {
+              "$ref": "#/definitions/__schema558"
+            },
             "shadowPreset": {
-              "$ref": "#/definitions/__schema526"
-            },
-            "shadowBias": {
-              "$ref": "#/definitions/__schema527"
-            },
-            "shadowNormalBias": {
               "$ref": "#/definitions/__schema528"
             },
-            "shadowMapSize": {
+            "shadowBias": {
               "$ref": "#/definitions/__schema529"
             },
-            "shadowFrustumSize": {
+            "shadowNormalBias": {
               "$ref": "#/definitions/__schema530"
             },
-            "distance": {
+            "shadowMapSize": {
               "$ref": "#/definitions/__schema531"
             },
-            "shadowFollow": {
+            "shadowFrustumSize": {
               "$ref": "#/definitions/__schema532"
             },
-            "horizonFade": {
+            "distance": {
               "$ref": "#/definitions/__schema533"
+            },
+            "shadowFollow": {
+              "$ref": "#/definitions/__schema534"
+            },
+            "horizonFade": {
+              "$ref": "#/definitions/__schema535"
             }
           },
           "additionalProperties": false
@@ -6237,174 +6254,174 @@
       },
       "additionalProperties": false
     },
-    "__schema536": {
+    "__schema538": {
       "type": "boolean"
     },
-    "__schema537": {
+    "__schema539": {
       "type": "number",
       "minimum": -90,
       "maximum": 90
     },
-    "__schema538": {
+    "__schema540": {
       "type": "number"
     },
-    "__schema539": {
-      "type": "number",
-      "minimum": 0
-    },
-    "__schema540": {
-      "type": "number",
-      "minimum": 0
-    },
     "__schema541": {
+      "type": "number",
+      "minimum": 0
+    },
+    "__schema542": {
+      "type": "number",
+      "minimum": 0
+    },
+    "__schema543": {
       "allOf": [
         {
           "$ref": "#/definitions/__schema13"
         }
       ]
     },
-    "__schema542": {
-      "type": "number",
-      "minimum": 0,
-      "maximum": 1
-    },
-    "__schema543": {
-      "type": "number",
-      "minimum": 0,
-      "maximum": 1
-    },
     "__schema544": {
+      "type": "number",
+      "minimum": 0,
+      "maximum": 1
+    },
+    "__schema545": {
+      "type": "number",
+      "minimum": 0,
+      "maximum": 1
+    },
+    "__schema546": {
       "type": "object",
       "properties": {
         "file": {
-          "$ref": "#/definitions/__schema545"
-        },
-        "path": {
-          "$ref": "#/definitions/__schema546"
-        },
-        "textureId": {
           "$ref": "#/definitions/__schema547"
         },
-        "colorSpace": {
+        "path": {
           "$ref": "#/definitions/__schema548"
         },
-        "projection": {
+        "textureId": {
           "$ref": "#/definitions/__schema549"
+        },
+        "colorSpace": {
+          "$ref": "#/definitions/__schema550"
+        },
+        "projection": {
+          "$ref": "#/definitions/__schema551"
         }
       },
       "additionalProperties": false
-    },
-    "__schema545": {
-      "type": "string"
-    },
-    "__schema546": {
-      "type": "string"
     },
     "__schema547": {
       "type": "string"
     },
     "__schema548": {
+      "type": "string"
+    },
+    "__schema549": {
+      "type": "string"
+    },
+    "__schema550": {
       "allOf": [
         {
           "$ref": "#/definitions/__schema233"
         }
       ]
     },
-    "__schema549": {
+    "__schema551": {
       "type": "string",
       "enum": [
         "DISC",
         "EQUIRECTANGULAR"
       ]
     },
-    "__schema550": {
+    "__schema552": {
       "type": "number",
       "minimum": 0,
       "exclusiveMaximum": 1
     },
-    "__schema551": {
+    "__schema553": {
       "type": "string",
       "enum": [
         "FIXED",
         "CYCLE"
       ]
     },
-    "__schema552": {
+    "__schema554": {
       "type": "number",
       "exclusiveMinimum": 0
     },
-    "__schema553": {
+    "__schema555": {
       "type": "number",
       "minimum": 0,
       "maximum": 90
     },
-    "__schema554": {
+    "__schema556": {
       "type": "number",
       "minimum": 0
     },
-    "__schema555": {
+    "__schema557": {
       "allOf": [
         {
-          "$ref": "#/definitions/__schema507"
+          "$ref": "#/definitions/__schema509"
         }
       ]
     },
-    "__schema556": {
+    "__schema558": {
       "type": "boolean"
     },
-    "__schema557": {
+    "__schema559": {
       "type": "object",
       "properties": {
         "enabled": {
-          "$ref": "#/definitions/__schema558"
-        },
-        "density": {
-          "$ref": "#/definitions/__schema559"
-        },
-        "brightness": {
           "$ref": "#/definitions/__schema560"
         },
-        "size": {
+        "density": {
           "$ref": "#/definitions/__schema561"
         },
-        "colorVariance": {
+        "brightness": {
           "$ref": "#/definitions/__schema562"
+        },
+        "size": {
+          "$ref": "#/definitions/__schema563"
+        },
+        "colorVariance": {
+          "$ref": "#/definitions/__schema564"
         },
         "twinkle": {
           "type": "object",
           "properties": {
             "amount": {
-              "$ref": "#/definitions/__schema563"
+              "$ref": "#/definitions/__schema565"
             },
             "frequency": {
-              "$ref": "#/definitions/__schema564"
+              "$ref": "#/definitions/__schema566"
             }
           },
           "additionalProperties": false
         },
         "fadeRange": {
-          "$ref": "#/definitions/__schema565"
+          "$ref": "#/definitions/__schema567"
         },
         "rotateWithSky": {
-          "$ref": "#/definitions/__schema566"
+          "$ref": "#/definitions/__schema568"
         },
         "seed": {
-          "$ref": "#/definitions/__schema567"
+          "$ref": "#/definitions/__schema569"
         },
         "milkyWay": {
           "type": "object",
           "properties": {
             "enabled": {
-              "$ref": "#/definitions/__schema568"
-            },
-            "intensity": {
-              "$ref": "#/definitions/__schema569"
-            },
-            "direction": {
               "$ref": "#/definitions/__schema570"
             },
-            "width": {
+            "intensity": {
               "$ref": "#/definitions/__schema571"
+            },
+            "direction": {
+              "$ref": "#/definitions/__schema572"
+            },
+            "width": {
+              "$ref": "#/definitions/__schema573"
             }
           },
           "additionalProperties": false
@@ -6412,37 +6429,37 @@
       },
       "additionalProperties": false
     },
-    "__schema558": {
-      "type": "boolean"
-    },
-    "__schema559": {
-      "type": "number",
-      "minimum": 0,
-      "maximum": 1
-    },
     "__schema560": {
-      "type": "number",
-      "minimum": 0
+      "type": "boolean"
     },
     "__schema561": {
       "type": "number",
-      "minimum": 0
+      "minimum": 0,
+      "maximum": 1
     },
     "__schema562": {
       "type": "number",
-      "minimum": 0,
-      "maximum": 1
+      "minimum": 0
     },
     "__schema563": {
       "type": "number",
-      "minimum": 0,
-      "maximum": 1
+      "minimum": 0
     },
     "__schema564": {
       "type": "number",
-      "minimum": 0
+      "minimum": 0,
+      "maximum": 1
     },
     "__schema565": {
+      "type": "number",
+      "minimum": 0,
+      "maximum": 1
+    },
+    "__schema566": {
+      "type": "number",
+      "minimum": 0
+    },
+    "__schema567": {
       "type": "array",
       "items": [
         {
@@ -6456,107 +6473,22 @@
       "maxItems": 2,
       "additionalItems": false
     },
-    "__schema566": {
-      "type": "boolean"
-    },
-    "__schema567": {
-      "type": "integer",
-      "minimum": 0,
-      "maximum": 9007199254740991
-    },
     "__schema568": {
       "type": "boolean"
     },
     "__schema569": {
-      "type": "number",
-      "minimum": 0
-    },
-    "__schema570": {
-      "type": "array",
-      "items": [
-        {
-          "type": "number"
-        },
-        {
-          "type": "number"
-        },
-        {
-          "type": "number"
-        }
-      ],
-      "minItems": 3,
-      "maxItems": 3,
-      "additionalItems": false
-    },
-    "__schema571": {
-      "type": "number",
-      "minimum": 0.1,
-      "maximum": 90
-    },
-    "__schema572": {
-      "maxItems": 8,
-      "type": "array",
-      "items": {
-        "$ref": "#/definitions/__schema573"
-      }
-    },
-    "__schema573": {
-      "type": "object",
-      "properties": {
-        "enabled": {
-          "$ref": "#/definitions/__schema574"
-        },
-        "seed": {
-          "$ref": "#/definitions/__schema575"
-        },
-        "direction": {
-          "$ref": "#/definitions/__schema576"
-        },
-        "size": {
-          "$ref": "#/definitions/__schema577"
-        },
-        "falloff": {
-          "$ref": "#/definitions/__schema578"
-        },
-        "stretch": {
-          "$ref": "#/definitions/__schema579"
-        },
-        "orientation": {
-          "$ref": "#/definitions/__schema580"
-        },
-        "colors": {
-          "$ref": "#/definitions/__schema581"
-        },
-        "density": {
-          "$ref": "#/definitions/__schema582"
-        },
-        "octaves": {
-          "$ref": "#/definitions/__schema583"
-        },
-        "warp": {
-          "$ref": "#/definitions/__schema584"
-        },
-        "dust": {
-          "$ref": "#/definitions/__schema585"
-        },
-        "brightness": {
-          "$ref": "#/definitions/__schema586"
-        },
-        "starBoost": {
-          "$ref": "#/definitions/__schema587"
-        }
-      },
-      "additionalProperties": false
-    },
-    "__schema574": {
-      "type": "boolean"
-    },
-    "__schema575": {
       "type": "integer",
       "minimum": 0,
       "maximum": 9007199254740991
     },
-    "__schema576": {
+    "__schema570": {
+      "type": "boolean"
+    },
+    "__schema571": {
+      "type": "number",
+      "minimum": 0
+    },
+    "__schema572": {
       "type": "array",
       "items": [
         {
@@ -6573,25 +6505,110 @@
       "maxItems": 3,
       "additionalItems": false
     },
-    "__schema577": {
+    "__schema573": {
       "type": "number",
-      "minimum": 1,
-      "maximum": 180
+      "minimum": 0.1,
+      "maximum": 90
+    },
+    "__schema574": {
+      "maxItems": 8,
+      "type": "array",
+      "items": {
+        "$ref": "#/definitions/__schema575"
+      }
+    },
+    "__schema575": {
+      "type": "object",
+      "properties": {
+        "enabled": {
+          "$ref": "#/definitions/__schema576"
+        },
+        "seed": {
+          "$ref": "#/definitions/__schema577"
+        },
+        "direction": {
+          "$ref": "#/definitions/__schema578"
+        },
+        "size": {
+          "$ref": "#/definitions/__schema579"
+        },
+        "falloff": {
+          "$ref": "#/definitions/__schema580"
+        },
+        "stretch": {
+          "$ref": "#/definitions/__schema581"
+        },
+        "orientation": {
+          "$ref": "#/definitions/__schema582"
+        },
+        "colors": {
+          "$ref": "#/definitions/__schema583"
+        },
+        "density": {
+          "$ref": "#/definitions/__schema584"
+        },
+        "octaves": {
+          "$ref": "#/definitions/__schema585"
+        },
+        "warp": {
+          "$ref": "#/definitions/__schema586"
+        },
+        "dust": {
+          "$ref": "#/definitions/__schema587"
+        },
+        "brightness": {
+          "$ref": "#/definitions/__schema588"
+        },
+        "starBoost": {
+          "$ref": "#/definitions/__schema589"
+        }
+      },
+      "additionalProperties": false
+    },
+    "__schema576": {
+      "type": "boolean"
+    },
+    "__schema577": {
+      "type": "integer",
+      "minimum": 0,
+      "maximum": 9007199254740991
     },
     "__schema578": {
-      "type": "number",
-      "minimum": 0,
-      "maximum": 1
+      "type": "array",
+      "items": [
+        {
+          "type": "number"
+        },
+        {
+          "type": "number"
+        },
+        {
+          "type": "number"
+        }
+      ],
+      "minItems": 3,
+      "maxItems": 3,
+      "additionalItems": false
     },
     "__schema579": {
       "type": "number",
       "minimum": 1,
-      "maximum": 10
+      "maximum": 180
     },
     "__schema580": {
-      "type": "number"
+      "type": "number",
+      "minimum": 0,
+      "maximum": 1
     },
     "__schema581": {
+      "type": "number",
+      "minimum": 1,
+      "maximum": 10
+    },
+    "__schema582": {
+      "type": "number"
+    },
+    "__schema583": {
       "minItems": 2,
       "maxItems": 3,
       "type": "array",
@@ -6599,29 +6616,20 @@
         "$ref": "#/definitions/__schema13"
       }
     },
-    "__schema582": {
+    "__schema584": {
       "type": "number",
       "minimum": 0,
       "maximum": 1
     },
-    "__schema583": {
+    "__schema585": {
       "type": "integer",
       "minimum": 2,
       "maximum": 6
     },
-    "__schema584": {
+    "__schema586": {
       "type": "number",
       "minimum": 0,
       "maximum": 2
-    },
-    "__schema585": {
-      "type": "number",
-      "minimum": 0,
-      "maximum": 1
-    },
-    "__schema586": {
-      "type": "number",
-      "minimum": 0
     },
     "__schema587": {
       "type": "number",
@@ -6629,99 +6637,100 @@
       "maximum": 1
     },
     "__schema588": {
+      "type": "number",
+      "minimum": 0
+    },
+    "__schema589": {
+      "type": "number",
+      "minimum": 0,
+      "maximum": 1
+    },
+    "__schema590": {
       "type": "object",
       "properties": {
         "enabled": {
-          "$ref": "#/definitions/__schema589"
-        },
-        "type": {
-          "$ref": "#/definitions/__schema590"
-        },
-        "intensity": {
           "$ref": "#/definitions/__schema591"
         },
-        "skyColor": {
+        "type": {
           "$ref": "#/definitions/__schema592"
         },
-        "groundColor": {
+        "intensity": {
           "$ref": "#/definitions/__schema593"
+        },
+        "skyColor": {
+          "$ref": "#/definitions/__schema594"
+        },
+        "groundColor": {
+          "$ref": "#/definitions/__schema595"
         }
       },
       "additionalProperties": false
     },
-    "__schema589": {
+    "__schema591": {
       "type": "boolean"
     },
-    "__schema590": {
+    "__schema592": {
       "type": "string",
       "enum": [
         "HEMISPHERE",
         "AMBIENT"
       ]
     },
-    "__schema591": {
+    "__schema593": {
       "type": "number",
       "minimum": 0
     },
-    "__schema592": {
-      "allOf": [
-        {
-          "$ref": "#/definitions/__schema507"
-        }
-      ]
-    },
-    "__schema593": {
-      "allOf": [
-        {
-          "$ref": "#/definitions/__schema507"
-        }
-      ]
-    },
     "__schema594": {
+      "allOf": [
+        {
+          "$ref": "#/definitions/__schema509"
+        }
+      ]
+    },
+    "__schema595": {
+      "allOf": [
+        {
+          "$ref": "#/definitions/__schema509"
+        }
+      ]
+    },
+    "__schema596": {
       "type": "object",
       "properties": {
         "enabled": {
-          "$ref": "#/definitions/__schema595"
-        },
-        "coverage": {
-          "$ref": "#/definitions/__schema596"
-        },
-        "density": {
           "$ref": "#/definitions/__schema597"
         },
-        "scale": {
+        "coverage": {
           "$ref": "#/definitions/__schema598"
         },
-        "speed": {
+        "density": {
           "$ref": "#/definitions/__schema599"
         },
-        "elevation": {
+        "scale": {
           "$ref": "#/definitions/__schema600"
         },
-        "color": {
+        "speed": {
           "$ref": "#/definitions/__schema601"
         },
-        "windDirection": {
+        "elevation": {
           "$ref": "#/definitions/__schema602"
+        },
+        "color": {
+          "$ref": "#/definitions/__schema603"
+        },
+        "windDirection": {
+          "$ref": "#/definitions/__schema604"
         }
       },
       "additionalProperties": false
     },
-    "__schema595": {
-      "type": "boolean"
-    },
-    "__schema596": {
-      "type": "number",
-      "minimum": 0,
-      "maximum": 1
-    },
     "__schema597": {
-      "type": "number",
-      "minimum": 0
+      "type": "boolean"
     },
     "__schema598": {
       "type": "number",
-      "minimum": 0
+      "minimum": 0,
+      "maximum": 1
     },
     "__schema599": {
       "type": "number",
@@ -6729,17 +6738,25 @@
     },
     "__schema600": {
       "type": "number",
+      "minimum": 0
+    },
+    "__schema601": {
+      "type": "number",
+      "minimum": 0
+    },
+    "__schema602": {
+      "type": "number",
       "minimum": 0,
       "maximum": 1
     },
-    "__schema601": {
+    "__schema603": {
       "allOf": [
         {
           "$ref": "#/definitions/__schema13"
         }
       ]
     },
-    "__schema602": {
+    "__schema604": {
       "type": "array",
       "items": [
         {
@@ -6753,104 +6770,104 @@
       "maxItems": 2,
       "additionalItems": false
     },
-    "__schema603": {
+    "__schema605": {
       "type": "object",
       "properties": {
         "enabled": {
-          "$ref": "#/definitions/__schema604"
-        },
-        "color": {
-          "$ref": "#/definitions/__schema605"
-        },
-        "horizonBlend": {
           "$ref": "#/definitions/__schema606"
         },
-        "height": {
+        "color": {
           "$ref": "#/definitions/__schema607"
         },
-        "useAtmosphereHorizon": {
+        "horizonBlend": {
           "$ref": "#/definitions/__schema608"
+        },
+        "height": {
+          "$ref": "#/definitions/__schema609"
+        },
+        "useAtmosphereHorizon": {
+          "$ref": "#/definitions/__schema610"
         }
       },
       "additionalProperties": false
     },
-    "__schema604": {
+    "__schema606": {
       "type": "boolean"
     },
-    "__schema605": {
+    "__schema607": {
       "allOf": [
         {
           "$ref": "#/definitions/__schema13"
         }
       ]
     },
-    "__schema606": {
+    "__schema608": {
       "type": "number",
       "minimum": 0
     },
-    "__schema607": {
+    "__schema609": {
       "type": "number",
       "minimum": -90,
       "maximum": 90
-    },
-    "__schema608": {
-      "type": "boolean"
-    },
-    "__schema609": {
-      "type": "object",
-      "properties": {
-        "enabled": {
-          "$ref": "#/definitions/__schema610"
-        },
-        "timeOfDay": {
-          "$ref": "#/definitions/__schema611"
-        },
-        "cycleDurationSec": {
-          "$ref": "#/definitions/__schema612"
-        },
-        "speed": {
-          "$ref": "#/definitions/__schema613"
-        },
-        "playing": {
-          "$ref": "#/definitions/__schema614"
-        },
-        "timeSource": {
-          "$ref": "#/definitions/__schema615"
-        },
-        "latitude": {
-          "$ref": "#/definitions/__schema616"
-        },
-        "dayOfYear": {
-          "$ref": "#/definitions/__schema617"
-        },
-        "axialTilt": {
-          "$ref": "#/definitions/__schema618"
-        },
-        "northOffset": {
-          "$ref": "#/definitions/__schema619"
-        }
-      },
-      "additionalProperties": false
     },
     "__schema610": {
       "type": "boolean"
     },
     "__schema611": {
+      "type": "object",
+      "properties": {
+        "enabled": {
+          "$ref": "#/definitions/__schema612"
+        },
+        "timeOfDay": {
+          "$ref": "#/definitions/__schema613"
+        },
+        "cycleDurationSec": {
+          "$ref": "#/definitions/__schema614"
+        },
+        "speed": {
+          "$ref": "#/definitions/__schema615"
+        },
+        "playing": {
+          "$ref": "#/definitions/__schema616"
+        },
+        "timeSource": {
+          "$ref": "#/definitions/__schema617"
+        },
+        "latitude": {
+          "$ref": "#/definitions/__schema618"
+        },
+        "dayOfYear": {
+          "$ref": "#/definitions/__schema619"
+        },
+        "axialTilt": {
+          "$ref": "#/definitions/__schema620"
+        },
+        "northOffset": {
+          "$ref": "#/definitions/__schema621"
+        }
+      },
+      "additionalProperties": false
+    },
+    "__schema612": {
+      "type": "boolean"
+    },
+    "__schema613": {
       "type": "number",
       "minimum": 0,
       "exclusiveMaximum": 24
     },
-    "__schema612": {
+    "__schema614": {
       "type": "number",
       "exclusiveMinimum": 0
     },
-    "__schema613": {
+    "__schema615": {
       "type": "number"
     },
-    "__schema614": {
+    "__schema616": {
       "type": "boolean"
     },
-    "__schema615": {
+    "__schema617": {
       "type": "string",
       "enum": [
         "APP",
@@ -6858,46 +6875,46 @@
         "MANUAL"
       ]
     },
-    "__schema616": {
+    "__schema618": {
       "type": "number",
       "minimum": -90,
       "maximum": 90
     },
-    "__schema617": {
+    "__schema619": {
       "type": "number",
       "minimum": 0,
       "maximum": 366
     },
-    "__schema618": {
+    "__schema620": {
       "type": "number",
       "minimum": 0,
       "maximum": 90
     },
-    "__schema619": {
+    "__schema621": {
       "type": "number"
     },
-    "__schema620": {
+    "__schema622": {
       "allOf": [
         {
           "$ref": "#/definitions/__schema60"
         }
       ]
     },
-    "__schema621": {
-      "type": "string"
-    },
-    "__schema622": {
-      "type": "string"
-    },
     "__schema623": {
+      "type": "string"
+    },
+    "__schema624": {
+      "type": "string"
+    },
+    "__schema625": {
       "description": "Per scene id, its save entries, newest first: the gatherer applies only the first, over the asset. Written by the debugger and the dev files.",
       "allOf": [
         {
-          "$ref": "#/definitions/__schema624"
+          "$ref": "#/definitions/__schema626"
         }
       ]
     },
-    "__schema624": {
+    "__schema626": {
       "type": "object",
       "propertyNames": {
         "type": "string"
@@ -6925,7 +6942,7 @@
                   "maxItems": 6,
                   "type": "array",
                   "items": {
-                    "$ref": "#/definitions/__schema625"
+                    "$ref": "#/definitions/__schema627"
                   }
                 },
                 "path": {
@@ -6960,56 +6977,56 @@
                 "backgroundRoughness": {
                   "allOf": [
                     {
-                      "$ref": "#/definitions/__schema490"
+                      "$ref": "#/definitions/__schema492"
                     }
                   ]
                 },
                 "backgroundIntensity": {
                   "allOf": [
                     {
-                      "$ref": "#/definitions/__schema491"
+                      "$ref": "#/definitions/__schema493"
                     }
                   ]
                 },
                 "environmentIntensity": {
                   "allOf": [
                     {
-                      "$ref": "#/definitions/__schema492"
+                      "$ref": "#/definitions/__schema494"
                     }
                   ]
                 },
                 "size": {
                   "allOf": [
                     {
-                      "$ref": "#/definitions/__schema493"
+                      "$ref": "#/definitions/__schema495"
                     }
                   ]
                 },
                 "dynamic": {
                   "allOf": [
                     {
-                      "$ref": "#/definitions/__schema494"
+                      "$ref": "#/definitions/__schema496"
                     }
                   ]
                 },
                 "updateAngleDeg": {
                   "allOf": [
                     {
-                      "$ref": "#/definitions/__schema495"
+                      "$ref": "#/definitions/__schema497"
                     }
                   ]
                 },
                 "maxUpdatesPerSec": {
                   "allOf": [
                     {
-                      "$ref": "#/definitions/__schema496"
+                      "$ref": "#/definitions/__schema498"
                     }
                   ]
                 },
                 "nebulaSize": {
                   "allOf": [
                     {
-                      "$ref": "#/definitions/__schema497"
+                      "$ref": "#/definitions/__schema499"
                     }
                   ]
                 }
@@ -7022,77 +7039,77 @@
                 "enabled": {
                   "allOf": [
                     {
-                      "$ref": "#/definitions/__schema499"
+                      "$ref": "#/definitions/__schema501"
                     }
                   ]
                 },
                 "turbidity": {
                   "allOf": [
                     {
-                      "$ref": "#/definitions/__schema500"
+                      "$ref": "#/definitions/__schema502"
                     }
                   ]
                 },
                 "rayleigh": {
                   "allOf": [
                     {
-                      "$ref": "#/definitions/__schema501"
+                      "$ref": "#/definitions/__schema503"
                     }
                   ]
                 },
                 "mieCoefficient": {
                   "allOf": [
                     {
-                      "$ref": "#/definitions/__schema502"
+                      "$ref": "#/definitions/__schema504"
                     }
                   ]
                 },
                 "mieDirectionalG": {
                   "allOf": [
                     {
-                      "$ref": "#/definitions/__schema503"
+                      "$ref": "#/definitions/__schema505"
                     }
                   ]
                 },
                 "exposure": {
                   "allOf": [
                     {
-                      "$ref": "#/definitions/__schema504"
+                      "$ref": "#/definitions/__schema506"
                     }
                   ]
                 },
                 "sunIntensity": {
                   "allOf": [
                     {
-                      "$ref": "#/definitions/__schema505"
+                      "$ref": "#/definitions/__schema507"
                     }
                   ]
                 },
                 "nightSkyColor": {
                   "allOf": [
                     {
-                      "$ref": "#/definitions/__schema506"
+                      "$ref": "#/definitions/__schema508"
                     }
                   ]
                 },
                 "twilightLength": {
                   "allOf": [
                     {
-                      "$ref": "#/definitions/__schema508"
+                      "$ref": "#/definitions/__schema510"
                     }
                   ]
                 },
                 "horizonTint": {
                   "allOf": [
                     {
-                      "$ref": "#/definitions/__schema509"
+                      "$ref": "#/definitions/__schema511"
                     }
                   ]
                 },
                 "zenithTint": {
                   "allOf": [
                     {
-                      "$ref": "#/definitions/__schema510"
+                      "$ref": "#/definitions/__schema512"
                     }
                   ]
                 }
@@ -7105,7 +7122,7 @@
                   "maxItems": 4,
                   "type": "array",
                   "items": {
-                    "$ref": "#/definitions/__schema626"
+                    "$ref": "#/definitions/__schema628"
                   }
                 },
                 {
@@ -7115,7 +7132,7 @@
                     "pattern": "^(0|[1-9]\\d*)$"
                   },
                   "additionalProperties": {
-                    "$ref": "#/definitions/__schema626"
+                    "$ref": "#/definitions/__schema628"
                   }
                 }
               ]
@@ -7126,7 +7143,7 @@
                   "maxItems": 2,
                   "type": "array",
                   "items": {
-                    "$ref": "#/definitions/__schema627"
+                    "$ref": "#/definitions/__schema629"
                   }
                 },
                 {
@@ -7136,7 +7153,7 @@
                     "pattern": "^(0|[1-9]\\d*)$"
                   },
                   "additionalProperties": {
-                    "$ref": "#/definitions/__schema627"
+                    "$ref": "#/definitions/__schema629"
                   }
                 }
               ]
@@ -7147,7 +7164,7 @@
                   "maxItems": 8,
                   "type": "array",
                   "items": {
-                    "$ref": "#/definitions/__schema628"
+                    "$ref": "#/definitions/__schema630"
                   }
                 },
                 {
@@ -7157,7 +7174,7 @@
                     "pattern": "^(0|[1-9]\\d*)$"
                   },
                   "additionalProperties": {
-                    "$ref": "#/definitions/__schema628"
+                    "$ref": "#/definitions/__schema630"
                   }
                 }
               ]
@@ -7168,35 +7185,35 @@
                 "enabled": {
                   "allOf": [
                     {
-                      "$ref": "#/definitions/__schema558"
+                      "$ref": "#/definitions/__schema560"
                     }
                   ]
                 },
                 "density": {
                   "allOf": [
                     {
-                      "$ref": "#/definitions/__schema559"
+                      "$ref": "#/definitions/__schema561"
                     }
                   ]
                 },
                 "brightness": {
                   "allOf": [
                     {
-                      "$ref": "#/definitions/__schema560"
+                      "$ref": "#/definitions/__schema562"
                     }
                   ]
                 },
                 "size": {
                   "allOf": [
                     {
-                      "$ref": "#/definitions/__schema561"
+                      "$ref": "#/definitions/__schema563"
                     }
                   ]
                 },
                 "colorVariance": {
                   "allOf": [
                     {
-                      "$ref": "#/definitions/__schema562"
+                      "$ref": "#/definitions/__schema564"
                     }
                   ]
                 },
@@ -7206,14 +7223,14 @@
                     "amount": {
                       "allOf": [
                         {
-                          "$ref": "#/definitions/__schema563"
+                          "$ref": "#/definitions/__schema565"
                         }
                       ]
                     },
                     "frequency": {
                       "allOf": [
                         {
-                          "$ref": "#/definitions/__schema564"
+                          "$ref": "#/definitions/__schema566"
                         }
                       ]
                     }
@@ -7223,21 +7240,21 @@
                 "fadeRange": {
                   "allOf": [
                     {
-                      "$ref": "#/definitions/__schema565"
+                      "$ref": "#/definitions/__schema567"
                     }
                   ]
                 },
                 "rotateWithSky": {
                   "allOf": [
                     {
-                      "$ref": "#/definitions/__schema566"
+                      "$ref": "#/definitions/__schema568"
                     }
                   ]
                 },
                 "seed": {
                   "allOf": [
                     {
-                      "$ref": "#/definitions/__schema567"
+                      "$ref": "#/definitions/__schema569"
                     }
                   ]
                 },
@@ -7247,28 +7264,28 @@
                     "enabled": {
                       "allOf": [
                         {
-                          "$ref": "#/definitions/__schema568"
+                          "$ref": "#/definitions/__schema570"
                         }
                       ]
                     },
                     "intensity": {
                       "allOf": [
                         {
-                          "$ref": "#/definitions/__schema569"
+                          "$ref": "#/definitions/__schema571"
                         }
                       ]
                     },
                     "direction": {
                       "allOf": [
                         {
-                          "$ref": "#/definitions/__schema570"
+                          "$ref": "#/definitions/__schema572"
                         }
                       ]
                     },
                     "width": {
                       "allOf": [
                         {
-                          "$ref": "#/definitions/__schema571"
+                          "$ref": "#/definitions/__schema573"
                         }
                       ]
                     }
@@ -7284,35 +7301,35 @@
                 "enabled": {
                   "allOf": [
                     {
-                      "$ref": "#/definitions/__schema589"
+                      "$ref": "#/definitions/__schema591"
                     }
                   ]
                 },
                 "type": {
                   "allOf": [
                     {
-                      "$ref": "#/definitions/__schema590"
+                      "$ref": "#/definitions/__schema592"
                     }
                   ]
                 },
                 "intensity": {
                   "allOf": [
                     {
-                      "$ref": "#/definitions/__schema591"
+                      "$ref": "#/definitions/__schema593"
                     }
                   ]
                 },
                 "skyColor": {
                   "allOf": [
                     {
-                      "$ref": "#/definitions/__schema592"
+                      "$ref": "#/definitions/__schema594"
                     }
                   ]
                 },
                 "groundColor": {
                   "allOf": [
                     {
-                      "$ref": "#/definitions/__schema593"
+                      "$ref": "#/definitions/__schema595"
                     }
                   ]
                 }
@@ -7325,56 +7342,56 @@
                 "enabled": {
                   "allOf": [
                     {
-                      "$ref": "#/definitions/__schema595"
+                      "$ref": "#/definitions/__schema597"
                     }
                   ]
                 },
                 "coverage": {
                   "allOf": [
                     {
-                      "$ref": "#/definitions/__schema596"
+                      "$ref": "#/definitions/__schema598"
                     }
                   ]
                 },
                 "density": {
                   "allOf": [
                     {
-                      "$ref": "#/definitions/__schema597"
+                      "$ref": "#/definitions/__schema599"
                     }
                   ]
                 },
                 "scale": {
                   "allOf": [
                     {
-                      "$ref": "#/definitions/__schema598"
+                      "$ref": "#/definitions/__schema600"
                     }
                   ]
                 },
                 "speed": {
                   "allOf": [
                     {
-                      "$ref": "#/definitions/__schema599"
+                      "$ref": "#/definitions/__schema601"
                     }
                   ]
                 },
                 "elevation": {
                   "allOf": [
                     {
-                      "$ref": "#/definitions/__schema600"
+                      "$ref": "#/definitions/__schema602"
                     }
                   ]
                 },
                 "color": {
                   "allOf": [
                     {
-                      "$ref": "#/definitions/__schema601"
+                      "$ref": "#/definitions/__schema603"
                     }
                   ]
                 },
                 "windDirection": {
                   "allOf": [
                     {
-                      "$ref": "#/definitions/__schema602"
+                      "$ref": "#/definitions/__schema604"
                     }
                   ]
                 }
@@ -7387,35 +7404,35 @@
                 "enabled": {
                   "allOf": [
                     {
-                      "$ref": "#/definitions/__schema604"
+                      "$ref": "#/definitions/__schema606"
                     }
                   ]
                 },
                 "color": {
                   "allOf": [
                     {
-                      "$ref": "#/definitions/__schema605"
+                      "$ref": "#/definitions/__schema607"
                     }
                   ]
                 },
                 "horizonBlend": {
                   "allOf": [
                     {
-                      "$ref": "#/definitions/__schema606"
+                      "$ref": "#/definitions/__schema608"
                     }
                   ]
                 },
                 "height": {
                   "allOf": [
                     {
-                      "$ref": "#/definitions/__schema607"
+                      "$ref": "#/definitions/__schema609"
                     }
                   ]
                 },
                 "useAtmosphereHorizon": {
                   "allOf": [
                     {
-                      "$ref": "#/definitions/__schema608"
+                      "$ref": "#/definitions/__schema610"
                     }
                   ]
                 }
@@ -7428,70 +7445,70 @@
                 "enabled": {
                   "allOf": [
                     {
-                      "$ref": "#/definitions/__schema610"
+                      "$ref": "#/definitions/__schema612"
                     }
                   ]
                 },
                 "timeOfDay": {
                   "allOf": [
                     {
-                      "$ref": "#/definitions/__schema611"
+                      "$ref": "#/definitions/__schema613"
                     }
                   ]
                 },
                 "cycleDurationSec": {
                   "allOf": [
                     {
-                      "$ref": "#/definitions/__schema612"
+                      "$ref": "#/definitions/__schema614"
                     }
                   ]
                 },
                 "speed": {
                   "allOf": [
                     {
-                      "$ref": "#/definitions/__schema613"
+                      "$ref": "#/definitions/__schema615"
                     }
                   ]
                 },
                 "playing": {
                   "allOf": [
                     {
-                      "$ref": "#/definitions/__schema614"
+                      "$ref": "#/definitions/__schema616"
                     }
                   ]
                 },
                 "timeSource": {
                   "allOf": [
                     {
-                      "$ref": "#/definitions/__schema615"
+                      "$ref": "#/definitions/__schema617"
                     }
                   ]
                 },
                 "latitude": {
                   "allOf": [
                     {
-                      "$ref": "#/definitions/__schema616"
+                      "$ref": "#/definitions/__schema618"
                     }
                   ]
                 },
                 "dayOfYear": {
                   "allOf": [
                     {
-                      "$ref": "#/definitions/__schema617"
+                      "$ref": "#/definitions/__schema619"
                     }
                   ]
                 },
                 "axialTilt": {
                   "allOf": [
                     {
-                      "$ref": "#/definitions/__schema618"
+                      "$ref": "#/definitions/__schema620"
                     }
                   ]
                 },
                 "northOffset": {
                   "allOf": [
                     {
-                      "$ref": "#/definitions/__schema619"
+                      "$ref": "#/definitions/__schema621"
                     }
                   ]
                 }
@@ -7510,354 +7527,8 @@
         }
       }
     },
-    "__schema625": {
-      "type": "string"
-    },
-    "__schema626": {
-      "type": "object",
-      "properties": {
-        "enabled": {
-          "allOf": [
-            {
-              "$ref": "#/definitions/__schema513"
-            }
-          ]
-        },
-        "elevation": {
-          "allOf": [
-            {
-              "$ref": "#/definitions/__schema514"
-            }
-          ]
-        },
-        "azimuth": {
-          "allOf": [
-            {
-              "$ref": "#/definitions/__schema515"
-            }
-          ]
-        },
-        "discSize": {
-          "allOf": [
-            {
-              "$ref": "#/definitions/__schema516"
-            }
-          ]
-        },
-        "discIntensity": {
-          "allOf": [
-            {
-              "$ref": "#/definitions/__schema517"
-            }
-          ]
-        },
-        "glowIntensity": {
-          "allOf": [
-            {
-              "$ref": "#/definitions/__schema518"
-            }
-          ]
-        },
-        "glowSize": {
-          "allOf": [
-            {
-              "$ref": "#/definitions/__schema519"
-            }
-          ]
-        },
-        "color": {
-          "allOf": [
-            {
-              "$ref": "#/definitions/__schema520"
-            }
-          ]
-        },
-        "rotateWithSky": {
-          "allOf": [
-            {
-              "$ref": "#/definitions/__schema521"
-            }
-          ]
-        },
-        "light": {
-          "type": "object",
-          "properties": {
-            "enabled": {
-              "allOf": [
-                {
-                  "$ref": "#/definitions/__schema522"
-                }
-              ]
-            },
-            "intensity": {
-              "allOf": [
-                {
-                  "$ref": "#/definitions/__schema523"
-                }
-              ]
-            },
-            "color": {
-              "allOf": [
-                {
-                  "$ref": "#/definitions/__schema524"
-                }
-              ]
-            },
-            "castShadow": {
-              "allOf": [
-                {
-                  "$ref": "#/definitions/__schema525"
-                }
-              ]
-            },
-            "shadowPreset": {
-              "allOf": [
-                {
-                  "$ref": "#/definitions/__schema526"
-                }
-              ]
-            },
-            "shadowBias": {
-              "allOf": [
-                {
-                  "$ref": "#/definitions/__schema527"
-                }
-              ]
-            },
-            "shadowNormalBias": {
-              "allOf": [
-                {
-                  "$ref": "#/definitions/__schema528"
-                }
-              ]
-            },
-            "shadowMapSize": {
-              "allOf": [
-                {
-                  "$ref": "#/definitions/__schema529"
-                }
-              ]
-            },
-            "shadowFrustumSize": {
-              "allOf": [
-                {
-                  "$ref": "#/definitions/__schema530"
-                }
-              ]
-            },
-            "distance": {
-              "allOf": [
-                {
-                  "$ref": "#/definitions/__schema531"
-                }
-              ]
-            },
-            "shadowFollow": {
-              "allOf": [
-                {
-                  "$ref": "#/definitions/__schema532"
-                }
-              ]
-            },
-            "horizonFade": {
-              "allOf": [
-                {
-                  "$ref": "#/definitions/__schema533"
-                }
-              ]
-            }
-          },
-          "additionalProperties": false
-        }
-      },
-      "additionalProperties": false
-    },
     "__schema627": {
-      "type": "object",
-      "properties": {
-        "enabled": {
-          "allOf": [
-            {
-              "$ref": "#/definitions/__schema536"
-            }
-          ]
-        },
-        "elevation": {
-          "allOf": [
-            {
-              "$ref": "#/definitions/__schema537"
-            }
-          ]
-        },
-        "azimuth": {
-          "allOf": [
-            {
-              "$ref": "#/definitions/__schema538"
-            }
-          ]
-        },
-        "discSize": {
-          "allOf": [
-            {
-              "$ref": "#/definitions/__schema539"
-            }
-          ]
-        },
-        "intensity": {
-          "allOf": [
-            {
-              "$ref": "#/definitions/__schema540"
-            }
-          ]
-        },
-        "color": {
-          "allOf": [
-            {
-              "$ref": "#/definitions/__schema541"
-            }
-          ]
-        },
-        "limbDarkening": {
-          "allOf": [
-            {
-              "$ref": "#/definitions/__schema542"
-            }
-          ]
-        },
-        "earthshine": {
-          "allOf": [
-            {
-              "$ref": "#/definitions/__schema543"
-            }
-          ]
-        },
-        "texture": {
-          "allOf": [
-            {
-              "$ref": "#/definitions/__schema544"
-            }
-          ]
-        },
-        "phase": {
-          "allOf": [
-            {
-              "$ref": "#/definitions/__schema550"
-            }
-          ]
-        },
-        "phaseMode": {
-          "allOf": [
-            {
-              "$ref": "#/definitions/__schema551"
-            }
-          ]
-        },
-        "lunarCycleDays": {
-          "allOf": [
-            {
-              "$ref": "#/definitions/__schema552"
-            }
-          ]
-        },
-        "inclination": {
-          "allOf": [
-            {
-              "$ref": "#/definitions/__schema553"
-            }
-          ]
-        },
-        "light": {
-          "type": "object",
-          "properties": {
-            "enabled": {
-              "allOf": [
-                {
-                  "$ref": "#/definitions/__schema522"
-                }
-              ]
-            },
-            "intensity": {
-              "allOf": [
-                {
-                  "$ref": "#/definitions/__schema554"
-                }
-              ]
-            },
-            "color": {
-              "allOf": [
-                {
-                  "$ref": "#/definitions/__schema555"
-                }
-              ]
-            },
-            "castShadow": {
-              "allOf": [
-                {
-                  "$ref": "#/definitions/__schema556"
-                }
-              ]
-            },
-            "shadowPreset": {
-              "allOf": [
-                {
-                  "$ref": "#/definitions/__schema526"
-                }
-              ]
-            },
-            "shadowBias": {
-              "allOf": [
-                {
-                  "$ref": "#/definitions/__schema527"
-                }
-              ]
-            },
-            "shadowNormalBias": {
-              "allOf": [
-                {
-                  "$ref": "#/definitions/__schema528"
-                }
-              ]
-            },
-            "shadowMapSize": {
-              "allOf": [
-                {
-                  "$ref": "#/definitions/__schema529"
-                }
-              ]
-            },
-            "shadowFrustumSize": {
-              "allOf": [
-                {
-                  "$ref": "#/definitions/__schema530"
-                }
-              ]
-            },
-            "distance": {
-              "allOf": [
-                {
-                  "$ref": "#/definitions/__schema531"
-                }
-              ]
-            },
-            "shadowFollow": {
-              "allOf": [
-                {
-                  "$ref": "#/definitions/__schema532"
-                }
-              ]
-            },
-            "horizonFade": {
-              "allOf": [
-                {
-                  "$ref": "#/definitions/__schema533"
-                }
-              ]
-            }
-          },
-          "additionalProperties": false
-        }
-      },
-      "additionalProperties": false
+      "type": "string"
     },
     "__schema628": {
       "type": "object",
@@ -7865,105 +7536,451 @@
         "enabled": {
           "allOf": [
             {
-              "$ref": "#/definitions/__schema574"
+              "$ref": "#/definitions/__schema515"
             }
           ]
         },
-        "seed": {
+        "elevation": {
           "allOf": [
             {
-              "$ref": "#/definitions/__schema575"
+              "$ref": "#/definitions/__schema516"
             }
           ]
         },
-        "direction": {
+        "azimuth": {
+          "allOf": [
+            {
+              "$ref": "#/definitions/__schema517"
+            }
+          ]
+        },
+        "discSize": {
+          "allOf": [
+            {
+              "$ref": "#/definitions/__schema518"
+            }
+          ]
+        },
+        "discIntensity": {
+          "allOf": [
+            {
+              "$ref": "#/definitions/__schema519"
+            }
+          ]
+        },
+        "glowIntensity": {
+          "allOf": [
+            {
+              "$ref": "#/definitions/__schema520"
+            }
+          ]
+        },
+        "glowSize": {
+          "allOf": [
+            {
+              "$ref": "#/definitions/__schema521"
+            }
+          ]
+        },
+        "color": {
+          "allOf": [
+            {
+              "$ref": "#/definitions/__schema522"
+            }
+          ]
+        },
+        "rotateWithSky": {
+          "allOf": [
+            {
+              "$ref": "#/definitions/__schema523"
+            }
+          ]
+        },
+        "light": {
+          "type": "object",
+          "properties": {
+            "enabled": {
+              "allOf": [
+                {
+                  "$ref": "#/definitions/__schema524"
+                }
+              ]
+            },
+            "intensity": {
+              "allOf": [
+                {
+                  "$ref": "#/definitions/__schema525"
+                }
+              ]
+            },
+            "color": {
+              "allOf": [
+                {
+                  "$ref": "#/definitions/__schema526"
+                }
+              ]
+            },
+            "castShadow": {
+              "allOf": [
+                {
+                  "$ref": "#/definitions/__schema527"
+                }
+              ]
+            },
+            "shadowPreset": {
+              "allOf": [
+                {
+                  "$ref": "#/definitions/__schema528"
+                }
+              ]
+            },
+            "shadowBias": {
+              "allOf": [
+                {
+                  "$ref": "#/definitions/__schema529"
+                }
+              ]
+            },
+            "shadowNormalBias": {
+              "allOf": [
+                {
+                  "$ref": "#/definitions/__schema530"
+                }
+              ]
+            },
+            "shadowMapSize": {
+              "allOf": [
+                {
+                  "$ref": "#/definitions/__schema531"
+                }
+              ]
+            },
+            "shadowFrustumSize": {
+              "allOf": [
+                {
+                  "$ref": "#/definitions/__schema532"
+                }
+              ]
+            },
+            "distance": {
+              "allOf": [
+                {
+                  "$ref": "#/definitions/__schema533"
+                }
+              ]
+            },
+            "shadowFollow": {
+              "allOf": [
+                {
+                  "$ref": "#/definitions/__schema534"
+                }
+              ]
+            },
+            "horizonFade": {
+              "allOf": [
+                {
+                  "$ref": "#/definitions/__schema535"
+                }
+              ]
+            }
+          },
+          "additionalProperties": false
+        }
+      },
+      "additionalProperties": false
+    },
+    "__schema629": {
+      "type": "object",
+      "properties": {
+        "enabled": {
+          "allOf": [
+            {
+              "$ref": "#/definitions/__schema538"
+            }
+          ]
+        },
+        "elevation": {
+          "allOf": [
+            {
+              "$ref": "#/definitions/__schema539"
+            }
+          ]
+        },
+        "azimuth": {
+          "allOf": [
+            {
+              "$ref": "#/definitions/__schema540"
+            }
+          ]
+        },
+        "discSize": {
+          "allOf": [
+            {
+              "$ref": "#/definitions/__schema541"
+            }
+          ]
+        },
+        "intensity": {
+          "allOf": [
+            {
+              "$ref": "#/definitions/__schema542"
+            }
+          ]
+        },
+        "color": {
+          "allOf": [
+            {
+              "$ref": "#/definitions/__schema543"
+            }
+          ]
+        },
+        "limbDarkening": {
+          "allOf": [
+            {
+              "$ref": "#/definitions/__schema544"
+            }
+          ]
+        },
+        "earthshine": {
+          "allOf": [
+            {
+              "$ref": "#/definitions/__schema545"
+            }
+          ]
+        },
+        "texture": {
+          "allOf": [
+            {
+              "$ref": "#/definitions/__schema546"
+            }
+          ]
+        },
+        "phase": {
+          "allOf": [
+            {
+              "$ref": "#/definitions/__schema552"
+            }
+          ]
+        },
+        "phaseMode": {
+          "allOf": [
+            {
+              "$ref": "#/definitions/__schema553"
+            }
+          ]
+        },
+        "lunarCycleDays": {
+          "allOf": [
+            {
+              "$ref": "#/definitions/__schema554"
+            }
+          ]
+        },
+        "inclination": {
+          "allOf": [
+            {
+              "$ref": "#/definitions/__schema555"
+            }
+          ]
+        },
+        "light": {
+          "type": "object",
+          "properties": {
+            "enabled": {
+              "allOf": [
+                {
+                  "$ref": "#/definitions/__schema524"
+                }
+              ]
+            },
+            "intensity": {
+              "allOf": [
+                {
+                  "$ref": "#/definitions/__schema556"
+                }
+              ]
+            },
+            "color": {
+              "allOf": [
+                {
+                  "$ref": "#/definitions/__schema557"
+                }
+              ]
+            },
+            "castShadow": {
+              "allOf": [
+                {
+                  "$ref": "#/definitions/__schema558"
+                }
+              ]
+            },
+            "shadowPreset": {
+              "allOf": [
+                {
+                  "$ref": "#/definitions/__schema528"
+                }
+              ]
+            },
+            "shadowBias": {
+              "allOf": [
+                {
+                  "$ref": "#/definitions/__schema529"
+                }
+              ]
+            },
+            "shadowNormalBias": {
+              "allOf": [
+                {
+                  "$ref": "#/definitions/__schema530"
+                }
+              ]
+            },
+            "shadowMapSize": {
+              "allOf": [
+                {
+                  "$ref": "#/definitions/__schema531"
+                }
+              ]
+            },
+            "shadowFrustumSize": {
+              "allOf": [
+                {
+                  "$ref": "#/definitions/__schema532"
+                }
+              ]
+            },
+            "distance": {
+              "allOf": [
+                {
+                  "$ref": "#/definitions/__schema533"
+                }
+              ]
+            },
+            "shadowFollow": {
+              "allOf": [
+                {
+                  "$ref": "#/definitions/__schema534"
+                }
+              ]
+            },
+            "horizonFade": {
+              "allOf": [
+                {
+                  "$ref": "#/definitions/__schema535"
+                }
+              ]
+            }
+          },
+          "additionalProperties": false
+        }
+      },
+      "additionalProperties": false
+    },
+    "__schema630": {
+      "type": "object",
+      "properties": {
+        "enabled": {
           "allOf": [
             {
               "$ref": "#/definitions/__schema576"
             }
           ]
         },
-        "size": {
+        "seed": {
           "allOf": [
             {
               "$ref": "#/definitions/__schema577"
             }
           ]
         },
-        "falloff": {
+        "direction": {
           "allOf": [
             {
               "$ref": "#/definitions/__schema578"
             }
           ]
         },
-        "stretch": {
+        "size": {
           "allOf": [
             {
               "$ref": "#/definitions/__schema579"
             }
           ]
         },
-        "orientation": {
+        "falloff": {
           "allOf": [
             {
               "$ref": "#/definitions/__schema580"
             }
           ]
         },
-        "colors": {
+        "stretch": {
           "allOf": [
             {
               "$ref": "#/definitions/__schema581"
             }
           ]
         },
-        "density": {
+        "orientation": {
           "allOf": [
             {
               "$ref": "#/definitions/__schema582"
             }
           ]
         },
-        "octaves": {
+        "colors": {
           "allOf": [
             {
               "$ref": "#/definitions/__schema583"
             }
           ]
         },
-        "warp": {
+        "density": {
           "allOf": [
             {
               "$ref": "#/definitions/__schema584"
             }
           ]
         },
-        "dust": {
+        "octaves": {
           "allOf": [
             {
               "$ref": "#/definitions/__schema585"
             }
           ]
         },
-        "brightness": {
+        "warp": {
           "allOf": [
             {
               "$ref": "#/definitions/__schema586"
             }
           ]
         },
-        "starBoost": {
+        "dust": {
           "allOf": [
             {
               "$ref": "#/definitions/__schema587"
+            }
+          ]
+        },
+        "brightness": {
+          "allOf": [
+            {
+              "$ref": "#/definitions/__schema588"
+            }
+          ]
+        },
+        "starBoost": {
+          "allOf": [
+            {
+              "$ref": "#/definitions/__schema589"
             }
           ]
         }
       },
       "additionalProperties": false
     },
-    "__schema629": {
+    "__schema631": {
       "type": "array",
       "items": {
         "anyOf": [
@@ -7985,14 +8002,14 @@
                 "description": "Whether the pass is part of the chain. Default true.",
                 "allOf": [
                   {
-                    "$ref": "#/definitions/__schema630"
+                    "$ref": "#/definitions/__schema632"
                   }
                 ]
               },
               "params": {
                 "allOf": [
                   {
-                    "$ref": "#/definitions/__schema631"
+                    "$ref": "#/definitions/__schema633"
                   }
                 ]
               },
@@ -8000,14 +8017,14 @@
                 "description": "The debugger's control hints per param key (the pass never reads them).",
                 "allOf": [
                   {
-                    "$ref": "#/definitions/__schema634"
+                    "$ref": "#/definitions/__schema636"
                   }
                 ]
               },
               "staticDefines": {
                 "allOf": [
                   {
-                    "$ref": "#/definitions/__schema643"
+                    "$ref": "#/definitions/__schema645"
                   }
                 ]
               },
@@ -8043,7 +8060,7 @@
                 "description": "Per scene id, its save entries, newest first: the gatherer applies only the first, over the asset. Written by the debugger and the dev files.",
                 "allOf": [
                   {
-                    "$ref": "#/definitions/__schema646"
+                    "$ref": "#/definitions/__schema648"
                   }
                 ]
               }
@@ -8057,24 +8074,24 @@
         ]
       }
     },
-    "__schema630": {
+    "__schema632": {
       "type": "boolean"
     },
-    "__schema631": {
+    "__schema633": {
       "type": "object",
       "propertyNames": {
-        "$ref": "#/definitions/__schema632"
+        "$ref": "#/definitions/__schema634"
       },
       "additionalProperties": {
-        "$ref": "#/definitions/__schema633"
+        "$ref": "#/definitions/__schema635"
       },
       "description": "Flat params, handed to the pass's fxNode as JSON values (not uniforms)."
     },
-    "__schema632": {
+    "__schema634": {
       "type": "string"
     },
-    "__schema633": {},
-    "__schema634": {
+    "__schema635": {},
+    "__schema636": {
       "type": "object",
       "propertyNames": {
         "type": "string"
@@ -8083,58 +8100,58 @@
         "type": "object",
         "properties": {
           "label": {
-            "$ref": "#/definitions/__schema635"
-          },
-          "min": {
-            "$ref": "#/definitions/__schema636"
-          },
-          "max": {
             "$ref": "#/definitions/__schema637"
           },
-          "step": {
+          "min": {
             "$ref": "#/definitions/__schema638"
           },
-          "options": {
+          "max": {
             "$ref": "#/definitions/__schema639"
           },
+          "step": {
+            "$ref": "#/definitions/__schema640"
+          },
+          "options": {
+            "$ref": "#/definitions/__schema641"
+          },
           "hidden": {
-            "$ref": "#/definitions/__schema642"
+            "$ref": "#/definitions/__schema644"
           }
         },
         "additionalProperties": false,
         "description": "The debugger's hints for the param's control."
       }
     },
-    "__schema635": {
+    "__schema637": {
       "type": "string",
       "description": "The control's label. Default: the param's key."
     },
-    "__schema636": {
+    "__schema638": {
       "type": "number",
       "description": "A number param's slider minimum."
     },
-    "__schema637": {
+    "__schema639": {
       "type": "number",
       "description": "A number param's slider maximum."
     },
-    "__schema638": {
+    "__schema640": {
       "type": "number",
       "description": "A number param's slider step."
     },
-    "__schema639": {
+    "__schema641": {
       "type": "object",
       "propertyNames": {
-        "$ref": "#/definitions/__schema640"
+        "$ref": "#/definitions/__schema642"
       },
       "additionalProperties": {
-        "$ref": "#/definitions/__schema641"
+        "$ref": "#/definitions/__schema643"
       },
       "description": "A drop-down: each option's text → the param's value."
     },
-    "__schema640": {
+    "__schema642": {
       "type": "string"
     },
-    "__schema641": {
+    "__schema643": {
       "anyOf": [
         {
           "type": "string"
@@ -8147,25 +8164,25 @@
         }
       ]
     },
-    "__schema642": {
+    "__schema644": {
       "type": "boolean",
       "description": "Leaves the param out of the debugger."
     },
-    "__schema643": {
+    "__schema645": {
       "type": "object",
       "propertyNames": {
-        "$ref": "#/definitions/__schema644"
+        "$ref": "#/definitions/__schema646"
       },
       "additionalProperties": {
-        "$ref": "#/definitions/__schema645"
+        "$ref": "#/definitions/__schema647"
       },
       "description": "Handed to the pass's fxNode as its third argument (build-time flags)."
     },
-    "__schema644": {
+    "__schema646": {
       "type": "string"
     },
-    "__schema645": {},
-    "__schema646": {
+    "__schema647": {},
+    "__schema648": {
       "type": "object",
       "propertyNames": {
         "type": "string"
@@ -8186,21 +8203,21 @@
               "description": "Whether the pass is part of the chain. Default true.",
               "allOf": [
                 {
-                  "$ref": "#/definitions/__schema647"
+                  "$ref": "#/definitions/__schema649"
                 }
               ]
             },
             "params": {
               "allOf": [
                 {
-                  "$ref": "#/definitions/__schema631"
+                  "$ref": "#/definitions/__schema633"
                 }
               ]
             },
             "staticDefines": {
               "allOf": [
                 {
-                  "$ref": "#/definitions/__schema643"
+                  "$ref": "#/definitions/__schema645"
                 }
               ]
             },
@@ -8223,36 +8240,36 @@
         }
       }
     },
-    "__schema647": {
-      "type": "boolean"
-    },
-    "__schema648": {
-      "type": "boolean"
-    },
     "__schema649": {
+      "type": "boolean"
+    },
+    "__schema650": {
+      "type": "boolean"
+    },
+    "__schema651": {
       "type": "array",
       "items": {
-        "$ref": "#/definitions/__schema650"
+        "$ref": "#/definitions/__schema652"
       },
       "description": "The spatial domains the scene registers, each id once; dropped on the scene's exit."
     },
-    "__schema650": {
+    "__schema652": {
       "type": "object",
       "properties": {
         "id": {
-          "$ref": "#/definitions/__schema651"
+          "$ref": "#/definitions/__schema653"
         },
         "cellSize": {
-          "$ref": "#/definitions/__schema652"
-        },
-        "maxMembers": {
           "$ref": "#/definitions/__schema654"
         },
-        "update": {
+        "maxMembers": {
           "$ref": "#/definitions/__schema656"
         },
-        "oversizedRadiusMultiplier": {
+        "update": {
           "$ref": "#/definitions/__schema658"
+        },
+        "oversizedRadiusMultiplier": {
+          "$ref": "#/definitions/__schema660"
         }
       },
       "required": [
@@ -8261,25 +8278,13 @@
       "additionalProperties": false,
       "description": "A spatial domain the scene registers: DEFAULT partly, the others with cellSize and maxMembers."
     },
-    "__schema651": {
+    "__schema653": {
       "type": "string",
       "minLength": 1,
       "description": "The domain's id; DEFAULT is the world's own."
     },
-    "__schema652": {
-      "description": "The world-space edge length of one grid cell.",
-      "allOf": [
-        {
-          "$ref": "#/definitions/__schema653"
-        }
-      ]
-    },
-    "__schema653": {
-      "type": "number",
-      "exclusiveMinimum": 0
-    },
     "__schema654": {
-      "description": "How many members the domain can hold at once.",
+      "description": "The world-space edge length of one grid cell.",
       "allOf": [
         {
           "$ref": "#/definitions/__schema655"
@@ -8287,12 +8292,11 @@
       ]
     },
     "__schema655": {
-      "type": "integer",
-      "minimum": 1,
-      "maximum": 9007199254740991
+      "type": "number",
+      "exclusiveMinimum": 0
     },
     "__schema656": {
-      "description": "Grid rebuilds: every frame (DYNAMIC, default), when a member joins or leaves (STATIC), or on request (MANUAL).",
+      "description": "How many members the domain can hold at once.",
       "allOf": [
         {
           "$ref": "#/definitions/__schema657"
@@ -8300,15 +8304,12 @@
       ]
     },
     "__schema657": {
-      "type": "string",
-      "enum": [
-        "DYNAMIC",
-        "STATIC",
-        "MANUAL"
-      ]
+      "type": "integer",
+      "minimum": 1,
+      "maximum": 9007199254740991
     },
     "__schema658": {
-      "description": "A member with a radius over cellSize × this goes into the oversized tier. Default 2.",
+      "description": "Grid rebuilds: every frame (DYNAMIC, default), when a member joins or leaves (STATIC), or on request (MANUAL).",
       "allOf": [
         {
           "$ref": "#/definitions/__schema659"
@@ -8316,11 +8317,15 @@
       ]
     },
     "__schema659": {
-      "type": "number",
-      "exclusiveMinimum": 0
+      "type": "string",
+      "enum": [
+        "DYNAMIC",
+        "STATIC",
+        "MANUAL"
+      ]
     },
     "__schema660": {
-      "description": "Exported impostors (`*.impostor.json` ids): their atlases load with the scene's textures, and generateOctahedralImpostor / generateCrossQuads called with one's id builds from it instead of baking.",
+      "description": "A member with a radius over cellSize × this goes into the oversized tier. Default 2.",
       "allOf": [
         {
           "$ref": "#/definitions/__schema661"
@@ -8328,37 +8333,49 @@
       ]
     },
     "__schema661": {
+      "type": "number",
+      "exclusiveMinimum": 0
+    },
+    "__schema662": {
+      "description": "Exported impostors (`*.impostor.json` ids): their atlases load with the scene's textures, and generateOctahedralImpostor / generateCrossQuads called with one's id builds from it instead of baking.",
+      "allOf": [
+        {
+          "$ref": "#/definitions/__schema663"
+        }
+      ]
+    },
+    "__schema663": {
       "type": "array",
       "items": {
         "type": "string"
       }
     },
-    "__schema662": {
+    "__schema664": {
       "type": "object",
       "properties": {
         "cellSize": {
-          "$ref": "#/definitions/__schema663"
+          "$ref": "#/definitions/__schema665"
         },
         "rings": {
-          "$ref": "#/definitions/__schema664"
+          "$ref": "#/definitions/__schema666"
         },
         "margin": {
-          "$ref": "#/definitions/__schema667"
-        },
-        "nearbyPhysicsTier": {
           "$ref": "#/definitions/__schema669"
         },
-        "fadeSeconds": {
+        "nearbyPhysicsTier": {
           "$ref": "#/definitions/__schema671"
         },
-        "base": {
+        "fadeSeconds": {
           "$ref": "#/definitions/__schema673"
         },
-        "radii": {
+        "base": {
           "$ref": "#/definitions/__schema675"
         },
-        "farEntries": {
+        "radii": {
           "$ref": "#/definitions/__schema677"
+        },
+        "farEntries": {
+          "$ref": "#/definitions/__schema679"
         }
       },
       "required": [
@@ -8366,26 +8383,26 @@
       ],
       "additionalProperties": false
     },
-    "__schema663": {
+    "__schema665": {
       "type": "number",
       "description": "The cell side in metres: a power of two, at least 32."
     },
-    "__schema664": {
+    "__schema666": {
       "description": "Each state's outermost ring, in cells from the focus cell.",
       "allOf": [
         {
-          "$ref": "#/definitions/__schema665"
+          "$ref": "#/definitions/__schema667"
         }
       ]
     },
-    "__schema665": {
+    "__schema667": {
       "type": "object",
       "properties": {
         "resident": {
           "description": "The outermost RESIDENT ring, in cells from the focus cell. Default 1.",
           "allOf": [
             {
-              "$ref": "#/definitions/__schema666"
+              "$ref": "#/definitions/__schema668"
             }
           ]
         },
@@ -8393,7 +8410,7 @@
           "description": "The outermost NEARBY ring, in cells from the focus cell. Default 2.",
           "allOf": [
             {
-              "$ref": "#/definitions/__schema666"
+              "$ref": "#/definitions/__schema668"
             }
           ]
         },
@@ -8401,32 +8418,20 @@
           "description": "The outermost FAR ring, in cells from the focus cell; beyond it a cell is unloaded. Default 5.",
           "allOf": [
             {
-              "$ref": "#/definitions/__schema666"
+              "$ref": "#/definitions/__schema668"
             }
           ]
         }
       },
       "additionalProperties": false
     },
-    "__schema666": {
+    "__schema668": {
       "type": "integer",
       "minimum": 0,
       "maximum": 9007199254740991
     },
-    "__schema667": {
-      "description": "Metres past a ring before a cell is demoted. Default cellSize / 4.",
-      "allOf": [
-        {
-          "$ref": "#/definitions/__schema668"
-        }
-      ]
-    },
-    "__schema668": {
-      "type": "number",
-      "minimum": 0
-    },
     "__schema669": {
-      "description": "A NEARBY cell's dynamic bodies' physics tier: STATIC (default) or DISABLED.",
+      "description": "Metres past a ring before a cell is demoted. Default cellSize / 4.",
       "allOf": [
         {
           "$ref": "#/definitions/__schema670"
@@ -8434,14 +8439,11 @@
       ]
     },
     "__schema670": {
-      "type": "string",
-      "enum": [
-        "STATIC",
-        "DISABLED"
-      ]
+      "type": "number",
+      "minimum": 0
     },
     "__schema671": {
-      "description": "Seconds a streamed entity dithers in and out (0: at once). Default AppConfig.lod.fadeSeconds.",
+      "description": "A NEARBY cell's dynamic bodies' physics tier: STATIC (default) or DISABLED.",
       "allOf": [
         {
           "$ref": "#/definitions/__schema672"
@@ -8449,11 +8451,14 @@
       ]
     },
     "__schema672": {
-      "type": "number",
-      "minimum": 0
+      "type": "string",
+      "enum": [
+        "STATIC",
+        "DISABLED"
+      ]
     },
     "__schema673": {
-      "description": "Build time only: mesh and light app ids and asset ids kept in the scene's base (loaded with the scene) instead of in a cell.",
+      "description": "Seconds a streamed entity dithers in and out (0: at once). Default AppConfig.lod.fadeSeconds.",
       "allOf": [
         {
           "$ref": "#/definitions/__schema674"
@@ -8461,13 +8466,11 @@
       ]
     },
     "__schema674": {
-      "type": "array",
-      "items": {
-        "type": "string"
-      }
+      "type": "number",
+      "minimum": 0
     },
     "__schema675": {
-      "description": "Build time only: bounding radii by mesh app id, for geometries the gather can't measure (an import's).",
+      "description": "Build time only: mesh and light app ids and asset ids kept in the scene's base (loaded with the scene) instead of in a cell.",
       "allOf": [
         {
           "$ref": "#/definitions/__schema676"
@@ -8475,6 +8478,20 @@
       ]
     },
     "__schema676": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      }
+    },
+    "__schema677": {
+      "description": "Build time only: bounding radii by mesh app id, for geometries the gather can't measure (an import's).",
+      "allOf": [
+        {
+          "$ref": "#/definitions/__schema678"
+        }
+      ]
+    },
+    "__schema678": {
       "type": "object",
       "propertyNames": {
         "type": "string"
@@ -8484,23 +8501,8 @@
         "minimum": 0
       }
     },
-    "__schema677": {
-      "description": "Build time only: which cell meshes get a far entry. ALL (default): explicit LOD levels' coarsest, and a mesh without lod itself when it groups (a registered geo and mat, no matOverrides); LOD_LEVELS: explicit levels only.",
-      "allOf": [
-        {
-          "$ref": "#/definitions/__schema678"
-        }
-      ]
-    },
-    "__schema678": {
-      "type": "string",
-      "enum": [
-        "ALL",
-        "LOD_LEVELS"
-      ]
-    },
     "__schema679": {
-      "description": "Merge group settings for the groups made in this scene ({ id, castShadow?, receiveShadow?, palette?, mode?, perMemberCulling?, geometryReserve?, transparentOrder? }), and AUTO's defaults ({ id: 'AUTO', cellSize?, maxVertices?, palettes? }).",
+      "description": "Build time only: which cell meshes get a far entry. ALL (default): explicit LOD levels' coarsest, and a mesh without lod itself when it groups (a registered geo and mat, no matOverrides); LOD_LEVELS: explicit levels only.",
       "allOf": [
         {
           "$ref": "#/definitions/__schema680"
@@ -8508,27 +8510,42 @@
       ]
     },
     "__schema680": {
-      "type": "array",
-      "items": {
-        "$ref": "#/definitions/__schema681"
-      }
+      "type": "string",
+      "enum": [
+        "ALL",
+        "LOD_LEVELS"
+      ]
     },
     "__schema681": {
+      "description": "Merge group settings for the groups made in this scene ({ id, castShadow?, receiveShadow?, palette?, mode?, perMemberCulling?, geometryReserve?, transparentOrder? }), and AUTO's defaults ({ id: 'AUTO', cellSize?, maxVertices?, palettes? }).",
+      "allOf": [
+        {
+          "$ref": "#/definitions/__schema682"
+        }
+      ]
+    },
+    "__schema682": {
+      "type": "array",
+      "items": {
+        "$ref": "#/definitions/__schema683"
+      }
+    },
+    "__schema683": {
       "anyOf": [
         {
           "type": "object",
           "properties": {
             "id": {
-              "$ref": "#/definitions/__schema682"
-            },
-            "cellSize": {
-              "$ref": "#/definitions/__schema683"
-            },
-            "maxVertices": {
               "$ref": "#/definitions/__schema684"
             },
-            "palettes": {
+            "cellSize": {
               "$ref": "#/definitions/__schema685"
+            },
+            "maxVertices": {
+              "$ref": "#/definitions/__schema686"
+            },
+            "palettes": {
+              "$ref": "#/definitions/__schema687"
             }
           },
           "required": [
@@ -8544,25 +8561,25 @@
               "$ref": "#/definitions/__schema422"
             },
             "castShadow": {
-              "$ref": "#/definitions/__schema686"
-            },
-            "receiveShadow": {
-              "$ref": "#/definitions/__schema687"
-            },
-            "palette": {
               "$ref": "#/definitions/__schema688"
             },
-            "mode": {
+            "receiveShadow": {
+              "$ref": "#/definitions/__schema689"
+            },
+            "palette": {
               "$ref": "#/definitions/__schema690"
             },
-            "perMemberCulling": {
-              "$ref": "#/definitions/__schema691"
+            "mode": {
+              "$ref": "#/definitions/__schema692"
             },
-            "geometryReserve": {
+            "perMemberCulling": {
               "$ref": "#/definitions/__schema693"
             },
-            "transparentOrder": {
+            "geometryReserve": {
               "$ref": "#/definitions/__schema695"
+            },
+            "transparentOrder": {
+              "$ref": "#/definitions/__schema697"
             }
           },
           "required": [
@@ -8573,69 +8590,58 @@
         }
       ]
     },
-    "__schema682": {
+    "__schema684": {
       "type": "string",
       "const": "AUTO"
     },
-    "__schema683": {
+    "__schema685": {
       "allOf": [
         {
           "$ref": "#/definitions/__schema428"
         }
       ]
     },
-    "__schema684": {
+    "__schema686": {
       "allOf": [
         {
           "$ref": "#/definitions/__schema430"
         }
       ]
     },
-    "__schema685": {
+    "__schema687": {
       "allOf": [
         {
           "$ref": "#/definitions/__schema432"
         }
       ]
     },
-    "__schema686": {
-      "type": "boolean"
-    },
-    "__schema687": {
-      "type": "boolean"
-    },
     "__schema688": {
+      "type": "boolean"
+    },
+    "__schema689": {
+      "type": "boolean"
+    },
+    "__schema690": {
       "description": "A merge material palette the scene lists (mergeMaterials): the group takes meshes of any of its materials, drawn in one draw by its merge material. Not with mode BATCHED.",
       "allOf": [
         {
-          "$ref": "#/definitions/__schema689"
+          "$ref": "#/definitions/__schema691"
         }
       ]
     },
-    "__schema689": {
+    "__schema691": {
       "type": "string",
       "minLength": 1
     },
-    "__schema690": {
+    "__schema692": {
       "allOf": [
         {
           "$ref": "#/definitions/__schema426"
         }
       ]
     },
-    "__schema691": {
-      "description": "BATCHED only: each member is frustum-culled on its own, in every pass (default true). false skips the per-member walk, for a batch that is always in view.",
-      "allOf": [
-        {
-          "$ref": "#/definitions/__schema692"
-        }
-      ]
-    },
-    "__schema692": {
-      "type": "boolean"
-    },
     "__schema693": {
-      "description": "BATCHED only: the least room each geometry's slot in the batch reserves ({ vertices, indices? }; its own size when larger), so a pool whose geometries come and go (decals) reuses its slots and its buffers stop growing.",
+      "description": "BATCHED only: each member is frustum-culled on its own, in every pass (default true). false skips the per-member walk, for a batch that is always in view.",
       "allOf": [
         {
           "$ref": "#/definitions/__schema694"
@@ -8643,6 +8649,17 @@
       ]
     },
     "__schema694": {
+      "type": "boolean"
+    },
+    "__schema695": {
+      "description": "BATCHED only: the least room each geometry's slot in the batch reserves ({ vertices, indices? }; its own size when larger), so a pool whose geometries come and go (decals) reuses its slots and its buffers stop growing.",
+      "allOf": [
+        {
+          "$ref": "#/definitions/__schema696"
+        }
+      ]
+    },
+    "__schema696": {
       "type": "object",
       "properties": {
         "vertices": {
@@ -8661,23 +8678,8 @@
       ],
       "additionalProperties": false
     },
-    "__schema695": {
-      "description": "BATCHED only, for a transparent material: the order the batch draws its members in, DEPTH (back to front, the default) or JOIN (the order they joined, the newest on top: decals).",
-      "allOf": [
-        {
-          "$ref": "#/definitions/__schema696"
-        }
-      ]
-    },
-    "__schema696": {
-      "type": "string",
-      "enum": [
-        "DEPTH",
-        "JOIN"
-      ]
-    },
     "__schema697": {
-      "description": "Merge material palettes (*.mergeMaterial.json ids) the scene uses: their slot arrays load with the scene's textures, and only a listed palette's merge material can be made in it.",
+      "description": "BATCHED only, for a transparent material: the order the batch draws its members in, DEPTH (back to front, the default) or JOIN (the order they joined, the newest on top: decals).",
       "allOf": [
         {
           "$ref": "#/definitions/__schema698"
@@ -8685,32 +8687,32 @@
       ]
     },
     "__schema698": {
-      "type": "array",
-      "items": {
-        "$ref": "#/definitions/__schema699"
-      }
+      "type": "string",
+      "enum": [
+        "DEPTH",
+        "JOIN"
+      ]
     },
     "__schema699": {
-      "type": "string",
-      "minLength": 1
-    },
-    "__schema700": {
-      "description": "Texture set ids (*.textureSet.json) the scene's code uses: each loads its default packing's textures. The gather adds the sets its materials' inputs name.",
+      "description": "Merge material palettes (*.mergeMaterial.json ids) the scene uses: their slot arrays load with the scene's textures, and only a listed palette's merge material can be made in it.",
       "allOf": [
         {
-          "$ref": "#/definitions/__schema701"
+          "$ref": "#/definitions/__schema700"
         }
       ]
     },
-    "__schema701": {
+    "__schema700": {
       "type": "array",
       "items": {
-        "type": "string",
-        "minLength": 1
+        "$ref": "#/definitions/__schema701"
       }
     },
+    "__schema701": {
+      "type": "string",
+      "minLength": 1
+    },
     "__schema702": {
-      "description": "Set arrays the scene builds with its load, before its materials: one array texture per slot of the packing, layer i from sets[i]. The gather adds the ones its materials' { textureSetArray: [...], packing } inputs name.",
+      "description": "Texture set ids (*.textureSet.json) the scene's code uses: each loads its default packing's textures. The gather adds the sets its materials' inputs name.",
       "allOf": [
         {
           "$ref": "#/definitions/__schema703"
@@ -8720,19 +8722,34 @@
     "__schema703": {
       "type": "array",
       "items": {
+        "type": "string",
+        "minLength": 1
+      }
+    },
+    "__schema704": {
+      "description": "Set arrays the scene builds with its load, before its materials: one array texture per slot of the packing, layer i from sets[i]. The gather adds the ones its materials' { textureSetArray: [...], packing } inputs name.",
+      "allOf": [
+        {
+          "$ref": "#/definitions/__schema705"
+        }
+      ]
+    },
+    "__schema705": {
+      "type": "array",
+      "items": {
         "type": "object",
         "properties": {
           "id": {
-            "$ref": "#/definitions/__schema704"
-          },
-          "sets": {
             "$ref": "#/definitions/__schema706"
           },
-          "packing": {
+          "sets": {
             "$ref": "#/definitions/__schema708"
           },
+          "packing": {
+            "$ref": "#/definitions/__schema710"
+          },
           "swappable": {
-            "$ref": "#/definitions/__schema709"
+            "$ref": "#/definitions/__schema711"
           }
         },
         "required": [
@@ -8743,31 +8760,31 @@
         "description": "A set array the scene builds with its load (the textureSets() feature)."
       }
     },
-    "__schema704": {
+    "__schema706": {
       "description": "The set array's id, which a material's { textureSetArray: id } and code name. Default: derived from the packing and the sets.",
       "allOf": [
         {
-          "$ref": "#/definitions/__schema705"
+          "$ref": "#/definitions/__schema707"
         }
       ]
-    },
-    "__schema705": {
-      "type": "string",
-      "minLength": 1
-    },
-    "__schema706": {
-      "minItems": 1,
-      "type": "array",
-      "items": {
-        "$ref": "#/definitions/__schema707"
-      },
-      "description": "The texture set ids (*.textureSet.json), layer i from the ith."
     },
     "__schema707": {
       "type": "string",
       "minLength": 1
     },
     "__schema708": {
+      "minItems": 1,
+      "type": "array",
+      "items": {
+        "$ref": "#/definitions/__schema709"
+      },
+      "description": "The texture set ids (*.textureSet.json), layer i from the ith."
+    },
+    "__schema709": {
+      "type": "string",
+      "minLength": 1
+    },
+    "__schema710": {
       "description": "The packing every layer is in (FULL, LITE, MINIMAL): one array per slot.",
       "allOf": [
         {
@@ -8775,19 +8792,8 @@
         }
       ]
     },
-    "__schema709": {
-      "description": "Keeps the arrays' CPU copies, so code can swap a layer (setTextureSetArrayLayer). Default false.",
-      "allOf": [
-        {
-          "$ref": "#/definitions/__schema710"
-        }
-      ]
-    },
-    "__schema710": {
-      "type": "boolean"
-    },
     "__schema711": {
-      "description": "Terrain block ids (*.terrainBlock.json) the scene's code spawns (spawnTerrainBlock): each one's import, material and input textures load with the scene.",
+      "description": "Keeps the arrays' CPU copies, so code can swap a layer (setTextureSetArrayLayer). Default false.",
       "allOf": [
         {
           "$ref": "#/definitions/__schema712"
@@ -8795,14 +8801,10 @@
       ]
     },
     "__schema712": {
-      "type": "array",
-      "items": {
-        "type": "string",
-        "minLength": 1
-      }
+      "type": "boolean"
     },
     "__schema713": {
-      "description": "Decal set ids (*.decalSet.json) the scene's code spawns (spawnDecalSet): each one's import and material load with the scene. A terrain block's decal sets are added for it.",
+      "description": "Terrain block ids (*.terrainBlock.json) the scene's code spawns (spawnTerrainBlock): each one's import, material and input textures load with the scene.",
       "allOf": [
         {
           "$ref": "#/definitions/__schema714"
@@ -8817,54 +8819,56 @@
       }
     },
     "__schema715": {
+      "description": "Decal set ids (*.decalSet.json) the scene's code spawns (spawnDecalSet): each one's import and material load with the scene. A terrain block's decal sets are added for it.",
+      "allOf": [
+        {
+          "$ref": "#/definitions/__schema716"
+        }
+      ]
+    },
+    "__schema716": {
+      "type": "array",
+      "items": {
+        "type": "string",
+        "minLength": 1
+      }
+    },
+    "__schema717": {
       "type": "object",
       "properties": {
         "wetness": {
-          "$ref": "#/definitions/__schema716"
-        },
-        "rain": {
           "$ref": "#/definitions/__schema718"
         },
-        "puddleLevel": {
+        "rain": {
           "$ref": "#/definitions/__schema720"
         },
-        "waterLevel": {
+        "puddleLevel": {
           "$ref": "#/definitions/__schema722"
         },
-        "snowCoverage": {
+        "waterLevel": {
           "$ref": "#/definitions/__schema724"
         },
-        "temperature": {
+        "snowCoverage": {
           "$ref": "#/definitions/__schema726"
         },
-        "dryingRate": {
+        "temperature": {
           "$ref": "#/definitions/__schema728"
         },
-        "wind": {
+        "dryingRate": {
           "$ref": "#/definitions/__schema730"
         },
-        "mode": {
+        "wind": {
           "$ref": "#/definitions/__schema732"
+        },
+        "mode": {
+          "$ref": "#/definitions/__schema734"
         }
       },
       "additionalProperties": false,
       "description": "The scene's starting surface conditions (the surfaceConditions() feature), over the defaults."
     },
-    "__schema716": {
-      "description": "How wet the surfaces start: 0 dry, 0.5 the pores full, 1 a water film. Default 0.",
-      "allOf": [
-        {
-          "$ref": "#/definitions/__schema717"
-        }
-      ]
-    },
-    "__schema717": {
-      "type": "number",
-      "minimum": 0,
-      "maximum": 1
-    },
     "__schema718": {
-      "description": "Rain intensity, 0 to 1. Default 0.",
+      "description": "How wet the surfaces start: 0 dry, 0.5 the pores full, 1 a water film. Default 0.",
       "allOf": [
         {
           "$ref": "#/definitions/__schema719"
@@ -8877,7 +8881,7 @@
       "maximum": 1
     },
     "__schema720": {
-      "description": "How full the puddles start, 0 to 1. Default 0.",
+      "description": "Rain intensity, 0 to 1. Default 0.",
       "allOf": [
         {
           "$ref": "#/definitions/__schema721"
@@ -8890,7 +8894,7 @@
       "maximum": 1
     },
     "__schema722": {
-      "description": "The water surface's world Y for the shoreline's wet band, or null for none. Default null.",
+      "description": "How full the puddles start, 0 to 1. Default 0.",
       "allOf": [
         {
           "$ref": "#/definitions/__schema723"
@@ -8898,6 +8902,19 @@
       ]
     },
     "__schema723": {
+      "type": "number",
+      "minimum": 0,
+      "maximum": 1
+    },
+    "__schema724": {
+      "description": "The water surface's world Y for the shoreline's wet band, or null for none. Default null.",
+      "allOf": [
+        {
+          "$ref": "#/definitions/__schema725"
+        }
+      ]
+    },
+    "__schema725": {
       "anyOf": [
         {
           "type": "number"
@@ -8907,21 +8924,8 @@
         }
       ]
     },
-    "__schema724": {
-      "description": "Snow cover, 0 to 1. Default 0.",
-      "allOf": [
-        {
-          "$ref": "#/definitions/__schema725"
-        }
-      ]
-    },
-    "__schema725": {
-      "type": "number",
-      "minimum": 0,
-      "maximum": 1
-    },
     "__schema726": {
-      "description": "The air temperature in °C (snow melts above 0). Default 15.",
+      "description": "Snow cover, 0 to 1. Default 0.",
       "allOf": [
         {
           "$ref": "#/definitions/__schema727"
@@ -8929,10 +8933,12 @@
       ]
     },
     "__schema727": {
-      "type": "number"
+      "type": "number",
+      "minimum": 0,
+      "maximum": 1
     },
     "__schema728": {
-      "description": "How much wetness dries per minute in full sun without wind. Default 0.1.",
+      "description": "The air temperature in °C (snow melts above 0). Default 15.",
       "allOf": [
         {
           "$ref": "#/definitions/__schema729"
@@ -8940,11 +8946,10 @@
       ]
     },
     "__schema729": {
-      "type": "number",
-      "minimum": 0
+      "type": "number"
     },
     "__schema730": {
-      "description": "The wind's world x and z in m/s. Default [0, 0].",
+      "description": "How much wetness dries per minute in full sun without wind. Default 0.1.",
       "allOf": [
         {
           "$ref": "#/definitions/__schema731"
@@ -8952,6 +8957,18 @@
       ]
     },
     "__schema731": {
+      "type": "number",
+      "minimum": 0
+    },
+    "__schema732": {
+      "description": "The wind's world x and z in m/s. Default [0, 0].",
+      "allOf": [
+        {
+          "$ref": "#/definitions/__schema733"
+        }
+      ]
+    },
+    "__schema733": {
       "type": "array",
       "items": [
         {
@@ -8965,23 +8982,8 @@
       "maxItems": 2,
       "additionalItems": false
     },
-    "__schema732": {
-      "description": "SIMULATED (rain wets, sun and wind dry, snow melts) or MANUAL (only the app's calls change them). Default SIMULATED.",
-      "allOf": [
-        {
-          "$ref": "#/definitions/__schema733"
-        }
-      ]
-    },
-    "__schema733": {
-      "type": "string",
-      "enum": [
-        "SIMULATED",
-        "MANUAL"
-      ]
-    },
     "__schema734": {
-      "description": "The scene's fogs (the fog() feature): *.fog.json ids or inline fogs; it starts with the one with isDefault, else the first.",
+      "description": "SIMULATED (rain wets, sun and wind dry, snow melts) or MANUAL (only the app's calls change them). Default SIMULATED.",
       "allOf": [
         {
           "$ref": "#/definitions/__schema735"
@@ -8989,6 +8991,21 @@
       ]
     },
     "__schema735": {
+      "type": "string",
+      "enum": [
+        "SIMULATED",
+        "MANUAL"
+      ]
+    },
+    "__schema736": {
+      "description": "The scene's fogs (the fog() feature): *.fog.json ids or inline fogs; it starts with the one with isDefault, else the first.",
+      "allOf": [
+        {
+          "$ref": "#/definitions/__schema737"
+        }
+      ]
+    },
+    "__schema737": {
       "type": "array",
       "items": {
         "anyOf": [
@@ -8999,49 +9016,49 @@
             "type": "object",
             "properties": {
               "id": {
-                "$ref": "#/definitions/__schema736"
+                "$ref": "#/definitions/__schema738"
               },
               "isDefault": {
-                "$ref": "#/definitions/__schema737"
-              },
-              "mode": {
                 "$ref": "#/definitions/__schema739"
               },
-              "enabled": {
-                "$ref": "#/definitions/__schema740"
+              "mode": {
+                "$ref": "#/definitions/__schema741"
               },
-              "colorSource": {
+              "enabled": {
                 "$ref": "#/definitions/__schema742"
               },
-              "color": {
+              "colorSource": {
                 "$ref": "#/definitions/__schema744"
               },
+              "color": {
+                "$ref": "#/definitions/__schema746"
+              },
               "linear": {
-                "$ref": "#/definitions/__schema745"
+                "$ref": "#/definitions/__schema747"
               },
               "exp2": {
-                "$ref": "#/definitions/__schema750"
+                "$ref": "#/definitions/__schema752"
               },
               "height": {
-                "$ref": "#/definitions/__schema753"
+                "$ref": "#/definitions/__schema755"
               },
               "sunScattering": {
-                "$ref": "#/definitions/__schema764"
+                "$ref": "#/definitions/__schema766"
               },
               "background": {
-                "$ref": "#/definitions/__schema771"
-              },
-              "debugData": {
                 "$ref": "#/definitions/__schema773"
               },
-              "$schema": {
-                "$ref": "#/definitions/__schema774"
-              },
-              "__sourcePath": {
+              "debugData": {
                 "$ref": "#/definitions/__schema775"
               },
-              "__saveData": {
+              "$schema": {
                 "$ref": "#/definitions/__schema776"
+              },
+              "__sourcePath": {
+                "$ref": "#/definitions/__schema777"
+              },
+              "__saveData": {
+                "$ref": "#/definitions/__schema778"
               }
             },
             "required": [
@@ -9054,23 +9071,23 @@
         ]
       }
     },
-    "__schema736": {
+    "__schema738": {
       "type": "string",
       "minLength": 1,
       "description": "What setFog and the save data name it by. A file's defaults to its name."
     },
-    "__schema737": {
+    "__schema739": {
       "description": "Whether the scene starts with it. Without one, the scene's first fog.",
       "allOf": [
         {
-          "$ref": "#/definitions/__schema738"
+          "$ref": "#/definitions/__schema740"
         }
       ]
     },
-    "__schema738": {
+    "__schema740": {
       "type": "boolean"
     },
-    "__schema739": {
+    "__schema741": {
       "type": "string",
       "enum": [
         "LINEAR",
@@ -9079,19 +9096,8 @@
       ],
       "description": "LINEAR (between near and far), EXP2 (by density) or HEIGHT (thick low down)."
     },
-    "__schema740": {
-      "description": "Whether it renders (with setFogEnabled's switch). Default true.",
-      "allOf": [
-        {
-          "$ref": "#/definitions/__schema741"
-        }
-      ]
-    },
-    "__schema741": {
-      "type": "boolean"
-    },
     "__schema742": {
-      "description": "SKY (the wired sky colour, color without one) or MANUAL (color). Default SKY.",
+      "description": "Whether it renders (with setFogEnabled's switch). Default true.",
       "allOf": [
         {
           "$ref": "#/definitions/__schema743"
@@ -9099,13 +9105,24 @@
       ]
     },
     "__schema743": {
+      "type": "boolean"
+    },
+    "__schema744": {
+      "description": "SKY (the wired sky colour, color without one) or MANUAL (color). Default SKY.",
+      "allOf": [
+        {
+          "$ref": "#/definitions/__schema745"
+        }
+      ]
+    },
+    "__schema745": {
       "type": "string",
       "enum": [
         "SKY",
         "MANUAL"
       ]
     },
-    "__schema744": {
+    "__schema746": {
       "description": "MANUAL's colour, and SKY's without a sky colour (sRGB). Default #b4c0cc.",
       "allOf": [
         {
@@ -9113,33 +9130,21 @@
         }
       ]
     },
-    "__schema745": {
+    "__schema747": {
       "type": "object",
       "properties": {
         "near": {
-          "$ref": "#/definitions/__schema746"
+          "$ref": "#/definitions/__schema748"
         },
         "far": {
-          "$ref": "#/definitions/__schema748"
+          "$ref": "#/definitions/__schema750"
         }
       },
       "additionalProperties": false,
       "description": "LINEAR's parameters (three's Fog: a smoothstep between near and far)."
     },
-    "__schema746": {
-      "description": "Metres from the camera where the fog starts. Default 10.",
-      "allOf": [
-        {
-          "$ref": "#/definitions/__schema747"
-        }
-      ]
-    },
-    "__schema747": {
-      "type": "number",
-      "minimum": 0
-    },
     "__schema748": {
-      "description": "Metres from the camera where the fog is full (more than near). Default 500.",
+      "description": "Metres from the camera where the fog starts. Default 10.",
       "allOf": [
         {
           "$ref": "#/definitions/__schema749"
@@ -9151,63 +9156,63 @@
       "minimum": 0
     },
     "__schema750": {
+      "description": "Metres from the camera where the fog is full (more than near). Default 500.",
+      "allOf": [
+        {
+          "$ref": "#/definitions/__schema751"
+        }
+      ]
+    },
+    "__schema751": {
+      "type": "number",
+      "minimum": 0
+    },
+    "__schema752": {
       "type": "object",
       "properties": {
         "density": {
-          "$ref": "#/definitions/__schema751"
+          "$ref": "#/definitions/__schema753"
         }
       },
       "additionalProperties": false,
       "description": "EXP2's parameters (three's FogExp2)."
     },
-    "__schema751": {
+    "__schema753": {
       "description": "The factor is 1 − exp(−(density · distance)²). Default 0.005.",
       "allOf": [
         {
-          "$ref": "#/definitions/__schema752"
+          "$ref": "#/definitions/__schema754"
         }
       ]
     },
-    "__schema752": {
+    "__schema754": {
       "type": "number",
       "minimum": 0
     },
-    "__schema753": {
+    "__schema755": {
       "type": "object",
       "properties": {
         "density": {
-          "$ref": "#/definitions/__schema754"
-        },
-        "baseHeight": {
           "$ref": "#/definitions/__schema756"
         },
-        "falloff": {
+        "baseHeight": {
           "$ref": "#/definitions/__schema758"
         },
-        "startDistance": {
+        "falloff": {
           "$ref": "#/definitions/__schema760"
         },
-        "maxOpacity": {
+        "startDistance": {
           "$ref": "#/definitions/__schema762"
+        },
+        "maxOpacity": {
+          "$ref": "#/definitions/__schema764"
         }
       },
       "additionalProperties": false,
       "description": "HEIGHT's parameters: an exponential height fog, thick low down."
     },
-    "__schema754": {
-      "description": "The density per metre at baseHeight. Default 0.02.",
-      "allOf": [
-        {
-          "$ref": "#/definitions/__schema755"
-        }
-      ]
-    },
-    "__schema755": {
-      "type": "number",
-      "minimum": 0
-    },
     "__schema756": {
-      "description": "The world Y where the density is density. Default 0.",
+      "description": "The density per metre at baseHeight. Default 0.02.",
       "allOf": [
         {
           "$ref": "#/definitions/__schema757"
@@ -9215,10 +9220,11 @@
       ]
     },
     "__schema757": {
-      "type": "number"
+      "type": "number",
+      "minimum": 0
     },
     "__schema758": {
-      "description": "How fast the density falls with height, per metre. Default 0.1.",
+      "description": "The world Y where the density is density. Default 0.",
       "allOf": [
         {
           "$ref": "#/definitions/__schema759"
@@ -9226,11 +9232,10 @@
       ]
     },
     "__schema759": {
-      "type": "number",
-      "minimum": 0
+      "type": "number"
     },
     "__schema760": {
-      "description": "Metres from the camera before which there's no fog. Default 0.",
+      "description": "How fast the density falls with height, per metre. Default 0.1.",
       "allOf": [
         {
           "$ref": "#/definitions/__schema761"
@@ -9242,7 +9247,7 @@
       "minimum": 0
     },
     "__schema762": {
-      "description": "The fog factor's maximum, 0 to 1. Default 1.",
+      "description": "Metres from the camera before which there's no fog. Default 0.",
       "allOf": [
         {
           "$ref": "#/definitions/__schema763"
@@ -9251,38 +9256,39 @@
     },
     "__schema763": {
       "type": "number",
+      "minimum": 0
+    },
+    "__schema764": {
+      "description": "The fog factor's maximum, 0 to 1. Default 1.",
+      "allOf": [
+        {
+          "$ref": "#/definitions/__schema765"
+        }
+      ]
+    },
+    "__schema765": {
+      "type": "number",
       "minimum": 0,
       "maximum": 1
     },
-    "__schema764": {
+    "__schema766": {
       "type": "object",
       "properties": {
         "enabled": {
-          "$ref": "#/definitions/__schema765"
-        },
-        "strength": {
           "$ref": "#/definitions/__schema767"
         },
-        "exponent": {
+        "strength": {
           "$ref": "#/definitions/__schema769"
+        },
+        "exponent": {
+          "$ref": "#/definitions/__schema771"
         }
       },
       "additionalProperties": false,
       "description": "The sun glow: the fog's colour moves toward the sun's around it."
     },
-    "__schema765": {
-      "description": "Whether the fog glows toward the sun. Default: on for HEIGHT, off otherwise.",
-      "allOf": [
-        {
-          "$ref": "#/definitions/__schema766"
-        }
-      ]
-    },
-    "__schema766": {
-      "type": "boolean"
-    },
     "__schema767": {
-      "description": "How far the colour moves toward the sun's, looking at it, 0 to 1. Default 0.5.",
+      "description": "Whether the fog glows toward the sun. Default: on for HEIGHT, off otherwise.",
       "allOf": [
         {
           "$ref": "#/definitions/__schema768"
@@ -9290,12 +9296,10 @@
       ]
     },
     "__schema768": {
-      "type": "number",
-      "minimum": 0,
-      "maximum": 1
+      "type": "boolean"
     },
     "__schema769": {
-      "description": "How tight the glow is around the sun: higher is tighter. Default 8.",
+      "description": "How far the colour moves toward the sun's, looking at it, 0 to 1. Default 0.5.",
       "allOf": [
         {
           "$ref": "#/definitions/__schema770"
@@ -9304,10 +9308,11 @@
     },
     "__schema770": {
       "type": "number",
-      "minimum": 0
+      "minimum": 0,
+      "maximum": 1
     },
     "__schema771": {
-      "description": "NONE, or FOG_COLOR: the clear colour is the fog's while no sky box shows a background. Default NONE.",
+      "description": "How tight the glow is around the sun: higher is tighter. Default 8.",
       "allOf": [
         {
           "$ref": "#/definitions/__schema772"
@@ -9315,38 +9320,50 @@
       ]
     },
     "__schema772": {
+      "type": "number",
+      "minimum": 0
+    },
+    "__schema773": {
+      "description": "NONE, or FOG_COLOR: the clear colour is the fog's while no sky box shows a background. Default NONE.",
+      "allOf": [
+        {
+          "$ref": "#/definitions/__schema774"
+        }
+      ]
+    },
+    "__schema774": {
       "type": "string",
       "enum": [
         "NONE",
         "FOG_COLOR"
       ]
     },
-    "__schema773": {
+    "__schema775": {
       "allOf": [
         {
           "$ref": "#/definitions/__schema60"
         }
       ]
     },
-    "__schema774": {
+    "__schema776": {
       "allOf": [
         {
           "$ref": "#/definitions/__schema1"
         }
       ]
     },
-    "__schema775": {
+    "__schema777": {
       "type": "string"
     },
-    "__schema776": {
+    "__schema778": {
       "description": "Per scene id, its save entries, newest first: the gatherer applies only the first, over the asset. Written by the debugger and the dev files.",
       "allOf": [
         {
-          "$ref": "#/definitions/__schema777"
+          "$ref": "#/definitions/__schema779"
         }
       ]
     },
-    "__schema777": {
+    "__schema779": {
       "type": "object",
       "propertyNames": {
         "type": "string"
@@ -9357,34 +9374,34 @@
           "type": "object",
           "properties": {
             "enabled": {
-              "$ref": "#/definitions/__schema740"
-            },
-            "colorSource": {
               "$ref": "#/definitions/__schema742"
             },
-            "color": {
+            "colorSource": {
               "$ref": "#/definitions/__schema744"
             },
+            "color": {
+              "$ref": "#/definitions/__schema746"
+            },
             "linear": {
-              "$ref": "#/definitions/__schema745"
+              "$ref": "#/definitions/__schema747"
             },
             "exp2": {
-              "$ref": "#/definitions/__schema750"
+              "$ref": "#/definitions/__schema752"
             },
             "height": {
-              "$ref": "#/definitions/__schema753"
+              "$ref": "#/definitions/__schema755"
             },
             "sunScattering": {
-              "$ref": "#/definitions/__schema764"
+              "$ref": "#/definitions/__schema766"
             },
             "background": {
-              "$ref": "#/definitions/__schema771"
+              "$ref": "#/definitions/__schema773"
             },
             "mode": {
-              "$ref": "#/definitions/__schema778"
+              "$ref": "#/definitions/__schema780"
             },
             "__meta": {
-              "$ref": "#/definitions/__schema780"
+              "$ref": "#/definitions/__schema782"
             }
           },
           "additionalProperties": false,
@@ -9392,15 +9409,15 @@
         }
       }
     },
-    "__schema778": {
+    "__schema780": {
       "description": "Which parameters render.",
       "allOf": [
         {
-          "$ref": "#/definitions/__schema779"
+          "$ref": "#/definitions/__schema781"
         }
       ]
     },
-    "__schema779": {
+    "__schema781": {
       "type": "string",
       "enum": [
         "LINEAR",
@@ -9408,41 +9425,41 @@
         "HEIGHT"
       ]
     },
-    "__schema780": {
+    "__schema782": {
       "allOf": [
         {
           "$ref": "#/definitions/__schema73"
         }
       ]
     },
-    "__schema781": {
+    "__schema783": {
       "description": "Scatter ids (*.scatter.json) the scene's code spawns (spawnScatter): each one's geometry and material JSONs load with the scene. A terrain block's scatters are added for it.",
       "allOf": [
         {
-          "$ref": "#/definitions/__schema782"
+          "$ref": "#/definitions/__schema784"
         }
       ]
     },
-    "__schema782": {
+    "__schema784": {
       "type": "array",
       "items": {
         "type": "string",
         "minLength": 1
       }
     },
-    "__schema783": {
+    "__schema785": {
       "anyOf": [
         {
           "type": "object",
           "properties": {
             "min": {
-              "$ref": "#/definitions/__schema784"
+              "$ref": "#/definitions/__schema786"
             },
             "max": {
-              "$ref": "#/definitions/__schema789"
+              "$ref": "#/definitions/__schema791"
             },
             "action": {
-              "$ref": "#/definitions/__schema790"
+              "$ref": "#/definitions/__schema792"
             }
           },
           "additionalProperties": false,
@@ -9453,22 +9470,22 @@
         }
       ]
     },
-    "__schema784": {
+    "__schema786": {
       "description": "The lower corner: a dynamic body whose translation is below it on an axis is outside.",
       "allOf": [
         {
-          "$ref": "#/definitions/__schema785"
+          "$ref": "#/definitions/__schema787"
         }
       ]
     },
-    "__schema785": {
+    "__schema787": {
       "type": "object",
       "properties": {
         "x": {
           "description": "The world x, in metres. Missing: open on this axis.",
           "allOf": [
             {
-              "$ref": "#/definitions/__schema786"
+              "$ref": "#/definitions/__schema788"
             }
           ]
         },
@@ -9476,7 +9493,7 @@
           "description": "The world y, in metres. Missing: open on this axis.",
           "allOf": [
             {
-              "$ref": "#/definitions/__schema787"
+              "$ref": "#/definitions/__schema789"
             }
           ]
         },
@@ -9484,47 +9501,32 @@
           "description": "The world z, in metres. Missing: open on this axis.",
           "allOf": [
             {
-              "$ref": "#/definitions/__schema788"
+              "$ref": "#/definitions/__schema790"
             }
           ]
         }
       },
       "additionalProperties": false
     },
-    "__schema786": {
-      "type": "number"
-    },
-    "__schema787": {
-      "type": "number"
-    },
     "__schema788": {
       "type": "number"
     },
     "__schema789": {
+      "type": "number"
+    },
+    "__schema790": {
+      "type": "number"
+    },
+    "__schema791": {
       "description": "The upper corner: a dynamic body whose translation is above it on an axis is outside.",
       "allOf": [
         {
-          "$ref": "#/definitions/__schema785"
+          "$ref": "#/definitions/__schema787"
         }
-      ]
-    },
-    "__schema790": {
-      "description": "What happens to an exited body's entity, unless the entity has its own action: DELETE (the default) or DISABLE. A CALLBACK needs code: setSceneWorldBounds in the scene's code.",
-      "allOf": [
-        {
-          "$ref": "#/definitions/__schema791"
-        }
-      ]
-    },
-    "__schema791": {
-      "type": "string",
-      "enum": [
-        "DELETE",
-        "DISABLE"
       ]
     },
     "__schema792": {
-      "description": "Font ids (*.font.json) the scene loads with its assets, for its code's texts.",
+      "description": "What happens to an exited body's entity, unless the entity has its own action: DELETE (the default) or DISABLE. A CALLBACK needs code: setSceneWorldBounds in the scene's code.",
       "allOf": [
         {
           "$ref": "#/definitions/__schema793"
@@ -9532,90 +9534,105 @@
       ]
     },
     "__schema793": {
+      "type": "string",
+      "enum": [
+        "DELETE",
+        "DISABLE"
+      ]
+    },
+    "__schema794": {
+      "description": "Font ids (*.font.json) the scene loads with its assets, for its code's texts.",
+      "allOf": [
+        {
+          "$ref": "#/definitions/__schema795"
+        }
+      ]
+    },
+    "__schema795": {
       "type": "array",
       "items": {
         "type": "string",
         "minLength": 1
       }
     },
-    "__schema794": {
+    "__schema796": {
       "type": "array",
       "items": {
-        "$ref": "#/definitions/__schema795"
+        "$ref": "#/definitions/__schema797"
       },
       "description": "Text entities the scene load makes after its JSON lights and meshes, each id once; their fonts are added to the scene's fonts."
     },
-    "__schema795": {
+    "__schema797": {
       "type": "object",
       "properties": {
         "id": {
-          "$ref": "#/definitions/__schema796"
+          "$ref": "#/definitions/__schema798"
         },
         "name": {
-          "$ref": "#/definitions/__schema797"
-        },
-        "text": {
           "$ref": "#/definitions/__schema799"
         },
-        "font": {
+        "text": {
           "$ref": "#/definitions/__schema801"
         },
-        "size": {
-          "$ref": "#/definitions/__schema802"
+        "font": {
+          "$ref": "#/definitions/__schema803"
         },
-        "sizing": {
+        "size": {
           "$ref": "#/definitions/__schema804"
         },
-        "orientation": {
+        "sizing": {
           "$ref": "#/definitions/__schema806"
         },
-        "color": {
+        "orientation": {
           "$ref": "#/definitions/__schema808"
         },
-        "opacity": {
-          "$ref": "#/definitions/__schema809"
+        "color": {
+          "$ref": "#/definitions/__schema810"
         },
-        "align": {
+        "opacity": {
           "$ref": "#/definitions/__schema811"
         },
-        "anchor": {
+        "align": {
           "$ref": "#/definitions/__schema813"
         },
-        "maxWidth": {
+        "anchor": {
           "$ref": "#/definitions/__schema815"
         },
-        "lineHeight": {
+        "maxWidth": {
           "$ref": "#/definitions/__schema817"
         },
-        "letterSpacing": {
+        "lineHeight": {
           "$ref": "#/definitions/__schema819"
         },
-        "depthTest": {
+        "letterSpacing": {
           "$ref": "#/definitions/__schema821"
         },
-        "renderOrder": {
+        "depthTest": {
           "$ref": "#/definitions/__schema823"
         },
-        "blend": {
+        "renderOrder": {
           "$ref": "#/definitions/__schema825"
         },
-        "visible": {
+        "blend": {
           "$ref": "#/definitions/__schema827"
         },
-        "position": {
+        "visible": {
           "$ref": "#/definitions/__schema829"
         },
-        "rotation": {
-          "$ref": "#/definitions/__schema830"
-        },
-        "quaternion": {
+        "position": {
           "$ref": "#/definitions/__schema831"
         },
-        "scale": {
+        "rotation": {
           "$ref": "#/definitions/__schema832"
         },
-        "entityOpts": {
+        "quaternion": {
           "$ref": "#/definitions/__schema833"
+        },
+        "scale": {
+          "$ref": "#/definitions/__schema834"
+        },
+        "entityOpts": {
+          "$ref": "#/definitions/__schema835"
         }
       },
       "required": [
@@ -9625,24 +9642,13 @@
       "additionalProperties": false,
       "description": "A text entity the scene load makes after the scene's JSON lights and meshes."
     },
-    "__schema796": {
+    "__schema798": {
       "type": "string",
       "minLength": 1,
       "description": "The text's id and its entity's app id; unique in the scene's texts."
     },
-    "__schema797": {
-      "description": "A name for debugging. Defaults to the id.",
-      "allOf": [
-        {
-          "$ref": "#/definitions/__schema798"
-        }
-      ]
-    },
-    "__schema798": {
-      "type": "string"
-    },
     "__schema799": {
-      "description": "The string drawn. \\n breaks a line. Default ''.",
+      "description": "A name for debugging. Defaults to the id.",
       "allOf": [
         {
           "$ref": "#/definitions/__schema800"
@@ -9653,24 +9659,23 @@
       "type": "string"
     },
     "__schema801": {
+      "description": "The string drawn. \\n breaks a line. Default ''.",
+      "allOf": [
+        {
+          "$ref": "#/definitions/__schema802"
+        }
+      ]
+    },
+    "__schema802": {
+      "type": "string"
+    },
+    "__schema803": {
       "type": "string",
       "minLength": 1,
       "description": "A font id (*.font.json); the gather adds it to the scene's fonts."
     },
-    "__schema802": {
-      "description": "The em: metres (WORLD) or CSS pixels (SCREEN). Default 1 (WORLD), 16 (SCREEN).",
-      "allOf": [
-        {
-          "$ref": "#/definitions/__schema803"
-        }
-      ]
-    },
-    "__schema803": {
-      "type": "number",
-      "exclusiveMinimum": 0
-    },
     "__schema804": {
-      "description": "WORLD: metres; SCREEN: CSS pixels at any distance. Default WORLD.",
+      "description": "The em: metres (WORLD) or CSS pixels (SCREEN). Default 1 (WORLD), 16 (SCREEN).",
       "allOf": [
         {
           "$ref": "#/definitions/__schema805"
@@ -9678,14 +9683,11 @@
       ]
     },
     "__schema805": {
-      "type": "string",
-      "enum": [
-        "WORLD",
-        "SCREEN"
-      ]
+      "type": "number",
+      "exclusiveMinimum": 0
     },
     "__schema806": {
-      "description": "PLANE: its own XY plane; BILLBOARD: the camera; BILLBOARD_Y: turns about world Y. Default PLANE.",
+      "description": "WORLD: metres; SCREEN: CSS pixels at any distance. Default WORLD.",
       "allOf": [
         {
           "$ref": "#/definitions/__schema807"
@@ -9695,33 +9697,35 @@
     "__schema807": {
       "type": "string",
       "enum": [
+        "WORLD",
+        "SCREEN"
+      ]
+    },
+    "__schema808": {
+      "description": "PLANE: its own XY plane; BILLBOARD: the camera; BILLBOARD_Y: turns about world Y. Default PLANE.",
+      "allOf": [
+        {
+          "$ref": "#/definitions/__schema809"
+        }
+      ]
+    },
+    "__schema809": {
+      "type": "string",
+      "enum": [
         "PLANE",
         "BILLBOARD",
         "BILLBOARD_Y"
       ]
     },
-    "__schema808": {
+    "__schema810": {
       "allOf": [
         {
           "$ref": "#/definitions/__schema13"
         }
       ]
     },
-    "__schema809": {
-      "description": "0..1, default 1.",
-      "allOf": [
-        {
-          "$ref": "#/definitions/__schema810"
-        }
-      ]
-    },
-    "__schema810": {
-      "type": "number",
-      "minimum": 0,
-      "maximum": 1
-    },
     "__schema811": {
-      "description": "Each line's place in the box. Default CENTER.",
+      "description": "0..1, default 1.",
       "allOf": [
         {
           "$ref": "#/definitions/__schema812"
@@ -9729,15 +9733,12 @@
       ]
     },
     "__schema812": {
-      "type": "string",
-      "enum": [
-        "LEFT",
-        "CENTER",
-        "RIGHT"
-      ]
+      "type": "number",
+      "minimum": 0,
+      "maximum": 1
     },
     "__schema813": {
-      "description": "The text box's point at its origin. Default MIDDLE_CENTER.",
+      "description": "Each line's place in the box. Default CENTER.",
       "allOf": [
         {
           "$ref": "#/definitions/__schema814"
@@ -9745,6 +9746,22 @@
       ]
     },
     "__schema814": {
+      "type": "string",
+      "enum": [
+        "LEFT",
+        "CENTER",
+        "RIGHT"
+      ]
+    },
+    "__schema815": {
+      "description": "The text box's point at its origin. Default MIDDLE_CENTER.",
+      "allOf": [
+        {
+          "$ref": "#/definitions/__schema816"
+        }
+      ]
+    },
+    "__schema816": {
       "type": "string",
       "enum": [
         "TOP_LEFT",
@@ -9761,27 +9778,8 @@
         "BOTTOM_RIGHT"
       ]
     },
-    "__schema815": {
-      "description": "The widest a line gets before it wraps, in size's unit. Default (or null): no wrapping.",
-      "allOf": [
-        {
-          "$ref": "#/definitions/__schema816"
-        }
-      ]
-    },
-    "__schema816": {
-      "anyOf": [
-        {
-          "type": "number",
-          "minimum": 0
-        },
-        {
-          "type": "null"
-        }
-      ]
-    },
     "__schema817": {
-      "description": "Baseline to baseline, in em. Default (or null): the font's own.",
+      "description": "The widest a line gets before it wraps, in size's unit. Default (or null): no wrapping.",
       "allOf": [
         {
           "$ref": "#/definitions/__schema818"
@@ -9792,7 +9790,7 @@
       "anyOf": [
         {
           "type": "number",
-          "exclusiveMinimum": 0
+          "minimum": 0
         },
         {
           "type": "null"
@@ -9800,7 +9798,7 @@
       ]
     },
     "__schema819": {
-      "description": "Added between a line's glyphs, in em (negative tightens). Default 0.",
+      "description": "Baseline to baseline, in em. Default (or null): the font's own.",
       "allOf": [
         {
           "$ref": "#/definitions/__schema820"
@@ -9808,10 +9806,18 @@
       ]
     },
     "__schema820": {
-      "type": "number"
+      "anyOf": [
+        {
+          "type": "number",
+          "exclusiveMinimum": 0
+        },
+        {
+          "type": "null"
+        }
+      ]
     },
     "__schema821": {
-      "description": "Default true. False draws it over everything.",
+      "description": "Added between a line's glyphs, in em (negative tightens). Default 0.",
       "allOf": [
         {
           "$ref": "#/definitions/__schema822"
@@ -9819,10 +9825,10 @@
       ]
     },
     "__schema822": {
-      "type": "boolean"
+      "type": "number"
     },
     "__schema823": {
-      "description": "Draw order among transparent objects. Default 0.",
+      "description": "Default true. False draws it over everything.",
       "allOf": [
         {
           "$ref": "#/definitions/__schema824"
@@ -9830,10 +9836,10 @@
       ]
     },
     "__schema824": {
-      "type": "number"
+      "type": "boolean"
     },
     "__schema825": {
-      "description": "How its edge meets what's behind it. Default AUTO (blended).",
+      "description": "Draw order among transparent objects. Default 0.",
       "allOf": [
         {
           "$ref": "#/definitions/__schema826"
@@ -9841,15 +9847,10 @@
       ]
     },
     "__schema826": {
-      "type": "string",
-      "enum": [
-        "AUTO",
-        "ALPHA_TO_COVERAGE",
-        "BLEND"
-      ]
+      "type": "number"
     },
     "__schema827": {
-      "description": "Default true.",
+      "description": "How its edge meets what's behind it. Default AUTO (blended).",
       "allOf": [
         {
           "$ref": "#/definitions/__schema828"
@@ -9857,9 +9858,25 @@
       ]
     },
     "__schema828": {
-      "type": "boolean"
+      "type": "string",
+      "enum": [
+        "AUTO",
+        "ALPHA_TO_COVERAGE",
+        "BLEND"
+      ]
     },
     "__schema829": {
+      "description": "Default true.",
+      "allOf": [
+        {
+          "$ref": "#/definitions/__schema830"
+        }
+      ]
+    },
+    "__schema830": {
+      "type": "boolean"
+    },
+    "__schema831": {
       "description": "The entity's start position (relative to entityOpts.parent when given).",
       "allOf": [
         {
@@ -9867,7 +9884,7 @@
         }
       ]
     },
-    "__schema830": {
+    "__schema832": {
       "description": "Euler angles in radians (XYZ); quaternion wins over it.",
       "allOf": [
         {
@@ -9875,7 +9892,7 @@
         }
       ]
     },
-    "__schema831": {
+    "__schema833": {
       "description": "A rotation quaternion.",
       "allOf": [
         {
@@ -9883,7 +9900,7 @@
         }
       ]
     },
-    "__schema832": {
+    "__schema834": {
       "description": "A factor per axis on top of size.",
       "allOf": [
         {
@@ -9891,15 +9908,15 @@
         }
       ]
     },
-    "__schema833": {
+    "__schema835": {
       "description": "The text entity's options: disabled, persistent, its data and its parent.",
       "allOf": [
         {
-          "$ref": "#/definitions/__schema834"
+          "$ref": "#/definitions/__schema836"
         }
       ]
     },
-    "__schema834": {
+    "__schema836": {
       "type": "object",
       "properties": {
         "disabled": {
@@ -9915,71 +9932,71 @@
           "$ref": "#/definitions/__schema59"
         },
         "parent": {
-          "$ref": "#/definitions/__schema835"
+          "$ref": "#/definitions/__schema837"
         }
       },
       "additionalProperties": false
     },
-    "__schema835": {
+    "__schema837": {
       "description": "The app id of an entity whose Object3D holds the text's: the text moves with it. Not with persistent.",
       "allOf": [
         {
-          "$ref": "#/definitions/__schema836"
+          "$ref": "#/definitions/__schema838"
         }
       ]
     },
-    "__schema836": {
+    "__schema838": {
       "type": "string",
       "minLength": 1
     },
-    "__schema837": {
+    "__schema839": {
       "type": "array",
       "items": {
-        "$ref": "#/definitions/__schema838"
+        "$ref": "#/definitions/__schema840"
       },
       "description": "Placed decals the scene load makes after its JSON lights and meshes, each id once; their materials are added to the scene's materials."
     },
-    "__schema838": {
+    "__schema840": {
       "type": "object",
       "properties": {
         "id": {
-          "$ref": "#/definitions/__schema839"
-        },
-        "target": {
-          "$ref": "#/definitions/__schema840"
-        },
-        "position": {
           "$ref": "#/definitions/__schema841"
         },
-        "normal": {
+        "target": {
           "$ref": "#/definitions/__schema842"
         },
-        "up": {
+        "position": {
           "$ref": "#/definitions/__schema843"
         },
-        "rotation": {
+        "normal": {
+          "$ref": "#/definitions/__schema844"
+        },
+        "up": {
           "$ref": "#/definitions/__schema845"
         },
-        "source": {
+        "rotation": {
           "$ref": "#/definitions/__schema847"
         },
-        "size": {
-          "$ref": "#/definitions/__schema860"
+        "source": {
+          "$ref": "#/definitions/__schema849"
         },
-        "depth": {
+        "size": {
           "$ref": "#/definitions/__schema862"
         },
-        "material": {
+        "depth": {
           "$ref": "#/definitions/__schema864"
         },
-        "color": {
+        "material": {
           "$ref": "#/definitions/__schema866"
         },
+        "color": {
+          "$ref": "#/definitions/__schema868"
+        },
         "opacity": {
-          "$ref": "#/definitions/__schema867"
+          "$ref": "#/definitions/__schema869"
         },
         "entityOpts": {
-          "$ref": "#/definitions/__schema869"
+          "$ref": "#/definitions/__schema871"
         }
       },
       "required": [
@@ -9992,17 +10009,17 @@
       "additionalProperties": false,
       "description": "A placed decal the scene load makes after the scene's JSON lights and meshes."
     },
-    "__schema839": {
+    "__schema841": {
       "type": "string",
       "minLength": 1,
       "description": "The decal entity's app id; unique in the scene's decals."
     },
-    "__schema840": {
+    "__schema842": {
       "type": "string",
       "minLength": 1,
       "description": "The app id of the entity it's placed on (a JSON mesh, or one the scene code made)."
     },
-    "__schema841": {
+    "__schema843": {
       "description": "Its centre on the target's surface, in the target's space.",
       "allOf": [
         {
@@ -10010,7 +10027,7 @@
         }
       ]
     },
-    "__schema842": {
+    "__schema844": {
       "description": "The normal of its plane (the surface's at position), in the target's space.",
       "allOf": [
         {
@@ -10018,15 +10035,15 @@
         }
       ]
     },
-    "__schema843": {
+    "__schema845": {
       "description": "The direction its top points along, projected onto its plane, in the target's space. Default (or null) the target's +y.",
       "allOf": [
         {
-          "$ref": "#/definitions/__schema844"
+          "$ref": "#/definitions/__schema846"
         }
       ]
     },
-    "__schema844": {
+    "__schema846": {
       "anyOf": [
         {
           "$ref": "#/definitions/__schema32"
@@ -10036,39 +10053,39 @@
         }
       ]
     },
-    "__schema845": {
+    "__schema847": {
       "description": "Radians around the normal after up, counter-clockwise seen from its tip. Default 0.",
       "allOf": [
         {
-          "$ref": "#/definitions/__schema846"
+          "$ref": "#/definitions/__schema848"
         }
       ]
     },
-    "__schema846": {
+    "__schema848": {
       "type": "number"
     },
-    "__schema847": {
+    "__schema849": {
       "oneOf": [
         {
-          "$ref": "#/definitions/__schema848"
+          "$ref": "#/definitions/__schema850"
         },
         {
-          "$ref": "#/definitions/__schema855"
+          "$ref": "#/definitions/__schema857"
         }
       ],
       "description": "What it shows: a cell of a DECAL atlas, or a font's text."
     },
-    "__schema848": {
+    "__schema850": {
       "type": "object",
       "properties": {
         "kind": {
-          "$ref": "#/definitions/__schema849"
+          "$ref": "#/definitions/__schema851"
         },
         "atlas": {
-          "$ref": "#/definitions/__schema850"
+          "$ref": "#/definitions/__schema852"
         },
         "cell": {
-          "$ref": "#/definitions/__schema851"
+          "$ref": "#/definitions/__schema853"
         }
       },
       "required": [
@@ -10079,43 +10096,43 @@
       "additionalProperties": false,
       "description": "A cell of a DECAL atlas."
     },
-    "__schema849": {
+    "__schema851": {
       "type": "string",
       "const": "ATLAS",
       "description": "ATLAS: a cell of a DECAL atlas."
     },
-    "__schema850": {
+    "__schema852": {
       "type": "string",
       "minLength": 1,
       "description": "The atlas (a *.textureAtlas.json id): the decal's material samples it."
     },
-    "__schema851": {
+    "__schema853": {
       "anyOf": [
         {
-          "$ref": "#/definitions/__schema852"
+          "$ref": "#/definitions/__schema854"
         },
         {
-          "$ref": "#/definitions/__schema853"
+          "$ref": "#/definitions/__schema855"
         }
       ],
       "description": "The cell, or a list to draw one from (once, at the load)."
-    },
-    "__schema852": {
-      "type": "string",
-      "minLength": 1
-    },
-    "__schema853": {
-      "minItems": 1,
-      "type": "array",
-      "items": {
-        "$ref": "#/definitions/__schema854"
-      }
     },
     "__schema854": {
       "type": "string",
       "minLength": 1
     },
     "__schema855": {
+      "minItems": 1,
+      "type": "array",
+      "items": {
+        "$ref": "#/definitions/__schema856"
+      }
+    },
+    "__schema856": {
+      "type": "string",
+      "minLength": 1
+    },
+    "__schema857": {
       "type": "object",
       "properties": {
         "kind": {
@@ -10134,7 +10151,7 @@
           "$ref": "#/definitions/__schema311"
         },
         "fontSize": {
-          "$ref": "#/definitions/__schema856"
+          "$ref": "#/definitions/__schema858"
         },
         "lineHeight": {
           "$ref": "#/definitions/__schema315"
@@ -10161,7 +10178,7 @@
           "$ref": "#/definitions/__schema339"
         },
         "blend": {
-          "$ref": "#/definitions/__schema858"
+          "$ref": "#/definitions/__schema860"
         }
       },
       "required": [
@@ -10172,20 +10189,8 @@
       "additionalProperties": false,
       "description": "A font's text: the decal's material is its font's."
     },
-    "__schema856": {
-      "description": "Metres per em: the size with fit NONE and the decal's default size. Default 0.1.",
-      "allOf": [
-        {
-          "$ref": "#/definitions/__schema857"
-        }
-      ]
-    },
-    "__schema857": {
-      "type": "number",
-      "exclusiveMinimum": 0
-    },
     "__schema858": {
-      "description": "How it's drawn: BLEND alpha-blended, CUTOUT alpha-tested. Default BLEND.",
+      "description": "Metres per em: the size with fit NONE and the decal's default size. Default 0.1.",
       "allOf": [
         {
           "$ref": "#/definitions/__schema859"
@@ -10193,14 +10198,11 @@
       ]
     },
     "__schema859": {
-      "type": "string",
-      "enum": [
-        "BLEND",
-        "CUTOUT"
-      ]
+      "type": "number",
+      "exclusiveMinimum": 0
     },
     "__schema860": {
-      "description": "Its size in metres along u and v, or its width with the source's aspect. Default (or null) the cell's physicalSize, or a text's box at its fontSize.",
+      "description": "How it's drawn: BLEND alpha-blended, CUTOUT alpha-tested. Default BLEND.",
       "allOf": [
         {
           "$ref": "#/definitions/__schema861"
@@ -10208,6 +10210,21 @@
       ]
     },
     "__schema861": {
+      "type": "string",
+      "enum": [
+        "BLEND",
+        "CUTOUT"
+      ]
+    },
+    "__schema862": {
+      "description": "Its size in metres along u and v, or its width with the source's aspect. Default (or null) the cell's physicalSize, or a text's box at its fontSize.",
+      "allOf": [
+        {
+          "$ref": "#/definitions/__schema863"
+        }
+      ]
+    },
+    "__schema863": {
       "anyOf": [
         {
           "anyOf": [
@@ -10238,15 +10255,15 @@
         }
       ]
     },
-    "__schema862": {
+    "__schema864": {
       "description": "How far a mesh's projection reaches along the normal, metres, half each side. Default (or null) the decal's larger side.",
       "allOf": [
         {
-          "$ref": "#/definitions/__schema863"
+          "$ref": "#/definitions/__schema865"
         }
       ]
     },
-    "__schema863": {
+    "__schema865": {
       "anyOf": [
         {
           "type": "number",
@@ -10257,15 +10274,15 @@
         }
       ]
     },
-    "__schema864": {
+    "__schema866": {
       "description": "The decal material an ATLAS decal is drawn with; the gather adds it to the scene's materials. A TEXT decal has none, or null (its font's).",
       "allOf": [
         {
-          "$ref": "#/definitions/__schema865"
+          "$ref": "#/definitions/__schema867"
         }
       ]
     },
-    "__schema865": {
+    "__schema867": {
       "anyOf": [
         {
           "type": "string",
@@ -10276,28 +10293,15 @@
         }
       ]
     },
-    "__schema866": {
+    "__schema868": {
       "allOf": [
         {
           "$ref": "#/definitions/__schema13"
         }
       ]
     },
-    "__schema867": {
-      "description": "0..1, default 1.",
-      "allOf": [
-        {
-          "$ref": "#/definitions/__schema868"
-        }
-      ]
-    },
-    "__schema868": {
-      "type": "number",
-      "minimum": 0,
-      "maximum": 1
-    },
     "__schema869": {
-      "description": "The decal entity's options: disabled and its data.",
+      "description": "0..1, default 1.",
       "allOf": [
         {
           "$ref": "#/definitions/__schema870"
@@ -10305,6 +10309,19 @@
       ]
     },
     "__schema870": {
+      "type": "number",
+      "minimum": 0,
+      "maximum": 1
+    },
+    "__schema871": {
+      "description": "The decal entity's options: disabled and its data.",
+      "allOf": [
+        {
+          "$ref": "#/definitions/__schema872"
+        }
+      ]
+    },
+    "__schema872": {
       "type": "object",
       "properties": {
         "disabled": {
@@ -10319,7 +10336,7 @@
       },
       "additionalProperties": false
     },
-    "__schema871": {
+    "__schema873": {
       "type": "object",
       "propertyNames": {
         "type": "string"
@@ -10381,62 +10398,65 @@
             "importedAssets": {
               "$ref": "#/definitions/__schema434"
             },
-            "skyboxes": {
+            "inputMaps": {
               "$ref": "#/definitions/__schema467"
             },
+            "skyboxes": {
+              "$ref": "#/definitions/__schema469"
+            },
             "postFx": {
-              "$ref": "#/definitions/__schema629"
+              "$ref": "#/definitions/__schema631"
             },
             "postFxEnabled": {
-              "$ref": "#/definitions/__schema648"
+              "$ref": "#/definitions/__schema650"
             },
             "spatialDomains": {
-              "$ref": "#/definitions/__schema649"
+              "$ref": "#/definitions/__schema651"
             },
             "impostors": {
-              "$ref": "#/definitions/__schema660"
-            },
-            "streaming": {
               "$ref": "#/definitions/__schema662"
             },
+            "streaming": {
+              "$ref": "#/definitions/__schema664"
+            },
             "mergeGroups": {
-              "$ref": "#/definitions/__schema679"
+              "$ref": "#/definitions/__schema681"
             },
             "mergeMaterials": {
-              "$ref": "#/definitions/__schema697"
+              "$ref": "#/definitions/__schema699"
             },
             "textureSets": {
-              "$ref": "#/definitions/__schema700"
-            },
-            "textureSetArrays": {
               "$ref": "#/definitions/__schema702"
             },
-            "terrainBlocks": {
-              "$ref": "#/definitions/__schema711"
+            "textureSetArrays": {
+              "$ref": "#/definitions/__schema704"
             },
-            "decalSets": {
+            "terrainBlocks": {
               "$ref": "#/definitions/__schema713"
             },
-            "surfaceConditions": {
+            "decalSets": {
               "$ref": "#/definitions/__schema715"
             },
+            "surfaceConditions": {
+              "$ref": "#/definitions/__schema717"
+            },
             "fogs": {
-              "$ref": "#/definitions/__schema734"
+              "$ref": "#/definitions/__schema736"
             },
             "scatters": {
-              "$ref": "#/definitions/__schema781"
-            },
-            "worldBounds": {
               "$ref": "#/definitions/__schema783"
             },
-            "fonts": {
-              "$ref": "#/definitions/__schema792"
+            "worldBounds": {
+              "$ref": "#/definitions/__schema785"
             },
-            "texts": {
+            "fonts": {
               "$ref": "#/definitions/__schema794"
             },
+            "texts": {
+              "$ref": "#/definitions/__schema796"
+            },
             "decals": {
-              "$ref": "#/definitions/__schema837"
+              "$ref": "#/definitions/__schema839"
             }
           },
           "additionalProperties": false

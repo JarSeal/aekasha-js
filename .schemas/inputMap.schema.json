@@ -1,0 +1,563 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "type": "object",
+  "properties": {
+    "$schema": {
+      "$ref": "#/definitions/__schema0"
+    },
+    "id": {
+      "$ref": "#/definitions/__schema1"
+    },
+    "name": {
+      "$ref": "#/definitions/__schema3"
+    },
+    "description": {
+      "$ref": "#/definitions/__schema5"
+    },
+    "context": {
+      "$ref": "#/definitions/__schema6"
+    },
+    "enabledInDebugCam": {
+      "$ref": "#/definitions/__schema8"
+    },
+    "ignoreModifiers": {
+      "$ref": "#/definitions/__schema9"
+    },
+    "preventDefault": {
+      "$ref": "#/definitions/__schema10"
+    },
+    "gamepadIndex": {
+      "$ref": "#/definitions/__schema11"
+    },
+    "groups": {
+      "$ref": "#/definitions/__schema12"
+    },
+    "actions": {
+      "$ref": "#/definitions/__schema13"
+    },
+    "bindings": {
+      "$ref": "#/definitions/__schema19"
+    },
+    "listed": {
+      "$ref": "#/definitions/__schema26"
+    },
+    "__sourcePath": {
+      "$ref": "#/definitions/__schema28"
+    }
+  },
+  "required": [
+    "actions"
+  ],
+  "additionalProperties": false,
+  "definitions": {
+    "__schema0": {
+      "type": "string",
+      "description": "The JSON Schema in .schemas/ an editor validates this file with. The gatherer ignores it."
+    },
+    "__schema1": {
+      "description": "The map id (getActionMap): default the file name without .inputMap.json.",
+      "allOf": [
+        {
+          "$ref": "#/definitions/__schema2"
+        }
+      ]
+    },
+    "__schema2": {
+      "type": "string",
+      "minLength": 1
+    },
+    "__schema3": {
+      "description": "The map's name, a help view's heading.",
+      "allOf": [
+        {
+          "$ref": "#/definitions/__schema4"
+        }
+      ]
+    },
+    "__schema4": {
+      "type": "string"
+    },
+    "__schema5": {
+      "type": "string"
+    },
+    "__schema6": {
+      "description": "The context that enables or suspends it (default 'GAMEPLAY').",
+      "allOf": [
+        {
+          "$ref": "#/definitions/__schema7"
+        }
+      ]
+    },
+    "__schema7": {
+      "type": "string",
+      "minLength": 1
+    },
+    "__schema8": {
+      "type": "string",
+      "enum": [
+        "ENABLED_IN_DEBUG",
+        "ENABLED_ONLY_IN_DEBUG",
+        "NOT_ENABLED_IN_DEBUG"
+      ]
+    },
+    "__schema9": {
+      "type": "boolean"
+    },
+    "__schema10": {
+      "type": "boolean"
+    },
+    "__schema11": {
+      "type": "integer",
+      "minimum": 0,
+      "maximum": 9007199254740991
+    },
+    "__schema12": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "minLength": 1
+          },
+          "title": {
+            "type": "string",
+            "minLength": 1
+          },
+          "description": {
+            "type": "string"
+          },
+          "orderNr": {
+            "type": "number"
+          },
+          "icon": {
+            "type": "string"
+          },
+          "collapsed": {
+            "type": "boolean"
+          },
+          "hidden": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "id",
+          "title"
+        ],
+        "additionalProperties": false
+      }
+    },
+    "__schema13": {
+      "type": "object",
+      "propertyNames": {
+        "$ref": "#/definitions/__schema14"
+      },
+      "additionalProperties": {
+        "$ref": "#/definitions/__schema15"
+      }
+    },
+    "__schema14": {
+      "type": "string",
+      "minLength": 1
+    },
+    "__schema15": {
+      "type": "object",
+      "properties": {
+        "type": {
+          "type": "string",
+          "enum": [
+            "BUTTON",
+            "AXIS_1D",
+            "AXIS_2D",
+            "DELTA_2D"
+          ],
+          "description": "What it reports: BUTTON, AXIS_1D, AXIS_2D or DELTA_2D."
+        },
+        "name": {
+          "type": "string",
+          "minLength": 1,
+          "description": "Its readable name (\"Jump\")."
+        },
+        "description": {
+          "type": "string"
+        },
+        "groupId": {
+          "description": "The group it's listed under: one of the map's groups, or another map's.",
+          "allOf": [
+            {
+              "$ref": "#/definitions/__schema16"
+            }
+          ]
+        },
+        "icon": {
+          "description": "A registered icon's name (registerIcon, aekasha/ui).",
+          "allOf": [
+            {
+              "$ref": "#/definitions/__schema17"
+            }
+          ]
+        },
+        "listed": {
+          "description": "False: it works but a help view doesn't list it (default true).",
+          "allOf": [
+            {
+              "$ref": "#/definitions/__schema18"
+            }
+          ]
+        }
+      },
+      "required": [
+        "type",
+        "name"
+      ],
+      "additionalProperties": false
+    },
+    "__schema16": {
+      "type": "string"
+    },
+    "__schema17": {
+      "type": "string"
+    },
+    "__schema18": {
+      "type": "boolean"
+    },
+    "__schema19": {
+      "type": "object",
+      "propertyNames": {
+        "type": "string",
+        "minLength": 1
+      },
+      "additionalProperties": {
+        "type": "array",
+        "items": {
+          "anyOf": [
+            {
+              "type": "object",
+              "properties": {
+                "device": {
+                  "$ref": "#/definitions/__schema20"
+                },
+                "ignoreModifiers": {
+                  "$ref": "#/definitions/__schema21"
+                },
+                "keys": {
+                  "$ref": "#/definitions/__schema23"
+                }
+              },
+              "required": [
+                "device",
+                "keys"
+              ],
+              "additionalProperties": false
+            },
+            {
+              "type": "object",
+              "properties": {
+                "device": {
+                  "$ref": "#/definitions/__schema20"
+                },
+                "ignoreModifiers": {
+                  "$ref": "#/definitions/__schema21"
+                },
+                "negative": {
+                  "$ref": "#/definitions/__schema23"
+                },
+                "positive": {
+                  "$ref": "#/definitions/__schema23"
+                }
+              },
+              "required": [
+                "device",
+                "negative",
+                "positive"
+              ],
+              "additionalProperties": false
+            },
+            {
+              "type": "object",
+              "properties": {
+                "device": {
+                  "$ref": "#/definitions/__schema20"
+                },
+                "ignoreModifiers": {
+                  "$ref": "#/definitions/__schema21"
+                },
+                "up": {
+                  "$ref": "#/definitions/__schema23"
+                },
+                "down": {
+                  "$ref": "#/definitions/__schema23"
+                },
+                "left": {
+                  "$ref": "#/definitions/__schema23"
+                },
+                "right": {
+                  "$ref": "#/definitions/__schema23"
+                }
+              },
+              "required": [
+                "device",
+                "up",
+                "down",
+                "left",
+                "right"
+              ],
+              "additionalProperties": false
+            },
+            {
+              "type": "object",
+              "properties": {
+                "device": {
+                  "type": "string",
+                  "const": "MOUSE"
+                },
+                "button": {
+                  "type": "string",
+                  "enum": [
+                    "LEFT",
+                    "MIDDLE",
+                    "RIGHT"
+                  ]
+                }
+              },
+              "required": [
+                "device",
+                "button"
+              ],
+              "additionalProperties": false
+            },
+            {
+              "type": "object",
+              "properties": {
+                "device": {
+                  "type": "string",
+                  "const": "MOUSE"
+                },
+                "delta": {
+                  "type": "string",
+                  "enum": [
+                    "MOVE",
+                    "WHEEL"
+                  ]
+                },
+                "scale": {
+                  "type": "number"
+                }
+              },
+              "required": [
+                "device",
+                "delta"
+              ],
+              "additionalProperties": false
+            },
+            {
+              "type": "object",
+              "properties": {
+                "device": {
+                  "type": "string",
+                  "const": "TOUCH"
+                },
+                "gesture": {
+                  "type": "string",
+                  "const": "TAP"
+                }
+              },
+              "required": [
+                "device",
+                "gesture"
+              ],
+              "additionalProperties": false
+            },
+            {
+              "type": "object",
+              "properties": {
+                "device": {
+                  "type": "string",
+                  "const": "TOUCH"
+                },
+                "gesture": {
+                  "type": "string",
+                  "const": "DRAG"
+                },
+                "scale": {
+                  "type": "number"
+                }
+              },
+              "required": [
+                "device",
+                "gesture"
+              ],
+              "additionalProperties": false
+            },
+            {
+              "type": "object",
+              "properties": {
+                "device": {
+                  "type": "string",
+                  "const": "GAMEPAD"
+                },
+                "button": {
+                  "type": "string",
+                  "enum": [
+                    "SOUTH",
+                    "EAST",
+                    "WEST",
+                    "NORTH",
+                    "LEFT_SHOULDER",
+                    "RIGHT_SHOULDER",
+                    "LEFT_TRIGGER",
+                    "RIGHT_TRIGGER",
+                    "SELECT",
+                    "START",
+                    "LEFT_STICK",
+                    "RIGHT_STICK",
+                    "DPAD_UP",
+                    "DPAD_DOWN",
+                    "DPAD_LEFT",
+                    "DPAD_RIGHT",
+                    "HOME"
+                  ]
+                }
+              },
+              "required": [
+                "device",
+                "button"
+              ],
+              "additionalProperties": false
+            },
+            {
+              "type": "object",
+              "properties": {
+                "device": {
+                  "type": "string",
+                  "const": "GAMEPAD"
+                },
+                "axis": {
+                  "type": "string",
+                  "enum": [
+                    "LEFT_X",
+                    "LEFT_Y",
+                    "RIGHT_X",
+                    "RIGHT_Y"
+                  ]
+                },
+                "deadzone": {
+                  "$ref": "#/definitions/__schema25"
+                },
+                "invert": {
+                  "type": "boolean"
+                }
+              },
+              "required": [
+                "device",
+                "axis"
+              ],
+              "additionalProperties": false
+            },
+            {
+              "type": "object",
+              "properties": {
+                "device": {
+                  "type": "string",
+                  "const": "GAMEPAD"
+                },
+                "stick": {
+                  "type": "string",
+                  "enum": [
+                    "LEFT",
+                    "RIGHT",
+                    "DPAD"
+                  ]
+                },
+                "deadzone": {
+                  "$ref": "#/definitions/__schema25"
+                }
+              },
+              "required": [
+                "device",
+                "stick"
+              ],
+              "additionalProperties": false
+            }
+          ]
+        }
+      }
+    },
+    "__schema20": {
+      "type": "string",
+      "const": "KEYBOARD"
+    },
+    "__schema21": {
+      "description": "Match the keys whatever modifiers are held (default: the map's ignoreModifiers).",
+      "allOf": [
+        {
+          "$ref": "#/definitions/__schema22"
+        }
+      ]
+    },
+    "__schema22": {
+      "type": "boolean"
+    },
+    "__schema23": {
+      "minItems": 1,
+      "type": "array",
+      "items": {
+        "$ref": "#/definitions/__schema24"
+      },
+      "description": "KeyboardEvent.key values or chords ({ key, ctrl?, shift?, alt?, meta? })."
+    },
+    "__schema24": {
+      "anyOf": [
+        {
+          "type": "string",
+          "minLength": 1
+        },
+        {
+          "type": "object",
+          "properties": {
+            "key": {
+              "type": "string",
+              "minLength": 1,
+              "description": "A KeyboardEvent.key value, eg. 'h', 'F1', ' ' (space)."
+            },
+            "ctrl": {
+              "type": "boolean"
+            },
+            "shift": {
+              "type": "boolean"
+            },
+            "alt": {
+              "type": "boolean"
+            },
+            "meta": {
+              "type": "boolean"
+            }
+          },
+          "required": [
+            "key"
+          ],
+          "additionalProperties": false
+        }
+      ]
+    },
+    "__schema25": {
+      "type": "number",
+      "minimum": 0,
+      "maximum": 1
+    },
+    "__schema26": {
+      "description": "False: the map works but a help view doesn't list it (default true).",
+      "allOf": [
+        {
+          "$ref": "#/definitions/__schema27"
+        }
+      ]
+    },
+    "__schema27": {
+      "type": "boolean"
+    },
+    "__schema28": {
+      "type": "string"
+    }
+  }
+}

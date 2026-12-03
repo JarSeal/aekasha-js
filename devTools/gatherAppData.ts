@@ -27,6 +27,7 @@ import { readRegistries } from './gather/registries';
 import { resolveScenes } from './gather/scenePass';
 import { createShipChecks } from './gather/shipChecks';
 import { setTextureSetGeneratorLoaders } from './gather/textureSets';
+import { getAppInputMaps, writeInputMapsDeclaration } from './gather/inputMaps';
 import { collectFontChars, reportStaleFonts, toSceneFont, writeFontCharsets } from './gather/fonts';
 import { ROOT, SRC_DIR } from './paths';
 import { checkSbpProfiles, type SbpProfile } from './sbp/config';
@@ -102,13 +103,18 @@ const runGather = (ctx: GatherContext, opts: GatherOptions, outDir: string): Gat
   ship.report();
   if (log.hasError) return FAILED;
   setTextureSetGeneratorLoaders(ctx, reg, scenes);
+  // The maps no scene names, active everywhere (p771 D2): in both datas, only when there's one
+  const appInputMaps = getAppInputMaps(ctx, reg);
+  const appWide = appInputMaps.length ? { appInputMaps } : {};
 
-  // The app's output (a production build's only the scenes), then each embed profile's
+  // The app's output (a production build's the scenes and the app's input maps), then each embed
+  // profile's
   const appOutput: GeneratedOutput = {
     json: isProduction
-      ? { scenes }
+      ? { scenes, ...appWide }
       : {
           scenes,
+          ...appWide,
           cameras: reg.cameras,
           lights: reg.lights,
           geometries: reg.geometries,
@@ -146,6 +152,7 @@ const runGather = (ctx: GatherContext, opts: GatherOptions, outDir: string): Gat
   if (!profileOutputs) return FAILED;
   const profilesDir = path.join(outDir, PROFILES_DIR_NAME);
   const written = writeGeneratedOutput(outDir, appOutput, ctx.srcDir);
+  written.push(...writeInputMapsDeclaration(outDir, reg));
   for (const [id, output] of profileOutputs) {
     written.push(...writeGeneratedOutput(path.join(profilesDir, id), output, ctx.srcDir));
   }

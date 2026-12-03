@@ -162,6 +162,7 @@ export type {
   GamepadAxisActionBinding,
   GamepadButtonActionBinding,
   GamepadStickActionBinding,
+  InputMapDefs,
   KeyActionBinding,
   KeyActionBindingBase,
   KeyAxisActionBinding,

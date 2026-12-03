@@ -17,6 +17,7 @@ import {
   PostFxAssetSchema,
   FogAssetSchema,
   FontAssetSchema,
+  InputMapAssetSchema,
   SkyBoxAssetSchema,
   ScatterAssetSchema,
   TerrainBlockAssetSchema,
@@ -130,6 +131,7 @@ export const writeJsonSchemas = () => {
     { name: 'scatter.schema.json', schema: ScatterAssetSchema },
     { name: 'decalSet.schema.json', schema: DecalSetAssetSchema },
     { name: 'font.schema.json', schema: FontAssetSchema },
+    { name: 'inputMap.schema.json', schema: InputMapAssetSchema },
     { name: 'assetsConfig.schema.json', schema: AssetsConfigSchema },
   ];
 

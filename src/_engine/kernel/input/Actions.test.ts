@@ -12,7 +12,8 @@ import {
   skipActionSample,
 } from './Actions';
 import type { ActionMap } from './ActionTypes';
-import { onGamepadConnected } from './GamepadInput';
+import { INPUT_MAP_GAMEPAD_BUTTONS } from '../../schemas/InputMapSchema';
+import { GAMEPAD_BUTTON_NAMES, onGamepadConnected } from './GamepadInput';
 import {
   removeAllInputListeners,
   setAllInputsEnabled,
@@ -815,5 +816,12 @@ describe('recording and replay', () => {
     expect(playback.isPlaying()).toBe(false);
     expect(recorder.stop().frames).toEqual([]);
     expect(() => recordActions(map)).toThrow(/deleted/);
+  });
+});
+
+// p771 D1: the input map schema is zod-only, so it holds its own copy of the names
+describe('the input map schema', () => {
+  it("keeps the gamepad's button names", () => {
+    expect(INPUT_MAP_GAMEPAD_BUTTONS).toEqual(GAMEPAD_BUTTON_NAMES);
   });
 });

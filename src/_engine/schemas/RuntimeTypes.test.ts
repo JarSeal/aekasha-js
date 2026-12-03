@@ -12,6 +12,7 @@ import type { ImportAssetParams } from '../kernel/assets/import/ImportTypes';
 import type { CameraAsset } from './CameraSchema';
 import type { GeoAssetProps, GeoProps as GeoPropsJson } from './GeometrySchema';
 import type { ImportedAsset } from './ImportedAssetSchema';
+import type { InputMapDef } from './InputMapSchema';
 import type { LightAsset } from './LightSchema';
 import type { decalsSchemaPart } from '../features/decals/DecalSchema';
 import type {
@@ -83,7 +84,7 @@ type WithMatPerType<Props extends { mat: unknown }> = Omit<Props, 'mat'> & {
 };
 type SceneJson = Omit<
   SceneAsset,
-  'lights' | 'textures' | 'materials' | 'meshes' | 'importedAssets'
+  'lights' | 'textures' | 'materials' | 'meshes' | 'importedAssets' | 'inputMaps'
 > & {
   lights?: (string | (Omit<SceneLightJson, 'lightProps'> & { lightProps: LightPropsJson }))[];
   textures?: (string | SceneTextureJson)[];
@@ -93,6 +94,8 @@ type SceneJson = Omit<
     | (Omit<SceneMeshJson, 'props'> & { props: WithMatPerType<SceneMeshJson['props']> })
   )[];
   importedAssets?: (string | SceneImportJson)[];
+  // The gatherer writes each map's definition in place of its id (p771 D2)
+  inputMaps?: InputMapDef[];
 };
 
 describe('the asset JSONs fit their runtime types', () => {

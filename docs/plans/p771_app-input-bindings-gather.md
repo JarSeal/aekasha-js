@@ -1,4 +1,4 @@
-Status: draft | not-implemented
+Status: in progress | Phase 1 implemented
 Category: Input, Assets, Tooling
 Related: `devTools/gather/CLAUDE.md` (the gatherer, `GATHERED_SUFFIXES`, the generated files), `src/_engine/kernel/input/CLAUDE.md` (Action maps: bindings as plain data), `src/_engine/ui/CLAUDE.md` (the game UI: `createControlsPage`)
 
@@ -77,24 +77,26 @@ A map, an action or a group can opt out of the list (`listed: false`) and still 
 - **D2, scenes, creation and types.**
   - A scene JSON's `inputMaps: string[]` names the maps it uses, appended to its data as `fonts`
     are. A map no scene names is app-wide: it is in the list under "Everywhere".
-  - Creation (open question 1, recommended): the scene load creates the maps its JSON names, with
-    `sceneId` set, before the scene code runs, and the boot creates the app-wide ones. Scene code
-    gets a map with `getActionMap(id)` and adds its callbacks. The alternative is scene code
-    calling `createActionMap(getInputMapDef(id))` itself.
+  - Creation (open question 1, settled 2026-12-03): the scene load creates the maps its JSON
+    names, with `sceneId` set, before the scene code runs, and the boot creates the app-wide ones.
+    Scene code gets a map with `getActionMap(id)` and adds its callbacks.
   - Typed ids: the gather writes a declaration (`src/generated/inputMaps.d.ts`) that augments
     `aekasha`'s `InputMapDefs` interface with each map's actions, as `ComponentDataMap` is
     augmented. So `getActionMap('largeWorldWalk')` and `getInputMapDef('largeWorldWalk')` return a
     map typed by its actions.
-- **D3, the opt-out.** `listed: false` on a map, an action or a group. The map, action or group is
+- **D3, the opt-out.** `listed: false` on a map or an action, `hidden: true` on a group (p770's
+  field, as built in Phase 1). The map, action or group is
   still created and works, but is left out of the gathered help data and the debug-env warning (D5).
   A debug-only map (`_dbg__`) is `listed: false`.
-- **D4, the output.**
-  - `inputHelp`: per scene, the groups with their actions and default bindings, plus the app-wide
-    set. Written to `src/generated/` with the rest of the app data, and into each scene's data.
-  - `getInputHelp(sceneId?)` on `aekasha` reads it: one scene's, or the whole app's with the scene
-    each belongs to.
-  - Whether the help data is in a production build by default or only when the app imports the
-    adapter is open question 2. `yarn sbp` measures the added text either way.
+- **D4, the output** (open question 2, settled 2026-12-03: no separate `inputHelp` structure).
+  - The map definitions ship in every build (the runtime creates the maps from them), so they are
+    the help data: each scene's data holds the definitions of the maps its `inputMaps` names (in
+    place of the ids, as `fonts`), and the data's top-level `appInputMaps` the app-wide ones (only
+    when there's one; in both datas, and in every embed profile's).
+  - `getInputHelp(sceneId?)` on `aekasha` builds the help from them at runtime: one scene's, or the
+    whole app's with the scene each belongs to, leaving out what's `listed: false` (and a group's
+    `hidden`). It's tree-shaken when unused; `yarn sbp` measures the names' and descriptions'
+    text.
 - **D5, maps made in code.**
   - `createActionMap` gets `listed?: boolean`.
   - In the debug env, a map outside the `DEBUG` context that isn't from the data and isn't
@@ -135,11 +137,45 @@ A map, an action or a group can opt out of the list (`listed: false`) and still 
 
 ## Phases
 
-### Phase 1: The schema and the gather
+### Phase 1: The schema and the gather — done
 
 1. `InputMapSchema` and its `GATHERED_SUFFIXES` entry. The scene JSON's `inputMaps` field.
-2. The gather step: validation, the scenes' data, `inputHelp`, and the `InputMapDefs` augmentation.
+2. The gather step: validation, the scenes' data, the app-wide maps, and the `InputMapDefs`
+   augmentation.
 3. The gather's tests, with fixtures for a scene map, an app-wide map and the `listed: false` cases.
+
+As built:
+
+- `src/_engine/schemas/InputMapSchema.ts` (on `aekasha/schemas`): `InputMapAssetSchema`,
+  `InputMapActionSchema`, `InputGroupSchema`, `ActionBindingSchema` (a union of strict objects, one
+  per binding kind, so a stray field is an error), `getActionBindingType`, `INPUT_MAP_ACTION_TYPES`,
+  `INPUT_MAP_GAMEPAD_BUTTONS` (a copy: a schema can't import the kernel's runtime;
+  `kernel/input/Actions.test.ts` checks it), and the types `InputMapAsset`, `InputMapAction`,
+  `InputMapDef` (`id` resolved, `__sourcePath` in development data).
+  - `id` is optional, defaulting to the file name (as a font's).
+  - An action's `name` is required (a help view's row); its `icon` is a registered icon's name,
+    where `ActionDef.icons` holds SVG strings: Phase 2 gives `ActionDef` the `icon` and `listed`
+    fields.
+  - A group's opt-out is `InputGroupDef`'s existing `hidden`, not a new `listed` (D3).
+  - The map-level refinement: a binding on another action type, bindings for an action the map
+    lacks and a group defined twice fail the gather.
+- The scene schema's `inputMaps: string[]` is a kernel field (input is the kernel's), the last of
+  them; `SceneData.inputMaps?: InputMapDef[]` is the gathered form.
+- `devTools/gather/inputMaps.ts`: `readInputMaps` (pass 1, own id space `inputMaps`, after the
+  fonts), `checkInputMapGroups` (a warning, not an error, for an action's `groupId` no map's
+  `groups` defines: a code map's or a binding's group can), `resolveInputMaps` (the scene pass's
+  last step; an id twice is written once; an unknown id fails), `getAppInputMaps` (the maps no
+  pass-1 scene names, with its save entry, debug scenes included, so a map only a debug scene names
+  is never app-wide, and a production build's set is the development one's), `formatInputMapsDeclaration` / `writeInputMapsDeclaration`.
+  - `src/generated/inputMaps.d.ts`: every map's action types (`{ type }` only) by map id, sorted,
+    augmenting `InputMapDefs` (a new empty interface in `ActionTypes.ts`, on `aekasha`); written
+    with the app's output, removed when there's no map, the same in both datas. Embed profiles
+    share it (one `tsc`).
+  - `selectProfileOutput` copies `appInputMaps` into every embed profile.
+  - No `__saveData` for input maps (`TYPES_WITHOUT_SAVE_DATA`).
+- `.schemas/inputMap.schema.json` is new; `.schemas/scene.schema.json` has the field.
+- The repo's generated data is unchanged (no `*.inputMap.json` yet). `yarn verify:baselines
+  --docs` reports the two new documented counts: record them with `--update` when committing.
 
 ### Phase 2: The runtime
 
@@ -184,8 +220,5 @@ Its own branch, `p771_app-input-bindings-gather`, from `main` after p770 has mer
 
 ## Open questions
 
-1. Does the scene load create a scene's declared maps (D2, recommended: the map exists before the
-   scene code, and its scope is the scene's by construction), or does scene code create them from
-   `getInputMapDef`?
-2. Is the help data in a production build by default (a game's help screen needs it), or only when
-   the app imports the adapter or calls `getInputHelp`?
+None open. Settled 2026-12-03: 1. the scene load creates a scene's declared maps (D2); 2. no
+separate help structure: the shipped definitions are the help data, read by `getInputHelp` (D4).
