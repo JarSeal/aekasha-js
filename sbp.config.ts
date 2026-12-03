@@ -107,11 +107,15 @@ const profiles: SbpProfile[] = [
     // 1 KiB over each). p395 Phases 2-4: a dynamic font's hook in `Fonts.ts` (0.16 KiB) and the
     // `textShowcase` scene's two dynamic fonts' entries (`app` 30.1 KiB; the Dynamic fonts
     // station's code is a lazy chunk) took the initial to 428.0 and `assets/index.js` to 423.3
-    // KiB: 428 → 429 KiB (`assets/index.js` stays within 424)
+    // KiB: 428 → 429 KiB (`assets/index.js` stays within 424). p072: the `characterCourse`
+    // scene's data (`app` +0.5 KiB) and the dynamic character's body plans and types
+    // (`character` +0.1 KiB; `physics` and `kernel/scene` +0.1 KiB together) took the initial to
+    // 428.8 and `assets/index.js` to 424.1 KiB: 429 → 430 and 424 → 426 KiB (at least 1 KiB over
+    // each)
     budgets: {
-      initial: 429 * KIB,
+      initial: 430 * KIB,
       chunks: {
-        'assets/index.js': 424 * KIB,
+        'assets/index.js': 426 * KIB,
         // p613 D5: the draggable windows' styles left with the windows. p801: the UI kit's design
         // tokens (`ui/styles/tokens.css`, in every build) took it from 0.9 to 2.3 KiB. p808
         // Phase 8: 4 → 6 KiB (`suggestBudget` of 4.2 KiB): the game HUD example's minimap is the
