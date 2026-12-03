@@ -2,7 +2,8 @@
 
 // The Debug key shortcuts dialog (_dbg__DebugKeyShortcuts.ts, p806 D9, D10): on the tokens,
 // unlayered. The tab menu (`createTabs`) over the selected tab's panel, which scrolls, over the
-// footer. The rows are a kit list's; their keys `createKbd`'s and their states `createBadge`'s.
+// footer. A tab's groups are an accordion's sections (p770 D11); the rows are a kit list's, their
+// keys `createKbd`'s and their states `createBadge`'s.
 
 .dialogContent {
   display: flex;
@@ -42,17 +43,15 @@
 }
 
 .tabContent {
-  padding: 0 var(--aek-space-5) var(--aek-space-5);
+  // The accordion's headers and panels take the tab's inline padding (a header's hover reaches
+  // the panel's edges)
+  --aek-accordion-padding: var(--aek-space-5);
+
+  padding-bottom: var(--aek-space-5);
 }
 
 .section {
-  margin-top: var(--aek-space-6);
-
-  h4 {
-    margin: 0 0 var(--aek-space-1);
-    font-size: var(--aek-font-size-lg);
-    font-weight: var(--aek-font-weight-semibold);
-  }
+  padding-block: var(--aek-space-1) var(--aek-space-3);
 }
 
 .sectionDescription {

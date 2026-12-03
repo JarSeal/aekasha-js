@@ -12,6 +12,8 @@ export type AccordionItem = {
   key: string;
   /** Its header's text: the heading, and the panel's accessible name. */
   title: string;
+  /** Raw HTML of its icon (`getSvgIcon('gear')`), drawn at `1em` before the title. */
+  icon?: string;
   /** The panel's content: a CMP, or a function that builds it the first time the section opens
    * (kept after). */
   content: CMPHandle | (() => CMPHandle);
@@ -95,7 +97,8 @@ const setAttrIf = (elem: Element, name: string, on: boolean) => {
  * for a page's or a panel's sections (a settings menu's groups, a help page's questions).
  * - Parts: `.aekAccordion` with an `.aekAccordion__item` per section (`data-key`,
  *   `data-expanded`, `data-animating` while it moves): `.aekAccordion__heading` (the `<hN>`)
- *   holding `.aekAccordion__trigger` (`.aekAccordion__title`, `.aekAccordion__chevron`), and
+ *   holding `.aekAccordion__trigger` (`.aekAccordion__icon` with an `icon`,
+ *   `.aekAccordion__title`, `.aekAccordion__chevron`), and
  *   `.aekAccordion__region` (`hidden` while shut) holding `.aekAccordion__clip` and in it
  *   `.aekAccordion__content`.
  * - Custom properties (read on any ancestor, the token as the fallback): `--aek-accordion-padding`
@@ -245,6 +248,13 @@ export const createAccordion = (props: AccordionProps): Accordion => {
     chevron.className = 'aekAccordion__chevron';
     chevron.setAttribute('aria-hidden', 'true');
     chevron.innerHTML = CHEVRON_ICON;
+    if (item.icon) {
+      const icon = document.createElement('span');
+      icon.className = 'aekAccordion__icon';
+      icon.setAttribute('aria-hidden', 'true');
+      icon.innerHTML = item.icon;
+      trigger.append(icon);
+    }
     trigger.append(title, chevron);
     heading.append(trigger);
     itemCmp.elem.append(heading);

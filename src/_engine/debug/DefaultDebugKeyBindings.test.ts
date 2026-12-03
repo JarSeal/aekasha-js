@@ -5,7 +5,7 @@ import { createActionMap, getActionMap, getActionMaps } from '../kernel/input/Ac
 import { createKeyBinding, deleteKeyBinding } from '../kernel/input/KeyboardInput';
 import { toggleAppPlay, toggleMainPlay } from '../kernel/loop/MainLoop';
 import { toggleActiveViewDrawer, toggleViewPlay } from '../kernel/render/Views';
-import { toggleEnvBall } from './DebugTools';
+import { cycleDebugKeyShortcutsDialog, toggleEnvBall } from './DebugTools';
 import {
   APP_DEBUG_KEYS_ACTION_MAP_ID,
   getConfiguredViewDebugKeyList,
@@ -88,7 +88,7 @@ vi.mock(import('./OnScreenTools'), () => ({
   updateOnScreenTools: vi.fn(),
 }));
 vi.mock(import('./DebugTools'), () => ({
-  openDebugKeyShortcutsDialog: vi.fn(),
+  cycleDebugKeyShortcutsDialog: vi.fn(),
   toggleAxesGizmo: vi.fn(),
   toggleEnvBall: vi.fn(),
   toggleOnScreenToolsDisabled: vi.fn(),
@@ -419,6 +419,57 @@ describe('debugKeyBindings', () => {
     expect(toggleEnvBall).toHaveBeenCalledTimes(2); // F4 only
     // No key of its own: debugKeys' overrides of a default id aren't app keys
     expect(getActionMap(APP_DEBUG_KEYS_ACTION_MAP_ID)).toBeUndefined();
+  });
+
+  // p770 D11
+  it("have one shortcuts dialog key, I, in both views: u's key is gone", () => {
+    registerDefaultDebugKeyBindings();
+    for (const viewId of ['runtime', MATERIAL_EDITOR_VIEW_ID]) {
+      switchView(viewId);
+      down('i');
+      up('i');
+      down('u');
+      up('u');
+    }
+    expect(cycleDebugKeyShortcutsDialog).toHaveBeenCalledTimes(2);
+    const map = getActionMap(getDebugKeysActionMapId('runtime'))!;
+    expect(map.actions['sc-open-key-shortcuts']).toBeDefined();
+    expect(map.actions['sc-open-app-key-shortcuts']).toBeUndefined();
+    expect(map.actions['sc-open-engine-key-shortcuts']).toBeUndefined();
+  });
+
+  it('apply the old I key id to the new one and skip the removed u key, warning for each', () => {
+    dom.config = {
+      debugKeys: [{ id: 'sc-open-engine-key-shortcuts', chord: { key: 'k' } }],
+      debugKeyBindings: {
+        materialEditorView: {
+          keys: [
+            { id: 'sc-open-engine-key-shortcuts', chord: { key: 'o' } },
+            { id: 'sc-open-app-key-shortcuts', chord: { key: 'y' } },
+          ],
+        },
+      },
+    };
+    registerDefaultDebugKeyBindings();
+    const messages = vi.mocked(lwarn).mock.calls.map((c) => c[0]);
+    expect(messages).toEqual([
+      expect.stringContaining(
+        'debugKeyBindings.materialEditorView or views.materialEditor is now "sc-open-key-shortcuts"'
+      ),
+      expect.stringContaining('"sc-open-app-key-shortcuts" in CONFIG.ts debugKeyBindings.'),
+      expect.stringContaining('debugKeys is now "sc-open-key-shortcuts"'),
+    ]);
+    expect(messages[1]).toContain("cycles the Debug key shortcuts dialog's tabs");
+    // Not an app key of its own, and every view's I moved
+    expect(getActionMap(APP_DEBUG_KEYS_ACTION_MAP_ID)).toBeUndefined();
+    expect(getDebugKeyChordLabel('sc-open-key-shortcuts', 'runtime')).toBe('K');
+    expect(getDebugKeyChordLabel('sc-open-key-shortcuts', MATERIAL_EDITOR_VIEW_ID)).toBe('O');
+    switchView(MATERIAL_EDITOR_VIEW_ID);
+    down('y');
+    up('y');
+    down('o');
+    up('o');
+    expect(cycleDebugKeyShortcutsDialog).toHaveBeenCalledTimes(1);
   });
 
   it("keep the browser's F1 and F5 off in the material editor", () => {

@@ -30,8 +30,8 @@ const controls = createActionMap({
 
 The action ids are typed from `actions`, and each action's bindings are checked against its type.
 A map with an id that's already taken replaces the old one, so a scene can make its map on every
-visit. `name`, `description` and `icons` are for UI: the debug key shortcuts dialog (`u`) lists
-the app's maps with them.
+visit. `name`, `description` and `icons` are for UI: the debug key shortcuts dialog's App tab (`i`
+cycles its tabs) lists the app's maps with them, by [group](#groups).
 
 | Type       | Reads                                                                                   |
 | ---------- | --------------------------------------------------------------------------------------- |
@@ -226,43 +226,236 @@ createMouseBinding({
 - A device adds its listeners with its first binding or map, so an app with no key binding and no
   map with a key bundles no keyboard code.
 
+## Groups
+
+A list of the controls (the debug key shortcuts dialog's App tab) shows an app's actions and
+bindings by group. A map defines its groups, and each action names one:
+
+```ts
+const controls = createActionMap({
+  id: 'player',
+  groups: [
+    { id: 'movement', title: 'Movement' },
+    { id: 'combat', title: 'Combat', description: 'Weapons and abilities', orderNr: 10 },
+  ],
+  actions: {
+    move: { type: 'AXIS_2D', name: 'Move', groupId: 'movement' },
+    jump: { type: 'BUTTON', name: 'Jump', groupId: 'movement' },
+    fire: { type: 'BUTTON', name: 'Fire', groupId: 'combat' },
+  },
+  bindings: {
+    // ...
+  },
+});
+
+createKeyBinding({
+  id: 'toggleMap',
+  type: 'KEY_DOWN',
+  chord: { key: 'm' },
+  fn: () => toggleMap(),
+  name: 'Map',
+  group: 'movement', // A map's group by id, or a definition of its own
+});
+```
+
+- A group ([`InputGroupDef`](api:InputGroupDef)) has an `id` and a `title`, and optionally a
+  `description`, an `orderNr` (lower first, default 0, then by title), an `icon` (a registered
+  icon's name, shown in its heading), `collapsed` (it starts collapsed in a list) and `hidden`
+  (its keys work but aren't listed).
+- An action's `groupId` names a group of its map or of another map: a list merges the maps'
+  groups by id. The first definition of an id wins, and a different one later warns in debug
+  mode. A map's `getGroups()` returns its own.
+- A device binding's `group` is a definition, or the id of a group a map defines.
+- An action or binding without a group is listed with its map, so an app that defines none
+  sees its controls as before.
+
+The engine's debug key lists group their keys the same way (the
+[debug suite's keys](hub:features/debug-suite#keys)).
+
 ## Debug keys
 
 The engine's debug keys are action maps in the `DEBUG` context, so they work while the loop is
-paused and in editor views (the [debug suite's keys](hub:features/debug-suite#keys)).
-`AppConfig.debugKeys` in `src/CONFIG.ts` rebinds them or adds your own, which get a map of their
-own; a gameplay binding on a debug key's chord logs a warning in debug mode.
+paused. Each view has its own list (the Runtime view, the material editor, an editor view of your
+own through `ViewDef.debugKeys`), and only the active view's keys run.
+`AppConfig.debugKeyBindings` in `src/CONFIG.ts` rebinds a list's keys, turns them off, replaces
+the list or adds your own (the [debug suite's keys](hub:features/debug-suite#keys)). A gameplay
+binding on a Runtime view key's chord logs a warning in debug mode. The older `debugKeys` still
+works, deprecated until engine 7.0.0.
 
-## Key APIs
+## Fullscreen
 
-- [`createActionMap`](api:createActionMap), [`getActionMap`](api:getActionMap) and
-  [`getActionMaps`](api:getActionMaps); [`ActionMap`](api:ActionMap) and
-  [`ActionState`](api:ActionState).
-- [`setActionContextEnabled`](api:setActionContextEnabled) and
-  [`isActionContextEnabled`](api:isActionContextEnabled).
-- [`recordActions`](api:recordActions) and [`playActionRecording`](api:playActionRecording).
-- [`getConnectedGamepads`](api:getConnectedGamepads),
-  [`onGamepadConnected`](api:onGamepadConnected) and
-  [`onGamepadDisconnected`](api:onGamepadDisconnected).
-- [`getLastInputDevice`](api:getLastInputDevice),
-  [`onLastInputDeviceChange`](api:onLastInputDeviceChange) and
-  [`getGamepadFamily`](api:getGamepadFamily) ([`LastInputDevice`](api:LastInputDevice),
-  [`GamepadFamily`](api:GamepadFamily)).
-- [`createKeyBinding`](api:createKeyBinding), [`createMouseBinding`](api:createMouseBinding) and
-  [`createTouchBinding`](api:createTouchBinding); [`KeyBinding`](api:KeyBinding),
-  [`MouseBinding`](api:MouseBinding), [`TouchBinding`](api:TouchBinding) and
-  [`KeyChord`](api:KeyChord).
-- [`getKeyChordLabel`](api:getKeyChordLabel) and
-  [`GAMEPAD_BUTTON_NAMES`](api:GAMEPAD_BUTTON_NAMES), for a rebinding screen.
+Browsers go fullscreen only from a click or a key press, so a page can't start in fullscreen.
+The engine's fullscreen functions, on `aekasha`, take the page's root fullscreen, or in an
+[embed](hub:examples/embed) the mount's container: the HUD goes with the canvas, and a host page
+never goes fullscreen whole.
 
-## Read more
+```ts
+import { isFullscreenAvailable, onFullscreenChange, toggleFullscreenAsync } from 'aekasha';
 
-- [Characters](hub:features/characters): the player brains read action maps.
-- [Physics](hub:features/physics#stepping): the fixed steps the actions are sampled for.
-- [UI kit](hub:features/ui-kit/overlays#dialogs): a pause menu that switches the contexts.
-- [Game UI](hub:features/ui-kit/game): the prompts that follow the device, a controls page that
-  rebinds a map, and menus a gamepad moves through.
-- The API reference: [`input/`](hub:documentation/aekasha/input) of `aekasha`.
+button.hidden = !isFullscreenAvailable(); // An iPhone, or an iframe without allow="fullscreen"
+button.addEventListener('click', () => void toggleFullscreenAsync());
+const stop = onFullscreenChange((on) => (button.textContent = on ? 'Exit fullscreen' : 'Fullscreen'));
+```
 
-::: claude-md
+- [`setFullscreenAsync`](api:setFullscreenAsync) and
+  [`toggleFullscreenAsync`](api:toggleFullscreenAsync) resolve whether the engine is fullscreen
+  afterwards. Called outside a click's or a key's handler, the browser refuses, and the engine
+  warns.
+- [`onFullscreenChange`](api:onFullscreenChange) also hears the browser's own exit (Escape), and
+  returns the remover. [`isFullscreen`](api:isFullscreen) is the state now.
+- `AppConfig.fullscreenOnFirstInput` goes fullscreen on the first click or key press after the
+  page loads (Escape aside): `true` in every mode, or per mode, where a mode left out stays
+  windowed (`{ prod: true }`: production only). It listens by the input scope, so an embed with
+  `input: 'NONE'` never does.
+- An installed web app (`"display": "fullscreen"` in its manifest) or a desktop shell opens
+  fullscreen by itself, without the engine.
+- In fullscreen, Escape leaves it and the page never sees that press, so a dialog doesn't close on
+  it. With the [keyboard lock](#the-keyboard-lock) on Escape, a press reaches the page and holding
+  Esc leaves.
+
+In the debug env and prod test mode the on-screen tools have a fullscreen button, left of the play
+tools. Switching between the two modes reloads the page, which leaves fullscreen.
+
+## The browser's own shortcuts
+
+The browser has keys and gestures of its own: F5 reloads, Ctrl+wheel zooms the page, a right click
+on the canvas offers "Save image as…". `AppConfig.defaultBrowserBehavior` in `src/CONFIG.ts`
+chooses which of them stay, by the ids of the [catalogue](#the-catalogue), per mode:
+
+```ts
+// src/CONFIG.ts
+const config: AppConfig = {
+  defaultBrowserBehavior: {
+    RIGHT_CLICK_CANVAS: false, // No "Save image as…" on the canvas
+    MOD_WHEEL_ZOOM: false, // Ctrl+wheel and the trackpad pinch don't zoom the page
+    TOUCH_PINCH_ZOOM: false,
+    F5: { prod: false }, // F5 still reloads in the debug env and prod test mode
+  },
+};
+```
+
+- `true`, or an id left out, keeps the browser's behaviour, and `false` makes the engine prevent
+  it. An app that doesn't set the key prevents nothing and loads none of the code: the boot imports
+  the prevention only when the current mode prevents something.
+- The object form sets each mode on its own: `prod`, `prodTest` (`?isProdTest=true`) and `debug`
+  (`?isDebug=true`). A mode left out keeps the behaviour.
+- [`resolveBrowserBehavior`](api:resolveBrowserBehavior) returns the ids a config prevents in a
+  mode: the boot's, and a [desktop shell's](#desktop-shells).
+
+### What wins
+
+- `true` never takes back a default something else prevents: a debug key's (F5 plays prod test
+  mode), an active action map's bound key, a UI kit control's key. It means the engine doesn't
+  prevent it for this setting, not that the key is unbound.
+- A key pressed in a text field (a text input, a textarea, a select, an editable element) is never
+  prevented, so typing, copy, paste and undo keep working in the HUD.
+- The engine never stops an event: your bindings and maps see every key as before.
+- `RIGHT_CLICK_CANVAS: false` prevents the canvas's menu always. Without it, the engine prevents
+  it only while a binding or a map uses the right button.
+- The wheel's scroll entries (`WHEEL_SCROLL`, `SHIFT_WHEEL`) act on the canvas only, so the HUD's
+  panels still scroll; `MOD_WHEEL_ZOOM` acts anywhere. `DRAG_START` spares an element made
+  `draggable="true"`. The touch, selection and callout entries are CSS classes on the page's root
+  and the canvas.
+- In an [embed](hub:examples/embed#the-options) the mount's `input` scope decides: with `CANVAS`,
+  keys are prevented only while the canvas has focus and the mouse entries only on the canvas,
+  and the host page keeps its overscroll; with `NONE`, nothing is prevented. The unmount takes
+  every listener and class away.
+
+::: warning Keyboard navigation
+Preventing `TAB`, `SHIFT_TAB` or the arrows takes keyboard navigation away from the page: a player
+who uses the keyboard alone can no longer reach the HUD's controls. The template prevents none of
+them.
 :::
+
+### What a page can't block
+
+Some keys stay the browser's or the OS's whatever the page does, and which ones differs by
+browser. Chromium (Chrome, Edge) keeps the tab and window keys (Ctrl/⌘+W, T, N, Ctrl+Tab, …)
+unless the [keyboard lock](#the-keyboard-lock) takes them; Firefox keeps most of them, and Safari
+lets a page prevent all but Ctrl+Tab. Escape leaves fullscreen and pointer lock, and the OS keeps
+its own keys everywhere (the Windows key, Alt+Tab, ⌘Tab, ⌘Space, Ctrl+Alt+Del).
+
+The catalogue's browser columns say, for each behaviour, whether a page prevents it there. Setting
+one the current browser keeps to `false` warns once in the debug env, naming it and what could
+block it.
+
+### The keyboard lock
+
+`AppConfig.browserKeyboardLock: true` takes the keys marked "Keyboard lock" through Chromium's
+Keyboard Lock API: while the engine is [fullscreen](#fullscreen), it locks the physical keys of
+the entries `defaultBrowserBehavior` prevents, so the page gets them, and unlocks when fullscreen
+ends. It works only in a fullscreen the page asked for, not the browser's own (F11).
+
+```ts
+const config: AppConfig = {
+  defaultBrowserBehavior: { MOD_W: false, MOD_T: false, ESCAPE: false },
+  browserKeyboardLock: true,
+  fullscreenOnFirstInput: { prod: true },
+};
+```
+
+- With `ESCAPE` locked, the player holds Esc to leave fullscreen (Chromium says so on screen),
+  and a short press reaches the page.
+- Firefox and Safari have no keyboard lock: there the option does nothing (a note in the debug
+  env), and an entry is prevented only where the browser lets a page prevent it.
+
+### Desktop shells
+
+A desktop shell (Electron) can block most of what a page can't. The engine has no Electron code:
+the catalogue ([`BROWSER_BEHAVIORS`](api:BROWSER_BEHAVIORS)) and the resolver are plain data on
+`aekasha`, so the shell's main process reads the same `defaultBrowserBehavior` your `CONFIG.ts`
+sets (it imports only types). Bundle the main process with the engine's aliases (electron-vite
+takes a Vite config), so it keeps only those modules. A sketch, not tested in CI:
+
+```ts
+// The shell's main process
+import { BrowserWindow } from 'electron';
+import {
+  BROWSER_BEHAVIORS,
+  getBrowserBehaviorBlockable,
+  isBrowserBehaviorOnPlatform,
+  isMetaModPlatform,
+  resolveBrowserBehavior,
+  type BrowserPlatform,
+} from 'aekasha';
+import config from './src/CONFIG';
+
+const platform: BrowserPlatform =
+  process.platform === 'darwin' ? 'MACOS' : process.platform === 'win32' ? 'WINDOWS' : 'LINUX';
+const isMetaMod = isMetaModPlatform(platform);
+
+// The prevented keys a page can't prevent in Chromium (Electron's), the OS's aside
+const blocked = resolveBrowserBehavior(config.defaultBrowserBehavior, 'prod')
+  .filter((id) => isBrowserBehaviorOnPlatform(id, platform))
+  .filter((id) => getBrowserBehaviorBlockable(id, 'CHROMIUM', platform) !== 'YES')
+  .filter((id) => BROWSER_BEHAVIORS[id].shell !== 'NO')
+  .flatMap((id) => BROWSER_BEHAVIORS[id].chords ?? []);
+
+const win = new BrowserWindow({ width: 1280, height: 720 });
+win.webContents.on('before-input-event', (event, input) => {
+  const isBlocked = blocked.some(
+    (c) =>
+      c.code === input.code &&
+      !!(c.ctrl || (c.mod && !isMetaMod)) === input.control &&
+      !!(c.meta || (c.mod && isMetaMod)) === input.meta &&
+      !!c.shift === input.shift &&
+      !!c.alt === input.alt
+  );
+  if (isBlocked) event.preventDefault();
+});
+```
+
+- `before-input-event` stops a key before the window's menu and the page see it, so the page
+  doesn't get it either.
+- Alt+F4, ⌘Q and ⌘W also close the window through the OS: its `close` event holds them
+  (`event.preventDefault()`) until your own quit lets it close.
+- The OS's keys (`shell: 'NO'` in the catalogue) are out of a shell's reach too.
+
+### The catalogue
+
+Every behaviour the engine knows, by the id `defaultBrowserBehavior` takes. A key's id names its
+chord, `MOD_` being Ctrl on Windows, Linux and Android and ⌘ on macOS and iOS (as browsers assign
+theirs). A behaviour whose chord differs per platform has an id per chord (back is `ALT_LEFT` and
+`MOD_LEFT_BRACKET`), so an app can keep one and prevent another. The browser columns say whether a
+page can prevent it there: Yes, No, or Keyboard lock (Chromium in fullscreen, with
+`browserKeyboardLock`); a dash where the browser doesn't have it.

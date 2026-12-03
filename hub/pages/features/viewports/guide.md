@@ -70,8 +70,9 @@ and drawers of their own (see [Debug suite](hub:features/debug-suite#editor-view
   looper, no physics step, and its time stands still. Physics resumes without catching up, so a
   visit to an editor keeps a scene deterministic.
 - Viewports draw over whichever view is active.
-- [`registerView`](api:registerView) adds one (its scene, its camera, and hooks for entering,
-  leaving and every frame), and [`setActiveView`](api:setActiveView) switches.
+- [`registerView`](api:registerView) adds one (its scene, its camera, its
+  [debug keys](hub:features/debug-suite#keys-for-an-editor-view), and hooks for entering, leaving
+  and every frame), and [`setActiveView`](api:setActiveView) switches.
 - A debug tool that must run in every view adds itself with
   [`addViewFrameListener`](api:addViewFrameListener), and
   [`addViewChangeListener`](api:addViewChangeListener) hears every switch.

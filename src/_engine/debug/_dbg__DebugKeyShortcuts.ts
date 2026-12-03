@@ -1,12 +1,15 @@
-// The Debug key shortcuts dialog (p806 D10): the app's and the engine's keys for the current
-// scene, a tab each (`createTabs`), each section a kit list of rows with their keys as key hints
-// (`createKbd`) and their states as badges.
+// The Debug key shortcuts dialog (p806 D10): a tab per view with a debug key list, built from the
+// list alone, and the app's keys for the current scene (p770 D11; `createTabs`). Each tab's
+// sections are its groups, an accordion (`createAccordion`), each a kit list of rows with their
+// keys as key hints (`createKbd`) and their states as badges.
 import { CMP } from '../ui/core/CMP';
 import type { CMPHandle } from '../ui/core/CMPTypes';
 import { createBadge, type BadgeTone } from '../ui/components/Badge';
 import { createButton } from '../ui/components/Button';
 import { createKbd } from '../ui/components/Kbd';
-import { createTabs } from '../ui/components/Tabs';
+import { createAccordion } from '../ui/components/Accordion';
+import { createTabs, type Tabs } from '../ui/components/Tabs';
+import { getSvgIcon } from '../ui/core/icons/SvgIcon';
 import { createList } from '../ui/data/List';
 import { getConfig } from '../kernel/config/Config';
 import { getCurrentSceneId } from '../kernel/scene/Scene';
@@ -32,6 +35,7 @@ import {
   getConfiguredProdTestKeyList,
   getConfiguredViewDebugKey,
   getConfiguredViewDebugKeyList,
+  getDebugKeyListViews,
   getDefaultDebugKeyBindings,
   type DebugKeyEntry,
   type DebugKeyHintEntry,
@@ -43,10 +47,11 @@ import styles from './DebugKeyShortcuts.module.scss';
 
 const DIALOG_ID = 'debugKeyShortcutsDialog';
 
-const TABS: { id: DebugKeyShortcutsTab; title: string }[] = [
-  { id: 'APP', title: 'App (current scene)' },
-  { id: 'AEKASHA', title: 'Ækasha' },
-];
+/** The App tab's id; a view's tab is its view id. */
+const APP_TAB = 'APP';
+
+/** The open dialog's tabs, which `I` cycles (null: closed). */
+let openTabs: Tabs | null = null;
 
 type Tone = 'muted' | 'info' | 'warning';
 type Badge = { text: string; tone: Tone };
@@ -64,10 +69,20 @@ type ShortcutRow = {
   notes: { text: string; tone: Tone }[];
   isInactive?: boolean;
 };
-type ShortcutSection = { title: string; description?: string; rows: ShortcutRow[] };
+type ShortcutSection = {
+  /** Unique in its tab (the accordion's key) */
+  key: string;
+  title: string;
+  description?: string;
+  /** A registered icon's name */
+  icon?: string;
+  /** Starts shut */
+  collapsed?: boolean;
+  rows: ShortcutRow[];
+};
 
 /** The section of a list's keys without a group (or with one the list doesn't define): last. */
-const OTHER_GROUP: InputGroupDef = { id: '', title: 'Other' };
+const OTHER_GROUP: InputGroupDef = { id: 'aek-other', title: 'Other' };
 
 const KEY_TYPE_LABELS: { [type in KeyBinding['type']]: string } = {
   KEY_DOWN: 'Key down',
@@ -93,13 +108,10 @@ const quote = (name: string) => `“${name}”`;
 const isEngineMap = (map: ActionMap) =>
   map.id.startsWith(DEBUG_KEYS_ACTION_MAP_ID_PREFIX) || map.id === PROD_TEST_KEYS_ACTION_MAP_ID;
 
-/** The Runtime view's debug key map's id: the keys the Ækasha tab lists. */
-const RUNTIME_DEBUG_KEYS_MAP_ID = getDebugKeysActionMapId(RUNTIME_VIEW_ID);
-
-/** Whether the Runtime view's debug key map is on: in an editor view the engine has it off (only
- * the active view's map is enabled), so there it's on while the `DEBUG` context is. */
-const isRuntimeKeyMapOn = (map: ActionMap) =>
-  getActiveViewId() === RUNTIME_VIEW_ID ? map.isActive() : isActionContextEnabled('DEBUG');
+/** Whether a view's debug key map is on: the engine has only the active view's on, so another
+ * view's counts as on while the `DEBUG` context is. */
+const isViewKeyMapOn = (map: ActionMap, viewId: string) =>
+  getActiveViewId() === viewId ? map.isActive() : isActionContextEnabled('DEBUG');
 
 const toChords = (keys: ActionKeys): KeyChord[] =>
   keys.map((k) => (typeof k === 'string' ? { key: k } : k));
@@ -194,17 +206,23 @@ const getAppKeyUsers = (sceneId: string | null): AppKeyUser[] => {
 const getLiveEngineChords = (map: ActionMap | undefined, id: string): KeyChord[] =>
   map?.actions[id] ? map.getBindings(id).flatMap(getBindingChords) : [];
 
-// AEKASHA TAB
+// VIEW TABS
 
+/**
+ * An engine key's row: `viewId`'s list's key, or (null) a production test mode key. `isAdded`: a
+ * key CONFIG.ts adds to the list (`def` is its configured entry).
+ */
 const getEngineRow = (
   def: Readonly<DebugKeyEntry>,
   appUsers: AppKeyUser[],
-  isProdTestKey: boolean
+  viewId: string | null,
+  isAdded = false
 ): ShortcutRow => {
+  const isProdTestKey = viewId === null;
   // As CONFIG.ts configures it (debugKeyBindings, the deprecated debugKeys); undefined: removed
   const configured = isProdTestKey
     ? getConfiguredProdTestKey(def.id)
-    : getConfiguredViewDebugKey(RUNTIME_VIEW_ID, def.id);
+    : getConfiguredViewDebugKey(viewId, def.id);
   const configuredChord = configured?.chord ?? def.chord;
   let chord: KeyChord | KeyChord[] = configuredChord;
   const notes: ShortcutRow['notes'] = [];
@@ -213,21 +231,25 @@ const getEngineRow = (
     if (status.tone !== 'warning') status = { text, tone };
   };
 
+  if (isAdded) setStatus('Added', 'info');
   if (!configured) {
     notes.push({ text: 'Turned off in CONFIG.ts (debugKeyBindings).', tone: 'warning' });
     setStatus('Off', 'warning');
   } else if (!isProdTestKey) {
-    const map = getActionMap(RUNTIME_DEBUG_KEYS_MAP_ID);
+    const mapId = getDebugKeysActionMapId(viewId);
+    const map = getActionMap(mapId);
     const live = getLiveEngineChords(map, def.id);
-    if (!map?.actions[def.id]) {
+    if (!map) {
+      // A view's map is made on its first switch: until then its list is as configured
+    } else if (!map.actions[def.id]) {
       notes.push({
-        text: `Removed by app code (the action map “${RUNTIME_DEBUG_KEYS_MAP_ID}” was replaced or deleted).`,
+        text: `Removed by app code (the action map “${mapId}” was replaced or deleted).`,
         tone: 'warning',
       });
       setStatus('Removed by app', 'warning');
     } else if (!live.length) {
       notes.push({
-        text: `Unbound by app code (setBindings on the action map “${RUNTIME_DEBUG_KEYS_MAP_ID}”).`,
+        text: `Unbound by app code (setBindings on the action map “${mapId}”).`,
         tone: 'warning',
       });
       setStatus('Unbound by app', 'warning');
@@ -240,7 +262,7 @@ const getEngineRow = (
         });
         setStatus('Rebound by app', 'info');
       }
-      if (!isRuntimeKeyMapOn(map)) {
+      if (!isViewKeyMapOn(map, viewId)) {
         notes.push({
           text: 'Disabled by app code (setEnabled, or setActionContextEnabled for DEBUG).',
           tone: 'warning',
@@ -250,7 +272,9 @@ const getEngineRow = (
     }
   }
 
-  if (configured) {
+  if (isAdded) {
+    notes.push({ text: 'Added in CONFIG.ts (debugKeyBindings).', tone: 'info' });
+  } else if (configured) {
     const defaultLabel = getKeyChordLabel(def.chord);
     if (getKeyChordLabel(configured.chord) !== defaultLabel) {
       notes.push({ text: `Rebound in CONFIG.ts (default: ${defaultLabel}).`, tone: 'info' });
@@ -298,41 +322,74 @@ const getHintRow = (hint: Readonly<DebugKeyHintEntry>): ShortcutRow => ({
   notes: [],
 });
 
-/** The Runtime view's list and the prod test keys (as defined, with CONFIG.ts' changes per row),
- * a section per group in its order, a hidden group's keys left out, the ungrouped ones last. */
-const getAekashaSections = (): ShortcutSection[] => {
-  const appUsers = getAppKeyUsers(getCurrentSceneId());
-  // In production test mode the app's CONFIG.ts debugKeys are not there
-  const prodTestAppUsers = appUsers.filter((u) => !u.isDebugOnly);
-  const { debug, prodTest } = getDefaultDebugKeyBindings();
-  const runtimeList = getConfiguredViewDebugKeyList(RUNTIME_VIEW_ID);
-  const prodTestList = getConfiguredProdTestKeyList();
-  const groups = addInputGroups(new Map(), runtimeList.groups);
-  addInputGroups(groups, prodTestList.groups);
-
+/** Rows into their groups' sections, in the groups' order: a hidden group's left out, a row
+ * whose group isn't one of `groups` (or has none) in "Other", last. Sections without rows are
+ * left out. */
+const createGroupSections = (
+  groups: Map<string, InputGroupDef>,
+  rows: { groupId: string | undefined; row: ShortcutRow }[]
+): ShortcutSection[] => {
   const rowsByGroup = new Map<string, ShortcutRow[]>();
-  const addRow = (groupId: string | undefined, row: ShortcutRow) => {
+  for (const { groupId, row } of rows) {
     const id = groupId !== undefined && groups.has(groupId) ? groupId : OTHER_GROUP.id;
-    rowsByGroup.set(id, [...(rowsByGroup.get(id) ?? []), row]);
-  };
-  for (const def of debug.keys) {
-    // CONFIG.ts can move a key to another group
-    const groupId = runtimeList.keys.find((k) => k.id === def.id)?.groupId ?? def.groupId;
-    addRow(groupId, getEngineRow(def, appUsers, false));
+    const groupRows = rowsByGroup.get(id);
+    if (groupRows) groupRows.push(row);
+    else rowsByGroup.set(id, [row]);
   }
-  for (const def of prodTest.keys) {
-    const groupId = prodTestList.keys.find((k) => k.id === def.id)?.groupId ?? def.groupId;
-    addRow(groupId, getEngineRow(def, prodTestAppUsers, true));
-  }
-  for (const hint of [...runtimeList.hints, ...prodTestList.hints]) {
-    addRow(hint.groupId, getHintRow(hint));
-  }
-
   return [...sortInputGroups(groups.values()), OTHER_GROUP].flatMap((group) => {
-    const rows = rowsByGroup.get(group.id);
-    if (!rows || group.hidden) return [];
-    return [{ title: group.title, description: group.description, rows }];
+    const groupRows = rowsByGroup.get(group.id);
+    if (!groupRows || group.hidden) return [];
+    const { id, title, description, icon, collapsed } = group;
+    return [{ key: id, title, description, icon, collapsed, rows: groupRows }];
   });
+};
+
+/** A view's tab: its list as defined, each row with CONFIG.ts' changes, then the keys CONFIG.ts
+ * adds, and its hints, a section per group. The Runtime view's has the production test mode keys
+ * too (prod test plays from it). */
+const getViewSections = (viewId: string): ShortcutSection[] => {
+  const isRuntime = viewId === RUNTIME_VIEW_ID;
+  const appUsers = getAppKeyUsers(getCurrentSceneId());
+  // App input runs only in the Runtime view; the deprecated CONFIG.ts debugKeys in every view
+  const viewAppUsers = isRuntime ? appUsers : appUsers.filter((u) => u.isDebugOnly);
+  const { debug, prodTest } = getDefaultDebugKeyBindings(viewId);
+  const list = getConfiguredViewDebugKeyList(viewId);
+  const groups = addInputGroups(new Map(), list.groups);
+  const rows: { groupId: string | undefined; row: ShortcutRow }[] = [];
+  // CONFIG.ts can move a key to another group
+  const getGroupId = (keys: DebugKeyEntry[], def: Readonly<DebugKeyEntry>) =>
+    keys.find((k) => k.id === def.id)?.groupId ?? def.groupId;
+
+  const defaultIds = new Set(debug.keys.map((def) => def.id));
+  for (const def of debug.keys) {
+    rows.push({
+      groupId: getGroupId(list.keys, def),
+      row: getEngineRow(def, viewAppUsers, viewId),
+    });
+  }
+  for (const key of list.keys) {
+    if (defaultIds.has(key.id)) continue;
+    rows.push({ groupId: key.groupId, row: getEngineRow(key, viewAppUsers, viewId, true) });
+  }
+  const hints = [...list.hints];
+  if (isRuntime) {
+    // In production test mode the app's CONFIG.ts debugKeys are not there
+    const prodTestAppUsers = appUsers.filter((u) => !u.isDebugOnly);
+    const prodTestList = getConfiguredProdTestKeyList();
+    addInputGroups(groups, prodTestList.groups);
+    const prodTestIds = new Set(prodTest.keys.map((def) => def.id));
+    for (const def of prodTest.keys) {
+      const row = getEngineRow(def, prodTestAppUsers, null);
+      rows.push({ groupId: getGroupId(prodTestList.keys, def), row });
+    }
+    for (const key of prodTestList.keys) {
+      if (prodTestIds.has(key.id)) continue;
+      rows.push({ groupId: key.groupId, row: getEngineRow(key, prodTestAppUsers, null, true) });
+    }
+    hints.push(...prodTestList.hints);
+  }
+  for (const hint of hints) rows.push({ groupId: hint.groupId, row: getHintRow(hint) });
+  return createGroupSections(groups, rows);
 };
 
 // APP TAB
@@ -355,9 +412,10 @@ type EngineKey = {
 /** The engine keys as they are bound now (CONFIG.ts and app rebinding included), with the prod
  * test keys as defined (they are not there in debug mode). */
 const getEngineKeys = (): EngineKey[] => {
-  const map = getActionMap(RUNTIME_DEBUG_KEYS_MAP_ID);
+  // App input runs only in the Runtime view: its keys are the ones an app key shares
+  const map = getActionMap(getDebugKeysActionMapId(RUNTIME_VIEW_ID));
   const { debug, prodTest } = getDefaultDebugKeyBindings();
-  const isMapActive = !!map && isRuntimeKeyMapOn(map);
+  const isMapActive = !!map && isViewKeyMapOn(map, RUNTIME_VIEW_ID);
   return [
     ...debug.keys.flatMap((def) => {
       const chord = getLiveEngineChords(map, def.id);
@@ -463,16 +521,48 @@ const getActionRow = (map: ActionMap, actionId: string, engineKeys: EngineKey[])
   };
 };
 
+/** The id of the group a key binding names (`BindingMeta.group`: a definition or an id). */
+const getBindingGroupId = (group: InputGroupDef | string | undefined) =>
+  typeof group === 'string' ? group : group?.id;
+
+/** The groups of the app's maps and key bindings in the current scene, merged by id (the first
+ * definition wins: the maps' and the bindings' own warnings are given where they're made). */
+const getAppGroups = (sceneId: string | null) => {
+  const groups = new Map<string, InputGroupDef>();
+  for (const binding of getKeyBindings()) {
+    if (isInScene(binding.sceneId, sceneId) && binding.group && typeof binding.group !== 'string') {
+      addInputGroups(groups, [binding.group]);
+    }
+  }
+  for (const map of getActionMaps()) {
+    if (!isEngineMap(map) && isInScene(map.sceneId, sceneId))
+      addInputGroups(groups, map.getGroups());
+  }
+  return groups;
+};
+
+/** The App tab: the app's key bindings and action maps' actions in the current scene. One in a
+ * group (an action's `groupId`, a binding's `group`) is listed in its group's section, merged by
+ * id across maps, with its scope as a badge; the rest by scope, as without groups. */
 const getAppSections = (): ShortcutSection[] => {
   const sceneId = getCurrentSceneId();
   const engineKeys = getEngineKeys();
   const debugKeySceneIds = new Map(
     (getConfig().debugKeys || []).map((k) => [k.id, k.sceneId] as const)
   );
+  const groups = getAppGroups(sceneId);
 
   const sceneRows: ShortcutRow[] = [];
   const globalRows: ShortcutRow[] = [];
   const debugOnlyRows: ShortcutRow[] = [];
+  const groupedRows: { groupId: string; row: ShortcutRow }[] = [];
+  /** Into its group's section (a hidden group's row nowhere): false for a row in no group */
+  const addGrouped = (groupId: string | undefined, row: ShortcutRow, rowSceneId?: string) => {
+    if (groupId === undefined || !groups.has(groupId)) return false;
+    row.badges.push({ text: rowSceneId ? 'This scene' : 'All scenes', tone: 'muted' });
+    groupedRows.push({ groupId, row });
+    return true;
+  };
   let otherSceneCount = 0;
   for (const binding of getKeyBindings()) {
     if (!isInScene(binding.sceneId, sceneId)) {
@@ -480,6 +570,7 @@ const getAppSections = (): ShortcutSection[] => {
       continue;
     }
     const row = getKeyBindingRow(binding, engineKeys);
+    if (addGrouped(getBindingGroupId(binding.group), row, binding.sceneId)) continue;
     if (binding.sceneId) sceneRows.push(row);
     else globalRows.push(row);
   }
@@ -493,6 +584,7 @@ const getAppSections = (): ShortcutSection[] => {
         continue;
       }
       const row = getActionRow(map, actionId, engineKeys);
+      if (addGrouped(map.actions[actionId].groupId, row, actionSceneId)) continue;
       if (isDebugKeys) debugOnlyRows.push(row);
       else if (map.sceneId) sceneRows.push(row);
       else globalRows.push(row);
@@ -502,23 +594,33 @@ const getAppSections = (): ShortcutSection[] => {
   const otherScenesText = otherSceneCount
     ? ` ${otherSceneCount} key${otherSceneCount === 1 ? '' : 's'} of other scenes not listed.`
     : '';
-  return [
+  const scopeSections: ShortcutSection[] = [
     {
+      key: 'aek-scene',
       title: `This scene${sceneId ? ` (${sceneId})` : ''}`,
       description: `Key bindings and action maps with this scene's sceneId: every mode, this scene only.${otherScenesText}`,
       rows: sceneRows,
     },
     {
+      key: 'aek-global',
       title: 'All scenes',
       description:
         "Key bindings and action maps without a sceneId: every mode, every scene while they exist (a character's map lives as long as its character). Notice that if the scene that defines these keys has not been loaded yet, they are not listed here.",
       rows: globalRows,
     },
     {
+      key: 'aek-debug-keys',
       title: 'Debug keys (CONFIG.ts)',
       description: 'Added with CONFIG.ts debugKeys: debug mode only, every scene.',
       rows: debugOnlyRows,
     },
+  ];
+  // Without groups every scope section shows, empty or not, as before groups
+  if (!groupedRows.length) return scopeSections;
+  if (!otherSceneCount && !sceneRows.length) scopeSections.shift();
+  return [
+    ...createGroupSections(groups, groupedRows),
+    ...scopeSections.filter((section) => section.rows.length || section.key === 'aek-scene'),
   ];
 };
 
@@ -576,9 +678,9 @@ const renderRow = (row: ShortcutRow) => {
   return cmp;
 };
 
-const createSection = (section: ShortcutSection) => {
-  const cmp = CMP({ tag: 'section', class: styles.section });
-  cmp.add({ tag: 'h4', text: section.title });
+/** A section's panel: its description over its rows' list. */
+const createSectionPanel = (section: ShortcutSection) => {
+  const cmp = CMP({ class: styles.section });
   if (section.description) {
     cmp.add({ tag: 'p', class: styles.sectionDescription, text: section.description });
   }
@@ -596,45 +698,98 @@ const createSection = (section: ShortcutSection) => {
   return cmp;
 };
 
-/** A tab's sections, read when the tab is selected (the bindings change with the scene). */
+/** The tab ids in their order: each view with a debug key list (by the view tools' order), then
+ * the App tab. */
+const getTabs = () => [
+  ...getDebugKeyListViews().map((view) => ({ id: view.id, title: view.title, icon: view.icon })),
+  { id: APP_TAB, title: 'App (current scene)', icon: undefined },
+];
+
+/** A tab's sections, read when the tab is selected (the bindings change with the scene), as an
+ * accordion: several open, a `collapsed` group shut. */
 const createTabContent = (tab: DebugKeyShortcutsTab) => {
   const cmp = CMP({ class: styles.tabContent });
-  const sections = tab === 'APP' ? getAppSections() : getAekashaSections();
-  for (const section of sections) cmp.add(createSection(section));
+  const sections = tab === APP_TAB ? getAppSections() : getViewSections(tab);
+  cmp.add(
+    createAccordion({
+      level: 4,
+      multiple: true,
+      items: sections.map((section) => ({
+        key: section.key,
+        title: section.title,
+        icon: section.icon ? getSvgIcon(section.icon) : undefined,
+        content: createSectionPanel(section),
+      })),
+      expanded: sections.filter((section) => !section.collapsed).map((section) => section.key),
+    }).cmp
+  );
   return cmp;
 };
 
 const createDialogContent = (initialTab: DebugKeyShortcutsTab): CMPHandle => {
-  const root = CMP({ class: styles.dialogContent });
-  root.add(
-    createTabs({
-      label: 'Key shortcuts',
-      selected: initialTab,
-      // Built again on every selection: the scene's bindings can change between them
-      keepMounted: false,
-      tabs: TABS.map((tab) => ({
-        key: tab.id,
-        label: tab.title,
-        content: () => createTabContent(tab.id),
-      })),
-      class: styles.tabs,
-    }).cmp
-  );
+  const root = CMP({
+    class: styles.dialogContent,
+    // A reopen may build the content again before the old one goes
+    onRemoveCmp: () => {
+      if (openTabs === tabs) openTabs = null;
+    },
+  });
+  const tabs = createTabs({
+    label: 'Key shortcuts',
+    selected: initialTab,
+    // Built again on every selection: the scene's bindings can change between them
+    keepMounted: false,
+    tabs: getTabs().map((tab) => ({
+      key: tab.id,
+      label: tab.title,
+      icon: tab.icon ? getSvgIcon(tab.icon) : undefined,
+      content: () => createTabContent(tab.id),
+    })),
+    class: styles.tabs,
+  });
+  openTabs = tabs;
+  root.add(tabs.cmp);
   const footer = root.add({ class: styles.footer });
   footer.add(createButton({ label: 'Close', onClick: () => closeDraggableWindow(DIALOG_ID) }).cmp);
   return root;
 };
 
+// p770 D11
 /**
- * Opens the Debug key shortcuts dialog on a tab (switching to it if the dialog is open): the
- * app's key bindings and action maps for the current scene, or the engine's debug and production
- * test mode keys (their action maps) with what the app changed about them.
- * @param tab ('APP' | 'AEKASHA') the tab to show, default 'AEKASHA'
+ * The `I` key: opens the key shortcuts dialog on the active view's tab, or selects the open
+ * dialog's next tab, wrapping from App to the first (a tab chosen with the pointer or the arrows
+ * is where it goes on from). The focus in the dialog goes to the selected tab, since the panel it
+ * was in is built again.
  */
-export const openDebugKeyShortcutsDialog = (tab: DebugKeyShortcutsTab = 'AEKASHA') => {
+export const cycleDebugKeyShortcutsDialog = () => {
+  const tabs = openTabs;
+  if (!tabs?.cmp.elem.isConnected) {
+    openDebugKeyShortcutsDialog();
+    return;
+  }
+  const ids = getTabs().map((tab) => tab.id);
+  const next = ids[(ids.indexOf(tabs.getSelected() ?? '') + 1) % ids.length];
+  const dialogElem = tabs.cmp.elem.parentElement;
+  const hadFocus = !!dialogElem?.contains(document.activeElement);
+  tabs.select(next);
+  const active = document.activeElement;
+  if (hadFocus || !active || active === document.body) {
+    tabs.cmp.elem.querySelector<HTMLElement>(`[role="tab"][data-tab-key="${next}"]`)?.focus();
+  }
+};
+
+/**
+ * Opens the Debug key shortcuts dialog on a tab (switching to it if the dialog is open): a view's
+ * debug keys (the Runtime view's with the production test mode keys), each with what CONFIG.ts
+ * and app code changed about it, or the app's key bindings and action maps for the current scene.
+ * @param tab a view's id or 'APP', default the active view's (the Runtime view's when the active
+ * view has no debug keys)
+ */
+export const openDebugKeyShortcutsDialog = (tab: DebugKeyShortcutsTab = getActiveViewId()) => {
+  const tabId = getTabs().some((t) => t.id === tab) ? tab : RUNTIME_VIEW_ID;
   openDialog({
     id: DIALOG_ID,
-    title: 'Debug key shortcuts',
+    title: 'Key shortcuts',
     size: { w: 640, h: 640 },
     isDebugWindow: true,
     backDropClickClosesWindow: true,
@@ -643,7 +798,7 @@ export const openDebugKeyShortcutsDialog = (tab: DebugKeyShortcutsTab = 'AEKASHA
     // tab when already open (a data change re-runs the content)
     removeOnClose: true,
     removeOnSceneChange: true,
-    data: { tab },
-    content: (data) => createDialogContent((data?.tab as DebugKeyShortcutsTab) || tab),
+    data: { tab: tabId },
+    content: (data) => createDialogContent((data?.tab as DebugKeyShortcutsTab) || tabId),
   });
 };

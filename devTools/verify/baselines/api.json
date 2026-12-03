@@ -51,6 +51,7 @@
       "drawDebugText": "Function"
     },
     "src/_engine/debug/DebugTools.ts": {
+      "cycleDebugKeyShortcutsDialog": "Function",
       "DEBUG_CAMERA_ID": "Variable",
       "DebugKeyShortcutsTab": "TypeAlias",
       "DebugToolsState": "TypeAlias",
@@ -81,6 +82,7 @@
       "getConfiguredViewDebugKey": "Function",
       "getConfiguredViewDebugKeyList": "Function",
       "getDebugKeyChordLabel": "Function",
+      "getDebugKeyListViews": "Function",
       "getDebugKeysActionMapId": "Function",
       "getDefaultDebugKeyBindings": "Function",
       "isDebugKeyEntry": "Function",

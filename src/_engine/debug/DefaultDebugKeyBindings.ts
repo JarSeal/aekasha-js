@@ -13,7 +13,7 @@ import {
   updateOnScreenTools,
 } from './OnScreenTools';
 import {
-  openDebugKeyShortcutsDialog,
+  cycleDebugKeyShortcutsDialog,
   toggleAxesGizmo,
   toggleEnvBall,
   toggleOnScreenToolsDisabled,
@@ -31,9 +31,11 @@ import {
   getActiveViewId,
   getViews,
   isViewPlaying,
+  RUNTIME_VIEW_BUTTON,
   RUNTIME_VIEW_ID,
   toggleActiveViewDrawer,
   toggleViewPlay,
+  type ViewDef,
 } from '../kernel/render/Views';
 import { MATERIAL_EDITOR_VIEW_ID } from './MaterialEditor';
 import { createActionMap, getActionMap, isKeyEventInActiveMaps } from '../kernel/input/Actions';
@@ -281,26 +283,28 @@ const TOGGLE_DRAWER_KEY: DebugKeyEntry = {
   },
 };
 
-const OPEN_APP_SHORTCUTS_KEY: DebugKeyEntry = {
-  id: 'sc-open-app-key-shortcuts',
-  groupId: 'aek:debugger',
-  type: 'KEY_UP',
-  chord: { key: 'u' },
-  name: 'Open app key shortcuts (current scene)',
-  fn: () => {
-    if (!isTypingInField()) openDebugKeyShortcutsDialog('APP');
-  },
-};
-
-const OPEN_ENGINE_SHORTCUTS_KEY: DebugKeyEntry = {
-  id: 'sc-open-engine-key-shortcuts',
+// p770 D11: one key for the dialog, its tabs cycled
+const OPEN_SHORTCUTS_KEY: DebugKeyEntry = {
+  id: 'sc-open-key-shortcuts',
   groupId: 'aek:debugger',
   type: 'KEY_UP',
   chord: { key: 'i' },
-  name: 'Open Aekasha key shortcuts',
+  name: "Open the key shortcuts on this view's tab (open: the next tab)",
   fn: () => {
-    if (!isTypingInField()) openDebugKeyShortcutsDialog('AEKASHA');
+    if (!isTypingInField()) cycleDebugKeyShortcutsDialog();
   },
+};
+
+/** Default debug key ids that were renamed: an override of the old id changes the new one, with a
+ * warning. */
+const RENAMED_DEBUG_KEY_IDS: { readonly [oldId: string]: string } = {
+  'sc-open-engine-key-shortcuts': 'sc-open-key-shortcuts',
+};
+
+/** Default debug key ids that were removed, with what replaces each, for an override's warning. */
+const REMOVED_DEBUG_KEY_IDS: { readonly [id: string]: string } = {
+  'sc-open-app-key-shortcuts':
+    "sc-open-key-shortcuts (I) cycles the Debug key shortcuts dialog's tabs, App last",
 };
 
 const TOGGLE_DEBUG_CAMERA_KEY: DebugKeyEntry = {
@@ -602,8 +606,7 @@ const RAY_TESTER_HINTS: DebugKeyHintEntry[] = [
 const RUNTIME_VIEW_DEBUG_KEY_BINDINGS: DebugKeyListEntry[] = [
   ...ENGINE_DEBUG_KEY_GROUPS,
   TOGGLE_DRAWER_KEY,
-  OPEN_APP_SHORTCUTS_KEY,
-  OPEN_ENGINE_SHORTCUTS_KEY,
+  OPEN_SHORTCUTS_KEY,
   TOGGLE_DEBUG_CAMERA_KEY,
   PLAY_PROD_TEST_KEY,
   TOGGLE_MAIN_LOOP_KEY,
@@ -628,7 +631,7 @@ const RUNTIME_VIEW_DEBUG_KEY_BINDINGS: DebugKeyListEntry[] = [
 const MATERIAL_EDITOR_VIEW_DEBUG_KEY_BINDINGS: DebugKeyListEntry[] = [
   ...ENGINE_DEBUG_KEY_GROUPS,
   TOGGLE_DRAWER_KEY,
-  OPEN_ENGINE_SHORTCUTS_KEY,
+  OPEN_SHORTCUTS_KEY,
   TOGGLE_MAIN_LOOP_KEY,
   createViewPauseKey('Pause / play the view', 'View'),
   TOGGLE_PROFILER_KEY,
@@ -807,8 +810,24 @@ export type DebugKeyList = {
 export const isDebugKeyEntry = (entry: DebugKeyListEntry): entry is DebugKeyEntry =>
   entry.type !== 'GROUP' && entry.type !== 'HINT';
 
-/** What a resolve skips: a new key without `chord` or `fn`, a new group without `title`. */
-type OnSkip = (kind: 'KEY' | 'GROUP', id: string) => void;
+/** What a resolve skips or changes: a new key without `chord` or `fn`, a new group without
+ * `title`, a removed key's override (`REMOVED`) and a renamed key's (`RENAMED`, applied to the new
+ * id). */
+type OnSkip = (kind: 'KEY' | 'GROUP' | 'REMOVED' | 'RENAMED', id: string) => void;
+
+/** Key overrides with a renamed default's old id given the new one and a removed default's left
+ * out, each passed to `onSkip`. */
+const renameKeyConfigs = <T extends { id: string }>(entries: readonly T[], onSkip?: OnSkip): T[] =>
+  entries.flatMap((entry) => {
+    if (REMOVED_DEBUG_KEY_IDS[entry.id]) {
+      onSkip?.('REMOVED', entry.id);
+      return [];
+    }
+    const newId = RENAMED_DEBUG_KEY_IDS[entry.id];
+    if (!newId) return [entry];
+    onSkip?.('RENAMED', entry.id);
+    return [{ ...entry, id: newId }];
+  });
 
 /** A list's entries by kind, as defined; `where` names the list in a group's warning (none: no
  * warning). */
@@ -844,7 +863,7 @@ const resolveDebugKeyList = (
   const entries = new Map<string, DebugKeyListEntryConfig>();
   const groupEntries = new Map<string, DebugKeyGroupConfig>();
   for (const config of configs) {
-    for (const entry of config.keys ?? []) {
+    for (const entry of renameKeyConfigs(config.keys ?? [], onSkip)) {
       entries.set(entry.id, { ...entries.get(entry.id), ...entry });
     }
     for (const entry of config.groups ?? []) {
@@ -896,7 +915,8 @@ const EMPTY_LIST: DebugKeyList = { keys: [], groups: [], hints: [] };
 const getConfiguredViewList = (viewId: string, onSkip?: OnSkip): DebugKeyList => {
   const defaultList = getViewDefaultDebugKeyList(viewId, !!onSkip);
   if (!defaultList) return EMPTY_LIST;
-  const legacyKeys = getConfig().debugKeys ?? [];
+  // The deprecated key's renames are warned once, where its own keys are made
+  const legacyKeys = renameKeyConfigs(getConfig().debugKeys ?? []);
   return resolveDebugKeyList(defaultList, legacyKeys, getViewListConfigs(viewId), onSkip);
 };
 
@@ -949,12 +969,25 @@ const warnSkipped =
   (listName: string): OnSkip =>
   (kind, id) =>
     lwarn(
-      kind === 'KEY'
-        ? `Debug key "${id}" in CONFIG.ts debugKeyBindings.${listName} needs both "chord" and ` +
-            `"fn" (only a default key's id can leave them out). Skipped.`
-        : `Debug key group "${id}" in CONFIG.ts debugKeyBindings.${listName} needs "title" ` +
+      kind === 'GROUP'
+        ? `Debug key group "${id}" in CONFIG.ts debugKeyBindings.${listName} needs "title" ` +
             `(only a default group's id can leave it out). Skipped.`
+        : getKeyWarning(kind, id, `debugKeyBindings.${listName}`)
     );
+
+/** The warning for a debug key override that's skipped or renamed, in CONFIG.ts' `where`. */
+const getKeyWarning = (kind: 'KEY' | 'REMOVED' | 'RENAMED', id: string, where: string) => {
+  if (kind === 'REMOVED') {
+    return `Debug key "${id}" in CONFIG.ts ${where} was removed: ${REMOVED_DEBUG_KEY_IDS[id]}. Skipped.`;
+  }
+  if (kind === 'RENAMED') {
+    return `Debug key "${id}" in CONFIG.ts ${where} is now "${RENAMED_DEBUG_KEY_IDS[id]}": applied to it; rename it.`;
+  }
+  return (
+    `Debug key "${id}" in CONFIG.ts ${where} needs both "chord" and "fn" (only a default ` +
+    `key's id can leave them out). Skipped.`
+  );
+};
 
 /** A view's list's name in CONFIG.ts' `debugKeyBindings`, for a warning. */
 const getViewListName = (viewId: string) =>
@@ -995,14 +1028,14 @@ export const registerDefaultDebugKeyBindings = (): void => {
 
   // App debugKeys that don't override a default: their own map, so a reserved chord warns
   const appKeys: KeyUpDownBinding[] = [];
-  for (const appKey of debugKeys) {
+  const warnLegacy: OnSkip = (kind, id) => {
+    if (kind !== 'GROUP') lwarn(getKeyWarning(kind, id, 'debugKeys'));
+  };
+  for (const appKey of renameKeyConfigs(debugKeys, warnLegacy)) {
     if (defaultIds.has(appKey.id) || appKey.enabled === false) continue;
     const { chord, fn } = appKey;
     if (!chord || !fn) {
-      lwarn(
-        `Debug key "${appKey.id}" in CONFIG.ts debugKeys needs both "chord" and "fn" (only ` +
-          `overrides of a default debug key id can leave them out). Skipped.`
-      );
+      warnLegacy('KEY', appKey.id);
       continue;
     }
     appKeys.push({ ...appKey, type: appKey.type ?? 'KEY_UP', chord, fn });
@@ -1096,6 +1129,18 @@ export const getDefaultDebugKeyBindings = (
   debug: getViewDefaultDebugKeyList(viewId) ?? EMPTY_LIST,
   prodTest: getDefaultProdTestList(),
 });
+
+// p770 D11
+/**
+ * The views that have a debug key list, in the view tools' order: the Runtime view first, then
+ * each registered editor view with one (the engine's, or its `ViewDef.debugKeys`). The Debug key
+ * shortcuts dialog's tabs.
+ * @internal
+ */
+export const getDebugKeyListViews = (): Pick<ViewDef, 'id' | 'title' | 'icon'>[] => [
+  RUNTIME_VIEW_BUTTON,
+  ...getViews().filter((view) => getViewDefaultList(view.id)),
+];
 
 // p806 D6; the tooltips: p806 D7
 /**

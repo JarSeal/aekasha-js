@@ -36,7 +36,7 @@ colour from it, blurred. Both change with the time of day.
 - The keys are an action map ([`createActionMap`](api:createActionMap)): a `BUTTON` per control,
   each bound to a key, and `onPressed` runs at the press, also while the app is paused. With the
   scene's `sceneId` the map is active in this scene only. Each action's `name` shows in the debug
-  key shortcuts dialog (`u`).
+  key shortcuts dialog's App tab (`i`, pressed again until App).
 - The day runs with the app loop, so pausing the app pauses it too. The clouds drift on the
   engine's clock: they stop with the master pause and in an editor view, not with the app.
 - [`createSceneMainLooper`](api:createSceneMainLooper) runs a function every frame while the

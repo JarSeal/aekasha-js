@@ -259,7 +259,7 @@ const openScopeAsync = async (
 };
 
 /** Opens a window or dialog by the opener's steps (every window closed first) and shoots the
- * windows its last step opened */
+ * windows the last step that opened any opened (a later step may act in them: a dialog's tab) */
 const runOpenerAsync = async (run: DebuggerRun, opener: DebuggerWindowOpener) => {
   const fail = (msg: string) => run.result.failures.push(`window ${opener.name}: ${msg}`);
   await closeWindowsAsync(run.page);
@@ -274,9 +274,11 @@ const runOpenerAsync = async (run: DebuggerRun, opener: DebuggerWindowOpener) =>
       return;
     }
     await run.page.keyboard.press('Enter');
-    windows = await markNewWindowsAsync(run.page);
-    const top = windows[windows.length - 1];
-    if (top) root = top.root;
+    const newWindows = await markNewWindowsAsync(run.page);
+    const top = newWindows[newWindows.length - 1];
+    if (!top) continue;
+    windows = newWindows;
+    root = top.root;
   }
   const opened = windows;
   if (!opened.length) {

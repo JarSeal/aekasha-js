@@ -1,4 +1,4 @@
-Status: in progress | Phases 1-4 implemented
+Status: in progress | Phases 1-6 implemented
 Category: Input, Shortcuts, Key bindings
 Blocks: p771_app-input-bindings-gather.md (the binding groups, D10)
 Related: `src/_engine/kernel/input/CLAUDE.md` (Input devices, Action maps), `src/_engine/debug/CLAUDE.md` (the default debug keys and the Debug key shortcuts dialog), `src/_engine/kernel/render/CLAUDE.md` (Views: Input)
@@ -598,13 +598,67 @@ As built:
   hidden group in `_dbg__DebugKeyShortcuts.test.ts`.
 - Phase 6's docs to update: `debug/CLAUDE.md` still says "give a new default key a `category`".
 
-### Phase 5: The dialog
+### Phase 5: The dialog — done
 
 1. Tabs per view plus App, built from the lists. The App tab by groups (D11).
 2. `I` opens on the active view's tab and cycles. `u` and its button removed. The button renamed.
 3. The scene runner's debugger shots updated if the dialog is in them.
 
-### Phase 6: Hub and docs
+As built (step 1):
+
+- The tabs are `getDebugKeyListViews()` (`DefaultDebugKeyBindings.ts`, `@internal`): the Runtime
+  view (`RUNTIME_VIEW_BUTTON`), then each registered editor view with a list (the engine's or its
+  `ViewDef.debugKeys`) in `getViews()`' order, each tab with its view's title and icon; then App.
+  A view without a list has no tab, and the dialog opens on the Runtime tab there.
+- `DebugKeyShortcutsTab` is `string` (a view id or `'APP'`), and `openDebugKeyShortcutsDialog(tab?)`
+  defaults to the active view's tab. `i` and the "Debug key shortcuts" button call it without a tab;
+  `u` still opens App until step 2 removes it.
+- A view tab (`getViewSections`): its default keys, each with CONFIG.ts' and app code's changes as
+  before (the view's own map, `aek:debugKeys:<viewId>`; a view whose map isn't made yet shows the
+  configured list without the app-code notes), then the keys CONFIG.ts adds (badge "Added", note
+  "Added in CONFIG.ts (debugKeyBindings)."), then the hints. The Runtime tab adds the prod test
+  keys and their added keys. An editor view's tab notes sharing only with the deprecated
+  `debugKeys` map (`aek:appDebugKeys`, every view): app input runs only in the Runtime view.
+- The sections are a kit accordion per tab (`multiple`, level 4), every group open but a
+  `collapsed` one, a group's `icon` in its header. For it the accordion got `AccordionItem.icon`
+  (raw HTML, as the tabs'; `.aekAccordion__icon`), with the Hub's demo, texts and test.
+- The App tab (`getAppSections`): the groups of the scene's maps (`getGroups()`) and key bindings'
+  inline `group`s merged by id (first wins, no warning here: the maps warn where they're made). A
+  row whose action's `groupId` or binding's `group` names one of them goes in its group's section
+  (a scope badge, "This scene" or "All scenes"; a hidden group's row nowhere); the rest stay in the
+  scope sections. Without grouped rows the tab is as before; with some, the empty scope sections
+  are left out (the scene's kept while it notes other scenes' keys). The group sections come first.
+- Phase 6's docs to update: `debug/CLAUDE.md`'s dialog lines (two tabs, `category`, `u` / `i`)
+  and the Hub's Debug suite page's dialog.
+
+As built (steps 2-3):
+
+- `I` is `sc-open-key-shortcuts` ("Open the key shortcuts on this view's tab (open: the next
+  tab)") in both views' lists, calling `cycleDebugKeyShortcutsDialog()` (`DebugTools.ts`, its
+  `_dbg__` module's): closed, it opens on the active view's tab; open, it selects the next of the
+  dialog's tabs (from the selected one, whichever way it was chosen), wrapping, and focuses that tab
+  when the focus was in the dialog or nowhere (the old panel is built again). The dialog keeps its
+  `Tabs` handle while open (`openTabs`, cleared by its content's removal).
+- `u` and the "App key shortcuts (current scene)" button are gone. The button is "Key shortcuts
+  [I]", and the dialog's title is "Key shortcuts" too.
+- The old ids (`RENAMED_DEBUG_KEY_IDS`, `REMOVED_DEBUG_KEY_IDS` in `DefaultDebugKeyBindings.ts`):
+  an override of `sc-open-engine-key-shortcuts` changes `sc-open-key-shortcuts` and warns "now
+  …: applied to it; rename it"; one of `sc-open-app-key-shortcuts` is skipped with a warning naming
+  `I`. Both in `debugKeyBindings` (warned once per list, where its map is made, through the
+  resolve's `OnSkip`, now also `REMOVED` / `RENAMED`) and the deprecated `debugKeys` (warned once,
+  in `registerDefaultDebugKeyBindings`; the lists' resolves rename them quietly).
+- The scene runner (`scenes.config.ts`, `testDebugScene`'s `debugger`): `keysAekasha` is
+  `keysRuntime` (pressing "Key shortcuts [I]"), and `keysApp` presses it, then the "App (current
+  scene)" tab. Both shots are new baselines. The runner (`sceneDebugger.ts`' `runOpenerAsync`)
+  now shoots the windows of the last press that opened any, so a later press may act in them
+  (the tab); before, a press that opened nothing left none to shoot.
+- The `u` key's mentions on the Hub went with it: the physics and sky box walkthroughs, the Input
+  guide and the Debug suite's key table now name `i` and the App tab.
+- To record on the branch: the `testDebugScene` debugger shots (`drawer.debugToolsControls`,
+  `window.keysRuntime`, `window.keysApp`; `window.about` differs by its version numbers only) and
+  the accordion's `yarn verify:ui` screenshots (its demo's icons).
+
+### Phase 6: Hub and docs — done
 
 1. The Hub's Input page: the browser defaults (the catalogue table with the matrix's results and
    dates, the precedence, the accessibility note, the keyboard lock, the Electron recipe), fullscreen
@@ -614,6 +668,34 @@ As built:
    camera's icon), `kernel/render/` (Views: Input; F1 and F5 are
    no longer `fn` checks).
 3. `readme.md` (the new CONFIG keys). `yarn hub:build`.
+
+As built:
+
+- The Hub's catalogue table is a generated section (D1), `devTools/hub/generated/browserBehaviors.ts`
+  (`createBrowserBehaviorsSection`, test `devTools/hub/browserBehaviors.test.ts`): the slot
+  `generated-browser-behaviors` of `features/input/`, between its `guide` slot and a new
+  `reference` slot (Key APIs and Read more moved there). The matrix's runs as a line, then an h4
+  and a table per catalogue group: the id, the keys (per the platforms' style), what the browser
+  does with its note, where, and a column per browser family from `getBrowserBehaviorBlockable`
+  (a value per platform where they differ, a dash where the browser lacks it). It imports the
+  catalogue and the notes by path (added to `devTools/engineImports.test.ts`' list), so they're
+  Vite config dependencies: an edit to either restarts the dev server.
+- The Input page's sections: Groups, Debug keys (rewritten), Fullscreen, and The browser's own
+  shortcuts (What wins, a keyboard navigation warning, What a page can't block, The keyboard lock,
+  Desktop shells: the heading the debug env's warning names, The catalogue). Its `aek:covers`
+  names `kernel/input/CLAUDE.md`'s new `## Browser behaviours`.
+- The Debug suite page's Keys: the Runtime view's table (`§` added), the material editor's and
+  prod test mode's lists, The key shortcuts dialog, Change the keys (`debugKeyBindings`; a
+  CONFIG.ts key's `fn` can use only what the page has, since CONFIG.ts imports types only), Keys
+  for an editor view (`ViewDef.debugKeys`). The Viewports page's `registerView` bullet links it.
+- Beyond step 2's list: `kernel/init/CLAUDE.md` (the boot's two lazy imports), `devTools/hub/CLAUDE.md`
+  (the generated section) and the root `.claude/CLAUDE.md` (the `h` line's `debugKeyBindings`, the
+  input map line).
+- `readme.md`: the Input line's groups, two features (the browser's own shortcuts, fullscreen), a
+  Debug suite bullet (debug keys per view and the dialog), and the config example's
+  `debugKeyBindings` and `defaultBrowserBehavior`.
+- `yarn hub:build` warns, as before Phase 6: the six check-scene functions on `aekasha` tagged
+  `@internal` (Phase 2's), and the search index over its 450 KiB limit (783 KiB).
 
 ### Phase 7: Versions and done
 

@@ -58,8 +58,21 @@
     cursor: not-allowed;
   }
 
+  // It takes the room, so an icon before it stays at the start and the chevron at the end
   :where(.aekAccordion__title) {
+    flex: 1 1 auto;
     min-width: 0;
+  }
+
+  :where(.aekAccordion__icon) {
+    display: inline-flex;
+    flex-shrink: 0;
+  }
+
+  :where(.aekAccordion__icon svg) {
+    display: block;
+    width: 1em;
+    height: auto;
   }
 
   :where(.aekAccordion__chevron) {
