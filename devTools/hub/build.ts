@@ -18,6 +18,7 @@ import { applyErrorPages } from './errorPages';
 import { buildSearchIndex, checkSearchIndexSize } from './search';
 import { readSbpReport } from './sbp';
 import { SBP_REPORT_FILE } from '../sbp/report';
+import { createBrowserBehaviorsSection } from './generated/browserBehaviors';
 import { createComponentsSection } from './generated/components';
 import { createDesignSection } from './generated/design';
 import { createHomeSection, getRepoWebUrl } from './generated/home';
@@ -209,6 +210,7 @@ const createSectionsAsync = async (
     api.section,
     createDesignSection(diag),
     createComponentsSection(),
+    createBrowserBehaviorsSection(),
     ...createRoadmapSections(diag),
   ];
   return { sections, api };

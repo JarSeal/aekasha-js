@@ -62,6 +62,23 @@ describe('accordion (p805 D10)', () => {
     accordion.cmp.remove();
   });
 
+  it('draws an icon before the title, hidden, its section named by the title alone', () => {
+    const accordion = createAccordion({
+      level: 3,
+      items: [item('a', { icon: '<svg><path d="M0 0h1"/></svg>' }), item('b')],
+    });
+    getHUDRootCMP().add(accordion.cmp);
+    const [withIcon, without] = [...accordion.cmp.elem.querySelectorAll('.aekAccordion__trigger')];
+    const icon = withIcon.firstElementChild as HTMLElement;
+    expect(icon.className).toBe('aekAccordion__icon');
+    expect(icon.getAttribute('aria-hidden')).toBe('true');
+    expect(icon.querySelector('svg')).toBeTruthy();
+    expect(icon.nextElementSibling?.className).toBe('aekAccordion__title');
+    expect(withIcon.textContent).toBe('A');
+    expect(without.querySelector('.aekAccordion__icon')).toBeNull();
+    accordion.cmp.remove();
+  });
+
   it('past six sections the panels aren’t landmarks', () => {
     const { accordion, regions } = addAccordion(['a', 'b', 'c', 'd', 'e', 'f', 'g']);
     expect(regions.some((r) => r.hasAttribute('role'))).toBe(false);

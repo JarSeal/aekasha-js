@@ -2300,6 +2300,83 @@
       },
       "__features": []
     },
+    "browserDefaults": {
+      "name": "Browser defaults check",
+      "description": "The manual check of the browser's own key and mouse behaviours: every entry of the engine's catalogue with what this browser on this platform is expected to let a page do, a switch per entry that prevents it at runtime, a live log of what the page saw and prevented, and a result per entry to record whether the browser still acted, saved per browser and copied as a Markdown table. The canvas is the target for the mouse entries; the on-screen fullscreen button tries the keyboard lock.",
+      "backgroundColor": "#1c212b",
+      "cameras": [
+        {
+          "camProps": {
+            "active": true,
+            "near": 0.1,
+            "far": 100,
+            "position": {
+              "x": 0,
+              "y": 3.5,
+              "z": 8
+            },
+            "lookAtPoint": {
+              "x": 0,
+              "y": 0.5,
+              "z": 0
+            },
+            "type": "PERSPECTIVE",
+            "fov": 45,
+            "appId": "browserDefaultsCamera"
+          },
+          "entityOpts": {
+            "appId": "browserDefaultsCamera",
+            "debugData": {
+              "name": "Browser defaults camera"
+            }
+          }
+        }
+      ],
+      "lights": [
+        {
+          "lightProps": {
+            "type": "AMBIENT",
+            "color": "#ffffff",
+            "intensity": 0.6,
+            "appId": "browserDefaultsAmbient"
+          },
+          "entityOpts": {
+            "appId": "browserDefaultsAmbient",
+            "debugData": {
+              "name": "Browser defaults ambient light"
+            }
+          }
+        },
+        {
+          "lightProps": {
+            "type": "DIRECTIONAL",
+            "color": "#fff2d9",
+            "intensity": 3,
+            "position": {
+              "x": 5,
+              "y": 10,
+              "z": 4
+            },
+            "targetPos": {
+              "x": 0,
+              "y": 0,
+              "z": 0
+            },
+            "appId": "browserDefaultsSun"
+          },
+          "entityOpts": {
+            "appId": "browserDefaultsSun",
+            "debugData": {
+              "name": "Browser defaults sun"
+            }
+          }
+        }
+      ],
+      "id": "browserDefaults",
+      "sceneFile": "./scenes/browserDefaults/browserDefaults.ts",
+      "__sourcePath": "src/app/scenes/browserDefaults/browserDefaults.scene.json",
+      "__features": []
+    },
     "characterCourse": {
       "name": "Character course",
       "description": "The dynamic character's verification course (p072): a lane per station (stair side, low and thin ledges, a moving platform's edge, a box to jump over, 50° and 60° slopes, a dynamic box stack, a trampoline pad, coyote and air gaps, a crouch tunnel and corner), each run by a scripted character, and a WORLD_FIXED player (WASD or the arrows, Space, Shift, Control) West of the first lane.",
@@ -39191,6 +39268,33 @@
       },
       "__sourcePath": "src/app/profiles/uiKit/uiKitEmbedCamera.camera.json"
     },
+    "browserDefaultsCamera": {
+      "camProps": {
+        "active": true,
+        "near": 0.1,
+        "far": 100,
+        "position": {
+          "x": 0,
+          "y": 3.5,
+          "z": 8
+        },
+        "lookAtPoint": {
+          "x": 0,
+          "y": 0.5,
+          "z": 0
+        },
+        "type": "PERSPECTIVE",
+        "fov": 45,
+        "appId": "browserDefaultsCamera"
+      },
+      "entityOpts": {
+        "appId": "browserDefaultsCamera",
+        "debugData": {
+          "name": "Browser defaults camera"
+        }
+      },
+      "__sourcePath": "src/app/scenes/browserDefaults/browserDefaultsCamera.camera.json"
+    },
     "characterCourseCamera": {
       "camProps": {
         "active": true,
@@ -40145,6 +40249,46 @@
         }
       },
       "__sourcePath": "src/app/profiles/uiKit/uiKitEmbedLight.light.json"
+    },
+    "browserDefaultsAmbient": {
+      "lightProps": {
+        "type": "AMBIENT",
+        "color": "#ffffff",
+        "intensity": 0.6,
+        "appId": "browserDefaultsAmbient"
+      },
+      "entityOpts": {
+        "appId": "browserDefaultsAmbient",
+        "debugData": {
+          "name": "Browser defaults ambient light"
+        }
+      },
+      "__sourcePath": "src/app/scenes/browserDefaults/browserDefaultsAmbient.light.json"
+    },
+    "browserDefaultsSun": {
+      "lightProps": {
+        "type": "DIRECTIONAL",
+        "color": "#fff2d9",
+        "intensity": 3,
+        "position": {
+          "x": 5,
+          "y": 10,
+          "z": 4
+        },
+        "targetPos": {
+          "x": 0,
+          "y": 0,
+          "z": 0
+        },
+        "appId": "browserDefaultsSun"
+      },
+      "entityOpts": {
+        "appId": "browserDefaultsSun",
+        "debugData": {
+          "name": "Browser defaults sun"
+        }
+      },
+      "__sourcePath": "src/app/scenes/browserDefaults/browserDefaultsSun.light.json"
     },
     "characterCourseAmbient": {
       "lightProps": {

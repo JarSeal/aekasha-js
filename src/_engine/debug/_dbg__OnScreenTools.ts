@@ -20,6 +20,12 @@ import { getPhysicsState } from '../features/physics/PhysicsState';
 import { getCurrentSceneId, getGeneratedAppData } from '../kernel/scene/Scene';
 import { isCurrentlyLoading, loadScene } from '../kernel/scene/SceneLoader';
 import { getSvgIcon } from '../ui/core/icons/SvgIcon';
+import {
+  isFullscreen,
+  isFullscreenAvailable,
+  onFullscreenChange,
+  toggleFullscreenAsync,
+} from '../kernel/render/Fullscreen';
 import { createDropDown, type DropDownProps } from '../ui/forms/DropDown';
 import type { CMPHandle } from '../ui/core/CMPTypes';
 import { getDebuggerRootProps } from '../ui/overlays/DebuggerRoot';
@@ -96,7 +102,7 @@ export const _stopProdTestMode = () => reloadInMode('isDebug', 'isProdTest');
  * the same icons as the on-screen debug camera button and camera dropdown). */
 const showActiveCameraToast = () => {
   if (isDebugCameraActive()) {
-    addDebugToast({ title: 'Debug camera', icon: getSvgIcon('aspectRatio') });
+    addDebugToast({ title: 'Debug camera', icon: getSvgIcon('cameraVideo') });
     return;
   }
   const appCamId = getMainAppCameraId();
@@ -192,12 +198,32 @@ const getViewTools = (): OnScreenToolItem[] | null => {
   }));
 };
 
+/** Whether prod test mode hides the top row. Toggled in the Debug Tools Controls tab
+ * ("On-screen tools" folder); read from LS here because that tab (and its state loading) never
+ * runs in prodTest mode itself. */
+const isTopRowHiddenInProdTest = () =>
+  IS_PROD_TEST_MODE && !getDebugToolsState(true).onScreenTools.showOnScreenToolsInProdTest;
+
+// p770 D13
+/** The fullscreen toggle, left of the play tools: the page in and out of fullscreen (its label
+ * and icon follow the state, so the group is rebuilt on each change). Not where the browser can't
+ * go fullscreen. */
+const getFullscreenTools = (): OnScreenToolItem[] | null => {
+  if (isTopRowHiddenInProdTest() || !isFullscreenAvailable()) return null;
+  const isOn = isFullscreen();
+  return [
+    {
+      key: 'fullscreen',
+      label: isOn ? 'Exit fullscreen' : 'Fullscreen',
+      icon: isOn ? 'fullscreenExit' : 'fullscreen',
+      isIconSmall: true,
+      onClick: () => void toggleFullscreenAsync(),
+    },
+  ];
+};
+
 const getPlayTools = (): OnScreenToolItem[] | null => {
-  // Toggled in the Debug Tools Controls tab ("On-screen tools" folder); read from LS
-  // here because that tab (and its state loading) never runs in prodTest mode itself.
-  if (IS_PROD_TEST_MODE && !getDebugToolsState(true).onScreenTools.showOnScreenToolsInProdTest) {
-    return null;
-  }
+  if (isTopRowHiddenInProdTest()) return null;
   const tools: OnScreenToolItem[] = [];
   if (IS_PROD_TEST_MODE) {
     tools.push({
@@ -278,7 +304,7 @@ const getSwitchTools = (): OnScreenToolItem[] | null => {
     {
       key: 'debugCamera',
       label: 'Debug camera',
-      icon: 'aspectRatio',
+      icon: 'cameraVideo',
       isIconSmall: true,
       keyId: 'sc-toggle-debug-camera',
       isPressed: isDebugCameraActive,
@@ -466,6 +492,13 @@ const GROUPS: Record<ToolTypes, GroupDef> = {
     exclusive: true,
     getTools: getViewTools,
   },
+  FULLSCREEN: {
+    label: 'Fullscreen',
+    globalClass: 'fullscreenTools',
+    getRow: getTopRow,
+    isFirst: true,
+    getTools: getFullscreenTools,
+  },
   PLAY: { label: 'Play', globalClass: 'playTools', getRow: getTopRow, getTools: getPlayTools },
   SWITCH: {
     label: 'Scene and camera',
@@ -476,6 +509,7 @@ const GROUPS: Record<ToolTypes, GroupDef> = {
 };
 
 const toolbars = new Map<ToolTypes, OnScreenToolbar>();
+let isFullscreenListened = false;
 // p806 D7
 /** During a scene load: every control `aria-disabled`, its tooltip saying why */
 let isLoading = false;
@@ -525,6 +559,12 @@ export const _toggleOnScreenDropDown = (key: OnScreenDropDownKey) => {
 /** Builds (or refreshes) every on-screen tools group: the main loop's debug start. */
 export const _InitOnScreenTools = () => {
   if (!IS_DEBUG_ENV && !IS_PROD_TEST_MODE) return;
+  // The browser's own exit (Escape) too; for the page's life
+  if (!isFullscreenListened) {
+    isFullscreenListened = true;
+    onFullscreenChange(() => syncGroup('FULLSCREEN'));
+  }
+  syncGroup('FULLSCREEN');
   if (IS_PROD_TEST_MODE) {
     syncGroup('PLAY');
     return;

@@ -11,11 +11,13 @@ let debugGUI: DebugModuleRef<LightGUIModule> | null = null;
  */
 export const DEBUG_CAMERA_ID = '_debugCamera';
 
+// p770 D11
 /**
- * A tab of the Debug key shortcuts dialog: the app's keys, or the engine's.
+ * A tab of the key shortcuts dialog: a view's id (its debug keys), or `'APP'` (the app's
+ * keys in the current scene).
  * @internal
  */
-export type DebugKeyShortcutsTab = 'APP' | 'AEKASHA';
+export type DebugKeyShortcutsTab = string;
 
 /**
  * The Debug tools tab's state: the tab's, the dev files' and the scene loader's.
@@ -242,11 +244,19 @@ export const toggleOnScreenToolsDisabled = (keyHint?: string) => {
 };
 
 /**
- * Opens the Debug key shortcuts dialog on a tab, or switches the open dialog to it (the u and i
- * shortcuts, and the Debug Tools tab's buttons). Debug env only. The debug keys' and the Debug
- * tools tab's.
+ * Opens the key shortcuts dialog on a tab (default: the active view's), or switches the open
+ * dialog to it (the Debug Tools tab's button). Debug env only. The Debug tools tab's.
  * @internal
  */
-export const openDebugKeyShortcutsDialog = (tab: DebugKeyShortcutsTab) => {
+export const openDebugKeyShortcutsDialog = (tab?: DebugKeyShortcutsTab) => {
   useDebug(debugGUI)?._openDebugKeyShortcutsDialog(tab);
+};
+
+/**
+ * Opens the key shortcuts dialog on the active view's tab, or selects the open dialog's next
+ * tab (the I shortcut). Debug env only. The debug keys'.
+ * @internal
+ */
+export const cycleDebugKeyShortcutsDialog = () => {
+  useDebug(debugGUI)?._cycleDebugKeyShortcutsDialog();
 };

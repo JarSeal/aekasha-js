@@ -9,7 +9,11 @@ import type { AssetsWorkerTarget } from '../assets/AssetsAPITypes';
 import type { DeviceCapabilitiesConfig } from '../deviceCapabilities/DeviceCapabilitiesTypes';
 import type { ECSStorageMode } from '../ecs/ECSComponentStorage';
 import { lsGetItem } from '../../utils/LocalAndSessionStorage';
-import type { DebugKeyBindingConfig } from '../../debug/DefaultDebugKeyBindings';
+import type {
+  DebugKeyBindingConfig,
+  DebugKeyBindingsConfig,
+} from '../../debug/DefaultDebugKeyBindings';
+import type { DefaultBrowserBehaviorConfig } from '../input/BrowserBehaviorConfig';
 
 /** LS key for debug-only boot-time physics overrides (workerTarget/useSAB/maxBodies/stepStatsEnabled). Written by the Physics API debug tab, read once in loadConfig(). */
 export const DEBUG_PHYSICS_API_BOOT_LS_KEY = 'AEK_debugPhysicsApiBoot';
@@ -108,9 +112,35 @@ export type DebugPhysicsWireframeConfig = {
  * ```
  */
 export type AppConfig = {
-  /** Debug-only key bindings: overrides of the engine's default debug keys (same id) and/or
-   * extra app debug keys. See {@link DebugKeyBindingConfig}. */
+  /** Debug-only key bindings: overrides of the engine's default debug keys (same id, in every
+   * view's list that has it) and/or extra app debug keys (every view). See
+   * {@link DebugKeyBindingConfig}.
+   * @deprecated Use `debugKeyBindings`, a list per view. Removed in engine 7.0.0. */
   debugKeys?: DebugKeyBindingConfig[];
+  // p770 D9
+  /** The engine's debug key lists: one per view (the Runtime view, the material editor, any view
+   * by id; only the active view's keys run) and one for production test mode, each changed by key
+   * id or replaced (`replaceDefaults`). Applied after `debugKeys`. See
+   * {@link DebugKeyBindingsConfig}. Default: the engine's keys. */
+  debugKeyBindings?: DebugKeyBindingsConfig;
+  // p770 D2
+  /** Which of the browser's own key and mouse behaviours the app keeps, per mode (production,
+   * prod test, debug): F5's reload, Ctrl+wheel's page zoom, the canvas's context menu, … By
+   * behaviour id: `true` (or left out) keeps it, `false` makes the engine prevent it. See
+   * {@link DefaultBrowserBehaviorConfig}. Default: the browser keeps every one. */
+  defaultBrowserBehavior?: DefaultBrowserBehaviorConfig;
+  // p770 D4
+  /** The keys a page can only take with the Keyboard Lock API (the tab and window keys, Escape's
+   * fullscreen exit): locks the ones `defaultBrowserBehavior` prevents while the page is
+   * fullscreen, in Chromium (elsewhere nothing). A locked Escape leaves fullscreen when it's held.
+   * Default false. */
+  browserKeyboardLock?: boolean;
+  // p770 D13
+  /** Puts the engine fullscreen on the first click or key press after the page loads (a page
+   * can't go fullscreen on its own: browsers allow it only from an input). `true` in every mode,
+   * or per mode, where a mode left out stays windowed (unlike `defaultBrowserBehavior`'s object
+   * form): `{ prod: true }` only in production. Default false. */
+  fullscreenOnFirstInput?: boolean | { prod?: boolean; prodTest?: boolean; debug?: boolean };
   /** The physics world (`aekasha/physics`' `physics()` feature reads it at its install). */
   physics?: {
     /** Create the physics world at boot. `VITE_PHYS_ENABLED` overrides it. Default false. */

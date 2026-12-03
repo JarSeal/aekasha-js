@@ -7,6 +7,15 @@ Not a plan. The open follow-ups, known limitations and deliberately deferred ite
 
 Each item names the plan it came from; the full plan text is in git history (e.g. `git log --all -- 'p059_*'`, then `git show <commit>^:<path>`). `_DONE_p050_spatial-index.md` was kept as is: the engine's runtime warnings link to it, and it holds the deferred spatial index optimizations. Re-check an item against the code before acting on it. When an item gets its own plan or is fixed, delete it here; delete this file when it's empty.
 
+## Engine 7.0.0 removals
+
+The deprecated paths that go with engine 7.0.0's major bump (a codemod or the migration page names each, as p622 did for 6.0.0). Each is marked "Removed in engine 7.0.0" in its JSDoc or warning; `grep -rn "7\.0\.0" src` finds them.
+
+- **`AppConfig.debugKeys`** (p770 D9): the type `DebugKeyBindingConfig` (`debug/DefaultDebugKeyBindings.ts`, on `aekasha/debug`), the key in `kernel/config/Config.ts`, its apply in `resolveDebugKeyList` (the first `debugKeys` entry of an id over each default), the `aek:appDebugKeys` map of its added keys (`debug/CLAUDE.md`'s default debug keys) and its old-id warnings in `registerDefaultDebugKeyBindings`. Its replacement is `debugKeyBindings`, a list per view. Keep `RENAMED_DEBUG_KEY_IDS` / `REMOVED_DEBUG_KEY_IDS` for `debugKeyBindings`, or drop them too.
+- **`inTheAirDiminisher`** (p072 D4): the dynamic character's alias of `airControl` (`DynamicCharacterDeprecatedConfig`, `DEPRECATED_CONFIG_KEYS` and `toCurrentConfigKey` in `controllers/dynamic/DynamicCharacterData.ts`). The debugger's saved-key move (`RENAMED_CONFIG_KEYS`, `_dbg__CharacterConfigOverrides.ts`) can stay longer: it only moves localStorage values.
+- **A sky box's `env.size` 64 and 128** (p057): the two literals in `SkyBoxEnvSizeSchema` (`features/skybox/SkyBoxSchema.ts`), `DEPRECATED_ENV_SIZES` (`layers/Base.ts`) and the debug env's warning in `SkyBox.ts`. Since three r187 they bake at 256.
+- **A streaming far group's `instances`** (p377 D3): `StreamingFarInstance` and `StreamingFarMesh.instances` (`features/streaming/StreamingManifest.ts`, on `aekasha/schemas`) and their draw in `StreamingDataContent.ts` (the gather writes `entries` since engine 6.9.0), and the Streaming tab's count of them.
+
 ## Physics and interpolation
 
 - **`NONE` interpolation shows each step one frame late** (p059). `object3DSyncSystem` copies TRANSFORM → Object3D at `MAIN`, before physics writes that frame's pose. Syncing the mesh after physics would remove it; it was left as is so `NONE` stays byte-identical to the old behaviour.
@@ -204,7 +213,7 @@ Each item names the plan it came from; the full plan text is in git history (e.g
 
 - **Not in the kit, by decision** (p800, p805 out of scope): a 3D in-world UI renderer (text and panels as meshes; the world anchors are DOM over the canvas), framework adapters (React, Vue, Svelte: the components are plain DOM through CMP), a visual UI editor, and in the table: editing in cells (a cell may hold a field, but there's no edit mode or commit model), a treegrid (a tree with columns; a later plan if p373's member list needs columns), multi-column sort, grouping and aggregation.
 - **Virtual rows don't re-measure on a density change** (p805): the list's, the tree's and the table's `virtual` rows measure their height once (`ui/data/VirtualRows.ts`), so a density switch keeps the old height. `ThemeWatch.ts` can tell all three at once.
-- **Checks never run by hand** (p803, p804, p805, p808): VoiceOver on the colour picker, the list, the tree and the table's grid mode (only axe in `yarn verify:ui` checks them); whether Firefox opens its Style Editor on Shift+F7 (the main loop's debug key; a browser shortcut a page may not be able to prevent) and the window cycle keys F6 / Shift+F6 on Windows and in Edge; the game UI's gamepad paths with a pad.
+- **Checks never run by hand** (p803, p804, p805, p808): VoiceOver on the colour picker, the list, the tree and the table's grid mode (only axe in `yarn verify:ui` checks them); the window cycle keys F6 / Shift+F6 on Windows and in Edge; the game UI's gamepad paths with a pad.
 - **Small field gaps** (p804): a slider's or range slider's thumb without its input has no copy and paste (the text fields and spin buttons do); a vector field has no scrub on an axis' letter (the keys and typing are its paths).
 - **One `aekasha/ui` entry** (p803 D10): revisit sub-entries at about 250 value names.
 

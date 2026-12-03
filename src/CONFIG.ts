@@ -2,10 +2,31 @@
 import type { AppConfig } from 'aekasha';
 
 const config: AppConfig = {
-  // Debug-only key bindings. An engine default is changed by its id (only the given fields
-  // change, `enabled: false` turns one off): { id: 'sc-toggle-debug-drawer', chord: { key: 'j' } }
-  // moves the debug drawer from h to j. Any other id adds a debug key (needs `chord` and `fn`).
-  debugKeys: [],
+  // The debug keys, a list per view (only the active view's keys run) and one for production
+  // test mode. A key is changed by its id (only the given fields change, `enabled: false` turns
+  // it off), any other id adds a key (needs `chord` and `fn`), and `replaceDefaults: true` keeps
+  // only the listed keys:
+  // debugKeyBindings: {
+  //   runtimeView: { keys: [{ id: 'sc-toggle-debug-drawer', chord: { key: 'j' } }] },
+  //   materialEditorView: { keys: [{ id: 'sc-toggle-profiler', enabled: false }] },
+  //   prodTest: { keys: [{ id: 'sc-prod-test-stop', chord: { key: 'F5', shift: true } }] },
+  // },
+  // The browser's own key and mouse behaviours the app prevents (by id, `false` prevents; the
+  // object form sets prod, prodTest and debug apart). `browserKeyboardLock` lets the prevented tab
+  // and window keys reach the page in fullscreen (Chromium only), and `fullscreenOnFirstInput`
+  // goes fullscreen on the first click or key press:
+  // browserKeyboardLock: true,
+  // fullscreenOnFirstInput: { prodTest: true },
+  // defaultBrowserBehavior: {
+  //   RIGHT_CLICK_CANVAS: false,
+  //   TEXT_SELECTION: true,
+  //   MOD_WHEEL_ZOOM: false,
+  //   MOD_A: false,
+  //   MOD_S: false,
+  //   MOD_P: false,
+  //   MOD_D: false,
+  //   MOD_W: false,
+  // },
   physics: {
     enabled: true,
     worldStepEnabled: true,

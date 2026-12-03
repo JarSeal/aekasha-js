@@ -167,23 +167,40 @@ const initAccordionDemo: Demo = (box) => {
     level: 3,
     multiple: true,
     items: [
-      { key: 'video', title: 'Video', content: createTextPanel('Resolution and the frame cap.') },
+      {
+        key: 'video',
+        title: 'Video',
+        icon: getSvgIcon('cameraVideo'),
+        content: createTextPanel('Resolution and the frame cap.'),
+      },
       {
         key: 'audio',
         title: 'Audio',
+        icon: getSvgIcon('speedometer'),
         content: () => {
           builds++;
           const times = builds === 1 ? 'once' : `${builds} times`;
           return createTextPanel(`Volumes and the output: built ${times}.`);
         },
       },
-      { key: 'online', title: 'Online', disabled: true, content: createTextPanel('') },
-      { key: 'controls', title: 'Controls', content: createTextPanel('The key bindings.') },
+      {
+        key: 'online',
+        title: 'Online',
+        icon: getSvgIcon('cloudSun'),
+        disabled: true,
+        content: createTextPanel(''),
+      },
+      {
+        key: 'controls',
+        title: 'Controls',
+        icon: getSvgIcon('gear'),
+        content: createTextPanel('The key bindings.'),
+      },
     ],
     onExpandedChange: report('Settings'),
   });
   const several = row(
-    'Several open; a disabled section; Audio is built when it first opens',
+    'Several open, with icons; a disabled section; Audio is built when it first opens',
     settings.cmp
   );
   addButton(several, 'Open every section', () => {

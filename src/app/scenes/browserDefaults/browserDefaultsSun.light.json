@@ -1,0 +1,14 @@
+{
+  "$schema": "../../../../.schemas/light.schema.json",
+  "lightProps": {
+    "type": "DIRECTIONAL",
+    "color": "#fff2d9",
+    "intensity": 3,
+    "position": { "x": 5, "y": 10, "z": 4 },
+    "targetPos": { "x": 0, "y": 0, "z": 0 }
+  },
+  "entityOpts": {
+    "appId": "browserDefaultsSun",
+    "debugData": { "name": "Browser defaults sun" }
+  }
+}

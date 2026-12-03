@@ -427,7 +427,8 @@ inspector.select('log'); // from code: onSelect isn't called
 [`createAccordion`](api:createAccordion) stacks sections, each a heading with a button over a
 panel that opens and shuts with its height animated: one open at a time, or several with
 `multiple`. Give it the heading `level` that fits where it sits in your page or panel. A panel's
-`content` is a CMP, or a function that builds it the first time its section opens.
+`content` is a CMP, or a function that builds it the first time its section opens; a section's
+`icon` (raw HTML: `getSvgIcon('gear')`) goes before its title.
 
 ```ts
 const help = createAccordion({
@@ -455,14 +456,14 @@ help.expand('save'); // from code: onExpandedChange isn't called
 - Shutting a section that holds the focus moves the focus to its header. Under reduced motion the
   sections open and shut at once.
 
-| Accordion         |                                                                                                                                                                          |
-| ----------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| Props             | [`AccordionProps`](api:AccordionProps), a section's [`AccordionItem`](api:AccordionItem)                                                                                 |
-| Parts             | `.aekAccordion` with an `__item` per section, its `__heading` (the `<hN>`) holding `__trigger` (`__title`, `__chevron`), and `__region` holding `__clip` and `__content` |
-| States            | An item's `data-key`, `data-expanded`, `data-animating`; a trigger's `disabled`; a region's `hidden`                                                                     |
-| Custom properties | `--aek-accordion-padding` (the headers' and panels' inline padding)                                                                                                      |
-| Keys              | Each header a tab stop; Enter and Space open or shut its section; Up and Down move between the headers (wrapping), Home and End go to the first and last                 |
-| Assistive tech    | Headings of `level`, each holding a button with `aria-expanded` and `aria-controls`; each panel a `region` named by its header while there are at most six               |
+| Accordion         |                                                                                                                                                                                                   |
+| ----------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Props             | [`AccordionProps`](api:AccordionProps), a section's [`AccordionItem`](api:AccordionItem)                                                                                                          |
+| Parts             | `.aekAccordion` with an `__item` per section, its `__heading` (the `<hN>`) holding `__trigger` (`__icon` with an `icon`, `__title`, `__chevron`), and `__region` holding `__clip` and `__content` |
+| States            | An item's `data-key`, `data-expanded`, `data-animating`; a trigger's `disabled`; a region's `hidden`                                                                                              |
+| Custom properties | `--aek-accordion-padding` (the headers' and panels' inline padding)                                                                                                                               |
+| Keys              | Each header a tab stop; Enter and Space open or shut its section; Up and Down move between the headers (wrapping), Home and End go to the first and last                                          |
+| Assistive tech    | Headings of `level`, each holding a button with `aria-expanded` and `aria-controls`; each panel a `region` named by its header while there are at most six                                        |
 
 ## Splitters
 

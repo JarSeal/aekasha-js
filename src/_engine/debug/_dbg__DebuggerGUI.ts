@@ -16,6 +16,7 @@ import {
   type DrawerShellTab,
 } from './_dbg__DrawerShell';
 import { getDebugKeyChordLabel } from './DefaultDebugKeyBindings';
+import { RUNTIME_VIEW_ID } from '../kernel/render/Views';
 import { setOnScreenToolsDisabled } from './OnScreenTools';
 import { doesSceneExist, getCurrentSceneId, registerOnAllSceneExits } from '../kernel/scene/Scene';
 // The kit's fonts (p801 D8): the full page has them already (InitEngine), a debug embed gets them here
@@ -209,7 +210,8 @@ const createShell = () => {
     id: 'debugger',
     label: 'Debugger',
     togglerText: 'Debug',
-    keys: getDebugKeyChordLabel(TOGGLE_KEY_ID),
+    // The scene drawer is the Runtime view's
+    keys: getDebugKeyChordLabel(TOGGLE_KEY_ID, RUNTIME_VIEW_ID),
     headingLabel: 'Scene',
     title: currentSceneTitleText,
     railLabel: 'Debugger tabs',

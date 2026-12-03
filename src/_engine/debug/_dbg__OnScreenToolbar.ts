@@ -87,9 +87,16 @@ export type OnScreenToolbar = {
 
 const isDropDownTool = (item: OnScreenToolItem): item is OnScreenDropDownTool => 'create' in item;
 
-/** The signature of a group's items: its keys and labels in order */
+/** The signature of a group's items: its keys, labels and debug keys' chords in order (a view
+ * switch can change a chord: each view has its own key list) */
 export const getOnScreenToolsSignature = (items: OnScreenToolItem[]) =>
-  items.map((item) => (isDropDownTool(item) ? item.key : `${item.key}:${item.label}`)).join('|');
+  items
+    .map((item) =>
+      isDropDownTool(item)
+        ? item.key
+        : `${item.key}:${item.label}:${item.keyId ? getDebugKeyChordLabel(item.keyId) : ''}`
+    )
+    .join('|');
 
 const getTooltip = (tool: OnScreenTool) => {
   const chord = tool.keyId ? getDebugKeyChordLabel(tool.keyId) : '';

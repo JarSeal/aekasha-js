@@ -150,8 +150,9 @@ export type DebuggerWindowOpener = {
   /** A row of the tab's first list with row clicks (0-based), clicked first */
   row?: number;
   /** Controls pressed with Enter, in order, each found by its name (its label, title or text): in
-   * the window the step before opened, else in the tab, else in any debugger root. A scene's action
-   * map leaves Enter to a focused debugger control (p806 D12). */
+   * the window the last step that opened one opened, else in the tab, else in any debugger root.
+   * The windows shot are that step's, so a later step may act in them (a dialog's tab). A scene's
+   * action map leaves Enter to a focused debugger control (p806 D12). */
   press?: string[];
 };
 
@@ -278,11 +279,12 @@ export const SCENE_VERIFY_CONFIG: Record<string, SceneVerifyConfig> = {
         { name: 'rayTesterPhysics', tab: 'rayCastControls', press: ['Physics ray tester'] },
         // The Æ button's menu, then its item
         { name: 'about', press: ['Ækasha menu', 'About Ækasha'] },
-        { name: 'keysAekasha', tab: 'debugToolsControls', press: ['Debug key shortcuts [I]'] },
+        // The key shortcuts dialog on the Runtime view's tab, then its App tab (p770 D11)
+        { name: 'keysRuntime', tab: 'debugToolsControls', press: ['Key shortcuts [I]'] },
         {
           name: 'keysApp',
           tab: 'debugToolsControls',
-          press: ['App key shortcuts (current scene) [U]'],
+          press: ['Key shortcuts [I]', 'App (current scene)'],
         },
       ],
       // A TSL material without textures: its Params tab has numbers and colours

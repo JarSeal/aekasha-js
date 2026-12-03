@@ -95,6 +95,14 @@ const ALLOWED_MODULES: Record<string, AllowedModule> = {
     reason:
       'the import’s HEIGHTFIELD derivation, which `yarn verify:blender` runs on the terrain add-on’s exported GLBs (p306 Phase 5)',
   },
+  'src/_engine/kernel/input/BrowserBehaviors.ts': {
+    reason:
+      'the browser behaviours’ catalogue (pure data, `import type` only), which the Hub’s Input page shows as a table (p770 D1)',
+  },
+  'src/_engine/kernel/input/debug/_dbg__BrowserBehaviorNotes.ts': {
+    reason:
+      'the browser behaviours’ descriptions and the manual matrix’s runs (pure data), which the Hub’s Input page’s table shows (p770 D1)',
+  },
   'src/_engine/ui/styles/TokenSheet.ts': {
     reason: 'tokens.css read as data and its contrast pairs, which the Hub’s design document shows',
   },

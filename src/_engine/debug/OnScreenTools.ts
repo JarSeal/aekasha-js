@@ -5,7 +5,7 @@ import { loadDebugModuleAsync, useDebug } from '../kernel/config/DebugModules';
  * The on-screen tools' groups, as {@link updateOnScreenTools} takes them.
  * @internal
  */
-export type ToolTypes = 'SWITCH' | 'PLAY' | 'UNDO' | 'VIEW';
+export type ToolTypes = 'SWITCH' | 'FULLSCREEN' | 'PLAY' | 'UNDO' | 'VIEW';
 
 type OnScreenToolsGUIModule = typeof import('./_dbg__OnScreenTools');
 let debugGUI: DebugModuleRef<OnScreenToolsGUIModule> | null = null;

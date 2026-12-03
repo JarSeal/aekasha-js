@@ -178,6 +178,44 @@ export {
   isActionContextEnabled,
   setActionContextEnabled,
 } from './kernel/input/Actions';
+export { resolveBrowserBehavior } from './kernel/input/BrowserBehaviorConfig';
+export type {
+  BrowserBehaviorMode,
+  BrowserBehaviorSetting,
+  DefaultBrowserBehaviorConfig,
+} from './kernel/input/BrowserBehaviorConfig';
+export {
+  BROWSER_BEHAVIORS,
+  getBrowserBehaviorBlockable,
+  getBrowserBehaviorChords,
+  isBrowserBehaviorOnPlatform,
+  isMetaModPlatform,
+} from './kernel/input/BrowserBehaviors';
+export type {
+  BrowserBehavior,
+  BrowserBehaviorBlockable,
+  BrowserBehaviorHow,
+  BrowserBehaviorId,
+  BrowserBlockableException,
+  BrowserChord,
+  BrowserFamily,
+  BrowserPlatform,
+} from './kernel/input/BrowserBehaviors';
+export {
+  getBrowserFamily,
+  getBrowserPlatform,
+  getPreventedBrowserBehaviors,
+  isBrowserKeyboardLockOn,
+  loadBrowserBehaviorNotesAsync,
+  setPreventedBrowserBehaviors,
+} from './kernel/input/BrowserBehavior';
+export {
+  isFullscreen,
+  isFullscreenAvailable,
+  onFullscreenChange,
+  setFullscreenAsync,
+  toggleFullscreenAsync,
+} from './kernel/render/Fullscreen';
 export {
   GAMEPAD_BUTTON_NAMES,
   getConnectedGamepads,
@@ -198,6 +236,7 @@ export type { PickOpts } from './kernel/input/InputPicking';
 export type {
   BindingMeta,
   EnabledInDebugCam,
+  InputGroupDef,
   Modifiers,
   TargetList,
 } from './kernel/input/InputSharedTypes';

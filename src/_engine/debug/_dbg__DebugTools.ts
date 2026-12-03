@@ -17,7 +17,10 @@ import type { DebugToolsState } from './DebugTools';
 import { isDebugCameraActive } from '../kernel/camera/Camera';
 import { setDebugCameraPanelRefresh } from '../kernel/camera/debug/_dbg__DebugCamera';
 import { initAxesGizmo, setAxesGizmoInMainCamera, setAxesGizmoVisible } from './AxesGizmo';
-import { openDebugKeyShortcutsDialog } from './_dbg__DebugKeyShortcuts';
+import {
+  cycleDebugKeyShortcutsDialog,
+  openDebugKeyShortcutsDialog,
+} from './_dbg__DebugKeyShortcuts';
 import { initEnvBall, setEnvBallInMainCamera, setEnvBallVisible } from './EnvBall';
 import {
   _applyOnScreenToolsDisabled,
@@ -49,7 +52,10 @@ export {
   _applyOnScreenToolsDisabled,
   _getDebugToolsState,
 } from './_dbg__DebugToolsState';
-export { openDebugKeyShortcutsDialog as _openDebugKeyShortcutsDialog };
+export {
+  openDebugKeyShortcutsDialog as _openDebugKeyShortcutsDialog,
+  cycleDebugKeyShortcutsDialog as _cycleDebugKeyShortcutsDialog,
+};
 
 /**
  * Initializes the debug tools (only for debug environments).
@@ -119,13 +125,8 @@ const buildDebugToolsItems = (): DebuggerPaneItem<DebugToolsState>[] => {
   return [
     {
       type: 'button',
-      title: withDebugKeyHint('Debug key shortcuts', 'sc-open-engine-key-shortcuts'),
-      onClick: () => openDebugKeyShortcutsDialog('AEKASHA'),
-    },
-    {
-      type: 'button',
-      title: withDebugKeyHint('App key shortcuts (current scene)', 'sc-open-app-key-shortcuts'),
-      onClick: () => openDebugKeyShortcutsDialog('APP'),
+      title: withDebugKeyHint('Key shortcuts', 'sc-open-key-shortcuts'),
+      onClick: () => openDebugKeyShortcutsDialog(),
     },
     {
       type: 'button',

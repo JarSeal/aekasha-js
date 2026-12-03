@@ -1,6 +1,5 @@
 Status: draft | not-implemented
 Category: Input, Assets, Tooling
-Blocked by: p770_browser-default-key-mouse-mapping-and-key-refactoring.md (D10: the binding groups, `InputGroupDef`)
 Related: `devTools/gather/CLAUDE.md` (the gatherer, `GATHERED_SUFFIXES`, the generated files), `src/_engine/kernel/input/CLAUDE.md` (Action maps: bindings as plain data), `src/_engine/ui/CLAUDE.md` (the game UI: `createControlsPage`)
 
 # App Input Bindings Gather and Help View

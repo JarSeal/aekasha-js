@@ -233,22 +233,121 @@ registerIcon('gear', gearIcon); // A built-in your production UI shows
 
 ## Keys
 
-| Key               | Does                                                     |
-| ----------------- | -------------------------------------------------------- |
-| `h`               | Opens and closes the drawer.                             |
-| `u` / `i`         | The key shortcuts dialog: the app's keys / the engine's. |
-| `o` / `p`         | Opens the camera list / the scene list.                  |
-| `F1`              | Switches to the debug fly camera and back.               |
-| `F5`              | Plays the scene in production test mode.                 |
-| `Shift+F7` / `F7` | Stops and starts the main loop / pauses the app.         |
-| `F8`              | Opens the profiler.                                      |
-| `F9` / `F10`      | Shows the environment ball / the axes gizmo.             |
-| `Ctrl/⌘ + Z`      | Undo (with `Shift`: redo).                               |
-| `Ctrl/⌘ + S`      | Save scene (with `Shift`: Save specific data…).          |
+Each view has its own list of debug keys, and only the active view's keys run. The Runtime
+view's:
 
-`AppConfig.debugKeys` in `src/CONFIG.ts` rebinds them and adds your own. They're
-[action maps](hub:features/input#debug-keys) in the `DEBUG` context, so they work while the app
-is paused and in editor views.
+| Key               | Does                                                                        |
+| ----------------- | --------------------------------------------------------------------------- |
+| `h`               | Opens and closes the drawer.                                                |
+| `i`               | The key shortcuts dialog on this view's tab; again: the next tab, App last. |
+| `o` / `p`         | Opens the camera list / the scene list.                                     |
+| `F1`              | Switches to the debug fly camera and back.                                  |
+| `F5`              | Plays the scene in production test mode.                                    |
+| `Shift+F7` / `F7` | Stops and starts the main loop / pauses the app.                            |
+| `F8`              | Opens the profiler.                                                         |
+| `F9` / `F10`      | Shows the environment ball / the axes gizmo.                                |
+| `§`               | Lets clicks through the on-screen tools to the scene, and back.             |
+| `Ctrl/⌘ + Z`      | Undo (with `Shift`: redo).                                                  |
+| `Ctrl/⌘ + S`      | Save scene (with `Shift`: Save specific data…).                             |
+
+The material editor's list has the same keys but `F1`, `F5`, `o` and `p` (it has no debug
+camera, play button, or camera and scene lists), and its `h` and `F7` open its own drawer and
+pause the view itself. Production test mode has a list of its own: `F5` stops it, `Shift+F7` and
+`F7` the loops, and `F8` opens the profiler when it's enabled there; each gives way to an app
+binding of the same key.
+
+The keys are [action maps](hub:features/input#debug-keys) in the `DEBUG` context, so they work
+while the app is paused. While you type in a text field, the engine's keys do nothing but the
+saves.
+
+### The key shortcuts dialog
+
+`i`, or the Debug tools tab's "Key shortcuts" button, opens the dialog on the active view's tab.
+`i` again moves to the next tab, App after the views, then round to the first; it continues from
+a tab you chose with the mouse or the arrows. Escape closes it.
+
+- A view's tab (Runtime, Material editor, then each editor view with keys) lists its keys by
+  group, with what `src/CONFIG.ts` or app code changed about each (rebound, unbound, disabled) and
+  the keys `CONFIG.ts` adds. Hints list what isn't a key binding: the camera's drags and wheel,
+  the axes gizmo's clicks, the ray tester's pick. The Runtime tab has the production test mode
+  keys as a group of their own.
+- The App tab (current scene) lists the scene's key bindings and action maps' actions by their
+  [groups](hub:features/input#groups); what isn't grouped stays under its map, as before groups.
+
+### Change the keys
+
+`AppConfig.debugKeyBindings` in `src/CONFIG.ts` changes the lists: `runtimeView`,
+`materialEditorView`, `prodTest`, and `views` for any view by its id. A list's `keys` change a
+default key by its id (only the fields given), `enabled: false` removes one, and a new id adds a
+key, which needs `chord` and `fn`. The ids are in
+[`DefaultDebugKeyBindings.ts`](repo:src/_engine/debug/DefaultDebugKeyBindings.ts).
+
+```ts
+// src/CONFIG.ts
+const config: AppConfig = {
+  debugKeyBindings: {
+    runtimeView: {
+      keys: [
+        { id: 'sc-toggle-debug-drawer', chord: { key: 'j' } }, // The drawer on j, not h
+        { id: 'sc-open-camera-selector', enabled: false }, // No camera list key
+        {
+          id: 'my-reload',
+          type: 'KEY_DOWN',
+          chord: { key: 'r', alt: true },
+          name: 'Reload the page',
+          groupId: 'my-tools',
+          fn: () => location.reload(),
+        },
+      ],
+      groups: [{ id: 'my-tools', title: 'My tools', orderNr: 60 }],
+    },
+    materialEditorView: { keys: [{ id: 'sc-toggle-profiler', enabled: false }] },
+    prodTest: { keys: [{ id: 'sc-prod-test-stop', chord: { key: 'F5', shift: true } }] },
+  },
+};
+```
+
+- `replaceDefaults: true` drops a list's default keys: only the keys you give exist, and one with
+  a default's id brings that key back with your changes. The list's groups and hints stay.
+- A list's `groups` change a default group by its id (`aek:debugger`, `aek:camera`,
+  `aek:loopsAndModes`, `aek:viewport`, `aek:prodTest`, `aek:pointer`) or add one, which needs a
+  `title`. A key's `groupId` moves it to another group.
+- `CONFIG.ts` loads in Node too (the asset pipeline reads it), so it imports types only: a new
+  key's `fn` there can use only what the page itself has (`location`, the DOM). A key that calls
+  your app's code is a key binding the app creates itself, in the debug env.
+- The ids of keys that went still work, with a warning in debug mode:
+  `sc-open-engine-key-shortcuts` changes `sc-open-key-shortcuts` (`i`), and
+  `sc-open-app-key-shortcuts` (`u`) is skipped: `i` cycles to the App tab.
+- `debugKeys`, the older single list, still works, deprecated until engine 7.0.0: its changes
+  apply to every view's list that has the id, and its new keys run in every view.
+  `debugKeyBindings` applies after it.
+- A gameplay binding on a Runtime view key's chord logs a warning in debug mode.
+
+### Keys for an editor view
+
+An editor view of your own ([`registerView`](api:registerView)) brings its keys in its
+`ViewDef.debugKeys`: keys, groups and hints, so the list alone makes its tab in the dialog. A view
+without one has no debug keys, and `debugKeyBindings.views[<its id>]` changes its list like the
+engine's.
+
+```ts
+import type { DebugKeyListEntry } from 'aekasha/debug';
+
+const debugKeys: DebugKeyListEntry[] = [
+  { type: 'GROUP', id: 'brush', title: 'Brush', orderNr: 10 },
+  {
+    id: 'brush-grow',
+    groupId: 'brush',
+    type: 'KEY_DOWN',
+    chord: { key: ']' },
+    name: 'Grow the brush',
+    fn: () => growBrush(),
+  },
+  { type: 'HINT', id: 'paint', groupId: 'brush', input: { text: 'Left drag' }, name: 'Paint' },
+];
+```
+
+A group with `hidden: true` keeps its keys working but out of the dialog.
 
 ## Stats panels
 
@@ -453,7 +552,8 @@ const speedBinding: DebuggerPaneBinding<typeof settings> = {
 
 The buttons at the top left switch the whole canvas to an editor view (see
 [Viewports and views](hub:features/viewports#views)), with its own scene, camera and drawers. The game scene is suspended meanwhile (no systems, no physics) and goes on
-exactly where it was when you switch back, so a visit to an editor keeps it deterministic.
+exactly where it was when you switch back, so a visit to an editor keeps it deterministic. Each
+editor view has [debug keys](#keys) of its own.
 
 The first editor is the **material editor**: every `*.material.json` material on a preview
 ball, picked from a list, with its params and TSL inputs edited live. Each material's edits,
@@ -610,6 +710,9 @@ it all for a bug report.
   [`persistDebuggerTabValue`](api:persistDebuggerTabValue) and
   [`debuggerListCMP`](api:debuggerListCMP); the definition is
   [`DebuggerTabDef`](api:DebuggerTabDef).
+- Debug keys: [`DebugKeyBindingsConfig`](api:DebugKeyBindingsConfig)
+  (`AppConfig.debugKeyBindings`) with [`DebugKeyListConfig`](api:DebugKeyListConfig), and
+  [`DebugKeyListEntry`](api:DebugKeyListEntry) (`ViewDef.debugKeys`).
 - [`addDebugToast`](api:addDebugToast): a short message on screen.
 - [`loadDebugModuleAsync`](api:loadDebugModuleAsync): a debug module that also loads in prod
   test mode.
