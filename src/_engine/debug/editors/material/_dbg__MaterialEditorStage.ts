@@ -16,7 +16,9 @@ import {
   type MaterialEditorPreviewShape,
 } from './_dbg__MaterialEditorShapes';
 
-export const MATERIAL_EDITOR_VIEW_ID = 'materialEditor';
+import { MATERIAL_EDITOR_VIEW_ID } from '../../MaterialEditor';
+
+export { MATERIAL_EDITOR_VIEW_ID };
 
 const ERROR_COLOR = 0xff00ff;
 

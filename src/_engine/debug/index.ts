@@ -29,7 +29,12 @@ export type {
 } from './DebuggerGUI';
 export { drawDebugText } from './DebugText';
 export type { DebugTextOptions } from './DebugText';
-export type { DebugKeyBindingConfig } from './DefaultDebugKeyBindings';
+export type {
+  DebugKeyBindingConfig,
+  DebugKeyBindingsConfig,
+  DebugKeyListConfig,
+  DebugKeyListEntryConfig,
+} from './DefaultDebugKeyBindings';
 export {
   DevFilesError,
   encodePNG,

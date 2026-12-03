@@ -2,16 +2,24 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { lwarn } from '../utils/Logger';
 import { initEnvironment, type AppConfig } from '../kernel/config/Config';
 import { createActionMap, getActionMap, getActionMaps } from '../kernel/input/Actions';
-import { createKeyBinding, deleteKeyBinding } from '../kernel/input/KeyboardInput';
+import {
+  createKeyBinding,
+  deleteKeyBinding,
+  type KeyUpDownBinding,
+} from '../kernel/input/KeyboardInput';
 import { toggleAppPlay, toggleMainPlay } from '../kernel/loop/MainLoop';
 import { toggleActiveViewDrawer, toggleViewPlay } from '../kernel/render/Views';
 import { toggleEnvBall } from './DebugTools';
 import {
   APP_DEBUG_KEYS_ACTION_MAP_ID,
-  DEBUG_KEYS_ACTION_MAP_ID,
+  getDebugKeyChordLabel,
+  getDebugKeysActionMapId,
+  PROD_TEST_KEYS_ACTION_MAP_ID,
   registerDefaultDebugKeyBindings,
   registerDefaultProdTestKeyBindings,
 } from './DefaultDebugKeyBindings';
+import { MATERIAL_EDITOR_VIEW_ID } from './MaterialEditor';
+import { toggleDebugCameraWithToast } from './OnScreenTools';
 import { toggleProfilerWindow } from './Profiler';
 import { redoLastAction, undoLastAction } from './UndoRedo';
 import { saveScene } from './SaveData';
@@ -46,13 +54,32 @@ vi.mock(import('../kernel/loop/MainLoop'), async (importOriginal) => ({
   toggleAppPlay: vi.fn(),
   getReadOnlyLoopState: () => ({ masterPlay: true }) as never,
 }));
+// The active view and its change listeners, switched by switchView
+const views = vi.hoisted(() => ({
+  activeViewId: 'runtime',
+  listeners: new Set<(viewId: string, prevViewId: string) => void>(),
+  /** The registered editor views (only what the debug keys read) */
+  defs: [] as { id: string; debugKeys?: KeyUpDownBinding[] }[],
+}));
 vi.mock(import('../kernel/render/Views'), () => ({
-  getActiveView: () => null,
-  isRuntimeViewActive: () => true,
+  RUNTIME_VIEW_ID: 'runtime' as const,
+  addViewChangeListener: (fn: (viewId: string, prevViewId: string) => void) => {
+    views.listeners.add(fn);
+    return () => {
+      views.listeners.delete(fn);
+    };
+  },
+  getActiveViewId: () => views.activeViewId,
+  getViews: () => views.defs as never,
   isViewPlaying: () => true,
   toggleActiveViewDrawer: vi.fn(),
   toggleViewPlay: vi.fn(),
 }));
+const switchView = (viewId: string) => {
+  const prevViewId = views.activeViewId;
+  views.activeViewId = viewId;
+  for (const fn of views.listeners) fn(viewId, prevViewId);
+};
 vi.mock(import('./DebuggerGUI'), () => ({ addDebugToast: vi.fn() }));
 vi.mock(import('./OnScreenTools'), () => ({
   playInProdTestMode: vi.fn(),
@@ -105,12 +132,15 @@ afterEach(() => {
   for (const k of [...held]) up(k);
   for (const map of getActionMaps()) map.delete();
   dom.config = { debugKeys: [] };
+  views.activeViewId = 'runtime';
+  views.listeners.clear();
+  views.defs = [];
 });
 
 describe('the debug keys', () => {
   it('are a DEBUG action map: a KEY_DOWN key runs at its press, a KEY_UP key at its release', () => {
     registerDefaultDebugKeyBindings();
-    expect(getActionMap(DEBUG_KEYS_ACTION_MAP_ID)?.context).toBe('DEBUG');
+    expect(getActionMap(getDebugKeysActionMapId('runtime'))?.context).toBe('DEBUG');
     down('Shift');
     down('F7');
     down('F7', { repeat: true });
@@ -198,7 +228,7 @@ describe('the debug keys', () => {
       ],
     };
     registerDefaultDebugKeyBindings();
-    const map = getActionMap(DEBUG_KEYS_ACTION_MAP_ID)!;
+    const map = getActionMap(getDebugKeysActionMapId('runtime'))!;
     expect(map.actions['sc-toggle-profiler']).toBeUndefined();
     down('h');
     up('h');
@@ -224,6 +254,52 @@ describe('the debug keys', () => {
     expect(toggleActiveViewDrawer).toHaveBeenCalledTimes(1); // both run
   });
 
+  it("are a map per view's list, only the active view's enabled", () => {
+    registerDefaultDebugKeyBindings();
+    const runtimeMap = getActionMap(getDebugKeysActionMapId('runtime'))!;
+    const editorMap = getActionMap(getDebugKeysActionMapId(MATERIAL_EDITOR_VIEW_ID))!;
+    expect(runtimeMap.isActive()).toBe(true);
+    expect(editorMap.isActive()).toBe(false);
+    // The material editor has no debug camera, prod test, camera or scene list keys
+    expect(Object.keys(editorMap.actions)).not.toContain('sc-toggle-debug-camera');
+    expect(Object.keys(editorMap.actions)).not.toContain('sc-play-prod-test');
+    expect(Object.keys(editorMap.actions)).not.toContain('sc-open-scene-selector');
+
+    switchView(MATERIAL_EDITOR_VIEW_ID);
+    expect(runtimeMap.isActive()).toBe(false);
+    expect(editorMap.isActive()).toBe(true);
+    // F1 is the Runtime view's only (the editor keeps the browser's F1 off, see below)
+    down('F1');
+    up('F1');
+    expect(toggleDebugCameraWithToast).not.toHaveBeenCalled();
+    // A key both lists have runs once, from the editor's map
+    down('h');
+    up('h');
+    expect(toggleActiveViewDrawer).toHaveBeenCalledTimes(1);
+
+    switchView('runtime');
+    expect(runtimeMap.isActive()).toBe(true);
+    expect(editorMap.isActive()).toBe(false);
+    expect(down('F1').defaultPrevented).toBe(true);
+    expect(toggleDebugCameraWithToast).toHaveBeenCalledTimes(1);
+  });
+
+  it("run neither view's KEY_UP key when the view switches between its keydown and keyup", () => {
+    registerDefaultDebugKeyBindings();
+    down('h');
+    switchView(MATERIAL_EDITOR_VIEW_ID);
+    up('h'); // the editor's map sees a release of a press it never saw
+    expect(toggleActiveViewDrawer).not.toHaveBeenCalled();
+    down('h');
+    switchView('runtime');
+    up('h');
+    expect(toggleActiveViewDrawer).not.toHaveBeenCalled();
+    // The next press and release runs
+    down('h');
+    up('h');
+    expect(toggleActiveViewDrawer).toHaveBeenCalledTimes(1);
+  });
+
   it('warn when an app key binding or action map binds a debug key', () => {
     registerDefaultDebugKeyBindings();
     createKeyBinding({ id: 'app-o', type: 'KEY_DOWN', chord: { key: 'o' }, fn: () => {} });
@@ -241,7 +317,219 @@ describe('the debug keys', () => {
   });
 });
 
+/** A view's debug key map's action ids */
+const getMapKeyIds = (viewId: string) =>
+  Object.keys(getActionMap(getDebugKeysActionMapId(viewId))!.actions);
+
+describe('debugKeyBindings', () => {
+  it("change a view's list by key id, the other views' lists not", () => {
+    dom.config = {
+      debugKeyBindings: {
+        runtimeView: { keys: [{ id: 'sc-toggle-debug-drawer', chord: { key: 'j' } }] },
+        materialEditorView: { keys: [{ id: 'sc-toggle-profiler', enabled: false }] },
+      },
+    };
+    registerDefaultDebugKeyBindings();
+    expect(getMapKeyIds('runtime')).toContain('sc-toggle-profiler');
+    expect(getMapKeyIds(MATERIAL_EDITOR_VIEW_ID)).not.toContain('sc-toggle-profiler');
+    down('j');
+    up('j');
+    expect(toggleActiveViewDrawer).toHaveBeenCalledTimes(1);
+    switchView(MATERIAL_EDITOR_VIEW_ID);
+    down('j');
+    up('j');
+    down('h');
+    up('h');
+    expect(toggleActiveViewDrawer).toHaveBeenCalledTimes(2); // h in the editor
+    expect(getDebugKeyChordLabel('sc-toggle-debug-drawer')).toBe('H'); // the editor's
+    expect(getDebugKeyChordLabel('sc-toggle-debug-drawer', 'runtime')).toBe('J');
+  });
+
+  it('apply views[viewId] after the named key, and add a key that has a chord and fn', () => {
+    const fn = vi.fn();
+    dom.config = {
+      debugKeyBindings: {
+        runtimeView: { keys: [{ id: 'sc-toggle-env-ball', chord: { key: 'F2' } }] },
+        views: {
+          runtime: {
+            keys: [
+              { id: 'sc-toggle-env-ball', chord: { key: 'F3' } },
+              { id: 'app-key', type: 'KEY_DOWN', chord: { key: 'k' }, fn },
+              { id: 'no-fn', chord: { key: 'n' } },
+            ],
+          },
+        },
+      },
+    };
+    registerDefaultDebugKeyBindings();
+    down('F3');
+    expect(toggleEnvBall).toHaveBeenCalledTimes(1);
+    down('k');
+    expect(fn).toHaveBeenCalledTimes(1);
+    expect(getMapKeyIds('runtime')).not.toContain('no-fn');
+    expect(vi.mocked(lwarn).mock.calls[0][0]).toContain(
+      '"no-fn" in CONFIG.ts debugKeyBindings.runtimeView or views.runtime'
+    );
+    // Only the Runtime view's list has the new key
+    expect(getMapKeyIds(MATERIAL_EDITOR_VIEW_ID)).not.toContain('app-key');
+  });
+
+  it('with replaceDefaults keep only the listed keys, a default id bringing its default', () => {
+    const fn = vi.fn();
+    dom.config = {
+      debugKeyBindings: {
+        runtimeView: {
+          replaceDefaults: true,
+          keys: [
+            { id: 'sc-toggle-debug-drawer' },
+            { id: 'app-key', type: 'KEY_DOWN', chord: { key: 'k' }, fn },
+          ],
+        },
+      },
+    };
+    registerDefaultDebugKeyBindings();
+    expect(getMapKeyIds('runtime')).toEqual(['sc-toggle-debug-drawer', 'app-key']);
+    expect(down('F5').defaultPrevented).toBe(false); // the browser's again
+    down('h');
+    up('h');
+    expect(toggleActiveViewDrawer).toHaveBeenCalledTimes(1);
+    // The material editor's list keeps its defaults
+    expect(getMapKeyIds(MATERIAL_EDITOR_VIEW_ID)).toContain('sc-toggle-profiler');
+  });
+
+  it('apply after the deprecated debugKeys, which change every view list that has the id', () => {
+    dom.config = {
+      debugKeys: [
+        { id: 'sc-toggle-profiler', chord: { key: 'F2' } },
+        { id: 'sc-toggle-env-ball', chord: { key: 'F3' } },
+      ],
+      debugKeyBindings: {
+        materialEditorView: { keys: [{ id: 'sc-toggle-env-ball', chord: { key: 'F4' } }] },
+      },
+    };
+    registerDefaultDebugKeyBindings();
+    down('F2');
+    down('F3');
+    expect(toggleProfilerWindow).toHaveBeenCalledTimes(1);
+    expect(toggleEnvBall).toHaveBeenCalledTimes(1);
+    switchView(MATERIAL_EDITOR_VIEW_ID);
+    down('F2');
+    down('F3');
+    down('F4');
+    expect(toggleProfilerWindow).toHaveBeenCalledTimes(2);
+    expect(toggleEnvBall).toHaveBeenCalledTimes(2); // F4 only
+    // No key of its own: debugKeys' overrides of a default id aren't app keys
+    expect(getActionMap(APP_DEBUG_KEYS_ACTION_MAP_ID)).toBeUndefined();
+  });
+
+  it("keep the browser's F1 and F5 off in the material editor", () => {
+    registerDefaultDebugKeyBindings();
+    switchView(MATERIAL_EDITOR_VIEW_ID);
+    expect(down('F1').defaultPrevented).toBe(true);
+    expect(down('F5').defaultPrevented).toBe(true);
+    expect(toggleDebugCameraWithToast).not.toHaveBeenCalled();
+  });
+});
+
+describe("a view's own debug keys (ViewDef.debugKeys)", () => {
+  it('are a map made on its first switch, enabled only while it is active', () => {
+    const fn = vi.fn();
+    registerDefaultDebugKeyBindings();
+    // Registered after the boot's maps, as a feature's view would be
+    views.defs = [
+      {
+        id: 'terrainEditor',
+        debugKeys: [{ id: 'tool-a', type: 'KEY_DOWN', chord: { key: 'h' }, fn }],
+      },
+    ];
+    expect(getActionMap(getDebugKeysActionMapId('terrainEditor'))).toBeUndefined();
+    switchView('terrainEditor');
+    const map = getActionMap(getDebugKeysActionMapId('terrainEditor'))!;
+    expect(map.isActive()).toBe(true);
+    expect(getActionMap(getDebugKeysActionMapId('runtime'))!.isActive()).toBe(false);
+    down('h');
+    up('h');
+    expect(fn).toHaveBeenCalledTimes(1);
+    expect(toggleActiveViewDrawer).not.toHaveBeenCalled(); // h is the view's own here
+    // Its map shares the Runtime view's chords without a warning
+    expect(lwarn).not.toHaveBeenCalled();
+    switchView('runtime');
+    expect(map.isActive()).toBe(false);
+    down('h');
+    up('h');
+    expect(fn).toHaveBeenCalledTimes(1);
+    expect(toggleActiveViewDrawer).toHaveBeenCalledTimes(1);
+  });
+
+  it('take debugKeyBindings.views[id], and are made again for a view registered anew', () => {
+    const fnA = vi.fn();
+    const fnB = vi.fn();
+    dom.config = {
+      debugKeyBindings: {
+        views: { terrainEditor: { keys: [{ id: 'tool', chord: { key: 'k' } }] } },
+      },
+    };
+    registerDefaultDebugKeyBindings();
+    views.defs = [
+      {
+        id: 'terrainEditor',
+        debugKeys: [{ id: 'tool', type: 'KEY_DOWN', chord: { key: 'j' }, fn: fnA }],
+      },
+    ];
+    switchView('terrainEditor');
+    down('j');
+    down('k');
+    expect(fnA).toHaveBeenCalledTimes(1);
+    expect(getDebugKeyChordLabel('tool')).toBe('K');
+    expect(getDebugKeyChordLabel('tool', 'runtime')).toBe('');
+    switchView('runtime');
+    views.defs = [
+      {
+        id: 'terrainEditor',
+        debugKeys: [{ id: 'tool', type: 'KEY_DOWN', chord: { key: 'j' }, fn: fnB }],
+      },
+    ];
+    switchView('terrainEditor');
+    down('k');
+    expect(fnA).toHaveBeenCalledTimes(1);
+    expect(fnB).toHaveBeenCalledTimes(1);
+  });
+
+  it("read the chord labels of a view's own list", () => {
+    dom.config = {
+      debugKeyBindings: {
+        materialEditorView: { keys: [{ id: 'sc-toggle-profiler', chord: { key: 'F2' } }] },
+      },
+    };
+    registerDefaultDebugKeyBindings();
+    expect(getDebugKeyChordLabel('sc-toggle-profiler')).toBe('F8');
+    expect(getDebugKeyChordLabel('sc-toggle-profiler', MATERIAL_EDITOR_VIEW_ID)).toBe('F2');
+    switchView(MATERIAL_EDITOR_VIEW_ID);
+    expect(getDebugKeyChordLabel('sc-toggle-profiler')).toBe('F2');
+    // A key of the Runtime view's only: none in the editor
+    expect(getDebugKeyChordLabel('sc-toggle-debug-camera')).toBe('');
+    // A prod test key from the prod test list
+    expect(getDebugKeyChordLabel('sc-prod-test-stop')).toBe('F5');
+  });
+});
+
 describe('the production test mode keys', () => {
+  it('take debugKeyBindings.prodTest, not the deprecated debugKeys', () => {
+    dom.config = {
+      debugKeys: [{ id: 'sc-prod-test-toggle-main-loop', enabled: false }],
+      debugKeyBindings: {
+        prodTest: { keys: [{ id: 'sc-prod-test-toggle-profiler', chord: { key: 'F9' } }] },
+      },
+    };
+    registerDefaultProdTestKeyBindings();
+    const ids = Object.keys(getActionMap(PROD_TEST_KEYS_ACTION_MAP_ID)!.actions);
+    expect(ids).toContain('sc-prod-test-toggle-main-loop');
+    down('F8');
+    expect(toggleProfilerWindow).not.toHaveBeenCalled();
+    down('F9');
+    expect(toggleProfilerWindow).toHaveBeenCalledTimes(1);
+  });
+
   it('give way to an app key binding or action map of the same key', () => {
     registerDefaultProdTestKeyBindings();
     down('Shift');

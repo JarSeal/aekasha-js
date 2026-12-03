@@ -2,6 +2,13 @@ import { IS_DEBUG_ENV } from '../kernel/config/Config';
 import type { DebugModuleRef } from '../kernel/config/DebugModules';
 import { loadDebugModuleAsync, useDebug } from '../kernel/config/DebugModules';
 
+/**
+ * The material editor's view id (its `ViewDef`'s, and its debug key list's). The debug keys' and
+ * the material editor's.
+ * @internal
+ */
+export const MATERIAL_EDITOR_VIEW_ID = 'materialEditor';
+
 type MaterialEditorModule = typeof import('./editors/material/_dbg__MaterialEditor');
 let materialEditor: DebugModuleRef<MaterialEditorModule> | null = null;
 

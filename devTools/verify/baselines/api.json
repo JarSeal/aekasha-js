@@ -64,11 +64,17 @@
     },
     "src/_engine/debug/DefaultDebugKeyBindings.ts": {
       "APP_DEBUG_KEYS_ACTION_MAP_ID": "Variable",
-      "DEBUG_KEYS_ACTION_MAP_ID": "Variable",
+      "DEBUG_KEYS_ACTION_MAP_ID_PREFIX": "Variable",
       "DebugKeyBindingConfig": "TypeAlias",
+      "DebugKeyBindingsConfig": "TypeAlias",
       "DebugKeyCategory": "TypeAlias",
+      "DebugKeyListConfig": "TypeAlias",
+      "DebugKeyListEntryConfig": "TypeAlias",
       "DefaultDebugKeyBinding": "TypeAlias",
+      "getConfiguredProdTestKey": "Function",
+      "getConfiguredViewDebugKey": "Function",
       "getDebugKeyChordLabel": "Function",
+      "getDebugKeysActionMapId": "Function",
       "getDefaultDebugKeyBindings": "Function",
       "PROD_TEST_KEYS_ACTION_MAP_ID": "Variable",
       "registerDefaultDebugKeyBindings": "Function",
@@ -144,6 +150,7 @@
       "registerGPUMemorySource": "Function"
     },
     "src/_engine/debug/MaterialEditor.ts": {
+      "MATERIAL_EDITOR_VIEW_ID": "Variable",
       "registerMaterialEditor": "Function"
     },
     "src/_engine/debug/OnScreenTools.ts": {
@@ -7333,6 +7340,9 @@
     ],
     "aekasha/debug": [
       "DebugKeyBindingConfig",
+      "DebugKeyBindingsConfig",
+      "DebugKeyListConfig",
+      "DebugKeyListEntryConfig",
       "DebugModuleRef",
       "DebugTextOptions",
       "DebuggerDyn",

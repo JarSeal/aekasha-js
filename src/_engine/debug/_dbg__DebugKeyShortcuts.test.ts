@@ -37,7 +37,8 @@ vi.mock(import('../kernel/input/Actions'), async (importOriginal) => ({
 import type { CMPHandle } from '../ui/core/CMPTypes';
 import { CMP } from '../ui/core/CMP';
 import type { ActionBinding } from '../kernel/input/ActionTypes';
-import { DEBUG_KEYS_ACTION_MAP_ID, getDefaultDebugKeyBindings } from './DefaultDebugKeyBindings';
+import { getDebugKeysActionMapId, getDefaultDebugKeyBindings } from './DefaultDebugKeyBindings';
+import { RUNTIME_VIEW_ID } from '../kernel/render/Views';
 import { openDebugKeyShortcutsDialog } from './_dbg__DebugKeyShortcuts';
 
 type FakeAction = { name?: string; type?: string; bindings: ActionBinding[] };
@@ -61,7 +62,7 @@ const createMap = (
 /** The engine's debug keys' map, bound as defined */
 const createDebugMap = () =>
   createMap(
-    DEBUG_KEYS_ACTION_MAP_ID,
+    getDebugKeysActionMapId(RUNTIME_VIEW_ID),
     Object.fromEntries(
       getDefaultDebugKeyBindings().debug.map((def) => [
         def.id,

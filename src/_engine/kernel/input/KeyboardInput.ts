@@ -84,8 +84,9 @@ type ReservedChord = {
   id: string;
   chord: KeyChord | KeyChord[];
   chordLabel: string;
-  /** The action map that binds it (its own bindings don't collide with it). */
-  mapId: string | undefined;
+  /** The action maps that bind it (their own bindings don't collide with it): the views' debug
+   * key maps share their chords. */
+  mapIds: readonly string[];
 };
 
 /**
@@ -416,8 +417,8 @@ const removeKeyListeners = (): void => {
 
 /**
  * Warns (debug env) when a chord is one a debug key reserved ({@link markChordReserved}): both
- * run in debug mode. A reserved chord of the map `mapId`, or one with the id `id` that no map
- * owns, is skipped.
+ * run in debug mode. A reserved chord one of whose maps is `mapId`, or one with the id `id` that
+ * no map owns, is skipped.
  * @internal
  */
 export const warnIfKeyChordReserved = (
@@ -430,7 +431,9 @@ export const warnIfKeyChordReserved = (
   if (!IS_DEBUG_ENV) return;
   for (let i = 0; i < reservedChords.length; i++) {
     const reserved = reservedChords[i];
-    if (reserved.mapId ? reserved.mapId === mapId : reserved.id === id) continue;
+    if (reserved.mapIds.length ? !!mapId && reserved.mapIds.includes(mapId) : reserved.id === id) {
+      continue;
+    }
     // A chord that ignores modifiers matches the key with any of them
     const collides = ignoreModifiers
       ? getChordArray(reserved.chord).some((r) =>
@@ -586,15 +589,15 @@ export const doesKeyEventMatchChord = (
  * Reserves a debug key's chord: a key binding or an action map binding it later gets a console
  * warning (debug env). Used by DefaultDebugKeyBindings.ts.
  * @internal
- * @param mapId the action map that binds it, whose own bindings don't collide with it
+ * @param mapIds the action maps that bind it, whose own bindings don't collide with it
  */
 export const markChordReserved = (
   id: string,
   chord: KeyChord | KeyChord[],
-  mapId?: string
+  mapIds: readonly string[] = []
 ): void => {
   reservedChords = reservedChords.filter((r) => r.id !== id);
-  reservedChords.push({ id, chord, chordLabel: getKeyChordLabel(chord), mapId });
+  reservedChords.push({ id, chord, chordLabel: getKeyChordLabel(chord), mapIds });
 };
 
 /**

@@ -10,9 +10,10 @@ import { createTabs } from '../ui/components/Tabs';
 import { createList } from '../ui/data/List';
 import { getConfig } from '../kernel/config/Config';
 import { getCurrentSceneId } from '../kernel/scene/Scene';
+import { getActiveViewId, RUNTIME_VIEW_ID } from '../kernel/render/Views';
 import { openDialog } from '../ui/overlays/windows/DialogWindow';
 import { closeDraggableWindow } from '../ui/overlays/windows/DraggableWindow';
-import { getActionMap, getActionMaps } from '../kernel/input/Actions';
+import { getActionMap, getActionMaps, isActionContextEnabled } from '../kernel/input/Actions';
 import type { ActionBinding, ActionKeys, ActionMap, ActionType } from '../kernel/input/ActionTypes';
 import type { EnabledInDebugCam } from '../kernel/input/InputSharedTypes';
 import {
@@ -24,8 +25,11 @@ import {
 } from '../kernel/input/KeyboardInput';
 import {
   APP_DEBUG_KEYS_ACTION_MAP_ID,
-  DEBUG_KEYS_ACTION_MAP_ID,
+  DEBUG_KEYS_ACTION_MAP_ID_PREFIX,
+  getDebugKeysActionMapId,
   PROD_TEST_KEYS_ACTION_MAP_ID,
+  getConfiguredProdTestKey,
+  getConfiguredViewDebugKey,
   getDefaultDebugKeyBindings,
   type DebugKeyCategory,
   type DefaultDebugKeyBinding,
@@ -108,7 +112,15 @@ const quote = (name: string) => `“${name}”`;
 
 /** The engine's own maps: listed in the Ækasha tab, not as the app's. */
 const isEngineMap = (map: ActionMap) =>
-  map.id === DEBUG_KEYS_ACTION_MAP_ID || map.id === PROD_TEST_KEYS_ACTION_MAP_ID;
+  map.id.startsWith(DEBUG_KEYS_ACTION_MAP_ID_PREFIX) || map.id === PROD_TEST_KEYS_ACTION_MAP_ID;
+
+/** The Runtime view's debug key map's id: the keys the Ækasha tab lists. */
+const RUNTIME_DEBUG_KEYS_MAP_ID = getDebugKeysActionMapId(RUNTIME_VIEW_ID);
+
+/** Whether the Runtime view's debug key map is on: in an editor view the engine has it off (only
+ * the active view's map is enabled), so there it's on while the `DEBUG` context is. */
+const isRuntimeKeyMapOn = (map: ActionMap) =>
+  getActiveViewId() === RUNTIME_VIEW_ID ? map.isActive() : isActionContextEnabled('DEBUG');
 
 const toChords = (keys: ActionKeys): KeyChord[] =>
   keys.map((k) => (typeof k === 'string' ? { key: k } : k));
@@ -210,8 +222,11 @@ const getEngineRow = (
   appUsers: AppKeyUser[]
 ): ShortcutRow => {
   const isProdTestKey = def.category === 'PROD_TEST';
-  const override = isProdTestKey ? undefined : getConfig().debugKeys?.find((k) => k.id === def.id);
-  const configuredChord = override?.chord ?? def.chord;
+  // As CONFIG.ts configures it (debugKeyBindings, the deprecated debugKeys); undefined: removed
+  const configured = isProdTestKey
+    ? getConfiguredProdTestKey(def.id)
+    : getConfiguredViewDebugKey(RUNTIME_VIEW_ID, def.id);
+  const configuredChord = configured?.chord ?? def.chord;
   let chord: KeyChord | KeyChord[] = configuredChord;
   const notes: ShortcutRow['notes'] = [];
   let status: Badge = { text: 'Default', tone: 'muted' };
@@ -219,21 +234,21 @@ const getEngineRow = (
     if (status.tone !== 'warning') status = { text, tone };
   };
 
-  if (override?.enabled === false) {
-    notes.push({ text: 'Turned off in CONFIG.ts (debugKeys).', tone: 'warning' });
+  if (!configured) {
+    notes.push({ text: 'Turned off in CONFIG.ts (debugKeyBindings).', tone: 'warning' });
     setStatus('Off', 'warning');
   } else if (!isProdTestKey) {
-    const map = getActionMap(DEBUG_KEYS_ACTION_MAP_ID);
+    const map = getActionMap(RUNTIME_DEBUG_KEYS_MAP_ID);
     const live = getLiveEngineChords(map, def.id);
     if (!map?.actions[def.id]) {
       notes.push({
-        text: `Removed by app code (the action map “${DEBUG_KEYS_ACTION_MAP_ID}” was replaced or deleted).`,
+        text: `Removed by app code (the action map “${RUNTIME_DEBUG_KEYS_MAP_ID}” was replaced or deleted).`,
         tone: 'warning',
       });
       setStatus('Removed by app', 'warning');
     } else if (!live.length) {
       notes.push({
-        text: `Unbound by app code (setBindings on the action map “${DEBUG_KEYS_ACTION_MAP_ID}”).`,
+        text: `Unbound by app code (setBindings on the action map “${RUNTIME_DEBUG_KEYS_MAP_ID}”).`,
         tone: 'warning',
       });
       setStatus('Unbound by app', 'warning');
@@ -246,7 +261,7 @@ const getEngineRow = (
         });
         setStatus('Rebound by app', 'info');
       }
-      if (!map.isActive()) {
+      if (!isRuntimeKeyMapOn(map)) {
         notes.push({
           text: 'Disabled by app code (setEnabled, or setActionContextEnabled for DEBUG).',
           tone: 'warning',
@@ -256,22 +271,19 @@ const getEngineRow = (
     }
   }
 
-  if (override && override.enabled !== false) {
+  if (configured) {
     const defaultLabel = getKeyChordLabel(def.chord);
-    const countBefore = notes.length;
-    if (override.chord && getKeyChordLabel(override.chord) !== defaultLabel) {
+    if (getKeyChordLabel(configured.chord) !== defaultLabel) {
       notes.push({ text: `Rebound in CONFIG.ts (default: ${defaultLabel}).`, tone: 'info' });
       setStatus('Rebound', 'info');
     }
-    if (override.fn) {
+    if (configured.fn !== def.fn) {
       notes.push({ text: 'Action replaced in CONFIG.ts.', tone: 'info' });
       setStatus('Custom action', 'info');
     }
-    if (notes.length === countBefore)
-      notes.push({ text: 'Set in CONFIG.ts, same as the default.', tone: 'muted' });
   }
 
-  if (override?.enabled !== false) {
+  if (configured) {
     for (const user of appUsers) {
       if (!doesUserTakeChord(user, chord)) continue;
       if (isProdTestKey) {
@@ -344,9 +356,9 @@ type EngineKey = { def: Readonly<DefaultDebugKeyBinding>; chord: KeyChord | KeyC
 /** The engine keys as they are bound now (CONFIG.ts and app rebinding included), with the prod
  * test keys as defined (they are not there in debug mode). */
 const getEngineKeys = (): EngineKey[] => {
-  const map = getActionMap(DEBUG_KEYS_ACTION_MAP_ID);
+  const map = getActionMap(RUNTIME_DEBUG_KEYS_MAP_ID);
   const { debug, prodTest } = getDefaultDebugKeyBindings();
-  const isMapActive = !!map?.isActive();
+  const isMapActive = !!map && isRuntimeKeyMapOn(map);
   return [
     ...debug.flatMap((def) => {
       const chord = getLiveEngineChords(map, def.id);

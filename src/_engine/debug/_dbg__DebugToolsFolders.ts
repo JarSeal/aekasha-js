@@ -28,6 +28,7 @@ import {
   type DevFilesUnavailableReason,
 } from './DevFiles';
 import { getDebugKeyChordLabel } from './DefaultDebugKeyBindings';
+import { RUNTIME_VIEW_ID } from '../kernel/render/Views';
 import {
   _applyOnScreenToolsDisabled,
   _getDebugToolsState,
@@ -41,7 +42,7 @@ type Item = DebuggerPaneItem<DebugToolsState>;
  * (`getDebugKeyChordLabel`), so a rebound key shows; the text alone when the key has none.
  */
 export const withDebugKeyHint = (text: string, debugKeyId: string) => {
-  const chord = getDebugKeyChordLabel(debugKeyId);
+  const chord = getDebugKeyChordLabel(debugKeyId, RUNTIME_VIEW_ID); // a scene drawer tab's
   return chord ? `${text} [${chord}]` : text;
 };
 

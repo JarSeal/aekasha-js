@@ -9,7 +9,10 @@ import type { AssetsWorkerTarget } from '../assets/AssetsAPITypes';
 import type { DeviceCapabilitiesConfig } from '../deviceCapabilities/DeviceCapabilitiesTypes';
 import type { ECSStorageMode } from '../ecs/ECSComponentStorage';
 import { lsGetItem } from '../../utils/LocalAndSessionStorage';
-import type { DebugKeyBindingConfig } from '../../debug/DefaultDebugKeyBindings';
+import type {
+  DebugKeyBindingConfig,
+  DebugKeyBindingsConfig,
+} from '../../debug/DefaultDebugKeyBindings';
 import type { DefaultBrowserBehaviorConfig } from '../input/BrowserBehaviorConfig';
 
 /** LS key for debug-only boot-time physics overrides (workerTarget/useSAB/maxBodies/stepStatsEnabled). Written by the Physics API debug tab, read once in loadConfig(). */
@@ -109,9 +112,17 @@ export type DebugPhysicsWireframeConfig = {
  * ```
  */
 export type AppConfig = {
-  /** Debug-only key bindings: overrides of the engine's default debug keys (same id) and/or
-   * extra app debug keys. See {@link DebugKeyBindingConfig}. */
+  /** Debug-only key bindings: overrides of the engine's default debug keys (same id, in every
+   * view's list that has it) and/or extra app debug keys (every view). See
+   * {@link DebugKeyBindingConfig}.
+   * @deprecated Use `debugKeyBindings`, a list per view. Removed in engine 7.0.0. */
   debugKeys?: DebugKeyBindingConfig[];
+  // p770 D9
+  /** The engine's debug key lists: one per view (the Runtime view, the material editor, any view
+   * by id; only the active view's keys run) and one for production test mode, each changed by key
+   * id or replaced (`replaceDefaults`). Applied after `debugKeys`. See
+   * {@link DebugKeyBindingsConfig}. Default: the engine's keys. */
+  debugKeyBindings?: DebugKeyBindingsConfig;
   // p770 D2
   /** Which of the browser's own key and mouse behaviours the app keeps, per mode (production,
    * prod test, debug): F5's reload, Ctrl+wheel's page zoom, the canvas's context menu, … By

@@ -1,4 +1,4 @@
-Status: in progress | Phase 1 implemented
+Status: in progress | Phases 1-3 implemented
 Category: Input, Shortcuts, Key bindings
 Blocks: p771_app-input-bindings-gather.md (the binding groups, D10)
 Related: `src/_engine/kernel/input/CLAUDE.md` (Input devices, Action maps), `src/_engine/debug/CLAUDE.md` (the default debug keys and the Debug key shortcuts dialog), `src/_engine/kernel/render/CLAUDE.md` (Views: Input)
@@ -410,7 +410,7 @@ As built:
 - The notes' completeness test is `debug/_dbg__BrowserBehaviorNotes.test.ts` (a `_dbg__` module is
   imported statically only from `_dbg__*` files).
 
-### Phase 2: The prevention, the check scene and the matrix
+### Phase 2: The prevention, the check scene and the matrix — done
 
 1. `kernel/input/BrowserBehavior.ts` (D6): the listeners by scope, the CSS classes, the remover, and
    the boot's `import()` when something resolves to `false`.
@@ -482,7 +482,7 @@ As built:
     "Page saw" column is empty for its keys because the scene's log isn't saved across a reload
     (the results are).
 
-### Phase 3: The per-view key lists and `debugKeyBindings`
+### Phase 3: The per-view key lists and `debugKeyBindings` — done
 
 1. Split `DEFAULT_DEBUG_KEY_BINDINGS` into the Runtime and material editor lists (D8). A map per view,
    enabled by the view change listener. The view checks inside the `fn`s removed.
@@ -491,6 +491,62 @@ As built:
 3. `ViewDef.debugKeys`. `getDebugKeyChordLabel` per view.
 4. Tests: the enabled map per view, a switch mid-key, the overrides and `replaceDefaults`, the
    deprecated key's mapping.
+
+As built:
+
+- The lists (`debug/DefaultDebugKeyBindings.ts`): every key is a named constant, and each list
+  names every key it has (`RUNTIME_VIEW_DEBUG_KEY_BINDINGS`, `MATERIAL_EDITOR_VIEW_DEBUG_KEY_BINDINGS`,
+  by view id in `VIEW_DEBUG_KEY_BINDINGS`). F7 is two definitions with one id
+  (`sc-toggle-app-pause`): the Runtime view's toast says "App loop", the editor's "View".
+  `MATERIAL_EDITOR_VIEW_ID` moved to the thin `debug/MaterialEditor.ts` (the stage module
+  re-exports it), so the key module imports no `_dbg__` module.
+- `u` stays in the Runtime list until Phase 5, which removes it with its button. D9's warning for
+  an override of a removed id goes there too (`u`, and the `sc-open-engine-key-shortcuts` alias).
+- The material editor keeps the browser's F1 and F5 off (they were prevented there before, their
+  `fn`s calling `preventDefault` before the view check): a prevent-only entry
+  `sc-prevent-runtime-view-f-keys` in its list. Phase 4 puts it in a `hidden` group.
+- The maps are `aek:debugKeys:<viewId>` (`getDebugKeysActionMapId`, `DEBUG_KEYS_ACTION_MAP_ID_PREFIX`,
+  both `@internal`); `aek:debugKeys` is gone. The view change listener sets only the active view's
+  map enabled, so an app's `setEnabled(false)` on one is undone by the next switch (the `DEBUG`
+  context's switch still works). The previous view's map stays on until a switch has finished
+  (`addViewChangeListener`), so F1 and F5 still run during a switch's `onEnter` out of the Runtime
+  view.
+- A map that's off still follows the held keys, so a map enabled mid-key saw the release of a
+  press it never saw, as a release. A `KEY_UP` key runs only when its map saw the press since the
+  last finished view switch (a count in `createDebugKeyMap`), the app's `debugKeys` map's too.
+- `markChordReserved(id, chord, mapIds?)` takes a list of maps (was one id): the Runtime view's
+  chords are reserved for every view's map, so a view map sharing them doesn't warn; reserved again
+  before each new view map. App bindings warn only against the Runtime view's chords.
+- `debugKeyBindings` (D9): `DebugKeyBindingsConfig`, `DebugKeyListConfig`
+  (`{ replaceDefaults?, keys? }`; `groups` is Phase 4's) and `DebugKeyListEntryConfig` on
+  `aekasha/debug`. One resolver per list (`resolveDebugKeyList`): the defaults, each changed by the
+  first `debugKeys` entry of its id, then the `debugKeyBindings` entries (the named key, then
+  `views[id]`; the later's fields win), `enabled: false` removed, then the new ids in their order
+  (without `chord` or `fn`: skipped with a warning naming the list). `replaceDefaults` keeps only the
+  listed keys, an entry with a default's id bringing that default (with its fields changed). The
+  maps, `getDebugKeyChordLabel` and the dialog's engine rows read the resolved lists
+  (`getConfiguredViewDebugKey`, `getConfiguredProdTestKey`, `@internal`).
+- `debugKeys` is `@deprecated` (the key and `DebugKeyBindingConfig`; removal engine 7.0.0). Its
+  overrides apply to every view's list that has the id; its new keys stay in `aek:appDebugKeys`
+  (every view: D9's "every view", and a key on a reserved chord still warns). It never reaches the
+  prod test keys, which `debugKeyBindings.prodTest` now overrides. The template's CONFIG.ts drops
+  `debugKeys: []` for a commented `debugKeyBindings` example, one override per list.
+- `ViewDef.debugKeys?: readonly KeyUpDownBinding[]` (Phase 4 widens the entry type): the view's map
+  is made on its first switch (a view registered after the boot, from a feature's `onDebug`), again
+  when the view was registered anew with another list, once per list otherwise (an app's change of
+  the map stays). `registerDefaultDebugKeyBindings` resets that state, so a second call makes the
+  maps again.
+- `getDebugKeyChordLabel(id, viewId = active view)`: the view's configured list, then the prod test
+  list; '' for a key the view's list hasn't. The scene drawer's toggler and the Debug tools tab pass
+  `RUNTIME_VIEW_ID`. The on-screen toolbar's group signature includes each tool's chord, so a
+  switch refreshes a tooltip whose key a view rebinds.
+- The shortcuts dialog until Phase 5: the Ækasha tab lists the Runtime list (`getDefaultDebugKeyBindings(viewId?)`,
+  Runtime by default) and reads the Runtime map; in an editor view that map is off by design, so
+  its "Disabled by app" note reads the `DEBUG` context there. Keys `debugKeyBindings` adds aren't
+  listed, and the "Set in CONFIG.ts, same as the default" note went (a row compares the configured
+  key with the default).
+- Phase 6's docs to update: the Hub's Input and Debug suite pages and `readme.md` still name
+  `debugKeys`; `debug/CLAUDE.md` names `aek:debugKeys`.
 
 ### Phase 4: Groups and hints
 
