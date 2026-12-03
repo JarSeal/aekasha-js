@@ -178,6 +178,13 @@ export {
   isActionContextEnabled,
   setActionContextEnabled,
 } from './kernel/input/Actions';
+export { resolveBrowserBehavior } from './kernel/input/BrowserBehaviorConfig';
+export type {
+  BrowserBehaviorMode,
+  BrowserBehaviorSetting,
+  DefaultBrowserBehaviorConfig,
+} from './kernel/input/BrowserBehaviorConfig';
+export type { BrowserBehaviorId } from './kernel/input/BrowserBehaviors';
 export {
   GAMEPAD_BUTTON_NAMES,
   getConnectedGamepads,

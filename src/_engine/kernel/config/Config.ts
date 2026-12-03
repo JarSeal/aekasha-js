@@ -10,6 +10,7 @@ import type { DeviceCapabilitiesConfig } from '../deviceCapabilities/DeviceCapab
 import type { ECSStorageMode } from '../ecs/ECSComponentStorage';
 import { lsGetItem } from '../../utils/LocalAndSessionStorage';
 import type { DebugKeyBindingConfig } from '../../debug/DefaultDebugKeyBindings';
+import type { DefaultBrowserBehaviorConfig } from '../input/BrowserBehaviorConfig';
 
 /** LS key for debug-only boot-time physics overrides (workerTarget/useSAB/maxBodies/stepStatsEnabled). Written by the Physics API debug tab, read once in loadConfig(). */
 export const DEBUG_PHYSICS_API_BOOT_LS_KEY = 'AEK_debugPhysicsApiBoot';
@@ -111,6 +112,18 @@ export type AppConfig = {
   /** Debug-only key bindings: overrides of the engine's default debug keys (same id) and/or
    * extra app debug keys. See {@link DebugKeyBindingConfig}. */
   debugKeys?: DebugKeyBindingConfig[];
+  // p770 D2
+  /** Which of the browser's own key and mouse behaviours the app keeps, per mode (production,
+   * prod test, debug): F5's reload, Ctrl+wheel's page zoom, the canvas's context menu, … By
+   * behaviour id: `true` (or left out) keeps it, `false` makes the engine prevent it. See
+   * {@link DefaultBrowserBehaviorConfig}. Default: the browser keeps every one. */
+  defaultBrowserBehavior?: DefaultBrowserBehaviorConfig;
+  // p770 D4
+  /** The keys a page can only take with the Keyboard Lock API (the tab and window keys, Escape's
+   * fullscreen exit): locks the ones `defaultBrowserBehavior` prevents while the page is
+   * fullscreen, in Chromium (elsewhere nothing). A locked Escape leaves fullscreen when it's held.
+   * Default false. */
+  browserKeyboardLock?: boolean;
   /** The physics world (`aekasha/physics`' `physics()` feature reads it at its install). */
   physics?: {
     /** Create the physics world at boot. `VITE_PHYS_ENABLED` overrides it. Default false. */
