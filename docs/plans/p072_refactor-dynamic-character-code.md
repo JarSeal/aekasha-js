@@ -713,6 +713,22 @@ As built, a section at a time:
    9-10 steps and one from the gap's floor don't; the tunnel's stand-up waits under the roof;
    out over the wall the character respawns. The scene's Hub image and its scene runner
    snapshot are to record again.
+2. The guide (`hub/pages/features/characters/guide.md`): new sections Movement (D3's table, the
+   `inTheAirDiminisher` alias), Jumps and trampolines (the set jump, the platform's vy, no jump
+   off unwalkable ground, `jumpMultiplier` with a body sample, the `isStairs` and
+   `isMovingPlatform` flags) and Crouching (the lean, `crouchBalance`, the baked keys, the
+   stand-up wait and `isCrouchBlocked`, `crouchBlend`, `getCrouchPose` / `CharacterCrouchPose`
+   with the example's `#crouch-pose` region, `characterVisual.ts` by `repo:` link, the `CROUCH`
+   swap); the turn paragraph (the default, `false`, the controller's two checkboxes); the
+   `body` bullet (no crouching collider), a `worldBounds` bullet, the body capsule gizmo,
+   `characterCourse` among the scenes to try, the Key APIs.
+3. The character `CLAUDE.md`: the context's fields (mass, body plan, `MAIN`'s capsule, the rest
+   translations, the grip, the stand-up result), the example's `followCrouchPose` beside
+   `characterVisual.ts`, the crouch transition's backend allocations in the perf line; the tick's
+   order, the jump, slope, grace and air control lines checked against the code (current).
+   `readme.md`: the Characters feature (ledges, the shared movement settings, coyote time, air
+   control, the leaning crouch and its stand-up wait, the same-height jump, trampolines), the
+   gizmos' body capsule, the example's new pieces, the character course among the other scenes.
 
 ### Phase 7: Versions, changelog, done
 
