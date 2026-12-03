@@ -21,5 +21,6 @@
     }
   ],
   "postFx": ["ambientOcclusion"],
-  "postFxEnabled": true
+  "postFxEnabled": true,
+  "inputMaps": ["topDownPlayer"]
 }

@@ -1,0 +1,30 @@
+{
+  "$schema": "../../../../.schemas/inputMap.schema.json",
+  "name": "Player",
+  "description": "The hand-test player: moves North, West, South and East.",
+  "actions": {
+    "move": { "type": "AXIS_2D", "name": "Move" },
+    "jump": { "type": "BUTTON", "name": "Jump" },
+    "run": {
+      "type": "BUTTON",
+      "name": "Run",
+      "description": "A press switches running on or off."
+    },
+    "crouch": { "type": "BUTTON", "name": "Crouch", "description": "Crouches while held." }
+  },
+  "bindings": {
+    "move": [
+      { "device": "KEYBOARD", "up": ["w"], "down": ["s"], "left": ["a"], "right": ["d"] },
+      {
+        "device": "KEYBOARD",
+        "up": ["ArrowUp"],
+        "down": ["ArrowDown"],
+        "left": ["ArrowLeft"],
+        "right": ["ArrowRight"]
+      }
+    ],
+    "jump": [{ "device": "KEYBOARD", "keys": [" "] }],
+    "run": [{ "device": "KEYBOARD", "keys": ["Shift"] }],
+    "crouch": [{ "device": "KEYBOARD", "keys": ["Control"] }]
+  }
+}

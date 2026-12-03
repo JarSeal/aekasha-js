@@ -7,5 +7,6 @@
   "backgroundColor": "#1c212b",
   "cameras": ["exampleCharacterCamera"],
   "lights": ["exampleCharacterAmbient", "exampleCharacterSun"],
-  "worldBounds": { "min": { "y": -20 } }
+  "worldBounds": { "min": { "y": -20 } },
+  "inputMaps": ["exampleCharacterPlayer"]
 }

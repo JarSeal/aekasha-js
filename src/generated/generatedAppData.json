@@ -84,6 +84,92 @@
           }
         }
       ],
+      "inputMaps": [
+        {
+          "name": "Character",
+          "description": "Moves North, West, South and East, and turns to its last heading.",
+          "actions": {
+            "move": {
+              "type": "AXIS_2D",
+              "name": "Move"
+            },
+            "jump": {
+              "type": "BUTTON",
+              "name": "Jump"
+            },
+            "run": {
+              "type": "BUTTON",
+              "name": "Run",
+              "description": "Runs while held."
+            },
+            "crouch": {
+              "type": "BUTTON",
+              "name": "Crouch",
+              "description": "A press switches crouching on or off."
+            }
+          },
+          "bindings": {
+            "move": [
+              {
+                "device": "KEYBOARD",
+                "up": [
+                  "w"
+                ],
+                "down": [
+                  "s"
+                ],
+                "left": [
+                  "a"
+                ],
+                "right": [
+                  "d"
+                ]
+              },
+              {
+                "device": "KEYBOARD",
+                "up": [
+                  "ArrowUp"
+                ],
+                "down": [
+                  "ArrowDown"
+                ],
+                "left": [
+                  "ArrowLeft"
+                ],
+                "right": [
+                  "ArrowRight"
+                ]
+              }
+            ],
+            "jump": [
+              {
+                "device": "KEYBOARD",
+                "keys": [
+                  " "
+                ]
+              }
+            ],
+            "run": [
+              {
+                "device": "KEYBOARD",
+                "keys": [
+                  "Shift"
+                ]
+              }
+            ],
+            "crouch": [
+              {
+                "device": "KEYBOARD",
+                "keys": [
+                  "c"
+                ]
+              }
+            ]
+          },
+          "id": "exampleCharacterPlayer",
+          "__sourcePath": "src/app/examples/character/exampleCharacterPlayer.inputMap.json"
+        }
+      ],
       "worldBounds": {
         "min": {
           "y": -20
@@ -354,6 +440,93 @@
               "name": "Game HUD example sun"
             }
           }
+        }
+      ],
+      "inputMaps": [
+        {
+          "name": "Character",
+          "description": "Moves along the camera's view.",
+          "actions": {
+            "move": {
+              "type": "AXIS_2D",
+              "name": "Move"
+            },
+            "jump": {
+              "type": "BUTTON",
+              "name": "Jump"
+            },
+            "run": {
+              "type": "BUTTON",
+              "name": "Run",
+              "description": "Runs while held."
+            },
+            "crouch": {
+              "type": "BUTTON",
+              "name": "Crouch",
+              "description": "A press switches crouching on or off."
+            }
+          },
+          "bindings": {
+            "move": [
+              {
+                "device": "KEYBOARD",
+                "up": [
+                  "w"
+                ],
+                "down": [
+                  "s"
+                ],
+                "left": [
+                  "a"
+                ],
+                "right": [
+                  "d"
+                ]
+              },
+              {
+                "device": "GAMEPAD",
+                "stick": "LEFT"
+              }
+            ],
+            "jump": [
+              {
+                "device": "KEYBOARD",
+                "keys": [
+                  " "
+                ]
+              },
+              {
+                "device": "GAMEPAD",
+                "button": "SOUTH"
+              }
+            ],
+            "run": [
+              {
+                "device": "KEYBOARD",
+                "keys": [
+                  "Shift"
+                ]
+              },
+              {
+                "device": "GAMEPAD",
+                "button": "LEFT_STICK"
+              }
+            ],
+            "crouch": [
+              {
+                "device": "KEYBOARD",
+                "keys": [
+                  "c"
+                ]
+              },
+              {
+                "device": "GAMEPAD",
+                "button": "EAST"
+              }
+            ]
+          },
+          "id": "exampleGameHudPlayer",
+          "__sourcePath": "src/app/examples/gameHud/exampleGameHudPlayer.inputMap.json"
         }
       ],
       "id": "exampleGameHud",
@@ -2525,6 +2698,92 @@
             }
           },
           "type": "STANDARDNODEMATERIAL"
+        }
+      ],
+      "inputMaps": [
+        {
+          "name": "Player",
+          "description": "The hand-test player: moves North, West, South and East.",
+          "actions": {
+            "move": {
+              "type": "AXIS_2D",
+              "name": "Move"
+            },
+            "jump": {
+              "type": "BUTTON",
+              "name": "Jump"
+            },
+            "run": {
+              "type": "BUTTON",
+              "name": "Run",
+              "description": "A press switches running on or off."
+            },
+            "crouch": {
+              "type": "BUTTON",
+              "name": "Crouch",
+              "description": "Crouches while held."
+            }
+          },
+          "bindings": {
+            "move": [
+              {
+                "device": "KEYBOARD",
+                "up": [
+                  "w"
+                ],
+                "down": [
+                  "s"
+                ],
+                "left": [
+                  "a"
+                ],
+                "right": [
+                  "d"
+                ]
+              },
+              {
+                "device": "KEYBOARD",
+                "up": [
+                  "ArrowUp"
+                ],
+                "down": [
+                  "ArrowDown"
+                ],
+                "left": [
+                  "ArrowLeft"
+                ],
+                "right": [
+                  "ArrowRight"
+                ]
+              }
+            ],
+            "jump": [
+              {
+                "device": "KEYBOARD",
+                "keys": [
+                  " "
+                ]
+              }
+            ],
+            "run": [
+              {
+                "device": "KEYBOARD",
+                "keys": [
+                  "Shift"
+                ]
+              }
+            ],
+            "crouch": [
+              {
+                "device": "KEYBOARD",
+                "keys": [
+                  "Control"
+                ]
+              }
+            ]
+          },
+          "id": "coursePlayer",
+          "__sourcePath": "src/app/scenes/characterCourse/coursePlayer.inputMap.json"
         }
       ],
       "skyboxes": [
@@ -29935,6 +30194,107 @@
           }
         }
       ],
+      "inputMaps": [
+        {
+          "name": "Player",
+          "description": "Tank controls: turn, and move along the facing.",
+          "actions": {
+            "turn": {
+              "type": "AXIS_1D",
+              "name": "Turn left / right"
+            },
+            "forward": {
+              "type": "AXIS_1D",
+              "name": "Move forward / back"
+            },
+            "jump": {
+              "type": "BUTTON",
+              "name": "Jump"
+            },
+            "run": {
+              "type": "BUTTON",
+              "name": "Run",
+              "description": "A press switches running on or off."
+            },
+            "crouch": {
+              "type": "BUTTON",
+              "name": "Crouch",
+              "description": "A press switches crouching on or off."
+            }
+          },
+          "bindings": {
+            "turn": [
+              {
+                "device": "KEYBOARD",
+                "negative": [
+                  "d"
+                ],
+                "positive": [
+                  "a"
+                ]
+              },
+              {
+                "device": "GAMEPAD",
+                "axis": "LEFT_X",
+                "invert": true
+              }
+            ],
+            "forward": [
+              {
+                "device": "KEYBOARD",
+                "negative": [
+                  "s"
+                ],
+                "positive": [
+                  "w"
+                ]
+              },
+              {
+                "device": "GAMEPAD",
+                "axis": "LEFT_Y"
+              }
+            ],
+            "jump": [
+              {
+                "device": "KEYBOARD",
+                "keys": [
+                  " "
+                ]
+              },
+              {
+                "device": "GAMEPAD",
+                "button": "SOUTH"
+              }
+            ],
+            "run": [
+              {
+                "device": "KEYBOARD",
+                "keys": [
+                  "Shift"
+                ]
+              },
+              {
+                "device": "GAMEPAD",
+                "button": "LEFT_STICK"
+              }
+            ],
+            "crouch": [
+              {
+                "device": "KEYBOARD",
+                "keys": [
+                  "Control"
+                ]
+              },
+              {
+                "device": "GAMEPAD",
+                "button": "EAST"
+              }
+            ]
+          },
+          "id": "tankPlayer",
+          "__sourcePath": "src/app/inputMaps/tankPlayer.inputMap.json"
+        }
+      ],
       "skyboxes": [
         {
           "base": {
@@ -34905,6 +35265,107 @@
           }
         }
       ],
+      "inputMaps": [
+        {
+          "name": "Player",
+          "description": "Tank controls: turn, and move along the facing.",
+          "actions": {
+            "turn": {
+              "type": "AXIS_1D",
+              "name": "Turn left / right"
+            },
+            "forward": {
+              "type": "AXIS_1D",
+              "name": "Move forward / back"
+            },
+            "jump": {
+              "type": "BUTTON",
+              "name": "Jump"
+            },
+            "run": {
+              "type": "BUTTON",
+              "name": "Run",
+              "description": "A press switches running on or off."
+            },
+            "crouch": {
+              "type": "BUTTON",
+              "name": "Crouch",
+              "description": "A press switches crouching on or off."
+            }
+          },
+          "bindings": {
+            "turn": [
+              {
+                "device": "KEYBOARD",
+                "negative": [
+                  "d"
+                ],
+                "positive": [
+                  "a"
+                ]
+              },
+              {
+                "device": "GAMEPAD",
+                "axis": "LEFT_X",
+                "invert": true
+              }
+            ],
+            "forward": [
+              {
+                "device": "KEYBOARD",
+                "negative": [
+                  "s"
+                ],
+                "positive": [
+                  "w"
+                ]
+              },
+              {
+                "device": "GAMEPAD",
+                "axis": "LEFT_Y"
+              }
+            ],
+            "jump": [
+              {
+                "device": "KEYBOARD",
+                "keys": [
+                  " "
+                ]
+              },
+              {
+                "device": "GAMEPAD",
+                "button": "SOUTH"
+              }
+            ],
+            "run": [
+              {
+                "device": "KEYBOARD",
+                "keys": [
+                  "Shift"
+                ]
+              },
+              {
+                "device": "GAMEPAD",
+                "button": "LEFT_STICK"
+              }
+            ],
+            "crouch": [
+              {
+                "device": "KEYBOARD",
+                "keys": [
+                  "Control"
+                ]
+              },
+              {
+                "device": "GAMEPAD",
+                "button": "EAST"
+              }
+            ]
+          },
+          "id": "tankPlayer",
+          "__sourcePath": "src/app/inputMaps/tankPlayer.inputMap.json"
+        }
+      ],
       "skyboxes": [
         {
           "base": {
@@ -38530,6 +38991,150 @@
           "type": "STANDARDNODEMATERIAL"
         }
       ],
+      "inputMaps": [
+        {
+          "name": "Player",
+          "description": "Tank controls: turn, and move along the facing.",
+          "actions": {
+            "turn": {
+              "type": "AXIS_1D",
+              "name": "Turn left / right"
+            },
+            "forward": {
+              "type": "AXIS_1D",
+              "name": "Move forward / back"
+            },
+            "jump": {
+              "type": "BUTTON",
+              "name": "Jump"
+            },
+            "run": {
+              "type": "BUTTON",
+              "name": "Run",
+              "description": "A press switches running on or off."
+            },
+            "crouch": {
+              "type": "BUTTON",
+              "name": "Crouch",
+              "description": "A press switches crouching on or off."
+            }
+          },
+          "bindings": {
+            "turn": [
+              {
+                "device": "KEYBOARD",
+                "negative": [
+                  "d"
+                ],
+                "positive": [
+                  "a"
+                ]
+              },
+              {
+                "device": "GAMEPAD",
+                "axis": "LEFT_X",
+                "invert": true
+              }
+            ],
+            "forward": [
+              {
+                "device": "KEYBOARD",
+                "negative": [
+                  "s"
+                ],
+                "positive": [
+                  "w"
+                ]
+              },
+              {
+                "device": "GAMEPAD",
+                "axis": "LEFT_Y"
+              }
+            ],
+            "jump": [
+              {
+                "device": "KEYBOARD",
+                "keys": [
+                  " "
+                ]
+              },
+              {
+                "device": "GAMEPAD",
+                "button": "SOUTH"
+              }
+            ],
+            "run": [
+              {
+                "device": "KEYBOARD",
+                "keys": [
+                  "Shift"
+                ]
+              },
+              {
+                "device": "GAMEPAD",
+                "button": "LEFT_STICK"
+              }
+            ],
+            "crouch": [
+              {
+                "device": "KEYBOARD",
+                "keys": [
+                  "Control"
+                ]
+              },
+              {
+                "device": "GAMEPAD",
+                "button": "EAST"
+              }
+            ]
+          },
+          "id": "tankPlayer",
+          "__sourcePath": "src/app/inputMaps/tankPlayer.inputMap.json"
+        },
+        {
+          "name": "Second player",
+          "description": "Moves along the follow camera's view and turns toward where it goes.",
+          "actions": {
+            "move": {
+              "type": "AXIS_2D",
+              "name": "Move"
+            },
+            "jump": {
+              "type": "BUTTON",
+              "name": "Jump"
+            }
+          },
+          "bindings": {
+            "move": [
+              {
+                "device": "KEYBOARD",
+                "up": [
+                  "ArrowUp"
+                ],
+                "down": [
+                  "ArrowDown"
+                ],
+                "left": [
+                  "ArrowLeft"
+                ],
+                "right": [
+                  "ArrowRight"
+                ]
+              }
+            ],
+            "jump": [
+              {
+                "device": "KEYBOARD",
+                "keys": [
+                  "Enter"
+                ]
+              }
+            ]
+          },
+          "id": "thirdPersonGymArrowsPlayer",
+          "__sourcePath": "src/app/scenes/thirdPersonGymScene/thirdPersonGymArrowsPlayer.inputMap.json"
+        }
+      ],
       "postFx": [
         {
           "id": "ambientOcclusion",
@@ -38760,6 +39365,77 @@
             }
           },
           "type": "STANDARDNODEMATERIAL"
+        }
+      ],
+      "inputMaps": [
+        {
+          "name": "Player",
+          "description": "Moves North (screen-up), West, South and East.",
+          "actions": {
+            "move": {
+              "type": "AXIS_2D",
+              "name": "Move"
+            },
+            "jump": {
+              "type": "BUTTON",
+              "name": "Jump"
+            },
+            "run": {
+              "type": "BUTTON",
+              "name": "Run",
+              "description": "A press switches running on or off."
+            },
+            "crouch": {
+              "type": "BUTTON",
+              "name": "Crouch",
+              "description": "A press switches crouching on or off."
+            }
+          },
+          "bindings": {
+            "move": [
+              {
+                "device": "KEYBOARD",
+                "up": [
+                  "w"
+                ],
+                "down": [
+                  "s"
+                ],
+                "left": [
+                  "a"
+                ],
+                "right": [
+                  "d"
+                ]
+              }
+            ],
+            "jump": [
+              {
+                "device": "KEYBOARD",
+                "keys": [
+                  " "
+                ]
+              }
+            ],
+            "run": [
+              {
+                "device": "KEYBOARD",
+                "keys": [
+                  "Shift"
+                ]
+              }
+            ],
+            "crouch": [
+              {
+                "device": "KEYBOARD",
+                "keys": [
+                  "Control"
+                ]
+              }
+            ]
+          },
+          "id": "topDownPlayer",
+          "__sourcePath": "src/app/scenes/topDownTestScene/topDownPlayer.inputMap.json"
         }
       ],
       "skyboxes": [

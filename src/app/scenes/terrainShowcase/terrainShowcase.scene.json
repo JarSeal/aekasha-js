@@ -32,5 +32,6 @@
   ],
   "importedAssets": ["showcaseBunker"],
   "decalSets": ["showcaseBunker_leaks"],
-  "materials": ["structureBunker", "decalsGround_blend"]
+  "materials": ["structureBunker", "decalsGround_blend"],
+  "inputMaps": ["tankPlayer"]
 }

@@ -1,0 +1,33 @@
+{
+  "$schema": "../../../../.schemas/inputMap.schema.json",
+  "name": "Character",
+  "description": "Moves along the camera's view.",
+  "actions": {
+    "move": { "type": "AXIS_2D", "name": "Move" },
+    "jump": { "type": "BUTTON", "name": "Jump" },
+    "run": { "type": "BUTTON", "name": "Run", "description": "Runs while held." },
+    "crouch": {
+      "type": "BUTTON",
+      "name": "Crouch",
+      "description": "A press switches crouching on or off."
+    }
+  },
+  "bindings": {
+    "move": [
+      { "device": "KEYBOARD", "up": ["w"], "down": ["s"], "left": ["a"], "right": ["d"] },
+      { "device": "GAMEPAD", "stick": "LEFT" }
+    ],
+    "jump": [
+      { "device": "KEYBOARD", "keys": [" "] },
+      { "device": "GAMEPAD", "button": "SOUTH" }
+    ],
+    "run": [
+      { "device": "KEYBOARD", "keys": ["Shift"] },
+      { "device": "GAMEPAD", "button": "LEFT_STICK" }
+    ],
+    "crouch": [
+      { "device": "KEYBOARD", "keys": ["c"] },
+      { "device": "GAMEPAD", "button": "EAST" }
+    ]
+  }
+}

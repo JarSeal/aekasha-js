@@ -268,26 +268,12 @@ export const scene = async () => {
     brain: {
       kind: 'WORLD_FIXED',
       params: {
-        bindings: {
-          move: [
-            { device: 'KEYBOARD', up: ['w'], down: ['s'], left: ['a'], right: ['d'] },
-            {
-              device: 'KEYBOARD',
-              up: ['ArrowUp'],
-              down: ['ArrowDown'],
-              left: ['ArrowLeft'],
-              right: ['ArrowRight'],
-            },
-          ],
-          jump: [{ device: 'KEYBOARD', keys: [' '] }],
-          run: [{ device: 'KEYBOARD', keys: ['Shift'] }],
-          // Not Control: Ctrl+W closes the tab on Windows and Linux
-          crouch: [{ device: 'KEYBOARD', keys: ['c'] }],
-        },
+        // The keys are the input map JSON's (exampleCharacterPlayer.inputMap.json), which the scene
+        // JSON names: the load creates the map for this scene only, as the character goes with it.
+        // Its crouch is C, not Control: Ctrl+W closes the tab on Windows and Linux
+        inputMap: 'exampleCharacterPlayer',
         // Run while Shift is held; C switches crouching on and off (the default, TOGGLE)
         runMode: 'HOLD',
-        // The keys work only in this scene, as the character goes with it
-        sceneId: SCENE_ID,
       },
     },
   });

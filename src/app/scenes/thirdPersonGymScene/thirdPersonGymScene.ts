@@ -434,29 +434,8 @@ const createGymCharactersAsync = async () => {
     brain: {
       kind: 'TANK',
       params: {
-        bindings: {
-          turn: [
-            { device: 'KEYBOARD', negative: ['d'], positive: ['a'] },
-            { device: 'GAMEPAD', axis: 'LEFT_X', invert: true },
-          ],
-          forward: [
-            { device: 'KEYBOARD', negative: ['s'], positive: ['w'] },
-            { device: 'GAMEPAD', axis: 'LEFT_Y' },
-          ],
-          jump: [
-            { device: 'KEYBOARD', keys: [' '] },
-            { device: 'GAMEPAD', button: 'SOUTH' },
-          ],
-          run: [
-            { device: 'KEYBOARD', keys: ['Shift'] },
-            { device: 'GAMEPAD', button: 'LEFT_STICK' },
-          ],
-          crouch: [
-            { device: 'KEYBOARD', keys: ['Control'] },
-            { device: 'GAMEPAD', button: 'EAST' },
-          ],
-        },
-        sceneId: SCENE_THIRD_PERSON_GYM_META.id,
+        // The scene JSON's input map (the shared tank controls), which its load creates
+        inputMap: 'tankPlayer',
       },
     },
   });
@@ -485,21 +464,7 @@ const createGymCharactersAsync = async () => {
     config: characterConfig,
     brain: {
       kind: 'CAMERA_RELATIVE',
-      params: {
-        bindings: {
-          move: [
-            {
-              device: 'KEYBOARD',
-              up: ['ArrowUp'],
-              down: ['ArrowDown'],
-              left: ['ArrowLeft'],
-              right: ['ArrowRight'],
-            },
-          ],
-          jump: [{ device: 'KEYBOARD', keys: ['Enter'] }],
-        },
-        sceneId: SCENE_THIRD_PERSON_GYM_META.id,
-      },
+      params: { inputMap: 'thirdPersonGymArrowsPlayer' },
     },
   });
   getECSWorld().getRigidBody(arrowsCharacter.entityId)?.setTranslation({ x: 2, y: 3, z: -8 }, true);

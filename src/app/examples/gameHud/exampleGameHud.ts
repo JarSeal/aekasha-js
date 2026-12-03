@@ -183,7 +183,8 @@ export const scene = async () => {
   const world = getECSWorld();
 
   // A dynamic character on a CAMERA_RELATIVE brain: W A S D or the left stick move it along the
-  // camera's view, and its map (`<id>:input`) is one of the controls page's
+  // camera's view, and its input map (the scene JSON's `exampleGameHudPlayer`) is one of the
+  // controls page's
   const visual = createPlayerVisual();
   const { character } = await createDynamicCharacter({
     id: CHARACTER_ID,
@@ -191,32 +192,11 @@ export const scene = async () => {
     visual,
     brain: {
       kind: 'CAMERA_RELATIVE',
-      params: {
-        bindings: {
-          move: [
-            { device: 'KEYBOARD', up: ['w'], down: ['s'], left: ['a'], right: ['d'] },
-            { device: 'GAMEPAD', stick: 'LEFT' },
-          ],
-          jump: [
-            { device: 'KEYBOARD', keys: [' '] },
-            { device: 'GAMEPAD', button: 'SOUTH' },
-          ],
-          run: [
-            { device: 'KEYBOARD', keys: ['Shift'] },
-            { device: 'GAMEPAD', button: 'LEFT_STICK' },
-          ],
-          crouch: [
-            { device: 'KEYBOARD', keys: ['c'] },
-            { device: 'GAMEPAD', button: 'EAST' },
-          ],
-        },
-        runMode: 'HOLD',
-        sceneId: SCENE_ID,
-      },
+      params: { inputMap: 'exampleGameHudPlayer', runMode: 'HOLD' },
     },
   });
   world.getRigidBody(character.entityId)?.setTranslation(SPAWN, true);
-  const brainMap = existsOrThrow(getActionMap(`${CHARACTER_ID}:input`), 'No player brain map');
+  const brainMap = existsOrThrow(getActionMap('exampleGameHudPlayer'), 'No player input map');
   const gameplay = createGameplayMap();
 
   const game = createGame({

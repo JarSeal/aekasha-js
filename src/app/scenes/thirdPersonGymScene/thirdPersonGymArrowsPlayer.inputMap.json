@@ -1,0 +1,21 @@
+{
+  "$schema": "../../../../.schemas/inputMap.schema.json",
+  "name": "Second player",
+  "description": "Moves along the follow camera's view and turns toward where it goes.",
+  "actions": {
+    "move": { "type": "AXIS_2D", "name": "Move" },
+    "jump": { "type": "BUTTON", "name": "Jump" }
+  },
+  "bindings": {
+    "move": [
+      {
+        "device": "KEYBOARD",
+        "up": ["ArrowUp"],
+        "down": ["ArrowDown"],
+        "left": ["ArrowLeft"],
+        "right": ["ArrowRight"]
+      }
+    ],
+    "jump": [{ "device": "KEYBOARD", "keys": ["Enter"] }]
+  }
+}

@@ -102,7 +102,7 @@ export const createTextShowcaseWalkAsync = async (
     target: groundId,
   });
   createStartSign(station);
-  const player = await createPlayerAsync(sceneId, station.x, world);
+  const player = await createPlayerAsync(station.x, world);
   const params: FollowObjectCameraParams = {
     id: 'textShowcaseFollowCam',
     sceneId,
@@ -168,7 +168,7 @@ export const createTextShowcaseWalkAsync = async (
 };
 
 /** The player's character and its capsule mesh (the follow camera's target) */
-const createPlayerAsync = async (sceneId: string, x: number, world: ECSWorld) => {
+const createPlayerAsync = async (x: number, world: ECSWorld) => {
   const visual = await createCharacterVisualAsync({
     key: CHARACTER_ID,
     height: CHARACTER_CONFIG.height,
@@ -181,31 +181,8 @@ const createPlayerAsync = async (sceneId: string, x: number, world: ECSWorld) =>
     config: CHARACTER_CONFIG,
     brain: {
       kind: 'TANK',
-      params: {
-        bindings: {
-          turn: [
-            { device: 'KEYBOARD', negative: ['d'], positive: ['a'] },
-            { device: 'GAMEPAD', axis: 'LEFT_X', invert: true },
-          ],
-          forward: [
-            { device: 'KEYBOARD', negative: ['s'], positive: ['w'] },
-            { device: 'GAMEPAD', axis: 'LEFT_Y' },
-          ],
-          jump: [
-            { device: 'KEYBOARD', keys: [' '] },
-            { device: 'GAMEPAD', button: 'SOUTH' },
-          ],
-          run: [
-            { device: 'KEYBOARD', keys: ['Shift'] },
-            { device: 'GAMEPAD', button: 'LEFT_STICK' },
-          ],
-          crouch: [
-            { device: 'KEYBOARD', keys: ['Control'] },
-            { device: 'GAMEPAD', button: 'EAST' },
-          ],
-        },
-        sceneId,
-      },
+      // The scene JSON's input map (the shared tank controls), which its load creates
+      params: { inputMap: 'tankPlayer' },
     },
   });
   // A scene-load write: the load's physics hold covers it (p101)
