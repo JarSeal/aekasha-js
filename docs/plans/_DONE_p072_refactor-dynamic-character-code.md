@@ -1,4 +1,4 @@
-Status: in progress | Phases 0-6 implemented
+Status: implemented (Phases 0-7)
 Category: Characters, Physics
 Blocks: p421_kinematic-character-controller.md (soft: the shared movement config, D3)
 Related: `src/_engine/features/character/CLAUDE.md` (the dynamic controller's modules, the tick's order, step time, the checks), p421_kinematic-character-controller.md (takes D3's keys and D10's crouch shape), p428_character-determinism-in-worker-targets.md (characters stay deterministic on `MAIN_THREAD` only), p422_animation-state-graph-and-ik.md (a skinned mesh's crouch follows D10's pose), p990_follow-ups-from-done-plans.md (its `isMovingTowardsImpossibleSlope` item moved here: D6)
@@ -732,7 +732,7 @@ As built, a section at a time:
 4. `yarn hub:build`: passes, 130 pages; warnings only the ones already there (terrain JSDoc
    links, `fogShowcase`'s missing image, the search index over its budget).
 
-### Phase 7: Versions, changelog, done
+### Phase 7: Versions, changelog, done — done
 
 Engine minor (new keys, a deprecation, fixes, a changed default); app minor (the course scene, the
 example); toolkit unchanged. The `CHANGELOG.md` entry names the path hash changes and why.
@@ -741,6 +741,27 @@ view) and the system order (`exampleCharacterCrouchPose`) are new, record them w
 after a look at the diff.
 `yarn checkVersions --against main`; `yarn verify:scenes --browser firefox` on the characters'
 scenes before the PR. Mark the plan done (`docs/plans/CLAUDE.md`).
+
+As built:
+
+- Engine 6.34.0 → 6.35.0, app 1.42.0 → 1.43.0, toolkit 3.10.0 kept; the `CHANGELOG.md` entry
+  (2026-12-03) names each path hash change and why. `yarn checkVersions --against main` passes.
+- `yarn verify:scenes --only thirdPersonGymScene,topDownTestScene,characterCourse,exampleCharacter`
+  (WebGPU, Windows Chrome 157, RDNA 3): the gym (`20deb1d7`), `topDownTestScene` (`9c4d47e7`) and
+  the course (`dda56333`) passed against Phase 5's baselines. `exampleCharacter`'s baseline was from
+  2026-11-24: its snapshot differed only by Phase 6's block, pad, ledge and tunnel; its system order
+  by `exampleCharacterCrouchPose` and by `main`'s systems since (`fogSystem`, `textPausedSyncSystem`,
+  `textSyncSystem`, `lightHelperSyncSystem` moved to `MAIN`); its path `48892fe7` unchanged (its
+  player has no input). Recorded with `--update`.
+- `yarn verify:baselines`: only `exampleCharacter.js` (1.6 → 2.1 kB gzip, Phase 6's pieces), which
+  Phase 6 hadn't recorded; recorded alone (the `--update` run's 1-byte gzip noise in every other
+  chunk left out).
+- `yarn verify:scenes --browser firefox` (Firefox 155, WebGL2) on the four scenes: every hash equals
+  Chromium's. The first run failed against the local Chromium `webgl` baseline, recorded in October
+  at 120 steps; `exampleCharacter` and `topDownTestScene` were recorded again with `--webgl --update`
+  (SwiftShader), after which 9 passed and the gym's 3 are NEW: SwiftShader can't run its 600 steps
+  in the runner's 300 s, so its `webgl` entry stays at 120 steps, and Firefox's gym hashes
+  (`62bd6e0d`, path `20deb1d7`) were checked by hand against the WebGPU baseline: equal.
 
 ## Risks
 
