@@ -35,7 +35,19 @@ const CONFIG_KEY_HINTS: Record<string, ConfigKeyHint> = {
     step: 0.05,
     min: 0.1,
     unit: 'm',
-    note: "Crouching height, from the crouch capsule's bottom to its top.",
+    note: "Crouching height, from the capsule's bottom to its top (the leaning capsule's).",
+  },
+  crouchBalance: {
+    step: 0.05,
+    min: 0,
+    max: 1,
+    note: "How far the body moves back as it crouches: the share of the lean's forward reach of its middle (0: the feet stay, 1: its middle stays over where it stood).",
+  },
+  crouchTransitionTime: {
+    step: 10,
+    min: 0,
+    unit: 'ms',
+    note: 'How long crouching down or standing up takes (the capsule leaning forward or back). 0: at once.',
   },
   skinThickness: {
     step: 0.01,
@@ -122,6 +134,10 @@ const CONFIG_KEY_HINTS: Record<string, ConfigKeyHint> = {
     step: 1,
     note: "Turn toward the move direction while moving. The intent's turn and faceYaw override it.",
   },
+  turnToLastMoveDirection: {
+    step: 1,
+    note: 'With turnToMoveDirection: a move that stops early is turned all the way (a tap turns fully); off, the character turns only while the move lasts. The player brains read it at the release.',
+  },
   maxVelocity: { step: 0.1, min: 0, unit: 'm/s', note: 'Max walking speed.' },
   maxWalkableAngle: {
     step: 1,
@@ -129,7 +145,7 @@ const CONFIG_KEY_HINTS: Record<string, ConfigKeyHint> = {
     max: 90,
     unit: '°',
     deg: true,
-    note: 'Steepest walkable slope (stored in radians, edited in degrees).',
+    note: 'Steepest walkable slope (stored in radians, edited in degrees): no jump from steeper ground, which is also a wall to the wall cast.',
   },
   minSlidingVelocity: {
     step: 0.1,
@@ -142,19 +158,30 @@ const CONFIG_KEY_HINTS: Record<string, ConfigKeyHint> = {
     unit: 'm/s',
     note: 'Upward velocity added to grounded moves (eg. 0.15 climbs steeper slopes).',
   },
-  jumpAmount: { step: 0.1, min: 0, note: 'Upward jump impulse.' },
+  jumpAmount: {
+    step: 0.1,
+    min: 0,
+    note: "Jump impulse: the take-off speed is it over the body mass, times a trampoline floor's jumpMultiplier.",
+  },
   jumpCooldown: { step: 10, min: 0, unit: 'ms', note: 'Minimum time between jumps.' },
-  inTheAirDiminisher: {
+  jumpGraceTime: {
+    step: 10,
+    min: 0,
+    unit: 'ms',
+    note: 'How long after leaving walkable ground without a jump the character can still jump, once (coyote time). 0: only from the ground.',
+  },
+  airControl: {
     step: 0.05,
     min: 0,
+    max: 1,
     unit: '×',
-    note: 'Acceleration multiplier in the air.',
+    note: 'How much of the ground acceleration (accumulateVeloPerInterval) the character has off the ground or falling: 0 keeps the take-off velocity (it still turns), 1 steers as on the ground.',
   },
   accumulateVeloPerInterval: {
     step: 1,
     min: 0,
     unit: 'm/s²',
-    note: 'Acceleration toward the max speed.',
+    note: 'How fast a move changes the horizontal velocity, turning and slowing included (× airControl in the air, × 1 + crouchingMultiplier crouched).',
   },
   isFallingThreshold: {
     step: 50,
@@ -177,25 +204,25 @@ const CONFIG_KEY_HINTS: Record<string, ConfigKeyHint> = {
   keepMovingAfterJumpThreshold: {
     step: 0.5,
     unit: 'm/s',
-    note: 'Landing with move input and a vertical speed above this zeroes the vertical speed.',
+    note: "A landing with move input zeroes the vertical speed when it's above this, so the move goes on at once (-10: every landing slower than 10 m/s down; a touch while rising in a jump never is).",
   },
   wallMicroPush: {
     step: 0.01,
     min: 0,
     unit: 'm/s',
-    note: 'Speed away from a wall added while sliding along it: breaks the contact whose friction would hold the character up.',
+    note: 'Speed away from a wall added to a move the wall slide redirects: breaks the contact whose friction would hold the character up.',
   },
   wallNormalMaxY: {
     step: 0.05,
     min: 0,
     max: 1,
-    note: `Wall cast hits with a normal steeper than this (|y|) are floors or ceilings, not walls.\n${NEXT_WALL_CAST}`,
+    note: `A wall cast hit is a wall only when its normal's |y| is at most this (0.7: steeper than about 46°) or cos(maxWalkableAngle) (a slope too steep to walk is always a wall); flatter ones are floors, ceilings or slopes.\n${NEXT_WALL_CAST}`,
   },
   wallCastDistance: {
     step: 0.05,
     min: 0,
     unit: 'm',
-    note: `How far ahead the wall cast looks.\n${NEXT_WALL_CAST}`,
+    note: `How far the wall cast looks along the move (every step with a move; the slide takes only a wall that step reaches).\n${NEXT_WALL_CAST}`,
   },
   slopeSlideSpeed: {
     step: 1,

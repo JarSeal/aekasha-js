@@ -1,0 +1,15 @@
+{
+  "$schema": "../../../../.schemas/light.schema.json",
+  "lightProps": {
+    "type": "AMBIENT",
+    "color": "#dfe8ff",
+    "intensity": 0.35
+  },
+  "entityOpts": {
+    "appId": "characterCourseAmbient",
+    "debugData": {
+      "name": "Character course ambient fill",
+      "description": "Low-intensity baseline fill so shadowed geometry isn't pure black: characterCourseSun is the dominant light."
+    }
+  }
+}

@@ -27,6 +27,8 @@ export type BaselineEntry = {
   steps?: number;
   /** The characters' path hash over the probe's steps (p610 D6) */
   pathHash?: string;
+  /** Each character's own path hash by id (p072 D1): a changed `pathHash` names who moved */
+  pathHashes?: Record<string, string>;
   pathSteps?: number;
   probeConfig?: string;
   /** File name in the baseline folder */
@@ -43,6 +45,24 @@ export type BaselineEntry = {
   axe?: DebuggerAxeCounts;
   recordedAt: string;
   commit: string;
+};
+
+/** The characters whose own path differs from the baseline's (p072 D1), as a suffix for the
+ * failure: `; changed: a, b` (added and gone ones too), empty without per-character hashes */
+export const getChangedCharacters = (
+  entry: Pick<BaselineEntry, 'pathHashes'>,
+  result: Pick<RunResult, 'pathHashes'>
+) => {
+  const base = entry.pathHashes;
+  const run = result.pathHashes;
+  if (!base || !run) return '';
+  const ids = [...new Set([...Object.keys(base), ...Object.keys(run)])].sort();
+  const changed = ids.flatMap((id) => {
+    if (!(id in base)) return [`${id} (new)`];
+    if (!(id in run)) return [`${id} (gone)`];
+    return base[id] === run[id] ? [] : [id];
+  });
+  return changed.length ? `; changed: ${changed.join(', ')}` : '';
 };
 
 /** A backend's `baseline.json`: an entry per scene and configuration (`runKey`) */
@@ -67,6 +87,7 @@ export type RunResult = {
   hash?: string;
   steps?: number;
   pathHash?: string;
+  pathHashes?: Record<string, string>;
   pathSteps?: number;
   probeConfig?: string;
   snapshotFile?: string;
@@ -214,7 +235,13 @@ export const recordBaseline = (opts: {
     if (r.status !== 'PASS' && r.status !== 'NEW') continue;
     const entry: BaselineEntry = { recordedAt: opts.now, commit: opts.commit };
     if (r.hash) Object.assign(entry, { hash: r.hash, steps: r.steps, probeConfig: r.probeConfig });
-    if (r.pathHash) Object.assign(entry, { pathHash: r.pathHash, pathSteps: r.pathSteps });
+    if (r.pathHash) {
+      Object.assign(entry, {
+        pathHash: r.pathHash,
+        pathHashes: r.pathHashes,
+        pathSteps: r.pathSteps,
+      });
+    }
     if (r.systemOrder) entry.systemOrder = r.systemOrder;
     if (r.tabOrder) entry.tabOrder = r.tabOrder;
     if (r.axe) entry.axe = r.axe;

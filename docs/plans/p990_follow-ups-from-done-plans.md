@@ -223,7 +223,6 @@ Each item names the plan it came from; the full plan text is in git history (e.g
 
 ## Characters
 
-- **`isMovingTowardsImpossibleSlope` is a dead field** (p067): the dynamic controller's data declares it (`features/character/controllers/dynamic/DynamicCharacterData.ts`), but nothing writes it, and the character state window shows it as it is. Implement it or remove it.
 - **Rebuilding the body for baked config keys** (p069's Phase 4, dropped): the character state window keeps the keys baked into the colliders (`config.bakedKeys`, eg. `_radius`) locked. A rebuild swaps the colliders in place (async in `WORKER_THREAD` mode; the physics API (`aekasha/physics`) has no helper that adds colliders to an existing entity), must keep the character on a moving platform, and must rebuild back on undo. Saved values are applied after the colliders exist, so saved baked values would need a rebuild right after creation, or to be read before `getDimensions` and kept out of `initialConfig`. The app owns the visual, so a resized capsule wouldn't match the model.
 - **Saving tuned character values into the scene source** (p069): there's no character JSON schema yet, so the state window's copy-out (as code) is the bridge.
 - **Configurable character gizmo colours** (p068): they're constants (`GIZMO_COLORS` in `features/character/debug/_dbg__CharacterGizmos.ts`).

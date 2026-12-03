@@ -14,6 +14,7 @@ import { setSurfaceSunSource } from 'aekasha/surface';
 import { registerTerrainGenerators, registerTerrainScatter } from 'aekasha/toolkit/terrain';
 import { registerSpinSystem } from './app/examples/ecs/SpinSystem';
 import { registerGymDummyBrain } from './app/scenes/thirdPersonGymScene/GymDummyBrain';
+import { registerCourseScriptBrain } from './app/scenes/characterCourse/CourseScriptBrain';
 
 /**
  * The app's own feature: wires the app's and the toolkit's ECS systems and hooks into the engine.
@@ -37,6 +38,7 @@ export const appECSPlugins: EngineFeature = {
     });
     // The app's brain kinds (a brain goes with its character, so no scene adds a system for it)
     registerGymDummyBrain();
+    registerCourseScriptBrain();
     // The toolkit's terrain block generators (`noiseTerrain`, `rulesTerrain`), which blocks name
     registerTerrainGenerators();
     // The toolkit's terrain scatter generator (`terrainScatter`), which scatters name

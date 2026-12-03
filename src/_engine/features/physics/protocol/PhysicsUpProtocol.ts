@@ -425,6 +425,11 @@ export type PhysicsUpProtocol =
     | { type: PhysicsProtocolType.COLL_SET_ENABLED; colliderId: number; enabled: boolean }
     | { type: PhysicsProtocolType.COLL_FRICTION; colliderId: number }
     | { type: PhysicsProtocolType.COLL_SET_FRICTION; colliderId: number; friction: number }
+    | {
+        type: PhysicsProtocolType.COLL_SET_FRICTION_COMBINE_RULE;
+        colliderId: number;
+        rule: 'MAX' | 'MULTIPLY' | 'MIN' | 'AVERAGE';
+      }
     | { type: PhysicsProtocolType.COLL_RESTITUTION; colliderId: number }
     | { type: PhysicsProtocolType.COLL_SET_RESTITUTION; colliderId: number; restitution: number }
     | { type: PhysicsProtocolType.COLL_MASS; colliderId: number }

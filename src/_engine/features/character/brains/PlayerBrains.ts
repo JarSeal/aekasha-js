@@ -10,9 +10,10 @@ import { getMainCamera } from '../../../kernel/camera/Camera';
 import { getECSWorld } from '../../../kernel/ecs/ECS';
 import { ComponentType } from '../../../kernel/ecs/ECSCoreComponents';
 import { addIntentMove, yawFromDirection } from '../CharacterIntent';
-import type { CharacterIntent } from '../CharacterTypes';
+import type { CharacterConfigValues, CharacterIntent } from '../CharacterTypes';
 import type { ActorBrain } from '../ActorTypes';
 import { registerBrainKind } from '../ActorKinds';
+import { getCharacterById } from '../Character';
 
 // The engine's player brains (p603 C4, p610 D5): each owns an action map (`<characterId>:input`,
 // GAMEPLAY context) read at the step, so the intent is written once per fixed step from the same
@@ -89,8 +90,11 @@ export type TankBrainParams = PlayerBrainCommonParams & {
 export type WorldFixedBrainParams = PlayerBrainCommonParams & {
   /** Each action's bindings (an action without any reads idle). */
   bindings: ActionBindings<DirectionalBrainActions>;
-  /** When the move stops, keep turning in place (at `_rotateSpeed`) until the character faces the
-   * last direction it moved in: a tap turns it all the way. Default false. */
+  /** When the move stops, keep turning in place (at `rotateSpeed`) until the character faces the
+   * last direction it moved in: a tap turns it all the way. Sets the controller's
+   * `turnToLastMoveDirection` unless the character's `config` gives it; the brain reads the
+   * controller's at the release (a debug edit counts), and acts only while its
+   * `turnToMoveDirection` is on too (it finishes that turn). Default true. */
   turnToLastMoveDirection?: boolean;
   /**
    * With `turnToLastMoveDirection`: a diagonal held this long (ms, counted in steps) before the
@@ -139,13 +143,13 @@ const applyStateAction = (
   else if (action.pressedCount % 2 === 1) intent[key] = !intent[key];
 };
 
-/** The parts every player brain has: the map, jump, run and crouch, and its config default. */
+/** The parts every player brain has: the map, jump, run and crouch, and its config defaults. */
 const createPlayerBrain = <TActions extends ActionDefs & typeof COMMON_ACTIONS>(
   kind: string,
   characterId: string,
   actions: TActions,
   params: PlayerBrainCommonParams & { bindings: ActionBindings<TActions> },
-  turnsToMoveDirection: boolean,
+  configDefaults: CharacterConfigValues,
   thinkMove: (map: ActionMap<TActions>, intent: CharacterIntent, step: number, dt: number) => void
 ): ActorBrain<CharacterIntent> => {
   const map: ActionMap<TActions> = createActionMap({
@@ -160,9 +164,7 @@ const createPlayerBrain = <TActions extends ActionDefs & typeof COMMON_ACTIONS>(
   const crouchMode = params.crouchMode ?? 'TOGGLE';
   return {
     kind,
-    configDefaults: Object.freeze({
-      turnToMoveDirection: params.turnToMoveDirection ?? turnsToMoveDirection,
-    }),
+    configDefaults: Object.freeze(configDefaults),
     think: (intent, step, dt) => {
       thinkMove(map, intent, step, dt);
       if (common.read('jump').pressedCount > 0) intent.jump = true;
@@ -215,17 +217,33 @@ type LastHeadingFn = (
   worldZ: number
 ) => void;
 
+/** A turn setting of the character's controller (a debug edit included), or `fallback` for a
+ * controller without the key, or before the character exists. */
+const readControllerFlag = (characterId: string, key: string, fallback: boolean) => {
+  const value = getCharacterById(characterId)?.controller?.config?.values[key];
+  return typeof value === 'boolean' ? value : fallback;
+};
+
+/** The `WORLD_FIXED` and `CAMERA_RELATIVE` brains' config defaults: both turns on unless the
+ * params turn them off. */
+const getDirectionalConfigDefaults = (params: WorldFixedBrainParams): CharacterConfigValues => ({
+  turnToMoveDirection: params.turnToMoveDirection ?? true,
+  turnToLastMoveDirection: params.turnToLastMoveDirection ?? true,
+});
+
 /**
- * D10's turn to the last heading (`turnToLastMoveDirection`), or null when it's off. While there's
- * move input it remembers the move's yaw and leaves `faceYaw` to the controller's turn toward the
- * move; on the first step without one it writes the last heading to `faceYaw`, which the
- * controller turns toward until it's reached. The last heading is the last diagonal when one was
- * held within `releaseGraceMs` (counted in steps) of the move's last step, else the last move. A
- * turn in the intent (code, before the brain) cancels it, and a `faceYaw` written by anyone else
- * is left alone (and kept over the last heading).
+ * The turn to the last heading (`turnToLastMoveDirection`, on by default). While there's move
+ * input it remembers the move's yaw and leaves `faceYaw` to the controller's
+ * turn toward the move; on the first step without one it writes the last heading to `faceYaw`,
+ * which the controller turns toward until it's reached. The last heading is the last diagonal when
+ * one was held within `releaseGraceMs` (counted in steps) of the move's last step, else the last
+ * move. A turn in the intent (code, before the brain) cancels it, and a `faceYaw` written by
+ * anyone else is left alone (and kept over the last heading). At the release it writes nothing
+ * unless the character's controller has `turnToLastMoveDirection` and `turnToMoveDirection` on
+ * (the params' values for a controller without the keys).
  */
-const createLastHeading = (params: WorldFixedBrainParams): LastHeadingFn | null => {
-  if (!params.turnToLastMoveDirection) return null;
+const createLastHeading = (params: WorldFixedBrainParams, characterId: string): LastHeadingFn => {
+  const defaults = getDirectionalConfigDefaults(params);
   const graceMs = Math.max(0, params.releaseGraceMs ?? DEFAULT_RELEASE_GRACE_MS);
   let isMoving = false;
   let lastStep = -1;
@@ -262,6 +280,17 @@ const createLastHeading = (params: WorldFixedBrainParams): LastHeadingFn | null 
     isMoving = false;
     // Someone else's heading wins (eg. code aiming the character)
     if (intent.faceYaw !== null) return;
+    // Off, or no turn toward the move to finish
+    if (
+      !readControllerFlag(
+        characterId,
+        'turnToLastMoveDirection',
+        !!defaults.turnToLastMoveDirection
+      ) ||
+      !readControllerFlag(characterId, 'turnToMoveDirection', !!defaults.turnToMoveDirection)
+    ) {
+      return;
+    }
     const isDiagonalRecent = diagonalStep >= 0 && (lastStep - diagonalStep) * dt * 1000 <= graceMs;
     writtenYaw = isDiagonalRecent ? diagonalYaw : lastYaw;
     intent.faceYaw = writtenYaw;
@@ -273,27 +302,34 @@ export const createTankBrain = (
   params: TankBrainParams,
   characterId: string
 ): ActorBrain<CharacterIntent> =>
-  createPlayerBrain('TANK', characterId, TANK_ACTIONS, params, false, (map, intent) => {
-    intent.turn += map.read('turn').value;
-    intent.moveForward += map.read('forward').value;
-  });
+  createPlayerBrain(
+    'TANK',
+    characterId,
+    TANK_ACTIONS,
+    params,
+    { turnToMoveDirection: params.turnToMoveDirection ?? false },
+    (map, intent) => {
+      intent.turn += map.read('turn').value;
+      intent.moveForward += map.read('forward').value;
+    }
+  );
 
 /** Makes a `WORLD_FIXED` player brain ({@link WorldFixedBrainParams}): up is North (-Z). */
 export const createWorldFixedBrain = (
   params: WorldFixedBrainParams,
   characterId: string
 ): ActorBrain<CharacterIntent> => {
-  const lastHeading = createLastHeading(params);
+  const lastHeading = createLastHeading(params, characterId);
   return createPlayerBrain(
     'WORLD_FIXED',
     characterId,
     DIRECTIONAL_ACTIONS,
     params,
-    true,
+    getDirectionalConfigDefaults(params),
     (map, intent, step, dt) => {
       const move = map.read('move');
       if (move.value !== 0) addIntentMove(intent, move.x, -move.y);
-      lastHeading?.(intent, step, dt, move, move.x, -move.y);
+      lastHeading(intent, step, dt, move, move.x, -move.y);
     }
   );
 };
@@ -305,17 +341,17 @@ export const createCameraRelativeBrain = (
   characterId: string
 ): ActorBrain<CharacterIntent> => {
   const cameraEntityId = params.cameraEntityId;
-  const lastHeading = createLastHeading(params);
+  const lastHeading = createLastHeading(params, characterId);
   return createPlayerBrain(
     'CAMERA_RELATIVE',
     characterId,
     DIRECTIONAL_ACTIONS,
     params,
-    true,
+    getDirectionalConfigDefaults(params),
     (map, intent, step, dt) => {
       const move = map.read('move');
       if (move.value === 0) {
-        lastHeading?.(intent, step, dt, move, 0, 0);
+        lastHeading(intent, step, dt, move, 0, 0);
         return;
       }
       // Up = the camera's forward f, right = f turned 90° clockwise seen from above: (-f.z, f.x)
@@ -323,7 +359,7 @@ export const createCameraRelativeBrain = (
       const worldX = f.x * move.y - f.z * move.x;
       const worldZ = f.z * move.y + f.x * move.x;
       addIntentMove(intent, worldX, worldZ);
-      lastHeading?.(intent, step, dt, move, worldX, worldZ);
+      lastHeading(intent, step, dt, move, worldX, worldZ);
     }
   );
 };

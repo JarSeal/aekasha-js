@@ -16,6 +16,7 @@ import type { MultibodyJointParams } from '../../types/PhysicsJointTypes';
 import { FeatureType, QueryFilterFlags } from '../../types/PhysicsQueryTypes';
 import type { WorldAPI } from '../../types/PhysicsWorldTypes';
 import { initPhysicsEngine } from '../../PhysicsUtils';
+import { physicsSwitchColl } from '../../worker/PhysicsSwitchColl';
 import { physicsSwitchWorld } from '../../worker/PhysicsSwitchWorld';
 import { backend, colliders, multibodyParents, rigidBodies } from './RapierState';
 
@@ -66,6 +67,25 @@ describe('EngineRapier', () => {
     );
     // Rapier's default stays for one that doesn't ask
     expect(engAPI.createCollider({ type: 'BALL', radius: 0.5 }).frictionSync()).toBe(0.5);
+  });
+
+  it("sets a live collider's friction combine rule, directly and through the worker switch", async () => {
+    const ball = engAPI.createCollider({ type: 'BALL', radius: 0.5 });
+    const rapierCollider = () => backend.world.getCollider(colliders.get(ball.id)!);
+    expect(rapierCollider().frictionCombineRule()).toBe(RAPIER.CoefficientCombineRule.Average);
+    ball.setFrictionCombineRule('MIN');
+    expect(rapierCollider().frictionCombineRule()).toBe(RAPIER.CoefficientCombineRule.Min);
+    await physicsSwitchColl(
+      {
+        type: PhysicsProtocolType.COLL_SET_FRICTION_COMBINE_RULE,
+        colliderId: ball.id,
+        rule: 'AVERAGE',
+      },
+      world,
+      engAPI,
+      () => {}
+    );
+    expect(rapierCollider().frictionCombineRule()).toBe(RAPIER.CoefficientCombineRule.Average);
   });
 
   it("never writes the parent into the caller's params (R3)", () => {

@@ -23,17 +23,21 @@ import { getECSWorld } from '../../../../kernel/ecs/ECS';
 import { ComponentType } from '../../../../kernel/ecs/ECSCoreComponents';
 import type { RigidBodyParams } from '../../../physics/types/PhysicsBodyTypes';
 import type { ColliderParams } from '../../../physics/types/PhysicsColliderTypes';
+import type { PhysVector } from '../../../physics/types/PhysicsCommonTypes';
 import type { EntityWorldBounds } from '../../../physics/types/PhysicsWorldBoundsTypes';
-import { createCast } from './Casts';
+import { createCast, isWorkerTarget } from './Casts';
 import { updateCrouch } from './Crouch';
 import {
   BAKED_CONFIG_KEYS,
   createDynamicCharacterData,
   DERIVED_CONFIG,
+  toCurrentConfigKey,
   type DynamicCharacterConfig,
   type DynamicCharacterContext,
   type DynamicCharacterController,
   type DynamicCharacterDataObjects,
+  type DynamicCharacterDeprecatedConfig,
+  type DynamicCharacterGrip,
 } from './DynamicCharacterData';
 import {
   applyPendingLanding,
@@ -41,6 +45,7 @@ import {
   refreshFloorNormal,
   updateFalling,
 } from './Floor';
+import { updateFriction } from './Friction';
 import { tryJump, updateJumpPhase } from './Jump';
 import {
   moveFromIntent,
@@ -61,8 +66,9 @@ import { createWallSensorHandler } from './Wall';
 export type DynamicCharacterParams = {
   /** The body's shape and kind (default `HUMANOID_CAPSULE`). */
   body?: CharacterBodyPlan;
-  /** The configuration, over the defaults (see {@link DynamicCharacterConfig}). */
-  config?: Partial<DynamicCharacterConfig>;
+  /** The configuration, over the defaults (see {@link DynamicCharacterConfig}; a deprecated key
+   * writes its new one, with a warning). */
+  config?: Partial<DynamicCharacterConfig> & DynamicCharacterDeprecatedConfig;
 };
 
 /** {@link createDynamicCharacter}'s options. */
@@ -113,13 +119,13 @@ export type DynamicCharacter = {
   };
 };
 
-/** The collider roles the controller needs from a body plan. */
-const REQUIRED_COLLIDER_ROLES: CharacterColliderRole[] = [
-  'MAIN',
-  'CROUCH',
-  'WALL_SENSOR',
-  'FLOOR_SENSOR',
-];
+/** Rapier's friction and combine rule for a collider that sets none. */
+const DEFAULT_FRICTION = 0.5;
+const DEFAULT_FRICTION_COMBINE_RULE = 'AVERAGE';
+
+/** The collider roles the controller needs from a body plan (`CROUCH` only without a crouch
+ * pose). */
+const REQUIRED_COLLIDER_ROLES: CharacterColliderRole[] = ['MAIN', 'WALL_SENSOR', 'FLOOR_SENSOR'];
 
 /**
  * The tick: run by Character.ts's controller system once per fixed physics sub-step. The per-step
@@ -154,7 +160,7 @@ const tickDynamicCharacter = (
   const wantsJump = intent.jump;
   clearIntentSubStep(intent);
   state.isRunning = intent.run;
-  updateCrouch(c, intent.crouch, isControlled);
+  updateCrouch(c, intent.crouch, isControlled, stepMs);
 
   if (isControlled && !state.isTumbling) {
     turnFromIntent(c, turnInput, intent.faceYaw, worldMoveX, worldMoveZ, dt);
@@ -163,6 +169,7 @@ const tickDynamicCharacter = (
   updateTumbling(c, step, stepMs, isControlled);
   updateGettingUp(c, step, stepMs, isControlled);
   updateFalling(c, step, stepMs);
+  updateFriction(c, isControlled);
 
   const worldVelo = writeVelocityState(c);
   followMovingPlatform(c, isControlled, dt);
@@ -181,15 +188,25 @@ const tickDynamicCharacter = (
 const createContext = (
   id: string,
   data: DynamicCharacterDataObjects,
+  bodyPlan: CharacterBodyPlan,
   dims: CharacterDimensions
 ): DynamicCharacterContext => ({
   id,
+  bodyPlan,
   // Set once createCharacter resolves, before the sensors fire or the tick runs
   character: null!,
   body: null!,
   bodyId: -1,
+  mass: 1,
   mainCollider: null!,
-  crouchCollider: null!,
+  crouchCollider: null,
+  wallSensorCollider: null!,
+  mainCapsule: null,
+  restTranslations: { main: { x: 0, y: 0, z: 0 }, wallSensor: { x: 0, y: 0, z: 0 } },
+  grip: {
+    main: { friction: DEFAULT_FRICTION, rule: DEFAULT_FRICTION_COMBINE_RULE },
+    crouch: { friction: DEFAULT_FRICTION, rule: DEFAULT_FRICTION_COMBINE_RULE },
+  },
   state: data.state,
   config: data.config,
   internal: data.internal,
@@ -204,17 +221,37 @@ const createContext = (
     hit: { isValid: false, normal: new THREE.Vector3(), distance: 0 },
   },
   floor: { cast: createCast() },
+  standUp: { inFlight: false, isBlocked: false },
 });
 
+/** Keeps a capsule's friction and combine rule from its params (Rapier's defaults for those not
+ * given). */
+const readGrip = (grip: DynamicCharacterGrip, params: ColliderParams) => {
+  grip.friction = params.friction ?? DEFAULT_FRICTION;
+  grip.rule = params.frictionCombineRule ?? DEFAULT_FRICTION_COMBINE_RULE;
+};
+
+/** Keeps a collider's translation from its params (the origin when it has none). */
+const readRestTranslation = (rest: PhysVector, params: ColliderParams) => {
+  rest.x = params.translation?.x ?? 0;
+  rest.y = params.translation?.y ?? 0;
+  rest.z = params.translation?.z ?? 0;
+};
+
 /** The body plan's colliders (all sharing one rigid body), with the controller's parts added by
- * role: the crouch collider starts disabled, and the sensors get their collision handlers. Throws
- * on a missing role. */
+ * role: the capsules' friction is kept as the context's grip (switched by `updateFriction`), the
+ * crouch pose's colliders their standing translations, a `CROUCH` collider (a plan without a
+ * crouch pose) starts disabled, and the sensors get their collision handlers. Throws on a missing
+ * role. */
 const getBodyColliders = (c: DynamicCharacterContext, body: CharacterBodyPlan) => {
   // Capsule radii must be explicit: the Physics API doesn't derive them from the mesh
   const bodyColliders = body.getColliders(c.dims, c.config);
-  const indexes = {} as Record<CharacterColliderRole, number>;
-  for (let i = 0; i < REQUIRED_COLLIDER_ROLES.length; i++) {
-    const role = REQUIRED_COLLIDER_ROLES[i];
+  const indexes = {} as Partial<Record<CharacterColliderRole, number>>;
+  const roles: CharacterColliderRole[] = body.getCrouchPose
+    ? REQUIRED_COLLIDER_ROLES
+    : [...REQUIRED_COLLIDER_ROLES, 'CROUCH'];
+  for (let i = 0; i < roles.length; i++) {
+    const role = roles[i];
     const index = bodyColliders.findIndex((collider) => collider.role === role);
     if (index === -1) {
       throw new Error(
@@ -226,10 +263,20 @@ const getBodyColliders = (c: DynamicCharacterContext, body: CharacterBodyPlan) =
   const params: ColliderParams[] = bodyColliders.map(({ role, params }) => {
     switch (role) {
       case 'MAIN':
+        readGrip(c.grip.main, params);
+        readRestTranslation(c.restTranslations.main, params);
+        if (params.type === 'CAPSULE') {
+          // 0 or none is the physics backend's default size (0.25), as it builds the shape
+          c.mainCapsule = { halfHeight: params.halfHeight || 0.25, radius: params.radius || 0.25 };
+        }
         return { ...params, enabled: true };
       case 'CROUCH':
+        // A plan with a crouch pose doesn't use it
+        if (body.getCrouchPose) return params;
+        readGrip(c.grip.crouch, params);
         return { ...params, enabled: false };
       case 'WALL_SENSOR':
+        readRestTranslation(c.restTranslations.wallSensor, params);
         return { ...params, collisionEventFn: createWallSensorHandler(c) };
       case 'FLOOR_SENSOR':
         return { ...params, collisionEventFn: createFloorSensorHandler(c) };
@@ -244,7 +291,7 @@ const getBodyColliders = (c: DynamicCharacterContext, body: CharacterBodyPlan) =
 const attachBody = (
   c: DynamicCharacterContext,
   character: CharacterObject,
-  indexes: Record<CharacterColliderRole, number>
+  indexes: Partial<Record<CharacterColliderRole, number>>
 ) => {
   const ecsWorld = getECSWorld();
   const entityId = character.entityId;
@@ -261,8 +308,10 @@ const attachBody = (
     ecsWorld.getComponent(entityId, ComponentType.COLLIDER),
     `Could not find character colliders for entity id: '${entityId}'.`
   );
-  c.mainCollider = liveColliders[indexes.MAIN];
-  c.crouchCollider = liveColliders[indexes.CROUCH];
+  // getBodyColliders checked the roles it needs
+  c.mainCollider = liveColliders[indexes.MAIN!];
+  c.wallSensorCollider = liveColliders[indexes.WALL_SENSOR!];
+  c.crouchCollider = indexes.CROUCH === undefined ? null : liveColliders[indexes.CROUCH];
 };
 
 /** The controller's configuration hooks: `applyDefaults` sets each value the creation options
@@ -277,10 +326,11 @@ const createControllerConfig = (
     bakedKeys: BAKED_CONFIG_KEYS,
     onChange: (key) => DERIVED_CONFIG.get(key)?.(config, internal),
     applyDefaults: (defaults: CharacterConfigValues) => {
-      for (const key of Object.keys(defaults)) {
+      for (const defaultKey of Object.keys(defaults)) {
+        const key = toCurrentConfigKey(defaultKey);
         if (givenConfigKeys.has(key) || !Object.prototype.hasOwnProperty.call(values, key))
           continue;
-        values[key] = defaults[key];
+        values[key] = defaults[defaultKey];
         DERIVED_CONFIG.get(key)?.(config, internal);
       }
     },
@@ -312,7 +362,7 @@ export const createDynamicCharacter = async (
   } = opts;
 
   const data = createDynamicCharacterData(opts.config);
-  const c = createContext(id, data, body.getDimensions(data.config));
+  const c = createContext(id, data, body, body.getDimensions(data.config));
   const { intent } = c;
   const colliders = getBodyColliders(c, body);
   const rigidBodyParams: RigidBodyParams = {
@@ -344,6 +394,9 @@ export const createDynamicCharacter = async (
     throw err;
   }
   attachBody(c, character, colliders.indexes);
+  // Standing (a CROUCH collider starts disabled); massSync is MAIN_THREAD only,
+  // and there no await may let a step run before the controller is in place
+  c.mass = isWorkerTarget() ? await c.body.mass() : c.body.massSync();
   if (locomotionStateListener) onLocomotionStateChange(id, locomotionStateListener);
 
   const controller: DynamicCharacterController = {

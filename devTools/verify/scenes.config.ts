@@ -672,6 +672,16 @@ export const SCENE_VERIFY_CONFIG: Record<string, SceneVerifyConfig> = {
     // freeze
     probeSteps: 360,
   },
+  characterCourse: {
+    // 10 s: every station's scripted character runs its script (the longest, the slopes' ten
+    // jumps and the box stack's, end by about 8 s)
+    probeSteps: 600,
+    unstableHash: {
+      reason:
+        "in the worker targets its characters aren't deterministic (they tick on the main thread against the latched snapshot and async casts: p428) and push the hashed bodies around",
+      configs: ['workerSab', 'workerMsg'],
+    },
+  },
   thirdPersonGymScene: {
     // 10 s of the input script: the two players walk, turn, run, crouch and jump, the dummy loops
     probeSteps: 600,

@@ -4,6 +4,7 @@ import {
   getPhysicsSnapshotStepIndex,
   getPhysicsSubStepIndex,
 } from '../../../physics/PhysicsStepping';
+import type { RigidBodyAPI } from '../../../physics/types/PhysicsBodyTypes';
 import type { ColliderAPI } from '../../../physics/types/PhysicsColliderTypes';
 import {
   QueryFilterFlags,
@@ -22,6 +23,7 @@ import {
   setVec,
 } from './Casts';
 import type { DynamicCharacterContext } from './DynamicCharacterData';
+import { isRisingInJump } from './Jump';
 
 // The ground: the floor sensor (grounded, stairs, moving platforms, landing, tumbling on a hard
 // landing), the floor ray (the ground normal and whether it's walkable) and falling.
@@ -29,7 +31,8 @@ import type { DynamicCharacterContext } from './DynamicCharacterData';
 const _groundDot = new THREE.Vector3();
 
 /** A floor ray's result, resolved at `step`: its record, the ground normal and whether the ground
- * is walkable. */
+ * is walkable. A miss (high in the air, over a drop) keeps the last ground's normal and
+ * walkability, so the air control never pushes uphill on a slope the character just left. */
 const applyFloorHit = (
   c: DynamicCharacterContext,
   hit: RayColliderIntersectionAPI | null,
@@ -38,27 +41,20 @@ const applyFloorHit = (
   const { record, shot } = c.floor.cast;
   const { state } = c;
   resolveCastRecord(record, shot, hit ? hit.timeOfImpact : -1, step);
-  if (hit) {
-    const { origin, dir, point } = record;
-    point.x = origin.x + dir.x * hit.timeOfImpact;
-    point.y = origin.y + dir.y * hit.timeOfImpact;
-    point.z = origin.z + dir.z * hit.timeOfImpact;
-    copyVec(record.normal, hit.normal);
-  }
+  if (!hit) return;
+  const { origin, dir, point } = record;
+  point.x = origin.x + dir.x * hit.timeOfImpact;
+  point.y = origin.y + dir.y * hit.timeOfImpact;
+  point.z = origin.z + dir.z * hit.timeOfImpact;
+  copyVec(record.normal, hit.normal);
   const groundNormal = state.groundNormal;
-  if (hit) {
-    groundNormal.x = hit.normal.x;
-    groundNormal.y = hit.normal.y;
-    groundNormal.z = hit.normal.z;
-  } else {
-    groundNormal.x = 0;
-    groundNormal.y = 1;
-    groundNormal.z = 0;
-  }
+  groundNormal.x = hit.normal.x;
+  groundNormal.y = hit.normal.y;
+  groundNormal.z = hit.normal.z;
   const groundDot = _groundDot
     .set(groundNormal.x, groundNormal.y, groundNormal.z)
     .dot(LEVEL_GROUND_NORMAL);
-  state.groundIsWalkable = !hit || groundDot > c.internal.maxWalkableAngleCos;
+  state.groundIsWalkable = groundDot > c.internal.maxWalkableAngleCos;
 };
 
 /** Casts the floor ray straight down from the body's center and updates the ground normal and
@@ -71,7 +67,10 @@ export const refreshFloorNormal = (c: DynamicCharacterContext) => {
   castPos.x = pose[0];
   castPos.y = pose[1];
   castPos.z = pose[2];
-  const probes = state.isCrouching ? c.dims.crouching : c.dims.standing;
+  // A leaning crouch (a body plan's crouch pose) keeps the body's center and its support where they
+  // are standing; only a crouch collider swapped in shortens the body
+  const probes =
+    state.isCrouching && !c.bodyPlan.getCrouchPose ? c.dims.crouching : c.dims.standing;
   recordCastShot(cast.shot, castPos, rayDown, probes.floorRayLength, state.isCrouching);
   const world = getPhysicsWorld();
   if (!isWorkerTarget()) {
@@ -115,11 +114,13 @@ export const refreshFloorNormal = (c: DynamicCharacterContext) => {
 };
 
 /** A landing the floor sensor recorded: with move input, it keeps the horizontal speed and drops
- * the vertical. Right after the tick reads the body. */
+ * the vertical, unless the character is still rising in a jump (the sensor brushing an edge on the
+ * way up never cuts the jump). Right after the tick reads the body, before the jump phase ends. */
 export const applyPendingLanding = (c: DynamicCharacterContext) => {
   const { internal, vels } = c;
   if (!internal.pendingLanding) return;
   internal.pendingLanding = false;
+  if (isRisingInJump(c)) return;
   if (c.config.keepMovingAfterJumpThreshold < vels[1]) {
     vels[1] = 0;
     c.body.setLinvel(setVec(vels[0], 0, vels[2]), true);
@@ -127,24 +128,97 @@ export const applyPendingLanding = (c: DynamicCharacterContext) => {
 };
 
 /** `isFalling`: off the ground for longer than `isFallingThreshold`, counted from the step the
- * character left it. */
+ * character left it. Leaving ground too steep to walk (the floor ray's last hit, from before it
+ * left) uses up the grace jump. */
 export const updateFalling = (c: DynamicCharacterContext, step: number, stepMs: number) => {
   const { state, internal } = c;
   if (state.isGrounded) {
     internal.isFallingStartStep = -1;
+    internal.graceJumpUsed = false;
     state.isFalling = false;
   } else if (internal.isFallingStartStep < 0) {
     internal.isFallingStartStep = step;
+    if (!state.groundIsWalkable && !state.isOnStairs) internal.graceJumpUsed = true;
   } else if ((step - internal.isFallingStartStep) * stepMs > c.config.isFallingThreshold) {
     state.isFalling = true;
   }
 };
 
-/** The user data the floor sensor reads from the body under the character. */
-type FloorUserData = {
+/** What the controller reads from a floor body's user data: the flags a scene or the toolkit sets
+ * on a body for the character standing on it. */
+export type FloorUserData = {
+  /** Stairs (eg. a ramp collider over the steps): `isOnStairs`, no sliding on them. */
   isStairs?: boolean;
-  stairsColliderIndex?: number | number[]; // Support array or number
+  /** A moving platform (the toolkit's `createMovingPlatform`): the character rides it, and the body
+   * keeps the platform's motion next to the flag (`Platform.ts`). */
   isMovingPlatform?: boolean;
+  /** A trampoline: a jump off it is `jumpMultiplier` times as fast (> 1 jumps higher; the largest of
+   * the floors under the character counts). Landing on it without jumping bounces by its
+   * collider's restitution alone. */
+  jumpMultiplier?: number;
+};
+
+/** The user data of `body` (a floor body: under the floor sensor or touching it), or undefined
+ * without a body. Synchronous on every target (the worker's proxy keeps its own copy). */
+export const readFloorUserData = (body: RigidBodyAPI | undefined): FloorUserData | undefined =>
+  body?.getUserDataSync() as FloorUserData | undefined;
+
+/** The floor sensor started touching `otherColliderId`: grounded, and a hard landing starts
+ * tumbling (which leaves the stairs and platform flags as they were); else a landing with move
+ * input is recorded, and the body's stairs and platform flags apply. */
+const onFloorTouchStart = (
+  c: DynamicCharacterContext,
+  otherColliderId: number,
+  userData: FloorUserData | undefined
+) => {
+  const { state, config, internal } = c;
+  internal.touchingGroundColliders.push(otherColliderId);
+  internal.touchingGroundJumpMultipliers.push(userData?.jumpMultiplier ?? 1);
+  state.isGrounded = true;
+
+  // In PHYSICS_ONLY mode physics alone moves the body: no tumble or landing of the controller's
+  const isControlled = c.appliedControlMode === 'CONTROLLED';
+  if (
+    isControlled &&
+    state.relVelocity.length > config.tumblingGroundSpeedThreshold &&
+    !internal.lastIsGroundedState
+  ) {
+    internal.pendingTumble = true;
+    return;
+  }
+
+  // Collision events run before the tick, so this sub-step's move input is still only in the
+  // intent
+  if (
+    isControlled &&
+    !state.isFalling &&
+    !internal.lastIsGroundedState &&
+    (state.hasMoveInput || hasMoveIntent(c.intent))
+  ) {
+    internal.pendingLanding = true;
+  }
+  internal.lastIsGroundedState = state.isGrounded;
+  if (userData?.isStairs) state.isOnStairs = true;
+  if (userData?.isMovingPlatform) state.isOnMovingPlatform = true;
+};
+
+/** The floor sensor stopped touching `otherColliderId`: not grounded once it touches nothing, and
+ * off the stairs or the platform when that body was one. */
+const onFloorTouchEnd = (
+  c: DynamicCharacterContext,
+  otherColliderId: number,
+  userData: FloorUserData | undefined
+) => {
+  const { state, internal } = c;
+  const index = internal.touchingGroundColliders.indexOf(otherColliderId);
+  if (index !== -1) {
+    internal.touchingGroundColliders.splice(index, 1);
+    internal.touchingGroundJumpMultipliers.splice(index, 1);
+  }
+  if (internal.touchingGroundColliders.length === 0) state.isGrounded = false;
+  internal.lastIsGroundedState = state.isGrounded;
+  if (userData?.isStairs) state.isOnStairs = false;
+  if (userData?.isMovingPlatform) state.isOnMovingPlatform = false;
 };
 
 /** The floor sensor's collision handler: grounded, stairs and moving platform state, landing, and
@@ -153,71 +227,11 @@ type FloorUserData = {
 export const createFloorSensorHandler =
   (c: DynamicCharacterContext) =>
   (collider1: ColliderAPI, collider2: ColliderAPI, started: boolean) => {
-    const { state, config, internal } = c;
-    // 1. Identify "The Other Collider" immediately
-    const isColl1Mine = collider1.parentId === c.bodyId;
-    const otherCollider = isColl1Mine ? collider2 : collider1;
-
-    // 2. Get the other body's userData ONCE
-    const otherBody = getPhysicsWorld().getRigidBodySync(otherCollider.parentId ?? -1);
-    const userData = otherBody?.getUserDataSync() as FloorUserData | undefined;
-
-    if (started) {
-      // --- STARTED TOUCHING ---
-      internal.touchingGroundColliders.push(otherCollider.id);
-      state.isGrounded = true;
-
-      // Tumble Check (in PHYSICS_ONLY mode, physics alone moves the body)
-      const isControlled = c.appliedControlMode === 'CONTROLLED';
-      if (
-        isControlled &&
-        state.relVelocity.length > config.tumblingGroundSpeedThreshold &&
-        !internal.lastIsGroundedState
-      ) {
-        internal.pendingTumble = true;
-        return;
-      }
-
-      // Keep Moving / Landing Logic. Collision events run before the tick, so this sub-step's
-      // move input is still only in the intent.
-      if (
-        isControlled &&
-        !state.isFalling &&
-        !internal.lastIsGroundedState &&
-        (state.hasMoveInput || hasMoveIntent(c.intent))
-      ) {
-        internal.pendingLanding = true;
-      }
-      internal.lastIsGroundedState = state.isGrounded;
-
-      // --- STAIRS CHECK ---
-      if (userData?.isStairs) {
-        state.isOnStairs = true;
-      }
-
-      // --- MOVING PLATFORM CHECK ---
-      if (userData?.isMovingPlatform) {
-        state.isOnMovingPlatform = true;
-      }
-    } else {
-      // --- STOPPED TOUCHING ---
-      const index = internal.touchingGroundColliders.indexOf(otherCollider.id);
-      if (index !== -1) {
-        internal.touchingGroundColliders.splice(index, 1);
-      }
-
-      if (internal.touchingGroundColliders.length === 0) {
-        state.isGrounded = false;
-      }
-
-      internal.lastIsGroundedState = state.isGrounded;
-
-      if (userData?.isStairs) {
-        state.isOnStairs = false;
-      }
-
-      if (userData?.isMovingPlatform) {
-        state.isOnMovingPlatform = false;
-      }
-    }
+    // The sensor's own collisionEventFn only fires for pairs that include it
+    const otherCollider = collider1.parentId === c.bodyId ? collider2 : collider1;
+    const userData = readFloorUserData(
+      getPhysicsWorld().getRigidBodySync(otherCollider.parentId ?? -1)
+    );
+    if (started) onFloorTouchStart(c, otherCollider.id, userData);
+    else onFloorTouchEnd(c, otherCollider.id, userData);
   };

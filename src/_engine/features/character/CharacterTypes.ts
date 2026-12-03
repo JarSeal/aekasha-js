@@ -20,10 +20,10 @@ export type CharacterIntent = {
   /** Move along the facing, after this sub-step's turn (+1 forward, -1 backward). Added to
    * `moveX`/`moveZ`. */
   moveForward: number;
-  /** Turn input, -1..1 (positive = left / counter-clockwise), at `_rotateSpeed`. Overrides
+  /** Turn input, -1..1 (positive = left / counter-clockwise), at `rotateSpeed`. Overrides
    * `faceYaw` and turning to the move direction for this sub-step. */
   turn: number;
-  /** Yaw to turn toward (radians, along the shortest way at `_rotateSpeed`), or null. Overrides
+  /** Yaw to turn toward (radians, along the shortest way at `rotateSpeed`), or null. Overrides
    * turning to the move direction. */
   faceYaw: number | null;
   /** Edge-triggered: the tick tries one jump and clears it. */
@@ -43,12 +43,33 @@ export type CharacterBodyData = {
   radius: number;
   /** Crouching height, from the bottom of the body to its top. */
   crouchHeight: number;
+  /** How far the body moves back as it crouches, 0..1: the share of the lean's forward reach of
+   * the body's middle (0: the feet stay and the body bows over them, 1: its middle stays over
+   * where it stood). Standing up moves it forward as much. */
+  crouchBalance: number;
   /** How much wider than the body the wall sensor is, as a fraction of `radius`. */
   skinThickness: number;
   /** Height of the floor sensor's center above the bottom of the body. */
   groundDetectorOffset: number;
   /** Floor sensor radius, as a fraction of `radius`. */
   groundDetectorRadius: number;
+};
+
+/** The movement settings every character controller takes by these names (the matching keys of
+ * its configuration, eg. `DynamicCharacterConfig`), so a brain's `configDefaults` or a game's
+ * tuning works on any of them. */
+export type CharacterMovementConfig = {
+  /** How long (ms) after leaving walkable ground without a jump the character can still jump,
+   * once (coyote time). 0: only from the ground. */
+  jumpGraceTime: number;
+  /** How much of the ground acceleration the character has in the air, 0..1: 0 can't change the
+   * velocity it left the ground with (it still turns), 1 steers as on the ground. */
+  airControl: number;
+  /** Crouching height, from the bottom of the body to its top (m). */
+  crouchHeight: number;
+  /** How long (ms) crouching down or standing up takes: the body plan's crouch pose (eg. the
+   * standing capsule leaning forward) moves over it. 0: at once. */
+  crouchTransitionTime: number;
 };
 
 /** The sizes of a character's probes in one stance (standing or crouching), in body space. */
@@ -88,6 +109,15 @@ export type CharacterCastRecord = {
   dir: { x: number; y: number; z: number };
   /** The cast's length along `dir` (m). */
   maxDistance: number;
+  /** The cast's shape: a `RAY`, or a `CYLINDER` or `CAPSULE` centered at `origin`, its axis along
+   * `rotation`'s Y (a capsule's `halfHeight` without its caps). */
+  shape: 'RAY' | 'CYLINDER' | 'CAPSULE';
+  /** Half the shape's height (0 for a ray). */
+  halfHeight: number;
+  /** The shape's radius (0 for a ray). */
+  radius: number;
+  /** The shape's world rotation (the identity for a ray and an upright cylinder). */
+  rotation: { x: number; y: number; z: number; w: number };
   /** Whether the cast hit something (a hit the controller then rejected counts too). */
   isHit: boolean;
   /** Distance to the hit along `dir` (valid when `isHit`). */
@@ -109,18 +139,35 @@ export type CharacterProbes = {
   colliderRoles: readonly string[];
   /** The last floor ray (straight down from the body's center). */
   floorRay: CharacterCastRecord;
-  /** The last wall shape-cast (a cylinder along the horizontal move direction). Fired only while
-   * the character is near a wall and moving, so it can be old: check `resolvedAtStep`. */
+  /** The last wall shape-cast (along the horizontal move direction: an upright cylinder, or a
+   * capsule leaning with the crouch pose). Fired only on steps with a move, so it can be old:
+   * check `resolvedAtStep`. */
   wallCast: CharacterCastRecord;
 };
 
 /** The collider roles the dynamic controller looks up. A body plan has exactly one collider for
- * each of them, and can add colliders with roles of its own (eg. `'TAIL'`).
- * - `MAIN`: the solid body while standing (enabled at creation).
- * - `CROUCH`: the solid body while crouching (the controller creates it disabled).
+ * each of them (`CROUCH` only without `getCrouchPose`), and can add colliders with roles of its
+ * own (eg. `'TAIL'`).
+ * - `MAIN`: the solid body (enabled at creation), posed by `getCrouchPose` while crouching.
+ * - `CROUCH`: the solid body while crouching, for a plan without `getCrouchPose` (the controller
+ *   creates it disabled and swaps it with `MAIN`).
  * - `WALL_SENSOR`: a sensor around the body that tells when a wall is near.
  * - `FLOOR_SENSOR`: a sensor under the body that tells when it is grounded. */
 export type CharacterColliderRole = 'MAIN' | 'CROUCH' | 'WALL_SENSOR' | 'FLOOR_SENSOR';
+
+/** A body plan's crouch pose at one blend: a rotation about a pivot, then a move, all in body
+ * space. The solid body (the dynamic controller's `MAIN`) and a visual that follows it are turned
+ * by `rotation` about `pivot` and moved by `translation`: a part at rest at `t` is at
+ * `pivot + rotation × (t − pivot) + translation`. The dynamic controller's `WALL_SENSOR` turns
+ * with `MAIN` and keeps its rest offset from it upright (its lift off the floor). */
+export type CharacterCrouchPose = {
+  /** The point the body turns about (eg. the capsule's bottom sphere's center). */
+  pivot: { x: number; y: number; z: number };
+  /** The turn, a unit quaternion (the identity standing). */
+  rotation: { x: number; y: number; z: number; w: number };
+  /** The move after the turn (eg. back, so a leaning body keeps its balance; zero standing). */
+  translation: { x: number; y: number; z: number };
+};
 
 /** One collider of a body plan. */
 export type CharacterBodyCollider = {
@@ -148,6 +195,10 @@ export type CharacterBodyPlan<Dims extends CharacterDimensions = CharacterDimens
     getDimensions(data: CharacterBodyData): Dims;
     /** The colliders, by role, sized from `getDimensions`' result. */
     getColliders(dims: Dims, data: CharacterBodyData): CharacterBodyCollider[];
+    /** The crouch pose at `blend` (0 standing, 1 crouched), written into `out` and returned (no
+     * allocation: a controller calls it on every step the crouch moves). Without it, crouching
+     * swaps the `MAIN` collider for the `CROUCH` one. */
+    getCrouchPose?(dims: Dims, blend: number, out: CharacterCrouchPose): CharacterCrouchPose;
   };
 
 /**
@@ -155,7 +206,8 @@ export type CharacterBodyPlan<Dims extends CharacterDimensions = CharacterDimens
  * animation-state system switches on.
  * - `IDLE`, `WALK`, `RUN`: grounded, without or with move input (RUN while running).
  * - `CROUCH`, `CROUCH_WALK`: crouching, without or with move input.
- * - `JUMP`: from a jump until the character stops rising in the air or lands.
+ * - `JUMP`: from a jump until the character stops rising (touching an edge on the way up doesn't
+ *   end it).
  * - `FALL`: in the air without a jump (eg. off a ledge), or after a jump's highest point.
  * - `SLIDE`: grounded and sliding on too steep ground, or faster than the character moves by
  *   itself (eg. pushed). Slowing down after a move is not a slide.

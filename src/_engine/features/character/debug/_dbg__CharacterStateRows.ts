@@ -39,6 +39,7 @@ const LATE_KEYS = new Set([
   'groundNormal',
   'groundIsWalkable',
   'isNearWall',
+  'isCrouchBlocked',
   'touchingWallColliders',
 ]);
 

@@ -4,6 +4,79 @@ One entry per branch merged to `main`, newest first, written in that branch's PR
 
 Earlier releases are only recorded in the git history.
 
+## 2026-12-03 — p072_refactor-dynamic-character-code (p072 Phases 0-7)
+
+The dynamic character's reported bugs are fixed, and it gets the movement options a game expects (p072). A character that jumps against a stair's side, a ledge or a wall corner slides along it instead of hanging there; a jump that brushes an obstacle's edge on the way up keeps its height and speed; no jump leaves ground too steep to walk, so a character can't hop up a steep slope; and a jump is the same height every time, also from a box still bouncing under it. New: coyote time (`jumpGraceTime`), an air control limit (`airControl`, which replaces `inTheAirDiminisher`), trampolines (a body's `jumpMultiplier`), and a crouch that leans the standing capsule forward over a quarter second and waits to stand up until there's room. The player brains turn the character to its last heading by default. Each bug and option has a lane in the new `characterCourse` scene, where a scripted character replays it step for step, and the scene runner names the characters whose path changed.
+
+### Engine 6.35.0 (Sunset)
+
+**Added**
+
+- `CharacterMovementConfig` on `aekasha/character`: the movement settings every character controller takes by the same names (p421's kinematic controller will too), so a brain's `configDefaults` or a game's tuning works on either. `DynamicCharacterConfig` is now `CharacterBodyData & CharacterMovementConfig & { …its own }`.
+  - `jumpGraceTime` (ms, default 0): one jump still works within it after leaving walkable ground without a jump (coyote time); none off ground too steep to walk, stairs excepted.
+  - `airControl` (0..1, default 0.6): the share of the ground acceleration the character has in the air. 0 keeps the velocity it left the ground with (it still turns), 1 steers as on the ground.
+  - `crouchHeight` (moved here; its default 1.32 → 1.2) and `crouchTransitionTime` (ms, default 250): how long crouching down or standing up takes.
+- Trampolines: a body whose user data has `jumpMultiplier` (> 1 higher) multiplies a jump's take-off speed from it; the floor sensor keeps the touching bodies' multipliers and the jump takes the largest. A passive bounce stays the physics engine's restitution.
+- The tilting crouch. `CharacterBodyPlan.getCrouchPose(dims, blend, out)` (optional) and `CharacterCrouchPose` (`pivot`, `rotation`, `translation`, on `aekasha/character`): `HUMANOID_CAPSULE` leans its walk capsule forward about its bottom sphere's center until its top is at `crouchHeight` (70.5° at the defaults) and moves it back by `crouchBalance` (a new `CharacterBodyData` key, 0..1, default 0.5) of how far the lean takes its middle forward. The controller moves `state.crouchBlend` (0..1) over `crouchTransitionTime` and poses `MAIN` and the wall sensor on each step it changes; a visual follows the same pose (the example's `followCrouchPose`, the app's `characterVisual.ts`). `HUMANOID_CAPSULE` no longer has a `CROUCH` collider; a body plan without `getCrouchPose` keeps the swap to its `CROUCH`.
+- The stand-up wait: letting go of crouch stands up only once the standing capsule fits (a capsule cast, synchronous on `MAIN_THREAD`, a step late in the worker targets); `state.isCrouchBlocked` says it's waiting. Standing up under a low ceiling used to wedge the character into the ground.
+- `turnToLastMoveDirection` as a dynamic controller config key (default false; the directional player brains' `configDefaults` set it from their param), so the state window's checkbox switches it live.
+- `state.isMovingTowardsImpossibleSlope` is written (it was declared and never set): grounded on unwalkable ground with a move that has an uphill part.
+- The physics API: `ColliderAPI.setFrictionCombineRule` (a new command on every target), and `ColliderAPI.localPoseVersion`, counting `setTranslationWrtParent` / `setRotationWrtParent` calls, which the Physics tab's wireframes read to follow a collider posed after their build.
+- The character gizmos' Body capsule (`body`, off by default): the solid capsule posed at `crouchBlend`, red while `isCrouchBlocked`. The wall cast gizmo draws the cast's actual shape (`CharacterCastRecord`'s new `shape`, `halfHeight`, `radius`, `rotation`).
+- The test bridge's character paths have a hash per character (`hashes`, beside the combined `hash`; `TEST_BRIDGE_VERSION` 9).
+
+**Changed**
+
+- The `WORLD_FIXED` and `CAMERA_RELATIVE` player brains' `turnToLastMoveDirection` is on by default: a move key tapped and let go turns the character all the way to it. `false` turns it off; it acts only while the controller has `turnToMoveDirection` and `turnToLastMoveDirection` on.
+- A jump sets the vertical speed (`jumpAmount` over the body's mass, read once at creation, × the floor's `jumpMultiplier`, + a moving platform's vertical speed) instead of adding an impulse to the body's own, so a jump from rest is as before and a jump never grows.
+- No jump from ground too steep to walk (stairs excepted); a floor ray that misses keeps the last ground's normal and walkability, so the air control never pushes uphill on a slope the character just left; a wall cast hit is a wall up to `max(wallNormalMaxY, cos(maxWalkableAngle))` of `|normal.y|`, so a slope too steep to walk is a wall to slide along.
+- Friction by state: the character's colliders have friction 0 under `MIN` while it moves or is in the air, and their body plan's friction and rule back while it's idle on walkable ground, tumbling or `PHYSICS_ONLY` (switched only on a change). Runs reach the configured speed (the ground's friction took about 2 %).
+- The wall cast covers the active capsule from 0.25 m above its bottom to its top (a hit within 1 cm of its bottom is a ledge to step or land on, not a wall), runs on every step with a move (not only while the wall sensor touches), and while crouching is the leaning capsule's posed axis.
+- `isCrouching` lasts from the crouch's first step until the body is upright again, so the crouch's speed and no-jump rule last through standing up. The wall sensor leans with the capsule and keeps its lift off the floor.
+- The jump phase (`JUMP`) ends only when the character stops rising: touching an edge on the way up doesn't end it.
+- Readability: the floor sensor's handler split into its touch start and end, one reader of a floor body's user data (`isStairs`, `isMovingPlatform`, `jumpMultiplier`; the unread `stairsColliderIndex` went), the step comments in the engine's style, the config's JSDoc and the debugger's hints saying what `accumulateVeloPerInterval`, `keepMovingAfterJumpThreshold` and the wall settings do, `_rotateSpeed` → `rotateSpeed` in `PlayerBrains.ts`.
+- `DynamicCharacter.js` 7.3 → 9.7 kB gzip (loaded with the first dynamic character); the first download's character and physics groups 0.1 kB each.
+
+**Deprecated**
+
+- `inTheAirDiminisher` (until engine 7.0.0): a creation `config` or `applyDefaults` naming it writes `airControl` (warned once per page load; `airControl` wins when both are given), and the debugger's saved `_inTheAirDiminisher` is moved to `_airControl`. `DynamicCharacterDeprecatedConfig` on `aekasha/character` types it.
+
+**Fixed**
+
+- A character that jumped against a stair's side, a ledge or a wall corner stuck there: the wall cast aimed along the body's velocity before the move, about 0 against a face, so it was skipped and nothing slid. It now aims along the move the tick writes.
+- A floor sensor touch on a rising jump (eg. brushing an obstacle's edge) counted as a landing and zeroed the jump, and capped its speed to the grounded maximum.
+- A character sliding on a slope too steep to walk could jump off it again and again.
+- A jump from a dynamic body grew with the body's rebound (take-off speeds 1.57 to 4.83 m/s on the course's box stack; now the same every jump).
+- Standing up under a low ceiling pressed the character 10 cm into the ground, stuck.
+- A crouched character's wall sensor kept the standing size, so it couldn't pass under a low ceiling; fully crouched, the leaning sensor touched the floor (a wall on open ground).
+- A creation `config` key given as `undefined` overwrote its default.
+
+### App 1.43.0 (Preschooler)
+
+**Added**
+
+- The `characterCourse` scene (`src/app/scenes/characterCourse/`): 17 lanes 10 m apart, a station per bug and option (`StairSide`, `LowLedge`, `ThinLedge`, `PlatformEdge`, `JumpOver`, `JumpOverLate`, `Steep50`, `Steep60`, `SteepSide`, `SteepEdge`, `BoxStack`, `Trampoline`, `CoyoteGap`, `AirGap`, `CrouchTunnel`, `CrouchCorner`, `CrouchSlide`), each with its own scripted character, and a `WORLD_FIXED` player at the entrance for testing by hand. The scripts run on the `COURSE_SCRIPT` brain kind (`CourseScriptBrain.ts`, registered in `AppECSPlugins.ts`): a step-indexed table of intents (move, turn, run, crouch, jump), an entry firing after its time and, optionally, once the character reaches a z.
+- The character example: a trampoline pad beside a block only its jump reaches, a ledge across a gap reached with coyote time (`jumpGraceTime: 150`), a tunnel under a 1.4 m roof to crouch through, `airControl: 0.3`, the capsule leaning with the crouch (`followCrouchPose`, a `#crouch-pose` region the Hub shows), a kill height and a respawn at the start. The brain's explicit `turnToLastMoveDirection: true` went (the default).
+
+**Changed**
+
+- `characterVisual.ts`: a pivot under the visual's root follows the character's crouch pose (a system per visual in `APP_RENDER_SYNC`), so the capsule mesh leans with the collider.
+- The gym's stairs no longer set `stairsColliderIndex`.
+
+### Project
+
+**Added**
+
+- The scene runner prints every scene's locomotion states per character, and a changed character path hash names the characters whose own hash changed, came or went (`pathHashes` in the baseline, `getChangedCharacters`). `characterCourse`'s entry in `scenes.config.ts` (600 steps; its worker-target hashes warnings only, as the gym's). The gym's input script taps ArrowLeft at steps 515-518, which shows the turn to the last heading.
+- `CourseScriptBrain.ts` on the simulation lint's list.
+
+**Changed**
+
+- The character path hashes (`MAIN_THREAD`), each moved on purpose: the gym `b32821e1` → `20deb1d7` (`testDummyChar` no longer hangs on a wall after jumping into it, and with friction by state slides further; `arrowKeysChar` keeps turning after the new ArrowLeft tap; `topDownChar` stands up over 15 steps and ends 0.24 m off; each character's jumps set, not added, move it under 1 cm; its probe hash moved too, the characters pushing the props differently, and its snapshot, whose follow camera is on `topDownChar`), `topDownTestScene` `9c4d47e7` unchanged, `characterCourse` new (`dda56333`, 18 characters), `exampleCharacter` `48892fe7` unchanged (its player has no input in the run; its snapshot shows the new block, pad, ledge and tunnel, and its system order `exampleCharacterCrouchPose`).
+- The docs: the Hub's characters guide (Movement, Jumps and trampolines, Crouching, the turn default, the body capsule gizmo, `characterCourse` among the scenes to try) and the character example's walkthrough and intro; `features/character/CLAUDE.md`, `debug/CLAUDE.md` (the test bridge's per-character hashes), `devTools/verify/CLAUDE.md`, the root `CLAUDE.md` and the readme (the Characters feature, the example's new pieces, the course). p421 notes the crouched wall sensor's fix; p990's `isMovingTowardsImpossibleSlope` item is done. p072 is marked done (`_DONE_p072_refactor-dynamic-character-code.md`).
+- `devTools/verify/baselines/` recorded for the branch (`DynamicCharacter.js`, `characterVisual.js`, the course's chunk, `exampleCharacter.js` 1.6 → 2.1 kB gzip; the first download 433.5 → 434.2 kB gzip, 0.5 kB of it the app's: the course's data and brain kind; the new exports `CharacterMovementConfig`, `CharacterCrouchPose` and `DynamicCharacterDeprecatedConfig` on `aekasha/character`, and the internal ones).
+- `docs/templates/todo-plan-prompts.txt`: a prompt for a GitHub Action checking a PR.
+
 ## 2026-12-02 — p395_dynamic-glyph-atlas (p395 Phases 1-5)
 
 Text the build can't know now draws: a player's name, a chat line, a language added later (p395). A font with `dynamic` ships, beside its atlas, a subset of its source font for the scripts it lists (Latin, Greek, Cyrillic, kana, the jōyō and jinmeiyō kanji). A character its atlas lacks is drawn as the fallback glyph for a frame or two while the assets worker makes it from the subset, then as itself: a typed kanji draws 2 frames after it's written, on a desktop and on a phone. A runtime glyph is the font's true signed distance field in all four channels, the bytes the static atlas would hold in its alpha, so every text effect works on it; the worker makes one in 0.2-0.4 ms on a desktop and 0.4-1.1 ms on a phone, with 4.2 kB of code and no WebAssembly. The glyphs go onto 2048² pages, uploaded a few rows at a time so a landing drops no frame, up to `maxPages` (4), after which the glyphs no text draws any more make room. A build whose fonts are all static downloads none of it, and a dynamic font's code (5.6 kB) loads with the font. The text showcase's new station writes your name, typed in Latin, Cyrillic or kanji, on a board and over the player. The text epic (p390) is done with it.

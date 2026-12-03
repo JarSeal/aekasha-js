@@ -8,9 +8,8 @@ const STEP = { count: 10, rise: 0.2, run: 0.4, width: 4, depth: 4 };
 
 /**
  * The stairs' colliders, in the stairs' own space (step 0 centred at the origin): a ramp along the
- * steps' fronts, so a character walks up instead of stepping (the dynamic controller's stairs
- * handling reads `isStairs` and `stairsColliderIndex`, the ramp, from the body's user data), and
- * the landing on the top step. The ramp's angle (-π / 6.8, about 26.5°) and its placement were
+ * steps' fronts, so a character walks up instead of stepping (the body's user data has `isStairs`:
+ * the dynamic controller doesn't slide on it), and the landing on the top step. The ramp's angle (-π / 6.8, about 26.5°) and its placement were
  * fitted by hand to the steps' 0.2 / 0.4 slope (26.6°); the landing's top is the top step's
  * (y = 1.9). Kept as fitted: they shape the characters' paths, which the scene runner hashes.
  */
@@ -83,7 +82,7 @@ export const createGymStairsAndWallAsync = async ({
   );
   await createPhysicsEntity({
     colliders: createStairsColliders(),
-    body: { rigidType: 'FIXED', userData: { isStairs: true, stairsColliderIndex: 0 } },
+    body: { rigidType: 'FIXED', userData: { isStairs: true } },
     target: stairsEntityId,
   });
 

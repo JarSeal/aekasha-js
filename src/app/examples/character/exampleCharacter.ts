@@ -1,12 +1,18 @@
 import * as THREE from 'three/webgpu';
 import {
+  APP_RENDER_SYNC_ORDER,
+  createGroupEntity,
   createMeshEntity,
+  ECSSystemStage,
   existsOrThrow,
   getCameraByAppId,
   getECSWorld,
+  getGroupByAppId,
   getMeshByAppId,
+  registerOnSceneExit,
 } from 'aekasha';
 import { createDynamicCharacter } from 'aekasha/character';
+import type { CharacterCrouchPose, DynamicCharacterController } from 'aekasha/character';
 import { createPhysicsEntity } from 'aekasha/physics';
 import { createFollowObjectCameraRig } from 'aekasha/toolkit/ecs';
 import { createExampleHud } from '../exampleHud';
@@ -14,18 +20,27 @@ import { createExampleHud } from '../exampleHud';
 const SCENE_ID = 'exampleCharacter';
 const CHARACTER_ID = 'exampleCharacterPlayer';
 const CAMERA_RIG_ID = 'exampleCharacterCam';
+const CROUCH_POSE_SYSTEM_ID = 'exampleCharacterCrouchPose';
 /** Where the character starts: the ground's top is at y = 0, the capsule's centre 0.8 above it */
 const SPAWN = { x: 0, y: 1, z: 3 };
 
 // #region character-level (shown in the Hub: hub/pages/examples/character/)
 type Vec3 = [x: number, y: number, z: number];
-type Block = { size: Vec3; at: Vec3; color: string; tiltX?: number };
+type Block = {
+  size: Vec3;
+  at: Vec3;
+  color: string;
+  tiltX?: number;
+  /** The body's user data, which the character's controller reads from the ground it stands on */
+  userData?: Record<string, unknown>;
+};
 
 const GREY = '#59606e';
 const DARK = '#474d59';
 const ORANGE = '#e8833a';
 const GREEN = '#7cc46b';
 const PURPLE = '#c26bc4';
+const RED = '#d9534f';
 const X_AXIS = new THREE.Vector3(1, 0, 0);
 
 const BLOCKS: Block[] = [
@@ -44,6 +59,18 @@ const BLOCKS: Block[] = [
   // The platforms the stairs and the ramp lead up to
   { size: [3, 1, 3], at: [-6, 0.5, -5.5], color: PURPLE },
   { size: [3, 1.5, 3], at: [6, 0.75, -8.5], color: PURPLE },
+  // A 2 m ledge 2.5 m East of the ramp's platform: a jump pressed a moment after running off the
+  // platform's edge still gets there (jumpGraceTime, below); one from the ground can't
+  { size: [3, 2, 3], at: [11.5, 1, -8.5], color: GREEN },
+  // A trampoline pad: a jump from it is 1.41 times as fast (twice as high), up onto the 2 m block
+  // a jump from the ground can't reach
+  { size: [2, 0.2, 2], at: [-10, 0.1, 3.5], color: RED, userData: { jumpMultiplier: 1.41 } },
+  { size: [3, 2, 3], at: [-10, 1, 0.5], color: GREEN },
+  // A tunnel under a 1.4 m roof, to go through crouched (the character is 1.6 m tall, 1.2 m
+  // crouched)
+  { size: [0.3, 1.4, 4], at: [-9.35, 0.7, 10], color: DARK },
+  { size: [0.3, 1.4, 4], at: [-6.65, 0.7, 10], color: DARK },
+  { size: [3, 0.3, 4], at: [-8, 1.55, 10], color: DARK },
 ];
 
 /** A box mesh with a FIXED box body of the same size: nothing moves it */
@@ -52,6 +79,7 @@ const createBlock = async ({
   at: [x, y, z],
   color,
   tiltX = 0,
+  userData,
 }: Block) => {
   const rotation = new THREE.Quaternion().setFromAxisAngle(X_AXIS, tiltX);
   const entityId = createMeshEntity({
@@ -69,7 +97,7 @@ const createBlock = async ({
   });
   await createPhysicsEntity({
     colliders: { type: 'BOX', hx: width / 2, hy: height / 2, hz: depth / 2 },
-    body: { rigidType: 'FIXED', translation: { x, y, z }, rotation },
+    body: { rigidType: 'FIXED', translation: { x, y, z }, rotation, userData },
     target: entityId,
   });
 };
@@ -131,8 +159,9 @@ const createLevel = () => Promise.all([...BLOCKS.map(createBlock), createRamp(),
 // #endregion character-level
 
 // #region character-visual (shown in the Hub: hub/pages/examples/character/)
-/** The character's look: a capsule of the body's size with a nose on +X, its forward at yaw 0.
- * The controller never reads it, so any Object3D works (a skinned mesh, a group). */
+/** The character's look: a capsule of the body's size with a nose on +X, its forward at yaw 0,
+ * in a group the body moves, so the capsule can lean in it as the character crouches. The
+ * controller never reads it, so any Object3D works (a skinned mesh, a group). */
 const createCharacterVisual = () => {
   createMeshEntity(
     {
@@ -159,13 +188,56 @@ const createCharacterVisual = () => {
       castShadow: true,
       receiveShadow: true,
     },
-    { appId: 'exampleCharacterBody' }
+    { appId: 'exampleCharacterBody', doNotAddToScene: true }
   );
-  const body = existsOrThrow(getMeshByAppId('exampleCharacterBody'), 'No character body mesh');
-  body.add(existsOrThrow(getMeshByAppId('exampleCharacterNose'), 'No nose mesh'));
-  return body;
+  const capsule = existsOrThrow(getMeshByAppId('exampleCharacterBody'), 'No character body mesh');
+  capsule.add(existsOrThrow(getMeshByAppId('exampleCharacterNose'), 'No nose mesh'));
+  createGroupEntity({ appId: 'exampleCharacterVisual', objects: [capsule] });
+  const root = existsOrThrow(getGroupByAppId('exampleCharacterVisual'), 'No character visual');
+  return { root, capsule };
 };
 // #endregion character-visual
+
+// #region crouch-pose (shown in the Hub: hub/pages/examples/character/, hub/pages/features/characters/)
+const _pose: CharacterCrouchPose = {
+  pivot: { x: 0, y: 0, z: 0 },
+  rotation: { x: 0, y: 0, z: 0, w: 1 },
+  translation: { x: 0, y: 0, z: 0 },
+};
+const _turnedPivot = new THREE.Vector3();
+
+/** Leans the capsule mesh as the controller leans the collider: the body plan's crouch pose at
+ * the controller's `crouchBlend`, set on every frame the blend has changed, before the frame's
+ * poses are read (the camera rig's included) */
+const followCrouchPose = (capsule: THREE.Object3D, controller: DynamicCharacterController) => {
+  const { body, dims } = controller.probes;
+  let shownBlend = 0;
+  const world = getECSWorld();
+  world.addSystem(
+    ECSSystemStage.APP_RENDER_SYNC,
+    CROUCH_POSE_SYSTEM_ID,
+    () => {
+      const blend = controller.state.crouchBlend;
+      if (blend === shownBlend) return;
+      shownBlend = blend;
+      const pose = body.getCrouchPose?.(dims, blend, _pose);
+      if (!pose) return;
+      // A point at rest at v goes to pivot + rotation × (v − pivot) + translation: the capsule's
+      // centre, at rest at the root's origin, to pivot − rotation × pivot + translation
+      const { pivot, rotation, translation } = pose;
+      capsule.quaternion.set(rotation.x, rotation.y, rotation.z, rotation.w);
+      _turnedPivot.set(pivot.x, pivot.y, pivot.z).applyQuaternion(capsule.quaternion);
+      capsule.position.set(
+        pivot.x - _turnedPivot.x + translation.x,
+        pivot.y - _turnedPivot.y + translation.y,
+        pivot.z - _turnedPivot.z + translation.z
+      );
+    },
+    APP_RENDER_SYNC_ORDER.POSE_PRODUCERS
+  );
+  registerOnSceneExit(SCENE_ID, () => world.removeSystem(CROUCH_POSE_SYSTEM_ID));
+};
+// #endregion crouch-pose
 
 export const scene = async () => {
   await createLevel();
@@ -174,10 +246,25 @@ export const scene = async () => {
   // A dynamic character (a Rapier body the controller pushes around) on a WORLD_FIXED player
   // brain: its own action map reads the keys at every physics step and writes the intent
   const visual = createCharacterVisual();
-  const { character } = await createDynamicCharacter({
+  const { character, controller } = await createDynamicCharacter({
     id: CHARACTER_ID,
     name: 'Example character',
-    visual,
+    visual: visual.root,
+    // Over the defaults: a jump still goes 150 ms after running off a ledge (coyote time; 0 by
+    // default), and less steering in the air than the default 0.6, so a jump mostly keeps the
+    // speed it left the ground with
+    config: { jumpGraceTime: 150, airControl: 0.3 },
+    // Below the scene's kill height (its JSON's worldBounds), eg. after jumping over the low wall
+    // from a block: back to the start instead of the default delete
+    worldBounds: {
+      action: 'CALLBACK',
+      onExit: ({ world, entityId }) => {
+        const body = world.getRigidBody(entityId);
+        body?.setTranslation(SPAWN, true);
+        body?.setLinvel({ x: 0, y: 0, z: 0 }, true);
+        body?.setEnabled(true);
+      },
+    },
     brain: {
       kind: 'WORLD_FIXED',
       params: {
@@ -199,14 +286,13 @@ export const scene = async () => {
         },
         // Run while Shift is held; C switches crouching on and off (the default, TOGGLE)
         runMode: 'HOLD',
-        // A tap turns the character all the way to the key's direction
-        turnToLastMoveDirection: true,
         // The keys work only in this scene, as the character goes with it
         sceneId: SCENE_ID,
       },
     },
   });
   getECSWorld().getRigidBody(character.entityId)?.setTranslation(SPAWN, true);
+  followCrouchPose(visual.capsule, controller);
   // #endregion dynamic-character
 
   // #region follow-camera (shown in the Hub: hub/pages/examples/character/)
@@ -217,7 +303,7 @@ export const scene = async () => {
     id: CAMERA_RIG_ID,
     sceneId: SCENE_ID,
     camera: existsOrThrow(getCameraByAppId('exampleCharacterCamera'), 'No example camera'),
-    targetMesh: visual,
+    targetMesh: visual.root,
     offset: { x: 0, y: 10, z: 8 },
     orientation: 'FIXED',
     lookAhead: { distance: 1.5 },

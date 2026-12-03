@@ -14,31 +14,55 @@ Plain blocks, each a mesh with a `FIXED` box body of the same size, plus a ramp 
 - The stairs are drawn only. A capsule pushed against a step's edge catches on it, so the body
   walks up one smooth slope under the steps instead: a hidden `FIXED` body through the middle of
   each step.
+- The red pad is a trampoline: its body's `userData` has `jumpMultiplier: 1.41`, so a jump from
+  it leaves 1.41 times as fast and goes about twice as high, up onto the 2 m block next to it,
+  which a jump from the ground can't reach. Landing on the pad without jumping doesn't bounce.
+- The green ledge East of the ramp's platform is 2.5 m away: run off the platform's edge and press
+  Space a moment late, and the jump still goes (`jumpGraceTime`, below). It's 2 m tall, so a jump
+  from the ground in the gap can't get onto it.
+- The tunnel's roof is 1.4 m up: the character (1.6 m tall) goes under it crouched (1.2 m).
 
 ## The look
 
 <<< src/app/examples/character/exampleCharacter.ts#character-visual
 
-The controller never reads the visual: it moves whatever `Object3D` it gets, here a capsule of
-the body's default size (1.6 m tall, 0.5 m radius) with a nose. At a yaw of 0 a character faces
-+X, so that's where the nose goes. The nose is made outside the scene
-(`doNotAddToScene`) and added to the capsule, so it turns with it.
+The controller never reads the visual: it moves whatever `Object3D` it gets, here a group with
+a capsule of the body's default size (1.6 m tall, 0.5 m radius) and a nose in it. At a yaw of 0
+a character faces +X, so that's where the nose goes. The capsule and the nose are made outside
+the scene (`doNotAddToScene`): the nose goes into the capsule, so it turns with it, and the
+capsule into the group ([`createGroupEntity`](api:createGroupEntity)), which the body moves, so
+the capsule can lean in it when the character crouches (below).
 
 ## The character
 
 <<< src/app/examples/character/exampleCharacter.ts#dynamic-character
 
 - [`createDynamicCharacter`](api:createDynamicCharacter) makes the visual's entity a character,
-  with the default body plan and configuration.
+  with the default body plan (`HUMANOID_CAPSULE`).
+- `config` sets two keys over the defaults
+  ([`CharacterMovementConfig`](api:CharacterMovementConfig), which every character controller
+  takes): `jumpGraceTime` lets a jump go up to 150 ms after the character has walked off a ledge
+  (coyote time; 0 by default, a jump only from the ground), once; `airControl` is the share of
+  the ground acceleration it has in the air, 0.3 here against the default 0.6, so a jump mostly
+  keeps the speed it took off with (0 can't steer at all after the take-off, only turn; 1 steers
+  as on the ground).
+- `worldBounds` respawns the character at the start when it falls below the scene's kill height
+  (`"worldBounds": { "min": { "y": -20 } }` in the scene's JSON), eg. after jumping over the low
+  wall from a block. Without it, a character that falls out is deleted with its entity. See
+  [Falling out of the level](hub:features/characters#falling-out-of-the-level).
 - The brain, `WORLD_FIXED` ([`WorldFixedBrainParams`](api:WorldFixedBrainParams)), moves the
   character in world directions: up is North (-Z). It owns an action map,
   `exampleCharacterPlayer:input`, built from `bindings`: `move` has two keyboard bindings, and
   the one pushed furthest wins. The map belongs to the `GAMEPLAY` context, so the keys do nothing
   while the debug camera is on or an editor view is open.
 - `runMode: 'HOLD'` runs while Shift is held; crouching keeps the default, `TOGGLE`.
-- `turnToLastMoveDirection` keeps the character turning in place after the keys are let go, until
-  it faces the direction it last moved in: a tap of a key turns it all the way, and a diagonal
-  let go a step or two apart (W first, then D) still ends on the diagonal.
+- The directional brains turn the character to face its move, and by default keep turning it in
+  place after the keys are let go, until it faces the direction it last moved in
+  (`turnToLastMoveDirection`): a tap of a key turns it all the way, and a diagonal let go a step
+  or two apart (W first, then D) still ends on the diagonal. `turnToLastMoveDirection: false` in
+  the brain's params turns it off: the character then turns only while it moves. The state
+  window (the debugger's Characters tab) has both as checkboxes, `turnToMoveDirection` and
+  `turnToLastMoveDirection`.
 - `sceneId` makes the brain's action map active only while this scene is current, as the
   character goes with the scene (a scene exit deletes it). Leave it out for a character that
   lives across scenes.
@@ -47,6 +71,24 @@ the body's default size (1.6 m tall, 0.5 m radius) with a nose. At a yaw of 0 a 
 The brain reads the keys once per physics step and writes the character's intent, which the
 controller reads next. See the [characters](hub:features/characters#player-brains) feature for
 the other brains and for driving a character from code.
+
+## The crouch
+
+<<< src/app/examples/character/exampleCharacter.ts#crouch-pose
+
+Crouching (C) leans the body's capsule forward about its bottom sphere's centre until its top
+is at `crouchHeight` (1.2 m), and moves it back a little so it keeps its balance, over
+`crouchTransitionTime` (250 ms); standing up leans it back. Under the tunnel's roof the character
+stays crouched when C is pressed again: it stands up once the standing capsule fits, out of the
+tunnel.
+
+The controller leans only the colliders. `followCrouchPose` leans the capsule mesh the same way:
+the body plan's [`getCrouchPose`](api:CharacterBodyPlan) gives the pose at the controller's
+`state.crouchBlend` (0 standing, 1 crouched) as a [`CharacterCrouchPose`](api:CharacterCrouchPose),
+a turn about a pivot and a move, which the system applies to the capsule in its group. It runs
+in `APP_RENDER_SYNC`, among the pose producers, so the camera rig reads the pose of the frame
+it's drawn in, and the scene's exit removes it. The controller's `probes` hold the body plan and
+its dimensions; read them, never write them.
 
 ## The camera
 

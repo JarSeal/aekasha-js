@@ -10,7 +10,13 @@ import type {
 import type { PhysRotation, PhysVector } from '../../../types/PhysicsCommonTypes';
 import { existsOrThrow } from '../../../../../utils/Assert';
 import { fromRapierShapeType } from '../RapierEnums';
-import { backend, getCollider, toPlainRotation, toPlainVec } from '../RapierState';
+import {
+  backend,
+  getCollider,
+  toPlainRotation,
+  toPlainVec,
+  toRapierCombineRule,
+} from '../RapierState';
 /**
  * A collider's mass, as last given: a density, a mass, or full mass properties.
  * @internal
@@ -58,6 +64,7 @@ export class EngineColliderProxyAPI implements ColliderAPI {
   uData: Record<string, unknown> = {};
 
   isBeingDeleted: boolean = false;
+  localPoseVersion = 0;
 
   /** The proxy of a collider createCollider just made (its Rapier collider found by `id`). */
   constructor(
@@ -145,12 +152,14 @@ export class EngineColliderProxyAPI implements ColliderAPI {
     this.coll.setTranslation(new backend.RAPIER.Vector3(tra.x, tra.y, tra.z));
   }
   setTranslationWrtParent(tra: PhysVector) {
+    this.localPoseVersion++;
     this.coll.setTranslationWrtParent(new backend.RAPIER.Vector3(tra.x, tra.y, tra.z));
   }
   setRotation(rot: PhysRotation) {
     this.coll.setRotation(new backend.RAPIER.Quaternion(rot.x, rot.y, rot.z, rot.w));
   }
   setRotationWrtParent(rot: PhysRotation) {
+    this.localPoseVersion++;
     this.coll.setRotationWrtParent(new backend.RAPIER.Quaternion(rot.x, rot.y, rot.z, rot.w));
   }
 
@@ -184,6 +193,9 @@ export class EngineColliderProxyAPI implements ColliderAPI {
   }
   setFriction(friction: number) {
     this.coll.setFriction(friction);
+  }
+  setFrictionCombineRule(rule: 'MAX' | 'MULTIPLY' | 'MIN' | 'AVERAGE') {
+    this.coll.setFrictionCombineRule(toRapierCombineRule(rule));
   }
 
   restitutionSync() {

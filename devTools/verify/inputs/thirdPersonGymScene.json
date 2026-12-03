@@ -26,6 +26,8 @@
     { "step": 480, "up": ["ArrowRight", "ArrowDown"] },
     { "step": 500, "down": ["w", "Shift"] },
     { "step": 505, "up": ["Shift"] },
+    { "step": 515, "down": ["ArrowLeft"] },
+    { "step": 518, "up": ["ArrowLeft"] },
     { "step": 540, "down": [" "] },
     { "step": 545, "up": [" "] },
     { "step": 590, "up": ["w"] }

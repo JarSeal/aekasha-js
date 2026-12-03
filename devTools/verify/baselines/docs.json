@@ -2,23 +2,23 @@
   "formatVersion": 2,
   "total": {
     "exports": {
-      "documented": 5140,
-      "total": 5140
+      "documented": 5154,
+      "total": 5154
     },
     "members": {
-      "documented": 1529,
-      "total": 1529
+      "documented": 1533,
+      "total": 1533
     }
   },
   "subtrees": {
     "engine": {
       "exports": {
-        "documented": 4584,
-        "total": 4584
+        "documented": 4598,
+        "total": 4598
       },
       "members": {
-        "documented": 1353,
-        "total": 1353
+        "documented": 1357,
+        "total": 1357
       }
     },
     "toolkit": {
@@ -63,8 +63,8 @@
     },
     "engine/features/character": {
       "exports": {
-        "documented": 62,
-        "total": 62
+        "documented": 65,
+        "total": 65
       },
       "members": {
         "documented": 4,
@@ -91,8 +91,8 @@
     },
     "engine/features/character/controllers/dynamic": {
       "exports": {
-        "documented": 46,
-        "total": 46
+        "documented": 56,
+        "total": 56
       },
       "members": {
         "documented": 0,
@@ -259,8 +259,8 @@
     },
     "engine/features/physics/backends/rapier": {
       "exports": {
-        "documented": 87,
-        "total": 87
+        "documented": 88,
+        "total": 88
       },
       "members": {
         "documented": 0,
@@ -277,8 +277,8 @@
         "total": 7
       },
       "members": {
-        "documented": 288,
-        "total": 288
+        "documented": 290,
+        "total": 290
       },
       "undocumented": {
         "exports": [],
@@ -319,8 +319,8 @@
         "total": 5
       },
       "members": {
-        "documented": 289,
-        "total": 289
+        "documented": 291,
+        "total": 291
       },
       "undocumented": {
         "exports": [],

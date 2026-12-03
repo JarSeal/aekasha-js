@@ -144,6 +144,14 @@ export const sceneFileObjects: {
       }
     ).scene({ sceneData, assets });
   },
+  characterCourse: async ({ sceneData, assets }) => {
+    const module = await import('../app/./scenes/characterCourse/characterCourse.ts');
+    await (
+      module as {
+        scene: (sceneData: { sceneData: SceneData; assets: ScenePrimitiveAssets }) => Promise<void>;
+      }
+    ).scene({ sceneData, assets });
+  },
   fogShowcase: async ({ sceneData, assets }) => {
     const module = await import('../app/./scenes/fogShowcase/fogShowcase.ts');
     await (

@@ -6,6 +6,12 @@ UNDER_CONSTRUCTION
 Fix or tweak these list items:
 - Add the scene ID to the debugger drawer scene title (as smaller sub or pretext).
 - Do an NPM audit and update the outdated dependencies. Also check if the key libraries should be updated and fix any errors that the new libraries bring. If some of these libraries (Three.js, Rapier) have new features that we are not using yet but we should, then suggest creating new plans from them.
+- Create a Github action for when a PR is created or updated. It should:
+  --- Install the project with 'yarn' successfully
+  --- Lint the project successfully
+  --- Pass the tests successfully
+  --- Pass the build and the hub:build successfully
+  --- What else?
 
 If any of these fixes/tweaks are large refactorings/fixes then produce a separate plan for each large one. If there are small plans that can be grouped to a single plan, do that.
 

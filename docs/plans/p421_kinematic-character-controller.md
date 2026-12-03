@@ -1,7 +1,7 @@
 Status: stub — not-implemented
 Category: Characters, Physics
 Blocks: p420_npc-simulation-tiers.md (soft: the NPC default controller)
-Related: `src/_engine/features/character/CLAUDE.md` (the controller contract and `registerControllerKind` in code; the dynamic controller it sits next to), p420_npc-simulation-tiers.md (The gameplay contracts: C2, which this second implementation makes firm), p510_headless-simulation-runtime.md (The multiplayer path: step-index time, no async casts in the tick), p512_client-prediction-and-reconciliation.md (predicts the local player with this controller), p428_character-determinism-in-worker-targets.md (where a controller's in-step queries run in the worker targets: open question 1, decided together), the "Refactor dynamic character code" (p070) prompt in `docs/templates/todo-plan-prompts.txt` (crouch shape, grace time and air control apply here too)
+Related: `src/_engine/features/character/CLAUDE.md` (the controller contract and `registerControllerKind` in code; the dynamic controller it sits next to), p420_npc-simulation-tiers.md (The gameplay contracts: C2, which this second implementation makes firm), p510_headless-simulation-runtime.md (The multiplayer path: step-index time, no async casts in the tick), p512_client-prediction-and-reconciliation.md (predicts the local player with this controller), p428_character-determinism-in-worker-targets.md (where a controller's in-step queries run in the worker targets: open question 1, decided together), _DONE_p072_refactor-dynamic-character-code.md (its D3, the shared movement config: `jumpGraceTime`, `airControl`, `crouchHeight`, `crouchTransitionTime`, and its D10, the tilting crouch shape, apply here too)
 
 # Kinematic Character Controller — Stub
 
@@ -45,8 +45,8 @@ can use; `DynamicCharacter` stays for the player who wants physical movement and
 - The dynamic controller's known limit (`src/_engine/features/character/CLAUDE.md`): a crouched
   character can't pass under a low ceiling, because the wall sensor keeps the standing size and
   `slideAlongWall` cancels the move. The KCC's crouch resizes its one collider, so it shouldn't
-  have the limit; whether the dynamic one gets the fix here or in the p070 prompt's plan is that
-  plan's call.
+  have the limit; the dynamic one gets its fix in p072's Phase 5 (D10: the wall sensor
+  tilts with the crouched capsule).
 - The checks a controller change keeps: the gym's and `topDownTestScene`'s path hashes
   (`yarn verify:scenes`, `MAIN_THREAD`, driven by `devTools/verify/inputs/thirdPersonGymScene.json`).
   A KCC character in the gym gets its own path in the hash, so its first baseline is recorded with

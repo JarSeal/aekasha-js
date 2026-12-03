@@ -8,6 +8,7 @@ import {
   type BaselineFile,
   findBackendHashMismatches,
   getBaseline,
+  getChangedCharacters,
   getChromiumEntry,
   getResultPaths,
   readBaseline,
@@ -173,5 +174,21 @@ describe('recordBaseline', () => {
       'page'
     );
     expect(results.map((r) => r.status)).toEqual(['UPDATED', 'FAIL', 'UPDATED']);
+  });
+});
+
+describe('getChangedCharacters (p072 D1)', () => {
+  it('names the characters whose own path changed, came or went', () => {
+    expect(
+      getChangedCharacters(
+        { pathHashes: { a: '1', b: '2', gone: '3' } },
+        { pathHashes: { a: '1', b: '9', added: '4' } }
+      )
+    ).toBe('; changed: added (new), b, gone (gone)');
+  });
+
+  it('is empty when every path matches or a side has no per-character hashes', () => {
+    expect(getChangedCharacters({ pathHashes: { a: '1' } }, { pathHashes: { a: '1' } })).toBe('');
+    expect(getChangedCharacters({}, { pathHashes: { a: '1' } })).toBe('');
   });
 });

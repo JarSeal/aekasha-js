@@ -1,9 +1,11 @@
 import * as THREE from 'three/webgpu';
 import { getPhysicsWorld } from '../../../physics/PhysicsState';
 import type { RigidBodyAPI } from '../../../physics/types/PhysicsBodyTypes';
+import type { PhysVector } from '../../../physics/types/PhysicsCommonTypes';
 import { LEVEL_GROUND_NORMAL } from '../../../../kernel/render/ThreeMath';
 import { setVec } from './Casts';
 import type { DynamicCharacterContext } from './DynamicCharacterData';
+import { type FloorUserData, readFloorUserData } from './Floor';
 import { turnCharacter } from './Locomotion';
 
 // Moving platforms: a character on one (a floor collider whose body's user data has
@@ -13,13 +15,15 @@ import { turnCharacter } from './Locomotion';
 /** Below this (rad/s), a platform's spin doesn't turn the character. */
 const PLATFORM_ROTATION_EPSILON = 0.001;
 
-/** What a moving platform keeps in its body's user data (the toolkit's MovingPlatform). */
-type MovingPlatformUserData = {
-  isMovingPlatform: boolean;
-  currentPos: THREE.Vector3;
-  prevPos: THREE.Vector3;
-  velo: THREE.Vector3;
-  angVelo: THREE.Vector3;
+/** What a moving platform keeps in its body's user data next to `isMovingPlatform` (the toolkit's
+ * MovingPlatform writes it every step). */
+type MovingPlatformUserData = FloorUserData & {
+  /** The platform's linear velocity (m/s). */
+  velo: PhysVector;
+  /** The platform's angular velocity (rad/s); without it, the body's own is read. */
+  angVelo?: PhysVector;
+  /** How much of the character's own velocity relative to the platform is kept per sub-step
+   * without move input (0 sticks, 0.8 slides a bit). */
   friction: number;
 };
 
@@ -43,73 +47,56 @@ const rideOnPlatform = (
   const currentPlatformVelo = internal.currentPlatformVelocity;
   const lastAppliedPlatformVelo = internal.lastAppliedPlatformVelocity;
 
-  // 1. GET CORRECT ANGULAR VELOCITY
-  // Rapier's angvel() is often 0 for kinematic bodies. We MUST use the one we calculated
-  // (the physics engine's only as a fallback when the user data is missing).
+  // Rapier's angvel() is often 0 for a kinematic body: the platform's own (its user data) comes
+  // first, the physics engine's only when it's missing
   const udAngVel = ud.angVelo;
   const physicsAngVel = udAngVel ? null : pb.avel;
   const angVeloX = udAngVel ? udAngVel.x : physicsAngVel!.x;
   const angVeloY = udAngVel ? udAngVel.y : physicsAngVel!.y;
   const angVeloZ = udAngVel ? udAngVel.z : physicsAngVel!.z;
 
-  // 2. CALCULATE VECTORS
+  // The floor's world velocity under the character: the platform's plus its spin's at the
+  // character's offset from the platform's center (flat, so a height difference adds no wobble)
   pb.readPoseInto(_platformPose);
-
-  // Flatten Y to prevent "wobble" errors in the radius
   const r = _r.set(pose[0] - _platformPose[0], 0, pose[2] - _platformPose[2]);
-
   const omega = _omega.set(angVeloX, angVeloY, angVeloZ);
   const vTan = _vTan.crossVectors(omega, r);
-
-  // 3. CALCULATE TOTAL FLOOR VELOCITY
-  // This is the absolute world speed of the floor under the player's feet.
   currentPlatformVelo.x = ud.velo.x + vTan.x;
   currentPlatformVelo.y = ud.velo.y + vTan.y;
   currentPlatformVelo.z = ud.velo.z + vTan.z;
 
-  // 4. ROTATION (turn with the platform — through the body, like input turning,
-  // since the body's rotation is what the mesh gets synced from)
+  // Turn with the platform through the body, like a turn input: the mesh is synced from the
+  // body's rotation
   const hasPlatformRotation = Math.abs(angVeloY) > PLATFORM_ROTATION_EPSILON;
   if (hasPlatformRotation && !state.isTumbling) {
     turnCharacter(c, angVeloY * dt);
   }
 
-  // 5. VELOCITY RECONSTRUCTION (The Sling Fix)
-
-  // A/B. Extract Relative Velocity from the current world velocity:
-  // we subtract the TOTAL platform velocity we applied last sub-step.
+  // The character's own velocity relative to the platform: the world velocity less the platform
+  // velocity applied last sub-step, turned with the platform's spin. Re-adding the new platform
+  // velocity to it (not to the world velocity) keeps the platform's speed from piling up, which
+  // used to sling the character off.
   const currentRelVelo = _currentRelVelo.set(
     vels[0] - lastAppliedPlatformVelo.x,
     vels[1] - lastAppliedPlatformVelo.y,
     vels[2] - lastAppliedPlatformVelo.z
   );
-
   if (hasPlatformRotation) {
-    // Rotate the vector around the Y axis
     currentRelVelo.applyAxisAngle(LEVEL_GROUND_NORMAL, angVeloY * dt);
   }
 
-  // C. STABILIZATION (Critical)
-  // If the player is not trying to move, Force Relative X/Z to 0.
-  // This kills the "Centrifugal Drift" that causes the slinging.
+  // Without move input the relative horizontal velocity decays by the platform's friction and
+  // snaps to 0 when slow: a spinning platform's centrifugal drift never builds up
   if (!state.hasMoveInput && !state.isTumbling) {
-    // Apply Friction (Decay the relative velocity)
-    // 0.8 = slippery, 0.95 = icy, 0.5 = sticky
     currentRelVelo.x *= ud.friction;
     currentRelVelo.z *= ud.friction;
-
-    // Snap to zero if very slow to prevent micro-sliding forever
     if (Math.abs(currentRelVelo.x) < 0.01) currentRelVelo.x = 0;
     if (Math.abs(currentRelVelo.z) < 0.01) currentRelVelo.z = 0;
   }
 
-  // D. Reconstruct New World Velocity
-  // New World = Clean Relative + New Platform Total
   const newVelX = currentRelVelo.x + currentPlatformVelo.x;
   const newVelY = currentRelVelo.y + currentPlatformVelo.y;
   const newVelZ = currentRelVelo.z + currentPlatformVelo.z;
-
-  // 6. APPLY AND STORE
   c.body.setLinvel(setVec(newVelX, newVelY, newVelZ), true);
   vels[0] = newVelX;
   vels[1] = newVelY;
@@ -118,7 +105,6 @@ const rideOnPlatform = (
   lastAppliedPlatformVelo.y = currentPlatformVelo.y;
   lastAppliedPlatformVelo.z = currentPlatformVelo.z;
 
-  // 7. UPDATE STATUS
   const { velocity, relVelocity, angularVelocity } = state;
   velocity.x = newVelX;
   velocity.y = newVelY;
@@ -161,10 +147,10 @@ export const followMovingPlatform = (
     if (!collider) continue;
     const pb = world.getRigidBodySync(collider.parentId ?? -1);
     if (!pb) continue;
-    const ud = pb.getUserDataSync() as MovingPlatformUserData;
+    const ud = readFloorUserData(pb);
     if (ud?.isMovingPlatform) {
-      rideOnPlatform(c, pb, ud, dt);
-      // Stop processing other platforms
+      // The flag comes with the platform's motion (the toolkit's MovingPlatform writes both)
+      rideOnPlatform(c, pb, ud as MovingPlatformUserData, dt);
       break;
     }
   }

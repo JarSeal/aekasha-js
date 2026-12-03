@@ -29,6 +29,7 @@ export class ColliderProxyAPI implements ColliderAPI {
   uData: Record<string, unknown> = {};
 
   isBeingDeleted: boolean = false;
+  localPoseVersion = 0;
 
   /** The proxy of a collider the worker made (its id and parent from the reply). */
   constructor(
@@ -110,12 +111,14 @@ export class ColliderProxyAPI implements ColliderAPI {
     this.command({ type: PhysicsProtocolType.COLL_SET_TRANSLATION, tra });
   }
   setTranslationWrtParent(tra: PhysVector): void {
+    this.localPoseVersion++;
     this.command({ type: PhysicsProtocolType.COLL_SET_TRANSLATION_WRT_PARENT, tra });
   }
   setRotation(rot: PhysRotation): void {
     this.command({ type: PhysicsProtocolType.COLL_SET_ROTATION, rot: toPlainRot(rot) });
   }
   setRotationWrtParent(rot: PhysRotation): void {
+    this.localPoseVersion++;
     this.command({ type: PhysicsProtocolType.COLL_SET_ROTATION_WRT_PARENT, rot: toPlainRot(rot) });
   }
 
@@ -148,6 +151,9 @@ export class ColliderProxyAPI implements ColliderAPI {
   }
   setFriction(friction: number): void {
     this.command({ type: PhysicsProtocolType.COLL_SET_FRICTION, friction });
+  }
+  setFrictionCombineRule(rule: 'MAX' | 'MULTIPLY' | 'MIN' | 'AVERAGE'): void {
+    this.command({ type: PhysicsProtocolType.COLL_SET_FRICTION_COMBINE_RULE, rule });
   }
 
   async restitution(): Promise<number> {

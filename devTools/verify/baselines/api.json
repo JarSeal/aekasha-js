@@ -326,7 +326,8 @@
     },
     "src/_engine/features/character/CharacterBodyPlans.ts": {
       "HUMANOID_CAPSULE": "Variable",
-      "HumanoidCapsuleDimensions": "TypeAlias"
+      "HumanoidCapsuleDimensions": "TypeAlias",
+      "WALL_CAST_STEP_CLEARANCE": "Variable"
     },
     "src/_engine/features/character/CharacterFeature.ts": {
       "character": "Function",
@@ -352,8 +353,10 @@
       "CharacterController": "TypeAlias",
       "CharacterControllerConfig": "TypeAlias",
       "CharacterControlMode": "TypeAlias",
+      "CharacterCrouchPose": "TypeAlias",
       "CharacterDimensions": "TypeAlias",
       "CharacterIntent": "TypeAlias",
+      "CharacterMovementConfig": "TypeAlias",
       "CharacterObject": "TypeAlias",
       "CharacterProbeDimensions": "TypeAlias",
       "CharacterProbes": "TypeAlias",
@@ -365,11 +368,14 @@
       "castPos": "Variable",
       "castRot": "Variable",
       "CharacterCast": "TypeAlias",
+      "copyRot": "Function",
       "copyVec": "Function",
       "createCast": "Function",
       "floorRay": "Variable",
+      "getCastBottomY": "Function",
       "isWorkerTarget": "Function",
       "rayDown": "Variable",
+      "recordCastShape": "Function",
       "recordCastShot": "Function",
       "resolveCastRecord": "Function",
       "setRot": "Function",
@@ -392,16 +398,25 @@
       "DynamicCharacterContext": "TypeAlias",
       "DynamicCharacterController": "TypeAlias",
       "DynamicCharacterDataObjects": "TypeAlias",
+      "DynamicCharacterDeprecatedConfig": "TypeAlias",
+      "DynamicCharacterGrip": "TypeAlias",
       "DynamicCharacterInternal": "TypeAlias",
-      "DynamicCharacterState": "TypeAlias"
+      "DynamicCharacterState": "TypeAlias",
+      "toCurrentConfigKey": "Function"
     },
     "src/_engine/features/character/controllers/dynamic/Floor.ts": {
       "applyPendingLanding": "Function",
       "createFloorSensorHandler": "Function",
+      "FloorUserData": "TypeAlias",
+      "readFloorUserData": "Function",
       "refreshFloorNormal": "Function",
       "updateFalling": "Function"
     },
+    "src/_engine/features/character/controllers/dynamic/Friction.ts": {
+      "updateFriction": "Function"
+    },
     "src/_engine/features/character/controllers/dynamic/Jump.ts": {
+      "isRisingInJump": "Function",
       "tryJump": "Function",
       "updateJumpPhase": "Function"
     },
@@ -1547,7 +1562,8 @@
       "setBodyMovedObserver": "Function",
       "setQueryObserver": "Function",
       "toPlainRotation": "Function",
-      "toPlainVec": "Function"
+      "toPlainVec": "Function",
+      "toRapierCombineRule": "Function"
     },
     "src/_engine/features/physics/backends/rapier/RapierWorld.ts": {
       "createWorld": "Function",
@@ -7200,8 +7216,10 @@
       "CharacterControllerFactoryOpts",
       "CharacterControllerKinds",
       "CharacterControllerSpec",
+      "CharacterCrouchPose",
       "CharacterDimensions",
       "CharacterIntent",
+      "CharacterMovementConfig",
       "CharacterObject",
       "CharacterProbeDimensions",
       "CharacterProbes",
@@ -7211,6 +7229,7 @@
       "DynamicCharacter",
       "DynamicCharacterConfig",
       "DynamicCharacterController",
+      "DynamicCharacterDeprecatedConfig",
       "DynamicCharacterInternal",
       "DynamicCharacterOpts",
       "DynamicCharacterParams",

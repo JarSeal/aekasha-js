@@ -6,24 +6,17 @@ import { lwarn } from '../../../../utils/Logger';
 import { EngineColliderProxyAPI } from './proxies/EngineColliderProxyAPI';
 import { cleanupColliderEventRegistrations, registerColliderEventFns } from './RapierEvents';
 import { paramsToShape } from './RapierShapes';
-import { backend, colliderAPIs, colliders, getRigidBody, handleToColliderId } from './RapierState';
+import {
+  backend,
+  colliderAPIs,
+  colliders,
+  getRigidBody,
+  handleToColliderId,
+  toRapierCombineRule,
+} from './RapierState';
 
 // The running id (see RapierState.ts' maps)
 let nextColliderId = 0;
-
-const getCombineRule = (rule?: 'MAX' | 'MULTIPLY' | 'MIN' | 'AVERAGE') => {
-  switch (rule) {
-    case 'MAX':
-      return backend.RAPIER.CoefficientCombineRule.Max;
-    case 'MULTIPLY':
-      return backend.RAPIER.CoefficientCombineRule.Multiply;
-    case 'MIN':
-      return backend.RAPIER.CoefficientCombineRule.Min;
-    case 'AVERAGE':
-    default:
-      return backend.RAPIER.CoefficientCombineRule.Average;
-  }
-};
 
 /**
  * The collider's rotation on its body: `rotation` after the shape's own `orientation` (an imported
@@ -62,9 +55,9 @@ export const createCollider = (params: ColliderParams, parentIdArg?: number) => 
   if (params.friction !== undefined) colliderDesc.setFriction(params.friction);
   if (params.restitution) colliderDesc.setRestitution(params.restitution);
   if (params.frictionCombineRule)
-    colliderDesc.setFrictionCombineRule(getCombineRule(params.frictionCombineRule));
+    colliderDesc.setFrictionCombineRule(toRapierCombineRule(params.frictionCombineRule));
   if (params.restitutionCombineRule)
-    colliderDesc.setRestitutionCombineRule(getCombineRule(params.restitutionCombineRule));
+    colliderDesc.setRestitutionCombineRule(toRapierCombineRule(params.restitutionCombineRule));
   if (params.isSensor !== undefined) colliderDesc.setSensor(params.isSensor);
   // A collider created disabled must never have been enabled at all: an enabled one would
   // collide and, more subtly, count towards its rigid body's mass until switched off.

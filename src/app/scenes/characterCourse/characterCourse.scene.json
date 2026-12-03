@@ -1,0 +1,24 @@
+{
+  "$schema": "../../../../.schemas/scene.schema.json",
+  "id": "characterCourse",
+  "sceneFile": "./scenes/characterCourse/characterCourse.ts",
+  "name": "Character course",
+  "description": "The dynamic character's verification course (p072): a lane per station (stair side, low and thin ledges, a moving platform's edge, a box to jump over, 50° and 60° slopes, a dynamic box stack, a trampoline pad, coyote and air gaps, a crouch tunnel and corner), each run by a scripted character, and a WORLD_FIXED player (WASD or the arrows, Space, Shift, Control) West of the first lane.",
+  "cameras": ["characterCourseCamera"],
+  "lights": ["characterCourseAmbient", "characterCourseSun"],
+  "materials": ["triplanarGrid", "triplanarCheckerboard"],
+  "skyboxes": [
+    {
+      "id": "characterCourseSky",
+      "base": {
+        "type": "EQUIRECTANGULAR",
+        "file": "/debugger/assets/testTextures/skyboxes/sunset_stylized/sky_empty_2k.png",
+        "textureId": "equiRectEmptyId",
+        "colorSpace": "srgb",
+        "rotate": 3.141592653589793
+      },
+      "env": { "environmentIntensity": 0.3 }
+    }
+  ],
+  "worldBounds": { "min": { "y": -50 } }
+}

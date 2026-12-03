@@ -320,6 +320,25 @@ export const setBodyMovedObserver = (observer: ((rigidBodyId: number) => void) |
 };
 
 /**
+ * The API's friction or restitution combine rule as Rapier's (`AVERAGE`, Rapier's default, when
+ * none is given).
+ * @internal
+ */
+export const toRapierCombineRule = (rule?: 'MAX' | 'MULTIPLY' | 'MIN' | 'AVERAGE') => {
+  switch (rule) {
+    case 'MAX':
+      return backend.RAPIER.CoefficientCombineRule.Max;
+    case 'MULTIPLY':
+      return backend.RAPIER.CoefficientCombineRule.Multiply;
+    case 'MIN':
+      return backend.RAPIER.CoefficientCombineRule.Min;
+    case 'AVERAGE':
+    default:
+      return backend.RAPIER.CoefficientCombineRule.Average;
+  }
+};
+
+/**
  * A plain copy of a vector (a Rapier one included), for state kept past the call.
  * @internal
  */
