@@ -1,4 +1,4 @@
-Status: in progress | Phases 0-5 implemented
+Status: in progress | Phases 0-6 implemented
 Category: Characters, Physics
 Blocks: p421_kinematic-character-controller.md (soft: the shared movement config, D3)
 Related: `src/_engine/features/character/CLAUDE.md` (the dynamic controller's modules, the tick's order, step time, the checks), p421_kinematic-character-controller.md (takes D3's keys and D10's crouch shape), p428_character-determinism-in-worker-targets.md (characters stay deterministic on `MAIN_THREAD` only), p422_animation-state-graph-and-ik.md (a skinned mesh's crouch follows D10's pose), p990_follow-ups-from-done-plans.md (its `isMovingTowardsImpossibleSlope` item moved here: D6)
@@ -673,7 +673,7 @@ As built, a section at a time:
    `topDownChar` crouch in the open: the same to the mm on every step, their path hashes changed
    by rounding (the posed colliders move the body's center of mass).
 
-### Phase 6: The Hub and the docs
+### Phase 6: The Hub and the docs — done
 
 - `src/app/examples/character/exampleCharacter.ts`: a trampoline pad, a coyote ledge, crouching, and
   `airControl` and `jumpGraceTime` in its config; `hub/pages/examples/character/walkthrough.md` with
@@ -711,8 +711,8 @@ As built, a section at a time:
    clock, a frame a step): the pad's jump lands on the block (centre 3.54 m at the top), a ground
    jump beside it doesn't; a jump pressed 0-8 steps after leaving the platform reaches the ledge,
    9-10 steps and one from the gap's floor don't; the tunnel's stand-up waits under the roof;
-   out over the wall the character respawns. The scene's Hub image and its scene runner
-   snapshot are to record again.
+   out over the wall the character respawns. The Hub image saved again (committed with the
+   section); the scene runner's `exampleCharacter` snapshot moves to Phase 7.
 2. The guide (`hub/pages/features/characters/guide.md`): new sections Movement (D3's table, the
    `inTheAirDiminisher` alias), Jumps and trampolines (the set jump, the platform's vy, no jump
    off unwalkable ground, `jumpMultiplier` with a body sample, the `isStairs` and
@@ -729,11 +729,16 @@ As built, a section at a time:
    `readme.md`: the Characters feature (ledges, the shared movement settings, coyote time, air
    control, the leaning crouch and its stand-up wait, the same-height jump, trampolines), the
    gizmos' body capsule, the example's new pieces, the character course among the other scenes.
+4. `yarn hub:build`: passes, 130 pages; warnings only the ones already there (terrain JSDoc
+   links, `fogShowcase`'s missing image, the search index over its budget).
 
 ### Phase 7: Versions, changelog, done
 
 Engine minor (new keys, a deprecation, fixes, a changed default); app minor (the course scene, the
 example); toolkit unchanged. The `CHANGELOG.md` entry names the path hash changes and why.
+`yarn verify:scenes --only exampleCharacter`: its snapshot (Phase 6's blocks, pad and tunnel in
+view) and the system order (`exampleCharacterCrouchPose`) are new, record them with `--update`
+after a look at the diff.
 `yarn checkVersions --against main`; `yarn verify:scenes --browser firefox` on the characters'
 scenes before the PR. Mark the plan done (`docs/plans/CLAUDE.md`).
 
