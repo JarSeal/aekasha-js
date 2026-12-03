@@ -1,4 +1,4 @@
-Status: in progress | Phase 1 implemented
+Status: in progress | Phases 1-2 implemented
 Category: Input, Assets, Tooling
 Related: `devTools/gather/CLAUDE.md` (the gatherer, `GATHERED_SUFFIXES`, the generated files), `src/_engine/kernel/input/CLAUDE.md` (Action maps: bindings as plain data), `src/_engine/ui/CLAUDE.md` (the game UI: `createControlsPage`)
 
@@ -134,6 +134,10 @@ A map, an action or a group can opt out of the list (`listed: false`) and still 
   - App minor: the migration and the example.
   - Toolkit: unchanged.
   - `readme.md`: the new asset JSON type.
+- **D11, the player brains** (settled 2026-12-03, in Phase 2). The `TANK`, `WORLD_FIXED` and
+  `CAMERA_RELATIVE` brains take `inputMap` (an input map JSON's id) in place of `bindings`, so a
+  player's controls are in the help view and a rebind reaches them. The brain reads that map and
+  doesn't own it. A brain with `bindings` keeps its own `<characterId>:input` map, `listed: false`.
 
 ## Phases
 
@@ -177,16 +181,70 @@ As built:
 - The repo's generated data is unchanged (no `*.inputMap.json` yet). `yarn verify:baselines
   --docs` reports the two new documented counts: record them with `--update` when committing.
 
-### Phase 2: The runtime
+### Phase 2: The runtime — done
 
 1. Creating the maps from data (D2, after open question 1 is settled), `getInputMapDef`,
    `getInputHelp`, and `listed`.
 2. The debug-env warning for unlisted code maps (D5).
 3. Unit tests: creation per scene, typed ids (a type test), the warning.
 
+As built:
+
+- Creation (`kernel/input/InputMapLoad.ts`, a lazy chunk): `Boot.ts`' `loadInputMapsAtBoot`
+  `import()`s it right after `setAppData`, only when a scene's data has `inputMaps` or the data has
+  `appInputMaps`, and calls `startInputMaps()` after `registerScenesFromGeneratedData` (a fixed
+  place among the scene hooks, whenever the chunk arrived). `startInputMaps` creates the app-wide
+  maps (no `sceneId`) and adds two scene hooks: `assetsLoaded` creates a scene's maps from
+  `sceneData.inputMaps` with its `sceneId` (right before the scene code), `exit` deletes them (a
+  failed load's too). So a scene's data maps don't outlive it, where a code map was only replaced
+  at the next visit.
+- `Actions.ts`: `createActionMapFromData` (`@internal`, no warning) beside `createActionMap`; the
+  handle's `listed`; `getActionMap<TId extends ActionMapId>(id): ActionMapById<TId> | undefined`
+  (`ActionTypes.ts`: `ActionMapId` completes the declared ids and takes any string;
+  `ActionMapById<TId, TDefs = InputMapDefs>` is the typed map or `ActionMap`). Still `| undefined`.
+- `ActionDef` got `icon?` (a registered icon's name, beside `icons`' SVGs) and `listed?`;
+  `ActionMapOpts` and the handle `listed`.
+- `kernel/input/InputMapData.ts` (on `aekasha`, no import of the action layer):
+  `getInputMapDef(id)` (`InputMapDefById<TId>`, `InputMapDefOf<TActions>`: the schema's def with
+  its actions and bindings typed); `getInputHelp(sceneId?)` → `{ maps, groups }`: a scene's maps
+  then the app-wide ones (no id: every scene's, each once by id, then the app-wide); each
+  `InputHelpMap` has `sceneIds` (empty: app-wide), `context` and its listed `InputHelpAction`s
+  (`mapId`, `actionId`, `type`, `name`, `description`, `icon`, `groupId`, `bindings`: the
+  defaults); a map with no listed action is left out; an action in a `hidden` group is left out;
+  the groups are merged over every map in the data (first definition), and an action whose group
+  no map defines has no `groupId` (listed with its map); `groups` holds only the groups the listed
+  actions use, sorted. Indexed once per `AppData` object. The data's `appInputMaps` is read with a
+  cast: `GeneratedAppJson` isn't typed with it (the imported JSON's widened strings wouldn't fit).
+- The warning (D5) is in `createMap`, behind `IS_DEBUG_ENV`, once per id: a code map outside
+  `DEBUG` without `listed: false`. Its text says to declare an `<id>.inputMap.json` and name it in
+  the scene JSON's `inputMaps`; for an id the data declares, that the code replaced it and to use
+  `getActionMap`. Until Phase 3 every app map made in code warns in the debug env.
+- The player brains (D11, `features/character/brains/PlayerBrains.ts`): `PlayerBrainInput` is
+  `{ bindings } | { inputMap, sceneId?: never }`. `inputMap` is a `PlayerBrainInputMapId<TMoveActions>`:
+  the declared ids whose map has the movement actions (`TankBrainMoveActions`,
+  `DirectionalBrainMoveActions`) and whose `jump` / `run` / `crouch` are `BUTTON`s when present
+  (`never` before a map is declared). At creation the brain throws when the map isn't created, a
+  movement action is missing or an action has another type; a missing `jump`, `run` or `crouch`
+  reads idle. It finds the map by id at each step (a scene's next load creates it again), reads
+  nothing while there's none, and never deletes it. `WorldFixedBrainTurnParams` holds the turn
+  params. New types on `aekasha/character`.
+- Tests: `kernel/input/InputMapData.test.ts` (the help, the type tests with a local defs type),
+  `InputMapLoad.test.ts` (creation per scene through the scene hooks), "maps made in code" in
+  `Actions.test.ts`, "inputMap" in `PlayerBrains.test.ts`. Two tests' code maps got
+  `listed: false` (`Actions.test.ts`' groups, `DefaultDebugKeyBindings.test.ts`' reserved chords).
+- `yarn verify:baselines --docs` reports three raised documented counts: record them with
+  `--update` when committing. `yarn sbp` not run yet (Phase 4's measurement).
+
 ### Phase 3: The app's maps
 
 The migration (D8). `yarn verify:scenes` with unchanged input paths.
+
+- The player characters' brains move to `inputMap` (D11) where their bindings are static: the
+  gym's `TANK` player, `topDownTestScene`, `largeWorld`, the character example, … Their scene
+  JSON names the map. The path hashes must not change: same bindings, and the map is sampled at
+  the same place.
+- The `Hub` include regions and the characters guide's `getActionMap('player:input')` line (Phase
+  5 rewrites the guide; a moved region is fixed here).
 
 ### Phase 4: The help view and the overrides
 
@@ -197,7 +255,9 @@ The migration (D8). `yarn verify:scenes` with unchanged input paths.
 ### Phase 5: Hub and docs
 
 The Hub's Input page (declaring maps as data, the help view, the overrides) and the example's page.
-The nested `CLAUDE.md` files (`devTools/gather/`, `kernel/input/`, `ui/` for the adapter).
+The nested `CLAUDE.md` files (`devTools/gather/`, `kernel/input/`, `kernel/init/` (the boot's
+`import()`), `kernel/scene/` (the input map hooks), `features/character/` (the brains' `inputMap`),
+`ui/` for the adapter). The characters feature page's Player brains section (`inputMap`).
 `readme.md`. `yarn hub:build`.
 
 ### Phase 6: Versions and done

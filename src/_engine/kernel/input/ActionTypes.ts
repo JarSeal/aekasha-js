@@ -22,9 +22,14 @@ export type ActionDef = {
   description?: string;
   /** Raw SVG strings, the same convention as `ui/core/icons/SvgIcon.ts`. */
   icons?: readonly string[];
+  /** A registered icon's name (`registerIcon`, `aekasha/ui`): an input map JSON's, where
+   * `icons` can't hold SVG. */
+  icon?: string;
   /** The id of the group it's listed under: one of the map's `groups`, or another map's (a list
    * merges the maps' groups by id). None: listed with its map. */
   groupId?: string;
+  /** False: it works but a help view doesn't list it (default true). */
+  listed?: boolean;
 };
 
 /** A map's actions by id. */
@@ -46,6 +51,22 @@ export type ActionDefs = { readonly [actionId: string]: ActionDef };
  */
 // eslint-disable-next-line @typescript-eslint/no-empty-object-type -- augmented by the gather
 export interface InputMapDefs {}
+
+/** An action map's id: an input map's from {@link InputMapDefs} (an editor completes them), or any
+ * other. */
+export type ActionMapId = Extract<keyof InputMapDefs, string> | (string & {});
+
+/**
+ * The action map an id names: typed by its actions when `TDefs` (default {@link InputMapDefs}) has
+ * the id, else a map of any actions. What `getActionMap` returns.
+ * @template TId what `getActionMap` was given
+ * @template TDefs the maps' action types by id
+ */
+export type ActionMapById<TId extends string, TDefs = InputMapDefs> = TId extends keyof TDefs
+  ? TDefs[TId] extends ActionDefs
+    ? ActionMap<TDefs[TId]>
+    : ActionMap
+  : ActionMap;
 
 /**
  * A set of maps enabled or suspended together
@@ -209,6 +230,9 @@ export type ActionMapOpts<TActions extends ActionDefs> = {
    * listed under. The first definition of an id wins; a different one later warns in the debug
    * environment. */
   groups?: readonly InputGroupDef[];
+  /** False: it works but isn't meant for a help view (a debug map, one built at runtime), so the
+   * debug environment doesn't warn that it isn't declared in an input map JSON (default true). */
+  listed?: boolean;
 };
 
 /**
@@ -228,6 +252,8 @@ export type ActionMap<TActions extends ActionDefs = ActionDefs> = {
   readonly enabledInDebugCam: EnabledInDebugCam;
   /** Its action definitions, as given (names and icons for UI). */
   readonly actions: TActions;
+  /** Whether it's meant for a help view (`ActionMapOpts.listed`, an input map JSON's `listed`). */
+  readonly listed: boolean;
   /** Its groups (`ActionMapOpts.groups`), each id once (its first definition), in the order
    * given: sort them by `orderNr`, then `title`, to list them. */
   getGroups(): readonly InputGroupDef[];

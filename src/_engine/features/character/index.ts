@@ -54,12 +54,17 @@ export type {
 export type {
   CameraRelativeBrainParams,
   DirectionalBrainActions,
+  DirectionalBrainMoveActions,
   PlayerBrainCommonActions,
   PlayerBrainCommonParams,
   PlayerBrainHoldMode,
+  PlayerBrainInput,
+  PlayerBrainInputMapId,
   TankBrainActions,
+  TankBrainMoveActions,
   TankBrainParams,
   WorldFixedBrainParams,
+  WorldFixedBrainTurnParams,
 } from './brains/PlayerBrains';
 export { createDynamicCharacter } from './controllers/dynamic/DynamicCharacter';
 export type {

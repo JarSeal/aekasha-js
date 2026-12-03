@@ -155,6 +155,8 @@ export type {
   ActionFrameState,
   ActionKeys,
   ActionMap,
+  ActionMapById,
+  ActionMapId,
   ActionMapOpts,
   ActionRecording,
   ActionState,
@@ -179,6 +181,14 @@ export {
   isActionContextEnabled,
   setActionContextEnabled,
 } from './kernel/input/Actions';
+export { getInputHelp, getInputMapDef } from './kernel/input/InputMapData';
+export type {
+  InputHelp,
+  InputHelpAction,
+  InputHelpMap,
+  InputMapDefById,
+  InputMapDefOf,
+} from './kernel/input/InputMapData';
 export { resolveBrowserBehavior } from './kernel/input/BrowserBehaviorConfig';
 export type {
   BrowserBehaviorMode,

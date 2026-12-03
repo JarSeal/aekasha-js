@@ -27,12 +27,15 @@ import type {
   ActionEventFn,
   ActionFrame,
   ActionMap,
+  ActionMapById,
+  ActionMapId,
   ActionMapOpts,
   ActionState,
   ActionType,
 } from './ActionTypes';
 import { pollGamepads } from './GamepadInput';
 import { addInputGroups } from './InputGroups';
+import { getInputMapDef } from './InputMapData';
 import { isDebugCamRuleMet } from './InputRules';
 import type { EnabledInDebugCam } from './InputSharedTypes';
 import { addInputListenerRemover, areAllInputsEnabled, areAppInputsEnabled } from './InputState';
@@ -549,31 +552,28 @@ const addFn = (a: ActionRuntime, key: 'pressedFns' | 'releasedFns', fn: ActionEv
   };
 };
 
-/**
- * Creates an action map: actions read from devices through bindings, enabled by a context. A map
- * with an id already taken replaces that one.
- * @template TActions the action definitions (inferred), which type the ids and bindings
- * @example
- * const map = createActionMap({
- *   id: 'player',
- *   actions: {
- *     move: { type: 'AXIS_2D', name: 'Move' },
- *     jump: { type: 'BUTTON', name: 'Jump' },
- *   },
- *   bindings: {
- *     move: [
- *       { device: 'KEYBOARD', up: ['w'], down: ['s'], left: ['a'], right: ['d'] },
- *       { device: 'GAMEPAD', stick: 'LEFT' },
- *     ],
- *     jump: [{ device: 'KEYBOARD', keys: [' '] }, { device: 'GAMEPAD', button: 'SOUTH' }],
- *   },
- * });
- * // In an APP_PHYSICS_STEP system: the sample taken right before this step
- * const move = map.read('move');
- * if (map.read('jump').pressedCount > 0) intent.jump = true;
- */
-export const createActionMap = <const TActions extends ActionDefs>(
-  opts: ActionMapOpts<TActions>
+// p771 D5
+const warnedCodeMapIds = new Set<string>();
+
+/** Debug env: a map made in code isn't in the gathered input list (`getInputHelp`), so it warns
+ * once per id, unless it's a `DEBUG` map or `listed: false`. */
+const warnIfCodeMapUnlisted = (id: string, context: ActionContext, listed: boolean) => {
+  if (context === 'DEBUG' || !listed || warnedCodeMapIds.has(id)) return;
+  warnedCodeMapIds.add(id);
+  if (getInputMapDef(id)) {
+    lwarn(
+      `The action map "${id}" was made in code, replacing the one its input map JSON declares: get that one with getActionMap('${id}') instead (the scene load creates the maps its scene JSON's inputMaps names; the boot the ones no scene names).`
+    );
+    return;
+  }
+  lwarn(
+    `The action map "${id}" was made in code, so a help view (getInputHelp) doesn't list it. Declare it in an ${id}.inputMap.json and name it in its scene JSON's inputMaps (then get it with getActionMap('${id}')), or pass listed: false when it isn't meant for one.`
+  );
+};
+
+const createMap = <TActions extends ActionDefs>(
+  opts: ActionMapOpts<TActions>,
+  isFromData: boolean
 ): ActionMap<TActions> => {
   const existing = mapsById.get(opts.id);
   if (existing) deleteMapRuntime(existing);
@@ -588,6 +588,8 @@ export const createActionMap = <const TActions extends ActionDefs>(
 
   const context = opts.context ?? 'GAMEPLAY';
   const isDebug = context === 'DEBUG';
+  const listed = opts.listed ?? true;
+  if (IS_DEBUG_ENV && !isFromData) warnIfCodeMapUnlisted(opts.id, context, listed);
   const map: MapRuntime = {
     id: opts.id,
     context,
@@ -645,6 +647,7 @@ export const createActionMap = <const TActions extends ActionDefs>(
     sceneId: map.sceneId,
     enabledInDebugCam: map.enabledInDebugCam,
     actions: opts.actions,
+    listed,
     getGroups: () => groups,
     read: (actionId) => map.byId.get(actionId)?.state ?? IDLE,
     onPressed: (actionId, fn) => addFn(getAction(map, actionId), 'pressedFns', fn),
@@ -672,8 +675,58 @@ export const createActionMap = <const TActions extends ActionDefs>(
   return handle;
 };
 
-/** The action map with this id, if any. */
-export const getActionMap = (id: string): ActionMap | undefined => mapsById.get(id)?.handle;
+/**
+ * Creates an action map: actions read from devices through bindings, enabled by a context. A map
+ * with an id already taken replaces that one.
+ * @template TActions the action definitions (inferred), which type the ids and bindings
+ * @remarks A map declared in an input map JSON (`*.inputMap.json`) is created by the scene load
+ * (or the boot), so scene code gets it with {@link getActionMap}; one made here isn't in a help
+ * view's list (`getInputHelp`), and the debug environment warns about it unless it's `listed:
+ * false` or in the `DEBUG` context.
+ * @example
+ * const map = createActionMap({
+ *   id: 'player',
+ *   actions: {
+ *     move: { type: 'AXIS_2D', name: 'Move' },
+ *     jump: { type: 'BUTTON', name: 'Jump' },
+ *   },
+ *   bindings: {
+ *     move: [
+ *       { device: 'KEYBOARD', up: ['w'], down: ['s'], left: ['a'], right: ['d'] },
+ *       { device: 'GAMEPAD', stick: 'LEFT' },
+ *     ],
+ *     jump: [{ device: 'KEYBOARD', keys: [' '] }, { device: 'GAMEPAD', button: 'SOUTH' }],
+ *   },
+ * });
+ * // In an APP_PHYSICS_STEP system: the sample taken right before this step
+ * const move = map.read('move');
+ * if (map.read('jump').pressedCount > 0) intent.jump = true;
+ */
+export const createActionMap = <const TActions extends ActionDefs>(
+  opts: ActionMapOpts<TActions>
+): ActionMap<TActions> => createMap(opts, false);
+
+/**
+ * Creates a map from an input map JSON's definition: the scene load's and the boot's (it doesn't
+ * warn as a map made in code does).
+ * @internal
+ */
+export const createActionMapFromData = (opts: ActionMapOpts<ActionDefs>): ActionMap =>
+  createMap(opts, true);
+
+/**
+ * The action map with this id, if any: typed by its actions when an input map JSON declares it
+ * (the gather's `InputMapDefs`).
+ * @template TId the id given, which picks the map's type
+ * @example
+ * // In the scene code: the scene load created the maps its scene JSON's `inputMaps` names
+ * const map = getActionMap('player');
+ * map?.onPressed('jump', () => {
+ *   jumpRequested = true;
+ * });
+ */
+export const getActionMap = <TId extends ActionMapId>(id: TId): ActionMapById<TId> | undefined =>
+  mapsById.get(id)?.handle as ActionMapById<TId> | undefined;
 
 /** Every action map, in creation order (eg. for a shortcuts list). */
 export const getActionMaps = (): ActionMap[] => maps.map((m) => m.handle);
