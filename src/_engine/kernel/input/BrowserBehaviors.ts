@@ -1,11 +1,14 @@
 // The catalogue of the browser's own key and mouse behaviours the engine knows (p770 D1): each
 // one's trigger, platforms, whether a page can block it and how the engine prevents it. Pure data,
 // no DOM at load (the entries are built by small helpers at load, which is why nothing the boot
-// imports statically imports this module). Only the prevention (BrowserBehavior.ts, loaded when
-// the config prevents something) and the debug tooling import it; the config's resolver is
-// BrowserBehaviorConfig.ts. The descriptions and the per-browser notes don't ship: they are in
-// `debug/_dbg__BrowserBehaviorNotes.ts`. The `blockable` values are expectations until the check
-// scene's manual matrix (p770 Phase 2) has confirmed them.
+// imports statically imports this module). Public on `aekasha` (a desktop shell builds its blocked
+// chords from it), so an app that imports none of it bundles none of it; in the engine only the
+// prevention (BrowserBehavior.ts, loaded when the config prevents something) and the debug tooling
+// import it; the config's resolver is BrowserBehaviorConfig.ts. The descriptions and the
+// per-browser notes don't ship: they are in `debug/_dbg__BrowserBehaviorNotes.ts`. The `blockable`
+// values are expectations until the check scene's manual matrix (p770 Phase 2) has confirmed them.
+// On macOS an Option chord's `key` is the composed character (⌥J gives ∆), so the `MOD_ALT_*`
+// entries are matched by `code`.
 import type { KeyChord } from './KeyboardInput';
 import type { Modifiers } from './InputSharedTypes';
 
@@ -71,13 +74,18 @@ export type BrowserBehaviorId =
   | 'MOD_SHIFT_B'
   | 'MOD_SHIFT_O'
   | 'MOD_SHIFT_DELETE'
+  | 'MOD_SHIFT_BACKSPACE'
   // DevTools
   | 'MOD_SHIFT_I'
   | 'MOD_SHIFT_J'
   | 'MOD_SHIFT_C'
   | 'MOD_ALT_I'
+  | 'MOD_ALT_J'
+  | 'MOD_ALT_C'
   | 'MOD_SHIFT_K'
   | 'MOD_SHIFT_E'
+  | 'MOD_ALT_K'
+  | 'MOD_ALT_E'
   // Find as you type
   | 'SLASH'
   | 'APOSTROPHE'
@@ -152,14 +160,12 @@ export type BrowserBehaviorId =
 
 /**
  * The platforms a browser behaviour's catalogue entry knows.
- * @internal
  */
 export type BrowserPlatform = 'WINDOWS' | 'MACOS' | 'LINUX' | 'IOS' | 'ANDROID';
 
 /**
  * The browser engines whose behaviour differs (Chrome, Edge and the others on Blink are
  * `CHROMIUM`).
- * @internal
  */
 export type BrowserFamily = 'CHROMIUM' | 'FIREFOX' | 'SAFARI';
 
@@ -167,7 +173,6 @@ export type BrowserFamily = 'CHROMIUM' | 'FIREFOX' | 'SAFARI';
  * Whether a page can block a browser behaviour: `YES` (preventing its event's default does), `NO`
  * (the browser or the OS keeps it), `KEYBOARD_LOCK` (only through the Keyboard Lock API, in
  * Chromium while the page is fullscreen).
- * @internal
  */
 export type BrowserBehaviorBlockable = 'YES' | 'KEYBOARD_LOCK' | 'NO';
 
@@ -176,7 +181,6 @@ export type BrowserBehaviorBlockable = 'YES' | 'KEYBOARD_LOCK' | 'NO';
  * Alt's menu bar, `MOUSEUP` the back and forward buttons, `WHEEL` a non-passive listener), or
  * `CSS` (a class on the canvas or the root: `touch-action`, `overscroll-behavior`,
  * `user-select`, `-webkit-touch-callout`).
- * @internal
  */
 export type BrowserBehaviorHow =
   | 'KEYDOWN'
@@ -192,7 +196,6 @@ export type BrowserBehaviorHow =
 /**
  * A browser behaviour's chord: a key with its modifiers, `mod` being the platform's (Ctrl, or ⌘ on
  * macOS and iOS; {@link getBrowserBehaviorChords} resolves it).
- * @internal
  */
 export type BrowserChord = Modifiers & {
   /** `KeyboardEvent.key`, a letter in lower case (the engine matches it in any case) */
@@ -206,7 +209,6 @@ export type BrowserChord = Modifiers & {
 /**
  * Where a browser behaviour's `blockable` differs from the entry's: in these browsers (all when
  * left out) on these platforms (all when left out).
- * @internal
  */
 export type BrowserBlockableException = {
   browsers?: readonly BrowserFamily[];
@@ -216,7 +218,6 @@ export type BrowserBlockableException = {
 
 /**
  * A browser behaviour's catalogue entry (its id is its key in {@link BROWSER_BEHAVIORS}).
- * @internal
  */
 export type BrowserBehavior = {
   /** What triggers it: a key chord (`chords`), or a mouse or touch gesture (named by the id) */
@@ -273,8 +274,15 @@ const gesture = (device: 'MOUSE' | 'TOUCH', how: BrowserBehaviorHow[]): BrowserB
 });
 
 /**
- * Every browser behaviour the engine knows, by id.
- * @internal
+ * Every browser behaviour the engine knows, by id: what a desktop shell or an app's own key
+ * handling reads to know which chords the browser takes. Read only.
+ * @example
+ * // The physical keys a desktop shell blocks on Windows (it can't block the OS's)
+ * const blocked = Object.values(BROWSER_BEHAVIORS)
+ *   .filter((b) => b.device === 'KEYBOARD' && b.shell !== 'NO')
+ *   .filter((b) => b.platforms === 'ALL' || b.platforms.includes('WINDOWS'))
+ *   .flatMap((b) => b.chords ?? [])
+ *   .map((c) => ({ code: c.code, control: c.ctrl || c.mod, shift: c.shift, alt: c.alt }));
  */
 export const BROWSER_BEHAVIORS: { readonly [id in BrowserBehaviorId]: BrowserBehavior } = {
   // Function keys
@@ -363,6 +371,11 @@ export const BROWSER_BEHAVIORS: { readonly [id in BrowserBehaviorId]: BrowserBeh
     ...k([{ key: 'Delete', code: 'Delete', mod: true, shift: true }]),
     platforms: DESKTOP_NOT_MAC,
   },
+  MOD_SHIFT_BACKSPACE: {
+    ...k([{ key: 'Backspace', code: 'Backspace', mod: true, shift: true }]),
+    platforms: MAC,
+    browsers: ['CHROMIUM', 'FIREFOX'],
+  },
 
   // DevTools
   MOD_SHIFT_I: {
@@ -384,6 +397,16 @@ export const BROWSER_BEHAVIORS: { readonly [id in BrowserBehaviorId]: BrowserBeh
     platforms: MAC,
     blockableExceptions: [{ browsers: ['FIREFOX'], blockable: 'NO' }],
   },
+  MOD_ALT_J: {
+    ...k([{ key: 'j', code: 'KeyJ', mod: true, alt: true }]),
+    platforms: MAC,
+    browsers: ['CHROMIUM'],
+  },
+  MOD_ALT_C: {
+    ...k([{ key: 'c', code: 'KeyC', mod: true, alt: true }]),
+    platforms: MAC,
+    blockableExceptions: [{ browsers: ['FIREFOX'], blockable: 'NO' }],
+  },
   MOD_SHIFT_K: {
     ...k([{ key: 'k', code: 'KeyK', mod: true, shift: true }]),
     platforms: DESKTOP_NOT_MAC,
@@ -393,6 +416,18 @@ export const BROWSER_BEHAVIORS: { readonly [id in BrowserBehaviorId]: BrowserBeh
   MOD_SHIFT_E: {
     ...k([{ key: 'e', code: 'KeyE', mod: true, shift: true }]),
     platforms: DESKTOP_NOT_MAC,
+    browsers: ['FIREFOX'],
+    blockable: 'NO',
+  },
+  MOD_ALT_K: {
+    ...k([{ key: 'k', code: 'KeyK', mod: true, alt: true }]),
+    platforms: MAC,
+    browsers: ['FIREFOX'],
+    blockable: 'NO',
+  },
+  MOD_ALT_E: {
+    ...k([{ key: 'e', code: 'KeyE', mod: true, alt: true }]),
+    platforms: MAC,
     browsers: ['FIREFOX'],
     blockable: 'NO',
   },
@@ -525,14 +560,14 @@ export const BROWSER_BEHAVIORS: { readonly [id in BrowserBehaviorId]: BrowserBeh
 
 /**
  * Whether a platform's modifier key is ⌘ (Meta): macOS and iOS. Elsewhere it's Ctrl.
- * @internal
  */
 export const isMetaModPlatform = (platform: BrowserPlatform): boolean =>
   platform === 'MACOS' || platform === 'IOS';
 
 /**
  * Whether a browser behaviour exists on a platform.
- * @internal
+ * @example
+ * isBrowserBehaviorOnPlatform('MOD_LEFT_BRACKET', 'WINDOWS'); // false: back is Alt+← there
  */
 export const isBrowserBehaviorOnPlatform = (
   id: BrowserBehaviorId,
@@ -545,7 +580,12 @@ export const isBrowserBehaviorOnPlatform = (
 /**
  * A key behaviour's chords on a platform, its `mod` resolved (Ctrl, or Meta on macOS and iOS), as
  * the key bindings take them: empty for a gesture, or when the platform doesn't have it.
- * @internal
+ * @remarks A `KeyChord` has no `code`: a desktop shell, which takes physical keys, reads the
+ * entry's `chords` in {@link BROWSER_BEHAVIORS} (and resolves `mod` with
+ * {@link isMetaModPlatform}).
+ * @example
+ * getBrowserBehaviorChords('MOD_R', 'MACOS'); // [{ key: 'r', meta: true }]
+ * getBrowserBehaviorChords('MOD_R', 'WINDOWS'); // [{ key: 'r', ctrl: true }]
  */
 export const getBrowserBehaviorChords = (
   id: BrowserBehaviorId,
@@ -567,7 +607,9 @@ export const getBrowserBehaviorChords = (
 /**
  * Whether a page can block a browser behaviour in a browser on a platform: the entry's
  * `blockable`, or the first exception that matches both.
- * @internal
+ * @example
+ * getBrowserBehaviorBlockable('F12', 'CHROMIUM', 'WINDOWS'); // 'YES'
+ * getBrowserBehaviorBlockable('F12', 'FIREFOX', 'WINDOWS'); // 'NO'
  */
 export const getBrowserBehaviorBlockable = (
   id: BrowserBehaviorId,

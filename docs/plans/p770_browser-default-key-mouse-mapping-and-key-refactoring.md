@@ -1,4 +1,4 @@
-Status: draft | not-implemented
+Status: in progress | Phase 1 implemented
 Category: Input, Shortcuts, Key bindings
 Blocks: p771_app-input-bindings-gather.md (the binding groups, D10)
 Related: `src/_engine/kernel/input/CLAUDE.md` (Input devices, Action maps), `src/_engine/debug/CLAUDE.md` (the default debug keys and the Debug key shortcuts dialog), `src/_engine/kernel/render/CLAUDE.md` (Views: Input), p990_follow-ups-from-done-plans.md (Checks never run by hand: whether Firefox opens its Style Editor on Shift+F7)
@@ -341,7 +341,7 @@ p771's. That plan relies on this one's groups (D10).
 Each phase is non-breaking and can be committed on its own. Phases 1-2 (Part A) and 3-5 (Part B)
 don't depend on each other.
 
-### Phase 1: The catalogue and the resolver
+### Phase 1: The catalogue and the resolver — done
 
 1. `kernel/input/BrowserBehaviors.ts`: the `BrowserBehaviorId` union and the entries from D1's
    table (triggers, platforms, `blockable`, `how`). Its notes go in
@@ -349,6 +349,36 @@ don't depend on each other.
 2. `AppConfig.defaultBrowserBehavior` and `browserKeyboardLock`, with JSDoc. `resolveBrowserBehavior`
    on `aekasha`.
 3. Unit tests for the resolver and the `MOD_` triggers per platform. Nothing is prevented yet.
+
+As built:
+
+- The resolver and the config types are in their own module, `kernel/input/BrowserBehaviorConfig.ts`
+  (`resolveBrowserBehavior`, `BrowserBehaviorMode`, `BrowserBehaviorSetting`,
+  `DefaultBrowserBehaviorConfig`), so `Config.ts` and the boot import none of the catalogue. It takes
+  the `defaultBrowserBehavior` object, not `AppConfig`: `resolveBrowserBehavior(config, mode)`.
+- The catalogue is public on `aekasha` (for D5's shell recipe): `BROWSER_BEHAVIORS`,
+  `getBrowserBehaviorChords(id, platform)` (`mod` resolved; returns `KeyChord`s, which have no
+  `code`), `getBrowserBehaviorBlockable(id, browser, platform)`, `isBrowserBehaviorOnPlatform`,
+  `isMetaModPlatform`, and the types `BrowserBehavior`, `BrowserChord`, `BrowserPlatform`
+  (`WINDOWS | MACOS | LINUX | IOS | ANDROID`), `BrowserFamily` (`CHROMIUM | FIREFOX | SAFARI`),
+  `BrowserBehaviorBlockable`, `BrowserBehaviorHow` (`KEYDOWN | KEYUP | CONTEXTMENU | MOUSEDOWN |
+  MOUSEUP | WHEEL | DRAGSTART | SELECTSTART | CSS`), `BrowserBlockableException`. D5's recipe reads
+  `BROWSER_BEHAVIORS`' chords for their `code`.
+- An entry beyond D1's columns: each chord carries `code` (the Keyboard Lock and a shell take physical
+  keys), `mod` for D1's `MOD_`; `browsers` (all when left out); `blockableExceptions` (per browser
+  and platform: Firefox's DevTools keys and F12, macOS's ⌘H); `shell: 'NO'` for the OS keys.
+- `CTRL_TAB` / `CTRL_SHIFT_TAB` replace D1's `MOD_TAB` / `MOD_SHIFT_TAB`: the next-tab chord is Ctrl
+  on macOS too. `MOD_1`…`MOD_9` are an id each.
+- macOS's and Firefox's own chords have their own ids: `MOD_SHIFT_BACKSPACE` (⌘⇧⌫, clear browsing
+  data), `MOD_ALT_J` (Chromium's console), `MOD_ALT_C` (Elements, Firefox's inspector, Safari's
+  console), `MOD_ALT_K` and `MOD_ALT_E` (Firefox's console and network panel, `NO`). Firefox's ⌘⇧J
+  (browser console) on macOS isn't one: an entry can't limit its browsers per platform.
+- The tab and window keys and `ESCAPE` are `KEYBOARD_LOCK` (expected: to be checked by Phase 2's
+  matrix); every note the plan marked "verify" has `unverified: true` in the notes module.
+- For Phase 2's matching: on macOS an Option chord's `key` is the composed character (⌥J gives ∆),
+  so the `MOD_ALT_*` entries (and `MOD_ALT_I`) are matched by `code`.
+- The notes' completeness test is `debug/_dbg__BrowserBehaviorNotes.test.ts` (a `_dbg__` module is
+  imported statically only from `_dbg__*` files).
 
 ### Phase 2: The prevention, the check scene and the matrix
 

@@ -75,6 +75,24 @@ describe('getBrowserBehaviorChords', () => {
     ]);
     expect(getBrowserBehaviorChords('RIGHT_CLICK_CANVAS', 'WINDOWS')).toEqual([]);
   });
+
+  it('gives macOS’s own chords their own ids', () => {
+    const pairs = [
+      ['MOD_SHIFT_DELETE', 'MOD_SHIFT_BACKSPACE'],
+      ['MOD_SHIFT_I', 'MOD_ALT_I'],
+      ['MOD_SHIFT_J', 'MOD_ALT_J'],
+      ['MOD_SHIFT_K', 'MOD_ALT_K'],
+      ['MOD_SHIFT_E', 'MOD_ALT_E'],
+    ] as const;
+    for (const [other, mac] of pairs) {
+      expect(isBrowserBehaviorOnPlatform(other, 'MACOS')).toBe(false);
+      expect(isBrowserBehaviorOnPlatform(mac, 'MACOS')).toBe(true);
+      expect(isBrowserBehaviorOnPlatform(mac, 'WINDOWS')).toBe(false);
+    }
+    expect(getBrowserBehaviorChords('MOD_ALT_J', 'MACOS')).toEqual([
+      { key: 'j', alt: true, meta: true },
+    ]);
+  });
 });
 
 describe('getBrowserBehaviorBlockable', () => {
@@ -86,5 +104,7 @@ describe('getBrowserBehaviorBlockable', () => {
     expect(getBrowserBehaviorBlockable('MOD_H', 'SAFARI', 'MACOS')).toBe('NO');
     expect(getBrowserBehaviorBlockable('MOD_W', 'CHROMIUM', 'LINUX')).toBe('KEYBOARD_LOCK');
     expect(getBrowserBehaviorBlockable('META_TAB', 'SAFARI', 'MACOS')).toBe('NO');
+    expect(getBrowserBehaviorBlockable('MOD_ALT_C', 'CHROMIUM', 'MACOS')).toBe('YES');
+    expect(getBrowserBehaviorBlockable('MOD_ALT_C', 'FIREFOX', 'MACOS')).toBe('NO');
   });
 });

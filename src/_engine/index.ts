@@ -184,7 +184,23 @@ export type {
   BrowserBehaviorSetting,
   DefaultBrowserBehaviorConfig,
 } from './kernel/input/BrowserBehaviorConfig';
-export type { BrowserBehaviorId } from './kernel/input/BrowserBehaviors';
+export {
+  BROWSER_BEHAVIORS,
+  getBrowserBehaviorBlockable,
+  getBrowserBehaviorChords,
+  isBrowserBehaviorOnPlatform,
+  isMetaModPlatform,
+} from './kernel/input/BrowserBehaviors';
+export type {
+  BrowserBehavior,
+  BrowserBehaviorBlockable,
+  BrowserBehaviorHow,
+  BrowserBehaviorId,
+  BrowserBlockableException,
+  BrowserChord,
+  BrowserFamily,
+  BrowserPlatform,
+} from './kernel/input/BrowserBehaviors';
 export {
   GAMEPAD_BUTTON_NAMES,
   getConnectedGamepads,

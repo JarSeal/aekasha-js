@@ -39,7 +39,7 @@
     },
     "assets/banner.js": {
       "bytes": 483,
-      "gzip": 337
+      "gzip": 338
     },
     "assets/bannerAether.tsl.js": {
       "bytes": 407,
@@ -59,11 +59,11 @@
     },
     "assets/DeviceBenchmark.js": {
       "bytes": 13838,
-      "gzip": 5870
+      "gzip": 5871
     },
     "assets/DeviceCapabilities.js": {
       "bytes": 18922,
-      "gzip": 7374
+      "gzip": 7376
     },
     "assets/DeviceObserver.js": {
       "bytes": 2735,
@@ -91,11 +91,11 @@
     },
     "assets/DRACOLoader.js": {
       "bytes": 7637,
-      "gzip": 3095
+      "gzip": 3094
     },
     "assets/GeometryMerge.js": {
       "bytes": 8249,
-      "gzip": 3427
+      "gzip": 3428
     },
     "assets/GeometryTransfer.js": {
       "bytes": 1934,
@@ -107,15 +107,15 @@
     },
     "assets/GLTFLoader.js": {
       "bytes": 47088,
-      "gzip": 14027
+      "gzip": 14025
     },
     "assets/HDRLoader.js": {
       "bytes": 3407,
-      "gzip": 1631
+      "gzip": 1630
     },
     "assets/ImportRegistry.js": {
       "bytes": 20477,
-      "gzip": 8232
+      "gzip": 8231
     },
     "assets/KTX2Loader.js": {
       "bytes": 60312,
@@ -162,7 +162,7 @@
     "chunk": "assets/banner.embed.js",
     "modules": 69,
     "minified": 1004077,
-    "gzip": 280630
+    "gzip": 280628
   },
   "mainGroups": {
     "_engine/kernel/assets": {
@@ -178,7 +178,7 @@
     "_engine/kernel/config": {
       "modules": 1,
       "minified": 2429,
-      "gzip": 1079
+      "gzip": 1077
     },
     "_engine/kernel/ecs": {
       "modules": 6,

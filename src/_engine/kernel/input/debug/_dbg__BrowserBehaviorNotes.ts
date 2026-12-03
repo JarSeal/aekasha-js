@@ -166,7 +166,11 @@ export const BROWSER_BEHAVIOR_NOTES: { readonly [id in BrowserBehaviorId]: Brows
   MOD_SHIFT_DELETE: {
     group: 'PAGE',
     behavior: 'Clears the browsing data (Windows, Linux)',
-    note: 'macOS’s ⌘⇧⌫ isn’t in the catalogue.',
+    unverified: true,
+  },
+  MOD_SHIFT_BACKSPACE: {
+    group: 'PAGE',
+    behavior: 'Clears the browsing data (macOS: ⌘⇧⌫)',
     unverified: true,
   },
 
@@ -184,6 +188,13 @@ export const BROWSER_BEHAVIOR_NOTES: { readonly [id in BrowserBehaviorId]: Brows
   },
   MOD_SHIFT_C: { group: 'DEVTOOLS', behavior: 'Picks an element to inspect', unverified: true },
   MOD_ALT_I: { group: 'DEVTOOLS', behavior: 'Opens the DevTools (macOS)', unverified: true },
+  MOD_ALT_J: { group: 'DEVTOOLS', behavior: 'Opens Chromium’s console (macOS)', unverified: true },
+  MOD_ALT_C: {
+    group: 'DEVTOOLS',
+    behavior: 'Opens the Elements panel (Chromium), the inspector (Firefox), the console (Safari)',
+    note: 'macOS only; Safari’s needs its Develop menu turned on.',
+    unverified: true,
+  },
   MOD_SHIFT_K: {
     group: 'DEVTOOLS',
     behavior: 'Opens Firefox’s console (Windows, Linux)',
@@ -192,6 +203,12 @@ export const BROWSER_BEHAVIOR_NOTES: { readonly [id in BrowserBehaviorId]: Brows
   MOD_SHIFT_E: {
     group: 'DEVTOOLS',
     behavior: 'Opens Firefox’s network panel (Windows, Linux)',
+    unverified: true,
+  },
+  MOD_ALT_K: { group: 'DEVTOOLS', behavior: 'Opens Firefox’s console (macOS)', unverified: true },
+  MOD_ALT_E: {
+    group: 'DEVTOOLS',
+    behavior: 'Opens Firefox’s network panel (macOS)',
     unverified: true,
   },
 
