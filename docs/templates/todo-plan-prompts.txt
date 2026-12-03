@@ -39,58 +39,6 @@ If for some reason this plan or some of its features can't or shouldn't be creat
 
 ************************************
 
-Create "Browser default key and mouse behavior mapping and key binding refactoring" plan in docs/plans/p770_browser-default-key-mouse-mapping-and-key-refactoring.md
-
-Category: Shortcuts, Key bindings
-
-UNDER_CONSTRUCTION
-NOTE (p603, 2026-10-09; updated by p610, 2026-10-13): the key binding half lands on p610's action layer, which is built (p610, src/_engine/kernel/input/CLAUDE.md: action maps, the GAMEPLAY and DEBUG contexts and app-defined ones, bindings as plain data, the gamepad). The engine's debug keys are already three DEBUG maps (aek:debugKeys with AppConfig.debugKeys' overrides, aek:appDebugKeys, aek:prodTestKeys), and the app's gameplay keys are action maps. Where each item lands:
-- The per-view default key binding lists (runtime view, material editor, prod test) are binding contexts of the action layer; "only the active view's bindings are enabled" is the active context (today GAMEPLAY is suspended in editor views and DEBUG runs in every view). The CONFIG.ts overrides are overrides of a context's binding set.
-- The shortcut dialog's tabs and groups read the contexts and the bindings' metadata (today's category becomes a group with title, description and orderNr). Since p610 the dialog lists the engine keys from the aek:debugKeys map and the app's action maps' actions.
-- The build/dev-start gather of the app's bindings reads the bindings declared as data per context. An action map's bindings are plain data already (createActionMap's `bindings`, ActionMap.setBindings); what's left is declaring them outside code calls, for the gather.
-- The browser default behaviour map (defaultBrowserBehavior) is device-level (the keyboard and mouse devices under kernel/input/) and doesn't depend on p610; it can be its own plan before or after.
-
-We should create a list of the browser's keyboard shortcuts default behaviors are enabled (also consider different browsers). This list in the CONFIG.ts file would look something like this:
-{
-  defaultBrowserBehavior: {
-    F1: true, (options are true, false, or an object { prod: boolean; prodTest: boolean; debug: boolean })
-    F5: true,
-    CTRL_R: false,
-    RIGHT_CLICK_CANVAS: false, (this would disable the right clicking with a mouse on the canvas which acts as it was an image)
-    ...
-  }
-}
-Try to map as many of them as you can. If I remember correctly, for example disabling ALT-F4 (on Windows) is not possible and probably some others (maybe), but for apps that build a desktop app (with Electron for example) we could possibly use this CONFIG information to make even those work (not sure).
-
-Also, we should route the default key bindings through the CONFIG.ts file (this can be a following plan). That would mean that each different default key binding list could be opted-out or overwritten in the CONFIG.ts:
-{
-  runtimeView: {
-    ...DEFAULT_RUNTIME_DEBUG_KEY_BINDINGS,
-    { overwriteSomeBindingHere }
-  },
-  materialView: {
-    ...DEFAULT_MATERIAL_KEY_BINDINGS,
-    { overwriteSomeBindingHere }
-  },
-  prodTest: {
-    DEFAULT_PROD_TEST_KEY_BINDINGS,
-    { overwriteSomeBindingHere }
-  }
-}
-This also means that each debug view (runtime or material editor, or in the future some other view) should have their own default key bindings and when a particular view is displayed only that view's key bindings should be enabled and the rest disabled.
-
-We should also refactor the shortcut displaying dialog. We should remove the "U" shortcut (and the "App key shortcuts" button from the Debug tools controls) and just use the "I" shortcut (name the button "Key shortcuts [I]"). When "I" is pressed it opens the dialog and opens the tab that is the current view, and when it is pressed again it should toggle to the next tab. These tabs should be (in this order):
-- Runtime (The tab that is now labeled "Ækasha")
-- Material Editor (some of the key bindings are the same as Runtime's but they need to be defined again)
-- App (current scene) (The same tab that is currently there)
-We probably should include the grouping information with the bindings meaning that we should be able to produce each tab's list and grouping with only the key binding array. I don't know how this could be possible but for example add a group binding type (that has all the group information: title, description, orderNr, what else?) with an id and then each actual key binding could get a groupId and they would be listed in that group. This would work the same way for the app key bindings.
-
-In addition to this plan we should create a plan for gathering all of the input bindings from the app/game in the build process (or when starting yarn dev). We should go through the code and gather all app input bindings and what scene they belong to to create a full list of the app's key bindings. We could then create a help/instructions view on the app side with this data (and possibly add the possibility to overwrite these inputs in a game/app). The bindings should have an option to opt-out of being gathered in the build/dev start process.
-
-If for some reason this plan or some of its features can't or shouldn't be created with this specification or has some high risks of failing the implementation, notify immediately. You are allowed to change the naming of the plan or the header information if they are not well described, but please notify about this.
-
-************************************
-
 Create "Toolkit and asset housekeeping" plan in docs/plans/p450_toolkit-and-asset-housekeeping.md
 
 Category: Toolkit, Assets
@@ -137,43 +85,6 @@ We should also add versioning for the Hub. It should also show it in the Hub foo
 
 ************************************
 
-Create "Snapshot window" plan in docs/plans/p105_snapshot-window.md
-
-Category: Snapshot
-
-UNDER_CONSTRUCTION
-We should add a snapshot window that has different options and a button to take the snapshot:
-- size
-- save location
-- set default save location button
-- Take snapshot button
-- What else?
-
-The window can be opened from the AE menu dropdown or with shortcut Ctrl+Enter. If the window is open then using the shortcut again (Ctrl+Enter) would take the snapshot as well. Some of the scenes have a custom scene debugger tab just for taking snapshot images of the scenes. These tabs should be removed.
-
-************************************
-
-Create "Stop the looping when nothing happens system" plan in docs/plans/p115_stop-loop-when-nothing-happens-system.md
-
-Category: Loop
-
-This should be first studied if this has some costs to the constant looping side, which is the current state of looping now.
-
-We need a system to detect when the scene is stable and nothing happens (nothing moves). This should only be opt-in and the default should be off so that the loop is running all the time. This means that if nothing happens then the main loop is paused. This is mainly for banners, site backgrounds, decorative features that would make for example mobile sites save battery so that the scene wouldn't be rendered constantly. I am not sure if this would really work on scene's that use physics but at least scene's without them should have these feature as an option. Study the possibility for physics (maybe if all of the physics bodies are sleeping or something like that?). We then naturally some logic to wake the scene up when something happens or is about to happen (like a mouse click/move).
-
-If for some reason this plan or some of its features can't or shouldn't be created with this specification or has some high risks of failing the implementation, notify immediately. You are allowed to change the naming of the plan or the header information if they are not well described, but please notify about this.
-
-************************************
-
-Could the Hub search indexes be spread out to be two different searches to save indexing space? Meaning that the documentation would be one search and the rest of the site would be another. Then we would maybe have tabs for the the different searches and maybe we could also have a all tab that would then just do two searches and show the closest matches to the Hub and the documentation (two different sections). Then I would also like to add a section for the different implementation techniques that would be like tutorials for creating assets (models, textures, rigging, animation, etc.). At this point it would be enough to just have one technique/tutorial there and then I can later add more. If this is viable then create a plan for this:
-- Name: "Hub indexing refactoring and techniques section"
-- File: docs/plans/p580_hub-indexing-refactoring-and-techniques-section
-- Category: Hub
-
-If for some reason this plan or some of its features can't or shouldn't be created with this specification or has some high risks of failing the implementation, notify immediately. You are allowed to change the naming of the plan or the header information if they are not well described, but please notify about this.
-
-************************************
-
 DRAFT_BEER*******************
 Add dynamic tier size changing during run time for physics simulation tier sizes.
 - Two small engine changes would make runtime changes safe. Each is a fairly small addition:
@@ -185,26 +96,12 @@ If for some reason this plan or some of its features can't or shouldn't be creat
 
 ************************************
 
-Create "Create and save an item/entity" plan in docs/plans/p301_create-and-save-item-or-entity.md
+Create "Animation importing and usage with edit view" plan in docs/plans/p380_animation-importing-and-usage-with-edit-view.md
 
-Category: File system
+Category: ANIMATION, CHARACTER
 
-NOTE (p355 and p150, 2026-12-02; their plan files were removed, the texts are in git history): the save side exists. The Æ menu's save sources and its "Save specific data…" dialog are in src/_engine/debug/CLAUDE.md. The dev file server writes files with a confirm dialog, backups and a dry run (devTools/devFiles/CLAUDE.md). A scene JSON entry and an inline asset moved into its own JSON file are both save entries (p355 §2.5, §2.6). So a "Create" dialog writes its new JSON through that server, not a route of its own. The camera and light edit windows already show where an entity's values come from (p150): "Scene config (JSON)" or "Code", whether it can be saved (it needs a fixed app ID), and any local storage override. The JSON file link with an edit icon asked for below belongs in those rows. Nothing opens a file in an editor yet.
+This should probably be an epic so creating an epic and multiple plans is fine.
 
-We should have "Create" button for some of the debugger tabs. This would mean that at least these tabs would get the "Create" CTA button:
-- Skybox controls
-- Physics API controls
-- Assets
-- PostFX controls
-- Light controls
-- Camera controls
-- Character controls
-- What else (basically all the different JSON's should be created from the debugger UI)?
-
-On top of that, we should add a button with a "Plus" icon to the top left on-screen button group that when clicked would open a menu (same as the AE button) that would have all the different items/entities we can create. When clicked on the "Create" button or the "Plus" button, a dialog should open. These dialogs should be different for each item type being created, so we probably need different plans for each (smaller plans can be grouped together if possible, or if you think this needs only one plan then that is fine as well). The dialogs would then be a way to create a JSON file for that particular item/entity. The dialog should have all the required fields marked and validated, the location/folder where to create it, and then the dialog buttons should be "Create" and "Cancel". If possible, I would also like to have another button after the "Create" button that would be the "Create and open" button. This means that when clicked the file would open in the editor (in my case VSCode) if possible. Some other developers might want to use some other editor, so if possible, this should be something that the developer could configure in the Debug tools controls tab (and then that information should live in the config or settings JSON). I would also like to have all the different edit windows display that JSON file as a link with an edit icon and when clicked it would open in the editor. I have seen some of these links in the Hub pages and they work on my Macbook but not on the Windows WSL2 machine (I would really love if they worked on both).
-
-What you probably need to do is to check all the fields of JSON's that can be created and check what data is needed for each field. For example if it is referencing to an id we should probably have an id selector. That id selector component should have the proper ids searchable (also should be searched by their name) and if there is something to show like if it is a texture, a preview of it should be rendered if it isn't too much work (study this).
+TODO_DESCRIPTION_OF_THE_PLAN_AND_REQUIREMENTS
 
 If for some reason this plan or some of its features can't or shouldn't be created with this specification or has some high risks of failing the implementation, notify immediately. You are allowed to change the naming of the plan or the header information if they are not well described, but please notify about this.
-
-************************************

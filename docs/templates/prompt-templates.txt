@@ -26,6 +26,8 @@ Implement @docs/plans/TODO_NAME_OF_PLAN_FILE
 
 Read the plan and the files it names before proposing anything. If the code has moved since the plan was written, say so rather than following it blindly.
 
+After each reviewable section/step, please provide instructions to what scene(s) to test and what to do there. If there isn't anything to test, please inform about that as well.
+
 Work through it in order. Stop after each section for my review — don't run the whole thing end to end. Do not commit anything.
 *****************************
 
@@ -37,6 +39,8 @@ Implement an issue template:
 Fix the issue @docs/issues/TODO_NAME_OF_ISSUE_FILE
 
 Read the issue and the files it names before proposing anything. If the code has moved since the issue was written, say so rather than following it blindly.
+
+After each reviewable section/step, please provide instructions to what scene(s) to test and what to do there. If there isn't anything to test, please inform about that as well.
 
 Work through it in order. Stop after each section for my review — don't run the whole thing end to end. Do not commit anything.
 *****************************

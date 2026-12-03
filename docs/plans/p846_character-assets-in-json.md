@@ -1,0 +1,235 @@
+Status: draft | not-implemented
+Category: Character, Assets
+Epic: p840_create-and-save-item-or-entity.md
+Blocked by: p845_physics-objects-in-scene-json.md (the data collider and world bounds shapes, the spawn pattern), p842_create-dialog-framework-and-first-forms.md (soft: Phase 6's Create form only)
+Related: `src/_engine/features/character/CLAUDE.md` (actors, the kind registries, the dynamic controller), `src/_engine/features/physics/CLAUDE.md` (deterministic loads), p428_character-determinism-in-worker-targets.md
+
+# Character Assets in JSON
+
+## Goal
+
+Characters declared as data:
+
+- **A new gathered type, `*.character.json`.** A character's controller with its config, its
+  brain with its params, its visual, and its world bounds.
+- **A scene's `characters`.** Characters placed in a scene, each naming a character asset (or
+  inline) with its app id, its spawn pose and an optional brain override.
+- **The Character controls tab.** A Create form for the type, and a save source that writes the
+  tab's config edits into the character's JSON.
+
+## Notices and risks
+
+- **Some of a character is code today, and needs an id before data can name it:**
+
+  - **The body plan** (`CharacterBodyPlan`: functions for its dimensions, colliders and crouch
+    pose) has no registry. Only `HUMANOID_CAPSULE` exists.
+  - **The visual** is an app function (`createCharacterVisualAsync`,
+    `src/app/shared/characterVisual.ts`). It loads a texture, makes a group with capsule and beak
+    meshes, and adds a crouch-pose system.
+
+  This plan adds registries for both (D2). A character asset names a body plan id and a visual
+  factory id, or a mesh's id for a static visual.
+
+- **Determinism.** A JSON character must be created inside the load's settle. The steps before its
+  `createPhysicsEntity` call are asynchronous: the controller's chunk (`import()`), and a visual
+  factory that loads a texture. So the spawn runs them in `assetsLoaded`, and creates the
+  characters in `objectsCreated`.
+  - Phase 1 checks whether the load awaits a hook's returned promise. If it does,
+    `objectsCreated` awaits the preloads and creates synchronously after. If it doesn't, physics
+    gets a settle-wait seam: `addPhysicsSettleWait(promise)`, `@internal`, awaited by its
+    `entered` before the settle.
+  - Characters stay deterministic on `MAIN_THREAD` only (p428).
+- **Brain params can hold runtime ids.** The player brains' `cameraEntityId` is an entity id. In
+  JSON it's the camera's app id, resolved at the spawn (D3). `sceneId` is the scene's own and filled
+  in.
+- **Not every app character moves to JSON.** The gym's and the course's characters are made in code
+  with code around them: spawn points set after creation, scripted brains. Phase 5 migrates the
+  character course's stations, whose `COURSE_SCRIPT` brains are data, as the verification. The rest
+  stay code.
+
+## Grounding (2026-12-03)
+
+- **The data path today:**
+  - `createCharacterOfKind({ id, name?, visual: Object3D | appId, controller: { kind, params }, brain?: { kind, params } })`
+    (`features/character/ActorKinds.ts`) creates a character from registered kinds:
+    `registerControllerKind` and `registerBrainKind`, listed by `getControllerKinds()` and
+    `getBrainKinds()`.
+  - **No `worldBounds`, no spawn pose:** scenes call `getRigidBody(id).setTranslation(…)` after.
+- **Kinds:**
+  - **The controller:** `DYNAMIC_CHARACTER` (`CharacterFeature.ts`). Its factory `import()`s the
+    controller chunk first.
+  - **The engine's brains:** `TANK`, `WORLD_FIXED`, `CAMERA_RELATIVE` (`brains/PlayerBrains.ts`).
+    Their params are `bindings` (action bindings, data), the run and crouch modes, `turnToMoveDirection`,
+    `sceneId`, `turnToLastMoveDirection`, `releaseGraceMs`, `cameraEntityId`.
+  - **The app's brains:** `GYM_DUMMY` and `COURSE_SCRIPT` (`{ script }`), registered in
+    `src/AppECSPlugins.ts`.
+- **The dynamic controller's config** (`controllers/dynamic/DynamicCharacterData.ts`,
+  `DEFAULT_CONFIG`) has about 40 numeric and boolean keys (`height` 1.6, `radius` 0.5,
+  `crouchHeight`, `maxVelocity`, `jumpAmount`, `airControl`, `maxWalkableAngle`, …).
+  `BAKED_CONFIG_KEYS` are the body's sizes, read only at creation.
+- **`createDynamicCharacter(opts)`** (`controllers/dynamic/DynamicCharacter.ts`):
+  - **The body:** always `DYNAMIC`, rotations locked, starting at the visual entity's `TRANSFORM`.
+  - **Code-only opts:** `body: CharacterBodyPlan`, `visual: THREE.Object3D`,
+    `onLocomotionStateChange`, `worldBounds`.
+- **The app** makes ten characters, all with `createDynamicCharacter`:
+
+  - `thirdPersonGymScene.ts`: `TANK`, `CAMERA_RELATIVE`, `GYM_DUMMY`.
+  - `characterCourse.ts`: `COURSE_SCRIPT` stations, a `WORLD_FIXED` player.
+  - `topDown`, `textShowcase`, the terrain showcase and two examples.
+
+  Their visual is `createCharacterVisualAsync({ key, height, radius, beakColor })`.
+
+- **The Character controls tab** (`debug/_dbg__Character.ts`) lists characters. Its state window
+  edits `config.values`.
+  - The edits are kept in local storage per scene and character id (`AEK_debugCharConfig`,
+    `_dbg__CharacterConfigOverrides.ts`), only the values that differ from `config.initial`.
+  - `applySavedCharacterConfig` applies them at creation. "Copy changes" copies a `config` snippet.
+  - There is no save source and no create tool.
+- **p845's** `PhysicsObjectData`, `worldBounds: { action }`, and the scene spawn pattern (create in
+  `objectsCreated`, inside physics' settle).
+
+## Decisions
+
+- **D1, the type.** `*.character.json`, `features/character/CharacterSchema.ts`, in
+  `GATHERED_SUFFIXES`, its own dev data section and a `characters` registry. The id is the `id`
+  field or the file name.
+
+  ```json
+  {
+    "$schema": "…/.schemas/character.schema.json",
+    "id": "beakedRunner",
+    "name": "Beaked runner",
+    "controller": {
+      "kind": "DYNAMIC_CHARACTER",
+      "params": { "bodyPlan": "HUMANOID_CAPSULE", "config": { "height": 1.6, "radius": 0.5 } }
+    },
+    "brain": { "kind": "WORLD_FIXED", "params": { "bindings": "default" } },
+    "visual": { "factory": "beakedCapsule", "params": { "beakColor": "#333" } },
+    "worldBounds": { "action": "DELETE" }
+  }
+  ```
+
+  - **`controller.params`** is checked per kind. `DYNAMIC_CHARACTER`'s schema is `bodyPlan` (an id)
+    and `config` (`DEFAULT_CONFIG`'s keys, each optional, with their ranges). Another kind's params
+    are `record<string, unknown>`, checked by the kind's optional `paramsSchema` at the spawn.
+  - **`brain.params`** works the same way. The engine's player brains have schemas: `bindings` is
+    the bindings data, or `"default"` (the engine's default WASD and gamepad set, a new exported
+    constant).
+  - **`visual`** is `{ factory, params }`, or `{ mesh }` (a mesh or imported asset id, created as
+    the visual entity).
+
+- **D2, the registries.**
+
+  - **`registerCharacterBodyPlan(id, plan)`:** `HUMANOID_CAPSULE` is registered by `character()`.
+  - **`registerCharacterVisualFactory(id, factoryAsync)`:** the factory gets `(params, { height,
+radius, sceneId })` and returns the visual's root `Object3D`, its owner the character's entity.
+    The app registers `beakedCapsule` (`createCharacterVisualAsync`) from its install
+    (`AppECSPlugins.ts`).
+  - **`registerCharacterBrainParamsSchema(kind, schema)`** and the controller's equivalent:
+    optional zod schemas for a kind's params, debug only (registered from `ctx.onDebug` or the
+    app's debug module).
+
+  The gather can't import the app's registrations, so the app's kinds' params are checked only at
+  runtime, and a schema registered there is the debugger's form's source. The engine's own kinds'
+  schemas are static in `CharacterSchema.ts`, and the gather checks them.
+
+- **D3, a scene's `characters`.**
+  `characterSchemaPart.scene.characters: { id: string; character: string | CharacterAsset; position?; rotation?; brain?: { kind, params } }[]`.
+
+  - **The spawn** (`features/character/CharacterSceneSpawn.ts`):
+
+    - **`assetsLoaded`:** import the controller chunks the entries' kinds need, and run the visual
+      factories, which hold their objects for the next step.
+    - **`objectsCreated`:** for each entry, synchronously:
+      1. the visual entity at `position` and `rotation`;
+      2. `createCharacterOfKind` with the resolved params (a `cameraEntityId` given as an app id is
+         looked up, a missing one is logged and the brain skipped);
+      3. its `worldBounds` through p845's data form.
+
+    It follows Notices' rule on awaits (Phase 1).
+
+  - **The source tag:** `DEBUG_DATA.source = 'SCENE_JSON'`.
+  - **`createCharacterOfKind`** gains `position`, `rotation` and `worldBounds`. Today's code path,
+    `setTranslation` after creation, keeps working.
+
+- **D4, the debugger.**
+  - **The Create form** (p842's registry, group Physics, the tab `charactersControls`):
+    - **Fields:** `id`, `name`, the controller kind (`getControllerKinds()`), the body plan
+      (registered ids), the config's main keys (`height`, `radius`, `crouchHeight`, `maxVelocity`,
+      `jumpAmount`, `airControl`, `maxWalkableAngle`, the rest left at `DEFAULT_CONFIG`), the brain
+      kind (`getBrainKinds()`) with its params from its schema, the visual (a factory id with its
+      params, or a mesh ref), world bounds.
+    - **Folder:** the scene's, or `src/app/characters/` (a layout rule).
+    - **"Add to scene":** writes a `characters` entry with the asset's id as both ids, at the
+      debug camera's target.
+  - **The source row:** the character's edit window gets p841's row and file link.
+  - **A save source "Character config":** a JSON character with config overrides in local storage
+    saves them into its asset's `controller.params.config`, as a `__saveData` entry or into the
+    file. The tab's "Copy changes" stays for code-made characters. Saving clears the overrides it
+    saved.
+
+## Phases
+
+Each phase is non-breaking and can be committed on its own.
+
+### Phase 1: The load's awaits, the registries, the spawn options
+
+1. Find whether the scene load awaits a hook's returned promise
+   (`kernel/scene/SceneHooks.ts`, the loader). Record it in "As built", and add
+   `addPhysicsSettleWait` if it doesn't.
+2. The body plan, visual factory and params schema registries (D2). `position`, `rotation` and
+   `worldBounds` on `createCharacterOfKind` (D3), with tests.
+
+### Phase 2: The type and the gather
+
+1. `CharacterSchema.ts`, its JSON Schema, the gathered type, the dev data section, the registry,
+   and the engine kinds' params schemas. The default bindings constant.
+2. Gather tests: an asset per brain kind, a refused config key, an app kind's params passed through.
+
+### Phase 3: A scene's `characters`
+
+1. The schema part and the spawn (D3).
+2. Tests: created inside the settle (stepping released after the bodies exist), the camera app id
+   resolved, a missing one logged.
+
+### Phase 4: The app's visual factory
+
+1. `beakedCapsule` registered by the app. An app character asset `beakedRunner`.
+
+### Phase 5: The verification: the character course
+
+1. The course's stations as `character.json` assets and the scene's `characters`. The course's
+   code keeps its player and its stations' scripts (their brains' params).
+2. Its recorded inputs replay step for step on `MAIN_THREAD`, the same as before (the course's own
+   check). `yarn verify:scenes` for `characterCourse` unchanged.
+
+### Phase 6: The debugger
+
+1. The Create form and "Add to scene" (D4), its example in the forms' test.
+2. The source row and the "Character config" save source.
+
+### Phase 7: Hub and docs
+
+1. The Hub's character page: characters in JSON, the registries, determinism. The debugger page:
+   the Create form and saving the config.
+2. `src/_engine/features/character/CLAUDE.md`, `devTools/gather/CLAUDE.md` (the type), the root
+   `CLAUDE.md`'s data pipeline paragraph (a new type), `readme.md` (a new asset JSON type).
+   `yarn hub:build`.
+
+### Phase 8: Versions and done
+
+`package.json` (an engine minor, an app minor), `CHANGELOG.md` (Engine, App, Project), and
+`yarn checkVersions --against main`. Mark the plan done.
+
+## Verification
+
+- `yarn test`: the schema, the registries, the spawn's timing, the save source.
+- `yarn verify:scenes`: `characterCourse` and `thirdPersonGymScene` unchanged.
+- `yarn verify:baselines`, `yarn sbp`: the character feature's first download within its budget
+  (the spawn an `import()` from `assetsLoaded` for a scene with `characters`).
+- By hand: a character created from the tab, added to a scene, its config edited and saved.
+
+## Open questions
+
+- Should a character asset name its animations (p422's state graph) when that lands? Leave a
+  `visual.params` slot for it now, and decide in p422.

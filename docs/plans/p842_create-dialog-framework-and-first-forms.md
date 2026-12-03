@@ -1,0 +1,328 @@
+Status: draft | not-implemented
+Category: Debugger, File system, UI kit
+Epic: p840_create-and-save-item-or-entity.md
+Blocked by: p841_open-in-editor-and-local-settings.md (the icons, and the open route "Create and open" calls)
+Blocks: p843_create-forms-for-assets.md, p844_create-scenes-and-scene-entries.md, p845_physics-objects-in-scene-json.md (soft: its Create forms only), p846_character-assets-in-json.md (soft: its Create form only)
+Related: `src/_engine/debug/CLAUDE.md` (the Æ menu, drawer tabs), `devTools/devFiles/CLAUDE.md`, `devTools/gather/CLAUDE.md`, `src/_engine/ui/CLAUDE.md` (forms, writing a component), `devTools/layout/CLAUDE.md`
+
+# The Create Dialog Framework and the First Forms
+
+## Goal
+
+Build the epic's D1-D8:
+
+- the create form registry, the Create dialog and its field descriptors;
+- the dev index;
+- the folder listing and the layout check;
+- template writes;
+- "Add to scene";
+- the Plus button and the tabs' Create buttons;
+- the UI kit's combobox field, which the id pickers are built on.
+
+Then the first five forms, the types whose tabs the request lists first: camera, light, fog, sky box
+and PostFX.
+
+## Notices and risks
+
+- **The reload after a create.** A new gathered file changes the generated data, and the gatherer's
+  plugin reloads the page. The dialog does its work before that (the commit, then the editor for
+  "Create and open"), shows a toast, and lets the reload come. Phase 4 checks two things: that the
+  reload lands on the same scene (the scene LS state), and that a dialog the reload interrupts loses
+  nothing written.
+- **Validation is two-sided (epic D3).** The client checks what it can (required fields, the id's
+  format and uniqueness, numbers' ranges). The server's dry run against the real schema decides. A
+  form can therefore drift from its schema without failing at runtime, so the test over every
+  form's output (Phase 4) is what keeps them in step.
+- **The combobox is a UI kit component.** It follows `src/_engine/ui/CLAUDE.md`'s "Writing a
+  component": ARIA, styles from tokens, JSDoc, tests, a demo on the component library page in the
+  same branch, and `yarn verify:ui`.
+- **The layout check makes some folders refusable.** A file the layout rules don't allow (a fog in
+  `src/app/fogs/` before that folder has a rule) is refused at the dry run with the rule it misses.
+  Phase 2 adds the rules the five forms need.
+
+## Grounding (2026-12-03)
+
+The epic's Grounding covers the dev file server, the dev data, the layout rules, the debugger's
+menus and tabs, and the kit's forms. More for this plan:
+
+- **The Æ tool** is `key: 'aekasha'` in `getUndoTools()` (`debug/_dbg__OnScreenTools.ts`), with
+  `menu: { label, items: getAekashaMenuItems }`, re-read on each open. Its gap after it is the
+  `.aboutTool` class (`OnScreenTools.module.scss`).
+  - `OnScreenTool.menu` takes the kit's `createMenu` items: action, checkbox, radio, submenu,
+    group, separator (`ui/overlays/Menu.ts`).
+  - The save-off reasons are `getSavingOffReason` (`debug/_dbg__SaveData.ts`).
+- **A tab's heading row** is built by `buildTabContent` (`debug/_dbg__TabHost.ts`). It holds the
+  heading, then the clear-LS button, then `DebuggerTabDef.headerButtons?.()`
+  (`debug/DebuggerGUI.ts`). The existing header buttons are ghost `sm` icon buttons
+  (`createClearLSButton`, `debug/_dbg__ClearLSButtons.ts`).
+- **The dialog pattern.** "Save specific data…" (`debug/_dbg__SaveSpecificDialog.ts`) is an
+  `openDialog` with a `createForm` and its own footer, whose submit button is outside the form
+  (`attr: { form: formId }`). A failed save calls `form.setError`. The styles are
+  `debug/SaveData.module.scss`.
+- **The writes.**
+  - `_writeDevFiles` (`debug/_dbg__DevFiles.ts`) runs the dry run, then the confirm dialog
+    (`confirmDevFilesWrites`) when "Confirm writes" is on, then the commit.
+  - The dry run is reachable only through the internal `commit()`. The public `writeDevFiles` has
+    no dry-run option.
+  - `INVALID_SCHEMA`'s details are `DevFilesSchemaIssues` (`{ path, issues: [{ path, message }] }`,
+    `debug/DevFilesProtocol.ts`).
+- **`$schema` paths** are relative to the file: `getInlineFileSchemaRef(list, path)`
+  (`debug/_dbg__SaveEntries.ts`). The sky box's schema file is `skyBox.schema.json` (capital B).
+- **Ids:**
+  - A camera's and a light's id is `entityOpts.appId`, otherwise the file name.
+  - A fog and a sky box require `id`, which the gather fills from the file name (`withIdDefault`).
+  - A PostFX requires `id` and `tslFile`.
+- **The first five schemas:**
+  - **Camera** (`schemas/CameraSchema.ts`): `camProps` with `type` PERSPECTIVE (`fov`) or
+    ORTHOGRAPHIC (`frustumSize`), about ten shared fields, and `entityOpts`.
+  - **Light** (`schemas/LightSchema.ts`): `lightProps` with `type` AMBIENT, HEMISPHERE, POINT,
+    DIRECTIONAL or SPOT, from a pool of about 25 fields. SPOT's `map` is a texture id.
+  - **Fog** (`features/fog/FogSchema.ts`): `id`, `mode` LINEAR, EXP2 or HEIGHT, and a block per mode.
+  - **Sky box** (`features/skybox/SkyBoxSchema.ts`): `id`, and `base` (COLOR, EQUIRECTANGULAR or
+    CUBE_TEXTURE, with `textureId`) or `preset`, plus about 16 optional layers.
+  - **PostFX** (`schemas/PostFxSchema.ts`): `id`, `tslFile`, and optional `params` and
+    `paramsMeta`. Look at an existing PostFX's `.ts` for the template's shape (`src/app/postFx/`).
+- **The kit's matching:** `scoreText` (`ui/data/Filter.ts`) scores whole words or letters in order,
+  with word-start bonuses. The command palette and the list use it.
+
+## Decisions
+
+- **D1, the registry** (epic D1). `CreateFormDef` and `registerCreateForm(def): () => void` on
+  `aekasha/debug`, kept by the thin `debug/CreateForms.ts` until `_dbg__CreateForms.ts` loads. The
+  def:
+
+  ```ts
+  type CreateFormDef<V> = {
+    type: string; // 'camera', 'light', …: unique
+    label: string; // 'Camera'
+    group: CreateFormGroup; // 'SCENE' | 'RENDERING' | 'TEXTURES_AND_MATERIALS' | 'GEOMETRY_AND_MESHES' | 'TEXT' | 'WORLD' | 'PHYSICS' | 'APP'
+    icon?: BuiltInIconName;
+    tabIds?: string[]; // the tabs whose Create button offers it
+    idSpace: string; // the dev index type(s) its id must not collide with
+    suffix: string; // '.camera.json'
+    fields: CreateField[]; // D3
+    defaultFolder(ctx: CreateContext): string;
+    toFiles(values: V, ctx: CreateContext): CreateWrite[]; // the JSON first, then templates
+    sceneList?: string; // the scene JSON list "Add to scene" appends to ('cameras')
+  };
+  ```
+
+  `CreateContext` has `sceneId`, `sceneFolder` (from `findSceneFile`), the dev index, and `folder`
+  and `id` once chosen. A `CreateWrite` is `{ path, json }` or `{ path, template, vars }` (D6).
+
+  - **The kernel's forms** register from the kernel's debug install.
+  - **A feature's forms** register from its `ctx.onDebug` (sky box, fog, PostFX in this plan).
+  - **An app's forms** register from its own debug module, with the group `APP`.
+
+- **D2, the descriptors.** `CreateField` is plain data plus functions, no DOM:
+
+  ```ts
+  type CreateField = {
+    key: string; // the values' key
+    jsonPath?: string; // where the dry run's issues for it point ('camProps.fov'); defaults to key
+    kind:
+      | 'text'
+      | 'number'
+      | 'select'
+      | 'toggle'
+      | 'vector3'
+      | 'color'
+      | 'ref'
+      | 'refList'
+      | 'file'
+      | 'variant';
+    label: string;
+    hint?: string;
+    required?: boolean;
+    default?: unknown;
+    options?: { value: string; label: string }[]; // select
+    min?: number;
+    max?: number;
+    step?: number; // number
+    ref?: string; // ref, refList: the dev index type(s)
+    extensions?: string[]; // file
+    variants?: Record<string, CreateField[]>; // variant: the fields per choice
+    shownWhen?(values): boolean;
+    validate?(value, values): string | null;
+  };
+  ```
+
+  The descriptor modules are `debug/create/<type>CreateForm.ts` (or the feature's
+  `debug/create/`), pure, debug only. `_dbg__CreateDialog.ts` turns descriptors into kit fields:
+
+  - text, number, select, checkbox, vector and colour fields;
+  - D4's combobox for `ref` and `refList`;
+  - a combobox over D5's listing for `file`;
+  - a segmented control or select for `variant`, its choice's fields shown below it.
+
+- **D3, the dialog.** `openCreateDialog(type, preset?)` on `aekasha/debug`. `preset` fills values
+  (a tab's Create button passes what it knows, such as the sky box tab's current preset).
+
+  - **The order:**
+    1. the id (the format `^[A-Za-z][A-Za-z0-9_-]*$`, unique in `idSpace` per the dev index);
+    2. the folder (D7);
+    3. the type's fields;
+    4. "Add to scene `<current>`" (D8);
+    5. a read-only "Will create" list of the paths, updated live.
+  - **The footer:** Cancel, Create (primary), Create and open. "Create and open" is disabled with a
+    reason when the editor's mode is `OFF` or the server reports no editor.
+  - **A submit:**
+
+    1. `form.validate()`.
+    2. The dry run (a new `dryRunDevFiles(writes)` on the client): an `INVALID_SCHEMA` issue goes to
+       the field whose `jsonPath` is its path or a prefix of it, else to `form.setError`; a
+       `CONFLICT` goes to the id field ("`<path>` exists"); a `LAYOUT` goes to the folder field.
+    3. The confirm dialog when "Confirm writes" is on, then the commit, with every write
+       `expectedHash: null` and the scene JSON's with its hash.
+    4. A toast "Created `<path>`".
+    5. For "Create and open", `openInEditorAsync(jsonPath)` (p841).
+    6. The dialog closes, and the gatherer's reload follows.
+
+    A failure keeps the dialog open with `form.setError`.
+
+  - **The dialog's id** is `aekCreate`. One is open at a time: a second Create focuses it and asks
+    to discard its values.
+
+- **D4, the combobox field.** `createComboboxField(opts)` in `ui/forms/ComboboxField.ts`, on
+  `aekasha/ui`:
+  - **The pattern:** WAI-ARIA's editable combobox with a list popup. The text field filters, the
+    arrows move the active option (`aria-activedescendant`), Enter picks and Escape closes, through
+    the overlay layer's Escape stack.
+  - **An option:**
+    `{ value, label, description?, group?, keywords?, disabled?, preview?: () => Promise<HTMLElement | null> }`.
+    `preview` is called when the option first shows, cached per value, and drawn in a 32 px slot.
+  - **Matching:** `scoreText` over the label, value and keywords, the best first within a group.
+  - **`multiple: true`:** the picked values become removable rows above the input, reorderable with
+    `moveUp` / `moveDown` buttons.
+  - **`allowCustom`:** a typed value that isn't an option is kept and marked "not found" (an id the
+    index doesn't know yet).
+  - **The shell:** the field shell's `required`, `validate`, `hint` and error.
+  - **What goes with it:** a demo with ids and previews, keyboard scripts in `_componentChecks.ts`,
+    `COMPONENT_USES`, and tests.
+  - **The debugger's `createIdPicker({ type, … })`** wraps it over the dev index. The label is the
+    name or the id, the description is `id · path`, and the keywords are the id and the path's
+    folders.
+- **D5, the dev index and the listing.**
+  - **The gather** writes `__index` into the development data (`devTools/gatherAppData.ts`):
+    `{ type, id, name?, sourcePath, previewUrl? }` for every gathered file, plus the atlas slots
+    and array layers as their own `texture` rows. `previewUrl` is a PNG, JPG or WebP source, or
+    output, the dev server serves. The production data doesn't get it.
+  - **The dev file server** gets `GET list?dir=&ext=.png,.jpg` → `{ dirs: string[], files: string[] }`.
+    It's read only, and the read policy plus local-or-LAN applies as for `read`. It's for the folder
+    field and the `file` fields.
+- **D6, template writes** (epic D6). A commit write `{ path, template, vars }`:
+  - **The templates** are in `devTools/devFiles/templates/`: `postFx.ts` in this plan, `sceneFile.ts`
+    in p844, `tslMaterial.ts` in p843. Each compiles as it is (with `TemplateId`-style placeholders),
+    and a test renders each one with sample vars and checks the result has no placeholder left.
+  - **The checks:** an unknown template id, a var outside `^[A-Za-z][A-Za-z0-9_]*$`, or a path
+    whose extension isn't the template's (`.ts`) is `BAD_REQUEST`. `.ts` is allowed for template
+    writes only, under `src/app/` and `src/toolkit/` only.
+  - **The rendered file** goes through Prettier, the dry run, the backups and the confirm as any
+    write.
+- **D7, the folder field and the layout check.**
+  - **The field** is a combobox with the suggestions first: the current scene's folder, the app type
+    folder, and the toolkit's (`src/toolkit/<category>/<id>/` where the toolkit wants a folder per
+    asset). D5's listing of the roots' folders comes after them. A typed new folder is allowed.
+  - **The dry run's layout check** (`devTools/devFiles/commit.ts`, through `layoutRules.ts`): a
+    created file's path must match a rule, or the write is `LAYOUT` with the nearest rule's text.
+    Only created files are checked, so an existing file is never refused.
+  - **Phase 2** adds `fogs` to `APP_ASSET_FOLDERS`, and adds whatever the five forms' type folders
+    need.
+- **D8, add to scene** (epic D7). With "Add to scene" checked, `toFiles`' writes get the current
+  scene's JSON: `readDevFile`, the new id appended to `def.sceneList`, and the read hash as
+  `expectedHash`. The file comes from `findSceneFile`, so a scene without a JSON file (code only)
+  hides the option. A camera added to a scene doesn't become its active camera; that stays the
+  scene's choice.
+- **D9, the entry points** (epic D8).
+  - **The Plus tool** goes in `getUndoTools()` after Æ: `key: 'create'`, the `plus` icon, the
+    tooltip "Create…". Its menu is built on each open from the registry, a `MenuGroup` per
+    `CreateFormGroup` in a fixed order with the types by label. It's disabled with
+    `getSavingOffReason()`'s reason.
+  - **A tab's Create button** comes from the registry: the debugger adds it to `headerButtons` for
+    every tab a def names. It's a ghost `sm` button with the `plus` icon and the label "Create". A
+    tab with several types opens a menu of them.
+  - **The keyboard:** none in this plan (p770 owns the key lists). The Plus menu is reachable with
+    Tab like the Æ menu.
+- **D10, the first forms.**
+
+  | Type    | Fields                                                                                                                                                                      | Folder                                                         | Scene list | Notes                                                                |
+  | ------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------- | ---------- | -------------------------------------------------------------------- |
+  | camera  | `type` variant: PERSPECTIVE (`fov`, `near`, `far`) or ORTHOGRAPHIC (`frustumSize`, `near`, `far`); `position`, `lookAt`                                                     | the scene's, `src/app/cameras/`                                | `cameras`  | the id is written as `entityOpts.appId`                              |
+  | light   | `type` variant: AMBIENT, HEMISPHERE, POINT, DIRECTIONAL, SPOT, each with its colour, intensity and shape fields (`castShadow` where it applies); SPOT's `map` a texture ref | the scene's, `src/app/lights/`                                 | `lights`   | the id as `appId`                                                    |
+  | fog     | `mode` variant with LINEAR's, EXP2's or HEIGHT's block; `colorSource`, `color`; `isDefault`                                                                                 | the scene's, `src/app/fogs/`                                   | `fogs`     |                                                                      |
+  | sky box | `start` variant: a preset (the presets' list), or a base: COLOR (`color`), EQUIRECTANGULAR (`textureId` ref), CUBE_TEXTURE (`textureId` ref); `isDefault`                   | the scene's, `src/app/skyboxes/`, `src/toolkit/skyboxes/<id>/` | `skyboxes` | the layers are edited in the tab after, and saved by its save source |
+  | PostFX  | `tslFile` (template `postFx`, named `<id>.tsl.ts`), `enabled`                                                                                                               | the scene's, `src/app/postFx/`                                 | `postFx`   | the JSON's `tslFile` relative as the existing ones are               |
+
+  The tabs: Camera controls, Light controls, Fog, Sky box controls, PostFX controls.
+
+## Phases
+
+Each phase is non-breaking and can be committed on its own.
+
+### Phase 1: The dev index and the listing
+
+1. `__index` in the development data (D5), with `previewUrl`. A gather test for its rows (one per
+   type, atlas slots, no row in production data).
+2. `GET list` with its policy. `yarn verify:devFiles` extended.
+
+### Phase 2: The layout check and template writes
+
+1. The dry run's `LAYOUT` check for created files (D7). `fogs` in `APP_ASSET_FOLDERS`.
+2. Template writes (D6) with the `postFx` template, and their tests.
+3. `dryRunDevFiles` on the client. `yarn verify:devFiles`: a template write, a refused var, a
+   `.ts` write without a template refused, a `LAYOUT` refusal.
+
+### Phase 3: The combobox field
+
+1. `createComboboxField` (D4), its styles, tests and JSDoc.
+2. The component library demo, its keyboard script, `COMPONENT_USES`, and `yarn verify:ui
+--update` for its new shots.
+
+### Phase 4: The registry, the descriptors and the dialog
+
+1. `registerCreateForm`, `openCreateDialog`, `createIdPicker` (D1-D3), the thin module and its
+   `_dbg__` implementation.
+2. Add to scene (D8).
+3. The forms' test: a devTools test that imports every registered descriptor module and runs
+   `validateGatheredJson` on `toFiles(defaults)` and on a filled example. It's listed in
+   `engineImports.test.ts`.
+4. The reload check (Notices): the same scene after a create, recorded in "As built".
+
+### Phase 5: The Plus tool and the tabs' Create buttons
+
+1. The Plus tool and its menu (D9).
+2. `headerButtons` from the registry.
+3. The scene runner's debugger shots updated for the new tool.
+
+### Phase 6: The first five forms
+
+1. Camera and light (the kernel's), fog, sky box and PostFX (their features'), per D10.
+2. Each form's example in the forms' test. By hand: each created from its tab and the Plus menu,
+   added to a scene, opened with "Create and open".
+
+### Phase 7: Hub and docs
+
+1. The Hub's debugger page: creating assets (the dialog, the fields, the folder, add to scene, the
+   reload). The UI kit's combobox page. The dev files page: `list`, template writes, `LAYOUT`.
+2. `src/_engine/debug/CLAUDE.md` (the registry, the dialog, the Plus tool, writing a form),
+   `devTools/devFiles/CLAUDE.md`, `devTools/gather/CLAUDE.md` (`__index`),
+   `src/_engine/ui/CLAUDE.md` (the combobox), and the root `CLAUDE.md`'s debug line.
+3. `readme.md`: creating assets from the debugger. `yarn hub:build`.
+
+### Phase 8: Versions and done
+
+`package.json` (an engine minor), `CHANGELOG.md` (Engine, Project), and
+`yarn checkVersions --against main`. Mark the plan done.
+
+## Verification
+
+- `yarn test`: the forms against their schemas, the templates, the layout check, the combobox, the
+  dev index.
+- `yarn verify:devFiles`, `yarn verify:ui`.
+- `yarn verify:baselines`: the create code, the descriptors and `__index` out of a production build.
+- `yarn verify:scenes`: the debugger shots with the Plus tool.
+- By hand: Phase 6's checks.
+
+## Open questions
+
+None block the plan.

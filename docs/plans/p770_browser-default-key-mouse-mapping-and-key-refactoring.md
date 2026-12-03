@@ -1,0 +1,420 @@
+Status: draft | not-implemented
+Category: Input, Shortcuts, Key bindings
+Blocks: p771_app-input-bindings-gather.md (the binding groups, D10)
+Related: `src/_engine/kernel/input/CLAUDE.md` (Input devices, Action maps), `src/_engine/debug/CLAUDE.md` (the default debug keys and the Debug key shortcuts dialog), `src/_engine/kernel/render/CLAUDE.md` (Views: Input), p990_follow-ups-from-done-plans.md (Checks never run by hand: whether Firefox opens its Style Editor on Shift+F7)
+
+# Browser Default Key and Mouse Behaviour Mapping and Key Binding Refactoring
+
+## Goal
+
+Two parts. They share a branch but not code, and each part's phases can land alone.
+
+- **Part A: the browser's own behaviour** (device level, independent of p610's action layer).
+  The app chooses, per mode (production, prod test, debug), which of the browser's built-in key
+  and mouse behaviours stay. Examples: F5 reloads, Ctrl+wheel zooms the page, a right click on the
+  canvas opens the image context menu. The choice is made in `AppConfig.defaultBrowserBehavior`,
+  backed by a catalogue of every behaviour the engine knows, with what each browser lets a page do
+  about it.
+- **Part B: the engine's key lists** (on p610's action layer). Each view gets its own default debug
+  key list: the Runtime view, the material editor, a later editor view, and production test mode.
+  Only the active view's list is enabled. Each list can be overridden or opted out of from
+  CONFIG.ts. A list carries its own grouping (group entries with a title, description and order),
+  so a tab of the shortcuts dialog is built from the list alone, and app bindings group the same
+  way. The shortcuts dialog becomes one key, `I`: it opens on the active view's tab and cycles
+  Runtime → Material editor → App.
+
+The app's bindings gathered at build and dev start, and an in-app help view built from them, are
+p771's. That plan relies on this one's groups (D10).
+
+## Notices and risks
+
+- **Some shortcuts can't be blocked by a page at all.** Browsers keep the tab and window keys
+  (Ctrl/⌘+W, T, N, Shift+N, Tab, Ctrl+1…9), quitting (Alt+F4, ⌘Q) and the Esc that leaves
+  fullscreen or pointer lock. The OS keeps its own (Win, Alt+Tab, ⌘Tab, ⌘Space, Ctrl+Alt+Del).
+  `preventDefault()` does nothing for these. Two partial ways out:
+  - Chromium's Keyboard Lock API (`navigator.keyboard.lock`) lets a page receive some of them, but
+    only while the page is fullscreen (D4).
+  - A desktop shell (Electron) can block most of the browser-level ones in its main process from
+    the same config data (D5).
+
+  The OS-level keys stay out of reach everywhere. The catalogue says which is which (`blockable`),
+  and setting a `NO` entry to `false` warns in the debug env.
+- **No automated check can press a browser's own shortcuts.** Playwright's and CDP's synthetic keys
+  are delivered to the page, not to the browser's accelerators. So whether Ctrl+P can be prevented
+  in Firefox on Linux is a manual check. The catalogue's `blockable` column is filled by hand in
+  the check scene (D7), and the Hub's table records each result with its date. The draft table
+  below holds expectations, not results.
+- **The ids are platform-neutral.** The prompt's `CTRL_R` style is replaced by `MOD_R`: Ctrl on
+  Windows and Linux, ⌘ on macOS, which is how browsers assign their shortcuts. An entry whose
+  chord differs per platform (back: Alt+← on Windows and Linux, ⌘[ on macOS) has an id per chord.
+  The behaviour isn't merged under one id, so an app can keep one chord and block another, as the
+  prompt's `F5: true, CTRL_R: false` example does.
+- **CONFIG.ts can't import the default key lists.** The prompt sketched
+  `runtimeView: { ...DEFAULT_RUNTIME_DEBUG_KEY_BINDINGS, … }`. That can't work: CONFIG.ts imports
+  only types because the asset pipeline loads it in Node, and the lists' `fn`s import debug modules
+  (spreading them would also pull debug code into a production build). So a list is configured by
+  overrides by id plus a `replaceDefaults` opt-out (D9), the model `debugKeys` already uses.
+- **Blocking keys has costs:**
+  - Text fields are never blocked (D3), so typing, copy and paste keep working in the HUD.
+  - Blocking Tab, Shift+Tab or the arrows takes keyboard navigation away from the page. The Hub
+    page warns about it, and the template doesn't block them.
+  - In an embed (`mountAekasha`, the `CANVAS` input scope) keys are blocked only while the canvas
+    has focus, and the mouse entries only on the canvas. The host page keeps its own behaviour.
+
+## Grounding (2026-12-03)
+
+- **The engine's debug keys** (`src/_engine/debug/DefaultDebugKeyBindings.ts`, p610 Phase 5) are
+  two lists of `KeyUpDownBinding` data with a `category` each (`DebugKeyCategory`: `DEBUGGER`,
+  `CAMERA`, `LOOPS_AND_MODES`, `VIEWPORT`, `PROD_TEST`):
+  - `DEFAULT_DEBUG_KEY_BINDINGS` becomes the `DEBUG` action map `aek:debugKeys`, with
+    `AppConfig.debugKeys`' overrides applied by id.
+  - The CONFIG.ts keys that add a key become `aek:appDebugKeys`.
+  - `DEFAULT_PROD_TEST_KEY_BINDINGS` becomes `aek:prodTestKeys`.
+  - `getDefaultDebugKeyBindings()` and `getDebugKeyChordLabel(id)` read the lists for the dialog,
+    the drawer toggler's hint and the on-screen tools' tooltips.
+- **`DEBUG` maps run in every view.** View-specific behaviour is coded inside the `fn`s: F1 and F5
+  return when `!isRuntimeViewActive()`, `h` calls `toggleActiveViewDrawer()`, and F7 calls
+  `toggleViewPlay()` (`kernel/render/Views.ts`). The material editor (`registerView` in
+  `debug/editors/material/_dbg__MaterialEditor.ts`) is the only editor view and has no keys of its
+  own. Its selector grid handles its own arrows (`_dbg__MaterialEditorSelector.ts`).
+  `addViewChangeListener` runs after every finished switch. `ViewDef` has no key field.
+- **The shortcuts dialog** (`debug/_dbg__DebugKeyShortcuts.ts`, p806 D10):
+  - It has two tabs, `APP` ("App (current scene)") and `AEKASHA` ("Ækasha"); `DebugKeyShortcutsTab`
+    is in `debug/DebugTools.ts`.
+  - The engine tab lists the keys by `CATEGORIES` (a title and description per category), then the
+    hard-coded `CONTEXT_SHORTCUTS`: the debug camera's drags and wheel, the gizmo's click and drag,
+    and the ray tester's pick, which are rows that aren't bindings.
+  - The App tab lists the current scene's key bindings and action maps' actions, a section per map.
+  - `u` (`sc-open-app-key-shortcuts`) and `i` (`sc-open-engine-key-shortcuts`) open it on a tab.
+    So do the Debug tools tab's two buttons, "Debug key shortcuts" and "App key shortcuts (current
+    scene)" (`_dbg__DebugTools.ts`, with `withDebugKeyHint`).
+- **`AppConfig.debugKeys`** (`kernel/config/Config.ts`) is `DebugKeyBindingConfig[]`. An entry with
+  a default's id changes only the fields it gives, and `enabled: false` removes the key. Any other
+  id adds a key, which needs `chord` and `fn`. Prod test keys can't be overridden.
+- **Browser defaults the engine already prevents:**
+  - The debug maps prevent their own keys' keydowns outside text fields (F1, F5, F7, F8, F9, F10 and
+    Ctrl+S always).
+  - An action map outside `DEBUG` prevents a bound key's press while active, but never with
+    Ctrl, Alt or Meta held for a binding that ignores modifiers (copy, paste and back stay the
+    browser's).
+  - `MouseInput.ts`' `onContextMenu` prevents the canvas's context menu only while a binding or an
+    action source uses the right button.
+  - The UI kit handles its own controls' keys and `contextmenu` (`ui/overlays/ContextMenu.ts`). One
+    example scene prevents the canvas's context menu by hand
+    (`app/examples/gameHud/exampleGameHudView.ts`).
+
+  Nothing covers an unbound key or gesture.
+- **Metadata:** `ActionDef` (`kernel/input/ActionTypes.ts`) and `BindingMeta`
+  (`InputSharedTypes.ts`) carry `name`, `description` and `icons`. Neither has a group.
+- **Input scope** (`InputState.ts`): devices listen on the window (`WINDOW`), on the canvas
+  (`CANVAS`, an embed) or not at all (`NONE`). Each registers its remover with
+  `addInputListenerRemover`, and the mount's unmount calls `removeAllInputListeners()`.
+
+## Decisions
+
+### Part A: the browser's default behaviour
+
+- **D1, the catalogue.** `kernel/input/BrowserBehaviors.ts` is pure data, with no DOM access at
+  load. Each entry has:
+  - `id`, typed by the `BrowserBehaviorId` union;
+  - `trigger`: chords (`KeyChord`s, `MOD_` resolved per platform) or a gesture;
+  - `platforms`: Windows, macOS, Linux, iOS, Android, or all;
+  - `blockable`: `'YES'` (a page prevents it), `'KEYBOARD_LOCK'` (only through D4) or `'NO'`, with
+    exceptions per browser where they differ;
+  - `how`: how the engine prevents it — `KEYDOWN`, `KEYUP` (Alt's menu bar), `CONTEXTMENU`,
+    `MOUSEDOWN`, `MOUSEUP` (the back and forward buttons), `WHEEL` (non-passive), `DRAGSTART`,
+    `SELECTSTART` or `CSS` (a class on the canvas or root: `touch-action`, `overscroll-behavior`,
+    `user-select`, `-webkit-touch-callout`).
+
+  The descriptions and per-browser notes don't ship. They live in a debug module
+  (`kernel/input/debug/_dbg__BrowserBehaviorNotes.ts`, for the warnings and the check scene) and
+  in the Hub's table, generated from it.
+
+  The draft catalogue follows. Its `blockable` column is the expectation, checked in Phase 2 and
+  marked "verify" where it's uncertain.
+
+  | Group | Ids (trigger) | Browser behaviour | Blockable (expected) |
+  | --- | --- | --- | --- |
+  | Function keys | `F1` | Help page (Chrome, Edge) | YES |
+  | | `F3`, `SHIFT_F3` | Find next / previous | YES |
+  | | `F5`, `SHIFT_F5`, `MOD_F5` | Reload, hard reload | YES |
+  | | `F6` | Focus the address bar (the UI kit's window cycle key too) | YES (verify) |
+  | | `F7` | Caret browsing prompt | YES |
+  | | `SHIFT_F7` | Firefox Style Editor (p990's open check) | verify |
+  | | `F10` | Menu bar (Windows, Linux) | YES |
+  | | `F11` | Fullscreen | verify |
+  | | `F12` | DevTools | verify (likely YES in Chromium, NO in Firefox) |
+  | Reload and navigation | `MOD_R`, `MOD_SHIFT_R` | Reload, hard reload | YES |
+  | | `ALT_LEFT`, `ALT_RIGHT` | Back, forward (Windows, Linux) | YES |
+  | | `MOD_LEFT_BRACKET`, `MOD_RIGHT_BRACKET`, `MOD_LEFT`, `MOD_RIGHT` | Back, forward (macOS) | YES |
+  | | `BACKSPACE` | Back (Firefox's `browser.backspace_action`, off by default) | YES |
+  | | `ALT_HOME` | Home page | YES |
+  | | `ESCAPE` | Stop loading; leave fullscreen or pointer lock | YES for the first, NO for the second (KEYBOARD_LOCK: hold Esc) |
+  | Address bar and search | `MOD_L`, `ALT_D`, `MOD_K`, `MOD_E` | Focus the address or search bar | YES (verify) |
+  | Page | `MOD_S`, `MOD_O`, `MOD_P` | Save page, open file, print | YES |
+  | | `MOD_U` | View source | YES (verify) |
+  | | `MOD_F`, `MOD_G`, `MOD_SHIFT_G` | Find, find next / previous | YES |
+  | | `MOD_D` | Bookmark the page | YES |
+  | | `MOD_PLUS`, `MOD_MINUS`, `MOD_0` | Page zoom | YES |
+  | | `MOD_A`, `MOD_C`, `MOD_X`, `MOD_V`, `MOD_Z`, `MOD_Y`, `MOD_SHIFT_Z` | Select all, clipboard, undo / redo | YES (never in a text field, D3) |
+  | | `MOD_H` | History (Windows, Linux); hide the app (macOS) | YES; NO on macOS |
+  | | `MOD_J` | Downloads | YES (verify) |
+  | | `MOD_SHIFT_B`, `MOD_SHIFT_O` | Bookmarks bar, bookmarks manager | YES (verify) |
+  | | `MOD_SHIFT_DELETE` | Clear browsing data | verify |
+  | DevTools | `MOD_SHIFT_I`, `MOD_SHIFT_J`, `MOD_SHIFT_C`, `MOD_ALT_I` (macOS) | DevTools panels (Chromium, Firefox) | verify |
+  | | `MOD_SHIFT_K`, `MOD_SHIFT_E` | Firefox's console, network panel | verify |
+  | Find as you type | `SLASH`, `APOSTROPHE` | Firefox's quick find | YES |
+  | Scrolling | `SPACE`, `SHIFT_SPACE`, `PAGE_UP`, `PAGE_DOWN`, `HOME`, `END`, `ARROW_UP`, `ARROW_DOWN`, `ARROW_LEFT`, `ARROW_RIGHT` | Scroll the page (matters in an embed) | YES |
+  | Focus | `TAB`, `SHIFT_TAB` | Move the focus | YES (an accessibility cost, see Notices) |
+  | Menu bar | `ALT` | Firefox's and Edge's menu bar (Windows, on keyup) | YES |
+  | Context menu | `CONTEXT_MENU_KEY`, `SHIFT_F10` | Open the context menu | YES |
+  | Tabs and windows | `MOD_T`, `MOD_N`, `MOD_SHIFT_N`, `MOD_SHIFT_P` (Firefox), `MOD_W`, `MOD_F4`, `MOD_SHIFT_W`, `MOD_SHIFT_T`, `MOD_TAB`, `MOD_SHIFT_TAB`, `MOD_PAGE_UP`, `MOD_PAGE_DOWN`, `MOD_1` … `MOD_9` | New, close, reopen and switch tabs and windows | NO (KEYBOARD_LOCK in Chromium fullscreen: verify which) |
+  | | `ALT_F4`, `MOD_Q`, `MOD_SHIFT_Q` (Linux Chrome), `MOD_M` (macOS) | Quit, close, minimise | NO (shell: D5) |
+  | OS | `META`, `ALT_TAB`, `META_TAB`, `META_SPACE`, `CTRL_ALT_DELETE`, `PRINT_SCREEN` | The OS's keys | NO (KEYBOARD_LOCK reaches `META` and `ALT_TAB` on some systems: verify) |
+  | Mouse | `RIGHT_CLICK_CANVAS` | The canvas's context menu ("Save image as…") | YES |
+  | | `MIDDLE_CLICK_CANVAS` | Autoscroll (Windows); paste the primary selection (Linux) | YES |
+  | | `BACK_FORWARD_BUTTONS` | The mouse's back / forward buttons (4, 5) navigate | YES (verify in Firefox and Safari) |
+  | | `MOD_WHEEL_ZOOM` | Ctrl+wheel and the trackpad pinch zoom the page | YES |
+  | | `WHEEL_SCROLL`, `SHIFT_WHEEL` | The wheel scrolls the page, Shift sideways (an embed) | YES |
+  | | `DRAG_START` | Dragging an image or a selection out of the page | YES |
+  | | `TEXT_SELECTION` | Click-drag and double-click select the HUD's text | YES |
+  | Touch | `TOUCH_PINCH_ZOOM`, `DOUBLE_TAP_ZOOM`, `TOUCH_SCROLL` | Zoom and pan the page | YES (CSS `touch-action`) |
+  | | `OVERSCROLL_NAVIGATION` | Pull to refresh, swipe back | YES (CSS `overscroll-behavior`) |
+  | | `LONG_PRESS_CALLOUT` | iOS's long press callout, Android's context menu | YES (CSS and `contextmenu`) |
+
+- **D2, the config.**
+  `defaultBrowserBehavior?: { [id in BrowserBehaviorId]?: boolean | { prod?: boolean; prodTest?: boolean; debug?: boolean } }`
+  on `AppConfig`:
+  - `true`, or an id left out, keeps the browser's behaviour. An app that doesn't set the key
+    behaves as today.
+  - `false` makes the engine prevent it.
+  - The object form sets each mode on its own, and a mode left out is `true`. The mode is `debug` in
+    the debug env, `prodTest` in production test mode and `prod` otherwise (`IS_DEBUG_ENV`,
+    `IS_PROD_TEST_MODE`).
+  - `resolveBrowserBehavior(config, mode)`, a pure function on `aekasha`, returns the ids resolved
+    to `false`. It is the boot's, and D5's for a desktop shell.
+- **D3, the precedence.**
+  - `true` never takes back a default that something else prevents: a debug key's F5, an active
+    action map's bound key, or the kit's controls. It means "the engine doesn't prevent it for this
+    map", not "unbind".
+  - A key whose target is a text field (`input`, `textarea`, `select`, a contenteditable) is never
+    prevented, so typing and the field's own clipboard and undo keep working.
+  - `RIGHT_CLICK_CANVAS: false` extends `MouseInput.ts`' rule: always prevented on the canvas, not
+    only while a right-button binding exists.
+- **D4, the keys a page can't block.**
+  - Setting a `NO` entry to `false` warns once in the debug env. The warning names the entry, the
+    platforms, and the Hub's Electron recipe.
+  - `KEYBOARD_LOCK` entries take a second opt-in, `AppConfig.browserKeyboardLock: true`. While the
+    page is fullscreen (`fullscreenchange`), the engine calls `navigator.keyboard.lock(codes)` with
+    the physical key codes (`KeyW`, `Escape`, `MetaLeft`) of the entries resolved to `false`, and
+    unlocks on exit.
+  - Keyboard Lock is Chromium only. Elsewhere the option is a no-op with a debug-env note.
+  - Locking `Escape` turns the fullscreen exit into holding Esc. The Hub says so, and the check
+    scene shows it.
+- **D5, desktop shells (Electron).**
+  - The engine has no Electron code or dependency.
+  - The resolver (D2) and the catalogue's triggers (D1) are plain data. A shell's main process
+    blocks what a page can't from them: `webContents`' `before-input-event` for the chords, and the
+    window's `close` event for Alt+F4, ⌘Q and ⌘W.
+  - The recipe is a section of the Hub's Input page (a snippet, not tested in CI).
+  - The OS keys (`blockable: 'NO'` with `shell: 'NO'`) stay out of a shell's reach too.
+- **D6, the runtime and the smallest build.**
+  - The prevention is `kernel/input/BrowserBehavior.ts`. The boot `import()`s it only when the
+    current mode resolves at least one entry to `false`, so an app that doesn't set the key loads
+    none of it.
+  - It adds its listeners by the input scope: on the window (`WINDOW`), on the canvas (`CANVAS`,
+    keys only while the canvas has focus), or none (`NONE`). It registers its remover with
+    `addInputListenerRemover`, so `mountAekasha`'s unmount removes it, and adds its CSS classes and
+    removes them the same way.
+  - The listeners:
+    - keydown and keyup in the capture phase, the chords compiled once with `compileKeyChord` and
+      the event read through `readKeyEvent` (no string or object made per event);
+    - `contextmenu`, `mousedown`, `mouseup`, `auxclick`, `dragstart` and `selectstart`;
+    - one non-passive `wheel` listener, added only when a wheel entry is `false`.
+  - It never stops propagation, so the engine's bindings and maps see every event as before.
+  - `yarn sbp`'s report confirms the module isn't in the first download of the template or the
+    banner profile.
+- **D7, verification.**
+  - Unit tests, `kernel/input/BrowserBehavior.test.ts` (window and document stubbed, as in
+    `InputScope.test.ts`), cover the resolver per mode, chord matching per platform (`MOD_`), the
+    text-field rule, each scope's listeners and their removal, and the CSS classes.
+  - The check scene `src/app/scenes/browserDefaults/` (an app scene, the manual matrix's tool):
+    - a HUD list of every catalogue entry: its resolved setting, its `blockable`, and a live log of
+      whether the page saw the event and prevented it;
+    - toggles that switch an entry at runtime (through an `@internal` setter, the scene being debug
+      tooling);
+    - a fullscreen button for the keyboard lock.
+  - The matrix is Chrome or Edge, Firefox and Safari on Windows, macOS and Linux (Safari on macOS
+    only). It goes into the Hub's table with the date and the browser versions, and corrects the
+    catalogue's `blockable` values.
+  - The matrix also closes p990's item on Firefox and Shift+F7 (the main loop's debug key): remove
+    that line from p990 in Phase 2.
+
+### Part B: the per-view key lists, their groups and the dialog
+
+- **D8, a key list per view.**
+  - The engine has a default list per view:
+    - `RUNTIME_VIEW`: today's `DEFAULT_DEBUG_KEY_BINDINGS` without `u`.
+    - `MATERIAL_EDITOR_VIEW`: written out in full even where its keys equal the Runtime view's (h,
+      i, F7, Shift+F7, F8, F9, F10, §, undo and redo, the two saves), plus any key its on-screen
+      tools have. F1, F5 and the o / p drop-downs are left out: the view has no debug camera, prod
+      test button or scene and camera lists.
+    - `PROD_TEST`: today's list, unchanged.
+  - Each list is its own `DEBUG` context action map, `aek:debugKeys:<viewId>` (`aek:prodTestKeys`
+    stays). A view change listener (`addViewChangeListener`, plus the boot's first state) sets only
+    the active view's map enabled (`map.setEnabled`). So "only the active view's bindings are
+    enabled" is the maps' own state, and the `isRuntimeViewActive()` checks inside the `fn`s go.
+  - A later editor view brings its own list through `ViewDef.debugKeys?` (the same entry type as
+    the engine's lists, D10). A view without one has no debug keys.
+  - `markChordReserved` takes the map's id already. App bindings warn only against the Runtime
+    view's chords, since app input runs only in the Runtime view.
+  - A view switch between a key's keydown and its keyup runs neither view's `KEY_UP` key (the new
+    map didn't see the press). It gets a test.
+  - `getDebugKeyChordLabel(id, viewId?)` reads the active view's list by default.
+- **D9, the CONFIG.ts keys.**
+  - The new key is
+    `debugKeyBindings?: { runtimeView?: DebugKeyListConfig; materialEditorView?: DebugKeyListConfig; prodTest?: DebugKeyListConfig; views?: { [viewId: string]: DebugKeyListConfig } }`,
+    where `DebugKeyListConfig` is
+    `{ replaceDefaults?: boolean; keys?: DebugKeyListEntryConfig[]; groups?: InputGroupDef[] }`.
+  - The `keys` are overrides by id, as `debugKeys`' are: a default's id changes only the fields it
+    gives (eg. just `chord`), `enabled: false` removes the key, and a new id adds a key, which needs
+    `chord` and `fn`. `replaceDefaults: true` drops the whole default list, so only the given keys
+    exist (the prompt's opt-out). `groups` adds groups or overrides the defaults' groups by id.
+  - `debugKeys` stays as `@deprecated` (removal: engine 7.0.0, recorded in p990 when this plan is
+    done). Its entries apply to every view's list where the id exists, and its new keys go into
+    every view's list, which is what `DEBUG` does today. With both keys set, `debugKeyBindings`
+    applies after `debugKeys`.
+  - An override of a removed id (`sc-open-app-key-shortcuts`) warns in the debug env, naming its
+    replacement (`I` cycles the dialog's tabs).
+  - CONFIG.ts' comment shows one override per list. The template sets no override.
+- **D10, groups and hints in the list.**
+  - A list's entries are its keys, plus two kinds of entry that aren't bindings, so the list alone
+    builds a dialog tab:
+    - `{ type: 'GROUP', id, title, description?, orderNr?, icon?, collapsed?, hidden? }`. `orderNr`
+      orders the groups (then the title). `icon` is a registered icon name shown in the heading.
+      `collapsed` starts the group collapsed in the dialog. `hidden` keeps the group's keys
+      working but unlisted, for internal keys.
+    - `{ type: 'HINT', id, input: { keys } | { text }, name, groupId?, context? }`: a listed row
+      that is never bound. The debug camera's drags, the gizmo's clicks and the ray tester's pick
+      become hints in the lists, and `CONTEXT_SHORTCUTS` goes.
+  - A key's `groupId` replaces `category`, and `DebugKeyCategory` goes (it is `@internal`). A key
+    without a group is listed in an implicit "Other" group, last.
+  - The engine's groups (Debugger, Camera, Loops and modes, Viewport helpers and tools, Production
+    test mode) are one `@internal` constant that each default list includes.
+  - The same model for the app's bindings:
+    - a public type `InputGroupDef` (`{ id, title, description?, orderNr?, icon?, collapsed?, hidden? }`, on `aekasha`);
+    - `ActionMapOpts.groups?: InputGroupDef[]` and `ActionDef.groupId?`;
+    - `BindingMeta.group?: InputGroupDef | string` for a device binding (`createKeyBinding` and the
+      others): an inline definition, or the id of a group a map defines.
+
+    The first definition of an id wins, and a different second one warns in the debug env. A map's
+    `getGroups()` returns its groups.
+- **D11, the dialog.**
+  - Its tabs, in this order: Runtime, Material editor, each later view with a key list (by its
+    `orderNr`), then App (current scene). The view tabs are built from their lists alone (keys,
+    groups and hints, with the live bindings' changes as today: rebound, unbound, disabled).
+  - The App tab lists the scene's maps and bindings by group, merged by id across maps. An ungrouped
+    action stays in its map's section, as today, so an app without groups sees no change.
+  - The prod test keys are a group of the Runtime tab (prod test plays from the Runtime view). The
+    dialog stays a debug env dialog.
+  - `u` and the "App key shortcuts (current scene)" button go. The remaining button is "Key
+    shortcuts", with its key hint by `withDebugKeyHint` ("Key shortcuts [I]").
+  - `I` (`sc-open-key-shortcuts`, replacing `sc-open-engine-key-shortcuts`; the old id is accepted
+    as an alias in overrides, with a warning) on a closed dialog opens it on the active view's tab.
+    On an open dialog it selects the next tab and wraps from App to the first. The button opens on
+    the active view's tab too. Escape closes, as now. A tab chosen with the mouse or the arrows is
+    where `I` continues from.
+  - `DebugKeyShortcutsTab` becomes `string`: a view id, or `'APP'`.
+  - If the scene runner's `debugger` configuration shoots the dialog, its baselines are updated in
+    Phase 5.
+- **D12, versions.**
+  - Engine minor: `defaultBrowserBehavior`, `browserKeyboardLock`, `debugKeyBindings`, the
+    deprecation of `debugKeys`, `resolveBrowserBehavior`, `InputGroupDef` and the group fields, and
+    `ViewDef.debugKeys`. The removed `u` key is a behaviour change of the debug tooling, not an API
+    break.
+  - App minor: the check scene, and CONFIG.ts' commented `defaultBrowserBehavior` example (a game's
+    usual set: `RIGHT_CLICK_CANVAS`, `MOD_WHEEL_ZOOM` and `TOUCH_PINCH_ZOOM` set to `false`).
+  - Toolkit: unchanged.
+
+## Phases
+
+Each phase is non-breaking and can be committed on its own. Phases 1-2 (Part A) and 3-5 (Part B)
+don't depend on each other.
+
+### Phase 1: The catalogue and the resolver
+
+1. `kernel/input/BrowserBehaviors.ts`: the `BrowserBehaviorId` union and the entries from D1's
+   table (triggers, platforms, `blockable`, `how`). Its notes go in
+   `kernel/input/debug/_dbg__BrowserBehaviorNotes.ts`.
+2. `AppConfig.defaultBrowserBehavior` and `browserKeyboardLock`, with JSDoc. `resolveBrowserBehavior`
+   on `aekasha`.
+3. Unit tests for the resolver and the `MOD_` triggers per platform. Nothing is prevented yet.
+
+### Phase 2: The prevention, the check scene and the matrix
+
+1. `kernel/input/BrowserBehavior.ts` (D6): the listeners by scope, the CSS classes, the remover, and
+   the boot's `import()` when something resolves to `false`.
+2. `MouseInput.ts`' context menu rule reads `RIGHT_CLICK_CANVAS` (D3).
+3. The keyboard lock (D4) and the debug-env warnings for `NO` entries.
+4. Unit tests (D7). `yarn sbp` and `yarn verify:embed` (the `CANVAS` scope).
+5. The `browserDefaults` check scene. The manual matrix, its results written back into the
+   catalogue's `blockable` values and the notes. p990's Shift+F7 line removed.
+
+### Phase 3: The per-view key lists and `debugKeyBindings`
+
+1. Split `DEFAULT_DEBUG_KEY_BINDINGS` into the Runtime and material editor lists (D8). A map per view,
+   enabled by the view change listener. The view checks inside the `fn`s removed.
+2. `debugKeyBindings` with `replaceDefaults`, and `debugKeys` as the deprecated shim (D9). Prod test
+   keys become overridable.
+3. `ViewDef.debugKeys`. `getDebugKeyChordLabel` per view.
+4. Tests: the enabled map per view, a switch mid-key, the overrides and `replaceDefaults`, the
+   deprecated key's mapping.
+
+### Phase 4: Groups and hints
+
+1. The `GROUP` and `HINT` entries, `groupId` replacing `category`, and the engine's group constant
+   (D10).
+2. `InputGroupDef`, `ActionMapOpts.groups`, `ActionDef.groupId`, `BindingMeta.group` and
+   `getGroups()`.
+3. Tests: group resolution, the first-definition rule, hidden groups.
+
+### Phase 5: The dialog
+
+1. Tabs per view plus App, built from the lists. The App tab by groups (D11).
+2. `I` opens on the active view's tab and cycles. `u` and its button removed. The button renamed.
+3. The scene runner's debugger shots updated if the dialog is in them.
+
+### Phase 6: Hub and docs
+
+1. The Hub's Input page: the browser defaults (the catalogue table with the matrix's results and
+   dates, the precedence, the accessibility note, the keyboard lock, the Electron recipe) and binding
+   groups. The Debug suite page: the per-view key lists, `debugKeyBindings`, and the dialog.
+2. The nested `CLAUDE.md` files: `kernel/input/` (the browser behaviour module, the groups),
+   `debug/` (the default debug keys and the dialog), `kernel/render/` (Views: Input; F1 and F5 are
+   no longer `fn` checks).
+3. `readme.md` (the new CONFIG keys). `yarn hub:build`.
+
+### Phase 7: Versions and done
+
+`package.json` (D12), `CHANGELOG.md` (Engine, App), `yarn checkVersions --against main`. Add the
+removal of `debugKeys` (engine 7.0.0) to p990. Mark the plan done.
+
+## Branches and PRs
+
+One branch, `p770_browser-defaults-and-key-bindings`, into `main`, with one PR when Phase 7 is done.
+If Part A is wanted earlier, Phases 1-2 can be their own PR from the same branch, with their own
+version bump. Decide at the end of Phase 2.
+
+## Verification
+
+- `yarn test`: the resolver, the matching, the scopes, the per-view maps and the overrides.
+- `yarn verify:scenes` and `yarn verify:baselines` (nothing of the debug notes in a production
+  build). Record the scene baselines on `main` before the branch's first run.
+- `yarn sbp`: the browser behaviour module outside the first download.
+- `yarn verify:embed`: the `CANVAS` scope, and no host style changed by the CSS classes.
+- By hand: the `browserDefaults` scene in each browser of the matrix, and the dialog in both views.
+
+## Open questions
+
+None block the plan. Phase 2's matrix may move entries between `YES`, `KEYBOARD_LOCK` and `NO`,
+which changes the table and the warnings, not the design.

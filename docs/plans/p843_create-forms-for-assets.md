@@ -1,0 +1,242 @@
+Status: draft | not-implemented
+Category: Debugger, Assets
+Epic: p840_create-and-save-item-or-entity.md
+Blocked by: p842_create-dialog-framework-and-first-forms.md
+Related: `devTools/assetPipeline/CLAUDE.md` (the encoder, `yarn assets`), `src/_engine/features/texturesets/CLAUDE.md`, `src/_engine/features/text/CLAUDE.md` (font assets), `src/_engine/features/terrain/CLAUDE.md`, `src/_engine/features/instancing/CLAUDE.md` (scatters), `src/_engine/debug/editors/CLAUDE.md` (the material editor's selector)
+
+# Create Forms for Assets
+
+## Goal
+
+Create forms (p842's registry) for the asset types:
+
+- texture, texture array, texture set;
+- material, merge material;
+- geometry, mesh, imported asset;
+- font, decal set, scatter, terrain block.
+
+Previews in their id pickers where one is cheap or worth its cost. A "New material" card in the
+material editor's selector. This covers the request's Assets tab, and the Text, Decals and Merging
+tabs for their types.
+
+## Notices and risks
+
+- **An asset needs its encoded output before a scene can load it.** The dev server's gatherer
+  plugin runs the asset pipeline when a `.texture.json`, `.importedAsset.json`, `.textureArray.json`,
+  `.textureAtlas.json`, `.mergeMaterial.json` or `.material.json` comes or changes
+  (`ASSET_JSON_SUFFIXES`, `devTools/sceneGathererPlugin.ts`), so those types encode on their own
+  after a Create.
+  - **Fonts don't:** `.font.json` isn't in the list, so a created font has no atlas until
+    `yarn assets --only <id>`. D6 adds it.
+  - **Missing tools:** an encode that needs the `ktx` tool fails when `yarn setupAssetTools` hasn't
+    run. The pipeline's error then shows as it does for a hand-written file, and the form's hint
+    names the command.
+- **The material form covers creating a material, not editing one.** Materials have a type with
+  free-form `params`, or a TSL file with `inputs` and `nodes` records. The form asks for the type,
+  the common params (colour, the main maps, roughness, metalness) and the TSL file. The rest is the
+  material editor's, which already edits a material's params live.
+- **Font files.** `yarn importFont` refuses a WOFF2, a collection, a variable font, or one without
+  the fallback glyph, and writes the licence. The Create form can only pick a font file already in
+  the repo, because the dev file server doesn't take `.ttf`, `.otf` or `.woff` writes. So the form
+  points at `yarn importFont` for a new font file. It creates the JSON for a font file already in
+  its folder (a second font JSON over the same file, with another charset or size), and its dry run
+  refuses what `importFont` would.
+- **KTX2 previews cost a GPU load each.** Previews are lazy, at most two at a time and cached
+  (D7). A texture the scene already loaded is drawn from its loaded texture without a new load.
+
+## Grounding (2026-12-03)
+
+The epic's Grounding covers the dev data and the dev file server. The schemas, with their required
+fields and their refs:
+
+- **texture** (`schemas/TextureSchema.ts`): no required field. `fileName`, `pack` or `faces` is the
+  source (checked in its `superRefine`). `texOpts` has about 15 sampler and colour fields, and
+  `optimize` is the encoder's. The id space is shared with arrays, atlases and atlas slots.
+- **textureArray** (`TextureArraySchema.ts`): `layers[]` (texture ids or source images).
+- **textureSet** (`TextureSetSchema.ts`): `category`, `physicalSize` and `heightScale`, and exactly
+  one of `packings` (`FULL`, `LITE`, `MINIMAL`; each slot a texture id) or `procedural`
+  (`generator`, a `<id>.generator.ts` module). The ids follow `<material><nn>`.
+- **material** (`schemas/MaterialSchema.ts`): `type`. Eight `*NODEMATERIAL` types with `tslFile`
+  (relative to `src/app/` or the toolkit's root, as in
+  `src/app/scenes/textureSets/p303SetFullMat.material.json`), or 17 plain three types with `params`
+  only. The ref shapes: a texture id, `{ texture }`, `{ textureArray, layer }`,
+  `{ atlas, slot, cell }`, `{ textureSet }`, `{ textureSetArray }`.
+- **mergeMaterial** (`features/merging/MergeMaterialSchema.ts`): `materials[]` (2-256 material
+  ids), `slots`.
+- **geometry** (`schemas/GeometrySchema.ts`): `geoProps` with `type` BOX, SPHERE, CYLINDER, CAPSULE
+  or CONE (`params`), or MERGED (`parts[]`: a geometry id or `<importId>/<node>`, a transform, a
+  material slot).
+- **mesh** (`schemas/MeshSchema.ts`): `props.geo` and `props.mat` (an id or inline), `lod`,
+  `merge`, `entityOpts`.
+- **importedAsset** (`schemas/ImportedAssetSchema.ts`): `fileName` (the GLB), `importTextures`,
+  `meshIndex`, `lodChain`, `optimize`, `merge`.
+- **font** (`features/text/FontSchema.ts`): `fileName` (a `.ttf`, `.otf` or `.woff` next to the
+  JSON), `type`, `size`, `pxRange`, `charset`, `atlas`, `dynamic`.
+- **decalSet** (`features/terrain/DecalSetSchema.ts`): `importedAsset`, `material`.
+- **scatter** (`features/instancing/ScatterSchema.ts`): `items[]` (`geometry`, `material`, …) and
+  `source` with `type` PROCEDURAL (a generator id and params), PLACEMENTS or IMPORTED
+  (`importedAsset`).
+- **terrainBlock** (`features/terrain/TerrainBlockSchema.ts`): `geometry` (`{ importedAsset, node }`
+  or `{ generator, params, seed }`, the generators registered by `registerTerrainGenerator`),
+  `material`, `grid`, `scatter[]`, `decals[]`.
+
+**Previews:**
+
+- `renderTexturePreviewAsync` (`kernel/assets/debug/_dbg__TexturePreview.ts`) draws a loaded
+  texture (KTX2, array, atlas) and returns `ImageData`.
+- The decal cell thumbnails (`features/decals/debug/_dbg__MaterialDecalCells.ts`) cut cells out of
+  one readback and cache data URLs per texture in a `WeakMap`.
+- The material editor's selector (`debug/editors/material/_dbg__MaterialEditorSelector.ts`) has a
+  swatch slot per card.
+
+## Decisions
+
+- **D1, the texture family.**
+
+  - **texture:**
+
+    - the image: a `file` field over the folder's PNG, JPG and WebP files, through p842's listing;
+    - the colour space (`SRGB` for albedo, `NO_COLORSPACE` for data);
+    - `flipY`;
+    - the `optimize` codec choice (the pipeline's default, `UASTC`, `ETC1S`, none).
+
+    Its folder suggestions are the image's folder. Its form keeps `pack` and `faces` out: a packed
+    texture is a texture set's job, and a cube is the sky box's.
+
+  - **textureArray:** `layers` as a texture `refList`.
+  - **textureSet:** `category` (the schema's enum), `physicalSize`, `heightScale`, and the
+    `variant` `packings` or `procedural`:
+    - `packings`: the default packing, then per slot of that packing a texture ref.
+    - `procedural`: the generator module's path, picked among `*.generator.ts` files in its folder
+      through the listing.
+
+- **D2, the material family.**
+
+  - **material:** the `type` select, grouped Plain and TSL:
+
+    - **Plain types:** `color`, `map`, `normalMap`, `roughnessMap` and `metalnessMap` (texture refs,
+      shown for the types that take them), `roughness`, `metalness`, `transparent`, `side`.
+    - **TSL types:** `tslFile`, either picked (an existing `*.tsl.ts` in the folder) or made from the
+      `tslMaterial` template (a toggle). Also `inputs.surface` as a texture set ref, the common case
+      (`p303SetFullMat`).
+
+    It registers on the Assets tab and opens from the material editor's selector (D8). The template
+    `tslMaterial.ts` is a minimal `setup` returning a `MeshStandardNodeMaterial` with a colour
+    input, written next to the JSON as `<id>.tsl.ts`. The toolkit's convention is a folder per
+    material.
+
+  - **mergeMaterial:** `materials` as a material `refList` (2-256), and `slots` from the schema's
+    default. It registers on the Merging and Assets tabs.
+
+- **D3, geometry and meshes.**
+  - **geometry:** the primitive variants with their `params`. MERGED is its own phase (Phase 5):
+    `parts` as a list of `{ geo ref, position, rotation, scale, materialSlot }`, the ref over
+    geometries and imported nodes (`<importId>/<node>`).
+  - **mesh:** `geo` (a geometry ref), `mat` (a material ref), `castShadow` and `receiveShadow`, and
+    the `lod` and `merge` basics (`merge: AUTO` or a group).
+  - **importedAsset:** `fileName` (the folder's `.glb` and `.gltf` files), `importTextures`,
+    `meshIndex`, and the `optimize` mesh codec.
+  - Meshes and imported assets register `sceneList` (`meshes`, `importedAssets`).
+- **D4, font and decal set.**
+  - **font:** `fileName` (the folder's `.ttf`, `.otf` and `.woff` files), `type` (`MTSDF`, `MSDF`,
+    `SDF`), `size`, `pxRange`, `charset` (the presets, multi-select), and `collectFromScenes`.
+    - Its hint says that a new font file comes in with `yarn importFont`.
+    - The dry run refuses what `importFont` refuses. The checks move into a module both share
+      (`devTools/fonts/fontChecks.ts`, out of `devTools/importFont.ts`), run by the commit for a
+      `.font.json` write.
+    - It registers on the Text and Assets tabs, `sceneList` `fonts`.
+  - **decalSet:** `importedAsset` and `material` refs, `renderOrder`, `receiveShadow`. It registers
+    on the Decals tab, `sceneList` `decalSets`.
+- **D5, scatter and terrain block.**
+  - **scatter:** the `source` variant (PROCEDURAL: a generator id from the registered scatter
+    generators, which the debug side lists, and its seed; IMPORTED: an imported asset ref;
+    PLACEMENTS: left empty, filled by the tools that make them), then `items` (geometry and
+    material refs, a weight), `cellSize`. `sceneList` `scatters`.
+  - **terrainBlock:** the `geometry` variant (an imported asset ref and node name, or a registered
+    generator with its params and seed), `material`, `grid`, and `scatter[]` and `decals[]` as
+    refLists. `sceneList` `terrainBlocks`.
+  - Both are on the Plus menu only, since there is no Terrain tab. Their app folders
+    (`terrainBlocks/<blockId>/` already, `scatters` new) get their layout rules.
+- **D6, fonts encode on the dev server.** `.font.json` joins `ASSET_JSON_SUFFIXES`, so a created or
+  edited font JSON is encoded by the dev server's pipeline run, as a texture is. Phase 4 measures
+  the run's time for one font (the MTSDF atlas) and records it. If it's too slow for a save, the
+  form's toast says to run `yarn assets --only <id>` instead, and the suffix stays out.
+- **D7, previews.** Every `preview` is lazy (p842's combobox calls it when the option first shows)
+  and cached per id for the page's life:
+  - **A texture with a PNG, JPG or WebP `previewUrl`** (the dev index's) is an `<img>` of 32 px.
+  - **A KTX2 texture (no `previewUrl`):** if the texture registry has it loaded,
+    `renderTexturePreviewAsync` on it. Otherwise it's loaded through the asset loader, drawn and
+    released, unless the scene loaded it meanwhile. A queue holds at most two at a time. A
+    preview's failure shows the type's icon.
+  - **A texture set** shows its albedo slot's preview. **An atlas slot** shows its cell, cut from
+    the atlas' preview as the decal cells are.
+  - **A font** shows "Aa Ææ" in an `@font-face` of its source file's URL.
+  - **A material** shows a swatch of its `color` param, or of its texture set's `averageColor`.
+  - **Geometries, meshes, imported assets, scatters and terrain blocks** have no preview: their
+    type's icon.
+- **D8, the material editor.** Its selector grid gets a first card "New material", which opens
+  the material Create dialog with the editor's current type. A created material is selected after
+  the reload through the editor's saved state.
+
+## Phases
+
+Each phase is non-breaking and can be committed on its own.
+
+### Phase 1: The texture family
+
+1. The texture, texture array and texture set forms (D1), with their examples in the forms' test.
+2. By hand: a PNG texture created and encoded by the dev server, a texture set over it.
+
+### Phase 2: The material family
+
+1. The `tslMaterial` template and its test, and the material form (D2).
+2. The merge material form.
+3. The material editor's "New material" card (D8).
+
+### Phase 3: Geometry, meshes and imported assets
+
+1. The geometry primitives, mesh and imported asset forms (D3), mesh and imported asset with
+   "Add to scene".
+
+### Phase 4: Font and decal set
+
+1. `fontChecks.ts` shared by `importFont` and the commit. The font form (D4).
+2. D6: `.font.json` in the pipeline's suffixes, the run measured, the decision recorded in "As
+   built".
+3. The decal set form.
+
+### Phase 5: Scatter, terrain block and merged geometry
+
+1. The scatter and terrain block forms (D5), their layout rules.
+2. The geometry's MERGED variant.
+
+### Phase 6: Previews
+
+1. D7's previews and the KTX2 queue.
+2. A test for the queue's limit and the cache (a fake loader). By hand: a picker over every texture
+   of the `textureSets` scene, the frame time with the queue running.
+
+### Phase 7: Hub and docs
+
+1. The Hub's debugger page: the asset forms, previews, fonts and `yarn importFont`. The material
+   editor's page: "New material".
+2. `src/_engine/debug/CLAUDE.md`, `src/_engine/debug/editors/CLAUDE.md`,
+   `devTools/assetPipeline/CLAUDE.md` (fonts on the dev server, if D6 keeps them). `yarn hub:build`.
+
+### Phase 8: Versions and done
+
+`package.json` (an engine minor), `CHANGELOG.md` (Engine, Project), and
+`yarn checkVersions --against main`. Mark the plan done.
+
+## Verification
+
+- `yarn test`: every form's output against its schema, the `tslMaterial` template, the font
+  checks, the preview queue.
+- `yarn verify:devFiles`: a `.font.json` write that the font checks refuse.
+- `yarn verify:baselines`: nothing of the forms or previews in a production build.
+- By hand: each type created from its tab or the Plus menu, encoded where it has an encoder, added
+  to a scene, and loading in it.
+
+## Open questions
+
+None block the plan. D6 is decided by Phase 4's measurement.
