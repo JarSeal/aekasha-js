@@ -31,6 +31,32 @@ export type BindingMeta = {
   description?: string;
   /** Raw SVG strings, as the icon registry takes them (`registerIcon`, `aekasha/ui`). */
   icons?: string[];
+  /** The group it's listed under: a definition, or the id of a group an action map defines
+   * (`ActionMapOpts.groups`). */
+  group?: InputGroupDef | string;
+};
+
+// p770 D10
+/**
+ * A group that bindings and actions are listed under (a shortcuts list, a help view): a debug key
+ * list's `GROUP` entry, an action map's `groups`, a device binding's `group`. The groups are
+ * ordered by `orderNr`, then by `title`.
+ */
+export type InputGroupDef = {
+  /** Unique among the groups listed together: the first definition of an id wins. */
+  id: string;
+  /** The group's heading. */
+  title: string;
+  /** A line under the heading. */
+  description?: string;
+  /** The group's place (lower first; default 0, then by title). */
+  orderNr?: number;
+  /** A registered icon's name (`registerIcon`, `aekasha/ui`), shown in the heading. */
+  icon?: string;
+  /** The group starts collapsed in a list (default false). */
+  collapsed?: boolean;
+  /** Its bindings work but aren't listed (internal keys; default false). */
+  hidden?: boolean;
 };
 
 /** A static list of raycast targets, or a getter evaluated at raycast time (Mouse/Touch). */

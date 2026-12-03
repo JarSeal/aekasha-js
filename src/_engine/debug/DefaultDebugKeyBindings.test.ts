@@ -2,21 +2,20 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { lwarn } from '../utils/Logger';
 import { initEnvironment, type AppConfig } from '../kernel/config/Config';
 import { createActionMap, getActionMap, getActionMaps } from '../kernel/input/Actions';
-import {
-  createKeyBinding,
-  deleteKeyBinding,
-  type KeyUpDownBinding,
-} from '../kernel/input/KeyboardInput';
+import { createKeyBinding, deleteKeyBinding } from '../kernel/input/KeyboardInput';
 import { toggleAppPlay, toggleMainPlay } from '../kernel/loop/MainLoop';
 import { toggleActiveViewDrawer, toggleViewPlay } from '../kernel/render/Views';
 import { toggleEnvBall } from './DebugTools';
 import {
   APP_DEBUG_KEYS_ACTION_MAP_ID,
+  getConfiguredViewDebugKeyList,
   getDebugKeyChordLabel,
   getDebugKeysActionMapId,
+  getDefaultDebugKeyBindings,
   PROD_TEST_KEYS_ACTION_MAP_ID,
   registerDefaultDebugKeyBindings,
   registerDefaultProdTestKeyBindings,
+  type DebugKeyListEntry,
 } from './DefaultDebugKeyBindings';
 import { MATERIAL_EDITOR_VIEW_ID } from './MaterialEditor';
 import { toggleDebugCameraWithToast } from './OnScreenTools';
@@ -59,7 +58,7 @@ const views = vi.hoisted(() => ({
   activeViewId: 'runtime',
   listeners: new Set<(viewId: string, prevViewId: string) => void>(),
   /** The registered editor views (only what the debug keys read) */
-  defs: [] as { id: string; debugKeys?: KeyUpDownBinding[] }[],
+  defs: [] as { id: string; debugKeys?: DebugKeyListEntry[] }[],
 }));
 vi.mock(import('../kernel/render/Views'), () => ({
   RUNTIME_VIEW_ID: 'runtime' as const,
@@ -510,6 +509,88 @@ describe("a view's own debug keys (ViewDef.debugKeys)", () => {
     expect(getDebugKeyChordLabel('sc-toggle-debug-camera')).toBe('');
     // A prod test key from the prod test list
     expect(getDebugKeyChordLabel('sc-prod-test-stop')).toBe('F5');
+  });
+});
+
+// p770 D10
+describe('groups and hints in the lists', () => {
+  it("give each view's map its list's groups, and each key's action its group", () => {
+    registerDefaultDebugKeyBindings();
+    const map = getActionMap(getDebugKeysActionMapId('runtime'))!;
+    const groupIds = map.getGroups().map((g) => g.id);
+    expect(groupIds).toEqual(expect.arrayContaining(['aek:debugger', 'aek:camera', 'aek:pointer']));
+    expect(map.actions['sc-toggle-debug-camera'].groupId).toBe('aek:camera');
+    // The hints aren't bindings
+    expect(Object.keys(map.actions).some((id) => id.startsWith('aek-hint-'))).toBe(false);
+  });
+
+  it('list the pointer hints and keep the internal prevent key in a hidden group', () => {
+    const runtime = getDefaultDebugKeyBindings().debug;
+    expect(runtime.hints.map((h) => h.id)).toContain('aek-hint-ray-pick');
+    expect(runtime.hints.every((h) => h.groupId === 'aek:pointer')).toBe(true);
+    const editor = getDefaultDebugKeyBindings(MATERIAL_EDITOR_VIEW_ID).debug;
+    const preventKey = editor.keys.find((k) => k.id === 'sc-prevent-runtime-view-f-keys')!;
+    expect(editor.groups.find((g) => g.id === preventKey.groupId)?.hidden).toBe(true);
+    // No ray tester in the editor
+    expect(editor.hints.map((h) => h.id)).not.toContain('aek-hint-ray-pick');
+  });
+
+  it('take debugKeyBindings groups by id: a default changed, a new one added, one without a title skipped', () => {
+    dom.config = {
+      debugKeyBindings: {
+        runtimeView: {
+          groups: [
+            { id: 'aek:camera', collapsed: true },
+            { id: 'mine', title: 'Mine', orderNr: 5 },
+            { id: 'untitled' },
+          ],
+          keys: [{ id: 'sc-toggle-env-ball', groupId: 'mine' }],
+        },
+      },
+    };
+    registerDefaultDebugKeyBindings();
+    const list = getConfiguredViewDebugKeyList('runtime');
+    const camera = list.groups.find((g) => g.id === 'aek:camera')!;
+    expect([camera.title, camera.collapsed]).toEqual(['Camera', true]);
+    expect(list.groups.find((g) => g.id === 'mine')?.title).toBe('Mine');
+    expect(list.groups.some((g) => g.id === 'untitled')).toBe(false);
+    expect(list.keys.find((k) => k.id === 'sc-toggle-env-ball')?.groupId).toBe('mine');
+    expect(vi.mocked(lwarn).mock.calls[0][0]).toContain('group "untitled"');
+    const map = getActionMap(getDebugKeysActionMapId('runtime'))!;
+    expect(map.actions['sc-toggle-env-ball'].groupId).toBe('mine');
+    expect(map.getGroups().map((g) => g.id)).toContain('mine');
+    // replaceDefaults drops keys, never the groups and hints
+    dom.config = { debugKeyBindings: { runtimeView: { replaceDefaults: true } } };
+    const replaced = getConfiguredViewDebugKeyList('runtime');
+    expect(replaced.keys).toEqual([]);
+    expect(replaced.groups.length).toBeGreaterThan(0);
+    expect(replaced.hints.length).toBeGreaterThan(0);
+  });
+
+  it("take a view's own groups and hints, warning for a group defined twice differently", () => {
+    const fn = vi.fn();
+    registerDefaultDebugKeyBindings();
+    views.defs = [
+      {
+        id: 'terrainEditor',
+        debugKeys: [
+          { type: 'GROUP', id: 'brush', title: 'Brush' },
+          { id: 'grow', groupId: 'brush', type: 'KEY_DOWN', chord: { key: ']' }, fn },
+          { type: 'HINT', id: 'paint', groupId: 'brush', input: { text: 'Drag' }, name: 'Paint' },
+          { type: 'GROUP', id: 'brush', title: 'Brushes' },
+        ],
+      },
+    ];
+    switchView('terrainEditor');
+    const map = getActionMap(getDebugKeysActionMapId('terrainEditor'))!;
+    expect(Object.keys(map.actions)).toEqual(['grow']);
+    expect(map.getGroups()).toEqual([{ id: 'brush', title: 'Brush' }]);
+    expect(vi.mocked(lwarn).mock.calls[0][0]).toContain('"brush" in view "terrainEditor"');
+    expect(getConfiguredViewDebugKeyList('terrainEditor').hints.map((h) => h.id)).toEqual([
+      'paint',
+    ]);
+    down(']');
+    expect(fn).toHaveBeenCalledTimes(1);
   });
 });
 

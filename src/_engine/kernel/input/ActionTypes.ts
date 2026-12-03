@@ -1,6 +1,6 @@
 // NOTE! Type-only file: everything here is erased at build time (as InputSharedTypes.ts).
 import type { GamepadAxisName, GamepadButtonName, GamepadStickName } from './GamepadInput';
-import type { EnabledInDebugCam } from './InputSharedTypes';
+import type { EnabledInDebugCam, InputGroupDef } from './InputSharedTypes';
 import type { KeyChord } from './KeyboardInput';
 import type { MouseButton } from './MouseInput';
 
@@ -22,6 +22,9 @@ export type ActionDef = {
   description?: string;
   /** Raw SVG strings, the same convention as `ui/core/icons/SvgIcon.ts`. */
   icons?: readonly string[];
+  /** The id of the group it's listed under: one of the map's `groups`, or another map's (a list
+   * merges the maps' groups by id). None: listed with its map. */
+  groupId?: string;
 };
 
 /** A map's actions by id. */
@@ -185,6 +188,10 @@ export type ActionMapOpts<TActions extends ActionDefs> = {
   gamepadIndex?: number;
   /** Default true (see {@link ActionMap.setEnabled}). */
   enabled?: boolean;
+  /** The groups its actions (`ActionDef.groupId`) and device bindings (`BindingMeta.group`) are
+   * listed under. The first definition of an id wins; a different one later warns in the debug
+   * environment. */
+  groups?: readonly InputGroupDef[];
 };
 
 /**
@@ -204,6 +211,9 @@ export type ActionMap<TActions extends ActionDefs = ActionDefs> = {
   readonly enabledInDebugCam: EnabledInDebugCam;
   /** Its action definitions, as given (names and icons for UI). */
   readonly actions: TActions;
+  /** Its groups (`ActionMapOpts.groups`), each id once (its first definition), in the order
+   * given: sort them by `orderNr`, then `title`, to list them. */
+  getGroups(): readonly InputGroupDef[];
   /**
    * The action at the last sample, taken right before each fixed step (once per frame without
    * stepping): what the simulation reads. The same object every time, updated in place.

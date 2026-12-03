@@ -32,7 +32,12 @@ export type { DebugTextOptions } from './DebugText';
 export type {
   DebugKeyBindingConfig,
   DebugKeyBindingsConfig,
+  DebugKeyEntry,
+  DebugKeyGroupConfig,
+  DebugKeyGroupEntry,
+  DebugKeyHintEntry,
   DebugKeyListConfig,
+  DebugKeyListEntry,
   DebugKeyListEntryConfig,
 } from './DefaultDebugKeyBindings';
 export {

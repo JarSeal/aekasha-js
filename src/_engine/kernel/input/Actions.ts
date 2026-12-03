@@ -32,6 +32,7 @@ import type {
   ActionType,
 } from './ActionTypes';
 import { pollGamepads } from './GamepadInput';
+import { addInputGroups } from './InputGroups';
 import { isDebugCamRuleMet } from './InputRules';
 import type { EnabledInDebugCam } from './InputSharedTypes';
 import { addInputListenerRemover, areAllInputsEnabled, areAppInputsEnabled } from './InputState';
@@ -634,6 +635,9 @@ export const createActionMap = <const TActions extends ActionDefs>(
     }
     setActionBindings(map, a, bindings[id]);
   }
+  const groups = [
+    ...addInputGroups(new Map(), opts.groups ?? [], `action map "${map.id}"`).values(),
+  ];
 
   const handle: ActionMap<TActions> = {
     id: map.id,
@@ -641,6 +645,7 @@ export const createActionMap = <const TActions extends ActionDefs>(
     sceneId: map.sceneId,
     enabledInDebugCam: map.enabledInDebugCam,
     actions: opts.actions,
+    getGroups: () => groups,
     read: (actionId) => map.byId.get(actionId)?.state ?? IDLE,
     onPressed: (actionId, fn) => addFn(getAction(map, actionId), 'pressedFns', fn),
     onReleased: (actionId, fn) => addFn(getAction(map, actionId), 'releasedFns', fn),

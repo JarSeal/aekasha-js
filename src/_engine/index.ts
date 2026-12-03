@@ -236,6 +236,7 @@ export type { PickOpts } from './kernel/input/InputPicking';
 export type {
   BindingMeta,
   EnabledInDebugCam,
+  InputGroupDef,
   Modifiers,
   TargetList,
 } from './kernel/input/InputSharedTypes';

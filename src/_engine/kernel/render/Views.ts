@@ -16,7 +16,7 @@
 import type * as THREE from 'three/webgpu';
 import type { OrbitControls } from 'three/examples/jsm/controls/OrbitControls';
 import type { SvgIconKey } from '../../ui/core/icons/SvgIcon';
-import type { KeyUpDownBinding } from '../input/KeyboardInput';
+import type { DebugKeyListEntry } from '../../debug/DefaultDebugKeyBindings';
 import { IS_DEBUG_ENV } from '../config/Config';
 import { setSceneDebugCameraInputEnabled } from '../camera/Camera';
 import { setAppInputsSuspended } from '../input/InputState';
@@ -98,11 +98,12 @@ export type ViewDef = {
   /** What the debug drawer key (h) does in this view. */
   toggleDrawer?: () => void;
   // p770 D8
-  /** The view's debug keys (debug env): they run only while the view is active, each at its own
-   * keydown (`KEY_DOWN`) or keyup (`KEY_UP`), and CONFIG.ts' `debugKeyBindings.views[id]` changes
-   * them by id. A view without them has no debug keys (the engine's own views have theirs). Read
-   * when the view is first switched to, and again after it was registered anew. */
-  debugKeys?: readonly KeyUpDownBinding[];
+  /** The view's debug keys (debug env), with the groups and hints that list them: the keys run
+   * only while the view is active, each at its own keydown (`KEY_DOWN`) or keyup (`KEY_UP`), and
+   * CONFIG.ts' `debugKeyBindings.views[id]` changes them by id. A view without them has no debug
+   * keys (the engine's own views have theirs). Read when the view is first switched to, and again
+   * after it was registered anew. */
+  debugKeys?: readonly DebugKeyListEntry[];
 };
 
 /** When a view frame listener runs (see {@link addViewFrameListener}). */

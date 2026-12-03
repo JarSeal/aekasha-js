@@ -1,4 +1,4 @@
-Status: in progress | Phases 1-3 implemented
+Status: in progress | Phases 1-4 implemented
 Category: Input, Shortcuts, Key bindings
 Blocks: p771_app-input-bindings-gather.md (the binding groups, D10)
 Related: `src/_engine/kernel/input/CLAUDE.md` (Input devices, Action maps), `src/_engine/debug/CLAUDE.md` (the default debug keys and the Debug key shortcuts dialog), `src/_engine/kernel/render/CLAUDE.md` (Views: Input)
@@ -548,13 +548,55 @@ As built:
 - Phase 6's docs to update: the Hub's Input and Debug suite pages and `readme.md` still name
   `debugKeys`; `debug/CLAUDE.md` names `aek:debugKeys`.
 
-### Phase 4: Groups and hints
+### Phase 4: Groups and hints — done
 
 1. The `GROUP` and `HINT` entries, `groupId` replacing `category`, and the engine's group constant
    (D10).
 2. `InputGroupDef`, `ActionMapOpts.groups`, `ActionDef.groupId`, `BindingMeta.group` and
    `getGroups()`.
 3. Tests: group resolution, the first-definition rule, hidden groups.
+
+As built:
+
+- The list entry types are on `aekasha/debug`: `DebugKeyListEntry` (the union), `DebugKeyEntry`
+  (`KeyUpDownBinding` plus `groupId`), `DebugKeyGroupEntry` (`InputGroupDef` plus `type: 'GROUP'`),
+  `DebugKeyHintEntry` (`input: { keys } | { text }`, `name`, `groupId?`, `context?`) and
+  `DebugKeyGroupConfig`. `ViewDef.debugKeys` takes `DebugKeyListEntry[]` (an `import type` of the
+  debug module from `Views.ts`).
+- The engine's groups are `ENGINE_DEBUG_KEY_GROUPS` (`@internal`), ids `aek:debugger`,
+  `aek:camera`, `aek:loopsAndModes`, `aek:viewport`, `aek:prodTest`, `aek:pointer` (the hints, was
+  the dialog's "Pointer and context" section) and `aek:internal` (`hidden`: the material editor's
+  `sc-prevent-runtime-view-f-keys`). Each list, the prod test one too, spreads it; a group with no
+  key or hint isn't listed.
+- The hints: the orbit camera's drags and wheel and the axes gizmo's click and drag in both views
+  (the material editor's name its view camera), the ray tester's pick and its Escape in the Runtime
+  view. `CONTEXT_SHORTCUTS` and the dialog's `CATEGORIES` are gone; `DebugKeyCategory` and
+  `DefaultDebugKeyBinding` too.
+- `DebugKeyListConfig.groups` (D9): a default group's id changes the fields it gives, a new id
+  adds a group, which needs `title` (else skipped with a warning naming the list). No removal and
+  no `replaceDefaults` for groups or hints: `replaceDefaults` drops keys only. A key's `groupId`
+  is an override field like any other, so CONFIG.ts can move a key to another group.
+- A list resolves to `DebugKeyList` (`{ keys, groups, hints }`, `@internal`):
+  `getDefaultDebugKeyBindings(viewId?)` returns one for `debug` and `prodTest`, and
+  `getConfiguredViewDebugKeyList(viewId)` / `getConfiguredProdTestKeyList()` the configured ones,
+  for Phase 5's tabs. A view's own list's groups go through the first-definition rule, warning
+  (naming the view) where its map is made.
+- The rule is `kernel/input/InputGroups.ts` (`@internal`): `addInputGroups(into, groups, where?)`
+  (first wins, a different one warns in the debug env when `where` is given), `isSameInputGroup`,
+  `sortInputGroups` (`orderNr`, default 0, then `title`).
+- `createActionMap` resolves `groups` once (warning `action map "<id>"`); `getGroups()` returns
+  them in the order given, each id once. The debug key maps carry their list's groups and each
+  key's `groupId` on its action, so the maps describe themselves as an app's do.
+- `BindingMeta.group` is `InputGroupDef | string`, stored as given: nothing reads it until Phase
+  5's App tab, which merges the maps' groups and the bindings' inline ones by id.
+- The dialog's engine tab (until Phase 5) builds its sections from the Runtime and prod test
+  lists' groups (sorted, hidden ones left out, an unknown or missing `groupId` under "Other",
+  last), each key's group as configured.
+- Tests: `InputGroups.test.ts`; "groups" in `Actions.test.ts`; "groups and hints in the lists" in
+  `DefaultDebugKeyBindings.test.ts` (the maps' groups and `groupId`s, the hints, the hidden group,
+  CONFIG.ts' groups, a view's own groups and hints); the dialog's CONFIG.ts groups, "Other" and a
+  hidden group in `_dbg__DebugKeyShortcuts.test.ts`.
+- Phase 6's docs to update: `debug/CLAUDE.md` still says "give a new default key a `category`".
 
 ### Phase 5: The dialog
 

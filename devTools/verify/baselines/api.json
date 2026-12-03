@@ -67,15 +67,23 @@
       "DEBUG_KEYS_ACTION_MAP_ID_PREFIX": "Variable",
       "DebugKeyBindingConfig": "TypeAlias",
       "DebugKeyBindingsConfig": "TypeAlias",
-      "DebugKeyCategory": "TypeAlias",
+      "DebugKeyEntry": "TypeAlias",
+      "DebugKeyGroupConfig": "TypeAlias",
+      "DebugKeyGroupEntry": "TypeAlias",
+      "DebugKeyHintEntry": "TypeAlias",
+      "DebugKeyList": "TypeAlias",
       "DebugKeyListConfig": "TypeAlias",
+      "DebugKeyListEntry": "TypeAlias",
       "DebugKeyListEntryConfig": "TypeAlias",
-      "DefaultDebugKeyBinding": "TypeAlias",
+      "ENGINE_DEBUG_KEY_GROUPS": "Variable",
       "getConfiguredProdTestKey": "Function",
+      "getConfiguredProdTestKeyList": "Function",
       "getConfiguredViewDebugKey": "Function",
+      "getConfiguredViewDebugKeyList": "Function",
       "getDebugKeyChordLabel": "Function",
       "getDebugKeysActionMapId": "Function",
       "getDefaultDebugKeyBindings": "Function",
+      "isDebugKeyEntry": "Function",
       "PROD_TEST_KEYS_ACTION_MAP_ID": "Variable",
       "registerDefaultDebugKeyBindings": "Function",
       "registerDefaultProdTestKeyBindings": "Function"
@@ -4166,6 +4174,11 @@
       "LastInputDevice": "TypeAlias",
       "onLastInputDeviceChange": "Function"
     },
+    "src/_engine/kernel/input/InputGroups.ts": {
+      "addInputGroups": "Function",
+      "isSameInputGroup": "Function",
+      "sortInputGroups": "Function"
+    },
     "src/_engine/kernel/input/InputPicking.ts": {
       "PickOpts": "TypeAlias",
       "pickTargetsAt": "Function"
@@ -4176,6 +4189,7 @@
     "src/_engine/kernel/input/InputSharedTypes.ts": {
       "BindingMeta": "TypeAlias",
       "EnabledInDebugCam": "TypeAlias",
+      "InputGroupDef": "TypeAlias",
       "Modifiers": "TypeAlias",
       "TargetList": "TypeAlias"
     },
@@ -6984,6 +6998,7 @@
       "InitEngine",
       "InitEngineOptions",
       "InputDeviceKind",
+      "InputGroupDef",
       "KeyActionBinding",
       "KeyActionBindingBase",
       "KeyAxisActionBinding",
@@ -7341,7 +7356,12 @@
     "aekasha/debug": [
       "DebugKeyBindingConfig",
       "DebugKeyBindingsConfig",
+      "DebugKeyEntry",
+      "DebugKeyGroupConfig",
+      "DebugKeyGroupEntry",
+      "DebugKeyHintEntry",
       "DebugKeyListConfig",
+      "DebugKeyListEntry",
       "DebugKeyListEntryConfig",
       "DebugModuleRef",
       "DebugTextOptions",

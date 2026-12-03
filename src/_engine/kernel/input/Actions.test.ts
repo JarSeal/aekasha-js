@@ -530,6 +530,37 @@ describe('contexts and activity', () => {
   });
 });
 
+// p770 D10
+describe('groups', () => {
+  beforeEach(() =>
+    initEnvironment({ search: '?isDebug=true', env: { VITE_APP_ENV: 'development' } })
+  );
+  afterEach(() => initEnvironment({ search: '', env: {} }));
+
+  it('are the map’s groups, each id once (its first definition), in the order given', () => {
+    const map = track(
+      createActionMap({
+        id: 'grouped',
+        actions: { jump: { type: 'BUTTON', groupId: 'move' }, use: { type: 'BUTTON' } },
+        groups: [
+          { id: 'move', title: 'Movement', orderNr: 10 },
+          { id: 'items', title: 'Items' },
+          { id: 'move', title: 'Walking' },
+        ],
+      })
+    );
+    expect(map.getGroups().map((g) => g.title)).toEqual(['Movement', 'Items']);
+    expect(map.getGroups()).toBe(map.getGroups());
+    expect(map.actions.jump.groupId).toBe('move');
+    expect(lwarn).toHaveBeenCalledTimes(1);
+    expect(vi.mocked(lwarn).mock.calls[0][0]).toContain('"move" in action map "grouped"');
+  });
+
+  it('are none for a map without them', () => {
+    expect(createPlayerMap().getGroups()).toEqual([]);
+  });
+});
+
 describe('the gamepad', () => {
   const createPadMap = (gamepadIndex?: number) =>
     track(

@@ -2,7 +2,8 @@
 // loop is paused (event callbacks) and stop during a scene load. A map per view's key list (p770
 // D8), only the active view's enabled. Their definitions stay key-binding data (KeyUpDownBinding),
 // so AppConfig.debugKeys keeps its shape: a KEY_DOWN key runs at its action's press, a KEY_UP key
-// at its release, each only for its own key's event (see runDebugKey).
+// at its release, each only for its own key's event (see runDebugKey). A list also holds the
+// groups its keys are listed under and hints, rows that aren't bindings (p770 D10).
 import { addDebugToast } from './DebuggerGUI';
 import {
   playInProdTestMode,
@@ -38,6 +39,8 @@ import { MATERIAL_EDITOR_VIEW_ID } from './MaterialEditor';
 import { createActionMap, getActionMap, isKeyEventInActiveMaps } from '../kernel/input/Actions';
 import { isDebugCamRuleMet } from '../kernel/input/InputRules';
 import type { ActionDef, KeyActionBinding } from '../kernel/input/ActionTypes';
+import { addInputGroups } from '../kernel/input/InputGroups';
+import type { InputGroupDef } from '../kernel/input/InputSharedTypes';
 import {
   compileKeyChord,
   doesKeyEventMatchChord,
@@ -86,26 +89,84 @@ export const PROD_TEST_KEYS_ACTION_MAP_ID = 'aek:prodTestKeys';
  */
 export type DebugKeyBindingConfig = Partial<Omit<KeyUpDownBinding, 'id'>> & { id: string };
 
+// p770 D10
+/**
+ * A key of a debug key list ({@link DebugKeyListEntry}): a key binding listed under the list's
+ * group `groupId` (none: an "Other" group, last).
+ */
+export type DebugKeyEntry = KeyUpDownBinding & {
+  /** The id of a `GROUP` entry of the list. */
+  groupId?: string;
+};
+
+/** A group of a debug key list ({@link DebugKeyListEntry}): its keys and hints name its `id`. */
+export type DebugKeyGroupEntry = InputGroupDef & { type: 'GROUP' };
+
+/**
+ * A row of a debug key list that's never bound ({@link DebugKeyListEntry}): an input the view
+ * handles itself, listed with the keys (a camera's drags, a tool's click).
+ */
+export type DebugKeyHintEntry = {
+  type: 'HINT';
+  /** Unique in the list. */
+  id: string;
+  /** Keys (listed as their chords' labels) or another input as text ('Left drag'). */
+  input: { keys: KeyChord | KeyChord[] } | { text: string };
+  /** What it does. */
+  name: string;
+  /** The id of a `GROUP` entry of the list. */
+  groupId?: string;
+  /** Where or when it works ('Debug camera'). */
+  context?: string;
+};
+
+/**
+ * An entry of a debug key list (`ViewDef.debugKeys`): a key, a group (`type: 'GROUP'`) or a hint
+ * (`type: 'HINT'`), so the list alone says what the Debug key shortcuts dialog lists for it.
+ * @example
+ * ```ts
+ * import type { DebugKeyListEntry } from 'aekasha/debug';
+ *
+ * // An editor view's keys: its ViewDef's debugKeys
+ * const debugKeys: DebugKeyListEntry[] = [
+ *   { type: 'GROUP', id: 'brush', title: 'Brush', orderNr: 10 },
+ *   { id: 'brush-grow', groupId: 'brush', type: 'KEY_DOWN', chord: { key: ']' }, fn: growBrush },
+ *   { type: 'HINT', id: 'paint', groupId: 'brush', input: { text: 'Left drag' }, name: 'Paint' },
+ * ];
+ * ```
+ */
+export type DebugKeyListEntry = DebugKeyEntry | DebugKeyGroupEntry | DebugKeyHintEntry;
+
 // p770 D9
 /**
  * A key of a debug key list ({@link DebugKeyListConfig}). A default key's id changes only the
- * fields it gives (eg. just `chord`), and `enabled: false` removes the key. Any other id adds a
- * key to the list, which needs `chord` and `fn` (`type` defaults to 'KEY_UP'). `fn` runs at the
- * key's own keydown (`KEY_DOWN`) or keyup (`KEY_UP`), not for a key-repeat, and only while the
- * list's view is active.
+ * fields it gives (eg. just `chord` or `groupId`), and `enabled: false` removes the key. Any other
+ * id adds a key to the list, which needs `chord` and `fn` (`type` defaults to 'KEY_UP'). `fn` runs
+ * at the key's own keydown (`KEY_DOWN`) or keyup (`KEY_UP`), not for a key-repeat, and only while
+ * the list's view is active.
  */
-export type DebugKeyListEntryConfig = Partial<Omit<KeyUpDownBinding, 'id'>> & { id: string };
+export type DebugKeyListEntryConfig = Partial<Omit<DebugKeyEntry, 'id'>> & { id: string };
+
+/**
+ * A group of a debug key list ({@link DebugKeyListConfig}). A default group's id changes only the
+ * fields it gives (eg. just `collapsed`); any other id adds a group, which needs `title`.
+ */
+export type DebugKeyGroupConfig = Partial<Omit<InputGroupDef, 'id'>> & { id: string };
 
 /**
  * One debug key list's configuration in `AppConfig.debugKeyBindings`: the engine's default keys
- * of a view (or of production test mode) changed by id, or replaced.
+ * of a view (or of production test mode) changed by id, or replaced, and its groups.
  */
 export type DebugKeyListConfig = {
   /** Drops the list's default keys, so only `keys` exist: an entry with a default key's id
-   * brings that key (with the fields it gives changed), any other id adds a key. Default false. */
+   * brings that key (with the fields it gives changed), any other id adds a key. The default
+   * groups and hints stay. Default false. */
   replaceDefaults?: boolean;
   /** The list's keys changed, removed (`enabled: false`) or added, by id. */
   keys?: DebugKeyListEntryConfig[];
+  /** The list's groups changed or added, by id (the engine's: `aek:debugger`, `aek:camera`,
+   * `aek:loopsAndModes`, `aek:viewport`, `aek:prodTest`, `aek:pointer`). */
+  groups?: DebugKeyGroupConfig[];
 };
 
 /**
@@ -165,24 +226,53 @@ const getPressedChordHint = (e: KeyboardEvent) => {
   return [...modifiers, key].join('+');
 };
 
+// p770 D10
 /**
- * The sub category a default debug key is listed under (the Debug key shortcuts dialog). The Debug
- * key shortcuts dialog's.
+ * The engine's debug key groups, which each of its lists includes (a group without a key or hint
+ * isn't listed). The engine's key lists' and an engine editor view's.
  * @internal
  */
-export type DebugKeyCategory = 'DEBUGGER' | 'CAMERA' | 'LOOPS_AND_MODES' | 'VIEWPORT' | 'PROD_TEST';
-
-/**
- * An engine default key binding with its listing category. The Debug key shortcuts dialog's.
- * @internal
- */
-export type DefaultDebugKeyBinding = KeyUpDownBinding & { category: DebugKeyCategory };
+export const ENGINE_DEBUG_KEY_GROUPS: readonly DebugKeyGroupEntry[] = [
+  { type: 'GROUP', id: 'aek:debugger', title: 'Debugger', description: 'Debug mode.', orderNr: 0 },
+  { type: 'GROUP', id: 'aek:camera', title: 'Camera', description: 'Debug mode.', orderNr: 10 },
+  {
+    type: 'GROUP',
+    id: 'aek:loopsAndModes',
+    title: 'Loops and modes',
+    description: 'Debug mode.',
+    orderNr: 20,
+  },
+  {
+    type: 'GROUP',
+    id: 'aek:viewport',
+    title: 'Viewport helpers and tools',
+    description: 'Debug mode.',
+    orderNr: 30,
+  },
+  {
+    type: 'GROUP',
+    id: 'aek:prodTest',
+    title: 'Production test mode',
+    description:
+      'Production test mode only (?isProdTest=true). Each key gives way to an app binding of the same key.',
+    orderNr: 40,
+  },
+  {
+    type: 'GROUP',
+    id: 'aek:pointer',
+    title: 'Pointer and context',
+    description: 'Debug mode. Mouse and context keys, not rebindable.',
+    orderNr: 50,
+  },
+  // Keys that only keep a browser action off
+  { type: 'GROUP', id: 'aek:internal', title: 'Internal', orderNr: 100, hidden: true },
+];
 
 // p770 D8: a key list per view. The keys two lists share are one definition each, and each list
 // names every key it has, so a list alone says what its view's keys are.
-const TOGGLE_DRAWER_KEY: DefaultDebugKeyBinding = {
+const TOGGLE_DRAWER_KEY: DebugKeyEntry = {
   id: 'sc-toggle-debug-drawer',
-  category: 'DEBUGGER',
+  groupId: 'aek:debugger',
   type: 'KEY_UP',
   chord: { key: 'h' },
   name: 'Toggle debug drawer (an editor view: its own drawer)',
@@ -191,9 +281,9 @@ const TOGGLE_DRAWER_KEY: DefaultDebugKeyBinding = {
   },
 };
 
-const OPEN_APP_SHORTCUTS_KEY: DefaultDebugKeyBinding = {
+const OPEN_APP_SHORTCUTS_KEY: DebugKeyEntry = {
   id: 'sc-open-app-key-shortcuts',
-  category: 'DEBUGGER',
+  groupId: 'aek:debugger',
   type: 'KEY_UP',
   chord: { key: 'u' },
   name: 'Open app key shortcuts (current scene)',
@@ -202,9 +292,9 @@ const OPEN_APP_SHORTCUTS_KEY: DefaultDebugKeyBinding = {
   },
 };
 
-const OPEN_ENGINE_SHORTCUTS_KEY: DefaultDebugKeyBinding = {
+const OPEN_ENGINE_SHORTCUTS_KEY: DebugKeyEntry = {
   id: 'sc-open-engine-key-shortcuts',
-  category: 'DEBUGGER',
+  groupId: 'aek:debugger',
   type: 'KEY_UP',
   chord: { key: 'i' },
   name: 'Open Aekasha key shortcuts',
@@ -213,9 +303,9 @@ const OPEN_ENGINE_SHORTCUTS_KEY: DefaultDebugKeyBinding = {
   },
 };
 
-const TOGGLE_DEBUG_CAMERA_KEY: DefaultDebugKeyBinding = {
+const TOGGLE_DEBUG_CAMERA_KEY: DebugKeyEntry = {
   id: 'sc-toggle-debug-camera',
-  category: 'CAMERA',
+  groupId: 'aek:camera',
   type: 'KEY_DOWN', // keydown, so preventDefault can stop the browser's own F1 (help) action
   chord: { key: 'F1' },
   name: 'Toggle debug camera',
@@ -230,9 +320,9 @@ const TOGGLE_DEBUG_CAMERA_KEY: DefaultDebugKeyBinding = {
 // F7 caret browsing, F10 menu bar). A chord's modifiers match exactly, so eg. Ctrl+F5 and
 // Shift+F5 still reload. F6 / Shift+F6 are the UI kit's window cycle keys (p803 D8), so the main
 // loop is Shift+F7.
-const PLAY_PROD_TEST_KEY: DefaultDebugKeyBinding = {
+const PLAY_PROD_TEST_KEY: DebugKeyEntry = {
   id: 'sc-play-prod-test',
-  category: 'LOOPS_AND_MODES',
+  groupId: 'aek:loopsAndModes',
   type: 'KEY_DOWN',
   chord: { key: 'F5' },
   name: 'Play in production test mode',
@@ -243,9 +333,9 @@ const PLAY_PROD_TEST_KEY: DefaultDebugKeyBinding = {
   },
 };
 
-const TOGGLE_MAIN_LOOP_KEY: DefaultDebugKeyBinding = {
+const TOGGLE_MAIN_LOOP_KEY: DebugKeyEntry = {
   id: 'sc-toggle-main-loop',
-  category: 'LOOPS_AND_MODES',
+  groupId: 'aek:loopsAndModes',
   type: 'KEY_DOWN',
   chord: { key: 'F7', shift: true },
   name: 'Toggle main loop',
@@ -261,9 +351,9 @@ const TOGGLE_MAIN_LOOP_KEY: DefaultDebugKeyBinding = {
 
 /** The on-screen pause button's key: it pauses the active view (`toggleViewPlay`), the app loop
  * in the Runtime view. `target` names it in the toast. */
-const createViewPauseKey = (name: string, target: string): DefaultDebugKeyBinding => ({
+const createViewPauseKey = (name: string, target: string): DebugKeyEntry => ({
   id: 'sc-toggle-app-pause',
-  category: 'LOOPS_AND_MODES',
+  groupId: 'aek:loopsAndModes',
   type: 'KEY_DOWN',
   chord: { key: 'F7' },
   name,
@@ -277,9 +367,9 @@ const createViewPauseKey = (name: string, target: string): DefaultDebugKeyBindin
   },
 });
 
-const TOGGLE_PROFILER_KEY: DefaultDebugKeyBinding = {
+const TOGGLE_PROFILER_KEY: DebugKeyEntry = {
   id: 'sc-toggle-profiler',
-  category: 'DEBUGGER',
+  groupId: 'aek:debugger',
   type: 'KEY_DOWN',
   chord: { key: 'F8' },
   name: 'Open / close the profiler window',
@@ -290,9 +380,9 @@ const TOGGLE_PROFILER_KEY: DefaultDebugKeyBinding = {
   },
 };
 
-const TOGGLE_ENV_BALL_KEY: DefaultDebugKeyBinding = {
+const TOGGLE_ENV_BALL_KEY: DebugKeyEntry = {
   id: 'sc-toggle-env-ball',
-  category: 'VIEWPORT',
+  groupId: 'aek:viewport',
   type: 'KEY_DOWN',
   chord: { key: 'F9' },
   name: 'Toggle environment ball',
@@ -303,9 +393,9 @@ const TOGGLE_ENV_BALL_KEY: DefaultDebugKeyBinding = {
   },
 };
 
-const TOGGLE_AXES_GIZMO_KEY: DefaultDebugKeyBinding = {
+const TOGGLE_AXES_GIZMO_KEY: DebugKeyEntry = {
   id: 'sc-toggle-axes-gizmo',
-  category: 'VIEWPORT',
+  groupId: 'aek:viewport',
   type: 'KEY_DOWN',
   chord: { key: 'F10' },
   name: 'Toggle axes gizmo',
@@ -316,9 +406,9 @@ const TOGGLE_AXES_GIZMO_KEY: DefaultDebugKeyBinding = {
   },
 };
 
-const OPEN_CAMERA_SELECTOR_KEY: DefaultDebugKeyBinding = {
+const OPEN_CAMERA_SELECTOR_KEY: DebugKeyEntry = {
   id: 'sc-open-camera-selector',
-  category: 'VIEWPORT',
+  groupId: 'aek:viewport',
   type: 'KEY_DOWN',
   chord: { key: 'o' },
   name: 'Open / close the on-screen camera list',
@@ -328,9 +418,9 @@ const OPEN_CAMERA_SELECTOR_KEY: DefaultDebugKeyBinding = {
   },
 };
 
-const OPEN_SCENE_SELECTOR_KEY: DefaultDebugKeyBinding = {
+const OPEN_SCENE_SELECTOR_KEY: DebugKeyEntry = {
   id: 'sc-open-scene-selector',
-  category: 'VIEWPORT',
+  groupId: 'aek:viewport',
   type: 'KEY_DOWN',
   chord: { key: 'p' },
   name: 'Open / close the on-screen scene list',
@@ -340,9 +430,9 @@ const OPEN_SCENE_SELECTOR_KEY: DefaultDebugKeyBinding = {
   },
 };
 
-const TOGGLE_ON_SCREEN_TOOLS_KEY: DefaultDebugKeyBinding = {
+const TOGGLE_ON_SCREEN_TOOLS_KEY: DebugKeyEntry = {
   id: 'sc-toggle-on-screen-tools',
-  category: 'VIEWPORT',
+  groupId: 'aek:viewport',
   // keydown: where § is a shifted key (eg. German layout: Shift+3), releasing Shift first
   // would make the keyup's key '3'. ignoreModifiers, so the shifted § matches too. No § key on
   // US ANSI keyboards: rebind it with AppConfig.debugKeys.
@@ -359,9 +449,9 @@ const TOGGLE_ON_SCREEN_TOOLS_KEY: DefaultDebugKeyBinding = {
 // Undo/redo are keydown: macOS browsers fire no keyup for other keys while ⌘ is held, and
 // preventDefault stops the browser's own undo. In a text field they do nothing (no
 // preventDefault either), so the field's native undo still works.
-const UNDO_KEY: DefaultDebugKeyBinding = {
+const UNDO_KEY: DebugKeyEntry = {
   id: 'sc-undo',
-  category: 'DEBUGGER',
+  groupId: 'aek:debugger',
   type: 'KEY_DOWN',
   chord: [
     { key: 'z', ctrl: true },
@@ -375,9 +465,9 @@ const UNDO_KEY: DefaultDebugKeyBinding = {
   },
 };
 
-const REDO_KEY: DefaultDebugKeyBinding = {
+const REDO_KEY: DebugKeyEntry = {
   id: 'sc-redo',
-  category: 'DEBUGGER',
+  groupId: 'aek:debugger',
   type: 'KEY_DOWN',
   chord: [
     { key: 'z', ctrl: true, shift: true },
@@ -394,9 +484,9 @@ const REDO_KEY: DefaultDebugKeyBinding = {
 // Keydown, as undo / redo, and always prevented: the browser's "Save page as" is never wanted,
 // in a text field neither. A field loses the focus first, so a typed value is written (the
 // kit's fields write on a blur) before the save collects the changes (p355 §2.2).
-const SAVE_SCENE_KEY: DefaultDebugKeyBinding = {
+const SAVE_SCENE_KEY: DebugKeyEntry = {
   id: 'sc-save-scene',
-  category: 'DEBUGGER',
+  groupId: 'aek:debugger',
   type: 'KEY_DOWN',
   chord: [
     { key: 's', ctrl: true },
@@ -412,9 +502,9 @@ const SAVE_SCENE_KEY: DefaultDebugKeyBinding = {
 };
 
 // As Save scene: the dialog lists the changes as they are once a typed value is written
-const SAVE_SPECIFIC_KEY: DefaultDebugKeyBinding = {
+const SAVE_SPECIFIC_KEY: DebugKeyEntry = {
   id: 'sc-save-specific',
-  category: 'DEBUGGER',
+  groupId: 'aek:debugger',
   type: 'KEY_DOWN',
   chord: [
     { key: 's', ctrl: true, shift: true },
@@ -431,17 +521,86 @@ const SAVE_SPECIFIC_KEY: DefaultDebugKeyBinding = {
 
 // F1 and F5 are the Runtime view's keys (the debug camera, prod test mode). In an editor view
 // their browser actions (help, reload) stay off, as before the lists per view: a key of its own
-const PREVENT_RUNTIME_F_KEYS_KEY: DefaultDebugKeyBinding = {
+const PREVENT_RUNTIME_F_KEYS_KEY: DebugKeyEntry = {
   id: 'sc-prevent-runtime-view-f-keys',
-  category: 'DEBUGGER',
+  groupId: 'aek:internal',
   type: 'KEY_DOWN',
   chord: [{ key: 'F1' }, { key: 'F5' }],
   name: "The browser's F1 (help) and F5 (reload) kept off: the Runtime view's keys",
   fn: (e) => e.preventDefault(),
 };
 
+// p770 D10: the pointer and context inputs, listed as hints (not bindings: not rebindable)
+/** An orbit camera's drags and wheel (three's OrbitControls), `context` naming where they work. */
+const createOrbitCameraHints = (cameraName: string, context: string): DebugKeyHintEntry[] => [
+  {
+    type: 'HINT',
+    id: 'aek-hint-camera-orbit',
+    groupId: 'aek:pointer',
+    input: { text: 'Left drag' },
+    name: `Orbit the ${cameraName}`,
+    context,
+  },
+  {
+    type: 'HINT',
+    id: 'aek-hint-camera-pan',
+    groupId: 'aek:pointer',
+    input: { text: 'Right drag' },
+    name: `Pan the ${cameraName}`,
+    context,
+  },
+  {
+    type: 'HINT',
+    id: 'aek-hint-camera-zoom',
+    groupId: 'aek:pointer',
+    input: { text: 'Wheel' },
+    name: `Zoom the ${cameraName}`,
+    context,
+  },
+];
+
+/** The axes gizmo's click and drag on the view's camera, `context` naming where it works. */
+const createAxesGizmoHints = (cameraName: string, context: string): DebugKeyHintEntry[] => [
+  {
+    type: 'HINT',
+    id: 'aek-hint-gizmo-align',
+    groupId: 'aek:pointer',
+    input: { text: 'Click' },
+    name: `Align the ${cameraName} to an axis (again: the opposite axis)`,
+    context,
+  },
+  {
+    type: 'HINT',
+    id: 'aek-hint-gizmo-orbit',
+    groupId: 'aek:pointer',
+    input: { text: 'Drag' },
+    name: `Orbit the ${cameraName}`,
+    context,
+  },
+];
+
+const RAY_TESTER_HINTS: DebugKeyHintEntry[] = [
+  {
+    type: 'HINT',
+    id: 'aek-hint-ray-pick',
+    groupId: 'aek:pointer',
+    input: { text: 'Click' },
+    name: 'Pick a point',
+    context: 'Ray tester, pick armed',
+  },
+  {
+    type: 'HINT',
+    id: 'aek-hint-ray-pick-cancel',
+    groupId: 'aek:pointer',
+    input: { keys: { key: 'Escape' } },
+    name: 'Cancel the pick',
+    context: 'Ray tester, pick armed',
+  },
+];
+
 /** The Runtime view's keys. */
-const RUNTIME_VIEW_DEBUG_KEY_BINDINGS: DefaultDebugKeyBinding[] = [
+const RUNTIME_VIEW_DEBUG_KEY_BINDINGS: DebugKeyListEntry[] = [
+  ...ENGINE_DEBUG_KEY_GROUPS,
   TOGGLE_DRAWER_KEY,
   OPEN_APP_SHORTCUTS_KEY,
   OPEN_ENGINE_SHORTCUTS_KEY,
@@ -459,11 +618,15 @@ const RUNTIME_VIEW_DEBUG_KEY_BINDINGS: DefaultDebugKeyBinding[] = [
   REDO_KEY,
   SAVE_SCENE_KEY,
   SAVE_SPECIFIC_KEY,
+  ...createOrbitCameraHints('debug camera', 'Debug camera'),
+  ...createAxesGizmoHints('debug camera', 'Axes gizmo, debug camera'),
+  ...RAY_TESTER_HINTS,
 ];
 
 /** The material editor view's keys: no debug camera, prod test button or scene and camera lists
  * there (the view has its own camera, and the switch tools are the Runtime view's). */
-const MATERIAL_EDITOR_VIEW_DEBUG_KEY_BINDINGS: DefaultDebugKeyBinding[] = [
+const MATERIAL_EDITOR_VIEW_DEBUG_KEY_BINDINGS: DebugKeyListEntry[] = [
+  ...ENGINE_DEBUG_KEY_GROUPS,
   TOGGLE_DRAWER_KEY,
   OPEN_ENGINE_SHORTCUTS_KEY,
   TOGGLE_MAIN_LOOP_KEY,
@@ -477,10 +640,12 @@ const MATERIAL_EDITOR_VIEW_DEBUG_KEY_BINDINGS: DefaultDebugKeyBinding[] = [
   SAVE_SCENE_KEY,
   SAVE_SPECIFIC_KEY,
   PREVENT_RUNTIME_F_KEYS_KEY,
+  ...createOrbitCameraHints('view camera', 'Material editor'),
+  ...createAxesGizmoHints('view camera', 'Axes gizmo'),
 ];
 
 /** The engine's key list per view id. */
-const VIEW_DEBUG_KEY_BINDINGS: { readonly [viewId: string]: readonly DefaultDebugKeyBinding[] } = {
+const VIEW_DEBUG_KEY_BINDINGS: { readonly [viewId: string]: readonly DebugKeyListEntry[] } = {
   [RUNTIME_VIEW_ID]: RUNTIME_VIEW_DEBUG_KEY_BINDINGS,
   [MATERIAL_EDITOR_VIEW_ID]: MATERIAL_EDITOR_VIEW_DEBUG_KEY_BINDINGS,
 };
@@ -514,11 +679,15 @@ const runDebugKey = (mapId: string, key: KeyUpDownBinding, e: Event | null) => {
  * last one (a map enabled mid-key sees the release of a press it never saw, as a release). */
 let viewSwitchCount = 0;
 
-/** A `DEBUG` action map of keys: an action per key (its id, name and chords), its fn called by
- * runDebugKey. preventDefault: a bound key's keydown outside a text field, repeats included (F5
- * doesn't reload); the KEY_DOWN fns also prevent their own press in a field. A KEY_UP key runs
- * only for a press its map saw, since the last view switch. */
-const createDebugKeyMap = (mapId: string, keys: readonly Readonly<KeyUpDownBinding>[]) => {
+/** A `DEBUG` action map of keys: an action per key (its id, name, group and chords), its fn
+ * called by runDebugKey, and the list's `groups`. preventDefault: a bound key's keydown outside a
+ * text field, repeats included (F5 doesn't reload); the KEY_DOWN fns also prevent their own press
+ * in a field. A KEY_UP key runs only for a press its map saw, since the last view switch. */
+const createDebugKeyMap = (
+  mapId: string,
+  keys: readonly Readonly<DebugKeyEntry>[],
+  groups: readonly InputGroupDef[] = []
+) => {
   const actions: { [id: string]: ActionDef } = {};
   const bindings: { [id: string]: KeyActionBinding[] } = {};
   for (const key of keys) {
@@ -527,6 +696,7 @@ const createDebugKeyMap = (mapId: string, keys: readonly Readonly<KeyUpDownBindi
       name: key.name,
       description: key.description,
       icons: key.icons,
+      groupId: key.groupId,
     };
     bindings[key.id] = [
       {
@@ -541,6 +711,7 @@ const createDebugKeyMap = (mapId: string, keys: readonly Readonly<KeyUpDownBindi
     context: 'DEBUG',
     actions,
     bindings,
+    groups,
     preventDefault: true,
   });
   for (const key of keys) {
@@ -561,14 +732,14 @@ const createDebugKeyMap = (mapId: string, keys: readonly Readonly<KeyUpDownBindi
   }
 };
 
-/** A view's default keys: the engine's list of its view, else its `ViewDef.debugKeys` (none for
+/** A view's default list: the engine's list of its view, else its `ViewDef.debugKeys` (none for
  * a view without a list). */
-const getViewDefaultKeys = (viewId: string): readonly KeyUpDownBinding[] | undefined =>
+const getViewDefaultList = (viewId: string): readonly DebugKeyListEntry[] | undefined =>
   VIEW_DEBUG_KEY_BINDINGS[viewId] ?? getViews().find((view) => view.id === viewId)?.debugKeys;
 
-/** The default keys each view's map was made from, by view id: a view registered anew with
+/** The default list each view's map was made from, by view id: a view registered anew with
  * another list gets its map made again. */
-const viewMapDefaults = new Map<string, readonly KeyUpDownBinding[]>();
+const viewMapDefaults = new Map<string, readonly DebugKeyListEntry[]>();
 /** The Runtime view's keys as bound, whose chords are reserved for every view's map. */
 let runtimeKeys: readonly KeyUpDownBinding[] = [];
 
@@ -582,14 +753,14 @@ const reserveRuntimeChords = () => {
 /** Makes a view's debug key map from its list as configured, unless it was made from that list
  * already (once per list, so an app's own change of the map stays). */
 const ensureViewDebugKeyMap = (viewId: string) => {
-  const defaults = getViewDefaultKeys(viewId);
+  const defaults = getViewDefaultList(viewId);
   if (!defaults || viewMapDefaults.get(viewId) === defaults) return;
   viewMapDefaults.set(viewId, defaults);
-  const keys = getConfiguredViewKeys(viewId, warnSkippedKey(getViewListName(viewId)));
+  const { keys, groups } = getConfiguredViewList(viewId, warnSkipped(getViewListName(viewId)));
   if (viewId === RUNTIME_VIEW_ID) runtimeKeys = keys;
   // Before the map: its own chords don't warn against the Runtime view's
   reserveRuntimeChords();
-  createDebugKeyMap(getDebugKeysActionMapId(viewId), keys);
+  createDebugKeyMap(getDebugKeysActionMapId(viewId), keys, groups);
 };
 
 /** Enables only the active view's debug key map, made first when the view has a list and no map
@@ -616,60 +787,144 @@ const getViewListConfigs = (viewId: string): DebugKeyListConfig[] => {
   return [named, config.views?.[viewId]].filter((c): c is DebugKeyListConfig => !!c);
 };
 
+// p770 D10
 /**
- * A key list as configured: its defaults (none with `replaceDefaults`, but those an entry names),
- * each changed by the deprecated `debugKeys`' entry of its id, then by the configs' entries (the
- * later's fields win), a key `enabled: false` removed; then the configs' new keys, in their order.
- * `onSkip` gets the id of a new key without `chord` or `fn`, which is left out.
+ * A debug key list by kind, each in its order: its keys, its groups (the first definition of an
+ * id) and its hints. The Debug key shortcuts dialog's.
+ * @internal
+ */
+export type DebugKeyList = {
+  keys: DebugKeyEntry[];
+  groups: InputGroupDef[];
+  hints: DebugKeyHintEntry[];
+};
+
+/**
+ * Whether a debug key list's entry is a key (not a group or a hint). The Debug key shortcuts
+ * dialog's.
+ * @internal
+ */
+export const isDebugKeyEntry = (entry: DebugKeyListEntry): entry is DebugKeyEntry =>
+  entry.type !== 'GROUP' && entry.type !== 'HINT';
+
+/** What a resolve skips: a new key without `chord` or `fn`, a new group without `title`. */
+type OnSkip = (kind: 'KEY' | 'GROUP', id: string) => void;
+
+/** A list's entries by kind, as defined; `where` names the list in a group's warning (none: no
+ * warning). */
+const splitDebugKeyList = (entries: readonly DebugKeyListEntry[], where?: string): DebugKeyList => {
+  const keys: DebugKeyEntry[] = [];
+  const groups: InputGroupDef[] = [];
+  const hints: DebugKeyHintEntry[] = [];
+  for (const entry of entries) {
+    if (entry.type === 'HINT') hints.push(entry);
+    else if (entry.type !== 'GROUP') keys.push(entry);
+    else {
+      const { type: _type, ...group } = entry;
+      groups.push(group);
+    }
+  }
+  return { keys, groups: [...addInputGroups(new Map(), groups, where).values()], hints };
+};
+
+/**
+ * A key list as configured: its default keys (none with `replaceDefaults`, but those an entry
+ * names), each changed by the deprecated `debugKeys`' entry of its id, then by the configs'
+ * entries (the later's fields win), a key `enabled: false` removed; then the configs' new keys, in
+ * their order. Its groups the same way (no `replaceDefaults`, no removal), its hints as defined.
+ * `onSkip` gets a new key without `chord` or `fn` and a new group without `title`, left out.
  */
 const resolveDebugKeyList = (
-  defaults: readonly KeyUpDownBinding[],
+  defaultList: DebugKeyList,
   legacyKeys: readonly DebugKeyListEntryConfig[],
   configs: readonly DebugKeyListConfig[],
-  onSkip?: (id: string) => void
-): KeyUpDownBinding[] => {
+  onSkip?: OnSkip
+): DebugKeyList => {
   const isReplaced = configs.some((config) => config.replaceDefaults);
   const entries = new Map<string, DebugKeyListEntryConfig>();
+  const groupEntries = new Map<string, DebugKeyGroupConfig>();
   for (const config of configs) {
     for (const entry of config.keys ?? []) {
       entries.set(entry.id, { ...entries.get(entry.id), ...entry });
     }
+    for (const entry of config.groups ?? []) {
+      groupEntries.set(entry.id, { ...groupEntries.get(entry.id), ...entry });
+    }
   }
-  const keys: KeyUpDownBinding[] = [];
+  const keys: DebugKeyEntry[] = [];
   const defaultIds = new Set<string>();
-  for (const def of defaults) {
+  for (const def of defaultList.keys) {
     defaultIds.add(def.id);
     if (isReplaced && !entries.has(def.id)) continue;
     // The first debugKeys entry of the id, as before the lists
     const legacy = legacyKeys.find((k) => k.id === def.id);
-    const key: KeyUpDownBinding = { ...def, ...legacy, ...entries.get(def.id) };
+    const key: DebugKeyEntry = { ...def, ...legacy, ...entries.get(def.id) };
     if (key.enabled !== false) keys.push(key);
   }
   for (const entry of entries.values()) {
     if (defaultIds.has(entry.id) || entry.enabled === false) continue;
     const { chord, fn } = entry;
     if (!chord || !fn) {
-      onSkip?.(entry.id);
+      onSkip?.('KEY', entry.id);
       continue;
     }
     keys.push({ ...entry, type: entry.type ?? 'KEY_UP', chord, fn });
   }
-  return keys;
+
+  const groups = defaultList.groups.map((group) => ({ ...group, ...groupEntries.get(group.id) }));
+  for (const entry of groupEntries.values()) {
+    if (defaultList.groups.some((group) => group.id === entry.id)) continue;
+    const { title } = entry;
+    if (title === undefined) onSkip?.('GROUP', entry.id);
+    else groups.push({ ...entry, title });
+  }
+  return { keys, groups, hints: defaultList.hints };
 };
 
-/** A view's key list as configured (none for a view without one). */
-const getConfiguredViewKeys = (viewId: string, onSkip?: (id: string) => void) => {
-  const defaults = getViewDefaultKeys(viewId);
-  if (!defaults) return [];
-  const legacyKeys = getConfig().debugKeys ?? [];
-  return resolveDebugKeyList(defaults, legacyKeys, getViewListConfigs(viewId), onSkip);
+/** A view's default list by kind (none for a view without one), its group conflicts warned with
+ * `isWarning` (where its map is made). */
+const getViewDefaultDebugKeyList = (viewId: string, isWarning = false) => {
+  const entries = getViewDefaultList(viewId);
+  return (
+    entries && splitDebugKeyList(entries, isWarning ? `view "${viewId}"'s debug keys` : undefined)
+  );
 };
+
+const EMPTY_LIST: DebugKeyList = { keys: [], groups: [], hints: [] };
+
+/** A view's key list as configured (an empty one for a view without a list). */
+const getConfiguredViewList = (viewId: string, onSkip?: OnSkip): DebugKeyList => {
+  const defaultList = getViewDefaultDebugKeyList(viewId, !!onSkip);
+  if (!defaultList) return EMPTY_LIST;
+  const legacyKeys = getConfig().debugKeys ?? [];
+  return resolveDebugKeyList(defaultList, legacyKeys, getViewListConfigs(viewId), onSkip);
+};
+
+/** The production test mode keys as defined, by kind. */
+const getDefaultProdTestList = () =>
+  splitDebugKeyList(DEFAULT_PROD_TEST_KEY_BINDINGS, 'the production test mode keys');
 
 /** The production test mode keys as configured (`debugKeys` never reached them). */
-const getConfiguredProdTestKeys = (onSkip?: (id: string) => void) => {
+const getConfiguredProdTestList = (onSkip?: OnSkip) => {
   const config = getConfig().debugKeyBindings?.prodTest;
-  return resolveDebugKeyList(DEFAULT_PROD_TEST_KEY_BINDINGS, [], config ? [config] : [], onSkip);
+  return resolveDebugKeyList(getDefaultProdTestList(), [], config ? [config] : [], onSkip);
 };
+
+/**
+ * A view's debug key list as CONFIG.ts configures it (`debugKeyBindings`, the deprecated
+ * `debugKeys`): its keys, groups and hints (all empty for a view without a list). The Debug key
+ * shortcuts dialog's.
+ * @internal
+ */
+export const getConfiguredViewDebugKeyList = (viewId: string): DebugKeyList =>
+  getConfiguredViewList(viewId);
+
+/**
+ * The production test mode key list as CONFIG.ts configures it (`debugKeyBindings.prodTest`). The
+ * Debug key shortcuts dialog's.
+ * @internal
+ */
+export const getConfiguredProdTestKeyList = (): DebugKeyList => getConfiguredProdTestList();
 
 /**
  * A view's debug key as CONFIG.ts configures it (`debugKeyBindings`, the deprecated
@@ -678,7 +933,7 @@ const getConfiguredProdTestKeys = (onSkip?: (id: string) => void) => {
  * @internal
  */
 export const getConfiguredViewDebugKey = (viewId: string, id: string) =>
-  getConfiguredViewKeys(viewId).find((key) => key.id === id);
+  getConfiguredViewList(viewId).keys.find((key) => key.id === id);
 
 /**
  * A production test mode key as CONFIG.ts configures it (`debugKeyBindings.prodTest`), undefined
@@ -686,14 +941,20 @@ export const getConfiguredViewDebugKey = (viewId: string, id: string) =>
  * @internal
  */
 export const getConfiguredProdTestKey = (id: string) =>
-  getConfiguredProdTestKeys().find((key) => key.id === id);
+  getConfiguredProdTestList().keys.find((key) => key.id === id);
 
-/** The console warning for a new key without `chord` or `fn`, in the list `listName`. */
-const warnSkippedKey = (listName: string) => (id: string) =>
-  lwarn(
-    `Debug key "${id}" in CONFIG.ts debugKeyBindings.${listName} needs both "chord" and "fn" ` +
-      `(only a default key's id can leave them out). Skipped.`
-  );
+/** The console warning for a new key without `chord` or `fn`, or a new group without `title`, in
+ * the list `listName`. */
+const warnSkipped =
+  (listName: string): OnSkip =>
+  (kind, id) =>
+    lwarn(
+      kind === 'KEY'
+        ? `Debug key "${id}" in CONFIG.ts debugKeyBindings.${listName} needs both "chord" and ` +
+            `"fn" (only a default key's id can leave them out). Skipped.`
+        : `Debug key group "${id}" in CONFIG.ts debugKeyBindings.${listName} needs "title" ` +
+            `(only a default group's id can leave it out). Skipped.`
+    );
 
 /** A view's list's name in CONFIG.ts' `debugKeyBindings`, for a warning. */
 const getViewListName = (viewId: string) =>
@@ -717,7 +978,9 @@ const getViewListName = (viewId: string) =>
 export const registerDefaultDebugKeyBindings = (): void => {
   const { debugKeys = [] } = getConfig();
   const defaultIds = new Set(
-    Object.values(VIEW_DEBUG_KEY_BINDINGS).flatMap((list) => list.map((d) => d.id))
+    Object.values(VIEW_DEBUG_KEY_BINDINGS).flatMap((list) =>
+      list.filter(isDebugKeyEntry).map((d) => d.id)
+    )
   );
 
   // Made afresh (the boot calls it once; a test again)
@@ -750,10 +1013,11 @@ export const registerDefaultDebugKeyBindings = (): void => {
 /** Production test mode keys: the on-screen play tools' stop, main loop, app loop pause and
  * profiler buttons. Each gives way to an app key binding or action map of the same key
  * (yieldToOtherBindings). */
-const DEFAULT_PROD_TEST_KEY_BINDINGS: DefaultDebugKeyBinding[] = [
+const DEFAULT_PROD_TEST_KEY_BINDINGS: DebugKeyListEntry[] = [
+  ...ENGINE_DEBUG_KEY_GROUPS,
   {
     id: 'sc-prod-test-stop',
-    category: 'PROD_TEST',
+    groupId: 'aek:prodTest',
     type: 'KEY_DOWN', // keydown, so preventDefault can stop the browser's reload
     chord: { key: 'F5' },
     name: 'Stop production test mode',
@@ -766,7 +1030,7 @@ const DEFAULT_PROD_TEST_KEY_BINDINGS: DefaultDebugKeyBinding[] = [
   },
   {
     id: 'sc-prod-test-toggle-main-loop',
-    category: 'PROD_TEST',
+    groupId: 'aek:prodTest',
     type: 'KEY_DOWN',
     chord: { key: 'F7', shift: true },
     name: 'Toggle main loop',
@@ -780,7 +1044,7 @@ const DEFAULT_PROD_TEST_KEY_BINDINGS: DefaultDebugKeyBinding[] = [
   },
   {
     id: 'sc-prod-test-toggle-app-pause',
-    category: 'PROD_TEST',
+    groupId: 'aek:prodTest',
     type: 'KEY_DOWN',
     chord: { key: 'F7' },
     name: 'Pause / play app loop',
@@ -794,7 +1058,7 @@ const DEFAULT_PROD_TEST_KEY_BINDINGS: DefaultDebugKeyBinding[] = [
   },
   {
     id: 'sc-prod-test-toggle-profiler',
-    category: 'PROD_TEST',
+    groupId: 'aek:prodTest',
     type: 'KEY_DOWN',
     chord: { key: 'F8' },
     name: 'Open / close the profiler window (when enabled in production test mode)',
@@ -815,25 +1079,23 @@ const DEFAULT_PROD_TEST_KEY_BINDINGS: DefaultDebugKeyBinding[] = [
  * @internal
  */
 export const registerDefaultProdTestKeyBindings = (): void => {
-  createDebugKeyMap(
-    PROD_TEST_KEYS_ACTION_MAP_ID,
-    getConfiguredProdTestKeys(warnSkippedKey('prodTest'))
-  );
+  const { keys, groups } = getConfiguredProdTestList(warnSkipped('prodTest'));
+  createDebugKeyMap(PROD_TEST_KEYS_ACTION_MAP_ID, keys, groups);
 };
 
 /**
- * The engine's default key bindings as defined (before any CONFIG.ts override), for
- * listing them: `debug` the view's list in the debug environment (none for a view without one),
- * `prodTest` for production test mode. The Debug key shortcuts dialog's.
+ * The engine's default key lists as defined (before any CONFIG.ts override), for listing them:
+ * `debug` the view's list in the debug environment (empty for a view without one), `prodTest`
+ * for production test mode. The Debug key shortcuts dialog's.
  * @internal
  * @param viewId the view, the Runtime view by default
  */
 export const getDefaultDebugKeyBindings = (
   viewId: string = RUNTIME_VIEW_ID
-): {
-  debug: readonly Readonly<DefaultDebugKeyBinding>[];
-  prodTest: readonly Readonly<DefaultDebugKeyBinding>[];
-} => ({ debug: VIEW_DEBUG_KEY_BINDINGS[viewId] ?? [], prodTest: DEFAULT_PROD_TEST_KEY_BINDINGS });
+): { debug: DebugKeyList; prodTest: DebugKeyList } => ({
+  debug: getViewDefaultDebugKeyList(viewId) ?? EMPTY_LIST,
+  prodTest: getDefaultProdTestList(),
+});
 
 // p806 D6; the tooltips: p806 D7
 /**

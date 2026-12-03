@@ -19,6 +19,18 @@ vi.mock(import('../kernel/scene/Scene'), async (importOriginal) => ({
   ...(await importOriginal()),
   getCurrentSceneId: () => 'sceneA',
 }));
+// CONFIG.ts' debugKeyBindings, over the defaults; getters keep the env flags live bindings
+const config = vi.hoisted(() => ({ value: {} as object }));
+vi.mock(import('../kernel/config/Config'), async (importOriginal) => {
+  const original = await importOriginal();
+  return Object.defineProperties(
+    { ...original, getConfig: () => ({ ...original.getConfig(), ...config.value }) },
+    {
+      IS_DEBUG_ENV: { get: () => original.IS_DEBUG_ENV, enumerable: true },
+      IS_PROD_TEST_MODE: { get: () => original.IS_PROD_TEST_MODE, enumerable: true },
+    }
+  );
+});
 const input = vi.hoisted(() => ({
   keyBindings: [] as unknown[],
   maps: [] as unknown[],
@@ -64,7 +76,7 @@ const createDebugMap = () =>
   createMap(
     getDebugKeysActionMapId(RUNTIME_VIEW_ID),
     Object.fromEntries(
-      getDefaultDebugKeyBindings().debug.map((def) => [
+      getDefaultDebugKeyBindings().debug.keys.map((def) => [
         def.id,
         {
           bindings: [
@@ -118,6 +130,7 @@ beforeAll(async () => {
 });
 
 beforeEach(() => {
+  config.value = {};
   input.keyBindings = [];
   input.maps = [createDebugMap()];
   closed.ids = [];
@@ -145,6 +158,36 @@ describe('the Debug key shortcuts dialog (p806 D10)', () => {
     ) as HTMLElement;
     close.click();
     expect(closed.ids).toEqual(['debugKeyShortcutsDialog']);
+  });
+
+  // p770 D10
+  it("lists CONFIG.ts' groups in their order, an unknown group's key under Other, a hidden group's none", () => {
+    config.value = {
+      debugKeyBindings: {
+        runtimeView: {
+          groups: [
+            { id: 'aek:camera', title: 'Cameras', orderNr: -1 },
+            { id: 'aek:viewport', hidden: true },
+          ],
+          keys: [
+            { id: 'sc-toggle-profiler', groupId: 'nowhere' },
+            { id: 'sc-toggle-env-ball', groupId: 'aek:debugger' },
+          ],
+        },
+      },
+    };
+    const elem = open('AEKASHA');
+    expect(getHeadings(elem)).toEqual([
+      'Cameras',
+      'Debugger',
+      'Loops and modes',
+      'Production test mode',
+      'Pointer and context',
+      'Other',
+    ]);
+    expect(getRow(elem, 'Open / close the profiler window')).toBeTruthy();
+    expect(getRow(elem, 'Toggle environment ball')).toBeTruthy();
+    expect(getRow(elem, 'Toggle axes gizmo')).toBeUndefined();
   });
 
   it("shows an engine key's chord as key hints, its state as a badge and the app's sharing as a note", () => {

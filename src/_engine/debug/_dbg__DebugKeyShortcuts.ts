@@ -29,11 +29,15 @@ import {
   getDebugKeysActionMapId,
   PROD_TEST_KEYS_ACTION_MAP_ID,
   getConfiguredProdTestKey,
+  getConfiguredProdTestKeyList,
   getConfiguredViewDebugKey,
+  getConfiguredViewDebugKeyList,
   getDefaultDebugKeyBindings,
-  type DebugKeyCategory,
-  type DefaultDebugKeyBinding,
+  type DebugKeyEntry,
+  type DebugKeyHintEntry,
 } from './DefaultDebugKeyBindings';
+import { addInputGroups, sortInputGroups } from '../kernel/input/InputGroups';
+import type { InputGroupDef } from '../kernel/input/InputSharedTypes';
 import type { DebugKeyShortcutsTab } from './DebugTools';
 import styles from './DebugKeyShortcuts.module.scss';
 
@@ -62,33 +66,8 @@ type ShortcutRow = {
 };
 type ShortcutSection = { title: string; description?: string; rows: ShortcutRow[] };
 
-const CATEGORIES: { id: DebugKeyCategory; title: string; description: string }[] = [
-  { id: 'DEBUGGER', title: 'Debugger', description: 'Debug mode.' },
-  { id: 'CAMERA', title: 'Camera', description: 'Debug mode.' },
-  { id: 'LOOPS_AND_MODES', title: 'Loops and modes', description: 'Debug mode.' },
-  { id: 'VIEWPORT', title: 'Viewport helpers and tools', description: 'Debug mode.' },
-  {
-    id: 'PROD_TEST',
-    title: 'Production test mode',
-    description:
-      'Production test mode only (?isProdTest=true). Each key gives way to an app binding of the same key.',
-  },
-];
-
-/** Engine pointer and context shortcuts that are not key bindings (not rebindable). */
-const CONTEXT_SHORTCUTS: { input: ShortcutInput; name: string; context: string }[] = [
-  { input: { text: 'Left drag' }, name: 'Orbit the debug camera', context: 'Debug camera' },
-  { input: { text: 'Right drag' }, name: 'Pan the debug camera', context: 'Debug camera' },
-  { input: { text: 'Wheel' }, name: 'Zoom the debug camera', context: 'Debug camera' },
-  {
-    input: { text: 'Click' },
-    name: 'Align the debug camera to an axis (again: the opposite axis)',
-    context: 'Axes gizmo, debug camera',
-  },
-  { input: { text: 'Drag' }, name: 'Orbit the debug camera', context: 'Axes gizmo, debug camera' },
-  { input: { text: 'Click' }, name: 'Pick a point', context: 'Ray tester, pick armed' },
-  { input: { keys: 'Escape' }, name: 'Cancel the pick', context: 'Ray tester, pick armed' },
-];
+/** The section of a list's keys without a group (or with one the list doesn't define): last. */
+const OTHER_GROUP: InputGroupDef = { id: '', title: 'Other' };
 
 const KEY_TYPE_LABELS: { [type in KeyBinding['type']]: string } = {
   KEY_DOWN: 'Key down',
@@ -218,10 +197,10 @@ const getLiveEngineChords = (map: ActionMap | undefined, id: string): KeyChord[]
 // AEKASHA TAB
 
 const getEngineRow = (
-  def: Readonly<DefaultDebugKeyBinding>,
-  appUsers: AppKeyUser[]
+  def: Readonly<DebugKeyEntry>,
+  appUsers: AppKeyUser[],
+  isProdTestKey: boolean
 ): ShortcutRow => {
-  const isProdTestKey = def.category === 'PROD_TEST';
   // As CONFIG.ts configures it (debugKeyBindings, the deprecated debugKeys); undefined: removed
   const configured = isProdTestKey
     ? getConfiguredProdTestKey(def.id)
@@ -310,34 +289,50 @@ const getEngineRow = (
   };
 };
 
+/** A hint's row: an input the view handles itself, never bound (not rebindable). */
+const getHintRow = (hint: Readonly<DebugKeyHintEntry>): ShortcutRow => ({
+  key: `hint:${hint.id}`,
+  inputs: ['keys' in hint.input ? { keys: getKeyChordLabel(hint.input.keys) } : hint.input],
+  name: hint.name,
+  badges: hint.context ? [{ text: hint.context, tone: 'muted' }] : [],
+  notes: [],
+});
+
+/** The Runtime view's list and the prod test keys (as defined, with CONFIG.ts' changes per row),
+ * a section per group in its order, a hidden group's keys left out, the ungrouped ones last. */
 const getAekashaSections = (): ShortcutSection[] => {
   const appUsers = getAppKeyUsers(getCurrentSceneId());
   // In production test mode the app's CONFIG.ts debugKeys are not there
   const prodTestAppUsers = appUsers.filter((u) => !u.isDebugOnly);
   const { debug, prodTest } = getDefaultDebugKeyBindings();
-  const all = [...debug, ...prodTest];
+  const runtimeList = getConfiguredViewDebugKeyList(RUNTIME_VIEW_ID);
+  const prodTestList = getConfiguredProdTestKeyList();
+  const groups = addInputGroups(new Map(), runtimeList.groups);
+  addInputGroups(groups, prodTestList.groups);
 
-  const sections: ShortcutSection[] = CATEGORIES.map((category) => ({
-    title: category.title,
-    description: category.description,
-    rows: all
-      .filter((def) => def.category === category.id)
-      .map((def) => getEngineRow(def, def.category === 'PROD_TEST' ? prodTestAppUsers : appUsers)),
-  }));
+  const rowsByGroup = new Map<string, ShortcutRow[]>();
+  const addRow = (groupId: string | undefined, row: ShortcutRow) => {
+    const id = groupId !== undefined && groups.has(groupId) ? groupId : OTHER_GROUP.id;
+    rowsByGroup.set(id, [...(rowsByGroup.get(id) ?? []), row]);
+  };
+  for (const def of debug.keys) {
+    // CONFIG.ts can move a key to another group
+    const groupId = runtimeList.keys.find((k) => k.id === def.id)?.groupId ?? def.groupId;
+    addRow(groupId, getEngineRow(def, appUsers, false));
+  }
+  for (const def of prodTest.keys) {
+    const groupId = prodTestList.keys.find((k) => k.id === def.id)?.groupId ?? def.groupId;
+    addRow(groupId, getEngineRow(def, prodTestAppUsers, true));
+  }
+  for (const hint of [...runtimeList.hints, ...prodTestList.hints]) {
+    addRow(hint.groupId, getHintRow(hint));
+  }
 
-  sections.push({
-    title: 'Pointer and context',
-    description: 'Debug mode. Mouse and context keys, not rebindable.',
-    rows: CONTEXT_SHORTCUTS.map(({ input, name, context }, i) => ({
-      key: String(i),
-      inputs: [input],
-      name,
-      badges: [{ text: context, tone: 'muted' }],
-      notes: [],
-    })),
+  return [...sortInputGroups(groups.values()), OTHER_GROUP].flatMap((group) => {
+    const rows = rowsByGroup.get(group.id);
+    if (!rows || group.hidden) return [];
+    return [{ title: group.title, description: group.description, rows }];
   });
-
-  return sections;
 };
 
 // APP TAB
@@ -351,7 +346,11 @@ const getDebugCamBadge = (rule: EnabledInDebugCam | undefined): Badge =>
   (rule && DEBUG_CAM_BADGES[rule]) || { text: 'Works with debug camera', tone: 'muted' };
 
 /** An engine key as bound now, to note an app key that shares it. */
-type EngineKey = { def: Readonly<DefaultDebugKeyBinding>; chord: KeyChord | KeyChord[] };
+type EngineKey = {
+  def: Readonly<DebugKeyEntry>;
+  chord: KeyChord | KeyChord[];
+  isProdTest: boolean;
+};
 
 /** The engine keys as they are bound now (CONFIG.ts and app rebinding included), with the prod
  * test keys as defined (they are not there in debug mode). */
@@ -360,23 +359,23 @@ const getEngineKeys = (): EngineKey[] => {
   const { debug, prodTest } = getDefaultDebugKeyBindings();
   const isMapActive = !!map && isRuntimeKeyMapOn(map);
   return [
-    ...debug.flatMap((def) => {
+    ...debug.keys.flatMap((def) => {
       const chord = getLiveEngineChords(map, def.id);
-      return isMapActive && chord.length ? [{ def, chord }] : [];
+      return isMapActive && chord.length ? [{ def, chord, isProdTest: false }] : [];
     }),
-    ...prodTest.map((def) => ({ def, chord: def.chord })),
+    ...prodTest.keys.map((def) => ({ def, chord: def.chord, isProdTest: true })),
   ];
 };
 
 /** The notes on an app key that shares an engine key. */
 const getEngineKeyNotes = (user: AppKeyUser, engineKeys: EngineKey[]): ShortcutRow['notes'] => {
   const notes: ShortcutRow['notes'] = [];
-  for (const { def, chord } of engineKeys) {
+  for (const { def, chord, isProdTest } of engineKeys) {
     // CONFIG.ts debugKeys are not there in production test mode
-    if (user.isDebugOnly && def.category === 'PROD_TEST') continue;
+    if (user.isDebugOnly && isProdTest) continue;
     if (!doesUserTakeChord(user, chord)) continue;
     notes.push(
-      def.category === 'PROD_TEST'
+      isProdTest
         ? {
             text: `Takes Aekasha's ${quote(def.name || def.id)} key in production test mode.`,
             tone: 'info',
