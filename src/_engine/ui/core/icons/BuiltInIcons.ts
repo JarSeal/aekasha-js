@@ -28,6 +28,7 @@ export { default as arrowCounterClockwiseIcon } from './svg/arrow-counterclockwi
 export { default as assetsIcon } from './svg/assets-collection.svg?raw';
 export { default as aspectRatioIcon } from './svg/aspect-ratio.svg?raw';
 export { default as cameraIcon } from './svg/camera2.svg?raw';
+export { default as cameraVideoIcon } from './svg/camera-video.svg?raw';
 export { default as cameraReelsIcon } from './svg/camera-reels.svg?raw';
 export { default as circleCheckCutoutIcon } from './svg/circle-check-cutout.svg?raw';
 export { default as cloudSunIcon } from './svg/cloud-sun-fill.svg?raw';
@@ -40,6 +41,8 @@ export { default as eraserIcon } from './svg/eraser-fill.svg?raw';
 export { default as fileAsterixIcon } from './svg/file-earmark-medical-fill.svg?raw';
 export { default as fileCodeIcon } from './svg/file-earmark-code-fill.svg?raw';
 export { default as fogIcon } from './svg/fog.svg?raw';
+export { default as fullscreenIcon } from './svg/fullscreen.svg?raw';
+export { default as fullscreenExitIcon } from './svg/fullscreen-exit.svg?raw';
 export { default as gearIcon } from './svg/gear-fill.svg?raw';
 export { default as geometryIcon } from './svg/geometry-cube.svg?raw';
 export { default as gpuCardIcon } from './svg/gpu-card.svg?raw';

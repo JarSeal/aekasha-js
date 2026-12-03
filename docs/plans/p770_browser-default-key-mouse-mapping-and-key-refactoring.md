@@ -243,12 +243,36 @@ p771's. That plan relies on this one's groups (D10).
       whether the page saw the event and prevented it;
     - toggles that switch an entry at runtime (through an `@internal` setter, the scene being debug
       tooling);
-    - a fullscreen button for the keyboard lock.
+    - the keyboard lock is tried with the on-screen fullscreen button (D13), not a button of the
+      scene's own.
   - The matrix is Chrome or Edge, Firefox and Safari on Windows, macOS and Linux (Safari on macOS
     only). It goes into the Hub's table with the date and the browser versions, and corrects the
     catalogue's `blockable` values.
   - The matrix also closes p990's item on Firefox and Shift+F7 (the main loop's debug key): remove
     that line from p990 in Phase 2.
+- **D13, fullscreen** (added during Phase 2: the keyboard lock works only in a fullscreen the page
+  requested, and switching between debug and prod test reloads out of it).
+  - `kernel/render/Fullscreen.ts`, public on `aekasha`: `isFullscreenAvailable()`,
+    `isFullscreen()`, `setFullscreenAsync(on)`, `toggleFullscreenAsync()` and
+    `onFullscreenChange(fn)` (the remover). The element is the page's root in the full-page boot
+    and the mount's container in an embed (the input scope's root), so the HUD goes with the canvas
+    and a host page never goes fullscreen whole. A production app puts the toggle in its own HUD.
+  - Browsers go fullscreen only from a click or a key press, so a page can't open in fullscreen.
+    `AppConfig.fullscreenOnFirstInput?: boolean | { prod?; prodTest?; debug? }` (default false; a
+    mode left out stays windowed, unlike `defaultBrowserBehavior`'s object form) goes fullscreen on
+    the first click or key press after load (Escape aside), listening by the input scope (none in
+    `NONE`). The boot `import()`s the module only when the mode asks for it. An installed web app
+    (`"display": "fullscreen"` in its manifest) or a desktop shell opens fullscreen on its own:
+    outside the engine.
+  - The on-screen tools: a fullscreen group left of the play tools in the centred top row (the
+    row's gap between them), in the debug env and prod test mode under the play tools' rule, not
+    where fullscreen isn't available. Its label and icon follow the state ("Fullscreen" /
+    "Exit fullscreen", Bootstrap Icons' `fullscreen` / `fullscreen-exit`), the browser's Escape exit
+    included (`onFullscreenChange`).
+  - The debug camera's tool and toast take Bootstrap Icons' `camera-video` (`cameraVideo`) in place
+    of `aspectRatio`, which looked like the fullscreen icon. `aspectRatio` stays a built-in.
+  - Without the keyboard lock, Escape in fullscreen leaves fullscreen and the page never sees it
+    (a debug dialog doesn't close on it then). The Hub's Input page says so.
 
 ### Part B: the per-view key lists, their groups and the dialog
 
@@ -328,7 +352,9 @@ p771's. That plan relies on this one's groups (D10).
   - If the scene runner's `debugger` configuration shoots the dialog, its baselines are updated in
     Phase 5.
 - **D12, versions.**
-  - Engine minor: `defaultBrowserBehavior`, `browserKeyboardLock`, `debugKeyBindings`, the
+  - Engine minor: `defaultBrowserBehavior`, `browserKeyboardLock`, the fullscreen functions and
+    `fullscreenOnFirstInput` (D13), the built-in icons `fullscreen`, `fullscreenExit` and
+    `cameraVideo`, `debugKeyBindings`, the
     deprecation of `debugKeys`, `resolveBrowserBehavior`, `InputGroupDef` and the group fields, and
     `ViewDef.debugKeys`. The removed `u` key is a behaviour change of the debug tooling, not an API
     break.
@@ -387,7 +413,8 @@ As built:
 2. `MouseInput.ts`' context menu rule reads `RIGHT_CLICK_CANVAS` (D3).
 3. The keyboard lock (D4) and the debug-env warnings for `NO` entries.
 4. Unit tests (D7). `yarn sbp` and `yarn verify:embed` (the `CANVAS` scope).
-5. The `browserDefaults` check scene. The manual matrix, its results written back into the
+5. Fullscreen (D13): the module, `fullscreenOnFirstInput`, the on-screen group, the icons.
+6. The `browserDefaults` check scene. The manual matrix, its results written back into the
    catalogue's `blockable` values and the notes. p990's Shift+F7 line removed.
 
 ### Phase 3: The per-view key lists and `debugKeyBindings`
@@ -417,10 +444,11 @@ As built:
 ### Phase 6: Hub and docs
 
 1. The Hub's Input page: the browser defaults (the catalogue table with the matrix's results and
-   dates, the precedence, the accessibility note, the keyboard lock, the Electron recipe) and binding
-   groups. The Debug suite page: the per-view key lists, `debugKeyBindings`, and the dialog.
+   dates, the precedence, the accessibility note, the keyboard lock, the Electron recipe), fullscreen
+   (D13: the functions, `fullscreenOnFirstInput`, Escape without the lock) and binding groups. The Debug suite page: the per-view key lists, `debugKeyBindings`, and the dialog.
 2. The nested `CLAUDE.md` files: `kernel/input/` (the browser behaviour module, the groups),
-   `debug/` (the default debug keys and the dialog), `kernel/render/` (Views: Input; F1 and F5 are
+   `debug/` (the default debug keys, the dialog, the on-screen fullscreen group and the debug
+   camera's icon), `kernel/render/` (Views: Input; F1 and F5 are
    no longer `fn` checks).
 3. `readme.md` (the new CONFIG keys). `yarn hub:build`.
 

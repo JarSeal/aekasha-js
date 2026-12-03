@@ -18,6 +18,7 @@ export type BuiltInIconName =
   | 'assets'
   | 'aspectRatio'
   | 'camera'
+  | 'cameraVideo'
   | 'cameraReels'
   | 'circleCheckCutout'
   | 'cloudSun'
@@ -30,6 +31,8 @@ export type BuiltInIconName =
   | 'fileAsterix'
   | 'fileCode'
   | 'fog'
+  | 'fullscreen'
+  | 'fullscreenExit'
   | 'gear'
   | 'geometry'
   | 'gpuCard'
@@ -76,6 +79,7 @@ const BUILT_IN_ICONS = {
   assets: builtIn.assetsIcon,
   aspectRatio: builtIn.aspectRatioIcon,
   camera: builtIn.cameraIcon,
+  cameraVideo: builtIn.cameraVideoIcon,
   cameraReels: builtIn.cameraReelsIcon,
   circleCheckCutout: builtIn.circleCheckCutoutIcon,
   cloudSun: builtIn.cloudSunIcon,
@@ -88,6 +92,8 @@ const BUILT_IN_ICONS = {
   fileAsterix: builtIn.fileAsterixIcon,
   fileCode: builtIn.fileCodeIcon,
   fog: builtIn.fogIcon,
+  fullscreen: builtIn.fullscreenIcon,
+  fullscreenExit: builtIn.fullscreenExitIcon,
   gear: builtIn.gearIcon,
   geometry: builtIn.geometryIcon,
   gpuCard: builtIn.gpuCardIcon,

@@ -202,6 +202,13 @@ export type {
   BrowserPlatform,
 } from './kernel/input/BrowserBehaviors';
 export {
+  isFullscreen,
+  isFullscreenAvailable,
+  onFullscreenChange,
+  setFullscreenAsync,
+  toggleFullscreenAsync,
+} from './kernel/render/Fullscreen';
+export {
   GAMEPAD_BUTTON_NAMES,
   getConnectedGamepads,
   onGamepadConnected,

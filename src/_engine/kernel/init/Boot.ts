@@ -31,7 +31,7 @@ import { DEBUGGER_ROOT_ATTR } from '../../ui/overlays/OverlayStack';
 import { registerStatsModule } from '../../debug/Stats';
 import { getSvgIcon, registerBuiltInIcons } from '../../ui/core/icons/SvgIcon';
 import { restoreSavedView } from '../render/Views';
-import { resolveBrowserBehavior } from '../input/BrowserBehaviorConfig';
+import { resolveBrowserBehavior, type BrowserBehaviorMode } from '../input/BrowserBehaviorConfig';
 
 // The kernel's systems and hooks, installed by the boot (here, where their modules were
 // imported for their registrations, so the modules still load in the same order)
@@ -122,6 +122,7 @@ export const bootEngineAsync = async ({ config, data, features, start, hudSlot }
   setAppData(data);
   addWindowListeners();
   startBrowserBehaviorAtBoot();
+  startFullscreenOnFirstInputAtBoot();
 
   // The debug tools' icons, before any debug module loads (prod test mode shows some too). A
   // production build drops the call and every built-in SVG: an app registers its own (registerIcon)
@@ -191,14 +192,29 @@ export const bootEngineAsync = async ({ config, data, features, start, hudSlot }
   if (IS_DEBUG_ENV) void restoreSavedView();
 };
 
+/** The mode the config's per-mode settings are read for */
+const getBootMode = (): BrowserBehaviorMode =>
+  IS_DEBUG_ENV ? 'debug' : IS_PROD_TEST_MODE ? 'prodTest' : 'prod';
+
+// p770 D13
+/** `fullscreenOnFirstInput`: its module only when the mode asks for it. */
+const startFullscreenOnFirstInputAtBoot = () => {
+  const setting = getConfig().fullscreenOnFirstInput;
+  const isOn = typeof setting === 'object' ? !!setting[getBootMode()] : !!setting;
+  if (!isOn) return;
+  import('../render/Fullscreen').then(
+    ({ requestFullscreenOnFirstInput }) => requestFullscreenOnFirstInput(),
+    (err: unknown) => lwarn('The fullscreen module could not load.', err)
+  );
+};
+
 // p770 D6
 /** The browser behaviours the config prevents in this mode. Its module is imported only when
  * there is one, so an app that doesn't set `defaultBrowserBehavior` loads none of it. Not awaited:
  * the boot doesn't wait for a chunk the first frame doesn't need. */
 const startBrowserBehaviorAtBoot = () => {
   const config = getConfig();
-  const mode = IS_DEBUG_ENV ? 'debug' : IS_PROD_TEST_MODE ? 'prodTest' : 'prod';
-  const prevented = resolveBrowserBehavior(config.defaultBrowserBehavior, mode);
+  const prevented = resolveBrowserBehavior(config.defaultBrowserBehavior, getBootMode());
   if (!prevented.length) return;
   import('../input/BrowserBehavior').then(
     ({ startBrowserBehavior }) =>

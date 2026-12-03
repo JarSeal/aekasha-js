@@ -124,6 +124,12 @@ export type AppConfig = {
    * fullscreen, in Chromium (elsewhere nothing). A locked Escape leaves fullscreen when it's held.
    * Default false. */
   browserKeyboardLock?: boolean;
+  // p770 D13
+  /** Puts the engine fullscreen on the first click or key press after the page loads (a page
+   * can't go fullscreen on its own: browsers allow it only from an input). `true` in every mode,
+   * or per mode, where a mode left out stays windowed (unlike `defaultBrowserBehavior`'s object
+   * form): `{ prod: true }` only in production. Default false. */
+  fullscreenOnFirstInput?: boolean | { prod?: boolean; prodTest?: boolean; debug?: boolean };
   /** The physics world (`aekasha/physics`' `physics()` feature reads it at its install). */
   physics?: {
     /** Create the physics world at boot. `VITE_PHYS_ENABLED` overrides it. Default false. */
