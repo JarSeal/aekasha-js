@@ -82,6 +82,7 @@ const config: AppConfig = {
     zoom: 1,
   },
   browserKeyboardLock: true,
+  fullscreenOnFirstInput: { prodTest: true },
   defaultBrowserBehavior: {
     RIGHT_CLICK_CANVAS: false,
     TEXT_SELECTION: true,

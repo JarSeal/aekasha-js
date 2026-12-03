@@ -202,6 +202,14 @@ export type {
   BrowserPlatform,
 } from './kernel/input/BrowserBehaviors';
 export {
+  getBrowserFamily,
+  getBrowserPlatform,
+  getPreventedBrowserBehaviors,
+  isBrowserKeyboardLockOn,
+  loadBrowserBehaviorNotesAsync,
+  setPreventedBrowserBehaviors,
+} from './kernel/input/BrowserBehavior';
+export {
   isFullscreen,
   isFullscreenAvailable,
   onFullscreenChange,

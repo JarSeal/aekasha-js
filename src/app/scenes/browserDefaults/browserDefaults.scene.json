@@ -1,0 +1,10 @@
+{
+  "$schema": "../../../../.schemas/scene.schema.json",
+  "id": "browserDefaults",
+  "sceneFile": "./scenes/browserDefaults/browserDefaults.ts",
+  "name": "Browser defaults check",
+  "description": "The manual check of the browser's own key and mouse behaviours: every entry of the engine's catalogue with what this browser on this platform is expected to let a page do, a switch per entry that prevents it at runtime, a live log of what the page saw and prevented, and a result per entry to record whether the browser still acted, saved per browser and copied as a Markdown table. The canvas is the target for the mouse entries; the on-screen fullscreen button tries the keyboard lock.",
+  "backgroundColor": "#1c212b",
+  "cameras": ["browserDefaultsCamera"],
+  "lights": ["browserDefaultsAmbient", "browserDefaultsSun"]
+}

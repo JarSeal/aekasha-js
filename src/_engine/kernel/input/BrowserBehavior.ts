@@ -182,16 +182,25 @@ const getTargetElem = (e: Event): Element | null => {
   return typeof target.closest === 'function' ? (target as Element) : target.parentElement ?? null;
 };
 
+/** The inputs that take no typing: a key on one (a checkbox, a button) is no text field's */
+const NON_TEXT_INPUT_TYPES = new Set([
+  'button',
+  'checkbox',
+  'color',
+  'file',
+  'image',
+  'radio',
+  'range',
+  'reset',
+  'submit',
+]);
+
 /** A text field's events are never prevented (D3): typing, its clipboard and its undo stay */
 const isTextField = (elem: Element | null) => {
   if (!elem) return false;
   const tag = elem.tagName;
-  return (
-    !!(elem as HTMLElement).isContentEditable ||
-    tag === 'INPUT' ||
-    tag === 'TEXTAREA' ||
-    tag === 'SELECT'
-  );
+  if (tag === 'INPUT') return !NON_TEXT_INPUT_TYPES.has((elem as HTMLInputElement).type);
+  return !!(elem as HTMLElement).isContentEditable || tag === 'TEXTAREA' || tag === 'SELECT';
 };
 
 const getTouchClass = (scroll: boolean, pinch: boolean, doubleTap: boolean): TouchClass | null => {
@@ -458,8 +467,28 @@ export const getPreventedBrowserBehaviors = (): BrowserBehaviorId[] => [...preve
 
 /**
  * Replaces the prevented set at runtime: the `browserDefaults` check scene's toggles (debug
- * tooling; an app sets `AppConfig.defaultBrowserBehavior`). Keeps the boot's keyboard lock option.
+ * tooling; an app sets `AppConfig.defaultBrowserBehavior`).
+ * @internal
+ * @param ids the behaviours to prevent
+ * @param opts the options (default: the current ones, the boot's keyboard lock)
+ */
+export const setPreventedBrowserBehaviors = (
+  ids: readonly BrowserBehaviorId[],
+  opts: BrowserBehaviorStartOpts = startOpts
+): void => startBrowserBehavior(ids, opts);
+
+/**
+ * Whether the keyboard lock is on (`AppConfig.browserKeyboardLock`, or the check scene's switch).
  * @internal
  */
-export const setPreventedBrowserBehaviors = (ids: readonly BrowserBehaviorId[]): void =>
-  startBrowserBehavior(ids, startOpts);
+export const isBrowserKeyboardLockOn = (): boolean => !!startOpts.keyboardLock;
+
+/**
+ * The catalogue's descriptions and per-browser notes (`_dbg__BrowserBehaviorNotes.ts`): the
+ * `browserDefaults` check scene's. Null outside the debug env and prod test mode.
+ * @internal
+ */
+export const loadBrowserBehaviorNotesAsync = async () => {
+  const ref = await loadDebugModuleAsync(() => import('./debug/_dbg__BrowserBehaviorNotes'), true);
+  return ref?.current ?? null;
+};

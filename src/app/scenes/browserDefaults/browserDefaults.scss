@@ -1,0 +1,59 @@
+// The browser defaults check's HUD (browserDefaultsHud.ts), on the kit's design tokens: it follows
+// the theme, the density and the UI scale. The switches, buttons and table are the kit's; these
+// rules only lay them out. Left, between the on-screen tools' top left row and their bottom row,
+// clear of the drawer.
+
+.browserDefaultsHud {
+  position: fixed;
+  top: calc(var(--aek-space-6) * 3);
+  left: var(--aek-space-5);
+  bottom: calc(var(--aek-space-6) * 3);
+  display: flex;
+  flex-direction: column;
+  gap: var(--aek-space-3);
+  width: min(64em, calc(100vw - 2 * var(--aek-space-5)));
+  padding: var(--aek-space-4);
+  overflow: auto;
+  border: 1px solid var(--aek-border);
+  border-radius: var(--aek-radius-lg);
+  background: var(--aek-surface);
+  box-shadow: var(--aek-shadow-sm);
+}
+
+.browserDefaultsHud__title {
+  margin: 0;
+  font-size: var(--aek-font-size-lg);
+}
+
+.browserDefaultsHud__info,
+.browserDefaultsHud__hint {
+  margin: 0;
+  color: var(--aek-text-muted);
+  font-size: var(--aek-font-size-sm);
+}
+
+.browserDefaultsHud__info {
+  overflow-wrap: anywhere;
+}
+
+.browserDefaultsHud__controls {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--aek-space-2) var(--aek-space-3);
+}
+
+.browserDefaultsHud__log {
+  min-height: 8em;
+  margin: 0;
+  padding: var(--aek-space-2) var(--aek-space-3);
+  list-style: none;
+  border: 1px solid var(--aek-border);
+  border-radius: var(--aek-radius-md);
+  font-family: var(--aek-font-mono);
+  font-size: var(--aek-font-size-sm);
+}
+
+.browserDefaultsHud__logLine[data-prevented='false'] {
+  color: var(--aek-text-muted);
+}

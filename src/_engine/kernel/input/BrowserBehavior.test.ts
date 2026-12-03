@@ -146,6 +146,11 @@ describe('keys', () => {
     const editable = Object.assign(createElem('DIV'), { isContentEditable: true });
     expect(key('keydown', 'v', { ctrl: true }, { target: editable })).toBe(false);
     expect(key('keydown', 'v', { ctrl: true })).toBe(true);
+    // A checkbox or a button takes no typing: its keys are prevented
+    const checkbox = Object.assign(createElem('INPUT'), { type: 'checkbox' });
+    expect(key('keydown', 'v', { ctrl: true }, { target: checkbox })).toBe(true);
+    const textInput = Object.assign(createElem('INPUT'), { type: 'text' });
+    expect(key('keydown', 'v', { ctrl: true }, { target: textInput })).toBe(false);
   });
 
   it("prevents Alt's keyup (the menu bar), not its keydown", () => {

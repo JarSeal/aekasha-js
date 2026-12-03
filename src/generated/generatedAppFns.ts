@@ -144,6 +144,14 @@ export const sceneFileObjects: {
       }
     ).scene({ sceneData, assets });
   },
+  browserDefaults: async ({ sceneData, assets }) => {
+    const module = await import('../app/./scenes/browserDefaults/browserDefaults.ts');
+    await (
+      module as {
+        scene: (sceneData: { sceneData: SceneData; assets: ScenePrimitiveAssets }) => Promise<void>;
+      }
+    ).scene({ sceneData, assets });
+  },
   characterCourse: async ({ sceneData, assets }) => {
     const module = await import('../app/./scenes/characterCourse/characterCourse.ts');
     await (

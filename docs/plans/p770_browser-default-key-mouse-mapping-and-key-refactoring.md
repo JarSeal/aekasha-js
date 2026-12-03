@@ -243,8 +243,12 @@ p771's. That plan relies on this one's groups (D10).
       whether the page saw the event and prevented it;
     - toggles that switch an entry at runtime (through an `@internal` setter, the scene being debug
       tooling);
-    - the keyboard lock is tried with the on-screen fullscreen button (D13), not a button of the
-      scene's own.
+    - a fullscreen button of its own (D13's functions) for the keyboard lock, so every mode can
+      try it (production has no on-screen tools);
+    - the engine's debug keys off while the scene is open (`setActionContextEnabled('DEBUG',
+      false)`, a switch to turn them on, put back on exit): in the debug env and prod test mode
+      they take F1, F5, F7, F8, Ctrl+S and others, so pressing F5 played prod test mode instead of
+      trying the reload.
   - The matrix is Chrome or Edge, Firefox and Safari on Windows, macOS and Linux (Safari on macOS
     only). It goes into the Hub's table with the date and the browser versions, and corrects the
     catalogue's `blockable` values.
@@ -416,6 +420,38 @@ As built:
 5. Fullscreen (D13): the module, `fullscreenOnFirstInput`, the on-screen group, the icons.
 6. The `browserDefaults` check scene. The manual matrix, its results written back into the
    catalogue's `blockable` values and the notes. p990's Shift+F7 line removed.
+
+As built (steps 1-6, the matrix pending):
+
+- `kernel/input/BrowserBehavior.ts` prevents the keys in the bubble phase, not D6's capture: the
+  UI kit's game menus (`ui/game/SpatialNavigation.ts`) and its colour picker skip a key whose
+  default is already prevented, so a capture-phase prevent took the arrows and Escape from them. A
+  kit control that stops a key's propagation keeps it.
+- Its own chord lookup instead of `compileKeyChord` / `readKeyEvent` (D6): a map by `key` holding
+  both cases of a letter, and an Alt chord by `code`, so no string or object per event, and no
+  import of `KeyboardInput.ts`.
+- `MouseInput.ts` is unchanged (step 2): the module's own `contextmenu` listener prevents the
+  canvas's menu for `RIGHT_CLICK_CANVAS`.
+- The rules D1-D6 left open: the wheel's scroll entries on the canvas only, `MOD_WHEEL_ZOOM`
+  anywhere in the scope (a non-passive window listener only for it, so the HUD's scrolling stays on
+  the compositor); a drag of an element with `draggable="true"` kept; `OVERSCROLL_NAVIGATION` a
+  no-op in the `CANVAS` scope (the host's); the CSS through one `<style>` element and classes
+  (`aek-bb-*`) on the root (the mount's container in `CANVAS`) and the canvas, `touch-action`
+  combined from the three touch entries; a text field (D3) is a text-entry `input` (not a checkbox
+  or a button), a `textarea`, a `select` or a contenteditable; iOS is always `SAFARI` (WebKit).
+- The `@internal` exports on `aekasha` for the check scene: `getBrowserPlatform`,
+  `getBrowserFamily`, `getPreventedBrowserBehaviors`, `setPreventedBrowserBehaviors(ids, opts?)`,
+  `isBrowserKeyboardLockOn` and `loadBrowserBehaviorNotesAsync` (the notes through the debug
+  loader, prod test mode included).
+- The debug env's warnings are `kernel/input/debug/_dbg__BrowserBehaviorWarnings.ts`.
+- `yarn sbp`: `BrowserBehavior.js` is a lazy chunk (about 4.2 kB gzip) in the app and both embed
+  profiles; the first download grew 0.1-0.3 kB (the resolver and the boot's call).
+- The check scene (`src/app/scenes/browserDefaults/`): a kit table grouped by the notes' groups (one
+  group outside the debug env and prod test mode), a switch per entry, the live log
+  (`browserDefaultsEvents.ts`: its own matching, read after the dispatch, a second opinion on the
+  engine's), a result per entry ("Not tried", "Blocked", "Browser acted") saved in localStorage
+  (`AEK_browserDefaultsCheck`) by `<browser>/<platform>` with the scene's prevented set and lock,
+  and "Copy results" (a Markdown table for the matrix).
 
 ### Phase 3: The per-view key lists and `debugKeyBindings`
 
