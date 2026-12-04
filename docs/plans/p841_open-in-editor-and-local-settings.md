@@ -210,6 +210,29 @@ Each phase is non-breaking and can be committed on its own.
    the checks.
 2. `yarn verify:devFiles`: a LAN-addressed request to `/__open-in-editor` is refused.
 
+As built:
+
+- **The guard** is `checkOpenInEditorRequest` (`devTools/devFiles/security.ts`), in its own
+  middleware ahead of the dev file routes' in `devFilesPlugin.ts`, on with the routes on or off.
+  Its order: the Host and Origin check (`BAD_HOST`, `BAD_ORIGIN`), local only (`NOT_LOCAL`, even
+  with `AEK_DEV_FILES_LAN=true`), then `Sec-Fetch-Site`: anything but `same-origin` or `none` is
+  `BAD_ORIGIN`. That last check isn't in D4: an `<img>` or a no-cors `fetch` on any website sends a
+  GET without an `Origin`, which the Origin check can't see, and the route takes no token. A
+  request without the header (curl, the self-check) passes on the other checks. A refusal is the
+  dev files' error JSON with 403, and the server logs `open in editor refused:`.
+- **What it matches** (`isViteOpenInEditorUrl`): connect matches Vite's route without case, on
+  `parseurl`'s pathname (an absolute-form target `http://host/__open-in-editor` and a leading `\`
+  reach it too), bordered by `/`, `.` or the end. The guard finds `/__open-in-editor` anywhere in
+  the path, lower-cased and with `\` as `/`: a superset, which only guards more. Phase 2's own
+  handler takes the same set.
+- **`AEK_DEV_FILES=false`** still forwards a passing request to Vite's own; D4's "launches nothing
+  (403)" lands with Phase 2, when the launch is the plugin's.
+- **The self-check's cases** name no `file`, so a guard that let one through gets Vite's
+  "file is missing" 500, never an editor launch: a local request reaches Vite's route, a foreign
+  Host, a foreign Origin, `Sec-Fetch-Site: cross-site`, a tunnel, and the LAN address as
+  `/__open-in-editor`, `/__OPEN-IN-EDITOR` and an absolute-form target. Unit tests in
+  `security.test.ts`.
+
 ### Phase 2: The settings file and the open route
 
 1. `localSettings.ts`, `.gitignore`, the JSON Schema, and `GET settings` and `PUT settings` (D1).

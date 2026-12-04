@@ -18,7 +18,8 @@ import {
 } from '../../src/_engine/debug/DevFilesProtocol';
 
 /**
- * The dev file server's self-check (p342 Phases 1 and 3, p355 Phase 1), no test framework:
+ * The dev file server's self-check (p342 Phases 1 and 3, p355 Phase 1, p841 Phase 1; no test
+ * framework):
  *   source .claude/hooks/use-node.sh && yarn verify:devFiles
  * starts its own dev server (port 8091 or the next free one) with `AEK_DEV_FILES_FAULTS=true`,
  * so it can force a failure in a commit's renames, and `AEK_DEV_FILES_BACKUPS=0` (its commits
@@ -483,6 +484,7 @@ const run = async (isOwnServer: boolean) => {
 
   await runDryRunChecks();
   await runSaveDataChecks(isOwnServer);
+  await runOpenInEditorGuardChecks();
 
   // /@fs/ outside the repo: a file that exists on Linux, WSL2 and macOS (macOS has no
   // /etc/hostname, and a missing file gets Vite's SPA fallback, a 200, not the 403)
@@ -490,6 +492,66 @@ const run = async (isOwnServer: boolean) => {
   check('/@fs/ outside the repo is refused', res.status === 403, `HTTP ${res.status}`);
   res = await request({ method: 'GET', route: `/@fs${ROOT}/package.json`, isRaw: true });
   check('/@fs/ inside the repo is served', res.status === 200, `HTTP ${res.status}`);
+};
+
+/**
+ * p841 D4: Vite's `/__open-in-editor` only from this machine. No request names a `file`, so a
+ * guard that let one through gets Vite's "file is missing" 500 instead of an editor launch.
+ */
+const runOpenInEditorGuardChecks = async () => {
+  const open = (
+    opts: { route?: string; headers?: Record<string, string>; address?: string } = {}
+  ) =>
+    request({
+      method: 'GET',
+      route: opts.route ?? '/__open-in-editor',
+      isRaw: true,
+      headers: opts.headers,
+      address: opts.address,
+    });
+  const res = await open();
+  check(
+    'open in editor: a local request reaches Vite’s route',
+    res.status === 500 && res.body.toString().includes('"file" is missing'),
+    `HTTP ${res.status} ${res.body.toString().slice(0, 80)}`
+  );
+  await expectCode(
+    'open in editor: a foreign Host',
+    open({ headers: { Host: `evil.example:${baseUrl.port}` } }),
+    'BAD_HOST'
+  );
+  await expectCode(
+    'open in editor: a foreign Origin',
+    open({ headers: { Origin: 'http://evil.example' } }),
+    'BAD_ORIGIN'
+  );
+  await expectCode(
+    'open in editor: another site’s page (Sec-Fetch-Site: cross-site)',
+    open({ headers: { 'Sec-Fetch-Site': 'cross-site' } }),
+    'BAD_ORIGIN'
+  );
+  await expectCode(
+    'open in editor: a request through a tunnel (X-Forwarded-For)',
+    open({ headers: { 'X-Forwarded-For': '203.0.113.7' } }),
+    'NOT_LOCAL'
+  );
+  const lanAddress = findLanAddress();
+  if (!lanAddress) {
+    out('- skipped the open in editor LAN cases: this machine has no non-loopback IPv4 address');
+    return;
+  }
+  // The route as connect also matches it: without case, and in an absolute-form target
+  for (const route of [
+    '/__open-in-editor',
+    '/__OPEN-IN-EDITOR',
+    `http://${lanAddress}:${baseUrl.port}/__open-in-editor`,
+  ]) {
+    await expectCode(
+      `open in editor: a LAN address (${lanAddress}), ${route}`,
+      open({ route, address: lanAddress, headers: { Host: `${lanAddress}:${baseUrl.port}` } }),
+      'NOT_LOCAL'
+    );
+  }
 };
 
 /** p355 Phase 1: a dry run checks everything, writes nothing, and its hashes confirm the commit */

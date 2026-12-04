@@ -21,8 +21,10 @@ import {
 import {
   checkDeviceAndToken,
   checkHostAndOrigin,
+  checkOpenInEditorRequest,
   createDevFilesToken,
   isLocalRequest,
+  isViteOpenInEditorUrl,
 } from './devFiles/security';
 import { readGitAuthor } from './devFiles/saveData';
 import { createStage } from './devFiles/stage';
@@ -41,6 +43,10 @@ import { createStage } from './devFiles/stage';
  *   written).
  * The checks are in `devFiles/security.ts`, the path policy in `devFiles/paths.ts`. A write is
  * an ordinary file event: the scene gatherer runs as it does for an editor save.
+ *
+ * It also guards Vite's own `/__open-in-editor`, which launches a process for any file: only
+ * from this machine, its Host, Origin and `Sec-Fetch-Site` checked (`checkOpenInEditorRequest`,
+ * p841 D4), with the routes on or off.
  *
  * `AEK_DEV_FILES=false` turns the routes off; `AEK_DEV_FILES_LAN=true` lets other devices on the
  * LAN use them (a phone under `yarn dev:https`). `AEK_DEV_FILES_BACKUPS=<n>` keeps the backups of
@@ -160,6 +166,26 @@ export const devFilesPlugin = (): Plugin => {
           throw new DevFilesError('BAD_REQUEST', `No route ${method} ${route.name}`);
         }
       };
+
+      // Vite's /__open-in-editor comes after this middleware: refused here unless it's from this
+      // machine, whether or not the dev file routes are on (p841 D4)
+      server.middlewares.use((req, res, next) => {
+        if (!isViteOpenInEditorUrl(req.url)) {
+          next();
+          return;
+        }
+        try {
+          checkOpenInEditorRequest(req, checkOpts);
+        } catch (err) {
+          if (!(err instanceof DevFilesError)) throw err;
+          console.log(
+            `\x1b[33m[Dev files]\x1b[0m open in editor refused: ${err.code} ${err.message}`
+          );
+          sendError(res, err);
+          return;
+        }
+        next(); // to Vite's own until the open route replaces it (p841 Phase 2)
+      });
 
       server.middlewares.use((req, res, next) => {
         const route = getRoute(req);
