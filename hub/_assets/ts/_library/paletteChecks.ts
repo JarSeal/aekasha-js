@@ -143,9 +143,10 @@ export const PALETTE_CHECKS: Record<string, UiDemoChecks> = {
           // p580 D5: the session's first open, on a page outside the documentation
           { expectText: HUB_SCOPE, text: 'All' },
           { type: 'showing live data' },
-          // p580: the All tab's groups are the scopes, their labels counting the results (which
-          // every page edit moves), and the section leads a Hub result's crumbs
-          { expectCount: `${HUB_SEARCH} .aekCommandPalette__groupLabel`, count: 2 },
+          // p580: the All tab's groups are the scopes (Hub, Techniques, Documentation), their
+          // labels counting the results (which every page edit moves), and the section leads a
+          // Hub result's crumbs
+          { expectCount: `${HUB_SEARCH} .aekCommandPalette__groupLabel`, count: 3 },
           { expectText: `${HUB_ACTIVE} .hubSearchTitle`, text: 'Showing live data' },
           {
             expectText: `${HUB_ACTIVE} .hubSearchCrumbs`,

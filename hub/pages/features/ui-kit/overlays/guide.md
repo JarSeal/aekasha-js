@@ -496,8 +496,9 @@ around it, its ARIA and the active row's look stay the palette's.
 ### Scopes
 
 `scopes` split what a source searches into parts, a "Search in" row of tabs between the input and
-the results: this Hub's search has All, Hub and Documentation. The selected one's key is the
-source's `scope`, and choosing another asks the source again at once, without the typing pause.
+the results: this Hub's search has All, Hub, Techniques and Documentation. The selected one's key
+is the source's `scope`, and choosing another asks the source again at once, without the typing
+pause.
 `scope` picks the one it starts on (else the first), `setScope` changes it from code and
 `getScope` reads it; `onScopeChange` hears only the user's choices, so you can keep the last one
 for the next open.

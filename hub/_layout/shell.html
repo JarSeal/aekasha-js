@@ -81,7 +81,11 @@
         <p>
           <a href="{{root}}">{{siteTitle}}</a
           ><span class="hubFooterSep">/</span>v{{engineVersion}}<span class="hubFooterSep">/</span
-          ><a href="{{githubUrl}}">{{icon:github}}GitHub</a>
+          ><a href="{{githubUrl}}">{{icon:github}}GitHub</a
+          ><span class="hubFooterSep hubFooterThemeSep">/</span
+          ><button type="button" class="hubFooterThemeToggle" data-hub-theme-toggle>
+            {{icon:sun}}{{icon:moon}}<span data-hub-theme-label>Switch theme</span>
+          </button>
         </p>
         <p>
           Powered by <a href="https://threejs.org">{{icon:three-js}}Three.js</a> +

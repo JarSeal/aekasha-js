@@ -23,17 +23,18 @@ const getTheme = (): HubTheme => {
   return lightQuery.matches ? 'light' : 'dark';
 };
 
-const themeToggle = document.querySelector<HTMLButtonElement>('[data-hub-theme-toggle]');
-const themeLabel = themeToggle?.querySelector<HTMLElement>('[data-hub-theme-label]');
+// The header's toggle and the footer's (the header drops its own when it's short of room)
+const themeToggles = document.querySelectorAll<HTMLButtonElement>('[data-hub-theme-toggle]');
 
 const updateThemeToggle = () => {
-  if (themeLabel) {
-    themeLabel.textContent =
-      getTheme() === 'dark' ? 'Switch to light theme' : 'Switch to dark theme';
+  const label = getTheme() === 'dark' ? 'Switch to light theme' : 'Switch to dark theme';
+  for (const toggle of themeToggles) {
+    const themeLabel = toggle.querySelector<HTMLElement>('[data-hub-theme-label]');
+    if (themeLabel) themeLabel.textContent = label;
   }
 };
 
-themeToggle?.addEventListener('click', () => {
+const onThemeToggle = () => {
   const theme: HubTheme = getTheme() === 'dark' ? 'light' : 'dark';
   document.documentElement.dataset.aekTheme = theme;
   try {
@@ -42,7 +43,9 @@ themeToggle?.addEventListener('click', () => {
     // Storage off (a private window): the choice lasts for this page
   }
   updateThemeToggle();
-});
+};
+
+for (const toggle of themeToggles) toggle.addEventListener('click', onThemeToggle);
 lightQuery.addEventListener('change', updateThemeToggle);
 updateThemeToggle();
 
