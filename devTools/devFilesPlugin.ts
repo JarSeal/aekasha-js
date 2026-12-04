@@ -2,6 +2,7 @@
 import type { IncomingMessage, ServerResponse } from 'http';
 import path from 'path';
 import type { Plugin } from 'vite';
+import type { AppConfig } from 'aekasha';
 import {
   commitDevFiles,
   DEFAULT_BACKUPS_KEPT,
@@ -17,6 +18,7 @@ import {
   DEV_FILES_HASH_HEADER,
   DEV_FILES_ROUTE_BASE,
   DEV_FILES_TOKEN_META,
+  type DevFilesProjectEditor,
   type DevFilesStatusBody,
 } from '../src/_engine/debug/DevFilesProtocol';
 import {
@@ -30,12 +32,14 @@ import {
 import {
   LOCAL_SETTINGS_FILE,
   MAX_SETTINGS_BODY_BYTES,
+  parseProjectEditor,
   readLocalSettings,
   updateLocalSettings,
+  type LocalSettingsBody,
 } from './devFiles/localSettings';
 import { openInEditorAsync, readEditorEnv, resolveEditor } from './devFiles/openInEditor';
 import { parseEditorFileParam } from './devFiles/paths';
-import { ROOT } from './paths';
+import { ROOT, SRC_DIR } from './paths';
 import { readGitAuthor } from './devFiles/saveData';
 import { createStage } from './devFiles/stage';
 
@@ -68,9 +72,15 @@ import { createStage } from './devFiles/stage';
  * the self-check's `x-aek-dev-fault: rename:<n>` header (`devFiles/selfCheck.ts`), and
  * `AEK_DEV_LOCAL_SETTINGS=<absolute path>` puts the settings file elsewhere (the self-check's, so
  * it never touches the developer's).
+ *
+ * The editor setting's project default, `AppConfig.devFiles.editor` (p841 D2: mode and preset), is
+ * read from `src/CONFIG.ts` with Vite's SSR loader, as the scene gatherer reads its asset switches,
+ * and again after the file changes; the developer's file goes over it.
  */
 
 const FAULT_HEADER = 'x-aek-dev-fault';
+/** The app's config, whose `devFiles.editor` is the editor setting's project default */
+const CONFIG_FILE = path.join(SRC_DIR, 'CONFIG.ts');
 /** The bodies besides the files: JSON's own syntax and the batch's paths */
 const COMMIT_BODY_SLACK_BYTES = 1024 * 1024;
 
@@ -106,9 +116,6 @@ export const devFilesPlugin = (): Plugin => {
   const token = createDevFilesToken();
   const settingsFile = process.env.AEK_DEV_LOCAL_SETTINGS || path.join(ROOT, LOCAL_SETTINGS_FILE);
   const editorEnv = readEditorEnv();
-  /** The editor setting resolved, read on every use: an edit of the file applies at once */
-  const readEditorAsync = async () =>
-    resolveEditor((await readLocalSettings(settingsFile)).settings.editor, editorEnv);
 
   return {
     name: 'vite-plugin-aek-dev-files',
@@ -121,8 +128,43 @@ export const devFilesPlugin = (): Plugin => {
         isHttps: !!server.config.server.https,
       };
 
+      const configUrl = `/${path.relative(server.config.root, CONFIG_FILE).split(path.sep).join('/')}`;
+      let projectEditor: Promise<DevFilesProjectEditor> | null = null;
+      /** `AppConfig.devFiles.editor`, loaded on first use and again after CONFIG.ts changes */
+      const readProjectEditorAsync = () => {
+        projectEditor ??= (async () => {
+          const { moduleGraph } = server.environments.ssr;
+          for (const mod of moduleGraph.getModulesByFile(CONFIG_FILE) ?? []) {
+            moduleGraph.invalidateModule(mod);
+          }
+          const module = (await server.ssrLoadModule(configUrl)) as { default?: AppConfig };
+          const { editor, warning } = parseProjectEditor(module.default?.devFiles?.editor);
+          if (warning) console.warn(`\x1b[33m[Dev files]\x1b[0m ${warning}`);
+          return editor;
+        })().catch((err: unknown) => {
+          console.warn(
+            `\x1b[33m[Dev files]\x1b[0m src/CONFIG.ts couldn't be loaded for devFiles.editor (the defaults apply): ${(err as Error).message}`
+          );
+          return {};
+        });
+        return projectEditor;
+      };
+      server.watcher.on('change', (file) => {
+        if (path.resolve(file) === CONFIG_FILE) projectEditor = null;
+      });
+
+      /** The settings with the editor resolved, read on every use: an edit of the file applies at
+       * once */
+      const withEditor = (body: LocalSettingsBody) => ({
+        ...body,
+        editor: resolveEditor(body.settings.editor, editorEnv),
+      });
+      const readSettingsAsync = async () =>
+        withEditor(await readLocalSettings(settingsFile, await readProjectEditorAsync()));
+      const readEditorAsync = async () => (await readSettingsAsync()).editor;
+
       const getStatusAsync = async (req: IncomingMessage): Promise<DevFilesStatusBody> => {
-        const settings = await readLocalSettings(settingsFile);
+        const settings = await readSettingsAsync();
         // Paths and commands of this machine: not another device's to read
         const isLocal = isLocalRequest(req);
         return {
@@ -140,7 +182,7 @@ export const devFilesPlugin = (): Plugin => {
           settingsWarning: settings.warning,
           repoRoot: isLocal ? ROOT : null,
           wslDistro: isLocal ? editorEnv.wslDistro : null,
-          editor: isLocal ? resolveEditor(settings.settings.editor, editorEnv) : null,
+          editor: isLocal ? settings.editor : null,
         };
       };
 
@@ -195,10 +237,16 @@ export const devFilesPlugin = (): Plugin => {
           // The developer's own settings: never another device's to read or change
           checkDeviceAndToken(req, { token, isLANAllowed: false });
           if (method === 'GET') {
-            sendJson(res, 200, await readLocalSettings(settingsFile));
+            sendJson(res, 200, await readSettingsAsync());
           } else {
             const body = await readBody(req, MAX_SETTINGS_BODY_BYTES);
-            const result = await updateLocalSettings(parseJsonBody(body), settingsFile);
+            const result = withEditor(
+              await updateLocalSettings(
+                parseJsonBody(body),
+                settingsFile,
+                await readProjectEditorAsync()
+              )
+            );
             console.log(`\x1b[36m[Dev files]\x1b[0m settings: wrote ${LOCAL_SETTINGS_FILE}`);
             sendJson(res, 200, result);
           }

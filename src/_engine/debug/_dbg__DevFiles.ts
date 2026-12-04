@@ -18,7 +18,11 @@ import {
   type DevDataGatheredEvent,
   type DevFilesCommitRequest,
   type DevFilesErrorBody,
+  type DevFilesOpenBody,
+  type DevFilesOpenRequest,
   type DevFilesSaveData,
+  type DevFilesSettingsBody,
+  type DevFilesSettingsUpdate,
   type DevFilesStageBody,
   type DevFilesStatusBody,
 } from './DevFilesProtocol';
@@ -230,6 +234,34 @@ export const _readDevFile = async (path: string): Promise<DevFileRead | null> =>
     throw new DevFilesError('INVALID_JSON', `${path} isn't JSON: ${(err as Error).message}`);
   }
 };
+
+// p841 D1, D3: the developer's settings and the open route (`_dbg__OpenInEditor.ts` is their UI)
+
+/** `GET settings`: the editor setting, the file's over the project's default */
+export const _readDevFilesSettings = async () =>
+  readJson<DevFilesSettingsBody>(await request('settings'), 'settings');
+
+/** `PUT settings`: writes the update into `aekasha.local.json` (`null` removes a key) */
+export const _updateDevFilesSettings = async (update: DevFilesSettingsUpdate) =>
+  readJson<DevFilesSettingsBody>(
+    await request('settings', {
+      method: 'PUT',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(update),
+    }),
+    'settings'
+  );
+
+/** `POST open`: launched on the server's machine, or the URL for the browser to open */
+export const _postOpenInEditor = async (body: DevFilesOpenRequest) =>
+  readJson<DevFilesOpenBody>(
+    await request('open', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(body),
+    }),
+    'open'
+  );
 
 const isCanvas = (source: PNGSource): source is HTMLCanvasElement | OffscreenCanvas =>
   (typeof HTMLCanvasElement !== 'undefined' && source instanceof HTMLCanvasElement) ||

@@ -1,5 +1,6 @@
-// The dev files' debug UI (p355): the confirm writes dialog (_dbg__DevFilesConfirm.ts) and the
-// gather toasts' lists (_dbg__DevFilesGather.ts). On the tokens, unlayered (p806 D9).
+// The dev files' debug UI (p355): the confirm writes dialog (_dbg__DevFilesConfirm.ts), the
+// gather toasts' lists (_dbg__DevFilesGather.ts) and the file links (_dbg__OpenInEditor.ts, p841).
+// On the tokens, unlayered (p806 D9).
 
 .dialogContent {
   display: flex;
@@ -47,4 +48,27 @@
   gap: var(--aek-space-3);
   padding: var(--aek-space-4) var(--aek-space-5);
   border-top: 1px solid var(--aek-border);
+}
+
+// p841 D5: a file link (_dbg__OpenInEditor.ts): the path, cut with an ellipsis, and its edit button
+.editorLink {
+  display: flex;
+  gap: var(--aek-space-1);
+  align-items: center;
+  min-width: 0;
+
+  // The kit's button rule (layered) beats the browser's [hidden]
+  > [hidden] {
+    display: none;
+  }
+}
+
+.editorLinkPath {
+  flex: 0 1 auto;
+  min-width: 0;
+  overflow: hidden;
+  font-family: var(--aek-font-mono);
+  font-size: var(--aek-font-size-sm);
+  white-space: nowrap;
+  text-overflow: ellipsis;
 }

@@ -46,6 +46,7 @@ export {
   getDevFilesSaveHistorySize,
   getDevFilesStatus,
   onDevDataGathered,
+  openInEditorAsync,
   readDevFile,
   writeDevFiles,
 } from './DevFiles';
@@ -56,12 +57,15 @@ export type {
   DevFilesStatus,
   DevFilesUnavailableReason,
   EncodePNGOpts,
+  OpenInEditorOpts,
   PNGSource,
 } from './DevFiles';
 export type {
   DevDataGatheredEvent,
   DevFilesCommitBody,
   DevFilesConflicts,
+  DevFilesEditorMode,
+  DevFilesEditorPreset,
   DevFilesEditorStatus,
   DevFilesErrorCode,
   DevFilesSaveData,

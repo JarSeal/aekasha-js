@@ -155,15 +155,40 @@ export type DevFilesOpenBody = ({ opened: 'SERVER' } | { url: string }) & {
 // p841 D1, D2
 /**
  * How a repo file opens in the developer's editor: `SERVER` launches an editor command on the dev
- * server's machine, `URL` gives the browser an editor URL, `AUTO` picks one, `OFF` hides the links.
+ * server's machine, `URL` gives the browser an editor URL, `AUTO` picks one (`URL` with VS Code
+ * under WSL, else `SERVER`), `OFF` hides the debugger's editor links.
+ */
+export type DevFilesEditorMode = 'AUTO' | 'SERVER' | 'URL' | 'OFF';
+/**
+ * The editors the setting knows: each fills the command (`SERVER`) and the URL (`URL`) the setting
+ * leaves empty; `custom` is the URL template alone. `webstorm` and `zed` have no URL.
+ */
+export type DevFilesEditorPreset =
+  | 'vscode'
+  | 'vscode-wsl'
+  | 'vscode-insiders'
+  | 'cursor'
+  | 'windsurf'
+  | 'jetbrains'
+  | 'webstorm'
+  | 'sublime'
+  | 'zed'
+  | 'custom';
+
+/**
+ * {@link DevFilesEditorMode}'s values, for the schemas and the Debug tools tab's select.
  * Only the protocol's two sides use it: the dev files client and the dev server (by path, in
  * `devTools/`).
  * @internal
  */
-export const DEV_FILES_EDITOR_MODES = ['AUTO', 'SERVER', 'URL', 'OFF'] as const;
+export const DEV_FILES_EDITOR_MODES = [
+  'AUTO',
+  'SERVER',
+  'URL',
+  'OFF',
+] as const satisfies readonly DevFilesEditorMode[];
 /**
- * The editors the setting knows: each fills the command (`SERVER`) and the URL (`URL`) it leaves
- * empty; `custom` is the URL template alone.
+ * {@link DevFilesEditorPreset}'s values, for the schemas and the Debug tools tab's select.
  * Only the protocol's two sides use it: the dev files client and the dev server (by path, in
  * `devTools/`).
  * @internal
@@ -179,7 +204,7 @@ export const DEV_FILES_EDITOR_PRESETS = [
   'sublime',
   'zed',
   'custom',
-] as const;
+] as const satisfies readonly DevFilesEditorPreset[];
 
 /**
  * The developer's editor setting, its values: `aekasha.local.json`'s `editor`.
@@ -188,8 +213,8 @@ export const DEV_FILES_EDITOR_PRESETS = [
  * @internal
  */
 export type DevFilesEditorSettings = {
-  mode: (typeof DEV_FILES_EDITOR_MODES)[number];
-  preset?: (typeof DEV_FILES_EDITOR_PRESETS)[number];
+  mode: DevFilesEditorMode;
+  preset?: DevFilesEditorPreset;
   /** `SERVER`'s command, its arguments split as a shell would (`code`, `idea`, a full path) */
   command?: string;
   /** `URL`'s template, for `custom` or over the preset's */
@@ -204,7 +229,14 @@ export type DevFilesEditorSettings = {
  * @internal
  */
 export type DevFilesSettingsBody = {
+  /** The file's values over the project's default over the defaults */
   settings: { editor: DevFilesEditorSettings };
+  /** The keys the file sets of `editor`, as it sets them */
+  fileEditor: Partial<DevFilesEditorSettings>;
+  /** The project's default (`AppConfig.devFiles.editor` in `src/CONFIG.ts`), under the file's */
+  projectEditor: DevFilesProjectEditor;
+  /** `settings.editor` resolved, as the open route uses it */
+  editor: DevFilesEditorStatus;
   /** The file, repo-relative (`aekasha.local.json`) */
   file: string;
   /** False: there's no file, the values are the defaults */
@@ -212,6 +244,16 @@ export type DevFilesSettingsBody = {
   /** Why the file was read as the defaults (it isn't JSON or doesn't pass its schema) */
   warning: string | null;
 };
+
+/**
+ * The project's default of the editor setting: `AppConfig.devFiles.editor` in `src/CONFIG.ts`,
+ * which the dev server reads. Its mode and preset only: a command runs on the developer's machine,
+ * so it's only ever their own file's.
+ * Only the protocol's two sides use it: the dev files client and the dev server (by path, in
+ * `devTools/`).
+ * @internal
+ */
+export type DevFilesProjectEditor = Partial<Pick<DevFilesEditorSettings, 'mode' | 'preset'>>;
 
 /**
  * `PUT settings`' body: the values to change, a `null` removing its key from the file (the

@@ -27,7 +27,9 @@ export type BuiltInIconName =
   | 'droplet'
   | 'easel'
   | 'ecs'
+  | 'edit'
   | 'eraser'
+  | 'external'
   | 'fileAsterix'
   | 'fileCode'
   | 'fog'
@@ -51,6 +53,7 @@ export type BuiltInIconName =
   | 'personArmsUp'
   | 'pin'
   | 'playFill'
+  | 'plus'
   | 'postFx'
   | 'profiler'
   | 'redo'
@@ -88,7 +91,9 @@ const BUILT_IN_ICONS = {
   droplet: builtIn.dropletIcon,
   easel: builtIn.easelIcon,
   ecs: builtIn.ecsIcon,
+  edit: builtIn.editIcon,
   eraser: builtIn.eraserIcon,
+  external: builtIn.externalIcon,
   fileAsterix: builtIn.fileAsterixIcon,
   fileCode: builtIn.fileCodeIcon,
   fog: builtIn.fogIcon,
@@ -112,6 +117,7 @@ const BUILT_IN_ICONS = {
   personArmsUp: builtIn.personArmsUpIcon,
   pin: builtIn.pinIcon,
   playFill: builtIn.playFillIcon,
+  plus: builtIn.plusIcon,
   postFx: builtIn.postFxIcon,
   profiler: builtIn.profilerIcon,
   redo: builtIn.redoIcon,

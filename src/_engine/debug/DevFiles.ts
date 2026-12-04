@@ -337,6 +337,66 @@ export const readDevFile = async (path: string): Promise<DevFileRead | null> =>
 export const encodePNG = async (source: PNGSource, opts?: EncodePNGOpts): Promise<Blob> =>
   (await requireDevFiles())._encodePNG(source, opts);
 
+// p841 D5
+/** {@link openInEditorAsync}'s options: where in the file it opens. */
+export type OpenInEditorOpts = {
+  /** The line, from 1 (default 1; `search` wins) */
+  line?: number;
+  /** The column, from 1 (default 1, or where `search` was found) */
+  column?: number;
+  /** Literal text, up to 200 characters: the file opens at the first line holding it (an inline
+   * entry's `"appId": "<id>"` in its scene JSON), else at line 1 with a warning toast */
+  search?: string;
+};
+
+type OpenInEditorModule = typeof import('./_dbg__OpenInEditor');
+let openInEditorModule: Promise<OpenInEditorModule | null> | null = null;
+
+const loadOpenInEditor = () => {
+  openInEditorModule ??= loadDebugModuleAsync(
+    () => import('./_dbg__OpenInEditor'),
+    false,
+    'Open in editor'
+  ).then(
+    (ref) => ref?.current ?? null,
+    (err: unknown) => {
+      openInEditorModule = null;
+      throw err;
+    }
+  );
+  return openInEditorModule;
+};
+
+/**
+ * Opens a repo file in the developer's editor, as the Debug tools tab's Editor folder sets it
+ * (the gitignored `aekasha.local.json`, over `AppConfig.devFiles.editor`): the dev server launches
+ * the editor's command, or hands the browser an editor URL (`vscode://…`), which it opens in place
+ * (the page stays; the browser asks once whether to open the app). From the dev server's machine
+ * only. Debug env with the dev server only. Never rejects: a failure (no editor found, the setting
+ * `OFF`, a path outside the open roots or missing) is a debug toast saying why.
+ * @param path repo-relative and `/`-separated, under `src/`, `devTools/`, `hub/`, `docs/`,
+ *   `docsApp/` or `.claude/`, or a root `*.md`, `*.ts` or `*.json` file
+ * @returns true when the file was opened (launched, or its URL handed to the browser)
+ * @example
+ * ```ts
+ * import { openInEditorAsync } from 'aekasha/debug';
+ *
+ * // The camera's own JSON, then the scene JSON at the line that lists it
+ * await openInEditorAsync('src/app/scenes/scene01/scene01Camera.camera.json');
+ * await openInEditorAsync('src/app/scenes/scene01/scene01.scene.json', {
+ *   search: '"scene01Camera"',
+ * });
+ * ```
+ */
+export const openInEditorAsync = async (
+  path: string,
+  opts?: OpenInEditorOpts
+): Promise<boolean> => {
+  if (!IS_DEBUG_ENV) return false;
+  const module = await loadOpenInEditor().catch(() => null); // loadDebugModuleAsync logged it
+  return module ? module._openInEditorAsync(path, opts) : false;
+};
+
 /**
  * Calls `fn` after each gather the dev server runs (a dev files write, an editor save), with how
  * it went, the changed files and whether the page reloads next. A tool finds its own write by

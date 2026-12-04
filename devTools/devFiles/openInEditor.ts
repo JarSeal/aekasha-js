@@ -320,7 +320,10 @@ export const openInEditorAsync = async (
   const result = { path: target.repoPath, line, column, searchFound };
 
   if (editor.mode === 'OFF') {
-    throw new DevFilesError('NO_EDITOR', `The editor setting is OFF (${LOCAL_SETTINGS_FILE})`);
+    throw new DevFilesError(
+      'NO_EDITOR',
+      `The editor setting is OFF (${LOCAL_SETTINGS_FILE}, else AppConfig.devFiles.editor)`
+    );
   }
   if (editor.mode === 'URL' && !opts.isOverlay) {
     if (!editor.urlTemplate) {

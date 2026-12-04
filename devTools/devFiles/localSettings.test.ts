@@ -2,7 +2,7 @@ import fs from 'fs';
 import os from 'os';
 import path from 'path';
 import { afterAll, beforeEach, describe, expect, it } from 'vitest';
-import { readLocalSettings, updateLocalSettings } from './localSettings';
+import { parseProjectEditor, readLocalSettings, updateLocalSettings } from './localSettings';
 import { DevFilesError } from './http';
 
 // p841 D1: the developer's aekasha.local.json, here in a temporary folder
@@ -27,6 +27,8 @@ describe('readLocalSettings', () => {
   it('reads a missing file as the defaults', async () => {
     expect(await readLocalSettings(FILE)).toEqual({
       settings: { editor: { mode: 'AUTO' } },
+      fileEditor: {},
+      projectEditor: {},
       file: 'aekasha.local.json',
       exists: false,
       warning: null,
@@ -43,6 +45,16 @@ describe('readLocalSettings', () => {
     });
     expect(body.exists).toBe(true);
     expect(body.warning).toBeNull();
+  });
+
+  it('puts the project’s default between the defaults and the file’s values (p841 D2)', async () => {
+    const project = { mode: 'SERVER', preset: 'cursor' } as const;
+    expect((await readLocalSettings(FILE, project)).settings.editor).toEqual(project);
+    writeRaw(JSON.stringify({ editor: { preset: 'zed' } }));
+    const body = await readLocalSettings(FILE, project);
+    expect(body.settings.editor).toEqual({ mode: 'SERVER', preset: 'zed' });
+    expect(body.fileEditor).toEqual({ preset: 'zed' });
+    expect(body.projectEditor).toEqual(project);
   });
 
   it('keeps a top-level key it doesn’t know (a later branch’s settings)', async () => {
@@ -63,6 +75,27 @@ describe('readLocalSettings', () => {
     expect(body.exists).toBe(true);
     expect(body.warning).toMatch(/^aekasha\.local\.json: /);
     expect(body.warning).toMatch(warning);
+  });
+});
+
+describe('parseProjectEditor (AppConfig.devFiles.editor)', () => {
+  it('takes a mode and a preset', () => {
+    expect(parseProjectEditor(undefined)).toEqual({ editor: {}, warning: null });
+    expect(parseProjectEditor({ mode: 'URL', preset: 'vscode' })).toEqual({
+      editor: { mode: 'URL', preset: 'vscode' },
+      warning: null,
+    });
+  });
+
+  it.each([
+    ['a command', { mode: 'SERVER', command: 'rm -rf ~' }, /command/],
+    ['an unknown mode', { mode: 'TELEPATHY' }, /mode/],
+    ['an unknown preset', { preset: 'notepad' }, /preset/],
+    ['not an object', 'code', /src\/CONFIG\.ts/],
+  ])('ignores %s with a warning', (_name, value, warning) => {
+    const result = parseProjectEditor(value);
+    expect(result.editor).toEqual({});
+    expect(result.warning).toMatch(warning);
   });
 });
 
@@ -89,6 +122,18 @@ describe('updateLocalSettings', () => {
       later: { x: 1 },
       editor: { mode: 'URL', command: 'code' },
       $schema: './.schemas/localSettings.schema.json',
+    });
+  });
+
+  it('answers with the project’s default under the file’s values', async () => {
+    const body = await updateLocalSettings({ editor: { preset: 'cursor' } }, FILE, {
+      mode: 'SERVER',
+      preset: 'zed',
+    });
+    expect(body.settings.editor).toEqual({ mode: 'SERVER', preset: 'cursor' });
+    expect(readJson()).toEqual({
+      $schema: './.schemas/localSettings.schema.json',
+      editor: { preset: 'cursor' },
     });
   });
 

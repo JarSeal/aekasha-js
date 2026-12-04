@@ -9,6 +9,7 @@ import {
   DEV_FILES_EDITOR_MODES,
   DEV_FILES_EDITOR_PRESETS,
   type DevFilesEditorSettings,
+  type DevFilesProjectEditor,
   type DevFilesSettingsBody,
   type DevFilesSettingsUpdate,
 } from '../../src/_engine/debug/DevFilesProtocol';
@@ -18,7 +19,8 @@ import {
  * developer and machine, never read by a build or the app. The dev server reads it on every
  * request that needs it (an edit in the editor applies at once), and `PUT settings` writes it.
  * A missing file is the defaults; one that isn't JSON or fails the schema is the defaults with a
- * warning, and isn't written over (the developer fixes or deletes it). Its JSON Schema is
+ * warning, and isn't written over (the developer fixes or deletes it). The project's default
+ * (`AppConfig.devFiles.editor`, mode and preset only, `parseProjectEditor`) goes between the two. Its JSON Schema is
  * `.schemas/localSettings.schema.json` (`writeJsonSchemas`), named by the file's `$schema`.
  */
 
@@ -81,6 +83,28 @@ export const LocalSettingsSchema = z
   );
 
 export const DEFAULT_EDITOR_SETTINGS: DevFilesEditorSettings = { mode: 'AUTO' };
+
+/** `AppConfig.devFiles.editor`: no command (a key it doesn't know fails it) */
+const ProjectEditorSchema = z.strictObject({
+  mode: EditorSettingsSchema.shape.mode.optional(),
+  preset: EditorSettingsSchema.shape.preset,
+}) satisfies z.ZodType<DevFilesProjectEditor>;
+
+/**
+ * `AppConfig.devFiles.editor` as `src/CONFIG.ts` exports it, checked: an invalid one (a `command`,
+ * an unknown mode) is ignored with a warning, since the type alone doesn't stop it.
+ */
+export const parseProjectEditor = (
+  value: unknown
+): { editor: DevFilesProjectEditor; warning: string | null } => {
+  if (value === undefined) return { editor: {}, warning: null };
+  const result = ProjectEditorSchema.safeParse(value);
+  if (result.success) return { editor: result.data, warning: null };
+  return {
+    editor: {},
+    warning: `AppConfig.devFiles.editor in src/CONFIG.ts is ignored (${formatIssues(result.error)}): it takes a mode and a preset; a command goes in ${LOCAL_SETTINGS_FILE}`,
+  };
+};
 
 /**
  * `PUT settings`' body: a value per key, `null` removing it. Never `command`: the open route runs
@@ -146,25 +170,31 @@ const readFile = async (file: string): Promise<FileRead> => {
   return { kind: 'VALID', raw: raw as Record<string, unknown>, data: result.data };
 };
 
-const toBody = (read: FileRead): DevFilesSettingsBody => ({
-  settings: {
-    editor: {
-      ...DEFAULT_EDITOR_SETTINGS,
-      ...(read.kind === 'VALID' ? read.data.editor : undefined),
-    },
-  },
-  file: LOCAL_SETTINGS_FILE,
-  exists: read.kind !== 'MISSING',
-  warning: read.kind === 'INVALID' ? `${LOCAL_SETTINGS_FILE}: ${read.warning}` : null,
-});
+/** The settings without the resolved editor, which needs the server's environment (the plugin's) */
+export type LocalSettingsBody = Omit<DevFilesSettingsBody, 'editor'>;
+
+const toBody = (read: FileRead, projectEditor: DevFilesProjectEditor): LocalSettingsBody => {
+  const fileEditor = { ...(read.kind === 'VALID' ? read.data.editor : undefined) };
+  return {
+    settings: { editor: { ...DEFAULT_EDITOR_SETTINGS, ...projectEditor, ...fileEditor } },
+    fileEditor,
+    projectEditor: { ...projectEditor },
+    file: LOCAL_SETTINGS_FILE,
+    exists: read.kind !== 'MISSING',
+    warning: read.kind === 'INVALID' ? `${LOCAL_SETTINGS_FILE}: ${read.warning}` : null,
+  };
+};
 
 /**
- * The settings: the file's over the defaults.
+ * The settings: the file's over the project's default over the defaults.
  * @param file the file's absolute path (the repo root's by default; the tests' and the
  *   self-check's elsewhere)
+ * @param projectEditor `AppConfig.devFiles.editor`, parsed (`parseProjectEditor`)
  */
-export const readLocalSettings = async (file = path.join(ROOT, LOCAL_SETTINGS_FILE)) =>
-  toBody(await readFile(file));
+export const readLocalSettings = async (
+  file = path.join(ROOT, LOCAL_SETTINGS_FILE),
+  projectEditor: DevFilesProjectEditor = {}
+) => toBody(await readFile(file), projectEditor);
 
 /** The section with the update's values over it, a `null` removing its key */
 const mergeSection = (section: unknown, update: Record<string, unknown>) => {
@@ -184,14 +214,16 @@ let writeQueue: Promise<unknown> = Promise.resolve();
  * keys kept, `$schema` added, Prettier-formatted, written atomically, and not at all when nothing
  * changes. No backup and no save entry: it's the developer's file, not the repo's.
  * @param file as `readLocalSettings`'
+ * @param projectEditor as `readLocalSettings`'
  * @returns the settings after the write
  * @throws `INVALID_SCHEMA` for an update that fails the schema or sets `editor.command`;
  *   `INVALID_JSON` / `INVALID_SCHEMA` when the file on disk is invalid (never written over)
  */
 export const updateLocalSettings = (
   input: unknown,
-  file = path.join(ROOT, LOCAL_SETTINGS_FILE)
-): Promise<DevFilesSettingsBody> => {
+  file = path.join(ROOT, LOCAL_SETTINGS_FILE),
+  projectEditor: DevFilesProjectEditor = {}
+): Promise<LocalSettingsBody> => {
   const run = async () => {
     if (hasCommand(input)) {
       throw new DevFilesError(
@@ -226,7 +258,7 @@ export const updateLocalSettings = (
     const content = await formatDevFileJson(raw, file);
     const before = await fs.readFile(file, 'utf-8').catch(() => null);
     if (content !== before) writeFileAtomic(file, content);
-    return toBody({ kind: 'VALID', raw, data: result.data });
+    return toBody({ kind: 'VALID', raw, data: result.data }, projectEditor);
   };
   const next = writeQueue.then(run, run);
   writeQueue = next.catch(() => undefined);
