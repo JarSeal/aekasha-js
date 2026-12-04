@@ -1,4 +1,4 @@
-Status: in progress | Phases 1-4 implemented
+Status: in progress | Phases 1-5 implemented
 Category: Debugger, File system
 Epic: p840_create-and-save-item-or-entity.md
 Blocks: p842_create-dialog-framework-and-first-forms.md (the icons, and the open route "Create and open" calls)
@@ -195,8 +195,8 @@ Related: `devTools/devFiles/CLAUDE.md`, `src/_engine/debug/CLAUDE.md` (the Debug
 - **D8, the Hub's links.**
   - **The token:** `hubPlugin` adds the dev files' `<meta name="aek-dev-files">` to the dev Hub's
     pages, as the app page has it, filled when served and never on disk.
-  - **The click:** `hub.ts` posts the link's repo-relative path and line to `POST open`, handling
-    a `url` answer as D5 does.
+  - **The click:** the Hub's dev client (`_devClient.ts`, not `hub.ts`: Phase 5's As built) posts
+    the link's repo-relative path and line to `POST open`, handling a `url` answer as D5 does.
   - **The hrefs:** `openInEditorHref` keeps an `/__open-in-editor` href as the fallback for
     modified clicks, and it goes through D4's guard. Its path becomes repo-relative, so the built
     pages hold no absolute path of the machine that built them.
@@ -465,25 +465,70 @@ As built (step 2):
 - **Found by the run:** the material editor's Params tab failed to build (`updateText` on a `dd`
   made without `text`). It was fixed before the recording.
 
-### Phase 5: The Hub's links
+### Phase 5: The Hub's links — done
 
 1. The token in the dev Hub, `hub.ts`' click and the repo-relative hrefs (D8). The project default
    (`AppConfig.devFiles.editor`) needs nothing here: the server applies it (Phase 3).
 2. Checked on both machines.
 
+As built:
+
+- **The token:** `devFilesPlugin` (`DEV_FILES_PLUGIN_NAME`) gives the other plugins its token
+  through Vite's plugin `api` (`DevFilesPluginApi.getToken()`, null while `AEK_DEV_FILES=false`),
+  and `hubPlugin` finds it in `configResolved`. A dev build's shell writes
+  `<meta name="aek-dev-files" content="%AEK_DEV_FILES_TOKEN%">` (`HUB_DEV_FILES_TOKEN_PLACEHOLDER`,
+  `devTools/hub/devProtocol.ts`) next to the socket's meta, and `hubPlugin` fills both when it
+  serves a page (`fillPlaceholders`, the rebuilding page too): never on disk. It's the app page's
+  token.
+- **The click is the dev client's, not `hub.ts`' (D8 changed to match):** only dev pages have
+  editor links and only dev builds load `_devClient.ts`, so the public `hub.js` lost a handler it
+  never used. A plain left click reads the file and line back from the href
+  (`readOpenInEditorHref`, `devProtocol.ts`) and posts them to `POST open` with the token; a `url`
+  answer is clicked through a temporary `<a>`, as `_openInEditorAsync` does. A modified click
+  follows the href to Vite's route (Phase 2's handler, on the server).
+- **Errors are toasts** ("Not opened: <path>", `NO_EDITOR`'s with "(the app’s Debug tools →
+  Editor)", `NOT_LOCAL`'s "Files open from the dev server’s machine only"), from a chunk of their
+  own, `hub/_assets/ts/_devToasts.ts` (a toaster in the Hub's HUD root, `_kitRoot.ts`), loaded on
+  the first one. It's on `DEV_ONLY_SCRIPT_MODULES` (`HUB_DEV_TOASTS_FILE`) with the dev client.
+- **The protocol:** a Hub script imports the engine only through its entries, where the dev files'
+  names are internal, so `devProtocol.ts` re-exports `DEV_FILES_ROUTE_BASE`,
+  `DEV_FILES_TOKEN_HEADER`, `DEV_FILES_TOKEN_META` and the open's types from `DevFilesProtocol.ts`
+  (on `engineImports.test.ts`' list).
+- **The hrefs:** `openInEditorHref` (`markdown.ts`) takes an absolute path and writes it
+  repo-relative (`/__open-in-editor?file=src%2FCONFIG.ts%3A12`); the API pages' source links
+  (`api/render.ts`) use it now too. The `claude-md` links, `repo:` links and the roadmap's plan
+  links already did.
+- **Found while checking: fuzzy links.** markdown-it's `linkify` made a domain of a file name in
+  the text: "CLAUDE.md" linked `http://CLAUDE.md` (22 times, on the changelog and Writing Hub
+  pages), which redirects to Claude Code's docs (`.md`, `.sh`, `.py` are TLDs). `createHubMarkdown`
+  sets `fuzzyLink: false`: only a URL with its scheme links. The texture sets guide's two domains
+  are links now, and the authoring guide's Markdown line says so.
+- **Tests:** `devTools/hub/editorLinks.test.ts` (the repo-relative href, a `repo:` link in `dev`,
+  the href read back with a space, `#`, `&` and `:` in the path, the hrefs that aren't editor
+  links, and the fuzzy links). A public `yarn hub:build` holds no editor link, token meta or click
+  handler.
+- **Checked by hand (2026-12-04):** the `claude-md`, API source and `repo:` links (a file, a
+  heading, `.claude/`, the roadmap's plans and phases) open the file at their line.
+
 ### Phase 6: Hub and docs
 
 1. The Hub's debugger page: opening files, the setting, the modes and presets, WSL2 and the
    overlay's limit. The dev files page: the new routes.
-2. `devTools/devFiles/CLAUDE.md` (the routes, the settings file, the guard), `src/_engine/debug/CLAUDE.md`
-   (the Editor folder, the file links), `devTools/hub/CLAUDE.md` (the links), and the root
-   `CLAUDE.md`'s dev file server line (the settings file).
+2. `devTools/devFiles/CLAUDE.md` (the routes, the settings file, the guard, the plugin's `api`),
+   `src/_engine/debug/CLAUDE.md` (the Editor folder, the file links), `devTools/hub/CLAUDE.md` (the
+   links: repo-relative hrefs, the dev client's open and its `_devToasts.ts` chunk, the token meta
+   filled when served; its API Documentation line still says the source link is
+   `/__open-in-editor`), `hub/CLAUDE.md` (the Markdown bullet: `repo:` links open the editor
+   through the dev files; only a URL with its scheme is linked), and the root `CLAUDE.md`'s dev file
+   server line (the settings file).
 3. `readme.md`: opening files from the debugger. `yarn hub:build`.
 
 ### Phase 7: Versions and done
 
 `package.json` (an engine minor), `CHANGELOG.md` (Engine, Project), and
-`yarn checkVersions --against main`. Mark the plan done.
+`yarn checkVersions --against main`. Mark the plan done. The Project section also names Phase 5's
+fix: the Hub's Markdown no longer makes a domain of a file name (`CLAUDE.md` linked
+`http://CLAUDE.md`).
 
 ## Verification
 
