@@ -21,6 +21,7 @@ import {
 import { toggleProfilerWindow } from './Profiler';
 import { redoLastAction, undoLastAction } from './UndoRedo';
 import { saveScene, saveSpecific } from './SaveData';
+import { isInSnapshotWindow, runSnapshotKey } from './Snapshot';
 import { lwarn } from '../utils/Logger';
 import { getConfig } from '../kernel/config/Config';
 import { getReadOnlyLoopState, toggleAppPlay, toggleMainPlay } from '../kernel/loop/MainLoop';
@@ -523,6 +524,31 @@ const SAVE_SPECIFIC_KEY: DebugKeyEntry = {
   },
 };
 
+// p105 D2
+// Keydown: opens the snapshot window, and while it's open takes the snapshot. Ctrl/⌘+Enter is the
+// kit's multiline write chord, so in a text field outside the window it's the field's; in the
+// window the field loses the focus first, so a typed value (a width) is written, as the save keys
+// do. The take runs in the keydown: its user activation is what a folder's permission asks for.
+const SNAPSHOT_KEY: DebugKeyEntry = {
+  id: 'sc-snapshot',
+  groupId: 'aek:debugger',
+  type: 'KEY_DOWN',
+  chord: [
+    { key: 'Enter', ctrl: true },
+    { key: 'Enter', meta: true },
+  ],
+  name: 'Snapshot window, then take a snapshot (the Æ menu)',
+  fn: (e) => {
+    if (e.repeat) return;
+    if (isTypingInField()) {
+      if (!isInSnapshotWindow(document.activeElement)) return;
+      (document.activeElement as HTMLElement).blur();
+    }
+    e.preventDefault();
+    runSnapshotKey();
+  },
+};
+
 // F1 and F5 are the Runtime view's keys (the debug camera, prod test mode). In an editor view
 // their browser actions (help, reload) stay off, as before the lists per view: a key of its own
 const PREVENT_RUNTIME_F_KEYS_KEY: DebugKeyEntry = {
@@ -621,6 +647,7 @@ const RUNTIME_VIEW_DEBUG_KEY_BINDINGS: DebugKeyListEntry[] = [
   REDO_KEY,
   SAVE_SCENE_KEY,
   SAVE_SPECIFIC_KEY,
+  SNAPSHOT_KEY,
   ...createOrbitCameraHints('debug camera', 'Debug camera'),
   ...createAxesGizmoHints('debug camera', 'Axes gizmo, debug camera'),
   ...RAY_TESTER_HINTS,
@@ -642,6 +669,7 @@ const MATERIAL_EDITOR_VIEW_DEBUG_KEY_BINDINGS: DebugKeyListEntry[] = [
   REDO_KEY,
   SAVE_SCENE_KEY,
   SAVE_SPECIFIC_KEY,
+  SNAPSHOT_KEY,
   PREVENT_RUNTIME_F_KEYS_KEY,
   ...createOrbitCameraHints('view camera', 'Material editor'),
   ...createAxesGizmoHints('view camera', 'Axes gizmo'),

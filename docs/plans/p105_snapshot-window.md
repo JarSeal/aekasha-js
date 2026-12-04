@@ -1,4 +1,4 @@
-Status: draft | not-implemented
+Status: in progress | Phase 1 implemented
 Category: Snapshot, Debugger
 Related: `src/_engine/kernel/render/CLAUDE.md` (Snapshots), `src/_engine/debug/CLAUDE.md` (the Æ menu, the debug keys, the dev files), `hub/CLAUDE.md` and `docs/techniques/hub-authoring.md` (Hub images)
 
@@ -169,7 +169,7 @@ Related: `src/_engine/kernel/render/CLAUDE.md` (Snapshots), `src/_engine/debug/C
 
 ## Phases
 
-### Phase 1: The window, the key and Downloads
+### Phase 1: The window, the key and Downloads — done
 
 1. `debug/Snapshot.ts` (thin entry) and `debug/snapshot/_dbg__SnapshotWindow.ts`: the window
    kind, the settings (D3) with LS, the size presets and aspect lock, the file name template
@@ -178,6 +178,31 @@ Related: `src/_engine/kernel/render/CLAUDE.md` (Snapshots), `src/_engine/debug/C
    (D2), shown in the key shortcuts dialog through its `category`.
 3. Tests: the file name template, the presets and aspect lock, the settings' LS round trip, the
    key's open-then-take and text field rule, the menu item (`_dbg__OnScreenTools.test.ts`).
+
+As built:
+
+- Grounding moved: the key's group is `groupId: 'aek:debugger'` (p770; no `category`), rebindable
+  through `AppConfig.debugKeyBindings` (`debugKeys` is deprecated). The key is in the Runtime and
+  the material editor views' lists.
+- One window, not a kind: `registerDraggableWindow(SNAPSHOT_WINDOW_ID = 'aekSnapshot')` at the
+  module's load, `keepInViews`, as the profiler's (a kind's windows are removed on close). Not
+  `saveToLS`: its module loads on the first open, so a window restored after a reload would have
+  no content; its place is kept for the session.
+- Escape: the kit's overlay stack closes dialogs only, so the window listens for it on its element
+  (bubble phase, after an open list's or typed text's own Escape, which stop it) and closes.
+- The thin entry `debug/Snapshot.ts`: `openSnapshotWindow`, `runSnapshotKey` (open, or take while
+  open: the take runs inside the keydown, the module kept loaded for it) and `isInSnapshotWindow`.
+  The key blurs a text field in the window first; a text field elsewhere keeps the chord.
+- The settings are `snapshot/_dbg__SnapshotSettings.ts` (types, defaults, `toSnapshotSettings`
+  validating each stored field, the presets, `setSnapshotSide` with the aspect lock,
+  `resolveSnapshotSamples`, the memory estimate, `HUB_IMAGE_SIZES`), read on the window's first
+  build (not at the module's load). "Canvas" is the drawing buffer's size (what the screen shows,
+  pixel for pixel), "Canvas × 2" twice it, both scaled down to fit `MAX_SNAPSHOT_SIZE`.
+- The samples row is `Auto (n)` / Off / 2 / 4, disabled while the PostFX path renders (it has its
+  own passes). PostFX, the camera and the samples rows read their reasons on every refresh (500 ms
+  while open: the canvas, the scene and the file name's time).
+- The window's rows refresh on a 500 ms timer while it's open, cleared with the content.
+- `_dbg__OnScreenTools.ts` exports its key hint helper as `getDebugKeyHint` (the Take button's).
 
 ### Phase 2: The picked folder
 

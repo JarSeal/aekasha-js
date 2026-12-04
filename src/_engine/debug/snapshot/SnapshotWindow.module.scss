@@ -1,0 +1,70 @@
+// The snapshot window (_dbg__SnapshotWindow.ts, p105): on the tokens, unlayered (p806 D9). The
+// settings' grid over the footer: the Take button and the last snapshot.
+
+.footer {
+  display: flex;
+  flex-direction: column;
+  gap: var(--aek-space-3);
+  margin-top: var(--aek-space-3);
+  padding-top: var(--aek-space-3);
+  border-top: 1px solid var(--aek-border);
+}
+
+.takeButton {
+  width: 100%;
+}
+
+.last {
+  display: flex;
+  flex-direction: column;
+  gap: var(--aek-space-2);
+
+  &[hidden] {
+    display: none;
+  }
+}
+
+.lastHeading {
+  margin: 0;
+  font-size: var(--aek-font-size-sm);
+  font-weight: 600;
+}
+
+// A transparent snapshot shows on a checkerboard, the colour field's
+.thumbnail {
+  display: block;
+  max-width: 100%;
+  max-height: calc(var(--aek-space-7) * 4);
+  margin: 0 auto;
+  object-fit: contain;
+  background: repeating-conic-gradient(
+      var(--aek-surface-hover) 0% 25%,
+      var(--aek-surface) 0% 50%
+    )
+    0 0 / 16px 16px;
+  border: 1px solid var(--aek-border);
+}
+
+.caption {
+  margin: 0;
+  color: var(--aek-text-muted);
+  font-size: var(--aek-font-size-sm);
+  overflow-wrap: anywhere;
+}
+
+.lastButtons {
+  display: flex;
+  gap: var(--aek-space-2);
+}
+
+// Choose folder…, Set as default, Reset default: wrapping in a narrow window
+.folderButtons {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--aek-space-2);
+  margin-bottom: var(--aek-space-2);
+
+  &[hidden] {
+    display: none;
+  }
+}

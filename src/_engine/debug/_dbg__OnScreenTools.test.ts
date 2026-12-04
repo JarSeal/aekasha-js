@@ -42,6 +42,11 @@ vi.mock(import('../kernel/camera/Camera'), async (importOriginal) => ({
 }));
 const about = vi.hoisted(() => ({ open: vi.fn() }));
 vi.mock(import('./_dbg__About'), () => ({ openAboutDialog: about.open }));
+const snapshot = vi.hoisted(() => ({ open: vi.fn() }));
+vi.mock(import('./Snapshot'), async (importOriginal) => ({
+  ...(await importOriginal()),
+  openSnapshotWindow: snapshot.open,
+}));
 // The saves' states are this test's (`_dbg__SaveData.test.ts` has the saves)
 const save = vi.hoisted(() => ({
   isSaving: false,
@@ -210,7 +215,7 @@ describe('the Æ menu (p355 §2.2)', () => {
   const getItem = (label: string) =>
     getItems().find((item) => item.textContent?.startsWith(label)) as HTMLElement;
 
-  it('is the Æ button’s menu: Save scene, Save specific data…, a separator, About Ækasha', () => {
+  it('is the Æ button’s menu: the saves, Take snapshot…, a separator, About Ækasha', () => {
     const aekasha = getTool('Ækasha menu');
     expect(aekasha.getAttribute('aria-haspopup')).toBe('menu');
     aekasha.focus();
@@ -219,6 +224,7 @@ describe('the Æ menu (p355 §2.2)', () => {
     expect(getItems().map((item) => item.querySelector('.aekMenu__label')?.textContent)).toEqual([
       'Save scene',
       'Save specific data…',
+      'Take snapshot…',
       'About Ækasha',
     ]);
     expect(getMenu()?.querySelectorAll('[role="separator"]')).toHaveLength(1);
@@ -227,9 +233,18 @@ describe('the Æ menu (p355 §2.2)', () => {
     expect(getItem('Save specific data…').getAttribute('aria-keyshortcuts')).toBe(
       'Control+Shift+S'
     );
+    expect(getItem('Take snapshot…').getAttribute('aria-keyshortcuts')).toBe('Control+Enter');
     click(getItem('About Ækasha'));
     expect(getMenu()).toBeNull();
     expect(about.open).toHaveBeenCalledTimes(1);
+  });
+
+  it('opens the snapshot window from Take snapshot…, which is never disabled', () => {
+    click(getTool('Ækasha menu'));
+    expect(getItem('Take snapshot…').hasAttribute('aria-disabled')).toBe(false);
+    click(getItem('Take snapshot…'));
+    expect(getMenu()).toBeNull();
+    expect(snapshot.open).toHaveBeenCalledTimes(1);
   });
 
   it('disables Save scene with its reason, read on every open', () => {
