@@ -103,7 +103,19 @@ const parseJsonBody = (body: Buffer) => {
   }
 };
 
-export const devFilesPlugin = (): Plugin => {
+/** The dev files plugin's name, which another plugin finds it by (`DevFilesPluginApi`) */
+export const DEV_FILES_PLUGIN_NAME = 'vite-plugin-aek-dev-files';
+
+/**
+ * The dev files plugin's `api`, for the other dev plugins (Vite's way for plugins to talk): the
+ * Hub's dev pages carry the token, as the app page does (p841 D8)
+ */
+export type DevFilesPluginApi = {
+  /** The token the routes need, null while they're off (`AEK_DEV_FILES=false`) */
+  getToken: () => string | null;
+};
+
+export const devFilesPlugin = (): Plugin<DevFilesPluginApi> => {
   const isEnabled = process.env.AEK_DEV_FILES !== 'false';
   const isLANAllowed = process.env.AEK_DEV_FILES_LAN === 'true';
   const areFaultsOn = process.env.AEK_DEV_FILES_FAULTS === 'true';
@@ -118,8 +130,9 @@ export const devFilesPlugin = (): Plugin => {
   const editorEnv = readEditorEnv();
 
   return {
-    name: 'vite-plugin-aek-dev-files',
+    name: DEV_FILES_PLUGIN_NAME,
     apply: 'serve',
+    api: { getToken: () => (isEnabled ? token : null) },
     configureServer(server) {
       const stage = isEnabled ? createStage() : null;
       server.httpServer?.once('close', () => stage?.dispose());

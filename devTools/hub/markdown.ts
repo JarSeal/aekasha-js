@@ -4,6 +4,7 @@ import MarkdownIt from 'markdown-it';
 import type StateBlock from 'markdown-it/lib/rules_block/state_block.mjs';
 import type StateCore from 'markdown-it/lib/rules_core/state_core.mjs';
 import type Token from 'markdown-it/lib/token.mjs';
+import { HUB_OPEN_IN_EDITOR_ROUTE } from './devProtocol';
 import type { HubDiagnostics } from './diagnostics';
 import type { HubEmbedState } from './embed';
 import { hashContent } from './hash';
@@ -403,11 +404,13 @@ const REPO_LINK_PREFIX = 'repo:';
 const isRepoLink = (href: string) => href.startsWith(REPO_LINK_PREFIX);
 
 /**
- * The editor link `hub.ts` fetches instead of following (Vite's `/__open-in-editor`), as the API
- * pages' source links do
+ * A dev page's editor link (`data-hub-open-in-editor`), for an absolute `file`: the Hub's dev
+ * client posts its file and line to the dev files' `open` route (`readOpenInEditorHref`), and a
+ * modified click follows it to Vite's `/__open-in-editor`, which the dev files plugin answers. The
+ * path is repo-relative, so a page holds no path of the machine that built it.
  */
 export const openInEditorHref = (file: string, line: number) =>
-  `/__open-in-editor?file=${encodeURIComponent(`${file}:${line}`)}`;
+  `${HUB_OPEN_IN_EDITOR_ROUTE}?file=${encodeURIComponent(`${toRepoPath(file)}:${line}`)}`;
 
 /**
  * Resolves a `repo:` href: GitHub at the build's commit (`public`), or the editor at the

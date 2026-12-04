@@ -11,8 +11,10 @@ import { getProjectMetadata, type ProjectMetadata } from './projectMetadata';
 import {
   HUB_API_REBUILDING_STATUS,
   HUB_DEV_EVENT,
+  HUB_DEV_FILES_TOKEN_PLACEHOLDER,
   HUB_DEV_SOCKET_PLACEHOLDER,
 } from './hub/devProtocol';
+import { DEV_FILES_PLUGIN_NAME, type DevFilesPluginApi } from './devFilesPlugin';
 import { createHubDevRunner } from './hub/devRunner';
 import {
   HUB_CONFIG_FILE,
@@ -39,6 +41,8 @@ import { getHubContentType, resolveHubRoute } from './hub/serve';
  * - An API page requested while the API docs are stale gets the rebuilding page
  *   (`HUB_API_REBUILDING_STATUS`), which reloads on the `api` event. The builds take the last good
  *   model (`api: 'last'`, from the cache file at first).
+ * - A page gets the HMR socket's path and token and the dev file server's token (its `api`,
+ *   `devFilesPlugin.ts`: the editor links post to its `open` route) when it's served, never on disk.
  */
 
 const RED = '\x1b[31m';
@@ -61,9 +65,15 @@ export const hubPlugin = (): Plugin => {
   /** Stops the watching and the pending run: on the HTTP server's close, or in middleware mode
    * (no HTTP server) on Vite's `closeBundle` when the dev server closes (H3) */
   let dispose = () => {};
+  let devFiles: DevFilesPluginApi | undefined;
   return {
     name: 'vite-plugin-aek-hub',
     apply: 'serve',
+    configResolved(config) {
+      devFiles = config.plugins.find((plugin) => plugin.name === DEV_FILES_PLUGIN_NAME)?.api as
+        | DevFilesPluginApi
+        | undefined;
+    },
     closeBundle() {
       dispose();
     },
@@ -120,11 +130,16 @@ export const hubPlugin = (): Plugin => {
         );
       }
 
-      /** The socket path and token, for the dev client (never written to disk) */
+      /** The socket path and token, for the dev client */
       const socketPath = () =>
         server.config.server.ws === false
           ? ''
           : `${server.config.base}?token=${encodeURIComponent(server.config.webSocketToken)}`;
+      /** A page's tokens, filled when it's served */
+      const fillPlaceholders = (html: string) =>
+        html
+          .replace(HUB_DEV_SOCKET_PLACEHOLDER, socketPath)
+          .replace(HUB_DEV_FILES_TOKEN_PLACEHOLDER, () => devFiles?.getToken() ?? '');
 
       const serve = async (pathname: string, res: ServerResponse) => {
         const build = await runner.getBuildAsync();
@@ -144,13 +159,13 @@ export const hubPlugin = (): Plugin => {
             'Cache-Control': 'no-cache',
             'Retry-After': '5',
           });
-          res.end(rebuildingHtml.replace(HUB_DEV_SOCKET_PLACEHOLDER, socketPath()));
+          res.end(fillPlaceholders(rebuildingHtml));
           return;
         }
         const file = route.kind === 'file' ? route.file : path.join(HUB_DEV_OUT_DIR, '404.html');
         let content: string | Buffer = fs.readFileSync(file);
         if (file.endsWith('.html')) {
-          content = content.toString('utf-8').replace(HUB_DEV_SOCKET_PLACEHOLDER, socketPath());
+          content = fillPlaceholders(content.toString('utf-8'));
         }
         res.writeHead(route.kind === 'file' ? 200 : 404, {
           'Content-Type': getHubContentType(file),

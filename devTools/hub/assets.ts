@@ -10,6 +10,7 @@ import { hashContent } from './hash';
 import { hubKitStandInsPlugin } from './kitStandIns';
 import {
   HUB_DEV_CLIENT_FILE,
+  HUB_DEV_TOASTS_FILE,
   HUB_DIR,
   HUB_SCSS_ENTRY,
   HUB_STATIC_ASSET_DIRS,
@@ -145,11 +146,11 @@ type RollupErrorLike = Error & { loc?: { file?: string; line?: number }; id?: st
 export const HUB_DEV_CLIENT_OUT_PATH = `${ASSETS_URL_DIR}hub-dev.js`;
 
 /**
- * The modules only a `dev` build may bundle: the dev client. A `public` build with one of them is
+ * The modules only a `dev` build may bundle: the dev client and its toasts' chunk. A `public` build with one of them is
  * an error (`buildScripts`). The component library (`_components.ts`) left it in p803 Phase 8: the
  * public Hub's UI kit pages run its demos.
  */
-const DEV_ONLY_SCRIPT_MODULES = [HUB_DEV_CLIENT_FILE];
+const DEV_ONLY_SCRIPT_MODULES = [HUB_DEV_CLIENT_FILE, HUB_DEV_TOASTS_FILE];
 
 /** The scripts, and the files outside `hub/` they were built from */
 export type HubBuiltScripts = {
