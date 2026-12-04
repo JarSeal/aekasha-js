@@ -23,8 +23,14 @@ vi.mock(import('./DebuggerGUI'), () => ({
 }));
 const options = vi.hoisted(() => ({ gatherToasts: true }));
 const NOTE_KEY = 'AEK_devFilesGatherNote';
+const RELOAD_SCENE_KEY = 'AEK_devFilesReloadScene';
+const scene = vi.hoisted(() => ({ id: 'forest' as string | null }));
+vi.mock(import('../kernel/scene/Scene'), () => ({
+  getCurrentSceneId: () => scene.id as string,
+}));
 vi.mock(import('./DevFiles'), () => ({
   DEV_FILES_GATHER_NOTE_KEY: 'AEK_devFilesGatherNote' as const,
+  DEV_FILES_RELOAD_SCENE_KEY: 'AEK_devFilesReloadScene' as const,
   isDevFilesOptionOn: (option: string) => option === 'gatherToasts' && options.gatherToasts,
 }));
 vi.mock(import('../ui/core/CMP'), () => {
@@ -58,6 +64,7 @@ beforeEach(() => {
   for (const key of Object.keys(storage)) delete storage[key];
   toasts.added.length = 0;
   options.gatherToasts = true;
+  scene.id = 'forest';
 });
 
 describe("a gather is this page's", () => {
@@ -95,7 +102,8 @@ describe('the toasts', () => {
       ['success', 'Saved 2 files'],
       ['warning', 'The gather used the sources of assets that failed to build'],
     ]);
-    expect(storage).toEqual({});
+    // The note is taken; the scene stays for the scene load (p842 Phase 4)
+    expect(storage[NOTE_KEY]).toBeUndefined();
   });
 
   it('carries a save’s warnings over the reload, with or without its files (p355 Phase 6)', () => {
@@ -147,5 +155,39 @@ describe('the toasts', () => {
     _showGatherNoteAfterReload();
     expect(toasts.added).toEqual([]);
     expect(storage).toEqual({});
+  });
+});
+
+describe("the scene a reload after this page's writes comes back to (p842 Phase 4)", () => {
+  const kept = () => {
+    const raw = storage[RELOAD_SCENE_KEY];
+    return raw ? (JSON.parse(raw) as { sceneId: string }).sceneId : null;
+  };
+
+  it('is kept when its own gather reloads the page, the toasts on or off', () => {
+    _rememberWrittenPaths([MAT]);
+    _handleOwnGather(gather());
+    expect(kept()).toBe('forest');
+    expect(typeof (JSON.parse(storage[RELOAD_SCENE_KEY]) as { at: unknown }).at).toBe('number');
+
+    delete storage[RELOAD_SCENE_KEY];
+    options.gatherToasts = false;
+    scene.id = 'desert';
+    _rememberWrittenPaths([MAT]);
+    _handleOwnGather(gather());
+    expect(kept()).toBe('desert');
+  });
+
+  it("isn't kept without a reload, after a failed gather, for another's or before a scene", () => {
+    _rememberWrittenPaths([MAT]);
+    _handleOwnGather(gather({ willReload: false }));
+    _rememberWrittenPaths([MAT]);
+    _handleOwnGather(gather({ status: 'failed', willReload: false }));
+    _rememberWrittenPaths([MAT]);
+    _handleOwnGather(gather({ files: [SKY] }));
+    expect(kept()).toBeNull();
+    scene.id = null;
+    _handleOwnGather(gather({ files: [MAT] }));
+    expect(kept()).toBeNull();
   });
 });

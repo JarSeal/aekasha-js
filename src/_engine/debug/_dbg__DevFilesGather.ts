@@ -2,9 +2,16 @@
 // event naming one is this page's. A gather the reload follows leaves a note in sessionStorage,
 // which the debug boot shows after the reload (`showDevFilesGatherNote`); a failed one, or one
 // without a reload, toasts at once. Gathers an editor save set off name none of the paths: no toast.
+// A reload this page's writes set off comes back to the scene it was on (p842 Phase 4): the gather
+// leaves its id in sessionStorage too, which the first scene load takes.
 import { CMP } from '../ui/core/CMP';
 import { addDebugToast } from './DebuggerGUI';
-import { DEV_FILES_GATHER_NOTE_KEY, isDevFilesOptionOn } from './DevFiles';
+import { getCurrentSceneId } from '../kernel/scene/Scene';
+import {
+  DEV_FILES_GATHER_NOTE_KEY,
+  DEV_FILES_RELOAD_SCENE_KEY,
+  isDevFilesOptionOn,
+} from './DevFiles';
 import type { DevDataGatheredEvent } from './DevFilesProtocol';
 import styles from './DevFiles.module.scss';
 
@@ -119,10 +126,25 @@ export const _showGatherToasts = (note: GatherNote) => {
   for (const warning of note.warnings ?? []) addDebugToast({ type: 'warning', ...warning });
 };
 
-/** The dev files' gather listener, before the tools' own: toasts, or a note for the reload */
+// p842 Phase 4
+/** Leaves the current scene for the first load after the reload (`takeDevFilesReloadSceneId`) */
+export const _keepSceneForReload = (now = Date.now()) => {
+  const sceneId = getCurrentSceneId();
+  if (!sceneId) return;
+  try {
+    sessionStorage.setItem(DEV_FILES_RELOAD_SCENE_KEY, JSON.stringify({ sceneId, at: now }));
+  } catch {
+    // No sessionStorage: the reload loads the start scene
+  }
+};
+
+/** The dev files' gather listener, before the tools' own: the scene kept for the reload, and
+ * toasts or a note for the reload */
 export const _handleOwnGather = (event: DevDataGatheredEvent) => {
   const files = _takeOwnGatherFiles(event);
-  if (!files.length || !isDevFilesOptionOn('gatherToasts')) return;
+  if (!files.length) return;
+  if (event.status === 'done' && event.willReload) _keepSceneForReload();
+  if (!isDevFilesOptionOn('gatherToasts')) return;
   if (event.status === 'failed') {
     addDebugToast({
       type: 'alert',

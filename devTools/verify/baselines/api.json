@@ -7,6 +7,20 @@
       "setAxesGizmoInMainCamera": "Function",
       "setAxesGizmoVisible": "Function"
     },
+    "src/_engine/debug/CreateForms.ts": {
+      "_getCreateForm": "Function",
+      "_getCreateForms": "Function",
+      "CreateContext": "TypeAlias",
+      "CreateField": "TypeAlias",
+      "CreateFieldKind": "TypeAlias",
+      "CreateFieldOption": "TypeAlias",
+      "CreateFormDef": "TypeAlias",
+      "CreateFormGroup": "TypeAlias",
+      "CreateValues": "TypeAlias",
+      "CreateWrite": "TypeAlias",
+      "openCreateDialog": "Function",
+      "registerCreateForm": "Function"
+    },
     "src/_engine/debug/DebuggerGUI.ts": {
       "addDebugToast": "Function",
       "addDebugToastWhenReady": "Function",
@@ -93,6 +107,7 @@
     "src/_engine/debug/DevFiles.ts": {
       "DEFAULT_SAVE_HISTORY_SIZE": "Variable",
       "DEV_FILES_GATHER_NOTE_KEY": "Variable",
+      "DEV_FILES_RELOAD_SCENE_KEY": "Variable",
       "DevDataGatheredEvent": "Reference",
       "DevFileRead": "TypeAlias",
       "DevFilesClientErrorCode": "TypeAlias",
@@ -122,6 +137,7 @@
       "PNGSource": "TypeAlias",
       "readDevFile": "Function",
       "showDevFilesGatherNote": "Function",
+      "takeDevFilesReloadSceneId": "Function",
       "writeConfirmedDevFiles": "Function",
       "writeDevFiles": "Function"
     },
@@ -7480,6 +7496,14 @@
       "unregisterControllerKind"
     ],
     "aekasha/debug": [
+      "CreateContext",
+      "CreateField",
+      "CreateFieldKind",
+      "CreateFieldOption",
+      "CreateFormDef",
+      "CreateFormGroup",
+      "CreateValues",
+      "CreateWrite",
       "DebugKeyBindingConfig",
       "DebugKeyBindingsConfig",
       "DebugKeyEntry",
@@ -7526,6 +7550,7 @@
       "DevFilesTemplateWrite",
       "DevFilesUnavailableReason",
       "DevFilesWriteStatus",
+      "DevIndexRow",
       "EncodePNGOpts",
       "EntityWindowOpener",
       "GPUMemoryResource",
@@ -7559,6 +7584,7 @@
       "markDebugHelper",
       "onDevDataGathered",
       "onGpuFrameTime",
+      "openCreateDialog",
       "openDebuggerTab",
       "openInEditorAsync",
       "openProfilerTab",
@@ -7566,6 +7592,7 @@
       "readDevFile",
       "recordOrCoalesceUndoRedoAction",
       "recordUndoRedoAction",
+      "registerCreateForm",
       "registerEntityWindowOpener",
       "registerGPUMemorySource",
       "registerSaveSource",

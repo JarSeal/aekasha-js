@@ -1,4 +1,4 @@
-Status: in progress | Phases 1-3 implemented
+Status: in progress | Phases 1-4 implemented
 Category: Debugger, File system, UI kit
 Epic: p840_create-and-save-item-or-entity.md
 Blocks: p843_create-forms-for-assets.md, p844_create-scenes-and-scene-entries.md, p845_physics-objects-in-scene-json.md (soft: its Create forms only), p846_character-assets-in-json.md (soft: its Create form only)
@@ -415,7 +415,7 @@ As built:
 - **Left for Phase 7:** the UI kit forms page's combobox section (`::: demo combobox`, its
   reference table) and `src/_engine/ui/CLAUDE.md`'s line.
 
-### Phase 4: The registry, the descriptors and the dialog
+### Phase 4: The registry, the descriptors and the dialog — done
 
 1. `registerCreateForm`, `openCreateDialog`, `createIdPicker` (D1-D3), the thin module and its
    `_dbg__` implementation.
@@ -424,6 +424,106 @@ As built:
    `validateGatheredJson` on `toFiles(defaults)` and on a filled example. It's listed in
    `engineImports.test.ts`.
 4. The reload check (Notices): the same scene after a create, recorded in "As built".
+
+As built (sections 1-4):
+
+- **The registry** stays in the thin `debug/CreateForms.ts` (the save sources' pattern: the
+  implementation reads it), not handed to a `_dbg__CreateForms.ts`: `registerCreateForm(def)`
+  (returns the remover; a type again replaces its form), `openCreateDialog(type, preset?)` (void;
+  loads `create/_dbg__CreateDialog.ts`; an unknown type warns), `_getCreateForms` /
+  `_getCreateForm` (`@internal`, for Phase 5). On `aekasha/debug` with the types
+  `CreateFormDef`, `CreateField`, `CreateFieldKind`, `CreateFieldOption`, `CreateFormGroup`,
+  `CreateContext`, `CreateValues`, `CreateWrite`. `DevIndexRow` is public now (on the entry, no
+  longer `@internal`): `CreateContext.index` carries it.
+- **What D1 / D2 didn't have:**
+  - `CreateFormDef.schema`: the `.schemas/` name (`'skyBox'`); the dialog writes the `$schema`
+    first in the JSON, relative to the file (`toFiles` writes none).
+  - `CreateFormDef.suggestedFolders?(ctx)`: the folder field's suggestions after the default and
+    the scene's folder (the toolkit's `skyboxes/<id>/`).
+  - `idSpace` and a field's `ref` take a type or a list.
+  - A variant's choices are `options`, else its `variants`' keys; up to four a segmented control,
+    more a select. Two choices' fields may share a key (and its value).
+  - A preset's `id` and `folder` fill those fields; the rest are values over the defaults.
+- **The modules** (`debug/create/`):
+  - `_dbg__CreateFiles.ts`, the logic without a page, types only (the forms' test imports it):
+    the first values (each default copied, a shared key's first field deciding), the shown fields,
+    the id's format and id space, the folder's form (`src/app/` or `src/toolkit/`, plain names),
+    `buildCreateWrites` (`toFiles`, the `$schema`, every write `expectedHash: null`),
+    `findIssueField` (the shown field whose `jsonPath`, else `key`, is the issue's path or its
+    longest prefix by whole segments) and `addToSceneList`.
+  - `_dbg__CreateFields.ts`: a descriptor's kit field on the dialog's values, a variant's
+    choices' fields after it, hidden while another choice (or a hidden variant) is shown.
+  - `_dbg__IdPicker.ts`: `createIdPicker({ type, getIndex?, …combobox props })`, the
+    debugger's: the index's rows of the type(s), a source-only texture left out, grouped by type
+    when there are several, a preview `<img>` from `previewUrl`, "not in the index" for a custom
+    id; the options built again only when the index changes.
+  - `_dbg__CreateFolders.ts`: the listings, kept for the page's life. The dialog's open lists
+    two levels under `src/app/` and `src/toolkit/`; a picked folder is listed next. A listing that
+    arrives while the list is open shows on the next keystroke (the combobox has no redraw of an
+    open list). A `file` field lists the dialog's folder with its extensions.
+  - `_dbg__CreateDialog.ts` and `CreateDialog.module.scss`: the dialog.
+- **The dialog** (`aekCreate`, 640 × 640, `closeOnEscape`): Id (a live text field, its checks
+  and "`<path>` exists" from the index), Folder (an `allowCustom` combobox, "new folder",
+  normalized to a `/` at the end on each write), the form's fields, "Add to scene `<name>`" (D8),
+  "Will create" (each path, the scene JSON's line "(the id added to `<list>`)", or "An id and a
+  folder first"). The footer: Cancel, Create and open, Create (primary, the form's submit through
+  `form`).
+  - At the open it asks the server: Create is off (and the form's error says why) without the dev
+    files; "Create and open" is off with the reason while the editor setting is `OFF` or `URL`
+    without a template.
+  - **A submit:** the form's checks, then the scene JSON read (D8), the dry run, then
+    `writeDevFiles` (its own "Confirm writes" dry run and dialog when the setting is on; Cancel is
+    the form's "Cancelled: nothing was written"). The dry run's refusals: `INVALID_SCHEMA` on the
+    JSON's fields by path (any other on the form's error, with the file and the path), a
+    `CONFLICT` on a created file on the id ("`<path>` exists"), on the scene JSON the form's error
+    ("changed since it was read: create again"), `LAYOUT` on the folder. A server's error stays on
+    its field (the form counts it, so it blocks the next submit) until that field changes; a
+    change of the id or the folder clears both (the path is both).
+  - **Done:** a success toast "Created" (`<path>`, ", added to `<scene>`"), the editor for
+    "Create and open", the dialog closed. The gatherer's reload is held (an `onDevDataGathered`
+    listener returning a promise, up to its 2 s) until the editor was asked. Closed during a
+    submit (Escape): nothing more is sent, the hold let go.
+  - **One at a time:** the same type without a preset brings the open one back (the focus on its
+    id); another type or a preset replaces it, asking first ("Discard the new …?", an alert
+    `aekCreateDiscard`, Keep editing / Discard) when its values changed.
+- **Add to scene (D8):** offered when the form has `sceneList` and the scene a JSON file, checked
+  by default. The scene JSON is read at the submit and written last in the batch with the new id
+  appended (a list made when missing, the rest as read, `__saveData` too), its hash as
+  `expectedHash`.
+- **The forms' test** is `devTools/gather/createForms.test.ts` (`_dbg__CreateFiles.ts` on
+  `engineImports.test.ts`' list). `CREATE_FORMS` lists each descriptor module with its filled
+  examples, empty until Phase 6; a test fails on a `_dbg__*CreateForm.ts` under `src/` the table
+  lacks or one without an example (so Phase 6's modules are `_dbg__<Type>CreateForm.ts`, not D2's
+  `<type>CreateForm.ts`: debug-only modules have the `_dbg__` name). Per form, its defaults and
+  each example, as the dialog builds the writes: the id; the default and suggested folders (their
+  form, and a file there against the layout rules); `.schemas/<schema>.schema.json` exists; the
+  suffix is a gathered type's and in the `idSpace`; the first write is the JSON at
+  `<folder><id><suffix>`; every write against the layout rules, a JSON through
+  `validateGatheredJson`, a template through `checkTemplateWrite`; `sceneList` among the scene
+  schema's keys (an unknown key passes the schema silently) and a minimal scene JSON with the id
+  appended validated. A sample camera form checks the check (each problem reported).
+- **The reload check** (2026-12-04, the app on the dev server, WebGL, a camera form with "Add to
+  scene" from `testDebugScene` after a switch from the start scene `sceneTestECS`): the commit
+  wrote both files (the camera JSON, the scene JSON with the id appended) and the page reloaded
+  with no errors, **on `sceneTestECS`, not `testDebugScene`**. The first load after a reload is
+  `?startScene`, else the Debug tools' start scene, else the app's (`resolveStartSceneOverride`,
+  `kernel/scene/SceneLoader.ts`): nothing kept the scene the page was on, and the Æ menu's saves
+  reloaded the same way. A dialog a reload interrupts (another gather) loses its typed values and
+  has written nothing: a Create's files are one commit, written before the reload.
+- **The fix** (decided after the check: every write, not only a Create): a reload that this
+  page's own dev files write sets off comes back to the scene the page was on.
+  - `_handleOwnGather` (`_dbg__DevFilesGather.ts`), on a `done` gather with `willReload` that
+    names a path the page wrote, leaves `{ sceneId, at }` under `DEV_FILES_RELOAD_SCENE_KEY`
+    (`AEK_devFilesReloadScene`) in sessionStorage, whatever the "Gather toasts" setting.
+  - `takeDevFilesReloadSceneId()` (`DevFiles.ts`, `@internal`, debug env only) takes it out: none
+    when it's older than 60 s (a reload that didn't come leaves no scene for a later one).
+  - `resolveStartSceneOverride` loads it first, over `?startScene` and the Debug tools' start
+    scene (the debugger's loader by the same rule); a scene no longer in the data warns ("Scene
+    gone") and the usual order goes on.
+  - Checked again in the app: the reload lands on `testDebugScene`. Tests: `DevFiles.test.ts`
+    (taken once, the 60 s, a bad note, outside the debug env), `_dbg__DevFilesGather.test.ts`
+    (kept on its own reloading gather, toasts on or off; not without a reload, after a failure, for
+    another's gather or before a scene).
 
 ### Phase 5: The Plus tool and the tabs' Create buttons
 

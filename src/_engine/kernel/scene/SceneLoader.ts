@@ -26,6 +26,7 @@ import {
 import { setAllInputsEnabled } from '../input/InputState';
 import { getCanvasParentElem } from '../render/Renderer';
 import { getDebugToolsState } from '../../debug/DebugTools';
+import { takeDevFilesReloadSceneId } from '../../debug/DevFiles';
 import { getStartSceneQueryParam, IS_DEBUG_ENV, IS_PROD_TEST_MODE } from '../config/Config';
 import { updateOnScreenTools } from '../../debug/OnScreenTools';
 import { existsOrThrow } from '../../utils/Assert';
@@ -251,7 +252,8 @@ type ActiveLoad = {
 
 /**
  * The scene the page's first load loads instead of the props' (and with which loader), or null:
- * the `?startScene` param (an unknown id warns and is ignored), else the Debug tools' start scene,
+ * the scene the page was on when its own dev files write reloaded it (debug env), else the
+ * `?startScene` param (an unknown id warns and is ignored), else the Debug tools' start scene,
  * and the debugger's own loader when the Debug tools ask for it. Debug env and prod test mode
  * only; a production build drops it.
  */
@@ -260,10 +262,21 @@ const resolveStartSceneOverride = () => {
   // state with it); it can't fold `firstSceneLoaded || true`
   if (!(IS_DEBUG_ENV || IS_PROD_TEST_MODE) || firstSceneLoaded) return null;
 
-  // ?startScene=<sceneId> (getStartSceneQueryParam) wins over the Debug tools' start scene. The
+  // The scene a reload after the page's own dev files write comes back to (p842 Phase 4), then
+  // ?startScene=<sceneId> (getStartSceneQueryParam), then the Debug tools' start scene. The
   // Debug tools' state is prod-test-aware, so a prod test run honours a start scene left set there
   let sceneId: string | null = null;
-  const startSceneParam = getStartSceneQueryParam();
+  const reloadSceneId = takeDevFilesReloadSceneId();
+  if (reloadSceneId) {
+    if (getGeneratedSceneData(reloadSceneId) && getAppData().sceneFiles[reloadSceneId]) {
+      sceneId = reloadSceneId;
+    } else {
+      const msg = `The scene "${reloadSceneId}" the page was on before the reload is gone, loading the usual start scene instead.`;
+      lwarn(msg);
+      addDebugToastWhenReady({ type: 'warning', title: 'Scene gone', message: msg });
+    }
+  }
+  const startSceneParam = sceneId ? null : getStartSceneQueryParam();
   if (startSceneParam) {
     if (getGeneratedSceneData(startSceneParam) && getAppData().sceneFiles[startSceneParam]) {
       sceneId = startSceneParam;
