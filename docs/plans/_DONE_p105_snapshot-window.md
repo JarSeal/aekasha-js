@@ -1,4 +1,4 @@
-Status: in progress | Phases 1-4 implemented
+Status: implemented (Phases 1-6)
 Category: Snapshot, Debugger
 Related: `src/_engine/kernel/render/CLAUDE.md` (Snapshots), `src/_engine/debug/CLAUDE.md` (the Æ menu, the debug keys, the dev files), `hub/CLAUDE.md` and `docs/techniques/hub-authoring.md` (Hub images)
 
@@ -307,7 +307,7 @@ As built:
 - Fixed in review: the last snapshot's caption was made without `text`, so its first
   `updateText` threw (since Phase 1).
 
-### Phase 5: Hub and docs
+### Phase 5: Hub and docs — done
 
 1. `src/_engine/debug/CLAUDE.md`: the Æ menu's item, the key in the keys list, a Snapshot window
    bullet under Debug system (no new `##` section, so no `aek:covers` change).
@@ -318,7 +318,7 @@ As built:
    rendering guide's and quick-start setup's mentions of the Hub tab.
 3. `readme.md` if its debug tooling list names the tools. `yarn hub:build`.
 
-As built (awaiting review):
+As built:
 
 - `src/_engine/debug/CLAUDE.md`: the Æ menu's item, the key in the Runtime view's keys, and a
   "snapshot window" bullet (the modules, the destinations, Hub images, the framing guide).
@@ -334,10 +334,12 @@ As built (awaiting review):
   panel's note), the homepage hero's comment (`hub/pages/index.html`), p580's mention of the
   Hub tab, and a `readme.md` debug tooling bullet.
 
-### Phase 6: Versions and done
+### Phase 6: Versions and done — done
 
 1. Engine minor (a new window, key and `setHubImageDefaults`), app minor (the tab removed), one
    CHANGELOG entry; `yarn checkVersions --against main`; mark the plan done.
+
+As built: engine and project 6.37.0 → 6.38.0, app 1.45.0 → 1.46.0, the toolkit unchanged.
 
 ## Verification
 
@@ -353,4 +355,4 @@ As built (awaiting review):
 
 ## Open questions
 
-- None at writing. The Phase 4 framing guide is the optional part.
+- None. The Phase 4 framing guide was built.

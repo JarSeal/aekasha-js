@@ -4,6 +4,36 @@ One entry per branch merged to `main`, newest first, written in that branch's PR
 
 Earlier releases are only recorded in the git history.
 
+## 2026-12-04 — p105_snapshot-window (p105 Phases 1-6)
+
+One snapshot tool for every scene and view (p105): the debugger's snapshot window, opened with Ctrl+Enter / ⌘Enter or the Æ menu's "Take snapshot…", takes an image at any size, through any camera, with or without PostFX, the background or the debug helpers, as PNG, WebP or JPEG. It saves to the downloads, a folder picked on disk that can be every session's default, the scene's Hub image, or only the clipboard, or just shows it, and while it's open a framing guide shows on the canvas what an image of another aspect covers. It replaces the example scenes' Hub tab: every app scene can save its Hub image, and a scene whose image isn't a card says so with `setHubImageDefaults`.
+
+### Engine 6.38.0 (Sunset)
+
+**Added**
+
+- The snapshot window (debug env only, loaded on its first open): a draggable window kept in the editor views, so it also takes the material editor's preview. Its settings: the size (the canvas's, twice it, HD to 4K, a square, the Hub's card and hero, or custom, with an aspect lock), the image's aspect against the canvas's and the GPU memory the render takes (a warning past 1 GB), the camera (the active one or any of the scene's, the Runtime view only), PostFX, a transparent background, the debug helpers, the MSAA samples (none past 4K by default), the format (PNG byte exact, WebP, JPEG with a quality), a file name template (`{scene}`, `{view}`, `{date}`, `{time}`, `{w}`, `{h}`, `{n}`) and the destination, kept in `AEK_debugSnapshot`. After a take it shows the image with its size and what became of it, with Copy, Open and Download, and "Copy to the clipboard too" copies every saved one as well.
+- The destinations: Downloads; Folder, a folder picked with the File System Access API (Chrome and Edge on desktop; elsewhere the window says why it's missing), kept as every session's default in IndexedDB, its permission asked again from the press when the browser wants it, a taken name getting `-2`, `-3`, …, and a refused or gone folder downloading instead with a warning; Hub image, the scene's `<sceneId>.hub.png` beside its scene file through the dev files (PNG, the Runtime view only; an unchanged image isn't written, and without the dev files it's downloaded with the path to put it at); Clipboard only (a PNG, no file); and Show only (nothing saved). A clipboard write starts at the press, with the image a promise the render resolves, so the browsers that ask for the click's user activation keep it through a long render.
+- The framing guide: while the window is open and the image's aspect isn't the canvas's, a layer over the canvas dims what a narrower image leaves out, or marks the sides past which a wider one shows more (the camera keeps its vertical view). A toggle in the window, on by default; off in the editor views and while another camera than the canvas's is picked.
+- The debug key `sc-snapshot` (Ctrl+Enter / ⌘Enter, group `aek:debugger`, in the Runtime and the material editor views' lists): opens the window, and takes a snapshot while it's open. While a text field outside the window has the focus it does nothing (the UI kit's multiline write chord); one in the window loses the focus first, so a typed size is used.
+- The Æ menu's "Take snapshot…", after "Save specific data…", with the key's chord as its hint.
+- `setHubImageDefaults({ sceneId, size?, transparent? })` and `HubImageDefaults` on `aekasha/debug`: a scene's Hub image size (`CARD` 1600 × 1000 by default, `HERO` 1560 × 960) and background in the window; a call before the window loads counts, and a production build folds it to nothing.
+
+### App 1.46.0 (Preschooler)
+
+**Changed**
+
+- The example scenes' Hub tab is gone (`src/app/examples/_dbg__exampleHub.ts` with its `OTHER_HUB_SCENES` and `TRANSPARENT_HUB_SCENES`): the snapshot window's Hub image destination saves any app scene's. `src/app/shared/_dbg__hubImageDefaults.ts`, from `src/index.ts`' debug block, gives the `banner` a transparent image and `exampleHubHero` the hero's size. The Hub images saved through the window came out unchanged.
+
+### Project
+
+**Changed**
+
+- The Hub image path rule in `devTools/hub/scenes.ts` is `getHubImageFile`, tested on the same cases as the engine's copy (`devTools/hub/scenes.test.ts`); its missing-image warning and the dev panel's note point at the snapshot window.
+- The scene runner's `exampleDebugTab` and `lodShowcase` configurations no longer open the Hub tab (`devTools/verify/scenes.config.ts`): their `drawer.exampleHub` shots are gone.
+- The docs: the debug suite page's new Snapshots section and its key, the rendering and quick start pages, `docs/techniques/hub-authoring.md`'s Hub images steps, `hub/CLAUDE.md`, `debug/CLAUDE.md` (the snapshot window), `kernel/render/CLAUDE.md` and the readme. p105 is marked done (`_DONE_p105_snapshot-window.md`).
+- `devTools/verify/baselines/` recorded for the branch (the new exports on `aekasha/debug`).
+
 ## 2026-12-04 — p771_app-input-bindings-gather (p771 Phases 1-6)
 
 An app's action maps become data (p771): an `*.inputMap.json` names a map's actions with their names, descriptions, icons and groups, and its default bindings, which the gather checks against each action's type. A scene JSON names the maps it uses in `inputMaps` and its load creates them, active in that scene; a map no scene names is created at the boot. Their action ids are typed in code from the gathered data, and the same definitions are the help data: `getInputHelp` lists one scene's controls or the whole app's, and the UI kit's new `createInputHelpPage` draws them as a controls page in sections, rebinding through the live maps. A player's rebinds are kept as their differences from the defaults (`getBindingOverrides`, `applyBindingOverrides`), so a default changed in an update reaches whoever didn't rebind that action. The player brains read an input map by id, every map in the example app moved to JSON, and a new example opens a help page with every action rebindable.
