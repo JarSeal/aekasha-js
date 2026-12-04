@@ -2,7 +2,8 @@
 // button, opened from the Æ menu's "Take snapshot…" or the `sc-snapshot` key (`debug/Snapshot.ts`,
 // the thin entry), kept in editor views. Its rows read and write `_dbg__SnapshotState.ts`; the
 // take and the saves are `_dbg__SnapshotTake.ts`; after a take it shows the last snapshot's
-// thumbnail with Copy and Open.
+// thumbnail with Copy and Open. While it's open, the framing guide shows the snapshot's frame over
+// the canvas (`_dbg__SnapshotFramingGuide.ts`).
 import { CMP } from '../../ui/core/CMP';
 import type { CMPHandle } from '../../ui/core/CMPTypes';
 import { createButton, type Button } from '../../ui/components/Button';
@@ -32,6 +33,11 @@ import {
   resetDefaultSnapshotFolderAsync,
   setSnapshotFolderAsDefaultAsync,
 } from './_dbg__SnapshotFolder';
+import {
+  createSnapshotFramingGuide,
+  getFramingGuideNote,
+  type SnapshotFramingGuide,
+} from './_dbg__SnapshotFramingGuide';
 import {
   describeSnapshotAspect,
   estimateSnapshotMemoryBytes,
@@ -81,6 +87,7 @@ type WindowParts = {
   grid: DebugWindowGrid;
   takeButton: Button;
   syncLast: () => void;
+  framingGuide: SnapshotFramingGuide;
 };
 let parts: WindowParts | null = null;
 
@@ -98,6 +105,7 @@ const refreshWindow = () => {
   if (!parts) return;
   parts.grid.grid.refresh();
   parts.syncLast();
+  parts.framingGuide.sync();
   syncTakeButton();
 };
 
@@ -283,6 +291,12 @@ const getItems = (): PropertyGridItem[] => [
     readonly: true,
     get: () => describeSnapshotAspect(getUsedSize(), getCanvasSize()),
   },
+  {
+    label: 'Framing guide',
+    hint: 'The snapshot’s frame over the canvas while this window is open',
+    ...bindSetting('framingGuide'),
+  },
+  getNoteItem(getFramingGuideNote),
   { label: 'GPU memory', readonly: true, get: getMemoryText },
   { type: 'separator' },
   {
@@ -422,11 +436,13 @@ const listenEscape = (windowElem: HTMLElement) => {
 const buildContent = (): CMPHandle => {
   let timer = 0;
   let removeEscape: (() => void) | null = null;
+  const framingGuide = createSnapshotFramingGuide();
   const grid = createDebugWindowGrid({
     items: getItems(),
     onRemove: () => {
       window.clearInterval(timer);
       removeEscape?.();
+      framingGuide.remove();
       setSnapshotChangeListener(null);
       parts = null;
     },
@@ -443,12 +459,13 @@ const buildContent = (): CMPHandle => {
   footer.add(takeButton.cmp);
   const { section, syncLast } = buildLastSection();
   footer.add(section);
-  parts = { grid, takeButton, syncLast };
+  parts = { grid, takeButton, syncLast, framingGuide };
   setSnapshotChangeListener(refreshWindow);
   // The stored default folder, once per page: its rows show it when it's read
   void loadDefaultSnapshotFolderAsync().then(refreshWindow);
   syncLast();
   syncTakeButton();
+  framingGuide.sync();
   timer = window.setInterval(refreshWindow, REFRESH_MS);
   // The window's element exists once the content is in it
   queueMicrotask(() => {

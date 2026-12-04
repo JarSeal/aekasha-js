@@ -1,5 +1,6 @@
-// The snapshot window's settings (p105 D3, D7): their shape and defaults, the localStorage round
-// trip, the size presets and the aspect lock, the samples' default and the memory estimate.
+// The snapshot window's settings (p105 D3, D7, D8): their shape and defaults, the localStorage
+// round trip, the size presets and the aspect lock, the samples' default, the memory estimate and
+// the framing guide's frame.
 // Everything here takes the canvas's size as an argument, so it's pure but for the storage.
 import { MAX_SNAPSHOT_SIZE } from '../../kernel/render/Snapshot';
 import { lsGetItem, lsSetItem } from '../../utils/LocalAndSessionStorage';
@@ -62,6 +63,8 @@ export type SnapshotSettings = {
   destination: SnapshotDestination;
   /** Copy every snapshot to the clipboard as well as saving it */
   copyToClipboard: boolean;
+  /** Show the snapshot's frame over the canvas while the window is open */
+  framingGuide: boolean;
 };
 
 /** The settings before anything is changed. */
@@ -80,6 +83,7 @@ export const DEFAULT_SNAPSHOT_SETTINGS: Readonly<SnapshotSettings> = {
   fileName: DEFAULT_SNAPSHOT_FILE_NAME,
   destination: 'DOWNLOADS',
   copyToClipboard: false,
+  framingGuide: true,
 };
 
 /** The Hub's image sizes: an example page's card, the homepage hero's image column */
@@ -158,6 +162,7 @@ export const toSnapshotSettings = (raw: unknown): SnapshotSettings => {
     'transparent',
     'showHelpers',
     'copyToClipboard',
+    'framingGuide',
   ] as const) {
     const value = r[key];
     if (typeof value === 'boolean') settings[key] = value;
@@ -258,14 +263,41 @@ export const formatSnapshotBytes = (bytes: number) =>
     ? `${(bytes / 1024 ** 3).toFixed(1)} GB`
     : `${Math.max(1, Math.round(bytes / 1024 ** 2))} MB`;
 
+/** Aspects closer than this are the same (what a rounded side changes) */
+const ASPECT_TOLERANCE = 0.005;
+
 /** The aspect row's text: the image's aspect against the canvas's, and what it shows more or
  * less of (a perspective camera keeps its vertical field of view). */
 export const describeSnapshotAspect = (size: SnapshotSize, canvas: SnapshotSize) => {
   const aspect = size.width / size.height;
   const canvasAspect = canvas.width / canvas.height;
   const text = `${aspect.toFixed(2)}, the canvas ${canvasAspect.toFixed(2)}`;
-  if (Math.abs(aspect - canvasAspect) < 0.005) return `${aspect.toFixed(2)}, as the canvas`;
+  if (Math.abs(aspect - canvasAspect) < ASPECT_TOLERANCE)
+    return `${aspect.toFixed(2)}, as the canvas`;
   return aspect > canvasAspect
     ? `${text}: wider, more at the sides`
     : `${text}: narrower, less at the sides`;
+};
+
+/** The snapshot's frame on the canvas (the framing guide's): the same as the canvas's, `NARROWER`
+ * with the share of the canvas's width it covers (centred), or `WIDER` with the share of the
+ * canvas's width it shows more at each side. */
+export type SnapshotFraming =
+  | { kind: 'SAME' }
+  | { kind: 'NARROWER'; widthShare: number }
+  | { kind: 'WIDER'; sideShare: number };
+
+/**
+ * Where the snapshot's frame is on the canvas. The camera keeps its vertical extent (a
+ * perspective camera's field of view, an orthographic camera's height), so the frame is the
+ * canvas's height and only its width changes.
+ */
+export const getSnapshotFraming = (size: SnapshotSize, canvas: SnapshotSize): SnapshotFraming => {
+  const aspect = size.width / size.height;
+  const canvasAspect = canvas.width / canvas.height;
+  if (Math.abs(aspect - canvasAspect) < ASPECT_TOLERANCE) return { kind: 'SAME' };
+  const ratio = aspect / canvasAspect;
+  return ratio < 1
+    ? { kind: 'NARROWER', widthShare: ratio }
+    : { kind: 'WIDER', sideShare: (ratio - 1) / 2 };
 };

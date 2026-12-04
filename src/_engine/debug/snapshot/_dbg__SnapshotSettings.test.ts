@@ -22,6 +22,7 @@ import {
   describeSnapshotAspect,
   estimateSnapshotMemoryBytes,
   formatSnapshotBytes,
+  getSnapshotFraming,
   getSnapshotSize,
   readSnapshotSettings,
   resolveSnapshotSamples,
@@ -119,6 +120,7 @@ describe('the settings in localStorage', () => {
       fileName: '{scene}-{n}',
       destination: 'FOLDER',
       copyToClipboard: true,
+      framingGuide: false,
     };
     writeSnapshotSettings(settings);
     expect(JSON.parse(storage.items[SNAPSHOT_SETTINGS_LS_KEY])).toEqual(settings);
@@ -139,6 +141,7 @@ describe('the settings in localStorage', () => {
         fileName: 'mine',
         destination: 'ELSEWHERE',
         transparent: true,
+        framingGuide: 0,
       })
     ).toEqual({ ...DEFAULT_SNAPSHOT_SETTINGS, fileName: 'mine', transparent: true });
     expect(toSnapshotSettings('nonsense')).toEqual(DEFAULT_SNAPSHOT_SETTINGS);
@@ -180,5 +183,19 @@ describe('the samples and the memory estimate', () => {
     expect(describeSnapshotAspect({ width: 1024, height: 1024 }, canvas)).toBe(
       '1.00, the canvas 1.78: narrower, less at the sides'
     );
+  });
+
+  it('frame the snapshot on the canvas at the canvas’s height', () => {
+    expect(getSnapshotFraming({ width: 3200, height: 1800 }, canvas)).toEqual({ kind: 'SAME' });
+    // A rounded side is the same aspect
+    expect(getSnapshotFraming({ width: 1601, height: 900 }, canvas)).toEqual({ kind: 'SAME' });
+    // A square on a 16:9 canvas covers 9/16 of its width, in the middle
+    const square = getSnapshotFraming({ width: 1024, height: 1024 }, canvas);
+    expect(square.kind).toBe('NARROWER');
+    expect(square.kind === 'NARROWER' && square.widthShare).toBeCloseTo(0.5625);
+    // Twice the canvas's aspect shows half a canvas more at each side
+    const wide = getSnapshotFraming({ width: 3200, height: 900 }, canvas);
+    expect(wide.kind).toBe('WIDER');
+    expect(wide.kind === 'WIDER' && wide.sideShare).toBeCloseTo(0.5);
   });
 });

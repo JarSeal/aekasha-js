@@ -68,3 +68,71 @@
     display: none;
   }
 }
+
+// The framing guide (_dbg__SnapshotFramingGuide.ts): over the canvas, under the HUD's windows
+// and the debug tools, as the viewports layer. The frame is the canvas's height; a narrower one
+// dims the canvas outside it, a wider one marks the canvas's sides.
+.framingGuide {
+  position: fixed;
+  inset: 0;
+  z-index: 1;
+  overflow: hidden;
+  pointer-events: none;
+
+  &[hidden],
+  [hidden] {
+    display: none;
+  }
+}
+
+.framingFrame {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  left: 50%;
+  transform: translateX(-50%);
+  border-inline: 1px dashed var(--aek-accent);
+  box-shadow: 0 0 0 100vmax var(--aek-backdrop);
+}
+
+// The canvas's edges, beyond which a wider snapshot shows more
+.framingSides {
+  position: absolute;
+  inset: 0;
+
+  &::before,
+  &::after {
+    content: '';
+    position: absolute;
+    top: 0;
+    bottom: 0;
+    width: var(--aek-space-7);
+  }
+
+  &::before {
+    left: 0;
+    border-left: 2px dashed var(--aek-accent);
+    background: linear-gradient(to right, var(--aek-accent-soft), transparent);
+  }
+
+  &::after {
+    right: 0;
+    border-right: 2px dashed var(--aek-accent);
+    background: linear-gradient(to left, var(--aek-accent-soft), transparent);
+  }
+}
+
+// Below the top on-screen rows
+.framingLabel {
+  position: absolute;
+  top: calc(var(--aek-space-6) + var(--aek-space-7) * 2);
+  left: 50%;
+  max-width: calc(100% - var(--aek-space-7) * 3);
+  transform: translateX(-50%);
+  padding: var(--aek-space-1) var(--aek-space-3);
+  color: var(--aek-text);
+  font-size: var(--aek-font-size-sm);
+  text-align: center;
+  background: color-mix(in srgb, var(--aek-surface) 80%, transparent);
+  border-radius: var(--aek-radius-sm);
+}

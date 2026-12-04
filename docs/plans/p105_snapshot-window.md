@@ -1,4 +1,4 @@
-Status: in progress | Phases 1-2 implemented
+Status: in progress | Phases 1-3 implemented
 Category: Snapshot, Debugger
 Related: `src/_engine/kernel/render/CLAUDE.md` (Snapshots), `src/_engine/debug/CLAUDE.md` (the Æ menu, the debug keys, the dev files), `hub/CLAUDE.md` and `docs/techniques/hub-authoring.md` (Hub images)
 
@@ -227,7 +227,7 @@ As built:
   the list and a note says why; a stored Folder reads as Downloads there (the setting kept).
 - "Reset default" clears the stored default only; the session keeps its folder.
 
-### Phase 3: Hub images and the app's tab
+### Phase 3: Hub images and the app's tab — done
 
 1. `debug/snapshot/_dbg__HubImage.ts` (D5), `setHubImageDefaults` on `aekasha/debug` with JSDoc
    and `@example`; the API baseline updated (`yarn verify:baselines --update`).
@@ -236,7 +236,7 @@ As built:
 3. Save every Hub image whose scene shows the same as before through the window and check each is
    "unchanged" (the same pixels prove the move).
 
-As built (awaiting review: mark the phase done once the Hub images check "unchanged"):
+As built (the Hub images saved through the window checked "unchanged"):
 
 - The window's module was split for its size (730 lines after Phase 2): `_dbg__SnapshotState.ts`
   (the stored settings and the settings a take uses, the canvas size, the picked camera, the
@@ -273,6 +273,25 @@ As built (awaiting review: mark the phase done once the Hub images check "unchan
 ### Phase 4: The framing guide
 
 1. D8's overlay and its toggle. Can be dropped without touching the other phases.
+
+As built (awaiting review):
+
+- `snapshot/_dbg__SnapshotFramingGuide.ts`: a layer prepended to the HUD root (`position: fixed;
+  inset: 0`, z-index 1, no pointer events, as the viewports layer), a debugger root
+  (`getDebuggerRootProps`, so its label follows the debugger's theme), made with the window's
+  content and removed with it, synced on the window's refresh (500 ms and every change), writing
+  only a change. Not kept in views, so an editor view hides it.
+- The frame keeps the canvas's height (a perspective camera's vertical field of view, an
+  orthographic camera's height): `getSnapshotFraming(size, canvas)` in `_dbg__SnapshotSettings.ts`
+  (pure, tested) returns `SAME` (within the aspect row's 0.005), `NARROWER` with the share of the
+  canvas's width (a centred dashed frame, the rest dimmed with `--aek-backdrop`) or `WIDER` with
+  the share shown more at each side (dashed accent bands at the canvas's edges). A label under the
+  top on-screen rows: "Snapshot W × H", the wider one adding "wider than the canvas: about n% of
+  its width more at each side".
+- Off while a camera other than the one the canvas shows is picked (`getPickedCamera()`): the
+  canvas shows nothing of its frame; a note under the toggle says so.
+- The toggle is the stored setting `framingGuide` (default on), the row "Framing guide" after
+  Aspect.
 
 ### Phase 5: Hub and docs
 
