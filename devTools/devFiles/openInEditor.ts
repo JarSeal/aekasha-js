@@ -208,6 +208,26 @@ const TERMINAL_EDITORS = ['vi', 'vim', 'nvim', 'nano', 'emacs'];
 const LAUNCH_WAIT_MS = 1500;
 const MAX_OUTPUT_LENGTH = 4000;
 
+/** VS Code's forks launch-editor's `get-args.js` doesn't name (2.14.2): without a case they'd get
+ * the file without its line */
+const VSCODE_FORKS = ['windsurf'];
+
+/**
+ * The arguments that open a file at its line and column in `editor`: launch-editor's per-editor
+ * ones, and VS Code's `-r -g file:line:column` for the forks it doesn't know.
+ * @param editor the command's first part (a path or a name)
+ */
+export const getEditorFileArguments = (
+  editor: string,
+  file: { absPath: string; line: number; column: number }
+) => {
+  const editorName = path.basename(editor).replace(/\.(exe|cmd|bat)$/i, '');
+  if (VSCODE_FORKS.includes(editorName)) {
+    return ['-r', '-g', `${file.absPath}:${file.line}:${file.column}`];
+  }
+  return getArgumentsForFile(editor, file.absPath, file.line, file.column).map(String);
+};
+
 // A declaration, not an arrow: a call of a `never` function narrows only then (p619 K2)
 function noEditor(why: string): never {
   throw new DevFilesError(
@@ -244,14 +264,10 @@ export const launchEditorAsync = async (
     launchEditor(`${file.absPath}:${file.line}:${file.column}`, command ?? undefined);
     return;
   }
-  const child = spawn(
-    editor,
-    [
-      ...(args as string[]),
-      ...getArgumentsForFile(editor, file.absPath, file.line, file.column).map(String),
-    ],
-    { cwd: ROOT, stdio: ['ignore', 'pipe', 'pipe'] }
-  );
+  const child = spawn(editor, [...(args as string[]), ...getEditorFileArguments(editor, file)], {
+    cwd: ROOT,
+    stdio: ['ignore', 'pipe', 'pipe'],
+  });
   let output = '';
   const collect = (chunk: Buffer) => {
     if (output.length < MAX_OUTPUT_LENGTH) output += chunk.toString('utf-8');

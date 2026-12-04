@@ -1,4 +1,4 @@
-Status: in progress | Phases 1-6 implemented
+Status: implemented (Phases 1-7)
 Category: Debugger, File system
 Epic: p840_create-and-save-item-or-entity.md
 Blocks: p842_create-dialog-framework-and-first-forms.md (the icons, and the open route "Create and open" calls)
@@ -539,18 +539,24 @@ As built:
   name. `devTools/hub/CLAUDE.md` has an "Editor links" bullet.
 - **Found: Windsurf opens without its line in `SERVER` mode.** launch-editor 2.14.2's
   `get-args.js` has no case for `windsurf`, so the file opens at its top unless `LAUNCH_EDITOR`
-  is set. Recorded as a trap in `devTools/devFiles/CLAUDE.md`'s launch bullet; not fixed in this
-  phase (a fix: VS Code's `-r -g <file>:<line>:<column>` for `windsurf` in `launchEditorAsync`).
+  is set. Recorded as a trap in `devTools/devFiles/CLAUDE.md`'s launch bullet; fixed in Phase 7.
 - **`yarn hub:build`** (2026-12-04): passed, with 21 warnings, all from files this branch doesn't
   change (`BrowserBehavior.ts`' `@internal` names on `aekasha`, the terrain JSDoc's
   `{@link}`s). The public page holds no editor link or token meta.
 
-### Phase 7: Versions and done
+### Phase 7: Versions and done — done
 
 `package.json` (an engine minor), `CHANGELOG.md` (Engine, Project), and
 `yarn checkVersions --against main`. Mark the plan done. The Project section also names Phase 5's
 fix: the Hub's Markdown no longer makes a domain of a file name (`CLAUDE.md` linked
 `http://CLAUDE.md`).
+
+As built:
+
+- **Windsurf's line in `SERVER` mode (Phase 6's open item, fixed first):** `getEditorFileArguments`
+  (`openInEditor.ts`) gives the commands on `VSCODE_FORKS` (`windsurf`) VS Code's
+  `-r -g <file>:<line>:<column>`, and every other editor launch-editor's `get-args.js`. Unit tests
+  in `openInEditor.test.ts`; not checked with Windsurf by hand.
 
 ## Verification
 

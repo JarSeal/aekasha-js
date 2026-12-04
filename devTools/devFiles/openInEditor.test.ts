@@ -27,6 +27,7 @@ const {
   buildEditorUrl,
   EDITOR_PRESETS,
   findSearchPosition,
+  getEditorFileArguments,
   launchEditorAsync,
   openInEditorAsync,
   resolveEditor,
@@ -313,6 +314,21 @@ describe('openInEditorAsync', () => {
     const editor = { ...urlEditor, command: `"${process.execPath}" -e ""` };
     const body = await openInEditorAsync({ path: 'readme.md' }, editor, env, { isOverlay: true });
     expect(body).toMatchObject({ opened: 'SERVER', path: 'readme.md' });
+  });
+});
+
+describe('getEditorFileArguments', () => {
+  const file = { absPath: '/repo/src/CONFIG.ts', line: 12, column: 4 };
+
+  it.each([
+    ['code', ['-r', '-g', '/repo/src/CONFIG.ts:12:4']],
+    ['windsurf', ['-r', '-g', '/repo/src/CONFIG.ts:12:4']],
+    ['/usr/local/bin/windsurf', ['-r', '-g', '/repo/src/CONFIG.ts:12:4']],
+    ['windsurf.cmd', ['-r', '-g', '/repo/src/CONFIG.ts:12:4']],
+    ['idea', ['--line', '12', '--column', '4', '/repo/src/CONFIG.ts']],
+    ['subl', ['/repo/src/CONFIG.ts:12:4']],
+  ])('opens %s at the line and column', (editor, args) => {
+    expect(getEditorFileArguments(editor, file)).toEqual(args);
   });
 });
 

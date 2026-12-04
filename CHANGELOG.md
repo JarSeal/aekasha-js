@@ -4,6 +4,47 @@ One entry per branch merged to `main`, newest first, written in that branch's PR
 
 Earlier releases are only recorded in the git history.
 
+## 2026-12-04 — p841_open-in-editor-and-local-settings (p841 Phases 1-7)
+
+Open any repo file in your editor from the debugger and the Hub (p841, the first of the p840 epic's children). Every edit window and tab that knows its entity's or asset's JSON shows the file as a link, which opens it at the line that holds it. The Debug tools tab's new Editor folder sets how files open: the dev server runs the editor's command, or the browser opens an editor URL (VS Code, Cursor, Windsurf, JetBrains, Sublime Text, Zed or a template of your own). The setting goes in a gitignored, per-developer `aekasha.local.json`, over the project's default in `AppConfig.devFiles.editor`. It works on macOS, Linux and WSL2, where the Hub's source links opened nothing before. Vite's own `/__open-in-editor`, which launched an editor for any device on the LAN, is now answered in its place and only from the dev server's machine.
+
+### Engine 6.40.0 (Sunset)
+
+**Added**
+
+- `openInEditorAsync(path, { line?, column?, search? })` and `OpenInEditorOpts` on `aekasha/debug`: opens a repo file in the developer's editor through the dev server, at a line or at the first line holding `search`; resolves true when it opened. A URL answer is opened through a temporary link's click, so the page stays. Text it doesn't find opens the file at line 1 with a warning toast, and a failure is an alert toast naming the file (and the Editor folder, when no editor is set). Debug env only: a production build folds it away.
+- `AppConfig.devFiles.editor` (`{ mode?, preset? }`): the project's default of how files open, under each developer's own setting. `DevFilesEditorMode` (`AUTO`, `SERVER`, `URL`, `OFF`), `DevFilesEditorPreset` and `DevFilesEditorStatus` on `aekasha/debug`. Never a command: that's set by hand in the developer's own file.
+- The dev files' status body has `repoRoot`, `wslDistro`, `editor` (the resolved mode, the command and where it comes from, the URL template) and `settingsWarning`; the first three are null for another device's request.
+- File links in the debugger: a "File" row with the path and an edit button in the camera, light, text and placed decal edit windows and each PostFX pass's window, the Sky box and Fog tabs' first folders, the PostFX tab ("Scene file"), the material editor's Source row, and the Assets info window (a texture's JSON, an array's or atlas slot's file, each texture set's file). An inline camera, light, sky box or fog opens its scene JSON at its id; a code-made entity shows no file. The button is hidden while the setting is `OFF`, and disabled with the reason on a page that can't open files (another device).
+- The Debug tools tab's Editor folder, after "File server": "Open files by" (Auto, Server command, Browser URL, Off), "Editor" (the presets), "URL template", what's in use (the resolved mode, the command and where it comes from, the URL), a link that opens `aekasha.local.json`, "Test: open src/CONFIG.ts", and a note on where the setting is saved. Changes are written to the settings file through the dev server, not local storage; a pick equal to the project's default removes the key. The command is shown read only. Without the dev files the folder says why and is read only.
+- The UI kit's icons `plus`, `edit` and `external` (Bootstrap Icons' `plus-lg`, `pencil-square` and `box-arrow-up-right`), exported as `plusIcon`, `editIcon` and `externalIcon` on `aekasha/ui`, and on the component library's icon table.
+
+**Changed**
+
+- The material editor's info section is DOM instead of an HTML string, so its Source value can hold the file link; only its status and textures are read again on a refresh. The Settings tab's empty note the same.
+- The docs: `src/_engine/debug/CLAUDE.md` (the Editor folder, the file links, `openInEditorAsync`), the debug suite feature page's new "Open in your editor" section (the file rows, the setting, the presets' commands and URLs, WSL2, Vite's overlay) and its "Dev file server" section, the root `CLAUDE.md`'s dev file server line (the settings file) and the readme.
+
+### Project
+
+**Added**
+
+- The developer's settings file `aekasha.local.json` at the repo root (gitignored; `devTools/devFiles/localSettings.ts`, its JSON Schema `.schemas/localSettings.schema.json`), read by the dev server only, never by a build or the app. Its `editor` holds the mode, the preset, the command (by hand only) and the URL template. The dev files' `GET settings` and `PUT settings` read and write it: local requests only, even with `AEK_DEV_FILES_LAN=true`, with the token. A `PUT` naming `editor.command` is refused, so no request can choose what the dev server runs. An invalid file is never written over and shows as a warning. `AEK_DEV_LOCAL_SETTINGS=<absolute path>` puts it elsewhere. The project's default is read from `src/CONFIG.ts` (`server.ssrLoadModule`, again after it changes).
+- The dev files' `POST open` (`devTools/devFiles/openInEditor.ts`): opens a repo file under the open roots (`src/`, `devTools/`, `hub/`, `docs/`, `docsApp/`, `.claude/`, the root's `*.md`, `*.ts` and `*.json`; never `node_modules`, `.git`, `.cache` or `.env*`, nor a symlink out), at a line or at the first line holding a `search` text. `SERVER` mode launches the command on the dev server's machine with launch-editor's per-editor line arguments (`launch-editor` 2.14.2, a devDependency), reporting a failed launch with its output. `URL` mode answers the preset's or the template's URL for the browser. `AUTO` is the VS Code WSL remote URL under WSL, else the server's launch with launch-editor's guess. Local requests only, with the token.
+- The plugin's `api` (`DevFilesPluginApi.getToken()`, `DEV_FILES_PLUGIN_NAME`): the dev files' token for another dev plugin. The dev Hub's pages get the token's meta, filled when served and never on disk.
+- The dev Hub's editor links open through `POST open`, so they follow the setting and work on WSL2; an error is a toast (`hub/_assets/ts/_devToasts.ts`, a dev-only chunk). Their hrefs are repo-relative (the API pages' source links too), so a built page holds no path of the machine that built it, and a modified click follows the href to Vite's route.
+- Windsurf opens at its line in `SERVER` mode: launch-editor 2.14.2 has no line arguments for it, so `getEditorFileArguments` gives it VS Code's (`VSCODE_FORKS`).
+- `yarn verify:devFiles` checks the guard, the settings and the open: the refusals against any server, the writes and the opens on its own server only (with a temporary settings file), never touching the developer's file or starting their editor. Unit tests: `localSettings.test.ts`, `openInEditor.test.ts`, `editorLinks.test.ts` and the new cases of `security.test.ts`.
+
+**Fixed**
+
+- Vite's `/__open-in-editor` launched an editor on the dev machine for a request from any device on the LAN (`yarn dev` listens with `--host`), or from a website's `<img>`. The dev files plugin answers the route in Vite's place: a foreign Host or Origin, a request that isn't local and a cross-site `Sec-Fetch-Site` are refused (403), and the file opens through `POST open`'s policy and setting. Vite's error overlay opens files this way too.
+- The Hub's Markdown made a domain of a file name in the text: "CLAUDE.md" linked `http://CLAUDE.md` (22 times, on the changelog and Writing Hub pages: `.md` is a top-level domain). `createHubMarkdown` sets `fuzzyLink: false`, so only a URL with its scheme links; the texture sets guide's two domains got theirs.
+
+**Changed**
+
+- The docs: `devTools/devFiles/CLAUDE.md`'s new Open in editor section, `devTools/hub/CLAUDE.md` (the editor links, the token meta), `hub/CLAUDE.md` and the Writing Hub pages guide (`repo:` links, the fuzzy links). p841 is marked done (`_DONE_p841_open-in-editor-and-local-settings.md`).
+- `devTools/verify/baselines/` recorded for the branch (the new names on `aekasha/debug` and `aekasha/ui`).
+
 ## 2026-12-04 — p580_hub-search-split-and-techniques-section (p580 Phases 1-5)
 
 The Hub's search loads only what a reader searches, and the Hub gets a Techniques section (p580). The one 799 KiB search payload is now three scopes (Hub, Techniques, Documentation), each an index and a text file loaded on its first use, so a first search loads 111-309 KiB before its results show, and the snippets fill in when the text lands. The search palette has tabs: All, Hub, Techniques and Documentation. The handbook (`docs/techniques/`) moved into the Hub as the Techniques section, public and searchable, with a first tutorial: modelling a prop in Blender and bringing it into a scene, with its example scene.
