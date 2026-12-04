@@ -18,6 +18,7 @@ import {
   type DevDataGatheredEvent,
   type DevFilesCommitRequest,
   type DevFilesErrorBody,
+  type DevFilesListBody,
   type DevFilesOpenBody,
   type DevFilesOpenRequest,
   type DevFilesSaveData,
@@ -232,6 +233,27 @@ export const _readDevFile = async (path: string): Promise<DevFileRead | null> =>
     return { path, sha256, bytes, json: JSON.parse(new TextDecoder().decode(bytes)) };
   } catch (err) {
     throw new DevFilesError('INVALID_JSON', `${path} isn't JSON: ${(err as Error).message}`);
+  }
+};
+
+// p842 D5
+/**
+ * `GET list`: a folder's subfolders and files (with one of `extensions` when given), by name;
+ * `''` lists the roots. Null when the folder doesn't exist (a new folder the field names).
+ */
+export const _listDevFolder = async (
+  dir: string,
+  extensions?: readonly string[]
+): Promise<DevFilesListBody | null> => {
+  const ext = extensions?.length ? `&ext=${encodeURIComponent(extensions.join(','))}` : '';
+  try {
+    return await readJson<DevFilesListBody>(
+      await request(`list?dir=${encodeURIComponent(dir)}${ext}`),
+      'list'
+    );
+  } catch (err) {
+    if (err instanceof DevFilesError && err.code === 'NOT_FOUND') return null;
+    throw err;
   }
 };
 

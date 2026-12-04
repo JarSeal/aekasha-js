@@ -29,7 +29,8 @@ const ALLOWED_MODULES: Record<string, AllowedModule> = {
     reason: 'the asset JSON schemas and their helpers, for tools: `aekasha/schemas`',
   },
   'src/_engine/debug/DevFilesProtocol.ts': {
-    reason: 'the dev file server’s protocol, which its client in the engine shares',
+    reason:
+      'the dev file server’s protocol, which its client in the engine shares, and the dev index’s row (p842 D5), which the debugger reads',
   },
   'src/_engine/kernel/assets/MaterialInputRefs.ts': {
     reason:

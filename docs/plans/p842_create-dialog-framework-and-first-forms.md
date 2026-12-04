@@ -1,4 +1,4 @@
-Status: draft | not-implemented
+Status: in progress | Phase 1 implemented
 Category: Debugger, File system, UI kit
 Epic: p840_create-and-save-item-or-entity.md
 Blocks: p843_create-forms-for-assets.md, p844_create-scenes-and-scene-entries.md, p845_physics-objects-in-scene-json.md (soft: its Create forms only), p846_character-assets-in-json.md (soft: its Create form only)
@@ -258,11 +258,56 @@ menus and tabs, and the kit's forms. More for this plan:
 
 Each phase is non-breaking and can be committed on its own.
 
-### Phase 1: The dev index and the listing
+### Phase 1: The dev index and the listing — done
 
 1. `__index` in the development data (D5), with `previewUrl`. A gather test for its rows (one per
    type, atlas slots, no row in production data).
 2. `GET list` with its policy. `yarn verify:devFiles` extended.
+
+As built:
+
+- **The index** is `devTools/gather/devIndex.ts`' `buildDevIndex(ctx, reg)`, from pass 1's
+  registries, under `DEV_INDEX_KEY` (`'__index'`) in the development data only. The row type
+  `DevIndexRow` and the key are in `debug/DevFilesProtocol.ts` (`@internal`: the import-free file
+  both sides already share; `engineImports.test.ts`' reason updated).
+  - **The row's `type`** is the gathered type's name (`GATHERED_SUFFIXES`' key: `camera`,
+    `textureAtlas`, `skybox`, …). An atlas's slots, a merge material palette's slots and a
+    procedural texture set's baked textures are `texture` rows of their own, right after their
+    file's row, since they take ids in the textures' space. So D1's `idSpace` for a texture is
+    `texture`, `textureArray`, `textureAtlas`; a palette shares the materials' space
+    (`material`, `mergeMaterial`).
+  - **Array layers aren't rows** (the plan said they would be): a layer isn't an id in any space,
+    a material names it as `{ textureArray, layer }`, its name only in the array's `__layers`.
+    p843's layer picker reads the array's dev data instead.
+  - **`name`:** the JSON's `name` (scene, font, input map), else `debugData.name`, else
+    `entityOpts.debugData.name` (camera, light, mesh).
+  - **`previewUrl`:** texture rows only, the source's dev server URL when it's a PNG, JPG or WebP
+    file (relative or public; `getSourceUrl`, now exported from `assetPipeline/generated.ts`), else
+    a passed-through output's `__url` of those types. A pack, a cube texture, an atlas slot and an
+    array get none.
+  - **`sourceOnly: true`** (an addition): a source-only texture is in the index (it takes its id)
+    but no scene or material may name it, so an id picker leaves it out.
+  - **The repo's index:** 480 rows, 76 KB of the development JSON (committed in
+    `src/generated/generatedAppData.json`), 40 with a preview.
+- **`GET list?dir=&ext=`** is `devTools/devFiles/list.ts` (`listDevFolderAsync`), its folder
+  policy `resolveDevFolderPath` in `paths.ts` beside the write policy's. Behind the token and
+  local-or-LAN, as `read`.
+  - **The answer** is `DevFilesListBody`: `{ dir, dirs, files, isTruncated }`, names (not paths),
+    sorted, `dir` repo-relative and `/`-terminated. `dir=` (empty) lists the roots
+    (`src/app`, `src/toolkit`, `src/public`); `dir` missing is `BAD_REQUEST`.
+  - **`ext`** is a comma list of `.` plus 1-10 letters or digits (at most 20), compared without
+    case. It isn't limited to the write extensions: p843's file fields list `.glb` and font files.
+    Without it every file is listed.
+  - **Left out:** dot names, `node_modules`, the tools' config names (`isDeniedDevFileName`),
+    symlinks (never followed) and the denied roots in their parent. At most 2,000 entries
+    (`MAX_LIST_ENTRIES`), then `isTruncated`.
+  - **Refused:** outside the roots, a denied root, a dot or empty segment, a folder whose real
+    path leaves its root or enters a denied one, a file (`FORBIDDEN_PATH`); a missing folder
+    `NOT_FOUND`.
+  - **The client's call** `_listDevFolder(dir, extensions?)` is in `_dbg__DevFiles.ts` already
+    (null for a missing folder), for Phase 4's folder and file fields.
+- **Tests:** `gather.test.ts`' "p842 D5: the dev index", `devFiles/list.test.ts` (in a temp repo
+  root), and 12 `list:` cases in `yarn verify:devFiles`.
 
 ### Phase 2: The layout check and template writes
 

@@ -111,6 +111,60 @@ export const resolveDevFilePath = async (input: unknown): Promise<DevFilePath> =
   return { repoPath, absPath, isJson };
 };
 
+// p842 D5: the folders `GET list` lists (the write policy's roots, read only)
+
+/**
+ * Resolves a folder `GET list` names: repo-relative, `/`-separated (the trailing `/` optional),
+ * inside one of the roots and none of the denied folders, no dot segment and no `node_modules`,
+ * its real path still inside the root. `''` is the roots themselves (`absPath` null).
+ * Throws BAD_REQUEST (not a string), FORBIDDEN_PATH (outside the policy, not a folder) or
+ * NOT_FOUND (no such folder).
+ */
+export const resolveDevFolderPath = async (
+  input: unknown
+): Promise<{ repoPath: string; absPath: string | null }> => {
+  if (typeof input !== 'string') {
+    throw new DevFilesError('BAD_REQUEST', 'A folder must be a string');
+  }
+  if (!input) return { repoPath: '', absPath: null };
+  if (input.includes('\\') || input.includes('\0')) forbid(input, 'only "/" separates folders');
+  if (input.startsWith('/') || /^[a-z]:/i.test(input)) forbid(input, 'it must be repo-relative');
+  const repoPath = input.endsWith('/') ? input : `${input}/`;
+  const segments = repoPath.slice(0, -1).split('/');
+  if (segments.some((segment) => !segment)) forbid(input, 'it has an empty segment');
+  if (segments.some((segment) => segment.startsWith('.'))) {
+    forbid(input, 'no ".", ".." or dot folder');
+  }
+  if (segments.includes('node_modules')) forbid(input, 'nothing in node_modules');
+  const root = DEV_FILES_ROOTS.find((dir) => repoPath.startsWith(dir));
+  if (!root) forbid(input, `it must be in ${DEV_FILES_ROOTS.join(', ')}`);
+  const denied = DEV_FILES_DENIED_ROOTS.find((dir) => repoPath.startsWith(dir));
+  if (denied) forbid(input, `nothing in ${denied}`);
+
+  const absPath = toAbs(repoPath);
+  const realPath = await fs.realpath(absPath).catch((err: NodeJS.ErrnoException) => {
+    if (err.code === 'ENOENT') {
+      throw new DevFilesError('NOT_FOUND', `${repoPath}: no such folder`, { path: repoPath });
+    }
+    throw err;
+  });
+  const rootReal = await fs.realpath(toAbs(root)).catch(() => toAbs(root));
+  if (!isInside(rootReal, realPath)) forbid(input, `it leads out of ${root}`);
+  for (const deniedRoot of DEV_FILES_DENIED_ROOTS) {
+    const deniedReal = await fs.realpath(toAbs(deniedRoot)).catch(() => null);
+    if (deniedReal && isInside(deniedReal, realPath)) forbid(input, `it leads into ${deniedRoot}`);
+  }
+  if (!(await fs.stat(realPath)).isDirectory()) forbid(input, 'it is not a folder');
+  return { repoPath, absPath };
+};
+
+/** Whether a listed entry's name is one the write policy refuses at any depth: a dot name,
+ * `node_modules`, a tool's config file */
+export const isDeniedDevFileName = (name: string) =>
+  name.startsWith('.') ||
+  name === 'node_modules' ||
+  DEV_FILES_DENIED_NAMES.some((pattern) => pattern.test(name));
+
 // p841 D3: what `POST open` and the guarded `/__open-in-editor` open in the editor (reading, not
 // writing: wider than the write roots, code included)
 

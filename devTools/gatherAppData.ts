@@ -27,6 +27,8 @@ import { readRegistries } from './gather/registries';
 import { resolveScenes } from './gather/scenePass';
 import { createShipChecks } from './gather/shipChecks';
 import { setTextureSetGeneratorLoaders } from './gather/textureSets';
+import { buildDevIndex } from './gather/devIndex';
+import { DEV_INDEX_KEY } from '../src/_engine/debug/DevFilesProtocol';
 import { getAppInputMaps, writeInputMapsDeclaration } from './gather/inputMaps';
 import { collectFontChars, reportStaleFonts, toSceneFont, writeFontCharsets } from './gather/fonts';
 import { ROOT, SRC_DIR } from './paths';
@@ -140,6 +142,9 @@ const runGather = (ctx: GatherContext, opts: GatherOptions, outDir: string): Gat
           fonts: Object.fromEntries(
             Object.entries(reg.fonts).map(([id, font]) => [id, toSceneFont(ctx, font)])
           ),
+          // A row per gathered file, the types without a section too (p842 D5): the debugger's
+          // id pickers, id checks and file links
+          [DEV_INDEX_KEY]: buildDevIndex(ctx, reg),
         },
     loaders: reg.loaders,
   };

@@ -354,6 +354,55 @@ export type DevFilesSchemaIssues = { path: string; issues: { path: string; messa
 /** `CONFLICT`'s details: the hashes on disk now (null: no file) */
 export type DevFilesConflicts = { path: string; currentHash: string | null }[];
 
+// p842 D5
+/**
+ * `GET list?dir=&ext=`' response: a folder's subfolders and its files (with one of `ext`'s
+ * extensions when it's given), by name, sorted; dot names, symlinks and what the paths policy
+ * denies left out.
+ * Only the protocol's two sides use it: the dev files client and the dev server (by path, in
+ * `devTools/`).
+ * @internal
+ */
+export type DevFilesListBody = {
+  /** The folder listed, repo-relative and `/`-terminated (`''`: the roots) */
+  dir: string;
+  dirs: string[];
+  files: string[];
+  /** More entries than the route answers with: the lists are cut */
+  isTruncated: boolean;
+};
+
+/**
+ * The development data's key of the dev index: one {@link DevIndexRow} per gathered file. A
+ * production build's data has none.
+ * Only the gatherer (by path, in `devTools/`) and the debugger use it.
+ * @internal
+ */
+export const DEV_INDEX_KEY = '__index';
+
+/**
+ * A row of the development data's dev index: a gathered file's id, or an id its file gives in the
+ * textures' id space (an atlas slot `<atlasId>.<slot>`, a merge material palette slot, a
+ * procedural texture set's baked texture), a `texture` row of its own.
+ * Only the gatherer (by path, in `devTools/`) and the debugger use it.
+ * @internal
+ */
+export type DevIndexRow = {
+  /** The gathered type (`camera`, `textureAtlas`, …), as its suffix names it */
+  type: string;
+  id: string;
+  /** Its name for people: a scene's, a font's or an input map's `name`, else its debug data's */
+  name?: string;
+  /** The file, repo-relative */
+  sourcePath: string;
+  /** An image the dev server serves for a cheap preview: a texture's PNG, JPG or WebP source or
+   * output */
+  previewUrl?: string;
+  /** A source-only texture (an atlas cell's or an array layer's source): no scene or material
+   * may name it */
+  sourceOnly?: true;
+};
+
 /**
  * The scene gatherer's custom HMR event (`devTools/sceneGathererPlugin.ts`), sent after each
  * gather the dev server runs, before its `full-reload`.

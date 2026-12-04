@@ -60306,5 +60306,2870 @@
         "__kerningUrl": "/aek-assets/app/scenes/textShowcase/plexSansJpDynamic/plexSansJpDynamic.kerning.74948a2a.json"
       }
     }
-  }
+  },
+  "__index": [
+    {
+      "type": "scene",
+      "id": "exampleBlenderProp",
+      "name": "Example: Blender prop",
+      "sourcePath": "src/app/examples/blenderProp/exampleBlenderProp.scene.json"
+    },
+    {
+      "type": "scene",
+      "id": "exampleCharacter",
+      "name": "Example: Character",
+      "sourcePath": "src/app/examples/character/exampleCharacter.scene.json"
+    },
+    {
+      "type": "scene",
+      "id": "exampleDebugTab",
+      "name": "Example: Your own debug tab",
+      "sourcePath": "src/app/examples/debugTab/exampleDebugTab.scene.json"
+    },
+    {
+      "type": "scene",
+      "id": "exampleEcs",
+      "name": "Example: Custom component & system",
+      "sourcePath": "src/app/examples/ecs/exampleEcs.scene.json"
+    },
+    {
+      "type": "scene",
+      "id": "exampleGameHud",
+      "name": "Example: A game HUD",
+      "sourcePath": "src/app/examples/gameHud/exampleGameHud.scene.json"
+    },
+    {
+      "type": "scene",
+      "id": "exampleHubHero",
+      "name": "Example: Hub hero",
+      "sourcePath": "src/app/examples/hubHero/exampleHubHero.scene.json"
+    },
+    {
+      "type": "scene",
+      "id": "exampleInputHelp",
+      "name": "Example: Input help & rebinding",
+      "sourcePath": "src/app/examples/inputHelp/exampleInputHelp.scene.json"
+    },
+    {
+      "type": "scene",
+      "id": "exampleLod",
+      "name": "Example: LOD & instancing",
+      "sourcePath": "src/app/examples/lod/exampleLod.scene.json"
+    },
+    {
+      "type": "scene",
+      "id": "exampleMerging",
+      "name": "Example: Mesh merging",
+      "sourcePath": "src/app/examples/merging/exampleMerging.scene.json"
+    },
+    {
+      "type": "scene",
+      "id": "examplePhysics",
+      "name": "Example: Physics",
+      "sourcePath": "src/app/examples/physics/examplePhysics.scene.json"
+    },
+    {
+      "type": "scene",
+      "id": "exampleQuickStart",
+      "name": "Example: Quick start",
+      "sourcePath": "src/app/examples/quickStart/exampleQuickStart.scene.json"
+    },
+    {
+      "type": "scene",
+      "id": "exampleSkyBox",
+      "name": "Example: Sky box & day-night",
+      "sourcePath": "src/app/examples/skyBox/exampleSkyBox.scene.json"
+    },
+    {
+      "type": "scene",
+      "id": "exampleTerrain",
+      "name": "Example: Terrain",
+      "sourcePath": "src/app/examples/terrain/exampleTerrain.scene.json"
+    },
+    {
+      "type": "scene",
+      "id": "exampleToolkit",
+      "name": "Example: Toolkit",
+      "sourcePath": "src/app/examples/toolkit/exampleToolkit.scene.json"
+    },
+    {
+      "type": "scene",
+      "id": "exampleUiKit",
+      "name": "Example: An app HUD from the UI kit",
+      "sourcePath": "src/app/examples/uiKit/exampleUiKit.scene.json"
+    },
+    {
+      "type": "scene",
+      "id": "banner",
+      "name": "Banner (the SBP floor)",
+      "sourcePath": "src/app/profiles/banner/banner.scene.json"
+    },
+    {
+      "type": "scene",
+      "id": "uiKitEmbed",
+      "name": "UI kit embed",
+      "sourcePath": "src/app/profiles/uiKit/uiKitEmbed.scene.json"
+    },
+    {
+      "type": "scene",
+      "id": "assetCompare",
+      "name": "Asset compare (texture codecs)",
+      "sourcePath": "src/app/scenes/assetCompare/assetCompare.scene.json"
+    },
+    {
+      "type": "scene",
+      "id": "batchedMeshSpike",
+      "name": "BatchedMesh spike (p375)",
+      "sourcePath": "src/app/scenes/batchedMeshSpike/batchedMeshSpike.scene.json"
+    },
+    {
+      "type": "scene",
+      "id": "browserDefaults",
+      "name": "Browser defaults check",
+      "sourcePath": "src/app/scenes/browserDefaults/browserDefaults.scene.json"
+    },
+    {
+      "type": "scene",
+      "id": "characterCourse",
+      "name": "Character course",
+      "sourcePath": "src/app/scenes/characterCourse/characterCourse.scene.json"
+    },
+    {
+      "type": "scene",
+      "id": "fogShowcase",
+      "name": "Fog showcase (p106)",
+      "sourcePath": "src/app/scenes/fogShowcase/fogShowcase.scene.json"
+    },
+    {
+      "type": "scene",
+      "id": "instanceStress",
+      "name": "Instance stress test",
+      "sourcePath": "src/app/scenes/instanceStress/instanceStress.scene.json"
+    },
+    {
+      "type": "scene",
+      "id": "largeWorld",
+      "name": "Large world",
+      "sourcePath": "src/app/scenes/largeWorld/largeWorld.scene.json"
+    },
+    {
+      "type": "scene",
+      "id": "lodShowcase",
+      "name": "LOD showcase",
+      "sourcePath": "src/app/scenes/lodShowcase/lodShowcase.scene.json"
+    },
+    {
+      "type": "scene",
+      "id": "mergeMaterials",
+      "name": "Merge materials (p374)",
+      "sourcePath": "src/app/scenes/mergeMaterials/mergeMaterials.scene.json"
+    },
+    {
+      "type": "scene",
+      "id": "noiseLibrary",
+      "name": "Noise library (p304)",
+      "sourcePath": "src/app/scenes/noiseLibrary/noiseLibrary.scene.json"
+    },
+    {
+      "type": "scene",
+      "id": "physicsTest",
+      "name": "Physics API test",
+      "sourcePath": "src/app/scenes/physicsTest/physicsTest.scene.json"
+    },
+    {
+      "type": "scene",
+      "id": "physicsTiers",
+      "name": "Physics simulation tiers demo",
+      "sourcePath": "src/app/scenes/physicsTiers/physicsTiers.scene.json"
+    },
+    {
+      "type": "scene",
+      "id": "proceduralSurfaces",
+      "name": "Procedural surfaces (p304)",
+      "sourcePath": "src/app/scenes/proceduralSurfaces/proceduralSurfaces.scene.json"
+    },
+    {
+      "type": "scene",
+      "id": "scatterTest",
+      "name": "Static scatter (p308)",
+      "sourcePath": "src/app/scenes/scatterTest/scatterTest.scene.json"
+    },
+    {
+      "type": "scene",
+      "id": "scene01",
+      "name": "Scene 01 (basic physics demo)",
+      "sourcePath": "src/app/scenes/scene01/scene01.scene.json"
+    },
+    {
+      "type": "scene",
+      "id": "sceneTestECS",
+      "name": "Start scene",
+      "sourcePath": "src/app/scenes/sceneTestECS/sceneTestECS.scene.json"
+    },
+    {
+      "type": "scene",
+      "id": "skyShowcase",
+      "name": "Sky showcase (day-night)",
+      "sourcePath": "src/app/scenes/skyShowcase/skyShowcase.scene.json"
+    },
+    {
+      "type": "scene",
+      "id": "space",
+      "name": "Space demo (zero-g asteroids)",
+      "sourcePath": "src/app/scenes/space/space.scene.json"
+    },
+    {
+      "type": "scene",
+      "id": "streamingGrid",
+      "name": "Streaming grid",
+      "sourcePath": "src/app/scenes/streamingGrid/streamingGrid.scene.json"
+    },
+    {
+      "type": "scene",
+      "id": "streamingPhysics",
+      "name": "Streaming physics",
+      "sourcePath": "src/app/scenes/streamingPhysics/streamingPhysics.scene.json"
+    },
+    {
+      "type": "scene",
+      "id": "terrainBlockTest",
+      "name": "Terrain blocks (p306, p309)",
+      "sourcePath": "src/app/scenes/terrainBlockTest/terrainBlockTest.scene.json"
+    },
+    {
+      "type": "scene",
+      "id": "terrainGallery",
+      "name": "Terrain gallery",
+      "sourcePath": "src/app/scenes/terrainGallery/terrainGallery.scene.json"
+    },
+    {
+      "type": "scene",
+      "id": "terrainShowcase",
+      "name": "Terrain showcase",
+      "sourcePath": "src/app/scenes/terrainShowcase/terrainShowcase.scene.json"
+    },
+    {
+      "type": "scene",
+      "id": "testDebugScene",
+      "name": "Optimized assets orientation check",
+      "sourcePath": "src/app/scenes/testDebugScene/testDebugScene.scene.json"
+    },
+    {
+      "type": "scene",
+      "id": "textShowcase",
+      "name": "Text showcase",
+      "sourcePath": "src/app/scenes/textShowcase/textShowcase.scene.json"
+    },
+    {
+      "type": "scene",
+      "id": "textureArrays",
+      "name": "Texture arrays (p299)",
+      "sourcePath": "src/app/scenes/textureArrays/textureArrays.scene.json"
+    },
+    {
+      "type": "scene",
+      "id": "textureAtlases",
+      "name": "Texture atlases (p299)",
+      "sourcePath": "src/app/scenes/textureAtlases/textureAtlases.scene.json"
+    },
+    {
+      "type": "scene",
+      "id": "textureSets",
+      "name": "Texture sets (p303)",
+      "sourcePath": "src/app/scenes/textureSets/textureSets.scene.json"
+    },
+    {
+      "type": "scene",
+      "id": "thirdPersonGymScene",
+      "name": "GYM (3rd person)",
+      "sourcePath": "src/app/scenes/thirdPersonGymScene/thirdPersonGymScene.scene.json"
+    },
+    {
+      "type": "scene",
+      "id": "topDownTestScene",
+      "name": "Top-down test",
+      "sourcePath": "src/app/scenes/topDownTestScene/topDownTestScene.scene.json"
+    },
+    {
+      "type": "camera",
+      "id": "exampleBlenderPropCamera",
+      "name": "Blender prop example camera",
+      "sourcePath": "src/app/examples/blenderProp/exampleBlenderPropCamera.camera.json"
+    },
+    {
+      "type": "camera",
+      "id": "exampleCharacterCamera",
+      "name": "Character example camera",
+      "sourcePath": "src/app/examples/character/exampleCharacterCamera.camera.json"
+    },
+    {
+      "type": "camera",
+      "id": "exampleDebugTabCamera",
+      "name": "Debug tab example camera",
+      "sourcePath": "src/app/examples/debugTab/exampleDebugTabCamera.camera.json"
+    },
+    {
+      "type": "camera",
+      "id": "exampleEcsCamera",
+      "name": "ECS example camera",
+      "sourcePath": "src/app/examples/ecs/exampleEcsCamera.camera.json"
+    },
+    {
+      "type": "camera",
+      "id": "exampleGameHudCamera",
+      "name": "Game HUD example camera",
+      "sourcePath": "src/app/examples/gameHud/exampleGameHudCamera.camera.json"
+    },
+    {
+      "type": "camera",
+      "id": "exampleHubHeroCamera",
+      "name": "Hub hero camera",
+      "sourcePath": "src/app/examples/hubHero/exampleHubHeroCamera.camera.json"
+    },
+    {
+      "type": "camera",
+      "id": "exampleInputHelpCamera",
+      "name": "Input help example camera",
+      "sourcePath": "src/app/examples/inputHelp/exampleInputHelpCamera.camera.json"
+    },
+    {
+      "type": "camera",
+      "id": "exampleLodCamera",
+      "name": "LOD example camera",
+      "sourcePath": "src/app/examples/lod/exampleLodCamera.camera.json"
+    },
+    {
+      "type": "camera",
+      "id": "exampleMergingCamera",
+      "name": "Mesh merging example camera",
+      "sourcePath": "src/app/examples/merging/exampleMergingCamera.camera.json"
+    },
+    {
+      "type": "camera",
+      "id": "examplePhysicsCamera",
+      "name": "Physics example camera",
+      "sourcePath": "src/app/examples/physics/examplePhysicsCamera.camera.json"
+    },
+    {
+      "type": "camera",
+      "id": "exampleQuickStartCamera",
+      "name": "Quick start camera",
+      "sourcePath": "src/app/examples/quickStart/exampleQuickStartCamera.camera.json"
+    },
+    {
+      "type": "camera",
+      "id": "exampleSkyBoxCamera",
+      "name": "Sky box example camera",
+      "sourcePath": "src/app/examples/skyBox/exampleSkyBoxCamera.camera.json"
+    },
+    {
+      "type": "camera",
+      "id": "exampleTerrainCamera",
+      "name": "Terrain example camera",
+      "sourcePath": "src/app/examples/terrain/exampleTerrainCamera.camera.json"
+    },
+    {
+      "type": "camera",
+      "id": "exampleToolkitCamera",
+      "name": "Toolkit example camera",
+      "sourcePath": "src/app/examples/toolkit/exampleToolkitCamera.camera.json"
+    },
+    {
+      "type": "camera",
+      "id": "exampleUiKitCamera",
+      "name": "UI kit example camera",
+      "sourcePath": "src/app/examples/uiKit/exampleUiKitCamera.camera.json"
+    },
+    {
+      "type": "camera",
+      "id": "bannerCamera",
+      "name": "Banner camera",
+      "sourcePath": "src/app/profiles/banner/bannerCamera.camera.json"
+    },
+    {
+      "type": "camera",
+      "id": "uiKitEmbedCamera",
+      "name": "UI kit embed camera",
+      "sourcePath": "src/app/profiles/uiKit/uiKitEmbedCamera.camera.json"
+    },
+    {
+      "type": "camera",
+      "id": "browserDefaultsCamera",
+      "name": "Browser defaults camera",
+      "sourcePath": "src/app/scenes/browserDefaults/browserDefaultsCamera.camera.json"
+    },
+    {
+      "type": "camera",
+      "id": "characterCourseCamera",
+      "name": "Character course camera",
+      "sourcePath": "src/app/scenes/characterCourse/characterCourseCamera.camera.json"
+    },
+    {
+      "type": "camera",
+      "id": "fogShowcaseCamera",
+      "name": "Fog showcase camera",
+      "sourcePath": "src/app/scenes/fogShowcase/fogShowcaseCamera.camera.json"
+    },
+    {
+      "type": "camera",
+      "id": "largeWorldOverview",
+      "name": "Large world overview camera",
+      "sourcePath": "src/app/scenes/largeWorld/largeWorldOverview.camera.json"
+    },
+    {
+      "type": "camera",
+      "id": "lodShowcaseCamera",
+      "name": "LOD showcase start camera",
+      "sourcePath": "src/app/scenes/lodShowcase/lodShowcaseCamera.camera.json"
+    },
+    {
+      "type": "camera",
+      "id": "physicsTestCamera",
+      "name": "Physics test camera",
+      "sourcePath": "src/app/scenes/physicsTest/physicsTestCamera.camera.json"
+    },
+    {
+      "type": "camera",
+      "id": "physicsTiersOverview",
+      "name": "Physics tiers overview camera",
+      "sourcePath": "src/app/scenes/physicsTiers/physicsTiersOverview.camera.json"
+    },
+    {
+      "type": "camera",
+      "id": "scene01Camera",
+      "name": "Scene01 camera",
+      "sourcePath": "src/app/scenes/scene01/scene01Camera.camera.json"
+    },
+    {
+      "type": "camera",
+      "id": "mainCamera",
+      "name": "Main camera",
+      "sourcePath": "src/app/scenes/sceneTestECS/mainCamera.camera.json"
+    },
+    {
+      "type": "camera",
+      "id": "skyShowcaseCamera",
+      "name": "Sky showcase camera",
+      "sourcePath": "src/app/scenes/skyShowcase/skyShowcaseCamera.camera.json"
+    },
+    {
+      "type": "camera",
+      "id": "spaceCamera",
+      "name": "Space camera",
+      "sourcePath": "src/app/scenes/space/spaceCamera.camera.json"
+    },
+    {
+      "type": "camera",
+      "id": "terrainGalleryCamera",
+      "name": "Terrain gallery overview",
+      "sourcePath": "src/app/scenes/terrainGallery/terrainGalleryCamera.camera.json"
+    },
+    {
+      "type": "camera",
+      "id": "terrainShowcaseCamera",
+      "name": "Terrain showcase overview",
+      "sourcePath": "src/app/scenes/terrainShowcase/terrainShowcaseCamera.camera.json"
+    },
+    {
+      "type": "camera",
+      "id": "p300Camera",
+      "name": "Camera",
+      "sourcePath": "src/app/scenes/testDebugScene/p300Camera.camera.json"
+    },
+    {
+      "type": "camera",
+      "id": "textShowcaseCamera",
+      "name": "Text showcase camera",
+      "sourcePath": "src/app/scenes/textShowcase/textShowcaseCamera.camera.json"
+    },
+    {
+      "type": "camera",
+      "id": "thirdPersonGymCamera",
+      "name": "Third-person gym camera",
+      "sourcePath": "src/app/scenes/thirdPersonGymScene/thirdPersonGymCamera.camera.json"
+    },
+    {
+      "type": "camera",
+      "id": "topDownTestCamera",
+      "name": "Top-down test camera",
+      "sourcePath": "src/app/scenes/topDownTestScene/topDownTestCamera.camera.json"
+    },
+    {
+      "type": "light",
+      "id": "exampleBlenderPropAmbient",
+      "name": "Blender prop example ambient light",
+      "sourcePath": "src/app/examples/blenderProp/exampleBlenderPropAmbient.light.json"
+    },
+    {
+      "type": "light",
+      "id": "exampleBlenderPropSun",
+      "name": "Blender prop example sun",
+      "sourcePath": "src/app/examples/blenderProp/exampleBlenderPropSun.light.json"
+    },
+    {
+      "type": "light",
+      "id": "exampleCharacterAmbient",
+      "name": "Character example ambient light",
+      "sourcePath": "src/app/examples/character/exampleCharacterAmbient.light.json"
+    },
+    {
+      "type": "light",
+      "id": "exampleCharacterSun",
+      "name": "Character example sun",
+      "sourcePath": "src/app/examples/character/exampleCharacterSun.light.json"
+    },
+    {
+      "type": "light",
+      "id": "exampleDebugTabAmbient",
+      "name": "Debug tab example ambient light",
+      "sourcePath": "src/app/examples/debugTab/exampleDebugTabAmbient.light.json"
+    },
+    {
+      "type": "light",
+      "id": "exampleDebugTabSun",
+      "name": "Debug tab example sun",
+      "sourcePath": "src/app/examples/debugTab/exampleDebugTabSun.light.json"
+    },
+    {
+      "type": "light",
+      "id": "exampleEcsAmbient",
+      "name": "ECS example ambient light",
+      "sourcePath": "src/app/examples/ecs/exampleEcsAmbient.light.json"
+    },
+    {
+      "type": "light",
+      "id": "exampleEcsSun",
+      "name": "ECS example sun",
+      "sourcePath": "src/app/examples/ecs/exampleEcsSun.light.json"
+    },
+    {
+      "type": "light",
+      "id": "exampleGameHudAmbient",
+      "name": "Game HUD example ambient light",
+      "sourcePath": "src/app/examples/gameHud/exampleGameHudAmbient.light.json"
+    },
+    {
+      "type": "light",
+      "id": "exampleGameHudSun",
+      "name": "Game HUD example sun",
+      "sourcePath": "src/app/examples/gameHud/exampleGameHudSun.light.json"
+    },
+    {
+      "type": "light",
+      "id": "exampleInputHelpAmbient",
+      "name": "Input help example ambient light",
+      "sourcePath": "src/app/examples/inputHelp/exampleInputHelpAmbient.light.json"
+    },
+    {
+      "type": "light",
+      "id": "exampleInputHelpSun",
+      "name": "Input help example sun",
+      "sourcePath": "src/app/examples/inputHelp/exampleInputHelpSun.light.json"
+    },
+    {
+      "type": "light",
+      "id": "examplePhysicsAmbient",
+      "name": "Physics example ambient light",
+      "sourcePath": "src/app/examples/physics/examplePhysicsAmbient.light.json"
+    },
+    {
+      "type": "light",
+      "id": "examplePhysicsSun",
+      "name": "Physics example sun",
+      "sourcePath": "src/app/examples/physics/examplePhysicsSun.light.json"
+    },
+    {
+      "type": "light",
+      "id": "exampleQuickStartAmbient",
+      "name": "Quick start ambient light",
+      "sourcePath": "src/app/examples/quickStart/exampleQuickStartAmbient.light.json"
+    },
+    {
+      "type": "light",
+      "id": "exampleQuickStartSun",
+      "name": "Quick start sun",
+      "sourcePath": "src/app/examples/quickStart/exampleQuickStartSun.light.json"
+    },
+    {
+      "type": "light",
+      "id": "exampleTerrainAmbient",
+      "name": "Terrain example ambient light",
+      "sourcePath": "src/app/examples/terrain/exampleTerrainAmbient.light.json"
+    },
+    {
+      "type": "light",
+      "id": "exampleTerrainSun",
+      "name": "Terrain example sun",
+      "sourcePath": "src/app/examples/terrain/exampleTerrainSun.light.json"
+    },
+    {
+      "type": "light",
+      "id": "exampleToolkitAmbient",
+      "name": "Toolkit example ambient light",
+      "sourcePath": "src/app/examples/toolkit/exampleToolkitAmbient.light.json"
+    },
+    {
+      "type": "light",
+      "id": "exampleToolkitSun",
+      "name": "Toolkit example sun",
+      "sourcePath": "src/app/examples/toolkit/exampleToolkitSun.light.json"
+    },
+    {
+      "type": "light",
+      "id": "exampleUiKitAmbient",
+      "name": "UI kit example ambient light",
+      "sourcePath": "src/app/examples/uiKit/exampleUiKitAmbient.light.json"
+    },
+    {
+      "type": "light",
+      "id": "exampleUiKitSun",
+      "name": "UI kit example sun",
+      "sourcePath": "src/app/examples/uiKit/exampleUiKitSun.light.json"
+    },
+    {
+      "type": "light",
+      "id": "bannerLight",
+      "name": "Banner light",
+      "sourcePath": "src/app/profiles/banner/bannerLight.light.json"
+    },
+    {
+      "type": "light",
+      "id": "uiKitEmbedLight",
+      "name": "UI kit embed light",
+      "sourcePath": "src/app/profiles/uiKit/uiKitEmbedLight.light.json"
+    },
+    {
+      "type": "light",
+      "id": "browserDefaultsAmbient",
+      "name": "Browser defaults ambient light",
+      "sourcePath": "src/app/scenes/browserDefaults/browserDefaultsAmbient.light.json"
+    },
+    {
+      "type": "light",
+      "id": "browserDefaultsSun",
+      "name": "Browser defaults sun",
+      "sourcePath": "src/app/scenes/browserDefaults/browserDefaultsSun.light.json"
+    },
+    {
+      "type": "light",
+      "id": "characterCourseAmbient",
+      "name": "Character course ambient fill",
+      "sourcePath": "src/app/scenes/characterCourse/characterCourseAmbient.light.json"
+    },
+    {
+      "type": "light",
+      "id": "characterCourseSun",
+      "name": "Character course sun",
+      "sourcePath": "src/app/scenes/characterCourse/characterCourseSun.light.json"
+    },
+    {
+      "type": "light",
+      "id": "largeWorldAmbient",
+      "name": "Large world ambient fill",
+      "sourcePath": "src/app/scenes/largeWorld/largeWorldAmbient.light.json"
+    },
+    {
+      "type": "light",
+      "id": "largeWorldSun",
+      "name": "Large world sun",
+      "sourcePath": "src/app/scenes/largeWorld/largeWorldSun.light.json"
+    },
+    {
+      "type": "light",
+      "id": "physicsTestAmbient",
+      "name": "Physics test ambient light",
+      "sourcePath": "src/app/scenes/physicsTest/physicsTestAmbient.light.json"
+    },
+    {
+      "type": "light",
+      "id": "physicsTestSun",
+      "name": "Physics test sun",
+      "sourcePath": "src/app/scenes/physicsTest/physicsTestSun.light.json"
+    },
+    {
+      "type": "light",
+      "id": "physicsTiersAmbient",
+      "name": "Physics tiers ambient fill",
+      "sourcePath": "src/app/scenes/physicsTiers/physicsTiersAmbient.light.json"
+    },
+    {
+      "type": "light",
+      "id": "physicsTiersSun",
+      "name": "Physics tiers sun",
+      "sourcePath": "src/app/scenes/physicsTiers/physicsTiersSun.light.json"
+    },
+    {
+      "type": "light",
+      "id": "scene01Ambient",
+      "name": "Scene01 ambient light",
+      "sourcePath": "src/app/scenes/scene01/scene01Ambient.light.json"
+    },
+    {
+      "type": "light",
+      "id": "scene01Sun",
+      "name": "Scene01 sun",
+      "sourcePath": "src/app/scenes/scene01/scene01Sun.light.json"
+    },
+    {
+      "type": "light",
+      "id": "ambientLight",
+      "name": "Ambient light",
+      "sourcePath": "src/app/scenes/sceneTestECS/ambientLight.light.json"
+    },
+    {
+      "type": "light",
+      "id": "directionalLight",
+      "name": "Sun",
+      "sourcePath": "src/app/scenes/sceneTestECS/directionalLight.light.json"
+    },
+    {
+      "type": "light",
+      "id": "p300Ambient",
+      "name": "Ambient light",
+      "sourcePath": "src/app/scenes/testDebugScene/p300Ambient.light.json"
+    },
+    {
+      "type": "light",
+      "id": "p300Sun",
+      "name": "Sun",
+      "sourcePath": "src/app/scenes/testDebugScene/p300Sun.light.json"
+    },
+    {
+      "type": "light",
+      "id": "thirdPersonGymAmbient",
+      "name": "Third-person gym ambient fill",
+      "sourcePath": "src/app/scenes/thirdPersonGymScene/thirdPersonGymAmbient.light.json"
+    },
+    {
+      "type": "light",
+      "id": "thirdPersonGymSun",
+      "name": "Third-person gym sun",
+      "sourcePath": "src/app/scenes/thirdPersonGymScene/thirdPersonGymSun.light.json"
+    },
+    {
+      "type": "light",
+      "id": "topDownTestAmbient",
+      "name": "Top-down test ambient fill",
+      "sourcePath": "src/app/scenes/topDownTestScene/topDownTestAmbient.light.json"
+    },
+    {
+      "type": "light",
+      "id": "topDownTestSun",
+      "name": "Top-down test sun",
+      "sourcePath": "src/app/scenes/topDownTestScene/topDownTestSun.light.json"
+    },
+    {
+      "type": "geometry",
+      "id": "lodShowcaseSphereLod0",
+      "sourcePath": "src/app/scenes/lodShowcase/lodShowcaseSphereLod0.geometry.json"
+    },
+    {
+      "type": "geometry",
+      "id": "lodShowcaseSphereLod1",
+      "sourcePath": "src/app/scenes/lodShowcase/lodShowcaseSphereLod1.geometry.json"
+    },
+    {
+      "type": "geometry",
+      "id": "lodShowcaseSphereLod2",
+      "sourcePath": "src/app/scenes/lodShowcase/lodShowcaseSphereLod2.geometry.json"
+    },
+    {
+      "type": "geometry",
+      "id": "scatterTestBoulder",
+      "sourcePath": "src/app/scenes/scatterTest/scatterTestBoulder.geometry.json"
+    },
+    {
+      "type": "geometry",
+      "id": "scatterTestPebbleA",
+      "sourcePath": "src/app/scenes/scatterTest/scatterTestPebbleA.geometry.json"
+    },
+    {
+      "type": "geometry",
+      "id": "scatterTestPebbleB",
+      "sourcePath": "src/app/scenes/scatterTest/scatterTestPebbleB.geometry.json"
+    },
+    {
+      "type": "geometry",
+      "id": "scatterTestSlab",
+      "sourcePath": "src/app/scenes/scatterTest/scatterTestSlab.geometry.json"
+    },
+    {
+      "type": "geometry",
+      "id": "testSphere",
+      "sourcePath": "src/app/scenes/sceneTestECS/testSphere.geometry.json"
+    },
+    {
+      "type": "geometry",
+      "id": "p371SymbolTrio",
+      "sourcePath": "src/app/scenes/testDebugScene/p371SymbolTrio.geometry.json"
+    },
+    {
+      "type": "texture",
+      "id": "testTexture",
+      "sourcePath": "src/app/textures/testTexture.texture.json",
+      "previewUrl": "/debugger/assets/testTextures/Poliigon_MetalRust_7642_BaseColor.jpg"
+    },
+    {
+      "type": "texture",
+      "id": "ruinBrickAlbedo",
+      "sourcePath": "src/app/scenes/mergeMaterials/ruinBrickAlbedo.texture.json",
+      "previewUrl": "/app/scenes/mergeMaterials/source/ruinBrick_albedo.png"
+    },
+    {
+      "type": "texture",
+      "id": "ruinBrickNormal",
+      "sourcePath": "src/app/scenes/mergeMaterials/ruinBrickNormal.texture.json",
+      "previewUrl": "/app/scenes/mergeMaterials/source/ruinBrick_normal.png"
+    },
+    {
+      "type": "texture",
+      "id": "ruinBrickRoughness",
+      "sourcePath": "src/app/scenes/mergeMaterials/ruinBrickRoughness.texture.json",
+      "previewUrl": "/app/scenes/mergeMaterials/source/ruinBrick_roughness.png"
+    },
+    {
+      "type": "texture",
+      "id": "ruinMossAlbedo",
+      "sourcePath": "src/app/scenes/mergeMaterials/ruinMossAlbedo.texture.json",
+      "previewUrl": "/app/scenes/mergeMaterials/source/ruinMoss_albedo.png"
+    },
+    {
+      "type": "texture",
+      "id": "ruinPlasterAlbedo",
+      "sourcePath": "src/app/scenes/mergeMaterials/ruinPlasterAlbedo.texture.json",
+      "previewUrl": "/app/scenes/mergeMaterials/source/ruinPlaster_albedo.png"
+    },
+    {
+      "type": "texture",
+      "id": "ruinPlasterAo",
+      "sourcePath": "src/app/scenes/mergeMaterials/ruinPlasterAo.texture.json",
+      "previewUrl": "/app/scenes/mergeMaterials/source/ruinPlaster_ao.png"
+    },
+    {
+      "type": "texture",
+      "id": "ruinPlasterMetalness",
+      "sourcePath": "src/app/scenes/mergeMaterials/ruinPlasterMetalness.texture.json",
+      "previewUrl": "/app/scenes/mergeMaterials/source/ruinPlaster_metalness.png"
+    },
+    {
+      "type": "texture",
+      "id": "ruinPlasterRoughness",
+      "sourcePath": "src/app/scenes/mergeMaterials/ruinPlasterRoughness.texture.json",
+      "previewUrl": "/app/scenes/mergeMaterials/source/ruinPlaster_roughness.png"
+    },
+    {
+      "type": "texture",
+      "id": "ruinStoneAlbedo",
+      "sourcePath": "src/app/scenes/mergeMaterials/ruinStoneAlbedo.texture.json",
+      "previewUrl": "/app/scenes/mergeMaterials/source/ruinStone_albedo.png"
+    },
+    {
+      "type": "texture",
+      "id": "ruinStoneNormal",
+      "sourcePath": "src/app/scenes/mergeMaterials/ruinStoneNormal.texture.json",
+      "previewUrl": "/app/scenes/mergeMaterials/source/ruinStone_normal.png"
+    },
+    {
+      "type": "texture",
+      "id": "ruinStoneOrm",
+      "sourcePath": "src/app/scenes/mergeMaterials/ruinStoneOrm.texture.json",
+      "previewUrl": "/app/scenes/mergeMaterials/source/ruinStone_orm.png"
+    },
+    {
+      "type": "texture",
+      "id": "desertDunes",
+      "name": "Desert dunes (cube)",
+      "sourcePath": "src/app/scenes/scene01/desertDunes.texture.json"
+    },
+    {
+      "type": "texture",
+      "id": "p303TestSet_albedoHeight",
+      "name": "p303TestSet albedoHeight",
+      "sourcePath": "src/app/scenes/textureSets/p303TestSet_albedoHeight.texture.json",
+      "previewUrl": "/app/scenes/textureSets/source/albedoHeight.png"
+    },
+    {
+      "type": "texture",
+      "id": "p303TestSet_albedoHeightAO",
+      "name": "p303TestSet albedoHeightAO",
+      "sourcePath": "src/app/scenes/textureSets/p303TestSet_albedoHeightAO.texture.json",
+      "previewUrl": "/app/scenes/textureSets/source/albedoHeightAO.png"
+    },
+    {
+      "type": "texture",
+      "id": "p303TestSet_albedoRough",
+      "name": "p303TestSet albedoRough",
+      "sourcePath": "src/app/scenes/textureSets/p303TestSet_albedoRough.texture.json",
+      "previewUrl": "/app/scenes/textureSets/source/albedoRough.png"
+    },
+    {
+      "type": "texture",
+      "id": "p303TestSet_normal",
+      "name": "p303TestSet normal",
+      "sourcePath": "src/app/scenes/textureSets/p303TestSet_normal.texture.json",
+      "previewUrl": "/app/scenes/textureSets/source/normal.png"
+    },
+    {
+      "type": "texture",
+      "id": "p303TestSet_normalHeight",
+      "name": "p303TestSet normalHeight",
+      "sourcePath": "src/app/scenes/textureSets/p303TestSet_normalHeight.texture.json",
+      "previewUrl": "/app/scenes/textureSets/source/normalHeight.png"
+    },
+    {
+      "type": "texture",
+      "id": "p303TestSet_orm",
+      "name": "p303TestSet orm",
+      "sourcePath": "src/app/scenes/textureSets/p303TestSet_orm.texture.json",
+      "previewUrl": "/app/scenes/textureSets/source/orm.png"
+    },
+    {
+      "type": "texture",
+      "id": "terrainBlockTestBlender_splat0",
+      "name": "Orientation block's splat map",
+      "sourcePath": "src/app/terrainBlocks/terrainBlockTestBlender/terrainBlockTestBlender_splat0.texture.json",
+      "previewUrl": "/app/terrainBlocks/terrainBlockTestBlender/terrainBlockTestBlender_splat0.png"
+    },
+    {
+      "type": "texture",
+      "id": "cliffs01_albedoHeight",
+      "name": "cliffs01 albedoHeight (FULL)",
+      "sourcePath": "src/toolkit/textures/cliffs01/cliffs01_albedoHeight.texture.json"
+    },
+    {
+      "type": "texture",
+      "id": "cliffs01_albedoHeightAO",
+      "name": "cliffs01 albedoHeight (MINIMAL)",
+      "sourcePath": "src/toolkit/textures/cliffs01/cliffs01_albedoHeightAO.texture.json"
+    },
+    {
+      "type": "texture",
+      "id": "cliffs01_albedoRough",
+      "name": "cliffs01 albedoRough (LITE)",
+      "sourcePath": "src/toolkit/textures/cliffs01/cliffs01_albedoRough.texture.json"
+    },
+    {
+      "type": "texture",
+      "id": "cliffs01_normal",
+      "name": "cliffs01 normal (FULL)",
+      "sourcePath": "src/toolkit/textures/cliffs01/cliffs01_normal.texture.json"
+    },
+    {
+      "type": "texture",
+      "id": "cliffs01_normalHeight",
+      "name": "cliffs01 normalHeight (LITE)",
+      "sourcePath": "src/toolkit/textures/cliffs01/cliffs01_normalHeight.texture.json"
+    },
+    {
+      "type": "texture",
+      "id": "cliffs01_orm",
+      "name": "cliffs01 orm (FULL)",
+      "sourcePath": "src/toolkit/textures/cliffs01/cliffs01_orm.texture.json"
+    },
+    {
+      "type": "texture",
+      "id": "cliffs02_albedoRough",
+      "name": "cliffs02 albedoRough (LITE)",
+      "sourcePath": "src/toolkit/textures/cliffs02/cliffs02_albedoRough.texture.json"
+    },
+    {
+      "type": "texture",
+      "id": "cliffs02_normalHeight",
+      "name": "cliffs02 normalHeight (LITE)",
+      "sourcePath": "src/toolkit/textures/cliffs02/cliffs02_normalHeight.texture.json"
+    },
+    {
+      "type": "texture",
+      "id": "concrete01_albedoRough",
+      "name": "concrete01 albedoRough (LITE)",
+      "sourcePath": "src/toolkit/textures/concrete01/concrete01_albedoRough.texture.json"
+    },
+    {
+      "type": "texture",
+      "id": "concrete01_normalHeight",
+      "name": "concrete01 normalHeight (LITE)",
+      "sourcePath": "src/toolkit/textures/concrete01/concrete01_normalHeight.texture.json"
+    },
+    {
+      "type": "texture",
+      "id": "concrete02_albedoRough",
+      "name": "concrete02 albedoRough (LITE)",
+      "sourcePath": "src/toolkit/textures/concrete02/concrete02_albedoRough.texture.json"
+    },
+    {
+      "type": "texture",
+      "id": "concrete02_normalHeight",
+      "name": "concrete02 normalHeight (LITE)",
+      "sourcePath": "src/toolkit/textures/concrete02/concrete02_normalHeight.texture.json"
+    },
+    {
+      "type": "texture",
+      "id": "grass01_albedoHeight",
+      "name": "grass01 albedoHeight (FULL)",
+      "sourcePath": "src/toolkit/textures/grass01/grass01_albedoHeight.texture.json"
+    },
+    {
+      "type": "texture",
+      "id": "grass01_albedoHeightAO",
+      "name": "grass01 albedoHeight (MINIMAL)",
+      "sourcePath": "src/toolkit/textures/grass01/grass01_albedoHeightAO.texture.json"
+    },
+    {
+      "type": "texture",
+      "id": "grass01_albedoRough",
+      "name": "grass01 albedoRough (LITE)",
+      "sourcePath": "src/toolkit/textures/grass01/grass01_albedoRough.texture.json"
+    },
+    {
+      "type": "texture",
+      "id": "grass01_normal",
+      "name": "grass01 normal (FULL)",
+      "sourcePath": "src/toolkit/textures/grass01/grass01_normal.texture.json"
+    },
+    {
+      "type": "texture",
+      "id": "grass01_normalHeight",
+      "name": "grass01 normalHeight (LITE)",
+      "sourcePath": "src/toolkit/textures/grass01/grass01_normalHeight.texture.json"
+    },
+    {
+      "type": "texture",
+      "id": "grass01_orm",
+      "name": "grass01 orm (FULL)",
+      "sourcePath": "src/toolkit/textures/grass01/grass01_orm.texture.json"
+    },
+    {
+      "type": "texture",
+      "id": "grass02_albedoRough",
+      "name": "grass02 albedoRough (LITE)",
+      "sourcePath": "src/toolkit/textures/grass02/grass02_albedoRough.texture.json"
+    },
+    {
+      "type": "texture",
+      "id": "grass02_normalHeight",
+      "name": "grass02 normalHeight (LITE)",
+      "sourcePath": "src/toolkit/textures/grass02/grass02_normalHeight.texture.json"
+    },
+    {
+      "type": "texture",
+      "id": "ice01_albedoRough",
+      "name": "ice01 albedoRough (LITE)",
+      "sourcePath": "src/toolkit/textures/ice01/ice01_albedoRough.texture.json"
+    },
+    {
+      "type": "texture",
+      "id": "ice01_normalHeight",
+      "name": "ice01 normalHeight (LITE)",
+      "sourcePath": "src/toolkit/textures/ice01/ice01_normalHeight.texture.json"
+    },
+    {
+      "type": "texture",
+      "id": "ice02_albedoRough",
+      "name": "ice02 albedoRough (LITE)",
+      "sourcePath": "src/toolkit/textures/ice02/ice02_albedoRough.texture.json"
+    },
+    {
+      "type": "texture",
+      "id": "ice02_normalHeight",
+      "name": "ice02 normalHeight (LITE)",
+      "sourcePath": "src/toolkit/textures/ice02/ice02_normalHeight.texture.json"
+    },
+    {
+      "type": "texture",
+      "id": "macroNoise",
+      "name": "Macro noise (shared, tileable)",
+      "sourcePath": "src/toolkit/textures/macroNoise/macroNoise.texture.json",
+      "previewUrl": "/toolkit/textures/macroNoise/source/macroNoise.png"
+    },
+    {
+      "type": "texture",
+      "id": "mud01_albedoRough",
+      "name": "mud01 albedoRough (LITE)",
+      "sourcePath": "src/toolkit/textures/mud01/mud01_albedoRough.texture.json"
+    },
+    {
+      "type": "texture",
+      "id": "mud01_normalHeight",
+      "name": "mud01 normalHeight (LITE)",
+      "sourcePath": "src/toolkit/textures/mud01/mud01_normalHeight.texture.json"
+    },
+    {
+      "type": "texture",
+      "id": "mud02_albedoRough",
+      "name": "mud02 albedoRough (LITE)",
+      "sourcePath": "src/toolkit/textures/mud02/mud02_albedoRough.texture.json"
+    },
+    {
+      "type": "texture",
+      "id": "mud02_normalHeight",
+      "name": "mud02 normalHeight (LITE)",
+      "sourcePath": "src/toolkit/textures/mud02/mud02_normalHeight.texture.json"
+    },
+    {
+      "type": "texture",
+      "id": "namaqualandBoulder02_albedoHeight",
+      "name": "namaqualandBoulder02 albedoHeight (FULL)",
+      "sourcePath": "src/toolkit/textures/namaqualandBoulder02/namaqualandBoulder02_albedoHeight.texture.json"
+    },
+    {
+      "type": "texture",
+      "id": "namaqualandBoulder02_normal",
+      "name": "namaqualandBoulder02 normal (FULL)",
+      "sourcePath": "src/toolkit/textures/namaqualandBoulder02/namaqualandBoulder02_normal.texture.json"
+    },
+    {
+      "type": "texture",
+      "id": "namaqualandBoulder02_orm",
+      "name": "namaqualandBoulder02 orm (FULL)",
+      "sourcePath": "src/toolkit/textures/namaqualandBoulder02/namaqualandBoulder02_orm.texture.json"
+    },
+    {
+      "type": "texture",
+      "id": "namaqualandStones01_albedoHeight",
+      "name": "namaqualandStones01 albedoHeight (FULL)",
+      "sourcePath": "src/toolkit/textures/namaqualandStones01/namaqualandStones01_albedoHeight.texture.json"
+    },
+    {
+      "type": "texture",
+      "id": "namaqualandStones01_normal",
+      "name": "namaqualandStones01 normal (FULL)",
+      "sourcePath": "src/toolkit/textures/namaqualandStones01/namaqualandStones01_normal.texture.json"
+    },
+    {
+      "type": "texture",
+      "id": "namaqualandStones01_orm",
+      "name": "namaqualandStones01 orm (FULL)",
+      "sourcePath": "src/toolkit/textures/namaqualandStones01/namaqualandStones01_orm.texture.json"
+    },
+    {
+      "type": "texture",
+      "id": "rippleAtlas",
+      "name": "Rain ripple atlas (shared, tileable)",
+      "sourcePath": "src/toolkit/textures/rippleAtlas/rippleAtlas.texture.json",
+      "previewUrl": "/toolkit/textures/rippleAtlas/source/rippleAtlas.png"
+    },
+    {
+      "type": "texture",
+      "id": "rocks01_albedoRough",
+      "name": "rocks01 albedoRough (LITE)",
+      "sourcePath": "src/toolkit/textures/rocks01/rocks01_albedoRough.texture.json"
+    },
+    {
+      "type": "texture",
+      "id": "rocks01_normalHeight",
+      "name": "rocks01 normalHeight (LITE)",
+      "sourcePath": "src/toolkit/textures/rocks01/rocks01_normalHeight.texture.json"
+    },
+    {
+      "type": "texture",
+      "id": "rocks02_albedoRough",
+      "name": "rocks02 albedoRough (LITE)",
+      "sourcePath": "src/toolkit/textures/rocks02/rocks02_albedoRough.texture.json"
+    },
+    {
+      "type": "texture",
+      "id": "rocks02_normalHeight",
+      "name": "rocks02 normalHeight (LITE)",
+      "sourcePath": "src/toolkit/textures/rocks02/rocks02_normalHeight.texture.json"
+    },
+    {
+      "type": "texture",
+      "id": "sand01_albedoHeight",
+      "name": "sand01 albedoHeight (FULL)",
+      "sourcePath": "src/toolkit/textures/sand01/sand01_albedoHeight.texture.json"
+    },
+    {
+      "type": "texture",
+      "id": "sand01_albedoHeightAO",
+      "name": "sand01 albedoHeight (MINIMAL)",
+      "sourcePath": "src/toolkit/textures/sand01/sand01_albedoHeightAO.texture.json"
+    },
+    {
+      "type": "texture",
+      "id": "sand01_albedoRough",
+      "name": "sand01 albedoRough (LITE)",
+      "sourcePath": "src/toolkit/textures/sand01/sand01_albedoRough.texture.json"
+    },
+    {
+      "type": "texture",
+      "id": "sand01_normal",
+      "name": "sand01 normal (FULL)",
+      "sourcePath": "src/toolkit/textures/sand01/sand01_normal.texture.json"
+    },
+    {
+      "type": "texture",
+      "id": "sand01_normalHeight",
+      "name": "sand01 normalHeight (LITE)",
+      "sourcePath": "src/toolkit/textures/sand01/sand01_normalHeight.texture.json"
+    },
+    {
+      "type": "texture",
+      "id": "sand01_orm",
+      "name": "sand01 orm (FULL)",
+      "sourcePath": "src/toolkit/textures/sand01/sand01_orm.texture.json"
+    },
+    {
+      "type": "texture",
+      "id": "sand02_albedoRough",
+      "name": "sand02 albedoRough (LITE)",
+      "sourcePath": "src/toolkit/textures/sand02/sand02_albedoRough.texture.json"
+    },
+    {
+      "type": "texture",
+      "id": "sand02_normalHeight",
+      "name": "sand02 normalHeight (LITE)",
+      "sourcePath": "src/toolkit/textures/sand02/sand02_normalHeight.texture.json"
+    },
+    {
+      "type": "texture",
+      "id": "snow01_albedoRough",
+      "name": "snow01 albedoRough (LITE)",
+      "sourcePath": "src/toolkit/textures/snow01/snow01_albedoRough.texture.json"
+    },
+    {
+      "type": "texture",
+      "id": "snow01_normalHeight",
+      "name": "snow01 normalHeight (LITE)",
+      "sourcePath": "src/toolkit/textures/snow01/snow01_normalHeight.texture.json"
+    },
+    {
+      "type": "texture",
+      "id": "snow02_albedoRough",
+      "name": "snow02 albedoRough (LITE)",
+      "sourcePath": "src/toolkit/textures/snow02/snow02_albedoRough.texture.json"
+    },
+    {
+      "type": "texture",
+      "id": "snow02_normalHeight",
+      "name": "snow02 normalHeight (LITE)",
+      "sourcePath": "src/toolkit/textures/snow02/snow02_normalHeight.texture.json"
+    },
+    {
+      "type": "texture",
+      "id": "textShowcaseDecalCrate8Baked_decals_albedo",
+      "name": "Text showcase: decal crate, baked: decals (albedo)",
+      "sourcePath": "src/app/scenes/textShowcase/textures/textShowcaseDecalCrate8Baked_decals_albedo.texture.json",
+      "previewUrl": "/app/scenes/textShowcase/textures/textShowcaseDecalCrate8Baked_decals_albedo.png"
+    },
+    {
+      "type": "texture",
+      "id": "textShowcaseDecalCrate8Baked_decals_emissive",
+      "name": "Text showcase: decal crate, baked: decals (emissive)",
+      "sourcePath": "src/app/scenes/textShowcase/textures/textShowcaseDecalCrate8Baked_decals_emissive.texture.json",
+      "previewUrl": "/app/scenes/textShowcase/textures/textShowcaseDecalCrate8Baked_decals_emissive.png"
+    },
+    {
+      "type": "texture",
+      "id": "textShowcaseDecalCrate8Baked_decals_normalRough",
+      "name": "Text showcase: decal crate, baked: decals (normalRough)",
+      "sourcePath": "src/app/scenes/textShowcase/textures/textShowcaseDecalCrate8Baked_decals_normalRough.texture.json",
+      "previewUrl": "/app/scenes/textShowcase/textures/textShowcaseDecalCrate8Baked_decals_normalRough.png"
+    },
+    {
+      "type": "texture",
+      "id": "p303BrickSetKtx_albedoRough",
+      "name": "p303BrickSetKtx albedoRough",
+      "sourcePath": "src/app/scenes/textureSets/arraySets/p303BrickSetKtx_albedoRough.texture.json",
+      "previewUrl": "/app/scenes/textureSets/source/bricks/albedoRough.png"
+    },
+    {
+      "type": "texture",
+      "id": "p303BrickSetKtx_normalHeight",
+      "name": "p303BrickSetKtx normalHeight",
+      "sourcePath": "src/app/scenes/textureSets/arraySets/p303BrickSetKtx_normalHeight.texture.json",
+      "previewUrl": "/app/scenes/textureSets/source/bricks/normalHeight.png"
+    },
+    {
+      "type": "texture",
+      "id": "p303BrickSet_albedoRough",
+      "name": "p303BrickSet albedoRough",
+      "sourcePath": "src/app/scenes/textureSets/arraySets/p303BrickSet_albedoRough.texture.json",
+      "previewUrl": "/app/scenes/textureSets/source/bricks/albedoRough.png"
+    },
+    {
+      "type": "texture",
+      "id": "p303BrickSet_normalHeight",
+      "name": "p303BrickSet normalHeight",
+      "sourcePath": "src/app/scenes/textureSets/arraySets/p303BrickSet_normalHeight.texture.json",
+      "previewUrl": "/app/scenes/textureSets/source/bricks/normalHeight.png"
+    },
+    {
+      "type": "texture",
+      "id": "p303DotSetKtx_albedoRough",
+      "name": "p303DotSetKtx albedoRough",
+      "sourcePath": "src/app/scenes/textureSets/arraySets/p303DotSetKtx_albedoRough.texture.json",
+      "previewUrl": "/app/scenes/textureSets/source/dots/albedoRough.png"
+    },
+    {
+      "type": "texture",
+      "id": "p303DotSetKtx_normalHeight",
+      "name": "p303DotSetKtx normalHeight",
+      "sourcePath": "src/app/scenes/textureSets/arraySets/p303DotSetKtx_normalHeight.texture.json",
+      "previewUrl": "/app/scenes/textureSets/source/dots/normalHeight.png"
+    },
+    {
+      "type": "texture",
+      "id": "p303DotSet_albedoRough",
+      "name": "p303DotSet albedoRough",
+      "sourcePath": "src/app/scenes/textureSets/arraySets/p303DotSet_albedoRough.texture.json",
+      "previewUrl": "/app/scenes/textureSets/source/dots/albedoRough.png"
+    },
+    {
+      "type": "texture",
+      "id": "p303DotSet_normalHeight",
+      "name": "p303DotSet normalHeight",
+      "sourcePath": "src/app/scenes/textureSets/arraySets/p303DotSet_normalHeight.texture.json",
+      "previewUrl": "/app/scenes/textureSets/source/dots/normalHeight.png"
+    },
+    {
+      "type": "texture",
+      "id": "p303RidgeSetKtx_albedoRough",
+      "name": "p303RidgeSetKtx albedoRough",
+      "sourcePath": "src/app/scenes/textureSets/arraySets/p303RidgeSetKtx_albedoRough.texture.json",
+      "previewUrl": "/app/scenes/textureSets/source/ridges/albedoRough.png"
+    },
+    {
+      "type": "texture",
+      "id": "p303RidgeSetKtx_normalHeight",
+      "name": "p303RidgeSetKtx normalHeight",
+      "sourcePath": "src/app/scenes/textureSets/arraySets/p303RidgeSetKtx_normalHeight.texture.json",
+      "previewUrl": "/app/scenes/textureSets/source/ridges/normalHeight.png"
+    },
+    {
+      "type": "texture",
+      "id": "p303RidgeSet_albedoRough",
+      "name": "p303RidgeSet albedoRough",
+      "sourcePath": "src/app/scenes/textureSets/arraySets/p303RidgeSet_albedoRough.texture.json",
+      "previewUrl": "/app/scenes/textureSets/source/ridges/albedoRough.png"
+    },
+    {
+      "type": "texture",
+      "id": "p303RidgeSet_normalHeight",
+      "name": "p303RidgeSet normalHeight",
+      "sourcePath": "src/app/scenes/textureSets/arraySets/p303RidgeSet_normalHeight.texture.json",
+      "previewUrl": "/app/scenes/textureSets/source/ridges/normalHeight.png"
+    },
+    {
+      "type": "texture",
+      "id": "p303TestSetKtx_albedoRough",
+      "name": "p303TestSetKtx albedoRough",
+      "sourcePath": "src/app/scenes/textureSets/arraySets/p303TestSetKtx_albedoRough.texture.json",
+      "previewUrl": "/app/scenes/textureSets/source/albedoRough.png"
+    },
+    {
+      "type": "texture",
+      "id": "p303TestSetKtx_normalHeight",
+      "name": "p303TestSetKtx normalHeight",
+      "sourcePath": "src/app/scenes/textureSets/arraySets/p303TestSetKtx_normalHeight.texture.json",
+      "previewUrl": "/app/scenes/textureSets/source/normalHeight.png"
+    },
+    {
+      "type": "texture",
+      "id": "decalAsphaltDamage01_albedoAlpha",
+      "name": "decalAsphaltDamage01 albedoAlpha",
+      "sourcePath": "src/toolkit/textures/decalsGround/decalAsphaltDamage01/decalAsphaltDamage01_albedoAlpha.texture.json",
+      "sourceOnly": true
+    },
+    {
+      "type": "texture",
+      "id": "decalAsphaltDamage01_normalRough",
+      "name": "decalAsphaltDamage01 normalRough",
+      "sourcePath": "src/toolkit/textures/decalsGround/decalAsphaltDamage01/decalAsphaltDamage01_normalRough.texture.json",
+      "sourceOnly": true
+    },
+    {
+      "type": "texture",
+      "id": "decalTireTracks01_albedoAlpha",
+      "name": "decalTireTracks01 albedoAlpha",
+      "sourcePath": "src/toolkit/textures/decalsGround/decalTireTracks01/decalTireTracks01_albedoAlpha.texture.json",
+      "sourceOnly": true
+    },
+    {
+      "type": "texture",
+      "id": "decalTireTracks01_normalRough",
+      "name": "decalTireTracks01 normalRough",
+      "sourcePath": "src/toolkit/textures/decalsGround/decalTireTracks01/decalTireTracks01_normalRough.texture.json",
+      "sourceOnly": true
+    },
+    {
+      "type": "texture",
+      "id": "decalLeak01_albedoAlpha",
+      "name": "decalLeak01 albedoAlpha",
+      "sourcePath": "src/toolkit/textures/decalsStructure/decalLeak01/decalLeak01_albedoAlpha.texture.json",
+      "sourceOnly": true
+    },
+    {
+      "type": "texture",
+      "id": "decalLeak01_normalRough",
+      "name": "decalLeak01 normalRough",
+      "sourcePath": "src/toolkit/textures/decalsStructure/decalLeak01/decalLeak01_normalRough.texture.json",
+      "sourceOnly": true
+    },
+    {
+      "type": "texture",
+      "id": "decalLeak02_albedoAlpha",
+      "name": "decalLeak02 albedoAlpha",
+      "sourcePath": "src/toolkit/textures/decalsStructure/decalLeak02/decalLeak02_albedoAlpha.texture.json",
+      "sourceOnly": true
+    },
+    {
+      "type": "texture",
+      "id": "decalLeak02_normalRough",
+      "name": "decalLeak02 normalRough",
+      "sourcePath": "src/toolkit/textures/decalsStructure/decalLeak02/decalLeak02_normalRough.texture.json",
+      "sourceOnly": true
+    },
+    {
+      "type": "texture",
+      "id": "decalLeak03_albedoAlpha",
+      "name": "decalLeak03 albedoAlpha",
+      "sourcePath": "src/toolkit/textures/decalsStructure/decalLeak03/decalLeak03_albedoAlpha.texture.json",
+      "sourceOnly": true
+    },
+    {
+      "type": "texture",
+      "id": "decalLeak03_normalRough",
+      "name": "decalLeak03 normalRough",
+      "sourcePath": "src/toolkit/textures/decalsStructure/decalLeak03/decalLeak03_normalRough.texture.json",
+      "sourceOnly": true
+    },
+    {
+      "type": "texture",
+      "id": "showcaseAlpine_splat0",
+      "name": "Alpine splat map 0",
+      "sourcePath": "src/app/scenes/terrainShowcase/blocks/showcaseAlpine/showcaseAlpine_splat0.texture.json",
+      "previewUrl": "/app/scenes/terrainShowcase/blocks/showcaseAlpine/showcaseAlpine_splat0.png"
+    },
+    {
+      "type": "texture",
+      "id": "showcaseAlpine_splat1",
+      "name": "Alpine splat map 1",
+      "sourcePath": "src/app/scenes/terrainShowcase/blocks/showcaseAlpine/showcaseAlpine_splat1.texture.json",
+      "previewUrl": "/app/scenes/terrainShowcase/blocks/showcaseAlpine/showcaseAlpine_splat1.png"
+    },
+    {
+      "type": "textureArray",
+      "id": "p299TestArray",
+      "name": "p299 test array",
+      "sourcePath": "src/app/scenes/textureArrays/p299TestArray.textureArray.json"
+    },
+    {
+      "type": "textureArray",
+      "id": "p299TestArray1",
+      "name": "p299 one-layer test array",
+      "sourcePath": "src/app/scenes/textureArrays/p299TestArray1.textureArray.json"
+    },
+    {
+      "type": "textureAtlas",
+      "id": "largeWorldRockImpostor",
+      "sourcePath": "src/app/impostors/largeWorldRockImpostor.textureAtlas.json"
+    },
+    {
+      "type": "texture",
+      "id": "largeWorldRockImpostor.albedo",
+      "sourcePath": "src/app/impostors/largeWorldRockImpostor.textureAtlas.json"
+    },
+    {
+      "type": "texture",
+      "id": "largeWorldRockImpostor.normalDepth",
+      "sourcePath": "src/app/impostors/largeWorldRockImpostor.textureAtlas.json"
+    },
+    {
+      "type": "textureAtlas",
+      "id": "largeWorldTreeCross",
+      "sourcePath": "src/app/scenes/largeWorld/largeWorldTreeCross.textureAtlas.json"
+    },
+    {
+      "type": "texture",
+      "id": "largeWorldTreeCross.albedo",
+      "sourcePath": "src/app/scenes/largeWorld/largeWorldTreeCross.textureAtlas.json"
+    },
+    {
+      "type": "texture",
+      "id": "largeWorldTreeCross.normal",
+      "sourcePath": "src/app/scenes/largeWorld/largeWorldTreeCross.textureAtlas.json"
+    },
+    {
+      "type": "textureAtlas",
+      "id": "lodShowcaseKnotImpostor",
+      "sourcePath": "src/app/scenes/lodShowcase/lodShowcaseKnotImpostor.textureAtlas.json"
+    },
+    {
+      "type": "texture",
+      "id": "lodShowcaseKnotImpostor.albedo",
+      "sourcePath": "src/app/scenes/lodShowcase/lodShowcaseKnotImpostor.textureAtlas.json"
+    },
+    {
+      "type": "texture",
+      "id": "lodShowcaseKnotImpostor.normalDepth",
+      "sourcePath": "src/app/scenes/lodShowcase/lodShowcaseKnotImpostor.textureAtlas.json"
+    },
+    {
+      "type": "textureAtlas",
+      "id": "lodShowcaseTreeCross",
+      "sourcePath": "src/app/scenes/lodShowcase/lodShowcaseTreeCross.textureAtlas.json"
+    },
+    {
+      "type": "texture",
+      "id": "lodShowcaseTreeCross.albedo",
+      "sourcePath": "src/app/scenes/lodShowcase/lodShowcaseTreeCross.textureAtlas.json"
+    },
+    {
+      "type": "texture",
+      "id": "lodShowcaseTreeCross.normal",
+      "sourcePath": "src/app/scenes/lodShowcase/lodShowcaseTreeCross.textureAtlas.json"
+    },
+    {
+      "type": "textureAtlas",
+      "id": "p299TestAtlas",
+      "sourcePath": "src/app/scenes/textureAtlases/p299TestAtlas.textureAtlas.json"
+    },
+    {
+      "type": "texture",
+      "id": "p299TestAtlas.albedo",
+      "sourcePath": "src/app/scenes/textureAtlases/p299TestAtlas.textureAtlas.json"
+    },
+    {
+      "type": "texture",
+      "id": "p299TestAtlas.mask",
+      "sourcePath": "src/app/scenes/textureAtlases/p299TestAtlas.textureAtlas.json"
+    },
+    {
+      "type": "textureAtlas",
+      "id": "p299TestAtlasImage",
+      "sourcePath": "src/app/scenes/textureAtlases/p299TestAtlasImage.textureAtlas.json"
+    },
+    {
+      "type": "texture",
+      "id": "p299TestAtlasImage.albedo",
+      "sourcePath": "src/app/scenes/textureAtlases/p299TestAtlasImage.textureAtlas.json"
+    },
+    {
+      "type": "texture",
+      "id": "p299TestAtlasImage.normalDepth",
+      "sourcePath": "src/app/scenes/textureAtlases/p299TestAtlasImage.textureAtlas.json"
+    },
+    {
+      "type": "textureAtlas",
+      "id": "decalsGround",
+      "sourcePath": "src/toolkit/textures/decalsGround/decalsGround.textureAtlas.json"
+    },
+    {
+      "type": "texture",
+      "id": "decalsGround.albedoAlpha",
+      "sourcePath": "src/toolkit/textures/decalsGround/decalsGround.textureAtlas.json"
+    },
+    {
+      "type": "texture",
+      "id": "decalsGround.normalRough",
+      "sourcePath": "src/toolkit/textures/decalsGround/decalsGround.textureAtlas.json"
+    },
+    {
+      "type": "textureAtlas",
+      "id": "decalsStructure",
+      "sourcePath": "src/toolkit/textures/decalsStructure/decalsStructure.textureAtlas.json"
+    },
+    {
+      "type": "texture",
+      "id": "decalsStructure.albedoAlpha",
+      "sourcePath": "src/toolkit/textures/decalsStructure/decalsStructure.textureAtlas.json"
+    },
+    {
+      "type": "texture",
+      "id": "decalsStructure.normalRough",
+      "sourcePath": "src/toolkit/textures/decalsStructure/decalsStructure.textureAtlas.json"
+    },
+    {
+      "type": "textureAtlas",
+      "id": "leafLitter",
+      "sourcePath": "src/toolkit/textures/leafLitter/leafLitter.textureAtlas.json"
+    },
+    {
+      "type": "texture",
+      "id": "leafLitter.albedo",
+      "sourcePath": "src/toolkit/textures/leafLitter/leafLitter.textureAtlas.json"
+    },
+    {
+      "type": "textureSet",
+      "id": "p304ProcCracks",
+      "name": "p304 procedural cracks",
+      "sourcePath": "src/app/scenes/proceduralSurfaces/p304ProcCracks.textureSet.json"
+    },
+    {
+      "type": "texture",
+      "id": "p304ProcCracks.albedoHeight",
+      "sourcePath": "src/app/scenes/proceduralSurfaces/p304ProcCracks.textureSet.json"
+    },
+    {
+      "type": "texture",
+      "id": "p304ProcCracks.normal",
+      "sourcePath": "src/app/scenes/proceduralSurfaces/p304ProcCracks.textureSet.json"
+    },
+    {
+      "type": "texture",
+      "id": "p304ProcCracks.orm",
+      "sourcePath": "src/app/scenes/proceduralSurfaces/p304ProcCracks.textureSet.json"
+    },
+    {
+      "type": "textureSet",
+      "id": "p304ProcRipples",
+      "name": "Procedural ripples",
+      "sourcePath": "src/app/scenes/proceduralSurfaces/p304ProcRipples.textureSet.json"
+    },
+    {
+      "type": "texture",
+      "id": "p304ProcRipples.albedoRough",
+      "sourcePath": "src/app/scenes/proceduralSurfaces/p304ProcRipples.textureSet.json"
+    },
+    {
+      "type": "texture",
+      "id": "p304ProcRipples.normalHeight",
+      "sourcePath": "src/app/scenes/proceduralSurfaces/p304ProcRipples.textureSet.json"
+    },
+    {
+      "type": "textureSet",
+      "id": "terrainGalleryLiveDunes",
+      "name": "Terrain gallery live dunes",
+      "sourcePath": "src/app/scenes/terrainGallery/terrainGalleryLiveDunes.textureSet.json"
+    },
+    {
+      "type": "texture",
+      "id": "terrainGalleryLiveDunes.albedoRough",
+      "sourcePath": "src/app/scenes/terrainGallery/terrainGalleryLiveDunes.textureSet.json"
+    },
+    {
+      "type": "texture",
+      "id": "terrainGalleryLiveDunes.normalHeight",
+      "sourcePath": "src/app/scenes/terrainGallery/terrainGalleryLiveDunes.textureSet.json"
+    },
+    {
+      "type": "textureSet",
+      "id": "p303TestSet",
+      "name": "p303 test set (hand-made)",
+      "sourcePath": "src/app/scenes/textureSets/p303TestSet.textureSet.json"
+    },
+    {
+      "type": "textureSet",
+      "id": "cliffs01",
+      "name": "Cliffs 01 (grey mountain)",
+      "sourcePath": "src/toolkit/textures/cliffs01/cliffs01.textureSet.json"
+    },
+    {
+      "type": "textureSet",
+      "id": "cliffs02",
+      "name": "Cliffs 02 (dark veined)",
+      "sourcePath": "src/toolkit/textures/cliffs02/cliffs02.textureSet.json"
+    },
+    {
+      "type": "textureSet",
+      "id": "concrete01",
+      "name": "Concrete 01 (smooth)",
+      "sourcePath": "src/toolkit/textures/concrete01/concrete01.textureSet.json"
+    },
+    {
+      "type": "textureSet",
+      "id": "concrete02",
+      "name": "Concrete 02 (damaged)",
+      "sourcePath": "src/toolkit/textures/concrete02/concrete02.textureSet.json"
+    },
+    {
+      "type": "textureSet",
+      "id": "grass01",
+      "name": "Grass 01 (lawn ground)",
+      "sourcePath": "src/toolkit/textures/grass01/grass01.textureSet.json"
+    },
+    {
+      "type": "textureSet",
+      "id": "grass02",
+      "name": "Grass 02 (forest floor)",
+      "sourcePath": "src/toolkit/textures/grass02/grass02.textureSet.json"
+    },
+    {
+      "type": "textureSet",
+      "id": "ice01",
+      "name": "Ice 01 (lake)",
+      "sourcePath": "src/toolkit/textures/ice01/ice01.textureSet.json"
+    },
+    {
+      "type": "textureSet",
+      "id": "ice02",
+      "name": "Ice 02 (dark lake)",
+      "sourcePath": "src/toolkit/textures/ice02/ice02.textureSet.json"
+    },
+    {
+      "type": "textureSet",
+      "id": "mud01",
+      "name": "Mud 01 (soil)",
+      "sourcePath": "src/toolkit/textures/mud01/mud01.textureSet.json"
+    },
+    {
+      "type": "textureSet",
+      "id": "mud02",
+      "name": "Mud 02 (forest mud)",
+      "sourcePath": "src/toolkit/textures/mud02/mud02.textureSet.json"
+    },
+    {
+      "type": "textureSet",
+      "id": "namaqualandBoulder02",
+      "name": "Namaqualand Boulder 02 (model maps)",
+      "sourcePath": "src/toolkit/textures/namaqualandBoulder02/namaqualandBoulder02.textureSet.json"
+    },
+    {
+      "type": "textureSet",
+      "id": "namaqualandStones01",
+      "name": "Namaqualand Stones 01 (model maps)",
+      "sourcePath": "src/toolkit/textures/namaqualandStones01/namaqualandStones01.textureSet.json"
+    },
+    {
+      "type": "textureSet",
+      "id": "rocks01",
+      "name": "Rocks 01 (gravel)",
+      "sourcePath": "src/toolkit/textures/rocks01/rocks01.textureSet.json"
+    },
+    {
+      "type": "textureSet",
+      "id": "rocks02",
+      "name": "Rocks 02 (stony mud)",
+      "sourcePath": "src/toolkit/textures/rocks02/rocks02.textureSet.json"
+    },
+    {
+      "type": "textureSet",
+      "id": "sand01",
+      "name": "Sand 01 (dry dunes)",
+      "sourcePath": "src/toolkit/textures/sand01/sand01.textureSet.json"
+    },
+    {
+      "type": "textureSet",
+      "id": "sand02",
+      "name": "Sand 02 (coastal ripples)",
+      "sourcePath": "src/toolkit/textures/sand02/sand02.textureSet.json"
+    },
+    {
+      "type": "textureSet",
+      "id": "snow01",
+      "name": "Snow 01 (clean)",
+      "sourcePath": "src/toolkit/textures/snow01/snow01.textureSet.json"
+    },
+    {
+      "type": "textureSet",
+      "id": "snow02",
+      "name": "Snow 02 (wind-shaped)",
+      "sourcePath": "src/toolkit/textures/snow02/snow02.textureSet.json"
+    },
+    {
+      "type": "textureSet",
+      "id": "p303BrickSet",
+      "name": "p303 bricks set",
+      "sourcePath": "src/app/scenes/textureSets/arraySets/p303BrickSet.textureSet.json"
+    },
+    {
+      "type": "textureSet",
+      "id": "p303BrickSetKtx",
+      "name": "p303 bricks set (KTX2)",
+      "sourcePath": "src/app/scenes/textureSets/arraySets/p303BrickSetKtx.textureSet.json"
+    },
+    {
+      "type": "textureSet",
+      "id": "p303DotSet",
+      "name": "p303 dots set",
+      "sourcePath": "src/app/scenes/textureSets/arraySets/p303DotSet.textureSet.json"
+    },
+    {
+      "type": "textureSet",
+      "id": "p303DotSetKtx",
+      "name": "p303 dots set (KTX2)",
+      "sourcePath": "src/app/scenes/textureSets/arraySets/p303DotSetKtx.textureSet.json"
+    },
+    {
+      "type": "textureSet",
+      "id": "p303RidgeSet",
+      "name": "p303 ridges set",
+      "sourcePath": "src/app/scenes/textureSets/arraySets/p303RidgeSet.textureSet.json"
+    },
+    {
+      "type": "textureSet",
+      "id": "p303RidgeSetKtx",
+      "name": "p303 ridges set (KTX2)",
+      "sourcePath": "src/app/scenes/textureSets/arraySets/p303RidgeSetKtx.textureSet.json"
+    },
+    {
+      "type": "textureSet",
+      "id": "p303TestSetKtx",
+      "name": "p303 cobbles set (KTX2)",
+      "sourcePath": "src/app/scenes/textureSets/arraySets/p303TestSetKtx.textureSet.json"
+    },
+    {
+      "type": "impostor",
+      "id": "largeWorldRockImpostor",
+      "name": "largeWorldRockImpostor (impostor)",
+      "sourcePath": "src/app/impostors/largeWorldRockImpostor.impostor.json"
+    },
+    {
+      "type": "impostor",
+      "id": "largeWorldTreeCross",
+      "name": "largeWorldTreeCross (impostor)",
+      "sourcePath": "src/app/scenes/largeWorld/largeWorldTreeCross.impostor.json"
+    },
+    {
+      "type": "impostor",
+      "id": "lodShowcaseKnotImpostor",
+      "name": "lodShowcaseKnotImpostor (impostor)",
+      "sourcePath": "src/app/scenes/lodShowcase/lodShowcaseKnotImpostor.impostor.json"
+    },
+    {
+      "type": "impostor",
+      "id": "lodShowcaseTreeCross",
+      "name": "lodShowcaseTreeCross (impostor)",
+      "sourcePath": "src/app/scenes/lodShowcase/lodShowcaseTreeCross.impostor.json"
+    },
+    {
+      "type": "material",
+      "id": "exampleTerrainGround",
+      "name": "Terrain example ground",
+      "sourcePath": "src/app/examples/terrain/exampleTerrainGround.material.json"
+    },
+    {
+      "type": "material",
+      "id": "exampleTerrainRock",
+      "name": "Terrain example rock",
+      "sourcePath": "src/app/examples/terrain/exampleTerrainRock.material.json"
+    },
+    {
+      "type": "material",
+      "id": "bannerAether",
+      "name": "Banner aether",
+      "sourcePath": "src/app/profiles/banner/bannerAether.material.json"
+    },
+    {
+      "type": "material",
+      "id": "fogShowcaseGround",
+      "name": "Fog showcase ground",
+      "sourcePath": "src/app/scenes/fogShowcase/fogShowcaseGround.material.json"
+    },
+    {
+      "type": "material",
+      "id": "lodShowcaseSphere",
+      "sourcePath": "src/app/scenes/lodShowcase/lodShowcaseSphere.material.json"
+    },
+    {
+      "type": "material",
+      "id": "ruinBrick",
+      "sourcePath": "src/app/scenes/mergeMaterials/ruinBrick.material.json"
+    },
+    {
+      "type": "material",
+      "id": "ruinMoss",
+      "sourcePath": "src/app/scenes/mergeMaterials/ruinMoss.material.json"
+    },
+    {
+      "type": "material",
+      "id": "ruinPlaster",
+      "sourcePath": "src/app/scenes/mergeMaterials/ruinPlaster.material.json"
+    },
+    {
+      "type": "material",
+      "id": "ruinStone",
+      "sourcePath": "src/app/scenes/mergeMaterials/ruinStone.material.json"
+    },
+    {
+      "type": "material",
+      "id": "scatterTestRulesTerrain",
+      "name": "Rules scatter terrain",
+      "sourcePath": "src/app/scenes/scatterTest/scatterTestRulesTerrain.material.json"
+    },
+    {
+      "type": "material",
+      "id": "scatterTestStone",
+      "sourcePath": "src/app/scenes/scatterTest/scatterTestStone.material.json"
+    },
+    {
+      "type": "material",
+      "id": "testTslMat",
+      "name": "Test TSL material",
+      "sourcePath": "src/app/scenes/sceneTestECS/testTslMat.material.json"
+    },
+    {
+      "type": "material",
+      "id": "terrainGalleryPatch",
+      "name": "Terrain gallery patch",
+      "sourcePath": "src/app/scenes/terrainGallery/terrainGalleryPatch.material.json"
+    },
+    {
+      "type": "material",
+      "id": "p302ChannelMat",
+      "name": "Texture channel check",
+      "sourcePath": "src/app/scenes/testDebugScene/p302ChannelMat.material.json"
+    },
+    {
+      "type": "material",
+      "id": "textShowcaseDecalCrate8",
+      "name": "Text showcase: decal crate, live",
+      "sourcePath": "src/app/scenes/textShowcase/textShowcaseDecalCrate8.material.json"
+    },
+    {
+      "type": "material",
+      "id": "textShowcaseDecalCrate8Baked",
+      "name": "Text showcase: decal crate, baked",
+      "sourcePath": "src/app/scenes/textShowcase/textShowcaseDecalCrate8Baked.material.json"
+    },
+    {
+      "type": "material",
+      "id": "textShowcaseDecalPanel",
+      "name": "Text showcase: decal panel",
+      "sourcePath": "src/app/scenes/textShowcase/textShowcaseDecalPanel.material.json"
+    },
+    {
+      "type": "material",
+      "id": "textShowcaseDecalSerial",
+      "name": "Text showcase: serial crate",
+      "sourcePath": "src/app/scenes/textShowcase/textShowcaseDecalSerial.material.json"
+    },
+    {
+      "type": "material",
+      "id": "textShowcaseDecalStamped",
+      "name": "Text showcase: stamped crate",
+      "sourcePath": "src/app/scenes/textShowcase/textShowcaseDecalStamped.material.json"
+    },
+    {
+      "type": "material",
+      "id": "p299ArrayLayerMat",
+      "name": "Texture array layer check",
+      "sourcePath": "src/app/scenes/textureArrays/p299ArrayLayerMat.material.json"
+    },
+    {
+      "type": "material",
+      "id": "p299AtlasCellMat",
+      "name": "Atlas cell check",
+      "sourcePath": "src/app/scenes/textureAtlases/p299AtlasCellMat.material.json"
+    },
+    {
+      "type": "material",
+      "id": "p303ArrayKtxMat",
+      "name": "Texture set array, KTX2",
+      "sourcePath": "src/app/scenes/textureSets/p303ArrayKtxMat.material.json"
+    },
+    {
+      "type": "material",
+      "id": "p303ArrayPngMat",
+      "name": "Texture set array, PNG",
+      "sourcePath": "src/app/scenes/textureSets/p303ArrayPngMat.material.json"
+    },
+    {
+      "type": "material",
+      "id": "p303SetFullMat",
+      "name": "Texture set, FULL",
+      "sourcePath": "src/app/scenes/textureSets/p303SetFullMat.material.json"
+    },
+    {
+      "type": "material",
+      "id": "p303SetLiteMat",
+      "name": "Texture set, LITE",
+      "sourcePath": "src/app/scenes/textureSets/p303SetLiteMat.material.json"
+    },
+    {
+      "type": "material",
+      "id": "p303SetMinimalMat",
+      "name": "Texture set, MINIMAL",
+      "sourcePath": "src/app/scenes/textureSets/p303SetMinimalMat.material.json"
+    },
+    {
+      "type": "material",
+      "id": "terrainBlockTestBlenderSplat",
+      "name": "Orientation block (splat map)",
+      "sourcePath": "src/app/terrainBlocks/terrainBlockTestBlender/terrainBlockTestBlenderSplat.material.json"
+    },
+    {
+      "type": "material",
+      "id": "terrainBlockTestBlenderVertex",
+      "name": "Orientation block (vertex colour)",
+      "sourcePath": "src/app/terrainBlocks/terrainBlockTestBlender/terrainBlockTestBlenderVertex.material.json"
+    },
+    {
+      "type": "material",
+      "id": "asteroid",
+      "name": "Asteroid",
+      "sourcePath": "src/toolkit/materials/asteroid/asteroid.material.json"
+    },
+    {
+      "type": "material",
+      "id": "decalsGround_blend",
+      "name": "Ground decals, BLEND",
+      "sourcePath": "src/toolkit/materials/decal/decalsGround_blend.material.json"
+    },
+    {
+      "type": "material",
+      "id": "decalsGround_cutout",
+      "name": "Ground decals, CUTOUT",
+      "sourcePath": "src/toolkit/materials/decal/decalsGround_cutout.material.json"
+    },
+    {
+      "type": "material",
+      "id": "decalsStructure_blend",
+      "name": "Structure decals, BLEND",
+      "sourcePath": "src/toolkit/materials/decal/decalsStructure_blend.material.json"
+    },
+    {
+      "type": "material",
+      "id": "decalsStructure_cutout",
+      "name": "Structure decals, CUTOUT",
+      "sourcePath": "src/toolkit/materials/decal/decalsStructure_cutout.material.json"
+    },
+    {
+      "type": "material",
+      "id": "leafLitter",
+      "name": "Leaf litter",
+      "sourcePath": "src/toolkit/materials/leafLitter/leafLitter.material.json"
+    },
+    {
+      "type": "material",
+      "id": "rockScatter",
+      "name": "Rock scatter",
+      "sourcePath": "src/toolkit/materials/rockScatter/rockScatter.material.json"
+    },
+    {
+      "type": "material",
+      "id": "terrain",
+      "name": "Terrain",
+      "sourcePath": "src/toolkit/materials/terrain/terrain.material.json"
+    },
+    {
+      "type": "material",
+      "id": "textureSetSurface",
+      "name": "Texture set surface",
+      "sourcePath": "src/toolkit/materials/textureSetSurface/textureSetSurface.material.json"
+    },
+    {
+      "type": "material",
+      "id": "triplanarCheckerboard",
+      "name": "Triplanar checkerboard",
+      "sourcePath": "src/toolkit/materials/triplanarCheckerboard/triplanarCheckerboard.material.json"
+    },
+    {
+      "type": "material",
+      "id": "triplanarGrid",
+      "name": "Triplanar grid",
+      "sourcePath": "src/toolkit/materials/triplanarGrid/triplanarGrid.material.json"
+    },
+    {
+      "type": "material",
+      "id": "terrainGalleryPad",
+      "name": "Terrain gallery footprint pad",
+      "sourcePath": "src/app/scenes/terrainGallery/pad/terrainGalleryPad.material.json"
+    },
+    {
+      "type": "material",
+      "id": "rockScatterNamaqualandBoulder02",
+      "name": "Rock scatter: Namaqualand boulder 02",
+      "sourcePath": "src/toolkit/models/nature/namaqualandBoulder02/rockScatterNamaqualandBoulder02.material.json"
+    },
+    {
+      "type": "material",
+      "id": "rockScatterNamaqualandStones01",
+      "name": "Rock scatter: Namaqualand stones 01",
+      "sourcePath": "src/toolkit/models/nature/namaqualandStones01/rockScatterNamaqualandStones01.material.json"
+    },
+    {
+      "type": "material",
+      "id": "terrainAlpine",
+      "name": "Showcase alpine terrain",
+      "sourcePath": "src/app/scenes/terrainShowcase/blocks/showcaseAlpine/terrainAlpine.material.json"
+    },
+    {
+      "type": "material",
+      "id": "showcaseCoastTracks",
+      "name": "Coast tyre tracks' decal material",
+      "sourcePath": "src/app/scenes/terrainShowcase/blocks/showcaseCoast/showcaseCoastTracks.material.json"
+    },
+    {
+      "type": "material",
+      "id": "terrainCoast",
+      "name": "Showcase coast terrain",
+      "sourcePath": "src/app/scenes/terrainShowcase/blocks/showcaseCoast/terrainCoast.material.json"
+    },
+    {
+      "type": "material",
+      "id": "showcaseProceduralRocks",
+      "name": "Showcase procedural rocks",
+      "sourcePath": "src/app/scenes/terrainShowcase/blocks/showcaseProcedural/showcaseProceduralRocks.material.json"
+    },
+    {
+      "type": "material",
+      "id": "terrainProcedural",
+      "name": "Showcase procedural terrain",
+      "sourcePath": "src/app/scenes/terrainShowcase/blocks/showcaseProcedural/terrainProcedural.material.json"
+    },
+    {
+      "type": "material",
+      "id": "showcaseWetlandsRuts",
+      "name": "Wetlands ruts' decal material",
+      "sourcePath": "src/app/scenes/terrainShowcase/blocks/showcaseWetlands/showcaseWetlandsRuts.material.json"
+    },
+    {
+      "type": "material",
+      "id": "structureBunker",
+      "name": "Showcase bunker concrete",
+      "sourcePath": "src/app/scenes/terrainShowcase/blocks/showcaseWetlands/structureBunker.material.json"
+    },
+    {
+      "type": "material",
+      "id": "terrainWetlands",
+      "name": "Showcase wetlands terrain",
+      "sourcePath": "src/app/scenes/terrainShowcase/blocks/showcaseWetlands/terrainWetlands.material.json"
+    },
+    {
+      "type": "mergeMaterial",
+      "id": "ruinsPalette",
+      "name": "Ruins palette",
+      "sourcePath": "src/app/scenes/mergeMaterials/ruinsPalette.mergeMaterial.json"
+    },
+    {
+      "type": "texture",
+      "id": "ruinsPalette.map",
+      "sourcePath": "src/app/scenes/mergeMaterials/ruinsPalette.mergeMaterial.json"
+    },
+    {
+      "type": "texture",
+      "id": "ruinsPalette.normalMap",
+      "sourcePath": "src/app/scenes/mergeMaterials/ruinsPalette.mergeMaterial.json"
+    },
+    {
+      "type": "texture",
+      "id": "ruinsPalette.orm",
+      "sourcePath": "src/app/scenes/mergeMaterials/ruinsPalette.mergeMaterial.json"
+    },
+    {
+      "type": "mesh",
+      "id": "lodShowcaseHandMade",
+      "name": "LOD showcase: hand-made levels",
+      "sourcePath": "src/app/scenes/lodShowcase/lodShowcaseHandMade.mesh.json"
+    },
+    {
+      "type": "mesh",
+      "id": "testImportedMesh",
+      "sourcePath": "src/app/scenes/sceneTestECS/testImportedMesh.mesh.json"
+    },
+    {
+      "type": "mesh",
+      "id": "testMesh",
+      "sourcePath": "src/app/scenes/sceneTestECS/testMesh.mesh.json"
+    },
+    {
+      "type": "importedAsset",
+      "id": "exampleBlenderPropCrate",
+      "name": "Blender prop example crate",
+      "sourcePath": "src/app/examples/blenderProp/exampleBlenderPropCrate.importedAsset.json"
+    },
+    {
+      "type": "importedAsset",
+      "id": "testImport",
+      "sourcePath": "src/app/scenes/sceneTestECS/testImport.importedAsset.json"
+    },
+    {
+      "type": "importedAsset",
+      "id": "terrainBlockTestSmooth",
+      "name": "Gym smooth terrain",
+      "sourcePath": "src/app/scenes/terrainBlockTest/terrainBlockTestSmooth.importedAsset.json"
+    },
+    {
+      "type": "importedAsset",
+      "id": "p371MergeKit",
+      "name": "Merge kit",
+      "sourcePath": "src/app/scenes/testDebugScene/p371MergeKit.importedAsset.json"
+    },
+    {
+      "type": "importedAsset",
+      "id": "terrainBlockTestBlender",
+      "name": "Orientation block",
+      "sourcePath": "src/app/terrainBlocks/terrainBlockTestBlender/terrainBlockTestBlender.importedAsset.json"
+    },
+    {
+      "type": "importedAsset",
+      "id": "scatterTestGnGpu",
+      "name": "Blender scatter (Gpu)",
+      "sourcePath": "src/app/scenes/scatterTest/blenderScatter/scatterTestGnGpu.importedAsset.json"
+    },
+    {
+      "type": "importedAsset",
+      "id": "scatterTestGnPoints",
+      "name": "Blender scatter (Points)",
+      "sourcePath": "src/app/scenes/scatterTest/blenderScatter/scatterTestGnPoints.importedAsset.json"
+    },
+    {
+      "type": "importedAsset",
+      "id": "terrainBlockTestDecals",
+      "name": "Terrain block terrainBlockTestDecals",
+      "sourcePath": "src/app/scenes/terrainBlockTest/decalBlock/terrainBlockTestDecals.importedAsset.json"
+    },
+    {
+      "type": "importedAsset",
+      "id": "terrainBlockTestDecals_decals",
+      "name": "Decal set terrainBlockTestDecals_decals",
+      "sourcePath": "src/app/scenes/terrainBlockTest/decalBlock/terrainBlockTestDecals_decals.importedAsset.json"
+    },
+    {
+      "type": "importedAsset",
+      "id": "aekashaSymbol",
+      "name": "Ækasha symbol",
+      "sourcePath": "src/toolkit/models/brand/aekashaSymbol/aekashaSymbol.importedAsset.json"
+    },
+    {
+      "type": "importedAsset",
+      "id": "namaqualandBoulder02",
+      "name": "Namaqualand boulder 02 (scatter rocks)",
+      "sourcePath": "src/toolkit/models/nature/namaqualandBoulder02/namaqualandBoulder02.importedAsset.json"
+    },
+    {
+      "type": "importedAsset",
+      "id": "namaqualandStones01",
+      "name": "Namaqualand stones 01 (scatter rocks)",
+      "sourcePath": "src/toolkit/models/nature/namaqualandStones01/namaqualandStones01.importedAsset.json"
+    },
+    {
+      "type": "importedAsset",
+      "id": "showcaseAlpine",
+      "name": "Showcase alpine slope",
+      "sourcePath": "src/app/scenes/terrainShowcase/blocks/showcaseAlpine/showcaseAlpine.importedAsset.json"
+    },
+    {
+      "type": "importedAsset",
+      "id": "showcaseAlpine_decals",
+      "name": "Alpine ice cracks",
+      "sourcePath": "src/app/scenes/terrainShowcase/blocks/showcaseAlpine/showcaseAlpine_decals.importedAsset.json"
+    },
+    {
+      "type": "importedAsset",
+      "id": "showcaseAlpine_scatter",
+      "name": "Alpine boulders (Blender scatter)",
+      "sourcePath": "src/app/scenes/terrainShowcase/blocks/showcaseAlpine/showcaseAlpine_scatter.importedAsset.json"
+    },
+    {
+      "type": "importedAsset",
+      "id": "showcaseCoast",
+      "name": "Showcase coast",
+      "sourcePath": "src/app/scenes/terrainShowcase/blocks/showcaseCoast/showcaseCoast.importedAsset.json"
+    },
+    {
+      "type": "importedAsset",
+      "id": "showcaseCoast_decals",
+      "name": "Coast tyre tracks",
+      "sourcePath": "src/app/scenes/terrainShowcase/blocks/showcaseCoast/showcaseCoast_decals.importedAsset.json"
+    },
+    {
+      "type": "importedAsset",
+      "id": "showcaseBunker",
+      "name": "Showcase bunker",
+      "sourcePath": "src/app/scenes/terrainShowcase/blocks/showcaseWetlands/showcaseBunker.importedAsset.json"
+    },
+    {
+      "type": "importedAsset",
+      "id": "showcaseBunker_leaks",
+      "name": "Bunker leaks",
+      "sourcePath": "src/app/scenes/terrainShowcase/blocks/showcaseWetlands/showcaseBunker_leaks.importedAsset.json"
+    },
+    {
+      "type": "importedAsset",
+      "id": "showcaseWetlands",
+      "name": "Showcase wetlands",
+      "sourcePath": "src/app/scenes/terrainShowcase/blocks/showcaseWetlands/showcaseWetlands.importedAsset.json"
+    },
+    {
+      "type": "importedAsset",
+      "id": "showcaseWetlands_decals",
+      "name": "Wetlands ruts and splatters",
+      "sourcePath": "src/app/scenes/terrainShowcase/blocks/showcaseWetlands/showcaseWetlands_decals.importedAsset.json"
+    },
+    {
+      "type": "skybox",
+      "id": "basicSkybox",
+      "sourcePath": "src/app/skyboxes/basicSkybox.skybox.json"
+    },
+    {
+      "type": "skybox",
+      "id": "dayNight",
+      "name": "Day-night (showcase)",
+      "sourcePath": "src/app/skyboxes/dayNight.skybox.json"
+    },
+    {
+      "type": "skybox",
+      "id": "space",
+      "name": "Space",
+      "sourcePath": "src/app/skyboxes/space.skybox.json"
+    },
+    {
+      "type": "skybox",
+      "id": "exampleHubHero",
+      "name": "Hub hero sky",
+      "sourcePath": "src/app/examples/hubHero/exampleHubHero.skybox.json"
+    },
+    {
+      "type": "skybox",
+      "id": "exampleLod",
+      "name": "LOD example sky",
+      "sourcePath": "src/app/examples/lod/exampleLod.skybox.json"
+    },
+    {
+      "type": "skybox",
+      "id": "exampleMerging",
+      "name": "Mesh merging example sky",
+      "sourcePath": "src/app/examples/merging/exampleMerging.skybox.json"
+    },
+    {
+      "type": "skybox",
+      "id": "exampleSkyBox",
+      "name": "Sky box example",
+      "sourcePath": "src/app/examples/skyBox/exampleSkyBox.skybox.json"
+    },
+    {
+      "type": "skybox",
+      "id": "assetCompare",
+      "name": "Asset compare",
+      "sourcePath": "src/app/scenes/assetCompare/assetCompare.skybox.json"
+    },
+    {
+      "type": "skybox",
+      "id": "fogShowcaseSky",
+      "name": "Fog showcase sky",
+      "sourcePath": "src/app/scenes/fogShowcase/fogShowcaseSky.skybox.json"
+    },
+    {
+      "type": "skybox",
+      "id": "proceduralSurfacesSky",
+      "name": "Procedural surfaces sky",
+      "sourcePath": "src/app/scenes/proceduralSurfaces/proceduralSurfacesSky.skybox.json"
+    },
+    {
+      "type": "skybox",
+      "id": "desertDunesKtx2",
+      "name": "Desert dunes (KTX2 cube)",
+      "sourcePath": "src/app/scenes/scene01/desertDunesKtx2.skybox.json"
+    },
+    {
+      "type": "skybox",
+      "id": "terrainGallerySky",
+      "name": "Terrain gallery sky",
+      "sourcePath": "src/app/scenes/terrainGallery/terrainGallerySky.skybox.json"
+    },
+    {
+      "type": "skybox",
+      "id": "terrainShowcaseSky",
+      "name": "Terrain showcase sky",
+      "sourcePath": "src/app/scenes/terrainShowcase/terrainShowcaseSky.skybox.json"
+    },
+    {
+      "type": "skybox",
+      "id": "textShowcaseSky",
+      "name": "Text showcase sky",
+      "sourcePath": "src/app/scenes/textShowcase/textShowcaseSky.skybox.json"
+    },
+    {
+      "type": "fog",
+      "id": "fogShowcaseExp2",
+      "name": "Exp²",
+      "sourcePath": "src/app/scenes/fogShowcase/fogShowcaseExp2.fog.json"
+    },
+    {
+      "type": "fog",
+      "id": "fogShowcaseHeight",
+      "name": "Height",
+      "sourcePath": "src/app/scenes/fogShowcase/fogShowcaseHeight.fog.json"
+    },
+    {
+      "type": "fog",
+      "id": "fogShowcaseLinear",
+      "name": "Linear",
+      "sourcePath": "src/app/scenes/fogShowcase/fogShowcaseLinear.fog.json"
+    },
+    {
+      "type": "postFx",
+      "id": "ambientOcclusion",
+      "name": "Ambient Occlusion",
+      "sourcePath": "src/app/postFx/ambientOcclusion.postFx.json"
+    },
+    {
+      "type": "postFx",
+      "id": "heroBloom",
+      "name": "Bloom (Hub hero)",
+      "sourcePath": "src/app/examples/hubHero/heroBloom.postFx.json"
+    },
+    {
+      "type": "font",
+      "id": "plexSansDynamic",
+      "name": "IBM Plex Sans Medium, dynamic",
+      "sourcePath": "src/app/scenes/textShowcase/plexSansDynamic.font.json"
+    },
+    {
+      "type": "font",
+      "id": "digitsDisplay",
+      "name": "IBM Plex Sans Bold",
+      "sourcePath": "src/toolkit/fonts/digitsDisplay/digitsDisplay.font.json"
+    },
+    {
+      "type": "font",
+      "id": "plexMono",
+      "name": "IBM Plex Mono",
+      "sourcePath": "src/toolkit/fonts/plexMono/plexMono.font.json"
+    },
+    {
+      "type": "font",
+      "id": "plexSans",
+      "name": "IBM Plex Sans Medium",
+      "sourcePath": "src/toolkit/fonts/plexSans/plexSans.font.json"
+    },
+    {
+      "type": "font",
+      "id": "plexSansDisplay",
+      "name": "IBM Plex Sans Bold",
+      "sourcePath": "src/toolkit/fonts/plexSansDisplay/plexSansDisplay.font.json"
+    },
+    {
+      "type": "font",
+      "id": "plexSansJpDynamic",
+      "name": "IBM Plex Sans JP Medium, dynamic",
+      "sourcePath": "src/app/scenes/textShowcase/plexSansJpDynamic/plexSansJpDynamic.font.json"
+    },
+    {
+      "type": "inputMap",
+      "id": "tankPlayer",
+      "name": "Player",
+      "sourcePath": "src/app/inputMaps/tankPlayer.inputMap.json"
+    },
+    {
+      "type": "inputMap",
+      "id": "exampleBlenderProp",
+      "name": "Blender prop",
+      "sourcePath": "src/app/examples/blenderProp/exampleBlenderProp.inputMap.json"
+    },
+    {
+      "type": "inputMap",
+      "id": "exampleCharacterPlayer",
+      "name": "Character",
+      "sourcePath": "src/app/examples/character/exampleCharacterPlayer.inputMap.json"
+    },
+    {
+      "type": "inputMap",
+      "id": "exampleGameHud",
+      "name": "Gameplay",
+      "sourcePath": "src/app/examples/gameHud/exampleGameHud.inputMap.json"
+    },
+    {
+      "type": "inputMap",
+      "id": "exampleGameHudDialogue",
+      "name": "Conversation",
+      "sourcePath": "src/app/examples/gameHud/exampleGameHudDialogue.inputMap.json"
+    },
+    {
+      "type": "inputMap",
+      "id": "exampleGameHudMenu",
+      "name": "Menus",
+      "sourcePath": "src/app/examples/gameHud/exampleGameHudMenu.inputMap.json"
+    },
+    {
+      "type": "inputMap",
+      "id": "exampleGameHudPlayer",
+      "name": "Character",
+      "sourcePath": "src/app/examples/gameHud/exampleGameHudPlayer.inputMap.json"
+    },
+    {
+      "type": "inputMap",
+      "id": "exampleInputHelpMenu",
+      "name": "Menu",
+      "sourcePath": "src/app/examples/inputHelp/exampleInputHelpMenu.inputMap.json"
+    },
+    {
+      "type": "inputMap",
+      "id": "exampleInputHelpWalk",
+      "name": "Walking",
+      "sourcePath": "src/app/examples/inputHelp/exampleInputHelpWalk.inputMap.json"
+    },
+    {
+      "type": "inputMap",
+      "id": "exampleMerging",
+      "name": "Merging",
+      "sourcePath": "src/app/examples/merging/exampleMerging.inputMap.json"
+    },
+    {
+      "type": "inputMap",
+      "id": "examplePhysics",
+      "name": "Physics",
+      "sourcePath": "src/app/examples/physics/examplePhysics.inputMap.json"
+    },
+    {
+      "type": "inputMap",
+      "id": "exampleSkyBox",
+      "name": "The day",
+      "sourcePath": "src/app/examples/skyBox/exampleSkyBox.inputMap.json"
+    },
+    {
+      "type": "inputMap",
+      "id": "exampleTerrain",
+      "name": "Terrain",
+      "sourcePath": "src/app/examples/terrain/exampleTerrain.inputMap.json"
+    },
+    {
+      "type": "inputMap",
+      "id": "exampleUiKit",
+      "name": "Gameplay",
+      "sourcePath": "src/app/examples/uiKit/exampleUiKit.inputMap.json"
+    },
+    {
+      "type": "inputMap",
+      "id": "exampleUiKitMenu",
+      "name": "Pause menu",
+      "sourcePath": "src/app/examples/uiKit/exampleUiKitMenu.inputMap.json"
+    },
+    {
+      "type": "inputMap",
+      "id": "exampleUiKitShortcuts",
+      "name": "Shortcuts",
+      "sourcePath": "src/app/examples/uiKit/exampleUiKitShortcuts.inputMap.json"
+    },
+    {
+      "type": "inputMap",
+      "id": "assetCompare",
+      "name": "Asset compare",
+      "sourcePath": "src/app/scenes/assetCompare/assetCompare.inputMap.json"
+    },
+    {
+      "type": "inputMap",
+      "id": "coursePlayer",
+      "name": "Player",
+      "sourcePath": "src/app/scenes/characterCourse/coursePlayer.inputMap.json"
+    },
+    {
+      "type": "inputMap",
+      "id": "largeWorld",
+      "name": "Large world",
+      "sourcePath": "src/app/scenes/largeWorld/largeWorld.inputMap.json"
+    },
+    {
+      "type": "inputMap",
+      "id": "physicsTiers",
+      "name": "Physics tiers",
+      "sourcePath": "src/app/scenes/physicsTiers/physicsTiers.inputMap.json"
+    },
+    {
+      "type": "inputMap",
+      "id": "textShowcaseKeys",
+      "name": "Text showcase",
+      "sourcePath": "src/app/scenes/textShowcase/textShowcaseKeys.inputMap.json"
+    },
+    {
+      "type": "inputMap",
+      "id": "thirdPersonGymArrowsPlayer",
+      "name": "Second player",
+      "sourcePath": "src/app/scenes/thirdPersonGymScene/thirdPersonGymArrowsPlayer.inputMap.json"
+    },
+    {
+      "type": "inputMap",
+      "id": "topDownPlayer",
+      "name": "Player",
+      "sourcePath": "src/app/scenes/topDownTestScene/topDownPlayer.inputMap.json"
+    },
+    {
+      "type": "scatter",
+      "id": "exampleTerrainRocks",
+      "name": "Terrain example rocks",
+      "sourcePath": "src/app/examples/terrain/exampleTerrainRocks.scatter.json"
+    },
+    {
+      "type": "scatter",
+      "id": "scatterTestBoulders",
+      "name": "Test boulders",
+      "sourcePath": "src/app/scenes/scatterTest/scatterTestBoulders.scatter.json"
+    },
+    {
+      "type": "scatter",
+      "id": "scatterTestLitRocks",
+      "name": "Lit rocks",
+      "sourcePath": "src/app/scenes/scatterTest/scatterTestLitRocks.scatter.json"
+    },
+    {
+      "type": "scatter",
+      "id": "scatterTestPebbles",
+      "name": "Test pebbles",
+      "sourcePath": "src/app/scenes/scatterTest/scatterTestPebbles.scatter.json"
+    },
+    {
+      "type": "scatter",
+      "id": "scatterTestRulesPebbles",
+      "name": "Rules block pebbles",
+      "sourcePath": "src/app/scenes/scatterTest/scatterTestRulesPebbles.scatter.json"
+    },
+    {
+      "type": "scatter",
+      "id": "scatterTestRulesSlabs",
+      "name": "Rules block slabs",
+      "sourcePath": "src/app/scenes/scatterTest/scatterTestRulesSlabs.scatter.json"
+    },
+    {
+      "type": "scatter",
+      "id": "scatterTestGnGpu",
+      "name": "Blender scatter (GPU Instances)",
+      "sourcePath": "src/app/scenes/scatterTest/blenderScatter/scatterTestGnGpu.scatter.json"
+    },
+    {
+      "type": "scatter",
+      "id": "scatterTestGnPoints",
+      "name": "Blender scatter (point cloud)",
+      "sourcePath": "src/app/scenes/scatterTest/blenderScatter/scatterTestGnPoints.scatter.json"
+    },
+    {
+      "type": "scatter",
+      "id": "terrainGalleryScatterBoulders",
+      "name": "Scatter row: boulders",
+      "sourcePath": "src/app/scenes/terrainGallery/scatter/terrainGalleryScatterBoulders.scatter.json"
+    },
+    {
+      "type": "scatter",
+      "id": "terrainGalleryScatterImportedBoulders",
+      "name": "Scatter row: imported boulders",
+      "sourcePath": "src/app/scenes/terrainGallery/scatter/terrainGalleryScatterImportedBoulders.scatter.json"
+    },
+    {
+      "type": "scatter",
+      "id": "terrainGalleryScatterImportedPebbles",
+      "name": "Scatter row: imported pebbles",
+      "sourcePath": "src/app/scenes/terrainGallery/scatter/terrainGalleryScatterImportedPebbles.scatter.json"
+    },
+    {
+      "type": "scatter",
+      "id": "terrainGalleryScatterImportedRocks",
+      "name": "Scatter row: imported rocks",
+      "sourcePath": "src/app/scenes/terrainGallery/scatter/terrainGalleryScatterImportedRocks.scatter.json"
+    },
+    {
+      "type": "scatter",
+      "id": "terrainGalleryScatterLeaves",
+      "name": "Scatter row: leaf litter",
+      "sourcePath": "src/app/scenes/terrainGallery/scatter/terrainGalleryScatterLeaves.scatter.json"
+    },
+    {
+      "type": "scatter",
+      "id": "terrainGalleryScatterPebbles",
+      "name": "Scatter row: pebbles",
+      "sourcePath": "src/app/scenes/terrainGallery/scatter/terrainGalleryScatterPebbles.scatter.json"
+    },
+    {
+      "type": "scatter",
+      "id": "terrainGalleryScatterRocks",
+      "name": "Scatter row: rocks",
+      "sourcePath": "src/app/scenes/terrainGallery/scatter/terrainGalleryScatterRocks.scatter.json"
+    },
+    {
+      "type": "scatter",
+      "id": "showcaseAlpine_boulders",
+      "name": "Alpine boulders",
+      "sourcePath": "src/app/scenes/terrainShowcase/blocks/showcaseAlpine/showcaseAlpine_boulders.scatter.json"
+    },
+    {
+      "type": "scatter",
+      "id": "showcaseCoast_pebbles",
+      "name": "Coast pebbles",
+      "sourcePath": "src/app/scenes/terrainShowcase/blocks/showcaseCoast/showcaseCoast_pebbles.scatter.json"
+    },
+    {
+      "type": "scatter",
+      "id": "showcaseCoast_rocks",
+      "name": "Coast rocks",
+      "sourcePath": "src/app/scenes/terrainShowcase/blocks/showcaseCoast/showcaseCoast_rocks.scatter.json"
+    },
+    {
+      "type": "scatter",
+      "id": "showcaseProcedural_boulders",
+      "name": "Procedural boulders",
+      "sourcePath": "src/app/scenes/terrainShowcase/blocks/showcaseProcedural/showcaseProcedural_boulders.scatter.json"
+    },
+    {
+      "type": "scatter",
+      "id": "showcaseProcedural_rocks",
+      "name": "Procedural rocks",
+      "sourcePath": "src/app/scenes/terrainShowcase/blocks/showcaseProcedural/showcaseProcedural_rocks.scatter.json"
+    },
+    {
+      "type": "scatter",
+      "id": "showcaseWetlands_litter",
+      "name": "Wetlands leaf litter",
+      "sourcePath": "src/app/scenes/terrainShowcase/blocks/showcaseWetlands/showcaseWetlands_litter.scatter.json"
+    },
+    {
+      "type": "scatter",
+      "id": "showcaseWetlands_rocks",
+      "name": "Wetlands path rocks",
+      "sourcePath": "src/app/scenes/terrainShowcase/blocks/showcaseWetlands/showcaseWetlands_rocks.scatter.json"
+    },
+    {
+      "type": "decalSet",
+      "id": "terrainBlockTestDecals_decals",
+      "name": "Decal set terrainBlockTestDecals_decals",
+      "sourcePath": "src/app/scenes/terrainBlockTest/decalBlock/terrainBlockTestDecals_decals.decalSet.json"
+    },
+    {
+      "type": "decalSet",
+      "id": "showcaseAlpine_decals",
+      "name": "Alpine ice cracks",
+      "sourcePath": "src/app/scenes/terrainShowcase/blocks/showcaseAlpine/showcaseAlpine_decals.decalSet.json"
+    },
+    {
+      "type": "decalSet",
+      "id": "showcaseCoast_decals",
+      "name": "Coast tyre tracks",
+      "sourcePath": "src/app/scenes/terrainShowcase/blocks/showcaseCoast/showcaseCoast_decals.decalSet.json"
+    },
+    {
+      "type": "decalSet",
+      "id": "showcaseBunker_leaks",
+      "name": "Bunker leaks",
+      "sourcePath": "src/app/scenes/terrainShowcase/blocks/showcaseWetlands/showcaseBunker_leaks.decalSet.json"
+    },
+    {
+      "type": "decalSet",
+      "id": "showcaseWetlands_decals",
+      "name": "Wetlands ruts and splatters",
+      "sourcePath": "src/app/scenes/terrainShowcase/blocks/showcaseWetlands/showcaseWetlands_decals.decalSet.json"
+    },
+    {
+      "type": "terrainBlock",
+      "id": "exampleTerrainBlock",
+      "name": "Terrain example block",
+      "sourcePath": "src/app/examples/terrain/exampleTerrainBlock.terrainBlock.json"
+    },
+    {
+      "type": "terrainBlock",
+      "id": "scatterTestBlock",
+      "name": "Flat scatter block",
+      "sourcePath": "src/app/scenes/scatterTest/scatterTestBlock.terrainBlock.json"
+    },
+    {
+      "type": "terrainBlock",
+      "id": "scatterTestRulesBlock",
+      "name": "Rules scatter block",
+      "sourcePath": "src/app/scenes/scatterTest/scatterTestRulesBlock.terrainBlock.json"
+    },
+    {
+      "type": "terrainBlock",
+      "id": "terrainBlockTestLarge",
+      "name": "Large generated block",
+      "sourcePath": "src/app/scenes/terrainBlockTest/terrainBlockTestLarge.terrainBlock.json"
+    },
+    {
+      "type": "terrainBlock",
+      "id": "terrainBlockTestNoise",
+      "name": "Generated block",
+      "sourcePath": "src/app/scenes/terrainBlockTest/terrainBlockTestNoise.terrainBlock.json"
+    },
+    {
+      "type": "terrainBlock",
+      "id": "terrainBlockTestSmooth",
+      "name": "Imported block",
+      "sourcePath": "src/app/scenes/terrainBlockTest/terrainBlockTestSmooth.terrainBlock.json"
+    },
+    {
+      "type": "terrainBlock",
+      "id": "terrainBlockTestTrimesh",
+      "name": "Generated TRIMESH block",
+      "sourcePath": "src/app/scenes/terrainBlockTest/terrainBlockTestTrimesh.terrainBlock.json"
+    },
+    {
+      "type": "terrainBlock",
+      "id": "terrainBlockTestBlender",
+      "name": "Orientation block (vertex colour)",
+      "sourcePath": "src/app/terrainBlocks/terrainBlockTestBlender/terrainBlockTestBlender.terrainBlock.json"
+    },
+    {
+      "type": "terrainBlock",
+      "id": "terrainBlockTestBlenderSplatMap",
+      "name": "Orientation block (splat map)",
+      "sourcePath": "src/app/terrainBlocks/terrainBlockTestBlender/terrainBlockTestBlenderSplatMap.terrainBlock.json"
+    },
+    {
+      "type": "terrainBlock",
+      "id": "terrainBlockTestDecals",
+      "name": "Decal block",
+      "sourcePath": "src/app/scenes/terrainBlockTest/decalBlock/terrainBlockTestDecals.terrainBlock.json"
+    },
+    {
+      "type": "terrainBlock",
+      "id": "terrainGalleryPad",
+      "name": "Footprint pad",
+      "sourcePath": "src/app/scenes/terrainGallery/pad/terrainGalleryPad.terrainBlock.json"
+    },
+    {
+      "type": "terrainBlock",
+      "id": "terrainGalleryPatch_c0r0",
+      "name": "Patch block -1, -6",
+      "sourcePath": "src/app/scenes/terrainGallery/patch/terrainGalleryPatch_c0r0.terrainBlock.json"
+    },
+    {
+      "type": "terrainBlock",
+      "id": "terrainGalleryPatch_c0r1",
+      "name": "Patch block -1, -5",
+      "sourcePath": "src/app/scenes/terrainGallery/patch/terrainGalleryPatch_c0r1.terrainBlock.json"
+    },
+    {
+      "type": "terrainBlock",
+      "id": "terrainGalleryPatch_c0r2",
+      "name": "Patch block -1, -4",
+      "sourcePath": "src/app/scenes/terrainGallery/patch/terrainGalleryPatch_c0r2.terrainBlock.json"
+    },
+    {
+      "type": "terrainBlock",
+      "id": "terrainGalleryPatch_c1r0",
+      "name": "Patch block 0, -6",
+      "sourcePath": "src/app/scenes/terrainGallery/patch/terrainGalleryPatch_c1r0.terrainBlock.json"
+    },
+    {
+      "type": "terrainBlock",
+      "id": "terrainGalleryPatch_c1r1",
+      "name": "Patch block 0, -5",
+      "sourcePath": "src/app/scenes/terrainGallery/patch/terrainGalleryPatch_c1r1.terrainBlock.json"
+    },
+    {
+      "type": "terrainBlock",
+      "id": "terrainGalleryPatch_c1r2",
+      "name": "Patch block 0, -4",
+      "sourcePath": "src/app/scenes/terrainGallery/patch/terrainGalleryPatch_c1r2.terrainBlock.json"
+    },
+    {
+      "type": "terrainBlock",
+      "id": "terrainGalleryPatch_c2r0",
+      "name": "Patch block 1, -6",
+      "sourcePath": "src/app/scenes/terrainGallery/patch/terrainGalleryPatch_c2r0.terrainBlock.json"
+    },
+    {
+      "type": "terrainBlock",
+      "id": "terrainGalleryPatch_c2r1",
+      "name": "Patch block 1, -5",
+      "sourcePath": "src/app/scenes/terrainGallery/patch/terrainGalleryPatch_c2r1.terrainBlock.json"
+    },
+    {
+      "type": "terrainBlock",
+      "id": "terrainGalleryPatch_c2r2",
+      "name": "Patch block 1, -4",
+      "sourcePath": "src/app/scenes/terrainGallery/patch/terrainGalleryPatch_c2r2.terrainBlock.json"
+    },
+    {
+      "type": "terrainBlock",
+      "id": "showcaseAlpine",
+      "name": "Showcase alpine slope",
+      "sourcePath": "src/app/scenes/terrainShowcase/blocks/showcaseAlpine/showcaseAlpine.terrainBlock.json"
+    },
+    {
+      "type": "terrainBlock",
+      "id": "showcaseCoast",
+      "name": "Showcase coast",
+      "sourcePath": "src/app/scenes/terrainShowcase/blocks/showcaseCoast/showcaseCoast.terrainBlock.json"
+    },
+    {
+      "type": "terrainBlock",
+      "id": "showcaseProcedural",
+      "name": "Showcase procedural",
+      "sourcePath": "src/app/scenes/terrainShowcase/blocks/showcaseProcedural/showcaseProcedural.terrainBlock.json"
+    },
+    {
+      "type": "terrainBlock",
+      "id": "showcaseWetlands",
+      "name": "Showcase wetlands",
+      "sourcePath": "src/app/scenes/terrainShowcase/blocks/showcaseWetlands/showcaseWetlands.terrainBlock.json"
+    }
+  ]
 }
