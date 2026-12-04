@@ -539,6 +539,9 @@ const linksRule = (state: StateCore) => {
 export const createHubMarkdown = (extraDirectives: HubDirectives = {}) => {
   const directives = new Map(Object.entries({ ...BUILT_IN_DIRECTIVES, ...extraDirectives }));
   const md = new MarkdownIt({ html: true, linkify: true, typographer: false });
+  // Only a URL with its scheme is linked: a fuzzy link made a domain of a file name (`CLAUDE.md`,
+  // `blenderMcp.sh`: two-letter TLDs), and http://CLAUDE.md is a real site
+  md.linkify.set({ fuzzyLink: false });
   // markdown-it drops `hub:`, `api:` and `repo:` hrefs as unknown schemes; linksRule resolves them
   const defaultValidateLink = md.validateLink.bind(md);
   md.validateLink = (url) =>

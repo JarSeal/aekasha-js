@@ -2,8 +2,16 @@ import path from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { readOpenInEditorHref } from './devProtocol';
 import { HubDiagnostics } from './diagnostics';
-import { openInEditorHref, resolveRepoLink, type HubMarkdownEnv } from './markdown';
+import {
+  createHubMarkdown,
+  createMarkdownEnv,
+  openInEditorHref,
+  resolveRepoLink,
+  type HubMarkdownEnv,
+  type HubRenderContext,
+} from './markdown';
 import { ROOT } from './paths';
+import type { HubPage } from './types';
 
 // p841 D8: a dev page's editor links hold repo-relative paths, which the dev client reads back and
 // posts to the dev files' `open` route
@@ -57,5 +65,30 @@ describe('readOpenInEditorHref', () => {
     ['a path under the route', '/x/__open-in-editor?file=readme.md'],
   ])('is null for %s', (_name, href) => {
     expect(readOpenInEditorHref(href)).toBeNull();
+  });
+});
+
+// A file name in the text was a fuzzy link to a domain: `CLAUDE.md` linked http://CLAUDE.md, which
+// redirects to Claude Code's docs
+describe('linkify', () => {
+  const render = (markdown: string) => {
+    const page = { file: 'guide.md', body: '' } as HubPage;
+    const env = createMarkdownEnv(page, '../', new HubDiagnostics(), {
+      mode: 'public',
+    } as unknown as HubRenderContext);
+    return createHubMarkdown().render(markdown, env);
+  };
+
+  it.each(['CLAUDE.md', 'blenderMcp.sh', 'verifyBlender.py', 'polyhaven.com', 'www.example.com'])(
+    "doesn't link %s",
+    (text) => {
+      expect(render(`See ${text} first.`)).not.toContain('<a');
+    }
+  );
+
+  it('links a URL with its scheme', () => {
+    expect(render('See https://polyhaven.com first.')).toContain(
+      '<a href="https://polyhaven.com">'
+    );
   });
 });
