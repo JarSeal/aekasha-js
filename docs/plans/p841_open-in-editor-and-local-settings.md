@@ -1,4 +1,4 @@
-Status: draft | not-implemented
+Status: in progress | Phases 1-2 implemented
 Category: Debugger, File system
 Epic: p840_create-and-save-item-or-entity.md
 Blocks: p842_create-dialog-framework-and-first-forms.md (the icons, and the open route "Create and open" calls)
@@ -206,7 +206,7 @@ Related: `devTools/devFiles/CLAUDE.md`, `src/_engine/debug/CLAUDE.md` (the Debug
 
 Each phase is non-breaking and can be committed on its own.
 
-### Phase 1: The guard on Vite's route
+### Phase 1: The guard on Vite's route — done
 
 1. D4's middleware, with the local and host checks. Until Phase 2 it forwards to Vite's own after
    the checks.
@@ -235,7 +235,7 @@ As built:
   `/__open-in-editor`, `/__OPEN-IN-EDITOR` and an absolute-form target. Unit tests in
   `security.test.ts`.
 
-### Phase 2: The settings file and the open route
+### Phase 2: The settings file and the open route — done
 
 1. `localSettings.ts`, `.gitignore`, the JSON Schema, and `GET settings` and `PUT settings` (D1).
 2. `POST open`, the open policy, `search`, the presets and their URL templates (D2, D3), with
@@ -327,6 +327,23 @@ As built (steps 2-4, the open route):
   with its output, not on `PATH`, a shell operator, a terminal editor). The self-check runs the
   route's refusals against any server. Its opens run only on its own server: the URL with a fake
   scheme, Vite's route launching `node -e ""`, a failing command, and `OFF`.
+
+As built (step 5, the manual matrix, 2026-12-04):
+
+| Machine | Setting | Result |
+| --- | --- | --- |
+| WSL2 | none (`AUTO`: `URL`, `vscode-wsl`) | the browser asked once to open VS Code, then the file opened at the line |
+| WSL2, `yarn dev` in a VS Code terminal and in a plain one | `SERVER`, `vscode` | `opened: 'SERVER'`, the file opened (`code` on `PATH` either way) |
+| macOS | none (`AUTO`: `SERVER`, the guess) | the file opened |
+| macOS | `SERVER`, `vscode` and `URL`, `vscode` | the file opened |
+| LAN | — | not by hand: the self-check's LAN-address requests are `NOT_LOCAL` |
+
+- **`AUTO` stays as planned** (the Open question): both modes work on WSL2. `URL` asks once in the
+  browser, and `SERVER` needs `code` on the dev server's `PATH`, which WSL's Windows `PATH`
+  interop provides by default. A developer who prefers no prompt sets `SERVER`.
+- **Test from a terminal, not the console:** a snippet pasted from chat into the browser console
+  failed on macOS with curly quotes. A shell `curl` that reads the token from the app page and
+  posts to `open` worked. Phase 3's Editor folder test button replaces both.
 
 ### Phase 3: The client, the Debug tools folder and the icons
 
