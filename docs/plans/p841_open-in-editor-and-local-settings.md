@@ -1,4 +1,4 @@
-Status: in progress | Phases 1-3 implemented
+Status: in progress | Phases 1-4 implemented
 Category: Debugger, File system
 Epic: p840_create-and-save-item-or-entity.md
 Blocks: p842_create-dialog-framework-and-first-forms.md (the icons, and the open route "Create and open" calls)
@@ -407,7 +407,7 @@ As built:
 - **For Phase 4:** the scene runner's `debugger` shot of the Debug tools tab
   (`drawer.debugToolsControls`) changes by the Editor folder's collapsed row.
 
-### Phase 4: File links in the debugger
+### Phase 4: File links in the debugger — done
 
 1. `getValueSourceItems`' `file` and its users (D7), with `createOpenInEditorLink`
    (`debug/_dbg__OpenInEditor.ts`).
@@ -447,6 +447,23 @@ As built (step 1):
   The Texture set folder has a "File" row under each set's row.
 - **Tests:** `_dbg__SaveEntries.test.ts` (the lookups) and `_dbg__DebugWindowGrid.test.ts` (the
   row and its refresh, the value source rows).
+
+As built (step 2):
+
+- **Recorded:** the `debugger` configuration on all 41 runs (`yarn verify:scenes --config debugger
+  --update`, local baselines). Before recording, a run without `--update` failed 37 of them:
+  - from this branch: the PostFX drawer (its Scene file row), the light window (its scrollbar),
+    the material editor's Params (the Source row on one line) and the Debug tools drawer (Phase
+    3's Editor folder);
+  - from `main` since the local baselines were recorded: the drawer's `exampleHub` tab (p105
+    Phase 3 removed it: every scene-tab scene's tab order), the key shortcuts' `sc-snapshot` row,
+    About's versions, and the GPU memory and stats panels' figures.
+  A second run on `testDebugScene` and `thirdPersonGymScene` passed.
+- **What the shots don't show:** a window's shot is its visible height, so the camera, light and
+  PostFX pass windows' File rows (at their ends) aren't in them. The text window's shot is a text
+  made in code, which has none. The drawer tabs' shots show the rows (the PostFX tab's Scene file).
+- **Found by the run:** the material editor's Params tab failed to build (`updateText` on a `dd`
+  made without `text`). It was fixed before the recording.
 
 ### Phase 5: The Hub's links
 
