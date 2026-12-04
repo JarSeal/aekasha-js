@@ -414,6 +414,40 @@ As built:
 2. The scene runner's debugger shots updated where a window changed, and the Debug tools tab's
    (Phase 3's Editor folder).
 
+As built (step 1):
+
+- **The lookup is new, not `findSceneAssetFile`:** for an inline camera, light, sky box or fog
+  that one answers the file its save would move it into, which doesn't exist yet.
+  `findSceneAssetSource(kind, sceneId, id)` (`_dbg__SaveEntries.ts`) answers the asset's own
+  file, or for an inline one the scene JSON with `search` its id as Prettier writes it
+  (`"appId": "<id>"` for a camera or a light, else `"id": "<id>"`). A listed id with no file
+  of its own (an inline material or PostFX pass, which `__inlineAssets` doesn't name) counts as
+  inline. It answers null for an asset the scene JSON doesn't list (code-made) or data without
+  paths. `findSceneEntrySource(sceneId, id)` does the same for a scene's own entries (texts,
+  placed decals). The type is `SourceFileRef` (`{ path, search? }`).
+- **The row:** `getFileRowItem(label, file | () => file)` (`_dbg__DebugWindowGrid.ts`) is a
+  custom grid item. Its row is a subgrid (`DebugWindowGrid.module.scss`' `fileRow`), so the label
+  sits in the label column and `createOpenInEditorLink` in the control column, inside folders too.
+  A function is read on every refresh, the link is made again only when the path or search
+  changes, and no file hides the row. `getValueSourceItems`' `file` puts it after "Origin".
+- **The users:**
+  - the camera and light windows (`findSceneAssetSource` in the current scene);
+  - the text and placed decal windows (`findSceneEntrySource`, JSON ones only);
+  - the Sky box tab's first folder (the active sky box, in its scene) and the Fog tab's (the fog
+    showing, unless it's made in code), both read on every refresh.
+- **PostFX:** its tab has no folder and its passes are files of their own. The tab's top pane
+  gets a "Scene file" row (the scene JSON at `"postFx`: the list and `postFxEnabled`), and each
+  pass's edit window gets a "File" row after its id.
+- **The material editor:** its info section was one HTML string, re-rendered on refresh, which
+  can't hold a CMP. It is now DOM (`createInfoList`): one `dl` whose Source value is the link.
+  Only the status and the textures are re-read, by the Params tab's `onRefresh`, and a selection
+  rebuilds the drawer. The Settings tab's empty note went the same way.
+- **The Assets info window:** a texture whose File is its image gets a "JSON" row for its
+  `*.texture.json`. An array's or an atlas slot's File is already its JSON, and becomes the link.
+  The Texture set folder has a "File" row under each set's row.
+- **Tests:** `_dbg__SaveEntries.test.ts` (the lookups) and `_dbg__DebugWindowGrid.test.ts` (the
+  row and its refresh, the value source rows).
+
 ### Phase 5: The Hub's links
 
 1. The token in the dev Hub, `hub.ts`' click and the repo-relative hrefs (D8). The project default

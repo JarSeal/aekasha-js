@@ -19,6 +19,8 @@ import {
   getReasonedButtonItem,
   getValueSourceItems,
 } from '../../../debug/_dbg__DebugWindowGrid';
+import { findSceneAssetSource } from '../../../debug/_dbg__SaveEntries';
+import { getCurrentSceneId } from '../../scene/Scene';
 import { getActiveCameraId, getAllCamerasAsArray, applyCameraProjection } from '../Camera';
 import { getCanvasSize } from '../../render/CanvasSize';
 import { lwarn } from '../../../utils/Logger';
@@ -321,6 +323,15 @@ const getButtonItems = (
   ];
 };
 
+// p841 D7
+/** The JSON the current scene's camera comes from (its file, or the scene JSON at its app id) */
+const getCameraFile = (appId: string | undefined) => {
+  const sceneId = getCurrentSceneId();
+  return sceneId && appId
+    ? findSceneAssetSource({ list: 'cameras', registry: 'cameras' }, sceneId, appId)
+    : null;
+};
+
 /** Content for the Edit Camera Draggable Window */
 export const createEditCameraContent = (data?: { [key: string]: unknown }) => {
   const d = data as { id: string };
@@ -383,6 +394,7 @@ export const createEditCameraContent = (data?: { [key: string]: unknown }) => {
       source: debugData?.source,
       persistable: ctx.stableAppId !== undefined,
       getOverriddenKeys: () => getCameraOverriddenKeys(appId),
+      file: getCameraFile(appId),
     })
   );
 

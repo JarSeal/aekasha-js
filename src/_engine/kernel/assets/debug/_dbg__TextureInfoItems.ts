@@ -1,11 +1,12 @@
-// The asset info window's texture items (p806 D10, D11: out of _dbg__Assets.ts): the texture's file,
+// The asset info window's texture items (p806 D10, D11: out of _dbg__Assets.ts): the texture's file
+// (its JSON's and its sets' as links, p841 D7),
 // load and GPU figures as info rows, the texture sets' slots it fills, its array's layers and its
 // atlas slot's cells as tables, its preview, the pipeline and the import.
 import type * as THREE from 'three/webgpu';
 import type { CMPHandle } from '../../../ui/core/CMPTypes';
 import { createTable } from '../../../ui/data/Table';
 import type { PropertyGridItem } from '../../../ui/forms/PropertyGridItems';
-import { getInfoRowItem, getNoteItem } from '../../../debug/_dbg__DebugWindowGrid';
+import { getFileRowItem, getInfoRowItem, getNoteItem } from '../../../debug/_dbg__DebugWindowGrid';
 import { textureMapKeys } from '../../../utils/Constants';
 import { getTextureRegistry } from '../Texture';
 import { getMaterialRegistry } from '../Material';
@@ -238,11 +239,19 @@ const getTextureSetFolder = (id: string): PropertyGridItem[] => {
     bySet.set(set, [...(bySet.get(set) ?? []), `${packing} ${slot}`]);
   }
   if (!bySet.size) return [];
+  const sets = getGeneratedData().textureSets;
   return [
     getInfoFolder(
       'textureSet',
       bySet.size > 1 ? 'Texture sets' : 'Texture set',
-      toInfoRows([...bySet].map(([set, slots]) => [set, slots.join(', ')]))
+      [...bySet].flatMap(([set, slots]) => {
+        // p841 D7: each set's JSON under its row (dev data only)
+        const path = sets?.[set]?.__sourcePath;
+        return [
+          getInfoRowItem(set, slots.join(', ')),
+          ...(path ? [getFileRowItem('File', { path })] : []),
+        ];
+      })
     ),
   ];
 };
@@ -329,11 +338,23 @@ export const getTextureInfoItems = (
   const load = describeLoadReport(report);
   const users = getTextureMaterialUsers(texture, id);
 
+  // p841 D7: the texture's JSON (dev data); an array's or an atlas slot's is its File
+  const jsonPath = registered?.__sourcePath;
+  const fileItems =
+    jsonPath && described.file === jsonPath
+      ? [getFileRowItem('File', { path: jsonPath })]
+      : [
+          getInfoRowItem('File', described.file),
+          ...(jsonPath ? [getFileRowItem('JSON', { path: jsonPath })] : []),
+        ];
+
   return [
     ...toInfoRows([
       ['Type', d.kind],
       ['Id', id],
-      ['File', described.file],
+    ]),
+    ...fileItems,
+    ...toInfoRows([
       ...(pipeline
         ? [[importFile ? 'Loaded import' : 'Loaded file', pipeline.loadedText] as [string, string]]
         : []),

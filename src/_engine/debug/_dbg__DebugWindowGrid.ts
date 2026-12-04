@@ -1,7 +1,7 @@
 // A debug edit window's property grid (p806 D10): the windows Phase 3 took off Tweakpane (the
 // camera's, the lights', …) build their content with it. The grid with the debugger's label column
 // and the fields' context menu, the entity's info rows as monitors (never HTML holding values), and
-// a button that says why it's disabled.
+// a button that says why it's disabled, and a file row that opens its JSON in the editor (p841 D7).
 import { CMP } from '../ui/core/CMP';
 import type { CMPHandle } from '../ui/core/CMPTypes';
 import { createButton } from '../ui/components/Button';
@@ -14,6 +14,8 @@ import {
   type PropertyGridItem,
 } from '../ui/forms/PropertyGridItems';
 import type { EntityDebugData } from '../kernel/ecs/ECSRegistry';
+import { createOpenInEditorLink } from './_dbg__OpenInEditor';
+import type { SourceFileRef } from './_dbg__SaveEntries';
 import styles from './DebugWindowGrid.module.scss';
 
 // p806 Phase 0
@@ -106,6 +108,9 @@ export type DebugValueSourceInfo = {
   /** The saved values that override its creation props in the current scene (none: empty), read
    * on every refresh: the window's edits and its clear button change them */
   getOverriddenKeys: () => readonly string[];
+  /** The JSON its values come from (`findSceneAssetSource`, `findSceneEntrySource`): a "File"
+   * row with its link; none for one made in code */
+  file?: SourceFileRef | null;
 };
 
 const SOURCE_LABELS: Record<NonNullable<EntityDebugData['source']>, string> = {
@@ -120,6 +125,7 @@ const SOURCE_LABELS: Record<NonNullable<EntityDebugData['source']>, string> = {
  */
 export const getValueSourceItems = (info: DebugValueSourceInfo): PropertyGridItem[] => [
   getInfoRowItem('Origin', info.source ? SOURCE_LABELS[info.source] : 'Unknown'),
+  ...(info.file ? [getFileRowItem('File', info.file)] : []),
   getInfoRowItem('Persistable', info.persistable ? 'Yes' : 'No, no app ID set'),
   ...(info.persistable
     ? []
@@ -196,5 +202,40 @@ export const getNoteItem = (text: string | (() => string)): PropertyGridCustomIt
       note.updateText(next);
       syncHidden();
     };
+  },
+});
+
+const isSameFile = (a: SourceFileRef | null, b: SourceFileRef | null) =>
+  a?.path === b?.path && a?.search === b?.search;
+
+// p841 D7
+/**
+ * A file row: its label in the grid's label column and the file's link in the control's (the
+ * path, and an edit icon button that opens it in the editor, at `search`). A function's file is
+ * read at the build and on every refresh, the link made again when it changes; none hides the
+ * row.
+ */
+export const getFileRowItem = (
+  label: string,
+  file: SourceFileRef | null | (() => SourceFileRef | null)
+): PropertyGridCustomItem => ({
+  type: 'custom',
+  build: (container) => {
+    // The custom row takes the grid's columns (a subgrid), so the link lines up with the controls
+    container.elem.classList.add(styles.fileRow);
+    container.add({ tag: 'span', class: styles.fileLabel, text: label });
+    let shown: SourceFileRef | null = null;
+    let link: CMPHandle | null = null;
+    const read = (isFirst = false) => {
+      const next = typeof file === 'function' ? file() : file;
+      if (!isFirst && isSameFile(next, shown)) return;
+      shown = next;
+      link?.remove();
+      link = next ? container.add(createOpenInEditorLink(next)) : null;
+      if (next) container.removeAttr('hidden');
+      else container.updateAttr({ hidden: '' });
+    };
+    read(true);
+    return typeof file === 'function' ? () => read() : undefined;
   },
 });

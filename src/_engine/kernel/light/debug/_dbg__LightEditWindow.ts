@@ -16,6 +16,8 @@ import {
   getEntityInfoItems,
   getValueSourceItems,
 } from '../../../debug/_dbg__DebugWindowGrid';
+import { findSceneAssetSource } from '../../../debug/_dbg__SaveEntries';
+import { getCurrentSceneId } from '../../scene/Scene';
 import {
   setLightEnabled,
   setLightFrustumCullingEnabled,
@@ -283,6 +285,15 @@ const getButtonItems = (
   },
 ];
 
+// p841 D7
+/** The JSON the current scene's light comes from (its file, or the scene JSON at its app id) */
+const getLightFile = (appId: string | undefined) => {
+  const sceneId = getCurrentSceneId();
+  return sceneId && appId
+    ? findSceneAssetSource({ list: 'lights', registry: 'lights' }, sceneId, appId)
+    : null;
+};
+
 /** Content for the Edit Light Draggable Window */
 export const createEditLightContent = (data?: { [key: string]: unknown }) => {
   const d = data as { id: string };
@@ -327,6 +338,7 @@ export const createEditLightContent = (data?: { [key: string]: unknown }) => {
       source: debugData?.source,
       persistable: ctx.stableAppId !== undefined,
       getOverriddenKeys: () => getLightOverriddenKeys(appId),
+      file: getLightFile(appId),
     }),
   ];
 
