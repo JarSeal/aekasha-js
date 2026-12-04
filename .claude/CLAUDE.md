@@ -24,7 +24,7 @@ Maintain the brand, feeling, and core principles in creating the best UX for bot
 
 - `yarn dev` — start the dev server (Vite, port 8080), development env.
 - `yarn dev:https` — `yarn dev` over HTTPS on port 8443 (`AEK_DEV_HTTPS=true` adds `@vitejs/plugin-basic-ssl`'s self-signed certificate): a phone on the LAN needs a secure context for WebGPU and `SharedArrayBuffer`, which a plain `http://` LAN address isn't.
-- Dev file server env vars (p342, every `dev*` script): `AEK_DEV_FILES=false` turns its routes off; `AEK_DEV_FILES_LAN=true` lets other devices on the LAN write too (a phone under `yarn dev:https`; by default only the server's machine can); `AEK_DEV_FILES_BACKUPS=<n>` keeps the last n commits' backups (p355: 20 by default, -1 all, 0 none). Its self-check: `devTools/devFiles/CLAUDE.md`.
+- Dev file server env vars (p342, every `dev*` script): `AEK_DEV_FILES=false` turns its routes off; `AEK_DEV_FILES_LAN=true` lets other devices on the LAN write too (a phone under `yarn dev:https`; by default only the server's machine can); `AEK_DEV_FILES_BACKUPS=<n>` keeps the last n commits' backups (p355: 20 by default, -1 all, 0 none); `AEK_DEV_LOCAL_SETTINGS=<absolute path>` puts the developer's settings file elsewhere. That file (p841) is `aekasha.local.json` at the repo root, gitignored, per developer and machine, read by the dev server and never by a build or the app: today the editor setting the debugger's file links, the dev Hub's source links and Vite's error overlay open files with, edited in the Debug tools tab's Editor folder (its `command` by hand only), `AppConfig.devFiles.editor` the project's default under it. The server also answers Vite's `/__open-in-editor` in its place, from this machine only. Its self-check, the settings file and opening files: `devTools/devFiles/CLAUDE.md`.
 - `yarn dev:test` — dev server with `VITE_APP_ENV=test`.
 - `yarn dev:production` — dev server against production env vars.
 - `yarn build` — type-check (`tsc`, then `tsc -p hub`) + production build to `dist/`, then `yarn sbp --profile all --no-app-build --brief` (the app it just built, and each embed profile built and checked; `AEK_SBP=false` skips it), then the Ækasha Hub into `dist-hub/` (`yarn hub:build`, below). Its asset checks (missing outputs, budgets): `devTools/assetPipeline/CLAUDE.md`.
@@ -68,7 +68,7 @@ In the browser, append query params to toggle modes: `?isDebug=true` (full debug
 
 Subsystem detail lives in nested `CLAUDE.md` files next to its code. A session loads one when it reads a file in that folder; when a task touches a subsystem from elsewhere, read its file first:
 
-- `src/_engine/debug/CLAUDE.md`: the debug tooling (About dialog, the Æ menu and save sources, debug keys, test bridge, stats panels, GPU timing, profiler, GPU memory, drawer tabs).
+- `src/_engine/debug/CLAUDE.md`: the debug tooling (About dialog, the Æ menu and save sources, open in editor: the file links and the Editor folder, debug keys, test bridge, stats panels, GPU timing, profiler, GPU memory, drawer tabs).
 - `src/_engine/kernel/input/CLAUDE.md`: input (the device bindings, the held-key hook, the master switches, action maps: sampling, contexts, groups, recording; input map JSONs: their creation, the help data, the overrides; the gamepad; the browser's own behaviours an app prevents: the catalogue, the config, the prevention, the keyboard lock, the check scene; fullscreen).
 - `src/_engine/kernel/ecs/CLAUDE.md`: the ECS core (plugin registration, component types, app ids, managed entities, the system stages, the main loop).
 - `src/_engine/kernel/init/CLAUDE.md`: the boot step by step (`InitEngine`, the embed boot) and the engine features' install contract (the `FeatureContext`, install order, the production-build traps, a missing feature, the assets worker's jobs).
@@ -97,7 +97,7 @@ Subsystem detail lives in nested `CLAUDE.md` files next to its code. A session l
 - `hub/CLAUDE.md`: authoring the Hub (pages, Markdown, code blocks, snippets, scenes and examples, feature pages, dev pages and the Project section: the design documents, the component library; issue files).
 - `devTools/hub/CLAUDE.md`: the Hub's generator (search, output, the script build and its UI kit stand-ins, modes, dev plugin, generated sections, the API Documentation) and `yarn hub:build`'s detail.
 - `devTools/assetPipeline/CLAUDE.md`: the asset pipeline's commands in detail (`yarn assets`, `yarn setupAssetTools`, the build's budgets).
-- `devTools/devFiles/CLAUDE.md`: the dev file server (API, security, paths, save entries, its self-check).
+- `devTools/devFiles/CLAUDE.md`: the dev file server (API, security, paths, save entries, its self-check) and opening files in the editor (the settings file `aekasha.local.json`, the editor setting, `POST open`, the guard on Vite's `/__open-in-editor`).
 - `devTools/gather/CLAUDE.md`: the scene/asset data pipeline (the gatherer's steps, the generated files, the feature manifest, `__saveData`, the dev plugin).
 - `devTools/layout/CLAUDE.md`: the layout check and the entry-imports codemod.
 - `devTools/migrate/CLAUDE.md`: the engine 6 codemod (its rules, the program, errors and reports, its tests).
@@ -156,7 +156,7 @@ Debug tooling (built on the UI kit since p806: a tab's pane is a property grid o
 - The debug drawer itself is toggled in-app with the `h` key (the engine's default debug key `sc-toggle-debug-drawer`, rebindable per view in `src/CONFIG.ts`' `debugKeyBindings`) via `toggleDrawer()`.
 - Draggable windows are the UI kit's (`src/_engine/ui/CLAUDE.md`: kinds, registration, LS, scene loads). A debug module's edit window per entity is a window kind, registered at its `_dbg__` module's load.
 
-Detail: `src/_engine/debug/CLAUDE.md` (the About dialog, the Æ menu and save sources, debug keys, the test bridge, the stats panels, GPU timing, the profiler, GPU memory, drawer tabs) and `devTools/devFiles/CLAUDE.md` (dev files).
+Detail: `src/_engine/debug/CLAUDE.md` (the About dialog, the Æ menu and save sources, debug keys, the test bridge, the stats panels, GPU timing, the profiler, GPU memory, drawer tabs, open in editor) and `devTools/devFiles/CLAUDE.md` (dev files, open in editor).
 
 ### Physics
 

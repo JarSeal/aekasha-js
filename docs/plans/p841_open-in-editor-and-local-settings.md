@@ -1,4 +1,4 @@
-Status: in progress | Phases 1-5 implemented
+Status: in progress | Phases 1-6 implemented
 Category: Debugger, File system
 Epic: p840_create-and-save-item-or-entity.md
 Blocks: p842_create-dialog-framework-and-first-forms.md (the icons, and the open route "Create and open" calls)
@@ -510,7 +510,7 @@ As built:
 - **Checked by hand (2026-12-04):** the `claude-md`, API source and `repo:` links (a file, a
   heading, `.claude/`, the roadmap's plans and phases) open the file at their line.
 
-### Phase 6: Hub and docs
+### Phase 6: Hub and docs — done
 
 1. The Hub's debugger page: opening files, the setting, the modes and presets, WSL2 and the
    overlay's limit. The dev files page: the new routes.
@@ -522,6 +522,28 @@ As built:
    through the dev files; only a URL with its scheme is linked), and the root `CLAUDE.md`'s dev file
    server line (the settings file).
 3. `readme.md`: opening files from the debugger. `yarn hub:build`.
+
+As built:
+
+- **No dev files page of its own:** the dev files are the debug suite page's "Dev file server"
+  section (its `aek:covers` was "Debug system, Dev files"). Step 1 went into that page: a section
+  "Open in your editor" (the file rows, `openInEditorAsync`, the Editor folder and the presets'
+  commands and URLs, the settings file, WSL2, which files and from where, Vite's overlay) before
+  "Dev file server", whose last paragraph names the two new things the server does. The public
+  page says what the server does, not the route names (`POST open`, `GET` / `PUT settings`):
+  those are internal, in `devTools/devFiles/CLAUDE.md`.
+- **A new `## Open in editor` section in `devTools/devFiles/CLAUDE.md`** (the server side: the
+  settings file, resolving, `POST open`, the launch, the guards, Vite's route, the plugin's
+  `api`), so the debug suite page's `aek:covers` gained "Open in editor". The debugger's side
+  is a bullet of `src/_engine/debug/CLAUDE.md`'s Debug system, not a second section of the same
+  name. `devTools/hub/CLAUDE.md` has an "Editor links" bullet.
+- **Found: Windsurf opens without its line in `SERVER` mode.** launch-editor 2.14.2's
+  `get-args.js` has no case for `windsurf`, so the file opens at its top unless `LAUNCH_EDITOR`
+  is set. Recorded as a trap in `devTools/devFiles/CLAUDE.md`'s launch bullet; not fixed in this
+  phase (a fix: VS Code's `-r -g <file>:<line>:<column>` for `windsurf` in `launchEditorAsync`).
+- **`yarn hub:build`** (2026-12-04): passed, with 21 warnings, all from files this branch doesn't
+  change (`BrowserBehavior.ts`' `@internal` names on `aekasha`, the terrain JSDoc's
+  `{@link}`s). The public page holds no editor link or token meta.
 
 ### Phase 7: Versions and done
 

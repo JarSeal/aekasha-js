@@ -683,6 +683,128 @@ registerSaveSource({
 `build` returns a save entry that replaces the scene's latest, so start it from that entry (the
 file's `__saveData[sceneId][0]`) when you keep only a delta.
 
+## Open files in your editor
+
+A window or tab that knows its entity's or asset's JSON shows it in a "File" row: the path, and
+an edit button that opens the file in your editor.
+
+- **The camera, light, text and placed decal windows:** the entity's own JSON, or, for one
+  written inline in its scene JSON, the scene JSON at the line with its id. An entity made in
+  code has no file row.
+- **The Sky box and Fog tabs:** the sky box's or fog's file, for the one showing.
+- **The PostFX tab:** the scene JSON at its `postFx` list, and each pass's window the pass's file.
+- **The material editor's Source row,** and the Assets info window's texture and texture set
+  files.
+
+On the dev server's Hub, the source links (an API page's source, a file named in a page) open the
+same way.
+
+Your own debug tools open a file with [`openInEditorAsync`](api:openInEditorAsync): a
+repo-relative path, and a line or a text to find. It never rejects: a file that didn't open is a
+toast saying why, and it resolves false.
+
+```ts
+import { openInEditorAsync } from 'aekasha/debug';
+
+// The scene JSON, at the first line holding the camera's app ID
+await openInEditorAsync('src/app/scenes/scene01/scene01.scene.json', {
+  search: '"appId": "scene01Camera"',
+});
+```
+
+### How files open
+
+The Debug tools tab's "Editor" folder sets it:
+
+- **Open files by:**
+  - **Auto** (the default): the browser URL with VS Code when the dev server runs in WSL (see
+    [WSL2](#wsl2)), else the server command.
+  - **Server command:** the dev server runs the editor's command on its own machine
+    (`code -r -g <file>:<line>:<column>`). The command is your settings file's `editor.command`,
+    else the editor's (the table below), else `LAUNCH_EDITOR`, else a guess from the running
+    processes, then `VISUAL` and `EDITOR`. A terminal editor (`vim`, `nano`, `emacs`) is refused:
+    the dev server has no terminal to give it.
+  - **Browser URL:** the dev server answers with an editor URL (`vscode://file/…`) and the
+    browser opens it. The first time, the browser asks whether to open the editor, and its
+    "always allow" box stops that.
+  - **Off:** the edit buttons are hidden, and nothing opens.
+- **Editor:** a preset, which gives the command and the URL.
+- **URL template:** for Custom URL, or over a preset's URL.
+- **In use:** what Auto picked, and the command or URL an open uses.
+- **Settings file:** opens your [settings file](#your-settings-file), made first when it's
+  missing.
+- **Test: open `src/CONFIG.ts`:** says whether the server launched the editor or handed the URL to
+  the browser.
+
+| Editor                    | Command         | URL                                                               |
+| ------------------------- | --------------- | ----------------------------------------------------------------- |
+| VS Code                   | `code`          | `vscode://file{absPath}:{line}:{column}`                          |
+| VS Code (WSL remote)      | `code`          | `vscode://vscode-remote/wsl+{wslDistro}{absPath}:{line}:{column}` |
+| VS Code Insiders          | `code-insiders` | `vscode-insiders://file{absPath}:{line}:{column}`                 |
+| Cursor                    | `cursor`        | `cursor://file{absPath}:{line}:{column}`                          |
+| Windsurf                  | `windsurf`      | `windsurf://file{absPath}:{line}:{column}`                        |
+| JetBrains (IntelliJ IDEA) | `idea`          | `idea://open?file={absPath}&line={line}`                          |
+| WebStorm                  | `webstorm`      | none: set a URL template                                          |
+| Sublime Text              | `subl`          | `subl://open?url=file://{absPath}&line={line}`                    |
+| Zed                       | `zed`           | none: set a URL template                                          |
+| Custom URL                | none            | your URL template                                                 |
+
+A URL template's values are `{absPath}`, `{relPath}` (from the repo root) and `{repoRoot}`, each
+URL-encoded but for its slashes, `{line}` and `{column}`, and `{wslDistro}` (the dev server's WSL
+distribution; outside WSL a template naming it opens nothing). A template needs a scheme, and
+`javascript:`, `data:`, `vbscript:` and `blob:` aren't taken.
+
+### Your settings file
+
+The Editor folder's values are saved in `aekasha.local.json` at the repo root: your own settings
+for your machine, gitignored, read by the dev server and never by a build or the app. A field set
+back to its default removes its key, so the file holds only what differs. Its `$schema` gives your
+editor completion for it.
+
+```json title="aekasha.local.json"
+{
+  "$schema": "./.schemas/localSettings.schema.json",
+  "editor": {
+    "mode": "SERVER",
+    "preset": "webstorm",
+    "command": "/Applications/WebStorm.app/Contents/MacOS/webstorm"
+  }
+}
+```
+
+- **The command is written by hand:** the folder shows it but never sets it, so no script on a
+  page can choose what the dev server runs.
+- **A file that isn't JSON or fails its schema** counts as the defaults: the folder says why, and
+  nothing writes over it until you fix or delete it.
+- **The project's default** is `AppConfig.devFiles.editor` in `src/CONFIG.ts`: a mode and a
+  preset, committed for everyone, which your file goes over. It takes no command. The dev server
+  reads it, so the Hub and Vite's error overlay follow it too.
+
+### WSL2
+
+With the repo in WSL and VS Code on Windows, the dev server finds no editor among its processes.
+Both modes work there:
+
+- **Browser URL** with VS Code (WSL remote), Auto's pick: `vscode://vscode-remote/wsl+<distro>/…`
+  opens the WSL file through VS Code's WSL remote. The browser asks once.
+- **Server command** with VS Code: `code` is on WSL's `PATH` (the VS Code server's in its own
+  terminals, the Windows `code` script elsewhere) and opens the WSL path through the remote. No
+  browser prompt.
+
+Under Auto, another editor than VS Code is the server command: its URL wouldn't reach a WSL file.
+
+### Which files, from where
+
+- **Files** under `src/`, `devTools/`, `hub/`, `docs/`, `docsApp/` and `.claude/`, and the repo
+  root's `*.md`, `*.ts` and `*.json` files. Never in `node_modules`, `.git` or `.cache`, never an
+  `.env` file, and never through a symlink that leads out of them.
+- **From the dev server's machine only,** even with `AEK_DEV_FILES_LAN=true`: on a phone the edit
+  buttons are disabled, with why.
+- **Vite's error overlay** opens its files through Vite's `/__open-in-editor`, which the dev file
+  server answers in Vite's place: only from the dev server's machine and its own pages (Vite's
+  would launch an editor for any device on your network). The overlay can't open a URL,
+  so in the Browser URL mode its files open with the server command (`code` under Auto in WSL).
+
 ## Dev file server
 
 While `yarn dev` runs, debug tools can write files into the repo: the LOD tab exports
@@ -718,6 +840,11 @@ The server writes only JSON and images, only under `src/app/`, `src/toolkit/` an
 and checks a JSON of a known type against its schema first. Only the server's own machine can
 write, with a token the server gives its page. `AEK_DEV_FILES_LAN=true` lets a phone on your
 network write too, and `AEK_DEV_FILES=false` turns it off.
+
+The server also [opens files in your editor](#open-files-in-your-editor) and reads and writes
+[your settings file](#your-settings-file), both from its own machine only, even with
+`AEK_DEV_FILES_LAN=true`. `AEK_DEV_FILES=false` turns them off with the rest, and Vite's error
+overlay then opens nothing either.
 
 ::: dev-only
 
@@ -774,6 +901,9 @@ it all for a bug report.
 - Dev files: [`writeDevFiles`](api:writeDevFiles), [`readDevFile`](api:readDevFile),
   [`getDevFilesStatus`](api:getDevFilesStatus) and
   [`onDevDataGathered`](api:onDevDataGathered).
+- Opening files: [`openInEditorAsync`](api:openInEditorAsync) with
+  [`OpenInEditorOpts`](api:OpenInEditorOpts); the project's default editor is
+  `AppConfig.devFiles.editor`.
 - Saving: [`registerSaveSource`](api:registerSaveSource), its changes
   [`SaveChange`](api:SaveChange).
 
