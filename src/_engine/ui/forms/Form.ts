@@ -103,7 +103,8 @@ const isEmptyValue = (value: unknown) =>
   value === null ||
   value === false ||
   (typeof value === 'string' && value.trim() === '') ||
-  (typeof value === 'number' && Number.isNaN(value));
+  (typeof value === 'number' && Number.isNaN(value)) ||
+  (Array.isArray(value) && value.length === 0);
 
 /** Hidden by itself or a container (not by a shut folder: a summary link opens it) */
 const isHiddenField = (elem: Element) => Boolean(elem.closest('[hidden]:not(.aekFolder__region)'));

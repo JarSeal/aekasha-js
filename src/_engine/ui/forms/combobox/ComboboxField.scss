@@ -1,0 +1,212 @@
+// The combobox field's styles (ComboboxField.ts), on the design tokens and layered (p803 D5): the
+// box, the input, the error and the flash are the fields' (`.aekField__box`, Field.scss); this has
+// the list popup (as the drop-down's list: `surface-raised` with `shadow-sm`, the active option
+// `surface-hover` with the ring inside, the current one's dot the `accent`), the previews' slots,
+// the "not found" mark (the warning tone, with its text) and a multiple field's value rows.
+@layer aek.components {
+  :where(.aekCombobox) {
+    display: flex;
+    flex: 1;
+    flex-direction: column;
+    gap: var(--aek-space-1);
+    min-width: 0;
+  }
+
+  :where(.aekCombobox__box) {
+    padding-right: 0;
+  }
+
+  // At the 24 px target size (WCAG 2.5.8) in every density, inside the box
+  :where(.aekCombobox__toggle) {
+    flex-shrink: 0;
+    min-width: 24px;
+    min-height: 24px;
+  }
+
+  :where(.aekCombobox__toggle[aria-expanded='true'] svg) {
+    transform: rotate(180deg);
+  }
+
+  // A value no option has: a word in the warning tone (the badge's formula), never colour alone
+  :where(.aekCombobox__missing) {
+    flex-shrink: 0;
+    padding: 0.1em 0.5em;
+    border-radius: var(--aek-radius-full);
+    background-color: var(--aek-warning-soft);
+    color: color-mix(in srgb, var(--aek-warning) 70%, var(--aek-text));
+    font-size: var(--aek-font-size-xs);
+    font-weight: var(--aek-font-weight-semibold);
+    line-height: var(--aek-line-height-tight);
+    white-space: nowrap;
+  }
+
+  :where(.aekCombobox__missing[hidden], .aekCombobox__values[hidden], .aekCombobox__list[hidden]) {
+    display: none;
+  }
+
+  // --- A multiple field's rows ---
+
+  :where(.aekCombobox__values) {
+    display: flex;
+    flex-direction: column;
+    gap: var(--aek-space-1);
+    margin: 0;
+    padding: 0;
+    list-style: none;
+  }
+
+  :where(.aekCombobox__value) {
+    display: flex;
+    align-items: center;
+    gap: var(--aek-space-1);
+    min-height: 24px;
+    padding-left: var(--aek-space-3);
+    border: 1px solid var(--aek-border);
+    border-radius: var(--aek-field-radius, var(--aek-radius-md));
+    background-color: var(--aek-surface-hover);
+  }
+
+  :where(.aekCombobox__valueLabel) {
+    flex: 1;
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  :where(.aekCombobox__up, .aekCombobox__down, .aekCombobox__remove) {
+    flex-shrink: 0;
+    min-width: 24px;
+    min-height: 24px;
+  }
+
+  // --- The list ---
+
+  // Placed by Anchor.ts' showAnchored (fixed, its left / top and min width inline, its max size in
+  // --aek-anchor-max-width / -height), in the top layer as a manual popover: `inset`, `margin` and
+  // the size undo the browser's popover styles. Its font size is its own, so the fallback (no
+  // Popover API: moved to the HUD root, its theme and density carried) looks the same.
+  :where(.aekCombobox__popup) {
+    inset: auto;
+    box-sizing: border-box;
+    display: flex;
+    flex-direction: column;
+    width: max-content;
+    max-width: min(var(--aek-anchor-max-width), var(--aek-combobox-list-max-width, 48ch));
+    height: auto;
+    max-height: var(--aek-anchor-max-height);
+    margin: 0;
+    padding: var(--aek-space-1);
+    border: 1px solid var(--aek-border-strong);
+    border-radius: var(--aek-radius-md);
+    background-color: var(--aek-surface-raised);
+    box-shadow: var(--aek-shadow-sm);
+    color: var(--aek-text);
+    font-size: var(--aek-font-size-sm);
+    line-height: var(--aek-line-height-base);
+  }
+
+  // The rows' offsets are the list's (the active row is scrolled into it by hand)
+  :where(.aekCombobox__list) {
+    position: relative;
+    flex: 1;
+    min-height: 0;
+    overflow-x: hidden;
+    overflow-y: auto;
+  }
+
+  :where(.aekCombobox__groupLabel) {
+    padding: var(--aek-space-2) var(--aek-space-3) var(--aek-space-1);
+    color: var(--aek-text-muted);
+    font-size: var(--aek-font-size-xs);
+    font-weight: var(--aek-font-weight-semibold);
+  }
+
+  // At least 24 px tall in every density: WCAG 2.5.8's target size
+  :where(.aekCombobox__option) {
+    position: relative;
+    box-sizing: border-box;
+    display: flex;
+    align-items: center;
+    gap: var(--aek-space-3);
+    min-height: 24px;
+    padding: var(--aek-space-2) var(--aek-space-3) var(--aek-space-2) var(--aek-space-5);
+    border-radius: var(--aek-radius-sm);
+    cursor: pointer;
+  }
+
+  // The input holds the focus (aria-activedescendant), and the list is open only while it does:
+  // the active option shows the ring in its place, inset (the list's overflow clips around it)
+  :where(.aekCombobox__option[aria-selected='true']) {
+    background-color: var(--aek-surface-hover);
+    outline: var(--aek-focus-ring-width) solid var(--aek-focus-ring-color);
+    outline-offset: calc(-1 * var(--aek-focus-ring-width));
+  }
+
+  :where(.aekCombobox__option[aria-disabled='true']) {
+    color: var(--aek-text-disabled);
+    cursor: default;
+  }
+
+  // The current value: a dot in front, as the drop-down's (p800 D6: the selection is the accent's)
+  :where(.aekCombobox__option[data-current])::before {
+    position: absolute;
+    top: 50%;
+    left: var(--aek-space-3);
+    width: var(--aek-space-2);
+    height: var(--aek-space-2);
+    border-radius: var(--aek-radius-full);
+    background-color: var(--aek-accent);
+    content: '';
+    transform: translate(-50%, -50%);
+  }
+
+  // A preview's slot keeps its size while it loads, and fits what it gets
+  :where(.aekCombobox__preview) {
+    display: flex;
+    flex-shrink: 0;
+    align-items: center;
+    justify-content: center;
+    width: var(--aek-combobox-preview-size, 32px);
+    height: var(--aek-combobox-preview-size, 32px);
+    overflow: hidden;
+    border-radius: var(--aek-radius-sm);
+    background-color: var(--aek-surface-hover);
+  }
+
+  :where(.aekCombobox__preview > *) {
+    display: block;
+    max-width: 100%;
+    max-height: 100%;
+    object-fit: contain;
+  }
+
+  :where(.aekCombobox__optionText) {
+    display: flex;
+    flex: 1;
+    flex-direction: column;
+    min-width: 0;
+  }
+
+  :where(.aekCombobox__optionLabel, .aekCombobox__optionDescription) {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  :where(.aekCombobox__optionDescription) {
+    color: var(--aek-text-muted);
+    font-size: var(--aek-font-size-xs);
+  }
+
+  :where(.aekCombobox__status) {
+    margin: 0;
+    padding: var(--aek-space-1) var(--aek-space-3);
+    color: var(--aek-text-muted);
+    font-size: var(--aek-font-size-xs);
+  }
+
+  :where(.aekCombobox__status:empty) {
+    display: none;
+  }
+}
