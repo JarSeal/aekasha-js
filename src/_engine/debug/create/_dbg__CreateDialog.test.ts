@@ -24,12 +24,18 @@ vi.mock(import('../../ui/overlays/windows/DraggableWindow'), async (importOrigin
       typeof import('../../ui/overlays/windows/DraggableWindow').getDraggableWindow
     >,
 }));
+const scenes = vi.hoisted(() => ({
+  forest: { name: 'Forest', __sourcePath: 'src/app/scenes/forest/forest.scene.json' } as Record<
+    string,
+    unknown
+  >,
+}));
 vi.mock(import('../../kernel/scene/Scene'), async (importOriginal) => ({
   ...(await importOriginal()),
   getCurrentSceneId: () => 'forest',
   getGeneratedAppData: () =>
     ({
-      scenes: { forest: { __sourcePath: 'src/app/scenes/forest/forest.scene.json' } },
+      scenes,
       __index: [
         { type: 'camera', id: 'mainCam', sourcePath: 'src/app/cameras/mainCam.camera.json' },
         { type: 'texture', id: 'sky', sourcePath: 'src/app/textures/sky.texture.json' },
@@ -50,6 +56,7 @@ const files = vi.hoisted(() => ({
   write: null as unknown,
   status: { available: true } as unknown,
   opened: [] as string[],
+  sceneJson: null as { sha256: string; json: unknown } | null,
   gatherListeners: [] as ((event: { files: string[] }) => unknown)[],
 }));
 vi.mock(import('../DevFiles'), async (importOriginal) => {
@@ -65,6 +72,12 @@ vi.mock(import('../DevFiles'), async (importOriginal) => {
     writeDevFiles: (writes: unknown) => {
       files.log.push(`write ${JSON.stringify(writes)}`);
       return Promise.resolve(answer(files.write) as never);
+    },
+    readDevFile: (path: string) => {
+      files.log.push(`read ${path}`);
+      return Promise.resolve(
+        files.sceneJson && { path, bytes: new Uint8Array(), ...files.sceneJson }
+      );
     },
     openInEditorAsync: (path: string) => {
       files.log.push(`open ${path}`);
@@ -141,6 +154,8 @@ const CAMERA: CreateFormDef = {
   ],
 };
 const FOG: CreateFormDef = { ...CAMERA, type: 'fog', label: 'Fog', suffix: '.fog.json' };
+const SCENE_CAMERA: CreateFormDef = { ...CAMERA, type: 'sceneCamera', sceneList: 'cameras' };
+const SCENE_PATH = 'src/app/scenes/forest/forest.scene.json';
 
 let root: CMPHandle | null = null;
 
@@ -202,7 +217,9 @@ beforeEach(() => {
   files.write = { results: [] };
   files.status = { available: true };
   files.opened = [];
+  files.sceneJson = { sha256: 'h1', json: { id: 'forest', cameras: ['mainCam'], __saveData: {} } };
   files.gatherListeners = [];
+  scenes.forest.__sourcePath = SCENE_PATH;
   editor.mode = 'SERVER';
   editor.urlTemplate = null;
   dialogs.closed = [];
@@ -289,6 +306,24 @@ describe('the Create dialog (p842 D3)', () => {
     expect(files.opened).toEqual([path]);
     expect(isReleased).toBe(true);
     expect(dialogs.closed).toEqual([CREATE_DIALOG_ID]);
+  });
+
+  it('sends nothing more once it’s closed during a submit, and lets the reload go', async () => {
+    let answerDryRun = () => {};
+    const elem = await open();
+    typeId(elem, 'overview');
+    files.dryRun = new Promise((resolve) => {
+      answerDryRun = () => resolve({ results: [] });
+    });
+    await submit(elem);
+    expect(files.gatherListeners).toHaveLength(1);
+    root?.remove();
+    root = null;
+    answerDryRun();
+    await flush();
+    expect(files.log.map((line) => line.split(' ')[0])).toEqual(['dryRun']);
+    expect(files.gatherListeners).toHaveLength(0);
+    expect(toasts).toEqual([]);
   });
 
   it('checks the id before the server: its format and its id space', async () => {
@@ -403,5 +438,68 @@ describe('the Create dialog (p842 D3)', () => {
     expect(dialogs.props.has('aekCreateDiscard')).toBe(false);
     expect(dialogs.props.get(CREATE_DIALOG_ID)!.title).toBe('Create camera');
     expect(elem).toBeTruthy();
+  });
+});
+
+describe('“Add to scene” (p842 D8)', () => {
+  it('appends the new id to the scene JSON’s list, in the same commit against its hash', async () => {
+    const elem = await open(SCENE_CAMERA);
+    const box = getInput(elem, 'Add to scene Forest');
+    expect(box.checked).toBe(true);
+    typeId(elem, 'overview');
+    expect(willCreate(elem)).toEqual([
+      'src/app/scenes/forest/overview.camera.json',
+      `${SCENE_PATH} (the id added to cameras)`,
+    ]);
+    await submit(elem);
+    expect(files.log[0]).toBe(`read ${SCENE_PATH}`);
+    const sent = JSON.parse(files.log[2].slice('write '.length)) as unknown[];
+    expect(sent[1]).toEqual({
+      path: SCENE_PATH,
+      // The rest as it was read
+      json: { id: 'forest', cameras: ['mainCam', 'overview'], __saveData: {} },
+      expectedHash: 'h1',
+    });
+    expect(toasts[0].message).toBe('src/app/scenes/forest/overview.camera.json, added to Forest');
+  });
+
+  it('writes the new file alone when it’s unchecked', async () => {
+    const elem = await open(SCENE_CAMERA);
+    typeId(elem, 'overview');
+    getInput(elem, 'Add to scene Forest').click();
+    expect(willCreate(elem)).toEqual(['src/app/scenes/forest/overview.camera.json']);
+    await submit(elem);
+    expect(files.log.filter((line) => line.startsWith('read'))).toEqual([]);
+    expect(JSON.parse(files.log[1].slice('write '.length))).toHaveLength(1);
+  });
+
+  it('isn’t offered without the form’s list or the scene’s JSON', async () => {
+    let elem = await open(CAMERA);
+    expect(getField(elem, 'Add to scene Forest')).toBeUndefined();
+    root?.remove();
+    dialogs.open.clear();
+    delete scenes.forest.__sourcePath;
+    elem = await open(SCENE_CAMERA);
+    expect(getField(elem, 'Add to scene Forest')).toBeUndefined();
+    // The scene has no folder either: the form's own
+    expect(getInput(elem, 'Folder').value).toBe('src/app/cameras/');
+  });
+
+  it('keeps the dialog open when the scene JSON changed or went', async () => {
+    const elem = await open(SCENE_CAMERA);
+    typeId(elem, 'overview');
+    files.dryRun = new DevFilesError('CONFLICT', 'Conflict', [
+      { path: SCENE_PATH, currentHash: 'h2' },
+    ]);
+    await submit(elem);
+    expect(summary(elem)).toContain(`${SCENE_PATH} changed since it was read: create again`);
+    expect(getError(elem, 'Id')).toBeNull();
+
+    files.dryRun = { results: [] };
+    files.sceneJson = null;
+    getInput(elem, 'FOV').value = '40';
+    await submit(elem);
+    expect(summary(elem)).toContain(`Not created: the scene JSON ${SCENE_PATH} is gone`);
+    expect(dialogs.closed).toEqual([]);
   });
 });

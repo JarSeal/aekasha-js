@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import type { CreateField, CreateFormDef } from '../CreateForms';
 import type { DevIndexRow } from '../DevFilesProtocol';
 import {
+  addToSceneList,
   buildCreateWrites,
   findIssueField,
   getCreateInitialValues,
@@ -170,5 +171,17 @@ describe('the Create dialog without a page (p842 D2, D3)', () => {
     expect(findIssueField(fields, 'positionOffset')).toBeNull();
     expect(findIssueField(fields, 'camProps')).toBeNull();
     expect(findIssueField(fields, '')).toBeNull();
+  });
+
+  it('appends an id to a scene JSON’s list, making the list when there’s none (D8)', () => {
+    const json = { id: 'forest', cameras: ['a'], __saveData: { forest: [] } };
+    expect(addToSceneList(json, 'cameras', 'b')).toEqual({ ...json, cameras: ['a', 'b'] });
+    expect(json.cameras).toEqual(['a']);
+    expect(addToSceneList({ id: 'forest' }, 'fogs', 'mist')).toEqual({
+      id: 'forest',
+      fogs: ['mist'],
+    });
+    expect(() => addToSceneList([], 'fogs', 'x')).toThrow('isn’t an object');
+    expect(() => addToSceneList({ fogs: 'x' }, 'fogs', 'x')).toThrow('"fogs" isn’t a list');
   });
 });

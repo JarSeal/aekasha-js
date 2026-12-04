@@ -183,6 +183,21 @@ export const buildCreateWrites = (
     expectedHash: null,
   }));
 
+// p842 D8
+/**
+ * A scene JSON with the new id appended to one of its lists ("Add to scene"), a list made when it
+ * has none; the rest as it was read (its `__saveData` too). Throws when the JSON isn't an object
+ * or the key isn't a list.
+ */
+export const addToSceneList = (json: unknown, list: string, id: string) => {
+  if (!isObj(json)) throw new Error('the scene JSON isn’t an object');
+  const items = json[list];
+  if (items !== undefined && !Array.isArray(items)) {
+    throw new Error(`the scene JSON’s "${list}" isn’t a list`);
+  }
+  return { ...json, [list]: [...(items ?? []), id] };
+};
+
 /**
  * The shown field a schema issue at `issuePath` belongs to: the one whose `jsonPath` (else `key`)
  * is the path or the longest prefix of it; null when none is (the form's own error).

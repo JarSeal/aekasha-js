@@ -1,11 +1,13 @@
-// The Create dialog (p842 D3): a registered form's id, folder and fields in a kit form, the files
-// it will create listed live, and Create / Create and open. A submit runs the form's checks, the
+// The Create dialog (p842 D3, D8): a registered form's id, folder and fields in a kit form, "Add to
+// scene" (the new id appended to the current scene JSON's list, in the same commit), the files it
+// will create listed live, and Create / Create and open. A submit runs the form's checks, the
 // dev file server's dry run (its schema issues on their fields, a taken path on the id, a layout
 // refusal on the folder), then the writes (through "Confirm writes" when it's on), a toast, the
 // editor for "Create and open", and closes; the gatherer's reload follows, held until the editor
 // was asked. One dialog at a time.
 import { CMP } from '../../ui/core/CMP';
 import { createButton, type Button } from '../../ui/components/Button';
+import { createCheckbox } from '../../ui/forms/Checkbox';
 import { createComboboxField } from '../../ui/forms/combobox/ComboboxField';
 import type { Field } from '../../ui/forms/Field';
 import { createForm, type Form } from '../../ui/forms/Form';
@@ -24,6 +26,7 @@ import {
   getDevFilesStatus,
   onDevDataGathered,
   openInEditorAsync,
+  readDevFile,
   writeDevFiles,
   type DevFileWrite,
 } from '../DevFiles';
@@ -34,9 +37,10 @@ import type {
   DevIndexRow,
 } from '../DevFilesProtocol';
 import { _getEditorStateAsync } from '../_dbg__OpenInEditor';
-import { findSceneFile } from '../_dbg__SaveEntries';
+import { findSceneFile, getDevScene } from '../_dbg__SaveEntries';
 import { buildCreateFields, type CreateFieldHandle } from './_dbg__CreateFields';
 import {
+  addToSceneList,
   buildCreateWrites,
   findIssueField,
   getCreateInitialValues,
@@ -63,10 +67,12 @@ const DISCARD_DIALOG_ID = 'aekCreateDiscard';
 type DialogState = {
   def: CreateFormDef;
   values: CreateValues;
-  /** The id and the folder as typed (the folder normalized on each write) */
-  own: { id: string; folder: string };
+  /** The id and the folder as typed (the folder normalized on each write), and "Add to scene" */
+  own: { id: string; folder: string; addToScene: boolean };
   /** What the context knows at the open: the scene and the index */
   sceneId: string | null;
+  /** The scene JSON (repo-relative), null when the scene has none (made in code) */
+  sceneFile: string | null;
   sceneFolder: string | null;
   index: readonly DevIndexRow[];
   /** The values at the open, for "has anything changed" */
@@ -90,11 +96,22 @@ type DialogState = {
 
 let current: DialogState | null = null;
 
-const getSceneFolder = (sceneId: string | null) => {
+const getSceneFile = (sceneId: string | null) => {
   if (!sceneId) return null;
   const scene = findSceneFile(sceneId);
-  return 'path' in scene ? scene.path.slice(0, scene.path.lastIndexOf('/') + 1) : null;
+  return 'path' in scene ? scene.path : null;
 };
+
+const getSceneName = (sceneId: string) => {
+  const name = getDevScene(sceneId)?.name;
+  return typeof name === 'string' && name ? name : sceneId;
+};
+
+/** "Add to scene" is offered: the form has a scene list, and the scene a JSON file (D8) */
+const canAddToScene = (state: DialogState) => Boolean(state.def.sceneList && state.sceneFile);
+
+/** Whether the scene JSON gets the new id: offered and checked */
+const isAddingToScene = (state: DialogState) => canAddToScene(state) && state.own.addToScene;
 
 /** The context as the dialog has it now (the id trimmed, the folder normalized) */
 const getContext = (state: DialogState): CreateContext => ({
@@ -148,6 +165,9 @@ const drawWillCreate = (state: DialogState) => {
   if (!list) return;
   const result = getWrites(state);
   const items = 'writes' in result ? result.writes.map((write) => write.path) : [result.reason];
+  if ('writes' in result && isAddingToScene(state)) {
+    items.push(`${state.sceneFile} (the id added to ${state.def.sceneList})`);
+  }
   list.toggleAttribute('data-empty', !('writes' in result));
   list.replaceChildren(
     ...items.map((text) => {
@@ -244,7 +264,8 @@ const showWriteError = (state: DialogState, writes: DevFileWrite[], err: unknown
 
 // --- The submit ---
 
-/** Holds the gatherer's reload (up to its 2 s) until the editor was asked to open the file */
+/** Holds the gatherer's reload (up to its 2 s) until the editor was asked to open the file;
+ * the returned function lets it go (and stops listening) */
 const holdReload = (path: string) => {
   let release = () => {};
   const held = new Promise<void>((resolve) => {
@@ -257,6 +278,22 @@ const holdReload = (path: string) => {
   });
   return () => {
     release();
+    removeListener();
+  };
+};
+
+// p842 D8
+/** The scene JSON's write: as read now, the new id appended to the form's list, its hash the
+ * write's `expectedHash` (a change on disk before the commit is a `CONFLICT`) */
+const readSceneWriteAsync = async (state: DialogState): Promise<DevFileWrite> => {
+  const path = state.sceneFile as string;
+  const file = await readDevFile(path);
+  if (!file) throw new Error(`the scene JSON ${path} is gone`);
+  const { id } = getContext(state);
+  return {
+    path,
+    json: addToSceneList(file.json, state.def.sceneList as string, id),
+    expectedHash: file.sha256,
   };
 };
 
@@ -277,9 +314,10 @@ const createAsync = async (state: DialogState) => {
   setBusy(state, true);
   const releaseReload = holdReload(writes[0].path);
   try {
-    await dryRunDevFiles(writes);
-    if (!state.isOpen) return;
-    await writeDevFiles(writes);
+    if (isAddingToScene(state)) writes.push(await readSceneWriteAsync(state));
+    // Closed meanwhile (Escape): nothing more is sent
+    if (state.isOpen) await dryRunDevFiles(writes);
+    if (state.isOpen) await writeDevFiles(writes);
   } catch (err) {
     releaseReload();
     if (!state.isOpen) return;
@@ -288,8 +326,17 @@ const createAsync = async (state: DialogState) => {
     showWriteError(state, writes, err);
     return;
   }
+  // Closed during the commit: the gather's toasts tell the rest
+  if (!state.isOpen) {
+    releaseReload();
+    return;
+  }
   const path = writes[0].path;
-  addDebugToast({ type: 'success', title: 'Created', message: path });
+  const message =
+    isAddingToScene(state) && state.sceneId
+      ? `${path}, added to ${getSceneName(state.sceneId)}`
+      : path;
+  addDebugToast({ type: 'success', title: 'Created', message });
   if (openAfter) await openInEditorAsync(path);
   releaseReload();
   closeDraggableWindow(CREATE_DIALOG_ID);
@@ -347,6 +394,18 @@ const buildContent = (state: DialogState) => {
   });
   state.handles = handles;
 
+  const addToScene = canAddToScene(state)
+    ? [
+        createCheckbox({
+          label: `Add to scene ${getSceneName(state.sceneId as string)}`,
+          hint: `Appends the id to ${state.sceneFile}’s ${state.def.sceneList}`,
+          target: state.own,
+          key: 'addToScene',
+          onChange: () => onValuesChange(state),
+        }),
+      ]
+    : [];
+
   const willCreate = CMP({ class: styles.willCreate });
   willCreate.add({ tag: 'h3', class: styles.willCreateTitle, text: 'Will create' });
   const list = willCreate.add({ tag: 'ul', class: styles.willCreateList });
@@ -357,7 +416,7 @@ const buildContent = (state: DialogState) => {
     class: styles.form,
     attr: { 'aria-label': `New ${state.def.label.toLowerCase()}` },
     onSubmit: () => createAsync(state),
-    children: [idField, folderField, ...children, willCreate],
+    children: [idField, folderField, ...children, ...addToScene, willCreate],
   });
   state.form = form;
   root.add({ class: styles.panel }).add(form.cmp);
@@ -421,15 +480,18 @@ const checkServerAsync = async (state: DialogState) => {
 
 const openNew = (def: CreateFormDef, preset?: CreateValues) => {
   const sceneId = getCurrentSceneId();
-  const sceneFolder = getSceneFolder(sceneId);
+  const sceneFile = getSceneFile(sceneId);
+  const sceneFolder = sceneFile ? sceneFile.slice(0, sceneFile.lastIndexOf('/') + 1) : null;
   const index = getDevIndex();
   const values = getCreateInitialValues(def, preset);
-  const own = { id: typeof preset?.id === 'string' ? preset.id : '', folder: '' };
+  // Checked by default: the new asset goes into the scene it's made for
+  const own = { id: typeof preset?.id === 'string' ? preset.id : '', folder: '', addToScene: true };
   const state: DialogState = {
     def,
     values,
     own,
     sceneId,
+    sceneFile,
     sceneFolder,
     index,
     initial: '',
