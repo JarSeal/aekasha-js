@@ -1,0 +1,19 @@
+{
+  "$schema": "../../../../.schemas/inputMap.schema.json",
+  "name": "Menu",
+  "description": "On during play and on the help page.",
+  "context": "MENU",
+  "actions": {
+    "controls": {
+      "type": "BUTTON",
+      "name": "Controls",
+      "description": "Opens and closes this page."
+    }
+  },
+  "bindings": {
+    "controls": [
+      { "device": "KEYBOARD", "keys": ["c"] },
+      { "device": "GAMEPAD", "button": "START" }
+    ]
+  }
+}

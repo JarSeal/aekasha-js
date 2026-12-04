@@ -1,7 +1,9 @@
 import { beforeEach, describe, expect, expectTypeOf, it } from 'vitest';
 import type { InputMapDef } from '../../schemas/InputMapSchema';
 import { setAppData, type AppData } from '../scene/AppData';
-import type { ActionMap, ActionMapById } from './ActionTypes';
+import type { InputHelpData, InputHelpMap } from '../../ui/game/controls/InputHelpPage';
+import type { getActionMap } from './Actions';
+import type { ActionBinding, ActionMap, ActionMapById } from './ActionTypes';
 import {
   getAppInputMapDefs,
   getInputHelp,
@@ -176,5 +178,14 @@ describe('the types by id', () => {
     expectTypeOf<ActionMapById<'other', Defs>>().toEqualTypeOf<ActionMap>();
     expectTypeOf<ActionMapById<string, Defs>>().toEqualTypeOf<ActionMap>();
     expectTypeOf<InputMapDefById<'other', Defs>>().toEqualTypeOf<InputMapDefOf>();
+  });
+
+  it('fits the UI kit’s help page: the help as its data, getActionMap as its getMap', () => {
+    // The kit imports no kernel code: its types are copies these must keep fitting
+    expectTypeOf(getInputHelp).returns.toExtend<InputHelpData<ActionBinding>>();
+    const getMap = (
+      fn: typeof getActionMap
+    ): ((mapId: string) => InputHelpMap<ActionBinding> | undefined) => fn;
+    expect(getMap).toBeTypeOf('function');
   });
 });

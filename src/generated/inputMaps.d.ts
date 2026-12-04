@@ -57,6 +57,16 @@ declare module 'aekasha' {
       run: { type: 'BUTTON' };
       crouch: { type: 'BUTTON' };
     };
+    exampleInputHelpMenu: {
+      controls: { type: 'BUTTON' };
+    };
+    exampleInputHelpWalk: {
+      move: { type: 'AXIS_2D' };
+      run: { type: 'BUTTON' };
+      jump: { type: 'BUTTON' };
+      spin: { type: 'BUTTON' };
+      recenter: { type: 'BUTTON' };
+    };
     exampleMerging: {
       merge: { type: 'BUTTON' };
       gate: { type: 'BUTTON' };

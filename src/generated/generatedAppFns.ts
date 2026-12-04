@@ -48,6 +48,14 @@ export const sceneFileObjects: {
       }
     ).scene({ sceneData, assets });
   },
+  exampleInputHelp: async ({ sceneData, assets }) => {
+    const module = await import('../app/./examples/inputHelp/exampleInputHelp.ts');
+    await (
+      module as {
+        scene: (sceneData: { sceneData: SceneData; assets: ScenePrimitiveAssets }) => Promise<void>;
+      }
+    ).scene({ sceneData, assets });
+  },
   exampleLod: async ({ sceneData, assets }) => {
     const module = await import('../app/./examples/lod/exampleLod.ts');
     await (

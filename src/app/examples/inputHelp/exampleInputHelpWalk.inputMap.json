@@ -1,0 +1,64 @@
+{
+  "$schema": "../../../../.schemas/inputMap.schema.json",
+  "name": "Walking",
+  "description": "The walker's moves.",
+  "groups": [
+    {
+      "id": "exampleInputHelp:movement",
+      "title": "Movement",
+      "description": "Getting around the yard.",
+      "orderNr": 1
+    },
+    { "id": "exampleInputHelp:tricks", "title": "Tricks", "orderNr": 2 }
+  ],
+  "actions": {
+    "move": { "type": "AXIS_2D", "name": "Move", "groupId": "exampleInputHelp:movement" },
+    "run": {
+      "type": "BUTTON",
+      "name": "Run",
+      "description": "Twice as fast while held.",
+      "icon": "exampleInputHelpRun",
+      "groupId": "exampleInputHelp:movement"
+    },
+    "jump": {
+      "type": "BUTTON",
+      "name": "Jump",
+      "icon": "exampleInputHelpJump",
+      "groupId": "exampleInputHelp:movement"
+    },
+    "spin": {
+      "type": "BUTTON",
+      "name": "Spin",
+      "description": "A turn on the spot.",
+      "icon": "exampleInputHelpSpin",
+      "groupId": "exampleInputHelp:tricks"
+    },
+    "recenter": { "type": "BUTTON", "name": "Back to the start", "listed": false }
+  },
+  "bindings": {
+    "move": [
+      { "device": "KEYBOARD", "up": ["w"], "down": ["s"], "left": ["a"], "right": ["d"] },
+      {
+        "device": "KEYBOARD",
+        "up": ["ArrowUp"],
+        "down": ["ArrowDown"],
+        "left": ["ArrowLeft"],
+        "right": ["ArrowRight"]
+      },
+      { "device": "GAMEPAD", "stick": "LEFT" }
+    ],
+    "run": [
+      { "device": "KEYBOARD", "keys": ["Shift"] },
+      { "device": "GAMEPAD", "button": "LEFT_SHOULDER" }
+    ],
+    "jump": [
+      { "device": "KEYBOARD", "keys": [" "] },
+      { "device": "GAMEPAD", "button": "SOUTH" }
+    ],
+    "spin": [
+      { "device": "KEYBOARD", "keys": ["e"] },
+      { "device": "GAMEPAD", "button": "WEST" }
+    ],
+    "recenter": [{ "device": "KEYBOARD", "keys": ["r"] }]
+  }
+}

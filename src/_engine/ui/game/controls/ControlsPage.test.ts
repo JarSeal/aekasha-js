@@ -7,12 +7,8 @@ import {
 } from '../../testing/KitDom';
 import { createHudRoot, getHUDRootCMP } from '../../core/HUD';
 import { setPromptDevice } from '../InputPrompt';
-import {
-  createControlsPage,
-  type ControlsAction,
-  type ControlsPageProps,
-  type ControlsRebind,
-} from './ControlsPage';
+import { createControlsPage } from './ControlsPage';
+import type { ControlsAction, ControlsPageProps, ControlsRebind } from './ControlsPageTypes';
 
 const part = (elem: Element, name: string) =>
   elem.querySelector(`.aekControlsPage__${name}`) as HTMLElement;
@@ -395,6 +391,77 @@ describe('controls page (p808 D9)', () => {
     const bare = addPage({ showReset: false });
     expect(part(bare.elem, 'reset')).toBeNull();
     bare.page.cmp.remove();
+  });
+
+  it('lists its actions by section, a row group header each, the ones in none first', () => {
+    const sectioned = (): ControlsAction[] =>
+      makeActions().map((action) => ({
+        ...action,
+        section: { move: 'movement', jump: 'movement', fire: 'combat', pause: 'gone' }[action.id],
+      }));
+    const { page, elem, onRebind } = addPage({
+      actions: sectioned(),
+      sections: [
+        { id: 'combat', title: 'Combat', description: 'Fighting' },
+        { id: 'movement', title: 'Movement' },
+        { id: 'empty', title: 'Empty' },
+      ],
+    });
+    const bodies = () => [...elem.querySelectorAll('tbody.aekControlsPage__rows')];
+    const rowsOf = (body: Element) =>
+      [...body.querySelectorAll('.aekControlsPage__row')].map((row) =>
+        row.getAttribute('data-action')
+      );
+    // In none (or in one the page hasn't): first, under no heading; an empty section isn't shown
+    expect(bodies().map((body) => body.getAttribute('data-section'))).toEqual([
+      null,
+      'combat',
+      'movement',
+    ]);
+    expect(bodies().map(rowsOf)).toEqual([['interact', 'pause'], ['fire'], ['jump', 'move']]);
+    const header = bodies()[1].querySelector('.aekControlsPage__section') as HTMLTableCellElement;
+    expect(header.tagName).toBe('TH');
+    expect(header.getAttribute('scope')).toBe('rowgroup');
+    expect(header.getAttribute('colspan')).toBe('3');
+    expect(part(header, 'sectionTitle').textContent).toBe('Combat');
+    expect(part(header, 'sectionDescription').textContent).toBe('Fighting');
+    expect(part(bodies()[2], 'sectionDescription')).toBeNull();
+    // A capture and a conflict across sections, the rows staying in their own
+    getSlots(elem, 'jump')[0].click();
+    dispatchKey(document.body, 'keydown', 'e');
+    const conflictRow = part(elem, 'conflictRow');
+    expect(conflictRow.parentElement).toBe(bodies()[2]);
+    expect(conflictRow.previousElementSibling?.getAttribute('data-action')).toBe('jump');
+    part(elem, 'swap').click();
+    expect(onRebind.mock.calls.map(([change]) => change.action)).toEqual(['jump', 'interact']);
+    expect(bodies().map(rowsOf)).toEqual([['interact', 'pause'], ['fire'], ['jump', 'move']]);
+    // setActions with no sections: one body, as without them
+    page.setActions(makeActions(), []);
+    expect(bodies()).toHaveLength(1);
+    expect(part(elem, 'sectionRow')).toBeNull();
+    // Kept when not given
+    page.setActions(sectioned());
+    expect(bodies()).toHaveLength(1);
+    page.setActions(sectioned(), [{ id: 'combat', title: 'Combat' }]);
+    expect(bodies().map(rowsOf)).toEqual([['jump', 'interact', 'move', 'pause'], ['fire']]);
+    page.cmp.remove();
+  });
+
+  it('shows an action’s icon beside its name and description, hidden from assistive tech', () => {
+    const { page, elem } = addPage({
+      actions: [{ ...makeActions()[1], icon: '<svg class="testIcon"></svg>' }],
+    });
+    const label = part(elem, 'actionLabel');
+    expect(label.parentElement?.tagName).toBe('TH');
+    const icon = part(label, 'actionIcon');
+    expect(icon.getAttribute('aria-hidden')).toBe('true');
+    expect(icon.querySelector('.testIcon')).not.toBeNull();
+    expect([...label.children].map((child) => child.className)).toEqual([
+      'aekControlsPage__actionIcon',
+      'aekControlsPage__actionName',
+      'aekControlsPage__actionDescription',
+    ]);
+    page.cmp.remove();
   });
 
   it('shows the gamepad column in the prompts’ family, or a fixed one', () => {

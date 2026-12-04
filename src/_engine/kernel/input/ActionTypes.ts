@@ -278,6 +278,11 @@ export type ActionMap<TActions extends ActionDefs = ActionDefs> = {
   getBindings<K extends Extract<keyof TActions, string>>(
     actionId: K
   ): readonly ActionBindingOf<TActions[K]['type']>[];
+  /** An action's bindings at creation (`ActionMapOpts.bindings`; an input map JSON's for a map
+   * from one): what a rebinding screen resets to, and what `getBindingOverrides` compares with. */
+  getDefaultBindings<K extends Extract<keyof TActions, string>>(
+    actionId: K
+  ): readonly ActionBindingOf<TActions[K]['type']>[];
   /** Replaces an action's bindings (rebinding); a held binding it drops releases the action. */
   setBindings<K extends Extract<keyof TActions, string>>(
     actionId: K,

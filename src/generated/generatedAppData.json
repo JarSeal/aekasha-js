@@ -1061,6 +1061,257 @@
         "postfx"
       ]
     },
+    "exampleInputHelp": {
+      "name": "Example: Input help & rebinding",
+      "description": "Two input maps declared as data, a walker's and a menu's: C (or the gamepad's START) opens a help page built from them (getInputHelp, createInputHelpPage), where every action can be rebound. The rebinds are saved in the browser as each map's differences from its JSON (getBindingOverrides) and applied on the next visit, and the HUD's prompts follow them. R puts the walker back at the start: an action that's listed: false, so it works but isn't on the page.",
+      "backgroundColor": "#1c212b",
+      "cameras": [
+        {
+          "camProps": {
+            "active": true,
+            "near": 0.1,
+            "far": 100,
+            "position": {
+              "x": 0,
+              "y": 12,
+              "z": 14
+            },
+            "lookAtPoint": {
+              "x": 0,
+              "y": 0,
+              "z": 1
+            },
+            "type": "PERSPECTIVE",
+            "fov": 45,
+            "appId": "exampleInputHelpCamera"
+          },
+          "entityOpts": {
+            "appId": "exampleInputHelpCamera",
+            "debugData": {
+              "name": "Input help example camera"
+            }
+          }
+        }
+      ],
+      "lights": [
+        {
+          "lightProps": {
+            "type": "AMBIENT",
+            "color": "#ffffff",
+            "intensity": 0.6,
+            "appId": "exampleInputHelpAmbient"
+          },
+          "entityOpts": {
+            "appId": "exampleInputHelpAmbient",
+            "debugData": {
+              "name": "Input help example ambient light"
+            }
+          }
+        },
+        {
+          "lightProps": {
+            "type": "DIRECTIONAL",
+            "color": "#fff2d9",
+            "intensity": 3,
+            "position": {
+              "x": 8,
+              "y": 20,
+              "z": 10
+            },
+            "targetPos": {
+              "x": 0,
+              "y": 0,
+              "z": 0
+            },
+            "castShadow": true,
+            "shadowCameraNearFar": [
+              1,
+              60
+            ],
+            "shadowCameraFrustum": [
+              -14,
+              14,
+              14,
+              -14
+            ],
+            "appId": "exampleInputHelpSun"
+          },
+          "entityOpts": {
+            "appId": "exampleInputHelpSun",
+            "debugData": {
+              "name": "Input help example sun"
+            }
+          }
+        }
+      ],
+      "inputMaps": [
+        {
+          "name": "Walking",
+          "description": "The walker's moves.",
+          "groups": [
+            {
+              "id": "exampleInputHelp:movement",
+              "title": "Movement",
+              "description": "Getting around the yard.",
+              "orderNr": 1
+            },
+            {
+              "id": "exampleInputHelp:tricks",
+              "title": "Tricks",
+              "orderNr": 2
+            }
+          ],
+          "actions": {
+            "move": {
+              "type": "AXIS_2D",
+              "name": "Move",
+              "groupId": "exampleInputHelp:movement"
+            },
+            "run": {
+              "type": "BUTTON",
+              "name": "Run",
+              "description": "Twice as fast while held.",
+              "groupId": "exampleInputHelp:movement",
+              "icon": "exampleInputHelpRun"
+            },
+            "jump": {
+              "type": "BUTTON",
+              "name": "Jump",
+              "groupId": "exampleInputHelp:movement",
+              "icon": "exampleInputHelpJump"
+            },
+            "spin": {
+              "type": "BUTTON",
+              "name": "Spin",
+              "description": "A turn on the spot.",
+              "groupId": "exampleInputHelp:tricks",
+              "icon": "exampleInputHelpSpin"
+            },
+            "recenter": {
+              "type": "BUTTON",
+              "name": "Back to the start",
+              "listed": false
+            }
+          },
+          "bindings": {
+            "move": [
+              {
+                "device": "KEYBOARD",
+                "up": [
+                  "w"
+                ],
+                "down": [
+                  "s"
+                ],
+                "left": [
+                  "a"
+                ],
+                "right": [
+                  "d"
+                ]
+              },
+              {
+                "device": "KEYBOARD",
+                "up": [
+                  "ArrowUp"
+                ],
+                "down": [
+                  "ArrowDown"
+                ],
+                "left": [
+                  "ArrowLeft"
+                ],
+                "right": [
+                  "ArrowRight"
+                ]
+              },
+              {
+                "device": "GAMEPAD",
+                "stick": "LEFT"
+              }
+            ],
+            "run": [
+              {
+                "device": "KEYBOARD",
+                "keys": [
+                  "Shift"
+                ]
+              },
+              {
+                "device": "GAMEPAD",
+                "button": "LEFT_SHOULDER"
+              }
+            ],
+            "jump": [
+              {
+                "device": "KEYBOARD",
+                "keys": [
+                  " "
+                ]
+              },
+              {
+                "device": "GAMEPAD",
+                "button": "SOUTH"
+              }
+            ],
+            "spin": [
+              {
+                "device": "KEYBOARD",
+                "keys": [
+                  "e"
+                ]
+              },
+              {
+                "device": "GAMEPAD",
+                "button": "WEST"
+              }
+            ],
+            "recenter": [
+              {
+                "device": "KEYBOARD",
+                "keys": [
+                  "r"
+                ]
+              }
+            ]
+          },
+          "id": "exampleInputHelpWalk",
+          "__sourcePath": "src/app/examples/inputHelp/exampleInputHelpWalk.inputMap.json"
+        },
+        {
+          "name": "Menu",
+          "description": "On during play and on the help page.",
+          "context": "MENU",
+          "actions": {
+            "controls": {
+              "type": "BUTTON",
+              "name": "Controls",
+              "description": "Opens and closes this page."
+            }
+          },
+          "bindings": {
+            "controls": [
+              {
+                "device": "KEYBOARD",
+                "keys": [
+                  "c"
+                ]
+              },
+              {
+                "device": "GAMEPAD",
+                "button": "START"
+              }
+            ]
+          },
+          "id": "exampleInputHelpMenu",
+          "__sourcePath": "src/app/examples/inputHelp/exampleInputHelpMenu.inputMap.json"
+        }
+      ],
+      "id": "exampleInputHelp",
+      "sceneFile": "./examples/inputHelp/exampleInputHelp.ts",
+      "__sourcePath": "src/app/examples/inputHelp/exampleInputHelp.scene.json",
+      "__features": []
+    },
     "exampleLod": {
       "name": "Example: LOD & instancing",
       "description": "A field of 180 torus knots (16,384 triangles each) in one instanced LOD pool: the knot, its generated chain's simplified levels, then an octahedral impostor, one quad each, for the farthest. The LOD tab's level overlay shows which level each knot draws.",
@@ -40371,6 +40622,33 @@
       },
       "__sourcePath": "src/app/examples/hubHero/exampleHubHeroCamera.camera.json"
     },
+    "exampleInputHelpCamera": {
+      "camProps": {
+        "active": true,
+        "near": 0.1,
+        "far": 100,
+        "position": {
+          "x": 0,
+          "y": 12,
+          "z": 14
+        },
+        "lookAtPoint": {
+          "x": 0,
+          "y": 0,
+          "z": 1
+        },
+        "type": "PERSPECTIVE",
+        "fov": 45,
+        "appId": "exampleInputHelpCamera"
+      },
+      "entityOpts": {
+        "appId": "exampleInputHelpCamera",
+        "debugData": {
+          "name": "Input help example camera"
+        }
+      },
+      "__sourcePath": "src/app/examples/inputHelp/exampleInputHelpCamera.camera.json"
+    },
     "exampleLodCamera": {
       "camProps": {
         "active": true,
@@ -41317,6 +41595,57 @@
         }
       },
       "__sourcePath": "src/app/examples/gameHud/exampleGameHudSun.light.json"
+    },
+    "exampleInputHelpAmbient": {
+      "lightProps": {
+        "type": "AMBIENT",
+        "color": "#ffffff",
+        "intensity": 0.6,
+        "appId": "exampleInputHelpAmbient"
+      },
+      "entityOpts": {
+        "appId": "exampleInputHelpAmbient",
+        "debugData": {
+          "name": "Input help example ambient light"
+        }
+      },
+      "__sourcePath": "src/app/examples/inputHelp/exampleInputHelpAmbient.light.json"
+    },
+    "exampleInputHelpSun": {
+      "lightProps": {
+        "type": "DIRECTIONAL",
+        "color": "#fff2d9",
+        "intensity": 3,
+        "position": {
+          "x": 8,
+          "y": 20,
+          "z": 10
+        },
+        "targetPos": {
+          "x": 0,
+          "y": 0,
+          "z": 0
+        },
+        "castShadow": true,
+        "shadowCameraNearFar": [
+          1,
+          60
+        ],
+        "shadowCameraFrustum": [
+          -14,
+          14,
+          14,
+          -14
+        ],
+        "appId": "exampleInputHelpSun"
+      },
+      "entityOpts": {
+        "appId": "exampleInputHelpSun",
+        "debugData": {
+          "name": "Input help example sun"
+        }
+      },
+      "__sourcePath": "src/app/examples/inputHelp/exampleInputHelpSun.light.json"
     },
     "examplePhysicsAmbient": {
       "lightProps": {

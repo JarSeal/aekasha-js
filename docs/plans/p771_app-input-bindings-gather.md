@@ -1,4 +1,4 @@
-Status: in progress | Phases 1-3 implemented
+Status: in progress | Phases 1-4 implemented
 Category: Input, Assets, Tooling
 Related: `devTools/gather/CLAUDE.md` (the gatherer, `GATHERED_SUFFIXES`, the generated files), `src/_engine/kernel/input/CLAUDE.md` (Action maps: bindings as plain data), `src/_engine/ui/CLAUDE.md` (the game UI: `createControlsPage`)
 
@@ -285,15 +285,136 @@ As built:
   and the architecture guide's `createActionMap` examples, and the UI kit's `createControlsPage`
   and `createInputPrompt` JSDoc `@example`s, all still valid code maps.
 
-### Phase 4: The help view and the overrides
+### Phase 4: The help view and the overrides — done
 
 1. The adapter and the controls page's sections (D6).
 2. `getBindingOverrides` and `applyBindingOverrides`, with tests.
 3. The `inputHelp` example scene (D9). The debug dialog's declared maps (D7).
 
+As built (section 1):
+
+- D6's choice: **sections in the controls page**, not a settings menu page per group. One table
+  keeps the columns aligned and works read-only, and an app can still filter the help into pages.
+  - `ControlsSection` (`{ id, title, description? }`), `ControlsPageProps.sections` and
+    `ControlsAction.section`. There's a `tbody.aekControlsPage__rows` per section (`data-section`),
+    and its first row is `__sectionRow` with a `th scope="rowgroup"` across the columns
+    (`__section`: `__sectionTitle`, `__sectionDescription`).
+  - The actions with no section, or one the page lacks, go in a body before the sections, under no
+    heading. A section with no actions isn't shown, and with no sections the DOM is as before.
+  - `setActions(actions, sections?)` keeps the sections when none are given.
+  - `ControlsAction.icon` (HTML, `aria-hidden`, as `TabDef.icon`) puts the name and description in
+    `__actionLabel`, a grid, since a `th` can't be one.
+  - The public types moved to `ControlsPageTypes.ts` (the page was 771 lines).
+- **The adapter's signature differs from D6's `{ sceneId?, onRebind? }`.** The kit imports no
+  kernel code, not even types (`InputGlyphFamily` is a copy, and `layout.ts`' `UI_KERNEL_HOOKS`
+  lists only three hooks), so it can't call `getInputHelp`. It is
+  `createInputHelpPage({ help, getMap?, onRebind?, …controls page props })`
+  (`ui/game/controls/InputHelpPage.ts`, on `aekasha/ui`): the app passes `getInputHelp(sceneId)`
+  and `getActionMap`.
+  - Its types are the kit's structural copies: `InputHelpData`, `InputHelpDataMap`,
+    `InputHelpDataAction`, `InputHelpDataGroup`, `InputHelpMap` (`getBindings` / `setBindings`)
+    and `InputHelpRebind`. "the UI kit's help page" in `InputMapData.test.ts` checks that
+    `getInputHelp`'s result and `getActionMap` fit them.
+  - Sections: one per group (`group:<id>`), then one per map for its actions in no group or in a
+    group the help doesn't list (`map:<id>`, titled by the map's `name`, else its id). A row's id
+    is `<mapId>/<actionId>`, and its conflict `group` is its map's context.
+  - A map `getMap` returns shows its live bindings and is rebindable. A map it doesn't return
+    (none given, another scene's map) shows the JSON's defaults, read-only. Reset puts the defaults
+    back.
+  - A rebind finds the map again (a scene's next load makes it anew), calls `setBindings`, then
+    calls `onRebind` with `mapId` and `actionId`.
+  - `showReset` defaults to whether any row is rebindable.
+  - The handle is the controls page's without `setActions`, `setBindings` and `getBindings`, plus:
+    - `setHelp(help)`;
+    - `refresh()`: the rows again if a map came or went, else each live map's bindings in place,
+      the focus kept;
+    - `getBindings(mapId, actionId)`.
+  - The `@example` persists the rebound list. Section 2 switches it to `getBindingOverrides`.
+- Tests: "lists its actions by section…" and "shows an action's icon…" in `ControlsPage.test.ts`,
+  and `InputHelpPage.test.ts` (sections, read-only, rebinding through the map, collisions per
+  context, `refresh` and `setHelp`).
+- Left to Phase 5 (the kit's "with it, in the same branch"): the sections and the help page in
+  both component library pages, with their demos, checks, `COMPONENT_USES` and
+  `yarn verify:ui --only`; the Game UI page; `ui/CLAUDE.md`'s controls page line.
+
+As built (section 2):
+
+- **The defaults are the map's bindings at creation, not the data's.** For a map from an input
+  map JSON they're the same, and a map made in code (a brain's `<characterId>:input` map) gets
+  overrides too.
+  - `ActionMap.getDefaultBindings(actionId)` (new on the handle, typed by the action as
+    `getBindings`) gives them back. `Actions.ts` keeps them per action (`ActionRuntime.defaults`).
+  - So `kernel/input/BindingOverrides.ts` imports no action layer and no `InputMapData`: it works on
+    any handle.
+- `getBindingOverrides(map)`, `applyBindingOverrides(map, overrides)` and the type
+  `BindingOverrides<TActions>` (an alias of `ActionBindings<TActions>`), all on `aekasha`.
+  - An override is a rebound action's whole list, compared with its defaults as plain data
+    (objects by their keys, in any order, an undefined field counted as missing; arrays in order).
+  - `apply` sets the map to its defaults with the overrides over them, so an action the overrides
+    don't name gets its defaults back. It sets only the actions that change (a held binding that's
+    kept stays down). Null or undefined gives the defaults.
+  - `apply` checks the data as it goes, since it usually comes from storage. In the debug
+    environment it warns about an action the map lacks (skipped), a list that isn't an array (the
+    defaults kept) and overrides that aren't an object. `setBindings` leaves out a binding of the
+    wrong kind, with its own warning.
+  - Its `@remarks` says when to apply them: a scene's maps are made anew by each load, so apply
+    them in the scene code; an app-wide map once.
+- The help page's `@example` now saves `getBindingOverrides(map)` per map.
+- Tests: `BindingOverrides.test.ts` (the defaults kept, the overrides' list and its equality,
+  `apply` over the defaults setting only what changed, a new default reaching an action that
+  wasn't rebound, storage's mistakes with their warnings, the types).
+
+As built (section 3):
+
+- The help page's `conflictGroup?: (map) => string` (default the map's context): the example's
+  menu map is on during play, so its key has to collide with the walker's (`() => 'all'`).
+- **The example** `exampleInputHelp` (`src/app/examples/inputHelp/`, "Example: Input help &
+  rebinding"): a yard with crates and an orange walker, its own camera and lights.
+  - `exampleInputHelpWalk.inputMap.json`, "Walking": two groups, `exampleInputHelp:movement` (Move,
+    Run, Jump) and `exampleInputHelp:tricks` (Spin). Run, Jump and Spin have icons, registered by
+    the scene from the kit's built-ins, since production registers only the app's.
+    `recenter` (R) is `listed: false`.
+  - `exampleInputHelpMenu.inputMap.json`, "Menu", context `MENU`: `controls` on C or `START`. Not
+    H: that's the debug drawer's key, a reserved chord.
+  - A scene looper moves the walker from `walk.read('move')` (no physics). `onPressed` starts the
+    hop and the spin: animations, not simulation input.
+  - C toggles the help page in a dialog (`closeOnEscape`, `removeOnClose`, `removeOnSceneChange`),
+    with `GAMEPLAY` off while it's open and `MENU` off during a capture. A scene exit hook turns
+    both back on, since a removed window runs no `onClose`.
+  - The rebinds are saved in `exampleInputHelp.bindings` as `{ [mapId]: getBindingOverrides(map) }`
+    and applied by `applyBindingOverrides` at the scene's start.
+  - The HUD's input prompts (in `createExampleHud`'s panel, the kit's dark theme) read each action's
+    bindings again after a rebind.
+  - Its regions for Phase 5's page are `input-help-overrides`, `input-help-page` and
+    `input-help-walk`; their notes name `hub/pages/examples/input-help/`, which doesn't exist yet.
+  - Checked in Chromium (WebGL on WSL2, through the test bridge): the sections (Movement, Tricks,
+    Menu); a capture rebinding Jump to F, the prompt following it and the override saved; F kept
+    after a reload; Reset putting Space back and leaving `{ exampleInputHelpWalk: {} }`; C and
+    Escape closing; walking, the hop and R. The only warnings were the WebGL driver's and the
+    reserved-chord one for S in Ctrl+S, which every WASD map gives with `ignoreModifiers`.
+- **The debug dialog's declared maps (D7):** the App tab lists the actions of the input map JSONs
+  whose maps aren't there: the current scene's (`getSceneInputMapDefs(sceneId)`, new and
+  `@internal` in `InputMapData.ts`) and the app-wide ones.
+  - Each row has the JSON's bindings, the badges "Action map <id>" and "Declared, not created",
+    a note on why, and is inactive.
+  - A row goes in its group's section (the declared maps' groups are merged as the live maps'
+    are), else in "This scene" or "All scenes". A declared map that's there is listed once, live.
+- The dialog module was 804 lines before and 855 with D7, so it's split. `_dbg__DebugKeyShortcutsRows.ts`
+  (653 lines) holds the rows and sections as plain data: the types, both tabs' builders and the
+  App tab's declared rows. `_dbg__DebugKeyShortcuts.ts` (214 lines) keeps the dialog's state, its
+  rendering and its two functions.
+- Tests: "lists the input map JSONs whose maps aren't there…" in `_dbg__DebugKeyShortcuts.test.ts`,
+  and `conflictGroup` in `InputHelpPage.test.ts`.
+
 ### Phase 5: Hub and docs
 
-The Hub's Input page (declaring maps as data, the help view, the overrides) and the example's page.
+The Hub's Input page (declaring maps as data, the help view, the overrides) and the example's page
+(`hub/pages/examples/input-help/`, including the example's three regions and its two map JSONs;
+the scene's Hub image `exampleInputHelp.hub.png`, saved from the debugger's Hub tab). The
+component library's demos for the controls page's sections and the help page (Phase 4 section 1's
+list). `debug/CLAUDE.md`'s key shortcuts dialog paragraph: the rows module and the declared maps.
+The scene runner's baseline for the new scene: `yarn verify:scenes --update --only
+exampleInputHelp` (it has none on `main`).
 The nested `CLAUDE.md` files (`devTools/gather/`, `kernel/input/`, `kernel/init/` (the boot's
 `import()`), `kernel/scene/` (the input map hooks), `features/character/` (the brains' `inputMap`),
 `ui/` for the adapter). The characters feature page's Player brains section (`inputMap`).

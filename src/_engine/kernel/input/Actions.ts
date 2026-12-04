@@ -53,6 +53,8 @@ type ActionRuntime = {
   id: string;
   type: ActionType;
   bindings: readonly ActionBinding[];
+  /** Its bindings at creation: what getDefaultBindings gives back */
+  defaults: readonly ActionBinding[];
   compiled: CompiledBinding[];
   /** The devices' state now (followed while the map is inactive too). */
   isLiveDown: boolean;
@@ -614,6 +616,7 @@ const createMap = <TActions extends ActionDefs>(
       id,
       type: opts.actions[id].type,
       bindings: [],
+      defaults: [],
       compiled: [],
       isLiveDown: false,
       live: { value: 0, x: 0, y: 0 },
@@ -636,6 +639,7 @@ const createMap = <TActions extends ActionDefs>(
       continue;
     }
     setActionBindings(map, a, bindings[id]);
+    a.defaults = a.bindings;
   }
   const groups = [
     ...addInputGroups(new Map(), opts.groups ?? [], `action map "${map.id}"`).values(),
@@ -653,6 +657,7 @@ const createMap = <TActions extends ActionDefs>(
     onPressed: (actionId, fn) => addFn(getAction(map, actionId), 'pressedFns', fn),
     onReleased: (actionId, fn) => addFn(getAction(map, actionId), 'releasedFns', fn),
     getBindings: (actionId) => getAction(map, actionId).bindings as never,
+    getDefaultBindings: (actionId) => getAction(map, actionId).defaults as never,
     setBindings: (actionId, newBindings) => {
       setActionBindings(map, getAction(map, actionId), newBindings as readonly ActionBinding[]);
       updateDeviceSources();

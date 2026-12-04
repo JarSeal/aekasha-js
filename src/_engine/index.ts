@@ -182,6 +182,8 @@ export {
   setActionContextEnabled,
 } from './kernel/input/Actions';
 export { getInputHelp, getInputMapDef } from './kernel/input/InputMapData';
+export { applyBindingOverrides, getBindingOverrides } from './kernel/input/BindingOverrides';
+export type { BindingOverrides } from './kernel/input/BindingOverrides';
 export type {
   InputHelp,
   InputHelpAction,

@@ -138,6 +138,13 @@ const getIndex = (): InputMapIndex => {
 export const getAppInputMapDefs = (): readonly InputMapDef[] => getIndex().appWide;
 
 /**
+ * The input maps a scene's JSON names (`inputMaps`), in its order: the ones its load creates.
+ * @internal
+ */
+export const getSceneInputMapDefs = (sceneId: string): readonly InputMapDef[] =>
+  getIndex().byScene.get(sceneId) ?? [];
+
+/**
  * An input map's definition from the gathered data (`*.inputMap.json`), typed by its actions: its
  * names, groups and default bindings. Undefined for an id no input map JSON has, also for a map
  * made only in code.
