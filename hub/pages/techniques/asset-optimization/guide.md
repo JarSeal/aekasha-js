@@ -1,6 +1,6 @@
 Ækasha turns the textures and models your asset JSONs point at into GPU-ready files at build time: KTX2 textures (Basis Universal) and meshopt-compressed GLBs. The point is GPU memory as much as download size. A PNG or JPEG is decoded to raw RGBA on the GPU, so a 2048² texture costs about 22 MB of VRAM with mips, whatever its file size. A KTX2 texture stays block-compressed on the GPU (BC7, ASTC or ETC2, whichever the device reads), which is 1 byte per pixel or less.
 
-Measured on this repo's test assets (four 1K textures and a prop with 2K maps), the default codec (UASTC with RDO) cut texture VRAM by 75% at the same resolutions (85 MB → 21 MB), with no visible difference at screen resolution.
+Measured on the project's test assets (four 1K textures and a prop with 2K maps), the default codec (UASTC with RDO) cut texture VRAM by 75% at the same resolutions (85 MB → 21 MB), with no visible difference at screen resolution.
 
 Optimization is on by default and never required: you can switch it off for the whole project, per asset, or for one page load (see [Opting out](#opting-out)).
 
@@ -51,7 +51,7 @@ Save it, and the dev server encodes it. Then commit the source, the new file in 
 
 - **`slot`** tells the pipeline what the texture is (see [Slots](#slots)). It defaults to `default`.
 - **Colour space:** set `texOpts.colorSpace: "srgb"` on colour textures (albedo, emissive). The KTX2 is encoded with the colour space your JSON says, so it looks the same as the PNG loaded with the same JSON.
-- **Orientation:** standalone textures are stored flipped in the KTX2, because a compressed texture can't be flipped at load. They look the same as the source loaded through `TextureLoader`. You don't need to do anything. A texture whose `texOpts.flipY` is `false` (UVs with the origin at the top, as a glTF's) is stored as the source is instead: its own encode, keyed apart (p302 D1). A texture array or atlas slot is always stored flipped, so its schema refuses `flipY: false`, and a merge palette fails on a member texture that has it. A cube texture is never flipped (see [Cube textures](#cube-textures)).
+- **Orientation:** standalone textures are stored flipped in the KTX2, because a compressed texture can't be flipped at load. They look the same as the source loaded through `TextureLoader`. You don't need to do anything. A texture whose `texOpts.flipY` is `false` (UVs with the origin at the top, as a glTF's) is stored as the source is instead: its own encode, keyed apart. A texture array or atlas slot is always stored flipped, so its schema refuses `flipY: false`, and a merge palette fails on a member texture that has it. A cube texture is never flipped (see [Cube textures](#cube-textures)).
 - **Relative sources** must stay inside `src/` and can't be combined with `path`. A production build doesn't ship `src/`, only the outputs.
 - **A `src/public` path** (`"/textures/rock.png"`) still works, and that file is optimized too. A remote URL is loaded as it is.
 - HDR sources (`.hdr`, `.exr`) and `.ktx2` / `.basis` sources are passed through as they are: UASTC and ETC1S are LDR formats.
@@ -111,7 +111,7 @@ Gaps:
 
 Simplification changes a collider's shape and takes a heightfield's grid apart. So a GLB with a node that has `colliderType` in its extras, or in its mesh's extras (the custom property the importer reads, which three's loader merges from both), is **never simplified**, whatever its rules or profile say. You don't need to set anything.
 
-It's quantized and reordered like any other mesh: every collider reads its positions through the attribute getters, and a HEIGHTFIELD reads its grid by vertex position, not order (so Draco works too). A 16-bit position is within a millimetre on a 64 m block. (Before p306 they were kept lossless.)
+It's quantized and reordered like any other mesh: every collider reads its positions through the attribute getters, and a HEIGHTFIELD reads its grid by vertex position, not order (so Draco works too). A 16-bit position is within a millimetre on a 64 m block.
 
 The pipeline can't see colliders that only code adds (`ImportPhysicsParams`). If such a source has a simplification rule, turn it off yourself:
 
@@ -256,7 +256,7 @@ The size of a sky texture is also its lighting's cost: the sky box bakes its env
 | KTX2 ETC1S, 2048           | 2.09 MB  | ~128 ms | 4-5 ms (WebGL2: 23-25 ms) | 34 MB           |
 | KTX2 UASTC, 2048           | 13.5 MB  | ~1.1 s  | 4-5 ms (WebGL2: 23-25 ms) | 34 MB           |
 
-A sky box shows the asset with a `CUBE_TEXTURE` base that names it by `textureId` alone, and the scene that lists the sky box loads the texture with its own (see the Hub's [sky box page](hub:features/sky-box)).
+A sky box shows the asset with a `CUBE_TEXTURE` base that names it by `textureId` alone, and the scene that lists the sky box loads the texture with its own (see the [Sky box feature page](hub:features/sky-box)).
 
 ## Texture arrays and atlases
 
@@ -275,7 +275,7 @@ Both put many images behind one texture binding. WebGPU gives a shader stage 16 
 
 Group an array's layers by size: every layer takes the array's `size`, so a 256² image in a 1024² array takes 16 times its memory (the run warns when it upscales). Images of mixed sizes that don't tile belong in an atlas.
 
-Textures that already share a size, a mip count and a codec can also be built into an array at runtime (`buildTextureArray`), with no JSON and no encode: the Hub's [asset optimization page](hub:features/asset-optimization) has both kinds' runtime side.
+Textures that already share a size, a mip count and a codec can also be built into an array at runtime (`buildTextureArray`), with no JSON and no encode: the [Asset optimization feature page](hub:features/asset-optimization) has both kinds' runtime side.
 
 ### A texture array
 
@@ -291,7 +291,7 @@ Textures that already share a size, a mip count and a codec can also be built in
 }
 ```
 
-- **`layers`**, in layer order: a texture asset's id (its source file or `pack`, never its output or its `optimize`) or a source image. A texture asset that's only a layer's or an atlas cell's source sets `"sourceOnly": true` (p309 D1): the run doesn't encode it on its own, and a scene, material or texture set naming it fails the gather. A layer's name is its texture id, or a file's name without its extension; two layers can't share one.
+- **`layers`**, in layer order: a texture asset's id (its source file or `pack`, never its output or its `optimize`) or a source image. A texture asset that's only a layer's or an atlas cell's source sets `"sourceOnly": true`: the run doesn't encode it on its own, and a scene, material or texture set naming it fails the gather. A layer's name is its texture id, or a file's name without its extension; two layers can't share one.
 - **`size`** defaults to the layers' common size (they must agree). It's then fit to the slot's `maxSize` and to multiples of 4 like a texture's. A layer with alpha makes the whole array RGBA.
 - **`optimize`** is the array's: one codec for every layer. `texOpts` is its one sampler.
 - Output: `aek-assets/<json path>.array.<hash>.ktx2`, one file for every layer.
@@ -380,7 +380,7 @@ An atlas slot takes it the same way:
 
 ## Impostor atlases
 
-An impostor (a far LOD level drawn with a few textured quads) bakes its atlases at load, or is exported once and loaded from the repo. You don't write these files by hand: the LOD debug tab's Impostors folder writes them while `yarn dev` runs (or downloads them, with the paths to put them at). An export is four files, in `src/app/impostors/` by default (`AppConfig.lod.impostorExportDir`):
+An impostor (a far LOD level drawn with a few textured quads) bakes its atlases at load, or is exported once and loaded from the project. You don't write these files by hand: the LOD debug tab's Impostors folder writes them while `yarn dev` runs (or downloads them, with the paths to put them at). An export is four files, in `src/app/impostors/` by default (`AppConfig.lod.impostorExportDir`):
 
 ```text
 rock.impostor.json        what the material needs: kind, layout, shading, alpha test, fingerprint

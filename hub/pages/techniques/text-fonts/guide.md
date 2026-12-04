@@ -1,9 +1,9 @@
 A font in Ækasha is a `*.font.json` next to a font file: the asset pipeline encodes it into a distance field atlas (one KTX2 texture holding each glyph's shape as distances to its outline) and a layout JSON (each glyph's metrics and place in the atlas, and the kerning), with only the characters you ask for. Text drawn from it stays sharp at any size and angle, and its outlines, glows and shadows are shader maths, not extra textures. The asset type is `*.font.json`, the runtime the `text()` feature (`aekasha/text`), and the toolkit ships four fonts to start from.
 
-The Hub's [Text page](hub:features/text) has the API (drawing text, its options, entities and scene texts); this page is how to choose, import and size a font, and what text costs. The [Asset optimization](hub:techniques/asset-optimization) page has the pipeline every output goes through.
+The [Text feature page](hub:features/text) has the API (drawing text, its options, entities and scene texts); this page is how to choose, import and size a font, and what text costs. The [Asset optimization](hub:techniques/asset-optimization) page has the pipeline every output goes through.
 
 ::: note
-This page covers the fonts (the asset, its encode and its load) and what drawing text with them costs: effects, labels, HTML world anchors and text decals included. The texts' API (`createText`, a scene's `texts`, sizing, orientation, layout, entities, effects and fades, labels and nameplates, screen text pools, debug text) and the choice between MSDF labels and HTML world anchors are the Hub's Text page; text painted on a mesh is [Decals](hub:techniques/decals#text-decals). The handbook's index has [which text for my game](hub:techniques#which-text-for-my-game).
+This page covers the fonts (the asset, its encode and its load) and what drawing text with them costs: effects, labels, HTML world anchors and text decals included. The texts' API (`createText`, a scene's `texts`, sizing, orientation, layout, entities, effects and fades, labels and nameplates, screen text pools, debug text) and the choice between MSDF labels and HTML world anchors are the [Text feature page](hub:features/text)'s; text painted on a mesh is [Decals](hub:techniques/decals#text-decals). [Which text for my game](hub:techniques#which-text-for-my-game) compares every way to draw text.
 :::
 
 ## What it is
@@ -79,7 +79,7 @@ Read it as:
 
 - **On this GPU drawing text is cheap:** 10,000 texts filling the view are about 0.2 ms of GPU time or less, all six effects included; the Apple GPU's tables below measured 35 to 65 times more for the same cases (its timer overestimates on a tile-based GPU, [`i120`](hub:issues/gpu-timer-webgpu-frame-sum), and the GPU is smaller).
 - **On WebGPU the CPU pays for the texts in view:** the render submit grows from 0.28 ms to 2.94 at 10,000 texts while the GPU frame stays at 0.22 ms; WebGL2's is 0.60 ms. Not explained yet: [`i135`](hub:issues/text-webgpu-render-submit-grows-with-texts-in-view). Texts behind the camera cost neither.
-- **HTML anchors cost the main thread about 4 times what MSDF labels do** (3.7 at 1,000, 4.5 at 2,000; 1.1 ms of the 1,000 anchors' 2.9 is the browser's style and layout), and MSDF labels cost almost no GPU time here: the choice between them is the Hub Text page's [HTML or MSDF labels](hub:features/text#html-or-msdf-labels), not their cost, until a thousand or so.
+- **HTML anchors cost the main thread about 4 times what MSDF labels do** (3.7 at 1,000, 4.5 at 2,000; 1.1 ms of the 1,000 anchors' 2.9 is the browser's style and layout), and MSDF labels cost almost no GPU time here: the choice between them is the Text page's [HTML or MSDF labels](hub:features/text#html-or-msdf-labels), not their cost, until a thousand or so.
 - **Text decals on WebGL2 cost 12 to 19 times WebGPU's** on the same GPU: [`i145`](hub:issues/text-decals-webgl2-gpu-cost). A baked material's decals cost a seventh (WebGPU) to a quarter (WebGL2) of the live ones.
 
 ### The drawing cost table
@@ -130,7 +130,7 @@ Read it as:
 
 ### The effects cost table
 
-The same wall of 12-glyph texts in `plexSansDisplay` (`pxRange` 16, the font for effects), every text with the effect, against the same texts without one, measured with `npx tsx devTools/bench/textMeasure.ts --suites effects` (the same Mac and GPU; an em is about 11 pixels at 1,000 texts and 3.5 at 10,000). The effects themselves, their options and their reach are the Hub's Text page's [Effects](hub:features/text#effects):
+The same wall of 12-glyph texts in `plexSansDisplay` (`pxRange` 16, the font for effects), every text with the effect, against the same texts without one, measured with `npx tsx devTools/bench/textMeasure.ts --suites effects` (the same Mac and GPU; an em is about 11 pixels at 1,000 texts and 3.5 at 10,000). The effects themselves, their options and their reach are the Text page's [Effects](hub:features/text#effects):
 
 | Effect                                 | WebGPU, 1,000 texts |   10,000 | WebGL2, 1,000 texts |   10,000 |
 | -------------------------------------- | ------------------: | -------: | ------------------: | -------: |
@@ -223,7 +223,7 @@ A material's text decals are read from its material JSON as written: its save en
 
 ## Dynamic fonts
 
-A player's name, a chat line or a language added after the build holds characters no atlas was encoded with. A dynamic font makes them at runtime: its atlas ships as any font's, and beside it a subset of its font file, from which the assets worker makes a character the atlas lacks; the text draws the fallback glyph meanwhile, a frame or two. The Hub's Text page has [how it behaves at runtime](hub:features/text#dynamic-fonts) (the fallback's frames, pages and eviction, what it doesn't do); this section is choosing its scripts, its source and what it costs.
+A player's name, a chat line or a language added after the build holds characters no atlas was encoded with. A dynamic font makes them at runtime: its atlas ships as any font's, and beside it a subset of its font file, from which the assets worker makes a character the atlas lacks; the text draws the fallback glyph meanwhile, a frame or two. The Text page has [how it behaves at runtime](hub:features/text#dynamic-fonts) (the fallback's frames, pages and eviction, what it doesn't do); this section is choosing its scripts, its source and what it costs.
 
 ```json
 {
@@ -280,7 +280,7 @@ Measured with the text showcase's Dynamic fonts station on Windows Chrome 157 wi
 
 - **The worker's time** (Node, IBM Plex Sans JP at 48 px): reading the subset 0.24 ms, once; a glyph 0.22 ms (Cyrillic, kana) to 0.45 (jōyō) and 0.52 (jinmeiyō). Plex Sans's Latin 0.25 ms, 0.18 at 32 px.
 - **GPU memory:** pages of 2048², 16 MiB each (an `SDF` font's 4 MiB), the first made by the font's first text, holding the atlas in its corner. A kanji's tile at 48 px is about 10.5 KiB, so about 1,400 fit a page: Latin, Greek and Cyrillic fill the first page and at most one more, the jōyō kanji two, Plex Sans JP's whole subset three of its four.
-- **The code:** about 5.5 kB gzipped loaded with a dynamic font, 4.1 kB in the assets worker with its first glyph; an app whose fonts are all static downloads neither (the Hub's [Text page](hub:features/text#what-a-dynamic-font-ships) has the build's own figures).
+- **The code:** about 5.5 kB gzipped loaded with a dynamic font, 4.1 kB in the assets worker with its first glyph; an app whose fonts are all static downloads neither (the [Text page](hub:features/text#what-a-dynamic-font-ships) has the build's own figures).
 - **Make a dynamic font's first text early** (a loading screen, or a hidden text): on the phone it cost the frames above, which a player typing would see.
 
 ## Import into Ækasha
@@ -361,7 +361,7 @@ The atlas is an ordinary texture (`font:<id>`), so the Assets and GPU memory deb
 
 `pxRange` is how far from the outline the field reaches, in atlas pixels, both sides together. It sets two things:
 
-- **How thick an effect can be:** an outline or a glow reaches at most 90 % of `pxRange / 2` atlas pixels past the outline (in the field's last tenth an outline comes out lumpy), so `0.45 × pxRange ÷ size` em: 0.075 em at the defaults, and a softness twice that. A thicker outline or a wider glow needs a wider range (16 at 48 reaches 0.15 em: `plexSansDisplay`); past its font's reach an effect is clamped, and a debug build's warning names the `pxRange` that would reach. The Hub's Text page has [the reach table](hub:features/text#how-far-an-effect-reaches).
+- **How thick an effect can be:** an outline or a glow reaches at most 90 % of `pxRange / 2` atlas pixels past the outline (in the field's last tenth an outline comes out lumpy), so `0.45 × pxRange ÷ size` em: 0.075 em at the defaults, and a softness twice that. A thicker outline or a wider glow needs a wider range (16 at 48 reaches 0.15 em: `plexSansDisplay`); past its font's reach an effect is clamped, and a debug build's warning names the `pxRange` that would reach. The Text page has [the reach table](hub:features/text#how-far-an-effect-reaches).
 - **How small text can draw cleanly:** the shader antialiases the edge over the range as it appears on screen, `pxRange × (screen pixels per em) / size` pixels. msdfgen's guidance keeps that at 2 or more (below it the antialiasing starts to fail, and below 1 it can't work): at the defaults, text down to about 12 px per em. A wider range helps small text.
 
 A wider range spends the atlas's 8 bits over more distance (`pxRange / 256` atlas pixels a step), so each step is coarser. Keep `pxRange` well below `size` (the schema requires it below).
@@ -410,7 +410,7 @@ A font's encode warns (it doesn't fail) past 2048² atlas pixels or 2,000 glyphs
 
 No template file: `yarn importFont` writes the JSON.
 
-- **The showcase:** `textShowcase` (`/?isDebug=true&startScene=textShowcase`), a station along an avenue for each option of the text and decals features, walked by a player, with the same labels as HTML world anchors at its east end; its measurement station (`&textMeasure=<case>`) is what this page's tables measured. Its Dynamic fonts station (`&textShowcaseStation=dynamic`) writes a name typed into a HUD field in the scene's two dynamic fonts, `plexSansJpDynamic` and `plexSansDynamic` ([Dynamic fonts](#dynamic-fonts)), which no other scene uses. The Hub's [text showcase example](hub:examples/text) walks it.
+- **The showcase:** `textShowcase` (`/?isDebug=true&startScene=textShowcase`), a station along an avenue for each option of the text and decals features, walked by a player, with the same labels as HTML world anchors at its east end; its measurement station (`&textMeasure=<case>`) is what this page's tables measured. Its Dynamic fonts station (`&textShowcaseStation=dynamic`) writes a name typed into a HUD field in the scene's two dynamic fonts, `plexSansJpDynamic` and `plexSansDynamic` ([Dynamic fonts](#dynamic-fonts)), which no other scene uses. The [text showcase example](hub:examples/text) walks it.
 
 - **The toolkit's fonts** (`src/toolkit/fonts/<id>/`; the sources and licences: `CREDITS.md`), all IBM Plex (OFL 1.1), `MTSDF` at 48, `pxRange` 8 but `plexSansDisplay`'s 16:
 

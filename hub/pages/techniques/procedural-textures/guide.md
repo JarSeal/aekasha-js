@@ -2,7 +2,7 @@ A procedural texture is a surface written as code: a TSL node graph of noise tha
 
 The toolkit has ten surface generators (sand, mud, rocks, strata, snow, ice, grass, concrete), a noise library that tiles, and two shared generated textures (macro noise, a rain ripple atlas). A procedural texture set is a `*.textureSet.json` that names a generator in place of image files, and behaves like any [texture set](hub:techniques/texture-sets) from there on.
 
-The Hub's [Terrain page](hub:features/terrain) has the API; this page is how to choose between the three ways, what each costs, and how to write a generator.
+The [Terrain feature page](hub:features/terrain) has the API; this page is how to choose between the three ways, what each costs, and how to write a generator.
 
 ## What it is
 
@@ -219,7 +219,7 @@ The toolkit's generators (`aekasha/toolkit/terrain`; each `physicalSize` in metr
 | `sandRipples`   | SAND     | 2    | Wind ripples over a fine grain                         | `angle`, `wavelength`, `warp`, `grain`                                |
 | `sandFlat`      | SAND     | 2    | Beach sand: grain, soft mottling, dark specks          | `grain`, `mottling`, `mottleSize`, `specks`                           |
 | `mudCracked`    | MUD      | 2    | Dried plates parted by cracks, curled at the rims      | `plateSize`, `crackWidth`, `curl`, `moisture`                         |
-| `mudSmooth`     | MUD      | 3    | Soft lumps, glossy low spots (for puddles, p307)       | `scale`, `lumpiness`, `wetLevel`                                      |
+| `mudSmooth`     | MUD      | 3    | Soft lumps, glossy low spots (for puddles)             | `scale`, `lumpiness`, `wetLevel`                                      |
 | `rockyGround`   | ROCKS    | 2    | Pebbles on soil, each its own size and colour          | `pebbleSize`, `density`, `colourSpread`                               |
 | `cliffStrata`   | CLIFF    | 4    | Bands of rock with bedding lines and cracks, for walls | `strata` and `crackDensity` (static), `undulation`, `bandContrast`    |
 | `snowDrift`     | SNOW     | 4    | Soft drifts, blue hollows, sparse glints               | `driftSize`, `sparkle`                                                |
@@ -377,7 +377,7 @@ createTerrainMaterial({
 - **Beside the slots:** sparse sampling and `HEX`'s `DOMINANT` keep the top layers of the set array; a live layer (and any procedural set's layer) has its own `layer<i>` input beside the array and is built beside the slots, its weight in the same blend. A set array takes imported sets only; the code route's `storage: 'AUTO'` splits them so (a dev log says so). A live layer binds no texture and counts no fetch in `TAPS`.
 - **Live tuning:** its params and seed are uniforms, `terrain_l<i>_live_<param>` and `terrain_l<i>_live_seed`: a slider changes the next frame, no rebake.
 
-**What it costs** (p305 Phase 8, 2026-11-17: Windows Chrome 157 on an AMD RDNA 3 GPU, WebGPU, a 48 m block of rules over `grass01`, `rocks02` and `snow01` with `sandRipples` (the cheapest generator) live or baked in its hollows; the frame's GPU ms, the mean of 120 frames after 30; empty frame 0.06 above, 0.09 third person at 1280 × 800, 0.11 / 0.18 at 1080p):
+**What it costs** (2026-11-17: Windows Chrome 157 on an AMD RDNA 3 GPU, WebGPU, a 48 m block of rules over `grass01`, `rocks02` and `snow01` with `sandRipples` (the cheapest generator) live or baked in its hollows; the frame's GPU ms, the mean of 120 frames after 30; empty frame 0.06 above, 0.09 third person at 1280 × 800, 0.11 / 0.18 at 1080p):
 
 | Frame GPU ms                                              | Baked       | Live        |
 | --------------------------------------------------------- | ----------- | ----------- |

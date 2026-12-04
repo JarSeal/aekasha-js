@@ -1,6 +1,6 @@
 A texture set is one surface (dry sand, a grey cliff, lake ice) as a named group of packed PBR maps plus the physical facts a material needs to draw it at the right size: the metres one tile covers, the metres of relief its height stands for, and the surface defaults (tint, normal strength, roughness, wet response). Terrain and structure materials name a set by id and never deal with its files. The asset type is `*.textureSet.json`, the runtime the `textureSets()` feature (`aekasha/texturesets`), and the toolkit ships a library of 16 CC0 sets with a baseline material to draw one.
 
-The Hub's [Terrain page](hub:features/terrain) has the API; this page is how to choose, make and tune a set. The [Asset optimization](hub:techniques/asset-optimization) page has the pipeline every map goes through; the [index](hub:techniques) has the techniques that blend several sets on a terrain.
+The [Terrain feature page](hub:features/terrain) has the API; this page is how to choose, make and tune a set. The [Asset optimization](hub:techniques/asset-optimization) page has the pipeline every map goes through; the [index](hub:techniques) has the techniques that blend several sets on a terrain.
 
 ## What it is
 
@@ -115,7 +115,7 @@ A set ships as many packings as it needs: the library's sets are `LITE` only but
 2. **The strength:** `yarn fetchTextureSources --scaffold` writes the set's `surface.aoStrength` (default 1) as the multiply's strength. The library uses 1 everywhere: the scans' AO maps are mild (their 1st percentile is 0.38–0.86). Change it in the recipe, then `yarn assets`: the set's `surface.aoStrength` in the JSON no longer changes a baked AO, only `FULL`'s ORM AO at runtime.
 3. **What it costs:**
    - **Baked AO darkens direct sunlight too.** Physically, AO only occludes indirect light (`FULL`'s ORM AO goes to the material's `aoNode`, which three applies to indirect light only). At pebble scale nobody can tell. At rock or valley scale they can: never bake large-scale occlusion into a tiling layer (it belongs in [vertex AO](hub:techniques/terrain-vertex-color-splat#variations) or a [colour map](hub:techniques/terrain-colormap-detail#variations)).
-   - **It stacks with screen-space AO.** The app's `ambientOcclusion` PostFX pass (GTAO, `src/app/postFx/ambientOcclusion.tsl.ts`) multiplies over the whole image, so a crevice darkens twice. `docs/analysis/ambient-occlusion-options.md`'s rule: combine the two with `min()`, or split them by scale (the texture's crevices, GTAO's contact shadows). The terrain material applies no texture AO of its own to a layer whose AO is baked, and halves its vertex AO there (`ao.bakedAlbedoInfluence`); with GTAO on, a lower recipe strength (0.5–0.7) is the simple fix for a set too dark in the cracks.
+   - **It stacks with screen-space AO.** The app's `ambientOcclusion` PostFX pass (GTAO, `src/app/postFx/ambientOcclusion.tsl.ts`) multiplies over the whole image, so a crevice darkens twice. The [ambient occlusion analysis](repo:docs/analysis/ambient-occlusion-options.md)'s rule: combine the two with `min()`, or split them by scale (the texture's crevices, GTAO's contact shadows). The terrain material applies no texture AO of its own to a layer whose AO is baked, and halves its vertex AO there (`ao.bakedAlbedoInfluence`); with GTAO on, a lower recipe strength (0.5–0.7) is the simple fix for a set too dark in the cracks.
 
 ### AO from height (cavity)
 
@@ -211,7 +211,7 @@ src/app/textures/moss01/
 
 2. **Write the set JSON** (its packings, below), naming the textures by the convention `<setId>_<slot>`.
 3. **`yarn fetchTextureSources --only moss01 --scaffold`** downloads the maps into the set's `source/raw/` (cached in `.cache/texture-downloads/`) and writes the texture JSONs the packings name: each a pack of the layout above, the `terrainLayer` profile, the right pipeline slot, sRGB on the albedo slots, `REPEAT` wrapping and anisotropy `MAX`. It never overwrites a recipe: once written, it's yours to tune. A toolkit set also gets its row in `src/toolkit/textures/CREDITS.md`.
-4. **`yarn assets --only 'src/app/textures/moss01/**'`\*\* packs and encodes the textures. The dev server does it too, on save.
+4. **Encode:** `yarn assets --only 'src/app/textures/moss01/**'` packs and encodes the textures. The dev server does it too, on save.
 5. **Look at it** on a mesh with the baseline material ([below](#using-a-set)), tune the set's JSON ([Set-up](#set-up-and-parameters)), and run a full `yarn assets` before you commit (only it prunes the outputs of recipes you changed).
 
 **Commit** the set JSON, the recipes, `source.json` and the outputs in `src/public/aek-assets/` with `assets.lock.json`, never `source/raw/`. A clone without the fetched maps uses the committed outputs: the lock records each output's recipe key (the recipe without the fetched files' bytes), so an unchanged recipe is a cache hit. Changing a recipe then needs the maps: `yarn fetchTextureSources` first.
@@ -332,8 +332,8 @@ Several sets of one packing as one array texture per slot: a terrain material bi
 - [ ] A `LITE` set's `normalHeight` in the `data` slot of `terrainLayer`, never `normal`.
 - [ ] Sets meant for one array share the packing, size and codec.
 - [ ] A full `yarn assets` before committing; the outputs and `assets.lock.json` committed, `source/raw/` not.
-- **Lit from the wrong side?** Open the gallery, pick `FULL` then `MINIMAL` in its tab for `sand01`, `grass01` or `cliffs01`: the bump has no tangent frame, so the two disagreeing means a mirrored frame or map. The world tiling is `(x, −z)` for this reason: `(x, z)` shows the map mirrored from above (`src/_engine/features/texturesets/CLAUDE.md`'s trap: three's `normalMap()` builds its frame from the mesh's UV, not the tiling's).
-- **Stripes down a slope** in a scene with shadows: three's VSM, not the set. A shadow preset's bias is at most −0.0005 under VSM, which removes them; a light's own `shadowBias` smaller than that brings them back ([`docs/issues/_DONE_i010_vsm-stripes-on-unshadowed-slopes.md`](hub:issues/vsm-stripes-on-unshadowed-slopes)).
+- **Lit from the wrong side?** Open the gallery, pick `FULL` then `MINIMAL` in its tab for `sand01`, `grass01` or `cliffs01`: the bump has no tangent frame, so the two disagreeing means a mirrored frame or map. The world tiling is `(x, −z)` for this reason: `(x, z)` shows the map mirrored from above (three's `normalMap()` builds its frame from the mesh's UV, not the tiling's).
+- **Stripes down a slope** in a scene with shadows: three's VSM, not the set. A shadow preset's bias is at most −0.0005 under VSM, which removes them; a light's own `shadowBias` smaller than that brings them back (the fixed issue [VSM stripes on unshadowed slopes](hub:issues/vsm-stripes-on-unshadowed-slopes)).
 - **A set missing in a production build:** no shipped scene lists or names it, so its data and outputs aren't in the build.
 
 ## Template file and example asset ids
