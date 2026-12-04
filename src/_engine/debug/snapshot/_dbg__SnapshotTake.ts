@@ -2,7 +2,10 @@
 // permission, while the press's user activation lasts; a Hub image's path), renders with
 // `takeSnapshotAsync`, encodes the image and saves it: the downloads, the folder (else the
 // downloads with a warning) or the scene's Hub image through the dev files (else downloaded with
-// the path to put it at). Then it's the last snapshot, the window's thumbnail, with Copy and Open.
+// the path to put it at), or no file: only the clipboard, or only the window. Then it's the last
+// snapshot, the window's thumbnail, with Copy, Open and Download. A copy to the clipboard starts
+// at the press, the image a promise the render resolves: a browser that asks for the press's user
+// activation (Safari, Firefox) keeps it for the promise, and an 8K render outlasts it.
 // One at a time: the scene, view and settings are read when it starts, so a scene switch during
 // the render saves the image named after the scene it started in.
 import { snapshotToBlobAsync, takeSnapshotAsync } from '../../kernel/render/Snapshot';
@@ -32,6 +35,7 @@ import {
   getUsedSamples,
   getUsedSettings,
   getUsedSize,
+  isCopyToo,
   notifySnapshotChange,
 } from './_dbg__SnapshotState';
 
@@ -42,7 +46,8 @@ export type LastSnapshot = {
   url: string;
   size: SnapshotSize;
   fileName: string;
-  /** Where it went: 'Downloads', 'the folder "shots"', a Hub image's path */
+  /** What became of it, the caption's end: 'downloaded', 'saved in the folder "shots"', 'saved to
+   * <a Hub image's path>', 'copied to the clipboard', 'not saved' */
   where: string;
 };
 
@@ -69,7 +74,8 @@ const setLast = (snapshot: Omit<LastSnapshot, 'url'>) => {
   return last;
 };
 
-const downloadBlob = (fileName: string, url: string) => {
+/** Downloads an image through an `<a download>`. */
+export const downloadBlob = (fileName: string, url: string) => {
   const link = document.createElement('a');
   link.href = url;
   link.download = fileName;
@@ -88,31 +94,43 @@ const toPngAsync = async (blob: Blob) => {
   return canvas.convertToBlob({ type: 'image/png' });
 };
 
+/** Writes an image to the clipboard as a PNG, rejecting when it can't. The write starts in this
+ * call (no `await` before it), the image's PNG a promise the browser keeps the press's user
+ * activation for: `image` may still be rendering. */
+const writeClipboardAsync = async (image: Blob | Promise<Blob>) => {
+  if (!navigator.clipboard?.write || typeof ClipboardItem === 'undefined') {
+    throw new Error('This browser can’t copy images to the clipboard.');
+  }
+  const png = Promise.resolve(image).then(toPngAsync);
+  await navigator.clipboard.write([new ClipboardItem({ 'image/png': png })]);
+};
+
+const toastNotCopied = (err: unknown) =>
+  addDebugToast({
+    type: 'warning',
+    title: 'Not copied to the clipboard',
+    message: err instanceof Error ? err.message : String(err),
+  });
+
 /** Copies an image to the clipboard as a PNG; warns with a toast when it can't. */
 export const copySnapshotToClipboardAsync = async (blob: Blob) => {
   try {
-    if (!navigator.clipboard?.write || typeof ClipboardItem === 'undefined') {
-      throw new Error('This browser can’t copy images to the clipboard.');
-    }
-    // The promise, not its result: the browser keeps the press's user activation for it
-    await navigator.clipboard.write([new ClipboardItem({ 'image/png': toPngAsync(blob) })]);
+    await writeClipboardAsync(blob);
     return true;
   } catch (err) {
-    addDebugToast({
-      type: 'warning',
-      title: 'Not copied to the clipboard',
-      message: err instanceof Error ? err.message : String(err),
-    });
+    toastNotCopied(err);
     return false;
   }
 };
 
 /** Where a take saves: the downloads (with why, when the folder couldn't be used), the folder,
- * or the scene's Hub image */
+ * the scene's Hub image, or no file (the clipboard only, the window only) */
 type SaveTarget =
   | { kind: 'DOWNLOADS'; fallbackReason?: string }
   | { kind: 'FOLDER'; dir: SnapshotDirectoryHandle }
-  | { kind: 'HUB_IMAGE'; path: string };
+  | { kind: 'HUB_IMAGE'; path: string }
+  | { kind: 'CLIPBOARD' }
+  | { kind: 'SHOW_ONLY' };
 
 /**
  * The take's save target, settled before it renders: the folder (picked now when none is) and its
@@ -126,6 +144,7 @@ const getSaveTargetAsync = async (sceneId: string): Promise<SaveTarget | null> =
     if (!path) throw new Error(`The scene "${sceneId}" has no scene file in the app.`);
     return { kind: 'HUB_IMAGE', path };
   }
+  if (destination === 'CLIPBOARD' || destination === 'SHOW_ONLY') return { kind: destination };
   if (destination !== 'FOLDER') return { kind: 'DOWNLOADS' };
   await loadDefaultSnapshotFolderAsync();
   const dir = getSnapshotFolder() ?? (await pickSnapshotFolderAsync());
@@ -146,7 +165,7 @@ const saveHubImageAsync = async (path: string, blob: Blob, size: SnapshotSize) =
   const fileName = path.slice(path.lastIndexOf('/') + 1);
   const result = await writeHubImageAsync(path, blob);
   if (result.status === 'UNAVAILABLE') {
-    const saved = setLast({ blob, size, fileName, where: 'Downloads' });
+    const saved = setLast({ blob, size, fileName, where: 'downloaded' });
     downloadBlob(fileName, saved.url);
     lwarn(`Hub image (${result.reason}): downloaded. Put it at:\n${path}`);
     addDebugToast({
@@ -157,7 +176,7 @@ const saveHubImageAsync = async (path: string, blob: Blob, size: SnapshotSize) =
     });
     return;
   }
-  setLast({ blob, size, fileName, where: path });
+  setLast({ blob, size, fileName, where: `saved to ${path}` });
   const isUnchanged = result.status === 'UNCHANGED';
   addDebugToast({
     title: isUnchanged ? 'Hub image unchanged' : 'Hub image saved',
@@ -165,28 +184,51 @@ const saveHubImageAsync = async (path: string, blob: Blob, size: SnapshotSize) =
   });
 };
 
-/** Saves the image where the target says, falling back to the downloads with a warning toast */
-const saveAsync = async (target: SaveTarget, fileName: string, blob: Blob, size: SnapshotSize) => {
+/** Saves the image where the target says, falling back to the downloads with a warning toast.
+ * `copying` is the clipboard write the clipboard only target waits for. */
+const saveAsync = async (
+  target: SaveTarget,
+  fileName: string,
+  blob: Blob,
+  size: SnapshotSize,
+  copying: Promise<void> | null
+) => {
   if (target.kind === 'HUB_IMAGE') {
     await saveHubImageAsync(target.path, blob, size);
     return;
   }
   const sizeText = `${size.width} × ${size.height}`;
+  if (target.kind === 'SHOW_ONLY') {
+    setLast({ blob, size, fileName, where: 'not saved' });
+    addDebugToast({ title: 'Snapshot taken', message: `Shown in the window only (${sizeText})` });
+    return;
+  }
+  if (target.kind === 'CLIPBOARD') {
+    try {
+      await copying;
+      setLast({ blob, size, fileName, where: 'copied to the clipboard' });
+      addDebugToast({ title: 'Snapshot copied to the clipboard', message: sizeText });
+    } catch (err) {
+      setLast({ blob, size, fileName, where: 'not saved: the copy failed' });
+      toastNotCopied(err);
+    }
+    return;
+  }
   let fallbackReason = target.kind === 'DOWNLOADS' ? target.fallbackReason : undefined;
   if (target.kind === 'FOLDER') {
     const result = await writeSnapshotToFolderAsync(target.dir, fileName, blob);
     if (result.status === 'SAVED') {
-      const where = `the folder "${target.dir.name}"`;
-      setLast({ blob, size, fileName: result.fileName, where });
+      const folder = `the folder "${target.dir.name}"`;
+      setLast({ blob, size, fileName: result.fileName, where: `saved in ${folder}` });
       addDebugToast({
         title: 'Snapshot saved',
-        message: `${result.fileName} in ${where} (${sizeText})`,
+        message: `${result.fileName} in ${folder} (${sizeText})`,
       });
       return;
     }
     fallbackReason = result.reason;
   }
-  const saved = setLast({ blob, size, fileName, where: 'Downloads' });
+  const saved = setLast({ blob, size, fileName, where: 'downloaded' });
   downloadBlob(fileName, saved.url);
   if (fallbackReason) {
     lwarn(`Snapshot downloaded instead: ${fallbackReason}`);
@@ -225,9 +267,22 @@ export const takeSnapshotWithSettingsAsync = async () => {
     transparent: used.transparent,
     samples: getUsedSamples(size),
   };
+  // The clipboard write starts now, in the press's user activation (see the module comment); a
+  // take that fails or is cancelled rejects the image, and its write, without a toast of its own
+  let resolveImage: (blob: Blob) => void = () => {};
+  let rejectImage: (err: unknown) => void = () => {};
+  const image = new Promise<Blob>((resolve, reject) => {
+    resolveImage = resolve;
+    rejectImage = reject;
+  });
+  image.catch(() => {});
+  const isClipboardOnly = getSnapshotDestination() === 'CLIPBOARD';
+  const copying = isClipboardOnly || isCopyToo() ? writeClipboardAsync(image) : null;
+  copying?.catch(() => {});
   try {
     const target = await getSaveTargetAsync(sceneId);
     if (!target) {
+      rejectImage(new Error('No folder chosen.'));
       addDebugToast({ type: 'warning', title: 'No snapshot taken', message: 'No folder chosen.' });
       return;
     }
@@ -241,9 +296,11 @@ export const takeSnapshotWithSettingsAsync = async () => {
             type: SNAPSHOT_FORMATS[used.format].type,
             quality: used.quality,
           });
-    await saveAsync(target, fileName, blob, size);
-    if (used.copyToClipboard) await copySnapshotToClipboardAsync(blob);
+    resolveImage(blob);
+    await saveAsync(target, fileName, blob, size, copying);
+    if (copying && !isClipboardOnly) await copying.catch(toastNotCopied);
   } catch (err) {
+    rejectImage(err);
     const message = err instanceof Error ? err.message : String(err);
     lerror(`The snapshot failed: ${message}`, err);
     addDebugToast({ type: 'alert', title: 'The snapshot failed', message });

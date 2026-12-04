@@ -2,7 +2,7 @@
 // button, opened from the Æ menu's "Take snapshot…" or the `sc-snapshot` key (`debug/Snapshot.ts`,
 // the thin entry), kept in editor views. Its rows read and write `_dbg__SnapshotState.ts`; the
 // take and the saves are `_dbg__SnapshotTake.ts`; after a take it shows the last snapshot's
-// thumbnail with Copy and Open. While it's open, the framing guide shows the snapshot's frame over
+// thumbnail with Copy, Open and Download. While it's open, the framing guide shows the snapshot's frame over
 // the canvas (`_dbg__SnapshotFramingGuide.ts`).
 import { CMP } from '../../ui/core/CMP';
 import type { CMPHandle } from '../../ui/core/CMPTypes';
@@ -65,12 +65,14 @@ import {
   isAntialiased,
   isHubImageDestination,
   isPickedCameraMissing,
+  isPngOnlyDestination,
   isPostFxPath,
   setSnapshotChangeListener,
   updateSnapshotSettings,
 } from './_dbg__SnapshotState';
 import {
   copySnapshotToClipboardAsync,
+  downloadBlob,
   getLastSnapshot,
   getTakeDisabledReason,
   isSnapshotTaking,
@@ -173,16 +175,25 @@ const getSideItem = (side: 'width' | 'height', label: string): PropertyGridItem 
 });
 
 // Downloads, Folder where the browser can pick one (the select has no disabled options: the note
-// under it says why it's missing), and the scene's Hub image
+// under it says why it's missing), the scene's Hub image, and no file: the clipboard or the window
 const getDestinationOptions = () => [
   { label: 'Downloads', value: 'DOWNLOADS' },
   ...(isFolderPickerAvailable() ? [{ label: 'Folder', value: 'FOLDER' }] : []),
   { label: 'Hub image', value: 'HUB_IMAGE' },
+  { label: 'Clipboard only', value: 'CLIPBOARD' },
+  { label: 'Show only (no file)', value: 'SHOW_ONLY' },
 ];
 
 const getDestinationNote = () => {
-  if (!isFolderPickerAvailable() && getSnapshotDestination() === 'DOWNLOADS') {
+  const destination = getSnapshotDestination();
+  if (!isFolderPickerAvailable() && destination === 'DOWNLOADS') {
     return NO_FOLDER_PICKER_REASON;
+  }
+  if (destination === 'CLIPBOARD') {
+    return 'Copied as a PNG, no file saved. The last snapshot below can still be downloaded.';
+  }
+  if (destination === 'SHOW_ONLY') {
+    return 'Nothing saved: the last snapshot below shows it, with Copy, Open and Download.';
   }
   if (!isHubImageDestination()) return '';
   return (
@@ -343,8 +354,8 @@ const getItems = (): PropertyGridItem[] => [
       label: SNAPSHOT_FORMATS[format].label,
       value: format,
     })),
-    // A Hub image is a PNG
-    disabled: isHubImageDestination,
+    // A Hub image and the clipboard are PNGs
+    disabled: isPngOnlyDestination,
     ...bindSetting('format'),
   },
   {
@@ -365,11 +376,17 @@ const getItems = (): PropertyGridItem[] => [
     disabled: isHubImageDestination,
     ...bindSetting('fileName'),
   },
-  { label: 'Saved as', readonly: true, get: getNextSnapshotName },
-  { label: 'Copy to the clipboard too', ...bindSetting('copyToClipboard') },
+  { label: 'File', readonly: true, get: getNextSnapshotName },
+  {
+    label: 'Copy to the clipboard too',
+    // The clipboard is the destination, or nothing is saved to copy beside
+    hidden: () =>
+      getSnapshotDestination() === 'CLIPBOARD' || getSnapshotDestination() === 'SHOW_ONLY',
+    ...bindSetting('copyToClipboard'),
+  },
 ];
 
-/** The last snapshot: its thumbnail, what it was and where it went, Copy and Open */
+/** The last snapshot: its thumbnail, what it was and what became of it, Copy, Open and Download */
 const buildLastSection = () => {
   const section = CMP({ class: styles.last, attr: { hidden: '' } });
   section.add({ tag: 'h3', class: styles.lastHeading, text: 'Last snapshot' });
@@ -378,7 +395,8 @@ const buildLastSection = () => {
     class: styles.thumbnail,
     attr: { alt: 'The last snapshot' },
   });
-  const caption = section.add({ tag: 'p', class: styles.caption });
+  // A text CMP from the start (`text`), so `updateText` writes it
+  const caption = section.add({ tag: 'p', class: styles.caption, text: '' });
   const buttons = section.add({ class: styles.lastButtons });
   buttons.add(
     createButton({
@@ -405,6 +423,16 @@ const buildLastSection = () => {
       },
     }).cmp
   );
+  buttons.add(
+    createButton({
+      label: 'Download',
+      size: 'sm',
+      onClick: () => {
+        const last = getLastSnapshot();
+        if (last) downloadBlob(last.fileName, last.url);
+      },
+    }).cmp
+  );
 
   let shownUrl: string | null = null;
   const syncLast = () => {
@@ -414,7 +442,7 @@ const buildLastSection = () => {
     section.removeAttr('hidden');
     image.updateAttr({ src: last.url });
     const { width, height } = last.size;
-    caption.updateText(`${last.fileName}, ${width} × ${height}, to ${last.where}`);
+    caption.updateText(`${last.fileName}, ${width} × ${height}: ${last.where}`);
   };
   return { section, syncLast };
 };

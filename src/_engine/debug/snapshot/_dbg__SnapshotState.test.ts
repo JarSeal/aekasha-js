@@ -36,6 +36,8 @@ import {
   getNextSnapshotName,
   getUsedSettings,
   getUsedSize,
+  isCopyToo,
+  isPngOnlyDestination,
   updateSnapshotSettings,
 } from './_dbg__SnapshotState';
 
@@ -106,5 +108,20 @@ describe('the settings a take uses', () => {
     expect(getHubImageReason()).toBe('A Hub image is of the Runtime view: switch back to it.');
     updateSnapshotSettings({ destination: 'DOWNLOADS' });
     expect(getHubImageReason()).toBeNull();
+  });
+
+  it('are a PNG for the clipboard, and copy too only with a destination that saves', () => {
+    updateSnapshotSettings({ destination: 'CLIPBOARD', format: 'JPEG', copyToClipboard: true });
+    expect(isPngOnlyDestination()).toBe(true);
+    expect(getUsedSettings().format).toBe('PNG');
+    // The clipboard is the destination: no second copy
+    expect(isCopyToo()).toBe(false);
+    updateSnapshotSettings({ destination: 'SHOW_ONLY' });
+    expect(isPngOnlyDestination()).toBe(false);
+    expect(getUsedSettings().format).toBe('JPEG');
+    expect(isCopyToo()).toBe(false);
+    updateSnapshotSettings({ destination: 'DOWNLOADS' });
+    expect(isCopyToo()).toBe(true);
+    updateSnapshotSettings({ copyToClipboard: false });
   });
 });

@@ -124,6 +124,10 @@ Related: `src/_engine/kernel/render/CLAUDE.md` (Snapshots), `src/_engine/debug/C
   destination without the API, and the Folder option is disabled with the reason ("This browser
   can't pick a folder: Chrome or Edge on desktop").
 - **Hub image:** D5.
+- **Clipboard only** and **Show only (no file)** (added in Phase 4's review): no file. Clipboard
+  only copies a PNG (the format row fixed to PNG, as a Hub image's); Show only puts the image in
+  the window's last snapshot section alone. "Copy to the clipboard too" is hidden for both. The
+  last snapshot section has Download beside Copy and Open, so either can still be saved.
 - Every save reports with a toast (`addDebugToast`) naming the file and destination.
 
 ### D5: Hub images
@@ -292,6 +296,16 @@ As built (awaiting review):
   canvas shows nothing of its frame; a note under the toggle says so.
 - The toggle is the stored setting `framingGuide` (default on), the row "Framing guide" after
   Aspect.
+- Added in review (D4): the destinations `CLIPBOARD` ("Clipboard only") and `SHOW_ONLY` ("Show
+  only (no file)"), `isPngOnlyDestination` and `isCopyToo` in `_dbg__SnapshotState.ts`, and a
+  Download button in the last snapshot section. Every clipboard write (Clipboard only and "Copy to
+  the clipboard too") now starts at the press with the image as a promise the render resolves
+  (`writeClipboardAsync`): Safari and Firefox ask for the press's user activation, which an 8K
+  render outlasts. A failed or cancelled take rejects it without a toast of its own. The last
+  snapshot's `where` is the caption's whole phrase ("downloaded", "saved in the folder …",
+  "copied to the clipboard", "not saved"); the "Saved as" row is "File".
+- Fixed in review: the last snapshot's caption was made without `text`, so its first
+  `updateText` threw (since Phase 1).
 
 ### Phase 5: Hub and docs
 
@@ -299,7 +313,8 @@ As built (awaiting review):
    bullet under Debug system (no new `##` section, so no `aek:covers` change).
    `src/_engine/kernel/render/CLAUDE.md` Snapshots: a line pointing at the window.
 2. `hub/CLAUDE.md`'s Hub image bullet, `docs/techniques/hub-authoring.md` (the steps, the sizes,
-   the `OTHER_HUB_SCENES` line, the warnings table), the debug suite guide's new section, the
+   the `OTHER_HUB_SCENES` line, the warnings table), the debug suite guide's new section (with
+   the Clipboard only and Show only destinations and the framing guide), the
    rendering guide's and quick-start setup's mentions of the Hub tab.
 3. `readme.md` if its debug tooling list names the tools. `yarn hub:build`.
 

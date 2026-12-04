@@ -33,9 +33,10 @@ export type SnapshotSamples = 'AUTO' | 0 | 2 | 4;
 /** The image formats. */
 export type SnapshotFormat = 'PNG' | 'WEBP' | 'JPEG';
 
-/** Where a snapshot is saved: the browser's downloads, a picked folder (`_dbg__SnapshotFolder.ts`)
- * or the scene's Hub image (`_dbg__HubImage.ts`). */
-export type SnapshotDestination = 'DOWNLOADS' | 'FOLDER' | 'HUB_IMAGE';
+/** Where a snapshot goes: the browser's downloads, a picked folder (`_dbg__SnapshotFolder.ts`),
+ * the scene's Hub image (`_dbg__HubImage.ts`), only the clipboard (a PNG, no file), or nowhere
+ * (shown in the window only, which can still copy, open or download it). */
+export type SnapshotDestination = 'DOWNLOADS' | 'FOLDER' | 'HUB_IMAGE' | 'CLIPBOARD' | 'SHOW_ONLY';
 
 /** The snapshot window's settings (`AEK_debugSnapshot`). */
 export type SnapshotSettings = {
@@ -61,7 +62,7 @@ export type SnapshotSettings = {
   /** The file name template (`_dbg__SnapshotFileName.ts`) */
   fileName: string;
   destination: SnapshotDestination;
-  /** Copy every snapshot to the clipboard as well as saving it */
+  /** Copy every snapshot to the clipboard as well as saving it (a destination that saves) */
   copyToClipboard: boolean;
   /** Show the snapshot's frame over the canvas while the window is open */
   framingGuide: boolean;
@@ -121,7 +122,13 @@ export const SNAPSHOT_FORMATS: Readonly<
 };
 
 const SAMPLES: readonly SnapshotSamples[] = ['AUTO', 0, 2, 4];
-const DESTINATIONS: readonly SnapshotDestination[] = ['DOWNLOADS', 'FOLDER', 'HUB_IMAGE'];
+const DESTINATIONS: readonly SnapshotDestination[] = [
+  'DOWNLOADS',
+  'FOLDER',
+  'HUB_IMAGE',
+  'CLIPBOARD',
+  'SHOW_ONLY',
+];
 
 /** A whole size from 1 to `MAX_SNAPSHOT_SIZE`. */
 export const clampSnapshotSide = (value: number) =>

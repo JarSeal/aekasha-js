@@ -1,7 +1,8 @@
 // The snapshot window's state (p105 D3, D5): the stored settings, and the settings a take uses,
 // which the window's rows read too. With Hub image the destination, the size and the background
 // are the scene's Hub image's (`setHubImageDefaults`, else a card with its background), changed
-// for the session only (an edit in that scene isn't stored), and the format is PNG. Also what the
+// for the session only (an edit in that scene isn't stored), and the format is PNG (the
+// clipboard's too: it takes PNG only). Also what the
 // rows and the take share: the canvas's size, the picked camera, the PostFX path's reason, the
 // samples and the file name. The window listens for changes (`setSnapshotChangeListener`).
 import * as THREE from 'three/webgpu';
@@ -68,10 +69,22 @@ export const getSnapshotDestination = () => {
 /** Whether a take saves the scene's Hub image. */
 export const isHubImageDestination = () => getSnapshotDestination() === 'HUB_IMAGE';
 
+/** Whether the destination takes PNG only (a Hub image, the clipboard). */
+export const isPngOnlyDestination = () =>
+  getSnapshotDestination() === 'HUB_IMAGE' || getSnapshotDestination() === 'CLIPBOARD';
+
+/** Whether a take is also copied to the clipboard: "Copy to the clipboard too" with a destination
+ * that saves. */
+export const isCopyToo = () =>
+  getStored().copyToClipboard &&
+  getSnapshotDestination() !== 'CLIPBOARD' &&
+  getSnapshotDestination() !== 'SHOW_ONLY';
+
 /** The settings a take uses now (see the module comment): the stored ones, or the current
  * scene's Hub image's over them. */
 export const getUsedSettings = (): SnapshotSettings => {
   const settings = getStored();
+  if (getSnapshotDestination() === 'CLIPBOARD') return { ...settings, format: 'PNG' };
   if (!isHubImageDestination()) return settings;
   const sceneId = getCurrentSceneId() ?? '';
   return { ...settings, format: 'PNG', ...getHubImageStart(sceneId), ...hubEdits.get(sceneId) };
