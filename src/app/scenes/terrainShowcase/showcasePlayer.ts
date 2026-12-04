@@ -32,7 +32,7 @@ const BLOCK_SIZE = 64;
 const STRIDE = 0.7;
 const FOOT_OFFSET = 0.13;
 /** Each block's print tint: a decal's albedo replaces the ground's (the coast's sand is bright,
- * the wetlands' mud dark: `docs/techniques/terrain-decals.md`'s pitfalls) */
+ * the wetlands' mud dark: `hub/pages/techniques/terrain-decals/guide.md`'s pitfalls) */
 const PRINT_TINTS: Record<string, string> = {
   showcaseCoast: '#d2ad7c',
   showcaseWetlands: '#666666',

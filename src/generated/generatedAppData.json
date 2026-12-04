@@ -30876,7 +30876,7 @@
           "id": "showcaseCoastTracks",
           "debugData": {
             "name": "Coast tyre tracks' decal material",
-            "description": "decalsGround_blend (the toolkit's ground decals, BLEND, wet) tinted toward the coast's sand: a decal's albedo replaces the ground's, and the tyre tracks' own read blue-grey on sand01 (docs/techniques/terrain-decals.md, A tint, not another atlas). Its snow input (snow01) covers the tracks as the ground's snow covers the sand."
+            "description": "decalsGround_blend (the toolkit's ground decals, BLEND, wet) tinted toward the coast's sand: a decal's albedo replaces the ground's, and the tyre tracks' own read blue-grey on sand01 (hub/pages/techniques/terrain-decals/guide.md, A tint, not another atlas). Its snow input (snow01) covers the tracks as the ground's snow covers the sand."
           },
           "params": {
             "polygonOffsetFactor": -1,
@@ -30911,7 +30911,7 @@
           "id": "showcaseWetlandsRuts",
           "debugData": {
             "name": "Wetlands ruts' decal material",
-            "description": "decalsGround_blend (the toolkit's ground decals, BLEND, wet: the ruts' puddle mask fills in the rain) tinted darker: the tyre tracks' own albedo barely shows on the pale rocks01 path (a decal's albedo replaces the ground's; docs/techniques/terrain-decals.md, A tint, not another atlas). The set's mud splatters share it. Its snow input (snow01) covers them as the ground's snow covers the path."
+            "description": "decalsGround_blend (the toolkit's ground decals, BLEND, wet: the ruts' puddle mask fills in the rain) tinted darker: the tyre tracks' own albedo barely shows on the pale rocks01 path (a decal's albedo replaces the ground's; hub/pages/techniques/terrain-decals/guide.md, A tint, not another atlas). The set's mud splatters share it. Its snow input (snow01) covers them as the ground's snow covers the path."
           },
           "params": {
             "polygonOffsetFactor": -1,
@@ -57938,7 +57938,7 @@
       "id": "showcaseCoastTracks",
       "debugData": {
         "name": "Coast tyre tracks' decal material",
-        "description": "decalsGround_blend (the toolkit's ground decals, BLEND, wet) tinted toward the coast's sand: a decal's albedo replaces the ground's, and the tyre tracks' own read blue-grey on sand01 (docs/techniques/terrain-decals.md, A tint, not another atlas). Its snow input (snow01) covers the tracks as the ground's snow covers the sand."
+        "description": "decalsGround_blend (the toolkit's ground decals, BLEND, wet) tinted toward the coast's sand: a decal's albedo replaces the ground's, and the tyre tracks' own read blue-grey on sand01 (hub/pages/techniques/terrain-decals/guide.md, A tint, not another atlas). Its snow input (snow01) covers the tracks as the ground's snow covers the sand."
       },
       "params": {
         "polygonOffsetFactor": -1,
@@ -58145,7 +58145,7 @@
       "id": "showcaseWetlandsRuts",
       "debugData": {
         "name": "Wetlands ruts' decal material",
-        "description": "decalsGround_blend (the toolkit's ground decals, BLEND, wet: the ruts' puddle mask fills in the rain) tinted darker: the tyre tracks' own albedo barely shows on the pale rocks01 path (a decal's albedo replaces the ground's; docs/techniques/terrain-decals.md, A tint, not another atlas). The set's mud splatters share it. Its snow input (snow01) covers them as the ground's snow covers the path."
+        "description": "decalsGround_blend (the toolkit's ground decals, BLEND, wet: the ruts' puddle mask fills in the rain) tinted darker: the tyre tracks' own albedo barely shows on the pale rocks01 path (a decal's albedo replaces the ground's; hub/pages/techniques/terrain-decals/guide.md, A tint, not another atlas). The set's mud splatters share it. Its snow input (snow01) covers them as the ground's snow covers the path."
       },
       "params": {
         "polygonOffsetFactor": -1,

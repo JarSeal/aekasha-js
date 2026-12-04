@@ -59,7 +59,7 @@ attached to it. A ball that rolls off the block's edge falls away; the oldest is
 
 - Change the block's `seed` or `maxHeight`: another landscape, painted by the same rules.
 - Move the snow rule's `height.min`, or add a `noise` to a rule to break its edge (it reads the
-  macro texture: the [procedural rules](repo:docs/techniques/terrain-procedural-rules.md) page).
+  macro texture: the [procedural rules](hub:techniques/terrain-procedural-rules) page).
 - Debug mode's [terrain debug views](hub:features/terrain#debugging) show the weights, the taps
   and the texel density.
 

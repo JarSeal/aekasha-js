@@ -1,6 +1,6 @@
 Status: implemented (Phases 1-6)
 Category: Snapshot, Debugger
-Related: `src/_engine/kernel/render/CLAUDE.md` (Snapshots), `src/_engine/debug/CLAUDE.md` (the Æ menu, the debug keys, the dev files), `hub/CLAUDE.md` and `docs/techniques/hub-authoring.md` (Hub images)
+Related: `src/_engine/kernel/render/CLAUDE.md` (Snapshots), `src/_engine/debug/CLAUDE.md` (the Æ menu, the debug keys, the dev files), `hub/CLAUDE.md` and `hub/pages/project/aekasha/hub-authoring/guide.md` (Hub images)
 
 # Snapshot Window
 
@@ -61,7 +61,7 @@ Related: `src/_engine/kernel/render/CLAUDE.md` (Snapshots), `src/_engine/debug/C
 - The Hub tab: `src/app/examples/_dbg__exampleHub.ts` (`saveHubImageAsync`, `HUB_IMAGE_SIZES`:
   CARD 1600 × 1000, HERO 1560 × 960; `OTHER_HUB_SCENES`, `TRANSPARENT_HUB_SCENES`,
   `SCENE_IMAGE_SIZES`), registered in `src/index.ts`'s debug block.
-- Docs naming the Hub tab: `hub/CLAUDE.md` (Hub images), `docs/techniques/hub-authoring.md` (Hub
+- Docs naming the Hub tab: `hub/CLAUDE.md` (Hub images), `hub/pages/project/aekasha/hub-authoring/guide.md` (Hub
   images steps, the warnings table), `hub/pages/features/debug-suite/guide.md`,
   `hub/pages/features/rendering/guide.md`, `hub/pages/examples/quick-start/setup.md`.
 
@@ -312,7 +312,7 @@ As built:
 1. `src/_engine/debug/CLAUDE.md`: the Æ menu's item, the key in the keys list, a Snapshot window
    bullet under Debug system (no new `##` section, so no `aek:covers` change).
    `src/_engine/kernel/render/CLAUDE.md` Snapshots: a line pointing at the window.
-2. `hub/CLAUDE.md`'s Hub image bullet, `docs/techniques/hub-authoring.md` (the steps, the sizes,
+2. `hub/CLAUDE.md`'s Hub image bullet, `hub/pages/project/aekasha/hub-authoring/guide.md` (the steps, the sizes,
    the `OTHER_HUB_SCENES` line, the warnings table), the debug suite guide's new section (with
    the Clipboard only and Show only destinations and the framing guide), the
    rendering guide's and quick-start setup's mentions of the Hub tab.
@@ -325,7 +325,7 @@ As built:
   `kernel/render/CLAUDE.md`'s Snapshots points at it instead of the Hub tab.
 - `hub/CLAUDE.md`'s Hub image bullet: the window's Hub image destination, every app scene, the
   path rule's two copies, `setHubImageDefaults` and the app's `_dbg__hubImageDefaults.ts`.
-- `docs/techniques/hub-authoring.md`: the steps through the window, the sizes and defaults, the
+- `hub/pages/project/aekasha/hub-authoring/guide.md`: the steps through the window, the sizes and defaults, the
   `OTHER_HUB_SCENES` line gone, the warnings table's row.
 - The debug suite guide: a "Snapshots" section (after Editor views), the key in the keys table,
   the dev files mention and `setHubImageDefaults` in Key APIs. The rendering guide and the quick

@@ -123,7 +123,7 @@ export type TextureSetWetResponse = Pick<
  * `surface` doesn't give. Sand darkens strongly and dries fast, mud glosses quickly and dries
  * slowly, ice films at once; wet snow greys to slush, wet grass stays rough (its water beads, no
  * film); `OTHER` is {@link TEXTURE_SET_SURFACE_DEFAULTS}'. Judged against CC0 photos (the
- * references in `docs/techniques/wet-dry-surfaces.md`).
+ * references in `hub/pages/techniques/wet-dry-surfaces/guide.md`).
  */
 export const TEXTURE_SET_WET_RESPONSES = {
   SAND: {

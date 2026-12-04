@@ -1,29 +1,29 @@
 ## Where to start
 
-The handbook (`docs/techniques/`) has a page per technique, each with its Blender steps, its
-JSON, its parameters, its pitfalls and what it costs. Read it in this order:
+The [Techniques](hub:techniques) section has a page per technique, each with its Blender steps,
+its JSON, its parameters, its pitfalls and what it costs. Read them in this order:
 
-1. [Asset optimization](repo:docs/techniques/asset-optimization.md) and
-   [Texture sets](repo:docs/techniques/texture-sets.md): how a texture reaches the GPU, and the
+1. [Asset optimization](hub:techniques/asset-optimization) and
+   [Texture sets](hub:techniques/texture-sets): how a texture reaches the GPU, and the
    surfaces themselves.
-2. [Single-layer terrain](repo:docs/techniques/terrain-single-layer.md): the terrain material,
+2. [Single-layer terrain](hub:techniques/terrain-single-layer): the terrain material,
    its two routes, anti-tiling, the tiers and the debug views, which every other page builds on.
 3. **Pick your camera** in the
-   [matrix](repo:docs/techniques/README.md#which-technique-for-my-game) and read the pages its
-   row links: the blend ([vertex colour](repo:docs/techniques/terrain-vertex-color-splat.md),
-   [splat map](repo:docs/techniques/terrain-splat-map.md) or
-   [rules](repo:docs/techniques/terrain-procedural-rules.md)), the
-   [cliffs](repo:docs/techniques/terrain-triplanar-cliffs.md), the
-   [far surface](repo:docs/techniques/terrain-colormap-detail.md) and, for walls,
-   [structures](repo:docs/techniques/structure-materials.md).
-4. The geometry: blocks [from Blender](repo:docs/techniques/terrain-blocks-blender.md) or
-   [generated](repo:docs/techniques/terrain-procedural-meshes.md).
-5. The dressing and the weather: [scatter](repo:docs/techniques/terrain-scatter.md),
-   [decals](repo:docs/techniques/terrain-decals.md),
-   [wet and dry surfaces](repo:docs/techniques/wet-dry-surfaces.md).
+   [matrix](hub:techniques#which-technique-for-my-game) and read the pages its
+   row links: the blend ([vertex colour](hub:techniques/terrain-vertex-color-splat),
+   [splat map](hub:techniques/terrain-splat-map) or
+   [rules](hub:techniques/terrain-procedural-rules)), the
+   [cliffs](hub:techniques/terrain-triplanar-cliffs), the
+   [far surface](hub:techniques/terrain-colormap-detail) and, for walls,
+   [structures](hub:techniques/structure-materials).
+4. The geometry: blocks [from Blender](hub:techniques/terrain-blocks-blender) or
+   [generated](hub:techniques/terrain-procedural-meshes).
+5. The dressing and the weather: [scatter](hub:techniques/terrain-scatter),
+   [decals](hub:techniques/terrain-decals),
+   [wet and dry surfaces](hub:techniques/wet-dry-surfaces).
 
 The matrix in short, with what each game type's ground measured from its camera (the gallery's
-[measurement](repo:docs/techniques/README.md#how-the-figures-are-measured): an AMD RDNA 3 GPU,
+[measurement](hub:techniques#how-the-figures-are-measured): an AMD RDNA 3 GPU,
 WebGPU, 1920 × 1080; the block's own GPU time, so compare within one machine only):
 
 | Game type and camera     | The material                                                   | Measured                       |
@@ -91,14 +91,14 @@ facts. The toolkit's `sand01`:
 
 Normals are OpenGL (+Y), as three.js's. `LITE` and `MINIMAL` bake the AO into the albedo when
 packing, which saves a texture per layer per sample: it then darkens direct light too, and stacks
-with a screen-space AO pass. The handbook's
-[AO into albedo](repo:docs/techniques/texture-sets.md#ao-into-albedo-step-by-step) says when that's
+with a screen-space AO pass. Techniques'
+[AO into albedo](hub:techniques/texture-sets#ao-into-albedo-step-by-step) says when that's
 fine and what to do when it isn't.
 
 ## Packing the maps
 
 Each slot is an ordinary `*.texture.json` whose `pack` builds it from the source maps (see
-[Pack channels](repo:docs/techniques/asset-optimization.md#pack-channels)), encoded to KTX2 by
+[Pack channels](hub:techniques/asset-optimization#pack-channels)), encoded to KTX2 by
 the asset pipeline. The `LITE` albedo of `sand01` multiplies the colour by the AO and puts the
 roughness in its alpha:
 
@@ -114,10 +114,10 @@ roughness in its alpha:
   `.cache/texture-downloads/`); `--scaffold` writes the recipes its packings name. A clone needs
   neither: it uses the committed outputs, matched by their recipe.
 
-Making a set, [from a provider](repo:docs/techniques/texture-sets.md#from-a-provider) or
-[from your own Blender bake](repo:docs/techniques/texture-sets.md#blender-step-by-step), and
-[tuning its size, relief and tint](repo:docs/techniques/texture-sets.md#set-up-and-parameters),
-is the handbook's.
+Making a set, [from a provider](hub:techniques/texture-sets#from-a-provider) or
+[from your own Blender bake](hub:techniques/texture-sets#blender-step-by-step), and
+[tuning its size, relief and tint](hub:techniques/texture-sets#set-up-and-parameters),
+is Techniques'.
 
 ## Using a set
 
@@ -244,8 +244,8 @@ ways:
 | Live     | The graph itself in the material, its noise not periodic: it never repeats | The whole graph for every pixel | None                   |
 
 On an M2, a block filling a 1080p view costs about 1 ms of GPU time baked, as an imported set
-does, and 8–20 ms live: the handbook's
-[measurements](repo:docs/techniques/procedural-textures.md#performance) have every generator's.
+does, and 8–20 ms live: Techniques'
+[measurements](hub:techniques/procedural-textures#performance) have every generator's.
 
 **A procedural set** names a generator in place of its textures, and is baked with the scene that
 lists it:
@@ -303,14 +303,14 @@ SwiftShader) and tiling at a whole-number `period`: [`valueNoise`](api:valueNois
 [`gradientNoise`](api:gradientNoise), [`fbm`](api:fbm), [`domainWarp`](api:domainWarp),
 [`worley`](api:worley) (F1, F2 and a cell id), [`hash12`](api:hash12) and
 [`hash22`](api:hash22), and [`heightToNormal`](api:heightToNormal) and
-[`heightToCavity`](api:heightToCavity) for a normal and an AO from a height. The handbook's
-[Writing a generator](repo:docs/techniques/procedural-textures.md#writing-a-generator) walks
+[`heightToCavity`](api:heightToCavity) for a normal and an AO from a height. Techniques'
+[Writing a generator](hub:techniques/procedural-textures#writing-a-generator) walks
 `sandRipples` line by line.
 
 **Exporting a bake** is the bridge to an imported set: tune a generator in the gallery, press
 "Export PNGs" (the engine's [`exportBakedTexture`](api:exportBakedTexture), through the dev file
 server), and write a set over the PNGs with two plain texture JSONs. The bake is already packed,
-so no recipe: the [steps](repo:docs/techniques/procedural-textures.md#export).
+so no recipe: the [steps](hub:techniques/procedural-textures#export).
 
 **Two shared textures** for the terrain materials, each committed as KTX2 (list it by id)
 and bakeable (another seed or size):
@@ -359,25 +359,25 @@ const highlands = createTerrainMaterial({
 
 It needs the `textureSets()` feature and is synchronous: the sets' textures must be loaded (a
 scene that lists the sets, or `await ensureMaterialDependencies(getTerrainMaterialProps(config))`
-first). The handbook has a page per technique, linked from each part below.
+first). Techniques has a page per technique, linked from each part below.
 
 ### The techniques
 
-| Part         | Config                                                                                                       | What it does                                                                                                                                        | Handbook                                                                                                                    |
-| ------------ | ------------------------------------------------------------------------------------------------------------ | --------------------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------- |
-| A layer      | `layers[i]`: `set`, `tiling`, `rotation`, `tint`, `normalStrength`, `roughnessScale`                         | One texture set, tiled at the world's `(x, −z)` over its `physicalSize` (or the mesh's UVs in metres, `uv: 'MESH_UV'`); each number × the set's own | [Single layer](repo:docs/techniques/terrain-single-layer.md)                                                                |
-| Anti-tiling  | `antiTiling`: `NONE`, `DUAL_SCALE`, `HEX`                                                                    | A second tap at another scale and angle (2 taps), or Mikkelsen's hex tiling (3 taps, no mip seams)                                                  | [Single layer](repo:docs/techniques/terrain-single-layer.md#variations)                                                     |
-| Macro        | `macro`: `{ texture, scale }`                                                                                | One fetch of `macroNoise` at the world's XZ: brightness, hue and roughness over tens of metres, for every layer                                     | [Single layer](repo:docs/techniques/terrain-single-layer.md#variations)                                                     |
-| Paint        | `blend.source`: `VERTEX_COLOR` (`RGB_AO`, `RGBA`), `SPLAT_MAP`                                               | Weights from the vertex colour (up to 5 layers, no fetch) or one or two splat maps (up to 9)                                                        | [Vertex colour](repo:docs/techniques/terrain-vertex-color-splat.md), [splat map](repo:docs/techniques/terrain-splat-map.md) |
-| Height blend | `blend.mode: 'HEIGHT'` (default), `heightBlendDepth`; a layer's `heightContrast`, `heightOffset`             | Borders that follow the surfaces' relief instead of the weights' gradient                                                                           | [Vertex colour](repo:docs/techniques/terrain-vertex-color-splat.md#set-up-and-parameters)                                   |
-| Rules        | `blend.source`: `RULES`, `VERTEX_COLOR_AND_RULES`, `SPLAT_MAP_AND_RULES`; `rules`                            | Layers by slope, height and facing, broken up by a noise channel, composited in order over layer 0 or the paint                                     | [Procedural rules](repo:docs/techniques/terrain-procedural-rules.md)                                                        |
-| Projection   | `projection`: `PLANAR`, `BIPLANAR`, `TRIPLANAR`; `slopeGate`, `normalBlend`                                  | Steep faces without streaks: the planes the surface faces, gated by slope so flat ground pays one tap                                               | [Triplanar cliffs](repo:docs/techniques/terrain-triplanar-cliffs.md)                                                        |
-| Sparse       | `sparse: { maxLayers }` (2–4)                                                                                | Only the layers weighing most at a pixel are sampled, from a set array                                                                              | [Splat map](repo:docs/techniques/terrain-splat-map.md#sparse-sampling)                                                      |
-| Colour map   | `colorMap`: `DETAIL`, `FAR_ONLY`                                                                             | A block's own colour at its UVs under the layers' grey detail, or only far away                                                                     | [Colour map + detail](repo:docs/techniques/terrain-colormap-detail.md)                                                      |
-| Distance     | `distance`: `fade`, `far` (`AVERAGE_COLOR`, `COLOR_MAP`), `farBlend`                                         | The detail normals fade out; past the fade the layers aren't sampled at all                                                                         | [Colour map + detail](repo:docs/techniques/terrain-colormap-detail.md#set-up-and-parameters)                                |
-| Space        | `space`: `WORLD`, `OBJECT`                                                                                   | Object space for pieces that move or turn                                                                                                           | [Structures](repo:docs/techniques/structure-materials.md)                                                                   |
-| Live layers  | a layer's `source: 'PROCEDURAL_LIVE'`, `live`                                                                | Its procedural set's generator in the material: never repeats, no texture memory                                                                    | [Procedural textures](repo:docs/techniques/procedural-textures.md#live-layers-in-a-terrain-material)                        |
-| Wet and dry  | `wet`: `quality`, `puddles`, `regional`, `ripples`, `streaks`, `shoreline`, `snow`, `frost`, `rainOcclusion` | The surface conditions on the layers: darker and glossier in the rain, puddles with rings, streaks, a shore, snow and frost                         | [Wet and dry surfaces](repo:docs/techniques/wet-dry-surfaces.md)                                                            |
+| Part         | Config                                                                                                       | What it does                                                                                                                                        | Handbook                                                                                                  |
+| ------------ | ------------------------------------------------------------------------------------------------------------ | --------------------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------- |
+| A layer      | `layers[i]`: `set`, `tiling`, `rotation`, `tint`, `normalStrength`, `roughnessScale`                         | One texture set, tiled at the world's `(x, −z)` over its `physicalSize` (or the mesh's UVs in metres, `uv: 'MESH_UV'`); each number × the set's own | [Single layer](hub:techniques/terrain-single-layer)                                                       |
+| Anti-tiling  | `antiTiling`: `NONE`, `DUAL_SCALE`, `HEX`                                                                    | A second tap at another scale and angle (2 taps), or Mikkelsen's hex tiling (3 taps, no mip seams)                                                  | [Single layer](hub:techniques/terrain-single-layer#variations)                                            |
+| Macro        | `macro`: `{ texture, scale }`                                                                                | One fetch of `macroNoise` at the world's XZ: brightness, hue and roughness over tens of metres, for every layer                                     | [Single layer](hub:techniques/terrain-single-layer#variations)                                            |
+| Paint        | `blend.source`: `VERTEX_COLOR` (`RGB_AO`, `RGBA`), `SPLAT_MAP`                                               | Weights from the vertex colour (up to 5 layers, no fetch) or one or two splat maps (up to 9)                                                        | [Vertex colour](hub:techniques/terrain-vertex-color-splat), [splat map](hub:techniques/terrain-splat-map) |
+| Height blend | `blend.mode: 'HEIGHT'` (default), `heightBlendDepth`; a layer's `heightContrast`, `heightOffset`             | Borders that follow the surfaces' relief instead of the weights' gradient                                                                           | [Vertex colour](hub:techniques/terrain-vertex-color-splat#set-up-and-parameters)                          |
+| Rules        | `blend.source`: `RULES`, `VERTEX_COLOR_AND_RULES`, `SPLAT_MAP_AND_RULES`; `rules`                            | Layers by slope, height and facing, broken up by a noise channel, composited in order over layer 0 or the paint                                     | [Procedural rules](hub:techniques/terrain-procedural-rules)                                               |
+| Projection   | `projection`: `PLANAR`, `BIPLANAR`, `TRIPLANAR`; `slopeGate`, `normalBlend`                                  | Steep faces without streaks: the planes the surface faces, gated by slope so flat ground pays one tap                                               | [Triplanar cliffs](hub:techniques/terrain-triplanar-cliffs)                                               |
+| Sparse       | `sparse: { maxLayers }` (2–4)                                                                                | Only the layers weighing most at a pixel are sampled, from a set array                                                                              | [Splat map](hub:techniques/terrain-splat-map#sparse-sampling)                                             |
+| Colour map   | `colorMap`: `DETAIL`, `FAR_ONLY`                                                                             | A block's own colour at its UVs under the layers' grey detail, or only far away                                                                     | [Colour map + detail](hub:techniques/terrain-colormap-detail)                                             |
+| Distance     | `distance`: `fade`, `far` (`AVERAGE_COLOR`, `COLOR_MAP`), `farBlend`                                         | The detail normals fade out; past the fade the layers aren't sampled at all                                                                         | [Colour map + detail](hub:techniques/terrain-colormap-detail#set-up-and-parameters)                       |
+| Space        | `space`: `WORLD`, `OBJECT`                                                                                   | Object space for pieces that move or turn                                                                                                           | [Structures](hub:techniques/structure-materials)                                                          |
+| Live layers  | a layer's `source: 'PROCEDURAL_LIVE'`, `live`                                                                | Its procedural set's generator in the material: never repeats, no texture memory                                                                    | [Procedural textures](hub:techniques/procedural-textures#live-layers-in-a-terrain-material)               |
+| Wet and dry  | `wet`: `quality`, `puddles`, `regional`, `ripples`, `streaks`, `shoreline`, `snow`, `frost`, `rainOcclusion` | The surface conditions on the layers: darker and glossier in the rain, puddles with rings, streaks, a shore, snow and frost                         | [Wet and dry surfaces](hub:techniques/wet-dry-surfaces)                                                   |
 
 ### The JSON route
 
@@ -479,7 +479,7 @@ createTerrainMaterial({
 - **A TSL material of your own** gets the same response from
   [`applySurfaceWetness`](api:applySurfaceWetness).
 
-The handbook's [Wet and dry surfaces](repo:docs/techniques/wet-dry-surfaces.md) has each key, what
+Techniques' [Wet and dry surfaces](hub:techniques/wet-dry-surfaces) has each key, what
 each part costs, the sets' responses, the Blender side and the variations for each kind of game.
 
 ### Colour maps, structures and live layers
@@ -495,8 +495,8 @@ each part costs, the sets' responses, the Blender side and the variations for ea
   fallback; its generator loads with the set's bake, or with
   [`loadTextureSetGeneratorAsync`](api:loadTextureSetGeneratorAsync).
 
-What a technique costs in fetches, the measured GPU time, the maps and the pitfalls are its handbook
-page's; the [techniques index](repo:docs/techniques/README.md#which-technique-for-my-game) matches
+What a technique costs in fetches, the measured GPU time, the maps and the pitfalls are its technique
+page's; the [techniques index](hub:techniques#which-technique-for-my-game) matches
 techniques to game types.
 
 ## Terrain blocks
@@ -505,7 +505,7 @@ A block is a square grid of the ground (32, 64, 128 or 256 m, `2^n + 1` vertices
 on its place `(x · size, 0, z · size)`, its vertices moving in height only so its collider is a
 heightfield. Neighbours share their edge vertices, so blocks tile a world by their grid
 coordinates. The block conventions in full, with the reasons, are the
-[block workflow's](repo:docs/techniques/terrain-blocks-blender.md#what-it-is).
+[block workflow's](hub:techniques/terrain-blocks-blender#what-it-is).
 
 ### A block's JSON
 
@@ -584,7 +584,7 @@ technique, each with a README:
 | `structure_concrete.blend`       | Walls and a bunker worn by a vertex colour (structures, not blocks)   |
 
 The workflow step by step, from the set-up to the collider check in the engine, is the
-[block workflow](repo:docs/techniques/terrain-blocks-blender.md); each technique's own Blender
+[block workflow](hub:techniques/terrain-blocks-blender); each technique's own Blender
 steps are on its page.
 
 ### Generated blocks
@@ -613,7 +613,7 @@ Machine or World Creator), seamless `HEIGHT_FN` normals, rules into vertex colou
 the collider's params (`collider: true`). A 257² block with everything takes about 50 ms, a dropped
 frame on the main thread and none on the worker. Options, seeds, costs and when to bake rules into
 the colours rather than run them in the shader: [procedural terrain
-meshes](repo:docs/techniques/terrain-procedural-meshes.md). The [terrain example](hub:examples/terrain)
+meshes](hub:techniques/terrain-procedural-meshes). The [terrain example](hub:examples/terrain)
 is a generated block walked through: its JSON, its rules, its collider and its scatter.
 
 ## Terrain scatter
@@ -692,7 +692,7 @@ The items:
 Without a block, a scene lists a scatter in its `scatters` and spawns it with
 [`spawnScatter`](api:spawnScatter) on any target. Choosing the items, tuning the spacing and the
 cells, colliders, the Blender steps and the pitfalls: [Terrain
-scatter](repo:docs/techniques/terrain-scatter.md).
+scatter](hub:techniques/terrain-scatter).
 
 ## Terrain decals
 
@@ -824,8 +824,8 @@ const wheel = createDecalTrail(tracks, {
   spawns a second.
 
 The Blender steps, decal sets' and ribbons' parameters and the terrain pitfalls:
-[Terrain decals](repo:docs/techniques/terrain-decals.md); the atlases' maps, your own cells,
-choosing a mode and the pools' parameters: [Decals](repo:docs/techniques/decals.md).
+[Terrain decals](hub:techniques/terrain-decals); the atlases' maps, your own cells,
+choosing a mode and the pools' parameters: [Decals](hub:techniques/decals).
 
 ## Debugging
 
@@ -841,7 +841,7 @@ imported rocks on one block, and leaf litter beside it, and the Decals row and s
 atlases, and every cell on mud and concrete, blended and cut out. The tab's Quality and Debug
 view selects switch every terrain block to a tier or a debug view; its Camera presets put the
 camera where each game type's would be, and its Measurement times a block, a row or the
-handbook's matrix.
+Techniques matrix.
 :::
 
 - **The gallery:** `?isDebug=true&startScene=terrainGallery`. Its packing switch is also
@@ -866,7 +866,7 @@ handbook's matrix.
   the selected block as each game type's would (first person, third person, top-down,
   isometric, side view, a flyover). Its Measurement shows the block alone (Solo) and measures
   its frame's GPU time and draw calls, hidden and then at each tier, from its own pose or a
-  preset's; Measure row does a row, Measure matrix the handbook's game types. The table goes to
+  preset's; Measure row does a row, Measure matrix Techniques' game types. The table goes to
   the clipboard with the machine in its heading (WebGPU only: on WebGL2 the frame times are
   missing about one frame in three).
 - **The showcase** (above): `?isDebug=true&startScene=terrainShowcase`. Its tab puts the player on
@@ -985,24 +985,24 @@ handbook's matrix.
 
 ## Read more
 
-- The handbook: [Texture sets](repo:docs/techniques/texture-sets.md) (choosing a packing, AO,
+- Techniques: [Texture sets](hub:techniques/texture-sets) (choosing a packing, AO,
   texel density, your own set in Blender, KTX2 settings, the checklist),
-  [Procedural textures](repo:docs/techniques/procedural-textures.md) (baked, exported or live,
+  [Procedural textures](hub:techniques/procedural-textures) (baked, exported or live,
   what each costs, writing a generator, tiling and seeds, live terrain layers), the terrain
-  material's techniques ([single layer](repo:docs/techniques/terrain-single-layer.md),
-  [vertex-colour splat](repo:docs/techniques/terrain-vertex-color-splat.md),
-  [splat map](repo:docs/techniques/terrain-splat-map.md),
-  [procedural rules](repo:docs/techniques/terrain-procedural-rules.md),
-  [triplanar cliffs](repo:docs/techniques/terrain-triplanar-cliffs.md),
-  [colour map + detail](repo:docs/techniques/terrain-colormap-detail.md) and
-  [structure materials](repo:docs/techniques/structure-materials.md)), the weather
-  ([wet and dry surfaces](repo:docs/techniques/wet-dry-surfaces.md)), the geometry
-  ([terrain blocks from Blender](repo:docs/techniques/terrain-blocks-blender.md) and
-  [procedural terrain meshes](repo:docs/techniques/terrain-procedural-meshes.md)), its dressing
-  ([terrain scatter](repo:docs/techniques/terrain-scatter.md),
-  [terrain decals](repo:docs/techniques/terrain-decals.md), over the general
-  [decals](repo:docs/techniques/decals.md)) and the
-  [techniques index](repo:docs/techniques/README.md) (which technique for which game).
+  material's techniques ([single layer](hub:techniques/terrain-single-layer),
+  [vertex-colour splat](hub:techniques/terrain-vertex-color-splat),
+  [splat map](hub:techniques/terrain-splat-map),
+  [procedural rules](hub:techniques/terrain-procedural-rules),
+  [triplanar cliffs](hub:techniques/terrain-triplanar-cliffs),
+  [colour map + detail](hub:techniques/terrain-colormap-detail) and
+  [structure materials](hub:techniques/structure-materials)), the weather
+  ([wet and dry surfaces](hub:techniques/wet-dry-surfaces)), the geometry
+  ([terrain blocks from Blender](hub:techniques/terrain-blocks-blender) and
+  [procedural terrain meshes](hub:techniques/terrain-procedural-meshes)), its dressing
+  ([terrain scatter](hub:techniques/terrain-scatter),
+  [terrain decals](hub:techniques/terrain-decals), over the general
+  [decals](hub:techniques/decals)) and the
+  [techniques index](hub:techniques) (which technique for which game).
 - The API reference: [`aekasha/texturesets`](hub:documentation/aekasha/texturesets),
   [`aekasha/terrain`](hub:documentation/aekasha/terrain),
   [`aekasha/toolkit/terrain`](hub:documentation/aekasha/toolkit/terrain) and

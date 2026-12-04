@@ -28,7 +28,7 @@ import type { HubBuildMode, HubHeading, HubPage } from './types';
  *   checked after every page is rendered (`HubMarkdownEnv.links`);
  * - `api:` links (`[loadScene](api:loadScene)`), resolved against the API model as
  *   they're rendered: an unknown or ambiguous name is an error listing the candidates;
- * - `repo:` links (`[budgets](repo:docs/techniques/asset-optimization.md#budgets)`): a file
+ * - `repo:` links (`[notes](repo:devTools/assetPipeline/CLAUDE.md#asset-pipeline)`): a file
  *   from the repo root, checked with its `#heading` (a Markdown file's, GitHub's anchor) or
  *   `#L<line>`; GitHub at the build's commit in `public`, the editor in `dev`;
  * - relative images, copied (PNG and JPEG to WebP) to `_assets/images/pages/<page path>`.

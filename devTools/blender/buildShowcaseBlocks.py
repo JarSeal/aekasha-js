@@ -368,7 +368,7 @@ def build_coast():
 
 README_COAST = """
 showcaseCoast: terrainShowcase's coast block (p310 §3.3)
-Built by devTools/blender/buildShowcaseBlocks.py (change the script, not this file: it builds the block again). The steps are the plan's §3.3, the workflow docs/techniques/terrain-blocks-blender.md.
+Built by devTools/blender/buildShowcaseBlocks.py (change the script, not this file: it builds the block again). The steps are the plan's §3.3, the workflow hub/pages/techniques/terrain-blocks-blender/guide.md.
 - 64 m / 129 at grid (0, 0), RGB + AO: sand01 (base), sand02 (R, along the waterline at 0.5 m), rocks01 (G, the cliff foot and three islands), cliffs01 (B, the cliff face).
 - Shaped by two Displace modifiers (Clouds, Global) and a tilt toward the sea (Blend, Quadratic, through an empty), applied; the cliff band along the north edge (Sculpt, X and Y locked); AO baked (8 m, 64 samples).
 - The decal set showcaseCoast_decals: two tyre tracks across the beach (Add Decal, tireTracks).
@@ -608,7 +608,7 @@ def build_alpine():
 
 README_ALPINE = """
 showcaseAlpine: terrainShowcase's alpine block (p310 §3.4)
-Built by devTools/blender/buildShowcaseBlocks.py (change the script, not this file: it builds the block again). The steps are the plan's §3.4, the workflow docs/techniques/terrain-blocks-blender.md and terrain-splat-map.md.
+Built by devTools/blender/buildShowcaseBlocks.py (change the script, not this file: it builds the block again). The steps are the plan's §3.4, the workflow hub/pages/techniques/terrain-blocks-blender/guide.md and terrain-splat-map.md.
 - 64 m / 129 at grid (2, 0), RGBA, painted in two splat maps (New Splat Map, Layers 1-4 and 5-8): grass01 (base); showcaseAlpine_splat0: grass02 (R, forest floor), rocks02 (G, scree under the rock band), cliffs02 (B, the rock band), snow01 (A, drifts in hollows); showcaseAlpine_splat1: snow02 (R, the wind-swept crest), ice01 (G, the pond). No vertex AO.
 - Shaped by Displace modifiers (a large Clouds and a Blend ramp toward +x, faded over the flat south part by vertex groups; smaller Clouds relief), applied; the rock band and the pond bowl sculpted (X and Y locked).
 - The boulders: showcaseAlpineBoulders, the template's AekTerrainScatter group (its Splat read swapped for the first splat map's G at the UVs) over AlpineBoulders (the toolkit's namaqualandBoulder02 in three shapes). Export it with GPU instances, the block and the scatter object moved to the origin first (showcaseAlpine_scatter.glb).
@@ -767,7 +767,7 @@ def build_wetlands():
 
 README_WETLANDS = """
 showcaseWetlands: terrainShowcase's wetlands block (p310 §3.5)
-Built by devTools/blender/buildShowcaseBlocks.py (change the script, not this file: it builds the block again). The steps are the plan's §3.5, the workflow docs/techniques/terrain-blocks-blender.md and wet-dry-surfaces.md.
+Built by devTools/blender/buildShowcaseBlocks.py (change the script, not this file: it builds the block again). The steps are the plan's §3.5, the workflow hub/pages/techniques/terrain-blocks-blender/guide.md and wet-dry-surfaces.md.
 - 64 m / 129 at grid (0, 2), RGB + AO: mud01 (base), mud02 (R, the channel, its banks and the hollows), grass02 (G, the raised ground), rocks01 (B, the path across the channel and the bunker's pad).
 - Shaped by two Displace modifiers (Clouds, Global), applied; the channel, two hollows and the bunker's pad sculpted (X and Y locked); AO baked (4 m, 64 samples).
 - The regional wetness: the vertex group Wet (Weight Paint) copied into the float point attribute _WETNESS by the Geometry Nodes modifier "AEK Wetness", kept last: Export applies it and exports the attribute.
@@ -1062,7 +1062,7 @@ def build_bunker():
 
 README_BUNKER = """
 showcaseBunker: terrainShowcase's bunker on the wetlands' pad (p310 §3.6)
-Built by devTools/blender/buildShowcaseBlocks.py (change the script, not this file: it builds it again). The steps are the plan's §3.6, the workflow docs/techniques/structure-materials.md.
+Built by devTools/blender/buildShowcaseBlocks.py (change the script, not this file: it builds it again). The steps are the plan's §3.6, the workflow hub/pages/techniques/structure-materials/guide.md.
 - From structure_concrete.blend: the bunker (6 x 4 x 2.6 m, walls 0.4 m, a doorway toward -Y: the engine's +z) and a 12 m wall segment, cut every 0.35 m for the wear, bevelled (0.03 m, 2 segments, applied), no UVs (the structure material is triplanar). Origins at their bottom centre.
 - Wear (byte colour, vertex, active): concrete01 the base, concrete02 (R, the damaged edges: Dirty Vertex Colors as a start), mud01 (G, stains running down from the roof edge, grime at the foot), rocks02 (B, chips).
 - Colliders: wire boxes under each piece (custom props isPhysObj, colliderType CUBOID, index; the first of each index rigidType FIXED), colliders only.

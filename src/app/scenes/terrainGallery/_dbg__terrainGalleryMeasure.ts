@@ -5,7 +5,7 @@
 //   `SAMPLE_FRAMES` frames after `WARM_UP_FRAMES`, and its draw calls, first with the block hidden
 //   (the frame's floor: the ground and the sky) and then shown at each quality tier its row takes
 //   (the tab's Quality), or once at its own; a row's every block in turn.
-// - **The matrix** (`MATRIX_RUNS`, the handbook README's "Which technique for my game"): each game
+// - **The matrix** (`MATRIX_RUNS`, the Techniques page's "Which technique for my game"): each game
 //   type's recommended material on its block, from its camera preset, at the tiers it names.
 // - **The conditions** every gallery measurement shares (the Procedural row's and the Live
 //   block's too, on this sampler; both in `src/app/shared/_dbg__gpuFrameMeasure.ts`, which the
@@ -83,7 +83,7 @@ type MatrixRun = {
   tiers: readonly GalleryQuality[];
 };
 
-/** The handbook README's matrix rows, each from its game type's camera (p310 Phase 4) */
+/** The Techniques page's matrix rows, each from its game type's camera (p310 Phase 4) */
 const MATRIX_RUNS: readonly MatrixRun[] = [
   {
     gameType: 'First person',
