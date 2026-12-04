@@ -90,6 +90,81 @@ export type DevFilesStatusBody = {
   /** What the server stamps a save entry's `__meta.author` with: git's `user.name`, null without
    * git, outside a repo, or with no `user.name` set (the entry then has no `author`) */
   author: string | null;
+  /** Why the developer's settings file (`aekasha.local.json`) was read as the defaults: it isn't
+   * JSON or doesn't pass its schema; null when it's valid or missing */
+  settingsWarning: string | null;
+};
+
+// p841 D1, D2
+/**
+ * How a repo file opens in the developer's editor: `SERVER` launches an editor command on the dev
+ * server's machine, `URL` gives the browser an editor URL, `AUTO` picks one, `OFF` hides the links.
+ * Only the protocol's two sides use it: the dev files client and the dev server (by path, in
+ * `devTools/`).
+ * @internal
+ */
+export const DEV_FILES_EDITOR_MODES = ['AUTO', 'SERVER', 'URL', 'OFF'] as const;
+/**
+ * The editors the setting knows: each fills the command (`SERVER`) and the URL (`URL`) it leaves
+ * empty; `custom` is the URL template alone.
+ * Only the protocol's two sides use it: the dev files client and the dev server (by path, in
+ * `devTools/`).
+ * @internal
+ */
+export const DEV_FILES_EDITOR_PRESETS = [
+  'vscode',
+  'vscode-wsl',
+  'vscode-insiders',
+  'cursor',
+  'windsurf',
+  'jetbrains',
+  'webstorm',
+  'sublime',
+  'zed',
+  'custom',
+] as const;
+
+/**
+ * The developer's editor setting, its values: `aekasha.local.json`'s `editor`.
+ * Only the protocol's two sides use it: the dev files client and the dev server (by path, in
+ * `devTools/`).
+ * @internal
+ */
+export type DevFilesEditorSettings = {
+  mode: (typeof DEV_FILES_EDITOR_MODES)[number];
+  preset?: (typeof DEV_FILES_EDITOR_PRESETS)[number];
+  /** `SERVER`'s command, its arguments split as a shell would (`code`, `idea`, a full path) */
+  command?: string;
+  /** `URL`'s template, for `custom` or over the preset's */
+  urlTemplate?: string;
+};
+
+/**
+ * `GET settings`' response, and `PUT settings`' after the write: the settings file's values over
+ * the defaults.
+ * Only the protocol's two sides use it: the dev files client and the dev server (by path, in
+ * `devTools/`).
+ * @internal
+ */
+export type DevFilesSettingsBody = {
+  settings: { editor: DevFilesEditorSettings };
+  /** The file, repo-relative (`aekasha.local.json`) */
+  file: string;
+  /** False: there's no file, the values are the defaults */
+  exists: boolean;
+  /** Why the file was read as the defaults (it isn't JSON or doesn't pass its schema) */
+  warning: string | null;
+};
+
+/**
+ * `PUT settings`' body: the values to change, a `null` removing its key from the file (the
+ * default then applies).
+ * Only the protocol's two sides use it: the dev files client and the dev server (by path, in
+ * `devTools/`).
+ * @internal
+ */
+export type DevFilesSettingsUpdate = {
+  editor?: { [K in keyof DevFilesEditorSettings]?: DevFilesEditorSettings[K] | null };
 };
 
 /**

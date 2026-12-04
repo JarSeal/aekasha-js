@@ -2,6 +2,8 @@
 **/node_modules
 .env
 .vscode
+# The developer's own settings (the editor to open files in, p841 D1): never committed
+aekasha.local.json
 **/coverage
 yarn-error.log
 **/dist

@@ -1,5 +1,6 @@
 /* eslint-disable no-console -- the plugin's own log */
 import type { IncomingMessage, ServerResponse } from 'http';
+import path from 'path';
 import type { Plugin } from 'vite';
 import {
   commitDevFiles,
@@ -26,6 +27,13 @@ import {
   isLocalRequest,
   isViteOpenInEditorUrl,
 } from './devFiles/security';
+import {
+  LOCAL_SETTINGS_FILE,
+  MAX_SETTINGS_BODY_BYTES,
+  readLocalSettings,
+  updateLocalSettings,
+} from './devFiles/localSettings';
+import { ROOT } from './paths';
 import { readGitAuthor } from './devFiles/saveData';
 import { createStage } from './devFiles/stage';
 
@@ -40,7 +48,9 @@ import { createStage } from './devFiles/stage';
  * - `POST commit`: `{ writes: [{ path, json | stageId | saveData, expectedHash? }], dryRun? }`,
  *   all or nothing (`saveData`: `{ sceneId, entry, historySize }`, a stamped save entry kept with
  *   the scene's last `historySize` ones, `devFiles/saveData.ts`; `dryRun`: every check, nothing
- *   written).
+ *   written);
+ * - `GET settings`, `PUT settings`: the developer's `aekasha.local.json` (p841 D1,
+ *   `devFiles/localSettings.ts`), from this machine only, even with `AEK_DEV_FILES_LAN=true`.
  * The checks are in `devFiles/security.ts`, the path policy in `devFiles/paths.ts`. A write is
  * an ordinary file event: the scene gatherer runs as it does for an editor save.
  *
@@ -51,7 +61,9 @@ import { createStage } from './devFiles/stage';
  * `AEK_DEV_FILES=false` turns the routes off; `AEK_DEV_FILES_LAN=true` lets other devices on the
  * LAN use them (a phone under `yarn dev:https`). `AEK_DEV_FILES_BACKUPS=<n>` keeps the backups of
  * the last n commits (default 20; -1 all, 0 none). `AEK_DEV_FILES_FAULTS=true` makes a commit honour
- * the self-check's `x-aek-dev-fault: rename:<n>` header (`devFiles/selfCheck.ts`).
+ * the self-check's `x-aek-dev-fault: rename:<n>` header (`devFiles/selfCheck.ts`), and
+ * `AEK_DEV_LOCAL_SETTINGS=<absolute path>` puts the settings file elsewhere (the self-check's, so
+ * it never touches the developer's).
  */
 
 const FAULT_HEADER = 'x-aek-dev-fault';
@@ -88,6 +100,7 @@ export const devFilesPlugin = (): Plugin => {
     );
   }
   const token = createDevFilesToken();
+  const settingsFile = process.env.AEK_DEV_LOCAL_SETTINGS || path.join(ROOT, LOCAL_SETTINGS_FILE);
 
   return {
     name: 'vite-plugin-aek-dev-files',
@@ -100,7 +113,7 @@ export const devFilesPlugin = (): Plugin => {
         isHttps: !!server.config.server.https,
       };
 
-      const getStatus = (req: IncomingMessage): DevFilesStatusBody => ({
+      const getStatusAsync = async (req: IncomingMessage): Promise<DevFilesStatusBody> => ({
         enabled: isEnabled,
         writesFromLAN: isLANAllowed,
         canWrite: isEnabled && (isLANAllowed || isLocalRequest(req)),
@@ -112,6 +125,7 @@ export const devFilesPlugin = (): Plugin => {
         backupsKept: backupsKept ?? DEFAULT_BACKUPS_KEPT,
         backupDir: DEV_FILES_BACKUP_DIR,
         author: readGitAuthor() ?? null,
+        settingsWarning: (await readLocalSettings(settingsFile)).warning,
       });
 
       const handle = async (
@@ -122,7 +136,7 @@ export const devFilesPlugin = (): Plugin => {
         checkHostAndOrigin(req, checkOpts);
         const method = req.method ?? 'GET';
         if (route.name === 'status' && method === 'GET') {
-          sendJson(res, 200, getStatus(req));
+          sendJson(res, 200, await getStatusAsync(req));
           return;
         }
         if (!isEnabled || !stage) {
@@ -161,6 +175,17 @@ export const devFilesPlugin = (): Plugin => {
           // gatherer's debounce merges it
           for (const file of filesInNewFolders) server.watcher.emit('add', file);
           sendJson(res, 200, result);
+        } else if (route.name === 'settings' && (method === 'GET' || method === 'PUT')) {
+          // The developer's own settings: never another device's to read or change
+          checkDeviceAndToken(req, { token, isLANAllowed: false });
+          if (method === 'GET') {
+            sendJson(res, 200, await readLocalSettings(settingsFile));
+          } else {
+            const body = await readBody(req, MAX_SETTINGS_BODY_BYTES);
+            const result = await updateLocalSettings(parseJsonBody(body), settingsFile);
+            console.log(`\x1b[36m[Dev files]\x1b[0m settings: wrote ${LOCAL_SETTINGS_FILE}`);
+            sendJson(res, 200, result);
+          }
         } else {
           // Not NOT_FOUND: the client reads that as a missing file (F6)
           throw new DevFilesError('BAD_REQUEST', `No route ${method} ${route.name}`);

@@ -13,6 +13,7 @@ import {
   DEV_FILES_TOKEN_META,
   type DevFilesCommitBody,
   type DevFilesErrorBody,
+  type DevFilesSettingsBody,
   type DevFilesStageBody,
   type DevFilesStatusBody,
 } from '../../src/_engine/debug/DevFilesProtocol';
@@ -40,6 +41,8 @@ import {
 const TEST_DIR = 'src/app/__devFilesSelfCheck__';
 const TEST_DIR_ABS = path.join(ROOT, ...TEST_DIR.split('/'));
 const OUTSIDE_DIR = fs.mkdtempSync(path.join(os.tmpdir(), 'aek-devfiles-'));
+/** Its own server's `aekasha.local.json` (`AEK_DEV_LOCAL_SETTINGS`): never the developer's */
+const OWN_SETTINGS_FILE = path.join(OUTSIDE_DIR, 'aekasha.local.json');
 // A 1×1 PNG (the server doesn't decode images, so a changed byte makes the "other" image)
 const PNG = Buffer.from(
   'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==',
@@ -231,6 +234,7 @@ const findLanAddress = () => {
 const startOwnServer = async () => {
   process.env.AEK_DEV_FILES_FAULTS = 'true';
   process.env.AEK_DEV_FILES_BACKUPS = '0';
+  process.env.AEK_DEV_LOCAL_SETTINGS = OWN_SETTINGS_FILE;
   process.env.VITE_APP_ENV ??= 'development';
   delete process.env.AEK_DEV_FILES;
   delete process.env.AEK_DEV_FILES_LAN;
@@ -485,6 +489,7 @@ const run = async (isOwnServer: boolean) => {
   await runDryRunChecks();
   await runSaveDataChecks(isOwnServer);
   await runOpenInEditorGuardChecks();
+  await runSettingsChecks(isOwnServer);
 
   // /@fs/ outside the repo: a file that exists on Linux, WSL2 and macOS (macOS has no
   // /etc/hostname, and a missing file gets Vite's SPA fallback, a 200, not the 403)
@@ -552,6 +557,89 @@ const runOpenInEditorGuardChecks = async () => {
       'NOT_LOCAL'
     );
   }
+};
+
+/**
+ * p841 D1: `GET` / `PUT settings`. Against a running `yarn dev` only reads and refusals (nothing
+ * reaches the developer's file); its own server's file is `OWN_SETTINGS_FILE`.
+ */
+const runSettingsChecks = async (isOwnServer: boolean) => {
+  const settings = (method: 'GET' | 'PUT', body?: unknown, headers: Record<string, string> = {}) =>
+    request({
+      method,
+      route: 'settings',
+      headers: { 'Content-Type': 'application/json', ...headers },
+      body: body === undefined ? undefined : JSON.stringify(body),
+    });
+  let res = await settings('GET');
+  check(
+    'settings: GET answers the editor setting',
+    res.status === 200 && typeof json<DevFilesSettingsBody>(res).settings.editor.mode === 'string',
+    errorCode(res)
+  );
+  await expectCode(
+    'settings: no token',
+    settings('GET', undefined, { [DEV_FILES_TOKEN_HEADER]: '' }),
+    'BAD_TOKEN'
+  );
+  await expectCode(
+    'settings: a request through a tunnel',
+    settings('GET', undefined, { 'X-Forwarded-For': '203.0.113.7' }),
+    'NOT_LOCAL'
+  );
+  await expectCode(
+    'settings: an unknown mode',
+    settings('PUT', { editor: { mode: 'TELEPATHY' } }),
+    'INVALID_SCHEMA'
+  );
+  await expectCode(
+    'settings: a javascript: URL template',
+    settings('PUT', { editor: { urlTemplate: 'javascript:alert(1)' } }),
+    'INVALID_SCHEMA'
+  );
+  if (!isOwnServer) {
+    out('- skipped the settings writes: they would change your aekasha.local.json');
+    return;
+  }
+
+  const fresh = json<DevFilesSettingsBody>(res);
+  check(
+    'settings: no file reads as the defaults',
+    !fresh.exists && fresh.warning === null && fresh.settings.editor.mode === 'AUTO'
+  );
+  res = await settings('PUT', { editor: { mode: 'URL', preset: 'vscode-wsl' } });
+  const written = fs.existsSync(OWN_SETTINGS_FILE)
+    ? (JSON.parse(fs.readFileSync(OWN_SETTINGS_FILE, 'utf-8')) as Record<string, unknown>)
+    : null;
+  check(
+    'settings: PUT writes the file with its $schema',
+    res.status === 200 &&
+      json<DevFilesSettingsBody>(res).settings.editor.mode === 'URL' &&
+      written?.$schema === './.schemas/localSettings.schema.json' &&
+      JSON.stringify(written.editor) === '{"mode":"URL","preset":"vscode-wsl"}',
+    `${errorCode(res)} ${JSON.stringify(written)}`
+  );
+  check(
+    'settings: a valid file, no warning in the status',
+    (await readStatus()).settingsWarning === null
+  );
+
+  fs.writeFileSync(OWN_SETTINGS_FILE, '{ "editor": ');
+  const status = await readStatus();
+  check(
+    'settings: a broken file is a warning in the status',
+    !!status.settingsWarning?.includes("isn't JSON"),
+    String(status.settingsWarning)
+  );
+  await expectCode(
+    'settings: a broken file isn’t written over',
+    settings('PUT', { editor: { mode: 'URL' } }),
+    'INVALID_JSON'
+  );
+  check(
+    'settings: the broken file is as it was',
+    fs.readFileSync(OWN_SETTINGS_FILE, 'utf-8') === '{ "editor": '
+  );
 };
 
 /** p355 Phase 1: a dry run checks everything, writes nothing, and its hashes confirm the commit */

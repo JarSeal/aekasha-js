@@ -246,6 +246,31 @@ As built:
    - WSL2: `SERVER` `code`, from a VS Code terminal and from a plain one, and `URL` `vscode-wsl`.
    - From a phone on the LAN: refused.
 
+As built (step 1, the settings file):
+
+- **The protocol** (`DevFilesProtocol.ts`, all `@internal`): `DEV_FILES_EDITOR_MODES`,
+  `DEV_FILES_EDITOR_PRESETS`, `DevFilesEditorSettings`, `DevFilesSettingsBody` (`settings`, `file`,
+  `exists`, `warning`) and `DevFilesSettingsUpdate`. `DevFilesStatusBody` (public) gains
+  `settingsWarning`: D1's "a warning in the status".
+- **The presets** are D2's commands and URLs together: `vscode`, `vscode-wsl`, `vscode-insiders`,
+  `cursor`, `windsurf`, `jetbrains` (`idea`), `webstorm`, `sublime` (`subl`), `zed`, `custom`.
+  `webstorm` and `zed` come from D2's command list and have no URL in its table (step 2 decides).
+- **The schema** (`devTools/devFiles/localSettings.ts`, `LocalSettingsSchema`): the top level
+  keeps keys it doesn't know (a later branch's settings), and `editor` is strict (a typo is a
+  warning). `command` and `urlTemplate` are one line. `urlTemplate` needs a scheme, and
+  `javascript:`, `data:`, `vbscript:` and `blob:` are refused: the client navigates to it.
+- **`PUT settings`**: `null` removes a key (its default applies again), and an emptied section is
+  dropped. The file's other keys are kept, and `$schema` is added. Writes are queued one at a time,
+  formatted with the root's Prettier config, atomic, and skipped when nothing changes. A file on
+  disk that isn't JSON or fails the schema is never written over: `INVALID_JSON` /
+  `INVALID_SCHEMA`, "fix or delete it". The body is at most 64 KB.
+- **Guards**: both routes check the token and, unlike the others, are local only even with
+  `AEK_DEV_FILES_LAN=true`. With `AEK_DEV_FILES=false` they're off (`NOT_ENABLED`), as every dev
+  file route is.
+- **`AEK_DEV_LOCAL_SETTINGS=<absolute path>`** puts the file elsewhere: the self-check's own
+  server uses a temporary one. Against a running `yarn dev` (`--url`) the self-check only reads and
+  sends requests that are refused, so your file is never touched.
+
 ### Phase 3: The client, the Debug tools folder and the icons
 
 1. `openInEditorAsync` and `createOpenInEditorLink` (D5), and `AppConfig.devFiles.editor`.
