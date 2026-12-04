@@ -249,6 +249,7 @@ view's:
 | `§`               | Lets clicks through the on-screen tools to the scene, and back.             |
 | `Ctrl/⌘ + Z`      | Undo (with `Shift`: redo).                                                  |
 | `Ctrl/⌘ + S`      | Save scene (with `Shift`: Save specific data…).                             |
+| `Ctrl/⌘ + Enter`  | Opens the [snapshot window](#snapshots); while it's open, takes a snapshot. |
 
 The material editor's list has the same keys but `F1`, `F5`, `o` and `p` (it has no debug
 camera, play button, or camera and scene lists), and its `h` and `F7` open its own drawer and
@@ -567,6 +568,47 @@ material key it owns: the decals feature's **Decals** tab edits a material's
 on the shape, and [bakes them](hub:features/decals#baking-material-decals) into textures, shown
 against the live decals and exported into the repo.
 
+## Snapshots
+
+The snapshot window takes an image of the scene at any size and saves it. Open it with
+`Ctrl+Enter` (`⌘Enter` on a Mac) or the Æ menu's **Take snapshot…**; while it's open, the same
+key takes a snapshot, as its **Take snapshot** button does. It stays open in the editor views, so
+it takes the material editor's preview too.
+
+- **Size:** the canvas's, twice the canvas's, a common size (HD to 4K, a square, the Hub's card
+  and hero) or your own, with the aspect kept as you type. The window shows the image's aspect
+  against the canvas's and the GPU memory a render of that size takes, which grows quickly past
+  4K.
+- **Framing guide:** the camera keeps its vertical view, so an image of another aspect than the
+  canvas shows less or more at the sides. While the window is open, the canvas shows the image's
+  frame: the part a narrower image leaves out is dimmed, and a wider one marks the canvas's sides,
+  past which it shows more.
+- **What it renders:** the active camera or another camera of the scene, through the scene's
+  PostFX or not, the scene's background or a transparent one, with or without the debug helpers,
+  and the MSAA samples.
+- **Format and name:** PNG (the same bytes every time for the same pixels), WebP or JPEG with a
+  quality, and a file name template (`{scene}_{date}-{time}_{w}x{h}` by default; also `{view}`
+  and `{n}`, the session's count).
+- **Destination:**
+  - **Downloads**, the browser's.
+  - **Folder:** a folder you pick on disk, which **Set as default** keeps for every session. The
+    browser may ask for the permission again in a new session. A name that's taken gets `-2`,
+    `-3`, …. Chrome and Edge on desktop only: elsewhere the option isn't there, and the window says
+    why.
+  - **Hub image:** the scene's image for these pages, written beside its scene file through the
+    [dev file server](#dev-file-server) (see the
+    [Hub authoring guide](repo:docs/techniques/hub-authoring.md#hub-images)). A scene whose image
+    isn't a card with its background sets its own with
+    [`setHubImageDefaults`](api:setHubImageDefaults).
+  - **Clipboard only:** a PNG on the clipboard, no file.
+  - **Show only:** nothing saved: the image shows in the window.
+- **After a snapshot:** the window shows it with its size and what became of it, with **Copy**,
+  **Open** (in a new tab) and **Download**, so an image you only looked at can still be kept.
+  **Copy to the clipboard too** copies every saved snapshot as well.
+
+The settings are kept over reloads, for every scene. The window and its key exist only in the
+debug environment, and none of it is in a production build.
+
 ## Saving your edits
 
 The debugger keeps your edits in localStorage: a sky box's layers, a fog's values, a PostFX
@@ -644,7 +686,7 @@ file's `__saveData[sceneId][0]`) when you keep only a delta.
 ## Dev file server
 
 While `yarn dev` runs, debug tools can write files into the repo: the LOD tab exports
-impostors, and each example scene's Hub tab saves its Hub image. A write is like saving the file
+impostors, and the snapshot window saves a scene's Hub image. A write is like saving the file
 in your editor: the scene data is gathered again and the page reloads.
 
 - [`writeDevFiles`](api:writeDevFiles) writes a batch, all or nothing: JSON values, blobs (a PNG
@@ -714,6 +756,8 @@ it all for a bug report.
   (`AppConfig.debugKeyBindings`) with [`DebugKeyListConfig`](api:DebugKeyListConfig), and
   [`DebugKeyListEntry`](api:DebugKeyListEntry) (`ViewDef.debugKeys`).
 - [`addDebugToast`](api:addDebugToast): a short message on screen.
+- [`setHubImageDefaults`](api:setHubImageDefaults): a scene's Hub image size and background in
+  the snapshot window.
 - [`loadDebugModuleAsync`](api:loadDebugModuleAsync): a debug module that also loads in prod
   test mode.
 - [`registerIcon`](api:registerIcon) and [`getSvgIcon`](api:getSvgIcon).

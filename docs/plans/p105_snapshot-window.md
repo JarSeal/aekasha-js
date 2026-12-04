@@ -1,4 +1,4 @@
-Status: in progress | Phases 1-3 implemented
+Status: in progress | Phases 1-4 implemented
 Category: Snapshot, Debugger
 Related: `src/_engine/kernel/render/CLAUDE.md` (Snapshots), `src/_engine/debug/CLAUDE.md` (the Æ menu, the debug keys, the dev files), `hub/CLAUDE.md` and `docs/techniques/hub-authoring.md` (Hub images)
 
@@ -274,11 +274,11 @@ As built (the Hub images saved through the window checked "unchanged"):
 - Phase 5 still has `hub/CLAUDE.md`'s Hub image bullet naming the tab, `OTHER_HUB_SCENES` and
   `TRANSPARENT_HUB_SCENES` (both gone: every app scene can save one).
 
-### Phase 4: The framing guide
+### Phase 4: The framing guide — done
 
 1. D8's overlay and its toggle. Can be dropped without touching the other phases.
 
-As built (awaiting review):
+As built:
 
 - `snapshot/_dbg__SnapshotFramingGuide.ts`: a layer prepended to the HUD root (`position: fixed;
   inset: 0`, z-index 1, no pointer events, as the viewports layer), a debugger root
@@ -317,6 +317,22 @@ As built (awaiting review):
    the Clipboard only and Show only destinations and the framing guide), the
    rendering guide's and quick-start setup's mentions of the Hub tab.
 3. `readme.md` if its debug tooling list names the tools. `yarn hub:build`.
+
+As built (awaiting review):
+
+- `src/_engine/debug/CLAUDE.md`: the Æ menu's item, the key in the Runtime view's keys, and a
+  "snapshot window" bullet (the modules, the destinations, Hub images, the framing guide).
+  `kernel/render/CLAUDE.md`'s Snapshots points at it instead of the Hub tab.
+- `hub/CLAUDE.md`'s Hub image bullet: the window's Hub image destination, every app scene, the
+  path rule's two copies, `setHubImageDefaults` and the app's `_dbg__hubImageDefaults.ts`.
+- `docs/techniques/hub-authoring.md`: the steps through the window, the sizes and defaults, the
+  `OTHER_HUB_SCENES` line gone, the warnings table's row.
+- The debug suite guide: a "Snapshots" section (after Editor views), the key in the keys table,
+  the dev files mention and `setHubImageDefaults` in Key APIs. The rendering guide and the quick
+  start's setup link the section.
+- Also the Hub's own words for a missing image (`devTools/hub/scenes.ts`' warning and the dev
+  panel's note), the homepage hero's comment (`hub/pages/index.html`), p580's mention of the
+  Hub tab, and a `readme.md` debug tooling bullet.
 
 ### Phase 6: Versions and done
 

@@ -131,7 +131,7 @@ export const getSceneImageSources = (
     env.diag.warn(
       file,
       line,
-      `The scene "${scene.id}" has no Hub image yet (${toRepoPath(scene.imageFile)}): save it from the scene's Hub tab`
+      `The scene "${scene.id}" has no Hub image yet (${toRepoPath(scene.imageFile)}): save it from the snapshot window (Hub image)`
     );
     return null;
   }
@@ -218,7 +218,7 @@ export const sceneDirective: HubDirective = {
     const scene = findScene(id, env, env.diag, env.file, line);
     let image = scene ? renderSceneImage(scene, env, line) : null;
     if (!image && scene && env.mode === 'dev') {
-      image = `<p class="hubSceneNoImage">No Hub image yet: open the scene in debug and press <strong>Save Hub image</strong> in its Hub tab.</p>`;
+      image = `<p class="hubSceneNoImage">No Hub image yet: open the scene in debug, press <strong>Ctrl+Enter</strong> (<strong>⌘Enter</strong>) for the snapshot window and take one with <strong>Hub image</strong> as its destination.</p>`;
     }
     return `<div class="hubScene">\n${image ?? ''}<div class="hubSceneBody">\n`;
   },
