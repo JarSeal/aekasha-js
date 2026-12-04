@@ -250,9 +250,14 @@ export const createCommandPalette = <C extends PaletteCommand = PaletteCommand>(
       scope: 'to change the scope',
       ...props.hints,
     };
-    const addHint = (keys: string[], text: string) => {
+    /** `modifier`: held with each key, shown once before them ("Alt + ← →") */
+    const addHint = (keys: string[], text: string, modifier?: string) => {
       const hint = createElem('span', 'aekCommandPalette__hint');
-      for (const keyName of keys) {
+      for (const keyName of modifier ? [modifier, '+', ...keys] : keys) {
+        if (keyName === '+') {
+          hint.append('+');
+          continue;
+        }
         const kbd = createKbd({ keys: keyName });
         hintCmps.push(kbd.cmp);
         hint.append(kbd.cmp.elem);
@@ -261,7 +266,7 @@ export const createCommandPalette = <C extends PaletteCommand = PaletteCommand>(
       hints.append(hint);
     };
     addHint(['ArrowUp', 'ArrowDown'], verbs.move);
-    if (scopes.length) addHint(['Alt+ArrowLeft', 'Alt+ArrowRight'], verbs.scope);
+    if (scopes.length) addHint(['ArrowLeft', 'ArrowRight'], verbs.scope, 'Alt');
     addHint(['Enter'], verbs.select);
     addHint(['Escape'], verbs.close);
     panel.append(hints);

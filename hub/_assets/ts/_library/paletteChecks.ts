@@ -1,7 +1,8 @@
 /**
  * The command palette's checks (`yarn verify:ui`), next to its demo (`palette.ts`): plain data.
- * Its four Hub buttons are its states; the scripts type, move, choose and close, and one drives
- * the Hub's header search, which is this palette (p805 Phase 7 section 2).
+ * Its five Hub buttons are its states; the scripts type, move, choose, switch the search's scopes
+ * (p580 Phase 2) and close, and one drives the Hub's header search, which is this palette (p805
+ * Phase 7 section 2).
  */
 import type { UiDemoChecks } from '../_componentChecks';
 
@@ -9,6 +10,9 @@ const PALETTE = '#hudRoot .aekCommandPalette';
 const INPUT = `${PALETTE} .aekCommandPalette__input`;
 const STATUS = `${PALETTE} .aekCommandPalette__status`;
 const ACTIVE = `${PALETTE} .aekCommandPalette__option[aria-selected='true']`;
+/** The selected scope's tab text, and its radio */
+const SCOPE = `${PALETTE} .aekCommandPalette__scope:has(:checked) .aekCommandPalette__scopeLabel`;
+const SCOPE_INPUT = `${PALETTE} .aekCommandPalette__scopeInput:checked`;
 /** The Hub's header search (`_search.ts`: the palette with the id `hubSearch`) */
 const HUB_SEARCH = '#hudRoot #hubSearch';
 const HUB_INPUT = `${HUB_SEARCH} .aekCommandPalette__input`;
@@ -80,6 +84,48 @@ export const PALETTE_CHECKS: Record<string, UiDemoChecks> = {
           { press: 'Enter' },
           { expectCount: PALETTE, count: 0 },
           { expectText: DEMO_STATUS, text: 'Opened: Tabs' },
+        ],
+      },
+      {
+        // p580 D4
+        name: 'the search’s scopes: Alt + arrows in the input switch them (wrapping) and ask again at once; Shift+Tab reaches the selected one, whose arrows are the radios’; the texts fill in after the index',
+        steps: [
+          { focusBox: 'Search the pages' },
+          { press: 'Enter' },
+          { expectText: SCOPE, text: 'All' },
+          {
+            expectAttr: `${PALETTE} .aekCommandPalette__scopes`,
+            name: 'role',
+            value: 'radiogroup',
+          },
+          { type: 'tab' },
+          { expectText: STATUS, text: '3 results' },
+          // The texts come a second after the index: `refresh()` keeps the active row
+          { expectText: `${ACTIVE} .hubDemoPaletteTitle`, text: 'Lists' },
+          { expectText: `${ACTIVE} .hubDemoPaletteText mark`, text: 'tab' },
+          { press: 'Alt+ArrowRight' },
+          { expectFocus: INPUT },
+          { expectText: SCOPE, text: 'Core' },
+          { expectText: STATUS, text: '1 result' },
+          { expectText: `${ACTIVE} .hubDemoPaletteTitle`, text: 'Tabs' },
+          { expectText: DEMO_STATUS, text: 'Search in: Core' },
+          { press: 'Alt+ArrowRight' },
+          { expectText: SCOPE, text: 'Data' },
+          { expectText: STATUS, text: '2 results' },
+          { press: 'Alt+ArrowLeft' },
+          { press: 'Alt+ArrowLeft' },
+          { press: 'Alt+ArrowLeft' },
+          { expectText: SCOPE, text: 'Overlays' },
+          { expectText: STATUS, text: 'No pages for “tab”.' },
+          { expectFocus: INPUT },
+          { press: 'Shift+Tab' },
+          { expectFocus: SCOPE_INPUT },
+          { press: 'ArrowRight' },
+          { expectText: SCOPE, text: 'All' },
+          { expectText: STATUS, text: '3 results' },
+          { press: 'Escape' },
+          { expectCount: PALETTE, count: 0 },
+          { expectFocusBox: 'Search the pages' },
         ],
       },
       {
