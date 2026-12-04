@@ -261,25 +261,25 @@ The Æ symbol from the toolkit: a Draco GLB through the pipeline, imported by th
 
 ## Read more
 
-The technique guide, `docs/techniques/asset-optimization.md`, has every setting:
+The technique page, [Asset optimization](hub:techniques/asset-optimization), has every setting:
 
-- [How it works](repo:docs/techniques/asset-optimization.md#how-it-works) and
-  [Add a texture](repo:docs/techniques/asset-optimization.md#add-a-texture) /
-  [a model](repo:docs/techniques/asset-optimization.md#add-a-model), and
-  [merging its pieces](repo:docs/techniques/asset-optimization.md#merging-pieces).
-- [Profiles and settings](repo:docs/techniques/asset-optimization.md#profiles-and-settings) and
-  the [codec cheat sheet](repo:docs/techniques/asset-optimization.md#codec-cheat-sheet).
-- [Cube textures](repo:docs/techniques/asset-optimization.md#cube-textures): the faces, the
+- [How it works](hub:techniques/asset-optimization#how-it-works) and
+  [Add a texture](hub:techniques/asset-optimization#add-a-texture) /
+  [a model](hub:techniques/asset-optimization#add-a-model), and
+  [merging its pieces](hub:techniques/asset-optimization#merging-pieces).
+- [Profiles and settings](hub:techniques/asset-optimization#profiles-and-settings) and
+  the [codec cheat sheet](hub:techniques/asset-optimization#codec-cheat-sheet).
+- [Cube textures](hub:techniques/asset-optimization#cube-textures): the faces, the
   codec and the measured figures.
-- [Texture arrays and atlases](repo:docs/techniques/asset-optimization.md#texture-arrays-and-atlases):
+- [Texture arrays and atlases](hub:techniques/asset-optimization#texture-arrays-and-atlases):
   which to use, sizes, padding, codecs and budgets.
-- [Alpha-cut textures](repo:docs/techniques/asset-optimization.md#alpha-cut-textures) and
-  [Impostor atlases](repo:docs/techniques/asset-optimization.md#impostor-atlases).
-- [Fonts](repo:docs/techniques/asset-optimization.md#fonts): the atlas's encode; the fonts'
-  own handbook page is [Fonts for 3D text](repo:docs/techniques/text-fonts.md).
-- [Budgets](repo:docs/techniques/asset-optimization.md#budgets),
-  [Builds and CI](repo:docs/techniques/asset-optimization.md#builds-and-ci) and
-  [Troubleshooting](repo:docs/techniques/asset-optimization.md#troubleshooting).
+- [Alpha-cut textures](hub:techniques/asset-optimization#alpha-cut-textures) and
+  [Impostor atlases](hub:techniques/asset-optimization#impostor-atlases).
+- [Fonts](hub:techniques/asset-optimization#fonts): the atlas's encode; the fonts'
+  own technique page is [Fonts for 3D text](hub:techniques/text-fonts).
+- [Budgets](hub:techniques/asset-optimization#budgets),
+  [Builds and CI](hub:techniques/asset-optimization#builds-and-ci) and
+  [Troubleshooting](hub:techniques/asset-optimization#troubleshooting).
 
 ::: claude-md
 :::

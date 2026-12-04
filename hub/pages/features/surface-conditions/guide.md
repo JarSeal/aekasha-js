@@ -196,7 +196,7 @@ there's no wetness, no puddle, no ripple and no snow under cover.
 
 ## Read more
 
-- The handbook's [Wet and dry surfaces](repo:docs/techniques/wet-dry-surfaces.md): what water does
+- Techniques' [Wet and dry surfaces](hub:techniques/wet-dry-surfaces): what water does
   to a surface, every part's cost, the material's `wet` keys and each texture set's response, the
   regional wetness painted in Blender, the variations for each kind of game, and the pitfalls.
 - [Terrain](hub:features/terrain#wet-and-dry-surfaces): the terrain material's wet response.

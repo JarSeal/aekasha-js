@@ -35,7 +35,7 @@
     },
     "assets/banner.embed.js": {
       "bytes": 982909,
-      "gzip": 275550
+      "gzip": 275549
     },
     "assets/banner.js": {
       "bytes": 483,
@@ -43,7 +43,7 @@
     },
     "assets/bannerAether.tsl.js": {
       "bytes": 407,
-      "gzip": 288
+      "gzip": 289
     },
     "assets/basis_transcoder.js": {
       "bytes": 57529,
@@ -67,11 +67,11 @@
     },
     "assets/DeviceCapabilities.js": {
       "bytes": 18922,
-      "gzip": 7378
+      "gzip": 7376
     },
     "assets/DeviceObserver.js": {
       "bytes": 2731,
-      "gzip": 1469
+      "gzip": 1468
     },
     "assets/draco_decoder.js": {
       "bytes": 719410,
@@ -99,15 +99,15 @@
     },
     "assets/Fullscreen.js": {
       "bytes": 880,
-      "gzip": 483
+      "gzip": 481
     },
     "assets/GeometryMerge.js": {
       "bytes": 8253,
-      "gzip": 3430
+      "gzip": 3429
     },
     "assets/GeometryTransfer.js": {
       "bytes": 1934,
-      "gzip": 863
+      "gzip": 860
     },
     "assets/GeometryTransfer.js@AssetsWorker": {
       "bytes": 2051,
@@ -115,7 +115,7 @@
     },
     "assets/GLTFLoader.js": {
       "bytes": 47088,
-      "gzip": 14024
+      "gzip": 14023
     },
     "assets/HDRLoader.js": {
       "bytes": 3407,
@@ -123,11 +123,11 @@
     },
     "assets/ImportRegistry.js": {
       "bytes": 20489,
-      "gzip": 8245
+      "gzip": 8243
     },
     "assets/InputMapLoad.js": {
       "bytes": 21668,
-      "gzip": 8342
+      "gzip": 8341
     },
     "assets/KTX2Loader.js": {
       "bytes": 60312,
@@ -151,7 +151,7 @@
     },
     "assets/TextureInputResolvers.js": {
       "bytes": 3306,
-      "gzip": 1371
+      "gzip": 1370
     },
     "assets/three.core.js": {
       "bytes": 199218,
@@ -159,7 +159,7 @@
     },
     "assets/three.module.js": {
       "bytes": 220,
-      "gzip": 182
+      "gzip": 183
     },
     "assets/three.module.js@AssetsWorker": {
       "bytes": 218,
@@ -167,7 +167,7 @@
     },
     "banner.embed.js": {
       "bytes": 251,
-      "gzip": 212
+      "gzip": 211
     }
   },
   "main": {

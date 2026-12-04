@@ -197,7 +197,7 @@ lumpy):
 - **A wider range costs every text in its font**, effects or not: each glyph's quad grows with it
   (1.5 times the area at 16), and so does the atlas's download. Give it only to the font that
   wears the effects, as the toolkit does with `plexSansDisplay` (see
-  [Choosing `pxRange`](repo:docs/techniques/text-fonts.md#choosing-pxrange)). A glow wider than
+  [Choosing `pxRange`](hub:techniques/text-fonts#choosing-pxrange)). A glow wider than
   any range, a bloom across a title, is a PostFX's job.
 
 ### Changing an effect
@@ -235,8 +235,8 @@ view, each with the effect, in `plexSansDisplay`: an outline, a softness, a puls
 a glow alone is within about half a millisecond of the plain fill, the shadow (a second sample
 and a larger quad) +0.9 ms on WebGPU and +1.4 on WebGL2, all six together +1.7 and +2.7. On a
 desktop GPU (AMD RDNA 3) all six were +0.03 ms and +0.09 (see [Performance](#performance)).
-Effects are for titles, labels and numbers, not a city's worth of signs. The handbook's
-[effects cost table](repo:docs/techniques/text-fonts.md#the-effects-cost-table) has each effect
+Effects are for titles, labels and numbers, not a city's worth of signs. Techniques'
+[effects cost table](hub:techniques/text-fonts#the-effects-cost-table) has each effect
 at 1,000 and 10,000 texts on both backends.
 
 ### The effects' clock
@@ -438,8 +438,8 @@ has to do:
   labels' GPU cost +7.5 ms (WebGL2: +13.8): 1,000 labels at 14 px already cover the view about
   1.4 times over, still or moving alike. The browser's compositing of the anchors is in neither
   figure. Thousands of labels on screen at once cost either way: a distance fade (MSDF) or a
-  `maxDistance` (HTML) keeps the count drawn small. The handbook's
-  [labels against world anchors](repo:docs/techniques/text-fonts.md#labels-against-html-world-anchors)
+  `maxDistance` (HTML) keeps the count drawn small. Techniques'
+  [labels against world anchors](hub:techniques/text-fonts#labels-against-html-world-anchors)
   has the figures at 1,000 and 2,000 on both backends.
 - **On a desktop GPU the main thread decides.** On AMD RDNA 3 (Windows, Chrome) the same 1,000
   labels cost the main thread +0.8 ms as MSDF labels and +2.9 ms as anchors, over no label, and
@@ -519,8 +519,8 @@ before `decals()`. See the Decals page's [Text decals](hub:features/decals#text-
   filling the view: 1,000 texts +0.17 ms of GPU time on WebGPU, 10,000 about +4.6 ms (on AMD
   RDNA 3 +0.07 ms: see [Performance](#performance)); the same 10,000 behind the camera about
   nothing. A static text costs nothing on the CPU; an attached one about 0.3 µs a frame, moved or
-  not. The handbook's
-  [drawing cost table](repo:docs/techniques/text-fonts.md#the-drawing-cost-table) has every case
+  not. Techniques'
+  [drawing cost table](hub:techniques/text-fonts#the-drawing-cost-table) has every case
   on both backends.
 - **A text moved every frame** with `setLocalTransform` re-uploads its batch's whole table (64
   bytes a text, every world text of its key): attach a moving text to an entity or an Object3D
@@ -576,7 +576,7 @@ the texts or labels, except the text sync, the texts' system's own time a frame;
   lie (the Decals page's
   [What text decals cost](hub:features/decals#what-text-decals-cost)).
 
-The handbook's [at a glance](repo:docs/techniques/text-fonts.md#at-a-glance) table has these with
+Techniques' [at a glance](hub:techniques/text-fonts#at-a-glance) table has these with
 the text decals and the decal bake, and its detailed tables each case on the Apple GPU.
 
 ::: dev-only Measuring it again
@@ -652,7 +652,7 @@ A font is a `*.font.json` next to its font file. The toolkit's `plexSans`:
 
 - **`fileName`** is a static TTF, OTF or WOFF, relative to the JSON. A WOFF2 and a variable font
   are refused, with a message naming what to use instead (the family's static files, or a cut
-  with `fonttools`: [Formats](repo:docs/techniques/text-fonts.md#formats)).
+  with `fonttools`: [Formats](hub:techniques/text-fonts#formats)).
 - **`type`** is the atlas: `MTSDF` (the default: sharp corners from three channels, and the true
   distance in alpha for soft outlines, glows and shadows), `MSDF` (the sharp corners only) or
   `SDF` (one channel, a quarter of the memory, rounder corners).
@@ -679,7 +679,7 @@ height × 4 bytes. Measured on IBM Plex Sans Medium at the default size: `ASCII`
 512² atlas, 1 MiB on the GPU and 178 KiB to download; `ASCII` and `LATIN_1` (191) 1024 × 512,
 2 MiB, 372 KiB, plus a 47 KiB layout (10 KiB gzipped); with Latin Extended-A, Greek and Cyrillic
 (507 glyphs) 1024², 4 MiB, 872 KiB. The encode warns past a 2048² atlas or 2,000 glyphs. The
-handbook's [atlas cost table](repo:docs/techniques/text-fonts.md#the-atlas-cost-table) has every
+technique page's [atlas cost table](hub:techniques/text-fonts#the-atlas-cost-table) has every
 charset at 32, 48, 64 and 96 px.
 
 ### Collecting the characters scenes write
@@ -905,8 +905,8 @@ holds the glyphs' shapes, so the font's licence decides whether you may ship it 
 licences (the OFL of most of Google Fonts and IBM Plex) allow it, a foundry's desktop licence
 often doesn't. A dynamic font ships a subset of its file too, renamed (see
 [What a dynamic font doesn't do](#what-a-dynamic-font-doesnt-do)): its licence must allow
-embedding the font itself. The handbook has the
-[checklist](repo:docs/techniques/text-fonts.md#licences).
+embedding the font itself. Fonts for 3D text has the
+[checklist](hub:techniques/text-fonts#licences).
 
 ## Key APIs
 
@@ -947,7 +947,7 @@ embedding the font itself. The handbook has the
 
 ## Read more
 
-- The handbook: [Fonts for 3D text](repo:docs/techniques/text-fonts.md): the atlas types, the
+- Techniques: [Fonts for 3D text](hub:techniques/text-fonts): the atlas types, the
   drawing, effects and atlas cost tables, charsets, choosing `size` and `pxRange`, licences and
   the checklist.
 - Text painted on meshes: the Decals page's [Text decals](hub:features/decals#text-decals).

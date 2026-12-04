@@ -737,9 +737,9 @@ batch".
 ## Read more
 
 - The [mesh merging example](hub:examples/merging).
-- [Modular kits and tile-chunk worlds](repo:docs/techniques/terrain-modular-kits.md): building a
+- [Modular kits and tile-chunk worlds](hub:techniques/terrain-modular-kits): building a
   world from a kit in Blender, exporting it and merging it per cell, and
-  [the variations](repo:docs/techniques/terrain-modular-kits.md#variations).
+  [the variations](hub:techniques/terrain-modular-kits#variations).
 - [Merging a model's pieces](hub:features/asset-optimization#merging-a-model-s-pieces) at build
   time, and [merged geometries](hub:features/scenes-and-assets#merged-geometries).
 - The API reference: [`aekasha/merging`](hub:documentation/aekasha/merging).

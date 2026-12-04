@@ -1,0 +1,11 @@
+{
+  "$schema": "../../../../.schemas/inputMap.schema.json",
+  "name": "Blender prop",
+  "actions": { "drop": { "type": "BUTTON", "name": "Drop a crate" } },
+  "bindings": {
+    "drop": [
+      { "device": "KEYBOARD", "keys": [" "] },
+      { "device": "GAMEPAD", "button": "SOUTH" }
+    ]
+  }
+}

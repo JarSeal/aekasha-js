@@ -4,6 +4,60 @@ One entry per branch merged to `main`, newest first, written in that branch's PR
 
 Earlier releases are only recorded in the git history.
 
+## 2026-12-04 — p580_hub-search-split-and-techniques-section (p580 Phases 1-5)
+
+The Hub's search loads only what a reader searches, and the Hub gets a Techniques section (p580). The one 799 KiB search payload is now three scopes (Hub, Techniques, Documentation), each an index and a text file loaded on its first use, so a first search loads 111-309 KiB before its results show, and the snippets fill in when the text lands. The search palette has tabs: All, Hub, Techniques and Documentation. The handbook (`docs/techniques/`) moved into the Hub as the Techniques section, public and searchable, with a first tutorial: modelling a prop in Blender and bringing it into a scene, with its example scene.
+
+### Engine 6.39.0 (Sunset)
+
+**Added**
+
+- Command palette scopes (`aekasha/ui`): `createCommandPalette`'s `scopes` (`PaletteScope[]`, `{ key, label }`), `scope` (the first selected, default the first), `scopesLabel` (default 'Search in') and `onScopeChange(key)` (the user's changes only). The scopes are a radio group with the segmented control's look between the field and the results; Alt + Left / Right in the input switch them (wrapping), Tab reaches the selected one, and the hints footer lists Alt + ← → (`hints.scope`). The source is called `source(query, { scope })` (`PaletteSourceContext`), and a scope change asks it again at once.
+- The palette handle's `getScope()`, `setScope(key)` (not reported) and `refresh()`: asks the source again for the current query, keeping the active row and the scroll when its command is still shown, for a source that gets more data later.
+
+**Fixed**
+
+- The focus trap (every modal dialog, the palette, a window's first focus, spatial navigation) counts a radio group as one Tab stop, its checked radio else its first, as the browser does: Tab from a group's checked first radio left the dialog.
+
+**Changed**
+
+- The docs that named `docs/techniques/…` name the Hub page's source (`hub/pages/techniques/<slug>/guide.md`): the nested `CLAUDE.md` files and a schema comment. `features/physics/CLAUDE.md` notes the issue `i040` below, and `ui/CLAUDE.md` the palette's scopes and the focus trap.
+
+### Toolkit 3.10.1 (Gibbous)
+
+**Changed**
+
+- The Blender add-on's text and the nine `.blend` templates' README text blocks (built again by `devTools/blender/buildTerrainTemplates.py`) name the Hub's Techniques pages instead of `docs/techniques/…`; so does `terrain/CLAUDE.md`.
+
+### App 1.47.0 (Preschooler)
+
+**Added**
+
+- The example scene `exampleBlenderProp` ("Example: Blender prop", `src/app/examples/blenderProp/`), the Blender prop tutorial's: a crate modelled in Blender (its `.blend`, its GLB with face-corner colours and its custom props for a `DYNAMIC` box collider and the `BATCHED` merge group `exampleBlenderPropCrates`, and its import JSON) in a heap of 14 that falls onto a floor, Space (a pad's bottom button) dropping one more, 60 at most. The crates spawn one after another (see `i040`); all four scene runner configurations pass with one probe hash in every physics target. Its Hub image is saved.
+- The fog showcase's Hub image (`fogShowcase.hub.png`).
+
+**Changed**
+
+- Code comments and two terrain showcase material descriptions name the Techniques pages instead of `docs/techniques/…`.
+
+### Project
+
+**Added**
+
+- The Hub's search scopes: `hub.config.ts`' `searchScopes` (Hub: Features, Examples, Versions & Issues and the dev Project section; Techniques; Documentation), a section in no scope or in two a build error. Each scope is `_assets/hub-search-<key>.js` (the index, the paths, the menu and pages trimmed to it) and `hub-search-<key>-text.js` (the sections' text for the snippets), each page's `<meta name="aek-hub-search-<key>">` giving both URLs and the tab's label. Sizes (`gzip -9`): Hub 309 KiB and its text 302 KiB, Techniques 111 and 150 KiB, Documentation 177 and 22 KiB, against the one 799 KiB payload; a first search loads 62-86 % less. `yarn hub:build` prints a line per file and warns over 400 KiB for any index or text file. Techniques is its own scope since, in the Hub scope, it took both Hub files over that mark.
+- The search palette's tabs (`hub/_assets/ts/_search.ts`): All (a group per scope, each its best 25 with "25 of N") and one per scope; a tab loads only its scopes, shows results once the index is in and refreshes when the text lands. The session keeps the last tab, and a first open is on Documentation from a documentation page, else on All.
+- The Techniques section (`hub/pages/techniques/`, between Features and Docs): the handbook's 18 pages moved from `docs/techniques/` in three groups (Tutorials, Assets, Terrain), their links checked `hub:` links, plan references reworded, and two statements corrected (modular kits: a `BATCHED` merge group keeps a member's LOD; streaming exists). Its page holds the "Which text for my game" table and the terrain decision matrix. The first tutorial, "Model a prop in Blender and bring it into a scene" (`techniques/blender-prop/`), with the example's `::: scene` panel and regions. The Hub's 103 `repo:docs/techniques/…` links became `hub:techniques/…` links, and the code, the CLAUDE.md files, the skill, the plans and the Blender scripts name each page's source. `docs/techniques/README.md` is a pointer: each old file, its page, its source and its Hub URL.
+- `\{{sbp:…}}` writes a `{{sbp:…}}` placeholder out unfilled, in Markdown and code blocks (`devTools/hub/sbp.ts`' `replaceSbpPlaceholders`, `sbp.test.ts`).
+- The issue `i040` (`docs/issues/i040_parallel-imported-physics-spawns-not-deterministic.md`): imported assets with physics spawned in parallel make their bodies in a random order, so the scene load isn't deterministic; spawn them one after another. The physics feature page says so.
+
+**Changed**
+
+- The Hub's header: the nav's labels are shorter (`aek:menu` "Docs", "Versions"; the titles stay), the footer has a theme toggle, and the header's GitHub link and theme toggle go first when it's short of room. The breakpoints, measured again: the full header from 1480 px, the search box its icon below 1375, the nav without icons below 1125.
+- `docs/techniques/hub-authoring.md` moved to the Project section's dev page "Writing Hub pages" (`hub/pages/project/aekasha/hub-authoring/`), brought up to date (the search scopes, the changelog page, the design document's slots, the issue files, the Project table, `embed`, `--no-embed`, the Techniques groups).
+- The component library's command palette demo (both pages) has scopes, a "Search in Data" state and texts arriving after the index; `yarn verify:ui`'s palette checks drive the scope keys, the late texts and the Hub search's tabs.
+- The docs: `devTools/hub/CLAUDE.md` (Search), `hub/CLAUDE.md` (Techniques, the escape, the header, a tutorial's scene), the root `CLAUDE.md`'s Ækasha Hub, the UI kit overlays page (Scopes) and the readme. p580 is marked done (`_DONE_p580_hub-search-split-and-techniques-section.md`).
+- `devTools/verify/baselines/` recorded for the branch (the new names on `aekasha/ui`).
+
 ## 2026-12-04 — p105_snapshot-window (p105 Phases 1-6)
 
 One snapshot tool for every scene and view (p105): the debugger's snapshot window, opened with Ctrl+Enter / ⌘Enter or the Æ menu's "Take snapshot…", takes an image at any size, through any camera, with or without PostFX, the background or the debug helpers, as PNG, WebP or JPEG. It saves to the downloads, a folder picked on disk that can be every session's default, the scene's Hub image, or only the clipboard, or just shows it, and while it's open a framing guide shows on the canvas what an image of another aspect covers. It replaces the example scenes' Hub tab: every app scene can save its Hub image, and a scene whose image isn't a card says so with `setHubImageDefaults`.

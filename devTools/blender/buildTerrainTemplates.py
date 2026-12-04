@@ -1026,7 +1026,7 @@ def build_decals():
 
 README_BLOCK = """
 ÆKASHA TERRAIN BLOCK TEMPLATE
-The handbook: docs/techniques/terrain-blocks-blender.md (the whole workflow; every technique page starts from it).
+The handbook: hub/pages/techniques/terrain-blocks-blender/guide.md (the whole workflow; every technique page starts from it).
 
 What's here
 - terrainBlock: an empty 64 m block of 129 x 129 vertices (0.5 m apart) at grid (0, 0), its origin at its centre, made by the add-on's Add Terrain Block: triangles along the heightfield collider's diagonal, the top-down UVs, the vertex colour "Splat" (byte, on vertices: black, A 1), the custom props the engine reads (Object Properties > Custom Properties: a FIXED HEIGHTFIELD body of 128 x 128 cells, keepMesh, the block's size, resolution and grid place).
@@ -1046,7 +1046,7 @@ Several blocks: shape one large grid, then Split Into Blocks (last: a block keep
 
 README_SINGLE_LAYER = """
 ÆKASHA TERRAIN: SINGLE LAYER
-The handbook: docs/techniques/terrain-single-layer.md; the block workflow: docs/techniques/terrain-blocks-blender.md (and terrain_blockTemplate.blend).
+The handbook: hub/pages/techniques/terrain-single-layer/guide.md; the block workflow: hub/pages/techniques/terrain-blocks-blender/guide.md (and terrain_blockTemplate.blend).
 
 What's here
 - singleLayer: a 64 m / 129 block shaped by a live Displace modifier: Texture Coordinates Global (a neighbouring block with the same modifier continues the hills), Direction Z (the vertices move in height only: a heightfield), Midlevel 0 (the texture's 0..1 lifts the ground 0..7 m), the texture "singleLayer hills" (Clouds, 14 m).
@@ -1060,7 +1060,7 @@ The technique
 
 README_VERTEX_SPLAT = """
 ÆKASHA TERRAIN: VERTEX-COLOUR SPLAT
-The handbook: docs/techniques/terrain-vertex-color-splat.md; the block workflow: docs/techniques/terrain-blocks-blender.md.
+The handbook: hub/pages/techniques/terrain-vertex-color-splat/guide.md; the block workflow: hub/pages/techniques/terrain-blocks-blender/guide.md.
 
 What's here
 - vertexColorSplat: a 64 m / 129 block of hills, its "Splat" painted from its shape: rocks01 (R) on slopes over about 30 degrees, mud01 (G) in the low hollows, snow01 (B) over 9 m, grass01 the base (what R + G + B leave); A the AO baked by Bake AO > Splat Alpha (128 samples, 16 m).
@@ -1078,7 +1078,7 @@ Painting
 
 README_SPLAT_MAP = """
 ÆKASHA TERRAIN: SPLAT MAP
-The handbook: docs/techniques/terrain-splat-map.md; the block workflow: docs/techniques/terrain-blocks-blender.md.
+The handbook: hub/pages/techniques/terrain-splat-map/guide.md; the block workflow: hub/pages/techniques/terrain-blocks-blender/guide.md.
 
 What's here
 - splatMap: a 64 m / 129 block of low hills, its weights in a 1024 x 1024 splat map, splatMap_splat0 (6 cm a texel), saved beside this file as splatMap_splat0.png: rocks01 (R) in patches, sand01 (G) along a winding trail, mud01 (B) in puddles, grass02 (A) in lush areas, grass01 the base.
@@ -1095,7 +1095,7 @@ Painting
 
 README_CLIFF = """
 ÆKASHA TERRAIN: TRIPLANAR CLIFFS
-The handbook: docs/techniques/terrain-triplanar-cliffs.md; the block workflow: docs/techniques/terrain-blocks-blender.md.
+The handbook: hub/pages/techniques/terrain-triplanar-cliffs/guide.md; the block workflow: hub/pages/techniques/terrain-blocks-blender/guide.md.
 
 What's here
 - triplanarCliff (grid 0, 0): a 64 m / 129 HEIGHTFIELD block: a plateau 14 m up past a winding cliff about 3 m wide (steep, never overhanging: every vertex moved in height only). cliffs01 (R) painted on the faces over about 45 degrees, rocks01 (G) on the debris at their foot, grass01 the base; AO baked.
@@ -1111,7 +1111,7 @@ The technique
 
 README_COLOR_MAP = """
 ÆKASHA TERRAIN: COLOUR MAP + DETAIL
-The handbook: docs/techniques/terrain-colormap-detail.md; the block workflow: docs/techniques/terrain-blocks-blender.md.
+The handbook: hub/pages/techniques/terrain-colormap-detail/guide.md; the block workflow: hub/pages/techniques/terrain-blocks-blender/guide.md.
 
 What's here
 - colormapDetail: a 64 m / 129 block of rolling hills, painted from its shape: grass02 (R) in large patches, sand01 (G) on the dry ridges, mud01 (B) in the wet hollows, grass01 the base; AO baked.
@@ -1127,7 +1127,7 @@ The bake
 
 README_SCATTER = """
 ÆKASHA TERRAIN SCATTER
-The handbook: docs/techniques/terrain-scatter.md; the block workflow: docs/techniques/terrain-blocks-blender.md.
+The handbook: hub/pages/techniques/terrain-scatter/guide.md; the block workflow: hub/pages/techniques/terrain-blocks-blender/guide.md.
 
 What's here
 - scatterBlock: a 64 m / 129 block of low hills, rocks01 (R) painted in patches and on the steeper faces, sand01 the base; AO baked.
@@ -1156,7 +1156,7 @@ Into Ækasha
 
 README_STRUCTURE = """
 ÆKASHA STRUCTURE MATERIALS: CONCRETE
-The handbook: docs/techniques/structure-materials.md.
+The handbook: hub/pages/techniques/structure-materials/guide.md.
 
 What's here
 - wallSegmentA, wallSegmentB: two 8 x 0.5 x 3 m segments side by side, drawn in world space ("AEK Structure Preview (World)"): the concrete runs on across the joint.
@@ -1174,7 +1174,7 @@ The technique
 
 README_DECALS = """
 ÆKASHA TERRAIN DECALS
-The handbook: docs/techniques/terrain-decals.md; the block workflow: docs/techniques/terrain-blocks-blender.md.
+The handbook: hub/pages/techniques/terrain-decals/guide.md; the block workflow: hub/pages/techniques/terrain-blocks-blender/guide.md.
 
 What's here
 - decalsBlock: a 64 m / 129 block of low hills, mud01 its preview.

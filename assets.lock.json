@@ -820,6 +820,15 @@
       "ktxVersion": "4.4.2",
       "recipeKey": "3730da1e9f96bea7522950695483e84e494321e93410b1c1823658d120290c79"
     },
+    "45f989d8c07f531857f5a7e26203ea3d00bb5e8e2aca65292af260c53e1279d5": {
+      "source": "src/app/examples/blenderProp/exampleBlenderPropCrate.glb",
+      "url": "/aek-assets/app/examples/blenderProp/exampleBlenderPropCrate.09485d31.glb",
+      "bytes": 4960,
+      "geometryBytes": {
+        "in": 15816,
+        "out": 14088
+      }
+    },
     "471339b6a951ad4bb91e6f3bb03d39e7a48ede0dc506c600e8bf1a31153d3a28": {
       "source": "src/toolkit/textures/snow01/snow01_albedoRough.texture.json",
       "url": "/aek-assets/toolkit/textures/snow01/snow01_albedoRough.pack.da33b5ed.ktx2",

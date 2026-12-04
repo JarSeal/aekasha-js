@@ -1,6 +1,6 @@
 Status: stub — not-implemented
 Category: Weather, Rendering, Gameplay
-Related: p420_npc-simulation-tiers.md (The gameplay contracts: C7, weather and mood, the time-of-day clock), `src/_engine/features/surface/CLAUDE.md` (the surface conditions state, p307, which this plan drives; the how-to is `docs/techniques/wet-dry-surfaces.md`), `src/_engine/features/skybox/CLAUDE.md` (the sky box's day-night time and its sky clock, which read the world clock from here once it moves), p425_game-events-missions-and-save-games.md (the world state is saved), p990_follow-ups-from-done-plans.md (volumetric clouds and weather; the surface query for wet friction), `src/_engine/features/fog/CLAUDE.md` (the fog, p106, which this plan drives through `updateFog`; the how-to is the Hub's Fog page)
+Related: p420_npc-simulation-tiers.md (The gameplay contracts: C7, weather and mood, the time-of-day clock), `src/_engine/features/surface/CLAUDE.md` (the surface conditions state, p307, which this plan drives; the how-to is `hub/pages/techniques/wet-dry-surfaces/guide.md`), `src/_engine/features/skybox/CLAUDE.md` (the sky box's day-night time and its sky clock, which read the world clock from here once it moves), p425_game-events-missions-and-save-games.md (the world state is saved), p990_follow-ups-from-done-plans.md (volumetric clouds and weather; the surface query for wet friction), `src/_engine/features/fog/CLAUDE.md` (the fog, p106, which this plan drives through `updateFog`; the how-to is the Hub's Fog page)
 
 # Weather and Mood — Stub
 

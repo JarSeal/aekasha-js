@@ -58,19 +58,31 @@ export type HubSearchStored = Pick<
 >;
 
 /**
- * `_assets/hub-search.js`: an ES module whose default export is the payload. Every page names its
- * URL in the `<meta name="aek-hub-search">` (`HUB_SEARCH_META`), relative to the page.
+ * A scope's two files (p580 D2), both ES modules whose default export is their payload:
+ * `_assets/hub-search-<key>.js` the index (`HubSearchPayload`), `_assets/hub-search-<key>-text.js`
+ * its sections' text for the snippets (`HubSearchTextPayload`). They load in parallel the first
+ * time the scope is searched.
  */
-export const HUB_SEARCH_FILE = 'hub-search.js';
-/** The `<meta>` name every page carries the payload's URL in */
-export const HUB_SEARCH_META = 'aek-hub-search';
+export const toHubSearchFile = (scope: string) => `hub-search-${scope}.js`;
+export const toHubSearchTextFile = (scope: string) => `hub-search-${scope}-text.js`;
 
 /**
- * The search's payload, loaded on its first use: the index, the path table its ids point into, and
- * the menu and the searchable pages for the results' groups and breadcrumbs (no page loads them
- * otherwise)
+ * Every page has a `<meta name="aek-hub-search-<key>">` per scope, in `HubConfig.searchScopes`'
+ * order: the index's URL in `content`, the text's in `data-text` and the scope's label in
+ * `data-label`, each URL relative to the page
+ */
+export const HUB_SEARCH_META_PREFIX = 'aek-hub-search-';
+
+/**
+ * A scope's index, loaded the first time it's searched: the index, the path table its ids point
+ * into, and the menu and the searchable pages for the results' groups and breadcrumbs (no page
+ * loads them otherwise), both trimmed to the scope's sections
  */
 export type HubSearchPayload = {
+  /** `HubSearchScopeConfig.key` */
+  scope: string;
+  /** `HubSearchScopeConfig.label`: the All tab's group */
+  label: string;
   index: AsPlainObject;
   /** A document's id is `<index into this>#<anchor>` */
   paths: string[];
@@ -78,23 +90,33 @@ export type HubSearchPayload = {
   pages: HubDataPage[];
 };
 
+/**
+ * A scope's sections' text by document id: the snippets. Indexed but not stored in the index, so
+ * the index loads first and its results show without it (p580 D2).
+ */
+export type HubSearchTextPayload = {
+  scope: string;
+  text: Record<string, string>;
+};
+
 /** A document's id: its path's index in `HubSearchPayload.paths`, then its anchor */
 export const toHubSearchId = (pathIndex: number, anchor = '') => `${pathIndex}#${anchor}`;
 
 /**
  * Decodes a result's id and stored fields into its path, anchor and heading, against the payload it
- * came from (the headings by page, read once)
+ * came from (the headings by page, read once), with its text from `getText` once the scope's text
+ * file is in (until then a result has none)
  */
-export const createHubSearchReader = ({
-  paths,
-  pages,
-}: Pick<HubSearchPayload, 'paths' | 'pages'>) => {
+export const createHubSearchReader = (
+  { paths, pages }: Pick<HubSearchPayload, 'paths' | 'pages'>,
+  getText: () => HubSearchTextPayload['text'] | null = () => null
+) => {
   const headings = new Map<string, Map<string, string>>();
   for (const page of pages) {
     headings.set(page.path, new Map(page.headings.map(({ id, text }) => [id, text])));
   }
   return (
-    result: Pick<HubSearchIndexedDoc, 'id' | 'storedHeading' | 'text' | 'kind' | 'summary'>
+    result: Pick<HubSearchIndexedDoc, 'id' | 'storedHeading' | 'kind' | 'summary'>
   ): HubSearchStored => {
     const at = result.id.indexOf('#');
     const path = paths[Number(result.id.slice(0, at))] ?? '';
@@ -102,11 +124,12 @@ export const createHubSearchReader = ({
     const heading =
       result.storedHeading ??
       (anchor && !result.kind ? headings.get(path)?.get(anchor) : undefined);
+    const text = getText()?.[result.id];
     return {
       path,
       ...(anchor && { anchor }),
       ...(heading !== undefined && { heading }),
-      ...(result.text !== undefined && { text: result.text }),
+      ...(text !== undefined && { text }),
       ...(result.kind !== undefined && { kind: result.kind }),
       ...(result.summary !== undefined && { summary: result.summary }),
     };
@@ -147,7 +170,8 @@ export const apiSearchName = ({ path, anchor, kind }: HubSearchStored) => {
 /** The index's options: the build's and the dialog's */
 export const HUB_SEARCH_OPTIONS: Options<HubSearchIndexedDoc> = {
   fields: ['title', 'symbol', 'heading', 'tags', 'text', 'code'],
-  storeFields: ['storedHeading', 'text', 'kind', 'summary'],
+  // The sections' text is indexed, and stored in the scope's text file (`HubSearchTextPayload`)
+  storeFields: ['storedHeading', 'kind', 'summary'],
   tokenize: tokenizeHubSearch,
   searchOptions: {
     boost: { title: 4, symbol: 4, heading: 3, tags: 2 },

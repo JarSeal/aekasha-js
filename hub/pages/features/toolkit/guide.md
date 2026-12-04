@@ -157,7 +157,7 @@ true` returns the `HEIGHTFIELD` collider's params (`heightfield`, the mesh's cel
   `createPhysicsEntity`). [`generateTerrainAsync`](api:generateTerrainAsync) does the same on the
   toolkit's terrain worker (a 257² block takes about 50 ms; options without functions). The
   defaults build the same geometry as before. How to use them: [procedural terrain
-  meshes](repo:docs/techniques/terrain-procedural-meshes.md).
+  meshes](hub:techniques/terrain-procedural-meshes).
 - [`generateTreeGeometry`](api:generateTreeGeometry) and
   [`generateBushGeometry`](api:generateBushGeometry): low-poly foliage. A tree is one geometry
   with two material groups (`materialGroups`: the trunk's and the canopy's).
@@ -205,7 +205,7 @@ The surfaces and the TSL pieces terrain materials are built from (the
   for the [`terrain()`](hub:features/terrain#terrain-blocks) feature's JSON blocks (from an
   install); and the Blender add-on `aekasha_terrain_tools.py` with nine templates, which make
   blocks by the conventions and export them ([the
-  workflow](repo:docs/techniques/terrain-blocks-blender.md)), and scatter rocks and lay decals on
+  workflow](hub:techniques/terrain-blocks-blender)), and scatter rocks and lay decals on
   them.
 - **Decals** (`decals/`): the decal material, decals on terrain blocks
   ([`registerTerrainDecalSurface`](api:registerTerrainDecalSurface): a decal of the
@@ -214,9 +214,9 @@ The surfaces and the TSL pieces terrain materials are built from (the
   decal generators ([`defineDecalGenerator`](api:defineDecalGenerator),
   [`bakeDecalGenerator`](api:bakeDecalGenerator)), over the decal atlases `decalsGround` and
   `decalsStructure` (ambientCG scans and generated cells)
-  ([Terrain decals](hub:features/terrain#terrain-decals), the handbook's
-  [Decals](repo:docs/techniques/decals.md) and
-  [Terrain decals](repo:docs/techniques/terrain-decals.md)). The pools moved into the engine:
+  ([Terrain decals](hub:features/terrain#terrain-decals), Techniques'
+  [Decals](hub:techniques/decals) and
+  [Terrain decals](hub:techniques/terrain-decals)). The pools moved into the engine:
   `createDecalPool`, `spawnDecal` and `spawnMeshDecalAsync` here are deprecated wrappers over
   `aekasha/decals`, removed in toolkit 4.0.0.
 - **Terrain scatter** (`scatter/`): the generator `terrainScatter`, which
@@ -224,7 +224,7 @@ The surfaces and the TSL pieces terrain materials are built from (the
   `instancing()` feature's `*.scatter.json`s: Poisson-disk points on a block, kept by its painted
   layers, slope, height and a clustering noise, each placed on the mesh, seeded per block
   ([Terrain scatter](hub:features/terrain#terrain-scatter),
-  [the handbook](repo:docs/techniques/terrain-scatter.md)).
+  [the technique](hub:techniques/terrain-scatter)).
   [`readTextureTexelsAsync`](api:readTextureTexelsAsync) reads a texture's texels back to the CPU
   (the rules' noise on generated blocks).
 - **The texture library** (`textures/<setId>/`): 16 CC0 texture sets, two each of sand, mud,

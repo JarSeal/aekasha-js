@@ -142,10 +142,13 @@ const main = async () => {
   } else if (isApiSkipped) {
     console.log('  API: not built (--no-api)');
   }
-  if (result.search) {
+  for (const { scope, files, docCount, pageDocCount } of result.search ?? []) {
     console.log(
-      `  Search index: ${formatBytes(result.search.gzipBytes ?? 0)} gzipped (${formatBytes(result.search.bytes)}), ${result.search.pageDocCount} page sections and ${result.search.docCount - result.search.pageDocCount} API docs`
+      `  Search "${scope}": ${pageDocCount} page sections and ${docCount - pageDocCount} API docs`
     );
+    for (const { outPath, bytes, gzipBytes } of files) {
+      console.log(`    ${outPath}: ${formatBytes(gzipBytes ?? 0)} gzipped (${formatBytes(bytes)})`);
+    }
   }
 
   if (process.env.AEK_HUB_IN_DIST === 'true') copyIntoAppDist(outDir);

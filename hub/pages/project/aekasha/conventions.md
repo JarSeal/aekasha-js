@@ -82,9 +82,9 @@ there (p803-p808, in their Hub phases).
 ### The Hub
 
 The Hub's pages are in `hub/pages/` and its generator is in `devTools/hub/`.
-[`docs/techniques/hub-authoring.md`](repo:docs/techniques/hub-authoring.md) is the authoring
-guide, and [`hub/CLAUDE.md`](repo:hub/CLAUDE.md) and
-[`devTools/hub/CLAUDE.md`](repo:devTools/hub/CLAUDE.md) are the reference.
+[Writing Hub pages](hub:project/aekasha/hub-authoring) is the authoring guide, and
+[`hub/CLAUDE.md`](repo:hub/CLAUDE.md) and [`devTools/hub/CLAUDE.md`](repo:devTools/hub/CLAUDE.md)
+are the reference.
 [Code blocks](hub:project/aekasha/code-blocks) shows the code block syntax rendered. Two rules
 catch people out:
 

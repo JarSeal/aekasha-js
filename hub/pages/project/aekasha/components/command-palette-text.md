@@ -9,3 +9,9 @@ p805 Phase 6: `overlays/CommandPalette.ts` (its types in `CommandPaletteTypes.ts
 inert in `onOpen`), and section 3 binds Ctrl / ⌘ + K in the UI kit example; p806 lists the
 debugger's actions in one.
 :::
+
+::: note p580 Phase 2
+The scopes (`scopes`, `scope`, `onScopeChange`, `getScope` / `setScope`) and `refresh()`, for
+the Hub's search split into a Hub and a Documentation scope. The scopes are native radios, so the
+focus trap (`getFocusableElements`) now counts a radio group as one tab stop.
+:::

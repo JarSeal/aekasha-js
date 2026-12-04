@@ -16,6 +16,22 @@ export type HubConfig = {
    * a page's `aek:covers` for them
    */
   coverageIgnore: string[];
+  /**
+   * The search's scopes, in the palette's order (p580 D1): each its own payload, loaded the first
+   * time it's searched. A searchable page is in the scope listing its top-level section
+   * (`getPageSection`, so a nav parent's); one in no scope, or in two, is a build error.
+   */
+  searchScopes: HubSearchScopeConfig[];
+};
+
+/** A search scope (`HubConfig.searchScopes`) */
+export type HubSearchScopeConfig = {
+  /** Its files' and `<meta>`'s name: `hub-search-<key>.js`; letters, digits and `-` */
+  key: string;
+  /** The palette's tab, and the All tab's group */
+  label: string;
+  /** The top-level sections' paths (`features/`) */
+  sections: string[];
 };
 
 /** A heading of a page: the TOC's, the search's */

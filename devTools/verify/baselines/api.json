@@ -5842,7 +5842,9 @@
       "CommandPaletteProps": "TypeAlias",
       "PaletteCommand": "TypeAlias",
       "PaletteRowParts": "TypeAlias",
+      "PaletteScope": "TypeAlias",
       "PaletteSource": "TypeAlias",
+      "PaletteSourceContext": "TypeAlias",
       "PaletteSourceResult": "TypeAlias"
     },
     "src/_engine/ui/overlays/ContextMenu.ts": {
@@ -8774,7 +8776,9 @@
       "Pad2DValue",
       "PaletteCommand",
       "PaletteRowParts",
+      "PaletteScope",
       "PaletteSource",
+      "PaletteSourceContext",
       "PaletteSourceResult",
       "Popover",
       "PopoverProps",

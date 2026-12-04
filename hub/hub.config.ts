@@ -10,6 +10,13 @@ const hubConfig: HubConfig = {
   description:
     'Instructions, examples and API documentation for Ækasha, the WebGPU framework built on Three.js, Rapier and its own ECS.',
   coverageIgnore: [],
+  // Project is a dev section: in no public build, in the dev server's search. Techniques is a
+  // scope of its own: in the Hub scope it took both its files over their 400 KiB marks (p580)
+  searchScopes: [
+    { key: 'hub', label: 'Hub', sections: ['features/', 'examples/', 'version/', 'project/'] },
+    { key: 'techniques', label: 'Techniques', sections: ['techniques/'] },
+    { key: 'docs', label: 'Documentation', sections: ['documentation/'] },
+  ],
 };
 
 export default hubConfig;

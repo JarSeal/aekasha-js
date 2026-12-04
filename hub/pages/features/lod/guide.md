@@ -334,10 +334,10 @@ down the lanes.
 ## Read more
 
 - The [LOD example](hub:examples/lod).
-- [Terrain scatter](repo:docs/techniques/terrain-scatter.md): scatters on terrain blocks from
+- [Terrain scatter](hub:techniques/terrain-scatter): scatters on terrain blocks from
   Blender or the toolkit's generator, their cost, and the `cellSize` / `cullScreenSize` trade-off.
-- [Alpha-cut textures](repo:docs/techniques/asset-optimization.md#alpha-cut-textures) and
-  [Impostor atlases](repo:docs/techniques/asset-optimization.md#impostor-atlases) in the asset
+- [Alpha-cut textures](hub:techniques/asset-optimization#alpha-cut-textures) and
+  [Impostor atlases](hub:techniques/asset-optimization#impostor-atlases) in the asset
   optimization guide.
 - The API reference: [`aekasha/lod`](hub:documentation/aekasha/lod) and
   [`aekasha/instancing`](hub:documentation/aekasha/instancing).

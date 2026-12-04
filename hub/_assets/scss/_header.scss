@@ -303,8 +303,8 @@ html:not(.hubJs) .hubNavItem_hasMenu:focus-within > .hubNavDropdown {
   }
 }
 
-.hubThemeToggle {
-  // The icon shows the theme a click switches to
+// The header's toggle and the footer's: the icon shows the theme a click switches to
+[data-hub-theme-toggle] {
   .hubIcon_moon {
     display: none;
   }
@@ -320,69 +320,35 @@ html:not(.hubJs) .hubNavItem_hasMenu:focus-within > .hubNavDropdown {
   }
 }
 
-// Search and the toggle need JS
+// Search and the toggles need JS
 html:not(.hubJs) {
   .hubSearchButton,
-  .hubThemeToggle {
+  .hubThemeToggle,
+  .hubFooterThemeToggle,
+  .hubFooterThemeSep {
     display: none;
   }
 }
 
 // The desktop header's breakpoints are where its contents fit (measured at every 5 px from 960 to
-// 1800, p802 Phase 1, again in p103 Phase 4: at least 16 px left for the nav, the dev server's
-// header included). Up to 1099 px the version pill goes (the nav has Versions & Issues) and the nav
-// items narrow; up to 1249 the nav has no icons; up to 1499 the search box is its icon.
-@media (max-width: 1099px) and (min-width: $nav-collapse) {
-  .hubVersionPill {
-    display: none;
-  }
+// 1800, p802 Phase 1, again in p103 Phase 4 and p580 Phase 3: at least 16 px left for the nav, the
+// dev server's header included). Narrower than each, the header gives up in this order: the GitHub
+// link and the theme toggle (the footer has both), the search box's label (its icon stays), then
+// the nav's icons. With the nav's short labels (Docs, Versions) the version pill fits at 960.
+$header-tools-from: 1480px;
+$header-search-box-from: 1375px;
+$header-nav-icons-from: 1125px;
 
+@media (max-width: ($header-tools-from - 1px)) and (min-width: $nav-collapse) {
   .hubTools {
-    gap: 0.5rem;
-  }
-}
-
-// The dev server's header (with the Project button) fits where the public one does: the version
-// pill goes, the button is its icon until the header has its full width (96rem plus gutters), the
-// search box is narrower beside its label, and the narrowest one drops the GitHub link (the repo
-// is open locally)
-@media (min-width: $nav-collapse) {
-  .hubNavPanel:has(.hubDevNavLink) .hubVersionPill {
-    display: none;
-  }
-}
-
-@media (min-width: 1600px) {
-  .hubNavPanel:has(.hubDevNavLink) .hubSearchButton {
-    width: 13rem;
-  }
-}
-
-@media (max-width: 1099px) and (min-width: $nav-collapse) {
-  .hubNavPanel:has(.hubDevNavLink) .hubIconLink {
-    display: none;
-  }
-}
-
-@media (max-width: 1599px) and (min-width: $nav-collapse) {
-  .hubDevNavLink {
-    width: 2.25rem;
-    padding: 0;
-
-    // Its label stays for screen readers (the link's name) and as the tooltip (`title`)
-    span {
-      position: absolute;
-      width: 1px;
-      height: 1px;
-      overflow: hidden;
-      clip-path: inset(50%);
-      white-space: nowrap;
+    .hubIconLink,
+    .hubThemeToggle {
+      display: none;
     }
   }
 }
 
-// Narrower desktops: the search box becomes its icon, then the nav loses its icons
-@media (max-width: 1499px) and (min-width: $nav-collapse) {
+@media (max-width: ($header-search-box-from - 1px)) and (min-width: $nav-collapse) {
   .hubSearchButton {
     justify-content: center;
     width: 2.25rem;
@@ -403,7 +369,7 @@ html:not(.hubJs) {
   }
 }
 
-@media (max-width: 1249px) and (min-width: $nav-collapse) {
+@media (max-width: ($header-nav-icons-from - 1px)) and (min-width: $nav-collapse) {
   .hubNavList > .hubNavItem > .hubNavLink {
     padding: 0 0.5rem;
 
@@ -413,11 +379,35 @@ html:not(.hubJs) {
   }
 }
 
-// After the rule above, which it narrows: "Versions & Issues" and its chevron left 2 px at 960 in
-// the dev header
-@media (max-width: 1099px) and (min-width: $nav-collapse) {
-  .hubNavList > .hubNavItem > .hubNavLink {
-    padding: 0 0.375rem;
+// The dev server's header (with the Project button) fits where the public one does: the version
+// pill goes, the button is its icon until the header has its full width (96rem plus gutters), and
+// the search box is narrower beside its label
+@media (min-width: $nav-collapse) {
+  .hubNavPanel:has(.hubDevNavLink) .hubVersionPill {
+    display: none;
+  }
+}
+
+@media (min-width: 1600px) {
+  .hubNavPanel:has(.hubDevNavLink) .hubSearchButton {
+    width: 13rem;
+  }
+}
+
+@media (max-width: 1599px) and (min-width: $nav-collapse) {
+  .hubDevNavLink {
+    width: 2.25rem;
+    padding: 0;
+
+    // Its label stays for screen readers (the link's name) and as the tooltip (`title`)
+    span {
+      position: absolute;
+      width: 1px;
+      height: 1px;
+      overflow: hidden;
+      clip-path: inset(50%);
+      white-space: nowrap;
+    }
   }
 }
 

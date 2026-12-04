@@ -1,7 +1,8 @@
 /**
  * The command palette's checks (`yarn verify:ui`), next to its demo (`palette.ts`): plain data.
- * Its four Hub buttons are its states; the scripts type, move, choose and close, and one drives
- * the Hub's header search, which is this palette (p805 Phase 7 section 2).
+ * Its five Hub buttons are its states; the scripts type, move, choose, switch the search's scopes
+ * (p580 Phase 2) and close, and one drives the Hub's header search, which is this palette (p805
+ * Phase 7 section 2).
  */
 import type { UiDemoChecks } from '../_componentChecks';
 
@@ -9,11 +10,15 @@ const PALETTE = '#hudRoot .aekCommandPalette';
 const INPUT = `${PALETTE} .aekCommandPalette__input`;
 const STATUS = `${PALETTE} .aekCommandPalette__status`;
 const ACTIVE = `${PALETTE} .aekCommandPalette__option[aria-selected='true']`;
+/** The selected scope's tab text, and its radio */
+const SCOPE = `${PALETTE} .aekCommandPalette__scope:has(:checked) .aekCommandPalette__scopeLabel`;
+const SCOPE_INPUT = `${PALETTE} .aekCommandPalette__scopeInput:checked`;
 /** The Hub's header search (`_search.ts`: the palette with the id `hubSearch`) */
 const HUB_SEARCH = '#hudRoot #hubSearch';
 const HUB_INPUT = `${HUB_SEARCH} .aekCommandPalette__input`;
 const HUB_STATUS = `${HUB_SEARCH} .aekCommandPalette__status`;
 const HUB_ACTIVE = `${HUB_SEARCH} .aekCommandPalette__option[aria-selected='true']`;
+const HUB_SCOPE = `${HUB_SEARCH} .aekCommandPalette__scope:has(:checked) .aekCommandPalette__scopeLabel`;
 /** The demo box's own status line, under its buttons */
 const DEMO_STATUS = '[data-hub-demo="commandPalette"] .hubDemoLine';
 
@@ -83,9 +88,51 @@ export const PALETTE_CHECKS: Record<string, UiDemoChecks> = {
         ],
       },
       {
+        // p580 D4
+        name: 'the search’s scopes: Alt + arrows in the input switch them (wrapping) and ask again at once; Shift+Tab reaches the selected one, whose arrows are the radios’; the texts fill in after the index',
+        steps: [
+          { focusBox: 'Search the pages' },
+          { press: 'Enter' },
+          { expectText: SCOPE, text: 'All' },
+          {
+            expectAttr: `${PALETTE} .aekCommandPalette__scopes`,
+            name: 'role',
+            value: 'radiogroup',
+          },
+          { type: 'tab' },
+          { expectText: STATUS, text: '3 results' },
+          // The texts come a second after the index: `refresh()` keeps the active row
+          { expectText: `${ACTIVE} .hubDemoPaletteTitle`, text: 'Lists' },
+          { expectText: `${ACTIVE} .hubDemoPaletteText mark`, text: 'tab' },
+          { press: 'Alt+ArrowRight' },
+          { expectFocus: INPUT },
+          { expectText: SCOPE, text: 'Core' },
+          { expectText: STATUS, text: '1 result' },
+          { expectText: `${ACTIVE} .hubDemoPaletteTitle`, text: 'Tabs' },
+          { expectText: DEMO_STATUS, text: 'Search in: Core' },
+          { press: 'Alt+ArrowRight' },
+          { expectText: SCOPE, text: 'Data' },
+          { expectText: STATUS, text: '2 results' },
+          { press: 'Alt+ArrowLeft' },
+          { press: 'Alt+ArrowLeft' },
+          { press: 'Alt+ArrowLeft' },
+          { expectText: SCOPE, text: 'Overlays' },
+          { expectText: STATUS, text: 'No pages for “tab”.' },
+          { expectFocus: INPUT },
+          { press: 'Shift+Tab' },
+          { expectFocus: SCOPE_INPUT },
+          { press: 'ArrowRight' },
+          { expectText: SCOPE, text: 'All' },
+          { expectText: STATUS, text: '3 results' },
+          { press: 'Escape' },
+          { expectCount: PALETTE, count: 0 },
+          { expectFocusBox: 'Search the pages' },
+        ],
+      },
+      {
         // p805 Phase 7 section 2: the Hub's own search is this palette (`_search.ts`); the
         // library page has the header like every page
-        name: 'the Hub’s header search: ⌘K / Ctrl+K opens it over an inert page, its index loads, Escape gives the focus back, the query is kept, Enter opens the result’s section',
+        name: 'the Hub’s header search: ⌘K / Ctrl+K opens it over an inert page on All, its scopes load; Alt + → its Hub tab; Escape gives the focus back, the query and the tab are kept, Enter opens the result’s section',
         steps: [
           { focusPage: '[data-hub-search]' },
           { press: 'Control+k' },
@@ -93,10 +140,23 @@ export const PALETTE_CHECKS: Record<string, UiDemoChecks> = {
           { expectText: HUB_STATUS, text: 'Search the pages, their sections and code.' },
           { expectCount: 'body > .hubHeader[inert], body > .hubLayout[inert]', count: 2 },
           { expectCount: 'html.hubSearchOpen', count: 1 },
+          // p580 D5: the session's first open, on a page outside the documentation
+          { expectText: HUB_SCOPE, text: 'All' },
           { type: 'showing live data' },
-          { expectText: `${HUB_SEARCH} .aekCommandPalette__groupLabel`, text: 'Features' },
+          // p580: the All tab's groups are the scopes (Hub, Techniques, Documentation), their
+          // labels counting the results (which every page edit moves), and the section leads a
+          // Hub result's crumbs
+          { expectCount: `${HUB_SEARCH} .aekCommandPalette__groupLabel`, count: 3 },
           { expectText: `${HUB_ACTIVE} .hubSearchTitle`, text: 'Showing live data' },
+          {
+            expectText: `${HUB_ACTIVE} .hubSearchCrumbs`,
+            text: 'Features › UI kit › Data display',
+          },
+          // The Hub tab: grouped by section again, which the crumbs leave out
+          { press: 'Alt+ArrowRight' },
+          { expectText: HUB_SCOPE, text: 'Hub' },
           { expectText: `${HUB_ACTIVE} .hubSearchCrumbs`, text: 'UI kit › Data display' },
+          { expectText: `${HUB_ACTIVE} .hubSearchTitle`, text: 'Showing live data' },
           { press: 'ArrowDown' },
           { press: 'ArrowUp' },
           { expectText: `${HUB_ACTIVE} .hubSearchTitle`, text: 'Showing live data' },
@@ -106,6 +166,7 @@ export const PALETTE_CHECKS: Record<string, UiDemoChecks> = {
           { expectCount: '[inert]', count: 0 },
           { press: 'Control+k' },
           { expectValue: HUB_INPUT, value: 'showing live data' },
+          { expectText: HUB_SCOPE, text: 'Hub' },
           { expectText: `${HUB_ACTIVE} .hubSearchTitle`, text: 'Showing live data' },
           { pressToNavigate: 'Enter' },
           { expectUrl: '/features/ui-kit/data/#showing-live-data' },

@@ -194,7 +194,7 @@ One of the engine's own:
 
 - The [quick start](hub:examples/quick-start): the dev environment and the smallest complete
   scene.
-- The handbook's [Procedural textures](repo:docs/techniques/procedural-textures.md): bakes for
+- Techniques' [Procedural textures](hub:techniques/procedural-textures): bakes for
   surfaces, what they cost against an imported texture, and exporting one.
 - The API reference: [`render/`](hub:documentation/aekasha/render) of `aekasha` (the renderer, snapshots and texture bakes) and
   [`aekasha/postfx`](hub:documentation/aekasha/postfx).

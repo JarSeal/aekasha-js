@@ -12,7 +12,7 @@ import type { HubPageTree } from './pages';
 import { PAGE_IMAGES_URL_DIR, ROOT, toRepoPath } from './paths';
 import { readMarkdownHeadings } from './repoFiles';
 import type { HubAppScenes } from './scenes';
-import { fillSbpPlaceholder, SBP_PLACEHOLDER_REGEX } from './sbp';
+import { fillSbpPlaceholder, replaceSbpPlaceholders } from './sbp';
 import { SBP_REPORT_FILE, type SbpReportFile } from '../sbp/report';
 import type { HubBuildMode, HubHeading, HubPage } from './types';
 
@@ -28,7 +28,7 @@ import type { HubBuildMode, HubHeading, HubPage } from './types';
  *   checked after every page is rendered (`HubMarkdownEnv.links`);
  * - `api:` links (`[loadScene](api:loadScene)`), resolved against the API model as
  *   they're rendered: an unknown or ambiguous name is an error listing the candidates;
- * - `repo:` links (`[budgets](repo:docs/techniques/asset-optimization.md#budgets)`): a file
+ * - `repo:` links (`[notes](repo:devTools/assetPipeline/CLAUDE.md#asset-pipeline)`): a file
  *   from the repo root, checked with its `#heading` (a Markdown file's, GitHub's anchor) or
  *   `#L<line>`; GitHub at the build's commit in `public`, the editor in `dev`;
  * - relative images, copied (PNG and JPEG to WebP) to `_assets/images/pages/<page path>`.
@@ -600,14 +600,14 @@ export const renderMarkdownText = (
 };
 
 /**
- * `{{sbp:…}}` in a slot's Markdown (p611 D9), filled before it's parsed (code blocks too); a
- * line's text changes, never the line count
+ * `{{sbp:…}}` in a slot's Markdown (p611 D9), filled before it's parsed (code blocks too; an
+ * escaped `\{{sbp:…}}` is written out as it is); a line's text changes, never the line count
  */
 const fillSbpPlaceholders = (text: string, file: string, env: HubMarkdownEnv) =>
   text
     .split('\n')
     .map((lineText, i) =>
-      lineText.replace(SBP_PLACEHOLDER_REGEX, (_match, ref: string) => {
+      replaceSbpPlaceholders(lineText, (ref) => {
         env.includes.push(SBP_REPORT_FILE);
         return fillSbpPlaceholder(ref, {
           mode: env.mode,

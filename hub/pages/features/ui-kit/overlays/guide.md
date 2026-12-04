@@ -493,13 +493,45 @@ const search = createCommandPalette<PageResult>({
 its `appendMarked` marks the terms in a text it appends, as text: never HTML. The option element
 around it, its ARIA and the active row's look stay the palette's.
 
-| Command palette |                                                                                                                                                                                                                                                                                                       |
-| --------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Props           | [`CommandPaletteProps`](api:CommandPaletteProps) (a command: [`PaletteCommand`](api:PaletteCommand); a source: [`PaletteSource`](api:PaletteSource))                                                                                                                                                  |
-| Parts           | `.aekCommandPalette` (over the HUD at `--aek-z-palette`, its background the backdrop) > `__panel` > `__field` (`__icon`, `__input`, `__close`), `__results` (`__group`, `__groupLabel`, `__option` with `__optionIcon`, `__optionLabel`, `__optionDescription`, `__optionKbd`), `__status`, `__hints` |
-| Custom props    | `--aek-command-palette-width`, `-max-height`, `-top` (the panel's), `--aek-command-palette-active-color` (the active row's bar)                                                                                                                                                                       |
-| Keys            | In the input, which keeps the focus: Up / Down move (wrapping), PageUp / PageDown by a box of rows, Enter chooses, Escape closes (it never clears first); Home / End are the input's. Tab moves between the input and Close only                                                                      |
-| Assistive tech  | A modal dialog named by `label`; the input a combobox over a listbox (`aria-activedescendant`), each group a named group; the count, hints and errors in a status line; the rest of the HUD inert while it's open                                                                                     |
+### Scopes
+
+`scopes` split what a source searches into parts, a "Search in" row of tabs between the input and
+the results: this Hub's search has All, Hub, Techniques and Documentation. The selected one's key
+is the source's `scope`, and choosing another asks the source again at once, without the typing
+pause.
+`scope` picks the one it starts on (else the first), `setScope` changes it from code and
+`getScope` reads it; `onScopeChange` hears only the user's choices, so you can keep the last one
+for the next open.
+
+```ts
+const search = createCommandPalette<PageResult>({
+  label: 'Search the docs',
+  scopes: [
+    { key: 'all', label: 'All' },
+    { key: 'guides', label: 'Guides' },
+    { key: 'api', label: 'API' },
+  ],
+  scope: lastScope,
+  onScopeChange: (key) => (lastScope = key),
+  source: (query, { scope }) => searchIndex(query, scope), // Your search
+});
+```
+
+Alt + Left / Right in the input move to the previous or next scope, wrapping, and the hints footer
+lists them. The tabs are a radio group: Shift+Tab from the input reaches the selected one, where
+the arrows are the browser's radio keys, and a click on a tab leaves the focus in the input.
+
+When a source gets more of its data after it has answered (a search's snippets, loaded after its
+index), `refresh()` asks it again for the query shown, keeping the active row and the scroll while
+its command is still there.
+
+| Command palette |                                                                                                                                                                                                                                                                                                                                                                      |
+| --------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Props           | [`CommandPaletteProps`](api:CommandPaletteProps) (a command: [`PaletteCommand`](api:PaletteCommand); a source: [`PaletteSource`](api:PaletteSource), [`PaletteSourceContext`](api:PaletteSourceContext); a scope: [`PaletteScope`](api:PaletteScope))                                                                                                                |
+| Parts           | `.aekCommandPalette` (over the HUD at `--aek-z-palette`, its background the backdrop) > `__panel` > `__field` (`__icon`, `__input`, `__close`), `__scopes` (`__scope` with `__scopeInput` and `__scopeLabel`), `__results` (`__group`, `__groupLabel`, `__option` with `__optionIcon`, `__optionLabel`, `__optionDescription`, `__optionKbd`), `__status`, `__hints` |
+| Custom props    | `--aek-command-palette-width`, `-max-height`, `-top` (the panel's), `--aek-command-palette-active-color` (the active row's bar)                                                                                                                                                                                                                                      |
+| Keys            | In the input, which keeps the focus: Up / Down move (wrapping), PageUp / PageDown by a box of rows, Enter chooses, Escape closes (it never clears first), Alt + Left / Right switch the scope (wrapping); Home / End are the input's. Tab moves between the input, Close and the selected scope only, where the arrows are the radios'                               |
+| Assistive tech  | A modal dialog named by `label`; the input a combobox over a listbox (`aria-activedescendant`), each group a named group; the scopes a radio group named "Search in" (`scopesLabel`); the count, hints and errors in a status line; the rest of the HUD inert while it's open                                                                                        |
 
 On a narrow screen (below 640 px of the HUD: a phone, a small embed) the panel takes the whole HUD,
 and the key hints under it hide where there's no hover (a touch screen). It covers the HUD only: a
@@ -542,7 +574,8 @@ the focus) is on one stack, and the kit keeps the same rules for all of them:
 - [`createMenu`](api:createMenu) ([`MenuItem`](api:MenuItem)),
   [`createSplitButton`](api:createSplitButton) and [`createContextMenu`](api:createContextMenu).
 - [`createCommandPalette`](api:createCommandPalette) ([`PaletteCommand`](api:PaletteCommand),
-  [`PaletteSource`](api:PaletteSource), [`CommandPalette`](api:CommandPalette)).
+  [`PaletteSource`](api:PaletteSource), [`PaletteScope`](api:PaletteScope),
+  [`CommandPalette`](api:CommandPalette)).
 
 ## Read more
 

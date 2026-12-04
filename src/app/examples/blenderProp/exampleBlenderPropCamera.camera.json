@@ -1,0 +1,16 @@
+{
+  "$schema": "../../../../.schemas/camera.schema.json",
+  "camProps": {
+    "type": "PERSPECTIVE",
+    "fov": 45,
+    "near": 0.1,
+    "far": 80,
+    "position": { "x": 3.3, "y": 2.6, "z": 4.6 },
+    "lookAtPoint": { "x": 0, "y": 0.8, "z": 0 },
+    "active": true
+  },
+  "entityOpts": {
+    "appId": "exampleBlenderPropCamera",
+    "debugData": { "name": "Blender prop example camera" }
+  }
+}

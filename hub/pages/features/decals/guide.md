@@ -80,8 +80,8 @@ await spawnDecalAsync(hits, {
   [`dispose()`](api:DecalPools.DecalPool) does it sooner.
 - Measured on a terrain block's walk (`terrainBlockTest`; AMD RDNA 3, Windows Chrome): 128
   footprints and 64 track segments in two pools were 2 render objects against 192 separate
-  meshes, and the CPU frame about 1 ms lower on WebGPU and WebGL2 (the figures: the handbook's
-  [Decals](repo:docs/techniques/decals.md#performance)).
+  meshes, and the CPU frame about 1 ms lower on WebGPU and WebGL2 (the figures: Techniques'
+  [Decals](hub:techniques/decals#performance)).
 
 ## Placed decals
 
@@ -574,7 +574,7 @@ so tint it to the surface with its `color`: the showcase darkens its cracks to r
 - **A text decal:** its glyphs' samples where it lies, or inside its rect in a material; see
   [What text decals cost](#what-text-decals-cost).
 
-The handbook's [Decals](repo:docs/techniques/decals.md#performance) has the measured figures.
+Techniques' [Decals](hub:techniques/decals#performance) has the measured figures.
 
 ## Scene changes
 
@@ -667,9 +667,9 @@ variants.
 
 ## Read more
 
-- The handbook: [Decals](repo:docs/techniques/decals.md): which kind to use, the atlases' maps and
+- Techniques: [Decals](hub:techniques/decals): which kind to use, the atlases' maps and
   your own cells, text decals, every parameter, the variations and the checklist; decals on terrain blocks:
-  [Terrain decals](repo:docs/techniques/terrain-decals.md).
+  [Terrain decals](hub:techniques/terrain-decals).
 - The example: the [text showcase](hub:examples/text), whose Decals station has every kind.
 - The API reference: [`aekasha/decals`](hub:documentation/aekasha/decals).
 

@@ -3,7 +3,9 @@
  * size, on the overlays page's part of the library. Two palettes: an editor's commands, ranked by
  * the kit, and a search through a `source` (the Hub's own search's shape: a first answer that's a
  * promise while its index loads, then answers at once; rows with a breadcrumb and a snippet, each a
- * link to the library page's section, which the overlays page's `::: demo` doesn't have).
+ * link to the library page's section, which the overlays page's `::: demo` doesn't have). The
+ * search has scopes (p580 D4: All and one per page) and, as the Hub's, its texts load after the
+ * index: the rows show without them until `refresh()` fills them in.
  */
 import { CMP, createCommandPalette, getSvgIcon } from 'aekasha/ui';
 import type { PaletteCommand } from 'aekasha/ui';
@@ -59,12 +61,23 @@ const PAGES: { section: string; crumbs: string; title: string; anchor: string; t
   },
 ];
 
-/** The demo's search: every query word in a page's title or text */
-const searchPages = (query: string) => {
+/** The search's scopes: every page, or one page's sections */
+const SCOPES = [
+  { key: 'all', label: 'All' },
+  { key: 'core', label: 'Core' },
+  { key: 'data', label: 'Data' },
+  { key: 'overlays', label: 'Overlays' },
+];
+
+/** The demo's search: every query word in a page's title or text, in the scope's page (`all`:
+ * every page); the texts only once `hasText` */
+const searchPages = (query: string, scope: string | undefined, hasText: boolean) => {
   const words = query.toLowerCase().split(/\s+/).filter(Boolean);
   if (!words.length) return [];
-  const found = PAGES.filter((page) =>
-    words.every((word) => `${page.title} ${page.text}`.toLowerCase().includes(word))
+  const found = PAGES.filter(
+    (page) =>
+      (scope === 'all' || page.section.toLowerCase() === scope) &&
+      words.every((word) => `${page.title} ${page.text}`.toLowerCase().includes(word))
   );
   return {
     commands: found.slice(0, 4).map(
@@ -74,7 +87,7 @@ const searchPages = (query: string) => {
         group: page.section,
         href: `#${page.anchor}`,
         crumbs: page.crumbs,
-        text: page.text,
+        text: hasText ? page.text : '',
       })
     ),
     total: found.length,
@@ -157,6 +170,9 @@ const initPaletteDemo: Demo = (box) => {
     onRecentChange: (ids) => (recent = ids),
   });
 
+  let loaded: Promise<void> | null = null;
+  let isLoaded = false;
+  let hasText = false;
   const searchPalette = createCommandPalette<PageResult>({
     id: PALETTE_ID('Search'),
     label: 'Search the pages',
@@ -164,26 +180,31 @@ const initPaletteDemo: Demo = (box) => {
     loadingText: 'Loading the index…',
     hints: { select: 'to open' },
     emptyText: (query) => `No pages for “${query.trim()}”.`,
-    source: (() => {
-      let loaded: Promise<void> | null = null;
-      let isLoaded = false;
-      return (query: string) => {
-        if (isLoaded || !query.trim()) return searchPages(query);
-        // The first search loads the index, as the Hub's does (1.5 s: long enough for
-        // `yarn verify:ui`'s script to see the loading status after its key's settle)
-        loaded ??= new Promise<void>((resolve) => setTimeout(resolve, 1500)).then(() => {
-          isLoaded = true;
-        });
-        return loaded.then(() => searchPages(query));
-      };
-    })(),
+    scopes: SCOPES,
+    onScopeChange: (key) =>
+      say(`Search in: ${SCOPES.find((scope) => scope.key === key)?.label ?? key}`),
+    source: (query, { scope }) => {
+      if (isLoaded || !query.trim()) return searchPages(query, scope, hasText);
+      // The first search loads the index, as the Hub's does (1.5 s: long enough for
+      // `yarn verify:ui`'s script to see the loading status after its key's settle), and the
+      // texts a second after it: the rows show without them until `refresh()`
+      loaded ??= new Promise<void>((resolve) => setTimeout(resolve, 1500)).then(() => {
+        isLoaded = true;
+        setTimeout(() => {
+          hasText = true;
+          searchPalette.refresh();
+        }, 1000);
+      });
+      return loaded.then(() => searchPages(query, scope, hasText));
+    },
     renderRow: (page, { appendMarked }) => {
       const row = CMP({ class: 'hubDemoPaletteRow' });
       row.add({ tag: 'span', class: 'hubDemoPaletteCrumbs', text: page.crumbs });
       const title = row.add({ tag: 'span', class: 'hubDemoPaletteTitle' });
       appendMarked(title.elem, page.label);
-      const text = row.add({ tag: 'span', class: 'hubDemoPaletteText' });
-      appendMarked(text.elem, page.text);
+      if (page.text) {
+        appendMarked(row.add({ tag: 'span', class: 'hubDemoPaletteText' }).elem, page.text);
+      }
       return row;
     },
     onSelect: (page) => say(`Opened: ${page.label}`),
@@ -193,7 +214,14 @@ const initPaletteDemo: Demo = (box) => {
   addButton(group, 'Open the commands', () => commandsPalette.open({ query: '' }));
   addButton(group, 'Open with “tog”', () => commandsPalette.open({ query: 'tog' }));
   addButton(group, 'Open with “zz”', () => commandsPalette.open({ query: 'zz' }));
-  addButton(group, 'Search the pages', () => searchPalette.open({ query: '' }));
+  addButton(group, 'Search the pages', () => {
+    searchPalette.setScope('all');
+    searchPalette.open({ query: '' });
+  });
+  addButton(group, 'Search in Data', () => {
+    searchPalette.setScope('data');
+    searchPalette.open({ query: '' });
+  });
   box.append(status);
 };
 
