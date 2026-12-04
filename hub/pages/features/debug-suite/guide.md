@@ -601,7 +601,7 @@ it takes the material editor's preview too.
     isn't a card with its background sets its own with
     [`setHubImageDefaults`](api:setHubImageDefaults).
   - **Clipboard only:** a PNG on the clipboard, no file.
-  - **Show only:** nothing saved: the image shows in the window.
+  - **Show only** (the default): nothing saved: the image shows in the window.
 - **After a snapshot:** the window shows it with its size and what became of it, with **Copy**,
   **Open** (in a new tab) and **Download**, so an image you only looked at can still be kept.
   **Copy to the clipboard too** copies every saved snapshot as well.

@@ -82,7 +82,7 @@ export const DEFAULT_SNAPSHOT_SETTINGS: Readonly<SnapshotSettings> = {
   format: 'PNG',
   quality: 0.92,
   fileName: DEFAULT_SNAPSHOT_FILE_NAME,
-  destination: 'DOWNLOADS',
+  destination: 'SHOW_ONLY',
   copyToClipboard: false,
   framingGuide: true,
 };
