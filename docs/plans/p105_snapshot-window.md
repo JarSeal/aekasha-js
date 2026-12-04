@@ -1,4 +1,4 @@
-Status: in progress | Phase 1 implemented
+Status: in progress | Phases 1-2 implemented
 Category: Snapshot, Debugger
 Related: `src/_engine/kernel/render/CLAUDE.md` (Snapshots), `src/_engine/debug/CLAUDE.md` (the Æ menu, the debug keys, the dev files), `hub/CLAUDE.md` and `docs/techniques/hub-authoring.md` (Hub images)
 
@@ -204,11 +204,28 @@ As built:
 - The window's rows refresh on a 500 ms timer while it's open, cleared with the content.
 - `_dbg__OnScreenTools.ts` exports its key hint helper as `getDebugKeyHint` (the Take button's).
 
-### Phase 2: The picked folder
+### Phase 2: The picked folder — done
 
 1. `debug/snapshot/_dbg__SnapshotFolder.ts`: the picker, the IndexedDB handle, the permission
    flow, the taken-name counter and the fallback (D4); the Folder rows and "Set as default".
 2. Tests: the fallback decisions and the name counter with a stub directory handle.
+
+As built:
+
+- `snapshot/_dbg__SnapshotFolder.ts`: `showDirectoryPicker({ id: 'aekSnapshots', mode:
+  'readwrite' })`, this session's folder, the default in IndexedDB (`aek-debug-snapshot`, store
+  `folder`, key `default`; read once per page at the window's first build, the session starting
+  from it unless a folder was picked meanwhile), `ensureFolderPermissionAsync` (query, else
+  request; a throw, eg. no user activation, is a refusal), `getFreeSnapshotFileNameAsync` (`-2`,
+  `-3`, … before the extension; a directory of the name counts as taken) and
+  `writeSnapshotToFolderAsync` (never rejects: `SAVED` with the name, or `FALLBACK` with why).
+- The take settles its save target before it renders: the folder (the picker opened when none is
+  chosen) and its permission, so both run inside the press's user activation (Chrome's lasts
+  5 s; an 8K render may not). A cancelled picker takes nothing ("No folder chosen"); a refused
+  permission, a gone folder or a failed write download with a warning toast saying why.
+- The kit's select has no disabled option: where the browser can't pick a folder, Folder isn't in
+  the list and a note says why; a stored Folder reads as Downloads there (the setting kept).
+- "Reset default" clears the stored default only; the session keeps its folder.
 
 ### Phase 3: Hub images and the app's tab
 
@@ -218,6 +235,40 @@ As built:
    `src/index.ts`.
 3. Save every Hub image whose scene shows the same as before through the window and check each is
    "unchanged" (the same pixels prove the move).
+
+As built (awaiting review: mark the phase done once the Hub images check "unchanged"):
+
+- The window's module was split for its size (730 lines after Phase 2): `_dbg__SnapshotState.ts`
+  (the stored settings and the settings a take uses, the canvas size, the picked camera, the
+  PostFX reason, the samples, the file name, `setSnapshotChangeListener` /
+  `notifySnapshotChange`), `_dbg__SnapshotTake.ts` (the take, the save targets, the clipboard, the
+  last snapshot) and `_dbg__SnapshotWindow.ts` (the rows, the last snapshot's section, the window).
+- `_dbg__HubImage.ts`: `toHubImagePath(sceneId, sceneFile)` (`.` and `..` folded, either
+  separator), `getHubImagePath(sceneId)` (through `getGeneratedSceneData`), `getHubImageStart`
+  (`HUB_CARD` / `HUB_HERO` and the background from the defaults) and `writeHubImageAsync`
+  (`SAVED`, `UNCHANGED`, or `UNAVAILABLE` with the dev files' reason, the take then downloading
+  it with the path to put it at; a `CONFLICT` rejects with "save again"). The devTools side is
+  `devTools/hub/scenes.ts`' `getHubImageFile`, pulled out of `loadAppScenes`; both tests
+  (`_dbg__HubImage.test.ts`, `devTools/hub/scenes.test.ts`) hold the same case table. One shared
+  file isn't possible: the devTools can't import a `_dbg__` module (`engineImports.test.ts`).
+- `setHubImageDefaults({ sceneId, size?, transparent? })` and `HubImageDefaults` on
+  `aekasha/debug` (the map in the thin `debug/Snapshot.ts`, so a call before the first open counts;
+  a later call for a scene replaces its defaults; folded out of a production build). API baseline
+  recorded.
+- The Hub image destination: always offered, the format PNG (the Format and File name rows
+  disabled, Quality hidden), the Take button disabled outside the Runtime view ("A Hub image is
+  of the Runtime view: switch back to it."). The size and the background are the scene's Hub
+  image's: the defaults, and the window's changes to the size preset, width, height or background
+  kept per scene for the session (`hubEdits`), never stored; every other setting is stored as
+  usual. The camera, PostFX, samples and helpers rows stay the user's (the old tab's were the
+  active camera, PostFX, Auto samples and no helpers: those reproduce its images).
+- The app: `src/app/examples/_dbg__exampleHub.ts` removed, `src/app/shared/_dbg__hubImageDefaults.ts`
+  (`banner` transparent, `exampleHubHero` `HERO`) called from `src/index.ts`' debug block. The
+  scene runner's `exampleDebugTab` and `lodShowcase` configurations no longer open the
+  `exampleHub` tab (`devTools/verify/scenes.config.ts`): their `drawer.exampleHub` shots go with
+  `yarn verify:scenes --update`.
+- Phase 5 still has `hub/CLAUDE.md`'s Hub image bullet naming the tab, `OTHER_HUB_SCENES` and
+  `TRANSPARENT_HUB_SCENES` (both gone: every app scene can save one).
 
 ### Phase 4: The framing guide
 

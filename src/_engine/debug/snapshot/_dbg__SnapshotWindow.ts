@@ -1,12 +1,8 @@
-// The snapshot window (p105 D1, D3, D6): one debugger window with a snapshot's settings and a Take
+// The snapshot window (p105 D1, D3): one debugger window with a snapshot's settings and a Take
 // button, opened from the Æ menu's "Take snapshot…" or the `sc-snapshot` key (`debug/Snapshot.ts`,
-// the thin entry), kept in editor views. A take settles where it saves first (a picked folder and
-// its permission, `_dbg__SnapshotFolder.ts`, while the press's user activation lasts), renders
-// with `takeSnapshotAsync`, encodes the image and saves it (the folder, else the downloads with a
-// warning), then shows its thumbnail with Copy and Open. One at a time: the scene, view and
-// settings are read when it starts, so a scene switch during the render saves the image named
-// after the scene it started in.
-import * as THREE from 'three/webgpu';
+// the thin entry), kept in editor views. Its rows read and write `_dbg__SnapshotState.ts`; the
+// take and the saves are `_dbg__SnapshotTake.ts`; after a take it shows the last snapshot's
+// thumbnail with Copy and Open.
 import { CMP } from '../../ui/core/CMP';
 import type { CMPHandle } from '../../ui/core/CMPTypes';
 import { createButton, type Button } from '../../ui/components/Button';
@@ -17,30 +13,15 @@ import {
   registerDraggableWindow,
 } from '../../ui/overlays/windows/DraggableWindow';
 import type { PropertyGridItem } from '../../ui/forms/PropertyGridItems';
-import {
-  getActiveCamera,
-  getAllCamerasAsArray,
-  getCameraByAppId,
-} from '../../kernel/camera/Camera';
-import { getRenderer } from '../../kernel/render/Renderer';
-import { getRenderPipeline } from '../../kernel/render/RenderHooks';
-import {
-  MAX_SNAPSHOT_SIZE,
-  snapshotToBlobAsync,
-  takeSnapshotAsync,
-} from '../../kernel/render/Snapshot';
-import { getActiveViewId, isRuntimeViewActive } from '../../kernel/render/Views';
-import { getCurrentSceneId } from '../../kernel/scene/Scene';
-import { isCurrentlyLoading } from '../../kernel/scene/SceneLoader';
-import { lerror, lwarn } from '../../utils/Logger';
+import { getAllCamerasAsArray } from '../../kernel/camera/Camera';
+import { MAX_SNAPSHOT_SIZE } from '../../kernel/render/Snapshot';
+import { isRuntimeViewActive } from '../../kernel/render/Views';
+import { lerror } from '../../utils/Logger';
 import { addDebugToast } from '../DebuggerGUI';
-import { encodePNG } from '../DevFiles';
 import { SNAPSHOT_WINDOW_ID } from '../Snapshot';
 import { getDebugKeyHint } from '../_dbg__OnScreenTools';
 import { createDebugWindowGrid, getNoteItem, type DebugWindowGrid } from '../_dbg__DebugWindowGrid';
-import { resolveSnapshotFileName, type SnapshotFileNameValues } from './_dbg__SnapshotFileName';
 import {
-  ensureFolderPermissionAsync,
   getSnapshotFolder,
   hasDefaultSnapshotFolder,
   isFolderPickerAvailable,
@@ -50,51 +31,50 @@ import {
   pickSnapshotFolderAsync,
   resetDefaultSnapshotFolderAsync,
   setSnapshotFolderAsDefaultAsync,
-  writeSnapshotToFolderAsync,
-  type SnapshotDirectoryHandle,
 } from './_dbg__SnapshotFolder';
 import {
-  DEFAULT_SNAPSHOT_SETTINGS,
   describeSnapshotAspect,
   estimateSnapshotMemoryBytes,
   formatSnapshotBytes,
   getPresetSize,
-  getSnapshotSize,
-  readSnapshotSettings,
   resolveSnapshotSamples,
   setSnapshotSide,
   SNAPSHOT_FORMATS,
   SNAPSHOT_MEMORY_WARNING_BYTES,
   SNAPSHOT_SIZE_PRESETS,
-  writeSnapshotSettings,
+  type SnapshotDestination,
   type SnapshotFormat,
   type SnapshotSettings,
-  type SnapshotSize,
   type SnapshotSizePreset,
 } from './_dbg__SnapshotSettings';
+import {
+  getCanvasSize,
+  getHubImageReason,
+  getNextSnapshotName,
+  getPostFxReason,
+  getSnapshotDestination,
+  getUsedSamples,
+  getUsedSettings,
+  getUsedSize,
+  isAntialiased,
+  isHubImageDestination,
+  isPickedCameraMissing,
+  isPostFxPath,
+  setSnapshotChangeListener,
+  updateSnapshotSettings,
+} from './_dbg__SnapshotState';
+import {
+  copySnapshotToClipboardAsync,
+  getLastSnapshot,
+  getTakeDisabledReason,
+  isSnapshotTaking,
+  takeSnapshotWithSettingsAsync,
+} from './_dbg__SnapshotTake';
 import styles from './SnapshotWindow.module.scss';
 
 /** The window's rows that change with the canvas, the scene or the clock (the file name's
  * time) are read again at this rate while it's open */
 const REFRESH_MS = 500;
-
-/** Read from localStorage on the first build, not at the module's load */
-let settings: SnapshotSettings = { ...DEFAULT_SNAPSHOT_SETTINGS };
-let areSettingsRead = false;
-let isTaking = false;
-/** `{n}`: the snapshots taken in this session */
-let takeCount = 0;
-
-type LastSnapshot = {
-  blob: Blob;
-  /** The thumbnail's, Open's and the download's URL, revoked when the next one replaces it */
-  url: string;
-  size: SnapshotSize;
-  fileName: string;
-  /** Where it went: 'Downloads', 'the folder "shots"' */
-  where: string;
-};
-let last: LastSnapshot | null = null;
 
 /** The open window's parts (null while it's closed) */
 type WindowParts = {
@@ -104,268 +84,31 @@ type WindowParts = {
 };
 let parts: WindowParts | null = null;
 
-// The settings
-
-const updateSettings = (partial: Partial<SnapshotSettings>) => {
-  settings = { ...settings, ...partial };
-  writeSnapshotSettings(settings);
-  // After the field's own write has finished: the rows that depend on it read it again
-  queueMicrotask(refreshWindow);
-};
-
-const canvasSize = new THREE.Vector2();
-
-/** The canvas's drawing buffer: what the screen shows, pixel for pixel */
-const getCanvasSize = (): SnapshotSize => {
-  const renderer = getRenderer();
-  if (renderer) renderer.getDrawingBufferSize(canvasSize);
-  else canvasSize.set(window.innerWidth * devicePixelRatio, window.innerHeight * devicePixelRatio);
-  return {
-    width: Math.max(1, Math.round(canvasSize.x)),
-    height: Math.max(1, Math.round(canvasSize.y)),
-  };
-};
-
-const getSize = () => getSnapshotSize(settings, getCanvasSize());
-
-/** The picked camera's object, or undefined for the active camera: `ACTIVE`, an editor view (it
- * renders its own), a camera that isn't in the scene, or the active camera picked by name */
-const getPickedCamera = () => {
-  if (settings.camera === 'ACTIVE' || !isRuntimeViewActive()) return undefined;
-  let camera: THREE.Camera | undefined;
-  try {
-    camera = getCameraByAppId(settings.camera);
-  } catch {
-    camera = undefined;
-  }
-  return camera === getActiveCamera() ? undefined : camera;
-};
-
-const isPickedCameraMissing = () =>
-  settings.camera !== 'ACTIVE' &&
-  isRuntimeViewActive() &&
-  !getAllCamerasAsArray().some((camera) => camera.appId === settings.camera);
-
-/** Why the snapshot can't go through the scene's PostFX, or null when it can */
-const getPostFxReason = () => {
-  if (!isRuntimeViewActive()) return 'An editor view renders without PostFX.';
-  if (settings.transparent) return 'A transparent background renders directly.';
-  if (getPickedCamera()) return 'Only the active camera renders through PostFX.';
-  if (!getRenderPipeline()) return 'The scene has no PostFX on.';
-  return null;
-};
-
-const isPostFxPath = () => settings.postFx && getPostFxReason() === null;
-
-const isAntialiased = () => ((getRenderer() as THREE.WebGPURenderer | null)?.samples ?? 0) > 0;
-
-const getSamples = (size: SnapshotSize) =>
-  resolveSnapshotSamples(settings.samples, size, isAntialiased());
-
-const getTakeDisabledReason = () => {
-  if (isCurrentlyLoading()) return 'Loading the scene…';
-  if (!getRenderer()) return 'The renderer isn’t ready.';
-  return null;
-};
-
-const getFormatInfo = (format: SnapshotFormat = settings.format) => SNAPSHOT_FORMATS[format];
-
-const getFileName = (from: SnapshotSettings, values: SnapshotFileNameValues) =>
-  `${resolveSnapshotFileName(from.fileName, values)}.${getFormatInfo(from.format).extension}`;
-
-/** The name the next snapshot gets, for the window's preview */
-const getNextFileName = () =>
-  getFileName(settings, {
-    scene: getCurrentSceneId() ?? 'scene',
-    view: getActiveViewId(),
-    date: new Date(),
-    ...getSize(),
-    n: takeCount + 1,
-  });
-
-// Saving
-
-const downloadBlob = (fileName: string, url: string) => {
-  const link = document.createElement('a');
-  link.href = url;
-  link.download = fileName;
-  document.body.append(link);
-  link.click();
-  link.remove();
-};
-
-/** A PNG of an encoded image (WebP, JPEG), for the clipboard: browsers take PNG only */
-const toPngAsync = async (blob: Blob) => {
-  if (blob.type === 'image/png') return blob;
-  const bitmap = await createImageBitmap(blob);
-  const canvas = new OffscreenCanvas(bitmap.width, bitmap.height);
-  canvas.getContext('2d')!.drawImage(bitmap, 0, 0);
-  bitmap.close();
-  return canvas.convertToBlob({ type: 'image/png' });
-};
-
-/** Copies an image to the clipboard as a PNG; warns with a toast when it can't */
-const copyToClipboardAsync = async (blob: Blob) => {
-  try {
-    if (!navigator.clipboard?.write || typeof ClipboardItem === 'undefined') {
-      throw new Error('This browser can’t copy images to the clipboard.');
-    }
-    // The promise, not its result: the browser keeps the press's user activation for it
-    await navigator.clipboard.write([new ClipboardItem({ 'image/png': toPngAsync(blob) })]);
-    return true;
-  } catch (err) {
-    addDebugToast({
-      type: 'warning',
-      title: 'Not copied to the clipboard',
-      message: err instanceof Error ? err.message : String(err),
-    });
-    return false;
-  }
-};
-
-const setLast = (snapshot: Omit<LastSnapshot, 'url'>) => {
-  if (last) URL.revokeObjectURL(last.url);
-  last = { ...snapshot, url: URL.createObjectURL(snapshot.blob) };
-  parts?.syncLast();
-  return last;
-};
-
-/** Where a take saves: the downloads (with why, when the folder couldn't be used), or the folder */
-type SaveTarget =
-  | { kind: 'DOWNLOADS'; fallbackReason?: string }
-  | { kind: 'FOLDER'; dir: SnapshotDirectoryHandle };
-
-/** Folder only where the browser can pick one: elsewhere a stored Folder is Downloads */
-const getDestination = () =>
-  settings.destination === 'FOLDER' && isFolderPickerAvailable() ? 'FOLDER' : 'DOWNLOADS';
-
-/**
- * The take's save target, settled before it renders: the folder (picked now when none is) and its
- * permission are asked for while the press's user activation lasts. Null: the picker was
- * cancelled, so nothing is taken.
- */
-const getSaveTargetAsync = async (
-  destination: SnapshotSettings['destination']
-): Promise<SaveTarget | null> => {
-  if (destination !== 'FOLDER' || !isFolderPickerAvailable()) return { kind: 'DOWNLOADS' };
-  await loadDefaultSnapshotFolderAsync();
-  const dir = getSnapshotFolder() ?? (await pickSnapshotFolderAsync());
-  if (!dir) return null;
-  queueMicrotask(refreshWindow);
-  if (!(await ensureFolderPermissionAsync(dir))) {
-    return {
-      kind: 'DOWNLOADS',
-      fallbackReason: `No permission to write to the folder "${dir.name}".`,
-    };
-  }
-  return { kind: 'FOLDER', dir };
-};
-
-/** Saves the image where the target says, falling back to the downloads with a warning toast */
-const saveAsync = async (target: SaveTarget, fileName: string, blob: Blob, size: SnapshotSize) => {
-  const sizeText = `${size.width} × ${size.height}`;
-  let fallbackReason = target.kind === 'DOWNLOADS' ? target.fallbackReason : undefined;
-  if (target.kind === 'FOLDER') {
-    const result = await writeSnapshotToFolderAsync(target.dir, fileName, blob);
-    if (result.status === 'SAVED') {
-      const where = `the folder "${target.dir.name}"`;
-      setLast({ blob, size, fileName: result.fileName, where });
-      addDebugToast({
-        title: 'Snapshot saved',
-        message: `${result.fileName} in ${where} (${sizeText})`,
-      });
-      return;
-    }
-    fallbackReason = result.reason;
-  }
-  const saved = setLast({ blob, size, fileName, where: 'Downloads' });
-  downloadBlob(fileName, saved.url);
-  if (fallbackReason) {
-    lwarn(`Snapshot downloaded instead: ${fallbackReason}`);
-    addDebugToast({
-      type: 'warning',
-      title: 'Snapshot downloaded instead',
-      message: `${fallbackReason} ${fileName} (${sizeText})`,
-    });
-    return;
-  }
-  addDebugToast({ title: 'Snapshot downloaded', message: `${fileName} (${sizeText})` });
-};
-
-/**
- * Takes a snapshot with the window's settings and saves it (see the module comment). A take
- * running, or a scene load, makes it a no-op; never rejects (a failure is a toast).
- * @internal
- */
-export const _takeSnapshotAsync = async () => {
-  if (isTaking || getTakeDisabledReason() !== null) return;
-  isTaking = true;
-  syncTakeButton();
-  // Everything the take needs is read now: a scene switch during the render changes none of it
-  const used = { ...settings };
-  const size = getSize();
-  const format = getFormatInfo(used.format);
-  const nameValues = {
-    scene: getCurrentSceneId() ?? 'scene',
-    view: getActiveViewId(),
-    date: new Date(),
-  };
-  const opts = {
-    ...size,
-    camera: getPickedCamera(),
-    postFx: used.postFx,
-    hideDebugHelpers: !used.showHelpers,
-    transparent: used.transparent,
-    samples: getSamples(size),
-  };
-  try {
-    const target = await getSaveTargetAsync(used.destination);
-    if (!target) {
-      addDebugToast({ type: 'warning', title: 'No snapshot taken', message: 'No folder chosen.' });
-      return;
-    }
-    const fileName = getFileName(used, { ...nameValues, ...size, n: ++takeCount });
-    const snapshot = await takeSnapshotAsync(opts);
-    // No scene check after the await (D6): the image exists, and saving it is what was asked
-    const blob =
-      used.format === 'PNG'
-        ? await encodePNG(snapshot)
-        : await snapshotToBlobAsync(snapshot, { type: format.type, quality: used.quality });
-    await saveAsync(target, fileName, blob, size);
-    if (used.copyToClipboard) await copyToClipboardAsync(blob);
-  } catch (err) {
-    const message = err instanceof Error ? err.message : String(err);
-    lerror(`The snapshot failed: ${message}`, err);
-    addDebugToast({ type: 'alert', title: 'The snapshot failed', message });
-  } finally {
-    isTaking = false;
-    syncTakeButton();
-  }
-};
-
-// The window
-
-function syncTakeButton() {
+const syncTakeButton = () => {
   if (!parts) return;
   const { takeButton } = parts;
   const reason = getTakeDisabledReason();
-  if (takeButton.isLoading() !== isTaking) takeButton.setLoading(isTaking);
+  if (takeButton.isLoading() !== isSnapshotTaking()) takeButton.setLoading(isSnapshotTaking());
   if (takeButton.isDisabled() !== (reason !== null)) {
     takeButton.setDisabled(reason !== null, reason ?? undefined);
   }
-}
+};
 
-function refreshWindow() {
+const refreshWindow = () => {
   if (!parts) return;
   parts.grid.grid.refresh();
+  parts.syncLast();
   syncTakeButton();
-}
+};
+
+// The rows
 
 const getSizeOptions = () => {
   const canvas = getCanvasSize();
+  const used = getUsedSettings();
   return SNAPSHOT_SIZE_PRESETS.map(({ id, label }) => {
     if (id === 'CUSTOM') return { label, value: id };
-    const { width, height } = getPresetSize(id, settings, canvas);
+    const { width, height } = getPresetSize(id, used, canvas);
     return { label: `${label} (${width} × ${height})`, value: id };
   });
 };
@@ -376,7 +119,7 @@ const getCameraOptions = () => [
 ];
 
 const getSamplesOptions = () => {
-  const auto = resolveSnapshotSamples('AUTO', getSize(), isAntialiased());
+  const auto = resolveSnapshotSamples('AUTO', getUsedSize(), isAntialiased());
   return [
     { label: `Auto (${auto || 'off'})`, value: 'AUTO' },
     { label: 'Off', value: 0 },
@@ -386,8 +129,8 @@ const getSamplesOptions = () => {
 };
 
 const getMemoryText = () => {
-  const size = getSize();
-  const bytes = estimateSnapshotMemoryBytes(size, isPostFxPath() ? 0 : getSamples(size));
+  const size = getUsedSize();
+  const bytes = estimateSnapshotMemoryBytes(size, isPostFxPath() ? 0 : getUsedSamples(size));
   const text = `≈ ${formatSnapshotBytes(bytes)}`;
   return bytes > SNAPSHOT_MEMORY_WARNING_BYTES ? `${text}: the GPU may run out of memory` : text;
 };
@@ -395,7 +138,7 @@ const getMemoryText = () => {
 const getCameraNote = () => {
   if (!isRuntimeViewActive()) return 'An editor view renders through its own camera.';
   if (isPickedCameraMissing()) {
-    return `The camera "${settings.camera}" isn't in this scene: the active camera renders.`;
+    return `The camera "${getUsedSettings().camera}" isn't in this scene: the active camera renders.`;
   }
   return '';
 };
@@ -403,8 +146,8 @@ const getCameraNote = () => {
 /** A setting's binding: the field writes only its own kind's values (a select its options', a
  * checkbox a boolean), so the value is the key's type */
 const bindSetting = <K extends keyof SnapshotSettings>(key: K) => ({
-  get: () => settings[key],
-  set: (value: unknown) => updateSettings({ [key]: value as SnapshotSettings[K] }),
+  get: () => getUsedSettings()[key],
+  set: (value: unknown) => updateSnapshotSettings({ [key]: value as SnapshotSettings[K] }),
 });
 
 const getSideItem = (side: 'width' | 'height', label: string): PropertyGridItem => ({
@@ -414,16 +157,31 @@ const getSideItem = (side: 'width' | 'height', label: string): PropertyGridItem 
   max: MAX_SNAPSHOT_SIZE,
   step: 1,
   unit: 'px',
-  get: () => getSize()[side],
-  set: (value) => updateSettings(setSnapshotSide(settings, side, Number(value), getCanvasSize())),
+  get: () => getUsedSize()[side],
+  set: (value) => {
+    const next = setSnapshotSide(getUsedSettings(), side, Number(value), getCanvasSize());
+    updateSnapshotSettings({ preset: next.preset, width: next.width, height: next.height });
+  },
 });
 
-// Downloads, and Folder where the browser can pick one (the select has no disabled options: the
-// note under it says why it's missing)
+// Downloads, Folder where the browser can pick one (the select has no disabled options: the note
+// under it says why it's missing), and the scene's Hub image
 const getDestinationOptions = () => [
   { label: 'Downloads', value: 'DOWNLOADS' },
   ...(isFolderPickerAvailable() ? [{ label: 'Folder', value: 'FOLDER' }] : []),
+  { label: 'Hub image', value: 'HUB_IMAGE' },
 ];
+
+const getDestinationNote = () => {
+  if (!isFolderPickerAvailable() && getSnapshotDestination() === 'DOWNLOADS') {
+    return NO_FOLDER_PICKER_REASON;
+  }
+  if (!isHubImageDestination()) return '';
+  return (
+    getHubImageReason() ??
+    'A PNG beside the scene file, through the dev files. Its size and background are the scene’s Hub image’s: a change lasts the session.'
+  );
+};
 
 const getFolderText = () => {
   const dir = getSnapshotFolder();
@@ -439,6 +197,13 @@ const toastFolderError = (title: string) => (err: unknown) => {
     title,
     message: err instanceof Error ? err.message : String(err),
   });
+};
+
+/** Disables a button with its reason, writing only a change */
+const syncButtonReason = (button: Button, reason: string | null) => {
+  if (button.isDisabled() !== (reason !== null)) {
+    button.setDisabled(reason !== null, reason ?? undefined);
+  }
 };
 
 /** Choose folder…, Set as default and Reset default, while Folder is the destination */
@@ -482,20 +247,17 @@ const getFolderButtonsItem = (): PropertyGridItem => ({
     row.add(setDefault.cmp);
     row.add(reset.cmp);
     const refresh = () => {
-      if (getDestination() === 'FOLDER') row.removeAttr('hidden');
+      if (getSnapshotDestination() === 'FOLDER') row.removeAttr('hidden');
       else row.updateAttr({ hidden: '' });
-      const setReason = !getSnapshotFolder()
-        ? 'Choose a folder first.'
-        : isSnapshotFolderDefault()
-          ? 'This folder is the default.'
-          : null;
-      if (setDefault.isDisabled() !== (setReason !== null)) {
-        setDefault.setDisabled(setReason !== null, setReason ?? undefined);
-      }
-      const resetReason = hasDefaultSnapshotFolder() ? null : 'No default folder is set.';
-      if (reset.isDisabled() !== (resetReason !== null)) {
-        reset.setDisabled(resetReason !== null, resetReason ?? undefined);
-      }
+      syncButtonReason(
+        setDefault,
+        !getSnapshotFolder()
+          ? 'Choose a folder first.'
+          : isSnapshotFolderDefault()
+            ? 'This folder is the default.'
+            : null
+      );
+      syncButtonReason(reset, hasDefaultSnapshotFolder() ? null : 'No default folder is set.');
     };
     refresh();
     return refresh;
@@ -506,23 +268,20 @@ const getItems = (): PropertyGridItem[] => [
   {
     label: 'Size',
     options: getSizeOptions,
-    get: () => settings.preset,
+    get: () => getUsedSettings().preset,
     set: (value) => {
       const preset = value as SnapshotSizePreset;
       // Custom starts from the size shown
-      updateSettings(preset === 'CUSTOM' ? { preset, ...getSize() } : { preset });
+      updateSnapshotSettings(preset === 'CUSTOM' ? { preset, ...getUsedSize() } : { preset });
     },
   },
   getSideItem('width', 'Width'),
   getSideItem('height', 'Height'),
-  {
-    label: 'Lock aspect',
-    ...bindSetting('lockAspect'),
-  },
+  { label: 'Lock aspect', ...bindSetting('lockAspect') },
   {
     label: 'Aspect',
     readonly: true,
-    get: () => describeSnapshotAspect(getSize(), getCanvasSize()),
+    get: () => describeSnapshotAspect(getUsedSize(), getCanvasSize()),
   },
   { label: 'GPU memory', readonly: true, get: getMemoryText },
   { type: 'separator' },
@@ -536,18 +295,12 @@ const getItems = (): PropertyGridItem[] => [
   {
     label: 'PostFX',
     disabled: () => getPostFxReason() !== null,
-    get: () => settings.postFx && getPostFxReason() === null,
-    set: (value) => updateSettings({ postFx: Boolean(value) }),
+    get: isPostFxPath,
+    set: (value) => updateSnapshotSettings({ postFx: Boolean(value) }),
   },
   getNoteItem(() => getPostFxReason() ?? ''),
-  {
-    label: 'Transparent background',
-    ...bindSetting('transparent'),
-  },
-  {
-    label: 'Show debug helpers',
-    ...bindSetting('showHelpers'),
-  },
+  { label: 'Transparent background', ...bindSetting('transparent') },
+  { label: 'Show debug helpers', ...bindSetting('showHelpers') },
   {
     label: 'MSAA samples',
     options: getSamplesOptions,
@@ -557,11 +310,27 @@ const getItems = (): PropertyGridItem[] => [
   },
   { type: 'separator' },
   {
+    label: 'Destination',
+    options: getDestinationOptions,
+    get: getSnapshotDestination,
+    set: (value) => updateSnapshotSettings({ destination: value as SnapshotDestination }),
+  },
+  getNoteItem(getDestinationNote),
+  {
+    label: 'Folder',
+    readonly: true,
+    hidden: () => getSnapshotDestination() !== 'FOLDER',
+    get: getFolderText,
+  },
+  getFolderButtonsItem(),
+  {
     label: 'Format',
     options: (Object.keys(SNAPSHOT_FORMATS) as SnapshotFormat[]).map((format) => ({
       label: SNAPSHOT_FORMATS[format].label,
       value: format,
     })),
+    // A Hub image is a PNG
+    disabled: isHubImageDestination,
     ...bindSetting('format'),
   },
   {
@@ -570,7 +339,7 @@ const getItems = (): PropertyGridItem[] => [
     min: 0.1,
     max: 1,
     step: 0.01,
-    hidden: () => settings.format === 'PNG',
+    hidden: () => getUsedSettings().format === 'PNG',
     ...bindSetting('quality'),
   },
   {
@@ -578,27 +347,12 @@ const getItems = (): PropertyGridItem[] => [
     kind: 'text',
     placeholder: '{scene}_{date}-{time}_{w}x{h}',
     hint: 'Tokens: {scene} {view} {date} {time} {w} {h} {n}',
+    // A Hub image's name is its scene's
+    disabled: isHubImageDestination,
     ...bindSetting('fileName'),
   },
-  { label: 'Saved as', readonly: true, get: getNextFileName },
-  {
-    label: 'Destination',
-    options: getDestinationOptions,
-    get: getDestination,
-    set: (value) => updateSettings({ destination: value === 'FOLDER' ? 'FOLDER' : 'DOWNLOADS' }),
-  },
-  getNoteItem(() => (isFolderPickerAvailable() ? '' : NO_FOLDER_PICKER_REASON)),
-  {
-    label: 'Folder',
-    readonly: true,
-    hidden: () => getDestination() !== 'FOLDER',
-    get: getFolderText,
-  },
-  getFolderButtonsItem(),
-  {
-    label: 'Copy to the clipboard too',
-    ...bindSetting('copyToClipboard'),
-  },
+  { label: 'Saved as', readonly: true, get: getNextSnapshotName },
+  { label: 'Copy to the clipboard too', ...bindSetting('copyToClipboard') },
 ];
 
 /** The last snapshot: its thumbnail, what it was and where it went, Copy and Open */
@@ -617,8 +371,9 @@ const buildLastSection = () => {
       label: 'Copy',
       size: 'sm',
       onClick: () => {
+        const last = getLastSnapshot();
         if (!last) return;
-        void copyToClipboardAsync(last.blob).then(
+        void copySnapshotToClipboardAsync(last.blob).then(
           (isCopied) => isCopied && addDebugToast({ title: 'Snapshot copied to the clipboard' })
         );
       },
@@ -629,6 +384,7 @@ const buildLastSection = () => {
       label: 'Open',
       size: 'sm',
       onClick: () => {
+        const last = getLastSnapshot();
         if (last && !window.open(last.url, '_blank')) {
           addDebugToast({ type: 'warning', title: 'The browser blocked the new tab' });
         }
@@ -638,8 +394,8 @@ const buildLastSection = () => {
 
   let shownUrl: string | null = null;
   const syncLast = () => {
-    if (!last) return;
-    if (shownUrl === last.url) return;
+    const last = getLastSnapshot();
+    if (!last || shownUrl === last.url) return;
     shownUrl = last.url;
     section.removeAttr('hidden');
     image.updateAttr({ src: last.url });
@@ -664,10 +420,6 @@ const listenEscape = (windowElem: HTMLElement) => {
 
 /** The window's content: built on every open, and again after a scene load remounts it */
 const buildContent = (): CMPHandle => {
-  if (!areSettingsRead) {
-    settings = readSnapshotSettings();
-    areSettingsRead = true;
-  }
   let timer = 0;
   let removeEscape: (() => void) | null = null;
   const grid = createDebugWindowGrid({
@@ -675,6 +427,7 @@ const buildContent = (): CMPHandle => {
     onRemove: () => {
       window.clearInterval(timer);
       removeEscape?.();
+      setSnapshotChangeListener(null);
       parts = null;
     },
   });
@@ -685,12 +438,13 @@ const buildContent = (): CMPHandle => {
     kbd: getDebugKeyHint('sc-snapshot'),
     focusableWhenDisabled: true,
     class: styles.takeButton,
-    onClick: () => void _takeSnapshotAsync(),
+    onClick: () => void takeSnapshotWithSettingsAsync(),
   });
   footer.add(takeButton.cmp);
   const { section, syncLast } = buildLastSection();
   footer.add(section);
   parts = { grid, takeButton, syncLast };
+  setSnapshotChangeListener(refreshWindow);
   // The stored default folder, once per page: its rows show it when it's read
   void loadDefaultSnapshotFolderAsync().then(refreshWindow);
   syncLast();
@@ -717,7 +471,7 @@ export const _openSnapshotWindow = () => {
     title: 'Snapshot',
     icon: 'camera',
     isDebugWindow: true,
-    size: { w: 360, h: 640 },
+    size: { w: 360, h: 680 },
     focusFirstElement: false,
   });
   parts?.takeButton.cmp.focus();
@@ -728,3 +482,10 @@ export const _openSnapshotWindow = () => {
  * @internal
  */
 export const _isSnapshotWindowOpen = () => parts !== null;
+
+/**
+ * Takes a snapshot with the window's settings (`_dbg__SnapshotTake.ts`): the key's, while the
+ * window is open.
+ * @internal
+ */
+export const _takeSnapshotAsync = takeSnapshotWithSettingsAsync;

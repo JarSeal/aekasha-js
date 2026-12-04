@@ -329,7 +329,7 @@ export const SCENE_VERIFY_CONFIG: Record<string, SceneVerifyConfig> = {
   },
   exampleDebugTab: {
     debugger: {
-      tabs: ['exampleBoxes', 'exampleHub'],
+      tabs: ['exampleBoxes'],
       undoScripts: [
         {
           name: 'declarative slider',
@@ -470,7 +470,7 @@ export const SCENE_VERIFY_CONFIG: Record<string, SceneVerifyConfig> = {
   },
   lodShowcase: {
     debugger: {
-      tabs: ['lodShowcaseDemo', 'exampleHub'],
+      tabs: ['lodShowcaseDemo'],
       windows: [{ name: 'lodEntity', tab: 'lodControls', row: 0 }],
       undoScripts: [
         {
