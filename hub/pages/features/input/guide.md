@@ -1,37 +1,70 @@
 ## Action maps
 
-[`createActionMap`](api:createActionMap), from `aekasha`, makes a map: its actions, each with a
-type, and the bindings that drive them.
+An action map names what the player can do, each action with a type, and binds each one to the
+keyboard, the mouse, touch or a gamepad. Declare it as data: an input map JSON in the folder of
+the scene that uses it, its id the file's name.
 
-```ts
-import { createActionMap } from 'aekasha';
-
-const controls = createActionMap({
-  id: 'player',
-  sceneId: 'level1', // Active in that scene only
-  actions: {
-    move: { type: 'AXIS_2D', name: 'Move' },
-    jump: { type: 'BUTTON', name: 'Jump' },
-    look: { type: 'DELTA_2D', name: 'Look' },
+```json title="src/app/scenes/level1/player.inputMap.json"
+{
+  "$schema": "../../../../.schemas/inputMap.schema.json",
+  "name": "Player",
+  "actions": {
+    "move": { "type": "AXIS_2D", "name": "Move" },
+    "jump": { "type": "BUTTON", "name": "Jump", "description": "Higher from a run." },
+    "look": { "type": "DELTA_2D", "name": "Look" }
   },
-  bindings: {
-    move: [
-      { device: 'KEYBOARD', up: ['w'], down: ['s'], left: ['a'], right: ['d'] },
-      { device: 'GAMEPAD', stick: 'LEFT' },
+  "bindings": {
+    "move": [
+      { "device": "KEYBOARD", "up": ["w"], "down": ["s"], "left": ["a"], "right": ["d"] },
+      { "device": "GAMEPAD", "stick": "LEFT" }
     ],
-    jump: [
-      { device: 'KEYBOARD', keys: [' '] },
-      { device: 'GAMEPAD', button: 'SOUTH' },
+    "jump": [
+      { "device": "KEYBOARD", "keys": [" "] },
+      { "device": "GAMEPAD", "button": "SOUTH" }
     ],
-    look: [{ device: 'MOUSE', delta: 'MOVE', scale: 0.5 }],
-  },
-});
+    "look": [{ "device": "MOUSE", "delta": "MOVE", "scale": 0.5 }]
+  }
+}
 ```
 
-The action ids are typed from `actions`, and each action's bindings are checked against its type.
-A map with an id that's already taken replaces the old one, so a scene can make its map on every
-visit. `name`, `description` and `icons` are for UI: the debug key shortcuts dialog's App tab (`i`
-cycles its tabs) lists the app's maps with them, by [group](#groups).
+The scene JSON names the maps the scene uses, and the scene file finds them by id:
+
+```json title="src/app/scenes/level1/level1.scene.json"
+{
+  "id": "level1",
+  "sceneFile": "./scenes/level1/level1.ts",
+  "inputMaps": ["player"]
+}
+```
+
+```ts title="src/app/scenes/level1/level1.ts"
+import { existsOrThrow, getActionMap } from 'aekasha';
+
+export const scene = async () => {
+  // The load made the map before this code runs
+  const controls = existsOrThrow(getActionMap('player'), 'No player map');
+  // ...
+};
+```
+
+- **The gather checks it.** `yarn gatherAppData` (at `yarn dev`'s start, on every save in it,
+  and before a build) validates the file against its schema: a binding of another kind than its
+  action's type, bindings for an action the map doesn't have, or a group defined twice fail the
+  gather with the file and the field.
+- **The scene makes it.** A scene's load creates the maps its JSON names, right before the scene
+  file runs, active in that scene only, and its exit deletes them: each visit starts from the
+  JSON's bindings. A map no scene names is app-wide: the boot creates it, active in every scene.
+- **Typed ids.** The gather writes `src/generated/inputMaps.d.ts`, so
+  `getActionMap('player')`{ts} returns a map typed by its actions (`controls.read('jmp')`{ts}
+  doesn't compile, and `read('move')` is an `AXIS_2D`'s state), and
+  [`getInputMapDef`](api:getInputMapDef) the JSON's definition, typed the same way.
+- **For UI.** `name` and `description` (the map's and each action's) and an action's `icon` (a
+  registered icon's name, `registerIcon` on `aekasha/ui`) are what a [help view](#help-views)
+  shows, by [group](#groups). So does the debug key shortcuts dialog's App tab (`i` cycles its
+  tabs), which also lists the current scene's declared maps that aren't created (yet).
+- The map's other keys are [`createActionMap`](api:createActionMap)'s options of the same names
+  (`context`, `enabledInDebugCam`, `ignoreModifiers`, `preventDefault`, `gamepadIndex`, `groups`
+  and `listed`), described below.
 
 | Type       | Reads                                                                                   |
 | ---------- | --------------------------------------------------------------------------------------- |
@@ -42,6 +75,50 @@ cycles its tabs) lists the app's maps with them, by [group](#groups).
 
 With several bindings on one action, a `BUTTON` is down while any of them is, an axis takes the
 one pushed furthest, and a delta adds them up.
+
+### Maps made in code
+
+A map whose actions or bindings are only known at runtime (a pad chosen in a menu, a key from a
+setting) is made with [`createActionMap`](api:createActionMap), from `aekasha`, the same data as
+options:
+
+```ts
+import { createActionMap } from 'aekasha';
+
+const controls = createActionMap({
+  id: 'player2',
+  sceneId: 'level1', // Active in that scene only
+  gamepadIndex: chosenPad,
+  actions: {
+    move: { type: 'AXIS_2D', name: 'Move' },
+    jump: { type: 'BUTTON', name: 'Jump' },
+  },
+  bindings: {
+    move: [{ device: 'GAMEPAD', stick: 'LEFT' }],
+    jump: [{ device: 'GAMEPAD', button: 'SOUTH' }],
+  },
+});
+```
+
+- The action ids are typed from `actions`, and each action's bindings are checked against its
+  type. A map with an id that's already taken replaces the old one, so a scene can make its map
+  on every visit.
+- The gather reads data, not code, so a help view doesn't list a code map. In the debug env one
+  outside the `DEBUG` context warns once, saying how to move it to an input map JSON, unless it's
+  `listed: false`.
+- Where only a binding is known at runtime, keep the map a JSON and change that action with the
+  map's `setBindings`: the JSON keeps the defaults a help view shows.
+
+### Left out of the list
+
+`listed: false` on a map or an action, or `hidden: true` on a [group](#groups), keeps it out of
+help views and the debug env's warning. It is still created and works: a debug-only map, a
+cheat, a key the game never explains. A player brain's own map (`<characterId>:input`, from its
+`bindings`) is `listed: false`.
+
+```json
+"recenter": { "type": "BUTTON", "name": "Back to the start", "listed": false }
+```
 
 ## Bindings
 
@@ -70,8 +147,10 @@ Bindings are plain data, so they can come from a config file or a settings scree
 - Sticks and axes have a deadzone (0.15 by default; a stick's is radial), and above it the rest
   is rescaled to 0-1.
 - A map's `setBindings` replaces an action's bindings at runtime, for a rebinding screen, and
-  [`getActionMap`](api:getActionMap) finds a map by its id (a player brain's map is
-  `<characterId>:input`). The screen's labels come from
+  [`getActionMap`](api:getActionMap) finds a map by its id (an input map JSON's id; a player
+  brain's own map is `<characterId>:input`). A [help view](#help-views) rebinds that way, and
+  [saved rebinds](#saved-rebinds) keep only what the player changed. A screen of your own takes
+  its labels from
   [`getKeyChordLabel`](api:getKeyChordLabel) (`{ key: 'z', ctrl: true }`{ts} reads `Ctrl+Z`) and
   [`GAMEPAD_BUTTON_NAMES`](api:GAMEPAD_BUTTON_NAMES) (the pad's buttons in the standard
   mapping's order).
@@ -118,7 +197,8 @@ A switch made in a callback applies from the next key, button or gamepad event: 
 take an event are fixed when it arrives. So one key can open a menu in the gameplay map and close
 it in the menu's map, and the press that opens it doesn't close it again.
 
-A map with a `sceneId` is active in that scene only, and its `setEnabled` turns one map off. An
+A map with a `sceneId` is active in that scene only (an input map JSON's, in the scenes whose
+JSON names it), and its `setEnabled` turns one map off. An
 inactive map reads idle and calls nothing back; its `isActive()` tells whether devices drive it
 now.
 
@@ -228,26 +308,30 @@ createMouseBinding({
 
 ## Groups
 
-A list of the controls (the debug key shortcuts dialog's App tab) shows an app's actions and
-bindings by group. A map defines its groups, and each action names one:
+A list of the controls (a [help view](#help-views), the debug key shortcuts dialog's App tab)
+shows an app's actions and bindings by group. A map defines its groups, and each action names
+one:
+
+```jsonc title="player.inputMap.json"
+{
+  "groups": [
+    { "id": "movement", "title": "Movement" },
+    { "id": "combat", "title": "Combat", "description": "Weapons and abilities", "orderNr": 10 }
+  ],
+  "actions": {
+    "move": { "type": "AXIS_2D", "name": "Move", "groupId": "movement" },
+    "jump": { "type": "BUTTON", "name": "Jump", "groupId": "movement" },
+    "fire": { "type": "BUTTON", "name": "Fire", "groupId": "combat" }
+  },
+  "bindings": {
+    // ...
+  }
+}
+```
+
+A device binding can join a map's group:
 
 ```ts
-const controls = createActionMap({
-  id: 'player',
-  groups: [
-    { id: 'movement', title: 'Movement' },
-    { id: 'combat', title: 'Combat', description: 'Weapons and abilities', orderNr: 10 },
-  ],
-  actions: {
-    move: { type: 'AXIS_2D', name: 'Move', groupId: 'movement' },
-    jump: { type: 'BUTTON', name: 'Jump', groupId: 'movement' },
-    fire: { type: 'BUTTON', name: 'Fire', groupId: 'combat' },
-  },
-  bindings: {
-    // ...
-  },
-});
-
 createKeyBinding({
   id: 'toggleMap',
   type: 'KEY_DOWN',
@@ -263,7 +347,8 @@ createKeyBinding({
   icon's name, shown in its heading), `collapsed` (it starts collapsed in a list) and `hidden`
   (its keys work but aren't listed).
 - An action's `groupId` names a group of its map or of another map: a list merges the maps'
-  groups by id. The first definition of an id wins, and a different one later warns in debug
+  groups by id (the gather warns about a `groupId` no input map JSON defines, which a code map
+  or a binding still can). The first definition of an id wins, and a different one later warns in debug
   mode. A map's `getGroups()` returns its own.
 - A device binding's `group` is a definition, or the id of a group a map defines.
 - An action or binding without a group is listed with its map, so an app that defines none
@@ -271,6 +356,81 @@ createKeyBinding({
 
 The engine's debug key lists group their keys the same way (the
 [debug suite's keys](hub:features/debug-suite#keys)).
+
+## Help views
+
+[`getInputHelp`](api:getInputHelp) reads the input map JSONs into the controls a help view lists:
+one scene's (the maps its JSON names, then the app-wide ones, which are active there too), or
+with no scene id the whole app's, each map with the scenes it belongs to. Its `groups` are the
+groups its actions use, sorted, and each action has its map's default bindings. What's
+`listed: false`, a `hidden` group's actions and the maps made in code aren't in it.
+
+The UI kit's [`createInputHelpPage`](api:createInputHelpPage), on `aekasha/ui`, draws it as a
+[controls page](hub:features/ui-kit/game#controls-pages): a section per group, then one per map
+for its actions in no group, a row per action with a column per device.
+
+```ts
+import { getActionMap, getBindingOverrides, getInputHelp } from 'aekasha';
+import { createInputHelpPage, openDialog } from 'aekasha/ui';
+
+openDialog({
+  id: 'controls',
+  title: 'Controls',
+  content: () =>
+    createInputHelpPage({
+      help: getInputHelp('level1'),
+      getMap: getActionMap, // Without it, the page only shows the bindings
+      onRebind: ({ mapId }) => {
+        const map = getActionMap(mapId);
+        if (map) saveRebinds(mapId, getBindingOverrides(map)); // Saved rebinds, below
+      },
+    }).cmp,
+});
+```
+
+- A map that `getMap` returns shows its live bindings and is rebound through it
+  (`setBindings`). A map it doesn't return (none given, another scene's map) shows the JSON's
+  defaults, read-only: a help page, as on a loading screen.
+- A key another action of the same context has asks to swap. `conflictGroup` widens that when
+  two contexts are on together: a menu's key during play may not be one of the game's.
+- `refresh()` reads the live maps again (a map came or went), and `setHelp` takes another help.
+- The help is plain data, so a page of your own reads it as it is: a settings menu with a page
+  per group, or one map's actions.
+
+## Saved rebinds
+
+A player's rebinds are kept as their differences from the defaults:
+[`getBindingOverrides`](api:getBindingOverrides) returns each action whose bindings differ from
+those the map was created with, with its whole list, and
+[`applyBindingOverrides`](api:applyBindingOverrides) puts them back over the defaults. So a new
+default in an update of the game reaches every player who didn't rebind that action.
+
+```ts
+import { applyBindingOverrides, getBindingOverrides, type BindingOverrides } from 'aekasha';
+
+// After a rebind
+localStorage.setItem('bindings.player', JSON.stringify(getBindingOverrides(controls)));
+
+// In the scene file, on every visit: the load made the map anew, with the JSON's bindings
+const saved = localStorage.getItem('bindings.player');
+applyBindingOverrides(controls, saved ? (JSON.parse(saved) as BindingOverrides) : null);
+```
+
+- The overrides are plain data ([`BindingOverrides`](api:BindingOverrides): lists of bindings
+  by action id), for the browser's storage, a save game or a player's profile on a server.
+- `applyBindingOverrides` sets the map to its defaults with the overrides over them: an action
+  they don't name gets its defaults back, and `null` resets the map. It sets only the actions
+  that change, so a key held meanwhile stays down.
+- It checks what it reads, since that comes from storage: an action the map no longer has (an
+  update renamed it) and a list that isn't one are skipped, with a warning in the debug env, and
+  a binding of the wrong kind is left out.
+- A scene's maps are made anew by each of its loads: apply the overrides in the scene file. An
+  app-wide map is made once, at the boot.
+- They work on any map: the defaults are the bindings it was created with (its
+  `getDefaultBindings`), a code map's too.
+
+The [input help example](hub:examples/input-help) puts both together: a help page in a dialog,
+the rebinds kept in the browser, and the HUD's prompts following them.
 
 ## Debug keys
 

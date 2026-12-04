@@ -129,31 +129,23 @@ const readGlyphNames = (elem: Element) =>
  * - Motion: a capturing slot's ring pulses (still under reduced motion).
  * @example
  * ```ts
- * import { createActionMap, type ActionBinding, type ActionMap } from 'aekasha';
+ * import { existsOrThrow, getActionMap, getBindingOverrides, type ActionBinding } from 'aekasha';
  * import { createControlsPage } from 'aekasha/ui';
  *
- * const map = createActionMap({
- *   id: 'play',
- *   actions: { jump: { type: 'BUTTON', name: 'Jump' } },
- *   bindings: {
- *     jump: [
- *       { device: 'KEYBOARD', keys: [' '] },
- *       { device: 'GAMEPAD', button: 'SOUTH' },
- *     ],
- *   },
- * });
- * // Any map is an `ActionMap`: its actions by a string id, their bindings `ActionBinding`s
- * const play: ActionMap = map;
+ * // An input map JSON's map (play.inputMap.json), which the scene's load made. Its actions in
+ * // sections by group, from the JSONs: `createInputHelpPage`
+ * const play = existsOrThrow(getActionMap('play'), 'No play map');
  * const controls = createControlsPage<ActionBinding>({
  *   actions: Object.entries(play.actions).map(([id, def]) => ({
  *     id,
  *     name: def.name ?? id,
  *     type: def.type,
  *     bindings: play.getBindings(id),
+ *     defaults: play.getDefaultBindings(id),
  *   })),
  *   onRebind: ({ action, bindings }) => {
  *     play.setBindings(action, bindings);
- *     localStorage.setItem(`bindings.${action}`, JSON.stringify(bindings));
+ *     localStorage.setItem('bindings.play', JSON.stringify(getBindingOverrides(play)));
  *   },
  * });
  * ```

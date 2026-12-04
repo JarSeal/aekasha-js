@@ -34,12 +34,12 @@
       "gzip": 2477
     },
     "assets/banner.embed.js": {
-      "bytes": 980510,
-      "gzip": 274719
+      "bytes": 982909,
+      "gzip": 275550
     },
     "assets/banner.js": {
       "bytes": 483,
-      "gzip": 340
+      "gzip": 339
     },
     "assets/bannerAether.tsl.js": {
       "bytes": 407,
@@ -63,15 +63,15 @@
     },
     "assets/DeviceBenchmark.js": {
       "bytes": 13838,
-      "gzip": 5871
+      "gzip": 5870
     },
     "assets/DeviceCapabilities.js": {
       "bytes": 18922,
-      "gzip": 7377
+      "gzip": 7378
     },
     "assets/DeviceObserver.js": {
-      "bytes": 2735,
-      "gzip": 1473
+      "bytes": 2731,
+      "gzip": 1469
     },
     "assets/draco_decoder.js": {
       "bytes": 719410,
@@ -95,19 +95,19 @@
     },
     "assets/DRACOLoader.js": {
       "bytes": 7637,
-      "gzip": 3095
+      "gzip": 3098
     },
     "assets/Fullscreen.js": {
       "bytes": 880,
-      "gzip": 486
+      "gzip": 483
     },
     "assets/GeometryMerge.js": {
-      "bytes": 8250,
-      "gzip": 3427
+      "bytes": 8253,
+      "gzip": 3430
     },
     "assets/GeometryTransfer.js": {
       "bytes": 1934,
-      "gzip": 864
+      "gzip": 863
     },
     "assets/GeometryTransfer.js@AssetsWorker": {
       "bytes": 2051,
@@ -115,19 +115,23 @@
     },
     "assets/GLTFLoader.js": {
       "bytes": 47088,
-      "gzip": 14025
+      "gzip": 14024
     },
     "assets/HDRLoader.js": {
       "bytes": 3407,
-      "gzip": 1631
+      "gzip": 1632
     },
     "assets/ImportRegistry.js": {
-      "bytes": 20481,
-      "gzip": 8238
+      "bytes": 20489,
+      "gzip": 8245
+    },
+    "assets/InputMapLoad.js": {
+      "bytes": 21668,
+      "gzip": 8342
     },
     "assets/KTX2Loader.js": {
       "bytes": 60312,
-      "gzip": 24501
+      "gzip": 24505
     },
     "assets/LodChainGLTF.js": {
       "bytes": 2210,
@@ -147,7 +151,7 @@
     },
     "assets/TextureInputResolvers.js": {
       "bytes": 3306,
-      "gzip": 1368
+      "gzip": 1371
     },
     "assets/three.core.js": {
       "bytes": 199218,
@@ -155,7 +159,7 @@
     },
     "assets/three.module.js": {
       "bytes": 220,
-      "gzip": 183
+      "gzip": 182
     },
     "assets/three.module.js@AssetsWorker": {
       "bytes": 218,
@@ -163,14 +167,14 @@
     },
     "banner.embed.js": {
       "bytes": 251,
-      "gzip": 213
+      "gzip": 212
     }
   },
   "main": {
     "chunk": "assets/banner.embed.js",
     "modules": 70,
-    "minified": 1005212,
-    "gzip": 281034
+    "minified": 1007609,
+    "gzip": 281887
   },
   "mainGroups": {
     "_engine/kernel/assets": {
@@ -186,7 +190,7 @@
     "_engine/kernel/config": {
       "modules": 1,
       "minified": 2429,
-      "gzip": 1077
+      "gzip": 1079
     },
     "_engine/kernel/ecs": {
       "modules": 6,
@@ -195,13 +199,13 @@
     },
     "_engine/kernel/init": {
       "modules": 5,
-      "minified": 9096,
-      "gzip": 3740
+      "minified": 9426,
+      "gzip": 3841
     },
     "_engine/kernel/input": {
       "modules": 2,
-      "minified": 294,
-      "gzip": 223
+      "minified": 340,
+      "gzip": 249
     },
     "_engine/kernel/light": {
       "modules": 2,
@@ -210,8 +214,8 @@
     },
     "_engine/kernel/loop": {
       "modules": 3,
-      "minified": 5087,
-      "gzip": 2191
+      "minified": 5234,
+      "gzip": 2242
     },
     "_engine/kernel/mesh": {
       "modules": 1,
@@ -220,13 +224,13 @@
     },
     "_engine/kernel/render": {
       "modules": 7,
-      "minified": 3820,
-      "gzip": 1774
+      "minified": 4407,
+      "gzip": 2028
     },
     "_engine/kernel/scene": {
       "modules": 7,
-      "minified": 12575,
-      "gzip": 4563
+      "minified": 12647,
+      "gzip": 4579
     },
     "_engine/ui": {
       "modules": 3,
@@ -241,12 +245,12 @@
     "app": {
       "modules": 4,
       "minified": 1351,
-      "gzip": 713
+      "gzip": 715
     },
     "three": {
       "modules": 4,
-      "minified": 883780,
-      "gzip": 236596
+      "minified": 884995,
+      "gzip": 236997
     },
     "vite": {
       "modules": 1,

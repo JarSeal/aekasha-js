@@ -389,10 +389,31 @@ command ([`PaletteCommand`](api:PaletteCommand)) has an `id`, a `label` and a `r
 
 The kit reads no key of its own, so the palette opens when you call `open()`: bind Ctrl / ⌘ + K
 in an action map. An action map still takes the keys typed into a text field, so turn the game's
-context off while the palette is open, and keep the shortcut in a context of its own:
+context off while the palette is open, and keep the shortcut in a context of its own. The map is
+an [input map JSON](hub:features/input#action-maps) no scene names, so the boot makes it for
+every scene:
+
+```json title="shortcuts.inputMap.json"
+{
+  "name": "Shortcuts",
+  "context": "SHORTCUTS",
+  "actions": { "palette": { "type": "BUTTON", "name": "Command palette" } },
+  "bindings": {
+    "palette": [
+      {
+        "device": "KEYBOARD",
+        "keys": [
+          { "key": "k", "ctrl": true },
+          { "key": "k", "meta": true }
+        ]
+      }
+    ]
+  }
+}
+```
 
 ```ts
-import { createActionMap, setActionContextEnabled } from 'aekasha';
+import { getActionMap, setActionContextEnabled } from 'aekasha';
 import { createCommandPalette, getSvgIcon } from 'aekasha/ui';
 
 const palette = createCommandPalette({
@@ -414,23 +435,7 @@ const palette = createCommandPalette({
   onClose: () => setActionContextEnabled('GAMEPLAY', true),
 });
 
-const shortcuts = createActionMap({
-  id: 'shortcuts',
-  context: 'SHORTCUTS',
-  actions: { palette: { type: 'BUTTON', name: 'Command palette' } },
-  bindings: {
-    palette: [
-      {
-        device: 'KEYBOARD',
-        keys: [
-          { key: 'k', ctrl: true },
-          { key: 'k', meta: true },
-        ],
-      },
-    ],
-  },
-});
-shortcuts.onPressed('palette', () => palette.open());
+getActionMap('shortcuts')?.onPressed('palette', () => palette.open());
 ```
 
 ::: demo commandPalette

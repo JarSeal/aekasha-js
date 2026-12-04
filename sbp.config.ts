@@ -111,11 +111,15 @@ const profiles: SbpProfile[] = [
     // scene's data (`app` +0.5 KiB) and the dynamic character's body plans and types
     // (`character` +0.1 KiB; `physics` and `kernel/scene` +0.1 KiB together) took the initial to
     // 428.8 and `assets/index.js` to 424.1 KiB: 429 → 430 and 424 → 426 KiB (at least 1 KiB over
-    // each)
+    // each). p771: the app's action maps as input map JSONs, their definitions in the scenes' data
+    // (`app` +3.3 KiB: 24 maps, 2.3 KiB of it the maps alone; they were code in each scene's lazy
+    // chunk, which shrank) and their load at the boot and in the brains (`kernel/input`,
+    // `kernel/init`, `character` +0.6 KiB; the creation a lazy chunk) took the initial to 433.4 and
+    // `assets/index.js` to 428.8 KiB: 430 → 435 and 426 → 430 KiB (at least 1 KiB over each)
     budgets: {
-      initial: 430 * KIB,
+      initial: 435 * KIB,
       chunks: {
-        'assets/index.js': 426 * KIB,
+        'assets/index.js': 430 * KIB,
         // p613 D5: the draggable windows' styles left with the windows. p801: the UI kit's design
         // tokens (`ui/styles/tokens.css`, in every build) took it from 0.9 to 2.3 KiB. p808
         // Phase 8: 4 → 6 KiB (`suggestBudget` of 4.2 KiB): the game HUD example's minimap is the
@@ -234,8 +238,10 @@ const profiles: SbpProfile[] = [
         // (1.5 KiB). p392: 27 → 29 KiB (27.7 KiB): `textShowcase`'s data (six stations, three
         // fonts, the JSON texts). p397 Phase 3: 29 → 30 KiB (29.3 KiB): its text decal effects
         // panel (five decals and their captions). p395 Phase 4: 30 → 31 KiB (30.1 KiB): its Dynamic
-        // fonts station's two fonts (the layout, atlas, subset and kerning URLs and their sizes)
-        app: 31 * KIB,
+        // fonts station's two fonts (the layout, atlas, subset and kerning URLs and their sizes).
+        // p771: 31 → 35 KiB (34.0 KiB): the scenes' action maps as data (24 input map
+        // definitions, 2.3 KiB), and the `exampleInputHelp` scene's
+        app: 35 * KIB,
         toolkit: 7 * KIB,
       },
       modules: {

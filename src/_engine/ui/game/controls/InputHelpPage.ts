@@ -72,7 +72,7 @@ export type InputHelpData<B extends ControlsBinding = ControlsBinding> = {
  * A live map a help page rebinds: what the engine's `getActionMap(id)` returns.
  * @template B the bindings' type (the action map's `ActionBinding`)
  */
-export type InputHelpMap<B extends ControlsBinding = ControlsBinding> = {
+export type InputHelpLiveMap<B extends ControlsBinding = ControlsBinding> = {
   getBindings(actionId: string): readonly B[];
   setBindings(actionId: string, bindings: readonly B[]): void;
 };
@@ -101,7 +101,7 @@ export type InputHelpPageProps<B extends ControlsBinding = ControlsBinding> = Om
   help: InputHelpData<B>;
   /** The live map of an id (`getActionMap`): its actions show its bindings and are rebound
    * through it. None, or a map that isn't there (another scene's): its defaults, not rebindable. */
-  getMap?: (mapId: string) => InputHelpMap<B> | undefined;
+  getMap?: (mapId: string) => InputHelpLiveMap<B> | undefined;
   /** A rebinding the map took (a capture, a swap's other side, a reset): the app persists the
    * map's rebinds (`getBindingOverrides(map)`). */
   onRebind?: (change: InputHelpRebind<B>) => void;

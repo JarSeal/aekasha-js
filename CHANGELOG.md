@@ -4,6 +4,56 @@ One entry per branch merged to `main`, newest first, written in that branch's PR
 
 Earlier releases are only recorded in the git history.
 
+## 2026-12-04 — p771_app-input-bindings-gather (p771 Phases 1-6)
+
+An app's action maps become data (p771): an `*.inputMap.json` names a map's actions with their names, descriptions, icons and groups, and its default bindings, which the gather checks against each action's type. A scene JSON names the maps it uses in `inputMaps` and its load creates them, active in that scene; a map no scene names is created at the boot. Their action ids are typed in code from the gathered data, and the same definitions are the help data: `getInputHelp` lists one scene's controls or the whole app's, and the UI kit's new `createInputHelpPage` draws them as a controls page in sections, rebinding through the live maps. A player's rebinds are kept as their differences from the defaults (`getBindingOverrides`, `applyBindingOverrides`), so a default changed in an update reaches whoever didn't rebind that action. The player brains read an input map by id, every map in the example app moved to JSON, and a new example opens a help page with every action rebindable.
+
+### Engine 6.37.0 (Sunset)
+
+**Added**
+
+- Input map JSONs: `*.inputMap.json`, its schema `InputMapAssetSchema` on `aekasha/schemas` (with `InputMapActionSchema`, `InputGroupSchema`, `ActionBindingSchema`, `getActionBindingType`, `INPUT_MAP_ACTION_TYPES`, `INPUT_MAP_GAMEPAD_BUTTONS` and the types `InputMapAsset`, `InputMapAction`, `InputMapDef`): `id` (default the file name), `name`, `description`, `createActionMap`'s `context`, `enabledInDebugCam`, `ignoreModifiers`, `preventDefault` and `gamepadIndex`, `groups`, `actions` (each `type`, `name`, `description`, `groupId`, `icon` (a registered icon's name), `listed`), `bindings` and `listed`. A binding of another kind than its action's type, bindings for an action the map lacks and a group defined twice fail the gather. A scene JSON's `inputMaps` names the maps it uses.
+- The maps made from the data: a scene's load creates the maps its JSON names right before the scene code, with its `sceneId`, and its exit deletes them (a failed load's too); the boot creates the app-wide ones. The creation is a lazy chunk (`InputMapLoad.js`, 0.4 kB gzip), loaded only when the data declares a map.
+- Typed ids: `InputMapDefs` on `aekasha`, which the gather's `src/generated/inputMaps.d.ts` augments, `ActionMapId` and `ActionMapById`; `getActionMap('player')` returns the map typed by its actions.
+- `getInputMapDef(id)` (`InputMapDefById`, `InputMapDefOf`) and `getInputHelp(sceneId?)` (`InputHelp`, `InputHelpMap`, `InputHelpAction`): the controls a help view lists, one scene's or the whole app's, each map with the scenes it belongs to, its listed actions with their default bindings and the groups they use.
+- Saved rebinds: `getBindingOverrides(map)` and `applyBindingOverrides(map, overrides)` (`BindingOverrides`), and `ActionMap.getDefaultBindings(actionId)`. `apply` checks what it reads (an action an update removed, a list that isn't one), warning in the debug env.
+- `listed` on `ActionMapOpts`, the handle and `ActionDef` (with `icon`, a registered icon's name): `listed: false` keeps a map or an action out of the help.
+- The player brains' `inputMap` (an input map JSON's id) in place of `bindings`: the brain reads that map by id at each step and doesn't own it, so a rebind reaches it; its type takes only a declared map with the brain's movement actions. On `aekasha/character`: `PlayerBrainInput`, `PlayerBrainInputMapId`, `TankBrainMoveActions`, `DirectionalBrainMoveActions`, `WorldFixedBrainTurnParams`.
+- The UI kit's controls page in sections: `ControlsSection` (`{ id, title, description? }`), `ControlsPageProps.sections`, `ControlsAction.section` and `icon`, `setActions(actions, sections?)`.
+- The UI kit's help page: `createInputHelpPage({ help, getMap?, onRebind?, conflictGroup?, … })` on `aekasha/ui` (`InputHelpPage`, `InputHelpPageProps`, `InputHelpData`, `InputHelpDataMap`, `InputHelpDataAction`, `InputHelpDataGroup`, `InputHelpLiveMap`, `InputHelpRebind`): a section per group, then one per map, a map that's there rebindable through it and another read-only, with `setHelp`, `refresh` and `getBindings`.
+- The key shortcuts dialog's App tab lists the actions of the current scene's and the app-wide input map JSONs whose maps aren't created, marked "Declared, not created".
+
+**Changed**
+
+- In the debug env, an action map made in code outside the `DEBUG` context warns once unless it's `listed: false`: the help doesn't list it, and the warning says how to declare it as JSON.
+- The player brains with `bindings` make their own map `listed: false`.
+- The controls page's public types moved to `ControlsPageTypes.ts` (the same names on `aekasha/ui`).
+- The first download 433.4 kB gzip (`assets/index.js` 424.8 → 428.8 kB): the scenes' map definitions in their data (the app group +3.3 kB, 2.3 kB of it the 24 maps; they were code in the scenes' lazy chunks, which shrank: `exampleGameHud.js` 45.5 → 40.3 kB), and the boot's and the brains' code (+0.6 kB). The app budgets went 430 → 435 kB (initial), 426 → 430 kB (`assets/index.js`) and 31 → 35 kB (the app group). The embeds' first downloads are unchanged but for 0.3 kB (`kernel/init` +0.1, `kernel/render` +0.2 kB); `InputMapLoad.js` is emitted in each (8.1 kB, the action layer with it) but never loaded, since they declare no map.
+
+### App 1.45.0 (Preschooler)
+
+**Added**
+
+- The `exampleInputHelp` example scene ("Example: Input help & rebinding"): a walker and a menu, two input map JSONs with groups, icons and a `listed: false` action; C or START opens a help page in a dialog where every action can be rebound, the rebinds saved in the browser as overrides and applied on the next visit, and the HUD's prompts following them.
+
+**Changed**
+
+- Every action map with static bindings is an input map JSON in its scene's or example's folder, named in the scene JSON's `inputMaps`: `largeWorld`, `physicsTiers`, `assetCompare`, `textShowcaseKeys`, and the sky box, terrain, physics, merging, UI kit and game HUD examples' (the UI kit's `exampleUiKitMenu` and `exampleUiKitShortcuts`, the game HUD's `exampleGameHudDialogue` and `exampleGameHudMenu`, renamed from ids with a `:`). Only the debug stress test's map stays in code, `listed: false`.
+- The player characters read input map JSONs (`inputMap`): `tankPlayer` in a new shared `src/app/inputMaps/` (the gym's, `textShowcase`'s and `terrainShowcase`'s player), and `thirdPersonGymArrowsPlayer`, `topDownPlayer`, `coursePlayer`, `exampleCharacterPlayer` and `exampleGameHudPlayer`.
+- `createScenePalette` (the UI kit example) lost its `sceneId` parameter, and the game HUD's `createGameplayMap` is `getGameplayMap`. The game HUD's character map's saved rebinds (`exampleGameHudChar:input/…`) are lost: its controls page's rows follow the map's id, now `exampleGameHudPlayer`.
+
+### Project
+
+**Added**
+
+- The gather's input maps (`devTools/gather/inputMaps.ts`, its test): their own id space, the scenes' `inputMaps` resolved into their data, the app-wide ones as the data's `appInputMaps` (every embed profile's too), and `src/generated/inputMaps.d.ts`; `.schemas/inputMap.schema.json`.
+- The Hub: the Input page's input map JSONs, Help views and Saved rebinds; the input help example's page (`examples/input-help/`, with a screenshot of its help page); the Game UI page's Help pages; the component library's help page demo (`inputHelpPage`) and the controls page's sections.
+
+**Changed**
+
+- The docs: the Input, Characters, Scenes and assets, Architecture and UI kit overlays pages (the code maps are input map JSONs), the `createControlsPage` and `createInputPrompt` `@example`s, `devTools/gather/CLAUDE.md`, `kernel/input/CLAUDE.md` (a new Input map JSONs section), `kernel/init/`, `kernel/scene/`, `features/character/`, `ui/`, `debug/` and `hub/CLAUDE.md`, the root `CLAUDE.md` and the readme. p771 is marked done (`_DONE_p771_app-input-bindings-gather.md`).
+- `devTools/verify/baselines/` recorded for the branch (the new exports on `aekasha`, `aekasha/character`, `aekasha/schemas` and `aekasha/ui`, the controls page's types moved, the new and shrunk chunks); `sbp.config.ts`' app budgets raised.
+
 ## 2026-12-03 — p770_browser-default-key-mouse-mapping-and-key-refactoring (p770 Phases 1-7)
 
 An app now chooses which of the browser's own key and mouse behaviours stay, per mode (p770): F5's reload, Ctrl+wheel's page zoom, the canvas's "Save image as…" menu, the pinch zoom. `AppConfig.defaultBrowserBehavior` names them from a catalogue of 122 entries, each with what Chromium, Firefox and Safari let a page do about it, measured by hand on Windows and macOS in the new `browserDefaults` check scene and shown as a table on the Hub's Input page. The keys no page can block (the tab and window keys) are reachable through Chromium's Keyboard Lock in fullscreen, and fullscreen itself is new on `aekasha`, with an on-screen button in the debugger. An app that sets none of it loads none of it. The debug keys become a list per view, so only the active view's keys run and the material editor has its own; each list is changed from CONFIG.ts' `debugKeyBindings`, carries its own groups and the pointer gestures as hints, and builds its tab of the key shortcuts dialog, which `I` now opens on the active view's tab and cycles. An app's action maps and bindings take the same groups, and the dialog's App tab lists them by group.

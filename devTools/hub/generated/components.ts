@@ -126,6 +126,7 @@ export const COMPONENT_USES = [
   { slot: 'generated-components-game-menu', calls: ['createGameMenu'] },
   { slot: 'generated-components-settings-menu', calls: ['createSettingsMenu'] },
   { slot: 'generated-components-controls-page', calls: ['createControlsPage'] },
+  { slot: 'generated-components-input-help-page', calls: ['createInputHelpPage'] },
   { slot: 'generated-components-item-slot', calls: ['createItemSlot'] },
   { slot: 'generated-components-hotbar', calls: ['createHotbar'] },
   {

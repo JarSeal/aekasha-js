@@ -1,4 +1,4 @@
-Status: in progress | Phases 1-4 implemented
+Status: implemented (Phases 1-6)
 Category: Input, Assets, Tooling
 Related: `devTools/gather/CLAUDE.md` (the gatherer, `GATHERED_SUFFIXES`, the generated files), `src/_engine/kernel/input/CLAUDE.md` (Action maps: bindings as plain data), `src/_engine/ui/CLAUDE.md` (the game UI: `createControlsPage`)
 
@@ -312,7 +312,7 @@ As built (section 1):
   (`ui/game/controls/InputHelpPage.ts`, on `aekasha/ui`): the app passes `getInputHelp(sceneId)`
   and `getActionMap`.
   - Its types are the kit's structural copies: `InputHelpData`, `InputHelpDataMap`,
-    `InputHelpDataAction`, `InputHelpDataGroup`, `InputHelpMap` (`getBindings` / `setBindings`)
+    `InputHelpDataAction`, `InputHelpDataGroup`, `InputHelpLiveMap` (`getBindings` / `setBindings`)
     and `InputHelpRebind`. "the UI kit's help page" in `InputMapData.test.ts` checks that
     `getInputHelp`'s result and `getActionMap` fit them.
   - Sections: one per group (`group:<id>`), then one per map for its actions in no group or in a
@@ -406,7 +406,7 @@ As built (section 3):
 - Tests: "lists the input map JSONs whose maps aren't there…" in `_dbg__DebugKeyShortcuts.test.ts`,
   and `conflictGroup` in `InputHelpPage.test.ts`.
 
-### Phase 5: Hub and docs
+### Phase 5: Hub and docs — done
 
 The Hub's Input page (declaring maps as data, the help view, the overrides) and the example's page
 (`hub/pages/examples/input-help/`, including the example's three regions and its two map JSONs;
@@ -420,10 +420,59 @@ The nested `CLAUDE.md` files (`devTools/gather/`, `kernel/input/`, `kernel/init/
 `ui/` for the adapter). The characters feature page's Player brains section (`inputMap`).
 `readme.md`. `yarn hub:build`.
 
-### Phase 6: Versions and done
+As built:
+
+- The guides:
+  - The Input page's Action maps starts with an input map JSON, the scene JSON's `inputMaps` and
+    `getActionMap`; "Maps made in code" (`createActionMap`, the warning) and "Left out of the
+    list" (`listed: false`, `hidden`) are its h3s. New sections "Help views" and "Saved rebinds";
+    the Groups example is a JSON (`jsonc`); Key APIs, the intro, tags and `aek:covers` (the new
+    "Input map JSONs") updated.
+  - The characters page's Player brains: `inputMap` first, `bindings` as the `listed: false`
+    alternative. The scenes and assets page lists `*.inputMap.json` and `inputMaps`.
+  - Phase 3's leftovers: the overlays guide's palette shortcut is an app-wide
+    `shortcuts.inputMap.json`; the architecture page's "Player controls" row; the
+    `createControlsPage` and `createInputPrompt` `@example`s use `getActionMap`.
+  - `ControlsPageTypes.ts`' two `{@link createControlsPage}` (unresolvable from that file since
+    Phase 4 moved the types) are backticks, as `TableTypes.ts` has them.
+- The example page `hub/pages/examples/input-help/` (order 78): the scene panel, the two map JSONs
+  and the three regions. Its `aek:image` and intro figure are `input-help.png`, the controls
+  dialog open (Playwright in the Windows Chrome on WebGPU, `?isProdTest=true&startScene=…` with
+  the on-screen tools row hidden); `hub/CLAUDE.md` lists it with the HUD screenshots. The scene's
+  Hub image, `exampleInputHelp.hub.png`, saved from the debugger's Hub tab. Scene runner baselines
+  recorded locally (4 runs pass).
+- The component library: the controls page demo has three sections, an icon and a "Without
+  sections" state; a new piece `inputHelpPage` (hand-made help data, three maps: Walking live,
+  Boat read-only until "The boat's map comes, then refresh()", Menu live; "Only the menu's map
+  (setHelp)"), its texts on both pages, `COMPONENT_USES` and a keyboard script. A demo's buttons
+  that resize its table sit above it: below it, scroll anchoring kept the clicked button in place
+  and moved the rows under the Hub's sticky header, which axe's `target-size` reported. The Game UI
+  page: sections in Controls pages, a new Help pages section with `::: demo inputHelpPage`.
+  `yarn verify:ui --only controlsPage,inputHelpPage` passes; local baselines recorded.
+- The nested `CLAUDE.md` files: `devTools/gather/` (the input maps step), `kernel/input/` (a new
+  `## Input map JSONs` section), `kernel/init/` (the boot's `import()`), `kernel/scene/` (the
+  hooks), `features/character/` (the brains' `inputMap`), `ui/` (the controls page's sections, the
+  help page), `debug/` (the rows module, the declared maps), `hub/`; the root's pipeline outline
+  and map. `readme.md`: the Input bullet and the example (fifteen examples).
+- The kit's live map type, `InputHelpMap` on `aekasha/ui` since Phase 4, is `InputHelpLiveMap`
+  (decided at Phase 5's end): `aekasha` has an `InputHelpMap` of its own (a help's map), and two
+  public types of one name made the Hub's `api:` links ambiguous.
+
+### Phase 6: Versions and done — done
 
 `package.json` (D10), `CHANGELOG.md` (Engine, App), `yarn checkVersions --against main`. Mark the
 plan done.
+
+As built:
+
+- Engine 6.36.0 → 6.37.0 (the project's too), app 1.44.0 → 1.45.0, toolkit unchanged (D10).
+  `yarn checkVersions --against main` passes.
+- `yarn sbp`: the app profile's initial 433.4 KiB, `assets/index.js` 428.8 KiB, the `app` group
+  34.0 KiB (the scenes' map definitions, 2.3 KiB of it: D4's cost, decided over loading them with
+  the scenes); its budgets raised to 435, 430 and 35 KiB in `sbp.config.ts`. The embeds emit
+  `InputMapLoad.js` (8.1 KiB with the action layer) but never load it; their first downloads
+  moved 0.3 KiB (`kernel/render` +0.2 KiB unexplained: no `kernel/render` file changed).
+- `devTools/verify/baselines/` recorded (`yarn verify:baselines --update`).
 
 ## Branches and PRs
 

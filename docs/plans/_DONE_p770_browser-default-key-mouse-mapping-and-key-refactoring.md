@@ -1,6 +1,6 @@
 Status: implemented (Phases 1-7)
 Category: Input, Shortcuts, Key bindings
-Blocks: p771_app-input-bindings-gather.md (the binding groups, D10)
+Blocks: _DONE_p771_app-input-bindings-gather.md (the binding groups, D10)
 Related: `src/_engine/kernel/input/CLAUDE.md` (Input devices, Action maps), `src/_engine/debug/CLAUDE.md` (the default debug keys and the Debug key shortcuts dialog), `src/_engine/kernel/render/CLAUDE.md` (Views: Input)
 
 # Browser Default Key and Mouse Behaviour Mapping and Key Binding Refactoring

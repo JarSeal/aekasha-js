@@ -6,7 +6,7 @@ import type { ControlsBinding } from './ControlsPageTypes';
 import {
   createInputHelpPage,
   type InputHelpData,
-  type InputHelpMap,
+  type InputHelpLiveMap,
   type InputHelpPageProps,
   type InputHelpRebind,
 } from './InputHelpPage';
@@ -73,7 +73,10 @@ const makeMap = (bindings: Record<string, readonly ControlsBinding[]>) => {
   const setBindings = vi.fn((actionId: string, next: readonly ControlsBinding[]) => {
     bindings[actionId] = next;
   });
-  const map: InputHelpMap = { getBindings: (actionId) => bindings[actionId] ?? [], setBindings };
+  const map: InputHelpLiveMap = {
+    getBindings: (actionId) => bindings[actionId] ?? [],
+    setBindings,
+  };
   return { map, bindings, setBindings };
 };
 
@@ -180,7 +183,7 @@ describe('input help page (p771 D6)', () => {
   it('collides only within a map’s context, or the group conflictGroup gives', () => {
     const walk = makeMap({ use: [{ device: 'KEYBOARD', keys: ['e'] }], jump: [SPACE] });
     const menu = makeMap({ back: [{ device: 'KEYBOARD', keys: ['e'] }], select: [ENTER] });
-    const maps: Record<string, InputHelpMap> = { walk: walk.map, menu: menu.map };
+    const maps: Record<string, InputHelpLiveMap> = { walk: walk.map, menu: menu.map };
     const { page, elem } = addPage({ getMap: (id) => maps[id] });
     // E is the menu's Back too: no question, another context
     (getSlot(elem, 'walk/jump') as HTMLButtonElement).click();

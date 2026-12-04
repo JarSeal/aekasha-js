@@ -98,7 +98,7 @@ export type ControlsPageTexts = {
 };
 
 /**
- * What {@link createControlsPage} shows.
+ * What `createControlsPage` shows.
  * @template B the bindings' type (the action map's `ActionBinding`)
  */
 export type ControlsPageProps<B extends ControlsBinding = ControlsBinding> = {
@@ -137,7 +137,7 @@ export type ControlsPageProps<B extends ControlsBinding = ControlsBinding> = {
 };
 
 /**
- * A controls page {@link createControlsPage} made: its CMP and its controls.
+ * A controls page `createControlsPage` made: its CMP and its controls.
  * @template B the bindings' type (the action map's `ActionBinding`)
  */
 export type ControlsPage<B extends ControlsBinding = ControlsBinding> = {

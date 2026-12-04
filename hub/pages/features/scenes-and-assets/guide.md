@@ -15,8 +15,9 @@
   [LOD and impostors](hub:features/lod#exporting-an-impostor)) and `mergeGroups` (see
   [Mesh merging](hub:features/mesh-merging#auto)), `textureSets` and `textureSetArrays` (see
   [Terrain](hub:features/terrain#using-a-set)), `fonts` (see
-  [Text](hub:features/text#loading-a-font)), and `decals`, the decals its load places on its
-  meshes (see [Decals](hub:features/decals#in-a-scene-json)).
+  [Text](hub:features/text#loading-a-font)), `decals`, the decals its load places on its
+  meshes (see [Decals](hub:features/decals#in-a-scene-json)), and `inputMaps`, the action maps
+  its load creates (see [Input](hub:features/input#action-maps)).
 - `name` is the scene's name in the debugger's scene lists.
 
 ## The asset types
@@ -45,6 +46,7 @@ The engine finds every file with one of these suffixes under `src/` by itself:
 | `*.scatter.json`       | A [scatter](hub:features/terrain#terrain-scatter): instances placed on a block in cells.                                     |
 | `*.decalSet.json`      | A [decal set](hub:features/terrain#decal-sets-from-blender): an import's meshes drawn as decals.                             |
 | `*.font.json`          | A [font](hub:features/text#fonts): a font file the asset pipeline encodes into a distance field atlas.                       |
+| `*.inputMap.json`      | An [action map](hub:features/input#action-maps): its actions, their names and groups, and their default bindings.            |
 
 Each has a Zod schema in `src/_engine/schemas/`. Start a file with a `$schema` line pointing at
 `.schemas/<type>.schema.json`, and your editor checks and autocompletes it as you type.

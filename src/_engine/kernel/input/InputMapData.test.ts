@@ -1,7 +1,7 @@
 import { beforeEach, describe, expect, expectTypeOf, it } from 'vitest';
 import type { InputMapDef } from '../../schemas/InputMapSchema';
 import { setAppData, type AppData } from '../scene/AppData';
-import type { InputHelpData, InputHelpMap } from '../../ui/game/controls/InputHelpPage';
+import type { InputHelpData, InputHelpLiveMap } from '../../ui/game/controls/InputHelpPage';
 import type { getActionMap } from './Actions';
 import type { ActionBinding, ActionMap, ActionMapById } from './ActionTypes';
 import {
@@ -185,7 +185,7 @@ describe('the types by id', () => {
     expectTypeOf(getInputHelp).returns.toExtend<InputHelpData<ActionBinding>>();
     const getMap = (
       fn: typeof getActionMap
-    ): ((mapId: string) => InputHelpMap<ActionBinding> | undefined) => fn;
+    ): ((mapId: string) => InputHelpLiveMap<ActionBinding> | undefined) => fn;
     expect(getMap).toBeTypeOf('function');
   });
 });

@@ -154,7 +154,7 @@ export type {
   InputHelpDataAction,
   InputHelpDataGroup,
   InputHelpDataMap,
-  InputHelpMap,
+  InputHelpLiveMap,
   InputHelpPage,
   InputHelpPageProps,
   InputHelpRebind,
