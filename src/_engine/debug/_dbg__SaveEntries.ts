@@ -2,7 +2,7 @@
 // values that the file itself has dropped (so an entry holds only real overrides), the changed
 // keys for a list, and where an asset a scene lists comes from (and its props as the scene has
 // them): its file, or for one written inline in the scene JSON the file its save moves it into
-// (§2.6).
+// (§2.6); and the JSON a debugger file link opens (p841 D7).
 import { getGeneratedAppData } from '../kernel/scene/Scene';
 import type { SaveChange, SaveChangeExtract } from './SaveData';
 
@@ -83,7 +83,7 @@ export const toSaveEntryWrite = (json: unknown, sceneId: string, entry: Obj) =>
     : { saveData: { sceneId, entry } };
 
 /** The dev data's lists a scene names an asset in, and its registries */
-type SceneAssetKind =
+export type SceneAssetKind =
   | { list: 'skyboxes' | 'postFx'; registry: 'skyboxes' | 'postFx' }
   | { list: 'fogs'; registry: 'fogs' }
   | { list: 'materials'; registry: 'materials' }
@@ -231,6 +231,46 @@ export const findSceneAssetFile = (
   }
   const path = data[kind.registry]?.[assetId]?.__sourcePath;
   return path ? { path } : { unsaveable: 'inline in the scene JSON: it has no file of its own' };
+};
+
+// p841 D7
+/** The JSON a debugger row's file link opens: repo-relative, at the first line holding `search` */
+export type SourceFileRef = { path: string; search?: string };
+
+/** An entry's id as Prettier writes it in a scene JSON, which its link opens at */
+const getIdSearch = (list: string, id: string) =>
+  `"${PROPS_KEYS[list] ? 'appId' : 'id'}": ${JSON.stringify(id)}`;
+
+/**
+ * The scene JSON at one of its own entries (a text's, a placed decal's: `"id": "<id>"`), or null
+ * when the scene has no file path (data gathered before the scenes had one).
+ */
+export const findSceneEntrySource = (sceneId: string, entryId: string): SourceFileRef | null => {
+  const scene = findSceneFile(sceneId);
+  return 'path' in scene ? { path: scene.path, search: getIdSearch('', entryId) } : null;
+};
+
+/**
+ * The JSON an asset a scene lists is written in, for its file link: its own file, or for one
+ * written inline the scene JSON at its id (`"appId": "<id>"` for a camera or a light). Null when
+ * the scene JSON doesn't list it (made in code) or the data has no paths. Unlike
+ * `findSceneAssetFile`, an inline asset's is where it is now, not where its save moves it.
+ */
+export const findSceneAssetSource = (
+  kind: SceneAssetKind,
+  sceneId: string,
+  assetId: string
+): SourceFileRef | null => {
+  const data = getGeneratedAppData() as unknown as DevData;
+  const scene = data.scenes[sceneId];
+  if (!scene || getSceneListItem(kind.list, sceneId, assetId) === undefined) return null;
+  const path = data[kind.registry]?.[assetId]?.__sourcePath;
+  if (path && !isInlineAsset(scene, kind.list, assetId)) return { path };
+  // Inline: a listed id the registry has no file for is in the scene JSON too (a material)
+  const scenePath = scene.__sourcePath;
+  return typeof scenePath === 'string'
+    ? { path: scenePath, search: getIdSearch(kind.list, assetId) }
+    : null;
 };
 
 /** A change's `path`, `unsaveable` and `extract` from where it's saved */

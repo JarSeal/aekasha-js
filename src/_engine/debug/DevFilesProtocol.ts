@@ -26,6 +26,14 @@ export const DEV_FILES_TOKEN_HEADER = 'x-aek-dev-token';
  * @internal
  */
 export const DEV_FILES_TOKEN_META = 'aek-dev-files';
+// p841 D1
+/**
+ * The developer's own settings file at the repo root, gitignored.
+ * Only the protocol's two sides use it: the dev files client and the dev server (by path, in
+ * `devTools/`).
+ * @internal
+ */
+export const DEV_FILES_SETTINGS_FILE = 'aekasha.local.json';
 /**
  * The `read` route's response header with the file's hash.
  * Only the protocol's two sides use it: the dev files client and the dev server (by path, in
@@ -52,7 +60,11 @@ export type DevFilesErrorCode =
   | 'INVALID_IMAGE'
   | 'STAGE_EXPIRED'
   | 'SAVE_DATA_DISABLED'
-  | 'WRITE_FAILED';
+  | 'WRITE_FAILED'
+  /** Opening a file: the editor setting is `OFF`, no editor was found, or it's a terminal one */
+  | 'NO_EDITOR'
+  /** Opening a file: the editor command failed (its output in the message) */
+  | 'LAUNCH_FAILED';
 
 /**
  * A refused request's body (the client throws it as a `DevFilesError`).
@@ -90,6 +102,179 @@ export type DevFilesStatusBody = {
   /** What the server stamps a save entry's `__meta.author` with: git's `user.name`, null without
    * git, outside a repo, or with no `user.name` set (the entry then has no `author`) */
   author: string | null;
+  /** Why the developer's settings file (`aekasha.local.json`) was read as the defaults: it isn't
+   * JSON or doesn't pass its schema; null when it's valid or missing */
+  settingsWarning: string | null;
+  /** The repo's absolute path on the dev server's machine; null for another device's request */
+  repoRoot: string | null;
+  /** The WSL distribution the dev server runs in (`WSL_DISTRO_NAME`); null outside WSL and for
+   * another device's request */
+  wslDistro: string | null;
+  /** How a file opens in the editor, the setting resolved; null for another device's request */
+  editor: DevFilesEditorStatus | null;
+};
+
+/** How the dev server opens a file in the editor: the developer's setting, resolved. */
+export type DevFilesEditorStatus = {
+  /** `AUTO` resolved: `SERVER` launches a command on the dev server's machine, `URL` gives the
+   * browser an editor URL, `OFF` opens nothing */
+  mode: 'SERVER' | 'URL' | 'OFF';
+  /** `SERVER`'s command; null while it's guessed at each open (from the running processes, then
+   * `VISUAL` / `EDITOR`) */
+  command: string | null;
+  /** Where `command` comes from: the settings file, the preset, `LAUNCH_EDITOR` or the guess */
+  commandFrom: 'SETTINGS' | 'PRESET' | 'LAUNCH_EDITOR' | 'GUESS' | null;
+  /** `URL`'s template (the settings file's, else the preset's); null without one, when an open
+   * is refused */
+  urlTemplate: string | null;
+};
+
+// p841 D3
+/**
+ * `POST open`'s body: a repo file to open in the editor, at a line or at the first line holding
+ * `search` (literal text, up to 200 characters).
+ * Only the protocol's two sides use it: the dev files client and the dev server (by path, in
+ * `devTools/`).
+ * @internal
+ */
+export type DevFilesOpenRequest = {
+  /** Repo-relative, `/`-separated */
+  path: string;
+  line?: number;
+  column?: number;
+  search?: string;
+};
+
+/**
+ * `POST open`'s response: `opened` after a launch on the dev server's machine, or the `url` the
+ * client navigates to; the line and column opened.
+ * Only the protocol's two sides use it: the dev files client and the dev server (by path, in
+ * `devTools/`).
+ * @internal
+ */
+export type DevFilesOpenBody = ({ opened: 'SERVER' } | { url: string }) & {
+  path: string;
+  line: number;
+  column: number;
+  /** Whether `search` was found (null: none given); not found, the file opens at line 1 */
+  searchFound: boolean | null;
+};
+
+// p841 D1, D2
+/**
+ * How a repo file opens in the developer's editor: `SERVER` launches an editor command on the dev
+ * server's machine, `URL` gives the browser an editor URL, `AUTO` picks one (`URL` with VS Code
+ * under WSL, else `SERVER`), `OFF` hides the debugger's editor links.
+ */
+export type DevFilesEditorMode = 'AUTO' | 'SERVER' | 'URL' | 'OFF';
+/**
+ * The editors the setting knows: each fills the command (`SERVER`) and the URL (`URL`) the setting
+ * leaves empty; `custom` is the URL template alone. `webstorm` and `zed` have no URL.
+ */
+export type DevFilesEditorPreset =
+  | 'vscode'
+  | 'vscode-wsl'
+  | 'vscode-insiders'
+  | 'cursor'
+  | 'windsurf'
+  | 'jetbrains'
+  | 'webstorm'
+  | 'sublime'
+  | 'zed'
+  | 'custom';
+
+/**
+ * {@link DevFilesEditorMode}'s values, for the schemas and the Debug tools tab's select.
+ * Only the protocol's two sides use it: the dev files client and the dev server (by path, in
+ * `devTools/`).
+ * @internal
+ */
+export const DEV_FILES_EDITOR_MODES = [
+  'AUTO',
+  'SERVER',
+  'URL',
+  'OFF',
+] as const satisfies readonly DevFilesEditorMode[];
+/**
+ * {@link DevFilesEditorPreset}'s values, for the schemas and the Debug tools tab's select.
+ * Only the protocol's two sides use it: the dev files client and the dev server (by path, in
+ * `devTools/`).
+ * @internal
+ */
+export const DEV_FILES_EDITOR_PRESETS = [
+  'vscode',
+  'vscode-wsl',
+  'vscode-insiders',
+  'cursor',
+  'windsurf',
+  'jetbrains',
+  'webstorm',
+  'sublime',
+  'zed',
+  'custom',
+] as const satisfies readonly DevFilesEditorPreset[];
+
+/**
+ * The developer's editor setting, its values: `aekasha.local.json`'s `editor`.
+ * Only the protocol's two sides use it: the dev files client and the dev server (by path, in
+ * `devTools/`).
+ * @internal
+ */
+export type DevFilesEditorSettings = {
+  mode: DevFilesEditorMode;
+  preset?: DevFilesEditorPreset;
+  /** `SERVER`'s command, its arguments split as a shell would (`code`, `idea`, a full path) */
+  command?: string;
+  /** `URL`'s template, for `custom` or over the preset's */
+  urlTemplate?: string;
+};
+
+/**
+ * `GET settings`' response, and `PUT settings`' after the write: the settings file's values over
+ * the defaults.
+ * Only the protocol's two sides use it: the dev files client and the dev server (by path, in
+ * `devTools/`).
+ * @internal
+ */
+export type DevFilesSettingsBody = {
+  /** The file's values over the project's default over the defaults */
+  settings: { editor: DevFilesEditorSettings };
+  /** The keys the file sets of `editor`, as it sets them */
+  fileEditor: Partial<DevFilesEditorSettings>;
+  /** The project's default (`AppConfig.devFiles.editor` in `src/CONFIG.ts`), under the file's */
+  projectEditor: DevFilesProjectEditor;
+  /** `settings.editor` resolved, as the open route uses it */
+  editor: DevFilesEditorStatus;
+  /** The file, repo-relative (`aekasha.local.json`) */
+  file: string;
+  /** False: there's no file, the values are the defaults */
+  exists: boolean;
+  /** Why the file was read as the defaults (it isn't JSON or doesn't pass its schema) */
+  warning: string | null;
+};
+
+/**
+ * The project's default of the editor setting: `AppConfig.devFiles.editor` in `src/CONFIG.ts`,
+ * which the dev server reads. Its mode and preset only: a command runs on the developer's machine,
+ * so it's only ever their own file's.
+ * Only the protocol's two sides use it: the dev files client and the dev server (by path, in
+ * `devTools/`).
+ * @internal
+ */
+export type DevFilesProjectEditor = Partial<Pick<DevFilesEditorSettings, 'mode' | 'preset'>>;
+
+/**
+ * `PUT settings`' body: the values to change, a `null` removing its key from the file (the
+ * default then applies). Never `command`: it runs on the dev server's machine, so it's written in
+ * the file by hand.
+ * Only the protocol's two sides use it: the dev files client and the dev server (by path, in
+ * `devTools/`).
+ * @internal
+ */
+export type DevFilesSettingsUpdate = {
+  editor?: {
+    [K in Exclude<keyof DevFilesEditorSettings, 'command'>]?: DevFilesEditorSettings[K] | null;
+  };
 };
 
 /**

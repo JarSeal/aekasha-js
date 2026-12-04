@@ -12,10 +12,12 @@
  */
 import type * as THREE from 'three/webgpu';
 import { CMP } from '../../../ui/core/CMP';
+import type { CMPHandle } from '../../../ui/core/CMPTypes';
 import type { AnyDebuggerTabDef, DebuggerPaneItem, DebuggerTabSection } from '../../DebuggerGUI';
 import type { MaterialAsset } from '../../../schemas/MaterialSchema';
 import type { ViewCamera, ViewCameraPose } from '../_dbg__ViewCamera';
 import { confirmClearLS, createClearLSButton } from '../../_dbg__ClearLSButtons';
+import { createOpenInEditorLink } from '../../_dbg__OpenInEditor';
 import {
   getMaterialRecordIds,
   getMaterialRecordKey,
@@ -76,52 +78,84 @@ export type MaterialEditorTabsCtx = {
   refresh: () => void;
 };
 
-const escapeHtml = (text: string) => text.replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
+type InfoRow = [
+  label: string,
+  value: (() => string | undefined) | CMPHandle,
+  opts?: { mono?: boolean },
+];
 
-type InfoRow = [label: string, value: string | undefined, opts?: { mono?: boolean }];
-
-/** A label / value list; rows without a value are left out. */
-const infoListHtml = (rows: InfoRow[]) => {
-  const items = rows
-    .filter(([, value]) => value !== undefined && value !== '')
-    .map(
-      ([label, value, opts]) =>
-        `<dt>${escapeHtml(label)}</dt><dd${opts?.mono ? ` class="${styles.mono}"` : ''}>${escapeHtml(value!)}</dd>`
-    )
-    .join('');
-  return `<dl class="${styles.infoList}">${items}</dl>`;
+/**
+ * A label / value list (a `dl`): a text value set as text and read again by the returned refresh
+ * (a row without a value is hidden; only a changed one is written), a CMP value added once.
+ */
+const createInfoList = (rows: InfoRow[]) => {
+  const list = CMP({ tag: 'dl', class: styles.infoList });
+  const reads = rows.map(([label, getValue, opts]) => {
+    const term = list.add({ tag: 'dt', text: label });
+    if (typeof getValue !== 'function') {
+      list.add({ tag: 'dd' }).add(getValue);
+      return () => {};
+    }
+    // A text CMP (`text` at its creation), so the refresh can write it
+    const value = list.add({ tag: 'dd', class: opts?.mono ? styles.mono : undefined, text: '' });
+    let shown: string | null = null;
+    return () => {
+      const next = getValue() ?? '';
+      if (next === shown) return;
+      shown = next;
+      value.updateText(next);
+      for (const elem of [term, value]) {
+        if (next) elem.removeAttr('hidden');
+        else elem.updateAttr({ hidden: '' });
+      }
+    };
+  });
+  const refresh = () => reads.forEach((read) => read());
+  refresh();
+  return { list, refresh };
 };
 
-/** A titled info section. A CMP template has one root element. */
-const infoSectionHtml = (title: string, bodyHtml: string) =>
-  `<div class="${styles.infoSection}"><h4 class="${styles.infoHeading}">${escapeHtml(title)}</h4>${bodyHtml}</div>`;
+/** A titled info section. */
+const createInfoSection = (title: string) => {
+  const section = CMP({ class: styles.infoSection });
+  section.add({ tag: 'h4', class: styles.infoHeading, text: title });
+  return section;
+};
 
-const getMaterialInfoHtml = (ctx: MaterialEditorTabsCtx) => {
+// p841 D7: the source is the JSON's link
+/** The Params tab's Material section, built for the selected material (a selection rebuilds the
+ * drawer), and its refresh: the status and the textures' load. */
+const createMaterialInfo = (ctx: MaterialEditorTabsCtx) => {
+  const section = createInfoSection('Material');
   const asset = ctx.getAsset();
   if (!asset) {
-    return infoSectionHtml(
-      'Material',
-      `<p class="${styles.infoEmpty}">No material selected. Pick one in the materials list.</p>`
-    );
+    section.add({
+      tag: 'p',
+      class: styles.infoEmpty,
+      text: 'No material selected. Pick one in the materials list.',
+    });
+    return { cmp: section, refresh: () => {} };
   }
-  const textureIds = ctx.getTextureIds(asset);
-  const textures = textureIds
-    .map((id) => (ctx.isTextureLoaded(id) ? id : `${id} (not loaded)`))
-    .join('\n');
   const tslFile = 'tslFile' in asset ? asset.tslFile : undefined;
-  return infoSectionHtml(
-    'Material',
-    infoListHtml([
-      ['Status', ctx.getStatus() ?? undefined],
-      ['Id', asset.id, { mono: true }],
-      ['Name', asset.debugData?.name],
-      ['Type', asset.type],
-      ['Source', asset.__sourcePath, { mono: true }],
-      ['Description', asset.debugData?.description],
-      ['TSL file', tslFile, { mono: true }],
-      ['Textures', textures || 'none', { mono: Boolean(textures) }],
-    ])
-  );
+  const getTextures = () =>
+    ctx
+      .getTextureIds(asset)
+      .map((id) => (ctx.isTextureLoaded(id) ? id : `${id} (not loaded)`))
+      .join('\n');
+  const { list, refresh } = createInfoList([
+    ['Status', () => ctx.getStatus() ?? undefined],
+    ['Id', () => asset.id, { mono: true }],
+    ['Name', () => asset.debugData?.name],
+    ['Type', () => asset.type],
+    ...(asset.__sourcePath
+      ? [['Source', createOpenInEditorLink({ path: asset.__sourcePath })] as InfoRow]
+      : []),
+    ['Description', () => asset.debugData?.description],
+    ['TSL file', () => tslFile, { mono: true }],
+    ['Textures', () => getTextures() || 'none', { mono: ctx.getTextureIds(asset).length > 0 }],
+  ]);
+  section.add(list);
+  return { cmp: section, refresh };
 };
 
 const formatXYZ = (xyz: ViewCameraPose['position']) =>
@@ -164,6 +198,8 @@ const getParamsTab = (ctx: MaterialEditorTabsCtx, recordProps: RecordProps): Any
   const paramTarget: Record<string, unknown> = {};
   const nodeTargets: Record<string, Record<string, unknown>> = {};
   const getNodeTarget = (socket: string) => (nodeTargets[socket] ??= {});
+  // The info section's refresh, set by each build
+  let refreshInfo = () => {};
   return {
     id: MATERIAL_EDITOR_PARAMS_TAB_ID,
     title: 'Params',
@@ -171,6 +207,7 @@ const getParamsTab = (ctx: MaterialEditorTabsCtx, recordProps: RecordProps): Any
     ...recordProps,
     headerButtons: () => [createResetParamsButton(ctx, asset?.id)],
     onRefresh: () => {
+      refreshInfo();
       const copy = ctx.getCopy();
       if (!copy) return;
       Object.assign(paramTarget, readMaterialParams(copy));
@@ -179,9 +216,9 @@ const getParamsTab = (ctx: MaterialEditorTabsCtx, recordProps: RecordProps): Any
       }
     },
     content: () => {
-      const sections: DebuggerTabSection<Record<string, unknown>>[] = [
-        CMP({ html: () => getMaterialInfoHtml(ctx) }),
-      ];
+      const info = createMaterialInfo(ctx);
+      refreshInfo = info.refresh;
+      const sections: DebuggerTabSection<Record<string, unknown>>[] = [info.cmp];
       const copy = ctx.getCopy();
       if (copy && asset) {
         sections.push({
@@ -281,15 +318,13 @@ const getSettingsTab = (
       const sections: DebuggerTabSection<Record<string, unknown>>[] = [];
       const hasSettings = Boolean(ctx.getSettings());
       if (!asset) {
-        sections.push(
-          CMP({
-            html: () =>
-              infoSectionHtml(
-                'Settings',
-                `<p class="${styles.infoEmpty}">No material selected: the stage has the default settings.</p>`
-              ),
-          })
-        );
+        const section = createInfoSection('Settings');
+        section.add({
+          tag: 'p',
+          class: styles.infoEmpty,
+          text: 'No material selected: the stage has the default settings.',
+        });
+        sections.push(section);
       }
       const content: DebuggerPaneItem[] = [
         ...(hasSettings

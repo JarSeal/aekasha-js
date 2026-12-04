@@ -20,7 +20,8 @@ import {
   createClearTabLSButton,
   lsKeyHasData,
 } from '../../../debug/_dbg__ClearLSButtons';
-import { getNoteItem } from '../../../debug/_dbg__DebugWindowGrid';
+import { getFileRowItem, getNoteItem } from '../../../debug/_dbg__DebugWindowGrid';
+import { findSceneAssetSource } from '../../../debug/_dbg__SaveEntries';
 import { toThreeColor } from '../../../kernel/render/ThreeMath';
 import { getCurrentSceneId } from '../../../kernel/scene/Scene';
 import { addToast } from '../../../ui/overlays/Toaster';
@@ -83,6 +84,17 @@ const segments = <T extends string>(options: readonly [T, string][]) =>
 
 // Scene's fogs
 
+// p841 D7
+/** The JSON the fog showing comes from (its file, or the scene JSON at its id); none for one made
+ * in code */
+const getFogFile = () => {
+  const fog = getFog();
+  const sceneId = getCurrentSceneId();
+  return fog && sceneId && isSceneFogShown()
+    ? findSceneAssetSource({ list: 'fogs', registry: 'fogs' }, sceneId, fog.id)
+    : null;
+};
+
 const buildSelectFolder = (): DebuggerPaneItem => ({
   type: 'folder',
   id: 'sceneFogs',
@@ -107,6 +119,7 @@ const buildSelectFolder = (): DebuggerPaneItem => ({
       get: () => getFog()?.id ?? NO_FOG_ID,
       set: (value: unknown) => selectSceneFog(value === NO_FOG_ID ? null : String(value)),
     },
+    getFileRowItem('File', getFogFile),
     {
       label: 'Fog on (all scenes, runtime)',
       kind: 'switch',

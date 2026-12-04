@@ -32,6 +32,8 @@ vi.mock(import('../kernel/scene/Scene'), async (importOriginal) => ({
 
 import {
   findSceneAssetFile,
+  findSceneAssetSource,
+  findSceneEntrySource,
   findSceneFile,
   getChangedKeys,
   getLatestSaveEntry,
@@ -189,5 +191,56 @@ describe('save entries (p355 §2.1)', () => {
     expect(findSceneFile('sceneA')).toEqual({ path: 'src/app/scenes/sceneA/sceneA.scene.json' });
     expect(findSceneFile('sceneB')).toEqual({ unsaveable: 'the scene JSON has no file path' });
     expect(findSceneFile('gone')).toEqual({ unsaveable: 'scene not found' });
+  });
+});
+
+describe('the JSON a file link opens (p841 D7)', () => {
+  const SCENE_PATH = 'src/app/scenes/sceneA/sceneA.scene.json';
+
+  it('opens a listed asset’s own file', () => {
+    expect(findSceneAssetSource(SKY, 'sceneA', 'sky')).toEqual({
+      path: 'src/app/skyboxes/sky.skybox.json',
+    });
+    expect(findSceneAssetSource({ list: 'cameras', registry: 'cameras' }, 'sceneA', 'cam')).toEqual(
+      { path: 'src/app/cameras/cam.camera.json' }
+    );
+  });
+
+  it('opens an inline asset’s scene JSON at its id, not the file its save would make', () => {
+    expect(findSceneAssetSource(SKY, 'sceneA', 'inlineSky')).toEqual({
+      path: SCENE_PATH,
+      search: '"id": "inlineSky"',
+    });
+    // Inline although another file has its id
+    expect(findSceneAssetSource(SKY, 'sceneA', 'takenSky')).toEqual({
+      path: SCENE_PATH,
+      search: '"id": "takenSky"',
+    });
+    // A camera's or light's id is its app id
+    expect(
+      findSceneAssetSource({ list: 'lights', registry: 'lights' }, 'sceneA', 'inlineLight')
+    ).toEqual({ path: SCENE_PATH, search: '"appId": "inlineLight"' });
+    // A listed id with no file of its own (an inline pass: not in `__inlineAssets`)
+    expect(
+      findSceneAssetSource({ list: 'postFx', registry: 'postFx' }, 'sceneA', 'inlinePass')
+    ).toEqual({ path: SCENE_PATH, search: '"id": "inlinePass"' });
+  });
+
+  it('has none for an asset the scene JSON doesn’t list or data without paths', () => {
+    expect(findSceneAssetSource(SKY, 'sceneA', 'unused')).toBeNull();
+    expect(
+      findSceneAssetSource({ list: 'lights', registry: 'lights' }, 'sceneA', 'code')
+    ).toBeNull();
+    expect(findSceneAssetSource(SKY, 'gone', 'sky')).toBeNull();
+    expect(findSceneAssetSource(SKY, 'sceneB', 'bSky')).toBeNull();
+  });
+
+  it('opens a scene’s own entry at its id, its quotes escaped', () => {
+    expect(findSceneEntrySource('sceneA', 'crateLabel')).toEqual({
+      path: SCENE_PATH,
+      search: '"id": "crateLabel"',
+    });
+    expect(findSceneEntrySource('sceneA', 'a"b')).toMatchObject({ search: '"id": "a\\"b"' });
+    expect(findSceneEntrySource('sceneB', 'crateLabel')).toBeNull();
   });
 });

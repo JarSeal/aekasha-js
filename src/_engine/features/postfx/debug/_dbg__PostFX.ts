@@ -63,9 +63,11 @@ import type { PostFxParamMeta } from '../../../schemas/PostFxSchema';
 import type { PropertyGridFieldItem, PropertyGridItem } from '../../../ui/forms/PropertyGridItems';
 import {
   createDebugWindowGrid,
+  getFileRowItem,
   getInfoRowItem,
   getNoteItem,
 } from '../../../debug/_dbg__DebugWindowGrid';
+import { findSceneAssetSource, findSceneFile } from '../../../debug/_dbg__SaveEntries';
 
 const TAB_ID = 'postFxControls';
 /** The edit windows' kind: one window per PostFX pass, keyed by its id */
@@ -93,6 +95,20 @@ const isMasterEnabled = () => getConfig().postFx?.enabled !== false;
 const getAuthoredPostFxEnabled = (sceneId: string) =>
   getSceneOpts(sceneId)?.postFxEnabled !== false;
 const getConfiguredMeasureEnabled = () => getConfig().postFx?.measureEnabled === true;
+
+// p841 D7
+/** The current scene's JSON at its PostFX list (`postFx`, `postFxEnabled`), for the tab's link */
+const getScenePostFxFile = () => {
+  const sceneId = getCurrentSceneId();
+  const file = sceneId ? findSceneFile(sceneId) : null;
+  return file && 'path' in file ? { path: file.path, search: '"postFx' } : null;
+};
+
+/** The JSON a pass of the current scene comes from (its file, or the scene JSON at its id) */
+const getPostFxPassFile = (id: string) => {
+  const sceneId = getCurrentSceneId();
+  return sceneId ? findSceneAssetSource({ list: 'postFx', registry: 'postFx' }, sceneId, id) : null;
+};
 
 /** Refreshes the tab (its settings and the PostFX pass list), when it's the open one. */
 const refreshGUI = () => updateDebuggerTab(TAB_ID);
@@ -469,6 +485,7 @@ export const createEditPostFxPassContent = (data?: { [key: string]: unknown }) =
     ...paramItems,
     { type: 'separator' },
     getInfoRowItem('PostFX pass ID', info.id),
+    getFileRowItem('File', getPostFxPassFile(info.id)),
     getInfoRowItem('Chain position', `#${info.index + 1}`),
     getInfoRowItem('Param edits', LIVE_PARAMS_TEXT[info.liveParams]),
     ...(info.debugData?.name ? [getInfoRowItem('Name', info.debugData.name)] : []),
@@ -617,6 +634,8 @@ export const _createPostFXDebugGUI = async () => {
       {
         pane: true,
         content: [
+          // Read on every refresh: the tab keeps across scene changes
+          getFileRowItem('Scene file', getScenePostFxFile),
           {
             key: 'postFxEnabled',
             target: settingsProxy,

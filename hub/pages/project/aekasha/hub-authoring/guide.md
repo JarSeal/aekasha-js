@@ -98,7 +98,7 @@ Every **empty element with an `id`** in the body is a slot. The generator fills 
 - **A slot without an `.md` is a warning**, and the slot stays empty.
 - Start an `.md` with `##`. The page's `<h1>` is in its markup.
 
-Markdown is [markdown-it](https://github.com/markdown-it/markdown-it) (CommonMark plus tables and strikethrough), with raw HTML allowed and bare URLs turned into links. Tables scroll on their own on narrow screens.
+Markdown is [markdown-it](https://github.com/markdown-it/markdown-it) (CommonMark plus tables and strikethrough), with raw HTML allowed and bare URLs turned into links when they start with their scheme (`https://…`): a bare domain stays text, so a file name such as `CLAUDE.md` never links a site. Tables scroll on their own on narrow screens.
 
 ### Headings and the table of contents
 

@@ -23,6 +23,8 @@ import {
 } from '../SkyBox';
 import { SKYBOX_MANAGER_ID } from '../SkyLights';
 import { _registerManagerDebugInfo } from '../../../debug/_dbg__ManagedEntities';
+import { getFileRowItem } from '../../../debug/_dbg__DebugWindowGrid';
+import { findSceneAssetSource } from '../../../debug/_dbg__SaveEntries';
 import { getCurrentSceneId } from '../../../kernel/scene/Scene';
 import {
   _recordUndoRedoAction,
@@ -78,6 +80,16 @@ _registerUndoRedoActionHandler<SkyBoxSelectPayload>('skybox.select', {
 const presetProxy: { name: SkyBoxPresetName } = { name: 'DAY_SKY' };
 const PRESET_OPTIONS = SKYBOX_PRESET_NAMES.map((name) => ({ text: name, value: name }));
 
+// p841 D7
+/** The JSON the active sky box comes from (its file, or its scene's JSON at its id); none for one
+ * made in code */
+const getActiveSkyBoxFile = () => {
+  const active = getActiveSkyBox();
+  return active
+    ? findSceneAssetSource({ list: 'skyboxes', registry: 'skyboxes' }, active.sceneId, active.id)
+    : null;
+};
+
 const buildSelectFolder = (): DebuggerPaneItem => {
   const sceneId = getCurrentSceneId();
   const sceneDefs = sceneId ? _getSkyBoxRegistry().get(sceneId) : undefined;
@@ -114,6 +126,7 @@ const buildSelectFolder = (): DebuggerPaneItem => {
           });
         },
       },
+      getFileRowItem('File', getActiveSkyBoxFile),
       { type: 'separator' },
       {
         key: 'name',

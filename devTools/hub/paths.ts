@@ -23,6 +23,8 @@ export const HUB_SCSS_ENTRY = path.join(HUB_ASSETS_DIR, 'scss', 'hub.scss');
 export const HUB_TS_DIR = path.join(HUB_ASSETS_DIR, 'ts');
 /** Dev builds only: the dev plugin's client, built to `_assets/hub-dev.js` */
 export const HUB_DEV_CLIENT_FILE = path.join(HUB_TS_DIR, '_devClient.ts');
+/** Dev builds only: the dev client's toasts (a failed open in the editor), a chunk it imports */
+export const HUB_DEV_TOASTS_FILE = path.join(HUB_TS_DIR, '_devToasts.ts');
 /**
  * Dev builds only: the component library (p802 D9), a chunk `hub.ts` imports behind `__HUB_DEV__`
  * on a page with `[data-hub-components]`

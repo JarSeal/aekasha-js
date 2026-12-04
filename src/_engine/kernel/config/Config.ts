@@ -13,6 +13,7 @@ import type {
   DebugKeyBindingConfig,
   DebugKeyBindingsConfig,
 } from '../../debug/DefaultDebugKeyBindings';
+import type { DevFilesEditorMode, DevFilesEditorPreset } from '../../debug/DevFilesProtocol';
 import type { DefaultBrowserBehaviorConfig } from '../input/BrowserBehaviorConfig';
 
 /** LS key for debug-only boot-time physics overrides (workerTarget/useSAB/maxBodies/stepStatsEnabled). Written by the Physics API debug tab, read once in loadConfig(). */
@@ -364,6 +365,12 @@ export type AppConfig = {
      * and lands only on Confirm. The "File server" folder overrides it per browser. Default
      * false. */
     confirmWrites?: boolean;
+    /** The project's default of how a repo file opens in the developer's editor (the debugger's
+     * file links, the Hub's source links): the mode and the editor preset, under each
+     * developer's own setting (the gitignored `aekasha.local.json`, which the Debug tools tab's
+     * Editor folder writes). Never a command: that runs on the developer's machine, so it's set
+     * by hand in their file. The dev server reads it from `src/CONFIG.ts`. Default `AUTO`. */
+    editor?: { mode?: DevFilesEditorMode; preset?: DevFilesEditorPreset };
   };
 };
 

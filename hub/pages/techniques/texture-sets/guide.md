@@ -314,7 +314,7 @@ Several sets of one packing as one array texture per slot: a terrain material bi
 ## Where to get sets
 
 - **Generated in the engine:** a [procedural set](hub:techniques/procedural-textures) names a surface generator in place of files (`"procedural": { "generator": "sandRipples", … }`), baked at load, or exported to PNGs and encoded like any set below.
-- **ambientCG** (ambientcg.com) and **Poly Haven** (polyhaven.com): both CC0 (no attribution required; the library records it anyway in `CREDITS.md`), both with ready-made PBR scans. The fetch tool reads both.
+- **ambientCG** ([ambientcg.com](https://ambientcg.com)) and **Poly Haven** ([polyhaven.com](https://polyhaven.com)): both CC0 (no attribution required; the library records it anyway in `CREDITS.md`), both with ready-made PBR scans. The fetch tool reads both.
 - **Download `2K-JPG`** (an ambientCG zip is about 20–40 MB; the library's 15 downloads were 425 MB, cached once). `2K-PNG` (55–75 MB) is worth it only for a set whose normal map shows JPEG blocking at 1K, typically cliffs. 4K is unnecessary for a tiling layer.
 - **Prefer close-range scans** (a few metres a tile). Aerial ones (Poly Haven's `aerial_*`, 15–80 m a tile) are too coarse at 1K for a close camera.
 - **Pick by eye:** tile the colour 2 × 2 and look for a dark band or a blob that repeats (the library dropped two primaries for that), and light the normal from a grazing angle to see the relief.

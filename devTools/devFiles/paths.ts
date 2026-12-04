@@ -1,5 +1,6 @@
 import fs from 'fs/promises';
 import path from 'path';
+import { fileURLToPath } from 'url';
 import { ROOT } from '../paths';
 import { DevFilesError } from './http';
 
@@ -108,4 +109,100 @@ export const resolveDevFilePath = async (input: unknown): Promise<DevFilePath> =
   if (stat?.isSymbolicLink()) forbid(repoPath, 'it is a symlink');
   if (stat && !stat.isFile()) forbid(repoPath, 'it is not a file');
   return { repoPath, absPath, isJson };
+};
+
+// p841 D3: what `POST open` and the guarded `/__open-in-editor` open in the editor (reading, not
+// writing: wider than the write roots, code included)
+
+/** The folders a file to open must be in (repo-relative, `/`-terminated) */
+export const OPEN_ROOTS = ['src/', 'devTools/', 'hub/', 'docs/', 'docsApp/', '.claude/'];
+/** The repo root's own files that open: `readme.md`, `vite.config.ts`, `package.json`, … */
+export const OPEN_ROOT_FILE_EXTENSIONS = ['.md', '.ts', '.json'];
+/** Segments never opened, at any depth */
+const OPEN_DENIED_SEGMENTS = [/^node_modules$/, /^\.git$/i, /^\.cache$/, /^\.env/i];
+const MAX_OPEN_PATH_LENGTH = 1024;
+
+/** The open policy's checks without the file system; the reason a path fails, or null */
+const getOpenPathError = (repoPath: string) => {
+  if (repoPath.length > MAX_OPEN_PATH_LENGTH) return 'it is too long';
+  if (repoPath.includes('\\') || repoPath.includes('\0')) return 'only "/" separates folders';
+  if (repoPath.startsWith('/') || /^[a-z]:/i.test(repoPath)) return 'it must be repo-relative';
+  const segments = repoPath.split('/');
+  if (segments.some((segment) => !segment)) return 'it has an empty segment';
+  if (segments.some((segment) => segment === '.' || segment === '..')) return 'no "." or ".."';
+  const denied = segments.find((segment) =>
+    OPEN_DENIED_SEGMENTS.some((pattern) => pattern.test(segment))
+  );
+  if (denied) return `nothing in or named "${denied}"`;
+  if (segments.length === 1) {
+    const ext = path.posix.extname(repoPath).toLowerCase();
+    return OPEN_ROOT_FILE_EXTENSIONS.includes(ext)
+      ? null
+      : `a root file must be ${OPEN_ROOT_FILE_EXTENSIONS.join(', ')}`;
+  }
+  return OPEN_ROOTS.some((root) => repoPath.startsWith(root))
+    ? null
+    : `it must be in ${OPEN_ROOTS.join(', ')} or a root ${OPEN_ROOT_FILE_EXTENSIONS.join(', ')} file`;
+};
+
+/**
+ * Resolves a file to open in the editor, or throws: BAD_REQUEST (not a string), FORBIDDEN_PATH
+ * (outside the open policy, a folder, or a symlink to a path outside it: the real path is checked
+ * again) or NOT_FOUND (no such file).
+ */
+export const resolveOpenPath = async (input: unknown): Promise<DevFilePath> => {
+  if (typeof input !== 'string' || !input) {
+    throw new DevFilesError('BAD_REQUEST', 'A path must be a non-empty string');
+  }
+  const error = getOpenPathError(input);
+  if (error) forbid(input, error);
+  const absPath = toAbs(input);
+  const realPath = await fs.realpath(absPath).catch((err: NodeJS.ErrnoException) => {
+    if (err.code === 'ENOENT') {
+      throw new DevFilesError('NOT_FOUND', `${input}: no such file`, { path: input });
+    }
+    throw err;
+  });
+  const rootReal = await fs.realpath(ROOT);
+  const realRepoPath = path.relative(rootReal, realPath).split(path.sep).join('/');
+  const realError = isInside(rootReal, realPath)
+    ? getOpenPathError(realRepoPath)
+    : 'outside the repo';
+  if (realError) forbid(input, `it leads to ${realRepoPath}: ${realError}`);
+  if (!(await fs.stat(realPath)).isFile()) forbid(input, 'it is not a file');
+  return { repoPath: input, absPath, isJson: path.extname(input).toLowerCase() === '.json' };
+};
+
+/**
+ * A file as Vite's `/__open-in-editor` names it (absolute from its error overlay, repo-relative
+ * from the Hub, `file://`, each maybe with `:line:column`), as `POST open` takes it. Throws
+ * FORBIDDEN_PATH for an absolute path outside the repo.
+ */
+export const parseEditorFileParam = (file: string) => {
+  const match = /:(\d+)(?::(\d+))?$/.exec(file);
+  let filePath = match ? file.slice(0, match.index) : file;
+  if (filePath.startsWith('file://')) {
+    try {
+      filePath = fileURLToPath(filePath);
+    } catch {
+      forbid(filePath, 'not a file URL');
+    }
+  }
+  if (path.isAbsolute(filePath)) {
+    const relative = path.relative(ROOT, filePath);
+    if (
+      !relative ||
+      relative === '..' ||
+      relative.startsWith(`..${path.sep}`) ||
+      path.isAbsolute(relative)
+    ) {
+      forbid(filePath, 'it is outside the repo');
+    }
+    filePath = relative.split(path.sep).join('/');
+  }
+  return {
+    path: filePath,
+    line: match ? Number(match[1]) : undefined,
+    column: match?.[2] ? Number(match[2]) : undefined,
+  };
 };

@@ -13,12 +13,15 @@ import {
   DEV_FILES_TOKEN_META,
   type DevFilesCommitBody,
   type DevFilesErrorBody,
+  type DevFilesOpenBody,
+  type DevFilesSettingsBody,
   type DevFilesStageBody,
   type DevFilesStatusBody,
 } from '../../src/_engine/debug/DevFilesProtocol';
 
 /**
- * The dev file server's self-check (p342 Phases 1 and 3, p355 Phase 1), no test framework:
+ * The dev file server's self-check (p342 Phases 1 and 3, p355 Phase 1, p841 Phase 1; no test
+ * framework):
  *   source .claude/hooks/use-node.sh && yarn verify:devFiles
  * starts its own dev server (port 8091 or the next free one) with `AEK_DEV_FILES_FAULTS=true`,
  * so it can force a failure in a commit's renames, and `AEK_DEV_FILES_BACKUPS=0` (its commits
@@ -39,6 +42,8 @@ import {
 const TEST_DIR = 'src/app/__devFilesSelfCheck__';
 const TEST_DIR_ABS = path.join(ROOT, ...TEST_DIR.split('/'));
 const OUTSIDE_DIR = fs.mkdtempSync(path.join(os.tmpdir(), 'aek-devfiles-'));
+/** Its own server's `aekasha.local.json` (`AEK_DEV_LOCAL_SETTINGS`): never the developer's */
+const OWN_SETTINGS_FILE = path.join(OUTSIDE_DIR, 'aekasha.local.json');
 // A 1×1 PNG (the server doesn't decode images, so a changed byte makes the "other" image)
 const PNG = Buffer.from(
   'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==',
@@ -230,6 +235,7 @@ const findLanAddress = () => {
 const startOwnServer = async () => {
   process.env.AEK_DEV_FILES_FAULTS = 'true';
   process.env.AEK_DEV_FILES_BACKUPS = '0';
+  process.env.AEK_DEV_LOCAL_SETTINGS = OWN_SETTINGS_FILE;
   process.env.VITE_APP_ENV ??= 'development';
   delete process.env.AEK_DEV_FILES;
   delete process.env.AEK_DEV_FILES_LAN;
@@ -483,6 +489,9 @@ const run = async (isOwnServer: boolean) => {
 
   await runDryRunChecks();
   await runSaveDataChecks(isOwnServer);
+  await runOpenInEditorGuardChecks();
+  await runSettingsChecks(isOwnServer);
+  await runOpenChecks(isOwnServer);
 
   // /@fs/ outside the repo: a file that exists on Linux, WSL2 and macOS (macOS has no
   // /etc/hostname, and a missing file gets Vite's SPA fallback, a 200, not the 403)
@@ -490,6 +499,252 @@ const run = async (isOwnServer: boolean) => {
   check('/@fs/ outside the repo is refused', res.status === 403, `HTTP ${res.status}`);
   res = await request({ method: 'GET', route: `/@fs${ROOT}/package.json`, isRaw: true });
   check('/@fs/ inside the repo is served', res.status === 200, `HTTP ${res.status}`);
+};
+
+/**
+ * p841 D4: Vite's `/__open-in-editor` only from this machine, answered by the plugin (never Vite's
+ * own). No request here names a `file`, so a guard that let one through gets the plugin's
+ * BAD_REQUEST, never an editor launch.
+ */
+const runOpenInEditorGuardChecks = async () => {
+  const open = (
+    opts: { route?: string; headers?: Record<string, string>; address?: string } = {}
+  ) =>
+    request({
+      method: 'GET',
+      route: opts.route ?? '/__open-in-editor',
+      isRaw: true,
+      headers: opts.headers,
+      address: opts.address,
+    });
+  await expectCode(
+    'open in editor: a local request without a file passes the guard',
+    open(),
+    'BAD_REQUEST'
+  );
+  await expectCode(
+    'open in editor: a foreign Host',
+    open({ headers: { Host: `evil.example:${baseUrl.port}` } }),
+    'BAD_HOST'
+  );
+  await expectCode(
+    'open in editor: a foreign Origin',
+    open({ headers: { Origin: 'http://evil.example' } }),
+    'BAD_ORIGIN'
+  );
+  await expectCode(
+    'open in editor: another site’s page (Sec-Fetch-Site: cross-site)',
+    open({ headers: { 'Sec-Fetch-Site': 'cross-site' } }),
+    'BAD_ORIGIN'
+  );
+  await expectCode(
+    'open in editor: a request through a tunnel (X-Forwarded-For)',
+    open({ headers: { 'X-Forwarded-For': '203.0.113.7' } }),
+    'NOT_LOCAL'
+  );
+  const lanAddress = findLanAddress();
+  if (!lanAddress) {
+    out('- skipped the open in editor LAN cases: this machine has no non-loopback IPv4 address');
+    return;
+  }
+  // The route as connect also matches it: without case, and in an absolute-form target
+  for (const route of [
+    '/__open-in-editor',
+    '/__OPEN-IN-EDITOR',
+    `http://${lanAddress}:${baseUrl.port}/__open-in-editor`,
+  ]) {
+    await expectCode(
+      `open in editor: a LAN address (${lanAddress}), ${route}`,
+      open({ route, address: lanAddress, headers: { Host: `${lanAddress}:${baseUrl.port}` } }),
+      'NOT_LOCAL'
+    );
+  }
+};
+
+/**
+ * p841 D1: `GET` / `PUT settings`. Against a running `yarn dev` only reads and refusals (nothing
+ * reaches the developer's file); its own server's file is `OWN_SETTINGS_FILE`.
+ */
+const runSettingsChecks = async (isOwnServer: boolean) => {
+  const settings = (method: 'GET' | 'PUT', body?: unknown, headers: Record<string, string> = {}) =>
+    request({
+      method,
+      route: 'settings',
+      headers: { 'Content-Type': 'application/json', ...headers },
+      body: body === undefined ? undefined : JSON.stringify(body),
+    });
+  let res = await settings('GET');
+  check(
+    'settings: GET answers the editor setting',
+    res.status === 200 && typeof json<DevFilesSettingsBody>(res).settings.editor.mode === 'string',
+    errorCode(res)
+  );
+  await expectCode(
+    'settings: no token',
+    settings('GET', undefined, { [DEV_FILES_TOKEN_HEADER]: '' }),
+    'BAD_TOKEN'
+  );
+  await expectCode(
+    'settings: a request through a tunnel',
+    settings('GET', undefined, { 'X-Forwarded-For': '203.0.113.7' }),
+    'NOT_LOCAL'
+  );
+  await expectCode(
+    'settings: an unknown mode',
+    settings('PUT', { editor: { mode: 'TELEPATHY' } }),
+    'INVALID_SCHEMA'
+  );
+  await expectCode(
+    'settings: a javascript: URL template',
+    settings('PUT', { editor: { urlTemplate: 'javascript:alert(1)' } }),
+    'INVALID_SCHEMA'
+  );
+  if (!isOwnServer) {
+    out('- skipped the settings writes: they would change your aekasha.local.json');
+    return;
+  }
+
+  const fresh = json<DevFilesSettingsBody>(res);
+  check(
+    'settings: no file reads as the defaults',
+    !fresh.exists && fresh.warning === null && fresh.settings.editor.mode === 'AUTO'
+  );
+  res = await settings('PUT', { editor: { mode: 'URL', preset: 'vscode-wsl' } });
+  const written = fs.existsSync(OWN_SETTINGS_FILE)
+    ? (JSON.parse(fs.readFileSync(OWN_SETTINGS_FILE, 'utf-8')) as Record<string, unknown>)
+    : null;
+  check(
+    'settings: PUT writes the file with its $schema',
+    res.status === 200 &&
+      json<DevFilesSettingsBody>(res).settings.editor.mode === 'URL' &&
+      written?.$schema === './.schemas/localSettings.schema.json' &&
+      JSON.stringify(written.editor) === '{"mode":"URL","preset":"vscode-wsl"}',
+    `${errorCode(res)} ${JSON.stringify(written)}`
+  );
+  check(
+    'settings: a valid file, no warning in the status',
+    (await readStatus()).settingsWarning === null
+  );
+
+  fs.writeFileSync(OWN_SETTINGS_FILE, '{ "editor": ');
+  const status = await readStatus();
+  check(
+    'settings: a broken file is a warning in the status',
+    !!status.settingsWarning?.includes("isn't JSON"),
+    String(status.settingsWarning)
+  );
+  await expectCode(
+    'settings: a broken file isn’t written over',
+    settings('PUT', { editor: { mode: 'URL' } }),
+    'INVALID_JSON'
+  );
+  check(
+    'settings: the broken file is as it was',
+    fs.readFileSync(OWN_SETTINGS_FILE, 'utf-8') === '{ "editor": '
+  );
+};
+
+/**
+ * p841 D3, D4: `POST open` and Vite's `/__open-in-editor` through it. Against a running `yarn dev`
+ * only refusals (an open would start your editor). Its own server's settings file (after
+ * `runSettingsChecks`) gets a fake URL scheme and `node -e ""` as the command, written directly
+ * (`PUT settings` never sets a command), so nothing opens.
+ */
+const runOpenChecks = async (isOwnServer: boolean) => {
+  const open = (body: unknown, headers: Record<string, string> = {}) =>
+    request({
+      method: 'POST',
+      route: 'open',
+      headers: { 'Content-Type': 'application/json', ...headers },
+      body: JSON.stringify(body),
+    });
+  await expectCode(
+    'open: no token',
+    open({ path: 'src/CONFIG.ts' }, { [DEV_FILES_TOKEN_HEADER]: '' }),
+    'BAD_TOKEN'
+  );
+  await expectCode(
+    'open: a request through a tunnel',
+    open({ path: 'src/CONFIG.ts' }, { 'X-Forwarded-For': '203.0.113.7' }),
+    'NOT_LOCAL'
+  );
+  await expectCode(
+    'open: node_modules',
+    open({ path: 'node_modules/vite/package.json' }),
+    'FORBIDDEN_PATH'
+  );
+  await expectCode('open: ".."', open({ path: 'src/../.env' }), 'FORBIDDEN_PATH');
+  await expectCode(
+    'open: a file outside the roots',
+    open({ path: 'dist/index.html' }),
+    'FORBIDDEN_PATH'
+  );
+  await expectCode('open: a missing file', open({ path: 'src/__aekNoSuchFile__.ts' }), 'NOT_FOUND');
+  await expectCode('open: line 0', open({ path: 'src/CONFIG.ts', line: 0 }), 'BAD_REQUEST');
+  await expectCode(
+    'open in editor: an absolute path outside the repo',
+    request({
+      method: 'GET',
+      route: `/__open-in-editor?file=${encodeURIComponent('/etc/hosts:1')}`,
+      isRaw: true,
+    }),
+    'FORBIDDEN_PATH'
+  );
+  if (!isOwnServer) {
+    out('- skipped the opens: they would start your editor');
+    return;
+  }
+
+  const status = await readStatus();
+  check(
+    'open: the status has the repo root and the editor',
+    status.repoRoot === ROOT && !!status.editor?.mode,
+    JSON.stringify([status.repoRoot, status.editor])
+  );
+  fs.writeFileSync(
+    OWN_SETTINGS_FILE,
+    JSON.stringify({
+      editor: {
+        mode: 'URL',
+        urlTemplate: 'aek-self-check://{relPath}:{line}:{column}',
+        command: `"${process.execPath}" -e ""`,
+      },
+    })
+  );
+  let res = await open({ path: 'src/CONFIG.ts', search: 'export' });
+  const body = res.status === 200 ? json<DevFilesOpenBody>(res) : null;
+  const line =
+    fs
+      .readFileSync(path.join(ROOT, 'src/CONFIG.ts'), 'utf-8')
+      .split('\n')
+      .findIndex((text) => text.includes('export')) + 1;
+  check(
+    'open: the URL mode answers the URL, at the search’s line',
+    !!body &&
+      'url' in body &&
+      body.url.startsWith(`aek-self-check://src/CONFIG.ts:${line}:`) &&
+      body.searchFound === true,
+    `${errorCode(res)} ${JSON.stringify(body)}`
+  );
+  res = await request({
+    method: 'GET',
+    route: `/__open-in-editor?file=${encodeURIComponent(`${ROOT}/src/CONFIG.ts:3:1`)}`,
+    isRaw: true,
+  });
+  check(
+    'open in editor: Vite’s route launches the command on the server, in the URL mode too',
+    res.status === 200,
+    `HTTP ${res.status} ${res.body.toString().slice(0, 120)}`
+  );
+  fs.writeFileSync(
+    OWN_SETTINGS_FILE,
+    JSON.stringify({
+      editor: { mode: 'SERVER', command: `"${process.execPath}" -e "process.exit(4)"` },
+    })
+  );
+  await expectCode('open: a failing command', open({ path: 'src/CONFIG.ts' }), 'LAUNCH_FAILED');
+  fs.writeFileSync(OWN_SETTINGS_FILE, JSON.stringify({ editor: { mode: 'OFF' } }));
+  await expectCode('open: the OFF setting', open({ path: 'src/CONFIG.ts' }), 'NO_EDITOR');
 };
 
 /** p355 Phase 1: a dry run checks everything, writes nothing, and its hashes confirm the commit */

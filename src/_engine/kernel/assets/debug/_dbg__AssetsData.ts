@@ -48,8 +48,8 @@ type GeneratedData = {
   textures?: Record<string, DeclaredFile>;
   importedAssets?: Record<string, DeclaredFile>;
   // p303 D1
-  /** The texture sets by id (dev data) */
-  textureSets?: Record<string, TextureSetDef>;
+  /** The texture sets by id (dev data), each with its JSON's path */
+  textureSets?: Record<string, TextureSetDef & { __sourcePath?: string }>;
   scenes: Record<
     string,
     {

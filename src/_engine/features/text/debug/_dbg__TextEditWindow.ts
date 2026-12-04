@@ -20,6 +20,7 @@ import {
   getReasonedButtonItem,
   getValueSourceItems,
 } from '../../../debug/_dbg__DebugWindowGrid';
+import { findSceneEntrySource } from '../../../debug/_dbg__SaveEntries';
 import { ComponentType } from '../../../kernel/ecs/ECSCoreComponents';
 import { getCurrentSceneId } from '../../../kernel/scene/Scene';
 import { getLoadedFonts } from '../Fonts';
@@ -197,6 +198,7 @@ const getSourceItems = (text: TextObject, refresh: () => void): PropertyGridItem
       source: isJson ? 'SCENE_JSON' : 'CODE',
       persistable: isJson,
       getOverriddenKeys: () => Object.keys(getEdits() ?? {}),
+      file: isJson && sceneId ? findSceneEntrySource(sceneId, text.id) : null,
     }),
     getReasonedButtonItem({
       title: 'Clear local storage',

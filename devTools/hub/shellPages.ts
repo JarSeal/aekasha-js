@@ -1,7 +1,13 @@
 import hubConfig from '../../hub/hub.config';
 import type { ProjectMetadata } from '../projectMetadata';
 import type { HubAssetFile } from './assets';
-import { HUB_API_REBUILDING_PAGE, HUB_DEV_META, HUB_DEV_SOCKET_PLACEHOLDER } from './devProtocol';
+import {
+  DEV_FILES_TOKEN_META,
+  HUB_API_REBUILDING_PAGE,
+  HUB_DEV_FILES_TOKEN_PLACEHOLDER,
+  HUB_DEV_META,
+  HUB_DEV_SOCKET_PLACEHOLDER,
+} from './devProtocol';
 import type { HubDiagnostic, HubDiagnostics } from './diagnostics';
 import { getRepoWebUrl } from './generated/home';
 import { escapeHtml } from './html';
@@ -94,6 +100,7 @@ export const createShellPages = (opts: {
     siteTitle: escapeHtml(hubConfig.title),
     head: devClient
       ? `<meta name="${HUB_DEV_META}" content="${HUB_DEV_SOCKET_PLACEHOLDER}" />
+    <meta name="${DEV_FILES_TOKEN_META}" content="${HUB_DEV_FILES_TOKEN_PLACEHOLDER}" />
     <script type="module" src="${assetUrl(root, devClient)}"></script>`
       : '',
     nav: tree ? renderNav(tree.root, page, root, opts.icons) : '',

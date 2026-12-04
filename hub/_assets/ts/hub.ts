@@ -209,21 +209,6 @@ document.addEventListener('keydown', (e) => {
   next.focus();
 });
 
-// --- API source links (dev) ---
-
-// A source link opens the file in the editor through Vite's `/__open-in-editor`, which answers
-// with an empty page: fetched, not followed
-document.addEventListener('click', (e) => {
-  const link = (e.target as Element | null)?.closest<HTMLAnchorElement>(
-    'a[data-hub-open-in-editor]'
-  );
-  if (!link || e.button !== 0 || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;
-  e.preventDefault();
-  fetch(link.href).catch(() => {
-    // The dev server is gone: nothing to open
-  });
-});
-
 // --- Links into a closed <details> (the roadmap's done plans, p809 D4) ---
 
 // Not every browser opens a closed <details> around a fragment's target: open it, then scroll to

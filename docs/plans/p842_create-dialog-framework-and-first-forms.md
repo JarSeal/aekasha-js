@@ -1,7 +1,6 @@
 Status: draft | not-implemented
 Category: Debugger, File system, UI kit
 Epic: p840_create-and-save-item-or-entity.md
-Blocked by: p841_open-in-editor-and-local-settings.md (the icons, and the open route "Create and open" calls)
 Blocks: p843_create-forms-for-assets.md, p844_create-scenes-and-scene-entries.md, p845_physics-objects-in-scene-json.md (soft: its Create forms only), p846_character-assets-in-json.md (soft: its Create form only)
 Related: `src/_engine/debug/CLAUDE.md` (the Æ menu, drawer tabs), `devTools/devFiles/CLAUDE.md`, `devTools/gather/CLAUDE.md`, `src/_engine/ui/CLAUDE.md` (forms, writing a component), `devTools/layout/CLAUDE.md`
 

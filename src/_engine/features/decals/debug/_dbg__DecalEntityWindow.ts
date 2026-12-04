@@ -24,7 +24,7 @@ import {
   getReasonedButtonItem,
   getValueSourceItems,
 } from '../../../debug/_dbg__DebugWindowGrid';
-import { getDevScene } from '../../../debug/_dbg__SaveEntries';
+import { findSceneEntrySource, getDevScene } from '../../../debug/_dbg__SaveEntries';
 import { _toggleDebugCameraWithToast } from '../../../debug/_dbg__OnScreenTools';
 import { isDebugCameraActive } from '../../../kernel/camera/Camera';
 import { moveDebugCameraTo } from '../../../kernel/camera/debug/_dbg__DebugCamera';
@@ -290,6 +290,7 @@ const getSourceInfoItems = (
       source: isJson ? 'SCENE_JSON' : 'CODE',
       persistable: isJson,
       getOverriddenKeys: () => Object.keys(getEdits() ?? {}),
+      file: isJson && sceneId ? findSceneEntrySource(sceneId, key) : null,
     }),
     getReasonedButtonItem({
       title: 'Clear local storage',

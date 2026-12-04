@@ -5,7 +5,13 @@ import { HubDiagnostics, type HubDiagnostic } from '../diagnostics';
 import type { HubGeneratedPage, HubGeneratedSection, HubSlotGenerator } from '../generated/section';
 import { hashContent } from '../hash';
 import { escapeHtml } from '../html';
-import { uniqueId, type HubApiLinkResolver, type HubImageJob, type HubLinkRef } from '../markdown';
+import {
+  openInEditorHref,
+  uniqueId,
+  type HubApiLinkResolver,
+  type HubImageJob,
+  type HubLinkRef,
+} from '../markdown';
 import { HUB_PAGES_DIR, ROOT, TSCONFIG_FILE } from '../paths';
 import { toRepoWebUrl } from '../repoFiles';
 import type { HubBuildMode, HubHeading } from '../types';
@@ -325,7 +331,7 @@ const describePage = (page: ApiPage) =>
 
 /**
  * A symbol's source: GitHub at the build's commit (`public`), or the file at its line in the
- * editor through Vite's `/__open-in-editor` (`dev`, which `hub.ts` fetches instead of following)
+ * editor (`dev`, `openInEditorHref`)
  */
 const createSourceLink = (mode: HubBuildMode, meta: ProjectMetadata): SourceLink => {
   const repo = toRepoWebUrl(meta.engine.repoUrl);
@@ -333,8 +339,8 @@ const createSourceLink = (mode: HubBuildMode, meta: ProjectMetadata): SourceLink
   return ({ fileName, line }) => {
     const label = escapeHtml(`${fileName}:${line}`);
     if (mode === 'dev') {
-      const file = encodeURIComponent(`${path.join(ROOT, fileName)}:${line}`);
-      return `<a href="/__open-in-editor?file=${file}" data-hub-open-in-editor title="Open in your editor">${label}</a>`;
+      const href = openInEditorHref(path.join(ROOT, fileName), line);
+      return `<a href="${href}" data-hub-open-in-editor title="Open in your editor">${label}</a>`;
     }
     const url = `${repo}/blob/${ref}/${fileName}#L${line}`;
     return `<a class="hubApiSourceGitHub" href="${escapeHtml(url)}" title="The source on GitHub" rel="noopener">${label}</a>`;

@@ -1,6 +1,7 @@
 /**
  * The asset JSONs' JSON Schemas in `.schemas/`, compiled from the zod schemas: what an editor
- * validates and completes an asset JSON with (its `$schema`).
+ * validates and completes an asset JSON with (its `$schema`), and the developer's
+ * `aekasha.local.json`'s (`devFiles/localSettings.ts`).
  */
 import fs from 'fs';
 import path from 'path';
@@ -27,6 +28,7 @@ import {
   TextureSetAssetSchema,
 } from '../../src/_engine/schemas';
 import { ROOT } from '../paths';
+import { LocalSettingsSchema } from '../devFiles/localSettings';
 import {
   EngineMaterialAssetSchema,
   EngineMeshAssetSchema,
@@ -133,6 +135,7 @@ export const writeJsonSchemas = () => {
     { name: 'font.schema.json', schema: FontAssetSchema },
     { name: 'inputMap.schema.json', schema: InputMapAssetSchema },
     { name: 'assetsConfig.schema.json', schema: AssetsConfigSchema },
+    { name: 'localSettings.schema.json', schema: LocalSettingsSchema },
   ];
 
   const written: string[] = [];
