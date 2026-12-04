@@ -21,6 +21,8 @@ const STATUS_BY_CODE: Record<DevFilesErrorCode, number> = {
   STAGE_EXPIRED: 410,
   SAVE_DATA_DISABLED: 422,
   WRITE_FAILED: 500,
+  NO_EDITOR: 409,
+  LAUNCH_FAILED: 502,
 };
 
 /** A refusal: the route answers with its code */

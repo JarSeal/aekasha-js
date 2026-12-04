@@ -13,6 +13,7 @@ import {
   DEV_FILES_TOKEN_META,
   type DevFilesCommitBody,
   type DevFilesErrorBody,
+  type DevFilesOpenBody,
   type DevFilesSettingsBody,
   type DevFilesStageBody,
   type DevFilesStatusBody,
@@ -490,6 +491,7 @@ const run = async (isOwnServer: boolean) => {
   await runSaveDataChecks(isOwnServer);
   await runOpenInEditorGuardChecks();
   await runSettingsChecks(isOwnServer);
+  await runOpenChecks(isOwnServer);
 
   // /@fs/ outside the repo: a file that exists on Linux, WSL2 and macOS (macOS has no
   // /etc/hostname, and a missing file gets Vite's SPA fallback, a 200, not the 403)
@@ -500,8 +502,9 @@ const run = async (isOwnServer: boolean) => {
 };
 
 /**
- * p841 D4: Vite's `/__open-in-editor` only from this machine. No request names a `file`, so a
- * guard that let one through gets Vite's "file is missing" 500 instead of an editor launch.
+ * p841 D4: Vite's `/__open-in-editor` only from this machine, answered by the plugin (never Vite's
+ * own). No request here names a `file`, so a guard that let one through gets the plugin's
+ * BAD_REQUEST, never an editor launch.
  */
 const runOpenInEditorGuardChecks = async () => {
   const open = (
@@ -514,11 +517,10 @@ const runOpenInEditorGuardChecks = async () => {
       headers: opts.headers,
       address: opts.address,
     });
-  const res = await open();
-  check(
-    'open in editor: a local request reaches Vite’s route',
-    res.status === 500 && res.body.toString().includes('"file" is missing'),
-    `HTTP ${res.status} ${res.body.toString().slice(0, 80)}`
+  await expectCode(
+    'open in editor: a local request without a file passes the guard',
+    open(),
+    'BAD_REQUEST'
   );
   await expectCode(
     'open in editor: a foreign Host',
@@ -640,6 +642,109 @@ const runSettingsChecks = async (isOwnServer: boolean) => {
     'settings: the broken file is as it was',
     fs.readFileSync(OWN_SETTINGS_FILE, 'utf-8') === '{ "editor": '
   );
+};
+
+/**
+ * p841 D3, D4: `POST open` and Vite's `/__open-in-editor` through it. Against a running `yarn dev`
+ * only refusals (an open would start your editor). Its own server's settings file (after
+ * `runSettingsChecks`) gets a fake URL scheme and `node -e ""` as the command, written directly
+ * (`PUT settings` never sets a command), so nothing opens.
+ */
+const runOpenChecks = async (isOwnServer: boolean) => {
+  const open = (body: unknown, headers: Record<string, string> = {}) =>
+    request({
+      method: 'POST',
+      route: 'open',
+      headers: { 'Content-Type': 'application/json', ...headers },
+      body: JSON.stringify(body),
+    });
+  await expectCode(
+    'open: no token',
+    open({ path: 'src/CONFIG.ts' }, { [DEV_FILES_TOKEN_HEADER]: '' }),
+    'BAD_TOKEN'
+  );
+  await expectCode(
+    'open: a request through a tunnel',
+    open({ path: 'src/CONFIG.ts' }, { 'X-Forwarded-For': '203.0.113.7' }),
+    'NOT_LOCAL'
+  );
+  await expectCode(
+    'open: node_modules',
+    open({ path: 'node_modules/vite/package.json' }),
+    'FORBIDDEN_PATH'
+  );
+  await expectCode('open: ".."', open({ path: 'src/../.env' }), 'FORBIDDEN_PATH');
+  await expectCode(
+    'open: a file outside the roots',
+    open({ path: 'dist/index.html' }),
+    'FORBIDDEN_PATH'
+  );
+  await expectCode('open: a missing file', open({ path: 'src/__aekNoSuchFile__.ts' }), 'NOT_FOUND');
+  await expectCode('open: line 0', open({ path: 'src/CONFIG.ts', line: 0 }), 'BAD_REQUEST');
+  await expectCode(
+    'open in editor: an absolute path outside the repo',
+    request({
+      method: 'GET',
+      route: `/__open-in-editor?file=${encodeURIComponent('/etc/hosts:1')}`,
+      isRaw: true,
+    }),
+    'FORBIDDEN_PATH'
+  );
+  if (!isOwnServer) {
+    out('- skipped the opens: they would start your editor');
+    return;
+  }
+
+  const status = await readStatus();
+  check(
+    'open: the status has the repo root and the editor',
+    status.repoRoot === ROOT && !!status.editor?.mode,
+    JSON.stringify([status.repoRoot, status.editor])
+  );
+  fs.writeFileSync(
+    OWN_SETTINGS_FILE,
+    JSON.stringify({
+      editor: {
+        mode: 'URL',
+        urlTemplate: 'aek-self-check://{relPath}:{line}:{column}',
+        command: `"${process.execPath}" -e ""`,
+      },
+    })
+  );
+  let res = await open({ path: 'src/CONFIG.ts', search: 'export' });
+  const body = res.status === 200 ? json<DevFilesOpenBody>(res) : null;
+  const line =
+    fs
+      .readFileSync(path.join(ROOT, 'src/CONFIG.ts'), 'utf-8')
+      .split('\n')
+      .findIndex((text) => text.includes('export')) + 1;
+  check(
+    'open: the URL mode answers the URL, at the search’s line',
+    !!body &&
+      'url' in body &&
+      body.url.startsWith(`aek-self-check://src/CONFIG.ts:${line}:`) &&
+      body.searchFound === true,
+    `${errorCode(res)} ${JSON.stringify(body)}`
+  );
+  res = await request({
+    method: 'GET',
+    route: `/__open-in-editor?file=${encodeURIComponent(`${ROOT}/src/CONFIG.ts:3:1`)}`,
+    isRaw: true,
+  });
+  check(
+    'open in editor: Vite’s route launches the command on the server, in the URL mode too',
+    res.status === 200,
+    `HTTP ${res.status} ${res.body.toString().slice(0, 120)}`
+  );
+  fs.writeFileSync(
+    OWN_SETTINGS_FILE,
+    JSON.stringify({
+      editor: { mode: 'SERVER', command: `"${process.execPath}" -e "process.exit(4)"` },
+    })
+  );
+  await expectCode('open: a failing command', open({ path: 'src/CONFIG.ts' }), 'LAUNCH_FAILED');
+  fs.writeFileSync(OWN_SETTINGS_FILE, JSON.stringify({ editor: { mode: 'OFF' } }));
+  await expectCode('open: the OFF setting', open({ path: 'src/CONFIG.ts' }), 'NO_EDITOR');
 };
 
 /** p355 Phase 1: a dry run checks everything, writes nothing, and its hashes confirm the commit */

@@ -62,6 +62,7 @@ export type {
   DevDataGatheredEvent,
   DevFilesCommitBody,
   DevFilesConflicts,
+  DevFilesEditorStatus,
   DevFilesErrorCode,
   DevFilesSaveData,
   DevFilesSchemaIssues,

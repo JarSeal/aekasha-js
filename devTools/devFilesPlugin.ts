@@ -33,6 +33,8 @@ import {
   readLocalSettings,
   updateLocalSettings,
 } from './devFiles/localSettings';
+import { openInEditorAsync, readEditorEnv, resolveEditor } from './devFiles/openInEditor';
+import { parseEditorFileParam } from './devFiles/paths';
 import { ROOT } from './paths';
 import { readGitAuthor } from './devFiles/saveData';
 import { createStage } from './devFiles/stage';
@@ -50,13 +52,15 @@ import { createStage } from './devFiles/stage';
  *   the scene's last `historySize` ones, `devFiles/saveData.ts`; `dryRun`: every check, nothing
  *   written);
  * - `GET settings`, `PUT settings`: the developer's `aekasha.local.json` (p841 D1,
- *   `devFiles/localSettings.ts`), from this machine only, even with `AEK_DEV_FILES_LAN=true`.
+ *   `devFiles/localSettings.ts`), from this machine only, even with `AEK_DEV_FILES_LAN=true`;
+ * - `POST open`: `{ path, line?, column?, search? }`, a repo file opened in the editor
+ *   (`devFiles/openInEditor.ts`), from this machine only too.
  * The checks are in `devFiles/security.ts`, the path policy in `devFiles/paths.ts`. A write is
  * an ordinary file event: the scene gatherer runs as it does for an editor save.
  *
- * It also guards Vite's own `/__open-in-editor`, which launches a process for any file: only
- * from this machine, its Host, Origin and `Sec-Fetch-Site` checked (`checkOpenInEditorRequest`,
- * p841 D4), with the routes on or off.
+ * It also answers Vite's own `/__open-in-editor` in its place (Vite's launches a process for any
+ * file and any device): only from this machine, its Host, Origin and `Sec-Fetch-Site` checked
+ * (`checkOpenInEditorRequest`, p841 D4), the file opened as `POST open` does, on the server.
  *
  * `AEK_DEV_FILES=false` turns the routes off; `AEK_DEV_FILES_LAN=true` lets other devices on the
  * LAN use them (a phone under `yarn dev:https`). `AEK_DEV_FILES_BACKUPS=<n>` keeps the backups of
@@ -101,6 +105,10 @@ export const devFilesPlugin = (): Plugin => {
   }
   const token = createDevFilesToken();
   const settingsFile = process.env.AEK_DEV_LOCAL_SETTINGS || path.join(ROOT, LOCAL_SETTINGS_FILE);
+  const editorEnv = readEditorEnv();
+  /** The editor setting resolved, read on every use: an edit of the file applies at once */
+  const readEditorAsync = async () =>
+    resolveEditor((await readLocalSettings(settingsFile)).settings.editor, editorEnv);
 
   return {
     name: 'vite-plugin-aek-dev-files',
@@ -113,20 +121,28 @@ export const devFilesPlugin = (): Plugin => {
         isHttps: !!server.config.server.https,
       };
 
-      const getStatusAsync = async (req: IncomingMessage): Promise<DevFilesStatusBody> => ({
-        enabled: isEnabled,
-        writesFromLAN: isLANAllowed,
-        canWrite: isEnabled && (isLANAllowed || isLocalRequest(req)),
-        roots: DEV_FILES_ROOTS,
-        deniedRoots: DEV_FILES_DENIED_ROOTS,
-        extensions: DEV_FILES_EXTENSIONS,
-        maxFileBytes: MAX_FILE_BYTES,
-        maxBatchBytes: MAX_BATCH_BYTES,
-        backupsKept: backupsKept ?? DEFAULT_BACKUPS_KEPT,
-        backupDir: DEV_FILES_BACKUP_DIR,
-        author: readGitAuthor() ?? null,
-        settingsWarning: (await readLocalSettings(settingsFile)).warning,
-      });
+      const getStatusAsync = async (req: IncomingMessage): Promise<DevFilesStatusBody> => {
+        const settings = await readLocalSettings(settingsFile);
+        // Paths and commands of this machine: not another device's to read
+        const isLocal = isLocalRequest(req);
+        return {
+          enabled: isEnabled,
+          writesFromLAN: isLANAllowed,
+          canWrite: isEnabled && (isLANAllowed || isLocalRequest(req)),
+          roots: DEV_FILES_ROOTS,
+          deniedRoots: DEV_FILES_DENIED_ROOTS,
+          extensions: DEV_FILES_EXTENSIONS,
+          maxFileBytes: MAX_FILE_BYTES,
+          maxBatchBytes: MAX_BATCH_BYTES,
+          backupsKept: backupsKept ?? DEFAULT_BACKUPS_KEPT,
+          backupDir: DEV_FILES_BACKUP_DIR,
+          author: readGitAuthor() ?? null,
+          settingsWarning: settings.warning,
+          repoRoot: isLocal ? ROOT : null,
+          wslDistro: isLocal ? editorEnv.wslDistro : null,
+          editor: isLocal ? resolveEditor(settings.settings.editor, editorEnv) : null,
+        };
+      };
 
       const handle = async (
         req: IncomingMessage,
@@ -186,30 +202,62 @@ export const devFilesPlugin = (): Plugin => {
             console.log(`\x1b[36m[Dev files]\x1b[0m settings: wrote ${LOCAL_SETTINGS_FILE}`);
             sendJson(res, 200, result);
           }
+        } else if (route.name === 'open' && method === 'POST') {
+          // Launches a process on this machine: never another device's request
+          checkDeviceAndToken(req, { token, isLANAllowed: false });
+          const body = await readBody(req, MAX_SETTINGS_BODY_BYTES);
+          const result = await openInEditorAsync(
+            parseJsonBody(body),
+            await readEditorAsync(),
+            editorEnv
+          );
+          console.log(
+            `\x1b[36m[Dev files]\x1b[0m open: ${result.path}:${result.line} (${'url' in result ? 'URL' : 'SERVER'})`
+          );
+          sendJson(res, 200, result);
         } else {
           // Not NOT_FOUND: the client reads that as a missing file (F6)
           throw new DevFilesError('BAD_REQUEST', `No route ${method} ${route.name}`);
         }
       };
 
-      // Vite's /__open-in-editor comes after this middleware: refused here unless it's from this
-      // machine, whether or not the dev file routes are on (p841 D4)
+      // Vite's /__open-in-editor (its error overlay; a modified click on a Hub source link), which
+      // comes after this middleware: answered here, never passed on to Vite's, which launches any
+      // file for any device. From this machine only, opened as `POST open` does but always on the
+      // server (p841 D4); refused whether or not the dev file routes are on.
+      const openFromViteRouteAsync = async (req: IncomingMessage, res: ServerResponse) => {
+        checkOpenInEditorRequest(req, checkOpts);
+        if (!isEnabled) {
+          throw new DevFilesError('NOT_ENABLED', 'The dev file routes are off (AEK_DEV_FILES)');
+        }
+        const file = new URL(req.url ?? '/', 'http://localhost').searchParams.get('file');
+        if (!file) throw new DevFilesError('BAD_REQUEST', 'The query needs a file');
+        const result = await openInEditorAsync(
+          parseEditorFileParam(file),
+          await readEditorAsync(),
+          editorEnv,
+          { isOverlay: true }
+        );
+        console.log(`\x1b[36m[Dev files]\x1b[0m open: ${result.path}:${result.line} (overlay)`);
+        res.statusCode = 200;
+        res.end();
+      };
+
       server.middlewares.use((req, res, next) => {
         if (!isViteOpenInEditorUrl(req.url)) {
           next();
           return;
         }
-        try {
-          checkOpenInEditorRequest(req, checkOpts);
-        } catch (err) {
-          if (!(err instanceof DevFilesError)) throw err;
+        openFromViteRouteAsync(req, res).catch((err: unknown) => {
+          const error =
+            err instanceof DevFilesError
+              ? err
+              : new DevFilesError('LAUNCH_FAILED', (err as Error).message);
           console.log(
-            `\x1b[33m[Dev files]\x1b[0m open in editor refused: ${err.code} ${err.message}`
+            `\x1b[33m[Dev files]\x1b[0m open in editor refused: ${error.code} ${error.message}`
           );
-          sendError(res, err);
-          return;
-        }
-        next(); // to Vite's own until the open route replaces it (p841 Phase 2)
+          sendError(res, error);
+        });
       });
 
       server.middlewares.use((req, res, next) => {
@@ -220,8 +268,9 @@ export const devFilesPlugin = (): Plugin => {
         }
         handle(req, res, route).catch((err: unknown) => {
           if (err instanceof DevFilesError) {
-            if (req.url?.includes('commit')) {
-              console.log(`\x1b[33m[Dev files]\x1b[0m commit refused: ${err.code} ${err.message}`);
+            if (req.url?.includes('commit') || req.url?.includes('open')) {
+              const name = req.url.includes('commit') ? 'commit' : 'open';
+              console.log(`\x1b[33m[Dev files]\x1b[0m ${name} refused: ${err.code} ${err.message}`);
             }
             sendError(res, err);
             return;

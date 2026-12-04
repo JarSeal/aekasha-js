@@ -168,7 +168,9 @@ Related: `devTools/devFiles/CLAUDE.md`, `src/_engine/debug/CLAUDE.md` (the Debug
   the edit icon button, and the path's tooltip.
 - **D6, the Debug tools tab's Editor folder.** Next to "File server":
 
-  - **The fields:** the mode, the preset, the command (`SERVER`) and the URL template (`custom`).
+  - **The fields:** the mode, the preset and the URL template (`custom`). The command (`SERVER`)
+    is shown read only, with a link that opens `aekasha.local.json`: `PUT settings` never sets it
+    (Phase 2's As built), so a script on the page can't choose what the open route runs.
   - **"Test: open `src/CONFIG.ts`".**
   - **What's in use:** the resolved mode, the command or URL a test would use, and "Saved in
     `aekasha.local.json`".
@@ -270,6 +272,61 @@ As built (step 1, the settings file):
 - **`AEK_DEV_LOCAL_SETTINGS=<absolute path>`** puts the file elsewhere: the self-check's own
   server uses a temporary one. Against a running `yarn dev` (`--url`) the self-check only reads and
   sends requests that are refused, so your file is never touched.
+- **`command` is written by hand only** (the review's choice): `PUT settings` refuses an update
+  naming `editor.command` (a value or `null`) with `INVALID_SCHEMA`, and `DevFilesSettingsUpdate`
+  has no `command`. The open route runs it, so a request that could set it could run any program
+  on the dev machine. D6 changed to match: the folder shows the command read only.
+
+As built (steps 2-4, the open route):
+
+- **Where:** `devTools/devFiles/openInEditor.ts` (the presets, `resolveEditor`, `buildEditorUrl`,
+  `findSearchPosition`, `launchEditorAsync`, `openInEditorAsync`), the open policy
+  `resolveOpenPath` and `parseEditorFileParam` in `paths.ts` next to the write policy, and the
+  routes in `devFilesPlugin.ts`. `launch-editor` 2.14.2 is a devDependency.
+- **The launch is the plugin's own `spawn`**, with launch-editor's guess (`guess.js`) and its
+  per-editor line arguments (`get-args.js`), typed in `launchEditor.d.ts`. launch-editor's
+  `launchEditor()` inherits the server's terminal and reports a failure without its output, which
+  D3 wants. The spawn waits up to 1.5 s: exiting with 0 is opened, a non-zero exit is
+  `LAUNCH_FAILED` with the output (4,000 characters at most), a command not on `PATH` is
+  `LAUNCH_FAILED`, and a command still running then (a launcher that stays) counts as opened. On
+  Windows (not a target) it calls `launchEditor()` itself.
+- **Refused as `NO_EDITOR`:** the `OFF` setting, `URL` mode without a template, no editor found,
+  a command with a shell operator (`;`, `|`), and a terminal editor (`vi`, `vim`, `nvim`, `nano`,
+  `emacs`), which a dev server has no terminal for. The message names the setting to change. The
+  new error codes are `NO_EDITOR` (409) and `LAUNCH_FAILED` (502).
+- **`AUTO`** is `URL` under WSL (`WSL_DISTRO_NAME` set) when the preset is unset, `vscode` or
+  `vscode-wsl`, with the `vscode-wsl` URL. Another editor's URL wouldn't reach a WSL file, so it's
+  `SERVER` with that preset's command. Everywhere else `AUTO` is `SERVER`. When `AUTO` picks the
+  URL, the command for Vite's overlay is `code`, since the guess finds nothing under WSL.
+- **The URLs:** each `{absPath}`, `{relPath}` and `{repoRoot}` is encoded segment by segment
+  (`/` kept, a space `%20`, a `#` `%23`, a `&` `%26`), and an unknown `{name}` is left as written.
+  `{wslDistro}` outside WSL is `NO_EDITOR`. `webstorm` and `zed` have no URL, so `URL` mode with
+  them needs a `urlTemplate`.
+- **`search`** also sets the column to the match when the request names none. A file over 32 MB
+  isn't searched (it opens at line 1, `searchFound: false`).
+- **The open policy:** D3's "dot segments" are `.` and `..`. Dot files and `.claude/` are opened,
+  while `node_modules`, `.git`, `.cache` and `.env*` are refused at any depth. A symlink's real
+  path is checked against the policy again. A folder is `FORBIDDEN_PATH`, a missing file
+  `NOT_FOUND`. A request body is at most 64 KB, and `line` / `column` are integers from 1.
+- **`POST open`** answers `DevFilesOpenBody` (`@internal`): `{ opened: 'SERVER' }` or `{ url }`,
+  with `path`, `line`, `column` and `searchFound` (null without a `search`). It needs the token and
+  is local only, even with `AEK_DEV_FILES_LAN=true`.
+- **The status body** gains `repoRoot`, `wslDistro` and `editor`: `DevFilesEditorStatus`, public
+  on `aekasha/debug` because the public status body names it. It holds `mode` (resolved),
+  `command`, `commandFrom` (`SETTINGS`, `PRESET`, `LAUNCH_EDITOR`, `GUESS`) and `urlTemplate`. All
+  three fields are null for another device's request: they hold this machine's paths and commands.
+- **Vite's route (D4)** is answered by the plugin and never passed on to Vite's. Its `file` may be
+  absolute (the overlay's), repo-relative (the Hub's) or `file://`, with `:line:column`
+  (`parseEditorFileParam`), and a path outside the repo is `FORBIDDEN_PATH`. It goes through
+  `openInEditorAsync` with `isOverlay` (`URL` mode launches on the server too), and success is an
+  empty 200, as Vite's was. With `AEK_DEV_FILES=false` it's refused as `NOT_ENABLED` (404, as
+  every dev file route), not D4's 403.
+- **Tests:** `openInEditor.test.ts` runs in a temp repo root (the open policy with symlinks in and
+  out, `parseEditorFileParam`, `search`, every preset's URL with a space, `#` and `&` in the path,
+  `AUTO`'s choices, the request checks, and the launch with `node` as the editor: exit 0, a failure
+  with its output, not on `PATH`, a shell operator, a terminal editor). The self-check runs the
+  route's refusals against any server. Its opens run only on its own server: the URL with a fake
+  scheme, Vite's route launching `node -e ""`, a failing command, and `OFF`.
 
 ### Phase 3: The client, the Debug tools folder and the icons
 

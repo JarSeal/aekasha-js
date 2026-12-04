@@ -52,7 +52,11 @@ export type DevFilesErrorCode =
   | 'INVALID_IMAGE'
   | 'STAGE_EXPIRED'
   | 'SAVE_DATA_DISABLED'
-  | 'WRITE_FAILED';
+  | 'WRITE_FAILED'
+  /** Opening a file: the editor setting is `OFF`, no editor was found, or it's a terminal one */
+  | 'NO_EDITOR'
+  /** Opening a file: the editor command failed (its output in the message) */
+  | 'LAUNCH_FAILED';
 
 /**
  * A refused request's body (the client throws it as a `DevFilesError`).
@@ -93,6 +97,59 @@ export type DevFilesStatusBody = {
   /** Why the developer's settings file (`aekasha.local.json`) was read as the defaults: it isn't
    * JSON or doesn't pass its schema; null when it's valid or missing */
   settingsWarning: string | null;
+  /** The repo's absolute path on the dev server's machine; null for another device's request */
+  repoRoot: string | null;
+  /** The WSL distribution the dev server runs in (`WSL_DISTRO_NAME`); null outside WSL and for
+   * another device's request */
+  wslDistro: string | null;
+  /** How a file opens in the editor, the setting resolved; null for another device's request */
+  editor: DevFilesEditorStatus | null;
+};
+
+/** How the dev server opens a file in the editor: the developer's setting, resolved. */
+export type DevFilesEditorStatus = {
+  /** `AUTO` resolved: `SERVER` launches a command on the dev server's machine, `URL` gives the
+   * browser an editor URL, `OFF` opens nothing */
+  mode: 'SERVER' | 'URL' | 'OFF';
+  /** `SERVER`'s command; null while it's guessed at each open (from the running processes, then
+   * `VISUAL` / `EDITOR`) */
+  command: string | null;
+  /** Where `command` comes from: the settings file, the preset, `LAUNCH_EDITOR` or the guess */
+  commandFrom: 'SETTINGS' | 'PRESET' | 'LAUNCH_EDITOR' | 'GUESS' | null;
+  /** `URL`'s template (the settings file's, else the preset's); null without one, when an open
+   * is refused */
+  urlTemplate: string | null;
+};
+
+// p841 D3
+/**
+ * `POST open`'s body: a repo file to open in the editor, at a line or at the first line holding
+ * `search` (literal text, up to 200 characters).
+ * Only the protocol's two sides use it: the dev files client and the dev server (by path, in
+ * `devTools/`).
+ * @internal
+ */
+export type DevFilesOpenRequest = {
+  /** Repo-relative, `/`-separated */
+  path: string;
+  line?: number;
+  column?: number;
+  search?: string;
+};
+
+/**
+ * `POST open`'s response: `opened` after a launch on the dev server's machine, or the `url` the
+ * client navigates to; the line and column opened.
+ * Only the protocol's two sides use it: the dev files client and the dev server (by path, in
+ * `devTools/`).
+ * @internal
+ */
+export type DevFilesOpenBody = ({ opened: 'SERVER' } | { url: string }) & {
+  path: string;
+  line: number;
+  column: number;
+  /** Whether `search` was found (null: none given); not found, the file opens at line 1 */
+  searchFound: boolean | null;
 };
 
 // p841 D1, D2
@@ -158,13 +215,16 @@ export type DevFilesSettingsBody = {
 
 /**
  * `PUT settings`' body: the values to change, a `null` removing its key from the file (the
- * default then applies).
+ * default then applies). Never `command`: it runs on the dev server's machine, so it's written in
+ * the file by hand.
  * Only the protocol's two sides use it: the dev files client and the dev server (by path, in
  * `devTools/`).
  * @internal
  */
 export type DevFilesSettingsUpdate = {
-  editor?: { [K in keyof DevFilesEditorSettings]?: DevFilesEditorSettings[K] | null };
+  editor?: {
+    [K in Exclude<keyof DevFilesEditorSettings, 'command'>]?: DevFilesEditorSettings[K] | null;
+  };
 };
 
 /**

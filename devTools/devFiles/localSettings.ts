@@ -82,17 +82,26 @@ export const LocalSettingsSchema = z
 
 export const DEFAULT_EDITOR_SETTINGS: DevFilesEditorSettings = { mode: 'AUTO' };
 
-/** `PUT settings`' body: a value per key, `null` removing it */
+/**
+ * `PUT settings`' body: a value per key, `null` removing it. Never `command`: the open route runs
+ * it, so a script on the page could run any program through it (p841 D2). It's written by hand.
+ */
 const SettingsUpdateSchema = z.strictObject({
   editor: z
     .strictObject({
       mode: EditorSettingsSchema.shape.mode.nullable().optional(),
       preset: EditorSettingsSchema.shape.preset.unwrap().nullable().optional(),
-      command: EditorSettingsSchema.shape.command.unwrap().nullable().optional(),
       urlTemplate: EditorSettingsSchema.shape.urlTemplate.unwrap().nullable().optional(),
     })
     .optional(),
 }) satisfies z.ZodType<DevFilesSettingsUpdate>;
+
+const hasCommand = (input: unknown) =>
+  typeof input === 'object' &&
+  input !== null &&
+  typeof (input as { editor?: unknown }).editor === 'object' &&
+  (input as { editor: object | null }).editor !== null &&
+  'command' in (input as { editor: object }).editor;
 
 const formatIssues = (error: z.ZodError) =>
   error.issues
@@ -176,14 +185,20 @@ let writeQueue: Promise<unknown> = Promise.resolve();
  * changes. No backup and no save entry: it's the developer's file, not the repo's.
  * @param file as `readLocalSettings`'
  * @returns the settings after the write
- * @throws `INVALID_SCHEMA` for an update that fails the schema; `INVALID_JSON` /
- *   `INVALID_SCHEMA` when the file on disk is invalid (never written over)
+ * @throws `INVALID_SCHEMA` for an update that fails the schema or sets `editor.command`;
+ *   `INVALID_JSON` / `INVALID_SCHEMA` when the file on disk is invalid (never written over)
  */
 export const updateLocalSettings = (
   input: unknown,
   file = path.join(ROOT, LOCAL_SETTINGS_FILE)
 ): Promise<DevFilesSettingsBody> => {
   const run = async () => {
+    if (hasCommand(input)) {
+      throw new DevFilesError(
+        'INVALID_SCHEMA',
+        `editor.command is set by hand in ${LOCAL_SETTINGS_FILE}, never by a request: it runs on this machine`
+      );
+    }
     const parsed = SettingsUpdateSchema.safeParse(input);
     if (!parsed.success) {
       throw new DevFilesError('INVALID_SCHEMA', `The update: ${formatIssues(parsed.error)}`);

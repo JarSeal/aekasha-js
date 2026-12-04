@@ -78,11 +78,16 @@ describe('updateLocalSettings', () => {
   });
 
   it('merges into the file, keeping its other keys, and null removes a key', async () => {
-    writeRaw(JSON.stringify({ later: { x: 1 }, editor: { mode: 'SERVER', command: 'code' } }));
-    await updateLocalSettings({ editor: { preset: 'zed', command: null } }, FILE);
+    writeRaw(
+      JSON.stringify({
+        later: { x: 1 },
+        editor: { mode: 'SERVER', command: 'code', preset: 'zed' },
+      })
+    );
+    await updateLocalSettings({ editor: { mode: 'URL', preset: null } }, FILE);
     expect(readJson()).toEqual({
       later: { x: 1 },
-      editor: { mode: 'SERVER', preset: 'zed' },
+      editor: { mode: 'URL', command: 'code' },
       $schema: './.schemas/localSettings.schema.json',
     });
   });
@@ -106,7 +111,9 @@ describe('updateLocalSettings', () => {
     ['an unknown section', { other: {} }],
     ['an unknown key', { editor: { comand: 'code' } }],
     ['an unknown preset', { editor: { preset: 'notepad' } }],
-    ['an empty command', { editor: { command: '' } }],
+    ['a command (written by hand only)', { editor: { command: 'code' } }],
+    ['a command’s removal', { editor: { command: null } }],
+    ['an empty URL template', { editor: { urlTemplate: '' } }],
     ['a data: template', { editor: { urlTemplate: 'data:text/html,x' } }],
     ['not an object', 'URL'],
   ])('refuses %s (INVALID_SCHEMA), writing nothing', async (_name, update) => {
@@ -126,9 +133,13 @@ describe('updateLocalSettings', () => {
   it('runs overlapping updates one after the other', async () => {
     await Promise.all([
       updateLocalSettings({ editor: { mode: 'SERVER' } }, FILE),
-      updateLocalSettings({ editor: { command: 'code' } }, FILE),
+      updateLocalSettings({ editor: { urlTemplate: 'x://{absPath}' } }, FILE),
       updateLocalSettings({ editor: { preset: 'vscode' } }, FILE),
     ]);
-    expect(readJson().editor).toEqual({ mode: 'SERVER', command: 'code', preset: 'vscode' });
+    expect(readJson().editor).toEqual({
+      mode: 'SERVER',
+      urlTemplate: 'x://{absPath}',
+      preset: 'vscode',
+    });
   });
 });
