@@ -403,13 +403,13 @@ export const DEV_INDEX_KEY = '__index';
 /**
  * A row of the development data's dev index: a gathered file's id, or an id its file gives in the
  * textures' id space (an atlas slot `<atlasId>.<slot>`, a merge material palette slot, a
- * procedural texture set's baked texture), a `texture` row of its own.
- * Only the gatherer (by path, in `devTools/`) and the debugger use it.
- * @internal
+ * procedural texture set's baked texture), a `texture` row of its own. A create form reads them
+ * (`CreateContext.index`).
  */
 export type DevIndexRow = {
   /** The gathered type (`camera`, `textureAtlas`, …), as its suffix names it */
   type: string;
+  /** Its id in its type's id space */
   id: string;
   /** Its name for people: a scene's, a font's or an input map's `name`, else its debug data's */
   name?: string;

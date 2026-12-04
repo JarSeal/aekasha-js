@@ -1,0 +1,205 @@
+// The Create dialog's logic without a page (p842 D2, D3): a form's first values, the id's and the
+// folder's checks against the dev index, the writes the dialog sends (`toFiles` with the `$schema`
+// and `expectedHash: null`), and which field a schema issue belongs to. Imports types only, so the
+// forms' test (`devTools/`) runs a form's writes through it as the dialog does.
+import type {
+  CreateContext,
+  CreateField,
+  CreateFormDef,
+  CreateValues,
+  CreateWrite,
+} from '../CreateForms';
+import type { DevFileWrite } from '../DevFiles';
+import type { DevIndexRow } from '../DevFilesProtocol';
+
+/** An id's format (D3): a letter, then letters, digits, `_` and `-` */
+export const CREATE_ID_PATTERN = /^[A-Za-z][A-Za-z0-9_-]*$/;
+
+/** The roots a created file may go in (a gathered JSON is under `src/app/` or `src/toolkit/`) */
+export const CREATE_ROOTS = ['src/app/', 'src/toolkit/'] as const;
+
+const toList = (value: string | readonly string[]) =>
+  typeof value === 'string' ? [value] : [...value];
+
+/** A field's choices: its `options`, else a `variant`'s `variants` keys */
+export const getFieldOptions = (field: CreateField) =>
+  field.options ?? Object.keys(field.variants ?? {}).map((value) => ({ value, label: value }));
+
+/** A kind's value when the field has no `default` */
+const getKindDefault = (field: CreateField): unknown => {
+  switch (field.kind) {
+    case 'number':
+      return field.min ?? 0;
+    case 'select':
+    case 'variant':
+      return getFieldOptions(field)[0]?.value ?? '';
+    case 'toggle':
+      return false;
+    case 'vector3':
+      return { x: 0, y: 0, z: 0 };
+    case 'color':
+      return '#ffffff';
+    case 'refList':
+      return [];
+    default:
+      return '';
+  }
+};
+
+/** Every field, a variant's choices' fields after it, depth first */
+export const getAllFields = (fields: readonly CreateField[]): CreateField[] =>
+  fields.flatMap((field) => [
+    field,
+    ...Object.values(field.variants ?? {}).flatMap((choice) => getAllFields(choice)),
+  ]);
+
+/**
+ * A form's first values: each field's default (a copy: the kit's fields write objects in place),
+ * the first field of a shared key deciding, then the preset's values over them (`id` and `folder`
+ * are the dialog's own, not values).
+ */
+export const getCreateInitialValues = (def: CreateFormDef, preset?: CreateValues): CreateValues => {
+  const values: CreateValues = {};
+  for (const field of getAllFields(def.fields)) {
+    if (field.key in values) continue;
+    values[field.key] = structuredClone(field.default ?? getKindDefault(field));
+  }
+  for (const [key, value] of Object.entries(preset ?? {})) {
+    if (key !== 'id' && key !== 'folder') values[key] = structuredClone(value);
+  }
+  return values;
+};
+
+/**
+ * Whether a field shows with these values: its `shownWhen`, inside the variants that hold it
+ * (each chosen).
+ * @param parents the variant fields and choices it's under, outermost first
+ */
+export const isCreateFieldShown = (
+  field: CreateField,
+  values: CreateValues,
+  parents: readonly { field: CreateField; choice: string }[] = []
+) =>
+  parents.every(
+    (parent) =>
+      values[parent.field.key] === parent.choice && (parent.field.shownWhen?.(values) ?? true)
+  ) &&
+  (field.shownWhen?.(values) ?? true);
+
+/** The fields shown with these values, a variant's chosen fields after it */
+export const getShownFields = (
+  fields: readonly CreateField[],
+  values: CreateValues
+): CreateField[] =>
+  fields.flatMap((field) => {
+    if (!isCreateFieldShown(field, values)) return [];
+    const choice = field.kind === 'variant' ? field.variants?.[String(values[field.key])] : null;
+    return [field, ...(choice ? getShownFields(choice, values) : [])];
+  });
+
+/** A folder as the dialog keeps it: repo-relative, `/`-separated and `/`-terminated */
+export const normalizeCreateFolder = (folder: string) => {
+  const trimmed = folder
+    .trim()
+    .replace(/\\/g, '/')
+    .replace(/^\.?\//, '');
+  return !trimmed || trimmed.endsWith('/') ? trimmed : `${trimmed}/`;
+};
+
+/** Why a folder can't take a created file (outside the roots, an empty or dot segment), or null;
+ * the layout rules are the server's check */
+export const validateCreateFolder = (folder: string): string | null => {
+  const normalized = normalizeCreateFolder(folder);
+  if (!normalized) return 'Choose a folder';
+  if (!CREATE_ROOTS.some((root) => normalized.startsWith(root))) {
+    return `The folder must be under ${CREATE_ROOTS.join(' or ')}`;
+  }
+  const segments = normalized.slice(0, -1).split('/');
+  if (segments.some((segment) => !segment || segment.startsWith('.'))) {
+    return 'A folder name can’t be empty or start with a dot';
+  }
+  if (segments.some((segment) => !/^[A-Za-z0-9_-]+$/.test(segment))) {
+    return 'A folder name has letters, digits, `_` and `-` only';
+  }
+  return null;
+};
+
+/** The dev index row that has the id in the form's id space, if any */
+export const findTakenId = (
+  index: readonly DevIndexRow[],
+  idSpace: string | readonly string[],
+  id: string
+) => {
+  const types = toList(idSpace);
+  return index.find((row) => row.id === id && types.includes(row.type));
+};
+
+/** Why an id can't be the new file's (empty, its format, taken in the id space), or null */
+export const validateCreateId = (
+  def: CreateFormDef,
+  index: readonly DevIndexRow[],
+  id: string
+): string | null => {
+  if (!id) return 'Enter an id';
+  if (!CREATE_ID_PATTERN.test(id)) {
+    return 'An id starts with a letter, then letters, digits, `_` and `-`';
+  }
+  const taken = findTakenId(index, def.idSpace, id);
+  return taken ? `“${id}” is taken by ${taken.sourcePath}` : null;
+};
+
+/** The JSON's path a form writes: `<folder><id><suffix>` */
+export const getCreatePath = (def: CreateFormDef, ctx: Pick<CreateContext, 'folder' | 'id'>) =>
+  `${ctx.folder}${ctx.id}${def.suffix}`;
+
+/** A `$schema` relative to the file, as the other asset JSONs' (`../../../.schemas/fog.schema.json`) */
+export const getSchemaRef = (path: string, schema: string) =>
+  `${'../'.repeat(path.split('/').length - 1)}.schemas/${schema}.schema.json`;
+
+const isObj = (value: unknown): value is Record<string, unknown> =>
+  typeof value === 'object' && value !== null && !Array.isArray(value);
+
+/** A form's JSON write with its `$schema` first (a JSON that isn't an object is left as it is) */
+const withSchemaRef = (def: CreateFormDef, write: CreateWrite): CreateWrite => {
+  if (!def.schema || !('json' in write) || !isObj(write.json)) return write;
+  const json: Record<string, unknown> = { $schema: getSchemaRef(write.path, def.schema) };
+  for (const [key, value] of Object.entries(write.json)) {
+    if (key !== '$schema') json[key] = value;
+  }
+  return { path: write.path, json };
+};
+
+/**
+ * The writes a Create sends: the form's `toFiles`, the form's JSON with its `$schema`, each file
+ * created (`expectedHash: null`).
+ */
+export const buildCreateWrites = (
+  def: CreateFormDef,
+  values: CreateValues,
+  ctx: CreateContext
+): DevFileWrite[] =>
+  def.toFiles(values, ctx).map((write) => ({
+    ...withSchemaRef(def, write),
+    expectedHash: null,
+  }));
+
+/**
+ * The shown field a schema issue at `issuePath` belongs to: the one whose `jsonPath` (else `key`)
+ * is the path or the longest prefix of it; null when none is (the form's own error).
+ */
+export const findIssueField = (
+  fields: readonly CreateField[],
+  issuePath: string
+): CreateField | null => {
+  let found: CreateField | null = null;
+  let foundLength = -1;
+  for (const field of fields) {
+    const path = field.jsonPath ?? field.key;
+    const isMatch = issuePath === path || issuePath.startsWith(`${path}.`);
+    if (isMatch && path.length > foundLength) {
+      found = field;
+      foundLength = path.length;
+    }
+  }
+  return found;
+};

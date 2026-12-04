@@ -1,0 +1,407 @@
+import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
+
+// The dialogs' contents are captured from openDialog, by id
+const dialogs = vi.hoisted(() => ({
+  props: new Map<string, { title: string; content: () => unknown }>(),
+  open: new Set<string>(),
+  closed: [] as string[],
+}));
+vi.mock(import('../../ui/overlays/windows/DialogWindow'), () => ({
+  openDialog: (props: unknown) => {
+    const dialog = props as { id: string; title: string; content: () => unknown };
+    dialogs.props.set(dialog.id, dialog);
+    dialogs.open.add(dialog.id);
+  },
+}));
+vi.mock(import('../../ui/overlays/windows/DraggableWindow'), async (importOriginal) => ({
+  ...(await importOriginal()),
+  closeDraggableWindow: (id: string) => {
+    dialogs.closed.push(id);
+    dialogs.open.delete(id);
+  },
+  getDraggableWindow: (id: string) =>
+    (dialogs.open.has(id) ? {} : undefined) as ReturnType<
+      typeof import('../../ui/overlays/windows/DraggableWindow').getDraggableWindow
+    >,
+}));
+vi.mock(import('../../kernel/scene/Scene'), async (importOriginal) => ({
+  ...(await importOriginal()),
+  getCurrentSceneId: () => 'forest',
+  getGeneratedAppData: () =>
+    ({
+      scenes: { forest: { __sourcePath: 'src/app/scenes/forest/forest.scene.json' } },
+      __index: [
+        { type: 'camera', id: 'mainCam', sourcePath: 'src/app/cameras/mainCam.camera.json' },
+        { type: 'texture', id: 'sky', sourcePath: 'src/app/textures/sky.texture.json' },
+      ],
+    }) as unknown as ReturnType<typeof import('../../kernel/scene/Scene').getGeneratedAppData>,
+}));
+const toasts = vi.hoisted(() => [] as { type?: unknown; title?: unknown; message?: unknown }[]);
+vi.mock(import('../DebuggerGUI'), async (importOriginal) => ({
+  ...(await importOriginal()),
+  addDebugToast: (props: { title?: unknown; message?: unknown }) => {
+    toasts.push(props);
+    return null;
+  },
+}));
+const files = vi.hoisted(() => ({
+  log: [] as string[],
+  dryRun: null as unknown,
+  write: null as unknown,
+  status: { available: true } as unknown,
+  opened: [] as string[],
+  gatherListeners: [] as ((event: { files: string[] }) => unknown)[],
+}));
+vi.mock(import('../DevFiles'), async (importOriginal) => {
+  const actual = await importOriginal();
+  const answer = (value: unknown) => (value instanceof Error ? Promise.reject(value) : value);
+  return {
+    ...actual,
+    getDevFilesStatus: () => Promise.resolve(files.status as never),
+    dryRunDevFiles: (writes: unknown) => {
+      files.log.push(`dryRun ${JSON.stringify(writes)}`);
+      return Promise.resolve(answer(files.dryRun) as never);
+    },
+    writeDevFiles: (writes: unknown) => {
+      files.log.push(`write ${JSON.stringify(writes)}`);
+      return Promise.resolve(answer(files.write) as never);
+    },
+    openInEditorAsync: (path: string) => {
+      files.log.push(`open ${path}`);
+      files.opened.push(path);
+      return Promise.resolve(true);
+    },
+    onDevDataGathered: (fn: Parameters<typeof actual.onDevDataGathered>[0]) => {
+      files.gatherListeners.push(fn as (event: { files: string[] }) => unknown);
+      return () => {
+        files.gatherListeners = files.gatherListeners.filter((one) => one !== fn);
+      };
+    },
+  };
+});
+const editor = vi.hoisted(() => ({ mode: 'SERVER' as string, urlTemplate: null as string | null }));
+vi.mock(import('../_dbg__OpenInEditor'), () => ({
+  _getEditorStateAsync: () =>
+    Promise.resolve({
+      settings: { editor: { mode: editor.mode, urlTemplate: editor.urlTemplate } },
+    } as never),
+}));
+vi.mock(import('../_dbg__DevFiles'), () => ({
+  _listDevFolder: (dir: string) =>
+    Promise.resolve({
+      dir,
+      dirs: dir === 'src/app/' ? ['cameras', 'scenes'] : [],
+      files: [],
+      isTruncated: false,
+    }),
+}));
+
+import type { CMPHandle } from '../../ui/core/CMPTypes';
+import { createHudRoot, getHUDRootCMP } from '../../ui/core/HUD';
+import { registerBuiltInIcons } from '../../ui/core/icons/SvgIcon';
+import { dispatchKey, stubKitDomAsync } from '../../ui/testing/KitDom';
+import type { CreateFormDef } from '../CreateForms';
+import { DevFilesError } from '../DevFiles';
+import { CREATE_DIALOG_ID, _openCreateDialog } from './_dbg__CreateDialog';
+
+const CAMERA: CreateFormDef = {
+  type: 'camera',
+  label: 'Camera',
+  group: 'SCENE',
+  idSpace: 'camera',
+  suffix: '.camera.json',
+  schema: 'camera',
+  fields: [
+    {
+      key: 'type',
+      jsonPath: 'camProps.type',
+      kind: 'variant',
+      label: 'Type',
+      options: [
+        { value: 'PERSPECTIVE', label: 'Perspective' },
+        { value: 'ORTHOGRAPHIC', label: 'Orthographic' },
+      ],
+      variants: {
+        PERSPECTIVE: [
+          { key: 'fov', jsonPath: 'camProps.fov', kind: 'number', label: 'FOV', default: 50 },
+        ],
+        ORTHOGRAPHIC: [
+          { key: 'frustumSize', jsonPath: 'camProps.frustumSize', kind: 'number', label: 'Size' },
+        ],
+      },
+    },
+  ],
+  defaultFolder: (ctx) => ctx.sceneFolder ?? 'src/app/cameras/',
+  suggestedFolders: () => ['src/app/cameras/'],
+  toFiles: (values, ctx) => [
+    {
+      path: `${ctx.folder}${ctx.id}.camera.json`,
+      json: { camProps: { type: values.type, fov: values.fov }, entityOpts: { appId: ctx.id } },
+    },
+  ],
+};
+const FOG: CreateFormDef = { ...CAMERA, type: 'fog', label: 'Fog', suffix: '.fog.json' };
+
+let root: CMPHandle | null = null;
+
+const flush = async () => {
+  for (let i = 0; i < 10; i++) await Promise.resolve();
+};
+
+/** Opens a form's dialog and adds the content `openDialog` was given */
+const open = async (def: CreateFormDef = CAMERA, preset?: Record<string, unknown>) => {
+  _openCreateDialog(def, preset);
+  return mountLatest();
+};
+const mountLatest = async () => {
+  root?.remove();
+  root = (dialogs.props.get(CREATE_DIALOG_ID)!.content as () => CMPHandle)();
+  getHUDRootCMP().add(root);
+  await flush();
+  return root.elem;
+};
+
+const getField = (elem: HTMLElement, label: string) =>
+  [...elem.querySelectorAll<HTMLElement>('.aekField')].find(
+    (field) => field.querySelector('.aekField__label')?.textContent?.replace('*', '') === label
+  )!;
+const getInput = (elem: HTMLElement, label: string) =>
+  getField(elem, label).querySelector<HTMLInputElement>('input')!;
+const getError = (elem: HTMLElement, label: string) => {
+  const message = getField(elem, label).querySelector('.aekField__message');
+  return message?.getAttribute('data-type') === 'error' ? message.textContent : null;
+};
+const typeId = (elem: HTMLElement, text: string) => {
+  const input = getInput(elem, 'Id');
+  input.value = text;
+  input.dispatchEvent(new window.Event('input', { bubbles: true }));
+};
+const getButton = (elem: HTMLElement, label: string) =>
+  [...elem.querySelectorAll<HTMLButtonElement>('button.aekButton')].find(
+    (button) => button.textContent === label
+  )!;
+const willCreate = (elem: HTMLElement) =>
+  [...elem.querySelectorAll('ul li')].map((item) => item.textContent);
+const submit = async (elem: HTMLElement) => {
+  elem
+    .querySelector('form')!
+    .dispatchEvent(new window.Event('submit', { bubbles: true, cancelable: true }));
+  await flush();
+};
+const summary = (elem: HTMLElement) => elem.querySelector('.aekForm__summary')?.textContent;
+
+beforeAll(async () => {
+  await stubKitDomAsync();
+  createHudRoot({ slot: document.getElementById('hudSlot')! });
+  registerBuiltInIcons();
+});
+
+beforeEach(() => {
+  files.log = [];
+  files.dryRun = { results: [] };
+  files.write = { results: [] };
+  files.status = { available: true };
+  files.opened = [];
+  files.gatherListeners = [];
+  editor.mode = 'SERVER';
+  editor.urlTemplate = null;
+  dialogs.closed = [];
+  toasts.length = 0;
+});
+
+afterEach(() => {
+  root?.remove();
+  root = null;
+  dialogs.open.clear();
+});
+
+describe('the Create dialog (p842 D3)', () => {
+  it('has the id, the folder, the form’s fields and the files it will create', async () => {
+    const elem = await open();
+    expect(dialogs.props.get(CREATE_DIALOG_ID)!.title).toBe('Create camera');
+    expect(getInput(elem, 'Folder').value).toBe('src/app/scenes/forest/');
+    expect(getField(elem, 'FOV').hidden).toBe(false);
+    expect(getField(elem, 'Size').hidden).toBe(true);
+    expect(willCreate(elem)).toEqual(['An id and a folder first']);
+
+    typeId(elem, 'overview');
+    expect(willCreate(elem)).toEqual(['src/app/scenes/forest/overview.camera.json']);
+    // The variant's other choice
+    getField(elem, 'Type').querySelectorAll<HTMLInputElement>('input')[1].click();
+    expect(getField(elem, 'FOV').hidden).toBe(true);
+    expect(getField(elem, 'Size').hidden).toBe(false);
+  });
+
+  it('fills a preset: the id, the folder and the values', async () => {
+    const elem = await open(CAMERA, { id: 'top', folder: 'src/app/cameras', type: 'ORTHOGRAPHIC' });
+    expect(getInput(elem, 'Id').value).toBe('top');
+    expect(getInput(elem, 'Folder').value).toBe('src/app/cameras/');
+    expect(getField(elem, 'Size').hidden).toBe(false);
+    expect(willCreate(elem)).toEqual(['src/app/cameras/top.camera.json']);
+  });
+
+  it('creates: the dry run, the writes with `$schema`, a toast, closed', async () => {
+    const elem = await open();
+    typeId(elem, 'overview');
+    await submit(elem);
+    const writes = [
+      {
+        path: 'src/app/scenes/forest/overview.camera.json',
+        json: {
+          $schema: '../../../../.schemas/camera.schema.json',
+          camProps: { type: 'PERSPECTIVE', fov: 50 },
+          entityOpts: { appId: 'overview' },
+        },
+        expectedHash: null,
+      },
+    ];
+    expect(files.log).toEqual([
+      `dryRun ${JSON.stringify(writes)}`,
+      `write ${JSON.stringify(writes)}`,
+    ]);
+    expect(toasts).toEqual([
+      { type: 'success', title: 'Created', message: 'src/app/scenes/forest/overview.camera.json' },
+    ]);
+    expect(dialogs.closed).toEqual([CREATE_DIALOG_ID]);
+    expect(files.opened).toEqual([]);
+  });
+
+  it('“Create and open” opens the file before the reload goes on', async () => {
+    let finishOpen = () => {};
+    const elem = await open();
+    typeId(elem, 'overview');
+    files.write = new Promise((resolve) => {
+      // The gather comes while the commit's answer is on its way
+      finishOpen = () => resolve({ results: [] });
+    });
+    getButton(elem, 'Create and open').click();
+    await flush();
+    const path = 'src/app/scenes/forest/overview.camera.json';
+    const held = files.gatherListeners.map((fn) => fn({ files: [path] }))[0] as Promise<void>;
+    let isReleased = false;
+    void held.then(() => {
+      isReleased = true;
+    });
+    await flush();
+    expect(isReleased).toBe(false);
+    finishOpen();
+    await flush();
+    expect(files.opened).toEqual([path]);
+    expect(isReleased).toBe(true);
+    expect(dialogs.closed).toEqual([CREATE_DIALOG_ID]);
+  });
+
+  it('checks the id before the server: its format and its id space', async () => {
+    const elem = await open();
+    typeId(elem, 'mainCam');
+    await submit(elem);
+    expect(files.log).toEqual([]);
+    expect(getError(elem, 'Id')).toBe('“mainCam” is taken by src/app/cameras/mainCam.camera.json');
+    typeId(elem, '9lives');
+    getInput(elem, 'Id').dispatchEvent(new window.Event('focusout', { bubbles: true }));
+    expect(getError(elem, 'Id')).toMatch(/starts with a letter/);
+  });
+
+  it('puts the dry run’s schema issues on their fields, the others in the form’s error', async () => {
+    const elem = await open();
+    typeId(elem, 'overview');
+    const path = 'src/app/scenes/forest/overview.camera.json';
+    files.dryRun = new DevFilesError('INVALID_SCHEMA', 'Invalid', [
+      {
+        path,
+        issues: [
+          { path: 'camProps.fov', message: 'Too big' },
+          { path: 'entityOpts.appId', message: 'Bad app id' },
+        ],
+      },
+    ]);
+    await submit(elem);
+    expect(getError(elem, 'FOV')).toBe('Too big');
+    expect(summary(elem)).toContain(`${path}: entityOpts.appId: Bad app id`);
+    expect(files.log).toHaveLength(1);
+    expect(dialogs.closed).toEqual([]);
+    expect(getButton(elem, 'Create').disabled).toBe(false);
+    // A change takes the server's error off its field
+    const fov = getInput(elem, 'FOV');
+    fov.value = '40';
+    fov.dispatchEvent(new window.Event('input', { bubbles: true }));
+    dispatchKey(fov, 'keydown', 'Enter');
+    expect(getError(elem, 'FOV')).toBeNull();
+  });
+
+  it('puts a taken path on the id and a layout refusal on the folder', async () => {
+    const elem = await open();
+    typeId(elem, 'overview');
+    const path = 'src/app/scenes/forest/overview.camera.json';
+    files.dryRun = new DevFilesError('CONFLICT', 'Conflict', [{ path, currentHash: 'abc' }]);
+    await submit(elem);
+    expect(getError(elem, 'Id')).toBe(`${path} exists`);
+    // The server's error counts in the form's checks until the path changes
+    await submit(elem);
+    expect(files.log).toHaveLength(1);
+
+    files.dryRun = new DevFilesError('LAYOUT', 'Layout', [
+      { path: 'src/app/x/overview.camera.json', message: 'no rule' },
+    ]);
+    const folder = getInput(elem, 'Folder');
+    folder.value = 'src/app/x';
+    folder.dispatchEvent(new window.Event('input', { bubbles: true }));
+    dispatchKey(folder, 'keydown', 'Enter');
+    expect(getError(elem, 'Id')).toBeNull();
+    expect(folder.value).toBe('src/app/x/');
+    await submit(elem);
+    const newPath = 'src/app/x/overview.camera.json';
+    expect(getError(elem, 'Folder')).toBe(`${newPath}: no rule`);
+    // A change of the id clears the folder's too: the path is both
+    typeId(elem, 'overview2');
+    expect(getError(elem, 'Folder')).toBeNull();
+
+    files.dryRun = { results: [] };
+    files.write = new DevFilesError('CANCELLED', 'Cancelled');
+    await submit(elem);
+    expect(summary(elem)).toContain('Cancelled: nothing was written');
+    expect(dialogs.closed).toEqual([]);
+  });
+
+  it('turns Create off without the dev files, and “Create and open” without an editor', async () => {
+    files.status = { available: false, message: 'The dev file routes are off' };
+    let elem = await open();
+    expect(getButton(elem, 'Create').getAttribute('aria-disabled')).toBe('true');
+    expect(summary(elem)).toContain('Can’t create: The dev file routes are off');
+    root?.remove();
+    dialogs.open.clear();
+
+    files.status = { available: true };
+    editor.mode = 'OFF';
+    elem = await open();
+    expect(getButton(elem, 'Create').getAttribute('aria-disabled')).toBeNull();
+    expect(getButton(elem, 'Create and open').getAttribute('aria-disabled')).toBe('true');
+  });
+
+  it('keeps one dialog: the same type brought back, another asked about when typed in', async () => {
+    let elem = await open();
+    _openCreateDialog(CAMERA);
+    // Not opened again: the open one keeps its values
+    expect(dialogs.closed).toEqual([]);
+    expect(document.activeElement).toBe(getInput(elem, 'Id'));
+
+    typeId(elem, 'overview');
+    _openCreateDialog(FOG);
+    expect(dialogs.props.has('aekCreateDiscard')).toBe(true);
+    expect(dialogs.props.get(CREATE_DIALOG_ID)!.title).toBe('Create camera');
+    const question = (dialogs.props.get('aekCreateDiscard')!.content as () => CMPHandle)();
+    getHUDRootCMP().add(question);
+    getButton(question.elem, 'Discard').click();
+    question.remove();
+    expect(dialogs.closed).toEqual(['aekCreateDiscard', CREATE_DIALOG_ID]);
+    expect(dialogs.props.get(CREATE_DIALOG_ID)!.title).toBe('Create fog');
+
+    // Nothing typed: replaced without a question
+    elem = await mountLatest();
+    dialogs.props.delete('aekCreateDiscard');
+    _openCreateDialog(CAMERA);
+    expect(dialogs.props.has('aekCreateDiscard')).toBe(false);
+    expect(dialogs.props.get(CREATE_DIALOG_ID)!.title).toBe('Create camera');
+    expect(elem).toBeTruthy();
+  });
+});

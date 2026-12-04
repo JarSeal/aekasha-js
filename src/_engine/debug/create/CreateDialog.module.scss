@@ -1,0 +1,69 @@
+// The Create dialog (p842 D3, create/_dbg__CreateDialog.ts) and its discard question. On the
+// tokens, unlayered (p806 D9).
+
+.dialogContent {
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+  font-size: var(--aek-font-size-md);
+}
+
+.panel {
+  flex: 1;
+  min-height: 0;
+  margin: 0;
+  padding: var(--aek-space-4) var(--aek-space-5);
+  overflow: auto;
+}
+
+.form {
+  --aek-form-gap: var(--aek-space-4);
+}
+
+.willCreate {
+  padding-top: var(--aek-space-3);
+  border-top: 1px solid var(--aek-border);
+}
+
+.willCreateTitle {
+  margin: 0 0 var(--aek-space-2);
+  font-size: var(--aek-font-size-md);
+  font-weight: var(--aek-font-weight-bold);
+}
+
+.willCreateList {
+  display: flex;
+  flex-direction: column;
+  gap: var(--aek-space-1);
+  margin: 0;
+  padding: 0;
+  font-family: var(--aek-font-mono);
+  font-size: var(--aek-font-size-sm);
+  list-style: none;
+  overflow-wrap: anywhere;
+
+  // Why there's nothing yet: not a path
+  &[data-empty] {
+    font-family: inherit;
+    color: var(--aek-text-muted);
+  }
+}
+
+.footer {
+  display: flex;
+  flex-shrink: 0;
+  flex-wrap: wrap;
+  gap: var(--aek-space-3);
+  padding: var(--aek-space-4) var(--aek-space-5);
+  border-top: 1px solid var(--aek-border);
+}
+
+// The buttons on the right
+.footerGap {
+  flex: 1;
+}
+
+// The discard question's safe choice, which takes the focus
+.keepButton {
+  flex-shrink: 0;
+}
