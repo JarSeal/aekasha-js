@@ -1,4 +1,4 @@
-Status: draft | not-implemented
+Status: in progress | Phase 1 implemented
 Category: Hub
 Related: `devTools/hub/CLAUDE.md` (Search, Generated sections, Documentation), `hub/CLAUDE.md` (Pages, Markdown, Dev pages, the header's breakpoints), `src/_engine/ui/CLAUDE.md` (Command palettes), `docs/techniques/README.md` (the handbook this plan moves), p422_animation-state-graph-and-ik.md (the rigging and animation tutorials wait for it)
 
@@ -17,17 +17,21 @@ Related: `devTools/hub/CLAUDE.md` (Search, Generated sections, Documentation), `
 ## Notices and risks
 
 - **The split alone saves little.** On 2026-12-03 the search payload is 765 KiB gzipped (2.7 MiB raw), well over the build's 450 KiB warning, as it has been since p808. Splitting it as asked gives:
+
   - The Documentation scope: 222 KiB.
   - The Hub scope: 578 KiB. A first Hub search downloads only about 25 % less than today.
   - The All tab: nothing saved, since it needs both.
 
   The largest share is the stored page text, which every section keeps whole for its snippet (about 300 KiB). So each scope's text also moves into a file of its own, loaded after the index (D2). With that, a first Hub search loads about 300 KiB of index before any result shows.
+
 - **Moving the handbook is the largest part of the plan.** It holds 20 files and 6,248 lines (667 KB, half the size of the Hub's own page sources). The work:
+
   - Rewiring about 157 references in roughly 30 files, plus 105 `repo:docs/techniques/…` links in Hub pages.
   - Rewording about 53 plan references, which a public page may not carry (p104's rule for public text).
   - Remapping every heading anchor, because GitHub's heading slugs differ from the Hub's.
 
   Without the text split, the handbook would push the Hub index past about 800 KiB gzipped.
+
 - **No rigging or animation tutorials yet.** The engine plays no skinned animation (p422 is a stub), so those tutorials wait for it.
 - **`hub-authoring.md` doesn't go to Techniques.** It's for people developing the Hub, so it moves to the Project section as a dev page (D8). Its literal `{{sbp:…}}` example would fail the build (`sbp.ts` fills those in Markdown and code blocks too), so `sbp.ts` gets an escape for it.
 - **The palette's tabs are a UI kit change.** The command palette has no scopes and can't ask its `source` again once more data has loaded. The tabs and that refresh are new `aekasha/ui` API (D4), so they need an engine minor bump, a component library demo, `yarn verify:ui` checks and the kit's docs.
@@ -42,18 +46,19 @@ Related: `devTools/hub/CLAUDE.md` (Search, Generated sections, Documentation), `
   - It holds 3,493 documents (2,605 API documents, 888 page sections) and 10,126 terms.
 - **The measurements.** The built `dist-hub/_assets/hub-search.js`, partitioned by document offline, gzip -9:
 
-  | Payload                              | Size    |
-  | ------------------------------------ | ------- |
-  | Whole                                | 765 KiB |
-  | The Documentation section            | 222 KiB |
-  | The rest                             | 578 KiB |
-  | Whole, no stored page text           | 463 KiB |
-  | The rest, no stored page text        | 296 KiB |
-  | Documentation, no stored page text   | 201 KiB |
+  | Payload                            | Size    |
+  | ---------------------------------- | ------- |
+  | Whole                              | 765 KiB |
+  | The Documentation section          | 222 KiB |
+  | The rest                           | 578 KiB |
+  | Whole, no stored page text         | 463 KiB |
+  | The rest, no stored page text      | 296 KiB |
+  | Documentation, no stored page text | 201 KiB |
 
   - The stored fields are 384 KiB gzipped; the term index is 309 KiB.
   - The API symbol documents' stored summaries are 73 KiB. The UI kit's pages' stored text is 83 KiB, the largest page group.
   - Keeping the whole `nav` and `pages` in both payloads costs about 35 KiB; trimming them per scope removes most of it.
+
 - **Snippets need the full text.** A snippet is centred on the first match (`searchResults.ts`' `getSnippet`: 40 characters before it, 180 in all), so clipping the stored text would lose it. Ranking a result and showing its breadcrumb, title and an API summary don't need the text.
 - **The palette.** `CommandPalette.ts` calls `source(query)` with no scope. Nothing makes it call the source again once data has arrived (`setCommands` re-runs the query only without a `source`). It has no slot between the field and the results.
 - **The handbook's links.**
@@ -138,7 +143,7 @@ Related: `devTools/hub/CLAUDE.md` (Search, Generated sections, Documentation), `
 
 Each phase is non-breaking and committed on its own.
 
-### Phase 1: The search split (generator)
+### Phase 1: The search split (generator) — done
 
 1. Add `searchScopes` to `hub.config.ts`, and its check that every searchable page is in exactly one scope (D1).
 2. Make `buildSearchIndex` build per scope: one MiniSearch index each (`text` indexed, not stored), the text files, and `nav` and `pages` trimmed. Keep the per-body section cache, and make the payload cache per scope (`lastPayload` becomes a map).
@@ -148,6 +153,32 @@ Each phase is non-breaking and committed on its own.
 6. Make `_search.ts` load the index and text files per scope. It stays one tab, All, until Phase 2.
 7. Make the size checks per file (D3). Extend `search.test.ts` and `searchResults.test.ts` for both scopes, the text files and the round trip.
 8. Measure each file in a `yarn hub:build`, and record the sizes and marks under As built.
+
+As built:
+
+- **Sizes** (`yarn hub:build`, 2026-12-04, gzip -9 / raw). The one payload had grown to 799 KiB / 2.79 MiB since the plan's 765 KiB.
+
+  | File                      | Gzipped | Raw      | Documents                        |
+  | ------------------------- | ------- | -------- | -------------------------------- |
+  | `hub-search-hub.js`       | 307 KiB | 1.22 MiB | 865 page sections                |
+  | `hub-search-hub-text.js`  | 301 KiB | 887 KiB  |                                  |
+  | `hub-search-docs.js`      | 177 KiB | 711 KiB  | 63 page sections, 2,684 API docs |
+  | `hub-search-docs-text.js` | 22 KiB  | 61 KiB   |                                  |
+
+  A first Hub search loads 307 KiB before its results show, against 799 KiB (-62 %), a first Documentation search 177 KiB (-78 %). The four files total 807 KiB, 8 KiB over the one payload (the text file's ids as keys, and `scope` / `label`).
+
+- **The marks (D3):** one per kind, not per scope, so a new scope gets them too: 400 KiB for any index file and 400 KiB for any text file (`search.ts`' `SEARCH_INDEX_WARN_GZIP_BYTES`, `SEARCH_TEXT_WARN_GZIP_BYTES`), about 30 % over the Hub scope's files. Phase 3 measures Techniques against the index mark.
+- **The config:** `searchScopes` lists `project/` in the Hub scope (a dev section: absent from a public build, searched in the dev server's Hub). `HubSearchScopeConfig` is in `types.ts`.
+- **The check:** `checkSearchScopes` (`search.ts`, called in `build.ts` after the coverage check) errs once per section, at the section's page, not per page; it also errs on a key outside `a-z0-9-` and on a key twice. A document in no scope is left out of the files. An API document's scope is its page's section (the API pages aren't searchable, but they are in the page list).
+- **The meta (D2):** one per scope as planned, `<meta name="aek-hub-search-<key>" content="<index URL>" data-text="<text URL>" data-label="<label>">`, written by the shell's `{{searchMetas}}` (it replaced `{{searchJs}}`), so Phase 2's tabs have their labels before any file loads. `HUB_SEARCH_META_PREFIX`, `toHubSearchFile(key)` and `toHubSearchTextFile(key)` replaced `HUB_SEARCH_META` and `HUB_SEARCH_FILE` in `searchProtocol.ts`. `diffBuilds` ignores `_assets/hub-search-*.js?v=`.
+- **The payloads:** `HubSearchPayload` gained `scope` and `label`; `HubSearchTextPayload` is `{ scope, text: Record<id, string> }`. `HUB_SEARCH_OPTIONS.storeFields` dropped `text`. `createHubSearchReader(payload, getText?)` reads a result's text through `getText` (none until it's set).
+- **The results:** `createHubSearchResults({ rootUrl })` starts empty and takes scopes as they load: `addScope(payload)`, `addText(textPayload)` (a text that comes in before its index is kept for it), `hasScope(key)`, `hasText(key)`, `searchScope(key, query)` (today's answer), `searchAll(query, keys)` and `suggest(query, keys)` (the closest titles across the scopes, by score). `HUB_SEARCH_ALL_MAX_RESULTS` is 25.
+  - All's group label is `Hub · 25 of 456`, or `Hub · 24` when nothing is cut.
+  - In All, the section's label leads a result's crumbs when its scope's nav has more than one top-level section (`Features › UI kit › Data display`), since the group is the scope and no longer the section; Documentation's results keep today's crumbs.
+- **The browser (`_search.ts`):** reads the scopes from the metas, loads each scope's index and text in parallel (`loadScope`, once; a failed load is forgotten and tried again on the next query). Until Phase 2's `refresh()`, the one All tab waits for every scope's index and text before its first answer, so no snippet shows empty.
+- **The check script:** `paletteChecks.ts`' Hub search script no longer reads the first group's label (its count moves with every page edit): it counts two groups, and the crumbs it expects start with `Features`.
+- **Noticed:** All puts the Hub group first, so a query for an API name (`createMeshEntity`) shows the Hub's 25 sections that mention it before the name's own result in the Documentation group. D5's first-open rule (Documentation on a documentation page) softens it; Phase 2 could also order All's groups by which scope has the best match of the query's exact symbol, if that's wanted.
+- `devTools/hub/CLAUDE.md`'s Search and Output bullets describe the scopes and the marks now (D3); Phase 5 adds the tabs. `docs/techniques/hub-authoring.md`'s diagram names `hub-search-<scope>.js`.
 
 ### Phase 2: Scope tabs (UI kit and Hub)
 

@@ -85,7 +85,7 @@ export const PALETTE_CHECKS: Record<string, UiDemoChecks> = {
       {
         // p805 Phase 7 section 2: the Hub's own search is this palette (`_search.ts`); the
         // library page has the header like every page
-        name: 'the Hub’s header search: ⌘K / Ctrl+K opens it over an inert page, its index loads, Escape gives the focus back, the query is kept, Enter opens the result’s section',
+        name: 'the Hub’s header search: ⌘K / Ctrl+K opens it over an inert page, its scopes load, Escape gives the focus back, the query is kept, Enter opens the result’s section',
         steps: [
           { focusPage: '[data-hub-search]' },
           { press: 'Control+k' },
@@ -94,9 +94,14 @@ export const PALETTE_CHECKS: Record<string, UiDemoChecks> = {
           { expectCount: 'body > .hubHeader[inert], body > .hubLayout[inert]', count: 2 },
           { expectCount: 'html.hubSearchOpen', count: 1 },
           { type: 'showing live data' },
-          { expectText: `${HUB_SEARCH} .aekCommandPalette__groupLabel`, text: 'Features' },
+          // p580: the All tab's groups are the scopes, their labels counting the results (which
+          // every page edit moves), and the section leads a Hub result's crumbs
+          { expectCount: `${HUB_SEARCH} .aekCommandPalette__groupLabel`, count: 2 },
           { expectText: `${HUB_ACTIVE} .hubSearchTitle`, text: 'Showing live data' },
-          { expectText: `${HUB_ACTIVE} .hubSearchCrumbs`, text: 'UI kit › Data display' },
+          {
+            expectText: `${HUB_ACTIVE} .hubSearchCrumbs`,
+            text: 'Features › UI kit › Data display',
+          },
           { press: 'ArrowDown' },
           { press: 'ArrowUp' },
           { expectText: `${HUB_ACTIVE} .hubSearchTitle`, text: 'Showing live data' },

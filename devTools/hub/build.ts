@@ -15,7 +15,7 @@ import { checkClaudeMdCoverage, claudeMdDirective } from './claudeMd';
 import { demoDirective } from './demo';
 import { codeGroupDirective, hubCodePlugin, loadHubHighlighter } from './code';
 import { applyErrorPages } from './errorPages';
-import { buildSearchIndex, checkSearchIndexSize } from './search';
+import { buildSearchIndex, checkSearchIndexSize, checkSearchScopes } from './search';
 import { readSbpReport } from './sbp';
 import { SBP_REPORT_FILE } from '../sbp/report';
 import { createBrowserBehaviorsSection } from './generated/browserBehaviors';
@@ -132,16 +132,18 @@ export type HubBuildResult = {
   pages: HubBuiltPage[];
   assets: HubBuildAssets;
   /**
-   * The search payload's size and `gzip -9` size (`hub:build` reports them; `dev` doesn't measure
-   * gzip), its documents and how many of them are page sections (the rest are the API's), null
-   * when not built
+   * Each search scope's files' sizes and `gzip -9` sizes (`hub:build` reports them; `dev` doesn't
+   * measure gzip), its documents and how many of them are page sections (the rest are the API's),
+   * null when not built
    */
-  search: {
-    bytes: number;
-    gzipBytes: number | null;
-    docCount: number;
-    pageDocCount: number;
-  } | null;
+  search:
+    | {
+        scope: string;
+        files: { outPath: string; bytes: number; gzipBytes: number | null }[];
+        docCount: number;
+        pageDocCount: number;
+      }[]
+    | null;
   /** The API docs: whether the model was reused, its size, null when it didn't build */
   api: ApiBuildStats | null;
   /** `api: 'last'`: the model is older than its inputs, or there's none yet */
@@ -282,6 +284,7 @@ export const buildHub = async ({
   const coverageFiles = tree
     ? checkClaudeMdCoverage(tree.pages, hubConfig.coverageIgnore, diag)
     : [];
+  if (tree) checkSearchScopes(tree.pages, hubConfig.searchScopes, diag);
   if (tree && mode === 'public') removeDevPages(tree);
   const icons = loadHubIcons(diag);
   const hashStaticAsset = createStaticAssetHasher();
@@ -335,14 +338,23 @@ export const buildHub = async ({
     ? buildSearchIndex(
         tree.root,
         rendered.map(({ page, body, env }) => ({ page, body, headings: env.headings })),
+        hubConfig.searchScopes,
         sections.flatMap((section) => section.searchDocs ?? []),
         // The dev server's rebuilds skip it: the warning is `yarn hub:build`'s
         { isGzipMeasured: mode === 'public' }
       )
     : null;
   if (search) {
-    const { content, gzipBytes, docCount, pageDocCount } = search;
-    searchStats = { bytes: content.length, gzipBytes, docCount, pageDocCount };
+    searchStats = search.map(({ scope, index, text, docCount, pageDocCount }) => ({
+      scope,
+      files: [index, text].map(({ outPath, content, gzipBytes }) => ({
+        outPath,
+        bytes: content.length,
+        gzipBytes,
+      })),
+      docCount,
+      pageDocCount,
+    }));
     checkSearchIndexSize(search, diag);
   }
   lap('search');
@@ -401,7 +413,11 @@ export const buildHub = async ({
     mode,
     outDir,
     pages: builtPages,
-    files: [assets.styles, search, ...(assets.scripts ?? [])],
+    files: [
+      assets.styles,
+      ...(search ?? []).flatMap(({ index, text }) => [index, text]),
+      ...(assets.scripts ?? []),
+    ],
     images: rendered.flatMap(({ env }) => env.images),
     embeds: context.embeds,
     diag,

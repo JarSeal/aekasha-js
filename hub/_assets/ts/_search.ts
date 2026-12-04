@@ -1,6 +1,10 @@
 import { CMP, createCommandPalette, createLink } from 'aekasha/ui';
 import type { CommandPalette } from 'aekasha/ui';
-import { HUB_SEARCH_META, type HubSearchPayload } from '../../../devTools/hub/searchProtocol';
+import {
+  HUB_SEARCH_META_PREFIX,
+  type HubSearchPayload,
+  type HubSearchTextPayload,
+} from '../../../devTools/hub/searchProtocol';
 import {
   createHubSearchResults,
   type HubSearchCommand,
@@ -11,15 +15,16 @@ import { getKitRoot } from './_kitRoot';
 /**
  * The Hub's search: the UI kit's command palette (p805 D12, Phase 7 section 2) over the Hub's
  * index, a chunk `hub.ts` imports on first use (the first focus or hover of the search button,
- * a click, ⌘K / Ctrl+K or `/`), which then loads the payload (`hub-search.js`, its URL in the
- * page's `<meta name="aek-hub-search">`): the index, and the menu and pages for the results'
- * groups and breadcrumbs. Both are cached by the browser from then on: the chunk's name has its
- * hash, and the payload's URL its `?v=`.
+ * a click, ⌘K / Ctrl+K or `/`), which then loads the search scopes' files (p580 D2: per scope
+ * `hub-search-<key>.js` and `hub-search-<key>-text.js`, their URLs in the page's
+ * `<meta name="aek-hub-search-<key>">`): the index with the menu and pages for the results' groups
+ * and breadcrumbs, and the sections' text for the snippets. They're cached by the browser from
+ * then on: the chunk's name has its hash, and the files' URLs their `?v=`.
  *
- * The palette's `source` answers each query with the best results as commands
- * (`devTools/hub/searchResults.ts`: MiniSearch's order, grouped by top-level section, the count
- * of all), a promise of them until the payload is in (its loading status), a rejection when it
- * fails (tried again on the next query). A row is a link (the palette's `href`): its breadcrumb,
+ * The palette's `source` answers each query with the All tab's results as commands
+ * (`devTools/hub/searchResults.ts`' `searchAll`: a group per scope, each its best results in
+ * MiniSearch's order, the count of all), a promise of them until every scope's files are in (its
+ * loading status), a rejection when one fails (tried again on the next query). A row is a link (the palette's `href`): its breadcrumb,
  * its title (an API result's kind badge and name as code) and a snippet, marked with MiniSearch's
  * matched terms. The page around the HUD root is the Hub's: made inert and kept from scrolling
  * while the palette is open. The last query is kept for the session and opened selected.
@@ -46,33 +51,77 @@ const storeQuery = (query: string) => {
   }
 };
 
-// --- The payload ---
+// --- The scopes' files ---
 
-let resultsPromise: Promise<HubSearchResults> | null = null;
-/** The results once loaded, for synchronous answers while typing */
-let loaded: HubSearchResults | null = null;
+/** A search scope as the page names it: its `<meta>` (`HUB_SEARCH_META_PREFIX`) */
+type SearchScope = { key: string; label: string; indexUrl: string; textUrl: string };
 
-/** Loads the payload once; a failed load is tried again on the next query */
-const loadResultsAsync = () =>
-  (resultsPromise ??= (async () => {
-    const href = document.querySelector<HTMLMetaElement>(
-      `meta[name="${HUB_SEARCH_META}"]`
-    )?.content;
-    if (!href) throw new Error(`The page has no <meta name="${HUB_SEARCH_META}">`);
-    // The 404 page's links resolve against its `<base>`, the others against the page
-    const url = new URL(href, document.baseURI).href;
-    const module = (await import(/* @vite-ignore */ url)) as { default: HubSearchPayload };
-    // The results' links resolve against the site root: `_assets/hub-search.js`' folder's parent.
-    // Not `hub.js`' `import.meta.url`: the build may move its code into a chunk (it did, and every
-    // result linked into `_assets/`)
-    loaded = createHubSearchResults({ payload: module.default, rootUrl: new URL('../', url).href });
-    return loaded;
-  })().catch((err: unknown) => {
-    resultsPromise = null;
-    // eslint-disable-next-line no-console -- a failed load's error, for the console (the status says it failed)
-    console.error('[Hub] The search index failed to load:', err);
-    throw err;
+let scopes: SearchScope[] | null = null;
+
+/** The page's scopes in the config's order, their URLs resolved (the 404 page's against its `<base>`) */
+const getScopes = () =>
+  (scopes ??= [
+    ...document.querySelectorAll<HTMLMetaElement>(`meta[name^="${HUB_SEARCH_META_PREFIX}"]`),
+  ].map((meta) => {
+    const key = meta.name.slice(HUB_SEARCH_META_PREFIX.length);
+    return {
+      key,
+      label: meta.dataset.label ?? key,
+      indexUrl: new URL(meta.content, document.baseURI).href,
+      textUrl: new URL(meta.dataset.text ?? '', document.baseURI).href,
+    };
   }));
+
+/** The results over the scopes loaded so far, made with the first scope's load */
+let results: HubSearchResults | null = null;
+
+const getResults = (indexUrl: string) =>
+  // The results' links resolve against the site root: `_assets/`' parent. Not `hub.js`'
+  // `import.meta.url`: the build may move its code into a chunk (it did, and every result linked
+  // into `_assets/`)
+  (results ??= createHubSearchResults({ rootUrl: new URL('../', indexUrl).href }));
+
+const importPayloadAsync = async <T>(url: string) =>
+  ((await import(/* @vite-ignore */ url)) as { default: T }).default;
+
+/** A scope's two loads: its index, and its text (the snippets), in parallel */
+type ScopeLoad = { index: Promise<void>; text: Promise<void> };
+const loads = new Map<string, ScopeLoad>();
+
+/** Loads a scope's files once; a failed load is tried again on the next query */
+const loadScope = ({ key, indexUrl, textUrl }: SearchScope): ScopeLoad => {
+  let load = loads.get(key);
+  if (load) return load;
+  const forget = (err: unknown) => {
+    loads.delete(key);
+    // eslint-disable-next-line no-console -- a failed load's error, for the console (the status says it failed)
+    console.error(`[Hub] The search scope "${key}" failed to load:`, err);
+    throw err;
+  };
+  load = {
+    index: importPayloadAsync<HubSearchPayload>(indexUrl)
+      .then((payload) => getResults(indexUrl).addScope(payload))
+      .catch(forget),
+    text: importPayloadAsync<HubSearchTextPayload>(textUrl)
+      .then((payload) => getResults(indexUrl).addText(payload))
+      .catch(forget),
+  };
+  loads.set(key, load);
+  return load;
+};
+
+/** Every scope's index and text (the one All tab until the palette has scopes) */
+const loadAllAsync = async () => {
+  if (!getScopes().length)
+    throw new Error(`The page has no <meta name="${HUB_SEARCH_META_PREFIX}…">`);
+  await Promise.all(getScopes().flatMap((scope) => Object.values(loadScope(scope))));
+};
+
+const getScopeKeys = () => getScopes().map((scope) => scope.key);
+
+/** Every scope's index and text are in: an answer while typing is synchronous */
+const isAllLoaded = () =>
+  !!results && getScopeKeys().every((key) => results?.hasScope(key) && results.hasText(key));
 
 // --- The palette ---
 
@@ -106,7 +155,7 @@ const renderRow = (
 /** No results: the closest page titles as links to try */
 const renderEmpty = (query: string) => {
   const text = `No results for “${query.trim()}”.`;
-  const suggestions = loaded?.suggest(query) ?? [];
+  const suggestions = results?.suggest(query, getScopeKeys()) ?? [];
   if (!suggestions.length) return text;
   const status = CMP({ tag: 'span', text: `${text} Did you mean ` });
   suggestions.forEach(({ title, href }, i) => {
@@ -150,7 +199,8 @@ const createPalette = () =>
     hints: { select: 'to open' },
     source: (query) => {
       if (!query.trim()) return [];
-      return loaded ? loaded.search(query) : loadResultsAsync().then((r) => r.search(query));
+      const search = () => results!.searchAll(query, getScopeKeys());
+      return isAllLoaded() ? search() : loadAllAsync().then(search);
     },
     renderRow,
     onQueryChange: storeQuery,
@@ -158,9 +208,9 @@ const createPalette = () =>
     onClose,
   });
 
-/** Starts loading the payload (the first focus or hover of the search button) */
+/** Starts loading the scopes (the first focus or hover of the search button) */
 export const preloadSearch = () => {
-  loadResultsAsync().catch(() => {
+  loadAllAsync().catch(() => {
     // Reported, and tried again, when a query asks for it
   });
 };

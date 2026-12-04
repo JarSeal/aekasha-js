@@ -98,8 +98,11 @@ const GREEN = '\x1b[32m';
 const DIM = '\x1b[2m';
 const RESET = '\x1b[0m';
 
-/** The `?v=` of these changes with any page's text or with the SCSS: not a page change */
-const VOLATILE_ASSET_REF_REGEX = /(_assets\/(?:hub\.css|hub-search\.js))\?v=[\w-]+/g;
+/**
+ * The `?v=` of these changes with any page's text (the search scopes' files) or with the SCSS: not
+ * a page change
+ */
+const VOLATILE_ASSET_REF_REGEX = /(_assets\/(?:hub\.css|hub-search-[\w-]+\.js))\?v=[\w-]+/g;
 
 /**
  * Static files copied as they are (the engine's fonts too, `HUB_STATIC_ASSET_DIRS`): no `?v=`

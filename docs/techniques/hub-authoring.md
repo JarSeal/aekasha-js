@@ -13,7 +13,7 @@ hub/_assets/ (SCSS, TS, icons, fonts) ──┘
                                         ▼
             .cache/hub/dev/ or dist-hub/
               examples/physics/index.html
-              _assets/hub.css?v=…, hub.js?v=…, hub-search.js?v=…
+              _assets/hub.css?v=…, hub.js?v=…, hub-search-<scope>.js?v=…
 ```
 
 - **Sources** are in `hub/` at the repo root, outside Vite's root. The app's dev server never serves them raw, and nothing can import them into the app's bundle.

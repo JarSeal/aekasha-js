@@ -9,6 +9,8 @@ import type { HubIcons } from './icons';
 import { getPageSection, type HubPageTree } from './pages';
 import { HUB_SHELL_FILE, toRepoPath } from './paths';
 import type { RenderedPage } from './renderPages';
+import type { HubSearchScopeFiles } from './search';
+import { HUB_SEARCH_META_PREFIX } from './searchProtocol';
 import {
   fillShell,
   renderBreadcrumbs,
@@ -76,7 +78,7 @@ export const createShellPages = (opts: {
   meta: ProjectMetadata;
   styles: HubAssetFile | null;
   scripts: HubAssetFile[] | null;
-  search: HubAssetFile | null;
+  search: HubSearchScopeFiles[] | null;
   /** `dev`: the dev client every page loads */
   devClient: HubAssetFile | undefined;
   /** The 404 page's `<base>` */
@@ -98,7 +100,12 @@ export const createShellPages = (opts: {
     devNav: tree ? renderDevNav(tree.root, page, root, opts.icons) : '',
     css: assetUrl(root, opts.styles),
     js: assetUrl(root, hubJs),
-    searchJs: assetUrl(root, opts.search),
+    searchMetas: (opts.search ?? [])
+      .map(
+        ({ scope, label, index, text }) =>
+          `<meta name="${HUB_SEARCH_META_PREFIX}${scope}" content="${assetUrl(root, index)}" data-text="${assetUrl(root, text)}" data-label="${escapeHtml(label)}" />`
+      )
+      .join('\n    '),
     engineVersion: meta.engine.version,
     githubUrl: escapeHtml(getRepoWebUrl(meta)),
   });

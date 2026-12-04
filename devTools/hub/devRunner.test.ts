@@ -294,12 +294,12 @@ describe('createHubDevRunner', () => {
 describe('diffBuilds', () => {
   const page = (html: string) => createResult(html);
 
-  it("ignores a page whose only change is the stylesheet's or the search payload's `?v=`", () => {
+  it("ignores a page whose only change is the stylesheet's or the search files' `?v=`", () => {
     const prev = page(
-      '<link href="../_assets/hub.css?v=aaa"><meta content="../_assets/hub-search.js?v=bbb">'
+      '<link href="../_assets/hub.css?v=aaa"><meta content="../_assets/hub-search-hub.js?v=bbb" data-text="../_assets/hub-search-hub-text.js?v=b2">'
     );
     const next = page(
-      '<link href="../_assets/hub.css?v=ccc"><meta content="../_assets/hub-search.js?v=ddd">'
+      '<link href="../_assets/hub.css?v=ccc"><meta content="../_assets/hub-search-hub.js?v=ddd" data-text="../_assets/hub-search-hub-text.js?v=d2">'
     );
     expect(diffBuilds(prev, next, new Set([PAGE_FILE]))).toEqual([]);
   });

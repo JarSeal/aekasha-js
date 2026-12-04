@@ -36,10 +36,14 @@ export type ShellSiteValues = {
   nav: string;
   /** `dev`: the top-level dev pages as the header's filled buttons (Project); '' in `public` */
   devNav: string;
-  /** The asset URLs with their `?v=` (the search payload's in a `<meta>`: loaded on first use) */
+  /** The asset URLs with their `?v=` */
   css: string;
   js: string;
-  searchJs: string;
+  /**
+   * A `<meta>` per search scope, with its files' URLs and `?v=` (loaded on the scope's first use,
+   * `searchProtocol.ts`' `HUB_SEARCH_META_PREFIX`)
+   */
+  searchMetas: string;
   engineVersion: string;
   githubUrl: string;
 };
