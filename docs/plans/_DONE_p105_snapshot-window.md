@@ -1,4 +1,4 @@
-Status: draft | not-implemented
+Status: implemented (Phases 1-6)
 Category: Snapshot, Debugger
 Related: `src/_engine/kernel/render/CLAUDE.md` (Snapshots), `src/_engine/debug/CLAUDE.md` (the Æ menu, the debug keys, the dev files), `hub/CLAUDE.md` and `docs/techniques/hub-authoring.md` (Hub images)
 
@@ -124,6 +124,10 @@ Related: `src/_engine/kernel/render/CLAUDE.md` (Snapshots), `src/_engine/debug/C
   destination without the API, and the Folder option is disabled with the reason ("This browser
   can't pick a folder: Chrome or Edge on desktop").
 - **Hub image:** D5.
+- **Clipboard only** and **Show only (no file)** (added in Phase 4's review): no file. Clipboard
+  only copies a PNG (the format row fixed to PNG, as a Hub image's); Show only puts the image in
+  the window's last snapshot section alone. "Copy to the clipboard too" is hidden for both. The
+  last snapshot section has Download beside Copy and Open, so either can still be saved.
 - Every save reports with a toast (`addDebugToast`) naming the file and destination.
 
 ### D5: Hub images
@@ -169,7 +173,7 @@ Related: `src/_engine/kernel/render/CLAUDE.md` (Snapshots), `src/_engine/debug/C
 
 ## Phases
 
-### Phase 1: The window, the key and Downloads
+### Phase 1: The window, the key and Downloads — done
 
 1. `debug/Snapshot.ts` (thin entry) and `debug/snapshot/_dbg__SnapshotWindow.ts`: the window
    kind, the settings (D3) with LS, the size presets and aspect lock, the file name template
@@ -179,13 +183,55 @@ Related: `src/_engine/kernel/render/CLAUDE.md` (Snapshots), `src/_engine/debug/C
 3. Tests: the file name template, the presets and aspect lock, the settings' LS round trip, the
    key's open-then-take and text field rule, the menu item (`_dbg__OnScreenTools.test.ts`).
 
-### Phase 2: The picked folder
+As built:
+
+- Grounding moved: the key's group is `groupId: 'aek:debugger'` (p770; no `category`), rebindable
+  through `AppConfig.debugKeyBindings` (`debugKeys` is deprecated). The key is in the Runtime and
+  the material editor views' lists.
+- One window, not a kind: `registerDraggableWindow(SNAPSHOT_WINDOW_ID = 'aekSnapshot')` at the
+  module's load, `keepInViews`, as the profiler's (a kind's windows are removed on close). Not
+  `saveToLS`: its module loads on the first open, so a window restored after a reload would have
+  no content; its place is kept for the session.
+- Escape: the kit's overlay stack closes dialogs only, so the window listens for it on its element
+  (bubble phase, after an open list's or typed text's own Escape, which stop it) and closes.
+- The thin entry `debug/Snapshot.ts`: `openSnapshotWindow`, `runSnapshotKey` (open, or take while
+  open: the take runs inside the keydown, the module kept loaded for it) and `isInSnapshotWindow`.
+  The key blurs a text field in the window first; a text field elsewhere keeps the chord.
+- The settings are `snapshot/_dbg__SnapshotSettings.ts` (types, defaults, `toSnapshotSettings`
+  validating each stored field, the presets, `setSnapshotSide` with the aspect lock,
+  `resolveSnapshotSamples`, the memory estimate, `HUB_IMAGE_SIZES`), read on the window's first
+  build (not at the module's load). "Canvas" is the drawing buffer's size (what the screen shows,
+  pixel for pixel), "Canvas × 2" twice it, both scaled down to fit `MAX_SNAPSHOT_SIZE`.
+- The samples row is `Auto (n)` / Off / 2 / 4, disabled while the PostFX path renders (it has its
+  own passes). PostFX, the camera and the samples rows read their reasons on every refresh (500 ms
+  while open: the canvas, the scene and the file name's time).
+- The window's rows refresh on a 500 ms timer while it's open, cleared with the content.
+- `_dbg__OnScreenTools.ts` exports its key hint helper as `getDebugKeyHint` (the Take button's).
+
+### Phase 2: The picked folder — done
 
 1. `debug/snapshot/_dbg__SnapshotFolder.ts`: the picker, the IndexedDB handle, the permission
    flow, the taken-name counter and the fallback (D4); the Folder rows and "Set as default".
 2. Tests: the fallback decisions and the name counter with a stub directory handle.
 
-### Phase 3: Hub images and the app's tab
+As built:
+
+- `snapshot/_dbg__SnapshotFolder.ts`: `showDirectoryPicker({ id: 'aekSnapshots', mode:
+  'readwrite' })`, this session's folder, the default in IndexedDB (`aek-debug-snapshot`, store
+  `folder`, key `default`; read once per page at the window's first build, the session starting
+  from it unless a folder was picked meanwhile), `ensureFolderPermissionAsync` (query, else
+  request; a throw, eg. no user activation, is a refusal), `getFreeSnapshotFileNameAsync` (`-2`,
+  `-3`, … before the extension; a directory of the name counts as taken) and
+  `writeSnapshotToFolderAsync` (never rejects: `SAVED` with the name, or `FALLBACK` with why).
+- The take settles its save target before it renders: the folder (the picker opened when none is
+  chosen) and its permission, so both run inside the press's user activation (Chrome's lasts
+  5 s; an 8K render may not). A cancelled picker takes nothing ("No folder chosen"); a refused
+  permission, a gone folder or a failed write download with a warning toast saying why.
+- The kit's select has no disabled option: where the browser can't pick a folder, Folder isn't in
+  the list and a note says why; a stored Folder reads as Downloads there (the setting kept).
+- "Reset default" clears the stored default only; the session keeps its folder.
+
+### Phase 3: Hub images and the app's tab — done
 
 1. `debug/snapshot/_dbg__HubImage.ts` (D5), `setHubImageDefaults` on `aekasha/debug` with JSDoc
    and `@example`; the API baseline updated (`yarn verify:baselines --update`).
@@ -194,24 +240,106 @@ Related: `src/_engine/kernel/render/CLAUDE.md` (Snapshots), `src/_engine/debug/C
 3. Save every Hub image whose scene shows the same as before through the window and check each is
    "unchanged" (the same pixels prove the move).
 
-### Phase 4: The framing guide
+As built (the Hub images saved through the window checked "unchanged"):
+
+- The window's module was split for its size (730 lines after Phase 2): `_dbg__SnapshotState.ts`
+  (the stored settings and the settings a take uses, the canvas size, the picked camera, the
+  PostFX reason, the samples, the file name, `setSnapshotChangeListener` /
+  `notifySnapshotChange`), `_dbg__SnapshotTake.ts` (the take, the save targets, the clipboard, the
+  last snapshot) and `_dbg__SnapshotWindow.ts` (the rows, the last snapshot's section, the window).
+- `_dbg__HubImage.ts`: `toHubImagePath(sceneId, sceneFile)` (`.` and `..` folded, either
+  separator), `getHubImagePath(sceneId)` (through `getGeneratedSceneData`), `getHubImageStart`
+  (`HUB_CARD` / `HUB_HERO` and the background from the defaults) and `writeHubImageAsync`
+  (`SAVED`, `UNCHANGED`, or `UNAVAILABLE` with the dev files' reason, the take then downloading
+  it with the path to put it at; a `CONFLICT` rejects with "save again"). The devTools side is
+  `devTools/hub/scenes.ts`' `getHubImageFile`, pulled out of `loadAppScenes`; both tests
+  (`_dbg__HubImage.test.ts`, `devTools/hub/scenes.test.ts`) hold the same case table. One shared
+  file isn't possible: the devTools can't import a `_dbg__` module (`engineImports.test.ts`).
+- `setHubImageDefaults({ sceneId, size?, transparent? })` and `HubImageDefaults` on
+  `aekasha/debug` (the map in the thin `debug/Snapshot.ts`, so a call before the first open counts;
+  a later call for a scene replaces its defaults; folded out of a production build). API baseline
+  recorded.
+- The Hub image destination: always offered, the format PNG (the Format and File name rows
+  disabled, Quality hidden), the Take button disabled outside the Runtime view ("A Hub image is
+  of the Runtime view: switch back to it."). The size and the background are the scene's Hub
+  image's: the defaults, and the window's changes to the size preset, width, height or background
+  kept per scene for the session (`hubEdits`), never stored; every other setting is stored as
+  usual. The camera, PostFX, samples and helpers rows stay the user's (the old tab's were the
+  active camera, PostFX, Auto samples and no helpers: those reproduce its images).
+- The app: `src/app/examples/_dbg__exampleHub.ts` removed, `src/app/shared/_dbg__hubImageDefaults.ts`
+  (`banner` transparent, `exampleHubHero` `HERO`) called from `src/index.ts`' debug block. The
+  scene runner's `exampleDebugTab` and `lodShowcase` configurations no longer open the
+  `exampleHub` tab (`devTools/verify/scenes.config.ts`): their `drawer.exampleHub` shots go with
+  `yarn verify:scenes --update`.
+- Phase 5 still has `hub/CLAUDE.md`'s Hub image bullet naming the tab, `OTHER_HUB_SCENES` and
+  `TRANSPARENT_HUB_SCENES` (both gone: every app scene can save one).
+
+### Phase 4: The framing guide — done
 
 1. D8's overlay and its toggle. Can be dropped without touching the other phases.
 
-### Phase 5: Hub and docs
+As built:
+
+- `snapshot/_dbg__SnapshotFramingGuide.ts`: a layer prepended to the HUD root (`position: fixed;
+  inset: 0`, z-index 1, no pointer events, as the viewports layer), a debugger root
+  (`getDebuggerRootProps`, so its label follows the debugger's theme), made with the window's
+  content and removed with it, synced on the window's refresh (500 ms and every change), writing
+  only a change. Not kept in views, so an editor view hides it.
+- The frame keeps the canvas's height (a perspective camera's vertical field of view, an
+  orthographic camera's height): `getSnapshotFraming(size, canvas)` in `_dbg__SnapshotSettings.ts`
+  (pure, tested) returns `SAME` (within the aspect row's 0.005), `NARROWER` with the share of the
+  canvas's width (a centred dashed frame, the rest dimmed with `--aek-backdrop`) or `WIDER` with
+  the share shown more at each side (dashed accent bands at the canvas's edges). A label under the
+  top on-screen rows: "Snapshot W × H", the wider one adding "wider than the canvas: about n% of
+  its width more at each side".
+- Off while a camera other than the one the canvas shows is picked (`getPickedCamera()`): the
+  canvas shows nothing of its frame; a note under the toggle says so.
+- The toggle is the stored setting `framingGuide` (default on), the row "Framing guide" after
+  Aspect.
+- Added in review (D4): the destinations `CLIPBOARD` ("Clipboard only") and `SHOW_ONLY` ("Show
+  only (no file)"), `isPngOnlyDestination` and `isCopyToo` in `_dbg__SnapshotState.ts`, and a
+  Download button in the last snapshot section. Every clipboard write (Clipboard only and "Copy to
+  the clipboard too") now starts at the press with the image as a promise the render resolves
+  (`writeClipboardAsync`): Safari and Firefox ask for the press's user activation, which an 8K
+  render outlasts. A failed or cancelled take rejects it without a toast of its own. The last
+  snapshot's `where` is the caption's whole phrase ("downloaded", "saved in the folder …",
+  "copied to the clipboard", "not saved"); the "Saved as" row is "File".
+- Fixed in review: the last snapshot's caption was made without `text`, so its first
+  `updateText` threw (since Phase 1).
+
+### Phase 5: Hub and docs — done
 
 1. `src/_engine/debug/CLAUDE.md`: the Æ menu's item, the key in the keys list, a Snapshot window
    bullet under Debug system (no new `##` section, so no `aek:covers` change).
    `src/_engine/kernel/render/CLAUDE.md` Snapshots: a line pointing at the window.
 2. `hub/CLAUDE.md`'s Hub image bullet, `docs/techniques/hub-authoring.md` (the steps, the sizes,
-   the `OTHER_HUB_SCENES` line, the warnings table), the debug suite guide's new section, the
+   the `OTHER_HUB_SCENES` line, the warnings table), the debug suite guide's new section (with
+   the Clipboard only and Show only destinations and the framing guide), the
    rendering guide's and quick-start setup's mentions of the Hub tab.
 3. `readme.md` if its debug tooling list names the tools. `yarn hub:build`.
 
-### Phase 6: Versions and done
+As built:
+
+- `src/_engine/debug/CLAUDE.md`: the Æ menu's item, the key in the Runtime view's keys, and a
+  "snapshot window" bullet (the modules, the destinations, Hub images, the framing guide).
+  `kernel/render/CLAUDE.md`'s Snapshots points at it instead of the Hub tab.
+- `hub/CLAUDE.md`'s Hub image bullet: the window's Hub image destination, every app scene, the
+  path rule's two copies, `setHubImageDefaults` and the app's `_dbg__hubImageDefaults.ts`.
+- `docs/techniques/hub-authoring.md`: the steps through the window, the sizes and defaults, the
+  `OTHER_HUB_SCENES` line gone, the warnings table's row.
+- The debug suite guide: a "Snapshots" section (after Editor views), the key in the keys table,
+  the dev files mention and `setHubImageDefaults` in Key APIs. The rendering guide and the quick
+  start's setup link the section.
+- Also the Hub's own words for a missing image (`devTools/hub/scenes.ts`' warning and the dev
+  panel's note), the homepage hero's comment (`hub/pages/index.html`), p580's mention of the
+  Hub tab, and a `readme.md` debug tooling bullet.
+
+### Phase 6: Versions and done — done
 
 1. Engine minor (a new window, key and `setHubImageDefaults`), app minor (the tab removed), one
    CHANGELOG entry; `yarn checkVersions --against main`; mark the plan done.
+
+As built: engine and project 6.37.0 → 6.38.0, app 1.45.0 → 1.46.0, the toolkit unchanged.
 
 ## Verification
 
@@ -227,4 +355,4 @@ Related: `src/_engine/kernel/render/CLAUDE.md` (Snapshots), `src/_engine/debug/C
 
 ## Open questions
 
-- None at writing. The Phase 4 framing guide is the optional part.
+- None. The Phase 4 framing guide was built.

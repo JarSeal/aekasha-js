@@ -77,8 +77,8 @@ The app has another pass to start from: ambient occlusion (GTAO) in `src/app/pos
 ## Snapshots
 
 [`takeSnapshotAsync`](api:takeSnapshotAsync) renders a scene into an image off screen, at any
-size: thumbnails, save game pictures, or the images on these pages, which the example scenes'
-Hub tab saves with it.
+size: thumbnails, save game pictures, or the images on these pages, which the debugger's
+[snapshot window](hub:features/debug-suite#snapshots) saves with it.
 
 ```ts
 const snapshot = await takeSnapshotAsync({ width: 1600, height: 1000 });

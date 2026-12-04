@@ -131,7 +131,7 @@ Related: `devTools/hub/CLAUDE.md` (Search, Generated sections, Documentation), `
     6. Check it in the running app.
   - It ends with what to read next: asset optimization, the physics guide's imported physics, mesh merging.
   - The asset is built through the Blender MCP server (the `blender-assets` skill). Its `.blend` and GLB are committed in the example's folder.
-  - The example scene is `src/app/examples/blenderProp/`, "Example: Blender prop": a few props falling onto a floor. It has regions the page includes, a Hub image saved from its Hub tab, and a `::: scene` panel on the page.
+  - The example scene is `src/app/examples/blenderProp/`, "Example: Blender prop": a few props falling onto a floor. It has regions the page includes, a Hub image saved from the snapshot window (p105), and a `::: scene` panel on the page.
   - The page says rigging and animation come with p422.
 
 ## Phases

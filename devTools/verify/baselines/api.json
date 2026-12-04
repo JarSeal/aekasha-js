@@ -219,6 +219,15 @@
       "saveSpecific": "Function",
       "setSaveSourcesReady": "Function"
     },
+    "src/_engine/debug/Snapshot.ts": {
+      "getHubImageDefaults": "Function",
+      "HubImageDefaults": "TypeAlias",
+      "isInSnapshotWindow": "Function",
+      "openSnapshotWindow": "Function",
+      "runSnapshotKey": "Function",
+      "setHubImageDefaults": "Function",
+      "SNAPSHOT_WINDOW_ID": "Variable"
+    },
     "src/_engine/debug/Stats.ts": {
       "defaultStatsOptions": "Variable",
       "initStats": "Function",
@@ -7474,6 +7483,7 @@
       "GPUMemoryResource",
       "GPUMemorySource",
       "GPU_MEMORY_TAB_ID",
+      "HubImageDefaults",
       "PNGSource",
       "SaveChange",
       "SaveChangeExtract",
@@ -7513,6 +7523,7 @@
       "registerUndoRedoActionHandler",
       "removeDebuggerTab",
       "removeProfilerTab",
+      "setHubImageDefaults",
       "toggleProfilerWindow",
       "updateDebuggerTab",
       "updateProfilerTab",

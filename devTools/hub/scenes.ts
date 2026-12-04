@@ -25,9 +25,10 @@ import type { HubPage } from './types';
  * - `::: scene <sceneId>` … `:::`: the scene's Hub image, the directive's content, and in `dev`
  *   "Open in debug" / "Open in prod test" buttons (`?startScene=<sceneId>`), in `public` a note
  *   on running it locally;
- * - a scene's Hub image is `<sceneId>.hub.png` beside its scene file, written by the example
- *   scenes' Hub tab (`src/app/examples/_dbg__exampleHub.ts`, the same path rule), converted to
- *   webp at the widths the layout shows it;
+ * - a scene's Hub image is `<sceneId>.hub.png` beside its scene file (`getHubImageFile`), written
+ *   by the snapshot window's Hub image destination (`src/_engine/debug/snapshot/_dbg__HubImage.ts`,
+ *   the same path rule: both tests hold the same cases), converted to webp at the widths the
+ *   layout shows it;
  * - `aek:image` in a page's head (`scene:<sceneId>` or a path from the repo root), which a
  *   `::: cards` shows (`cards.ts`).
  * The scene ids come from the generated app data, the data `?startScene` checks, so a scene the
@@ -56,6 +57,10 @@ const SCENE_IMAGE_SIZES = '(min-width: 46rem) 46rem, 100vw';
 
 type GeneratedScenes = { scenes?: Record<string, { name?: string; sceneFile?: string }> };
 
+/** A scene's Hub image file: `<sceneId>.hub.png` beside its scene file (a path from `src/app/`) */
+export const getHubImageFile = (sceneId: string, sceneFile: string) =>
+  path.join(path.dirname(path.resolve(APP_SRC_DIR, sceneFile)), `${sceneId}${HUB_IMAGE_SUFFIX}`);
+
 /** Reads the generated app data's scenes (a scene file's path is from `src/app/`) */
 export const loadAppScenes = (): HubAppScenes => {
   let data: GeneratedScenes;
@@ -70,12 +75,7 @@ export const loadAppScenes = (): HubAppScenes => {
   const byId = new Map<string, HubAppScene>();
   for (const [id, scene] of Object.entries(data.scenes ?? {})) {
     if (!scene.sceneFile) continue;
-    const dir = path.dirname(path.resolve(APP_SRC_DIR, scene.sceneFile));
-    byId.set(id, {
-      id,
-      name: scene.name || id,
-      imageFile: path.join(dir, `${id}${HUB_IMAGE_SUFFIX}`),
-    });
+    byId.set(id, { id, name: scene.name || id, imageFile: getHubImageFile(id, scene.sceneFile) });
   }
   return { byId, error: null };
 };
@@ -131,7 +131,7 @@ export const getSceneImageSources = (
     env.diag.warn(
       file,
       line,
-      `The scene "${scene.id}" has no Hub image yet (${toRepoPath(scene.imageFile)}): save it from the scene's Hub tab`
+      `The scene "${scene.id}" has no Hub image yet (${toRepoPath(scene.imageFile)}): save it from the snapshot window (Hub image)`
     );
     return null;
   }
@@ -218,7 +218,7 @@ export const sceneDirective: HubDirective = {
     const scene = findScene(id, env, env.diag, env.file, line);
     let image = scene ? renderSceneImage(scene, env, line) : null;
     if (!image && scene && env.mode === 'dev') {
-      image = `<p class="hubSceneNoImage">No Hub image yet: open the scene in debug and press <strong>Save Hub image</strong> in its Hub tab.</p>`;
+      image = `<p class="hubSceneNoImage">No Hub image yet: open the scene in debug, press <strong>Ctrl+Enter</strong> (<strong>⌘Enter</strong>) for the snapshot window and take one with <strong>Hub image</strong> as its destination.</p>`;
     }
     return `<div class="hubScene">\n${image ?? ''}<div class="hubSceneBody">\n`;
   },

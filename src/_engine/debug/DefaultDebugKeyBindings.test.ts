@@ -22,6 +22,7 @@ import { toggleDebugCameraWithToast } from './OnScreenTools';
 import { toggleProfilerWindow } from './Profiler';
 import { redoLastAction, undoLastAction } from './UndoRedo';
 import { saveScene } from './SaveData';
+import { isInSnapshotWindow, runSnapshotKey } from './Snapshot';
 
 // The keyboard's DOM: window is an event target, nothing has focus
 const dom = vi.hoisted(() => {
@@ -96,6 +97,10 @@ vi.mock(import('./DebugTools'), () => ({
 vi.mock(import('./Profiler'), () => ({ toggleProfilerWindow: vi.fn() }));
 vi.mock(import('./UndoRedo'), () => ({ undoLastAction: vi.fn(), redoLastAction: vi.fn() }));
 vi.mock(import('./SaveData'), () => ({ saveScene: vi.fn() }));
+vi.mock(import('./Snapshot'), () => ({
+  runSnapshotKey: vi.fn(),
+  isInSnapshotWindow: vi.fn(() => false),
+}));
 vi.mock(import('../ui/core/icons/SvgIcon'), () => ({ getSvgIcon: () => '' }));
 
 const held = new Set<string>();
@@ -207,6 +212,48 @@ describe('the debug keys', () => {
       expect(saveScene).toHaveBeenCalledTimes(3);
     } finally {
       vi.stubGlobal('document', { activeElement: null });
+    }
+  });
+
+  it('open the snapshot window or take one on Ctrl+Enter and ⌘Enter, once per press, in both views', () => {
+    registerDefaultDebugKeyBindings();
+    down('Control');
+    expect(down('Enter', { ctrl: true }).defaultPrevented).toBe(true);
+    down('Enter', { ctrl: true, repeat: true });
+    up('Enter');
+    up('Control');
+    expect(runSnapshotKey).toHaveBeenCalledTimes(1);
+    down('Meta');
+    down('Enter', { meta: true });
+    up('Enter');
+    up('Meta');
+    expect(runSnapshotKey).toHaveBeenCalledTimes(2);
+    for (const viewId of ['runtime', MATERIAL_EDITOR_VIEW_ID]) {
+      expect(getConfiguredViewDebugKeyList(viewId).keys.map((k) => k.id)).toContain('sc-snapshot');
+    }
+  });
+
+  it('leave Ctrl+Enter to a text field outside the snapshot window; in it, blur the field first', () => {
+    registerDefaultDebugKeyBindings();
+    const field = { matches: () => true, blur: vi.fn() };
+    vi.stubGlobal('document', { activeElement: field });
+    try {
+      // The kit's multiline write chord: the field's (its default is left to it by the map's
+      // editable target rule, Actions.ts, which this test's window target can't show)
+      down('Control');
+      down('Enter', { ctrl: true });
+      up('Enter');
+      expect(field.blur).not.toHaveBeenCalled();
+      expect(runSnapshotKey).not.toHaveBeenCalled();
+      // In the window: the typed value is written (the blur), then the snapshot
+      vi.mocked(isInSnapshotWindow).mockReturnValue(true);
+      field.blur.mockImplementation(() => expect(runSnapshotKey).not.toHaveBeenCalled());
+      expect(down('Enter', { ctrl: true }).defaultPrevented).toBe(true);
+      expect(field.blur).toHaveBeenCalledTimes(1);
+      expect(runSnapshotKey).toHaveBeenCalledTimes(1);
+    } finally {
+      vi.stubGlobal('document', { activeElement: null });
+      vi.mocked(isInSnapshotWindow).mockReturnValue(false);
     }
   });
 

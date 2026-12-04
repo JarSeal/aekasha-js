@@ -1,5 +1,6 @@
 // The on-screen tools (p806 D7): four kit toolbars in three debugger roots. The top left row holds
-// one box (p103) of two toolbars: the Æ menu (p355: Save scene, Save specific data…, About Ækasha)
+// one box (p103) of two toolbars: the Æ menu (p355: Save scene, Save specific data…; p105: Take
+// snapshot…; About Ækasha)
 // and undo / redo tools, then the view switch; the centred top row the play tools; the bottom row
 // the scene's switch tools (Runtime view only). Each group is refreshed in place
 // (`_dbg__OnScreenToolbar.ts`), and during a scene load every control is `aria-disabled`.
@@ -39,6 +40,7 @@ import { loadDebugModule, useDebug } from '../kernel/config/DebugModules';
 import { getDebugToolsState } from './DebugTools';
 import { canRedo, canUndo, redoLastAction, undoLastAction } from './UndoRedo';
 import { openAboutDialog } from './_dbg__About';
+import { openSnapshotWindow } from './Snapshot';
 import {
   _getSaveSceneDisabledReason,
   _getSaveSpecificDisabledReason,
@@ -387,9 +389,13 @@ const getSwitchTools = (): OnScreenToolItem[] | null => {
   return tools;
 };
 
-/** A debug key's hint for a menu item: of a key with a Ctrl and a ⌘ chord the platform's one
- * (none when CONFIG.ts' debugKeys left it no chord) */
-const getKeyHint = (keyId: string) => {
+/**
+ * A debug key's hint for a menu item or a button: of a key with a Ctrl and a ⌘ chord the
+ * platform's one (none when CONFIG.ts' debugKeys left it no chord). The Æ menu's and the snapshot
+ * window's Take button's.
+ * @internal
+ */
+export const getDebugKeyHint = (keyId: string) => {
   const chords = getDebugKeyChordLabel(keyId).split(' / ').filter(Boolean);
   if (!chords.length) return undefined;
   const isMac = getKeyPlatform() === 'mac';
@@ -406,18 +412,19 @@ const getAekashaMenuItems = (): MenuItem[] => {
   return [
     {
       label: 'Save scene',
-      kbd: getKeyHint('sc-save-scene'),
+      kbd: getDebugKeyHint('sc-save-scene'),
       disabled: saveSceneReason !== null,
       disabledReason: saveSceneReason ?? undefined,
       onSelect: () => void _saveSceneAsync(),
     },
     {
       label: 'Save specific data…',
-      kbd: getKeyHint('sc-save-specific'),
+      kbd: getDebugKeyHint('sc-save-specific'),
       disabled: saveSpecificReason !== null,
       disabledReason: saveSpecificReason ?? undefined,
       onSelect: () => void _openSaveSpecificAsync(),
     },
+    { label: 'Take snapshot…', kbd: getDebugKeyHint('sc-snapshot'), onSelect: openSnapshotWindow },
     { type: 'separator' },
     { label: 'About Ækasha', onSelect: openAboutDialog },
   ];

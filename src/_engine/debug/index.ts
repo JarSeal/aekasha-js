@@ -88,6 +88,8 @@ export {
 export type { EntityWindowOpener, StatsSource } from './Profiler';
 export { registerSaveSource } from './SaveData';
 export type { SaveChange, SaveChangeExtract, SaveChangeWrite, SaveSource } from './SaveData';
+export { setHubImageDefaults } from './Snapshot';
+export type { HubImageDefaults } from './Snapshot';
 export {
   recordOrCoalesceUndoRedoAction,
   recordUndoRedoAction,

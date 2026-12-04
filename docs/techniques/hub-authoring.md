@@ -425,13 +425,14 @@ A scene's Hub image is a PNG beside its scene file, `src/app/<scene file's folde
 To save one:
 
 1. Open the scene in debug (its panel's **Open in debug** button, or `?isDebug=true&startScene=<sceneId>`).
-2. Frame the shot with the scene's own camera. The image is what the canvas shows through the active camera, with PostFX, and without the HUD, viewports or debug helpers.
-3. Press `h`, open the drawer's **Hub** tab and press **Save Hub image**.
+2. Press `Ctrl+Enter` (`⌘Enter` on a Mac), or pick **Take snapshot…** in the Æ menu, to open the snapshot window, and set its **Destination** to **Hub image**.
+3. Frame the shot with the scene's own camera. The image is what the canvas shows through the active camera, with PostFX, and without the HUD, viewports or debug helpers. When the image's aspect isn't the canvas's, the window's framing guide shows the part of the canvas it covers.
+4. Press **Take snapshot** (or `Ctrl+Enter` again).
 
-- The size is fixed: 1600 × 1000 for a card and a scene panel, 1560 × 960 for the homepage hero (`exampleHubHero`).
-- The PNG is written through the dev file server, and a PNG with the same pixels isn't written. The app doesn't reload, and the dev Hub rebuilds the pages that show the image.
+- The size starts as the card's, 1600 × 1000, for a card and a scene panel. A scene whose image is something else says so with `setHubImageDefaults` (`aekasha/debug`): the app's `src/app/shared/_dbg__hubImageDefaults.ts` gives the homepage hero (`exampleHubHero`) 1560 × 960 and the banner a transparent background. A change in the window lasts the session.
+- Every app scene can save one, in the Runtime view (not in an editor view).
+- The PNG is written through the dev file server, and a PNG with the same pixels isn't written ("Hub image unchanged"). The app doesn't reload, and the dev Hub rebuilds the pages that show it.
 - Where the dev files can't write (another device on the LAN, `AEK_DEV_FILES=false`), the PNG is downloaded and a toast names the path to put it at.
-- The **Hub** tab is there in every scene whose file is under `src/app/examples/`, and in the other scenes a page shows (`OTHER_HUB_SCENES` in `src/app/examples/_dbg__exampleHub.ts`). Add a scene there when a page starts showing it.
 
 ### Scene images in a page's markup
 
@@ -628,7 +629,7 @@ The same checks run in dev and in `yarn hub:build`. In dev, an error shows the e
 | Warning: `Unknown <meta name="aek:…">`                   | A misspelt metadata name.                              |
 | Warning: `Unknown code language "…"`                     | Use a listed language, or `text`.                      |
 | Warning: `Unknown "…" in the code block's meta`          | A misspelt fence option.                               |
-| Warning: `The scene "x" has no Hub image yet (…)`        | Save it from the scene's Hub tab.                      |
+| Warning: `The scene "x" has no Hub image yet (…)`        | Save it from the snapshot window (Hub image).          |
 | Warning: `::: cards takes no content`                    | Move the text out of the directive.                    |
 | Warning: `The search index is … gzipped, over 450 KiB`   | Index less: fewer or shorter pages, fewer fields.      |
 | Warning: `{@link X} links nowhere (…)`                   | In the JSDoc: fix the name, export it, or use code.    |

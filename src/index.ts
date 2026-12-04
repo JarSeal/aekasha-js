@@ -114,10 +114,10 @@ InitEngine({
     });
     // #endregion app-scene-loader
 
-    // The example scenes' Hub tab (debug env)
+    // The scenes whose Hub image isn't a card (the snapshot window's Hub image, debug env)
     if (IS_DEBUG_ENV) {
-      const { registerExampleHubTabs } = await import('./app/examples/_dbg__exampleHub');
-      registerExampleHubTabs();
+      const { registerHubImageDefaults } = await import('./app/shared/_dbg__hubImageDefaults');
+      registerHubImageDefaults();
     }
 
     // The first scene (with ?isDebug=true or ?isProdTest=true, ?startScene=<sceneId> picks another)
