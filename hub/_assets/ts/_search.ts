@@ -21,33 +21,44 @@ import { getKitRoot } from './_kitRoot';
  * and breadcrumbs, and the sections' text for the snippets. They're cached by the browser from
  * then on: the chunk's name has its hash, and the files' URLs their `?v=`.
  *
- * The palette's `source` answers each query with the All tab's results as commands
- * (`devTools/hub/searchResults.ts`' `searchAll`: a group per scope, each its best results in
- * MiniSearch's order, the count of all), a promise of them until every scope's files are in (its
- * loading status), a rejection when one fails (tried again on the next query). A row is a link (the palette's `href`): its breadcrumb,
+ * The palette's tabs (p580 D4, D5) are All and a tab per scope; a tab loads only its scopes' files,
+ * on its first search (or the preload, or opening on it). Its `source` answers each query with the
+ * tab's results as commands (`devTools/hub/searchResults.ts`: a scope's `searchScope`, grouped by
+ * top-level section, or All's `searchAll`, a group per scope; the count of all), a promise of them
+ * until the tab's indexes are in (its loading status), a rejection when one fails (tried again on
+ * the next query). The texts come after the indexes: their results show without snippets until
+ * one lands and `refresh()` fills them in. A row is a link (the palette's `href`): its breadcrumb,
  * its title (an API result's kind badge and name as code) and a snippet, marked with MiniSearch's
  * matched terms. The page around the HUD root is the Hub's: made inert and kept from scrolling
- * while the palette is open. The last query is kept for the session and opened selected.
+ * while the palette is open. The last query and tab are kept for the session; the session's first
+ * open is on Documentation from a documentation page, else on All.
  */
 
 /** The last query, kept for the session */
 const QUERY_STORAGE_KEY = 'aekHubSearch';
+/** The last tab, kept for the session */
+const SCOPE_STORAGE_KEY = 'aekHubSearchScope';
 /** Set on `<html>` while the palette is open: the page doesn't scroll (`_search.scss`) */
 const OPEN_CLASS = 'hubSearchOpen';
+/** The tab that searches every scope */
+const ALL_TAB = 'all';
+/** The tab a page of a top-level section opens on at the session's first open (else All): the
+ * section is the body's `hubPage_<section>` class (`shellPages.ts`) */
+const FIRST_TAB_BY_SECTION: Readonly<Record<string, string>> = { documentation: 'docs' };
 
-const readStoredQuery = () => {
+const readStored = (key: string) => {
   try {
-    return sessionStorage.getItem(QUERY_STORAGE_KEY) ?? '';
+    return sessionStorage.getItem(key) ?? '';
   } catch {
     return ''; // Storage off (a private window)
   }
 };
 
-const storeQuery = (query: string) => {
+const store = (key: string, value: string) => {
   try {
-    sessionStorage.setItem(QUERY_STORAGE_KEY, query);
+    sessionStorage.setItem(key, value);
   } catch {
-    // Storage off: the query lasts while the page is open
+    // Storage off: it lasts while the page is open
   }
 };
 
@@ -72,6 +83,11 @@ const getScopes = () =>
     };
   }));
 
+const getScopeKeys = () => getScopes().map((scope) => scope.key);
+
+/** The scopes a tab searches: All's every one, else its own */
+const getTabKeys = (tab: string | undefined) => (!tab || tab === ALL_TAB ? getScopeKeys() : [tab]);
+
 /** The results over the scopes loaded so far, made with the first scope's load */
 let results: HubSearchResults | null = null;
 
@@ -84,44 +100,76 @@ const getResults = (indexUrl: string) =>
 const importPayloadAsync = async <T>(url: string) =>
   ((await import(/* @vite-ignore */ url)) as { default: T }).default;
 
-/** A scope's two loads: its index, and its text (the snippets), in parallel */
+/** A scope's two loads, in parallel: its index (rejects on a failure), and its text (the
+ * snippets; a failure leaves them out) */
 type ScopeLoad = { index: Promise<void>; text: Promise<void> };
 const loads = new Map<string, ScopeLoad>();
 
-/** Loads a scope's files once; a failed load is tried again on the next query */
+/** A scope's text is in: the open palette's results get their snippets, when its tab has it */
+const onTextLoaded = (key: string) => {
+  if (palette?.isOpen() && results?.hasScope(key)) {
+    if (getTabKeys(palette.getScope()).includes(key)) palette.refresh();
+  }
+};
+
+/** Loads a scope's files once; after a failure the next query loads them again (the one that
+ * loaded isn't added twice) */
 const loadScope = ({ key, indexUrl, textUrl }: SearchScope): ScopeLoad => {
   let load = loads.get(key);
   if (load) return load;
   const forget = (err: unknown) => {
-    loads.delete(key);
-    // eslint-disable-next-line no-console -- a failed load's error, for the console (the status says it failed)
+    if (loads.get(key) === thisLoad) loads.delete(key);
+    // eslint-disable-next-line no-console -- a failed load's error, for the console (the status or the missing snippets say it failed)
     console.error(`[Hub] The search scope "${key}" failed to load:`, err);
-    throw err;
   };
-  load = {
-    index: importPayloadAsync<HubSearchPayload>(indexUrl)
-      .then((payload) => getResults(indexUrl).addScope(payload))
-      .catch(forget),
-    text: importPayloadAsync<HubSearchTextPayload>(textUrl)
-      .then((payload) => getResults(indexUrl).addText(payload))
-      .catch(forget),
+  const thisLoad: ScopeLoad = {
+    index: importPayloadAsync<HubSearchPayload>(indexUrl).then(
+      (payload) => {
+        const searchResults = getResults(indexUrl);
+        if (!searchResults.hasScope(key)) searchResults.addScope(payload);
+      },
+      (err: unknown) => {
+        forget(err);
+        throw err;
+      }
+    ),
+    text: importPayloadAsync<HubSearchTextPayload>(textUrl).then((payload) => {
+      const searchResults = getResults(indexUrl);
+      if (searchResults.hasText(key)) return;
+      searchResults.addText(payload);
+      onTextLoaded(key);
+    }, forget),
   };
+  load = thisLoad;
   loads.set(key, load);
   return load;
 };
 
-/** Every scope's index and text (the one All tab until the palette has scopes) */
-const loadAllAsync = async () => {
-  if (!getScopes().length)
+/** Loads the tab's scopes (their texts start too); resolves once their indexes are in */
+const loadTabAsync = async (keys: readonly string[]) => {
+  if (!getScopes().length) {
     throw new Error(`The page has no <meta name="${HUB_SEARCH_META_PREFIX}…">`);
-  await Promise.all(getScopes().flatMap((scope) => Object.values(loadScope(scope))));
+  }
+  await Promise.all(
+    getScopes()
+      .filter((scope) => keys.includes(scope.key))
+      .map((scope) => loadScope(scope).index)
+  );
 };
 
-const getScopeKeys = () => getScopes().map((scope) => scope.key);
+/** The tab's indexes are in: an answer while typing is synchronous */
+const isTabLoaded = (keys: readonly string[]) =>
+  !!results && keys.every((key) => results?.hasScope(key));
 
-/** Every scope's index and text are in: an answer while typing is synchronous */
-const isAllLoaded = () =>
-  !!results && getScopeKeys().every((key) => results?.hasScope(key) && results.hasText(key));
+/** The tab to open on: the session's last, else the page's section's first tab, else All */
+const getOpeningTab = () => {
+  const tabs = [ALL_TAB, ...getScopeKeys()];
+  const stored = readStored(SCOPE_STORAGE_KEY);
+  if (tabs.includes(stored)) return stored;
+  const sectionClass = [...document.body.classList].find((name) => name.startsWith('hubPage_'));
+  const first = sectionClass && FIRST_TAB_BY_SECTION[sectionClass.slice('hubPage_'.length)];
+  return first && tabs.includes(first) ? first : ALL_TAB;
+};
 
 // --- The palette ---
 
@@ -155,7 +203,7 @@ const renderRow = (
 /** No results: the closest page titles as links to try */
 const renderEmpty = (query: string) => {
   const text = `No results for “${query.trim()}”.`;
-  const suggestions = results?.suggest(query, getScopeKeys()) ?? [];
+  const suggestions = results?.suggest(query, getTabKeys(palette?.getScope())) ?? [];
   if (!suggestions.length) return text;
   const status = CMP({ tag: 'span', text: `${text} Did you mean ` });
   suggestions.forEach(({ title, href }, i) => {
@@ -184,6 +232,13 @@ const onOpen = () => {
 const onClose = () => {
   for (const elem of madeInert.splice(0)) elem.removeAttribute('inert');
   document.documentElement.classList.remove(OPEN_CLASS);
+  // The tab it closes on is the session's from now on (the first open's too)
+  if (palette) store(SCOPE_STORAGE_KEY, palette.getScope() ?? ALL_TAB);
+};
+
+/** Starts loading a tab's scopes; a failure is reported, and tried again, when a query asks */
+const preloadTab = (tab: string) => {
+  loadTabAsync(getTabKeys(tab)).catch(() => {});
 };
 
 let palette: CommandPalette<HubSearchCommand> | null = null;
@@ -197,27 +252,41 @@ const createPalette = () =>
     errorText: 'The search could not load. Check the connection and try again.',
     emptyText: renderEmpty,
     hints: { select: 'to open' },
-    source: (query) => {
-      if (!query.trim()) return [];
-      const search = () => results!.searchAll(query, getScopeKeys());
-      return isAllLoaded() ? search() : loadAllAsync().then(search);
+    scopes: [
+      { key: ALL_TAB, label: 'All' },
+      ...getScopes().map(({ key, label }) => ({ key, label })),
+    ],
+    scope: getOpeningTab(),
+    onScopeChange: (tab) => store(SCOPE_STORAGE_KEY, tab),
+    source: (query, { scope: tab }) => {
+      const keys = getTabKeys(tab);
+      if (!query.trim()) {
+        // Opened, or the query cleared: the tab's files on their way for the first word
+        preloadTab(tab ?? ALL_TAB);
+        return [];
+      }
+      const search = () =>
+        tab && tab !== ALL_TAB ? results!.searchScope(tab, query) : results!.searchAll(query, keys);
+      return isTabLoaded(keys) ? search() : loadTabAsync(keys).then(search);
     },
     renderRow,
-    onQueryChange: storeQuery,
+    onQueryChange: (query) => store(QUERY_STORAGE_KEY, query),
     onOpen,
     onClose,
   });
 
-/** Starts loading the scopes (the first focus or hover of the search button) */
-export const preloadSearch = () => {
-  loadAllAsync().catch(() => {
-    // Reported, and tried again, when a query asks for it
-  });
-};
+/** Starts loading the scopes of the tab the palette opens on (the first focus or hover of the
+ * search button) */
+export const preloadSearch = () => preloadTab(palette?.getScope() ?? getOpeningTab());
 
-/** Opens the palette with the last query of the session, selected */
+/** Opens the palette on the session's tab with its last query, selected */
 export const openSearch = () => {
   getKitRoot();
   palette ??= createPalette();
-  palette.open(palette.isOpen() ? undefined : { query: readStoredQuery() });
+  if (palette.isOpen()) {
+    palette.open();
+    return;
+  }
+  palette.setScope(getOpeningTab());
+  palette.open({ query: readStored(QUERY_STORAGE_KEY) });
 };

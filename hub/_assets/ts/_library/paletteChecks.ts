@@ -18,6 +18,7 @@ const HUB_SEARCH = '#hudRoot #hubSearch';
 const HUB_INPUT = `${HUB_SEARCH} .aekCommandPalette__input`;
 const HUB_STATUS = `${HUB_SEARCH} .aekCommandPalette__status`;
 const HUB_ACTIVE = `${HUB_SEARCH} .aekCommandPalette__option[aria-selected='true']`;
+const HUB_SCOPE = `${HUB_SEARCH} .aekCommandPalette__scope:has(:checked) .aekCommandPalette__scopeLabel`;
 /** The demo box's own status line, under its buttons */
 const DEMO_STATUS = '[data-hub-demo="commandPalette"] .hubDemoLine';
 
@@ -131,7 +132,7 @@ export const PALETTE_CHECKS: Record<string, UiDemoChecks> = {
       {
         // p805 Phase 7 section 2: the Hub's own search is this palette (`_search.ts`); the
         // library page has the header like every page
-        name: 'the Hub’s header search: ⌘K / Ctrl+K opens it over an inert page, its scopes load, Escape gives the focus back, the query is kept, Enter opens the result’s section',
+        name: 'the Hub’s header search: ⌘K / Ctrl+K opens it over an inert page on All, its scopes load; Alt + → its Hub tab; Escape gives the focus back, the query and the tab are kept, Enter opens the result’s section',
         steps: [
           { focusPage: '[data-hub-search]' },
           { press: 'Control+k' },
@@ -139,6 +140,8 @@ export const PALETTE_CHECKS: Record<string, UiDemoChecks> = {
           { expectText: HUB_STATUS, text: 'Search the pages, their sections and code.' },
           { expectCount: 'body > .hubHeader[inert], body > .hubLayout[inert]', count: 2 },
           { expectCount: 'html.hubSearchOpen', count: 1 },
+          // p580 D5: the session's first open, on a page outside the documentation
+          { expectText: HUB_SCOPE, text: 'All' },
           { type: 'showing live data' },
           // p580: the All tab's groups are the scopes, their labels counting the results (which
           // every page edit moves), and the section leads a Hub result's crumbs
@@ -148,6 +151,11 @@ export const PALETTE_CHECKS: Record<string, UiDemoChecks> = {
             expectText: `${HUB_ACTIVE} .hubSearchCrumbs`,
             text: 'Features › UI kit › Data display',
           },
+          // The Hub tab: grouped by section again, which the crumbs leave out
+          { press: 'Alt+ArrowRight' },
+          { expectText: HUB_SCOPE, text: 'Hub' },
+          { expectText: `${HUB_ACTIVE} .hubSearchCrumbs`, text: 'UI kit › Data display' },
+          { expectText: `${HUB_ACTIVE} .hubSearchTitle`, text: 'Showing live data' },
           { press: 'ArrowDown' },
           { press: 'ArrowUp' },
           { expectText: `${HUB_ACTIVE} .hubSearchTitle`, text: 'Showing live data' },
@@ -157,6 +165,7 @@ export const PALETTE_CHECKS: Record<string, UiDemoChecks> = {
           { expectCount: '[inert]', count: 0 },
           { press: 'Control+k' },
           { expectValue: HUB_INPUT, value: 'showing live data' },
+          { expectText: HUB_SCOPE, text: 'Hub' },
           { expectText: `${HUB_ACTIVE} .hubSearchTitle`, text: 'Showing live data' },
           { pressToNavigate: 'Enter' },
           { expectUrl: '/features/ui-kit/data/#showing-live-data' },
