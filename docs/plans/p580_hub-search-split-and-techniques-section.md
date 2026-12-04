@@ -1,4 +1,4 @@
-Status: in progress | Phases 1-3 implemented
+Status: in progress | Phases 1-4 implemented
 Category: Hub
 Related: `devTools/hub/CLAUDE.md` (Search, Generated sections, Documentation), `hub/CLAUDE.md` (Pages, Markdown, Dev pages, the header's breakpoints), `src/_engine/ui/CLAUDE.md` (Command palettes), `docs/techniques/README.md` (the handbook this plan moves), p422_animation-state-graph-and-ik.md (the rigging and animation tutorials wait for it)
 
@@ -223,7 +223,7 @@ As built:
 - **Techniques is a search scope of its own (D1, step 6 decided early):** in the Hub scope, the first build gave `hub-search-hub.js` 420 KiB and its text 448 KiB gzipped, both over their 400 KiB marks. With `{ key: 'techniques', label: 'Techniques', sections: ['techniques/'] }` between Hub and Documentation: Hub 308 / 301 KiB, Techniques 107 / 148 KiB (298 sections), Documentation 177 / 22 KiB. The tabs are All, Hub, Techniques, Documentation; `FIRST_TAB_BY_SECTION` is unchanged (a techniques page opens on All). `paletteChecks.ts`' Hub search script counts 3 All groups; the UI kit overlays page lists the four tabs.
 - **The header (step 1's measurement):** the Techniques item (about 150 px with its icon) overflowed the header at every desktop width, 100 px short at 960 and 68 px (public) / 78 px (dev) at its max width, where no breakpoint helps. Decided with the user: the nav's labels are shorter (`aek:menu` "Docs" on `documentation/`, "Versions" on `version/`; the titles stay, the breadcrumbs and the search's section labels follow the menu label), the footer gets a theme toggle beside its GitHub link (`hubFooterThemeToggle`, `data-hub-theme-toggle`: `hub.ts` wires every toggle, the sun / moon swap is on the attribute), and the header's GitHub link and theme toggle are the first to go when it's short of room. Measured again at every 5 px from 960 to 1800 in both headers (Playwright on `yarn hub:preview` and the dev server): the full header from 1480 px, without the GitHub link and the toggle below it, the search box its icon below 1375, the nav without icons below 1125; the version-pill step and the dev header's own GitHub step are gone (the pill fits at 960 with 19 px to spare). The tightest width is 1125 (17.6 px, public). `_header.scss` keeps the widths as `$header-tools-from`, `$header-search-box-from`, `$header-nav-icons-from`. `hub/CLAUDE.md`'s Dev pages bullet and the nav labels in its text are Phase 5's.
 
-### Phase 4: The tutorial and its example
+### Phase 4: The tutorial and its example — done
 
 0. Run `devTools/blender/buildTerrainTemplates.py` in a background Blender (its header has the command), so the templates' README text blocks name `hub/pages/techniques/…` (Phase 3 changed the script, not the `.blend` files); `yarn verify:blender` after.
 1. Build the prop in Blender through the MCP server (D9), then write its import JSON and run `yarn assets --only <id>`.
@@ -244,6 +244,10 @@ As built:
   - The sun is at the camera's left front (-5, 11, 7): at its first place, behind the camera's right shoulder, every shadow fell behind the heap.
   - `yarn verify:scenes --only exampleBlenderProp --update`: all four configurations pass, every physics target `a2a3a5e5`, the baselines recorded (in `.cache/`).
   - The Hub image (`exampleBlenderProp.hub.png`, `CARD` 1600 × 1000) was taken by a scratchpad script on the scene runner's helpers (its dev server, the Windows Chrome on WebGPU, `?isDebug=true&aekTest=true`): `whenSceneReady`, 6 s for the heap to settle, the bridge's `freeze()` and `snapshot({ width: 1600, height: 1000 })`, the snapshot window's `takeSnapshotAsync` of what the canvas shows. Save it again from the snapshot window when the scene changes.
+- **Section 3, the tutorial page** (`hub/pages/techniques/blender-prop/`: `index.html`, menu "Blender prop", `aek:order` 5, `aek:group` Tutorials, `aek:image` `scene:exampleBlenderProp`; `guide.md`): the `::: scene` panel, then D9's six steps as `## 1.` … `## 6.` (the modelling as Blender UI steps matching how the crate was built, its colours as a Face Corner Byte Color attribute; the custom props as a table; the exporter's options by their Blender 5 labels, checked in the manual the MCP server bundles; the import JSON, the scene JSON and both regions included; a `::: warning` on spawning physics props one after another, linking the issue's page), "When it doesn't look right", a `::: dev-only` note on the `blender-assets` skill, and "Read next" (asset optimization, the physics guide's From imported models, mesh merging), ending with rigging and animation coming once the engine plays skinned animation (no plan reference: a public page). Formatted with Prettier (a new file).
+  - The Techniques page: `## Tutorials` first in `all-techniques.md` (`::: cards techniques group=Tutorials`), and a sentence on the tutorials in `intro.md`.
+  - Step 4: no card on the Examples page. Its cards are `examples/`' child pages, and a page there would repeat the tutorial; `all-examples.md` has a line linking the tutorials and the crates' page instead.
+  - `yarn hub:build`: 152 pages, no dead link, no new warning (fogShowcase's missing Hub image was there before). Search: `hub-search-techniques.js` 111 KiB / 495 KiB and its text 150 KiB / 422 KiB (107 / 148 KiB before), the others unchanged; all under their 400 KiB marks.
 
 ### Phase 5: Docs, versions, done
 
@@ -253,11 +257,13 @@ As built:
    - `src/_engine/ui/CLAUDE.md`: the palette's scopes and `refresh()` (the command palettes line, its test list), and the focus trap's radio groups (The overlay layer).
    - The root `CLAUDE.md`: the handbook's paths are done (Phase 3); its Ækasha Hub section gains the Techniques section and the search's three scopes, and `hub/CLAUDE.md`'s Dev pages bullet the header's new steps and the nav's short labels.
    - `readme.md`: its handbook links are done (Phase 3); the Hub line can name the Techniques section.
+   - `src/_engine/features/physics/CLAUDE.md`'s Imported physics: a line on `docs/issues/i040_parallel-imported-physics-spawns-not-deterministic.md` (parallel spawns with physics aren't deterministic yet: spawn one after another), since its Deterministic scene loads says loads are deterministic in both targets. `hub/CLAUDE.md`'s Scenes and examples: a tutorial's example scene lives in `src/app/examples/<name>/` and its page is the tutorial (`techniques/<slug>/`), not an `examples/` page.
+   - Verification's `blenderProp` is the scene `exampleBlenderProp` (Phase 4's ids).
 2. Bump the versions:
    - Engine: minor (the palette's API).
    - Toolkit: unchanged.
    - App: minor (the example scene).
-   - The Hub and the move are the changelog's Project section.
+   - The Hub and the move are the changelog's Project section; the changelog also names the issue `i040` filed in Phase 4.
 3. Add the `CHANGELOG.md` entry with the measured search sizes, run `yarn checkVersions --against main`, and mark the plan done.
 
 ## Branches and PRs

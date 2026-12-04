@@ -3,6 +3,9 @@
 ::: cards examples
 :::
 
+The [tutorials](hub:techniques#tutorials) have example scenes of their own: the crates of
+[Model a prop in Blender](hub:techniques/blender-prop) are `exampleBlenderProp`.
+
 Every example page opens its scene. With `yarn dev` running, its buttons start the scene in
 debug or prod test mode. The URL behind them works for any scene:
 `http://localhost:8080/?isDebug=true&startScene=<scene id>`.

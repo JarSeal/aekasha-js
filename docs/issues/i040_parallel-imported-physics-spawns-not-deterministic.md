@@ -12,7 +12,11 @@ deterministic scene loads: physics waits for every `createPhysicsEntity` of the 
 that spawns several imported assets with physics nodes in parallel breaks that:
 
 ```ts
-await Promise.all(places.map((position, i) => spawnImportedAsset('crate', { transform: { position }, entityOpts: { appId: `crate${i}` } })));
+await Promise.all(
+  places.map((position, i) =>
+    spawnImportedAsset('crate', { transform: { position }, entityOpts: { appId: `crate${i}` } })
+  )
+);
 ```
 
 `exampleBlenderProp` (14 crates, each a `DYNAMIC` box from its node's custom props, spawned this
