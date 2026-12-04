@@ -1,0 +1,9 @@
+{
+  "$schema": "../../../../.schemas/importedAsset.schema.json",
+  "id": "exampleBlenderPropCrate",
+  "fileName": "./exampleBlenderPropCrate.glb",
+  "debugData": {
+    "name": "Blender prop example crate",
+    "description": "A 0.8 m wooden crate modelled in Blender for the Hub's Blender prop tutorial (own work): one node, crate, its colours a face-corner colour attribute (COLOR_0), its custom props a dynamic box collider and the merge group exampleBlenderPropCrates. The source is exampleBlenderPropCrate.blend."
+  }
+}

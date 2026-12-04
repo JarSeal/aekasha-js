@@ -231,6 +231,15 @@ As built:
 3. Write the tutorial page `techniques/blender-prop/`, including the scene's regions and the JSON, with a `::: scene` panel.
 4. Add the example to the Examples page's cards if it belongs there too (`all-examples.md`).
 
+As built:
+
+- **Section 1, the templates and the prop.**
+  - Step 0: `buildTerrainTemplates.py` ran in a background Blender 5.3 (the header's command, renders into the session's scratchpad), and all nine templates saved; their README text blocks name `hub/pages/techniques/…` (checked in `terrain_splatMap.blend`). The builder's two "has no primitives and will be omitted" warnings are its scatter export check's point cloud. `yarn verify:blender` passes.
+  - Ids follow the other examples' (`example<Name>…`), the folder D9's: the scene is `exampleBlenderProp` (not `blenderProp`: Verification's `--only` and `startScene` use that id), the import `exampleBlenderPropCrate` (its geometry `exampleBlenderPropCrate/crate`), the merge group `exampleBlenderPropCrates`.
+  - The prop: Blender wasn't open, so it was built through the MCP server's background tool (`execute_blender_code_for_cli`, on an empty .blend in the scratchpad), never touching a user's file. A 0.8 m crate, centred: a bevelled box (12 mm), a frame inset 85 mm on each face, the panel sunk 22 mm, three planks per panel (upright on the sides, across on top and bottom) with 6 mm grooves; 332 triangles. Its colours are a face-corner colour attribute (`Col`, exported as `COLOR_0` with `export_vertex_color='ACTIVE'`), since the engine discards glTF materials: the scene's material sets `vertexColors`. No UVs, no material (`export_materials='NONE'`).
+  - Its custom props: `isPhysObj` 1, `keepMesh` 1, `rigidType` `DYNAMIC`, `colliderType` `BOX` (sized from the geometry), `friction` 0.6, `restitution` 0.1, `merge` `exampleBlenderPropCrates` (a moving body joins only a `BATCHED` group: the scene JSON declares it).
+  - Committed in `src/app/examples/blenderProp/`: `exampleBlenderPropCrate.blend` (compressed), `.glb` (17 KB) and `.importedAsset.json` (no `optimize`: the defaults). `yarn assets --only exampleBlenderPropCrate`: meshopt, 17.0 → 5.0 KB, its output keeps `COLOR_0` and the extras (with `aekQuantization`).
+
 ### Phase 5: Docs, versions, done
 
 1. Update the docs:

@@ -58511,6 +58511,26 @@
     }
   },
   "importedAssets": {
+    "exampleBlenderPropCrate": {
+      "id": "exampleBlenderPropCrate",
+      "fileName": "./exampleBlenderPropCrate.glb",
+      "debugData": {
+        "name": "Blender prop example crate",
+        "description": "A 0.8 m wooden crate modelled in Blender for the Hub's Blender prop tutorial (own work): one node, crate, its colours a face-corner colour attribute (COLOR_0), its custom props a dynamic box collider and the merge group exampleBlenderPropCrates. The source is exampleBlenderPropCrate.blend."
+      },
+      "__sourcePath": "src/app/examples/blenderProp/exampleBlenderPropCrate.importedAsset.json",
+      "__fileSize": 16988,
+      "__sourceUrl": "/app/examples/blenderProp/exampleBlenderPropCrate.glb",
+      "__url": "/aek-assets/app/examples/blenderProp/exampleBlenderPropCrate.09485d31.glb",
+      "__bytes": {
+        "in": 16988,
+        "out": 4960
+      },
+      "__vramBytes": {
+        "in": 15816,
+        "out": 14088
+      }
+    },
     "testImport": {
       "id": "testImport",
       "fileName": "/debugger/assets/testModels/box01.glb",
