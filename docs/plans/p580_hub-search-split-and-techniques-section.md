@@ -1,4 +1,4 @@
-Status: in progress | Phase 1 implemented
+Status: in progress | Phases 1-2 implemented
 Category: Hub
 Related: `devTools/hub/CLAUDE.md` (Search, Generated sections, Documentation), `hub/CLAUDE.md` (Pages, Markdown, Dev pages, the header's breakpoints), `src/_engine/ui/CLAUDE.md` (Command palettes), `docs/techniques/README.md` (the handbook this plan moves), p422_animation-state-graph-and-ik.md (the rigging and animation tutorials wait for it)
 
@@ -180,12 +180,24 @@ As built:
 - **Noticed:** All puts the Hub group first, so a query for an API name (`createMeshEntity`) shows the Hub's 25 sections that mention it before the name's own result in the Documentation group. D5's first-open rule (Documentation on a documentation page) softens it; Phase 2 could also order All's groups by which scope has the best match of the query's exact symbol, if that's wanted.
 - `devTools/hub/CLAUDE.md`'s Search and Output bullets describe the scopes and the marks now (D3); Phase 5 adds the tabs. `docs/techniques/hub-authoring.md`'s diagram names `hub-search-<scope>.js`.
 
-### Phase 2: Scope tabs (UI kit and Hub)
+### Phase 2: Scope tabs (UI kit and Hub) — done
 
 1. Add the palette's D4 API with its tests and styles (`CommandPalette.scss`: the segmented row, on the tokens).
 2. In the component library, give the palette's demo scopes on both pages, add a keyboard script for the scope keys to the checks, and update the UI kit overlays page's text and reference table.
 3. In `_search.ts`, add the tabs, D5's opening scope, and `refresh()` when a text file lands.
 4. Run `yarn verify:ui --only <the palette's demo key>` and `yarn verify:baselines --update` for the new names on `aekasha/ui`.
+
+As built:
+
+- **The API (D4):** the props `scopes` (`PaletteScope[]`, fixed at creation), `scope` (default the first), `scopesLabel` (the row's name, default "Search in") and `onScopeChange`; the handle's `getScope()` (none without scopes), `setScope(key)` (a key no scope has is ignored; asked again while open, not reported) and `refresh()` (nothing while closed; keeps the active row and the box's scroll when its command's id is still shown, else the first row). The source is always called `source(query, { scope })` (`PaletteSourceContext`; `scope` undefined without scopes). Scopes without a `source` change only the report. A scope change and `refresh()` ask at once, without the 150 ms typing pause. New names on `aekasha/ui`: `PaletteScope`, `PaletteSourceContext`.
+- **The row:** native radios (`__scopes`, `role="radiogroup"`, a `__scope` label per scope with its `__scopeInput` laid over it and its `__scopeLabel`) with the segmented control's look in `CommandPalette.scss`, not `createSegmentedControl` (it would bring the field shell and the binding into the palette). A press on a tab keeps the focus in the input; the arrows on a focused radio are the browser's. The active row's ring selector is `__field:focus-within ~ __results` (was `+`: the row sits between them).
+- **Tab order:** input → Close → the selected scope (reading order), so Tab reaches the scopes one stop after Close, and Shift+Tab from the input reaches them at once (D4 said "Tab reaches it from the input").
+- **The focus trap:** `getFocusableElements` (`FocusTrap.ts`) counts a radio group (radios sharing a name) as one stop, its checked radio else its first, as the browser's Tab: the trap's edge was the group's last radio, so Tab from a checked first one left the dialog. Every trap and a window's first focus get it.
+- **Keys:** Alt + Left / Right in the input (no other modifier) wrap through the scopes, stopped with their keyup swallowed. On macOS that takes Option + arrows' word move in the input. The hints footer shows "Alt + ← →" (`hints.scope`, default 'to change the scope'), only with scopes.
+- **The demo** (`palette.ts`, both library pages): the search's scopes All, Core, Data, Overlays (`onScopeChange` says "Search in: …" in the box's line), a "Search in Data" state button, and its texts a second after its index, filled in by `refresh()`. A keyboard script for the scope keys and the late texts (`paletteChecks.ts`); the Hub search's script checks the opening tab (All), Alt + → to Hub (section groups again) and the tab kept after Escape. Each state button sets its scope, so the screenshots don't depend on the order.
+- **The screenshots:** the palette's baselines were from 2026-10-28, before the themed scrollbars (the page's 10 px scrollbar: 1430 against 1440 px wide), and were recorded again with the box's new button.
+- **The Hub (`_search.ts`, D5):** tabs All plus one per scope from the metas (`ALL_TAB` `'all'`); a tab loads only its scopes (`loadTabAsync`: on its first search, the button's preload, and the source's empty query, so opening with ⌘K starts the load). A scope tab answers `searchScope`, All `searchAll`; "Did you mean" from the tab's scopes. A text file's arrival calls `refresh()` when the open tab covers its scope. A failed text is logged and leaves the snippets out (the next query loads it again); a loaded file is never added twice. The tab is stored (`sessionStorage` `aekHubSearchScope`) on every change and on close, so the first open's tab is the session's too; with none stored, `FIRST_TAB_BY_SECTION` (`{ documentation: 'docs' }`, on the body's `hubPage_<section>` class, so a nav parent's section) else All.
+- **Docs so far:** `devTools/hub/CLAUDE.md`'s Search says how the tabs load (the "until Phase 2" sentence went); the UI kit overlays page has a Scopes section and its reference table's rows; both library pages' texts and the dev page's note. Phase 5 still writes `src/_engine/ui/CLAUDE.md`'s command palettes line (the scopes, `refresh`) and its focus trap bullet (the radio groups).
 
 ### Phase 3: The Techniques section and the move
 
@@ -208,7 +220,7 @@ As built:
 1. Update the docs:
    - `devTools/hub/CLAUDE.md`: Search's scopes, files and sizes.
    - `hub/CLAUDE.md`: the Techniques section and the `sbp` escape.
-   - `src/_engine/ui/CLAUDE.md`: the palette's scopes.
+   - `src/_engine/ui/CLAUDE.md`: the palette's scopes and `refresh()` (the command palettes line, its test list), and the focus trap's radio groups (The overlay layer).
    - The root `CLAUDE.md`: the handbook's new home, in the Terrain, Ækasha Hub and command lines.
    - `readme.md`: its handbook links.
 2. Bump the versions:
