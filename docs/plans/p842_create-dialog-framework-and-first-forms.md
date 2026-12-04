@@ -1,4 +1,4 @@
-Status: in progress | Phase 1 implemented
+Status: in progress | Phases 1-2 implemented
 Category: Debugger, File system, UI kit
 Epic: p840_create-and-save-item-or-entity.md
 Blocks: p843_create-forms-for-assets.md, p844_create-scenes-and-scene-entries.md, p845_physics-objects-in-scene-json.md (soft: its Create forms only), p846_character-assets-in-json.md (soft: its Create form only)
@@ -309,12 +309,60 @@ As built:
 - **Tests:** `gather.test.ts`' "p842 D5: the dev index", `devFiles/list.test.ts` (in a temp repo
   root), and 12 `list:` cases in `yarn verify:devFiles`.
 
-### Phase 2: The layout check and template writes
+### Phase 2: The layout check and template writes — done
 
 1. The dry run's `LAYOUT` check for created files (D7). `fogs` in `APP_ASSET_FOLDERS`.
 2. Template writes (D6) with the `postFx` template, and their tests.
 3. `dryRunDevFiles` on the client. `yarn verify:devFiles`: a template write, a refused var, a
    `.ts` write without a template refused, a `LAYOUT` refusal.
+
+As built:
+
+- **The layout check** is `getCreatedFileLayoutError(file)` in `devTools/layout/layoutRules.ts`,
+  run by the commit (and so its dry run) for every write whose file doesn't exist yet. A file the
+  batch updates is never checked.
+  - **The subfolder rules** (`scenes/<sceneId>/`, `materials/<id>/`, …) are derived from the
+    files that exist, so the check derives them from the created file itself: a new scene's
+    folder passes, `src/app/scenes/a.json` doesn't.
+  - **It also checks the PascalCase rule** of an engine or toolkit `.ts` module (a template's
+    `<id>.tsl.ts` is an asset-id name, which the rule leaves alone).
+  - **`src/public/`** has no layout rules, so nothing there is refused.
+  - **The refusal** is `LAYOUT` (422), its details `DevFilesLayoutIssues`
+    (`{ path, message }[]`, public on `aekasha/debug`). The message names the folders the root's
+    files may go in, from the rules themselves: "no layout rule covers its folder
+    (devTools/layout/layoutRules.ts); files under src/app/ go in scenes/<sceneId>/, examples/,
+    shared/, profiles/<id>/, cameras/, fogs/, …". It's thrown before a `CONFLICT`.
+  - **`fogs`** is in `APP_ASSET_FOLDERS`. The other four forms' folders had rules already
+    (`cameras/`, `lights/`, `skyboxes/`, `postFx/`, and the toolkit's `skyboxes/<id>/`).
+- **The self-check's folder moved** to `src/app/scenes/__devFilesSelfCheck__/` (from
+  `src/app/__devFilesSelfCheck__/`, which no rule covers), and `commit.test.ts`' to
+  `src/app/scenes/x/`. The debugger's existing creators (the inline asset moves, the decal bake
+  and impostor exports, the Hub image) all write into ruled folders.
+- **Template writes:** `devTools/devFiles/templates.ts` (`DEV_FILES_TEMPLATES`,
+  `checkTemplateWrite`, `renderTemplate`), the template `templates/postFx.ts`.
+  - **A template** has a `suffix` (`.tsl.ts` for `postFx`, not just `.ts`: an asset-id name, so
+    the toolkit's PascalCase rule takes it) and its placeholder names (`TemplateId`).
+  - **The write** is `{ path, template, vars, expectedHash? }` (`DevFilesTemplateWrite`, public:
+    `DevFileWrite`'s fourth form, so `writeDevFiles` takes it too). `BAD_REQUEST`: an unknown
+    template, a path without its suffix, a var it doesn't have or lacks, a value that isn't an
+    identifier, `vars` not an object, a template with `json`, `saveData` or `stageId`.
+  - **The path:** `.ts` is allowed only for a template write and only in `src/app/` and
+    `src/toolkit/` (`DEV_FILES_CODE_ROOTS`; `src/public/` is `FORBIDDEN_PATH`); a `.ts` without a
+    template stays `FORBIDDEN_PATH`.
+  - **The file** is rendered (each placeholder replaced as a whole word, comments and strings
+    too), formatted with the root's Prettier config (`formatDevFileText`, beside
+    `formatDevFileJson`), then backed up and confirmed as any write.
+  - **The `postFx` template** is the incoming colour scaled by an `intensity` param, a uniform
+    that `setParam` writes, with the pass id in its doc comment. Phase 6's PostFX form writes
+    `params: { intensity: 1 }` and its `paramsMeta` (`{ label: 'Intensity', min: 0, max: 2,
+step: 0.01 }`) so the new pass has a working slider in the PostFX tab.
+- **The client:** `dryRunDevFiles(writes)` in `debug/DevFiles.ts` (`@internal`, not on the
+  entry: the Create dialog's), `_dryRunDevFiles` in `_dbg__DevFiles.ts`, sharing
+  `toCommitRequest` with `_writeDevFiles` (blobs staged, save entries with the history size,
+  template writes passed on). No "Confirm writes" dialog for a dry run.
+- **Tests:** `templates.test.ts` (each template renders with no placeholder left and parses),
+  `layoutRules.test.ts`, `commit.test.ts`' p842 D6 and D7 blocks, and 7 cases in
+  `yarn verify:devFiles` (130 pass).
 
 ### Phase 3: The combobox field
 

@@ -149,6 +149,8 @@ const getToolkitRules = (files: string[]): LayoutRule[] => [
  */
 const APP_ASSET_FOLDERS = [
   'cameras',
+  // p842 D7: the fogs several scenes name (`*.fog.json`), where the Create dialog puts a new one
+  'fogs',
   // p391 D4: `yarn importFont`'s default, a folder per font (`fonts/<id>/`)
   'fonts',
   'geometries',
@@ -215,4 +217,48 @@ export const findLayoutRule = (rules: LayoutRule[], file: string): LayoutRule | 
     if (matches && (!best || rule.from.length > best.from.length)) best = rule;
   }
   return best;
+};
+
+// p842 D7: the dev file server's check of a file a write creates
+
+/** A sample file in each folder the subfolder rules derive (`<sceneId>`, `<id>`, …), so the rules
+ * list those folders as patterns */
+const SUBFOLDER_PATTERN_FILES = [
+  `${A}scenes/<sceneId>/x`,
+  `${A}profiles/<id>/x`,
+  `${T}materials/<id>/x`,
+  `${T}models/<category>/<id>/x`,
+  `${T}textures/<id>/x`,
+  `${T}skyboxes/<id>/x`,
+  `${T}fonts/<id>/x`,
+];
+
+/** The folders a root's files may be in (`src/app/`: `scenes/<sceneId>/`, `cameras/`, …), as
+ * `getLayoutRules` has them, relative to the root */
+const describeLayoutFolders = (root: string) => [
+  ...new Set(
+    getLayoutRules(SUBFOLDER_PATTERN_FILES)
+      .filter((rule) => rule.from.startsWith(root) && rule.from.endsWith('/'))
+      .map((rule) => rule.from.slice(root.length))
+  ),
+];
+
+/**
+ * Why a file a write creates breaks the layout (`layout.test.ts` would fail on it), or null: no
+ * rule covers its folder, or its name isn't a PascalCase module's (an engine or toolkit `.ts`
+ * file). A folder rule derived from files (`scenes/<sceneId>/`) is derived from the file itself,
+ * so a new scene's folder is in the layout. A file outside the engine, the toolkit and the app
+ * (`src/public/`) has no rules.
+ */
+export const getCreatedFileLayoutError = (file: string): string | null => {
+  const root = [E, T, A].find((prefix) => file.startsWith(prefix));
+  if (!root) return null;
+  if (!findLayoutRule(getLayoutRules([file]), file)) {
+    return `no layout rule covers its folder (devTools/layout/layoutRules.ts); files under ${root} go in ${describeLayoutFolders(root).join(', ')}`;
+  }
+  const base = file.slice(file.lastIndexOf('/') + 1);
+  if (isPascalScope(file) && !isPascalModuleName(base)) {
+    return `an engine or toolkit module's name is PascalCase: ${toModuleFileName(base)}`;
+  }
+  return null;
 };

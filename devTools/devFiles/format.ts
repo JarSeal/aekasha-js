@@ -15,10 +15,15 @@ let rootConfigFile: Promise<string | null> | null = null;
 const getRootConfigFile = () =>
   (rootConfigFile ??= resolveConfigFile(path.join(ROOT, 'package.json')));
 
-/** The JSON as the file gets it: `value` as JSON, Prettier-formatted for `absPath` */
-export const formatDevFileJson = async (value: unknown, absPath: string) => {
+/** A file's text as the file gets it: Prettier-formatted for `absPath` (its parser by the
+ * extension) */
+export const formatDevFileText = async (text: string, absPath: string) => {
   const config = await getRootConfigFile();
   // `config` given: Prettier reads that file (its overrides matched against `absPath`), no other
   const options = config ? (await resolveConfig(absPath, { config })) ?? {} : {};
-  return format(JSON.stringify(value, null, 2), { ...options, filepath: absPath });
+  return format(text, { ...options, filepath: absPath });
 };
+
+/** The JSON as the file gets it: `value` as JSON, Prettier-formatted for `absPath` */
+export const formatDevFileJson = async (value: unknown, absPath: string) =>
+  formatDevFileText(JSON.stringify(value, null, 2), absPath);

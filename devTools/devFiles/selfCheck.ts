@@ -32,7 +32,8 @@ import {
  * instead and skips the forced failures and the switched git names. The token is read from
  * `index.html`.
  *
- * It writes into `src/app/__devFilesSelfCheck__/` and removes the folder at the end. The save
+ * It writes into `src/app/scenes/__devFilesSelfCheck__/` (a scene's folder, which the layout
+ * rules take: a created file elsewhere is `LAYOUT`, p842 D7) and removes the folder at the end. The save
  * entry cases (Phase 3) write a material and two debug scenes there, with a scene file of their
  * own (never loaded: the gather only needs it to exist), and wait for the dev server's gather to
  * apply them (a running `yarn dev` reloads its page on it too). At the end it waits for the
@@ -40,7 +41,7 @@ import {
  * to the verify commands' progress log (`.cache/verify/progress.log`).
  */
 
-const TEST_DIR = 'src/app/__devFilesSelfCheck__';
+const TEST_DIR = 'src/app/scenes/__devFilesSelfCheck__';
 const TEST_DIR_ABS = path.join(ROOT, ...TEST_DIR.split('/'));
 const OUTSIDE_DIR = fs.mkdtempSync(path.join(os.tmpdir(), 'aek-devfiles-'));
 /** Its own server's `aekasha.local.json` (`AEK_DEV_LOCAL_SETTINGS`): never the developer's */
@@ -489,6 +490,7 @@ const run = async (isOwnServer: boolean) => {
   }
 
   await runListChecks();
+  await runTemplateAndLayoutChecks();
   await runDryRunChecks();
   await runSaveDataChecks(isOwnServer);
   await runOpenInEditorGuardChecks();
@@ -848,6 +850,51 @@ const runListChecks = async () => {
     list(TEST_DIR, '', { 'X-Forwarded-For': '203.0.113.7' }),
     'NOT_LOCAL'
   );
+};
+
+/** p842 D6, D7: a template write, its refusals, and a created file outside the layout */
+const runTemplateAndLayoutChecks = async () => {
+  const tslPath = testPath('selfCheckGlow.tsl.ts');
+  const write = { path: tslPath, template: 'postFx', vars: { TemplateId: 'selfCheckGlow' } };
+  let res = await commit([write], {}, true);
+  const dry = res.status === 200 ? json<DevFilesCommitBody>(res) : null;
+  check(
+    'a template write’s dry run: created, nothing written',
+    dry?.results[0].status === 'created' && !readTestFile('selfCheckGlow.tsl.ts'),
+    errorCode(res)
+  );
+  res = await commit([{ ...write, expectedHash: null }]);
+  const text = readTestFile('selfCheckGlow.tsl.ts')?.toString() ?? '';
+  check(
+    'a template write lands, its placeholder replaced',
+    res.status === 200 &&
+      text.includes('The PostFX pass selfCheckGlow') &&
+      !text.includes('TemplateId') &&
+      sha256(text) === dry?.results[0].sha256,
+    errorCode(res)
+  );
+  await expectCode(
+    'a template var that isn’t an identifier',
+    commit([{ ...write, path: testPath('other.tsl.ts'), vars: { TemplateId: 'a b' } }]),
+    'BAD_REQUEST'
+  );
+  await expectCode(
+    'an unknown template',
+    commit([{ ...write, path: testPath('other.tsl.ts'), template: 'nope' }]),
+    'BAD_REQUEST'
+  );
+  await expectCode(
+    'a .ts write without a template',
+    commit([{ path: testPath('other.tsl.ts'), json: {} }]),
+    'FORBIDDEN_PATH'
+  );
+  const unruledDir = 'src/app/__devFilesSelfCheckNoRule__';
+  await expectCode(
+    'a file created where no layout rule covers it',
+    commit([{ path: `${unruledDir}/a.json`, json: {} }]),
+    'LAYOUT'
+  );
+  check('… and nothing was written', !fs.existsSync(path.join(ROOT, ...unruledDir.split('/'))));
 };
 
 /** Phase 3: save entries (`saveData` writes); p355: their author */

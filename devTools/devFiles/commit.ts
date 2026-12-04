@@ -2,9 +2,11 @@ import fs from 'fs/promises';
 import path from 'path';
 import { randomBytes } from 'crypto';
 import { validateGatheredJson } from '../gather/gatheredJson';
-import { formatDevFileJson } from './format';
+import { formatDevFileJson, formatDevFileText } from './format';
 import { DevFilesError } from './http';
 import { checkImageBytes } from './imageCheck';
+import { getCreatedFileLayoutError } from '../layout/layoutRules';
+import { checkTemplateWrite, renderTemplate, type DevFilesTemplate } from './templates';
 import { resolveDevFilePath, type DevFilePath } from './paths';
 import {
   applySaveDataToJson,
@@ -16,6 +18,7 @@ import {
 import type {
   DevFilesCommitBody,
   DevFilesConflicts,
+  DevFilesLayoutIssues,
   DevFilesSaveDataWrite,
   DevFilesSchemaIssues,
   DevFilesWriteStatus,
@@ -30,8 +33,11 @@ import { DEV_FILES_CACHE_DIR, type DevFilesStage } from './stage';
  *    validated against its gathered schema and formatted with Prettier and the repo root's
  *    config, `devFiles/format.ts`; a staged file must not have expired and must start like its
  *    image format, `devFiles/imageCheck.ts`; a save entry is put into the file's JSON,
- *    `devFiles/saveData.ts`, which is then a JSON value; with `json` too, into that value), the
- *    sizes and the `expectedHash`es. A write whose bytes equal the file's is `unchanged` and
+ *    `devFiles/saveData.ts`, which is then a JSON value; with `json` too, into that value; a
+ *    template write's file is rendered from its template, `devFiles/templates.ts`, and formatted
+ *    too), the sizes, the `expectedHash`es, and a created file's place in the repo's layout
+ *    (`LAYOUT`, `devTools/layout/layoutRules.ts`: only a created one, so an existing file is
+ *    never refused). A write whose bytes equal the file's is `unchanged` and
  *    isn't written (no file event, no gather).
  * 2. Each write goes to a temporary file next to its target, then each existing target is copied
  *    to `.cache/dev-files/backup/<commit>/`, then the temporaries are renamed into place. A
@@ -83,6 +89,8 @@ type RequestedWrite = {
   stageId?: string;
   /** Its save entries, one per scene (`checkSaveDataRequest`'s list) */
   saveData?: DevFilesSaveDataWrite[];
+  /** A template write's template and vars (`checkTemplateWrite`'s) */
+  template?: { template: DevFilesTemplate; vars: Record<string, string> };
 };
 
 // A declaration, not an arrow: a call of a `never` function narrows only then (p619 K2)
@@ -108,9 +116,10 @@ const parseRequest = (body: unknown) => {
     const hasJson = 'json' in w;
     const hasStage = 'stageId' in w;
     const hasSaveData = 'saveData' in w;
+    const hasTemplate = 'template' in w || 'vars' in w;
     // `json` and `saveData` together: the entries go into that value (p355 §2.6)
-    if (Number(hasJson || hasSaveData) + Number(hasStage) !== 1) {
-      badRequest(`${writePath}: give json, saveData (or both), or stageId`);
+    if (Number(hasJson || hasSaveData) + Number(hasStage) + Number(hasTemplate) !== 1) {
+      badRequest(`${writePath}: give json, saveData (or both), stageId, or template and vars`);
     }
     if (hasStage && typeof w.stageId !== 'string') badRequest(`${writePath}: bad stageId`);
     const expectedHash = w.expectedHash;
@@ -128,6 +137,7 @@ const parseRequest = (body: unknown) => {
       hasJson,
       stageId: w.stageId as string | undefined,
       saveData: hasSaveData ? checkSaveDataRequest(writePath, w.saveData) : undefined,
+      template: hasTemplate ? checkTemplateWrite(writePath, w.template, w.vars) : undefined,
     };
   });
   return { requested, isDryRun: dryRun === true };
@@ -143,7 +153,9 @@ const readHash = async (file: string) => {
 };
 
 const planWrites = async (requested: RequestedWrite[], stage: DevFilesStage) => {
-  const targets = await Promise.all(requested.map((write) => resolveDevFilePath(write.path)));
+  const targets = await Promise.all(
+    requested.map((write) => resolveDevFilePath(write.path, { isTemplate: !!write.template }))
+  );
 
   let stamp: Promise<SaveDataStamp> | null = null;
   const getStamp = () => (stamp ??= readSaveDataStamp());
@@ -155,6 +167,11 @@ const planWrites = async (requested: RequestedWrite[], stage: DevFilesStage) => 
     const target = targets[i];
     let json = write.json;
     let currentHash: string | undefined;
+    if (write.template) {
+      const text = await renderTemplate(write.template.template, write.template.vars);
+      contents.push({ data: Buffer.from(await formatDevFileText(text, target.absPath)) });
+      continue;
+    }
     if (write.saveData && write.hasJson) {
       json = await applySaveDataToJson(target, json, write.saveData, getStamp);
     } else if (write.saveData) {
@@ -212,6 +229,7 @@ const planWrites = async (requested: RequestedWrite[], stage: DevFilesStage) => 
   }
 
   const conflicts: DevFilesConflicts = [];
+  const layoutIssues: DevFilesLayoutIssues = [];
   const planned: PlannedWrite[] = [];
   for (let i = 0; i < requested.length; i++) {
     const target = targets[i];
@@ -221,10 +239,21 @@ const planWrites = async (requested: RequestedWrite[], stage: DevFilesStage) => 
     if (expected !== undefined && expected !== currentHash) {
       conflicts.push({ path: target.repoPath, currentHash });
     }
+    // A file the batch creates must have its place in the layout (p842 D7): `layout.test.ts`
+    // would fail on it
+    const layoutError = currentHash === null ? getCreatedFileLayoutError(target.repoPath) : null;
+    if (layoutError) layoutIssues.push({ path: target.repoPath, message: layoutError });
     const hash = sha256(data);
     const status: DevFilesWriteStatus =
       currentHash === null ? 'created' : currentHash === hash ? 'unchanged' : 'updated';
     planned.push({ target, data, sha256: hash, currentHash, status, stageId });
+  }
+  if (layoutIssues.length) {
+    throw new DevFilesError(
+      'LAYOUT',
+      layoutIssues.map((issue) => `${issue.path}: ${issue.message}`).join('; '),
+      layoutIssues
+    );
   }
   if (conflicts.length) {
     throw new DevFilesError(

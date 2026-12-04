@@ -68,9 +68,11 @@ export type {
   DevFilesEditorPreset,
   DevFilesEditorStatus,
   DevFilesErrorCode,
+  DevFilesLayoutIssues,
   DevFilesSaveData,
   DevFilesSchemaIssues,
   DevFilesStatusBody,
+  DevFilesTemplateWrite,
   DevFilesWriteStatus,
 } from './DevFilesProtocol';
 export { onGpuFrameTime } from './GPUFrameTime';

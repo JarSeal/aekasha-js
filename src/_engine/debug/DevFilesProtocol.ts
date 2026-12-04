@@ -56,6 +56,8 @@ export type DevFilesErrorCode =
   | 'CONFLICT'
   | 'INVALID_JSON'
   | 'INVALID_SCHEMA'
+  /** A file a write creates in a folder the repo's layout rules don't have (`devTools/layout/`) */
+  | 'LAYOUT'
   /** A staged file that doesn't start like the image its path's extension names */
   | 'INVALID_IMAGE'
   | 'STAGE_EXPIRED'
@@ -306,6 +308,19 @@ export type DevFilesSaveData = {
 export type DevFilesSaveDataWrite = DevFilesSaveData & { historySize: number };
 
 // p355; json: p355 §2.6
+// p842 D6
+/**
+ * A code file written from one of the dev server's templates (`devTools/devFiles/templates/`):
+ * the template's id and its placeholders' values, each an identifier
+ * (`^[A-Za-z][A-Za-z0-9_]*$`). The only way a `.ts` file is written.
+ */
+export type DevFilesTemplateWrite = {
+  /** The template's id (`postFx`) */
+  template: string;
+  /** Each of the template's placeholders by name, its value (`{ TemplateId: 'glow' }`) */
+  vars: Record<string, string>;
+};
+
 /**
  * One write of a `POST commit` batch (`saveData` one entry, or a list of them with each scene once;
  * with `json`, the entries go into that value instead of the file's). The
@@ -321,6 +336,7 @@ export type DevFilesWrite = {
   | { json: unknown; saveData?: DevFilesSaveDataWrite | DevFilesSaveDataWrite[] }
   | { stageId: string }
   | { saveData: DevFilesSaveDataWrite | DevFilesSaveDataWrite[] }
+  | DevFilesTemplateWrite
 );
 
 /**
@@ -350,6 +366,10 @@ export type DevFilesCommitBody = {
 
 /** `INVALID_SCHEMA`'s details: the issues per file, as the gatherer lists them */
 export type DevFilesSchemaIssues = { path: string; issues: { path: string; message: string }[] }[];
+
+/** `LAYOUT`'s details: each created file the layout rules refuse, and why (the folders its root's
+ * files may go in) */
+export type DevFilesLayoutIssues = { path: string; message: string }[];
 
 /** `CONFLICT`'s details: the hashes on disk now (null: no file) */
 export type DevFilesConflicts = { path: string; currentHash: string | null }[];

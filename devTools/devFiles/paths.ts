@@ -9,7 +9,8 @@ import { DevFilesError } from './http';
  * and none of the denied folders, with an image or JSON extension (never code: Vite would run a
  * written `.ts`), no dot segment, no `node_modules` and no config file name
  * ({@link DEV_FILES_DENIED_NAMES}). Its nearest existing folder's real path must still be inside
- * the root (no symlink out), and an existing target must be a plain file.
+ * the root (no symlink out), and an existing target must be a plain file. A template write
+ * (p842 D6, `templates.ts`) may also be a `.ts` file, in {@link DEV_FILES_CODE_ROOTS} only.
  */
 
 export const DEV_FILES_ROOTS = ['src/app/', 'src/toolkit/', 'src/public/'];
@@ -20,6 +21,11 @@ export const DEV_FILES_DENIED_ROOTS = [
   'src/public/basis/',
 ];
 export const DEV_FILES_EXTENSIONS = ['.json', '.png', '.jpg', '.jpeg', '.webp'];
+/** The roots a template write's code file may be in (p842 D6): never `src/public/`, which Vite
+ * serves as it is */
+export const DEV_FILES_CODE_ROOTS = ['src/app/', 'src/toolkit/'];
+/** The extension only a template write has */
+const CODE_EXTENSION = '.ts';
 /**
  * File names tools read as their config in any folder (p619 §1.4 F3): Prettier loads the module a
  * `package.json`'s `"prettier"` key names, Vite and Node resolve imports by a `package.json`, and
@@ -60,7 +66,7 @@ const findExistingAncestor = async (absPath: string): Promise<string> => {
 };
 
 /** The path's checks without the file system (the extension, segments and roots) */
-const checkPathString = (input: unknown) => {
+const checkPathString = (input: unknown, isTemplate: boolean) => {
   if (typeof input !== 'string' || !input) {
     throw new DevFilesError('BAD_REQUEST', 'A path must be a non-empty string');
   }
@@ -77,8 +83,15 @@ const checkPathString = (input: unknown) => {
   const denied = DEV_FILES_DENIED_ROOTS.find((dir) => input.startsWith(dir));
   if (denied) forbid(input, `nothing in ${denied}`);
   const ext = path.posix.extname(input).toLowerCase();
-  if (!DEV_FILES_EXTENSIONS.includes(ext)) {
-    forbid(input, `the extension must be one of ${DEV_FILES_EXTENSIONS.join(', ')}`);
+  if (isTemplate && ext === CODE_EXTENSION) {
+    if (!DEV_FILES_CODE_ROOTS.includes(root)) {
+      forbid(input, `a template's file must be in ${DEV_FILES_CODE_ROOTS.join(', ')}`);
+    }
+  } else if (!DEV_FILES_EXTENSIONS.includes(ext)) {
+    forbid(
+      input,
+      `the extension must be one of ${DEV_FILES_EXTENSIONS.join(', ')} (a .ts file only from a template)`
+    );
   }
   const name = segments[segments.length - 1];
   if (DEV_FILES_DENIED_NAMES.some((pattern) => pattern.test(name))) {
@@ -87,9 +100,15 @@ const checkPathString = (input: unknown) => {
   return { repoPath: input, root, isJson: ext === '.json' };
 };
 
-/** Resolves a path a route got, or throws FORBIDDEN_PATH (BAD_REQUEST when it isn't a string) */
-export const resolveDevFilePath = async (input: unknown): Promise<DevFilePath> => {
-  const { repoPath, root, isJson } = checkPathString(input);
+/**
+ * Resolves a path a route got, or throws FORBIDDEN_PATH (BAD_REQUEST when it isn't a string).
+ * @param opts.isTemplate a template write's path, which may be a `.ts` file (p842 D6)
+ */
+export const resolveDevFilePath = async (
+  input: unknown,
+  opts: { isTemplate?: boolean } = {}
+): Promise<DevFilePath> => {
+  const { repoPath, root, isJson } = checkPathString(input, !!opts.isTemplate);
   const absPath = toAbs(repoPath);
 
   // Symlinks: the nearest existing folder must really be inside the root, outside the denied ones

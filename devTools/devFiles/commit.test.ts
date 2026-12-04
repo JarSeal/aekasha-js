@@ -48,6 +48,7 @@ vi.mock('./format', async (importOriginal) => {
       formatHook.run?.();
       return actual.formatDevFileJson(...args);
     },
+    formatDevFileText: actual.formatDevFileText,
   };
 });
 
@@ -56,7 +57,7 @@ const { sha256 } = await import('../files');
 const { createStage } = await import('./stage');
 const { resolveDevFilePath } = await import('./paths');
 
-const DIR = 'src/app/x';
+const DIR = 'src/app/scenes/x';
 const abs = (repoPath: string) => path.join(TMP, ...repoPath.split('/'));
 const MATERIAL = `${DIR}/m.material.json`;
 const stage = createStage();
@@ -64,6 +65,8 @@ const stage = createStage();
 beforeEach(() => {
   fs.rmSync(path.join(TMP, 'src'), { recursive: true, force: true });
   fs.mkdirSync(abs(DIR), { recursive: true });
+  // The other roots, which the path policy resolves (their real paths)
+  for (const root of ['src/toolkit', 'src/public']) fs.mkdirSync(abs(root), { recursive: true });
   fs.copyFileSync(path.join(REPO_ROOT, 'package.json'), path.join(TMP, 'package.json'));
   fs.writeFileSync(abs(MATERIAL), JSON.stringify({ id: 'm', type: 'BASIC' }));
   formatHook.run = null;
@@ -399,5 +402,113 @@ describe('p355: json and saveData in one write', () => {
     await expect(
       commitDevFiles({ writes: [{ ...write(), path: `${DIR}/a.json` }] }, { stage })
     ).rejects.toMatchObject({ code: 'BAD_REQUEST' });
+  });
+});
+
+describe('p842 D7: the layout check of a created file', () => {
+  const unruled = 'src/app/nowhere/a.json';
+
+  it('refuses a file created where no layout rule covers it, in a dry run too', async () => {
+    for (const dryRun of [true, false]) {
+      await expect(
+        commitDevFiles({ writes: [{ path: unruled, json: {} }], dryRun }, { stage })
+      ).rejects.toMatchObject({
+        code: 'LAYOUT',
+        details: [{ path: unruled, message: expect.stringContaining('scenes/<sceneId>/') }],
+      });
+    }
+    expect(fs.existsSync(abs(unruled))).toBe(false);
+  });
+
+  it('never refuses a file that exists', async () => {
+    fs.mkdirSync(path.dirname(abs(unruled)), { recursive: true });
+    fs.writeFileSync(abs(unruled), '{}');
+    const { body } = await commitDevFiles(
+      { writes: [{ path: unruled, json: { a: 1 } }] },
+      { stage }
+    );
+    expect(body.results[0].status).toBe('updated');
+  });
+
+  it('takes a new scene’s folder and an app type folder', async () => {
+    const { body } = await commitDevFiles(
+      {
+        writes: [
+          { path: 'src/app/scenes/fresh/fresh.json', json: {} },
+          { path: 'src/app/fogs/valley.fog.json', json: { mode: 'LINEAR' } },
+        ],
+        dryRun: true,
+      },
+      { stage }
+    );
+    expect(body.results.map((result) => result.status)).toEqual(['created', 'created']);
+  });
+
+  it('leaves src/public/ alone: it has no layout rules', async () => {
+    const { body } = await commitDevFiles(
+      { writes: [{ path: 'src/public/anywhere/a.json', json: {} }], dryRun: true },
+      { stage }
+    );
+    expect(body.results[0].status).toBe('created');
+  });
+});
+
+describe('p842 D6: template writes', () => {
+  const TSL = `${DIR}/glow.tsl.ts`;
+  const templateWrite = (fields: Record<string, unknown> = {}) => ({
+    path: TSL,
+    template: 'postFx',
+    vars: { TemplateId: 'glow' },
+    ...fields,
+  });
+
+  it('writes the template rendered and formatted, the placeholder replaced', async () => {
+    const { body } = await commitDevFiles({ writes: [templateWrite()] }, { stage });
+    expect(body.results[0].status).toBe('created');
+    const text = fs.readFileSync(abs(TSL), 'utf8');
+    expect(text).toContain('The PostFX pass glow');
+    expect(text).not.toContain('TemplateId');
+    expect(text).toContain('export const fxNode');
+  });
+
+  it('is a CONFLICT over an existing file with expectedHash null, as any write', async () => {
+    fs.writeFileSync(abs(TSL), 'mine');
+    await expect(
+      commitDevFiles({ writes: [templateWrite({ expectedHash: null })] }, { stage })
+    ).rejects.toMatchObject({ code: 'CONFLICT' });
+    expect(fs.readFileSync(abs(TSL), 'utf8')).toBe('mine');
+  });
+
+  it.each([
+    ['an unknown template', { template: 'nope' }],
+    ['a path without the template’s suffix', { path: `${DIR}/glow.ts` }],
+    ['a var the template doesn’t have', { vars: { TemplateId: 'glow', Other: 'x' } }],
+    ['a missing var', { vars: {} }],
+    ['a var that isn’t an identifier', { vars: { TemplateId: "glow'; alert(1); '" } }],
+    ['vars that aren’t an object', { vars: ['glow'] }],
+    ['a template with json', { json: {} }],
+  ])('refuses %s with BAD_REQUEST', async (_name, fields) => {
+    await expect(
+      commitDevFiles({ writes: [templateWrite(fields)] }, { stage })
+    ).rejects.toMatchObject({ code: 'BAD_REQUEST' });
+    expect(fs.existsSync(abs(TSL))).toBe(false);
+  });
+
+  it('refuses a .ts file without a template, and a template’s file in src/public/', async () => {
+    await expect(
+      commitDevFiles({ writes: [{ path: TSL, json: {} }] }, { stage })
+    ).rejects.toMatchObject({ code: 'FORBIDDEN_PATH' });
+    await expect(
+      commitDevFiles({ writes: [templateWrite({ path: 'src/public/glow.tsl.ts' })] }, { stage })
+    ).rejects.toMatchObject({ code: 'FORBIDDEN_PATH' });
+  });
+
+  it('checks the layout of a template’s file: a toolkit one needs its folder', async () => {
+    await expect(
+      commitDevFiles(
+        { writes: [templateWrite({ path: 'src/toolkit/glow.tsl.ts' })], dryRun: true },
+        { stage }
+      )
+    ).rejects.toMatchObject({ code: 'LAYOUT' });
   });
 });

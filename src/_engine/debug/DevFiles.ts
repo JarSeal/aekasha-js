@@ -7,6 +7,7 @@ import type {
   DevFilesErrorCode,
   DevFilesSaveData,
   DevFilesStatusBody,
+  DevFilesTemplateWrite,
 } from './DevFilesProtocol';
 
 export type {
@@ -14,9 +15,11 @@ export type {
   DevFilesCommitBody,
   DevFilesConflicts,
   DevFilesErrorCode,
+  DevFilesLayoutIssues,
   DevFilesSaveData,
   DevFilesSchemaIssues,
   DevFilesStatusBody,
+  DevFilesTemplateWrite,
   DevFilesWriteStatus,
 } from './DevFilesProtocol';
 
@@ -71,7 +74,8 @@ const requireDevFiles = async () => {
 export type DevFilesClientErrorCode = DevFilesErrorCode | 'UNAVAILABLE' | 'NETWORK' | 'CANCELLED';
 
 /** A refused or failed dev files request. `details` is the server's: `CONFLICT` has
- * {@link DevFilesConflicts}, `INVALID_SCHEMA` {@link DevFilesSchemaIssues}. */
+ * {@link DevFilesConflicts}, `INVALID_SCHEMA` {@link DevFilesSchemaIssues}, `LAYOUT`
+ * {@link DevFilesLayoutIssues}. */
 export class DevFilesError extends Error {
   /**
    * A dev files error, as the client throws it.
@@ -83,7 +87,8 @@ export class DevFilesError extends Error {
     readonly code: DevFilesClientErrorCode,
     message: string,
     /** The server's details: `CONFLICT`'s {@link DevFilesConflicts}, `INVALID_SCHEMA`'s
-     * {@link DevFilesSchemaIssues}; undefined for the other codes */
+     * {@link DevFilesSchemaIssues}, `LAYOUT`'s {@link DevFilesLayoutIssues}; undefined for the
+     * other codes */
     readonly details?: unknown
   ) {
     super(message);
@@ -165,6 +170,14 @@ export type DevFileWrite = {
        */
       saveData: DevFilesSaveData | DevFilesSaveData[];
     }
+  // p842 D6
+  /**
+   * A code file (`.ts`, under `src/app/` or `src/toolkit/` only) made from one of the dev server's
+   * templates with its placeholders' values: the only way a code file is written. The server
+   * renders and formats it; a write naming an unknown template, a var it doesn't have or a value
+   * that isn't an identifier fails with `BAD_REQUEST`.
+   */
+  | DevFilesTemplateWrite
 );
 
 /** A file {@link readDevFile} read. */
@@ -317,6 +330,19 @@ export const writeDevFiles = async (writes: DevFileWrite[]): Promise<DevFilesCom
  */
 export const writeConfirmedDevFiles = async (writes: DevFileWrite[]): Promise<DevFilesCommitBody> =>
   (await requireDevFiles())._writeDevFiles(writes, { skipConfirm: true });
+
+// p842 D3
+/**
+ * Every check of {@link writeDevFiles}' commit (the paths, the schemas, the layout, the
+ * `expectedHash`es), nothing written, and no "Confirm writes" dialog: the Create dialog's check
+ * before its commit. A staged blob is kept for the commit it precedes (10 minutes).
+ * @internal
+ * @returns per file what the commit would do, its `previousHash` the `expectedHash` that commits
+ * the file as it was checked
+ * @throws {@link DevFilesError}
+ */
+export const dryRunDevFiles = async (writes: DevFileWrite[]): Promise<DevFilesCommitBody> =>
+  (await requireDevFiles())._dryRunDevFiles(writes);
 
 /**
  * Reads a file the dev files may write, with the `sha256` to pass as a write's `expectedHash`.
