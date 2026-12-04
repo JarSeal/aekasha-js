@@ -7,12 +7,12 @@ import {
   ComponentType,
   createGeometry,
   existsOrThrow,
+  getActionMap,
   getGeometry,
   saveBufferGeometry,
   importAssetAsync,
   releaseImportedAsset,
   spawnImportedAsset,
-  createActionMap,
   createMaterial,
   deleteMaterial,
   saveMaterial,
@@ -501,20 +501,12 @@ export const scene = async () => {
     createAssetCompareTab();
   }
 
-  // A scene map (replaced on the next visit, by its id); exact modifiers, so Ctrl+V isn't a switch
-  createActionMap({
-    id: ASSET_COMPARE_SCENE_ID,
-    sceneId: ASSET_COMPARE_SCENE_ID,
-    ignoreModifiers: false,
-    actions: {
-      toggleSlot: {
-        type: 'BUTTON',
-        name: 'Show slot A / B',
-        description: 'Switches between the two codec variants (the Asset compare tab picks them).',
-      },
-    },
-    bindings: { toggleSlot: [{ device: 'KEYBOARD', keys: ['v'] }] },
-  }).onPressed('toggleSlot', () => toggleCompareSlot());
+  // The scene JSON's input map, which the load creates for this scene; exact modifiers, so Ctrl+V
+  // isn't a switch
+  existsOrThrow(getActionMap('assetCompare'), 'No assetCompare input map.').onPressed(
+    'toggleSlot',
+    () => toggleCompareSlot()
+  );
 
   await rebuildCompareSlot('A');
   updateLoaderFn({ loadedCount: 1, totalCount: 2 });

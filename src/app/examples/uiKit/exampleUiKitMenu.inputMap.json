@@ -1,0 +1,13 @@
+{
+  "$schema": "../../../../.schemas/inputMap.schema.json",
+  "name": "Pause menu",
+  "context": "MENU",
+  "actions": {
+    "up": { "type": "BUTTON", "name": "Previous item" },
+    "down": { "type": "BUTTON", "name": "Next item" }
+  },
+  "bindings": {
+    "up": [{ "device": "KEYBOARD", "keys": ["ArrowUp"] }],
+    "down": [{ "device": "KEYBOARD", "keys": ["ArrowDown"] }]
+  }
+}

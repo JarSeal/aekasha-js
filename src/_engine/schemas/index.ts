@@ -32,6 +32,16 @@ export { GeoAssetSchema } from './GeometrySchema';
 export type { GeoAsset } from './GeometrySchema';
 export { ImportedAssetSchema } from './ImportedAssetSchema';
 export type { ImportedAsset, ImportedAssetMerge } from './ImportedAssetSchema';
+export {
+  ActionBindingSchema,
+  getActionBindingType,
+  INPUT_MAP_ACTION_TYPES,
+  INPUT_MAP_GAMEPAD_BUTTONS,
+  InputGroupSchema,
+  InputMapActionSchema,
+  InputMapAssetSchema,
+} from './InputMapSchema';
+export type { InputMapAction, InputMapAsset, InputMapDef } from './InputMapSchema';
 export { ImpostorAssetSchema } from '../features/lod/impostors/ImpostorSchema';
 export type { ImpostorAsset, ImpostorDef } from '../features/lod/impostors/ImpostorSchema';
 export { LightAssetSchema } from './LightSchema';

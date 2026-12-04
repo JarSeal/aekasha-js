@@ -182,21 +182,15 @@ const pickInputs = (bindings: readonly InputPromptBinding[], device: InputPrompt
  *   ("Cross button Interact").
  * @example
  * ```ts
- * import { createActionMap } from 'aekasha';
+ * import { existsOrThrow, getActionMap } from 'aekasha';
  * import { createInputPrompt, getHUDRootCMP } from 'aekasha/ui';
  *
- * const map = createActionMap({
- *   id: 'play',
- *   actions: { interact: { type: 'BUTTON', name: 'Interact' } },
- *   bindings: {
- *     interact: [
- *       { device: 'KEYBOARD', keys: ['e'] },
- *       { device: 'GAMEPAD', button: 'WEST' },
- *     ],
- *   },
- * });
+ * // An input map JSON's map (play.inputMap.json), which the scene's load made
+ * const map = existsOrThrow(getActionMap('play'), 'No play map');
  * const prompt = createInputPrompt({ bindings: map.getBindings('interact'), label: 'Interact' });
  * getHUDRootCMP().add(prompt.cmp);
+ * // After a rebind
+ * prompt.setBindings(map.getBindings('interact'));
  * ```
  */
 export const createInputPrompt = (props: InputPromptProps): InputPrompt => {

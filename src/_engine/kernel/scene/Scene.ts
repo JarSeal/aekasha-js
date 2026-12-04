@@ -18,6 +18,7 @@ import type { CameraProps } from '../../schemas/CameraSchema';
 import type { CoreEntityOpts } from '../../schemas/_HelperSchemas';
 import type { SceneSpatialDomainEntry } from '../../schemas/SpatialDomainSchema';
 import type { ImpostorDef } from '../../features/lod/impostors/ImpostorSchema';
+import type { InputMapDef } from '../../schemas/InputMapSchema';
 import type { MeshProps } from '../mesh/Mesh';
 import type { PostFxPassProps } from '../../features/postfx/PostFXTypes';
 import type { SceneStreamingSettings } from '../../features/streaming/StreamingSchema';
@@ -79,6 +80,10 @@ export type SceneData = {
   meshes?: ({ props: MeshProps; entityOpts?: CoreEntityOpts } | string)[];
   /** The glTF imports the loader runs with the assets. */
   importedAssets?: (ImportAssetParams | string)[];
+  // p771 D2
+  /** The input maps the scene uses, resolved by the gatherer (`*.inputMap.json`): active only
+   * while it's the current scene. */
+  inputMaps?: InputMapDef[];
   /** The scene's sky boxes (the `skyBox()` feature). */
   skyboxes?: (SkyBoxDef | string)[];
   /** Ordered PostFX pass chain (array order is execution order). */

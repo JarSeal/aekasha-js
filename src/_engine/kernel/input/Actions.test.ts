@@ -1,9 +1,11 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { initEnvironment } from '../config/Config';
 import { lwarn } from '../../utils/Logger';
+import { setAppData } from '../scene/AppData';
 import { playActionRecording, recordActions } from './ActionRecording';
 import {
   createActionMap,
+  createActionMapFromData,
   getActionMap,
   isKeyEventInActiveMaps,
   pollActionsFrame,
@@ -12,7 +14,8 @@ import {
   skipActionSample,
 } from './Actions';
 import type { ActionMap } from './ActionTypes';
-import { onGamepadConnected } from './GamepadInput';
+import { INPUT_MAP_GAMEPAD_BUTTONS } from '../../schemas/InputMapSchema';
+import { GAMEPAD_BUTTON_NAMES, onGamepadConnected } from './GamepadInput';
 import {
   removeAllInputListeners,
   setAllInputsEnabled,
@@ -547,6 +550,7 @@ describe('groups', () => {
           { id: 'items', title: 'Items' },
           { id: 'move', title: 'Walking' },
         ],
+        listed: false,
       })
     );
     expect(map.getGroups().map((g) => g.title)).toEqual(['Movement', 'Items']);
@@ -815,5 +819,63 @@ describe('recording and replay', () => {
     expect(playback.isPlaying()).toBe(false);
     expect(recorder.stop().frames).toEqual([]);
     expect(() => recordActions(map)).toThrow(/deleted/);
+  });
+});
+
+// p771 D1: the input map schema is zod-only, so it holds its own copy of the names
+describe('maps made in code (p771 D5)', () => {
+  beforeEach(() => {
+    initEnvironment({ search: '?isDebug=true', env: { VITE_APP_ENV: 'development' } });
+    setAppData({
+      json: {
+        scenes: {},
+        appInputMaps: [{ id: 'declared', actions: { a: { type: 'BUTTON', name: 'A' } } }],
+      },
+      sceneFiles: {},
+      tslMaterialFiles: {},
+      postFxFiles: {},
+    });
+  });
+  afterEach(() => {
+    initEnvironment({ search: '', env: {} });
+    setAppData({ json: { scenes: {} }, sceneFiles: {}, tslMaterialFiles: {}, postFxFiles: {} });
+  });
+
+  const createCodeMap = (id: string, opts: { context?: string; listed?: boolean } = {}) =>
+    track(createActionMap({ id, actions: { a: { type: 'BUTTON' } }, ...opts }));
+
+  it('warn once per id that a help view doesn’t list them', () => {
+    expect(createCodeMap('fromCode').listed).toBe(true);
+    createCodeMap('fromCode');
+    expect(lwarn).toHaveBeenCalledTimes(1);
+    expect(vi.mocked(lwarn).mock.calls[0][0]).toContain('fromCode.inputMap.json');
+  });
+
+  it('don’t warn when listed: false or in the DEBUG context', () => {
+    expect(createCodeMap('unlistedCode', { listed: false }).listed).toBe(false);
+    createCodeMap('debugCode', { context: 'DEBUG' });
+    expect(lwarn).not.toHaveBeenCalled();
+  });
+
+  it('warn that they replace a map the data declares', () => {
+    createCodeMap('declared');
+    expect(vi.mocked(lwarn).mock.calls[0][0]).toContain("getActionMap('declared')");
+  });
+
+  it('don’t warn outside the debug env', () => {
+    initEnvironment({ search: '', env: {} });
+    createCodeMap('prodCode');
+    expect(lwarn).not.toHaveBeenCalled();
+  });
+
+  it('aren’t warned about when made from the data', () => {
+    track(createActionMapFromData({ id: 'dataMap', actions: { a: { type: 'BUTTON' } } }));
+    expect(lwarn).not.toHaveBeenCalled();
+  });
+});
+
+describe('the input map schema', () => {
+  it("keeps the gamepad's button names", () => {
+    expect(INPUT_MAP_GAMEPAD_BUTTONS).toEqual(GAMEPAD_BUTTON_NAMES);
   });
 });

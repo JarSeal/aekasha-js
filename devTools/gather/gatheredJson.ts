@@ -12,6 +12,7 @@ import {
   GeoAssetSchema,
   ImportedAssetSchema,
   ImpostorAssetSchema,
+  InputMapAssetSchema,
   LightAssetSchema,
   MergeMaterialAssetSchema,
   PostFxAssetSchema,
@@ -51,6 +52,7 @@ export const GATHERED_SUFFIXES = {
   scatter: '.scatter.json',
   decalSet: '.decalSet.json',
   font: '.font.json',
+  inputMap: '.inputMap.json',
 } as const;
 
 /** A gathered JSON's type, by its suffix */
@@ -80,6 +82,7 @@ const GATHERED_SCHEMAS: Record<GatheredJsonType, z.ZodType> = {
   scatter: ScatterAssetSchema,
   decalSet: DecalSetAssetSchema,
   font: FontAssetSchema,
+  inputMap: InputMapAssetSchema,
 };
 
 // The gathered types without per-scene `__saveData`
@@ -93,6 +96,7 @@ const TYPES_WITHOUT_SAVE_DATA = new Set<GatheredJsonType>([
   'scatter',
   'decalSet',
   'font',
+  'inputMap',
 ]);
 
 /** A file's gathered type by its name, or undefined when it isn't one */

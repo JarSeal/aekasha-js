@@ -1,0 +1,11 @@
+{
+  "$schema": "../../../../.schemas/inputMap.schema.json",
+  "name": "Terrain",
+  "actions": { "drop": { "type": "BUTTON", "name": "Drop a ball" } },
+  "bindings": {
+    "drop": [
+      { "device": "KEYBOARD", "keys": [" "] },
+      { "device": "GAMEPAD", "button": "SOUTH" }
+    ]
+  }
+}

@@ -6,5 +6,6 @@
   "description": "686 crates in 49 piles, with their simulation tiers following a distance policy around a kinematic plough ball. Crates are tinted by tier: orange FULL, blue STATIC, grey DISABLED, ghosted REMOVED. C switches between the overview and chase cameras.",
   "cameras": ["physicsTiersOverview"],
   "lights": ["physicsTiersAmbient", "physicsTiersSun"],
-  "skyboxes": ["basicSkybox"]
+  "skyboxes": ["basicSkybox"],
+  "inputMaps": ["physicsTiers"]
 }

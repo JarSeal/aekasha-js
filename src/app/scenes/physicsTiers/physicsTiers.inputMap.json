@@ -1,0 +1,9 @@
+{
+  "$schema": "../../../../.schemas/inputMap.schema.json",
+  "name": "Physics tiers",
+  "ignoreModifiers": false,
+  "actions": {
+    "toggleCamera": { "type": "BUTTON", "name": "Switch the overview and chase cameras" }
+  },
+  "bindings": { "toggleCamera": [{ "device": "KEYBOARD", "keys": ["c"] }] }
+}

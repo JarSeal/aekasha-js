@@ -1,0 +1,28 @@
+{
+  "$schema": "../../../../.schemas/inputMap.schema.json",
+  "name": "Menus",
+  "description": "The gamepad in the menus; the keyboard's arrows, Enter and Escape are the UI kit's own.",
+  "context": "MENU",
+  "actions": {
+    "up": { "type": "BUTTON", "name": "Up" },
+    "down": { "type": "BUTTON", "name": "Down" },
+    "left": { "type": "BUTTON", "name": "Left" },
+    "right": { "type": "BUTTON", "name": "Right" },
+    "select": { "type": "BUTTON", "name": "Select" },
+    "back": { "type": "BUTTON", "name": "Back" },
+    "previousTab": { "type": "BUTTON", "name": "Previous tab" },
+    "nextTab": { "type": "BUTTON", "name": "Next tab" },
+    "close": { "type": "BUTTON", "name": "Close" }
+  },
+  "bindings": {
+    "up": [{ "device": "GAMEPAD", "button": "DPAD_UP" }],
+    "down": [{ "device": "GAMEPAD", "button": "DPAD_DOWN" }],
+    "left": [{ "device": "GAMEPAD", "button": "DPAD_LEFT" }],
+    "right": [{ "device": "GAMEPAD", "button": "DPAD_RIGHT" }],
+    "select": [{ "device": "GAMEPAD", "button": "SOUTH" }],
+    "back": [{ "device": "GAMEPAD", "button": "EAST" }],
+    "previousTab": [{ "device": "GAMEPAD", "button": "LEFT_SHOULDER" }],
+    "nextTab": [{ "device": "GAMEPAD", "button": "RIGHT_SHOULDER" }],
+    "close": [{ "device": "GAMEPAD", "button": "START" }]
+  }
+}

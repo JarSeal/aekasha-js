@@ -3,6 +3,17 @@
 - [`createActionMap`](api:createActionMap), [`getActionMap`](api:getActionMap) and
   [`getActionMaps`](api:getActionMaps); [`ActionMap`](api:ActionMap) and
   [`ActionState`](api:ActionState).
+- Input map JSONs: [`getInputMapDef`](api:getInputMapDef) ([`InputMapDefOf`](api:InputMapDefOf),
+  the typed ids' [`InputMapDefs`](api:InputMapDefs)); the asset's schema
+  [`InputMapAssetSchema`](api:InputMapAssetSchema) and its types
+  [`InputMapAsset`](api:InputMapAsset) and [`InputMapDef`](api:InputMapDef), on
+  `aekasha/schemas`.
+- Help views: [`getInputHelp`](api:getInputHelp) ([`InputHelp`](api:InputHelp),
+  [`InputHelpMap`](api:InputHelpMap), [`InputHelpAction`](api:InputHelpAction)) and the UI kit's
+  [`createInputHelpPage`](api:createInputHelpPage).
+- Saved rebinds: [`getBindingOverrides`](api:getBindingOverrides),
+  [`applyBindingOverrides`](api:applyBindingOverrides) and
+  [`BindingOverrides`](api:BindingOverrides).
 - [`setActionContextEnabled`](api:setActionContextEnabled) and
   [`isActionContextEnabled`](api:isActionContextEnabled).
 - [`recordActions`](api:recordActions) and [`playActionRecording`](api:playActionRecording).
@@ -41,6 +52,8 @@
 - [UI kit](hub:features/ui-kit/overlays#dialogs): a pause menu that switches the contexts.
 - [Game UI](hub:features/ui-kit/game): the prompts that follow the device, a controls page that
   rebinds a map, and menus a gamepad moves through.
+- [Scenes and assets](hub:features/scenes-and-assets): the gather that checks the input map JSONs
+  and writes them into the scenes' data.
 - [Embedding](hub:examples/embed#the-options): the mount's input scope, which decides where the
   engine listens and what it prevents.
 - The API reference: [`input/`](hub:documentation/aekasha/input) of `aekasha`.

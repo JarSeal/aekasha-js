@@ -64,7 +64,8 @@ glyph, a settings page's content is your CMP.
   [`createDialogueBox`](api:createDialogueBox).
 - [`createSpatialNavigation`](api:createSpatialNavigation), [`createRadialMenu`](api:createRadialMenu),
   [`createGameMenu`](api:createGameMenu), [`createSettingsMenu`](api:createSettingsMenu),
-  [`createControlsPage`](api:createControlsPage).
+  [`createControlsPage`](api:createControlsPage) ([`ControlsSection`](api:ControlsSection)),
+  [`createInputHelpPage`](api:createInputHelpPage) ([`InputHelpData`](api:InputHelpData)).
 - [`createItemSlot`](api:createItemSlot), [`createHotbar`](api:createHotbar),
   [`createInventoryGrid`](api:createInventoryGrid), [`createItemDragGroup`](api:createItemDragGroup),
   [`createItemDetails`](api:createItemDetails) ([`GameItem`](api:GameItem),

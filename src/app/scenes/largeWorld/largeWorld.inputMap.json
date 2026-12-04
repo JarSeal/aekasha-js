@@ -1,0 +1,9 @@
+{
+  "$schema": "../../../../.schemas/inputMap.schema.json",
+  "name": "Large world",
+  "ignoreModifiers": false,
+  "actions": {
+    "toggleCamera": { "type": "BUTTON", "name": "Switch the overview and dynamic cameras" }
+  },
+  "bindings": { "toggleCamera": [{ "device": "KEYBOARD", "keys": ["c"] }] }
+}

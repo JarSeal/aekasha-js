@@ -9,5 +9,6 @@
   "materials": ["triplanarGrid", "triplanarCheckerboard"],
   "postFx": ["ambientOcclusion"],
   "postFxEnabled": true,
-  "worldBounds": { "min": { "y": -50 } }
+  "worldBounds": { "min": { "y": -50 } },
+  "inputMaps": ["tankPlayer", "thirdPersonGymArrowsPlayer"]
 }

@@ -36,6 +36,47 @@
     text-align: start;
   }
 
+  // A section's heading: a gap above it (not the first), its title over its line
+  :where(.aekControlsPage__section) {
+    padding: var(--aek-space-4) var(--aek-space-3) var(--aek-space-2);
+    border-bottom: 1px solid var(--aek-border);
+    text-align: start;
+  }
+
+  :where(.aekControlsPage__rows:first-of-type) :where(.aekControlsPage__section) {
+    padding-top: var(--aek-space-2);
+  }
+
+  :where(.aekControlsPage__sectionTitle) {
+    display: block;
+    font-weight: var(--aek-font-weight-semibold);
+  }
+
+  :where(.aekControlsPage__sectionDescription) {
+    display: block;
+    color: var(--aek-text-muted);
+    font-size: var(--aek-font-size-sm);
+    font-weight: var(--aek-font-weight-regular);
+  }
+
+  // An icon beside the name and the description
+  :where(.aekControlsPage__actionLabel) {
+    display: grid;
+    grid-template-columns: auto 1fr;
+    column-gap: var(--aek-space-2);
+    align-items: center;
+  }
+
+  :where(.aekControlsPage__actionIcon) {
+    display: inline-flex;
+    grid-row: span 2;
+    color: var(--aek-text-muted);
+  }
+
+  :where(.aekControlsPage__actionLabel) > :where(:not(.aekControlsPage__actionIcon)) {
+    grid-column: 2;
+  }
+
   :where(.aekControlsPage__actionName) {
     display: block;
   }

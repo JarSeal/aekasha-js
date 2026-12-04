@@ -1,4 +1,4 @@
-import { createActionMap, createMeshEntity, createSceneMainLooper } from 'aekasha';
+import { createMeshEntity, createSceneMainLooper, existsOrThrow, getActionMap } from 'aekasha';
 import {
   getDayNightSpeed,
   getTimeOfDay,
@@ -50,25 +50,9 @@ export const scene = async () => {
 // #region sky-controls (shown in the Hub: hub/pages/examples/sky-box/)
 /** Keys for the running day (setTimeOfDay wraps the hours), and a HUD line that shows it */
 const createDayNightControls = () => {
-  // The scene's actions: active in this scene only, replaced by the next visit's map (its id)
-  const actions = createActionMap({
-    id: SCENE_ID,
-    sceneId: SCENE_ID,
-    actions: {
-      playPause: { type: 'BUTTON', name: 'Play or pause the day' },
-      hourBack: { type: 'BUTTON', name: 'An hour back' },
-      hourOn: { type: 'BUTTON', name: 'An hour on' },
-      faster: { type: 'BUTTON', name: 'Faster' },
-      slower: { type: 'BUTTON', name: 'Slower' },
-    },
-    bindings: {
-      playPause: [{ device: 'KEYBOARD', keys: [' '] }],
-      hourBack: [{ device: 'KEYBOARD', keys: ['ArrowLeft'] }],
-      hourOn: [{ device: 'KEYBOARD', keys: ['ArrowRight'] }],
-      faster: [{ device: 'KEYBOARD', keys: ['ArrowUp'] }],
-      slower: [{ device: 'KEYBOARD', keys: ['ArrowDown'] }],
-    },
-  });
+  // The scene's actions, from its input map JSON (exampleSkyBox.inputMap.json): the scene JSON
+  // names it, so the load creates it, active in this scene only, before this code runs
+  const actions = existsOrThrow(getActionMap(SCENE_ID), 'No exampleSkyBox input map');
   // At each press (also while the app is paused)
   actions.onPressed('playPause', () => (isDayNightPlaying() ? pauseDayNight() : playDayNight()));
   actions.onPressed('hourBack', () => setTimeOfDay((getTimeOfDay() ?? 0) - 1));

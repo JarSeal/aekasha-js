@@ -1,0 +1,42 @@
+{
+  "$schema": "../../../.schemas/inputMap.schema.json",
+  "name": "Player",
+  "description": "Tank controls: turn, and move along the facing.",
+  "actions": {
+    "turn": { "type": "AXIS_1D", "name": "Turn left / right" },
+    "forward": { "type": "AXIS_1D", "name": "Move forward / back" },
+    "jump": { "type": "BUTTON", "name": "Jump" },
+    "run": {
+      "type": "BUTTON",
+      "name": "Run",
+      "description": "A press switches running on or off."
+    },
+    "crouch": {
+      "type": "BUTTON",
+      "name": "Crouch",
+      "description": "A press switches crouching on or off."
+    }
+  },
+  "bindings": {
+    "turn": [
+      { "device": "KEYBOARD", "negative": ["d"], "positive": ["a"] },
+      { "device": "GAMEPAD", "axis": "LEFT_X", "invert": true }
+    ],
+    "forward": [
+      { "device": "KEYBOARD", "negative": ["s"], "positive": ["w"] },
+      { "device": "GAMEPAD", "axis": "LEFT_Y" }
+    ],
+    "jump": [
+      { "device": "KEYBOARD", "keys": [" "] },
+      { "device": "GAMEPAD", "button": "SOUTH" }
+    ],
+    "run": [
+      { "device": "KEYBOARD", "keys": ["Shift"] },
+      { "device": "GAMEPAD", "button": "LEFT_STICK" }
+    ],
+    "crouch": [
+      { "device": "KEYBOARD", "keys": ["Control"] },
+      { "device": "GAMEPAD", "button": "EAST" }
+    ]
+  }
+}

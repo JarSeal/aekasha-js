@@ -146,7 +146,19 @@ export type {
   ControlsPageProps,
   ControlsPageTexts,
   ControlsRebind,
-} from './game/controls/ControlsPage';
+  ControlsSection,
+} from './game/controls/ControlsPageTypes';
+export { createInputHelpPage } from './game/controls/InputHelpPage';
+export type {
+  InputHelpData,
+  InputHelpDataAction,
+  InputHelpDataGroup,
+  InputHelpDataMap,
+  InputHelpLiveMap,
+  InputHelpPage,
+  InputHelpPageProps,
+  InputHelpRebind,
+} from './game/controls/InputHelpPage';
 export { createSettingsMenu } from './game/SettingsMenu';
 export type {
   SettingsChange,

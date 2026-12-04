@@ -1,6 +1,6 @@
 /**
  * The game navigation and menus' checks (`gameMenus.ts`' demos): the spatial navigation, the
- * radial menu, the game menu, the settings menu and the controls page.
+ * radial menu, the game menu, the settings menu, the controls page and the help page.
  */
 import type { UiDemoChecks } from '../_componentChecks';
 
@@ -18,6 +18,10 @@ const CONTROLS = '#hubDemoControlsPage';
 const CONTROLS_SLOT = (action: string, column: string) =>
   `${CONTROLS} [data-action="${action}"] .aekControlsPage__cell[data-column="${column}"] .aekControlsPage__bind`;
 const CONTROLS_STATUS = '#hubDemoControlsStatus';
+const HELP = '#hubDemoHelpPage';
+const HELP_ROW = (mapId: string, actionId: string) =>
+  `${HELP} [data-action="${mapId}/${actionId}"]`;
+const HELP_STATUS = '#hubDemoHelpStatus';
 
 /** The game navigation and menus group's checks by their demo's key (`data-hub-demo`) */
 export const GAME_MENUS_CHECKS: Record<string, UiDemoChecks> = {
@@ -165,6 +169,28 @@ export const GAME_MENUS_CHECKS: Record<string, UiDemoChecks> = {
             value: 'Space',
           },
           { expectText: CONTROLS_STATUS, text: 'swap: interact' },
+        ],
+      },
+    ],
+  },
+  inputHelpPage: {
+    keyboard: [
+      {
+        name: 'a live map’s action rebinds through its map; another scene’s map is shown, not rebound',
+        steps: [
+          { expectCount: `${HELP} tbody[data-section]`, count: 4 },
+          { expectCount: `${HELP_ROW('boat', 'row')} .aekControlsPage__bind`, count: 0 },
+          {
+            focusInBox: `${HELP_ROW('walk', 'jump')} .aekControlsPage__cell[data-column="KEYBOARD_MOUSE"] .aekControlsPage__bind`,
+          },
+          { press: 'Enter' },
+          { press: 'f' },
+          { expectText: HELP_STATUS, text: 'rebind: walk/jump' },
+          {
+            expectAttr: `${HELP_ROW('walk', 'jump')} .aekControlsPage__cell[data-column="KEYBOARD_MOUSE"] .aekInputGlyph`,
+            name: 'aria-label',
+            value: 'F',
+          },
         ],
       },
     ],

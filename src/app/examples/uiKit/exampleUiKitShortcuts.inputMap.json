@@ -1,0 +1,17 @@
+{
+  "$schema": "../../../../.schemas/inputMap.schema.json",
+  "name": "Shortcuts",
+  "context": "SHORTCUTS",
+  "actions": { "palette": { "type": "BUTTON", "name": "Command palette" } },
+  "bindings": {
+    "palette": [
+      {
+        "device": "KEYBOARD",
+        "keys": [
+          { "key": "k", "ctrl": true },
+          { "key": "k", "meta": true }
+        ]
+      }
+    ]
+  }
+}

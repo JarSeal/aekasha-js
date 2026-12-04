@@ -78,31 +78,8 @@ export const createShowcasePlayerAsync = async (sceneId: string, blocks: Terrain
     config: CHARACTER_CONFIG,
     brain: {
       kind: 'TANK',
-      params: {
-        bindings: {
-          turn: [
-            { device: 'KEYBOARD', negative: ['d'], positive: ['a'] },
-            { device: 'GAMEPAD', axis: 'LEFT_X', invert: true },
-          ],
-          forward: [
-            { device: 'KEYBOARD', negative: ['s'], positive: ['w'] },
-            { device: 'GAMEPAD', axis: 'LEFT_Y' },
-          ],
-          jump: [
-            { device: 'KEYBOARD', keys: [' '] },
-            { device: 'GAMEPAD', button: 'SOUTH' },
-          ],
-          run: [
-            { device: 'KEYBOARD', keys: ['Shift'] },
-            { device: 'GAMEPAD', button: 'LEFT_STICK' },
-          ],
-          crouch: [
-            { device: 'KEYBOARD', keys: ['Control'] },
-            { device: 'GAMEPAD', button: 'EAST' },
-          ],
-        },
-        sceneId,
-      },
+      // The scene JSON's input map (the shared tank controls), which its load creates
+      params: { inputMap: 'tankPlayer' },
     },
   });
   // A scene-load write: the load's physics hold covers it (p101)

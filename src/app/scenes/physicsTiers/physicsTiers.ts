@@ -9,7 +9,6 @@ import {
   getEntityIdByAppId,
   getMeshByAppId,
   ComponentType,
-  createActionMap,
   createGeometry,
   createMaterial,
   decMaterialRef,
@@ -20,6 +19,7 @@ import {
   registerOnSceneExit,
   getLoaderStatusUpdater,
   existsOrThrow,
+  getActionMap,
   lwarn,
 } from 'aekasha';
 import type { ECSWorld } from 'aekasha';
@@ -339,14 +339,9 @@ const createChaseCamera = (path: PloughPath, ploughId: number) => {
     targetOffset: new THREE.Vector3(),
     speed: 4,
   });
-  // A scene map (replaced on the next visit, by its id); exact modifiers, so Ctrl+C isn't a switch
-  const actions = createActionMap({
-    id: PHYSICS_TIERS_SCENE_ID,
-    sceneId: PHYSICS_TIERS_SCENE_ID,
-    ignoreModifiers: false,
-    actions: { toggleCamera: { type: 'BUTTON', name: 'Switch the overview and chase cameras' } },
-    bindings: { toggleCamera: [{ device: 'KEYBOARD', keys: ['c'] }] },
-  });
+  // The scene JSON's input map, which the load creates for this scene; exact modifiers, so Ctrl+C
+  // isn't a switch
+  const actions = existsOrThrow(getActionMap('physicsTiers'), 'No physicsTiers input map.');
   actions.onPressed('toggleCamera', () => {
     const overviewId = getEntityIdByAppId('physicsTiersOverview', world);
     if (overviewId === undefined) return;

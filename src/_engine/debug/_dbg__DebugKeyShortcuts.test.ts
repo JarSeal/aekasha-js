@@ -62,6 +62,9 @@ import type { DebugKeyListEntry } from './DefaultDebugKeyBindings';
 import { MATERIAL_EDITOR_VIEW_ID } from './MaterialEditor';
 import { getDebugKeysActionMapId, getDefaultDebugKeyBindings } from './DefaultDebugKeyBindings';
 import { RUNTIME_VIEW_ID } from '../kernel/render/Views';
+import { getAppData, setAppData } from '../kernel/scene/AppData';
+import type { SceneData } from '../kernel/scene/Scene';
+import type { InputMapDef } from '../schemas/InputMapSchema';
 import {
   cycleDebugKeyShortcutsDialog,
   openDebugKeyShortcutsDialog,
@@ -539,5 +542,52 @@ describe('the key shortcuts dialog (p806 D10)', () => {
     expect(getRowSection(getRow(elem, 'Fire'))).toBe('This scene (sceneA)');
     expect(getRow(elem, 'Loose')).toBeTruthy();
     expect(getRow(elem, 'Secret')).toBeUndefined();
+  });
+
+  it('lists the input map JSONs whose maps aren’t there as declared, inactive, by group or scope', () => {
+    const key = (keys: string[]) => [{ device: 'KEYBOARD' as const, keys }];
+    const walk: InputMapDef = {
+      id: 'walk',
+      actions: { run: { type: 'BUTTON', name: 'Run' } },
+      bindings: { run: key(['r']) },
+    };
+    const cave: InputMapDef = {
+      id: 'cave',
+      groups: [{ id: 'light', title: 'Light' }],
+      actions: {
+        torch: { type: 'BUTTON', name: 'Torch', groupId: 'light' },
+        crawl: { type: 'BUTTON', name: 'Crawl', description: 'Low tunnels.' },
+      },
+      bindings: { torch: key(['t']) },
+    };
+    const menu: InputMapDef = {
+      id: 'menu',
+      actions: { pause: { type: 'BUTTON', name: 'Pause' } },
+      bindings: { pause: key(['Escape']) },
+    };
+    const sceneA: SceneData = { id: 'sceneA', sceneFile: '', inputMaps: [walk, cave] };
+    const before = getAppData();
+    setAppData({ ...before, json: { ...before.json, scenes: { sceneA }, appInputMaps: [menu] } });
+    // walk's map is there: listed live, once; cave's and the app-wide menu's aren't
+    input.maps.push(
+      createMap('walk', { run: { name: 'Run', bindings: key(['r']) } }, { sceneId: 'sceneA' })
+    );
+    const elem = open('APP');
+    expect(getHeadings(elem)).toEqual(['Light', 'This scene (sceneA)', 'All scenes']);
+    expect(getBadges(getRow(elem, 'Run'))).not.toContain('Declared, not created');
+    const torch = getRow(elem, 'Torch');
+    expect(getRowSection(torch)).toBe('Light');
+    expect(getBadges(torch)).toEqual([
+      'Button',
+      'Action map cave',
+      'Declared, not created',
+      'This scene',
+    ]);
+    expect(getKbds(torch)).toEqual(['T']);
+    expect(torch.querySelector('[data-inactive]')).toBeTruthy();
+    expect(getRowSection(getRow(elem, 'Crawl'))).toBe('This scene (sceneA)');
+    expect(getRow(elem, 'Crawl').textContent).toContain('Low tunnels.');
+    expect(getRowSection(getRow(elem, 'Pause'))).toBe('All scenes');
+    setAppData(before);
   });
 });

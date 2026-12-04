@@ -2,8 +2,8 @@
   "formatVersion": 2,
   "total": {
     "exports": {
-      "documented": 5206,
-      "total": 5206
+      "documented": 5248,
+      "total": 5248
     },
     "members": {
       "documented": 1533,
@@ -13,8 +13,8 @@
   "subtrees": {
     "engine": {
       "exports": {
-        "documented": 4650,
-        "total": 4650
+        "documented": 4692,
+        "total": 4692
       },
       "members": {
         "documented": 1357,
@@ -77,8 +77,8 @@
     },
     "engine/features/character/brains": {
       "exports": {
-        "documented": 13,
-        "total": 13
+        "documented": 18,
+        "total": 18
       },
       "members": {
         "documented": 0,
@@ -665,8 +665,8 @@
     },
     "engine/kernel/input": {
       "exports": {
-        "documented": 164,
-        "total": 164
+        "documented": 181,
+        "total": 181
       },
       "members": {
         "documented": 0,
@@ -777,8 +777,8 @@
     },
     "engine/schemas": {
       "exports": {
-        "documented": 122,
-        "total": 122
+        "documented": 132,
+        "total": 132
       },
       "members": {
         "documented": 0,
@@ -987,8 +987,8 @@
     },
     "engine/ui/game/controls": {
       "exports": {
-        "documented": 25,
-        "total": 25
+        "documented": 35,
+        "total": 35
       },
       "members": {
         "documented": 0,

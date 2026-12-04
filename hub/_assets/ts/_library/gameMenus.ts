@@ -1,23 +1,28 @@
 /**
  * The component library's game navigation and menus (the Hub's `features/ui-kit/game/` page,
- * p808): the spatial navigation, the radial menu, the game menu, the settings menu and the
- * controls page.
+ * p808): the spatial navigation, the radial menu, the game menu, the settings menu, the
+ * controls page and the help page (p771).
  */
 import {
   CMP,
   createButton,
   createControlsPage,
   createGameMenu,
+  createInputHelpPage,
   createInputPrompt,
   createRadialMenu,
   createSettingsMenu,
   createSpatialNavigation,
   getHUDRootCMP,
+  getSvgIcon,
 } from 'aekasha/ui';
 import type {
   ControlsAction,
   ControlsBinding,
+  ControlsSection,
   GameMenu,
+  InputHelpData,
+  InputHelpLiveMap,
   NavigationDirection,
   RadialMenu,
 } from 'aekasha/ui';
@@ -326,10 +331,18 @@ const initSettingsMenuDemo: Demo = (box) => {
 
 const CONTROLS_ID = (name: string) => `${ID_PREFIX}Controls${name}`;
 
-const CONTROLS_ACTIONS: ControlsAction[] = [
+const CONTROLS_SECTIONS: ControlsSection[] = [
+  { id: 'movement', title: 'Movement' },
+  { id: 'actions', title: 'Actions', description: 'In the world and in a fight' },
+  { id: 'system', title: 'System' },
+];
+
+/** The actions, made at the demo's start: an icon is read once the library registered them */
+const getControlsActions = (): ControlsAction[] => [
   {
     id: 'move',
     name: 'Move',
+    section: 'movement',
     type: 'AXIS_2D',
     bindings: [
       { device: 'KEYBOARD', up: ['w'], left: ['a'], down: ['s'], right: ['d'] },
@@ -339,6 +352,8 @@ const CONTROLS_ACTIONS: ControlsAction[] = [
   {
     id: 'jump',
     name: 'Jump',
+    section: 'movement',
+    icon: getSvgIcon('rocketTakeoff'),
     bindings: [
       { device: 'KEYBOARD', keys: [' '] },
       { device: 'GAMEPAD', button: 'SOUTH' },
@@ -348,6 +363,7 @@ const CONTROLS_ACTIONS: ControlsAction[] = [
     id: 'interact',
     name: 'Interact',
     description: 'Talk, open, pick up',
+    section: 'actions',
     bindings: [
       { device: 'KEYBOARD', keys: ['e'] },
       { device: 'GAMEPAD', button: 'WEST' },
@@ -356,6 +372,7 @@ const CONTROLS_ACTIONS: ControlsAction[] = [
   {
     id: 'fire',
     name: 'Fire',
+    section: 'actions',
     bindings: [
       { device: 'MOUSE', button: 'LEFT' },
       { device: 'GAMEPAD', button: 'RIGHT_TRIGGER' },
@@ -364,6 +381,7 @@ const CONTROLS_ACTIONS: ControlsAction[] = [
   {
     id: 'menu',
     name: 'Menu',
+    section: 'system',
     rebindable: false,
     bindings: [
       { device: 'KEYBOARD', keys: ['Escape'] },
@@ -372,28 +390,200 @@ const CONTROLS_ACTIONS: ControlsAction[] = [
   },
 ];
 
-/** In the page: the controls page over a map's actions; a rebinding is applied to the page's
- * copy (an app's `map.setBindings`) and shows in the status line */
+/** In the page: the controls page over a map's actions in sections; a rebinding is applied to the
+ * page's copy (an app's `map.setBindings`) and shows in the status line */
 const initControlsPageDemo: Demo = (box) => {
   const root = addKitRoot(box);
   const status = createStatusLine(CONTROLS_ID('Status'));
+  const actions = getControlsActions();
   const page = createControlsPage<ControlsBinding>({
     id: CONTROLS_ID('Page'),
     label: 'Controls',
-    actions: CONTROLS_ACTIONS,
+    actions,
+    sections: CONTROLS_SECTIONS,
     showReset: true,
     onRebind: ({ action, bindings, reason }) => {
       page.setBindings(action, bindings);
       status.textContent = `${reason}: ${action}`;
     },
   });
+  // Above the table, whose rows they draw again: a button under it would keep its place on the
+  // page, moving the table's top (and anything above it) under the Hub's header
+  const labels = addGroup(root, 'The gamepad column’s labels');
+  addButton(labels, 'PlayStation labels', () => page.setFamily('PLAYSTATION'));
+  addButton(labels, 'Nintendo labels', () => page.setFamily('NINTENDO'));
+  const rows = addGroup(root, 'The rows');
+  addButton(rows, 'Without sections', () => page.setActions(actions, []));
   const group = addGroup(root, 'A slot per binding: Enter or a click, then the new key or button');
   group.classList.add('hubDemoControls');
   group.append(page.cmp.elem);
   root.append(status);
-  const labels = addGroup(root, 'The gamepad column’s labels');
-  addButton(labels, 'PlayStation labels', () => page.setFamily('PLAYSTATION'));
-  addButton(labels, 'Nintendo labels', () => page.setFamily('NINTENDO'));
+};
+
+// --- Help page ---
+
+const HELP_ID = (name: string) => `${ID_PREFIX}Help${name}`;
+
+/** What the engine's `getInputHelp(sceneId)` returns: the scene's two maps, an app-wide one, and
+ * the groups their actions use */
+const HELP_DATA: InputHelpData = {
+  maps: [
+    {
+      id: 'walk',
+      name: 'Walking',
+      context: 'GAMEPLAY',
+      actions: [
+        {
+          mapId: 'walk',
+          actionId: 'move',
+          type: 'AXIS_2D',
+          name: 'Move',
+          groupId: 'movement',
+          bindings: [
+            { device: 'KEYBOARD', up: ['w'], left: ['a'], down: ['s'], right: ['d'] },
+            { device: 'GAMEPAD', stick: 'LEFT' },
+          ],
+        },
+        {
+          mapId: 'walk',
+          actionId: 'run',
+          type: 'BUTTON',
+          name: 'Run',
+          description: 'Twice as fast while held',
+          icon: 'speedometer',
+          groupId: 'movement',
+          bindings: [
+            { device: 'KEYBOARD', keys: ['Shift'] },
+            { device: 'GAMEPAD', button: 'LEFT_SHOULDER' },
+          ],
+        },
+        {
+          mapId: 'walk',
+          actionId: 'jump',
+          type: 'BUTTON',
+          name: 'Jump',
+          icon: 'rocketTakeoff',
+          groupId: 'movement',
+          bindings: [
+            { device: 'KEYBOARD', keys: [' '] },
+            { device: 'GAMEPAD', button: 'SOUTH' },
+          ],
+        },
+        {
+          mapId: 'walk',
+          actionId: 'spin',
+          type: 'BUTTON',
+          name: 'Spin',
+          groupId: 'tricks',
+          bindings: [
+            { device: 'KEYBOARD', keys: ['e'] },
+            { device: 'GAMEPAD', button: 'WEST' },
+          ],
+        },
+      ],
+    },
+    {
+      id: 'boat',
+      name: 'Boat',
+      description: 'Another scene’s map: the defaults, until the map is there',
+      context: 'GAMEPLAY',
+      actions: [
+        {
+          mapId: 'boat',
+          actionId: 'steer',
+          type: 'AXIS_1D',
+          name: 'Steer',
+          bindings: [
+            { device: 'KEYBOARD', negative: ['a'], positive: ['d'] },
+            { device: 'GAMEPAD', axis: 'LEFT_X' },
+          ],
+        },
+        {
+          mapId: 'boat',
+          actionId: 'row',
+          type: 'BUTTON',
+          name: 'Row',
+          bindings: [
+            { device: 'KEYBOARD', keys: [' '] },
+            { device: 'GAMEPAD', button: 'SOUTH' },
+          ],
+        },
+      ],
+    },
+    {
+      id: 'menu',
+      name: 'Menu',
+      description: 'Everywhere',
+      context: 'MENU',
+      actions: [
+        {
+          mapId: 'menu',
+          actionId: 'controls',
+          type: 'BUTTON',
+          name: 'Controls',
+          description: 'Opens and closes this page',
+          bindings: [
+            { device: 'KEYBOARD', keys: ['c'] },
+            { device: 'GAMEPAD', button: 'START' },
+          ],
+        },
+      ],
+    },
+  ],
+  groups: [
+    { id: 'movement', title: 'Movement', description: 'Getting around' },
+    { id: 'tricks', title: 'Tricks' },
+  ],
+};
+
+/** A live map over a copy of a help map's defaults: what `getActionMap(id)` gives the page */
+const createDemoMap = (mapId: string): InputHelpLiveMap => {
+  const bindings = new Map<string, readonly ControlsBinding[]>();
+  for (const action of HELP_DATA.maps.find((map) => map.id === mapId)?.actions ?? []) {
+    bindings.set(action.actionId, action.bindings);
+  }
+  return {
+    getBindings: (actionId) => bindings.get(actionId) ?? [],
+    setBindings: (actionId, next) => {
+      bindings.set(actionId, next);
+    },
+  };
+};
+
+/** In the page: the help page over the maps' data, the walking and menu maps live (rebindable),
+ * the boat's not there yet (read-only) until a button brings it */
+const initInputHelpPageDemo: Demo = (box) => {
+  const root = addKitRoot(box);
+  const status = createStatusLine(HELP_ID('Status'));
+  const maps = new Map([
+    ['walk', createDemoMap('walk')],
+    ['menu', createDemoMap('menu')],
+  ]);
+  const page = createInputHelpPage({
+    id: HELP_ID('Page'),
+    label: 'Controls',
+    help: HELP_DATA,
+    getMap: (mapId) => maps.get(mapId),
+    onRebind: ({ mapId, actionId, reason }) => {
+      status.textContent = `${reason}: ${mapId}/${actionId}`;
+    },
+  });
+  // Above the table, which they resize: a button under it would keep its place on the page
+  const scene = addGroup(root, 'The maps');
+  addButton(scene, 'The boat’s map comes, then refresh()', () => {
+    maps.set('boat', createDemoMap('boat'));
+    page.refresh();
+  });
+  addButton(scene, 'Only the menu’s map (setHelp)', () =>
+    page.setHelp({ maps: HELP_DATA.maps.filter((map) => map.id === 'menu'), groups: [] })
+  );
+  const group = addGroup(
+    root,
+    'A section per group, then one per map; a map that isn’t there shows its defaults'
+  );
+  group.classList.add('hubDemoControls');
+  group.append(page.cmp.elem);
+  root.append(status);
 };
 
 /** The game navigation and menus group's demos by their box's key (`data-hub-demo`) */
@@ -403,4 +593,5 @@ export const GAME_MENUS_DEMOS: Record<string, Demo> = {
   gameMenu: initGameMenuDemo,
   settingsMenu: initSettingsMenuDemo,
   controlsPage: initControlsPageDemo,
+  inputHelpPage: initInputHelpPageDemo,
 };

@@ -308,6 +308,7 @@ describe('the debug keys', () => {
       actions: { inventory: { type: 'BUTTON' } },
       // A gameplay map ignores modifiers: 'i' with any of them
       bindings: { inventory: [{ device: 'KEYBOARD', keys: ['i'] }] },
+      listed: false,
     });
     const messages = vi.mocked(lwarn).mock.calls.map((c) => c[0]);
     expect(messages).toHaveLength(2);

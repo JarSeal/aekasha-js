@@ -1,0 +1,18 @@
+{
+  "$schema": "../../../../.schemas/inputMap.schema.json",
+  "name": "Conversation",
+  "context": "DIALOGUE",
+  "actions": {
+    "confirm": { "type": "BUTTON", "name": "Continue" },
+    "up": { "type": "BUTTON", "name": "Up" },
+    "down": { "type": "BUTTON", "name": "Down" }
+  },
+  "bindings": {
+    "confirm": [
+      { "device": "KEYBOARD", "keys": ["e"] },
+      { "device": "GAMEPAD", "button": "SOUTH" }
+    ],
+    "up": [{ "device": "GAMEPAD", "button": "DPAD_UP" }],
+    "down": [{ "device": "GAMEPAD", "button": "DPAD_DOWN" }]
+  }
+}

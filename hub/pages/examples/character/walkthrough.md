@@ -37,6 +37,8 @@ the capsule can lean in it when the character crouches (below).
 
 <<< src/app/examples/character/exampleCharacter.ts#dynamic-character
 
+<<< src/app/examples/character/exampleCharacterPlayer.inputMap.json
+
 - [`createDynamicCharacter`](api:createDynamicCharacter) makes the visual's entity a character,
   with the default body plan (`HUMANOID_CAPSULE`).
 - `config` sets two keys over the defaults
@@ -51,10 +53,13 @@ the capsule can lean in it when the character crouches (below).
   wall from a block. Without it, a character that falls out is deleted with its entity. See
   [Falling out of the level](hub:features/characters#falling-out-of-the-level).
 - The brain, `WORLD_FIXED` ([`WorldFixedBrainParams`](api:WorldFixedBrainParams)), moves the
-  character in world directions: up is North (-Z). It owns an action map,
-  `exampleCharacterPlayer:input`, built from `bindings`: `move` has two keyboard bindings, and
-  the one pushed furthest wins. The map belongs to the `GAMEPLAY` context, so the keys do nothing
-  while the debug camera is on or an editor view is open.
+  character in world directions: up is North (-Z). It reads the input map JSON its `inputMap`
+  names, `exampleCharacterPlayer.inputMap.json`: `move` has two keyboard bindings, and the one
+  pushed furthest wins. The scene JSON names the map in `inputMaps`, so the scene load creates it
+  before the scene file runs, active only while this scene is current (the character goes with
+  the scene: its exit deletes it), and a help view or a settings screen finds the player's
+  controls in it. The map belongs to the `GAMEPLAY` context, so the keys do nothing while the
+  debug camera is on or an editor view is open.
 - `runMode: 'HOLD'` runs while Shift is held; crouching keeps the default, `TOGGLE`.
 - The directional brains turn the character to face its move, and by default keep turning it in
   place after the keys are let go, until it faces the direction it last moved in
@@ -63,9 +68,6 @@ the capsule can lean in it when the character crouches (below).
   the brain's params turns it off: the character then turns only while it moves. The state
   window (the debugger's Characters tab) has both as checkboxes, `turnToMoveDirection` and
   `turnToLastMoveDirection`.
-- `sceneId` makes the brain's action map active only while this scene is current, as the
-  character goes with the scene (a scene exit deletes it). Leave it out for a character that
-  lives across scenes.
 - The character starts where its body is put, with `setTranslation`.
 
 The brain reads the keys once per physics step and writes the character's intent, which the

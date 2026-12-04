@@ -106,25 +106,7 @@ const createPlayerAsync = async () => {
     config: CHARACTER,
     brain: {
       kind: 'WORLD_FIXED',
-      params: {
-        bindings: {
-          move: [
-            { device: 'KEYBOARD', up: ['w'], down: ['s'], left: ['a'], right: ['d'] },
-            {
-              device: 'KEYBOARD',
-              up: ['ArrowUp'],
-              down: ['ArrowDown'],
-              left: ['ArrowLeft'],
-              right: ['ArrowRight'],
-            },
-          ],
-          jump: [{ device: 'KEYBOARD', keys: [' '] }],
-          run: [{ device: 'KEYBOARD', keys: ['Shift'] }],
-          crouch: [{ device: 'KEYBOARD', keys: ['Control'] }],
-        },
-        crouchMode: 'HOLD',
-        sceneId: SCENE_CHARACTER_COURSE_META.id,
-      },
+      params: { inputMap: 'coursePlayer', crouchMode: 'HOLD' },
     },
   });
   getECSWorld().getRigidBody(character.entityId)?.setTranslation(PLAYER_SPAWN, true);

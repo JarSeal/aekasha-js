@@ -920,5 +920,6 @@
         0.3
       ]
     }
-  ]
+  ],
+  "inputMaps": ["tankPlayer", "textShowcaseKeys"]
 }

@@ -535,15 +535,7 @@ const createPlayer = async () => {
     config,
     brain: {
       kind: 'WORLD_FIXED',
-      params: {
-        bindings: {
-          move: [{ device: 'KEYBOARD', up: ['w'], down: ['s'], left: ['a'], right: ['d'] }],
-          jump: [{ device: 'KEYBOARD', keys: [' '] }],
-          run: [{ device: 'KEYBOARD', keys: ['Shift'] }],
-          crouch: [{ device: 'KEYBOARD', keys: ['Control'] }],
-        },
-        sceneId: SCENE_TOP_DOWN_TEST_META.id,
-      },
+      params: { inputMap: 'topDownPlayer' },
     },
   });
   getECSWorld().getRigidBody(character.entityId)?.setTranslation(SPAWN, true);

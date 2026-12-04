@@ -46,6 +46,9 @@ assets, so they're loaded before the scene file runs:
 - `spawnTerrainBlock` makes the mesh, the material, the collider and the scatter. It's async (the
   generator runs on a worker), and the scene's load holds physics until the collider exists, so
   the balls drop alike on every visit. It returns `null` when the scene was left meanwhile.
+- The drop key is the scene's input map JSON, `exampleTerrain.inputMap.json`, which the scene
+  JSON names in `inputMaps`: the load creates the map before the scene file runs, as in the
+  [physics example](hub:examples/physics#the-scene).
 
 <<< src/app/examples/terrain/exampleTerrain.ts#terrain-balls
 

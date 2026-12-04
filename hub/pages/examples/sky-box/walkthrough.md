@@ -28,15 +28,18 @@ colour from it, blurred. Both change with the time of day.
 
 <<< src/app/examples/skyBox/exampleSkyBox.ts#sky-controls
 
+<<< src/app/examples/skyBox/exampleSkyBox.inputMap.json
+
 - [`setTimeOfDay`](api:setTimeOfDay), [`playDayNight`](api:playDayNight),
   [`pauseDayNight`](api:pauseDayNight) and [`setDayNightSpeed`](api:setDayNightSpeed) drive the
   running day, and [`getTimeOfDay`](api:getTimeOfDay),
   [`isDayNightPlaying`](api:isDayNightPlaying) and [`getDayNightSpeed`](api:getDayNightSpeed)
   read it. They do nothing for a sky box without day-night.
-- The keys are an action map ([`createActionMap`](api:createActionMap)): a `BUTTON` per control,
-  each bound to a key, and `onPressed` runs at the press, also while the app is paused. With the
-  scene's `sceneId` the map is active in this scene only. Each action's `name` shows in the debug
-  key shortcuts dialog's App tab (`i`, pressed again until App).
+- The keys are an input map JSON, `exampleSkyBox.inputMap.json`: a `BUTTON` per control, each
+  bound to a key. The scene JSON names it in `inputMaps`, so the scene load creates the map before
+  the scene file runs, active in this scene only, and [`getActionMap`](api:getActionMap) gets it.
+  `onPressed` runs at the press, also while the app is paused. Each action's `name` shows in the
+  debug key shortcuts dialog's App tab (`i`, pressed again until App).
 - The day runs with the app loop, so pausing the app pauses it too. The clouds drift on the
   engine's clock: they stop with the master pause and in an editor view, not with the app.
 - [`createSceneMainLooper`](api:createSceneMainLooper) runs a function every frame while the

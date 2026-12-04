@@ -1,5 +1,11 @@
 import * as THREE from 'three/webgpu';
-import { createActionMap, createMeshEntity, getECSWorld, getRandomStream } from 'aekasha';
+import {
+  createMeshEntity,
+  existsOrThrow,
+  getActionMap,
+  getECSWorld,
+  getRandomStream,
+} from 'aekasha';
 import type { GeoProps, MatProps } from 'aekasha';
 import { createPhysicsEntity } from 'aekasha/physics';
 import type { ColliderParams } from 'aekasha/physics';
@@ -95,19 +101,10 @@ export const scene = async () => {
     if (dropped.length > MAX_SHAPES) getECSWorld().deleteEntity(dropped.shift()!);
   };
 
-  // Space or a gamepad's bottom button drops one. The map's sceneId: it does nothing in other
-  // scenes (and the next visit's map replaces it, by its id)
-  const actions = createActionMap({
-    id: SCENE_ID,
-    sceneId: SCENE_ID,
-    actions: { drop: { type: 'BUTTON', name: 'Drop a shape' } },
-    bindings: {
-      drop: [
-        { device: 'KEYBOARD', keys: [' '] },
-        { device: 'GAMEPAD', button: 'SOUTH' },
-      ],
-    },
-  });
+  // Space or a gamepad's bottom button drops one: the scene's input map JSON
+  // (examplePhysics.inputMap.json), which the scene JSON names, so the load creates it for this
+  // scene only (in other scenes it does nothing) and deletes it at the scene's exit
+  const actions = existsOrThrow(getActionMap(SCENE_ID), 'No examplePhysics input map');
   actions.onPressed('drop', () => void dropRandomShape());
   createExampleHud('Space or pad A: drop a shape');
 };

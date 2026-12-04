@@ -3,8 +3,9 @@ binding for the device the player uses, [resource bars](#resource-bars),
 [cooldowns](#cooldowns) and a [crosshair](#crosshairs); a [feed](#notification-feeds),
 [objectives](#objective-trackers), [subtitles](#subtitles) and a [dialogue box](#dialogue-boxes);
 [menus a gamepad moves through](#spatial-navigation), a [radial menu](#radial-menus), a
-[pause menu](#game-menus), a [settings menu](#settings-menus) and a
-[controls page](#controls-pages); [item slots](#item-slots), a [hotbar](#hotbars), an
+[pause menu](#game-menus), a [settings menu](#settings-menus), a
+[controls page](#controls-pages) and a [help page](#help-pages) of the declared controls;
+[item slots](#item-slots), a [hotbar](#hotbars), an
 [inventory](#inventory-grids) and [item details](#item-details); and over the world,
 [anchors](#world-anchors) (nameplates, waypoints), a [compass](#compasses) and a
 [minimap frame](#minimap-frames).

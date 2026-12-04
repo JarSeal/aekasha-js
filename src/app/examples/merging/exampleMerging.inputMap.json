@@ -1,0 +1,14 @@
+{
+  "$schema": "../../../../.schemas/inputMap.schema.json",
+  "name": "Merging",
+  "actions": {
+    "merge": { "type": "BUTTON", "name": "Merge or draw each piece" },
+    "gate": { "type": "BUTTON", "name": "Swing the gate" },
+    "topple": { "type": "BUTTON", "name": "Topple a pillar" }
+  },
+  "bindings": {
+    "merge": [{ "device": "KEYBOARD", "keys": [" "] }],
+    "gate": [{ "device": "KEYBOARD", "keys": ["g"] }],
+    "topple": [{ "device": "KEYBOARD", "keys": ["r"] }]
+  }
+}

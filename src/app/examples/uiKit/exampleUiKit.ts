@@ -1,7 +1,8 @@
 import * as THREE from 'three/webgpu';
 import {
-  createActionMap,
   createMeshEntity,
+  existsOrThrow,
+  getActionMap,
   getDelta,
   getECSWorld,
   getMaterial,
@@ -58,6 +59,7 @@ const SHAPE_WINDOW_KIND = 'exampleUiKitShape';
 const SETTINGS_WINDOW_ID = 'exampleUiKitSettings';
 const RENAME_WINDOW_ID = 'exampleUiKitRename';
 const MENU_DIALOG_ID = 'exampleUiKitMenu';
+/** The pause menu's action context: its input map's (`exampleUiKitMenu.inputMap.json`) */
 const MENU_CONTEXT = 'MENU';
 /** A turn is an eighth of a full one: a shape's window shows them as eight segments */
 const TURNS_PER_REVOLUTION = 8;
@@ -192,7 +194,7 @@ export const scene = async () => {
 
   const panel = createHudPanel();
   createToasts();
-  const palette = createScenePalette(SCENE_ID, getCommands);
+  const palette = createScenePalette(getCommands);
   openPalette = palette.open;
   // Registered on every visit, which replaces the kind's options: its windows close with the
   // scene and aren't saved (saveToLS), so none is restored before a visit registers it. A kind
@@ -580,34 +582,13 @@ let menuButtons: Button[] = [];
 
 /** The gameplay keys, and the menu's in a context of its own, off until the menu opens */
 const createActions = () => {
-  const gameplay = createActionMap({
-    id: SCENE_ID,
-    sceneId: SCENE_ID,
-    actions: {
-      menu: { type: 'BUTTON', name: 'Pause menu' },
-      turn: { type: 'BUTTON', name: 'Turn the shapes' },
-    },
-    bindings: {
-      menu: [{ device: 'KEYBOARD', keys: ['Escape'] }],
-      turn: [{ device: 'KEYBOARD', keys: [' '] }],
-    },
-  });
+  // The scene's input map JSONs (exampleUiKit and exampleUiKitMenu, its context MENU): the scene
+  // JSON names them, so the load creates them for this scene before this code runs
+  const gameplay = existsOrThrow(getActionMap(SCENE_ID), 'No exampleUiKit input map');
   gameplay.onPressed('menu', () => openMenu());
   gameplay.onPressed('turn', () => turnAllShapes());
 
-  const menu = createActionMap({
-    id: `${SCENE_ID}:menu`,
-    sceneId: SCENE_ID,
-    context: MENU_CONTEXT,
-    actions: {
-      up: { type: 'BUTTON', name: 'Previous item' },
-      down: { type: 'BUTTON', name: 'Next item' },
-    },
-    bindings: {
-      up: [{ device: 'KEYBOARD', keys: ['ArrowUp'] }],
-      down: [{ device: 'KEYBOARD', keys: ['ArrowDown'] }],
-    },
-  });
+  const menu = existsOrThrow(getActionMap('exampleUiKitMenu'), 'No exampleUiKitMenu input map');
   menu.onPressed('up', () => moveMenuFocus(-1));
   menu.onPressed('down', () => moveMenuFocus(1));
   setActionContextEnabled(MENU_CONTEXT, false);

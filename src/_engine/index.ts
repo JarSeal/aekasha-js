@@ -155,6 +155,8 @@ export type {
   ActionFrameState,
   ActionKeys,
   ActionMap,
+  ActionMapById,
+  ActionMapId,
   ActionMapOpts,
   ActionRecording,
   ActionState,
@@ -162,6 +164,7 @@ export type {
   GamepadAxisActionBinding,
   GamepadButtonActionBinding,
   GamepadStickActionBinding,
+  InputMapDefs,
   KeyActionBinding,
   KeyActionBindingBase,
   KeyAxisActionBinding,
@@ -178,6 +181,16 @@ export {
   isActionContextEnabled,
   setActionContextEnabled,
 } from './kernel/input/Actions';
+export { getInputHelp, getInputMapDef } from './kernel/input/InputMapData';
+export { applyBindingOverrides, getBindingOverrides } from './kernel/input/BindingOverrides';
+export type { BindingOverrides } from './kernel/input/BindingOverrides';
+export type {
+  InputHelp,
+  InputHelpAction,
+  InputHelpMap,
+  InputMapDefById,
+  InputMapDefOf,
+} from './kernel/input/InputMapData';
 export { resolveBrowserBehavior } from './kernel/input/BrowserBehaviorConfig';
 export type {
   BrowserBehaviorMode,

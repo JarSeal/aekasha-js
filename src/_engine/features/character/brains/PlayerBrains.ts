@@ -4,8 +4,9 @@ import type {
   ActionDefs,
   ActionMap,
   ActionState,
+  InputMapDefs,
 } from '../../../kernel/input/ActionTypes';
-import { createActionMap } from '../../../kernel/input/Actions';
+import { createActionMap, getActionMap } from '../../../kernel/input/Actions';
 import { getMainCamera } from '../../../kernel/camera/Camera';
 import { getECSWorld } from '../../../kernel/ecs/ECS';
 import { ComponentType } from '../../../kernel/ecs/ECSCoreComponents';
@@ -15,9 +16,11 @@ import type { ActorBrain } from '../ActorTypes';
 import { registerBrainKind } from '../ActorKinds';
 import { getCharacterById } from '../Character';
 
-// The engine's player brains (p603 C4, p610 D5): each owns an action map (`<characterId>:input`,
-// GAMEPLAY context) read at the step, so the intent is written once per fixed step from the same
-// sample on every run. They write the intent only; the controller's tick is what moves the body.
+// The engine's player brains (p603 C4, p610 D5): each reads an action map at the step, so the
+// intent is written once per fixed step from the same sample on every run: its own
+// (`<characterId>:input`, GAMEPLAY context) built from its `bindings`, or an input map JSON's
+// (`inputMap`, p771), which the scene load creates and the brain only reads. They write the intent
+// only; the controller's tick is what moves the body.
 
 /** `TOGGLE`: a press switches the state (default). `HOLD`: on while the binding is held. */
 export type PlayerBrainHoldMode = 'TOGGLE' | 'HOLD';
@@ -33,18 +36,68 @@ export type PlayerBrainCommonActions = {
   crouch: { type: 'BUTTON' };
 };
 
-/** The `TANK` brain's actions: `turn` positive to the left (counter-clockwise, as the intent's
- * `turn`) and `forward` positive forward, both -1 to 1. */
-export type TankBrainActions = PlayerBrainCommonActions & {
+/** The `TANK` brain's movement actions: `turn` positive to the left (counter-clockwise, as the
+ * intent's `turn`) and `forward` positive forward, both -1 to 1. */
+export type TankBrainMoveActions = {
   turn: { type: 'AXIS_1D' };
   forward: { type: 'AXIS_1D' };
 };
 
-/** The `WORLD_FIXED` and `CAMERA_RELATIVE` brains' actions: `move` up = North (`WORLD_FIXED`) or
- * screen-up (`CAMERA_RELATIVE`), right = East or screen-right. */
-export type DirectionalBrainActions = PlayerBrainCommonActions & {
+/** The `TANK` brain's actions: {@link TankBrainMoveActions} and the common ones. */
+export type TankBrainActions = PlayerBrainCommonActions & TankBrainMoveActions;
+
+/** The `WORLD_FIXED` and `CAMERA_RELATIVE` brains' movement action: `move` up = North
+ * (`WORLD_FIXED`) or screen-up (`CAMERA_RELATIVE`), right = East or screen-right. */
+export type DirectionalBrainMoveActions = {
   move: { type: 'AXIS_2D' };
 };
+
+/** The `WORLD_FIXED` and `CAMERA_RELATIVE` brains' actions: {@link DirectionalBrainMoveActions}
+ * and the common ones. */
+export type DirectionalBrainActions = PlayerBrainCommonActions & DirectionalBrainMoveActions;
+
+/**
+ * The input maps a player brain can read (`inputMap`): the ids in `TDefs` (default
+ * `InputMapDefs`, the gathered `*.inputMap.json`s) whose map has the brain's movement actions,
+ * and whose `jump`, `run` and `crouch`, the ones it has, are `BUTTON`s. None before a map is
+ * declared.
+ * @template TMoveActions the brain's movement actions ({@link TankBrainMoveActions},
+ * {@link DirectionalBrainMoveActions})
+ * @template TDefs the maps' action types by id
+ */
+export type PlayerBrainInputMapId<TMoveActions, TDefs = InputMapDefs> = {
+  [K in keyof TDefs]: TDefs[K] extends TMoveActions & Partial<PlayerBrainCommonActions> ? K : never;
+}[keyof TDefs] &
+  string;
+
+/**
+ * Where a player brain's actions come from: `bindings` for a map of its own, or `inputMap` for
+ * an input map JSON's.
+ * @template TActions the brain's actions
+ * @template TMoveActions its movement actions, which an input map must have
+ */
+export type PlayerBrainInput<TActions extends ActionDefs, TMoveActions> =
+  | {
+      /** Each action's bindings (an action without any reads idle), in the brain's own action map
+       * `<characterId>:input`, which it deletes with itself. */
+      bindings: ActionBindings<TActions>;
+      inputMap?: never;
+    }
+  | {
+      /**
+       * An input map JSON's id (`*.inputMap.json`) in place of `bindings`: the brain reads that
+       * map, which the scene load creates for a scene whose JSON names it (the boot for an
+       * app-wide one), so a help view (`getInputHelp`) lists the player's controls and a rebind
+       * (`getActionMap(id).setBindings`) changes them. The map needs the brain's movement actions,
+       * and its `jump`, `run` and `crouch` are `BUTTON`s (one it hasn't reads idle); the brain
+       * throws at its creation otherwise, and when the map isn't created. The brain neither owns
+       * nor deletes it, and the map's scene is its JSON's, so there's no `sceneId`. While the map
+       * doesn't exist (a character kept into a scene that doesn't name it) the brain reads nothing.
+       */
+      inputMap: PlayerBrainInputMapId<TMoveActions>;
+      bindings?: never;
+      sceneId?: never;
+    };
 
 /** The params every player brain has. */
 export type PlayerBrainCommonParams = {
@@ -55,14 +108,15 @@ export type PlayerBrainCommonParams = {
   /** Turn toward the move direction while moving: sets the controller's `turnToMoveDirection`
    * unless the character's `config` gives it. Default: off for `TANK`, on for the others. */
   turnToMoveDirection?: boolean;
-  /** The brain's action map is active only while this scene is the current one (and listed under
-   * it in the debugger's key shortcuts). Leave it out for a character that lives across scenes. */
+  /** With `bindings`: the brain's action map is active only while this scene is the current one
+   * (and listed under it in the debugger's key shortcuts). Leave it out for a character that lives
+   * across scenes. (An `inputMap`'s scene is its JSON's.) */
   sceneId?: string;
 };
 
 /**
  * The `TANK` player brain's params: turn bindings turn the character, forward bindings move it
- * along its facing. Its action map is `<characterId>:input`.
+ * along its facing. Its action map is `<characterId>:input`, or the `inputMap` it names.
  * @example
  * ```ts
  * const params: TankBrainParams = {
@@ -80,16 +134,17 @@ export type PlayerBrainCommonParams = {
  * };
  * ```
  */
-export type TankBrainParams = PlayerBrainCommonParams & {
-  /** Each action's bindings (an action without any reads idle). */
-  bindings: ActionBindings<TankBrainActions>;
-};
+export type TankBrainParams = PlayerBrainCommonParams &
+  PlayerBrainInput<TankBrainActions, TankBrainMoveActions>;
 
 /** The `WORLD_FIXED` player brain's params: `move` goes North (-Z), South, West (-X) and East.
- * Its action map is `<characterId>:input`. */
-export type WorldFixedBrainParams = PlayerBrainCommonParams & {
-  /** Each action's bindings (an action without any reads idle). */
-  bindings: ActionBindings<DirectionalBrainActions>;
+ * Its action map is `<characterId>:input`, or the `inputMap` it names. */
+export type WorldFixedBrainParams = PlayerBrainCommonParams &
+  PlayerBrainInput<DirectionalBrainActions, DirectionalBrainMoveActions> &
+  WorldFixedBrainTurnParams;
+
+/** The `WORLD_FIXED` and `CAMERA_RELATIVE` brains' turn params. */
+export type WorldFixedBrainTurnParams = {
   /** When the move stops, keep turning in place (at `rotateSpeed`) until the character faces the
    * last direction it moved in: a tap turns it all the way. Sets the controller's
    * `turnToLastMoveDirection` unless the character's `config` gives it; the brain reads the
@@ -128,7 +183,7 @@ const DIRECTIONAL_ACTIONS = {
   ...COMMON_ACTIONS,
 } as const satisfies ActionDefs;
 
-/** A player brain's action map id: `<characterId>:input`. */
+/** A player brain's own action map's id (with `bindings`): `<characterId>:input`. */
 export const getPlayerBrainActionMapId = (characterId: string) => `${characterId}:input`;
 
 /** A run or crouch action into the intent: `HOLD` follows the binding, `TOGGLE` switches on each
@@ -143,35 +198,93 @@ const applyStateAction = (
   else if (action.pressedCount % 2 === 1) intent[key] = !intent[key];
 };
 
-/** The parts every player brain has: the map, jump, run and crouch, and its config defaults. */
+/** The map a brain reads at each step, and its disposal. */
+type BrainMapSource<TActions extends ActionDefs> = {
+  /** Undefined: no map to read now (an input map not created in the current scene). */
+  get: () => ActionMap<TActions> | undefined;
+  dispose: () => void;
+};
+
+/** The brain's own map, built from its `bindings` and deleted with it. */
+const createOwnMapSource = <TActions extends ActionDefs>(
+  characterId: string,
+  actions: TActions,
+  params: PlayerBrainCommonParams & { bindings?: ActionBindings<TActions> }
+): BrainMapSource<TActions> => {
+  const map: ActionMap<TActions> = createActionMap({
+    id: getPlayerBrainActionMapId(characterId),
+    actions,
+    bindings: params.bindings ?? {},
+    sceneId: params.sceneId,
+    // Its bindings are the brain's params, so no input map JSON declares it (p771 D5): a brain
+    // that a help view lists takes an `inputMap`
+    listed: false,
+  });
+  return { get: () => map, dispose: () => map.delete() };
+};
+
+// p771
+/** An input map JSON's map: checked now (it exists, its movement actions are there and every
+ * action the brain reads has its type), then found by id at each step, so a scene's next load,
+ * which creates it again, is read too. Never deleted by the brain. */
+const createInputMapSource = <TActions extends ActionDefs>(
+  kind: string,
+  mapId: string,
+  actions: TActions,
+  moveActionIds: readonly string[]
+): BrainMapSource<TActions> => {
+  const where = `The ${kind} brain's input map "${mapId}"`;
+  const map = getActionMap(mapId);
+  if (!map) {
+    throw new Error(
+      `${where} isn't created: name it in the scene JSON's inputMaps (the scene load creates it), or in none for a map in every scene.`
+    );
+  }
+  for (const [actionId, { type }] of Object.entries(actions)) {
+    const def = map.actions[actionId] as ActionDefs[string] | undefined;
+    if (!def && moveActionIds.includes(actionId)) {
+      throw new Error(`${where} has no "${actionId}" action (${type}), which the brain moves by.`);
+    }
+    if (def && def.type !== type) {
+      throw new Error(`${where}: "${actionId}" is ${def.type}, where the brain reads ${type}.`);
+    }
+  }
+  return {
+    get: () => getActionMap(mapId) as ActionMap<TActions> | undefined,
+    dispose: () => {},
+  };
+};
+
+/** The parts every player brain has: its map, jump, run and crouch, and its config defaults. */
 const createPlayerBrain = <TActions extends ActionDefs & typeof COMMON_ACTIONS>(
   kind: string,
   characterId: string,
   actions: TActions,
-  params: PlayerBrainCommonParams & { bindings: ActionBindings<TActions> },
+  moveActionIds: readonly (keyof TActions & string)[],
+  params: PlayerBrainCommonParams & { bindings?: ActionBindings<TActions>; inputMap?: string },
   configDefaults: CharacterConfigValues,
   thinkMove: (map: ActionMap<TActions>, intent: CharacterIntent, step: number, dt: number) => void
 ): ActorBrain<CharacterIntent> => {
-  const map: ActionMap<TActions> = createActionMap({
-    id: getPlayerBrainActionMapId(characterId),
-    actions,
-    bindings: params.bindings,
-    sceneId: params.sceneId,
-  });
-  // The actions every player brain has (a generic map can't name them)
-  const common = map as unknown as ActionMap<typeof COMMON_ACTIONS>;
+  const source =
+    params.inputMap === undefined
+      ? createOwnMapSource(characterId, actions, params)
+      : createInputMapSource(kind, params.inputMap, actions, moveActionIds);
   const runMode = params.runMode ?? 'TOGGLE';
   const crouchMode = params.crouchMode ?? 'TOGGLE';
   return {
     kind,
     configDefaults: Object.freeze(configDefaults),
     think: (intent, step, dt) => {
+      const map = source.get();
+      if (!map) return;
       thinkMove(map, intent, step, dt);
+      // The actions every player brain has (a generic map can't name them)
+      const common = map as unknown as ActionMap<typeof COMMON_ACTIONS>;
       if (common.read('jump').pressedCount > 0) intent.jump = true;
       applyStateAction(intent, 'run', common.read('run'), runMode);
       applyStateAction(intent, 'crouch', common.read('crouch'), crouchMode);
     },
-    dispose: () => map.delete(),
+    dispose: source.dispose,
   };
 };
 
@@ -306,6 +419,7 @@ export const createTankBrain = (
     'TANK',
     characterId,
     TANK_ACTIONS,
+    ['turn', 'forward'],
     params,
     { turnToMoveDirection: params.turnToMoveDirection ?? false },
     (map, intent) => {
@@ -324,6 +438,7 @@ export const createWorldFixedBrain = (
     'WORLD_FIXED',
     characterId,
     DIRECTIONAL_ACTIONS,
+    ['move'],
     params,
     getDirectionalConfigDefaults(params),
     (map, intent, step, dt) => {
@@ -346,6 +461,7 @@ export const createCameraRelativeBrain = (
     'CAMERA_RELATIVE',
     characterId,
     DIRECTIONAL_ACTIONS,
+    ['move'],
     params,
     getDirectionalConfigDefaults(params),
     (map, intent, step, dt) => {

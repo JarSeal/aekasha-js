@@ -160,8 +160,9 @@ const pick = (record: Record<string, string>, ids: Set<string>) =>
 /**
  * An embed profile's data: its scenes (in the profile's order, so its first is
  * `mountAekasha`'s default `sceneId`), their scene files, and the TSL material and PostFX files
- * those scenes list and the generators their procedural sets name. `{ scenes }` in every mode, as a production build has it: the dev registries
- * are for the debugger's asset lists, which an embed doesn't have.
+ * those scenes list and the generators their procedural sets name, and the app's input maps.
+ * `{ scenes, appInputMaps? }` in every mode, as a production build has it: the dev registries are
+ * for the debugger's asset lists, which an embed doesn't have.
  * @param opts.app the app's output (the resolved scenes and every loader)
  * @param opts.debugSceneIds the scenes marked `isDebugScene` (a production build leaves them out)
  * @returns the output, or the problems (a scene that isn't in the data, a debug scene)
@@ -202,9 +203,11 @@ export const selectProfileOutput = (opts: {
       (scene.textureSets ?? []).flatMap((set) => (set.procedural ? [set.procedural.generator] : []))
     )
   );
+  // The app's input maps (p771 D2) are active in every scene, the profile's too
+  const { appInputMaps } = app.json;
   return {
     output: {
-      json: { scenes },
+      json: appInputMaps ? { scenes, appInputMaps } : { scenes },
       loaders: {
         scenes: pick(app.loaders.scenes, new Set(Object.keys(scenes))),
         tslMaterials: pick(app.loaders.tslMaterials, materialIds),

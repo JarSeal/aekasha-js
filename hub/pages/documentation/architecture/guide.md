@@ -153,7 +153,7 @@ production with a few of them ([the debug suite](hub:features/debug-suite#load-i
 | A system that moves bodies                              | `APP_PHYSICS_STEP`, reading step time and a random stream.                                                                                                            |
 | What a character wants to do (AI, script, network peer) | A brain kind ([`registerBrainKind`](api:registerBrainKind)) that writes the intent ([your own brain](hub:features/characters#your-own-brain)).                        |
 | A new way to move a body                                | A controller kind ([`registerControllerKind`](api:registerControllerKind), [controllers](hub:features/characters#controllers)).                                       |
-| Player controls                                         | An action map ([`createActionMap`](api:createActionMap)) in the `GAMEPLAY` context, read at the step ([action maps](hub:features/input#action-maps)).                 |
+| Player controls                                         | An input map JSON next to its scene, named in its `inputMaps`, read at the step ([action maps](hub:features/input#action-maps)).                                      |
 | A debug panel                                           | A `_dbg__` module loaded with `loadDebugModuleAsync`, with a tab from [`createDebuggerTab`](api:createDebuggerTab) ([the debug tab example](hub:examples/debug-tab)). |
 | An engine subsystem every app could opt into            | `src/_engine/features/<name>/`: its entry, its `<Name>Feature.ts`, its debug folder and a Hub page (the engine's own features are the pattern).                       |
 

@@ -1,0 +1,18 @@
+{
+  "$schema": "../../../../.schemas/inputMap.schema.json",
+  "name": "The day",
+  "actions": {
+    "playPause": { "type": "BUTTON", "name": "Play or pause the day" },
+    "hourBack": { "type": "BUTTON", "name": "An hour back" },
+    "hourOn": { "type": "BUTTON", "name": "An hour on" },
+    "faster": { "type": "BUTTON", "name": "Faster" },
+    "slower": { "type": "BUTTON", "name": "Slower" }
+  },
+  "bindings": {
+    "playPause": [{ "device": "KEYBOARD", "keys": [" "] }],
+    "hourBack": [{ "device": "KEYBOARD", "keys": ["ArrowLeft"] }],
+    "hourOn": [{ "device": "KEYBOARD", "keys": ["ArrowRight"] }],
+    "faster": [{ "device": "KEYBOARD", "keys": ["ArrowUp"] }],
+    "slower": [{ "device": "KEYBOARD", "keys": ["ArrowDown"] }]
+  }
+}

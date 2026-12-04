@@ -20,5 +20,6 @@
       "env": { "environmentIntensity": 0.3 }
     }
   ],
-  "worldBounds": { "min": { "y": -50 } }
+  "worldBounds": { "min": { "y": -50 } },
+  "inputMaps": ["coursePlayer"]
 }

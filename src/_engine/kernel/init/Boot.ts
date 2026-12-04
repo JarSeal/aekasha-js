@@ -11,14 +11,19 @@ import {
   PROJECT_METADATA,
 } from '../config/Config';
 import { createAssetsDebugGUI, initAssets } from '../assets/AssetsAPI';
-import { setAppData } from '../scene/AppData';
+import { setAppData, type AppData } from '../scene/AppData';
 import { createHudRoot, getHUDRootCMP, KEEP_IN_VIEWS_CLASS } from '../../ui/core/HUD';
 import {
   registerDefaultDebugKeyBindings,
   registerDefaultProdTestKeyBindings,
 } from '../../debug/DefaultDebugKeyBindings';
 import { addWindowListeners, initMainLoop, registerMainLoopDebugGUI } from '../loop/MainLoop';
-import { createRootScene, getRootScene, registerScenesFromGeneratedData } from '../scene/Scene';
+import {
+  createRootScene,
+  getRootScene,
+  registerScenesFromGeneratedData,
+  type SceneData,
+} from '../scene/Scene';
 import { isCurrentlyLoading } from '../scene/SceneLoader';
 // The editor views' HUD rule (the kit's own styles come with HUD.ts, p803 D4): the page's
 // (page.scss) are InitEngine's, which a mounted engine (mountAekasha) doesn't import (p611 D6)
@@ -120,6 +125,7 @@ export const bootEngineAsync = async ({ config, data, features, start, hudSlot }
   checkFeatures(features);
   checkSceneFeatures(data.json.scenes, features);
   setAppData(data);
+  const inputMapsLoad = loadInputMapsAtBoot(data);
   addWindowListeners();
   startBrowserBehaviorAtBoot();
   startFullscreenOnFirstInputAtBoot();
@@ -163,6 +169,10 @@ export const bootEngineAsync = async ({ config, data, features, start, hudSlot }
   // hook sees every scene (the sky box registers the scenes' sky boxes)
   registerScenesFromGeneratedData();
 
+  // The app-wide input maps, and the scene hooks that create a scene's: here, at a fixed place
+  // among the hooks, whenever the module arrived, and before the app's start reads a map
+  (await inputMapsLoad)?.startInputMaps();
+
   // The debug tools, the features' debug hooks and the test bridge, before the first scene load
   if (IS_DEBUG_ENV || IS_PROD_TEST_MODE) await bootDebugToolsAsync(featureHost.debugHooks);
 
@@ -195,6 +205,17 @@ export const bootEngineAsync = async ({ config, data, features, start, hudSlot }
 /** The mode the config's per-mode settings are read for */
 const getBootMode = (): BrowserBehaviorMode =>
   IS_DEBUG_ENV ? 'debug' : IS_PROD_TEST_MODE ? 'prodTest' : 'prod';
+
+// p771 D2
+/** The input maps' module, imported only when the data has an input map (a scene's or an
+ * app-wide one), so an app without any loads none of it. Started here, at the data, so its chunk
+ * arrives while the features install; the boot awaits it after them. */
+const loadInputMapsAtBoot = ({ json }: AppData) => {
+  const hasInputMaps =
+    (json.appInputMaps as unknown[] | undefined)?.length ||
+    Object.values(json.scenes).some((scene) => (scene as SceneData).inputMaps?.length);
+  return hasInputMaps ? import('../input/InputMapLoad') : null;
+};
 
 // p770 D13
 /** `fullscreenOnFirstInput`: its module only when the mode asks for it. */

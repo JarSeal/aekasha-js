@@ -5,5 +5,6 @@
   "isDebugScene": true,
   "name": "Asset compare (texture codecs)",
   "description": "The KTX2 codec variants of devTools/assetPipeline/fixtures/assetCompareVariants.ts (run it first) against their uncompressed baselines. A tiled rock ground at grazing angles, a MetalRust sphere and the metal toolbox prop, built twice (slots A and B); V switches between them. Debug env: the scene's own \"Asset compare\" tab picks the variants, shows each texture's file size and VRAM, and measures every variant on this device and checks the fixture's collider copies against their sources.",
-  "skyboxes": ["assetCompare"]
+  "skyboxes": ["assetCompare"],
+  "inputMaps": ["assetCompare"]
 }

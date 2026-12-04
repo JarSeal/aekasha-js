@@ -1,16 +1,11 @@
-import type { CMPAttr, CMPHandle } from '../../core/CMPTypes';
+import type { CMPHandle } from '../../core/CMPTypes';
 import type { InputGlyphFamily } from '../../components/GamepadGlyphs';
 import { CMP, classes } from '../../core/CMP';
 import { announce } from '../../components/Announcer';
 import { createButton } from '../../components/Button';
 import { createInputGlyph, type InputGlyphInput } from '../../components/InputGlyph';
 import { swallowNextKeyUp } from '../../overlays/OverlayStack';
-import {
-  getBindingInputs,
-  getPromptDevice,
-  onPromptDeviceChange,
-  type InputPromptBinding,
-} from '../InputPrompt';
+import { getBindingInputs, getPromptDevice, onPromptDeviceChange } from '../InputPrompt';
 import {
   applySlotInput,
   canSlotTake,
@@ -22,91 +17,21 @@ import {
   replaceSlotInput,
   type BindSlot,
   type CapturedInput,
-  type ControlsActionType,
   type ControlsColumn,
   type SlotConflict,
 } from './ControlsBindings';
 import { startCapture, type CaptureCancel } from './ControlsCapture';
+import type {
+  ControlsAction,
+  ControlsBinding,
+  ControlsPage,
+  ControlsPageProps,
+  ControlsPageTexts,
+  ControlsRebind,
+  ControlsSection,
+} from './ControlsPageTypes';
 import './ControlsPage.scss';
 import '../../styles/kit.scss';
-
-export type { ControlsActionType, ControlsColumn } from './ControlsBindings';
-
-/** One binding of an action, in the action map's shapes (`map.getBindings(id)` as it is). */
-export type ControlsBinding = InputPromptBinding;
-
-/**
- * One action of a {@link ControlsPage}: a row, from the action map's definition and bindings.
- * @template B the bindings' type (the action map's `ActionBinding`), which `onRebind` gives back
- */
-export type ControlsAction<B extends ControlsBinding = ControlsBinding> = {
-  /** Its id in the map: `ControlsRebind.action`. */
-  id: string;
-  /** Its name in the row ('Jump'; the map's `actions[id].name`). */
-  name: string;
-  /** A line under the name. */
-  description?: string;
-  /** Its type (`actions[id].type`, default 'BUTTON'): a column with no binding gets an empty
-   * slot only for a button. */
-  type?: ControlsActionType;
-  /** Its bindings now (`map.getBindings(id)`). */
-  bindings: readonly B[];
-  /** What "Reset to defaults" puts back (default: `bindings` at creation). */
-  defaults?: readonly B[];
-  /** The actions whose inputs may collide (default: one group for all): a menu map's actions
-   * apart from gameplay's, so Enter in both is no conflict. */
-  group?: string;
-  /** Shown but not rebindable (Pause on Escape). Default true. */
-  rebindable?: boolean;
-};
-
-/** A rebinding {@link ControlsPageProps.onRebind} reports: an action's whole new bindings. */
-export type ControlsRebind<B extends ControlsBinding = ControlsBinding> = {
-  /** The action's id. */
-  action: string;
-  /** Its new bindings, a new list: `map.setBindings(action, bindings)`. */
-  bindings: readonly B[];
-  /** The column rebound (null for a reset). */
-  column: ControlsColumn | null;
-  /** A capture, the other side of a swap, or "Reset to defaults". */
-  reason: 'rebind' | 'swap' | 'reset';
-};
-
-/** The controls page's texts (each has a default: an app's language replaces them). */
-export type ControlsPageTexts = {
-  /** The first column's header ('Action'). */
-  actionHeader: string;
-  /** The keyboard and mouse column's header ('Keyboard and mouse'). */
-  keyboardHeader: string;
-  /** The gamepad column's header ('Gamepad'). */
-  gamepadHeader: string;
-  /** An empty slot's text ('Unbound'). */
-  unbound: string;
-  /** A keyboard slot's text while capturing ('Press a key'). */
-  pressKey: string;
-  /** A gamepad slot's text while capturing ('Press a button'). */
-  pressButton: string;
-  /** What a capture's start announces ('Press a key or mouse button for Jump. Escape cancels.'). */
-  capturing: (action: string, column: ControlsColumn) => string;
-  /** A slot's part ('Up', 'Down', 'Left', 'Right', 'Negative', 'Positive'). */
-  parts: Readonly<Record<'up' | 'down' | 'left' | 'right' | 'negative' | 'positive', string>>;
-  /** The conflict's text after the input's glyph ('Also bound to Interact.'). */
-  conflict: (other: string) => string;
-  /** The conflict's swap ('Swap'). */
-  swap: string;
-  /** The conflict's keep both ('Keep both'). */
-  keepBoth: string;
-  /** The conflict's cancel ('Cancel'). */
-  cancel: string;
-  /** The reset button ('Reset to defaults'). */
-  reset: string;
-  /** What a rebind announces ('Jump: F'). */
-  rebound: (action: string, input: string) => string;
-  /** What a capture ended without an input announces ('Jump not changed'). */
-  notChanged: (action: string) => string;
-  /** What the reset button announces ('Controls reset to defaults'). */
-  resetDone: string;
-};
 
 const DEFAULT_TEXTS: ControlsPageTexts = {
   actionHeader: 'Action',
@@ -135,65 +60,6 @@ const DEFAULT_TEXTS: ControlsPageTexts = {
   resetDone: 'Controls reset to defaults',
 };
 
-/**
- * What {@link createControlsPage} shows.
- * @template B the bindings' type (the action map's `ActionBinding`)
- */
-export type ControlsPageProps<B extends ControlsBinding = ControlsBinding> = {
-  /** The actions, a row each, in order. */
-  actions: readonly ControlsAction<B>[];
-  /** An action's bindings changed (a capture, a swap's other side, a reset): the app applies them
-   * (`map.setBindings`) and persists them. The page shows them already. */
-  onRebind: (change: ControlsRebind<B>) => void;
-  /** The columns, in order (default both). */
-  columns?: readonly ControlsColumn[];
-  /** The table's name (default 'Controls'). */
-  label?: string;
-  /** The gamepad's family, whose labels the gamepad column shows. Default: the input prompts'
-   * (`setPromptDevice`), followed as it changes; `GENERIC` before a gamepad was seen. */
-  family?: InputGlyphFamily;
-  /** A capture ends after this long without an input (default 8000 ms; 0: never). A gamepad has
-   * no Escape that isn't a button to bind. */
-  captureTimeoutMs?: number;
-  /** Shows "Reset to defaults" under the table (default true; false in a settings menu, whose
-   * "Reset page" calls `reset()`). */
-  showReset?: boolean;
-  /** A capture started or ended: the app turns its menu map off meanwhile (a gamepad's press goes
-   * to the action maps too, which nothing on the page can stop). */
-  onCaptureChange?: (capturing: boolean) => void;
-  /** Its texts, each over the default. */
-  texts?: Partial<ControlsPageTexts>;
-  /** Extra classes for its element. */
-  class?: string | string[];
-  /** Extra attributes for its element. */
-  attr?: CMPAttr;
-  /** Its element id (default: a generated one, not written to the element). */
-  id?: string;
-};
-
-/**
- * A controls page {@link createControlsPage} made: its CMP and its controls.
- * @template B the bindings' type (the action map's `ActionBinding`)
- */
-export type ControlsPage<B extends ControlsBinding = ControlsBinding> = {
-  /** Its element (`.aekControlsPage`): add it where it goes (a settings menu page's `content`). */
-  cmp: CMPHandle;
-  /** Puts every action's defaults back, reporting each one that changes. */
-  reset: () => void;
-  /** Replaces the actions (another map). */
-  setActions: (actions: readonly ControlsAction<B>[]) => void;
-  /** Shows an action's bindings changed elsewhere (a loaded save); reports nothing. */
-  setBindings: (actionId: string, bindings: readonly B[]) => void;
-  /** An action's bindings as the page shows them (null: no such action) */
-  getBindings: (actionId: string) => readonly B[] | null;
-  /** Whether it's waiting for an input */
-  isCapturing: () => boolean;
-  /** Ends a capture or a conflict's question without a change. */
-  cancelCapture: () => void;
-  /** Shows the gamepad column with a family's labels (null: follow the input prompts'). */
-  setFamily: (family: InputGlyphFamily | null) => void;
-};
-
 /** One row's action and state */
 type RowEntry<B extends ControlsBinding> = {
   action: ControlsAction<B>;
@@ -201,6 +67,8 @@ type RowEntry<B extends ControlsBinding> = {
   defaults: readonly B[];
   rowCmp: CMPHandle | null;
   nameId: string;
+  /** The `tbody` of its section */
+  body: CMPHandle;
 };
 
 /** A slot the page is capturing for, or asking about */
@@ -232,9 +100,12 @@ const readGlyphNames = (elem: Element) =>
  * Creates a controls page: an action map's actions as rows, each with its binding per
  * device as glyphs, rebound by capturing the next key, mouse button or gamepad button. The page
  * reports each action's new bindings (`onRebind`) and its owner applies and persists them.
- * - Parts: `.aekControlsPage` > `__table` (a `table`: `__columnHeader`s, a `__row` per action,
- *   `data-action`, its `__action` row header with `__actionName` and `__actionDescription`, a
- *   `__cell` per column, `data-column`) holding its `__bind` buttons (`data-part` for an axis' or a
+ * - Parts: `.aekControlsPage` > `__table` (a `table`: `__columnHeader`s, then a `__rows` body per
+ *   section, `data-section`, its first row `__sectionRow` with the `__section` header (`__sectionTitle`,
+ *   `__sectionDescription`), the actions without a section in a body of their own before them; a
+ *   `__row` per action, `data-action`, its `__action` row header with `__actionName` and
+ *   `__actionDescription` (with an icon: `__actionIcon` and both in `__actionLabel`), a `__cell` per
+ *   column, `data-column`) holding its `__bind` buttons (`data-part` for an axis' or a
  *   composite's key, `data-empty`, `data-capturing`; `__glyphs` or `__text`, a hidden `__partLabel`),
  *   `__fixed` (a binding shown, not rebindable: a stick), `__none`; a `__conflictRow` under a row
  *   with `__conflict` (`__conflictText` with the input's glyph, `__swap`, `__keepBoth`,
@@ -250,38 +121,31 @@ const readGlyphNames = (elem: Element) =>
  *   input), Keep both or Cancel; the focus leaving the question cancels it.
  * - Keys: Tab and the arrows' spatial navigation between its buttons (a game menu's); Enter and
  *   Space on its buttons are kept from the action maps.
- * - Assistive tech: a table named by `label`, a row header per action; a slot button named by its
+ * - Assistive tech: a table named by `label`, a row group header per section, a row header per
+ *   action; a slot button named by its
  *   action, its column, its part and its input ('Jump Keyboard and mouse Space'); a capture's
  *   start, its result and a reset are announced politely; the conflict is a group named by its
  *   text, the focus on Swap.
  * - Motion: a capturing slot's ring pulses (still under reduced motion).
  * @example
  * ```ts
- * import { createActionMap, type ActionBinding, type ActionMap } from 'aekasha';
+ * import { existsOrThrow, getActionMap, getBindingOverrides, type ActionBinding } from 'aekasha';
  * import { createControlsPage } from 'aekasha/ui';
  *
- * const map = createActionMap({
- *   id: 'play',
- *   actions: { jump: { type: 'BUTTON', name: 'Jump' } },
- *   bindings: {
- *     jump: [
- *       { device: 'KEYBOARD', keys: [' '] },
- *       { device: 'GAMEPAD', button: 'SOUTH' },
- *     ],
- *   },
- * });
- * // Any map is an `ActionMap`: its actions by a string id, their bindings `ActionBinding`s
- * const play: ActionMap = map;
+ * // An input map JSON's map (play.inputMap.json), which the scene's load made. Its actions in
+ * // sections by group, from the JSONs: `createInputHelpPage`
+ * const play = existsOrThrow(getActionMap('play'), 'No play map');
  * const controls = createControlsPage<ActionBinding>({
  *   actions: Object.entries(play.actions).map(([id, def]) => ({
  *     id,
  *     name: def.name ?? id,
  *     type: def.type,
  *     bindings: play.getBindings(id),
+ *     defaults: play.getDefaultBindings(id),
  *   })),
  *   onRebind: ({ action, bindings }) => {
  *     play.setBindings(action, bindings);
- *     localStorage.setItem(`bindings.${action}`, JSON.stringify(bindings));
+ *     localStorage.setItem('bindings.play', JSON.stringify(getBindingOverrides(play)));
  *   },
  * });
  * ```
@@ -348,7 +212,9 @@ export const createControlsPage = <B extends ControlsBinding = ControlsBinding>(
     th.textContent = column === 'GAMEPAD' ? texts.gamepadHeader : texts.keyboardHeader;
     columnIds.set(column, th.id);
   }
-  const bodyCmp = tableCmp.add({ tag: 'tbody', class: 'aekControlsPage__rows' });
+  let sections: readonly ControlsSection[] = props.sections ?? [];
+  /** The sections' `tbody`s, the one without a section first */
+  let bodies: CMPHandle[] = [];
 
   /** Every rebindable group's rows with their bindings, the conflict search's candidates */
   const getGroupRows = (rowIndex: number) => {
@@ -468,11 +334,21 @@ export const createControlsPage = <B extends ControlsBinding = ControlsBinding>(
     });
     const th = createPart('th', 'aekControlsPage__action');
     th.scope = 'row';
-    const name = th.appendChild(createPart('span', 'aekControlsPage__actionName'));
+    let label: HTMLElement = th;
+    if (row.action.icon) {
+      // A table cell can't be the grid that puts the icon beside both lines
+      label = th.appendChild(createPart('span', 'aekControlsPage__actionLabel'));
+      const icon = label.appendChild(createPart('span', 'aekControlsPage__actionIcon'));
+      icon.setAttribute('aria-hidden', 'true');
+      icon.innerHTML = row.action.icon;
+    }
+    const name = label.appendChild(createPart('span', 'aekControlsPage__actionName'));
     name.id = row.nameId;
     name.textContent = row.action.name;
     if (row.action.description) {
-      const description = th.appendChild(createPart('span', 'aekControlsPage__actionDescription'));
+      const description = label.appendChild(
+        createPart('span', 'aekControlsPage__actionDescription')
+      );
       description.textContent = row.action.description;
     }
     rowCmp.elem.append(th);
@@ -503,7 +379,7 @@ export const createControlsPage = <B extends ControlsBinding = ControlsBinding>(
     const old = row.rowCmp;
     const next = createRow(rowIndex);
     row.rowCmp = next;
-    bodyCmp.add(next);
+    row.body.add(next);
     if (old) {
       old.elem.before(next.elem);
       old.remove();
@@ -521,7 +397,7 @@ export const createControlsPage = <B extends ControlsBinding = ControlsBinding>(
     }
     rows.forEach((row, index) => {
       row.rowCmp = createRow(index);
-      bodyCmp.add(row.rowCmp);
+      row.body.add(row.rowCmp);
     });
     if (focused && focused.rowIndex !== -1 && focused.column) {
       findSlotButton(focused.rowIndex, focused.column, focused.slotIndex ?? '0')?.focus();
@@ -658,7 +534,7 @@ export const createControlsPage = <B extends ControlsBinding = ControlsBinding>(
       );
     }
     at.conflict = { ...conflict, input, cmp: conflictCmp };
-    bodyCmp.add(conflictCmp);
+    row.body.add(conflictCmp);
     row.rowCmp?.elem.after(conflictCmp.elem);
     group.elem.querySelector<HTMLElement>('button')?.focus();
   };
@@ -712,16 +588,71 @@ export const createControlsPage = <B extends ControlsBinding = ControlsBinding>(
     announce(cmp.elem, texts.capturing(getActionLabel(rows[rowIndex], slot), column));
   }
 
-  const setActions = (actions: readonly ControlsAction<B>[]) => {
+  /** A section's heading row: a row group header across the columns */
+  const addSectionRow = (body: CMPHandle, section: ControlsSection) => {
+    const tr = body.elem.appendChild(createPart('tr', 'aekControlsPage__sectionRow'));
+    const th = tr.appendChild(createPart('th', 'aekControlsPage__section'));
+    th.setAttribute('scope', 'rowgroup');
+    th.setAttribute('colspan', String(columns.length + 1));
+    const title = th.appendChild(createPart('span', 'aekControlsPage__sectionTitle'));
+    title.textContent = section.title;
+    if (section.description) {
+      const description = th.appendChild(createPart('span', 'aekControlsPage__sectionDescription'));
+      description.textContent = section.description;
+    }
+  };
+
+  /** The bodies for the actions' sections (one without actions left out), each action's body */
+  const createBodies = (actions: readonly ControlsAction<B>[]) => {
+    for (const body of bodies) body.remove();
+    const byId = new Map<string, CMPHandle>();
+    const known = new Set(sections.map((section) => section.id));
+    const isLoose = (action: ControlsAction<B>) =>
+      action.section === undefined || !known.has(action.section);
+    // No sections: one body, as always
+    const loose =
+      !sections.length || actions.some(isLoose)
+        ? tableCmp.add({ tag: 'tbody', class: 'aekControlsPage__rows' })
+        : null;
+    bodies = loose ? [loose] : [];
+    for (const section of sections) {
+      if (byId.has(section.id) || !actions.some((action) => action.section === section.id)) {
+        continue;
+      }
+      const body = tableCmp.add({
+        tag: 'tbody',
+        class: 'aekControlsPage__rows',
+        attr: { 'data-section': section.id },
+      });
+      addSectionRow(body, section);
+      byId.set(section.id, body);
+      bodies.push(body);
+    }
+    return (action: ControlsAction<B>) =>
+      (isLoose(action) ? loose : byId.get(action.section as string)) as CMPHandle;
+  };
+
+  const setActions = (
+    actions: readonly ControlsAction<B>[],
+    nextSections?: readonly ControlsSection[]
+  ) => {
     endPending(false);
     for (const row of rows) row.rowCmp?.remove();
-    rows = actions.map((action) => ({
-      action,
-      bindings: action.bindings,
-      defaults: action.defaults ?? action.bindings,
-      rowCmp: null,
-      nameId: `${cmp.id}-action-${rowCount++}`,
-    }));
+    if (nextSections) sections = nextSections;
+    const getBody = createBodies(actions);
+    // In the bodies' order, so the rows' indices follow the table's
+    rows = bodies.flatMap((body) =>
+      actions
+        .filter((action) => getBody(action) === body)
+        .map((action) => ({
+          action,
+          bindings: action.bindings,
+          defaults: action.defaults ?? action.bindings,
+          rowCmp: null,
+          nameId: `${cmp.id}-action-${rowCount++}`,
+          body,
+        }))
+    );
     redrawAll();
   };
 

@@ -15,19 +15,25 @@ The example is a scene folder, `src/app/examples/gameHud/`, split by what each f
   production build registers no built-in icon), and `exampleGameHud.scss`, the HUD's layout.
 
 The player is a dynamic [character](hub:features/characters) on a `CAMERA_RELATIVE` brain: W A S
-D or the left stick move it along the camera's view. Its map, `exampleGameHudPlayer:input`, is
-one of the two the controls page rebinds.
+D or the left stick move it along the camera's view. Its map, the input map JSON
+`exampleGameHudPlayer` (its brain's `inputMap`), is one of the two the controls page rebinds.
 
 ## The game's actions
 
-The game's own actions are an action map of the `GAMEPLAY` context: a keyboard or mouse binding
-and a gamepad binding for each, both always on. The HUD's prompts and the controls page read
-these bindings, so a rebinding shows everywhere.
+The game's own actions are an input map JSON of the `GAMEPLAY` context: a keyboard or mouse
+binding and a gamepad binding for each, both always on. The HUD's prompts and the controls page
+read these bindings, so a rebinding shows everywhere.
+
+<<< src/app/examples/gameHud/exampleGameHud.inputMap.json
+
+The scene JSON names the game's four maps in `inputMaps` (the character's, the game's, the
+conversation's and the menus'), so the scene load creates them before the scene file runs, and
+the scene file gets each by its id:
 
 <<< src/app/examples/gameHud/exampleGameHud.ts#game-hud-actions
 
-- The `name`s are what the controls page shows. The brain's map names its own (move, jump, run,
-  crouch).
+- The `name`s are what the controls page shows. The character's map names its own (move, jump,
+  run, crouch).
 - The HUD is UI, so the game reacts at the press: `onPressed` and `onReleased` call back at the
   device's event ([reading actions](hub:features/input#reading-actions)).
 - The mouse wheel picks the next or previous item. It's an engine mouse binding
@@ -191,9 +197,11 @@ And the scene shows it:
 
 <<< src/app/examples/gameHud/exampleGameHud.ts#game-hud-conversation
 
-- A conversation turns the `GAMEPLAY` context off and its own `DIALOGUE` context on, so the
-  character stands still and E or `SOUTH` confirm: a focused choice is clicked, else the line
-  goes on (`confirm()`).
+<<< src/app/examples/gameHud/exampleGameHudDialogue.inputMap.json
+
+- A conversation turns the `GAMEPLAY` context off and its own `DIALOGUE` context on (its map's
+  JSON `context`), so the character stands still and E or `SOUTH` confirm: a focused choice is
+  clicked, else the line goes on (`confirm()`).
 - `focus()` puts the focus in the box, so Enter, Space and the arrows are the box's too.
 - While it shows, the bars and the hotbar are hidden by an attribute the scene sets on the HUD
   root, which the stylesheet reads.
@@ -217,6 +225,8 @@ on, its `onClose` the other way round. The keyboard's arrows, Enter and Escape a
 so the menu's map binds only the gamepad:
 
 <<< src/app/examples/gameHud/exampleGameHudMenus.ts#game-hud-menu-gamepad
+
+<<< src/app/examples/gameHud/exampleGameHudMenu.inputMap.json
 
 - The d-pad calls the menu's `navigation.move`: the focus moves by position, so the inventory's
   grids and the settings' fields need no order of their own.

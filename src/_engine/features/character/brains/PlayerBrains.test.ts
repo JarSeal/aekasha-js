@@ -1,14 +1,23 @@
-import { afterEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, describe, expect, expectTypeOf, it, vi } from 'vitest';
 import { playActionRecording } from '../../../kernel/input/ActionRecording';
-import { getActionMap, sampleActions } from '../../../kernel/input/Actions';
-import type { ActionFrame, ActionFrameState } from '../../../kernel/input/ActionTypes';
+import {
+  createActionMapFromData,
+  getActionMap,
+  getActionMaps,
+  sampleActions,
+} from '../../../kernel/input/Actions';
+import type { ActionDefs, ActionFrame, ActionFrameState } from '../../../kernel/input/ActionTypes';
 import { clearIntentSubStep, createIntent } from '../CharacterIntent';
 import type { CharacterIntent } from '../CharacterTypes';
 import type { ActorBrain } from '../ActorTypes';
 import {
+  createTankBrain,
   createWorldFixedBrain,
   getPlayerBrainActionMapId,
-  type WorldFixedBrainParams,
+  type DirectionalBrainMoveActions,
+  type PlayerBrainInputMapId,
+  type TankBrainMoveActions,
+  type WorldFixedBrainTurnParams,
 } from './PlayerBrains';
 
 // The brains are driven by a replayed recording of their action map (no bindings, so no device),
@@ -45,7 +54,7 @@ afterEach(() => {
  * steps 0..lastStep, calling `beforeThink` first (code writing the intent), and returns the
  * intent's faceYaw after each step's think. */
 const runBrain = (
-  params: Omit<WorldFixedBrainParams, 'bindings'>,
+  params: WorldFixedBrainTurnParams,
   moves: { [step: number]: ActionFrameState },
   lastStep: number,
   beforeThink?: (intent: CharacterIntent, step: number) => void
@@ -176,5 +185,95 @@ describe('turnToLastMoveDirection', () => {
     });
     // Neither the move nor its release replaces code's faceYaw
     expect(faceYaws).toEqual([null, 1, 1, 1, 1, 1, 1]);
+  });
+});
+
+// p771
+describe('inputMap', () => {
+  /** An input map JSON's map, as the scene load creates it */
+  const createDataMap = (actions: ActionDefs) =>
+    createActionMapFromData({ id: 'walkMap', actions, sceneId: 'brainScene' });
+  const WALK_ACTIONS = {
+    move: { type: 'AXIS_2D', name: 'Move' },
+    jump: { type: 'BUTTON', name: 'Jump' },
+  } as const;
+  // No input map is declared in the engine's tests (InputMapDefs is the app's)
+  const WALK_MAP = 'walkMap' as never;
+
+  afterEach(() => getActionMap('walkMap')?.delete());
+
+  /** Plays `frames` through the map (when it exists), one think per step, and returns the intents' moves and jumps. */
+  const think = (frames: ActionFrame[], lastStep: number) => {
+    const map = getActionMap('walkMap');
+    if (map) playActionRecording(map, { mapId: map.id, firstStep: 0, lastStep, frames });
+    const intent = createIntent();
+    const seen: [number, number, boolean][] = [];
+    for (let step = 0; step <= lastStep; step++) {
+      sampleActions(step);
+      brain!.think(intent, step, DT);
+      seen.push([intent.moveX, intent.moveZ, intent.jump]);
+      clearIntentSubStep(intent);
+    }
+    return seen;
+  };
+
+  it('reads the input map, makes no map of its own and leaves it at its disposal', () => {
+    createDataMap(WALK_ACTIONS);
+    brain = createWorldFixedBrain({ inputMap: WALK_MAP }, 'brainTest');
+    expect(getActionMap(getPlayerBrainActionMapId('brainTest'))).toBeUndefined();
+    const frames = [{ step: 1, actions: { move: UP, jump: { isDown: true, pressedCount: 1 } } }];
+    expect(think(frames, 2)).toEqual([
+      [0, 0, false],
+      [0, -1, true],
+      [0, 0, false],
+    ]);
+    brain.dispose?.();
+    brain = null;
+    expect(getActionMap('walkMap')).toBeDefined();
+  });
+
+  it('reads the map the scene’s next load made, and nothing while there is none', () => {
+    createDataMap(WALK_ACTIONS);
+    brain = createWorldFixedBrain({ inputMap: WALK_MAP }, 'brainTest');
+    getActionMap('walkMap')!.delete();
+    expect(think([], 0)).toEqual([[0, 0, false]]);
+    createDataMap(WALK_ACTIONS);
+    expect(think([{ step: 0, actions: { move: RIGHT } }], 0)).toEqual([[1, 0, false]]);
+  });
+
+  it('reads an action the map hasn’t as idle (run, crouch)', () => {
+    createDataMap(WALK_ACTIONS);
+    brain = createWorldFixedBrain({ inputMap: WALK_MAP }, 'brainTest');
+    expect(think([], 0)).toEqual([[0, 0, false]]);
+  });
+
+  it('throws for a map that isn’t created, a movement action missing or a wrong type', () => {
+    const count = getActionMaps().length;
+    expect(() => createWorldFixedBrain({ inputMap: WALK_MAP }, 'brainTest')).toThrow(
+      'The WORLD_FIXED brain\'s input map "walkMap" isn\'t created'
+    );
+    createDataMap(WALK_ACTIONS);
+    expect(() => createTankBrain({ inputMap: WALK_MAP }, 'brainTest')).toThrow(
+      'has no "turn" action (AXIS_1D)'
+    );
+    createDataMap({ move: { type: 'AXIS_2D' }, run: { type: 'AXIS_1D' } });
+    expect(() => createWorldFixedBrain({ inputMap: WALK_MAP }, 'brainTest')).toThrow(
+      '"run" is AXIS_1D, where the brain reads BUTTON'
+    );
+    expect(getActionMaps()).toHaveLength(count + 1);
+  });
+
+  it('types the ids of the maps that have the brain’s actions', () => {
+    type Defs = {
+      walk: { move: { type: 'AXIS_2D' }; jump: { type: 'BUTTON' } };
+      drive: { turn: { type: 'AXIS_1D' }; forward: { type: 'AXIS_1D' } };
+      badJump: { move: { type: 'AXIS_2D' }; jump: { type: 'AXIS_1D' } };
+    };
+    expectTypeOf<
+      PlayerBrainInputMapId<DirectionalBrainMoveActions, Defs>
+    >().toEqualTypeOf<'walk'>();
+    expectTypeOf<PlayerBrainInputMapId<TankBrainMoveActions, Defs>>().toEqualTypeOf<'drive'>();
+    // eslint-disable-next-line @typescript-eslint/no-empty-object-type -- no map declared
+    expectTypeOf<PlayerBrainInputMapId<TankBrainMoveActions, {}>>().toEqualTypeOf<never>();
   });
 });

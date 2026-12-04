@@ -11,7 +11,6 @@ import {
   createCameraEntity,
   getActiveCameraId,
   setMainCamera,
-  createActionMap,
   ComponentType,
   getECSWorld,
   getEntityIdByAppId,
@@ -19,6 +18,7 @@ import {
   registerOnSceneEnter,
   registerOnSceneExit,
   existsOrThrow,
+  getActionMap,
   mergeGeometryParts,
 } from 'aekasha';
 import type { ECSWorld, MergePart, MeshProps } from 'aekasha';
@@ -601,17 +601,12 @@ const createFollowCamera = ({ world }: WorldContext, crateStackId: number) => {
 };
 
 /**
- * C switches between the overview and the follow camera: a scene action map (replaced on the next
- * visit by its id), with exact modifiers, so Ctrl+C isn't a switch.
+ * C switches between the overview and the follow camera: the scene JSON's input map
+ * (`largeWorld.inputMap.json`, which the load creates for this scene), with exact modifiers, so
+ * Ctrl+C isn't a switch.
  */
 const createCameraToggle = (world: ECSWorld) => {
-  const actions = createActionMap({
-    id: 'largeWorld',
-    sceneId: LARGE_WORLD_SCENE_ID,
-    ignoreModifiers: false,
-    actions: { toggleCamera: { type: 'BUTTON', name: 'Switch the overview and dynamic cameras' } },
-    bindings: { toggleCamera: [{ device: 'KEYBOARD', keys: ['c'] }] },
-  });
+  const actions = existsOrThrow(getActionMap('largeWorld'), 'No largeWorld input map.');
   actions.onPressed('toggleCamera', () => {
     const overviewId = getEntityIdByAppId('largeWorldOverview', world);
     const followId = getEntityIdByAppId('largeWorldDynamicCamera', world);

@@ -197,14 +197,64 @@ const controls = createControlsPage<ActionBinding>({
   and an action with `rebindable: false` are shown, not rebound.
 - **Reset to defaults** (`showReset`; in a settings menu its page's `onReset` calls `reset()`)
   reports each action that differs from its `defaults`.
+- **Sections.** `sections` (`{ id, title, description? }`) put the rows under headings, each
+  action naming its `section`; an action in none (or in one the page lacks) goes first, under no
+  heading, and a section with no actions isn't shown. An action's `icon` (HTML) and
+  `description` go beside its name. `setActions(actions, sections?)` keeps the sections when
+  none are given.
 - The gamepad column's labels follow the [prompts'](#input-prompts) family; `setFamily` fixes
   them. Its texts are one `texts` object, for your language.
 
 | Controls page     |                                                                                                                                           |
 | ----------------- | ----------------------------------------------------------------------------------------------------------------------------------------- |
 | Props             | [`ControlsPageProps`](api:ControlsPageProps), [`ControlsAction`](api:ControlsAction), [`ControlsRebind`](api:ControlsRebind)             |
-| Parts             | `.aekControlsPage` holding `__table` (a `__row` per action: `__action`, a `__cell` per column with `__bind` slots), `__conflictRow`, `__footer` (`__reset`) |
+| Parts             | `.aekControlsPage` holding `__table` (a `__rows` body per section, its `__sectionRow` with `__section`: `__sectionTitle`, `__sectionDescription`; a `__row` per action: `__action` (`__actionIcon`, `__actionName`, `__actionDescription`), a `__cell` per column with `__bind` slots), `__conflictRow`, `__footer` (`__reset`) |
 | States            | A slot's `data-capturing`, `data-empty`, `data-part`                                                                                      |
 | Custom properties | `--aek-controls-page-capture-color`                                                                                                       |
 | Keys              | Enter or Space on a slot captures; Escape cancels; the conflict's buttons                                                                 |
-| Assistive tech    | A native table, each slot named by its action, column, part and input; the capture's start and its result announced                     |
+| Assistive tech    | A native table, a row group header per section, each slot named by its action, column, part and input; the capture's start and its result announced |
+
+## Help pages
+
+[`createInputHelpPage`](api:createInputHelpPage) is a controls page over the controls an app
+declares as [input map JSONs](hub:features/input#action-maps): the engine's
+[`getInputHelp`](api:getInputHelp) gives the data, a section per group, then one per map for its
+actions in no group. With `getMap` it's the settings screen as well: an action of a map that's
+there shows its live bindings and is rebound through it.
+
+```ts
+import { getActionMap, getBindingOverrides, getInputHelp } from 'aekasha';
+import { createInputHelpPage } from 'aekasha/ui';
+
+const help = createInputHelpPage({
+  help: getInputHelp('level1'),
+  getMap: getActionMap,
+  onRebind: ({ mapId }) => {
+    const map = getActionMap(mapId);
+    if (map) save(mapId, getBindingOverrides(map)); // Its differences from the JSON
+  },
+});
+```
+
+::: demo inputHelpPage
+:::
+
+- **Read-only.** A map `getMap` doesn't return (none given, another scene's, not loaded yet)
+  shows its JSON's defaults, not rebindable; without any `getMap` the page is a help page.
+  `showReset` defaults to whether a row is rebindable.
+- **Rebinds.** A capture, a swap's other side or a reset finds the map again (a scene's next
+  load makes it anew), writes it with `setBindings`, then calls `onRebind` with `mapId` and
+  `actionId`. Persist the map's [overrides](hub:features/input#saved-rebinds), not the list.
+- **Conflicts** are looked for among the actions of a map's context, so a menu's keys and the
+  game's don't collide; `conflictGroup: () => 'all'` when two contexts are on together.
+- `refresh()` reads the maps again after a scene load or `applyBindingOverrides`; `setHelp`
+  shows another help (another scene's, or a filtered one).
+- The kit imports no engine code, so its types are structural copies the engine's result and
+  maps fit: [`InputHelpData`](api:InputHelpData), [`InputHelpLiveMap`](api:InputHelpLiveMap).
+- The [input help example](hub:examples/input-help) opens one in a dialog.
+
+| Help page      |                                                                                                                           |
+| -------------- | ------------------------------------------------------------------------------------------------------------------------- |
+| Props          | [`InputHelpPageProps`](api:InputHelpPageProps), [`InputHelpData`](api:InputHelpData), [`InputHelpRebind`](api:InputHelpRebind) |
+| Parts, keys    | The controls page's; a row's `data-action` is `<mapId>/<actionId>`, a section's `data-section` `group:<id>` or `map:<id>`  |
+| Assistive tech | The controls page's                                                                                                       |

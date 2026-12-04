@@ -154,6 +154,8 @@ const APP_ASSET_FOLDERS = [
   'geometries',
   'importedAssets',
   'impostors',
+  // p771: the input maps several scenes name (`*.inputMap.json`)
+  'inputMaps',
   'lights',
   'materials',
   'meshes',
