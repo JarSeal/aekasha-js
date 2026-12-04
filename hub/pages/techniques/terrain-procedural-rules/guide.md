@@ -32,7 +32,7 @@ Everything on [Single-layer terrain](hub:techniques/terrain-single-layer) applie
 
 - **Fetches per pixel** ([the formula](hub:techniques#the-performance-formula)): the layers' (`P × L × A × T`) plus one per rule with noise (each at its own scale), plus the paint's splat maps in a combo. 4 `LITE` layers, 3 rules of which 2 with noise: 2·4 + 2 = **10**.
 - **ALU:** a rule is a few smoothsteps on values measured once for all rules (the slope's `acos`, the height, the facing's direction), and a multiply-add per layer to composite. No branch: every rule runs on every pixel.
-- **Measured GPU time** (p305 Phase 4, 2026-11-16: Windows Chrome 157 on an AMD RDNA 3 GPU, 1280 × 800, a 64 m block filling the frame from 30 m over its top, the median of 90 frames):
+- **Measured GPU time** (2026-11-16: Windows Chrome 157 on an AMD RDNA 3 GPU, 1280 × 800, a 64 m block filling the frame from 30 m over its top, the median of 90 frames):
 
   | ms                                                 | WebGPU | WebGL2 |
   | -------------------------------------------------- | ------ | ------ |
@@ -53,7 +53,7 @@ Everything on [Single-layer terrain](hub:techniques/terrain-single-layer) applie
 
 ### Per-pixel rules or rules baked into vertex colours
 
-|                      | Per pixel (this page)                                   | Baked into vertex colours (p306's `generateTerrain` v2, CPU)          |
+|                      | Per pixel (this page)                                   | Baked into vertex colours (`generateTerrain`, on the CPU)             |
 | -------------------- | ------------------------------------------------------- | --------------------------------------------------------------------- |
 | GPU                  | The rules' ALU and noise fetches: about 0.01 ms (above) | None for the weights                                                  |
 | Layers               | Up to 16                                                | Up to 5 (`RGBA`)                                                      |
@@ -61,7 +61,7 @@ Everything on [Single-layer terrain](hub:techniques/terrain-single-layer) applie
 | Tuning               | Live (uniforms); a moved snow line needs no rebuild     | A rebake of the mesh                                                  |
 | Gameplay can read it | No (GPU only)                                           | Yes: the CPU knows each vertex's layer (footstep sounds, spawn rules) |
 
-Same spec either way: the rule type (`TerrainRule`, on `aekasha/toolkit/geometry`) is shared, and p306's CPU evaluation reads the same defaults.
+Same spec either way: the rule type (`TerrainRule`, on `aekasha/toolkit/geometry`) is shared, and the CPU's evaluation (`evaluateTerrainRulesCPU`) reads the same defaults.
 
 ## Maps
 
@@ -166,7 +166,7 @@ Uniforms per rule, its tests' only: `terrain_r<i>_slopeMin`, `_slopeMax`, `_slop
 - **Noise on every border:** a rule without noise draws a contour line, which reads as computer-made. 0.2–0.4 of R or G at 30–60 m breaks a snow line; A at 10–20 m roughens a rock edge.
 - **Facing:** snow and moss on the shaded side, dry grass on the sunny one. The direction is a world direction: give the one your sun doesn't come from.
 - **Strength under 1:** a thin layer over another (dust on rock, frost on grass) without hiding it.
-- **Per-pixel vs baked:** bake into vertex colours (p306) when gameplay must know the surface or the GPU budget is tight on many rules with noise; keep them per pixel to tune live and for up to 16 layers.
+- **Per-pixel vs baked:** bake into vertex colours ([Procedural terrain meshes](hub:techniques/terrain-procedural-meshes)) when gameplay must know the surface or the GPU budget is tight on many rules with noise; keep them per pixel to tune live and for up to 16 layers.
 - **A tier's rules:** `quality.LOW.blend` replaces the whole blend: drop the noise (one fetch a rule) or a rule.
 
 ## Pitfalls and checklist
@@ -185,7 +185,7 @@ Uniforms per rule, its tests' only: `terrain_r<i>_slopeMin`, `_slopeMax`, `_slop
 
 ## Template file and example asset ids
 
-- **Blender template:** none (the engine evaluates the rules); the combos' painting templates are p306's.
+- **Blender template:** none (the engine evaluates the rules); the combos paint in the vertex colour and splat map templates (`terrain_vertexColorSplat.blend`, `terrain_splatMap.blend`).
 - **The rule type:** `TerrainRule`, `TERRAIN_RULE_DEFAULTS` (`src/toolkit/geometry/generate/terrain/TerrainRules.ts`, `aekasha/toolkit/geometry`).
 - **The gallery's Rules row** (`terrainGallery`, `?isDebug=true&startScene=terrainGallery`; `src/app/scenes/terrainGallery/rulesRow.ts`): three 64 m blocks on one generated terrain with a cliff band: `RULES` (`grass01`, `rocks02`, `snow01`, `cliffs01`), the splat map combo (a sandy path and mud in the hollows painted) and the 8-layer combo (`grass02` patches and ice on south-facing tops added), the toolkit's tier preset on each. Its tab has sliders for the rocks' slope and noise, the snow line and facing, the cliffs' slope and the height blend.
 - **Rules on the CPU against rules in the shader:** `terrainShowcase`'s procedural block (`src/app/scenes/terrainShowcase/blocks/showcaseProcedural/`, `rulesTerrain`, 64 m at 0.5 m): the alpine slope's sets (`grass01`, `rocks02`, `snow01`, `cliffs02`) laid by its JSON's rules into its vertex colours (`RGB_AO`, the horizon AO in A), and the showcase tab's Procedural rules switch evaluating the same rules per pixel (`RULES`). At this spacing the two `WEIGHTS` views from above differ on 0.9 % of the pixels, all at the layers' edges (the CPU's a little blockier). A rule's ramp under a vertex or two (the alpine's snow at 2 m and 5°) draws the CPU's edge as a staircase along the grid under the height blend: give a baked rule softer ramps (the block's 3 m, 8° and 35°). Its heights are its own (−12 to 13.5 m), so its snow line is 10 m.

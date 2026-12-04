@@ -33,7 +33,7 @@ Everything on [Single-layer terrain](hub:techniques/terrain-single-layer) applie
 
 - **Fetches per pixel** ([the formula](hub:techniques#the-performance-formula)): `DETAIL` adds 1 to the layers' fetches (and saves nothing near the camera). Past the far start: `COLOR_MAP` 1, `AVERAGE_COLOR` 0, plus the weights' own (splat maps, rules' noise); the `farBlend` band pays both.
 - **ALU:** the far surface is a struct built before the branch and the near surface inside it, so a far pixel pays the weights and nothing of the layers.
-- **Measured GPU time** (p305 Phase 7, 2026-11-16: Windows Chrome 157 on an AMD RDNA 3 GPU, the median of three 90-frame medians of the whole frame; the Rules row's 8-layer material on a 64 m block, the four materials swapped onto one block; third person: 1 m over its top at the near edge looking across, the far surface from 40 m):
+- **Measured GPU time** (2026-11-16: Windows Chrome 157 on an AMD RDNA 3 GPU, the median of three 90-frame medians of the whole frame; the Rules row's 8-layer material on a 64 m block, the four materials swapped onto one block; third person: 1 m over its top at the near edge looking across, the far surface from 40 m):
 
   | ms                                                        | own         | `LOW`       | `MEDIUM`    | `HIGH`      | `ULTRA`     |
   | --------------------------------------------------------- | ----------- | ----------- | ----------- | ----------- | ----------- |

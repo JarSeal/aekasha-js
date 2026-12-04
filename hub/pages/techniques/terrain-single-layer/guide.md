@@ -1,6 +1,6 @@
 One texture set tiled over the ground, its repetition broken up by anti-tiling and a macro variation. It's the simplest terrain material and the base of every other technique: a blended terrain is several of these layers mixed by weight, so everything on this page (the two routes, the layer's settings, the tiers, the debug views) applies to the other pages too.
 
-The material is the toolkit's terrain material generator, `createTerrainMaterial` on `aekasha/toolkit/terrain` (and its JSON route, the material `terrain`). The Hub's [Terrain page](hub:features/terrain) has the API; this page is how to set up one layer, what it costs and what it suits.
+The material is the toolkit's terrain material generator, `createTerrainMaterial` on `aekasha/toolkit/terrain` (and its JSON route, the material `terrain`). The [Terrain feature page](hub:features/terrain) has the API; this page is how to set up one layer, what it costs and what it suits.
 
 ## What it is
 
@@ -43,7 +43,7 @@ The material is the toolkit's terrain material generator, `createTerrainMaterial
 
 - **Fetches per pixel** ([the formula](hub:techniques#the-performance-formula)): `P × A + M`. `LITE` (2 textures) with `DUAL_SCALE` (2 taps) and the macro: 2·2 + 1 = **5**. `NONE` without the macro is 2; `HEX` with the macro 7. The `TAPS` debug view shows the count per pixel.
 - **ALU:** `NONE` and `DUAL_SCALE` are a few multiplies. `HEX` hashes a random offset and angle for each of its three lattice vertices, turns each tap's UV and normal, and weighs the taps by height through a contrast curve: about 1 ms more than `NONE` on a block filling the frame (below). The macro is one fetch and a hue turn. A `rotation` adds a sine and a cosine, and is compiled only when given.
-- **Measured GPU time.** Anti-tiling (p305 Phase 2, 2026-11-16: Chrome headless, WebGPU, a 1280 × 800 canvas, one 48 m flat block of `grass01` 30 m below the camera; the frame's GPU time with and without the macro; the repetition figure is the screenshot's high-passed luminance autocorrelation at a shift of 8 px or more, so 0.27 means the tiles line up):
+- **Measured GPU time.** Anti-tiling (2026-11-16: Chrome headless, WebGPU, a 1280 × 800 canvas, one 48 m flat block of `grass01` 30 m below the camera; the frame's GPU time with and without the macro; the repetition figure is the screenshot's high-passed luminance autocorrelation at a shift of 8 px or more, so 0.27 means the tiles line up):
 
   |              | Repetition                   | Frame GPU ms, macro off / on |
   | ------------ | ---------------------------- | ---------------------------- |
@@ -54,7 +54,7 @@ The material is the toolkit's terrain material generator, `createTerrainMaterial
 
   Both modes take the repetition out; the macro doesn't change the figure (the high-pass drops its broad variation) but breaks up the large-scale sameness the eye still sees. WebGL2 renders the same within 0.04 / 255 on average.
 
-  The quality tiers on one layer (p305 Phase 6: Windows Chrome 157 on an AMD RDNA 3 GPU, WebGPU, 1280 × 800, a 12 m block of `rocks01` close up, the median of 90 frames; empty frame 0.12 ms): the block's own fields (`NONE`) 0.19 ms, `LOW` 0.19, `MEDIUM` 0.20, `HIGH` 0.25, `ULTRA` 0.25 (both `HEX`: with one layer `DOMINANT` is `HEX`).
+  The quality tiers on one layer (Windows Chrome 157 on an AMD RDNA 3 GPU, WebGPU, 1280 × 800, a 12 m block of `rocks01` close up, the median of 90 frames; empty frame 0.12 ms): the block's own fields (`NONE`) 0.19 ms, `LOW` 0.19, `MEDIUM` 0.20, `HIGH` 0.25, `ULTRA` 0.25 (both `HEX`: with one layer `DOMINANT` is `HEX`).
 
   Measured in the gallery ([how](hub:techniques#how-the-figures-are-measured): RDNA 3, WebGPU, 1920 × 1080; the block's own GPU ms, the frame less the frame without it): the Anti-tiling row's 48 m `grass01` blocks `NONE` 0.09 ms, `DUAL_SCALE` 0.10, `HEX` 0.15; the library's 12 m `rocks01` at its own fields, `LOW`, `MEDIUM`, `HIGH` and `ULTRA` 0.12, 0.13, 0.14, 0.23, 0.23. On a block's share of the frame `HEX` costs about 0.05–0.1 ms more than the others. Numbers compare within one machine only.
 
@@ -261,7 +261,7 @@ const meadowLow = getTerrainMaterialVariant('meadow', 'LOW');
 - **Macro variation** (`macro`): one fetch of `macroNoise` at the world's `(x, −z) / scale`, varying the albedo's brightness (R), hue (G, a turn about the grey axis) and roughness (G). Why it beats bigger textures: a 2K set doesn't repeat less, it repeats at the same `physicalSize` with finer detail and four times the memory (10.7 MB for `LITE`). The repetition the eye catches at a distance is the large-scale sameness, which the macro breaks for 0.35 MB and one fetch, shared by every layer, continuous across blocks. Pick `scale` from the view: about a block's worth (64 m) for a third-person camera, 150–300 m for flight. Its B channel drives `DUAL_SCALE`'s patches, and the [rules](hub:techniques/terrain-procedural-rules) read its channels as noise.
 - **Distance fade** (`distance: { fade: [from, to] }`): the detail normal fades to the mesh's normal over the view distances. Far away a tiled normal map only adds shimmer and the mipped normal flattens anyway; the fade makes it clean. ALU only. The [far surface](hub:techniques/terrain-colormap-detail) builds on it and stops sampling the layer altogether past `to`.
 - **Packing:** `LITE` is the default (2 textures, the AO in the albedo). `MINIMAL` (1 texture, the normal a bump of the height) for top-down, stylized and low-end; the bump takes two derivatives, no fetch. `FULL` (3 textures) for close hero surfaces: the AO goes to `aoNode` (indirect light only), which is the correct place for it ([AO into albedo](hub:techniques/texture-sets#ao-into-albedo-step-by-step)).
-- **The quality tiers** (`quality: getTerrainQualityPreset()`): `LOW` drops the anti-tiling, `MEDIUM` `DUAL_SCALE`, `HIGH` and `ULTRA` `HEX`. A tier the app picks once (eg. from p240's quality settings) is one more shader per material, compiled on first use.
+- **The quality tiers** (`quality: getTerrainQualityPreset()`): `LOW` drops the anti-tiling, `MEDIUM` `DUAL_SCALE`, `HIGH` and `ULTRA` `HEX`. A tier the app picks once (eg. from the device capability check's level) is one more shader per material, compiled on first use.
 
 ## Pitfalls and checklist
 

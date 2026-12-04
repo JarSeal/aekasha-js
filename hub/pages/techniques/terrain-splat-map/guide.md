@@ -31,9 +31,9 @@ Everything on [Single-layer terrain](hub:techniques/terrain-single-layer) applie
 - **ALU:** the height blend is free in practice; sparse sampling adds a sorting network of compare-exchanges (a few per layer) and a per-pixel array index.
 - **Measured GPU time** (Windows Chrome 157 on an AMD RDNA 3 GPU, WebGPU, the median of 90 frames of the whole gallery frame):
 
-  p305 Phase 3, 1280 × 800, a 24 m block filling the frame from 17 m up (empty 0.14 ms): 5 layers, one map, 0.24 ms (the same as the vertex colour: the map is one fetch); 9 layers, two maps, a set array, 0.36 ms. `LINEAR` and `HEIGHT` alike.
+  2026-11-16, 1280 × 800, a 24 m block filling the frame from 17 m up (empty 0.14 ms): 5 layers, one map, 0.24 ms (the same as the vertex colour: the map is one fetch); 9 layers, two maps, a set array, 0.36 ms. `LINEAR` and `HEIGHT` alike.
 
-  Phase 6, the tiers (sparse sampling and anti-tiling, `getTerrainQualityPreset`); the 8-layer terrain is the gallery's splat map and rules combo ([Procedural rules](hub:techniques/terrain-procedural-rules)), the budget's reference:
+  The tiers (sparse sampling and anti-tiling, `getTerrainQualityPreset`); the 8-layer terrain is the gallery's splat map and rules combo ([Procedural rules](hub:techniques/terrain-procedural-rules)), the budget's reference:
 
   | ms                                  | empty | own  | `LOW` | `MEDIUM` | `HIGH`   | `ULTRA` |
   | ----------------------------------- | ----- | ---- | ----- | -------- | -------- | ------- |
@@ -42,7 +42,7 @@ Everything on [Single-layer terrain](hub:techniques/terrain-single-layer) applie
   | 1920 × 1080, 8 layers, from above   | 0.15  | 0.76 | 0.55  | 1.12     | **1.38** | 2.36    |
   | 1920 × 1080, 8 layers, third person | 0.19  | 1.53 | 0.70  | 1.37     | **1.68** | 2.90    |
 
-  "Own" is dense, no anti-tiling. Sparse sampling pays for the anti-tiling: `MEDIUM` (top 3, `DUAL_SCALE`) costs what the dense 8 layers without anti-tiling do, `LOW` (top 2, none) half of it; `HIGH` adds `HEX` on the dominant layer for 0.15–0.2 ms; `ULTRA` (top 4, `HEX` on all) is 1.7–2.6 × `HIGH`. The 8-layer `HIGH` terrain at 1080p stays under p305's 3 ms budget at 1.68 ms. WebGL2 is within about 0.1 ms.
+  "Own" is dense, no anti-tiling. Sparse sampling pays for the anti-tiling: `MEDIUM` (top 3, `DUAL_SCALE`) costs what the dense 8 layers without anti-tiling do, `LOW` (top 2, none) half of it; `HIGH` adds `HEX` on the dominant layer for 0.15–0.2 ms; `ULTRA` (top 4, `HEX` on all) is 1.7–2.6 × `HIGH`. The 8-layer `HIGH` terrain at 1080p stays under the terrain material's 3 ms budget at 1.68 ms. WebGL2 is within about 0.1 ms.
 
   Measured in the gallery ([how](hub:techniques#how-the-figures-are-measured): RDNA 3, WebGPU, 1920 × 1080; the block's own GPU ms, the frame less the frame without it); own fields, `LOW`, `MEDIUM`, `HIGH`, `ULTRA`:
 
@@ -211,7 +211,7 @@ A shader stage binds 16 sampled textures (WebGPU's default, which the engine req
 - **The `data` codec:** UASTC with RDO off is 1.40 MB at 1K, a few / 255 off the PNG, which the height blend doesn't show. `codec: "none"` (the `data` slot's default) is exact and four times the memory: for maps that a script reads back, or very fine painted detail.
 - **Sparse `maxLayers`:** 2 for `LOW` (half the cost, visible popping where three layers meet), 3 the default, 4 for `ULTRA` or a material with many overlapping layers.
 - **`DOMINANT` `HEX`:** no repetition on the layer you see most, at little more than `DUAL_SCALE`'s cost.
-- **A set array per biome:** one array, one shader, every block of the biome a variant with its own splat maps (p301 §7). A swappable array (`setTextureSetArrayLayer`) changes a layer's set at runtime at the cost of a CPU copy.
+- **A set array per biome:** one array, one shader, every block of the biome a variant with its own splat maps. A swappable array (`setTextureSetArrayLayer`) changes a layer's set at runtime at the cost of a CPU copy.
 
 ## Pitfalls and checklist
 

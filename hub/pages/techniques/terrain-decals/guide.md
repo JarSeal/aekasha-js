@@ -197,10 +197,10 @@ The pool's options, a spawn's and the decal material's settings: [Decals](hub:te
 - [ ] A decal tinted to its ground, checked on that ground.
 - **Floating or cutting in on slopes (Blender):** raise the AEK Decal modifier's Level. Runtime patches on a block follow it exactly; a `normal` far off the block's can leave a corner of the decal uncovered.
 - **Z-fighting:** Blender decals keep their 1-2 cm offset, runtime patches 5 mm (ribbons 15 mm: their faces aren't the block's); the polygon offset does the rest ([Decals](hub:techniques/decals#pitfalls-and-checklist)).
-- **A pale strip instead of a track:** the decal's own albedo on a darker ground. The tyre tracks read pressed into the gallery's `mud02` but as pale lines on `mud01`, lit 2.6 times as bright; a tint of `#666666` fixes it there (`#4d4d4d` read as black lines from afar). A decal mode that keeps the ground's colour is a follow-up.
+- **A pale strip instead of a track:** the decal's own albedo on a darker ground. The tyre tracks read pressed into the gallery's `mud02` but as pale lines on `mud01`, lit 2.6 times as bright; a tint of `#666666` fixes it there (`#4d4d4d` read as black lines from afar). A decal mode that keeps the ground's colour doesn't exist yet.
 - **A thin `CUTOUT` strip thinning out in the distance:** under two pixels tall, alpha to coverage drops it (a 0.45 m track at 200 m through a 50° lens). Use `BLEND` for strips seen far off.
 - **A decal under the snow-covered ground:** the toolkit materials have no `snow` (it would pull `snow01` into every scene); add it in your own material JSON.
-- **A left foot on both sides:** `footprintBare` is a left foot and a spawn has no mirror (a follow-up). The boot prints are symmetric and don't show it.
+- **A left foot on both sides:** `footprintBare` is a left foot and a spawn has no mirror yet. The boot prints are symmetric and don't show it.
 - **A hitch on a pool's first spawns:** its first decal on a block reads the block's grid, and its first `maxDecals` spawns each make an entity; stamp a few at the scene's load if it shows.
 - **WebGL2's GPU time read high for a batch:** the stats panel's timer and per-object queries mismeasure it. Measure with timer queries around the whole render on an otherwise idle GPU (the bench's `gpu` cases).
 

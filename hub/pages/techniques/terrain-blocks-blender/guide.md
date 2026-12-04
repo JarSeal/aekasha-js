@@ -85,7 +85,7 @@ Checked with **Blender 5.3** (the add-on's minimum: its export reads the glTF ex
 9. **Several blocks.** Neighbours share their edge vertices exactly, and their edge normals must agree too, or the light shows a seam:
    - Shape one large grid covering N × N blocks (its corners on block corners), then _Split Into Blocks_: each block gets its slice's heights and splat, its grid place, and **the large grid's vertex normals as custom normals**, so the edges agree in light (without them a shared edge's normals differ by about 2.6°). **Split last:** a block reshaped after the split keeps the old normals.
    - Shaping blocks separately: Validate compares each block's edges with the neighbours in the file (0.01 mm), and Bake AO lets them occlude each other.
-   - The grid coordinates are the blocks' places in the world (`gridX · size`, `gridZ · size`); a future world streamer loads them by those keys.
+   - The grid coordinates are the blocks' places in the world (`gridX · size`, `gridZ · size`).
 
 ## Export
 
@@ -232,4 +232,4 @@ The preview (sidebar → Preview Material, the scene's): the layout, the base an
   - `structure_concrete.blend`: [Structure materials](hub:techniques/structure-materials).
 - **The orientation block** (`src/app/terrainBlocks/terrainBlockTestBlender/`, `?isDebug=true&startScene=terrainBlockTest`, and the terrain gallery's Orientation block): the add-on's export (`devTools/blender/exportOrientationBlock.py`), 32 m / 33, a mound towards the engine's +x, +z corner, red at −x, −z and green at +x, −z, drawn twice: through its `COLOR_0` (`terrainBlockTestBlender`) and through its splat map (`terrainBlockTestBlenderSplatMap`). Its test pins the orientation in the files.
 - **The API:** `spawnTerrainBlock`, `getTerrainBlock` on `aekasha/terrain`; the asset's schema `terrainBlock.schema.json`.
-- **Worked blocks:** `terrainShowcase` (`?isDebug=true&startScene=terrainShowcase`; `src/app/scenes/terrainShowcase/blocks/`), built from `terrain_blockTemplate.blend` by `devTools/blender/buildShowcaseBlocks.py` with this page's steps (p310 §3.3-3.6): a coast (Displace modifiers with a vertex group and a Blend tilt, a sculpted cliff band, vertex colours, AO), an alpine slope (two splat maps, a Blender scatter), wetlands (a painted `_WETNESS`) and a bunker on them; a player character walks them.
+- **Worked blocks:** `terrainShowcase` (`?isDebug=true&startScene=terrainShowcase`; `src/app/scenes/terrainShowcase/blocks/`), built from `terrain_blockTemplate.blend` by `devTools/blender/buildShowcaseBlocks.py` with this page's steps: a coast (Displace modifiers with a vertex group and a Blend tilt, a sculpted cliff band, vertex colours, AO), an alpine slope (two splat maps, a Blender scatter), wetlands (a painted `_WETNESS`) and a bunker on them; a player character walks them.

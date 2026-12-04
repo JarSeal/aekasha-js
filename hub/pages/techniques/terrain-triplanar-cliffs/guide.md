@@ -29,7 +29,7 @@ Everything on [Single-layer terrain](hub:techniques/terrain-single-layer) applie
 
 - **Fetches per pixel** ([the formula](hub:techniques#the-performance-formula)): a projected layer's `P × A × T`, `T` the planes: `BIPLANAR` 2, `TRIPLANAR` 3, gated `TRIPLANAR` 1 on flat pixels and 3 past the gate (its top plane is the planar tap). `LITE` `TRIPLANAR` with `DUAL_SCALE`: 2·2·3 = 12; `HEX` × `TRIPLANAR` is 9 taps a slot. The `TAPS` debug view shows it per pixel, the gate's branch counted where it runs.
 - **ALU:** the planes' weights and frames. `BIPLANAR`'s per-pixel plane choice compiles to some 37 small `if`s (ALU only, no sample in them); `RNM` costs a little more than `WHITEOUT` and `UDN`.
-- **Measured GPU time** (p305 Phase 5, 2026-11-16: Windows Chrome 157 on an AMD RDNA 3 GPU, 1280 × 800, a 40 m block with a 9 m mesa of `cliffs01` `LITE`, the median of 90 frames of the whole gallery frame; above: straight down from 30 m over the mesa, mostly flat ground; face: 6 m off the steep face, filling the view):
+- **Measured GPU time** (2026-11-16: Windows Chrome 157 on an AMD RDNA 3 GPU, 1280 × 800, a 40 m block with a 9 m mesa of `cliffs01` `LITE`, the median of 90 frames of the whole gallery frame; above: straight down from 30 m over the mesa, mostly flat ground; face: 6 m off the steep face, filling the view):
 
   | ms                           | WebGPU above | WebGPU face | WebGL2 above | WebGL2 face |
   | ---------------------------- | ------------ | ----------- | ------------ | ----------- |
