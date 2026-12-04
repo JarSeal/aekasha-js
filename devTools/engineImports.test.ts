@@ -32,6 +32,10 @@ const ALLOWED_MODULES: Record<string, AllowedModule> = {
     reason:
       'the dev file server’s protocol, which its client in the engine shares, and the dev index’s row (p842 D5), which the debugger reads',
   },
+  'src/_engine/debug/create/_dbg__CreateFiles.ts': {
+    reason:
+      'the Create dialog’s writes as it builds them (`$schema`, "Add to scene"), which the create forms’ test checks against the gathered schemas (p842 D3); it imports types only',
+  },
   'src/_engine/kernel/assets/MaterialInputRefs.ts': {
     reason:
       'the texture refs, texture array layers and atlas cells in a TSL material’s inputs, which the gather’s texture closure and streaming manifest read as the runtime’s resolvers do (p302 D6, p299 D5)',

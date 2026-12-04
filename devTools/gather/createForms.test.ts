@@ -1,0 +1,267 @@
+import fs from 'node:fs';
+import path from 'node:path';
+import { describe, expect, it } from 'vitest';
+import type { CreateFormDef, CreateValues } from 'aekasha/debug';
+import type { DevIndexRow } from '../../src/_engine/debug/DevFilesProtocol';
+import {
+  addToSceneList,
+  buildCreateWrites,
+  getCreateInitialValues,
+  getCreatePath,
+  validateCreateFolder,
+  validateCreateId,
+} from '../../src/_engine/debug/create/_dbg__CreateFiles';
+import { checkTemplateWrite } from '../devFiles/templates';
+import { getCreatedFileLayoutError } from '../layout/layoutRules';
+import { ROOT } from '../paths';
+import { EngineSceneAssetSchema } from './engineSchemas';
+import { GATHERED_SUFFIXES, validateGatheredJson } from './gatheredJson';
+
+// p842 D3: the create forms are written by hand, so nothing at runtime keeps them in step with
+// their schemas. This test runs every form's writes as the Create dialog builds them (its
+// defaults, and each filled example) through the gather's validation, the layout rules and the
+// dev server's template check, and an "Add to scene" through the scene schema.
+
+/** A form's filled values: its dialog's id, folder and values over the defaults */
+type CreateExample = { name: string; id?: string; folder?: string; values: CreateValues };
+
+/** A descriptor module and its examples */
+type CreateFormCase = { file: string; def: CreateFormDef; examples: CreateExample[] };
+
+/**
+ * Every create form's descriptor module (`_dbg__<Type>CreateForm.ts`, anywhere under `src/`),
+ * with at least one filled example. A new form goes here, and on `engineImports.test.ts`' list:
+ * the last test fails until it is.
+ */
+const CREATE_FORMS: CreateFormCase[] = [];
+
+/** The scene the forms are created in, as its JSON is before "Add to scene" */
+const SCENE_ID = 'createFormsTest';
+const SCENE_FOLDER = `src/app/scenes/${SCENE_ID}/`;
+const SCENE_JSON = { id: SCENE_ID, sceneFile: `scenes/${SCENE_ID}/${SCENE_ID}.ts` };
+
+/** The index the ids are checked against: none of the examples' ids may be in it */
+const INDEX: DevIndexRow[] = [
+  { type: 'camera', id: 'takenCamera', sourcePath: 'src/app/cameras/takenCamera.camera.json' },
+];
+
+const SCENE_LISTS = new Set(Object.keys(EngineSceneAssetSchema.shape));
+
+/** The gathered type of a JSON path, by its suffix */
+const getGatheredType = (filePath: string) =>
+  Object.entries(GATHERED_SUFFIXES).find(([, suffix]) => filePath.endsWith(suffix))?.[0];
+
+const toList = (value: string | readonly string[]) =>
+  typeof value === 'string' ? [value] : [...value];
+
+const describeIssues = (filePath: string, issues: { path: string; message: string }[]) =>
+  issues.map((issue) => `${filePath}: ${issue.path || '(root)'}: ${issue.message}`);
+
+/**
+ * What's wrong with a form's writes for an example (its defaults without one), as the dialog would
+ * send them: each a line naming the file and the check.
+ */
+const checkCreateForm = (def: CreateFormDef, example?: CreateExample): string[] => {
+  const problems: string[] = [];
+  const base = { sceneId: SCENE_ID, sceneFolder: SCENE_FOLDER, index: INDEX, folder: '' };
+  const id = example?.id ?? `${def.type.replace(/\W/g, '')}CreateFormsTest`;
+  const folder = example?.folder ?? def.defaultFolder({ ...base, id });
+  const ctx = { ...base, folder, id };
+
+  const idError = validateCreateId(def, INDEX, id);
+  if (idError) problems.push(`the id: ${idError}`);
+  // The form's own folders; an example's is checked by its writes
+  const suggested = [def.defaultFolder(ctx), ...(def.suggestedFolders?.(ctx) ?? [])];
+  for (const one of suggested) {
+    // A file there passes the layout rules, as the dry run checks a created one
+    const folderError =
+      validateCreateFolder(one) ?? getCreatedFileLayoutError(`${one}${id}${def.suffix}`);
+    if (folderError) problems.push(`the folder ${one}: ${folderError}`);
+  }
+  if (def.schema && !fs.existsSync(path.join(ROOT, '.schemas', `${def.schema}.schema.json`))) {
+    problems.push(`no .schemas/${def.schema}.schema.json`);
+  }
+  const type = getGatheredType(def.suffix);
+  if (!type) problems.push(`the suffix ${def.suffix} isn't a gathered type's`);
+  else if (!toList(def.idSpace).includes(type)) {
+    problems.push(`the id space doesn't hold its own type, ${type}`);
+  }
+
+  let writes: ReturnType<typeof buildCreateWrites>;
+  try {
+    writes = buildCreateWrites(def, getCreateInitialValues(def, example?.values), ctx);
+  } catch (err) {
+    return [...problems, `toFiles threw: ${(err as Error).message}`];
+  }
+  const jsonPath = getCreatePath(def, ctx);
+  if (writes[0]?.path !== jsonPath || !('json' in writes[0])) {
+    problems.push(`the first write isn't the JSON at ${jsonPath}`);
+  }
+  for (const write of writes) {
+    const layoutError = getCreatedFileLayoutError(write.path);
+    if (layoutError) problems.push(`${write.path}: ${layoutError}`);
+    if ('json' in write) {
+      problems.push(
+        ...describeIssues(write.path, validateGatheredJson(write.path, write.json) ?? [])
+      );
+    } else if ('template' in write) {
+      try {
+        checkTemplateWrite(write.path, write.template, write.vars);
+      } catch (err) {
+        problems.push((err as Error).message);
+      }
+    } else {
+      problems.push(`${write.path}: a create write is a JSON or a template`);
+    }
+  }
+
+  if (def.sceneList) {
+    const scenePath = `${SCENE_FOLDER}${SCENE_ID}.scene.json`;
+    if (!SCENE_LISTS.has(def.sceneList)) {
+      problems.push(`the scene list ${def.sceneList} isn't a scene JSON key`);
+    } else {
+      const scene = addToSceneList(SCENE_JSON, def.sceneList, id);
+      problems.push(...describeIssues(scenePath, validateGatheredJson(scenePath, scene) ?? []));
+    }
+  }
+  return problems;
+};
+
+/** A camera form as a descriptor module would have it: the harness's own check */
+const SAMPLE: CreateFormDef = {
+  type: 'sampleCamera',
+  label: 'Sample camera',
+  group: 'SCENE',
+  idSpace: 'camera',
+  suffix: '.camera.json',
+  schema: 'camera',
+  fields: [
+    {
+      key: 'type',
+      jsonPath: 'camProps.type',
+      kind: 'variant',
+      label: 'Type',
+      variants: {
+        PERSPECTIVE: [{ key: 'fov', jsonPath: 'camProps.fov', kind: 'number', label: 'FOV' }],
+        ORTHOGRAPHIC: [
+          { key: 'frustumSize', jsonPath: 'camProps.frustumSize', kind: 'number', label: 'Size' },
+        ],
+      },
+    },
+    { key: 'position', jsonPath: 'camProps.position', kind: 'vector3', label: 'Position' },
+  ],
+  defaultFolder: (ctx) => ctx.sceneFolder ?? 'src/app/cameras/',
+  suggestedFolders: () => ['src/app/cameras/'],
+  toFiles: (values, ctx) => [
+    {
+      path: `${ctx.folder}${ctx.id}.camera.json`,
+      json: {
+        camProps: {
+          type: values.type,
+          ...(values.type === 'PERSPECTIVE'
+            ? { fov: values.fov }
+            : { frustumSize: values.frustumSize }),
+          position: values.position,
+          appId: ctx.id,
+        },
+      },
+    },
+  ],
+  sceneList: 'cameras',
+};
+
+describe('the create forms against their schemas (p842 D3)', () => {
+  it.each(
+    CREATE_FORMS.flatMap(({ def, examples }) => [
+      { name: `${def.type}: defaults`, def, example: undefined },
+      ...examples.map((example) => ({ name: `${def.type}: ${example.name}`, def, example })),
+    ])
+  )('$name', ({ def, example }) => {
+    expect(checkCreateForm(def, example)).toEqual([]);
+  });
+
+  it('lists every descriptor module, each with a filled example', () => {
+    const found = (fs.readdirSync(path.join(ROOT, 'src'), { recursive: true }) as string[])
+      .map((file) => file.split(path.sep).join('/'))
+      .filter((file) => /(^|\/)_dbg__\w+CreateForm\.ts$/.test(file))
+      .map((file) => `src/${file}`)
+      .sort();
+    expect(CREATE_FORMS.map((form) => form.file).sort()).toEqual(found);
+    expect(CREATE_FORMS.filter((form) => !form.examples.length).map((form) => form.file)).toEqual(
+      []
+    );
+  });
+});
+
+describe('the forms’ check itself', () => {
+  it('passes a form whose writes are valid, its defaults and an example', () => {
+    expect(checkCreateForm(SAMPLE)).toEqual([]);
+    expect(
+      checkCreateForm(SAMPLE, {
+        name: 'orthographic, in the cameras folder',
+        id: 'overview',
+        folder: 'src/app/cameras/',
+        values: { type: 'ORTHOGRAPHIC', frustumSize: 20, position: { x: 0, y: 50, z: 0 } },
+      })
+    ).toEqual([]);
+  });
+
+  it('finds a JSON the schema refuses, a layout and a folder it can’t take', () => {
+    const broken: CreateFormDef = {
+      ...SAMPLE,
+      toFiles: (_values, ctx) => [
+        { path: `${ctx.folder}${ctx.id}.camera.json`, json: { camProps: { type: 'FISHEYE' } } },
+      ],
+    };
+    expect(checkCreateForm(broken)[0]).toMatch(
+      /^src\/app\/scenes\/createFormsTest\/sampleCameraCreateFormsTest\.camera\.json: camProps\.type: /
+    );
+    expect(
+      checkCreateForm(SAMPLE, { name: 'no rule', folder: 'src/app/junk/', values: {} })
+    ).toEqual([
+      expect.stringMatching(
+        /^src\/app\/junk\/sampleCameraCreateFormsTest\.camera\.json: no layout rule/
+      ),
+    ]);
+    expect(checkCreateForm({ ...SAMPLE, suggestedFolders: () => ['src/public/x/'] })).toEqual([
+      expect.stringMatching(/^the folder src\/public\/x\/: The folder must be under/),
+    ]);
+    expect(checkCreateForm({ ...SAMPLE, suggestedFolders: () => ['src/app/junk/'] })).toEqual([
+      expect.stringMatching(/^the folder src\/app\/junk\/: no layout rule/),
+    ]);
+  });
+
+  it('finds an id the index has, a type outside its id space, a missing schema', () => {
+    expect(checkCreateForm(SAMPLE, { name: 'taken', id: 'takenCamera', values: {} })).toEqual([
+      'the id: “takenCamera” is taken by src/app/cameras/takenCamera.camera.json',
+    ]);
+    expect(checkCreateForm({ ...SAMPLE, idSpace: 'light', schema: 'kamera' })).toEqual([
+      'no .schemas/kamera.schema.json',
+      "the id space doesn't hold its own type, camera",
+    ]);
+  });
+
+  it('finds a template write the dev server refuses, and toFiles that throws', () => {
+    const withTemplate: CreateFormDef = {
+      ...SAMPLE,
+      toFiles: (values, ctx) => [
+        ...SAMPLE.toFiles(values, ctx),
+        { path: `${ctx.folder}${ctx.id}.tsl.ts`, template: 'postFx', vars: { Other: 'x' } },
+      ],
+    };
+    expect(checkCreateForm(withTemplate)).toEqual([expect.stringMatching(/Other/)]);
+    const throwing: CreateFormDef = {
+      ...SAMPLE,
+      toFiles: () => {
+        throw new Error('no type');
+      },
+    };
+    expect(checkCreateForm(throwing)).toEqual(['toFiles threw: no type']);
+  });
+
+  it('finds a scene list the scene JSON doesn’t have', () => {
+    expect(checkCreateForm({ ...SAMPLE, sceneList: 'camerass' })).toEqual([
+      "the scene list camerass isn't a scene JSON key",
+    ]);
+  });
+});
