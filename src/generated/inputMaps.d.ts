@@ -14,6 +14,9 @@ declare module 'aekasha' {
       run: { type: 'BUTTON' };
       crouch: { type: 'BUTTON' };
     };
+    exampleBlenderProp: {
+      drop: { type: 'BUTTON' };
+    };
     exampleCharacterPlayer: {
       move: { type: 'AXIS_2D' };
       jump: { type: 'BUTTON' };

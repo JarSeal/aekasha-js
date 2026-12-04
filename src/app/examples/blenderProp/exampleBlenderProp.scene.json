@@ -1,0 +1,27 @@
+{
+  "$schema": "../../../../.schemas/scene.schema.json",
+  "id": "exampleBlenderProp",
+  "sceneFile": "./examples/blenderProp/exampleBlenderProp.ts",
+  "name": "Example: Blender prop",
+  "description": "A crate modelled in Blender, imported from its GLB: its custom props give each crate a dynamic box collider and put it in a batched merge group. A heap of them falls onto a floor; Space drops another one.",
+  "backgroundColor": "#1c212b",
+  "cameras": ["exampleBlenderPropCamera"],
+  "lights": ["exampleBlenderPropAmbient", "exampleBlenderPropSun"],
+  "importedAssets": ["exampleBlenderPropCrate"],
+  "materials": [
+    {
+      "id": "exampleBlenderPropCrate",
+      "type": "STANDARD",
+      "params": { "vertexColors": true, "roughness": 0.8 }
+    }
+  ],
+  "mergeGroups": [
+    {
+      "id": "exampleBlenderPropCrates",
+      "mode": "BATCHED",
+      "castShadow": true,
+      "receiveShadow": true
+    }
+  ],
+  "inputMaps": ["exampleBlenderProp"]
+}

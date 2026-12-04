@@ -1,5 +1,161 @@
 {
   "scenes": {
+    "exampleBlenderProp": {
+      "name": "Example: Blender prop",
+      "description": "A crate modelled in Blender, imported from its GLB: its custom props give each crate a dynamic box collider and put it in a batched merge group. A heap of them falls onto a floor; Space drops another one.",
+      "backgroundColor": "#1c212b",
+      "cameras": [
+        {
+          "camProps": {
+            "active": true,
+            "near": 0.1,
+            "far": 80,
+            "position": {
+              "x": 3.3,
+              "y": 2.6,
+              "z": 4.6
+            },
+            "lookAtPoint": {
+              "x": 0,
+              "y": 0.8,
+              "z": 0
+            },
+            "type": "PERSPECTIVE",
+            "fov": 45,
+            "appId": "exampleBlenderPropCamera"
+          },
+          "entityOpts": {
+            "appId": "exampleBlenderPropCamera",
+            "debugData": {
+              "name": "Blender prop example camera"
+            }
+          }
+        }
+      ],
+      "lights": [
+        {
+          "lightProps": {
+            "type": "AMBIENT",
+            "color": "#ffffff",
+            "intensity": 0.6,
+            "appId": "exampleBlenderPropAmbient"
+          },
+          "entityOpts": {
+            "appId": "exampleBlenderPropAmbient",
+            "debugData": {
+              "name": "Blender prop example ambient light"
+            }
+          }
+        },
+        {
+          "lightProps": {
+            "type": "DIRECTIONAL",
+            "color": "#fff2d9",
+            "intensity": 3,
+            "position": {
+              "x": -5,
+              "y": 11,
+              "z": 7
+            },
+            "targetPos": {
+              "x": 0,
+              "y": 0,
+              "z": 0
+            },
+            "castShadow": true,
+            "shadowCameraNearFar": [
+              1,
+              30
+            ],
+            "shadowCameraFrustum": [
+              -7,
+              7,
+              7,
+              -7
+            ],
+            "appId": "exampleBlenderPropSun"
+          },
+          "entityOpts": {
+            "appId": "exampleBlenderPropSun",
+            "debugData": {
+              "name": "Blender prop example sun"
+            }
+          }
+        }
+      ],
+      "materials": [
+        {
+          "id": "exampleBlenderPropCrate",
+          "params": {
+            "vertexColors": true,
+            "roughness": 0.8
+          },
+          "type": "STANDARD"
+        }
+      ],
+      "importedAssets": [
+        {
+          "id": "exampleBlenderPropCrate",
+          "fileName": "./exampleBlenderPropCrate.glb",
+          "debugData": {
+            "name": "Blender prop example crate",
+            "description": "A 0.8 m wooden crate modelled in Blender for the Hub's Blender prop tutorial (own work): one node, crate, its colours a face-corner colour attribute (COLOR_0), its custom props a dynamic box collider and the merge group exampleBlenderPropCrates. The source is exampleBlenderPropCrate.blend."
+          },
+          "__fileSize": 16988,
+          "__sourceUrl": "/app/examples/blenderProp/exampleBlenderPropCrate.glb",
+          "__url": "/aek-assets/app/examples/blenderProp/exampleBlenderPropCrate.09485d31.glb",
+          "__bytes": {
+            "in": 16988,
+            "out": 4960
+          },
+          "__vramBytes": {
+            "in": 15816,
+            "out": 14088
+          }
+        }
+      ],
+      "inputMaps": [
+        {
+          "name": "Blender prop",
+          "actions": {
+            "drop": {
+              "type": "BUTTON",
+              "name": "Drop a crate"
+            }
+          },
+          "bindings": {
+            "drop": [
+              {
+                "device": "KEYBOARD",
+                "keys": [
+                  " "
+                ]
+              },
+              {
+                "device": "GAMEPAD",
+                "button": "SOUTH"
+              }
+            ]
+          },
+          "id": "exampleBlenderProp",
+          "__sourcePath": "src/app/examples/blenderProp/exampleBlenderProp.inputMap.json"
+        }
+      ],
+      "mergeGroups": [
+        {
+          "id": "exampleBlenderPropCrates",
+          "castShadow": true,
+          "receiveShadow": true,
+          "mode": "BATCHED"
+        }
+      ],
+      "id": "exampleBlenderProp",
+      "sceneFile": "./examples/blenderProp/exampleBlenderProp.ts",
+      "__sourcePath": "src/app/examples/blenderProp/exampleBlenderProp.scene.json",
+      "__features": [
+        "merging"
+      ]
+    },
     "exampleCharacter": {
       "name": "Example: Character",
       "description": "A dynamic character on a WORLD_FIXED player brain (W A S D or the arrows: North, West, South, East; Space jumps, Shift runs, C crouches), turning to its last heading, on a ground with crates, stairs, a ramp, a ledge across a gap (coyote time), a trampoline pad and a low tunnel to crouch through. The toolkit's follow camera rig keeps a fixed view direction and leads the character a little.",
@@ -40485,6 +40641,33 @@
     }
   },
   "cameras": {
+    "exampleBlenderPropCamera": {
+      "camProps": {
+        "active": true,
+        "near": 0.1,
+        "far": 80,
+        "position": {
+          "x": 3.3,
+          "y": 2.6,
+          "z": 4.6
+        },
+        "lookAtPoint": {
+          "x": 0,
+          "y": 0.8,
+          "z": 0
+        },
+        "type": "PERSPECTIVE",
+        "fov": 45,
+        "appId": "exampleBlenderPropCamera"
+      },
+      "entityOpts": {
+        "appId": "exampleBlenderPropCamera",
+        "debugData": {
+          "name": "Blender prop example camera"
+        }
+      },
+      "__sourcePath": "src/app/examples/blenderProp/exampleBlenderPropCamera.camera.json"
+    },
     "exampleCharacterCamera": {
       "camProps": {
         "active": true,
@@ -41392,6 +41575,57 @@
     }
   },
   "lights": {
+    "exampleBlenderPropAmbient": {
+      "lightProps": {
+        "type": "AMBIENT",
+        "color": "#ffffff",
+        "intensity": 0.6,
+        "appId": "exampleBlenderPropAmbient"
+      },
+      "entityOpts": {
+        "appId": "exampleBlenderPropAmbient",
+        "debugData": {
+          "name": "Blender prop example ambient light"
+        }
+      },
+      "__sourcePath": "src/app/examples/blenderProp/exampleBlenderPropAmbient.light.json"
+    },
+    "exampleBlenderPropSun": {
+      "lightProps": {
+        "type": "DIRECTIONAL",
+        "color": "#fff2d9",
+        "intensity": 3,
+        "position": {
+          "x": -5,
+          "y": 11,
+          "z": 7
+        },
+        "targetPos": {
+          "x": 0,
+          "y": 0,
+          "z": 0
+        },
+        "castShadow": true,
+        "shadowCameraNearFar": [
+          1,
+          30
+        ],
+        "shadowCameraFrustum": [
+          -7,
+          7,
+          7,
+          -7
+        ],
+        "appId": "exampleBlenderPropSun"
+      },
+      "entityOpts": {
+        "appId": "exampleBlenderPropSun",
+        "debugData": {
+          "name": "Blender prop example sun"
+        }
+      },
+      "__sourcePath": "src/app/examples/blenderProp/exampleBlenderPropSun.light.json"
+    },
     "exampleCharacterAmbient": {
       "lightProps": {
         "type": "AMBIENT",
