@@ -26,6 +26,14 @@ export const DEV_FILES_TOKEN_HEADER = 'x-aek-dev-token';
  * @internal
  */
 export const DEV_FILES_TOKEN_META = 'aek-dev-files';
+// p841 D1
+/**
+ * The developer's own settings file at the repo root, gitignored.
+ * Only the protocol's two sides use it: the dev files client and the dev server (by path, in
+ * `devTools/`).
+ * @internal
+ */
+export const DEV_FILES_SETTINGS_FILE = 'aekasha.local.json';
 /**
  * The `read` route's response header with the file's hash.
  * Only the protocol's two sides use it: the dev files client and the dev server (by path, in

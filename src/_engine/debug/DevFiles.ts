@@ -394,7 +394,7 @@ export const openInEditorAsync = async (
 ): Promise<boolean> => {
   if (!IS_DEBUG_ENV) return false;
   const module = await loadOpenInEditor().catch(() => null); // loadDebugModuleAsync logged it
-  return module ? module._openInEditorAsync(path, opts) : false;
+  return module ? (await module._openInEditorAsync(path, opts)) !== null : false;
 };
 
 /**

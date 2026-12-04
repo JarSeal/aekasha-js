@@ -1,6 +1,6 @@
 // The Debug tools tab: its registration and top rows, and the key shortcuts that change its state.
 // Its state is _dbg__DebugToolsState.ts, its folders _dbg__DebugToolsFolders.ts and
-// _dbg__DebugCameraFolder.ts (p806 D11).
+// _dbg__DebugCameraFolder.ts (p806 D11), and _dbg__DebugToolsEditorFolder.ts (p841 D6).
 import { getRenderer } from '../kernel/render/Renderer';
 import { addDebugToast, createDebuggerTab, type DebuggerPaneItem } from './DebuggerGUI';
 import { getCurrentSceneId } from '../kernel/scene/Scene';
@@ -45,6 +45,7 @@ import {
   refreshDevFilesRow,
   withDebugKeyHint,
 } from './_dbg__DebugToolsFolders';
+import { getEditorFolder, refreshEditorFolder } from './_dbg__DebugToolsEditorFolder';
 
 // What the thin module (DebugTools.ts) calls
 export {
@@ -92,10 +93,12 @@ const createDebugToolsDebugGUI = () => {
     ],
     // Live-refresh the Debug camera folder from the viewport (dragging the debug camera with
     // OrbitControls). Unregistered on unmount, so a stale callback never runs against a removed
-    // grid. The File server folder's status row asks the dev server again on every mount.
+    // grid. The File server folder's status row and the Editor folder's setting ask the dev server
+    // again on every mount.
     onOpen: () => {
       setDebugCameraPanelRefresh(refreshDebugCameraFolderFromViewport);
       refreshDevFilesRow();
+      refreshEditorFolder();
       return () => setDebugCameraPanelRefresh(null);
     },
     content: () => [{ pane: true, content: buildDebugToolsItems() }],
@@ -148,6 +151,7 @@ const buildDebugToolsItems = (): DebuggerPaneItem<DebugToolsState>[] => {
     getHelpersFolder(),
     getUndoRedoFolder(),
     getFileServerFolder(),
+    getEditorFolder(),
     getLoggingFolder(),
   ];
 };

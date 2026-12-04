@@ -8,6 +8,7 @@ import { DevFilesError } from './http';
 import {
   DEV_FILES_EDITOR_MODES,
   DEV_FILES_EDITOR_PRESETS,
+  DEV_FILES_SETTINGS_FILE,
   type DevFilesEditorSettings,
   type DevFilesProjectEditor,
   type DevFilesSettingsBody,
@@ -25,7 +26,7 @@ import {
  */
 
 /** The file, repo-relative */
-export const LOCAL_SETTINGS_FILE = 'aekasha.local.json';
+export const LOCAL_SETTINGS_FILE = DEV_FILES_SETTINGS_FILE;
 /** Its `$schema`, relative to the repo root where the file is */
 const LOCAL_SETTINGS_SCHEMA_REF = './.schemas/localSettings.schema.json';
 /** The longest `PUT settings` body */

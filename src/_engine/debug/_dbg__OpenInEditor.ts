@@ -8,7 +8,7 @@ import { createButton } from '../ui/components/Button';
 import { createTooltip } from '../ui/overlays/Tooltip';
 import { addDebugToast } from './DebuggerGUI';
 import { DevFilesError, type OpenInEditorOpts } from './DevFiles';
-import type { DevFilesSettingsBody } from './DevFilesProtocol';
+import type { DevFilesOpenBody, DevFilesSettingsBody } from './DevFilesProtocol';
 import { _postOpenInEditor, _readDevFilesSettings } from './_dbg__DevFiles';
 import styles from './DevFiles.module.scss';
 
@@ -73,11 +73,12 @@ const describeOpenError = (err: unknown) => {
   return err.message;
 };
 
-/** `openInEditorAsync` (its JSDoc): every failure a toast, never a rejection */
+/** `openInEditorAsync` (its JSDoc): every failure a toast, never a rejection
+ * @returns the server's answer (launched, or the URL handed to the browser), null on a failure */
 export const _openInEditorAsync = async (
   path: string,
   opts: OpenInEditorOpts = {}
-): Promise<boolean> => {
+): Promise<DevFilesOpenBody | null> => {
   try {
     const result = await _postOpenInEditor({
       path,
@@ -93,10 +94,10 @@ export const _openInEditorAsync = async (
         message: `“${opts.search}” isn't in ${result.path}`,
       });
     }
-    return true;
+    return result;
   } catch (err) {
     addDebugToast({ type: 'alert', title: `Not opened: ${path}`, message: describeOpenError(err) });
-    return false;
+    return null;
   }
 };
 
@@ -110,6 +111,9 @@ export type OpenInEditorLinkProps = {
   line?: number;
   /** The text shown in place of the path (the path is then the tooltip) */
   label?: string;
+  /** Runs before the open, which waits for it; a rejection is a toast and nothing opens (the
+   * Editor folder creates a missing settings file) */
+  beforeOpenAsync?: () => Promise<void>;
 };
 
 /**
@@ -145,9 +149,21 @@ export const createOpenInEditorLink = (props: OpenInEditorLinkProps): CMPHandle 
     focusableWhenDisabled: true,
     onClick: () => {
       button.setLoading(true);
-      _openInEditorAsync(props.path, { search: props.search, line: props.line }).finally(() => {
-        if (!isRemoved) button.setLoading(false);
-      });
+      const before = props.beforeOpenAsync?.() ?? Promise.resolve();
+      before
+        .then(
+          () => _openInEditorAsync(props.path, { search: props.search, line: props.line }),
+          (err: unknown) => {
+            addDebugToast({
+              type: 'alert',
+              title: `Not opened: ${props.path}`,
+              message: describeOpenError(err),
+            });
+          }
+        )
+        .finally(() => {
+          if (!isRemoved) button.setLoading(false);
+        });
     },
   });
   root.add(button.cmp);

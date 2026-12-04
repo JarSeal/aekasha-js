@@ -72,3 +72,18 @@
   white-space: nowrap;
   text-overflow: ellipsis;
 }
+
+// The Editor folder's settings file row (_dbg__DebugToolsEditorFolder.ts): a label and the link
+.editorFileRow {
+  display: flex;
+  gap: var(--aek-space-3);
+  align-items: center;
+  min-width: 0;
+  padding: var(--aek-space-1) 0;
+  font-size: var(--aek-font-size-sm);
+}
+
+.editorFileLabel {
+  flex: none;
+  color: var(--aek-text-muted);
+}

@@ -1,4 +1,4 @@
-Status: in progress | Phases 1-2 implemented
+Status: in progress | Phases 1-3 implemented
 Category: Debugger, File system
 Epic: p840_create-and-save-item-or-entity.md
 Blocks: p842_create-dialog-framework-and-first-forms.md (the icons, and the open route "Create and open" calls)
@@ -137,8 +137,9 @@ Related: `devTools/devFiles/CLAUDE.md`, `src/_engine/debug/CLAUDE.md` (the Debug
     it's `SERVER` with the guess, and when the guess finds nothing, a toast points at the setting.
   - **`OFF`** hides the editor links and disables "Create and open" (p842) with its reason.
   - **The project default** is `AppConfig.devFiles.editor` (optional, `mode` and `preset` only).
-    It's committed, and the settings file overrides it. The client merges the two. The server never
-    takes a command from it.
+    It's committed, and the settings file overrides it. The dev server merges the two (Phase 3's
+    As built: it reads `src/CONFIG.ts`), so the open route, Vite's route and the Hub follow it too.
+    The server never takes a command from it.
 
 - **D3, the open route.** `POST open` takes `{ path, line?, column?, search? }`.
   - **The path** is repo-relative and must be an existing file under the open roots:
@@ -164,8 +165,9 @@ Related: `devTools/devFiles/CLAUDE.md`, `src/_engine/debug/CLAUDE.md` (the Debug
 - **D5, the client.** `openInEditorAsync(path, { line?, column?, search? })` on `aekasha/debug`
   calls the route and, for a `url`, sets `location.href` through a temporary `<a>` so the page
   stays. It's debug only (the `__AEK_DEBUG__` fold), and its errors are toasts.
-  `createOpenInEditorLink({ path, search?, label? })` makes the debugger's link: the path in `code`,
-  the edit icon button, and the path's tooltip.
+  `createOpenInEditorLink({ path, search?, line?, label?, beforeOpenAsync? })` makes the debugger's
+  link: the path in `code`, the edit icon button, and the path's tooltip. It's internal
+  (`debug/_dbg__OpenInEditor.ts`, for the debugger's windows), not on `aekasha/debug`.
 - **D6, the Debug tools tab's Editor folder.** Next to "File server":
 
   - **The fields:** the mode, the preset and the URL template (`custom`). The command (`SERVER`)
@@ -345,20 +347,77 @@ As built (step 5, the manual matrix, 2026-12-04):
   failed on macOS with curly quotes. A shell `curl` that reads the token from the app page and
   posts to `open` worked. Phase 3's Editor folder test button replaces both.
 
-### Phase 3: The client, the Debug tools folder and the icons
+### Phase 3: The client, the Debug tools folder and the icons — done
 
 1. `openInEditorAsync` and `createOpenInEditorLink` (D5), and `AppConfig.devFiles.editor`.
 2. The Editor folder (D6).
 3. The three icons (D9).
 
+As built:
+
+- **Order:** the icons came first (with step 1): the link uses `edit`.
+- **The icons** are Bootstrap Icons 1.11.3's files as they are (the repo's version: its `x.svg`
+  is the same byte for byte): `plus` (`plus-lg.svg`), `edit` (`pencil-square.svg`), `external`
+  (`box-arrow-up-right.svg`), also exported on `aekasha/ui` (`plusIcon`, `editIcon`,
+  `externalIcon`). The design page's icon table reads them from `BuiltInIcons.ts`.
+- **The project default is merged on the server, not the client** (D2 changed to match): the
+  open route, Vite's route and the Hub (Phase 5) resolve the editor on the server, so a client
+  merge would only change what the debugger shows. `devFilesPlugin` loads `src/CONFIG.ts` with
+  `server.ssrLoadModule`, as the scene gatherer loads its asset switches: on first use, again
+  after the file changes (the watcher). `parseProjectEditor` (`localSettings.ts`) takes `mode`
+  and `preset` only: anything else (a `command`, an unknown mode) ignores the whole value with a
+  terminal warning. The order is the file's keys over the project's over `AUTO`.
+- **`GET` / `PUT settings`' body** gains `fileEditor` (the keys the file sets), `projectEditor`
+  (`DevFilesProjectEditor`, `@internal`) and `editor` (the resolved `DevFilesEditorStatus`, the
+  plugin's: `localSettings.ts` returns `LocalSettingsBody`, without it). `DEV_FILES_SETTINGS_FILE`
+  (`@internal`) is the file's name both sides share. `OFF`'s refusal names both sources.
+- **Public:** `openInEditorAsync(path, { line?, column?, search? })` and `OpenInEditorOpts` on
+  `aekasha/debug` (`DevFiles.ts`, loading `_dbg__OpenInEditor.ts` through the debug loader),
+  resolving true when opened and false otherwise; and `DevFilesEditorMode` and
+  `DevFilesEditorPreset`, the unions `AppConfig.devFiles.editor` names (the protocol's
+  `DEV_FILES_EDITOR_MODES` / `_PRESETS` stay `@internal`, `satisfies` them).
+- **The client** (`_dbg__DevFiles.ts`): `_readDevFilesSettings`, `_updateDevFilesSettings`,
+  `_postOpenInEditor`. `_dbg__OpenInEditor.ts`: `_openInEditorAsync` (the server's answer or null;
+  a `url` opened through a temporary `<a>`'s click; `searchFound: false` a warning toast "Opened
+  at line 1"; a failure an alert toast "Not opened: <path>", `NO_EDITOR`'s with "(Debug tools →
+  Editor)"), the setting the links read (`_getEditorStateAsync`, asked once and kept;
+  `_refreshEditorStateAsync` and `_setEditorSettings` update every shown link), and
+  `createOpenInEditorLink`: the button is hidden while `OFF`, disabled with the reason where the
+  page can't open files (`NOT_LOCAL`: "Files open from the dev server’s machine only"),
+  `beforeOpenAsync` runs first (a rejection is a toast and nothing opens). Styles in
+  `DevFiles.module.scss` (`editorLink`, `editorLinkPath`, `editorFileRow`, `editorFileLabel`).
+- **The Editor folder** (`debug/_dbg__DebugToolsEditorFolder.ts`, after "File server"): "Open
+  files by" (Auto, Server command, Browser URL, Off), "Editor" (the presets; "None" only when the
+  project names no editor), "URL template" (shown for `custom` or when the file has one; empty
+  removes it), then monitors "In use" (the resolved mode, "(Auto’s pick)" under `AUTO`),
+  "Command" (and where it's from; hidden while `OFF`), "URL" (in `URL` mode), the settings file's
+  link (an empty `PUT settings` makes a missing file first), "Test: open src/CONFIG.ts" (a reasoned
+  button: a success toast says whether it launched or handed the URL to the browser; the click is
+  the browser's user activation, which a URL needs) and a note (saved in `aekasha.local.json`, the
+  project's default, the file's warning, or why it's read only). A pick equal to the inherited
+  value (the project's default, else `AUTO` / no preset) removes the key, so the file holds only
+  what differs. The fields' `default` is that inherited value, so their reset button shows while
+  the file overrides it; the tab is rebuilt when the server's answer changes what's inherited (a
+  field's default is fixed at its creation). The tab's `onOpen` asks the server again
+  (`refreshEditorFolder`). A refused write is a toast and the fields read the file again.
+- **Checked** in headless Chromium (WebGL2) on `scene01`: the folder renders with the developer's
+  file (`SERVER`, `vscode`: "code (the preset)"), no console error. Tests:
+  `_dbg__OpenInEditor.test.ts` (the open, the URL's click, the toasts, the link's states and
+  `beforeOpenAsync`), `localSettings.test.ts` (the project default).
+- **For Phase 4:** the scene runner's `debugger` shot of the Debug tools tab
+  (`drawer.debugToolsControls`) changes by the Editor folder's collapsed row.
+
 ### Phase 4: File links in the debugger
 
-1. `getValueSourceItems`' `file` and its users (D7).
-2. The scene runner's debugger shots updated where a window changed.
+1. `getValueSourceItems`' `file` and its users (D7), with `createOpenInEditorLink`
+   (`debug/_dbg__OpenInEditor.ts`).
+2. The scene runner's debugger shots updated where a window changed, and the Debug tools tab's
+   (Phase 3's Editor folder).
 
 ### Phase 5: The Hub's links
 
-1. The token in the dev Hub, `hub.ts`' click and the repo-relative hrefs (D8).
+1. The token in the dev Hub, `hub.ts`' click and the repo-relative hrefs (D8). The project default
+   (`AppConfig.devFiles.editor`) needs nothing here: the server applies it (Phase 3).
 2. Checked on both machines.
 
 ### Phase 6: Hub and docs

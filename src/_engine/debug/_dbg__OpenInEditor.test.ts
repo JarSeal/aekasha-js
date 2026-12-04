@@ -67,7 +67,9 @@ describe('opening a file (p841 D5)', () => {
       column: 3,
       searchFound: true,
     });
-    expect(await _openInEditorAsync(PATH, { search: '"scene01Camera"' })).toBe(true);
+    expect(await _openInEditorAsync(PATH, { search: '"scene01Camera"' })).toMatchObject({
+      opened: 'SERVER',
+    });
     expect(routes.open).toHaveBeenCalledWith({
       path: PATH,
       line: undefined,
@@ -92,7 +94,7 @@ describe('opening a file (p841 D5)', () => {
       e.preventDefault();
     };
     document.addEventListener('click', listener);
-    expect(await _openInEditorAsync('src/CONFIG.ts')).toBe(true);
+    expect(await _openInEditorAsync('src/CONFIG.ts')).toMatchObject({ url });
     document.removeEventListener('click', listener);
     expect(clicked).toEqual([url]);
     expect(document.querySelector(`a[href="${url}"]`)).toBeNull();
@@ -106,13 +108,13 @@ describe('opening a file (p841 D5)', () => {
       column: 1,
       searchFound: false,
     });
-    expect(await _openInEditorAsync(PATH, { search: 'gone' })).toBe(true);
+    expect(await _openInEditorAsync(PATH, { search: 'gone' })).toMatchObject({ line: 1 });
     expect(toasts.added).toMatchObject([{ type: 'warning', title: 'Opened at line 1' }]);
   });
 
   it('never rejects: a failure is a toast, NO_EDITOR pointing at the setting', async () => {
     routes.open.mockRejectedValue(new DevFilesError('NO_EDITOR', 'No editor found'));
-    expect(await _openInEditorAsync(PATH)).toBe(false);
+    expect(await _openInEditorAsync(PATH)).toBeNull();
     expect(toasts.added).toMatchObject([
       { type: 'alert', title: `Not opened: ${PATH}`, message: expect.stringMatching(/Editor\)$/) },
     ]);
@@ -143,6 +145,7 @@ describe('the file link (p841 D5)', () => {
     await flushAsync();
     expect(button.hasAttribute('hidden')).toBe(false);
     button.click();
+    await flushAsync(); // the open waits for beforeOpenAsync
     expect(routes.open).toHaveBeenCalledWith({
       path: PATH,
       line: undefined,
@@ -165,6 +168,42 @@ describe('the file link (p841 D5)', () => {
     expect(button.hasAttribute('hidden')).toBe(false);
   });
 
+  it('runs beforeOpenAsync first, and opens nothing when it fails', async () => {
+    routes.settings.mockResolvedValue(settingsBody('AUTO'));
+    await _refreshEditorStateAsync();
+    routes.open.mockResolvedValue({
+      opened: 'SERVER',
+      path: PATH,
+      line: 1,
+      column: 1,
+      searchFound: null,
+    });
+    const order: string[] = [];
+    const before = vi.fn(async () => {
+      order.push('before');
+    });
+    routes.open.mockImplementation(async () => {
+      order.push('open');
+      return { opened: 'SERVER', path: PATH, line: 1, column: 1, searchFound: null };
+    });
+    const { cmp, button } = addLink({ path: PATH, beforeOpenAsync: before });
+    button.click();
+    await flushAsync();
+    expect(order).toEqual(['before', 'open']);
+
+    routes.open.mockClear();
+    const failing = addLink({
+      path: PATH,
+      beforeOpenAsync: () => Promise.reject(new DevFilesError('INVALID_JSON', 'broken')),
+    });
+    failing.button.click();
+    await flushAsync();
+    expect(routes.open).not.toHaveBeenCalled();
+    expect(toasts.added).toMatchObject([{ type: 'alert', title: `Not opened: ${PATH}` }]);
+    cmp.remove();
+    failing.cmp.remove();
+  });
+
   it('is disabled with the reason where the page can’t open files', async () => {
     routes.settings.mockRejectedValue(new DevFilesError('NOT_LOCAL', 'not local'));
     await _refreshEditorStateAsync();
@@ -172,6 +211,7 @@ describe('the file link (p841 D5)', () => {
     await flushAsync();
     expect(button.getAttribute('aria-disabled')).toBe('true');
     button.click();
+    await flushAsync();
     expect(routes.open).not.toHaveBeenCalled();
     cmp.remove();
   });
