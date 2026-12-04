@@ -17,6 +17,7 @@ import type {
   CommandPalette,
   CommandPaletteProps,
   PaletteCommand,
+  PaletteScope,
   PaletteSourceResult,
 } from './CommandPaletteTypes';
 import { trapFocus } from './FocusTrap';
@@ -81,8 +82,9 @@ const countText = (shown: number, total: number) =>
  * `open()` (the kit reads no keys of its own: bind Ctrl / ⌘ + K in an action map and call it).
  * The query ranks `commands` (every word in a command's label, whole or as its letters in order,
  * else in its `keywords`; word starts and runs of letters first), or a `source` gives the results
- * in its own order, at once or as a promise. The rows are grouped (`group`; their order of first
- * appearance, or `groups`), the matched letters marked. An empty query lists the `recent`
+ * in its own order, at once or as a promise; with `scopes` it's told which one is selected, and
+ * `refresh()` asks it again once it has more data. The rows are grouped (`group`; their order of
+ * first appearance, or `groups`), the matched letters marked. An empty query lists the `recent`
  * commands first, then every command (or the source's results for `''`), else shows the `hint`.
  * Choosing a command closes the palette, then calls `run` and `onSelect` and puts it first in the
  * recent list (`onRecentChange`); an `href` command's row is a link (a modified click is the
@@ -90,7 +92,9 @@ const countText = (shown: number, total: number) =>
  * - Parts: `.aekCommandPalette` (in the HUD root while open: over the HUD's bounds at
  *   `--aek-z-palette`, its background `--aek-backdrop`, a click on it closes) holding `__panel`
  *   (`role="dialog"`, `aria-modal`, near the top; the whole bounds below 640 px of them):
- *   `__field` (`__icon`, `__input`, `__close`), `__results` (`role="listbox"`) of `__group`s
+ *   `__field` (`__icon`, `__input`, `__close`), with `scopes` `__scopes` (`role="radiogroup"`
+ *   named by `scopesLabel`: a `__scope` label per scope, its native radio `__scopeInput` laid over
+ *   it and its `__scopeLabel`), `__results` (`role="listbox"`) of `__group`s
  *   (`role="group"`, their `__groupLabel` sticky) and `__option`s (`role="option"`, `<a>` with an
  *   `href`: `__optionIcon`, `__optionText` with `__optionLabel` and `__optionDescription`,
  *   `__optionKbd`; or `renderRow`'s CMP), `__status` (`role="status"`: the count, the hint, no
@@ -100,8 +104,10 @@ const countText = (shown: number, total: number) =>
  * - Keys (in the input, which keeps the focus: `aria-activedescendant`): Up / Down move (wrapping),
  *   PageUp / PageDown by the box's rows, Enter chooses (an `href` row followed), Escape closes
  *   (never clears first: an open selects the query, so typing replaces it); Home / End stay the
- *   input's. Tab moves between the input and Close only (a focus trap). The pointer makes the row
- *   under it active, without scrolling.
+ *   input's; Alt + Left / Right select the previous / next scope (wrapping). Tab moves between
+ *   the input, Close and the scopes' selected radio only (a focus trap; Shift+Tab from the input
+ *   reaches the scopes), where the arrows are the browser's radio keys. The pointer makes the row
+ *   under it active, without scrolling; a press on a scope leaves the focus in the input.
  * - Modal: the HUD root's other children are `inert` while it's open (an app's palette leaves the
  *   debugger live, as an app's dialog does); the focus goes back to what had it. A page outside
  *   the HUD (the Hub's) is the app's to make inert, in `onOpen` / `onClose`.
@@ -145,6 +151,12 @@ export const createCommandPalette = <C extends PaletteCommand = PaletteCommand>(
   let sourceTimer: ReturnType<typeof setTimeout> | undefined;
   let removeOverlay: ((returnFocus?: boolean) => void) | null = null;
   let removeTrap: (() => void) | null = null;
+  const scopes: readonly PaletteScope[] = props.scopes ?? [];
+  let scope: string | undefined = scopes.some((item) => item.key === props.scope)
+    ? props.scope
+    : scopes[0]?.key;
+  /** The scopes' radios, in the scopes' order */
+  const scopeInputs: HTMLInputElement[] = [];
 
   const cmp: CMPHandle = CMP({
     id: props.id,
@@ -195,13 +207,49 @@ export const createCommandPalette = <C extends PaletteCommand = PaletteCommand>(
   const status = createElem('p', 'aekCommandPalette__status', { role: 'status' });
   const spinner = createSpinner({ decorative: true, class: 'aekCommandPalette__spinner' });
   const statusText = document.createTextNode('');
-  panel.append(field, results, status);
+  panel.append(field);
+  // The scopes: native radios (one tab stop, the browser's arrows), laid over their tabs
+  if (scopes.length) {
+    const scopesRow = createElem('div', 'aekCommandPalette__scopes', {
+      role: 'radiogroup',
+      'aria-label': props.scopesLabel ?? 'Search in',
+    });
+    scopes.forEach((item, index) => {
+      const tab = createElem('label', 'aekCommandPalette__scope');
+      const radio = createElem('input', 'aekCommandPalette__scopeInput', {
+        type: 'radio',
+        name: `${id}-scope`,
+        id: `${id}-scope-${index}`,
+        value: item.key,
+      }) as HTMLInputElement;
+      radio.checked = item.key === scope;
+      const text = createElem('span', 'aekCommandPalette__scopeLabel');
+      text.textContent = item.label;
+      tab.append(radio, text);
+      scopesRow.append(tab);
+      scopeInputs.push(radio);
+    });
+    scopesRow.addEventListener('change', (e) => {
+      const radio = e.target as HTMLInputElement;
+      if (radio.checked) selectScope(radio.value, true);
+    });
+    // A press keeps the focus in the input (typing goes on); the click still selects
+    scopesRow.addEventListener('mousedown', (e) => e.preventDefault());
+    panel.append(scopesRow);
+  }
+  panel.append(results, status);
 
   // The hints footer: what the keys do, for a pointer user (`aria-hidden`: the combobox says it)
   const hintCmps: CMPHandle[] = [];
   if (props.hints !== false) {
     const hints = createElem('p', 'aekCommandPalette__hints', { 'aria-hidden': 'true' });
-    const verbs = { move: 'to move', select: 'to run', close: 'to close', ...props.hints };
+    const verbs = {
+      move: 'to move',
+      select: 'to run',
+      close: 'to close',
+      scope: 'to change the scope',
+      ...props.hints,
+    };
     const addHint = (keys: string[], text: string) => {
       const hint = createElem('span', 'aekCommandPalette__hint');
       for (const keyName of keys) {
@@ -213,6 +261,7 @@ export const createCommandPalette = <C extends PaletteCommand = PaletteCommand>(
       hints.append(hint);
     };
     addHint(['ArrowUp', 'ArrowDown'], verbs.move);
+    if (scopes.length) addHint(['Alt+ArrowLeft', 'Alt+ArrowRight'], verbs.scope);
     addHint(['Enter'], verbs.select);
     addHint(['Escape'], verbs.close);
     panel.append(hints);
@@ -334,7 +383,12 @@ export const createCommandPalette = <C extends PaletteCommand = PaletteCommand>(
     return option;
   };
 
-  const showRows = (shown: Shown<C>[], query: string) => {
+  /** Draws the rows; `keepActive`: the active row's command stays active (and the box's scroll)
+   * when it's still shown, else the first row is */
+  const showRows = (shown: Shown<C>[], query: string, keepActive = false) => {
+    const keptId = keepActive ? rows[activeIndex]?.command.id : undefined;
+    // Read before the rows go: a hidden box has no scroll
+    const keptScroll = results.scrollTop;
     clearRows();
     const words = getQueryWords(query);
     groupInOrder(shown, props.groups).forEach(([name, items], groupIndex) => {
@@ -356,9 +410,10 @@ export const createCommandPalette = <C extends PaletteCommand = PaletteCommand>(
     });
     if (!rows.length) return;
     results.hidden = false;
-    results.scrollTop = 0;
+    const kept = keptId === undefined ? -1 : rows.findIndex((row) => row.command.id === keptId);
+    results.scrollTop = kept === -1 ? 0 : keptScroll;
     input.setAttribute('aria-expanded', 'true');
-    setActive(0, false);
+    setActive(Math.max(0, kept), false);
   };
 
   // --- The query ---
@@ -411,8 +466,8 @@ export const createCommandPalette = <C extends PaletteCommand = PaletteCommand>(
     return found;
   };
 
-  /** Shows the commands for the query (no source) */
-  const showCommands = (query: string) => {
+  /** Shows the commands for the query (no source); `keepActive` as `showRows`' */
+  const showCommands = (query: string, keepActive = false) => {
     const words = getQueryWords(query);
     if (!words.length) {
       const recentCommands = getRecentCommands();
@@ -424,7 +479,8 @@ export const createCommandPalette = <C extends PaletteCommand = PaletteCommand>(
             .filter((command) => !recentSet.has(command))
             .map((command) => ({ command, group: command.group ?? '', ranges: null })),
         ],
-        query
+        query,
+        keepActive
       );
       setStatus(props.hint ?? '');
       return;
@@ -440,13 +496,14 @@ export const createCommandPalette = <C extends PaletteCommand = PaletteCommand>(
     showResult(
       scored.map((entry) => entry.item),
       scored.length,
-      query
+      query,
+      keepActive
     );
   };
 
   /** Shows a result list (ranked, or a source's) with its count, or no results */
-  const showResult = (shown: Shown<C>[], total: number, query: string) => {
-    showRows(shown, query);
+  const showResult = (shown: Shown<C>[], total: number, query: string, keepActive: boolean) => {
+    showRows(shown, query, keepActive);
     if (shown.length) {
       setStatus(countText(shown.length, total));
       return;
@@ -460,12 +517,12 @@ export const createCommandPalette = <C extends PaletteCommand = PaletteCommand>(
   };
 
   /** Shows a source's answer for the query */
-  const showSourceResult = (result: PaletteSourceResult<C>, query: string) => {
+  const showSourceResult = (result: PaletteSourceResult<C>, query: string, keepActive: boolean) => {
     const list = 'commands' in result ? result.commands : result;
     const total = 'commands' in result ? Math.max(result.total, list.length) : list.length;
     const shown = list.map((command) => ({ command, group: command.group ?? '', ranges: null }));
     if (query.trim()) {
-      showResult(shown, total, query);
+      showResult(shown, total, query, keepActive);
       return;
     }
     const recentCommands = getRecentCommands();
@@ -475,7 +532,8 @@ export const createCommandPalette = <C extends PaletteCommand = PaletteCommand>(
         ...recentCommands.map((command) => ({ command, group: RECENT_GROUP, ranges: null })),
         ...shown.filter((item) => !recentSet.has(item.command.id)),
       ],
-      query
+      query,
+      keepActive
     );
     setStatus(props.hint ?? '');
   };
@@ -490,27 +548,28 @@ export const createCommandPalette = <C extends PaletteCommand = PaletteCommand>(
     );
   };
 
-  const askSource = (query: string) => {
+  /** Asks the source for the query with the selected scope; `keepActive` as `showRows`' */
+  const askSource = (query: string, keepActive = false) => {
     const { source } = props;
     if (!source) return;
     const seq = ++querySeq;
     let result: ReturnType<typeof source>;
     try {
-      result = source(query);
+      result = source(query, { scope });
     } catch (error) {
       showError(error);
       return;
     }
     if (!isPromiseLike<PaletteSourceResult<C>>(result)) {
       isSourceAsync = false;
-      showSourceResult(result, query);
+      showSourceResult(result, query, keepActive);
       return;
     }
     isSourceAsync = true;
     setStatus(props.loadingText ?? 'Loading…', true);
     result.then(
       (answer) => {
-        if (seq === querySeq && isOpen) showSourceResult(answer, query);
+        if (seq === querySeq && isOpen) showSourceResult(answer, query, keepActive);
       },
       (error: unknown) => {
         if (seq === querySeq && isOpen) showError(error);
@@ -539,6 +598,32 @@ export const createCommandPalette = <C extends PaletteCommand = PaletteCommand>(
       sourceTimer = undefined;
       askSource(query);
     }, SOURCE_DELAY_MS);
+  };
+
+  /** Shows the input's query at once, with no typing pause (a scope change, `refresh`): a pending
+   * one is this one */
+  const runQueryNow = (keepActive: boolean) => {
+    clearTimeout(sourceTimer);
+    sourceTimer = undefined;
+    if (props.source) askSource(input.value, keepActive);
+    else showCommands(input.value, keepActive);
+  };
+
+  // --- The scopes ---
+
+  /** Selects a scope (its radio checked) and asks again while open; `isUser` reports it */
+  function selectScope(key: string, isUser: boolean) {
+    if (key === scope || !scopes.some((item) => item.key === key)) return;
+    scope = key;
+    for (const radio of scopeInputs) radio.checked = radio.value === key;
+    if (isUser) props.onScopeChange?.(key);
+    if (isOpen) runQueryNow(false);
+  }
+
+  /** Alt + Left / Right in the input: the previous / next scope, wrapping */
+  const stepScope = (by: 1 | -1) => {
+    const at = scopes.findIndex((item) => item.key === scope);
+    selectScope(scopes[(at + by + scopes.length) % scopes.length].key, true);
   };
 
   // --- Choosing ---
@@ -593,6 +678,21 @@ export const createCommandPalette = <C extends PaletteCommand = PaletteCommand>(
   };
 
   const onInputKeyDown = (e: KeyboardEvent) => {
+    if (
+      scopes.length &&
+      e.altKey &&
+      !e.ctrlKey &&
+      !e.metaKey &&
+      !e.shiftKey &&
+      (e.key === 'ArrowLeft' || e.key === 'ArrowRight')
+    ) {
+      // Before the browser's back / forward (Windows, Linux) or word move (macOS)
+      e.preventDefault();
+      e.stopPropagation();
+      swallowNextKeyUp(e.key);
+      stepScope(e.key === 'ArrowRight' ? 1 : -1);
+      return;
+    }
     if (e.ctrlKey || e.altKey || e.metaKey) return;
     const count = rows.length;
     let next = -1;
@@ -675,6 +775,11 @@ export const createCommandPalette = <C extends PaletteCommand = PaletteCommand>(
     setRecent: (ids) => {
       recent = ids.slice(0, RECENT_LIMIT);
       if (isOpen && !input.value.trim()) runQuery();
+    },
+    getScope: () => scope,
+    setScope: (key) => selectScope(key, false),
+    refresh: () => {
+      if (isOpen) runQueryNow(true);
     },
   };
 };

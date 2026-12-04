@@ -327,7 +327,9 @@ export type {
   CommandPaletteProps,
   PaletteCommand,
   PaletteRowParts,
+  PaletteScope,
   PaletteSource,
+  PaletteSourceContext,
   PaletteSourceResult,
 } from './overlays/CommandPaletteTypes';
 export { createFieldContextMenu } from './forms/FieldContextMenu';

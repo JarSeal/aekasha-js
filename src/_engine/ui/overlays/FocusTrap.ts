@@ -14,18 +14,44 @@ const FOCUSABLE_SELECTOR = [
   .join(', ');
 
 // p803 Phase 0
+/** A named radio: Tab reaches one of its group */
+const getRadioName = (elem: HTMLElement) =>
+  elem.tagName === 'INPUT' && (elem as HTMLInputElement).type === 'radio'
+    ? (elem as HTMLInputElement).name
+    : '';
+
 /**
  * The rendered elements Tab reaches in `root`, in document order (not `tabindex` order: the kit
  * writes no positive `tabindex`). Found by selector, since a `<button>`'s `tabIndex` isn't
  * reliable in every DOM; an element with no box (in a collapsed folder,
- * `display: none`) is left out.
+ * `display: none`) is left out. A radio group (radios sharing a name) is one stop, as the
+ * browser's Tab: its checked radio, else its first (a trap's edges were a group's unchecked
+ * radios, and Tab from the checked one left the dialog).
  * @internal
  */
+// p580 Phase 2: the radio groups
 export const getFocusableElements = (root: Element) => {
   const candidates = root.querySelectorAll<HTMLElement>(FOCUSABLE_SELECTOR);
   const focusables: HTMLElement[] = [];
+  /** Each radio group's stop so far, by name */
+  let radioStops: Map<string, HTMLInputElement> | null = null;
   for (let i = 0; i < candidates.length; i++) {
-    if (candidates[i].getClientRects().length) focusables.push(candidates[i]);
+    const elem = candidates[i];
+    if (!elem.getClientRects().length) continue;
+    const name = getRadioName(elem);
+    if (!name) {
+      focusables.push(elem);
+      continue;
+    }
+    radioStops ??= new Map();
+    const stop = radioStops.get(name);
+    if (!stop) {
+      radioStops.set(name, elem as HTMLInputElement);
+      focusables.push(elem);
+    } else if ((elem as HTMLInputElement).checked && !stop.checked) {
+      radioStops.set(name, elem as HTMLInputElement);
+      focusables[focusables.indexOf(stop)] = elem;
+    }
   }
   return focusables;
 };

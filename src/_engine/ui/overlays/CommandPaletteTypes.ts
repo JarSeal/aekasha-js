@@ -36,10 +36,27 @@ export type PaletteSourceResult<C extends PaletteCommand = PaletteCommand> =
   | readonly C[]
   | { commands: readonly C[]; total: number };
 
+/** A part of what a palette's `source` searches (a site's guides, its API): a tab of the palette's
+ * "Search in" row. */
+export type PaletteScope = {
+  /** What the source gets as `scope`, and `getScope` / `setScope` / `onScopeChange` name it by;
+   * unique among the scopes */
+  key: string;
+  /** Its tab's text */
+  label: string;
+};
+
+/** What a source gets besides the query. */
+export type PaletteSourceContext = {
+  /** The selected scope's key (none without `scopes`) */
+  scope?: string;
+};
+
 /** What a palette asks for each query in place of ranking `commands` itself: its answer at once,
  * or a promise of it. */
 export type PaletteSource<C extends PaletteCommand = PaletteCommand> = (
-  query: string
+  query: string,
+  context: PaletteSourceContext
 ) => PaletteSourceResult<C> | Promise<PaletteSourceResult<C>>;
 
 /** What `renderRow` gets besides the command. */
@@ -61,6 +78,8 @@ export type CommandPaletteHints = {
   select?: string;
   /** After Esc (default 'to close') */
   close?: string;
+  /** After Alt + ← → , shown with `scopes` (default 'to change the scope') */
+  scope?: string;
 };
 
 /**
@@ -75,8 +94,20 @@ export type CommandPaletteProps<C extends PaletteCommand = PaletteCommand> = {
    * its matches marked by each command's `matchTerms`. A promise shows `loadingText` with a
    * spinner until it settles; while its answers are promises, the next query waits for the typing
    * to pause (150 ms), and an answer to an older query is dropped. Asked for `''` too (an empty
-   * answer shows the `hint`). */
+   * answer shows the `hint`), and given the selected `scope` (`{ scope }`). */
   source?: PaletteSource<C>;
+  /** The parts the `source` searches, as a "Search in" row of tabs between the input and the
+   * results (a radio group): the selected one's key is the source's `scope`, and a change asks the
+   * source again at once. Fixed at creation. Without a `source` they change nothing but the
+   * report. */
+  scopes?: readonly PaletteScope[];
+  /** The scope selected at the start (default the first) */
+  scope?: string;
+  /** The scopes row's accessible name (default 'Search in') */
+  scopesLabel?: string;
+  /** Called with the scope's key after the user selects one (a click, the row's arrows, Alt + ← →
+   * in the input); not for `scope` or `setScope` */
+  onScopeChange?: (key: string) => void;
   /** The palette's accessible name, and the input's */
   label: string;
   /** The input's placeholder (default the label) */
@@ -140,4 +171,11 @@ export type CommandPalette<C extends PaletteCommand = PaletteCommand> = {
   setCommands: (commands: readonly C[]) => void;
   /** Replaces the recent list (an app restoring it); not reported */
   setRecent: (ids: readonly string[]) => void;
+  /** The selected scope's key (none without `scopes`) */
+  getScope: () => string | undefined;
+  /** Selects a scope (asked again while open); not reported. A key no scope has is ignored. */
+  setScope: (key: string) => void;
+  /** Asks again for the query shown (the source, else the ranking) at once, keeping the active row
+   * and the scroll when its command's id is still shown: more of a source's data loaded */
+  refresh: () => void;
 };

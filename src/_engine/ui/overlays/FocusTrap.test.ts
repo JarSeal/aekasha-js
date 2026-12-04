@@ -45,6 +45,31 @@ describe('focus trap (p803 D7)', () => {
     elem.remove();
   });
 
+  it('counts a radio group as one stop: its checked radio, else its first', () => {
+    const elem = document.createElement('div');
+    elem.innerHTML =
+      '<input id="text" /><input type="radio" name="a" id="a1" />' +
+      '<input type="radio" name="a" id="a2" /><input type="radio" name="b" id="b1" />' +
+      '<input type="radio" name="b" id="b2" /><input type="radio" id="lone" />';
+    document.body.appendChild(elem);
+    const byId = (id: string) => elem.querySelector<HTMLInputElement>(`#${id}`)!;
+    byId('b2').checked = true;
+    expect(getFocusableElements(elem)).toEqual([
+      byId('text'),
+      byId('a1'),
+      byId('b2'),
+      byId('lone'),
+    ]);
+    // The trap's edge is the group's stop: Tab from the checked radio wraps
+    const removeTrap = trapFocus(elem);
+    byId('lone').remove();
+    byId('b2').focus();
+    expect(dispatchKey(byId('b2'), 'keydown', 'Tab').defaultPrevented).toBe(true);
+    expect(document.activeElement).toBe(byId('text'));
+    removeTrap();
+    elem.remove();
+  });
+
   it('leaves a Tab between the edges to the browser', () => {
     const { elem, first } = createTrapElem();
     const removeTrap = trapFocus(elem);
