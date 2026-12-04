@@ -1,4 +1,4 @@
-Status: in progress | Phases 1-2 implemented
+Status: in progress | Phases 1-3 implemented
 Category: Input, Assets, Tooling
 Related: `devTools/gather/CLAUDE.md` (the gatherer, `GATHERED_SUFFIXES`, the generated files), `src/_engine/kernel/input/CLAUDE.md` (Action maps: bindings as plain data), `src/_engine/ui/CLAUDE.md` (the game UI: `createControlsPage`)
 
@@ -235,7 +235,7 @@ As built:
 - `yarn verify:baselines --docs` reports three raised documented counts: record them with
   `--update` when committing. `yarn sbp` not run yet (Phase 4's measurement).
 
-### Phase 3: The app's maps
+### Phase 3: The app's maps — done
 
 The migration (D8). `yarn verify:scenes` with unchanged input paths.
 
@@ -245,6 +245,45 @@ The migration (D8). `yarn verify:scenes` with unchanged input paths.
   the same place.
 - The `Hub` include regions and the characters guide's `getActionMap('player:input')` line (Phase
   5 rewrites the guide; a moved region is fixed here).
+
+As built:
+
+- The player brains (seven characters; `largeWorld` has no player, the plan's list was wrong):
+  - `tankPlayer` in a new shared folder `src/app/inputMaps/` (a layout rule in
+    `APP_ASSET_FOLDERS`; the root `CLAUDE.md`'s folder list): the gym's WASD player,
+    `textShowcase`'s and `terrainShowcase`'s, whose bindings were the same;
+  - one map each in its folder: `thirdPersonGymArrowsPlayer` (`move` and `jump` only: the brain
+    reads the missing `run` and `crouch` as idle), `topDownPlayer`, `coursePlayer`,
+    `exampleCharacterPlayer` and `exampleGameHudPlayer`;
+  - the brains' `sceneId` params are gone; `runMode` and `crouchMode` stay in the code.
+- The other maps (D8), each `<id>.inputMap.json` in its scene's or example's folder, the code
+  `existsOrThrow(getActionMap('<id>'), …)`:
+  - Same ids: `largeWorld`, `physicsTiers`, `assetCompare` (`ignoreModifiers: false`),
+    `textShowcaseKeys`, `exampleSkyBox`, `exampleTerrain`, `examplePhysics`, `exampleMerging`,
+    `exampleUiKit` and `exampleGameHud` (so the game HUD's saved rebinds under
+    `exampleGameHud/…` still apply).
+  - Renamed, a `:` being no file name: `exampleUiKitMenu` (`MENU`), `exampleUiKitShortcuts`
+    (`SHORTCUTS`), `exampleGameHudDialogue` (`DIALOGUE`) and `exampleGameHudMenu` (`MENU`).
+    The context constants stay in the code for `setActionContextEnabled`, each commented with
+    its JSON.
+  - `createScenePalette` lost its `sceneId` parameter, and the game HUD's `createGameplayMap` is
+    `getGameplayMap`.
+  - Only the debug stress test's `physicsStressTest` stays in code, `listed: false` (an input
+    map JSON would ship in every build).
+- The game HUD's character map's saved rebinds (`exampleGameHudChar:input/…`) are lost: the
+  row ids follow the map's id.
+- `src/generated/` is committed, so `inputMaps.d.ts` is too: a fresh clone type-checks without
+  a gather (the Notices' risk doesn't apply here).
+- Verification: the scene baselines recorded on `main` (`1f1f1c1f`, 377 runs); the 7 player
+  scenes (161 runs) and the 11 scenes of the other maps (178 runs) pass against them, the path
+  hashes unchanged (the gym `20deb1d7`, `topDownTestScene` `9c4d47e7`, `textShowcase`
+  `30a46a40`). `yarn hub:build` passes.
+- The Hub: each page that includes a moved region also includes its map's JSON whole, and its
+  bullets say the scene JSON's `inputMaps` creates the map (physics, terrain, merging, sky box,
+  character, UI kit, game HUD; the characters guide's `brain` bullet and Player brains
+  paragraph). Left to Phase 5: the Input guide's and reference's, the overlays guide's palette
+  and the architecture guide's `createActionMap` examples, and the UI kit's `createControlsPage`
+  and `createInputPrompt` JSDoc `@example`s, all still valid code maps.
 
 ### Phase 4: The help view and the overrides
 

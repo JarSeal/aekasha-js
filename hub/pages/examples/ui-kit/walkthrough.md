@@ -103,6 +103,10 @@ second map, in a context of its own that is off until the menu opens.
 
 <<< src/app/examples/uiKit/exampleUiKit.ts#ui-kit-menu
 
+<<< src/app/examples/uiKit/exampleUiKit.inputMap.json
+
+<<< src/app/examples/uiKit/exampleUiKitMenu.inputMap.json
+
 - Opening the menu turns the `GAMEPLAY` context off and the `MENU` context on: Space no longer
   turns the shapes, and the arrows move the focus. The dialog's `onClose` turns them back,
   however it closes: Escape, Resume, its close button, or a scene load (`removeOnSceneChange`).
@@ -110,8 +114,9 @@ second map, in a context of its own that is off until the menu opens.
   key opens the menu (the gameplay map) and closes it (the dialog).
 - Enter and Space press the focused button as the browser does: the menu needs no action for
   them.
-- Both maps have the scene's `sceneId`, so they're inactive in any other scene, and the next
-  visit's maps replace them by their ids.
+- Both maps are input map JSONs the scene JSON names in `inputMaps`: the scene load creates them
+  before the scene file runs, inactive in any other scene, and deletes them at its exit. The
+  menu's `context` is in its JSON; the scene file turns it on and off.
 
 ## The inspector
 
@@ -183,11 +188,13 @@ open the windows, inspect any object, pause, reload.
 
 <<< src/app/examples/uiKit/exampleUiKitPalette.ts#ui-kit-palette
 
+<<< src/app/examples/uiKit/exampleUiKitShortcuts.inputMap.json
+
 - The commands are made on each open, so a renamed shape is found by its new name; their ids stay
   the same, so the recent ones stay recent. An empty query lists the recent commands first.
 - A command's `kbd` is shown, not bound: Space and Escape are the gameplay map's keys.
-- The palette's key is an action map of its own context, `SHORTCUTS`, which stays on while the
-  pause menu turns `GAMEPLAY` off. An action map still takes the keys typed into a text field, so
+- The palette's key is an input map of its own context, `SHORTCUTS` (its JSON's `context`), which
+  stays on while the pause menu turns `GAMEPLAY` off. An action map still takes the keys typed into a text field, so
   the palette turns `GAMEPLAY` off while it's open and back to how it was when it closes: the
   pause menu may have turned it off.
 - A command runs after the palette closed and gave the focus back, so a window it opens returns

@@ -11,8 +11,9 @@ character. The [character example](hub:examples/character) makes its player like
 
 <<< src/app/examples/character/exampleCharacter.ts#dynamic-character
 
-- `brain` decides what it wants to do: here a player brain reading an action map's bindings. The
-  brain is the character's, and it's deleted with it.
+- `brain` decides what it wants to do: here a player brain reading the input map JSON the scene
+  names (`exampleCharacterPlayer.inputMap.json`). The brain is the character's, and it's deleted
+  with it.
 - `config` tunes it ([`DynamicCharacterConfig`](api:DynamicCharacterConfig)): its size, speeds,
   jump and slope limits, over the defaults (`config: { maxVelocity: 5 }`{ts}). The example sets
   two of the movement keys (see [Movement](#movement)).
@@ -29,9 +30,10 @@ character. The [character example](hub:examples/character) makes its player like
 
 ## Player brains
 
-A player brain owns an [action map](hub:features/input) (`<characterId>:input`) built from its
-`bindings`, and writes the character's intent from it once per physics step. The engine registers
-three:
+A player brain reads an [action map](hub:features/input) and writes the character's intent from
+it once per physics step: an input map JSON's (`inputMap`, its id), which a scene JSON names in
+`inputMaps` so the load creates it, or one of its own (`<characterId>:input`) built from its
+`bindings`. The engine registers three:
 
 | Brain             | Its movement actions                                                                        |
 | ----------------- | ------------------------------------------------------------------------------------------- |
@@ -43,10 +45,12 @@ Every player brain also has `jump`, `run` and `crouch`. `runMode` and `crouchMod
 their bindings toggle or must be held. Bindings can be keys, a gamepad's sticks and buttons, or
 both: the app's gym gives its `TANK` player both. The map is in the `GAMEPLAY` context, so the
 character stands still while the debug camera is on or an editor view is open, and a settings
-screen rebinds it through [`getActionMap`](api:getActionMap)`('player:input')`. A character that
-goes with its scene gives its brain that scene's `sceneId`: the map is then active only while the
-scene is current, and the debugger lists its keys under that scene. Leave it out for a character
-that lives across scenes.
+screen rebinds it through [`getActionMap`](api:getActionMap) (`getActionMap('player')`{ts} for an
+`inputMap: 'player'`). An input map JSON is active in the scenes whose JSON names it (in every
+scene when none does), and the brain neither owns nor deletes it. A brain with `bindings` takes
+the scene's `sceneId` instead, for a character that goes with its scene: its map is then active
+only while the scene is current, and the debugger lists its keys under that scene. Leave it out
+for a character that lives across scenes.
 
 The two directional brains turn the character to face its move (they set the controller's
 `turnToMoveDirection`), and by default keep turning it in place after the move stops, until it

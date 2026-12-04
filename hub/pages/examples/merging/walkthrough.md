@@ -46,6 +46,11 @@ the first frame already draws them merged.
 
 <<< src/app/examples/merging/exampleMerging.ts#merging-scene
 
+The keys are the scene's input map JSON, which the scene JSON names in `inputMaps`, so the load
+creates the map before the scene file runs (as in the [physics example](hub:examples/physics#the-scene)):
+
+<<< src/app/examples/merging/exampleMerging.inputMap.json
+
 The draw count is three's `renderer.info.render.drawCalls`, read in `LATE_MAIN`, right after the
 frame's render. In debug mode the profiler (F8) shows the same count, and its Objects tab the
 group meshes; the drawer's Merging tab lists the groups, outlines their members and draws one
