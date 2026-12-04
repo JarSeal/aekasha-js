@@ -12,7 +12,7 @@ import type { HubPageTree } from './pages';
 import { PAGE_IMAGES_URL_DIR, ROOT, toRepoPath } from './paths';
 import { readMarkdownHeadings } from './repoFiles';
 import type { HubAppScenes } from './scenes';
-import { fillSbpPlaceholder, SBP_PLACEHOLDER_REGEX } from './sbp';
+import { fillSbpPlaceholder, replaceSbpPlaceholders } from './sbp';
 import { SBP_REPORT_FILE, type SbpReportFile } from '../sbp/report';
 import type { HubBuildMode, HubHeading, HubPage } from './types';
 
@@ -600,14 +600,14 @@ export const renderMarkdownText = (
 };
 
 /**
- * `{{sbp:…}}` in a slot's Markdown (p611 D9), filled before it's parsed (code blocks too); a
- * line's text changes, never the line count
+ * `{{sbp:…}}` in a slot's Markdown (p611 D9), filled before it's parsed (code blocks too; an
+ * escaped `\{{sbp:…}}` is written out as it is); a line's text changes, never the line count
  */
 const fillSbpPlaceholders = (text: string, file: string, env: HubMarkdownEnv) =>
   text
     .split('\n')
     .map((lineText, i) =>
-      lineText.replace(SBP_PLACEHOLDER_REGEX, (_match, ref: string) => {
+      replaceSbpPlaceholders(lineText, (ref) => {
         env.includes.push(SBP_REPORT_FILE);
         return fillSbpPlaceholder(ref, {
           mode: env.mode,

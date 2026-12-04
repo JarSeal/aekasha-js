@@ -597,7 +597,7 @@ it takes the material editor's preview too.
     why.
   - **Hub image:** the scene's image for these pages, written beside its scene file through the
     [dev file server](#dev-file-server) (see the
-    [Hub authoring guide](repo:docs/techniques/hub-authoring.md#hub-images)). A scene whose image
+    [Hub authoring guide](repo:hub/pages/project/aekasha/hub-authoring/guide.md#hub-images)). A scene whose image
     isn't a card with its background sets its own with
     [`setHubImageDefaults`](api:setHubImageDefaults).
   - **Clipboard only:** a PNG on the clipboard, no file.

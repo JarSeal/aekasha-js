@@ -27,7 +27,17 @@ import type { HubBuildMode } from './types';
  * profile fails `public` and warns in `dev`, where the text says to run `yarn sbp`.
  */
 
-export const SBP_PLACEHOLDER_REGEX = /\{\{sbp:([^}]*)\}\}/g;
+/** A placeholder, or one escaped with a backslash in front (`\{{sbp:…}}`) */
+const SBP_PLACEHOLDER_REGEX = /(\\?)\{\{sbp:([^}]*)\}\}/g;
+
+/**
+ * Replaces a line's placeholders with `fill`'s values. An escaped one (`\{{sbp:…}}`, p580 D8) is
+ * written out as `{{sbp:…}}`, unfilled, so a page can show the syntax, in a code block too.
+ */
+export const replaceSbpPlaceholders = (lineText: string, fill: (ref: string) => string) =>
+  lineText.replace(SBP_PLACEHOLDER_REGEX, (_match, escape: string, ref: string) =>
+    escape ? `{{sbp:${ref}}}` : fill(ref)
+  );
 
 /** Gzip bytes as the page shows them: `300.6 KiB` (a no-break space) */
 export const formatHubKiB = (bytes: number) => `${(bytes / 1024).toFixed(1)} KiB`;

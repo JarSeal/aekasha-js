@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import type { ProfileReport, SbpReportFile } from '../sbp/report';
 import { REPORT_FORMAT_VERSION } from '../sbp/report';
-import { formatHubKiB, resolveSbpValue } from './sbp';
+import { formatHubKiB, replaceSbpPlaceholders, resolveSbpValue } from './sbp';
 
 const size = (gzip: number) => ({ bytes: gzip * 3, gzip });
 
@@ -54,6 +54,22 @@ describe('the Hub’s {{sbp:…}} values', () => {
     expect(resolveSbpValue('banner.group:nope', report)).toHaveProperty('error');
     expect(resolveSbpValue('banner.budget:assets/x.js', report)).toHaveProperty('error');
     expect(resolveSbpValue('banner', report)).toHaveProperty('error');
+  });
+
+  it('fills a line’s placeholders and writes an escaped one out as it is', () => {
+    const fill = (ref: string) => `<${ref}>`;
+    expect(replaceSbpPlaceholders('{{sbp:banner.initial}} and {{sbp:app.lazy}}', fill)).toBe(
+      '<banner.initial> and <app.lazy>'
+    );
+    // In prose or a code block alike: the backslash goes, the placeholder stays unfilled
+    expect(replaceSbpPlaceholders('`\\{{sbp:banner.initial}}` is 300.6 KiB', fill)).toBe(
+      '`{{sbp:banner.initial}}` is 300.6 KiB'
+    );
+    expect(replaceSbpPlaceholders('\\{{sbp:…}} beside {{sbp:banner.lazy}}', fill)).toBe(
+      '{{sbp:…}} beside <banner.lazy>'
+    );
+    // Two backslashes show the escape itself: one is written out
+    expect(replaceSbpPlaceholders('\\\\{{sbp:x}}', fill)).toBe('\\{{sbp:x}}');
   });
 
   it('tells a missing report or profile apart', () => {

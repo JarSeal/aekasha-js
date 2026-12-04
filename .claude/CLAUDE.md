@@ -183,7 +183,7 @@ Large-surface texturing (the terrain texturing epic, p302-p310): texture sets, t
 
 ### Ækasha Hub
 
-`hub/`: the engine's instructions, examples and documentation as static pages, served by the dev server at `/hub/` next to the app and built into `dist-hub/` for any static host (Netlify `_headers` and `404.html`). No router in the engine: none of it is in the app's bundle. The generator is `devTools/hub/` (`buildHub({ mode, outDir })` in `build.ts`); the authoring how-to is `docs/techniques/hub-authoring.md`.
+`hub/`: the engine's instructions, examples and documentation as static pages, served by the dev server at `/hub/` next to the app and built into `dist-hub/` for any static host (Netlify `_headers` and `404.html`). No router in the engine: none of it is in the app's bundle. The generator is `devTools/hub/` (`buildHub({ mode, outDir })` in `build.ts`); the authoring how-to is the Project section's dev page `hub/pages/project/aekasha/hub-authoring/guide.md`.
 
 - **A `#region` marker in engine, toolkit or app code is a Hub include: renaming, removing or moving it fails `yarn hub:build` with the page and line**, so say which page shows it in the marker's note (`// #region dynamic-box (shown in the Hub: …)`) and fix the include in the same change.
 - **A new Architecture section here, or a new `##` section in a nested `CLAUDE.md`, needs a feature page's `aek:covers` (or a `coverageIgnore` entry when it isn't a feature), and renaming a section means updating the `aek:covers` that names it.**

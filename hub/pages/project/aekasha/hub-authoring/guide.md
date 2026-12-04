@@ -1,5 +1,3 @@
-# Writing Ækasha Hub pages
-
 The Ækasha Hub is the engine's instructions, examples and documentation as a static site. The dev server serves it at `/hub/` next to the app, and `yarn hub:build` builds it into `dist-hub/` for any static host. A page is a folder with an HTML layout and Markdown for its text. The generator puts each page into a shared shell (nav, breadcrumbs, table of contents, footer), checks its links, and refreshes open tabs when you save.
 
 ## How it works
@@ -22,13 +20,13 @@ hub/_assets/ (SCSS, TS, icons, fonts) ──┘
 
 ## Run it
 
-| Command                                   | What it does                                                                                                                                                                                                                                                                                                                                        |
-| ----------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `yarn dev`, then open `/hub/`             | Builds the Hub on the first `/hub` request, then rebuilds it on every save (see [Refreshing in dev](#refreshing-in-dev)).                                                                                                                                                                                                                           |
-| `yarn hub:build [--out <dir>] [--no-api]` | Builds the public site into `dist-hub/`. An error prints its file and line, writes nothing and exits 1. `yarn build` runs it last. `--no-api` leaves out the API docs, for fast content work: TypeDoc doesn't run, the Documentation page says they aren't built, and neither `api:` links nor `hub:` links to API pages are checked (one warning). |
-| `yarn hub:preview [--base /hub/]`         | Serves `dist-hub/` on port 8090 the way a static host does: directory URLs, and `404.html` for a missing path. `--base /hub/` serves it under a path, as the app's site does with `AEK_HUB_IN_DIST`.                                                                                                                                                |
-| `AEK_HUB=false`                           | Turns off the dev server's `/hub/`, and `yarn build` skips the Hub build.                                                                                                                                                                                                                                                                           |
-| `AEK_HUB_IN_DIST=true yarn build`         | Also copies the Hub into `dist/hub/`, so the app's site serves it at `/hub/`. It's off by default, so the Hub isn't in production unless you ask for it.                                                                                                                                                                                            |
+| Command                                                | What it does                                                                                                                                                                                                                                                                                                                                                                                                      |
+| ------------------------------------------------------ | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `yarn dev`, then open `/hub/`                          | Builds the Hub on the first `/hub` request, then rebuilds it on every save (see [Refreshing in dev](#refreshing-in-dev)).                                                                                                                                                                                                                                                                                         |
+| `yarn hub:build [--out <dir>] [--no-api] [--no-embed]` | Builds the public site into `dist-hub/`. An error prints its file and line, writes nothing and exits 1. `yarn build` runs it last. `--no-api` leaves out the API docs, for fast content work: TypeDoc doesn't run, the Documentation page says they aren't built, and neither `api:` links nor `hub:` links to API pages are checked (one warning). `--no-embed` leaves out the live embeds (their posters stay). |
+| `yarn hub:preview [--base /hub/]`                      | Serves `dist-hub/` on port 8090 the way a static host does: directory URLs, and `404.html` for a missing path. `--base /hub/` serves it under a path, as the app's site does with `AEK_HUB_IN_DIST`.                                                                                                                                                                                                              |
+| `AEK_HUB=false`                                        | Turns off the dev server's `/hub/`, and `yarn build` skips the Hub build.                                                                                                                                                                                                                                                                                                                                         |
+| `AEK_HUB_IN_DIST=true yarn build`                      | Also copies the Hub into `dist/hub/`, so the app's site serves it at `/hub/`. It's off by default, so the Hub isn't in production unless you ask for it.                                                                                                                                                                                                                                                          |
 
 ## Add a page
 
@@ -65,19 +63,19 @@ Every page needs its parent page: `examples/physics/` needs `examples/index.html
 
 The `<head>` is for metadata only. Nothing else in it reaches the built page, because the shell has its own `<head>`.
 
-| Head tag          | Meaning                                                                                                                           |
-| ----------------- | --------------------------------------------------------------------------------------------------------------------------------- |
-| `<title>`         | Required. The page's title, in the browser tab (`Example: Physics · Ækasha Hub`) and the breadcrumbs.                             |
-| `aek:menu`        | The label in the nav and the breadcrumbs. Defaults to the title.                                                                  |
-| `aek:order`       | The position among its siblings in the nav. Lower comes first, and ties are sorted by label. Defaults to 0.                       |
-| `aek:tags`        | Comma-separated search terms.                                                                                                     |
-| `aek:description` | One sentence. It becomes `<meta name="description">`, and it's used for search and cards.                                         |
-| `aek:icon`        | An icon name from `hub/_assets/icons/` (without `.svg`). Only top-level sections show it in the nav.                              |
-| `aek:featured`    | `true` to feature the page on the homepage: `::: cards <path> featured` shows only those ([Cards](#cards)).                       |
-| `aek:image`       | The page's picture on its card ([Cards](#cards)): `scene:<sceneId>` for a scene's Hub image, or an image path from the repo root. |
-| `aek:group`       | The group a `::: cards <path> group=<name>` shows the page in: the Features page's `Core`, `World`, `Performance` and `Tools`.    |
-| `aek:covers`      | A feature page's CLAUDE.md sections, comma-separated, by heading without its parenthetical (`Debug system`).                      |
-| `aek:dev`         | `true`: the page and every page under it are in the dev server's Hub only ([Dev pages](#dev-pages)).                              |
+| Head tag          | Meaning                                                                                                                                                                      |
+| ----------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `<title>`         | Required. The page's title, in the browser tab (`Example: Physics · Ækasha Hub`) and the breadcrumbs.                                                                        |
+| `aek:menu`        | The label in the nav and the breadcrumbs. Defaults to the title.                                                                                                             |
+| `aek:order`       | The position among its siblings in the nav. Lower comes first, and ties are sorted by label. Defaults to 0.                                                                  |
+| `aek:tags`        | Comma-separated search terms.                                                                                                                                                |
+| `aek:description` | One sentence. It becomes `<meta name="description">`, and it's used for search and cards.                                                                                    |
+| `aek:icon`        | An icon name from `hub/_assets/icons/` (without `.svg`). Only top-level sections show it in the nav.                                                                         |
+| `aek:featured`    | `true` to feature the page on the homepage: `::: cards <path> featured` shows only those ([Cards](#cards)).                                                                  |
+| `aek:image`       | The page's picture on its card ([Cards](#cards)): `scene:<sceneId>` for a scene's Hub image, or an image path from the repo root.                                            |
+| `aek:group`       | The group a `::: cards <path> group=<name>` shows the page in: the Features page's `Core`, `World`, `Performance` and `Tools`, the Techniques page's `Assets` and `Terrain`. |
+| `aek:covers`      | A feature page's CLAUDE.md sections, comma-separated, by heading without its parenthetical (`Debug system`).                                                                 |
+| `aek:dev`         | `true`: the page and every page under it are in the dev server's Hub only ([Dev pages](#dev-pages)).                                                                         |
 
 The nav is built from these tags alone, so there's no separate menu list to keep in sync. A misspelt `aek:` name gives a warning.
 
@@ -143,10 +141,10 @@ Bodies are made through [the facade](api:PhysicsBodies.createRigidBody).
 
 ### Repo links
 
-Link to a file in the repo (a technique doc, a source file) with `repo:` and its path from the repo root:
+Link to a file in the repo (a CLAUDE.md, a plan, a source file) with `repo:` and its path from the repo root:
 
 ```md
-Read [Impostor atlases](repo:docs/techniques/asset-optimization.md#impostor-atlases).
+Read [the asset pipeline's notes](repo:devTools/assetPipeline/CLAUDE.md).
 The renderer is created in [src/index.ts](repo:src/index.ts#L10).
 ```
 
@@ -220,15 +218,18 @@ The build checks the coverage both ways (when it runs in the repo, where CLAUDE.
 
 The **Project** button opens `hub/pages/project/`: the pages for working on Ækasha and on the app, which the public Hub doesn't build.
 
-| Page                           | What it holds                                                                                                                                                    |
-| ------------------------------ | ---------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `project/`                     | The philosophy: the brand and the core principles, how Ækasha is developed, what the section holds.                                                              |
-| `project/aekasha/`             | Developing Ækasha: the code conventions that are only the repo's (the hooks, the ratchets, the baselines) and the plan and issue workflow.                       |
-| `project/aekasha/design/`      | Ækasha's design document: written rules with their do / don't pairs, and token tables generated from the UI kit ([Design document](#design-document)).           |
-| `project/aekasha/components/`  | The component library's dev page: the public one's demos, the files that use each piece and the notes for later plans ([Component library](#component-library)). |
-| `project/aekasha/code-blocks/` | Every code block feature rendered ([Code blocks](#code-blocks)).                                                                                                 |
-| `project/app/`                 | The app's conventions: what goes in `src/app/`, the scene folder rule, its version.                                                                              |
-| `project/app/design/`          | The app's design document: Ækasha's headings, each with a "To decide" note. A fork replaces the notes with its own decisions, in place.                          |
+| Page                             | What it holds                                                                                                                                                    |
+| -------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `project/`                       | The philosophy: the brand and the core principles, how Ækasha is developed, what the section holds.                                                              |
+| `project/aekasha/`               | Developing Ækasha: the code conventions that are only the repo's (the hooks, the ratchets, the baselines) and the plan and issue workflow.                       |
+| `project/aekasha/design/`        | Ækasha's design document: written rules with their do / don't pairs, and token tables generated from the UI kit ([Design document](#design-document)).           |
+| `project/aekasha/components/`    | The component library's dev page: the public one's demos, the files that use each piece and the notes for later plans ([Component library](#component-library)). |
+| `project/aekasha/roadmap/`       | Ækasha's roadmap: generated from the plans' header lines and the open issues.                                                                                    |
+| `project/aekasha/hub-authoring/` | This page.                                                                                                                                                       |
+| `project/aekasha/code-blocks/`   | Every code block feature rendered ([Code blocks](#code-blocks)).                                                                                                 |
+| `project/app/`                   | The app's conventions: what goes in `src/app/`, the scene folder rule, its version.                                                                              |
+| `project/app/design/`            | The app's design document: Ækasha's headings, each with a "To decide" note. A fork replaces the notes with its own decisions, in place.                          |
+| `project/app/roadmap/`           | The app's roadmap, from `docsApp/plans/` and `docsApp/issues/`.                                                                                                  |
 
 - **The prose is rewritten, not copied.** It comes from the root `CLAUDE.md`, `docs/plans/CLAUDE.md` and the coding standards page, which stay the source. Each page says which file it explains, and `aek:covers` ties the sections it can, so a change to one of those files is a reason to read its page.
 - In dev, the homepage hero lists the section's main pages under "Project", the app's design document first.
@@ -256,11 +257,11 @@ Nested.
 ::::
 ```
 
-The other directives are `code-group` ([Code groups](#code-groups)), `scene` ([Scene panels](#scene-panels)), `cards` ([Cards](#cards)), `claude-md` ([CLAUDE.md sections](#claudemd-sections)), `demo` ([Component library](#component-library)) and `dev-only` ([Local-only content](#local-only-content)). A new one is a `HubDirective` (`{ open, close }`) exported by its module and added to `HUB_DIRECTIVES` in `devTools/hub/build.ts`, without touching the parser.
+The other directives are `code-group` ([Code groups](#code-groups)), `scene` ([Scene panels](#scene-panels)), `cards` ([Cards](#cards)), `claude-md` ([CLAUDE.md sections](#claude-md-sections)), `demo` ([Component library](#component-library)), `embed` (a live embed profile: `devTools/hub/CLAUDE.md`) and `dev-only` ([Local-only content](#local-only-content)). A new one is a `HubDirective` (`{ open, close }`) exported by its module and added to `HUB_DIRECTIVES` in `devTools/hub/build.ts`, without touching the parser.
 
 ## Code blocks
 
-Code is highlighted by [shiki](https://shiki.style/) when the Hub is built (`devTools/hub/code.ts`), so a page carries highlighted HTML and no highlighter. The two themes (`devTools/hub/codeThemes.ts`) follow the Hub's dark and light theme. The Hub's own [Code blocks page](../../hub/pages/project/aekasha/code-blocks/intro.md) (`/hub/project/aekasha/code-blocks/`, a dev page: the dev server's Hub only) shows every feature rendered, and its "All together" block uses them all at once.
+Code is highlighted by [shiki](https://shiki.style/) when the Hub is built (`devTools/hub/code.ts`), so a page carries highlighted HTML and no highlighter. The two themes (`devTools/hub/codeThemes.ts`) follow the Hub's dark and light theme. The Hub's own [Code blocks page](hub:project/aekasha/code-blocks) (`/hub/project/aekasha/code-blocks/`, a dev page: the dev server's Hub only) shows every feature rendered, and its "All together" block uses them all at once.
 
 Write a fence with a language, and put options after the language (the fence's _meta_):
 
@@ -358,16 +359,17 @@ Renaming or removing a region that a page includes fails `yarn hub:build`, and s
 
 ## Search
 
-The search box (⌘K, Ctrl+K or `/`) searches every page except the homepage. `yarn hub:build` builds the index (`devTools/hub/search.ts`) from each page's rendered body: its markup, its Markdown and the generated sections. The browser loads the search code and the index (with the menu and page list its results need) only when someone first uses the search: a page itself loads neither.
+The search box (⌘K, Ctrl+K or `/`) searches every page except the homepage. `yarn hub:build` builds the index (`devTools/hub/search.ts`) from each page's rendered body: its markup, its Markdown and the generated sections. The browser loads the search code and a scope's files only when someone first searches it: a page itself loads neither.
 
 - **A heading with an id is a search result.** Each section from a heading to the next is one result, with the headings above it as the breadcrumb. The text before a page's first heading is the page's own result, along with its `<title>`, `aek:tags` and `aek:description`. Headings make a long page easier to search as well as to read.
 - **The title, headings and tags weigh the most.** Put the words a reader would search for in `aek:tags`, especially those the page doesn't spell out (`rapier` on the physics page).
 - **Code blocks add their identifiers, not their keywords.** Identifiers are split at camelCase too, so `mesh` finds `createMeshEntity`.
 - **The API is searched by name.** Every entry, public name and class or interface member is a result of its own, weighted like a title and split at camelCase, with its kind and its summary's first sentence (clipped to 120 characters). Only the name is searched: the summary is shown, not indexed, which keeps the index small.
 - **Content with the class `hubSearchSkip` is left out**, headings included: the cards, the API lists (indexed their own way) and the changelog, which the browser's own find searches on its page.
-- **`yarn hub:build` prints the index's size.** Over 1 MB it warns. The index is loaded whole on first use, so keep it lean.
+- **The search is split into scopes** (`hub.config.ts`' `searchScopes`: Hub, Techniques and Documentation), a page's scope its top-level section's. Each scope is two files, its index and its sections' text (for the snippets), loaded the first time a tab that searches it opens: All every scope, a scope's tab its own. A top-level section in no scope, or in two, fails the build at its page.
+- **`yarn hub:build` prints each file's size**, and warns over 400 KiB gzipped for an index or a text file: split a scope when one grows past it.
 
-No Hub file needs to change for a new page to be found: it's indexed on the next build.
+No Hub file needs to change for a new page to be found: it's indexed on the next build. A new top-level section goes into a scope first.
 
 ## Images
 
@@ -398,7 +400,7 @@ For images shared between pages, put them in `hub/_assets/images/` and use the `
 />
 ```
 
-For a scene's render, see [Scene images in a page's markup](#scene-images-in-a-pages-markup).
+For a scene's render, see [Scene images in a page's markup](#scene-images-in-a-page-s-markup).
 
 ## Scenes and examples
 
@@ -487,6 +489,8 @@ A page's markup (its `index.html` body, not its Markdown) has these placeholders
 
 The shell (`hub/_layout/shell.html`) also has `{{link:path}}`, a checked URL to a page. Pages use `hub:` instead.
 
+`\{{sbp:<profile>.<measure>}}` works in a page's markup and its Markdown, code blocks included: a gzip size from the last `yarn sbp` report (`banner.initial`, `app.group:three`: `devTools/hub/sbp.ts` lists the measures), so a page never states a size by hand. An unknown profile or measure fails the build. To show the placeholder itself, put a backslash in front, `\\{{sbp:…}}`: the Markdown writes it out unfilled, without the backslash.
+
 An unknown icon, asset or helper fails the build. **Always reference a static asset through `{{asset:…}}`.** The built site caches `_assets/*` as immutable, so a bare path would stay stale in browsers after the file changes.
 
 The icons are [Lucide](https://lucide.dev/) line icons (ISC, `hub/_assets/icons/LICENSE-lucide.txt`) plus three brand marks: the Æ (`aekasha.svg`), `github.svg` (from [Bootstrap Icons](https://icons.getbootstrap.com/), MIT, `hub/_assets/icons/LICENSE-bootstrap-icons.txt`) and `three-js.svg`. To add an icon, copy its SVG from `lucide-static` into `hub/_assets/icons/`. The brand marks are copies of the engine's icons (`src/_engine/ui/icons/svg/`, 16 × 16), so a change to one goes into both. Where an icon would repeat many times on a page, draw it from its file with a CSS `mask: url('icons/<name>.svg')` instead of inlining it (the API pages' GitHub source links do).
@@ -497,9 +501,9 @@ Some pages are filled from files outside `hub/`. They're ordinary hand-written p
 
 ### Issues
 
-`/hub/issues/` lists every `docs/issues/*.md`, grouped by status, with a summary from each one. Each issue gets its own page at `/hub/issues/<file name>/`. Issue pages aren't in the nav, so their sentence-long titles don't crowd it.
+`/hub/issues/` lists every `docs/issues/*.md` and `docsApp/issues/*.md` (the app's), grouped by status, with a summary from each one. Each issue gets its own page at `/hub/issues/<name>/`: the file name without its `i<priority>_` and `_DONE_` prefixes, so closing or re-prioritizing an issue never moves its page. Issue pages aren't in the nav, so their sentence-long titles don't crowd it.
 
-To add an issue, add a file to `docs/issues/` with this header:
+To add an issue, add a file to `docs/issues/` (or the app's `docsApp/issues/`), named `i<priority>_<name>.md` (`docs/plans/CLAUDE.md` has the numbering), with this header:
 
 ```md
 **Title:** Some library: what goes wrong, in one sentence
@@ -521,14 +525,14 @@ What happens, and how to reproduce it …
 
 ### Version
 
-`/hub/version/` shows the engine, toolkit, app and project versions with their codenames, and the build's commit (marked when there were local changes) and time. Below that comes the whole `CHANGELOG.md`, with each entry's heading as an anchor (`/hub/version/#2026-10-07-impostor-billboard-lod`). The newest entry is also the homepage's "What's new". Nothing to write here: keep `package.json` and `CHANGELOG.md` current, as the versioning rules ask.
+`/hub/version/` shows the engine, toolkit, app and project versions with their codenames, and the build's commit (marked when there were local changes) and time, then cards for its two children, Issues and the Changelog. The Changelog (`/hub/version/changelog/`) is the whole `CHANGELOG.md`, with each entry's heading as an anchor (`/hub/version/changelog/#2026-10-07-impostor-billboard-lod`). The newest entry is also the homepage's "What's new". Nothing to write here: keep `package.json` and `CHANGELOG.md` current, as the versioning rules ask.
 
 ### Design document
 
 `/hub/project/aekasha/design/` (a dev page) is Ækasha's design document. You write the rules, and the generator (`devTools/hub/generated/design.ts`) writes what the UI kit ships:
 
 - **The prose** is in `<topic>-text.md` slots (`colours-text.md`, `motion-text.md`, …: the `-text` keeps a slot's id apart from its heading's). Give each rule a pair of examples with `::: do` and `::: dont` ([Callouts](#callouts)). From 720 px wide, a "do" followed by a "don't" sits beside it.
-- **The tables** are seven `generated-design-*` slots (colours, type, space, elevation, motion, focus, icons), read from `src/_engine/ui/styles/tokens.css`, `fonts.css` and `BuiltInIcons.ts` on every build. Each colour shows in both themes with its value and its contrast on each surface, worked out as `Tokens.test.ts` does. Never write a token's value, a ratio or an icon's name in the prose: change `tokens.css`, and the page follows.
+- **The tables** are eight `generated-design-*` slots (colours, type, space, elevation, motion, focus, icons, scrollbars), read from `src/_engine/ui/styles/tokens.css`, `fonts.css` and `BuiltInIcons.ts` on every build. Each colour shows in both themes with its value and its contrast on each surface, worked out as `Tokens.test.ts` does. Never write a token's value, a ratio or an icon's name in the prose: change `tokens.css`, and the page follows.
 - **A new token** that no table shows is a warning at its line in `tokens.css`. Give its prefix a group in `design.ts`.
 
 The app's design document (`/hub/project/app/design/`) has the same headings, each with a "To decide" note and a link to the same section of Ækasha's. It's a page to fill in, not a template to copy.
@@ -540,7 +544,7 @@ The UI kit's pieces working, without the engine, on two pages with the same demo
 - **`/hub/features/ui-kit/library/`** (public): every piece in every state, for an app's developer. `yarn verify:ui` checks this page, as the public Hub builds it.
 - **`/hub/project/aekasha/components/`** (a dev page): the same boxes with what developing the kit needs: which files use each piece, notes for the plans that change it, and what the kit adds to a build.
 
-The script is `hub/_assets/ts/_components.ts`, with a module per group of the UI kit section's pages in `hub/_assets/ts/_library/` (`core.ts`, `overlays.ts`, `fields.ts`, `editors.ts`, `containers.ts`) and their checks beside them (`coreChecks.ts`). `hub.ts` loads it on any page with a demo box, in both modes. Each piece has its text slot and its box in both pages' `index.html`, inside the `data-hub-components` element, and the dev page adds its "Used by" slot:
+The script is `hub/_assets/ts/_components.ts`, with a module per group of the UI kit section's pages in `hub/_assets/ts/_library/` (`core.ts`, `overlays.ts`, `palette.ts`, `fields.ts`, `data.ts`, `game.ts`, …: `hub/CLAUDE.md` lists them) and their checks beside them (`coreChecks.ts`). `hub.ts` loads it on any page with a demo box, in both modes. Each piece has its text slot and its box in both pages' `index.html`, inside the `data-hub-components` element, and the dev page adds its "Used by" slot:
 
 ```html
 <div id="dialog-text"></div>
@@ -557,7 +561,7 @@ To add a component, add the elements to both pages, its two `.md` files, a demo 
 
 Any other page shows a piece's live demo with `::: demo <key>` (no content), the box of that key: the UI kit section's pages do, next to each component's text. The key must be a box of the public library page, so the build fails on one `yarn verify:ui` doesn't check.
 
-The settings at the top switch the theme and density of everything the demos open or draw. The dev page's "In a build" section gives the kit's size with `{{sbp:…}}` numbers.
+The settings at the top switch the theme and density of everything the demos open or draw. The dev page's "In a build" section gives the kit's size with `\{{sbp:…}}` numbers.
 
 ::: note The storage stand-in
 The page makes the HUD root with `createHudRoot`, as any page without the engine does. The Hub's script build replaces one engine module with its own (`hub/_assets/ts/_kit/`): the storage, kept in memory, since the dev Hub shares the app's `localStorage`. When the kit starts using another storage function, the script build fails until the stand-in exports it. `devTools/hub/CLAUDE.md` (Scripts) has the detail.
@@ -567,20 +571,20 @@ The page makes the HUD root with `createHudRoot`, as any page without the engine
 
 While `yarn dev` runs, every save under `hub/` rebuilds the whole Hub (tens of milliseconds) and compares it with the last build. Only the tabs that need it refresh:
 
-| You save                                                     | Open Hub tabs                                                                                                                                                                                                                                                                                                                                      |
-| ------------------------------------------------------------ | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| An `.md` or a page's `index.html`                            | The tabs of every page whose HTML changed reload (a nav label change reaches them all).                                                                                                                                                                                                                                                            |
-| The SCSS                                                     | The stylesheet is swapped in place, without a reload.                                                                                                                                                                                                                                                                                              |
-| The Hub's TS, an icon, a font or an image in `hub/_assets/`  | Every Hub tab reloads.                                                                                                                                                                                                                                                                                                                             |
-| `CHANGELOG.md`, `package.json`, a `docs/issues/*.md`         | The Version or Issues pages reload (a new engine version also reaches every page's footer).                                                                                                                                                                                                                                                        |
-| A file a page includes with `<<<`                            | The pages that include it reload.                                                                                                                                                                                                                                                                                                                  |
-| The UI kit's `tokens.css`                                    | The stylesheet is swapped in place, and the design document reloads with its tables.                                                                                                                                                                                                                                                               |
-| `fonts.css`, `BuiltInIcons.ts` or a built-in icon's SVG      | The design document reloads.                                                                                                                                                                                                                                                                                                                       |
-| A UI kit module the component library bundles                | Every Hub tab reloads (the scripts changed).                                                                                                                                                                                                                                                                                                       |
-| A scene's Hub image, or a gather that changes the scene list | The pages that show the scene (its panel, card or `data-aek-scene` image) reload.                                                                                                                                                                                                                                                                  |
-| `hub/hub.config.ts` or the generator (`devTools/hub/`)       | Vite restarts the dev server, and open Hub tabs reload once it's back.                                                                                                                                                                                                                                                                             |
-| An engine or toolkit `.ts`, `tsconfig.json`                  | Nothing is rebuilt: the API docs are only marked out of date. The next API page you open (the Documentation page and the Engine and Toolkit pages under it) shows "Rebuilding the API documentation…" while TypeDoc reads the sources in a child process (about 6 s), then reloads into the updated page. Other Hub pages load as usual meanwhile. |
-| Anything else in the app                                     | Nothing: the Hub isn't rebuilt.                                                                                                                                                                                                                                                                                                                    |
+| You save                                                     | Open Hub tabs                                                                                                                                                                                                                                                                                                                                  |
+| ------------------------------------------------------------ | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| An `.md` or a page's `index.html`                            | The tabs of every page whose HTML changed reload (a nav label change reaches them all).                                                                                                                                                                                                                                                        |
+| The SCSS                                                     | The stylesheet is swapped in place, without a reload.                                                                                                                                                                                                                                                                                          |
+| The Hub's TS, an icon, a font or an image in `hub/_assets/`  | Every Hub tab reloads.                                                                                                                                                                                                                                                                                                                         |
+| `CHANGELOG.md`, `package.json`, an issue or a plan           | The Version, Changelog, Issues or roadmap pages reload (a new engine version also reaches every page's footer).                                                                                                                                                                                                                                |
+| A file a page includes with `<<<`                            | The pages that include it reload.                                                                                                                                                                                                                                                                                                              |
+| The UI kit's `tokens.css`                                    | The stylesheet is swapped in place, and the design document reloads with its tables.                                                                                                                                                                                                                                                           |
+| `fonts.css`, `BuiltInIcons.ts` or a built-in icon's SVG      | The design document reloads.                                                                                                                                                                                                                                                                                                                   |
+| A UI kit module the component library bundles                | Every Hub tab reloads (the scripts changed).                                                                                                                                                                                                                                                                                                   |
+| A scene's Hub image, or a gather that changes the scene list | The pages that show the scene (its panel, card or `data-aek-scene` image) reload.                                                                                                                                                                                                                                                              |
+| `hub/hub.config.ts` or the generator (`devTools/hub/`)       | Vite restarts the dev server, and open Hub tabs reload once it's back.                                                                                                                                                                                                                                                                         |
+| An engine or toolkit `.ts`, `tsconfig.json`                  | Nothing is rebuilt: the API docs are only marked out of date. The next API page you open (the Documentation page, the A-Z index and the entries' pages) shows "Rebuilding the API documentation…" while TypeDoc reads the sources in a child process (about 6 s), then reloads into the updated page. Other Hub pages load as usual meanwhile. |
+| Anything else in the app                                     | Nothing: the Hub isn't rebuilt.                                                                                                                                                                                                                                                                                                                |
 
 App tabs are never reloaded by a Hub save, and Hub tabs aren't reloaded by a scene gather. The Hub's dev client listens only to its own event (`aek:hub`).
 
@@ -631,7 +635,7 @@ The same checks run in dev and in `yarn hub:build`. In dev, an error shows the e
 | Warning: `Unknown "…" in the code block's meta`          | A misspelt fence option.                               |
 | Warning: `The scene "x" has no Hub image yet (…)`        | Save it from the snapshot window (Hub image).          |
 | Warning: `::: cards takes no content`                    | Move the text out of the directive.                    |
-| Warning: `The search index is … gzipped, over 450 KiB`   | Index less: fewer or shorter pages, fewer fields.      |
+| Warning: `The search file … is … gzipped, over 400 KiB`  | Index less, or split the scope (`searchScopes`).       |
 | Warning: `{@link X} links nowhere (…)`                   | In the JSDoc: fix the name, export it, or use code.    |
 | Warning: `X … is on no entry, but Y … names it`          | Put `X` on its entry, or change `Y`'s signature.       |
 
