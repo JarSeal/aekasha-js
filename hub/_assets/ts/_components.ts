@@ -18,12 +18,13 @@
  *
  * The demos are in `_library/`, a module per group of the UI kit section's pages (p805 D15):
  * the core page's `core.ts` and `layout.ts`, `overlays.ts`, the forms pages' `fields.ts`,
- * `editors.ts` and `containers.ts`, the data page's `data.ts` and `graphs.ts`, the game page's
+ * `combobox.ts` (out of `fields.ts` for its size), `editors.ts` and `containers.ts`, the data page's `data.ts` and `graphs.ts`, the game page's
  * `game.ts`, `gameText.ts`, `gameMenus.ts`, `gameItems.ts` and `gameWorld.ts`, the dev page's
  * `stress.ts`, and `page.ts`, the parts they share. Each exports its demos by box key, and this
  * merges them; their checks are `_componentChecks.ts`' (`_library/*Checks.ts`).
  */
 import { registerBuiltInIcons } from 'aekasha/ui';
+import { COMBOBOX_DEMOS } from './_library/combobox';
 import { CONTAINERS_DEMOS } from './_library/containers';
 import { CORE_DEMOS } from './_library/core';
 import { DATA_DEMOS } from './_library/data';
@@ -48,6 +49,7 @@ const DEMOS: Record<string, Demo> = {
   ...OVERLAYS_DEMOS,
   ...PALETTE_DEMOS,
   ...FIELDS_DEMOS,
+  ...COMBOBOX_DEMOS,
   ...EDITORS_DEMOS,
   ...CONTAINERS_DEMOS,
   ...DATA_DEMOS,

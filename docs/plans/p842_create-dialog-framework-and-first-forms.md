@@ -1,4 +1,4 @@
-Status: in progress | Phases 1-2 implemented
+Status: in progress | Phases 1-3 implemented
 Category: Debugger, File system, UI kit
 Epic: p840_create-and-save-item-or-entity.md
 Blocks: p843_create-forms-for-assets.md, p844_create-scenes-and-scene-entries.md, p845_physics-objects-in-scene-json.md (soft: its Create forms only), p846_character-assets-in-json.md (soft: its Create form only)
@@ -364,11 +364,56 @@ step: 0.01 }`) so the new pass has a working slider in the PostFX tab.
   `layoutRules.test.ts`, `commit.test.ts`' p842 D6 and D7 blocks, and 7 cases in
   `yarn verify:devFiles` (130 pass).
 
-### Phase 3: The combobox field
+### Phase 3: The combobox field — done
 
 1. `createComboboxField` (D4), its styles, tests and JSDoc.
 2. The component library demo, its keyboard script, `COMPONENT_USES`, and `yarn verify:ui
 --update` for its new shots.
+
+As built:
+
+- **Its folder** is `ui/forms/combobox/` (not one `ComboboxField.ts`: three modules), its layout
+  rule `forms/`'s: `ComboboxField.ts` (the field, both kinds), `ComboboxList.ts` (`@internal`:
+  the popup, the matching, the previews), `ComboboxValues.ts` (`@internal`: a multiple field's
+  rows), `ComboboxField.scss`, `ComboboxField.test.ts` (23 tests). On `aekasha/ui`:
+  `createComboboxField`, `ComboboxField`, `ComboboxFieldProps`, `ComboboxOption`,
+  `ComboboxValue`.
+- **The value:** `createComboboxField<M>`, `multiple: true` making it `string[]`, else a `string`
+  with `''` for none. An option's `label` is optional (the value).
+- **Props D4 didn't name:** `placeholder`, `maxShown` (default 100: the best matches, the status
+  line "2 of 5 — type to narrow"; no virtual rows), `emptyText`, `notFoundText`.
+- **Matching:** each word in the label, else the value, else the keywords at half its worth (the
+  palette's rule), the label's matches marked; the best `maxShown` kept, then arranged by group in
+  the order the groups first come, the best first within each.
+- **The active option:** without `allowCustom` the first match is active as you type (Enter picks
+  it); with it none is until the arrows move, so Enter keeps a new id rather than the first fuzzy
+  match.
+- **Keys** (the input keeps the focus): Down / Up open on the value's option (else the first /
+  last) and move, wrapping over disabled options; Alt+Down opens without moving, Alt+Up closes;
+  Tab picks the active option in a single field; Escape closes the list, then puts the value's
+  text back (one overlay stack entry while either is there). A caret button after the input
+  (`tabindex="-1"`, "{label} options") opens and closes it for a pointer. A typed text is written
+  on Enter or a blur when it's an option's label or value (case ignored), or with `allowCustom`
+  the text; else "No option “…”", kept on Enter and put back on a blur.
+- **The popup** is placed again after each query (`showAnchored` again: it measures once and
+  follows only a scroll or a resize, so a list a query grew or shrank kept its old place, flipped
+  above the field it covered the field). `aria-controls` is on the input only while the listbox
+  is in the document.
+- **`multiple`:** a pick or Enter adds the value, empties the input and keeps the list open
+  without it; each row's Move up, Move down (an end's `aria-disabled`, still a stop) and Remove,
+  the focus following the row (a removed row's next Remove, else the input); each change
+  announced. A disabled field's rows have no buttons.
+- **`createForm`'s `required`** counts an empty array as no value (`Form.ts`, `Field.ts`' JSDoc).
+- **The demo** is `hub/_assets/ts/_library/combobox.ts` and `comboboxChecks.ts` (out of
+  `fields.ts`, 874 lines, as `palette.ts` is out of `overlays.ts`), box key `combobox`, after the
+  select field on both library pages: texture ids in groups with SVG swatch previews, an
+  `allowCustom` id the list doesn't know, a multiple field's layers, an error and a disabled field.
+  Two states (the lists open, by their toggles) and four keyboard scripts.
+- **`yarn verify:ui`'s state shot** (`devTools/verify/uiPage.ts`): with a top-layer popover open
+  inside the demo box (an in-page list), it shoots the box and its popovers where they are; it
+  pinned the box to the viewport's corner, away from the popover placed before.
+- **Left for Phase 7:** the UI kit forms page's combobox section (`::: demo combobox`, its
+  reference table) and `src/_engine/ui/CLAUDE.md`'s line.
 
 ### Phase 4: The registry, the descriptors and the dialog
 

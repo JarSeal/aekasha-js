@@ -273,8 +273,9 @@ export const createComboboxList = (props: ComboboxListProps) => {
     setActive(-1);
     const byValue =
       activeValue === null ? -1 : kept.findIndex((s) => s.option.value === activeValue);
-    if (byValue !== -1) setActive(byValue);
-    else if (props.autoSelect && hasWords) setActive(firstEnabled(0, 1));
+    // Scrolled to once the popup is placed at its new size
+    if (byValue !== -1) setActive(byValue, false);
+    else if (props.autoSelect && hasWords) setActive(firstEnabled(0, 1), false);
   };
 
   /** The first enabled row from `from` going `step`, or -1 */
@@ -319,22 +320,24 @@ export const createComboboxList = (props: ComboboxListProps) => {
     /** Opens (or re-queries) the list for `text`, `activeValue`'s option active, or with
      * `activeEdge` the first or the last enabled one */
     open: (text: string, options: { activeValue?: string | null; activeEdge?: 1 | -1 } = {}) => {
-      if (!isOpen()) {
-        props.parent.append(popup);
-        hideAnchored = showAnchored({
-          elem: popup,
-          anchor: props.anchor,
-          side: 'bottom',
-          align: 'start',
-          matchAnchorWidth: true,
-        });
-      }
+      if (!isOpen()) props.parent.append(popup);
       draw(text, options.activeValue ?? null);
       if (active === -1 && options.activeEdge) {
-        setActive(
-          options.activeEdge === 1 ? firstEnabled(0, 1) : firstEnabled(shown.length - 1, -1)
-        );
+        const edge = options.activeEdge === 1;
+        setActive(edge ? firstEnabled(0, 1) : firstEnabled(shown.length - 1, -1), false);
       }
+      // Placed (again) after the draw, at the size the rows make: showAnchored measures once and
+      // follows only a scroll or a resize, so a list a query grew or shrank would keep the old
+      // place (flipped above the field, it would cover the field or leave a gap)
+      hideAnchored?.();
+      hideAnchored = showAnchored({
+        elem: popup,
+        anchor: props.anchor,
+        side: 'bottom',
+        align: 'start',
+        matchAnchorWidth: true,
+      });
+      if (rows[active]) scrollToRow(rows[active]);
     },
     close,
     /** Moves the active option by an arrow key (wrapping, over disabled ones); whether it was one

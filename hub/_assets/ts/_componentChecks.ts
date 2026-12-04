@@ -14,6 +14,7 @@
  * The checks are in `_library/`, a module per group next to its demos' (`coreChecks.ts` beside
  * `core.ts`), plain data too; this holds the types and merges them.
  */
+import { COMBOBOX_CHECKS } from './_library/comboboxChecks';
 import { CONTAINERS_CHECKS } from './_library/containersChecks';
 import { CORE_CHECKS } from './_library/coreChecks';
 import { DATA_CHECKS } from './_library/dataChecks';
@@ -116,6 +117,7 @@ export const UI_DEMO_CHECKS: Record<string, UiDemoChecks> = {
   ...OVERLAYS_CHECKS,
   ...PALETTE_CHECKS,
   ...FIELDS_CHECKS,
+  ...COMBOBOX_CHECKS,
   ...EDITORS_CHECKS,
   ...CONTAINERS_CHECKS,
   ...DATA_CHECKS,
