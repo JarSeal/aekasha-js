@@ -1,4 +1,4 @@
-Status: in progress | Phases 1-4 implemented
+Status: implemented (Phases 1-5)
 Category: Hub
 Related: `devTools/hub/CLAUDE.md` (Search, Generated sections, Documentation), `hub/CLAUDE.md` (Pages, Markdown, Dev pages, the header's breakpoints), `src/_engine/ui/CLAUDE.md` (Command palettes), `docs/techniques/README.md` (the handbook this plan moves), p422_animation-state-graph-and-ik.md (the rigging and animation tutorials wait for it)
 
@@ -249,7 +249,7 @@ As built:
   - Step 4: no card on the Examples page. Its cards are `examples/`' child pages, and a page there would repeat the tutorial; `all-examples.md` has a line linking the tutorials and the crates' page instead.
   - `yarn hub:build`: 152 pages, no dead link, no new warning (fogShowcase's missing Hub image was there before). Search: `hub-search-techniques.js` 111 KiB / 495 KiB and its text 150 KiB / 422 KiB (107 / 148 KiB before), the others unchanged; all under their 400 KiB marks.
 
-### Phase 5: Docs, versions, done
+### Phase 5: Docs, versions, done — done
 
 1. Update the docs:
    - `devTools/hub/CLAUDE.md`: Search's scopes, files and sizes.
@@ -265,6 +265,11 @@ As built:
    - App: minor (the example scene).
    - The Hub and the move are the changelog's Project section; the changelog also names the issue `i040` filed in Phase 4.
 3. Add the `CHANGELOG.md` entry with the measured search sizes, run `yarn checkVersions --against main`, and mark the plan done.
+
+As built:
+
+- **Section 1, the docs.** `devTools/hub/CLAUDE.md`'s Search: the three scopes (and why Techniques is its own), Phase 4's sizes, the marks' names and the split rule, the issues' crumbs `Versions › …`. `hub/CLAUDE.md`: the `\{{sbp:…}}` escape (Markdown bullet), the header's steps and the nav's short labels (Dev pages), Writing Hub pages among `project/aekasha/`'s cards, a tutorial's example scene (Scenes and examples), and a new Techniques bullet (its slots, groups, page shape, public-text rule, how code names a page, the pointer README). `src/_engine/ui/CLAUDE.md`: the palette's scopes and `refresh()` (its signature, parts, hints, trap, test list) and the focus trap's radio groups (with `FocusTrap.test.ts`' note). The root `CLAUDE.md`'s Ækasha Hub: two bullets, the sections and the search's scopes. `readme.md`: the Hub line (Techniques, the scoped search), the UI kit's palette tabs, the tree's `docs/techniques/` (now the pointer), a sentence on the tutorial and its scene. Physics: `CLAUDE.md`'s Imported physics bullet on i040 (and Deterministic scene loads' exception), and the physics feature page's Deterministic scene loads bullet linking the issue and the tutorial (not in the plan: the feature page states loads are deterministic). The plan's Verification names `exampleBlenderProp`. `yarn hub:build`: no dead link, search Hub 309 / 302 KiB, Techniques 111 / 150, Documentation 177 / 22.
+- **Section 2, versions, changelog, done.** Engine 6.39.0 (the palette's scopes and `refresh()`; the focus trap's radio groups as a fix), app 1.47.0 (`exampleBlenderProp`, and `fogShowcase.hub.png`, saved in Phase 4's last commit), and the toolkit 3.10.1, not unchanged as step 2 said: Phases 3-4 changed `src/toolkit/` (the add-on's text, the nine templates' README text blocks, `terrain/CLAUDE.md`), so `checkVersions --against main` asks for a bump. The `CHANGELOG.md` entry has the section 1 build's sizes. Renamed `_DONE_p580_…`: no other file names the plan by its file name (only `p580` tags, which stay as provenance). Phase 1's noticed idea (ordering All's groups by which scope has the query's exact symbol) stays an idea here, not a follow-up.
 
 ## Branches and PRs
 
@@ -284,7 +289,7 @@ One branch, `p580_hub-search-split-and-techniques-section`, merged into `main`. 
   - The search finds handbook text ("triplanar").
 - `yarn verify:ui --only <the palette's demo key>`: axe-core, screenshots, the keyboard script.
 - `yarn verify:baselines`: the new palette names.
-- `yarn verify:scenes --only blenderProp`: a baseline for the new scene. The example also opens in debug (`/?isDebug=true&startScene=blenderProp`), where the props fall and merge.
+- `yarn verify:scenes --only exampleBlenderProp`: a baseline for the new scene (Phase 4's id; its folder is `blenderProp/`). The example also opens in debug (`/?isDebug=true&startScene=exampleBlenderProp`), where the props fall and merge.
 
 ## Open questions
 

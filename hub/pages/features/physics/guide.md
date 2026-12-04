@@ -136,6 +136,11 @@ the same way on every visit, on either thread. What follows from it:
 - [Characters](hub:features/characters#determinism) are deterministic on `MAIN_THREAD`: they
   count fixed steps, draw from a seeded stream and cast their probes synchronously. In
   `WORKER_THREAD` mode they aren't yet.
+- [Imported models with physics](#from-imported-models) spawned in parallel (`Promise.all` of
+  `spawnImportedAsset`) make their bodies in a different order on each run, so they aren't
+  deterministic yet
+  ([the issue](hub:issues/parallel-imported-physics-spawns-not-deterministic)): spawn them one
+  after another, as the [Blender prop tutorial](hub:techniques/blender-prop) does.
 - Simulation code that needs random numbers draws from a named stream
   ([getRandomStream](api:getRandomStream)), never `Math.random`: every scene load restarts the
   streams, so a scene draws the same numbers on every visit.
