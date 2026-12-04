@@ -1,0 +1,13 @@
+{
+  "$schema": "../../../../.schemas/inputMap.schema.json",
+  "name": "Asset compare",
+  "ignoreModifiers": false,
+  "actions": {
+    "toggleSlot": {
+      "type": "BUTTON",
+      "name": "Show slot A / B",
+      "description": "Switches between the two codec variants (the Asset compare tab picks them)."
+    }
+  },
+  "bindings": { "toggleSlot": [{ "device": "KEYBOARD", "keys": ["v"] }] }
+}

@@ -1,0 +1,17 @@
+{
+  "$schema": "../../../../.schemas/inputMap.schema.json",
+  "name": "Text showcase",
+  "actions": {
+    "dayNight": {
+      "type": "BUTTON",
+      "name": "Day / night",
+      "description": "Switches the sky between 11:00 and 22:00, where the emissive decals glow."
+    }
+  },
+  "bindings": {
+    "dayNight": [
+      { "device": "KEYBOARD", "keys": ["n"] },
+      { "device": "GAMEPAD", "button": "NORTH" }
+    ]
+  }
+}

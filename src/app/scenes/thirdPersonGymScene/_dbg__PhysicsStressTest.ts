@@ -137,11 +137,13 @@ export const initPhysicsStressTest = ({
   };
 
   // J for "junk": a scene map (replaced on the next visit, by its id), also with the debug camera
-  // on
+  // on. Debug only, so made here and left out of a help view (no input map JSON, which every build
+  // would ship)
   createActionMap({
     id: 'physicsStressTest',
     sceneId,
     enabledInDebugCam: 'ENABLED_IN_DEBUG',
+    listed: false,
     actions: { spawn: { type: 'BUTTON', name: 'Spawn a stress test batch' } },
     bindings: { spawn: [{ device: 'KEYBOARD', keys: ['j'] }] },
   }).onPressed('spawn', spawnBatch);

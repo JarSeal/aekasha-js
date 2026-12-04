@@ -527,6 +527,334 @@
           },
           "id": "exampleGameHudPlayer",
           "__sourcePath": "src/app/examples/gameHud/exampleGameHudPlayer.inputMap.json"
+        },
+        {
+          "name": "Gameplay",
+          "actions": {
+            "interact": {
+              "type": "BUTTON",
+              "name": "Talk"
+            },
+            "fire": {
+              "type": "BUTTON",
+              "name": "Shoot"
+            },
+            "use": {
+              "type": "BUTTON",
+              "name": "Use the item"
+            },
+            "previousItem": {
+              "type": "BUTTON",
+              "name": "Previous item"
+            },
+            "nextItem": {
+              "type": "BUTTON",
+              "name": "Next item"
+            },
+            "item1": {
+              "type": "BUTTON",
+              "name": "Item 1"
+            },
+            "item2": {
+              "type": "BUTTON",
+              "name": "Item 2"
+            },
+            "item3": {
+              "type": "BUTTON",
+              "name": "Item 3"
+            },
+            "item4": {
+              "type": "BUTTON",
+              "name": "Item 4"
+            },
+            "radial": {
+              "type": "BUTTON",
+              "name": "Emotes (hold)"
+            },
+            "look": {
+              "type": "AXIS_2D",
+              "name": "Look"
+            },
+            "menu": {
+              "type": "BUTTON",
+              "name": "Pause menu"
+            },
+            "inventory": {
+              "type": "BUTTON",
+              "name": "Inventory"
+            }
+          },
+          "bindings": {
+            "interact": [
+              {
+                "device": "KEYBOARD",
+                "keys": [
+                  "e"
+                ]
+              },
+              {
+                "device": "GAMEPAD",
+                "button": "WEST"
+              }
+            ],
+            "fire": [
+              {
+                "device": "MOUSE",
+                "button": "LEFT"
+              },
+              {
+                "device": "GAMEPAD",
+                "button": "RIGHT_TRIGGER"
+              }
+            ],
+            "use": [
+              {
+                "device": "KEYBOARD",
+                "keys": [
+                  "f"
+                ]
+              },
+              {
+                "device": "GAMEPAD",
+                "button": "NORTH"
+              }
+            ],
+            "previousItem": [
+              {
+                "device": "GAMEPAD",
+                "button": "DPAD_LEFT"
+              }
+            ],
+            "nextItem": [
+              {
+                "device": "GAMEPAD",
+                "button": "DPAD_RIGHT"
+              }
+            ],
+            "item1": [
+              {
+                "device": "KEYBOARD",
+                "keys": [
+                  "1"
+                ]
+              }
+            ],
+            "item2": [
+              {
+                "device": "KEYBOARD",
+                "keys": [
+                  "2"
+                ]
+              }
+            ],
+            "item3": [
+              {
+                "device": "KEYBOARD",
+                "keys": [
+                  "3"
+                ]
+              }
+            ],
+            "item4": [
+              {
+                "device": "KEYBOARD",
+                "keys": [
+                  "4"
+                ]
+              }
+            ],
+            "radial": [
+              {
+                "device": "KEYBOARD",
+                "keys": [
+                  "q"
+                ]
+              },
+              {
+                "device": "GAMEPAD",
+                "button": "RIGHT_SHOULDER"
+              }
+            ],
+            "look": [
+              {
+                "device": "GAMEPAD",
+                "stick": "RIGHT"
+              }
+            ],
+            "menu": [
+              {
+                "device": "KEYBOARD",
+                "keys": [
+                  "Escape"
+                ]
+              },
+              {
+                "device": "GAMEPAD",
+                "button": "START"
+              }
+            ],
+            "inventory": [
+              {
+                "device": "KEYBOARD",
+                "keys": [
+                  "i"
+                ]
+              },
+              {
+                "device": "GAMEPAD",
+                "button": "SELECT"
+              }
+            ]
+          },
+          "id": "exampleGameHud",
+          "__sourcePath": "src/app/examples/gameHud/exampleGameHud.inputMap.json"
+        },
+        {
+          "name": "Conversation",
+          "context": "DIALOGUE",
+          "actions": {
+            "confirm": {
+              "type": "BUTTON",
+              "name": "Continue"
+            },
+            "up": {
+              "type": "BUTTON",
+              "name": "Up"
+            },
+            "down": {
+              "type": "BUTTON",
+              "name": "Down"
+            }
+          },
+          "bindings": {
+            "confirm": [
+              {
+                "device": "KEYBOARD",
+                "keys": [
+                  "e"
+                ]
+              },
+              {
+                "device": "GAMEPAD",
+                "button": "SOUTH"
+              }
+            ],
+            "up": [
+              {
+                "device": "GAMEPAD",
+                "button": "DPAD_UP"
+              }
+            ],
+            "down": [
+              {
+                "device": "GAMEPAD",
+                "button": "DPAD_DOWN"
+              }
+            ]
+          },
+          "id": "exampleGameHudDialogue",
+          "__sourcePath": "src/app/examples/gameHud/exampleGameHudDialogue.inputMap.json"
+        },
+        {
+          "name": "Menus",
+          "description": "The gamepad in the menus; the keyboard's arrows, Enter and Escape are the UI kit's own.",
+          "context": "MENU",
+          "actions": {
+            "up": {
+              "type": "BUTTON",
+              "name": "Up"
+            },
+            "down": {
+              "type": "BUTTON",
+              "name": "Down"
+            },
+            "left": {
+              "type": "BUTTON",
+              "name": "Left"
+            },
+            "right": {
+              "type": "BUTTON",
+              "name": "Right"
+            },
+            "select": {
+              "type": "BUTTON",
+              "name": "Select"
+            },
+            "back": {
+              "type": "BUTTON",
+              "name": "Back"
+            },
+            "previousTab": {
+              "type": "BUTTON",
+              "name": "Previous tab"
+            },
+            "nextTab": {
+              "type": "BUTTON",
+              "name": "Next tab"
+            },
+            "close": {
+              "type": "BUTTON",
+              "name": "Close"
+            }
+          },
+          "bindings": {
+            "up": [
+              {
+                "device": "GAMEPAD",
+                "button": "DPAD_UP"
+              }
+            ],
+            "down": [
+              {
+                "device": "GAMEPAD",
+                "button": "DPAD_DOWN"
+              }
+            ],
+            "left": [
+              {
+                "device": "GAMEPAD",
+                "button": "DPAD_LEFT"
+              }
+            ],
+            "right": [
+              {
+                "device": "GAMEPAD",
+                "button": "DPAD_RIGHT"
+              }
+            ],
+            "select": [
+              {
+                "device": "GAMEPAD",
+                "button": "SOUTH"
+              }
+            ],
+            "back": [
+              {
+                "device": "GAMEPAD",
+                "button": "EAST"
+              }
+            ],
+            "previousTab": [
+              {
+                "device": "GAMEPAD",
+                "button": "LEFT_SHOULDER"
+              }
+            ],
+            "nextTab": [
+              {
+                "device": "GAMEPAD",
+                "button": "RIGHT_SHOULDER"
+              }
+            ],
+            "close": [
+              {
+                "device": "GAMEPAD",
+                "button": "START"
+              }
+            ]
+          },
+          "id": "exampleGameHudMenu",
+          "__sourcePath": "src/app/examples/gameHud/exampleGameHudMenu.inputMap.json"
         }
       ],
       "id": "exampleGameHud",
@@ -902,6 +1230,53 @@
           }
         }
       ],
+      "inputMaps": [
+        {
+          "name": "Merging",
+          "actions": {
+            "merge": {
+              "type": "BUTTON",
+              "name": "Merge or draw each piece"
+            },
+            "gate": {
+              "type": "BUTTON",
+              "name": "Swing the gate"
+            },
+            "topple": {
+              "type": "BUTTON",
+              "name": "Topple a pillar"
+            }
+          },
+          "bindings": {
+            "merge": [
+              {
+                "device": "KEYBOARD",
+                "keys": [
+                  " "
+                ]
+              }
+            ],
+            "gate": [
+              {
+                "device": "KEYBOARD",
+                "keys": [
+                  "g"
+                ]
+              }
+            ],
+            "topple": [
+              {
+                "device": "KEYBOARD",
+                "keys": [
+                  "r"
+                ]
+              }
+            ]
+          },
+          "id": "exampleMerging",
+          "__sourcePath": "src/app/examples/merging/exampleMerging.inputMap.json"
+        }
+      ],
       "skyboxes": [
         {
           "base": {
@@ -1028,6 +1403,33 @@
               "name": "Physics example sun"
             }
           }
+        }
+      ],
+      "inputMaps": [
+        {
+          "name": "Physics",
+          "actions": {
+            "drop": {
+              "type": "BUTTON",
+              "name": "Drop a shape"
+            }
+          },
+          "bindings": {
+            "drop": [
+              {
+                "device": "KEYBOARD",
+                "keys": [
+                  " "
+                ]
+              },
+              {
+                "device": "GAMEPAD",
+                "button": "SOUTH"
+              }
+            ]
+          },
+          "id": "examplePhysics",
+          "__sourcePath": "src/app/examples/physics/examplePhysics.inputMap.json"
         }
       ],
       "id": "examplePhysics",
@@ -1183,6 +1585,77 @@
           }
         }
       ],
+      "inputMaps": [
+        {
+          "name": "The day",
+          "actions": {
+            "playPause": {
+              "type": "BUTTON",
+              "name": "Play or pause the day"
+            },
+            "hourBack": {
+              "type": "BUTTON",
+              "name": "An hour back"
+            },
+            "hourOn": {
+              "type": "BUTTON",
+              "name": "An hour on"
+            },
+            "faster": {
+              "type": "BUTTON",
+              "name": "Faster"
+            },
+            "slower": {
+              "type": "BUTTON",
+              "name": "Slower"
+            }
+          },
+          "bindings": {
+            "playPause": [
+              {
+                "device": "KEYBOARD",
+                "keys": [
+                  " "
+                ]
+              }
+            ],
+            "hourBack": [
+              {
+                "device": "KEYBOARD",
+                "keys": [
+                  "ArrowLeft"
+                ]
+              }
+            ],
+            "hourOn": [
+              {
+                "device": "KEYBOARD",
+                "keys": [
+                  "ArrowRight"
+                ]
+              }
+            ],
+            "faster": [
+              {
+                "device": "KEYBOARD",
+                "keys": [
+                  "ArrowUp"
+                ]
+              }
+            ],
+            "slower": [
+              {
+                "device": "KEYBOARD",
+                "keys": [
+                  "ArrowDown"
+                ]
+              }
+            ]
+          },
+          "id": "exampleSkyBox",
+          "__sourcePath": "src/app/examples/skyBox/exampleSkyBox.inputMap.json"
+        }
+      ],
       "skyboxes": [
         {
           "base": {
@@ -1313,6 +1786,33 @@
               "name": "Terrain example sun"
             }
           }
+        }
+      ],
+      "inputMaps": [
+        {
+          "name": "Terrain",
+          "actions": {
+            "drop": {
+              "type": "BUTTON",
+              "name": "Drop a ball"
+            }
+          },
+          "bindings": {
+            "drop": [
+              {
+                "device": "KEYBOARD",
+                "keys": [
+                  " "
+                ]
+              },
+              {
+                "device": "GAMEPAD",
+                "button": "SOUTH"
+              }
+            ]
+          },
+          "id": "exampleTerrain",
+          "__sourcePath": "src/app/examples/terrain/exampleTerrain.inputMap.json"
         }
       ],
       "terrainBlocks": [
@@ -2182,6 +2682,104 @@
           }
         }
       ],
+      "inputMaps": [
+        {
+          "name": "Gameplay",
+          "actions": {
+            "menu": {
+              "type": "BUTTON",
+              "name": "Pause menu"
+            },
+            "turn": {
+              "type": "BUTTON",
+              "name": "Turn the shapes"
+            }
+          },
+          "bindings": {
+            "menu": [
+              {
+                "device": "KEYBOARD",
+                "keys": [
+                  "Escape"
+                ]
+              }
+            ],
+            "turn": [
+              {
+                "device": "KEYBOARD",
+                "keys": [
+                  " "
+                ]
+              }
+            ]
+          },
+          "id": "exampleUiKit",
+          "__sourcePath": "src/app/examples/uiKit/exampleUiKit.inputMap.json"
+        },
+        {
+          "name": "Pause menu",
+          "context": "MENU",
+          "actions": {
+            "up": {
+              "type": "BUTTON",
+              "name": "Previous item"
+            },
+            "down": {
+              "type": "BUTTON",
+              "name": "Next item"
+            }
+          },
+          "bindings": {
+            "up": [
+              {
+                "device": "KEYBOARD",
+                "keys": [
+                  "ArrowUp"
+                ]
+              }
+            ],
+            "down": [
+              {
+                "device": "KEYBOARD",
+                "keys": [
+                  "ArrowDown"
+                ]
+              }
+            ]
+          },
+          "id": "exampleUiKitMenu",
+          "__sourcePath": "src/app/examples/uiKit/exampleUiKitMenu.inputMap.json"
+        },
+        {
+          "name": "Shortcuts",
+          "context": "SHORTCUTS",
+          "actions": {
+            "palette": {
+              "type": "BUTTON",
+              "name": "Command palette"
+            }
+          },
+          "bindings": {
+            "palette": [
+              {
+                "device": "KEYBOARD",
+                "keys": [
+                  {
+                    "key": "k",
+                    "ctrl": true
+                  },
+                  {
+                    "key": "k",
+                    "meta": true
+                  }
+                ]
+              }
+            ]
+          },
+          "id": "exampleUiKitShortcuts",
+          "__sourcePath": "src/app/examples/uiKit/exampleUiKitShortcuts.inputMap.json"
+        }
+      ],
       "id": "exampleUiKit",
       "sceneFile": "./examples/uiKit/exampleUiKit.ts",
       "__sourcePath": "src/app/examples/uiKit/exampleUiKit.scene.json",
@@ -2345,6 +2943,31 @@
       "isDebugScene": true,
       "name": "Asset compare (texture codecs)",
       "description": "The KTX2 codec variants of devTools/assetPipeline/fixtures/assetCompareVariants.ts (run it first) against their uncompressed baselines. A tiled rock ground at grazing angles, a MetalRust sphere and the metal toolbox prop, built twice (slots A and B); V switches between them. Debug env: the scene's own \"Asset compare\" tab picks the variants, shows each texture's file size and VRAM, and measures every variant on this device and checks the fixture's collider copies against their sources.",
+      "inputMaps": [
+        {
+          "name": "Asset compare",
+          "ignoreModifiers": false,
+          "actions": {
+            "toggleSlot": {
+              "type": "BUTTON",
+              "name": "Show slot A / B",
+              "description": "Switches between the two codec variants (the Asset compare tab picks them)."
+            }
+          },
+          "bindings": {
+            "toggleSlot": [
+              {
+                "device": "KEYBOARD",
+                "keys": [
+                  "v"
+                ]
+              }
+            ]
+          },
+          "id": "assetCompare",
+          "__sourcePath": "src/app/scenes/assetCompare/assetCompare.inputMap.json"
+        }
+      ],
       "skyboxes": [
         {
           "base": {
@@ -3616,6 +4239,30 @@
               "description": "Directional shadow-casting sun. Its shadow frustum is intentionally scoped to a bounded play area around the origin, not the whole terrain — sizing it to the full terrain would blur shadow resolution everywhere instead."
             }
           }
+        }
+      ],
+      "inputMaps": [
+        {
+          "name": "Large world",
+          "ignoreModifiers": false,
+          "actions": {
+            "toggleCamera": {
+              "type": "BUTTON",
+              "name": "Switch the overview and dynamic cameras"
+            }
+          },
+          "bindings": {
+            "toggleCamera": [
+              {
+                "device": "KEYBOARD",
+                "keys": [
+                  "c"
+                ]
+              }
+            ]
+          },
+          "id": "largeWorld",
+          "__sourcePath": "src/app/scenes/largeWorld/largeWorld.inputMap.json"
         }
       ],
       "skyboxes": [
@@ -15716,6 +16363,30 @@
               "description": "Only its direction (position → targetPos) is kept: physicsTiers.ts adds a SUN_SHADOW_FIT component on scene enter, which fits its shadow to the main camera's view (the frustum here only applies until then)."
             }
           }
+        }
+      ],
+      "inputMaps": [
+        {
+          "name": "Physics tiers",
+          "ignoreModifiers": false,
+          "actions": {
+            "toggleCamera": {
+              "type": "BUTTON",
+              "name": "Switch the overview and chase cameras"
+            }
+          },
+          "bindings": {
+            "toggleCamera": [
+              {
+                "device": "KEYBOARD",
+                "keys": [
+                  "c"
+                ]
+              }
+            ]
+          },
+          "id": "physicsTiers",
+          "__sourcePath": "src/app/scenes/physicsTiers/physicsTiers.inputMap.json"
         }
       ],
       "skyboxes": [
@@ -35364,6 +36035,32 @@
           },
           "id": "tankPlayer",
           "__sourcePath": "src/app/inputMaps/tankPlayer.inputMap.json"
+        },
+        {
+          "name": "Text showcase",
+          "actions": {
+            "dayNight": {
+              "type": "BUTTON",
+              "name": "Day / night",
+              "description": "Switches the sky between 11:00 and 22:00, where the emissive decals glow."
+            }
+          },
+          "bindings": {
+            "dayNight": [
+              {
+                "device": "KEYBOARD",
+                "keys": [
+                  "n"
+                ]
+              },
+              {
+                "device": "GAMEPAD",
+                "button": "NORTH"
+              }
+            ]
+          },
+          "id": "textShowcaseKeys",
+          "__sourcePath": "src/app/scenes/textShowcase/textShowcaseKeys.inputMap.json"
         }
       ],
       "skyboxes": [

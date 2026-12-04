@@ -56,5 +56,6 @@
   "mergeGroups": [
     { "id": "exampleMergingFloor", "castShadow": false, "receiveShadow": true },
     { "id": "AUTO", "cellSize": 16 }
-  ]
+  ],
+  "inputMaps": ["exampleMerging"]
 }

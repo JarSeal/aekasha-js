@@ -1,4 +1,10 @@
-import { createActionMap, createMeshEntity, getECSWorld, getRandomStream } from 'aekasha';
+import {
+  createMeshEntity,
+  existsOrThrow,
+  getActionMap,
+  getECSWorld,
+  getRandomStream,
+} from 'aekasha';
 import { createPhysicsEntity } from 'aekasha/physics';
 import { spawnTerrainBlock } from 'aekasha/terrain';
 import { saveRockGeometries } from 'aekasha/toolkit/geometry';
@@ -51,17 +57,8 @@ export const scene = async () => {
     if (balls.length > MAX_BALLS) getECSWorld().deleteEntity(balls.shift()!);
   };
 
-  const actions = createActionMap({
-    id: SCENE_ID,
-    sceneId: SCENE_ID,
-    actions: { drop: { type: 'BUTTON', name: 'Drop a ball' } },
-    bindings: {
-      drop: [
-        { device: 'KEYBOARD', keys: [' '] },
-        { device: 'GAMEPAD', button: 'SOUTH' },
-      ],
-    },
-  });
+  // The scene's input map JSON (exampleTerrain.inputMap.json), which the scene load creates
+  const actions = existsOrThrow(getActionMap(SCENE_ID), 'No exampleTerrain input map');
   actions.onPressed('drop', () => void dropRandomBall());
   createExampleHud('Space or pad A: drop a ball');
 };

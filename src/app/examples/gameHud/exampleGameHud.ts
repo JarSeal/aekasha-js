@@ -1,6 +1,5 @@
 import * as THREE from 'three/webgpu';
 import {
-  createActionMap,
   createMeshEntity,
   createMouseBinding,
   deleteMouseBinding,
@@ -39,6 +38,7 @@ import './exampleGameHud.scss';
 
 const SCENE_ID = 'exampleGameHud';
 const CHARACTER_ID = 'exampleGameHudPlayer';
+/** The conversation's action context: its input map's (`exampleGameHudDialogue.inputMap.json`) */
 const DIALOGUE_CONTEXT = 'DIALOGUE';
 const LOGIC_SYSTEM_ID = 'exampleGameHudLogic';
 const STEP_SYSTEM_ID = 'exampleGameHudStep';
@@ -57,60 +57,9 @@ const MAP_ZOOMS = [0.6, 1, 1.6];
 
 // #region game-hud-actions (shown in the Hub: hub/pages/examples/game-hud/)
 /** The game's own actions (the character's are its brain's map): keyboard and mouse, and the
- * gamepad, both always on. The HUD's prompts and the controls page read these bindings. */
-const createGameplayMap = () =>
-  createActionMap({
-    id: SCENE_ID,
-    sceneId: SCENE_ID,
-    actions: {
-      interact: { type: 'BUTTON', name: 'Talk' },
-      fire: { type: 'BUTTON', name: 'Shoot' },
-      use: { type: 'BUTTON', name: 'Use the item' },
-      previousItem: { type: 'BUTTON', name: 'Previous item' },
-      nextItem: { type: 'BUTTON', name: 'Next item' },
-      item1: { type: 'BUTTON', name: 'Item 1' },
-      item2: { type: 'BUTTON', name: 'Item 2' },
-      item3: { type: 'BUTTON', name: 'Item 3' },
-      item4: { type: 'BUTTON', name: 'Item 4' },
-      radial: { type: 'BUTTON', name: 'Emotes (hold)' },
-      look: { type: 'AXIS_2D', name: 'Look' },
-      menu: { type: 'BUTTON', name: 'Pause menu' },
-      inventory: { type: 'BUTTON', name: 'Inventory' },
-    },
-    bindings: {
-      interact: [
-        { device: 'KEYBOARD', keys: ['e'] },
-        { device: 'GAMEPAD', button: 'WEST' },
-      ],
-      fire: [
-        { device: 'MOUSE', button: 'LEFT' },
-        { device: 'GAMEPAD', button: 'RIGHT_TRIGGER' },
-      ],
-      use: [
-        { device: 'KEYBOARD', keys: ['f'] },
-        { device: 'GAMEPAD', button: 'NORTH' },
-      ],
-      previousItem: [{ device: 'GAMEPAD', button: 'DPAD_LEFT' }],
-      nextItem: [{ device: 'GAMEPAD', button: 'DPAD_RIGHT' }],
-      item1: [{ device: 'KEYBOARD', keys: ['1'] }],
-      item2: [{ device: 'KEYBOARD', keys: ['2'] }],
-      item3: [{ device: 'KEYBOARD', keys: ['3'] }],
-      item4: [{ device: 'KEYBOARD', keys: ['4'] }],
-      radial: [
-        { device: 'KEYBOARD', keys: ['q'] },
-        { device: 'GAMEPAD', button: 'RIGHT_SHOULDER' },
-      ],
-      look: [{ device: 'GAMEPAD', stick: 'RIGHT' }],
-      menu: [
-        { device: 'KEYBOARD', keys: ['Escape'] },
-        { device: 'GAMEPAD', button: 'START' },
-      ],
-      inventory: [
-        { device: 'KEYBOARD', keys: ['i'] },
-        { device: 'GAMEPAD', button: 'SELECT' },
-      ],
-    },
-  });
+ * gamepad, both always on, from the scene's input map JSON (exampleGameHud.inputMap.json), which
+ * the scene load creates. The HUD's prompts and the controls page read these bindings. */
+const getGameplayMap = () => existsOrThrow(getActionMap(SCENE_ID), 'No exampleGameHud input map');
 // #endregion game-hud-actions
 
 /** The player's look: a capsule with a nose on +X (its forward at yaw 0), as the character
@@ -197,7 +146,7 @@ export const scene = async () => {
   });
   world.getRigidBody(character.entityId)?.setTranslation(SPAWN, true);
   const brainMap = existsOrThrow(getActionMap('exampleGameHudPlayer'), 'No player input map');
-  const gameplay = createGameplayMap();
+  const gameplay = getGameplayMap();
 
   const game = createGame({
     level,
@@ -219,7 +168,7 @@ const createGame = ({
   characterEntityId,
 }: {
   level: GameHudLevel;
-  gameplay: ReturnType<typeof createGameplayMap>;
+  gameplay: ReturnType<typeof getGameplayMap>;
   brainMap: ActionMap;
   visual: THREE.Object3D;
   characterEntityId: number;
@@ -509,24 +458,10 @@ const createGame = ({
   });
   /** A conversation turns gameplay off and its own map on (E or SOUTH confirms, the d-pad moves
    * among the choices), and puts the focus in the box, so Enter, Space and the arrows are its */
-  const dialogueMap = createActionMap({
-    id: `${SCENE_ID}:dialogue`,
-    sceneId: SCENE_ID,
-    context: DIALOGUE_CONTEXT,
-    actions: {
-      confirm: { type: 'BUTTON', name: 'Continue' },
-      up: { type: 'BUTTON', name: 'Up' },
-      down: { type: 'BUTTON', name: 'Down' },
-    },
-    bindings: {
-      confirm: [
-        { device: 'KEYBOARD', keys: ['e'] },
-        { device: 'GAMEPAD', button: 'SOUTH' },
-      ],
-      up: [{ device: 'GAMEPAD', button: 'DPAD_UP' }],
-      down: [{ device: 'GAMEPAD', button: 'DPAD_DOWN' }],
-    },
-  });
+  const dialogueMap = existsOrThrow(
+    getActionMap('exampleGameHudDialogue'),
+    'No exampleGameHudDialogue input map'
+  );
   dialogueMap.onPressed('confirm', () => {
     // A focused choice is picked, else the line goes on
     const focused = document.activeElement;

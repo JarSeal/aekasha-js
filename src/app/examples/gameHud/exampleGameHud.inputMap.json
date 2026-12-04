@@ -1,0 +1,52 @@
+{
+  "$schema": "../../../../.schemas/inputMap.schema.json",
+  "name": "Gameplay",
+  "actions": {
+    "interact": { "type": "BUTTON", "name": "Talk" },
+    "fire": { "type": "BUTTON", "name": "Shoot" },
+    "use": { "type": "BUTTON", "name": "Use the item" },
+    "previousItem": { "type": "BUTTON", "name": "Previous item" },
+    "nextItem": { "type": "BUTTON", "name": "Next item" },
+    "item1": { "type": "BUTTON", "name": "Item 1" },
+    "item2": { "type": "BUTTON", "name": "Item 2" },
+    "item3": { "type": "BUTTON", "name": "Item 3" },
+    "item4": { "type": "BUTTON", "name": "Item 4" },
+    "radial": { "type": "BUTTON", "name": "Emotes (hold)" },
+    "look": { "type": "AXIS_2D", "name": "Look" },
+    "menu": { "type": "BUTTON", "name": "Pause menu" },
+    "inventory": { "type": "BUTTON", "name": "Inventory" }
+  },
+  "bindings": {
+    "interact": [
+      { "device": "KEYBOARD", "keys": ["e"] },
+      { "device": "GAMEPAD", "button": "WEST" }
+    ],
+    "fire": [
+      { "device": "MOUSE", "button": "LEFT" },
+      { "device": "GAMEPAD", "button": "RIGHT_TRIGGER" }
+    ],
+    "use": [
+      { "device": "KEYBOARD", "keys": ["f"] },
+      { "device": "GAMEPAD", "button": "NORTH" }
+    ],
+    "previousItem": [{ "device": "GAMEPAD", "button": "DPAD_LEFT" }],
+    "nextItem": [{ "device": "GAMEPAD", "button": "DPAD_RIGHT" }],
+    "item1": [{ "device": "KEYBOARD", "keys": ["1"] }],
+    "item2": [{ "device": "KEYBOARD", "keys": ["2"] }],
+    "item3": [{ "device": "KEYBOARD", "keys": ["3"] }],
+    "item4": [{ "device": "KEYBOARD", "keys": ["4"] }],
+    "radial": [
+      { "device": "KEYBOARD", "keys": ["q"] },
+      { "device": "GAMEPAD", "button": "RIGHT_SHOULDER" }
+    ],
+    "look": [{ "device": "GAMEPAD", "stick": "RIGHT" }],
+    "menu": [
+      { "device": "KEYBOARD", "keys": ["Escape"] },
+      { "device": "GAMEPAD", "button": "START" }
+    ],
+    "inventory": [
+      { "device": "KEYBOARD", "keys": ["i"] },
+      { "device": "GAMEPAD", "button": "SELECT" }
+    ]
+  }
+}

@@ -5,6 +5,9 @@ export {};
 
 declare module 'aekasha' {
   interface InputMapDefs {
+    assetCompare: {
+      toggleSlot: { type: 'BUTTON' };
+    };
     coursePlayer: {
       move: { type: 'AXIS_2D' };
       jump: { type: 'BUTTON' };
@@ -17,11 +20,77 @@ declare module 'aekasha' {
       run: { type: 'BUTTON' };
       crouch: { type: 'BUTTON' };
     };
+    exampleGameHud: {
+      interact: { type: 'BUTTON' };
+      fire: { type: 'BUTTON' };
+      use: { type: 'BUTTON' };
+      previousItem: { type: 'BUTTON' };
+      nextItem: { type: 'BUTTON' };
+      item1: { type: 'BUTTON' };
+      item2: { type: 'BUTTON' };
+      item3: { type: 'BUTTON' };
+      item4: { type: 'BUTTON' };
+      radial: { type: 'BUTTON' };
+      look: { type: 'AXIS_2D' };
+      menu: { type: 'BUTTON' };
+      inventory: { type: 'BUTTON' };
+    };
+    exampleGameHudDialogue: {
+      confirm: { type: 'BUTTON' };
+      up: { type: 'BUTTON' };
+      down: { type: 'BUTTON' };
+    };
+    exampleGameHudMenu: {
+      up: { type: 'BUTTON' };
+      down: { type: 'BUTTON' };
+      left: { type: 'BUTTON' };
+      right: { type: 'BUTTON' };
+      select: { type: 'BUTTON' };
+      back: { type: 'BUTTON' };
+      previousTab: { type: 'BUTTON' };
+      nextTab: { type: 'BUTTON' };
+      close: { type: 'BUTTON' };
+    };
     exampleGameHudPlayer: {
       move: { type: 'AXIS_2D' };
       jump: { type: 'BUTTON' };
       run: { type: 'BUTTON' };
       crouch: { type: 'BUTTON' };
+    };
+    exampleMerging: {
+      merge: { type: 'BUTTON' };
+      gate: { type: 'BUTTON' };
+      topple: { type: 'BUTTON' };
+    };
+    examplePhysics: {
+      drop: { type: 'BUTTON' };
+    };
+    exampleSkyBox: {
+      playPause: { type: 'BUTTON' };
+      hourBack: { type: 'BUTTON' };
+      hourOn: { type: 'BUTTON' };
+      faster: { type: 'BUTTON' };
+      slower: { type: 'BUTTON' };
+    };
+    exampleTerrain: {
+      drop: { type: 'BUTTON' };
+    };
+    exampleUiKit: {
+      menu: { type: 'BUTTON' };
+      turn: { type: 'BUTTON' };
+    };
+    exampleUiKitMenu: {
+      up: { type: 'BUTTON' };
+      down: { type: 'BUTTON' };
+    };
+    exampleUiKitShortcuts: {
+      palette: { type: 'BUTTON' };
+    };
+    largeWorld: {
+      toggleCamera: { type: 'BUTTON' };
+    };
+    physicsTiers: {
+      toggleCamera: { type: 'BUTTON' };
     };
     tankPlayer: {
       turn: { type: 'AXIS_1D' };
@@ -29,6 +98,9 @@ declare module 'aekasha' {
       jump: { type: 'BUTTON' };
       run: { type: 'BUTTON' };
       crouch: { type: 'BUTTON' };
+    };
+    textShowcaseKeys: {
+      dayNight: { type: 'BUTTON' };
     };
     thirdPersonGymArrowsPlayer: {
       move: { type: 'AXIS_2D' };

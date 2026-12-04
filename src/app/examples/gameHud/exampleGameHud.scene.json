@@ -7,5 +7,10 @@
   "backgroundColor": "#1c212b",
   "cameras": ["exampleGameHudCamera"],
   "lights": ["exampleGameHudAmbient", "exampleGameHudSun"],
-  "inputMaps": ["exampleGameHudPlayer"]
+  "inputMaps": [
+    "exampleGameHudPlayer",
+    "exampleGameHud",
+    "exampleGameHudDialogue",
+    "exampleGameHudMenu"
+  ]
 }

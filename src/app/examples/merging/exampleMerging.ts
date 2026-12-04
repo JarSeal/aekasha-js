@@ -1,11 +1,11 @@
 import * as THREE from 'three/webgpu';
 import {
   ComponentType,
-  createActionMap,
   createMeshEntity,
   createSeededRandom,
   ECSSystemStage,
   existsOrThrow,
+  getActionMap,
   getECSWorld,
   getEntityIdByAppId,
   getRenderer,
@@ -180,20 +180,8 @@ export const scene = async () => {
   // The pieces join their groups at the load's end: its first frame is already merged
   const edits = createEdits(placeKit());
 
-  const actions = createActionMap({
-    id: SCENE_ID,
-    sceneId: SCENE_ID,
-    actions: {
-      merge: { type: 'BUTTON', name: 'Merge or draw each piece' },
-      gate: { type: 'BUTTON', name: 'Swing the gate' },
-      topple: { type: 'BUTTON', name: 'Topple a pillar' },
-    },
-    bindings: {
-      merge: [{ device: 'KEYBOARD', keys: [' '] }],
-      gate: [{ device: 'KEYBOARD', keys: ['g'] }],
-      topple: [{ device: 'KEYBOARD', keys: ['r'] }],
-    },
-  });
+  // The scene's input map JSON (exampleMerging.inputMap.json), which the scene load creates
+  const actions = existsOrThrow(getActionMap(SCENE_ID), 'No exampleMerging input map');
   actions.onPressed('merge', edits.toggleMerged);
   actions.onPressed('gate', edits.swingGate);
   actions.onPressed('topple', edits.toppleNextPillar);

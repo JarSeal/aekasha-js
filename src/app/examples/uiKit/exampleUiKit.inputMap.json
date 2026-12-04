@@ -1,0 +1,12 @@
+{
+  "$schema": "../../../../.schemas/inputMap.schema.json",
+  "name": "Gameplay",
+  "actions": {
+    "menu": { "type": "BUTTON", "name": "Pause menu" },
+    "turn": { "type": "BUTTON", "name": "Turn the shapes" }
+  },
+  "bindings": {
+    "menu": [{ "device": "KEYBOARD", "keys": ["Escape"] }],
+    "turn": [{ "device": "KEYBOARD", "keys": [" "] }]
+  }
+}

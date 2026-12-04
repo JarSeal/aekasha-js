@@ -11,5 +11,6 @@
   "postFx": ["ambientOcclusion"],
   "postFxEnabled": true,
   "spatialDomains": [{ "id": "DEFAULT", "cellSize": 24 }],
-  "mergeGroups": [{ "id": "AUTO", "cellSize": 50 }]
+  "mergeGroups": [{ "id": "AUTO", "cellSize": 50 }],
+  "inputMaps": ["largeWorld"]
 }

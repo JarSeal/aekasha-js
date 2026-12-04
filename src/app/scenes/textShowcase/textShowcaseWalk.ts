@@ -8,9 +8,9 @@
 // (the emissive decals glow at night), in production too, which has no tab. Made last in the
 // scene, so every entity and body before it keeps its id.
 import {
-  createActionMap,
   ECSSystemStage,
   existsOrThrow,
+  getActionMap,
   getCameraByAppId,
   getEntityIdByAppId,
   type ECSWorld,
@@ -129,24 +129,11 @@ export const createTextShowcaseWalkAsync = async (
     rest.isSet = false;
   };
   walk = { follow, release };
-  // A scene map (replaced on the next visit, by its id)
-  createActionMap({
-    id: 'textShowcaseKeys',
-    sceneId,
-    actions: {
-      dayNight: {
-        type: 'BUTTON',
-        name: 'Day / night',
-        description: 'Switches the sky between 11:00 and 22:00, where the emissive decals glow.',
-      },
-    },
-    bindings: {
-      dayNight: [
-        { device: 'KEYBOARD', keys: ['n'] },
-        { device: 'GAMEPAD', button: 'NORTH' },
-      ],
-    },
-  }).onPressed('dayNight', toggleTextShowcaseDayNight);
+  // The scene JSON's input map, which the load creates for this scene
+  existsOrThrow(getActionMap('textShowcaseKeys'), 'No textShowcaseKeys input map.').onPressed(
+    'dayNight',
+    toggleTextShowcaseDayNight
+  );
   // Presentation only: reads the frame's position, writes no simulation state
   world.addSystem(ECSSystemStage.APP_LOGIC, SYSTEM_ID, () => {
     if (isFollowing || !state.isGrounded) return;

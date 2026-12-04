@@ -1,4 +1,4 @@
-import { createActionMap, loadScene, setActionContextEnabled } from 'aekasha';
+import { existsOrThrow, getActionMap, loadScene, setActionContextEnabled } from 'aekasha';
 import type { ActionBinding, ActionMap } from 'aekasha';
 import {
   CMP,
@@ -27,6 +27,7 @@ import type {
 // keyboard, the mouse and the gamepad all move through. The settings and the bindings are saved
 // in the browser and read back on the next visit.
 
+/** The menus' action context: their input map's (`exampleGameHudMenu.inputMap.json`) */
 const MENU_CONTEXT = 'MENU';
 const SETTINGS_KEY = 'exampleGameHud.settings';
 const BINDINGS_KEY = 'exampleGameHud.bindings';
@@ -465,33 +466,11 @@ export const createGameHudMenus = ({
   // The gamepad in the menus: the d-pad moves the focus by position (the menu's spatial
   // navigation), SOUTH clicks what has it, EAST goes back (or puts a held item back), the
   // shoulders turn the settings' tabs. The keyboard's arrows, Enter and Escape are the kit's own.
-  const menuMap = createActionMap({
-    id: `${sceneId}:menu`,
-    sceneId,
-    context: MENU_CONTEXT,
-    actions: {
-      up: { type: 'BUTTON', name: 'Up' },
-      down: { type: 'BUTTON', name: 'Down' },
-      left: { type: 'BUTTON', name: 'Left' },
-      right: { type: 'BUTTON', name: 'Right' },
-      select: { type: 'BUTTON', name: 'Select' },
-      back: { type: 'BUTTON', name: 'Back' },
-      previousTab: { type: 'BUTTON', name: 'Previous tab' },
-      nextTab: { type: 'BUTTON', name: 'Next tab' },
-      close: { type: 'BUTTON', name: 'Close' },
-    },
-    bindings: {
-      up: [{ device: 'GAMEPAD', button: 'DPAD_UP' }],
-      down: [{ device: 'GAMEPAD', button: 'DPAD_DOWN' }],
-      left: [{ device: 'GAMEPAD', button: 'DPAD_LEFT' }],
-      right: [{ device: 'GAMEPAD', button: 'DPAD_RIGHT' }],
-      select: [{ device: 'GAMEPAD', button: 'SOUTH' }],
-      back: [{ device: 'GAMEPAD', button: 'EAST' }],
-      previousTab: [{ device: 'GAMEPAD', button: 'LEFT_SHOULDER' }],
-      nextTab: [{ device: 'GAMEPAD', button: 'RIGHT_SHOULDER' }],
-      close: [{ device: 'GAMEPAD', button: 'START' }],
-    },
-  });
+  // The scene's input map JSON (exampleGameHudMenu.inputMap.json, its context MENU)
+  const menuMap = existsOrThrow(
+    getActionMap('exampleGameHudMenu'),
+    'No exampleGameHudMenu input map'
+  );
   menuMap.onPressed('up', () => menu.navigation.move('up'));
   menuMap.onPressed('down', () => menu.navigation.move('down'));
   menuMap.onPressed('left', () => menu.navigation.move('left'));
