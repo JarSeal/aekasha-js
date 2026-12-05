@@ -1,8 +1,12 @@
-// The create forms' menu items (p842 D9): the Plus tool's menu, a group per form group in a fixed
-// order with the types by label, each opening its Create dialog. Read from the registry on every
-// open, so a form registered later shows.
+// The create forms' menus (p842 D9): the Plus tool's menu, a group per form group in a fixed order
+// with the types by label, and a drawer tab's Create button for the forms that name the tab. Each
+// item opens its Create dialog. Read from the registry on every open (the Plus menu) or tab mount
+// (the button), so a form registered later shows.
+import { createButton } from '../../ui/components/Button';
+import { CMP } from '../../ui/core/CMP';
+import type { CMPHandle } from '../../ui/core/CMPTypes';
 import { getSvgIcon } from '../../ui/core/icons/SvgIcon';
-import type { MenuActionItem, MenuGroup } from '../../ui/overlays/Menu';
+import { createMenu, type MenuActionItem, type MenuGroup } from '../../ui/overlays/Menu';
 import {
   _getCreateForms,
   openCreateDialog,
@@ -47,3 +51,40 @@ export const getCreateMenuItems = (forms = _getCreateForms()): MenuGroup[] =>
       .map(toMenuItem);
     return items.length ? [{ type: 'group' as const, label, items }] : [];
   });
+
+/** The forms whose `tabIds` name a tab, by label */
+const getTabCreateForms = (tabId: string) =>
+  _getCreateForms()
+    .filter((def) => def.tabIds?.includes(tabId))
+    .sort(byLabel);
+
+/**
+ * A drawer tab's Create button, for its heading row after the tab's own header buttons: a kit ghost
+ * `sm` button with the `plus` icon and the text "Create". With one form naming the tab it opens that
+ * form's dialog; with several it's a menu button of them, by label (the menu removed with it).
+ * The tab host's, at each mount.
+ * @param tabId the tab's id, which the forms' `tabIds` name
+ * @returns the button (in a wrapper that removes its menu), or null when no form names the tab
+ */
+export const createTabCreateButton = (tabId: string): CMPHandle | null => {
+  const forms = getTabCreateForms(tabId);
+  if (!forms.length) return null;
+  const single = forms.length === 1 ? forms[0] : null;
+  const button = createButton({
+    label: 'Create',
+    icon: getSvgIcon('plus'),
+    variant: 'ghost',
+    size: 'sm',
+    class: 'debuggerTabCreateButton',
+    // A menu button's menu names its types
+    ...(single
+      ? { tooltip: `New ${single.label}…`, onClick: () => openCreateDialog(single.type) }
+      : {}),
+  });
+  const menu = single
+    ? null
+    : createMenu({ anchor: button.cmp.elem, label: 'Create', items: () => forms.map(toMenuItem) });
+  const wrapper = CMP({ tag: 'span', onRemoveCmp: () => menu?.cmp.remove() });
+  wrapper.add(button.cmp);
+  return wrapper;
+};
