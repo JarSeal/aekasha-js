@@ -28,6 +28,9 @@ export const DEV_FILES_TEMPLATES: Record<string, DevFilesTemplate> = {
   // The same over a `surface` texture set input, when the form picks one: a separate file, so a
   // material without a set imports nothing of the toolkit
   tslSurfaceMaterial: { file: 'tslSurfaceMaterial.ts', suffix: '.tsl.ts', vars: ['TemplateId'] },
+  // A scene's `sceneFile` (`<sceneId>.ts`, p844 D2), the scene Create form's: an empty `scene`
+  // function. The app's files aren't held to the PascalCase rule, so the plain `.ts` suffix
+  sceneFile: { file: 'sceneFile.ts', suffix: '.ts', vars: ['TemplateId'] },
 };
 
 /** What a placeholder's name and value must be: an identifier */
