@@ -27,8 +27,9 @@ export type {
   DebuggerTabSection,
   UpdateDebuggerTabOpts,
 } from './DebuggerGUI';
-export { openCreateDialog, registerCreateForm } from './CreateForms';
+export { openAddToSceneDialog, openCreateDialog, registerCreateForm } from './CreateForms';
 export type {
+  AddToSceneDialogOpts,
   CreateContext,
   CreateField,
   CreateFieldKind,

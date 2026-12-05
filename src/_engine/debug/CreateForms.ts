@@ -361,3 +361,52 @@ export const _openCreateDialogWith = (type: string, opts: CreateDialogOpts): voi
     (err: unknown) => lerror('The Create dialog failed to load', err)
   );
 };
+
+// p844 D3
+/** What {@link openAddToSceneDialog} opens. */
+export type AddToSceneDialogOpts = {
+  /** The scene whose JSON it edits (default: the current scene) */
+  sceneId?: string;
+  /** Its lists to show (`['textures', 'textureSets']`; default: every list that takes ids) */
+  lists?: readonly string[];
+};
+
+type AddToSceneDialogModule = typeof import('./create/_dbg__AddToSceneDialog');
+let addToSceneModule: Promise<AddToSceneDialogModule | null> | null = null;
+
+/** Loads the dialog once; null outside the debug env */
+const loadAddToSceneDialog = () => {
+  addToSceneModule ??= loadDebugModuleAsync(
+    () => import('./create/_dbg__AddToSceneDialog'),
+    false,
+    'Add to scene dialog'
+  ).then(
+    (ref) => ref?.current ?? null,
+    (err: unknown) => {
+      addToSceneModule = null;
+      throw err;
+    }
+  );
+  return addToSceneModule;
+};
+
+/**
+ * Opens the "Add to scene" dialog (debug env only): a scene JSON's lists of ids, each an id picker
+ * over the dev index starting with the ids the JSON has, its inline entries named read only. Save
+ * writes the JSON with the lists changed (ids added or removed) through the dev file server,
+ * against the file as it was read, and the page reloads after the gather. A scene without a JSON
+ * file (made in code) is a toast.
+ * @example
+ * ```ts
+ * import { openAddToSceneDialog } from 'aekasha/debug';
+ *
+ * openAddToSceneDialog({ lists: ['textures', 'textureSets'] });
+ * ```
+ */
+export const openAddToSceneDialog = (opts: AddToSceneDialogOpts = {}): void => {
+  if (!__AEK_DEBUG__) return;
+  loadAddToSceneDialog().then(
+    (module) => module?._openAddToSceneDialog(opts),
+    (err: unknown) => lerror('The Add to scene dialog failed to load', err)
+  );
+};

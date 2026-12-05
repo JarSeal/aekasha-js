@@ -56,7 +56,7 @@ import { getKeyPlatform } from '../ui/components/KeyNames';
 import type { MenuItem } from '../ui/overlays/Menu';
 import { getDebugKeyChordLabel } from './DefaultDebugKeyBindings';
 import { _getCreateForms } from './CreateForms';
-import { getCreateMenuItems, NO_CREATE_FORMS_TEXT } from './create/_dbg__CreateMenu';
+import { getPlusMenuItems, NO_CREATE_FORMS_TEXT } from './create/_dbg__CreateMenu';
 import { isProfilerAvailable, isProfilerWindowOpen, toggleProfilerWindow } from './Profiler';
 import {
   createOnScreenToolbar,
@@ -460,7 +460,7 @@ const getUndoTools = (): OnScreenToolItem[] => [
     isIconSmall: true,
     // A gap sets the two menus apart from the undo / redo buttons after them
     class: styles.menuToolsEnd,
-    menu: { label: 'Create', items: getCreateMenuItems },
+    menu: { label: 'Create', items: getPlusMenuItems },
     getDisabledReason: getCreateToolDisabledReason,
   },
   {

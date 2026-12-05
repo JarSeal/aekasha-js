@@ -1,6 +1,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { describe, expect, it } from 'vitest';
+import type { z } from 'zod';
 import type { CreateField, CreateFormDef, CreateValues } from 'aekasha/debug';
 import type { DevIndexRow } from '../../src/_engine/debug/DevFilesProtocol';
 import {
@@ -33,6 +34,7 @@ import { decalSetCreateForm } from '../../src/_engine/features/terrain/debug/_db
 import { createScatterCreateForm } from '../../src/_engine/features/instancing/debug/_dbg__ScatterCreateForm';
 import { createTerrainBlockCreateForm } from '../../src/_engine/features/terrain/debug/_dbg__TerrainBlockCreateForm';
 import { sceneCreateForm } from '../../src/_engine/kernel/scene/debug/_dbg__SceneCreateForm';
+import { SCENE_ID_LISTS } from '../../src/_engine/debug/create/_dbg__AddToScene';
 import { checkTemplateWrite } from '../devFiles/templates';
 import { getCreatedFileLayoutError } from '../layout/layoutRules';
 import { ROOT } from '../paths';
@@ -925,5 +927,33 @@ describe('the scene form’s writes', () => {
     expect(getCreateOpenPath(sceneCreateForm as CreateFormDef, writesOf('harbour', {}))).toBe(
       'src/app/scenes/harbour/harbour.ts'
     );
+  });
+});
+
+// p844 D3
+describe('“Add to scene”’s lists', () => {
+  /** Whether a scene schema key is a list that takes ids: an array whose items may be a string */
+  const takesIds = (schema: z.ZodType): boolean => {
+    let inner = schema as z.ZodType & { unwrap?: () => z.ZodType };
+    while (inner.def.type === 'optional') inner = inner.unwrap!() as typeof inner;
+    if (inner.def.type !== 'array') return false;
+    const item = (inner as unknown as z.ZodArray<z.ZodType>).element;
+    const options =
+      item.def.type === 'union' ? (item as unknown as z.ZodUnion<z.ZodType[]>).options : [item];
+    return options.some((option) => option.def.type === 'string');
+  };
+
+  it('are every scene schema list that takes ids, each of gathered types', () => {
+    const idLists = Object.entries(EngineSceneAssetSchema.shape)
+      .filter(([, schema]) => takesIds(schema as z.ZodType))
+      .map(([key]) => key);
+    expect(SCENE_ID_LISTS.map(({ list }) => list).sort()).toEqual(idLists.sort());
+    const types = Object.keys(GATHERED_SUFFIXES);
+    for (const { list, ref } of SCENE_ID_LISTS) {
+      expect(
+        ref.filter((type) => !types.includes(type)),
+        list
+      ).toEqual([]);
+    }
   });
 });

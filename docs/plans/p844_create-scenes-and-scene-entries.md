@@ -1,4 +1,4 @@
-Status: draft | not-implemented
+Status: in progress | Phase 1 implemented
 Category: Debugger, Scenes
 Epic: p840_create-and-save-item-or-entity.md
 Related: `src/_engine/kernel/scene/CLAUDE.md` (scene loads, `?startScene`), `devTools/gather/CLAUDE.md`, `devTools/layout/CLAUDE.md` (the scene folders), `src/_engine/debug/CLAUDE.md` (the scenes listing)
@@ -81,12 +81,44 @@ Related: `src/_engine/kernel/scene/CLAUDE.md` (scene loads, `?startScene`), `dev
 
 Each phase is non-breaking and can be committed on its own.
 
-### Phase 1: Create scene
+### Phase 1: Create scene — done
 
 1. The `sceneFile` template and its test (D2).
 2. The scene form (D1), with its starters, and its examples in the forms' test.
 3. By hand: each starter created, the scene starting after the reload, its folder passing
    `layout.test.ts`.
+
+As built:
+
+- The template's placeholder is `TemplateId` (D2 said `sceneId`): a placeholder replaces every
+  whole word, so a `sceneId` in the code would be replaced too. Its suffix is a plain `.ts`
+  (`templates.test.ts` takes `(.<kind>)?.ts`); the test parses every template with the project's
+  `tsconfig.json` options. An id with `-` can't be the template's value: the form's `toFiles`
+  throws ("Will create" shows it), as the PostFX form's.
+- The form: `kernel/scene/debug/_dbg__SceneCreateForm.ts` (`sceneCreateForm`, on
+  `engineImports.test.ts`' list), registered by `_initDebugTools` (`_dbg__DebugTools.ts`); the
+  Debug tools tab's scenes folder has a "Create scene…" button (no `tabIds`: that would be a tab
+  header button). Fields: `name`, `description` (multiline), `starter` (a variant: Empty, Basic,
+  Copy of; Copy of's `copyOf` a required `scene` ref), `openAfterReload` (on). The JSON: `id`,
+  `sceneFile` (`./scenes/<id>/<id>.ts`), `name` and `description` when given, then the starter's.
+- Basic's inline entries are named by the scene id (`<id>Camera`, `<id>Ambient`, `<id>Sun`,
+  `<id>Ground`, its material `<id>GroundMaterial`: an inline material needs an id), so a later
+  save moving one into a file of its own takes no other file's id. The sun casts shadows over the
+  ground's 24 m (`shadowCameraFrustum` ±12, near/far 1-40).
+- Copy of: the dev index's scene rows carry `sceneLists` (`DevIndexRow.sceneLists`, public:
+  each list's string ids as the scene's own JSON has them, inline items, empty lists and save
+  entries left out; `devIndex.ts`' `getSceneLists`), since the development data's scenes are
+  resolved (objects, the texture closure appended). The form copies every list there.
+- Three optional `CreateFormDef` fields, which the dialog reads: `isFolderFixed` (the folder a
+  read-only text field, `defaultFolder` again on each id change, a preset's folder ignored),
+  `openInEditor: 'JSON' | 'CODE'` ("Create and open" opens the first template write's file:
+  `getCreateOpenPath` in `_dbg__CreateFiles.ts`) and `reloadSceneId(values, ctx)`.
+- The reload's scene is p842's sessionStorage key (`AEK_devFilesReloadScene`), not the Debug
+  tools' start scene: `_keepSceneForReload(now, sceneId?)` takes a scene id, and the dialog's
+  `keepSceneOnGather` listens for the JSON's gather from before the commit (its answer and the
+  gather can come in either order), outliving the dialog (the gather usually comes after it
+  closed) until that gather or 60 s, and stops on a failed create. Its listener runs after
+  `_handleOwnGather`, which kept the current scene first.
 
 ### Phase 2: Add to scene
 
