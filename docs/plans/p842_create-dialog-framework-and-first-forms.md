@@ -1,4 +1,4 @@
-Status: in progress | Phases 1-4 implemented
+Status: in progress | Phases 1-5 implemented
 Category: Debugger, File system, UI kit
 Epic: p840_create-and-save-item-or-entity.md
 Blocks: p843_create-forms-for-assets.md, p844_create-scenes-and-scene-entries.md, p845_physics-objects-in-scene-json.md (soft: its Create forms only), p846_character-assets-in-json.md (soft: its Create form only)
@@ -525,17 +525,57 @@ As built (sections 1-4):
     (kept on its own reloading gather, toasts on or off; not without a reload, after a failure, for
     another's gather or before a scene).
 
-### Phase 5: The Plus tool and the tabs' Create buttons
+### Phase 5: The Plus tool and the tabs' Create buttons — done
 
 1. The Plus tool and its menu (D9).
 2. `headerButtons` from the registry.
-3. The scene runner's debugger shots updated for the new tool.
+3. The scene runner's debugger shots updated for the new tool (moved to Phase 6: see As built).
+
+As built:
+
+- **The Plus tool** is `key: 'create'` in `getUndoTools()` after Æ (`_dbg__OnScreenTools.ts`),
+  "Create…", the `plus` icon (`isIconSmall`), its menu "Create" from
+  `create/_dbg__CreateMenu.ts`' `getCreateMenuItems()`, read on each open: a `MenuGroup` per
+  `CreateFormGroup` in the type's order (Scene, Rendering, Textures and materials, Geometry and
+  meshes, Text, World, Physics, App), empty groups left out, each form "`<label>`…" with its icon,
+  picking it `openCreateDialog(type)`. The gap after the Æ menu (`.aboutTool`) moved to the Plus
+  tool, renamed `.menuToolsEnd`: the two menus are one cluster before undo / redo.
+- **Its disabled reason** isn't `getSavingOffReason()` (D9): "the debugger is still starting" and a
+  save history size of 0 don't stop a create (it writes no `__saveData`, and the menu is read on
+  each open). It's "No create forms are registered" (`NO_CREATE_FORMS_TEXT`), else
+  `_getCreateOffReason()` (`_dbg__SaveData.ts`): a save running (`Saving…`), the status not read
+  yet ("Checking the dev file server…"), the dev files unavailable (its message).
+- **Its refreshes** (a disabled button can't re-read on its open): `_refreshSaveStatus` refreshes
+  the group when the status' availability or message changed; `registerCreateForm` and its remover
+  call the thin `updateCreateTool()` (`OnScreenTools.ts` → `_updateCreateTool`), which refreshes
+  the group only once it's built, so an app registering in its `start` doesn't build the top-left
+  row before the others (the rows' order is the Tab order).
+- **A tab's Create button** is `createTabCreateButton(tabId)` (`create/_dbg__CreateMenu.ts`), which
+  the tab host adds at each mount (`buildTabContent`, `_dbg__TabHost.ts`) after the tab's own
+  `headerButtons`: no tab changes its `headerButtons`, the forms' `tabIds` decide. A ghost `sm`
+  button, the `plus` icon, the text "Create" (class `debuggerTabCreateButton`): one form opens its
+  dialog (tooltip "New `<label>`…"), several make it a menu button "Create" of them by label, the
+  menu removed with it (a wrapper's `onRemoveCmp`). Never disabled: it can't refresh while the tab
+  is open, and the dialog says why when the dev files are off.
+- **Tests:** `_dbg__OnScreenTools.test.ts` (the Plus tool off without forms, its groups and a pick,
+  its off reasons, the registry's refresh through the thin module; the arrows Æ → Plus → Undo),
+  `create/_dbg__CreateMenu.test.ts` (the groups' order, a tab's button: none, one form, a menu, its
+  removal), `_dbg__TabHost.test.ts` (the button after the tab's own, read at each mount).
+- **The scene runner** (`yarn verify:scenes --config debugger`, 2026-12-05): no shot frames the
+  on-screen tools, and the Plus tool has nothing to open until Phase 6 registers forms, so no shot
+  changed and no opener was added. The one difference was `window.about`: the engine version and
+  checksum, from p841's bump to 6.40.0 after the baseline was recorded. Phase 6 adds the openers.
 
 ### Phase 6: The first five forms
 
 1. Camera and light (the kernel's), fog, sky box and PostFX (their features'), per D10.
 2. Each form's example in the forms' test. By hand: each created from its tab and the Plus menu,
    added to a scene, opened with "Create and open".
+3. The scene runner's debugger shots (Phase 5's step 3): in `scenes.config.ts`' `testDebugScene`,
+   openers for the Create dialog from the Plus menu (`press: ['Create…', 'Camera…']`, as the About
+   opener goes through the Æ menu) and from a tab (`tab: 'camerasControls', press: ['Create']`);
+   the five tabs' drawer shots get the Create button. Record them (`--update`) after a run that
+   shows only those changes.
 
 ### Phase 7: Hub and docs
 
