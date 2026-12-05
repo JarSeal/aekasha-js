@@ -8,6 +8,7 @@ export type {
   ColliderAPI,
   ColliderParams,
   HeightFieldData,
+  InteractionGroupsAPI,
   ShapeParams,
 } from './types/PhysicsColliderTypes';
 export { ShapeType } from './types/PhysicsColliderTypes';
@@ -76,6 +77,7 @@ export {
   deleteCollider,
   deleteColliders,
 } from './PhysicsColliders';
+export { packInteractionGroups } from './InteractionGroups';
 export { createJoint, deleteJoint } from './PhysicsJoints';
 export { createMultibodyJoint, deleteMultibodyJoint } from './PhysicsMultibodyJoints';
 export { getCollider, getJoint, getMultibodyJoint, getRigidBody } from './PhysicsRegistry';

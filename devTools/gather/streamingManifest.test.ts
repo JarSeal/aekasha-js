@@ -251,6 +251,15 @@ describe('buildStreamingManifest', () => {
     expect(errors).toHaveLength(1);
   });
 
+  it('fails a streaming scene with joints (p845 D4), not one without streaming', () => {
+    const joints = [{ kind: 'IMPULSE', type: 'SPHERICAL', body1: 'a', body2: 'b' }];
+    const { errors } = build(baseScene({ meshes: [mesh('a', 10, 10)], joints }));
+    expect(errors).toEqual([
+      'Scene "world": a streaming scene can\'t have joints in its JSON (a joint between two cells would outlive the first one unloaded).',
+    ]);
+    expect(build(baseScene({ streaming: undefined, joints })).errors).toEqual([]);
+  });
+
   it('writes no manifest when nothing goes into a cell', () => {
     const scene = baseScene({
       lights: [{ lightProps: { type: 'AMBIENT' } }],

@@ -88,6 +88,41 @@ describe('EngineRapier', () => {
     expect(rapierCollider().frictionCombineRule()).toBe(RAPIER.CoefficientCombineRule.Average);
   });
 
+  it('creates a collider with its collision and solver groups, 0 included (p845 D5)', () => {
+    const groups = engAPI.createCollider({
+      type: 'BALL',
+      radius: 0.5,
+      collisionGroups: 0x0001_0002,
+      solverGroups: 0,
+    });
+    expect(groups.collisionGroupsSync()).toBe(0x0001_0002);
+    expect(groups.solverGroupsSync()).toBe(0);
+    // Rapier's default, every group, for one that doesn't ask
+    const plain = engAPI.createCollider({ type: 'BALL', radius: 0.5 });
+    expect(plain.collisionGroupsSync()).toBe(0xffff_ffff);
+    expect(plain.solverGroupsSync()).toBe(0xffff_ffff);
+  });
+
+  it('lets a ball whose solver groups leave the ground out fall through it (p845 D5)', () => {
+    const ballOnGround = (x: number, solverGroups?: number) => {
+      const body = engAPI.createRigidBody({
+        rigidType: 'DYNAMIC',
+        // z -3: away from the ray test's (3, 3) below
+        translation: { x, y: 1, z: -3 },
+      });
+      engAPI.createCollider({ type: 'BALL', radius: 0.25, solverGroups }, body.id);
+      return body;
+    };
+    const resting = ballOnGround(3);
+    // In group 1, solved against no group (the ground is in all of them): its contact with the
+    // ground is still detected, never solved
+    const passing = ballOnGround(-3, 0x0002_0000);
+    for (let i = 0; i < 60; i++) engAPI.step();
+    expect(resting.translation().y).toBeGreaterThan(0.5);
+    expect(passing.translation().y).toBeLessThan(-0.5);
+    engAPI.deleteRigidBodies([resting.id, passing.id]);
+  });
+
   it("never writes the parent into the caller's params (R3)", () => {
     const body = engAPI.createRigidBody({ rigidType: 'DYNAMIC' });
     const params = { type: 'BALL', radius: 0.5 } as const;

@@ -52,6 +52,24 @@ describe('toPhysicsEntityProps (p845 D1)', () => {
     ]);
   });
 
+  it("packs a collider's group numbers, and passes packed groups as they are, 0 included", () => {
+    const data = PhysicsObjectDataSchema.parse({
+      colliders: [
+        {
+          type: 'BALL',
+          isSensor: true,
+          collisionGroups: { memberships: [2], filter: [0, 1] },
+          solverGroups: 0,
+        },
+        { type: 'BOX', collisionGroups: 0x0001_ffff },
+      ],
+    });
+    expect(toPhysicsEntityProps(data, 1).props.colliders).toEqual([
+      { type: 'BALL', isSensor: true, collisionGroups: 0x0004_0003, solverGroups: 0 },
+      { type: 'BOX', collisionGroups: 0x0001_ffff },
+    ]);
+  });
+
   it('gives a scene entry its pose, app id and name, and no target', () => {
     const entry: ScenePhysicsBodyDef = ScenePhysicsBodySchema.parse({
       id: 'wall',

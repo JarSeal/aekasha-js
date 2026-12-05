@@ -36,8 +36,10 @@ import {
   installPhysicsWorldBounds,
   registerSceneJsonWorldBounds,
 } from './PhysicsWorldBounds';
+import type { SceneData } from '../../kernel/scene/Scene';
 import type { SceneHooks } from '../../kernel/scene/SceneHooks';
 import { existsOrThrow } from '../../utils/Assert';
+import { lerror } from '../../utils/Logger';
 
 /**
  * The physics feature: the physics API (Rapier, on the main thread or in a worker, as
@@ -96,11 +98,44 @@ export const physics = (): EngineFeature => ({
   },
 });
 
+// p845 D3-D4: a scene's JSON physics objects without a mesh and its joints, lazy chunks
+let scenePhysicsBodies: typeof import('./ScenePhysicsBodies') | null = null;
+let sceneJoints: typeof import('./ScenePhysicsJoints') | null = null;
+/** The loading scene while it has joints for `entered` to make (that hook gets no scene data) */
+let jointsScene: SceneData | null = null;
+
+/** Loads the scene's JSON physics spawns when its data has some, so `objectsCreated` makes the
+ * bodies synchronously (an `import()` there could resolve after `entered` released stepping), and
+ * `entered` the joints. */
+const loadScenePhysicsObjectsAsync = async (sceneData: SceneData) => {
+  if (sceneData.physicsBodies?.length && !scenePhysicsBodies) {
+    scenePhysicsBodies = await import('./ScenePhysicsBodies');
+  }
+  if (sceneData.joints?.length && !sceneData.streaming && !sceneJoints) {
+    sceneJoints = await import('./ScenePhysicsJoints');
+  }
+};
+
+/** Keeps the scene for `entered` when it has joints; a streaming scene's are refused (the gather
+ * refuses them too): a joint between two cells would outlive the first one unloaded. */
+const keepSceneJoints = (sceneData: SceneData) => {
+  if (!sceneData.joints?.length) return;
+  if (sceneData.streaming) {
+    lerror(
+      `The scene "${sceneData.id}"'s joints weren't made: a streaming scene can't have joints in its JSON (a joint between two cells would outlive the first one unloaded).`
+    );
+    return;
+  }
+  jointsScene = sceneData;
+};
+
 // p101
 /**
  * Physics' part of a scene load (the deterministic loads): stepping is held from the start of
  * the load until every body of the next scene exists, which starts on a fresh world with the
- * scene's world bounds (its JSON's, kept when the scenes are registered, or its code's).
+ * scene's world bounds (its JSON's, kept when the scenes are registered, or its code's), its
+ * JSON's bodies without a mesh (`physicsBodies`) are made after its JSON meshes, and its JSON's
+ * `joints` once every body exists, before the release.
  * @internal
  */
 export const physicsSceneHooks: SceneHooks = {
@@ -122,15 +157,32 @@ export const physicsSceneHooks: SceneHooks = {
     await resetPhysicsWorld();
     applySceneWorldBounds();
   },
+  // A scene's `physicsBodies` and `joints` (p845 D3-D4): their code, before the scene code runs
+  assetsLoaded: loadScenePhysicsObjectsAsync,
+  // After the scene's JSON meshes (their `physics` is made inside createMeshEntity): each body's
+  // create starts here, so `entered`'s settle waits for it
+  objectsCreated: (sceneData) => {
+    if (sceneData.physicsBodies?.length) scenePhysicsBodies?.spawnScenePhysicsBodies(sceneData);
+    keepSceneJoints(sceneData);
+  },
   entered: async () => {
     resetPhysicsRayStats();
     // Includes creates the scene code didn't await (and the prev scene's deletes, in
     // WORKER_THREAD mode), so every body starts stepping on the same step
     await settlePendingPhysicsEntities();
+    // The JSON's joints need their bodies' ids, so they're made between the settle and the
+    // release (p845 D4). Their setters are one-way commands, in order before the first step
+    const scene = jointsScene;
+    jointsScene = null;
+    if (scene) await sceneJoints?.createSceneJointsAsync(scene);
     releasePhysicsStepping();
   },
-  // A failed load must not leave physics held (a no-op if it was already released)
-  loadSettled: releasePhysicsStepping,
+  // A failed load must not leave physics held (a no-op if it was already released), nor its
+  // joints for the next load
+  loadSettled: () => {
+    jointsScene = null;
+    releasePhysicsStepping();
+  },
 };
 
 /**

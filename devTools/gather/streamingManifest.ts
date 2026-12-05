@@ -496,6 +496,12 @@ export const buildStreamingManifest = <S extends SceneJSON>(
 ): S & { __streaming?: StreamingManifest } => {
   const settings = scene.streaming;
   if (!settings) return scene;
+  // p845 D4: physics refuses them at the load too
+  if (scene.joints?.length) {
+    ctx.log.error(
+      `Scene "${sceneId}": a streaming scene can't have joints in its JSON (a joint between two cells would outlive the first one unloaded).`
+    );
+  }
   const { cellSize } = settings;
   const baseIds = new Set(settings.base ?? []);
   const radii = settings.radii ?? {};

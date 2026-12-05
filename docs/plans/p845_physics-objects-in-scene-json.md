@@ -1,4 +1,4 @@
-Status: in progress | Phases 1-2 implemented
+Status: in progress | Phases 1-5 implemented
 Category: Physics, Assets
 Epic: p840_create-and-save-item-or-entity.md
 Blocks: p846_character-assets-in-json.md (the data collider and world bounds shapes, the spawn pattern)
@@ -251,16 +251,42 @@ As built:
   body is a fixed one; the tier and world bounds options; the persistent warning; the failure log;
   the no-`physics()` warning once. On `WORKER_THREAD` the create is in the pending set from the call
   on, by `createPhysicsEntity`'s own construction (not tested again).
+- **The budgets** (`sbp.config.ts`): the spawn is in physics' first download (+1.4 KiB gzip), since
+  it runs inside `createMeshEntity`: `_engine/features/physics` 29 → 31 KiB, `assets/index.js`
+  430 → 432, the initial 435 → 436. So Phases 3 and 4 make their spawns lazy chunks, loaded in
+  physics' scene hooks only for a scene with `physicsBodies` or `joints`.
 - **Note for later:** an import's `meshProps` (code) is `Partial<MeshProps>`, so its `physics`
   reaches the seam too: a body on that node's mesh. A node that also has custom-prop physics would
   get two; the override of imported physics stays the follow-up (Notices).
 
-### Phase 3: A scene's `physicsBodies`
+### Phase 3: A scene's `physicsBodies` — done
 
 1. The spawn in `objectsCreated` (D3), the duplicate id check.
 2. Tests: synchronous creation, the source tag.
 
-### Phase 4: Joints
+As built:
+
+- **A lazy chunk:** `ScenePhysicsBodies.ts`' `spawnScenePhysicsBodies(sceneData)`. Physics'
+  `assetsLoaded` hook (awaited, before the scene code) `import()`s it for a scene whose data has
+  `physicsBodies`, and its `objectsCreated` hook (synchronous, not awaited) makes them from it: an
+  `import()` in `objectsCreated` could resolve after `entered` had settled and released stepping.
+  Phase 4's joints load the same way (`loadScenePhysicsObjectsAsync` in `PhysicsFeature.ts`).
+- **The spawn:** `toPhysicsEntityProps(def, null)`, `createPhysicsEntity` in the default world, its
+  failure logged naming the scene and the id. The entity is found right after the call by its app
+  id (the create makes it before its first await), then tagged `DEBUG_DATA.source = 'SCENE_JSON'`
+  in the debug env and prod test, as the loader tags its JSON entities; `debugData.name` is the
+  entry's `name`, else its id.
+- **The duplicate id check** is the schema's (Phase 1, within `physicsBodies`); the spawn also
+  skips, logging, an id any entity of the world already has (a JSON mesh's `appId`): two entities
+  with one app id would make a joint's `body1` / `body2` ambiguous.
+- **A streaming scene's** `physicsBodies` aren't cut into cells (the gather cuts meshes and point
+  and spot lights): they're made in the base at the load, with no cell's tier.
+- **The tests** (`ScenePhysicsBodies.test.ts`, real Rapier on `MAIN_THREAD`, through
+  `physicsSceneHooks`' `assetsLoaded` and `objectsCreated`): the bodies exist as the hook returns,
+  at their pose, with their colliders, name and source; a dynamic body's tier; the taken id
+  skipped with its log; nothing for a scene without them.
+
+### Phase 4: Joints — done
 
 1. `entered`'s joint step (D4), both kinds, the missing id log, the streaming refusal (a gather
    error in the streaming cut, `devTools/gather/streamingManifest.ts`, for a streaming scene with
@@ -268,12 +294,71 @@ As built:
    create.
 2. Tests: a chain of three bodies jointed at load, stepping released after the joints exist.
 
-### Phase 5: Collision and solver groups
+As built:
+
+- **A lazy chunk:** `ScenePhysicsJoints.ts`' `createSceneJointsAsync(sceneData)`, `import()`ed by
+  physics' `assetsLoaded` for a scene with `joints` (not for a streaming one). `entered` gets no
+  scene data, so `objectsCreated` keeps the scene for it (`jointsScene` in `PhysicsFeature.ts`),
+  and `loadSettled` drops it (a failed load's joints never reach the next load's `entered`).
+  `entered` is: settle the bodies, make the joints, release.
+- **The step:** each joint's bodies are found by app id in the default world
+  (`getEntityIdByAppId`, then `getPhysicsEntityBody`); every create starts at once, in the JSON's
+  order (so the worker gets them in that order), and as each resolves its `contactsEnabled`, and an
+  impulse `REVOLUTE` / `PRISMATIC` joint's `limits` and `motor` (`configureMotorModel` when given,
+  then `configureMotor` with the missing values 0), are set. Those are one-way commands, in order
+  ahead of the first STEP, so `entered` doesn't flush again. A missing app id or an entity without
+  a body is logged naming the scene, the kind, the joint (its `id`, else its index) and both
+  reasons, and skipped; a refused create (a multibody's fixed child, a loop) is logged when it
+  rejects. Stepping is released either way.
+- **`toSceneJointParams`** (`@internal`, exported for its test): the anchors default to the
+  bodies' origins, `FIXED`'s frames to unrotated, `GENERIC`'s axis names become `JointAxesMask`'s
+  bits; every nested object is copied.
+- **A joint's `id`** is in the logs only: there's no lookup of a scene joint by id (Phase 7's
+  debugger, or later, if one needs it).
+- **The streaming refusal:** the gather's cut logs an error for a streaming scene with `joints`
+  (the joints stay in its output); at runtime physics' `objectsCreated` skips them with an error
+  when the scene data has `streaming`. A scene made streaming by code (`setSceneStreamingSettings`)
+  isn't seen there: physics doesn't import the streaming feature.
+- **The tests:** `ScenePhysicsJoints.test.ts` (`MAIN_THREAD`, through the scene hooks: the chain
+  made while stepping is held, via the joint-created listeners; the skips and their logs; the
+  streaming skip; a failed load; `toSceneJointParams`), and a `WORKER_THREAD` test in
+  `PhysicsWorkerRequests.test.ts` beside its in-process worker (the harness gained `holdTypes`,
+  holding the replies to given request types): with the joints' replies held, `entered` stays
+  pending and stepping held; after them, the joints exist, the limits and motor messages were
+  sent, and stepping is released. `streamingManifest.test.ts` checks the gather error.
+
+### Phase 5: Collision and solver groups — done
 
 1. `ColliderParams`' groups on both worker targets (D5), the data's `collisionGroups` /
    `solverGroups` (D1; moved here from Phase 1), `packInteractionGroups` and
    `toPhysicsEntityProps` packing them.
 2. Tests: a sensor filtered out by its groups, on `MAIN_THREAD` and `WORKER_THREAD`.
+
+As built:
+
+- **Code:** `ColliderParams.collisionGroups` / `solverGroups` (`InteractionGroupsAPI`, a number),
+  set on the collider desc by the backend's `createCollider` (`RapierColliders.ts`), the one path
+  of both targets: a number crosses the worker boundary as it is, so `toWireColliderParams` is
+  unchanged. `0` is a value (in no group), so `!== undefined`. A reattached (`REMOVED`) body
+  already kept its colliders' groups.
+- **`packInteractionGroups(memberships, filter)`** (`InteractionGroups.ts`, on `aekasha/physics`
+  with the `InteractionGroupsAPI` type): memberships in the high 16 bits, filter in the low 16,
+  returned unsigned (`>>> 0`, as Rapier's getters read them); a `RangeError` for a group that isn't
+  an integer 0-15; a group twice counts once, an empty list is no group.
+- **Data:** `COLLIDER_FIELDS`' `collisionGroups` / `solverGroups`: `{ memberships, filter }` (both
+  required, group numbers 0-15) or the packed number (an integer 0 to `0xffffffff`).
+  `toPhysicsEntityProps` packs the object form and passes the number. `.schemas/` regenerated by
+  the gather.
+- **The tests:** `InteractionGroups.test.ts` (the packing, group 15, the refusals),
+  `EngineRapier.test.ts` (the groups read back, 0 included; a ball solved against no group falls
+  through the ground), the sensor in `PhysicsFacade.test.ts` (`MAIN_THREAD`) and
+  `PhysicsWorkerRequests.test.ts` (`WORKER_THREAD`, the groups in `CREATE_PHYSICS_ENTITY`) seeing
+  only the ball in its filter (`intersectionPair` after a step), `PhysicsSchema.test.ts` (both
+  forms, the refusals), `PhysicsObjectData.test.ts` (the packing) and `ScenePhysicsBodies.test.ts`
+  (a scene trigger's groups read back).
+- **The first download:** `packInteractionGroups` is in physics' first download with
+  `toPhysicsEntityProps` (the mesh spawn's); a few hundred bytes, `yarn sbp` not run in this phase
+  (Phase 6's verification runs it).
 
 ### Phase 6: The verification scene and the probe
 

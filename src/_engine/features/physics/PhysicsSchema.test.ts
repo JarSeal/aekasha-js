@@ -93,6 +93,39 @@ describe('physics objects as data (p845 D1-D4)', () => {
     }
   });
 
+  it("takes a collider's collision and solver groups as group numbers or packed (p845 D5)", () => {
+    const taken = [
+      { memberships: [0, 15], filter: [1] },
+      { memberships: [], filter: [] },
+      0,
+      0x0001_0002,
+      0xffff_ffff,
+    ];
+    for (const groups of taken) {
+      const collider = { type: 'BALL', collisionGroups: groups, solverGroups: groups };
+      expect(PhysicsColliderDataSchema.parse(collider), JSON.stringify(groups)).toEqual(collider);
+    }
+    const refused = [
+      { memberships: [16], filter: [] },
+      { memberships: [], filter: [-1] },
+      { memberships: [1.5], filter: [] },
+      { memberships: [1] },
+      { memberships: [1], filter: [1], extra: true },
+      -1,
+      0x1_0000_0000,
+      0.5,
+      '0x00010002',
+    ];
+    for (const groups of refused) {
+      for (const key of ['collisionGroups', 'solverGroups']) {
+        expect(
+          PhysicsColliderDataSchema.safeParse({ type: 'BOX', [key]: groups }).success,
+          `${key}: ${JSON.stringify(groups)}`
+        ).toBe(false);
+      }
+    }
+  });
+
   it("takes a body's state, without its pose, forces or impulses", () => {
     const body = {
       rigidType: 'DYNAMIC',

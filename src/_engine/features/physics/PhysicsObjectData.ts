@@ -3,6 +3,7 @@
 // share. Plain data in, fresh objects out: the scene's data is reused on every visit, so nothing
 // of it is handed on by reference.
 
+import { packInteractionGroups } from './InteractionGroups';
 import type { PhysicsEntityOpts, PhysicsEntityProps } from './PhysicsEntity';
 import type {
   PhysicsBodyData,
@@ -11,7 +12,7 @@ import type {
   ScenePhysicsBodyDef,
 } from './PhysicsSchema';
 import type { RigidBodyParams } from './types/PhysicsBodyTypes';
-import type { ColliderParams } from './types/PhysicsColliderTypes';
+import type { ColliderParams, InteractionGroupsAPI } from './types/PhysicsColliderTypes';
 import type { PhysRotation, PhysVector } from './types/PhysicsCommonTypes';
 
 /**
@@ -57,20 +58,30 @@ const toRigidBodyParams = (body: PhysicsBodyData | undefined): RigidBodyParams =
   };
 };
 
+/** Collision or solver groups as ColliderParams takes them: the data's group numbers packed */
+const toInteractionGroups = (
+  groups: NonNullable<PhysicsColliderData['collisionGroups']>
+): InteractionGroupsAPI =>
+  typeof groups === 'number' ? groups : packInteractionGroups(groups.memberships, groups.filter);
+
 /** A collider's params; a `fromGeometry` shape without its arrays, which the mesh's spawn adds */
 const toColliderParams = (collider: PhysicsColliderData): ColliderParams => {
-  const { translation, rotation, userData, ...shape } = collider;
+  const { translation, rotation, userData, collisionGroups, solverGroups, ...shape } = collider;
   const params = { ...shape } as ColliderParams & { fromGeometry?: true };
   delete params.fromGeometry;
   if (translation) params.translation = copyVector(translation);
   if (rotation) params.rotation = copyRotation(rotation);
   if (userData) params.userData = { ...userData };
+  // `!== undefined`: 0 is groups (in none)
+  if (collisionGroups !== undefined) params.collisionGroups = toInteractionGroups(collisionGroups);
+  if (solverGroups !== undefined) params.solverGroups = toInteractionGroups(solverGroups);
   return params;
 };
 
 /**
  * A physics object's data as `createPhysicsEntity`'s props and options: the body (a `FIXED` one
- * when the data has none), the colliders, the tier and the world bounds action. A scene entry's
+ * when the data has none), the colliders (their groups packed), the tier and the world bounds
+ * action. A scene entry's
  * pose becomes the body's translation and rotation, and its `id` and `name` the entity's app id
  * and debug name. A `TRIMESH` or `CONVEXHULL` collider (`fromGeometry`) comes without its arrays:
  * the mesh's spawn fills them from its geometry.

@@ -159,6 +159,27 @@ export const PhysicsBodyDataSchema = z
 /** A body in a physics object's data (`PhysicsBodyDataSchema`). */
 export type PhysicsBodyData = z.infer<typeof PhysicsBodyDataSchema>;
 
+/** A collision or solver group's number */
+const GroupNumberSchema = z.number().int().min(0).max(15);
+
+/**
+ * Collision or solver groups in the data: the group numbers, packed at the spawn
+ * (`packInteractionGroups`), or Rapier's 32 bits as they are.
+ */
+const InteractionGroupsDataSchema = z.union([
+  z.strictObject({
+    /** The groups (0-15) the collider is in. */
+    memberships: z.array(GroupNumberSchema).describe('The groups (0-15) the collider is in.'),
+    /** The groups (0-15) it interacts with. */
+    filter: z
+      .array(GroupNumberSchema)
+      .describe(
+        "The groups (0-15) it interacts with: two colliders interact only when each is in a group the other's filter has."
+      ),
+  }),
+  z.number().int().min(0).max(0xffff_ffff),
+]);
+
 /** Every collider's fields but its shape */
 const COLLIDER_FIELDS = {
   /** Starts enabled. Default true. */
@@ -196,6 +217,14 @@ const COLLIDER_FIELDS = {
     .boolean()
     .optional()
     .describe('Detects overlaps without colliding (a trigger). Default false.'),
+  /** Which colliders it has contacts and sensor intersections with. Default every group. */
+  collisionGroups: InteractionGroupsDataSchema.optional().describe(
+    'Which colliders it has contacts and sensor intersections with: { memberships, filter } as group numbers 0-15, or the 32 bits packed (memberships high, filter low). Default every group.'
+  ),
+  /** Which of its contacts push it apart (the others are still detected). Default every group. */
+  solverGroups: InteractionGroupsDataSchema.optional().describe(
+    'Which of its contacts push it apart, as collisionGroups: a contact they filter out is still detected and sends its events, but the two pass through each other. Default every group.'
+  ),
   /** Sends its collision events (for a callback code sets). */
   enableCollisionActiveEvents: z
     .boolean()

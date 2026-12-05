@@ -11,6 +11,8 @@ const bridge = vi.hoisted(() => {
   const state = {
     /** Queue the worker's messages until `releaseReplies()`: a delete between a request and its reply. */
     holdReplies: false,
+    /** Queue only the worker's replies to these request types until `releaseReplies()`. */
+    holdTypes: null as Set<number> | null,
     held: [] as unknown[],
     /** Whether the main thread terminated the worker. */
     terminated: false,
@@ -23,6 +25,7 @@ const bridge = vi.hoisted(() => {
     instance: undefined as { deliver: (data: unknown) => void } | undefined,
     releaseReplies() {
       state.holdReplies = false;
+      state.holdTypes = null;
       const held = state.held;
       state.held = [];
       for (const message of held) setTimeout(() => state.instance?.deliver(message));
@@ -52,7 +55,8 @@ const bridge = vi.hoisted(() => {
             state.transfers.push({ type: (message as { type: number }).type, transfer });
           }
           const copy = structuredClone(message);
-          if (state.holdReplies) state.held.push(copy);
+          const type = (message as { type: number }).type;
+          if (state.holdReplies || state.holdTypes?.has(type)) state.held.push(copy);
           else setTimeout(() => this.deliver(copy));
         },
       });
@@ -100,6 +104,7 @@ import { ComponentType } from '../../kernel/ecs/ECSCoreComponents';
 import {
   createRigidBodies,
   createRigidBody,
+  createRigidBodyWithColliders,
   deleteRigidBody,
   detachRigidBody,
   reattachRigidBody,
@@ -122,9 +127,13 @@ import {
 import type { FeatureContext } from '../../kernel/init/Features';
 import { RigidBodyTypeAPI } from './types/PhysicsBodyTypes';
 import type { RigidBodyAPI } from './types/PhysicsBodyTypes';
+import { packInteractionGroups } from './InteractionGroups';
 import { createJoint } from './PhysicsJoints';
 import { createMultibodyJoint, deleteMultibodyJoint } from './PhysicsMultibodyJoints';
-import { getMultibodyJoint } from './PhysicsRegistry';
+import { getMultibodyJoint, joints, multibodyJoints } from './PhysicsRegistry';
+import type { SceneData } from '../../kernel/scene/Scene';
+import { physicsSceneHooks } from './PhysicsFeature';
+import { ScenePhysicsBodySchema, SceneJointSchema } from './PhysicsSchema';
 import { MultibodyJointProxyAPI } from './proxies/MultibodyJointProxyAPI';
 import type { MultibodyJointParams } from './types/PhysicsJointTypes';
 import { facade, getPhysicsState, getPhysicsWorld } from './PhysicsState';
@@ -143,6 +152,7 @@ import {
 import {
   getPhysicsSimClock,
   getPhysicsSnapshotStepIndex,
+  isPhysicsSteppingHeld,
   latchPhysicsSnapshot,
   resetSimClock,
 } from './PhysicsStepping';
@@ -999,6 +1009,115 @@ describe('physics worker requests (WORKER_THREAD, in-process worker)', () => {
     await resetPhysicsWorld();
     expect(await read()).toEqual([0, 0]);
     getPhysicsState().maxCcdSubsteps = 3;
+  });
+
+  // p845 D4: a scene's JSON joints, made by physics' `entered` between the settle and the release
+  it("p845 D5: a sensor's collision and solver groups go with the create", async () => {
+    await resetPhysicsWorld();
+    // The sensor is in group 0 and sees group 1; the balls float inside it (gravity off)
+    const {
+      colliders: [sensor],
+    } = await createRigidBodyWithColliders({ rigidType: 'FIXED' }, [
+      {
+        type: 'BALL',
+        radius: 2,
+        isSensor: true,
+        collisionGroups: packInteractionGroups([0], [1]),
+        solverGroups: packInteractionGroups([3], [3]),
+      },
+    ]);
+    const ballAt = (x: number, collisionGroups: number) =>
+      createRigidBodyWithColliders(
+        { rigidType: 'DYNAMIC', gravityScale: 0, translation: { x, y: 0, z: 0 } },
+        [{ type: 'BALL', radius: 0.25, collisionGroups }]
+      ).then(({ colliders }) => colliders[0]);
+    const seen = await ballAt(-1, packInteractionGroups([1], [0]));
+    const filtered = await ballAt(1, packInteractionGroups([2], [0]));
+    expect(lastSent(PhysicsProtocolType.CREATE_PHYSICS_ENTITY)?.colliders).toEqual([
+      { type: 'BALL', radius: 0.25, collisionGroups: 0x0004_0001 },
+    ]);
+    expect(await sensor.collisionGroups()).toBe(0x0001_0002);
+    expect(await sensor.solverGroups()).toBe(0x0008_0008);
+    await stepWorker(1);
+    const pw = getPhysicsWorld();
+    expect(await pw.intersectionPair(sensor, seen)).toBe(true);
+    expect(await pw.intersectionPair(sensor, filtered)).toBe(false);
+  });
+
+  it("p845 D4: a scene's JSON joints exist before entered releases stepping", async () => {
+    installEntities();
+    const world = new ECSWorld(); // The default world: the joints' app ids are looked up there
+    const link = [{ type: 'BOX', hx: 0.5, hy: 0.1, hz: 0.1 }];
+    const linkAt = (id: string, x: number) => ({
+      id,
+      position: { x, y: 8, z: 0 },
+      body: { rigidType: 'DYNAMIC' },
+      colliders: link,
+    });
+    const hinge = {
+      anchor1: { x: 0.6, y: 0, z: 0 },
+      anchor2: { x: -0.6, y: 0, z: 0 },
+      axis: { x: 0, y: 0, z: 1 },
+    };
+    const sceneData: SceneData = {
+      id: 'p845WorkerChain',
+      sceneFile: 'p845WorkerChain.ts',
+      physicsBodies: [
+        { id: 'p845Anchor', position: { x: 0, y: 8, z: 0 }, colliders: link },
+        linkAt('p845Link1', 1.2),
+        linkAt('p845Link2', 2.4),
+      ].map((body) => ScenePhysicsBodySchema.parse(body)),
+      joints: [
+        {
+          kind: 'IMPULSE',
+          type: 'REVOLUTE',
+          body1: 'p845Anchor',
+          body2: 'p845Link1',
+          ...hinge,
+          limits: { min: -1, max: 1 },
+          motor: { model: 'FORCE_BASED', targetVel: 2, damping: 10 },
+        },
+        { kind: 'MULTIBODY', type: 'REVOLUTE', body1: 'p845Link1', body2: 'p845Link2', ...hinge },
+      ].map((joint) => SceneJointSchema.parse(joint)),
+    };
+    physicsSceneHooks.loadStart!();
+    await physicsSceneHooks.assetsLoaded!(sceneData);
+    physicsSceneHooks.objectsCreated!(sceneData);
+    bridge.state.holdTypes = new Set([
+      PhysicsProtocolType.CREATE_JOINT,
+      PhysicsProtocolType.CREATE_MULTIBODY_JOINT,
+    ]);
+    const entered = Promise.resolve(physicsSceneHooks.entered!());
+    // The bodies are settled and both joints requested; their replies are held
+    await vi.waitFor(() => expect(bridge.state.held).toHaveLength(2));
+    expect(await settlesWithin(entered, 50)).toBe('pending');
+    expect(isPhysicsSteppingHeld()).toBe(true);
+    bridge.state.releaseReplies();
+    await entered;
+    physicsSceneHooks.loadSettled!();
+    expect(isPhysicsSteppingHeld()).toBe(false);
+
+    const bodyIdOf = (appId: string) => world.getRigidBody(world.getEntityIdByAppId(appId)!)!.id;
+    const impulse = [...joints.values()].find((j) => j.body1IdSync() === bodyIdOf('p845Anchor'));
+    expect(impulse?.body2IdSync()).toBe(bodyIdOf('p845Link1'));
+    const multibody = [...multibodyJoints.values()].find(
+      (j) => j.body2IdSync() === bodyIdOf('p845Link2')
+    );
+    expect(multibody?.body1IdSync()).toBe(bodyIdOf('p845Link1'));
+    // The limits and the motor, sent after the create (one-way, ahead of any STEP)
+    expect(lastSent(PhysicsProtocolType.JOINT_SET_LIMITS)).toMatchObject({ min: -1, max: 1 });
+    expect(lastSent(PhysicsProtocolType.JOINT_CONFIGURE_MOTOR_MODEL)).toMatchObject({
+      model: 'FORCE_BASED',
+    });
+    expect(lastSent(PhysicsProtocolType.JOINT_CONFIGURE_MOTOR)).toMatchObject({
+      targetPos: 0,
+      targetVel: 2,
+      stiffness: 0,
+      damping: 10,
+    });
+    expect(await impulse!.limitsEnabled()).toBe(true);
+    deleteAllPhysicsEntities(world);
+    await flushPhysics();
   });
 
   // Last: physics stays stopped for this file

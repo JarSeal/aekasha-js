@@ -59,6 +59,9 @@ export const createCollider = (params: ColliderParams, parentIdArg?: number) => 
   if (params.restitutionCombineRule)
     colliderDesc.setRestitutionCombineRule(toRapierCombineRule(params.restitutionCombineRule));
   if (params.isSensor !== undefined) colliderDesc.setSensor(params.isSensor);
+  // `!== undefined`: 0 is groups (in none, so it interacts with nothing)
+  if (params.collisionGroups !== undefined) colliderDesc.setCollisionGroups(params.collisionGroups);
+  if (params.solverGroups !== undefined) colliderDesc.setSolverGroups(params.solverGroups);
   // A collider created disabled must never have been enabled at all: an enabled one would
   // collide and, more subtly, count towards its rigid body's mass until switched off.
   if (params.enabled !== undefined) colliderDesc.setEnabled(params.enabled);
