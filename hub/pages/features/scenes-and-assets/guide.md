@@ -20,6 +20,13 @@
   its load creates (see [Input](hub:features/input#action-maps)).
 - `name` is the scene's name in the debugger's scene lists.
 
+The debugger makes one for you: **Create… → Scene…** writes a scene's folder, its JSON and an
+empty scene file, starting empty, with a camera, lights and a ground, or with another scene's
+lists, and the page reloads into it (see [A new scene](hub:features/debug-suite#a-new-scene)).
+**Add to scene…** then adds the assets the app has to its lists, or takes them out (see
+[Adding to a scene](hub:features/debug-suite#adding-to-a-scene)). The gather registers a new scene
+from its JSON alone: no app code changes.
+
 ## The asset types
 
 The engine finds every file with one of these suffixes under `src/` by itself:

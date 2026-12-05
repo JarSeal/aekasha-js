@@ -32,9 +32,17 @@ const ALLOWED_MODULES: Record<string, AllowedModule> = {
     reason:
       'the dev file server’s protocol, which its client in the engine shares, and the dev index’s row (p842 D5), which the debugger reads',
   },
+  'src/_engine/debug/create/_dbg__AddToScene.ts': {
+    reason:
+      '"Add to scene"’s lists of ids, which the create forms’ test checks against the scene schema (p844 D3); it imports types only',
+  },
   'src/_engine/debug/create/_dbg__CreateFiles.ts': {
     reason:
       'the Create dialog’s writes as it builds them (`$schema`, "Add to scene"), which the create forms’ test checks against the gathered schemas (p842 D3); it imports types only',
+  },
+  'src/_engine/kernel/scene/debug/_dbg__SceneCreateForm.ts': {
+    reason:
+      'the scene’s create form, which the create forms’ test runs against the scene schema, the layout rules and the template check (p844 D1); it imports types and the dialog’s path helpers only',
   },
   'src/_engine/kernel/camera/debug/_dbg__CameraCreateForm.ts': {
     reason:

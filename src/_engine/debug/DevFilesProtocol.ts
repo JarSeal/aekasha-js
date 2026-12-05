@@ -421,6 +421,9 @@ export type DevIndexRow = {
   /** A source-only texture (an atlas cell's or an array layer's source): no scene or material
    * may name it */
   sourceOnly?: true;
+  /** A scene's lists of ids as its own JSON has them (without its save entries, inline items left
+   * out), by list (`{ cameras: ['mainCamera'] }`): what a new scene copies */
+  sceneLists?: Record<string, string[]>;
 };
 
 /**

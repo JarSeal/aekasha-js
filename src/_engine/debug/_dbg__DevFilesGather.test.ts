@@ -42,6 +42,7 @@ import {
   _addToGatherNote,
   _clearWrittenPaths,
   _handleOwnGather,
+  _keepSceneForReload,
   _rememberWrittenPaths,
   _showGatherNoteAfterReload,
   _takeOwnGatherFiles,
@@ -189,5 +190,12 @@ describe("the scene a reload after this page's writes comes back to (p842 Phase 
     scene.id = null;
     _handleOwnGather(gather({ files: [MAT] }));
     expect(kept()).toBeNull();
+  });
+
+  it('is another scene when one is given, a created scene’s (p844 D1)', () => {
+    _rememberWrittenPaths([MAT]);
+    _handleOwnGather(gather());
+    _keepSceneForReload(Date.now(), 'harbour');
+    expect(kept()).toBe('harbour');
   });
 });

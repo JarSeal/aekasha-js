@@ -1,6 +1,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { describe, expect, it } from 'vitest';
+import type { z } from 'zod';
 import type { CreateField, CreateFormDef, CreateValues } from 'aekasha/debug';
 import type { DevIndexRow } from '../../src/_engine/debug/DevFilesProtocol';
 import {
@@ -8,6 +9,7 @@ import {
   buildCreateWrites,
   findIssueField,
   getCreateInitialValues,
+  getCreateOpenPath,
   getCreatePath,
   getSceneAdditions,
   getShownFields,
@@ -31,6 +33,8 @@ import { fontCreateForm } from '../../src/_engine/features/text/debug/_dbg__Font
 import { decalSetCreateForm } from '../../src/_engine/features/terrain/debug/_dbg__DecalSetCreateForm';
 import { createScatterCreateForm } from '../../src/_engine/features/instancing/debug/_dbg__ScatterCreateForm';
 import { createTerrainBlockCreateForm } from '../../src/_engine/features/terrain/debug/_dbg__TerrainBlockCreateForm';
+import { sceneCreateForm } from '../../src/_engine/kernel/scene/debug/_dbg__SceneCreateForm';
+import { SCENE_ID_LISTS } from '../../src/_engine/debug/create/_dbg__AddToScene';
 import { checkTemplateWrite } from '../devFiles/templates';
 import { getCreatedFileLayoutError } from '../layout/layoutRules';
 import { ROOT } from '../paths';
@@ -54,6 +58,21 @@ type CreateFormCase = { file: string; def: CreateFormDef; examples: CreateExampl
  * the last test fails until it is.
  */
 const CREATE_FORMS: CreateFormCase[] = [
+  {
+    file: 'src/_engine/kernel/scene/debug/_dbg__SceneCreateForm.ts',
+    def: sceneCreateForm as CreateFormDef,
+    examples: [
+      {
+        name: 'basic, named, its folder named by its id',
+        id: 'harbour',
+        values: { starter: 'BASIC', name: 'Harbour', description: 'Boats at dusk' },
+      },
+      {
+        name: 'a copy of another scene’s lists',
+        values: { starter: 'COPY_OF', copyOf: 'indexScene' },
+      },
+    ],
+  },
   {
     file: 'src/_engine/kernel/camera/debug/_dbg__CameraCreateForm.ts',
     def: cameraCreateForm,
@@ -542,6 +561,13 @@ const SCENE_JSON = { id: SCENE_ID, sceneFile: `scenes/${SCENE_ID}/${SCENE_ID}.ts
 
 /** The index the ids are checked against: none of the examples' ids may be in it */
 const INDEX: DevIndexRow[] = [
+  // A scene's lists of ids, which a new scene copies (p844 D1)
+  {
+    type: 'scene',
+    id: 'indexScene',
+    sourcePath: 'src/app/scenes/indexScene/indexScene.scene.json',
+    sceneLists: { cameras: ['takenCamera'], materials: ['indexStone'], meshes: ['indexMesh'] },
+  },
   { type: 'camera', id: 'takenCamera', sourcePath: 'src/app/cameras/takenCamera.camera.json' },
   // A mesh's scene refs come from the index (p843 D3)
   { type: 'geometry', id: 'indexRock', sourcePath: 'src/app/geometries/indexRock.geometry.json' },
@@ -832,5 +858,102 @@ describe('the forms’ check itself', () => {
     expect(checkCreateForm({ ...SAMPLE, sceneList: 'camerass' })).toEqual([
       "the scene list camerass isn't a scene JSON key",
     ]);
+  });
+});
+
+// p844 D1, D2
+describe('the scene form’s writes', () => {
+  const ctx = (id: string) => ({
+    sceneId: SCENE_ID,
+    sceneFolder: SCENE_FOLDER,
+    index: INDEX,
+    folder: sceneCreateForm.defaultFolder({
+      sceneId: SCENE_ID,
+      sceneFolder: SCENE_FOLDER,
+      index: INDEX,
+      folder: '',
+      id,
+    }),
+    id,
+  });
+  const writesOf = (id: string, values: CreateValues) =>
+    buildCreateWrites(
+      sceneCreateForm as CreateFormDef,
+      getCreateInitialValues(sceneCreateForm as CreateFormDef, values),
+      ctx(id)
+    );
+
+  it('writes the JSON in the scene’s own folder, then its scene file from the template', () => {
+    const [json, code] = writesOf('harbour', {});
+    expect(json).toEqual({
+      path: 'src/app/scenes/harbour/harbour.scene.json',
+      json: {
+        $schema: '../../../../.schemas/scene.schema.json',
+        id: 'harbour',
+        sceneFile: './scenes/harbour/harbour.ts',
+      },
+      expectedHash: null,
+    });
+    expect(code).toEqual({
+      path: 'src/app/scenes/harbour/harbour.ts',
+      template: 'sceneFile',
+      vars: { TemplateId: 'harbour' },
+      expectedHash: null,
+    });
+  });
+
+  it('copies the other scene’s lists of ids, and nothing for an id the index hasn’t', () => {
+    const [copy] = writesOf('harbour', { starter: 'COPY_OF', copyOf: 'indexScene' });
+    expect(copy).toMatchObject({
+      json: { cameras: ['takenCamera'], materials: ['indexStone'], meshes: ['indexMesh'] },
+    });
+    const [none] = writesOf('harbour', { starter: 'COPY_OF', copyOf: 'goneScene' });
+    expect(Object.keys((none as { json: object }).json)).toEqual(['$schema', 'id', 'sceneFile']);
+  });
+
+  it('refuses an id with a dash, which can’t name its code', () => {
+    expect(() => writesOf('old-harbour', {})).toThrow(/no `-`/);
+  });
+
+  it('starts the new scene after the reload unless the toggle is off, and opens its code', () => {
+    const values = getCreateInitialValues(sceneCreateForm as CreateFormDef);
+    expect(sceneCreateForm.reloadSceneId?.(values as never, ctx('harbour'))).toBe('harbour');
+    expect(
+      sceneCreateForm.reloadSceneId?.(
+        { ...values, openAfterReload: false } as never,
+        ctx('harbour')
+      )
+    ).toBeNull();
+    expect(getCreateOpenPath(sceneCreateForm as CreateFormDef, writesOf('harbour', {}))).toBe(
+      'src/app/scenes/harbour/harbour.ts'
+    );
+  });
+});
+
+// p844 D3
+describe('“Add to scene”’s lists', () => {
+  /** Whether a scene schema key is a list that takes ids: an array whose items may be a string */
+  const takesIds = (schema: z.ZodType): boolean => {
+    let inner = schema as z.ZodType & { unwrap?: () => z.ZodType };
+    while (inner.def.type === 'optional') inner = inner.unwrap!() as typeof inner;
+    if (inner.def.type !== 'array') return false;
+    const item = (inner as unknown as z.ZodArray<z.ZodType>).element;
+    const options =
+      item.def.type === 'union' ? (item as unknown as z.ZodUnion<z.ZodType[]>).options : [item];
+    return options.some((option) => option.def.type === 'string');
+  };
+
+  it('are every scene schema list that takes ids, each of gathered types', () => {
+    const idLists = Object.entries(EngineSceneAssetSchema.shape)
+      .filter(([, schema]) => takesIds(schema as z.ZodType))
+      .map(([key]) => key);
+    expect(SCENE_ID_LISTS.map(({ list }) => list).sort()).toEqual(idLists.sort());
+    const types = Object.keys(GATHERED_SUFFIXES);
+    for (const { list, ref } of SCENE_ID_LISTS) {
+      expect(
+        ref.filter((type) => !types.includes(type)),
+        list
+      ).toEqual([]);
+    }
   });
 });

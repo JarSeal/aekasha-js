@@ -60312,109 +60312,322 @@
       "type": "scene",
       "id": "exampleBlenderProp",
       "name": "Example: Blender prop",
-      "sourcePath": "src/app/examples/blenderProp/exampleBlenderProp.scene.json"
+      "sourcePath": "src/app/examples/blenderProp/exampleBlenderProp.scene.json",
+      "sceneLists": {
+        "cameras": [
+          "exampleBlenderPropCamera"
+        ],
+        "lights": [
+          "exampleBlenderPropAmbient",
+          "exampleBlenderPropSun"
+        ],
+        "importedAssets": [
+          "exampleBlenderPropCrate"
+        ],
+        "inputMaps": [
+          "exampleBlenderProp"
+        ]
+      }
     },
     {
       "type": "scene",
       "id": "exampleCharacter",
       "name": "Example: Character",
-      "sourcePath": "src/app/examples/character/exampleCharacter.scene.json"
+      "sourcePath": "src/app/examples/character/exampleCharacter.scene.json",
+      "sceneLists": {
+        "cameras": [
+          "exampleCharacterCamera"
+        ],
+        "lights": [
+          "exampleCharacterAmbient",
+          "exampleCharacterSun"
+        ],
+        "inputMaps": [
+          "exampleCharacterPlayer"
+        ]
+      }
     },
     {
       "type": "scene",
       "id": "exampleDebugTab",
       "name": "Example: Your own debug tab",
-      "sourcePath": "src/app/examples/debugTab/exampleDebugTab.scene.json"
+      "sourcePath": "src/app/examples/debugTab/exampleDebugTab.scene.json",
+      "sceneLists": {
+        "cameras": [
+          "exampleDebugTabCamera"
+        ],
+        "lights": [
+          "exampleDebugTabAmbient",
+          "exampleDebugTabSun"
+        ]
+      }
     },
     {
       "type": "scene",
       "id": "exampleEcs",
       "name": "Example: Custom component & system",
-      "sourcePath": "src/app/examples/ecs/exampleEcs.scene.json"
+      "sourcePath": "src/app/examples/ecs/exampleEcs.scene.json",
+      "sceneLists": {
+        "cameras": [
+          "exampleEcsCamera"
+        ],
+        "lights": [
+          "exampleEcsAmbient",
+          "exampleEcsSun"
+        ]
+      }
     },
     {
       "type": "scene",
       "id": "exampleGameHud",
       "name": "Example: A game HUD",
-      "sourcePath": "src/app/examples/gameHud/exampleGameHud.scene.json"
+      "sourcePath": "src/app/examples/gameHud/exampleGameHud.scene.json",
+      "sceneLists": {
+        "cameras": [
+          "exampleGameHudCamera"
+        ],
+        "lights": [
+          "exampleGameHudAmbient",
+          "exampleGameHudSun"
+        ],
+        "inputMaps": [
+          "exampleGameHudPlayer",
+          "exampleGameHud",
+          "exampleGameHudDialogue",
+          "exampleGameHudMenu"
+        ]
+      }
     },
     {
       "type": "scene",
       "id": "exampleHubHero",
       "name": "Example: Hub hero",
-      "sourcePath": "src/app/examples/hubHero/exampleHubHero.scene.json"
+      "sourcePath": "src/app/examples/hubHero/exampleHubHero.scene.json",
+      "sceneLists": {
+        "cameras": [
+          "exampleHubHeroCamera"
+        ],
+        "materials": [
+          "asteroid"
+        ],
+        "skyboxes": [
+          "exampleHubHero"
+        ],
+        "postFx": [
+          "heroBloom"
+        ]
+      }
     },
     {
       "type": "scene",
       "id": "exampleInputHelp",
       "name": "Example: Input help & rebinding",
-      "sourcePath": "src/app/examples/inputHelp/exampleInputHelp.scene.json"
+      "sourcePath": "src/app/examples/inputHelp/exampleInputHelp.scene.json",
+      "sceneLists": {
+        "cameras": [
+          "exampleInputHelpCamera"
+        ],
+        "lights": [
+          "exampleInputHelpAmbient",
+          "exampleInputHelpSun"
+        ],
+        "inputMaps": [
+          "exampleInputHelpWalk",
+          "exampleInputHelpMenu"
+        ]
+      }
     },
     {
       "type": "scene",
       "id": "exampleLod",
       "name": "Example: LOD & instancing",
-      "sourcePath": "src/app/examples/lod/exampleLod.scene.json"
+      "sourcePath": "src/app/examples/lod/exampleLod.scene.json",
+      "sceneLists": {
+        "cameras": [
+          "exampleLodCamera"
+        ],
+        "skyboxes": [
+          "exampleLod"
+        ]
+      }
     },
     {
       "type": "scene",
       "id": "exampleMerging",
       "name": "Example: Mesh merging",
-      "sourcePath": "src/app/examples/merging/exampleMerging.scene.json"
+      "sourcePath": "src/app/examples/merging/exampleMerging.scene.json",
+      "sceneLists": {
+        "cameras": [
+          "exampleMergingCamera"
+        ],
+        "inputMaps": [
+          "exampleMerging"
+        ],
+        "skyboxes": [
+          "exampleMerging"
+        ]
+      }
     },
     {
       "type": "scene",
       "id": "examplePhysics",
       "name": "Example: Physics",
-      "sourcePath": "src/app/examples/physics/examplePhysics.scene.json"
+      "sourcePath": "src/app/examples/physics/examplePhysics.scene.json",
+      "sceneLists": {
+        "cameras": [
+          "examplePhysicsCamera"
+        ],
+        "lights": [
+          "examplePhysicsAmbient",
+          "examplePhysicsSun"
+        ],
+        "inputMaps": [
+          "examplePhysics"
+        ]
+      }
     },
     {
       "type": "scene",
       "id": "exampleQuickStart",
       "name": "Example: Quick start",
-      "sourcePath": "src/app/examples/quickStart/exampleQuickStart.scene.json"
+      "sourcePath": "src/app/examples/quickStart/exampleQuickStart.scene.json",
+      "sceneLists": {
+        "cameras": [
+          "exampleQuickStartCamera"
+        ],
+        "lights": [
+          "exampleQuickStartAmbient",
+          "exampleQuickStartSun"
+        ],
+        "materials": [
+          "triplanarCheckerboard"
+        ]
+      }
     },
     {
       "type": "scene",
       "id": "exampleSkyBox",
       "name": "Example: Sky box & day-night",
-      "sourcePath": "src/app/examples/skyBox/exampleSkyBox.scene.json"
+      "sourcePath": "src/app/examples/skyBox/exampleSkyBox.scene.json",
+      "sceneLists": {
+        "cameras": [
+          "exampleSkyBoxCamera"
+        ],
+        "inputMaps": [
+          "exampleSkyBox"
+        ],
+        "skyboxes": [
+          "exampleSkyBox"
+        ]
+      }
     },
     {
       "type": "scene",
       "id": "exampleTerrain",
       "name": "Example: Terrain",
-      "sourcePath": "src/app/examples/terrain/exampleTerrain.scene.json"
+      "sourcePath": "src/app/examples/terrain/exampleTerrain.scene.json",
+      "sceneLists": {
+        "cameras": [
+          "exampleTerrainCamera"
+        ],
+        "lights": [
+          "exampleTerrainAmbient",
+          "exampleTerrainSun"
+        ],
+        "inputMaps": [
+          "exampleTerrain"
+        ],
+        "terrainBlocks": [
+          "exampleTerrainBlock"
+        ]
+      }
     },
     {
       "type": "scene",
       "id": "exampleToolkit",
       "name": "Example: Toolkit",
-      "sourcePath": "src/app/examples/toolkit/exampleToolkit.scene.json"
+      "sourcePath": "src/app/examples/toolkit/exampleToolkit.scene.json",
+      "sceneLists": {
+        "cameras": [
+          "exampleToolkitCamera"
+        ],
+        "lights": [
+          "exampleToolkitAmbient",
+          "exampleToolkitSun"
+        ],
+        "materials": [
+          "triplanarCheckerboard",
+          "triplanarGrid"
+        ],
+        "importedAssets": [
+          "aekashaSymbol"
+        ]
+      }
     },
     {
       "type": "scene",
       "id": "exampleUiKit",
       "name": "Example: An app HUD from the UI kit",
-      "sourcePath": "src/app/examples/uiKit/exampleUiKit.scene.json"
+      "sourcePath": "src/app/examples/uiKit/exampleUiKit.scene.json",
+      "sceneLists": {
+        "cameras": [
+          "exampleUiKitCamera"
+        ],
+        "lights": [
+          "exampleUiKitAmbient",
+          "exampleUiKitSun"
+        ],
+        "inputMaps": [
+          "exampleUiKit",
+          "exampleUiKitMenu",
+          "exampleUiKitShortcuts"
+        ]
+      }
     },
     {
       "type": "scene",
       "id": "banner",
       "name": "Banner (the SBP floor)",
-      "sourcePath": "src/app/profiles/banner/banner.scene.json"
+      "sourcePath": "src/app/profiles/banner/banner.scene.json",
+      "sceneLists": {
+        "cameras": [
+          "bannerCamera"
+        ],
+        "lights": [
+          "bannerLight"
+        ],
+        "materials": [
+          "bannerAether"
+        ]
+      }
     },
     {
       "type": "scene",
       "id": "uiKitEmbed",
       "name": "UI kit embed",
-      "sourcePath": "src/app/profiles/uiKit/uiKitEmbed.scene.json"
+      "sourcePath": "src/app/profiles/uiKit/uiKitEmbed.scene.json",
+      "sceneLists": {
+        "cameras": [
+          "uiKitEmbedCamera"
+        ],
+        "lights": [
+          "uiKitEmbedLight"
+        ]
+      }
     },
     {
       "type": "scene",
       "id": "assetCompare",
       "name": "Asset compare (texture codecs)",
-      "sourcePath": "src/app/scenes/assetCompare/assetCompare.scene.json"
+      "sourcePath": "src/app/scenes/assetCompare/assetCompare.scene.json",
+      "sceneLists": {
+        "inputMaps": [
+          "assetCompare"
+        ],
+        "skyboxes": [
+          "assetCompare"
+        ]
+      }
     },
     {
       "type": "scene",
@@ -60426,169 +60639,641 @@
       "type": "scene",
       "id": "browserDefaults",
       "name": "Browser defaults check",
-      "sourcePath": "src/app/scenes/browserDefaults/browserDefaults.scene.json"
+      "sourcePath": "src/app/scenes/browserDefaults/browserDefaults.scene.json",
+      "sceneLists": {
+        "cameras": [
+          "browserDefaultsCamera"
+        ],
+        "lights": [
+          "browserDefaultsAmbient",
+          "browserDefaultsSun"
+        ]
+      }
     },
     {
       "type": "scene",
       "id": "characterCourse",
       "name": "Character course",
-      "sourcePath": "src/app/scenes/characterCourse/characterCourse.scene.json"
+      "sourcePath": "src/app/scenes/characterCourse/characterCourse.scene.json",
+      "sceneLists": {
+        "cameras": [
+          "characterCourseCamera"
+        ],
+        "lights": [
+          "characterCourseAmbient",
+          "characterCourseSun"
+        ],
+        "materials": [
+          "triplanarGrid",
+          "triplanarCheckerboard"
+        ],
+        "inputMaps": [
+          "coursePlayer"
+        ]
+      }
     },
     {
       "type": "scene",
       "id": "fogShowcase",
       "name": "Fog showcase (p106)",
-      "sourcePath": "src/app/scenes/fogShowcase/fogShowcase.scene.json"
+      "sourcePath": "src/app/scenes/fogShowcase/fogShowcase.scene.json",
+      "sceneLists": {
+        "cameras": [
+          "fogShowcaseCamera"
+        ],
+        "materials": [
+          "fogShowcaseGround"
+        ],
+        "skyboxes": [
+          "fogShowcaseSky"
+        ],
+        "fogs": [
+          "fogShowcaseLinear",
+          "fogShowcaseExp2",
+          "fogShowcaseHeight"
+        ]
+      }
     },
     {
       "type": "scene",
       "id": "instanceStress",
       "name": "Instance stress test",
-      "sourcePath": "src/app/scenes/instanceStress/instanceStress.scene.json"
+      "sourcePath": "src/app/scenes/instanceStress/instanceStress.scene.json",
+      "sceneLists": {
+        "skyboxes": [
+          "basicSkybox"
+        ]
+      }
     },
     {
       "type": "scene",
       "id": "largeWorld",
       "name": "Large world",
-      "sourcePath": "src/app/scenes/largeWorld/largeWorld.scene.json"
+      "sourcePath": "src/app/scenes/largeWorld/largeWorld.scene.json",
+      "sceneLists": {
+        "cameras": [
+          "largeWorldOverview"
+        ],
+        "lights": [
+          "largeWorldAmbient",
+          "largeWorldSun"
+        ],
+        "inputMaps": [
+          "largeWorld"
+        ],
+        "skyboxes": [
+          "basicSkybox",
+          "dayNight"
+        ],
+        "postFx": [
+          "ambientOcclusion"
+        ],
+        "impostors": [
+          "largeWorldRockImpostor",
+          "largeWorldTreeCross"
+        ]
+      }
     },
     {
       "type": "scene",
       "id": "lodShowcase",
       "name": "LOD showcase",
-      "sourcePath": "src/app/scenes/lodShowcase/lodShowcase.scene.json"
+      "sourcePath": "src/app/scenes/lodShowcase/lodShowcase.scene.json",
+      "sceneLists": {
+        "cameras": [
+          "lodShowcaseCamera"
+        ],
+        "geometries": [
+          "lodShowcaseSphereLod0",
+          "lodShowcaseSphereLod1",
+          "lodShowcaseSphereLod2"
+        ],
+        "materials": [
+          "lodShowcaseSphere"
+        ],
+        "meshes": [
+          "lodShowcaseHandMade"
+        ],
+        "skyboxes": [
+          "dayNight"
+        ],
+        "impostors": [
+          "lodShowcaseTreeCross",
+          "lodShowcaseKnotImpostor",
+          "largeWorldRockImpostor"
+        ]
+      }
     },
     {
       "type": "scene",
       "id": "mergeMaterials",
       "name": "Merge materials (p374)",
-      "sourcePath": "src/app/scenes/mergeMaterials/mergeMaterials.scene.json"
+      "sourcePath": "src/app/scenes/mergeMaterials/mergeMaterials.scene.json",
+      "sceneLists": {
+        "textures": [
+          "ruinStoneAlbedo",
+          "ruinStoneNormal",
+          "ruinStoneOrm",
+          "ruinBrickAlbedo",
+          "ruinBrickNormal",
+          "ruinBrickRoughness",
+          "ruinMossAlbedo",
+          "ruinPlasterAlbedo",
+          "ruinPlasterAo",
+          "ruinPlasterRoughness",
+          "ruinPlasterMetalness"
+        ],
+        "materials": [
+          "ruinStone",
+          "ruinBrick",
+          "ruinMoss",
+          "ruinPlaster"
+        ],
+        "mergeMaterials": [
+          "ruinsPalette"
+        ]
+      }
     },
     {
       "type": "scene",
       "id": "noiseLibrary",
       "name": "Noise library (p304)",
-      "sourcePath": "src/app/scenes/noiseLibrary/noiseLibrary.scene.json"
+      "sourcePath": "src/app/scenes/noiseLibrary/noiseLibrary.scene.json",
+      "sceneLists": {
+        "textures": [
+          "macroNoise",
+          "rippleAtlas"
+        ]
+      }
     },
     {
       "type": "scene",
       "id": "physicsTest",
       "name": "Physics API test",
-      "sourcePath": "src/app/scenes/physicsTest/physicsTest.scene.json"
+      "sourcePath": "src/app/scenes/physicsTest/physicsTest.scene.json",
+      "sceneLists": {
+        "cameras": [
+          "physicsTestCamera"
+        ],
+        "lights": [
+          "physicsTestAmbient",
+          "physicsTestSun"
+        ]
+      }
     },
     {
       "type": "scene",
       "id": "physicsTiers",
       "name": "Physics simulation tiers demo",
-      "sourcePath": "src/app/scenes/physicsTiers/physicsTiers.scene.json"
+      "sourcePath": "src/app/scenes/physicsTiers/physicsTiers.scene.json",
+      "sceneLists": {
+        "cameras": [
+          "physicsTiersOverview"
+        ],
+        "lights": [
+          "physicsTiersAmbient",
+          "physicsTiersSun"
+        ],
+        "inputMaps": [
+          "physicsTiers"
+        ],
+        "skyboxes": [
+          "basicSkybox"
+        ]
+      }
     },
     {
       "type": "scene",
       "id": "proceduralSurfaces",
       "name": "Procedural surfaces (p304)",
-      "sourcePath": "src/app/scenes/proceduralSurfaces/proceduralSurfaces.scene.json"
+      "sourcePath": "src/app/scenes/proceduralSurfaces/proceduralSurfaces.scene.json",
+      "sceneLists": {
+        "materials": [
+          "textureSetSurface"
+        ],
+        "skyboxes": [
+          "proceduralSurfacesSky"
+        ],
+        "textureSets": [
+          "p304ProcRipples",
+          "p304ProcCracks"
+        ]
+      }
     },
     {
       "type": "scene",
       "id": "scatterTest",
       "name": "Static scatter (p308)",
-      "sourcePath": "src/app/scenes/scatterTest/scatterTest.scene.json"
+      "sourcePath": "src/app/scenes/scatterTest/scatterTest.scene.json",
+      "sceneLists": {
+        "terrainBlocks": [
+          "scatterTestBlock",
+          "scatterTestRulesBlock"
+        ],
+        "scatters": [
+          "scatterTestBoulders",
+          "scatterTestGnGpu",
+          "scatterTestGnPoints",
+          "scatterTestLitRocks"
+        ]
+      }
     },
     {
       "type": "scene",
       "id": "scene01",
       "name": "Scene 01 (basic physics demo)",
-      "sourcePath": "src/app/scenes/scene01/scene01.scene.json"
+      "sourcePath": "src/app/scenes/scene01/scene01.scene.json",
+      "sceneLists": {
+        "cameras": [
+          "scene01Camera"
+        ],
+        "lights": [
+          "scene01Ambient",
+          "scene01Sun"
+        ],
+        "skyboxes": [
+          "desertDunesKtx2"
+        ]
+      }
     },
     {
       "type": "scene",
       "id": "sceneTestECS",
       "name": "Start scene",
-      "sourcePath": "src/app/scenes/sceneTestECS/sceneTestECS.scene.json"
+      "sourcePath": "src/app/scenes/sceneTestECS/sceneTestECS.scene.json",
+      "sceneLists": {
+        "cameras": [
+          "mainCamera"
+        ],
+        "lights": [
+          "ambientLight",
+          "directionalLight"
+        ],
+        "geometries": [
+          "testSphere"
+        ],
+        "textures": [
+          "testTexture"
+        ],
+        "materials": [
+          "testTslMat"
+        ],
+        "meshes": [
+          "testMesh",
+          "testImportedMesh"
+        ],
+        "importedAssets": [
+          "testImport"
+        ],
+        "skyboxes": [
+          "basicSkybox"
+        ]
+      }
     },
     {
       "type": "scene",
       "id": "skyShowcase",
       "name": "Sky showcase (day-night)",
-      "sourcePath": "src/app/scenes/skyShowcase/skyShowcase.scene.json"
+      "sourcePath": "src/app/scenes/skyShowcase/skyShowcase.scene.json",
+      "sceneLists": {
+        "cameras": [
+          "skyShowcaseCamera"
+        ],
+        "skyboxes": [
+          "dayNight",
+          "space"
+        ]
+      }
     },
     {
       "type": "scene",
       "id": "space",
       "name": "Space demo (zero-g asteroids)",
-      "sourcePath": "src/app/scenes/space/space.scene.json"
+      "sourcePath": "src/app/scenes/space/space.scene.json",
+      "sceneLists": {
+        "cameras": [
+          "spaceCamera"
+        ],
+        "materials": [
+          "asteroid"
+        ],
+        "skyboxes": [
+          "space"
+        ]
+      }
     },
     {
       "type": "scene",
       "id": "streamingGrid",
       "name": "Streaming grid",
-      "sourcePath": "src/app/scenes/streamingGrid/streamingGrid.scene.json"
+      "sourcePath": "src/app/scenes/streamingGrid/streamingGrid.scene.json",
+      "sceneLists": {
+        "textures": [
+          "testTexture"
+        ],
+        "skyboxes": [
+          "basicSkybox"
+        ]
+      }
     },
     {
       "type": "scene",
       "id": "streamingPhysics",
       "name": "Streaming physics",
-      "sourcePath": "src/app/scenes/streamingPhysics/streamingPhysics.scene.json"
+      "sourcePath": "src/app/scenes/streamingPhysics/streamingPhysics.scene.json",
+      "sceneLists": {
+        "skyboxes": [
+          "basicSkybox"
+        ]
+      }
     },
     {
       "type": "scene",
       "id": "terrainBlockTest",
       "name": "Terrain blocks (p306, p309)",
-      "sourcePath": "src/app/scenes/terrainBlockTest/terrainBlockTest.scene.json"
+      "sourcePath": "src/app/scenes/terrainBlockTest/terrainBlockTest.scene.json",
+      "sceneLists": {
+        "materials": [
+          "decalsGround_cutout"
+        ],
+        "terrainBlocks": [
+          "terrainBlockTestSmooth",
+          "terrainBlockTestNoise",
+          "terrainBlockTestTrimesh",
+          "terrainBlockTestBlender",
+          "terrainBlockTestBlenderSplatMap",
+          "terrainBlockTestDecals",
+          "terrainBlockTestLarge"
+        ]
+      }
     },
     {
       "type": "scene",
       "id": "terrainGallery",
       "name": "Terrain gallery",
-      "sourcePath": "src/app/scenes/terrainGallery/terrainGallery.scene.json"
+      "sourcePath": "src/app/scenes/terrainGallery/terrainGallery.scene.json",
+      "sceneLists": {
+        "cameras": [
+          "terrainGalleryCamera"
+        ],
+        "textures": [
+          "macroNoise",
+          "rippleAtlas",
+          "decalsGround",
+          "decalsStructure"
+        ],
+        "materials": [
+          "terrain",
+          "textureSetSurface",
+          "decalsGround_blend",
+          "decalsGround_cutout",
+          "decalsStructure_blend",
+          "decalsStructure_cutout",
+          "terrainBlockTestBlenderSplat"
+        ],
+        "importedAssets": [
+          "namaqualandStones01",
+          "namaqualandBoulder02"
+        ],
+        "skyboxes": [
+          "terrainGallerySky"
+        ],
+        "textureSets": [
+          "sand01",
+          "sand02",
+          "mud01",
+          "mud02",
+          "rocks01",
+          "rocks02",
+          "cliffs01",
+          "cliffs02",
+          "snow01",
+          "snow02",
+          "ice01",
+          "ice02",
+          "grass01",
+          "grass02",
+          "concrete01",
+          "concrete02",
+          "terrainGalleryLiveDunes"
+        ],
+        "terrainBlocks": [
+          "terrainGalleryPatch_c0r0",
+          "terrainGalleryPatch_c0r1",
+          "terrainGalleryPatch_c0r2",
+          "terrainGalleryPatch_c1r0",
+          "terrainGalleryPatch_c1r1",
+          "terrainGalleryPatch_c1r2",
+          "terrainGalleryPatch_c2r0",
+          "terrainGalleryPatch_c2r1",
+          "terrainGalleryPatch_c2r2",
+          "terrainGalleryPad",
+          "terrainBlockTestBlender"
+        ],
+        "scatters": [
+          "terrainGalleryScatterPebbles",
+          "terrainGalleryScatterRocks",
+          "terrainGalleryScatterBoulders",
+          "terrainGalleryScatterImportedPebbles",
+          "terrainGalleryScatterImportedRocks",
+          "terrainGalleryScatterImportedBoulders",
+          "terrainGalleryScatterLeaves"
+        ]
+      }
     },
     {
       "type": "scene",
       "id": "terrainShowcase",
       "name": "Terrain showcase",
-      "sourcePath": "src/app/scenes/terrainShowcase/terrainShowcase.scene.json"
+      "sourcePath": "src/app/scenes/terrainShowcase/terrainShowcase.scene.json",
+      "sceneLists": {
+        "cameras": [
+          "terrainShowcaseCamera"
+        ],
+        "materials": [
+          "structureBunker",
+          "decalsGround_blend"
+        ],
+        "importedAssets": [
+          "showcaseBunker"
+        ],
+        "inputMaps": [
+          "tankPlayer"
+        ],
+        "skyboxes": [
+          "terrainShowcaseSky"
+        ],
+        "terrainBlocks": [
+          "showcaseCoast",
+          "showcaseAlpine",
+          "showcaseWetlands",
+          "showcaseProcedural"
+        ],
+        "decalSets": [
+          "showcaseBunker_leaks"
+        ]
+      }
     },
     {
       "type": "scene",
       "id": "testDebugScene",
       "name": "Optimized assets orientation check",
-      "sourcePath": "src/app/scenes/testDebugScene/testDebugScene.scene.json"
+      "sourcePath": "src/app/scenes/testDebugScene/testDebugScene.scene.json",
+      "sceneLists": {
+        "cameras": [
+          "p300Camera"
+        ],
+        "lights": [
+          "p300Ambient",
+          "p300Sun"
+        ],
+        "geometries": [
+          "p371SymbolTrio"
+        ],
+        "materials": [
+          "p302ChannelMat"
+        ],
+        "importedAssets": [
+          "aekashaSymbol",
+          "p371MergeKit"
+        ]
+      }
     },
     {
       "type": "scene",
       "id": "textShowcase",
       "name": "Text showcase",
-      "sourcePath": "src/app/scenes/textShowcase/textShowcase.scene.json"
+      "sourcePath": "src/app/scenes/textShowcase/textShowcase.scene.json",
+      "sceneLists": {
+        "cameras": [
+          "textShowcaseCamera"
+        ],
+        "materials": [
+          "decalsStructure_blend",
+          "textShowcaseDecalStamped",
+          "textShowcaseDecalPanel",
+          "textShowcaseDecalSerial",
+          "textShowcaseDecalCrate8",
+          "textShowcaseDecalCrate8Baked"
+        ],
+        "inputMaps": [
+          "tankPlayer",
+          "textShowcaseKeys"
+        ],
+        "skyboxes": [
+          "textShowcaseSky"
+        ],
+        "fonts": [
+          "plexSans",
+          "plexMono",
+          "digitsDisplay",
+          "plexSansDisplay",
+          "plexSansJpDynamic",
+          "plexSansDynamic"
+        ]
+      }
     },
     {
       "type": "scene",
       "id": "textureArrays",
       "name": "Texture arrays (p299)",
-      "sourcePath": "src/app/scenes/textureArrays/textureArrays.scene.json"
+      "sourcePath": "src/app/scenes/textureArrays/textureArrays.scene.json",
+      "sceneLists": {
+        "textures": [
+          "p299TestArray",
+          "p299TestArray1"
+        ],
+        "materials": [
+          "p299ArrayLayerMat"
+        ]
+      }
     },
     {
       "type": "scene",
       "id": "textureAtlases",
       "name": "Texture atlases (p299)",
-      "sourcePath": "src/app/scenes/textureAtlases/textureAtlases.scene.json"
+      "sourcePath": "src/app/scenes/textureAtlases/textureAtlases.scene.json",
+      "sceneLists": {
+        "textures": [
+          "p299TestAtlas",
+          "p299TestAtlasImage"
+        ],
+        "materials": [
+          "p299AtlasCellMat"
+        ]
+      }
     },
     {
       "type": "scene",
       "id": "textureSets",
       "name": "Texture sets (p303)",
-      "sourcePath": "src/app/scenes/textureSets/textureSets.scene.json"
+      "sourcePath": "src/app/scenes/textureSets/textureSets.scene.json",
+      "sceneLists": {
+        "materials": [
+          "p303SetLiteMat",
+          "p303SetFullMat",
+          "p303SetMinimalMat",
+          "p303ArrayPngMat",
+          "p303ArrayKtxMat"
+        ],
+        "textureSets": [
+          "p303TestSet",
+          "p303BrickSet",
+          "p303RidgeSet",
+          "p303DotSet"
+        ]
+      }
     },
     {
       "type": "scene",
       "id": "thirdPersonGymScene",
       "name": "GYM (3rd person)",
-      "sourcePath": "src/app/scenes/thirdPersonGymScene/thirdPersonGymScene.scene.json"
+      "sourcePath": "src/app/scenes/thirdPersonGymScene/thirdPersonGymScene.scene.json",
+      "sceneLists": {
+        "cameras": [
+          "thirdPersonGymCamera"
+        ],
+        "lights": [
+          "thirdPersonGymAmbient",
+          "thirdPersonGymSun"
+        ],
+        "materials": [
+          "triplanarGrid",
+          "triplanarCheckerboard"
+        ],
+        "inputMaps": [
+          "tankPlayer",
+          "thirdPersonGymArrowsPlayer"
+        ],
+        "postFx": [
+          "ambientOcclusion"
+        ]
+      }
     },
     {
       "type": "scene",
       "id": "topDownTestScene",
       "name": "Top-down test",
-      "sourcePath": "src/app/scenes/topDownTestScene/topDownTestScene.scene.json"
+      "sourcePath": "src/app/scenes/topDownTestScene/topDownTestScene.scene.json",
+      "sceneLists": {
+        "cameras": [
+          "topDownTestCamera"
+        ],
+        "lights": [
+          "topDownTestAmbient",
+          "topDownTestSun"
+        ],
+        "materials": [
+          "triplanarGrid",
+          "triplanarCheckerboard"
+        ],
+        "inputMaps": [
+          "topDownPlayer"
+        ],
+        "postFx": [
+          "ambientOcclusion"
+        ]
+      }
     },
     {
       "type": "camera",

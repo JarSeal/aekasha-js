@@ -44,6 +44,7 @@ import type {
   DevFilesSchemaIssues,
   DevIndexRow,
 } from '../DevFilesProtocol';
+import { _keepSceneForReload } from '../_dbg__DevFilesGather';
 import { _getEditorStateAsync } from '../_dbg__OpenInEditor';
 import { findSceneFile, getDevScene } from '../_dbg__SaveEntries';
 import { buildCreateFields, type CreateFieldHandle } from './_dbg__CreateFields';
@@ -52,6 +53,7 @@ import {
   buildCreateWrites,
   findIssueField,
   getCreateInitialValues,
+  getCreateOpenPath,
   getCreatePath,
   getRecordIssueText,
   getSceneAdditions,
@@ -134,6 +136,14 @@ const getContext = (state: DialogState): CreateContext => ({
   folder: normalizeCreateFolder(state.own.folder),
   id: state.own.id.trim(),
 });
+
+// p844 D1
+/** A fixed folder (`isFolderFixed`): the form's default with the id typed */
+const syncFixedFolder = (state: DialogState) => {
+  if (state.def.isFolderFixed) {
+    state.own.folder = normalizeCreateFolder(state.def.defaultFolder(getContext(state)));
+  }
+};
 
 const snapshot = (state: DialogState) => JSON.stringify([state.own, state.values]);
 
@@ -313,6 +323,33 @@ const holdReload = (path: string) => {
   };
 };
 
+// p844 D1
+/** How long a create waits for its gather to leave its scene for the reload (the reload scene's
+ * own time to live) */
+const RELOAD_SCENE_WAIT_MS = 60_000;
+
+/**
+ * Leaves `sceneId` for the reload the gather of `path` sets off: written after the dev files' own
+ * listener kept the current scene. It outlives the dialog (the gather comes after the commit's
+ * answer, usually after the dialog closed), until that gather or a minute; the returned function
+ * stops it (a create that failed).
+ */
+const keepSceneOnGather = (path: string, sceneId: string | null) => {
+  if (!sceneId) return () => {};
+  const stop = () => {
+    clearTimeout(timer);
+    removeListener();
+  };
+  const removeListener = onDevDataGathered((event) => {
+    if (!event.files.includes(path)) return undefined;
+    stop();
+    if (event.status === 'done' && event.willReload) _keepSceneForReload(Date.now(), sceneId);
+    return undefined;
+  });
+  const timer = setTimeout(stop, RELOAD_SCENE_WAIT_MS);
+  return stop;
+};
+
 // p842 D8, p843 D3
 /** The scene JSON's write: as read now, the new id and the form's scene refs appended to their
  * lists, its hash the write's `expectedHash` (a change on disk before the commit is a `CONFLICT`) */
@@ -340,15 +377,24 @@ const createAsync = async (state: DialogState) => {
     return;
   }
   const { writes, additions } = result;
+  const reloadSceneId = state.def.reloadSceneId?.(state.values, getContext(state)) ?? null;
+  const openPath = getCreateOpenPath(state.def, writes);
   setBusy(state, true);
   const releaseReload = holdReload(writes[0].path);
+  // Listening before the commit, as the hold: its answer and the gather can come in either order
+  const stopKeepingScene = keepSceneOnGather(writes[0].path, reloadSceneId);
+  let isWritten = false;
   try {
     if (additions.length) writes.push(await readSceneWriteAsync(state, additions));
     // Closed meanwhile (Escape): nothing more is sent
     if (state.isOpen) await dryRunDevFiles(writes);
-    if (state.isOpen) await writeDevFiles(writes);
+    if (state.isOpen) {
+      await writeDevFiles(writes);
+      isWritten = true;
+    }
   } catch (err) {
     releaseReload();
+    stopKeepingScene();
     if (!state.isOpen) return;
     state.openAfter = false;
     setBusy(state, false);
@@ -358,6 +404,7 @@ const createAsync = async (state: DialogState) => {
   // Closed during the commit: the gather's toasts tell the rest
   if (!state.isOpen) {
     releaseReload();
+    if (!isWritten) stopKeepingScene();
     return;
   }
   const path = writes[0].path;
@@ -366,7 +413,7 @@ const createAsync = async (state: DialogState) => {
       ? `${path}, added to ${getSceneName(state.sceneId)}`
       : path;
   addDebugToast({ type: 'success', title: 'Created', message });
-  if (openAfter) await openInEditorAsync(path);
+  if (openAfter) await openInEditorAsync(openPath);
   try {
     state.onCreated?.({ id: getContext(state).id, paths: writes.map((write) => write.path) });
   } catch (err) {
@@ -377,6 +424,27 @@ const createAsync = async (state: DialogState) => {
 };
 
 // --- The dialog ---
+
+/** The folder field: the suggestions and the listings, a typed folder kept */
+const createEditableFolderField = (state: DialogState) =>
+  createComboboxField({
+    label: 'Folder',
+    target: state.own,
+    key: 'folder',
+    required: 'Choose a folder',
+    hint: 'Under src/app/ or src/toolkit/; a folder that doesn’t exist is made',
+    options: () => getCreateFolderOptions(getFolderSuggestions(state)),
+    allowCustom: true,
+    notFoundText: 'new folder',
+    validate: (folder) => validateCreateFolder(folder),
+    onChange: (folder) => {
+      const normalized = normalizeCreateFolder(folder);
+      // Written into the value: the field draws it on the refresh below
+      if (normalized !== folder) state.own.folder = normalized;
+      listCreateFolder(normalized);
+      onValuesChange(state, state.folderField);
+    },
+  });
 
 /** The id and folder fields, the form's own, the list; the buttons */
 const buildContent = (state: DialogState) => {
@@ -397,28 +465,23 @@ const buildContent = (state: DialogState) => {
     hint: `Letters, digits, _ and -, starting with a letter: the file is <id>${state.def.suffix}`,
     validate: (id) => validateId(state, id),
     live: true,
-    onChange: () => onValuesChange(state, state.idField),
+    onChange: () => {
+      syncFixedFolder(state);
+      onValuesChange(state, state.idField);
+    },
   });
   state.idField = idField;
 
-  const folderField = createComboboxField({
-    label: 'Folder',
-    target: state.own,
-    key: 'folder',
-    required: 'Choose a folder',
-    hint: 'Under src/app/ or src/toolkit/; a folder that doesn’t exist is made',
-    options: () => getCreateFolderOptions(getFolderSuggestions(state)),
-    allowCustom: true,
-    notFoundText: 'new folder',
-    validate: (folder) => validateCreateFolder(folder),
-    onChange: (folder) => {
-      const normalized = normalizeCreateFolder(folder);
-      // Written into the value: the field draws it on the refresh below
-      if (normalized !== folder) state.own.folder = normalized;
-      listCreateFolder(normalized);
-      onValuesChange(state, state.folderField);
-    },
-  });
+  const folderField = state.def.isFolderFixed
+    ? createTextField({
+        label: 'Folder',
+        readonly: true,
+        get: () => state.own.folder,
+        // Drawn by the form's refresh, on each change of the id
+        interval: 'refresh',
+        hint: `A ${state.def.label.toLowerCase()}’s folder is named by its id`,
+      })
+    : createEditableFolderField(state);
   state.folderField = folderField;
 
   const { children, handles } = buildCreateFields(state.def.fields, {
@@ -546,7 +609,9 @@ const openNew = (def: CreateFormDef, { preset, onCreated }: CreateDialogOpts) =>
     onCreated: onCreated ?? null,
   };
   own.folder = normalizeCreateFolder(
-    typeof preset?.folder === 'string' ? preset.folder : def.defaultFolder(getContext(state))
+    typeof preset?.folder === 'string' && !def.isFolderFixed
+      ? preset.folder
+      : def.defaultFolder(getContext(state))
   );
   state.initial = snapshot(state);
   current = state;

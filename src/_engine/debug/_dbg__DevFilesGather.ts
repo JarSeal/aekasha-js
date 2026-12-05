@@ -127,9 +127,10 @@ export const _showGatherToasts = (note: GatherNote) => {
 };
 
 // p842 Phase 4
-/** Leaves the current scene for the first load after the reload (`takeDevFilesReloadSceneId`) */
-export const _keepSceneForReload = (now = Date.now()) => {
-  const sceneId = getCurrentSceneId();
+// p844 D1: `sceneId` is a created scene's, the Create dialog's, written after this module's own
+/** Leaves a scene for the first load after the reload (`takeDevFilesReloadSceneId`): the current
+ * one, or `sceneId` */
+export const _keepSceneForReload = (now = Date.now(), sceneId = getCurrentSceneId()) => {
   if (!sceneId) return;
   try {
     sessionStorage.setItem(DEV_FILES_RELOAD_SCENE_KEY, JSON.stringify({ sceneId, at: now }));

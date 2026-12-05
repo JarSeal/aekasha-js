@@ -92,6 +92,12 @@ vi.mock(import('../DevFiles'), async (importOriginal) => {
     },
   };
 });
+vi.mock(import('../_dbg__DevFilesGather'), async (importOriginal) => ({
+  ...(await importOriginal()),
+  _keepSceneForReload: (_now?: number, sceneId?: string | null) => {
+    files.log.push(`keep ${sceneId}`);
+  },
+}));
 const editor = vi.hoisted(() => ({ mode: 'SERVER' as string, urlTemplate: null as string | null }));
 vi.mock(import('../_dbg__OpenInEditor'), () => ({
   _getEditorStateAsync: () =>
@@ -156,6 +162,20 @@ const CAMERA: CreateFormDef = {
 const FOG: CreateFormDef = { ...CAMERA, type: 'fog', label: 'Fog', suffix: '.fog.json' };
 const SCENE_CAMERA: CreateFormDef = { ...CAMERA, type: 'sceneCamera', sceneList: 'cameras' };
 const SCENE_PATH = 'src/app/scenes/forest/forest.scene.json';
+/** A form whose folder its id names, its code opened, the reload starting its id (p844) */
+const FIXED: CreateFormDef = {
+  ...CAMERA,
+  type: 'stage',
+  label: 'Stage',
+  isFolderFixed: true,
+  defaultFolder: (ctx) => (ctx.id ? `src/app/scenes/${ctx.id}/` : 'src/app/scenes/'),
+  toFiles: (values, ctx) => [
+    ...CAMERA.toFiles(values, ctx),
+    { path: `${ctx.folder}${ctx.id}.ts`, template: 'sceneFile', vars: { TemplateId: ctx.id } },
+  ],
+  openInEditor: 'CODE',
+  reloadSceneId: (_values, ctx) => ctx.id,
+};
 
 let root: CMPHandle | null = null;
 
@@ -528,6 +548,63 @@ describe('the Create dialog (p842 D3)', () => {
 });
 
 // p843 D5
+describe('a fixed folder, the code file opened and the reload’s scene (p844 D1, D2)', () => {
+  it('shows the folder read only, named by the id typed; a preset’s folder doesn’t count', async () => {
+    const elem = await open(FIXED, { folder: 'src/app/cameras/' });
+    const folder = getField(elem, 'Folder');
+    expect(folder.querySelector('input')).toBeNull();
+    expect(folder.textContent).toContain('src/app/scenes/');
+    typeId(elem, 'harbour');
+    expect(folder.textContent).toContain('src/app/scenes/harbour/');
+    expect(willCreate(elem)).toEqual([
+      'src/app/scenes/harbour/harbour.camera.json',
+      'src/app/scenes/harbour/harbour.ts',
+    ]);
+  });
+
+  it('opens the code file, and leaves the new id for the reload after the gather’s own', async () => {
+    const elem = await open(FIXED);
+    typeId(elem, 'harbour');
+    getButton(elem, 'Create and open').click();
+    await flush();
+    const event = {
+      files: ['src/app/scenes/harbour/harbour.camera.json'],
+      status: 'done',
+      willReload: true,
+    };
+    // Closed by then: the gather comes after the commit's answer
+    expect(dialogs.closed).toEqual([CREATE_DIALOG_ID]);
+    for (const fn of files.gatherListeners) await fn(event);
+    expect(files.opened).toEqual(['src/app/scenes/harbour/harbour.ts']);
+    expect(files.log.filter((line) => line.startsWith('keep'))).toEqual(['keep harbour']);
+    expect(files.gatherListeners).toHaveLength(0);
+  });
+
+  it('stops listening for its gather when the create fails', async () => {
+    const elem = await open(FIXED);
+    typeId(elem, 'harbour');
+    files.dryRun = new DevFilesError('LAYOUT', 'Layout', []);
+    await submit(elem);
+    expect(dialogs.closed).toEqual([]);
+    expect(files.gatherListeners).toHaveLength(0);
+  });
+
+  it('leaves no scene for a gather that won’t reload, or without the form’s reload scene', async () => {
+    const elem = await open(FIXED);
+    typeId(elem, 'harbour');
+    await submit(elem);
+    const path = 'src/app/scenes/harbour/harbour.camera.json';
+    for (const fn of files.gatherListeners) await fn({ files: [path], status: 'done' } as never);
+    const other = await open(CAMERA);
+    typeId(other, 'overview');
+    await submit(other);
+    const otherPath = 'src/app/scenes/forest/overview.camera.json';
+    const event = { files: [otherPath], status: 'done', willReload: true };
+    for (const fn of files.gatherListeners) await fn(event);
+    expect(files.log.filter((line) => line.startsWith('keep'))).toEqual([]);
+  });
+});
+
 describe('a records field', () => {
   const RECORDS: CreateFormDef = {
     ...CAMERA,
