@@ -33,6 +33,8 @@ import {
 import { SKYBOX_PRESET_NAMES, type SkyBoxPresetName } from '../Presets';
 import { applySkyBoxPreset } from './_dbg__SkyBoxEdits';
 import { registerSkyBoxSaveSource } from './_dbg__SkyBoxSave';
+import { registerCreateForm } from '../../../debug/CreateForms';
+import { skyBoxCreateForm } from './_dbg__SkyBoxCreateForm';
 import {
   clearSkyBoxOverrides,
   getSceneIdsWithOverrides,
@@ -220,6 +222,8 @@ const buildSkyBoxDebugGUI = () => {
   debuggerCreated = true;
   // "Save scene" saves the overrides into the sky box files (p355)
   registerSkyBoxSaveSource();
+  // The Plus menu's and the tab's Create (p842 D10)
+  registerCreateForm({ ...skyBoxCreateForm, tabIds: [SKYBOX_TAB_ID] });
   createDebuggerTab({
     id: SKYBOX_TAB_ID,
     title: 'Sky box controls',

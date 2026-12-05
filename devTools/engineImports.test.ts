@@ -36,6 +36,26 @@ const ALLOWED_MODULES: Record<string, AllowedModule> = {
     reason:
       'the Create dialog’s writes as it builds them (`$schema`, "Add to scene"), which the create forms’ test checks against the gathered schemas (p842 D3); it imports types only',
   },
+  'src/_engine/kernel/camera/debug/_dbg__CameraCreateForm.ts': {
+    reason:
+      'the camera’s create form, which the create forms’ test runs against the camera schema (p842 D10); it imports types only',
+  },
+  'src/_engine/kernel/light/debug/_dbg__LightCreateForm.ts': {
+    reason:
+      'the light’s create form, which the create forms’ test runs against the light schema (p842 D10); it imports types only',
+  },
+  'src/_engine/features/fog/debug/_dbg__FogCreateForm.ts': {
+    reason:
+      'the fog’s create form, which the create forms’ test runs against the fog schema (p842 D10); it imports the fog’s defaults (`FogDefaults.ts`) and types',
+  },
+  'src/_engine/features/skybox/debug/_dbg__SkyBoxCreateForm.ts': {
+    reason:
+      'the sky box’s create form, which the create forms’ test runs against the sky box schema (p842 D10); it imports the preset names (`Presets.ts`) and types',
+  },
+  'src/_engine/features/postfx/debug/_dbg__PostFxCreateForm.ts': {
+    reason:
+      'the PostFX pass’s create form, which the create forms’ test runs against the PostFX schema and the template check (p842 D10); it imports types only',
+  },
   'src/_engine/kernel/assets/MaterialInputRefs.ts': {
     reason:
       'the texture refs, texture array layers and atlas cells in a TSL material’s inputs, which the gather’s texture closure and streaming manifest read as the runtime’s resolvers do (p302 D6, p299 D5)',

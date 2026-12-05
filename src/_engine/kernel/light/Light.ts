@@ -42,6 +42,8 @@ export const registerLightDebugGUI = async (world: ECSWorld) => {
   if (!lightDebugGUI) return;
   // The Æ menu's saves (p355), before the boot marks the sources ready
   useDebug(lightDebugGUI)?.registerLightSaveSource();
+  // The Plus menu's and the Lights tab's Create (p842 D10)
+  useDebug(lightDebugGUI)?.registerLightCreateForm();
 
   registerOnAllSceneEnters('lightHelpersSceneSync', () => {
     const sceneId = getCurrentSceneId();

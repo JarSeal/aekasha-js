@@ -1,4 +1,4 @@
-Status: in progress | Phases 1-5 implemented
+Status: implemented (Phases 1-8)
 Category: Debugger, File system, UI kit
 Epic: p840_create-and-save-item-or-entity.md
 Blocks: p843_create-forms-for-assets.md, p844_create-scenes-and-scene-entries.md, p845_physics-objects-in-scene-json.md (soft: its Create forms only), p846_character-assets-in-json.md (soft: its Create form only)
@@ -566,7 +566,7 @@ As built:
   changed and no opener was added. The one difference was `window.about`: the engine version and
   checksum, from p841's bump to 6.40.0 after the baseline was recorded. Phase 6 adds the openers.
 
-### Phase 6: The first five forms
+### Phase 6: The first five forms — done
 
 1. Camera and light (the kernel's), fog, sky box and PostFX (their features'), per D10.
 2. Each form's example in the forms' test. By hand: each created from its tab and the Plus menu,
@@ -577,7 +577,69 @@ As built:
    the five tabs' drawer shots get the Create button. Record them (`--update`) after a run that
    shows only those changes.
 
-### Phase 7: Hub and docs
+As built (section 1):
+
+- **The modules** are in the kernel area's or the feature's own `debug/` (no `create/` subfolder:
+  one file each), `_dbg__<Type>CreateForm.ts`: `kernel/camera/debug/_dbg__CameraCreateForm.ts`
+  (`cameraCreateForm`), `kernel/light/debug/_dbg__LightCreateForm.ts` (`lightCreateForm`),
+  `features/fog/debug/_dbg__FogCreateForm.ts`, `features/skybox/debug/_dbg__SkyBoxCreateForm.ts`,
+  `features/postfx/debug/_dbg__PostFxCreateForm.ts`. Each is pure, so the forms' test imports it
+  (each on `engineImports.test.ts`' list): types only, the fog's `FOG_DEFAULTS` and the sky box's
+  `SKYBOX_PRESET_NAMES` (both import-free).
+- **`tabIds`** isn't in a descriptor: the registration adds it from the tab's own constant
+  (`{ ...cameraCreateForm, tabIds: [CAMERAS_TAB_ID] }`), so a descriptor imports no tab module and
+  the id can't drift.
+- **The registrations:** the camera and the light from the kernel's debug step
+  (`registerCameraDebugGUI` / `registerLightDebugGUI` call `registerCameraCreateForm` /
+  `registerLightCreateForm` of `_dbg__CameraGUI.ts` / `_dbg__LightGUI.ts`); the fog, the sky box and
+  PostFX where their tab registers its save source (`_createFogDebugTab` from `onDebug`, the sky
+  box's and PostFX's after the start).
+- **Groups** as the epic's table: camera and light `SCENE`, fog, sky box and PostFX `RENDERING`.
+- **Camera:** `type` a segmented control, each type's `near` / `far` on shared keys (far past near
+  checked), `position` (0, 5, 10), `lookAt` (origin) written as `lookAtPoint`, the id as
+  `entityOpts.appId`.
+- **Light:** `type` a select of five, each type's fields on shared keys (`color`, `intensity`, …;
+  the hemisphere's colour labelled "Sky colour"), the intensity's hint lux or candela by type. A
+  spot's `angle` is in degrees in the form (default 60, max 90), radians in the JSON. `map` is
+  written only when picked.
+- **Fog:** each mode's fields on keys of their own (`linearNear`, `heightFalloff`, …) with
+  `FOG_DEFAULTS`, only the chosen mode's block written; `colorSource` and `color` always written;
+  `isDefault` only when on; no `id` (the gather gives the file's name, as the app's fogs).
+- **Sky box:** `start` a segmented control (Preset, Colour, Equirect, Cube), the preset a select
+  with readable labels, a texture base's `textureId` a required texture picker (shared key);
+  writes `id`, `isDefault` when on, then `preset` or `base`. The toolkit's
+  `src/toolkit/skyboxes/<id>/` is suggested once an id is typed. The tab's Create opens without a
+  preset (Phase 5's button passes none): the current preset isn't carried over.
+- **PostFX:** one field, `enabled` (on). Writes the JSON (`tslFile` relative to the folder's first
+  folder under `src/`, `params.intensity` 1 and its `paramsMeta`) and `<id>.tsl.ts` from the
+  `postFx` template. An id with `-` can't be the template's var: `toFiles` throws ("a PostFX
+  pass’s id has letters, digits and `_` only"), shown in "Will create" and on a submit.
+- **The forms' test:** each form's defaults and 1-4 filled examples (every light type, every fog
+  mode, every sky box start, a toolkit folder for the sky box).
+
+As built (section 2): the forms' test has each form's defaults and examples (section 1). The
+by-hand checks (each form created from its tab and the Plus menu, added to a scene, opened with
+"Create and open") aren't recorded in this plan: run them before the PR.
+
+As built (section 3):
+
+- **The openers** (`scenes.config.ts`' `testDebugScene`): `createCamera` (`press: ['Create…',
+'Camera…']`, the Plus tool's menu), `createCameraTab` (`tab: 'camerasControls', press:
+['Create']`), `createLight` (the Plus menu: a select variant) and `createSkyBox` (the Sky box
+  tab's Create: a segmented variant and a select). Each dialog passes axe.
+- **A bug they found:** a checkbox or switch the shell hid still showed (the light dialog's three
+  hidden "Cast shadows" with Ambient chosen). `Checkbox.scss`' `display: grid` on
+  `.aekField[data-kind='checkbox' | 'switch']` beat `Field.scss`' `[hidden]` rule at the same zero
+  specificity, loading after it. Fixed as `Folder.scss` is: a `[hidden]` rule last in
+  `Checkbox.scss`. Only those two kinds set a field's `display`; a property grid has its own
+  `[hidden]` rule, so the debugger's panes never showed it.
+- **The tabs' drawer shots:** the five tabs' Create button is in their shots, but under the shot's
+  tolerance (a 70 × 20 px button on a 400 × 2000 drawer), so no run reported it: they're recorded
+  with the dialogs.
+- **Recorded** (`--update`, 2026-12-05, the Windows Chrome on WebGPU) after a run whose only other
+  difference was `window.about` (p841's 6.40.0, Phase 5's note).
+
+### Phase 7: Hub and docs — done
 
 1. The Hub's debugger page: creating assets (the dialog, the fields, the folder, add to scene, the
    reload). The UI kit's combobox page. The dev files page: `list`, template writes, `LAYOUT`.
@@ -586,10 +648,40 @@ As built:
    `src/_engine/ui/CLAUDE.md` (the combobox), and the root `CLAUDE.md`'s debug line.
 3. `readme.md`: creating assets from the debugger. `yarn hub:build`.
 
-### Phase 8: Versions and done
+As built:
+
+- **The Hub:** the debugger and dev files pages are one page, the Debug suite
+  (`hub/pages/features/debug-suite/guide.md`): a "Creating assets" section (before "Open files in
+  your editor") with "A create form of your own" (`registerCreateForm`, `jsonPath`, `tabIds`,
+  `openCreateDialog`); its "Dev file server" section has template writes, `LAYOUT` and the
+  folder listing ("More checks"); Key APIs, the intro and the tags name creating. The UI kit's
+  combobox is a "Combobox fields" section on the Forms and fields page (`fields-guide.md`, after
+  Drop-downs: `::: demo combobox` and its reference table), in its intro, Key APIs and tags.
+- **The CLAUDE.md files:** bullets only, no new `##` section, so no `aek:covers` changed.
+  `src/_engine/debug/CLAUDE.md`'s "Create forms and the Create dialog" (the registry, the modules,
+  the dialog, a submit, the entry points, the engine's forms, writing a form);
+  `devTools/devFiles/CLAUDE.md` (template writes, the layout check, `GET list`, the dry run, the
+  reload's scene note, the tests); `devTools/gather/CLAUDE.md` (`__index`);
+  `src/_engine/ui/CLAUDE.md` (the combobox field); `devTools/layout/CLAUDE.md`
+  (`getCreatedFileLayoutError`, not in the plan's list); the root's Debug system bullet and map
+  lines.
+- **`readme.md`:** "Creating assets from the debugger" in the Debug suite list, the dev file
+  server's templates and layout check, the combobox among the UI kit's fields, and
+  `yarn verify:devFiles`' new cases. `yarn hub:build` passes without warnings.
+
+### Phase 8: Versions and done — done
 
 `package.json` (an engine minor), `CHANGELOG.md` (Engine, Project), and
 `yarn checkVersions --against main`. Mark the plan done.
+
+As built:
+
+- **Versions:** engine 6.40.0 → 6.41.0 (Sunset; `version` with it), the toolkit (3.10.1) and the app
+  (1.47.0) unchanged: the branch changes nothing in `src/toolkit/`, `src/app/` or the app-level
+  files. `CHANGELOG.md`'s entry has Engine (Added, Changed, Fixed) and Project (Added, Fixed).
+  `yarn checkVersions --against main` passes.
+- **References:** p843's and p844's `Blocked by` (this plan only) dropped, p845's and p846's this
+  plan's part removed, p840's and p841's lines renamed.
 
 ## Verification
 

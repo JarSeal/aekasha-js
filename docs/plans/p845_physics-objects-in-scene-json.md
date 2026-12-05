@@ -1,7 +1,7 @@
 Status: draft | not-implemented
 Category: Physics, Assets
 Epic: p840_create-and-save-item-or-entity.md
-Blocked by: p842_create-dialog-framework-and-first-forms.md (soft: Phase 7's Create forms only), p843_create-forms-for-assets.md (soft: Phase 7's physics mesh form extends its mesh form)
+Blocked by: p843_create-forms-for-assets.md (soft: Phase 7's physics mesh form extends its mesh form)
 Blocks: p846_character-assets-in-json.md (the data collider and world bounds shapes, the spawn pattern)
 Related: `src/_engine/features/physics/CLAUDE.md` (deterministic loads, imported physics, simulation tiers, world bounds), `src/_engine/kernel/scene/CLAUDE.md` (the load's steps), `src/_engine/features/streaming/CLAUDE.md` (Bodies: the creation scope), `readme.md` (Roadmap: "Physics objects in the scene JSON schema and multibody joints")
 

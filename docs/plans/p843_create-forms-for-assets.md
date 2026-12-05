@@ -1,7 +1,6 @@
 Status: draft | not-implemented
 Category: Debugger, Assets
 Epic: p840_create-and-save-item-or-entity.md
-Blocked by: p842_create-dialog-framework-and-first-forms.md
 Related: `devTools/assetPipeline/CLAUDE.md` (the encoder, `yarn assets`), `src/_engine/features/texturesets/CLAUDE.md`, `src/_engine/features/text/CLAUDE.md` (font assets), `src/_engine/features/terrain/CLAUDE.md`, `src/_engine/features/instancing/CLAUDE.md` (scatters), `src/_engine/debug/editors/CLAUDE.md` (the material editor's selector)
 
 # Create Forms for Assets

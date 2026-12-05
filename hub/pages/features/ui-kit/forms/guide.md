@@ -28,6 +28,7 @@ in the first download. Three pieces load or carry more:
   [`createRangeSlider`](api:createRangeSlider), [`createRadioGroup`](api:createRadioGroup),
   [`createSegmentedControl`](api:createSegmentedControl),
   [`createSelectField`](api:createSelectField), [`createDropDown`](api:createDropDown),
+  [`createComboboxField`](api:createComboboxField),
   [`createTextField`](api:createTextField), [`createCheckbox`](api:createCheckbox),
   [`createSwitch`](api:createSwitch), [`createMonitor`](api:createMonitor) and
   [`createGraphMonitor`](api:createGraphMonitor).

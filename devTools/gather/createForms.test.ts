@@ -11,6 +11,11 @@ import {
   validateCreateFolder,
   validateCreateId,
 } from '../../src/_engine/debug/create/_dbg__CreateFiles';
+import { cameraCreateForm } from '../../src/_engine/kernel/camera/debug/_dbg__CameraCreateForm';
+import { lightCreateForm } from '../../src/_engine/kernel/light/debug/_dbg__LightCreateForm';
+import { fogCreateForm } from '../../src/_engine/features/fog/debug/_dbg__FogCreateForm';
+import { skyBoxCreateForm } from '../../src/_engine/features/skybox/debug/_dbg__SkyBoxCreateForm';
+import { postFxCreateForm } from '../../src/_engine/features/postfx/debug/_dbg__PostFxCreateForm';
 import { checkTemplateWrite } from '../devFiles/templates';
 import { getCreatedFileLayoutError } from '../layout/layoutRules';
 import { ROOT } from '../paths';
@@ -33,7 +38,105 @@ type CreateFormCase = { file: string; def: CreateFormDef; examples: CreateExampl
  * with at least one filled example. A new form goes here, and on `engineImports.test.ts`' list:
  * the last test fails until it is.
  */
-const CREATE_FORMS: CreateFormCase[] = [];
+const CREATE_FORMS: CreateFormCase[] = [
+  {
+    file: 'src/_engine/kernel/camera/debug/_dbg__CameraCreateForm.ts',
+    def: cameraCreateForm,
+    examples: [
+      {
+        name: 'orthographic, in the cameras folder',
+        id: 'overviewCamera',
+        folder: 'src/app/cameras/',
+        values: {
+          type: 'ORTHOGRAPHIC',
+          frustumSize: 40,
+          near: 1,
+          far: 500,
+          position: { x: 0, y: 100, z: 0 },
+          lookAt: { x: 0, y: 0, z: -1 },
+        },
+      },
+    ],
+  },
+  {
+    file: 'src/_engine/kernel/light/debug/_dbg__LightCreateForm.ts',
+    def: lightCreateForm as CreateFormDef,
+    examples: [
+      {
+        name: 'hemisphere',
+        values: { type: 'HEMISPHERE', color: '#bcd4ff', groundColor: '#3a2f22', intensity: 0.8 },
+      },
+      { name: 'point', values: { type: 'POINT', intensity: 40, distance: 20, castShadow: true } },
+      {
+        name: 'directional, in the lights folder',
+        folder: 'src/app/lights/',
+        values: { type: 'DIRECTIONAL', intensity: 3, castShadow: true },
+      },
+      {
+        name: 'spot with a cookie',
+        values: { type: 'SPOT', intensity: 100, angle: 30, penumbra: 0.3, map: 'someCookie' },
+      },
+    ],
+  },
+  {
+    file: 'src/_engine/features/fog/debug/_dbg__FogCreateForm.ts',
+    def: fogCreateForm as CreateFormDef,
+    examples: [
+      {
+        name: 'linear, manual colour, the default',
+        values: {
+          mode: 'LINEAR',
+          linearNear: 20,
+          linearFar: 300,
+          colorSource: 'MANUAL',
+          color: '#aabbcc',
+          isDefault: true,
+        },
+      },
+      { name: 'exp2', values: { mode: 'EXP2', exp2Density: 0.01 } },
+      {
+        name: 'height, in the fogs folder',
+        folder: 'src/app/fogs/',
+        values: {
+          mode: 'HEIGHT',
+          heightDensity: 0.05,
+          heightBaseHeight: -2,
+          heightMaxOpacity: 0.8,
+        },
+      },
+    ],
+  },
+  {
+    file: 'src/_engine/features/skybox/debug/_dbg__SkyBoxCreateForm.ts',
+    def: skyBoxCreateForm as CreateFormDef,
+    examples: [
+      {
+        name: 'a colour, the default',
+        values: { start: 'COLOR', color: '#203040', isDefault: true },
+      },
+      { name: 'the SPACE preset', values: { start: 'PRESET', preset: 'SPACE' } },
+      {
+        name: 'an equirect, in the toolkit',
+        id: 'eveningSky',
+        folder: 'src/toolkit/skyboxes/eveningSky/',
+        values: { start: 'EQUIRECTANGULAR', textureId: 'eveningSkyHdr' },
+      },
+      { name: 'a cube texture', values: { start: 'CUBE_TEXTURE', textureId: 'desertDunes' } },
+    ],
+  },
+  {
+    file: 'src/_engine/features/postfx/debug/_dbg__PostFxCreateForm.ts',
+    def: postFxCreateForm as CreateFormDef,
+    examples: [
+      {
+        name: 'off, in the postFx folder',
+        id: 'myVignette',
+        folder: 'src/app/postFx/',
+        values: { enabled: false },
+      },
+    ],
+  },
+];
 
 /** The scene the forms are created in, as its JSON is before "Add to scene" */
 const SCENE_ID = 'createFormsTest';

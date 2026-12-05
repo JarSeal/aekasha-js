@@ -1,7 +1,7 @@
 Status: implemented (Phases 1-7)
 Category: Debugger, File system
 Epic: p840_create-and-save-item-or-entity.md
-Blocks: p842_create-dialog-framework-and-first-forms.md (the icons, and the open route "Create and open" calls)
+Blocks: _DONE_p842_create-dialog-framework-and-first-forms.md (the icons, and the open route "Create and open" calls)
 Related: `devTools/devFiles/CLAUDE.md`, `src/_engine/debug/CLAUDE.md` (the Debug tools tab, the edit windows' grid helpers), `devTools/hub/CLAUDE.md` (the API pages' source links)
 
 # Open in Editor and Local Settings
