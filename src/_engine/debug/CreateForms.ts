@@ -176,10 +176,11 @@ export type CreateSceneRef = {
 };
 
 /**
- * A create form: what the Create dialog, the Plus menu and the tabs' Create buttons are made from.
- * @template V the dialog's values, as the form's `toFiles` reads them
+ * What every create form has: its type, its name and place in the menus, and its fields. A form
+ * writes a new file ({@link CreateFileFormDef}) or an entry of the current scene's JSON
+ * ({@link CreateSceneEntryFormDef}).
  */
-export type CreateFormDef<V extends CreateValues = CreateValues> = {
+export type CreateFormBase = {
   /** Unique among the forms: registering it again replaces the form (`'camera'`) */
   type: string;
   /** The type's name for people (`'Camera'`) */
@@ -190,6 +191,18 @@ export type CreateFormDef<V extends CreateValues = CreateValues> = {
   icon?: BuiltInIconName;
   /** The drawer tabs whose Create button offers it */
   tabIds?: readonly string[];
+  /** The type's fields, in order, after the id (and a file's folder) */
+  fields: readonly CreateField[];
+};
+
+/**
+ * A create form of a new asset JSON (and its code files): the id, the folder, its fields and "Add
+ * to scene".
+ * @template V the dialog's values, as the form's `toFiles` reads them
+ */
+export type CreateFileFormDef<V extends CreateValues = CreateValues> = CreateFormBase & {
+  /** A file form (the default) */
+  kind?: 'FILE';
   /** The dev index type(s) its id must not collide with (`['texture', 'textureArray',
    * 'textureAtlas']`: one id space) */
   idSpace: string | readonly string[];
@@ -198,8 +211,6 @@ export type CreateFormDef<V extends CreateValues = CreateValues> = {
   /** Its JSON Schema's name in `.schemas/` (`'skyBox'` for `skyBox.schema.json`): the dialog
    * writes the `$schema` relative to the file. None: no `$schema`. */
   schema?: string;
-  /** The type's fields, in order, after the id and the folder */
-  fields: readonly CreateField[];
   /** The folder field's first value (repo-relative, `/`-terminated: the scene's folder, the app's
    * type folder) */
   defaultFolder(ctx: CreateContext): string;
@@ -228,13 +239,45 @@ export type CreateFormDef<V extends CreateValues = CreateValues> = {
   reloadSceneId?(values: V, ctx: CreateContext): string | null;
 };
 
+// p845 D6
+/**
+ * A create form of an entry in the current scene JSON's list (a physics body without a mesh, a
+ * joint): the id and its fields, the entry appended to `entryList` in one write of the scene JSON
+ * (against the file as read), and the reload back to the scene. Its fields' `jsonPath`s are
+ * relative to the entry (`colliders.0.hx`). The scene needs a JSON file.
+ * @template V the dialog's values, as the form's `toEntry` reads them
+ */
+export type CreateSceneEntryFormDef<V extends CreateValues = CreateValues> = CreateFormBase & {
+  /** A scene entry form */
+  kind: 'SCENE_ENTRY';
+  /** The scene JSON's list the entry is appended to (`'physicsBodies'`); made when missing */
+  entryList: string;
+  /** The entry, its id included where the list keeps it (`ctx.id`). Pure: called on every change
+   * and by the forms' test. */
+  toEntry(values: V, ctx: CreateContext): Record<string, unknown>;
+  /** The ids the new one can't have besides the list's entries' own `id`s (an app id another
+   * entity of the scene has), from the scene as the development data has it (its lists resolved,
+   * its latest save entry applied). Pure. */
+  takenIds?(scene: Record<string, unknown>): readonly string[];
+};
+
+/**
+ * A create form: what the Create dialog, the Plus menu and the tabs' Create buttons are made from.
+ * A new file ({@link CreateFileFormDef}, the default) or an entry of the scene JSON
+ * ({@link CreateSceneEntryFormDef}, `kind: 'SCENE_ENTRY'`).
+ * @template V the dialog's values, as the form's `toFiles` or `toEntry` reads them
+ */
+export type CreateFormDef<V extends CreateValues = CreateValues> =
+  | CreateFileFormDef<V>
+  | CreateSceneEntryFormDef<V>;
+
 const createForms = new Map<string, CreateFormDef>();
 
 /**
  * Registers a create form: the Plus menu lists it, the tabs it names get a Create button for it,
  * and {@link openCreateDialog} opens its dialog. Works at any time, also before the debugger loads
  * (register from a debug module or a feature's `onDebug` hook); a no-op in a production build.
- * @template V the dialog's values, as the form's `toFiles` reads them
+ * @template V the dialog's values, as the form's `toFiles` or `toEntry` reads them
  * @returns a function that removes the form
  * @example
  * ```ts
@@ -262,7 +305,7 @@ const createForms = new Map<string, CreateFormDef>();
 export const registerCreateForm = <V extends CreateValues>(def: CreateFormDef<V>): (() => void) => {
   // Folds the map out of a production build
   if (!__AEK_DEBUG__) return () => undefined;
-  // The values are the dialog's: `toFiles` reads them as `V`
+  // The values are the dialog's: `toFiles` or `toEntry` reads them as `V`
   const stored = def as unknown as CreateFormDef;
   createForms.set(def.type, stored);
   // The Plus tool: off while no form is registered
@@ -308,7 +351,8 @@ const loadCreateDialog = () => {
 /**
  * Opens the Create dialog of a registered form (debug env only): the id, the folder, the form's
  * fields and "Add to scene", then Create (or Create and open, in the editor) writes its files
- * through the dev file server, and the page reloads after the gather. One dialog at a time: with
+ * through the dev file server, and the page reloads after the gather. A scene entry form's dialog
+ * has no folder: Create appends the entry to the current scene JSON's list. One dialog at a time: with
  * one open, it's brought back, and asked whether to drop its values when another type or a preset
  * is asked for. An unknown type is a warning.
  * @param type the form's `type`
@@ -327,7 +371,7 @@ export const openCreateDialog = (type: string, preset?: CreateValues): void =>
 // p843 D8
 /**
  * A create, as its opener hears it: the new id and the files written (repo-relative, the JSON
- * first, a scene JSON "Add to scene" changed last).
+ * first, a scene JSON "Add to scene" changed last; a scene entry form's, the scene JSON).
  * @internal
  */
 export type CreateDialogResult = { id: string; paths: string[] };

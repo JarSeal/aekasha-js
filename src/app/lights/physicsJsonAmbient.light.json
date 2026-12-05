@@ -1,0 +1,15 @@
+{
+  "$schema": "../../../.schemas/light.schema.json",
+  "lightProps": {
+    "type": "AMBIENT",
+    "color": "#dfe8ff",
+    "intensity": 0.4
+  },
+  "entityOpts": {
+    "appId": "physicsJsonAmbient",
+    "debugData": {
+      "name": "Physics in JSON ambient fill",
+      "description": "Low fill of the physicsJson and physicsJsonCode scenes, so the shadowed sides aren't black."
+    }
+  }
+}

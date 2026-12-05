@@ -99,7 +99,18 @@ export const buildDevIndex = (ctx: GatherContext, reg: Registries): DevIndexRow[
   }
   addAll('camera', reg.cameras);
   addAll('light', reg.lights);
-  addAll('geometry', reg.geometries);
+  // p845 D6: a geometry's type, which the physics mesh form's "From the geometry" shape reads
+  for (const [id, geometry] of Object.entries(reg.geometries)) {
+    if (!geometry.__sourcePath) continue;
+    const name = getName(geometry.geoProps);
+    rows.push({
+      type: 'geometry',
+      id,
+      ...(name ? { name } : {}),
+      sourcePath: geometry.__sourcePath,
+      geometryType: geometry.geoProps.type,
+    });
+  }
   for (const [id, texture] of Object.entries(reg.textures)) {
     if (!texture.__sourcePath) continue;
     const previewUrl = getTexturePreviewUrl(ctx, texture);

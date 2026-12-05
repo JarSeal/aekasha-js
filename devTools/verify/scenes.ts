@@ -49,18 +49,22 @@ import {
   type BaselineFile,
   findBackendHashMismatches,
   getBaseline,
+  getChromiumEntry,
   getResultPaths,
   readJSON,
   recordBaseline,
   RunAbort,
   type RunResult,
+  runKey,
   type RunStatus,
 } from './sceneBaseline';
 import { isAllowed, type LoadContext, runOne } from './sceneRun';
 import {
   checkCrossTargetHashes,
+  checkSameHashes,
   getSceneConfigs,
   getSceneTargets,
+  getTargetSceneId,
   parseSceneRunArgs,
   type SceneTarget,
   selectTargets,
@@ -202,6 +206,14 @@ const main = async () => {
       `scenes.config.ts names scene(s) the data doesn't have: ${unknown.join(', ')} (renamed or removed?)`
     );
   }
+  const unknownSameHash = Object.entries(SCENE_VERIFY_CONFIG).flatMap(([id, config]) =>
+    config.sameHashAs && !(getTargetSceneId(config.sameHashAs.run) in generated.scenes)
+      ? [`${id}'s sameHashAs ${config.sameHashAs.run}`]
+      : []
+  );
+  if (unknownSameHash.length) {
+    fail(`scenes.config.ts names scene(s) the data doesn't have: ${unknownSameHash.join(', ')}`);
+  }
 
   const isFirefox = args.browser === 'firefox';
   const baselines = new Map<Backend, BaselineFile>();
@@ -284,6 +296,24 @@ const main = async () => {
   }
 
   const backend = ctx.backend ?? requested;
+  // Before the recording: a run whose hash isn't its sameHashAs run's fails, and isn't recorded
+  const sameHashFindings = checkSameHashes(results, (runName, config) =>
+    isFirefox
+      ? getChromiumEntry(ctx, runKey(runName, config))?.entry
+      : getBaseline(ctx, backend).entries[runKey(runName, config)]
+  );
+  if (sameHashFindings.length) out('');
+  for (const { result, failure, warning } of sameHashFindings) {
+    const label = `${result.sceneId} ${DIM}${result.config}${RESET}`;
+    if (failure) {
+      result.status = 'FAIL';
+      result.failures.push(failure);
+      out(`${RED}✗ ${label}${RED}: ${failure}${RESET}`);
+    } else if (warning) {
+      result.warnings.push(warning);
+      out(`${YELLOW}! ${label}${YELLOW}: ${warning}${RESET}`);
+    }
+  }
   if (args.update && !aborted) {
     recordBaseline({
       paths: getResultPaths(backend),

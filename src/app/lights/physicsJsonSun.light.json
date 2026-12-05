@@ -1,0 +1,22 @@
+{
+  "$schema": "../../../.schemas/light.schema.json",
+  "lightProps": {
+    "type": "DIRECTIONAL",
+    "color": "#fff2d9",
+    "intensity": 3,
+    "position": { "x": 15, "y": 30, "z": 20 },
+    "targetPos": { "x": 0, "y": 0, "z": 0 },
+    "castShadow": true,
+    "shadowPreset": "HIGH",
+    "shadowCameraNearFar": [1, 80],
+    "shadowCameraFrustum": [-25, 25, 25, -25],
+    "shadowIntensity": 0.8
+  },
+  "entityOpts": {
+    "appId": "physicsJsonSun",
+    "debugData": {
+      "name": "Physics in JSON sun",
+      "description": "Directional shadow-casting sun of the physicsJson and physicsJsonCode scenes, its shadow frustum sized to their 40 × 24 m ground."
+    }
+  }
+}

@@ -19,6 +19,7 @@ import { runInPhysicsCreationScope } from '../../kernel/ecs/PhysicsTierAccess';
 import type { FeatureContext } from '../../kernel/init/Features';
 import {
   createRigidBodySync,
+  createRigidBodyWithColliders,
   createRigidBodyWithCollidersSync,
   deleteRigidBodies,
   deleteRigidBodiesSync,
@@ -39,6 +40,7 @@ import {
   physicsToTransformSystem,
   reconcilePhysicsEntitiesAfterRestore,
 } from './PhysicsEntity';
+import { packInteractionGroups } from './InteractionGroups';
 import { createJointSync, deleteJoint, deleteJointSync } from './PhysicsJoints';
 import {
   createMultibodyJoint,
@@ -487,6 +489,32 @@ describe('the facade (MAIN_THREAD)', () => {
     await resetPhysicsWorld();
     expect(getPhysicsWorld().getMaxCcdSubstepsSync()).toBe(0);
     getPhysicsState().maxCcdSubsteps = 3;
+  });
+
+  it("p845 D5: a sensor's collision groups filter what it detects", async () => {
+    await resetPhysicsWorld();
+    // The sensor is in group 0 and sees group 1; the balls float inside it (gravity off)
+    const {
+      colliders: [sensor],
+    } = await createRigidBodyWithColliders({ rigidType: 'FIXED' }, [
+      { type: 'BALL', radius: 2, isSensor: true, collisionGroups: packInteractionGroups([0], [1]) },
+    ]);
+    const ballAt = (x: number, collisionGroups?: number) =>
+      createRigidBodyWithColliders(
+        { rigidType: 'DYNAMIC', gravityScale: 0, translation: { x, y: 0, z: 0 } },
+        [{ type: 'BALL', radius: 0.25, ...(collisionGroups !== undefined && { collisionGroups }) }]
+      ).then(({ colliders }) => colliders[0]);
+    const seen = await ballAt(-1, packInteractionGroups([1], [0]));
+    const filtered = await ballAt(0, packInteractionGroups([2], [0]));
+    const ungrouped = await ballAt(1);
+    expect(seen.collisionGroupsSync()).toBe(0x0002_0001);
+    // Rapier's default: every group
+    expect(ungrouped.collisionGroupsSync()).toBe(0xffff_ffff);
+    const pw = getPhysicsWorld();
+    pw.step();
+    expect(pw.intersectionPairSync(sensor, seen)).toBe(true);
+    expect(pw.intersectionPairSync(sensor, filtered)).toBe(false);
+    expect(pw.intersectionPairSync(sensor, ungrouped)).toBe(true);
   });
 
   it('p102: the world bounds hand their exits to the handler at the next flush, in order', async () => {

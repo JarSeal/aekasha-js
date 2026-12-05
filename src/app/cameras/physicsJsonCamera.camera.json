@@ -1,0 +1,19 @@
+{
+  "$schema": "../../../.schemas/camera.schema.json",
+  "camProps": {
+    "type": "PERSPECTIVE",
+    "fov": 55,
+    "near": 0.1,
+    "far": 200,
+    "position": { "x": 0, "y": 9, "z": 19 },
+    "lookAtPoint": { "x": 0, "y": 2, "z": -1 },
+    "active": true
+  },
+  "entityOpts": {
+    "appId": "physicsJsonCamera",
+    "debugData": {
+      "name": "Physics in JSON camera",
+      "description": "Static camera over the physicsJson and physicsJsonCode scenes' ground: the same view of the JSON objects and their copy made in code."
+    }
+  }
+}

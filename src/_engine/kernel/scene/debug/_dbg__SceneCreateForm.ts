@@ -7,7 +7,7 @@
 // the new scene unless its toggle is off. Pure (types and the dialog's path helpers): the forms'
 // test (`devTools/gather/createForms.test.ts`) runs it against the scene schema, the layout rules
 // and the template check. `_dbg__DebugTools.ts` registers it.
-import type { CreateContext, CreateFormDef } from '../../../debug/CreateForms';
+import type { CreateContext, CreateFileFormDef } from '../../../debug/CreateForms';
 import { getTslFilePath, TEMPLATE_VAR_PATTERN } from '../../../debug/create/_dbg__CreateFiles';
 
 /** The scene form's values */
@@ -79,7 +79,7 @@ const getCopiedLists = (sceneId: string, ctx: CreateContext) =>
   ctx.index.find((row) => row.type === 'scene' && row.id === sceneId)?.sceneLists ?? {};
 
 /** The Create dialog's form of a `*.scene.json` and its scene file. */
-export const sceneCreateForm: CreateFormDef<SceneCreateValues> = {
+export const sceneCreateForm: CreateFileFormDef<SceneCreateValues> = {
   type: 'scene',
   label: 'Scene',
   group: 'SCENE',

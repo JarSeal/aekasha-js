@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import type { CreateFormDef } from '../../../debug/CreateForms';
+import type { CreateFileFormDef } from '../../../debug/CreateForms';
 import type { DevIndexRow } from '../../../debug/DevFilesProtocol';
 import {
   buildCreateWrites,
@@ -9,7 +9,7 @@ import {
 } from '../../../debug/create/_dbg__CreateFiles';
 import { meshCreateForm } from './_dbg__MeshCreateForm';
 
-const def = meshCreateForm as CreateFormDef;
+const def = meshCreateForm as unknown as CreateFileFormDef;
 
 const INDEX: DevIndexRow[] = [
   { type: 'geometry', id: 'rock', sourcePath: 'src/app/geometries/rock.geometry.json' },

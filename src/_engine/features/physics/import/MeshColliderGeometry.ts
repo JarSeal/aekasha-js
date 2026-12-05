@@ -1,27 +1,12 @@
 import type * as THREE from 'three/webgpu';
 import { lwarn } from '../../../utils/Logger';
 import type { ColliderParams } from '../types/PhysicsColliderTypes';
-import type { ImportedGeometryInfo, Vector3Like } from '../../../kernel/assets/import/ImportTypes';
-import { getColliderBounds, toSpineAxis } from './ColliderBounds';
+import type { ImportedGeometryInfo } from '../../../kernel/assets/import/ImportTypes';
+import { getColliderBounds, readScaledPositions, toSpineAxis } from './ColliderBounds';
 import { deriveHeightfield } from './HeightfieldFromGeometry';
 
 /** What a collider's shape is derived from: a registered geometry and its node's metadata. */
 export type ColliderSource = { geometry: THREE.BufferGeometry; info: ImportedGeometryInfo };
-
-/**
- * The geometry's positions × node scale as floats. Reads through the attribute getters, so
- * interleaved and quantized (normalized integer) positions come out right too.
- */
-const readScaledPositions = (geometry: THREE.BufferGeometry, scale: Vector3Like) => {
-  const position = geometry.getAttribute('position');
-  const vertices = new Float32Array(position.count * 3);
-  for (let i = 0; i < position.count; i++) {
-    vertices[i * 3] = position.getX(i) * scale.x;
-    vertices[i * 3 + 1] = position.getY(i) * scale.y;
-    vertices[i * 3 + 2] = position.getZ(i) * scale.z;
-  }
-  return vertices;
-};
 
 /**
  * Shape data for TRIMESH/HEIGHTFIELD/CONVEXHULL, which the Physics API can't infer, read from the

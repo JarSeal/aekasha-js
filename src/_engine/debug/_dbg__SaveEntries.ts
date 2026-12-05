@@ -88,20 +88,24 @@ export type SceneAssetKind =
   | { list: 'fogs'; registry: 'fogs' }
   | { list: 'materials'; registry: 'materials' }
   | { list: 'cameras'; registry: 'cameras' }
-  | { list: 'lights'; registry: 'lights' };
+  | { list: 'lights'; registry: 'lights' }
+  | { list: 'meshes'; registry: 'meshes' };
 
 type DevData = { scenes: { [id: string]: Obj | undefined } } & {
   [registry: string]: { [id: string]: { __sourcePath?: string } | undefined } | undefined;
 };
 
-/** A resolved camera's or light's props key: its id is the props' `appId`, else the entity's */
+// p845: a mesh's, for its physics body's file link
+/** A resolved camera's, light's or mesh's props key: its id is the props' `appId`, else the
+ * entity's */
 const PROPS_KEYS: { [list: string]: string | undefined } = {
   cameras: 'camProps',
   lights: 'lightProps',
+  meshes: 'props',
 };
 
 /** The id of an entry of a scene's list (resolved or in its JSON): an id, an inline object's `id`,
- * a camera's or light's app id (its props', else its entity's) */
+ * a camera's, light's or mesh's app id (its props', else its entity's) */
 export const getListItemId = (list: string, item: unknown) => {
   if (!isObj(item)) return item;
   const propsKey = PROPS_KEYS[list];
@@ -252,7 +256,7 @@ export const findSceneEntrySource = (sceneId: string, entryId: string): SourceFi
 
 /**
  * The JSON an asset a scene lists is written in, for its file link: its own file, or for one
- * written inline the scene JSON at its id (`"appId": "<id>"` for a camera or a light). Null when
+ * written inline the scene JSON at its id (`"appId": "<id>"` for a camera, a light or a mesh). Null when
  * the scene JSON doesn't list it (made in code) or the data has no paths. Unlike
  * `findSceneAssetFile`, an inline asset's is where it is now, not where its save moves it.
  */

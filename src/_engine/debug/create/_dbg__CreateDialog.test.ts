@@ -119,7 +119,7 @@ import type { CMPHandle } from '../../ui/core/CMPTypes';
 import { createHudRoot, getHUDRootCMP } from '../../ui/core/HUD';
 import { registerBuiltInIcons } from '../../ui/core/icons/SvgIcon';
 import { dispatchKey, stubKitDomAsync } from '../../ui/testing/KitDom';
-import type { CreateDialogOpts, CreateFormDef } from '../CreateForms';
+import type { CreateDialogOpts, CreateFormDef, CreateSceneEntryFormDef } from '../CreateForms';
 import { DevFilesError } from '../DevFiles';
 import { CREATE_DIALOG_ID, _openCreateDialog } from './_dbg__CreateDialog';
 
@@ -602,6 +602,118 @@ describe('a fixed folder, the code file opened and the reload’s scene (p844 D1
     const event = { files: [otherPath], status: 'done', willReload: true };
     for (const fn of files.gatherListeners) await fn(event);
     expect(files.log.filter((line) => line.startsWith('keep'))).toEqual([]);
+  });
+});
+
+// p845 D6
+describe('a scene entry form', () => {
+  const TRIGGER: CreateSceneEntryFormDef = {
+    kind: 'SCENE_ENTRY',
+    type: 'trigger',
+    label: 'Trigger',
+    group: 'PHYSICS',
+    fields: [
+      { key: 'size', jsonPath: 'colliders.0.hx', kind: 'number', label: 'Half size', default: 1 },
+    ],
+    entryList: 'physicsBodies',
+    toEntry: (values, ctx) => ({ id: ctx.id, colliders: [{ type: 'BOX', hx: values.size }] }),
+  };
+  const ENTRY = { id: 'gate', colliders: [{ type: 'BOX', hx: 1 }] };
+
+  beforeEach(() => {
+    scenes.forest.physicsBodies = [{ id: 'wall' }];
+  });
+  afterEach(() => {
+    delete scenes.forest.physicsBodies;
+  });
+
+  it('has the id and its fields, no folder or “Add to scene”, and the scene JSON it changes', async () => {
+    const elem = await open(TRIGGER);
+    expect(dialogs.props.get(CREATE_DIALOG_ID)!.title).toBe('Create trigger');
+    expect(getField(elem, 'Folder')).toBeUndefined();
+    expect(elem.querySelector('.aekCheckbox')).toBeNull();
+    expect(elem.querySelector('h3')!.textContent).toBe('Will change');
+    expect(willCreate(elem)).toEqual(['An id first']);
+    typeId(elem, 'wall');
+    expect(willCreate(elem)).toEqual(['An id first']);
+    // Checked before the server
+    await submit(elem);
+    expect(files.log).toEqual([]);
+    expect(getError(elem, 'Id')).toBe('“wall” is taken by another of the scene’s physicsBodies');
+    typeId(elem, 'gate');
+    // (The form's summary still lists the submit's error, in a list of its own)
+    expect(willCreate(elem)).toContain(`${SCENE_PATH} (an entry in physicsBodies)`);
+  });
+
+  it('appends the entry to the scene JSON as read, against its hash; a toast, closed', async () => {
+    const results: unknown[] = [];
+    const elem = await open(TRIGGER, undefined, (result) => results.push(result));
+    typeId(elem, 'gate');
+    await submit(elem);
+    const writes = [
+      {
+        path: SCENE_PATH,
+        json: { id: 'forest', cameras: ['mainCam'], __saveData: {}, physicsBodies: [ENTRY] },
+        expectedHash: 'h1',
+      },
+    ];
+    expect(files.log).toEqual([
+      `read ${SCENE_PATH}`,
+      `dryRun ${JSON.stringify(writes)}`,
+      `write ${JSON.stringify(writes)}`,
+    ]);
+    expect(toasts).toEqual([
+      { type: 'success', title: 'Created', message: 'gate in Forest’s physicsBodies' },
+    ]);
+    expect(results).toEqual([{ id: 'gate', paths: [SCENE_PATH] }]);
+    expect(dialogs.closed).toEqual([CREATE_DIALOG_ID]);
+  });
+
+  it('opens the scene JSON for “Create and open”', async () => {
+    const elem = await open(TRIGGER);
+    typeId(elem, 'gate');
+    getButton(elem, 'Create and open').click();
+    await flush();
+    expect(files.opened).toEqual([SCENE_PATH]);
+  });
+
+  it('shows a schema issue in the entry on its field, one elsewhere on the form', async () => {
+    const elem = await open(TRIGGER);
+    typeId(elem, 'gate');
+    files.dryRun = new DevFilesError('INVALID_SCHEMA', 'Invalid', [
+      {
+        path: SCENE_PATH,
+        issues: [
+          { path: 'physicsBodies.0.colliders.0.hx', message: 'Too small' },
+          { path: 'physicsBodies.0.id', message: 'Taken' },
+          { path: 'cameras.0', message: 'Unknown camera' },
+        ],
+      },
+    ]);
+    await submit(elem);
+    expect(getError(elem, 'Half size')).toBe('Too small');
+    expect(getError(elem, 'Id')).toBe('Taken');
+    expect(summary(elem)).toContain(`${SCENE_PATH}: cameras.0: Unknown camera`);
+    expect(dialogs.closed).toEqual([]);
+  });
+
+  it('refuses a scene whose save entry replaces the list, keeping the dialog', async () => {
+    files.sceneJson = {
+      sha256: 'h1',
+      json: { id: 'forest', __saveData: { forest: [{ physicsBodies: [] }] } },
+    };
+    const elem = await open(TRIGGER);
+    typeId(elem, 'gate');
+    await submit(elem);
+    expect(summary(elem)).toContain('replaces its "physicsBodies"');
+    expect(files.log).toEqual([`read ${SCENE_PATH}`]);
+  });
+
+  it('turns Create off for a scene without a JSON file', async () => {
+    delete scenes.forest.__sourcePath;
+    const elem = await open(TRIGGER);
+    expect(getButton(elem, 'Create').getAttribute('aria-disabled')).toBe('true');
+    expect(summary(elem)).toContain('the scene has no JSON file');
   });
 });
 

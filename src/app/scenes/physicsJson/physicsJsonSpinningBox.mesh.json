@@ -1,0 +1,18 @@
+{
+  "$schema": "../../../../.schemas/mesh.schema.json",
+  "props": {
+    "geo": {
+      "id": "physicsJsonCubeGeo",
+      "type": "BOX",
+      "params": { "width": 1, "height": 1, "depth": 1 }
+    },
+    "mat": "triplanarCheckerboard",
+    "castShadow": true,
+    "receiveShadow": true,
+    "position": { "x": -9, "y": 3, "z": 4 },
+    "physics": {
+      "body": { "rigidType": "DYNAMIC", "angvel": { "x": 1, "y": -2, "z": 20 } },
+      "colliders": [{ "type": "BOX", "restitution": 0.5, "friction": 0 }]
+    }
+  }
+}

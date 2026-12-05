@@ -53,6 +53,23 @@ export const toSpineAxis = (value: unknown): SpineAxis | undefined => {
   return axis === 'x' || axis === 'y' || axis === 'z' ? axis : undefined;
 };
 
+/**
+ * The geometry's positions × scale as floats, for a TRIMESH's or a CONVEXHULL's vertices. Reads
+ * through the attribute getters, so interleaved and quantized (normalized integer) positions come
+ * out right too.
+ * @internal
+ */
+export const readScaledPositions = (geometry: THREE.BufferGeometry, scale: Vector3Like) => {
+  const position = geometry.getAttribute('position');
+  const vertices = new Float32Array(position.count * 3);
+  for (let i = 0; i < position.count; i++) {
+    vertices[i * 3] = position.getX(i) * scale.x;
+    vertices[i * 3 + 1] = position.getY(i) * scale.y;
+    vertices[i * 3 + 2] = position.getZ(i) * scale.z;
+  }
+  return vertices;
+};
+
 // The geometry's bounds: its cached ones, or three's measure of a geometry sharing only its
 // positions, so nothing is written to the node's geometry
 const readBounds = (geometry: THREE.BufferGeometry) => {
@@ -122,4 +139,39 @@ export const getColliderBounds = (
     default:
       return undefined;
   }
+};
+
+// p845 D2
+/**
+ * Where a primitive collider measured by {@link getColliderBounds} sits off its mesh's origin: the
+ * centre of the geometry's bounding box (a sphere's: its bounding sphere's) × scale, or undefined
+ * when it's at the origin (within 1e-6) or the shape isn't a primitive.
+ * @internal
+ */
+export const getColliderBoundsCentre = (
+  type: ColliderParams['type'],
+  geometry: THREE.BufferGeometry,
+  scale: Vector3Like
+): Vector3Like | undefined => {
+  if (!geometry.getAttribute('position')) return undefined;
+  let centre: THREE.Vector3;
+  switch (type) {
+    case 'BALL':
+    case 'SPHERE':
+      centre = readBounds(geometry).sphere.center.clone();
+      break;
+    case 'CUBOID':
+    case 'BOX':
+    case 'CAPSULE':
+    case 'CONE':
+    case 'CYLINDER':
+      centre = readBounds(geometry).box.getCenter(new THREE.Vector3());
+      break;
+    default:
+      return undefined;
+  }
+  centre.set(centre.x * scale.x, centre.y * scale.y, centre.z * scale.z);
+  return Math.max(Math.abs(centre.x), Math.abs(centre.y), Math.abs(centre.z)) < 1e-6
+    ? undefined
+    : { x: centre.x, y: centre.y, z: centre.z };
 };

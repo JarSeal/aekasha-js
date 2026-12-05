@@ -2476,6 +2476,9 @@ describe('p842 D5: the dev index', () => {
       cells: [{ id: 'crack', rect: [0, 0, 128, 128], sources: { albedo: 'crackSrc' } }],
     },
     'app/materials/m.material.json': material('m', { debugData: { name: 'Material M' } }),
+    'app/geometries/ball.geometry.json': {
+      geoProps: { type: 'SPHERE', params: { radius: 1 }, debugData: { name: 'A ball' } },
+    },
     'app/fogs/valley.fog.json': { mode: 'LINEAR' },
     'app/skyboxes/clear.skybox.json': { base: { type: 'COLOR', color: '#000000' } },
     'app/postFx/glow.postFx.json': { id: 'glow', tslFile: 'postFx/glow.tsl.ts' },
@@ -2492,6 +2495,7 @@ describe('p842 D5: the dev index', () => {
       'scene:a',
       'camera:cam',
       'light:sun',
+      'geometry:ball',
       'texture:crackSrc',
       'texture:rock',
       'textureAtlas:decals',
@@ -2513,6 +2517,8 @@ describe('p842 D5: the dev index', () => {
     });
     expect(byId['camera:cam'].name).toBe('The camera');
     expect(byId['material:m'].name).toBe('Material M');
+    // p845 D6: the physics mesh form's shape from the geometry
+    expect(byId['geometry:ball']).toMatchObject({ name: 'A ball', geometryType: 'SPHERE' });
     expect(byId['texture:decals.mask'].sourcePath).toBe(
       'src/app/textures/decals.textureAtlas.json'
     );

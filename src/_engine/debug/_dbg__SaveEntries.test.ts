@@ -8,6 +8,8 @@ const data = vi.hoisted(() => ({
       cameras: [{ camProps: { type: 'PERSPECTIVE', fov: 50, appId: 'cam' } }],
       // An inline light whose app id is only its entity's
       lights: [{ lightProps: { type: 'AMBIENT' }, entityOpts: { appId: 'inlineLight' } }],
+      // Resolved meshes: a listed one's app id is its id (p845)
+      meshes: [{ props: { appId: 'inlineCrate' } }, { props: { appId: 'listedBox' } }],
       __sourcePath: 'src/app/scenes/sceneA/sceneA.scene.json',
       __inlineAssets: { skyboxes: ['inlineSky', 'takenSky', 'clashSky'], lights: ['inlineLight'] },
     },
@@ -24,6 +26,7 @@ const data = vi.hoisted(() => ({
   postFx: { ao: { __sourcePath: 'src/app/postFx/ao.postFx.json' } },
   cameras: { cam: { __sourcePath: 'src/app/cameras/cam.camera.json' } },
   lights: {},
+  meshes: { listedBox: { __sourcePath: 'src/app/meshes/listedBox.mesh.json' } },
 }));
 vi.mock(import('../kernel/scene/Scene'), async (importOriginal) => ({
   ...(await importOriginal()),
@@ -224,6 +227,17 @@ describe('the JSON a file link opens (p841 D7)', () => {
     expect(
       findSceneAssetSource({ list: 'postFx', registry: 'postFx' }, 'sceneA', 'inlinePass')
     ).toEqual({ path: SCENE_PATH, search: '"id": "inlinePass"' });
+  });
+
+  it('finds a mesh by its props’ app id: its file, or the scene JSON at it (p845)', () => {
+    const meshes = { list: 'meshes', registry: 'meshes' } as const;
+    expect(findSceneAssetSource(meshes, 'sceneA', 'listedBox')).toEqual({
+      path: 'src/app/meshes/listedBox.mesh.json',
+    });
+    expect(findSceneAssetSource(meshes, 'sceneA', 'inlineCrate')).toEqual({
+      path: SCENE_PATH,
+      search: '"appId": "inlineCrate"',
+    });
   });
 
   it('has none for an asset the scene JSON doesn’t list or data without paths', () => {

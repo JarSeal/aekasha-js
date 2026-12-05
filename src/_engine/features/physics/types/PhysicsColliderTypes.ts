@@ -1,5 +1,7 @@
 import type { PhysicsBridge, PhysRotation, PhysVector } from './PhysicsCommonTypes';
 import type { TempContactForceEvent } from './PhysicsEventTypes';
+// eslint-disable-next-line @typescript-eslint/no-unused-vars -- the JSDoc's {@link packInteractionGroups} resolves through it (a type import: InteractionGroups imports this file)
+import type { packInteractionGroups } from '../InteractionGroups';
 
 /**
  * A collider's shape type, as {@link ColliderAPI.shapeType} returns it (Rapier's numbers).
@@ -395,6 +397,19 @@ export type ColliderParams = ShapeParams & {
 
   /** Whether the collider is a sensor or not */
   isSensor?: boolean;
+
+  /**
+   * Which colliders it has contacts and sensor intersections with at all, as
+   * {@link packInteractionGroups} packs them (default every group, Rapier's `0xffffffff`).
+   */
+  collisionGroups?: InteractionGroupsAPI;
+
+  /**
+   * Which of its contacts push it apart, packed as `collisionGroups` (default every group): a
+   * contact the solver groups filter out is still detected and still sends its events, but the
+   * two pass through each other.
+   */
+  solverGroups?: InteractionGroupsAPI;
 
   /** Enables collision events, if collisionEventFn is defined this is enabled automatically */
   enableCollisionActiveEvents?: boolean;

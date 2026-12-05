@@ -96,6 +96,18 @@ const ALLOWED_MODULES: Record<string, AllowedModule> = {
     reason:
       'the mesh’s create form, which the create forms’ test runs against the mesh schema (p843 D3); it imports types and the dialog’s scene refs helper (`_dbg__CreateFiles.ts`)',
   },
+  'src/_engine/features/physics/debug/_dbg__PhysicsMeshCreateForm.ts': {
+    reason:
+      'the physics mesh object’s create form, which the create forms’ test runs against the mesh schema (p845 D6); it imports types, the mesh form’s descriptor (`_dbg__MeshCreateForm.ts`) and the collider fields physics’ forms share (`_dbg__PhysicsColliderFields.ts`, types only)',
+  },
+  'src/_engine/features/physics/debug/_dbg__PhysicsBodyCreateForm.ts': {
+    reason:
+      'the scene physics body’s create form, which the create forms’ test runs against the scene schema (p845 D6); it imports types and the collider fields physics’ forms share (`_dbg__PhysicsColliderFields.ts`, types only)',
+  },
+  'src/_engine/features/physics/debug/_dbg__PhysicsJointCreateForm.ts': {
+    reason:
+      'the scene joint’s create form, which the create forms’ test runs against the scene schema (p845 D6); it imports the joint axes and multibody types (`PhysicsSchema.ts`, zod) and types',
+  },
   'src/_engine/features/terrain/debug/_dbg__DecalSetCreateForm.ts': {
     reason:
       'the decal set’s create form, which the create forms’ test runs against the decal set schema (p843 D4); it imports the defaults (`DecalSetSchema.ts`, zod) and types',

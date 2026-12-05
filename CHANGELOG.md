@@ -4,6 +4,54 @@ One entry per branch merged to `main`, newest first, written in that branch's PR
 
 Earlier releases are only recorded in the git history.
 
+## 2026-12-06 — p845_physics-objects-in-scene-json (p845 Phases 1-9)
+
+Physics objects as data (p845, the p840 epic's fifth child). A mesh JSON's `physics` gives the mesh a body and colliders, their sizes from its geometry; a scene JSON's `physicsBodies` are bodies without a mesh, and its `joints` join bodies named by app id. Colliders get collision and solver groups, in JSON and in code. The scene load makes all of it before its first step, so a scene declared in JSON is as deterministic as one made in code: the new `physicsJson` scene and its code-made twin give the same probe hash. The Physics API tab's Create menu makes all three.
+
+### Engine 6.44.0 (Sunset)
+
+**Added**
+
+- **A mesh's `physics`** (a `*.mesh.json`'s `props`, an inline scene mesh's, or `createMeshEntity`'s props in code): `body` (`rigidType` and the body's state: velocities, gravity scale, added mass, locks, damping, dominance, CCD; none is a `FIXED` body), `colliders` (box, ball, capsule, cone, cylinder; `TRIMESH` and `CONVEXHULL` with `fromGeometry: true`), and on a `DYNAMIC` body `tier` and `worldBounds` (`DELETE` or `DISABLE`). The body starts at the mesh, and the mesh's `appId` names it.
+  - A collider's missing sizes come from the mesh's geometry: from its `createGeometry` params when the geometry is the collider's own shape (as `createPhysicsEntity` with a `target` takes them), else from its bounds, the mesh's scale included. A collider sized from the bounds is centred on them.
+  - A persistent mesh gets no body and a warning. Without `physics()`, a code-made mesh's `physics` warns once.
+- **A scene's `physicsBodies`:** bodies without a mesh (`id`, `name`, `position`, `rotation` or `quaternion`, and the same `body`, `colliders`, `tier` and `worldBounds`), each collider giving its sizes. An id twice fails the gather, and an id another entity has is skipped with an error.
+- **A scene's `joints`:** `IMPULSE` (every type) or `MULTIBODY` (fixed, revolute, prismatic, spherical) joints between two app ids, with the type's data, `contactsEnabled`, a generic joint's `axesMask` as axis names, and an impulse revolute or prismatic joint's `limits` and `motor`. A missing body is logged and skipped. A streaming scene's joints are skipped with an error.
+- **Collision and solver groups:** `ColliderParams.collisionGroups` and `solverGroups` (a packed number, on both worker targets), and `packInteractionGroups(memberships, filter)` with the `InteractionGroupsAPI` type on `aekasha/physics`. In JSON: `{ memberships, filter }` (groups 0-15) or the packed number.
+- The data types `PhysicsBodyData`, `PhysicsColliderData`, `PhysicsObjectData`, `ScenePhysicsBodyDef` and `SceneJointDef` on `aekasha/physics`, and their schemas on `aekasha/schemas`. A scene using any of the fields needs `physics()` (the feature manifest).
+- The Physics group of Create forms, on the Plus menu and the Physics API tab: "Physics mesh object…" (the mesh form with a body type and one collider, its shape from the geometry by default), "Physics body (no mesh)…" and "Joint…" (body pickers over the scene's physics entities, the type's fields, limits and motor).
+- Scene entry forms: `CreateSceneEntryFormDef` (`kind: 'SCENE_ENTRY'`, `entryList`, `toEntry`, `takenIds`) on `aekasha/debug`, a form that appends an entry to a list of the current scene JSON in one write against the file as read. `CreateFormDef` is now the union of it and `CreateFileFormDef` (a file form, `kind` optional, so every existing form compiles unchanged), both on `CreateFormBase`.
+- The physics entity window's Origin and File rows: a body from JSON links its mesh's JSON, or the scene JSON at its `physicsBodies` entry or inline mesh.
+- `DevIndexRow.geometryType`: a geometry row's primitive type.
+
+**Changed**
+
+- Physics' scene hooks: `assetsLoaded` loads the bodies' and joints' code (lazy chunks) for a scene that has them, `objectsCreated` makes the bodies, and `entered` makes the joints between settling the bodies and releasing the step hold.
+- The scene JSON's file links find an inline mesh by its app id.
+- The docs: the physics feature page's new Physics in JSON section, the debug suite page's Physics objects and scene entry forms, the Scenes and assets page's feature manifest, physics' `CLAUDE.md` (a new Physics objects in JSON section), the scene loads' and debug `CLAUDE.md` files, the root `CLAUDE.md` and the readme (the roadmap item is now a feature).
+
+### App 1.48.0 (Preschooler)
+
+**Added**
+
+- The `physicsJson` scene: every body, collider and joint in its JSON. It has boxes, a ramp, a ball, a convex hull cone on a triangle mesh post, a box that falls through a plank by its collision groups, a sensor, a door on a motorised hinge and a multibody rope.
+- The `physicsJsonCode` scene: the same objects in code, at the same places, app ids and creation order. The determinism probe gives both scenes the same hash in all three physics targets.
+- Their shared camera and lights (`physicsJsonCamera`, `physicsJsonSun`, `physicsJsonAmbient`).
+
+### Project
+
+**Added**
+
+- The scene runner's `sameHashAs` (`scenes.config.ts`): a scene's probe hash must equal another scene's in the same configuration, else the run fails. `physicsJson` and `physicsJsonCode` are in the runner's configuration, the second with `sameHashAs: { run: 'physicsJson', reason }`.
+- The gather logs an error for a streaming scene with `joints` (`streamingManifest.ts`).
+- The dev index's geometry rows carry `geometryType` and their names (the geometry pickers show names).
+- `devTools/gather/createForms.test.ts` has the three physics forms' examples, and checks a scene entry form's entry through the scene schema.
+
+**Changed**
+
+- `streamingPhysics`' `workerSab` snapshot has a tolerance (`maxChangedRatio: 0.006`): its follow camera's frames before the step release vary with the load's timing, while its hash stays the same.
+- The bundle, API and docs baselines are recorded again (the first time since p843).
+
 ## 2026-12-05 — p844_create-scenes-and-scene-entries (p844 Phases 1-4)
 
 Create scenes and fill their lists from the debugger (p844, the p840 epic's fourth child). The Plus menu's Scene group gains "Scene…", also a "Create scene…" button in the Debug tools tab's scenes folder: it writes `src/app/scenes/<id>/` with the scene JSON and an empty scene file, starting empty, with a camera, lights and a ground, or with another scene's lists of ids, and the page reloads into the new scene. "Add to scene…", at the end of the Plus menu and of each tab's Create menu ("Add existing to scene…"), edits a scene JSON's lists of ids with a picker per list: add an asset that exists, or take one out.

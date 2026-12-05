@@ -40,6 +40,218 @@ A physics object is an ECS entity with a rigid body and its colliders.
 - A dynamic body's pose is written into the entity's transform every frame (at
   `APP_POST_PHYSICS`), and the transform moves its mesh. Your code never copies a position.
 
+## Physics in JSON
+
+A scene's physics objects can be data instead of code. They come in three forms:
+
+- a mesh's `physics`;
+- a scene's `physicsBodies`, bodies without a mesh;
+- a scene's `joints` between them.
+
+The gather validates them with the rest of the JSON. The load makes them before the scene's
+first step, as it waits for code's `createPhysicsEntity` calls (see
+[Deterministic scene loads](#deterministic-scene-loads)). A scene that uses any of them needs
+`physics()` in `InitEngine`'s features (the
+[feature manifest](hub:features/scenes-and-assets#the-feature-manifest)).
+
+::: scene physicsJson
+Every body, collider and joint of this scene is in its JSON. It has:
+
+- a ground and a ramp;
+- boxes and a ball;
+- a cone's convex hull tipped onto a post's triangles;
+- a box that falls through a plank by its collision groups;
+- a door on a motorised hinge;
+- a rope of multibody links.
+
+`physicsJsonCode` makes the same objects in code, and the determinism probe gives both scenes the
+same hash.
+:::
+
+### A mesh's `physics`
+
+A mesh JSON's `props.physics`, or an inline mesh's in a scene JSON, gives the mesh a body and its
+colliders. This is `physicsJson`'s spinning box:
+
+<<< src/app/scenes/physicsJson/physicsJsonSpinningBox.mesh.json
+
+- The body starts where the mesh is, turned as the mesh is. `body` takes `rigidType` and the
+  body's state: `linvel`, `angvel`, `gravityScale`, `additionalMass`, the locks, damping,
+  `dominance` and CCD. It takes no pose, force or impulse. Without `body`, the body is `FIXED`.
+- `colliders` is a list of at least one. A collider's sizes (`hx` / `hy` / `hz`, `radius`,
+  `halfHeight`) are optional, and missing ones come from the mesh's geometry, as they do in code:
+  - A geometry of the collider's own shape (a `BOX` collider on a `BOX` geometry, a `BALL` on a
+    `SPHERE`) gives its [`createGeometry`](api:createGeometry) params.
+  - Any other geometry gives the box around it.
+  - The mesh's scale is included either way.
+  - A collider sized from the box around a geometry is centred on that box, so a crate whose
+    origin is at its base gets its collider where it's drawn.
+- `TRIMESH` and `CONVEXHULL` take `"fromGeometry": true` instead of their arrays: the mesh's
+  triangles, or the convex hull of its vertices. A `HEIGHTFIELD` stays code
+  ([`toHeightfieldColliderParams`](api:toHeightfieldColliderParams)).
+- The rest of a collider is data too:
+  - `density`, `friction`, `restitution` and their combine rules;
+  - `isSensor`;
+  - the event flags (`enableCollisionActiveEvents`, `enableContactForceActiveEvents`);
+  - its offset (`translation`, `rotation`);
+  - its [groups](#collision-groups).
+
+  The event callbacks are code.
+- The mesh's `appId` names the body, for `joints` and
+  [`getPhysicsEntityByAppId`](api:getPhysicsEntityByAppId).
+- On a `DYNAMIC` body, `tier` (`{ "initial": "STATIC", "policy": true }`, which needs
+  [`physicsTiers()`](#simulation-tiers)) and `worldBounds` (`{ "action": "DISABLE" }`) are
+  `createPhysicsEntity`'s options as data. On another body type, they fail the gather.
+- A persistent mesh (`entityOpts.persistent`) gets no body, only a warning: every scene exit
+  deletes the physics entities, and the mesh would go with them.
+- In a [streaming](hub:features/streaming#physics) scene, a mesh's body is made with its cell, in
+  the cell's tier.
+
+[`createMeshEntity`](api:createMeshEntity)'s props take the same `physics` in code. Without it,
+code makes the mesh first and then attaches the body to it (the `target`), as `physicsJsonCode`
+does:
+
+<<< src/app/scenes/physicsJsonCode/physicsJsonCode.ts#body-on-mesh
+
+Where JSON has `fromGeometry`, code reads the arrays from the geometry:
+
+<<< src/app/scenes/physicsJsonCode/physicsJsonCode.ts#from-geometry
+
+### Bodies without a mesh
+
+A scene JSON's `physicsBodies` are bodies with nothing drawn: an invisible wall, a trigger, a post
+that another mesh draws. Each entry has:
+
+- `id`: its entity's app id;
+- `name` (optional): what the debugger calls it;
+- `position`, and `rotation` (Euler angles in radians, XYZ) or `quaternion`;
+- the same `body`, `colliders`, `tier` and `worldBounds` as a mesh's `physics`.
+
+With no mesh to measure, every collider gives its sizes, and none can use `fromGeometry`. Here
+are `physicsJson`'s two:
+
+```json title="physicsJson.scene.json (part)"
+"physicsBodies": [
+  {
+    "id": "physicsJsonSensor",
+    "name": "Sensor under the stack",
+    "position": { "x": -5, "y": 0.25, "z": -2 },
+    "colliders": [
+      {
+        "type": "BOX",
+        "hx": 2,
+        "hy": 0.25,
+        "hz": 2,
+        "isSensor": true,
+        "enableCollisionActiveEvents": true
+      }
+    ]
+  },
+  {
+    "id": "physicsJsonDoorPost",
+    "name": "Door post",
+    "position": { "x": 8, "y": 1.3, "z": 2 },
+    "colliders": [{ "type": "BOX", "hx": 0.1, "hy": 1.3, "hz": 0.1 }]
+  }
+]
+```
+
+- **Ids:** an id that two entries share fails the gather. An id that a mesh of the scene already
+  has (its `appId`) is skipped with an error at the load, since a joint naming it would be
+  ambiguous.
+- **When they're made:** after the scene's meshes. In a streaming scene they belong to the base,
+  not to a cell.
+
+In code, a body without a mesh is a `createPhysicsEntity` without a `target`, its app id and name
+in the options:
+
+<<< src/app/scenes/physicsJsonCode/physicsJsonCode.ts#headless-body
+
+### Scene joints
+
+A scene JSON's `joints` join two bodies named by app id: a mesh's `appId` or a `physicsBodies`
+entry's `id`. `kind` picks [the solver](#joints):
+
+- `IMPULSE`: every type, with limits and a motor;
+- `MULTIBODY`: `FIXED`, `REVOLUTE`, `PRISMATIC` and `SPHERICAL`, with `body1` the parent.
+
+`physicsJson`'s door hangs on its post this way:
+
+```json title="physicsJson.scene.json (part)"
+"joints": [
+  {
+    "id": "doorHinge",
+    "kind": "IMPULSE",
+    "type": "REVOLUTE",
+    "body1": "physicsJsonDoorPost",
+    "body2": "physicsJsonDoor",
+    "anchor1": { "x": 0.1, "y": 0, "z": 0 },
+    "anchor2": { "x": -1, "y": 0, "z": 0 },
+    "axis": { "x": 0, "y": 1, "z": 0 },
+    "contactsEnabled": false,
+    "limits": { "min": -1.4, "max": 1.4 },
+    "motor": { "targetVel": 1.5, "damping": 4 }
+  }
+]
+```
+
+- **The type's fields** are `createJoint`'s:
+  - `axis` for a revolute, prismatic or generic joint;
+  - `length` for a rope;
+  - `restLength`, `stiffness` and `damping` for a spring;
+  - `frame1` / `frame2` for a fixed joint;
+  - a generic joint's `axesMask`, as names (`["LinX", "AngY"]`) or `JointAxesMask`'s bits.
+
+  The anchors are in each body's own space and default to the bodies' origins.
+- **Limits and motor** (impulse revolute and prismatic joints only):
+  - `limits` are radians for a revolute joint, metres for a prismatic one;
+  - `motor` takes `targetPos`, `targetVel`, `stiffness`, `damping` and `model`.
+
+  `"contactsEnabled": false` keeps the two bodies from colliding with each other. `id` names the
+  joint in the logs only.
+- **When they're made:** once the load's bodies exist, before the first step. Some joints are
+  logged and left out, and the scene steps either way:
+  - one naming an app id that the scene doesn't have, or an entity without a body: skipped;
+  - one that Rapier can't hold (a multibody loop, a fixed child): logged when its create fails.
+- **Streaming:** a streaming scene can't have `joints` yet. The gather logs an error, and the load
+  skips them.
+
+The same hinge in code:
+
+<<< src/app/scenes/physicsJsonCode/physicsJsonCode.ts#door-hinge
+
+### Collision groups
+
+A collider's groups decide which other colliders it interacts with:
+
+- `collisionGroups`: whether two colliders touch at all;
+- `solverGroups`: whether their contacts push them apart (they still report touching).
+
+Each is the groups the collider is in (`memberships`, numbers 0-15) and the groups it interacts
+with (`filter`). Two colliders interact when each one's memberships are in the other's filter. A
+collider without them is in every group and interacts with every group.
+
+```json
+"colliders": [{ "type": "BOX", "collisionGroups": { "memberships": [3], "filter": [0] } }]
+```
+
+Or as the packed number Rapier stores: the memberships in the high 16 bits and the filter in the
+low 16 (`196607` is group 1, interacting with all 16). In code, `ColliderParams`'
+`collisionGroups` and `solverGroups` take the number, and
+[`packInteractionGroups`](api:packInteractionGroups)`(memberships, filter)` packs it:
+
+<<< src/app/scenes/physicsJsonCode/physicsJsonCode.ts#collision-groups
+
+`physicsJson`'s blue box is in group 3 and interacts only with group 0. So it falls through the
+plank (group 1) and lands on the ground (every group).
+
+### The same scene in code
+
+`physicsJsonCode` makes all of `physicsJson`'s objects with the code above, in the order the load
+makes them: the meshes in the JSON's order, then the `physicsBodies`, then the `joints`. The
+[determinism probe](#deterministic-scene-loads) gives the two scenes the same hash, on either
+thread: JSON and code build the same world.
+
 ## From imported models
 
 [`spawnImportedAsset`](api:spawnImportedAsset) gives a glTF node physics from its custom
@@ -141,6 +353,9 @@ the same way on every visit, on either thread. What follows from it:
   deterministic yet
   ([the issue](hub:issues/parallel-imported-physics-spawns-not-deterministic)): spawn them one
   after another, as the [Blender prop tutorial](hub:techniques/blender-prop) does.
+- A scene JSON's [physics objects](#physics-in-json) are made inside the load too, all before
+  the first step: a mesh's body with its mesh, the `physicsBodies` after the meshes, and the
+  `joints` once their bodies exist.
 - Simulation code that needs random numbers draws from a named stream
   ([getRandomStream](api:getRandomStream)), never `Math.random`: every scene load restarts the
   streams, so a scene draws the same numbers on every visit.
@@ -398,6 +613,10 @@ every body.
 - [`toHeightfieldColliderParams`](api:toHeightfieldColliderParams): a `HEIGHTFIELD` from a
   row-major grid; [`deriveColliderFromGeometry`](api:deriveColliderFromGeometry): a collider from
   a geometry, as the import makes it.
+- Physics in JSON: [`PhysicsObjectData`](api:PhysicsObjectData) (a mesh's `physics`),
+  [`ScenePhysicsBodyDef`](api:ScenePhysicsBodyDef) (a `physicsBodies` entry) and
+  [`SceneJointDef`](api:SceneJointDef) (a `joints` entry);
+  [`packInteractionGroups`](api:packInteractionGroups): a collider's groups in code.
 - [`getPhysicsWorld`](api:getPhysicsWorld): the world, for queries.
 - [`createJoint`](api:PhysicsJoints.createJoint) and [`deleteJoint`](api:PhysicsJoints.deleteJoint):
   impulse joints; [`createMultibodyJoint`](api:PhysicsMultibodyJoints.createMultibodyJoint) and

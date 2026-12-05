@@ -697,12 +697,15 @@ of, by group, then **Add to scene…** (see [Adding to a scene](#adding-to-a-sce
 - **Geometry and meshes:** geometry, mesh, imported asset.
 - **Text:** font.
 - **World:** decal set, scatter, terrain block.
+- **Physics:** physics mesh object, physics body (no mesh), joint (see
+  [Physics objects](#physics-objects)).
 
 A type is listed when its feature is installed (a texture set needs `textureSets()`, a scatter
-`instancing()`). The tabs have a **Create** button in their heading for their own types: Camera
+`instancing()`, the physics objects `physics()`). The tabs have a **Create** button in their heading for their own types: Camera
 Controls, Light controls, Fog, Sky box controls and PostFX controls for theirs, Assets for the
 textures, materials, geometries, meshes, imported assets and fonts, Merging for a merge material,
-Text for a font and Decals for a decal set. The button opens a menu of those types, which ends
+Text for a font, Decals for a decal set and Physics API controls for the physics objects. The
+button opens a menu of those types, which ends
 with **Add existing to scene…** for their lists. Scatters and terrain blocks are on the plus menu
 only, and a scene also on the Debug tools tab, in its scenes folder. Each type opens the Create
 dialog, which writes the new asset into the repo through the
@@ -831,6 +834,56 @@ same file (another size or character set), or a file you copied in. A new font f
 what it covers. The dialog refuses what `yarn importFont` would: a WOFF2, a collection, a variable
 font, or a font without its fallback glyph.
 
+### Physics objects
+
+The Physics group (on the plus menu, and in the Physics API controls tab's **Create** button)
+makes the [physics objects of a scene's JSON](hub:features/physics#physics-in-json):
+
+- **Physics mesh object…:** the mesh form, then a body with one collider, written into the new
+  mesh JSON's `physics`.
+  - **Body type:** Dynamic (the default), Fixed (no `body` written) or kinematic.
+  - **Collider shape:** "From the geometry" by default: a box, a sphere's ball, a capsule, a cone
+    or a cylinder, as the geometry is. A merged geometry, an imported piece or an inline geometry
+    has no shape of its own, so "Will create" asks for one. A trimesh or a convex hull is built from
+    the geometry (`fromGeometry`).
+  - **Friction, restitution, density and sensor:** written only when they differ from the
+    defaults (0.5, 0, 1, off).
+  - No sizes: the spawn takes them from the geometry.
+- **Physics body (no mesh)…:** an entry in the current scene JSON's `physicsBodies`.
+  - **Pose and body:** name, position, rotation (degrees in the form, radians in the JSON), and
+    body type (Fixed by default).
+  - **The collider:** one shape with its sizes (each above 0), its material and sensor fields,
+    and its collision events.
+  - **Its id:** no other entity of the scene may have it (a camera, a light, a mesh, a text or a
+    placed decal).
+- **Joint…:** an entry in the scene JSON's `joints`.
+  - **The bodies:** the kind, then Body 1 and Body 2. Pick each from the scene's physics entities
+    that have an app id, or type one.
+  - **The joint:** the anchors, the type and its fields (an axis, a rope's length, a spring's rest
+    length, stiffness and damping, a generic joint's locked axes), and "The two bodies collide".
+  - **Limits and motor:** an impulse revolute or prismatic joint has them behind their switches,
+    a revolute joint's angles in degrees. A multibody joint can only be fixed, revolute, prismatic
+    or spherical: any other type is an error on the Type field.
+
+The body and the joint are entries of the scene JSON, not files of their own, so their dialog
+differs from a file's:
+
+- **What it shows:** no Folder and no "Add to scene". **Will change** names the scene JSON and the
+  list (`myScene.scene.json (an entry in physicsBodies)`).
+- **Create:**
+  1. It reads the scene JSON and appends the entry (making the list when it's missing).
+  2. The server checks the whole JSON against the scene schema. An issue in the entry shows on its
+     field.
+  3. It writes the JSON as read: a JSON changed in your editor meanwhile fails ("changed since it
+     was read: create again").
+- **Create and open** opens the scene JSON at the entry's `"id"`.
+- **When it can't create:**
+  - A scene made in code has no JSON, so Create is disabled, with why.
+  - A scene whose latest [save entry](hub:features/scenes-and-assets#per-scene-overrides)
+    replaces the whole list is refused, since the new entry wouldn't show: edit the JSON.
+
+The page reloads after the gather and comes back to the scene, with the new body or joint in it.
+
 ### A create form of your own
 
 An app's own asset type joins the Plus menu with
@@ -879,6 +932,47 @@ registerCreateForm<{ speed: number }>({
 - **From code:** [`openCreateDialog`](api:openCreateDialog)`(type, preset?)` opens the dialog
   with values filled in (`id` and `folder` too).
 
+A form can also add an entry to a list of the current scene JSON instead of writing a file, as the
+[physics body and joint forms](#physics-objects) do: `kind: 'SCENE_ENTRY'`
+([`CreateSceneEntryFormDef`](api:CreateSceneEntryFormDef)). It has no folder, suffix or `toFiles`:
+
+- `entryList` names the list. The scene schema checks the entry, so the list is one the scene
+  JSON has (`physicsBodies`, `joints`, `texts`, `decals`).
+- `toEntry(values, ctx)` returns the entry, with `ctx.id` where the list keeps its id. It's pure,
+  as `toFiles` is.
+- `takenIds(scene)` lists the ids the new entry may not have besides the list's own: another
+  entity's app id, read from the scene's development data.
+- Its fields' `jsonPath`s are relative to the entry.
+
+```ts
+import { registerCreateForm } from 'aekasha/debug';
+
+// A preset of the app's own: a kill zone, a sensor box in the scene's physicsBodies
+registerCreateForm<{ position: { x: number; y: number; z: number }; width: number }>({
+  kind: 'SCENE_ENTRY',
+  type: 'myGame.killZone',
+  label: 'Kill zone',
+  group: 'APP',
+  entryList: 'physicsBodies',
+  fields: [
+    { key: 'position', kind: 'vector3', label: 'Position' },
+    // A schema issue at the collider's hx shows on this field
+    { key: 'width', jsonPath: 'colliders.0.hx', kind: 'number', label: 'Width', default: 4 },
+  ],
+  toEntry: (values, ctx) => ({
+    id: ctx.id,
+    position: values.position,
+    colliders: [
+      { type: 'BOX', hx: values.width / 2, hy: 1, hz: values.width / 2, isSensor: true },
+    ],
+  }),
+});
+```
+
+[`CreateFormDef`](api:CreateFormDef) is either kind, and
+[`CreateFormBase`](api:CreateFormBase) holds what both have: the type, the label, the group, the
+icon, the tabs and the fields.
+
 ## Open files in your editor
 
 A window or tab that knows its entity's or asset's JSON shows it in a "File" row: the path, and
@@ -891,6 +985,9 @@ an edit button that opens the file in your editor.
 - **The PostFX tab:** the scene JSON at its `postFx` list, and each pass's window the pass's file.
 - **The material editor's Source row,** and the Assets info window's texture and texture set
   files.
+- **The physics entity window:** an "Origin" row (the scene JSON or code), and for a body from
+  JSON its file: the mesh's own JSON, or the scene JSON at a `physicsBodies` entry's id or an
+  inline mesh's app id.
 
 On the dev server's Hub, the source links (an API page's source, a file named in a page) open the
 same way.
@@ -1071,7 +1168,9 @@ the [Quick start](hub:examples/quick-start#check-your-changes) for the commands.
 ## Physics and characters
 
 - Collider wireframes coloured by body state and simulation tier, ray helpers, and live body
-  counts, in the Physics API tab.
+  counts, in the Physics API tab. Its **Create** button makes
+  [physics objects](#physics-objects), and an entity's window shows which JSON its body came from
+  (see [Open files in your editor](#open-files-in-your-editor)).
 - The determinism probe (see [Physics](hub:features/physics#deterministic-scene-loads)).
 - A state window per character, with its live data, its configuration edited live, and in-world
   gizmos for what its controller measures (see
@@ -1118,7 +1217,10 @@ it all for a bug report.
 - Saving: [`registerSaveSource`](api:registerSaveSource), its changes
   [`SaveChange`](api:SaveChange).
 - Creating: [`registerCreateForm`](api:registerCreateForm) with
-  [`CreateFormDef`](api:CreateFormDef), [`CreateField`](api:CreateField) and
+  [`CreateFormDef`](api:CreateFormDef) (a file's
+  [`CreateFileFormDef`](api:CreateFileFormDef) or a scene entry's
+  [`CreateSceneEntryFormDef`](api:CreateSceneEntryFormDef), on
+  [`CreateFormBase`](api:CreateFormBase)), [`CreateField`](api:CreateField) and
   [`CreateSceneRef`](api:CreateSceneRef), [`openCreateDialog`](api:openCreateDialog), and
   [`openAddToSceneDialog`](api:openAddToSceneDialog) with
   [`AddToSceneDialogOpts`](api:AddToSceneDialogOpts).

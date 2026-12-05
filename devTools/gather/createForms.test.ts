@@ -2,19 +2,30 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { describe, expect, it } from 'vitest';
 import type { z } from 'zod';
-import type { CreateField, CreateFormDef, CreateValues } from 'aekasha/debug';
+import type {
+  CreateField,
+  CreateFileFormDef,
+  CreateFormDef,
+  CreateSceneEntryFormDef,
+  CreateValues,
+} from 'aekasha/debug';
 import type { DevIndexRow } from '../../src/_engine/debug/DevFilesProtocol';
 import {
+  addSceneEntry,
   addToSceneLists,
   buildCreateWrites,
   findIssueField,
   getCreateInitialValues,
   getCreateOpenPath,
   getCreatePath,
+  getAllFields,
   getSceneAdditions,
+  getSceneEntryIssuePath,
   getShownFields,
+  isSceneEntryForm,
   validateCreateFolder,
   validateCreateId,
+  validateSceneEntryId,
 } from '../../src/_engine/debug/create/_dbg__CreateFiles';
 import { cameraCreateForm } from '../../src/_engine/kernel/camera/debug/_dbg__CameraCreateForm';
 import { lightCreateForm } from '../../src/_engine/kernel/light/debug/_dbg__LightCreateForm';
@@ -27,6 +38,9 @@ import { materialCreateForm } from '../../src/_engine/kernel/assets/debug/_dbg__
 import { geometryCreateForm } from '../../src/_engine/kernel/assets/debug/_dbg__GeometryCreateForm';
 import { importedAssetCreateForm } from '../../src/_engine/kernel/assets/debug/_dbg__ImportedAssetCreateForm';
 import { meshCreateForm } from '../../src/_engine/kernel/mesh/debug/_dbg__MeshCreateForm';
+import { physicsMeshCreateForm } from '../../src/_engine/features/physics/debug/_dbg__PhysicsMeshCreateForm';
+import { physicsBodyCreateForm } from '../../src/_engine/features/physics/debug/_dbg__PhysicsBodyCreateForm';
+import { createPhysicsJointCreateForm } from '../../src/_engine/features/physics/debug/_dbg__PhysicsJointCreateForm';
 import { mergeMaterialCreateForm } from '../../src/_engine/features/merging/debug/_dbg__MergeMaterialCreateForm';
 import { textureSetCreateForm } from '../../src/_engine/features/texturesets/debug/_dbg__TextureSetCreateForm';
 import { fontCreateForm } from '../../src/_engine/features/text/debug/_dbg__FontCreateForm';
@@ -394,6 +408,148 @@ const CREATE_FORMS: CreateFormCase[] = [
     ],
   },
   {
+    file: 'src/_engine/features/physics/debug/_dbg__PhysicsMeshCreateForm.ts',
+    def: physicsMeshCreateForm as CreateFormDef,
+    examples: [
+      {
+        name: 'a dynamic body shaped as its sphere geometry, bouncy, placed (p845 D6)',
+        values: {
+          geo: 'indexBall',
+          mat: 'indexStone',
+          position: { x: 0, y: 4, z: 0 },
+          restitution: 0.6,
+          density: 2,
+        },
+      },
+      {
+        name: 'a fixed trimesh of an imported piece, frictionless, in the meshes folder',
+        folder: 'src/app/meshes/',
+        values: {
+          geo: 'indexKit/Rock',
+          mat: 'indexStone',
+          rigidType: 'FIXED',
+          shape: 'TRIMESH',
+          friction: 0,
+        },
+      },
+      {
+        name: 'a kinematic sensor box over a merged geometry',
+        values: {
+          geo: 'indexRock',
+          mat: 'indexStone',
+          rigidType: 'POS_BASED',
+          shape: 'BOX',
+          isSensor: true,
+        },
+      },
+    ],
+  },
+  {
+    file: 'src/_engine/features/physics/debug/_dbg__PhysicsBodyCreateForm.ts',
+    def: physicsBodyCreateForm as CreateFormDef,
+    examples: [
+      {
+        name: 'a named trigger: a turned sensor box with collision events (p845 D6)',
+        id: 'gateTrigger',
+        values: {
+          name: 'Gate trigger',
+          position: { x: 2, y: 1, z: -3 },
+          rotation: { x: 0, y: 45, z: 0 },
+          hx: 2,
+          hy: 1,
+          hz: 0.25,
+          isSensor: true,
+          collisionEvents: true,
+        },
+      },
+      {
+        name: 'a dynamic capsule, bouncy and light',
+        values: {
+          rigidType: 'DYNAMIC',
+          shape: 'CAPSULE',
+          halfHeight: 0.6,
+          radius: 0.3,
+          restitution: 0.4,
+          density: 0.5,
+        },
+      },
+      {
+        name: 'a kinematic ball, frictionless',
+        values: { rigidType: 'POS_BASED', shape: 'BALL', radius: 0.75, friction: 0 },
+      },
+    ],
+  },
+  {
+    file: 'src/_engine/features/physics/debug/_dbg__PhysicsJointCreateForm.ts',
+    def: createPhysicsJointCreateForm(() => ['doorPost', 'door']) as unknown as CreateFormDef,
+    examples: [
+      {
+        name: 'an impulse hinge with limits and a velocity motor, no contacts (p845 D6)',
+        id: 'doorHinge',
+        values: {
+          body1: 'doorPost',
+          body2: 'door',
+          anchor1: { x: 0.1, y: 0, z: 0 },
+          anchor2: { x: -1, y: 0, z: 0 },
+          contactsEnabled: false,
+          limitsOn: true,
+          angleMin: -80,
+          angleMax: 80,
+          motorOn: true,
+          targetAngleVel: 90,
+          motorDamping: 4,
+        },
+      },
+      {
+        name: 'a force-based slider motor to a position',
+        values: {
+          body1: 'doorPost',
+          body2: 'door',
+          jointType: 'PRISMATIC',
+          axis: { x: 1, y: 0, z: 0 },
+          motorOn: true,
+          motorModel: 'FORCE_BASED',
+          targetDistance: 0.5,
+          motorStiffness: 20,
+        },
+      },
+      {
+        name: 'a multibody ball joint (its limits ignored)',
+        values: {
+          jointKind: 'MULTIBODY',
+          jointType: 'SPHERICAL',
+          body1: 'doorPost',
+          body2: 'door',
+          limitsOn: true,
+        },
+      },
+      {
+        name: 'a rope',
+        values: { body1: 'doorPost', body2: 'door', jointType: 'ROPE', length: 2 },
+      },
+      {
+        name: 'a spring',
+        values: {
+          body1: 'doorPost',
+          body2: 'door',
+          jointType: 'SPRING',
+          restLength: 0.5,
+          springStiffness: 40,
+          springDamping: 2,
+        },
+      },
+      {
+        name: 'a generic joint locking the linear axes',
+        values: {
+          body1: 'doorPost',
+          body2: 'door',
+          jointType: 'GENERIC',
+          axesMask: ['LinX', 'LinY', 'LinZ'],
+        },
+      },
+    ],
+  },
+  {
     file: 'src/_engine/kernel/assets/debug/_dbg__ImportedAssetCreateForm.ts',
     def: importedAssetCreateForm as CreateFormDef,
     examples: [
@@ -570,7 +726,19 @@ const INDEX: DevIndexRow[] = [
   },
   { type: 'camera', id: 'takenCamera', sourcePath: 'src/app/cameras/takenCamera.camera.json' },
   // A mesh's scene refs come from the index (p843 D3)
-  { type: 'geometry', id: 'indexRock', sourcePath: 'src/app/geometries/indexRock.geometry.json' },
+  {
+    type: 'geometry',
+    id: 'indexRock',
+    sourcePath: 'src/app/geometries/indexRock.geometry.json',
+    geometryType: 'MERGED',
+  },
+  // A physics mesh's collider shape from its geometry's type (p845 D6)
+  {
+    type: 'geometry',
+    id: 'indexBall',
+    sourcePath: 'src/app/geometries/indexBall.geometry.json',
+    geometryType: 'SPHERE',
+  },
   { type: 'material', id: 'indexStone', sourcePath: 'src/app/materials/indexStone.material.json' },
   {
     type: 'importedAsset',
@@ -633,10 +801,10 @@ const isEmptyRequiredInItem = (field: CreateField, values: CreateValues, issue: 
 };
 
 /**
- * What's wrong with a form's writes for an example (its defaults without one), as the dialog would
- * send them: each a line naming the file and the check.
+ * What's wrong with a file form's writes for an example (its defaults without one), as the dialog
+ * would send them: each a line naming the file and the check.
  */
-const checkCreateForm = (def: CreateFormDef, example?: CreateExample): string[] => {
+const checkFileForm = (def: CreateFileFormDef, example?: CreateExample): string[] => {
   const problems: string[] = [];
   const base = { sceneId: SCENE_ID, sceneFolder: SCENE_FOLDER, index: INDEX, folder: '' };
   const id = example?.id ?? `${def.type.replace(/\W/g, '')}CreateFormsTest`;
@@ -706,8 +874,54 @@ const checkCreateForm = (def: CreateFormDef, example?: CreateExample): string[] 
   return problems;
 };
 
+// p845 D6
+/**
+ * What's wrong with a scene entry form's entry for an example (its defaults without one): the id,
+ * the list a scene JSON key, and the scene JSON with the entry appended through the scene schema
+ * (an issue in the entry by its path there).
+ */
+const checkSceneEntryForm = (def: CreateSceneEntryFormDef, example?: CreateExample): string[] => {
+  const problems: string[] = [];
+  const id = example?.id ?? `${def.type.replace(/\W/g, '')}CreateFormsTest`;
+  const ctx = { sceneId: SCENE_ID, sceneFolder: SCENE_FOLDER, index: INDEX, folder: '', id };
+  const idError = validateSceneEntryId(def, SCENE_JSON, id);
+  if (idError) problems.push(`the id: ${idError}`);
+  if (!SCENE_LISTS.has(def.entryList)) {
+    return [...problems, `the scene list ${def.entryList} isn't a scene JSON key`];
+  }
+  const values = getCreateInitialValues(def, example?.values);
+  let entry: Record<string, unknown>;
+  try {
+    entry = def.toEntry(values, ctx);
+  } catch (err) {
+    return [...problems, `toEntry threw: ${(err as Error).message}`];
+  }
+  const scenePath = `${SCENE_FOLDER}${SCENE_ID}.scene.json`;
+  const { json, index } = addSceneEntry(SCENE_JSON, SCENE_ID, def.entryList, entry);
+  const issues = (validateGatheredJson(scenePath, json) ?? []).map((issue) => ({
+    ...issue,
+    entryPath: getSceneEntryIssuePath(def.entryList, index, issue.path),
+  }));
+  const inEntry = issues.flatMap(({ entryPath, message }) =>
+    entryPath === null ? [] : [{ path: entryPath, message }]
+  );
+  const elsewhere = issues.filter(({ entryPath }) => entryPath === null);
+  problems.push(
+    ...describeIssues(
+      `${scenePath} ${def.entryList}[${index}]`,
+      dropEmptyRequiredIssues(def.fields, values, inEntry)
+    ),
+    ...describeIssues(scenePath, elsewhere)
+  );
+  return problems;
+};
+
+/** What's wrong with a form's writes for an example: a file form's or a scene entry form's */
+const checkCreateForm = (def: CreateFormDef, example?: CreateExample): string[] =>
+  isSceneEntryForm(def) ? checkSceneEntryForm(def, example) : checkFileForm(def, example);
+
 /** A camera form as a descriptor module would have it: the harness's own check */
-const SAMPLE: CreateFormDef = {
+const SAMPLE: CreateFileFormDef = {
   type: 'sampleCamera',
   label: 'Sample camera',
   group: 'SCENE',
@@ -749,6 +963,22 @@ const SAMPLE: CreateFormDef = {
   sceneList: 'cameras',
 };
 
+/** A scene entry form as a descriptor module would have it (p845 D6): the harness's own check */
+const SAMPLE_ENTRY: CreateSceneEntryFormDef = {
+  kind: 'SCENE_ENTRY',
+  type: 'sampleTrigger',
+  label: 'Sample trigger',
+  group: 'PHYSICS',
+  fields: [
+    { key: 'size', jsonPath: 'colliders.0.hx', kind: 'number', label: 'Half size', default: 1 },
+  ],
+  entryList: 'physicsBodies',
+  toEntry: (values, ctx) => ({
+    id: ctx.id,
+    colliders: [{ type: 'BOX', hx: values.size, hy: values.size, hz: values.size }],
+  }),
+};
+
 describe('the create forms against their schemas (p842 D3)', () => {
   it.each(
     CREATE_FORMS.flatMap(({ def, examples }) => [
@@ -786,7 +1016,7 @@ describe('the forms’ check itself', () => {
   });
 
   it('finds a JSON the schema refuses, a layout and a folder it can’t take', () => {
-    const broken: CreateFormDef = {
+    const broken: CreateFileFormDef = {
       ...SAMPLE,
       toFiles: (_values, ctx) => [
         { path: `${ctx.folder}${ctx.id}.camera.json`, json: { camProps: { type: 'FISHEYE' } } },
@@ -811,7 +1041,7 @@ describe('the forms’ check itself', () => {
   });
 
   it('leaves out the issues of a required field left empty, which the dialog refuses first', () => {
-    const withRequired: CreateFormDef = {
+    const withRequired: CreateFileFormDef = {
       ...SAMPLE,
       fields: [
         { key: 'kind', jsonPath: 'camProps.type', kind: 'text', label: 'Kind', required: true },
@@ -837,7 +1067,7 @@ describe('the forms’ check itself', () => {
   });
 
   it('finds a template write the dev server refuses, and toFiles that throws', () => {
-    const withTemplate: CreateFormDef = {
+    const withTemplate: CreateFileFormDef = {
       ...SAMPLE,
       toFiles: (values, ctx) => [
         ...SAMPLE.toFiles(values, ctx),
@@ -845,7 +1075,7 @@ describe('the forms’ check itself', () => {
       ],
     };
     expect(checkCreateForm(withTemplate)).toEqual([expect.stringMatching(/Other/)]);
-    const throwing: CreateFormDef = {
+    const throwing: CreateFileFormDef = {
       ...SAMPLE,
       toFiles: () => {
         throw new Error('no type');
@@ -857,6 +1087,23 @@ describe('the forms’ check itself', () => {
   it('finds a scene list the scene JSON doesn’t have', () => {
     expect(checkCreateForm({ ...SAMPLE, sceneList: 'camerass' })).toEqual([
       "the scene list camerass isn't a scene JSON key",
+    ]);
+  });
+
+  // p845 D6
+  it('runs a scene entry form’s entry through the scene schema, by its path in the entry', () => {
+    expect(checkCreateForm(SAMPLE_ENTRY)).toEqual([]);
+    expect(checkCreateForm(SAMPLE_ENTRY, { name: 'a size', values: { size: 2 } })).toEqual([]);
+    const refused = checkCreateForm(SAMPLE_ENTRY, { name: 'no size', values: { size: -1 } });
+    expect(refused).toHaveLength(3);
+    expect(refused[0]).toMatch(
+      /^src\/app\/scenes\/createFormsTest\/createFormsTest\.scene\.json physicsBodies\[0\]: colliders\.0\.hx: /
+    );
+    expect(checkCreateForm({ ...SAMPLE_ENTRY, entryList: 'triggers' })).toEqual([
+      "the scene list triggers isn't a scene JSON key",
+    ]);
+    expect(checkCreateForm(SAMPLE_ENTRY, { name: 'a bad id', id: '1st', values: {} })).toEqual([
+      'the id: An id starts with a letter, then letters, digits, `_` and `-`',
     ]);
   });
 });
@@ -878,7 +1125,7 @@ describe('the scene form’s writes', () => {
   });
   const writesOf = (id: string, values: CreateValues) =>
     buildCreateWrites(
-      sceneCreateForm as CreateFormDef,
+      sceneCreateForm as unknown as CreateFileFormDef,
       getCreateInitialValues(sceneCreateForm as CreateFormDef, values),
       ctx(id)
     );
@@ -924,9 +1171,138 @@ describe('the scene form’s writes', () => {
         ctx('harbour')
       )
     ).toBeNull();
-    expect(getCreateOpenPath(sceneCreateForm as CreateFormDef, writesOf('harbour', {}))).toBe(
-      'src/app/scenes/harbour/harbour.ts'
+    expect(
+      getCreateOpenPath(sceneCreateForm as unknown as CreateFileFormDef, writesOf('harbour', {}))
+    ).toBe('src/app/scenes/harbour/harbour.ts');
+  });
+});
+
+describe('the physics mesh form’s writes (p845 D6)', () => {
+  const def = physicsMeshCreateForm as unknown as CreateFileFormDef;
+  const physicsOf = (values: CreateValues) => {
+    const id = 'physicsBox';
+    const ctx = {
+      sceneId: SCENE_ID,
+      sceneFolder: SCENE_FOLDER,
+      index: INDEX,
+      folder: SCENE_FOLDER,
+      id,
+    };
+    const [mesh] = buildCreateWrites(def, getCreateInitialValues(def, values), ctx);
+    return (mesh as { json: { props: { physics: unknown } } }).json.props.physics;
+  };
+
+  it('shapes the collider as its geometry, the material values that aren’t the defaults', () => {
+    expect(physicsOf({ geo: 'indexBall', mat: 'indexStone', friction: 0.2 })).toEqual({
+      body: { rigidType: 'DYNAMIC' },
+      colliders: [{ type: 'BALL', friction: 0.2 }],
+    });
+  });
+
+  it('writes no body for a fixed one, a trimesh from the geometry', () => {
+    expect(
+      physicsOf({ geo: 'indexKit/Rock', mat: 'indexStone', rigidType: 'FIXED', shape: 'TRIMESH' })
+    ).toEqual({ colliders: [{ type: 'TRIMESH', fromGeometry: true }] });
+  });
+
+  it('asks for a shape when the geometry has none of its own', () => {
+    expect(() => physicsOf({ geo: 'indexRock', mat: 'indexStone' })).toThrow(
+      '“indexRock” is a MERGED geometry, which no collider shape follows: choose a shape'
     );
+    expect(() => physicsOf({ geo: 'indexKit/Rock', mat: 'indexStone' })).toThrow(
+      '“indexKit/Rock” isn’t a geometry JSON (an imported piece or an inline geometry): choose a shape'
+    );
+  });
+});
+
+describe('the physics body and joint forms’ entries (p845 D6)', () => {
+  const ctx = { sceneId: SCENE_ID, sceneFolder: SCENE_FOLDER, index: INDEX, folder: '', id: 'one' };
+  const entryOf = (def: CreateSceneEntryFormDef, values: CreateValues) =>
+    def.toEntry(getCreateInitialValues(def as CreateFormDef, values), ctx);
+  const joint = createPhysicsJointCreateForm(() => [
+    'b',
+    'a',
+  ]) as unknown as CreateSceneEntryFormDef;
+
+  it('writes a body’s pose in radians, its shape’s sizes and only what isn’t a default', () => {
+    expect(entryOf(physicsBodyCreateForm as unknown as CreateSceneEntryFormDef, {})).toEqual({
+      id: 'one',
+      colliders: [{ type: 'BOX', hx: 0.5, hy: 0.5, hz: 0.5 }],
+    });
+    expect(
+      entryOf(physicsBodyCreateForm as unknown as CreateSceneEntryFormDef, {
+        name: ' Wall ',
+        rotation: { x: 0, y: 90, z: 0 },
+        rigidType: 'DYNAMIC',
+        shape: 'CYLINDER',
+        halfHeight: 1,
+        radius: 0.2,
+        friction: 0.9,
+      })
+    ).toEqual({
+      id: 'one',
+      name: 'Wall',
+      rotation: { x: 0, y: Math.PI / 2, z: 0 },
+      body: { rigidType: 'DYNAMIC' },
+      colliders: [{ type: 'CYLINDER', halfHeight: 1, radius: 0.2, friction: 0.9 }],
+    });
+  });
+
+  it('takes the scene’s other entities’ app ids, so the spawn doesn’t skip the body', () => {
+    const scene = {
+      meshes: [{ props: { appId: 'crate' } }, { props: {}, entityOpts: { appId: 'barrel' } }],
+      lights: [{ lightProps: { appId: 'sun' } }],
+      texts: [{ id: 'sign' }],
+    };
+    expect(physicsBodyCreateForm.takenIds?.(scene)).toEqual(['sun', 'crate', 'barrel', 'sign']);
+  });
+
+  it('writes a hinge’s limits and motor in radians, an impulse joint’s only', () => {
+    const hinge = {
+      body1: 'a',
+      body2: 'b',
+      limitsOn: true,
+      angleMin: -90,
+      angleMax: 90,
+      motorOn: true,
+      targetAngleVel: 180,
+    };
+    expect(entryOf(joint, hinge)).toEqual({
+      id: 'one',
+      kind: 'IMPULSE',
+      type: 'REVOLUTE',
+      body1: 'a',
+      body2: 'b',
+      axis: { x: 0, y: 1, z: 0 },
+      limits: { min: -Math.PI / 2, max: Math.PI / 2 },
+      motor: { targetVel: Math.PI },
+    });
+    expect(entryOf(joint, { ...hinge, jointKind: 'MULTIBODY' })).toEqual({
+      id: 'one',
+      kind: 'MULTIBODY',
+      type: 'REVOLUTE',
+      body1: 'a',
+      body2: 'b',
+      axis: { x: 0, y: 1, z: 0 },
+    });
+  });
+
+  it('checks the type against the kind and the second body against the first', () => {
+    const fields = getAllFields(joint.fields);
+    const type = fields.find((field) => field.key === 'jointType')!;
+    const body2 = fields.find((field) => field.key === 'body2')!;
+    expect(type.validate?.('ROPE', { jointKind: 'MULTIBODY' })).toMatch(/^A multibody joint is /);
+    expect(type.validate?.('ROPE', { jointKind: 'IMPULSE' })).toBeNull();
+    expect(body2.validate?.('a', { body1: 'a' })).toBe('A joint joins two bodies: choose another');
+    expect(body2.validate?.('b', { body1: 'a' })).toBeNull();
+  });
+
+  it('offers the live bodies’ ids, read on every open', () => {
+    const body1 = getAllFields(joint.fields).find((field) => field.key === 'body1')!;
+    expect(typeof body1.options === 'function' && body1.options()).toEqual([
+      { value: 'b', label: 'b' },
+      { value: 'a', label: 'a' },
+    ]);
   });
 });
 

@@ -80,9 +80,14 @@ export const readSceneIdList = (json: unknown, list: string) => {
   };
 };
 
-/** The lists the dialog's types go in: each form's file type's (`.texture.json`: `texture`) */
+/** The lists the dialog's types go in: each file form's file type's (`.texture.json`: `texture`;
+ * a scene entry form has none) */
 export const getFormSceneLists = (defs: readonly CreateFormDef[]): string[] => {
-  const types = new Set(defs.map((def) => def.suffix.replace(/^\./, '').replace(/\.json$/, '')));
+  const types = new Set(
+    defs.flatMap((def) =>
+      def.kind === 'SCENE_ENTRY' ? [] : [def.suffix.replace(/^\./, '').replace(/\.json$/, '')]
+    )
+  );
   return SCENE_ID_LISTS.filter(({ ref }) => ref.some((type) => types.has(type))).map(
     ({ list }) => list
   );

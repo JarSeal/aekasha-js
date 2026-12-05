@@ -2,8 +2,9 @@
 // property grid. Its pose rows (_dbg__BodyPoseItems.ts) edit a copy, which the Set buttons apply
 // to the body, recorded per scene for undo; the "Debug wireframe" folder shows the entity's
 // collider wireframe and overrides the global palette for it alone, the "World bounds" one its own
-// world bounds and draws their box (p102). The window's kind, its undo handlers and the profiler's
-// opener register at this module's load.
+// world bounds and draws their box (p102). Its last rows say where the body was declared, with the
+// JSON's link (p845 D6). The window's kind, its undo handlers and the profiler's opener register at
+// this module's load.
 import { CMP } from '../../../ui/core/CMP';
 import type { PropertyGridItem } from '../../../ui/forms/PropertyGridItems';
 import {
@@ -13,7 +14,13 @@ import {
   toggleDraggableWindow,
   updateDraggableWindow,
 } from '../../../ui/overlays/windows/DraggableWindow';
-import { createDebugWindowGrid, getEntityInfoItems } from '../../../debug/_dbg__DebugWindowGrid';
+import {
+  createDebugWindowGrid,
+  getEntityInfoItems,
+  getFileRowItem,
+  getOriginRowItem,
+} from '../../../debug/_dbg__DebugWindowGrid';
+import { getCurrentSceneId } from '../../../kernel/scene/Scene';
 import { registerEntityWindowOpener } from '../../../debug/Profiler';
 import {
   _recordUndoRedoAction,
@@ -60,6 +67,7 @@ import {
   setEntityWorldBoundsBoxShown,
 } from './_dbg__WorldBoundsDraw';
 import { getPhysicsBodyOwner } from '../PhysicsEntity';
+import { findPhysicsEntitySource } from './_dbg__PhysicsEntitySource';
 
 // Undo/redo
 
@@ -244,6 +252,27 @@ const getInfoItems = (ctx: PhysWindowContext, isClosed: () => boolean): Property
       readonly: true,
       interval: 'refresh',
     },
+    ...getSourceItems(ctx),
+  ];
+};
+
+// p845 D6
+/**
+ * Where the body was declared: its origin, and the JSON's link (a scene's `physicsBodies` entry,
+ * or a mesh's `physics`), read on every refresh. Not `getValueSourceItems`' persistence rows: the
+ * window keeps no edits.
+ */
+const getSourceItems = (ctx: PhysWindowContext): PropertyGridItem[] => {
+  const { world, entityId } = ctx;
+  const debugData = world.getComponent(entityId, ComponentType.DEBUG_DATA);
+  return [
+    getOriginRowItem(debugData?.source),
+    getFileRowItem('File', () => {
+      const sceneId = getCurrentSceneId();
+      return debugData?.source === 'SCENE_JSON' && sceneId && ctx.stableAppId
+        ? findPhysicsEntitySource(sceneId, ctx.stableAppId)
+        : null;
+    }),
   ];
 };
 

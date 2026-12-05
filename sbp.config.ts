@@ -115,11 +115,14 @@ const profiles: SbpProfile[] = [
     // (`app` +3.3 KiB: 24 maps, 2.3 KiB of it the maps alone; they were code in each scene's lazy
     // chunk, which shrank) and their load at the boot and in the brains (`kernel/input`,
     // `kernel/init`, `character` +0.6 KiB; the creation a lazy chunk) took the initial to 433.4 and
-    // `assets/index.js` to 428.8 KiB: 430 → 435 and 426 → 430 KiB (at least 1 KiB over each)
+    // `assets/index.js` to 428.8 KiB: 430 → 435 and 426 → 430 KiB (at least 1 KiB over each).
+    // p845 Phase 2: a mesh's `physics` (its spawn starts inside createMeshEntity, so it can't be
+    // lazy: the data's conversion, the collider sizes from the bounds, `physics` +1.4 KiB) took the
+    // initial to 434.9 and `assets/index.js` to 430.3 KiB: 435 → 436 and 430 → 432 KiB
     budgets: {
-      initial: 435 * KIB,
+      initial: 436 * KIB,
       chunks: {
-        'assets/index.js': 430 * KIB,
+        'assets/index.js': 432 * KIB,
         // p613 D5: the draggable windows' styles left with the windows. p801: the UI kit's design
         // tokens (`ui/styles/tokens.css`, in every build) took it from 0.9 to 2.3 KiB. p808
         // Phase 8: 4 → 6 KiB (`suggestBudget` of 4.2 KiB): the game HUD example's minimap is the
@@ -181,8 +184,11 @@ const profiles: SbpProfile[] = [
         // snapshots (`takePhysicsSnapshot`, `restorePhysicsSnapshot` on the entry, the restore's
         // entity follow-up: reaped entities, static bodies' sync, tiers) took it to 27.1 KiB
         // (27,784 B, +962 B): 27 → 29 KiB (at least 1 KiB over). p250 Phases 1-2: multibody
-        // joints took it to 28.0 KiB (28,664 B, +880 B), within 29
-        '_engine/features/physics': 29 * KIB,
+        // joints took it to 28.0 KiB (28,664 B, +880 B), within 29. p845 Phase 2: a mesh's
+        // `physics` (`MeshPhysics.ts`, `PhysicsObjectData.ts`, `import/ColliderBounds.ts`, made
+        // inside createMeshEntity, so not lazy; a scene's `physicsBodies` and `joints` are lazy
+        // chunks) took it to 29.5 KiB (+1.4 KiB): 29 → 31 KiB
+        '_engine/features/physics': 31 * KIB,
         '_engine/features/postfx': 3 * KIB,
         '_engine/features/skybox': 19 * KIB,
         '_engine/features/spatial': 7 * KIB,

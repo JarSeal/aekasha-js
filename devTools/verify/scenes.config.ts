@@ -221,6 +221,11 @@ export type SceneVerifyConfig = {
    * baseline: a Firefox-only entry is a finding (the simulation depends on the JS engine), so its
    * reason names its issue file */
   unstableHash?: { reason: string; configs?: VerifyConfigName[]; browsers?: VerifyBrowser[] };
+  /** The probe hash must equal another run's in each configuration (a scene's id, or a variant's
+   * `<sceneId>@<id>`): that run's in this run, else its baseline entry's. For a scene that builds
+   * another's bodies another way (p845: physicsJsonCode, physicsJson's JSON objects in code), with
+   * the same probe steps. A different hash fails the run; nothing to compare with is a warning */
+  sameHashAs?: { run: string; reason: string };
   /** No snapshot comparison, or a looser tolerance (eg. characters, which aren't deterministic) */
   snapshot?:
     | { skip: true; reason: string }
@@ -389,8 +394,15 @@ export const SCENE_VERIFY_CONFIG: Record<string, SceneVerifyConfig> = {
     },
   },
   // World streaming with physics (p353 Phase 4): the plough moves on steps, and the probe holds
-  // the cells where the scene's load put them, so the hash and the snapshot are the load's
+  // the cells where the scene's load put them, so the hash is the load's. The camera follows the
+  // plough by frames (the toolkit's FollowTool, smoothed per frame), so the frames between the
+  // load's first frame and the step release move it a little
   streamingPhysics: {
+    snapshot: {
+      tolerance: { maxChangedRatio: 0.006 },
+      reason:
+        "the camera's FollowTool smooths per frame, and how many frames run before the steps start depends on the load's timing: p845 Phase 6 saw workerSab's every edge shift by 0.37 % of the pixels with the hash unchanged, after Phase 1 (schemas only) and Phase 3, not after Phase 2",
+    },
     debugger: {
       tabs: ['streamingControls', 'streamingPhysicsDemo'],
       unstableShots: {
@@ -714,6 +726,18 @@ export const SCENE_VERIFY_CONFIG: Record<string, SceneVerifyConfig> = {
       reason:
         "in the worker targets its characters aren't deterministic (they tick on the main thread against the latched snapshot and async casts: p428) and push the hashed bodies around",
       configs: ['workerSab', 'workerMsg'],
+    },
+  },
+  // p845 Phase 6: physics objects declared in the scene JSON (meshes' `physics`, `physicsBodies`,
+  // `joints`), and the same objects made in code. 4 s: the stack has fallen, the door is at its
+  // limit and the rope has swung back
+  physicsJson: { probeSteps: 240 },
+  physicsJsonCode: {
+    probeSteps: 240,
+    sameHashAs: {
+      run: 'physicsJson',
+      reason:
+        "the same bodies, places, app ids and creation order as physicsJson's JSON: the data path makes what code makes, to the bit",
     },
   },
   textureArrays: {
