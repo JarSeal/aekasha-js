@@ -2,6 +2,7 @@ import { loadDebugModuleAsync } from '../kernel/config/DebugModules';
 import type { BuiltInIconName } from '../ui/core/icons/SvgIcon';
 import { lerror, lwarn } from '../utils/Logger';
 import type { DevIndexRow } from './DevFilesProtocol';
+import { updateCreateTool } from './OnScreenTools';
 
 // p842 D1-D3
 /**
@@ -217,8 +218,12 @@ export const registerCreateForm = <V extends CreateValues>(def: CreateFormDef<V>
   // The values are the dialog's: `toFiles` reads them as `V`
   const stored = def as unknown as CreateFormDef;
   createForms.set(def.type, stored);
+  // The Plus tool: off while no form is registered
+  updateCreateTool();
   return () => {
-    if (createForms.get(def.type) === stored) createForms.delete(def.type);
+    if (createForms.get(def.type) !== stored) return;
+    createForms.delete(def.type);
+    updateCreateTool();
   };
 };
 

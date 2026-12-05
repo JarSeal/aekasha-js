@@ -35,6 +35,16 @@ export const updateOnScreenTools = (tools?: ToolTypes[] | ToolTypes) => {
   useDebug(debugGUI, true)?._updateOnScreenTools(tools);
 };
 
+// p842 D9
+/**
+ * Refreshes the Plus tool once the on-screen tools are built (before, their build reads the
+ * forms): a create form was registered or removed. Debug environment only. The create forms'.
+ * @internal
+ */
+export const updateCreateTool = () => {
+  useDebug(debugGUI)?._updateCreateTool();
+};
+
 // p806 D7
 /**
  * Disables every on-screen tool during a scene load, or enables them again: each

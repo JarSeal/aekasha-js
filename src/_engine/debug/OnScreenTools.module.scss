@@ -61,9 +61,9 @@ $clusterGap: calc(var(--aek-space-1) + var(--aek-space-3));
   }
 }
 
-// The Æ menu button: a gap sets it apart from the undo / redo buttons after it ($clusterGap with
-// the group's own gap)
-.aboutTool {
+// The Plus menu button, after the Æ menu's: a gap sets the two apart from the undo / redo buttons
+// after them ($clusterGap with the group's own gap)
+.menuToolsEnd {
   margin-inline-end: var(--aek-space-3);
 }
 
