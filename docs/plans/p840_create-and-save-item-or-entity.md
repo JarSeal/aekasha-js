@@ -1,6 +1,6 @@
 Status: draft | not-implemented (epic)
 Category: Debugger, File system
-Blocks: _DONE_p841_open-in-editor-and-local-settings.md, _DONE_p842_create-dialog-framework-and-first-forms.md, _DONE_p843_create-forms-for-assets.md, _DONE_p844_create-scenes-and-scene-entries.md, p845_physics-objects-in-scene-json.md, p846_character-assets-in-json.md
+Blocks: _DONE_p841_open-in-editor-and-local-settings.md, _DONE_p842_create-dialog-framework-and-first-forms.md, _DONE_p843_create-forms-for-assets.md, _DONE_p844_create-scenes-and-scene-entries.md, _DONE_p845_physics-objects-in-scene-json.md, p846_character-assets-in-json.md
 Related: `src/_engine/debug/CLAUDE.md` (the Æ menu and save sources, drawer tabs), `devTools/devFiles/CLAUDE.md` (the dev file server), `devTools/gather/CLAUDE.md` (the gathered types, the dev data), `src/_engine/ui/CLAUDE.md` (forms, overlays)
 
 # Create Items and Entities from the Debugger — Epic
@@ -339,8 +339,9 @@ its phase's "As built", and updates the decision here.
   p841, p842, then p843 and p844 in either order. Each is a minor engine bump of its own (new
   debugger features and `aekasha/debug` APIs, additive), so no integration branch.
 - p845 and p846 have their own branches, after p842 (their Create forms use its registry). Their
-  data-format phases don't need it and can start earlier. Each is a minor engine bump. p846 bumps
-  the app too (its visual factory, the migrated scene).
+  data-format phases don't need it and can start earlier. Each is a minor engine bump, and each
+  bumps the app too: p845 for its two verification scenes, p846 for its visual factory and the
+  migrated scene.
 - A branch that changes the dev file server or the gather adds a Project section to its changelog
   entry.
 

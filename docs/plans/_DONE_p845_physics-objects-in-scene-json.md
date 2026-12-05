@@ -1,4 +1,4 @@
-Status: in progress | Phases 1-8 implemented
+Status: implemented (Phases 1-9)
 Category: Physics, Assets
 Epic: p840_create-and-save-item-or-entity.md
 Blocks: p846_character-assets-in-json.md (the data collider and world bounds shapes, the spawn pattern)
@@ -555,10 +555,14 @@ As built:
   JSON" feature, the roadmap item removed, a JSON ball on a rope in example 6, the debug suite's
   Create and Open files bullets.
 
-### Phase 9: Versions and done
+### Phase 9: Versions and done — done
 
 `package.json` (an engine minor; an app minor for the scene), `CHANGELOG.md` (Engine, App), and
 `yarn checkVersions --against main`. Mark the plan done.
+
+As built: engine 6.43.0 → 6.44.0 (and the project version), app 1.47.0 → 1.48.0, the toolkit
+unchanged; the changelog entry has Engine, App and Project sections (the scene runner's
+`sameHashAs`, the gather's streaming error, the dev index's `geometryType`, the baselines).
 
 ## Verification
 
