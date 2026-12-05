@@ -89,6 +89,13 @@ export {
   setSceneWorldBounds,
 } from './PhysicsWorldBounds';
 export type { PhysicsEntityOpts, PhysicsEntityProps } from './PhysicsEntity';
+export type {
+  PhysicsBodyData,
+  PhysicsColliderData,
+  PhysicsObjectData,
+  SceneJointDef,
+  ScenePhysicsBodyDef,
+} from './PhysicsSchema';
 export { setPhysicsTierPolicy, setPhysicsTierPolicyMember } from './PhysicsTierPolicy';
 export { getPhysicsTier, requestPhysicsTier } from './PhysicsTiers';
 export { physics } from './PhysicsFeature';

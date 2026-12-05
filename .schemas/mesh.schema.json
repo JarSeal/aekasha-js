@@ -53,6 +53,9 @@
         },
         "merge": {
           "$ref": "#/definitions/__schema261"
+        },
+        "physics": {
+          "$ref": "#/definitions/__schema270"
         }
       },
       "required": [
@@ -66,28 +69,28 @@
       "type": "object",
       "properties": {
         "appId": {
-          "$ref": "#/definitions/__schema270"
+          "$ref": "#/definitions/__schema338"
         },
         "disabled": {
-          "$ref": "#/definitions/__schema272"
+          "$ref": "#/definitions/__schema340"
         },
         "persistent": {
-          "$ref": "#/definitions/__schema274"
+          "$ref": "#/definitions/__schema342"
         },
         "doNotAddToScene": {
-          "$ref": "#/definitions/__schema276"
+          "$ref": "#/definitions/__schema344"
         },
         "userData": {
-          "$ref": "#/definitions/__schema278"
+          "$ref": "#/definitions/__schema346"
         },
         "debugData": {
-          "$ref": "#/definitions/__schema279"
+          "$ref": "#/definitions/__schema347"
         },
         "spatialIndex": {
-          "$ref": "#/definitions/__schema280"
+          "$ref": "#/definitions/__schema348"
         },
         "ecsFrustumCullingEnabled": {
-          "$ref": "#/definitions/__schema282"
+          "$ref": "#/definitions/__schema350"
         }
       },
       "additionalProperties": false,
@@ -104,7 +107,7 @@
       "description": "Per scene id, its save entries, newest first: the gatherer applies only the first, over the asset. Written by the debugger and the dev files.",
       "allOf": [
         {
-          "$ref": "#/definitions/__schema284"
+          "$ref": "#/definitions/__schema352"
         }
       ]
     }
@@ -2819,86 +2822,879 @@
       "minLength": 1
     },
     "__schema270": {
-      "description": "The entity's app id, for getEntityIdByAppId. Default: a generated UUID.",
-      "allOf": [
-        {
+      "type": "object",
+      "properties": {
+        "body": {
           "$ref": "#/definitions/__schema271"
+        },
+        "colliders": {
+          "$ref": "#/definitions/__schema297"
+        },
+        "tier": {
+          "$ref": "#/definitions/__schema332"
+        },
+        "worldBounds": {
+          "$ref": "#/definitions/__schema336"
         }
-      ]
+      },
+      "required": [
+        "colliders"
+      ],
+      "additionalProperties": false,
+      "description": "A physics body and its colliders (physics()): the body starts at the mesh's transform, a collider's missing sizes come from the mesh's geometry."
     },
     "__schema271": {
-      "type": "string"
+      "type": "object",
+      "properties": {
+        "rigidType": {
+          "$ref": "#/definitions/__schema272"
+        },
+        "enabled": {
+          "$ref": "#/definitions/__schema273"
+        },
+        "linvel": {
+          "$ref": "#/definitions/__schema275"
+        },
+        "angvel": {
+          "$ref": "#/definitions/__schema276"
+        },
+        "gravityScale": {
+          "$ref": "#/definitions/__schema277"
+        },
+        "additionalMass": {
+          "$ref": "#/definitions/__schema279"
+        },
+        "lockTranslations": {
+          "$ref": "#/definitions/__schema281"
+        },
+        "lockRotations": {
+          "$ref": "#/definitions/__schema283"
+        },
+        "linearDamping": {
+          "$ref": "#/definitions/__schema284"
+        },
+        "angularDamping": {
+          "$ref": "#/definitions/__schema286"
+        },
+        "dominance": {
+          "$ref": "#/definitions/__schema288"
+        },
+        "ccdEnabled": {
+          "$ref": "#/definitions/__schema290"
+        },
+        "softCcdDistance": {
+          "$ref": "#/definitions/__schema292"
+        },
+        "wakeUp": {
+          "$ref": "#/definitions/__schema294"
+        },
+        "userData": {
+          "$ref": "#/definitions/__schema296"
+        }
+      },
+      "required": [
+        "rigidType"
+      ],
+      "additionalProperties": false,
+      "description": "The rigid body: its type and state. Its pose is the mesh's (a mesh's physics) or the entry's position (a scene's physicsBodies)."
     },
     "__schema272": {
-      "description": "Creates the entity disabled.",
-      "allOf": [
-        {
-          "$ref": "#/definitions/__schema273"
-        }
-      ]
+      "type": "string",
+      "enum": [
+        "FIXED",
+        "DYNAMIC",
+        "POS_BASED",
+        "VELO_BASED"
+      ],
+      "description": "FIXED never moves; DYNAMIC is simulated; POS_BASED and VELO_BASED are kinematic, moved by code at the position or velocity level."
     },
     "__schema273": {
-      "type": "boolean"
-    },
-    "__schema274": {
-      "description": "Keeps the entity on a scene switch. A scene's JSON entity needs an app id: later loads reuse it with its first props.",
+      "description": "Starts enabled. Default true.",
       "allOf": [
         {
-          "$ref": "#/definitions/__schema275"
+          "$ref": "#/definitions/__schema274"
         }
       ]
     },
-    "__schema275": {
+    "__schema274": {
       "type": "boolean"
     },
-    "__schema276": {
-      "description": "Leaves the entity's object out of the root scene.",
+    "__schema275": {
+      "description": "The starting linear velocity, in m/s.",
       "allOf": [
         {
-          "$ref": "#/definitions/__schema277"
+          "$ref": "#/definitions/__schema230"
+        }
+      ]
+    },
+    "__schema276": {
+      "description": "The starting angular velocity, in rad/s.",
+      "allOf": [
+        {
+          "$ref": "#/definitions/__schema230"
         }
       ]
     },
     "__schema277": {
-      "type": "boolean"
+      "description": "Scales the world's gravity for this body. Default 1.",
+      "allOf": [
+        {
+          "$ref": "#/definitions/__schema278"
+        }
+      ]
     },
     "__schema278": {
+      "type": "number"
+    },
+    "__schema279": {
+      "description": "Mass added to what its colliders' volume × density give.",
+      "allOf": [
+        {
+          "$ref": "#/definitions/__schema280"
+        }
+      ]
+    },
+    "__schema280": {
+      "type": "number",
+      "minimum": 0
+    },
+    "__schema281": {
+      "description": "The translation axes locked.",
+      "allOf": [
+        {
+          "$ref": "#/definitions/__schema282"
+        }
+      ]
+    },
+    "__schema282": {
+      "type": "object",
+      "properties": {
+        "x": {
+          "type": "boolean",
+          "description": "Locks the x axis."
+        },
+        "y": {
+          "type": "boolean",
+          "description": "Locks the y axis."
+        },
+        "z": {
+          "type": "boolean",
+          "description": "Locks the z axis."
+        }
+      },
+      "required": [
+        "x",
+        "y",
+        "z"
+      ],
+      "additionalProperties": false
+    },
+    "__schema283": {
+      "description": "The rotation axes locked.",
+      "allOf": [
+        {
+          "$ref": "#/definitions/__schema282"
+        }
+      ]
+    },
+    "__schema284": {
+      "description": "Slows its movement down (air friction). Default 0.",
+      "allOf": [
+        {
+          "$ref": "#/definitions/__schema285"
+        }
+      ]
+    },
+    "__schema285": {
+      "type": "number",
+      "minimum": 0
+    },
+    "__schema286": {
+      "description": "Slows its rotation down. Default 0.",
+      "allOf": [
+        {
+          "$ref": "#/definitions/__schema287"
+        }
+      ]
+    },
+    "__schema287": {
+      "type": "number",
+      "minimum": 0
+    },
+    "__schema288": {
+      "description": "Its dominance group, -127 to 127: a higher one pushes a lower one without being pushed back. Default 0.",
+      "allOf": [
+        {
+          "$ref": "#/definitions/__schema289"
+        }
+      ]
+    },
+    "__schema289": {
+      "type": "integer",
+      "minimum": -127,
+      "maximum": 127
+    },
+    "__schema290": {
+      "description": "Continuous collision detection, for fast bodies. Default false.",
+      "allOf": [
+        {
+          "$ref": "#/definitions/__schema291"
+        }
+      ]
+    },
+    "__schema291": {
+      "type": "boolean"
+    },
+    "__schema292": {
+      "description": "Soft CCD's prediction distance, in metres.",
+      "allOf": [
+        {
+          "$ref": "#/definitions/__schema293"
+        }
+      ]
+    },
+    "__schema293": {
+      "type": "number",
+      "minimum": 0
+    },
+    "__schema294": {
+      "description": "Starts awake. Default true.",
+      "allOf": [
+        {
+          "$ref": "#/definitions/__schema295"
+        }
+      ]
+    },
+    "__schema295": {
+      "type": "boolean"
+    },
+    "__schema296": {
       "allOf": [
         {
           "$ref": "#/definitions/__schema79"
         }
       ]
     },
-    "__schema279": {
+    "__schema297": {
+      "minItems": 1,
+      "type": "array",
+      "items": {
+        "$ref": "#/definitions/__schema298"
+      },
+      "description": "The colliders, attached to the body, at least one."
+    },
+    "__schema298": {
+      "oneOf": [
+        {
+          "$ref": "#/definitions/__schema299"
+        },
+        {
+          "$ref": "#/definitions/__schema325"
+        },
+        {
+          "$ref": "#/definitions/__schema327"
+        },
+        {
+          "$ref": "#/definitions/__schema331"
+        }
+      ],
+      "description": "A collider: its shape (a size missing from a mesh's collider comes from the mesh), material and sensor flag."
+    },
+    "__schema299": {
+      "type": "object",
+      "properties": {
+        "type": {
+          "type": "string",
+          "enum": [
+            "BOX",
+            "CUBOID"
+          ]
+        },
+        "hx": {
+          "description": "Half the size on x. Missing: from the mesh, or the box around its geometry.",
+          "allOf": [
+            {
+              "$ref": "#/definitions/__schema300"
+            }
+          ]
+        },
+        "hy": {
+          "description": "Half the size on y. Missing: from the mesh, or the box around its geometry.",
+          "allOf": [
+            {
+              "$ref": "#/definitions/__schema301"
+            }
+          ]
+        },
+        "hz": {
+          "description": "Half the size on z. Missing: from the mesh, or the box around its geometry.",
+          "allOf": [
+            {
+              "$ref": "#/definitions/__schema302"
+            }
+          ]
+        },
+        "borderRadius": {
+          "description": "Rounds the edges by this radius.",
+          "allOf": [
+            {
+              "$ref": "#/definitions/__schema303"
+            }
+          ]
+        },
+        "enabled": {
+          "$ref": "#/definitions/__schema304"
+        },
+        "density": {
+          "$ref": "#/definitions/__schema306"
+        },
+        "translation": {
+          "$ref": "#/definitions/__schema308"
+        },
+        "rotation": {
+          "$ref": "#/definitions/__schema309"
+        },
+        "friction": {
+          "$ref": "#/definitions/__schema310"
+        },
+        "frictionCombineRule": {
+          "$ref": "#/definitions/__schema312"
+        },
+        "restitution": {
+          "$ref": "#/definitions/__schema314"
+        },
+        "restitutionCombineRule": {
+          "$ref": "#/definitions/__schema316"
+        },
+        "isSensor": {
+          "$ref": "#/definitions/__schema318"
+        },
+        "enableCollisionActiveEvents": {
+          "$ref": "#/definitions/__schema320"
+        },
+        "enableContactForceActiveEvents": {
+          "$ref": "#/definitions/__schema322"
+        },
+        "userData": {
+          "$ref": "#/definitions/__schema324"
+        }
+      },
+      "required": [
+        "type"
+      ],
+      "additionalProperties": false
+    },
+    "__schema300": {
+      "type": "number",
+      "exclusiveMinimum": 0
+    },
+    "__schema301": {
+      "type": "number",
+      "exclusiveMinimum": 0
+    },
+    "__schema302": {
+      "type": "number",
+      "exclusiveMinimum": 0
+    },
+    "__schema303": {
+      "type": "number",
+      "exclusiveMinimum": 0
+    },
+    "__schema304": {
+      "description": "Starts enabled. Default true.",
+      "allOf": [
+        {
+          "$ref": "#/definitions/__schema305"
+        }
+      ]
+    },
+    "__schema305": {
+      "type": "boolean"
+    },
+    "__schema306": {
+      "description": "Its mass per volume. Default 1.",
+      "allOf": [
+        {
+          "$ref": "#/definitions/__schema307"
+        }
+      ]
+    },
+    "__schema307": {
+      "type": "number",
+      "minimum": 0
+    },
+    "__schema308": {
+      "description": "Its offset from the body, in the body's space.",
+      "allOf": [
+        {
+          "$ref": "#/definitions/__schema230"
+        }
+      ]
+    },
+    "__schema309": {
+      "description": "Its rotation in the body's space, a quaternion.",
+      "allOf": [
+        {
+          "$ref": "#/definitions/__schema233"
+        }
+      ]
+    },
+    "__schema310": {
+      "description": "Usually 0 to 1. Default 0.5.",
+      "allOf": [
+        {
+          "$ref": "#/definitions/__schema311"
+        }
+      ]
+    },
+    "__schema311": {
+      "type": "number",
+      "minimum": 0
+    },
+    "__schema312": {
+      "description": "How two colliders' friction combine (MAX > MULTIPLY > MIN > AVERAGE wins). Default AVERAGE.",
+      "allOf": [
+        {
+          "$ref": "#/definitions/__schema313"
+        }
+      ]
+    },
+    "__schema313": {
+      "type": "string",
+      "enum": [
+        "MAX",
+        "MULTIPLY",
+        "MIN",
+        "AVERAGE"
+      ]
+    },
+    "__schema314": {
+      "description": "The bounce, usually 0 to 1. Default 0.",
+      "allOf": [
+        {
+          "$ref": "#/definitions/__schema315"
+        }
+      ]
+    },
+    "__schema315": {
+      "type": "number",
+      "minimum": 0
+    },
+    "__schema316": {
+      "description": "How two colliders' restitution combine (MAX > MULTIPLY > MIN > AVERAGE wins). Default AVERAGE.",
+      "allOf": [
+        {
+          "$ref": "#/definitions/__schema317"
+        }
+      ]
+    },
+    "__schema317": {
+      "type": "string",
+      "enum": [
+        "MAX",
+        "MULTIPLY",
+        "MIN",
+        "AVERAGE"
+      ]
+    },
+    "__schema318": {
+      "description": "Detects overlaps without colliding (a trigger). Default false.",
+      "allOf": [
+        {
+          "$ref": "#/definitions/__schema319"
+        }
+      ]
+    },
+    "__schema319": {
+      "type": "boolean"
+    },
+    "__schema320": {
+      "description": "Sends its collision events, for a callback code sets.",
+      "allOf": [
+        {
+          "$ref": "#/definitions/__schema321"
+        }
+      ]
+    },
+    "__schema321": {
+      "type": "boolean"
+    },
+    "__schema322": {
+      "description": "Sends its contact force events, for a callback code sets.",
+      "allOf": [
+        {
+          "$ref": "#/definitions/__schema323"
+        }
+      ]
+    },
+    "__schema323": {
+      "type": "boolean"
+    },
+    "__schema324": {
+      "allOf": [
+        {
+          "$ref": "#/definitions/__schema79"
+        }
+      ]
+    },
+    "__schema325": {
+      "type": "object",
+      "properties": {
+        "type": {
+          "type": "string",
+          "enum": [
+            "BALL",
+            "SPHERE"
+          ]
+        },
+        "radius": {
+          "description": "The radius. Missing: from the mesh, or the box around its geometry.",
+          "allOf": [
+            {
+              "$ref": "#/definitions/__schema326"
+            }
+          ]
+        },
+        "enabled": {
+          "$ref": "#/definitions/__schema304"
+        },
+        "density": {
+          "$ref": "#/definitions/__schema306"
+        },
+        "translation": {
+          "$ref": "#/definitions/__schema308"
+        },
+        "rotation": {
+          "$ref": "#/definitions/__schema309"
+        },
+        "friction": {
+          "$ref": "#/definitions/__schema310"
+        },
+        "frictionCombineRule": {
+          "$ref": "#/definitions/__schema312"
+        },
+        "restitution": {
+          "$ref": "#/definitions/__schema314"
+        },
+        "restitutionCombineRule": {
+          "$ref": "#/definitions/__schema316"
+        },
+        "isSensor": {
+          "$ref": "#/definitions/__schema318"
+        },
+        "enableCollisionActiveEvents": {
+          "$ref": "#/definitions/__schema320"
+        },
+        "enableContactForceActiveEvents": {
+          "$ref": "#/definitions/__schema322"
+        },
+        "userData": {
+          "$ref": "#/definitions/__schema324"
+        }
+      },
+      "required": [
+        "type"
+      ],
+      "additionalProperties": false
+    },
+    "__schema326": {
+      "type": "number",
+      "exclusiveMinimum": 0
+    },
+    "__schema327": {
+      "type": "object",
+      "properties": {
+        "type": {
+          "type": "string",
+          "enum": [
+            "CAPSULE",
+            "CONE",
+            "CYLINDER"
+          ]
+        },
+        "halfHeight": {
+          "description": "Half the height (a capsule's without its caps). Missing: from the mesh, or the box around its geometry.",
+          "allOf": [
+            {
+              "$ref": "#/definitions/__schema328"
+            }
+          ]
+        },
+        "radius": {
+          "description": "The radius. Missing: from the mesh, or the box around its geometry.",
+          "allOf": [
+            {
+              "$ref": "#/definitions/__schema329"
+            }
+          ]
+        },
+        "borderRadius": {
+          "description": "Rounds a cone's or a cylinder's edges by this radius.",
+          "allOf": [
+            {
+              "$ref": "#/definitions/__schema330"
+            }
+          ]
+        },
+        "enabled": {
+          "$ref": "#/definitions/__schema304"
+        },
+        "density": {
+          "$ref": "#/definitions/__schema306"
+        },
+        "translation": {
+          "$ref": "#/definitions/__schema308"
+        },
+        "rotation": {
+          "$ref": "#/definitions/__schema309"
+        },
+        "friction": {
+          "$ref": "#/definitions/__schema310"
+        },
+        "frictionCombineRule": {
+          "$ref": "#/definitions/__schema312"
+        },
+        "restitution": {
+          "$ref": "#/definitions/__schema314"
+        },
+        "restitutionCombineRule": {
+          "$ref": "#/definitions/__schema316"
+        },
+        "isSensor": {
+          "$ref": "#/definitions/__schema318"
+        },
+        "enableCollisionActiveEvents": {
+          "$ref": "#/definitions/__schema320"
+        },
+        "enableContactForceActiveEvents": {
+          "$ref": "#/definitions/__schema322"
+        },
+        "userData": {
+          "$ref": "#/definitions/__schema324"
+        }
+      },
+      "required": [
+        "type"
+      ],
+      "additionalProperties": false
+    },
+    "__schema328": {
+      "type": "number",
+      "exclusiveMinimum": 0
+    },
+    "__schema329": {
+      "type": "number",
+      "exclusiveMinimum": 0
+    },
+    "__schema330": {
+      "type": "number",
+      "exclusiveMinimum": 0
+    },
+    "__schema331": {
+      "type": "object",
+      "properties": {
+        "type": {
+          "type": "string",
+          "enum": [
+            "TRIMESH",
+            "CONVEXHULL"
+          ]
+        },
+        "fromGeometry": {
+          "type": "boolean",
+          "const": true,
+          "description": "Built from the mesh's geometry (its positions and index): a mesh's physics only."
+        },
+        "enabled": {
+          "$ref": "#/definitions/__schema304"
+        },
+        "density": {
+          "$ref": "#/definitions/__schema306"
+        },
+        "translation": {
+          "$ref": "#/definitions/__schema308"
+        },
+        "rotation": {
+          "$ref": "#/definitions/__schema309"
+        },
+        "friction": {
+          "$ref": "#/definitions/__schema310"
+        },
+        "frictionCombineRule": {
+          "$ref": "#/definitions/__schema312"
+        },
+        "restitution": {
+          "$ref": "#/definitions/__schema314"
+        },
+        "restitutionCombineRule": {
+          "$ref": "#/definitions/__schema316"
+        },
+        "isSensor": {
+          "$ref": "#/definitions/__schema318"
+        },
+        "enableCollisionActiveEvents": {
+          "$ref": "#/definitions/__schema320"
+        },
+        "enableContactForceActiveEvents": {
+          "$ref": "#/definitions/__schema322"
+        },
+        "userData": {
+          "$ref": "#/definitions/__schema324"
+        }
+      },
+      "required": [
+        "type",
+        "fromGeometry"
+      ],
+      "additionalProperties": false
+    },
+    "__schema332": {
+      "description": "A DYNAMIC body's simulation tier (needs the physicsTiers() feature).",
+      "allOf": [
+        {
+          "$ref": "#/definitions/__schema333"
+        }
+      ]
+    },
+    "__schema333": {
+      "type": "object",
+      "properties": {
+        "initial": {
+          "description": "The tier it starts in. Default FULL, or a streaming cell's.",
+          "allOf": [
+            {
+              "$ref": "#/definitions/__schema334"
+            }
+          ]
+        },
+        "policy": {
+          "description": "Follows its world's distance policy (setPhysicsTierPolicy in code).",
+          "allOf": [
+            {
+              "$ref": "#/definitions/__schema335"
+            }
+          ]
+        }
+      },
+      "additionalProperties": false
+    },
+    "__schema334": {
+      "type": "string",
+      "enum": [
+        "FULL",
+        "STATIC",
+        "DISABLED"
+      ]
+    },
+    "__schema335": {
+      "type": "boolean"
+    },
+    "__schema336": {
+      "description": "A DYNAMIC body's own action when it leaves the scene's world bounds. A box of its own or a callback needs code (setEntityWorldBounds).",
+      "allOf": [
+        {
+          "$ref": "#/definitions/__schema337"
+        }
+      ]
+    },
+    "__schema337": {
+      "type": "object",
+      "properties": {
+        "action": {
+          "type": "string",
+          "enum": [
+            "DELETE",
+            "DISABLE"
+          ],
+          "description": "What happens to its entity when its body leaves the world bounds."
+        }
+      },
+      "required": [
+        "action"
+      ],
+      "additionalProperties": false
+    },
+    "__schema338": {
+      "description": "The entity's app id, for getEntityIdByAppId. Default: a generated UUID.",
+      "allOf": [
+        {
+          "$ref": "#/definitions/__schema339"
+        }
+      ]
+    },
+    "__schema339": {
+      "type": "string"
+    },
+    "__schema340": {
+      "description": "Creates the entity disabled.",
+      "allOf": [
+        {
+          "$ref": "#/definitions/__schema341"
+        }
+      ]
+    },
+    "__schema341": {
+      "type": "boolean"
+    },
+    "__schema342": {
+      "description": "Keeps the entity on a scene switch. A scene's JSON entity needs an app id: later loads reuse it with its first props.",
+      "allOf": [
+        {
+          "$ref": "#/definitions/__schema343"
+        }
+      ]
+    },
+    "__schema343": {
+      "type": "boolean"
+    },
+    "__schema344": {
+      "description": "Leaves the entity's object out of the root scene.",
+      "allOf": [
+        {
+          "$ref": "#/definitions/__schema345"
+        }
+      ]
+    },
+    "__schema345": {
+      "type": "boolean"
+    },
+    "__schema346": {
+      "allOf": [
+        {
+          "$ref": "#/definitions/__schema79"
+        }
+      ]
+    },
+    "__schema347": {
       "allOf": [
         {
           "$ref": "#/definitions/__schema7"
         }
       ]
     },
-    "__schema280": {
+    "__schema348": {
       "description": "false keeps a mesh or a point or spot light out of the spatial index.",
       "allOf": [
         {
-          "$ref": "#/definitions/__schema281"
+          "$ref": "#/definitions/__schema349"
         }
       ]
     },
-    "__schema281": {
+    "__schema349": {
       "type": "boolean"
     },
-    "__schema282": {
+    "__schema350": {
       "description": "A mesh's TAG_FRUSTUM_CULLED follows the camera's frustum, for gameplay systems to read (not three's render culling).",
       "allOf": [
         {
-          "$ref": "#/definitions/__schema283"
+          "$ref": "#/definitions/__schema351"
         }
       ]
     },
-    "__schema283": {
+    "__schema351": {
       "type": "boolean"
     },
-    "__schema284": {
+    "__schema352": {
       "type": "object",
       "propertyNames": {
         "type": "string"
@@ -3326,6 +4122,9 @@
             },
             "merge": {
               "$ref": "#/definitions/__schema261"
+            },
+            "physics": {
+              "$ref": "#/definitions/__schema270"
             },
             "__meta": {
               "allOf": [

@@ -81,6 +81,16 @@ describe('getSceneFeatureIds (the scene manifest)', () => {
     expect(getSceneFeatureIds({ id: 'a', worldBounds: null })).toEqual([]);
   });
 
+  it("lists physics for a mesh's physics, physicsBodies and joints (p845)", () => {
+    const physics = { colliders: [{ type: 'BOX' }] };
+    expect(getSceneFeatureIds({ id: 'a', meshes: [mesh({ physics })] })).toEqual(['physics']);
+    const body = { id: 'wall', colliders: [{ type: 'BOX', hx: 1, hy: 1, hz: 1 }] };
+    expect(getSceneFeatureIds({ id: 'a', physicsBodies: [body] })).toEqual(['physics']);
+    const joint = { kind: 'IMPULSE', type: 'SPHERICAL', body1: 'a', body2: 'b' };
+    expect(getSceneFeatureIds({ id: 'a', joints: [joint] })).toEqual(['physics']);
+    expect(getSceneFeatureIds({ id: 'a', physicsBodies: [], joints: [] })).toEqual([]);
+  });
+
   it('reads the parts it’s given', () => {
     const fog = { feature: 'fog', scene: { fogDensity: z.number().optional() } };
     expect(getSceneFeatureIds({ fogDensity: 0 }, [fog])).toEqual(['fog']);
@@ -112,6 +122,9 @@ describe('getSceneFeatureIds (the scene manifest)', () => {
       'fogs',
       'scatters',
       'worldBounds',
+      'physicsBodies',
+      'joints',
+      'physics',
       'fonts',
       'texts',
       // A scene's placed decals, then a material's, and a material's baked decals' source (p398)

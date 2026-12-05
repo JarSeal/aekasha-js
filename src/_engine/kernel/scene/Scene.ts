@@ -31,7 +31,11 @@ import type { ScatterDef } from '../../features/instancing/ScatterSchema';
 import type { DecalSetDef } from '../../features/terrain/DecalSetSchema';
 import type { SceneSurfaceConditions } from '../../features/surface/SurfaceConditionsSchema';
 import type { FogDef } from '../../features/fog/FogTypes';
-import type { SceneWorldBounds } from '../../features/physics/PhysicsSchema';
+import type {
+  SceneJointDef,
+  ScenePhysicsBodyDef,
+  SceneWorldBounds,
+} from '../../features/physics/PhysicsSchema';
 import type { SceneFontDef } from '../../features/text/FontSchema';
 import type { TextEntityDef } from '../../features/text/TextSchema';
 import type { DecalEntityDef } from '../../features/decals/DecalSchema';
@@ -138,6 +142,12 @@ export type SceneData = {
    * `physics()` feature keeps them as the scene's own when it's registered; its code's
    * `setSceneWorldBounds` replaces them). */
   worldBounds?: SceneWorldBounds | null;
+  /** The scene's physics bodies without a mesh (the `physics()` feature makes them after the
+   * scene's JSON lights and meshes). */
+  physicsBodies?: ScenePhysicsBodyDef[];
+  /** The scene's joints, between bodies named by app id (the `physics()` feature makes them once
+   * the scene's bodies exist, before its first step). */
+  joints?: SceneJointDef[];
   /** The fonts the scene lists, resolved by the gatherer (the `text()` feature loads them with
    * the scene's assets). */
   fonts?: SceneFontDef[];

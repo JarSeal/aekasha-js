@@ -1,4 +1,4 @@
-Status: draft | not-implemented
+Status: in progress | Phase 1 implemented
 Category: Physics, Assets
 Epic: p840_create-and-save-item-or-entity.md
 Blocks: p846_character-assets-in-json.md (the data collider and world bounds shapes, the spawn pattern)
@@ -174,11 +174,47 @@ filter)` on `aekasha/physics` is the helper D1's arrays use.
 
 Each phase is non-breaking and can be committed on its own.
 
-### Phase 1: The data shapes
+### Phase 1: The data shapes — done
 
 1. D1's schemas and types, `toPhysicsEntityProps`, `packInteractionGroups`. `SceneData` and
    `MeshProps` fields, `ENGINE_SCHEMA_PARTS`. Nothing spawns yet: a JSON using them validates.
 2. Unit tests: the schemas (each shape, the refused ones), `toPhysicsEntityProps`, the packing.
+
+As built:
+
+- **The schemas** (`PhysicsSchema.ts`, on `aekasha/schemas`): `PhysicsBodyDataSchema`,
+  `PhysicsColliderDataSchema`, `PhysicsObjectDataSchema`, `ScenePhysicsBodySchema`,
+  `SceneJointSchema`; `physicsSchemaPart` gained `scene.physicsBodies`, `scene.joints` and
+  `mesh.physics` (it was already in `ENGINE_SCHEMA_PARTS`). The types `PhysicsBodyData`,
+  `PhysicsColliderData`, `PhysicsObjectData`, `ScenePhysicsBodyDef`, `SceneJointDef` are on
+  `aekasha/physics`; `SceneData.physicsBodies` / `joints` and `MeshProps.physics` use them.
+- **The body has no pose.** `PhysicsBodyData` leaves out `translation` / `rotation` (and the forces
+  and impulses): a mesh's body starts at the mesh, a scene entry's at its `position` and `rotation`
+  (Euler, XYZ as a mesh's) or `quaternion` (wins). `rigidType` is required in `body`.
+- **No `body` is a `FIXED` body**, not colliders alone: those would sit at the world origin, not at
+  the mesh or the entry.
+- **The refines:** `tier` and `worldBounds` on a body that isn't `DYNAMIC` fail (the runtime would
+  ignore them). A `physicsBodies` entry's colliders give their sizes (per shape) and can't be
+  `fromGeometry`; an id twice fails on the array (the scene schema has no scene-level refine).
+  Sizes are positive where given.
+- **Joints' data, beyond `JointParams`:** `anchor1` / `anchor2` default to the bodies' origins,
+  `FIXED`'s `frame1` / `frame2` to none; `contactsEnabled`; `axesMask` as axis names
+  (`['LinX', 'AngY']`) or `JointAxesMask`'s bits; an `IMPULSE` `REVOLUTE` / `PRISMATIC` joint's
+  `limits: { min, max }` and `motor: { model?, targetPos?, targetVel?, stiffness?, damping? }`
+  (Phase 4 applies them after the create: `setLimits`, `configureMotorModel`, `configureMotor`).
+  `body1` equal to `body2`, and a `MULTIBODY` joint's other types, `limits` or `motor` fail.
+- **`toPhysicsEntityProps(data, target: number | null)`** (`PhysicsObjectData.ts`, `@internal`)
+  returns `{ props, opts }`: a scene entry (`'id' in data`) gets its pose as the body's, `appId` its
+  id and `debugData.name` its name (else the id); a `fromGeometry` collider comes back without the
+  flag and without arrays, for Phase 2's spawn to fill. It copies every nested object (the scene's
+  data is reused on every visit).
+- **The groups moved to Phase 5 whole** (the schema fields, `ColliderParams`, the backend,
+  `packInteractionGroups`), so no phase accepts a field it ignores.
+- **The streaming refusal of `joints` moved to Phase 4:** the scene schema has no cross-field
+  refine (a part's fields are separate, and tools read the scene schema's `.shape`).
+- Not done here: `MeshEntityProps` (`addMeshEntity`'s) still has `physics`, for Phase 2 to omit with
+  the spawn; a scene save entry replaces `physicsBodies` / `joints` whole (`applySceneSaveEntry`
+  merges `texts` and `decals` by id), for Phase 3 / 7 to decide.
 
 ### Phase 2: A mesh's `physics`
 
@@ -194,12 +230,17 @@ Each phase is non-breaking and can be committed on its own.
 
 ### Phase 4: Joints
 
-1. `entered`'s joint step (D4), both kinds, the missing id log, the streaming refusal.
+1. `entered`'s joint step (D4), both kinds, the missing id log, the streaming refusal (a gather
+   error in the streaming cut, `devTools/gather/streamingManifest.ts`, for a streaming scene with
+   `joints`, and the runtime skipping them with an error), `limits` and `motor` applied after the
+   create.
 2. Tests: a chain of three bodies jointed at load, stepping released after the joints exist.
 
 ### Phase 5: Collision and solver groups
 
-1. `ColliderParams`' groups on both worker targets (D5).
+1. `ColliderParams`' groups on both worker targets (D5), the data's `collisionGroups` /
+   `solverGroups` (D1; moved here from Phase 1), `packInteractionGroups` and
+   `toPhysicsEntityProps` packing them.
 2. Tests: a sensor filtered out by its groups, on `MAIN_THREAD` and `WORKER_THREAD`.
 
 ### Phase 6: The verification scene and the probe

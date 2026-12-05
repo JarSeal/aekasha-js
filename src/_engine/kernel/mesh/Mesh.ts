@@ -31,6 +31,7 @@ import { setFrustumCullingEnabled } from '../ecs/ObjectFrustumCullingSystem';
 import { IS_DEBUG_ENV } from '../config/Config';
 import type { LodAutoDef, LodDef, MeshLodDef } from '../../features/lod/LodTypes';
 import type { MeshMergeDef } from '../../features/merging/MergeTypes';
+import type { PhysicsObjectData } from '../../features/physics/PhysicsSchema';
 import type { FeatureContext } from '../init/Features';
 
 // p607
@@ -83,6 +84,9 @@ export type MeshProps = {
    * or the options. It joins at the group's next build. Without `merging()` it warns once and
    * the mesh is drawn on its own. */
   merge?: MeshMergeDef;
+  /** A physics body and its colliders as data (the `physics()` feature): the body starts at the
+   * mesh, a collider's missing sizes come from its geometry, and its entity is the mesh's. */
+  physics?: PhysicsObjectData;
 };
 
 /** Debug only: warns about a geometry or material that isn't the registered one under its id (it
