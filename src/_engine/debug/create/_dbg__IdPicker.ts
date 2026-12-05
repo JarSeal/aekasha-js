@@ -1,6 +1,6 @@
 // The debugger's id picker (p842 D4): the UI kit's combobox over the dev index's rows of a type,
 // each an option labelled by its name (else its id), described `id · path`, found by its id and
-// its path's folders too, with the texture rows' image as a preview.
+// its path's folders too, with a preview by its type (p843 D7, `_dbg__IdPreviews.ts`).
 import { getGeneratedAppData } from '../../kernel/scene/Scene';
 import {
   createComboboxField,
@@ -9,6 +9,7 @@ import {
   type ComboboxOption,
 } from '../../ui/forms/combobox/ComboboxField';
 import { DEV_INDEX_KEY, type DevIndexRow } from '../DevFilesProtocol';
+import { getIdPreview } from './_dbg__IdPreviews';
 
 /** The development data's dev index (empty without one: production data, data gathered before
  * it) */
@@ -19,16 +20,6 @@ export const getDevIndex = (): readonly DevIndexRow[] => {
 
 const toList = (value: string | readonly string[]) =>
   typeof value === 'string' ? [value] : [...value];
-
-/** A row's preview: its image, drawn in the option's slot (decorative: the label names it) */
-const createPreview = (url: string) => () => {
-  const img = document.createElement('img');
-  img.src = url;
-  img.alt = '';
-  img.loading = 'lazy';
-  img.decoding = 'async';
-  return Promise.resolve(img);
-};
 
 /** A path's folders, for a query (`src/app/scenes/forest/x.texture.json` → `scenes`, `forest`) */
 const getFolderWords = (path: string) =>
@@ -58,7 +49,7 @@ export const getIdOptions = (
       description: `${row.id} · ${row.sourcePath}`,
       keywords: [row.id, ...getFolderWords(row.sourcePath)],
       ...(isGrouped ? { group: row.type } : {}),
-      ...(row.previewUrl ? { preview: createPreview(row.previewUrl) } : {}),
+      preview: getIdPreview(row, index),
     });
   }
   return options;

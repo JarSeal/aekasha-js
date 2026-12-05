@@ -128,7 +128,17 @@ export const buildDevIndex = (ctx: GatherContext, reg: Registries): DevIndexRow[
   addAll('skybox', reg.skyboxes);
   addAll('fog', reg.fogs);
   addAll('postFx', reg.postFx);
-  for (const font of Object.values(reg.fonts)) add('font', font.id, font.sourcePath, font);
+  // p843 D7: a font's file, which the picker draws its sample in
+  for (const font of Object.values(reg.fonts)) {
+    const fileUrl = path.relative(ctx.srcDir, font.file).split(path.sep).join('/');
+    rows.push({
+      type: 'font',
+      id: font.id,
+      ...(font.name ? { name: font.name } : {}),
+      sourcePath: font.sourcePath,
+      ...(fileUrl.startsWith('../') ? {} : { previewUrl: `/${fileUrl}` }),
+    });
+  }
   addAll('inputMap', reg.inputMaps);
   addAll('scatter', reg.scatters);
   addAll('decalSet', reg.decalSets);

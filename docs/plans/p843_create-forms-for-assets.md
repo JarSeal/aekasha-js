@@ -409,6 +409,37 @@ As built:
 2. A test for the queue's limit and the cache (a fake loader). By hand: a picker over every texture
    of the `textureSets` scene, the frame time with the queue running.
 
+As built (section 1 and the test; the by-hand check pending):
+
+- **The thumbnails** (`kernel/assets/debug/_dbg__TextureThumbnails.ts`): `createJobQueue(max)`
+  and `createTextureThumbnails(deps, max = 2)` (pure: a registry lookup, a load, a draw and a
+  dispose given), `getTextureThumbnailAsync(id)` the engine's instance: a PNG data URL per id for
+  the page's life, null (kept too) for no file, a failed load or draw. Every draw goes through the
+  queue, a registered texture's too, and the registry is read when the job's turn comes (so one
+  the scene loaded meanwhile is drawn without a load). An unregistered texture is the declaration's
+  KTX2 `__url` loaded with `loadTextureFileAsync` (not registered: no owner, nothing for a scene
+  to release), its `texOpts` applied, drawn, disposed; anything else has no thumbnail (an image is
+  the index's `previewUrl`; a procedural set's baked textures and a palette's slots only once
+  registered). The draw takes the level whose larger side is the smallest at least 64 px (a larger
+  level sampled down aliases), an array's layer 0. Tests: `_dbg__TextureThumbnails.test.ts`.
+- **The pickers' previews** (`debug/create/_dbg__IdPreviews.ts`, `IdPicker.module.scss`;
+  `getIdPreview(row, index)` from `getIdOptions`): every row gets one. A combobox draws up to 100
+  rows at once, so a thumbnail or a font load starts only when its holder is on screen (one
+  `IntersectionObserver`; at once without one): opening the texture picker loads what shows, not
+  every KTX2. A texture set's is its colour slot's texture (the default packing's first `albedo*`
+  slot) as a texture's, else its `averageColor` as a swatch. An array is its layer 0. **An atlas
+  slot** is its slot texture's thumbnail, not a cell: the index has no cell rows and no form picks
+  a cell. A font's is "Aa" over "Ææ" in a `FontFace` of its file. The icons: the type's Create
+  form's, `textureAtlas` `texture`, `textureSetGenerator` `fileCode`, else `assets`.
+- **Fonts' `previewUrl`:** the dev index gives a font row its file's dev server URL
+  (`RegisteredFont.file`, new). No form picks a font or an array yet, so their previews show only
+  once one does.
+- **The swatch** (`kernel/assets/debug/_dbg__MaterialSwatch.ts`, `getMaterialSwatch`): the
+  material editor's `getSwatch` moved there (`params.color`, else the first `#` input) with D7's
+  fallback, the first `{ textureSet }` input's `averageColor` (`getTextureSetAverageColor`: the dev
+  data's sets, else a scene's). The editor's selector cards use it, so a texture set material's
+  card shows its set's colour, not its type's initials. Tests: `_dbg__MaterialSwatch.test.ts`.
+
 ### Phase 7: Hub and docs
 
 1. The Hub's debugger page: the asset forms, previews, fonts and `yarn importFont`. The material

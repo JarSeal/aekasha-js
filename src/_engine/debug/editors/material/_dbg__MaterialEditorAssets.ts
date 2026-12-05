@@ -1,7 +1,6 @@
 // The material editor's project data (p806 D11, out of `_dbg__MaterialEditor.ts`): the project
 // materials and textures as the generated data declares them, a copy's creation props, the
 // textures a material needs and their load, and the selector's entries.
-import * as THREE from 'three/webgpu';
 import { getCurrentSceneId, getGeneratedAppData } from '../../../kernel/scene/Scene';
 import { getSceneListItem } from '../../_dbg__SaveEntries';
 import type { MatProps } from '../../../kernel/assets/Material';
@@ -13,6 +12,7 @@ import {
 } from '../../../kernel/assets/MaterialDependencies';
 import { loadMaterialLayersAsync } from '../../../kernel/assets/MaterialLayers';
 import { getAppData } from '../../../kernel/scene/AppData';
+import { getMaterialSwatch } from '../../../kernel/assets/debug/_dbg__MaterialSwatch';
 import type { MaterialAsset } from '../../../schemas/MaterialSchema';
 import type { MaterialSelectorEntry } from './_dbg__MaterialEditorSelector';
 import {
@@ -156,23 +156,6 @@ export const retagLoadedTextures = () => {
   runMaterialEditorPreparerExits();
 };
 
-/** A CSS colour of the material's first colour: `params.color`, else the first `#` TSL input. */
-const getSwatch = (asset: MaterialAsset) => {
-  let value: unknown = (asset.params as Record<string, unknown> | undefined)?.color;
-  if (value === undefined) {
-    for (const inputs of Object.values(getAssetNodeInputs(asset) ?? {})) {
-      value = Object.values(inputs).find((v) => typeof v === 'string' && v.startsWith('#'));
-      if (value !== undefined) break;
-    }
-  }
-  if (typeof value !== 'string' && typeof value !== 'number') return null;
-  try {
-    return `#${new THREE.Color(value).getHexString()}`;
-  } catch {
-    return null;
-  }
-};
-
 export const getSelectorEntries = (): MaterialSelectorEntry[] =>
   Object.values(getMaterialAssets()).map((asset) => ({
     id: asset.id,
@@ -181,6 +164,6 @@ export const getSelectorEntries = (): MaterialSelectorEntry[] =>
     isTsl: 'tslFile' in asset && Boolean(asset.tslFile),
     sourcePath: asset.__sourcePath,
     description: asset.debugData?.description,
-    swatch: getSwatch(asset),
+    swatch: getMaterialSwatch(asset),
     unavailableReason: getUnavailableReason(asset),
   }));

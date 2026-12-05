@@ -62745,37 +62745,43 @@
       "type": "font",
       "id": "plexSansDynamic",
       "name": "IBM Plex Sans Medium, dynamic",
-      "sourcePath": "src/app/scenes/textShowcase/plexSansDynamic.font.json"
+      "sourcePath": "src/app/scenes/textShowcase/plexSansDynamic.font.json",
+      "previewUrl": "/toolkit/fonts/plexSans/IBMPlexSans-Medium.woff"
     },
     {
       "type": "font",
       "id": "digitsDisplay",
       "name": "IBM Plex Sans Bold",
-      "sourcePath": "src/toolkit/fonts/digitsDisplay/digitsDisplay.font.json"
+      "sourcePath": "src/toolkit/fonts/digitsDisplay/digitsDisplay.font.json",
+      "previewUrl": "/toolkit/fonts/digitsDisplay/IBMPlexSans-Bold.woff"
     },
     {
       "type": "font",
       "id": "plexMono",
       "name": "IBM Plex Mono",
-      "sourcePath": "src/toolkit/fonts/plexMono/plexMono.font.json"
+      "sourcePath": "src/toolkit/fonts/plexMono/plexMono.font.json",
+      "previewUrl": "/toolkit/fonts/plexMono/IBMPlexMono-Regular.woff"
     },
     {
       "type": "font",
       "id": "plexSans",
       "name": "IBM Plex Sans Medium",
-      "sourcePath": "src/toolkit/fonts/plexSans/plexSans.font.json"
+      "sourcePath": "src/toolkit/fonts/plexSans/plexSans.font.json",
+      "previewUrl": "/toolkit/fonts/plexSans/IBMPlexSans-Medium.woff"
     },
     {
       "type": "font",
       "id": "plexSansDisplay",
       "name": "IBM Plex Sans Bold",
-      "sourcePath": "src/toolkit/fonts/plexSansDisplay/plexSansDisplay.font.json"
+      "sourcePath": "src/toolkit/fonts/plexSansDisplay/plexSansDisplay.font.json",
+      "previewUrl": "/toolkit/fonts/plexSansDisplay/IBMPlexSans-Bold.woff"
     },
     {
       "type": "font",
       "id": "plexSansJpDynamic",
       "name": "IBM Plex Sans JP Medium, dynamic",
-      "sourcePath": "src/app/scenes/textShowcase/plexSansJpDynamic/plexSansJpDynamic.font.json"
+      "sourcePath": "src/app/scenes/textShowcase/plexSansJpDynamic/plexSansJpDynamic.font.json",
+      "previewUrl": "/app/scenes/textShowcase/plexSansJpDynamic/IBMPlexSansJP-Medium.woff"
     },
     {
       "type": "inputMap",

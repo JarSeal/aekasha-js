@@ -41,6 +41,8 @@ export type RegisteredFont = {
   jsonFile: string;
   /** From the repo root: the development data's `__sourcePath` */
   sourcePath: string;
+  /** The font file, absolute (the dev index's preview, p843 D7) */
+  file: string;
   font: ResolvedFont;
 };
 
@@ -58,7 +60,14 @@ export const readFonts = (ctx: GatherContext, reg: Registries, taken: TakenIds) 
       ctx.log.error(`The font ${file}: ${source.error}`);
       return;
     }
-    reg.fonts[id] = { id, name: data.name, jsonFile: fullPath, sourcePath, font: source.font };
+    reg.fonts[id] = {
+      id,
+      name: data.name,
+      jsonFile: fullPath,
+      sourcePath,
+      file: source.file,
+      font: source.font,
+    };
   });
 
 /**

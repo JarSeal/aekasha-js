@@ -41,7 +41,8 @@ export type MaterialSelectorEntry = {
   isTsl: boolean;
   sourcePath?: string;
   description?: string;
-  /** A CSS colour for the preview slot's swatch (the material's first colour), or null. */
+  /** A CSS colour for the preview slot's swatch (the material's first colour, else its texture
+   * set's average), or null. */
   swatch: string | null;
   /** Why it can't be loaded (eg. no TSL graph in a production-gathered build); listed disabled. */
   unavailableReason?: string;
