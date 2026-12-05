@@ -12,6 +12,7 @@ import { createMonitor } from '../ui/forms/Monitor';
 import { lerror } from '../utils/Logger';
 import type { AnyDebuggerTabDef, DebuggerTabContext } from './DebuggerGUI';
 import { createTabHost, type TabHost } from './_dbg__TabHost';
+import { registerCreateForm } from './CreateForms';
 
 beforeAll(async () => {
   await stubKitDomAsync();
@@ -333,5 +334,36 @@ describe('tab host: the fields’ context menu (p806 D4)', () => {
     host.dispose();
     expect(countListeners(container.elem, 'contextmenu')).toBe(0);
     expect(host.mountedId).toBeNull();
+  });
+});
+
+describe('tab host: the Create button (p842 D9)', () => {
+  it('ends the heading row of a tab a create form names, after its own header buttons', () => {
+    const remove = registerCreateForm({
+      type: 'camera',
+      label: 'Camera',
+      group: 'RENDERING',
+      tabIds: ['cameras'],
+      idSpace: 'camera',
+      suffix: '.camera.json',
+      fields: [],
+      defaultFolder: () => 'src/app/cameras/',
+      toFiles: () => [],
+    });
+    const { container, host } = createHost();
+    const headerButtons = () => [CMP({ tag: 'button', class: 'own', text: 'Own' })];
+    host.mount(tab({ id: 'cameras', headerButtons }));
+    const getRowButtons = () =>
+      [...container.elem.querySelectorAll('.debuggerTabHeadingRow button')].map(
+        // The label part (no icons registered here)
+        (b) => (b.querySelector('.aekButton__label') ?? b).textContent?.trim()
+      );
+    expect(getRowButtons()).toEqual(['Own', 'Create']);
+    host.mount(tab({ id: 'lights', headerButtons }));
+    expect(getRowButtons()).toEqual(['Own']);
+    remove();
+    // Read at each mount
+    host.mount(tab({ id: 'cameras', headerButtons }));
+    expect(getRowButtons()).toEqual(['Own']);
   });
 });

@@ -1,0 +1,123 @@
+/**
+ * The development data's dev index (p842 D5, `__index`): a row per gathered file, and per id a file
+ * gives in the textures' id space, for the debugger's id pickers, its id uniqueness check and its
+ * file links. Built from pass 1's registries, so it covers the types the development data has no
+ * section for (terrain blocks, scatters, decal sets, atlases). A production build's data has none.
+ */
+import path from 'path';
+import type { DevIndexRow } from '../../src/_engine/debug/DevFilesProtocol';
+import { resolveAssetUse } from '../assetPipeline/assets';
+import { getSourceUrl } from '../assetPipeline/generated';
+import type { GatherContext, Registries } from './context';
+import type { GatheredJsonType } from './gatheredJson';
+
+/** The image types a browser draws in an `<img>`: a cheap preview */
+const PREVIEW_EXTENSIONS = ['.png', '.jpg', '.jpeg', '.webp'];
+
+const isPreviewable = (url: string | undefined): url is string =>
+  !!url && PREVIEW_EXTENSIONS.includes(path.posix.extname(url).toLowerCase());
+
+type Named = {
+  name?: unknown;
+  debugData?: { name?: unknown };
+  entityOpts?: { debugData?: { name?: unknown } };
+};
+
+/** An asset's name for people: its own `name`, else its debug data's, else its entity's */
+const getName = (data: Named) => {
+  const name = data.name ?? data.debugData?.name ?? data.entityOpts?.debugData?.name;
+  return typeof name === 'string' && name ? name : undefined;
+};
+
+/** A texture's preview: its source when the dev server serves it as an image, else its output
+ * when that is one (a passed-through PNG) */
+const getTexturePreviewUrl = (
+  ctx: GatherContext,
+  texture: Registries['textures'][string]
+): string | undefined => {
+  if (texture.__sourcePath) {
+    const use = resolveAssetUse(path.resolve(ctx.rootDir, texture.__sourcePath), texture);
+    const sourceUrl = use && !('error' in use) ? getSourceUrl(use.source) : undefined;
+    if (isPreviewable(sourceUrl)) return sourceUrl;
+  }
+  return isPreviewable(texture.__url) ? texture.__url : undefined;
+};
+
+/**
+ * The dev index: the gathered types in pass 1's order, each in its walk's order, an atlas's slots
+ * and a palette's or procedural set's textures right after it.
+ */
+export const buildDevIndex = (ctx: GatherContext, reg: Registries): DevIndexRow[] => {
+  const rows: DevIndexRow[] = [];
+  const add = (
+    type: GatheredJsonType,
+    id: string,
+    sourcePath: string | undefined,
+    data?: Named
+  ) => {
+    if (!sourcePath) return;
+    const name = data && getName(data);
+    rows.push({ type, id, ...(name ? { name } : {}), sourcePath });
+  };
+  /** Each registry entry of a type, its id the key */
+  const addAll = (
+    type: GatheredJsonType,
+    registry: Record<string, Named & { __sourcePath?: string }>
+  ) => {
+    for (const [id, data] of Object.entries(registry)) add(type, id, data.__sourcePath, data);
+  };
+
+  for (const scene of reg.scenes) add('scene', scene.id, scene.file.sourcePath, scene.data);
+  addAll('camera', reg.cameras);
+  addAll('light', reg.lights);
+  addAll('geometry', reg.geometries);
+  for (const [id, texture] of Object.entries(reg.textures)) {
+    if (!texture.__sourcePath) continue;
+    const previewUrl = getTexturePreviewUrl(ctx, texture);
+    const name = getName(texture);
+    rows.push({
+      type: 'texture',
+      id,
+      ...(name ? { name } : {}),
+      sourcePath: texture.__sourcePath,
+      ...(previewUrl ? { previewUrl } : {}),
+      ...(texture.sourceOnly ? { sourceOnly: true as const } : {}),
+    });
+  }
+  addAll('textureArray', reg.textureArrays);
+  for (const [atlasId, slotIds] of Object.entries(reg.atlasSlotIds)) {
+    const sourcePath = reg.atlasSlots[slotIds[0]]?.__sourcePath;
+    add('textureAtlas', atlasId, sourcePath);
+    for (const slotId of slotIds) add('texture', slotId, sourcePath);
+  }
+  for (const [id, set] of Object.entries(reg.textureSets)) {
+    add('textureSet', id, set.__sourcePath, set);
+    // A procedural set's baked textures (`<setId>.<slot>`) share the textures' id space
+    if (!set.procedural) continue;
+    for (const slots of Object.values(set.packings ?? {})) {
+      for (const texId of Object.values(slots as Record<string, string>)) {
+        add('texture', texId, set.__sourcePath);
+      }
+    }
+  }
+  addAll('impostor', reg.impostors);
+  addAll('material', reg.materials);
+  for (const [id, palette] of Object.entries(reg.mergeMaterials)) {
+    add('mergeMaterial', id, palette.__sourcePath, palette);
+    for (const [slotId, slot] of Object.entries(reg.mergeMaterialSlots)) {
+      if (slotId.startsWith(`${id}.`))
+        add('texture', slotId, slot.__sourcePath ?? palette.__sourcePath);
+    }
+  }
+  addAll('mesh', reg.meshes);
+  addAll('importedAsset', reg.importedAssets);
+  addAll('skybox', reg.skyboxes);
+  addAll('fog', reg.fogs);
+  addAll('postFx', reg.postFx);
+  for (const font of Object.values(reg.fonts)) add('font', font.id, font.sourcePath, font);
+  addAll('inputMap', reg.inputMaps);
+  addAll('scatter', reg.scatters);
+  addAll('decalSet', reg.decalSets);
+  addAll('terrainBlock', reg.terrainBlocks);
+  return rows;
+};

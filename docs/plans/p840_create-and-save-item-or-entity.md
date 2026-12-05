@@ -1,6 +1,6 @@
 Status: draft | not-implemented (epic)
 Category: Debugger, File system
-Blocks: _DONE_p841_open-in-editor-and-local-settings.md, p842_create-dialog-framework-and-first-forms.md, p843_create-forms-for-assets.md, p844_create-scenes-and-scene-entries.md, p845_physics-objects-in-scene-json.md, p846_character-assets-in-json.md
+Blocks: _DONE_p841_open-in-editor-and-local-settings.md, _DONE_p842_create-dialog-framework-and-first-forms.md, p843_create-forms-for-assets.md, p844_create-scenes-and-scene-entries.md, p845_physics-objects-in-scene-json.md, p846_character-assets-in-json.md
 Related: `src/_engine/debug/CLAUDE.md` (the Æ menu and save sources, drawer tabs), `devTools/devFiles/CLAUDE.md` (the dev file server), `devTools/gather/CLAUDE.md` (the gathered types, the dev data), `src/_engine/ui/CLAUDE.md` (forms, overlays)
 
 # Create Items and Entities from the Debugger — Epic

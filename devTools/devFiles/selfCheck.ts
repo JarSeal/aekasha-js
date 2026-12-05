@@ -13,6 +13,7 @@ import {
   DEV_FILES_TOKEN_META,
   type DevFilesCommitBody,
   type DevFilesErrorBody,
+  type DevFilesListBody,
   type DevFilesOpenBody,
   type DevFilesSettingsBody,
   type DevFilesStageBody,
@@ -20,7 +21,7 @@ import {
 } from '../../src/_engine/debug/DevFilesProtocol';
 
 /**
- * The dev file server's self-check (p342 Phases 1 and 3, p355 Phase 1, p841 Phase 1; no test
+ * The dev file server's self-check (p342 Phases 1 and 3, p355 Phase 1, p841 Phase 1, p842; no test
  * framework):
  *   source .claude/hooks/use-node.sh && yarn verify:devFiles
  * starts its own dev server (port 8091 or the next free one) with `AEK_DEV_FILES_FAULTS=true`,
@@ -31,7 +32,8 @@ import {
  * instead and skips the forced failures and the switched git names. The token is read from
  * `index.html`.
  *
- * It writes into `src/app/__devFilesSelfCheck__/` and removes the folder at the end. The save
+ * It writes into `src/app/scenes/__devFilesSelfCheck__/` (a scene's folder, which the layout
+ * rules take: a created file elsewhere is `LAYOUT`, p842 D7) and removes the folder at the end. The save
  * entry cases (Phase 3) write a material and two debug scenes there, with a scene file of their
  * own (never loaded: the gather only needs it to exist), and wait for the dev server's gather to
  * apply them (a running `yarn dev` reloads its page on it too). At the end it waits for the
@@ -39,7 +41,7 @@ import {
  * to the verify commands' progress log (`.cache/verify/progress.log`).
  */
 
-const TEST_DIR = 'src/app/__devFilesSelfCheck__';
+const TEST_DIR = 'src/app/scenes/__devFilesSelfCheck__';
 const TEST_DIR_ABS = path.join(ROOT, ...TEST_DIR.split('/'));
 const OUTSIDE_DIR = fs.mkdtempSync(path.join(os.tmpdir(), 'aek-devfiles-'));
 /** Its own server's `aekasha.local.json` (`AEK_DEV_LOCAL_SETTINGS`): never the developer's */
@@ -487,6 +489,8 @@ const run = async (isOwnServer: boolean) => {
     );
   }
 
+  await runListChecks();
+  await runTemplateAndLayoutChecks();
   await runDryRunChecks();
   await runSaveDataChecks(isOwnServer);
   await runOpenInEditorGuardChecks();
@@ -794,6 +798,103 @@ const runDryRunChecks = async () => {
     commit([{ ...writes[0], expectedHash: '0'.repeat(64) }], {}, true),
     'CONFLICT'
   );
+};
+
+/** p842 D5: `GET list`, over the batch the run's start wrote (`a.json`, `sub/b.png`) */
+const runListChecks = async () => {
+  const list = (dir: string, ext = '', headers: Record<string, string> = {}) =>
+    request({
+      method: 'GET',
+      route: `list?dir=${encodeURIComponent(dir)}${ext ? `&ext=${encodeURIComponent(ext)}` : ''}`,
+      headers,
+    });
+  let res = await list(TEST_DIR);
+  let body = res.status === 200 ? json<DevFilesListBody>(res) : null;
+  check(
+    'list: a folder’s subfolders and files (its symlink out left out)',
+    body?.dir === `${TEST_DIR}/` && body.dirs.join() === 'sub' && body.files.join() === 'a.json',
+    res.status === 200 ? JSON.stringify(body) : errorCode(res)
+  );
+  res = await list(testPath('sub'), '.png,.jpg');
+  body = res.status === 200 ? json<DevFilesListBody>(res) : null;
+  check('list: only ext’s extensions', body?.files.join() === 'b.png', errorCode(res));
+  res = await list(TEST_DIR, '.png');
+  body = res.status === 200 ? json<DevFilesListBody>(res) : null;
+  check('list: … a folder without one lists no file', body?.files.length === 0, errorCode(res));
+  res = await list('');
+  body = res.status === 200 ? json<DevFilesListBody>(res) : null;
+  check(
+    "list: '' lists the roots",
+    body?.dirs.join() === 'src/app,src/toolkit,src/public',
+    errorCode(res)
+  );
+  res = await list('src/public');
+  body = res.status === 200 ? json<DevFilesListBody>(res) : null;
+  check(
+    'list: the denied roots are left out of src/public',
+    !!body && !body.dirs.some((dir) => ['aek-assets', 'draco', 'basis'].includes(dir)),
+    errorCode(res)
+  );
+  await expectCode(
+    'list: no token',
+    list(TEST_DIR, '', { [DEV_FILES_TOKEN_HEADER]: '' }),
+    'BAD_TOKEN'
+  );
+  await expectCode('list: a folder outside the roots', list('src/_engine'), 'FORBIDDEN_PATH');
+  await expectCode('list: a denied root', list('src/public/aek-assets'), 'FORBIDDEN_PATH');
+  await expectCode('list: a ".." segment', list(`${TEST_DIR}/../../_engine`), 'FORBIDDEN_PATH');
+  await expectCode('list: a missing folder', list(testPath('none')), 'NOT_FOUND');
+  await expectCode('list: a bad ext', list(TEST_DIR, 'png'), 'BAD_REQUEST');
+  await expectCode(
+    'list: through a tunnel (X-Forwarded-For)',
+    list(TEST_DIR, '', { 'X-Forwarded-For': '203.0.113.7' }),
+    'NOT_LOCAL'
+  );
+};
+
+/** p842 D6, D7: a template write, its refusals, and a created file outside the layout */
+const runTemplateAndLayoutChecks = async () => {
+  const tslPath = testPath('selfCheckGlow.tsl.ts');
+  const write = { path: tslPath, template: 'postFx', vars: { TemplateId: 'selfCheckGlow' } };
+  let res = await commit([write], {}, true);
+  const dry = res.status === 200 ? json<DevFilesCommitBody>(res) : null;
+  check(
+    'a template write’s dry run: created, nothing written',
+    dry?.results[0].status === 'created' && !readTestFile('selfCheckGlow.tsl.ts'),
+    errorCode(res)
+  );
+  res = await commit([{ ...write, expectedHash: null }]);
+  const text = readTestFile('selfCheckGlow.tsl.ts')?.toString() ?? '';
+  check(
+    'a template write lands, its placeholder replaced',
+    res.status === 200 &&
+      text.includes('The PostFX pass selfCheckGlow') &&
+      !text.includes('TemplateId') &&
+      sha256(text) === dry?.results[0].sha256,
+    errorCode(res)
+  );
+  await expectCode(
+    'a template var that isn’t an identifier',
+    commit([{ ...write, path: testPath('other.tsl.ts'), vars: { TemplateId: 'a b' } }]),
+    'BAD_REQUEST'
+  );
+  await expectCode(
+    'an unknown template',
+    commit([{ ...write, path: testPath('other.tsl.ts'), template: 'nope' }]),
+    'BAD_REQUEST'
+  );
+  await expectCode(
+    'a .ts write without a template',
+    commit([{ path: testPath('other.tsl.ts'), json: {} }]),
+    'FORBIDDEN_PATH'
+  );
+  const unruledDir = 'src/app/__devFilesSelfCheckNoRule__';
+  await expectCode(
+    'a file created where no layout rule covers it',
+    commit([{ path: `${unruledDir}/a.json`, json: {} }]),
+    'LAYOUT'
+  );
+  check('… and nothing was written', !fs.existsSync(path.join(ROOT, ...unruledDir.split('/'))));
 };
 
 /** Phase 3: save entries (`saveData` writes); p355: their author */

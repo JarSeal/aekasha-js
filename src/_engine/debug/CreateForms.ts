@@ -1,0 +1,288 @@
+import { loadDebugModuleAsync } from '../kernel/config/DebugModules';
+import type { BuiltInIconName } from '../ui/core/icons/SvgIcon';
+import { lerror, lwarn } from '../utils/Logger';
+import type { DevIndexRow } from './DevFilesProtocol';
+import { updateCreateTool } from './OnScreenTools';
+
+// p842 D1-D3
+/**
+ * Create forms: each asset or entity type the debugger can create a JSON of registers a
+ * {@link CreateFormDef} (the kernel's from its debug install, a feature's from its `onDebug` hook,
+ * an app's from its own debug module), and {@link openCreateDialog} opens the Create dialog made
+ * from it. The registry is kept here, not in the dialog's module (`create/_dbg__CreateDialog.ts`),
+ * so a form registered before the dialog loads counts.
+ */
+
+/** The Plus menu's group a create form is listed under, in this order. */
+export type CreateFormGroup =
+  | 'SCENE'
+  | 'RENDERING'
+  | 'TEXTURES_AND_MATERIALS'
+  | 'GEOMETRY_AND_MESHES'
+  | 'TEXT'
+  | 'WORLD'
+  | 'PHYSICS'
+  /** An app's own types */
+  | 'APP';
+
+/** A Create dialog's values: each {@link CreateField}'s by its `key`, in one flat object. */
+export type CreateValues = Record<string, unknown>;
+
+/**
+ * A {@link CreateField}'s control, and the type of its value:
+ * - `text`: a text field, a `string`;
+ * - `number`: a number field, a `number` (`min`, `max`, `step`);
+ * - `select`: a select of `options`, the option's `string` value;
+ * - `toggle`: a checkbox, a `boolean`;
+ * - `vector3`: a vector field, `{ x, y, z }`;
+ * - `color`: a colour field, a `'#rrggbb'` string;
+ * - `ref`: an id picker over the dev index's rows of the `ref` type(s), an id (`''` for none);
+ * - `refList`: the same, several ids in order (`string[]`);
+ * - `file`: a picker of the files with one of `extensions` in the dialog's folder, a repo-relative
+ *   path (`''` for none);
+ * - `variant`: a choice of `options` (a segmented control up to four, else a select), its value
+ *   the choice's `string`, the choice's own fields (`variants[choice]`) shown under it.
+ */
+export type CreateFieldKind =
+  | 'text'
+  | 'number'
+  | 'select'
+  | 'toggle'
+  | 'vector3'
+  | 'color'
+  | 'ref'
+  | 'refList'
+  | 'file'
+  | 'variant';
+
+/** A `select`'s or a `variant`'s choice. */
+export type CreateFieldOption = {
+  /** The value written (a JSON enum's value: `'PERSPECTIVE'`) */
+  value: string;
+  /** What the control shows */
+  label: string;
+};
+
+/**
+ * One field of a create form: plain data and functions, no DOM, so a test can run a form's
+ * `toFiles` without a page. The dialog makes the kit field for it.
+ */
+export type CreateField = {
+  /** Its value's key in the dialog's {@link CreateValues}; two variants' fields may share one
+   * (`near` in both camera types), and then share the value */
+  key: string;
+  /** Where the server's schema issues for it point in the JSON (`camProps.fov`): an issue at this
+   * path or under it is shown on the field (default: `key`) */
+  jsonPath?: string;
+  /** Its control and the type of its value */
+  kind: CreateFieldKind;
+  /** Its label */
+  label: string;
+  /** A line of help under it */
+  hint?: string;
+  /** Checked on Create: an empty text, `''` id or empty list is an error */
+  required?: boolean;
+  /** Its first value (default by kind: `''`, `min` or 0, the first option, false, the origin,
+   * white, `[]`); a preset's value wins */
+  default?: unknown;
+  /** A `select`'s or a `variant`'s choices (a `variant` without them lists its `variants`' keys) */
+  options?: readonly CreateFieldOption[];
+  /** A `number`'s lowest value */
+  min?: number;
+  /** A `number`'s highest value */
+  max?: number;
+  /** A `number`'s step */
+  step?: number;
+  /** A `ref`'s or `refList`'s dev index type(s) (`texture`, or `['texture', 'textureArray']`) */
+  ref?: string | readonly string[];
+  /** A `file`'s extensions, with the dot (`['.png', '.jpg']`) */
+  extensions?: readonly string[];
+  /** A `variant`'s fields per choice, shown while it's chosen */
+  variants?: Readonly<Record<string, readonly CreateField[]>>;
+  /** Shows the field only while it returns true (read on every change) */
+  shownWhen?: (values: CreateValues) => boolean;
+  /** Its own check on Create: the error, or null */
+  validate?: (value: unknown, values: CreateValues) => string | null;
+};
+
+/** What a create form's functions know: the scene, the dev index, and once chosen the id and the
+ * folder. */
+export type CreateContext = {
+  /** The current scene's id, null before the first scene */
+  sceneId: string | null;
+  /** The current scene JSON's folder (repo-relative, `/`-terminated), null when it has no file
+   * (a scene made in code) */
+  sceneFolder: string | null;
+  /** The dev index: a row per gathered file's id (the development data's) */
+  index: readonly DevIndexRow[];
+  /** The folder chosen (repo-relative, `/`-terminated), `''` before one is */
+  folder: string;
+  /** The id typed, `''` before one is */
+  id: string;
+};
+
+/**
+ * One file a create form writes: a JSON value (validated against its gathered schema by the dev
+ * server), or a code file from one of the dev server's templates (`writeDevFiles`' template write).
+ * The dialog writes each with `expectedHash: null`: none may exist.
+ */
+export type CreateWrite =
+  | {
+      /** Repo-relative, `/`-separated */
+      path: string;
+      /** The file's JSON value, without `$schema` (the dialog adds the form's `schema`) */
+      json: unknown;
+    }
+  | {
+      /** Repo-relative, `/`-separated, with the template's suffix (`.tsl.ts`) */
+      path: string;
+      /** The template's id (`postFx`) */
+      template: string;
+      /** Its placeholders' values, each an identifier */
+      vars: Record<string, string>;
+    };
+
+/**
+ * A create form: what the Create dialog, the Plus menu and the tabs' Create buttons are made from.
+ * @template V the dialog's values, as the form's `toFiles` reads them
+ */
+export type CreateFormDef<V extends CreateValues = CreateValues> = {
+  /** Unique among the forms: registering it again replaces the form (`'camera'`) */
+  type: string;
+  /** The type's name for people (`'Camera'`) */
+  label: string;
+  /** The Plus menu's group (an app's own types: `'APP'`) */
+  group: CreateFormGroup;
+  /** The Plus menu's icon */
+  icon?: BuiltInIconName;
+  /** The drawer tabs whose Create button offers it */
+  tabIds?: readonly string[];
+  /** The dev index type(s) its id must not collide with (`['texture', 'textureArray',
+   * 'textureAtlas']`: one id space) */
+  idSpace: string | readonly string[];
+  /** Its JSON's suffix (`'.camera.json'`): the file is `<folder><id><suffix>` */
+  suffix: string;
+  /** Its JSON Schema's name in `.schemas/` (`'skyBox'` for `skyBox.schema.json`): the dialog
+   * writes the `$schema` relative to the file. None: no `$schema`. */
+  schema?: string;
+  /** The type's fields, in order, after the id and the folder */
+  fields: readonly CreateField[];
+  /** The folder field's first value (repo-relative, `/`-terminated: the scene's folder, the app's
+   * type folder) */
+  defaultFolder(ctx: CreateContext): string;
+  /** More folders the folder field suggests after the default one and the scene's
+   * (`src/toolkit/skyboxes/<id>/` where the toolkit wants a folder per asset) */
+  suggestedFolders?(ctx: CreateContext): string[];
+  /** The writes, the JSON first (its path `<ctx.folder><ctx.id><suffix>`), then any template
+   * file. Pure: called on every change for the dialog's "Will create" list, and by the forms'
+   * test. */
+  toFiles(values: V, ctx: CreateContext): CreateWrite[];
+  /** The scene JSON's list "Add to scene" appends the new id to (`'cameras'`) */
+  sceneList?: string;
+};
+
+const createForms = new Map<string, CreateFormDef>();
+
+/**
+ * Registers a create form: the Plus menu lists it, the tabs it names get a Create button for it,
+ * and {@link openCreateDialog} opens its dialog. Works at any time, also before the debugger loads
+ * (register from a debug module or a feature's `onDebug` hook); a no-op in a production build.
+ * @template V the dialog's values, as the form's `toFiles` reads them
+ * @returns a function that removes the form
+ * @example
+ * ```ts
+ * import { registerCreateForm } from 'aekasha/debug';
+ *
+ * registerCreateForm<{ speed: number }>({
+ *   type: 'myGame.platform',
+ *   label: 'Platform',
+ *   group: 'APP',
+ *   idSpace: 'mesh',
+ *   suffix: '.mesh.json',
+ *   schema: 'mesh',
+ *   fields: [{ key: 'speed', kind: 'number', label: 'Speed', default: 1, min: 0 }],
+ *   defaultFolder: (ctx) => ctx.sceneFolder ?? 'src/app/meshes/',
+ *   toFiles: (values, ctx) => [
+ *     {
+ *       path: `${ctx.folder}${ctx.id}.mesh.json`,
+ *       json: { id: ctx.id, geo: 'platformBox', mat: 'platformMetal', userData: values },
+ *     },
+ *   ],
+ *   sceneList: 'meshes',
+ * });
+ * ```
+ */
+export const registerCreateForm = <V extends CreateValues>(def: CreateFormDef<V>): (() => void) => {
+  // Folds the map out of a production build
+  if (!__AEK_DEBUG__) return () => undefined;
+  // The values are the dialog's: `toFiles` reads them as `V`
+  const stored = def as unknown as CreateFormDef;
+  createForms.set(def.type, stored);
+  // The Plus tool: off while no form is registered
+  updateCreateTool();
+  return () => {
+    if (createForms.get(def.type) !== stored) return;
+    createForms.delete(def.type);
+    updateCreateTool();
+  };
+};
+
+/**
+ * The registered create forms, in registration order. The dialog's and the Plus menu's.
+ * @internal
+ */
+export const _getCreateForms = (): CreateFormDef[] => [...createForms.values()];
+
+/**
+ * A registered create form by its type, or undefined.
+ * @internal
+ */
+export const _getCreateForm = (type: string): CreateFormDef | undefined => createForms.get(type);
+
+type CreateDialogModule = typeof import('./create/_dbg__CreateDialog');
+let createDialogModule: Promise<CreateDialogModule | null> | null = null;
+
+/** Loads the dialog once; null outside the debug env */
+const loadCreateDialog = () => {
+  createDialogModule ??= loadDebugModuleAsync(
+    () => import('./create/_dbg__CreateDialog'),
+    false,
+    'Create dialog'
+  ).then(
+    (ref) => ref?.current ?? null,
+    (err: unknown) => {
+      createDialogModule = null;
+      throw err;
+    }
+  );
+  return createDialogModule;
+};
+
+/**
+ * Opens the Create dialog of a registered form (debug env only): the id, the folder, the form's
+ * fields and "Add to scene", then Create (or Create and open, in the editor) writes its files
+ * through the dev file server, and the page reloads after the gather. One dialog at a time: with
+ * one open, it's brought back, and asked whether to drop its values when another type or a preset
+ * is asked for. An unknown type is a warning.
+ * @param type the form's `type`
+ * @param preset values filled in at the start, over the fields' defaults (a tab's own: the sky box
+ *   tab's current preset); `id` and `folder` fill those fields
+ * @example
+ * ```ts
+ * import { openCreateDialog } from 'aekasha/debug';
+ *
+ * openCreateDialog('camera', { id: 'overviewCamera', type: 'ORTHOGRAPHIC' });
+ * ```
+ */
+export const openCreateDialog = (type: string, preset?: CreateValues): void => {
+  if (!__AEK_DEBUG__) return;
+  const def = createForms.get(type);
+  if (!def) {
+    lwarn(`openCreateDialog: no create form "${type}" is registered`);
+    return;
+  }
+  loadCreateDialog().then(
+    (module) => module?._openCreateDialog(def, preset),
+    (err: unknown) => lerror('The Create dialog failed to load', err)
+  );
+};

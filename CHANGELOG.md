@@ -4,6 +4,47 @@ One entry per branch merged to `main`, newest first, written in that branch's PR
 
 Earlier releases are only recorded in the git history.
 
+## 2026-12-05 — p842_create-dialog-framework-and-first-forms (p842 Phases 1-8)
+
+Create new assets from the debugger (p842, the p840 epic's second child). A Plus menu next to the Æ menu, and a Create button in the Camera, Light, Fog, Sky box and PostFX tabs, open a form that writes a new asset JSON into the repo through the dev file server: its id (checked against the app's ids), its folder (suggested, and kept to the project's layout rules), its type's fields and, checked by default, the id added to the current scene's JSON. The server checks the files against their schemas before anything is written, a new PostFX pass gets a working `.tsl.ts` from a template, "Create and open" opens the new JSON in the editor, and the page reloads on the scene it was on. An app's own asset type joins with `registerCreateForm`. The UI kit gets the combobox field the form's id and folder pickers are built on.
+
+### Engine 6.41.0 (Sunset)
+
+**Added**
+
+- `registerCreateForm(def)` and `openCreateDialog(type, preset?)` on `aekasha/debug`, with `CreateFormDef`, `CreateField`, `CreateFieldKind`, `CreateFieldOption`, `CreateFormGroup`, `CreateContext`, `CreateValues`, `CreateWrite` and `DevIndexRow`. A create form is data: its fields (text, number, select, toggle, vector, colour, an id picked from the app's assets, a list of them, a file, or a variant with each choice's own fields), its default and suggested folders, and a pure `toFiles` that turns the values into the files to write. Registering works at any time and is a no-op in a production build.
+- The Create dialog: Id (its format, and taken ids named by their file), Folder (a combobox of the scene's folder, the type's folders and the folders under `src/app/` and `src/toolkit/`; a new one allowed), the form's fields, "Add to scene" (the id appended to the scene JSON's list in the same write; not offered for a scene without a JSON), "Will create" (the paths, updated as you type), and Cancel, Create and Create and open. A submit runs the fields' checks, then a dry run on the server: a schema issue shows on the field its JSON path names, a file that exists on the id, a folder the layout rules refuse on the folder. Then one batch writes every file ("Confirm writes" applies), a toast says what was created, and "Create and open" opens the JSON in the editor before the reload. One dialog at a time: another type asks before dropping the typed values.
+- The Plus tool ("Create…", after the Æ menu): a menu of the registered forms by group (Scene, Rendering, …, App), disabled with the reason when no form is registered, a save is running or the dev files are unavailable. Each drawer tab a form names gets a Create button in its heading (one form its dialog, several a menu of them).
+- The first five forms: camera (perspective or orthographic, near and far, position and look-at point), light (ambient, hemisphere, point, directional or spot, each with its colours, intensity and shape; a spot's angle in degrees and its texture picked), fog (linear, exp² or height with that mode's values, its colour source and colour, the scene's default), sky box (a preset, a colour, or an equirectangular or cube texture picked from the app's; a toolkit folder suggested) and PostFX (the JSON with an `intensity` param and its slider, and its `<id>.tsl.ts` from the dev server's `postFx` template).
+- `createComboboxField` on `aekasha/ui`, with `ComboboxField`, `ComboboxFieldProps`, `ComboboxOption` and `ComboboxValue`: WAI-ARIA's editable combobox on a binding. Typing filters a list of options by their label, value and keywords (whole words or letters in order, the matches marked, the best first within each group), each option with an optional description line and a preview picture loaded when it first shows. `allowCustom` keeps a value no option has, marked "not found"; `multiple: true` makes the value a list of rows that move up, down or go. Its keys, ARIA and announcements follow the APG; a demo on the component library and the Forms and fields page.
+- `writeDevFiles` takes template writes (`DevFilesTemplateWrite`: `{ path, template, vars }`), the only way a code file is written. `DevFilesError`'s new code `LAYOUT` has `DevFilesLayoutIssues` as its details.
+
+**Changed**
+
+- A reload set off by the page's own dev files write (a Create, a save, an export) comes back to the scene the page was on, over `?startScene` and the Debug tools' start scene, within 60 s; it used to land on the start scene.
+- The Æ menu and the Plus tool are one cluster before undo and redo (the gap after the Æ menu moved after the Plus tool).
+- A form's `required` counts an empty array as no value.
+- The docs: `src/_engine/debug/CLAUDE.md` (create forms and the Create dialog), `src/_engine/ui/CLAUDE.md` (the combobox field), the debug suite feature page's new "Creating assets" section and its "Dev file server" section, the Forms and fields page's "Combobox fields", the root `CLAUDE.md`'s Debug system and the readme.
+
+**Fixed**
+
+- A checkbox or switch field hidden by its shell (`hidden`) still showed outside a property grid: `Checkbox.scss`' `display: grid` beat `Field.scss`' `[hidden]` rule.
+
+### Project
+
+**Added**
+
+- The dev index in the development data (`__index`, `devTools/gather/devIndex.ts`): a row per gathered file's id (its type, name, source path and, for a texture, a preview URL), an atlas's and a palette's slots and a procedural set's baked textures as texture rows; a source-only texture marked. The production data doesn't get it. The id pickers and the Create dialog's id check read it.
+- The dev files' `GET list?dir=&ext=` (`devTools/devFiles/list.ts`): a folder's subfolders and files (by extension), under the write roots, with the read rules (the token, local or the LAN; no dot names, `node_modules`, tool config names or symlinks; at most 2,000 entries).
+- Template writes (`devTools/devFiles/templates.ts`, the first template `templates/postFx.ts`): a template's id and its placeholders' values, each an identifier, into `src/app/` or `src/toolkit/` only; a `.ts` without a template stays refused. The rendered file is formatted with the root's Prettier config, backed up and confirmed as any write.
+- The layout check on created files: the commit (and its dry run) refuses a file that doesn't exist yet where `devTools/layout/layoutRules.ts` allows none (`getCreatedFileLayoutError`), with `LAYOUT` and the folders its root's files go in; an existing file is never refused. `fogs/` is an app asset folder.
+- `devTools/gather/createForms.test.ts`: every engine create form's defaults and filled examples, as the dialog builds the writes, against their schemas (`validateGatheredJson`), the layout rules and the templates' checks; a `_dbg__*CreateForm.ts` without examples fails it.
+- `yarn verify:devFiles`: the listing's cases, a template write, a refused var, a `.ts` without a template and a `LAYOUT` refusal; its folder moved to `src/app/scenes/__devFilesSelfCheck__/`. `yarn verify:scenes`' `testDebugScene` opens the Create dialog from the Plus menu and from a tab (`createCamera`, `createCameraTab`, `createLight`, `createSkyBox`).
+
+**Fixed**
+
+- `yarn verify:ui`'s state shot with a top-layer popover open in the demo box pinned the box to the viewport's corner, away from the popover: it shoots the box and its popovers where they are.
+
 ## 2026-12-04 — p841_open-in-editor-and-local-settings (p841 Phases 1-7)
 
 Open any repo file in your editor from the debugger and the Hub (p841, the first of the p840 epic's children). Every edit window and tab that knows its entity's or asset's JSON shows the file as a link, which opens it at the line that holds it. The Debug tools tab's new Editor folder sets how files open: the dev server runs the editor's command, or the browser opens an editor URL (VS Code, Cursor, Windsurf, JetBrains, Sublime Text, Zed or a template of your own). The setting goes in a gitignored, per-developer `aekasha.local.json`, over the project's default in `AppConfig.devFiles.editor`. It works on macOS, Linux and WSL2, where the Hub's source links opened nothing before. Vite's own `/__open-in-editor`, which launched an editor for any device on the LAN, is now answered in its place and only from the dev server's machine.

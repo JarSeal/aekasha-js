@@ -52,6 +52,7 @@ const save = vi.hoisted(() => ({
   isSaving: false,
   reason: 'Nothing to save in this scene' as string | null,
   specificReason: 'Nothing to save' as string | null,
+  createReason: 'Checking the dev file server…' as string | null,
   save: vi.fn(),
   openSpecific: vi.fn(),
 }));
@@ -63,6 +64,13 @@ vi.mock(import('./_dbg__SaveData'), async (importOriginal) => ({
   _saveSceneAsync: save.save,
   _getSaveSpecificDisabledReason: () => (save.isSaving ? 'Saving…' : save.specificReason),
   _openSaveSpecificAsync: save.openSpecific,
+  _getCreateOffReason: () => (save.isSaving ? 'Saving…' : save.createReason),
+}));
+// The Create dialog is `_dbg__CreateDialog.test.ts`'
+const create = vi.hoisted(() => ({ open: vi.fn() }));
+vi.mock(import('./CreateForms'), async (importOriginal) => ({
+  ...(await importOriginal()),
+  openCreateDialog: create.open,
 }));
 
 import type { CMPHandle } from '../ui/core/CMPTypes';
@@ -71,11 +79,14 @@ import { initEnvironment } from '../kernel/config/Config';
 import { getReadOnlyLoopState } from '../kernel/loop/MainLoop';
 import { registerBuiltInIcons } from '../ui/core/icons/SvgIcon';
 import { DEBUGGER_ROOT_ATTR } from '../ui/overlays/OverlayStack';
+import { registerCreateForm, type CreateFormDef, type CreateFormGroup } from './CreateForms';
+import { registerOnScreenTools } from './OnScreenTools';
 import {
   _getOnScreenToolsTestInfo,
   _InitOnScreenTools,
   _setOnScreenToolsDisabled,
   _toggleOnScreenDropDown,
+  _updateCreateTool,
   _updateOnScreenTools,
 } from './_dbg__OnScreenTools';
 
@@ -112,6 +123,8 @@ beforeAll(async () => {
   registerBuiltInIcons();
   hud.root = CMP({ id: 'hudRoot', idAttr: true });
   document.body.appendChild(hud.root.elem);
+  // The thin module's too: the create forms' registry refreshes the Plus tool through it
+  await registerOnScreenTools();
   _InitOnScreenTools();
 });
 
@@ -163,7 +176,9 @@ describe('the on-screen tools (p806 D7)', () => {
     const aekasha = getTool('Ækasha menu');
     aekasha.focus();
     dispatchKey(aekasha, 'keydown', 'ArrowRight');
-    // Undo is aria-disabled, still a stop
+    // The Plus tool and Undo are aria-disabled, still stops
+    expect(document.activeElement).toBe(getTool('Create…'));
+    dispatchKey(getTool('Create…'), 'keydown', 'ArrowRight');
     expect(document.activeElement).toBe(getTool('Undo'));
   });
 
@@ -300,5 +315,85 @@ describe('the Æ menu (p355 §2.2)', () => {
     click(aekasha);
     expect(getMenu()).not.toBeNull();
     click(aekasha);
+  });
+});
+
+describe('the Plus menu (p842 D9)', () => {
+  const getGroups = () =>
+    [...(getMenu()?.querySelectorAll<HTMLElement>('[role="group"]') ?? [])].map((group) => ({
+      label: group.getAttribute('aria-label'),
+      items: [...group.querySelectorAll('.aekMenu__label')].map((label) => label.textContent),
+    }));
+  const createForm = (type: string, label: string, group: CreateFormGroup): CreateFormDef => ({
+    type,
+    label,
+    group,
+    idSpace: type,
+    suffix: `.${type}.json`,
+    fields: [],
+    defaultFolder: () => 'src/app/',
+    toFiles: () => [],
+  });
+
+  it('is off while no form is registered, its reason the tooltip', () => {
+    const plus = getTool('Create…');
+    expect(plus.getAttribute('aria-haspopup')).toBe('menu');
+    expect(plus.getAttribute('aria-disabled')).toBe('true');
+    click(plus);
+    expect(getMenu()).toBeNull();
+  });
+
+  it('lists the forms by group in a fixed order, each by label, and opens the picked one', () => {
+    const plus = getTool('Create…');
+    save.createReason = null;
+    // A registration refreshes it: on with its first form
+    const removers = [registerCreateForm(createForm('light', 'Light', 'RENDERING'))];
+    expect(getTool('Create…')).toBe(plus);
+    expect(plus.hasAttribute('aria-disabled')).toBe(false);
+    removers.push(
+      registerCreateForm(createForm('myGame.door', 'Door', 'APP')),
+      registerCreateForm(createForm('camera', 'Camera', 'RENDERING')),
+      registerCreateForm(createForm('scene', 'Scene', 'SCENE'))
+    );
+
+    click(plus);
+    expect(getMenu()?.getAttribute('aria-label')).toBe('Create');
+    expect(getGroups()).toEqual([
+      { label: 'Scene', items: ['Scene…'] },
+      { label: 'Rendering', items: ['Camera…', 'Light…'] },
+      { label: 'App', items: ['Door…'] },
+    ]);
+    const light = [...(getMenu()?.querySelectorAll<HTMLElement>('.aekMenu__item') ?? [])].find(
+      (item) => item.textContent?.startsWith('Light…')
+    ) as HTMLElement;
+    click(light);
+    expect(getMenu()).toBeNull();
+    expect(create.open).toHaveBeenCalledWith('light');
+
+    // Read again on every open; the last form gone turns it off
+    removers[0]();
+    click(plus);
+    expect(getGroups()[1]).toEqual({ label: 'Rendering', items: ['Camera…'] });
+    click(plus);
+    for (const remove of removers.slice(1)) remove();
+    expect(plus.getAttribute('aria-disabled')).toBe('true');
+    save.createReason = 'Checking the dev file server…';
+  });
+
+  it('is off while the dev files can’t write or a save runs', () => {
+    const remove = registerCreateForm(createForm('camera', 'Camera', 'RENDERING'));
+    const plus = getTool('Create…');
+    save.createReason = 'The dev file server is off';
+    _updateCreateTool();
+    expect(plus.getAttribute('aria-disabled')).toBe('true');
+    save.createReason = null;
+    save.isSaving = true;
+    _updateCreateTool();
+    expect(plus.getAttribute('aria-disabled')).toBe('true');
+    save.isSaving = false;
+    _updateCreateTool();
+    expect(plus.hasAttribute('aria-disabled')).toBe(false);
+    remove();
+    save.createReason = 'Checking the dev file server…';
   });
 });

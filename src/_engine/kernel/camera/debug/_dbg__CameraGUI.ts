@@ -41,10 +41,17 @@ import {
   type CamSceneDebugState,
 } from './_dbg__CameraDebugState';
 import { createEditCameraContent } from './_dbg__CameraEditWindow';
+import { registerCreateForm } from '../../../debug/CreateForms';
+import { cameraCreateForm } from './_dbg__CameraCreateForm';
 
 // What `Camera.ts` reads of this module
 export { getDebugCamProps, updateCamerasDebuggerGUI } from './_dbg__CameraDebugState';
 export { registerCameraSaveSource } from './_dbg__CameraSave';
+
+// p842 D10
+/** Registers the camera's Create form, its button on the Cameras tab. */
+export const registerCameraCreateForm = () =>
+  registerCreateForm({ ...cameraCreateForm, tabIds: [CAMERAS_TAB_ID] });
 
 /** Finds a list row's camera (the row id is the app id, or the entity id without one). */
 const resolveCameraListItem = (itemId: string) => {

@@ -51,6 +51,8 @@ import {
   setFogValues,
 } from './_dbg__FogEdits';
 import { registerFogSaveSource } from './_dbg__FogSave';
+import { registerCreateForm } from '../../../debug/CreateForms';
+import { fogCreateForm } from './_dbg__FogCreateForm';
 
 const LS_KEY_UI = 'AEK_debugFogUI';
 /** The fog select's value for none */
@@ -351,6 +353,8 @@ const createClearOverridesButton = () =>
 export const _createFogDebugTab = () => {
   // "Save scene" saves the overrides into the fog files
   registerFogSaveSource();
+  // The Plus menu's and the tab's Create (p842 D10)
+  registerCreateForm({ ...fogCreateForm, tabIds: [FOG_TAB_ID] });
   // Another fog, an update or the master switch from anywhere shows in the fields
   onFogChange(() => updateDebuggerTab(FOG_TAB_ID));
   createDebuggerTab({

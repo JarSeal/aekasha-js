@@ -1,7 +1,7 @@
 Status: draft | not-implemented
 Category: Character, Assets
 Epic: p840_create-and-save-item-or-entity.md
-Blocked by: p845_physics-objects-in-scene-json.md (the data collider and world bounds shapes, the spawn pattern), p842_create-dialog-framework-and-first-forms.md (soft: Phase 6's Create form only)
+Blocked by: p845_physics-objects-in-scene-json.md (the data collider and world bounds shapes, the spawn pattern)
 Related: `src/_engine/features/character/CLAUDE.md` (actors, the kind registries, the dynamic controller), `src/_engine/features/physics/CLAUDE.md` (deterministic loads), p428_character-determinism-in-worker-targets.md
 
 # Character Assets in JSON

@@ -56,6 +56,8 @@ export type DevFilesErrorCode =
   | 'CONFLICT'
   | 'INVALID_JSON'
   | 'INVALID_SCHEMA'
+  /** A file a write creates in a folder the repo's layout rules don't have (`devTools/layout/`) */
+  | 'LAYOUT'
   /** A staged file that doesn't start like the image its path's extension names */
   | 'INVALID_IMAGE'
   | 'STAGE_EXPIRED'
@@ -306,6 +308,19 @@ export type DevFilesSaveData = {
 export type DevFilesSaveDataWrite = DevFilesSaveData & { historySize: number };
 
 // p355; json: p355 §2.6
+// p842 D6
+/**
+ * A code file written from one of the dev server's templates (`devTools/devFiles/templates/`):
+ * the template's id and its placeholders' values, each an identifier
+ * (`^[A-Za-z][A-Za-z0-9_]*$`). The only way a `.ts` file is written.
+ */
+export type DevFilesTemplateWrite = {
+  /** The template's id (`postFx`) */
+  template: string;
+  /** Each of the template's placeholders by name, its value (`{ TemplateId: 'glow' }`) */
+  vars: Record<string, string>;
+};
+
 /**
  * One write of a `POST commit` batch (`saveData` one entry, or a list of them with each scene once;
  * with `json`, the entries go into that value instead of the file's). The
@@ -321,6 +336,7 @@ export type DevFilesWrite = {
   | { json: unknown; saveData?: DevFilesSaveDataWrite | DevFilesSaveDataWrite[] }
   | { stageId: string }
   | { saveData: DevFilesSaveDataWrite | DevFilesSaveDataWrite[] }
+  | DevFilesTemplateWrite
 );
 
 /**
@@ -351,8 +367,61 @@ export type DevFilesCommitBody = {
 /** `INVALID_SCHEMA`'s details: the issues per file, as the gatherer lists them */
 export type DevFilesSchemaIssues = { path: string; issues: { path: string; message: string }[] }[];
 
+/** `LAYOUT`'s details: each created file the layout rules refuse, and why (the folders its root's
+ * files may go in) */
+export type DevFilesLayoutIssues = { path: string; message: string }[];
+
 /** `CONFLICT`'s details: the hashes on disk now (null: no file) */
 export type DevFilesConflicts = { path: string; currentHash: string | null }[];
+
+// p842 D5
+/**
+ * `GET list?dir=&ext=`' response: a folder's subfolders and its files (with one of `ext`'s
+ * extensions when it's given), by name, sorted; dot names, symlinks and what the paths policy
+ * denies left out.
+ * Only the protocol's two sides use it: the dev files client and the dev server (by path, in
+ * `devTools/`).
+ * @internal
+ */
+export type DevFilesListBody = {
+  /** The folder listed, repo-relative and `/`-terminated (`''`: the roots) */
+  dir: string;
+  dirs: string[];
+  files: string[];
+  /** More entries than the route answers with: the lists are cut */
+  isTruncated: boolean;
+};
+
+/**
+ * The development data's key of the dev index: one {@link DevIndexRow} per gathered file. A
+ * production build's data has none.
+ * Only the gatherer (by path, in `devTools/`) and the debugger use it.
+ * @internal
+ */
+export const DEV_INDEX_KEY = '__index';
+
+/**
+ * A row of the development data's dev index: a gathered file's id, or an id its file gives in the
+ * textures' id space (an atlas slot `<atlasId>.<slot>`, a merge material palette slot, a
+ * procedural texture set's baked texture), a `texture` row of its own. A create form reads them
+ * (`CreateContext.index`).
+ */
+export type DevIndexRow = {
+  /** The gathered type (`camera`, `textureAtlas`, …), as its suffix names it */
+  type: string;
+  /** Its id in its type's id space */
+  id: string;
+  /** Its name for people: a scene's, a font's or an input map's `name`, else its debug data's */
+  name?: string;
+  /** The file, repo-relative */
+  sourcePath: string;
+  /** An image the dev server serves for a cheap preview: a texture's PNG, JPG or WebP source or
+   * output */
+  previewUrl?: string;
+  /** A source-only texture (an atlas cell's or an array layer's source): no scene or material
+   * may name it */
+  sourceOnly?: true;
+};
 
 /**
  * The scene gatherer's custom HMR event (`devTools/sceneGathererPlugin.ts`), sent after each

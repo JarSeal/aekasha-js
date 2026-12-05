@@ -15,6 +15,7 @@ import {
   type BindingScheduler,
 } from '../ui/forms/binding/BindingScheduler';
 import { createFieldContextMenu } from '../ui/forms/FieldContextMenu';
+import { createTabCreateButton } from './create/_dbg__CreateMenu';
 
 export type TabHostOpts = {
   /** The element the mounted tab's content goes in, which is also its scroller. Re-read on every
@@ -133,7 +134,8 @@ const createTabError = (err: unknown) => {
 };
 
 /**
- * Builds a tab: container with the heading row, then the content sections. A tab whose code
+ * Builds a tab: container with the heading row (its own header buttons, then the Create button of
+ * the create forms naming it), then the content sections. A tab whose code
  * throws gets an error line in place of its content (logged), so a broken tab never breaks
  * the drawer's or the window's build.
  * @returns the container, its sections' refreshers, and whether the build failed
@@ -162,6 +164,9 @@ const buildTabContent = (def: AnyDebuggerTabDef, label: string, scheduler: Bindi
     }
     const headerButtons = def.headerButtons?.() || [];
     for (let i = 0; i < headerButtons.length; i++) headingRow.add(headerButtons[i]);
+    // p842 D9: the create forms that name this tab
+    const createButton = createTabCreateButton(def.id);
+    if (createButton) headingRow.add(createButton);
 
     buildSections(def, container, sectionRefreshers, label, scheduler);
   } catch (err) {

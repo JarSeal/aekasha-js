@@ -1,7 +1,6 @@
 Status: draft | not-implemented
 Category: Debugger, Scenes
 Epic: p840_create-and-save-item-or-entity.md
-Blocked by: p842_create-dialog-framework-and-first-forms.md
 Related: `src/_engine/kernel/scene/CLAUDE.md` (scene loads, `?startScene`), `devTools/gather/CLAUDE.md`, `devTools/layout/CLAUDE.md` (the scene folders), `src/_engine/debug/CLAUDE.md` (the scenes listing)
 
 # Create Scenes and Scene Entries

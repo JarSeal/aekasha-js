@@ -18,6 +18,7 @@ import {
   type DevDataGatheredEvent,
   type DevFilesCommitRequest,
   type DevFilesErrorBody,
+  type DevFilesListBody,
   type DevFilesOpenBody,
   type DevFilesOpenRequest,
   type DevFilesSaveData,
@@ -152,17 +153,8 @@ const commit = async (body: DevFilesCommitRequest) => {
   return readJson<DevFilesCommitBody>(response, 'commit');
 };
 
-// p355 §2.3
-/**
- * `writeDevFiles` (its JSDoc): with "Confirm writes" on, a dry run, its dialog, then the commit
- * against the dry run's hashes.
- * @param opts.skipConfirm no dry run and dialog: the caller showed its own (the save menu's
- * "Save specific data…" dialog)
- */
-export const _writeDevFiles = async (
-  writes: DevFileWrite[],
-  opts: { skipConfirm?: boolean } = {}
-): Promise<DevFilesCommitBody> => {
+/** The commit's body for the writes: blobs staged, save entries with the history size */
+const toCommitRequest = async (writes: DevFileWrite[]): Promise<DevFilesCommitRequest> => {
   if (!Array.isArray(writes) || !writes.length) {
     throw new DevFilesError('BAD_REQUEST', 'writeDevFiles needs at least one write');
   }
@@ -173,13 +165,16 @@ export const _writeDevFiles = async (
       'Saving into __saveData is off (save history size 0, Debug tools → File server)'
     );
   }
-  const body: DevFilesCommitRequest = {
+  return {
     writes: await Promise.all(
       writes.map(async (write) => {
         const expectedHash =
           write.expectedHash !== undefined ? { expectedHash: write.expectedHash } : {};
         if ('blob' in write) {
           return { path: write.path, ...expectedHash, stageId: await stageBlob(write.blob) };
+        }
+        if ('template' in write) {
+          return { path: write.path, ...expectedHash, template: write.template, vars: write.vars };
         }
         const withHistorySize = (saveData: DevFilesSaveData | DevFilesSaveData[]) =>
           Array.isArray(saveData)
@@ -194,6 +189,25 @@ export const _writeDevFiles = async (
       })
     ),
   };
+};
+
+// p842 D3
+/** `dryRunDevFiles`: the commit's checks, nothing written, no dialog */
+export const _dryRunDevFiles = async (writes: DevFileWrite[]): Promise<DevFilesCommitBody> =>
+  commit({ ...(await toCommitRequest(writes)), dryRun: true });
+
+// p355 §2.3
+/**
+ * `writeDevFiles` (its JSDoc): with "Confirm writes" on, a dry run, its dialog, then the commit
+ * against the dry run's hashes.
+ * @param opts.skipConfirm no dry run and dialog: the caller showed its own (the save menu's
+ * "Save specific data…" dialog)
+ */
+export const _writeDevFiles = async (
+  writes: DevFileWrite[],
+  opts: { skipConfirm?: boolean } = {}
+): Promise<DevFilesCommitBody> => {
+  const body = await toCommitRequest(writes);
   if (!opts.skipConfirm && isDevFilesOptionOn('confirmWrites')) {
     const dryRun = await commit({ ...body, dryRun: true });
     // Nothing would change: no question to ask (the commit writes nothing either)
@@ -232,6 +246,27 @@ export const _readDevFile = async (path: string): Promise<DevFileRead | null> =>
     return { path, sha256, bytes, json: JSON.parse(new TextDecoder().decode(bytes)) };
   } catch (err) {
     throw new DevFilesError('INVALID_JSON', `${path} isn't JSON: ${(err as Error).message}`);
+  }
+};
+
+// p842 D5
+/**
+ * `GET list`: a folder's subfolders and files (with one of `extensions` when given), by name;
+ * `''` lists the roots. Null when the folder doesn't exist (a new folder the field names).
+ */
+export const _listDevFolder = async (
+  dir: string,
+  extensions?: readonly string[]
+): Promise<DevFilesListBody | null> => {
+  const ext = extensions?.length ? `&ext=${encodeURIComponent(extensions.join(','))}` : '';
+  try {
+    return await readJson<DevFilesListBody>(
+      await request(`list?dir=${encodeURIComponent(dir)}${ext}`),
+      'list'
+    );
+  } catch (err) {
+    if (err instanceof DevFilesError && err.code === 'NOT_FOUND') return null;
+    throw err;
   }
 };
 

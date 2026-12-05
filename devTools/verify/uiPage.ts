@@ -272,11 +272,39 @@ const captureBoxAsync = async (page: Page, piece: string) => {
   }
 };
 
+/** Hides the page around the demo box, left where it is (its open popovers are in it) */
+const getHideAroundBoxCss = (box: string) => `
+body :not(${box}, ${box} *) { visibility: hidden !important; }
+${box} { visibility: visible !important; }`;
+
+/**
+ * The union of the demo box and the top-layer popovers open inside it (an in-page field's list:
+ * the combobox's, a searchable select's), in the viewport; null when none is open. Pinning the
+ * box would move it away from them: a popover is placed once, in viewport px, and follows only a
+ * scroll or a resize.
+ */
+const getBoxPopoversClipAsync = (page: Page, piece: string) =>
+  page.evaluate((selector) => {
+    const box = document.querySelector(selector);
+    const open = box ? [...box.querySelectorAll(':popover-open')] : [];
+    if (!box || !open.length) return null;
+    const rects = [box, ...open].map((el) => el.getBoundingClientRect());
+    const left = Math.max(0, Math.floor(Math.min(...rects.map((r) => r.left))));
+    const top = Math.max(0, Math.floor(Math.min(...rects.map((r) => r.top))));
+    const right = Math.min(innerWidth, Math.ceil(Math.max(...rects.map((r) => r.right))));
+    const bottom = Math.min(innerHeight, Math.ceil(Math.max(...rects.map((r) => r.bottom))));
+    return right > left && bottom > top
+      ? { x: left, y: top, width: right - left, height: bottom - top }
+      : null;
+  }, boxSelector(piece));
+
 /**
  * A state's screenshot: the HUD root's overlays alone (the page around them hidden, so a Hub text
  * change doesn't change it), clipped to their boxes' union in the viewport (a backdrop's is the
- * viewport), or the demo box, pinned, when nothing is open in the HUD root (the icons, a closed
- * state). A visually hidden element (a toaster's live regions, 1 px) isn't something open.
+ * viewport); else, with a popover open inside the demo box, the box and its popovers where they
+ * are (the box is on whole pixels, `alignBoxAsync`), the page around them hidden; else the demo
+ * box, pinned (the icons, a closed state). A visually hidden element (a toaster's live regions,
+ * 1 px) isn't something open.
  */
 export const captureStateAsync = async (page: Page, piece: string) => {
   const clip = await page.evaluate(() => {
@@ -293,7 +321,16 @@ export const captureStateAsync = async (page: Page, piece: string) => {
       ? { x: left, y: top, width: right - left, height: bottom - top }
       : null;
   });
-  if (!clip) return captureBoxAsync(page, piece);
+  if (!clip) {
+    const boxClip = await getBoxPopoversClipAsync(page, piece);
+    if (!boxClip) return captureBoxAsync(page, piece);
+    const boxStyle = await page.addStyleTag({ content: getHideAroundBoxCss(boxSelector(piece)) });
+    try {
+      return await page.screenshot({ clip: boxClip, caret: 'hide' });
+    } finally {
+      await boxStyle.evaluate((el) => (el as Element).remove());
+    }
+  }
   const style = await page.addStyleTag({ content: HIDE_PAGE_CSS });
   try {
     return await page.screenshot({ clip, caret: 'hide' });

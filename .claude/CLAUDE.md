@@ -68,7 +68,7 @@ In the browser, append query params to toggle modes: `?isDebug=true` (full debug
 
 Subsystem detail lives in nested `CLAUDE.md` files next to its code. A session loads one when it reads a file in that folder; when a task touches a subsystem from elsewhere, read its file first:
 
-- `src/_engine/debug/CLAUDE.md`: the debug tooling (About dialog, the Æ menu and save sources, open in editor: the file links and the Editor folder, debug keys, test bridge, stats panels, GPU timing, profiler, GPU memory, drawer tabs).
+- `src/_engine/debug/CLAUDE.md`: the debug tooling (About dialog, the Æ menu and save sources, create forms and the Create dialog, open in editor: the file links and the Editor folder, debug keys, test bridge, stats panels, GPU timing, profiler, GPU memory, drawer tabs).
 - `src/_engine/kernel/input/CLAUDE.md`: input (the device bindings, the held-key hook, the master switches, action maps: sampling, contexts, groups, recording; input map JSONs: their creation, the help data, the overrides; the gamepad; the browser's own behaviours an app prevents: the catalogue, the config, the prevention, the keyboard lock, the check scene; fullscreen).
 - `src/_engine/kernel/ecs/CLAUDE.md`: the ECS core (plugin registration, component types, app ids, managed entities, the system stages, the main loop).
 - `src/_engine/kernel/init/CLAUDE.md`: the boot step by step (`InitEngine`, the embed boot) and the engine features' install contract (the `FeatureContext`, install order, the production-build traps, a missing feature, the assets worker's jobs).
@@ -97,8 +97,8 @@ Subsystem detail lives in nested `CLAUDE.md` files next to its code. A session l
 - `hub/CLAUDE.md`: authoring the Hub (pages, Markdown, code blocks, snippets, scenes and examples, feature pages, dev pages and the Project section: the design documents, the component library; issue files).
 - `devTools/hub/CLAUDE.md`: the Hub's generator (search, output, the script build and its UI kit stand-ins, modes, dev plugin, generated sections, the API Documentation) and `yarn hub:build`'s detail.
 - `devTools/assetPipeline/CLAUDE.md`: the asset pipeline's commands in detail (`yarn assets`, `yarn setupAssetTools`, the build's budgets).
-- `devTools/devFiles/CLAUDE.md`: the dev file server (API, security, paths, save entries, its self-check) and opening files in the editor (the settings file `aekasha.local.json`, the editor setting, `POST open`, the guard on Vite's `/__open-in-editor`).
-- `devTools/gather/CLAUDE.md`: the scene/asset data pipeline (the gatherer's steps, the generated files, the feature manifest, `__saveData`, the dev plugin).
+- `devTools/devFiles/CLAUDE.md`: the dev file server (API, security, paths, template writes, the layout check, the folder listing, save entries, its self-check) and opening files in the editor (the settings file `aekasha.local.json`, the editor setting, `POST open`, the guard on Vite's `/__open-in-editor`).
+- `devTools/gather/CLAUDE.md`: the scene/asset data pipeline (the gatherer's steps, the generated files, the feature manifest, `__saveData`, the dev index, the dev plugin).
 - `devTools/layout/CLAUDE.md`: the layout check and the entry-imports codemod.
 - `devTools/migrate/CLAUDE.md`: the engine 6 codemod (its rules, the program, errors and reports, its tests).
 - `devTools/verify/CLAUDE.md`: `yarn test` (writing a test, the structural tests), `yarn verify:scenes`, `yarn verify:baselines`, `yarn verify:embed` and `yarn verify:ui` in detail, and the `@example` check.
@@ -154,9 +154,10 @@ Debug tooling (built on the UI kit since p806: a tab's pane is a property grid o
 - `__AEK_DEBUG__` (p607 D7, see Build config) is false in a production build: `initEnvironment` never sets the debug flags there, so every `IS_DEBUG_ENV` branch, the `debug/*.ts` wrappers it was the only user of and their `_dbg__` chunks fold away (`yarn verify:baselines` fails on any left: a `_dbg__` module, or any module in an engine folder named `debug`, the entry aside), and both loaders return `null` first. A feature registers its debug tools with `ctx.onDebug` / `onDebugAfterStart` (`src/_engine/kernel/init/CLAUDE.md`, Engine features).
 - The actual implementations live in files prefixed `_dbg__`, next to the code they debug: the debugger framework's in `debug/` (`_dbg__DebuggerGUI.ts`), a kernel area's or a feature's in its own `debug/` subfolder (`kernel/render/debug/_dbg__Renderer.ts`, `kernel/camera/debug/`, `features/skybox/debug/`). A debug folder holds nothing that ships (p608 D4: the production check above). Follow this `_dbg__` + dynamic-import pattern when adding new debug panels for engine-level features.
 - The debug drawer itself is toggled in-app with the `h` key (the engine's default debug key `sc-toggle-debug-drawer`, rebindable per view in `src/CONFIG.ts`' `debugKeyBindings`) via `toggleDrawer()`.
+- Creating assets (p842): the Plus tool ("Create…", after the Æ menu) and the drawer tabs' Create buttons open the Create dialog of a registered create form (`registerCreateForm`, `openCreateDialog` on `aekasha/debug`; the engine's: camera, light, fog, sky box, PostFX), which writes the new asset JSON (and a code file from a dev files template) through the dev file server, after a dry run against its schema and the layout rules, optionally adding it to the current scene JSON. A form is a pure `_dbg__<Type>CreateForm.ts` descriptor with its examples in `devTools/gather/createForms.test.ts`. Detail: `src/_engine/debug/CLAUDE.md`'s Create forms.
 - Draggable windows are the UI kit's (`src/_engine/ui/CLAUDE.md`: kinds, registration, LS, scene loads). A debug module's edit window per entity is a window kind, registered at its `_dbg__` module's load.
 
-Detail: `src/_engine/debug/CLAUDE.md` (the About dialog, the Æ menu and save sources, debug keys, the test bridge, the stats panels, GPU timing, the profiler, GPU memory, drawer tabs, open in editor) and `devTools/devFiles/CLAUDE.md` (dev files, open in editor).
+Detail: `src/_engine/debug/CLAUDE.md` (the About dialog, the Æ menu and save sources, create forms, debug keys, the test bridge, the stats panels, GPU timing, the profiler, GPU memory, drawer tabs, open in editor) and `devTools/devFiles/CLAUDE.md` (dev files, open in editor).
 
 ### Physics
 

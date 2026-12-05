@@ -1,7 +1,7 @@
 // The on-screen tools (p806 D7): four kit toolbars in three debugger roots. The top left row holds
 // one box (p103) of two toolbars: the Æ menu (p355: Save scene, Save specific data…; p105: Take
-// snapshot…; About Ækasha)
-// and undo / redo tools, then the view switch; the centred top row the play tools; the bottom row
+// snapshot…; About Ækasha), the Plus menu (p842 D9: the create forms) and undo / redo tools, then
+// the view switch; the centred top row the play tools; the bottom row
 // the scene's switch tools (Runtime view only). Each group is refreshed in place
 // (`_dbg__OnScreenToolbar.ts`), and during a scene load every control is `aria-disabled`.
 import {
@@ -42,6 +42,7 @@ import { canRedo, canUndo, redoLastAction, undoLastAction } from './UndoRedo';
 import { openAboutDialog } from './_dbg__About';
 import { openSnapshotWindow } from './Snapshot';
 import {
+  _getCreateOffReason,
   _getSaveSceneDisabledReason,
   _getSaveSpecificDisabledReason,
   _isSaving,
@@ -54,6 +55,8 @@ import { createKbd } from '../ui/components/Kbd';
 import { getKeyPlatform } from '../ui/components/KeyNames';
 import type { MenuItem } from '../ui/overlays/Menu';
 import { getDebugKeyChordLabel } from './DefaultDebugKeyBindings';
+import { _getCreateForms } from './CreateForms';
+import { getCreateMenuItems, NO_CREATE_FORMS_TEXT } from './create/_dbg__CreateMenu';
 import { isProfilerAvailable, isProfilerWindowOpen, toggleProfilerWindow } from './Profiler';
 import {
   createOnScreenToolbar,
@@ -430,20 +433,35 @@ const getAekashaMenuItems = (): MenuItem[] => {
   ];
 };
 
-/** The Æ menu, then undo and redo (`aria-disabled` while there's nothing to undo or redo). Debug
- * environment only: prod test mode has no debugger to make edits with. The undo / redo module and
- * the saves refresh this group themselves (`updateOnScreenTools('UNDO')`): the history changed, a
- * save started or ended (the Æ button a spinner, its menu off). */
+// p842 D9
+/** Why the Plus tool is off: no form to create, or the dev files can't write now (a save running,
+ * the server unavailable) */
+const getCreateToolDisabledReason = () =>
+  _getCreateForms().length ? _getCreateOffReason() : NO_CREATE_FORMS_TEXT;
+
+/** The Æ menu and the Plus menu, then undo and redo (`aria-disabled` while there's nothing to undo
+ * or redo). Debug environment only: prod test mode has no debugger to make edits with. The undo /
+ * redo module, the saves, the dev files' status and the create forms' registry refresh this group
+ * themselves (`updateOnScreenTools('UNDO')`): the history changed, a save started or ended (the Æ
+ * button a spinner, its menu off), the dev files came or went, a form was added or removed. */
 const getUndoTools = (): OnScreenToolItem[] => [
   {
     key: 'aekasha',
     label: 'Ækasha menu',
     icon: 'aekasha',
-    // A gap sets it apart from the undo / redo buttons after it
-    class: styles.aboutTool,
     menu: { label: 'Ækasha menu', items: getAekashaMenuItems },
     isLoading: _isSaving,
     getDisabledReason: () => (_isSaving() ? SAVING_TEXT : null),
+  },
+  {
+    key: 'create',
+    label: 'Create…',
+    icon: 'plus',
+    isIconSmall: true,
+    // A gap sets the two menus apart from the undo / redo buttons after them
+    class: styles.menuToolsEnd,
+    menu: { label: 'Create', items: getCreateMenuItems },
+    getDisabledReason: getCreateToolDisabledReason,
   },
   {
     key: 'undo',
@@ -596,6 +614,13 @@ export const _updateOnScreenTools = (tools?: ToolTypes[] | ToolTypes) => {
     return;
   }
   syncGroup(tools);
+};
+
+// p842 D9
+/** Refreshes the Æ and Plus tools' group when it's built (a create form was registered or removed);
+ * before, `_InitOnScreenTools` builds it, so a row isn't made out of its order. */
+export const _updateCreateTool = () => {
+  if (toolbars.has('UNDO')) syncGroup('UNDO');
 };
 
 // p806 D7

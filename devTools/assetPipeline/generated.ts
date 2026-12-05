@@ -37,8 +37,9 @@ export const GENERATED_FIELD_KEYS = [
 const toUrl = (base: string, file: string) =>
   `/${path.relative(base, file).split(path.sep).join('/')}`;
 
-// A pack has no single source to load instead, nor a cube texture (its faces, p311 D1)
-const getSourceUrl = (source: AssetSource | PackSource | CubeSource) => {
+/** A source's URL on the dev server; undefined for a remote file, a pack and a cube texture,
+ * which have no single source to load instead (its faces, p311 D1) */
+export const getSourceUrl = (source: AssetSource | PackSource | CubeSource) => {
   if (source.kind === 'relative') return toUrl(SRC_DIR, source.file);
   if (source.kind === 'public') return toUrl(PUBLIC_DIR, source.file);
   return undefined;

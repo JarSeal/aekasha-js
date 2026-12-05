@@ -2450,3 +2450,74 @@ describe('p106 D2: fogs', () => {
     );
   });
 });
+
+describe('p842 D5: the dev index', () => {
+  const albedo = '/debugger/assets/testTextures/Poliigon_MetalRust_7642_BaseColor.jpg';
+  const files = {
+    ...scene('a', { name: 'Scene A' }),
+    'app/cameras/cam.camera.json': {
+      ...camera('cam'),
+      entityOpts: { debugData: { name: 'The camera' } },
+    },
+    'app/lights/sun.light.json': { lightProps: { type: 'AMBIENT', appId: 'sun' } },
+    'app/textures/rock.texture.json': { id: 'rock', fileName: albedo },
+    'app/textures/crackSrc.texture.json': { id: 'crackSrc', fileName: albedo, sourceOnly: true },
+    'app/textures/decals.textureAtlas.json': {
+      id: 'decals',
+      size: [256, 256],
+      slots: { albedo: {}, mask: {} },
+      cells: [{ id: 'crack', rect: [0, 0, 128, 128], sources: { albedo: 'crackSrc' } }],
+    },
+    'app/materials/m.material.json': material('m', { debugData: { name: 'Material M' } }),
+    'app/fogs/valley.fog.json': { mode: 'LINEAR' },
+    'app/skyboxes/clear.skybox.json': { base: { type: 'COLOR', color: '#000000' } },
+    'app/postFx/glow.postFx.json': { id: 'glow', tslFile: 'postFx/glow.tsl.ts' },
+    'app/postFx/glow.tsl.ts': 'export const fxNode = () => null;\n',
+  };
+  type IndexRow = Record<string, unknown> & { type: string; id: string };
+  const indexOf = (isProduction = false) =>
+    (gather(files, { isProduction }).output?.json as unknown as { __index?: IndexRow[] }).__index;
+
+  it('has a row per gathered file, an atlas’s slots as texture rows of their own', () => {
+    const rows = indexOf() ?? [];
+    expect(rows.map((row) => `${row.type}:${row.id}`)).toEqual([
+      'scene:a',
+      'camera:cam',
+      'light:sun',
+      'texture:crackSrc',
+      'texture:rock',
+      'textureAtlas:decals',
+      'texture:decals.albedo',
+      'texture:decals.mask',
+      'material:m',
+      'skybox:clear',
+      'fog:valley',
+      'postFx:glow',
+    ]);
+    const byId = Object.fromEntries(rows.map((row) => [`${row.type}:${row.id}`, row]));
+    expect(byId['scene:a']).toEqual({
+      type: 'scene',
+      id: 'a',
+      name: 'Scene A',
+      sourcePath: 'src/app/scenes/a/a.scene.json',
+    });
+    expect(byId['camera:cam'].name).toBe('The camera');
+    expect(byId['material:m'].name).toBe('Material M');
+    expect(byId['texture:decals.mask'].sourcePath).toBe(
+      'src/app/textures/decals.textureAtlas.json'
+    );
+  });
+
+  it('gives a texture with an image source its preview, and marks a source-only one', () => {
+    const rows = indexOf() ?? [];
+    const rock = rows.find((row) => row.id === 'rock');
+    expect(rock?.previewUrl).toBe(albedo);
+    expect(rock?.sourceOnly).toBeUndefined();
+    expect(rows.find((row) => row.id === 'crackSrc')?.sourceOnly).toBe(true);
+    expect(rows.find((row) => row.id === 'decals.albedo')?.previewUrl).toBeUndefined();
+  });
+
+  it('isn’t in a production build’s data', () => {
+    expect(indexOf(true)).toBeUndefined();
+  });
+});

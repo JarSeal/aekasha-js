@@ -42,6 +42,7 @@ import { parseEditorFileParam } from './devFiles/paths';
 import { ROOT, SRC_DIR } from './paths';
 import { readGitAuthor } from './devFiles/saveData';
 import { createStage } from './devFiles/stage';
+import { listDevFolderAsync } from './devFiles/list';
 
 /**
  * The dev file server (p342): lets debug tooling in the browser write files into the repo while
@@ -50,6 +51,8 @@ import { createStage } from './devFiles/stage';
  * - `GET status`: whether the routes are on and take this device's requests, the backups kept
  *   and the author save entries get (no token needed);
  * - `GET read?path=`: the file's bytes, its hash in the `x-aek-sha256` header;
+ * - `GET list?dir=&ext=`: a folder's subfolders and files (`ext`'s extensions, `.png,.jpg`), read
+ *   only, under the write roots (p842 D5, `devFiles/list.ts`; `dir=` lists the roots);
  * - `PUT stage`: a raw body (a PNG) staged for a commit, `{ stageId, bytes, sha256 }`;
  * - `POST commit`: `{ writes: [{ path, json | stageId | saveData, expectedHash? }], dryRun? }`,
  *   all or nothing (`saveData`: `{ sceneId, entry, historySize }`, a stamped save entry kept with
@@ -225,6 +228,13 @@ export const devFilesPlugin = (): Plugin<DevFilesPluginApi> => {
           res.setHeader('Cache-Control', 'no-store');
           res.setHeader(DEV_FILES_HASH_HEADER, sha256);
           res.end(data);
+        } else if (route.name === 'list' && method === 'GET') {
+          const { searchParams } = route.url;
+          sendJson(
+            res,
+            200,
+            await listDevFolderAsync(searchParams.get('dir'), searchParams.get('ext'))
+          );
         } else if (route.name === 'stage' && method === 'PUT') {
           const body = await readBody(req, MAX_FILE_BYTES);
           sendJson(res, 200, await stage.add(body));

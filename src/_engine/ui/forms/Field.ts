@@ -79,7 +79,7 @@ export type FieldOptions<T> = {
    * field isn't read; it's read once when it shows. */
   hidden?: FieldDyn<boolean>;
   /** Required in the form it's in (`createForm`): an empty value (`''` or spaces, `false`, `null`,
-   * `undefined`, `NaN`) is its error on a submit, "{label} is required" or this text. Marked after
+   * `undefined`, `NaN`, an empty array) is its error on a submit, "{label} is required" or this text. Marked after
    * the label (`*`, hidden from screen readers), with `required` or `aria-required` on the control
    * where its role takes one (default false). */
   required?: boolean | string;

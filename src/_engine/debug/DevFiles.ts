@@ -7,6 +7,7 @@ import type {
   DevFilesErrorCode,
   DevFilesSaveData,
   DevFilesStatusBody,
+  DevFilesTemplateWrite,
 } from './DevFilesProtocol';
 
 export type {
@@ -14,9 +15,11 @@ export type {
   DevFilesCommitBody,
   DevFilesConflicts,
   DevFilesErrorCode,
+  DevFilesLayoutIssues,
   DevFilesSaveData,
   DevFilesSchemaIssues,
   DevFilesStatusBody,
+  DevFilesTemplateWrite,
   DevFilesWriteStatus,
 } from './DevFilesProtocol';
 
@@ -71,7 +74,8 @@ const requireDevFiles = async () => {
 export type DevFilesClientErrorCode = DevFilesErrorCode | 'UNAVAILABLE' | 'NETWORK' | 'CANCELLED';
 
 /** A refused or failed dev files request. `details` is the server's: `CONFLICT` has
- * {@link DevFilesConflicts}, `INVALID_SCHEMA` {@link DevFilesSchemaIssues}. */
+ * {@link DevFilesConflicts}, `INVALID_SCHEMA` {@link DevFilesSchemaIssues}, `LAYOUT`
+ * {@link DevFilesLayoutIssues}. */
 export class DevFilesError extends Error {
   /**
    * A dev files error, as the client throws it.
@@ -83,7 +87,8 @@ export class DevFilesError extends Error {
     readonly code: DevFilesClientErrorCode,
     message: string,
     /** The server's details: `CONFLICT`'s {@link DevFilesConflicts}, `INVALID_SCHEMA`'s
-     * {@link DevFilesSchemaIssues}; undefined for the other codes */
+     * {@link DevFilesSchemaIssues}, `LAYOUT`'s {@link DevFilesLayoutIssues}; undefined for the
+     * other codes */
     readonly details?: unknown
   ) {
     super(message);
@@ -165,6 +170,14 @@ export type DevFileWrite = {
        */
       saveData: DevFilesSaveData | DevFilesSaveData[];
     }
+  // p842 D6
+  /**
+   * A code file (`.ts`, under `src/app/` or `src/toolkit/` only) made from one of the dev server's
+   * templates with its placeholders' values: the only way a code file is written. The server
+   * renders and formats it; a write naming an unknown template, a var it doesn't have or a value
+   * that isn't an identifier fails with `BAD_REQUEST`.
+   */
+  | DevFilesTemplateWrite
 );
 
 /** A file {@link readDevFile} read. */
@@ -243,6 +256,38 @@ export const isDevFilesOptionOn = (option: DevFilesOption): boolean => {
  */
 export const DEV_FILES_GATHER_NOTE_KEY = 'AEK_devFilesGatherNote';
 
+// p842 Phase 4
+/**
+ * The sessionStorage key of the scene a reload after this page's writes comes back to:
+ * `{ sceneId, at }`.
+ * @internal
+ */
+export const DEV_FILES_RELOAD_SCENE_KEY = 'AEK_devFilesReloadScene';
+
+/** How long the scene left for a reload counts: a reload that didn't come leaves no scene for a
+ * later one */
+const RELOAD_SCENE_TTL_MS = 60_000;
+
+/**
+ * The scene the page was on when its own dev files write set off the gather's reload, taken out
+ * of sessionStorage (so only the first load after it reads it); null when there's none, it's older
+ * than 60 s, or outside the debug env. The first scene load's, over `?startScene`.
+ * @internal
+ */
+export const takeDevFilesReloadSceneId = (now = Date.now()): string | null => {
+  if (!IS_DEBUG_ENV) return null;
+  try {
+    const raw = sessionStorage.getItem(DEV_FILES_RELOAD_SCENE_KEY);
+    if (raw === null) return null;
+    sessionStorage.removeItem(DEV_FILES_RELOAD_SCENE_KEY);
+    const note = JSON.parse(raw) as { sceneId?: unknown; at?: unknown };
+    const isFresh = typeof note.at === 'number' && now - note.at <= RELOAD_SCENE_TTL_MS;
+    return isFresh && typeof note.sceneId === 'string' && note.sceneId ? note.sceneId : null;
+  } catch {
+    return null;
+  }
+};
+
 /**
  * Shows the toasts of the gather that reloaded the page, when this page's writes set it off
  * (the "Gather toasts" setting). Loads the implementation only when there's a note.
@@ -317,6 +362,19 @@ export const writeDevFiles = async (writes: DevFileWrite[]): Promise<DevFilesCom
  */
 export const writeConfirmedDevFiles = async (writes: DevFileWrite[]): Promise<DevFilesCommitBody> =>
   (await requireDevFiles())._writeDevFiles(writes, { skipConfirm: true });
+
+// p842 D3
+/**
+ * Every check of {@link writeDevFiles}' commit (the paths, the schemas, the layout, the
+ * `expectedHash`es), nothing written, and no "Confirm writes" dialog: the Create dialog's check
+ * before its commit. A staged blob is kept for the commit it precedes (10 minutes).
+ * @internal
+ * @returns per file what the commit would do, its `previousHash` the `expectedHash` that commits
+ * the file as it was checked
+ * @throws {@link DevFilesError}
+ */
+export const dryRunDevFiles = async (writes: DevFileWrite[]): Promise<DevFilesCommitBody> =>
+  (await requireDevFiles())._dryRunDevFiles(writes);
 
 /**
  * Reads a file the dev files may write, with the `sha256` to pass as a write's `expectedHash`.

@@ -86,6 +86,8 @@ export const registerCameraDebugGUI = async () => {
   if (!cameraDebugGUI) return;
   // The Æ menu's saves (p355), before the boot marks the sources ready
   useDebug(cameraDebugGUI)?.registerCameraSaveSource();
+  // The Plus menu's and the Cameras tab's Create (p842 D10)
+  useDebug(cameraDebugGUI)?.registerCameraCreateForm();
 
   registerOnAllSceneEnters('cameraDebugSync', () => {
     const sceneId = getCurrentSceneId();

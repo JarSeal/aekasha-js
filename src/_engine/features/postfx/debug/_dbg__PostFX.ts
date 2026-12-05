@@ -47,6 +47,8 @@ import {
   type PostFxPassOverride,
 } from './_dbg__PostFXStore';
 import { registerPostFxEnabledSaveSource, registerPostFxSaveSource } from './_dbg__PostFXSave';
+import { registerCreateForm } from '../../../debug/CreateForms';
+import { postFxCreateForm } from './_dbg__PostFxCreateForm';
 import { CMP } from '../../../ui/core/CMP';
 import {
   confirmClearScope,
@@ -570,6 +572,8 @@ export const _createPostFXDebugGUI = async () => {
   // switch into its scene JSON (p355)
   registerPostFxSaveSource();
   registerPostFxEnabledSaveSource();
+  // The Plus menu's and the tab's Create (p842 D10)
+  registerCreateForm({ ...postFxCreateForm, tabIds: [TAB_ID] });
 
   const measureOverride = readSettingsLS().measureEnabled;
   if (measureOverride !== undefined) await setPostFxMeasureEnabled(measureOverride);

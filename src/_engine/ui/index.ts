@@ -234,6 +234,13 @@ export type {
   SelectOptions,
   SelectValue,
 } from './forms/SelectField';
+export { createComboboxField } from './forms/combobox/ComboboxField';
+export type {
+  ComboboxField,
+  ComboboxFieldProps,
+  ComboboxOption,
+  ComboboxValue,
+} from './forms/combobox/ComboboxField';
 export { createVectorField } from './forms/VectorField';
 export type {
   VectorAxisName,

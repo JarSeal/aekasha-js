@@ -337,6 +337,69 @@ drop-down, which `createButtonGroup` takes beside its buttons.
 | Keys           | The arrows, Home and End move; Enter or Space picks; Escape, Tab or a click outside closes it without a change; searchable: typing filters, Enter picks                                |
 | Assistive tech | A listbox with `aria-activedescendant`; searchable, a `combobox` filter field                                                                                                          |
 
+## Combobox fields
+
+[`createComboboxField`](api:createComboboxField) is a text input that filters a list as you type:
+the field for a long list of ids, paths or asset names, where a drop-down would be a scroll. Its
+value is the picked option's `value` (`''` for none). Each word of the query is matched in an
+option's label, its value or its `keywords`, whole or as its letters in order (`mcam` finds "Main
+camera"), the label's matches marked, the best first within each `group`. An option can also
+have a `description` line under its label and a `preview`: a picture in a 32 px slot, asked for
+when the option first shows and kept for its value.
+
+```ts
+const material = createComboboxField({
+  label: 'Material',
+  target: meshData,
+  key: 'materialId',
+  options: () =>
+    materials.map(({ id, name, path }) => ({
+      value: id,
+      label: name ?? id,
+      description: `${id} · ${path}`,
+      keywords: path.split('/'), // Found by its folders too
+    })),
+  allowCustom: true, // An id the list doesn't know yet is kept, marked "not found"
+});
+const layers = createComboboxField({
+  label: 'Layers',
+  value: ['sand01', 'grass02'],
+  multiple: true,
+  options: [
+    { value: 'sand01', label: 'Sand' },
+    { value: 'grass02', label: 'Grass' },
+    { value: 'rock03', label: 'Rock' },
+  ],
+  onChange: (ids) => setTerrainLayers(ids),
+});
+```
+
+- **Typing** opens the list and makes the first match active, so Enter picks it. Enter or a blur
+  on a text that is an option's label or value (case ignored) writes that option. Any other text
+  isn't written: Enter keeps it with the error "No option “…”", a blur puts the value's text
+  back. An empty text writes `''`.
+- **`allowCustom`** keeps a typed text no option has, marked `notFoundText` ("not found"). Typing
+  then makes no option active by itself (the arrows do), so Enter keeps your text rather than the
+  first fuzzy match.
+- **`multiple: true`** makes the value a list (`string[]`): each pick is a row above the input
+  with Move up, Move down and Remove buttons, and the list stays open for the next pick.
+- **A long list** shows its best `maxShown` matches (100), and a status line under them says how
+  many match ("2 of 5 — type to narrow"). There are no virtual rows: type to narrow.
+- **The shell** is every field's: `required` counts `''` and an empty list as no value, and
+  `readonly` shows the option's label (a multiple field's labels, comma separated) as a monitor.
+
+::: demo combobox
+:::
+
+| Combobox field    |                                                                                                                                                                                                                                                                                                                                |
+| ----------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| Props             | [`ComboboxFieldProps`](api:ComboboxFieldProps), its options [`ComboboxOption`](api:ComboboxOption) and its value [`ComboboxValue`](api:ComboboxValue); the handle [`ComboboxField`](api:ComboboxField)                                                                                                                         |
+| Parts             | `.aekCombobox` (`data-multiple`) with the box `.aekCombobox__box` (the input `.aekCombobox__input`, `__missing`, the button `__toggle`) and a multiple field's rows `__values`; open, `.aekCombobox__popup` with `__list` (`__groupLabel`, `__option` with `__preview`, `__optionLabel`, `__optionDescription`) and `__status` |
+| States            | `data-kind="combobox"`; the value's option `data-current`; a match `<mark class="aekMark">`                                                                                                                                                                                                                                    |
+| Custom properties | The fields' four; `--aek-combobox-list-max-width` (the list's widest, `48ch`) and `--aek-combobox-preview-size` (`32px`)                                                                                                                                                                                                       |
+| Keys              | Down / Up open the list on the value's option and move, wrapping; Alt+Down opens, Alt+Up closes; Enter picks, and Tab in a single field; Escape closes the list, then puts the value's text back; the button after the input opens the list for a pointer (no tab stop)                                                        |
+| Assistive tech    | The input is `role="combobox"` with `aria-activedescendant` (the focus stays in it), the open list named by the label, its groups by their headings; the status line says how many match; a multiple field's rows are a list, their buttons named by the value, each change announced                                          |
+
 ## Text fields
 
 [`createTextField`](api:createTextField) is an `<input type="text">` bound to a string: the

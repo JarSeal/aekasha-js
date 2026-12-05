@@ -27,6 +27,17 @@ export type {
   DebuggerTabSection,
   UpdateDebuggerTabOpts,
 } from './DebuggerGUI';
+export { openCreateDialog, registerCreateForm } from './CreateForms';
+export type {
+  CreateContext,
+  CreateField,
+  CreateFieldKind,
+  CreateFieldOption,
+  CreateFormDef,
+  CreateFormGroup,
+  CreateValues,
+  CreateWrite,
+} from './CreateForms';
 export { drawDebugText } from './DebugText';
 export type { DebugTextOptions } from './DebugText';
 export type {
@@ -68,10 +79,13 @@ export type {
   DevFilesEditorPreset,
   DevFilesEditorStatus,
   DevFilesErrorCode,
+  DevFilesLayoutIssues,
   DevFilesSaveData,
   DevFilesSchemaIssues,
   DevFilesStatusBody,
+  DevFilesTemplateWrite,
   DevFilesWriteStatus,
+  DevIndexRow,
 } from './DevFilesProtocol';
 export { onGpuFrameTime } from './GPUFrameTime';
 export { GPU_MEMORY_TAB_ID, registerGPUMemorySource } from './GPUMemory';

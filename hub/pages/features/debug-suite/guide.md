@@ -683,6 +683,83 @@ registerSaveSource({
 `build` returns a save entry that replaces the scene's latest, so start it from that entry (the
 file's `__saveData[sceneId][0]`) when you keep only a delta.
 
+## Creating assets
+
+The plus button after the Æ button, **Create…**, lists every type the debugger can create a JSON
+of, by group: Scene (camera, light) and Rendering (fog, sky box, PostFX). The Camera Controls,
+Light controls, Fog, Sky box controls and PostFX controls tabs have a **Create** button in their
+heading for their own type. Either opens the Create dialog, which writes the new asset into the
+repo through the [dev file server](#dev-file-server):
+
+- **Id:** a letter, then letters, digits, `_` and `-`. One another asset of its kind has is an
+  error naming that asset's file.
+- **Folder:** the scene's folder and the type's app folder (`src/app/cameras/`) first, for a sky
+  box also the toolkit's `src/toolkit/skyboxes/<id>/`, then the folders under `src/app/` and
+  `src/toolkit/` as you type. A new folder is fine. One the
+  [layout rules](repo:devTools/layout/layoutRules.ts) don't allow (`src/app/scenes/` itself) is
+  refused, and the error lists the folders that would do.
+- **The type's fields:** a camera's type and its lens, a light's type and its colours, intensity
+  and shape, a fog's mode with that mode's values, a sky box's start (a preset, a colour, or an
+  equirectangular or cube texture, picked from the textures the app has), a PostFX pass's
+  switch. The rest is edited in the tab once it's there: a sky box's layers, for example, saved by
+  [Save scene](#saving-your-edits).
+- **Add to scene** (checked): the new id goes into the current scene JSON's list (`cameras`,
+  `lights`, `fogs`, `skyboxes`, `postFx`) in the same write. A scene made in code has no JSON,
+  and no box. A new camera doesn't become the scene's active camera: that stays the scene's
+  choice.
+- **Will create:** the files the dialog writes, updated as you type. A PostFX pass is two: its
+  JSON and its `<id>.tsl.ts`, a working pass (the colour times an `intensity` param, with a
+  slider in the PostFX tab) to change into your effect.
+
+**Create** checks the fields, then asks the server whether the write would go through, with
+nothing written yet: a value the type's schema refuses is shown on its field, an id whose file
+exists on the id, and a folder the layout rules refuse on the folder. Then it writes every file in
+one batch ("Confirm writes" lists them first when it's on). **Create and open** also opens the new
+JSON in [your editor](#open-files-in-your-editor); it's disabled, with why, when files don't
+open.
+
+A new file is gathered like any other, so the page reloads after the write, and comes back to the
+scene it was on (as it does after a save). The dialog keeps one type at a time: opening another
+asks whether to drop what you typed.
+
+### A create form of your own
+
+An app's own asset type joins the Plus menu with
+[`registerCreateForm`](api:registerCreateForm), from its debug module. A form is data: the
+fields (each a `kind`: text, number, select, toggle, vector, colour, an id picked from the
+app's assets, a file, or a variant with each choice's own fields), the default folder, and
+`toFiles`, which turns the values into the files to write. `toFiles` is pure, so the dialog calls
+it on every change for its "Will create" list.
+
+```ts
+import { registerCreateForm } from 'aekasha/debug';
+
+registerCreateForm<{ speed: number }>({
+  type: 'myGame.platform',
+  label: 'Platform',
+  group: 'APP',
+  idSpace: 'mesh', // Its id may not be another mesh's
+  suffix: '.mesh.json',
+  schema: 'mesh', // The dialog writes the `$schema` of `.schemas/mesh.schema.json`
+  fields: [{ key: 'speed', kind: 'number', label: 'Speed', default: 1, min: 0 }],
+  defaultFolder: (ctx) => ctx.sceneFolder ?? 'src/app/meshes/',
+  toFiles: (values, ctx) => [
+    {
+      path: `${ctx.folder}${ctx.id}.mesh.json`,
+      json: { id: ctx.id, geo: 'platformBox', mat: 'platformMetal', userData: values },
+    },
+  ],
+  sceneList: 'meshes', // "Add to scene" appends the id to the scene JSON's `meshes`
+});
+```
+
+- **Checks:** a field's `required`, `min` and `max`, and its own `validate`, before the server's.
+  The server's check is the schema's, so a field's `jsonPath` (`camProps.fov`) is where its
+  issues point; one no field claims is the form's error.
+- **A tab's Create button:** `tabIds` names the drawer tabs that offer the form.
+- **From code:** [`openCreateDialog`](api:openCreateDialog)`(type, preset?)` opens the dialog
+  with values filled in (`id` and `folder` too).
+
 ## Open files in your editor
 
 A window or tab that knows its entity's or asset's JSON shows it in a "File" row: the path, and
@@ -807,14 +884,17 @@ Under Auto, another editor than VS Code is the server command: its URL wouldn't 
 
 ## Dev file server
 
-While `yarn dev` runs, debug tools can write files into the repo: the LOD tab exports
-impostors, and the snapshot window saves a scene's Hub image. A write is like saving the file
+While `yarn dev` runs, debug tools can write files into the repo: the Æ menu saves your edits,
+the Create dialog writes new assets, the LOD tab exports impostors, and the snapshot window saves
+a scene's Hub image. A write is like saving the file
 in your editor: the scene data is gathered again and the page reloads.
 
 - [`writeDevFiles`](api:writeDevFiles) writes a batch, all or nothing: JSON values, blobs (a PNG
-  from [`encodePNG`](api:encodePNG)) and save entries (a JSON value can carry entries too, for a
-  file it creates). It rejects with a
-  [`DevFilesError`](api:DevFilesError), whose `code` says why (`CONFLICT`, `INVALID_SCHEMA`, …).
+  from [`encodePNG`](api:encodePNG)), save entries (a JSON value can carry entries too, for a
+  file it creates) and code files from the server's templates
+  ([`DevFilesTemplateWrite`](api:DevFilesTemplateWrite)). It rejects with a
+  [`DevFilesError`](api:DevFilesError), whose `code` says why (`CONFLICT`, `INVALID_SCHEMA`,
+  `LAYOUT`, …) and whose `details` say where.
 - [`readDevFile`](api:readDevFile) reads one with its hash. Pass the hash as a write's
   `expectedHash`, and the write fails with `CONFLICT` when the file has changed since.
 - [`getDevFilesStatus`](api:getDevFilesStatus) tells whether this page can write, and why not:
@@ -839,7 +919,19 @@ await writeDevFiles([{ path, saveData: { sceneId: 'scene01', entry: { fov: 60 } 
 The server writes only JSON and images, only under `src/app/`, `src/toolkit/` and `src/public/`,
 and checks a JSON of a known type against its schema first. Only the server's own machine can
 write, with a token the server gives its page. `AEK_DEV_FILES_LAN=true` lets a phone on your
-network write too, and `AEK_DEV_FILES=false` turns it off.
+network write too, and `AEK_DEV_FILES=false` turns it off. More checks:
+
+- **Code** is written only from one of the server's templates, by its id and the values of its
+  placeholders, each an identifier, into `src/app/` or `src/toolkit/` (the template `postFx`, a
+  new PostFX pass's `<id>.tsl.ts`). A `.ts` file without a template is refused: the dev server
+  would run whatever a page wrote. The rendered file is formatted, backed up and confirmed as any
+  write.
+- **A new file** goes where the project's [layout rules](repo:devTools/layout/layoutRules.ts)
+  allow, as `yarn test` would check it, else the write fails with `LAYOUT` and the folders its
+  root's files go in. A file that exists is never refused for its folder.
+- **A folder's listing** (its subfolders and files, by extension), for the Create dialog's folder
+  and file fields, follows the read rules: the same roots, never a dot name, `node_modules` or a
+  tool's config file, never through a symlink.
 
 The server also [opens files in your editor](#open-files-in-your-editor) and reads and writes
 [your settings file](#your-settings-file), both from its own machine only, even with
@@ -906,6 +998,9 @@ it all for a bug report.
   `AppConfig.devFiles.editor`.
 - Saving: [`registerSaveSource`](api:registerSaveSource), its changes
   [`SaveChange`](api:SaveChange).
+- Creating: [`registerCreateForm`](api:registerCreateForm) with
+  [`CreateFormDef`](api:CreateFormDef) and [`CreateField`](api:CreateField), and
+  [`openCreateDialog`](api:openCreateDialog).
 
 ## Read more
 

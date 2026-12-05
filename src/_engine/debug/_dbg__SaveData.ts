@@ -51,11 +51,18 @@ export type SourcedChange = { source: SaveSource; change: SaveChange };
 let devFilesStatus: DevFilesStatus | null = null;
 let statusRequest: Promise<DevFilesStatus> | null = null;
 
-/** Reads the dev files' status again (one request at a time); the menu's items read the last one */
+/** A status as a text that changes when the Plus tool's state does (available, or the message) */
+const getStatusText = (status: DevFilesStatus | null) =>
+  status?.available === false ? status.message : String(status?.available ?? null);
+
+/** Reads the dev files' status again (one request at a time); the menu's items read the last one,
+ * and a changed one refreshes the Plus tool (disabled while the dev files can't write) */
 export const _refreshSaveStatus = () => {
   statusRequest ??= getDevFilesStatus().then((status) => {
+    const isChanged = getStatusText(status) !== getStatusText(devFilesStatus);
     devFilesStatus = status;
     statusRequest = null;
+    if (isChanged) updateOnScreenTools('UNDO');
     return status;
   });
   return statusRequest;
@@ -116,6 +123,18 @@ let saving: SavingState | null = null;
 
 /** Whether a save runs (from its start to the reload, or its end) */
 export const _isSaving = () => saving !== null;
+
+// p842 D9
+/**
+ * Why nothing can be created now, by the status read last: a save running (its reload is coming),
+ * the status not read yet, the dev files unavailable; else null. Not the save history size: a
+ * create writes no `__saveData`. The Plus tool's.
+ */
+export const _getCreateOffReason = (): string | null => {
+  if (saving) return SAVING_TEXT;
+  if (!devFilesStatus) return 'Checking the dev file server…';
+  return devFilesStatus.available ? null : devFilesStatus.message;
+};
 
 const startSaving = (warning: GatherNoteWarning | null) => {
   saving = { timer: null, removeListener: null, warning };

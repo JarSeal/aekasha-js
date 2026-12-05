@@ -1,4 +1,4 @@
-import { describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 vi.hoisted(() => {
   vi.stubGlobal('localStorage', {
@@ -30,8 +30,10 @@ import { initEnvironment, loadConfig } from '../kernel/config/Config';
 import {
   DEFAULT_SAVE_HISTORY_SIZE,
   getDevFilesSaveHistorySize,
+  DEV_FILES_RELOAD_SCENE_KEY,
   isDevFilesOptionOn,
   onDevDataGathered,
+  takeDevFilesReloadSceneId,
 } from './DevFiles';
 
 const DEBUG = { search: '?isDebug=true', env: { VITE_APP_ENV: 'development' } };
@@ -112,6 +114,51 @@ describe('dev files: onDevDataGathered (p618 D11)', () => {
     await vi.waitFor(() => expect(devFiles._onDevDataGathered).toHaveBeenCalledWith(fn));
     remove();
     expect(devFiles.remove).toHaveBeenCalledTimes(1);
+  });
+});
+
+describe("the scene a reload after the page's writes comes back to (p842 Phase 4)", () => {
+  const items: { [key: string]: string } = {};
+  const keep = (value: unknown) => {
+    items[DEV_FILES_RELOAD_SCENE_KEY] = JSON.stringify(value);
+  };
+  beforeEach(() => {
+    for (const key of Object.keys(items)) delete items[key];
+    vi.stubGlobal('sessionStorage', {
+      getItem: (key: string) => items[key] ?? null,
+      setItem: (key: string, value: string) => (items[key] = String(value)),
+      removeItem: (key: string) => delete items[key],
+    });
+  });
+  afterEach(() => {
+    vi.unstubAllGlobals();
+  });
+
+  it('is taken once, within 60 s', () => {
+    initEnvironment(DEBUG);
+    keep({ sceneId: 'forest', at: 1000 });
+    expect(takeDevFilesReloadSceneId(61_000)).toBe('forest');
+    expect(items).toEqual({});
+    expect(takeDevFilesReloadSceneId(61_000)).toBeNull();
+
+    keep({ sceneId: 'forest', at: 1000 });
+    expect(takeDevFilesReloadSceneId(61_001)).toBeNull();
+    expect(items).toEqual({});
+  });
+
+  it("is none for a note that isn't one, or outside the debug env", () => {
+    initEnvironment(DEBUG);
+    items[DEV_FILES_RELOAD_SCENE_KEY] = '{';
+    expect(takeDevFilesReloadSceneId(0)).toBeNull();
+    keep({ sceneId: '', at: 0 });
+    expect(takeDevFilesReloadSceneId(0)).toBeNull();
+    keep({ sceneId: 'forest' });
+    expect(takeDevFilesReloadSceneId(0)).toBeNull();
+
+    initEnvironment({ search: '', env: { VITE_APP_ENV: 'development' } });
+    keep({ sceneId: 'forest', at: 0 });
+    expect(takeDevFilesReloadSceneId(0)).toBeNull();
+    expect(items[DEV_FILES_RELOAD_SCENE_KEY]).toBeDefined();
   });
 });
 

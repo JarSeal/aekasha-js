@@ -203,4 +203,10 @@
     min-width: 3ch;
     color: var(--aek-text-muted);
   }
+
+  // `hidden` is the browser's display: none, which this file's `display: grid` beats at the same
+  // specificity whatever Field.scss says (its rule loads first): last, so a hidden field hides
+  :where(.aekField[data-kind='checkbox'][hidden], .aekField[data-kind='switch'][hidden]) {
+    display: none;
+  }
 }

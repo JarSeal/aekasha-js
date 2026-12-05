@@ -44,6 +44,8 @@ import {
 } from './_dbg__LightDebugState';
 import { applyLightField, recordLightChange } from './_dbg__LightUndo';
 import { createEditLightContent } from './_dbg__LightEditWindow';
+import { registerCreateForm } from '../../../debug/CreateForms';
+import { lightCreateForm } from './_dbg__LightCreateForm';
 
 // What `Light.ts` reads of this module
 export {
@@ -53,6 +55,11 @@ export {
   updateLightsDebuggerGUI,
 } from './_dbg__LightDebugState';
 export { registerLightSaveSource } from './_dbg__LightSave';
+
+// p842 D10
+/** Registers the light's Create form, its button on the Lights tab. */
+export const registerLightCreateForm = () =>
+  registerCreateForm({ ...lightCreateForm, tabIds: [LIGHTS_TAB_ID] });
 
 const getLightTypeShorthand = (world: ECSWorld, entityId: number) => {
   if (world.hasComponent(entityId, ComponentType.TAG_IS_POINT_LIGHT)) return 'PL';
