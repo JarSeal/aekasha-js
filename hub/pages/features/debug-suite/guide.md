@@ -559,7 +559,10 @@ editor view has [debug keys](#keys) of its own.
 The first editor is the **material editor**: every `*.material.json` material on a preview
 ball, picked from a list, with its params and TSL inputs edited live. Each material's edits,
 the stage and the camera are kept over reloads. A material the current scene lists is shown as
-that scene has it (its save entry included), and "Save scene" writes its edits there.
+that scene has it (its save entry included), and "Save scene" writes its edits there. The
+list's first card, **New material**, opens the [Create dialog](#creating-assets) for a material
+of the shown one's type; once it's written and the page reloads, the editor shows the new
+material.
 
 The Settings tab's Shape swaps the ball for a rounded box, a plane or a cylinder, each with a
 second UV set (`uv1`) without overlapping islands. A feature adds a tab of its own for a
@@ -686,10 +689,22 @@ file's `__saveData[sceneId][0]`) when you keep only a delta.
 ## Creating assets
 
 The plus button after the Æ button, **Create…**, lists every type the debugger can create a JSON
-of, by group: Scene (camera, light) and Rendering (fog, sky box, PostFX). The Camera Controls,
-Light controls, Fog, Sky box controls and PostFX controls tabs have a **Create** button in their
-heading for their own type. Either opens the Create dialog, which writes the new asset into the
-repo through the [dev file server](#dev-file-server):
+of, by group:
+
+- **Scene:** camera, light.
+- **Rendering:** fog, sky box, PostFX pass.
+- **Textures and materials:** texture, texture array, texture set, material, merge material.
+- **Geometry and meshes:** geometry, mesh, imported asset.
+- **Text:** font.
+- **World:** decal set, scatter, terrain block.
+
+A type is listed when its feature is installed (a texture set needs `textureSets()`, a scatter
+`instancing()`). The tabs have a **Create** button in their heading for their own types: Camera
+Controls, Light controls, Fog, Sky box controls and PostFX controls for theirs, Assets for the
+textures, materials, geometries, meshes, imported assets and fonts, Merging for a merge material,
+Text for a font and Decals for a decal set. Scatters and terrain blocks are on the plus menu only.
+Either opens the Create dialog, which writes the new asset into the repo through the
+[dev file server](#dev-file-server):
 
 - **Id:** a letter, then letters, digits, `_` and `-`. One another asset of its kind has is an
   error naming that asset's file.
@@ -698,18 +713,33 @@ repo through the [dev file server](#dev-file-server):
   `src/toolkit/` as you type. A new folder is fine. One the
   [layout rules](repo:devTools/layout/layoutRules.ts) don't allow (`src/app/scenes/` itself) is
   refused, and the error lists the folders that would do.
-- **The type's fields:** a camera's type and its lens, a light's type and its colours, intensity
-  and shape, a fog's mode with that mode's values, a sky box's start (a preset, a colour, or an
-  equirectangular or cube texture, picked from the textures the app has), a PostFX pass's
-  switch. The rest is edited in the tab once it's there: a sky box's layers, for example, saved by
-  [Save scene](#saving-your-edits).
+- **The type's fields:** what a new asset needs, the rest edited in its tab or JSON once it's
+  there (a sky box's layers, for example, saved by [Save scene](#saving-your-edits)):
+  - a camera's type and its lens, a light's type and its colours, intensity and shape, a fog's
+    mode with that mode's values, a sky box's start (a preset, a colour, or an equirectangular or
+    cube texture), a PostFX pass's switch;
+  - a texture's image (a PNG, JPG or WebP of the folder or its `source/` folder), colour space,
+    encoder slot and codec; a texture array's layers; a texture set's category, tile size and its
+    textures per slot or its generator;
+  - a material's type, Plain (its colour, maps, roughness and metalness, the fields its type
+    takes) or TSL node (an existing `.tsl.ts`, or a new one from a template, with a texture set
+    as its surface); a merge material's members and slots;
+  - a geometry's primitive and sizes, or its merged parts (each a geometry or an imported piece,
+    its transform and material slot); a mesh's geometry, material, shadows, LOD and merge group;
+    an imported asset's GLB, node and mesh codec;
+  - a font's file, atlas type, size, distance range and character sets (see below);
+  - a decal set's import and material; a scatter's placement (a generator, an import's nodes or
+    placements) and its items; a terrain block's geometry (a generator or an imported node),
+    material, grid, scatters and decal sets.
 - **Add to scene** (checked): the new id goes into the current scene JSON's list (`cameras`,
-  `lights`, `fogs`, `skyboxes`, `postFx`) in the same write. A scene made in code has no JSON,
-  and no box. A new camera doesn't become the scene's active camera: that stays the scene's
-  choice.
+  `materials`, `meshes`, `fonts`, `terrainBlocks`, …) in the same write, with the ids a mesh or a
+  merged geometry names (its geometry, import and material) when the scene doesn't list them. A
+  scene made in code has no JSON, and no box. A new camera doesn't become the scene's active
+  camera: that stays the scene's choice.
 - **Will create:** the files the dialog writes, updated as you type. A PostFX pass is two: its
   JSON and its `<id>.tsl.ts`, a working pass (the colour times an `intensity` param, with a
-  slider in the PostFX tab) to change into your effect.
+  slider in the PostFX tab) to change into your effect. A TSL material with a new file is two as
+  well: a `setup` that sets the material's colour, or samples its surface texture set.
 
 **Create** checks the fields, then asks the server whether the write would go through, with
 nothing written yet: a value the type's schema refuses is shown on its field, an id whose file
@@ -722,12 +752,40 @@ A new file is gathered like any other, so the page reloads after the write, and 
 scene it was on (as it does after a save). The dialog keeps one type at a time: opening another
 asks whether to drop what you typed.
 
+A texture, texture array, material, merge material, imported asset or font is also encoded by the
+dev server before that reload, as a saved JSON is (see
+[Asset optimization](hub:features/asset-optimization)). A KTX2 encode needs the `ktx` tool: when
+`yarn setupAssetTools` hasn't run, the encode's error shows as it would for a JSON written by
+hand. A font's encode holds the dev server for about a second (five with every character set).
+
+### Pickers and previews
+
+A field naming another asset (a mesh's geometry, a material's map) picks it from the app's assets
+of that type, found by its name, id or folder; one the app doesn't have yet can be typed in. Each
+row has a preview:
+
+- **A texture:** its image, or for a KTX2 output the texture drawn on the GPU when its row scrolls
+  into view, two at a time; kept until the page reloads.
+- **A texture set:** its colour texture, else its average colour. **A material:** its colour,
+  else its texture set's average colour.
+- **A font:** "Aa Ææ" in the font.
+- **Anything else,** or a preview that fails: its type's icon.
+
+### Fonts
+
+The font form makes a `*.font.json` for a font file already in the repo: a second JSON over the
+same file (another size or character set), or a file you copied in. A new font file comes in with
+[`yarn importFont`](hub:features/text#yarn-importfont), which also writes its licence and prints
+what it covers. The dialog refuses what `yarn importFont` would: a WOFF2, a collection, a variable
+font, or a font without its fallback glyph.
+
 ### A create form of your own
 
 An app's own asset type joins the Plus menu with
 [`registerCreateForm`](api:registerCreateForm), from its debug module. A form is data: the
-fields (each a `kind`: text, number, select, toggle, vector, colour, an id picked from the
-app's assets, a file, or a variant with each choice's own fields), the default folder, and
+fields (each a `kind`: text, number, select, multi-select, toggle, vector, colour, an id or ids
+picked from the app's assets, a file, a variant with each choice's own fields, or records: a list
+of items with fields of their own), the default folder, and
 `toFiles`, which turns the values into the files to write. `toFiles` is pure, so the dialog calls
 it on every change for its "Will create" list.
 
@@ -756,6 +814,11 @@ registerCreateForm<{ speed: number }>({
 - **Checks:** a field's `required`, `min` and `max`, and its own `validate`, before the server's.
   The server's check is the schema's, so a field's `jsonPath` (`camProps.fov`) is where its
   issues point; one no field claims is the form's error.
+- **Options:** a select's `options` can be a function, read each time the dialog opens (what the
+  app has registered by then); `allowCustom` keeps a typed value that isn't among them, and a text
+  field is `multiline`.
+- **Scene lists:** `sceneRefs(values)` names the other ids "Add to scene" appends with the new
+  one (`{ list: 'materials', id }`), each only when the scene doesn't list it.
 - **A tab's Create button:** `tabIds` names the drawer tabs that offer the form.
 - **From code:** [`openCreateDialog`](api:openCreateDialog)`(type, preset?)` opens the dialog
   with values filled in (`id` and `folder` too).
@@ -999,7 +1062,8 @@ it all for a bug report.
 - Saving: [`registerSaveSource`](api:registerSaveSource), its changes
   [`SaveChange`](api:SaveChange).
 - Creating: [`registerCreateForm`](api:registerCreateForm) with
-  [`CreateFormDef`](api:CreateFormDef) and [`CreateField`](api:CreateField), and
+  [`CreateFormDef`](api:CreateFormDef), [`CreateField`](api:CreateField) and
+  [`CreateSceneRef`](api:CreateSceneRef), and
   [`openCreateDialog`](api:openCreateDialog).
 
 ## Read more

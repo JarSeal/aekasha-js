@@ -1,4 +1,4 @@
-Status: in progress | Phases 1-5 implemented
+Status: in progress | Phases 1-6 implemented
 Category: Debugger, Assets
 Epic: p840_create-and-save-item-or-entity.md
 Related: `devTools/assetPipeline/CLAUDE.md` (the encoder, `yarn assets`), `src/_engine/features/texturesets/CLAUDE.md`, `src/_engine/features/text/CLAUDE.md` (font assets), `src/_engine/features/terrain/CLAUDE.md`, `src/_engine/features/instancing/CLAUDE.md` (scatters), `src/_engine/debug/editors/CLAUDE.md` (the material editor's selector)
@@ -403,13 +403,13 @@ As built:
   gather, not the picker (the index rows don't carry a geometry's type). Its `sceneRefs` are the
   parts' geometries and imports (`getGeometrySceneRefs`).
 
-### Phase 6: Previews
+### Phase 6: Previews — done
 
 1. D7's previews and the KTX2 queue.
 2. A test for the queue's limit and the cache (a fake loader). By hand: a picker over every texture
    of the `textureSets` scene, the frame time with the queue running.
 
-As built (section 1 and the test; the by-hand check pending):
+As built:
 
 - **The thumbnails** (`kernel/assets/debug/_dbg__TextureThumbnails.ts`): `createJobQueue(max)`
   and `createTextureThumbnails(deps, max = 2)` (pure: a registry lookup, a load, a draw and a

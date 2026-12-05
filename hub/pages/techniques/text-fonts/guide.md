@@ -408,7 +408,7 @@ A font's encode warns (it doesn't fail) past 2048² atlas pixels or 2,000 glyphs
 
 ## Template file and example asset ids
 
-No template file: `yarn importFont` writes the JSON.
+No template file: `yarn importFont` writes the JSON, and the debugger's [Create dialog](hub:features/debug-suite#fonts) writes one over a font file already in the repo.
 
 - **The showcase:** `textShowcase` (`/?isDebug=true&startScene=textShowcase`), a station along an avenue for each option of the text and decals features, walked by a player, with the same labels as HTML world anchors at its east end; its measurement station (`&textMeasure=<case>`) is what this page's tables measured. Its Dynamic fonts station (`&textShowcaseStation=dynamic`) writes a name typed into a HUD field in the scene's two dynamic fonts, `plexSansJpDynamic` and `plexSansDynamic` ([Dynamic fonts](#dynamic-fonts)), which no other scene uses. The [text showcase example](hub:examples/text) walks it.
 
