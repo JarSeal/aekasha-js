@@ -4,6 +4,41 @@ One entry per branch merged to `main`, newest first, written in that branch's PR
 
 Earlier releases are only recorded in the git history.
 
+## 2026-12-05 — p843_create-forms-for-assets (p843 Phases 1-8)
+
+Create every asset type from the debugger (p843, the p840 epic's third child). The Plus menu gains textures, texture arrays, texture sets, materials, merge materials, geometries (primitives or merged parts), meshes, imported models, fonts, decal sets, scatters and terrain blocks, each on its tab's Create button too, and the material editor's list starts with a "New material" card. "Add to scene" also lists the assets a new mesh names. The id pickers show a preview per row: the texture itself (a KTX2 drawn on the GPU when its row scrolls into view, two at a time), a texture set's or material's colour, a font's sample, else the type's icon. A new texture, material or font is encoded by the dev server before the page reloads.
+
+### Engine 6.42.0 (Sunset)
+
+**Added**
+
+- The asset forms:
+  - **Textures** (the Assets tab): a texture (its image from the folder or its `source/` folder, colour space, `flipY`, tiling, the encoder slot and codec; sRGB on a data slot refused), a texture array (its layers, an optional square size, slot and colour space) and a texture set (category, tile size, height scale, and its textures per slot of one packing or a registered generator with its seed, bake size and packing).
+  - **Materials:** a material (Plain or TSL node, each with the six mesh types; Plain writes the colour, maps, roughness and metalness its type takes; TSL picks an existing `.tsl.ts` or makes one from a template, with a texture set as its surface) and a merge material (its 2-256 members, one layer size, the slots it bakes; the Merging and Assets tabs).
+  - **Geometry and meshes** (the Assets tab): a geometry (box, sphere, cylinder, capsule or cone with their sizes, or merged parts, each a geometry or an imported piece with its transform and material slot), a mesh (geometry, material, shadows, position, LOD, merge group and mode; "Add to scene" adds its geometry, import and material) and an imported asset (its GLB or glTF, node, LOD chain and mesh codec).
+  - **A font** (the Text and Assets tabs): its file among the folder's TTF, OTF and WOFF, name, atlas type, size, distance range, character sets and collecting from scenes, written with every default filled in, as `yarn importFont` writes it; the server refuses what `importFont` would.
+  - **World** (the Plus menu; a decal set also on the Decals tab): a decal set (its import and material), a scatter (placed by a registered generator, an import's nodes or placements; its items) and a terrain block (a registered generator or an imported node, its material, grid, collider, shadows, scatters and decal sets). The `instancing()` and `terrain()` features get their first debug hooks for them.
+- The material editor's "New material" card, first in its list whatever the filter: the material Create dialog with the shown material's type, and the editor selects the new material after the reload.
+- Id picker previews: every row gets one. A texture's image, or for a KTX2 texture a thumbnail drawn on the GPU (the scene's own texture when it's loaded, else the file loaded on its own, drawn and freed), two at a time and kept for the page's life; a texture set's colour texture, else its average colour; a material's colour, else its texture set's; a font's "Aa Ææ" in the font; else the type's icon. A thumbnail or a font loads only once its row is on screen.
+- `CreateFormDef.sceneRefs(values, ctx)` and `CreateSceneRef` on `aekasha/debug`: the other ids "Add to scene" appends in the same write (each only when the scene doesn't list it), named in "Will create".
+- `CreateField`'s new kinds and options: `multiSelect` (several of `options`), `records` (a list of items, each with fields of its own, added and removed, `min` to `max`), `options` as a getter read whenever the dialog opens, `allowCustom` (a select that keeps a typed value), `multiline`, `includeSourceOnly` (a ref picker offering source-only textures), and a `file` field listing the folder's `source/` folder too.
+
+**Changed**
+
+- A material editor card whose material samples a texture set shows the set's average colour, not its type's initials.
+- The docs: `src/_engine/debug/CLAUDE.md` (the field kinds, the scene refs, the asset forms, the previews), `src/_engine/debug/editors/CLAUDE.md` ("New material"), the texture sets', merging's, text's, instancing's and terrain's `CLAUDE.md` (their forms and debug hooks), the debug suite feature page's Creating assets with its new Pickers and previews and Fonts sections, the Text page and the text-fonts technique (the font form beside `yarn importFont`), the root `CLAUDE.md`'s Debug system and the readme.
+
+### Project
+
+**Added**
+
+- `devTools/fonts/fontChecks.ts`: the font refusals `yarn importFont` makes (a WOFF2, a collection, a variable font, no fallback glyph), shared with the dev file server, whose commit runs `checkFontJsonAsync` on every `.font.json` write, dry runs included, its issues on the JSON's `fileName`. `yarn verify:devFiles` has three font cases.
+- `.font.json` is in the dev server's asset suffixes: a created or edited font JSON is encoded before its gather (0.5-1.6 s for one font in the dev server's process; about 5 s with every preset), as a texture is.
+- The dev files templates `tslMaterial` (the `color` input as the colour) and `tslSurfaceMaterial` (a texture set sampled over the mesh's UV, tinted by `color`).
+- The dev index: a row per procedural texture set generator module (`textureSetGenerator`), and a font row's `previewUrl` (its file's dev server URL).
+- `src/app/scatters/` is an app asset folder in the layout rules.
+- `devTools/gather/createForms.test.ts` has every asset form's defaults and filled examples (a `records` item's empty required field skipped as a field's is).
+
 ## 2026-12-05 — p842_create-dialog-framework-and-first-forms (p842 Phases 1-8)
 
 Create new assets from the debugger (p842, the p840 epic's second child). A Plus menu next to the Æ menu, and a Create button in the Camera, Light, Fog, Sky box and PostFX tabs, open a form that writes a new asset JSON into the repo through the dev file server: its id (checked against the app's ids), its folder (suggested, and kept to the project's layout rules), its type's fields and, checked by default, the id added to the current scene's JSON. The server checks the files against their schemas before anything is written, a new PostFX pass gets a working `.tsl.ts` from a template, "Create and open" opens the new JSON in the editor, and the page reloads on the scene it was on. An app's own asset type joins with `registerCreateForm`. The UI kit gets the combobox field the form's id and folder pickers are built on.

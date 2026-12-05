@@ -1,4 +1,4 @@
-Status: in progress | Phases 1-6 implemented
+Status: implemented (Phases 1-8)
 Category: Debugger, Assets
 Epic: p840_create-and-save-item-or-entity.md
 Related: `devTools/assetPipeline/CLAUDE.md` (the encoder, `yarn assets`), `src/_engine/features/texturesets/CLAUDE.md`, `src/_engine/features/text/CLAUDE.md` (font assets), `src/_engine/features/terrain/CLAUDE.md`, `src/_engine/features/instancing/CLAUDE.md` (scatters), `src/_engine/debug/editors/CLAUDE.md` (the material editor's selector)
@@ -440,7 +440,7 @@ As built:
   data's sets, else a scene's). The editor's selector cards use it, so a texture set material's
   card shows its set's colour, not its type's initials. Tests: `_dbg__MaterialSwatch.test.ts`.
 
-### Phase 7: Hub and docs
+### Phase 7: Hub and docs — done
 
 1. The Hub's debugger page: the asset forms, previews, fonts and `yarn importFont`. The material
    editor's page: "New material".
@@ -451,10 +451,29 @@ As built:
    `src/_engine/debug/editors/CLAUDE.md`,
    `devTools/assetPipeline/CLAUDE.md` (fonts on the dev server, if D6 keeps them). `yarn hub:build`.
 
-### Phase 8: Versions and done
+As built:
+
+- **The Hub:** the debug suite page's Creating assets (the groups, which tab offers which type,
+  each type's fields, "Add to scene"'s scene refs, the dev server's encode) with two new
+  sections, Pickers and previews and Fonts; "A create form of your own" (the new kinds, `options`
+  getters, `allowCustom`, `multiline`, `sceneRefs`; `CreateSceneRef` in Key APIs); the material
+  editor's "New material" under Editor views (the material editor has no page of its own). The
+  Text feature page and the text-fonts technique page name the Create dialog beside
+  `yarn importFont`.
+- **The `CLAUDE.md` files**, past the list: the texture sets', merging's and text's (each
+  feature's form), `devTools/devFiles/CLAUDE.md` (the commit's font check) and the root's
+  Creating assets bullet (every form, the previews). `devTools/assetPipeline/CLAUDE.md` has D6's
+  measurement and `fontChecks.ts`.
+
+### Phase 8: Versions and done — done
 
 `package.json` (an engine minor), `CHANGELOG.md` (Engine, Project), and
 `yarn checkVersions --against main`. Mark the plan done.
+
+As built: engine 6.42.0 (toolkit and app unchanged: the one app file the branch had touched,
+`characterCourse.scene.json`, was "Add to scene"'s whitespace-only reformat from Phase 1's testing,
+put back as `main` has it). The readme's "Creating assets from the debugger" lists every type and
+the previews.
 
 ## Verification
 
