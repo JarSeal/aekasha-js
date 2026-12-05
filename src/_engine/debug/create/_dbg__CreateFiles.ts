@@ -259,6 +259,17 @@ export const buildCreateWrites = (
     expectedHash: null,
   }));
 
+// p844 D2
+/** The file "Create and open" opens: the JSON, or with `openInEditor: 'CODE'` the first template
+ * write's file (the JSON when there's none) */
+export const getCreateOpenPath = (
+  def: CreateFormDef,
+  writes: readonly (CreateWrite | DevFileWrite)[]
+) => {
+  const code = def.openInEditor === 'CODE' ? writes.find((write) => 'template' in write) : null;
+  return (code ?? writes[0]).path;
+};
+
 // p842 D8, p843 D3
 /**
  * What "Add to scene" appends: the new id to the form's `sceneList`, then its `sceneRefs`, an

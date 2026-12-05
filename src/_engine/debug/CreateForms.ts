@@ -216,6 +216,16 @@ export type CreateFormDef<V extends CreateValues = CreateValues> = {
    * has it already (a mesh's geometry and material, which the scene must list too). Pure, as
    * `toFiles`. */
   sceneRefs?(values: V, ctx: CreateContext): CreateSceneRef[];
+  // p844 D1, D2
+  /** The folder is `defaultFolder` with the id typed, shown read only (a scene's
+   * `src/app/scenes/<id>/`, which the layout rules and its `sceneFile` fix) */
+  isFolderFixed?: boolean;
+  /** The file "Create and open" opens: the JSON (the default), or the code file of the first
+   * template write (a scene's file) */
+  openInEditor?: 'JSON' | 'CODE';
+  /** The scene the page loads after the gather's reload: an id (a new scene's, to start it), or
+   * null for the scene it was on (also the default without it). Pure, as `toFiles`. */
+  reloadSceneId?(values: V, ctx: CreateContext): string | null;
 };
 
 const createForms = new Map<string, CreateFormDef>();

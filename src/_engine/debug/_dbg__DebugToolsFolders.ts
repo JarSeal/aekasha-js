@@ -28,6 +28,7 @@ import {
   type DevFilesUnavailableReason,
 } from './DevFiles';
 import { getDebugKeyChordLabel } from './DefaultDebugKeyBindings';
+import { openCreateDialog } from './CreateForms';
 import { RUNTIME_VIEW_ID } from '../kernel/render/Views';
 import {
   _applyOnScreenToolsDisabled,
@@ -51,8 +52,8 @@ const getScenes = () => {
   return Object.keys(scenesObj).map((id) => ({ value: id, text: scenesObj[id].name || `[${id}]` }));
 };
 
-/** "Change scene and debug start scene": the scene select (from `sceneId`, the current scene's) and
- * the start scene the first load picks. */
+/** "Change scene and debug start scene": the scene select (from `sceneId`, the current scene's),
+ * the start scene the first load picks, and "Create scene…". */
 export const getScenesFolder = (sceneId: string): Item => {
   const scenes = getScenes();
   const sceneProxy = { sceneId };
@@ -91,6 +92,8 @@ export const getScenesFolder = (sceneId: string): Item => {
         label: 'Load with debugger loader',
         disabled: isStartSceneOff,
       },
+      // p844 D1
+      { type: 'button', title: 'Create scene…', onClick: () => openCreateDialog('scene') },
     ],
   };
 };

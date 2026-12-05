@@ -46,6 +46,8 @@ import {
   withDebugKeyHint,
 } from './_dbg__DebugToolsFolders';
 import { getEditorFolder, refreshEditorFolder } from './_dbg__DebugToolsEditorFolder';
+import { registerCreateForm } from './CreateForms';
+import { sceneCreateForm } from '../kernel/scene/debug/_dbg__SceneCreateForm';
 
 // What the thin module (DebugTools.ts) calls
 export {
@@ -64,6 +66,8 @@ export {
 export const _initDebugTools = () => {
   if (!IS_DEBUG_ENV) return;
   createDebugToolsDebugGUI();
+  // p844 D1: the Plus menu's Scene group, and the scenes folder's button
+  registerCreateForm(sceneCreateForm);
 };
 
 const createDebugToolsDebugGUI = () => {

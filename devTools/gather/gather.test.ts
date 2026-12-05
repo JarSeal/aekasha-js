@@ -2454,7 +2454,14 @@ describe('p106 D2: fogs', () => {
 describe('p842 D5: the dev index', () => {
   const albedo = '/debugger/assets/testTextures/Poliigon_MetalRust_7642_BaseColor.jpg';
   const files = {
-    ...scene('a', { name: 'Scene A' }),
+    // p844 D1: its lists of ids, without the inline items, an empty list or the save entries
+    ...scene('a', {
+      name: 'Scene A',
+      cameras: ['cam', { camProps: { type: 'PERSPECTIVE', appId: 'inlineCam' } }],
+      materials: ['m'],
+      fogs: [],
+      __saveData: { a: [{ fogs: ['valley'] }] },
+    }),
     'app/cameras/cam.camera.json': {
       ...camera('cam'),
       entityOpts: { debugData: { name: 'The camera' } },
@@ -2502,6 +2509,7 @@ describe('p842 D5: the dev index', () => {
       id: 'a',
       name: 'Scene A',
       sourcePath: 'src/app/scenes/a/a.scene.json',
+      sceneLists: { cameras: ['cam'], materials: ['m'] },
     });
     expect(byId['camera:cam'].name).toBe('The camera');
     expect(byId['material:m'].name).toBe('Material M');

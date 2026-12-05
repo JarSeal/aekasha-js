@@ -8,7 +8,7 @@ import path from 'path';
 import type { DevIndexRow } from '../../src/_engine/debug/DevFilesProtocol';
 import { resolveAssetUse } from '../assetPipeline/assets';
 import { getSourceUrl } from '../assetPipeline/generated';
-import type { GatherContext, Registries } from './context';
+import type { GatherContext, GatheredScene, Registries } from './context';
 import type { GatheredJsonType } from './gatheredJson';
 
 /** The row type of a procedural texture set generator's module (`<id>.generator.ts`): not a
@@ -47,6 +47,19 @@ const getTexturePreviewUrl = (
   return isPreviewable(texture.__url) ? texture.__url : undefined;
 };
 
+// p844 D1
+/** A scene JSON's lists of ids: each list's string items (a scene's only string lists are id
+ * lists), an inline item or an empty list left out; none when it has no id */
+const getSceneLists = (data: GatheredScene['data']) => {
+  const lists: Record<string, string[]> = {};
+  for (const [key, value] of Object.entries(data)) {
+    if (key.startsWith('__') || !Array.isArray(value)) continue;
+    const ids = value.filter((item): item is string => typeof item === 'string');
+    if (ids.length) lists[key] = ids;
+  }
+  return Object.keys(lists).length ? lists : undefined;
+};
+
 /**
  * The dev index: the gathered types in pass 1's order, each in its walk's order, an atlas's slots
  * and a palette's or procedural set's textures right after it, the procedural generators' modules
@@ -72,7 +85,18 @@ export const buildDevIndex = (ctx: GatherContext, reg: Registries): DevIndexRow[
     for (const [id, data] of Object.entries(registry)) add(type, id, data.__sourcePath, data);
   };
 
-  for (const scene of reg.scenes) add('scene', scene.id, scene.file.sourcePath, scene.data);
+  for (const { id, data, file } of reg.scenes) {
+    if (!file.sourcePath) continue;
+    const name = getName(data);
+    const sceneLists = getSceneLists(data);
+    rows.push({
+      type: 'scene',
+      id,
+      ...(name ? { name } : {}),
+      sourcePath: file.sourcePath,
+      ...(sceneLists ? { sceneLists } : {}),
+    });
+  }
   addAll('camera', reg.cameras);
   addAll('light', reg.lights);
   addAll('geometry', reg.geometries);
