@@ -51,8 +51,9 @@ const checkColors = (colors: Float32Array | undefined, count: number, label: str
   }
 };
 
-/** What {@link createInstancedMeshEntity} takes: a mesh entity's props, without `merge`. */
-export type InstancedMeshEntityProps = Omit<MeshProps, 'merge'> & {
+/** What {@link createInstancedMeshEntity} takes: a mesh entity's props, without `merge` and
+ * `physics`. */
+export type InstancedMeshEntityProps = Omit<MeshProps, 'merge' | 'physics'> & {
   /** The instances in the mesh's space: placements, or their matrices, 16 floats each (column
    * major, as three's `Matrix4.elements`). Copied. At least one. */
   instances: Float32Array | readonly InstancePlacement[];

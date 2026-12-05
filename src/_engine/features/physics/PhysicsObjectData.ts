@@ -20,7 +20,7 @@ import type { PhysRotation, PhysVector } from './types/PhysicsCommonTypes';
  */
 export type PhysicsEntityArgs = {
   /** The body, its colliders and the target. */
-  props: PhysicsEntityProps;
+  props: PhysicsEntityProps & { colliders: ColliderParams[] };
   /** The tier, the world bounds and, for a scene entry, its app id and name. */
   opts: PhysicsEntityOpts;
 };

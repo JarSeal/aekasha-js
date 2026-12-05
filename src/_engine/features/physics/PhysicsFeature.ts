@@ -3,6 +3,8 @@ import { getECSWorld } from '../../kernel/ecs/ECS';
 import type { EngineFeature } from '../../kernel/init/Features';
 import type { ImportExtension } from '../../kernel/assets/import/ImportExtensions';
 import type { FixedStepDriver } from '../../kernel/loop/MainLoop';
+import { setMeshPhysicsHandler } from '../../kernel/mesh/Mesh';
+import { spawnMeshPhysics } from './MeshPhysics';
 import { flushPhysicsEvents } from './PhysicsMessaging';
 import { resetPhysicsRayStats } from './PhysicsQueryStats';
 import { getPhysicsState } from './PhysicsState';
@@ -62,6 +64,8 @@ export const physics = (): EngineFeature => ({
       existsOrThrow(getECSWorld(), 'Could not find the ECS world in the physics install.')
     );
     installPhysicsWorldBounds(ctx);
+    // A mesh's `physics` (p845 D2): its body is started inside createMeshEntity
+    setMeshPhysicsHandler(spawnMeshPhysics);
     // A snapshot restore's entities (p500 D15): through the hook, as PhysicsEntity.ts imports the
     // facade's modules
     onPhysicsRestore(reconcilePhysicsEntitiesAfterRestore);

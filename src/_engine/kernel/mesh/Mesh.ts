@@ -230,7 +230,8 @@ export const preWarmObjectsAsync = (objects: readonly THREE.Object3D[], label: s
  * Creates a mesh entity: a `THREE.Mesh` (in the root scene unless `opts.doNotAddToScene`)
  * with an `OBJECT3D` and a transform. It takes a ref on its registered geometry and material,
  * released when the entity is deleted (an unregistered one warns in the debug env: nothing ever
- * disposes it). It joins the spatial index unless `opts.spatialIndex` is `false`.
+ * disposes it). It joins the spatial index unless `opts.spatialIndex` is `false`. Its `physics`
+ * (the `physics()` feature) starts making a body on the entity before this returns.
  * @param opts the entity's options and its world (default: the default world)
  * @returns the mesh's entity id
  * @throws for a geometry or material id that isn't registered
@@ -254,6 +255,8 @@ export const createMeshEntity = (props: MeshProps, opts?: CreateEntityOpts): num
     opts?.world || existsOrThrow(getECSWorld(), 'Could not get ECS world in createMeshEntity.');
   const { geo, mat } = resolveMeshAssets(props, opts?.appId, 'createMeshEntity');
   const entityId = addMeshEntity(new THREE.Mesh(geo, mat), props, { ...opts, world });
+  // At once: a scene load's body is then in its pending creates, a streaming cell's in its scope
+  if (props.physics) createMeshPhysics(entityId, props.physics, world);
   if (props.merge !== undefined) queueMeshMerge(entityId, props.merge, world);
   return entityId;
 };
@@ -310,10 +313,10 @@ export const resolveMeshAssets = (
 };
 
 /**
- * The props {@link addMeshEntity} reads: a mesh's, without its assets and `merge`.
+ * The props {@link addMeshEntity} reads: a mesh's, without its assets, `merge` and `physics`.
  * @internal
  */
-export type MeshEntityProps = Omit<MeshProps, 'geo' | 'mat' | 'matOverrides' | 'merge'>;
+export type MeshEntityProps = Omit<MeshProps, 'geo' | 'mat' | 'matOverrides' | 'merge' | 'physics'>;
 
 /**
  * Makes an entity of a mesh whose geometry and material are set, as {@link createMeshEntity} does
@@ -433,6 +436,42 @@ const queueMeshMerge = (entityId: number, def: MeshMergeDef, world: ECSWorld) =>
   hasWarnedNoMerge = true;
   lwarn(
     "[Merging] A mesh's merge needs the merging feature, which isn't installed: add `merging()` (from 'aekasha/merging') to InitEngine's `features`. The mesh is drawn on its own (warned once)."
+  );
+};
+
+// p845 D2
+/**
+ * Makes a mesh's `physics` body on its entity, starting the create before it returns: the
+ * `physics()` feature's, set by its install (`setMeshPhysicsHandler`).
+ * @internal
+ */
+export type MeshPhysicsHandler = (
+  entityId: number,
+  physics: PhysicsObjectData,
+  world: ECSWorld
+) => void;
+
+let meshPhysicsHandler: MeshPhysicsHandler | null = null;
+let hasWarnedNoPhysics = false;
+
+/**
+ * Sets what takes a mesh's `physics` (the `physics()` feature's install, PhysicsFeature.ts).
+ * Without it, a mesh's `physics` warns once and the mesh gets no body.
+ * @internal
+ */
+export const setMeshPhysicsHandler = (handler: MeshPhysicsHandler | null) => {
+  meshPhysicsHandler = handler;
+};
+
+const createMeshPhysics = (entityId: number, physics: PhysicsObjectData, world: ECSWorld) => {
+  if (meshPhysicsHandler) {
+    meshPhysicsHandler(entityId, physics, world);
+    return;
+  }
+  if (hasWarnedNoPhysics) return;
+  hasWarnedNoPhysics = true;
+  lwarn(
+    "[Physics] A mesh's physics needs the physics feature, which isn't installed: add `physics()` (from 'aekasha/physics') to InitEngine's `features`. The mesh gets no body (warned once)."
   );
 };
 

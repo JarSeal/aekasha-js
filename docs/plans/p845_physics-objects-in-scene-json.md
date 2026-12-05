@@ -1,4 +1,4 @@
-Status: in progress | Phase 1 implemented
+Status: in progress | Phases 1-2 implemented
 Category: Physics, Assets
 Epic: p840_create-and-save-item-or-entity.md
 Blocks: p846_character-assets-in-json.md (the data collider and world bounds shapes, the spawn pattern)
@@ -216,12 +216,44 @@ As built:
   the spawn; a scene save entry replaces `physicsBodies` / `joints` whole (`applySceneSaveEntry`
   merges `texts` and `decals` by id), for Phase 3 / 7 to decide.
 
-### Phase 2: A mesh's `physics`
+### Phase 2: A mesh's `physics` — done
 
 1. The handler seam and the spawn (D2), the bounding-box sizes, `fromGeometry`.
 2. Tests: the body created in the same tick as the mesh (in the pending set before
    `objectsCreated`), the sizes per geometry, no `physics()` warning once.
 3. `streamingPhysics` checked with a mesh `physics` in its cells (the cell's tier given).
+
+As built:
+
+- **The seam:** `Mesh.ts`' `MeshPhysicsHandler` / `setMeshPhysicsHandler` (`@internal`, as the merge
+  handler); `createMeshEntity` calls it right after `addMeshEntity`, before the `merge` queue, and
+  warns once without it. `physics()`' install sets `MeshPhysics.ts`' `spawnMeshPhysics`.
+  `MeshEntityProps` and `InstancedMeshEntityProps` omit `physics` (an instanced mesh takes none).
+- **The sizes:** the plan's new `deriveColliderDimensionsFromBounds` already existed as the
+  importer's `getColliderBounds` (`import/ColliderBounds.ts`, the bounds × scale), so
+  `completeMeshCollider` uses it for every geometry, primitive or not, with the mesh's `scale`
+  (`deriveColliderDimensionsFromMesh` ignores scale; with every size filled it's a no-op here). A
+  size the data gives is kept, unscaled. New: a primitive without a `translation` is moved to the
+  bounds' centre (`getColliderBoundsCentre`), so a geometry whose origin isn't its centre (a crate
+  pivoted at its base) gets its collider where it's drawn; imported nodes don't do this yet.
+- **`fromGeometry`:** a `TRIMESH`'s vertices and indices (a non-indexed geometry's in order), a
+  `CONVEXHULL`'s vertices, from the positions × scale (`readScaledPositions`, moved to
+  `ColliderBounds.ts` so the static path doesn't pull in the importer's heightfield code). A
+  geometry without positions completes nothing: the backend refuses the shape and the failure is
+  logged, never thrown out of `createMeshEntity` (a scene load).
+- **Refused at the spawn:** a persistent mesh (`entityOpts.persistent`) gets no body and a warning:
+  physics' `exit` deletes every physics entity, which would take the mesh with it. A failed create
+  is logged with the mesh's app id.
+- **Streaming:** checked by `MeshPhysics.test.ts` (a mesh made in a creation scope gets its tier),
+  not by changing `streamingPhysics` (all code content, and the Verification wants it unchanged).
+- **The tests** (`MeshPhysics.test.ts`, real Rapier on `MAIN_THREAD`): the body and colliders exist
+  before `createMeshEntity` returns, at the mesh, sizes measured with scale; the scope's tier; no
+  body is a fixed one; the tier and world bounds options; the persistent warning; the failure log;
+  the no-`physics()` warning once. On `WORKER_THREAD` the create is in the pending set from the call
+  on, by `createPhysicsEntity`'s own construction (not tested again).
+- **Note for later:** an import's `meshProps` (code) is `Partial<MeshProps>`, so its `physics`
+  reaches the seam too: a body on that node's mesh. A node that also has custom-prop physics would
+  get two; the override of imported physics stays the follow-up (Notices).
 
 ### Phase 3: A scene's `physicsBodies`
 
