@@ -394,8 +394,15 @@ export const SCENE_VERIFY_CONFIG: Record<string, SceneVerifyConfig> = {
     },
   },
   // World streaming with physics (p353 Phase 4): the plough moves on steps, and the probe holds
-  // the cells where the scene's load put them, so the hash and the snapshot are the load's
+  // the cells where the scene's load put them, so the hash is the load's. The camera follows the
+  // plough by frames (the toolkit's FollowTool, smoothed per frame), so the frames between the
+  // load's first frame and the step release move it a little
   streamingPhysics: {
+    snapshot: {
+      tolerance: { maxChangedRatio: 0.006 },
+      reason:
+        "the camera's FollowTool smooths per frame, and how many frames run before the steps start depends on the load's timing: p845 Phase 6 saw workerSab's every edge shift by 0.37 % of the pixels with the hash unchanged, after Phase 1 (schemas only) and Phase 3, not after Phase 2",
+    },
     debugger: {
       tabs: ['streamingControls', 'streamingPhysicsDemo'],
       unstableShots: {

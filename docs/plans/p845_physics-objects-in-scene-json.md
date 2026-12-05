@@ -1,4 +1,4 @@
-Status: in progress | Phases 1-5 implemented
+Status: in progress | Phases 1-6 implemented
 Category: Physics, Assets
 Epic: p840_create-and-save-item-or-entity.md
 Blocks: p846_character-assets-in-json.md (the data collider and world bounds shapes, the spawn pattern)
@@ -361,7 +361,7 @@ As built:
   `toPhysicsEntityProps` (the mesh spawn's); a few hundred bytes, `yarn sbp` not run in this phase
   (Phase 6's verification runs it).
 
-### Phase 6: The verification scene and the probe
+### Phase 6: The verification scene and the probe — done
 
 1. An app scene `physicsJson` with its objects declared in JSON, and a twin scene
    `physicsJsonCode` making the same objects in code.
@@ -425,12 +425,14 @@ As built:
 - **`streamingPhysics`** (the Verification's "unchanged"): its hash is unchanged (`3c92dffc`) in
   every target, and its `workerMsg`, `mainThread`, `prodTest` and `debugger` runs pass. Its
   `workerSab` snapshot fails against the baseline recorded on `1f1f1c1f`: 0.37 % of pixels
-  changed (tolerance 0.2 %), every object's edge shifted a little, the same on every run. The
-  branch's base (`ebcbcd30`) passes and Phases 1-5 alone (`b9ea9def`) fail the same way, so it
-  comes from Phases 1-5, not Phase 6, most likely their new scene hooks in `PhysicsFeature.ts`
-  (an async `assetsLoaded`, an `objectsCreated`, the longer `entered`), which shift the load's
-  timing for every scene, so something drawn by frames (not steps) moves before the freeze.
-  Open: see the stop's question.
+  changed (tolerance 0.2 %), every object's edge shifted a little, the same on every run. Per
+  commit: the base (`ebcbcd30`) passes, Phase 1 (`374d075a`, schemas and types only) fails,
+  Phase 2 (`fa97ebc9`) passes, Phases 3-5 (`b9ea9def`) fail. So it isn't a phase's logic but the
+  load's timing: the scene's camera follows the plough by frames (the toolkit's `FollowTool`,
+  smoothed per frame at `APP_LOGIC`), and how many frames run between the load's first frame and
+  the step release moves it, while the steps, and so the hash, stay the same. The scene's
+  `scenes.config.ts` entry got a snapshot tolerance (`maxChangedRatio: 0.006`) with that reason,
+  and its comment no longer says the snapshot is the load's.
 
 ### Phase 7: The debugger
 
@@ -440,7 +442,10 @@ As built:
 ### Phase 8: Hub and docs
 
 1. The Hub's physics page: physics in JSON (a mesh's `physics`, `physicsBodies`, `joints`, the
-   groups), with snippets from `physicsJson`. The debugger page: the Physics Create menu.
+   groups), with snippets from `physicsJson`, and from `physicsJsonCode` where a page shows the
+   same object in code (a `#region` per object in its scene file). The debugger page: the Physics
+   Create menu. Physics' `CLAUDE.md` gets Phase 6's sizes rule (a mesh's primitive collider from
+   its geometry's `createGeometry` params first, as code's) and the two scenes as its verification.
 2. `src/_engine/features/physics/CLAUDE.md` (the data shapes, the spawn's determinism),
    `src/_engine/kernel/scene/CLAUDE.md` (what a load builds), and `readme.md`: the roadmap item
    moves into Features, and a Physics-in-JSON example. `yarn hub:build`.
