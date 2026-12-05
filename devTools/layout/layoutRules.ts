@@ -162,6 +162,8 @@ const APP_ASSET_FOLDERS = [
   'materials',
   'meshes',
   'postFx',
+  // p843 D5: the scatters several scenes or blocks name (`*.scatter.json`), the Create dialog's
+  'scatters',
   'skyboxes',
   'terrainBlocks',
   'textures',

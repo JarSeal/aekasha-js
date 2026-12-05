@@ -18,8 +18,16 @@ import {
   getDraggableWindow,
 } from '../../ui/overlays/windows/DraggableWindow';
 import { getCurrentSceneId } from '../../kernel/scene/Scene';
+import { lerror } from '../../utils/Logger';
 import { addDebugToast } from '../DebuggerGUI';
-import type { CreateContext, CreateField, CreateFormDef, CreateValues } from '../CreateForms';
+import type {
+  CreateContext,
+  CreateDialogOpts,
+  CreateField,
+  CreateFormDef,
+  CreateSceneRef,
+  CreateValues,
+} from '../CreateForms';
 import {
   DevFilesError,
   dryRunDevFiles,
@@ -40,11 +48,13 @@ import { _getEditorStateAsync } from '../_dbg__OpenInEditor';
 import { findSceneFile, getDevScene } from '../_dbg__SaveEntries';
 import { buildCreateFields, type CreateFieldHandle } from './_dbg__CreateFields';
 import {
-  addToSceneList,
+  addToSceneLists,
   buildCreateWrites,
   findIssueField,
   getCreateInitialValues,
   getCreatePath,
+  getRecordIssueText,
+  getSceneAdditions,
   getShownFields,
   normalizeCreateFolder,
   validateCreateFolder,
@@ -92,6 +102,9 @@ type DialogState = {
   /** The submit came from "Create and open" */
   openAfter: boolean;
   isOpen: boolean;
+  // p843 D8
+  /** The opener's listener of the create */
+  onCreated: CreateDialogOpts['onCreated'] | null;
 };
 
 let current: DialogState | null = null;
@@ -146,17 +159,30 @@ const validateId = (state: DialogState, id: string) => {
   return existing ? `${path} exists` : null;
 };
 
-/** The writes for the values now, or why there are none yet */
-const getWrites = (state: DialogState): { writes: DevFileWrite[] } | { reason: string } => {
+/** The writes for the values now and what "Add to scene" appends (none while it's off), or why
+ * there are none yet */
+const getWrites = (
+  state: DialogState
+): { writes: DevFileWrite[]; additions: CreateSceneRef[] } | { reason: string } => {
   const ctx = getContext(state);
   if (validateCreateId(state.def, state.index, ctx.id) || validateCreateFolder(ctx.folder)) {
     return { reason: 'An id and a folder first' };
   }
   try {
-    return { writes: buildCreateWrites(state.def, state.values, ctx) };
+    return {
+      writes: buildCreateWrites(state.def, state.values, ctx),
+      additions: isAddingToScene(state) ? getSceneAdditions(state.def, state.values, ctx) : [],
+    };
   } catch (err) {
     return { reason: `The form can’t make its files: ${(err as Error).message}` };
   }
+};
+
+/** The scene JSON's line in "Will create": the new id's list, then each other addition's */
+const describeSceneAdditions = (state: DialogState, additions: readonly CreateSceneRef[]) => {
+  const [, ...refs] = additions;
+  const others = refs.map(({ list, id }) => `${id} to ${list}`).join(', ');
+  return `${state.sceneFile} (the id added to ${state.def.sceneList}${others ? `; ${others} unless listed` : ''})`;
 };
 
 /** The "Will create" list: each path, or why there's none yet */
@@ -165,8 +191,8 @@ const drawWillCreate = (state: DialogState) => {
   if (!list) return;
   const result = getWrites(state);
   const items = 'writes' in result ? result.writes.map((write) => write.path) : [result.reason];
-  if ('writes' in result && isAddingToScene(state)) {
-    items.push(`${state.sceneFile} (the id added to ${state.def.sceneList})`);
+  if ('writes' in result && result.additions.length) {
+    items.push(describeSceneAdditions(state, result.additions));
   }
   list.toggleAttribute('data-empty', !('writes' in result));
   list.replaceChildren(
@@ -236,7 +262,12 @@ const showWriteError = (state: DialogState, writes: DevFileWrite[], err: unknown
       for (const issue of file.issues) {
         const field = file.path === jsonPath ? findIssueField(shown, issue.path) : null;
         const where = issue.path ? `${issue.path}: ` : '';
-        if (field) addFieldError(state.handles.get(field), issue.message);
+        // An item's field isn't told apart by its descriptor: the summary names the item
+        if (field?.kind === 'records') {
+          formErrors.push(
+            `${field.label}: ${getRecordIssueText(field, issue.path, issue.message)}`
+          );
+        } else if (field) addFieldError(state.handles.get(field), issue.message);
         else formErrors.push(`${file.path}: ${where}${issue.message}`);
       }
     }
@@ -282,19 +313,17 @@ const holdReload = (path: string) => {
   };
 };
 
-// p842 D8
-/** The scene JSON's write: as read now, the new id appended to the form's list, its hash the
- * write's `expectedHash` (a change on disk before the commit is a `CONFLICT`) */
-const readSceneWriteAsync = async (state: DialogState): Promise<DevFileWrite> => {
+// p842 D8, p843 D3
+/** The scene JSON's write: as read now, the new id and the form's scene refs appended to their
+ * lists, its hash the write's `expectedHash` (a change on disk before the commit is a `CONFLICT`) */
+const readSceneWriteAsync = async (
+  state: DialogState,
+  additions: readonly CreateSceneRef[]
+): Promise<DevFileWrite> => {
   const path = state.sceneFile as string;
   const file = await readDevFile(path);
   if (!file) throw new Error(`the scene JSON ${path} is gone`);
-  const { id } = getContext(state);
-  return {
-    path,
-    json: addToSceneList(file.json, state.def.sceneList as string, id),
-    expectedHash: file.sha256,
-  };
+  return { path, json: addToSceneLists(file.json, additions), expectedHash: file.sha256 };
 };
 
 /** Checks the writes with the server, then makes them; the dialog closes when they're made */
@@ -310,11 +339,11 @@ const createAsync = async (state: DialogState) => {
     form.setError(result.reason, { focus: true });
     return;
   }
-  const { writes } = result;
+  const { writes, additions } = result;
   setBusy(state, true);
   const releaseReload = holdReload(writes[0].path);
   try {
-    if (isAddingToScene(state)) writes.push(await readSceneWriteAsync(state));
+    if (additions.length) writes.push(await readSceneWriteAsync(state, additions));
     // Closed meanwhile (Escape): nothing more is sent
     if (state.isOpen) await dryRunDevFiles(writes);
     if (state.isOpen) await writeDevFiles(writes);
@@ -338,6 +367,11 @@ const createAsync = async (state: DialogState) => {
       : path;
   addDebugToast({ type: 'success', title: 'Created', message });
   if (openAfter) await openInEditorAsync(path);
+  try {
+    state.onCreated?.({ id: getContext(state).id, paths: writes.map((write) => write.path) });
+  } catch (err) {
+    lerror('The Create dialog’s onCreated failed', err);
+  }
   releaseReload();
   closeDraggableWindow(CREATE_DIALOG_ID);
 };
@@ -398,7 +432,9 @@ const buildContent = (state: DialogState) => {
     ? [
         createCheckbox({
           label: `Add to scene ${getSceneName(state.sceneId as string)}`,
-          hint: `Appends the id to ${state.sceneFile}’s ${state.def.sceneList}`,
+          hint: `Appends the id to ${state.sceneFile}’s ${state.def.sceneList}${
+            state.def.sceneRefs ? ', and the assets it names to their lists' : ''
+          }`,
           target: state.own,
           key: 'addToScene',
           onChange: () => onValuesChange(state),
@@ -478,7 +514,7 @@ const checkServerAsync = async (state: DialogState) => {
   if (state.createOffReason) state.form?.setError(`Can’t create: ${state.createOffReason}`);
 };
 
-const openNew = (def: CreateFormDef, preset?: CreateValues) => {
+const openNew = (def: CreateFormDef, { preset, onCreated }: CreateDialogOpts) => {
   const sceneId = getCurrentSceneId();
   const sceneFile = getSceneFile(sceneId);
   const sceneFolder = sceneFile ? sceneFile.slice(0, sceneFile.lastIndexOf('/') + 1) : null;
@@ -507,6 +543,7 @@ const openNew = (def: CreateFormDef, preset?: CreateValues) => {
     openOffReason: undefined,
     openAfter: false,
     isOpen: true,
+    onCreated: onCreated ?? null,
   };
   own.folder = normalizeCreateFolder(
     typeof preset?.folder === 'string' ? preset.folder : def.defaultFolder(getContext(state))
@@ -579,21 +616,23 @@ const askDiscard = (state: DialogState, onDiscard: () => void) => {
 
 /**
  * `openCreateDialog` (its JSDoc): one dialog at a time; the same type without a preset brings the
- * open one back, another (or a preset) replaces it, asking first when it has values typed.
+ * open one back (with `onCreated`, the latest opener's), another (or a preset) replaces it, asking
+ * first when it has values typed.
  */
-export const _openCreateDialog = (def: CreateFormDef, preset?: CreateValues) => {
+export const _openCreateDialog = (def: CreateFormDef, opts: CreateDialogOpts = {}) => {
   const open = current?.isOpen && getDraggableWindow(CREATE_DIALOG_ID) ? current : null;
   if (!open) {
-    openNew(def, preset);
+    openNew(def, opts);
     return;
   }
-  if (open.def === def && !preset) {
+  if (open.def === def && !opts.preset) {
+    if (opts.onCreated) open.onCreated = opts.onCreated;
     focusOpen(open);
     return;
   }
   const replace = () => {
     closeDraggableWindow(CREATE_DIALOG_ID);
-    openNew(def, preset);
+    openNew(def, opts);
   };
   if (isDirty(open)) askDiscard(open, replace);
   else replace();

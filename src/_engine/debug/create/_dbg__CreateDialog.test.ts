@@ -113,7 +113,7 @@ import type { CMPHandle } from '../../ui/core/CMPTypes';
 import { createHudRoot, getHUDRootCMP } from '../../ui/core/HUD';
 import { registerBuiltInIcons } from '../../ui/core/icons/SvgIcon';
 import { dispatchKey, stubKitDomAsync } from '../../ui/testing/KitDom';
-import type { CreateFormDef } from '../CreateForms';
+import type { CreateDialogOpts, CreateFormDef } from '../CreateForms';
 import { DevFilesError } from '../DevFiles';
 import { CREATE_DIALOG_ID, _openCreateDialog } from './_dbg__CreateDialog';
 
@@ -164,8 +164,12 @@ const flush = async () => {
 };
 
 /** Opens a form's dialog and adds the content `openDialog` was given */
-const open = async (def: CreateFormDef = CAMERA, preset?: Record<string, unknown>) => {
-  _openCreateDialog(def, preset);
+const open = async (
+  def: CreateFormDef = CAMERA,
+  preset?: Record<string, unknown>,
+  onCreated?: CreateDialogOpts['onCreated']
+) => {
+  _openCreateDialog(def, { ...(preset ? { preset } : {}), ...(onCreated ? { onCreated } : {}) });
   return mountLatest();
 };
 const mountLatest = async () => {
@@ -249,6 +253,52 @@ describe('the Create dialog (p842 D3)', () => {
     expect(getField(elem, 'Size').hidden).toBe(false);
   });
 
+  it('makes a multiSelect a combobox of its options taking several (p843 D4)', async () => {
+    const def: CreateFormDef = {
+      ...CAMERA,
+      fields: [
+        {
+          key: 'presets',
+          kind: 'multiSelect',
+          label: 'Presets',
+          default: ['B'],
+          options: [
+            { value: 'A', label: 'Alpha' },
+            { value: 'B', label: 'Beta' },
+          ],
+        },
+      ],
+    };
+    const field = getField(await open(def), 'Presets');
+    expect(field.querySelector('.aekCombobox')!.hasAttribute('data-multiple')).toBe(true);
+    const labels = [...field.querySelectorAll('.aekCombobox__valueLabel')];
+    expect(labels.map((label) => label.textContent)).toEqual(['Beta']);
+  });
+
+  it('makes a select with allowCustom a combobox, its getter read on every open (p843 D5)', async () => {
+    const ids = ['terrainScatter'];
+    const def: CreateFormDef = {
+      ...CAMERA,
+      fields: [
+        {
+          key: 'generator',
+          kind: 'select',
+          label: 'Generator',
+          allowCustom: true,
+          options: () => ids.map((id) => ({ value: id, label: id })),
+        },
+      ],
+    };
+    const elem = await open(def);
+    const input = getInput(elem, 'Generator');
+    expect(getField(elem, 'Generator').querySelector('.aekCombobox')).not.toBeNull();
+    expect(input.value).toBe('terrainScatter');
+    ids.push('uniformScatter');
+    dispatchKey(input, 'keydown', 'ArrowDown');
+    const options = [...elem.ownerDocument.querySelectorAll('[role="option"]')];
+    expect(options.map((option) => option.textContent)).toContain('uniformScatter');
+  });
+
   it('fills a preset: the id, the folder and the values', async () => {
     const elem = await open(CAMERA, { id: 'top', folder: 'src/app/cameras', type: 'ORTHOGRAPHIC' });
     expect(getInput(elem, 'Id').value).toBe('top');
@@ -281,6 +331,42 @@ describe('the Create dialog (p842 D3)', () => {
     ]);
     expect(dialogs.closed).toEqual([CREATE_DIALOG_ID]);
     expect(files.opened).toEqual([]);
+  });
+
+  it('tells its opener the id and the files, before the reload goes on (p843 D8)', async () => {
+    const results: unknown[] = [];
+    const elem = await open(SCENE_CAMERA, { type: 'PERSPECTIVE' }, (result) => {
+      // The gather's reload is still held when the opener hears it
+      expect(files.gatherListeners).toHaveLength(1);
+      results.push(result);
+    });
+    typeId(elem, 'overview');
+    await submit(elem);
+    expect(results).toEqual([
+      { id: 'overview', paths: ['src/app/scenes/forest/overview.camera.json', SCENE_PATH] },
+    ]);
+    expect(files.gatherListeners).toHaveLength(0);
+  });
+
+  it('tells its opener nothing when the server refuses, and closes when it throws', async () => {
+    const onCreated = vi.fn(() => {
+      throw new Error('opener failed');
+    });
+    const elem = await open(CAMERA, undefined, onCreated);
+    typeId(elem, 'overview');
+    files.dryRun = new DevFilesError('CONFLICT', 'Conflict', [
+      { path: 'src/app/scenes/forest/overview.camera.json', currentHash: 'abc' },
+    ]);
+    await submit(elem);
+    expect(onCreated).not.toHaveBeenCalled();
+    expect(dialogs.closed).toEqual([]);
+
+    // The same dialog, its id changed (which clears the server's error)
+    files.dryRun = { results: [] };
+    typeId(elem, 'overview2');
+    await submit(elem);
+    expect(onCreated).toHaveBeenCalledOnce();
+    expect(dialogs.closed).toContain(CREATE_DIALOG_ID);
   });
 
   it('“Create and open” opens the file before the reload goes on', async () => {
@@ -441,6 +527,105 @@ describe('the Create dialog (p842 D3)', () => {
   });
 });
 
+// p843 D5
+describe('a records field', () => {
+  const RECORDS: CreateFormDef = {
+    ...CAMERA,
+    fields: [
+      {
+        key: 'mode',
+        kind: 'variant',
+        label: 'Mode',
+        options: [
+          { value: 'LIST', label: 'List' },
+          { value: 'NONE', label: 'None' },
+        ],
+        variants: {
+          LIST: [
+            {
+              key: 'items',
+              kind: 'records',
+              label: 'Items',
+              itemLabel: 'Item',
+              min: 1,
+              max: 2,
+              itemFields: [
+                { key: 'name', kind: 'text', label: 'Name', required: true },
+                { key: 'size', kind: 'number', label: 'Size', default: 1 },
+              ],
+            },
+          ],
+        },
+      },
+    ],
+    toFiles: (values, ctx) => [
+      { path: `${ctx.folder}${ctx.id}.camera.json`, json: { items: values.items } },
+    ],
+  };
+  const getGroup = (elem: HTMLElement, legend: string) =>
+    [...elem.querySelectorAll<HTMLFieldSetElement>('fieldset.aekFieldset')].find(
+      (group) => group.querySelector(':scope > legend')?.textContent === legend
+    )!;
+  const getItems = (elem: HTMLElement) =>
+    [...elem.querySelectorAll('fieldset.aekFieldset > legend')]
+      .map((legend) => legend.textContent)
+      .filter((text) => text?.startsWith('Item '));
+  const getRemove = (elem: HTMLElement, n: number) =>
+    elem.querySelector<HTMLButtonElement>(`button[aria-label="Remove item ${n}"]`)!;
+  const typeName = (elem: HTMLElement, nth: number, text: string) => {
+    const input = getGroup(elem, `Item ${nth + 1}`).querySelector('input')!;
+    input.value = text;
+    input.dispatchEvent(new window.Event('input', { bubbles: true }));
+    dispatchKey(input, 'keydown', 'Enter');
+  };
+  const getAdd = (elem: HTMLElement) =>
+    [...elem.querySelectorAll<HTMLButtonElement>('button.aekButton')].find((button) =>
+      button.textContent?.includes('Add item')
+    )!;
+  const isOff = (button: HTMLButtonElement) =>
+    button.disabled || button.getAttribute('aria-disabled') === 'true';
+
+  it('adds and removes items between its min and max, each a fieldset of its fields', async () => {
+    const elem = await open(RECORDS);
+    expect(getItems(elem)).toEqual(['Item 1']);
+    expect(isOff(getRemove(elem, 1))).toBe(true);
+    typeName(elem, 0, 'first');
+    getAdd(elem).click();
+    expect(getItems(elem)).toEqual(['Item 1', 'Item 2']);
+    expect(isOff(getAdd(elem))).toBe(true);
+    typeName(elem, 1, 'second');
+    getRemove(elem, 1).click();
+    expect(getItems(elem)).toEqual(['Item 1']);
+    typeId(elem, 'listed');
+    await submit(elem);
+    expect(files.log[0]).toContain('"items":[{"name":"second","size":1}]');
+  });
+
+  it('hides with its variant, checks its items’ fields, and names the item of an issue', async () => {
+    const elem = await open(RECORDS);
+    const records = getGroup(elem, 'Items');
+    getField(elem, 'Mode').querySelectorAll<HTMLInputElement>('input')[1].click();
+    expect(records.hidden).toBe(true);
+    getField(elem, 'Mode').querySelectorAll<HTMLInputElement>('input')[0].click();
+    expect(records.hidden).toBe(false);
+
+    typeId(elem, 'listed');
+    await submit(elem);
+    expect(files.log).toEqual([]);
+    expect(summary(elem)).toContain('Name is required');
+
+    typeName(elem, 0, 'first');
+    files.dryRun = new DevFilesError('INVALID_SCHEMA', 'Invalid', [
+      {
+        path: 'src/app/scenes/forest/listed.camera.json',
+        issues: [{ path: 'items.0.size', message: 'Too big' }],
+      },
+    ]);
+    await submit(elem);
+    expect(summary(elem)).toContain('Items: Item 1, size: Too big');
+  });
+});
+
 describe('“Add to scene” (p842 D8)', () => {
   it('appends the new id to the scene JSON’s list, in the same commit against its hash', async () => {
     const elem = await open(SCENE_CAMERA);
@@ -461,6 +646,37 @@ describe('“Add to scene” (p842 D8)', () => {
       expectedHash: 'h1',
     });
     expect(toasts[0].message).toBe('src/app/scenes/forest/overview.camera.json, added to Forest');
+  });
+
+  it('appends the form’s scene refs unless their lists have them (p843 D3)', async () => {
+    const withRefs: CreateFormDef = {
+      ...SCENE_CAMERA,
+      sceneRefs: () => [
+        { list: 'cameras', id: 'mainCam' },
+        { list: 'geometries', id: 'rock' },
+      ],
+    };
+    const elem = await open(withRefs);
+    expect(getField(elem, 'Add to scene Forest')?.textContent).toContain(
+      'and the assets it names to their lists'
+    );
+    typeId(elem, 'overview');
+    expect(willCreate(elem)).toEqual([
+      'src/app/scenes/forest/overview.camera.json',
+      `${SCENE_PATH} (the id added to cameras; mainCam to cameras, rock to geometries unless listed)`,
+    ]);
+    await submit(elem);
+    const sent = JSON.parse(files.log[2].slice('write '.length)) as unknown[];
+    expect(sent[1]).toEqual({
+      path: SCENE_PATH,
+      json: {
+        id: 'forest',
+        cameras: ['mainCam', 'overview'],
+        __saveData: {},
+        geometries: ['rock'],
+      },
+      expectedHash: 'h1',
+    });
   });
 
   it('writes the new file alone when it’s unchecked', async () => {

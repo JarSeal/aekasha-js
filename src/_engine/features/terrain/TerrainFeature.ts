@@ -1,5 +1,14 @@
+import { IS_DEBUG_ENV } from '../../kernel/config/Config';
+import { loadDebugModuleAsync } from '../../kernel/config/DebugModules';
 import type { EngineFeature } from '../../kernel/init/Features';
 import { terrainState } from './TerrainState';
+
+// p843 D4, D5
+/** Loads the terrain feature's debug tools (the decal set's and the terrain block's create forms) */
+const registerTerrainDebugAsync = async () => {
+  const ref = await loadDebugModuleAsync(() => import('./debug/_dbg__Terrain'));
+  ref?.current?._registerTerrainDebug();
+};
 
 // p306 D2
 /**
@@ -35,5 +44,7 @@ export const terrain = (): EngineFeature => ({
         terrainState.blocksByEntity.clear();
       },
     });
+    // Gated like every debug hook: a production build drops the call and the loader it names
+    if (IS_DEBUG_ENV) ctx.onDebug(registerTerrainDebugAsync);
   },
 });

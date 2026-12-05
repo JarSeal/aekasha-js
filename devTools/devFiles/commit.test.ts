@@ -512,3 +512,54 @@ describe('p842 D6: template writes', () => {
     ).rejects.toMatchObject({ code: 'LAYOUT' });
   });
 });
+
+describe('p843 D4: a font JSON’s font file', () => {
+  const FONT_JSON = `${DIR}/plex.font.json`;
+  const fontWrite = (json: Record<string, unknown>) => ({
+    writes: [{ path: FONT_JSON, json: { fileName: './plex.woff', ...json } }],
+    dryRun: true,
+  });
+  const issuesOf = (message: string, issuePath = 'fileName') => ({
+    code: 'INVALID_SCHEMA',
+    details: [
+      { path: FONT_JSON, issues: [{ path: issuePath, message: expect.stringMatching(message) }] },
+    ],
+  });
+
+  beforeEach(() => {
+    const woff = path.join(REPO_ROOT, 'src/toolkit/fonts/plexSans/IBMPlexSans-Medium.woff');
+    fs.copyFileSync(woff, abs(`${DIR}/plex.woff`));
+  });
+
+  it('takes a font the encoder reads, with its fallback glyph', async () => {
+    const { body } = await commitDevFiles(fontWrite({ fallbackGlyph: '?' }), { stage });
+    expect(body.results[0].status).toBe('created');
+  });
+
+  it('refuses a missing file, one outside src/ and one fontkit can’t read, on fileName', async () => {
+    await expect(
+      commitDevFiles(fontWrite({ fileName: './gone.ttf' }), { stage })
+    ).rejects.toMatchObject(issuesOf('yarn importFont'));
+    await expect(
+      commitDevFiles(fontWrite({ fileName: '../../../../outside.ttf' }), { stage })
+    ).rejects.toMatchObject(issuesOf('outside src/'));
+    fs.writeFileSync(abs(`${DIR}/notAFont.ttf`), 'not a font');
+    await expect(
+      commitDevFiles(fontWrite({ fileName: './notAFont.ttf' }), { stage })
+    ).rejects.toMatchObject(issuesOf("^notAFont\\.ttf: fontkit can't read it"));
+    expect(fs.existsSync(abs(FONT_JSON))).toBe(false);
+  });
+
+  it('refuses a fallback glyph the font lacks, on fallbackGlyph', async () => {
+    await expect(
+      commitDevFiles({ ...fontWrite({ fallbackGlyph: '' }), dryRun: false }, { stage })
+    ).rejects.toMatchObject(issuesOf('has no glyph for the fallback glyph', 'fallbackGlyph'));
+    expect(fs.existsSync(abs(FONT_JSON))).toBe(false);
+  });
+
+  it('leaves the font file alone while the schema refuses the JSON', async () => {
+    await expect(
+      commitDevFiles(fontWrite({ fileName: './plex.woff2' }), { stage })
+    ).rejects.toMatchObject(issuesOf('WOFF2'));
+  });
+});

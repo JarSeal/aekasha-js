@@ -1,3 +1,5 @@
+import { IS_DEBUG_ENV } from '../../kernel/config/Config';
+import { loadDebugModuleAsync } from '../../kernel/config/DebugModules';
 import type { EngineFeature } from '../../kernel/init/Features';
 import { installInstancedMeshPools } from './InstancedMeshPool';
 import { installInstanceSets } from './InstanceSet';
@@ -10,6 +12,13 @@ const spawnImportedInstancesAsync = async (spawn: ImportInstancesSpawn) => {
   const visit = scatterState.sceneVisit;
   const { spawnImportedInstances } = await import('./StaticInstances');
   return visit === scatterState.sceneVisit ? spawnImportedInstances(spawn) : [];
+};
+
+// p843 D5
+/** Loads the instancing feature's debug tools (the scatter's create form) */
+const registerInstancingDebugAsync = async () => {
+  const ref = await loadDebugModuleAsync(() => import('./debug/_dbg__Instancing'));
+  ref?.current?._registerInstancingDebug();
 };
 
 /**
@@ -40,5 +49,7 @@ export const instancing = (): EngineFeature => ({
     installScatters(ctx);
     // An imported node's GPU instances (`EXT_mesh_gpu_instancing`)
     ctx.registerImportExtension({ id: 'instancing', spawnInstances: spawnImportedInstancesAsync });
+    // Gated like every debug hook: a production build drops the call and the loader it names
+    if (IS_DEBUG_ENV) ctx.onDebug(registerInstancingDebugAsync);
   },
 });

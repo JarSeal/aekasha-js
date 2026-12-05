@@ -30,7 +30,8 @@ import { DEV_FILES_CACHE_DIR, type DevFilesStage } from './stage';
 /**
  * `POST commit` (p342 §2.3): a batch of writes that all land or none does.
  * 1. Every write is checked before anything is written: its path, its content (a JSON value is
- *    validated against its gathered schema and formatted with Prettier and the repo root's
+ *    validated against its gathered schema, a font JSON's font file checked as `yarn importFont`
+ *    checks it (`devTools/fonts/fontChecks.ts`), and formatted with Prettier and the repo root's
  *    config, `devFiles/format.ts`; a staged file must not have expired and must start like its
  *    image format, `devFiles/imageCheck.ts`; a save entry is put into the file's JSON,
  *    `devFiles/saveData.ts`, which is then a JSON value; with `json` too, into that value; a
@@ -152,6 +153,18 @@ const readHash = async (file: string) => {
   }
 };
 
+/**
+ * A font JSON's font file checked as `yarn importFont` checks it (p843 D4: the encoder can read
+ * it, it has the fallback glyph), after its schema took it; null for any other file. The checks
+ * (and fontkit) load with the first font JSON.
+ */
+const checkFontJsonFileAsync = async (target: DevFilePath, json: unknown) => {
+  if (!target.repoPath.endsWith('.font.json')) return null;
+  const { checkFontJsonAsync } = await import('../fonts/fontChecks');
+  const issues = await checkFontJsonAsync(target.absPath, json as { fileName: string });
+  return issues.length ? issues : null;
+};
+
 const planWrites = async (requested: RequestedWrite[], stage: DevFilesStage) => {
   const targets = await Promise.all(
     requested.map((write) => resolveDevFilePath(write.path, { isTemplate: !!write.template }))
@@ -191,7 +204,8 @@ const planWrites = async (requested: RequestedWrite[], stage: DevFilesStage) => 
       if (Buffer.byteLength(JSON.stringify(json) ?? '') > MAX_FILE_BYTES) {
         throw new DevFilesError('TOO_LARGE', `${target.repoPath} is over ${MAX_FILE_BYTES} bytes`);
       }
-      const issues = validateGatheredJson(target.repoPath, json);
+      const issues =
+        validateGatheredJson(target.repoPath, json) ?? (await checkFontJsonFileAsync(target, json));
       if (issues) schemaIssues.push({ path: target.repoPath, issues });
       contents.push({
         data: Buffer.from(await formatDevFileJson(json, target.absPath)),

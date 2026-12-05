@@ -22,6 +22,8 @@ import { getTexture } from '../../../kernel/assets/Texture';
 import { getHUDRootCMP, KEEP_IN_VIEWS_CLASS } from '../../../ui/core/HUD';
 import type { CMPHandle } from '../../../ui/core/CMPTypes';
 import { getDebuggerRootProps } from '../../../ui/overlays/DebuggerRoot';
+import { getMaterialCreatePreset } from '../../../kernel/assets/debug/_dbg__MaterialCreateForm';
+import { _openCreateDialogWith } from '../../CreateForms';
 import { addDebugToast } from '../../DebuggerGUI';
 import {
   createEditorDrawer,
@@ -143,6 +145,25 @@ const persistUIState = () =>
 
 const setSelectedMaterialId = (materialId: string | null) => {
   if (setSelectedMaterialIdValue(materialId)) persistUIState();
+};
+
+// p843 D8
+/** "New material": the material Create dialog with the shown material's type; the new id is
+ * saved as the selection (not selected now: it isn't in the data until the gather's reload, which
+ * then shows it) */
+const openNewMaterialDialog = () => {
+  const shownId = getSelectedMaterialId();
+  const type = shownId ? getMaterialAssets()[shownId]?.type : undefined;
+  const preset = type ? getMaterialCreatePreset(type) : {};
+  _openCreateDialogWith('material', {
+    ...(Object.keys(preset).length ? { preset } : {}),
+    onCreated: ({ id }) =>
+      writeMaterialEditorUIState({
+        selectedMaterialId: id,
+        selector: selectorState,
+        drawer: drawerState,
+      }),
+  });
 };
 
 const setNotice = (text: string) => {
@@ -366,6 +387,7 @@ const createUI = (): EditorUI => {
     parent: hud,
     entries: getSelectorEntries(),
     onSelect,
+    onCreate: openNewMaterialDialog,
     getSelectedId: getSelectedMaterialId,
     getLoadingId: () => loadingMaterialId,
     getFailure: (id) => failures.get(id),

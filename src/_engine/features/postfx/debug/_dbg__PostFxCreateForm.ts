@@ -1,18 +1,13 @@
 // The PostFX pass's create form (p842 D10): its JSON and its TS file from the dev file server's
 // `postFx` template (`<id>.tsl.ts` beside it), the template's `intensity` param with a slider in
-// the PostFX tab. Pure and types only: the forms' test (`devTools/gather/createForms.test.ts`)
+// the PostFX tab. Pure (types and the dialog's path helper): the forms' test (`devTools/gather/createForms.test.ts`)
 // runs it against the PostFX schema and the template check. `_dbg__PostFX.ts` registers it with
 // the PostFX tab's id.
 import type { CreateFormDef } from '../../../debug/CreateForms';
+import { getTslFilePath, TEMPLATE_VAR_PATTERN } from '../../../debug/create/_dbg__CreateFiles';
 
 /** The PostFX form's values */
 type PostFxCreateValues = { enabled: boolean };
-
-/** A template var's form: the id names the TS file's pass in its doc comment */
-const TEMPLATE_VAR_PATTERN = /^[A-Za-z][A-Za-z0-9_]*$/;
-
-/** A `tslFile` as the gather resolves it: relative to the JSON's first folder under `src/` */
-const toTslFile = (path: string) => path.replace(/^src\/[^/]+\//, '');
 
 /** The Create dialog's form of a `*.postFx.json` and its `<id>.tsl.ts`. */
 export const postFxCreateForm: CreateFormDef<PostFxCreateValues> = {
@@ -45,7 +40,7 @@ export const postFxCreateForm: CreateFormDef<PostFxCreateValues> = {
         path: `${ctx.folder}${ctx.id}.postFx.json`,
         json: {
           id: ctx.id,
-          tslFile: toTslFile(tslPath),
+          tslFile: getTslFilePath(tslPath),
           enabled: values.enabled,
           params: { intensity: 1 },
           paramsMeta: { intensity: { label: 'Intensity', min: 0, max: 2, step: 0.01 } },

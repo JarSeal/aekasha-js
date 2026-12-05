@@ -33,27 +33,32 @@ export type CreateValues = Record<string, unknown>;
  * - `text`: a text field, a `string`;
  * - `number`: a number field, a `number` (`min`, `max`, `step`);
  * - `select`: a select of `options`, the option's `string` value;
+ * - `multiSelect`: a combobox of `options` taking several, their values in order (`string[]`);
  * - `toggle`: a checkbox, a `boolean`;
  * - `vector3`: a vector field, `{ x, y, z }`;
  * - `color`: a colour field, a `'#rrggbb'` string;
  * - `ref`: an id picker over the dev index's rows of the `ref` type(s), an id (`''` for none);
  * - `refList`: the same, several ids in order (`string[]`);
- * - `file`: a picker of the files with one of `extensions` in the dialog's folder, a repo-relative
- *   path (`''` for none);
+ * - `file`: a picker of the files with one of `extensions` in the dialog's folder and its `source/`
+ *   folder, a repo-relative path (`''` for none);
  * - `variant`: a choice of `options` (a segmented control up to four, else a select), its value
- *   the choice's `string`, the choice's own fields (`variants[choice]`) shown under it.
+ *   the choice's `string`, the choice's own fields (`variants[choice]`) shown under it;
+ * - `records`: a list of items, each a group of `itemFields` with a Remove button, then an Add
+ *   button (`min` and `max` items), its value one {@link CreateValues} per item (`CreateValues[]`).
  */
 export type CreateFieldKind =
   | 'text'
   | 'number'
   | 'select'
+  | 'multiSelect'
   | 'toggle'
   | 'vector3'
   | 'color'
   | 'ref'
   | 'refList'
   | 'file'
-  | 'variant';
+  | 'variant'
+  | 'records';
 
 /** A `select`'s or a `variant`'s choice. */
 export type CreateFieldOption = {
@@ -83,18 +88,34 @@ export type CreateField = {
   /** Checked on Create: an empty text, `''` id or empty list is an error */
   required?: boolean;
   /** Its first value (default by kind: `''`, `min` or 0, the first option, false, the origin,
-   * white, `[]`); a preset's value wins */
+   * white, `[]` for a list, `min` items of the `itemFields`' defaults for `records`); a preset's
+   * value wins */
   default?: unknown;
-  /** A `select`'s or a `variant`'s choices (a `variant` without them lists its `variants`' keys) */
-  options?: readonly CreateFieldOption[];
-  /** A `number`'s lowest value */
+  /** A `select`'s, a `multiSelect`'s or a `variant`'s choices (a `variant` without them lists its
+   * `variants`' keys), or a getter read when the dialog opens and on every open of the list (a
+   * registry that grows: the registered generators) */
+  options?: readonly CreateFieldOption[] | (() => readonly CreateFieldOption[]);
+  /** A `select` takes a typed value no option has too (a combobox): an id registered by code that
+   * hasn't run yet */
+  allowCustom?: boolean;
+  /** A `text` field is a text area of a few lines (a JSON object's params) */
+  multiline?: boolean;
+  /** A `number`'s lowest value; a `records`' fewest items (default 0) */
   min?: number;
-  /** A `number`'s highest value */
+  /** A `number`'s highest value; a `records`' most items (default none) */
   max?: number;
   /** A `number`'s step */
   step?: number;
+  /** A `records`' fields of each item, their keys the item's: an item's `shownWhen` and
+   * `validate` get its own values. Not `records` or `variant` themselves. */
+  itemFields?: readonly CreateField[];
+  /** A `records`' name of one item (`'Item'`: "Item 1", "Add item"; default the label) */
+  itemLabel?: string;
   /** A `ref`'s or `refList`'s dev index type(s) (`texture`, or `['texture', 'textureArray']`) */
   ref?: string | readonly string[];
+  /** A `ref`'s or `refList`'s picker offers the source-only textures too (a texture array's
+   * layers, an atlas cell's sources), which a scene or a material can't name */
+  includeSourceOnly?: boolean;
   /** A `file`'s extensions, with the dot (`['.png', '.jpg']`) */
   extensions?: readonly string[];
   /** A `variant`'s fields per choice, shown while it's chosen */
@@ -142,6 +163,18 @@ export type CreateWrite =
       vars: Record<string, string>;
     };
 
+// p843 D3
+/**
+ * An id "Add to scene" appends to one of the scene JSON's lists besides the new one: an asset the
+ * new file names that the scene must list too (a mesh's geometry and material).
+ */
+export type CreateSceneRef = {
+  /** The scene JSON's list (`'geometries'`) */
+  list: string;
+  /** The id; `''` adds nothing */
+  id: string;
+};
+
 /**
  * A create form: what the Create dialog, the Plus menu and the tabs' Create buttons are made from.
  * @template V the dialog's values, as the form's `toFiles` reads them
@@ -179,6 +212,10 @@ export type CreateFormDef<V extends CreateValues = CreateValues> = {
   toFiles(values: V, ctx: CreateContext): CreateWrite[];
   /** The scene JSON's list "Add to scene" appends the new id to (`'cameras'`) */
   sceneList?: string;
+  /** With `sceneList`: the other ids "Add to scene" appends, each to its list unless the list
+   * has it already (a mesh's geometry and material, which the scene must list too). Pure, as
+   * `toFiles`. */
+  sceneRefs?(values: V, ctx: CreateContext): CreateSceneRef[];
 };
 
 const createForms = new Map<string, CreateFormDef>();
@@ -274,7 +311,35 @@ const loadCreateDialog = () => {
  * openCreateDialog('camera', { id: 'overviewCamera', type: 'ORTHOGRAPHIC' });
  * ```
  */
-export const openCreateDialog = (type: string, preset?: CreateValues): void => {
+export const openCreateDialog = (type: string, preset?: CreateValues): void =>
+  _openCreateDialogWith(type, preset ? { preset } : {});
+
+// p843 D8
+/**
+ * A create, as its opener hears it: the new id and the files written (repo-relative, the JSON
+ * first, a scene JSON "Add to scene" changed last).
+ * @internal
+ */
+export type CreateDialogResult = { id: string; paths: string[] };
+
+/**
+ * What `_openCreateDialogWith` opens the dialog with.
+ * @internal
+ */
+export type CreateDialogOpts = {
+  /** Values filled in at the start, as `openCreateDialog`'s `preset` */
+  preset?: CreateValues;
+  /** Called once the files are written, before the gather's reload (the toast shown, the editor
+   * asked for "Create and open"); a throw is logged */
+  onCreated?: (result: CreateDialogResult) => void;
+};
+
+/**
+ * `openCreateDialog` with a listener of its create: the material editor's "New material" card
+ * saves the new id as its selection, so the reload shows it.
+ * @internal
+ */
+export const _openCreateDialogWith = (type: string, opts: CreateDialogOpts): void => {
   if (!__AEK_DEBUG__) return;
   const def = createForms.get(type);
   if (!def) {
@@ -282,7 +347,7 @@ export const openCreateDialog = (type: string, preset?: CreateValues): void => {
     return;
   }
   loadCreateDialog().then(
-    (module) => module?._openCreateDialog(def, preset),
+    (module) => module?._openCreateDialog(def, opts),
     (err: unknown) => lerror('The Create dialog failed to load', err)
   );
 };

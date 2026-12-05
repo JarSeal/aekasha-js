@@ -129,6 +129,37 @@ describe('the material selector on the kit (p806 D10)', () => {
     void rock;
   });
 
+  it('has a “New material” card first with onCreate, shown whatever the filter (p843 D8)', () => {
+    const onCreate = vi.fn();
+    const { selector, cards } = mount({ onCreate });
+    const newCard = selector.elem.querySelector<HTMLButtonElement>('[data-new-material]')!;
+    const grid = selector.elem.querySelector('[role="toolbar"]')!;
+    expect(grid.firstElementChild).toBe(newCard);
+    expect(newCard.textContent).toContain('New material');
+    // The tab stop with no material shown, and the arrows reach the cards from it
+    expect(newCard.getAttribute('tabindex')).toBe('0');
+    newCard.focus();
+    press(newCard, 'ArrowRight');
+    expect(document.activeElement).toBe(cards()[0]);
+    press(cards()[0], 'Home');
+    expect(document.activeElement).toBe(newCard);
+    newCard.click();
+    expect(onCreate).toHaveBeenCalledOnce();
+
+    const input = selector.elem.querySelector<HTMLInputElement>('[role="searchbox"]')!;
+    input.value = 'zzz';
+    input.dispatchEvent(new window.Event('input', { bubbles: true }));
+    expect(newCard.hidden).toBe(false);
+    // The count is the materials'
+    expect(selector.elem.textContent).toContain('0 / 4');
+  });
+
+  it('has no “New material” card without onCreate, the tab stop on the shown material', () => {
+    const { selector, cards } = mount({ getSelectedId: () => 'rock' });
+    expect(selector.elem.querySelector('[data-new-material]')).toBeNull();
+    expect(cards()[2].getAttribute('tabindex')).toBe('0');
+  });
+
   it('picks a card by its click, never an unavailable one', () => {
     const { cards, onSelect } = mount();
     cards()[2].click();

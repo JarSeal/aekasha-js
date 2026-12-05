@@ -5,7 +5,9 @@
 import type {
   CreateContext,
   CreateField,
+  CreateFieldOption,
   CreateFormDef,
+  CreateSceneRef,
   CreateValues,
   CreateWrite,
 } from '../CreateForms';
@@ -21,13 +23,28 @@ export const CREATE_ROOTS = ['src/app/', 'src/toolkit/'] as const;
 const toList = (value: string | readonly string[]) =>
   typeof value === 'string' ? [value] : [...value];
 
-/** A field's choices: its `options`, else a `variant`'s `variants` keys */
-export const getFieldOptions = (field: CreateField) =>
-  field.options ?? Object.keys(field.variants ?? {}).map((value) => ({ value, label: value }));
+/** A field's choices: its `options` (a getter's now), else a `variant`'s `variants` keys */
+export const getFieldOptions = (field: CreateField): readonly CreateFieldOption[] => {
+  const { options } = field;
+  if (options) return typeof options === 'function' ? options() : options;
+  return Object.keys(field.variants ?? {}).map((value) => ({ value, label: value }));
+};
+
+/** A `records`' new item: each item field's default, the first of a shared key deciding */
+export const getRecordInitialValues = (field: CreateField): CreateValues => {
+  const item: CreateValues = {};
+  for (const itemField of field.itemFields ?? []) {
+    if (itemField.key in item) continue;
+    item[itemField.key] = structuredClone(itemField.default ?? getKindDefault(itemField));
+  }
+  return item;
+};
 
 /** A kind's value when the field has no `default` */
 const getKindDefault = (field: CreateField): unknown => {
   switch (field.kind) {
+    case 'records':
+      return Array.from({ length: field.min ?? 0 }, () => getRecordInitialValues(field));
     case 'number':
       return field.min ?? 0;
     case 'select':
@@ -40,6 +57,7 @@ const getKindDefault = (field: CreateField): unknown => {
     case 'color':
       return '#ffffff';
     case 'refList':
+    case 'multiSelect':
       return [];
     default:
       return '';
@@ -53,19 +71,31 @@ export const getAllFields = (fields: readonly CreateField[]): CreateField[] =>
     ...Object.values(field.variants ?? {}).flatMap((choice) => getAllFields(choice)),
   ]);
 
+/** A preset's value of a field: a copy, a `records`' items each over a new item's values (a
+ * preset names only what it sets) */
+const getPresetValue = (field: CreateField | undefined, value: unknown) =>
+  field?.kind === 'records' && Array.isArray(value)
+    ? value.map((item: unknown) => ({
+        ...getRecordInitialValues(field),
+        ...structuredClone(item as CreateValues),
+      }))
+    : structuredClone(value);
+
 /**
  * A form's first values: each field's default (a copy: the kit's fields write objects in place),
  * the first field of a shared key deciding, then the preset's values over them (`id` and `folder`
- * are the dialog's own, not values).
+ * are the dialog's own, not values; a `records`' items over a new item's values).
  */
 export const getCreateInitialValues = (def: CreateFormDef, preset?: CreateValues): CreateValues => {
   const values: CreateValues = {};
+  const fields = new Map<string, CreateField>();
   for (const field of getAllFields(def.fields)) {
     if (field.key in values) continue;
+    fields.set(field.key, field);
     values[field.key] = structuredClone(field.default ?? getKindDefault(field));
   }
   for (const [key, value] of Object.entries(preset ?? {})) {
-    if (key !== 'id' && key !== 'folder') values[key] = structuredClone(value);
+    if (key !== 'id' && key !== 'folder') values[key] = getPresetValue(fields.get(key), value);
   }
   return values;
 };
@@ -123,6 +153,52 @@ export const validateCreateFolder = (folder: string): string | null => {
   }
   return null;
 };
+
+/**
+ * A file's path relative to a folder, as an asset JSON names a file next to it (`./source/a.png`,
+ * `../shared/a.glb`): both repo-relative, the folder `/`-terminated. A create form's `toFiles`
+ * turns a `file` field's value into its JSON's `fileName` with it.
+ */
+export const getJsonRelativePath = (folder: string, filePath: string) => {
+  const from = normalizeCreateFolder(folder).split('/').filter(Boolean);
+  const to = filePath.split('/').filter(Boolean);
+  let shared = 0;
+  while (shared < from.length && shared < to.length - 1 && from[shared] === to[shared]) shared++;
+  const up = from.length - shared;
+  const rest = to.slice(shared).join('/');
+  return up ? `${'../'.repeat(up)}${rest}` : `./${rest}`;
+};
+
+/**
+ * A code file's path as a JSON's `tslFile` names it: relative to the first folder under `src/`
+ * (`src/app/scenes/a/b.tsl.ts` → `scenes/a/b.tsl.ts`), from which the gather resolves it.
+ */
+export const getTslFilePath = (filePath: string) => filePath.replace(/^src\/[^/]+\//, '');
+
+// p843 D5
+/**
+ * A `multiline` text field's JSON object (a generator's `params`): the object, null for an empty
+ * text; throws on anything else, naming what it is.
+ */
+export const parseJsonObjectText = (text: string): Record<string, unknown> | null => {
+  if (!text.trim()) return null;
+  const value: unknown = JSON.parse(text);
+  if (!isObj(value)) throw new Error('not a JSON object ({ … })');
+  return value;
+};
+
+/** Why a text isn't a JSON object (or empty), or null: a params field's `validate` */
+export const validateJsonObjectText = (value: unknown) => {
+  try {
+    parseJsonObjectText(String(value ?? ''));
+    return null;
+  } catch (err) {
+    return `Not a JSON object: ${(err as Error).message}`;
+  }
+};
+
+/** What a template var takes: an identifier (the dev file server's check) */
+export const TEMPLATE_VAR_PATTERN = /^[A-Za-z][A-Za-z0-9_]*$/;
 
 /** The dev index row that has the id in the form's id space, if any */
 export const findTakenId = (
@@ -183,19 +259,77 @@ export const buildCreateWrites = (
     expectedHash: null,
   }));
 
-// p842 D8
+// p842 D8, p843 D3
 /**
- * A scene JSON with the new id appended to one of its lists ("Add to scene"), a list made when it
- * has none; the rest as it was read (its `__saveData` too). Throws when the JSON isn't an object
- * or the key isn't a list.
+ * What "Add to scene" appends: the new id to the form's `sceneList`, then its `sceneRefs`, an
+ * empty id and one given twice left out. None without a `sceneList`.
  */
-export const addToSceneList = (json: unknown, list: string, id: string) => {
+export const getSceneAdditions = (
+  def: CreateFormDef,
+  values: CreateValues,
+  ctx: CreateContext
+): CreateSceneRef[] => {
+  if (!def.sceneList) return [];
+  const refs = [{ list: def.sceneList, id: ctx.id }, ...(def.sceneRefs?.(values, ctx) ?? [])];
+  return refs.filter(
+    (ref, index) =>
+      ref.id && refs.findIndex((one) => one.list === ref.list && one.id === ref.id) === index
+  );
+};
+
+// p843 D3, D5
+/**
+ * The scene list entries a geometry id needs ("Add to scene"): a geometry JSON's id to
+ * `geometries`, an imported piece's (`<importId>/<node>`) import to `importedAssets`; none for an
+ * id the dev index doesn't have (one code registers: the scene list would fail the gather).
+ */
+export const getGeometrySceneRefs = (
+  geo: string,
+  index: readonly DevIndexRow[]
+): CreateSceneRef[] => {
+  const hasRow = (type: string, id: string) =>
+    index.some((row) => row.type === type && row.id === id);
+  if (hasRow('geometry', geo)) return [{ list: 'geometries', id: geo }];
+  const slash = geo.indexOf('/');
+  const importId = slash > 0 ? geo.slice(0, slash) : '';
+  return importId && hasRow('importedAsset', importId)
+    ? [{ list: 'importedAssets', id: importId }]
+    : [];
+};
+
+/** Whether a scene list's item is the id: the id, or an inline item with it as its `id` */
+const isListedAs = (item: unknown, id: string) => item === id || (isObj(item) && item.id === id);
+
+/**
+ * A scene JSON with each addition appended to its list ("Add to scene"), a list made when it has
+ * none, an id the list has already left out; the rest as it was read (its `__saveData` too).
+ * Throws when the JSON isn't an object or a key isn't a list.
+ */
+export const addToSceneLists = (json: unknown, additions: readonly CreateSceneRef[]) => {
   if (!isObj(json)) throw new Error('the scene JSON isn’t an object');
-  const items = json[list];
-  if (items !== undefined && !Array.isArray(items)) {
-    throw new Error(`the scene JSON’s "${list}" isn’t a list`);
+  const next: Record<string, unknown> = { ...json };
+  for (const { list, id } of additions) {
+    const items = next[list];
+    if (items !== undefined && !Array.isArray(items)) {
+      throw new Error(`the scene JSON’s "${list}" isn’t a list`);
+    }
+    if (items?.some((item) => isListedAs(item, id))) continue;
+    next[list] = [...(items ?? []), id];
   }
-  return { ...json, [list]: [...(items ?? []), id] };
+  return next;
+};
+
+// p843 D5
+/**
+ * A schema issue's text on a `records` field: the item it's in by its label and number, and the
+ * key in it (`Item 2, geometry: Required`); the message alone when the issue is the list's.
+ */
+export const getRecordIssueText = (field: CreateField, issuePath: string, message: string) => {
+  const path = field.jsonPath ?? field.key;
+  const [index, ...rest] = issuePath.slice(path.length + 1).split('.');
+  if (!/^\d+$/.test(index ?? '')) return message;
+  const item = `${field.itemLabel ?? field.label} ${Number(index) + 1}`;
+  return `${item}${rest.length ? `, ${rest.join('.')}` : ''}: ${message}`;
 };
 
 /**

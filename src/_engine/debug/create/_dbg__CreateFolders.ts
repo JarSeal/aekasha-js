@@ -93,17 +93,39 @@ export const getCreateFolderOptions = (suggestions: readonly string[]): Combobox
   return options;
 };
 
-/** A file field's options: the folder's files with the extensions (listed on the first ask) */
+/** The subfolder a file field lists too: where an asset's committed sources go
+ * (`textures/<id>/source/<id>.png`) */
+export const CREATE_SOURCE_FOLDER = 'source/';
+
+/** A listed folder's files with the extensions as options; undefined while its listing is asked */
+const getListedFileOptions = (dir: string, extensions?: readonly string[]) => {
+  const body = getListed(dir, extensions);
+  if (body === undefined) {
+    void listAsync(dir, extensions);
+    return undefined;
+  }
+  return {
+    options: (body?.files ?? []).map((name) => ({ value: `${dir}${name}`, label: name })),
+    hasSourceFolder: !!body?.dirs.includes(CREATE_SOURCE_FOLDER.slice(0, -1)),
+  };
+};
+
+/**
+ * A file field's options: the folder's files with the extensions, then its `source/` folder's
+ * (labelled `source/<name>`), each listed on the first ask.
+ */
 export const getCreateFileOptions = (
   folder: string,
   extensions?: readonly string[]
 ): ComboboxOption[] => {
   const dir = normalizeCreateFolder(folder);
   if (!dir) return [];
-  const body = getListed(dir, extensions);
-  if (body === undefined) {
-    void listAsync(dir, extensions);
-    return [];
-  }
-  return (body?.files ?? []).map((name) => ({ value: `${dir}${name}`, label: name }));
+  const own = getListedFileOptions(dir, extensions);
+  if (!own?.hasSourceFolder) return own?.options ?? [];
+  const sourceDir = `${dir}${CREATE_SOURCE_FOLDER}`;
+  const sources = getListedFileOptions(sourceDir, extensions)?.options ?? [];
+  return [
+    ...own.options,
+    ...sources.map((option) => ({ ...option, label: `${CREATE_SOURCE_FOLDER}${option.label}` })),
+  ];
 };

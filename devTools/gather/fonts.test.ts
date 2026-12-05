@@ -544,6 +544,7 @@ describe('the collected characters (D5)', () => {
         id,
         jsonFile: source.jsonFile,
         sourcePath: '',
+        file: source.file,
         font: source.font,
       };
     }

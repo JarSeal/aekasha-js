@@ -834,8 +834,9 @@ The other options: `--id`, `--chars "…"`, `--type`, `--size`, `--force` (overw
 Commit the folder, the outputs in `src/public/aek-assets/` and `assets.lock.json`: a clone uses
 the committed outputs and needs no encoder.
 
-A font JSON written by hand works the same: save it and the dev server encodes it, or run
-`yarn assets --only <id>`. Like every asset, run a full `yarn assets` before committing (only it
+A font JSON written by hand, or by the debugger's
+[Create dialog](hub:features/debug-suite#fonts) (a second JSON over a font file already in the
+repo), works the same: save it and the dev server encodes it, or run `yarn assets --only <id>`. Like every asset, run a full `yarn assets` before committing (only it
 prunes the outputs it replaced; see [Asset optimization](hub:features/asset-optimization)).
 
 ## Loading a font

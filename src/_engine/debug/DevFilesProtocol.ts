@@ -415,8 +415,8 @@ export type DevIndexRow = {
   name?: string;
   /** The file, repo-relative */
   sourcePath: string;
-  /** An image the dev server serves for a cheap preview: a texture's PNG, JPG or WebP source or
-   * output */
+  /** A file the dev server serves for a cheap preview: a texture's PNG, JPG or WebP source or
+   * output, a font's file */
   previewUrl?: string;
   /** A source-only texture (an atlas cell's or an array layer's source): no scene or material
    * may name it */

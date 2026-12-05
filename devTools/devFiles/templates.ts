@@ -23,6 +23,11 @@ export type DevFilesTemplate = {
 export const DEV_FILES_TEMPLATES: Record<string, DevFilesTemplate> = {
   // A PostFX pass's `tslFile` (`<id>.tsl.ts`), the PostFX Create form's
   postFx: { file: 'postFx.ts', suffix: '.tsl.ts', vars: ['TemplateId'] },
+  // A TSL material's `tslFile` (p843 D2), the material Create form's: its colour input alone
+  tslMaterial: { file: 'tslMaterial.ts', suffix: '.tsl.ts', vars: ['TemplateId'] },
+  // The same over a `surface` texture set input, when the form picks one: a separate file, so a
+  // material without a set imports nothing of the toolkit
+  tslSurfaceMaterial: { file: 'tslSurfaceMaterial.ts', suffix: '.tsl.ts', vars: ['TemplateId'] },
 };
 
 /** What a placeholder's name and value must be: an identifier */

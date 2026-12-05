@@ -2,17 +2,24 @@ import { describe, expect, it } from 'vitest';
 import type { CreateField, CreateFormDef } from '../CreateForms';
 import type { DevIndexRow } from '../DevFilesProtocol';
 import {
-  addToSceneList,
+  addToSceneLists,
   buildCreateWrites,
   findIssueField,
   getCreateInitialValues,
   getCreatePath,
+  getFieldOptions,
+  getGeometrySceneRefs,
+  getJsonRelativePath,
+  getRecordIssueText,
+  getSceneAdditions,
   getSchemaRef,
   getShownFields,
   isCreateFieldShown,
   normalizeCreateFolder,
+  parseJsonObjectText,
   validateCreateFolder,
   validateCreateId,
+  validateJsonObjectText,
 } from './_dbg__CreateFiles';
 
 const FOV: CreateField = { key: 'fov', jsonPath: 'camProps.fov', kind: 'number', label: 'FOV' };
@@ -82,6 +89,9 @@ describe('the Create dialog without a page (p842 D2, D3)', () => {
     const first = getCreateInitialValues(def);
     (first.position as { x: number }).x = 9;
     expect(getCreateInitialValues(def).position).toEqual({ x: 1, y: 2, z: 3 });
+    // p843 D4: a multiSelect starts empty, as a refList
+    const presets: CreateField = { key: 'presets', kind: 'multiSelect', label: 'Presets' };
+    expect(getCreateInitialValues({ ...DEF, fields: [presets] })).toEqual({ presets: [] });
   });
 
   it('shows a variant’s chosen fields, and `shownWhen` inside its variants', () => {
@@ -173,15 +183,157 @@ describe('the Create dialog without a page (p842 D2, D3)', () => {
     expect(findIssueField(fields, '')).toBeNull();
   });
 
-  it('appends an id to a scene JSON’s list, making the list when there’s none (D8)', () => {
+  it('appends the additions to a scene JSON’s lists, making a list when there’s none (D8)', () => {
     const json = { id: 'forest', cameras: ['a'], __saveData: { forest: [] } };
-    expect(addToSceneList(json, 'cameras', 'b')).toEqual({ ...json, cameras: ['a', 'b'] });
+    expect(addToSceneLists(json, [{ list: 'cameras', id: 'b' }])).toEqual({
+      ...json,
+      cameras: ['a', 'b'],
+    });
     expect(json.cameras).toEqual(['a']);
-    expect(addToSceneList({ id: 'forest' }, 'fogs', 'mist')).toEqual({
+    expect(addToSceneLists({ id: 'forest' }, [{ list: 'fogs', id: 'mist' }])).toEqual({
       id: 'forest',
       fogs: ['mist'],
     });
-    expect(() => addToSceneList([], 'fogs', 'x')).toThrow('isn’t an object');
-    expect(() => addToSceneList({ fogs: 'x' }, 'fogs', 'x')).toThrow('"fogs" isn’t a list');
+    expect(() => addToSceneLists([], [{ list: 'fogs', id: 'x' }])).toThrow('isn’t an object');
+    expect(() => addToSceneLists({ fogs: 'x' }, [{ list: 'fogs', id: 'x' }])).toThrow(
+      '"fogs" isn’t a list'
+    );
+  });
+
+  it('leaves out an id its list has already, by id or as an inline item’s (p843 D3)', () => {
+    const json = { geometries: ['rock'], materials: [{ id: 'stone', type: 'STANDARD' }] };
+    const additions = [
+      { list: 'meshes', id: 'boulder' },
+      { list: 'geometries', id: 'rock' },
+      { list: 'materials', id: 'stone' },
+      { list: 'materials', id: 'moss' },
+    ];
+    expect(addToSceneLists(json, additions)).toEqual({
+      geometries: ['rock'],
+      materials: [{ id: 'stone', type: 'STANDARD' }, 'moss'],
+      meshes: ['boulder'],
+    });
+  });
+
+  it('lists what "Add to scene" appends: the new id first, then the form’s refs (p843 D3)', () => {
+    const ctx = { sceneId: 'forest', sceneFolder: null, index: [], folder: 'src/app/', id: 'a' };
+    const mesh: CreateFormDef = {
+      ...DEF,
+      sceneList: 'meshes',
+      sceneRefs: (values) => [
+        { list: 'geometries', id: String(values.geo) },
+        { list: 'materials', id: '' },
+        { list: 'geometries', id: String(values.geo) },
+      ],
+    };
+    expect(getSceneAdditions(mesh, { geo: 'rock' }, ctx)).toEqual([
+      { list: 'meshes', id: 'a' },
+      { list: 'geometries', id: 'rock' },
+    ]);
+    // Without a scene list there's nothing to add to
+    expect(getSceneAdditions({ ...mesh, sceneList: undefined }, { geo: 'rock' }, ctx)).toEqual([]);
+  });
+
+  it('names a file relative to the JSON’s folder, as an asset JSON does', () => {
+    const folder = 'src/app/scenes/forest/';
+    expect(getJsonRelativePath(folder, 'src/app/scenes/forest/rock.png')).toBe('./rock.png');
+    expect(getJsonRelativePath(folder, 'src/app/scenes/forest/source/rock.png')).toBe(
+      './source/rock.png'
+    );
+    expect(getJsonRelativePath(folder, 'src/app/textures/rock.png')).toBe(
+      '../../textures/rock.png'
+    );
+    expect(getJsonRelativePath('src/app/scenes/forest', 'src/app/scenes/forest/a.png')).toBe(
+      './a.png'
+    );
+    // A folder named like the file stays a folder of the path
+    expect(getJsonRelativePath('src/app/a/', 'src/app/a')).toBe('../a');
+  });
+
+  it('reads a getter’s options on every call, and a variant’s keys without options (p843 D5)', () => {
+    const ids = ['a'];
+    const field: CreateField = {
+      key: 'generator',
+      kind: 'select',
+      label: 'Generator',
+      options: () => ids.map((id) => ({ value: id, label: id })),
+    };
+    expect(getCreateInitialValues({ ...DEF, fields: [field] }).generator).toBe('a');
+    ids.unshift('b');
+    expect(getFieldOptions(field).map((option) => option.value)).toEqual(['b', 'a']);
+    expect(getFieldOptions(TYPE).map((option) => option.value)).toEqual([
+      'PERSPECTIVE',
+      'ORTHOGRAPHIC',
+    ]);
+  });
+
+  it('starts a records field with `min` items of its item fields’ defaults, copies (p843 D5)', () => {
+    const items: CreateField = {
+      key: 'items',
+      kind: 'records',
+      label: 'Items',
+      min: 2,
+      itemFields: [
+        { key: 'geometry', kind: 'ref', label: 'Geometry' },
+        { key: 'weight', kind: 'number', label: 'Weight', default: 1 },
+        { key: 'at', kind: 'vector3', label: 'At' },
+      ],
+    };
+    const values = getCreateInitialValues({ ...DEF, fields: [items] });
+    expect(values.items).toEqual([
+      { geometry: '', weight: 1, at: { x: 0, y: 0, z: 0 } },
+      { geometry: '', weight: 1, at: { x: 0, y: 0, z: 0 } },
+    ]);
+    const [first, second] = values.items as { at: object }[];
+    expect(first.at).not.toBe(second.at);
+    // A preset's items over a new item's values
+    expect(
+      getCreateInitialValues({ ...DEF, fields: [items] }, { items: [{ geometry: 'rock' }] }).items
+    ).toEqual([{ geometry: 'rock', weight: 1, at: { x: 0, y: 0, z: 0 } }]);
+    expect(
+      getCreateInitialValues({ ...DEF, fields: [{ ...items, min: undefined }] }).items
+    ).toEqual([]);
+  });
+
+  it('names the item a records issue is in, and its key (p843 D5)', () => {
+    const items: CreateField = { key: 'items', kind: 'records', label: 'Items', itemLabel: 'Item' };
+    expect(getRecordIssueText(items, 'items.1.geometry', 'Required')).toBe(
+      'Item 2, geometry: Required'
+    );
+    expect(getRecordIssueText(items, 'items.0', 'Bad')).toBe('Item 1: Bad');
+    expect(getRecordIssueText(items, 'items', 'Too few')).toBe('Too few');
+    const parts: CreateField = {
+      key: 'parts',
+      jsonPath: 'geoProps.params.parts',
+      kind: 'records',
+      label: 'Parts',
+    };
+    expect(getRecordIssueText(parts, 'geoProps.params.parts.0.position.x', 'NaN')).toBe(
+      'Parts 1, position.x: NaN'
+    );
+  });
+
+  it('parses a params field’s JSON object, empty as none, and refuses anything else (p843 D5)', () => {
+    expect(parseJsonObjectText('  ')).toBeNull();
+    expect(parseJsonObjectText('{ "density": 0.6 }')).toEqual({ density: 0.6 });
+    expect(() => parseJsonObjectText('[1]')).toThrow('not a JSON object');
+    expect(validateJsonObjectText('')).toBeNull();
+    expect(validateJsonObjectText('{ "a": 1 }')).toBeNull();
+    expect(validateJsonObjectText('3')).toMatch(/^Not a JSON object: /);
+    expect(validateJsonObjectText('{ a: 1 }')).toMatch(/^Not a JSON object: /);
+  });
+
+  it('lists a geometry id’s scene entry: its JSON, or an imported piece’s import (p843 D3)', () => {
+    const index: DevIndexRow[] = [
+      { type: 'geometry', id: 'rock', sourcePath: 'src/app/geometries/rock.geometry.json' },
+      { type: 'importedAsset', id: 'kit', sourcePath: 'src/app/kit.importedAsset.json' },
+    ];
+    expect(getGeometrySceneRefs('rock', index)).toEqual([{ list: 'geometries', id: 'rock' }]);
+    expect(getGeometrySceneRefs('kit/Pebble', index)).toEqual([
+      { list: 'importedAssets', id: 'kit' },
+    ]);
+    expect(getGeometrySceneRefs('codeMade', index)).toEqual([]);
+    expect(getGeometrySceneRefs('other/Pebble', index)).toEqual([]);
+    expect(getGeometrySceneRefs('', index)).toEqual([]);
   });
 });

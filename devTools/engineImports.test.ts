@@ -54,7 +54,55 @@ const ALLOWED_MODULES: Record<string, AllowedModule> = {
   },
   'src/_engine/features/postfx/debug/_dbg__PostFxCreateForm.ts': {
     reason:
-      'the PostFX pass’s create form, which the create forms’ test runs against the PostFX schema and the template check (p842 D10); it imports types only',
+      'the PostFX pass’s create form, which the create forms’ test runs against the PostFX schema and the template check (p842 D10); it imports types and the dialog’s path helper (`_dbg__CreateFiles.ts`)',
+  },
+  'src/_engine/kernel/assets/debug/_dbg__TextureCreateForm.ts': {
+    reason:
+      'the texture’s create form, which the create forms’ test runs against the texture schema (p843 D1); it imports types and the dialog’s path helper (`_dbg__CreateFiles.ts`)',
+  },
+  'src/_engine/kernel/assets/debug/_dbg__TextureArrayCreateForm.ts': {
+    reason:
+      'the texture array’s create form, which the create forms’ test runs against the texture array schema (p843 D1); it imports types and the texture form’s options',
+  },
+  'src/_engine/features/texturesets/debug/_dbg__TextureSetCreateForm.ts': {
+    reason:
+      'the texture set’s create form, which the create forms’ test runs against the texture set schema (p843 D1); it imports the packings and categories (`schemas/TextureSetSchema.ts`, zod) and types',
+  },
+  'src/_engine/kernel/assets/debug/_dbg__MaterialCreateForm.ts': {
+    reason:
+      'the material’s create form, which the create forms’ test runs against the material schema and the template check (p843 D2); it imports types and the dialog’s path helpers (`_dbg__CreateFiles.ts`)',
+  },
+  'src/_engine/features/merging/debug/_dbg__MergeMaterialCreateForm.ts': {
+    reason:
+      'the merge material palette’s create form, which the create forms’ test runs against the palette schema (p843 D2); it imports the slots and the member cap (`MergeMaterialSchema.ts`, zod) and types',
+  },
+  'src/_engine/kernel/assets/debug/_dbg__GeometryCreateForm.ts': {
+    reason:
+      'the geometry’s create form, which the create forms’ test runs against the geometry schema (p843 D3); it imports types and the dialog’s scene refs helper (`_dbg__CreateFiles.ts`)',
+  },
+  'src/_engine/kernel/assets/debug/_dbg__ImportedAssetCreateForm.ts': {
+    reason:
+      'the imported asset’s create form, which the create forms’ test runs against the imported asset schema (p843 D3); it imports types and the texture form’s file name helper',
+  },
+  'src/_engine/kernel/mesh/debug/_dbg__MeshCreateForm.ts': {
+    reason:
+      'the mesh’s create form, which the create forms’ test runs against the mesh schema (p843 D3); it imports types and the dialog’s scene refs helper (`_dbg__CreateFiles.ts`)',
+  },
+  'src/_engine/features/terrain/debug/_dbg__DecalSetCreateForm.ts': {
+    reason:
+      'the decal set’s create form, which the create forms’ test runs against the decal set schema (p843 D4); it imports the defaults (`DecalSetSchema.ts`, zod) and types',
+  },
+  'src/_engine/features/instancing/debug/_dbg__ScatterCreateForm.ts': {
+    reason:
+      'the scatter’s create form, which the create forms’ test runs against the scatter schema (p843 D5); it imports the defaults and collider types (`ScatterSchema.ts`, zod), types and the dialog’s JSON params helpers (`_dbg__CreateFiles.ts`)',
+  },
+  'src/_engine/features/terrain/debug/_dbg__TerrainBlockCreateForm.ts': {
+    reason:
+      'the terrain block’s create form, which the create forms’ test runs against the terrain block schema (p843 D5); it imports the defaults and collider types (`TerrainBlockSchema.ts`, zod), types and the dialog’s JSON params helpers (`_dbg__CreateFiles.ts`)',
+  },
+  'src/_engine/features/text/debug/_dbg__FontCreateForm.ts': {
+    reason:
+      'the font’s create form, which the create forms’ test runs against the font schema (p843 D4); it imports the presets, the defaults and the source extensions (`FontSchema.ts`, zod), types and the dialog’s path helper (`_dbg__CreateFiles.ts`)',
   },
   'src/_engine/kernel/assets/MaterialInputRefs.ts': {
     reason:
@@ -192,9 +240,18 @@ const resolveRelative = (from: string, specifier: string) => {
 
 const toRepoPath = (file: string) => path.relative(ROOT, file).split(path.sep).join('/');
 
+/** The dev file server's templates (p842 D6): app code it writes into `src/` (read as text, never
+ * loaded by a tool), so they import the entries as the app does (p843's `tslSurfaceMaterial`) */
+const TEMPLATES_DIR = path.join('devFiles', 'templates') + path.sep;
+
 const listDevToolsFiles = () =>
   (fs.readdirSync(DEV_TOOLS_DIR, { recursive: true }) as string[])
-    .filter((file) => file.endsWith('.ts') && !file.split(path.sep).includes('node_modules'))
+    .filter(
+      (file) =>
+        file.endsWith('.ts') &&
+        !file.split(path.sep).includes('node_modules') &&
+        !file.startsWith(TEMPLATES_DIR)
+    )
     .map((file) => path.join(DEV_TOOLS_DIR, file));
 
 /** Every devTools import that reaches into `src/` or names an entry, with its target */

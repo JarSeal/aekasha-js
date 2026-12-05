@@ -14,9 +14,9 @@ import {
   type FontCharsetPreset,
   type FontType,
 } from '../src/_engine/schemas';
-import { openFont } from './assetPipeline/fonts/fontFile';
 import { formatDevFileJson } from './devFiles/format';
 import { listSourceFiles } from './files';
+import { getFallbackGlyphError, hasFontGlyph, openFontFile } from './fonts/fontChecks';
 import { ROOT, SRC_DIR } from './paths';
 
 /**
@@ -109,9 +109,6 @@ const getFontName = (font: Font) => {
   return font.fullName || font.familyName || undefined;
 };
 
-const hasGlyph = (font: Font, codePoint: number) =>
-  font.hasGlyphForCodePoint(codePoint) && font.glyphForCodePoint(codePoint).id !== 0;
-
 /**
  * The licence note's text, from the font's name table, or null when it names no licence (neither
  * a licence description nor its URL)
@@ -151,7 +148,7 @@ export const getFontPresetCoverage = (
     const codePoints = getFontCharsetPresetCodePoints(preset);
     return {
       preset,
-      covered: codePoints.filter((codePoint) => hasGlyph(font, codePoint)).length,
+      covered: codePoints.filter((codePoint) => hasFontGlyph(font, codePoint)).length,
       total: codePoints.length,
       requested: requested.includes(preset),
     };
@@ -212,16 +209,11 @@ export const planFontImport = (
   const rootDir = opts.rootDir ?? ROOT;
   if (!fs.existsSync(options.file)) throw new Error(`${options.file} doesn't exist`);
   const fileName = path.basename(options.file);
-  let font: Font;
-  try {
-    font = openFont(new Uint8Array(fs.readFileSync(options.file)));
-  } catch (error) {
-    throw new Error(`${fileName}: ${(error as Error).message}`);
-  }
+  // The refusals the dev file server's commit makes too (p843 D4)
+  const font = openFontFile(new Uint8Array(fs.readFileSync(options.file)), fileName);
   const fallback = FONT_DEFAULTS.fallbackGlyph;
-  if (!hasGlyph(font, fallback.codePointAt(0) as number)) {
-    throw new Error(`${fileName} has no glyph for the fallback glyph "${fallback}"`);
-  }
+  const fallbackError = getFallbackGlyphError(font, fileName, fallback);
+  if (fallbackError) throw new Error(fallbackError);
 
   const id = options.id ?? toFontId(fileName);
   if (!ID_PATTERN.test(id)) {
@@ -281,7 +273,7 @@ export const planFontImport = (
   const coverage = getFontPresetCoverage(font, presets);
   const warnings = getCoverageWarnings(coverage);
   const lacking = [...new Set(options.chars ?? '')].filter(
-    (character) => !hasGlyph(font, character.codePointAt(0) as number)
+    (character) => !hasFontGlyph(font, character.codePointAt(0) as number)
   );
   if (lacking.length) warnings.push(`the font lacks --chars' "${lacking.join('')}"`);
   if (!licenseNote) {
