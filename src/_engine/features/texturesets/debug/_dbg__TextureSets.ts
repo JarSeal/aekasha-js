@@ -1,5 +1,5 @@
 // The texture sets' debug tools (p303): the material editor's preparer for a `{ textureSetArray }`
-// input. A set array is built by the load of the scene that lists or names it, so outside that
+// input, and the texture set's create form (p843 D1). A set array is built by the load of the scene that lists or names it, so outside that
 // scene (and before any build, when its resolver isn't registered yet) the editor's copy of such
 // a material couldn't be created. The preparer builds the arrays the material names first.
 import type * as THREE from 'three/webgpu';
@@ -7,6 +7,8 @@ import { retagAssetOwner } from '../../../kernel/assets/AssetOwners';
 import { getGeneratedAppData, type SceneData } from '../../../kernel/scene/Scene';
 import type { MaterialAsset } from '../../../schemas/MaterialSchema';
 import { registerMaterialEditorPreparer } from '../../../debug/editors/material/_dbg__MaterialEditorPreparers';
+import { registerCreateForm } from '../../../debug/CreateForms';
+import { ASSETS_TAB_ID } from '../../../kernel/assets/debug/_dbg__AssetsState';
 import {
   buildTextureSetArray,
   getTextureSetArray,
@@ -14,6 +16,7 @@ import {
 } from '../TextureSetArrays';
 import { isTextureSetArrayInputRef, type TextureSetArrayInputRef } from '../TextureSetRefs';
 import type { TextureSetPacking } from '../../../schemas/TextureSetSchema';
+import { textureSetCreateForm } from './_dbg__TextureSetCreateForm';
 
 /** What a build takes: an input's list, or a scene's `textureSetArrays` entry for an id. */
 type ArrayBuild = { id?: string; sets: string[]; packing: TextureSetPacking; swappable?: boolean };
@@ -87,4 +90,6 @@ const onExit = () => {
  */
 export const _registerTextureSetsDebug = () => {
   registerMaterialEditorPreparer({ id: 'textureSetArrays', prepareAsync, onExit });
+  // The Plus menu's and the Assets tab's Create (p843 D1)
+  registerCreateForm({ ...textureSetCreateForm, tabIds: [ASSETS_TAB_ID] });
 };

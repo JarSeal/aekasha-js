@@ -39,17 +39,19 @@ const getFolderWords = (path: string) =>
 
 /**
  * The options of the index's rows of the types: a source-only texture left out (no scene or
- * material may name it), grouped by type when there are several.
+ * material may name it) unless `includeSourceOnly` (a texture array's layers), grouped by type
+ * when there are several.
  */
 export const getIdOptions = (
   index: readonly DevIndexRow[],
-  types: string | readonly string[]
+  types: string | readonly string[],
+  includeSourceOnly = false
 ): ComboboxOption[] => {
   const typeList = toList(types);
   const isGrouped = typeList.length > 1;
   const options: ComboboxOption[] = [];
   for (const row of index) {
-    if (!typeList.includes(row.type) || row.sourceOnly) continue;
+    if (!typeList.includes(row.type) || (row.sourceOnly && !includeSourceOnly)) continue;
     options.push({
       value: row.id,
       label: row.name || row.id,
@@ -70,6 +72,8 @@ export const getIdOptions = (
 export type IdPickerProps<M extends boolean = false> = Omit<ComboboxFieldProps<M>, 'options'> & {
   /** The dev index type(s) it offers (`texture`, or `['texture', 'textureArray']`) */
   type: string | readonly string[];
+  /** Offers the source-only textures too (a texture array's layers) */
+  includeSourceOnly?: boolean;
   /** The rows (default: the development data's index) */
   getIndex?: () => readonly DevIndexRow[];
 };
@@ -82,6 +86,7 @@ export type IdPickerProps<M extends boolean = false> = Omit<ComboboxFieldProps<M
  */
 export const createIdPicker = <M extends boolean = false>({
   type,
+  includeSourceOnly = false,
   getIndex = getDevIndex,
   ...props
 }: IdPickerProps<M>): ComboboxField<M> => {
@@ -94,7 +99,7 @@ export const createIdPicker = <M extends boolean = false>({
       const index = getIndex();
       if (index !== lastIndex) {
         lastIndex = index;
-        options = getIdOptions(index, type);
+        options = getIdOptions(index, type, includeSourceOnly);
       }
       return options;
     },

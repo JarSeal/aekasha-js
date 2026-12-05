@@ -1,4 +1,4 @@
-// p806 D10; p084 DD5
+// p806 D10; p084 DD5; the "New material" card p843 D8
 /**
  * The material editor's selector, on the UI kit: the bottom drawer with every project material as
  * a card, a search field filtering by id and name, a collapse button and, on its top edge, a
@@ -10,7 +10,8 @@
  *   between the shown cards, Up / Down a row of the grid (its columns as laid out), Home / End to
  *   the ends; Enter or Space picks. The shown material's card is `aria-current`, a loading one
  *   `aria-busy`, a failed one `data-failed` with a "Failed" mark; an unavailable one is
- *   `aria-disabled` (still focusable: its tooltip says why).
+ *   `aria-disabled` (still focusable: its tooltip says why). With `onCreate`, a "New material" card
+ *   is first, whatever the filter.
  * - The height handle is an APG window splitter's separator (`SeparatorInput.ts`, as the drawer's
  *   width handle: the selector is one fixed pane): ArrowUp heightens, Home is the lowest, End the
  *   highest (70 % of the HUD's bounds), Enter collapses and restores; a drag moves it.
@@ -26,6 +27,7 @@ import { createSeparatorInput } from '../../../ui/components/SeparatorInput';
 import { createTextField } from '../../../ui/forms/TextField';
 import { swallowNextKeyUp } from '../../../ui/overlays/OverlayStack';
 import { createTooltip, type Tooltip } from '../../../ui/overlays/Tooltip';
+import { getSvgIcon } from '../../../ui/core/icons/SvgIcon';
 import styles from './MaterialEditor.module.scss';
 
 /** A project material as the selector shows it. */
@@ -61,6 +63,9 @@ export type MaterialSelectorOpts = {
   initialState?: Partial<MaterialSelectorState>;
   /** A card's pick (not for unavailable materials). */
   onSelect: (id: string) => void;
+  /** The "New material" card's press: the card is first in the grid, shown whatever the filter,
+   * when this is given */
+  onCreate?: () => void;
   getSelectedId: () => string | null;
   /** The material whose load is in progress, if any. */
   getLoadingId: () => string | null;
@@ -95,13 +100,13 @@ const HEIGHT_PROPERTY = '--aek-mat-selector-height';
 
 /** What a filter matcher reads: the search field's state. */
 type MaterialFilter = { text: string };
-type Card = {
+/** A button of the grid, which its keys move between */
+type GridItem = { elem: HTMLButtonElement; isShown: boolean };
+type Card = GridItem & {
   entry: MaterialSelectorEntry;
   button: Button;
-  elem: HTMLButtonElement;
   tooltip: Tooltip;
   searchText: string;
-  isShown: boolean;
 };
 /** Every matcher must accept a card for it to be shown. A later criterion (type, source folder,
  * tags) is one more matcher. */
@@ -184,8 +189,27 @@ const createCard = (entry: MaterialSelectorEntry, onPick: (id: string) => void):
   };
 };
 
-/** The cards in a row of the grid as it's laid out: those at the first shown card's top */
-const countColumns = (shown: Card[]) => {
+// p843 D8
+/** The "New material" card: a kit button like a card, a plus in its preview slot */
+const createNewCard = (onCreate: () => void): Button => {
+  const button = createButton({
+    label: 'New material',
+    class: [styles.card, styles.newCard],
+    attr: { tabindex: '-1', 'data-new-material': '' },
+    onClick: onCreate,
+  });
+  const elem = button.cmp.elem as HTMLButtonElement;
+  const slot = document.createElement('span');
+  slot.className = styles.previewSlot;
+  slot.setAttribute('aria-hidden', 'true');
+  slot.innerHTML = getSvgIcon('plus');
+  elem.prepend(slot);
+  button.cmp.add({ tag: 'span', class: styles.cardId, text: 'Create dialog' });
+  return button;
+};
+
+/** The items in a row of the grid as it's laid out: those at the first shown item's top */
+const countColumns = (shown: GridItem[]) => {
   if (!shown.length) return 1;
   const top = shown[0].elem.offsetTop;
   let count = 0;
@@ -211,6 +235,8 @@ export const createMaterialSelector = (opts: MaterialSelectorOpts): MaterialSele
   let disposeHandle: (() => void) | null = null;
 
   const cards: Card[] = [];
+  /** The grid's buttons in order: the "New material" card, then the material cards */
+  const items: GridItem[] = [];
   const root = opts.parent.add({
     tag: 'section',
     class: [styles.selector, 'matEditorSelector'],
@@ -274,39 +300,45 @@ export const createMaterialSelector = (opts: MaterialSelectorOpts): MaterialSele
   });
   const emptyNotice = body.add({ tag: 'p', class: styles.emptyNotice, text: '' });
 
+  if (opts.onCreate) {
+    const newCard = createNewCard(opts.onCreate);
+    items.push({ elem: newCard.cmp.elem as HTMLButtonElement, isShown: true });
+    grid.add(newCard.cmp);
+  }
   for (const entry of opts.entries.slice().sort(byNameThenId)) {
     const card = createCard(entry, opts.onSelect);
     cards.push(card);
+    items.push(card);
     grid.add(card.button.cmp);
   }
 
-  const isSkipped = (index: number) => !cards[index].isShown;
-  const tabStop = createRovingTabStop({ getElems: () => cards.map((card) => card.elem) });
+  const isSkipped = (index: number) => !items[index].isShown;
+  const tabStop = createRovingTabStop({ getElems: () => items.map((item) => item.elem) });
 
-  /** The tab stop on a shown card: the shown material's, else the first */
+  /** The tab stop on a shown item: the shown material's card, else the first */
   const resetTabStop = () => {
     const current = tabStop.getIndex();
-    if (current >= 0 && cards[current]?.isShown) return;
+    if (current >= 0 && items[current]?.isShown) return;
     const selectedId = opts.getSelectedId();
-    const selected = cards.findIndex((card) => card.isShown && card.entry.id === selectedId);
-    tabStop.reset(selected >= 0 ? selected : cards.findIndex((card) => card.isShown));
+    const selected = cards.find((card) => card.isShown && card.entry.id === selectedId);
+    tabStop.reset(selected ? items.indexOf(selected) : items.findIndex((item) => item.isShown));
   };
 
   const onGridKeyDown = (e: Event) => {
     const ke = e as KeyboardEvent;
     if (ke.ctrlKey || ke.metaKey || ke.altKey) return;
-    const index = cards.findIndex((card) => card.elem.contains(e.target as Node));
+    const index = items.findIndex((item) => item.elem.contains(e.target as Node));
     if (index === -1) return;
     let next: number | null = null;
     if (ke.key === 'ArrowUp' || ke.key === 'ArrowDown') {
-      const shown = cards.filter((card) => card.isShown);
-      const at = shown.indexOf(cards[index]);
+      const shown = items.filter((item) => item.isShown);
+      const at = shown.indexOf(items[index]);
       const columns = countColumns(shown);
       const target = shown[at + (ke.key === 'ArrowDown' ? columns : -columns)];
-      next = target ? cards.indexOf(target) : -1;
+      next = target ? items.indexOf(target) : -1;
     } else {
       next = getMoveTarget(ke.key, index, {
-        count: cards.length,
+        count: items.length,
         orientation: 'horizontal',
         isSkipped,
       });
@@ -317,7 +349,7 @@ export const createMaterialSelector = (opts: MaterialSelectorOpts): MaterialSele
     swallowNextKeyUp(ke.key);
     if (next === -1) return;
     tabStop.setIndex(next);
-    cards[next].elem.focus();
+    items[next].elem.focus();
   };
   grid.elem.addEventListener('keydown', onGridKeyDown);
   grid.elem.addEventListener('focusin', tabStop.onFocusIn);

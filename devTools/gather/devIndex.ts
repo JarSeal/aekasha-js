@@ -11,6 +11,10 @@ import { getSourceUrl } from '../assetPipeline/generated';
 import type { GatherContext, Registries } from './context';
 import type { GatheredJsonType } from './gatheredJson';
 
+/** The row type of a procedural texture set generator's module (`<id>.generator.ts`): not a
+ * gathered JSON, but an id a texture set's `procedural.generator` names */
+export const TEXTURE_SET_GENERATOR_ROW = 'textureSetGenerator';
+
 /** The image types a browser draws in an `<img>`: a cheap preview */
 const PREVIEW_EXTENSIONS = ['.png', '.jpg', '.jpeg', '.webp'];
 
@@ -45,7 +49,8 @@ const getTexturePreviewUrl = (
 
 /**
  * The dev index: the gathered types in pass 1's order, each in its walk's order, an atlas's slots
- * and a palette's or procedural set's textures right after it.
+ * and a palette's or procedural set's textures right after it, the procedural generators' modules
+ * after the texture sets.
  */
 export const buildDevIndex = (ctx: GatherContext, reg: Registries): DevIndexRow[] => {
   const rows: DevIndexRow[] = [];
@@ -99,6 +104,15 @@ export const buildDevIndex = (ctx: GatherContext, reg: Registries): DevIndexRow[
         add('texture', texId, set.__sourcePath);
       }
     }
+  }
+  // p843 D1: the procedural generators' modules by id, which a texture set's form picks
+  for (const [id, modulePath] of Object.entries(reg.generators)) {
+    const sourcePath = path.relative(ctx.rootDir, path.join(ctx.srcDir, modulePath));
+    rows.push({
+      type: TEXTURE_SET_GENERATOR_ROW,
+      id,
+      sourcePath: sourcePath.split(path.sep).join('/'),
+    });
   }
   addAll('impostor', reg.impostors);
   addAll('material', reg.materials);

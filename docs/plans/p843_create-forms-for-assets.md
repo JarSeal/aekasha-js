@@ -1,4 +1,4 @@
-Status: draft | not-implemented
+Status: in progress | Phases 1-2 implemented
 Category: Debugger, Assets
 Epic: p840_create-and-save-item-or-entity.md
 Related: `devTools/assetPipeline/CLAUDE.md` (the encoder, `yarn assets`), `src/_engine/features/texturesets/CLAUDE.md`, `src/_engine/features/text/CLAUDE.md` (font assets), `src/_engine/features/terrain/CLAUDE.md`, `src/_engine/features/instancing/CLAUDE.md` (scatters), `src/_engine/debug/editors/CLAUDE.md` (the material editor's selector)
@@ -181,16 +181,87 @@ fields and their refs:
 
 Each phase is non-breaking and can be committed on its own.
 
-### Phase 1: The texture family
+### Phase 1: The texture family — done
 
 1. The texture, texture array and texture set forms (D1), with their examples in the forms' test.
 2. By hand: a PNG texture created and encoded by the dev server, a texture set over it.
 
-### Phase 2: The material family
+As built:
+
+- The forms: `kernel/assets/debug/_dbg__TextureCreateForm.ts` and `_dbg__TextureArrayCreateForm.ts`
+  (registered by `_createAssetsDebugGUI`), `features/texturesets/debug/_dbg__TextureSetCreateForm.ts`
+  (registered by the feature's `_registerTextureSetsDebug`), all with the Assets tab's id, none
+  with a `sceneList` (a material's texture closure brings them).
+- **The generator picker:** a procedural set's generator is an id (`<id>.generator.ts` anywhere
+  under `src/`), not a file of the set's folder, so the dev index has a `textureSetGenerator` row
+  per generator module (`TEXTURE_SET_GENERATOR_ROW`, `devTools/gather/devIndex.ts`) and the form a
+  `ref` over it.
+- **Source-only layers:** `CreateField.includeSourceOnly` lets a `ref` / `refList` offer the
+  source-only textures (the array's `layers`, whose usual members they are).
+- **The image's folder:** `suggestedFolders` gets no values, so the image is picked after the
+  folder: a `file` field lists the folder's files and its `source/` folder's
+  (`CREATE_SOURCE_FOLDER`, labelled `source/<name>`).
+- `getJsonRelativePath(folder, file)` (`_dbg__CreateFiles.ts`) makes a `file` value a JSON's
+  `fileName` (`./source/a.png`); a `src/public` URL path stays as it is (`toJsonFileName`).
+- The texture form also has the encoder `slot` (`optimize.slot`; the codec written under it, as
+  `macroNoise` does) and "Tiles" (REPEAT both ways, on by default: a texture set's need it); sRGB
+  on a data slot and ETC1S on one are refused. The colour space values are the schema's (`'srgb'`,
+  `''`). The array form has an optional square layer `size`, its slot and colour space; no codec
+  (always KTX2) or `flipY` (stored flipped).
+- The texture set form: category, tile width and height, height scale, then "Made from" Textures
+  (one packing, a texture ref per slot; another packing added in the JSON) or Generator (its id,
+  seed, bake size, packing). The surface defaults and params are the JSON's.
+- The forms' test skips the schema issues of a shown `required` field left empty (the dialog
+  refuses it before sending), so a form needs no made-up default id (the array's `layers`, the
+  set's slots).
+
+### Phase 2: The material family — done
 
 1. The `tslMaterial` template and its test, and the material form (D2).
 2. The merge material form.
 3. The material editor's "New material" card (D8).
+
+As built:
+
+- **The TSL contract:** a `tslFile`'s `setup(inputs, material)` sets sockets on the material the
+  engine made from `type`; it returns nothing. A `tslFile` resolves from the JSON's own root
+  (`src/app/` or `src/toolkit/`), so an app material can't name the toolkit's
+  `textureSetSurface.tsl.ts`.
+- **Two templates** (`devTools/devFiles/templates/`, `DEV_FILES_TEMPLATES`, covered by the
+  templates test): `tslMaterial` (the `color` input as `colorNode`) and `tslSurfaceMaterial` (a
+  `surface` texture set sampled with `sampleTextureSet` over the mesh's UV per `physicalSize`, the
+  albedo tinted by `color`, roughness, AO and the normal), so a material without a set imports
+  nothing of the toolkit. `engineImports.test.ts` skips `devTools/devFiles/templates/` (app code
+  written into `src/`, read as text).
+- **The material form** (`kernel/assets/debug/_dbg__MaterialCreateForm.ts`, registered by
+  `_createAssetsDebugGUI`): "Kind" Plain or TSL node (the kit's select has no option groups), each
+  with its type select: the six mesh types (Standard, Physical, Lambert, Phong, Toon, Basic) and
+  their six node types; lines, points, sprites, shaders, matcap and normal are left to the JSON.
+  Plain: colour, map, normal map (the lit types), roughness, metalness and their maps (Standard
+  and Physical), a field the type doesn't take hidden and not written. TSL: "New file" (from a
+  template, its colour) or "Existing file" (a `.tsl.ts` of the folder), and `surface` (a texture
+  set, `inputs.surface`; with a new file the surface template). Both: Transparent and Side
+  (three's number), written only when not the defaults. A new file's id can't have `-` (the
+  template var). `sceneList: 'materials'` (a scene lists the materials its meshes name); id space
+  `material`, `mergeMaterial`. `getTslFilePath` and `TEMPLATE_VAR_PATTERN` moved into
+  `_dbg__CreateFiles.ts` (the PostFX form uses them).
+- **The merge material form** (`features/merging/debug/_dbg__MergeMaterialCreateForm.ts`,
+  registered by the Merging tab's creation with its and the Assets tab's ids): the members (2-256,
+  each once), one square layer size for every slot (256), a toggle per slot (albedo, normal map
+  and ORM on, emissive off; at least one). `missing`, `from` and `optimize` are the JSON's.
+  `sceneList: 'mergeMaterials'`. The members' class check is the gather's, after the write (the
+  dev index rows don't carry a material's type).
+- **"New material"** (D8): the selector's `onCreate` option puts a dashed "New material" card first
+  in the grid (one of the toolbar's items, shown whatever the filter, not in the count), which
+  opens the material dialog with the shown material's type (`getMaterialCreatePreset`: its family
+  and type when the form offers them). The dialog's `onCreated` (`_openCreateDialogWith(type,
+  { preset?, onCreated? })`, `@internal` in `CreateForms.ts`; the dialog's `_openCreateDialog(def,
+  opts)`) runs after the writes and before the gather's reload is let go (a throw logged), and the
+  editor saves the new id as its `selectedMaterialId`, so the reload shows it. The public
+  `openCreateDialog(type, preset?)` is unchanged.
+- Seen while testing (p842's, not this plan's): "Add to scene" writes the scene JSON formatted by
+  the dev server, which expands objects the repo's Prettier keeps on one line; and a created file
+  deleted by hand leaves its scene list entry, which fails the next gather.
 
 ### Phase 3: Geometry, meshes and imported assets
 

@@ -54,7 +54,27 @@ const ALLOWED_MODULES: Record<string, AllowedModule> = {
   },
   'src/_engine/features/postfx/debug/_dbg__PostFxCreateForm.ts': {
     reason:
-      'the PostFX pass’s create form, which the create forms’ test runs against the PostFX schema and the template check (p842 D10); it imports types only',
+      'the PostFX pass’s create form, which the create forms’ test runs against the PostFX schema and the template check (p842 D10); it imports types and the dialog’s path helper (`_dbg__CreateFiles.ts`)',
+  },
+  'src/_engine/kernel/assets/debug/_dbg__TextureCreateForm.ts': {
+    reason:
+      'the texture’s create form, which the create forms’ test runs against the texture schema (p843 D1); it imports types and the dialog’s path helper (`_dbg__CreateFiles.ts`)',
+  },
+  'src/_engine/kernel/assets/debug/_dbg__TextureArrayCreateForm.ts': {
+    reason:
+      'the texture array’s create form, which the create forms’ test runs against the texture array schema (p843 D1); it imports types and the texture form’s options',
+  },
+  'src/_engine/features/texturesets/debug/_dbg__TextureSetCreateForm.ts': {
+    reason:
+      'the texture set’s create form, which the create forms’ test runs against the texture set schema (p843 D1); it imports the packings and categories (`schemas/TextureSetSchema.ts`, zod) and types',
+  },
+  'src/_engine/kernel/assets/debug/_dbg__MaterialCreateForm.ts': {
+    reason:
+      'the material’s create form, which the create forms’ test runs against the material schema and the template check (p843 D2); it imports types and the dialog’s path helpers (`_dbg__CreateFiles.ts`)',
+  },
+  'src/_engine/features/merging/debug/_dbg__MergeMaterialCreateForm.ts': {
+    reason:
+      'the merge material palette’s create form, which the create forms’ test runs against the palette schema (p843 D2); it imports the slots and the member cap (`MergeMaterialSchema.ts`, zod) and types',
   },
   'src/_engine/kernel/assets/MaterialInputRefs.ts': {
     reason:
@@ -192,9 +212,18 @@ const resolveRelative = (from: string, specifier: string) => {
 
 const toRepoPath = (file: string) => path.relative(ROOT, file).split(path.sep).join('/');
 
+/** The dev file server's templates (p842 D6): app code it writes into `src/` (read as text, never
+ * loaded by a tool), so they import the entries as the app does (p843's `tslSurfaceMaterial`) */
+const TEMPLATES_DIR = path.join('devFiles', 'templates') + path.sep;
+
 const listDevToolsFiles = () =>
   (fs.readdirSync(DEV_TOOLS_DIR, { recursive: true }) as string[])
-    .filter((file) => file.endsWith('.ts') && !file.split(path.sep).includes('node_modules'))
+    .filter(
+      (file) =>
+        file.endsWith('.ts') &&
+        !file.split(path.sep).includes('node_modules') &&
+        !file.startsWith(TEMPLATES_DIR)
+    )
     .map((file) => path.join(DEV_TOOLS_DIR, file));
 
 /** Every devTools import that reaches into `src/` or names an entry, with its target */

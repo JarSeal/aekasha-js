@@ -62099,6 +62099,56 @@
       "sourcePath": "src/app/scenes/textureSets/arraySets/p303TestSetKtx.textureSet.json"
     },
     {
+      "type": "textureSetGenerator",
+      "id": "cliffStrata",
+      "sourcePath": "src/toolkit/terrain/procedural/cliffStrata/cliffStrata.generator.ts"
+    },
+    {
+      "type": "textureSetGenerator",
+      "id": "concretePores",
+      "sourcePath": "src/toolkit/terrain/procedural/concretePores/concretePores.generator.ts"
+    },
+    {
+      "type": "textureSetGenerator",
+      "id": "grassGround",
+      "sourcePath": "src/toolkit/terrain/procedural/grassGround/grassGround.generator.ts"
+    },
+    {
+      "type": "textureSetGenerator",
+      "id": "iceSheet",
+      "sourcePath": "src/toolkit/terrain/procedural/iceSheet/iceSheet.generator.ts"
+    },
+    {
+      "type": "textureSetGenerator",
+      "id": "mudCracked",
+      "sourcePath": "src/toolkit/terrain/procedural/mudCracked/mudCracked.generator.ts"
+    },
+    {
+      "type": "textureSetGenerator",
+      "id": "mudSmooth",
+      "sourcePath": "src/toolkit/terrain/procedural/mudSmooth/mudSmooth.generator.ts"
+    },
+    {
+      "type": "textureSetGenerator",
+      "id": "rockyGround",
+      "sourcePath": "src/toolkit/terrain/procedural/rockyGround/rockyGround.generator.ts"
+    },
+    {
+      "type": "textureSetGenerator",
+      "id": "sandFlat",
+      "sourcePath": "src/toolkit/terrain/procedural/sandFlat/sandFlat.generator.ts"
+    },
+    {
+      "type": "textureSetGenerator",
+      "id": "sandRipples",
+      "sourcePath": "src/toolkit/terrain/procedural/sandRipples/sandRipples.generator.ts"
+    },
+    {
+      "type": "textureSetGenerator",
+      "id": "snowDrift",
+      "sourcePath": "src/toolkit/terrain/procedural/snowDrift/snowDrift.generator.ts"
+    },
+    {
       "type": "impostor",
       "id": "largeWorldRockImpostor",
       "name": "largeWorldRockImpostor (impostor)",

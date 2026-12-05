@@ -50,6 +50,12 @@ const getShellProps = (field: CreateField, parents: Parents, opts: CreateFieldsO
   };
 };
 
+/** An id picker's own props: its types, and whether it offers the source-only textures */
+const getPickerProps = (field: CreateField) => ({
+  type: field.ref ?? [],
+  ...(field.includeSourceOnly ? { includeSourceOnly: true } : {}),
+});
+
 /** The kit field of one descriptor (a variant's choice control) */
 const buildField = (
   field: CreateField,
@@ -79,9 +85,9 @@ const buildField = (
     case 'color':
       return createColorField({ ...shell });
     case 'ref':
-      return createIdPicker({ ...shell, type: field.ref ?? [] });
+      return createIdPicker({ ...shell, ...getPickerProps(field) });
     case 'refList':
-      return createIdPicker({ ...shell, type: field.ref ?? [], multiple: true });
+      return createIdPicker({ ...shell, ...getPickerProps(field), multiple: true });
     case 'file':
       return createComboboxField({
         ...shell,

@@ -113,7 +113,7 @@ import type { CMPHandle } from '../../ui/core/CMPTypes';
 import { createHudRoot, getHUDRootCMP } from '../../ui/core/HUD';
 import { registerBuiltInIcons } from '../../ui/core/icons/SvgIcon';
 import { dispatchKey, stubKitDomAsync } from '../../ui/testing/KitDom';
-import type { CreateFormDef } from '../CreateForms';
+import type { CreateDialogOpts, CreateFormDef } from '../CreateForms';
 import { DevFilesError } from '../DevFiles';
 import { CREATE_DIALOG_ID, _openCreateDialog } from './_dbg__CreateDialog';
 
@@ -164,8 +164,12 @@ const flush = async () => {
 };
 
 /** Opens a form's dialog and adds the content `openDialog` was given */
-const open = async (def: CreateFormDef = CAMERA, preset?: Record<string, unknown>) => {
-  _openCreateDialog(def, preset);
+const open = async (
+  def: CreateFormDef = CAMERA,
+  preset?: Record<string, unknown>,
+  onCreated?: CreateDialogOpts['onCreated']
+) => {
+  _openCreateDialog(def, { ...(preset ? { preset } : {}), ...(onCreated ? { onCreated } : {}) });
   return mountLatest();
 };
 const mountLatest = async () => {
@@ -281,6 +285,42 @@ describe('the Create dialog (p842 D3)', () => {
     ]);
     expect(dialogs.closed).toEqual([CREATE_DIALOG_ID]);
     expect(files.opened).toEqual([]);
+  });
+
+  it('tells its opener the id and the files, before the reload goes on (p843 D8)', async () => {
+    const results: unknown[] = [];
+    const elem = await open(SCENE_CAMERA, { type: 'PERSPECTIVE' }, (result) => {
+      // The gather's reload is still held when the opener hears it
+      expect(files.gatherListeners).toHaveLength(1);
+      results.push(result);
+    });
+    typeId(elem, 'overview');
+    await submit(elem);
+    expect(results).toEqual([
+      { id: 'overview', paths: ['src/app/scenes/forest/overview.camera.json', SCENE_PATH] },
+    ]);
+    expect(files.gatherListeners).toHaveLength(0);
+  });
+
+  it('tells its opener nothing when the server refuses, and closes when it throws', async () => {
+    const onCreated = vi.fn(() => {
+      throw new Error('opener failed');
+    });
+    const elem = await open(CAMERA, undefined, onCreated);
+    typeId(elem, 'overview');
+    files.dryRun = new DevFilesError('CONFLICT', 'Conflict', [
+      { path: 'src/app/scenes/forest/overview.camera.json', currentHash: 'abc' },
+    ]);
+    await submit(elem);
+    expect(onCreated).not.toHaveBeenCalled();
+    expect(dialogs.closed).toEqual([]);
+
+    // The same dialog, its id changed (which clears the server's error)
+    files.dryRun = { results: [] };
+    typeId(elem, 'overview2');
+    await submit(elem);
+    expect(onCreated).toHaveBeenCalledOnce();
+    expect(dialogs.closed).toContain(CREATE_DIALOG_ID);
   });
 
   it('“Create and open” opens the file before the reload goes on', async () => {

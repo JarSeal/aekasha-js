@@ -5,7 +5,9 @@ import {
   type DebuggerPaneItem,
   updateDebuggerTab,
 } from '../../../debug/DebuggerGUI';
+import { registerCreateForm } from '../../../debug/CreateForms';
 import { getNoteItem } from '../../../debug/_dbg__DebugWindowGrid';
+import { ASSETS_TAB_ID } from '../../../kernel/assets/debug/_dbg__AssetsState';
 import { getECSWorld, type ECSWorld } from '../../../kernel/ecs/ECS';
 import { ComponentType } from '../../../kernel/ecs/ECSCoreComponents';
 import { isBatchedGroup } from '../MergeBatchFront';
@@ -38,6 +40,7 @@ import {
   isMergeGroupUnmergedView,
   setMergeGroupUnmergedView,
 } from './_dbg__MergingUnmerged';
+import { mergeMaterialCreateForm } from './_dbg__MergeMaterialCreateForm';
 import {
   _registerMergingWindowLinks,
   getOpenMergeGroupWindowIds,
@@ -214,6 +217,8 @@ export const getMergeRefusalListData = (world: ECSWorld): DebuggerListItem[] =>
  * `registerMergeDebug` loads. */
 export const _createMergingDebugGUI = () => {
   _registerMergingWindowLinks();
+  // The Plus menu's, the Merging tab's and the Assets tab's Create (p843 D2)
+  registerCreateForm({ ...mergeMaterialCreateForm, tabIds: [MERGING_TAB_ID, ASSETS_TAB_ID] });
   const world = getECSWorld();
   const rates = createMergeRateMeter();
   const readouts: Readouts = formatMergeSummary(world, { builds: 0, updates: 0 });

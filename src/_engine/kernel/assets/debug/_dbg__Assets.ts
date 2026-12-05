@@ -7,6 +7,7 @@ import {
   type DebuggerListItem,
   type DebuggerPaneItem,
 } from '../../../debug/DebuggerGUI';
+import { registerCreateForm } from '../../../debug/CreateForms';
 import { getNoteItem } from '../../../debug/_dbg__DebugWindowGrid';
 import { lsGetItem, lsRemoveItem, lsSetItem } from '../../../utils/LocalAndSessionStorage';
 import { createClearTabLSButton, lsKeyHasData } from '../../../debug/_dbg__ClearLSButtons';
@@ -26,6 +27,9 @@ import {
   restoreAssetsScope,
   rowKey,
 } from './_dbg__AssetsState';
+import { materialCreateForm } from './_dbg__MaterialCreateForm';
+import { textureArrayCreateForm } from './_dbg__TextureArrayCreateForm';
+import { textureCreateForm } from './_dbg__TextureCreateForm';
 
 type Item = DebuggerPaneItem<object>;
 
@@ -256,6 +260,10 @@ const getLoadingFolder = (): Item => {
 export const _createAssetsDebugGUI = () => {
   restoreAssetsScope();
   bootedOverrides = getBootOverrides();
+  // The Plus menu's and the Assets tab's Create (p843 D1, D2)
+  registerCreateForm({ ...textureCreateForm, tabIds: [ASSETS_TAB_ID] });
+  registerCreateForm({ ...textureArrayCreateForm, tabIds: [ASSETS_TAB_ID] });
+  registerCreateForm({ ...materialCreateForm, tabIds: [ASSETS_TAB_ID] });
 
   createDebuggerTab({
     id: ASSETS_TAB_ID,

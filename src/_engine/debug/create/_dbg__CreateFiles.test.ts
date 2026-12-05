@@ -7,6 +7,7 @@ import {
   findIssueField,
   getCreateInitialValues,
   getCreatePath,
+  getJsonRelativePath,
   getSchemaRef,
   getShownFields,
   isCreateFieldShown,
@@ -183,5 +184,21 @@ describe('the Create dialog without a page (p842 D2, D3)', () => {
     });
     expect(() => addToSceneList([], 'fogs', 'x')).toThrow('isn’t an object');
     expect(() => addToSceneList({ fogs: 'x' }, 'fogs', 'x')).toThrow('"fogs" isn’t a list');
+  });
+
+  it('names a file relative to the JSON’s folder, as an asset JSON does', () => {
+    const folder = 'src/app/scenes/forest/';
+    expect(getJsonRelativePath(folder, 'src/app/scenes/forest/rock.png')).toBe('./rock.png');
+    expect(getJsonRelativePath(folder, 'src/app/scenes/forest/source/rock.png')).toBe(
+      './source/rock.png'
+    );
+    expect(getJsonRelativePath(folder, 'src/app/textures/rock.png')).toBe(
+      '../../textures/rock.png'
+    );
+    expect(getJsonRelativePath('src/app/scenes/forest', 'src/app/scenes/forest/a.png')).toBe(
+      './a.png'
+    );
+    // A folder named like the file stays a folder of the path
+    expect(getJsonRelativePath('src/app/a/', 'src/app/a')).toBe('../a');
   });
 });

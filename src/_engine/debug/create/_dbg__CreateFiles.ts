@@ -124,6 +124,30 @@ export const validateCreateFolder = (folder: string): string | null => {
   return null;
 };
 
+/**
+ * A file's path relative to a folder, as an asset JSON names a file next to it (`./source/a.png`,
+ * `../shared/a.glb`): both repo-relative, the folder `/`-terminated. A create form's `toFiles`
+ * turns a `file` field's value into its JSON's `fileName` with it.
+ */
+export const getJsonRelativePath = (folder: string, filePath: string) => {
+  const from = normalizeCreateFolder(folder).split('/').filter(Boolean);
+  const to = filePath.split('/').filter(Boolean);
+  let shared = 0;
+  while (shared < from.length && shared < to.length - 1 && from[shared] === to[shared]) shared++;
+  const up = from.length - shared;
+  const rest = to.slice(shared).join('/');
+  return up ? `${'../'.repeat(up)}${rest}` : `./${rest}`;
+};
+
+/**
+ * A code file's path as a JSON's `tslFile` names it: relative to the first folder under `src/`
+ * (`src/app/scenes/a/b.tsl.ts` → `scenes/a/b.tsl.ts`), from which the gather resolves it.
+ */
+export const getTslFilePath = (filePath: string) => filePath.replace(/^src\/[^/]+\//, '');
+
+/** What a template var takes: an identifier (the dev file server's check) */
+export const TEMPLATE_VAR_PATTERN = /^[A-Za-z][A-Za-z0-9_]*$/;
+
 /** The dev index row that has the id in the form's id space, if any */
 export const findTakenId = (
   index: readonly DevIndexRow[],

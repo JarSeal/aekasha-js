@@ -223,6 +223,11 @@
   }
 }
 
+// p843 D8: the "New material" card, dashed: an action, not a material
+.newCard {
+  border-style: dashed;
+}
+
 @keyframes matEditorLoading {
   to {
     opacity: 0.35;

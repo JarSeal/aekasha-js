@@ -18,8 +18,15 @@ import {
   getDraggableWindow,
 } from '../../ui/overlays/windows/DraggableWindow';
 import { getCurrentSceneId } from '../../kernel/scene/Scene';
+import { lerror } from '../../utils/Logger';
 import { addDebugToast } from '../DebuggerGUI';
-import type { CreateContext, CreateField, CreateFormDef, CreateValues } from '../CreateForms';
+import type {
+  CreateContext,
+  CreateDialogOpts,
+  CreateField,
+  CreateFormDef,
+  CreateValues,
+} from '../CreateForms';
 import {
   DevFilesError,
   dryRunDevFiles,
@@ -92,6 +99,9 @@ type DialogState = {
   /** The submit came from "Create and open" */
   openAfter: boolean;
   isOpen: boolean;
+  // p843 D8
+  /** The opener's listener of the create */
+  onCreated: CreateDialogOpts['onCreated'] | null;
 };
 
 let current: DialogState | null = null;
@@ -338,6 +348,11 @@ const createAsync = async (state: DialogState) => {
       : path;
   addDebugToast({ type: 'success', title: 'Created', message });
   if (openAfter) await openInEditorAsync(path);
+  try {
+    state.onCreated?.({ id: getContext(state).id, paths: writes.map((write) => write.path) });
+  } catch (err) {
+    lerror('The Create dialog’s onCreated failed', err);
+  }
   releaseReload();
   closeDraggableWindow(CREATE_DIALOG_ID);
 };
@@ -478,7 +493,7 @@ const checkServerAsync = async (state: DialogState) => {
   if (state.createOffReason) state.form?.setError(`Can’t create: ${state.createOffReason}`);
 };
 
-const openNew = (def: CreateFormDef, preset?: CreateValues) => {
+const openNew = (def: CreateFormDef, { preset, onCreated }: CreateDialogOpts) => {
   const sceneId = getCurrentSceneId();
   const sceneFile = getSceneFile(sceneId);
   const sceneFolder = sceneFile ? sceneFile.slice(0, sceneFile.lastIndexOf('/') + 1) : null;
@@ -507,6 +522,7 @@ const openNew = (def: CreateFormDef, preset?: CreateValues) => {
     openOffReason: undefined,
     openAfter: false,
     isOpen: true,
+    onCreated: onCreated ?? null,
   };
   own.folder = normalizeCreateFolder(
     typeof preset?.folder === 'string' ? preset.folder : def.defaultFolder(getContext(state))
@@ -579,21 +595,23 @@ const askDiscard = (state: DialogState, onDiscard: () => void) => {
 
 /**
  * `openCreateDialog` (its JSDoc): one dialog at a time; the same type without a preset brings the
- * open one back, another (or a preset) replaces it, asking first when it has values typed.
+ * open one back (with `onCreated`, the latest opener's), another (or a preset) replaces it, asking
+ * first when it has values typed.
  */
-export const _openCreateDialog = (def: CreateFormDef, preset?: CreateValues) => {
+export const _openCreateDialog = (def: CreateFormDef, opts: CreateDialogOpts = {}) => {
   const open = current?.isOpen && getDraggableWindow(CREATE_DIALOG_ID) ? current : null;
   if (!open) {
-    openNew(def, preset);
+    openNew(def, opts);
     return;
   }
-  if (open.def === def && !preset) {
+  if (open.def === def && !opts.preset) {
+    if (opts.onCreated) open.onCreated = opts.onCreated;
     focusOpen(open);
     return;
   }
   const replace = () => {
     closeDraggableWindow(CREATE_DIALOG_ID);
-    openNew(def, preset);
+    openNew(def, opts);
   };
   if (isDirty(open)) askDiscard(open, replace);
   else replace();

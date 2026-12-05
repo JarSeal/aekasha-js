@@ -6,8 +6,10 @@ import type { DevIndexRow } from '../../src/_engine/debug/DevFilesProtocol';
 import {
   addToSceneList,
   buildCreateWrites,
+  findIssueField,
   getCreateInitialValues,
   getCreatePath,
+  getShownFields,
   validateCreateFolder,
   validateCreateId,
 } from '../../src/_engine/debug/create/_dbg__CreateFiles';
@@ -16,6 +18,11 @@ import { lightCreateForm } from '../../src/_engine/kernel/light/debug/_dbg__Ligh
 import { fogCreateForm } from '../../src/_engine/features/fog/debug/_dbg__FogCreateForm';
 import { skyBoxCreateForm } from '../../src/_engine/features/skybox/debug/_dbg__SkyBoxCreateForm';
 import { postFxCreateForm } from '../../src/_engine/features/postfx/debug/_dbg__PostFxCreateForm';
+import { textureCreateForm } from '../../src/_engine/kernel/assets/debug/_dbg__TextureCreateForm';
+import { textureArrayCreateForm } from '../../src/_engine/kernel/assets/debug/_dbg__TextureArrayCreateForm';
+import { materialCreateForm } from '../../src/_engine/kernel/assets/debug/_dbg__MaterialCreateForm';
+import { mergeMaterialCreateForm } from '../../src/_engine/features/merging/debug/_dbg__MergeMaterialCreateForm';
+import { textureSetCreateForm } from '../../src/_engine/features/texturesets/debug/_dbg__TextureSetCreateForm';
 import { checkTemplateWrite } from '../devFiles/templates';
 import { getCreatedFileLayoutError } from '../layout/layoutRules';
 import { ROOT } from '../paths';
@@ -136,6 +143,158 @@ const CREATE_FORMS: CreateFormCase[] = [
       },
     ],
   },
+  {
+    file: 'src/_engine/kernel/assets/debug/_dbg__TextureCreateForm.ts',
+    def: textureCreateForm as CreateFormDef,
+    examples: [
+      {
+        name: 'an albedo in the scene’s source folder',
+        values: {
+          fileName: 'src/app/scenes/createFormsTest/source/rock_albedo.png',
+          slot: 'baseColor',
+        },
+      },
+      {
+        name: 'a normal map, UASTC, not flipped, in the toolkit',
+        id: 'rockNormal',
+        folder: 'src/toolkit/textures/rockNormal/',
+        values: {
+          fileName: 'src/toolkit/textures/rockNormal/source/rockNormal.png',
+          slot: 'normal',
+          colorSpace: '',
+          codec: 'uastc',
+          flipY: false,
+          repeat: false,
+        },
+      },
+      {
+        name: 'data, not encoded, from src/public',
+        folder: 'src/app/textures/',
+        values: { fileName: '/textures/mask.png', slot: 'data', colorSpace: '', codec: 'none' },
+      },
+    ],
+  },
+  {
+    file: 'src/_engine/kernel/assets/debug/_dbg__TextureArrayCreateForm.ts',
+    def: textureArrayCreateForm as CreateFormDef,
+    examples: [
+      {
+        name: 'three albedo layers resized',
+        values: { layers: ['grassA', 'grassB', 'grassC'], size: 512, slot: 'baseColor' },
+      },
+      {
+        name: 'data layers at their own size',
+        folder: 'src/app/textures/',
+        values: { layers: ['maskA'], slot: 'data', colorSpace: '', repeat: false },
+      },
+    ],
+  },
+  {
+    file: 'src/_engine/features/texturesets/debug/_dbg__TextureSetCreateForm.ts',
+    def: textureSetCreateForm as CreateFormDef,
+    examples: [
+      {
+        name: 'LITE textures',
+        values: {
+          category: 'SAND',
+          source: 'PACKINGS',
+          packing: 'LITE',
+          albedoRough: 'sand02_albedoRough',
+          normalHeight: 'sand02_normalHeight',
+        },
+      },
+      {
+        name: 'FULL textures in the toolkit',
+        id: 'cliffs03',
+        folder: 'src/toolkit/textures/cliffs03/',
+        values: {
+          category: 'CLIFF',
+          tileWidth: 4,
+          tileHeight: 4,
+          heightScale: 0.2,
+          packing: 'FULL',
+          albedoHeight: 'cliffs03_albedoHeight',
+          normal: 'cliffs03_normal',
+          orm: 'cliffs03_orm',
+        },
+      },
+      { name: 'MINIMAL', values: { packing: 'MINIMAL', albedoHeight: 'flat01_albedoHeight' } },
+      {
+        name: 'a generator, FULL',
+        values: {
+          source: 'PROCEDURAL',
+          generator: 'sandRipples',
+          seed: 7,
+          size: 512,
+          packing: 'FULL',
+        },
+      },
+    ],
+  },
+  {
+    file: 'src/_engine/kernel/assets/debug/_dbg__MaterialCreateForm.ts',
+    def: materialCreateForm as CreateFormDef,
+    examples: [
+      {
+        name: 'standard with its maps, double-sided',
+        values: {
+          plainType: 'STANDARD',
+          color: '#8a6a45',
+          map: 'rockAlbedo',
+          normalMap: 'rockNormal',
+          roughness: 0.85,
+          metalness: 0.1,
+          roughnessMap: 'rockRough',
+          side: '2',
+        },
+      },
+      {
+        name: 'basic, transparent (the lit maps left out)',
+        folder: 'src/app/materials/',
+        values: { plainType: 'BASIC', normalMap: 'ignored', roughness: 0.2, transparent: true },
+      },
+      {
+        name: 'TSL, a new file',
+        id: 'glowPanel',
+        values: { family: 'TSL', nodeType: 'BASICNODEMATERIAL', color: '#ffaa00' },
+      },
+      {
+        name: 'TSL, a new file over a texture set, in the toolkit',
+        id: 'sandSurface',
+        folder: 'src/toolkit/materials/sandSurface/',
+        values: { family: 'TSL', surface: 'sand01' },
+      },
+      {
+        name: 'TSL, an existing file with a surface',
+        values: {
+          family: 'TSL',
+          tslSource: 'FILE',
+          tslFile: 'src/app/scenes/createFormsTest/shared.tsl.ts',
+          surface: 'sand01',
+          side: '1',
+        },
+      },
+    ],
+  },
+  {
+    file: 'src/_engine/features/merging/debug/_dbg__MergeMaterialCreateForm.ts',
+    def: mergeMaterialCreateForm as CreateFormDef,
+    examples: [
+      {
+        name: 'four members, albedo and ORM at 512',
+        values: {
+          materials: ['ruinStone', 'ruinBrick', 'ruinMoss', 'ruinPlaster'],
+          size: 512,
+          normalMap: false,
+        },
+      },
+      {
+        name: 'two members with emissive, in the materials folder',
+        folder: 'src/app/materials/',
+        values: { materials: ['lampOn', 'lampOff'], emissiveMap: true },
+      },
+    ],
+  },
 ];
 
 /** The scene the forms are created in, as its JSON is before "Add to scene" */
@@ -157,8 +316,26 @@ const getGatheredType = (filePath: string) =>
 const toList = (value: string | readonly string[]) =>
   typeof value === 'string' ? [value] : [...value];
 
-const describeIssues = (filePath: string, issues: { path: string; message: string }[]) =>
+type Issue = { path: string; message: string };
+
+const describeIssues = (filePath: string, issues: Issue[]) =>
   issues.map((issue) => `${filePath}: ${issue.path || '(root)'}: ${issue.message}`);
+
+const isEmptyValue = (value: unknown) =>
+  value === '' || value === undefined || (Array.isArray(value) && !value.length);
+
+/**
+ * The issues the dialog would never send: a shown `required` field left empty is its own error
+ * first (p843: a texture array's `layers`, a texture set's slots have no default the schema takes)
+ */
+const dropEmptyRequiredIssues = (def: CreateFormDef, values: CreateValues, issues: Issue[]) => {
+  const shown = getShownFields(def.fields, values);
+  const empty = new Set(shown.filter((field) => field.required && isEmptyValue(values[field.key])));
+  return issues.filter((issue) => {
+    const field = findIssueField(shown, issue.path);
+    return !field || !empty.has(field);
+  });
+};
 
 /**
  * What's wrong with a form's writes for an example (its defaults without one), as the dialog would
@@ -190,9 +367,10 @@ const checkCreateForm = (def: CreateFormDef, example?: CreateExample): string[] 
     problems.push(`the id space doesn't hold its own type, ${type}`);
   }
 
+  const values = getCreateInitialValues(def, example?.values);
   let writes: ReturnType<typeof buildCreateWrites>;
   try {
-    writes = buildCreateWrites(def, getCreateInitialValues(def, example?.values), ctx);
+    writes = buildCreateWrites(def, values, ctx);
   } catch (err) {
     return [...problems, `toFiles threw: ${(err as Error).message}`];
   }
@@ -204,9 +382,8 @@ const checkCreateForm = (def: CreateFormDef, example?: CreateExample): string[] 
     const layoutError = getCreatedFileLayoutError(write.path);
     if (layoutError) problems.push(`${write.path}: ${layoutError}`);
     if ('json' in write) {
-      problems.push(
-        ...describeIssues(write.path, validateGatheredJson(write.path, write.json) ?? [])
-      );
+      const issues = validateGatheredJson(write.path, write.json) ?? [];
+      problems.push(...describeIssues(write.path, dropEmptyRequiredIssues(def, values, issues)));
     } else if ('template' in write) {
       try {
         checkTemplateWrite(write.path, write.template, write.vars);
@@ -332,6 +509,22 @@ describe('the forms’ check itself', () => {
     expect(checkCreateForm({ ...SAMPLE, suggestedFolders: () => ['src/app/junk/'] })).toEqual([
       expect.stringMatching(/^the folder src\/app\/junk\/: no layout rule/),
     ]);
+  });
+
+  it('leaves out the issues of a required field left empty, which the dialog refuses first', () => {
+    const withRequired: CreateFormDef = {
+      ...SAMPLE,
+      fields: [
+        { key: 'kind', jsonPath: 'camProps.type', kind: 'text', label: 'Kind', required: true },
+      ],
+      toFiles: (values, ctx) => [
+        { path: `${ctx.folder}${ctx.id}.camera.json`, json: { camProps: { type: values.kind } } },
+      ],
+    };
+    expect(checkCreateForm(withRequired)).toEqual([]);
+    expect(
+      checkCreateForm(withRequired, { name: 'filled wrong', values: { kind: 'FISHEYE' } })[0]
+    ).toMatch(/camProps\.type: /);
   });
 
   it('finds an id the index has, a type outside its id space, a missing schema', () => {

@@ -2473,6 +2473,7 @@ describe('p842 D5: the dev index', () => {
     'app/skyboxes/clear.skybox.json': { base: { type: 'COLOR', color: '#000000' } },
     'app/postFx/glow.postFx.json': { id: 'glow', tslFile: 'postFx/glow.tsl.ts' },
     'app/postFx/glow.tsl.ts': 'export const fxNode = () => null;\n',
+    'toolkit/terrain/procedural/dunes/dunes.generator.ts': 'export const generator = {};\n',
   };
   type IndexRow = Record<string, unknown> & { type: string; id: string };
   const indexOf = (isProduction = false) =>
@@ -2489,6 +2490,7 @@ describe('p842 D5: the dev index', () => {
       'textureAtlas:decals',
       'texture:decals.albedo',
       'texture:decals.mask',
+      'textureSetGenerator:dunes',
       'material:m',
       'skybox:clear',
       'fog:valley',
@@ -2505,6 +2507,10 @@ describe('p842 D5: the dev index', () => {
     expect(byId['material:m'].name).toBe('Material M');
     expect(byId['texture:decals.mask'].sourcePath).toBe(
       'src/app/textures/decals.textureAtlas.json'
+    );
+    // p843 D1: a texture set's form picks its generator
+    expect(byId['textureSetGenerator:dunes'].sourcePath).toBe(
+      'src/toolkit/terrain/procedural/dunes/dunes.generator.ts'
     );
   });
 
