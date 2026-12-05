@@ -1,4 +1,4 @@
-Status: in progress | Phases 1-3 implemented
+Status: implemented (Phases 1-4)
 Category: Debugger, Scenes
 Epic: p840_create-and-save-item-or-entity.md
 Related: `src/_engine/kernel/scene/CLAUDE.md` (scene loads, `?startScene`), `devTools/gather/CLAUDE.md`, `devTools/layout/CLAUDE.md` (the scene folders), `src/_engine/debug/CLAUDE.md` (the scenes listing)
@@ -184,7 +184,7 @@ As built:
 - `src/_engine/kernel/scene/CLAUDE.md` has a paragraph of its own for a scene made from the
   debugger, after the reload scene's.
 
-### Phase 4: Versions and done
+### Phase 4: Versions and done — done
 
 `package.json` (an engine minor), `CHANGELOG.md` (Engine, Project), and
 `yarn checkVersions --against main`. Mark the plan done.

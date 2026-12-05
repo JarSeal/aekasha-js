@@ -4,6 +4,33 @@ One entry per branch merged to `main`, newest first, written in that branch's PR
 
 Earlier releases are only recorded in the git history.
 
+## 2026-12-05 — p844_create-scenes-and-scene-entries (p844 Phases 1-4)
+
+Create scenes and fill their lists from the debugger (p844, the p840 epic's fourth child). The Plus menu's Scene group gains "Scene…", also a "Create scene…" button in the Debug tools tab's scenes folder: it writes `src/app/scenes/<id>/` with the scene JSON and an empty scene file, starting empty, with a camera, lights and a ground, or with another scene's lists of ids, and the page reloads into the new scene. "Add to scene…", at the end of the Plus menu and of each tab's Create menu ("Add existing to scene…"), edits a scene JSON's lists of ids with a picker per list: add an asset that exists, or take one out.
+
+### Engine 6.43.0 (Sunset)
+
+**Added**
+
+- The scene form (Plus menu → Scene, and the Debug tools tab's "Change scene and debug start scene" folder): id (letters, digits and `_`: it names the code), name, description, and what it starts with: **Empty** (only the id, `sceneFile`, name and description), **Basic** (inline: a perspective camera at (0, 3, 8) looking at the origin, an ambient light, a shadow-casting sun and a 20 m ground, their ids the scene's own) or **Copy of** another scene (its lists of ids, never its inline entries, save entries or code). Its folder is fixed, `src/app/scenes/<id>/`, which the layout rules allow. "Create and open" opens the scene file, and "Open the new scene after the reload" (on) starts the new scene after the gather's reload, as `?startScene=` would, without changing the URL.
+- `openAddToSceneDialog(opts?)` on `aekasha/debug`, with `AddToSceneDialogOpts` (`sceneId`, default the current scene; `lists`, default every list): the "Add to scene" dialog. A picker per scene list that takes ids (18, grouped Scene, Rendering, Assets and World as the Plus menu is), each starting with the scene's ids, shown when the scene has something in it or the app has an asset of its type. Entries written inline are named in the list's hint and kept as they are; picking an id the scene has inline is an error. Save checks the JSON against the scene schema on the server, then writes it against the file as it was read (`CONFLICT` when it changed since): new ids at the end of their lists, an emptied list removed. The page reloads on the same scene. A scene made in code has no JSON: a toast says so.
+- "Add to scene…" at the end of the Plus menu, and "Add existing to scene…" at the end of a tab's Create menu for the lists of its forms' types.
+- `CreateFormDef`'s `isFolderFixed` (the folder shown read only, `defaultFolder` with the id typed), `openInEditor: 'JSON' | 'CODE'` ("Create and open" opens the first template write's file) and `reloadSceneId(values, ctx)` (the scene the reload starts).
+- `DevIndexRow.sceneLists`: a scene row's lists of ids as its own JSON has them.
+
+**Changed**
+
+- A drawer tab's Create button is a menu whenever its forms' types have a scene list, which is every tab that has one now (Cameras, Lights, Fog, Sky box, PostFX, Assets, Merging, Text, Decals): one form's dialog opened at once is left for a form whose type has no list.
+- The docs: `src/_engine/debug/CLAUDE.md`'s Create forms (the scene form, the three form fields, the Add to scene dialog and its menus), `src/_engine/kernel/scene/CLAUDE.md` (a scene made from the debugger, the reload's scene), the debug suite feature page's new A new scene and Adding to a scene sections, the Scenes and assets page, the root `CLAUDE.md`'s Debug system and the readme.
+
+### Project
+
+**Added**
+
+- The dev files template `sceneFile` (`<sceneId>.ts`, a plain `.ts` suffix: a JSDoc naming the scene's JSON and an empty `export const scene = async () => {}`). `templates.test.ts` parses every rendered template with the project's `tsconfig.json` options.
+- The dev index's scene rows carry `sceneLists` (`getSceneLists`, `devTools/gather/devIndex.ts`): each list's string ids, inline items, empty lists and save entries left out.
+- `devTools/gather/createForms.test.ts` has the scene form's examples (each starter) and checks the Add to scene dialog's lists are exactly the scene schema's arrays that take ids.
+
 ## 2026-12-05 — p843_create-forms-for-assets (p843 Phases 1-8)
 
 Create every asset type from the debugger (p843, the p840 epic's third child). The Plus menu gains textures, texture arrays, texture sets, materials, merge materials, geometries (primitives or merged parts), meshes, imported models, fonts, decal sets, scatters and terrain blocks, each on its tab's Create button too, and the material editor's list starts with a "New material" card. "Add to scene" also lists the assets a new mesh names. The id pickers show a preview per row: the texture itself (a KTX2 drawn on the GPU when its row scrolls into view, two at a time), a texture set's or material's colour, a font's sample, else the type's icon. A new texture, material or font is encoded by the dev server before the page reloads.
