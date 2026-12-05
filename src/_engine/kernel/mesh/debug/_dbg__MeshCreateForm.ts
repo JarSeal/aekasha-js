@@ -7,14 +7,14 @@
 // (`devTools/gather/createForms.test.ts`) runs it against the mesh schema. `_dbg__Assets.ts` registers it with the Assets tab's id.
 import type {
   CreateContext,
-  CreateFormDef,
+  CreateFileFormDef,
   CreateSceneRef,
   CreateValues,
 } from '../../../debug/CreateForms';
 import { getGeometrySceneRefs } from '../../../debug/create/_dbg__CreateFiles';
 
 /** The mesh form's values (`geo` and `mat` ids, `''` for none) */
-type MeshCreateValues = {
+export type MeshCreateValues = {
   geo: string;
   mat: string;
   castShadow: boolean;
@@ -58,7 +58,7 @@ const getSceneRefs = (values: MeshCreateValues, ctx: CreateContext): CreateScene
 ];
 
 /** The Create dialog's form of a `*.mesh.json`. */
-export const meshCreateForm: CreateFormDef<MeshCreateValues> = {
+export const meshCreateForm: CreateFileFormDef<MeshCreateValues> = {
   type: 'mesh',
   label: 'Mesh',
   group: 'GEOMETRY_AND_MESHES',

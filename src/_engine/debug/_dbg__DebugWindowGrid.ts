@@ -118,13 +118,17 @@ const SOURCE_LABELS: Record<NonNullable<EntityDebugData['source']>, string> = {
   CODE: 'Code',
 };
 
+/** The "Origin" row: where an entity's creation props came from, its `DEBUG_DATA.source` */
+export const getOriginRowItem = (source: EntityDebugData['source']) =>
+  getInfoRowItem('Origin', source ? SOURCE_LABELS[source] : 'Unknown');
+
 // p150
 /**
  * Where an edited entity's values come from, after its info rows: its origin, whether its
  * edits are saved, the saved values in force and the order they apply in.
  */
 export const getValueSourceItems = (info: DebugValueSourceInfo): PropertyGridItem[] => [
-  getInfoRowItem('Origin', info.source ? SOURCE_LABELS[info.source] : 'Unknown'),
+  getOriginRowItem(info.source),
   ...(info.file ? [getFileRowItem('File', info.file)] : []),
   getInfoRowItem('Persistable', info.persistable ? 'Yes' : 'No, no app ID set'),
   ...(info.persistable

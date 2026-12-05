@@ -424,6 +424,8 @@ export type DevIndexRow = {
   /** A scene's lists of ids as its own JSON has them (without its save entries, inline items left
    * out), by list (`{ cameras: ['mainCamera'] }`): what a new scene copies */
   sceneLists?: Record<string, string[]>;
+  /** A geometry's `type` (`BOX`, `SPHERE`, `MERGED`, …): what a collider shaped like it is */
+  geometryType?: string;
 };
 
 /**

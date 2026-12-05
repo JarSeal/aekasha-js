@@ -1,7 +1,8 @@
 // The Physics API tab (p806 D11's split): the world's boot and live settings, the live readouts'
 // folders (_dbg__PhysicsTabFolders.ts), the world bounds' folder and exits list
 // (_dbg__PhysicsWorldBounds.ts) and the physics entities' list, whose rows open the entity's edit
-// window (_dbg__PhysicsEntityWindow.ts, imported here so its kind registers with the tab).
+// window (_dbg__PhysicsEntityWindow.ts, imported here so its kind registers with the tab), and
+// physics' Create forms (p845 D6).
 import {
   createDebuggerTab,
   debuggerListCMP,
@@ -10,11 +11,12 @@ import {
   type DebuggerListItem,
   type DebuggerPaneItem,
 } from '../../../debug/DebuggerGUI';
+import { registerCreateForm } from '../../../debug/CreateForms';
 import { lsRemoveItem } from '../../../utils/LocalAndSessionStorage';
 import { getDraggableWindowsOfKind } from '../../../ui/overlays/windows/DraggableWindow';
 import { createClearTabLSButton, lsKeyHasData } from '../../../debug/_dbg__ClearLSButtons';
 import { getConfig } from '../../../kernel/config/Config';
-import { getECSWorld } from '../../../kernel/ecs/ECS';
+import { getECSWorld, getStableAppId } from '../../../kernel/ecs/ECS';
 import { getPhysicsState, getPhysicsWorld, isPhysicsWorldEnabled } from '../PhysicsState';
 import { getResolvedTransportMode } from '../PhysicsWorld';
 import type { PhysicsState, PhysicsWorkerTarget } from '../types/PhysicsConfigTypes';
@@ -49,6 +51,9 @@ import {
   togglePhysicsEntityWireframe,
 } from './_dbg__PhysicsEntityWindow';
 import { applySettingToWorld, copySetting, recordSettingChange } from './_dbg__PhysicsSettingsUndo';
+import { physicsBodyCreateForm } from './_dbg__PhysicsBodyCreateForm';
+import { createPhysicsJointCreateForm } from './_dbg__PhysicsJointCreateForm';
+import { physicsMeshCreateForm } from './_dbg__PhysicsMeshCreateForm';
 import {
   getBodiesFolder,
   getDeterminismProbeFolder,
@@ -340,6 +345,15 @@ const getPhysicsEntitiesList = () =>
     },
   });
 
+// p845 D6
+/** The joint form's body pickers: the fixed app ids of the default world's physics entities, sorted
+ * (a generated one changes on every load, so a joint can't name it) */
+const getJointBodyIds = () =>
+  getAllPhysicsEntityIds()
+    .map((entityId) => getStableAppId(entityId))
+    .filter((appId): appId is string => appId !== undefined)
+    .sort((a, b) => a.localeCompare(b));
+
 /** Every LS key the tab owns, so its one clear button leaves nothing behind */
 const TAB_LS_KEYS = [
   PHYSICS_LS_KEY,
@@ -419,4 +433,12 @@ export const _createPhysicsAPIDebugGUI = () => {
 
   // Hydrated at registration (the same values _hydratePhysicsLiveSettings restored at boot)
   state.timestepRatio = 1 / (state.timestep || 60);
+
+  // p845 D6: the Create forms, on the Plus menu's Physics group and the tab's Create button
+  registerCreateForm({ ...physicsMeshCreateForm, tabIds: [PHYSICS_TAB_ID] });
+  registerCreateForm({ ...physicsBodyCreateForm, tabIds: [PHYSICS_TAB_ID] });
+  registerCreateForm({
+    ...createPhysicsJointCreateForm(getJointBodyIds),
+    tabIds: [PHYSICS_TAB_ID],
+  });
 };

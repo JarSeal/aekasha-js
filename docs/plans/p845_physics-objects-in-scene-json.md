@@ -1,4 +1,4 @@
-Status: in progress | Phases 1-6 implemented
+Status: in progress | Phases 1-7 implemented
 Category: Physics, Assets
 Epic: p840_create-and-save-item-or-entity.md
 Blocks: p846_character-assets-in-json.md (the data collider and world bounds shapes, the spawn pattern)
@@ -434,17 +434,90 @@ As built:
   `scenes.config.ts` entry got a snapshot tolerance (`maxChangedRatio: 0.006`) with that reason,
   and its comment no longer says the snapshot is the load's.
 
-### Phase 7: The debugger
+### Phase 7: The debugger — done
 
 1. The source row and file link in the entity window.
 2. The three Create forms (D6) and their examples in the forms' test.
+
+As built:
+
+- **Grounding that had moved:** the Create dialog wrote new files only (its first write the JSON at
+  `<folder><id><suffix>`, which the forms' test asserted), and p844's Add to scene edits lists of
+  ids, not items, so D6's two scene entry forms needed a second kind of form (7.3). The file link
+  lookup (`findSceneAssetSource`) didn't find an inline mesh (its id is `props.appId`). A form saw
+  only the dev index's type, id and path, not a geometry's type.
+- **The entity window** (`_dbg__PhysicsEntityWindow.ts`): after the Collider row, Origin
+  (`getOriginRowItem`, new in `_dbg__DebugWindowGrid.ts` and used by `getValueSourceItems`) and File
+  (a `getFileRowItem` read on every refresh, a `SCENE_JSON` body only). Not `getValueSourceItems`'
+  persistence rows: the window keeps no edits. The lookup is `_dbg__PhysicsEntitySource.ts`'
+  `findPhysicsEntitySource(sceneId, appId)`: the scene JSON at a `physicsBodies` entry's `"id"`,
+  else `findSceneAssetSource` on `meshes` (the mesh's file, or the scene JSON at the inline mesh's
+  `"appId"`: `_dbg__SaveEntries.ts`' `PROPS_KEYS` gained `meshes: 'props'`, `SceneAssetKind` a
+  meshes entry; nothing else reads the meshes list by id).
+- **The dev index's `geometryType`** (`devIndex.ts`, `DevIndexRow.geometryType?`, additive on the
+  public type): a geometry row's `geoProps.type`. Its `name` is read from `geoProps` too (it never
+  was: geometry pickers now show names).
+- **"Physics mesh object…"** (`_dbg__PhysicsMeshCreateForm.ts`, a `CreateFileFormDef` over the mesh
+  form's descriptor and fields, `MeshCreateValues` exported): body type (Dynamic by default; Fixed
+  writes no `body`), the shape ("From the geometry", the default: `BOX`, `SPHERE` → `BALL`,
+  `CAPSULE`, `CONE`, `CYLINDER` from `geometryType`; a `MERGED` geometry, an imported piece or an
+  inline one makes `toFiles` throw "choose a shape", shown in "Will create"; an empty geometry
+  writes `BOX`, its required error showing first), friction, restitution, density (written only off
+  0.5 / 0 / 1) and the sensor flag; no sizes (the spawn's). The dialog has no section headings, so
+  the physics fields follow the mesh's.
+- **Scene entry forms in the Create dialog** (7.3): `CreateFormDef` is a union of
+  `CreateFileFormDef` (`kind?: 'FILE'`, every form before it unchanged) and
+  `CreateSceneEntryFormDef` (`kind: 'SCENE_ENTRY'`, `entryList`, `toEntry`, `takenIds?(scene)`;
+  fields' `jsonPath`s relative to the entry), on `CreateFormBase`; all four on `aekasha/debug`.
+  Pure helpers in `_dbg__CreateFiles.ts` (`isSceneEntryForm`, `getSceneEntryIds`,
+  `validateSceneEntryId`, `addSceneEntry`, `getSceneEntryIssuePath`). The dialog: no Folder or "Add
+  to scene", "Will change" with `<scene JSON> (an entry in <list>)`, the submit reading the scene
+  JSON, appending, dry run, write against its hash; an issue in the entry on its field, a toast,
+  "Create and open" at `"id": "<id>"`, Create off without a scene JSON file. `addSceneEntry` refuses
+  a scene whose latest save entry replaces the list (the new entry wouldn't show; no save source
+  writes `physicsBodies` or `joints`, so this is a hand-written entry's case). The dialog was 858
+  lines after it: `_dbg__CreateReload.ts` (the reload holds) and `_dbg__CreateDiscard.ts` (the
+  "Discard?" question) split out. The mesh and scene forms are typed `CreateFileFormDef` (others
+  read their file fields); `getFormSceneLists` leaves out entry forms.
+- **"Physics body (no mesh)…"** (`_dbg__PhysicsBodyCreateForm.ts`): name, position, rotation
+  (degrees in the form), body type (Fixed by default), the shape with its sizes (each above 0;
+  each variant its own descriptors, the dialog keys controls by descriptor), the material and
+  sensor fields (`_dbg__PhysicsColliderFields.ts`, shared with the mesh form) and collision events.
+  `takenIds`: the scene's cameras', lights' and meshes' app ids (the props', else the entity's),
+  its texts' and placed decals' ids.
+- **"Joint…"** (`_dbg__PhysicsJointCreateForm.ts`, `createPhysicsJointCreateForm(getBodyIds)`): the
+  kind; Body 1 / Body 2 (`allowCustom` selects over the getter, read on every open; the tab passes
+  the default world's physics entities' fixed app ids, sorted; Body 2 equal to Body 1 refused); the
+  anchors; the type (Revolute by default) and its fields (an axis, not zero; a rope's length; a
+  spring's rest length, stiffness and damping; a generic joint's locked axes, a `multiSelect` of
+  `JOINT_AXES`); "The two bodies collide" (`false` written only). An impulse revolute or prismatic
+  joint's limits and motor behind toggles, a revolute's angles in degrees, a prismatic's in metres
+  (separate keys per type, so each keeps its defaults), the motor's values written only when not
+  0. A multibody joint's other types are the Type field's error (the options can't depend on the
+  kind). `JOINT_AXES` and `MULTIBODY_TYPES` are exported from `PhysicsSchema.ts` (`@internal`).
+- **Registration:** `_createPhysicsAPIDebugGUI` registers the three with `tabIds:
+  [PHYSICS_TAB_ID]`, group `PHYSICS` (the Plus menu's Physics group, the tab's Create menu with
+  "Add existing to scene…" for meshes).
+- **Tests:** `_dbg__PhysicsEntitySource.test.ts`, the window's Origin and File case (the debug env
+  mocked: `DEBUG_DATA` is stored only there), a mesh case in `_dbg__SaveEntries.test.ts`, the
+  geometry row in `gather.test.ts`, the entry helpers in `_dbg__CreateFiles.test.ts`, six entry
+  form cases in `_dbg__CreateDialog.test.ts`, and in `createForms.test.ts` the three forms'
+  examples (an entry form's through the scene schema, `checkSceneEntryForm`, with a sample for the
+  check's own test) and a describe per form's output. The three forms (not the shared fields:
+  the test lists direct imports) are on `engineImports.test.ts`' list.
+- **For Phase 8:** the Hub's debugger page covers scene entry forms (`CreateSceneEntryFormDef`,
+  its dialog) beside the Physics Create menu, and `CreateFormDef`'s union; the API baseline
+  (`yarn verify:baselines --update`) records the four new `aekasha/debug` types and
+  `DevIndexRow.geometryType`.
 
 ### Phase 8: Hub and docs
 
 1. The Hub's physics page: physics in JSON (a mesh's `physics`, `physicsBodies`, `joints`, the
    groups), with snippets from `physicsJson`, and from `physicsJsonCode` where a page shows the
    same object in code (a `#region` per object in its scene file). The debugger page: the Physics
-   Create menu. Physics' `CLAUDE.md` gets Phase 6's sizes rule (a mesh's primitive collider from
+   Create menu, the entity window's source rows, and scene entry forms (`CreateSceneEntryFormDef`:
+   an app's own entry form, its dialog). `yarn verify:baselines --update` for the `aekasha/debug`
+   API (Phase 7's types). Physics' `CLAUDE.md` gets Phase 6's sizes rule (a mesh's primitive collider from
    its geometry's `createGeometry` params first, as code's) and the two scenes as its verification.
 2. `src/_engine/features/physics/CLAUDE.md` (the data shapes, the spawn's determinism),
    `src/_engine/kernel/scene/CLAUDE.md` (what a load builds), and `readme.md`: the roadmap item

@@ -1,7 +1,8 @@
 import { describe, expect, it } from 'vitest';
-import type { CreateField, CreateFormDef } from '../CreateForms';
+import type { CreateField, CreateFormDef, CreateSceneEntryFormDef } from '../CreateForms';
 import type { DevIndexRow } from '../DevFilesProtocol';
 import {
+  addSceneEntry,
   addToSceneLists,
   buildCreateWrites,
   findIssueField,
@@ -12,14 +13,18 @@ import {
   getJsonRelativePath,
   getRecordIssueText,
   getSceneAdditions,
+  getSceneEntryIds,
+  getSceneEntryIssuePath,
   getSchemaRef,
   getShownFields,
   isCreateFieldShown,
+  isSceneEntryForm,
   normalizeCreateFolder,
   parseJsonObjectText,
   validateCreateFolder,
   validateCreateId,
   validateJsonObjectText,
+  validateSceneEntryId,
 } from './_dbg__CreateFiles';
 
 const FOV: CreateField = { key: 'fov', jsonPath: 'camProps.fov', kind: 'number', label: 'FOV' };
@@ -335,5 +340,81 @@ describe('the Create dialog without a page (p842 D2, D3)', () => {
     expect(getGeometrySceneRefs('codeMade', index)).toEqual([]);
     expect(getGeometrySceneRefs('other/Pebble', index)).toEqual([]);
     expect(getGeometrySceneRefs('', index)).toEqual([]);
+  });
+});
+
+// p845 D6
+describe('a scene entry form’s logic', () => {
+  const TRIGGER: CreateSceneEntryFormDef = {
+    kind: 'SCENE_ENTRY',
+    type: 'trigger',
+    label: 'Trigger',
+    group: 'PHYSICS',
+    fields: [],
+    entryList: 'physicsBodies',
+    toEntry: (_values, ctx) => ({ id: ctx.id, colliders: [] }),
+    // A mesh's app id is taken too
+    takenIds: (scene) =>
+      ((scene.meshes ?? []) as { props: { appId: string } }[]).map((mesh) => mesh.props.appId),
+  };
+  const SCENE = {
+    physicsBodies: [{ id: 'wall' }, { name: 'no id' }],
+    meshes: [{ props: { appId: 'crate' } }],
+  };
+
+  it('tells a scene entry form from a file form', () => {
+    expect(isSceneEntryForm(TRIGGER)).toBe(true);
+    expect(isSceneEntryForm(DEF)).toBe(false);
+  });
+
+  it('checks the id: its format, the list’s ids and the form’s taken ids', () => {
+    expect(getSceneEntryIds(SCENE, 'physicsBodies')).toEqual(['wall']);
+    expect(getSceneEntryIds(SCENE, 'joints')).toEqual([]);
+    expect(validateSceneEntryId(TRIGGER, SCENE, 'gate')).toBeNull();
+    expect(validateSceneEntryId(TRIGGER, SCENE, '')).toBe('Enter an id');
+    expect(validateSceneEntryId(TRIGGER, SCENE, '1st')).toMatch(/^An id starts with a letter/);
+    expect(validateSceneEntryId(TRIGGER, SCENE, 'wall')).toBe(
+      '“wall” is taken by another of the scene’s physicsBodies'
+    );
+    expect(validateSceneEntryId(TRIGGER, SCENE, 'crate')).toBe(
+      '“crate” is taken by an entity of the scene'
+    );
+    // No scene data: the format only
+    expect(validateSceneEntryId(TRIGGER, undefined, 'wall')).toBeNull();
+  });
+
+  it('appends the entry to its list, made when missing, the rest as read', () => {
+    const json = { id: 'forest', physicsBodies: [{ id: 'wall' }], __saveData: { other: [{}] } };
+    expect(addSceneEntry(json, 'forest', 'physicsBodies', { id: 'gate' })).toEqual({
+      json: { ...json, physicsBodies: [{ id: 'wall' }, { id: 'gate' }] },
+      index: 1,
+    });
+    expect(addSceneEntry({ id: 'forest' }, 'forest', 'joints', { id: 'hinge' })).toEqual({
+      json: { id: 'forest', joints: [{ id: 'hinge' }] },
+      index: 0,
+    });
+  });
+
+  it('refuses a JSON that isn’t an object, a key that isn’t a list, a save entry replacing it', () => {
+    expect(() => addSceneEntry([], 'forest', 'joints', {})).toThrow('isn’t an object');
+    expect(() => addSceneEntry({ joints: {} }, 'forest', 'joints', {})).toThrow(
+      'the scene JSON’s "joints" isn’t a list'
+    );
+    const saved = { __saveData: { forest: [{ joints: [] }] } };
+    expect(() => addSceneEntry(saved, 'forest', 'joints', {})).toThrow(
+      'the scene’s latest save entry replaces its "joints": edit the JSON'
+    );
+    // Another scene's entry doesn't count
+    expect(addSceneEntry(saved, 'desert', 'joints', {}).index).toBe(0);
+  });
+
+  it('finds a schema issue’s path inside the new entry', () => {
+    expect(getSceneEntryIssuePath('physicsBodies', 2, 'physicsBodies.2.colliders.0.hx')).toBe(
+      'colliders.0.hx'
+    );
+    expect(getSceneEntryIssuePath('physicsBodies', 2, 'physicsBodies.2')).toBe('');
+    expect(getSceneEntryIssuePath('physicsBodies', 2, 'physicsBodies.1.id')).toBeNull();
+    expect(getSceneEntryIssuePath('physicsBodies', 2, 'physicsBodies.20.id')).toBeNull();
+    expect(getSceneEntryIssuePath('physicsBodies', 2, 'cameras.0')).toBeNull();
   });
 });

@@ -455,8 +455,17 @@ const ScenePhysicsBodiesSchema = z
 
 // p845 D4: a scene's joints, between bodies named by app id (a mesh's or a physicsBodies entry's)
 
-const JOINT_AXES = ['LinX', 'LinY', 'LinZ', 'AngX', 'AngY', 'AngZ'] as const;
-const MULTIBODY_TYPES: readonly string[] = ['FIXED', 'REVOLUTE', 'PRISMATIC', 'SPHERICAL'];
+/**
+ * A `GENERIC` joint's axis names, in `JointAxesMask`'s bit order. The schema's and the joint's
+ * create form's.
+ * @internal
+ */
+export const JOINT_AXES = ['LinX', 'LinY', 'LinZ', 'AngX', 'AngY', 'AngZ'] as const;
+/**
+ * The joint types a `MULTIBODY` joint can be. The schema's and the joint's create form's.
+ * @internal
+ */
+export const MULTIBODY_TYPES: readonly string[] = ['FIXED', 'REVOLUTE', 'PRISMATIC', 'SPHERICAL'];
 
 /** Every joint's fields but its type's */
 const JOINT_FIELDS = {

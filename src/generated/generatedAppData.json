@@ -63093,47 +63093,65 @@
     {
       "type": "geometry",
       "id": "lodShowcaseSphereLod0",
-      "sourcePath": "src/app/scenes/lodShowcase/lodShowcaseSphereLod0.geometry.json"
+      "name": "LOD showcase sphere, level 0",
+      "sourcePath": "src/app/scenes/lodShowcase/lodShowcaseSphereLod0.geometry.json",
+      "geometryType": "SPHERE"
     },
     {
       "type": "geometry",
       "id": "lodShowcaseSphereLod1",
-      "sourcePath": "src/app/scenes/lodShowcase/lodShowcaseSphereLod1.geometry.json"
+      "name": "LOD showcase sphere, level 1",
+      "sourcePath": "src/app/scenes/lodShowcase/lodShowcaseSphereLod1.geometry.json",
+      "geometryType": "SPHERE"
     },
     {
       "type": "geometry",
       "id": "lodShowcaseSphereLod2",
-      "sourcePath": "src/app/scenes/lodShowcase/lodShowcaseSphereLod2.geometry.json"
+      "name": "LOD showcase sphere, level 2",
+      "sourcePath": "src/app/scenes/lodShowcase/lodShowcaseSphereLod2.geometry.json",
+      "geometryType": "SPHERE"
     },
     {
       "type": "geometry",
       "id": "scatterTestBoulder",
-      "sourcePath": "src/app/scenes/scatterTest/scatterTestBoulder.geometry.json"
+      "name": "Test boulder",
+      "sourcePath": "src/app/scenes/scatterTest/scatterTestBoulder.geometry.json",
+      "geometryType": "SPHERE"
     },
     {
       "type": "geometry",
       "id": "scatterTestPebbleA",
-      "sourcePath": "src/app/scenes/scatterTest/scatterTestPebbleA.geometry.json"
+      "name": "Test pebble A",
+      "sourcePath": "src/app/scenes/scatterTest/scatterTestPebbleA.geometry.json",
+      "geometryType": "SPHERE"
     },
     {
       "type": "geometry",
       "id": "scatterTestPebbleB",
-      "sourcePath": "src/app/scenes/scatterTest/scatterTestPebbleB.geometry.json"
+      "name": "Test pebble B",
+      "sourcePath": "src/app/scenes/scatterTest/scatterTestPebbleB.geometry.json",
+      "geometryType": "SPHERE"
     },
     {
       "type": "geometry",
       "id": "scatterTestSlab",
-      "sourcePath": "src/app/scenes/scatterTest/scatterTestSlab.geometry.json"
+      "name": "Test slab",
+      "sourcePath": "src/app/scenes/scatterTest/scatterTestSlab.geometry.json",
+      "geometryType": "BOX"
     },
     {
       "type": "geometry",
       "id": "testSphere",
-      "sourcePath": "src/app/scenes/sceneTestECS/testSphere.geometry.json"
+      "name": "Test sphere",
+      "sourcePath": "src/app/scenes/sceneTestECS/testSphere.geometry.json",
+      "geometryType": "SPHERE"
     },
     {
       "type": "geometry",
       "id": "p371SymbolTrio",
-      "sourcePath": "src/app/scenes/testDebugScene/p371SymbolTrio.geometry.json"
+      "name": "Symbol trio (MERGED)",
+      "sourcePath": "src/app/scenes/testDebugScene/p371SymbolTrio.geometry.json",
+      "geometryType": "MERGED"
     },
     {
       "type": "texture",

@@ -1,12 +1,15 @@
 // The Create dialog's logic without a page (p842 D2, D3): a form's first values, the id's and the
 // folder's checks against the dev index, the writes the dialog sends (`toFiles` with the `$schema`
-// and `expectedHash: null`), and which field a schema issue belongs to. Imports types only, so the
-// forms' test (`devTools/`) runs a form's writes through it as the dialog does.
+// and `expectedHash: null`), and which field a schema issue belongs to; a scene entry form's id
+// check, entry and issue paths (p845 D6). Imports types only, so the forms' test (`devTools/`)
+// runs a form's writes through it as the dialog does.
 import type {
   CreateContext,
   CreateField,
   CreateFieldOption,
+  CreateFileFormDef,
   CreateFormDef,
+  CreateSceneEntryFormDef,
   CreateSceneRef,
   CreateValues,
   CreateWrite,
@@ -210,22 +213,28 @@ export const findTakenId = (
   return index.find((row) => row.id === id && types.includes(row.type));
 };
 
+/** Why an id's text can't be one (empty, its format), or null */
+const validateIdFormat = (id: string) => {
+  if (!id) return 'Enter an id';
+  return CREATE_ID_PATTERN.test(id)
+    ? null
+    : 'An id starts with a letter, then letters, digits, `_` and `-`';
+};
+
 /** Why an id can't be the new file's (empty, its format, taken in the id space), or null */
 export const validateCreateId = (
-  def: CreateFormDef,
+  def: CreateFileFormDef,
   index: readonly DevIndexRow[],
   id: string
 ): string | null => {
-  if (!id) return 'Enter an id';
-  if (!CREATE_ID_PATTERN.test(id)) {
-    return 'An id starts with a letter, then letters, digits, `_` and `-`';
-  }
+  const formatError = validateIdFormat(id);
+  if (formatError) return formatError;
   const taken = findTakenId(index, def.idSpace, id);
   return taken ? `“${id}” is taken by ${taken.sourcePath}` : null;
 };
 
 /** The JSON's path a form writes: `<folder><id><suffix>` */
-export const getCreatePath = (def: CreateFormDef, ctx: Pick<CreateContext, 'folder' | 'id'>) =>
+export const getCreatePath = (def: CreateFileFormDef, ctx: Pick<CreateContext, 'folder' | 'id'>) =>
   `${ctx.folder}${ctx.id}${def.suffix}`;
 
 /** A `$schema` relative to the file, as the other asset JSONs' (`../../../.schemas/fog.schema.json`) */
@@ -236,7 +245,7 @@ const isObj = (value: unknown): value is Record<string, unknown> =>
   typeof value === 'object' && value !== null && !Array.isArray(value);
 
 /** A form's JSON write with its `$schema` first (a JSON that isn't an object is left as it is) */
-const withSchemaRef = (def: CreateFormDef, write: CreateWrite): CreateWrite => {
+const withSchemaRef = (def: CreateFileFormDef, write: CreateWrite): CreateWrite => {
   if (!def.schema || !('json' in write) || !isObj(write.json)) return write;
   const json: Record<string, unknown> = { $schema: getSchemaRef(write.path, def.schema) };
   for (const [key, value] of Object.entries(write.json)) {
@@ -250,7 +259,7 @@ const withSchemaRef = (def: CreateFormDef, write: CreateWrite): CreateWrite => {
  * created (`expectedHash: null`).
  */
 export const buildCreateWrites = (
-  def: CreateFormDef,
+  def: CreateFileFormDef,
   values: CreateValues,
   ctx: CreateContext
 ): DevFileWrite[] =>
@@ -263,7 +272,7 @@ export const buildCreateWrites = (
 /** The file "Create and open" opens: the JSON, or with `openInEditor: 'CODE'` the first template
  * write's file (the JSON when there's none) */
 export const getCreateOpenPath = (
-  def: CreateFormDef,
+  def: CreateFileFormDef,
   writes: readonly (CreateWrite | DevFileWrite)[]
 ) => {
   const code = def.openInEditor === 'CODE' ? writes.find((write) => 'template' in write) : null;
@@ -276,7 +285,7 @@ export const getCreateOpenPath = (
  * empty id and one given twice left out. None without a `sceneList`.
  */
 export const getSceneAdditions = (
-  def: CreateFormDef,
+  def: CreateFileFormDef,
   values: CreateValues,
   ctx: CreateContext
 ): CreateSceneRef[] => {
@@ -362,4 +371,70 @@ export const findIssueField = (
     }
   }
   return found;
+};
+
+// p845 D6
+/** Whether a form writes an entry of the scene JSON, not a file */
+export const isSceneEntryForm = (def: CreateFormDef): def is CreateSceneEntryFormDef =>
+  def.kind === 'SCENE_ENTRY';
+
+/** The ids a scene's list's entries have (their `id`), in a scene's data or its JSON */
+export const getSceneEntryIds = (scene: unknown, list: string): string[] => {
+  const items = isObj(scene) ? scene[list] : undefined;
+  return Array.isArray(items)
+    ? items.flatMap((item) => (isObj(item) && typeof item.id === 'string' ? [item.id] : []))
+    : [];
+};
+
+/**
+ * Why an id can't be a new scene entry's (empty, its format, an entry of the list has it, or the
+ * form's `takenIds`), or null. `scene` is the scene's data (the development data's), undefined
+ * when it isn't there.
+ */
+export const validateSceneEntryId = (
+  def: CreateSceneEntryFormDef,
+  scene: Record<string, unknown> | undefined,
+  id: string
+): string | null => {
+  const formatError = validateIdFormat(id);
+  if (formatError || !scene) return formatError;
+  if (getSceneEntryIds(scene, def.entryList).includes(id)) {
+    return `“${id}” is taken by another of the scene’s ${def.entryList}`;
+  }
+  return def.takenIds?.(scene).includes(id) ? `“${id}” is taken by an entity of the scene` : null;
+};
+
+/**
+ * A scene JSON with the entry appended to its list (made when missing), and the entry's index;
+ * the rest as it was read (its `__saveData` too). Throws when the JSON isn't an object, the key
+ * isn't a list, or the scene's latest save entry replaces the list (the new entry wouldn't show).
+ */
+export const addSceneEntry = (
+  json: unknown,
+  sceneId: string,
+  list: string,
+  entry: Record<string, unknown>
+): { json: Record<string, unknown>; index: number } => {
+  if (!isObj(json)) throw new Error('the scene JSON isn’t an object');
+  const items = json[list];
+  if (items !== undefined && !Array.isArray(items)) {
+    throw new Error(`the scene JSON’s "${list}" isn’t a list`);
+  }
+  const saveData = isObj(json.__saveData) ? json.__saveData[sceneId] : undefined;
+  const latest: unknown = Array.isArray(saveData) ? saveData[0] : undefined;
+  if (isObj(latest) && list in latest) {
+    throw new Error(`the scene’s latest save entry replaces its "${list}": edit the JSON`);
+  }
+  const next = [...(items ?? []), entry];
+  return { json: { ...json, [list]: next }, index: next.length - 1 };
+};
+
+/**
+ * A scene JSON schema issue's path inside the new entry (`physicsBodies.2.colliders.0.hx` →
+ * `colliders.0.hx`, the entry itself `''`), or null for an issue elsewhere in the scene JSON.
+ */
+export const getSceneEntryIssuePath = (list: string, index: number, issuePath: string) => {
+  const prefix = `${list}.${index}`;
+  if (issuePath === prefix) return '';
+  return issuePath.startsWith(`${prefix}.`) ? issuePath.slice(prefix.length + 1) : null;
 };
