@@ -689,9 +689,9 @@ file's `__saveData[sceneId][0]`) when you keep only a delta.
 ## Creating assets
 
 The plus button after the Æ button, **Create…**, lists every type the debugger can create a JSON
-of, by group:
+of, by group, then **Add to scene…** (see [Adding to a scene](#adding-to-a-scene)):
 
-- **Scene:** camera, light.
+- **Scene:** camera, light, scene (see [A new scene](#a-new-scene)).
 - **Rendering:** fog, sky box, PostFX pass.
 - **Textures and materials:** texture, texture array, texture set, material, merge material.
 - **Geometry and meshes:** geometry, mesh, imported asset.
@@ -702,8 +702,10 @@ A type is listed when its feature is installed (a texture set needs `textureSets
 `instancing()`). The tabs have a **Create** button in their heading for their own types: Camera
 Controls, Light controls, Fog, Sky box controls and PostFX controls for theirs, Assets for the
 textures, materials, geometries, meshes, imported assets and fonts, Merging for a merge material,
-Text for a font and Decals for a decal set. Scatters and terrain blocks are on the plus menu only.
-Either opens the Create dialog, which writes the new asset into the repo through the
+Text for a font and Decals for a decal set. The button opens a menu of those types, which ends
+with **Add existing to scene…** for their lists. Scatters and terrain blocks are on the plus menu
+only, and a scene also on the Debug tools tab, in its scenes folder. Each type opens the Create
+dialog, which writes the new asset into the repo through the
 [dev file server](#dev-file-server):
 
 - **Id:** a letter, then letters, digits, `_` and `-`. One another asset of its kind has is an
@@ -712,7 +714,8 @@ Either opens the Create dialog, which writes the new asset into the repo through
   box also the toolkit's `src/toolkit/skyboxes/<id>/`, then the folders under `src/app/` and
   `src/toolkit/` as you type. A new folder is fine. One the
   [layout rules](repo:devTools/layout/layoutRules.ts) don't allow (`src/app/scenes/` itself) is
-  refused, and the error lists the folders that would do.
+  refused, and the error lists the folders that would do. A scene's folder is fixed: it's
+  `src/app/scenes/<id>/`, shown read only.
 - **The type's fields:** what a new asset needs, the rest edited in its tab or JSON once it's
   there (a sky box's layers, for example, saved by [Save scene](#saving-your-edits)):
   - a camera's type and its lens, a light's type and its colours, intensity and shape, a fog's
@@ -745,18 +748,67 @@ Either opens the Create dialog, which writes the new asset into the repo through
 nothing written yet: a value the type's schema refuses is shown on its field, an id whose file
 exists on the id, and a folder the layout rules refuse on the folder. Then it writes every file in
 one batch ("Confirm writes" lists them first when it's on). **Create and open** also opens the new
-JSON in [your editor](#open-files-in-your-editor); it's disabled, with why, when files don't
-open.
+JSON in [your editor](#open-files-in-your-editor) (a new scene's code file instead); it's
+disabled, with why, when files don't open.
 
 A new file is gathered like any other, so the page reloads after the write, and comes back to the
-scene it was on (as it does after a save). The dialog keeps one type at a time: opening another
-asks whether to drop what you typed.
+scene it was on (as it does after a save), or starts a new scene. The dialog keeps one type at a
+time: opening another asks whether to drop what you typed.
 
 A texture, texture array, material, merge material, imported asset or font is also encoded by the
 dev server before that reload, as a saved JSON is (see
 [Asset optimization](hub:features/asset-optimization)). A KTX2 encode needs the `ktx` tool: when
 `yarn setupAssetTools` hasn't run, the encode's error shows as it would for a JSON written by
 hand. A font's encode holds the dev server for about a second (five with every character set).
+
+### A new scene
+
+The scene form (**Create… → Scene…**, or **Create scene…** in the Debug tools tab's "Change scene
+and debug start scene" folder) writes a scene's folder, `src/app/scenes/<id>/`, with two files:
+`<id>.scene.json` and its scene file `<id>.ts`. The id names the code too, so it takes letters,
+digits and `_` only (no `-`).
+
+- **Name** and **Description:** what the debugger's scene lists show. The JSON gets them, its
+  `id` and `sceneFile`, the starter's entries and nothing else: the rest is added with
+  [Add to scene](#adding-to-a-scene), the debugger's tabs, or in the JSON.
+- **Start with:**
+  - **Empty:** only those.
+  - **Basic:** a camera at (0, 3, 8) looking at the origin, an ambient light, a sun casting
+    shadows and a 20 m ground, inline in the JSON, ready to edit in their tabs. Their ids are the
+    scene's own (`<id>Camera`, `<id>Sun`, `<id>Ground`, …), so no other scene's file has them.
+  - **Copy of:** another scene's lists of ids (its cameras, materials, meshes, …), without its
+    inline entries, its [overrides](hub:features/scenes-and-assets#per-scene-overrides) or its
+    code: a variant of a scene to try things in. The assets in that scene's folder are then two
+    scenes', so move them to their type's folder (see
+    [Where the files go](hub:features/scenes-and-assets#where-the-files-go)).
+- **Open the new scene after the reload** (on): the page reloads into the new scene, as
+  `?startScene=` would, without changing the URL. Off, it comes back to the scene it was on.
+
+The scene file is an empty `scene` function with a comment on what goes in it, and **Create and
+open** opens it. The new scene is in the debugger's scene lists after the reload; starting it from
+your app's own menu or `src/index.ts` is a change to your code.
+
+### Adding to a scene
+
+**Add to scene…** at the end of the plus menu edits the current scene JSON's lists of ids: a
+picker per list, grouped as the menu is (cameras, lights and input maps; sky boxes, fogs and PostFX
+passes; textures, texture sets, materials, merge materials, geometries, imported assets, meshes,
+impostors and fonts; terrain blocks, scatters and decal sets), each starting with the ids the scene
+has. Add an asset that exists, or take one out. A tab's **Add existing to scene…** shows only its
+types' lists.
+
+- A list shows when the scene has something in it or the app has an asset of its type.
+- An entry written inline in the JSON isn't in the picker: the list's hint names it, and it's kept
+  as it is ([Save scene](#saving-your-edits) moves an inline camera, light or sky box into a file
+  of its own). Picking an id the scene has inline is an error on the list.
+- **Save** writes the JSON with the lists changed, after the server checked it against the scene
+  schema. A new id goes at the end of its list, and a list you empty is removed. A JSON changed in
+  your editor since the dialog read it fails with `CONFLICT`: open the dialog again.
+- The page reloads after the gather and comes back to the scene.
+- A scene made in code has no JSON: a toast says so instead of the dialog.
+
+From code, [`openAddToSceneDialog`](api:openAddToSceneDialog) opens it on another scene
+(`sceneId`) or with only some lists (`lists: ['textures', 'textureSets']`).
 
 ### Pickers and previews
 
@@ -820,6 +872,10 @@ registerCreateForm<{ speed: number }>({
 - **Scene lists:** `sceneRefs(values)` names the other ids "Add to scene" appends with the new
   one (`{ list: 'materials', id }`), each only when the scene doesn't list it.
 - **A tab's Create button:** `tabIds` names the drawer tabs that offer the form.
+- **A fixed folder:** `isFolderFixed` shows `defaultFolder` read only, again on each id change.
+- **What opens and what loads:** `openInEditor: 'CODE'` makes **Create and open** open the file of
+  the first template write instead of the JSON, and `reloadSceneId(values)` names the scene the
+  reload starts (null: the one it was on). The scene form uses all three.
 - **From code:** [`openCreateDialog`](api:openCreateDialog)`(type, preset?)` opens the dialog
   with values filled in (`id` and `folder` too).
 
@@ -1063,8 +1119,9 @@ it all for a bug report.
   [`SaveChange`](api:SaveChange).
 - Creating: [`registerCreateForm`](api:registerCreateForm) with
   [`CreateFormDef`](api:CreateFormDef), [`CreateField`](api:CreateField) and
-  [`CreateSceneRef`](api:CreateSceneRef), and
-  [`openCreateDialog`](api:openCreateDialog).
+  [`CreateSceneRef`](api:CreateSceneRef), [`openCreateDialog`](api:openCreateDialog), and
+  [`openAddToSceneDialog`](api:openAddToSceneDialog) with
+  [`AddToSceneDialogOpts`](api:AddToSceneDialogOpts).
 
 ## Read more
 

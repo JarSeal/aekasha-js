@@ -1,4 +1,4 @@
-Status: in progress | Phase 1 implemented
+Status: in progress | Phases 1-3 implemented
 Category: Debugger, Scenes
 Epic: p840_create-and-save-item-or-entity.md
 Related: `src/_engine/kernel/scene/CLAUDE.md` (scene loads, `?startScene`), `devTools/gather/CLAUDE.md`, `devTools/layout/CLAUDE.md` (the scene folders), `src/_engine/debug/CLAUDE.md` (the scenes listing)
@@ -120,17 +120,69 @@ As built:
   closed) until that gather or 60 s, and stops on a failed create. Its listener runs after
   `_handleOwnGather`, which kept the current scene first.
 
-### Phase 2: Add to scene
+### Phase 2: Add to scene — done
 
 1. `openAddToSceneDialog` (D3) and its entry points.
 2. By hand: a texture set and a fog added to an existing scene, and an id removed.
 
-### Phase 3: Hub and docs
+As built:
+
+- The public opener is `openAddToSceneDialog(opts?)` with `AddToSceneDialogOpts` (`{ sceneId?,
+  lists? }`; D3 wrote `(sceneId?)`, but an optional parameter goes in an options object), both on
+  `aekasha/debug`, in `debug/CreateForms.ts` beside `openCreateDialog`, loading
+  `create/_dbg__AddToSceneDialog.ts` through the debug loader.
+- The logic, `create/_dbg__AddToScene.ts` (pure, on `engineImports.test.ts`' list):
+  `SCENE_ID_LISTS`, the 18 scene lists that take ids with their dev index types and groups
+  (`SCENE`: cameras, lights, input maps; `RENDERING`: sky boxes, fogs, PostFX; `ASSETS`: textures
+  (`texture`, `textureArray`, `textureAtlas`), texture sets, materials, merge materials,
+  geometries, imported assets, meshes, impostors, fonts; `WORLD`: terrain blocks, scatters, decal
+  sets). `createForms.test.ts` checks they are exactly the scene schema's arrays whose items may
+  be a string, so a feature's new id list fails it until it's listed. A list shows when the scene
+  has items in it or the index has an id of its types (`getShownSceneIdLists`), so a feature the
+  app has no asset of shows none.
+- The write (`applySceneIdLists`): inline items and the ids still chosen stay where they were, the
+  new ids are appended, a list emptied is removed (one that was `[]` stays), a new list goes before
+  the `__` keys (`__saveData`); unchanged is the form's "Nothing changed". Inline items aren't rows:
+  each list's hint names them ("Inline, kept as they are: …", the Æ menu's save moves them).
+  `getInlineItemId`: an item's `id`, else its `camProps`', `lightProps`', `props`' or
+  `entityOpts`' `id` or `appId`.
+- The dialog (`aekAddToScene`, 560 × 640): a fieldset per group of `refList` pickers
+  (`buildCreateFields`), Save (dry run, then the write with the read hash), a `CONFLICT` the form's
+  error ("open the dialog again"), a schema issue on its list's field; a scene without a JSON file,
+  an unreadable one or no list to show is a warning toast. Opened again for the same scene and
+  lists it's brought back, else replaced without asking.
+- The entry points (`create/_dbg__CreateMenu.ts`): the Plus menu is `getPlusMenuItems()` (the forms'
+  groups, a separator, "Add to scene…"); a tab's Create button ends its menu with "Add existing to
+  scene…", the lists of its forms' file types (`getFormSceneLists`, from each form's suffix, so a
+  form without a `sceneList`, a texture's or a texture set's, counts). So a tab with one form whose
+  type has a list (Cameras, Lights, Fog, Sky box, …) is a menu now, not a button opening the form.
+
+### Phase 3: Hub and docs — done
 
 1. The Hub's debugger page: creating a scene, adding assets to a scene. The scenes page: a scene
    made from the debugger.
 2. `src/_engine/debug/CLAUDE.md`, `src/_engine/kernel/scene/CLAUDE.md` (a scene made from the
    debugger). `yarn hub:build`.
+3. Also from Phases 1-2's "As built": `src/_engine/debug/CLAUDE.md`'s Create forms (the three
+   `CreateFormDef` fields, `getCreateOpenPath`, `keepSceneOnGather`, the scene form, the Add to
+   scene dialog and its modules and tests, `getPlusMenuItems`, a tab's "Add existing to scene…"),
+   `devTools/gather/CLAUDE.md` (the dev index's scene rows' `sceneLists`), `devTools/devFiles/CLAUDE.md`
+   (the `sceneFile` template, its plain `.ts` suffix, the templates parsed with the project's
+   options) and `src/_engine/kernel/scene/CLAUDE.md` (`_keepSceneForReload`'s scene id: a created
+   scene's reload starts it).
+
+As built:
+
+- The Debug suite page (`hub/pages/features/debug-suite/guide.md`): two new sections under
+  Creating assets, "A new scene" and "Adding to a scene", the three `CreateFormDef` fields in "A
+  create form of your own", and `openAddToSceneDialog` / `AddToSceneDialogOpts` in Key APIs. Its
+  tabs paragraph was wrong after Phase 2: every tab with a Create button (Cameras, Lights, Fog, Sky
+  box, PostFX, Assets, Merging, Text, Decals) has a form whose type has a scene list, so each is a
+  menu ending with "Add existing to scene…" now, not a button opening a form.
+- The scenes page (`scenes-and-assets/guide.md`): a paragraph at the end of "A scene" linking
+  both sections. Both pages got the search tags create scene, new scene and add to scene.
+- `src/_engine/kernel/scene/CLAUDE.md` has a paragraph of its own for a scene made from the
+  debugger, after the reload scene's.
 
 ### Phase 4: Versions and done
 
