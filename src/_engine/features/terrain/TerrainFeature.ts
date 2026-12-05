@@ -3,8 +3,8 @@ import { loadDebugModuleAsync } from '../../kernel/config/DebugModules';
 import type { EngineFeature } from '../../kernel/init/Features';
 import { terrainState } from './TerrainState';
 
-// p843 D4
-/** Loads the terrain feature's debug tools (the decal set's create form) */
+// p843 D4, D5
+/** Loads the terrain feature's debug tools (the decal set's and the terrain block's create forms) */
 const registerTerrainDebugAsync = async () => {
   const ref = await loadDebugModuleAsync(() => import('./debug/_dbg__Terrain'));
   ref?.current?._registerTerrainDebug();

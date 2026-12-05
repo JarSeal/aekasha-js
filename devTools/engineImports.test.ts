@@ -78,7 +78,7 @@ const ALLOWED_MODULES: Record<string, AllowedModule> = {
   },
   'src/_engine/kernel/assets/debug/_dbg__GeometryCreateForm.ts': {
     reason:
-      'the geometry’s create form, which the create forms’ test runs against the geometry schema (p843 D3); it imports types only',
+      'the geometry’s create form, which the create forms’ test runs against the geometry schema (p843 D3); it imports types and the dialog’s scene refs helper (`_dbg__CreateFiles.ts`)',
   },
   'src/_engine/kernel/assets/debug/_dbg__ImportedAssetCreateForm.ts': {
     reason:
@@ -86,11 +86,19 @@ const ALLOWED_MODULES: Record<string, AllowedModule> = {
   },
   'src/_engine/kernel/mesh/debug/_dbg__MeshCreateForm.ts': {
     reason:
-      'the mesh’s create form, which the create forms’ test runs against the mesh schema (p843 D3); it imports types only',
+      'the mesh’s create form, which the create forms’ test runs against the mesh schema (p843 D3); it imports types and the dialog’s scene refs helper (`_dbg__CreateFiles.ts`)',
   },
   'src/_engine/features/terrain/debug/_dbg__DecalSetCreateForm.ts': {
     reason:
       'the decal set’s create form, which the create forms’ test runs against the decal set schema (p843 D4); it imports the defaults (`DecalSetSchema.ts`, zod) and types',
+  },
+  'src/_engine/features/instancing/debug/_dbg__ScatterCreateForm.ts': {
+    reason:
+      'the scatter’s create form, which the create forms’ test runs against the scatter schema (p843 D5); it imports the defaults and collider types (`ScatterSchema.ts`, zod), types and the dialog’s JSON params helpers (`_dbg__CreateFiles.ts`)',
+  },
+  'src/_engine/features/terrain/debug/_dbg__TerrainBlockCreateForm.ts': {
+    reason:
+      'the terrain block’s create form, which the create forms’ test runs against the terrain block schema (p843 D5); it imports the defaults and collider types (`TerrainBlockSchema.ts`, zod), types and the dialog’s JSON params helpers (`_dbg__CreateFiles.ts`)',
   },
   'src/_engine/features/text/debug/_dbg__FontCreateForm.ts': {
     reason:

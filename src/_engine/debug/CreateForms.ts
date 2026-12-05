@@ -42,7 +42,9 @@ export type CreateValues = Record<string, unknown>;
  * - `file`: a picker of the files with one of `extensions` in the dialog's folder and its `source/`
  *   folder, a repo-relative path (`''` for none);
  * - `variant`: a choice of `options` (a segmented control up to four, else a select), its value
- *   the choice's `string`, the choice's own fields (`variants[choice]`) shown under it.
+ *   the choice's `string`, the choice's own fields (`variants[choice]`) shown under it;
+ * - `records`: a list of items, each a group of `itemFields` with a Remove button, then an Add
+ *   button (`min` and `max` items), its value one {@link CreateValues} per item (`CreateValues[]`).
  */
 export type CreateFieldKind =
   | 'text'
@@ -55,7 +57,8 @@ export type CreateFieldKind =
   | 'ref'
   | 'refList'
   | 'file'
-  | 'variant';
+  | 'variant'
+  | 'records';
 
 /** A `select`'s or a `variant`'s choice. */
 export type CreateFieldOption = {
@@ -85,17 +88,29 @@ export type CreateField = {
   /** Checked on Create: an empty text, `''` id or empty list is an error */
   required?: boolean;
   /** Its first value (default by kind: `''`, `min` or 0, the first option, false, the origin,
-   * white, `[]` for a list); a preset's value wins */
+   * white, `[]` for a list, `min` items of the `itemFields`' defaults for `records`); a preset's
+   * value wins */
   default?: unknown;
   /** A `select`'s, a `multiSelect`'s or a `variant`'s choices (a `variant` without them lists its
-   * `variants`' keys) */
-  options?: readonly CreateFieldOption[];
-  /** A `number`'s lowest value */
+   * `variants`' keys), or a getter read when the dialog opens and on every open of the list (a
+   * registry that grows: the registered generators) */
+  options?: readonly CreateFieldOption[] | (() => readonly CreateFieldOption[]);
+  /** A `select` takes a typed value no option has too (a combobox): an id registered by code that
+   * hasn't run yet */
+  allowCustom?: boolean;
+  /** A `text` field is a text area of a few lines (a JSON object's params) */
+  multiline?: boolean;
+  /** A `number`'s lowest value; a `records`' fewest items (default 0) */
   min?: number;
-  /** A `number`'s highest value */
+  /** A `number`'s highest value; a `records`' most items (default none) */
   max?: number;
   /** A `number`'s step */
   step?: number;
+  /** A `records`' fields of each item, their keys the item's: an item's `shownWhen` and
+   * `validate` get its own values. Not `records` or `variant` themselves. */
+  itemFields?: readonly CreateField[];
+  /** A `records`' name of one item (`'Item'`: "Item 1", "Add item"; default the label) */
+  itemLabel?: string;
   /** A `ref`'s or `refList`'s dev index type(s) (`texture`, or `['texture', 'textureArray']`) */
   ref?: string | readonly string[];
   /** A `ref`'s or `refList`'s picker offers the source-only textures too (a texture array's

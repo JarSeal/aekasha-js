@@ -1,7 +1,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { describe, expect, it } from 'vitest';
-import type { CreateFormDef, CreateValues } from 'aekasha/debug';
+import type { CreateField, CreateFormDef, CreateValues } from 'aekasha/debug';
 import type { DevIndexRow } from '../../src/_engine/debug/DevFilesProtocol';
 import {
   addToSceneLists,
@@ -29,6 +29,8 @@ import { mergeMaterialCreateForm } from '../../src/_engine/features/merging/debu
 import { textureSetCreateForm } from '../../src/_engine/features/texturesets/debug/_dbg__TextureSetCreateForm';
 import { fontCreateForm } from '../../src/_engine/features/text/debug/_dbg__FontCreateForm';
 import { decalSetCreateForm } from '../../src/_engine/features/terrain/debug/_dbg__DecalSetCreateForm';
+import { createScatterCreateForm } from '../../src/_engine/features/instancing/debug/_dbg__ScatterCreateForm';
+import { createTerrainBlockCreateForm } from '../../src/_engine/features/terrain/debug/_dbg__TerrainBlockCreateForm';
 import { checkTemplateWrite } from '../devFiles/templates';
 import { getCreatedFileLayoutError } from '../layout/layoutRules';
 import { ROOT } from '../paths';
@@ -316,6 +318,27 @@ const CREATE_FORMS: CreateFormCase[] = [
       },
       { name: 'a capsule', values: { type: 'CAPSULE', capsuleRadius: 0.4, capsuleHeight: 1.2 } },
       { name: 'a cone', values: { type: 'CONE', coneRadialSegments: 6 } },
+      {
+        name: 'merged parts: placed, turned, mirrored, by slot (p843 D3)',
+        folder: 'src/app/geometries/',
+        values: {
+          type: 'MERGED',
+          groups: 'BY_SLOT',
+          parts: [
+            { geo: 'indexRock', position: { x: -1, y: 0, z: 0 } },
+            {
+              geo: 'indexKit/Pebble',
+              rotation: { x: 0, y: 90, z: 0 },
+              scale: { x: -1, y: 1, z: 1 },
+              materialSlot: 1,
+            },
+          ],
+        },
+      },
+      {
+        name: 'merged, one part as it is',
+        values: { type: 'MERGED', parts: [{ geo: 'indexRock' }] },
+      },
     ],
   },
   {
@@ -426,6 +449,90 @@ const CREATE_FORMS: CreateFormCase[] = [
       },
     ],
   },
+  {
+    file: 'src/_engine/features/instancing/debug/_dbg__ScatterCreateForm.ts',
+    def: createScatterCreateForm(() => ['terrainScatter', 'uniformScatter']) as CreateFormDef,
+    examples: [
+      {
+        name: 'a generator with params, two items, in the scatters folder',
+        folder: 'src/app/scatters/',
+        values: {
+          generator: 'uniformScatter',
+          params: '{ "count": 200, "mask": { "slope": { "max": 30 } } }',
+          seed: 3,
+          items: [
+            { geometry: 'indexRock', material: 'indexStone', weight: 2, castShadow: true },
+            { geometry: 'indexKit/Pebble', material: 'indexStone', collider: 'BALL' },
+          ],
+          cellSize: 32,
+        },
+      },
+      {
+        name: 'an import’s instances by node, beside its block',
+        folder: 'src/app/terrainBlocks/indexBlock/',
+        values: {
+          source: 'IMPORTED',
+          importedAsset: 'indexKit',
+          nodes: 'Rocks*, Pebbles',
+          items: [{ geometry: 'indexKit/Rock', material: 'indexStone' }],
+        },
+      },
+      {
+        name: 'placements, a generator the registry doesn’t have yet',
+        values: {
+          source: 'PLACEMENTS',
+          generator: 'sceneCodeScatter',
+          items: [{ geometry: 'indexRock', material: 'indexStone' }],
+        },
+      },
+    ],
+  },
+  {
+    file: 'src/_engine/features/terrain/debug/_dbg__TerrainBlockCreateForm.ts',
+    def: createTerrainBlockCreateForm(() => ['noiseTerrain', 'rulesTerrain']) as CreateFormDef,
+    examples: [
+      {
+        name: 'a generated block with params, its scatter and decals, in its own folder',
+        id: 'hillBlock',
+        folder: 'src/app/terrainBlocks/hillBlock/',
+        values: {
+          generator: 'rulesTerrain',
+          params: '{ "maxHeight": 4, "octaves": [[0.03, 1], [0.09, 0.3]] }',
+          seed: 5,
+          material: 'indexStone',
+          gridX: -1,
+          gridZ: 2,
+          size: 32,
+          resolution: 33,
+          scatter: ['indexPebbles'],
+          decals: ['indexTracks'],
+        },
+      },
+      {
+        name: 'an imported node, a trimesh, casting no shadow',
+        values: {
+          geometry: 'IMPORTED',
+          importedAsset: 'indexKit',
+          node: 'Block_c1r2',
+          material: 'indexStone',
+          size: 128,
+          resolution: 129,
+          collider: 'TRIMESH',
+          castShadow: false,
+        },
+      },
+      {
+        name: 'a background block: no collider, no shadows, a generator code registers later',
+        values: {
+          generator: 'sceneCodeTerrain',
+          material: 'indexStone',
+          collider: 'NONE',
+          castShadow: false,
+          receiveShadow: false,
+        },
+      },
+    ],
+  },
 ];
 
 /** The scene the forms are created in, as its JSON is before "Add to scene" */
@@ -475,13 +582,28 @@ const isEmptyValue = (value: unknown) =>
  * The issues the dialog would never send: a shown `required` field left empty is its own error
  * first (p843: a texture array's `layers`, a texture set's slots have no default the schema takes)
  */
-const dropEmptyRequiredIssues = (def: CreateFormDef, values: CreateValues, issues: Issue[]) => {
-  const shown = getShownFields(def.fields, values);
+const dropEmptyRequiredIssues = (
+  fields: readonly CreateField[],
+  values: CreateValues,
+  issues: Issue[]
+): Issue[] => {
+  const shown = getShownFields(fields, values);
   const empty = new Set(shown.filter((field) => field.required && isEmptyValue(values[field.key])));
   return issues.filter((issue) => {
     const field = findIssueField(shown, issue.path);
+    if (field?.kind === 'records') return !isEmptyRequiredInItem(field, values, issue);
     return !field || !empty.has(field);
   });
+};
+
+/** Whether an issue inside a `records` item (`items.0.geometry`) is an item's required field left
+ * empty (p843 D5: a new item's refs) */
+const isEmptyRequiredInItem = (field: CreateField, values: CreateValues, issue: Issue) => {
+  const [index, ...rest] = issue.path.slice((field.jsonPath ?? field.key).length + 1).split('.');
+  const item = (values[field.key] as CreateValues[] | undefined)?.[Number(index)];
+  if (!item || !rest.length) return false;
+  const inItem = { path: rest.join('.'), message: issue.message };
+  return !dropEmptyRequiredIssues(field.itemFields ?? [], item, [inItem]).length;
 };
 
 /**
@@ -530,7 +652,9 @@ const checkCreateForm = (def: CreateFormDef, example?: CreateExample): string[] 
     if (layoutError) problems.push(`${write.path}: ${layoutError}`);
     if ('json' in write) {
       const issues = validateGatheredJson(write.path, write.json) ?? [];
-      problems.push(...describeIssues(write.path, dropEmptyRequiredIssues(def, values, issues)));
+      problems.push(
+        ...describeIssues(write.path, dropEmptyRequiredIssues(def.fields, values, issues))
+      );
     } else if ('template' in write) {
       try {
         checkTemplateWrite(write.path, write.template, write.vars);

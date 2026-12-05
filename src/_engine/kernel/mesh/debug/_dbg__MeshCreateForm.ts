@@ -3,14 +3,15 @@
 // position, and the basics of `lod` (`AUTO`, the geometry's chain) and `merge` (`AUTO` or a group,
 // baked or batched). Hand-made LOD levels and the rest are edited in the JSON. "Add to scene" also
 // lists the geometry (or the piece's import) and the material, which the scene must list too.
-// Pure (types only): the forms' test (`devTools/gather/createForms.test.ts`) runs it against the
-// mesh schema. `_dbg__Assets.ts` registers it with the Assets tab's id.
+// Pure (types and the dialog's scene refs helper): the forms' test
+// (`devTools/gather/createForms.test.ts`) runs it against the mesh schema. `_dbg__Assets.ts` registers it with the Assets tab's id.
 import type {
   CreateContext,
   CreateFormDef,
   CreateSceneRef,
   CreateValues,
 } from '../../../debug/CreateForms';
+import { getGeometrySceneRefs } from '../../../debug/create/_dbg__CreateFiles';
 
 /** The mesh form's values (`geo` and `mat` ids, `''` for none) */
 type MeshCreateValues = {
@@ -47,23 +48,14 @@ const toMerge = (values: MeshCreateValues) => {
 
 const isOrigin = ({ x, y, z }: MeshCreateValues['position']) => !x && !y && !z;
 
-/** Whether the dev index has an id of a type */
-const hasRow = (ctx: CreateContext, type: string, id: string) =>
-  ctx.index.some((row) => row.type === type && row.id === id);
-
 /** The assets a scene lists for the mesh: a geometry JSON's id, an imported piece's import, the
  * material; an id the index doesn't have is left out (the scene list would fail the gather) */
-const getSceneRefs = (values: MeshCreateValues, ctx: CreateContext): CreateSceneRef[] => {
-  const slash = values.geo.indexOf('/');
-  const importId = slash > 0 ? values.geo.slice(0, slash) : '';
-  return [
-    ...(hasRow(ctx, 'geometry', values.geo) ? [{ list: 'geometries', id: values.geo }] : []),
-    ...(importId && hasRow(ctx, 'importedAsset', importId)
-      ? [{ list: 'importedAssets', id: importId }]
-      : []),
-    ...(hasRow(ctx, 'material', values.mat) ? [{ list: 'materials', id: values.mat }] : []),
-  ];
-};
+const getSceneRefs = (values: MeshCreateValues, ctx: CreateContext): CreateSceneRef[] => [
+  ...getGeometrySceneRefs(values.geo, ctx.index),
+  ...(ctx.index.some((row) => row.type === 'material' && row.id === values.mat)
+    ? [{ list: 'materials', id: values.mat }]
+    : []),
+];
 
 /** The Create dialog's form of a `*.mesh.json`. */
 export const meshCreateForm: CreateFormDef<MeshCreateValues> = {

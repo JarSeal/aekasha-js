@@ -275,6 +275,30 @@ describe('the Create dialog (p842 D3)', () => {
     expect(labels.map((label) => label.textContent)).toEqual(['Beta']);
   });
 
+  it('makes a select with allowCustom a combobox, its getter read on every open (p843 D5)', async () => {
+    const ids = ['terrainScatter'];
+    const def: CreateFormDef = {
+      ...CAMERA,
+      fields: [
+        {
+          key: 'generator',
+          kind: 'select',
+          label: 'Generator',
+          allowCustom: true,
+          options: () => ids.map((id) => ({ value: id, label: id })),
+        },
+      ],
+    };
+    const elem = await open(def);
+    const input = getInput(elem, 'Generator');
+    expect(getField(elem, 'Generator').querySelector('.aekCombobox')).not.toBeNull();
+    expect(input.value).toBe('terrainScatter');
+    ids.push('uniformScatter');
+    dispatchKey(input, 'keydown', 'ArrowDown');
+    const options = [...elem.ownerDocument.querySelectorAll('[role="option"]')];
+    expect(options.map((option) => option.textContent)).toContain('uniformScatter');
+  });
+
   it('fills a preset: the id, the folder and the values', async () => {
     const elem = await open(CAMERA, { id: 'top', folder: 'src/app/cameras', type: 'ORTHOGRAPHIC' });
     expect(getInput(elem, 'Id').value).toBe('top');
@@ -500,6 +524,105 @@ describe('the Create dialog (p842 D3)', () => {
     expect(dialogs.props.has('aekCreateDiscard')).toBe(false);
     expect(dialogs.props.get(CREATE_DIALOG_ID)!.title).toBe('Create camera');
     expect(elem).toBeTruthy();
+  });
+});
+
+// p843 D5
+describe('a records field', () => {
+  const RECORDS: CreateFormDef = {
+    ...CAMERA,
+    fields: [
+      {
+        key: 'mode',
+        kind: 'variant',
+        label: 'Mode',
+        options: [
+          { value: 'LIST', label: 'List' },
+          { value: 'NONE', label: 'None' },
+        ],
+        variants: {
+          LIST: [
+            {
+              key: 'items',
+              kind: 'records',
+              label: 'Items',
+              itemLabel: 'Item',
+              min: 1,
+              max: 2,
+              itemFields: [
+                { key: 'name', kind: 'text', label: 'Name', required: true },
+                { key: 'size', kind: 'number', label: 'Size', default: 1 },
+              ],
+            },
+          ],
+        },
+      },
+    ],
+    toFiles: (values, ctx) => [
+      { path: `${ctx.folder}${ctx.id}.camera.json`, json: { items: values.items } },
+    ],
+  };
+  const getGroup = (elem: HTMLElement, legend: string) =>
+    [...elem.querySelectorAll<HTMLFieldSetElement>('fieldset.aekFieldset')].find(
+      (group) => group.querySelector(':scope > legend')?.textContent === legend
+    )!;
+  const getItems = (elem: HTMLElement) =>
+    [...elem.querySelectorAll('fieldset.aekFieldset > legend')]
+      .map((legend) => legend.textContent)
+      .filter((text) => text?.startsWith('Item '));
+  const getRemove = (elem: HTMLElement, n: number) =>
+    elem.querySelector<HTMLButtonElement>(`button[aria-label="Remove item ${n}"]`)!;
+  const typeName = (elem: HTMLElement, nth: number, text: string) => {
+    const input = getGroup(elem, `Item ${nth + 1}`).querySelector('input')!;
+    input.value = text;
+    input.dispatchEvent(new window.Event('input', { bubbles: true }));
+    dispatchKey(input, 'keydown', 'Enter');
+  };
+  const getAdd = (elem: HTMLElement) =>
+    [...elem.querySelectorAll<HTMLButtonElement>('button.aekButton')].find((button) =>
+      button.textContent?.includes('Add item')
+    )!;
+  const isOff = (button: HTMLButtonElement) =>
+    button.disabled || button.getAttribute('aria-disabled') === 'true';
+
+  it('adds and removes items between its min and max, each a fieldset of its fields', async () => {
+    const elem = await open(RECORDS);
+    expect(getItems(elem)).toEqual(['Item 1']);
+    expect(isOff(getRemove(elem, 1))).toBe(true);
+    typeName(elem, 0, 'first');
+    getAdd(elem).click();
+    expect(getItems(elem)).toEqual(['Item 1', 'Item 2']);
+    expect(isOff(getAdd(elem))).toBe(true);
+    typeName(elem, 1, 'second');
+    getRemove(elem, 1).click();
+    expect(getItems(elem)).toEqual(['Item 1']);
+    typeId(elem, 'listed');
+    await submit(elem);
+    expect(files.log[0]).toContain('"items":[{"name":"second","size":1}]');
+  });
+
+  it('hides with its variant, checks its items’ fields, and names the item of an issue', async () => {
+    const elem = await open(RECORDS);
+    const records = getGroup(elem, 'Items');
+    getField(elem, 'Mode').querySelectorAll<HTMLInputElement>('input')[1].click();
+    expect(records.hidden).toBe(true);
+    getField(elem, 'Mode').querySelectorAll<HTMLInputElement>('input')[0].click();
+    expect(records.hidden).toBe(false);
+
+    typeId(elem, 'listed');
+    await submit(elem);
+    expect(files.log).toEqual([]);
+    expect(summary(elem)).toContain('Name is required');
+
+    typeName(elem, 0, 'first');
+    files.dryRun = new DevFilesError('INVALID_SCHEMA', 'Invalid', [
+      {
+        path: 'src/app/scenes/forest/listed.camera.json',
+        issues: [{ path: 'items.0.size', message: 'Too big' }],
+      },
+    ]);
+    await submit(elem);
+    expect(summary(elem)).toContain('Items: Item 1, size: Too big');
   });
 });
 

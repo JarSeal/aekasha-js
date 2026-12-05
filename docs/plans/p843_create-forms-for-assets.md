@@ -1,4 +1,4 @@
-Status: in progress | Phases 1-4 implemented
+Status: in progress | Phases 1-5 implemented
 Category: Debugger, Assets
 Epic: p840_create-and-save-item-or-entity.md
 Related: `devTools/assetPipeline/CLAUDE.md` (the encoder, `yarn assets`), `src/_engine/features/texturesets/CLAUDE.md`, `src/_engine/features/text/CLAUDE.md` (font assets), `src/_engine/features/terrain/CLAUDE.md`, `src/_engine/features/instancing/CLAUDE.md` (scatters), `src/_engine/debug/editors/CLAUDE.md` (the material editor's selector)
@@ -355,10 +355,53 @@ As built:
   the terrain feature's type, so the form is there only with `terrain()` installed, and on the
   Decals tab only with `decals()` too. Phase 5's terrain block form registers there as well.
 
-### Phase 5: Scatter, terrain block and merged geometry
+### Phase 5: Scatter, terrain block and merged geometry — done
 
 1. The scatter and terrain block forms (D5), their layout rules.
 2. The geometry's MERGED variant.
+
+As built:
+
+- **The framework** (public on `aekasha/debug`, `CreateField` in `debug/CreateForms.ts`):
+  - A `records` field kind: a list of items, each a fieldset of `itemFields` (their keys the
+    item's, their `shownWhen` and `validate` given the item's values) with an icon-only Remove
+    button (off at `min`), then "Add <itemLabel>" (off at `max`); its value `CreateValues[]`.
+    `_dbg__CreateFields.ts`' `buildRecords` builds the items again on an add or a removal, joins
+    the fields made after the form to its scheduler (`adoptFormScheduler`) and hides the list with
+    its variant through a scheduled refresh (`setSchedulerAdopter`, `addScheduledRefresh`). Its
+    default is `min` items of the item fields' defaults (`getRecordInitialValues`), and a
+    preset's items fill their missing keys from them. A schema issue inside an item goes to the
+    form's summary, naming the item (`getRecordIssueText`: "Items: Item 2, geometry: Required"),
+    since the handles are by descriptor and every item shares its fields'.
+  - `options` may be a getter, read when the dialog opens and on every open of the list (the
+    registered generators); `allowCustom` makes a `select` a combobox that keeps a typed value (a
+    generator scene code registers, as `scatterTest`'s); `multiline` a text area.
+  - `parseJsonObjectText` / `validateJsonObjectText` (`_dbg__CreateFiles.ts`): a generator's
+    `params` typed as a JSON object, empty for none. `getGeometrySceneRefs` (the mesh form's
+    lookup, moved there): a geometry id's scene entry, its JSON or an imported piece's import.
+  - The forms' test skips an item's empty required field as it does a field's.
+- **The scatter form** (`features/instancing/debug/_dbg__ScatterCreateForm.ts`, group `WORLD`, the
+  Plus menu only): `createScatterCreateForm(getGeneratorIds)`, so the descriptor stays pure: the
+  `instancing()` feature's first debug hook (`InstancingFeature.ts`, `debug/_dbg__Instancing.ts`)
+  passes `getScatterGeneratorIds`, the test a list. "Placed by" Generator (its id, params, seed),
+  Import (the import, its nodes comma separated, seed) or Placements (the seed; `placements: []`),
+  the seed one value across them; Items (1-256: geometry, material, weight, casts shadows,
+  collider) and the cell size. The LOD and an item's `receiveShadow` are the JSON's.
+  `sceneList: 'scatters'` with no `sceneRefs` (the gather adds the items' assets and the import).
+  Folders: the scene's, `src/app/scatters/` (a new layout rule) and the indexed blocks' folders.
+- **The terrain block form** (`features/terrain/debug/_dbg__TerrainBlockCreateForm.ts`, registered
+  by `_dbg__Terrain.ts` with `getTerrainGeneratorIds`; `WORLD`, the Plus menu only): Geometry
+  Generator (its id, params, seed) or Imported node (the import, the node); Material; the grid's
+  column, row, size (64) and resolution (65), `grid` always written whole; Collider; both shadows
+  (`shadows` only when one is off); Scatters and Decal sets (refLists). The material inputs and the
+  collider's friction and restitution are the JSON's. `sceneList: 'terrainBlocks'`, no
+  `sceneRefs`. Folders: the scene's, `src/app/terrainBlocks/<id>/` once an id is typed.
+- **MERGED** (`_dbg__GeometryCreateForm.ts`): "Merged parts" in the type select, Parts (a
+  `records`: geometry or imported piece, position, rotation in degrees (radians in the JSON),
+  scale, material slot, written only with Groups "By slot") and Groups. A part's `quaternion`
+  and `key`, `attributes` and `indexed` are the JSON's. A merged geometry part is refused by the
+  gather, not the picker (the index rows don't carry a geometry's type). Its `sceneRefs` are the
+  parts' geometries and imports (`getGeometrySceneRefs`).
 
 ### Phase 6: Previews
 
@@ -370,7 +413,10 @@ As built:
 
 1. The Hub's debugger page: the asset forms, previews, fonts and `yarn importFont`. The material
    editor's page: "New material".
-2. `src/_engine/debug/CLAUDE.md` (its Create forms: `sceneRefs` and `addToSceneLists`, Phase 3),
+2. `src/_engine/debug/CLAUDE.md` (its Create forms: `sceneRefs` and `addToSceneLists`, Phase 3;
+   `multiSelect`, Phase 4; `records`, getter `options`, `allowCustom` and `multiline`, Phase 5),
+   `src/_engine/features/instancing/CLAUDE.md` and `src/_engine/features/terrain/CLAUDE.md` (their
+   debug hooks and forms, Phases 4-5),
    `src/_engine/debug/editors/CLAUDE.md`,
    `devTools/assetPipeline/CLAUDE.md` (fonts on the dev server, if D6 keeps them). `yarn hub:build`.
 

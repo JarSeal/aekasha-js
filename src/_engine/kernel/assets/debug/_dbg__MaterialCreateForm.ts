@@ -213,8 +213,10 @@ const toTslFiles = (values: MaterialCreateValues, jsonPath: string, folder: stri
 };
 
 /** The options' values of a select among the form's fields */
-const getOptionValues = (fields: readonly CreateField[], key: string) =>
-  fields.find((field) => field.key === key)?.options?.map((option) => option.value) ?? [];
+const getOptionValues = (fields: readonly CreateField[], key: string) => {
+  const options = fields.find((field) => field.key === key)?.options;
+  return (typeof options === 'function' ? options() : options ?? []).map((option) => option.value);
+};
 
 // p843 D8
 /**

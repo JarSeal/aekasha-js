@@ -53,6 +53,7 @@ import {
   findIssueField,
   getCreateInitialValues,
   getCreatePath,
+  getRecordIssueText,
   getSceneAdditions,
   getShownFields,
   normalizeCreateFolder,
@@ -261,7 +262,12 @@ const showWriteError = (state: DialogState, writes: DevFileWrite[], err: unknown
       for (const issue of file.issues) {
         const field = file.path === jsonPath ? findIssueField(shown, issue.path) : null;
         const where = issue.path ? `${issue.path}: ` : '';
-        if (field) addFieldError(state.handles.get(field), issue.message);
+        // An item's field isn't told apart by its descriptor: the summary names the item
+        if (field?.kind === 'records') {
+          formErrors.push(
+            `${field.label}: ${getRecordIssueText(field, issue.path, issue.message)}`
+          );
+        } else if (field) addFieldError(state.handles.get(field), issue.message);
         else formErrors.push(`${file.path}: ${where}${issue.message}`);
       }
     }
