@@ -260,7 +260,8 @@ merging (`merging()`), and `textureSets` and `textureSetArrays` (which the gathe
 materials' `{ textureSet }` and `{ textureSetArray }` inputs too) to texture sets
 (`textureSets()`), `fonts` to [text](hub:features/text) (`text()`), `decals` and a material's `decals` to
 [decals](hub:features/decals) (`decals()`), and `worldBounds` (unless
-`null`) to [physics](hub:features/physics#world-bounds) (`physics()`). The gatherer writes the features each scene's data uses into the generated data
+`null`), `physicsBodies`, `joints` and a mesh's `physics` to
+[physics](hub:features/physics#physics-in-json) (`physics()`). The gatherer writes the features each scene's data uses into the generated data
 (the scene's `__features`), and `InitEngine` checks every scene, loaded or not, against its
 `features` before anything boots:
 

@@ -2,7 +2,8 @@
 // it for ColliderParams' `collisionGroups` / `solverGroups`; the data's `{ memberships, filter }`
 // goes through it too (PhysicsObjectData.ts).
 
-import type { InteractionGroupsAPI } from './types/PhysicsColliderTypes';
+// eslint-disable-next-line @typescript-eslint/no-unused-vars -- ColliderAPI: the JSDoc's {@link ColliderAPI.setCollisionGroups} resolves through it
+import type { ColliderAPI, InteractionGroupsAPI } from './types/PhysicsColliderTypes';
 
 /** The groups' bits, each group 0-15 */
 const toGroupBits = (groups: readonly number[], name: string) => {

@@ -11,17 +11,22 @@
       "_getCreateForm": "Function",
       "_getCreateForms": "Function",
       "_openCreateDialogWith": "Function",
+      "AddToSceneDialogOpts": "TypeAlias",
       "CreateContext": "TypeAlias",
       "CreateDialogOpts": "TypeAlias",
       "CreateDialogResult": "TypeAlias",
       "CreateField": "TypeAlias",
       "CreateFieldKind": "TypeAlias",
       "CreateFieldOption": "TypeAlias",
+      "CreateFileFormDef": "TypeAlias",
+      "CreateFormBase": "TypeAlias",
       "CreateFormDef": "TypeAlias",
       "CreateFormGroup": "TypeAlias",
+      "CreateSceneEntryFormDef": "TypeAlias",
       "CreateSceneRef": "TypeAlias",
       "CreateValues": "TypeAlias",
       "CreateWrite": "TypeAlias",
+      "openAddToSceneDialog": "Function",
       "openCreateDialog": "Function",
       "registerCreateForm": "Function"
     },
@@ -1660,6 +1665,7 @@
       "setWorldBounds": "Function"
     },
     "src/_engine/features/physics/ColliderDimensions.ts": {
+      "deriveColliderDimensionsFromGeometryParams": "Function",
       "deriveColliderDimensionsFromMesh": "Function"
     },
     "src/_engine/features/physics/HeightfieldColliderParams.ts": {
@@ -1669,6 +1675,8 @@
     "src/_engine/features/physics/import/ColliderBounds.ts": {
       "ColliderBounds": "TypeAlias",
       "getColliderBounds": "Function",
+      "getColliderBoundsCentre": "Function",
+      "readScaledPositions": "Function",
       "SpineAxis": "TypeAlias",
       "toSpineAxis": "Function"
     },
@@ -1681,6 +1689,13 @@
     "src/_engine/features/physics/import/MeshColliderGeometry.ts": {
       "ColliderSource": "TypeAlias",
       "deriveColliderFromGeometry": "Function"
+    },
+    "src/_engine/features/physics/InteractionGroups.ts": {
+      "packInteractionGroups": "Function"
+    },
+    "src/_engine/features/physics/MeshPhysics.ts": {
+      "completeMeshCollider": "Function",
+      "spawnMeshPhysics": "Variable"
     },
     "src/_engine/features/physics/PhysicsBodies.ts": {
       "CreateBodyOpts": "TypeAlias",
@@ -1806,6 +1821,10 @@
       "isBodyInMultibody": "Function",
       "setMultibodyJointCreatedListener": "Function"
     },
+    "src/_engine/features/physics/PhysicsObjectData.ts": {
+      "PhysicsEntityArgs": "TypeAlias",
+      "toPhysicsEntityProps": "Function"
+    },
     "src/_engine/features/physics/PhysicsProbeTypes.ts": {
       "PhysicsProbeReport": "TypeAlias"
     },
@@ -1849,7 +1868,19 @@
       "workerContactForceEventFns": "Variable"
     },
     "src/_engine/features/physics/PhysicsSchema.ts": {
+      "JOINT_AXES": "Variable",
+      "MULTIBODY_TYPES": "Variable",
+      "PhysicsBodyData": "TypeAlias",
+      "PhysicsBodyDataSchema": "Variable",
+      "PhysicsColliderData": "TypeAlias",
+      "PhysicsColliderDataSchema": "Variable",
+      "PhysicsObjectData": "TypeAlias",
+      "PhysicsObjectDataSchema": "Variable",
       "physicsSchemaPart": "Variable",
+      "SceneJointDef": "TypeAlias",
+      "SceneJointSchema": "Variable",
+      "ScenePhysicsBodyDef": "TypeAlias",
+      "ScenePhysicsBodySchema": "Variable",
       "SceneWorldBounds": "TypeAlias",
       "SceneWorldBoundsSchema": "Variable"
     },
@@ -2118,6 +2149,13 @@
     },
     "src/_engine/features/physics/proxies/WorldProxyAPI.ts": {
       "WorldProxyAPI": "Class"
+    },
+    "src/_engine/features/physics/ScenePhysicsBodies.ts": {
+      "spawnScenePhysicsBodies": "Function"
+    },
+    "src/_engine/features/physics/ScenePhysicsJoints.ts": {
+      "createSceneJointsAsync": "Function",
+      "toSceneJointParams": "Function"
     },
     "src/_engine/features/physics/transport/PhysicsTransport.ts": {
       "PhysicsTransport": "TypeAlias"
@@ -4435,6 +4473,7 @@
       "installMeshes": "Function",
       "MeshEntityProps": "TypeAlias",
       "MeshMergeHandler": "TypeAlias",
+      "MeshPhysicsHandler": "TypeAlias",
       "MeshProps": "TypeAlias",
       "preWarmMesh": "Function",
       "preWarmObjectsAsync": "Function",
@@ -4444,7 +4483,8 @@
       "setMeshGeometry": "Function",
       "setMeshLod": "Function",
       "setMeshMaterial": "Function",
-      "setMeshMergeHandler": "Function"
+      "setMeshMergeHandler": "Function",
+      "setMeshPhysicsHandler": "Function"
     },
     "src/_engine/kernel/render/BakeRenderer.ts": {
       "clearBakeTarget": "Function",
@@ -7502,12 +7542,16 @@
       "unregisterControllerKind"
     ],
     "aekasha/debug": [
+      "AddToSceneDialogOpts",
       "CreateContext",
       "CreateField",
       "CreateFieldKind",
       "CreateFieldOption",
+      "CreateFileFormDef",
+      "CreateFormBase",
       "CreateFormDef",
       "CreateFormGroup",
+      "CreateSceneEntryFormDef",
       "CreateSceneRef",
       "CreateValues",
       "CreateWrite",
@@ -7591,6 +7635,7 @@
       "markDebugHelper",
       "onDevDataGathered",
       "onGpuFrameTime",
+      "openAddToSceneDialog",
       "openCreateDialog",
       "openDebuggerTab",
       "openInEditorAsync",
@@ -7875,6 +7920,7 @@
       "FeatureType",
       "HeightFieldData",
       "HeightfieldGrid",
+      "InteractionGroupsAPI",
       "JointAPI",
       "JointAxesMask",
       "JointMotorModel",
@@ -7885,11 +7931,14 @@
       "PhysRotation",
       "PhysVector",
       "PhysicsBackgroundBehavior",
+      "PhysicsBodyData",
       "PhysicsCapacityError",
+      "PhysicsColliderData",
       "PhysicsEngine",
       "PhysicsEntityOpts",
       "PhysicsEntityProps",
       "PhysicsInterpolationMode",
+      "PhysicsObjectData",
       "PhysicsSimTierData",
       "PhysicsSnapshot",
       "PhysicsState",
@@ -7910,6 +7959,8 @@
       "RigidBodyAPI",
       "RigidBodyParams",
       "RigidBodyTypeAPI",
+      "SceneJointDef",
+      "ScenePhysicsBodyDef",
       "ShapeCastHitAPI",
       "ShapeParams",
       "ShapeType",
@@ -7949,6 +8000,7 @@
       "getPhysicsWorld",
       "getRigidBody",
       "getWorldBoundsStats",
+      "packInteractionGroups",
       "physics",
       "physicsTiers",
       "readBodyPositionsAtStep",
@@ -8059,6 +8111,9 @@
       "OptimizeObjectSchema",
       "PACK_TARGETS",
       "PerType",
+      "PhysicsBodyDataSchema",
+      "PhysicsColliderDataSchema",
+      "PhysicsObjectDataSchema",
       "PostFxAsset",
       "PostFxAssetSchema",
       "PostFxParamMeta",
@@ -8075,7 +8130,9 @@
       "ScatterSourceDef",
       "SceneAsset",
       "SceneFontDef",
+      "SceneJointSchema",
       "SceneMergeMaterial",
+      "ScenePhysicsBodySchema",
       "SceneSpatialDomainEntry",
       "SceneStreamingSchema",
       "SceneSurfaceConditions",

@@ -2,8 +2,8 @@
   "formatVersion": 2,
   "total": {
     "exports": {
-      "documented": 5307,
-      "total": 5307
+      "documented": 5337,
+      "total": 5337
     },
     "members": {
       "documented": 1533,
@@ -13,8 +13,8 @@
   "subtrees": {
     "engine": {
       "exports": {
-        "documented": 4751,
-        "total": 4751
+        "documented": 4781,
+        "total": 4781
       },
       "members": {
         "documented": 1357,
@@ -35,8 +35,8 @@
   "folders": {
     "engine/debug": {
       "exports": {
-        "documented": 272,
-        "total": 272
+        "documented": 277,
+        "total": 277
       },
       "members": {
         "documented": 3,
@@ -231,8 +231,8 @@
     },
     "engine/features/physics": {
       "exports": {
-        "documented": 253,
-        "total": 253
+        "documented": 274,
+        "total": 274
       },
       "members": {
         "documented": 34,
@@ -287,8 +287,8 @@
     },
     "engine/features/physics/import": {
       "exports": {
-        "documented": 8,
-        "total": 8
+        "documented": 10,
+        "total": 10
       },
       "members": {
         "documented": 0,
@@ -721,8 +721,8 @@
     },
     "engine/kernel/mesh": {
       "exports": {
-        "documented": 18,
-        "total": 18
+        "documented": 20,
+        "total": 20
       },
       "members": {
         "documented": 0,

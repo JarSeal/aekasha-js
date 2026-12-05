@@ -53,6 +53,7 @@ const createGeometries = () => ({
 const readVertices = (geo: THREE.BufferGeometry) =>
   Float32Array.from(geo.getAttribute('position').array);
 
+// #region body-on-mesh (shown in the Hub: features/physics, Physics in JSON)
 /**
  * A mesh with a body: the body starts at the mesh (its `target`), and a collider's sizes not given
  * come from the mesh's geometry. No `body` is a fixed one.
@@ -67,7 +68,9 @@ const createBodyMeshAsync = async (
   await createPhysicsEntity({ colliders: [collider], body, target: entityId });
   return getRigidBodyId(entityId, mesh.appId);
 };
+// #endregion body-on-mesh
 
+// #region headless-body (shown in the Hub: features/physics, Physics in JSON)
 /** A body without a mesh at a place: a fixed one, its app id and debug name given */
 const createHeadlessBodyAsync = async (
   appId: string,
@@ -81,6 +84,7 @@ const createHeadlessBodyAsync = async (
   );
   return getRigidBodyId(entityId, appId);
 };
+// #endregion headless-body
 
 /**
  * physicsJson's physics objects in code: the same meshes, bodies and joints at the same places,
@@ -166,6 +170,7 @@ export const scene = async () => {
     { rigidType: 'DYNAMIC', angvel: { x: 0, y: 0, z: -3 } }
   );
 
+  // #region from-geometry (shown in the Hub: features/physics, Physics in JSON)
   // A post with its triangles as its collider, and a cone (its convex hull) tipped onto it
   await createBodyMeshAsync(
     { appId: 'physicsJsonPost', geo: geo.post, mat: grid, position: { x: 0, y: 0.6, z: 3 } },
@@ -186,7 +191,9 @@ export const scene = async () => {
     { type: 'CONVEXHULL', vertices: readVertices(geo.cone), density: 2 },
     dynamic
   );
+  // #endregion from-geometry
 
+  // #region collision-groups (shown in the Hub: features/physics, Physics in JSON)
   // A plank in collision group 1, a box that lands on it, and a ghost box in group 3 that
   // collides with group 0 only, so it falls through the plank onto the ground
   await createBodyMeshAsync(
@@ -222,6 +229,7 @@ export const scene = async () => {
     { type: 'BOX', collisionGroups: packInteractionGroups([3], [0]) },
     dynamic
   );
+  // #endregion collision-groups
 
   // The door's post (drawn only: its body is the headless one below) and the door
   createMeshEntity(
@@ -302,6 +310,7 @@ export const scene = async () => {
     { type: 'BOX', hx: 0.1, hy: 1.3, hz: 0.1 }
   );
 
+  // #region door-hinge (shown in the Hub: features/physics, Physics in JSON)
   // The door's hinge: a motor turns it at 1.5 rad/s until its limit
   const hinge = await createJoint({
     type: 'REVOLUTE',
@@ -314,6 +323,7 @@ export const scene = async () => {
   hinge.setContactsEnabled(false);
   hinge.setLimits(-1.4, 1.4);
   hinge.configureMotor(0, 1.5, 0, 4);
+  // #endregion door-hinge
 
   // The rope's joints, from the anchor to the weight (each parent to its child)
   for (let i = 1; i < ropeIds.length; i++) {

@@ -1,5 +1,7 @@
 import type { PhysicsBridge, PhysRotation, PhysVector } from './PhysicsCommonTypes';
 import type { TempContactForceEvent } from './PhysicsEventTypes';
+// eslint-disable-next-line @typescript-eslint/no-unused-vars -- the JSDoc's {@link packInteractionGroups} resolves through it (a type import: InteractionGroups imports this file)
+import type { packInteractionGroups } from '../InteractionGroups';
 
 /**
  * A collider's shape type, as {@link ColliderAPI.shapeType} returns it (Rapier's numbers).

@@ -1,4 +1,4 @@
-Status: in progress | Phases 1-7 implemented
+Status: in progress | Phases 1-8 implemented
 Category: Physics, Assets
 Epic: p840_create-and-save-item-or-entity.md
 Blocks: p846_character-assets-in-json.md (the data collider and world bounds shapes, the spawn pattern)
@@ -510,7 +510,7 @@ As built:
   (`yarn verify:baselines --update`) records the four new `aekasha/debug` types and
   `DevIndexRow.geometryType`.
 
-### Phase 8: Hub and docs
+### Phase 8: Hub and docs — done
 
 1. The Hub's physics page: physics in JSON (a mesh's `physics`, `physicsBodies`, `joints`, the
    groups), with snippets from `physicsJson`, and from `physicsJsonCode` where a page shows the
@@ -522,6 +522,38 @@ As built:
 2. `src/_engine/features/physics/CLAUDE.md` (the data shapes, the spawn's determinism),
    `src/_engine/kernel/scene/CLAUDE.md` (what a load builds), and `readme.md`: the roadmap item
    moves into Features, and a Physics-in-JSON example. `yarn hub:build`.
+
+As built:
+
+- **Grounding that had moved:** Phase 7 was committed (`b58df239`), not uncommitted. A `.json` file
+  has no `#region` (the snippet include refuses one; only the whole file or `#L…` lines), so the
+  physics page includes `physicsJsonSpinningBox.mesh.json` whole and shows `physicsBodies` and
+  `joints` as hand-copied excerpts of `physicsJson.scene.json` (a line range would drift silently
+  when the file's lines move). A change to those entries updates the page's excerpts.
+- **The physics page** (`hub/pages/features/physics/guide.md`): "Physics in JSON" after "Bodies on
+  entities": a `::: scene physicsJson` panel (its Hub image to save from the snapshot window), a
+  mesh's `physics` (the sizes rule), bodies without a mesh, scene joints, collision groups, and the
+  same scene in code; a bullet in "Deterministic scene loads"; Key APIs. `physicsJsonCode.ts` got
+  five regions (`body-on-mesh`, `headless-body`, `from-geometry`, `collision-groups`,
+  `door-hinge`), the code unchanged. Its `aek:covers` gained physics' new `Physics objects in JSON`
+  section.
+- **The scenes page's feature manifest** (not in the plan) lists `physicsBodies`, `joints` and a
+  mesh's `physics` under `physics()`.
+- **The debug suite page:** the Physics group and the Physics API tab's Create button, a "Physics
+  objects" subsection (the three forms, the scene entry dialog), scene entry forms in "A create
+  form of your own" (an app's kill zone preset in `physicsBodies`: an entry form appends only to a
+  list the scene schema has), the physics entity window in "Open files", Key APIs.
+- **Two `{@link}`s from Phase 5 resolved:** `InteractionGroups.ts` (`ColliderAPI`) and
+  `PhysicsColliderTypes.ts` (`packInteractionGroups`) import the names as types for TypeDoc, as
+  `DecalPools.ts` does.
+- **The baselines** (`yarn verify:baselines --update`) were last recorded in p843, so they record
+  p844's and every p845 phase's API and bundle changes: `assets/index.js` +3.5 kB gzip over p843's.
+- **`CLAUDE.md` files:** physics' (the stale "still created in code" sentence, the data path's
+  modules, a `## Physics objects in JSON` section: the shapes, the groups, the three spawns, the
+  sizes rule, determinism, the two scenes, the tests), the scene loads' (what a load builds) and the
+  root's (a line in Physics and in the data pipeline). **`readme.md`:** a "Physics in the scene
+  JSON" feature, the roadmap item removed, a JSON ball on a rope in example 6, the debug suite's
+  Create and Open files bullets.
 
 ### Phase 9: Versions and done
 
