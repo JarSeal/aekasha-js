@@ -6,6 +6,7 @@ import type {
   CreateContext,
   CreateField,
   CreateFormDef,
+  CreateSceneRef,
   CreateValues,
   CreateWrite,
 } from '../CreateForms';
@@ -40,6 +41,7 @@ const getKindDefault = (field: CreateField): unknown => {
     case 'color':
       return '#ffffff';
     case 'refList':
+    case 'multiSelect':
       return [];
     default:
       return '';
@@ -207,19 +209,44 @@ export const buildCreateWrites = (
     expectedHash: null,
   }));
 
-// p842 D8
+// p842 D8, p843 D3
 /**
- * A scene JSON with the new id appended to one of its lists ("Add to scene"), a list made when it
- * has none; the rest as it was read (its `__saveData` too). Throws when the JSON isn't an object
- * or the key isn't a list.
+ * What "Add to scene" appends: the new id to the form's `sceneList`, then its `sceneRefs`, an
+ * empty id and one given twice left out. None without a `sceneList`.
  */
-export const addToSceneList = (json: unknown, list: string, id: string) => {
+export const getSceneAdditions = (
+  def: CreateFormDef,
+  values: CreateValues,
+  ctx: CreateContext
+): CreateSceneRef[] => {
+  if (!def.sceneList) return [];
+  const refs = [{ list: def.sceneList, id: ctx.id }, ...(def.sceneRefs?.(values, ctx) ?? [])];
+  return refs.filter(
+    (ref, index) =>
+      ref.id && refs.findIndex((one) => one.list === ref.list && one.id === ref.id) === index
+  );
+};
+
+/** Whether a scene list's item is the id: the id, or an inline item with it as its `id` */
+const isListedAs = (item: unknown, id: string) => item === id || (isObj(item) && item.id === id);
+
+/**
+ * A scene JSON with each addition appended to its list ("Add to scene"), a list made when it has
+ * none, an id the list has already left out; the rest as it was read (its `__saveData` too).
+ * Throws when the JSON isn't an object or a key isn't a list.
+ */
+export const addToSceneLists = (json: unknown, additions: readonly CreateSceneRef[]) => {
   if (!isObj(json)) throw new Error('the scene JSON isn’t an object');
-  const items = json[list];
-  if (items !== undefined && !Array.isArray(items)) {
-    throw new Error(`the scene JSON’s "${list}" isn’t a list`);
+  const next: Record<string, unknown> = { ...json };
+  for (const { list, id } of additions) {
+    const items = next[list];
+    if (items !== undefined && !Array.isArray(items)) {
+      throw new Error(`the scene JSON’s "${list}" isn’t a list`);
+    }
+    if (items?.some((item) => isListedAs(item, id))) continue;
+    next[list] = [...(items ?? []), id];
   }
-  return { ...json, [list]: [...(items ?? []), id] };
+  return next;
 };
 
 /**

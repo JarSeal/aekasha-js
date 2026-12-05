@@ -33,6 +33,7 @@ export type CreateValues = Record<string, unknown>;
  * - `text`: a text field, a `string`;
  * - `number`: a number field, a `number` (`min`, `max`, `step`);
  * - `select`: a select of `options`, the option's `string` value;
+ * - `multiSelect`: a combobox of `options` taking several, their values in order (`string[]`);
  * - `toggle`: a checkbox, a `boolean`;
  * - `vector3`: a vector field, `{ x, y, z }`;
  * - `color`: a colour field, a `'#rrggbb'` string;
@@ -47,6 +48,7 @@ export type CreateFieldKind =
   | 'text'
   | 'number'
   | 'select'
+  | 'multiSelect'
   | 'toggle'
   | 'vector3'
   | 'color'
@@ -83,9 +85,10 @@ export type CreateField = {
   /** Checked on Create: an empty text, `''` id or empty list is an error */
   required?: boolean;
   /** Its first value (default by kind: `''`, `min` or 0, the first option, false, the origin,
-   * white, `[]`); a preset's value wins */
+   * white, `[]` for a list); a preset's value wins */
   default?: unknown;
-  /** A `select`'s or a `variant`'s choices (a `variant` without them lists its `variants`' keys) */
+  /** A `select`'s, a `multiSelect`'s or a `variant`'s choices (a `variant` without them lists its
+   * `variants`' keys) */
   options?: readonly CreateFieldOption[];
   /** A `number`'s lowest value */
   min?: number;
@@ -145,6 +148,18 @@ export type CreateWrite =
       vars: Record<string, string>;
     };
 
+// p843 D3
+/**
+ * An id "Add to scene" appends to one of the scene JSON's lists besides the new one: an asset the
+ * new file names that the scene must list too (a mesh's geometry and material).
+ */
+export type CreateSceneRef = {
+  /** The scene JSON's list (`'geometries'`) */
+  list: string;
+  /** The id; `''` adds nothing */
+  id: string;
+};
+
 /**
  * A create form: what the Create dialog, the Plus menu and the tabs' Create buttons are made from.
  * @template V the dialog's values, as the form's `toFiles` reads them
@@ -182,6 +197,10 @@ export type CreateFormDef<V extends CreateValues = CreateValues> = {
   toFiles(values: V, ctx: CreateContext): CreateWrite[];
   /** The scene JSON's list "Add to scene" appends the new id to (`'cameras'`) */
   sceneList?: string;
+  /** With `sceneList`: the other ids "Add to scene" appends, each to its list unless the list
+   * has it already (a mesh's geometry and material, which the scene must list too). Pure, as
+   * `toFiles`. */
+  sceneRefs?(values: V, ctx: CreateContext): CreateSceneRef[];
 };
 
 const createForms = new Map<string, CreateFormDef>();

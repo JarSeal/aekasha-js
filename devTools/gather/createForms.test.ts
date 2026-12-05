@@ -4,11 +4,12 @@ import { describe, expect, it } from 'vitest';
 import type { CreateFormDef, CreateValues } from 'aekasha/debug';
 import type { DevIndexRow } from '../../src/_engine/debug/DevFilesProtocol';
 import {
-  addToSceneList,
+  addToSceneLists,
   buildCreateWrites,
   findIssueField,
   getCreateInitialValues,
   getCreatePath,
+  getSceneAdditions,
   getShownFields,
   validateCreateFolder,
   validateCreateId,
@@ -21,8 +22,13 @@ import { postFxCreateForm } from '../../src/_engine/features/postfx/debug/_dbg__
 import { textureCreateForm } from '../../src/_engine/kernel/assets/debug/_dbg__TextureCreateForm';
 import { textureArrayCreateForm } from '../../src/_engine/kernel/assets/debug/_dbg__TextureArrayCreateForm';
 import { materialCreateForm } from '../../src/_engine/kernel/assets/debug/_dbg__MaterialCreateForm';
+import { geometryCreateForm } from '../../src/_engine/kernel/assets/debug/_dbg__GeometryCreateForm';
+import { importedAssetCreateForm } from '../../src/_engine/kernel/assets/debug/_dbg__ImportedAssetCreateForm';
+import { meshCreateForm } from '../../src/_engine/kernel/mesh/debug/_dbg__MeshCreateForm';
 import { mergeMaterialCreateForm } from '../../src/_engine/features/merging/debug/_dbg__MergeMaterialCreateForm';
 import { textureSetCreateForm } from '../../src/_engine/features/texturesets/debug/_dbg__TextureSetCreateForm';
+import { fontCreateForm } from '../../src/_engine/features/text/debug/_dbg__FontCreateForm';
+import { decalSetCreateForm } from '../../src/_engine/features/terrain/debug/_dbg__DecalSetCreateForm';
 import { checkTemplateWrite } from '../devFiles/templates';
 import { getCreatedFileLayoutError } from '../layout/layoutRules';
 import { ROOT } from '../paths';
@@ -295,6 +301,131 @@ const CREATE_FORMS: CreateFormCase[] = [
       },
     ],
   },
+  {
+    file: 'src/_engine/kernel/assets/debug/_dbg__GeometryCreateForm.ts',
+    def: geometryCreateForm as CreateFormDef,
+    examples: [
+      {
+        name: 'a sphere, in the geometries folder',
+        folder: 'src/app/geometries/',
+        values: { type: 'SPHERE', sphereRadius: 0.5, sphereWidthSegments: 48 },
+      },
+      {
+        name: 'an open cylinder',
+        values: { type: 'CYLINDER', cylinderRadiusTop: 0, cylinderOpenEnded: true },
+      },
+      { name: 'a capsule', values: { type: 'CAPSULE', capsuleRadius: 0.4, capsuleHeight: 1.2 } },
+      { name: 'a cone', values: { type: 'CONE', coneRadialSegments: 6 } },
+    ],
+  },
+  {
+    file: 'src/_engine/kernel/mesh/debug/_dbg__MeshCreateForm.ts',
+    def: meshCreateForm as CreateFormDef,
+    examples: [
+      {
+        name: 'a geometry and a material the index has, placed',
+        values: { geo: 'indexRock', mat: 'indexStone', position: { x: 2, y: 0, z: -1 } },
+      },
+      {
+        name: 'an imported piece, no shadows, AUTO LOD, in the meshes folder',
+        folder: 'src/app/meshes/',
+        values: {
+          geo: 'indexKit/Crate',
+          mat: 'notIndexed',
+          castShadow: false,
+          receiveShadow: false,
+          lod: 'AUTO',
+        },
+      },
+      { name: 'merged AUTO', values: { geo: 'indexRock', mat: 'indexStone', merge: 'AUTO' } },
+      {
+        name: 'a batched group with LOD',
+        values: {
+          geo: 'indexRock',
+          mat: 'indexStone',
+          lod: 'AUTO',
+          merge: 'GROUP',
+          mergeGroup: 'rocks',
+          mergeMode: 'BATCHED',
+        },
+      },
+    ],
+  },
+  {
+    file: 'src/_engine/kernel/assets/debug/_dbg__ImportedAssetCreateForm.ts',
+    def: importedAssetCreateForm as CreateFormDef,
+    examples: [
+      {
+        name: 'a GLB in the scene’s source folder, its textures, a LOD chain',
+        values: {
+          fileName: 'src/app/scenes/createFormsTest/source/crate.glb',
+          importTextures: true,
+          lodChain: true,
+        },
+      },
+      {
+        name: 'one node by its path, Draco, in the importedAssets folder',
+        folder: 'src/app/importedAssets/',
+        values: {
+          fileName: 'src/app/importedAssets/kit.glb',
+          meshIndex: '2, 0',
+          codec: 'draco',
+        },
+      },
+      {
+        name: 'a root child, from src/public',
+        values: { fileName: '/debugger/assets/testModels/box01.glb', meshIndex: '1' },
+      },
+    ],
+  },
+  {
+    file: 'src/_engine/features/text/debug/_dbg__FontCreateForm.ts',
+    def: fontCreateForm as CreateFormDef,
+    examples: [
+      {
+        name: 'a second JSON over a toolkit font, SDF, bigger, collecting',
+        values: {
+          fileName: 'src/toolkit/fonts/indexSans/IndexSans-Bold.woff',
+          name: 'Index Sans Bold, large',
+          type: 'SDF',
+          size: 96,
+          pxRange: 16,
+          presets: ['ASCII', 'LATIN_1', 'PUNCTUATION'],
+          collectFromScenes: true,
+        },
+      },
+      {
+        name: 'collecting only, in its own app folder',
+        id: 'signFont',
+        folder: 'src/app/fonts/signFont/',
+        values: {
+          fileName: 'src/app/fonts/signFont/Sign-Regular.ttf',
+          presets: [],
+          collectFromScenes: true,
+        },
+      },
+    ],
+  },
+  {
+    file: 'src/_engine/features/terrain/debug/_dbg__DecalSetCreateForm.ts',
+    def: decalSetCreateForm as CreateFormDef,
+    examples: [
+      {
+        name: 'an import’s decals in the toolkit’s ground material',
+        values: { importedAsset: 'indexKit', material: 'decalsGround_blend' },
+      },
+      {
+        name: 'drawn later, no shadows, beside its block',
+        folder: 'src/app/terrainBlocks/indexBlock/',
+        values: {
+          importedAsset: 'indexBlock_decals',
+          material: 'decalsStructure_cutout',
+          renderOrder: 12,
+          receiveShadow: false,
+        },
+      },
+    ],
+  },
 ];
 
 /** The scene the forms are created in, as its JSON is before "Add to scene" */
@@ -305,6 +436,22 @@ const SCENE_JSON = { id: SCENE_ID, sceneFile: `scenes/${SCENE_ID}/${SCENE_ID}.ts
 /** The index the ids are checked against: none of the examples' ids may be in it */
 const INDEX: DevIndexRow[] = [
   { type: 'camera', id: 'takenCamera', sourcePath: 'src/app/cameras/takenCamera.camera.json' },
+  // A mesh's scene refs come from the index (p843 D3)
+  { type: 'geometry', id: 'indexRock', sourcePath: 'src/app/geometries/indexRock.geometry.json' },
+  { type: 'material', id: 'indexStone', sourcePath: 'src/app/materials/indexStone.material.json' },
+  {
+    type: 'importedAsset',
+    id: 'indexKit',
+    sourcePath: 'src/app/importedAssets/indexKit.importedAsset.json',
+  },
+  // A font's folder is a suggested one (p843 D4)
+  { type: 'font', id: 'indexSans', sourcePath: 'src/toolkit/fonts/indexSans/indexSans.font.json' },
+  // So is a terrain block's, for its decal sets
+  {
+    type: 'terrainBlock',
+    id: 'indexBlock',
+    sourcePath: 'src/app/terrainBlocks/indexBlock/indexBlock.terrainBlock.json',
+  },
 ];
 
 const SCENE_LISTS = new Set(Object.keys(EngineSceneAssetSchema.shape));
@@ -397,10 +544,12 @@ const checkCreateForm = (def: CreateFormDef, example?: CreateExample): string[] 
 
   if (def.sceneList) {
     const scenePath = `${SCENE_FOLDER}${SCENE_ID}.scene.json`;
-    if (!SCENE_LISTS.has(def.sceneList)) {
-      problems.push(`the scene list ${def.sceneList} isn't a scene JSON key`);
-    } else {
-      const scene = addToSceneList(SCENE_JSON, def.sceneList, id);
+    // The new id and the form's scene refs (p843 D3)
+    const additions = getSceneAdditions(def, values, ctx);
+    const unknown = additions.filter(({ list }) => !SCENE_LISTS.has(list));
+    for (const { list } of unknown) problems.push(`the scene list ${list} isn't a scene JSON key`);
+    if (!unknown.length) {
+      const scene = addToSceneLists(SCENE_JSON, additions);
       problems.push(...describeIssues(scenePath, validateGatheredJson(scenePath, scene) ?? []));
     }
   }

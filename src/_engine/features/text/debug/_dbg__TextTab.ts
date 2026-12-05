@@ -14,8 +14,10 @@ import {
   type DebuggerPaneItem,
   updateDebuggerTab,
 } from '../../../debug/DebuggerGUI';
+import { registerCreateForm } from '../../../debug/CreateForms';
 import { registerEntityWindowOpener } from '../../../debug/Profiler';
 import { getNoteItem } from '../../../debug/_dbg__DebugWindowGrid';
+import { ASSETS_TAB_ID } from '../../../kernel/assets/debug/_dbg__AssetsState';
 import { ComponentType } from '../../../kernel/ecs/ECSCoreComponents';
 import {
   getDraggableWindowsOfKind,
@@ -33,6 +35,7 @@ import {
   toggleTextAtlasWindow,
 } from './_dbg__TextAtlasWindow';
 import { getDynamicFontDebugInfo } from './_dbg__DynamicFontInfo';
+import { fontCreateForm } from './_dbg__FontCreateForm';
 import { isTextBoxOverlayEnabled, setTextBoxOverlayEnabled } from './_dbg__TextBoxes';
 import {
   createTextEditContent,
@@ -215,6 +218,8 @@ const registerTextDebugParts = () => {
 /** Creates the Text drawer tab and what its windows need: `registerTextDebug`'s entry. */
 export const _createTextDebugGUI = () => {
   registerTextDebugParts();
+  // The Plus menu's, the Text tab's and the Assets tab's Create (p843 D4)
+  registerCreateForm({ ...fontCreateForm, tabIds: [TEXT_TAB_ID, ASSETS_TAB_ID] });
   createDebuggerTab({
     id: TEXT_TAB_ID,
     title: 'Text',

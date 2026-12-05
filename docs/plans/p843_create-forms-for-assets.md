@@ -1,4 +1,4 @@
-Status: in progress | Phases 1-2 implemented
+Status: in progress | Phases 1-4 implemented
 Category: Debugger, Assets
 Epic: p840_create-and-save-item-or-entity.md
 Related: `devTools/assetPipeline/CLAUDE.md` (the encoder, `yarn assets`), `src/_engine/features/texturesets/CLAUDE.md`, `src/_engine/features/text/CLAUDE.md` (font assets), `src/_engine/features/terrain/CLAUDE.md`, `src/_engine/features/instancing/CLAUDE.md` (scatters), `src/_engine/debug/editors/CLAUDE.md` (the material editor's selector)
@@ -263,17 +263,97 @@ As built:
   the dev server, which expands objects the repo's Prettier keeps on one line; and a created file
   deleted by hand leaves its scene list entry, which fails the next gather.
 
-### Phase 3: Geometry, meshes and imported assets
+### Phase 3: Geometry, meshes and imported assets — done
 
 1. The geometry primitives, mesh and imported asset forms (D3), mesh and imported asset with
    "Add to scene".
 
-### Phase 4: Font and decal set
+As built:
+
+- **Every form here has "Add to scene"**, the geometry too (`sceneList: 'geometries'`): the
+  gather never adds a mesh's geometry or material to its scene (a scene lists them itself), as
+  the material form's `materials` (Phase 2).
+- **Scene refs** (p842's framework): `CreateFormDef.sceneRefs?(values, ctx)` (public, with the
+  type `CreateSceneRef` `{ list, id }` on `aekasha/debug`) gives the other ids "Add to scene"
+  appends, in the same scene JSON write. `getSceneAdditions` (`_dbg__CreateFiles.ts`): the new id
+  to `sceneList` first, then the refs, an empty or repeated one left out; `addToSceneLists`
+  (replacing `addToSceneList`) skips an id its list has, as an id or an inline item's `id` (so a
+  stale entry of the new id isn't doubled either). "Will create" names them ("…; rock to
+  geometries, stone to materials unless listed"), the checkbox's hint "and the assets it names to
+  their lists". The forms' test validates the scene with every addition; its index has a
+  geometry, a material and an import for them.
+- **The geometry form** (`kernel/assets/debug/_dbg__GeometryCreateForm.ts`, the Assets tab):
+  "Type" a select of the five primitives, each with its sizes and segments (whole numbers, 1 or
+  more) and "Open ended" (cylinder, cone); the angles are the JSON's. Each type's fields have keys
+  of their own (`boxHeight`, `sphereRadius`): three's defaults differ by type. No `id` written
+  (the file's name).
+- **The mesh form** (`kernel/mesh/debug/_dbg__MeshCreateForm.ts`, the Assets tab): Geometry (a
+  geometry ref; an imported piece typed as `<importId>/<node>`, "not in the index": the dev index
+  has no nodes, which aren't known before the import runs), Material, both shadows (on), Position,
+  LOD (None, `AUTO`), Merge (None, `AUTO`, a group id: not `AUTO` or `auto:…`) and, while merging,
+  Merge mode (Baked written as the id, Batched as `{ group, mode: 'BATCHED' }`; LOD in a baked
+  group refused, as the engine refuses it). The id is `props.appId`. Its `sceneRefs`: the
+  geometry, an imported piece's import, the material, each only when the dev index has it (an
+  unknown id in a scene list fails the gather). Tests: `_dbg__MeshCreateForm.test.ts`.
+- **The imported asset form** (`kernel/assets/debug/_dbg__ImportedAssetCreateForm.ts`, the
+  Assets tab): File (the folder's and its `source/` folder's `.glb` / `.gltf`; the dev file server
+  writes no GLB, so the file is copied there first), Import textures, Node (`meshIndex`: `2` or an
+  index path `2, 0`), LOD chain (`lodChain: true`, not in D3: what the mesh form's LOD `AUTO`
+  reads) and the mesh codec (the default, meshopt, Draco, none). No toolkit folder suggested (a
+  model's folder needs its category).
+- `yarn verify:baselines`: the API baseline records `CreateSceneRef` and what Phases 1-2 and p842
+  left unrecorded (`_openCreateDialogWith`, `CreateDialogOpts`, `CreateDialogResult`,
+  `updateCreateTool`); the bundles unchanged, no debug code in a production build.
+
+### Phase 4: Font and decal set — done
 
 1. `fontChecks.ts` shared by `importFont` and the commit. The font form (D4).
 2. D6: `.font.json` in the pipeline's suffixes, the run measured, the decision recorded in "As
    built".
 3. The decal set form.
+
+As built:
+
+- **The font checks** (`devTools/fonts/fontChecks.ts`): `openFontFile` (the encoder's refusals,
+  named by the file), `getFallbackGlyphError`, `hasFontGlyph`, and `checkFontJsonAsync` (the
+  commit's: the font file under `src/` beside the JSON's `fileName`, readable by the encoder, with
+  the fallback glyph). `yarn importFont` uses the first three (its messages unchanged). The commit
+  runs `checkFontJsonAsync` on every `.font.json` write, dry runs included, after the schema took
+  it (`checkFontJsonFileAsync`, `import()`ing the module, so fontkit loads with the first font
+  JSON); its issues are `INVALID_SCHEMA` on `fileName`, or on `fallbackGlyph` when the JSON names
+  one, so the dialog puts them on the field. `yarn verify:devFiles` has three font cases (dry runs).
+- **A new field kind, `multiSelect`** (public `CreateFieldKind`): the kit's combobox with
+  `multiple` over `options`, a `string[]` starting empty. D4's charset presets.
+- **The font form** (`features/text/debug/_dbg__FontCreateForm.ts`, registered by the Text tab's
+  `_createTextDebugGUI` with the Text and Assets tabs' ids; group `TEXT`): Font file (the folder's
+  `.ttf`, `.otf`, `.woff`, or a repo path typed: `plexSansDynamic` names the toolkit's WOFF from
+  a scene folder; a `/` URL refused), Name (not in D4: `importFont` reads it from the font, the form
+  can't), Atlas type, Glyph size, Distance range (below the size), Character sets (at least one
+  unless collecting) and Collect from scenes. The JSON has every default filled in, as
+  `importFont` writes it. Folders: the scene's, `src/app/fonts/<id>/` once an id is typed, and the
+  indexed fonts' folders. `sceneList: 'fonts'`. `FONT_SOURCE_EXTENSIONS` is exported from
+  `FontSchema.ts` (`@internal`) for its picker.
+- **D6, measured and kept:** `.font.json` is in `ASSET_JSON_SUFFIXES`. A dev server run that
+  builds nothing (every asset looked up) is 40-80 ms; one font's encode (atlas, KTX2, a dynamic
+  font's subset) 0.5 s (`plexMono`, 95 glyphs), 0.8 s (`plexSansDisplay`, 107), 1.0 s
+  (`plexSansJpDynamic`, its subset of 3,866 characters), 1.6 s (`plexSans`, 200); every preset
+  (about 500 glyphs) about 5 s. The atlas is made synchronously in the server's process: the
+  event loop got no tick for the whole encode, so the dev server answers nothing meanwhile (a
+  texture's `ktx` is a child process). Kept because it only happens when a font JSON or its
+  files change, the page reloads after that gather anyway, and without it a created or edited
+  font has no atlas until `yarn assets --only <id>` (its load fails). The encode in a worker
+  thread is a follow-up (p990).
+- **The decal set form** (section 3; `features/terrain/debug/_dbg__DecalSetCreateForm.ts`, group
+  `WORLD`, the `texture` icon as the Decals tab's): Imported asset and Decal material (refs,
+  required), Render order (whole numbers, 10) and Receives shadows (on); the defaults left out of
+  the JSON, no `id` (the file's name, as the add-on writes a set). `sceneList: 'decalSets'` with no
+  `sceneRefs`: the gather adds a listed set's import and material to the scene itself. Folders:
+  the scene's, `src/app/terrainBlocks/` and the indexed blocks' folders (a block's sets sit beside
+  it). The `terrain()` feature got its first debug hook for it (`TerrainFeature.ts`'
+  `registerTerrainDebugAsync`, gated by `IS_DEBUG_ENV`, loading `debug/_dbg__Terrain.ts`, whose
+  `_registerTerrainDebug` registers the form with the Decals tab's id, `DECALS_TAB_ID`): the set is
+  the terrain feature's type, so the form is there only with `terrain()` installed, and on the
+  Decals tab only with `decals()` too. Phase 5's terrain block form registers there as well.
 
 ### Phase 5: Scatter, terrain block and merged geometry
 
@@ -290,7 +370,8 @@ As built:
 
 1. The Hub's debugger page: the asset forms, previews, fonts and `yarn importFont`. The material
    editor's page: "New material".
-2. `src/_engine/debug/CLAUDE.md`, `src/_engine/debug/editors/CLAUDE.md`,
+2. `src/_engine/debug/CLAUDE.md` (its Create forms: `sceneRefs` and `addToSceneLists`, Phase 3),
+   `src/_engine/debug/editors/CLAUDE.md`,
    `devTools/assetPipeline/CLAUDE.md` (fonts on the dev server, if D6 keeps them). `yarn hub:build`.
 
 ### Phase 8: Versions and done

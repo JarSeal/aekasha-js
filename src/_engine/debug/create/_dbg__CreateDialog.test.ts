@@ -253,6 +253,28 @@ describe('the Create dialog (p842 D3)', () => {
     expect(getField(elem, 'Size').hidden).toBe(false);
   });
 
+  it('makes a multiSelect a combobox of its options taking several (p843 D4)', async () => {
+    const def: CreateFormDef = {
+      ...CAMERA,
+      fields: [
+        {
+          key: 'presets',
+          kind: 'multiSelect',
+          label: 'Presets',
+          default: ['B'],
+          options: [
+            { value: 'A', label: 'Alpha' },
+            { value: 'B', label: 'Beta' },
+          ],
+        },
+      ],
+    };
+    const field = getField(await open(def), 'Presets');
+    expect(field.querySelector('.aekCombobox')!.hasAttribute('data-multiple')).toBe(true);
+    const labels = [...field.querySelectorAll('.aekCombobox__valueLabel')];
+    expect(labels.map((label) => label.textContent)).toEqual(['Beta']);
+  });
+
   it('fills a preset: the id, the folder and the values', async () => {
     const elem = await open(CAMERA, { id: 'top', folder: 'src/app/cameras', type: 'ORTHOGRAPHIC' });
     expect(getInput(elem, 'Id').value).toBe('top');
@@ -501,6 +523,37 @@ describe('“Add to scene” (p842 D8)', () => {
       expectedHash: 'h1',
     });
     expect(toasts[0].message).toBe('src/app/scenes/forest/overview.camera.json, added to Forest');
+  });
+
+  it('appends the form’s scene refs unless their lists have them (p843 D3)', async () => {
+    const withRefs: CreateFormDef = {
+      ...SCENE_CAMERA,
+      sceneRefs: () => [
+        { list: 'cameras', id: 'mainCam' },
+        { list: 'geometries', id: 'rock' },
+      ],
+    };
+    const elem = await open(withRefs);
+    expect(getField(elem, 'Add to scene Forest')?.textContent).toContain(
+      'and the assets it names to their lists'
+    );
+    typeId(elem, 'overview');
+    expect(willCreate(elem)).toEqual([
+      'src/app/scenes/forest/overview.camera.json',
+      `${SCENE_PATH} (the id added to cameras; mainCam to cameras, rock to geometries unless listed)`,
+    ]);
+    await submit(elem);
+    const sent = JSON.parse(files.log[2].slice('write '.length)) as unknown[];
+    expect(sent[1]).toEqual({
+      path: SCENE_PATH,
+      json: {
+        id: 'forest',
+        cameras: ['mainCam', 'overview'],
+        __saveData: {},
+        geometries: ['rock'],
+      },
+      expectedHash: 'h1',
+    });
   });
 
   it('writes the new file alone when it’s unchecked', async () => {

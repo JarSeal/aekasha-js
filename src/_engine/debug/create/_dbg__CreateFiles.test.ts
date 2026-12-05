@@ -2,12 +2,13 @@ import { describe, expect, it } from 'vitest';
 import type { CreateField, CreateFormDef } from '../CreateForms';
 import type { DevIndexRow } from '../DevFilesProtocol';
 import {
-  addToSceneList,
+  addToSceneLists,
   buildCreateWrites,
   findIssueField,
   getCreateInitialValues,
   getCreatePath,
   getJsonRelativePath,
+  getSceneAdditions,
   getSchemaRef,
   getShownFields,
   isCreateFieldShown,
@@ -83,6 +84,9 @@ describe('the Create dialog without a page (p842 D2, D3)', () => {
     const first = getCreateInitialValues(def);
     (first.position as { x: number }).x = 9;
     expect(getCreateInitialValues(def).position).toEqual({ x: 1, y: 2, z: 3 });
+    // p843 D4: a multiSelect starts empty, as a refList
+    const presets: CreateField = { key: 'presets', kind: 'multiSelect', label: 'Presets' };
+    expect(getCreateInitialValues({ ...DEF, fields: [presets] })).toEqual({ presets: [] });
   });
 
   it('shows a variant’s chosen fields, and `shownWhen` inside its variants', () => {
@@ -174,16 +178,55 @@ describe('the Create dialog without a page (p842 D2, D3)', () => {
     expect(findIssueField(fields, '')).toBeNull();
   });
 
-  it('appends an id to a scene JSON’s list, making the list when there’s none (D8)', () => {
+  it('appends the additions to a scene JSON’s lists, making a list when there’s none (D8)', () => {
     const json = { id: 'forest', cameras: ['a'], __saveData: { forest: [] } };
-    expect(addToSceneList(json, 'cameras', 'b')).toEqual({ ...json, cameras: ['a', 'b'] });
+    expect(addToSceneLists(json, [{ list: 'cameras', id: 'b' }])).toEqual({
+      ...json,
+      cameras: ['a', 'b'],
+    });
     expect(json.cameras).toEqual(['a']);
-    expect(addToSceneList({ id: 'forest' }, 'fogs', 'mist')).toEqual({
+    expect(addToSceneLists({ id: 'forest' }, [{ list: 'fogs', id: 'mist' }])).toEqual({
       id: 'forest',
       fogs: ['mist'],
     });
-    expect(() => addToSceneList([], 'fogs', 'x')).toThrow('isn’t an object');
-    expect(() => addToSceneList({ fogs: 'x' }, 'fogs', 'x')).toThrow('"fogs" isn’t a list');
+    expect(() => addToSceneLists([], [{ list: 'fogs', id: 'x' }])).toThrow('isn’t an object');
+    expect(() => addToSceneLists({ fogs: 'x' }, [{ list: 'fogs', id: 'x' }])).toThrow(
+      '"fogs" isn’t a list'
+    );
+  });
+
+  it('leaves out an id its list has already, by id or as an inline item’s (p843 D3)', () => {
+    const json = { geometries: ['rock'], materials: [{ id: 'stone', type: 'STANDARD' }] };
+    const additions = [
+      { list: 'meshes', id: 'boulder' },
+      { list: 'geometries', id: 'rock' },
+      { list: 'materials', id: 'stone' },
+      { list: 'materials', id: 'moss' },
+    ];
+    expect(addToSceneLists(json, additions)).toEqual({
+      geometries: ['rock'],
+      materials: [{ id: 'stone', type: 'STANDARD' }, 'moss'],
+      meshes: ['boulder'],
+    });
+  });
+
+  it('lists what "Add to scene" appends: the new id first, then the form’s refs (p843 D3)', () => {
+    const ctx = { sceneId: 'forest', sceneFolder: null, index: [], folder: 'src/app/', id: 'a' };
+    const mesh: CreateFormDef = {
+      ...DEF,
+      sceneList: 'meshes',
+      sceneRefs: (values) => [
+        { list: 'geometries', id: String(values.geo) },
+        { list: 'materials', id: '' },
+        { list: 'geometries', id: String(values.geo) },
+      ],
+    };
+    expect(getSceneAdditions(mesh, { geo: 'rock' }, ctx)).toEqual([
+      { list: 'meshes', id: 'a' },
+      { list: 'geometries', id: 'rock' },
+    ]);
+    // Without a scene list there's nothing to add to
+    expect(getSceneAdditions({ ...mesh, sceneList: undefined }, { geo: 'rock' }, ctx)).toEqual([]);
   });
 
   it('names a file relative to the JSON’s folder, as an asset JSON does', () => {

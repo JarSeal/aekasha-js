@@ -491,6 +491,7 @@ const run = async (isOwnServer: boolean) => {
 
   await runListChecks();
   await runTemplateAndLayoutChecks();
+  await runFontChecks();
   await runDryRunChecks();
   await runSaveDataChecks(isOwnServer);
   await runOpenInEditorGuardChecks();
@@ -895,6 +896,28 @@ const runTemplateAndLayoutChecks = async () => {
     'LAYOUT'
   );
   check('… and nothing was written', !fs.existsSync(path.join(ROOT, ...unruledDir.split('/'))));
+};
+
+/** p843 D4: a font JSON's font file, checked as `yarn importFont` checks it (dry runs only) */
+const runFontChecks = async () => {
+  const fontJson = testPath('selfCheckFont.font.json');
+  const plexSans = '../../../toolkit/fonts/plexSans/IBMPlexSans-Medium.woff';
+  const res = await commit([{ path: fontJson, json: { fileName: plexSans } }], {}, true);
+  check(
+    'a font JSON over a font the encoder reads: its dry run takes it',
+    res.status === 200 && json<DevFilesCommitBody>(res).results[0].status === 'created',
+    errorCode(res)
+  );
+  await expectCode(
+    'a font JSON whose font file is missing',
+    commit([{ path: fontJson, json: { fileName: './missing.ttf' } }], {}, true),
+    'INVALID_SCHEMA'
+  );
+  await expectCode(
+    'a font JSON whose fallback glyph the font lacks',
+    commit([{ path: fontJson, json: { fileName: plexSans, fallbackGlyph: '\uE000' } }], {}, true),
+    'INVALID_SCHEMA'
+  );
 };
 
 /** Phase 3: save entries (`saveData` writes); p355: their author */

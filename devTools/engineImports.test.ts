@@ -76,6 +76,26 @@ const ALLOWED_MODULES: Record<string, AllowedModule> = {
     reason:
       'the merge material palette’s create form, which the create forms’ test runs against the palette schema (p843 D2); it imports the slots and the member cap (`MergeMaterialSchema.ts`, zod) and types',
   },
+  'src/_engine/kernel/assets/debug/_dbg__GeometryCreateForm.ts': {
+    reason:
+      'the geometry’s create form, which the create forms’ test runs against the geometry schema (p843 D3); it imports types only',
+  },
+  'src/_engine/kernel/assets/debug/_dbg__ImportedAssetCreateForm.ts': {
+    reason:
+      'the imported asset’s create form, which the create forms’ test runs against the imported asset schema (p843 D3); it imports types and the texture form’s file name helper',
+  },
+  'src/_engine/kernel/mesh/debug/_dbg__MeshCreateForm.ts': {
+    reason:
+      'the mesh’s create form, which the create forms’ test runs against the mesh schema (p843 D3); it imports types only',
+  },
+  'src/_engine/features/terrain/debug/_dbg__DecalSetCreateForm.ts': {
+    reason:
+      'the decal set’s create form, which the create forms’ test runs against the decal set schema (p843 D4); it imports the defaults (`DecalSetSchema.ts`, zod) and types',
+  },
+  'src/_engine/features/text/debug/_dbg__FontCreateForm.ts': {
+    reason:
+      'the font’s create form, which the create forms’ test runs against the font schema (p843 D4); it imports the presets, the defaults and the source extensions (`FontSchema.ts`, zod), types and the dialog’s path helper (`_dbg__CreateFiles.ts`)',
+  },
   'src/_engine/kernel/assets/MaterialInputRefs.ts': {
     reason:
       'the texture refs, texture array layers and atlas cells in a TSL material’s inputs, which the gather’s texture closure and streaming manifest read as the runtime’s resolvers do (p302 D6, p299 D5)',

@@ -25,6 +25,7 @@ import type {
   CreateDialogOpts,
   CreateField,
   CreateFormDef,
+  CreateSceneRef,
   CreateValues,
 } from '../CreateForms';
 import {
@@ -47,11 +48,12 @@ import { _getEditorStateAsync } from '../_dbg__OpenInEditor';
 import { findSceneFile, getDevScene } from '../_dbg__SaveEntries';
 import { buildCreateFields, type CreateFieldHandle } from './_dbg__CreateFields';
 import {
-  addToSceneList,
+  addToSceneLists,
   buildCreateWrites,
   findIssueField,
   getCreateInitialValues,
   getCreatePath,
+  getSceneAdditions,
   getShownFields,
   normalizeCreateFolder,
   validateCreateFolder,
@@ -156,17 +158,30 @@ const validateId = (state: DialogState, id: string) => {
   return existing ? `${path} exists` : null;
 };
 
-/** The writes for the values now, or why there are none yet */
-const getWrites = (state: DialogState): { writes: DevFileWrite[] } | { reason: string } => {
+/** The writes for the values now and what "Add to scene" appends (none while it's off), or why
+ * there are none yet */
+const getWrites = (
+  state: DialogState
+): { writes: DevFileWrite[]; additions: CreateSceneRef[] } | { reason: string } => {
   const ctx = getContext(state);
   if (validateCreateId(state.def, state.index, ctx.id) || validateCreateFolder(ctx.folder)) {
     return { reason: 'An id and a folder first' };
   }
   try {
-    return { writes: buildCreateWrites(state.def, state.values, ctx) };
+    return {
+      writes: buildCreateWrites(state.def, state.values, ctx),
+      additions: isAddingToScene(state) ? getSceneAdditions(state.def, state.values, ctx) : [],
+    };
   } catch (err) {
     return { reason: `The form can’t make its files: ${(err as Error).message}` };
   }
+};
+
+/** The scene JSON's line in "Will create": the new id's list, then each other addition's */
+const describeSceneAdditions = (state: DialogState, additions: readonly CreateSceneRef[]) => {
+  const [, ...refs] = additions;
+  const others = refs.map(({ list, id }) => `${id} to ${list}`).join(', ');
+  return `${state.sceneFile} (the id added to ${state.def.sceneList}${others ? `; ${others} unless listed` : ''})`;
 };
 
 /** The "Will create" list: each path, or why there's none yet */
@@ -175,8 +190,8 @@ const drawWillCreate = (state: DialogState) => {
   if (!list) return;
   const result = getWrites(state);
   const items = 'writes' in result ? result.writes.map((write) => write.path) : [result.reason];
-  if ('writes' in result && isAddingToScene(state)) {
-    items.push(`${state.sceneFile} (the id added to ${state.def.sceneList})`);
+  if ('writes' in result && result.additions.length) {
+    items.push(describeSceneAdditions(state, result.additions));
   }
   list.toggleAttribute('data-empty', !('writes' in result));
   list.replaceChildren(
@@ -292,19 +307,17 @@ const holdReload = (path: string) => {
   };
 };
 
-// p842 D8
-/** The scene JSON's write: as read now, the new id appended to the form's list, its hash the
- * write's `expectedHash` (a change on disk before the commit is a `CONFLICT`) */
-const readSceneWriteAsync = async (state: DialogState): Promise<DevFileWrite> => {
+// p842 D8, p843 D3
+/** The scene JSON's write: as read now, the new id and the form's scene refs appended to their
+ * lists, its hash the write's `expectedHash` (a change on disk before the commit is a `CONFLICT`) */
+const readSceneWriteAsync = async (
+  state: DialogState,
+  additions: readonly CreateSceneRef[]
+): Promise<DevFileWrite> => {
   const path = state.sceneFile as string;
   const file = await readDevFile(path);
   if (!file) throw new Error(`the scene JSON ${path} is gone`);
-  const { id } = getContext(state);
-  return {
-    path,
-    json: addToSceneList(file.json, state.def.sceneList as string, id),
-    expectedHash: file.sha256,
-  };
+  return { path, json: addToSceneLists(file.json, additions), expectedHash: file.sha256 };
 };
 
 /** Checks the writes with the server, then makes them; the dialog closes when they're made */
@@ -320,11 +333,11 @@ const createAsync = async (state: DialogState) => {
     form.setError(result.reason, { focus: true });
     return;
   }
-  const { writes } = result;
+  const { writes, additions } = result;
   setBusy(state, true);
   const releaseReload = holdReload(writes[0].path);
   try {
-    if (isAddingToScene(state)) writes.push(await readSceneWriteAsync(state));
+    if (additions.length) writes.push(await readSceneWriteAsync(state, additions));
     // Closed meanwhile (Escape): nothing more is sent
     if (state.isOpen) await dryRunDevFiles(writes);
     if (state.isOpen) await writeDevFiles(writes);
@@ -413,7 +426,9 @@ const buildContent = (state: DialogState) => {
     ? [
         createCheckbox({
           label: `Add to scene ${getSceneName(state.sceneId as string)}`,
-          hint: `Appends the id to ${state.sceneFile}’s ${state.def.sceneList}`,
+          hint: `Appends the id to ${state.sceneFile}’s ${state.def.sceneList}${
+            state.def.sceneRefs ? ', and the assets it names to their lists' : ''
+          }`,
           target: state.own,
           key: 'addToScene',
           onChange: () => onValuesChange(state),

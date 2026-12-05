@@ -41,8 +41,12 @@ export const FONT_DYNAMIC_SCRIPTS = [
 /** A dynamic font's script ({@link FONT_DYNAMIC_SCRIPTS}) */
 export type FontDynamicScript = (typeof FONT_DYNAMIC_SCRIPTS)[number];
 
-/** The source formats the encoder reads (WOFF2 and variable fonts are refused, by the encoder) */
-const FONT_SOURCE_EXTENSIONS = ['.ttf', '.otf', '.woff'];
+/**
+ * The source formats the encoder reads (WOFF2 and variable fonts are refused, by the encoder): the
+ * schema's check and the font's create form's file picker.
+ * @internal
+ */
+export const FONT_SOURCE_EXTENSIONS: readonly string[] = ['.ttf', '.otf', '.woff'];
 
 /** The defaults the encoder fills in for a font JSON's optional fields */
 export const FONT_DEFAULTS = {

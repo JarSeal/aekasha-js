@@ -27,6 +27,9 @@ import {
   restoreAssetsScope,
   rowKey,
 } from './_dbg__AssetsState';
+import { meshCreateForm } from '../../mesh/debug/_dbg__MeshCreateForm';
+import { geometryCreateForm } from './_dbg__GeometryCreateForm';
+import { importedAssetCreateForm } from './_dbg__ImportedAssetCreateForm';
 import { materialCreateForm } from './_dbg__MaterialCreateForm';
 import { textureArrayCreateForm } from './_dbg__TextureArrayCreateForm';
 import { textureCreateForm } from './_dbg__TextureCreateForm';
@@ -260,10 +263,13 @@ const getLoadingFolder = (): Item => {
 export const _createAssetsDebugGUI = () => {
   restoreAssetsScope();
   bootedOverrides = getBootOverrides();
-  // The Plus menu's and the Assets tab's Create (p843 D1, D2)
+  // The Plus menu's and the Assets tab's Create (p843 D1-D3)
   registerCreateForm({ ...textureCreateForm, tabIds: [ASSETS_TAB_ID] });
   registerCreateForm({ ...textureArrayCreateForm, tabIds: [ASSETS_TAB_ID] });
   registerCreateForm({ ...materialCreateForm, tabIds: [ASSETS_TAB_ID] });
+  registerCreateForm({ ...geometryCreateForm, tabIds: [ASSETS_TAB_ID] });
+  registerCreateForm({ ...meshCreateForm, tabIds: [ASSETS_TAB_ID] });
+  registerCreateForm({ ...importedAssetCreateForm, tabIds: [ASSETS_TAB_ID] });
 
   createDebuggerTab({
     id: ASSETS_TAB_ID,

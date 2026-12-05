@@ -74,6 +74,8 @@ const buildField = (
       });
     case 'select':
       return createSelectField<string>({ ...shell, options });
+    case 'multiSelect':
+      return createComboboxField({ ...shell, options, multiple: true });
     case 'variant':
       return options.length > MAX_SEGMENTS
         ? createSelectField<string>({ ...shell, options })
