@@ -16593,6 +16593,1171 @@
       ],
       "__features": []
     },
+    "physicsJson": {
+      "name": "Physics in JSON",
+      "description": "Physics objects declared in the scene JSON alone: meshes with physics (a box ground and ramp, boxes, a ball, a convex hull cone on a trimesh post, a plank a box falls through by its collision groups), a sensor and a door post without meshes, a hinge door on an impulse joint with limits and a motor, and a rope on multibody joints. physicsJsonCode builds the same in code: the probe hashes of the two match.",
+      "cameras": [
+        {
+          "camProps": {
+            "active": true,
+            "near": 0.1,
+            "far": 200,
+            "position": {
+              "x": 0,
+              "y": 9,
+              "z": 19
+            },
+            "lookAtPoint": {
+              "x": 0,
+              "y": 2,
+              "z": -1
+            },
+            "type": "PERSPECTIVE",
+            "fov": 55,
+            "appId": "physicsJsonCamera"
+          },
+          "entityOpts": {
+            "appId": "physicsJsonCamera",
+            "debugData": {
+              "name": "Physics in JSON camera",
+              "description": "Static camera over the physicsJson and physicsJsonCode scenes' ground: the same view of the JSON objects and their copy made in code."
+            }
+          }
+        }
+      ],
+      "lights": [
+        {
+          "lightProps": {
+            "type": "AMBIENT",
+            "color": "#dfe8ff",
+            "intensity": 0.4,
+            "appId": "physicsJsonAmbient"
+          },
+          "entityOpts": {
+            "appId": "physicsJsonAmbient",
+            "debugData": {
+              "name": "Physics in JSON ambient fill",
+              "description": "Low fill of the physicsJson and physicsJsonCode scenes, so the shadowed sides aren't black."
+            }
+          }
+        },
+        {
+          "lightProps": {
+            "type": "DIRECTIONAL",
+            "color": "#fff2d9",
+            "intensity": 3,
+            "position": {
+              "x": 15,
+              "y": 30,
+              "z": 20
+            },
+            "targetPos": {
+              "x": 0,
+              "y": 0,
+              "z": 0
+            },
+            "castShadow": true,
+            "shadowPreset": "HIGH",
+            "shadowCameraNearFar": [
+              1,
+              80
+            ],
+            "shadowCameraFrustum": [
+              -25,
+              25,
+              25,
+              -25
+            ],
+            "shadowIntensity": 0.8,
+            "appId": "physicsJsonSun"
+          },
+          "entityOpts": {
+            "appId": "physicsJsonSun",
+            "debugData": {
+              "name": "Physics in JSON sun",
+              "description": "Directional shadow-casting sun of the physicsJson and physicsJsonCode scenes, its shadow frustum sized to their 40 × 24 m ground."
+            }
+          }
+        }
+      ],
+      "geometries": [
+        {
+          "id": "physicsJsonGroundGeo",
+          "type": "BOX",
+          "params": {
+            "width": 40,
+            "height": 0.5,
+            "depth": 24
+          }
+        },
+        {
+          "id": "physicsJsonRampGeo",
+          "type": "BOX",
+          "params": {
+            "width": 4,
+            "height": 0.2,
+            "depth": 6
+          }
+        },
+        {
+          "id": "physicsJsonBoxGeo",
+          "type": "BOX",
+          "params": {
+            "width": 0.8,
+            "height": 0.8,
+            "depth": 0.8
+          }
+        },
+        {
+          "id": "physicsJsonSliderGeo",
+          "type": "BOX",
+          "params": {
+            "width": 0.6,
+            "height": 0.6,
+            "depth": 0.6
+          }
+        },
+        {
+          "id": "physicsJsonBallGeo",
+          "type": "SPHERE",
+          "params": {
+            "radius": 0.4
+          }
+        },
+        {
+          "id": "physicsJsonPostGeo",
+          "type": "CYLINDER",
+          "params": {
+            "radiusTop": 0.4,
+            "radiusBottom": 0.4,
+            "height": 1.2,
+            "radialSegments": 16
+          }
+        },
+        {
+          "id": "physicsJsonConeGeo",
+          "type": "CONE",
+          "params": {
+            "radius": 0.5,
+            "height": 1,
+            "radialSegments": 12
+          }
+        },
+        {
+          "id": "physicsJsonPlankGeo",
+          "type": "BOX",
+          "params": {
+            "width": 3,
+            "height": 0.2,
+            "depth": 3
+          }
+        },
+        {
+          "id": "physicsJsonDoorPostGeo",
+          "type": "BOX",
+          "params": {
+            "width": 0.2,
+            "height": 2.6,
+            "depth": 0.2
+          }
+        },
+        {
+          "id": "physicsJsonDoorGeo",
+          "type": "BOX",
+          "params": {
+            "width": 2,
+            "height": 2.2,
+            "depth": 0.1
+          }
+        },
+        {
+          "id": "physicsJsonAnchorGeo",
+          "type": "BOX",
+          "params": {
+            "width": 0.4,
+            "height": 0.4,
+            "depth": 0.4
+          }
+        },
+        {
+          "id": "physicsJsonLinkGeo",
+          "type": "BOX",
+          "params": {
+            "width": 0.6,
+            "height": 0.2,
+            "depth": 0.2
+          }
+        },
+        {
+          "id": "physicsJsonWeightGeo",
+          "type": "SPHERE",
+          "params": {
+            "radius": 0.35
+          }
+        }
+      ],
+      "materials": [
+        {
+          "id": "triplanarGrid",
+          "debugData": {
+            "name": "Triplanar grid",
+            "description": "Procedural grid in meters on any mesh (no UVs): major and minor lines over a background, with optional grooves along them (normalNode). Static defines: alignToObject, fitToBounds, dominantAxis, minorLines, seamNormals."
+          },
+          "params": {
+            "roughness": 0.85,
+            "metalness": 0
+          },
+          "tslFile": "materials/triplanarGrid/triplanarGrid.tsl.ts",
+          "staticDefines": {
+            "alignToObject": true,
+            "fitToBounds": true,
+            "dominantAxis": false,
+            "minorLines": true,
+            "seamNormals": false
+          },
+          "nodes": {
+            "colorNode": {
+              "lineThickness": 0.05,
+              "lineFrequency": 1,
+              "lineColor": "#999999",
+              "backgroundColor": "#808080",
+              "minorLineDivisions": 2,
+              "minorLineColor": "#878787"
+            },
+            "normalNode": {
+              "seamNormalStrength": 0.5,
+              "minorSeamNormalStrength": 0.25
+            }
+          },
+          "type": "STANDARDNODEMATERIAL"
+        },
+        {
+          "id": "triplanarCheckerboard",
+          "debugData": {
+            "name": "Triplanar checkerboard",
+            "description": "Procedural checkerboard in meters on any mesh (no UVs), anti-aliased into the distance, with an optional plus sign in every cell. Static defines: alignToObject, fitToBounds, dominantAxis, plusSigns."
+          },
+          "params": {
+            "roughness": 0.85,
+            "metalness": 0
+          },
+          "tslFile": "materials/triplanarCheckerboard/triplanarCheckerboard.tsl.ts",
+          "staticDefines": {
+            "alignToObject": true,
+            "fitToBounds": false,
+            "dominantAxis": false,
+            "plusSigns": true
+          },
+          "nodes": {
+            "colorNode": {
+              "checkerSize": 0.25,
+              "checkerColorA": "#898989",
+              "checkerColorB": "#787878",
+              "plusSignColor": "#555555"
+            }
+          },
+          "type": "STANDARDNODEMATERIAL"
+        }
+      ],
+      "meshes": [
+        {
+          "props": {
+            "geo": "physicsJsonGroundGeo",
+            "mat": "triplanarGrid",
+            "receiveShadow": true,
+            "position": {
+              "x": 0,
+              "y": -0.25,
+              "z": 0
+            },
+            "appId": "physicsJsonGround",
+            "physics": {
+              "colliders": [
+                {
+                  "type": "BOX",
+                  "friction": 2
+                }
+              ]
+            }
+          }
+        },
+        {
+          "props": {
+            "geo": "physicsJsonRampGeo",
+            "mat": "triplanarGrid",
+            "castShadow": true,
+            "receiveShadow": true,
+            "position": {
+              "x": -13,
+              "y": 1.4,
+              "z": 0
+            },
+            "rotation": {
+              "x": -0.46,
+              "y": 0,
+              "z": 0
+            },
+            "appId": "physicsJsonRamp",
+            "physics": {
+              "colliders": [
+                {
+                  "type": "BOX",
+                  "friction": 0.1
+                }
+              ]
+            }
+          }
+        },
+        {
+          "props": {
+            "geo": "physicsJsonSliderGeo",
+            "mat": "triplanarCheckerboard",
+            "castShadow": true,
+            "receiveShadow": true,
+            "position": {
+              "x": -13,
+              "y": 4,
+              "z": 2
+            },
+            "appId": "physicsJsonSlider",
+            "physics": {
+              "body": {
+                "rigidType": "DYNAMIC"
+              },
+              "colliders": [
+                {
+                  "type": "BOX",
+                  "friction": 0.1
+                }
+              ]
+            }
+          }
+        },
+        {
+          "props": {
+            "geo": {
+              "id": "physicsJsonCubeGeo",
+              "type": "BOX",
+              "params": {
+                "width": 1,
+                "height": 1,
+                "depth": 1
+              }
+            },
+            "mat": "triplanarCheckerboard",
+            "castShadow": true,
+            "receiveShadow": true,
+            "position": {
+              "x": -9,
+              "y": 3,
+              "z": 4
+            },
+            "physics": {
+              "body": {
+                "rigidType": "DYNAMIC",
+                "angvel": {
+                  "x": 1,
+                  "y": -2,
+                  "z": 20
+                }
+              },
+              "colliders": [
+                {
+                  "type": "BOX",
+                  "friction": 0,
+                  "restitution": 0.5
+                }
+              ]
+            },
+            "appId": "physicsJsonSpinningBox"
+          }
+        },
+        {
+          "props": {
+            "geo": "physicsJsonBoxGeo",
+            "mat": "triplanarCheckerboard",
+            "castShadow": true,
+            "receiveShadow": true,
+            "position": {
+              "x": -5,
+              "y": 0.4,
+              "z": -2
+            },
+            "appId": "physicsJsonStack0",
+            "physics": {
+              "body": {
+                "rigidType": "DYNAMIC"
+              },
+              "colliders": [
+                {
+                  "type": "BOX"
+                }
+              ]
+            }
+          }
+        },
+        {
+          "props": {
+            "geo": "physicsJsonBoxGeo",
+            "mat": "triplanarCheckerboard",
+            "castShadow": true,
+            "receiveShadow": true,
+            "position": {
+              "x": -5,
+              "y": 1.2,
+              "z": -2
+            },
+            "appId": "physicsJsonStack1",
+            "physics": {
+              "body": {
+                "rigidType": "DYNAMIC"
+              },
+              "colliders": [
+                {
+                  "type": "BOX"
+                }
+              ]
+            }
+          }
+        },
+        {
+          "props": {
+            "geo": "physicsJsonBoxGeo",
+            "mat": "triplanarCheckerboard",
+            "castShadow": true,
+            "receiveShadow": true,
+            "position": {
+              "x": -5,
+              "y": 2,
+              "z": -2
+            },
+            "appId": "physicsJsonStack2",
+            "physics": {
+              "body": {
+                "rigidType": "DYNAMIC"
+              },
+              "colliders": [
+                {
+                  "type": "BOX"
+                }
+              ]
+            }
+          }
+        },
+        {
+          "props": {
+            "geo": "physicsJsonBallGeo",
+            "mat": "triplanarCheckerboard",
+            "castShadow": true,
+            "receiveShadow": true,
+            "position": {
+              "x": -4.7,
+              "y": 6,
+              "z": -2
+            },
+            "appId": "physicsJsonBall",
+            "physics": {
+              "body": {
+                "rigidType": "DYNAMIC",
+                "angvel": {
+                  "x": 0,
+                  "y": 0,
+                  "z": -3
+                }
+              },
+              "colliders": [
+                {
+                  "type": "BALL",
+                  "restitution": 0.3
+                }
+              ]
+            }
+          }
+        },
+        {
+          "props": {
+            "geo": "physicsJsonPostGeo",
+            "mat": "triplanarGrid",
+            "castShadow": true,
+            "receiveShadow": true,
+            "position": {
+              "x": 0,
+              "y": 0.6,
+              "z": 3
+            },
+            "appId": "physicsJsonPost",
+            "physics": {
+              "colliders": [
+                {
+                  "type": "TRIMESH",
+                  "fromGeometry": true
+                }
+              ]
+            }
+          }
+        },
+        {
+          "props": {
+            "geo": "physicsJsonConeGeo",
+            "mat": "triplanarCheckerboard",
+            "castShadow": true,
+            "receiveShadow": true,
+            "position": {
+              "x": 0.2,
+              "y": 3,
+              "z": 3
+            },
+            "rotation": {
+              "x": 0,
+              "y": 0,
+              "z": 0.6
+            },
+            "appId": "physicsJsonCone",
+            "physics": {
+              "body": {
+                "rigidType": "DYNAMIC"
+              },
+              "colliders": [
+                {
+                  "type": "CONVEXHULL",
+                  "fromGeometry": true,
+                  "density": 2
+                }
+              ]
+            }
+          }
+        },
+        {
+          "props": {
+            "geo": "physicsJsonPlankGeo",
+            "mat": "triplanarGrid",
+            "castShadow": true,
+            "receiveShadow": true,
+            "position": {
+              "x": 4,
+              "y": 1.5,
+              "z": -3
+            },
+            "appId": "physicsJsonPlank",
+            "physics": {
+              "colliders": [
+                {
+                  "type": "BOX",
+                  "collisionGroups": 196607
+                }
+              ]
+            }
+          }
+        },
+        {
+          "props": {
+            "geo": "physicsJsonBoxGeo",
+            "mat": "triplanarCheckerboard",
+            "castShadow": true,
+            "receiveShadow": true,
+            "position": {
+              "x": 3.4,
+              "y": 4,
+              "z": -3
+            },
+            "appId": "physicsJsonPlankBox",
+            "physics": {
+              "body": {
+                "rigidType": "DYNAMIC"
+              },
+              "colliders": [
+                {
+                  "type": "BOX"
+                }
+              ]
+            }
+          }
+        },
+        {
+          "props": {
+            "geo": "physicsJsonBoxGeo",
+            "mat": "triplanarCheckerboard",
+            "matOverrides": {
+              "nodes": {
+                "colorNode": {
+                  "checkerColorA": "#5b7fb3",
+                  "checkerColorB": "#4a6896"
+                }
+              }
+            },
+            "castShadow": true,
+            "receiveShadow": true,
+            "position": {
+              "x": 4.6,
+              "y": 4,
+              "z": -3
+            },
+            "appId": "physicsJsonGhostBox",
+            "physics": {
+              "body": {
+                "rigidType": "DYNAMIC"
+              },
+              "colliders": [
+                {
+                  "type": "BOX",
+                  "collisionGroups": {
+                    "memberships": [
+                      3
+                    ],
+                    "filter": [
+                      0
+                    ]
+                  }
+                }
+              ]
+            }
+          }
+        },
+        {
+          "props": {
+            "geo": "physicsJsonDoorPostGeo",
+            "mat": "triplanarGrid",
+            "castShadow": true,
+            "receiveShadow": true,
+            "position": {
+              "x": 8,
+              "y": 1.3,
+              "z": 2
+            },
+            "appId": "physicsJsonDoorPostMesh"
+          }
+        },
+        {
+          "props": {
+            "geo": "physicsJsonDoorGeo",
+            "mat": "triplanarCheckerboard",
+            "matOverrides": {
+              "nodes": {
+                "colorNode": {
+                  "checkerColorA": "#8a6440",
+                  "checkerColorB": "#765536"
+                }
+              }
+            },
+            "castShadow": true,
+            "receiveShadow": true,
+            "position": {
+              "x": 9.1,
+              "y": 1.3,
+              "z": 2
+            },
+            "appId": "physicsJsonDoor",
+            "physics": {
+              "body": {
+                "rigidType": "DYNAMIC"
+              },
+              "colliders": [
+                {
+                  "type": "BOX",
+                  "density": 0.5
+                }
+              ]
+            }
+          }
+        },
+        {
+          "props": {
+            "geo": "physicsJsonAnchorGeo",
+            "mat": "triplanarGrid",
+            "castShadow": true,
+            "receiveShadow": true,
+            "position": {
+              "x": 12,
+              "y": 7,
+              "z": -2
+            },
+            "appId": "physicsJsonRopeAnchor",
+            "physics": {
+              "colliders": [
+                {
+                  "type": "BOX"
+                }
+              ]
+            }
+          }
+        },
+        {
+          "props": {
+            "geo": "physicsJsonLinkGeo",
+            "mat": "triplanarCheckerboard",
+            "matOverrides": {
+              "nodes": {
+                "colorNode": {
+                  "checkerColorA": "#a18862",
+                  "checkerColorB": "#7b6b54"
+                }
+              }
+            },
+            "castShadow": true,
+            "receiveShadow": true,
+            "position": {
+              "x": 12.5,
+              "y": 7,
+              "z": -2
+            },
+            "appId": "physicsJsonRopeLink0",
+            "physics": {
+              "body": {
+                "rigidType": "DYNAMIC"
+              },
+              "colliders": [
+                {
+                  "type": "BOX"
+                }
+              ]
+            }
+          }
+        },
+        {
+          "props": {
+            "geo": "physicsJsonLinkGeo",
+            "mat": "triplanarCheckerboard",
+            "matOverrides": {
+              "nodes": {
+                "colorNode": {
+                  "checkerColorA": "#a18862",
+                  "checkerColorB": "#7b6b54"
+                }
+              }
+            },
+            "castShadow": true,
+            "receiveShadow": true,
+            "position": {
+              "x": 13.1,
+              "y": 7,
+              "z": -2
+            },
+            "appId": "physicsJsonRopeLink1",
+            "physics": {
+              "body": {
+                "rigidType": "DYNAMIC"
+              },
+              "colliders": [
+                {
+                  "type": "BOX"
+                }
+              ]
+            }
+          }
+        },
+        {
+          "props": {
+            "geo": "physicsJsonLinkGeo",
+            "mat": "triplanarCheckerboard",
+            "matOverrides": {
+              "nodes": {
+                "colorNode": {
+                  "checkerColorA": "#a18862",
+                  "checkerColorB": "#7b6b54"
+                }
+              }
+            },
+            "castShadow": true,
+            "receiveShadow": true,
+            "position": {
+              "x": 13.7,
+              "y": 7,
+              "z": -2
+            },
+            "appId": "physicsJsonRopeLink2",
+            "physics": {
+              "body": {
+                "rigidType": "DYNAMIC"
+              },
+              "colliders": [
+                {
+                  "type": "BOX"
+                }
+              ]
+            }
+          }
+        },
+        {
+          "props": {
+            "geo": "physicsJsonLinkGeo",
+            "mat": "triplanarCheckerboard",
+            "matOverrides": {
+              "nodes": {
+                "colorNode": {
+                  "checkerColorA": "#a18862",
+                  "checkerColorB": "#7b6b54"
+                }
+              }
+            },
+            "castShadow": true,
+            "receiveShadow": true,
+            "position": {
+              "x": 14.3,
+              "y": 7,
+              "z": -2
+            },
+            "appId": "physicsJsonRopeLink3",
+            "physics": {
+              "body": {
+                "rigidType": "DYNAMIC"
+              },
+              "colliders": [
+                {
+                  "type": "BOX"
+                }
+              ]
+            }
+          }
+        },
+        {
+          "props": {
+            "geo": "physicsJsonWeightGeo",
+            "mat": "triplanarCheckerboard",
+            "castShadow": true,
+            "receiveShadow": true,
+            "position": {
+              "x": 14.95,
+              "y": 7,
+              "z": -2
+            },
+            "appId": "physicsJsonRopeWeight",
+            "physics": {
+              "body": {
+                "rigidType": "DYNAMIC"
+              },
+              "colliders": [
+                {
+                  "type": "BALL",
+                  "density": 3
+                }
+              ]
+            }
+          }
+        }
+      ],
+      "physicsBodies": [
+        {
+          "id": "physicsJsonSensor",
+          "name": "Sensor under the stack",
+          "position": {
+            "x": -5,
+            "y": 0.25,
+            "z": -2
+          },
+          "colliders": [
+            {
+              "type": "BOX",
+              "hx": 2,
+              "hy": 0.25,
+              "hz": 2,
+              "isSensor": true,
+              "enableCollisionActiveEvents": true
+            }
+          ]
+        },
+        {
+          "id": "physicsJsonDoorPost",
+          "name": "Door post",
+          "position": {
+            "x": 8,
+            "y": 1.3,
+            "z": 2
+          },
+          "colliders": [
+            {
+              "type": "BOX",
+              "hx": 0.1,
+              "hy": 1.3,
+              "hz": 0.1
+            }
+          ]
+        }
+      ],
+      "joints": [
+        {
+          "type": "REVOLUTE",
+          "axis": {
+            "x": 0,
+            "y": 1,
+            "z": 0
+          },
+          "limits": {
+            "min": -1.4,
+            "max": 1.4
+          },
+          "motor": {
+            "targetVel": 1.5,
+            "damping": 4
+          },
+          "id": "doorHinge",
+          "kind": "IMPULSE",
+          "body1": "physicsJsonDoorPost",
+          "body2": "physicsJsonDoor",
+          "anchor1": {
+            "x": 0.1,
+            "y": 0,
+            "z": 0
+          },
+          "anchor2": {
+            "x": -1,
+            "y": 0,
+            "z": 0
+          },
+          "contactsEnabled": false
+        },
+        {
+          "type": "SPHERICAL",
+          "id": "rope0",
+          "kind": "MULTIBODY",
+          "body1": "physicsJsonRopeAnchor",
+          "body2": "physicsJsonRopeLink0",
+          "anchor1": {
+            "x": 0.2,
+            "y": 0,
+            "z": 0
+          },
+          "anchor2": {
+            "x": -0.3,
+            "y": 0,
+            "z": 0
+          },
+          "contactsEnabled": false
+        },
+        {
+          "type": "SPHERICAL",
+          "id": "rope1",
+          "kind": "MULTIBODY",
+          "body1": "physicsJsonRopeLink0",
+          "body2": "physicsJsonRopeLink1",
+          "anchor1": {
+            "x": 0.3,
+            "y": 0,
+            "z": 0
+          },
+          "anchor2": {
+            "x": -0.3,
+            "y": 0,
+            "z": 0
+          },
+          "contactsEnabled": false
+        },
+        {
+          "type": "SPHERICAL",
+          "id": "rope2",
+          "kind": "MULTIBODY",
+          "body1": "physicsJsonRopeLink1",
+          "body2": "physicsJsonRopeLink2",
+          "anchor1": {
+            "x": 0.3,
+            "y": 0,
+            "z": 0
+          },
+          "anchor2": {
+            "x": -0.3,
+            "y": 0,
+            "z": 0
+          },
+          "contactsEnabled": false
+        },
+        {
+          "type": "SPHERICAL",
+          "id": "rope3",
+          "kind": "MULTIBODY",
+          "body1": "physicsJsonRopeLink2",
+          "body2": "physicsJsonRopeLink3",
+          "anchor1": {
+            "x": 0.3,
+            "y": 0,
+            "z": 0
+          },
+          "anchor2": {
+            "x": -0.3,
+            "y": 0,
+            "z": 0
+          },
+          "contactsEnabled": false
+        },
+        {
+          "type": "SPHERICAL",
+          "id": "ropeWeight",
+          "kind": "MULTIBODY",
+          "body1": "physicsJsonRopeLink3",
+          "body2": "physicsJsonRopeWeight",
+          "anchor1": {
+            "x": 0.3,
+            "y": 0,
+            "z": 0
+          },
+          "anchor2": {
+            "x": -0.35,
+            "y": 0,
+            "z": 0
+          },
+          "contactsEnabled": false
+        }
+      ],
+      "id": "physicsJson",
+      "sceneFile": "./scenes/physicsJson/physicsJson.ts",
+      "__sourcePath": "src/app/scenes/physicsJson/physicsJson.scene.json",
+      "__features": [
+        "physics"
+      ]
+    },
+    "physicsJsonCode": {
+      "name": "Physics in JSON (code copy)",
+      "description": "physicsJson's physics objects made in code instead (createMeshEntity, createPhysicsEntity, createJoint, createMultibodyJoint, packInteractionGroups), at the same places, with the same app ids and in the order physicsJson's load makes them: the determinism probe gives both scenes the same hash.",
+      "cameras": [
+        {
+          "camProps": {
+            "active": true,
+            "near": 0.1,
+            "far": 200,
+            "position": {
+              "x": 0,
+              "y": 9,
+              "z": 19
+            },
+            "lookAtPoint": {
+              "x": 0,
+              "y": 2,
+              "z": -1
+            },
+            "type": "PERSPECTIVE",
+            "fov": 55,
+            "appId": "physicsJsonCamera"
+          },
+          "entityOpts": {
+            "appId": "physicsJsonCamera",
+            "debugData": {
+              "name": "Physics in JSON camera",
+              "description": "Static camera over the physicsJson and physicsJsonCode scenes' ground: the same view of the JSON objects and their copy made in code."
+            }
+          }
+        }
+      ],
+      "lights": [
+        {
+          "lightProps": {
+            "type": "AMBIENT",
+            "color": "#dfe8ff",
+            "intensity": 0.4,
+            "appId": "physicsJsonAmbient"
+          },
+          "entityOpts": {
+            "appId": "physicsJsonAmbient",
+            "debugData": {
+              "name": "Physics in JSON ambient fill",
+              "description": "Low fill of the physicsJson and physicsJsonCode scenes, so the shadowed sides aren't black."
+            }
+          }
+        },
+        {
+          "lightProps": {
+            "type": "DIRECTIONAL",
+            "color": "#fff2d9",
+            "intensity": 3,
+            "position": {
+              "x": 15,
+              "y": 30,
+              "z": 20
+            },
+            "targetPos": {
+              "x": 0,
+              "y": 0,
+              "z": 0
+            },
+            "castShadow": true,
+            "shadowPreset": "HIGH",
+            "shadowCameraNearFar": [
+              1,
+              80
+            ],
+            "shadowCameraFrustum": [
+              -25,
+              25,
+              25,
+              -25
+            ],
+            "shadowIntensity": 0.8,
+            "appId": "physicsJsonSun"
+          },
+          "entityOpts": {
+            "appId": "physicsJsonSun",
+            "debugData": {
+              "name": "Physics in JSON sun",
+              "description": "Directional shadow-casting sun of the physicsJson and physicsJsonCode scenes, its shadow frustum sized to their 40 × 24 m ground."
+            }
+          }
+        }
+      ],
+      "materials": [
+        {
+          "id": "triplanarGrid",
+          "debugData": {
+            "name": "Triplanar grid",
+            "description": "Procedural grid in meters on any mesh (no UVs): major and minor lines over a background, with optional grooves along them (normalNode). Static defines: alignToObject, fitToBounds, dominantAxis, minorLines, seamNormals."
+          },
+          "params": {
+            "roughness": 0.85,
+            "metalness": 0
+          },
+          "tslFile": "materials/triplanarGrid/triplanarGrid.tsl.ts",
+          "staticDefines": {
+            "alignToObject": true,
+            "fitToBounds": true,
+            "dominantAxis": false,
+            "minorLines": true,
+            "seamNormals": false
+          },
+          "nodes": {
+            "colorNode": {
+              "lineThickness": 0.05,
+              "lineFrequency": 1,
+              "lineColor": "#999999",
+              "backgroundColor": "#808080",
+              "minorLineDivisions": 2,
+              "minorLineColor": "#878787"
+            },
+            "normalNode": {
+              "seamNormalStrength": 0.5,
+              "minorSeamNormalStrength": 0.25
+            }
+          },
+          "type": "STANDARDNODEMATERIAL"
+        },
+        {
+          "id": "triplanarCheckerboard",
+          "debugData": {
+            "name": "Triplanar checkerboard",
+            "description": "Procedural checkerboard in meters on any mesh (no UVs), anti-aliased into the distance, with an optional plus sign in every cell. Static defines: alignToObject, fitToBounds, dominantAxis, plusSigns."
+          },
+          "params": {
+            "roughness": 0.85,
+            "metalness": 0
+          },
+          "tslFile": "materials/triplanarCheckerboard/triplanarCheckerboard.tsl.ts",
+          "staticDefines": {
+            "alignToObject": true,
+            "fitToBounds": false,
+            "dominantAxis": false,
+            "plusSigns": true
+          },
+          "nodes": {
+            "colorNode": {
+              "checkerSize": 0.25,
+              "checkerColorA": "#898989",
+              "checkerColorB": "#787878",
+              "plusSignColor": "#555555"
+            }
+          },
+          "type": "STANDARDNODEMATERIAL"
+        }
+      ],
+      "id": "physicsJsonCode",
+      "sceneFile": "./scenes/physicsJsonCode/physicsJsonCode.ts",
+      "__sourcePath": "src/app/scenes/physicsJsonCode/physicsJsonCode.scene.json",
+      "__features": []
+    },
     "physicsTest": {
       "name": "Physics API test",
       "description": "The Physics API's test scene: a static ground box, a falling ball and box over a sensor that toasts them, one worked example per impulse joint type, a REVOLUTE chain on impulse and on multibody joints side by side, and two shape casts against the ground.",
@@ -40641,6 +41806,34 @@
     }
   },
   "cameras": {
+    "physicsJsonCamera": {
+      "camProps": {
+        "active": true,
+        "near": 0.1,
+        "far": 200,
+        "position": {
+          "x": 0,
+          "y": 9,
+          "z": 19
+        },
+        "lookAtPoint": {
+          "x": 0,
+          "y": 2,
+          "z": -1
+        },
+        "type": "PERSPECTIVE",
+        "fov": 55,
+        "appId": "physicsJsonCamera"
+      },
+      "entityOpts": {
+        "appId": "physicsJsonCamera",
+        "debugData": {
+          "name": "Physics in JSON camera",
+          "description": "Static camera over the physicsJson and physicsJsonCode scenes' ground: the same view of the JSON objects and their copy made in code."
+        }
+      },
+      "__sourcePath": "src/app/cameras/physicsJsonCamera.camera.json"
+    },
     "exampleBlenderPropCamera": {
       "camProps": {
         "active": true,
@@ -41575,6 +42768,61 @@
     }
   },
   "lights": {
+    "physicsJsonAmbient": {
+      "lightProps": {
+        "type": "AMBIENT",
+        "color": "#dfe8ff",
+        "intensity": 0.4,
+        "appId": "physicsJsonAmbient"
+      },
+      "entityOpts": {
+        "appId": "physicsJsonAmbient",
+        "debugData": {
+          "name": "Physics in JSON ambient fill",
+          "description": "Low fill of the physicsJson and physicsJsonCode scenes, so the shadowed sides aren't black."
+        }
+      },
+      "__sourcePath": "src/app/lights/physicsJsonAmbient.light.json"
+    },
+    "physicsJsonSun": {
+      "lightProps": {
+        "type": "DIRECTIONAL",
+        "color": "#fff2d9",
+        "intensity": 3,
+        "position": {
+          "x": 15,
+          "y": 30,
+          "z": 20
+        },
+        "targetPos": {
+          "x": 0,
+          "y": 0,
+          "z": 0
+        },
+        "castShadow": true,
+        "shadowPreset": "HIGH",
+        "shadowCameraNearFar": [
+          1,
+          80
+        ],
+        "shadowCameraFrustum": [
+          -25,
+          25,
+          25,
+          -25
+        ],
+        "shadowIntensity": 0.8,
+        "appId": "physicsJsonSun"
+      },
+      "entityOpts": {
+        "appId": "physicsJsonSun",
+        "debugData": {
+          "name": "Physics in JSON sun",
+          "description": "Directional shadow-casting sun of the physicsJson and physicsJsonCode scenes, its shadow frustum sized to their 40 × 24 m ground."
+        }
+      },
+      "__sourcePath": "src/app/lights/physicsJsonSun.light.json"
+    },
     "exampleBlenderPropAmbient": {
       "lightProps": {
         "type": "AMBIENT",
@@ -58707,6 +59955,46 @@
       },
       "__sourcePath": "src/app/scenes/lodShowcase/lodShowcaseHandMade.mesh.json"
     },
+    "physicsJsonSpinningBox": {
+      "props": {
+        "geo": {
+          "id": "physicsJsonCubeGeo",
+          "type": "BOX",
+          "params": {
+            "width": 1,
+            "height": 1,
+            "depth": 1
+          }
+        },
+        "mat": "triplanarCheckerboard",
+        "castShadow": true,
+        "receiveShadow": true,
+        "position": {
+          "x": -9,
+          "y": 3,
+          "z": 4
+        },
+        "physics": {
+          "body": {
+            "rigidType": "DYNAMIC",
+            "angvel": {
+              "x": 1,
+              "y": -2,
+              "z": 20
+            }
+          },
+          "colliders": [
+            {
+              "type": "BOX",
+              "friction": 0,
+              "restitution": 0.5
+            }
+          ]
+        },
+        "appId": "physicsJsonSpinningBox"
+      },
+      "__sourcePath": "src/app/scenes/physicsJson/physicsJsonSpinningBox.mesh.json"
+    },
     "testImportedMesh": {
       "props": {
         "geo": "testImport/Cube",
@@ -60808,6 +62096,47 @@
     },
     {
       "type": "scene",
+      "id": "physicsJson",
+      "name": "Physics in JSON",
+      "sourcePath": "src/app/scenes/physicsJson/physicsJson.scene.json",
+      "sceneLists": {
+        "cameras": [
+          "physicsJsonCamera"
+        ],
+        "lights": [
+          "physicsJsonAmbient",
+          "physicsJsonSun"
+        ],
+        "materials": [
+          "triplanarGrid",
+          "triplanarCheckerboard"
+        ],
+        "meshes": [
+          "physicsJsonSpinningBox"
+        ]
+      }
+    },
+    {
+      "type": "scene",
+      "id": "physicsJsonCode",
+      "name": "Physics in JSON (code copy)",
+      "sourcePath": "src/app/scenes/physicsJsonCode/physicsJsonCode.scene.json",
+      "sceneLists": {
+        "cameras": [
+          "physicsJsonCamera"
+        ],
+        "lights": [
+          "physicsJsonAmbient",
+          "physicsJsonSun"
+        ],
+        "materials": [
+          "triplanarGrid",
+          "triplanarCheckerboard"
+        ]
+      }
+    },
+    {
+      "type": "scene",
       "id": "physicsTest",
       "name": "Physics API test",
       "sourcePath": "src/app/scenes/physicsTest/physicsTest.scene.json",
@@ -61277,6 +62606,12 @@
     },
     {
       "type": "camera",
+      "id": "physicsJsonCamera",
+      "name": "Physics in JSON camera",
+      "sourcePath": "src/app/cameras/physicsJsonCamera.camera.json"
+    },
+    {
+      "type": "camera",
       "id": "exampleBlenderPropCamera",
       "name": "Blender prop example camera",
       "sourcePath": "src/app/examples/blenderProp/exampleBlenderPropCamera.camera.json"
@@ -61478,6 +62813,18 @@
       "id": "topDownTestCamera",
       "name": "Top-down test camera",
       "sourcePath": "src/app/scenes/topDownTestScene/topDownTestCamera.camera.json"
+    },
+    {
+      "type": "light",
+      "id": "physicsJsonAmbient",
+      "name": "Physics in JSON ambient fill",
+      "sourcePath": "src/app/lights/physicsJsonAmbient.light.json"
+    },
+    {
+      "type": "light",
+      "id": "physicsJsonSun",
+      "name": "Physics in JSON sun",
+      "sourcePath": "src/app/lights/physicsJsonSun.light.json"
     },
     {
       "type": "light",
@@ -63177,6 +64524,11 @@
       "id": "lodShowcaseHandMade",
       "name": "LOD showcase: hand-made levels",
       "sourcePath": "src/app/scenes/lodShowcase/lodShowcaseHandMade.mesh.json"
+    },
+    {
+      "type": "mesh",
+      "id": "physicsJsonSpinningBox",
+      "sourcePath": "src/app/scenes/physicsJson/physicsJsonSpinningBox.mesh.json"
     },
     {
       "type": "mesh",

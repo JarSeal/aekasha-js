@@ -1,0 +1,10 @@
+{
+  "$schema": "../../../../.schemas/scene.schema.json",
+  "id": "physicsJsonCode",
+  "sceneFile": "./scenes/physicsJsonCode/physicsJsonCode.ts",
+  "name": "Physics in JSON (code copy)",
+  "description": "physicsJson's physics objects made in code instead (createMeshEntity, createPhysicsEntity, createJoint, createMultibodyJoint, packInteractionGroups), at the same places, with the same app ids and in the order physicsJson's load makes them: the determinism probe gives both scenes the same hash.",
+  "cameras": ["physicsJsonCamera"],
+  "lights": ["physicsJsonAmbient", "physicsJsonSun"],
+  "materials": ["triplanarGrid", "triplanarCheckerboard"]
+}

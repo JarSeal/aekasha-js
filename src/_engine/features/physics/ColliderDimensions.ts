@@ -27,9 +27,21 @@ export const deriveColliderDimensionsFromMesh = (
   params: ColliderParams,
   mesh: THREE.Object3D | undefined
 ): ColliderParams => {
-  const geoParams = (mesh as THREE.Mesh | undefined)?.geometry?.userData?.props?.params as
-    | PrimitiveGeoParams
-    | undefined;
+  const geometry = (mesh as THREE.Mesh | undefined)?.geometry;
+  return geometry ? deriveColliderDimensionsFromGeometryParams(params, geometry) : params;
+};
+
+/**
+ * {@link deriveColliderDimensionsFromMesh} from the geometry itself: its createGeometry() params,
+ * unscaled. A mesh's `physics` reads them through this too (MeshPhysics.ts), so a collider of
+ * data gets the sizes the same collider made in code gets, to the bit.
+ * @internal
+ */
+export const deriveColliderDimensionsFromGeometryParams = (
+  params: ColliderParams,
+  geometry: THREE.BufferGeometry
+): ColliderParams => {
+  const geoParams = geometry.userData?.props?.params as PrimitiveGeoParams | undefined;
   if (!geoParams) return params;
 
   switch (params.type) {

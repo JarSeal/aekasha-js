@@ -226,3 +226,45 @@ export const checkCrossTargetHashes = (results: RunResult[]) => {
   if (new Set(hashes.values()).size <= 1) return null;
   return [...hashes].map(([config, hash]) => `${config} ${hash}`).join(', ');
 };
+
+/** What a `sameHashAs` check found for a run: a failure, or a warning when there was nothing to
+ * compare with */
+export type SameHashFinding = { result: RunResult; failure?: string; warning?: string };
+
+/**
+ * `SceneVerifyConfig.sameHashAs`: each hashed run of a scene that names another run, against that
+ * run's hash in the same configuration, this run's result first, else what `getBaselineHash`
+ * gives (its baseline entry). Both at the same probe steps.
+ * @param getSameHashAs the setting for a run's name (the scene's config by default)
+ */
+export const checkSameHashes = (
+  results: RunResult[],
+  getBaselineHash: (
+    runName: string,
+    config: VerifyConfigName
+  ) => { hash?: string; steps?: number } | undefined,
+  getSameHashAs = (runName: string) => getSceneVerifyConfig(runName)?.sameHashAs
+): SameHashFinding[] => {
+  const findings: SameHashFinding[] = [];
+  for (const result of results) {
+    const setting = getSameHashAs(result.sceneId);
+    if (!setting || !result.hash) continue;
+    const ran = results.find((r) => r.sceneId === setting.run && r.config === result.config);
+    const other = ran?.hash ? ran : getBaselineHash(setting.run, result.config);
+    const where = ran?.hash ? 'this run' : 'its baseline';
+    if (!other?.hash) {
+      findings.push({ result, warning: `no ${setting.run} hash to compare with (sameHashAs)` });
+    } else if (other.steps !== result.steps) {
+      findings.push({
+        result,
+        failure: `sameHashAs ${setting.run}: probed at ${result.steps} steps, ${where} at ${other.steps}`,
+      });
+    } else if (other.hash !== result.hash) {
+      findings.push({
+        result,
+        failure: `the hash isn't ${setting.run}'s (${other.hash}, ${where}): ${setting.reason}`,
+      });
+    }
+  }
+  return findings;
+};

@@ -224,6 +224,22 @@ export const sceneFileObjects: {
       }
     ).scene({ sceneData, assets });
   },
+  physicsJson: async ({ sceneData, assets }) => {
+    const module = await import('../app/./scenes/physicsJson/physicsJson.ts');
+    await (
+      module as {
+        scene: (sceneData: { sceneData: SceneData; assets: ScenePrimitiveAssets }) => Promise<void>;
+      }
+    ).scene({ sceneData, assets });
+  },
+  physicsJsonCode: async ({ sceneData, assets }) => {
+    const module = await import('../app/./scenes/physicsJsonCode/physicsJsonCode.ts');
+    await (
+      module as {
+        scene: (sceneData: { sceneData: SceneData; assets: ScenePrimitiveAssets }) => Promise<void>;
+      }
+    ).scene({ sceneData, assets });
+  },
   physicsTest: async ({ sceneData, assets }) => {
     const module = await import('../app/./scenes/physicsTest/physicsTest.ts');
     await (

@@ -4,6 +4,7 @@ import {
   appliesTo,
   buildSceneUrl,
   checkCrossTargetHashes,
+  checkSameHashes,
   getSceneConfigs,
   getSceneTargets,
   getTargetSceneId,
@@ -252,6 +253,82 @@ describe('checkCrossTargetHashes', () => {
   it('lists the hashes per configuration when they differ', () => {
     expect(checkCrossTargetHashes([result('workerSab', 'a'), result('mainThread', 'b')])).toBe(
       'workerSab a, mainThread b'
+    );
+  });
+});
+
+describe('checkSameHashes', () => {
+  const result = (
+    sceneId: string,
+    config: RunResult['config'],
+    hash?: string,
+    steps = 240
+  ): RunResult => ({
+    sceneId,
+    config,
+    status: 'NEW',
+    failures: [],
+    warnings: [],
+    notes: [],
+    errors: [],
+    durationMs: 0,
+    ...(hash ? { hash, steps } : {}),
+  });
+  const SETTING = { run: 'json', reason: 'the same bodies' };
+  const sameHashAs = (runName: string) => (runName === 'code' ? SETTING : undefined);
+  const noBaseline = () => undefined;
+
+  it("passes a hash equal to the other run's in the same configuration, this run's first", () => {
+    const results = [
+      result('json', 'workerSab', 'a'),
+      result('json', 'mainThread', 'a'),
+      result('code', 'workerSab', 'a'),
+      result('code', 'mainThread', 'a'),
+    ];
+    // This run's result wins over a stale baseline
+    expect(checkSameHashes(results, () => ({ hash: 'old', steps: 240 }), sameHashAs)).toEqual([]);
+  });
+
+  it("fails a different hash, naming the other's and where it came from", () => {
+    const code = result('code', 'workerSab', 'b');
+    expect(
+      checkSameHashes([result('json', 'workerSab', 'a'), code], noBaseline, sameHashAs)
+    ).toEqual([{ result: code, failure: "the hash isn't json's (a, this run): the same bodies" }]);
+  });
+
+  it("compares with the baseline when the other scene isn't in this run", () => {
+    const code = result('code', 'mainThread', 'b');
+    const findings = checkSameHashes(
+      [code],
+      (runName, config) =>
+        runName === 'json' && config === 'mainThread' ? { hash: 'a', steps: 240 } : undefined,
+      sameHashAs
+    );
+    expect(findings).toEqual([
+      { result: code, failure: "the hash isn't json's (a, its baseline): the same bodies" },
+    ]);
+  });
+
+  it('fails other probe steps, and warns with nothing to compare with', () => {
+    const stepped = result('code', 'workerSab', 'a', 120);
+    const alone = result('code', 'mainThread', 'a');
+    expect(
+      checkSameHashes([result('json', 'workerSab', 'a'), stepped, alone], noBaseline, sameHashAs)
+    ).toEqual([
+      { result: stepped, failure: 'sameHashAs json: probed at 120 steps, this run at 240' },
+      { result: alone, warning: 'no json hash to compare with (sameHashAs)' },
+    ]);
+  });
+
+  it('skips runs without a hash or a setting', () => {
+    const results = [result('code', 'prodTest'), result('other', 'workerSab', 'x')];
+    expect(checkSameHashes(results, noBaseline, sameHashAs)).toEqual([]);
+  });
+
+  it('is set for physicsJsonCode against physicsJson', () => {
+    expect(SCENE_VERIFY_CONFIG.physicsJsonCode.sameHashAs?.run).toBe('physicsJson');
+    expect(SCENE_VERIFY_CONFIG.physicsJsonCode.probeSteps).toBe(
+      SCENE_VERIFY_CONFIG.physicsJson.probeSteps
     );
   });
 });

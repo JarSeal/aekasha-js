@@ -1,0 +1,416 @@
+{
+  "$schema": "../../../../.schemas/scene.schema.json",
+  "id": "physicsJson",
+  "sceneFile": "./scenes/physicsJson/physicsJson.ts",
+  "name": "Physics in JSON",
+  "description": "Physics objects declared in the scene JSON alone: meshes with physics (a box ground and ramp, boxes, a ball, a convex hull cone on a trimesh post, a plank a box falls through by its collision groups), a sensor and a door post without meshes, a hinge door on an impulse joint with limits and a motor, and a rope on multibody joints. physicsJsonCode builds the same in code: the probe hashes of the two match.",
+  "cameras": ["physicsJsonCamera"],
+  "lights": ["physicsJsonAmbient", "physicsJsonSun"],
+  "materials": ["triplanarGrid", "triplanarCheckerboard"],
+  "geometries": [
+    {
+      "id": "physicsJsonGroundGeo",
+      "type": "BOX",
+      "params": { "width": 40, "height": 0.5, "depth": 24 }
+    },
+    {
+      "id": "physicsJsonRampGeo",
+      "type": "BOX",
+      "params": { "width": 4, "height": 0.2, "depth": 6 }
+    },
+    {
+      "id": "physicsJsonBoxGeo",
+      "type": "BOX",
+      "params": { "width": 0.8, "height": 0.8, "depth": 0.8 }
+    },
+    {
+      "id": "physicsJsonSliderGeo",
+      "type": "BOX",
+      "params": { "width": 0.6, "height": 0.6, "depth": 0.6 }
+    },
+    { "id": "physicsJsonBallGeo", "type": "SPHERE", "params": { "radius": 0.4 } },
+    {
+      "id": "physicsJsonPostGeo",
+      "type": "CYLINDER",
+      "params": { "radiusTop": 0.4, "radiusBottom": 0.4, "height": 1.2, "radialSegments": 16 }
+    },
+    {
+      "id": "physicsJsonConeGeo",
+      "type": "CONE",
+      "params": { "radius": 0.5, "height": 1, "radialSegments": 12 }
+    },
+    {
+      "id": "physicsJsonPlankGeo",
+      "type": "BOX",
+      "params": { "width": 3, "height": 0.2, "depth": 3 }
+    },
+    {
+      "id": "physicsJsonDoorPostGeo",
+      "type": "BOX",
+      "params": { "width": 0.2, "height": 2.6, "depth": 0.2 }
+    },
+    {
+      "id": "physicsJsonDoorGeo",
+      "type": "BOX",
+      "params": { "width": 2, "height": 2.2, "depth": 0.1 }
+    },
+    {
+      "id": "physicsJsonAnchorGeo",
+      "type": "BOX",
+      "params": { "width": 0.4, "height": 0.4, "depth": 0.4 }
+    },
+    {
+      "id": "physicsJsonLinkGeo",
+      "type": "BOX",
+      "params": { "width": 0.6, "height": 0.2, "depth": 0.2 }
+    },
+    { "id": "physicsJsonWeightGeo", "type": "SPHERE", "params": { "radius": 0.35 } }
+  ],
+  "meshes": [
+    {
+      "props": {
+        "appId": "physicsJsonGround",
+        "geo": "physicsJsonGroundGeo",
+        "mat": "triplanarGrid",
+        "receiveShadow": true,
+        "position": { "x": 0, "y": -0.25, "z": 0 },
+        "physics": { "colliders": [{ "type": "BOX", "friction": 2 }] }
+      }
+    },
+    {
+      "props": {
+        "appId": "physicsJsonRamp",
+        "geo": "physicsJsonRampGeo",
+        "mat": "triplanarGrid",
+        "castShadow": true,
+        "receiveShadow": true,
+        "position": { "x": -13, "y": 1.4, "z": 0 },
+        "rotation": { "x": -0.46, "y": 0, "z": 0 },
+        "physics": { "colliders": [{ "type": "BOX", "friction": 0.1 }] }
+      }
+    },
+    {
+      "props": {
+        "appId": "physicsJsonSlider",
+        "geo": "physicsJsonSliderGeo",
+        "mat": "triplanarCheckerboard",
+        "castShadow": true,
+        "receiveShadow": true,
+        "position": { "x": -13, "y": 4, "z": 2 },
+        "physics": {
+          "body": { "rigidType": "DYNAMIC" },
+          "colliders": [{ "type": "BOX", "friction": 0.1 }]
+        }
+      }
+    },
+    "physicsJsonSpinningBox",
+    {
+      "props": {
+        "appId": "physicsJsonStack0",
+        "geo": "physicsJsonBoxGeo",
+        "mat": "triplanarCheckerboard",
+        "castShadow": true,
+        "receiveShadow": true,
+        "position": { "x": -5, "y": 0.4, "z": -2 },
+        "physics": { "body": { "rigidType": "DYNAMIC" }, "colliders": [{ "type": "BOX" }] }
+      }
+    },
+    {
+      "props": {
+        "appId": "physicsJsonStack1",
+        "geo": "physicsJsonBoxGeo",
+        "mat": "triplanarCheckerboard",
+        "castShadow": true,
+        "receiveShadow": true,
+        "position": { "x": -5, "y": 1.2, "z": -2 },
+        "physics": { "body": { "rigidType": "DYNAMIC" }, "colliders": [{ "type": "BOX" }] }
+      }
+    },
+    {
+      "props": {
+        "appId": "physicsJsonStack2",
+        "geo": "physicsJsonBoxGeo",
+        "mat": "triplanarCheckerboard",
+        "castShadow": true,
+        "receiveShadow": true,
+        "position": { "x": -5, "y": 2, "z": -2 },
+        "physics": { "body": { "rigidType": "DYNAMIC" }, "colliders": [{ "type": "BOX" }] }
+      }
+    },
+    {
+      "props": {
+        "appId": "physicsJsonBall",
+        "geo": "physicsJsonBallGeo",
+        "mat": "triplanarCheckerboard",
+        "castShadow": true,
+        "receiveShadow": true,
+        "position": { "x": -4.7, "y": 6, "z": -2 },
+        "physics": {
+          "body": { "rigidType": "DYNAMIC", "angvel": { "x": 0, "y": 0, "z": -3 } },
+          "colliders": [{ "type": "BALL", "restitution": 0.3 }]
+        }
+      }
+    },
+    {
+      "props": {
+        "appId": "physicsJsonPost",
+        "geo": "physicsJsonPostGeo",
+        "mat": "triplanarGrid",
+        "castShadow": true,
+        "receiveShadow": true,
+        "position": { "x": 0, "y": 0.6, "z": 3 },
+        "physics": { "colliders": [{ "type": "TRIMESH", "fromGeometry": true }] }
+      }
+    },
+    {
+      "props": {
+        "appId": "physicsJsonCone",
+        "geo": "physicsJsonConeGeo",
+        "mat": "triplanarCheckerboard",
+        "castShadow": true,
+        "receiveShadow": true,
+        "position": { "x": 0.2, "y": 3, "z": 3 },
+        "rotation": { "x": 0, "y": 0, "z": 0.6 },
+        "physics": {
+          "body": { "rigidType": "DYNAMIC" },
+          "colliders": [{ "type": "CONVEXHULL", "fromGeometry": true, "density": 2 }]
+        }
+      }
+    },
+    {
+      "props": {
+        "appId": "physicsJsonPlank",
+        "geo": "physicsJsonPlankGeo",
+        "mat": "triplanarGrid",
+        "castShadow": true,
+        "receiveShadow": true,
+        "position": { "x": 4, "y": 1.5, "z": -3 },
+        "physics": { "colliders": [{ "type": "BOX", "collisionGroups": 196607 }] }
+      }
+    },
+    {
+      "props": {
+        "appId": "physicsJsonPlankBox",
+        "geo": "physicsJsonBoxGeo",
+        "mat": "triplanarCheckerboard",
+        "castShadow": true,
+        "receiveShadow": true,
+        "position": { "x": 3.4, "y": 4, "z": -3 },
+        "physics": { "body": { "rigidType": "DYNAMIC" }, "colliders": [{ "type": "BOX" }] }
+      }
+    },
+    {
+      "props": {
+        "appId": "physicsJsonGhostBox",
+        "geo": "physicsJsonBoxGeo",
+        "mat": "triplanarCheckerboard",
+        "matOverrides": {
+          "nodes": { "colorNode": { "checkerColorA": "#5b7fb3", "checkerColorB": "#4a6896" } }
+        },
+        "castShadow": true,
+        "receiveShadow": true,
+        "position": { "x": 4.6, "y": 4, "z": -3 },
+        "physics": {
+          "body": { "rigidType": "DYNAMIC" },
+          "colliders": [{ "type": "BOX", "collisionGroups": { "memberships": [3], "filter": [0] } }]
+        }
+      }
+    },
+    {
+      "props": {
+        "appId": "physicsJsonDoorPostMesh",
+        "geo": "physicsJsonDoorPostGeo",
+        "mat": "triplanarGrid",
+        "castShadow": true,
+        "receiveShadow": true,
+        "position": { "x": 8, "y": 1.3, "z": 2 }
+      }
+    },
+    {
+      "props": {
+        "appId": "physicsJsonDoor",
+        "geo": "physicsJsonDoorGeo",
+        "mat": "triplanarCheckerboard",
+        "matOverrides": {
+          "nodes": { "colorNode": { "checkerColorA": "#8a6440", "checkerColorB": "#765536" } }
+        },
+        "castShadow": true,
+        "receiveShadow": true,
+        "position": { "x": 9.1, "y": 1.3, "z": 2 },
+        "physics": {
+          "body": { "rigidType": "DYNAMIC" },
+          "colliders": [{ "type": "BOX", "density": 0.5 }]
+        }
+      }
+    },
+    {
+      "props": {
+        "appId": "physicsJsonRopeAnchor",
+        "geo": "physicsJsonAnchorGeo",
+        "mat": "triplanarGrid",
+        "castShadow": true,
+        "receiveShadow": true,
+        "position": { "x": 12, "y": 7, "z": -2 },
+        "physics": { "colliders": [{ "type": "BOX" }] }
+      }
+    },
+    {
+      "props": {
+        "appId": "physicsJsonRopeLink0",
+        "geo": "physicsJsonLinkGeo",
+        "mat": "triplanarCheckerboard",
+        "matOverrides": {
+          "nodes": { "colorNode": { "checkerColorA": "#a18862", "checkerColorB": "#7b6b54" } }
+        },
+        "castShadow": true,
+        "receiveShadow": true,
+        "position": { "x": 12.5, "y": 7, "z": -2 },
+        "physics": { "body": { "rigidType": "DYNAMIC" }, "colliders": [{ "type": "BOX" }] }
+      }
+    },
+    {
+      "props": {
+        "appId": "physicsJsonRopeLink1",
+        "geo": "physicsJsonLinkGeo",
+        "mat": "triplanarCheckerboard",
+        "matOverrides": {
+          "nodes": { "colorNode": { "checkerColorA": "#a18862", "checkerColorB": "#7b6b54" } }
+        },
+        "castShadow": true,
+        "receiveShadow": true,
+        "position": { "x": 13.1, "y": 7, "z": -2 },
+        "physics": { "body": { "rigidType": "DYNAMIC" }, "colliders": [{ "type": "BOX" }] }
+      }
+    },
+    {
+      "props": {
+        "appId": "physicsJsonRopeLink2",
+        "geo": "physicsJsonLinkGeo",
+        "mat": "triplanarCheckerboard",
+        "matOverrides": {
+          "nodes": { "colorNode": { "checkerColorA": "#a18862", "checkerColorB": "#7b6b54" } }
+        },
+        "castShadow": true,
+        "receiveShadow": true,
+        "position": { "x": 13.7, "y": 7, "z": -2 },
+        "physics": { "body": { "rigidType": "DYNAMIC" }, "colliders": [{ "type": "BOX" }] }
+      }
+    },
+    {
+      "props": {
+        "appId": "physicsJsonRopeLink3",
+        "geo": "physicsJsonLinkGeo",
+        "mat": "triplanarCheckerboard",
+        "matOverrides": {
+          "nodes": { "colorNode": { "checkerColorA": "#a18862", "checkerColorB": "#7b6b54" } }
+        },
+        "castShadow": true,
+        "receiveShadow": true,
+        "position": { "x": 14.3, "y": 7, "z": -2 },
+        "physics": { "body": { "rigidType": "DYNAMIC" }, "colliders": [{ "type": "BOX" }] }
+      }
+    },
+    {
+      "props": {
+        "appId": "physicsJsonRopeWeight",
+        "geo": "physicsJsonWeightGeo",
+        "mat": "triplanarCheckerboard",
+        "castShadow": true,
+        "receiveShadow": true,
+        "position": { "x": 14.95, "y": 7, "z": -2 },
+        "physics": {
+          "body": { "rigidType": "DYNAMIC" },
+          "colliders": [{ "type": "BALL", "density": 3 }]
+        }
+      }
+    }
+  ],
+  "physicsBodies": [
+    {
+      "id": "physicsJsonSensor",
+      "name": "Sensor under the stack",
+      "position": { "x": -5, "y": 0.25, "z": -2 },
+      "colliders": [
+        {
+          "type": "BOX",
+          "hx": 2,
+          "hy": 0.25,
+          "hz": 2,
+          "isSensor": true,
+          "enableCollisionActiveEvents": true
+        }
+      ]
+    },
+    {
+      "id": "physicsJsonDoorPost",
+      "name": "Door post",
+      "position": { "x": 8, "y": 1.3, "z": 2 },
+      "colliders": [{ "type": "BOX", "hx": 0.1, "hy": 1.3, "hz": 0.1 }]
+    }
+  ],
+  "joints": [
+    {
+      "id": "doorHinge",
+      "kind": "IMPULSE",
+      "type": "REVOLUTE",
+      "body1": "physicsJsonDoorPost",
+      "body2": "physicsJsonDoor",
+      "anchor1": { "x": 0.1, "y": 0, "z": 0 },
+      "anchor2": { "x": -1, "y": 0, "z": 0 },
+      "axis": { "x": 0, "y": 1, "z": 0 },
+      "contactsEnabled": false,
+      "limits": { "min": -1.4, "max": 1.4 },
+      "motor": { "targetVel": 1.5, "damping": 4 }
+    },
+    {
+      "id": "rope0",
+      "kind": "MULTIBODY",
+      "type": "SPHERICAL",
+      "body1": "physicsJsonRopeAnchor",
+      "body2": "physicsJsonRopeLink0",
+      "anchor1": { "x": 0.2, "y": 0, "z": 0 },
+      "anchor2": { "x": -0.3, "y": 0, "z": 0 },
+      "contactsEnabled": false
+    },
+    {
+      "id": "rope1",
+      "kind": "MULTIBODY",
+      "type": "SPHERICAL",
+      "body1": "physicsJsonRopeLink0",
+      "body2": "physicsJsonRopeLink1",
+      "anchor1": { "x": 0.3, "y": 0, "z": 0 },
+      "anchor2": { "x": -0.3, "y": 0, "z": 0 },
+      "contactsEnabled": false
+    },
+    {
+      "id": "rope2",
+      "kind": "MULTIBODY",
+      "type": "SPHERICAL",
+      "body1": "physicsJsonRopeLink1",
+      "body2": "physicsJsonRopeLink2",
+      "anchor1": { "x": 0.3, "y": 0, "z": 0 },
+      "anchor2": { "x": -0.3, "y": 0, "z": 0 },
+      "contactsEnabled": false
+    },
+    {
+      "id": "rope3",
+      "kind": "MULTIBODY",
+      "type": "SPHERICAL",
+      "body1": "physicsJsonRopeLink2",
+      "body2": "physicsJsonRopeLink3",
+      "anchor1": { "x": 0.3, "y": 0, "z": 0 },
+      "anchor2": { "x": -0.3, "y": 0, "z": 0 },
+      "contactsEnabled": false
+    },
+    {
+      "id": "ropeWeight",
+      "kind": "MULTIBODY",
+      "type": "SPHERICAL",
+      "body1": "physicsJsonRopeLink3",
+      "body2": "physicsJsonRopeWeight",
+      "anchor1": { "x": 0.3, "y": 0, "z": 0 },
+      "anchor2": { "x": -0.35, "y": 0, "z": 0 },
+      "contactsEnabled": false
+    }
+  ]
+}

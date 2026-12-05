@@ -9,12 +9,14 @@ vi.mock(import('../../utils/Logger'), async (importOriginal) => ({
   lerror: fns.lerror,
 }));
 
+import { createGeometry } from '../../kernel/assets/Geometry';
 import { initEnvironment, loadConfig } from '../../kernel/config/Config';
 import { ECSWorld } from '../../kernel/ecs/ECS';
 import { ComponentType } from '../../kernel/ecs/ECSCoreComponents';
 import { runInPhysicsCreationScope } from '../../kernel/ecs/PhysicsTierAccess';
 import { createMeshEntity, setMeshPhysicsHandler } from '../../kernel/mesh/Mesh';
 import { createRootScene } from '../../kernel/scene/Scene';
+import { deriveColliderDimensionsFromMesh } from './ColliderDimensions';
 import { completeMeshCollider, spawnMeshPhysics } from './MeshPhysics';
 import { settlePendingPhysicsEntities } from './PhysicsEntity';
 import type { PhysicsObjectData } from './PhysicsSchema';
@@ -74,6 +76,46 @@ describe('completeMeshCollider (p845 D2)', () => {
     expect(completeMeshCollider({ type: 'BOX' }, new THREE.BoxGeometry(), ONE)).not.toHaveProperty(
       'translation'
     );
+  });
+
+  test("sizes a createGeometry primitive from its params, to the bit as code's collider", () => {
+    // A 0.35 sphere's bounding sphere is 0.35000001489: one f32 step over Rapier's f32(0.35)
+    const sphere = createGeometry({
+      id: 'meshPhysicsBall',
+      type: 'SPHERE',
+      params: { radius: 0.35 },
+    });
+    const mesh = new THREE.Mesh(sphere);
+    const fromCode = deriveColliderDimensionsFromMesh({ type: 'BALL' }, mesh);
+    expect(fromCode).toEqual({ type: 'BALL', radius: 0.35 });
+    expect(completeMeshCollider({ type: 'BALL' }, sphere, ONE)).toEqual(fromCode);
+    // × the largest scale for a ball, as its bounds
+    expect(completeMeshCollider({ type: 'BALL' }, sphere, { x: 1, y: 2, z: 1 })).toEqual({
+      type: 'BALL',
+      radius: 0.7,
+    });
+    // Not moved to the bounds' centre: five segments put it off the axis on x
+    const cylinder = createGeometry({
+      id: 'meshPhysicsOddCylinder',
+      type: 'CYLINDER',
+      params: { radiusTop: 0.3, radiusBottom: 0.3, height: 2, radialSegments: 5 },
+    });
+    expect(completeMeshCollider({ type: 'CYLINDER' }, cylinder, ONE)).toEqual({
+      type: 'CYLINDER',
+      halfHeight: 1,
+      radius: 0.3,
+    });
+    // A size the params leave to three's default comes from the bounds
+    const box = createGeometry({ id: 'meshPhysicsDefaultBox', type: 'BOX', params: { height: 3 } });
+    expect(completeMeshCollider({ type: 'BOX' }, box, ONE)).toEqual({
+      type: 'BOX',
+      hx: 0.5,
+      hy: 1.5,
+      hz: 0.5,
+    });
+    // Another shape than the geometry's: its bounds
+    const onBox = completeMeshCollider({ type: 'BALL' }, box, ONE);
+    expect(onBox.type === 'BALL' && onBox.radius).toBeCloseTo(Math.hypot(0.5, 1.5, 0.5));
   });
 
   test("builds a TRIMESH's and a CONVEXHULL's arrays from the geometry × scale", () => {

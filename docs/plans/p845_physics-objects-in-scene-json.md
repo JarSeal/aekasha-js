@@ -231,11 +231,12 @@ As built:
   `MeshEntityProps` and `InstancedMeshEntityProps` omit `physics` (an instanced mesh takes none).
 - **The sizes:** the plan's new `deriveColliderDimensionsFromBounds` already existed as the
   importer's `getColliderBounds` (`import/ColliderBounds.ts`, the bounds × scale), so
-  `completeMeshCollider` uses it for every geometry, primitive or not, with the mesh's `scale`
-  (`deriveColliderDimensionsFromMesh` ignores scale; with every size filled it's a no-op here). A
-  size the data gives is kept, unscaled. New: a primitive without a `translation` is moved to the
-  bounds' centre (`getColliderBoundsCentre`), so a geometry whose origin isn't its centre (a crate
-  pivoted at its base) gets its collider where it's drawn; imported nodes don't do this yet.
+  `completeMeshCollider` uses it for any geometry (`deriveColliderDimensionsFromMesh` ignores
+  scale). A size the data gives is kept, unscaled. New: a primitive without a `translation` is
+  moved to the bounds' centre (`getColliderBoundsCentre`), so a geometry whose origin isn't its
+  centre (a crate pivoted at its base) gets its collider where it's drawn; imported nodes don't do
+  this yet. **Changed in Phase 6:** a primitive whose geometry is its own shape's (`createGeometry`
+  props' `type`) takes its sizes from those params first, as D2 said: see Phase 6's As built.
 - **`fromGeometry`:** a `TRIMESH`'s vertices and indices (a non-indexed geometry's in order), a
   `CONVEXHULL`'s vertices, from the positions × scale (`readScaledPositions`, moved to
   `ColliderBounds.ts` so the static path doesn't pull in the importer's heightfield code). A
@@ -362,11 +363,74 @@ As built:
 
 ### Phase 6: The verification scene and the probe
 
-1. An app scene `physicsJson`: the gym's objects (boxes, a ramp, a ball, a sensor, a hinge door
-   and a rope) declared in JSON, next to a copy made in code on the other half.
-2. `?physicsProbe=N` gives the same hash on every visit and in both worker targets, and the JSON
-   half's hash equals the code half's when moved to its place (the copies match). It goes into
-   `yarn verify:scenes`' config with its baselines.
+1. An app scene `physicsJson` with its objects declared in JSON, and a twin scene
+   `physicsJsonCode` making the same objects in code.
+2. `?physicsProbe=N` gives the same hash on every visit and in both worker targets, and
+   `physicsJsonCode`'s hash equals `physicsJson`'s (the copies match). Both go into
+   `yarn verify:scenes`' config with their baselines.
+
+As built:
+
+- **Two scenes, not two halves.** The probe hashes every dynamic body of the world with its app
+  id, and two copies in one world can't hash alike: a copy moved sideways rounds differently, and
+  both halves' bodies are created and solved interleaved. So the copies are two scenes with the
+  same bodies at the same places, app ids and creation order. The side-by-side view is lost.
+- **`physicsJson`** (`src/app/scenes/physicsJson/`): every body, collider and joint in its JSON and
+  in `physicsJsonSpinningBox.mesh.json` (a mesh JSON's `props.physics`); its scene file is empty.
+  - **From the gym:** the ground (a fixed box, friction 2), a ramp (a fixed box tilted as the
+    stairs' ramp), a frictionless bouncy box dropped spinning, and boxes.
+  - **From `physicsTest`:** a spinning ball dropped on a stack of three boxes, a sensor under them.
+  - **New:**
+    - a `TRIMESH` post and a `CONVEXHULL` cone tipped onto it (both `fromGeometry`);
+    - a plank with packed `collisionGroups` (`196607`: group 1, every filter) and a box on it,
+      beside a ghost box in group 3 filtering group 0 only, which falls through it;
+    - a door on an `IMPULSE` `REVOLUTE` hinge with `limits` and a velocity `motor`, its post a
+      `physicsBodies` entry drawn by a mesh without physics;
+    - a rope of four links and a weight on `MULTIBODY` `SPHERICAL` joints from a fixed anchor,
+      started level.
+- **`physicsJsonCode`** (`src/app/scenes/physicsJsonCode/`): the same in code with the public API
+  (`createMeshEntity`, `createPhysicsEntity` with `target`, `createJoint` with `setContactsEnabled`,
+  `setLimits` and `configureMotor`, `createMultibodyJoint`, `packInteractionGroups`; a trimesh's and
+  a hull's arrays read from the geometry), in physicsJson's load order: the meshes in the JSON's
+  order, then the `physicsBodies`, then the `joints`. A change to either scene goes into the other.
+- **Shared assets:** `src/app/cameras/physicsJsonCamera.camera.json`,
+  `src/app/lights/physicsJsonSun.light.json` and `physicsJsonAmbient.light.json`; both scenes list
+  the toolkit's `triplanarGrid` and `triplanarCheckerboard`, colours by `matOverrides`.
+- **The probe found a difference, fixed in the engine.** A mesh's collider sized from its
+  geometry's bounds isn't the one code makes on the same mesh: a `SphereGeometry(0.35)`'s bounding
+  sphere (0.35000001489) rounds to the f32 above Rapier's `f32(0.35)`, where `createPhysicsEntity`
+  with `target` takes `0.35` from the `createGeometry` params (the rope's weight; the 0.4 ball
+  happened to round alike). So `completeMeshCollider` (`MeshPhysics.ts`) takes a primitive's
+  missing sizes from its geometry's `createGeometry` params first when the geometry's type is the
+  shape's (`BOX` / `CUBOID` a box, `BALL` / `SPHERE` a sphere, `CAPSULE`, `CONE`, `CYLINDER` their
+  own), through `deriveColliderDimensionsFromGeometryParams` (`ColliderDimensions.ts`, split out
+  of `deriveColliderDimensionsFromMesh`, which the code path still calls), × the mesh's scale as
+  the bounds take it (a ball's radius the largest, a round shape's the larger across y). The
+  bounds fill what the params leave to three's defaults, and size any other geometry. A collider
+  sized from its own shape's geometry isn't moved to the bounds' centre (three's primitives are
+  centred, but a cylinder of odd segments has its bounds a hair off the axis; code doesn't move
+  it). The code path and every other scene are unchanged: only `physicsJson` declares a mesh's
+  `physics`. Tested in `MeshPhysics.test.ts`.
+- **The hashes:** at 240 steps, both scenes hash alike in `mainThread`, `workerSab` and
+  `workerMsg` (the run's cross-target check), on every visit (the probe's `MATCH`).
+- **The runner's `sameHashAs`** (`SceneVerifyConfig.sameHashAs: { run, reason }`,
+  `scenes.config.ts`): `checkSameHashes` (`sceneSelect.ts`, tested in `sceneSelect.test.ts`)
+  compares each hashed run of the scene with the named run's in the same configuration, this run's
+  result first, else its baseline entry (Chromium's in a Firefox run), at the same probe steps. A
+  different hash or other steps fails the run (and keeps it out of an `--update`'s recording);
+  nothing to compare with is a warning. `scenes.ts` runs it after the loop, before the recording,
+  and refuses at the start a `sameHashAs` naming a scene the data doesn't have.
+  `physicsJsonCode: { probeSteps: 240, sameHashAs: { run: 'physicsJson', … } }`,
+  `physicsJson: { probeSteps: 240 }`.
+- **`streamingPhysics`** (the Verification's "unchanged"): its hash is unchanged (`3c92dffc`) in
+  every target, and its `workerMsg`, `mainThread`, `prodTest` and `debugger` runs pass. Its
+  `workerSab` snapshot fails against the baseline recorded on `1f1f1c1f`: 0.37 % of pixels
+  changed (tolerance 0.2 %), every object's edge shifted a little, the same on every run. The
+  branch's base (`ebcbcd30`) passes and Phases 1-5 alone (`b9ea9def`) fail the same way, so it
+  comes from Phases 1-5, not Phase 6, most likely their new scene hooks in `PhysicsFeature.ts`
+  (an async `assetsLoaded`, an `objectsCreated`, the longer `entered`), which shift the load's
+  timing for every scene, so something drawn by frames (not steps) moves before the freeze.
+  Open: see the stop's question.
 
 ### Phase 7: The debugger
 
