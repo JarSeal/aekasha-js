@@ -14,11 +14,24 @@ export {
   getBrainKinds,
   getControllerKinds,
   registerBrainKind,
+  registerCharacterBrainParamsSchema,
+  registerCharacterControllerParamsSchema,
   registerControllerKind,
   unregisterBrainKind,
+  unregisterCharacterBrainParamsSchema,
+  unregisterCharacterControllerParamsSchema,
   unregisterControllerKind,
 } from './ActorKinds';
-export type { CreateCharacterOfKindOpts } from './ActorKinds';
+export type { ControllerKindOpts, CreateCharacterOfKindOpts } from './ActorKinds';
+export {
+  getCharacterBodyPlanIds,
+  getCharacterVisualFactoryIds,
+  registerCharacterBodyPlan,
+  registerCharacterVisualFactory,
+  unregisterCharacterBodyPlan,
+  unregisterCharacterVisualFactory,
+} from './CharacterRegistries';
+export type { CharacterVisualFactory, CharacterVisualFactoryContext } from './CharacterRegistries';
 export type {
   ActorBrain,
   ActorController,

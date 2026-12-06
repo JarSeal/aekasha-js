@@ -1,4 +1,4 @@
-Status: draft | not-implemented
+Status: in progress | Phase 1 implemented
 Category: Character, Assets
 Epic: p840_create-and-save-item-or-entity.md
 Related: _DONE_p845_physics-objects-in-scene-json.md (the data collider and world bounds shapes, the spawn pattern; now `src/_engine/features/physics/CLAUDE.md`'s Physics objects in JSON), `src/_engine/features/character/CLAUDE.md` (actors, the kind registries, the dynamic controller), `src/_engine/features/physics/CLAUDE.md` (deterministic loads), p428_character-determinism-in-worker-targets.md
@@ -171,13 +171,55 @@ radius, sceneId })` and returns the visual's root `Object3D`, its owner the char
 
 Each phase is non-breaking and can be committed on its own.
 
-### Phase 1: The load's awaits, the registries, the spawn options
+### Phase 1: The load's awaits, the registries, the spawn options — done
 
 1. Find whether the scene load awaits a hook's returned promise
    (`kernel/scene/SceneHooks.ts`, the loader). Record it in "As built", and add
    `addPhysicsSettleWait` if it doesn't.
 2. The body plan, visual factory and params schema registries (D2). `position`, `rotation` and
    `worldBounds` on `createCharacterOfKind` (D3), with tests.
+
+As built:
+
+- **The load's awaits:** `loadNextSceneAsync` awaits `beforeAssets`, `assetsLoaded` and `created`,
+  and `enterSceneAsync` awaits `entered`. `objectsCreated` is synchronous (`runSceneObjectsCreatedHooks`,
+  typed `=> void`) and not awaited. So physics has the seam: `addPhysicsSettleWait(promise)`
+  (`PhysicsEntity.ts`, `@internal`). `settlePendingPhysicsEntities` loops until both the pending
+  creates and the waits are empty (a wait added while it waits counts, as a create does). A rejected
+  wait doesn't reject the settle; it's the caller's to log.
+- **Why both a preload and the wait:** a chunk loaded in `assetsLoaded` isn't enough. The
+  `DYNAMIC_CHARACTER` factory `await import()`ed before `createPhysicsEntity`, and
+  `createDynamicCharacter` sets the controller only after `createCharacter` resolves (and the mass
+  read). So:
+  - `registerControllerKind(kind, create, opts?)` takes `ControllerKindOpts.preloadAsync`, and
+    `preloadControllerKindAsync(kind)` (`@internal`, false for an unknown kind) runs it. The
+    `DYNAMIC_CHARACTER` factory keeps its module once loaded (`CharacterFeature.ts`'
+    `dynamicCharacterModule`) and calls it without an await, so after the preload the body's create
+    starts synchronously, in the entries' order, as p845's bodies do.
+  - Phase 3's spawn passes each `createCharacterOfKind` promise to `addPhysicsSettleWait`, so the
+    release waits for the controller too.
+- **The registries:** `CharacterRegistries.ts` (new): `registerCharacterBodyPlan` /
+  `unregister…` / `getCharacterBodyPlanIds` and `getCharacterBodyPlanOrThrow` (`@internal`, naming
+  the registered ids); `registerCharacterVisualFactory` / `unregister…` /
+  `getCharacterVisualFactoryIds` and `getCharacterVisualFactory` (`@internal`). `character()`
+  registers `HUMANOID_CAPSULE` (so `CharacterBodyPlans.ts` now loads with the feature, not only in
+  the controller's chunk). The factory's context is `{ characterId, height, radius, sceneId }`:
+  `characterId` added to D2's, since the app's visual names its app ids after a key.
+- **The params schemas:** in `ActorKinds.ts`, `registerCharacterBrainParamsSchema` /
+  `registerCharacterControllerParamsSchema` with their `unregister…` (public), the getters
+  `@internal`. `ZodType` by `import type` only, so a build has no zod from them.
+- **`DYNAMIC_CHARACTER`'s `bodyPlan`:** `DynamicCharacterParams.bodyPlan?: string`, resolved in
+  `createDynamicCharacter` before anything is made (`body` wins when both are given).
+- **`createCharacterOfKind`:** `position` and `rotation` (each axis optional, replacing the
+  visual's own; Euler XYZ radians, as `ObjectTransformProps`) set on the visual's entity with
+  `setTransformFromProps` before the factory runs (throws when the visual has no live entity), and
+  `worldBounds` (`EntityWorldBounds`) passed to the factory (`CharacterControllerFactoryOpts.worldBounds`,
+  which the `DYNAMIC_CHARACTER` factory hands to `createDynamicCharacter`).
+- **Tests:** `ActorKinds.test.ts` (the preload, the schemas, the pose and world bounds with a
+  recording kind), `CharacterRegistries.test.ts`, `Character.test.ts` (`bodyPlan`: the registered
+  plan used, an unknown id thrown before the body), `physics/PhysicsEntity.test.ts` (the settle
+  waits). The `DYNAMIC_CHARACTER` factory's own `worldBounds` hand-off is covered by Phase 3's spawn
+  tests.
 
 ### Phase 2: The type and the gather
 

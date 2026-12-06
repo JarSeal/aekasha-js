@@ -129,18 +129,36 @@ export const registerPhysicsDeterminismProbe = async () => {
 /** createPhysicsEntity() calls still in flight, so a scene load can wait for them even when the
  * scene code didn't await them (see settlePendingPhysicsEntities). */
 const pendingPhysicsEntityCreates = new Set<Promise<number>>();
+/** Work beside the creates that the settle waits for too (addPhysicsSettleWait). */
+const pendingPhysicsSettleWaits = new Set<Promise<unknown>>();
+
+// p846 Phase 1: a scene hook's work that isn't a body's create alone (a JSON character: its body,
+// then its controller, after awaits) must finish before stepping is released, and `objectsCreated`
+// isn't awaited by the load
+/**
+ * Makes the next settle (settlePendingPhysicsEntities, physics' `entered`) wait for `work` too,
+ * rejected or not: what a scene load's synchronous hook starts that must be complete before the
+ * first step (a JSON character's controller, set after its body's create). Its rejection is the
+ * caller's to handle.
+ * @internal
+ */
+export const addPhysicsSettleWait = (work: Promise<unknown>) => {
+  pendingPhysicsSettleWaits.add(work);
+  const untrack = () => pendingPhysicsSettleWaits.delete(work);
+  work.then(untrack, untrack);
+};
 
 /**
  * Resolves once every createPhysicsEntity() call made so far has finished, including ones
- * started while waiting (e.g. a character created after its mesh loads), and the physics side
- * has handled everything sent before that (flushPhysics). Physics' scene hooks (`entered`) await
- * this before they release the scene-load stepping hold, so fire-and-forget creates still start
- * on step 0.
+ * started while waiting (e.g. a character created after its mesh loads), and every settle wait
+ * (addPhysicsSettleWait) with them, and the physics side has handled everything sent before that
+ * (flushPhysics). Physics' scene hooks (`entered`) await this before they release the scene-load
+ * stepping hold, so fire-and-forget creates still start on step 0.
  * @internal
  */
 export const settlePendingPhysicsEntities = async () => {
-  while (pendingPhysicsEntityCreates.size) {
-    await Promise.allSettled([...pendingPhysicsEntityCreates]);
+  while (pendingPhysicsEntityCreates.size || pendingPhysicsSettleWaits.size) {
+    await Promise.allSettled([...pendingPhysicsEntityCreates, ...pendingPhysicsSettleWaits]);
   }
   await flushPhysics();
 };
