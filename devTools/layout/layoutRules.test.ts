@@ -7,6 +7,7 @@ describe('getCreatedFileLayoutError', () => {
   it.each([
     'src/app/fogs/valley.fog.json',
     'src/app/cameras/a.camera.json',
+    'src/app/characters/runner.character.json',
     'src/app/scenes/fresh/fresh.scene.json',
     'src/app/scenes/fresh/sub/deeper.png',
     'src/app/examples/x/x.scene.json',
@@ -20,7 +21,7 @@ describe('getCreatedFileLayoutError', () => {
 
   it.each([
     ['src/app/a.json', 'files under src/app/ go in scenes/<sceneId>/'],
-    ['src/app/scenes/a.json', 'cameras/, fogs/'],
+    ['src/app/scenes/a.json', 'cameras/, characters/, fogs/'],
     ['src/app/nowhere/a.json', 'no layout rule covers its folder'],
     ['src/toolkit/skyboxes/sky.skybox.json', 'skyboxes/<id>/'],
     ['src/toolkit/models/rock/rock.importedAsset.json', 'models/<category>/<id>/'],

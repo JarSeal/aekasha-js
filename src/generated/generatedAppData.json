@@ -61595,7 +61595,38 @@
       }
     }
   },
-  "characters": {},
+  "characters": {
+    "beakedRunner": {
+      "id": "beakedRunner",
+      "name": "Beaked runner",
+      "controller": {
+        "kind": "DYNAMIC_CHARACTER",
+        "params": {
+          "bodyPlan": "HUMANOID_CAPSULE",
+          "config": {
+            "height": 1.6,
+            "radius": 0.5
+          }
+        }
+      },
+      "brain": {
+        "kind": "WORLD_FIXED",
+        "params": {
+          "bindings": "default"
+        }
+      },
+      "visual": {
+        "factory": "beakedCapsule",
+        "params": {
+          "beakColor": "#333"
+        }
+      },
+      "worldBounds": {
+        "action": "DELETE"
+      },
+      "__sourcePath": "src/app/characters/beakedRunner.character.json"
+    }
+  },
   "__index": [
     {
       "type": "scene",
@@ -64976,6 +65007,12 @@
       "id": "topDownPlayer",
       "name": "Player",
       "sourcePath": "src/app/scenes/topDownTestScene/topDownPlayer.inputMap.json"
+    },
+    {
+      "type": "character",
+      "id": "beakedRunner",
+      "name": "Beaked runner",
+      "sourcePath": "src/app/characters/beakedRunner.character.json"
     },
     {
       "type": "scatter",

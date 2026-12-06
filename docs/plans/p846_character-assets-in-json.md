@@ -1,4 +1,4 @@
-Status: in progress | Phases 1-3 implemented
+Status: in progress | Phases 1-4 implemented
 Category: Character, Assets
 Epic: p840_create-and-save-item-or-entity.md
 Related: _DONE_p845_physics-objects-in-scene-json.md (the data collider and world bounds shapes, the spawn pattern; now `src/_engine/features/physics/CLAUDE.md`'s Physics objects in JSON), `src/_engine/features/character/CLAUDE.md` (actors, the kind registries, the dynamic controller), `src/_engine/features/physics/CLAUDE.md` (deterministic loads), p428_character-determinism-in-worker-targets.md
@@ -336,9 +336,25 @@ As built:
   the `sceneId`, the camera, an import's spawn params, the skips; and a kind whose controller lands
   a macrotask after its body, which fails without the settle wait).
 
-### Phase 4: The app's visual factory
+### Phase 4: The app's visual factory — done
 
 1. `beakedCapsule` registered by the app. An app character asset `beakedRunner`.
+
+As built:
+
+- **The factory:** `createBeakedCapsuleVisualAsync` (`src/app/shared/characterVisual.ts`, a
+  `CharacterVisualFactory`): `createCharacterVisualAsync` keyed by the character's id (its app ids
+  `characterVisual-<id>`, `meshDynamicChar-<id>`), at the context's height and radius. Its one
+  param `beakColor` (default `#333`); a non-string throws, which the spawn logs. No params schema:
+  D2's registries have none for a visual factory (Phase 6's form decides).
+- **The registration:** `AppECSPlugins.ts`' install registers `beakedCapsule` as a wrapper that
+  `import()`s the visual's module on its first call, so the main chunk doesn't grow (the scenes
+  that import it statically are lazy chunks too). The wrapper is inside the ECS example's
+  `ecs-register-plugin` region, so the Hub's ECS page shows it.
+- **The asset:** `src/app/characters/beakedRunner.character.json` (D1's example: `WORLD_FIXED`
+  with `bindings: "default"`, `beakedCapsule` with `#333`, `worldBounds: DELETE`), no scene
+  names it yet. `characters` joined `APP_ASSET_FOLDERS` (`layoutRules.ts`, the folder D4's Create
+  form writes into) and the root `CLAUDE.md`'s shared asset folders.
 
 ### Phase 5: The verification: the character course
 

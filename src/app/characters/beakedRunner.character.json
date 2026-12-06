@@ -1,0 +1,12 @@
+{
+  "$schema": "../../../.schemas/character.schema.json",
+  "id": "beakedRunner",
+  "name": "Beaked runner",
+  "controller": {
+    "kind": "DYNAMIC_CHARACTER",
+    "params": { "bodyPlan": "HUMANOID_CAPSULE", "config": { "height": 1.6, "radius": 0.5 } }
+  },
+  "brain": { "kind": "WORLD_FIXED", "params": { "bindings": "default" } },
+  "visual": { "factory": "beakedCapsule", "params": { "beakColor": "#333" } },
+  "worldBounds": { "action": "DELETE" }
+}

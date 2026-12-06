@@ -149,6 +149,9 @@ const getToolkitRules = (files: string[]): LayoutRule[] => [
  */
 const APP_ASSET_FOLDERS = [
   'cameras',
+  // p846 D4: the characters (`*.character.json`) no one scene owns, where the Create dialog puts
+  // a new one
+  'characters',
   // p842 D7: the fogs several scenes name (`*.fog.json`), where the Create dialog puts a new one
   'fogs',
   // p391 D4: `yarn importFont`'s default, a folder per font (`fonts/<id>/`)
