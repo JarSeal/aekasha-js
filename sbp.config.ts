@@ -118,11 +118,16 @@ const profiles: SbpProfile[] = [
     // `assets/index.js` to 428.8 KiB: 430 → 435 and 426 → 430 KiB (at least 1 KiB over each).
     // p845 Phase 2: a mesh's `physics` (its spawn starts inside createMeshEntity, so it can't be
     // lazy: the data's conversion, the collider sizes from the bounds, `physics` +1.4 KiB) took the
-    // initial to 434.9 and `assets/index.js` to 430.3 KiB: 435 → 436 and 430 → 432 KiB
+    // initial to 434.9 and `assets/index.js` to 430.3 KiB: 435 → 436 and 430 → 432 KiB. p845
+    // Phases 3-6: the `physicsJson` and `physicsJsonCode` verification scenes' data (`app` +0.8
+    // KiB over its budget, below), the collision groups' packing and the scene hooks' loaders of
+    // the lazy `physicsBodies` and `joints` chunks (`physics` +0.7 KiB, within its budget) took
+    // the initial to 437.2 and `assets/index.js` to 432.5 KiB: 436 → 439 and 432 → 434 KiB (at
+    // least 1 KiB over each)
     budgets: {
-      initial: 436 * KIB,
+      initial: 439 * KIB,
       chunks: {
-        'assets/index.js': 432 * KIB,
+        'assets/index.js': 434 * KIB,
         // p613 D5: the draggable windows' styles left with the windows. p801: the UI kit's design
         // tokens (`ui/styles/tokens.css`, in every build) took it from 0.9 to 2.3 KiB. p808
         // Phase 8: 4 → 6 KiB (`suggestBudget` of 4.2 KiB): the game HUD example's minimap is the
@@ -246,8 +251,10 @@ const profiles: SbpProfile[] = [
         // panel (five decals and their captions). p395 Phase 4: 30 → 31 KiB (30.1 KiB): its Dynamic
         // fonts station's two fonts (the layout, atlas, subset and kerning URLs and their sizes).
         // p771: 31 → 35 KiB (34.0 KiB): the scenes' action maps as data (24 input map
-        // definitions, 2.3 KiB), and the `exampleInputHelp` scene's
-        app: 35 * KIB,
+        // definitions, 2.3 KiB), and the `exampleInputHelp` scene's. p845 Phase 6: 35 → 37 KiB
+        // (35.8 KiB): the `physicsJson` scene's data (every body, collider and joint in its JSON)
+        // and `physicsJsonCode`'s
+        app: 37 * KIB,
         toolkit: 7 * KIB,
       },
       modules: {
