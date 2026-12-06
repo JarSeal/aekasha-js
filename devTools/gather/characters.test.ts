@@ -238,3 +238,188 @@ describe('the character assets in the gather (p846 Phase 2)', () => {
     ]);
   });
 });
+
+// p846 Phase 3: a scene's `characters`
+describe("a scene's characters in the gather (p846 Phase 3)", () => {
+  /** Scene `a` with its fields, over the four characters above */
+  const withScene = (
+    sceneFields: Record<string, unknown>,
+    extra: Record<string, unknown> = {}
+  ) => ({
+    ...files,
+    'app/scenes/a/a.scene.json': { id: 'a', sceneFile: 'scenes/a/a.ts', ...sceneFields },
+    'app/scenes/a/ball.geometry.json': { id: 'ball', geoProps: { type: 'SPHERE' } },
+    'app/scenes/a/m.material.json': { id: 'm', type: 'BASIC' },
+    ...extra,
+  });
+  const sceneOf = (json: Json | undefined) =>
+    json?.scenes.a as Record<string, unknown> & { characters?: Record<string, unknown>[] };
+
+  it('writes each listed asset with its id, name, pose and brain, and names character in the manifest', () => {
+    const { isGathered, json, errors } = gather(
+      withScene({
+        characters: [
+          {
+            id: 'tank1',
+            character: 'tanker',
+            name: 'Tank one',
+            position: { x: 1, y: 0, z: 2 },
+            rotation: { x: 0, y: 1.5, z: 0 },
+          },
+          { id: 'tank2', character: 'tanker', brain: null },
+          {
+            id: 'tank3',
+            character: 'tanker',
+            brain: { kind: 'WORLD_FIXED', params: { inputMap: 'walk' } },
+          },
+        ],
+      })
+    );
+    expect(errors).toBe('');
+    expect(isGathered).toBe(true);
+    const scene = sceneOf(json);
+    const { $schema, ...tanker } = files['app/characters/tanker.character.json'];
+    expect(scene.characters).toEqual([
+      {
+        ...tanker,
+        id: 'tank1',
+        character: 'tanker',
+        name: 'Tank one',
+        position: { x: 1, y: 0, z: 2 },
+        rotation: { x: 0, y: 1.5, z: 0 },
+      },
+      (({ brain, ...rest }) => ({ ...rest, id: 'tank2', character: 'tanker' }))(tanker),
+      {
+        ...tanker,
+        id: 'tank3',
+        character: 'tanker',
+        brain: { kind: 'WORLD_FIXED', params: { inputMap: 'walk' } },
+      },
+    ]);
+    expect(scene.__features).toEqual(['character']);
+  });
+
+  it("applies the asset's save entry for the scene, and writes an inline character", () => {
+    const { json, errors } = gather(
+      withScene(
+        {
+          characters: [
+            { id: 'saved', character: 'tanker' },
+            {
+              id: 'inline',
+              character: { id: 'ignored', controller: DYNAMIC, visual: VISUAL },
+            },
+          ],
+        },
+        {
+          'app/characters/tanker.character.json': {
+            ...files['app/characters/tanker.character.json'],
+            __saveData: {
+              a: [
+                {
+                  controller: { kind: 'DYNAMIC_CHARACTER', params: { config: { height: 2 } } },
+                  __meta: { date: 1 },
+                },
+              ],
+              other: [{ name: 'Not this scene' }],
+            },
+          },
+        }
+      )
+    );
+    expect(errors).toBe('');
+    const [saved, inline] = sceneOf(json).characters ?? [];
+    expect(saved.name).toBe('Tanker');
+    expect(saved.controller).toEqual({
+      kind: 'DYNAMIC_CHARACTER',
+      params: { bodyPlan: 'HUMANOID_CAPSULE', config: { height: 2, maxWalkableAngle: 0.7 } },
+    });
+    expect(saved).not.toHaveProperty('__saveData');
+    expect(saved).not.toHaveProperty('__sourcePath');
+    expect(inline).toEqual({ id: 'inline', controller: DYNAMIC, visual: VISUAL });
+  });
+
+  it("writes a mesh visual's mesh, appending its geometry and material once", () => {
+    const { json, errors } = gather(
+      withScene({ materials: ['m'], characters: [{ id: 'walker1', character: 'northWalker' }] })
+    );
+    expect(errors).toBe('');
+    const scene = sceneOf(json);
+    expect(scene.characters?.[0].visual).toEqual({
+      mesh: 'capsule',
+      __mesh: { props: { appId: 'capsule', geo: 'ball', mat: 'm' } },
+    });
+    expect((scene.geometries as { id: string }[]).map((geo) => geo.id)).toEqual(['ball']);
+    expect((scene.materials as { id: string }[]).map((mat) => mat.id)).toEqual(['m']);
+  });
+
+  it('writes an imported asset visual, appending its import and material', () => {
+    const { json, errors } = gather(
+      withScene(
+        { characters: [{ id: 'crateMan', character: 'importedVisual' }] },
+        {
+          'app/scenes/a/crate.importedAsset.json': { id: 'crate', fileName: 'crate.glb' },
+          'app/scenes/a/crate.glb': '',
+          'app/characters/importedVisual.character.json': {
+            controller: DYNAMIC,
+            visual: { mesh: 'crate', material: 'm' },
+          },
+        }
+      )
+    );
+    expect(errors).toBe('');
+    const scene = sceneOf(json);
+    expect(scene.characters?.[0].visual).toEqual({
+      mesh: 'crate',
+      material: 'm',
+      __imported: true,
+    });
+    expect((scene.importedAssets as { id: string }[]).map((asset) => asset.id)).toEqual(['crate']);
+    expect((scene.materials as { id: string }[]).map((mat) => mat.id)).toEqual(['m']);
+  });
+
+  it('fails on an unknown character or material, and a visual mesh with a body or a material', () => {
+    const { isGathered, errors } = gather(
+      withScene(
+        {
+          characters: [
+            { id: 'lost', character: 'nobody' },
+            { id: 'heavy', character: 'heavyVisual' },
+            { id: 'painted', character: 'paintedVisual' },
+          ],
+        },
+        {
+          'app/scenes/a/heavy.mesh.json': {
+            props: {
+              appId: 'heavy',
+              geo: 'ball',
+              mat: 'm',
+              physics: { colliders: [{ type: 'BALL' }] },
+            },
+          },
+          'app/characters/heavyVisual.character.json': {
+            controller: DYNAMIC,
+            visual: { mesh: 'heavy' },
+          },
+          'app/characters/paintedVisual.character.json': {
+            controller: DYNAMIC,
+            visual: { mesh: 'capsule', material: 'm' },
+          },
+          'app/characters/unpainted.character.json': {
+            controller: DYNAMIC,
+            visual: { mesh: 'capsule', material: 'noMaterial' },
+          },
+        }
+      )
+    );
+    expect(isGathered).toBe(false);
+    expect(errors).toContain('nobody');
+    expect(errors).toContain(
+      `Scene "a": the character "heavy"'s visual "heavy" has a body (physics)`
+    );
+    expect(errors).toContain(
+      `Scene "a": the character "painted"'s visual "capsule" is a mesh, which has its own material`
+    );
+    expect(errors).toContain('visual.material: no *.material.json has the id "noMaterial"');
+  });
+});

@@ -1,7 +1,7 @@
 /**
  * Character assets (p846 D1): pass 1 registers each `*.character.json` in its own id space, after
- * checking the ids it names that the gather knows: a `{ mesh }` visual's mesh or imported asset,
- * and an engine brain's `inputMap` (its own and its save entries'). A body plan, a visual factory
+ * checking the ids it names that the gather knows: a `{ mesh }` visual's mesh or imported asset
+ * and its material, and an engine brain's `inputMap` (its own and its save entries'). A body plan, a visual factory
  * and an app's kind are registered by code at runtime, so the spawn checks those. The development
  * data has a `characters` section (each file's character with its `__sourcePath`).
  */
@@ -25,6 +25,9 @@ const getCharacterRefErrors = (reg: Registries, { visual, brain }: CharacterRefs
     errors.push(
       `${where}visual.mesh: no *.mesh.json or *.importedAsset.json has the id "${visual.mesh}"`
     );
+  }
+  if (visual && 'mesh' in visual && visual.material && !reg.materials[visual.material]) {
+    errors.push(`${where}visual.material: no *.material.json has the id "${visual.material}"`);
   }
   const inputMap = (brain?.params as { inputMap?: unknown } | undefined)?.inputMap;
   if (typeof inputMap === 'string' && !reg.inputMaps[inputMap]) {

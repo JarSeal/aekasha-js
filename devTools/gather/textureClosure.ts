@@ -43,7 +43,11 @@ import {
   getMaterialDecalSlots,
   isDecalMaterialType,
 } from '../../src/_engine/features/decals/MaterialDecalRefs';
-import type { MaterialDecalDef, TextureSetPacking } from '../../src/_engine/schemas';
+import type {
+  MaterialDecalDef,
+  SceneCharacterDef,
+  TextureSetPacking,
+} from '../../src/_engine/schemas';
 import { textureMapKeys } from '../../src/_engine/utils/Constants';
 import { getSourceOnlyTextureError, type Registries } from './context';
 import type { SceneRun } from './sceneAssets';
@@ -263,6 +267,11 @@ const getNamedTextureIds = (run: SceneRun): Collect => {
     const by = `the mesh "${mesh.props.appId ?? mesh.entityOpts?.appId ?? '(no appId)'}"`;
     addMaterialIds(mesh.props.mat, collect, by);
     addMaterialIds(mesh.props.matOverrides, collect, `${by}'s matOverrides`);
+  }
+  // A character's mesh visual's inline material (p846 D3; a listed one is in the scene's materials)
+  for (const character of (scene.characters ?? []) as unknown as SceneCharacterDef[]) {
+    if (!('__mesh' in character.visual)) continue;
+    addMaterialIds(character.visual.__mesh.props.mat, collect, `the character "${character.id}"`);
   }
   for (const light of scene.lights ?? []) {
     if (typeof light === 'string') continue;

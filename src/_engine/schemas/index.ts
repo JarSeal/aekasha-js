@@ -22,13 +22,25 @@ export type {
 } from './AssetsConfigSchema';
 export { CameraAssetSchema, CameraProps } from './CameraSchema';
 export {
+  applyCharacterSaveEntry,
   CharacterAssetSchema,
   CharacterBrainSpecSchema,
   CharacterControllerSpecSchema,
+  characterSchemaPart,
   CharacterVisualSchema,
   DynamicCharacterConfigSchema,
+  SceneCharacterSchema,
 } from '../features/character/CharacterSchema';
-export type { CharacterAsset, CharacterDef } from '../features/character/CharacterSchema';
+export type {
+  CharacterAsset,
+  CharacterDef,
+  CharacterFields,
+  CharacterOverrides,
+  SceneCharacterDef,
+  SceneCharacterEntry,
+  SceneCharacterImportVisual,
+  SceneCharacterMeshVisual,
+} from '../features/character/CharacterSchema';
 export type {
   FeatureSchemaKey,
   FeatureSchemaPart,

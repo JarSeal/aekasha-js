@@ -9,6 +9,9 @@ import {
   SourcePathSchema,
 } from '../../schemas/_SaveDataSchema';
 import { EntityWorldBoundsDataSchema } from '../physics/PhysicsSchema';
+import { Vector3Schema, type CoreEntityOpts } from '../../schemas/_HelperSchemas';
+import type { FeatureSchemaPart } from '../../schemas/FeatureSchemas';
+import type { MeshProps } from '../../kernel/mesh/Mesh';
 
 // p846 D1: the character asset (`*.character.json`): a character's controller with its config,
 // its brain with its params, its visual and its world bounds. The engine's kinds' params are
@@ -329,13 +332,17 @@ export const CharacterControllerSpecSchema = createKindSpecSchema(
   "The character's controller: a registered kind (DYNAMIC_CHARACTER, or an app's) and its params."
 );
 
+/** The engine's player brains' params, by kind */
+const PLAYER_BRAIN_PARAMS = {
+  TANK: TankBrainParamsSchema,
+  WORLD_FIXED: WorldFixedBrainParamsSchema,
+  CAMERA_RELATIVE: CameraRelativeBrainParamsSchema,
+};
+const PLAYER_BRAIN_KINDS = Object.keys(PLAYER_BRAIN_PARAMS);
+
 /** A character's brain: a registered kind and its params. */
 export const CharacterBrainSpecSchema = createKindSpecSchema(
-  {
-    TANK: TankBrainParamsSchema,
-    WORLD_FIXED: WorldFixedBrainParamsSchema,
-    CAMERA_RELATIVE: CameraRelativeBrainParamsSchema,
-  },
+  PLAYER_BRAIN_PARAMS,
   'brain',
   'registerBrainKind'
 ).describe(
@@ -362,7 +369,17 @@ export const CharacterVisualSchema = z
       mesh: z
         .string()
         .min(1)
-        .describe("A mesh's or an imported asset's id, created as the character's visual."),
+        .describe(
+          "A mesh's or an imported asset's id, created as the character's visual (an import's pieces in one group)."
+        ),
+      /** An imported asset's pieces' material id (a mesh has its own). */
+      material: z
+        .string()
+        .min(1)
+        .optional()
+        .describe(
+          "An imported asset's pieces' material id (default: a plain standard one). A mesh has its own."
+        ),
     }),
   ])
   .describe(
@@ -419,3 +436,192 @@ export type CharacterAsset = z.infer<typeof CharacterAssetSchema>;
 
 /** A character asset as the gather registers it: its id resolved, without `$schema`. */
 export type CharacterDef = Omit<CharacterAsset, '$schema' | 'id'> & { id: string };
+
+/** A character's fields a save entry replaces or merges into ({@link applyCharacterSaveEntry}). */
+export type CharacterFields = Pick<
+  CharacterAsset,
+  'name' | 'controller' | 'brain' | 'visual' | 'worldBounds'
+>;
+
+/** A character's save entry (`__saveData`'s): the fields it changes. */
+export type CharacterOverrides = z.infer<typeof CharacterOverridesSchema>;
+
+/** A spec as the merge reads it: any kind, its params untyped */
+type AnySpec = { kind: string; params?: Record<string, unknown> };
+
+const isPlainObject = (value: unknown): value is Record<string, unknown> =>
+  !!value && typeof value === 'object' && !Array.isArray(value);
+
+/** A controller's spec over another: of the same kind its params merge key by key, an object
+ * param (`DYNAMIC_CHARACTER`'s `config`) key by key too; of another kind it replaces it */
+const mergeControllerSpec = (base: AnySpec, over: AnySpec | undefined): AnySpec => {
+  if (!over) return base;
+  if (over.kind !== base.kind) return over;
+  const params: Record<string, unknown> = { ...base.params };
+  for (const [key, value] of Object.entries(over.params ?? {})) {
+    const current = params[key];
+    params[key] = isPlainObject(value) && isPlainObject(current) ? { ...current, ...value } : value;
+  }
+  return { kind: base.kind, params };
+};
+
+/** A brain's spec over another: of the same kind its params merge key by key (a player brain's
+ * input, `bindings` or `inputMap`, replacing both), of another kind it replaces it */
+const mergeBrainSpec = (base: AnySpec | undefined, over: AnySpec | undefined) => {
+  if (!over) return base;
+  if (!base || over.kind !== base.kind) return over;
+  const params: Record<string, unknown> = { ...base.params };
+  const overParams = over.params ?? {};
+  if (
+    PLAYER_BRAIN_KINDS.includes(base.kind) &&
+    ('bindings' in overParams || 'inputMap' in overParams)
+  ) {
+    delete params.bindings;
+    delete params.inputMap;
+  }
+  return { kind: base.kind, params: { ...params, ...overParams } };
+};
+
+/**
+ * A character with a scene's save entry over it: the entry's `name`, `visual` and `worldBounds`
+ * replace the character's; its `controller` and `brain`, of the character's kind, merge their
+ * `params` key by key (the controller's `config` key by key too; a player brain's `bindings` or
+ * `inputMap` replacing both), of another kind replace them.
+ * @template C the character's type
+ * @param character the character asset's fields
+ * @param entry the scene's latest save entry (none: the character as it is)
+ * @returns a new object; `character` is unchanged
+ */
+export const applyCharacterSaveEntry = <C extends CharacterFields>(
+  character: C,
+  entry?: CharacterOverrides
+): C => {
+  if (!entry) return character;
+  const { __meta, controller, brain, ...fields } = entry;
+  const result = { ...character, ...fields };
+  result.controller = mergeControllerSpec(
+    character.controller as AnySpec,
+    controller as AnySpec | undefined
+  ) as C['controller'];
+  const mergedBrain = mergeBrainSpec(character.brain as AnySpec | undefined, brain as AnySpec);
+  if (mergedBrain) result.brain = mergedBrain as C['brain'];
+  return result;
+};
+
+/** A character written inline in a scene's `characters` entry: no `$schema`, save entries or
+ * source path (the scene JSON is its file). */
+const InlineCharacterSchema = CharacterAssetSchema.omit({
+  $schema: true,
+  __sourcePath: true,
+  __saveData: true,
+}).describe(
+  'A character written inline: its controller, brain, visual and world bounds action, as a *.character.json gives them.'
+);
+
+/** A character a scene places: a character asset (or one inline), its id, its pose and its brain. */
+export const SceneCharacterSchema = z
+  .strictObject({
+    /** The character's id, unique in the scene. */
+    id: z
+      .string()
+      .min(1)
+      .describe(
+        "The character's id, unique in the scene: a mesh visual's app id (a factory visual names its own after it)."
+      ),
+    /** A display name over the asset's. */
+    name: z.string().optional().describe("A display name over the asset's."),
+    /** The character asset's id, or the character inline. */
+    character: z
+      .union([z.string().min(1), InlineCharacterSchema])
+      .describe("A character asset's id (*.character.json), or the character inline."),
+    /** Where the character starts. Default: the origin. */
+    position: Vector3Schema.optional().describe('Where the character starts. Default: the origin.'),
+    /** Its starting rotation, Euler XYZ in radians (its yaw, `y`, usually alone). */
+    rotation: Vector3Schema.optional().describe(
+      'Its starting rotation, Euler angles in radians (XYZ order): usually its yaw (y) alone.'
+    ),
+    /** A brain in place of the asset's (null: none). */
+    brain: CharacterBrainSpecSchema.nullable()
+      .optional()
+      .describe(
+        "A brain in place of the asset's, whole (null: none, code drives the character through its intent)."
+      ),
+  })
+  .describe(
+    'A character the scene load makes after its JSON lights and meshes, before its first physics step.'
+  );
+
+/** A scene's characters, each id once */
+const SceneCharactersSchema = z
+  .array(SceneCharacterSchema)
+  .superRefine((entries, ctx) => {
+    const seen = new Set<string>();
+    for (let i = 0; i < entries.length; i++) {
+      const id = entries[i].id;
+      if (seen.has(id)) {
+        ctx.addIssue({
+          code: 'custom',
+          path: [i, 'id'],
+          message: `The character '${id}' is listed more than once.`,
+        });
+      }
+      seen.add(id);
+    }
+  })
+  .describe(
+    'Characters the scene load makes after its JSON lights and meshes, each id once, before its first physics step.'
+  );
+
+/** A character in a scene JSON's `characters`, as written ({@link SceneCharacterSchema}). */
+export type SceneCharacterEntry = z.infer<typeof SceneCharacterSchema>;
+
+/** A mesh visual as the gather writes it: the mesh asset with the scene's save entry, made as the
+ * character's visual with the character's id as its app id. */
+export type SceneCharacterMeshVisual = {
+  /** The mesh asset's id. */
+  mesh: string;
+  /** The mesh asset as the scene's meshes are written. */
+  __mesh: { props: MeshProps; entityOpts?: CoreEntityOpts };
+};
+
+/** An imported asset visual as the gather writes it: spawned in one group (`spawnImportedAsset`'s
+ * `group`), the character's id as the group's app id and its pieces' prefix. */
+export type SceneCharacterImportVisual = {
+  /** The imported asset's id. */
+  mesh: string;
+  /** Its pieces' material id. */
+  material?: string;
+  /** Marks an imported asset. */
+  __imported: true;
+};
+
+/**
+ * A scene's character as the gather writes it into the scene's data, where the `character()`
+ * feature makes it: the asset with the scene's save entry and the entry's brain over it.
+ */
+export type SceneCharacterDef = Omit<CharacterFields, 'visual'> & {
+  /** The character's id (a mesh visual's app id, an imported one's group's). */
+  id: string;
+  /** The character asset's id; none for one written inline. */
+  character?: string;
+  /** Its visual: a registered factory and its params, a mesh asset or an imported asset. */
+  visual:
+    | Exclude<CharacterFields['visual'], { mesh: string }>
+    | SceneCharacterMeshVisual
+    | SceneCharacterImportVisual;
+  /** Where it starts. */
+  position?: { x: number; y: number; z: number };
+  /** Its starting rotation, Euler XYZ in radians. */
+  rotation?: { x: number; y: number; z: number };
+};
+
+// p846 D3
+/** The character feature's scene field: `characters`, the characters its load makes. The
+ * character asset's schema is {@link CharacterAssetSchema}. */
+export const characterSchemaPart = {
+  feature: 'character',
+  scene: {
+    /** Characters the scene load makes, each id once. */
+    characters: SceneCharactersSchema.optional(),
+  },
+} satisfies FeatureSchemaPart;

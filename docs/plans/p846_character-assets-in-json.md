@@ -1,4 +1,4 @@
-Status: in progress | Phases 1-2 implemented
+Status: in progress | Phases 1-3 implemented
 Category: Character, Assets
 Epic: p840_create-and-save-item-or-entity.md
 Related: _DONE_p845_physics-objects-in-scene-json.md (the data collider and world bounds shapes, the spawn pattern; now `src/_engine/features/physics/CLAUDE.md`'s Physics objects in JSON), `src/_engine/features/character/CLAUDE.md` (actors, the kind registries, the dynamic controller), `src/_engine/features/physics/CLAUDE.md` (deterministic loads), p428_character-determinism-in-worker-targets.md
@@ -276,11 +276,65 @@ As built:
   through, the dev index and production, a refused config key, unknown refs, a duplicate id,
   `validateGatheredJson`).
 
-### Phase 3: A scene's `characters`
+### Phase 3: A scene's `characters` — done
 
 1. The schema part and the spawn (D3).
 2. Tests: created inside the settle (stepping released after the bodies exist), the camera app id
    resolved, a missing one logged.
+
+As built:
+
+- **The scene entry** (`CharacterSchema.ts`, `characterSchemaPart`, feature `character`, last in
+  the gather's `ENGINE_SCHEMA_PARTS`): `{ id, name?, character: id | inline, position?, rotation?,
+  brain? }`, `position` / `rotation` whole `Vector3`s (as `physicsBodies`), each `id` once. The
+  inline character is the asset without `$schema`, `__saveData`, `__sourcePath`. The entry's
+  `brain` replaces the asset's whole; `null` is none. `SceneData.characters` is the gather's
+  output, `SceneCharacterDef`.
+- **The save entry's merge** (`applyCharacterSaveEntry`, on `aekasha/schemas`): `name`, `visual`,
+  `worldBounds` replace; a controller of the same kind merges `params` key by key and an object
+  param (`config`) key by key; a brain of the same kind merges `params`, a player brain's `bindings`
+  or `inputMap` replacing both; another kind replaces whole. The gather validates the merged asset
+  again (as a mesh's).
+- **The gather** (`devTools/gather/sceneCharacters.ts`, before the geometries; `resolveMeshAsset`
+  split out of `sceneAssets.ts`' `resolveMeshes` for it): each entry written as a
+  `SceneCharacterDef` (`character` the asset's id, none inline). A `{ mesh }` visual naming a mesh
+  JSON is written with `__mesh` (the mesh as the scene's meshes are) and its geometry and material
+  appended to the scene's lists; one with `physics`, `merge` or a `material` fails. One naming an
+  imported asset is `{ mesh, material?, __imported: true }`, the import appended to
+  `importedAssets` and the material to `materials`. The texture closure reads a visual mesh's
+  inline material.
+- **`{ mesh, material? }`:** the visual schema got `material` (an imported asset's pieces'; pass 1
+  checks its id). Phase 6's form offers it for an import only.
+- **Imports in one group** (decided in review): `spawnImportedAsset`'s `group: true`
+  (`SpawnImportedParams`, public) spawns the pieces under one group entity at `transform` (its app
+  id the pieces' prefix: `entityOpts.appId` or the import id; a taken one generated, as the
+  pieces'), each piece's transform relative to it; the nodes' physics, GPU instances and merges
+  are left out (warned; a `keepMesh` node's mesh and an instanced node's geometry once are in
+  it), collider-only nodes skipped as always. `SpawnImportedResult.groupEntityId`.
+- **The spawn** (`CharacterSceneSpawn.ts`, a lazy chunk `character()`'s `assetsLoaded` loads for a
+  scene with `characters`; the hooks in `CharacterFeature.ts`' `characterSceneHooks`):
+  - `assetsLoaded` (`prepareSceneCharactersAsync`): preloads each controller kind, then per entry
+    in order: an unknown kind, or params a registered params schema refuses, is logged and
+    skipped; the visual is made (a factory with `{ characterId, sceneId, height, radius }`, the
+    size from `controller.params.config`, else `DEFAULT_CONFIG`, now exported `@internal`; a mesh
+    through `createSceneObject3Ds` with the character's id as its app id, not persistent; an
+    import grouped, the character's id its app id) and tagged `SCENE_JSON` (named the entry's
+    name, else its id, when unnamed). The visuals exist while the scene code runs.
+  - `objectsCreated` (`spawnSceneCharacters`): per prepared character, a visual whose entity is
+    gone is logged; the brain resolved (`CAMERA_RELATIVE`'s `cameraEntityId` app id looked up, a
+    missing one logged and the brain left out; a `bindings` player brain gets the scene's
+    `sceneId`); `createCharacterOfKind` with the pose and `worldBounds`, its promise to
+    `addPhysicsSettleWait`, a rejection logged. Prepared characters of another scene are dropped;
+    `loadSettled` clears them.
+  - `registerDynamicCharacterKind` moved to `DynamicCharacterKind.ts` (a feature file exports its
+    factory alone), so the tests register the real kind.
+- **Tests:** `CharacterSchema.test.ts` (the merge, the scene entry), `devTools/gather/characters.test.ts`
+  (listed, saved, inline, mesh and import visuals, the refusals, the manifest),
+  `engineSchemas.test.ts` (the field), `SpawnImported.test.ts` (the group),
+  `CharacterSceneSpawn.test.ts` (real Rapier on `MAIN_THREAD`, the real `DYNAMIC_CHARACTER`: the
+  controllers set at the release, the pose, the config, the world bounds hand-off, a mesh visual,
+  the `sceneId`, the camera, an import's spawn params, the skips; and a kind whose controller lands
+  a macrotask after its body, which fails without the settle wait).
 
 ### Phase 4: The app's visual factory
 
@@ -302,7 +356,9 @@ As built:
 
 1. The Hub's character page: characters in JSON, the registries, determinism. The debugger page:
    the Create form and saving the config.
-2. `src/_engine/features/character/CLAUDE.md`, `devTools/gather/CLAUDE.md` (the type), the root
+2. `src/_engine/features/character/CLAUDE.md` (the spawn, `DynamicCharacterKind.ts`),
+   `devTools/gather/CLAUDE.md` (the type, `sceneCharacters.ts`), `spawnImportedAsset`'s `group` on
+   the Hub's import page and `src/_engine/kernel/scene/CLAUDE.md`'s load steps, the root
    `CLAUDE.md`'s data pipeline paragraph (a new type), `readme.md` (a new asset JSON type).
    `yarn hub:build`.
 

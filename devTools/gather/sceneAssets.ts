@@ -40,6 +40,7 @@ import { resolveTextureSets } from './textureSets';
 import { resolveFonts, resolveTexts } from './fonts';
 import { resolveInputMaps } from './inputMaps';
 import { resolveMaterialDecalFonts, resolveSceneDecals } from './sceneDecals';
+import { resolveSceneCharacters } from './sceneCharacters';
 
 /** A scene as the scene pass resolves it: its JSON with its own save entry */
 export type SceneJSON = Omit<EngineSceneAsset, '$schema' | '__saveData'>;
@@ -254,34 +255,45 @@ const resolveMaterials = ({ ctx, reg, sceneId, scene, reportUnknownId }: SceneRu
   });
 };
 
-const resolveMeshes = ({ ctx, reg, sceneId, scene, reportUnknownId }: SceneRun) => {
+/** A mesh asset as a scene's data holds it: its props with the scene's save entry merged in (an
+ * entry's broken props fail as the mesh JSON would), without its debug data in a production build */
+const resolveMeshAsset = (
+  { ctx, sceneId }: SceneRun,
+  meshId: string,
+  mesh: Registries['meshes'][string]
+) => {
+  const entry = getSaveEntry(mesh, sceneId);
+  if (ctx.isProduction && mesh.entityOpts?.debugData) delete mesh.entityOpts.debugData;
+
+  const { __sourcePath, __saveData, ...meshData } = {
+    ...mesh,
+    props: {
+      ...mesh.props,
+      ...entry,
+      // Typed as the mesh's own: the result is validated below
+      geo: mergeGeoOrMat(mesh.props.geo, entry?.geo as typeof mesh.props.geo, false),
+      mat: mergeGeoOrMat(mesh.props.mat, entry?.mat as typeof mesh.props.mat, true),
+    },
+  };
+  // An entry's partial props over an id, or a field it broke, fail as the mesh JSON would
+  const validation = entry && EngineMeshAssetSchema.shape.props.safeParse(meshData.props);
+  if (validation && !validation.success) {
+    ctx.log.validationError(
+      `Scene "${sceneId}": mesh "${meshId}" with its save entry (${mesh.__sourcePath})`,
+      validation.error.issues
+    );
+  }
+  return meshData;
+};
+
+const resolveMeshes = (run: SceneRun) => {
+  const { reg, scene, reportUnknownId } = run;
   if (!Array.isArray(scene.meshes)) return;
   scene.meshes = scene.meshes.map((meshId) => {
     if (typeof meshId !== 'string') return meshId;
     const mesh = reg.meshes[meshId];
     if (!mesh) return reportUnknownId('mesh', meshId);
-    const entry = getSaveEntry(mesh, sceneId);
-    if (ctx.isProduction && mesh.entityOpts?.debugData) delete mesh.entityOpts.debugData;
-
-    const { __sourcePath, __saveData, ...meshData } = {
-      ...mesh,
-      props: {
-        ...mesh.props,
-        ...entry,
-        // Typed as the mesh's own: the result is validated below
-        geo: mergeGeoOrMat(mesh.props.geo, entry?.geo as typeof mesh.props.geo, false),
-        mat: mergeGeoOrMat(mesh.props.mat, entry?.mat as typeof mesh.props.mat, true),
-      },
-    };
-    // An entry's partial props over an id, or a field it broke, fail as the mesh JSON would
-    const validation = entry && EngineMeshAssetSchema.shape.props.safeParse(meshData.props);
-    if (validation && !validation.success) {
-      ctx.log.validationError(
-        `Scene "${sceneId}": mesh "${meshId}" with its save entry (${mesh.__sourcePath})`,
-        validation.error.issues
-      );
-    }
-    return meshData;
+    return resolveMeshAsset(run, meshId, mesh);
   });
 };
 
@@ -401,7 +413,8 @@ const resolvePostFx = ({ ctx, reg, sceneId, scene, reportUnknownId }: SceneRun) 
  * scatters, decal sets, geometries and materials: they add their scatters, decal sets, materials
  * and imports, p306 D2; the scatters before the geometries and materials: they add their items',
  * p308 D2; the decal sets and the scene's decals before the materials: they add theirs (and the
- * sets their imports), p309 D3, p396 Phase 3; the materials' text decals after the materials and
+ * sets their imports), p309 D3, p396 Phase 3; the characters before the geometries and materials:
+ * a mesh visual adds its mesh's, p846 D3; the materials' text decals after the materials and
  * meshes and before the fonts: they add their fonts, p397 Phase 4; the
  * impostors, the merge materials, the texture sets and the texture closure before the textures:
  * they add their atlas and array slots, the sets' default packings (p303 D1) and the textures the
@@ -415,6 +428,7 @@ export const resolveSceneAssets = (run: SceneRun) => {
   resolveScatters(run);
   resolveDecalSets(run);
   resolveSceneDecals(run);
+  resolveSceneCharacters(run, (meshId, mesh) => resolveMeshAsset(run, meshId, mesh));
   resolveGeometries(run);
   resolveImpostors(run);
   resolveSceneMergeMaterials(run);

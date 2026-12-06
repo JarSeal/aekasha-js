@@ -131,6 +131,7 @@ describe('getSceneFeatureIds (the scene manifest)', () => {
       'decals',
       'decals',
       'decalsSource',
+      'characters',
     ]);
   });
 });

@@ -4,7 +4,7 @@ import {
   installCharacters,
   registerCharacterTools,
 } from './Character';
-import { registerControllerKind } from './ActorKinds';
+import { registerDynamicCharacterKind } from './DynamicCharacterKind';
 import { HUMANOID_CAPSULE } from './CharacterBodyPlans';
 import { registerCharacterBodyPlan } from './CharacterRegistries';
 import { registerPlayerBrains } from './brains/PlayerBrains';
@@ -12,26 +12,36 @@ import { IS_DEBUG_ENV } from '../../kernel/config/Config';
 import type { EngineFeature } from '../../kernel/init/Features';
 import type { SceneHooks } from '../../kernel/scene/SceneHooks';
 
-/** The dynamic controller's chunk once loaded: its factory then calls it without an await */
-let dynamicCharacterModule: typeof import('./controllers/dynamic/DynamicCharacter') | null = null;
-
-const loadDynamicCharacterModuleAsync = async () =>
-  (dynamicCharacterModule ??= await import('./controllers/dynamic/DynamicCharacter'));
+/** A scene's JSON characters' spawn, a lazy chunk loaded with the first scene that has some */
+let sceneSpawn: typeof import('./CharacterSceneSpawn') | null = null;
 
 /**
  * Characters' part of a scene load: the previous scene's characters go before its physics
- * entities (the exit hooks run in reverse install order, and characters install after physics).
+ * entities (the exit hooks run in reverse install order, and characters install after physics),
+ * and the scene's JSON `characters` are made: their controllers' code and their visuals while its
+ * assets load, their bodies after its JSON meshes and physics bodies, before physics' release.
  * @internal
  */
 export const characterSceneHooks: SceneHooks = {
   exit: () => deleteAllCharacters(),
+  assetsLoaded: async (sceneData) => {
+    if (!sceneData.characters?.length) return;
+    sceneSpawn ??= await import('./CharacterSceneSpawn');
+    await sceneSpawn.prepareSceneCharactersAsync(sceneData);
+  },
+  // Synchronous: each body's create starts here, so physics' `entered` settle waits for it
+  objectsCreated: (sceneData) => {
+    if (sceneData.characters?.length) sceneSpawn?.spawnSceneCharacters(sceneData);
+  },
+  // A failed load's visuals are its entities (its teardown deletes them): only drop the list
+  loadSettled: () => sceneSpawn?.clearPreparedSceneCharacters(),
 };
 
 /**
- * The character feature: characters (`createCharacter`, `createDynamicCharacter`), their brains'
- * and controllers' fixed-step systems, the `DYNAMIC_CHARACTER` controller kind, the player brain
- * kinds (`TANK`, `WORLD_FIXED`, `CAMERA_RELATIVE`) and their debug tools. Needs `physics()` listed
- * before it.
+ * The character feature: characters (`createCharacter`, `createDynamicCharacter`, a scene JSON's
+ * `characters`), their brains' and controllers' fixed-step systems, the `DYNAMIC_CHARACTER`
+ * controller kind, the player brain kinds (`TANK`, `WORLD_FIXED`, `CAMERA_RELATIVE`) and their
+ * debug tools. Needs `physics()` listed before it.
  * @example
  * ```ts
  * import { InitEngine } from 'aekasha';
@@ -47,29 +57,7 @@ export const character = (): EngineFeature => ({
   requires: ['physics'],
   install: (ctx) => {
     installCharacters(ctx);
-    // Loaded on the first use: the controller stays with the scenes that make characters. Once
-    // loaded (or preloaded), the factory starts the body's create before its first await
-    registerControllerKind(
-      'DYNAMIC_CHARACTER',
-      async ({ id, name, visual, params, brain, worldBounds }) => {
-        const { createDynamicCharacter } =
-          dynamicCharacterModule ?? (await loadDynamicCharacterModuleAsync());
-        const { character } = await createDynamicCharacter({
-          id,
-          name,
-          visual,
-          brain,
-          worldBounds,
-          ...params,
-        });
-        return character;
-      },
-      {
-        preloadAsync: async () => {
-          await loadDynamicCharacterModuleAsync();
-        },
-      }
-    );
+    registerDynamicCharacterKind();
     registerCharacterBodyPlan('HUMANOID_CAPSULE', HUMANOID_CAPSULE);
     registerPlayerBrains();
     ctx.addSceneHooks(characterSceneHooks);

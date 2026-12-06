@@ -1,6 +1,7 @@
 import { Matrix4, Vector3 } from 'three/webgpu';
 import { afterEach, beforeAll, describe, expect, test, vi } from 'vitest';
 import { ECSWorld } from '../../ecs/ECS';
+import { ComponentType } from '../../ecs/ECSCoreComponents';
 import { createGeometry } from '../Geometry';
 import { createMaterial } from '../Material';
 import { setMeshMergeHandler } from '../../mesh/Mesh';
@@ -16,6 +17,35 @@ vi.mock(import('../../../utils/Logger'), async (importOriginal) => ({
   ...(await importOriginal()),
   lwarn: fns.lwarn,
 }));
+
+/** What the recording instancing and physics extensions got */
+const extensionCalls = { spawns: [] as ImportInstancesSpawn[], physicsNodes: [] as string[][] };
+let areExtensionsRegistered = false;
+
+/** Registers (once: an extension can't be replaced) instancing and physics extensions that record
+ * their calls, and empties the records */
+const useRecordingExtensions = () => {
+  if (!areExtensionsRegistered) {
+    registerImportExtension({
+      id: 'instancing',
+      spawnInstances: async (spawn) => {
+        extensionCalls.spawns.push(spawn);
+        return [101, 102];
+      },
+    });
+    registerImportExtension({
+      id: 'physics',
+      spawnPhysics: async ({ nodes }) => {
+        extensionCalls.physicsNodes.push(nodes.map((node) => node.info.nodeName));
+        return [];
+      },
+    });
+    areExtensionsRegistered = true;
+  }
+  extensionCalls.spawns.length = 0;
+  extensionCalls.physicsNodes.length = 0;
+  return extensionCalls;
+};
 
 let world: ECSWorld;
 beforeAll(() => {
@@ -162,22 +192,7 @@ describe("spawnImportedAsset's GPU instances", () => {
   });
 
   test("with instancing(): the instances in world space, the node's meshProps, no physics or merge", async () => {
-    const spawns: ImportInstancesSpawn[] = [];
-    const physicsNodes: string[][] = [];
-    registerImportExtension({
-      id: 'instancing',
-      spawnInstances: async (spawn) => {
-        spawns.push(spawn);
-        return [101, 102];
-      },
-    });
-    registerImportExtension({
-      id: 'physics',
-      spawnPhysics: async ({ nodes }) => {
-        physicsNodes.push(nodes.map((node) => node.info.nodeName));
-        return [];
-      },
-    });
+    const { spawns, physicsNodes } = useRecordingExtensions();
     fns.lwarn.mockClear();
     const physics = { isPhysObj: true, keepMesh: true, colliderType: 'BOX', merge: 'rocks' };
     const manifest = createInstancedManifest(physics);
@@ -217,5 +232,66 @@ describe("spawnImportedAsset's GPU instances", () => {
     expect(fns.lwarn).toHaveBeenCalledWith(
       expect.stringMatching(/"rocks" .* GPU instances, which get no physics or merge/)
     );
+  });
+});
+
+// p846 Phase 3: a character's imported visual
+describe("spawnImportedAsset's group", () => {
+  test('the pieces under one group at the transform, without physics, instances or merges', async () => {
+    const { spawns, physicsNodes } = useRecordingExtensions();
+    fns.lwarn.mockClear();
+    const manifest = createManifest({
+      body: { merge: 'bodies' },
+      beak: { isPhysObj: true, keepMesh: true, rigidType: 'FIXED', colliderType: 'BOX' },
+      // A collider-only node: never a visual
+      hitBox: { isPhysObj: true, rigidType: 'FIXED', colliderType: 'BOX' },
+      // GPU instances: drawn once, at the node
+      feathers: {},
+    });
+    manifest.geometries[1].transform.position = { x: 0, y: 1.5, z: 0.4 };
+    manifest.geometries[3].instances = { matrices: new Float32Array(16) };
+
+    const { meshEntityIds, physicsEntityIds, groupEntityId } = await spawnImportedAsset(manifest, {
+      material: 'spawnTestMat',
+      merge: 'AUTO',
+      transform: { position: { x: 3, y: 0, z: -2 }, rotation: { x: 0, y: Math.PI / 2, z: 0 } },
+      entityOpts: { appId: 'runner' },
+      group: true,
+    });
+
+    expect(groupEntityId).toBeDefined();
+    const group = world.getComponent(groupEntityId as number, ComponentType.OBJECT3D)!.value;
+    expect(world.getEntityIdByAppId('runner')).toBe(groupEntityId);
+    expect(group.position.toArray()).toEqual([3, 0, -2]);
+    expect(group.rotation.y).toBeCloseTo(Math.PI / 2);
+    // The body, the beak (keepMesh) and the feathers, at their own transforms in the group
+    expect(meshEntityIds).toEqual(
+      ['body', 'beak', 'feathers'].map((node) => world.getEntityIdByAppId(`runner/${node}`))
+    );
+    const beak = world.getComponent(meshEntityIds[1], ComponentType.OBJECT3D)!.value;
+    expect(group.children).toHaveLength(3);
+    expect(beak.parent).toBe(group);
+    expect(beak.position.toArray()).toEqual([0, 1.5, 0.4]);
+    expect(physicsEntityIds).toEqual([]);
+    expect(physicsNodes).toEqual([]);
+    expect(spawns).toEqual([]);
+    expect(fns.merge).not.toHaveBeenCalled();
+    expect(fns.lwarn).toHaveBeenCalledWith(
+      expect.stringContaining('a grouped spawn of "spawnTest" leaves out')
+    );
+  });
+
+  test('a taken app id gives the group and its pieces generated ones', async () => {
+    const manifest = createManifest({ body: {} });
+    await spawnImportedAsset(manifest, { material: 'spawnTestMat', group: true });
+    const first = world.getEntityIdByAppId('spawnTest');
+    fns.lwarn.mockClear();
+    const { groupEntityId } = await spawnImportedAsset(manifest, {
+      material: 'spawnTestMat',
+      group: true,
+    });
+    expect(first).toBeDefined();
+    expect(groupEntityId).not.toBe(first);
+    expect(fns.lwarn).toHaveBeenCalledWith(expect.stringContaining('generated appIds'));
   });
 });
