@@ -3836,6 +3836,866 @@
           "y": -50
         }
       },
+      "characters": [
+        {
+          "name": "Course: Stair side",
+          "controller": {
+            "kind": "DYNAMIC_CHARACTER",
+            "params": {
+              "config": {
+                "height": 1.6,
+                "radius": 0.5
+              }
+            }
+          },
+          "visual": {
+            "factory": "beakedCapsule",
+            "params": {
+              "beakColor": "#b04020"
+            }
+          },
+          "id": "courseStairSide",
+          "character": "courseStation",
+          "position": {
+            "x": -3,
+            "y": 1,
+            "z": 4
+          },
+          "brain": {
+            "kind": "COURSE_SCRIPT",
+            "params": {
+              "script": [
+                {
+                  "move": [
+                    0.5,
+                    -1
+                  ]
+                },
+                {
+                  "atZ": 0,
+                  "jump": true
+                },
+                {
+                  "afterMs": 3000,
+                  "move": [
+                    0,
+                    0
+                  ]
+                }
+              ]
+            }
+          }
+        },
+        {
+          "name": "Course: Low ledge",
+          "controller": {
+            "kind": "DYNAMIC_CHARACTER",
+            "params": {
+              "config": {
+                "height": 1.6,
+                "radius": 0.5
+              }
+            }
+          },
+          "visual": {
+            "factory": "beakedCapsule",
+            "params": {
+              "beakColor": "#b04020"
+            }
+          },
+          "id": "courseLowLedge",
+          "character": "courseStation",
+          "position": {
+            "x": 6.5,
+            "y": 1,
+            "z": 4
+          },
+          "brain": {
+            "kind": "COURSE_SCRIPT",
+            "params": {
+              "script": [
+                {
+                  "move": [
+                    0.5,
+                    -1
+                  ]
+                },
+                {
+                  "atZ": 0,
+                  "jump": true
+                },
+                {
+                  "afterMs": 3000,
+                  "move": [
+                    0,
+                    0
+                  ]
+                }
+              ]
+            }
+          }
+        },
+        {
+          "name": "Course: Thin ledge",
+          "controller": {
+            "kind": "DYNAMIC_CHARACTER",
+            "params": {
+              "config": {
+                "height": 1.6,
+                "radius": 0.5
+              }
+            }
+          },
+          "visual": {
+            "factory": "beakedCapsule",
+            "params": {
+              "beakColor": "#b04020"
+            }
+          },
+          "id": "courseThinLedge",
+          "character": "courseStation",
+          "position": {
+            "x": 20,
+            "y": 1,
+            "z": 4
+          },
+          "brain": {
+            "kind": "COURSE_SCRIPT",
+            "params": {
+              "script": [
+                {
+                  "move": [
+                    0,
+                    -1
+                  ]
+                },
+                {
+                  "atZ": -1,
+                  "jump": true
+                },
+                {
+                  "afterMs": 3000,
+                  "move": [
+                    0,
+                    0
+                  ]
+                }
+              ]
+            }
+          }
+        },
+        {
+          "name": "Course: Moving platform edge",
+          "controller": {
+            "kind": "DYNAMIC_CHARACTER",
+            "params": {
+              "config": {
+                "height": 1.6,
+                "radius": 0.5
+              }
+            }
+          },
+          "visual": {
+            "factory": "beakedCapsule",
+            "params": {
+              "beakColor": "#b04020"
+            }
+          },
+          "id": "coursePlatformEdge",
+          "character": "courseStation",
+          "position": {
+            "x": 30,
+            "y": 1,
+            "z": 4
+          },
+          "brain": {
+            "kind": "COURSE_SCRIPT",
+            "params": {
+              "script": [
+                {
+                  "move": [
+                    0,
+                    -1
+                  ]
+                },
+                {
+                  "atZ": 0,
+                  "jump": true
+                },
+                {
+                  "afterMs": 3000,
+                  "move": [
+                    0,
+                    0
+                  ]
+                }
+              ]
+            }
+          }
+        },
+        {
+          "name": "Course: Jump over a box",
+          "controller": {
+            "kind": "DYNAMIC_CHARACTER",
+            "params": {
+              "config": {
+                "height": 1.6,
+                "radius": 0.5
+              }
+            }
+          },
+          "visual": {
+            "factory": "beakedCapsule",
+            "params": {
+              "beakColor": "#b04020"
+            }
+          },
+          "id": "courseJumpOver",
+          "character": "courseStation",
+          "position": {
+            "x": 40,
+            "y": 1,
+            "z": 4
+          },
+          "brain": {
+            "kind": "COURSE_SCRIPT",
+            "params": {
+              "script": [
+                {
+                  "move": [
+                    0,
+                    -1
+                  ],
+                  "run": true
+                },
+                {
+                  "atZ": 0.75,
+                  "jump": true
+                },
+                {
+                  "afterMs": 3000,
+                  "move": [
+                    0,
+                    0
+                  ]
+                }
+              ]
+            }
+          }
+        },
+        {
+          "name": "Course: Steep slope 50°",
+          "controller": {
+            "kind": "DYNAMIC_CHARACTER",
+            "params": {
+              "config": {
+                "height": 1.6,
+                "radius": 0.5
+              }
+            }
+          },
+          "visual": {
+            "factory": "beakedCapsule",
+            "params": {
+              "beakColor": "#b04020"
+            }
+          },
+          "id": "courseSteep50",
+          "character": "courseStation",
+          "position": {
+            "x": 50,
+            "y": 2.4,
+            "z": 0
+          },
+          "brain": {
+            "kind": "COURSE_SCRIPT",
+            "params": {
+              "script": [
+                {
+                  "move": [
+                    0,
+                    -1
+                  ]
+                },
+                {
+                  "afterMs": 100,
+                  "jump": true,
+                  "repeat": 60
+                }
+              ]
+            }
+          }
+        },
+        {
+          "name": "Course: Steep slope 60°",
+          "controller": {
+            "kind": "DYNAMIC_CHARACTER",
+            "params": {
+              "config": {
+                "height": 1.6,
+                "radius": 0.5
+              }
+            }
+          },
+          "visual": {
+            "factory": "beakedCapsule",
+            "params": {
+              "beakColor": "#b04020"
+            }
+          },
+          "id": "courseSteep60",
+          "character": "courseStation",
+          "position": {
+            "x": 60,
+            "y": 1,
+            "z": 4
+          },
+          "brain": {
+            "kind": "COURSE_SCRIPT",
+            "params": {
+              "script": [
+                {
+                  "move": [
+                    0,
+                    -1
+                  ]
+                },
+                {
+                  "afterMs": 600,
+                  "jump": true,
+                  "repeat": 10
+                }
+              ]
+            }
+          }
+        },
+        {
+          "name": "Course: Dynamic box stack",
+          "controller": {
+            "kind": "DYNAMIC_CHARACTER",
+            "params": {
+              "config": {
+                "height": 1.6,
+                "radius": 0.5
+              }
+            }
+          },
+          "visual": {
+            "factory": "beakedCapsule",
+            "params": {
+              "beakColor": "#b04020"
+            }
+          },
+          "id": "courseBoxStack",
+          "character": "courseStation",
+          "position": {
+            "x": 70,
+            "y": 1.9,
+            "z": 0
+          },
+          "brain": {
+            "kind": "COURSE_SCRIPT",
+            "params": {
+              "script": [
+                {
+                  "afterMs": 100,
+                  "jump": true,
+                  "repeat": 60
+                }
+              ]
+            }
+          }
+        },
+        {
+          "name": "Course: Trampoline pad",
+          "controller": {
+            "kind": "DYNAMIC_CHARACTER",
+            "params": {
+              "config": {
+                "height": 1.6,
+                "radius": 0.5
+              }
+            }
+          },
+          "visual": {
+            "factory": "beakedCapsule",
+            "params": {
+              "beakColor": "#b04020"
+            }
+          },
+          "id": "courseTrampoline",
+          "character": "courseStation",
+          "position": {
+            "x": 80,
+            "y": 1.1,
+            "z": 0
+          },
+          "brain": {
+            "kind": "COURSE_SCRIPT",
+            "params": {
+              "script": [
+                {
+                  "afterMs": 1200,
+                  "jump": true,
+                  "repeat": 6
+                }
+              ]
+            }
+          }
+        },
+        {
+          "controller": {
+            "kind": "DYNAMIC_CHARACTER",
+            "params": {
+              "config": {
+                "height": 1.6,
+                "radius": 0.5,
+                "jumpGraceTime": 150
+              }
+            }
+          },
+          "visual": {
+            "factory": "beakedCapsule",
+            "params": {
+              "beakColor": "#b04020"
+            }
+          },
+          "id": "courseCoyoteGap",
+          "name": "Course: Coyote gap",
+          "position": {
+            "x": 90,
+            "y": 2,
+            "z": 1.5
+          },
+          "brain": {
+            "kind": "COURSE_SCRIPT",
+            "params": {
+              "script": [
+                {
+                  "move": [
+                    0,
+                    -1
+                  ]
+                },
+                {
+                  "atZ": -2.8,
+                  "jump": true
+                },
+                {
+                  "afterMs": 3000,
+                  "move": [
+                    0,
+                    0
+                  ]
+                }
+              ]
+            }
+          }
+        },
+        {
+          "name": "Course: Air gap",
+          "controller": {
+            "kind": "DYNAMIC_CHARACTER",
+            "params": {
+              "config": {
+                "height": 1.6,
+                "radius": 0.5
+              }
+            }
+          },
+          "visual": {
+            "factory": "beakedCapsule",
+            "params": {
+              "beakColor": "#b04020"
+            }
+          },
+          "id": "courseAirGap",
+          "character": "courseStation",
+          "position": {
+            "x": 100,
+            "y": 2,
+            "z": 1.5
+          },
+          "brain": {
+            "kind": "COURSE_SCRIPT",
+            "params": {
+              "script": [
+                {
+                  "move": [
+                    0,
+                    -1
+                  ]
+                },
+                {
+                  "atZ": -1.6,
+                  "jump": true
+                },
+                {
+                  "afterMs": 300,
+                  "move": [
+                    -1,
+                    0
+                  ]
+                },
+                {
+                  "afterMs": 1500,
+                  "move": [
+                    0,
+                    0
+                  ]
+                }
+              ]
+            }
+          }
+        },
+        {
+          "name": "Course: Crouch tunnel",
+          "controller": {
+            "kind": "DYNAMIC_CHARACTER",
+            "params": {
+              "config": {
+                "height": 1.6,
+                "radius": 0.5
+              }
+            }
+          },
+          "visual": {
+            "factory": "beakedCapsule",
+            "params": {
+              "beakColor": "#b04020"
+            }
+          },
+          "id": "courseCrouchTunnel",
+          "character": "courseStation",
+          "position": {
+            "x": 110,
+            "y": 1,
+            "z": 4
+          },
+          "brain": {
+            "kind": "COURSE_SCRIPT",
+            "params": {
+              "script": [
+                {
+                  "move": [
+                    0,
+                    -1
+                  ]
+                },
+                {
+                  "atZ": 0,
+                  "crouch": true
+                },
+                {
+                  "atZ": -6,
+                  "crouch": false
+                },
+                {
+                  "afterMs": 3000,
+                  "move": [
+                    0,
+                    0
+                  ]
+                }
+              ]
+            }
+          }
+        },
+        {
+          "name": "Course: Crouch corner",
+          "controller": {
+            "kind": "DYNAMIC_CHARACTER",
+            "params": {
+              "config": {
+                "height": 1.6,
+                "radius": 0.5
+              }
+            }
+          },
+          "visual": {
+            "factory": "beakedCapsule",
+            "params": {
+              "beakColor": "#b04020"
+            }
+          },
+          "id": "courseCrouchCorner",
+          "character": "courseStation",
+          "position": {
+            "x": 120,
+            "y": 1,
+            "z": 4
+          },
+          "brain": {
+            "kind": "COURSE_SCRIPT",
+            "params": {
+              "script": [
+                {
+                  "move": [
+                    0.1,
+                    -1
+                  ]
+                },
+                {
+                  "afterMs": 2500,
+                  "move": [
+                    0.5,
+                    -1
+                  ],
+                  "jump": true
+                },
+                {
+                  "afterMs": 1200,
+                  "jump": true
+                },
+                {
+                  "afterMs": 1200,
+                  "move": [
+                    0,
+                    0
+                  ],
+                  "crouch": true
+                },
+                {
+                  "afterMs": 500,
+                  "turn": 1
+                },
+                {
+                  "afterMs": 3000,
+                  "turn": 0,
+                  "crouch": false
+                }
+              ]
+            }
+          }
+        },
+        {
+          "name": "Course: Steep slope from the side",
+          "controller": {
+            "kind": "DYNAMIC_CHARACTER",
+            "params": {
+              "config": {
+                "height": 1.6,
+                "radius": 0.5
+              }
+            }
+          },
+          "visual": {
+            "factory": "beakedCapsule",
+            "params": {
+              "beakColor": "#b04020"
+            }
+          },
+          "id": "courseSteepSide",
+          "character": "courseStation",
+          "position": {
+            "x": 132.5,
+            "y": 1,
+            "z": 4
+          },
+          "brain": {
+            "kind": "COURSE_SCRIPT",
+            "params": {
+              "script": [
+                {
+                  "move": [
+                    -0.6,
+                    -1
+                  ]
+                },
+                {
+                  "atZ": 2.4,
+                  "jump": true
+                },
+                {
+                  "afterMs": 3000,
+                  "move": [
+                    0,
+                    0
+                  ]
+                }
+              ]
+            }
+          }
+        },
+        {
+          "name": "Course: Jump over a box, late",
+          "controller": {
+            "kind": "DYNAMIC_CHARACTER",
+            "params": {
+              "config": {
+                "height": 1.6,
+                "radius": 0.5
+              }
+            }
+          },
+          "visual": {
+            "factory": "beakedCapsule",
+            "params": {
+              "beakColor": "#b04020"
+            }
+          },
+          "id": "courseJumpOverLate",
+          "character": "courseStation",
+          "position": {
+            "x": 140,
+            "y": 1,
+            "z": 4
+          },
+          "brain": {
+            "kind": "COURSE_SCRIPT",
+            "params": {
+              "script": [
+                {
+                  "move": [
+                    0,
+                    -1
+                  ],
+                  "run": true
+                },
+                {
+                  "atZ": 0.6,
+                  "jump": true
+                },
+                {
+                  "afterMs": 3000,
+                  "move": [
+                    0,
+                    0
+                  ]
+                }
+              ]
+            }
+          }
+        },
+        {
+          "name": "Course: Steep slope over a drop",
+          "controller": {
+            "kind": "DYNAMIC_CHARACTER",
+            "params": {
+              "config": {
+                "height": 1.6,
+                "radius": 0.5
+              }
+            }
+          },
+          "visual": {
+            "factory": "beakedCapsule",
+            "params": {
+              "beakColor": "#b04020"
+            }
+          },
+          "id": "courseSteepEdge",
+          "character": "courseStation",
+          "position": {
+            "x": 150,
+            "y": 3.8,
+            "z": 0.5
+          },
+          "brain": {
+            "kind": "COURSE_SCRIPT",
+            "params": {
+              "script": [
+                {
+                  "move": [
+                    0,
+                    -1
+                  ]
+                },
+                {
+                  "afterMs": 100,
+                  "jump": true,
+                  "repeat": 30
+                },
+                {
+                  "move": [
+                    0,
+                    0
+                  ]
+                }
+              ]
+            }
+          }
+        },
+        {
+          "controller": {
+            "kind": "DYNAMIC_CHARACTER",
+            "params": {
+              "config": {
+                "height": 1.6,
+                "radius": 0.5,
+                "turnToMoveDirection": true
+              }
+            }
+          },
+          "visual": {
+            "factory": "beakedCapsule",
+            "params": {
+              "beakColor": "#b04020"
+            }
+          },
+          "id": "courseCrouchSlide",
+          "name": "Course: Crouch slide along a wall",
+          "position": {
+            "x": 158,
+            "y": 1,
+            "z": 4
+          },
+          "brain": {
+            "kind": "COURSE_SCRIPT",
+            "params": {
+              "script": [
+                {
+                  "move": [
+                    0.5,
+                    -1
+                  ],
+                  "crouch": true
+                },
+                {
+                  "afterMs": 7000,
+                  "move": [
+                    0,
+                    0
+                  ],
+                  "crouch": false
+                }
+              ]
+            }
+          }
+        },
+        {
+          "name": "Course player",
+          "controller": {
+            "kind": "DYNAMIC_CHARACTER",
+            "params": {
+              "config": {
+                "height": 1.6,
+                "radius": 0.5
+              }
+            }
+          },
+          "brain": {
+            "kind": "WORLD_FIXED",
+            "params": {
+              "inputMap": "coursePlayer",
+              "crouchMode": "HOLD"
+            }
+          },
+          "visual": {
+            "factory": "beakedCapsule",
+            "params": {
+              "beakColor": "#333"
+            }
+          },
+          "id": "coursePlayer",
+          "character": "coursePlayer",
+          "position": {
+            "x": -10,
+            "y": 1,
+            "z": 4
+          }
+        }
+      ],
       "id": "characterCourse",
       "sceneFile": "./scenes/characterCourse/characterCourse.ts",
       "__sourcePath": "src/app/scenes/characterCourse/characterCourse.scene.json",
@@ -3846,7 +4706,8 @@
       },
       "__features": [
         "skybox",
-        "physics"
+        "physics",
+        "character"
       ]
     },
     "fogShowcase": {
@@ -61625,6 +62486,53 @@
         "action": "DELETE"
       },
       "__sourcePath": "src/app/characters/beakedRunner.character.json"
+    },
+    "coursePlayer": {
+      "id": "coursePlayer",
+      "name": "Course player",
+      "controller": {
+        "kind": "DYNAMIC_CHARACTER",
+        "params": {
+          "config": {
+            "height": 1.6,
+            "radius": 0.5
+          }
+        }
+      },
+      "brain": {
+        "kind": "WORLD_FIXED",
+        "params": {
+          "inputMap": "coursePlayer",
+          "crouchMode": "HOLD"
+        }
+      },
+      "visual": {
+        "factory": "beakedCapsule",
+        "params": {
+          "beakColor": "#333"
+        }
+      },
+      "__sourcePath": "src/app/scenes/characterCourse/coursePlayer.character.json"
+    },
+    "courseStation": {
+      "id": "courseStation",
+      "name": "Course station",
+      "controller": {
+        "kind": "DYNAMIC_CHARACTER",
+        "params": {
+          "config": {
+            "height": 1.6,
+            "radius": 0.5
+          }
+        }
+      },
+      "visual": {
+        "factory": "beakedCapsule",
+        "params": {
+          "beakColor": "#b04020"
+        }
+      },
+      "__sourcePath": "src/app/scenes/characterCourse/courseStation.character.json"
     }
   },
   "__index": [
@@ -65013,6 +65921,18 @@
       "id": "beakedRunner",
       "name": "Beaked runner",
       "sourcePath": "src/app/characters/beakedRunner.character.json"
+    },
+    {
+      "type": "character",
+      "id": "coursePlayer",
+      "name": "Course player",
+      "sourcePath": "src/app/scenes/characterCourse/coursePlayer.character.json"
+    },
+    {
+      "type": "character",
+      "id": "courseStation",
+      "name": "Course station",
+      "sourcePath": "src/app/scenes/characterCourse/courseStation.character.json"
     },
     {
       "type": "scatter",

@@ -363,6 +363,31 @@ As built:
 2. Its recorded inputs replay step for step on `MAIN_THREAD`, the same as before (the course's own
    check). `yarn verify:scenes` for `characterCourse` unchanged.
 
+As built (decided in review: the scripts and the player in the JSON, against step 1's "the
+course's code keeps its player and its stations' scripts"):
+
+- **The scripts are data:** each station's `COURSE_SCRIPT` script is its scene entry's `brain`
+  (an app kind's params, through the gather and the spawn unchecked). `CourseScriptEntry.repeat`
+  (fires the entry that many times, each waiting its own `afterMs` / `atZ`; spelled out at the
+  brain's creation, so the steps count as before) replaces `jumpRepeatedly`.
+- **The player is data too:** JSON characters are made in `objectsCreated`, after the scene code's
+  bodies, so a player left in code would be made before the stations' characters and move every
+  path hash (the body order). It's the last `characters` entry, so the order stays the ground, the
+  stations, their characters, the player. The scene code puts the follow camera on its visual
+  (`characterVisual-coursePlayer`, made in `assetsLoaded`) and the sun's shadow fit on its entity
+  at enter.
+- **The assets** (in the scene's folder, only it uses them): `courseStation` (the stations' size,
+  `beakedCapsule` `#b04020`, no brain: each entry gives its script) and `coursePlayer`
+  (`WORLD_FIXED` on the `coursePlayer` input map, `crouchMode: HOLD`, `#333`). `CoyoteGap` and
+  `CrouchSlide`, whose config differs (`jumpGraceTime`, `turnToMoveDirection`), are inline
+  characters: an entry can't override an asset's config. `courseStations.ts` keeps each station's
+  `id` and `build` only.
+- **The check:** `yarn verify:scenes --only characterCourse` keeps the probe hash (`dfb98f17`), the
+  character paths (`dda56333`, each character's too) and the snapshot. The system order differs
+  only in the visuals' crouch systems' ids (`characterVisualCrouch:<entityId>`): the visuals'
+  entities are made in `assetsLoaded` now, before the ground's and the stations', so their ids
+  are lower; same systems, same order.
+
 ### Phase 6: The debugger
 
 1. The Create form and "Add to scene" (D4), its example in the forms' test.

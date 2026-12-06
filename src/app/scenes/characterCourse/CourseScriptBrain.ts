@@ -20,6 +20,9 @@ export type CourseScriptEntry = {
   crouch?: boolean;
   /** Jumps on the step this entry fires. */
   jump?: boolean;
+  /** Fires this entry this many times in a row, each waiting its own `afterMs` and `atZ`
+   * (default 1): `{ afterMs: 100, jump: true, repeat: 60 }` jumps every 0.1 s for 6 s. */
+  repeat?: number;
 };
 
 /** `COURSE_SCRIPT`'s params. */
@@ -50,7 +53,10 @@ const getCharacterZ = (characterId: string) => {
  */
 export const registerCourseScriptBrain = () => {
   registerBrainKind('COURSE_SCRIPT', (params, characterId) => {
-    const { script } = params;
+    // The repeated entries spelled out: the steps count the same as a script that lists them
+    const script = params.script.flatMap((entry) =>
+      Array.from({ length: entry.repeat ?? 1 }, () => entry)
+    );
     let next = 0;
     let firstStep = -1;
     let lastFireStep = -1;
