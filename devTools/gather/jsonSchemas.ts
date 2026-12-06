@@ -9,6 +9,7 @@ import z from 'zod';
 import {
   AssetsConfigSchema,
   CameraAssetSchema,
+  CharacterAssetSchema,
   DecalSetAssetSchema,
   GeoAssetSchema,
   ImportedAssetSchema,
@@ -134,6 +135,7 @@ export const writeJsonSchemas = () => {
     { name: 'decalSet.schema.json', schema: DecalSetAssetSchema },
     { name: 'font.schema.json', schema: FontAssetSchema },
     { name: 'inputMap.schema.json', schema: InputMapAssetSchema },
+    { name: 'character.schema.json', schema: CharacterAssetSchema },
     { name: 'assetsConfig.schema.json', schema: AssetsConfigSchema },
     { name: 'localSettings.schema.json', schema: LocalSettingsSchema },
   ];

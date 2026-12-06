@@ -1,0 +1,1832 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "type": "object",
+  "properties": {
+    "$schema": {
+      "$ref": "#/definitions/__schema0"
+    },
+    "id": {
+      "$ref": "#/definitions/__schema1"
+    },
+    "name": {
+      "$ref": "#/definitions/__schema3"
+    },
+    "controller": {
+      "$ref": "#/definitions/__schema5"
+    },
+    "brain": {
+      "$ref": "#/definitions/__schema94"
+    },
+    "visual": {
+      "$ref": "#/definitions/__schema156"
+    },
+    "worldBounds": {
+      "$ref": "#/definitions/__schema160"
+    },
+    "__sourcePath": {
+      "$ref": "#/definitions/__schema162"
+    },
+    "__saveData": {
+      "$ref": "#/definitions/__schema163"
+    }
+  },
+  "required": [
+    "controller",
+    "visual"
+  ],
+  "additionalProperties": false,
+  "description": "A character as data: its controller, brain, visual and world bounds action. A scene places it in its characters.",
+  "definitions": {
+    "__schema0": {
+      "type": "string",
+      "description": "The JSON Schema in .schemas/ an editor validates this file with. The gatherer ignores it."
+    },
+    "__schema1": {
+      "description": "The character asset's id: default the file name without .character.json.",
+      "allOf": [
+        {
+          "$ref": "#/definitions/__schema2"
+        }
+      ]
+    },
+    "__schema2": {
+      "type": "string",
+      "minLength": 1
+    },
+    "__schema3": {
+      "description": "A display name (the debug tools show it).",
+      "allOf": [
+        {
+          "$ref": "#/definitions/__schema4"
+        }
+      ]
+    },
+    "__schema4": {
+      "type": "string"
+    },
+    "__schema5": {
+      "anyOf": [
+        {
+          "$ref": "#/definitions/__schema6"
+        },
+        {
+          "$ref": "#/definitions/__schema90"
+        }
+      ],
+      "description": "The character's controller: a registered kind (DYNAMIC_CHARACTER, or an app's) and its params."
+    },
+    "__schema6": {
+      "oneOf": [
+        {
+          "type": "object",
+          "properties": {
+            "kind": {
+              "type": "string",
+              "const": "DYNAMIC_CHARACTER"
+            },
+            "params": {
+              "type": "object",
+              "properties": {
+                "bodyPlan": {
+                  "$ref": "#/definitions/__schema7"
+                },
+                "config": {
+                  "$ref": "#/definitions/__schema9"
+                }
+              },
+              "additionalProperties": false,
+              "description": "The DYNAMIC_CHARACTER controller's params."
+            }
+          },
+          "required": [
+            "kind"
+          ],
+          "additionalProperties": false
+        }
+      ]
+    },
+    "__schema7": {
+      "description": "The body plan's registered id (registerCharacterBodyPlan). Default HUMANOID_CAPSULE.",
+      "allOf": [
+        {
+          "$ref": "#/definitions/__schema8"
+        }
+      ]
+    },
+    "__schema8": {
+      "type": "string",
+      "minLength": 1
+    },
+    "__schema9": {
+      "type": "object",
+      "properties": {
+        "height": {
+          "$ref": "#/definitions/__schema10"
+        },
+        "radius": {
+          "$ref": "#/definitions/__schema12"
+        },
+        "crouchHeight": {
+          "$ref": "#/definitions/__schema14"
+        },
+        "crouchBalance": {
+          "$ref": "#/definitions/__schema16"
+        },
+        "crouchTransitionTime": {
+          "$ref": "#/definitions/__schema18"
+        },
+        "skinThickness": {
+          "$ref": "#/definitions/__schema20"
+        },
+        "groundDetectorOffset": {
+          "$ref": "#/definitions/__schema22"
+        },
+        "groundDetectorRadius": {
+          "$ref": "#/definitions/__schema24"
+        },
+        "tumblingGroundSpeedThreshold": {
+          "$ref": "#/definitions/__schema26"
+        },
+        "tumblingWallSpeedThreshold": {
+          "$ref": "#/definitions/__schema28"
+        },
+        "tumblingMinTime": {
+          "$ref": "#/definitions/__schema30"
+        },
+        "tumblingEndMinVelo": {
+          "$ref": "#/definitions/__schema32"
+        },
+        "tumblingEndMinAngVelo": {
+          "$ref": "#/definitions/__schema34"
+        },
+        "tumblingMaxAngVelo": {
+          "$ref": "#/definitions/__schema36"
+        },
+        "tumblingAngularDamping": {
+          "$ref": "#/definitions/__schema38"
+        },
+        "gettingUpDuration": {
+          "$ref": "#/definitions/__schema40"
+        },
+        "gettingUpAngularDamping": {
+          "$ref": "#/definitions/__schema42"
+        },
+        "gettingUpMaxAngVelo": {
+          "$ref": "#/definitions/__schema44"
+        },
+        "gettingUpTorque": {
+          "$ref": "#/definitions/__schema46"
+        },
+        "rotateSpeed": {
+          "$ref": "#/definitions/__schema48"
+        },
+        "turnToMoveDirection": {
+          "$ref": "#/definitions/__schema50"
+        },
+        "turnToLastMoveDirection": {
+          "$ref": "#/definitions/__schema52"
+        },
+        "maxVelocity": {
+          "$ref": "#/definitions/__schema54"
+        },
+        "maxWalkableAngle": {
+          "$ref": "#/definitions/__schema56"
+        },
+        "minSlidingVelocity": {
+          "$ref": "#/definitions/__schema58"
+        },
+        "moveYOffset": {
+          "$ref": "#/definitions/__schema60"
+        },
+        "jumpAmount": {
+          "$ref": "#/definitions/__schema62"
+        },
+        "jumpCooldown": {
+          "$ref": "#/definitions/__schema64"
+        },
+        "jumpGraceTime": {
+          "$ref": "#/definitions/__schema66"
+        },
+        "airControl": {
+          "$ref": "#/definitions/__schema68"
+        },
+        "accumulateVeloPerInterval": {
+          "$ref": "#/definitions/__schema70"
+        },
+        "isFallingThreshold": {
+          "$ref": "#/definitions/__schema72"
+        },
+        "runningMultiplier": {
+          "$ref": "#/definitions/__schema74"
+        },
+        "crouchingMultiplier": {
+          "$ref": "#/definitions/__schema76"
+        },
+        "keepMovingAfterJumpThreshold": {
+          "$ref": "#/definitions/__schema78"
+        },
+        "wallMicroPush": {
+          "$ref": "#/definitions/__schema80"
+        },
+        "wallNormalMaxY": {
+          "$ref": "#/definitions/__schema82"
+        },
+        "wallCastDistance": {
+          "$ref": "#/definitions/__schema84"
+        },
+        "slopeSlideSpeed": {
+          "$ref": "#/definitions/__schema86"
+        },
+        "fallStateDelay": {
+          "$ref": "#/definitions/__schema88"
+        }
+      },
+      "additionalProperties": false,
+      "description": "The dynamic controller's configuration over its defaults: every key optional."
+    },
+    "__schema10": {
+      "description": "Standing height (m), from the bottom of the body to its top. Default 1.6.",
+      "allOf": [
+        {
+          "$ref": "#/definitions/__schema11"
+        }
+      ]
+    },
+    "__schema11": {
+      "type": "number",
+      "exclusiveMinimum": 0
+    },
+    "__schema12": {
+      "description": "Body radius (m). Default 0.5.",
+      "allOf": [
+        {
+          "$ref": "#/definitions/__schema13"
+        }
+      ]
+    },
+    "__schema13": {
+      "type": "number",
+      "exclusiveMinimum": 0
+    },
+    "__schema14": {
+      "description": "Crouching height (m), from the bottom of the body to its top. Default 1.2.",
+      "allOf": [
+        {
+          "$ref": "#/definitions/__schema15"
+        }
+      ]
+    },
+    "__schema15": {
+      "type": "number",
+      "exclusiveMinimum": 0
+    },
+    "__schema16": {
+      "description": "How far the body moves back as it crouches, 0..1: the share of the lean's forward reach of its middle. Default 0.5.",
+      "allOf": [
+        {
+          "$ref": "#/definitions/__schema17"
+        }
+      ]
+    },
+    "__schema17": {
+      "type": "number",
+      "minimum": 0,
+      "maximum": 1
+    },
+    "__schema18": {
+      "description": "How long (ms) crouching down or standing up takes. Default 250.",
+      "allOf": [
+        {
+          "$ref": "#/definitions/__schema19"
+        }
+      ]
+    },
+    "__schema19": {
+      "type": "number",
+      "minimum": 0
+    },
+    "__schema20": {
+      "description": "How much wider than the body the wall sensor is, as a fraction of radius. Default 0.05.",
+      "allOf": [
+        {
+          "$ref": "#/definitions/__schema21"
+        }
+      ]
+    },
+    "__schema21": {
+      "type": "number",
+      "minimum": 0
+    },
+    "__schema22": {
+      "description": "Height (m) of the floor sensor's center above the bottom of the body. Default 0.3.",
+      "allOf": [
+        {
+          "$ref": "#/definitions/__schema23"
+        }
+      ]
+    },
+    "__schema23": {
+      "type": "number"
+    },
+    "__schema24": {
+      "description": "Floor sensor radius, as a fraction of radius. Default 0.8.",
+      "allOf": [
+        {
+          "$ref": "#/definitions/__schema25"
+        }
+      ]
+    },
+    "__schema25": {
+      "type": "number",
+      "minimum": 0
+    },
+    "__schema26": {
+      "description": "Relative speed (m/s) above which landing starts tumbling. Default 9.",
+      "allOf": [
+        {
+          "$ref": "#/definitions/__schema27"
+        }
+      ]
+    },
+    "__schema27": {
+      "type": "number",
+      "minimum": 0
+    },
+    "__schema28": {
+      "description": "Relative horizontal speed (m/s) above which touching a wall starts tumbling. Default 6.",
+      "allOf": [
+        {
+          "$ref": "#/definitions/__schema29"
+        }
+      ]
+    },
+    "__schema29": {
+      "type": "number",
+      "minimum": 0
+    },
+    "__schema30": {
+      "description": "Minimum tumbling time (ms) before getting up. Default 2200.",
+      "allOf": [
+        {
+          "$ref": "#/definitions/__schema31"
+        }
+      ]
+    },
+    "__schema31": {
+      "type": "number",
+      "minimum": 0
+    },
+    "__schema32": {
+      "description": "Tumbling can end only below this relative speed (m/s). Default 1.4.",
+      "allOf": [
+        {
+          "$ref": "#/definitions/__schema33"
+        }
+      ]
+    },
+    "__schema33": {
+      "type": "number",
+      "minimum": 0
+    },
+    "__schema34": {
+      "description": "Tumbling can end only below this angular speed (rad/s). Default 0.5.",
+      "allOf": [
+        {
+          "$ref": "#/definitions/__schema35"
+        }
+      ]
+    },
+    "__schema35": {
+      "type": "number",
+      "minimum": 0
+    },
+    "__schema36": {
+      "description": "Max angular speed (rad/s) while tumbling. Default 4.6.",
+      "allOf": [
+        {
+          "$ref": "#/definitions/__schema37"
+        }
+      ]
+    },
+    "__schema37": {
+      "type": "number",
+      "minimum": 0
+    },
+    "__schema38": {
+      "description": "The body's angular damping while tumbling. Default 2.5.",
+      "allOf": [
+        {
+          "$ref": "#/definitions/__schema39"
+        }
+      ]
+    },
+    "__schema39": {
+      "type": "number",
+      "minimum": 0
+    },
+    "__schema40": {
+      "description": "How long (ms) getting up takes. Default 1000.",
+      "allOf": [
+        {
+          "$ref": "#/definitions/__schema41"
+        }
+      ]
+    },
+    "__schema41": {
+      "type": "number",
+      "minimum": 1
+    },
+    "__schema42": {
+      "description": "The body's angular damping while getting up. Default 25.",
+      "allOf": [
+        {
+          "$ref": "#/definitions/__schema43"
+        }
+      ]
+    },
+    "__schema43": {
+      "type": "number",
+      "minimum": 0
+    },
+    "__schema44": {
+      "description": "Max angular speed (rad/s) while getting up. Default 2.",
+      "allOf": [
+        {
+          "$ref": "#/definitions/__schema45"
+        }
+      ]
+    },
+    "__schema45": {
+      "type": "number",
+      "minimum": 0
+    },
+    "__schema46": {
+      "description": "Strength of the uprighting torque impulse (per radian off upright), once fully eased in. Default 0.2.",
+      "allOf": [
+        {
+          "$ref": "#/definitions/__schema47"
+        }
+      ]
+    },
+    "__schema47": {
+      "type": "number",
+      "minimum": 0
+    },
+    "__schema48": {
+      "description": "Turn speed (rad/s), for turn input and for turning toward a yaw or the move direction. Default 5.",
+      "allOf": [
+        {
+          "$ref": "#/definitions/__schema49"
+        }
+      ]
+    },
+    "__schema49": {
+      "type": "number",
+      "minimum": 0
+    },
+    "__schema50": {
+      "description": "Turn toward the move direction while moving. Default: the brain's (on for WORLD_FIXED and CAMERA_RELATIVE).",
+      "allOf": [
+        {
+          "$ref": "#/definitions/__schema51"
+        }
+      ]
+    },
+    "__schema51": {
+      "type": "boolean"
+    },
+    "__schema52": {
+      "description": "With turnToMoveDirection: a move that stops early is turned all the way. Default: the brain's (on for WORLD_FIXED and CAMERA_RELATIVE).",
+      "allOf": [
+        {
+          "$ref": "#/definitions/__schema53"
+        }
+      ]
+    },
+    "__schema53": {
+      "type": "boolean"
+    },
+    "__schema54": {
+      "description": "Max walking speed (m/s). Default 3.7.",
+      "allOf": [
+        {
+          "$ref": "#/definitions/__schema55"
+        }
+      ]
+    },
+    "__schema55": {
+      "type": "number",
+      "minimum": 0
+    },
+    "__schema56": {
+      "description": "Steepest walkable slope, in radians (0 to π/2). Default π/4 (45°).",
+      "allOf": [
+        {
+          "$ref": "#/definitions/__schema57"
+        }
+      ]
+    },
+    "__schema57": {
+      "type": "number",
+      "minimum": 0,
+      "maximum": 1.5707963267948966
+    },
+    "__schema58": {
+      "description": "Speed (m/s) above which a grounded character without move input is sliding. Default 2.",
+      "allOf": [
+        {
+          "$ref": "#/definitions/__schema59"
+        }
+      ]
+    },
+    "__schema59": {
+      "type": "number",
+      "minimum": 0
+    },
+    "__schema60": {
+      "description": "Upward velocity (m/s) added to grounded moves (eg. 0.15 climbs steeper slopes). Default 0.",
+      "allOf": [
+        {
+          "$ref": "#/definitions/__schema61"
+        }
+      ]
+    },
+    "__schema61": {
+      "type": "number"
+    },
+    "__schema62": {
+      "description": "Jump impulse: the take-off speed is it over the body's mass, times a trampoline floor's jumpMultiplier. Default 5.",
+      "allOf": [
+        {
+          "$ref": "#/definitions/__schema63"
+        }
+      ]
+    },
+    "__schema63": {
+      "type": "number",
+      "minimum": 0
+    },
+    "__schema64": {
+      "description": "Minimum time (ms) between jumps. Default 100.",
+      "allOf": [
+        {
+          "$ref": "#/definitions/__schema65"
+        }
+      ]
+    },
+    "__schema65": {
+      "type": "number",
+      "minimum": 0
+    },
+    "__schema66": {
+      "description": "How long (ms) after leaving walkable ground without a jump the character can still jump, once (coyote time). Default 0.",
+      "allOf": [
+        {
+          "$ref": "#/definitions/__schema67"
+        }
+      ]
+    },
+    "__schema67": {
+      "type": "number",
+      "minimum": 0
+    },
+    "__schema68": {
+      "description": "How much of the ground acceleration the character has in the air, 0..1. Default 0.6.",
+      "allOf": [
+        {
+          "$ref": "#/definitions/__schema69"
+        }
+      ]
+    },
+    "__schema69": {
+      "type": "number",
+      "minimum": 0,
+      "maximum": 1
+    },
+    "__schema70": {
+      "description": "How fast (m/s²) a move changes the horizontal velocity, turning and slowing included. Default 30.",
+      "allOf": [
+        {
+          "$ref": "#/definitions/__schema71"
+        }
+      ]
+    },
+    "__schema71": {
+      "type": "number",
+      "minimum": 0
+    },
+    "__schema72": {
+      "description": "How long (ms) the character can be off the ground before it is falling. Default 1200.",
+      "allOf": [
+        {
+          "$ref": "#/definitions/__schema73"
+        }
+      ]
+    },
+    "__schema73": {
+      "type": "number",
+      "minimum": 0
+    },
+    "__schema74": {
+      "description": "Max speed multiplier while running. Default 1.5.",
+      "allOf": [
+        {
+          "$ref": "#/definitions/__schema75"
+        }
+      ]
+    },
+    "__schema75": {
+      "type": "number",
+      "minimum": 0
+    },
+    "__schema76": {
+      "description": "Max speed multiplier while crouching (the acceleration gets 1 + this). Default 0.9.",
+      "allOf": [
+        {
+          "$ref": "#/definitions/__schema77"
+        }
+      ]
+    },
+    "__schema77": {
+      "type": "number",
+      "minimum": 0
+    },
+    "__schema78": {
+      "description": "A landing with move input zeroes the vertical speed (m/s) when it's above this. Default -10.",
+      "allOf": [
+        {
+          "$ref": "#/definitions/__schema79"
+        }
+      ]
+    },
+    "__schema79": {
+      "type": "number"
+    },
+    "__schema80": {
+      "description": "Speed (m/s) away from a wall added to a move the wall slide redirects. Default 0.05.",
+      "allOf": [
+        {
+          "$ref": "#/definitions/__schema81"
+        }
+      ]
+    },
+    "__schema81": {
+      "type": "number",
+      "minimum": 0
+    },
+    "__schema82": {
+      "description": "A wall cast hit is a wall only when its normal's |y| is at most this, or cos(maxWalkableAngle). Default 0.7.",
+      "allOf": [
+        {
+          "$ref": "#/definitions/__schema83"
+        }
+      ]
+    },
+    "__schema83": {
+      "type": "number",
+      "minimum": 0,
+      "maximum": 1
+    },
+    "__schema84": {
+      "description": "How far (m) the wall cast looks along the move. Default 0.2.",
+      "allOf": [
+        {
+          "$ref": "#/definitions/__schema85"
+        }
+      ]
+    },
+    "__schema85": {
+      "type": "number",
+      "minimum": 0
+    },
+    "__schema86": {
+      "description": "Downhill acceleration (m/s²) on unwalkable slopes, up to maxVelocity. Default 15.",
+      "allOf": [
+        {
+          "$ref": "#/definitions/__schema87"
+        }
+      ]
+    },
+    "__schema87": {
+      "type": "number",
+      "minimum": 0
+    },
+    "__schema88": {
+      "description": "How long (ms) the character must be off the ground, without a jump, before its locomotion state is FALL. Default 100.",
+      "allOf": [
+        {
+          "$ref": "#/definitions/__schema89"
+        }
+      ]
+    },
+    "__schema89": {
+      "type": "number",
+      "minimum": 0
+    },
+    "__schema90": {
+      "type": "object",
+      "properties": {
+        "kind": {
+          "$ref": "#/definitions/__schema91"
+        },
+        "params": {
+          "$ref": "#/definitions/__schema92"
+        }
+      },
+      "required": [
+        "kind"
+      ],
+      "additionalProperties": false
+    },
+    "__schema91": {
+      "type": "string",
+      "minLength": 1,
+      "not": {
+        "enum": [
+          "DYNAMIC_CHARACTER"
+        ]
+      },
+      "description": "An app's controller kind, registered with registerControllerKind."
+    },
+    "__schema92": {
+      "description": "Its params, checked when the character spawns if the kind has a schema.",
+      "allOf": [
+        {
+          "$ref": "#/definitions/__schema93"
+        }
+      ]
+    },
+    "__schema93": {
+      "type": "object",
+      "propertyNames": {
+        "type": "string"
+      },
+      "additionalProperties": {}
+    },
+    "__schema94": {
+      "anyOf": [
+        {
+          "$ref": "#/definitions/__schema95"
+        },
+        {
+          "$ref": "#/definitions/__schema152"
+        }
+      ],
+      "description": "The character's brain: a registered kind (TANK, WORLD_FIXED, CAMERA_RELATIVE, or an app's) and its params. None: code drives the character through its intent."
+    },
+    "__schema95": {
+      "oneOf": [
+        {
+          "type": "object",
+          "properties": {
+            "kind": {
+              "type": "string",
+              "const": "TANK"
+            },
+            "params": {
+              "type": "object",
+              "properties": {
+                "bindings": {
+                  "$ref": "#/definitions/__schema96"
+                },
+                "inputMap": {
+                  "$ref": "#/definitions/__schema110"
+                },
+                "runMode": {
+                  "$ref": "#/definitions/__schema112"
+                },
+                "crouchMode": {
+                  "$ref": "#/definitions/__schema114"
+                },
+                "turnToMoveDirection": {
+                  "$ref": "#/definitions/__schema116"
+                }
+              },
+              "additionalProperties": false,
+              "description": "The TANK brain's params: turn and forward move along the facing."
+            }
+          },
+          "required": [
+            "kind"
+          ],
+          "additionalProperties": false
+        },
+        {
+          "type": "object",
+          "properties": {
+            "kind": {
+              "type": "string",
+              "const": "WORLD_FIXED"
+            },
+            "params": {
+              "type": "object",
+              "properties": {
+                "bindings": {
+                  "$ref": "#/definitions/__schema118"
+                },
+                "inputMap": {
+                  "$ref": "#/definitions/__schema124"
+                },
+                "runMode": {
+                  "$ref": "#/definitions/__schema126"
+                },
+                "crouchMode": {
+                  "$ref": "#/definitions/__schema128"
+                },
+                "turnToMoveDirection": {
+                  "$ref": "#/definitions/__schema130"
+                },
+                "turnToLastMoveDirection": {
+                  "$ref": "#/definitions/__schema132"
+                },
+                "releaseGraceMs": {
+                  "$ref": "#/definitions/__schema134"
+                }
+              },
+              "additionalProperties": false,
+              "description": "The WORLD_FIXED brain's params: move goes North (-Z), South, West (-X) and East."
+            }
+          },
+          "required": [
+            "kind"
+          ],
+          "additionalProperties": false
+        },
+        {
+          "type": "object",
+          "properties": {
+            "kind": {
+              "type": "string",
+              "const": "CAMERA_RELATIVE"
+            },
+            "params": {
+              "type": "object",
+              "properties": {
+                "bindings": {
+                  "$ref": "#/definitions/__schema136"
+                },
+                "inputMap": {
+                  "$ref": "#/definitions/__schema142"
+                },
+                "runMode": {
+                  "$ref": "#/definitions/__schema144"
+                },
+                "crouchMode": {
+                  "$ref": "#/definitions/__schema146"
+                },
+                "turnToMoveDirection": {
+                  "$ref": "#/definitions/__schema148"
+                },
+                "turnToLastMoveDirection": {
+                  "$ref": "#/definitions/__schema132"
+                },
+                "releaseGraceMs": {
+                  "$ref": "#/definitions/__schema134"
+                },
+                "cameraEntityId": {
+                  "$ref": "#/definitions/__schema150"
+                }
+              },
+              "additionalProperties": false,
+              "description": "The CAMERA_RELATIVE brain's params: move along the camera's view on the ground."
+            }
+          },
+          "required": [
+            "kind"
+          ],
+          "additionalProperties": false
+        }
+      ]
+    },
+    "__schema96": {
+      "description": "Each action's bindings, in the brain's own action map, or 'default' (the engine's keyboard and gamepad set). Give bindings or inputMap.",
+      "allOf": [
+        {
+          "$ref": "#/definitions/__schema97"
+        }
+      ]
+    },
+    "__schema97": {
+      "anyOf": [
+        {
+          "type": "string",
+          "const": "default"
+        },
+        {
+          "type": "object",
+          "properties": {
+            "turn": {
+              "$ref": "#/definitions/__schema98"
+            },
+            "forward": {
+              "$ref": "#/definitions/__schema106"
+            },
+            "jump": {
+              "$ref": "#/definitions/__schema107"
+            },
+            "run": {
+              "$ref": "#/definitions/__schema108"
+            },
+            "crouch": {
+              "$ref": "#/definitions/__schema109"
+            }
+          },
+          "additionalProperties": false
+        }
+      ]
+    },
+    "__schema98": {
+      "type": "array",
+      "items": {
+        "$ref": "#/definitions/__schema99"
+      }
+    },
+    "__schema99": {
+      "anyOf": [
+        {
+          "type": "object",
+          "properties": {
+            "device": {
+              "$ref": "#/definitions/__schema100"
+            },
+            "ignoreModifiers": {
+              "$ref": "#/definitions/__schema101"
+            },
+            "keys": {
+              "$ref": "#/definitions/__schema103"
+            }
+          },
+          "required": [
+            "device",
+            "keys"
+          ],
+          "additionalProperties": false
+        },
+        {
+          "type": "object",
+          "properties": {
+            "device": {
+              "$ref": "#/definitions/__schema100"
+            },
+            "ignoreModifiers": {
+              "$ref": "#/definitions/__schema101"
+            },
+            "negative": {
+              "$ref": "#/definitions/__schema103"
+            },
+            "positive": {
+              "$ref": "#/definitions/__schema103"
+            }
+          },
+          "required": [
+            "device",
+            "negative",
+            "positive"
+          ],
+          "additionalProperties": false
+        },
+        {
+          "type": "object",
+          "properties": {
+            "device": {
+              "$ref": "#/definitions/__schema100"
+            },
+            "ignoreModifiers": {
+              "$ref": "#/definitions/__schema101"
+            },
+            "up": {
+              "$ref": "#/definitions/__schema103"
+            },
+            "down": {
+              "$ref": "#/definitions/__schema103"
+            },
+            "left": {
+              "$ref": "#/definitions/__schema103"
+            },
+            "right": {
+              "$ref": "#/definitions/__schema103"
+            }
+          },
+          "required": [
+            "device",
+            "up",
+            "down",
+            "left",
+            "right"
+          ],
+          "additionalProperties": false
+        },
+        {
+          "type": "object",
+          "properties": {
+            "device": {
+              "type": "string",
+              "const": "MOUSE"
+            },
+            "button": {
+              "type": "string",
+              "enum": [
+                "LEFT",
+                "MIDDLE",
+                "RIGHT"
+              ]
+            }
+          },
+          "required": [
+            "device",
+            "button"
+          ],
+          "additionalProperties": false
+        },
+        {
+          "type": "object",
+          "properties": {
+            "device": {
+              "type": "string",
+              "const": "MOUSE"
+            },
+            "delta": {
+              "type": "string",
+              "enum": [
+                "MOVE",
+                "WHEEL"
+              ]
+            },
+            "scale": {
+              "type": "number"
+            }
+          },
+          "required": [
+            "device",
+            "delta"
+          ],
+          "additionalProperties": false
+        },
+        {
+          "type": "object",
+          "properties": {
+            "device": {
+              "type": "string",
+              "const": "TOUCH"
+            },
+            "gesture": {
+              "type": "string",
+              "const": "TAP"
+            }
+          },
+          "required": [
+            "device",
+            "gesture"
+          ],
+          "additionalProperties": false
+        },
+        {
+          "type": "object",
+          "properties": {
+            "device": {
+              "type": "string",
+              "const": "TOUCH"
+            },
+            "gesture": {
+              "type": "string",
+              "const": "DRAG"
+            },
+            "scale": {
+              "type": "number"
+            }
+          },
+          "required": [
+            "device",
+            "gesture"
+          ],
+          "additionalProperties": false
+        },
+        {
+          "type": "object",
+          "properties": {
+            "device": {
+              "type": "string",
+              "const": "GAMEPAD"
+            },
+            "button": {
+              "type": "string",
+              "enum": [
+                "SOUTH",
+                "EAST",
+                "WEST",
+                "NORTH",
+                "LEFT_SHOULDER",
+                "RIGHT_SHOULDER",
+                "LEFT_TRIGGER",
+                "RIGHT_TRIGGER",
+                "SELECT",
+                "START",
+                "LEFT_STICK",
+                "RIGHT_STICK",
+                "DPAD_UP",
+                "DPAD_DOWN",
+                "DPAD_LEFT",
+                "DPAD_RIGHT",
+                "HOME"
+              ]
+            }
+          },
+          "required": [
+            "device",
+            "button"
+          ],
+          "additionalProperties": false
+        },
+        {
+          "type": "object",
+          "properties": {
+            "device": {
+              "type": "string",
+              "const": "GAMEPAD"
+            },
+            "axis": {
+              "type": "string",
+              "enum": [
+                "LEFT_X",
+                "LEFT_Y",
+                "RIGHT_X",
+                "RIGHT_Y"
+              ]
+            },
+            "deadzone": {
+              "$ref": "#/definitions/__schema105"
+            },
+            "invert": {
+              "type": "boolean"
+            }
+          },
+          "required": [
+            "device",
+            "axis"
+          ],
+          "additionalProperties": false
+        },
+        {
+          "type": "object",
+          "properties": {
+            "device": {
+              "type": "string",
+              "const": "GAMEPAD"
+            },
+            "stick": {
+              "type": "string",
+              "enum": [
+                "LEFT",
+                "RIGHT",
+                "DPAD"
+              ]
+            },
+            "deadzone": {
+              "$ref": "#/definitions/__schema105"
+            }
+          },
+          "required": [
+            "device",
+            "stick"
+          ],
+          "additionalProperties": false
+        }
+      ]
+    },
+    "__schema100": {
+      "type": "string",
+      "const": "KEYBOARD"
+    },
+    "__schema101": {
+      "description": "Match the keys whatever modifiers are held (default: the map's ignoreModifiers).",
+      "allOf": [
+        {
+          "$ref": "#/definitions/__schema102"
+        }
+      ]
+    },
+    "__schema102": {
+      "type": "boolean"
+    },
+    "__schema103": {
+      "minItems": 1,
+      "type": "array",
+      "items": {
+        "$ref": "#/definitions/__schema104"
+      },
+      "description": "KeyboardEvent.key values or chords ({ key, ctrl?, shift?, alt?, meta? })."
+    },
+    "__schema104": {
+      "anyOf": [
+        {
+          "type": "string",
+          "minLength": 1
+        },
+        {
+          "type": "object",
+          "properties": {
+            "key": {
+              "type": "string",
+              "minLength": 1,
+              "description": "A KeyboardEvent.key value, eg. 'h', 'F1', ' ' (space)."
+            },
+            "ctrl": {
+              "type": "boolean"
+            },
+            "shift": {
+              "type": "boolean"
+            },
+            "alt": {
+              "type": "boolean"
+            },
+            "meta": {
+              "type": "boolean"
+            }
+          },
+          "required": [
+            "key"
+          ],
+          "additionalProperties": false
+        }
+      ]
+    },
+    "__schema105": {
+      "type": "number",
+      "minimum": 0,
+      "maximum": 1
+    },
+    "__schema106": {
+      "type": "array",
+      "items": {
+        "$ref": "#/definitions/__schema99"
+      }
+    },
+    "__schema107": {
+      "type": "array",
+      "items": {
+        "$ref": "#/definitions/__schema99"
+      }
+    },
+    "__schema108": {
+      "type": "array",
+      "items": {
+        "$ref": "#/definitions/__schema99"
+      }
+    },
+    "__schema109": {
+      "type": "array",
+      "items": {
+        "$ref": "#/definitions/__schema99"
+      }
+    },
+    "__schema110": {
+      "description": "An input map JSON's id (*.inputMap.json) the brain reads, in place of bindings: the scene must name it (or none, for an app-wide one).",
+      "allOf": [
+        {
+          "$ref": "#/definitions/__schema111"
+        }
+      ]
+    },
+    "__schema111": {
+      "type": "string",
+      "minLength": 1
+    },
+    "__schema112": {
+      "description": "How the run binding works: TOGGLE (the default) or HOLD.",
+      "allOf": [
+        {
+          "$ref": "#/definitions/__schema113"
+        }
+      ]
+    },
+    "__schema113": {
+      "type": "string",
+      "enum": [
+        "TOGGLE",
+        "HOLD"
+      ]
+    },
+    "__schema114": {
+      "description": "How the crouch binding works: TOGGLE (the default) or HOLD.",
+      "allOf": [
+        {
+          "$ref": "#/definitions/__schema115"
+        }
+      ]
+    },
+    "__schema115": {
+      "type": "string",
+      "enum": [
+        "TOGGLE",
+        "HOLD"
+      ]
+    },
+    "__schema116": {
+      "description": "Turn toward the move direction while moving, unless the controller's config gives it. Default: off for TANK, on for the others.",
+      "allOf": [
+        {
+          "$ref": "#/definitions/__schema117"
+        }
+      ]
+    },
+    "__schema117": {
+      "type": "boolean"
+    },
+    "__schema118": {
+      "description": "Each action's bindings, in the brain's own action map, or 'default' (the engine's keyboard and gamepad set). Give bindings or inputMap.",
+      "allOf": [
+        {
+          "$ref": "#/definitions/__schema119"
+        }
+      ]
+    },
+    "__schema119": {
+      "anyOf": [
+        {
+          "type": "string",
+          "const": "default"
+        },
+        {
+          "type": "object",
+          "properties": {
+            "move": {
+              "$ref": "#/definitions/__schema120"
+            },
+            "jump": {
+              "$ref": "#/definitions/__schema121"
+            },
+            "run": {
+              "$ref": "#/definitions/__schema122"
+            },
+            "crouch": {
+              "$ref": "#/definitions/__schema123"
+            }
+          },
+          "additionalProperties": false
+        }
+      ]
+    },
+    "__schema120": {
+      "type": "array",
+      "items": {
+        "$ref": "#/definitions/__schema99"
+      }
+    },
+    "__schema121": {
+      "type": "array",
+      "items": {
+        "$ref": "#/definitions/__schema99"
+      }
+    },
+    "__schema122": {
+      "type": "array",
+      "items": {
+        "$ref": "#/definitions/__schema99"
+      }
+    },
+    "__schema123": {
+      "type": "array",
+      "items": {
+        "$ref": "#/definitions/__schema99"
+      }
+    },
+    "__schema124": {
+      "description": "An input map JSON's id (*.inputMap.json) the brain reads, in place of bindings: the scene must name it (or none, for an app-wide one).",
+      "allOf": [
+        {
+          "$ref": "#/definitions/__schema125"
+        }
+      ]
+    },
+    "__schema125": {
+      "type": "string",
+      "minLength": 1
+    },
+    "__schema126": {
+      "description": "How the run binding works: TOGGLE (the default) or HOLD.",
+      "allOf": [
+        {
+          "$ref": "#/definitions/__schema127"
+        }
+      ]
+    },
+    "__schema127": {
+      "type": "string",
+      "enum": [
+        "TOGGLE",
+        "HOLD"
+      ]
+    },
+    "__schema128": {
+      "description": "How the crouch binding works: TOGGLE (the default) or HOLD.",
+      "allOf": [
+        {
+          "$ref": "#/definitions/__schema129"
+        }
+      ]
+    },
+    "__schema129": {
+      "type": "string",
+      "enum": [
+        "TOGGLE",
+        "HOLD"
+      ]
+    },
+    "__schema130": {
+      "description": "Turn toward the move direction while moving, unless the controller's config gives it. Default: off for TANK, on for the others.",
+      "allOf": [
+        {
+          "$ref": "#/definitions/__schema131"
+        }
+      ]
+    },
+    "__schema131": {
+      "type": "boolean"
+    },
+    "__schema132": {
+      "description": "When the move stops, keep turning until the character faces the last direction it moved in, unless the controller's config gives it. Default true.",
+      "allOf": [
+        {
+          "$ref": "#/definitions/__schema133"
+        }
+      ]
+    },
+    "__schema133": {
+      "type": "boolean"
+    },
+    "__schema134": {
+      "description": "A diagonal held this long (ms) before the move stops is the last direction. Default 80, 0 turns it off.",
+      "allOf": [
+        {
+          "$ref": "#/definitions/__schema135"
+        }
+      ]
+    },
+    "__schema135": {
+      "type": "number",
+      "minimum": 0
+    },
+    "__schema136": {
+      "description": "Each action's bindings, in the brain's own action map, or 'default' (the engine's keyboard and gamepad set). Give bindings or inputMap.",
+      "allOf": [
+        {
+          "$ref": "#/definitions/__schema137"
+        }
+      ]
+    },
+    "__schema137": {
+      "anyOf": [
+        {
+          "type": "string",
+          "const": "default"
+        },
+        {
+          "type": "object",
+          "properties": {
+            "move": {
+              "$ref": "#/definitions/__schema138"
+            },
+            "jump": {
+              "$ref": "#/definitions/__schema139"
+            },
+            "run": {
+              "$ref": "#/definitions/__schema140"
+            },
+            "crouch": {
+              "$ref": "#/definitions/__schema141"
+            }
+          },
+          "additionalProperties": false
+        }
+      ]
+    },
+    "__schema138": {
+      "type": "array",
+      "items": {
+        "$ref": "#/definitions/__schema99"
+      }
+    },
+    "__schema139": {
+      "type": "array",
+      "items": {
+        "$ref": "#/definitions/__schema99"
+      }
+    },
+    "__schema140": {
+      "type": "array",
+      "items": {
+        "$ref": "#/definitions/__schema99"
+      }
+    },
+    "__schema141": {
+      "type": "array",
+      "items": {
+        "$ref": "#/definitions/__schema99"
+      }
+    },
+    "__schema142": {
+      "description": "An input map JSON's id (*.inputMap.json) the brain reads, in place of bindings: the scene must name it (or none, for an app-wide one).",
+      "allOf": [
+        {
+          "$ref": "#/definitions/__schema143"
+        }
+      ]
+    },
+    "__schema143": {
+      "type": "string",
+      "minLength": 1
+    },
+    "__schema144": {
+      "description": "How the run binding works: TOGGLE (the default) or HOLD.",
+      "allOf": [
+        {
+          "$ref": "#/definitions/__schema145"
+        }
+      ]
+    },
+    "__schema145": {
+      "type": "string",
+      "enum": [
+        "TOGGLE",
+        "HOLD"
+      ]
+    },
+    "__schema146": {
+      "description": "How the crouch binding works: TOGGLE (the default) or HOLD.",
+      "allOf": [
+        {
+          "$ref": "#/definitions/__schema147"
+        }
+      ]
+    },
+    "__schema147": {
+      "type": "string",
+      "enum": [
+        "TOGGLE",
+        "HOLD"
+      ]
+    },
+    "__schema148": {
+      "description": "Turn toward the move direction while moving, unless the controller's config gives it. Default: off for TANK, on for the others.",
+      "allOf": [
+        {
+          "$ref": "#/definitions/__schema149"
+        }
+      ]
+    },
+    "__schema149": {
+      "type": "boolean"
+    },
+    "__schema150": {
+      "description": "The camera's app id, looked up when the character spawns. Default: the main camera.",
+      "allOf": [
+        {
+          "$ref": "#/definitions/__schema151"
+        }
+      ]
+    },
+    "__schema151": {
+      "type": "string",
+      "minLength": 1
+    },
+    "__schema152": {
+      "type": "object",
+      "properties": {
+        "kind": {
+          "$ref": "#/definitions/__schema153"
+        },
+        "params": {
+          "$ref": "#/definitions/__schema154"
+        }
+      },
+      "required": [
+        "kind"
+      ],
+      "additionalProperties": false
+    },
+    "__schema153": {
+      "type": "string",
+      "minLength": 1,
+      "not": {
+        "enum": [
+          "TANK",
+          "WORLD_FIXED",
+          "CAMERA_RELATIVE"
+        ]
+      },
+      "description": "An app's brain kind, registered with registerBrainKind."
+    },
+    "__schema154": {
+      "description": "Its params, checked when the character spawns if the kind has a schema.",
+      "allOf": [
+        {
+          "$ref": "#/definitions/__schema155"
+        }
+      ]
+    },
+    "__schema155": {
+      "type": "object",
+      "propertyNames": {
+        "type": "string"
+      },
+      "additionalProperties": {}
+    },
+    "__schema156": {
+      "anyOf": [
+        {
+          "$ref": "#/definitions/__schema157"
+        },
+        {
+          "$ref": "#/definitions/__schema159"
+        }
+      ],
+      "description": "The character's visual: a registered factory and its params ({ factory, params }), or a mesh or imported asset ({ mesh })."
+    },
+    "__schema157": {
+      "type": "object",
+      "properties": {
+        "factory": {
+          "type": "string",
+          "minLength": 1,
+          "description": "The visual factory's registered id (registerCharacterVisualFactory)."
+        },
+        "params": {
+          "description": "The factory's params, which it checks.",
+          "allOf": [
+            {
+              "$ref": "#/definitions/__schema158"
+            }
+          ]
+        }
+      },
+      "required": [
+        "factory"
+      ],
+      "additionalProperties": false
+    },
+    "__schema158": {
+      "type": "object",
+      "propertyNames": {
+        "type": "string"
+      },
+      "additionalProperties": {}
+    },
+    "__schema159": {
+      "type": "object",
+      "properties": {
+        "mesh": {
+          "type": "string",
+          "minLength": 1,
+          "description": "A mesh's or an imported asset's id, created as the character's visual."
+        }
+      },
+      "required": [
+        "mesh"
+      ],
+      "additionalProperties": false
+    },
+    "__schema160": {
+      "type": "object",
+      "properties": {
+        "action": {
+          "$ref": "#/definitions/__schema161"
+        }
+      },
+      "required": [
+        "action"
+      ],
+      "additionalProperties": false,
+      "description": "The entity's own action when its body leaves the scene's world bounds. A box of its own or a callback needs code (setEntityWorldBounds)."
+    },
+    "__schema161": {
+      "type": "string",
+      "enum": [
+        "DELETE",
+        "DISABLE"
+      ],
+      "description": "What happens to its entity when its body leaves the world bounds."
+    },
+    "__schema162": {
+      "type": "string",
+      "description": "Set by the gatherer: the JSON file the asset came from. Not written by hand."
+    },
+    "__schema163": {
+      "description": "Per scene id, its save entries, newest first: the gatherer applies only the first, over the asset. Written by the debugger and the dev files.",
+      "allOf": [
+        {
+          "$ref": "#/definitions/__schema164"
+        }
+      ]
+    },
+    "__schema164": {
+      "type": "object",
+      "propertyNames": {
+        "type": "string"
+      },
+      "additionalProperties": {
+        "type": "array",
+        "items": {
+          "type": "object",
+          "properties": {
+            "name": {
+              "$ref": "#/definitions/__schema3"
+            },
+            "controller": {
+              "allOf": [
+                {
+                  "$ref": "#/definitions/__schema5"
+                }
+              ]
+            },
+            "brain": {
+              "$ref": "#/definitions/__schema94"
+            },
+            "visual": {
+              "allOf": [
+                {
+                  "$ref": "#/definitions/__schema156"
+                }
+              ]
+            },
+            "worldBounds": {
+              "$ref": "#/definitions/__schema160"
+            },
+            "__meta": {
+              "type": "object",
+              "properties": {
+                "date": {
+                  "$ref": "#/definitions/__schema165"
+                },
+                "engineVersion": {
+                  "$ref": "#/definitions/__schema167"
+                },
+                "toolkitVersion": {
+                  "$ref": "#/definitions/__schema169"
+                },
+                "appVersion": {
+                  "$ref": "#/definitions/__schema170"
+                },
+                "author": {
+                  "$ref": "#/definitions/__schema171"
+                }
+              },
+              "additionalProperties": false,
+              "description": "When the entry was saved, by whom, and the versions of each part then."
+            }
+          },
+          "additionalProperties": false
+        }
+      }
+    },
+    "__schema165": {
+      "description": "When the entry was saved: milliseconds since the UNIX epoch.",
+      "allOf": [
+        {
+          "$ref": "#/definitions/__schema166"
+        }
+      ]
+    },
+    "__schema166": {
+      "type": "number"
+    },
+    "__schema167": {
+      "description": "The engine's version when it was saved.",
+      "allOf": [
+        {
+          "$ref": "#/definitions/__schema168"
+        }
+      ]
+    },
+    "__schema168": {
+      "type": "string",
+      "pattern": "^\\d+\\.\\d+\\.\\d+$"
+    },
+    "__schema169": {
+      "description": "The toolkit's version when it was saved.",
+      "allOf": [
+        {
+          "$ref": "#/definitions/__schema168"
+        }
+      ]
+    },
+    "__schema170": {
+      "description": "The app's version when it was saved.",
+      "allOf": [
+        {
+          "$ref": "#/definitions/__schema168"
+        }
+      ]
+    },
+    "__schema171": {
+      "description": "Who saved the entry: git's user.name on the dev server's machine.",
+      "allOf": [
+        {
+          "$ref": "#/definitions/__schema172"
+        }
+      ]
+    },
+    "__schema172": {
+      "type": "string"
+    }
+  }
+}

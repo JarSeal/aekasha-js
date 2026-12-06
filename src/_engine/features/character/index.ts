@@ -79,6 +79,10 @@ export type {
   WorldFixedBrainParams,
   WorldFixedBrainTurnParams,
 } from './brains/PlayerBrains';
+export {
+  DEFAULT_DIRECTIONAL_BRAIN_BINDINGS,
+  DEFAULT_TANK_BRAIN_BINDINGS,
+} from './brains/PlayerBrains';
 export { createDynamicCharacter } from './controllers/dynamic/DynamicCharacter';
 export type {
   DynamicCharacter,

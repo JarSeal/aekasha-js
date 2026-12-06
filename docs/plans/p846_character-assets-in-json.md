@@ -1,4 +1,4 @@
-Status: in progress | Phase 1 implemented
+Status: in progress | Phases 1-2 implemented
 Category: Character, Assets
 Epic: p840_create-and-save-item-or-entity.md
 Related: _DONE_p845_physics-objects-in-scene-json.md (the data collider and world bounds shapes, the spawn pattern; now `src/_engine/features/physics/CLAUDE.md`'s Physics objects in JSON), `src/_engine/features/character/CLAUDE.md` (actors, the kind registries, the dynamic controller), `src/_engine/features/physics/CLAUDE.md` (deterministic loads), p428_character-determinism-in-worker-targets.md
@@ -221,11 +221,60 @@ As built:
   waits). The `DYNAMIC_CHARACTER` factory's own `worldBounds` hand-off is covered by Phase 3's spawn
   tests.
 
-### Phase 2: The type and the gather
+### Phase 2: The type and the gather — done
 
 1. `CharacterSchema.ts`, its JSON Schema, the gathered type, the dev data section, the registry,
    and the engine kinds' params schemas. The default bindings constant.
 2. Gather tests: an asset per brain kind, a refused config key, an app kind's params passed through.
+
+As built:
+
+- **The schema** (`features/character/CharacterSchema.ts`, zod only, on `aekasha/schemas`):
+  `CharacterAssetSchema` (`id?`, `name?`, `controller`, `brain?`, `visual`, `worldBounds?`,
+  `__sourcePath?`, `__saveData`), `CharacterControllerSpecSchema`, `CharacterBrainSpecSchema`,
+  `CharacterVisualSchema`, `DynamicCharacterConfigSchema`; the types `CharacterAsset` and
+  `CharacterDef` (the registered form: `id` resolved, no `$schema`).
+  - `DynamicCharacterConfigSchema`: every `DynamicCharacterConfig` key optional (the shape
+    `satisfies Record<keyof DynamicCharacterConfig, …>`, so a new key fails the compile), the
+    ranges the state window's hints' (`_dbg__CharacterConfigHints.ts`), `maxWalkableAngle` 0..π/2.
+    No deprecated `inTheAirDiminisher`.
+  - A kind spec is `z.union([z.discriminatedUnion('kind', engine kinds), app kind])`: the app
+    branch's `kind` has the JSON Schema's `not: { enum: engine kinds }` (`.meta`) and a fatal
+    root `invalid_value` for an engine kind, so an engine kind's error is its own branch's, at its
+    path (`controller.params.config: Unrecognized key: "heigth"`). An app kind's `params` is
+    `record<string, unknown>`.
+  - The player brains' params: `bindings` (per action, each binding checked against its action's
+    type, as an input map's) or `'default'`, or `inputMap`; exactly one of them (the refinement).
+    `runMode`, `crouchMode`, `turnToMoveDirection`; the directional ones `turnToLastMoveDirection`
+    and `releaseGraceMs`; `CAMERA_RELATIVE`'s `cameraEntityId` is a **string** (the camera's app
+    id, Phase 3 resolves it). No `sceneId` (strict: Phase 3 fills it in).
+  - A save entry (`__saveData`): `name`, `controller`, `brain`, `visual`, `worldBounds`, each
+    optional, and `__meta`. The merge rule (a spec's `params` key by key) is Phase 3's.
+  - `worldBounds` reuses physics' `EntityWorldBoundsDataSchema` (exported from
+    `PhysicsSchema.ts` for it, on `aekasha/schemas`; a physics object's `worldBounds` is it too).
+- **The default bindings:** two constants, the brains' actions differing:
+  `DEFAULT_TANK_BRAIN_BINDINGS` (the `tankPlayer` input map's set) and
+  `DEFAULT_DIRECTIONAL_BRAIN_BINDINGS` (W A S D, the left stick; Space / South, Shift / the left
+  stick's press, Control / East), on `aekasha/character`. The brain resolves `bindings: 'default'`
+  itself (`PlayerBrainInput`'s `bindings` takes it), so code can use it too.
+- **The engine kinds' params schemas** are static in `CharacterSchema.ts` (the gather's); none is
+  registered with `registerCharacter*ParamsSchema` yet: Phase 6's forms register them (debug only).
+- **The gather** (`devTools/gather/characters.ts`): the type `character` (`GATHERED_SUFFIXES`,
+  with `__saveData`), its id space `characters`, `Registries.characters`, the development data's
+  `characters` section (each with its `__sourcePath`), the dev index's `character` rows (`name` the
+  JSON's), `.schemas/character.schema.json`. Pass 1 reads them after the meshes, the imports and
+  the input maps, and fails on a `{ mesh }` visual no mesh or imported asset has and on an
+  `inputMap` no input map JSON has (the asset's and each scene's latest save entry's). Body plans,
+  visual factories and app kinds are runtime registries: the spawn checks them.
+- **`expandUnionIssues`** (`gatheredJson.ts`) got two generic rules: a discriminated union's
+  unknown discriminator counts as a type mismatch wherever its path is, and branches failing the
+  same way (same paths and messages) are one.
+- **Tests:** `CharacterSchema.test.ts` (the config's keys against the controller's defaults, the
+  default bindings through the brain schemas, the messages, an app kind, a save entry),
+  `PlayerBrains.test.ts` ("default" bindings), `gatheredJson.test.ts` (the expander's rules),
+  `devTools/gather/characters.test.ts` (an asset per brain kind, an app kind's params passed
+  through, the dev index and production, a refused config key, unknown refs, a duplicate id,
+  `validateGatheredJson`).
 
 ### Phase 3: A scene's `characters`
 

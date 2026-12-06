@@ -3,6 +3,7 @@ import path from 'path';
 import type z from 'zod';
 import type {
   CameraAsset,
+  CharacterDef,
   DecalSetDef,
   FogAsset,
   FogDef,
@@ -100,6 +101,8 @@ export type Registries = {
   fonts: Record<string, RegisteredFont>;
   /** Input maps (p771 D1), in their own id space: their ids resolved, `__sourcePath` set */
   inputMaps: Record<string, InputMapDef>;
+  /** Character assets (p846 D1), in their own id space: their ids resolved, `__sourcePath` set */
+  characters: Record<string, CharacterDef>;
   /** The procedural texture set generators (p304 D3), each module by its id (`<id>.generator.ts`),
    * as paths from `srcDir` */
   generators: Record<string, string>;
@@ -135,7 +138,8 @@ export type IdSpace =
   | 'scatters'
   | 'decalSets'
   | 'fonts'
-  | 'inputMaps';
+  | 'inputMaps'
+  | 'characters';
 
 /** The ids taken in each space */
 export type TakenIds = Record<IdSpace, Set<string>>;
@@ -166,6 +170,7 @@ export const createRegistries = (): { registries: Registries; taken: TakenIds } 
     decalSets: {},
     fonts: {},
     inputMaps: {},
+    characters: {},
     generators: {},
     loaders: { scenes: {}, tslMaterials: {}, postFx: {}, textureSetGenerators: {} },
   },
@@ -188,6 +193,7 @@ export const createRegistries = (): { registries: Registries; taken: TakenIds } 
     decalSets: new Set(),
     fonts: new Set(),
     inputMaps: new Set(),
+    characters: new Set(),
   },
 });
 
@@ -257,6 +263,7 @@ const TYPE_LABELS: Record<GatheredJsonType, string> = {
   decalSet: 'decal set',
   font: 'font',
   inputMap: 'input map',
+  character: 'character',
 };
 
 /**
