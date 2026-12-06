@@ -1,4 +1,4 @@
-Status: in progress | Phases 1-4 implemented
+Status: in progress | Phases 1-7 implemented
 Category: Character, Assets
 Epic: p840_create-and-save-item-or-entity.md
 Related: _DONE_p845_physics-objects-in-scene-json.md (the data collider and world bounds shapes, the spawn pattern; now `src/_engine/features/physics/CLAUDE.md`'s Physics objects in JSON), `src/_engine/features/character/CLAUDE.md` (actors, the kind registries, the dynamic controller), `src/_engine/features/physics/CLAUDE.md` (deterministic loads), p428_character-determinism-in-worker-targets.md
@@ -356,7 +356,7 @@ As built:
   names it yet. `characters` joined `APP_ASSET_FOLDERS` (`layoutRules.ts`, the folder D4's Create
   form writes into) and the root `CLAUDE.md`'s shared asset folders.
 
-### Phase 5: The verification: the character course
+### Phase 5: The verification: the character course — done
 
 1. The course's stations as `character.json` assets and the scene's `characters`. The course's
    code keeps its player and its stations' scripts (their brains' params).
@@ -386,22 +386,109 @@ course's code keeps its player and its stations' scripts"):
   character paths (`dda56333`, each character's too) and the snapshot. The system order differs
   only in the visuals' crouch systems' ids (`characterVisualCrouch:<entityId>`): the visuals'
   entities are made in `assetsLoaded` now, before the ground's and the stations', so their ids
-  are lower; same systems, same order.
+  are lower; same systems, same order. The course's baseline was recorded again for it (local,
+  `.cache/verify/scenes/`).
 
-### Phase 6: The debugger
+### Phase 6: The debugger — done
 
 1. The Create form and "Add to scene" (D4), its example in the forms' test.
 2. The source row and the "Character config" save source.
 
-### Phase 7: Hub and docs
+As built (step 1):
+
+- **The form** (`features/character/debug/_dbg__CharacterCreateForm.ts`, `createCharacterCreateForm(sources)`,
+  pure: the registries come as functions, as the terrain block form's generators; registered by
+  `_createCharactersDebuggerGUI` with the tab's id, `PHYSICS`, `personArmsUp`): name; the
+  controller kind (`allowCustom`); for `DYNAMIC_CHARACTER` the body plan and seven config keys
+  (`height`, `radius` always written, the others only off `DEFAULT_CONFIG`, which the registration
+  passes in; `maxWalkableAngle` in degrees, radians in the JSON); another kind's params as a JSON
+  object's text. The brain: None or a kind (default `WORLD_FIXED`); a player brain's input
+  (`bindings: "default"` or an `inputMap` picker), run and crouch modes, `turnToMoveDirection`
+  (the brain's default, on, off), `CAMERA_RELATIVE`'s camera (a `camera` picker, empty: the main
+  one); another kind's params as JSON text. A JSON params text is checked by the kind's registered
+  params schema when it has one (`getCharacter*ParamsSchema`).
+- **Not from a schema:** D4's "with its params from its schema" is hand-written fields for the
+  engine's three player brains and JSON text for any other kind: a form generated from zod would
+  make `bindings` JSON text and `inputMap` a plain string. So the engine kinds' schemas aren't
+  registered with `registerCharacter*ParamsSchema` (Phase 2's note): the gather checks them, and the
+  form doesn't need them.
+- **The visual:** a variant, a factory (`allowCustom`, required, no default: the factories are the
+  app's) with its params as JSON text, or a mesh or import with a material (a mesh JSON with one is
+  `toFiles`' error). **World bounds:** the scene's action, delete or disable.
+- **The folder:** the scene's by default (an asset one scene uses), `src/app/characters/` suggested.
+- **"Add to scene" for an entry** (the Create dialog, `debug/`): `CreateFileFormDef.sceneEntry(values,
+  ctx)` → `CreateSceneEntry` `{ list, entry }` (public on `aekasha/debug`), in place of
+  `sceneList`: the dialog offers the checkbox for it ("Appends an entry naming it to …"), refuses an
+  entry id its list has ("“x” is taken in the scene’s characters: another id, or no Add to scene",
+  in "Will create" and on a submit), lists it as "(an entry in characters)" and appends it with
+  `addSceneEntry` after the id lists; `getSceneAdditions` gives such a form its `sceneRefs` alone.
+  The character's entry is `{ id, character, position }`, its id the asset's.
+- **The debug camera's target:** `CreateContext.viewTarget` (optional), read at the dialog's open
+  from `CameraDebugStorage.ts`' new `readDebugCameraTarget(sceneId)` (the saved orbit target: where
+  it last looked, also while it's off; null without one, the origin then). The entry stands on it:
+  `y` + half the height + 0.2 m, to a centimetre.
+- **Tests:** `createForms.test.ts` (five examples: the default bindings, a tank on an input map with
+  tuned config, a camera-relative one with an imported visual, an app brain's params, no brain;
+  `checkFileForm` also runs a `sceneEntry`'s entry through the scene schema),
+  `_dbg__CreateDialog.test.ts` (the entry at the target, its id taken), `_dbg__CreateFiles.test.ts`
+  (`getSceneAdditions`), `engineImports.test.ts`' list.
+
+As built (step 2):
+
+- **The save source** (`features/character/debug/_dbg__CharacterSave.ts`, id `characterConfig`,
+  "Character config", registered with the tab): each scene's and character's overrides in
+  `AEK_debugCharConfig` (`getAllSavedCharacterConfigs`, new in `_dbg__CharacterConfigOverrides.ts`,
+  by config key, a renamed key mapped) are one `SCENE` change. Its file is the character asset's
+  (`findCharacterConfigFile`: the development data's scene entry names it by `character`, the
+  `characters` section has its `__sourcePath`); the build is the scene's latest save entry with the
+  config in its controller (the latest's when of the resolved kind, else a new one of that kind),
+  pruned against the file with the controller's `kind` put back (an entry's controller needs it).
+  Phase 3's merge reads it key by key. `onSaved` clears the keys it saved
+  (`clearSavedCharacterConfigKeys`), keeping any other.
+- **Not saveable**, with the reason in the save menu: a character the scene JSON doesn't have
+  ("made in code: Copy changes"), a controller other than `DYNAMIC_CHARACTER`, a scene not in the
+  data, an asset without a file, an asset two or more of the scene's characters name (its save
+  entry is the asset's in the scene, so it would tune them all: the course's `courseStation`),
+  and an **inline** character ("give it a *.character.json"): its
+  config would be a whole-file write of the scene JSON, which the save can't fold with another
+  change's save entry for the same file (`foldWrite`), and a scene save entry replaces its
+  `characters` whole. Decided in review: they stay unsaveable (moving one into its own
+  `*.character.json` makes it saveable).
+- **The source rows** (the edit window's last rows, read on every refresh): Origin, File (the
+  asset's file, or an inline character's scene entry) and Scene entry (the scene JSON at
+  `"id": "<id>"`, when the asset has a file of its own); `findCharacterSources`.
+- **Tests:** `_dbg__CharacterSave.test.ts` (the list and its reasons, the entry over the latest,
+  nothing to write, another kind's controller replaced, the clear, the links),
+  `_dbg__CharacterConfigOverrides.test.ts` (the read and the clear).
+
+### Phase 7: Hub and docs — done
 
 1. The Hub's character page: characters in JSON, the registries, determinism. The debugger page:
    the Create form and saving the config.
-2. `src/_engine/features/character/CLAUDE.md` (the spawn, `DynamicCharacterKind.ts`),
+2. `src/_engine/features/character/CLAUDE.md` (the spawn, `DynamicCharacterKind.ts`, the Create
+   form), `src/_engine/debug/CLAUDE.md`'s Create forms (`sceneEntry`, `viewTarget`, the character
+   form among the feature forms),
    `devTools/gather/CLAUDE.md` (the type, `sceneCharacters.ts`), `spawnImportedAsset`'s `group` on
    the Hub's import page and `src/_engine/kernel/scene/CLAUDE.md`'s load steps, the root
    `CLAUDE.md`'s data pipeline paragraph (a new type), `readme.md` (a new asset JSON type).
    `yarn hub:build`.
+
+As built:
+
+- **The Hub:** the characters page's "Characters in JSON" (the asset, a scene's `characters`,
+  "Made in the load", "Your kinds in JSON") and the sections it touches (`createCharacterOfKind`'s
+  pose and world bounds, debugging, determinism, Key APIs); the debug suite's Character form,
+  saving a character's config, `sceneEntry` and `ctx.viewTarget` for a form of one's own; the
+  scenes and assets page's `*.character.json` row and `characters` in the feature manifest.
+  `spawnImportedAsset`'s `group` went on the physics page's imported models (no Hub page lists the
+  spawn's options as a whole).
+- **The notes:** `features/character/CLAUDE.md`'s new `## Characters in JSON` (covered by the
+  characters page's `aek:covers`) and its Create form, source rows and save source in Character
+  debugging; `debug/CLAUDE.md` (the save source, `sceneEntry`, `viewTarget`, the dialog, the
+  character form); `devTools/gather/CLAUDE.md` (`characters.ts`, `sceneCharacters.ts`, the scene
+  pass's order); `kernel/scene/CLAUDE.md`'s load steps; `features/physics/CLAUDE.md`
+  (`addPhysicsSettleWait`, the import's `group`, `EntityWorldBoundsDataSchema`); the root's data
+  pipeline paragraph and map line; `readme.md`'s characters and state window lines.
 
 ### Phase 8: Versions and done
 

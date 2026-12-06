@@ -85,3 +85,14 @@ export const readCameraDebugData = (
   }
   return currentData[sceneId].cams[appId];
 };
+
+// p846 D4
+/**
+ * The debug camera's saved orbit target in a scene (where it last looked, kept while it's off),
+ * or null when the scene has none saved: where the Create dialog places a new scene object.
+ * @param sceneId the scene whose data to read
+ */
+export const readDebugCameraTarget = (sceneId: string): DebugCamLSProps['target'] | null => {
+  const currentData = lsGetItem(LS_KEY, {}) as CamDebugLSData | null;
+  return currentData?.[sceneId]?.debugCam?.target ?? null;
+};

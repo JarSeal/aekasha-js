@@ -54,6 +54,7 @@ The engine finds every file with one of these suffixes under `src/` by itself:
 | `*.decalSet.json`      | A [decal set](hub:features/terrain#decal-sets-from-blender): an import's meshes drawn as decals.                             |
 | `*.font.json`          | A [font](hub:features/text#fonts): a font file the asset pipeline encodes into a distance field atlas.                       |
 | `*.inputMap.json`      | An [action map](hub:features/input#action-maps): its actions, their names and groups, and their default bindings.            |
+| `*.character.json`     | A [character](hub:features/characters#characters-in-json): its controller and config, brain, visual and world bounds.        |
 
 Each has a Zod schema in `src/_engine/schemas/`. Start a file with a `$schema` line pointing at
 `.schemas/<type>.schema.json`, and your editor checks and autocompletes it as you type.
@@ -261,7 +262,8 @@ materials' `{ textureSet }` and `{ textureSetArray }` inputs too) to texture set
 (`textureSets()`), `fonts` to [text](hub:features/text) (`text()`), `decals` and a material's `decals` to
 [decals](hub:features/decals) (`decals()`), and `worldBounds` (unless
 `null`), `physicsBodies`, `joints` and a mesh's `physics` to
-[physics](hub:features/physics#physics-in-json) (`physics()`). The gatherer writes the features each scene's data uses into the generated data
+[physics](hub:features/physics#physics-in-json) (`physics()`), and `characters` to
+[characters](hub:features/characters#characters-in-json) (`character()`). The gatherer writes the features each scene's data uses into the generated data
 (the scene's `__features`), and `InitEngine` checks every scene, loaded or not, against its
 `features` before anything boots:
 

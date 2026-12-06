@@ -279,18 +279,20 @@ export const getCreateOpenPath = (
   return (code ?? writes[0]).path;
 };
 
-// p842 D8, p843 D3
+// p842 D8, p843 D3, p846 D4
 /**
- * What "Add to scene" appends: the new id to the form's `sceneList`, then its `sceneRefs`, an
- * empty id and one given twice left out. None without a `sceneList`.
+ * What "Add to scene" appends by id: the new id to the form's `sceneList`, then its `sceneRefs`,
+ * an empty id and one given twice left out. A `sceneEntry` form's are its `sceneRefs` alone (its
+ * entry is `sceneEntry`'s); none without either.
  */
 export const getSceneAdditions = (
   def: CreateFileFormDef,
   values: CreateValues,
   ctx: CreateContext
 ): CreateSceneRef[] => {
-  if (!def.sceneList) return [];
-  const refs = [{ list: def.sceneList, id: ctx.id }, ...(def.sceneRefs?.(values, ctx) ?? [])];
+  if (!def.sceneList && !def.sceneEntry) return [];
+  const own = def.sceneList ? [{ list: def.sceneList, id: ctx.id }] : [];
+  const refs = [...own, ...(def.sceneRefs?.(values, ctx) ?? [])];
   return refs.filter(
     (ref, index) =>
       ref.id && refs.findIndex((one) => one.list === ref.list && one.id === ref.id) === index

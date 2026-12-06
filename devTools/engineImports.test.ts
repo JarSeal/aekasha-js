@@ -116,6 +116,10 @@ const ALLOWED_MODULES: Record<string, AllowedModule> = {
     reason:
       'the scatter’s create form, which the create forms’ test runs against the scatter schema (p843 D5); it imports the defaults and collider types (`ScatterSchema.ts`, zod), types and the dialog’s JSON params helpers (`_dbg__CreateFiles.ts`)',
   },
+  'src/_engine/features/character/debug/_dbg__CharacterCreateForm.ts': {
+    reason:
+      'the character’s create form, which the create forms’ test runs against the character schema (p846 D4); it imports types and the dialog’s JSON params helpers (`_dbg__CreateFiles.ts`)',
+  },
   'src/_engine/features/terrain/debug/_dbg__TerrainBlockCreateForm.ts': {
     reason:
       'the terrain block’s create form, which the create forms’ test runs against the terrain block schema (p843 D5); it imports the defaults and collider types (`TerrainBlockSchema.ts`, zod), types and the dialog’s JSON params helpers (`_dbg__CreateFiles.ts`)',

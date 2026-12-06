@@ -237,6 +237,15 @@ describe('the Create dialog without a page (p842 D2, D3)', () => {
     ]);
     // Without a scene list there's nothing to add to
     expect(getSceneAdditions({ ...mesh, sceneList: undefined }, { geo: 'rock' }, ctx)).toEqual([]);
+    // p846 D4: an entry form's are its refs alone (the entry is its own)
+    const placed = {
+      ...mesh,
+      sceneList: undefined,
+      sceneEntry: () => ({ list: 'characters', entry: { id: 'a' } }),
+    };
+    expect(getSceneAdditions(placed, { geo: 'rock' }, ctx)).toEqual([
+      { list: 'geometries', id: 'rock' },
+    ]);
   });
 
   it('names a file relative to the JSON’s folder, as an asset JSON does', () => {

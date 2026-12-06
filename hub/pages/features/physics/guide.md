@@ -288,6 +288,11 @@ properties (Blender's custom properties, the glTF `extras`):
   [batched one](hub:features/mesh-merging#batched-groups-members-that-move).
   [`deriveColliderFromGeometry`](api:deriveColliderFromGeometry) sizes a collider of your own
   from an imported node the same way.
+- `spawnImportedAsset`'s `group: true` spawns the pieces under one group entity at `transform`
+  instead (its app id `entityOpts.appId`, else the import's id), each piece placed relative to
+  it, so the model moves as one object: a [character's visual](hub:features/characters#characters-in-json)
+  is spawned so. The nodes' physics, GPU instances and merges are left out, with a warning.
+  `groupEntityId` in the result is the group's entity.
 
 ## Where the simulation runs
 

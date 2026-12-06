@@ -140,6 +140,18 @@ export type CreateContext = {
   folder: string;
   /** The id typed, `''` before one is */
   id: string;
+  // p846 D4
+  /** Where a new object placed in the scene goes: the debug camera's orbit target (where it last
+   * looked, kept while it's off), null when the scene has none saved */
+  viewTarget?: { x: number; y: number; z: number } | null;
+};
+
+// p846 D4
+/** The entry "Add to scene" appends for a file form's `sceneEntry`: the list and the entry, its
+ * `id` unique in the list */
+export type CreateSceneEntry = {
+  list: string;
+  entry: Record<string, unknown> & { id: string };
 };
 
 /**
@@ -227,6 +239,12 @@ export type CreateFileFormDef<V extends CreateValues = CreateValues> = CreateFor
    * has it already (a mesh's geometry and material, which the scene must list too). Pure, as
    * `toFiles`. */
   sceneRefs?(values: V, ctx: CreateContext): CreateSceneRef[];
+  // p846 D4
+  /** In place of `sceneList`, for an asset a scene places as an entry, not by id (a character:
+   * `characters`' `{ id, character, position }`): the entry "Add to scene" appends (the list made
+   * when missing), its `id` not taken in the list. `sceneRefs` are appended with it. Pure, as
+   * `toFiles`. */
+  sceneEntry?(values: V, ctx: CreateContext): CreateSceneEntry;
   // p844 D1, D2
   /** The folder is `defaultFolder` with the id typed, shown read only (a scene's
    * `src/app/scenes/<id>/`, which the layout rules and its `sceneFile` fix) */

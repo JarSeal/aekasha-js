@@ -85,15 +85,11 @@ const characterSceneIds = new WeakMap<CharacterObject, string>();
 const getCharacterSceneId = (character: CharacterObject) =>
   characterSceneIds.get(character) ?? getCurrentSceneId();
 
-/** The character's saved overrides (in the scene it was created in) by configuration key, or null
- * when it has none. */
-export const getSavedCharacterConfig = (
-  character: CharacterObject
-): Readonly<SavedCharacterConfig> | null => {
-  const sceneId = getCharacterSceneId(character);
-  if (!sceneId) return null;
-  const saved = readSavedConfigs()[sceneId]?.[character.id];
-  if (!isObject(saved)) return null;
+/** A character's saved overrides by configuration key (a renamed key's value only when its new
+ * key has none), or null when it has none. */
+const toConfigByKey = (value: unknown): SavedCharacterConfig | null => {
+  if (!isObject(value)) return null;
+  const saved = value as SavedCharacterConfig;
   const byKey: SavedCharacterConfig = {};
   for (const savedKey of Object.keys(saved)) {
     const key = fromSavedKey(savedKey);
@@ -107,6 +103,48 @@ export const getSavedCharacterConfig = (
     byKey[key] = saved[savedKey];
   }
   return Object.keys(byKey).length ? byKey : null;
+};
+
+/** The character's saved overrides (in the scene it was created in) by configuration key, or null
+ * when it has none. */
+export const getSavedCharacterConfig = (
+  character: CharacterObject
+): Readonly<SavedCharacterConfig> | null => {
+  const sceneId = getCharacterSceneId(character);
+  return sceneId ? toConfigByKey(readSavedConfigs()[sceneId]?.[character.id]) : null;
+};
+
+// p846 D4
+/** Every scene's saved overrides by character id and configuration key (the "Character config"
+ * save source's), the characters without any left out. */
+export const getAllSavedCharacterConfigs = () => {
+  const all: { [sceneId: string]: { [charId: string]: SavedCharacterConfig } } = {};
+  for (const [sceneId, scene] of Object.entries(readSavedConfigs())) {
+    if (!isObject(scene)) continue;
+    for (const [charId, saved] of Object.entries(scene)) {
+      const byKey = toConfigByKey(saved);
+      if (byKey) (all[sceneId] ??= {})[charId] = byKey;
+    }
+  }
+  return all;
+};
+
+// p846 D4
+/** Removes a character's saved overrides of the keys a save wrote into its JSON (a renamed key's
+ * old name too), keeping any other. */
+export const clearSavedCharacterConfigKeys = (
+  sceneId: string,
+  charId: string,
+  keys: readonly string[]
+) => {
+  const all = readSavedConfigs();
+  const saved = all[sceneId]?.[charId];
+  if (!isObject(saved)) return;
+  for (const savedKey of Object.keys(saved)) {
+    const key = fromSavedKey(savedKey);
+    if (key !== null && keys.includes(key)) delete saved[savedKey];
+  }
+  writeSavedConfigs(all);
 };
 
 /** Removes the character's saved overrides (in the scene it was created in). The live values stay:

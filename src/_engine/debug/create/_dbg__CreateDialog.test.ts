@@ -43,6 +43,14 @@ vi.mock(import('../../kernel/scene/Scene'), async (importOriginal) => ({
     }) as unknown as ReturnType<typeof import('../../kernel/scene/Scene').getGeneratedAppData>,
 }));
 const toasts = vi.hoisted(() => [] as { type?: unknown; title?: unknown; message?: unknown }[]);
+// p846 D4: the debug camera's target a scene entry is placed at
+const viewTarget = vi.hoisted(() => ({
+  value: null as { x: number; y: number; z: number } | null,
+}));
+vi.mock(import('../../kernel/camera/debug/CameraDebugStorage'), async (importOriginal) => ({
+  ...(await importOriginal()),
+  readDebugCameraTarget: () => viewTarget.value,
+}));
 vi.mock(import('../DebuggerGUI'), async (importOriginal) => ({
   ...(await importOriginal()),
   addDebugToast: (props: { title?: unknown; message?: unknown }) => {
@@ -888,6 +896,50 @@ describe('“Add to scene” (p842 D8)', () => {
     expect(getField(elem, 'Add to scene Forest')).toBeUndefined();
     // The scene has no folder either: the form's own
     expect(getInput(elem, 'Folder').value).toBe('src/app/cameras/');
+  });
+
+  // p846 D4
+  it('appends a scene entry form’s entry, at the debug camera’s target, its id free in the list', async () => {
+    const PLACED: CreateFormDef = {
+      ...CAMERA,
+      type: 'placed',
+      sceneEntry: (_values, ctx) => ({
+        list: 'characters',
+        entry: { id: ctx.id, character: ctx.id, position: ctx.viewTarget ?? { x: 0, y: 0, z: 0 } },
+      }),
+    };
+    scenes.forest.characters = [{ id: 'runner' }];
+    viewTarget.value = { x: 1, y: 2, z: 3 };
+    try {
+      const elem = await open(PLACED);
+      expect(getField(elem, 'Add to scene Forest')?.textContent).toContain(
+        `Appends an entry naming it to ${SCENE_PATH}`
+      );
+      typeId(elem, 'runner');
+      expect(willCreate(elem)).toEqual([
+        '“runner” is taken in the scene’s characters: another id, or no Add to scene',
+      ]);
+      typeId(elem, 'walker');
+      expect(willCreate(elem)).toEqual([
+        'src/app/scenes/forest/walker.camera.json',
+        `${SCENE_PATH} (an entry in characters)`,
+      ]);
+      await submit(elem);
+      const sent = JSON.parse(files.log[2].slice('write '.length)) as unknown[];
+      expect(sent[1]).toEqual({
+        path: SCENE_PATH,
+        json: {
+          id: 'forest',
+          cameras: ['mainCam'],
+          __saveData: {},
+          characters: [{ id: 'walker', character: 'walker', position: { x: 1, y: 2, z: 3 } }],
+        },
+        expectedHash: 'h1',
+      });
+    } finally {
+      delete scenes.forest.characters;
+      viewTarget.value = null;
+    }
   });
 
   it('keeps the dialog open when the scene JSON changed or went', async () => {

@@ -638,7 +638,11 @@ JSONs as [per-scene overrides](hub:features/scenes-and-assets#per-scene-override
 - While a save runs the Æ button is a spinner, and a second `Ctrl+S` does nothing. The menu's
   items are disabled with the reason when saving is off: no dev file server, or a save history
   size of 0.
-- Characters' configurations aren't saved yet: their state window's "Copy changes" copies them.
+- A character's configuration, edited in its state window, saves into its
+  [character asset](hub:features/characters#characters-in-json)'s entry for the scene. A
+  character made in code, written inline in the scene JSON, or sharing its asset with another of
+  the scene's characters isn't saved (the dialog says which): its state window's "Copy changes"
+  copies the edits.
 
 ### File server settings
 
@@ -697,11 +701,11 @@ of, by group, then **Add to scene…** (see [Adding to a scene](#adding-to-a-sce
 - **Geometry and meshes:** geometry, mesh, imported asset.
 - **Text:** font.
 - **World:** decal set, scatter, terrain block.
-- **Physics:** physics mesh object, physics body (no mesh), joint (see
+- **Physics:** physics mesh object, physics body (no mesh), joint, character (see
   [Physics objects](#physics-objects)).
 
 A type is listed when its feature is installed (a texture set needs `textureSets()`, a scatter
-`instancing()`, the physics objects `physics()`). The tabs have a **Create** button in their heading for their own types: Camera
+`instancing()`, the physics objects `physics()`, a character `character()`). The tabs have a **Create** button in their heading for their own types: Camera
 Controls, Light controls, Fog, Sky box controls and PostFX controls for theirs, Assets for the
 textures, materials, geometries, meshes, imported assets and fonts, Merging for a merge material,
 Text for a font, Decals for a decal set and Physics API controls for the physics objects. The
@@ -837,7 +841,8 @@ font, or a font without its fallback glyph.
 ### Physics objects
 
 The Physics group (on the plus menu, and in the Physics API controls tab's **Create** button)
-makes the [physics objects of a scene's JSON](hub:features/physics#physics-in-json):
+makes the [physics objects of a scene's JSON](hub:features/physics#physics-in-json), and
+characters:
 
 - **Physics mesh object…:** the mesh form, then a body with one collider, written into the new
   mesh JSON's `physics`.
@@ -864,6 +869,20 @@ makes the [physics objects of a scene's JSON](hub:features/physics#physics-in-js
   - **Limits and motor:** an impulse revolute or prismatic joint has them behind their switches,
     a revolute joint's angles in degrees. A multibody joint can only be fixed, revolute, prismatic
     or spherical: any other type is an error on the Type field.
+
+- **Character…:** a [character asset](hub:features/characters#characters-in-json), from the
+  Character controls tab's **Create** button too.
+  - **The controller:** its kind, then the dynamic controller's body plan and its main config
+    keys (height and radius always written, the others only when they differ from the defaults,
+    the steepest slope in degrees). Another kind's params are a JSON object.
+  - **The brain:** none, or a kind. A player brain's input is the engine's default bindings or an
+    input map, then its run and crouch modes, its turn toward the move and a camera-relative
+    brain's camera. Another kind's params are a JSON object, checked by its
+    [registered params schema](hub:features/characters#your-kinds-in-json) when it has one.
+  - **The visual:** a registered visual factory with its params, or a mesh or an import (an
+    import's material too). Then what happens when it leaves the world bounds.
+  - **Add to scene** appends a `characters` entry naming it to the scene JSON, standing where the
+    debug camera looks (its saved orbit target, kept while it's off).
 
 The body and the joint are entries of the scene JSON, not files of their own, so their dialog
 differs from a file's:
@@ -924,6 +943,9 @@ registerCreateForm<{ speed: number }>({
   field is `multiline`.
 - **Scene lists:** `sceneRefs(values)` names the other ids "Add to scene" appends with the new
   one (`{ list: 'materials', id }`), each only when the scene doesn't list it.
+- **A scene entry:** for an asset a scene places as an entry, not by id, `sceneEntry(values, ctx)`
+  takes `sceneList`'s place: the entry "Add to scene" appends (`{ list: 'characters', entry }`,
+  its `id` not taken in the list). `ctx.viewTarget` is where the debug camera looks, to place it.
 - **A tab's Create button:** `tabIds` names the drawer tabs that offer the form.
 - **A fixed folder:** `isFolderFixed` shows `defaultFolder` read only, again on each id change.
 - **What opens and what loads:** `openInEditor: 'CODE'` makes **Create and open** open the file of
@@ -1172,9 +1194,10 @@ the [Quick start](hub:examples/quick-start#check-your-changes) for the commands.
   [physics objects](#physics-objects), and an entity's window shows which JSON its body came from
   (see [Open files in your editor](#open-files-in-your-editor)).
 - The determinism probe (see [Physics](hub:features/physics#deterministic-scene-loads)).
-- A state window per character, with its live data, its configuration edited live, and in-world
-  gizmos for what its controller measures (see
-  [Characters](hub:features/characters#debugging-characters)).
+- A state window per character, with its live data, its configuration edited live and saved into
+  its JSON, and in-world gizmos for what its controller measures. The Character controls tab's
+  **Create** button makes a [character asset](#physics-objects), and a character's window shows
+  its JSON (see [Characters](hub:features/characters#debugging-characters)).
 
 ## About and bug reports
 

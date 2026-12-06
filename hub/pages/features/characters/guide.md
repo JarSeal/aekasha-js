@@ -28,6 +28,95 @@ character. The [character example](hub:examples/character) makes its player like
   `config.values` the live configuration, and its `internal` the tick's memory. Deleting the character's entity,
   any way, deletes the character.
 
+## Characters in JSON
+
+A character can be data, like a scene's meshes: a `*.character.json` asset (the debugger's
+[Create form](hub:features/debug-suite#physics-objects) writes one, or write it by hand), placed
+by a scene JSON's `characters`. The app's `beakedRunner`:
+
+<<< src/app/characters/beakedRunner.character.json
+
+- **`controller`:** its kind and params. `DYNAMIC_CHARACTER`'s are `bodyPlan` (a registered body
+  plan's id, `HUMANOID_CAPSULE` without one) and `config`, the configuration's keys over the
+  defaults. The schema checks each key and its range, so a misspelt key fails the gather.
+- **`brain`** (optional): a kind and its params.
+  - A player brain's `bindings` is `"default"` (the engine's keyboard and gamepad set,
+    [`DEFAULT_DIRECTIONAL_BRAIN_BINDINGS`](api:DEFAULT_DIRECTIONAL_BRAIN_BINDINGS) and
+    [`DEFAULT_TANK_BRAIN_BINDINGS`](api:DEFAULT_TANK_BRAIN_BINDINGS)), the bindings themselves, or
+    `inputMap` with an input map JSON's id in its place. A `bindings` brain's map is the scene's.
+  - A `CAMERA_RELATIVE` brain's `cameraEntityId` is the camera's app id, looked up when the
+    character spawns: a missing one is logged and the character gets no brain.
+- **`visual`:** a registered visual factory and its params (`{ factory, params }`), or a mesh
+  JSON's or an imported asset's id (`{ mesh, material? }`). An import's pieces are spawned as one
+  group, `material` replacing theirs; a mesh JSON with physics, a merge or a material of its own
+  fails the gather.
+- **`worldBounds`** (optional): `DELETE` or `DISABLE` when it leaves the
+  [world bounds](#falling-out-of-the-level). A respawn's callback stays code.
+
+A scene places them in its `characters`:
+
+```json
+"characters": [
+  { "id": "runner", "character": "beakedRunner", "position": { "x": 0, "y": 1, "z": 4 } },
+  {
+    "id": "scout",
+    "name": "Scout",
+    "character": "beakedRunner",
+    "position": { "x": 4, "y": 1, "z": 4 },
+    "rotation": { "x": 0, "y": 1.57, "z": 0 },
+    "brain": { "kind": "WORLD_FIXED", "params": { "inputMap": "player", "runMode": "HOLD" } }
+  }
+]
+```
+
+- **`id`** is the character's, unique in the scene (its visual's app ids are named after it).
+  `character` is an asset's id, or the asset written inline. `position` and `rotation` (Euler XYZ,
+  radians) are where its body's centre starts.
+- **`brain`** replaces the asset's whole, and `null` takes it away. Several characters can name
+  one asset.
+- **A save entry:** an asset's [`__saveData`](hub:features/scenes-and-assets#per-scene-overrides)
+  entry for a scene changes it there. A controller of the same kind merges its params and its
+  config key by key, which is how the debugger saves a character's tuned config.
+
+### Made in the load
+
+A scene's characters are made inside its load, so they start the same way on every visit:
+
+- **Before the scene code** (`assetsLoaded`): each controller kind's code loads, and each
+  character's visual is made, in the list's order. The scene code finds them by their app ids
+  (`beakedCapsule`'s root is `characterVisual-<id>`, and its entity becomes the character's).
+- **After the JSON's meshes** (`objectsCreated`): each body, in the list's order, after the scene
+  code's bodies. Physics waits for them and their controllers before its first step.
+- **What can't be made** (an unknown kind, a visual factory nobody registered, params a kind's
+  schema refuses) is logged naming the scene and the character, and left out.
+
+The app's `characterCourse` makes its stations and its player so: its scene code builds the lanes,
+then puts the follow camera on the player's visual.
+
+### Your kinds in JSON
+
+A character asset names code by id, registered from a feature's install (the app's is
+`AppECSPlugins.ts`):
+
+- **A visual:** [`registerCharacterVisualFactory`](api:registerCharacterVisualFactory). The
+  factory gets the visual's params and `{ characterId, height, radius, sceneId }`, and resolves
+  with the visual's root `Object3D`, made with an entity of its own. The app's `beakedCapsule`
+  loads its module with the first character that uses it:
+
+  ```ts
+  registerCharacterVisualFactory('beakedCapsule', async (params, context) =>
+    (await import('./app/shared/characterVisual')).createBeakedCapsuleVisualAsync(params, context)
+  );
+  ```
+
+- **A body plan:** [`registerCharacterBodyPlan`](api:registerCharacterBodyPlan). `character()`
+  registers `HUMANOID_CAPSULE`.
+- **A brain or controller kind's params:** the gather checks only the engine's kinds; an app
+  kind's params pass through as they are. Give the kind a zod schema with
+  [`registerCharacterBrainParamsSchema`](api:registerCharacterBrainParamsSchema) (or
+  [`registerCharacterControllerParamsSchema`](api:registerCharacterControllerParamsSchema)) from
+  your debug module, and the spawn and the Create form check its params in the debug env.
+
 ## Player brains
 
 A player brain reads an [action map](hub:features/input) and writes the character's intent from
@@ -234,7 +323,8 @@ const player = await createDynamicCharacter({
 ```
 
 `{ ignore: true }` leaves the character to your own fall handling. A character made from data
-(`createCharacterOfKind`) gets its bounds with `setEntityWorldBounds(character.entityId, …)`.
+takes them too: `createCharacterOfKind`'s `worldBounds`, and a
+[character asset's](#characters-in-json) `worldBounds` (`DELETE` or `DISABLE`).
 
 ## Controllers
 
@@ -253,9 +343,10 @@ engine's. Its `state` is what the tick writes, `config.values` the live configur
 `config.onChange` for edits from outside), and `internal` the tick's memory between steps.
 
 Characters can be made from data too:
-[`createCharacterOfKind`](api:createCharacterOfKind) takes a controller kind with its params and
-a brain spec, and resolves with the character once it exists. That's what rebuilds a character
-from a save or a network message. A controller of your own is a kind added to
+[`createCharacterOfKind`](api:createCharacterOfKind) takes a controller kind with its params, a
+brain spec, and where it starts (`position`, `rotation`) with its `worldBounds`, and resolves with
+the character once it exists. That's what rebuilds a character from a save or a network message,
+and what a scene's [JSON characters](#characters-in-json) are made with. A controller of your own is a kind added to
 `CharacterControllerKinds` and registered with
 [`registerControllerKind`](api:registerControllerKind): its factory makes the body with
 [`createCharacter`](api:createCharacter) and sets the character's `controller`.
@@ -278,6 +369,16 @@ over reloads per scene. Its gizmos draw what the controller decides from (veloci
 ground normal, the floor ray, the wall cast, a trail) and its body capsule as the crouch poses
 it (red while standing up is blocked), and can be pinned to stay after the window closes.
 
+- **Its JSON:** a character's edit window shows where it came from, with links to its asset's
+  file and its entry in the scene JSON.
+- **Saving the config:** the Æ menu's Save writes a JSON character's edited config into its
+  asset's entry for the scene ("Character config"), and the page reloads with it. A character
+  made in code, written inline or sharing its asset with another of the scene's characters isn't
+  saved: its state window's "Copy changes" copies the edits.
+- **A new one:** the tab's **Create** button makes a
+  [character asset](hub:features/debug-suite#physics-objects) and adds it to the scene where the
+  debug camera looks.
+
 ## Determinism
 
 On `MAIN_THREAD`, a scene with characters simulates the same way on every visit, given the same
@@ -291,6 +392,8 @@ input (see [Physics](hub:features/physics#deterministic-scene-loads)):
 - Its floor and wall probes are synchronous casts, used in the step that fires them.
 - Player brains read their actions as sampled right before the step, so a key press lands on one
   step whatever the frame rate.
+- A scene's [JSON characters](#made-in-the-load) are made inside its load, in their order, before
+  its first step.
 
 ::: warning Not yet in WORKER_THREAD mode
 With the worker, the controller still ticks on the main thread against the worker's last
@@ -323,6 +426,9 @@ to try: open them with `?isDebug=true&startScene=<id>`.
 - [`createCharacterOfKind`](api:createCharacterOfKind) and
   [`registerControllerKind`](api:registerControllerKind); [`ActorController`](api:ActorController).
 - [`createCharacter`](api:createCharacter): the base a controller builds on, for writing your own.
+- Characters in JSON: [`registerCharacterVisualFactory`](api:registerCharacterVisualFactory),
+  [`registerCharacterBodyPlan`](api:registerCharacterBodyPlan) and
+  [`registerCharacterBrainParamsSchema`](api:registerCharacterBrainParamsSchema).
 - [`CharacterMovementConfig`](api:CharacterMovementConfig) and
   [`DynamicCharacterConfig`](api:DynamicCharacterConfig); [`CharacterBodyPlan`](api:CharacterBodyPlan)
   and [`CharacterCrouchPose`](api:CharacterCrouchPose).
@@ -330,6 +436,7 @@ to try: open them with `?isDebug=true&startScene=<id>`.
 ## Read more
 
 - [Physics](hub:features/physics), which characters are built on.
+- [Scenes and assets](hub:features/scenes-and-assets): the asset JSONs and the scene lists.
 - [Input](hub:features/input): the action maps the player brains read.
 - The API reference: [`aekasha/character`](hub:documentation/aekasha/character).
 
