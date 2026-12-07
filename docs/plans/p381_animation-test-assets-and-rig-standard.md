@@ -1,4 +1,4 @@
-Status: in progress | Phases 0-1 implemented
+Status: in progress | Phases 0-2 implemented
 Category: Animation, Assets
 Epic: p380_animation-epic.md
 Blocks: p382_skinned-import-and-pose-evaluator.md (its test models; the two share a branch)
@@ -373,7 +373,7 @@ masks are written against, and the asset pipeline's handling of skins and clips.
   `gltfAnimationManifest.test.ts` (on `gltfAnimationTestRig.ts`, shared), `generated.test.ts`,
   and the animation side in `settings.test.ts` and `switches.test.ts`.
 
-### Phase 2: The library and the mannequin
+### Phase 2: The library and the mannequin — done
 
 1. The `ualHumanoid` clip GLB: the library's skeleton and the clips on p380's list, with root
    motion (R4; p382 reads the root curves and plays in place without `root`), both packs in one
@@ -487,6 +487,45 @@ masks are written against, and the asset pipeline's handling of skins and clips.
     material turns `vertexColors` on).
   - Its import JSON, and `aekashaMannequin.rig.json`: `ualMannequin`'s roles (the same bone names).
     Output 92.2 KB → 28.6 KB. The build is deterministic (a rebuild is a cache hit).
+- **Step 4, playback** (`devTools/blender/checkUalPlayback.py`, run line in its header; about 20 s;
+  output in `.cache/verify/ualPlayback/`: `report.json` and the renders): the **encoded outputs**
+  (the lock's URLs: resampled, stripped, meshopt-filtered) imported into a background Blender, each
+  mannequin's armature given the library's actions by bone name, every bone reset to rest before a
+  clip (Blender keeps a bone's pose when the next action doesn't key it; a stripped track means the
+  rest pose: so does p382's evaluator). Both play every clip; the walk at `Walk_Fwd_Loop`'s frame
+  10 (the left mannequin Quaternius', the right the Ækasha one):
+
+  ![Both mannequins in Walk_Fwd_Loop, frame 10](images/p381_walkFrame.webp)
+
+  - **The library's output kept no skin**, so Blender imported its joints as empties and nothing
+    could be played by bone name: meshopt's quantize prunes a skin no mesh uses (and the skin is the
+    skeleton's definition for a tool; three's GLTFLoader also marks nodes as bones only from a skin).
+    Fixed in the pipeline: a file without primitives skips `meshopt()` and gets the extension with
+    its filters alone (`compressGeometry`, `gltf.test.ts`, `GLTF_ANIMATION_VERSION` 2), which also
+    ends the `reorder` warning. The output 1.23 MB (+3.4 KB: the bind matrices), its manifest now
+    with the skin.
+  - **The encode's cost, measured** (open question 2): every deform bone's world head on
+    `ualMannequin`'s import against the original Rigify action, every frame of every clip. First
+    run: 68 clips within 0.2-1.5 mm, `Crouch_Idle_Loop` 2.5 mm, the four turns 6.8-8.4 mm and
+    `Turn180_R` 62 mm. Two causes:
+    - gltf-transform's `resample` isn't error-bounded: it drops a key when it lies on the
+      interpolation between the last kept key and the next one (a frame away), so a long smooth
+      change drifts past the tolerance (`Crouch_Idle_Loop`'s 2.5 mm).
+    - The turns are constant-speed yaws on `root` (2.9° a frame, then a hold), so slerp needs only
+      their ends and the corner: 3 keys, exact. But Blender lerps a quaternion's components between
+      keys (nlerp), which bends a 90° or 176° span off slerp's path: the 7-62 mm were Blender's
+      playback of sparse keys, not a wrong asset. (A first check in Node blamed `resample` for
+      0.92° on the turns: it read the output's normalized 16-bit rotations as raw integers.)
+  - **Fixed:** our own reduction, `devTools/assetPipeline/gltfResample.ts`' `resampleBounded`, run
+    by gltf-transform's `resample` transform in place of its own (`GLTF_ANIMATION_VERSION` 3): a key
+    goes only when every source key between the two kept around it is within 1e-4 of their
+    interpolation, a rotation's under **both slerp and nlerp** (and its span's ends under 180°
+    apart), so a clip plays the same whichever a runtime uses (three's mixer slerps; p382's
+    evaluator may nlerp for speed). Tests `gltfResample.test.ts`.
+  - **After the fix:** every clip within 1 mm of the original rig (the largest 0.95 mm,
+    `Hit_Knockback` and `Roll`; the median clip 0.42 mm; the turns 0.3-0.6 mm), the rest of the
+    floor meshopt's 16-bit rotations and 12-bit translations. The output 1,230,200 bytes (1.23 MB,
+    budget 1.3), keyframes 63,521 (+880 against gltf-transform's).
 
 ### Phase 3: The high-poly human
 
@@ -550,6 +589,8 @@ gaps (p386).
    Answered in Phase 0: the `default` skeleton was chosen, so a bake (a second clip GLB, about the
    same size); its `game_engine` one would have been a rename plus a rest correction.
 2. Whether `resample` keeps the library's look (check a fast clip: a slide). Its frame rate is 30
-   fps, every frame keyed (Phase 0).
+   fps, every frame keyed (Phase 0). **Answered in Phase 2 step 4:** with the pipeline's own
+   bounded reduction (gltf-transform's drifts; rotations held under slerp and nlerp), every clip
+   plays within 1 mm of the original rig, meshopt's filters included.
 3. How many clips the template ships: the keep-list against the size budget (the full library is
    for apps that want it, kept in `source/raw/`).

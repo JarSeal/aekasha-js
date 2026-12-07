@@ -110,9 +110,11 @@ const COMPRESSION_EXTENSIONS: [string, ResolvedMeshSettings['codec']][] = [
  *   it is.
  * `simplify` (a triangle ratio) welds and simplifies first. The quantizing ones keep `weightBits`
  * of a skin weight, rounded first so they sum to one, and warn for a mesh they move past the
- * tolerance (`gltfWeights.ts`, p381 Phase 1); Draco keeps 12 (its generic attributes').
+ * tolerance (`gltfWeights.ts`, p381 Phase 1); Draco keeps 12 (its generic attributes'). A file
+ * without primitives (a clip GLB) only gets meshopt's filters, keeping its skin. Exported for its
+ * tests.
  */
-const compressGeometry = async (
+export const compressGeometry = async (
   doc: Document,
   mesh: ResolvedMeshSettings,
   warn: (message: string) => void
@@ -132,7 +134,21 @@ const compressGeometry = async (
     await doc.transform(weld(), simplify({ simplifier: MeshoptSimplifier, ratio: mesh.simplify }));
   }
   if (mesh.codec === 'meshopt') {
-    if (mesh.quantize) {
+    const hasPrimitives = doc
+      .getRoot()
+      .listMeshes()
+      .some((m) => m.listPrimitives().length > 0);
+    if (mesh.quantize && !hasPrimitives) {
+      // A clip GLB (p381): meshopt()'s reorder and quantize have nothing to do, and quantize's
+      // prune would drop the skin no mesh uses, the skeleton's definition for a tool (Blender
+      // imports joints without one as empties). Its filters still compress the clips' data.
+      if (doc.getRoot().listAccessors().length) {
+        doc
+          .createExtension(EXTMeshoptCompression)
+          .setRequired(true)
+          .setEncoderOptions({ method: EXTMeshoptCompression.EncoderMethod.FILTER });
+      }
+    } else if (mesh.quantize) {
       await prepareSkinWeightsAsync(doc, mesh.weightBits, warn);
       await quantizeRecordedAsync(
         doc,

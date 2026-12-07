@@ -6,9 +6,11 @@
 
 /**
  * Bump when what the step writes changes for the same file and settings: the cache key has it
- * (only for a file with animations).
+ * (only for a file with animations). 2: a file without primitives keeps its skin (`gltf.ts`'
+ * `compressGeometry`), so it changed every clip GLB's output. 3: the error-bounded resample
+ * (`gltfResample.ts`).
  */
-export const GLTF_ANIMATION_VERSION = 1;
+export const GLTF_ANIMATION_VERSION = 3;
 
 /** What the step did, as the lock records it */
 export type GLTFAnimationStats = {

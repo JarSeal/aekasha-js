@@ -10,11 +10,13 @@ import {
 import { resample } from '@gltf-transform/functions';
 import { globToRegExp } from './glob';
 import type { GLTFAnimationStats } from './gltfAnimationOptions';
+import { resampleBounded } from './gltfResample';
 import type { ResolvedAnimationSettings } from './settings';
 
 /**
  * A GLB's animation step (p381 Phase 1, `optimize.animation`): the keep-list, the cubic bake, the
- * constant-track strip and gltf-transform's `resample`, in that order, then the samplers'
+ * constant-track strip and gltf-transform's `resample` (with our error-bounded reduction,
+ * `gltfResample.ts`), in that order, then the samplers'
  * accessors shared where their bytes are equal. Each clip keeps its time range, so its duration
  * is the source's.
  */
@@ -346,8 +348,11 @@ export const optimizeGLTFAnimations = async (
   }
   const constant = settings.stripConstantTracks ? stripConstantTracks(doc) : 0;
   if (settings.resample) {
-    // Its cleanup would dedup every accessor of the file, the geometry's too
-    await doc.transform(resample({ tolerance: ANIMATION_TOLERANCE, cleanup: false }));
+    // Its cleanup would dedup every accessor of the file, the geometry's too; its own reduction
+    // isn't error-bounded (`gltfResample.ts`)
+    await doc.transform(
+      resample({ tolerance: ANIMATION_TOLERANCE, cleanup: false, resample: resampleBounded })
+    );
   }
   shareSamplerAccessors(doc);
   const accessorsOut = listSamplerAccessors(doc);

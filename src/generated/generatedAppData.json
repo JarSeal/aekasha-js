@@ -61094,10 +61094,10 @@
       "__sourcePath": "src/toolkit/animations/ualHumanoid/ualHumanoid.importedAsset.json",
       "__fileSize": 4387748,
       "__sourceUrl": "/toolkit/animations/ualHumanoid/ualHumanoid.glb",
-      "__url": "/aek-assets/toolkit/animations/ualHumanoid/ualHumanoid.ad6ec0cc.glb",
+      "__url": "/aek-assets/toolkit/animations/ualHumanoid/ualHumanoid.be15d005.glb",
       "__bytes": {
         "in": 4387748,
-        "out": 1223744
+        "out": 1230200
       },
       "__vramBytes": {
         "in": 0,
@@ -61107,9 +61107,30 @@
         "version": 1,
         "nodes": [
           {
+            "name": "index_04_leaf_l",
+            "index": 0,
+            "parent": 1,
+            "translation": [
+              0,
+              0.0301,
+              0
+            ],
+            "rotation": [
+              0,
+              1,
+              0,
+              0.000004
+            ],
+            "scale": [
+              1,
+              1,
+              1
+            ]
+          },
+          {
             "name": "index_03_l",
             "index": 1,
-            "parent": 1,
+            "parent": 2,
             "translation": [
               0,
               0.0348,
@@ -61130,7 +61151,7 @@
           {
             "name": "index_02_l",
             "index": 2,
-            "parent": 2,
+            "parent": 3,
             "translation": [
               0,
               0.0407,
@@ -61151,7 +61172,7 @@
           {
             "name": "index_01_l",
             "index": 3,
-            "parent": 15,
+            "parent": 20,
             "translation": [
               0.002,
               0.1199,
@@ -61170,9 +61191,30 @@
             ]
           },
           {
+            "name": "middle_04_leaf_l",
+            "index": 4,
+            "parent": 5,
+            "translation": [
+              0,
+              0.034437,
+              0
+            ],
+            "rotation": [
+              0,
+              1,
+              0,
+              0.000004
+            ],
+            "scale": [
+              1,
+              1,
+              1
+            ]
+          },
+          {
             "name": "middle_03_l",
             "index": 5,
-            "parent": 4,
+            "parent": 6,
             "translation": [
               0,
               0.033933,
@@ -61193,7 +61235,7 @@
           {
             "name": "middle_02_l",
             "index": 6,
-            "parent": 5,
+            "parent": 7,
             "translation": [
               0,
               0.042347,
@@ -61214,7 +61256,7 @@
           {
             "name": "middle_01_l",
             "index": 7,
-            "parent": 15,
+            "parent": 20,
             "translation": [
               -0.0004,
               0.1216,
@@ -61233,9 +61275,30 @@
             ]
           },
           {
+            "name": "pinky_04_leaf_l",
+            "index": 8,
+            "parent": 9,
+            "translation": [
+              0,
+              0.028164,
+              0
+            ],
+            "rotation": [
+              0,
+              1,
+              0,
+              0.000004
+            ],
+            "scale": [
+              1,
+              1,
+              1
+            ]
+          },
+          {
             "name": "pinky_03_l",
             "index": 9,
-            "parent": 7,
+            "parent": 10,
             "translation": [
               0,
               0.027665,
@@ -61256,7 +61319,7 @@
           {
             "name": "pinky_02_l",
             "index": 10,
-            "parent": 8,
+            "parent": 11,
             "translation": [
               0,
               0.040291,
@@ -61277,7 +61340,7 @@
           {
             "name": "pinky_01_l",
             "index": 11,
-            "parent": 15,
+            "parent": 20,
             "translation": [
               0.0016,
               0.1077,
@@ -61296,9 +61359,30 @@
             ]
           },
           {
+            "name": "ring_04_leaf_l",
+            "index": 12,
+            "parent": 13,
+            "translation": [
+              0,
+              0.031823,
+              0
+            ],
+            "rotation": [
+              0,
+              1,
+              0,
+              0.000004
+            ],
+            "scale": [
+              1,
+              1,
+              1
+            ]
+          },
+          {
             "name": "ring_03_l",
             "index": 13,
-            "parent": 10,
+            "parent": 14,
             "translation": [
               0,
               0.03092,
@@ -61319,7 +61403,7 @@
           {
             "name": "ring_02_l",
             "index": 14,
-            "parent": 11,
+            "parent": 15,
             "translation": [
               0,
               0.039325,
@@ -61340,7 +61424,7 @@
           {
             "name": "ring_01_l",
             "index": 15,
-            "parent": 15,
+            "parent": 20,
             "translation": [
               -0.0001,
               0.1191,
@@ -61359,9 +61443,30 @@
             ]
           },
           {
+            "name": "thumb_04_leaf_l",
+            "index": 16,
+            "parent": 17,
+            "translation": [
+              0,
+              0.040862,
+              0
+            ],
+            "rotation": [
+              0,
+              0.506178,
+              0,
+              0.862429
+            ],
+            "scale": [
+              1,
+              1,
+              1
+            ]
+          },
+          {
             "name": "thumb_03_l",
             "index": 17,
-            "parent": 13,
+            "parent": 18,
             "translation": [
               0,
               0.049078,
@@ -61382,7 +61487,7 @@
           {
             "name": "thumb_02_l",
             "index": 18,
-            "parent": 14,
+            "parent": 19,
             "translation": [
               0,
               0.04303,
@@ -61403,7 +61508,7 @@
           {
             "name": "thumb_01_l",
             "index": 19,
-            "parent": 15,
+            "parent": 20,
             "translation": [
               0.0228,
               0.0273,
@@ -61424,7 +61529,7 @@
           {
             "name": "hand_l",
             "index": 20,
-            "parent": 16,
+            "parent": 21,
             "translation": [
               0,
               0.272641,
@@ -61445,7 +61550,7 @@
           {
             "name": "lowerarm_l",
             "index": 21,
-            "parent": 17,
+            "parent": 22,
             "translation": [
               0,
               0.27444,
@@ -61466,7 +61571,7 @@
           {
             "name": "upperarm_l",
             "index": 22,
-            "parent": 18,
+            "parent": 23,
             "translation": [
               -0.030072,
               0.218582,
@@ -61487,7 +61592,7 @@
           {
             "name": "clavicle_l",
             "index": 23,
-            "parent": 40,
+            "parent": 50,
             "translation": [
               0.0188,
               0.140554,
@@ -61506,9 +61611,30 @@
             ]
           },
           {
+            "name": "index_04_leaf_r",
+            "index": 24,
+            "parent": 25,
+            "translation": [
+              0,
+              0.0301,
+              0
+            ],
+            "rotation": [
+              0,
+              -1,
+              0,
+              0.000004
+            ],
+            "scale": [
+              1,
+              1,
+              1
+            ]
+          },
+          {
             "name": "index_03_r",
             "index": 25,
-            "parent": 20,
+            "parent": 26,
             "translation": [
               0,
               0.0348,
@@ -61529,7 +61655,7 @@
           {
             "name": "index_02_r",
             "index": 26,
-            "parent": 21,
+            "parent": 27,
             "translation": [
               0,
               0.0407,
@@ -61550,7 +61676,7 @@
           {
             "name": "index_01_r",
             "index": 27,
-            "parent": 34,
+            "parent": 44,
             "translation": [
               -0.002,
               0.1199,
@@ -61569,9 +61695,30 @@
             ]
           },
           {
+            "name": "middle_04_leaf_r",
+            "index": 28,
+            "parent": 29,
+            "translation": [
+              0,
+              0.034437,
+              0
+            ],
+            "rotation": [
+              0,
+              -1,
+              0,
+              0.000004
+            ],
+            "scale": [
+              1,
+              1,
+              1
+            ]
+          },
+          {
             "name": "middle_03_r",
             "index": 29,
-            "parent": 23,
+            "parent": 30,
             "translation": [
               0,
               0.033933,
@@ -61592,7 +61739,7 @@
           {
             "name": "middle_02_r",
             "index": 30,
-            "parent": 24,
+            "parent": 31,
             "translation": [
               0,
               0.042347,
@@ -61613,7 +61760,7 @@
           {
             "name": "middle_01_r",
             "index": 31,
-            "parent": 34,
+            "parent": 44,
             "translation": [
               0.0004,
               0.1216,
@@ -61632,9 +61779,30 @@
             ]
           },
           {
+            "name": "pinky_04_leaf_r",
+            "index": 32,
+            "parent": 33,
+            "translation": [
+              0,
+              0.028164,
+              0
+            ],
+            "rotation": [
+              0,
+              -1,
+              0,
+              0.000004
+            ],
+            "scale": [
+              1,
+              1,
+              1
+            ]
+          },
+          {
             "name": "pinky_03_r",
             "index": 33,
-            "parent": 26,
+            "parent": 34,
             "translation": [
               0,
               0.027665,
@@ -61655,7 +61823,7 @@
           {
             "name": "pinky_02_r",
             "index": 34,
-            "parent": 27,
+            "parent": 35,
             "translation": [
               0,
               0.040291,
@@ -61676,7 +61844,7 @@
           {
             "name": "pinky_01_r",
             "index": 35,
-            "parent": 34,
+            "parent": 44,
             "translation": [
               -0.0016,
               0.1077,
@@ -61695,9 +61863,30 @@
             ]
           },
           {
+            "name": "ring_04_leaf_r",
+            "index": 36,
+            "parent": 37,
+            "translation": [
+              0,
+              0.031823,
+              0
+            ],
+            "rotation": [
+              0,
+              -1,
+              0,
+              0.000004
+            ],
+            "scale": [
+              1,
+              1,
+              1
+            ]
+          },
+          {
             "name": "ring_03_r",
             "index": 37,
-            "parent": 29,
+            "parent": 38,
             "translation": [
               0,
               0.03092,
@@ -61718,7 +61907,7 @@
           {
             "name": "ring_02_r",
             "index": 38,
-            "parent": 30,
+            "parent": 39,
             "translation": [
               0,
               0.039325,
@@ -61739,7 +61928,7 @@
           {
             "name": "ring_01_r",
             "index": 39,
-            "parent": 34,
+            "parent": 44,
             "translation": [
               0.0001,
               0.1191,
@@ -61758,9 +61947,30 @@
             ]
           },
           {
+            "name": "thumb_04_leaf_r",
+            "index": 40,
+            "parent": 41,
+            "translation": [
+              0,
+              0.040862,
+              0
+            ],
+            "rotation": [
+              0,
+              -0.506178,
+              0,
+              0.862429
+            ],
+            "scale": [
+              1,
+              1,
+              1
+            ]
+          },
+          {
             "name": "thumb_03_r",
             "index": 41,
-            "parent": 32,
+            "parent": 42,
             "translation": [
               0,
               0.049078,
@@ -61781,7 +61991,7 @@
           {
             "name": "thumb_02_r",
             "index": 42,
-            "parent": 33,
+            "parent": 43,
             "translation": [
               0,
               0.04303,
@@ -61802,7 +62012,7 @@
           {
             "name": "thumb_01_r",
             "index": 43,
-            "parent": 34,
+            "parent": 44,
             "translation": [
               -0.0228,
               0.0273,
@@ -61823,7 +62033,7 @@
           {
             "name": "hand_r",
             "index": 44,
-            "parent": 35,
+            "parent": 45,
             "translation": [
               0,
               0.27264,
@@ -61844,7 +62054,7 @@
           {
             "name": "lowerarm_r",
             "index": 45,
-            "parent": 36,
+            "parent": 46,
             "translation": [
               0,
               0.27444,
@@ -61865,7 +62075,7 @@
           {
             "name": "upperarm_r",
             "index": 46,
-            "parent": 37,
+            "parent": 47,
             "translation": [
               0.030072,
               0.218582,
@@ -61886,7 +62096,7 @@
           {
             "name": "clavicle_r",
             "index": 47,
-            "parent": 40,
+            "parent": 50,
             "translation": [
               -0.0188,
               0.140554,
@@ -61907,7 +62117,7 @@
           {
             "name": "Head",
             "index": 48,
-            "parent": 39,
+            "parent": 49,
             "translation": [
               0,
               0.082587,
@@ -61928,7 +62138,7 @@
           {
             "name": "neck_01",
             "index": 49,
-            "parent": 40,
+            "parent": 50,
             "translation": [
               0,
               0.172891,
@@ -61949,7 +62159,7 @@
           {
             "name": "spine_03",
             "index": 50,
-            "parent": 41,
+            "parent": 51,
             "translation": [
               0,
               0.141272,
@@ -61970,7 +62180,7 @@
           {
             "name": "spine_02",
             "index": 51,
-            "parent": 42,
+            "parent": 52,
             "translation": [
               0,
               0.124035,
@@ -61991,7 +62201,7 @@
           {
             "name": "spine_01",
             "index": 52,
-            "parent": 51,
+            "parent": 63,
             "translation": [
               0,
               0.138176,
@@ -62010,9 +62220,30 @@
             ]
           },
           {
+            "name": "ball_leaf_l",
+            "index": 53,
+            "parent": 54,
+            "translation": [
+              0,
+              0.0789,
+              0
+            ],
+            "rotation": [
+              0,
+              0,
+              0,
+              1
+            ],
+            "scale": [
+              1,
+              1,
+              1
+            ]
+          },
+          {
             "name": "ball_l",
             "index": 54,
-            "parent": 44,
+            "parent": 55,
             "translation": [
               0,
               0.173301,
@@ -62033,7 +62264,7 @@
           {
             "name": "foot_l",
             "index": 55,
-            "parent": 45,
+            "parent": 56,
             "translation": [
               0,
               0.42948,
@@ -62054,7 +62285,7 @@
           {
             "name": "calf_l",
             "index": 56,
-            "parent": 46,
+            "parent": 57,
             "translation": [
               0,
               0.40031,
@@ -62075,7 +62306,7 @@
           {
             "name": "thigh_l",
             "index": 57,
-            "parent": 51,
+            "parent": 63,
             "translation": [
               0.089,
               0.027771,
@@ -62094,9 +62325,30 @@
             ]
           },
           {
+            "name": "ball_leaf_r",
+            "index": 58,
+            "parent": 59,
+            "translation": [
+              0,
+              0.0789,
+              0
+            ],
+            "rotation": [
+              0,
+              0,
+              0,
+              1
+            ],
+            "scale": [
+              1,
+              1,
+              1
+            ]
+          },
+          {
             "name": "ball_r",
             "index": 59,
-            "parent": 48,
+            "parent": 60,
             "translation": [
               0,
               0.173301,
@@ -62117,7 +62369,7 @@
           {
             "name": "foot_r",
             "index": 60,
-            "parent": 49,
+            "parent": 61,
             "translation": [
               0,
               0.42948,
@@ -62138,7 +62390,7 @@
           {
             "name": "calf_r",
             "index": 61,
-            "parent": 50,
+            "parent": 62,
             "translation": [
               0,
               0.40031,
@@ -62159,7 +62411,7 @@
           {
             "name": "thigh_r",
             "index": 62,
-            "parent": 51,
+            "parent": 63,
             "translation": [
               -0.089,
               0.027771,
@@ -62180,7 +62432,7 @@
           {
             "name": "pelvis",
             "index": 63,
-            "parent": 52,
+            "parent": 64,
             "translation": [
               0,
               0.0501,
@@ -62201,7 +62453,7 @@
           {
             "name": "root",
             "index": 64,
-            "parent": 53,
+            "parent": 65,
             "translation": [
               0,
               0,
@@ -62241,8 +62493,80 @@
             ]
           }
         ],
-        "skins": [],
-        "root": 52,
+        "skins": [
+          {
+            "name": "Armature",
+            "joints": [
+              64,
+              63,
+              52,
+              51,
+              50,
+              23,
+              22,
+              21,
+              20,
+              3,
+              2,
+              1,
+              0,
+              7,
+              6,
+              5,
+              4,
+              11,
+              10,
+              9,
+              8,
+              15,
+              14,
+              13,
+              12,
+              19,
+              18,
+              17,
+              16,
+              47,
+              46,
+              45,
+              44,
+              27,
+              26,
+              25,
+              24,
+              31,
+              30,
+              29,
+              28,
+              35,
+              34,
+              33,
+              32,
+              39,
+              38,
+              37,
+              36,
+              43,
+              42,
+              41,
+              40,
+              49,
+              48,
+              57,
+              56,
+              55,
+              54,
+              53,
+              62,
+              61,
+              60,
+              59,
+              58
+            ],
+            "root": 64
+          }
+        ],
+        "root": 64,
         "clips": [
           {
             "name": "Chest_Open",
