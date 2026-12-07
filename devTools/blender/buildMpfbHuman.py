@@ -447,6 +447,7 @@ GAP_RENDER_POSES = (
     ("Walk_Start_90_R", 16),
     ("Crouch_Turn180_L", 28),
     ("Jump_Start_Running", 18),
+    ("Tumble_Loop", 30),
 )
 RENDER_POSES = (
     ("Idle_Loop", 0),

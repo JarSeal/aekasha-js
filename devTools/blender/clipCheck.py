@@ -31,7 +31,8 @@ def check(rig, action, joins):
     while planted (m/s: the contact's ground speed, the heel or the ball, on frames its foot_ik is
     down and still or swivelling on its ball), the pelvis's speed along the travel, or the facing
     in a clip that turns (its range), and its largest acceleration, and its first and last frames
-    against the clips it joins (the deform bones' heads, root-relative, the largest distance)"""
+    against the clips it joins (the deform bones' heads, root-relative, the largest distance; a join
+    named as the clip is its own frame)"""
     scene, bones = rig.scene, rig.bones
     deform = [b for b in bones if b.bone.use_deform]
     data = rig.armature.animation_data
@@ -89,9 +90,10 @@ def check(rig, action, joins):
     first, _ = heads(action, start)
     last, _ = heads(action, end)
     (join_a, frame_a), (join_b, frame_b) = joins
-    sources = {s.name: s for s in rig.sources.values()}
-    ref_a, _ = heads(bpy.data.actions[join_a], sources[join_a].start + frame_a)
-    ref_b, _ = heads(bpy.data.actions[join_b], sources[join_b].start + frame_b)
+    # A join is a source's frame, or the clip's own (a loop's last frame against its first)
+    starts = {s.name: s.start for s in rig.sources.values()} | {action.name: start}
+    ref_a, _ = heads(bpy.data.actions[join_a], starts[join_a] + frame_a)
+    ref_b, _ = heads(bpy.data.actions[join_b], starts[join_b] + frame_b)
     data.action = None
     rig.clear_pose()
     return {

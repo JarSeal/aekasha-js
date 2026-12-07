@@ -1290,6 +1290,47 @@ gaps (p386).
     19.6 mm and 0.22, the jog 10.5 and 0.07). `mpfbHumanClips.glb` rebuilt byte-identical; its
     renders add `Jump_Start_Running` at frame 18 (the push-off). Rows 1-5's clips rebuilt with the
     same checks across the `Source` and `Rig` additions.
+- **Row 7** (`tumble_loop`; `LiftAir_Fall_Air_Loop` added to the sources). The library's fall loop
+  (39 frames) lies on its back in a V, the legs up in front and the arms up beside the head, the
+  pelvis 0.17 m over the root (it's the pose just before `LiftAir_Fall_Impact`), and barely moves
+  (the hands and feet 3-8 cm over its cycle). No library clip flails (the swim, the lifted idle and
+  the jump loop move their hands as little), so the motion is made:
+  - **No root motion and no turn**: the engine's tumble (`Tumble.ts`) frees the capsule's rotation
+    and the physics turns it, so a clip that turned the root would turn the body twice.
+  - **The body centred** (`body_centre`: the mean of `CENTRE_BONES`' heads, the spine, the arms,
+    the thighs and the feet, no fingers): the pose moved by `torso`'s location and both feet so its
+    centre is where `Idle_Loop`'s first frame has it, 0.47 m up and 0.28 m forward (the centre
+    0.54 → 1.02 m, the pelvis 0.17 → 0.64 m), so a capsule turning about its middle turns the body
+    about its own. The preview's `_low` keeps the library's place, and each has a `_spun` render
+    turning the whole character about a point 0.9 m over its root, as the physics will.
+  - **The flail** (`TUMBLE_*`), layered on the fall's pose over two of its cycles (78 frames,
+    2.6 s), each motion a whole number of cycles in the loop and the sides at different rates, so
+    they drift against each other: each arm circles on a cone tilted out from its pose by as much
+    as it's wide (30°, widening and narrowing by 35%), from the pose out to the side and back (the
+    left 5 times a loop, the right 6, the other way round), its elbow bending up to 55° as it goes
+    out and its wrist flapping 25°; each foot bicycle-kicks (4 and 5 times a loop: pulled in towards
+    its hip up to 0.25 m and kicked 0.15 m across the leg), scissoring 6 cm sideways, its ankle
+    pitching 25°, held within 97% of the leg's length from the hip; the chest twists 12° and bends
+    8°, the head nods 15° and rolls 20°. A bone's turn is in its own posed space, in the rotation
+    mode it's keyed in (`turned_bone`).
+  - **Two first tries:** the cone centred on the arm's pose crossed the face with its inner half,
+    and the elbow, bending most at the pose, brought the hands onto the head. Now the hands keep at
+    least 0.24 m from the head's middle (the library's fall 0.36); the legs run from 0.80 to 0.52 m
+    hip to ankle (their reach 0.83).
+  - **The checks:** the loop's last frame on its first, 0 mm (`clipCheck`'s join may now name the
+    clip itself); no root travel; the planted-slide figures (the left foot, frames 6 and 45) are
+    the flailing foot passing its lowest point, nothing stands.
+  - **Not in it** (test quality): the flail is sines, so it reads as regular up close; no reaction
+    to the turn (the physics' spin doesn't drive the limbs); the fall loop's own breathing is kept
+    under it.
+  - The `.blend`: 3.98 MB.
+  - The encode: the library's 22 clips, channels 4,290 → 1,165, 1.52 MB → 457.1 KB; within 2.68 mm
+    of their source on `ualMannequin` (the tumble 0.57). The MPFB human's (`mpfbHumanGapClips`,
+    3.07 MB → 517.0 KB): within 2.81 mm as played, 0.56 mm the pose alone (the tumble 0.56 both
+    ways, the largest pose-alone figure now); it retargets with the ankle within 60.2 mm
+    (`LiftAir_Fall_Air_Loop` 57.2: the library's floor poses retarget at 50-68). `mpfbHumanClips.glb`
+    rebuilt byte-identical; its renders add `Tumble_Loop` at frame 30. Rows 1-6's clips rebuilt
+    with the same checks across the new source and sampled bones.
 - **Hand edits to the `.blend`** (decided at row 1's review): the build saves a digest of the clips
   it made into the `.blend` (the text `aek_gapClips_digest`: every action's channels, keys and
   interpolations) and refuses to make them again when the committed `.blend`'s clips no longer
