@@ -4,6 +4,6 @@
   "fileName": "./ualHumanoid_gapClips.glb",
   "debugData": {
     "name": "UAL humanoid gap clips",
-    "description": "Test quality: the movement clips Quaternius' Universal Animation Library lacks (walk and jog starts, starts at an angle, stops and the jog pivots so far), made by script from the library's own clips (Idle_Loop, Walk_Fwd_Loop, Jog_Fwd_Loop) on its control rig, with root motion on root, on the library's 65-bone skeleton (no mesh). Our own work, CC0 like the library. Built by devTools/blender/buildUalHumanoid.py (gapClips; the clips in gapClips.py, the machinery in clipSynthesis.py); their source to improve by hand is ualHumanoid_gapClips.blend beside it."
+    "description": "Test quality: the movement clips Quaternius' Universal Animation Library lacks (walk and jog starts, starts at an angle, stops, the jog pivots and crouch turns so far), made by script from the library's own clips (Idle_Loop, Walk_Fwd_Loop, Jog_Fwd_Loop, Crouch_Idle_Loop and the turns in place) on its control rig, with root motion on root, on the library's 65-bone skeleton (no mesh). Our own work, CC0 like the library. Built by devTools/blender/buildUalHumanoid.py (gapClips; the clips in gapClips.py, the machinery in clipSynthesis.py); their source to improve by hand is ualHumanoid_gapClips.blend beside it."
   }
 }

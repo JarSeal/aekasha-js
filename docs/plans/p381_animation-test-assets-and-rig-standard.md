@@ -1193,6 +1193,51 @@ gaps (p386).
     they retarget with the ankle within 4.7 mm walking and 6.9-9.3 jogging, the feet sliding
     0.13-0.16 m/s (the library's walks and jogs 0.09-0.16). `mpfbHumanClips.glb` rebuilt
     byte-identical; its renders add `Walk_Start_90_R` at frame 16 (mid-turn).
+- **Row 5** (`crouch_turn_clips`; `Crouch_Idle_Loop` and the four turns added to the sources). The
+  crouch idle stands in a deep stagger: the left foot 0.22 m ahead of the root, the right 0.66 m
+  behind it **on its toes** (the heel raised by `foot_heel_ik`, `foot_ik` flat on the ground), the
+  pelvis at 0.47 m against the idle's 0.88; it doesn't move its feet. Each crouch turn is the
+  library's standing turn crouched, from and to the crouch idle's first frame:
+  - **The root and timing** the turn's as they are: the yaw on `root` (no travel), `Turn90_*` 61
+    frames (the steps done by frame 32, then a settle), `Turn180_*` 51 (the root at a steady 3.6° a
+    frame).
+  - **The body** (`layered`, new): the crouch idle's first frame with the turn's motion added, its
+    difference from a reference running from the turn's first frame to its last (so the layer adds
+    nothing at either end; `Turn90_L` starts 15 mm off `Idle_Loop`'s frame 0 and ends 62 mm off it). Locations and Euler angles add,
+    quaternions compose in the bone's space; Rigify's switches and `rotation_mode` stay the
+    crouch's, and a bone whose mode the two differ on takes none of it (the crouch idle switches
+    `forearm_fk.R`'s mid-loop). So the head leads the turn, the
+    hips and the weight shift, the knees follow the feet (`thigh_ik`'s twist). The foot roll
+    controls (`FOOT_ROLL`: `foot_heel_ik`, `foot_spin_ik`, `toe_ik`) stay the crouch's: added to
+    the crouch's raised heel, the turn's roll over-pitched the back foot past vertical mid-swing.
+  - **The feet** (`carried`, new): the turn's foot moved as the turn moves it and turned as it
+    turns it on the ground (its pitch and roll the crouch's: the back foot stays on its toes), plus
+    its offset from the turn's stance to the crouch's, turned by the foot's heading at each
+    touchdown and, across a swing, as far as the turn's foot has travelled of it. Two first tries:
+    the offset turned with the heading every frame, so the turn's swivels of a planted foot slid
+    the crouch's along an arc (0.63 m/s); then eased over the swing's frames, so it slid along the
+    ground at lift-off (1.5 m/s) before the foot was up. Over each foot's last swing a correction
+    fades in that lands it in the crouch's stance turned (`Turn90_L`'s left foot lands 3.7 cm and 9°
+    off its start stance turned; the others within 5 mm).
+  - **The checks:** joins 0 mm at both ends of all four. Planted slides at most the library turns'
+    own where the turn swivels or lifts a foot: `Crouch_Turn90_L` 0.13 m/s (the library's 0.37),
+    `_90_R` 0.035; `_180_L` 0.70 on the left foot's end swivel (the library's 0.79) and one frame
+    of 1.4 at the back foot's lift-off (frame 35, 4.7 cm; the library's 0.96 there); `_180_R` 0.51
+    for a frame at a landing (23), 0.33 over 22-24 (the turn swivels the planted foot about its
+    ankle, and the crouch's back foot stands on its ball, which moves 1 cm a frame) and 0.55 on the
+    end swivel (the library's 0.43). The pelvis: 6.0 and 8.2 m/s² in the 90s (the library's 6.5 and
+    8.3); in the 180s it circles the root at a steady speed, as the library's do.
+  - **Not in it** (test quality): no crouch-specific stepping (the steps are the standing turn's,
+    lifted 2-3 cm, now longer for the back foot's 0.66 m stagger), and the crouch idle's breathing is
+    held at its frame 0 through the turn.
+  - The `.blend`: 3.59 MB.
+  - Reviewed (2026-12-07, videos of each clip): kept as built.
+  - The encode: the library's 20 clips, channels 3,900 → 1,062, 1.35 MB → 402.7 KB; within 2.68 mm
+    of their source on `ualMannequin` (the crouch turns 0.26-0.33). The MPFB human's
+    (`mpfbHumanGapClips`, 2.75 MB → 458.5 KB): within 2.81 mm as played, 0.55 mm the pose alone
+    (the crouch turns 0.29-0.50); they retarget with the ankle within 12.9-21.4 mm and the feet
+    sliding 0.04-0.16 m/s (the library's crouches 12.4-21.9 mm, 0.13-0.19). `mpfbHumanClips.glb`
+    rebuilt byte-identical; its renders add `Crouch_Turn180_L` at frame 28 (mid-turn).
 - **Hand edits to the `.blend`** (decided at row 1's review): the build saves a digest of the clips
   it made into the `.blend` (the text `aek_gapClips_digest`: every action's channels, keys and
   interpolations) and refuses to make them again when the committed `.blend`'s clips no longer

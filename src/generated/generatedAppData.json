@@ -63817,15 +63817,15 @@
       "fileName": "./ualHumanoid_gapClips.glb",
       "debugData": {
         "name": "UAL humanoid gap clips",
-        "description": "Test quality: the movement clips Quaternius' Universal Animation Library lacks (walk and jog starts, starts at an angle, stops and the jog pivots so far), made by script from the library's own clips (Idle_Loop, Walk_Fwd_Loop, Jog_Fwd_Loop) on its control rig, with root motion on root, on the library's 65-bone skeleton (no mesh). Our own work, CC0 like the library. Built by devTools/blender/buildUalHumanoid.py (gapClips; the clips in gapClips.py, the machinery in clipSynthesis.py); their source to improve by hand is ualHumanoid_gapClips.blend beside it."
+        "description": "Test quality: the movement clips Quaternius' Universal Animation Library lacks (walk and jog starts, starts at an angle, stops, the jog pivots and crouch turns so far), made by script from the library's own clips (Idle_Loop, Walk_Fwd_Loop, Jog_Fwd_Loop, Crouch_Idle_Loop and the turns in place) on its control rig, with root motion on root, on the library's 65-bone skeleton (no mesh). Our own work, CC0 like the library. Built by devTools/blender/buildUalHumanoid.py (gapClips; the clips in gapClips.py, the machinery in clipSynthesis.py); their source to improve by hand is ualHumanoid_gapClips.blend beside it."
       },
       "__sourcePath": "src/toolkit/animations/ualHumanoid/ualHumanoid_gapClips.importedAsset.json",
-      "__fileSize": 1112728,
+      "__fileSize": 1345080,
       "__sourceUrl": "/toolkit/animations/ualHumanoid/ualHumanoid_gapClips.glb",
-      "__url": "/aek-assets/toolkit/animations/ualHumanoid/ualHumanoid_gapClips.481483b3.glb",
+      "__url": "/aek-assets/toolkit/animations/ualHumanoid/ualHumanoid_gapClips.2b5d7f71.glb",
       "__bytes": {
-        "in": 1112728,
-        "out": 340716
+        "in": 1345080,
+        "out": 402712
       },
       "__vramBytes": {
         "in": 0,
@@ -65296,6 +65296,74 @@
         ],
         "root": 64,
         "clips": [
+          {
+            "name": "Crouch_Turn180_L",
+            "duration": 1.666667,
+            "frameRate": 30,
+            "frames": 50,
+            "tracks": 51,
+            "rootMotion": {
+              "delta": [
+                0,
+                0,
+                0
+              ],
+              "distance": 0,
+              "speed": 0,
+              "turn": 3.1416
+            }
+          },
+          {
+            "name": "Crouch_Turn180_R",
+            "duration": 1.666667,
+            "frameRate": 30,
+            "frames": 50,
+            "tracks": 51,
+            "rootMotion": {
+              "delta": [
+                0,
+                0,
+                0
+              ],
+              "distance": 0,
+              "speed": 0,
+              "turn": -3.1416
+            }
+          },
+          {
+            "name": "Crouch_Turn90_L",
+            "duration": 2,
+            "frameRate": 30,
+            "frames": 60,
+            "tracks": 51,
+            "rootMotion": {
+              "delta": [
+                0,
+                0,
+                0
+              ],
+              "distance": 0,
+              "speed": 0,
+              "turn": 1.5708
+            }
+          },
+          {
+            "name": "Crouch_Turn90_R",
+            "duration": 2,
+            "frameRate": 30,
+            "frames": 60,
+            "tracks": 51,
+            "rootMotion": {
+              "delta": [
+                0,
+                0,
+                0
+              ],
+              "distance": 0,
+              "speed": 0,
+              "turn": -1.5708
+            }
+          },
           {
             "name": "Jog_Pivot_L",
             "duration": 2.733333,
@@ -75769,12 +75837,12 @@
         "description": "Test quality: ualHumanoid_gapClips' clips (our own movement clips for the library's gaps, CC0) retargeted onto mpfbHuman's skeleton in Blender and baked per frame, as mpfbHumanClips is: root motion on ground, the face and toe bones at rest; the skeleton, no mesh. Built from ualHumanoid_gapClips.glb by devTools/blender/buildMpfbHuman.py (clips; the retarget in retarget.py)."
       },
       "__sourcePath": "src/toolkit/models/characters/mpfbHuman/mpfbHumanGapClips.importedAsset.json",
-      "__fileSize": 2251848,
+      "__fileSize": 2751312,
       "__sourceUrl": "/toolkit/models/characters/mpfbHuman/mpfbHumanGapClips.glb",
-      "__url": "/aek-assets/toolkit/models/characters/mpfbHuman/mpfbHumanGapClips.5f682f7b.glb",
+      "__url": "/aek-assets/toolkit/models/characters/mpfbHuman/mpfbHumanGapClips.e86b5483.glb",
       "__bytes": {
-        "in": 2251848,
-        "out": 390796
+        "in": 2751312,
+        "out": 458484
       },
       "__vramBytes": {
         "in": 0,
@@ -79423,6 +79491,74 @@
         ],
         "root": 163,
         "clips": [
+          {
+            "name": "Crouch_Turn180_L",
+            "duration": 1.666667,
+            "frameRate": 30,
+            "frames": 50,
+            "tracks": 55,
+            "rootMotion": {
+              "delta": [
+                0,
+                0,
+                0
+              ],
+              "distance": 0,
+              "speed": 0,
+              "turn": 3.1416
+            }
+          },
+          {
+            "name": "Crouch_Turn180_R",
+            "duration": 1.666667,
+            "frameRate": 30,
+            "frames": 50,
+            "tracks": 55,
+            "rootMotion": {
+              "delta": [
+                0,
+                0,
+                0
+              ],
+              "distance": 0,
+              "speed": 0,
+              "turn": -3.1416
+            }
+          },
+          {
+            "name": "Crouch_Turn90_L",
+            "duration": 2,
+            "frameRate": 30,
+            "frames": 60,
+            "tracks": 55,
+            "rootMotion": {
+              "delta": [
+                0,
+                0,
+                0
+              ],
+              "distance": 0,
+              "speed": 0,
+              "turn": 1.5708
+            }
+          },
+          {
+            "name": "Crouch_Turn90_R",
+            "duration": 2,
+            "frameRate": 30,
+            "frames": 60,
+            "tracks": 55,
+            "rootMotion": {
+              "delta": [
+                0,
+                0,
+                0
+              ],
+              "distance": 0,
+              "speed": 0,
+              "turn": -1.5708
+            }
+          },
           {
             "name": "Jog_Pivot_L",
             "duration": 2.733333,

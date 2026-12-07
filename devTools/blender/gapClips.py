@@ -18,6 +18,9 @@ output; how a clip is sampled, blended, placed and keyed is `clipSynthesis.py`'s
 - **Starts at an angle** (`turn_start_clips`): a forward start turned about the standing foot's ball
   over the other foot's swing (`pivot_turn`); the foot on the turn's side steps first, so a left
   turn starts with a turning step of the left foot round the right foot's ball (`turn_step`).
+- **Crouch turns** (`crouch_turn_clips`): the library's standing turns crouched, their root's yaw
+  and timing as they are; the body the crouch idle's first frame with the turn's motion layered on
+  (`layered`), the feet the turn's carried onto the crouch's stance (`carried`).
 """
 
 import itertools
@@ -27,6 +30,7 @@ from mathutils import Matrix, Quaternion, Vector
 
 from clipCheck import check
 from clipSynthesis import (
+    CHANNEL,
     REPLANT_FRAMES,
     SIDES,
     Feet,
@@ -38,6 +42,7 @@ from clipSynthesis import (
     ball_point,
     ease_root,
     foot_down,
+    foot_heading,
     pivot_turn,
     placed,
     smootherstep,
@@ -46,10 +51,16 @@ from clipSynthesis import (
     swing_window,
     track_frame,
     turn_about,
+    wrap_angle,
+    yaw_rotation,
 )
 
 # The library's clips the gap clips are made from
-SOURCES = ("Idle_Loop", "Walk_Fwd_Loop", "Jog_Fwd_Loop")
+SOURCES = ("Idle_Loop", "Walk_Fwd_Loop", "Jog_Fwd_Loop", "Crouch_Idle_Loop", "Turn90_L", "Turn90_R", "Turn180_L", "Turn180_R")
+# The crouch turns and the standing turns they're made from
+CROUCH_TURNS = {f"Crouch_{turn}": turn for turn in ("Turn90_L", "Turn90_R", "Turn180_L", "Turn180_R")}
+# The foot roll controls (under foot_ik): a crouch turn keeps the crouch's, its back foot on its toes
+FOOT_ROLL = tuple(f"{bone}.{side}" for bone in ("foot_heel_ik", "foot_spin_ik", "toe_ik") for side in ("L", "R"))
 # The frames a stop holds its final stance
 STOP_HOLD = 4
 # A foot is flat once its ball is this close to its lowest after a heel strike
@@ -341,6 +352,116 @@ def turn_start_clips(rig, idle, walk, jog, walk_start, outside=False):
     return made
 
 
+def layered(base, base_frame, source, frame, k, keep=()):
+    """Every channel of `base` at `base_frame` with `source`'s motion at `frame` added: its difference
+    from a reference running from its first frame to its last (by `k`, 0 to 1), so the layer adds
+    nothing at either end. Locations, scales and Euler angles add (the angles the short way),
+    quaternions compose in the bone's space; Rigify's switches and `rotation_mode` stay `base`'s, and
+    a bone whose `rotation_mode` the two differ on (anywhere in `source`), or named in `keep`, takes
+    none of it. A channel only `source` keys is its own"""
+    first, last = source.start, source.end
+    still = set(keep)
+    for key in base.channels:
+        if key[0].endswith(".rotation_mode") and key in source.channels:
+            mode = round(base.value(key, base_frame))
+            if any(round(v) != mode for v in source.channels[key]):
+                still.add(CHANNEL.match(key[0]).group(1))
+    values, quaternions = {}, set()
+    for key in set(base.channels) | set(source.channels):
+        path = key[0]
+        if key not in base.channels:
+            values[key] = source.value(key, frame)
+            continue
+        value = base.value(key, base_frame)
+        if key not in source.channels or CHANNEL.match(path).group(1) in still:
+            values[key] = value
+        elif path.endswith(".rotation_quaternion"):
+            quaternions.add(path)
+        elif path.endswith((".location", ".scale")):
+            a, b = source.value(key, first), source.value(key, last)
+            values[key] = value + source.value(key, frame) - (a + (b - a) * k)
+        elif path.endswith(".rotation_euler"):
+            a, b = source.value(key, first), source.value(key, last)
+            reference = a + wrap_angle(b - a) * k
+            values[key] = value + wrap_angle(source.value(key, frame) - reference)
+        else:
+            values[key] = value
+    for path in quaternions:
+
+        def q(of, f):
+            return Quaternion([of.value((path, i), f) for i in range(4)]).normalized()
+
+        reference = q(source, first).slerp(q(source, last), k)
+        turned = (q(base, base_frame) @ reference.inverted() @ q(source, frame)).normalized()
+        for i in range(4):
+            values[(path, i)] = turned[i]
+    return values
+
+
+def carried(source, side, onto, angle):
+    """`source`'s foot `side` per frame (position, rotation) carried onto `onto` (a place at the
+    source's first frame): moved as the source moves it, turned as it turns it on the ground (its
+    pitch and roll `onto`'s: a crouch's back foot stays on its toes), its offset from where the source
+    stands it first turned by the foot's heading at its touchdown, across a swing as far as the source
+    foot has travelled of it, so a planted foot stays put (the source's swivels pivot it as they do
+    the source's) and the offset turns while the foot is in the air; over its last swing a
+    correction fades in that lands it at `onto` turned by `angle` (radians, + to the left) about the
+    origin, where the clip's root ends"""
+    p0, r0 = split(source.foot_at(side, source.start))
+    offset = onto[0] - p0
+    places = [split(source.foot_at(side, f)) for f in range(source.start, source.end + 1)]
+    down = [source.planted(side, f) for f in range(source.start, source.end + 1)]
+    lands = [0] + [t for t in range(1, len(down)) if down[t] and not down[t - 1]]
+    if len(lands) < 2:
+        raise SystemExit(f"{source.name}: the {side} foot never steps")
+    lifts = [max(t for t in range(land) if down[t] and not down[t + 1]) for land in lands[1:]]
+    # The offset's turn: each contact's heading at touchdown, from one to the next over a swing as the
+    # source foot travels it (its distance on the ground from where it lifted, never back)
+    held = [wrap_angle(foot_heading(places[land][1]) - foot_heading(r0)) for land in lands]
+    turns, k = [], 0.0
+    for t in range(len(places)):
+        n = sum(1 for land in lands[1:] if land <= t)
+        if n < len(lifts) and t > lifts[n]:
+            a, b = places[lifts[n]][0].xy, places[lands[n + 1]][0].xy
+            k = max(k, min((places[t][0].xy - a).length / max((b - a).length, 1e-6), 1.0))
+            turns.append(held[n] + wrap_angle(held[n + 1] - held[n]) * k)
+        else:
+            turns.append(held[n])
+            k = 0.0
+    have = []
+    for (position, rotation), spin in zip(places, turns):
+        heading = yaw_rotation(wrap_angle(foot_heading(rotation) - foot_heading(r0)))
+        have.append((position + yaw_rotation(spin) @ offset, (heading @ onto[1]).normalized()))
+    turn = yaw_rotation(angle)
+    move, spin = turn @ onto[0] - have[-1][0], turn @ onto[1] @ have[-1][1].inverted()
+    lift, land = lifts[-1], lands[-1]
+    feet = []
+    for t, (position, rotation) in enumerate(have):
+        k = smootherstep((t - lift) / (land - lift))
+        feet.append((position + move * k, (Quaternion().slerp(spin, k) @ rotation).normalized()))
+    return feet
+
+
+def crouch_turn_clips(rig, crouch):
+    """Row 5: the crouch turns in place (`Crouch_Turn90_L` … `Crouch_Turn180_R`), each the library's
+    standing turn crouched, from and to the crouch idle's first frame: the turn's root (its yaw on
+    `root`, the timing as it is), the body the crouch idle's first frame with the turn's motion
+    layered on (`layered`: the head leading, the hips and the weight shifting, the knees following
+    the feet), the feet the turn's carried onto the crouch's stance (`carried`)"""
+    made = {}
+    for name, turn_name in CROUCH_TURNS.items():
+        turn = rig.sources[turn_name]
+        angle = turn.root_at(turn.end).to_euler().z
+        feet = {side: carried(turn, side, rig.idle_place(crouch, side), angle) for side in SIDES}
+        count = turn.end - turn.start + 1
+        frames = []
+        for t in range(count):
+            values = layered(crouch, crouch.start, turn, turn.start + t, smootherstep(t / (count - 1)), FOOT_ROLL)
+            frames.append(Frame(values, turn.root_at(turn.start + t), {side: feet[side][t] for side in SIDES}))
+        made[name] = (frames, {"joins": [(crouch.name, 0), (crouch.name, 0)]})
+    return made
+
+
 def build(armature, actions, progress):
     """The gap clips, in the table's order (p381 Phase 5): `actions` the library's SOURCES by name;
     returns the new actions and each one's check"""
@@ -355,6 +476,7 @@ def build(armature, actions, progress):
     made.update(jog_clips(rig, idle, walk, jog))
     made.update(pivot_clips(rig, walk, jog))
     made.update(turn_start_clips(rig, idle, walk, jog, made["Walk_Start_Fwd"]))
+    made.update(crouch_turn_clips(rig, rig.sources["Crouch_Idle_Loop"]))
     clips, report = [], {}
     for name, (frames, info) in made.items():
         action = rig.bake(name, frames)
