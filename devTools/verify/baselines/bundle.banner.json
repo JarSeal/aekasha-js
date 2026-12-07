@@ -35,15 +35,15 @@
     },
     "assets/banner.embed.js": {
       "bytes": 983161,
-      "gzip": 275607
+      "gzip": 275609
     },
     "assets/banner.js": {
       "bytes": 483,
-      "gzip": 343
+      "gzip": 338
     },
     "assets/bannerAether.tsl.js": {
       "bytes": 407,
-      "gzip": 289
+      "gzip": 288
     },
     "assets/basis_transcoder.js": {
       "bytes": 57529,
@@ -55,7 +55,7 @@
     },
     "assets/BrowserBehavior.js": {
       "bytes": 14115,
-      "gzip": 4452
+      "gzip": 4451
     },
     "assets/BufferGeometryUtils.js": {
       "bytes": 2284,
@@ -63,11 +63,11 @@
     },
     "assets/DeviceBenchmark.js": {
       "bytes": 13838,
-      "gzip": 5871
+      "gzip": 5869
     },
     "assets/DeviceCapabilities.js": {
       "bytes": 18922,
-      "gzip": 7375
+      "gzip": 7376
     },
     "assets/DeviceObserver.js": {
       "bytes": 2731,
@@ -95,19 +95,19 @@
     },
     "assets/DRACOLoader.js": {
       "bytes": 7637,
-      "gzip": 3098
+      "gzip": 3099
     },
     "assets/Fullscreen.js": {
       "bytes": 880,
-      "gzip": 483
+      "gzip": 482
     },
     "assets/GeometryMerge.js": {
       "bytes": 8253,
-      "gzip": 3428
+      "gzip": 3430
     },
     "assets/GeometryTransfer.js": {
       "bytes": 1934,
-      "gzip": 862
+      "gzip": 861
     },
     "assets/GeometryTransfer.js@AssetsWorker": {
       "bytes": 2051,
@@ -115,15 +115,15 @@
     },
     "assets/GLTFLoader.js": {
       "bytes": 47088,
-      "gzip": 14024
+      "gzip": 14023
     },
     "assets/HDRLoader.js": {
       "bytes": 3407,
-      "gzip": 1633
+      "gzip": 1632
     },
     "assets/ImportRegistry.js": {
       "bytes": 20489,
-      "gzip": 8242
+      "gzip": 8247
     },
     "assets/InputMapLoad.js": {
       "bytes": 21668,
@@ -131,7 +131,7 @@
     },
     "assets/KTX2Loader.js": {
       "bytes": 60312,
-      "gzip": 24504
+      "gzip": 24505
     },
     "assets/LodChainGLTF.js": {
       "bytes": 2210,
@@ -151,7 +151,7 @@
     },
     "assets/TextureInputResolvers.js": {
       "bytes": 3306,
-      "gzip": 1372
+      "gzip": 1371
     },
     "assets/three.core.js": {
       "bytes": 199218,
@@ -159,7 +159,7 @@
     },
     "assets/three.module.js": {
       "bytes": 220,
-      "gzip": 183
+      "gzip": 181
     },
     "assets/three.module.js@AssetsWorker": {
       "bytes": 218,
@@ -167,14 +167,14 @@
     },
     "banner.embed.js": {
       "bytes": 251,
-      "gzip": 212
+      "gzip": 211
     }
   },
   "main": {
     "chunk": "assets/banner.embed.js",
     "modules": 70,
     "minified": 1007865,
-    "gzip": 281951
+    "gzip": 281950
   },
   "mainGroups": {
     "_engine/kernel/assets": {
@@ -190,7 +190,7 @@
     "_engine/kernel/config": {
       "modules": 1,
       "minified": 2429,
-      "gzip": 1081
+      "gzip": 1080
     },
     "_engine/kernel/ecs": {
       "modules": 6,

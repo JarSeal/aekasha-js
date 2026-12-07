@@ -1,4 +1,4 @@
-Status: in progress | Phases 1-7 implemented
+Status: implemented (Phases 1-8)
 Category: Character, Assets
 Epic: p840_create-and-save-item-or-entity.md
 Related: _DONE_p845_physics-objects-in-scene-json.md (the data collider and world bounds shapes, the spawn pattern; now `src/_engine/features/physics/CLAUDE.md`'s Physics objects in JSON), `src/_engine/features/character/CLAUDE.md` (actors, the kind registries, the dynamic controller), `src/_engine/features/physics/CLAUDE.md` (deterministic loads), p428_character-determinism-in-worker-targets.md
@@ -490,7 +490,7 @@ As built:
   (`addPhysicsSettleWait`, the import's `group`, `EntityWorldBoundsDataSchema`); the root's data
   pipeline paragraph and map line; `readme.md`'s characters and state window lines.
 
-### Phase 8: Versions and done
+### Phase 8: Versions and done — done
 
 `package.json` (an engine minor, an app minor), `CHANGELOG.md` (Engine, App, Project), and
 `yarn checkVersions --against main`. Mark the plan done.

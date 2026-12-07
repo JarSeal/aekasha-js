@@ -3,7 +3,7 @@
   "chunks": {
     "assets/Announcer.js": {
       "bytes": 2435,
-      "gzip": 1249
+      "gzip": 1248
     },
     "assets/AssetsSwitchGLTF.js": {
       "bytes": 154774,
@@ -55,7 +55,7 @@
     },
     "assets/DeviceBenchmark.js": {
       "bytes": 13882,
-      "gzip": 5898
+      "gzip": 5897
     },
     "assets/DeviceCapabilities.js": {
       "bytes": 18108,
@@ -87,7 +87,7 @@
     },
     "assets/DRACOLoader.js": {
       "bytes": 7636,
-      "gzip": 3099
+      "gzip": 3098
     },
     "assets/Fullscreen.js": {
       "bytes": 879,
@@ -99,7 +99,7 @@
     },
     "assets/GeometryTransfer.js": {
       "bytes": 1933,
-      "gzip": 864
+      "gzip": 866
     },
     "assets/GeometryTransfer.js@AssetsWorker": {
       "bytes": 2051,
@@ -111,7 +111,7 @@
     },
     "assets/HDRLoader.js": {
       "bytes": 3406,
-      "gzip": 1633
+      "gzip": 1632
     },
     "assets/hsva.js": {
       "bytes": 6262,
@@ -143,7 +143,7 @@
     },
     "assets/ImportRegistry.js": {
       "bytes": 20490,
-      "gzip": 8244
+      "gzip": 8247
     },
     "assets/InputMapLoad.js": {
       "bytes": 21667,
@@ -175,7 +175,7 @@
     },
     "assets/TextureInputResolvers.js": {
       "bytes": 3306,
-      "gzip": 1369
+      "gzip": 1371
     },
     "assets/three.core.js": {
       "bytes": 199218,
@@ -183,7 +183,7 @@
     },
     "assets/three.module.js": {
       "bytes": 219,
-      "gzip": 182
+      "gzip": 183
     },
     "assets/three.module.js@AssetsWorker": {
       "bytes": 218,
@@ -195,7 +195,7 @@
     },
     "assets/uiKit.embed.js": {
       "bytes": 981608,
-      "gzip": 275061
+      "gzip": 275063
     },
     "assets/uiKitEmbed.css": {
       "bytes": 17865,
@@ -203,7 +203,7 @@
     },
     "assets/uiKitEmbed.js": {
       "bytes": 46125,
-      "gzip": 16768
+      "gzip": 16766
     },
     "assets/uiKitEmbedData.css": {
       "bytes": 24393,
@@ -211,7 +211,7 @@
     },
     "assets/uiKitEmbedData.js": {
       "bytes": 50923,
-      "gzip": 19040
+      "gzip": 19039
     },
     "assets/uiKitEmbedForm.css": {
       "bytes": 24089,
@@ -219,7 +219,7 @@
     },
     "assets/uiKitEmbedForm.js": {
       "bytes": 47767,
-      "gzip": 18111
+      "gzip": 18110
     },
     "assets/uiKitEmbedGame.css": {
       "bytes": 13897,
@@ -227,18 +227,18 @@
     },
     "assets/uiKitEmbedGame.js": {
       "bytes": 23085,
-      "gzip": 8627
+      "gzip": 8625
     },
     "uiKit.embed.js": {
       "bytes": 249,
-      "gzip": 211
+      "gzip": 212
     }
   },
   "main": {
     "chunk": "assets/uiKit.embed.js",
     "modules": 71,
     "minified": 1006036,
-    "gzip": 281292
+    "gzip": 281291
   },
   "mainGroups": {
     "_engine/kernel/assets": {
@@ -254,7 +254,7 @@
     "_engine/kernel/config": {
       "modules": 1,
       "minified": 2434,
-      "gzip": 1085
+      "gzip": 1084
     },
     "_engine/kernel/ecs": {
       "modules": 6,
