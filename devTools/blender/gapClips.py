@@ -15,8 +15,12 @@ output; how a clip is sampled, blended, placed and keyed is `clipSynthesis.py`'s
 - **Pivots** (`pivot_clips`): the jog slowed into a walk over a cycle, the root turned 180° about
   the planted foot's ball through its stance (the foot swivelling on it), the other foot landing
   in the new direction, and the walk sped up into the jog again over a cycle.
+- **Starts at an angle** (`turn_start_clips`): a forward start turned about the standing foot's ball
+  over the other foot's swing (`pivot_turn`); the foot on the turn's side steps first, so a left
+  turn starts with a turning step of the left foot round the right foot's ball (`turn_step`).
 """
 
+import itertools
 import math
 
 from mathutils import Matrix, Quaternion, Vector
@@ -33,11 +37,15 @@ from clipSynthesis import (
     as_frames,
     ball_point,
     ease_root,
+    foot_down,
+    pivot_turn,
     placed,
     smootherstep,
     split,
     swing_lift,
+    swing_window,
     track_frame,
+    turn_about,
 )
 
 # The library's clips the gap clips are made from
@@ -63,6 +71,15 @@ PIVOT_WALK_PERIOD = 36
 PIVOT_SLOW = 1.0
 PIVOT_RUN = 1.0
 PIVOT_TURN = (0.05, 0.45)
+# The starts at an angle: the share of a 180° the first stance turns (the next the rest); the turning
+# step a left turn starts with (the idle has the left foot ahead, so its first step can't be a walk
+# step), its frames and lift; and the jog starts' base, slower than `Jog_Start_Fwd` so the turn has
+# time: the walk's cycle in it and the phase the jog takes over from (after the turns)
+TURN_START_SPLIT = 0.5
+TURN_STEP_FRAMES = 20
+TURN_STEP_LIFT = 0.08
+TURN_START_WALK_PERIOD = 32
+TURN_START_RUN = {90: 0.5, 180: 1.0}
 
 
 def start(rig, name, idle, cycle, lead, lift_at):
@@ -184,6 +201,26 @@ def into_stop(blend, stop, info):
     return frames
 
 
+def jog_start(rig, name, idle, walk, jog, walk_period, run_from, end):
+    """A phase-synced blend (`Rig.cycle_blend`) from the idle's first frame into the jog, ending at
+    phase `end`: the idle blends out (the fit: its length, JOG_START_BLEND frames at 1) into the
+    walk played at `walk_period` frames a cycle, the right foot first, and the jog's weight rises from
+    phase `run_from` to 1 at the end; the left foot stands where the idle has it until the walk lifts
+    it (`hold_start`)"""
+    tracks = {
+        "idle": Track(idle, idle.start, None),
+        "walk": Track(walk, walk.start, walk_period),
+        "jog": Track(jog, jog.start + JOG_OFFSET, jog.length),
+    }
+
+    def weights(t, u, fit):
+        still = 1 - smootherstep(t / (JOG_START_BLEND * fit))
+        run = (1 - still) * smootherstep(max((u - run_from) / (end - run_from), 0.0))
+        return {"idle": still, "walk": max(1 - still - run, 0.0), "jog": run}
+
+    return rig.cycle_blend(name, tracks, weights, 0.0, end, hold_start=True)
+
+
 def jog_clips(rig, idle, walk, jog):
     """Row 2: the jog start and stops. The jog has a flight (a foot down 4 of every 14 frames, 5.36
     m/s), so they're phase-synced blends (`Rig.cycle_blend`) through the walk, left feet landing
@@ -193,21 +230,8 @@ def jog_clips(rig, idle, walk, jog):
     smoother of the two). Each weight curve runs to the clip's end phase, its shape fitted so the
     last frame lands there (`fit_shape`)"""
     jog_track = Track(jog, jog.start + JOG_OFFSET, jog.length)
-    start_tracks = {
-        "idle": Track(idle, idle.start, None),
-        "walk": Track(walk, walk.start, JOG_START_WALK_PERIOD),
-        "jog": jog_track,
-    }
-
     jog_end = (jog.length - JOG_OFFSET) / jog.length
-
-    # The fit: how long the idle takes to blend out (the walk in it and the jog cycle alike)
-    def start_weights(t, u, fit):
-        still = 1 - smootherstep(t / (JOG_START_BLEND * fit))
-        run = (1 - still) * smootherstep(max((u - JOG_START_RUN) / (jog_end - JOG_START_RUN), 0.0))
-        return {"idle": still, "walk": max(1 - still - run, 0.0), "jog": run}
-
-    start = rig.cycle_blend("Jog_Start_Fwd", start_tracks, start_weights, 0.0, jog_end)
+    start = jog_start(rig, "Jog_Start_Fwd", idle, walk, jog, JOG_START_WALK_PERIOD, JOG_START_RUN, jog_end)
     made = {"Jog_Start_Fwd": (start, {"joins": [(idle.name, idle.start), (jog.name, 0)]})}
 
     stop_tracks = {"jog": jog_track, "walk": Track(walk, walk.start, walk.length)}
@@ -256,6 +280,67 @@ def pivot_clips(rig, walk, jog):
     return made
 
 
+def turn_step(rig, idle, side, frames, angle):
+    """A step in place from the idle's first frame, the body as it is there: `side`'s foot lifted
+    (TURN_STEP_LIFT) and carried round the other foot's ball by `angle` over `frames` frames, both
+    eased, landing where the idle stands it turned. Returns the frames and that ball"""
+    other = SIDES[1 - SIDES.index(side)]
+    values = rig.blend_many([(idle, idle.start, 1.0)])
+    place = {s: rig.idle_place(idle, s) for s in SIDES}
+    centre = ball_point(place[other], rig.shapes[other].ball)
+    turned = turn_about([Frame(values, Matrix(), place)] * (frames + 1), centre, angle, 1, frames)
+    for t in range(2, frames):
+        position, rotation = turned[t].feet[side]
+        lift = Vector((0, 0, TURN_STEP_LIFT * math.sin(math.pi * (t - 1) / (frames - 1))))
+        turned[t] = Frame(values, turned[t].root, {**turned[t].feet, side: (position + lift, rotation)})
+    return turned, centre
+
+
+def turn_start_clips(rig, idle, walk, jog, walk_start, outside=False):
+    """Row 4: the starts at an angle to the facing (`Walk_Start_90_L` … `Jog_Start_180_R`), each a
+    forward start turned (`pivot_turn`), the right foot first as the forward starts are (the idle's
+    back foot): `Walk_Start_Fwd` and, for the jog, `jog_start` slower (TURN_START_WALK_PERIOD) with
+    the jog taking over after the turns. A right turn turns about the left foot's ball over the right
+    foot's first swing (a 180°: TURN_START_SPLIT of it, the rest about the right foot's ball over the
+    left foot's swing). A left turn starts with the left foot, the turn's side: a turning step
+    (`turn_step`, a 180°'s first share), then the forward start turned on, a 180°'s rest about the
+    left foot's ball over the right foot's swing. `outside` starts a left turn as a right one (the
+    right foot first, across: the library's `Turn90_L` steps so), to compare. `walk_start` is
+    `Walk_Start_Fwd`'s (frames, info)"""
+    jog_end = (jog.length - JOG_OFFSET) / jog.length
+    jog_last = round(JOG_OFFSET + (1 + jog_end) * jog.length) % jog.length
+    bases = {("Walk", degrees): walk_start for degrees in (90, 180)}
+    for degrees in (90, 180):
+        frames = jog_start(rig, f"Jog_Start_{degrees}", idle, walk, jog, TURN_START_WALK_PERIOD, TURN_START_RUN[degrees], 1 + jog_end)
+        bases[("Jog", degrees)] = (frames, {"joins": [(idle.name, idle.start), (jog.name, jog_last)]})
+    shapes = rig.shapes
+    made = {}
+    for gait, degrees, side in itertools.product(("Walk", "Jog"), (90, 180), SIDES):
+        name = f"{gait}_Start_{degrees}_{side}"
+        angle = math.radians(degrees) * (1 if side == "L" else -1)
+        first = angle if degrees == 90 else angle * TURN_START_SPLIT
+        if side == "R" or outside:
+            base, info = bases[(gait, degrees)]
+            r_lift, r_land = swing_window(base, "R", 0, shapes["R"])
+            frames = pivot_turn(name, base, "L", r_lift, r_land, first, shapes["L"])
+            if degrees == 180:
+                # The right foot lands on its heel: its turn starts once its ball is down
+                l_lift, l_land = swing_window(base, "L", r_land, shapes["L"])
+                down = foot_down(base, "R", shapes["R"], ball_only=True)
+                start = next(t for t in range(l_lift, l_land) if down[t])
+                frames = pivot_turn(name, frames, "R", start, l_land, angle - first, shapes["R"])
+        else:
+            base, info = bases[(gait, 90)]
+            step, centre = turn_step(rig, idle, "L", TURN_STEP_FRAMES, first)
+            frames = turn_about(base, centre, first)
+            if degrees == 180:
+                r_lift, r_land = swing_window(base, "R", 0, shapes["R"])
+                frames = pivot_turn(name, frames, "L", r_lift, r_land, angle - first, shapes["L"])
+            frames = step[:-1] + frames
+        made[name + ("_outside" if outside and side == "L" else "")] = (frames, info)
+    return made
+
+
 def build(armature, actions, progress):
     """The gap clips, in the table's order (p381 Phase 5): `actions` the library's SOURCES by name;
     returns the new actions and each one's check"""
@@ -269,6 +354,7 @@ def build(armature, actions, progress):
     }
     made.update(jog_clips(rig, idle, walk, jog))
     made.update(pivot_clips(rig, walk, jog))
+    made.update(turn_start_clips(rig, idle, walk, jog, made["Walk_Start_Fwd"]))
     clips, report = [], {}
     for name, (frames, info) in made.items():
         action = rig.bake(name, frames)

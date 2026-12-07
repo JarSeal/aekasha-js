@@ -1132,6 +1132,67 @@ gaps (p386).
     0.44-0.47); its pivots retarget with the ankle within 10.2 mm (as the jogs) but slide 0.21-0.23
     m/s against the jogs' 0.09-0.13 (likely the swivel: the rotation-only retarget turns its foot
     about a ball at its own length). Its renders add `Jog_Pivot_L` at frame 40 (mid-turn).
+- **Row 4** (`turn_start_clips`; no new source: `Turn90_*` / `Turn180_*` were read, not used. Their
+  root yaws in place at a steady 3-3.5° a frame while the feet step two to four times; `Turn90_R`,
+  `Turn180_L/R` lead with the turn's side, `Turn90_L` with the right (back) foot; `Turn180_*` start
+  4 cm off `Idle_Loop`'s stance).
+  - **A first try turned inside the blend** (idle into walk, a `Turn` about the standing foot over the
+    lead's swing) and failed both ways. The idle's stagger matches the walk only at u 0, where the
+    right foot lifts next: a left lead starts the walk at u 0.5, the right foot just landed in front,
+    so the blend dragged the standing foot forward. And with either lead the standing foot was
+    released (the idle's stance is 0.18 m wider than the walk's, so the blend carries it sideways
+    off its lock): both feet in the air, one swing 0.4 m high across the clip.
+  - **So a turn is made on a finished clip** (`clipSynthesis.py`'s `pivot_turn`): the frames turned,
+    eased over the other foot's swing (`swing_window`, from `foot_down`: the ankle or the ball as low
+    as at the first frame and moving under 2 mm a frame, the library's walk sliding its standing
+    foot about 1), each frame's step about the standing foot's ball where it is then, so that foot
+    swivels and slides no more than in the clip it turns (the walk's ~1 mm a frame), and the swing
+    is made in the turning frame; after it the clip runs on turned whole (`turn_about`). The build
+    fails when the pivot foot doesn't stand through its turn.
+  - **The clips turned:** the walk's `Walk_Start_Fwd`; the jog's `jog_start` (`Jog_Start_Fwd`'s
+    blend made a function) slower, the walk at 32 frames a cycle (`TURN_START_WALK_PERIOD`) and the
+    jog taking over after the turns (from u 0.5 for a 90°, 1.0 for a 180°, `TURN_START_RUN`), ending
+    a cycle later than `Jog_Start_Fwd` (u 1.93, the jog's frame 0).
+  - **The leads** (the row's "first foot on the turn's side"): a right turn starts with the right
+    foot, as the forward starts do, the body turning about the left foot's ball over its swing; a
+    180° turns half there and half about the right foot's ball over the left foot's swing, from
+    when that ball is down (the right foot lands on its heel). A left turn's first step can't be a
+    walk step (the idle has the left foot ahead), so it starts with a **turning step**
+    (`turn_step`: 20 frames, the left foot lifted 8 cm and carried round the right foot's ball by
+    the turn, a 180°'s first half, the body the idle's first frame), then the forward start turned
+    on, a 180°'s second half about the left foot's ball over the right foot's swing.
+  - **`hold_start`** (new on `cycle_blend`, `jog_start` sets it): a foot standing at a start's first
+    frame isn't released, so it stands where the idle has it until the walk lifts it. It changed
+    **`Jog_Start_Fwd`**: its left foot was released at frame 5 (the stance width again), shuffled
+    7 cm along the ground over frames 5-8 and slid 3-4 mm a frame to frame 14; it now stands until it
+    lifts at 20 (a toe raise from the walk's heel strike on frames 3-8 stays). The check didn't see
+    it, and still reports the same numbers: it measures a foot only on frames it's still.
+  - **The clips** (frames, seconds; the pelvis's largest acceleration):
+    - `Walk_Start_90_R` 47, 1.53 s, 3.1 m/s²; `Walk_Start_180_R` 47, 3.1 m/s², the pelvis up to
+      1.39 m/s as it swings round the pivots. `Walk_Start_90_L` / `180_L` 67, 2.2 s (20 of them the
+      turning step), 6.2 m/s²; the pelvis moves back along the facing at up to 1.27 m/s in the
+      turning step (the body swings round the right foot's ball).
+    - `Jog_Start_90_R` 64, 2.1 s, 5.7 m/s²; `Jog_Start_180_R` 65, 8.4; `Jog_Start_90_L` / `180_L`
+      84, 2.77 s, 9.3 and 13.7.
+    - Joins: 0 mm at every start; the ends 0 mm (walk) and 0.5-0.7 mm (jog). Planted feet slide
+      0.04 m/s at most.
+  - **Not in it** (test quality): the turning step's body is the idle's first frame (no lean, no
+    weight shift, no anticipation), and the left turns stand a moment between it and the start (the
+    forward start's own 6 idle frames).
+  - **To compare** (the preview's `_outside`, not built): a left turn started as a right one, the
+    right foot first and across, as the library's `Turn90_L` steps: one movement, as long as the
+    right turns (47 frames walking, 64-65 jogging), the pelvis at up to 5.4 m/s² walking and 13.7
+    jogging.
+  - The `.blend`: 3.03 MB.
+  - Reviewed (2026-12-07, videos of each clip and the `_outside` variants): kept as built, the left
+    turns starting with the turning step.
+  - The encode: the library's 16 clips, channels 3,120 → 858, 1.11 MB → 340.7 KB; within 2.68 mm of
+    their source on `ualMannequin` (the new walks 0.57-0.75 mm, jogs 1.22-2.59, the jog's left
+    turns the most: the longest travel). The MPFB human's (`mpfbHumanGapClips`, 2.25 MB → 390.8
+    KB): within 2.81 mm as played, 0.55 mm the pose alone (the new clips at most 2.06 and 0.54);
+    they retarget with the ankle within 4.7 mm walking and 6.9-9.3 jogging, the feet sliding
+    0.13-0.16 m/s (the library's walks and jogs 0.09-0.16). `mpfbHumanClips.glb` rebuilt
+    byte-identical; its renders add `Walk_Start_90_R` at frame 16 (mid-turn).
 - **Hand edits to the `.blend`** (decided at row 1's review): the build saves a digest of the clips
   it made into the `.blend` (the text `aek_gapClips_digest`: every action's channels, keys and
   interpolations) and refuses to make them again when the committed `.blend`'s clips no longer

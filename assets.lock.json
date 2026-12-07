@@ -16120,33 +16120,180 @@
         "out": 61584
       }
     },
-    "9288741a8ca98056055670ca3a1611e563044ba296792f36640050b54346a07f": {
+    "93fc15a820c28569c92237eb7f4226cd4b7fb10b3123c2dba7c2e6f7beeb8584": {
+      "source": "src/app/scenes/textureSets/source/normalHeight.png",
+      "url": "/aek-assets/app/scenes/textureSets/source/normalHeight.8412c0ca.ktx2",
+      "bytes": 1986,
+      "textures": [
+        {
+          "slot": "data",
+          "bytes": 1986,
+          "source": {
+            "width": 256,
+            "height": 256,
+            "bytes": 4708
+          },
+          "codec": "uastc",
+          "width": 256,
+          "height": 256,
+          "hasAlpha": false,
+          "mipmaps": true,
+          "normalMode": false
+        }
+      ],
+      "ktxVersion": "4.4.2"
+    },
+    "94107dab20337bbe2765b7fbbf7c673ff7d4309ff977d108485788b9ba74d777": {
+      "source": "src/toolkit/textures/cliffs02/cliffs02_albedoRough.texture.json",
+      "url": "/aek-assets/toolkit/textures/cliffs02/cliffs02_albedoRough.pack.a0dfe04d.ktx2",
+      "bytes": 1077378,
+      "textures": [
+        {
+          "slot": "baseColor",
+          "bytes": 1077378,
+          "source": {
+            "width": 2048,
+            "height": 2048,
+            "bytes": 9750561
+          },
+          "codec": "uastc",
+          "width": 1024,
+          "height": 1024,
+          "hasAlpha": true,
+          "mipmaps": true,
+          "normalMode": false,
+          "averageColor": [
+            0.0732,
+            0.0846,
+            0.0977
+          ]
+        }
+      ],
+      "ktxVersion": "4.4.2",
+      "recipeKey": "4305e884d6a163b13fe916753bac36c970ca512f3e98db6ee063ca18dbbd6226"
+    },
+    "951fb887205e3d3351353611d6c0d7e349b4a75e20a09301938d94a114e95198": {
+      "source": "src/toolkit/textures/ice02/ice02_normalHeight.texture.json",
+      "url": "/aek-assets/toolkit/textures/ice02/ice02_normalHeight.pack.a2f8dc08.ktx2",
+      "bytes": 621080,
+      "textures": [
+        {
+          "slot": "data",
+          "bytes": 621080,
+          "source": {
+            "width": 2048,
+            "height": 2048,
+            "bytes": 5362094
+          },
+          "codec": "uastc",
+          "width": 1024,
+          "height": 1024,
+          "hasAlpha": false,
+          "mipmaps": true,
+          "normalMode": false
+        }
+      ],
+      "ktxVersion": "4.4.2",
+      "recipeKey": "2a97b34301e338e913018c4d3f40b32bba354a0078c6843e0e34d852e929299c"
+    },
+    "96d3ae05e704b5a5220d2843608e765d4af0143938084d254a01e29d379ca0d7": {
+      "source": "src/toolkit/textures/namaqualandStones01/namaqualandStones01_normal.texture.json",
+      "url": "/aek-assets/toolkit/textures/namaqualandStones01/namaqualandStones01_normal.pack.588d6202.ktx2",
+      "bytes": 1194972,
+      "textures": [
+        {
+          "slot": "normal",
+          "bytes": 1194972,
+          "source": {
+            "width": 1024,
+            "height": 1024,
+            "bytes": 1091306
+          },
+          "codec": "uastc",
+          "width": 1024,
+          "height": 1024,
+          "hasAlpha": false,
+          "mipmaps": true,
+          "normalMode": false
+        }
+      ],
+      "ktxVersion": "4.4.2",
+      "recipeKey": "a8232b5fac2ab931ea9d8d12b09a59284e5c7fec54546bfda46e0756585780d9"
+    },
+    "973c47a5fc0637c3ef92dd2f8f17b986116e2f0dc1378fec4b90d0bc3e46d51b": {
+      "source": "src/app/scenes/textureArrays/p299TestArray1.textureArray.json",
+      "url": "/aek-assets/app/scenes/textureArrays/p299TestArray1.array.ecc27102.ktx2",
+      "bytes": 3265,
+      "textures": [
+        {
+          "slot": "baseColor",
+          "bytes": 3265,
+          "source": {
+            "width": 256,
+            "height": 256,
+            "bytes": 1632
+          },
+          "codec": "uastc",
+          "width": 256,
+          "height": 256,
+          "hasAlpha": false,
+          "mipmaps": true,
+          "normalMode": false,
+          "layers": 1
+        }
+      ],
+      "ktxVersion": "4.4.2"
+    },
+    "98df37f058419c3d651fcb3646dfb4ea8978409ec2a0a0c80879e34214d4feab": {
+      "source": "src/toolkit/textures/rippleAtlas/source/rippleAtlas.png",
+      "url": "/aek-assets/toolkit/textures/rippleAtlas/source/rippleAtlas.5c747ea3.ktx2",
+      "bytes": 34899,
+      "textures": [
+        {
+          "slot": "data",
+          "bytes": 34899,
+          "source": {
+            "width": 256,
+            "height": 256,
+            "bytes": 42233
+          },
+          "codec": "uastc",
+          "width": 256,
+          "height": 256,
+          "hasAlpha": true,
+          "mipmaps": true,
+          "normalMode": false
+        }
+      ],
+      "ktxVersion": "4.4.2"
+    },
+    "9a43c4d20cab73ece8f29e6e5f65da4f99d5d8db2a4f5e26fe946850ee6e4c25": {
       "source": "src/toolkit/animations/ualHumanoid/ualHumanoid_gapClips.glb",
-      "url": "/aek-assets/toolkit/animations/ualHumanoid/ualHumanoid_gapClips.3d15ad59.glb",
-      "bytes": 186376,
+      "url": "/aek-assets/toolkit/animations/ualHumanoid/ualHumanoid_gapClips.481483b3.glb",
+      "bytes": 340716,
       "geometryBytes": {
         "in": 0,
         "out": 0
       },
       "animation": {
         "clips": {
-          "in": 8,
-          "out": 8,
+          "in": 16,
+          "out": 16,
           "dropped": []
         },
         "channels": {
-          "in": 1560,
-          "out": 426,
-          "constant": 1134
+          "in": 3120,
+          "out": 858,
+          "constant": 2262
         },
         "keyframes": {
-          "in": 14161,
-          "out": 10308
+          "in": 29497,
+          "out": 20936
         },
         "cubicBaked": 0,
         "bytes": {
-          "in": 213440,
-          "out": 187208
+          "in": 442408,
+          "out": 366596
         }
       },
       "animationManifest": {
@@ -17649,6 +17796,74 @@
             }
           },
           {
+            "name": "Jog_Start_180_L",
+            "duration": 2.766667,
+            "frameRate": 30,
+            "frames": 83,
+            "tracks": 54,
+            "rootMotion": {
+              "delta": [
+                0.353,
+                0,
+                -5.4415
+              ],
+              "distance": 5.9034,
+              "speed": 2.1337,
+              "turn": 3.1416
+            }
+          },
+          {
+            "name": "Jog_Start_180_R",
+            "duration": 2.133333,
+            "frameRate": 30,
+            "frames": 64,
+            "tracks": 54,
+            "rootMotion": {
+              "delta": [
+                -0.6897,
+                0,
+                -3.1359
+              ],
+              "distance": 4.1271,
+              "speed": 1.9346,
+              "turn": -3.1416
+            }
+          },
+          {
+            "name": "Jog_Start_90_L",
+            "duration": 2.766667,
+            "frameRate": 30,
+            "frames": 83,
+            "tracks": 54,
+            "rootMotion": {
+              "delta": [
+                5.011,
+                0,
+                -0.4242
+              ],
+              "distance": 5.6013,
+              "speed": 2.0246,
+              "turn": 1.5708
+            }
+          },
+          {
+            "name": "Jog_Start_90_R",
+            "duration": 2.1,
+            "frameRate": 30,
+            "frames": 63,
+            "tracks": 54,
+            "rootMotion": {
+              "delta": [
+                -4.6574,
+                0,
+                0.0984
+              ],
+              "distance": 4.8862,
+              "speed": 2.3268,
+              "turn": -1.5708
+            }
+          },
+          {
             "name": "Jog_Start_Fwd",
             "duration": 1.033333,
             "frameRate": 30,
@@ -17697,6 +17912,74 @@
               "distance": 3.8874,
               "speed": 1.576,
               "turn": 0
+            }
+          },
+          {
+            "name": "Walk_Start_180_L",
+            "duration": 2.2,
+            "frameRate": 30,
+            "frames": 66,
+            "tracks": 54,
+            "rootMotion": {
+              "delta": [
+                0.3505,
+                0,
+                -1.5395
+              ],
+              "distance": 2.0007,
+              "speed": 0.9094,
+              "turn": 3.1416
+            }
+          },
+          {
+            "name": "Walk_Start_180_R",
+            "duration": 1.533333,
+            "frameRate": 30,
+            "frames": 46,
+            "tracks": 54,
+            "rootMotion": {
+              "delta": [
+                -0.6001,
+                0,
+                -0.2404
+              ],
+              "distance": 1.1767,
+              "speed": 0.7674,
+              "turn": -3.1416
+            }
+          },
+          {
+            "name": "Walk_Start_90_L",
+            "duration": 2.2,
+            "frameRate": 30,
+            "frames": 66,
+            "tracks": 54,
+            "rootMotion": {
+              "delta": [
+                1.1049,
+                0,
+                -0.4242
+              ],
+              "distance": 1.6952,
+              "speed": 0.7706,
+              "turn": 1.5708
+            }
+          },
+          {
+            "name": "Walk_Start_90_R",
+            "duration": 1.533333,
+            "frameRate": 30,
+            "frames": 46,
+            "tracks": 54,
+            "rootMotion": {
+              "delta": [
+                -0.7544,
+                0,
+                0.0948
+              ],
+              "distance": 1.0236,
+              "speed": 0.6675,
+              "turn": -1.5708
             }
           },
           {
@@ -17752,153 +18035,6 @@
           }
         ]
       }
-    },
-    "93fc15a820c28569c92237eb7f4226cd4b7fb10b3123c2dba7c2e6f7beeb8584": {
-      "source": "src/app/scenes/textureSets/source/normalHeight.png",
-      "url": "/aek-assets/app/scenes/textureSets/source/normalHeight.8412c0ca.ktx2",
-      "bytes": 1986,
-      "textures": [
-        {
-          "slot": "data",
-          "bytes": 1986,
-          "source": {
-            "width": 256,
-            "height": 256,
-            "bytes": 4708
-          },
-          "codec": "uastc",
-          "width": 256,
-          "height": 256,
-          "hasAlpha": false,
-          "mipmaps": true,
-          "normalMode": false
-        }
-      ],
-      "ktxVersion": "4.4.2"
-    },
-    "94107dab20337bbe2765b7fbbf7c673ff7d4309ff977d108485788b9ba74d777": {
-      "source": "src/toolkit/textures/cliffs02/cliffs02_albedoRough.texture.json",
-      "url": "/aek-assets/toolkit/textures/cliffs02/cliffs02_albedoRough.pack.a0dfe04d.ktx2",
-      "bytes": 1077378,
-      "textures": [
-        {
-          "slot": "baseColor",
-          "bytes": 1077378,
-          "source": {
-            "width": 2048,
-            "height": 2048,
-            "bytes": 9750561
-          },
-          "codec": "uastc",
-          "width": 1024,
-          "height": 1024,
-          "hasAlpha": true,
-          "mipmaps": true,
-          "normalMode": false,
-          "averageColor": [
-            0.0732,
-            0.0846,
-            0.0977
-          ]
-        }
-      ],
-      "ktxVersion": "4.4.2",
-      "recipeKey": "4305e884d6a163b13fe916753bac36c970ca512f3e98db6ee063ca18dbbd6226"
-    },
-    "951fb887205e3d3351353611d6c0d7e349b4a75e20a09301938d94a114e95198": {
-      "source": "src/toolkit/textures/ice02/ice02_normalHeight.texture.json",
-      "url": "/aek-assets/toolkit/textures/ice02/ice02_normalHeight.pack.a2f8dc08.ktx2",
-      "bytes": 621080,
-      "textures": [
-        {
-          "slot": "data",
-          "bytes": 621080,
-          "source": {
-            "width": 2048,
-            "height": 2048,
-            "bytes": 5362094
-          },
-          "codec": "uastc",
-          "width": 1024,
-          "height": 1024,
-          "hasAlpha": false,
-          "mipmaps": true,
-          "normalMode": false
-        }
-      ],
-      "ktxVersion": "4.4.2",
-      "recipeKey": "2a97b34301e338e913018c4d3f40b32bba354a0078c6843e0e34d852e929299c"
-    },
-    "96d3ae05e704b5a5220d2843608e765d4af0143938084d254a01e29d379ca0d7": {
-      "source": "src/toolkit/textures/namaqualandStones01/namaqualandStones01_normal.texture.json",
-      "url": "/aek-assets/toolkit/textures/namaqualandStones01/namaqualandStones01_normal.pack.588d6202.ktx2",
-      "bytes": 1194972,
-      "textures": [
-        {
-          "slot": "normal",
-          "bytes": 1194972,
-          "source": {
-            "width": 1024,
-            "height": 1024,
-            "bytes": 1091306
-          },
-          "codec": "uastc",
-          "width": 1024,
-          "height": 1024,
-          "hasAlpha": false,
-          "mipmaps": true,
-          "normalMode": false
-        }
-      ],
-      "ktxVersion": "4.4.2",
-      "recipeKey": "a8232b5fac2ab931ea9d8d12b09a59284e5c7fec54546bfda46e0756585780d9"
-    },
-    "973c47a5fc0637c3ef92dd2f8f17b986116e2f0dc1378fec4b90d0bc3e46d51b": {
-      "source": "src/app/scenes/textureArrays/p299TestArray1.textureArray.json",
-      "url": "/aek-assets/app/scenes/textureArrays/p299TestArray1.array.ecc27102.ktx2",
-      "bytes": 3265,
-      "textures": [
-        {
-          "slot": "baseColor",
-          "bytes": 3265,
-          "source": {
-            "width": 256,
-            "height": 256,
-            "bytes": 1632
-          },
-          "codec": "uastc",
-          "width": 256,
-          "height": 256,
-          "hasAlpha": false,
-          "mipmaps": true,
-          "normalMode": false,
-          "layers": 1
-        }
-      ],
-      "ktxVersion": "4.4.2"
-    },
-    "98df37f058419c3d651fcb3646dfb4ea8978409ec2a0a0c80879e34214d4feab": {
-      "source": "src/toolkit/textures/rippleAtlas/source/rippleAtlas.png",
-      "url": "/aek-assets/toolkit/textures/rippleAtlas/source/rippleAtlas.5c747ea3.ktx2",
-      "bytes": 34899,
-      "textures": [
-        {
-          "slot": "data",
-          "bytes": 34899,
-          "source": {
-            "width": 256,
-            "height": 256,
-            "bytes": 42233
-          },
-          "codec": "uastc",
-          "width": 256,
-          "height": 256,
-          "hasAlpha": true,
-          "mipmaps": true,
-          "normalMode": false
-        }
-      ],
-      "ktxVersion": "4.4.2"
     },
     "9ee8c4754c2240195feb8f4c2358ab38f607ee6697690467f1eeaa67d76ccc14": {
       "source": "src/toolkit/models/machines/roboticArm/roboticArm.glb",
@@ -18483,2621 +18619,33 @@
       ],
       "ktxVersion": "4.4.2"
     },
-    "af6bc6d46193676132f5d07cf066e179b52965ac624be086f0abdb307c41fd24": {
-      "source": "src/toolkit/textures/grass01/grass01_normal.texture.json",
-      "url": "/aek-assets/toolkit/textures/grass01/grass01_normal.pack.b026a6bd.ktx2",
-      "bytes": 1297936,
-      "textures": [
-        {
-          "slot": "normal",
-          "bytes": 1297936,
-          "source": {
-            "width": 2048,
-            "height": 2048,
-            "bytes": 10015079
-          },
-          "codec": "uastc",
-          "width": 1024,
-          "height": 1024,
-          "hasAlpha": false,
-          "mipmaps": true,
-          "normalMode": false
-        }
-      ],
-      "ktxVersion": "4.4.2",
-      "recipeKey": "04098098aa73b3b182b0cd2315e4f0d3cd04236c413a69c2abfcb808c664d321"
-    },
-    "b0cd4699dfae59825dc09bfb77367508fb1a40d147b12eeaaab322b12aab4f19": {
-      "source": "src/toolkit/textures/namaqualandBoulder02/namaqualandBoulder02_orm.texture.json",
-      "url": "/aek-assets/toolkit/textures/namaqualandBoulder02/namaqualandBoulder02_orm.pack.0b244654.ktx2",
-      "bytes": 1047727,
-      "textures": [
-        {
-          "slot": "orm",
-          "bytes": 1047727,
-          "source": {
-            "width": 1024,
-            "height": 1024,
-            "bytes": 1239519
-          },
-          "codec": "uastc",
-          "width": 1024,
-          "height": 1024,
-          "hasAlpha": false,
-          "mipmaps": true,
-          "normalMode": false
-        }
-      ],
-      "ktxVersion": "4.4.2",
-      "recipeKey": "c04e9002a271b14d5e284dbffafe9346f653e345f341d73caa273d48b920c332"
-    },
-    "b1cf3283c1d9c14ddbb7950fb5188af25267168402c3267083fe0921a7062f20": {
-      "source": "src/app/scenes/textureSets/source/ridges/albedoRough.png",
-      "url": "/aek-assets/app/scenes/textureSets/source/ridges/albedoRough.daa92da9.ktx2",
-      "bytes": 24273,
-      "textures": [
-        {
-          "slot": "baseColor",
-          "bytes": 24273,
-          "source": {
-            "width": 256,
-            "height": 256,
-            "bytes": 96705
-          },
-          "codec": "uastc",
-          "width": 256,
-          "height": 256,
-          "hasAlpha": true,
-          "mipmaps": true,
-          "normalMode": false,
-          "averageColor": [
-            0.1814,
-            0.333,
-            0.1139
-          ]
-        }
-      ],
-      "ktxVersion": "4.4.2"
-    },
-    "b22b64c45c7f2946a1cef43ff2624d476d1463a3ee378dc750066aafcaf0129f": {
-      "source": "src/app/scenes/textShowcase/plexSansJpDynamic/IBMPlexSansJP-Medium.woff",
-      "url": "/aek-assets/app/scenes/textShowcase/plexSansJpDynamic/plexSansJpDynamic.layout.95c1ac86.json",
-      "bytes": 14348,
-      "extraOutputs": [
-        {
-          "url": "/aek-assets/app/scenes/textShowcase/plexSansJpDynamic/plexSansJpDynamic.atlas.3b281003.ktx2",
-          "bytes": 190805
-        },
-        {
-          "url": "/aek-assets/app/scenes/textShowcase/plexSansJpDynamic/plexSansJpDynamic.subset.528d5e73.ttf",
-          "bytes": 833780
-        },
-        {
-          "url": "/aek-assets/app/scenes/textShowcase/plexSansJpDynamic/plexSansJpDynamic.kerning.74948a2a.json",
-          "bytes": 67569
-        }
-      ],
-      "font": {
-        "type": "MTSDF",
-        "glyphs": 95,
-        "missing": 0,
-        "kerningPairs": 1223,
-        "overlaps": 0,
-        "atlas": {
-          "width": 512,
-          "height": 512,
-          "channels": 4
-        },
-        "dynamic": {
-          "characters": 3866,
-          "subsetBytes": 833780,
-          "kerningPairs": 30816
-        }
-      },
-      "ktxVersion": "4.4.2"
-    },
-    "b517e978c40ee059e817cacd6969c2978a3d0ba31c72d519231ab7c2f93d07ad": {
-      "source": "src/toolkit/textures/mud01/mud01_albedoRough.texture.json",
-      "url": "/aek-assets/toolkit/textures/mud01/mud01_albedoRough.pack.0f09f635.ktx2",
-      "bytes": 1096951,
-      "textures": [
-        {
-          "slot": "baseColor",
-          "bytes": 1096951,
-          "source": {
-            "width": 2048,
-            "height": 2048,
-            "bytes": 5438406
-          },
-          "codec": "uastc",
-          "width": 1024,
-          "height": 1024,
-          "hasAlpha": true,
-          "mipmaps": true,
-          "normalMode": false,
-          "averageColor": [
-            0.0646,
-            0.0509,
-            0.0339
-          ]
-        }
-      ],
-      "ktxVersion": "4.4.2",
-      "recipeKey": "5f3a89a51d861cd25ee5ca03763a64e78119798c6073fe97cd2e55465c86f328"
-    },
-    "b6fe103ee2f3f07452b7f085cd9bf70984f73f21df6f6c25f0711de70ab9f8b9": {
-      "source": "src/app/scenes/mergeMaterials/source/ruinStone_normal.png",
-      "url": "/aek-assets/app/scenes/mergeMaterials/source/ruinStone_normal.ae256cf3.ktx2",
-      "bytes": 46331,
-      "textures": [
-        {
-          "slot": "normal",
-          "bytes": 46331,
-          "source": {
-            "width": 256,
-            "height": 256,
-            "bytes": 108376
-          },
-          "codec": "uastc",
-          "width": 256,
-          "height": 256,
-          "hasAlpha": false,
-          "mipmaps": true,
-          "normalMode": false
-        }
-      ],
-      "ktxVersion": "4.4.2"
-    },
-    "b799c9ecddf535b172ea6a0ba569ef68c85fad80ecb683e259091838db213ea6": {
-      "source": "src/toolkit/fonts/digitsDisplay/IBMPlexSans-Bold.woff",
-      "url": "/aek-assets/toolkit/fonts/digitsDisplay/digitsDisplay.layout.cce912c8.json",
-      "bytes": 1261,
-      "extraOutputs": [
-        {
-          "url": "/aek-assets/toolkit/fonts/digitsDisplay/digitsDisplay.atlas.a62b7267.ktx2",
-          "bytes": 41419
-        }
-      ],
-      "font": {
-        "type": "MTSDF",
-        "glyphs": 18,
-        "missing": 0,
-        "kerningPairs": 4,
-        "overlaps": 0,
-        "atlas": {
-          "width": 256,
-          "height": 256,
-          "channels": 4
-        }
-      },
-      "ktxVersion": "4.4.2"
-    },
-    "b8836914247b1687a75db5eae572718ae06039d0b206a085a1eb2ad62cf22a2c": {
-      "source": "src/app/terrainBlocks/terrainBlockTestBlender/terrainBlockTestBlender_splat0.png",
-      "url": "/aek-assets/app/terrainBlocks/terrainBlockTestBlender/terrainBlockTestBlender_splat0.98f9f948.png",
-      "bytes": 584,
-      "textures": [
-        {
-          "slot": "data",
-          "bytes": 584,
-          "source": {
-            "width": 128,
-            "height": 128,
-            "bytes": 584
-          },
-          "codec": "none",
-          "width": 128,
-          "height": 128,
-          "hasAlpha": false,
-          "mipmaps": false,
-          "normalMode": false
-        }
-      ]
-    },
-    "b94447121662d670d7edb08bdf0428a8507e20f022f8b84aa01dfb296f205c6b": {
-      "source": "src/toolkit/models/nature/namaqualandStones01/namaqualandStones01.glb",
-      "url": "/aek-assets/toolkit/models/nature/namaqualandStones01/namaqualandStones01.fc9326c2.glb",
-      "bytes": 49412,
-      "geometryBytes": {
-        "in": 56480,
-        "out": 56480
-      }
-    },
-    "bb41509e55e41c15158e076d861356eed3de426d22937c669ec6c46688d5362c": {
-      "source": "src/public/debugger/assets/testTextures/Poliigon_MetalRust_7642_BaseColor.jpg",
-      "url": "/aek-assets/debugger/assets/testTextures/Poliigon_MetalRust_7642_BaseColor.316c3c57.ktx2",
-      "bytes": 1122854,
-      "textures": [
-        {
-          "slot": "default",
-          "bytes": 1122854,
-          "source": {
-            "width": 2048,
-            "height": 2048,
-            "bytes": 967035
-          },
-          "codec": "uastc",
-          "width": 1024,
-          "height": 1024,
-          "hasAlpha": false,
-          "mipmaps": true,
-          "normalMode": false
-        }
-      ],
-      "ktxVersion": "4.4.2"
-    },
-    "c1a8998e48dc04b6ce392e753e7eed6b166e9e9125c88bed88ff1ac368d15bdf": {
-      "source": "src/app/scenes/textureSets/source/albedoRough.png",
-      "url": "/aek-assets/app/scenes/textureSets/source/albedoRough.58f4f67c.ktx2",
-      "bytes": 44717,
-      "textures": [
-        {
-          "slot": "baseColor",
-          "bytes": 44717,
-          "source": {
-            "width": 256,
-            "height": 256,
-            "bytes": 90645
-          },
-          "codec": "uastc",
-          "width": 256,
-          "height": 256,
-          "hasAlpha": true,
-          "mipmaps": true,
-          "normalMode": false,
-          "averageColor": [
-            0.3022,
-            0.2958,
-            0.3103
-          ]
-        }
-      ],
-      "ktxVersion": "4.4.2"
-    },
-    "c47d39d543e26a9b7446fdda2dacc0e490cf779675f920f20722a74cbc7775c2": {
-      "source": "src/app/scenes/mergeMaterials/source/ruinPlaster_ao.png",
-      "url": "/aek-assets/app/scenes/mergeMaterials/source/ruinPlaster_ao.ae421bb3.ktx2",
-      "bytes": 36198,
-      "textures": [
-        {
-          "slot": "occlusion",
-          "bytes": 36198,
-          "source": {
-            "width": 256,
-            "height": 256,
-            "bytes": 18180
-          },
-          "codec": "uastc",
-          "width": 256,
-          "height": 256,
-          "hasAlpha": false,
-          "mipmaps": true,
-          "normalMode": false
-        }
-      ],
-      "ktxVersion": "4.4.2"
-    },
-    "c6cb1790168d858266a948ba1541c8bcde3b516a9293e55a1c902ccf304bc12b": {
-      "source": "src/app/scenes/mergeMaterials/ruinsPalette.mergeMaterial.json",
-      "url": "/aek-assets/app/scenes/mergeMaterials/ruinsPalette.palette.map.f1b34851.ktx2",
-      "bytes": 116748,
-      "textures": [
-        {
-          "slot": "baseColor",
-          "bytes": 116748,
-          "source": {
-            "width": 256,
-            "height": 256,
-            "bytes": 127834
-          },
-          "codec": "uastc",
-          "width": 256,
-          "height": 256,
-          "hasAlpha": false,
-          "mipmaps": true,
-          "normalMode": false,
-          "layers": 4
-        }
-      ],
-      "ktxVersion": "4.4.2"
-    },
-    "c9244f6d9f5669cfa8ea5d7ae3323f2ce4da951b56fdbc25d596090c8ba364a9": {
-      "source": "src/app/scenes/mergeMaterials/ruinsPalette.mergeMaterial.json",
-      "url": "/aek-assets/app/scenes/mergeMaterials/ruinsPalette.palette.orm.49e62c29.ktx2",
-      "bytes": 106618,
-      "textures": [
-        {
-          "slot": "orm",
-          "bytes": 106618,
-          "source": {
-            "width": 256,
-            "height": 256,
-            "bytes": 157812
-          },
-          "codec": "uastc",
-          "width": 256,
-          "height": 256,
-          "hasAlpha": false,
-          "mipmaps": true,
-          "normalMode": false,
-          "layers": 4
-        }
-      ],
-      "ktxVersion": "4.4.2"
-    },
-    "c98a93073ea86ee7cd90877747b9110e9e457830257f1f146d339e4b7c857e4f": {
-      "source": "src/app/scenes/scene01/desertDunes.texture.json",
-      "url": "/aek-assets/app/scenes/scene01/desertDunes.cube.bcbcb2a4.ktx2",
-      "bytes": 637512,
-      "textures": [
-        {
-          "slot": "default",
-          "bytes": 637512,
-          "source": {
-            "width": 2048,
-            "height": 2048,
-            "bytes": 22609060
-          },
-          "codec": "etc1s",
-          "width": 1024,
-          "height": 1024,
-          "hasAlpha": false,
-          "mipmaps": true,
-          "normalMode": false,
-          "isCube": true
-        }
-      ],
-      "ktxVersion": "4.4.2"
-    },
-    "cd61257ab8efc6245ac73f8371824e53009d38ce42510e5f2b0a91ad18bb3994": {
-      "source": "src/app/scenes/largeWorld/largeWorldTreeCross.textureAtlas.json",
-      "url": "/aek-assets/app/scenes/largeWorld/largeWorldTreeCross.atlas.albedo.5916d4c9.ktx2",
-      "bytes": 5603,
-      "textures": [
-        {
-          "slot": "baseColor",
-          "bytes": 5603,
-          "source": {
-            "width": 252,
-            "height": 136,
-            "bytes": 1464
-          },
-          "codec": "uastc",
-          "width": 252,
-          "height": 136,
-          "hasAlpha": true,
-          "mipmaps": true,
-          "normalMode": false,
-          "levels": 8
-        }
-      ],
-      "ktxVersion": "4.4.2"
-    },
-    "cfab93f3299a21aec7fa56db033050826b34d7240cd879c4871b6d9c6a144e8a": {
-      "source": "src/toolkit/textures/rocks01/rocks01_albedoRough.texture.json",
-      "url": "/aek-assets/toolkit/textures/rocks01/rocks01_albedoRough.pack.c6a24dfc.ktx2",
-      "bytes": 1227608,
-      "textures": [
-        {
-          "slot": "baseColor",
-          "bytes": 1227608,
-          "source": {
-            "width": 2048,
-            "height": 2048,
-            "bytes": 12442144
-          },
-          "codec": "uastc",
-          "width": 1024,
-          "height": 1024,
-          "hasAlpha": true,
-          "mipmaps": true,
-          "normalMode": false,
-          "averageColor": [
-            0.4165,
-            0.2873,
-            0.1564
-          ]
-        }
-      ],
-      "ktxVersion": "4.4.2",
-      "recipeKey": "a0e12eaa03ce0aaeecbfbbc4322bbf1c22c3002171ec2cd1a0773083c0eac483"
-    },
-    "d0bb319e3896d5b5ce3f0bb21a95c4297905ea7f225fecd22b454a716c58840b": {
-      "source": "src/toolkit/models/creatures/tentacle/tentacle.glb",
-      "url": "/aek-assets/toolkit/models/creatures/tentacle/tentacle.0b328abc.glb",
-      "bytes": 34888,
-      "geometryBytes": {
-        "in": 52400,
-        "out": 31556
-      },
-      "animation": {
-        "clips": {
-          "in": 3,
-          "out": 3,
-          "dropped": []
-        },
-        "channels": {
-          "in": 120,
-          "out": 39,
-          "constant": 81
-        },
-        "keyframes": {
-          "in": 3321,
-          "out": 1474
-        },
-        "cubicBaked": 0,
-        "bytes": {
-          "in": 49268,
-          "out": 26344
-        }
-      },
-      "animationManifest": {
-        "version": 1,
-        "nodes": [
-          {
-            "name": "tentacle_12",
-            "index": 0,
-            "parent": 1,
-            "translation": [
-              0,
-              0.125,
-              0
-            ],
-            "rotation": [
-              0,
-              0,
-              0,
-              1
-            ],
-            "scale": [
-              1,
-              1,
-              1
-            ]
-          },
-          {
-            "name": "tentacle_11",
-            "index": 1,
-            "parent": 2,
-            "translation": [
-              0,
-              0.125,
-              0
-            ],
-            "rotation": [
-              0,
-              0,
-              0,
-              1
-            ],
-            "scale": [
-              1,
-              1,
-              1
-            ]
-          },
-          {
-            "name": "tentacle_10",
-            "index": 2,
-            "parent": 3,
-            "translation": [
-              0,
-              0.125,
-              0
-            ],
-            "rotation": [
-              0,
-              0,
-              0,
-              1
-            ],
-            "scale": [
-              1,
-              1,
-              1
-            ]
-          },
-          {
-            "name": "tentacle_09",
-            "index": 3,
-            "parent": 4,
-            "translation": [
-              0,
-              0.125,
-              0
-            ],
-            "rotation": [
-              0,
-              0,
-              0,
-              1
-            ],
-            "scale": [
-              1,
-              1,
-              1
-            ]
-          },
-          {
-            "name": "tentacle_08",
-            "index": 4,
-            "parent": 5,
-            "translation": [
-              0,
-              0.125,
-              0
-            ],
-            "rotation": [
-              0,
-              0,
-              0,
-              1
-            ],
-            "scale": [
-              1,
-              1,
-              1
-            ]
-          },
-          {
-            "name": "tentacle_07",
-            "index": 5,
-            "parent": 6,
-            "translation": [
-              0,
-              0.125,
-              0
-            ],
-            "rotation": [
-              0,
-              0,
-              0,
-              1
-            ],
-            "scale": [
-              1,
-              1,
-              1
-            ]
-          },
-          {
-            "name": "tentacle_06",
-            "index": 6,
-            "parent": 7,
-            "translation": [
-              0,
-              0.125,
-              0
-            ],
-            "rotation": [
-              0,
-              0,
-              0,
-              1
-            ],
-            "scale": [
-              1,
-              1,
-              1
-            ]
-          },
-          {
-            "name": "tentacle_05",
-            "index": 7,
-            "parent": 8,
-            "translation": [
-              0,
-              0.125,
-              0
-            ],
-            "rotation": [
-              0,
-              0,
-              0,
-              1
-            ],
-            "scale": [
-              1,
-              1,
-              1
-            ]
-          },
-          {
-            "name": "tentacle_04",
-            "index": 8,
-            "parent": 9,
-            "translation": [
-              0,
-              0.125,
-              0
-            ],
-            "rotation": [
-              0,
-              0,
-              0,
-              1
-            ],
-            "scale": [
-              1,
-              1,
-              1
-            ]
-          },
-          {
-            "name": "tentacle_03",
-            "index": 9,
-            "parent": 10,
-            "translation": [
-              0,
-              0.125,
-              0
-            ],
-            "rotation": [
-              0,
-              0,
-              0,
-              1
-            ],
-            "scale": [
-              1,
-              1,
-              1
-            ]
-          },
-          {
-            "name": "tentacle_02",
-            "index": 10,
-            "parent": 11,
-            "translation": [
-              0,
-              0.125,
-              0
-            ],
-            "rotation": [
-              0,
-              0,
-              0,
-              1
-            ],
-            "scale": [
-              1,
-              1,
-              1
-            ]
-          },
-          {
-            "name": "tentacle_01",
-            "index": 11,
-            "parent": 12,
-            "translation": [
-              0,
-              0.25,
-              0
-            ],
-            "rotation": [
-              0,
-              0,
-              0,
-              1
-            ],
-            "scale": [
-              1,
-              1,
-              1
-            ]
-          },
-          {
-            "name": "root",
-            "index": 12,
-            "parent": 14,
-            "translation": [
-              0,
-              0,
-              0
-            ],
-            "rotation": [
-              0,
-              0,
-              0,
-              1
-            ],
-            "scale": [
-              1,
-              1,
-              1
-            ]
-          },
-          {
-            "name": "Tentacle",
-            "index": 13,
-            "parent": 14,
-            "translation": [
-              0,
-              0,
-              0
-            ],
-            "rotation": [
-              0,
-              0,
-              0,
-              1
-            ],
-            "scale": [
-              1,
-              1,
-              1
-            ]
-          },
-          {
-            "name": "Armature",
-            "index": 14,
-            "parent": -1,
-            "translation": [
-              0,
-              0,
-              0
-            ],
-            "rotation": [
-              0,
-              0,
-              0,
-              1
-            ],
-            "scale": [
-              1,
-              1,
-              1
-            ]
-          }
-        ],
-        "skins": [
-          {
-            "name": "Armature",
-            "joints": [
-              12,
-              11,
-              10,
-              9,
-              8,
-              7,
-              6,
-              5,
-              4,
-              3,
-              2,
-              1,
-              0
-            ],
-            "root": 12
-          }
-        ],
-        "root": 12,
-        "clips": [
-          {
-            "name": "Idle_Loop",
-            "duration": 4,
-            "frameRate": 30,
-            "frames": 120,
-            "tracks": 13,
-            "rootMotion": {
-              "delta": [
-                0,
-                0,
-                0
-              ],
-              "distance": 0,
-              "speed": 0,
-              "turn": 0
-            }
-          },
-          {
-            "name": "Pulse_Loop",
-            "duration": 2,
-            "frameRate": 30,
-            "frames": 60,
-            "tracks": 13,
-            "rootMotion": {
-              "delta": [
-                0,
-                0,
-                0
-              ],
-              "distance": 0,
-              "speed": 0,
-              "turn": 0
-            }
-          },
-          {
-            "name": "Strike",
-            "duration": 2,
-            "frameRate": 30,
-            "frames": 60,
-            "tracks": 13,
-            "rootMotion": {
-              "delta": [
-                0,
-                0,
-                0
-              ],
-              "distance": 0,
-              "speed": 0,
-              "turn": 0
-            }
-          }
-        ]
-      }
-    },
-    "d3a4be112a4d93f1354668bc819b63f4197d930359273c7ee075976317eae5b4": {
-      "source": "src/toolkit/textures/namaqualandBoulder02/namaqualandBoulder02_albedoHeight.texture.json",
-      "url": "/aek-assets/toolkit/textures/namaqualandBoulder02/namaqualandBoulder02_albedoHeight.pack.0c090401.ktx2",
-      "bytes": 1154852,
-      "textures": [
-        {
-          "slot": "baseColor",
-          "bytes": 1154852,
-          "source": {
-            "width": 1024,
-            "height": 1024,
-            "bytes": 1310398
-          },
-          "codec": "uastc",
-          "width": 1024,
-          "height": 1024,
-          "hasAlpha": true,
-          "mipmaps": true,
-          "normalMode": false,
-          "averageColor": [
-            0.1549,
-            0.0908,
-            0.0489
-          ]
-        }
-      ],
-      "ktxVersion": "4.4.2",
-      "recipeKey": "51f657ec4b2e6ca12778c622bd42d9a9511917986521745313ef4530c403080b"
-    },
-    "d45f993420816ec6a40844729694661a9535c36da8736599eb88b00bbd189509": {
-      "source": "src/toolkit/textures/rocks01/rocks01_normalHeight.texture.json",
-      "url": "/aek-assets/toolkit/textures/rocks01/rocks01_normalHeight.pack.e66b9742.ktx2",
-      "bytes": 1288192,
-      "textures": [
-        {
-          "slot": "data",
-          "bytes": 1288192,
-          "source": {
-            "width": 2048,
-            "height": 2048,
-            "bytes": 11125458
-          },
-          "codec": "uastc",
-          "width": 1024,
-          "height": 1024,
-          "hasAlpha": false,
-          "mipmaps": true,
-          "normalMode": false
-        }
-      ],
-      "ktxVersion": "4.4.2",
-      "recipeKey": "3fa59bf7d2820a2248014da905a8710786c94492574df2f883bd6535dc84a925"
-    },
-    "d919833f0fb9267436094df8db6f55abfdc9faf3d487fee85a7d8f92556b4197": {
-      "source": "src/toolkit/textures/decalsGround/decalsGround.textureAtlas.json",
-      "url": "/aek-assets/toolkit/textures/decalsGround/decalsGround.atlas.albedoAlpha.85bafc21.ktx2",
-      "bytes": 887768,
-      "textures": [
-        {
-          "slot": "baseColor",
-          "bytes": 887768,
-          "source": {
-            "width": 2048,
-            "height": 2048,
-            "bytes": 8220017
-          },
-          "codec": "uastc",
-          "width": 2048,
-          "height": 2048,
-          "hasAlpha": true,
-          "mipmaps": true,
-          "normalMode": false,
-          "levels": 5
-        }
-      ],
-      "warnings": [
-        "cells[0] (\"tireTracks\"): sources.albedoAlpha 2048×512 is stretched (its aspect ratio changes by 9.68%) to the cell's 992×224"
-      ],
-      "ktxVersion": "4.4.2",
-      "recipeKey": "c85999f02f40928f31ef36791e14ef3fd5dabb8e25489495d8abd33235a7650c"
-    },
-    "db93cfa3272f42bb1381a5cab0a9ec2e0c4c90ed189f15b31da2f3d5376af82e": {
-      "source": "src/toolkit/textures/cliffs01/cliffs01_albedoHeight.texture.json",
-      "url": "/aek-assets/toolkit/textures/cliffs01/cliffs01_albedoHeight.pack.ac6abe78.ktx2",
-      "bytes": 1193605,
-      "textures": [
-        {
-          "slot": "baseColor",
-          "bytes": 1193605,
-          "source": {
-            "width": 2048,
-            "height": 2048,
-            "bytes": 7291596
-          },
-          "codec": "uastc",
-          "width": 1024,
-          "height": 1024,
-          "hasAlpha": true,
-          "mipmaps": true,
-          "normalMode": false,
-          "averageColor": [
-            0.19,
-            0.1801,
-            0.1381
-          ]
-        }
-      ],
-      "ktxVersion": "4.4.2",
-      "recipeKey": "c520d626edc8f5fb50bc54e42603668b1b8dc244063fcf14b684a9c5636b4eac"
-    },
-    "dcf56d2bf5f29fd63596e62d6adde29072949ee973b4644ea6e0ebc41373fd06": {
-      "source": "src/toolkit/textures/rocks02/rocks02_normalHeight.texture.json",
-      "url": "/aek-assets/toolkit/textures/rocks02/rocks02_normalHeight.pack.77776328.ktx2",
-      "bytes": 1307038,
-      "textures": [
-        {
-          "slot": "data",
-          "bytes": 1307038,
-          "source": {
-            "width": 2048,
-            "height": 2048,
-            "bytes": 4849638
-          },
-          "codec": "uastc",
-          "width": 1024,
-          "height": 1024,
-          "hasAlpha": false,
-          "mipmaps": true,
-          "normalMode": false
-        }
-      ],
-      "ktxVersion": "4.4.2",
-      "recipeKey": "1f5e77400a34da90d5a42db50d4b18c84fee3b56e4636f42707cf68abf579f30"
-    },
-    "deb8c2002b742898ab26d05038ab2bc4ac26c73254aae2d15ed9098855fd62bf": {
-      "source": "src/app/scenes/terrainShowcase/blocks/showcaseAlpine/showcaseAlpine_splat1.png",
-      "url": "/aek-assets/app/scenes/terrainShowcase/blocks/showcaseAlpine/showcaseAlpine_splat1.3e62af53.png",
-      "bytes": 91508,
-      "textures": [
-        {
-          "slot": "data",
-          "bytes": 91508,
-          "source": {
-            "width": 1024,
-            "height": 1024,
-            "bytes": 91508
-          },
-          "codec": "none",
-          "width": 1024,
-          "height": 1024,
-          "hasAlpha": true,
-          "mipmaps": false,
-          "normalMode": false
-        }
-      ]
-    },
-    "df8e7cbfaabd02e98cfed1eae12a1d70cf3a1ea64f8162f20a91623ced13ceab": {
-      "source": "src/app/scenes/terrainShowcase/blocks/showcaseWetlands/showcaseWetlands_decals.glb",
-      "url": "/aek-assets/app/scenes/terrainShowcase/blocks/showcaseWetlands/showcaseWetlands_decals.4d90aa2e.glb",
-      "bytes": 52852,
-      "geometryBytes": {
-        "in": 249624,
-        "out": 182528
-      }
-    },
-    "dfb665f83b385d914018ef8d5ded7695c8da759db63c0c27cc4b5af1d355adfe": {
-      "source": "src/toolkit/models/creatures/horse/horse.glb",
-      "url": "/aek-assets/toolkit/models/creatures/horse/horse.d0ddb7ca.glb",
-      "bytes": 286228,
-      "geometryBytes": {
-        "in": 206604,
-        "out": 127440
-      },
-      "animation": {
-        "clips": {
-          "in": 13,
-          "out": 13,
-          "dropped": []
-        },
-        "channels": {
-          "in": 1833,
-          "out": 435,
-          "constant": 1398
-        },
-        "keyframes": {
-          "in": 27558,
-          "out": 14041
-        },
-        "cubicBaked": 0,
-        "bytes": {
-          "in": 407784,
-          "out": 256796
-        }
-      },
-      "animationManifest": {
-        "version": 1,
-        "nodes": [
-          {
-            "name": "BackHoof.L",
-            "index": 0,
-            "parent": 1,
-            "translation": [
-              0,
-              0.134556,
-              0
-            ],
-            "rotation": [
-              0,
-              -0.9998,
-              -0.019989,
-              0
-            ],
-            "scale": [
-              1,
-              1,
-              1
-            ]
-          },
-          {
-            "name": "BackPastern.L",
-            "index": 1,
-            "parent": 2,
-            "translation": [
-              0,
-              0.466028,
-              0
-            ],
-            "rotation": [
-              0,
-              -0.984728,
-              -0.174101,
-              0
-            ],
-            "scale": [
-              1,
-              1,
-              1
-            ]
-          },
-          {
-            "name": "BackLowerLeg.L",
-            "index": 2,
-            "parent": 3,
-            "translation": [
-              0,
-              0.626186,
-              0
-            ],
-            "rotation": [
-              0,
-              0.916874,
-              -0.399176,
-              0.000001
-            ],
-            "scale": [
-              1,
-              1,
-              1
-            ]
-          },
-          {
-            "name": "BackUpperLeg.L",
-            "index": 3,
-            "parent": 4,
-            "translation": [
-              0,
-              0.411021,
-              0
-            ],
-            "rotation": [
-              0.545997,
-              0,
-              0,
-              0.837787
-            ],
-            "scale": [
-              1,
-              1,
-              1
-            ]
-          },
-          {
-            "name": "BackLeg.L",
-            "index": 4,
-            "parent": 5,
-            "translation": [
-              0,
-              0.165567,
-              0
-            ],
-            "rotation": [
-              0.72256,
-              0.667739,
-              0.121469,
-              0.131441
-            ],
-            "scale": [
-              1,
-              1,
-              1
-            ]
-          },
-          {
-            "name": "BackShoulder.L",
-            "index": 5,
-            "parent": 44,
-            "translation": [
-              0.044441,
-              0.124949,
-              0.054862
-            ],
-            "rotation": [
-              -0.608327,
-              -0.562172,
-              -0.380252,
-              0.411472
-            ],
-            "scale": [
-              1,
-              1,
-              1
-            ]
-          },
-          {
-            "name": "BackHoof.R",
-            "index": 6,
-            "parent": 7,
-            "translation": [
-              0,
-              0.134556,
-              0
-            ],
-            "rotation": [
-              0,
-              0.9998,
-              0.019989,
-              0
-            ],
-            "scale": [
-              1,
-              1,
-              1
-            ]
-          },
-          {
-            "name": "BackPastern.R",
-            "index": 7,
-            "parent": 8,
-            "translation": [
-              0,
-              0.466028,
-              0
-            ],
-            "rotation": [
-              0,
-              0.984728,
-              0.174101,
-              0
-            ],
-            "scale": [
-              1,
-              1,
-              1
-            ]
-          },
-          {
-            "name": "BackLowerLeg.R",
-            "index": 8,
-            "parent": 9,
-            "translation": [
-              0,
-              0.626186,
-              0
-            ],
-            "rotation": [
-              0,
-              -0.916874,
-              0.399176,
-              0.000001
-            ],
-            "scale": [
-              1,
-              1,
-              1
-            ]
-          },
-          {
-            "name": "BackUpperLeg.R",
-            "index": 9,
-            "parent": 10,
-            "translation": [
-              0,
-              0.411021,
-              0
-            ],
-            "rotation": [
-              0.545997,
-              0,
-              0,
-              0.837787
-            ],
-            "scale": [
-              1,
-              1,
-              1
-            ]
-          },
-          {
-            "name": "BackLeg.R",
-            "index": 10,
-            "parent": 11,
-            "translation": [
-              0,
-              0.165566,
-              0
-            ],
-            "rotation": [
-              0.72256,
-              -0.667739,
-              -0.121469,
-              0.131441
-            ],
-            "scale": [
-              1,
-              1,
-              1
-            ]
-          },
-          {
-            "name": "BackShoulder.R",
-            "index": 11,
-            "parent": 44,
-            "translation": [
-              -0.04444,
-              0.124949,
-              0.054862
-            ],
-            "rotation": [
-              -0.608326,
-              0.562173,
-              0.380254,
-              0.41147
-            ],
-            "scale": [
-              1,
-              1,
-              1
-            ]
-          },
-          {
-            "name": "Tail7",
-            "index": 12,
-            "parent": 13,
-            "translation": [
-              0,
-              0.202148,
-              0
-            ],
-            "rotation": [
-              0.212492,
-              0,
-              0,
-              0.977163
-            ],
-            "scale": [
-              1,
-              1,
-              1
-            ]
-          },
-          {
-            "name": "Tail6",
-            "index": 13,
-            "parent": 14,
-            "translation": [
-              0,
-              0.17283,
-              0
-            ],
-            "rotation": [
-              0.068455,
-              0,
-              0,
-              0.997654
-            ],
-            "scale": [
-              1,
-              1,
-              1
-            ]
-          },
-          {
-            "name": "Tail5",
-            "index": 14,
-            "parent": 15,
-            "translation": [
-              0,
-              0.155925,
-              0
-            ],
-            "rotation": [
-              0.019454,
-              0,
-              0,
-              0.999811
-            ],
-            "scale": [
-              1,
-              1,
-              1
-            ]
-          },
-          {
-            "name": "Tail4",
-            "index": 15,
-            "parent": 16,
-            "translation": [
-              0,
-              0.213472,
-              0
-            ],
-            "rotation": [
-              -0.197884,
-              0,
-              0,
-              0.980226
-            ],
-            "scale": [
-              1,
-              1,
-              1
-            ]
-          },
-          {
-            "name": "Tail3",
-            "index": 16,
-            "parent": 17,
-            "translation": [
-              0,
-              0.136912,
-              0
-            ],
-            "rotation": [
-              -0.300168,
-              0,
-              0,
-              0.953887
-            ],
-            "scale": [
-              1,
-              1,
-              1
-            ]
-          },
-          {
-            "name": "Tail2",
-            "index": 17,
-            "parent": 18,
-            "translation": [
-              0,
-              0.155048,
-              0
-            ],
-            "rotation": [
-              -0.540158,
-              0,
-              0,
-              0.841564
-            ],
-            "scale": [
-              1,
-              1,
-              1
-            ]
-          },
-          {
-            "name": "Tail1",
-            "index": 18,
-            "parent": 44,
-            "translation": [
-              0,
-              0,
-              0
-            ],
-            "rotation": [
-              -0.998055,
-              0,
-              0.000001,
-              0.062339
-            ],
-            "scale": [
-              1,
-              1,
-              1.000027
-            ]
-          },
-          {
-            "name": "FrontHoof.L",
-            "index": 19,
-            "parent": 20,
-            "translation": [
-              0,
-              0.134556,
-              0
-            ],
-            "rotation": [
-              0,
-              0.9998,
-              0.019989,
-              0
-            ],
-            "scale": [
-              1,
-              1,
-              1
-            ]
-          },
-          {
-            "name": "FrontPastern.L",
-            "index": 20,
-            "parent": 21,
-            "translation": [
-              0,
-              0.395269,
-              0
-            ],
-            "rotation": [
-              -0.000001,
-              -0.969494,
-              -0.245116,
-              0.000001
-            ],
-            "scale": [
-              1,
-              1,
-              1
-            ]
-          },
-          {
-            "name": "FrontLowerLeg.L",
-            "index": 21,
-            "parent": 22,
-            "translation": [
-              0,
-              0.592999,
-              0
-            ],
-            "rotation": [
-              0,
-              0.99679,
-              0.080066,
-              0.000002
-            ],
-            "scale": [
-              1,
-              1,
-              1
-            ]
-          },
-          {
-            "name": "FrontUpperLeg.L",
-            "index": 22,
-            "parent": 23,
-            "translation": [
-              0,
-              0.099863,
-              0
-            ],
-            "rotation": [
-              0.751689,
-              0.6592,
-              0.013507,
-              0.015402
-            ],
-            "scale": [
-              1,
-              1,
-              1
-            ]
-          },
-          {
-            "name": "FrontShoulder.L",
-            "index": 23,
-            "parent": 42,
-            "translation": [
-              -0.110739,
-              0.635025,
-              -0.1986
-            ],
-            "rotation": [
-              -0.463946,
-              0.529063,
-              0.534216,
-              0.468466
-            ],
-            "scale": [
-              1,
-              1,
-              1
-            ]
-          },
-          {
-            "name": "FrontHoof.R",
-            "index": 24,
-            "parent": 25,
-            "translation": [
-              0,
-              0.134556,
-              0
-            ],
-            "rotation": [
-              0,
-              -0.9998,
-              -0.019989,
-              0
-            ],
-            "scale": [
-              1,
-              1,
-              1
-            ]
-          },
-          {
-            "name": "FrontPastern.R",
-            "index": 25,
-            "parent": 26,
-            "translation": [
-              0,
-              0.395269,
-              0
-            ],
-            "rotation": [
-              -0.000001,
-              0.969494,
-              0.245116,
-              0.000001
-            ],
-            "scale": [
-              1,
-              1,
-              1
-            ]
-          },
-          {
-            "name": "FrontLowerLeg.R",
-            "index": 26,
-            "parent": 27,
-            "translation": [
-              0,
-              0.592999,
-              0
-            ],
-            "rotation": [
-              0,
-              -0.99679,
-              -0.080066,
-              0.000002
-            ],
-            "scale": [
-              1,
-              1,
-              1
-            ]
-          },
-          {
-            "name": "FrontUpperLeg.R",
-            "index": 27,
-            "parent": 28,
-            "translation": [
-              0,
-              0.099863,
-              0
-            ],
-            "rotation": [
-              0.751689,
-              -0.6592,
-              -0.013507,
-              0.015402
-            ],
-            "scale": [
-              1,
-              1,
-              1
-            ]
-          },
-          {
-            "name": "FrontShoulder.R",
-            "index": 28,
-            "parent": 42,
-            "translation": [
-              0.110722,
-              0.635025,
-              -0.19861
-            ],
-            "rotation": [
-              -0.463969,
-              -0.529043,
-              -0.534197,
-              0.468488
-            ],
-            "scale": [
-              1,
-              1,
-              1
-            ]
-          },
-          {
-            "name": "Ear4.L",
-            "index": 29,
-            "parent": 30,
-            "translation": [
-              0,
-              0.060485,
-              0
-            ],
-            "rotation": [
-              -0.024064,
-              -0.007814,
-              0.001324,
-              0.999679
-            ],
-            "scale": [
-              1,
-              1,
-              1
-            ]
-          },
-          {
-            "name": "Ear3.L",
-            "index": 30,
-            "parent": 31,
-            "translation": [
-              0,
-              0.052339,
-              0
-            ],
-            "rotation": [
-              0.064516,
-              0.008232,
-              -0.079503,
-              0.994711
-            ],
-            "scale": [
-              1,
-              1,
-              1
-            ]
-          },
-          {
-            "name": "Ear2.L",
-            "index": 31,
-            "parent": 32,
-            "translation": [
-              0,
-              0.074954,
-              0
-            ],
-            "rotation": [
-              -0.085116,
-              0.694349,
-              0.064683,
-              0.711654
-            ],
-            "scale": [
-              1,
-              1,
-              1
-            ]
-          },
-          {
-            "name": "Ear1.L",
-            "index": 32,
-            "parent": 37,
-            "translation": [
-              -0.088645,
-              -0.029363,
-              0.048874
-            ],
-            "rotation": [
-              0.85811,
-              -0.028985,
-              0.017185,
-              0.512358
-            ],
-            "scale": [
-              1,
-              1,
-              1
-            ]
-          },
-          {
-            "name": "Ear4.R",
-            "index": 33,
-            "parent": 34,
-            "translation": [
-              0,
-              0.060485,
-              0
-            ],
-            "rotation": [
-              -0.024064,
-              0.007814,
-              -0.001324,
-              0.999679
-            ],
-            "scale": [
-              1,
-              1,
-              1
-            ]
-          },
-          {
-            "name": "Ear3.R",
-            "index": 34,
-            "parent": 35,
-            "translation": [
-              0,
-              0.052339,
-              0
-            ],
-            "rotation": [
-              0.064516,
-              -0.008232,
-              0.079503,
-              0.994711
-            ],
-            "scale": [
-              1,
-              1,
-              1
-            ]
-          },
-          {
-            "name": "Ear2.R",
-            "index": 35,
-            "parent": 36,
-            "translation": [
-              0,
-              0.074954,
-              0
-            ],
-            "rotation": [
-              -0.085116,
-              -0.694349,
-              -0.064683,
-              0.711654
-            ],
-            "scale": [
-              1,
-              1,
-              1
-            ]
-          },
-          {
-            "name": "Ear1.R",
-            "index": 36,
-            "parent": 37,
-            "translation": [
-              0.088645,
-              -0.029363,
-              0.048874
-            ],
-            "rotation": [
-              0.85811,
-              0.028986,
-              -0.017187,
-              0.512358
-            ],
-            "scale": [
-              1,
-              1,
-              1
-            ]
-          },
-          {
-            "name": "Head",
-            "index": 37,
-            "parent": 38,
-            "translation": [
-              0,
-              0.315241,
-              0
-            ],
-            "rotation": [
-              -0.691519,
-              0,
-              0.000001,
-              0.722359
-            ],
-            "scale": [
-              1,
-              1,
-              1
-            ]
-          },
-          {
-            "name": "Neck3",
-            "index": 38,
-            "parent": 39,
-            "translation": [
-              0,
-              0.302498,
-              0
-            ],
-            "rotation": [
-              0.00191,
-              0,
-              0,
-              0.999998
-            ],
-            "scale": [
-              1,
-              1,
-              1
-            ]
-          },
-          {
-            "name": "Neck2",
-            "index": 39,
-            "parent": 40,
-            "translation": [
-              0,
-              0.20825,
-              0
-            ],
-            "rotation": [
-              0.015077,
-              0,
-              0,
-              0.999886
-            ],
-            "scale": [
-              1,
-              1,
-              1
-            ]
-          },
-          {
-            "name": "Neck1",
-            "index": 40,
-            "parent": 41,
-            "translation": [
-              0,
-              0.244916,
-              0
-            ],
-            "rotation": [
-              0.26825,
-              0.000002,
-              -0.000001,
-              0.963349
-            ],
-            "scale": [
-              1,
-              1,
-              1
-            ]
-          },
-          {
-            "name": "Torso3",
-            "index": 41,
-            "parent": 42,
-            "translation": [
-              0,
-              0.46514,
-              0
-            ],
-            "rotation": [
-              0.165598,
-              0.000018,
-              -0.000004,
-              0.986193
-            ],
-            "scale": [
-              1,
-              1,
-              1
-            ]
-          },
-          {
-            "name": "Torso2",
-            "index": 42,
-            "parent": 43,
-            "translation": [
-              0,
-              0.408545,
-              0
-            ],
-            "rotation": [
-              0.060318,
-              -0.000019,
-              -0.000001,
-              0.998179
-            ],
-            "scale": [
-              1,
-              1,
-              1
-            ]
-          },
-          {
-            "name": "Torso",
-            "index": 43,
-            "parent": 44,
-            "translation": [
-              0,
-              0.385652,
-              0
-            ],
-            "rotation": [
-              0,
-              0.992137,
-              -0.125158,
-              0.000001
-            ],
-            "scale": [
-              1,
-              1,
-              1
-            ]
-          },
-          {
-            "name": "Back",
-            "index": 44,
-            "parent": 45,
-            "translation": [
-              0,
-              1.114088,
-              -0.717741
-            ],
-            "rotation": [
-              0.828311,
-              -0.000001,
-              -0.000001,
-              0.560268
-            ],
-            "scale": [
-              1,
-              1,
-              1
-            ]
-          },
-          {
-            "name": "Body",
-            "index": 45,
-            "parent": 46,
-            "translation": [
-              0,
-              0.456035,
-              0.000874
-            ],
-            "rotation": [
-              0,
-              0,
-              0,
-              1
-            ],
-            "scale": [
-              1,
-              1,
-              1
-            ]
-          },
-          {
-            "name": "root",
-            "index": 46,
-            "parent": 47,
-            "translation": [
-              0,
-              0,
-              0
-            ],
-            "rotation": [
-              0,
-              0,
-              0,
-              1
-            ],
-            "scale": [
-              1,
-              1,
-              1
-            ]
-          },
-          {
-            "name": "Armature",
-            "index": 48,
-            "parent": -1,
-            "translation": [
-              0,
-              0,
-              0
-            ],
-            "rotation": [
-              0,
-              0,
-              0,
-              1
-            ],
-            "scale": [
-              1,
-              1,
-              1
-            ]
-          }
-        ],
-        "skins": [
-          {
-            "name": "Armature",
-            "joints": [
-              46,
-              45,
-              44,
-              5,
-              4,
-              3,
-              2,
-              1,
-              0,
-              11,
-              10,
-              9,
-              8,
-              7,
-              6,
-              18,
-              17,
-              16,
-              15,
-              14,
-              13,
-              12,
-              43,
-              42,
-              23,
-              22,
-              21,
-              20,
-              19,
-              28,
-              27,
-              26,
-              25,
-              24,
-              41,
-              40,
-              39,
-              38,
-              37,
-              32,
-              31,
-              30,
-              29,
-              36,
-              35,
-              34,
-              33
-            ],
-            "root": 46
-          }
-        ],
-        "root": 46,
-        "clips": [
-          {
-            "name": "Attack_Headbutt",
-            "duration": 1.033333,
-            "frameRate": 30,
-            "frames": 31,
-            "tracks": 31,
-            "rootMotion": {
-              "delta": [
-                0,
-                0,
-                0
-              ],
-              "distance": 0,
-              "speed": 0,
-              "turn": 0
-            }
-          },
-          {
-            "name": "Attack_Kick",
-            "duration": 1,
-            "frameRate": 30,
-            "frames": 30,
-            "tracks": 33,
-            "rootMotion": {
-              "delta": [
-                0,
-                0,
-                0
-              ],
-              "distance": 0,
-              "speed": 0,
-              "turn": 0
-            }
-          },
-          {
-            "name": "Death",
-            "duration": 1,
-            "frameRate": 30,
-            "frames": 30,
-            "tracks": 30,
-            "rootMotion": {
-              "delta": [
-                0,
-                0,
-                0
-              ],
-              "distance": 0,
-              "speed": 0,
-              "turn": 0
-            }
-          },
-          {
-            "name": "Eating",
-            "duration": 6,
-            "frameRate": 30,
-            "frames": 180,
-            "tracks": 29,
-            "rootMotion": {
-              "delta": [
-                0,
-                0,
-                0
-              ],
-              "distance": 0,
-              "speed": 0,
-              "turn": 0
-            }
-          },
-          {
-            "name": "Gallop",
-            "duration": 0.6,
-            "frameRate": 30,
-            "frames": 18,
-            "tracks": 41,
-            "rootMotion": {
-              "delta": [
-                0,
-                0,
-                0
-              ],
-              "distance": 0,
-              "speed": 0,
-              "turn": 0
-            }
-          },
-          {
-            "name": "Gallop_Jump",
-            "duration": 1.466667,
-            "frameRate": 30,
-            "frames": 44,
-            "tracks": 41,
-            "rootMotion": {
-              "delta": [
-                0,
-                0,
-                0
-              ],
-              "distance": 0,
-              "speed": 0,
-              "turn": 0
-            }
-          },
-          {
-            "name": "Idle",
-            "duration": 3.333333,
-            "frameRate": 30,
-            "frames": 100,
-            "tracks": 31,
-            "rootMotion": {
-              "delta": [
-                0,
-                0,
-                0
-              ],
-              "distance": 0,
-              "speed": 0,
-              "turn": 0
-            }
-          },
-          {
-            "name": "Idle_2",
-            "duration": 3.333333,
-            "frameRate": 30,
-            "frames": 100,
-            "tracks": 31,
-            "rootMotion": {
-              "delta": [
-                0,
-                0,
-                0
-              ],
-              "distance": 0,
-              "speed": 0,
-              "turn": 0
-            }
-          },
-          {
-            "name": "Idle_Headlow",
-            "duration": 3.333333,
-            "frameRate": 30,
-            "frames": 100,
-            "tracks": 30,
-            "rootMotion": {
-              "delta": [
-                0,
-                0,
-                0
-              ],
-              "distance": 0,
-              "speed": 0,
-              "turn": 0
-            }
-          },
-          {
-            "name": "Idle_HitReact_Left",
-            "duration": 0.666667,
-            "frameRate": 30,
-            "frames": 20,
-            "tracks": 31,
-            "rootMotion": {
-              "delta": [
-                0,
-                0,
-                0
-              ],
-              "distance": 0,
-              "speed": 0,
-              "turn": 0
-            }
-          },
-          {
-            "name": "Idle_HitReact_Right",
-            "duration": 0.666667,
-            "frameRate": 30,
-            "frames": 20,
-            "tracks": 32,
-            "rootMotion": {
-              "delta": [
-                0,
-                0,
-                0
-              ],
-              "distance": 0,
-              "speed": 0,
-              "turn": 0
-            }
-          },
-          {
-            "name": "Jump_toIdle",
-            "duration": 1.733333,
-            "frameRate": 30,
-            "frames": 52,
-            "tracks": 40,
-            "rootMotion": {
-              "delta": [
-                0,
-                0,
-                0
-              ],
-              "distance": 0,
-              "speed": 0,
-              "turn": 0
-            }
-          },
-          {
-            "name": "Walk",
-            "duration": 1.166667,
-            "frameRate": 30,
-            "frames": 35,
-            "tracks": 35,
-            "rootMotion": {
-              "delta": [
-                0,
-                0,
-                0
-              ],
-              "distance": 0,
-              "speed": 0,
-              "turn": 0
-            }
-          }
-        ]
-      }
-    },
-    "e096d2e820e05f5894abc52cec7aeb5eae539884231aba4ff4961329a6e6b18d": {
-      "source": "src/toolkit/textures/grass02/grass02_normalHeight.texture.json",
-      "url": "/aek-assets/toolkit/textures/grass02/grass02_normalHeight.pack.e2d79646.ktx2",
-      "bytes": 1294001,
-      "textures": [
-        {
-          "slot": "data",
-          "bytes": 1294001,
-          "source": {
-            "width": 2048,
-            "height": 2048,
-            "bytes": 12063008
-          },
-          "codec": "uastc",
-          "width": 1024,
-          "height": 1024,
-          "hasAlpha": false,
-          "mipmaps": true,
-          "normalMode": false
-        }
-      ],
-      "ktxVersion": "4.4.2",
-      "recipeKey": "87b8b42c907aa0163b4226c75f4fd2e66b6c470f9f262312d0f05d72d5129493"
-    },
-    "e66b7c13c7a14fba58c7d4c6136070b1b2fda517e5b3f37e9409aab43dee68e5": {
-      "source": "src/toolkit/textures/grass01/grass01_albedoHeight.texture.json",
-      "url": "/aek-assets/toolkit/textures/grass01/grass01_albedoHeight.pack.12d38140.ktx2",
-      "bytes": 1322723,
-      "textures": [
-        {
-          "slot": "baseColor",
-          "bytes": 1322723,
-          "source": {
-            "width": 2048,
-            "height": 2048,
-            "bytes": 11135473
-          },
-          "codec": "uastc",
-          "width": 1024,
-          "height": 1024,
-          "hasAlpha": true,
-          "mipmaps": true,
-          "normalMode": false,
-          "averageColor": [
-            0.1294,
-            0.1635,
-            0.0353
-          ]
-        }
-      ],
-      "ktxVersion": "4.4.2",
-      "recipeKey": "c40eaf05851762bcbd15c0b3bc46972916c704e1a02168ebe4ce34c0866a3fd2"
-    },
-    "e6f629cfaf73c322796334f2c700e726872605d87f19bb739850f11d7134171c": {
-      "source": "src/app/scenes/lodShowcase/lodShowcaseTreeCross.textureAtlas.json",
-      "url": "/aek-assets/app/scenes/lodShowcase/lodShowcaseTreeCross.atlas.normal.f8c4ac09.ktx2",
-      "bytes": 15194,
-      "textures": [
-        {
-          "slot": "normal",
-          "bytes": 15194,
-          "source": {
-            "width": 252,
-            "height": 136,
-            "bytes": 6744
-          },
-          "codec": "uastc",
-          "width": 252,
-          "height": 136,
-          "hasAlpha": false,
-          "mipmaps": true,
-          "normalMode": false,
-          "levels": 8
-        }
-      ],
-      "ktxVersion": "4.4.2"
-    },
-    "e7a21607c526b3a7e4c2b775110b643cb678ea58b80e276c83515c4f1db18a31": {
-      "source": "src/app/scenes/textureSets/source/ridges/normalHeight.png",
-      "url": "/aek-assets/app/scenes/textureSets/source/ridges/normalHeight.337f111d.ktx2",
-      "bytes": 1104,
-      "textures": [
-        {
-          "slot": "data",
-          "bytes": 1104,
-          "source": {
-            "width": 256,
-            "height": 256,
-            "bytes": 1459
-          },
-          "codec": "uastc",
-          "width": 256,
-          "height": 256,
-          "hasAlpha": false,
-          "mipmaps": true,
-          "normalMode": false
-        }
-      ],
-      "ktxVersion": "4.4.2"
-    },
-    "e8f74dfb25f7d717e6dc1633307f9447768abbd47df82c8b294da5814c0135e9": {
-      "source": "src/toolkit/textures/sand01/sand01_albedoRough.texture.json",
-      "url": "/aek-assets/toolkit/textures/sand01/sand01_albedoRough.pack.42c89ed4.ktx2",
-      "bytes": 861827,
-      "textures": [
-        {
-          "slot": "baseColor",
-          "bytes": 861827,
-          "source": {
-            "width": 2048,
-            "height": 2048,
-            "bytes": 9086447
-          },
-          "codec": "uastc",
-          "width": 1024,
-          "height": 1024,
-          "hasAlpha": true,
-          "mipmaps": true,
-          "normalMode": false,
-          "averageColor": [
-            0.4077,
-            0.303,
-            0.1458
-          ]
-        }
-      ],
-      "ktxVersion": "4.4.2",
-      "recipeKey": "21f1717ad9243ba581c883212ae00996b856d949c9db3a59da8f3a271ad74f4e"
-    },
-    "ee65dc8dcf7062bb6eaadf73534b178adbe637f9c4103583bcb5b8518e513317": {
-      "source": "src/toolkit/fonts/plexSans/IBMPlexSans-Medium.woff",
-      "url": "/aek-assets/toolkit/fonts/plexSans/plexSans.layout.0daeec7d.json",
-      "bytes": 56994,
-      "extraOutputs": [
-        {
-          "url": "/aek-assets/toolkit/fonts/plexSans/plexSans.atlas.7c24ae32.ktx2",
-          "bytes": 389845
-        }
-      ],
-      "font": {
-        "type": "MTSDF",
-        "glyphs": 200,
-        "missing": 0,
-        "kerningPairs": 6115,
-        "overlaps": 0,
-        "atlas": {
-          "width": 1024,
-          "height": 512,
-          "channels": 4
-        }
-      },
-      "ktxVersion": "4.4.2"
-    },
-    "eefece9336958e3dd669543689043dde43e15a789523d191f0f0a9bec394d9e1": {
-      "source": "src/toolkit/textures/cliffs01/cliffs01_normalHeight.texture.json",
-      "url": "/aek-assets/toolkit/textures/cliffs01/cliffs01_normalHeight.pack.aad9f881.ktx2",
-      "bytes": 1281994,
-      "textures": [
-        {
-          "slot": "data",
-          "bytes": 1281994,
-          "source": {
-            "width": 2048,
-            "height": 2048,
-            "bytes": 9438196
-          },
-          "codec": "uastc",
-          "width": 1024,
-          "height": 1024,
-          "hasAlpha": false,
-          "mipmaps": true,
-          "normalMode": false
-        }
-      ],
-      "ktxVersion": "4.4.2",
-      "recipeKey": "1656630170426ef7959c47aae696f9c78e404ffb258ea09138d63c9ef200f069"
-    },
-    "f074cbd352dd5263f540bc5eed6deb3a367236d4e854afe8b07b6bb76d0e68c8": {
-      "source": "src/toolkit/textures/concrete02/concrete02_albedoRough.texture.json",
-      "url": "/aek-assets/toolkit/textures/concrete02/concrete02_albedoRough.pack.9a839102.ktx2",
-      "bytes": 1050953,
-      "textures": [
-        {
-          "slot": "baseColor",
-          "bytes": 1050953,
-          "source": {
-            "width": 2048,
-            "height": 2048,
-            "bytes": 9320741
-          },
-          "codec": "uastc",
-          "width": 1024,
-          "height": 1024,
-          "hasAlpha": true,
-          "mipmaps": true,
-          "normalMode": false,
-          "averageColor": [
-            0.1246,
-            0.1116,
-            0.0968
-          ]
-        }
-      ],
-      "ktxVersion": "4.4.2",
-      "recipeKey": "56e5fd4f4bdeb42adecc66c93a054a8de401eda2f674d8f7c7c069472286c6d7"
-    },
-    "f4f10be291990a90da6e0abc81d2f1140d666196cc373bd83ce11f240dc93ea7": {
-      "source": "src/toolkit/textures/cliffs01/cliffs01_normal.texture.json",
-      "url": "/aek-assets/toolkit/textures/cliffs01/cliffs01_normal.pack.43542f8f.ktx2",
-      "bytes": 1263543,
-      "textures": [
-        {
-          "slot": "normal",
-          "bytes": 1263543,
-          "source": {
-            "width": 2048,
-            "height": 2048,
-            "bytes": 8365941
-          },
-          "codec": "uastc",
-          "width": 1024,
-          "height": 1024,
-          "hasAlpha": false,
-          "mipmaps": true,
-          "normalMode": false
-        }
-      ],
-      "ktxVersion": "4.4.2",
-      "recipeKey": "d605d1728fe1a6c9c999ca5f64815ecee1a74262f4f42d2e26d808a2de18ad6c"
-    },
-    "f5afc21cc4337b61bd0800809f5197d8c4dc54fb95e92910ee4243a3816c7acf": {
-      "source": "src/public/debugger/assets/testModels/terrainSmooth.glb",
-      "url": "/aek-assets/debugger/assets/testModels/terrainSmooth.e4afb8f7.glb",
-      "bytes": 264980,
-      "geometryBytes": {
-        "in": 459264,
-        "out": 459264
-      }
-    },
-    "f8617a1e09258907019def39723f949e37c6d6e632625eb54459462319889815": {
-      "source": "src/app/scenes/scatterTest/blenderScatter/scatterTestGnPoints.glb",
-      "url": "/aek-assets/app/scenes/scatterTest/blenderScatter/scatterTestGnPoints.f3d02d44.glb",
-      "bytes": 12288,
-      "geometryBytes": {
-        "in": 10416,
-        "out": 10416
-      }
-    },
-    "f9ecbf2bab7b5a8d251eebb083f138c7b4228dd07ff8cbcdcc30baf3d0de2c52": {
-      "source": "src/app/terrainBlocks/terrainBlockTestBlender/terrainBlockTestBlender.glb",
-      "url": "/aek-assets/app/terrainBlocks/terrainBlockTestBlender/terrainBlockTestBlender.d49c53dc.glb",
-      "bytes": 16940,
-      "geometryBytes": {
-        "in": 55848,
-        "out": 55848
-      }
-    },
-    "fa7f38f4016a529aca0bbe86969dcf86a0329d90bea05022702ceab73c089229": {
+    "abdfde00eb1ba4d95ae190a3e004cf82e775384d42b8a043be539eeab89cec64": {
       "source": "src/toolkit/models/characters/mpfbHuman/mpfbHumanGapClips.glb",
-      "url": "/aek-assets/toolkit/models/characters/mpfbHuman/mpfbHumanGapClips.18bf6e25.glb",
-      "bytes": 224372,
+      "url": "/aek-assets/toolkit/models/characters/mpfbHuman/mpfbHumanGapClips.5f682f7b.glb",
+      "bytes": 390796,
       "geometryBytes": {
         "in": 0,
         "out": 0
       },
       "animation": {
         "clips": {
-          "in": 8,
-          "out": 8,
+          "in": 16,
+          "out": 16,
           "dropped": []
         },
         "channels": {
-          "in": 3936,
-          "out": 450,
-          "constant": 3486
+          "in": 7872,
+          "out": 906,
+          "constant": 6966
         },
         "keyframes": {
-          "in": 20332,
-          "out": 11120
+          "in": 41947,
+          "out": 22605
         },
         "cubicBaked": 0,
         "bytes": {
-          "in": 294512,
-          "out": 201904
+          "in": 593936,
+          "out": 396804
         }
       },
       "animationManifest": {
@@ -24778,6 +22326,74 @@
             }
           },
           {
+            "name": "Jog_Start_180_L",
+            "duration": 2.766667,
+            "frameRate": 30,
+            "frames": 83,
+            "tracks": 57,
+            "rootMotion": {
+              "delta": [
+                0.3515,
+                0,
+                -5.4192
+              ],
+              "distance": 5.8791,
+              "speed": 2.125,
+              "turn": 3.1416
+            }
+          },
+          {
+            "name": "Jog_Start_180_R",
+            "duration": 2.133333,
+            "frameRate": 30,
+            "frames": 64,
+            "tracks": 57,
+            "rootMotion": {
+              "delta": [
+                -0.6869,
+                0,
+                -3.123
+              ],
+              "distance": 4.1102,
+              "speed": 1.9266,
+              "turn": -3.1416
+            }
+          },
+          {
+            "name": "Jog_Start_90_L",
+            "duration": 2.766667,
+            "frameRate": 30,
+            "frames": 83,
+            "tracks": 57,
+            "rootMotion": {
+              "delta": [
+                4.9905,
+                0,
+                -0.4224
+              ],
+              "distance": 5.5784,
+              "speed": 2.0163,
+              "turn": 1.5708
+            }
+          },
+          {
+            "name": "Jog_Start_90_R",
+            "duration": 2.1,
+            "frameRate": 30,
+            "frames": 63,
+            "tracks": 57,
+            "rootMotion": {
+              "delta": [
+                -4.6383,
+                0,
+                0.098
+              ],
+              "distance": 4.8662,
+              "speed": 2.3172,
+              "turn": -1.5708
+            }
+          },
+          {
             "name": "Jog_Start_Fwd",
             "duration": 1.033333,
             "frameRate": 30,
@@ -24826,6 +22442,74 @@
               "distance": 3.8714,
               "speed": 1.5695,
               "turn": 0
+            }
+          },
+          {
+            "name": "Walk_Start_180_L",
+            "duration": 2.2,
+            "frameRate": 30,
+            "frames": 66,
+            "tracks": 57,
+            "rootMotion": {
+              "delta": [
+                0.3491,
+                0,
+                -1.5331
+              ],
+              "distance": 1.9925,
+              "speed": 0.9057,
+              "turn": 3.1416
+            }
+          },
+          {
+            "name": "Walk_Start_180_R",
+            "duration": 1.533333,
+            "frameRate": 30,
+            "frames": 46,
+            "tracks": 57,
+            "rootMotion": {
+              "delta": [
+                -0.5976,
+                0,
+                -0.2394
+              ],
+              "distance": 1.1718,
+              "speed": 0.7642,
+              "turn": -3.1416
+            }
+          },
+          {
+            "name": "Walk_Start_90_L",
+            "duration": 2.2,
+            "frameRate": 30,
+            "frames": 66,
+            "tracks": 57,
+            "rootMotion": {
+              "delta": [
+                1.1004,
+                0,
+                -0.4224
+              ],
+              "distance": 1.6883,
+              "speed": 0.7674,
+              "turn": 1.5708
+            }
+          },
+          {
+            "name": "Walk_Start_90_R",
+            "duration": 1.533333,
+            "frameRate": 30,
+            "frames": 46,
+            "tracks": 57,
+            "rootMotion": {
+              "delta": [
+                -0.7513,
+                0,
+                0.0944
+              ],
+              "distance": 1.0194,
+              "speed": 0.6648,
+              "turn": -1.5708
             }
           },
           {
@@ -24880,6 +22564,2594 @@
             }
           }
         ]
+      }
+    },
+    "af6bc6d46193676132f5d07cf066e179b52965ac624be086f0abdb307c41fd24": {
+      "source": "src/toolkit/textures/grass01/grass01_normal.texture.json",
+      "url": "/aek-assets/toolkit/textures/grass01/grass01_normal.pack.b026a6bd.ktx2",
+      "bytes": 1297936,
+      "textures": [
+        {
+          "slot": "normal",
+          "bytes": 1297936,
+          "source": {
+            "width": 2048,
+            "height": 2048,
+            "bytes": 10015079
+          },
+          "codec": "uastc",
+          "width": 1024,
+          "height": 1024,
+          "hasAlpha": false,
+          "mipmaps": true,
+          "normalMode": false
+        }
+      ],
+      "ktxVersion": "4.4.2",
+      "recipeKey": "04098098aa73b3b182b0cd2315e4f0d3cd04236c413a69c2abfcb808c664d321"
+    },
+    "b0cd4699dfae59825dc09bfb77367508fb1a40d147b12eeaaab322b12aab4f19": {
+      "source": "src/toolkit/textures/namaqualandBoulder02/namaqualandBoulder02_orm.texture.json",
+      "url": "/aek-assets/toolkit/textures/namaqualandBoulder02/namaqualandBoulder02_orm.pack.0b244654.ktx2",
+      "bytes": 1047727,
+      "textures": [
+        {
+          "slot": "orm",
+          "bytes": 1047727,
+          "source": {
+            "width": 1024,
+            "height": 1024,
+            "bytes": 1239519
+          },
+          "codec": "uastc",
+          "width": 1024,
+          "height": 1024,
+          "hasAlpha": false,
+          "mipmaps": true,
+          "normalMode": false
+        }
+      ],
+      "ktxVersion": "4.4.2",
+      "recipeKey": "c04e9002a271b14d5e284dbffafe9346f653e345f341d73caa273d48b920c332"
+    },
+    "b1cf3283c1d9c14ddbb7950fb5188af25267168402c3267083fe0921a7062f20": {
+      "source": "src/app/scenes/textureSets/source/ridges/albedoRough.png",
+      "url": "/aek-assets/app/scenes/textureSets/source/ridges/albedoRough.daa92da9.ktx2",
+      "bytes": 24273,
+      "textures": [
+        {
+          "slot": "baseColor",
+          "bytes": 24273,
+          "source": {
+            "width": 256,
+            "height": 256,
+            "bytes": 96705
+          },
+          "codec": "uastc",
+          "width": 256,
+          "height": 256,
+          "hasAlpha": true,
+          "mipmaps": true,
+          "normalMode": false,
+          "averageColor": [
+            0.1814,
+            0.333,
+            0.1139
+          ]
+        }
+      ],
+      "ktxVersion": "4.4.2"
+    },
+    "b22b64c45c7f2946a1cef43ff2624d476d1463a3ee378dc750066aafcaf0129f": {
+      "source": "src/app/scenes/textShowcase/plexSansJpDynamic/IBMPlexSansJP-Medium.woff",
+      "url": "/aek-assets/app/scenes/textShowcase/plexSansJpDynamic/plexSansJpDynamic.layout.95c1ac86.json",
+      "bytes": 14348,
+      "extraOutputs": [
+        {
+          "url": "/aek-assets/app/scenes/textShowcase/plexSansJpDynamic/plexSansJpDynamic.atlas.3b281003.ktx2",
+          "bytes": 190805
+        },
+        {
+          "url": "/aek-assets/app/scenes/textShowcase/plexSansJpDynamic/plexSansJpDynamic.subset.528d5e73.ttf",
+          "bytes": 833780
+        },
+        {
+          "url": "/aek-assets/app/scenes/textShowcase/plexSansJpDynamic/plexSansJpDynamic.kerning.74948a2a.json",
+          "bytes": 67569
+        }
+      ],
+      "font": {
+        "type": "MTSDF",
+        "glyphs": 95,
+        "missing": 0,
+        "kerningPairs": 1223,
+        "overlaps": 0,
+        "atlas": {
+          "width": 512,
+          "height": 512,
+          "channels": 4
+        },
+        "dynamic": {
+          "characters": 3866,
+          "subsetBytes": 833780,
+          "kerningPairs": 30816
+        }
+      },
+      "ktxVersion": "4.4.2"
+    },
+    "b517e978c40ee059e817cacd6969c2978a3d0ba31c72d519231ab7c2f93d07ad": {
+      "source": "src/toolkit/textures/mud01/mud01_albedoRough.texture.json",
+      "url": "/aek-assets/toolkit/textures/mud01/mud01_albedoRough.pack.0f09f635.ktx2",
+      "bytes": 1096951,
+      "textures": [
+        {
+          "slot": "baseColor",
+          "bytes": 1096951,
+          "source": {
+            "width": 2048,
+            "height": 2048,
+            "bytes": 5438406
+          },
+          "codec": "uastc",
+          "width": 1024,
+          "height": 1024,
+          "hasAlpha": true,
+          "mipmaps": true,
+          "normalMode": false,
+          "averageColor": [
+            0.0646,
+            0.0509,
+            0.0339
+          ]
+        }
+      ],
+      "ktxVersion": "4.4.2",
+      "recipeKey": "5f3a89a51d861cd25ee5ca03763a64e78119798c6073fe97cd2e55465c86f328"
+    },
+    "b6fe103ee2f3f07452b7f085cd9bf70984f73f21df6f6c25f0711de70ab9f8b9": {
+      "source": "src/app/scenes/mergeMaterials/source/ruinStone_normal.png",
+      "url": "/aek-assets/app/scenes/mergeMaterials/source/ruinStone_normal.ae256cf3.ktx2",
+      "bytes": 46331,
+      "textures": [
+        {
+          "slot": "normal",
+          "bytes": 46331,
+          "source": {
+            "width": 256,
+            "height": 256,
+            "bytes": 108376
+          },
+          "codec": "uastc",
+          "width": 256,
+          "height": 256,
+          "hasAlpha": false,
+          "mipmaps": true,
+          "normalMode": false
+        }
+      ],
+      "ktxVersion": "4.4.2"
+    },
+    "b799c9ecddf535b172ea6a0ba569ef68c85fad80ecb683e259091838db213ea6": {
+      "source": "src/toolkit/fonts/digitsDisplay/IBMPlexSans-Bold.woff",
+      "url": "/aek-assets/toolkit/fonts/digitsDisplay/digitsDisplay.layout.cce912c8.json",
+      "bytes": 1261,
+      "extraOutputs": [
+        {
+          "url": "/aek-assets/toolkit/fonts/digitsDisplay/digitsDisplay.atlas.a62b7267.ktx2",
+          "bytes": 41419
+        }
+      ],
+      "font": {
+        "type": "MTSDF",
+        "glyphs": 18,
+        "missing": 0,
+        "kerningPairs": 4,
+        "overlaps": 0,
+        "atlas": {
+          "width": 256,
+          "height": 256,
+          "channels": 4
+        }
+      },
+      "ktxVersion": "4.4.2"
+    },
+    "b8836914247b1687a75db5eae572718ae06039d0b206a085a1eb2ad62cf22a2c": {
+      "source": "src/app/terrainBlocks/terrainBlockTestBlender/terrainBlockTestBlender_splat0.png",
+      "url": "/aek-assets/app/terrainBlocks/terrainBlockTestBlender/terrainBlockTestBlender_splat0.98f9f948.png",
+      "bytes": 584,
+      "textures": [
+        {
+          "slot": "data",
+          "bytes": 584,
+          "source": {
+            "width": 128,
+            "height": 128,
+            "bytes": 584
+          },
+          "codec": "none",
+          "width": 128,
+          "height": 128,
+          "hasAlpha": false,
+          "mipmaps": false,
+          "normalMode": false
+        }
+      ]
+    },
+    "b94447121662d670d7edb08bdf0428a8507e20f022f8b84aa01dfb296f205c6b": {
+      "source": "src/toolkit/models/nature/namaqualandStones01/namaqualandStones01.glb",
+      "url": "/aek-assets/toolkit/models/nature/namaqualandStones01/namaqualandStones01.fc9326c2.glb",
+      "bytes": 49412,
+      "geometryBytes": {
+        "in": 56480,
+        "out": 56480
+      }
+    },
+    "bb41509e55e41c15158e076d861356eed3de426d22937c669ec6c46688d5362c": {
+      "source": "src/public/debugger/assets/testTextures/Poliigon_MetalRust_7642_BaseColor.jpg",
+      "url": "/aek-assets/debugger/assets/testTextures/Poliigon_MetalRust_7642_BaseColor.316c3c57.ktx2",
+      "bytes": 1122854,
+      "textures": [
+        {
+          "slot": "default",
+          "bytes": 1122854,
+          "source": {
+            "width": 2048,
+            "height": 2048,
+            "bytes": 967035
+          },
+          "codec": "uastc",
+          "width": 1024,
+          "height": 1024,
+          "hasAlpha": false,
+          "mipmaps": true,
+          "normalMode": false
+        }
+      ],
+      "ktxVersion": "4.4.2"
+    },
+    "c1a8998e48dc04b6ce392e753e7eed6b166e9e9125c88bed88ff1ac368d15bdf": {
+      "source": "src/app/scenes/textureSets/source/albedoRough.png",
+      "url": "/aek-assets/app/scenes/textureSets/source/albedoRough.58f4f67c.ktx2",
+      "bytes": 44717,
+      "textures": [
+        {
+          "slot": "baseColor",
+          "bytes": 44717,
+          "source": {
+            "width": 256,
+            "height": 256,
+            "bytes": 90645
+          },
+          "codec": "uastc",
+          "width": 256,
+          "height": 256,
+          "hasAlpha": true,
+          "mipmaps": true,
+          "normalMode": false,
+          "averageColor": [
+            0.3022,
+            0.2958,
+            0.3103
+          ]
+        }
+      ],
+      "ktxVersion": "4.4.2"
+    },
+    "c47d39d543e26a9b7446fdda2dacc0e490cf779675f920f20722a74cbc7775c2": {
+      "source": "src/app/scenes/mergeMaterials/source/ruinPlaster_ao.png",
+      "url": "/aek-assets/app/scenes/mergeMaterials/source/ruinPlaster_ao.ae421bb3.ktx2",
+      "bytes": 36198,
+      "textures": [
+        {
+          "slot": "occlusion",
+          "bytes": 36198,
+          "source": {
+            "width": 256,
+            "height": 256,
+            "bytes": 18180
+          },
+          "codec": "uastc",
+          "width": 256,
+          "height": 256,
+          "hasAlpha": false,
+          "mipmaps": true,
+          "normalMode": false
+        }
+      ],
+      "ktxVersion": "4.4.2"
+    },
+    "c6cb1790168d858266a948ba1541c8bcde3b516a9293e55a1c902ccf304bc12b": {
+      "source": "src/app/scenes/mergeMaterials/ruinsPalette.mergeMaterial.json",
+      "url": "/aek-assets/app/scenes/mergeMaterials/ruinsPalette.palette.map.f1b34851.ktx2",
+      "bytes": 116748,
+      "textures": [
+        {
+          "slot": "baseColor",
+          "bytes": 116748,
+          "source": {
+            "width": 256,
+            "height": 256,
+            "bytes": 127834
+          },
+          "codec": "uastc",
+          "width": 256,
+          "height": 256,
+          "hasAlpha": false,
+          "mipmaps": true,
+          "normalMode": false,
+          "layers": 4
+        }
+      ],
+      "ktxVersion": "4.4.2"
+    },
+    "c9244f6d9f5669cfa8ea5d7ae3323f2ce4da951b56fdbc25d596090c8ba364a9": {
+      "source": "src/app/scenes/mergeMaterials/ruinsPalette.mergeMaterial.json",
+      "url": "/aek-assets/app/scenes/mergeMaterials/ruinsPalette.palette.orm.49e62c29.ktx2",
+      "bytes": 106618,
+      "textures": [
+        {
+          "slot": "orm",
+          "bytes": 106618,
+          "source": {
+            "width": 256,
+            "height": 256,
+            "bytes": 157812
+          },
+          "codec": "uastc",
+          "width": 256,
+          "height": 256,
+          "hasAlpha": false,
+          "mipmaps": true,
+          "normalMode": false,
+          "layers": 4
+        }
+      ],
+      "ktxVersion": "4.4.2"
+    },
+    "c98a93073ea86ee7cd90877747b9110e9e457830257f1f146d339e4b7c857e4f": {
+      "source": "src/app/scenes/scene01/desertDunes.texture.json",
+      "url": "/aek-assets/app/scenes/scene01/desertDunes.cube.bcbcb2a4.ktx2",
+      "bytes": 637512,
+      "textures": [
+        {
+          "slot": "default",
+          "bytes": 637512,
+          "source": {
+            "width": 2048,
+            "height": 2048,
+            "bytes": 22609060
+          },
+          "codec": "etc1s",
+          "width": 1024,
+          "height": 1024,
+          "hasAlpha": false,
+          "mipmaps": true,
+          "normalMode": false,
+          "isCube": true
+        }
+      ],
+      "ktxVersion": "4.4.2"
+    },
+    "cd61257ab8efc6245ac73f8371824e53009d38ce42510e5f2b0a91ad18bb3994": {
+      "source": "src/app/scenes/largeWorld/largeWorldTreeCross.textureAtlas.json",
+      "url": "/aek-assets/app/scenes/largeWorld/largeWorldTreeCross.atlas.albedo.5916d4c9.ktx2",
+      "bytes": 5603,
+      "textures": [
+        {
+          "slot": "baseColor",
+          "bytes": 5603,
+          "source": {
+            "width": 252,
+            "height": 136,
+            "bytes": 1464
+          },
+          "codec": "uastc",
+          "width": 252,
+          "height": 136,
+          "hasAlpha": true,
+          "mipmaps": true,
+          "normalMode": false,
+          "levels": 8
+        }
+      ],
+      "ktxVersion": "4.4.2"
+    },
+    "cfab93f3299a21aec7fa56db033050826b34d7240cd879c4871b6d9c6a144e8a": {
+      "source": "src/toolkit/textures/rocks01/rocks01_albedoRough.texture.json",
+      "url": "/aek-assets/toolkit/textures/rocks01/rocks01_albedoRough.pack.c6a24dfc.ktx2",
+      "bytes": 1227608,
+      "textures": [
+        {
+          "slot": "baseColor",
+          "bytes": 1227608,
+          "source": {
+            "width": 2048,
+            "height": 2048,
+            "bytes": 12442144
+          },
+          "codec": "uastc",
+          "width": 1024,
+          "height": 1024,
+          "hasAlpha": true,
+          "mipmaps": true,
+          "normalMode": false,
+          "averageColor": [
+            0.4165,
+            0.2873,
+            0.1564
+          ]
+        }
+      ],
+      "ktxVersion": "4.4.2",
+      "recipeKey": "a0e12eaa03ce0aaeecbfbbc4322bbf1c22c3002171ec2cd1a0773083c0eac483"
+    },
+    "d0bb319e3896d5b5ce3f0bb21a95c4297905ea7f225fecd22b454a716c58840b": {
+      "source": "src/toolkit/models/creatures/tentacle/tentacle.glb",
+      "url": "/aek-assets/toolkit/models/creatures/tentacle/tentacle.0b328abc.glb",
+      "bytes": 34888,
+      "geometryBytes": {
+        "in": 52400,
+        "out": 31556
+      },
+      "animation": {
+        "clips": {
+          "in": 3,
+          "out": 3,
+          "dropped": []
+        },
+        "channels": {
+          "in": 120,
+          "out": 39,
+          "constant": 81
+        },
+        "keyframes": {
+          "in": 3321,
+          "out": 1474
+        },
+        "cubicBaked": 0,
+        "bytes": {
+          "in": 49268,
+          "out": 26344
+        }
+      },
+      "animationManifest": {
+        "version": 1,
+        "nodes": [
+          {
+            "name": "tentacle_12",
+            "index": 0,
+            "parent": 1,
+            "translation": [
+              0,
+              0.125,
+              0
+            ],
+            "rotation": [
+              0,
+              0,
+              0,
+              1
+            ],
+            "scale": [
+              1,
+              1,
+              1
+            ]
+          },
+          {
+            "name": "tentacle_11",
+            "index": 1,
+            "parent": 2,
+            "translation": [
+              0,
+              0.125,
+              0
+            ],
+            "rotation": [
+              0,
+              0,
+              0,
+              1
+            ],
+            "scale": [
+              1,
+              1,
+              1
+            ]
+          },
+          {
+            "name": "tentacle_10",
+            "index": 2,
+            "parent": 3,
+            "translation": [
+              0,
+              0.125,
+              0
+            ],
+            "rotation": [
+              0,
+              0,
+              0,
+              1
+            ],
+            "scale": [
+              1,
+              1,
+              1
+            ]
+          },
+          {
+            "name": "tentacle_09",
+            "index": 3,
+            "parent": 4,
+            "translation": [
+              0,
+              0.125,
+              0
+            ],
+            "rotation": [
+              0,
+              0,
+              0,
+              1
+            ],
+            "scale": [
+              1,
+              1,
+              1
+            ]
+          },
+          {
+            "name": "tentacle_08",
+            "index": 4,
+            "parent": 5,
+            "translation": [
+              0,
+              0.125,
+              0
+            ],
+            "rotation": [
+              0,
+              0,
+              0,
+              1
+            ],
+            "scale": [
+              1,
+              1,
+              1
+            ]
+          },
+          {
+            "name": "tentacle_07",
+            "index": 5,
+            "parent": 6,
+            "translation": [
+              0,
+              0.125,
+              0
+            ],
+            "rotation": [
+              0,
+              0,
+              0,
+              1
+            ],
+            "scale": [
+              1,
+              1,
+              1
+            ]
+          },
+          {
+            "name": "tentacle_06",
+            "index": 6,
+            "parent": 7,
+            "translation": [
+              0,
+              0.125,
+              0
+            ],
+            "rotation": [
+              0,
+              0,
+              0,
+              1
+            ],
+            "scale": [
+              1,
+              1,
+              1
+            ]
+          },
+          {
+            "name": "tentacle_05",
+            "index": 7,
+            "parent": 8,
+            "translation": [
+              0,
+              0.125,
+              0
+            ],
+            "rotation": [
+              0,
+              0,
+              0,
+              1
+            ],
+            "scale": [
+              1,
+              1,
+              1
+            ]
+          },
+          {
+            "name": "tentacle_04",
+            "index": 8,
+            "parent": 9,
+            "translation": [
+              0,
+              0.125,
+              0
+            ],
+            "rotation": [
+              0,
+              0,
+              0,
+              1
+            ],
+            "scale": [
+              1,
+              1,
+              1
+            ]
+          },
+          {
+            "name": "tentacle_03",
+            "index": 9,
+            "parent": 10,
+            "translation": [
+              0,
+              0.125,
+              0
+            ],
+            "rotation": [
+              0,
+              0,
+              0,
+              1
+            ],
+            "scale": [
+              1,
+              1,
+              1
+            ]
+          },
+          {
+            "name": "tentacle_02",
+            "index": 10,
+            "parent": 11,
+            "translation": [
+              0,
+              0.125,
+              0
+            ],
+            "rotation": [
+              0,
+              0,
+              0,
+              1
+            ],
+            "scale": [
+              1,
+              1,
+              1
+            ]
+          },
+          {
+            "name": "tentacle_01",
+            "index": 11,
+            "parent": 12,
+            "translation": [
+              0,
+              0.25,
+              0
+            ],
+            "rotation": [
+              0,
+              0,
+              0,
+              1
+            ],
+            "scale": [
+              1,
+              1,
+              1
+            ]
+          },
+          {
+            "name": "root",
+            "index": 12,
+            "parent": 14,
+            "translation": [
+              0,
+              0,
+              0
+            ],
+            "rotation": [
+              0,
+              0,
+              0,
+              1
+            ],
+            "scale": [
+              1,
+              1,
+              1
+            ]
+          },
+          {
+            "name": "Tentacle",
+            "index": 13,
+            "parent": 14,
+            "translation": [
+              0,
+              0,
+              0
+            ],
+            "rotation": [
+              0,
+              0,
+              0,
+              1
+            ],
+            "scale": [
+              1,
+              1,
+              1
+            ]
+          },
+          {
+            "name": "Armature",
+            "index": 14,
+            "parent": -1,
+            "translation": [
+              0,
+              0,
+              0
+            ],
+            "rotation": [
+              0,
+              0,
+              0,
+              1
+            ],
+            "scale": [
+              1,
+              1,
+              1
+            ]
+          }
+        ],
+        "skins": [
+          {
+            "name": "Armature",
+            "joints": [
+              12,
+              11,
+              10,
+              9,
+              8,
+              7,
+              6,
+              5,
+              4,
+              3,
+              2,
+              1,
+              0
+            ],
+            "root": 12
+          }
+        ],
+        "root": 12,
+        "clips": [
+          {
+            "name": "Idle_Loop",
+            "duration": 4,
+            "frameRate": 30,
+            "frames": 120,
+            "tracks": 13,
+            "rootMotion": {
+              "delta": [
+                0,
+                0,
+                0
+              ],
+              "distance": 0,
+              "speed": 0,
+              "turn": 0
+            }
+          },
+          {
+            "name": "Pulse_Loop",
+            "duration": 2,
+            "frameRate": 30,
+            "frames": 60,
+            "tracks": 13,
+            "rootMotion": {
+              "delta": [
+                0,
+                0,
+                0
+              ],
+              "distance": 0,
+              "speed": 0,
+              "turn": 0
+            }
+          },
+          {
+            "name": "Strike",
+            "duration": 2,
+            "frameRate": 30,
+            "frames": 60,
+            "tracks": 13,
+            "rootMotion": {
+              "delta": [
+                0,
+                0,
+                0
+              ],
+              "distance": 0,
+              "speed": 0,
+              "turn": 0
+            }
+          }
+        ]
+      }
+    },
+    "d3a4be112a4d93f1354668bc819b63f4197d930359273c7ee075976317eae5b4": {
+      "source": "src/toolkit/textures/namaqualandBoulder02/namaqualandBoulder02_albedoHeight.texture.json",
+      "url": "/aek-assets/toolkit/textures/namaqualandBoulder02/namaqualandBoulder02_albedoHeight.pack.0c090401.ktx2",
+      "bytes": 1154852,
+      "textures": [
+        {
+          "slot": "baseColor",
+          "bytes": 1154852,
+          "source": {
+            "width": 1024,
+            "height": 1024,
+            "bytes": 1310398
+          },
+          "codec": "uastc",
+          "width": 1024,
+          "height": 1024,
+          "hasAlpha": true,
+          "mipmaps": true,
+          "normalMode": false,
+          "averageColor": [
+            0.1549,
+            0.0908,
+            0.0489
+          ]
+        }
+      ],
+      "ktxVersion": "4.4.2",
+      "recipeKey": "51f657ec4b2e6ca12778c622bd42d9a9511917986521745313ef4530c403080b"
+    },
+    "d45f993420816ec6a40844729694661a9535c36da8736599eb88b00bbd189509": {
+      "source": "src/toolkit/textures/rocks01/rocks01_normalHeight.texture.json",
+      "url": "/aek-assets/toolkit/textures/rocks01/rocks01_normalHeight.pack.e66b9742.ktx2",
+      "bytes": 1288192,
+      "textures": [
+        {
+          "slot": "data",
+          "bytes": 1288192,
+          "source": {
+            "width": 2048,
+            "height": 2048,
+            "bytes": 11125458
+          },
+          "codec": "uastc",
+          "width": 1024,
+          "height": 1024,
+          "hasAlpha": false,
+          "mipmaps": true,
+          "normalMode": false
+        }
+      ],
+      "ktxVersion": "4.4.2",
+      "recipeKey": "3fa59bf7d2820a2248014da905a8710786c94492574df2f883bd6535dc84a925"
+    },
+    "d919833f0fb9267436094df8db6f55abfdc9faf3d487fee85a7d8f92556b4197": {
+      "source": "src/toolkit/textures/decalsGround/decalsGround.textureAtlas.json",
+      "url": "/aek-assets/toolkit/textures/decalsGround/decalsGround.atlas.albedoAlpha.85bafc21.ktx2",
+      "bytes": 887768,
+      "textures": [
+        {
+          "slot": "baseColor",
+          "bytes": 887768,
+          "source": {
+            "width": 2048,
+            "height": 2048,
+            "bytes": 8220017
+          },
+          "codec": "uastc",
+          "width": 2048,
+          "height": 2048,
+          "hasAlpha": true,
+          "mipmaps": true,
+          "normalMode": false,
+          "levels": 5
+        }
+      ],
+      "warnings": [
+        "cells[0] (\"tireTracks\"): sources.albedoAlpha 2048×512 is stretched (its aspect ratio changes by 9.68%) to the cell's 992×224"
+      ],
+      "ktxVersion": "4.4.2",
+      "recipeKey": "c85999f02f40928f31ef36791e14ef3fd5dabb8e25489495d8abd33235a7650c"
+    },
+    "db93cfa3272f42bb1381a5cab0a9ec2e0c4c90ed189f15b31da2f3d5376af82e": {
+      "source": "src/toolkit/textures/cliffs01/cliffs01_albedoHeight.texture.json",
+      "url": "/aek-assets/toolkit/textures/cliffs01/cliffs01_albedoHeight.pack.ac6abe78.ktx2",
+      "bytes": 1193605,
+      "textures": [
+        {
+          "slot": "baseColor",
+          "bytes": 1193605,
+          "source": {
+            "width": 2048,
+            "height": 2048,
+            "bytes": 7291596
+          },
+          "codec": "uastc",
+          "width": 1024,
+          "height": 1024,
+          "hasAlpha": true,
+          "mipmaps": true,
+          "normalMode": false,
+          "averageColor": [
+            0.19,
+            0.1801,
+            0.1381
+          ]
+        }
+      ],
+      "ktxVersion": "4.4.2",
+      "recipeKey": "c520d626edc8f5fb50bc54e42603668b1b8dc244063fcf14b684a9c5636b4eac"
+    },
+    "dcf56d2bf5f29fd63596e62d6adde29072949ee973b4644ea6e0ebc41373fd06": {
+      "source": "src/toolkit/textures/rocks02/rocks02_normalHeight.texture.json",
+      "url": "/aek-assets/toolkit/textures/rocks02/rocks02_normalHeight.pack.77776328.ktx2",
+      "bytes": 1307038,
+      "textures": [
+        {
+          "slot": "data",
+          "bytes": 1307038,
+          "source": {
+            "width": 2048,
+            "height": 2048,
+            "bytes": 4849638
+          },
+          "codec": "uastc",
+          "width": 1024,
+          "height": 1024,
+          "hasAlpha": false,
+          "mipmaps": true,
+          "normalMode": false
+        }
+      ],
+      "ktxVersion": "4.4.2",
+      "recipeKey": "1f5e77400a34da90d5a42db50d4b18c84fee3b56e4636f42707cf68abf579f30"
+    },
+    "deb8c2002b742898ab26d05038ab2bc4ac26c73254aae2d15ed9098855fd62bf": {
+      "source": "src/app/scenes/terrainShowcase/blocks/showcaseAlpine/showcaseAlpine_splat1.png",
+      "url": "/aek-assets/app/scenes/terrainShowcase/blocks/showcaseAlpine/showcaseAlpine_splat1.3e62af53.png",
+      "bytes": 91508,
+      "textures": [
+        {
+          "slot": "data",
+          "bytes": 91508,
+          "source": {
+            "width": 1024,
+            "height": 1024,
+            "bytes": 91508
+          },
+          "codec": "none",
+          "width": 1024,
+          "height": 1024,
+          "hasAlpha": true,
+          "mipmaps": false,
+          "normalMode": false
+        }
+      ]
+    },
+    "df8e7cbfaabd02e98cfed1eae12a1d70cf3a1ea64f8162f20a91623ced13ceab": {
+      "source": "src/app/scenes/terrainShowcase/blocks/showcaseWetlands/showcaseWetlands_decals.glb",
+      "url": "/aek-assets/app/scenes/terrainShowcase/blocks/showcaseWetlands/showcaseWetlands_decals.4d90aa2e.glb",
+      "bytes": 52852,
+      "geometryBytes": {
+        "in": 249624,
+        "out": 182528
+      }
+    },
+    "dfb665f83b385d914018ef8d5ded7695c8da759db63c0c27cc4b5af1d355adfe": {
+      "source": "src/toolkit/models/creatures/horse/horse.glb",
+      "url": "/aek-assets/toolkit/models/creatures/horse/horse.d0ddb7ca.glb",
+      "bytes": 286228,
+      "geometryBytes": {
+        "in": 206604,
+        "out": 127440
+      },
+      "animation": {
+        "clips": {
+          "in": 13,
+          "out": 13,
+          "dropped": []
+        },
+        "channels": {
+          "in": 1833,
+          "out": 435,
+          "constant": 1398
+        },
+        "keyframes": {
+          "in": 27558,
+          "out": 14041
+        },
+        "cubicBaked": 0,
+        "bytes": {
+          "in": 407784,
+          "out": 256796
+        }
+      },
+      "animationManifest": {
+        "version": 1,
+        "nodes": [
+          {
+            "name": "BackHoof.L",
+            "index": 0,
+            "parent": 1,
+            "translation": [
+              0,
+              0.134556,
+              0
+            ],
+            "rotation": [
+              0,
+              -0.9998,
+              -0.019989,
+              0
+            ],
+            "scale": [
+              1,
+              1,
+              1
+            ]
+          },
+          {
+            "name": "BackPastern.L",
+            "index": 1,
+            "parent": 2,
+            "translation": [
+              0,
+              0.466028,
+              0
+            ],
+            "rotation": [
+              0,
+              -0.984728,
+              -0.174101,
+              0
+            ],
+            "scale": [
+              1,
+              1,
+              1
+            ]
+          },
+          {
+            "name": "BackLowerLeg.L",
+            "index": 2,
+            "parent": 3,
+            "translation": [
+              0,
+              0.626186,
+              0
+            ],
+            "rotation": [
+              0,
+              0.916874,
+              -0.399176,
+              0.000001
+            ],
+            "scale": [
+              1,
+              1,
+              1
+            ]
+          },
+          {
+            "name": "BackUpperLeg.L",
+            "index": 3,
+            "parent": 4,
+            "translation": [
+              0,
+              0.411021,
+              0
+            ],
+            "rotation": [
+              0.545997,
+              0,
+              0,
+              0.837787
+            ],
+            "scale": [
+              1,
+              1,
+              1
+            ]
+          },
+          {
+            "name": "BackLeg.L",
+            "index": 4,
+            "parent": 5,
+            "translation": [
+              0,
+              0.165567,
+              0
+            ],
+            "rotation": [
+              0.72256,
+              0.667739,
+              0.121469,
+              0.131441
+            ],
+            "scale": [
+              1,
+              1,
+              1
+            ]
+          },
+          {
+            "name": "BackShoulder.L",
+            "index": 5,
+            "parent": 44,
+            "translation": [
+              0.044441,
+              0.124949,
+              0.054862
+            ],
+            "rotation": [
+              -0.608327,
+              -0.562172,
+              -0.380252,
+              0.411472
+            ],
+            "scale": [
+              1,
+              1,
+              1
+            ]
+          },
+          {
+            "name": "BackHoof.R",
+            "index": 6,
+            "parent": 7,
+            "translation": [
+              0,
+              0.134556,
+              0
+            ],
+            "rotation": [
+              0,
+              0.9998,
+              0.019989,
+              0
+            ],
+            "scale": [
+              1,
+              1,
+              1
+            ]
+          },
+          {
+            "name": "BackPastern.R",
+            "index": 7,
+            "parent": 8,
+            "translation": [
+              0,
+              0.466028,
+              0
+            ],
+            "rotation": [
+              0,
+              0.984728,
+              0.174101,
+              0
+            ],
+            "scale": [
+              1,
+              1,
+              1
+            ]
+          },
+          {
+            "name": "BackLowerLeg.R",
+            "index": 8,
+            "parent": 9,
+            "translation": [
+              0,
+              0.626186,
+              0
+            ],
+            "rotation": [
+              0,
+              -0.916874,
+              0.399176,
+              0.000001
+            ],
+            "scale": [
+              1,
+              1,
+              1
+            ]
+          },
+          {
+            "name": "BackUpperLeg.R",
+            "index": 9,
+            "parent": 10,
+            "translation": [
+              0,
+              0.411021,
+              0
+            ],
+            "rotation": [
+              0.545997,
+              0,
+              0,
+              0.837787
+            ],
+            "scale": [
+              1,
+              1,
+              1
+            ]
+          },
+          {
+            "name": "BackLeg.R",
+            "index": 10,
+            "parent": 11,
+            "translation": [
+              0,
+              0.165566,
+              0
+            ],
+            "rotation": [
+              0.72256,
+              -0.667739,
+              -0.121469,
+              0.131441
+            ],
+            "scale": [
+              1,
+              1,
+              1
+            ]
+          },
+          {
+            "name": "BackShoulder.R",
+            "index": 11,
+            "parent": 44,
+            "translation": [
+              -0.04444,
+              0.124949,
+              0.054862
+            ],
+            "rotation": [
+              -0.608326,
+              0.562173,
+              0.380254,
+              0.41147
+            ],
+            "scale": [
+              1,
+              1,
+              1
+            ]
+          },
+          {
+            "name": "Tail7",
+            "index": 12,
+            "parent": 13,
+            "translation": [
+              0,
+              0.202148,
+              0
+            ],
+            "rotation": [
+              0.212492,
+              0,
+              0,
+              0.977163
+            ],
+            "scale": [
+              1,
+              1,
+              1
+            ]
+          },
+          {
+            "name": "Tail6",
+            "index": 13,
+            "parent": 14,
+            "translation": [
+              0,
+              0.17283,
+              0
+            ],
+            "rotation": [
+              0.068455,
+              0,
+              0,
+              0.997654
+            ],
+            "scale": [
+              1,
+              1,
+              1
+            ]
+          },
+          {
+            "name": "Tail5",
+            "index": 14,
+            "parent": 15,
+            "translation": [
+              0,
+              0.155925,
+              0
+            ],
+            "rotation": [
+              0.019454,
+              0,
+              0,
+              0.999811
+            ],
+            "scale": [
+              1,
+              1,
+              1
+            ]
+          },
+          {
+            "name": "Tail4",
+            "index": 15,
+            "parent": 16,
+            "translation": [
+              0,
+              0.213472,
+              0
+            ],
+            "rotation": [
+              -0.197884,
+              0,
+              0,
+              0.980226
+            ],
+            "scale": [
+              1,
+              1,
+              1
+            ]
+          },
+          {
+            "name": "Tail3",
+            "index": 16,
+            "parent": 17,
+            "translation": [
+              0,
+              0.136912,
+              0
+            ],
+            "rotation": [
+              -0.300168,
+              0,
+              0,
+              0.953887
+            ],
+            "scale": [
+              1,
+              1,
+              1
+            ]
+          },
+          {
+            "name": "Tail2",
+            "index": 17,
+            "parent": 18,
+            "translation": [
+              0,
+              0.155048,
+              0
+            ],
+            "rotation": [
+              -0.540158,
+              0,
+              0,
+              0.841564
+            ],
+            "scale": [
+              1,
+              1,
+              1
+            ]
+          },
+          {
+            "name": "Tail1",
+            "index": 18,
+            "parent": 44,
+            "translation": [
+              0,
+              0,
+              0
+            ],
+            "rotation": [
+              -0.998055,
+              0,
+              0.000001,
+              0.062339
+            ],
+            "scale": [
+              1,
+              1,
+              1.000027
+            ]
+          },
+          {
+            "name": "FrontHoof.L",
+            "index": 19,
+            "parent": 20,
+            "translation": [
+              0,
+              0.134556,
+              0
+            ],
+            "rotation": [
+              0,
+              0.9998,
+              0.019989,
+              0
+            ],
+            "scale": [
+              1,
+              1,
+              1
+            ]
+          },
+          {
+            "name": "FrontPastern.L",
+            "index": 20,
+            "parent": 21,
+            "translation": [
+              0,
+              0.395269,
+              0
+            ],
+            "rotation": [
+              -0.000001,
+              -0.969494,
+              -0.245116,
+              0.000001
+            ],
+            "scale": [
+              1,
+              1,
+              1
+            ]
+          },
+          {
+            "name": "FrontLowerLeg.L",
+            "index": 21,
+            "parent": 22,
+            "translation": [
+              0,
+              0.592999,
+              0
+            ],
+            "rotation": [
+              0,
+              0.99679,
+              0.080066,
+              0.000002
+            ],
+            "scale": [
+              1,
+              1,
+              1
+            ]
+          },
+          {
+            "name": "FrontUpperLeg.L",
+            "index": 22,
+            "parent": 23,
+            "translation": [
+              0,
+              0.099863,
+              0
+            ],
+            "rotation": [
+              0.751689,
+              0.6592,
+              0.013507,
+              0.015402
+            ],
+            "scale": [
+              1,
+              1,
+              1
+            ]
+          },
+          {
+            "name": "FrontShoulder.L",
+            "index": 23,
+            "parent": 42,
+            "translation": [
+              -0.110739,
+              0.635025,
+              -0.1986
+            ],
+            "rotation": [
+              -0.463946,
+              0.529063,
+              0.534216,
+              0.468466
+            ],
+            "scale": [
+              1,
+              1,
+              1
+            ]
+          },
+          {
+            "name": "FrontHoof.R",
+            "index": 24,
+            "parent": 25,
+            "translation": [
+              0,
+              0.134556,
+              0
+            ],
+            "rotation": [
+              0,
+              -0.9998,
+              -0.019989,
+              0
+            ],
+            "scale": [
+              1,
+              1,
+              1
+            ]
+          },
+          {
+            "name": "FrontPastern.R",
+            "index": 25,
+            "parent": 26,
+            "translation": [
+              0,
+              0.395269,
+              0
+            ],
+            "rotation": [
+              -0.000001,
+              0.969494,
+              0.245116,
+              0.000001
+            ],
+            "scale": [
+              1,
+              1,
+              1
+            ]
+          },
+          {
+            "name": "FrontLowerLeg.R",
+            "index": 26,
+            "parent": 27,
+            "translation": [
+              0,
+              0.592999,
+              0
+            ],
+            "rotation": [
+              0,
+              -0.99679,
+              -0.080066,
+              0.000002
+            ],
+            "scale": [
+              1,
+              1,
+              1
+            ]
+          },
+          {
+            "name": "FrontUpperLeg.R",
+            "index": 27,
+            "parent": 28,
+            "translation": [
+              0,
+              0.099863,
+              0
+            ],
+            "rotation": [
+              0.751689,
+              -0.6592,
+              -0.013507,
+              0.015402
+            ],
+            "scale": [
+              1,
+              1,
+              1
+            ]
+          },
+          {
+            "name": "FrontShoulder.R",
+            "index": 28,
+            "parent": 42,
+            "translation": [
+              0.110722,
+              0.635025,
+              -0.19861
+            ],
+            "rotation": [
+              -0.463969,
+              -0.529043,
+              -0.534197,
+              0.468488
+            ],
+            "scale": [
+              1,
+              1,
+              1
+            ]
+          },
+          {
+            "name": "Ear4.L",
+            "index": 29,
+            "parent": 30,
+            "translation": [
+              0,
+              0.060485,
+              0
+            ],
+            "rotation": [
+              -0.024064,
+              -0.007814,
+              0.001324,
+              0.999679
+            ],
+            "scale": [
+              1,
+              1,
+              1
+            ]
+          },
+          {
+            "name": "Ear3.L",
+            "index": 30,
+            "parent": 31,
+            "translation": [
+              0,
+              0.052339,
+              0
+            ],
+            "rotation": [
+              0.064516,
+              0.008232,
+              -0.079503,
+              0.994711
+            ],
+            "scale": [
+              1,
+              1,
+              1
+            ]
+          },
+          {
+            "name": "Ear2.L",
+            "index": 31,
+            "parent": 32,
+            "translation": [
+              0,
+              0.074954,
+              0
+            ],
+            "rotation": [
+              -0.085116,
+              0.694349,
+              0.064683,
+              0.711654
+            ],
+            "scale": [
+              1,
+              1,
+              1
+            ]
+          },
+          {
+            "name": "Ear1.L",
+            "index": 32,
+            "parent": 37,
+            "translation": [
+              -0.088645,
+              -0.029363,
+              0.048874
+            ],
+            "rotation": [
+              0.85811,
+              -0.028985,
+              0.017185,
+              0.512358
+            ],
+            "scale": [
+              1,
+              1,
+              1
+            ]
+          },
+          {
+            "name": "Ear4.R",
+            "index": 33,
+            "parent": 34,
+            "translation": [
+              0,
+              0.060485,
+              0
+            ],
+            "rotation": [
+              -0.024064,
+              0.007814,
+              -0.001324,
+              0.999679
+            ],
+            "scale": [
+              1,
+              1,
+              1
+            ]
+          },
+          {
+            "name": "Ear3.R",
+            "index": 34,
+            "parent": 35,
+            "translation": [
+              0,
+              0.052339,
+              0
+            ],
+            "rotation": [
+              0.064516,
+              -0.008232,
+              0.079503,
+              0.994711
+            ],
+            "scale": [
+              1,
+              1,
+              1
+            ]
+          },
+          {
+            "name": "Ear2.R",
+            "index": 35,
+            "parent": 36,
+            "translation": [
+              0,
+              0.074954,
+              0
+            ],
+            "rotation": [
+              -0.085116,
+              -0.694349,
+              -0.064683,
+              0.711654
+            ],
+            "scale": [
+              1,
+              1,
+              1
+            ]
+          },
+          {
+            "name": "Ear1.R",
+            "index": 36,
+            "parent": 37,
+            "translation": [
+              0.088645,
+              -0.029363,
+              0.048874
+            ],
+            "rotation": [
+              0.85811,
+              0.028986,
+              -0.017187,
+              0.512358
+            ],
+            "scale": [
+              1,
+              1,
+              1
+            ]
+          },
+          {
+            "name": "Head",
+            "index": 37,
+            "parent": 38,
+            "translation": [
+              0,
+              0.315241,
+              0
+            ],
+            "rotation": [
+              -0.691519,
+              0,
+              0.000001,
+              0.722359
+            ],
+            "scale": [
+              1,
+              1,
+              1
+            ]
+          },
+          {
+            "name": "Neck3",
+            "index": 38,
+            "parent": 39,
+            "translation": [
+              0,
+              0.302498,
+              0
+            ],
+            "rotation": [
+              0.00191,
+              0,
+              0,
+              0.999998
+            ],
+            "scale": [
+              1,
+              1,
+              1
+            ]
+          },
+          {
+            "name": "Neck2",
+            "index": 39,
+            "parent": 40,
+            "translation": [
+              0,
+              0.20825,
+              0
+            ],
+            "rotation": [
+              0.015077,
+              0,
+              0,
+              0.999886
+            ],
+            "scale": [
+              1,
+              1,
+              1
+            ]
+          },
+          {
+            "name": "Neck1",
+            "index": 40,
+            "parent": 41,
+            "translation": [
+              0,
+              0.244916,
+              0
+            ],
+            "rotation": [
+              0.26825,
+              0.000002,
+              -0.000001,
+              0.963349
+            ],
+            "scale": [
+              1,
+              1,
+              1
+            ]
+          },
+          {
+            "name": "Torso3",
+            "index": 41,
+            "parent": 42,
+            "translation": [
+              0,
+              0.46514,
+              0
+            ],
+            "rotation": [
+              0.165598,
+              0.000018,
+              -0.000004,
+              0.986193
+            ],
+            "scale": [
+              1,
+              1,
+              1
+            ]
+          },
+          {
+            "name": "Torso2",
+            "index": 42,
+            "parent": 43,
+            "translation": [
+              0,
+              0.408545,
+              0
+            ],
+            "rotation": [
+              0.060318,
+              -0.000019,
+              -0.000001,
+              0.998179
+            ],
+            "scale": [
+              1,
+              1,
+              1
+            ]
+          },
+          {
+            "name": "Torso",
+            "index": 43,
+            "parent": 44,
+            "translation": [
+              0,
+              0.385652,
+              0
+            ],
+            "rotation": [
+              0,
+              0.992137,
+              -0.125158,
+              0.000001
+            ],
+            "scale": [
+              1,
+              1,
+              1
+            ]
+          },
+          {
+            "name": "Back",
+            "index": 44,
+            "parent": 45,
+            "translation": [
+              0,
+              1.114088,
+              -0.717741
+            ],
+            "rotation": [
+              0.828311,
+              -0.000001,
+              -0.000001,
+              0.560268
+            ],
+            "scale": [
+              1,
+              1,
+              1
+            ]
+          },
+          {
+            "name": "Body",
+            "index": 45,
+            "parent": 46,
+            "translation": [
+              0,
+              0.456035,
+              0.000874
+            ],
+            "rotation": [
+              0,
+              0,
+              0,
+              1
+            ],
+            "scale": [
+              1,
+              1,
+              1
+            ]
+          },
+          {
+            "name": "root",
+            "index": 46,
+            "parent": 47,
+            "translation": [
+              0,
+              0,
+              0
+            ],
+            "rotation": [
+              0,
+              0,
+              0,
+              1
+            ],
+            "scale": [
+              1,
+              1,
+              1
+            ]
+          },
+          {
+            "name": "Armature",
+            "index": 48,
+            "parent": -1,
+            "translation": [
+              0,
+              0,
+              0
+            ],
+            "rotation": [
+              0,
+              0,
+              0,
+              1
+            ],
+            "scale": [
+              1,
+              1,
+              1
+            ]
+          }
+        ],
+        "skins": [
+          {
+            "name": "Armature",
+            "joints": [
+              46,
+              45,
+              44,
+              5,
+              4,
+              3,
+              2,
+              1,
+              0,
+              11,
+              10,
+              9,
+              8,
+              7,
+              6,
+              18,
+              17,
+              16,
+              15,
+              14,
+              13,
+              12,
+              43,
+              42,
+              23,
+              22,
+              21,
+              20,
+              19,
+              28,
+              27,
+              26,
+              25,
+              24,
+              41,
+              40,
+              39,
+              38,
+              37,
+              32,
+              31,
+              30,
+              29,
+              36,
+              35,
+              34,
+              33
+            ],
+            "root": 46
+          }
+        ],
+        "root": 46,
+        "clips": [
+          {
+            "name": "Attack_Headbutt",
+            "duration": 1.033333,
+            "frameRate": 30,
+            "frames": 31,
+            "tracks": 31,
+            "rootMotion": {
+              "delta": [
+                0,
+                0,
+                0
+              ],
+              "distance": 0,
+              "speed": 0,
+              "turn": 0
+            }
+          },
+          {
+            "name": "Attack_Kick",
+            "duration": 1,
+            "frameRate": 30,
+            "frames": 30,
+            "tracks": 33,
+            "rootMotion": {
+              "delta": [
+                0,
+                0,
+                0
+              ],
+              "distance": 0,
+              "speed": 0,
+              "turn": 0
+            }
+          },
+          {
+            "name": "Death",
+            "duration": 1,
+            "frameRate": 30,
+            "frames": 30,
+            "tracks": 30,
+            "rootMotion": {
+              "delta": [
+                0,
+                0,
+                0
+              ],
+              "distance": 0,
+              "speed": 0,
+              "turn": 0
+            }
+          },
+          {
+            "name": "Eating",
+            "duration": 6,
+            "frameRate": 30,
+            "frames": 180,
+            "tracks": 29,
+            "rootMotion": {
+              "delta": [
+                0,
+                0,
+                0
+              ],
+              "distance": 0,
+              "speed": 0,
+              "turn": 0
+            }
+          },
+          {
+            "name": "Gallop",
+            "duration": 0.6,
+            "frameRate": 30,
+            "frames": 18,
+            "tracks": 41,
+            "rootMotion": {
+              "delta": [
+                0,
+                0,
+                0
+              ],
+              "distance": 0,
+              "speed": 0,
+              "turn": 0
+            }
+          },
+          {
+            "name": "Gallop_Jump",
+            "duration": 1.466667,
+            "frameRate": 30,
+            "frames": 44,
+            "tracks": 41,
+            "rootMotion": {
+              "delta": [
+                0,
+                0,
+                0
+              ],
+              "distance": 0,
+              "speed": 0,
+              "turn": 0
+            }
+          },
+          {
+            "name": "Idle",
+            "duration": 3.333333,
+            "frameRate": 30,
+            "frames": 100,
+            "tracks": 31,
+            "rootMotion": {
+              "delta": [
+                0,
+                0,
+                0
+              ],
+              "distance": 0,
+              "speed": 0,
+              "turn": 0
+            }
+          },
+          {
+            "name": "Idle_2",
+            "duration": 3.333333,
+            "frameRate": 30,
+            "frames": 100,
+            "tracks": 31,
+            "rootMotion": {
+              "delta": [
+                0,
+                0,
+                0
+              ],
+              "distance": 0,
+              "speed": 0,
+              "turn": 0
+            }
+          },
+          {
+            "name": "Idle_Headlow",
+            "duration": 3.333333,
+            "frameRate": 30,
+            "frames": 100,
+            "tracks": 30,
+            "rootMotion": {
+              "delta": [
+                0,
+                0,
+                0
+              ],
+              "distance": 0,
+              "speed": 0,
+              "turn": 0
+            }
+          },
+          {
+            "name": "Idle_HitReact_Left",
+            "duration": 0.666667,
+            "frameRate": 30,
+            "frames": 20,
+            "tracks": 31,
+            "rootMotion": {
+              "delta": [
+                0,
+                0,
+                0
+              ],
+              "distance": 0,
+              "speed": 0,
+              "turn": 0
+            }
+          },
+          {
+            "name": "Idle_HitReact_Right",
+            "duration": 0.666667,
+            "frameRate": 30,
+            "frames": 20,
+            "tracks": 32,
+            "rootMotion": {
+              "delta": [
+                0,
+                0,
+                0
+              ],
+              "distance": 0,
+              "speed": 0,
+              "turn": 0
+            }
+          },
+          {
+            "name": "Jump_toIdle",
+            "duration": 1.733333,
+            "frameRate": 30,
+            "frames": 52,
+            "tracks": 40,
+            "rootMotion": {
+              "delta": [
+                0,
+                0,
+                0
+              ],
+              "distance": 0,
+              "speed": 0,
+              "turn": 0
+            }
+          },
+          {
+            "name": "Walk",
+            "duration": 1.166667,
+            "frameRate": 30,
+            "frames": 35,
+            "tracks": 35,
+            "rootMotion": {
+              "delta": [
+                0,
+                0,
+                0
+              ],
+              "distance": 0,
+              "speed": 0,
+              "turn": 0
+            }
+          }
+        ]
+      }
+    },
+    "e096d2e820e05f5894abc52cec7aeb5eae539884231aba4ff4961329a6e6b18d": {
+      "source": "src/toolkit/textures/grass02/grass02_normalHeight.texture.json",
+      "url": "/aek-assets/toolkit/textures/grass02/grass02_normalHeight.pack.e2d79646.ktx2",
+      "bytes": 1294001,
+      "textures": [
+        {
+          "slot": "data",
+          "bytes": 1294001,
+          "source": {
+            "width": 2048,
+            "height": 2048,
+            "bytes": 12063008
+          },
+          "codec": "uastc",
+          "width": 1024,
+          "height": 1024,
+          "hasAlpha": false,
+          "mipmaps": true,
+          "normalMode": false
+        }
+      ],
+      "ktxVersion": "4.4.2",
+      "recipeKey": "87b8b42c907aa0163b4226c75f4fd2e66b6c470f9f262312d0f05d72d5129493"
+    },
+    "e66b7c13c7a14fba58c7d4c6136070b1b2fda517e5b3f37e9409aab43dee68e5": {
+      "source": "src/toolkit/textures/grass01/grass01_albedoHeight.texture.json",
+      "url": "/aek-assets/toolkit/textures/grass01/grass01_albedoHeight.pack.12d38140.ktx2",
+      "bytes": 1322723,
+      "textures": [
+        {
+          "slot": "baseColor",
+          "bytes": 1322723,
+          "source": {
+            "width": 2048,
+            "height": 2048,
+            "bytes": 11135473
+          },
+          "codec": "uastc",
+          "width": 1024,
+          "height": 1024,
+          "hasAlpha": true,
+          "mipmaps": true,
+          "normalMode": false,
+          "averageColor": [
+            0.1294,
+            0.1635,
+            0.0353
+          ]
+        }
+      ],
+      "ktxVersion": "4.4.2",
+      "recipeKey": "c40eaf05851762bcbd15c0b3bc46972916c704e1a02168ebe4ce34c0866a3fd2"
+    },
+    "e6f629cfaf73c322796334f2c700e726872605d87f19bb739850f11d7134171c": {
+      "source": "src/app/scenes/lodShowcase/lodShowcaseTreeCross.textureAtlas.json",
+      "url": "/aek-assets/app/scenes/lodShowcase/lodShowcaseTreeCross.atlas.normal.f8c4ac09.ktx2",
+      "bytes": 15194,
+      "textures": [
+        {
+          "slot": "normal",
+          "bytes": 15194,
+          "source": {
+            "width": 252,
+            "height": 136,
+            "bytes": 6744
+          },
+          "codec": "uastc",
+          "width": 252,
+          "height": 136,
+          "hasAlpha": false,
+          "mipmaps": true,
+          "normalMode": false,
+          "levels": 8
+        }
+      ],
+      "ktxVersion": "4.4.2"
+    },
+    "e7a21607c526b3a7e4c2b775110b643cb678ea58b80e276c83515c4f1db18a31": {
+      "source": "src/app/scenes/textureSets/source/ridges/normalHeight.png",
+      "url": "/aek-assets/app/scenes/textureSets/source/ridges/normalHeight.337f111d.ktx2",
+      "bytes": 1104,
+      "textures": [
+        {
+          "slot": "data",
+          "bytes": 1104,
+          "source": {
+            "width": 256,
+            "height": 256,
+            "bytes": 1459
+          },
+          "codec": "uastc",
+          "width": 256,
+          "height": 256,
+          "hasAlpha": false,
+          "mipmaps": true,
+          "normalMode": false
+        }
+      ],
+      "ktxVersion": "4.4.2"
+    },
+    "e8f74dfb25f7d717e6dc1633307f9447768abbd47df82c8b294da5814c0135e9": {
+      "source": "src/toolkit/textures/sand01/sand01_albedoRough.texture.json",
+      "url": "/aek-assets/toolkit/textures/sand01/sand01_albedoRough.pack.42c89ed4.ktx2",
+      "bytes": 861827,
+      "textures": [
+        {
+          "slot": "baseColor",
+          "bytes": 861827,
+          "source": {
+            "width": 2048,
+            "height": 2048,
+            "bytes": 9086447
+          },
+          "codec": "uastc",
+          "width": 1024,
+          "height": 1024,
+          "hasAlpha": true,
+          "mipmaps": true,
+          "normalMode": false,
+          "averageColor": [
+            0.4077,
+            0.303,
+            0.1458
+          ]
+        }
+      ],
+      "ktxVersion": "4.4.2",
+      "recipeKey": "21f1717ad9243ba581c883212ae00996b856d949c9db3a59da8f3a271ad74f4e"
+    },
+    "ee65dc8dcf7062bb6eaadf73534b178adbe637f9c4103583bcb5b8518e513317": {
+      "source": "src/toolkit/fonts/plexSans/IBMPlexSans-Medium.woff",
+      "url": "/aek-assets/toolkit/fonts/plexSans/plexSans.layout.0daeec7d.json",
+      "bytes": 56994,
+      "extraOutputs": [
+        {
+          "url": "/aek-assets/toolkit/fonts/plexSans/plexSans.atlas.7c24ae32.ktx2",
+          "bytes": 389845
+        }
+      ],
+      "font": {
+        "type": "MTSDF",
+        "glyphs": 200,
+        "missing": 0,
+        "kerningPairs": 6115,
+        "overlaps": 0,
+        "atlas": {
+          "width": 1024,
+          "height": 512,
+          "channels": 4
+        }
+      },
+      "ktxVersion": "4.4.2"
+    },
+    "eefece9336958e3dd669543689043dde43e15a789523d191f0f0a9bec394d9e1": {
+      "source": "src/toolkit/textures/cliffs01/cliffs01_normalHeight.texture.json",
+      "url": "/aek-assets/toolkit/textures/cliffs01/cliffs01_normalHeight.pack.aad9f881.ktx2",
+      "bytes": 1281994,
+      "textures": [
+        {
+          "slot": "data",
+          "bytes": 1281994,
+          "source": {
+            "width": 2048,
+            "height": 2048,
+            "bytes": 9438196
+          },
+          "codec": "uastc",
+          "width": 1024,
+          "height": 1024,
+          "hasAlpha": false,
+          "mipmaps": true,
+          "normalMode": false
+        }
+      ],
+      "ktxVersion": "4.4.2",
+      "recipeKey": "1656630170426ef7959c47aae696f9c78e404ffb258ea09138d63c9ef200f069"
+    },
+    "f074cbd352dd5263f540bc5eed6deb3a367236d4e854afe8b07b6bb76d0e68c8": {
+      "source": "src/toolkit/textures/concrete02/concrete02_albedoRough.texture.json",
+      "url": "/aek-assets/toolkit/textures/concrete02/concrete02_albedoRough.pack.9a839102.ktx2",
+      "bytes": 1050953,
+      "textures": [
+        {
+          "slot": "baseColor",
+          "bytes": 1050953,
+          "source": {
+            "width": 2048,
+            "height": 2048,
+            "bytes": 9320741
+          },
+          "codec": "uastc",
+          "width": 1024,
+          "height": 1024,
+          "hasAlpha": true,
+          "mipmaps": true,
+          "normalMode": false,
+          "averageColor": [
+            0.1246,
+            0.1116,
+            0.0968
+          ]
+        }
+      ],
+      "ktxVersion": "4.4.2",
+      "recipeKey": "56e5fd4f4bdeb42adecc66c93a054a8de401eda2f674d8f7c7c069472286c6d7"
+    },
+    "f4f10be291990a90da6e0abc81d2f1140d666196cc373bd83ce11f240dc93ea7": {
+      "source": "src/toolkit/textures/cliffs01/cliffs01_normal.texture.json",
+      "url": "/aek-assets/toolkit/textures/cliffs01/cliffs01_normal.pack.43542f8f.ktx2",
+      "bytes": 1263543,
+      "textures": [
+        {
+          "slot": "normal",
+          "bytes": 1263543,
+          "source": {
+            "width": 2048,
+            "height": 2048,
+            "bytes": 8365941
+          },
+          "codec": "uastc",
+          "width": 1024,
+          "height": 1024,
+          "hasAlpha": false,
+          "mipmaps": true,
+          "normalMode": false
+        }
+      ],
+      "ktxVersion": "4.4.2",
+      "recipeKey": "d605d1728fe1a6c9c999ca5f64815ecee1a74262f4f42d2e26d808a2de18ad6c"
+    },
+    "f5afc21cc4337b61bd0800809f5197d8c4dc54fb95e92910ee4243a3816c7acf": {
+      "source": "src/public/debugger/assets/testModels/terrainSmooth.glb",
+      "url": "/aek-assets/debugger/assets/testModels/terrainSmooth.e4afb8f7.glb",
+      "bytes": 264980,
+      "geometryBytes": {
+        "in": 459264,
+        "out": 459264
+      }
+    },
+    "f8617a1e09258907019def39723f949e37c6d6e632625eb54459462319889815": {
+      "source": "src/app/scenes/scatterTest/blenderScatter/scatterTestGnPoints.glb",
+      "url": "/aek-assets/app/scenes/scatterTest/blenderScatter/scatterTestGnPoints.f3d02d44.glb",
+      "bytes": 12288,
+      "geometryBytes": {
+        "in": 10416,
+        "out": 10416
+      }
+    },
+    "f9ecbf2bab7b5a8d251eebb083f138c7b4228dd07ff8cbcdcc30baf3d0de2c52": {
+      "source": "src/app/terrainBlocks/terrainBlockTestBlender/terrainBlockTestBlender.glb",
+      "url": "/aek-assets/app/terrainBlocks/terrainBlockTestBlender/terrainBlockTestBlender.d49c53dc.glb",
+      "bytes": 16940,
+      "geometryBytes": {
+        "in": 55848,
+        "out": 55848
       }
     },
     "fb41ebc4f545e25b21e99e93613ea2bafc9bd59f0e32a20a15709d51c885ad24": {

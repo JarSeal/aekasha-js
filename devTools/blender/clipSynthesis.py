@@ -18,6 +18,9 @@ clips sampled, blended and keyed again. A module beside the build scripts; `gapC
   the sources' root-relative feet blended, then planted while in contact (`lock_feet`,
   `plant_run`: rolling as the blend has it, standing on the heel or the ball), swivelling on the
   ball while the root turns.
+- **Turns** of a clip already made (`pivot_turn`): its frames turned about a standing foot's ball,
+  eased over the other foot's swing (`swing_window`), so that foot swivels where it stands and the
+  swing is made in the turning frame; after it the clip runs on turned (`turn_about`).
 - **Keys** (`Rig.bake`): every frame of the clip (a list of `Frame`) on every channel the sources
   key, `LINEAR` (the exporter samples every frame anyway).
 
@@ -57,6 +60,10 @@ ARC_MOST = 0.25
 # A planted foot stands on its heel only while the heel is this much lower than its ball (the toe up:
 # a heel strike); flat or rolling off, on its ball, about which it swivels
 HEEL_LEAD = 0.01
+# A clip's foot stands (`foot_down`) while its ankle or its ball is within CONTACT_HEIGHT of where it
+# stands at the clip's first frame and moves less than this to the frame before or after (the
+# library's walk slides its standing foot about 1 mm a frame)
+STILL = 0.002
 
 # rotation_mode is keyed (an enum): its values by name and back
 ROTATION_MODE_VALUES = {
@@ -364,13 +371,13 @@ def wrap_angle(angle):
     return (angle + math.pi) % (2 * math.pi) - math.pi
 
 
-def plant_run(raw, a, b, ground, shape, yaw):
+def plant_run(raw, a, b, ground, shape, yaw, hold=False):
     """A contact's frames `a` to `b` planted: each frame's (position delta, rotation delta) against
     `raw`, until the blend has the foot RELEASE_DISTANCE from where it stands (the frame it does
-    returned second, else None). The foot keeps the blend's pitch and roll (heel strike, flat,
-    heel-off), its heading held from touchdown plus the root's turn since (`yaw`), and stands on
-    its heel while the blend has the toe up (HEEL_LEAD), else on its ball, that point held where it
-    took over (at `ground[a]`, the ball `shape.drop` lower)"""
+    returned second, else None; never with `hold`). The foot keeps the blend's pitch and roll (heel
+    strike, flat, heel-off), its heading held from touchdown plus the root's turn since (`yaw`), and
+    stands on its heel while the blend has the toe up (HEEL_LEAD), else on its ball, that point held
+    where it took over (at `ground[a]`, the ball `shape.drop` lower)"""
     heading = foot_heading(raw[a][1])
     deltas, kind, held_xy, last = [], None, None, None
     for t in range(a, b + 1):
@@ -388,7 +395,7 @@ def plant_run(raw, a, b, ground, shape, yaw):
             # The other point takes over where the foot has it now
             held_xy = (last[0] + last[1] @ (shape.ball if now == "ball" else Vector())).xy
         kind = now
-        if t > a and (held_xy - (position + offsets[kind]).xy).length > RELEASE_DISTANCE:
+        if not hold and t > a and (held_xy - (position + offsets[kind]).xy).length > RELEASE_DISTANCE:
             return deltas, t
         point = Vector((held_xy.x, held_xy.y, ground[a] + (shape.drop if kind == "ball" else 0.0)))
         placed_at = point - offsets[kind]
@@ -397,9 +404,10 @@ def plant_run(raw, a, b, ground, shape, yaw):
     return deltas, None
 
 
-def lock_feet(raw, contact, ground, shape, yaw=None, centre=None):
+def lock_feet(raw, contact, ground, shape, yaw=None, centre=None, hold_start=False):
     """A foot's (position, rotation) per frame from its blended `raw` ones: planted while `contact`
-    (`plant_run`) until the blend has it RELEASE_DISTANCE away, and between two contacts the
+    (`plant_run`) until the blend has it RELEASE_DISTANCE away (with `hold_start`, a foot standing at
+    the first frame stands until the blend lifts it: a start's), and between two contacts the
     correction faded from the one it leaves with to the one it lands with, lifted on an arc where
     the blend keeps it on the ground; the clip's ends carry none (they join the sources as they
     are). Where the root's `yaw` (per frame) turns while it's planted, its heading turns with it
@@ -418,7 +426,7 @@ def lock_feet(raw, contact, ground, shape, yaw=None, centre=None):
     deltas = [None] * count
     released = set()
     for a, b in runs:
-        planted, release = plant_run(raw, a, b, ground, shape, yaw)
+        planted, release = plant_run(raw, a, b, ground, shape, yaw, hold=hold_start and a == 0)
         deltas[a : a + len(planted)] = planted
         if release is not None:
             released.add(release)
@@ -458,6 +466,61 @@ def lock_feet(raw, contact, ground, shape, yaw=None, centre=None):
             k = smootherstep((i - a + 1) / (t - a + 1))
             deltas[i] = (before[0].lerp(after[0], k), before[1].slerp(after[1], k))
     return [explicit[i] if i in explicit else (p + d[0], d[1] @ r) for i, ((p, r), d) in enumerate(zip(raw, deltas))]
+
+
+def foot_down(frames, side, shape, ball_only=False):
+    """Per frame of a clip (Frames) starting from a stand, whether `side`'s foot stands: its ankle or
+    its ball (or its ball, `ball_only`) as low as at the first frame and still (the last frame low: a
+    clip may end as a foot lands). The lowest won't do: the ball dips lower rolling off the toe"""
+    points = [(frame.feet[side][0], ball_point(frame.feet[side], shape.ball)) for frame in frames]
+    lows = [points[0][i].z for i in (0, 1)]
+    last = len(points) - 1
+
+    def stands(t, i):
+        moves = [(points[t][i] - points[n][i]).length for n in (t - 1, t + 1) if 0 <= n <= last]
+        return points[t][i].z <= lows[i] + CONTACT_HEIGHT and (t == last or min(moves) < STILL)
+
+    return [any(stands(t, i) for i in ((1,) if ball_only else (0, 1))) for t in range(len(points))]
+
+
+def swing_window(frames, side, after, shape):
+    """(the last frame `side`'s foot stands before its first swing from frame `after` on, the first it
+    stands again)"""
+    down = foot_down(frames, side, shape)
+    lift = next((t for t in range(after, len(frames)) if not down[t]), None)
+    land = next((t for t in range(lift or len(frames), len(frames)) if down[t]), None)
+    if lift is None or land is None:
+        raise SystemExit(f"No swing of the {side} foot from frame {after}")
+    return lift - 1, land
+
+
+def turn_about(frames, centre, angle, first=None, last=None):
+    """`frames` turned by `angle` (radians, + to the left) about `centre` (a point on the ground),
+    eased from frame `first` to `last` (not before, wholly after), or all of them wholly"""
+    turned = []
+    for t, frame in enumerate(frames):
+        k = 1.0 if first is None else smootherstep((t - first) / (last - first))
+        turn = Matrix.Translation(centre) @ Matrix.Rotation(angle * k, 4, "Z") @ Matrix.Translation(-centre)
+        turned.append(Frame(frame.values, turn @ frame.root, {side: placed(turn, frame.feet[side]) for side in SIDES}))
+    return turned
+
+
+def pivot_turn(name, frames, side, first, last, angle, shape):
+    """`frames` turned by `angle` (radians, + to the left), eased from frame `first` to `last` (not
+    before, wholly after), each frame's step about `side`'s ball where it is then: the foot has to
+    stand (`foot_down`) through them, and swivels there, sliding no more than it did"""
+    down = foot_down(frames, side, shape)
+    if not all(down[first : last + 1]):
+        raise SystemExit(f"{name}: the {side} foot doesn't stand through its turn, frames {first}-{last}")
+    turn, done, turned = Matrix(), 0.0, []
+    for t, frame in enumerate(frames):
+        now = angle * smootherstep((t - first) / (last - first))
+        if now != done:
+            pivot = turn @ ball_point(frame.feet[side], shape.ball)
+            turn = Matrix.Translation(pivot) @ Matrix.Rotation(now - done, 4, "Z") @ Matrix.Translation(-pivot) @ turn
+            done = now
+        turned.append(Frame(frame.values, turn @ frame.root, {s: placed(turn, frame.feet[s]) for s in SIDES}))
+    return turned
 
 
 def placed(matrix, place):
@@ -601,7 +664,7 @@ class Rig:
                 values[(path, i)] = q[i]
         return values
 
-    def cycle_blend(self, name, tracks, weights, u0, end_u, turn=None):
+    def cycle_blend(self, name, tracks, weights, u0, end_u, turn=None, hold_start=False):
         """Frames of a phase-synced blend of `tracks` (Track by key) from phase `u0` to `end_u`, the
         root starting at the origin:
 
@@ -616,11 +679,14 @@ class Rig:
           matrices blended, a foot planted while the planted sources' weights reach PLANTED_WEIGHT,
           then locked (`lock_feet`).
         - `turn` (a Turn) yaws the root about its foot's ball, which has to be planted through it,
-          and that foot swivels there."""
+          and that foot swivels there.
+        - `hold_start`: a foot standing at the first frame isn't released (`lock_feet`): a start
+          from the idle, whose stance is wider than the cycles' (the blend carries the foot sideways
+          off its lock)."""
         count, shape = fit_shape(name, tracks, weights, u0, end_u)
-        return self._blend_frames(name, tracks, lambda t, u: weights(t, u, shape), u0, count, turn)
+        return self._blend_frames(name, tracks, lambda t, u: weights(t, u, shape), u0, count, turn, hold_start)
 
-    def _blend_frames(self, name, tracks, weights, u0, count, turn):
+    def _blend_frames(self, name, tracks, weights, u0, count, turn, hold_start):
         u, root = u0, Matrix()
         bodies, roots, yaws = [], [], []
         # The point the root turns about (the planted ball where the turn starts)
@@ -660,7 +726,10 @@ class Rig:
                     centre = pivot.copy()
                 root = Matrix.Translation(pivot) @ Matrix.Rotation(spin, 4, "Z") @ Matrix.Translation(-pivot) @ root
             u += du
-        feet = {side: lock_feet(raw[side], contact[side], ground[side], self.shapes[side], yaws, centre) for side in SIDES}
+        feet = {
+            side: lock_feet(raw[side], contact[side], ground[side], self.shapes[side], yaws, centre, hold_start)
+            for side in SIDES
+        }
         return [Frame(bodies[t], roots[t], {side: feet[side][t] for side in SIDES}) for t in range(len(bodies))]
 
     def bake(self, name, frames):

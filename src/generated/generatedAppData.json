@@ -63817,15 +63817,15 @@
       "fileName": "./ualHumanoid_gapClips.glb",
       "debugData": {
         "name": "UAL humanoid gap clips",
-        "description": "Test quality: the movement clips Quaternius' Universal Animation Library lacks (walk and jog starts and stops so far), made by script from the library's own clips (Idle_Loop, Walk_Fwd_Loop, Jog_Fwd_Loop) on its control rig, with root motion on root, on the library's 65-bone skeleton (no mesh). Our own work, CC0 like the library. Built by devTools/blender/buildUalHumanoid.py (gapClips; the clips in gapClips.py, the machinery in clipSynthesis.py); their source to improve by hand is ualHumanoid_gapClips.blend beside it."
+        "description": "Test quality: the movement clips Quaternius' Universal Animation Library lacks (walk and jog starts, starts at an angle, stops and the jog pivots so far), made by script from the library's own clips (Idle_Loop, Walk_Fwd_Loop, Jog_Fwd_Loop) on its control rig, with root motion on root, on the library's 65-bone skeleton (no mesh). Our own work, CC0 like the library. Built by devTools/blender/buildUalHumanoid.py (gapClips; the clips in gapClips.py, the machinery in clipSynthesis.py); their source to improve by hand is ualHumanoid_gapClips.blend beside it."
       },
       "__sourcePath": "src/toolkit/animations/ualHumanoid/ualHumanoid_gapClips.importedAsset.json",
-      "__fileSize": 562320,
+      "__fileSize": 1112728,
       "__sourceUrl": "/toolkit/animations/ualHumanoid/ualHumanoid_gapClips.glb",
-      "__url": "/aek-assets/toolkit/animations/ualHumanoid/ualHumanoid_gapClips.3d15ad59.glb",
+      "__url": "/aek-assets/toolkit/animations/ualHumanoid/ualHumanoid_gapClips.481483b3.glb",
       "__bytes": {
-        "in": 562320,
-        "out": 186376
+        "in": 1112728,
+        "out": 340716
       },
       "__vramBytes": {
         "in": 0,
@@ -65331,6 +65331,74 @@
             }
           },
           {
+            "name": "Jog_Start_180_L",
+            "duration": 2.766667,
+            "frameRate": 30,
+            "frames": 83,
+            "tracks": 54,
+            "rootMotion": {
+              "delta": [
+                0.353,
+                0,
+                -5.4415
+              ],
+              "distance": 5.9034,
+              "speed": 2.1337,
+              "turn": 3.1416
+            }
+          },
+          {
+            "name": "Jog_Start_180_R",
+            "duration": 2.133333,
+            "frameRate": 30,
+            "frames": 64,
+            "tracks": 54,
+            "rootMotion": {
+              "delta": [
+                -0.6897,
+                0,
+                -3.1359
+              ],
+              "distance": 4.1271,
+              "speed": 1.9346,
+              "turn": -3.1416
+            }
+          },
+          {
+            "name": "Jog_Start_90_L",
+            "duration": 2.766667,
+            "frameRate": 30,
+            "frames": 83,
+            "tracks": 54,
+            "rootMotion": {
+              "delta": [
+                5.011,
+                0,
+                -0.4242
+              ],
+              "distance": 5.6013,
+              "speed": 2.0246,
+              "turn": 1.5708
+            }
+          },
+          {
+            "name": "Jog_Start_90_R",
+            "duration": 2.1,
+            "frameRate": 30,
+            "frames": 63,
+            "tracks": 54,
+            "rootMotion": {
+              "delta": [
+                -4.6574,
+                0,
+                0.0984
+              ],
+              "distance": 4.8862,
+              "speed": 2.3268,
+              "turn": -1.5708
+            }
+          },
+          {
             "name": "Jog_Start_Fwd",
             "duration": 1.033333,
             "frameRate": 30,
@@ -65379,6 +65447,74 @@
               "distance": 3.8874,
               "speed": 1.576,
               "turn": 0
+            }
+          },
+          {
+            "name": "Walk_Start_180_L",
+            "duration": 2.2,
+            "frameRate": 30,
+            "frames": 66,
+            "tracks": 54,
+            "rootMotion": {
+              "delta": [
+                0.3505,
+                0,
+                -1.5395
+              ],
+              "distance": 2.0007,
+              "speed": 0.9094,
+              "turn": 3.1416
+            }
+          },
+          {
+            "name": "Walk_Start_180_R",
+            "duration": 1.533333,
+            "frameRate": 30,
+            "frames": 46,
+            "tracks": 54,
+            "rootMotion": {
+              "delta": [
+                -0.6001,
+                0,
+                -0.2404
+              ],
+              "distance": 1.1767,
+              "speed": 0.7674,
+              "turn": -3.1416
+            }
+          },
+          {
+            "name": "Walk_Start_90_L",
+            "duration": 2.2,
+            "frameRate": 30,
+            "frames": 66,
+            "tracks": 54,
+            "rootMotion": {
+              "delta": [
+                1.1049,
+                0,
+                -0.4242
+              ],
+              "distance": 1.6952,
+              "speed": 0.7706,
+              "turn": 1.5708
+            }
+          },
+          {
+            "name": "Walk_Start_90_R",
+            "duration": 1.533333,
+            "frameRate": 30,
+            "frames": 46,
+            "tracks": 54,
+            "rootMotion": {
+              "delta": [
+                -0.7544,
+                0,
+                0.0948
+              ],
+              "distance": 1.0236,
+              "speed": 0.6675,
+              "turn": -1.5708
             }
           },
           {
@@ -75633,12 +75769,12 @@
         "description": "Test quality: ualHumanoid_gapClips' clips (our own movement clips for the library's gaps, CC0) retargeted onto mpfbHuman's skeleton in Blender and baked per frame, as mpfbHumanClips is: root motion on ground, the face and toe bones at rest; the skeleton, no mesh. Built from ualHumanoid_gapClips.glb by devTools/blender/buildMpfbHuman.py (clips; the retarget in retarget.py)."
       },
       "__sourcePath": "src/toolkit/models/characters/mpfbHuman/mpfbHumanGapClips.importedAsset.json",
-      "__fileSize": 1178588,
+      "__fileSize": 2251848,
       "__sourceUrl": "/toolkit/models/characters/mpfbHuman/mpfbHumanGapClips.glb",
-      "__url": "/aek-assets/toolkit/models/characters/mpfbHuman/mpfbHumanGapClips.18bf6e25.glb",
+      "__url": "/aek-assets/toolkit/models/characters/mpfbHuman/mpfbHumanGapClips.5f682f7b.glb",
       "__bytes": {
-        "in": 1178588,
-        "out": 224372
+        "in": 2251848,
+        "out": 390796
       },
       "__vramBytes": {
         "in": 0,
@@ -79322,6 +79458,74 @@
             }
           },
           {
+            "name": "Jog_Start_180_L",
+            "duration": 2.766667,
+            "frameRate": 30,
+            "frames": 83,
+            "tracks": 57,
+            "rootMotion": {
+              "delta": [
+                0.3515,
+                0,
+                -5.4192
+              ],
+              "distance": 5.8791,
+              "speed": 2.125,
+              "turn": 3.1416
+            }
+          },
+          {
+            "name": "Jog_Start_180_R",
+            "duration": 2.133333,
+            "frameRate": 30,
+            "frames": 64,
+            "tracks": 57,
+            "rootMotion": {
+              "delta": [
+                -0.6869,
+                0,
+                -3.123
+              ],
+              "distance": 4.1102,
+              "speed": 1.9266,
+              "turn": -3.1416
+            }
+          },
+          {
+            "name": "Jog_Start_90_L",
+            "duration": 2.766667,
+            "frameRate": 30,
+            "frames": 83,
+            "tracks": 57,
+            "rootMotion": {
+              "delta": [
+                4.9905,
+                0,
+                -0.4224
+              ],
+              "distance": 5.5784,
+              "speed": 2.0163,
+              "turn": 1.5708
+            }
+          },
+          {
+            "name": "Jog_Start_90_R",
+            "duration": 2.1,
+            "frameRate": 30,
+            "frames": 63,
+            "tracks": 57,
+            "rootMotion": {
+              "delta": [
+                -4.6383,
+                0,
+                0.098
+              ],
+              "distance": 4.8662,
+              "speed": 2.3172,
+              "turn": -1.5708
+            }
+          },
+          {
             "name": "Jog_Start_Fwd",
             "duration": 1.033333,
             "frameRate": 30,
@@ -79370,6 +79574,74 @@
               "distance": 3.8714,
               "speed": 1.5695,
               "turn": 0
+            }
+          },
+          {
+            "name": "Walk_Start_180_L",
+            "duration": 2.2,
+            "frameRate": 30,
+            "frames": 66,
+            "tracks": 57,
+            "rootMotion": {
+              "delta": [
+                0.3491,
+                0,
+                -1.5331
+              ],
+              "distance": 1.9925,
+              "speed": 0.9057,
+              "turn": 3.1416
+            }
+          },
+          {
+            "name": "Walk_Start_180_R",
+            "duration": 1.533333,
+            "frameRate": 30,
+            "frames": 46,
+            "tracks": 57,
+            "rootMotion": {
+              "delta": [
+                -0.5976,
+                0,
+                -0.2394
+              ],
+              "distance": 1.1718,
+              "speed": 0.7642,
+              "turn": -3.1416
+            }
+          },
+          {
+            "name": "Walk_Start_90_L",
+            "duration": 2.2,
+            "frameRate": 30,
+            "frames": 66,
+            "tracks": 57,
+            "rootMotion": {
+              "delta": [
+                1.1004,
+                0,
+                -0.4224
+              ],
+              "distance": 1.6883,
+              "speed": 0.7674,
+              "turn": 1.5708
+            }
+          },
+          {
+            "name": "Walk_Start_90_R",
+            "duration": 1.533333,
+            "frameRate": 30,
+            "frames": 46,
+            "tracks": 57,
+            "rootMotion": {
+              "delta": [
+                -0.7513,
+                0,
+                0.0944
+              ],
+              "distance": 1.0194,
+              "speed": 0.6648,
+              "turn": -1.5708
             }
           },
           {
