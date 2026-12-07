@@ -1,7 +1,7 @@
 Status: stub — not-implemented
 Category: Characters, Physics
 Blocks: p420_npc-simulation-tiers.md (soft: the NPC default controller)
-Related: `src/_engine/features/character/CLAUDE.md` (the controller contract and `registerControllerKind` in code; the dynamic controller it sits next to), p420_npc-simulation-tiers.md (The gameplay contracts: C2, which this second implementation makes firm), p510_headless-simulation-runtime.md (The multiplayer path: step-index time, no async casts in the tick), p512_client-prediction-and-reconciliation.md (predicts the local player with this controller), p428_character-determinism-in-worker-targets.md (where a controller's in-step queries run in the worker targets: open question 1, decided together), _DONE_p072_refactor-dynamic-character-code.md (its D3, the shared movement config: `jumpGraceTime`, `airControl`, `crouchHeight`, `crouchTransitionTime`, and its D10, the tilting crouch shape, apply here too)
+Related: `src/_engine/features/character/CLAUDE.md` (the controller contract and `registerControllerKind` in code; the dynamic controller it sits next to), p420_npc-simulation-tiers.md (The gameplay contracts: C2, which this second implementation makes firm), p510_headless-simulation-runtime.md (The multiplayer path: step-index time, no async casts in the tick), p512_client-prediction-and-reconciliation.md (predicts the local player with this controller), p428_character-determinism-in-worker-targets.md (where a controller's in-step queries run in the worker targets: open question 1, decided together), the shared movement config and the tilting crouch, which apply here too (p072 D3 and D10, both in `src/_engine/features/character/CLAUDE.md`: `CharacterMovementConfig` on `aekasha/character`, the keys every controller takes by these names, `jumpGraceTime`, `airControl`, `crouchHeight`, `crouchTransitionTime`; and the crouch, `Crouch.ts`, whose `getCrouchPose` on the body plan gives the crouched shape)
 
 # Kinematic Character Controller — Stub
 
@@ -42,11 +42,11 @@ can use; `DynamicCharacter` stays for the player who wants physical movement and
 - The body plans (`HUMANOID_CAPSULE`, `CharacterBodyPlans.ts`) are built for the dynamic body
   (floor and wall sensors, four colliders, sized from `CharacterBodyData`). A KCC needs one
   collider and no sensors.
-- The dynamic controller's known limit (`src/_engine/features/character/CLAUDE.md`): a crouched
-  character can't pass under a low ceiling, because the wall sensor keeps the standing size and
-  `slideAlongWall` cancels the move. The KCC's crouch resizes its one collider, so it shouldn't
-  have the limit; the dynamic one gets its fix in p072's Phase 5 (D10: the wall sensor
-  tilts with the crouched capsule).
+- The dynamic controller's crouch (p072 D10, `src/_engine/features/character/CLAUDE.md`'s crouch):
+  the capsule tilts and the wall sensor turns with it, so a crouched character passes under a low
+  ceiling, and standing up waits while the standing capsule doesn't fit (`isStandUpBlocked`, a
+  capsule cast; async in the worker targets, a step or more late). The KCC's crouch resizes its one
+  collider instead, and needs the same stand-up check against its own shape.
 - The checks a controller change keeps: the gym's and `topDownTestScene`'s path hashes
   (`yarn verify:scenes`, `MAIN_THREAD`, driven by `devTools/verify/inputs/thirdPersonGymScene.json`).
   A KCC character in the gym gets its own path in the hash, so its first baseline is recorded with

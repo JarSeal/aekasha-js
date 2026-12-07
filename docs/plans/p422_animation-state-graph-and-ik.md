@@ -55,3 +55,15 @@ ray, look-at, hand targets). Ragdoll as a controller mode plus jointed bodies.
 4. **Cost per tier** (p420): update rate by distance (Unreal's URO), and vertex animation textures
    for `CROWD`.
 5. **Retargeting** between rigs, and the first rigged model the toolkit ships.
+6. **A skinned mesh's crouch** (p072 D10): the dynamic controller leans its capsule forward about
+   its bottom sphere while crouching (`getCrouchPose` on the body plan, `state.crouchBlend` 0..1,
+   `state.isCrouchBlocked`; `src/_engine/features/character/CLAUDE.md`'s crouch). The app's capsule
+   visual follows the lean with a pivot (`src/app/shared/characterVisual.ts`); a skinned mesh's
+   crouch is an animation the graph drives from `crouchBlend`, so the mesh stays inside the leaned
+   collider.
+7. **The Hub's rigging and animation tutorials** (p580): the Techniques section's Tutorials group
+   waits for this plan (`hub/pages/techniques/blender-prop/guide.md` ends saying they come once the
+   engine plays skinned animation). Shaped like the Blender prop tutorial: a `techniques/<slug>/`
+   page with its example scene in `src/app/examples/<name>/` (`hub/CLAUDE.md`'s Techniques and
+   Scenes and examples), the rigged model made in Blender through the `blender-assets` skill. One
+   tutorial or two (rigging, then animation) is to decide.
