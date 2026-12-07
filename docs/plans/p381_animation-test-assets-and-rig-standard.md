@@ -997,9 +997,13 @@ gaps (p386).
     encoded output: 3 clips, channels 585 → 159, 201.6 → 72.2 KB (about the library's 24 KB a
     clip). The MPFB human's: ankle within 4.7 mm of the library's, feet sliding 0.04-0.13 m/s (the
     library's walks retarget at 0.11-0.16: rotation-only retargeting, Phase 3).
-  - **Open for review:** the build makes the `.blend` from script, so a hand edit to it is lost on
-    the next build. When someone edits it, the build needs a mode that exports the committed
-    `.blend`'s actions instead of making them (an output beside `gapClips`, or a switch).
+  - Reviewed (2026-12-07): `Walk_Stop_L` stays the short stop.
+- **Hand edits to the `.blend`** (decided at row 1's review): the build saves a digest of the clips
+  it made into the `.blend` (the text `aek_gapClips_digest`: every action's channels, keys and
+  interpolations) and refuses to make them again when the committed `.blend`'s clips no longer
+  match it (edited by hand), naming the two ways on: `--from-blend` exports the committed
+  `.blend`'s clips as they are (the file isn't saved; on the script's own clips the GLB comes out
+  byte-identical), `--force` makes them again over the edits. Checked with a key edited by hand.
 
 ### Phase 6: Credits, the Blender notes and versions
 

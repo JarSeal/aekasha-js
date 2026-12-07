@@ -21,6 +21,9 @@ gitignored: see that folder's CREDITS.md row), so it can be made again from the 
   ualHumanoid_gapClips.blend (the rig, the clips, the Ækasha mannequin to look at them on; saved
   compressed), to improve by hand. With `--renders`, a contact sheet per clip and `gapClips.json`
   (each clip's check: its feet's slide while planted, its ends against the clips it joins).
+  The .blend carries a digest of its clips (the text `GAP_DIGEST`): once they're edited by hand the
+  script won't make them again over the edits (`--force` does). `--from-blend` exports the committed
+  .blend's clips instead (after a hand edit; the .blend isn't saved).
 
 `--renders <dir>` renders each character built (front, side, back, and a frame of
 `Jog_Fwd_Loop`) into <dir>, to look at.
@@ -28,11 +31,12 @@ gitignored: see that folder's CREDITS.md row), so it can be made again from the 
 Only gapClips saves a .blend (its own), and the packs' files are only read (`libraries.load`).
 
 Run (a Windows blender.exe from WSL2 takes `wslpath -w` paths; the names pick the outputs):
-blender -b --factory-startup --python-exit-code 1 --python buildUalHumanoid.py -- <repo root> [--renders <dir>] [library] [mannequin] [aekasha] [gapClips]
+blender -b --factory-startup --python-exit-code 1 --python buildUalHumanoid.py -- <repo root> [--renders <dir>] [--from-blend] [--force] [library] [mannequin] [aekasha] [gapClips]
 then `yarn assets --only ualHumanoid --only ualMannequin --only aekashaMannequin --only ualHumanoid_gapClips`.
 """
 
 import fnmatch
+import hashlib
 import importlib.util
 import json
 import os
@@ -53,6 +57,8 @@ if "--renders" in args:
     at = args.index("--renders")
     RENDERS = args[at + 1]
     del args[at : at + 2]
+FLAGS = {flag for flag in ("--from-blend", "--force") if flag in args}
+args = [a for a in args if a not in FLAGS]
 ONLY = set(args[1:])
 TARGETS = ("library", "mannequin", "aekasha", "gapClips")
 for name in ONLY:
@@ -69,6 +75,8 @@ LIBRARY_JSON = os.path.join(LIBRARY_DIR, "ualHumanoid.importedAsset.json")
 LIBRARY_GLB = os.path.join(LIBRARY_DIR, "ualHumanoid.glb")
 GAP_GLB = os.path.join(LIBRARY_DIR, "ualHumanoid_gapClips.glb")
 GAP_BLEND = os.path.join(LIBRARY_DIR, "ualHumanoid_gapClips.blend")
+# The text in the gap clips' .blend holding the digest of the clips the script saved there
+GAP_DIGEST = "aek_gapClips_digest"
 CHARACTERS = os.path.join(REPO_ROOT, "src", "toolkit", "models", "characters")
 MANNEQUIN_GLB = os.path.join(CHARACTERS, "ualMannequin", "ualMannequin.glb")
 AEKASHA_GLB = os.path.join(CHARACTERS, "aekashaMannequin", "aekashaMannequin.glb")
@@ -278,8 +286,61 @@ def read_bytes(path):
         return file.read()
 
 
+def actions_digest(actions):
+    """A hash of the actions' keys (names, channels, points, interpolations): what a hand edit
+    changes"""
+    digest = hashlib.sha256()
+    for action in sorted(actions, key=lambda a: a.name):
+        digest.update(action.name.encode())
+        for layer in action.layers:
+            for strip in layer.strips:
+                for bag in strip.channelbags:
+                    for curve in sorted(bag.fcurves, key=lambda c: (c.data_path, c.array_index)):
+                        digest.update(f"{curve.data_path}[{curve.array_index}]".encode())
+                        for point in curve.keyframe_points:
+                            digest.update(f"{point.co[0]:.4f},{point.co[1]:.6f},{point.interpolation}".encode())
+    return digest.hexdigest()
+
+
+def check_gap_blend():
+    """Fails when the committed .blend's clips aren't the ones the script last saved there (edited
+    by hand): making them again would lose the edits"""
+    if not os.path.exists(GAP_BLEND) or "--force" in FLAGS:
+        return
+    with bpy.data.libraries.load(GAP_BLEND, link=False) as (src, dst):
+        dst.texts = [GAP_DIGEST] if GAP_DIGEST in src.texts else []
+        dst.actions = list(src.actions)
+    saved = dst.texts[0].as_string().strip() if dst.texts else None
+    now = actions_digest(dst.actions)
+    for text in dst.texts:
+        bpy.data.texts.remove(text)
+    for action in dst.actions:
+        bpy.data.actions.remove(action)
+    if saved != now:
+        raise SystemExit(
+            f"{GAP_BLEND}'s clips were edited since the script saved them: export them with "
+            "--from-blend, or make them again over the edits with --force"
+        )
+
+
+def export_gap_blend():
+    """The committed .blend's clips exported as they are (after a hand edit); the .blend not saved"""
+    bpy.ops.wm.open_mainfile(filepath=GAP_BLEND, load_ui=False)
+    armature = bpy.data.objects[ARMATURE]
+    clips = sorted((a for a in bpy.data.actions if a.use_fake_user), key=lambda a: a.name)
+    select_only([armature])
+    export_glb(GAP_GLB, animations=True)
+    progress(f"gapClips: {len(clips)} clips from {GAP_BLEND}, {os.path.getsize(GAP_GLB) / 1e6:.2f} MB -> {GAP_GLB}")
+    if RENDERS:
+        render_clip_sheets(armature, bpy.data.objects[AEKASHA], clips)
+
+
 def build_gap_clips():
+    if "--from-blend" in FLAGS:
+        export_gap_blend()
+        return
     new_file()
+    check_gap_blend()
     (armature,) = append_objects(PACKS[0], [ARMATURE])
     gap = load_sibling("gapClips")
     sources = append_actions(list(gap.SOURCES))
@@ -306,9 +367,11 @@ def build_gap_clips():
         render_clip_sheets(armature, mannequin, clips)
     # The source to improve by hand. A save is never the same bytes twice (Blender writes memory
     # addresses), so it's kept while the clips export the same
-    if unchanged and os.path.exists(GAP_BLEND):
+    if unchanged and os.path.exists(GAP_BLEND) and "--force" not in FLAGS:
         progress(f"gapClips: the clips are unchanged, {GAP_BLEND} kept")
         return
+    text = bpy.data.texts.new(GAP_DIGEST)
+    text.write(actions_digest(clips))
     # No backup beside it (.blend1), images none
     bpy.context.preferences.filepaths.save_version = 0
     bpy.ops.wm.save_as_mainfile(filepath=GAP_BLEND, compress=True, relative_remap=True)
