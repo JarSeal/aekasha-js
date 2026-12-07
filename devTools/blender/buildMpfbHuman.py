@@ -1,6 +1,6 @@
 """Builds the toolkit's high-poly human (p381 Phase 3) with MPFB 2 (the MakeHuman add-on for
 Blender, an extension of the user's Blender: `MPFB_VERSION`, with its CC0 "makehuman system assets"
-pack), so it can be made again.
+pack), and the humanoid library's clips retargeted onto it, so both can be made again.
 
 - human: src/toolkit/models/characters/mpfbHuman/mpfbHuman.glb, an MPFB human on MPFB's `default`
   skeleton (163 bones: the body's, 30 finger, 28 toe and 59 face bones) plus `ground`, a root-motion
@@ -8,30 +8,39 @@ pack), so it can be made again.
   eyes, brows and lashes from the pack (`HUMAN`), joined into one skinned mesh, a material per part
   (MPFB's `GAMEENGINE` materials, the alpha cut out on the cards: `CUTOUT`) and its textures scaled
   down (`TEXTURE_SIZES`; the asset pipeline encodes them). MPFB's rest pose (its A-pose), facing
-  Blender's -Y (the engine's +z). No clips (p381 R4): `mpfbHumanClips` holds the library's,
-  retargeted.
+  Blender's -Y (the engine's +z). No clips (p381 R4).
+- clips: src/toolkit/models/characters/mpfbHuman/mpfbHumanClips.glb, the library's clips (its source
+  GLB, ualHumanoid.glb: every frame of every kept clip on the library's deform skeleton, so the
+  .blend downloads aren't needed) retargeted onto the human's skeleton (`retarget.py`, the bone map
+  `retarget_map()`) and baked per frame; the human's skeleton and the clips, no mesh. The face and
+  toe bones stay at rest.
 
 The human is made through MPFB's own services (`HumanService.deserialize_from_dict`, what loading
 one of its presets runs), then baked for export: the macro shape keys applied, the helper and
-clothes-delete masks applied, every vertex group that isn't a bone removed.
+clothes-delete masks applied, every vertex group that isn't a bone removed. Both outputs build the
+human (it is deterministic), so the clips' skeleton is the character's.
 
-`--renders <dir>` renders the human from the front, the side and the back into <dir>, to look at.
+`--renders <dir>`: the human from the front, the side and the back (human), and the retargeted
+clips at a few frames beside Quaternius' mannequin playing the library's (clips), into <dir>; the
+clips' check (`report.json`: the feet against the library's, per clip) goes there too.
 
 Nothing is saved as a .blend.
 
 Run (a Windows blender.exe from WSL2 takes `wslpath -w` paths; MPFB is enabled by the script, so
 --factory-startup is fine):
-blender -b --factory-startup --python-exit-code 1 --python buildMpfbHuman.py -- <repo root> [--renders <dir>] [human]
-then `yarn assets --only mpfbHuman`.
+blender -b --factory-startup --python-exit-code 1 --python buildMpfbHuman.py -- <repo root> [--renders <dir>] [human] [clips]
+then `yarn assets --only mpfbHuman,mpfbHumanClips`.
 """
 
 import addon_utils
+import importlib.util
+import json
 import os
 import re
 import sys
 
 import bpy
-from mathutils import Vector
+from mathutils import Matrix, Vector
 
 sys.dont_write_bytecode = True
 
@@ -43,13 +52,17 @@ if "--renders" in args:
     RENDERS = args[at + 1]
     del args[at : at + 2]
 ONLY = set(args[1:])
-TARGETS = ("human",)
+TARGETS = ("human", "clips")
 for name in ONLY:
     if name not in TARGETS:
         raise SystemExit(f"Unknown output {name!r}: one of {', '.join(TARGETS)}")
 
 CHARACTERS = os.path.join(REPO_ROOT, "src", "toolkit", "models", "characters")
 HUMAN_GLB = os.path.join(CHARACTERS, "mpfbHuman", "mpfbHuman.glb")
+CLIPS_GLB = os.path.join(CHARACTERS, "mpfbHuman", "mpfbHumanClips.glb")
+LIBRARY_GLB = os.path.join(REPO_ROOT, "src", "toolkit", "animations", "ualHumanoid", "ualHumanoid.glb")
+# The renders' reference: Quaternius' mannequin playing the library's clips as they are
+UAL_MANNEQUIN_GLB = os.path.join(CHARACTERS, "ualMannequin", "ualMannequin.glb")
 
 MPFB = "bl_ext.blender_org.mpfb"
 # The version the outputs were made with; another one may make a different mesh or weights
@@ -233,33 +246,25 @@ def add_ground_bone(armature):
     bpy.ops.object.mode_set(mode="OBJECT")
 
 
-def export_glb(path):
-    """The selection as a GLB: deform bones only, rest position armature, no animation; the same
-    exporter settings as the library's characters (buildUalHumanoid.py)"""
-    bpy.ops.export_scene.gltf(
-        filepath=path,
-        export_format="GLB",
-        use_selection=True,
-        export_yup=True,
-        export_apply=True,
-        export_extras=False,
-        export_materials="EXPORT",
-        export_image_format="AUTO",
-        export_vertex_color="MATERIAL",
-        export_tangents=False,
-        export_draco_mesh_compression_enable=False,
-        export_skins=True,
-        export_def_bones=True,
-        export_rest_position_armature=True,
-        export_animations=False,
-    )
+def load_sibling(name):
+    """A module beside this script (Blender runs it with no package around it)"""
+    path = os.path.join(os.path.dirname(os.path.abspath(__file__)), f"{name}.py")
+    spec = importlib.util.spec_from_file_location(name, path)
+    module = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(module)
+    return module
+
+
+export_glb = load_sibling("exportGlb").export_glb
+retarget = load_sibling("retarget")
 
 
 def count_triangles(obj):
     return sum(len(polygon.vertices) - 2 for polygon in obj.data.polygons)
 
 
-def build_human():
+def make_human():
+    """The human in a fresh file: its armature (with `GROUND`) and its one mesh"""
     new_file()
     human_service = enable_mpfb()
     basemesh = human_service.deserialize_from_dict(dict(HUMAN), dict(DESERIALIZATION))
@@ -287,9 +292,13 @@ def build_human():
     armature.name = armature.data.name = ARMATURE
     add_ground_bone(armature)
     scale_textures()
+    return armature, mesh
+
+
+def build_human(armature, mesh):
     os.makedirs(os.path.dirname(HUMAN_GLB), exist_ok=True)
     select_only([armature, mesh])
-    export_glb(HUMAN_GLB)
+    export_glb(HUMAN_GLB, animations=False)
     progress(
         f"human: {count_triangles(mesh)} triangles, {len(mesh.data.vertices)} vertices, "
         f"{len(armature.data.bones)} bones, {len(mesh.material_slots)} materials, "
@@ -303,11 +312,7 @@ def render_views(name, mesh):
     """The human from the front, the side and the back at rest, with Workbench's textured shading,
     into RENDERS/<name>_<view>.png"""
     scene = bpy.context.scene
-    scene.render.engine = "BLENDER_WORKBENCH"
-    scene.display.shading.light = "STUDIO"
-    scene.display.shading.color_type = "TEXTURE"
-    scene.display.shading.show_cavity = True
-    scene.render.resolution_x, scene.render.resolution_y = 800, 800
+    set_up_workbench(scene, 800, 800)
     camera = bpy.data.objects.new("Camera", bpy.data.cameras.new("Camera"))
     camera.data.type = "ORTHO"
     scene.collection.objects.link(camera)
@@ -322,8 +327,236 @@ def render_views(name, mesh):
         camera.rotation_euler = (middle - camera.location).to_track_quat("-Z", "Y").to_euler()
         scene.render.filepath = os.path.join(RENDERS, f"{name}_{view}.png")
         bpy.ops.render.render(write_still=True)
+    bpy.data.objects.remove(camera)
     progress(f"{name}: renders in {RENDERS}")
 
 
+def set_up_workbench(scene, width, height):
+    scene.render.engine = "BLENDER_WORKBENCH"
+    scene.display.shading.light = "STUDIO"
+    scene.display.shading.color_type = "TEXTURE"
+    scene.display.shading.show_cavity = True
+    scene.render.resolution_x, scene.render.resolution_y = width, height
+
+
+# The library's bones on the human's (R3's roles: `*.rig.json` names them per rig); the sides and
+# the fingers by their names in each
+SIDES = (("l", "L"), ("r", "R"))
+FINGERS = (("thumb", "finger1"), ("index", "finger2"), ("middle", "finger3"), ("ring", "finger4"), ("pinky", "finger5"))
+
+
+def retarget_map():
+    """The library's 52 weighted bones and `root` on the human's skeleton (its toes, face and
+    metacarpals left at rest relative to their parents):
+
+    - The trunk by height: `pelvis` -> `root` (MPFB's hips), `spine_01`-`03` -> `spine04`, `spine02`,
+      `spine01` (MPFB has five), `neck_01` -> `neck01` (of three), `Head` -> `head`; the bones
+      between (`spine05`, `spine03`, `neck02`, `neck03`) take a share of the next mapped bone's
+      rotation, so the bend spreads over the chain.
+    - The limbs on each one's first segment: MPFB splits the upper and lower arm and leg in two (the
+      second follows the first), and the forearm's second (`lowerarm02`) takes half the wrist's
+      twist, so a turned hand twists the forearm along its length.
+    - The rest correction poses the A-pose into the library's T-pose: the upper and lower arms, the
+      hands (their palms too), every finger bone and the legs and feet swung along the library's
+      segments; the trunk, clavicles and neck stand the same in both rests, so they aren't.
+    - `ball` (the library's toes) has no MPFB counterpart: five toes, no bone over them."""
+    bones = {
+        "root": GROUND,
+        "pelvis": "root",
+        "spine_01": "spine04",
+        "spine_02": "spine02",
+        "spine_03": "spine01",
+        "neck_01": "neck01",
+        "Head": "head",
+    }
+    shares = {
+        "spine05": ("spine04", 0.5, False),
+        "spine03": ("spine02", 0.5, False),
+        "neck02": ("head", 1 / 3, False),
+        "neck03": ("head", 1 / 2, False),
+    }
+    align, across = [], {}
+    for s, t in SIDES:
+        bones.update(
+            {
+                f"clavicle_{s}": f"clavicle.{t}",
+                f"upperarm_{s}": f"upperarm01.{t}",
+                f"lowerarm_{s}": f"lowerarm01.{t}",
+                f"hand_{s}": f"wrist.{t}",
+                f"thigh_{s}": f"upperleg01.{t}",
+                f"calf_{s}": f"lowerleg01.{t}",
+                f"foot_{s}": f"foot.{t}",
+            }
+        )
+        shares[f"lowerarm02.{t}"] = (f"wrist.{t}", 0.5, True)
+        align += [
+            (f"upperarm01.{t}", f"lowerarm01.{t}", f"upperarm_{s}", f"lowerarm_{s}"),
+            (f"lowerarm01.{t}", f"wrist.{t}", f"lowerarm_{s}", f"hand_{s}"),
+            (f"wrist.{t}", f"finger3-1.{t}", f"hand_{s}", f"middle_01_{s}"),
+            (f"upperleg01.{t}", f"lowerleg01.{t}", f"thigh_{s}", f"calf_{s}"),
+            (f"lowerleg01.{t}", f"foot.{t}", f"calf_{s}", f"foot_{s}"),
+            (f"foot.{t}", f"toe3-1.{t}", f"foot_{s}", f"ball_{s}"),
+        ]
+        across[f"wrist.{t}"] = ((f"finger2-1.{t}", f"finger5-1.{t}"), (f"index_01_{s}", f"pinky_01_{s}"))
+        for source, target in FINGERS:
+            for i in (1, 2, 3):
+                bones[f"{source}_0{i}_{s}"] = f"{target}-{i}.{t}"
+                align.append(
+                    (
+                        f"{target}-{i}.{t}",
+                        f"{target}-{i + 1}.{t}" if i < 3 else None,
+                        f"{source}_0{i}_{s}",
+                        f"{source}_0{i + 1}_{s}" if i < 3 else f"{source}_04_leaf_{s}",
+                    )
+                )
+    return retarget.RetargetMap(
+        bones=bones, root=("root", GROUND), hips=("pelvis", "root"), align=align, across=across, shares=shares
+    )
+
+
+def import_glb(path):
+    """The GLB's objects, imported as the engine reads it (rest from the nodes), and the actions it
+    brought"""
+    objects, actions = set(bpy.data.objects), set(bpy.data.actions)
+    bpy.ops.import_scene.gltf(filepath=path, guess_original_bind_pose=False, import_scene_as_collection=False)
+    new = [o for o in bpy.data.objects if o not in objects]
+    armature = next(o for o in new if o.type == "ARMATURE")
+    if armature.animation_data:
+        armature.animation_data.action = None
+        for track in list(armature.animation_data.nla_tracks):
+            armature.animation_data.nla_tracks.remove(track)
+    return armature, [o for o in new if o.type == "MESH"], [a for a in bpy.data.actions if a not in actions]
+
+
+# The clips' check: a foot counts as planted while the library's moves under PLANTED m/s
+PLANTED = 0.15
+# The renders: a clip's frame each, the human beside Quaternius' mannequin
+RENDER_POSES = (
+    ("Idle_Loop", 0),
+    ("Walk_Fwd_Loop", 10),
+    ("Jog_Fwd_Loop", 7),
+    ("Crouch_Fwd_Loop", 15),
+    ("Pistol_Idle_Loop", 10),
+    ("Interact", 30),
+    ("Roll", 22),
+    ("Hit_Knockback", 12),
+)
+
+
+class FeetCheck:
+    """Each clip's feet against the library's: the ankle's height off its rest against the library's
+    (scaled), and how far a foot slides while the library's is planted"""
+
+    def __init__(self, rig):
+        self.rig, self.report, self.clip = rig, {}, None
+        self.pairs = [(f"foot_{s}", f"foot.{t}") for s, t in SIDES]
+
+    def start(self, clip):
+        self.clip, self.previous = clip, None
+        self.height, self.slide, self.planted = 0.0, 0.0, 0
+
+    def on_frame(self, frame, source_pose, posed):
+        rig = self.rig
+        now = []
+        for source, target in self.pairs:
+            s = (rig.to_target @ source_pose[source]).translation
+            t = posed[target].translation
+            s_rest = rig.source_rest[source].translation
+            t_rest = rig.rest[target].translation
+            self.height = max(self.height, abs((t.z - t_rest.z) - (s.z - s_rest.z) * rig.scale))
+            now.append((s, t))
+        if self.previous:
+            for (s, t), (s0, t0) in zip(now, self.previous):
+                if (s - s0).xy.length * 30 < PLANTED:
+                    self.planted += 1
+                    self.slide = max(self.slide, (t - t0).xy.length * 30)
+        self.previous = now
+
+    def finish(self):
+        self.report[self.clip] = {"ankleHeightMm": round(self.height * 1000, 1), "plantedSlideMs": round(self.slide, 3)}
+        return self.report[self.clip]
+
+
+def build_clips(armature, mesh):
+    scene = bpy.context.scene
+    for modifier in mesh.modifiers:  # the bake reads poses only
+        modifier.show_viewport = False
+    source, source_meshes, actions = import_glb(LIBRARY_GLB)
+    source.name = "Library"
+    for obj in source_meshes:
+        bpy.data.objects.remove(obj)
+    rig = retarget.Retarget(source, armature, retarget_map())
+    progress(f"clips: {len(actions)} from the library, the hips scale {rig.scale:.4f}, {len(rig.keyed)} bones keyed")
+    check = FeetCheck(rig)
+    baked = []
+    for action in actions:
+        start, end = (round(f) for f in action.frame_range)
+        check.start(action.name)
+        baked.append(rig.bake(action, f"{action.name}.mpfb", range(start, end + 1), check.on_frame))
+        result = check.finish()
+        progress(f"{action.name}: {end - start + 1} frames, ankle {result['ankleHeightMm']} mm, slide {result['plantedSlideMs']} m/s")
+    for modifier in mesh.modifiers:
+        modifier.show_viewport = True
+    if RENDERS:
+        with open(os.path.join(RENDERS, "report.json"), "w", encoding="utf-8") as file:
+            json.dump(check.report, file, indent=1)
+        render_clips(armature, mesh, source, {a.name: a for a in actions}, {a.name[:-5]: a for a in baked})
+    # The library's actions out, the baked ones under their names: the exporter takes every action
+    # the armature can play
+    for action in actions:
+        bpy.data.actions.remove(action)
+    bpy.data.objects.remove(source)
+    for action in baked:
+        action.name = action.name[:-5]
+    data = armature.animation_data
+    data.action = baked[0]
+    armature.location = (0, 0, 0)
+    select_only([armature])
+    export_glb(CLIPS_GLB, animations=True)
+    progress(f"clips: {len(baked)} clips, {os.path.getsize(CLIPS_GLB) / 1e6:.2f} MB -> {CLIPS_GLB}")
+
+
+def render_clips(armature, mesh, source, library_actions, baked_actions):
+    """RENDER_POSES' frames: Quaternius' mannequin playing the library's clip (left) and the human
+    playing its retargeted one (right), 1 m apart, into RENDERS/clip_<clip>_<frame>.png"""
+    scene = bpy.context.scene
+    reference, _, brought = import_glb(UAL_MANNEQUIN_GLB)
+    for action in brought:
+        bpy.data.actions.remove(action)
+    reference.location.x, armature.location.x = -0.5, 0.5
+    set_up_workbench(scene, 1000, 800)
+    camera = bpy.data.objects.new("ClipCamera", bpy.data.cameras.new("ClipCamera"))
+    camera.data.type = "ORTHO"
+    camera.data.ortho_scale = 3
+    scene.collection.objects.link(camera)
+    scene.camera = camera
+    for clip, frame in RENDER_POSES:
+        for rig, action in ((reference, library_actions[clip]), (armature, baked_actions[clip])):
+            for bone in rig.pose.bones:
+                bone.matrix_basis = Matrix()
+            data = rig.animation_data or rig.animation_data_create()
+            data.action = action
+            data.action_slot = action.slots[0]
+        scene.frame_set(frame)
+        middle = (
+            reference.matrix_world @ reference.pose.bones["pelvis"].head
+            + armature.matrix_world @ armature.pose.bones["root"].head
+        ) / 2
+        middle.z = max(middle.z, 0.6)
+        camera.location = middle + Vector((0.55, -1, 0.15)).normalized() * 6
+        camera.rotation_euler = (middle - camera.location).to_track_quat("-Z", "Y").to_euler()
+        scene.render.filepath = os.path.join(RENDERS, f"clip_{clip}_{frame}.png")
+        bpy.ops.render.render(write_still=True)
+    for rig in (reference, armature):
+        rig.animation_data.action = None
+    bpy.data.objects.remove(camera)
+    for obj in [reference] + list(reference.children):
+        bpy.data.objects.remove(obj)
+    progress(f"clips: renders in {RENDERS}")
+
+
+human_armature, human_mesh = make_human()
 if not ONLY or "human" in ONLY:
-    build_human()
+    build_human(human_armature, human_mesh)
+if not ONLY or "clips" in ONLY:
+    build_clips(human_armature, human_mesh)

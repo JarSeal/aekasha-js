@@ -598,6 +598,59 @@ masks are written against, and the asset pipeline's handling of skins and clips.
     `lowerarm01`/`02`, `upperleg01`/`02`, `lowerleg01`/`02`: twist and bend segments), adds
     `shoulder01` between the clavicle and the upper arm, `metacarpal1`-`4` under the wrist, and has
     five spine and three neck bones to the library's three and one.
+- **Step 2, the retarget** (`src/toolkit/models/characters/mpfbHuman/mpfbHumanClips.glb`): the same
+  script's `clips` output (the full run, both outputs, about 56 s, 45 of them the clips' export);
+  the retarget itself is `devTools/blender/retarget.py`, a sibling module naming no rig
+  (`RetargetMap` + `Retarget`: the path for any other rig), the bone map MPFB's
+  (`retarget_map()` in the build script). Deterministic.
+  - **The source is the library's source GLB** (`ualHumanoid.glb`, committed: every frame of the 73
+    kept clips on the plain deform skeleton, 7·10⁻⁶ from the original actions, Phase 2), not the
+    Rigify .blend files: no Rigify evaluation, and a clone without the paid downloads can bake it
+    again. The gap clips (Phase 5) go through the same path from their GLB.
+  - **The human is built in the same run** (both outputs make it; it is deterministic), so the
+    clips' skeleton is the character's: all 165 nodes' rest equal to `mpfbHuman.glb`'s, and
+    `mpfbHuman.glb` comes out byte-identical. The shared exporter settings moved into
+    `devTools/blender/exportGlb.py` (both build scripts load it; Phase 2's three outputs rebuild
+    byte-identical).
+  - **How a frame is made** (`retarget.py`'s header):
+    - **Rest correction:** the A-pose is first posed into the library's T-pose (each listed bone
+      swung so its segment, its head to the next mapped bone's head, points as the library's: the
+      upper and lower arms, every finger bone, the legs and feet; the hands also twisted so the
+      index-to-pinky width lies as the library's). The trunk, clavicles and neck aren't: both
+      rests stand them the same, their bone axes differ by convention only. Each mapped bone keeps
+      `C` = its source's rest rotation⁻¹ × its posed rotation.
+    - **Rotations in world space:** a mapped bone's world rotation is its source bone's × `C`, so
+      bone axes and rolls never have to agree. The bones between mapped ones take a **share** of the
+      next mapped bone's rotation: `spine05` and `spine03` half of `spine04`'s and `spine02`'s,
+      `neck02` and `neck03` a third each of `head`'s, so the bend spreads along the chain; and
+      `lowerarm02` takes **half the wrist's twist** (only the twist about its axis), so a turned
+      hand twists the forearm along its length. Every other bone keeps its rest relative to its
+      parent: `upperarm02`, `upperleg02`, `lowerleg02` (the limbs' second segments), `shoulder01`,
+      the metacarpals, the toes and the face (and `breast.L/R`).
+    - **Translations: two.** `ground` takes the library `root`'s position (root motion) and the hips
+      their offset from rest in the root's frame, both × the hips' rest heights' ratio (0.9959);
+      every other head follows its parent, so the human keeps his own proportions.
+    - **The bone map** (the library's 52 weighted bones and `root`): `root` → `ground`, `pelvis` →
+      `root`, `spine_01`/`02`/`03` → `spine04`/`02`/`01` (by height), `neck_01` → `neck01`,
+      `Head` → `head`, per side `clavicle` → `clavicle`, `upperarm` → `upperarm01`, `lowerarm` →
+      `lowerarm01`, `hand` → `wrist`, `thumb`/`index`/`middle`/`ring`/`pinky` `_01`-`03` →
+      `finger1`-`5` `-1`-`3`, `thigh` → `upperleg01`, `calf` → `lowerleg01`, `foot` → `foot`.
+      `ball` has no counterpart (five toes, no bone over them): the toes stay at rest.
+  - **Keyed:** 57 bones per clip (the 52 mapped, the six sharing; rotations, and locations on
+    `ground` and `root`), every frame, `LINEAR`. The GLB: 73 clips, the library's names and
+    durations, no mesh and the exporter's unused skin (as the library's), **9.32 MB** before the
+    pipeline (the exporter keeps every channel of all 164 bones; the constant strip takes those).
+  - **Checked** (`--renders <dir>`: `report.json` and the renders): the human beside Quaternius'
+    mannequin playing the library's clip at a frame of `Idle_Loop`, `Walk_Fwd_Loop`, `Jog_Fwd_Loop`,
+    `Crouch_Fwd_Loop`, `Pistol_Idle_Loop` (the two-hand grip meets), `Interact` (the palm up, the
+    finger pointing), `Roll` and `Hit_Knockback`: the poses match. The feet, against the library's:
+    the ankle's height off its rest against the library's (scaled) is 8 mm in the median clip and
+    22 mm at most for clips on the feet (the crouches); 46-68 mm in the floor and air clips
+    (`KipUp`, `Roll`, `Hit_Knockback`, `LayToIdle`, the slides, `LiftAir_*`), where the leg
+    proportions show with the legs off the ground. A foot slides at 0.10 m/s at most in the median
+    clip while the library's moves under 0.15 m/s (the planted threshold itself), `Sprint_Loop` the
+    most at 0.58. That's rotation-only retargeting keeping the human's own limb lengths; planting the
+    feet is foot IK's (p385, p400), at runtime, not this bake's.
 
 ### Phase 4: The non-human tests
 
@@ -618,7 +671,9 @@ script on the library's control rig (legs in IK, arms in FK, as the library's ac
 Phase 0), mostly as edits and blends of library clips (a walk start from the idle into the walk
 cycle), each named for its slot in the library's style, marked "test quality" in its
 `debugData.description`, exported as `animations/ualHumanoid/ualHumanoid_gapClips.glb` (R5) by the
-library's build script, the `.blend` committed beside it as their source. Root motion is keyed on `root` as
+library's build script, the `.blend` committed beside it as their source. `buildMpfbHuman.py`'s
+`clips` output then retargets them too (from that GLB, as it does the library's), into
+`mpfbHumanClips` or a second clip GLB beside it. Root motion is keyed on `root` as
 the library's is (travel and, for turns, the yaw), matched to the planted feet. In priority order,
 so p385 can start on the first rows:
 

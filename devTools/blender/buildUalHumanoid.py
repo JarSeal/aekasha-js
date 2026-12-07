@@ -157,37 +157,16 @@ def select_only(objects):
     bpy.context.view_layer.objects.active = objects[0]
 
 
-def export_glb(path, animations):
-    """The selection as a GLB: deform bones only, rest position armature, every frame sampled, every
-    channel kept (Quaternius' own export settings), but the exporter's optimizer on: it drops the
-    keys its neighbours repeat, losslessly (7e-6 against the full export, 11.3 -> 4.4 MB), the
-    asset pipeline doing the rest"""
-    bpy.ops.export_scene.gltf(
-        filepath=path,
-        export_format="GLB",
-        use_selection=True,
-        export_yup=True,
-        export_apply=True,
-        export_extras=False,
-        export_materials="EXPORT",
-        export_vertex_color="MATERIAL",
-        export_tangents=False,
-        export_draco_mesh_compression_enable=False,
-        export_skins=True,
-        export_def_bones=True,
-        export_rest_position_armature=True,
-        export_animations=animations,
-        export_animation_mode="ACTIONS",
-        export_anim_single_armature=True,
-        export_force_sampling=True,
-        export_frame_step=1,
-        export_frame_range=False,
-        export_anim_slide_to_zero=False,
-        export_negative_frame="SLIDE",
-        export_optimize_animation_size=True,
-        export_optimize_animation_keep_anim_armature=True,
-        export_bake_animation=False,
-    )
+def load_sibling(name):
+    """A module beside this script (Blender runs it with no package around it)"""
+    path = os.path.join(os.path.dirname(os.path.abspath(__file__)), f"{name}.py")
+    spec = importlib.util.spec_from_file_location(name, path)
+    module = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(module)
+    return module
+
+
+export_glb = load_sibling("exportGlb").export_glb
 
 
 def build_library():
@@ -211,15 +190,6 @@ def build_library():
     select_only([armature])
     export_glb(LIBRARY_GLB, animations=True)
     progress(f"library: {os.path.getsize(LIBRARY_GLB) / 1e6:.2f} MB -> {LIBRARY_GLB}")
-
-
-def load_sibling(name):
-    """A module beside this script (Blender runs it with no package around it)"""
-    path = os.path.join(os.path.dirname(os.path.abspath(__file__)), f"{name}.py")
-    spec = importlib.util.spec_from_file_location(name, path)
-    module = importlib.util.module_from_spec(spec)
-    spec.loader.exec_module(module)
-    return module
 
 
 def render_views(name, armature, mesh):
