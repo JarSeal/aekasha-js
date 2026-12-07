@@ -123,11 +123,16 @@ const profiles: SbpProfile[] = [
     // KiB over its budget, below), the collision groups' packing and the scene hooks' loaders of
     // the lazy `physicsBodies` and `joints` chunks (`physics` +0.7 KiB, within its budget) took
     // the initial to 437.2 and `assets/index.js` to 432.5 KiB: 436 → 439 and 432 → 434 KiB (at
-    // least 1 KiB over each)
+    // least 1 KiB over each). p846: character assets in JSON, the `characterCourse` scene's
+    // `characters` and the `beakedRunner` asset in its data (`app` +1.0 KiB; its scene chunk
+    // shrank 0.8 KiB) and the install's registries, the `DYNAMIC_CHARACTER` kind's preload and the
+    // player brains' default bindings (`character` +1.1 KiB; the scene spawn and the schema are
+    // lazy chunks) took the initial to 439.7 and `assets/index.js` to 435.0 KiB: 439 → 441 and
+    // 434 → 437 KiB (at least 1 KiB over each)
     budgets: {
-      initial: 439 * KIB,
+      initial: 441 * KIB,
       chunks: {
-        'assets/index.js': 434 * KIB,
+        'assets/index.js': 437 * KIB,
         // p613 D5: the draggable windows' styles left with the windows. p801: the UI kit's design
         // tokens (`ui/styles/tokens.css`, in every build) took it from 0.9 to 2.3 KiB. p808
         // Phase 8: 4 → 6 KiB (`suggestBudget` of 4.2 KiB): the game HUD example's minimap is the
@@ -147,8 +152,13 @@ const profiles: SbpProfile[] = [
       // 254.5 KiB, physics 23.5 KiB); p057 lowered three to `suggestBudget` of r187's 239.3 KiB
       groups: {
         three: 249 * KIB,
-        // p102: `suggestBudget` of 2.7 KiB (2,766 B), reported well under 5 KiB
-        '_engine/features/character': 4 * KIB,
+        // p102: `suggestBudget` of 2.7 KiB (2,766 B), reported well under 5 KiB. p846: 4.5 KiB
+        // (4,569 B, 3 more modules): the body plan and visual factory registries
+        // (`CharacterRegistries.ts`), the `DYNAMIC_CHARACTER` kind with its controller preload
+        // (`DynamicCharacterKind.ts`) and the player brains' default bindings; a scene's
+        // `characters` spawn (`CharacterSceneSpawn.ts`) and the asset schema stay lazy: 4 → 6 KiB
+        // (`suggestBudget`)
+        '_engine/features/character': 6 * KIB,
         // p354: the instance sets' front (createInstanceSetAsync, on the entry; its backends are
         // lazy) took it to 3.9 KiB in Phase 1, and Phase 3's `maxSlots` option to 4.0 KiB (4,102 B):
         // 4 → 5 KiB, for Phase 5's removeInstances / setInstanceMatrices on the front too.
