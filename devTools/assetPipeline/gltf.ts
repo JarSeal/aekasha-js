@@ -23,6 +23,7 @@ import type { GLTFAnimationStats } from './gltfAnimationOptions';
 import { mergeGLTFNodes } from './gltfMerge';
 import type { GLTFMergeStats, ResolvedMergeOptions } from './gltfMergeOptions';
 import { listDequantizedPositions, quantizeRecordedAsync } from './gltfQuantization';
+import { prepareSkinWeightsAsync } from './gltfWeights';
 import { buildLodChains, type BuiltLodChain } from './lodChains';
 import { getLogicalPath, writeOutput, type PipelineOutput } from './outputs';
 import type { ResolvedAssetSettings, ResolvedMeshSettings } from './settings';
@@ -106,7 +107,9 @@ const COMPRESSION_EXTENSIONS: [string, ResolvedMeshSettings['codec']][] = [
  * - draco: always quantized.
  * - none: `quantize()` alone (KHR_mesh_quantization, recorded the same way), or the geometry as
  *   it is.
- * `simplify` (a triangle ratio) welds and simplifies first.
+ * `simplify` (a triangle ratio) welds and simplifies first. The quantizing ones keep `weightBits`
+ * of a skin weight, rounded first so they sum to one, and warn for a mesh they move past the
+ * tolerance (`gltfWeights.ts`, p381 Phase 1); Draco keeps 12 (its generic attributes').
  */
 const compressGeometry = async (
   doc: Document,
@@ -129,7 +132,12 @@ const compressGeometry = async (
   }
   if (mesh.codec === 'meshopt') {
     if (mesh.quantize) {
-      await quantizeRecordedAsync(doc, meshopt({ encoder: MeshoptEncoder }), warn);
+      await prepareSkinWeightsAsync(doc, mesh.weightBits, warn);
+      await quantizeRecordedAsync(
+        doc,
+        meshopt({ encoder: MeshoptEncoder, quantizeWeight: mesh.weightBits }),
+        warn
+      );
     } else {
       doc
         .createExtension(EXTMeshoptCompression)
@@ -142,7 +150,8 @@ const compressGeometry = async (
     }
     await doc.transform(draco());
   } else if (mesh.quantize) {
-    await quantizeRecordedAsync(doc, quantize(), warn);
+    await prepareSkinWeightsAsync(doc, mesh.weightBits, warn);
+    await quantizeRecordedAsync(doc, quantize({ quantizeWeight: mesh.weightBits }), warn);
   }
 };
 

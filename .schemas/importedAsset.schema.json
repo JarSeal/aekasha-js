@@ -44,10 +44,10 @@
     "merge": {
       "anyOf": [
         {
-          "$ref": "#/definitions/__schema105"
+          "$ref": "#/definitions/__schema106"
         },
         {
-          "$ref": "#/definitions/__schema106"
+          "$ref": "#/definitions/__schema107"
         }
       ],
       "description": "Build time only: the asset pipeline joins the file's static pieces into __merged nodes (physics, skinned, animated and excluded nodes stay as they are)."
@@ -60,7 +60,7 @@
       "description": "Set by the gatherer: the file's bytes on disk (not a .gltf's external buffers).",
       "allOf": [
         {
-          "$ref": "#/definitions/__schema109"
+          "$ref": "#/definitions/__schema110"
         }
       ]
     },
@@ -68,7 +68,7 @@
       "description": "Set by the gatherer: the pipeline's output.",
       "allOf": [
         {
-          "$ref": "#/definitions/__schema110"
+          "$ref": "#/definitions/__schema111"
         }
       ]
     },
@@ -76,7 +76,7 @@
       "description": "Set by the gatherer: the source as the dev server serves it.",
       "allOf": [
         {
-          "$ref": "#/definitions/__schema111"
+          "$ref": "#/definitions/__schema112"
         }
       ]
     },
@@ -84,7 +84,7 @@
       "description": "Set by the gatherer: the download in bytes.",
       "allOf": [
         {
-          "$ref": "#/definitions/__schema112"
+          "$ref": "#/definitions/__schema113"
         }
       ]
     },
@@ -92,7 +92,7 @@
       "description": "Set by the gatherer: the estimated GPU memory in bytes.",
       "allOf": [
         {
-          "$ref": "#/definitions/__schema112"
+          "$ref": "#/definitions/__schema113"
         }
       ]
     },
@@ -100,7 +100,7 @@
       "description": "Set by the gatherer: the GLB's LOD chains per primitive.",
       "allOf": [
         {
-          "$ref": "#/definitions/__schema113"
+          "$ref": "#/definitions/__schema114"
         }
       ]
     },
@@ -108,7 +108,7 @@
       "description": "Per scene id, its save entries, newest first: the gatherer applies only the first, over the asset. Written by the debugger and the dev files.",
       "allOf": [
         {
-          "$ref": "#/definitions/__schema115"
+          "$ref": "#/definitions/__schema116"
         }
       ]
     }
@@ -867,7 +867,7 @@
           "description": "Overrides, or false to keep the clips as they are.",
           "allOf": [
             {
-              "$ref": "#/definitions/__schema96"
+              "$ref": "#/definitions/__schema97"
             }
           ]
         },
@@ -875,10 +875,10 @@
           "type": "object",
           "properties": {
             "vramMB": {
-              "$ref": "#/definitions/__schema101"
+              "$ref": "#/definitions/__schema102"
             },
             "downloadMB": {
-              "$ref": "#/definitions/__schema104"
+              "$ref": "#/definitions/__schema105"
             }
           },
           "additionalProperties": false,
@@ -1133,6 +1133,14 @@
                   "$ref": "#/definitions/__schema95"
                 }
               ]
+            },
+            "weightBits": {
+              "description": "Bits a quantized skin weight keeps: 8 (the default) or 16, when 8 move a vertex's influences too far (the pipeline warns). meshopt, or none with quantize; Draco keeps 12.",
+              "allOf": [
+                {
+                  "$ref": "#/definitions/__schema96"
+                }
+              ]
             }
           },
           "additionalProperties": false
@@ -1165,6 +1173,18 @@
     "__schema96": {
       "anyOf": [
         {
+          "type": "number",
+          "const": 8
+        },
+        {
+          "type": "number",
+          "const": 16
+        }
+      ]
+    },
+    "__schema97": {
+      "anyOf": [
+        {
           "type": "boolean",
           "const": false
         },
@@ -1175,7 +1195,7 @@
               "description": "The clips to keep, by name or glob (*, ?, {a,b}); the others are removed from the file. null: every clip (the default).",
               "allOf": [
                 {
-                  "$ref": "#/definitions/__schema97"
+                  "$ref": "#/definitions/__schema98"
                 }
               ]
             },
@@ -1183,7 +1203,7 @@
               "description": "Drop a track whose value never changes and equals its node's rest value (a missing track plays as the rest pose). Default true.",
               "allOf": [
                 {
-                  "$ref": "#/definitions/__schema98"
+                  "$ref": "#/definitions/__schema99"
                 }
               ]
             },
@@ -1191,7 +1211,7 @@
               "description": "Remove the keyframes their neighbours interpolate to, within 1e-4 (gltf-transform's resample). Default true.",
               "allOf": [
                 {
-                  "$ref": "#/definitions/__schema99"
+                  "$ref": "#/definitions/__schema100"
                 }
               ]
             },
@@ -1199,7 +1219,7 @@
               "description": "Bake CUBICSPLINE samplers into LINEAR keyframes, 60 per second plus the source's (the runtime reads LINEAR and STEP). Default true.",
               "allOf": [
                 {
-                  "$ref": "#/definitions/__schema100"
+                  "$ref": "#/definitions/__schema101"
                 }
               ]
             }
@@ -1208,7 +1228,7 @@
         }
       ]
     },
-    "__schema97": {
+    "__schema98": {
       "anyOf": [
         {
           "type": "array",
@@ -1222,9 +1242,6 @@
         }
       ]
     },
-    "__schema98": {
-      "type": "boolean"
-    },
     "__schema99": {
       "type": "boolean"
     },
@@ -1232,15 +1249,18 @@
       "type": "boolean"
     },
     "__schema101": {
+      "type": "boolean"
+    },
+    "__schema102": {
       "description": "Estimated GPU memory of the whole asset in MB: its textures (KTX2 at 1 B/px, the most it takes on any device) plus a GLB's geometry (null: no limit).",
       "allOf": [
         {
-          "$ref": "#/definitions/__schema102"
+          "$ref": "#/definitions/__schema103"
         }
       ],
-      "$ref": "#/definitions/__schema103"
+      "$ref": "#/definitions/__schema104"
     },
-    "__schema102": {
+    "__schema103": {
       "anyOf": [
         {
           "type": "number",
@@ -1251,34 +1271,34 @@
         }
       ]
     },
-    "__schema103": {
+    "__schema104": {
       "allOf": [
         {
-          "$ref": "#/definitions/__schema102"
+          "$ref": "#/definitions/__schema103"
         }
       ]
     },
-    "__schema104": {
+    "__schema105": {
       "description": "The output file's size in MB (null: no limit).",
       "allOf": [
         {
-          "$ref": "#/definitions/__schema102"
+          "$ref": "#/definitions/__schema103"
         }
       ],
-      "$ref": "#/definitions/__schema103"
+      "$ref": "#/definitions/__schema104"
     },
-    "__schema105": {
+    "__schema106": {
       "type": "boolean",
       "const": true
     },
-    "__schema106": {
+    "__schema107": {
       "type": "object",
       "properties": {
         "mode": {
           "description": "BY_MATERIAL: one node per glTF material (__merged_<material>), the default. ALL: one node (__merged).",
           "allOf": [
             {
-              "$ref": "#/definitions/__schema107"
+              "$ref": "#/definitions/__schema108"
             }
           ]
         },
@@ -1286,37 +1306,37 @@
           "description": "Node names (globs: *, ?, {a,b}) kept as they are, with their children.",
           "allOf": [
             {
-              "$ref": "#/definitions/__schema108"
+              "$ref": "#/definitions/__schema109"
             }
           ]
         }
       },
       "additionalProperties": false
     },
-    "__schema107": {
+    "__schema108": {
       "type": "string",
       "enum": [
         "BY_MATERIAL",
         "ALL"
       ]
     },
-    "__schema108": {
+    "__schema109": {
       "type": "array",
       "items": {
         "type": "string",
         "minLength": 1
       }
     },
-    "__schema109": {
-      "type": "number"
-    },
     "__schema110": {
-      "type": "string"
+      "type": "number"
     },
     "__schema111": {
       "type": "string"
     },
     "__schema112": {
+      "type": "string"
+    },
+    "__schema113": {
       "type": "object",
       "properties": {
         "in": {
@@ -1334,7 +1354,7 @@
       ],
       "additionalProperties": false
     },
-    "__schema113": {
+    "__schema114": {
       "type": "array",
       "items": {
         "type": "object",
@@ -1363,7 +1383,7 @@
           "levels": {
             "type": "array",
             "items": {
-              "$ref": "#/definitions/__schema114"
+              "$ref": "#/definitions/__schema115"
             },
             "description": "Each level's triangles and error, the base first."
           }
@@ -1378,7 +1398,7 @@
         "additionalProperties": false
       }
     },
-    "__schema114": {
+    "__schema115": {
       "type": "object",
       "properties": {
         "triangles": {
@@ -1396,7 +1416,7 @@
       ],
       "additionalProperties": false
     },
-    "__schema115": {
+    "__schema116": {
       "type": "object",
       "propertyNames": {
         "type": "string"
@@ -1410,19 +1430,19 @@
               "type": "object",
               "properties": {
                 "date": {
-                  "$ref": "#/definitions/__schema116"
+                  "$ref": "#/definitions/__schema117"
                 },
                 "engineVersion": {
-                  "$ref": "#/definitions/__schema118"
+                  "$ref": "#/definitions/__schema119"
                 },
                 "toolkitVersion": {
-                  "$ref": "#/definitions/__schema120"
-                },
-                "appVersion": {
                   "$ref": "#/definitions/__schema121"
                 },
-                "author": {
+                "appVersion": {
                   "$ref": "#/definitions/__schema122"
+                },
+                "author": {
+                  "$ref": "#/definitions/__schema123"
                 }
               },
               "additionalProperties": false,
@@ -1461,54 +1481,54 @@
         }
       }
     },
-    "__schema116": {
+    "__schema117": {
       "description": "When the entry was saved: milliseconds since the UNIX epoch.",
       "allOf": [
         {
-          "$ref": "#/definitions/__schema117"
+          "$ref": "#/definitions/__schema118"
         }
       ]
     },
-    "__schema117": {
+    "__schema118": {
       "type": "number"
     },
-    "__schema118": {
+    "__schema119": {
       "description": "The engine's version when it was saved.",
       "allOf": [
         {
-          "$ref": "#/definitions/__schema119"
+          "$ref": "#/definitions/__schema120"
         }
       ]
     },
-    "__schema119": {
+    "__schema120": {
       "type": "string",
       "pattern": "^\\d+\\.\\d+\\.\\d+$"
     },
-    "__schema120": {
+    "__schema121": {
       "description": "The toolkit's version when it was saved.",
       "allOf": [
         {
-          "$ref": "#/definitions/__schema119"
-        }
-      ]
-    },
-    "__schema121": {
-      "description": "The app's version when it was saved.",
-      "allOf": [
-        {
-          "$ref": "#/definitions/__schema119"
+          "$ref": "#/definitions/__schema120"
         }
       ]
     },
     "__schema122": {
-      "description": "Who saved the entry: git's user.name on the dev server's machine.",
+      "description": "The app's version when it was saved.",
       "allOf": [
         {
-          "$ref": "#/definitions/__schema123"
+          "$ref": "#/definitions/__schema120"
         }
       ]
     },
     "__schema123": {
+      "description": "Who saved the entry: git's user.name on the dev server's machine.",
+      "allOf": [
+        {
+          "$ref": "#/definitions/__schema124"
+        }
+      ]
+    },
+    "__schema124": {
       "type": "string"
     }
   }

@@ -137,6 +137,14 @@ const MeshSettingsSchema = z.strictObject({
     .nullable()
     .optional()
     .describe('Target triangle ratio (null: off).'),
+  /** The bits a quantized skin weight keeps: 8 or 16 (meshopt, or `none` with `quantize`; Draco
+   * keeps 12). Default 8. */
+  weightBits: z
+    .union([z.literal(8), z.literal(16)])
+    .optional()
+    .describe(
+      "Bits a quantized skin weight keeps: 8 (the default) or 16, when 8 move a vertex's influences too far (the pipeline warns). meshopt, or none with quantize; Draco keeps 12."
+    ),
 });
 
 /** A GLB's geometry settings at one level: compression, quantization, simplification. */

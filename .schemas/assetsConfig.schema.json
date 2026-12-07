@@ -18,7 +18,7 @@
       "description": "Named settings an asset's or a rule's profile picks.",
       "allOf": [
         {
-          "$ref": "#/definitions/__schema32"
+          "$ref": "#/definitions/__schema33"
         }
       ]
     },
@@ -26,7 +26,7 @@
       "description": "Applied in order (later wins) to every asset whose source path matches.",
       "allOf": [
         {
-          "$ref": "#/definitions/__schema33"
+          "$ref": "#/definitions/__schema34"
         }
       ]
     }
@@ -55,14 +55,14 @@
           "description": "A GLB's animations: the clips kept, the tracks' cleanup.",
           "allOf": [
             {
-              "$ref": "#/definitions/__schema22"
+              "$ref": "#/definitions/__schema23"
             }
           ]
         },
         "budget": {
           "allOf": [
             {
-              "$ref": "#/definitions/__schema27"
+              "$ref": "#/definitions/__schema28"
             }
           ]
         }
@@ -298,6 +298,14 @@
               "$ref": "#/definitions/__schema21"
             }
           ]
+        },
+        "weightBits": {
+          "description": "Bits a quantized skin weight keeps: 8 (the default) or 16, when 8 move a vertex's influences too far (the pipeline warns). meshopt, or none with quantize; Draco keeps 12.",
+          "allOf": [
+            {
+              "$ref": "#/definitions/__schema22"
+            }
+          ]
         }
       },
       "additionalProperties": false
@@ -326,13 +334,25 @@
       ]
     },
     "__schema22": {
+      "anyOf": [
+        {
+          "type": "number",
+          "const": 8
+        },
+        {
+          "type": "number",
+          "const": 16
+        }
+      ]
+    },
+    "__schema23": {
       "type": "object",
       "properties": {
         "keep": {
           "description": "The clips to keep, by name or glob (*, ?, {a,b}); the others are removed from the file. null: every clip (the default).",
           "allOf": [
             {
-              "$ref": "#/definitions/__schema23"
+              "$ref": "#/definitions/__schema24"
             }
           ]
         },
@@ -340,7 +360,7 @@
           "description": "Drop a track whose value never changes and equals its node's rest value (a missing track plays as the rest pose). Default true.",
           "allOf": [
             {
-              "$ref": "#/definitions/__schema24"
+              "$ref": "#/definitions/__schema25"
             }
           ]
         },
@@ -348,7 +368,7 @@
           "description": "Remove the keyframes their neighbours interpolate to, within 1e-4 (gltf-transform's resample). Default true.",
           "allOf": [
             {
-              "$ref": "#/definitions/__schema25"
+              "$ref": "#/definitions/__schema26"
             }
           ]
         },
@@ -356,14 +376,14 @@
           "description": "Bake CUBICSPLINE samplers into LINEAR keyframes, 60 per second plus the source's (the runtime reads LINEAR and STEP). Default true.",
           "allOf": [
             {
-              "$ref": "#/definitions/__schema26"
+              "$ref": "#/definitions/__schema27"
             }
           ]
         }
       },
       "additionalProperties": false
     },
-    "__schema23": {
+    "__schema24": {
       "anyOf": [
         {
           "type": "array",
@@ -377,9 +397,6 @@
         }
       ]
     },
-    "__schema24": {
-      "type": "boolean"
-    },
     "__schema25": {
       "type": "boolean"
     },
@@ -387,28 +404,31 @@
       "type": "boolean"
     },
     "__schema27": {
+      "type": "boolean"
+    },
+    "__schema28": {
       "type": "object",
       "properties": {
         "vramMB": {
-          "$ref": "#/definitions/__schema28"
+          "$ref": "#/definitions/__schema29"
         },
         "downloadMB": {
-          "$ref": "#/definitions/__schema31"
+          "$ref": "#/definitions/__schema32"
         }
       },
       "additionalProperties": false,
       "description": "Per-asset limits. Set in an asset JSON's own optimize, it also replaces the per-texture ceiling (each texture's VRAM must fit its slot's maxSize and codec as set without the asset JSON's overrides)."
     },
-    "__schema28": {
+    "__schema29": {
       "description": "Estimated GPU memory of the whole asset in MB: its textures (KTX2 at 1 B/px, the most it takes on any device) plus a GLB's geometry (null: no limit).",
       "allOf": [
         {
-          "$ref": "#/definitions/__schema29"
+          "$ref": "#/definitions/__schema30"
         }
       ],
-      "$ref": "#/definitions/__schema30"
+      "$ref": "#/definitions/__schema31"
     },
-    "__schema29": {
+    "__schema30": {
       "anyOf": [
         {
           "type": "number",
@@ -419,23 +439,23 @@
         }
       ]
     },
-    "__schema30": {
+    "__schema31": {
       "allOf": [
         {
-          "$ref": "#/definitions/__schema29"
+          "$ref": "#/definitions/__schema30"
         }
       ]
     },
-    "__schema31": {
+    "__schema32": {
       "description": "The output file's size in MB (null: no limit).",
       "allOf": [
         {
-          "$ref": "#/definitions/__schema29"
+          "$ref": "#/definitions/__schema30"
         }
       ],
-      "$ref": "#/definitions/__schema30"
+      "$ref": "#/definitions/__schema31"
     },
-    "__schema32": {
+    "__schema33": {
       "type": "object",
       "propertyNames": {
         "type": "string"
@@ -444,7 +464,7 @@
         "$ref": "#/definitions/__schema0"
       }
     },
-    "__schema33": {
+    "__schema34": {
       "type": "array",
       "items": {
         "type": "object",
@@ -457,7 +477,7 @@
             "description": "Pass the matched assets through as they are. Wins over everything else.",
             "allOf": [
               {
-                "$ref": "#/definitions/__schema34"
+                "$ref": "#/definitions/__schema35"
               }
             ]
           },
@@ -465,7 +485,7 @@
             "description": "A profile of assets.config.json.",
             "allOf": [
               {
-                "$ref": "#/definitions/__schema35"
+                "$ref": "#/definitions/__schema36"
               }
             ]
           },
@@ -473,7 +493,7 @@
             "description": "A standalone texture's slot (default: default). A GLB's textures are classified by their material slot.",
             "allOf": [
               {
-                "$ref": "#/definitions/__schema36"
+                "$ref": "#/definitions/__schema37"
               }
             ]
           },
@@ -481,7 +501,7 @@
             "description": "Per-slot overrides, or false to keep the textures as they are.",
             "allOf": [
               {
-                "$ref": "#/definitions/__schema37"
+                "$ref": "#/definitions/__schema38"
               }
             ]
           },
@@ -489,7 +509,7 @@
             "description": "Overrides, or false to keep the geometry as it is.",
             "allOf": [
               {
-                "$ref": "#/definitions/__schema38"
+                "$ref": "#/definitions/__schema39"
               }
             ]
           },
@@ -497,14 +517,14 @@
             "description": "Overrides, or false to keep the clips as they are.",
             "allOf": [
               {
-                "$ref": "#/definitions/__schema39"
+                "$ref": "#/definitions/__schema40"
               }
             ]
           },
           "budget": {
             "allOf": [
               {
-                "$ref": "#/definitions/__schema27"
+                "$ref": "#/definitions/__schema28"
               }
             ]
           }
@@ -515,14 +535,14 @@
         "additionalProperties": false
       }
     },
-    "__schema34": {
+    "__schema35": {
       "type": "boolean",
       "const": false
     },
-    "__schema35": {
+    "__schema36": {
       "type": "string"
     },
-    "__schema36": {
+    "__schema37": {
       "type": "string",
       "enum": [
         "default",
@@ -536,7 +556,7 @@
       ],
       "description": "glTF slots, orm (packed occlusion / roughness / metalness), data (splat maps, masks, LUTs, height) or default."
     },
-    "__schema37": {
+    "__schema38": {
       "anyOf": [
         {
           "type": "boolean",
@@ -547,7 +567,7 @@
         }
       ]
     },
-    "__schema38": {
+    "__schema39": {
       "anyOf": [
         {
           "type": "boolean",
@@ -558,14 +578,14 @@
         }
       ]
     },
-    "__schema39": {
+    "__schema40": {
       "anyOf": [
         {
           "type": "boolean",
           "const": false
         },
         {
-          "$ref": "#/definitions/__schema22"
+          "$ref": "#/definitions/__schema23"
         }
       ]
     }

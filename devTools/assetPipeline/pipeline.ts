@@ -25,6 +25,7 @@ import {
 } from './cache';
 import { hasColliderNodes, listExternalGLTFFiles, readGLTFJson, type GLTFJson } from './gltfJson';
 import { GLTF_ANIMATION_VERSION, type GLTFAnimationStats } from './gltfAnimationOptions';
+import { GLTF_WEIGHTS_VERSION } from './gltfWeightsOptions';
 import {
   GLTF_MERGE_VERSION,
   type GLTFMergeStats,
@@ -584,6 +585,17 @@ const planGLTFEncode = (
   // code and the format is what the runtime reads, so both versions are in it too, and so is
   // three's: the simplifier welds with its `mergeVertices` (p619 §1.4 A5).
   const lodChain = resolved.mesh ? asset.lodChain : undefined;
+  // p381 Phase 1: a skin's weight bits, and the weights step's version when they're quantized,
+  // only for a skinned file, so the other files' keys didn't change
+  const { weightBits, ...mesh } = resolved.mesh || { weightBits: null };
+  const isSkinned = !!json.skins?.length;
+  const skinMesh = resolved.mesh && {
+    ...mesh,
+    weightBits,
+    ...(resolved.mesh.quantize && resolved.mesh.codec !== 'draco'
+      ? { weightsVersion: GLTF_WEIGHTS_VERSION }
+      : {}),
+  };
   const keyInput: CacheKeyInput = {
     type: 'importedAsset',
     files: listGLTFFiles(source.file, json),
@@ -592,7 +604,7 @@ const planGLTFEncode = (
       importTextures,
       // Without importTextures the textures are dropped, whatever their settings
       textures: importTextures ? resolved.textures : null,
-      mesh: resolved.mesh,
+      mesh: resolved.mesh && (isSkinned ? skinMesh : mesh),
       ...(lodChain
         ? {
             lodChain: {

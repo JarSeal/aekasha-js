@@ -31,7 +31,7 @@ export const ASSETS_CONFIG_FILE = path.join(ROOT, 'assets.config.json');
 
 /** Phase 1's measured defaults (§4). `assets.config.json`'s `defaults` merge over these. */
 export const BUILTIN_DEFAULTS = {
-  mesh: { codec: 'meshopt', quantize: true, simplify: null },
+  mesh: { codec: 'meshopt', quantize: true, simplify: null, weightBits: 8 },
   // p381 Phase 1: every clip, cleaned up losslessly (within resample's tolerance)
   animation: { keep: null, stripConstantTracks: true, resample: true, cubicToLinear: true },
   textures: {
