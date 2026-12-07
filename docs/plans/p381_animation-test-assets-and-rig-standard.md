@@ -1,4 +1,4 @@
-Status: in progress | Phases 0-2 implemented
+Status: in progress | Phases 0-2 implemented, Phase 3 started
 Category: Animation, Assets
 Epic: p380_animation-epic.md
 Blocks: p382_skinned-import-and-pose-evaluator.md (its test models; the two share a branch)
@@ -538,6 +538,66 @@ masks are written against, and the asset pipeline's handling of skins and clips.
    rest; rest-pose correction), bake them into a clip GLB of its own, `mpfbHumanClips`. The steps
    written down for p389's guide.
 3. Its role table, its export, `yarn assets`.
+
+**As built:**
+
+- **Step 1, the human** (`src/toolkit/models/characters/mpfbHuman/mpfbHuman.glb`): **made by script,
+  like the mannequins**, `devTools/blender/buildMpfbHuman.py` (run line in its header; about 7 s; its
+  `human` output, `--renders <dir>` for front, side and back), in a background Blender. MPFB is an
+  extension of the user's Blender: `--factory-startup` still finds it, the script enabling
+  `bl_ext.blender_org.mpfb` (it warns when MPFB isn't 2.0.18, fails when it isn't installed). The
+  open Blender (an unsaved file with Phase 2's appended rig in it) was never touched. Deterministic
+  (a rebuild is byte-identical).
+  - **Through MPFB's own services:** `HumanService.deserialize_from_dict` on a `human_info` dict in
+    the script (`HUMAN`, the shape MPFB's presets save), so the rig, the body parts and the clothes
+    are added in MPFB's order (rig first: the clothes' weights are interpolated from the body's).
+    A young adult man of average build (`gender` 1, the other macros 0.5, the default race mix), the
+    skin `young_caucasian_male`, `low-poly` eyes (brown), `eyebrow001`, `eyelashes01`, `short02` hair,
+    `male_casualsuit06` (white tee, jeans: short sleeves, so the elbows and forearms show the skinning)
+    and `shoes01`; no teeth (7,120 hidden triangles) or tongue, no proxy (MPFB's are 27k or 3k
+    triangles), no subdivision. Every asset of the installed pack is CC0
+    (`packs/makehuman_system_assets.json`: 94 of 94). The tee's texture carries the MakeHuman logo
+    (small on the chest, large on the back), as the pack has it.
+  - **Baked for export:** the macro shape keys applied, the masks applied (the helpers, and the body
+    under the clothes, MPFB's `Delete.*` groups), the parts joined into **one mesh, one skin, 7
+    primitives** (a material each: `skin`, `eyes`, `eyelashes01`, `eyebrow001`, `short02`,
+    `male_casualsuit06`, `shoes01`), the vertex groups that aren't bones removed. Materials are MPFB's
+    `GAMEENGINE` type (a Principled BSDF over the mhmat's diffuse and normal maps), the alpha unlinked
+    on the opaque parts and cut out on the cards (brows, lashes, hair: `Math: Round`, which the
+    exporter writes as `MASK` 0.5, double-sided). Textures scaled down (skin, tee 1024; eyes, hair,
+    shoes 512; brows, lashes 256; the pipeline encodes at 1024 anyway); the opaque base colours as
+    JPEG (quality 90, saved to Blender's temp folder so the exporter copies the file), the normal
+    maps and the cutouts' alpha PNG: the GLB 4.93 → **2.89 MB**. The exporter settings are
+    `buildUalHumanoid.py`'s (deform bones, rest position armature); its one warning cuts the
+    vertices over 4 influences to 4.
+  - **31,820 triangles, 16,367 vertices**: the body 17,256 (after the clothes' deletes), the tee and
+    jeans 7,168, hair 3,344, shoes 3,320, lashes 368, brows 192, eyes 172. A little over the 20-30k
+    the step named; `short04` hair (1,050) would bring it to 29.5k.
+  - **164 bones:** MPFB's `default` 163 (the body's 76 with `breast.L/R`; 30 finger bones, `finger1`
+    the thumb from the wrist, `finger2`-`5` from `metacarpal1`-`4`; 28 toe bones, five toes per foot
+    from `foot`, no single toe bone; 59 face bones with the eyes, jaw and tongue) **plus `ground`**:
+    MPFB's `root` **is the hips** (at 0.913 m, its parent nothing), so the library's root motion has
+    no bone to go on. `ground` is at the origin, unweighted, `root` parented to it, its rest rotation
+    the library's `root`'s exactly (glTF −90° about x). Decided here, open for the review: the
+    alternative is root motion written into the hips, which p382 would have to separate.
+  - **Rest pose: MPFB's A-pose**, kept (the retarget's rest correction is the documented path):
+    the upper arm 49° below horizontal (the library's 0°: a T-pose), **the elbow bent, the forearm
+    angled forward** (direction (0.51, −0.47, 0.72) in glTF space; the wrist 0.21 m in front of the
+    shoulder), the legs 6° apart (the library's 0°), facing Blender's −Y (the engine's +z) like the
+    library. 1.74 m tall (the library's mannequin 1.83 m); the hips 0.913 m against 0.917.
+  - **Bone axes against the library's** (each bone's rest frame in the glTF world, library bone →
+    its MPFB counterpart; ΔY the angle between the along-bone axes, ΔX between the roll axes):
+    `pelvis` → `root` ΔY 67° (MPFB's hips bone points forward, the library's up); the spine's three
+    against MPFB's five (`spine05` lowest … `spine01`) and the neck against `neck01`-`03`: the roll
+    axes equal (ΔX 0°), the along-bone axes 1-27° apart (the curves differ); `Head` → `head` 4°/0°.
+    The arms, hands and fingers differ in both (ΔY 31-98° from the A-pose, ΔX 43-79° in roll);
+    `thigh` → `upperleg01` 19°/15°, `calf` → `lowerleg01` 7°/7°, `foot` 1°/2°. So the retarget can't
+    copy local rotations: it matches each mapped bone's world rotation relative to its rest
+    (step 2).
+  - **For the bone map (step 2):** MPFB splits each limb segment in two (`upperarm01`/`02`,
+    `lowerarm01`/`02`, `upperleg01`/`02`, `lowerleg01`/`02`: twist and bend segments), adds
+    `shoulder01` between the clavicle and the upper arm, `metacarpal1`-`4` under the wrist, and has
+    five spine and three neck bones to the library's three and one.
 
 ### Phase 4: The non-human tests
 
