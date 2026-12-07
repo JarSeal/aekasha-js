@@ -96,13 +96,4 @@ If for some reason this plan or some of its features can't or shouldn't be creat
 
 ************************************
 
-Create "Animation importing and usage with edit view" plan in docs/plans/p380_animation-importing-and-usage-with-edit-view.md
 
-Category: ANIMATION, CHARACTER
-
-UNDER_CONSTRUCTION
-This should probably be an epic so creating an epic and multiple plans is fine.
-
-
-
-If for some reason this plan or some of its features can't or shouldn't be created with this specification or has some high risks of failing the implementation, notify immediately. You are allowed to change the naming of the plan or the header information if they are not well described, but please notify about this.

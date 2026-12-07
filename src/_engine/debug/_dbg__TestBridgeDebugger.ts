@@ -227,10 +227,11 @@ const openDebuggerListRow: AekTestBridge['openDebuggerListRow'] = async ({ index
 };
 
 const focusDebuggerControl: AekTestBridge['focusDebuggerControl'] = async ({ root, name, nth }) => {
-  // Without a root, the open menus too: a debugger root's menu shows in the HUD root, not in it
+  // The open menus too: a debugger root's menu shows in the HUD root, not in it (a tab's Create
+  // menu with a root, the Plus tool's without)
   const roots = [
     ...document.querySelectorAll(
-      root ? `[${ROOT_ATTR}="${root}"]` : `[${DEBUGGER_ROOT_ATTR}], [role="menu"]`
+      `${root ? `[${ROOT_ATTR}="${root}"]` : `[${DEBUGGER_ROOT_ATTR}]`}, [role="menu"]`
     ),
   ];
   const seen: string[] = [];

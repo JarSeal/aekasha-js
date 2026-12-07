@@ -72,3 +72,9 @@ can use; `DynamicCharacter` stays for the player who wants physical movement and
    Character debugging); its saved overrides go through `applySavedCharacterConfig`.
 6. **Moving platforms:** the dynamic controller rides them in `Platform.ts`; the KCC has its own
    (Rapier's ground velocity), and the toolkit's `MovingPlatform` must carry both.
+7. **The KCC in a character asset** (p846, `src/_engine/features/character/CLAUDE.md`'s Characters
+   in JSON): `DYNAMIC_CHARACTER` is the only engine kind in JSON so far, and three parts name it
+   alone: the engine kinds' params schemas, static in `CharacterSchema.ts` for the gather (a branch
+   for `KINEMATIC_CHARACTER` in that union), the character Create form's hand-written fields
+   (`_dbg__CharacterCreateForm.ts`) and the "Character config" save source
+   (`_dbg__CharacterSave.ts`, which calls another kind unsaveable).

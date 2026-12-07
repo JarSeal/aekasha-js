@@ -292,11 +292,13 @@ export const SCENE_VERIFY_CONFIG: Record<string, SceneVerifyConfig> = {
           press: ['Key shortcuts [I]', 'App (current scene)'],
         },
         // The Create dialog (p842 Phase 6) from the Plus tool's menu and from a tab's Create
-        // button: a segmented variant (camera), a select one (light), a texture picker (sky box)
+        // button: a segmented variant (camera), a select one (light), a texture picker (sky box).
+        // A tab's Create button is a menu when its type has a scene list (p844 D3: "Add existing
+        // to scene…" after the forms), as the cameras' and the sky boxes' have
         { name: 'createCamera', press: ['Create…', 'Camera…'] },
-        { name: 'createCameraTab', tab: 'camerasControls', press: ['Create'] },
+        { name: 'createCameraTab', tab: 'camerasControls', press: ['Create', 'Camera…'] },
         { name: 'createLight', press: ['Create…', 'Light…'] },
-        { name: 'createSkyBox', tab: 'skyBoxControls', press: ['Create'] },
+        { name: 'createSkyBox', tab: 'skyBoxControls', press: ['Create', 'Sky box…'] },
       ],
       // A TSL material without textures: its Params tab has numbers and colours
       materialEditor: { material: 'triplanarCheckerboard' },

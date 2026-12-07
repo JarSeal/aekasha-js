@@ -46,7 +46,10 @@ ray, look-at, hand targets). Ragdoll as a controller mode plus jointed bodies.
 2. **Authoring:** the graph as data (a `*.animGraph.json` asset type, gathered and validated: a
    schema next to the feature and its `GATHERED_SUFFIXES` entry, `devTools/gather/CLAUDE.md`) or as
    code first; a debug tab or window on the UI kit (its graphs and property grid) to watch and
-   force states.
+   force states. And whether a character asset (`*.character.json`, p846: its controller, config,
+   brain, visual and world bounds; `src/_engine/features/character/CLAUDE.md`'s Characters in
+   JSON) names its animations or its graph: p846 left it to this plan, and a factory visual's
+   `params` (`{ factory, params }`) can carry it until then.
 3. **IK:** three's `CCDIKSolver`, a two-bone solver of our own, or a library; how foot placement
    reads the floor ray (`CharacterController.probes`) without a cast of its own.
 4. **Cost per tier** (p420): update rate by distance (Unreal's URO), and vertex animation textures
