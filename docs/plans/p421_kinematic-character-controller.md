@@ -1,7 +1,7 @@
 Status: stub — not-implemented
 Category: Characters, Physics
 Blocks: p420_npc-simulation-tiers.md (soft: the NPC default controller)
-Related: `src/_engine/features/character/CLAUDE.md` (the controller contract and `registerControllerKind` in code; the dynamic controller it sits next to), p420_npc-simulation-tiers.md (The gameplay contracts: C2, which this second implementation makes firm), p510_headless-simulation-runtime.md (The multiplayer path: step-index time, no async casts in the tick), p512_client-prediction-and-reconciliation.md (predicts the local player with this controller), p428_character-determinism-in-worker-targets.md (where a controller's in-step queries run in the worker targets: open question 1, decided together), the shared movement config and the tilting crouch, which apply here too (p072 D3 and D10, both in `src/_engine/features/character/CLAUDE.md`: `CharacterMovementConfig` on `aekasha/character`, the keys every controller takes by these names, `jumpGraceTime`, `airControl`, `crouchHeight`, `crouchTransitionTime`; and the crouch, `Crouch.ts`, whose `getCrouchPose` on the body plan gives the crouched shape)
+Related: `src/_engine/features/character/CLAUDE.md` (the controller contract and `registerControllerKind` in code; the dynamic controller it sits next to), p420_npc-simulation-tiers.md (The gameplay contracts: C2, which this second implementation makes firm), p510_headless-simulation-runtime.md (The multiplayer path: step-index time, no async casts in the tick), p512_client-prediction-and-reconciliation.md (predicts the local player with this controller), p428_character-determinism-in-worker-targets.md (where a controller's in-step queries run in the worker targets: open question 1, decided together), the shared movement config and the tilting crouch, which apply here too (p072 D3 and D10, both in `src/_engine/features/character/CLAUDE.md`: `CharacterMovementConfig` on `aekasha/character`, the keys every controller takes by these names, `jumpGraceTime`, `airControl`, `crouchHeight`, `crouchTransitionTime`; and the crouch, `Crouch.ts`, whose `getCrouchPose` on the body plan gives the crouched shape), p380_animation-epic.md (the animation epic: the facts a controller reports, D7)
 
 # Kinematic Character Controller — Stub
 
@@ -64,8 +64,10 @@ can use; `DynamicCharacter` stays for the player who wants physical movement and
 2. **Body plans:** one plan with per-controller collider sets, or a plan per controller kind.
 3. **Interaction with dynamic bodies:** the KCC pushes nothing by itself; how much push and how
    much a dynamic body pushes back (Rapier's `computedCollisions` plus impulses applied by the tick).
-4. **Locomotion states:** which of the ten `LocomotionState`s it reports (no tumbling), so an
-   animation graph (p422) works with both controllers.
+4. **Locomotion states and facts:** which of the ten `LocomotionState`s it reports (no tumbling),
+   and the animation facts the dynamic controller gains in p384 (p380 D7: `lastIntent`, the
+   step-stamped event ring with take-off and landing speed, `yawRate`), so the animation graph
+   (p384, p385) works with both controllers.
 5. **Debug tools:** the Character state window reads a controller's `state`, `config.values` and
    `internal` as property-grid folders (`getGroupSource`) and its gizmos draw `probes`, so this
    controller's three objects and probes plug into the same window (`src/_engine/features/character/CLAUDE.md`,

@@ -98,3 +98,28 @@ If for some reason this plan or some of its features can't or shouldn't be creat
 ************************************
 
 
+Create "Procedural animation, IK and ragdoll" plan in docs/plans/p400_procedural-animation-ik-and-ragdoll.md
+
+Category: ANIMATION, CHARACTER, PHYSICS
+
+This should be an epic (p400 with child plans p401...). It continues the animation epic (docs/plans/p380_animation-epic.md, p381-p389; read the epic, p382, p384 and p385 first): that epic builds the pose evaluator, the animation graph and a "pose modifiers" stage between the blend and the bone write (p380 D10), and p385 adds stride and orientation warping, foot locking and a limited two-bone foot IK on the character's existing floor ray. This epic adds the procedural side on that stage. It was split out of the old p422 stub (removed 2026-12-07; its text is in git history) when the animation epic was written.
+
+What it should cover (study each, suggest what is in and what is a later plan):
+- IK solvers: two-bone (analytic), FABRIK and/or CCD chains; evaluate three's CCDIKSolver against our own on the evaluator's pose buffers (the evaluator is three-free, p380 D1). Joint limits per bone role (the rig profile's roles, p381 R3).
+- Full foot placement: per-foot casts (sync in MAIN_THREAD, the worker targets' question as in p428), the pelvis offset, stairs and slopes, extending p385's limited version.
+- Look-at and aim IK (head, spine, eyes) toward a target, layered with p386's aim offsets.
+- Hand IK: two-handed weapons (the off hand on the grip), carried items, hands on a wall or a ledge.
+- Bone sockets: an entity (a weapon, a prop) following a bone, if p386 didn't build it.
+- The robot arm (p381's test model) reaching and grabbing a target, as the non-human IK example.
+- Ragdoll: the character's PHYSICS_ONLY control mode plus jointed bodies (p250's multibody joints), a ragdoll body plan per rig made from the rig's roles, the blend from animation into ragdoll and back through GET_UP (get-up clips chosen by the body's facing).
+- Powered ragdoll / physical animation and physical hit reactions (motors following the animated pose with a strength), and what it costs per character.
+- Secondary motion: jiggle bones and tail/tentacle chains (p381's tentacle) as springs in the pose modifiers.
+- Root motion that drives an intent (an NPC's exact steps, a cutscene; p380 D8 kept it off bodies), deterministic on the step clock, with the headless runtime (p510) in mind.
+- The kinematic character controller (p421) stays with the gameplay stubs (p420-p428); say where the two meet (ragdoll on a KCC character, foot placement with the KCC's ground).
+- Debugging: the IK targets, chains and limits drawn in the Character state window's gizmos and the animation editor (p383); its Hub content and Techniques guide.
+
+If for some reason this plan or some of its features can't or shouldn't be created with this specification or has some high risks of failing the implementation, notify immediately. You are allowed to change the naming of the plan or the header information if they are not well described, but please notify about this.
+
+************************************
+
+

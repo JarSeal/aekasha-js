@@ -1,7 +1,7 @@
 Status: stub — not-implemented
 Category: Characters, AI
 Blocked by: p421_kinematic-character-controller.md (soft: the NPC default controller), p424_ai-brains-and-navigation.md (soft: the AI brain and the navmesh `REDUCED` moves on)
-Related: `src/_engine/features/character/CLAUDE.md` (the actor, controller and brain contracts in code, p610), The gameplay contracts below (p603's C1-C7, which the other 42x stubs refer to), p425_game-events-missions-and-save-games.md (where `ABSTRACT` NPC state is saved), p422_animation-state-graph-and-ik.md (animation cost per tier), p350 (the LOD epic; §6: physics simulation tiers), `src/_engine/features/physics/CLAUDE.md`'s Simulation tiers (p352, p343: generic rigid bodies; they refuse tier changes on characters and leave them to this plan), `src/_engine/features/streaming/CLAUDE.md` (p353: cells around the player), `src/_engine/features/lod/CLAUDE.md` and `lod/impostors/CLAUDE.md` (p348, p351: cross-fades and impostors for `CROWD` rendering), `src/_engine/features/physics/CLAUDE.md`'s World bounds (p102), p510_headless-simulation-runtime.md (The multiplayer path: the determinism rules an `ABSTRACT` simulation would follow)
+Related: `src/_engine/features/character/CLAUDE.md` (the actor, controller and brain contracts in code, p610), The gameplay contracts below (p603's C1-C7, which the other 42x stubs refer to), p425_game-events-missions-and-save-games.md (where `ABSTRACT` NPC state is saved), p380_animation-epic.md and p388_animation-lod-and-performance.md (animation cost per tier), p350 (the LOD epic; §6: physics simulation tiers), `src/_engine/features/physics/CLAUDE.md`'s Simulation tiers (p352, p343: generic rigid bodies; they refuse tier changes on characters and leave them to this plan), `src/_engine/features/streaming/CLAUDE.md` (p353: cells around the player), `src/_engine/features/lod/CLAUDE.md` and `lod/impostors/CLAUDE.md` (p348, p351: cross-fades and impostors for `CROWD` rendering), `src/_engine/features/physics/CLAUDE.md`'s World bounds (p102), p510_headless-simulation-runtime.md (The multiplayer path: the determinism rules an `ABSTRACT` simulation would follow)
 
 # NPC Simulation Tiers — Stub
 
@@ -160,9 +160,12 @@ detail `src/_engine/features/character/CLAUDE.md` and `src/_engine/kernel/input/
   (`GAMEPLAY`, `DEBUG`, app contexts such as "in a vehicle", p423), sampled right before each step
   and recordable per step (`createActionMap`, `recordActions`). Brains and UI read actions, never
   keys.
-- **C6. Animation (direction, p422).** Presentation side (`APP_RENDER_SYNC`, `POSE_CONSUMERS`):
-  it reads the simulation and never writes it; root motion is the open question (risk 2). Ragdoll
-  is a control mode (`PHYSICS_ONLY`) plus jointed bodies (p250).
+- **C6. Animation (direction, decided by the p380 epic).** Presentation side (`APP_RENDER_SYNC`,
+  at its own `ANIMATION` order between `POSE_PRODUCERS` and `POSE_CONSUMERS`, p380 D3): it reads
+  the simulation and never writes it, and the controller gives it its facts (`lastIntent`, a
+  step-stamped event ring, `yawRate`; p380 D7). No root motion on bodies in that epic (p380 D8,
+  risk 2). Ragdoll is a control mode (`PHYSICS_ONLY`) plus jointed bodies (p250), in the IK epic
+  (p400, a prompt in `docs/templates/todo-plan-prompts.txt`).
 - **C7. World systems (direction; randomness firm and built).** Game events, missions and save
   games (p425), the sequencer and splines (p426), weather and mood with the time-of-day clock
   (p427). Randomness is named seeded streams (`getRandomStream(name)`, `utils/RandomStreams.ts`,
@@ -176,7 +179,7 @@ detail `src/_engine/features/character/CLAUDE.md` and `src/_engine/kernel/input/
 - **Risks:** (1) the intent is humanoid today: generalizing it into one schema for every actor
   kind would be over-abstraction, so one schema per kind, the brain and controller agreeing on it.
   (2) Root motion in a deterministic simulation means the animation graph runs in the simulation
-  too; most networked games keep it off for remote actors (p422). (3) Brains and controllers on
+  too; most networked games keep it off for remote actors (p380 D8). (3) Brains and controllers on
   different tick rates: the contract passes `step`, so either can skip steps itself; whether the
   brain system schedules it is this plan's question.
 
