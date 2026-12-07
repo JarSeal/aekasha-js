@@ -21,16 +21,19 @@ output; how a clip is sampled, blended, placed and keyed is `clipSynthesis.py`'s
 - **Crouch turns** (`crouch_turn_clips`): the library's standing turns crouched, their root's yaw
   and timing as they are; the body the crouch idle's first frame with the turn's motion layered on
   (`layered`), the feet the turn's carried onto the crouch's stance (`carried`).
+- **A running take-off** (`running_take_off`): the jog into the standing jump's air pose, taking off
+  from the jog's right foot stance, the root running on at the jog's speed.
 """
 
 import itertools
 import math
 
-from mathutils import Matrix, Quaternion, Vector
+from mathutils import Euler, Matrix, Quaternion, Vector
 
 from clipCheck import check
 from clipSynthesis import (
     CHANNEL,
+    ROOT,
     REPLANT_FRAMES,
     SIDES,
     Feet,
@@ -40,9 +43,12 @@ from clipSynthesis import (
     Turn,
     as_frames,
     ball_point,
+    compose,
     ease_root,
     foot_down,
     foot_heading,
+    local_foot,
+    lock_feet,
     pivot_turn,
     placed,
     smootherstep,
@@ -51,14 +57,56 @@ from clipSynthesis import (
     swing_window,
     track_frame,
     turn_about,
+    weighted_rotation,
     wrap_angle,
     yaw_rotation,
 )
 
 # The library's clips the gap clips are made from
-SOURCES = ("Idle_Loop", "Walk_Fwd_Loop", "Jog_Fwd_Loop", "Crouch_Idle_Loop", "Turn90_L", "Turn90_R", "Turn180_L", "Turn180_R")
+SOURCES = (
+    "Idle_Loop",
+    "Walk_Fwd_Loop",
+    "Jog_Fwd_Loop",
+    "Crouch_Idle_Loop",
+    "Turn90_L",
+    "Turn90_R",
+    "Turn180_L",
+    "Turn180_R",
+    "Jump_Start",
+    "Jump_Loop",
+)
 # The crouch turns and the standing turns they're made from
 CROUCH_TURNS = {f"Crouch_{turn}": turn for turn in ("Turn90_L", "Turn90_R", "Turn180_L", "Turn180_R")}
+# The running take-off: Jump_Start's frames the jog's take-off stance plays (crouched to extended:
+# its push-off), how much faster than its own its tuck after it plays into the air pose (its last
+# frame, Jump_Loop's first), and the jog frames before the take-off foot lands and after it leaves
+# the body blends from the jog into the jump over
+TAKE_OFF_PUSH = (1, 2)
+TAKE_OFF_TUCK_RATE = 2.0
+TAKE_OFF_BLEND = (2, 3)
+# Its arms (SWING_BONES: the FK arm controls and the chest, whose counter-twist carries them) run the
+# jog's swing ahead of its legs, eased in from the clip's
+# start to TAKE_OFF_ARM_LEAD frames ahead at the toe-off (the jog's right hand is furthest forward
+# at its frame 28, 8 after the right toe-off: the take-off foot's arm drives forward and up, the
+# other back), exaggerated TAKE_OFF_ARM_GAIN times about the jog's mean arm pose; in the air they
+# swing on TAKE_OFF_ARM_AIR_RATE times the jog's pace (reversing: that arm down and back, the other
+# forward) and blend into the jump's air pose from TAKE_OFF_ARM_SETTLE frames after the toe-off. The
+# jog swings its arms across the body, so a larger gain only crosses them: a forward arm is lifted
+# instead, its upper arm turned forward and up about the shoulder by up to TAKE_OFF_ARM_LIFT as far
+# forward as the swing has it (the right hand furthest forward at the jog's frame
+# TAKE_OFF_ARM_FORWARD["R"], the left half a cycle later)
+TAKE_OFF_ARM_LEAD = 8
+TAKE_OFF_ARM_GAIN = 1.4
+TAKE_OFF_ARM_AIR_RATE = 1.5
+TAKE_OFF_ARM_SETTLE = 6
+TAKE_OFF_ARM_LIFT = math.radians(35)
+TAKE_OFF_ARM_FORWARD = {"R": 28, "L": 14}
+SWING_BONES = ("chest",) + tuple(f"{bone}.{side}" for bone in ("shoulder", "upper_arm_fk", "forearm_fk", "hand_fk") for side in SIDES)
+# Rigify's FK arm switch (on `upper_arm_parent.*`): at 0 the FK arm follows the chest, at 1 the root.
+# The jog keys 0, the jump 1, so their upper arms' rotations mean different things: a take-off keeps
+# the jog's and takes the jump's upper arm by its pose (sampled, `UPPER_ARMS`), not its channels
+ARM_FOLLOW = "FK_limb_follow"
+UPPER_ARMS = tuple(f"upper_arm_fk.{side}" for side in SIDES)
 # The foot roll controls (under foot_ik): a crouch turn keeps the crouch's, its back foot on its toes
 FOOT_ROLL = tuple(f"{bone}.{side}" for bone in ("foot_heel_ik", "foot_spin_ik", "toe_ik") for side in ("L", "R"))
 # The frames a stop holds its final stance
@@ -462,10 +510,158 @@ def crouch_turn_clips(rig, crouch):
     return made
 
 
+def swing_mean(source, keys):
+    """Each of a loop's channels `keys` averaged over its cycle (Euler angles about the first frame's,
+    a quaternion's four together, normalized)"""
+    mean = {}
+    for key in keys:
+        samples = source.channels[key][: source.length]
+        if key[0].endswith(".rotation_euler"):
+            samples = [samples[0] + wrap_angle(v - samples[0]) for v in samples]
+        mean[key] = sum(samples) / len(samples)
+    for path in {key[0] for key in keys if key[0].endswith(".rotation_quaternion")}:
+        rows = [Quaternion([source.channels[(path, i)][n] for i in range(4)]) for n in range(source.length)]
+        average = weighted_rotation([(q, 1.0) for q in rows])
+        for i in range(4):
+            mean[(path, i)] = average[i]
+    return mean
+
+
+def exaggerated(values, mean, gain):
+    """`values` (channels) with their rotations `gain` times as far from `mean` (`swing_mean`): Euler
+    angles the short way, a quaternion's angle from the mean's; the rest as they are"""
+    out = dict(values)
+    for key, value in values.items():
+        if key[0].endswith(".rotation_euler"):
+            out[key] = mean[key] + wrap_angle(value - mean[key]) * gain
+    for path in {key[0] for key in values if key[0].endswith(".rotation_quaternion")}:
+        q = Quaternion([values[(path, i)] for i in range(4)])
+        m = Quaternion([mean[(path, i)] for i in range(4)])
+        delta = m.inverted() @ q
+        if delta.w < 0:
+            delta.negate()
+        axis, angle = delta.to_axis_angle()
+        turned = (m @ Quaternion(axis, angle * gain)).normalized()
+        for i in range(4):
+            out[(path, i)] = turned[i]
+    return out
+
+
+def mixed(a, b, weight):
+    """Channels `a` mixed towards `b` (a channel `b` lacks stays `a`'s) by `weight`: Euler angles the
+    short way, quaternions slerped, `rotation_mode` `a`'s"""
+    out = {}
+    for key, va in a.items():
+        vb, path = b.get(key, va), key[0]
+        if path.endswith(".rotation_mode") or path.endswith(".rotation_quaternion"):
+            out[key] = va
+        elif path.endswith(".rotation_euler"):
+            out[key] = va + wrap_angle(vb - va) * weight
+        else:
+            out[key] = va + (vb - va) * weight
+    for path in {key[0] for key in a if key[0].endswith(".rotation_quaternion")}:
+        qa = Quaternion([a[(path, i)] for i in range(4)])
+        qb = Quaternion([b.get((path, i), a[(path, i)]) for i in range(4)])
+        q = qa.slerp(qb, weight).normalized()
+        for i in range(4):
+            out[(path, i)] = q[i]
+    return out
+
+
+def upper_arms(rig, values, swing, lifts, source, frame, weight):
+    """Each upper arm's rotation channels (UPPER_ARMS): `swing`'s, turned forward and up about the
+    shoulder by its side's angle in `lifts` (radians), mixed towards where `source` holds it at `frame`
+    (its sampled pose, root-relative) by `weight`, as the rig posed with `values` and `swing`'s upper
+    arms has their parents (whatever their FK follow switch)"""
+    rig.pose({**values, **{key: v for key, v in swing.items() if CHANNEL.match(key[0]).group(1) in UPPER_ARMS}})
+    root = rig.bones[ROOT].matrix
+    # Forward and up: about the character's left (-x; it faces -y)
+    axis = -root.col[0].xyz.normalized()
+    out = {}
+    for side, name in zip(SIDES, UPPER_ARMS):
+        bone = rig.bones[name]
+        head = bone.matrix.translation
+        lifted = Matrix.Translation(head) @ Matrix.Rotation(lifts[side], 4, axis) @ Matrix.Translation(-head) @ bone.matrix
+        have = rig.local(name, lifted).to_quaternion()
+        wanted = rig.local(name, root @ source.root_at(frame).inverted() @ source.bone_at(name, frame)).to_quaternion()
+        q = have.slerp(wanted, weight).normalized()
+        path = f'pose.bones["{name}"].'
+        if bone.rotation_mode == "QUATERNION":
+            out.update({(path + "rotation_quaternion", i): q[i] for i in range(4)})
+        else:
+            near = Euler([swing[(path + "rotation_euler", i)] for i in range(3)], bone.rotation_mode)
+            out.update({(path + "rotation_euler", i): c for i, c in enumerate(q.to_euler(bone.rotation_mode, near))})
+    return out
+
+
+def running_take_off(rig, jog, jump, loop, side="R"):
+    """Row 6: `Jump_Start_Running`, a take-off from the jog into `jump`'s air pose (its last frame,
+    `loop`'s first), from the jog's left foot landing (its frame JOG_OFFSET): the jog runs on until
+    `side`'s foot (the standing jump's air pose hangs the right leg and lifts the left knee) lands
+    and stands, its stance playing the jump's push-off (TAKE_OFF_PUSH), then the jump's tuck
+    TAKE_OFF_TUCK_RATE times as fast into the air pose; the body and the feet (root-relative) blend
+    from the jog into the jump over TAKE_OFF_BLEND around that stance (the free foot into the jump
+    from the frame it lifts that knee highest: the standing jump pushes off with both feet, which
+    pulled it down beside the take-off foot, a two-footed hop), the arms on their own
+    (TAKE_OFF_ARM_*: the jog's swing led and exaggerated into the take-off, reversing in the air,
+    then into the jump's arms), the jog's planted feet locked
+    until the take-off (`lock_feet`), and the root runs on at the jog's speed (the jump's height is
+    the physics', as the library's jumps keep the root on the ground)"""
+    start = jog.start + JOG_OFFSET
+    lift, next_land = jog.swing_after(side, start)
+    land, off = next_land - jog.length, lift + 1
+    if land < start:
+        raise SystemExit(f"Jump_Start_Running: the {side} foot lands before the clip starts")
+    push, (blend_before, blend_after) = TAKE_OFF_PUSH, TAKE_OFF_BLEND
+    tuck = round((jump.end - push[1]) / TAKE_OFF_TUCK_RATE)
+    count = off - start + tuck + 1
+    base = jog.root_at(start).inverted()
+    free = SIDES[1 - SIDES.index(side)]
+    knee = max(range(jump.start, jump.end + 1), key=lambda f: jump.foot_at(free, f).translation.z)
+    arm_keys = [key for key in jog.channels if CHANNEL.match(key[0]).group(1) in SWING_BONES]
+    follow_keys = [key for key in jog.channels if key[0].endswith(f'["{ARM_FOLLOW}"]')]
+    mean, take = swing_mean(jog, arm_keys), off - start
+
+    def jump_frame(f):
+        if f <= off:
+            return push[0] + (push[1] - push[0]) * min(max((f - land) / (off - land), 0.0), 1.0)
+        return push[1] + (jump.end - push[1]) * (f - off) / tuck
+
+    bodies, roots = [], []
+    raw, contact = {s: [] for s in SIDES}, {s: [] for s in SIDES}
+    for t in range(count):
+        f, j = start + t, jump_frame(start + t)
+        w = smootherstep((f - (land - blend_before)) / (off + blend_after - (land - blend_before)))
+        body = rig.blend(jog, f, jump, j, w)
+        lead = smootherstep(t / take)
+        if f <= off:
+            arm, gain = f + TAKE_OFF_ARM_LEAD * lead, 1 + (TAKE_OFF_ARM_GAIN - 1) * lead
+        else:
+            arm, gain = off + TAKE_OFF_ARM_LEAD + (f - off) * TAKE_OFF_ARM_AIR_RATE, TAKE_OFF_ARM_GAIN
+        settle = smootherstep((t - take - TAKE_OFF_ARM_SETTLE) / (count - 1 - take - TAKE_OFF_ARM_SETTLE))
+        swing = exaggerated({key: jog.value(key, arm) for key in arm_keys}, mean, gain)
+        jumping = {key: jump.value(key, j) for key in arm_keys if key in jump.channels}
+        body.update({key: jog.value(key, f) for key in follow_keys})
+        body.update(mixed(swing, jumping, settle))
+        forward = {s: max(math.cos(2 * math.pi * (arm - TAKE_OFF_ARM_FORWARD[s]) / jog.length), 0.0) for s in SIDES}
+        lifts = {s: TAKE_OFF_ARM_LIFT * lead * forward[s] for s in SIDES}
+        body.update(upper_arms(rig, body, swing, lifts, jump, j, settle))
+        bodies.append(body)
+        root = base @ jog.root_at(f)
+        roots.append(root)
+        for s in SIDES:
+            (pa, qa), (pb, qb) = split(local_foot(jog, s, f)), split(local_foot(jump, s, max(j, knee) if s == free else j))
+            raw[s].append(split(root @ compose(pa.lerp(pb, w), qa.slerp(qb, w))))
+            contact[s].append(f < off and jog.planted(s, f))
+    feet = {s: lock_feet(raw[s], contact[s], [jog.ground[s]] * count, rig.shapes[s]) for s in SIDES}
+    frames = [Frame(bodies[t], roots[t], {s: feet[s][t] for s in SIDES}) for t in range(count)]
+    return frames, {"joins": [(jog.name, JOG_OFFSET), (loop.name, 0)]}
+
+
 def build(armature, actions, progress):
     """The gap clips, in the table's order (p381 Phase 5): `actions` the library's SOURCES by name;
     returns the new actions and each one's check"""
-    rig = Rig(armature, actions, progress)
+    rig = Rig(armature, actions, progress, bones=UPPER_ARMS)
     idle, walk = rig.sources["Idle_Loop"], rig.sources["Walk_Fwd_Loop"]
     jog = rig.sources["Jog_Fwd_Loop"]
     made = {
@@ -477,6 +673,7 @@ def build(armature, actions, progress):
     made.update(pivot_clips(rig, walk, jog))
     made.update(turn_start_clips(rig, idle, walk, jog, made["Walk_Start_Fwd"]))
     made.update(crouch_turn_clips(rig, rig.sources["Crouch_Idle_Loop"]))
+    made["Jump_Start_Running"] = running_take_off(rig, jog, rig.sources["Jump_Start"], rig.sources["Jump_Loop"])
     clips, report = [], {}
     for name, (frames, info) in made.items():
         action = rig.bake(name, frames)

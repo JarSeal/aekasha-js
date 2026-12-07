@@ -101,9 +101,10 @@ def evaluate(scene, frame):
 
 class Source:
     """A library action sampled per frame: its channels' values and the root's and feet's
-    armature-space matrices; a loop unwrapped past its end along its root motion"""
+    armature-space matrices (and `bones`', by name); a loop unwrapped past its end along its root
+    motion"""
 
-    def __init__(self, armature, action, loop):
+    def __init__(self, armature, action, loop, bones=()):
         self.name, self.loop = action.name, loop
         self.start, self.end = (round(f) for f in action.frame_range)
         frames = range(self.start, self.end + 1)
@@ -116,13 +117,15 @@ class Source:
         data = armature.animation_data or armature.animation_data_create()
         data.action, data.action_slot = action, action.slots[0]
         scene = bpy.context.scene
-        bones = armature.pose.bones
-        self.root, self.feet = [], {side: [] for side in SIDES}
+        pose_bones = armature.pose.bones
+        self.root, self.feet, self.sampled = [], {side: [] for side in SIDES}, {name: [] for name in bones}
         for frame in frames:
             evaluate(scene, frame)
-            self.root.append(bones[ROOT].matrix.copy())
+            self.root.append(pose_bones[ROOT].matrix.copy())
             for side in SIDES:
-                self.feet[side].append(bones[foot_name(side)].matrix.copy())
+                self.feet[side].append(pose_bones[foot_name(side)].matrix.copy())
+            for name in bones:
+                self.sampled[name].append(pose_bones[name].matrix.copy())
         data.action = None
         # A loop's last frame repeats its first: one cycle is `length` frames
         self.length = self.end - self.start
@@ -179,6 +182,10 @@ class Source:
 
     def foot_at(self, side, frame):
         return self._matrix(self.feet[side], frame)
+
+    def bone_at(self, name, frame):
+        """A bone sampled by name (`bones`), its armature-space matrix"""
+        return self._matrix(self.sampled[name], frame)
 
     def planted(self, side, frame):
         return self.foot_at(side, frame).translation.z <= self.ground[side] + CONTACT_HEIGHT
@@ -560,7 +567,8 @@ def ease_root(start_position, start_velocity, end_position, end_velocity, frames
 class Rig:
     """The control rig the clips are keyed on, and the library's actions sampled on it"""
 
-    def __init__(self, armature, actions, progress):
+    def __init__(self, armature, actions, progress, bones=()):
+        """`bones`: the bones whose armature-space matrices each source samples too (`Source.bone_at`)"""
         self.armature, self.progress = armature, progress
         self.scene = bpy.context.scene
         self.bones = armature.pose.bones
@@ -576,7 +584,7 @@ class Rig:
             self.shapes[side] = FootShape(ik.matrix_local.inverted() @ ball.head_local, ball.head_local.z - ik.head_local.z)
         self.sources = {}
         for name, action in actions.items():
-            self.sources[name] = Source(armature, action, loop=name.endswith("_Loop"))
+            self.sources[name] = Source(armature, action, loop=name.endswith("_Loop"), bones=bones)
             progress(f"source {name}: frames {self.sources[name].start}-{self.sources[name].end}")
 
     def clear_pose(self):
@@ -594,6 +602,17 @@ class Rig:
         else:
             kind = type(bone[custom])
             bone[custom] = kind(round(value)) if kind in (int, bool) else value
+
+    def pose(self, values):
+        """The rig posed with `values` (channels; the others as they were) and evaluated"""
+        for key, value in values.items():
+            self._set(key, value)
+        bpy.context.view_layer.update()
+
+    def local(self, name, matrix):
+        """The basis (local) matrix that puts bone `name` at `matrix` (armature space) as the rig is
+        posed now (`pose`)"""
+        return self.armature.convert_space(pose_bone=self.bones[name], matrix=matrix, from_space="POSE", to_space="LOCAL")
 
     def _get(self, key):
         path, index = key

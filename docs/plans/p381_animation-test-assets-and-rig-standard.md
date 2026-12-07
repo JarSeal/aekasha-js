@@ -1238,6 +1238,58 @@ gaps (p386).
     (the crouch turns 0.29-0.50); they retarget with the ankle within 12.9-21.4 mm and the feet
     sliding 0.04-0.16 m/s (the library's crouches 12.4-21.9 mm, 0.13-0.19). `mpfbHumanClips.glb`
     rebuilt byte-identical; its renders add `Crouch_Turn180_L` at frame 28 (mid-turn).
+- **Row 6** (`running_take_off`; `Jump_Start` and `Jump_Loop` added to the sources). `Jump_Start` is
+  a standing take-off: a deep crouch at frame 0 (pelvis 0.52 m), extended by frame 2 (0.87, both
+  feet pushing, the pelvis lunging forward at up to 1.4 m/s), then a tuck that settles by frame 40
+  into `Jump_Loop`'s frame 0: the left knee up (the foot 0.44 m), the right leg hanging, its toe
+  7 cm under the root's ground. The root stays on the ground (the jump's height is the physics'),
+  so the take-off foot is the right, the left the free leg.
+  - **`Jump_Start_Running`** (38 frames, 1.23 s, 6.61 m): from the jog's left foot landing (its frame
+    2), the jog runs on until the right foot lands (frame 16) and stands (to 19); that stance plays
+    the jump's push-off (its frames 1 to 2, `TAKE_OFF_PUSH`), then the jump's tuck plays twice as
+    fast (`TAKE_OFF_TUCK_RATE`: frames 2 to 40 over 19 frames) into the air pose, ending on
+    `Jump_Loop`'s frame 0. The body and the feet (root-relative) blend from the jog into the jump
+    from 2 frames before the landing to 3 after the toe-off (`TAKE_OFF_BLEND`), the jog's planted
+    feet locked until the take-off (`lock_feet`); the root runs on at the jog's 5.36 m/s.
+  - **The free leg:** blended into the jump's push-off, the left foot came down beside the right
+    (the standing jump pushes with both feet): a two-footed hop. It now blends into the jump from
+    the frame the jump lifts that knee highest (frame 9), so the knee drives up through the take-off.
+  - **The arms** (from the first review: the left arm did nothing, the right just went out to the
+    side). Two causes. Rigify's `FK_limb_follow` (on `upper_arm_parent.*`) is 0 in the jog (the FK
+    arm follows the chest) and 1 in the jump (it follows the root), so blending the upper arms'
+    channels and the switch mixed two meanings. And the jog's arms cross the body mid-stance, with
+    much of their swing in the chest's counter-twist (21-39°, none in the jump's push-off). Now:
+    - The clip keeps the jog's switch throughout, and the jump's upper arms come in by their pose
+      (`Source` samples named bones' matrices, `Rig.pose` and `Rig.local` convert one into the
+      bone's local space as the rig is posed; `upper_arms`), so the last frame is still
+      `Jump_Loop`'s pose (0.04 mm).
+    - The arms and the chest (`SWING_BONES`) run the jog's swing 8 frames ahead of its legs at the
+      toe-off (`TAKE_OFF_ARM_LEAD`, eased in from the clip's start, so the arms pump about 1.4 times
+      as fast over the run-in), exaggerated 1.4 times about the jog's mean arm pose
+      (`TAKE_OFF_ARM_GAIN`; 1.8 only crossed the hands over the midline, the jog swinging its arms
+      across the body). A forward arm is lifted: its upper arm turned forward and up about the
+      shoulder by up to 35° (`TAKE_OFF_ARM_LIFT`) as far forward as the swing has it.
+    - In the air the swing runs on 1.5 times the jog's pace (`TAKE_OFF_ARM_AIR_RATE`: the arms
+      reverse) and blends into the jump's arms from 6 frames after the toe-off.
+    - So at the toe-off the right hand is 0.56 m ahead of the root and 1.28 m up (0.10 m behind
+      it in the first build), the left 0.36 m behind; in the air the left comes forward and up (0.45 m, 1.44
+      m), the right goes back (−0.53 m), then both settle out to the sides as `Jump_Loop` holds
+      them.
+  - **The checks:** joins 0 mm at the start and 0.04 mm at the end; planted feet slide 1 mm/s at
+    most. The pelvis along the travel 5.13-5.96 m/s, 16.3 m/s² at most (the jog's runs at the root's
+    5.36 throughout; `Jump_Start`'s own peaks at 28.2): it dips over the plant and surges at the
+    push-off (the standing jump's lunge), then settles at 5.2-5.4.
+  - **Not in it** (test quality): no penultimate step (a running jumper lowers the hips on the step
+    before the take-off), no lean back into the plant; after the toe-off the right toe dips under
+    the floor as `Jump_Start`'s and `Jump_Loop`'s do (the root on the ground).
+  - The `.blend`: 3.67 MB.
+  - The encode: the library's 21 clips, channels 4,095 → 1,115, 1.42 MB → 422.2 KB; within 2.68 mm
+    of their source on `ualMannequin` (the take-off 1.78). The MPFB human's (`mpfbHumanGapClips`,
+    2.89 MB → 479.1 KB): within 2.81 mm as played, 0.55 mm the pose alone (the take-off 2.08 and
+    0.38); it retargets with the ankle within 19.2 mm and the feet sliding 0.16 m/s (`Jump_Start`
+    19.6 mm and 0.22, the jog 10.5 and 0.07). `mpfbHumanClips.glb` rebuilt byte-identical; its
+    renders add `Jump_Start_Running` at frame 18 (the push-off). Rows 1-5's clips rebuilt with the
+    same checks across the `Source` and `Rig` additions.
 - **Hand edits to the `.blend`** (decided at row 1's review): the build saves a digest of the clips
   it made into the `.blend` (the text `aek_gapClips_digest`: every action's channels, keys and
   interpolations) and refuses to make them again when the committed `.blend`'s clips no longer

@@ -63817,15 +63817,15 @@
       "fileName": "./ualHumanoid_gapClips.glb",
       "debugData": {
         "name": "UAL humanoid gap clips",
-        "description": "Test quality: the movement clips Quaternius' Universal Animation Library lacks (walk and jog starts, starts at an angle, stops, the jog pivots and crouch turns so far), made by script from the library's own clips (Idle_Loop, Walk_Fwd_Loop, Jog_Fwd_Loop, Crouch_Idle_Loop and the turns in place) on its control rig, with root motion on root, on the library's 65-bone skeleton (no mesh). Our own work, CC0 like the library. Built by devTools/blender/buildUalHumanoid.py (gapClips; the clips in gapClips.py, the machinery in clipSynthesis.py); their source to improve by hand is ualHumanoid_gapClips.blend beside it."
+        "description": "Test quality: the movement clips Quaternius' Universal Animation Library lacks (walk and jog starts, starts at an angle, stops, the jog pivots, crouch turns and a running take-off so far), made by script from the library's own clips (Idle_Loop, Walk_Fwd_Loop, Jog_Fwd_Loop, Crouch_Idle_Loop, the turns in place, Jump_Start and Jump_Loop) on its control rig, with root motion on root, on the library's 65-bone skeleton (no mesh). Our own work, CC0 like the library. Built by devTools/blender/buildUalHumanoid.py (gapClips; the clips in gapClips.py, the machinery in clipSynthesis.py); their source to improve by hand is ualHumanoid_gapClips.blend beside it."
       },
       "__sourcePath": "src/toolkit/animations/ualHumanoid/ualHumanoid_gapClips.importedAsset.json",
-      "__fileSize": 1345080,
+      "__fileSize": 1419852,
       "__sourceUrl": "/toolkit/animations/ualHumanoid/ualHumanoid_gapClips.glb",
-      "__url": "/aek-assets/toolkit/animations/ualHumanoid/ualHumanoid_gapClips.2b5d7f71.glb",
+      "__url": "/aek-assets/toolkit/animations/ualHumanoid/ualHumanoid_gapClips.a1fabdd4.glb",
       "__bytes": {
-        "in": 1345080,
-        "out": 402712
+        "in": 1419852,
+        "out": 422232
       },
       "__vramBytes": {
         "in": 0,
@@ -65514,6 +65514,23 @@
               ],
               "distance": 3.8874,
               "speed": 1.576,
+              "turn": 0
+            }
+          },
+          {
+            "name": "Jump_Start_Running",
+            "duration": 1.233333,
+            "frameRate": 30,
+            "frames": 37,
+            "tracks": 53,
+            "rootMotion": {
+              "delta": [
+                0,
+                0,
+                6.6071
+              ],
+              "distance": 6.6071,
+              "speed": 5.3571,
               "turn": 0
             }
           },
@@ -75837,12 +75854,12 @@
         "description": "Test quality: ualHumanoid_gapClips' clips (our own movement clips for the library's gaps, CC0) retargeted onto mpfbHuman's skeleton in Blender and baked per frame, as mpfbHumanClips is: root motion on ground, the face and toe bones at rest; the skeleton, no mesh. Built from ualHumanoid_gapClips.glb by devTools/blender/buildMpfbHuman.py (clips; the retarget in retarget.py)."
       },
       "__sourcePath": "src/toolkit/models/characters/mpfbHuman/mpfbHumanGapClips.importedAsset.json",
-      "__fileSize": 2751312,
+      "__fileSize": 2892752,
       "__sourceUrl": "/toolkit/models/characters/mpfbHuman/mpfbHumanGapClips.glb",
-      "__url": "/aek-assets/toolkit/models/characters/mpfbHuman/mpfbHumanGapClips.e86b5483.glb",
+      "__url": "/aek-assets/toolkit/models/characters/mpfbHuman/mpfbHumanGapClips.5775da13.glb",
       "__bytes": {
-        "in": 2751312,
-        "out": 458484
+        "in": 2892752,
+        "out": 479076
       },
       "__vramBytes": {
         "in": 0,
@@ -79709,6 +79726,23 @@
               ],
               "distance": 3.8714,
               "speed": 1.5695,
+              "turn": 0
+            }
+          },
+          {
+            "name": "Jump_Start_Running",
+            "duration": 1.233333,
+            "frameRate": 30,
+            "frames": 37,
+            "tracks": 56,
+            "rootMotion": {
+              "delta": [
+                0,
+                0,
+                6.58
+              ],
+              "distance": 6.58,
+              "speed": 5.3352,
               "turn": 0
             }
           },
