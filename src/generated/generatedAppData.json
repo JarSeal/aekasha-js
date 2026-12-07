@@ -63812,6 +63812,1544 @@
         ]
       }
     },
+    "ualHumanoid_gapClips": {
+      "id": "ualHumanoid_gapClips",
+      "fileName": "./ualHumanoid_gapClips.glb",
+      "debugData": {
+        "name": "UAL humanoid gap clips",
+        "description": "Test quality: the movement clips Quaternius' Universal Animation Library lacks (walk starts and stops so far), made by script from the library's own clips (Idle_Loop, Walk_Fwd_Loop) on its control rig, with root motion on root, on the library's 65-bone skeleton (no mesh). Our own work, CC0 like the library. Built by devTools/blender/buildUalHumanoid.py (gapClips; the clips in gapClips.py); their source to improve by hand is ualHumanoid_gapClips.blend beside it."
+      },
+      "__sourcePath": "src/toolkit/animations/ualHumanoid/ualHumanoid_gapClips.importedAsset.json",
+      "__fileSize": 201648,
+      "__sourceUrl": "/toolkit/animations/ualHumanoid/ualHumanoid_gapClips.glb",
+      "__url": "/aek-assets/toolkit/animations/ualHumanoid/ualHumanoid_gapClips.5749bf07.glb",
+      "__bytes": {
+        "in": 201648,
+        "out": 72152
+      },
+      "__vramBytes": {
+        "in": 0,
+        "out": 0
+      },
+      "__animation": {
+        "version": 1,
+        "nodes": [
+          {
+            "name": "index_04_leaf_l",
+            "index": 0,
+            "parent": 1,
+            "translation": [
+              0,
+              0.0301,
+              0
+            ],
+            "rotation": [
+              0,
+              1,
+              0,
+              0.000004
+            ],
+            "scale": [
+              1,
+              1,
+              1
+            ]
+          },
+          {
+            "name": "index_03_l",
+            "index": 1,
+            "parent": 2,
+            "translation": [
+              0,
+              0.0348,
+              0
+            ],
+            "rotation": [
+              0,
+              0,
+              0,
+              1
+            ],
+            "scale": [
+              1,
+              1,
+              1
+            ]
+          },
+          {
+            "name": "index_02_l",
+            "index": 2,
+            "parent": 3,
+            "translation": [
+              0,
+              0.0407,
+              0
+            ],
+            "rotation": [
+              0,
+              0,
+              0,
+              1
+            ],
+            "scale": [
+              1,
+              1,
+              1
+            ]
+          },
+          {
+            "name": "index_01_l",
+            "index": 3,
+            "parent": 20,
+            "translation": [
+              0.002,
+              0.1199,
+              0.0309
+            ],
+            "rotation": [
+              0,
+              0.70711,
+              0,
+              0.707104
+            ],
+            "scale": [
+              1,
+              1,
+              1
+            ]
+          },
+          {
+            "name": "middle_04_leaf_l",
+            "index": 4,
+            "parent": 5,
+            "translation": [
+              0,
+              0.034437,
+              0
+            ],
+            "rotation": [
+              0,
+              1,
+              0,
+              0.000004
+            ],
+            "scale": [
+              1,
+              1,
+              1
+            ]
+          },
+          {
+            "name": "middle_03_l",
+            "index": 5,
+            "parent": 6,
+            "translation": [
+              0,
+              0.033933,
+              0
+            ],
+            "rotation": [
+              0,
+              0,
+              -0.00113,
+              0.999999
+            ],
+            "scale": [
+              1,
+              1,
+              1
+            ]
+          },
+          {
+            "name": "middle_02_l",
+            "index": 6,
+            "parent": 7,
+            "translation": [
+              0,
+              0.042347,
+              0
+            ],
+            "rotation": [
+              0,
+              0,
+              0.001514,
+              0.999999
+            ],
+            "scale": [
+              1,
+              1,
+              1
+            ]
+          },
+          {
+            "name": "middle_01_l",
+            "index": 7,
+            "parent": 20,
+            "translation": [
+              -0.0004,
+              0.1216,
+              0.0052
+            ],
+            "rotation": [
+              -0.016702,
+              0.706912,
+              -0.016703,
+              0.706907
+            ],
+            "scale": [
+              1,
+              1,
+              1
+            ]
+          },
+          {
+            "name": "pinky_04_leaf_l",
+            "index": 8,
+            "parent": 9,
+            "translation": [
+              0,
+              0.028164,
+              0
+            ],
+            "rotation": [
+              0,
+              1,
+              0,
+              0.000004
+            ],
+            "scale": [
+              1,
+              1,
+              1
+            ]
+          },
+          {
+            "name": "pinky_03_l",
+            "index": 9,
+            "parent": 10,
+            "translation": [
+              0,
+              0.027665,
+              0
+            ],
+            "rotation": [
+              0,
+              0,
+              0.00061,
+              1
+            ],
+            "scale": [
+              1,
+              1,
+              1
+            ]
+          },
+          {
+            "name": "pinky_02_l",
+            "index": 10,
+            "parent": 11,
+            "translation": [
+              0,
+              0.040291,
+              0
+            ],
+            "rotation": [
+              0,
+              0,
+              -0.000834,
+              1
+            ],
+            "scale": [
+              1,
+              1,
+              1
+            ]
+          },
+          {
+            "name": "pinky_01_l",
+            "index": 11,
+            "parent": 20,
+            "translation": [
+              0.0016,
+              0.1077,
+              -0.0408
+            ],
+            "rotation": [
+              -0.023706,
+              0.706712,
+              -0.023706,
+              0.706707
+            ],
+            "scale": [
+              1,
+              1,
+              1
+            ]
+          },
+          {
+            "name": "ring_04_leaf_l",
+            "index": 12,
+            "parent": 13,
+            "translation": [
+              0,
+              0.031823,
+              0
+            ],
+            "rotation": [
+              0,
+              1,
+              0,
+              0.000004
+            ],
+            "scale": [
+              1,
+              1,
+              1
+            ]
+          },
+          {
+            "name": "ring_03_l",
+            "index": 13,
+            "parent": 14,
+            "translation": [
+              0,
+              0.03092,
+              0
+            ],
+            "rotation": [
+              0,
+              0,
+              -0.001067,
+              0.999999
+            ],
+            "scale": [
+              1,
+              1,
+              1
+            ]
+          },
+          {
+            "name": "ring_02_l",
+            "index": 14,
+            "parent": 15,
+            "translation": [
+              0,
+              0.039325,
+              0
+            ],
+            "rotation": [
+              0,
+              0,
+              0.000012,
+              1
+            ],
+            "scale": [
+              1,
+              1,
+              1
+            ]
+          },
+          {
+            "name": "ring_01_l",
+            "index": 15,
+            "parent": 20,
+            "translation": [
+              -0.0001,
+              0.1191,
+              -0.0171
+            ],
+            "rotation": [
+              -0.012589,
+              0.706998,
+              -0.012589,
+              0.706992
+            ],
+            "scale": [
+              1,
+              1,
+              1
+            ]
+          },
+          {
+            "name": "thumb_04_leaf_l",
+            "index": 16,
+            "parent": 17,
+            "translation": [
+              0,
+              0.040862,
+              0
+            ],
+            "rotation": [
+              0,
+              0.506178,
+              0,
+              0.862429
+            ],
+            "scale": [
+              1,
+              1,
+              1
+            ]
+          },
+          {
+            "name": "thumb_03_l",
+            "index": 17,
+            "parent": 18,
+            "translation": [
+              0,
+              0.049078,
+              0
+            ],
+            "rotation": [
+              0.000248,
+              0.000081,
+              -0.000535,
+              1
+            ],
+            "scale": [
+              1,
+              1,
+              1
+            ]
+          },
+          {
+            "name": "thumb_02_l",
+            "index": 18,
+            "parent": 19,
+            "translation": [
+              0,
+              0.04303,
+              0
+            ],
+            "rotation": [
+              -0.000136,
+              -0.000074,
+              0.000048,
+              1
+            ],
+            "scale": [
+              1,
+              1,
+              1
+            ]
+          },
+          {
+            "name": "thumb_01_l",
+            "index": 19,
+            "parent": 20,
+            "translation": [
+              0.0228,
+              0.0273,
+              0.0336
+            ],
+            "rotation": [
+              0.247413,
+              0.945795,
+              0.203441,
+              0.053584
+            ],
+            "scale": [
+              1,
+              1,
+              1
+            ]
+          },
+          {
+            "name": "hand_l",
+            "index": 20,
+            "parent": 21,
+            "translation": [
+              0,
+              0.272641,
+              0
+            ],
+            "rotation": [
+              -0.00862,
+              0,
+              0,
+              0.999963
+            ],
+            "scale": [
+              1,
+              1,
+              1
+            ]
+          },
+          {
+            "name": "lowerarm_l",
+            "index": 21,
+            "parent": 22,
+            "translation": [
+              0,
+              0.27444,
+              0
+            ],
+            "rotation": [
+              0.017182,
+              -0.00002,
+              0,
+              0.999852
+            ],
+            "scale": [
+              1,
+              1,
+              1
+            ]
+          },
+          {
+            "name": "upperarm_l",
+            "index": 22,
+            "parent": 23,
+            "translation": [
+              -0.030072,
+              0.218582,
+              -0.016968
+            ],
+            "rotation": [
+              0.18027,
+              0.68385,
+              -0.179836,
+              0.683748
+            ],
+            "scale": [
+              1,
+              1,
+              1
+            ]
+          },
+          {
+            "name": "clavicle_l",
+            "index": 23,
+            "parent": 50,
+            "translation": [
+              0.0188,
+              0.140554,
+              0.080895
+            ],
+            "rotation": [
+              -0.604021,
+              -0.345103,
+              -0.356718,
+              0.623551
+            ],
+            "scale": [
+              1,
+              1,
+              1
+            ]
+          },
+          {
+            "name": "index_04_leaf_r",
+            "index": 24,
+            "parent": 25,
+            "translation": [
+              0,
+              0.0301,
+              0
+            ],
+            "rotation": [
+              0,
+              -1,
+              0,
+              0.000004
+            ],
+            "scale": [
+              1,
+              1,
+              1
+            ]
+          },
+          {
+            "name": "index_03_r",
+            "index": 25,
+            "parent": 26,
+            "translation": [
+              0,
+              0.0348,
+              0
+            ],
+            "rotation": [
+              0,
+              0,
+              0,
+              1
+            ],
+            "scale": [
+              1,
+              1,
+              1
+            ]
+          },
+          {
+            "name": "index_02_r",
+            "index": 26,
+            "parent": 27,
+            "translation": [
+              0,
+              0.0407,
+              0
+            ],
+            "rotation": [
+              0,
+              0,
+              0,
+              1
+            ],
+            "scale": [
+              1,
+              1,
+              1
+            ]
+          },
+          {
+            "name": "index_01_r",
+            "index": 27,
+            "parent": 44,
+            "translation": [
+              -0.002,
+              0.1199,
+              0.0309
+            ],
+            "rotation": [
+              0,
+              -0.70711,
+              0,
+              0.707104
+            ],
+            "scale": [
+              1,
+              1,
+              1
+            ]
+          },
+          {
+            "name": "middle_04_leaf_r",
+            "index": 28,
+            "parent": 29,
+            "translation": [
+              0,
+              0.034437,
+              0
+            ],
+            "rotation": [
+              0,
+              -1,
+              0,
+              0.000004
+            ],
+            "scale": [
+              1,
+              1,
+              1
+            ]
+          },
+          {
+            "name": "middle_03_r",
+            "index": 29,
+            "parent": 30,
+            "translation": [
+              0,
+              0.033933,
+              0
+            ],
+            "rotation": [
+              0,
+              0,
+              0.00113,
+              0.999999
+            ],
+            "scale": [
+              1,
+              1,
+              1
+            ]
+          },
+          {
+            "name": "middle_02_r",
+            "index": 30,
+            "parent": 31,
+            "translation": [
+              0,
+              0.042347,
+              0
+            ],
+            "rotation": [
+              0,
+              0,
+              -0.001514,
+              0.999999
+            ],
+            "scale": [
+              1,
+              1,
+              1
+            ]
+          },
+          {
+            "name": "middle_01_r",
+            "index": 31,
+            "parent": 44,
+            "translation": [
+              0.0004,
+              0.1216,
+              0.0052
+            ],
+            "rotation": [
+              -0.016702,
+              -0.706912,
+              0.016703,
+              0.706907
+            ],
+            "scale": [
+              1,
+              1,
+              1
+            ]
+          },
+          {
+            "name": "pinky_04_leaf_r",
+            "index": 32,
+            "parent": 33,
+            "translation": [
+              0,
+              0.028164,
+              0
+            ],
+            "rotation": [
+              0,
+              -1,
+              0,
+              0.000004
+            ],
+            "scale": [
+              1,
+              1,
+              1
+            ]
+          },
+          {
+            "name": "pinky_03_r",
+            "index": 33,
+            "parent": 34,
+            "translation": [
+              0,
+              0.027665,
+              0
+            ],
+            "rotation": [
+              0,
+              0,
+              -0.00061,
+              1
+            ],
+            "scale": [
+              1,
+              1,
+              1
+            ]
+          },
+          {
+            "name": "pinky_02_r",
+            "index": 34,
+            "parent": 35,
+            "translation": [
+              0,
+              0.040291,
+              0
+            ],
+            "rotation": [
+              0,
+              0,
+              0.000834,
+              1
+            ],
+            "scale": [
+              1,
+              1,
+              1
+            ]
+          },
+          {
+            "name": "pinky_01_r",
+            "index": 35,
+            "parent": 44,
+            "translation": [
+              -0.0016,
+              0.1077,
+              -0.0408
+            ],
+            "rotation": [
+              -0.023706,
+              -0.706712,
+              0.023706,
+              0.706706
+            ],
+            "scale": [
+              1,
+              1,
+              1
+            ]
+          },
+          {
+            "name": "ring_04_leaf_r",
+            "index": 36,
+            "parent": 37,
+            "translation": [
+              0,
+              0.031823,
+              0
+            ],
+            "rotation": [
+              0,
+              -1,
+              0,
+              0.000004
+            ],
+            "scale": [
+              1,
+              1,
+              1
+            ]
+          },
+          {
+            "name": "ring_03_r",
+            "index": 37,
+            "parent": 38,
+            "translation": [
+              0,
+              0.03092,
+              0
+            ],
+            "rotation": [
+              0,
+              0,
+              0.001067,
+              0.999999
+            ],
+            "scale": [
+              1,
+              1,
+              1
+            ]
+          },
+          {
+            "name": "ring_02_r",
+            "index": 38,
+            "parent": 39,
+            "translation": [
+              0,
+              0.039325,
+              0
+            ],
+            "rotation": [
+              0,
+              0,
+              -0.000012,
+              1
+            ],
+            "scale": [
+              1,
+              1,
+              1
+            ]
+          },
+          {
+            "name": "ring_01_r",
+            "index": 39,
+            "parent": 44,
+            "translation": [
+              0.0001,
+              0.1191,
+              -0.0171
+            ],
+            "rotation": [
+              -0.012589,
+              -0.706998,
+              0.012589,
+              0.706992
+            ],
+            "scale": [
+              1,
+              1,
+              1
+            ]
+          },
+          {
+            "name": "thumb_04_leaf_r",
+            "index": 40,
+            "parent": 41,
+            "translation": [
+              0,
+              0.040862,
+              0
+            ],
+            "rotation": [
+              0,
+              -0.506178,
+              0,
+              0.862429
+            ],
+            "scale": [
+              1,
+              1,
+              1
+            ]
+          },
+          {
+            "name": "thumb_03_r",
+            "index": 41,
+            "parent": 42,
+            "translation": [
+              0,
+              0.049078,
+              0
+            ],
+            "rotation": [
+              0.000248,
+              -0.000081,
+              0.000535,
+              1
+            ],
+            "scale": [
+              1,
+              1,
+              1
+            ]
+          },
+          {
+            "name": "thumb_02_r",
+            "index": 42,
+            "parent": 43,
+            "translation": [
+              0,
+              0.04303,
+              0
+            ],
+            "rotation": [
+              -0.000136,
+              0.000074,
+              -0.000048,
+              1
+            ],
+            "scale": [
+              1,
+              1,
+              1
+            ]
+          },
+          {
+            "name": "thumb_01_r",
+            "index": 43,
+            "parent": 44,
+            "translation": [
+              -0.0228,
+              0.0273,
+              0.0336
+            ],
+            "rotation": [
+              0.247413,
+              -0.945794,
+              -0.203441,
+              0.053584
+            ],
+            "scale": [
+              1,
+              1,
+              1
+            ]
+          },
+          {
+            "name": "hand_r",
+            "index": 44,
+            "parent": 45,
+            "translation": [
+              0,
+              0.27264,
+              0
+            ],
+            "rotation": [
+              -0.00862,
+              0.000001,
+              0,
+              0.999963
+            ],
+            "scale": [
+              1,
+              1,
+              1
+            ]
+          },
+          {
+            "name": "lowerarm_r",
+            "index": 45,
+            "parent": 46,
+            "translation": [
+              0,
+              0.27444,
+              0
+            ],
+            "rotation": [
+              0.017182,
+              0.00002,
+              0,
+              0.999852
+            ],
+            "scale": [
+              1,
+              1,
+              1
+            ]
+          },
+          {
+            "name": "upperarm_r",
+            "index": 46,
+            "parent": 47,
+            "translation": [
+              0.030072,
+              0.218582,
+              -0.016968
+            ],
+            "rotation": [
+              0.18027,
+              -0.68385,
+              0.179836,
+              0.683748
+            ],
+            "scale": [
+              1,
+              1,
+              1
+            ]
+          },
+          {
+            "name": "clavicle_r",
+            "index": 47,
+            "parent": 50,
+            "translation": [
+              -0.0188,
+              0.140554,
+              0.080895
+            ],
+            "rotation": [
+              -0.604021,
+              0.345103,
+              0.356718,
+              0.623551
+            ],
+            "scale": [
+              1,
+              1,
+              1
+            ]
+          },
+          {
+            "name": "Head",
+            "index": 48,
+            "parent": 49,
+            "translation": [
+              0,
+              0.082587,
+              0
+            ],
+            "rotation": [
+              -0.078674,
+              0,
+              0,
+              0.9969
+            ],
+            "scale": [
+              1,
+              1,
+              1
+            ]
+          },
+          {
+            "name": "neck_01",
+            "index": 49,
+            "parent": 50,
+            "translation": [
+              0,
+              0.172891,
+              0
+            ],
+            "rotation": [
+              0.110986,
+              0,
+              0,
+              0.993822
+            ],
+            "scale": [
+              1,
+              1,
+              1
+            ]
+          },
+          {
+            "name": "spine_03",
+            "index": 50,
+            "parent": 51,
+            "translation": [
+              0,
+              0.141272,
+              0
+            ],
+            "rotation": [
+              -0.000269,
+              0,
+              0,
+              1
+            ],
+            "scale": [
+              1,
+              1,
+              1
+            ]
+          },
+          {
+            "name": "spine_02",
+            "index": 51,
+            "parent": 52,
+            "translation": [
+              0,
+              0.124035,
+              0
+            ],
+            "rotation": [
+              -0.07728,
+              0,
+              0,
+              0.997009
+            ],
+            "scale": [
+              1,
+              1,
+              1
+            ]
+          },
+          {
+            "name": "spine_01",
+            "index": 52,
+            "parent": 63,
+            "translation": [
+              0,
+              0.138176,
+              0
+            ],
+            "rotation": [
+              -0.064703,
+              0,
+              0,
+              0.997905
+            ],
+            "scale": [
+              1,
+              1,
+              1
+            ]
+          },
+          {
+            "name": "ball_leaf_l",
+            "index": 53,
+            "parent": 54,
+            "translation": [
+              0,
+              0.0789,
+              0
+            ],
+            "rotation": [
+              0,
+              0,
+              0,
+              1
+            ],
+            "scale": [
+              1,
+              1,
+              1
+            ]
+          },
+          {
+            "name": "ball_l",
+            "index": 54,
+            "parent": 55,
+            "translation": [
+              0,
+              0.173301,
+              0
+            ],
+            "rotation": [
+              0.000137,
+              -0.964307,
+              0.264787,
+              0.000499
+            ],
+            "scale": [
+              1,
+              1,
+              1
+            ]
+          },
+          {
+            "name": "foot_l",
+            "index": 55,
+            "parent": 56,
+            "translation": [
+              0,
+              0.42948,
+              0
+            ],
+            "rotation": [
+              -0.529072,
+              -0.000328,
+              0.000343,
+              0.848577
+            ],
+            "scale": [
+              1,
+              1,
+              1
+            ]
+          },
+          {
+            "name": "calf_l",
+            "index": 56,
+            "parent": 57,
+            "translation": [
+              0,
+              0.40031,
+              0
+            ],
+            "rotation": [
+              0.036586,
+              -0.000131,
+              -0.000005,
+              0.999331
+            ],
+            "scale": [
+              1,
+              1,
+              1
+            ]
+          },
+          {
+            "name": "thigh_l",
+            "index": 57,
+            "parent": 63,
+            "translation": [
+              0.089,
+              0.027771,
+              0.046024
+            ],
+            "rotation": [
+              0.992484,
+              0,
+              0,
+              0.122371
+            ],
+            "scale": [
+              1,
+              1,
+              1
+            ]
+          },
+          {
+            "name": "ball_leaf_r",
+            "index": 58,
+            "parent": 59,
+            "translation": [
+              0,
+              0.0789,
+              0
+            ],
+            "rotation": [
+              0,
+              0,
+              0,
+              1
+            ],
+            "scale": [
+              1,
+              1,
+              1
+            ]
+          },
+          {
+            "name": "ball_r",
+            "index": 59,
+            "parent": 60,
+            "translation": [
+              0,
+              0.173301,
+              0
+            ],
+            "rotation": [
+              0.000137,
+              -0.964307,
+              0.264787,
+              0.000499
+            ],
+            "scale": [
+              1,
+              1,
+              1
+            ]
+          },
+          {
+            "name": "foot_r",
+            "index": 60,
+            "parent": 61,
+            "translation": [
+              0,
+              0.42948,
+              0
+            ],
+            "rotation": [
+              -0.529072,
+              -0.000328,
+              0.000343,
+              0.848577
+            ],
+            "scale": [
+              1,
+              1,
+              1
+            ]
+          },
+          {
+            "name": "calf_r",
+            "index": 61,
+            "parent": 62,
+            "translation": [
+              0,
+              0.40031,
+              0
+            ],
+            "rotation": [
+              0.036586,
+              -0.000131,
+              -0.000005,
+              0.999331
+            ],
+            "scale": [
+              1,
+              1,
+              1
+            ]
+          },
+          {
+            "name": "thigh_r",
+            "index": 62,
+            "parent": 63,
+            "translation": [
+              -0.089,
+              0.027771,
+              0.046024
+            ],
+            "rotation": [
+              0.992484,
+              0,
+              0,
+              0.122371
+            ],
+            "scale": [
+              1,
+              1,
+              1
+            ]
+          },
+          {
+            "name": "pelvis",
+            "index": 63,
+            "parent": 64,
+            "translation": [
+              0,
+              0.0501,
+              0.9167
+            ],
+            "rotation": [
+              0.790469,
+              0,
+              0,
+              0.612503
+            ],
+            "scale": [
+              1,
+              1,
+              1
+            ]
+          },
+          {
+            "name": "root",
+            "index": 64,
+            "parent": 65,
+            "translation": [
+              0,
+              0,
+              0
+            ],
+            "rotation": [
+              -0.707107,
+              0,
+              0,
+              0.707107
+            ],
+            "scale": [
+              1,
+              1,
+              1
+            ]
+          },
+          {
+            "name": "Armature",
+            "index": 65,
+            "parent": -1,
+            "translation": [
+              0,
+              0,
+              0
+            ],
+            "rotation": [
+              0,
+              0,
+              0,
+              1
+            ],
+            "scale": [
+              1,
+              1,
+              1
+            ]
+          }
+        ],
+        "skins": [
+          {
+            "name": "Armature",
+            "joints": [
+              64,
+              63,
+              52,
+              51,
+              50,
+              23,
+              22,
+              21,
+              20,
+              3,
+              2,
+              1,
+              0,
+              7,
+              6,
+              5,
+              4,
+              11,
+              10,
+              9,
+              8,
+              15,
+              14,
+              13,
+              12,
+              19,
+              18,
+              17,
+              16,
+              47,
+              46,
+              45,
+              44,
+              27,
+              26,
+              25,
+              24,
+              31,
+              30,
+              29,
+              28,
+              35,
+              34,
+              33,
+              32,
+              39,
+              38,
+              37,
+              36,
+              43,
+              42,
+              41,
+              40,
+              49,
+              48,
+              57,
+              56,
+              55,
+              54,
+              53,
+              62,
+              61,
+              60,
+              59,
+              58
+            ],
+            "root": 64
+          }
+        ],
+        "root": 64,
+        "clips": [
+          {
+            "name": "Walk_Start_Fwd",
+            "duration": 1.533333,
+            "frameRate": 30,
+            "frames": 46,
+            "tracks": 53,
+            "rootMotion": {
+              "delta": [
+                0,
+                0,
+                1.2101
+              ],
+              "distance": 1.2101,
+              "speed": 0.7892,
+              "turn": 0
+            }
+          },
+          {
+            "name": "Walk_Stop_L",
+            "duration": 1.133333,
+            "frameRate": 30,
+            "frames": 34,
+            "tracks": 53,
+            "rootMotion": {
+              "delta": [
+                -0.1062,
+                0,
+                0.1399
+              ],
+              "distance": 0.1974,
+              "speed": 0.1742,
+              "turn": 0
+            }
+          },
+          {
+            "name": "Walk_Stop_R",
+            "duration": 1.366667,
+            "frameRate": 30,
+            "frames": 41,
+            "tracks": 53,
+            "rootMotion": {
+              "delta": [
+                0.0728,
+                0,
+                0.5342
+              ],
+              "distance": 0.5433,
+              "speed": 0.3975,
+              "turn": 0
+            }
+          }
+        ]
+      }
+    },
     "scatterTestGnGpu": {
       "id": "scatterTestGnGpu",
       "fileName": "./scatterTestGnGpu.glb",
@@ -74002,6 +75540,3722 @@
         ]
       }
     },
+    "mpfbHumanGapClips": {
+      "id": "mpfbHumanGapClips",
+      "fileName": "./mpfbHumanGapClips.glb",
+      "debugData": {
+        "name": "MPFB human gap clips",
+        "description": "Test quality: ualHumanoid_gapClips' clips (our own movement clips for the library's gaps, CC0) retargeted onto mpfbHuman's skeleton in Blender and baked per frame, as mpfbHumanClips is: root motion on ground, the face and toe bones at rest; the skeleton, no mesh. Built from ualHumanoid_gapClips.glb by devTools/blender/buildMpfbHuman.py (clips; the retarget in retarget.py)."
+      },
+      "__sourcePath": "src/toolkit/models/characters/mpfbHuman/mpfbHumanGapClips.importedAsset.json",
+      "__fileSize": 453036,
+      "__sourceUrl": "/toolkit/models/characters/mpfbHuman/mpfbHumanGapClips.glb",
+      "__url": "/aek-assets/toolkit/models/characters/mpfbHuman/mpfbHumanGapClips.853bb53d.glb",
+      "__bytes": {
+        "in": 453036,
+        "out": 102376
+      },
+      "__vramBytes": {
+        "in": 0,
+        "out": 0
+      },
+      "__animation": {
+        "version": 1,
+        "nodes": [
+          {
+            "name": "toe1-2.L",
+            "index": 0,
+            "parent": 1,
+            "translation": [
+              0,
+              0.027789,
+              0
+            ],
+            "rotation": [
+              0.054412,
+              -0.102206,
+              -0.02491,
+              0.992962
+            ],
+            "scale": [
+              1,
+              1,
+              1
+            ]
+          },
+          {
+            "name": "toe1-1.L",
+            "index": 1,
+            "parent": 14,
+            "translation": [
+              -0.030247,
+              0.140533,
+              -0.034742
+            ],
+            "rotation": [
+              -0.121918,
+              0.028408,
+              -0.033601,
+              0.991564
+            ],
+            "scale": [
+              1,
+              1,
+              1
+            ]
+          },
+          {
+            "name": "toe2-3.L",
+            "index": 2,
+            "parent": 3,
+            "translation": [
+              0,
+              0.014971,
+              0
+            ],
+            "rotation": [
+              -0.006315,
+              0.154284,
+              -0.014126,
+              0.987905
+            ],
+            "scale": [
+              1,
+              1,
+              1
+            ]
+          },
+          {
+            "name": "toe2-2.L",
+            "index": 3,
+            "parent": 4,
+            "translation": [
+              0,
+              0.022441,
+              0
+            ],
+            "rotation": [
+              0.126994,
+              -0.041746,
+              0.015051,
+              0.99091
+            ],
+            "scale": [
+              1,
+              1,
+              1
+            ]
+          },
+          {
+            "name": "toe2-1.L",
+            "index": 4,
+            "parent": 14,
+            "translation": [
+              -0.006034,
+              0.145242,
+              -0.033979
+            ],
+            "rotation": [
+              -0.189875,
+              -0.004271,
+              -0.019566,
+              0.981604
+            ],
+            "scale": [
+              1,
+              1,
+              1
+            ]
+          },
+          {
+            "name": "toe3-3.L",
+            "index": 5,
+            "parent": 6,
+            "translation": [
+              0,
+              0.013495,
+              0
+            ],
+            "rotation": [
+              -0.017929,
+              0.228828,
+              -0.014978,
+              0.973187
+            ],
+            "scale": [
+              1,
+              1,
+              1
+            ]
+          },
+          {
+            "name": "toe3-2.L",
+            "index": 6,
+            "parent": 7,
+            "translation": [
+              0,
+              0.020608,
+              0
+            ],
+            "rotation": [
+              0.111038,
+              0.224606,
+              -0.025566,
+              0.967765
+            ],
+            "scale": [
+              1,
+              1,
+              1
+            ]
+          },
+          {
+            "name": "toe3-1.L",
+            "index": 7,
+            "parent": 14,
+            "translation": [
+              0.011382,
+              0.144197,
+              -0.030615
+            ],
+            "rotation": [
+              -0.188508,
+              -0.316695,
+              0.065843,
+              0.927272
+            ],
+            "scale": [
+              1,
+              1,
+              1
+            ]
+          },
+          {
+            "name": "toe4-3.L",
+            "index": 8,
+            "parent": 9,
+            "translation": [
+              0,
+              0.013174,
+              0
+            ],
+            "rotation": [
+              0.063613,
+              0.079258,
+              -0.073358,
+              0.992114
+            ],
+            "scale": [
+              1,
+              1,
+              1
+            ]
+          },
+          {
+            "name": "toe4-2.L",
+            "index": 9,
+            "parent": 10,
+            "translation": [
+              0,
+              0.01607,
+              0
+            ],
+            "rotation": [
+              0.103942,
+              0.210844,
+              0.013631,
+              0.971882
+            ],
+            "scale": [
+              1,
+              1,
+              1
+            ]
+          },
+          {
+            "name": "toe4-1.L",
+            "index": 10,
+            "parent": 14,
+            "translation": [
+              0.02679,
+              0.137786,
+              -0.026519
+            ],
+            "rotation": [
+              -0.18055,
+              -0.275846,
+              0.058412,
+              0.942284
+            ],
+            "scale": [
+              1,
+              1,
+              1
+            ]
+          },
+          {
+            "name": "toe5-3.L",
+            "index": 11,
+            "parent": 12,
+            "translation": [
+              0,
+              0.008944,
+              0
+            ],
+            "rotation": [
+              0.094516,
+              0.180217,
+              -0.107789,
+              0.973124
+            ],
+            "scale": [
+              1,
+              1,
+              1
+            ]
+          },
+          {
+            "name": "toe5-2.L",
+            "index": 12,
+            "parent": 13,
+            "translation": [
+              0,
+              0.01209,
+              0
+            ],
+            "rotation": [
+              0.064528,
+              -0.080594,
+              0.05679,
+              0.993034
+            ],
+            "scale": [
+              1,
+              1,
+              1
+            ]
+          },
+          {
+            "name": "toe5-1.L",
+            "index": 13,
+            "parent": 14,
+            "translation": [
+              0.041437,
+              0.135189,
+              -0.023994
+            ],
+            "rotation": [
+              -0.143169,
+              -0.140615,
+              0.036125,
+              0.978992
+            ],
+            "scale": [
+              1,
+              1,
+              1
+            ]
+          },
+          {
+            "name": "foot.L",
+            "index": 14,
+            "parent": 15,
+            "translation": [
+              0,
+              0.22308,
+              0
+            ],
+            "rotation": [
+              -0.512769,
+              -0.041594,
+              0.040471,
+              0.856563
+            ],
+            "scale": [
+              1,
+              1,
+              1
+            ]
+          },
+          {
+            "name": "lowerleg02.L",
+            "index": 15,
+            "parent": 16,
+            "translation": [
+              0,
+              0.212048,
+              0
+            ],
+            "rotation": [
+              -0.001657,
+              -0.009446,
+              0.009688,
+              0.999907
+            ],
+            "scale": [
+              1,
+              1,
+              1
+            ]
+          },
+          {
+            "name": "lowerleg01.L",
+            "index": 16,
+            "parent": 17,
+            "translation": [
+              0,
+              0.333929,
+              0
+            ],
+            "rotation": [
+              0.028112,
+              0.028562,
+              -0.01298,
+              0.999112
+            ],
+            "scale": [
+              1,
+              1,
+              1
+            ]
+          },
+          {
+            "name": "upperleg02.L",
+            "index": 17,
+            "parent": 18,
+            "translation": [
+              0,
+              0.086312,
+              0
+            ],
+            "rotation": [
+              0.132062,
+              -0.102316,
+              0.037347,
+              0.985239
+            ],
+            "scale": [
+              1,
+              1,
+              1
+            ]
+          },
+          {
+            "name": "upperleg01.L",
+            "index": 18,
+            "parent": 19,
+            "translation": [
+              0,
+              0.109175,
+              0
+            ],
+            "rotation": [
+              0.370855,
+              0.609179,
+              0.53154,
+              0.456982
+            ],
+            "scale": [
+              1,
+              1,
+              1
+            ]
+          },
+          {
+            "name": "pelvis.L",
+            "index": 19,
+            "parent": 162,
+            "translation": [
+              0,
+              0.071429,
+              0
+            ],
+            "rotation": [
+              -0.038172,
+              -0.057715,
+              -0.741445,
+              0.667437
+            ],
+            "scale": [
+              1,
+              1,
+              1
+            ]
+          },
+          {
+            "name": "toe1-2.R",
+            "index": 20,
+            "parent": 21,
+            "translation": [
+              0,
+              0.027789,
+              0
+            ],
+            "rotation": [
+              0.054412,
+              0.102206,
+              0.02491,
+              0.992962
+            ],
+            "scale": [
+              1,
+              1,
+              1
+            ]
+          },
+          {
+            "name": "toe1-1.R",
+            "index": 21,
+            "parent": 34,
+            "translation": [
+              0.030247,
+              0.140533,
+              -0.034742
+            ],
+            "rotation": [
+              -0.121918,
+              -0.028408,
+              0.033601,
+              0.991564
+            ],
+            "scale": [
+              1,
+              1,
+              1
+            ]
+          },
+          {
+            "name": "toe2-3.R",
+            "index": 22,
+            "parent": 23,
+            "translation": [
+              0,
+              0.014971,
+              0
+            ],
+            "rotation": [
+              -0.006315,
+              -0.154284,
+              0.014126,
+              0.987905
+            ],
+            "scale": [
+              1,
+              1,
+              1
+            ]
+          },
+          {
+            "name": "toe2-2.R",
+            "index": 23,
+            "parent": 24,
+            "translation": [
+              0,
+              0.022441,
+              0
+            ],
+            "rotation": [
+              0.126994,
+              0.041746,
+              -0.015051,
+              0.99091
+            ],
+            "scale": [
+              1,
+              1,
+              1
+            ]
+          },
+          {
+            "name": "toe2-1.R",
+            "index": 24,
+            "parent": 34,
+            "translation": [
+              0.006034,
+              0.145242,
+              -0.033979
+            ],
+            "rotation": [
+              -0.189875,
+              0.004271,
+              0.019566,
+              0.981604
+            ],
+            "scale": [
+              1,
+              1,
+              1
+            ]
+          },
+          {
+            "name": "toe3-3.R",
+            "index": 25,
+            "parent": 26,
+            "translation": [
+              0,
+              0.013495,
+              0
+            ],
+            "rotation": [
+              -0.017929,
+              -0.228828,
+              0.014978,
+              0.973187
+            ],
+            "scale": [
+              1,
+              1,
+              1
+            ]
+          },
+          {
+            "name": "toe3-2.R",
+            "index": 26,
+            "parent": 27,
+            "translation": [
+              0,
+              0.020608,
+              0
+            ],
+            "rotation": [
+              0.111038,
+              -0.224606,
+              0.025566,
+              0.967765
+            ],
+            "scale": [
+              1,
+              1,
+              1
+            ]
+          },
+          {
+            "name": "toe3-1.R",
+            "index": 27,
+            "parent": 34,
+            "translation": [
+              -0.011382,
+              0.144197,
+              -0.030615
+            ],
+            "rotation": [
+              -0.188508,
+              0.316695,
+              -0.065843,
+              0.927272
+            ],
+            "scale": [
+              1,
+              1,
+              1
+            ]
+          },
+          {
+            "name": "toe4-3.R",
+            "index": 28,
+            "parent": 29,
+            "translation": [
+              0,
+              0.013174,
+              0
+            ],
+            "rotation": [
+              0.063613,
+              -0.079258,
+              0.073358,
+              0.992114
+            ],
+            "scale": [
+              1,
+              1,
+              1
+            ]
+          },
+          {
+            "name": "toe4-2.R",
+            "index": 29,
+            "parent": 30,
+            "translation": [
+              0,
+              0.01607,
+              0
+            ],
+            "rotation": [
+              0.103942,
+              -0.210844,
+              -0.013631,
+              0.971882
+            ],
+            "scale": [
+              1,
+              1,
+              1
+            ]
+          },
+          {
+            "name": "toe4-1.R",
+            "index": 30,
+            "parent": 34,
+            "translation": [
+              -0.02679,
+              0.137786,
+              -0.026519
+            ],
+            "rotation": [
+              -0.18055,
+              0.275846,
+              -0.058412,
+              0.942284
+            ],
+            "scale": [
+              1,
+              1,
+              1
+            ]
+          },
+          {
+            "name": "toe5-3.R",
+            "index": 31,
+            "parent": 32,
+            "translation": [
+              0,
+              0.008944,
+              0
+            ],
+            "rotation": [
+              0.094516,
+              -0.180217,
+              0.107789,
+              0.973124
+            ],
+            "scale": [
+              1,
+              1,
+              1
+            ]
+          },
+          {
+            "name": "toe5-2.R",
+            "index": 32,
+            "parent": 33,
+            "translation": [
+              0,
+              0.01209,
+              0
+            ],
+            "rotation": [
+              0.064528,
+              0.080594,
+              -0.05679,
+              0.993034
+            ],
+            "scale": [
+              1,
+              1,
+              1
+            ]
+          },
+          {
+            "name": "toe5-1.R",
+            "index": 33,
+            "parent": 34,
+            "translation": [
+              -0.041437,
+              0.135189,
+              -0.023994
+            ],
+            "rotation": [
+              -0.143169,
+              0.140615,
+              -0.036125,
+              0.978992
+            ],
+            "scale": [
+              1,
+              1,
+              1
+            ]
+          },
+          {
+            "name": "foot.R",
+            "index": 34,
+            "parent": 35,
+            "translation": [
+              0,
+              0.22308,
+              0
+            ],
+            "rotation": [
+              -0.512769,
+              0.041594,
+              -0.040471,
+              0.856563
+            ],
+            "scale": [
+              1,
+              1,
+              1
+            ]
+          },
+          {
+            "name": "lowerleg02.R",
+            "index": 35,
+            "parent": 36,
+            "translation": [
+              0,
+              0.212048,
+              0
+            ],
+            "rotation": [
+              -0.001657,
+              0.009446,
+              -0.009688,
+              0.999907
+            ],
+            "scale": [
+              1,
+              1,
+              1
+            ]
+          },
+          {
+            "name": "lowerleg01.R",
+            "index": 36,
+            "parent": 37,
+            "translation": [
+              0,
+              0.333929,
+              0
+            ],
+            "rotation": [
+              0.028112,
+              -0.028562,
+              0.01298,
+              0.999112
+            ],
+            "scale": [
+              1,
+              1,
+              1
+            ]
+          },
+          {
+            "name": "upperleg02.R",
+            "index": 37,
+            "parent": 38,
+            "translation": [
+              0,
+              0.086312,
+              0
+            ],
+            "rotation": [
+              0.132062,
+              0.102316,
+              -0.037347,
+              0.985239
+            ],
+            "scale": [
+              1,
+              1,
+              1
+            ]
+          },
+          {
+            "name": "upperleg01.R",
+            "index": 38,
+            "parent": 39,
+            "translation": [
+              0,
+              0.109175,
+              0
+            ],
+            "rotation": [
+              0.370855,
+              -0.609179,
+              -0.53154,
+              0.456982
+            ],
+            "scale": [
+              1,
+              1,
+              1
+            ]
+          },
+          {
+            "name": "pelvis.R",
+            "index": 39,
+            "parent": 162,
+            "translation": [
+              0,
+              0.071429,
+              0
+            ],
+            "rotation": [
+              -0.038172,
+              0.057715,
+              0.741445,
+              0.667437
+            ],
+            "scale": [
+              1,
+              1,
+              1
+            ]
+          },
+          {
+            "name": "breast.L",
+            "index": 40,
+            "parent": 158,
+            "translation": [
+              0,
+              0.137622,
+              0
+            ],
+            "rotation": [
+              -0.039658,
+              -0.575085,
+              -0.770302,
+              0.272652
+            ],
+            "scale": [
+              1,
+              1,
+              1
+            ]
+          },
+          {
+            "name": "breast.R",
+            "index": 41,
+            "parent": 158,
+            "translation": [
+              0,
+              0.137622,
+              0
+            ],
+            "rotation": [
+              -0.039658,
+              0.575085,
+              0.770302,
+              0.272652
+            ],
+            "scale": [
+              1,
+              1,
+              1
+            ]
+          },
+          {
+            "name": "finger1-3.L",
+            "index": 42,
+            "parent": 43,
+            "translation": [
+              0,
+              0.039843,
+              0
+            ],
+            "rotation": [
+              0.14161,
+              0.023658,
+              -0.040257,
+              0.988821
+            ],
+            "scale": [
+              1,
+              1,
+              1
+            ]
+          },
+          {
+            "name": "finger1-2.L",
+            "index": 43,
+            "parent": 44,
+            "translation": [
+              0,
+              0.03353,
+              0
+            ],
+            "rotation": [
+              0.051923,
+              -0.024362,
+              -0.186874,
+              0.980708
+            ],
+            "scale": [
+              1,
+              1,
+              1
+            ]
+          },
+          {
+            "name": "finger1-1.L",
+            "index": 44,
+            "parent": 61,
+            "translation": [
+              0.000853,
+              0.043534,
+              0.022434
+            ],
+            "rotation": [
+              0.429974,
+              0.844157,
+              0.277564,
+              0.159627
+            ],
+            "scale": [
+              1,
+              1,
+              1
+            ]
+          },
+          {
+            "name": "finger2-3.L",
+            "index": 45,
+            "parent": 46,
+            "translation": [
+              0,
+              0.025367,
+              0
+            ],
+            "rotation": [
+              0.060605,
+              0.000162,
+              0.01698,
+              0.998017
+            ],
+            "scale": [
+              1,
+              1,
+              1
+            ]
+          },
+          {
+            "name": "finger2-2.L",
+            "index": 46,
+            "parent": 47,
+            "translation": [
+              0,
+              0.028309,
+              0
+            ],
+            "rotation": [
+              0.10625,
+              -0.006514,
+              0.006955,
+              0.994294
+            ],
+            "scale": [
+              1,
+              1,
+              1
+            ]
+          },
+          {
+            "name": "finger2-1.L",
+            "index": 47,
+            "parent": 48,
+            "translation": [
+              0,
+              0.081473,
+              0
+            ],
+            "rotation": [
+              0.140184,
+              -0.044377,
+              -0.041272,
+              0.988269
+            ],
+            "scale": [
+              1,
+              1,
+              1
+            ]
+          },
+          {
+            "name": "metacarpal1.L",
+            "index": 48,
+            "parent": 61,
+            "translation": [
+              0,
+              0.035583,
+              0
+            ],
+            "rotation": [
+              0.045764,
+              0.808118,
+              0.096552,
+              0.579249
+            ],
+            "scale": [
+              1,
+              1,
+              1
+            ]
+          },
+          {
+            "name": "finger3-3.L",
+            "index": 49,
+            "parent": 50,
+            "translation": [
+              0,
+              0.029987,
+              0
+            ],
+            "rotation": [
+              0.067825,
+              -0.004551,
+              -0.005375,
+              0.997672
+            ],
+            "scale": [
+              1,
+              1,
+              1
+            ]
+          },
+          {
+            "name": "finger3-2.L",
+            "index": 50,
+            "parent": 51,
+            "translation": [
+              0,
+              0.03686,
+              0
+            ],
+            "rotation": [
+              0.045784,
+              -0.004975,
+              0.03809,
+              0.998213
+            ],
+            "scale": [
+              1,
+              1,
+              1
+            ]
+          },
+          {
+            "name": "finger3-1.L",
+            "index": 51,
+            "parent": 52,
+            "translation": [
+              0,
+              0.076986,
+              0
+            ],
+            "rotation": [
+              0.189769,
+              -0.007769,
+              -0.013176,
+              0.98171
+            ],
+            "scale": [
+              1,
+              1,
+              1
+            ]
+          },
+          {
+            "name": "metacarpal2.L",
+            "index": 52,
+            "parent": 61,
+            "translation": [
+              0,
+              0.035583,
+              0
+            ],
+            "rotation": [
+              -0.084744,
+              0.762419,
+              -0.024538,
+              0.641041
+            ],
+            "scale": [
+              1,
+              1,
+              1
+            ]
+          },
+          {
+            "name": "finger4-3.L",
+            "index": 53,
+            "parent": 54,
+            "translation": [
+              0,
+              0.02714,
+              0
+            ],
+            "rotation": [
+              0.066215,
+              -0.010844,
+              -0.026696,
+              0.997389
+            ],
+            "scale": [
+              1,
+              1,
+              1
+            ]
+          },
+          {
+            "name": "finger4-2.L",
+            "index": 54,
+            "parent": 55,
+            "translation": [
+              0,
+              0.032472,
+              0
+            ],
+            "rotation": [
+              0.055358,
+              -0.001452,
+              0.047236,
+              0.997348
+            ],
+            "scale": [
+              1,
+              1,
+              1
+            ]
+          },
+          {
+            "name": "finger4-1.L",
+            "index": 55,
+            "parent": 56,
+            "translation": [
+              0,
+              0.065271,
+              0
+            ],
+            "rotation": [
+              0.20921,
+              -0.037814,
+              -0.10929,
+              0.971008
+            ],
+            "scale": [
+              1,
+              1,
+              1
+            ]
+          },
+          {
+            "name": "metacarpal3.L",
+            "index": 56,
+            "parent": 61,
+            "translation": [
+              0.00175,
+              0.038668,
+              -0.023574
+            ],
+            "rotation": [
+              -0.093344,
+              0.77208,
+              -0.00501,
+              0.628613
+            ],
+            "scale": [
+              1,
+              1,
+              1
+            ]
+          },
+          {
+            "name": "finger5-3.L",
+            "index": 57,
+            "parent": 58,
+            "translation": [
+              0,
+              0.017033,
+              0
+            ],
+            "rotation": [
+              -0.00628,
+              -0.003774,
+              -0.009621,
+              0.999927
+            ],
+            "scale": [
+              1,
+              1,
+              1
+            ]
+          },
+          {
+            "name": "finger5-2.L",
+            "index": 58,
+            "parent": 59,
+            "translation": [
+              0,
+              0.02331,
+              0
+            ],
+            "rotation": [
+              0.082322,
+              -0.00557,
+              0.022217,
+              0.996343
+            ],
+            "scale": [
+              1,
+              1,
+              1
+            ]
+          },
+          {
+            "name": "finger5-1.L",
+            "index": 59,
+            "parent": 60,
+            "translation": [
+              0,
+              0.058731,
+              0
+            ],
+            "rotation": [
+              0.18372,
+              -0.01257,
+              -0.028369,
+              0.982489
+            ],
+            "scale": [
+              1,
+              1,
+              1
+            ]
+          },
+          {
+            "name": "metacarpal4.L",
+            "index": 60,
+            "parent": 61,
+            "translation": [
+              0.00175,
+              0.038668,
+              -0.023574
+            ],
+            "rotation": [
+              -0.18394,
+              0.684374,
+              -0.152651,
+              0.688837
+            ],
+            "scale": [
+              1,
+              1,
+              1
+            ]
+          },
+          {
+            "name": "wrist.L",
+            "index": 61,
+            "parent": 62,
+            "translation": [
+              0,
+              0.13255,
+              0
+            ],
+            "rotation": [
+              0.090598,
+              0.001349,
+              -0.055971,
+              0.994313
+            ],
+            "scale": [
+              1,
+              1,
+              1
+            ]
+          },
+          {
+            "name": "lowerarm02.L",
+            "index": 62,
+            "parent": 63,
+            "translation": [
+              0,
+              0.134135,
+              0
+            ],
+            "rotation": [
+              -0.006036,
+              -0.026683,
+              -0.010653,
+              0.999569
+            ],
+            "scale": [
+              1,
+              1,
+              1
+            ]
+          },
+          {
+            "name": "lowerarm01.L",
+            "index": 63,
+            "parent": 64,
+            "translation": [
+              0,
+              0.182044,
+              0
+            ],
+            "rotation": [
+              0.400401,
+              0.024707,
+              0.026893,
+              0.915612
+            ],
+            "scale": [
+              1,
+              1,
+              1
+            ]
+          },
+          {
+            "name": "upperarm02.L",
+            "index": 64,
+            "parent": 65,
+            "translation": [
+              0,
+              0.069774,
+              0
+            ],
+            "rotation": [
+              -0.010677,
+              0.041307,
+              0.052768,
+              0.997695
+            ],
+            "scale": [
+              1,
+              1,
+              1
+            ]
+          },
+          {
+            "name": "upperarm01.L",
+            "index": 65,
+            "parent": 66,
+            "translation": [
+              0,
+              0.088718,
+              0
+            ],
+            "rotation": [
+              0.016217,
+              -0.027683,
+              -0.207931,
+              0.977617
+            ],
+            "scale": [
+              1,
+              1,
+              1
+            ]
+          },
+          {
+            "name": "shoulder01.L",
+            "index": 66,
+            "parent": 67,
+            "translation": [
+              0,
+              0.087279,
+              0
+            ],
+            "rotation": [
+              -0.054126,
+              0.04963,
+              -0.327866,
+              0.941866
+            ],
+            "scale": [
+              1,
+              1,
+              1
+            ]
+          },
+          {
+            "name": "clavicle.L",
+            "index": 67,
+            "parent": 157,
+            "translation": [
+              0.02285,
+              0.147085,
+              0.032353
+            ],
+            "rotation": [
+              -0.153801,
+              -0.140813,
+              -0.63225,
+              0.746175
+            ],
+            "scale": [
+              1,
+              1,
+              1
+            ]
+          },
+          {
+            "name": "finger1-3.R",
+            "index": 68,
+            "parent": 69,
+            "translation": [
+              0,
+              0.039843,
+              0
+            ],
+            "rotation": [
+              0.14161,
+              -0.023658,
+              0.040257,
+              0.988821
+            ],
+            "scale": [
+              1,
+              1,
+              1
+            ]
+          },
+          {
+            "name": "finger1-2.R",
+            "index": 69,
+            "parent": 70,
+            "translation": [
+              0,
+              0.03353,
+              0
+            ],
+            "rotation": [
+              0.051923,
+              0.024362,
+              0.186874,
+              0.980708
+            ],
+            "scale": [
+              1,
+              1,
+              1
+            ]
+          },
+          {
+            "name": "finger1-1.R",
+            "index": 70,
+            "parent": 87,
+            "translation": [
+              -0.000853,
+              0.043534,
+              0.022434
+            ],
+            "rotation": [
+              0.429974,
+              -0.844157,
+              -0.277564,
+              0.159627
+            ],
+            "scale": [
+              1,
+              1,
+              1
+            ]
+          },
+          {
+            "name": "finger2-3.R",
+            "index": 71,
+            "parent": 72,
+            "translation": [
+              0,
+              0.025367,
+              0
+            ],
+            "rotation": [
+              0.060605,
+              -0.000162,
+              -0.01698,
+              0.998017
+            ],
+            "scale": [
+              1,
+              1,
+              1
+            ]
+          },
+          {
+            "name": "finger2-2.R",
+            "index": 72,
+            "parent": 73,
+            "translation": [
+              0,
+              0.028309,
+              0
+            ],
+            "rotation": [
+              0.10625,
+              0.006514,
+              -0.006955,
+              0.994294
+            ],
+            "scale": [
+              1,
+              1,
+              1
+            ]
+          },
+          {
+            "name": "finger2-1.R",
+            "index": 73,
+            "parent": 74,
+            "translation": [
+              0,
+              0.081473,
+              0
+            ],
+            "rotation": [
+              0.140184,
+              0.044377,
+              0.041272,
+              0.988269
+            ],
+            "scale": [
+              1,
+              1,
+              1
+            ]
+          },
+          {
+            "name": "metacarpal1.R",
+            "index": 74,
+            "parent": 87,
+            "translation": [
+              0,
+              0.035583,
+              0
+            ],
+            "rotation": [
+              0.045764,
+              -0.808118,
+              -0.096552,
+              0.579249
+            ],
+            "scale": [
+              1,
+              1,
+              1
+            ]
+          },
+          {
+            "name": "finger3-3.R",
+            "index": 75,
+            "parent": 76,
+            "translation": [
+              0,
+              0.029987,
+              0
+            ],
+            "rotation": [
+              0.067825,
+              0.004551,
+              0.005375,
+              0.997672
+            ],
+            "scale": [
+              1,
+              1,
+              1
+            ]
+          },
+          {
+            "name": "finger3-2.R",
+            "index": 76,
+            "parent": 77,
+            "translation": [
+              0,
+              0.03686,
+              0
+            ],
+            "rotation": [
+              0.045784,
+              0.004975,
+              -0.03809,
+              0.998213
+            ],
+            "scale": [
+              1,
+              1,
+              1
+            ]
+          },
+          {
+            "name": "finger3-1.R",
+            "index": 77,
+            "parent": 78,
+            "translation": [
+              0,
+              0.076986,
+              0
+            ],
+            "rotation": [
+              0.189769,
+              0.007769,
+              0.013176,
+              0.98171
+            ],
+            "scale": [
+              1,
+              1,
+              1
+            ]
+          },
+          {
+            "name": "metacarpal2.R",
+            "index": 78,
+            "parent": 87,
+            "translation": [
+              0,
+              0.035583,
+              0
+            ],
+            "rotation": [
+              -0.084744,
+              -0.762419,
+              0.024538,
+              0.641041
+            ],
+            "scale": [
+              1,
+              1,
+              1
+            ]
+          },
+          {
+            "name": "finger4-3.R",
+            "index": 79,
+            "parent": 80,
+            "translation": [
+              0,
+              0.02714,
+              0
+            ],
+            "rotation": [
+              0.066215,
+              0.010844,
+              0.026696,
+              0.997389
+            ],
+            "scale": [
+              1,
+              1,
+              1
+            ]
+          },
+          {
+            "name": "finger4-2.R",
+            "index": 80,
+            "parent": 81,
+            "translation": [
+              0,
+              0.032472,
+              0
+            ],
+            "rotation": [
+              0.055358,
+              0.001452,
+              -0.047236,
+              0.997348
+            ],
+            "scale": [
+              1,
+              1,
+              1
+            ]
+          },
+          {
+            "name": "finger4-1.R",
+            "index": 81,
+            "parent": 82,
+            "translation": [
+              0,
+              0.065271,
+              0
+            ],
+            "rotation": [
+              0.20921,
+              0.037814,
+              0.10929,
+              0.971008
+            ],
+            "scale": [
+              1,
+              1,
+              1
+            ]
+          },
+          {
+            "name": "metacarpal3.R",
+            "index": 82,
+            "parent": 87,
+            "translation": [
+              -0.00175,
+              0.038668,
+              -0.023574
+            ],
+            "rotation": [
+              -0.093344,
+              -0.77208,
+              0.00501,
+              0.628613
+            ],
+            "scale": [
+              1,
+              1,
+              1
+            ]
+          },
+          {
+            "name": "finger5-3.R",
+            "index": 83,
+            "parent": 84,
+            "translation": [
+              0,
+              0.017033,
+              0
+            ],
+            "rotation": [
+              -0.00628,
+              0.003774,
+              0.009621,
+              0.999927
+            ],
+            "scale": [
+              1,
+              1,
+              1
+            ]
+          },
+          {
+            "name": "finger5-2.R",
+            "index": 84,
+            "parent": 85,
+            "translation": [
+              0,
+              0.02331,
+              0
+            ],
+            "rotation": [
+              0.082322,
+              0.00557,
+              -0.022217,
+              0.996343
+            ],
+            "scale": [
+              1,
+              1,
+              1
+            ]
+          },
+          {
+            "name": "finger5-1.R",
+            "index": 85,
+            "parent": 86,
+            "translation": [
+              0,
+              0.058731,
+              0
+            ],
+            "rotation": [
+              0.18372,
+              0.01257,
+              0.028369,
+              0.982489
+            ],
+            "scale": [
+              1,
+              1,
+              1
+            ]
+          },
+          {
+            "name": "metacarpal4.R",
+            "index": 86,
+            "parent": 87,
+            "translation": [
+              -0.00175,
+              0.038668,
+              -0.023574
+            ],
+            "rotation": [
+              -0.18394,
+              -0.684374,
+              0.152651,
+              0.688837
+            ],
+            "scale": [
+              1,
+              1,
+              1
+            ]
+          },
+          {
+            "name": "wrist.R",
+            "index": 87,
+            "parent": 88,
+            "translation": [
+              0,
+              0.13255,
+              0
+            ],
+            "rotation": [
+              0.090598,
+              -0.001349,
+              0.055971,
+              0.994313
+            ],
+            "scale": [
+              1,
+              1,
+              1
+            ]
+          },
+          {
+            "name": "lowerarm02.R",
+            "index": 88,
+            "parent": 89,
+            "translation": [
+              0,
+              0.134135,
+              0
+            ],
+            "rotation": [
+              -0.006036,
+              0.026683,
+              0.010653,
+              0.999569
+            ],
+            "scale": [
+              1,
+              1,
+              1
+            ]
+          },
+          {
+            "name": "lowerarm01.R",
+            "index": 89,
+            "parent": 90,
+            "translation": [
+              0,
+              0.182044,
+              0
+            ],
+            "rotation": [
+              0.400401,
+              -0.024707,
+              -0.026893,
+              0.915612
+            ],
+            "scale": [
+              1,
+              1,
+              1
+            ]
+          },
+          {
+            "name": "upperarm02.R",
+            "index": 90,
+            "parent": 91,
+            "translation": [
+              0,
+              0.069774,
+              0
+            ],
+            "rotation": [
+              -0.010677,
+              -0.041307,
+              -0.052768,
+              0.997695
+            ],
+            "scale": [
+              1,
+              1,
+              1
+            ]
+          },
+          {
+            "name": "upperarm01.R",
+            "index": 91,
+            "parent": 92,
+            "translation": [
+              0,
+              0.088718,
+              0
+            ],
+            "rotation": [
+              0.016217,
+              0.027683,
+              0.207931,
+              0.977617
+            ],
+            "scale": [
+              1,
+              1,
+              1
+            ]
+          },
+          {
+            "name": "shoulder01.R",
+            "index": 92,
+            "parent": 93,
+            "translation": [
+              0,
+              0.087279,
+              0
+            ],
+            "rotation": [
+              -0.054126,
+              -0.04963,
+              0.327866,
+              0.941866
+            ],
+            "scale": [
+              1,
+              1,
+              1
+            ]
+          },
+          {
+            "name": "clavicle.R",
+            "index": 93,
+            "parent": 157,
+            "translation": [
+              -0.02285,
+              0.147085,
+              0.032353
+            ],
+            "rotation": [
+              -0.153801,
+              0.140813,
+              0.63225,
+              0.746175
+            ],
+            "scale": [
+              1,
+              1,
+              1
+            ]
+          },
+          {
+            "name": "oris01",
+            "index": 94,
+            "parent": 95,
+            "translation": [
+              0,
+              0.01497,
+              0
+            ],
+            "rotation": [
+              -0.219143,
+              0,
+              0,
+              0.975693
+            ],
+            "scale": [
+              1,
+              1,
+              1
+            ]
+          },
+          {
+            "name": "oris02",
+            "index": 95,
+            "parent": 100,
+            "translation": [
+              0,
+              0.031405,
+              0
+            ],
+            "rotation": [
+              0,
+              0.997765,
+              0.066817,
+              0
+            ],
+            "scale": [
+              1,
+              1,
+              1
+            ]
+          },
+          {
+            "name": "oris07.L",
+            "index": 96,
+            "parent": 97,
+            "translation": [
+              0,
+              0.015129,
+              0
+            ],
+            "rotation": [
+              0.194108,
+              0.04251,
+              -0.34369,
+              0.917819
+            ],
+            "scale": [
+              1,
+              1,
+              1
+            ]
+          },
+          {
+            "name": "oris06.L",
+            "index": 97,
+            "parent": 100,
+            "translation": [
+              0,
+              0.031405,
+              0
+            ],
+            "rotation": [
+              0.10125,
+              -0.189579,
+              0.47041,
+              0.855875
+            ],
+            "scale": [
+              1,
+              1,
+              1
+            ]
+          },
+          {
+            "name": "oris07.R",
+            "index": 98,
+            "parent": 99,
+            "translation": [
+              0,
+              0.015129,
+              0
+            ],
+            "rotation": [
+              0.194108,
+              -0.04251,
+              0.34369,
+              0.917819
+            ],
+            "scale": [
+              1,
+              1,
+              1
+            ]
+          },
+          {
+            "name": "oris06.R",
+            "index": 99,
+            "parent": 100,
+            "translation": [
+              0,
+              0.031405,
+              0
+            ],
+            "rotation": [
+              0.10125,
+              0.189579,
+              -0.47041,
+              0.855875
+            ],
+            "scale": [
+              1,
+              1,
+              1
+            ]
+          },
+          {
+            "name": "special04",
+            "index": 100,
+            "parent": 112,
+            "translation": [
+              0,
+              0.103544,
+              0
+            ],
+            "rotation": [
+              0,
+              -0.668636,
+              0.74359,
+              0
+            ],
+            "scale": [
+              1,
+              1,
+              1
+            ]
+          },
+          {
+            "name": "tongue04",
+            "index": 101,
+            "parent": 104,
+            "translation": [
+              0,
+              0.01016,
+              0
+            ],
+            "rotation": [
+              0.15503,
+              0.226762,
+              0.066364,
+              0.95924
+            ],
+            "scale": [
+              1,
+              1,
+              1
+            ]
+          },
+          {
+            "name": "tongue07.L",
+            "index": 102,
+            "parent": 104,
+            "translation": [
+              0,
+              0.01016,
+              0
+            ],
+            "rotation": [
+              -0.451152,
+              0.526288,
+              0.500244,
+              0.518883
+            ],
+            "scale": [
+              1,
+              1,
+              1
+            ]
+          },
+          {
+            "name": "tongue07.R",
+            "index": 103,
+            "parent": 104,
+            "translation": [
+              0,
+              0.01016,
+              0
+            ],
+            "rotation": [
+              -0.48672,
+              -0.463839,
+              -0.401496,
+              0.621898
+            ],
+            "scale": [
+              1,
+              1,
+              1
+            ]
+          },
+          {
+            "name": "tongue03",
+            "index": 104,
+            "parent": 107,
+            "translation": [
+              0,
+              0.020598,
+              0
+            ],
+            "rotation": [
+              -0.318118,
+              -0.076529,
+              -0.000793,
+              0.944957
+            ],
+            "scale": [
+              1,
+              1,
+              1
+            ]
+          },
+          {
+            "name": "tongue06.L",
+            "index": 105,
+            "parent": 107,
+            "translation": [
+              0,
+              0.020598,
+              0
+            ],
+            "rotation": [
+              -0.601489,
+              0.397567,
+              0.441918,
+              0.533723
+            ],
+            "scale": [
+              1,
+              1,
+              1
+            ]
+          },
+          {
+            "name": "tongue06.R",
+            "index": 106,
+            "parent": 107,
+            "translation": [
+              0,
+              0.020598,
+              0
+            ],
+            "rotation": [
+              -0.601489,
+              -0.397567,
+              -0.441918,
+              0.533723
+            ],
+            "scale": [
+              1,
+              1,
+              1
+            ]
+          },
+          {
+            "name": "tongue02",
+            "index": 107,
+            "parent": 110,
+            "translation": [
+              0,
+              0.029603,
+              0
+            ],
+            "rotation": [
+              -0.067796,
+              0,
+              0,
+              0.997699
+            ],
+            "scale": [
+              1,
+              1,
+              1
+            ]
+          },
+          {
+            "name": "tongue05.L",
+            "index": 108,
+            "parent": 110,
+            "translation": [
+              0,
+              0.029603,
+              0
+            ],
+            "rotation": [
+              -0.522559,
+              0.462228,
+              0.426338,
+              0.575772
+            ],
+            "scale": [
+              1,
+              1,
+              1
+            ]
+          },
+          {
+            "name": "tongue05.R",
+            "index": 109,
+            "parent": 110,
+            "translation": [
+              0,
+              0.029603,
+              0
+            ],
+            "rotation": [
+              -0.522559,
+              -0.462228,
+              -0.426338,
+              0.575772
+            ],
+            "scale": [
+              1,
+              1,
+              1
+            ]
+          },
+          {
+            "name": "tongue01",
+            "index": 110,
+            "parent": 111,
+            "translation": [
+              0,
+              0.063176,
+              0
+            ],
+            "rotation": [
+              -0.884481,
+              0,
+              0,
+              0.466577
+            ],
+            "scale": [
+              1,
+              1,
+              1
+            ]
+          },
+          {
+            "name": "tongue00",
+            "index": 111,
+            "parent": 112,
+            "translation": [
+              0,
+              0.103544,
+              0
+            ],
+            "rotation": [
+              0,
+              -0.063182,
+              -0.998002,
+              0
+            ],
+            "scale": [
+              1,
+              1,
+              0.999998
+            ]
+          },
+          {
+            "name": "jaw",
+            "index": 112,
+            "parent": 153,
+            "translation": [
+              0,
+              0.007287,
+              0.012173
+            ],
+            "rotation": [
+              0.962911,
+              0,
+              0,
+              0.269818
+            ],
+            "scale": [
+              1,
+              1,
+              1
+            ]
+          },
+          {
+            "name": "levator05.L",
+            "index": 113,
+            "parent": 114,
+            "translation": [
+              0,
+              0.019176,
+              0
+            ],
+            "rotation": [
+              0.208147,
+              0.312322,
+              -0.049333,
+              0.925579
+            ],
+            "scale": [
+              1,
+              1,
+              1
+            ]
+          },
+          {
+            "name": "levator04.L",
+            "index": 114,
+            "parent": 115,
+            "translation": [
+              0,
+              0.021196,
+              0
+            ],
+            "rotation": [
+              0.071774,
+              0.03703,
+              -0.082019,
+              0.993353
+            ],
+            "scale": [
+              1,
+              1,
+              1
+            ]
+          },
+          {
+            "name": "levator03.L",
+            "index": 115,
+            "parent": 116,
+            "translation": [
+              0,
+              0.023673,
+              0
+            ],
+            "rotation": [
+              0.422072,
+              -0.019521,
+              -0.008569,
+              0.906312
+            ],
+            "scale": [
+              1,
+              1,
+              1
+            ]
+          },
+          {
+            "name": "levator02.L",
+            "index": 116,
+            "parent": 153,
+            "translation": [
+              0.002914,
+              0.015597,
+              0.110131
+            ],
+            "rotation": [
+              0.302554,
+              0.453425,
+              -0.786257,
+              0.290977
+            ],
+            "scale": [
+              1,
+              1,
+              1
+            ]
+          },
+          {
+            "name": "levator05.R",
+            "index": 117,
+            "parent": 118,
+            "translation": [
+              0,
+              0.019176,
+              0
+            ],
+            "rotation": [
+              0.208147,
+              -0.312322,
+              0.049333,
+              0.925579
+            ],
+            "scale": [
+              1,
+              1,
+              1
+            ]
+          },
+          {
+            "name": "levator04.R",
+            "index": 118,
+            "parent": 119,
+            "translation": [
+              0,
+              0.021196,
+              0
+            ],
+            "rotation": [
+              0.071773,
+              -0.03703,
+              0.082019,
+              0.993353
+            ],
+            "scale": [
+              1,
+              1,
+              1
+            ]
+          },
+          {
+            "name": "levator03.R",
+            "index": 119,
+            "parent": 120,
+            "translation": [
+              0,
+              0.023674,
+              0
+            ],
+            "rotation": [
+              0.422072,
+              0.019521,
+              0.008569,
+              0.906312
+            ],
+            "scale": [
+              1,
+              1,
+              1
+            ]
+          },
+          {
+            "name": "levator02.R",
+            "index": 120,
+            "parent": 153,
+            "translation": [
+              -0.002914,
+              0.015597,
+              0.110131
+            ],
+            "rotation": [
+              0.302554,
+              -0.453425,
+              0.786257,
+              0.290977
+            ],
+            "scale": [
+              1,
+              1,
+              1
+            ]
+          },
+          {
+            "name": "oris03.L",
+            "index": 121,
+            "parent": 122,
+            "translation": [
+              0,
+              0.015954,
+              0
+            ],
+            "rotation": [
+              0.326815,
+              -0.005217,
+              -0.001169,
+              0.945073
+            ],
+            "scale": [
+              1,
+              1,
+              1
+            ]
+          },
+          {
+            "name": "oris04.L",
+            "index": 122,
+            "parent": 127,
+            "translation": [
+              0,
+              0.189662,
+              0
+            ],
+            "rotation": [
+              -0.738433,
+              0.627836,
+              -0.103941,
+              0.223013
+            ],
+            "scale": [
+              1,
+              1,
+              1
+            ]
+          },
+          {
+            "name": "oris03.R",
+            "index": 123,
+            "parent": 124,
+            "translation": [
+              0,
+              0.015954,
+              0
+            ],
+            "rotation": [
+              0.326815,
+              0.005217,
+              0.001169,
+              0.945073
+            ],
+            "scale": [
+              1,
+              1,
+              1
+            ]
+          },
+          {
+            "name": "oris04.R",
+            "index": 124,
+            "parent": 127,
+            "translation": [
+              0,
+              0.189662,
+              0
+            ],
+            "rotation": [
+              -0.738433,
+              -0.627836,
+              0.103941,
+              0.223013
+            ],
+            "scale": [
+              1,
+              1,
+              1
+            ]
+          },
+          {
+            "name": "oris05",
+            "index": 125,
+            "parent": 126,
+            "translation": [
+              0,
+              0.006386,
+              0
+            ],
+            "rotation": [
+              0.217216,
+              0,
+              0,
+              0.976124
+            ],
+            "scale": [
+              1,
+              1,
+              1
+            ]
+          },
+          {
+            "name": "oris06",
+            "index": 126,
+            "parent": 127,
+            "translation": [
+              0,
+              0.189662,
+              0
+            ],
+            "rotation": [
+              -0.655731,
+              0,
+              0,
+              0.754995
+            ],
+            "scale": [
+              1,
+              1,
+              1
+            ]
+          },
+          {
+            "name": "special01",
+            "index": 127,
+            "parent": 153,
+            "translation": [
+              0,
+              0.005955,
+              -0.079296
+            ],
+            "rotation": [
+              0,
+              -0.665788,
+              -0.746141,
+              0
+            ],
+            "scale": [
+              1,
+              1,
+              1
+            ]
+          },
+          {
+            "name": "levator06.L",
+            "index": 128,
+            "parent": 130,
+            "translation": [
+              -0.005825,
+              0.106982,
+              -0.006225
+            ],
+            "rotation": [
+              0.936559,
+              -0.280261,
+              -0.198359,
+              0.070464
+            ],
+            "scale": [
+              1,
+              1,
+              1
+            ]
+          },
+          {
+            "name": "levator06.R",
+            "index": 129,
+            "parent": 130,
+            "translation": [
+              0.005825,
+              0.106982,
+              -0.006225
+            ],
+            "rotation": [
+              0.936559,
+              0.280261,
+              0.198359,
+              0.070464
+            ],
+            "scale": [
+              1,
+              1,
+              1
+            ]
+          },
+          {
+            "name": "special03",
+            "index": 130,
+            "parent": 153,
+            "translation": [
+              0,
+              0.007287,
+              0.012173
+            ],
+            "rotation": [
+              0,
+              -0.683231,
+              -0.730202,
+              0
+            ],
+            "scale": [
+              1,
+              1,
+              1
+            ]
+          },
+          {
+            "name": "eye.L",
+            "index": 131,
+            "parent": 134,
+            "translation": [
+              0,
+              0.097971,
+              0
+            ],
+            "rotation": [
+              -0.183207,
+              0.82661,
+              -0.530342,
+              0.043462
+            ],
+            "scale": [
+              1,
+              1,
+              1
+            ]
+          },
+          {
+            "name": "orbicularis03.L",
+            "index": 132,
+            "parent": 134,
+            "translation": [
+              0,
+              0.097971,
+              0
+            ],
+            "rotation": [
+              -0.197074,
+              0.726629,
+              -0.657403,
+              0.031522
+            ],
+            "scale": [
+              1,
+              0.999999,
+              1
+            ]
+          },
+          {
+            "name": "orbicularis04.L",
+            "index": 133,
+            "parent": 134,
+            "translation": [
+              0,
+              0.097971,
+              0
+            ],
+            "rotation": [
+              0.085251,
+              -0.897175,
+              0.42146,
+              0.100905
+            ],
+            "scale": [
+              1,
+              1,
+              1
+            ]
+          },
+          {
+            "name": "special05.L",
+            "index": 134,
+            "parent": 135,
+            "translation": [
+              0,
+              0.068949,
+              0
+            ],
+            "rotation": [
+              0.483837,
+              0.117412,
+              -0.084594,
+              0.863111
+            ],
+            "scale": [
+              1,
+              1,
+              1
+            ]
+          },
+          {
+            "name": "special06.L",
+            "index": 135,
+            "parent": 153,
+            "translation": [
+              0,
+              0.155667,
+              0
+            ],
+            "rotation": [
+              0.782964,
+              0.011958,
+              -0.221378,
+              0.581219
+            ],
+            "scale": [
+              1,
+              1,
+              1
+            ]
+          },
+          {
+            "name": "eye.R",
+            "index": 136,
+            "parent": 139,
+            "translation": [
+              0,
+              0.097971,
+              0
+            ],
+            "rotation": [
+              -0.183207,
+              -0.82661,
+              0.530342,
+              0.043462
+            ],
+            "scale": [
+              1,
+              1,
+              1
+            ]
+          },
+          {
+            "name": "orbicularis03.R",
+            "index": 137,
+            "parent": 139,
+            "translation": [
+              0,
+              0.097971,
+              0
+            ],
+            "rotation": [
+              -0.197074,
+              -0.726629,
+              0.657403,
+              0.031522
+            ],
+            "scale": [
+              1,
+              0.999999,
+              1
+            ]
+          },
+          {
+            "name": "orbicularis04.R",
+            "index": 138,
+            "parent": 139,
+            "translation": [
+              0,
+              0.097971,
+              0
+            ],
+            "rotation": [
+              0.085251,
+              0.897175,
+              -0.42146,
+              0.100905
+            ],
+            "scale": [
+              1,
+              1,
+              1
+            ]
+          },
+          {
+            "name": "special05.R",
+            "index": 139,
+            "parent": 140,
+            "translation": [
+              0,
+              0.068949,
+              0
+            ],
+            "rotation": [
+              0.483837,
+              -0.117412,
+              0.084594,
+              0.863111
+            ],
+            "scale": [
+              1,
+              1,
+              1
+            ]
+          },
+          {
+            "name": "special06.R",
+            "index": 140,
+            "parent": 153,
+            "translation": [
+              0,
+              0.155667,
+              0
+            ],
+            "rotation": [
+              0.782964,
+              -0.011958,
+              0.221378,
+              0.581219
+            ],
+            "scale": [
+              1,
+              1,
+              1
+            ]
+          },
+          {
+            "name": "oculi01.L",
+            "index": 141,
+            "parent": 142,
+            "translation": [
+              0,
+              0.030682,
+              0
+            ],
+            "rotation": [
+              -0.067649,
+              0.158142,
+              0.312242,
+              0.934302
+            ],
+            "scale": [
+              1,
+              1,
+              1
+            ]
+          },
+          {
+            "name": "oculi02.L",
+            "index": 142,
+            "parent": 143,
+            "translation": [
+              0,
+              0.021761,
+              0
+            ],
+            "rotation": [
+              -0.036242,
+              0.935035,
+              0.341532,
+              0.088045
+            ],
+            "scale": [
+              1,
+              1,
+              1
+            ]
+          },
+          {
+            "name": "temporalis01.L",
+            "index": 143,
+            "parent": 153,
+            "translation": [
+              0.062497,
+              0.045624,
+              0.065112
+            ],
+            "rotation": [
+              0.425095,
+              -0.658928,
+              -0.607112,
+              0.128547
+            ],
+            "scale": [
+              1,
+              1,
+              1
+            ]
+          },
+          {
+            "name": "oculi01.R",
+            "index": 144,
+            "parent": 145,
+            "translation": [
+              0,
+              0.030682,
+              0
+            ],
+            "rotation": [
+              -0.067649,
+              -0.158142,
+              -0.312242,
+              0.934302
+            ],
+            "scale": [
+              1,
+              1,
+              1
+            ]
+          },
+          {
+            "name": "oculi02.R",
+            "index": 145,
+            "parent": 146,
+            "translation": [
+              0,
+              0.021761,
+              0
+            ],
+            "rotation": [
+              -0.036241,
+              -0.935035,
+              -0.341532,
+              0.088045
+            ],
+            "scale": [
+              1,
+              1,
+              1
+            ]
+          },
+          {
+            "name": "temporalis01.R",
+            "index": 146,
+            "parent": 153,
+            "translation": [
+              -0.062497,
+              0.045624,
+              0.065112
+            ],
+            "rotation": [
+              0.425095,
+              0.658928,
+              0.607112,
+              0.128547
+            ],
+            "scale": [
+              1,
+              1,
+              1
+            ]
+          },
+          {
+            "name": "risorius03.L",
+            "index": 147,
+            "parent": 148,
+            "translation": [
+              0,
+              0.030725,
+              0
+            ],
+            "rotation": [
+              -0.43869,
+              -0.076815,
+              -0.047839,
+              0.894071
+            ],
+            "scale": [
+              1,
+              1,
+              1
+            ]
+          },
+          {
+            "name": "risorius02.L",
+            "index": 148,
+            "parent": 149,
+            "translation": [
+              0,
+              0.022979,
+              0
+            ],
+            "rotation": [
+              -0.705899,
+              0.021417,
+              -0.010613,
+              0.707909
+            ],
+            "scale": [
+              1,
+              1,
+              1
+            ]
+          },
+          {
+            "name": "temporalis02.L",
+            "index": 149,
+            "parent": 153,
+            "translation": [
+              0.064083,
+              0.0229,
+              0.061073
+            ],
+            "rotation": [
+              -0.127124,
+              0.743672,
+              0.620137,
+              0.214994
+            ],
+            "scale": [
+              1,
+              1,
+              1
+            ]
+          },
+          {
+            "name": "risorius03.R",
+            "index": 150,
+            "parent": 151,
+            "translation": [
+              0,
+              0.030725,
+              0
+            ],
+            "rotation": [
+              -0.43869,
+              0.076815,
+              0.047839,
+              0.894071
+            ],
+            "scale": [
+              1,
+              1,
+              1
+            ]
+          },
+          {
+            "name": "risorius02.R",
+            "index": 151,
+            "parent": 152,
+            "translation": [
+              0,
+              0.022979,
+              0
+            ],
+            "rotation": [
+              -0.705899,
+              -0.021417,
+              0.010613,
+              0.707909
+            ],
+            "scale": [
+              1,
+              1,
+              1
+            ]
+          },
+          {
+            "name": "temporalis02.R",
+            "index": 152,
+            "parent": 153,
+            "translation": [
+              -0.064083,
+              0.0229,
+              0.061073
+            ],
+            "rotation": [
+              -0.127124,
+              -0.743672,
+              -0.620137,
+              0.214994
+            ],
+            "scale": [
+              1,
+              1,
+              1
+            ]
+          },
+          {
+            "name": "head",
+            "index": 153,
+            "parent": 154,
+            "translation": [
+              0,
+              0.039108,
+              0
+            ],
+            "rotation": [
+              -0.232255,
+              -0.036787,
+              -0.038368,
+              0.971201
+            ],
+            "scale": [
+              1,
+              1,
+              1
+            ]
+          },
+          {
+            "name": "neck03",
+            "index": 154,
+            "parent": 155,
+            "translation": [
+              0,
+              0.042233,
+              0
+            ],
+            "rotation": [
+              0.034903,
+              0.07952,
+              0.05337,
+              0.994791
+            ],
+            "scale": [
+              1,
+              1,
+              1
+            ]
+          },
+          {
+            "name": "neck02",
+            "index": 155,
+            "parent": 156,
+            "translation": [
+              0,
+              0.022336,
+              0
+            ],
+            "rotation": [
+              0.078472,
+              -0.027572,
+              -0.023221,
+              0.996264
+            ],
+            "scale": [
+              1,
+              1,
+              1
+            ]
+          },
+          {
+            "name": "neck01",
+            "index": 156,
+            "parent": 157,
+            "translation": [
+              0,
+              0.215104,
+              0
+            ],
+            "rotation": [
+              -0.043078,
+              -0.005381,
+              -0.004025,
+              0.999049
+            ],
+            "scale": [
+              1,
+              1,
+              1
+            ]
+          },
+          {
+            "name": "spine01",
+            "index": 157,
+            "parent": 158,
+            "translation": [
+              0,
+              0.137622,
+              0
+            ],
+            "rotation": [
+              0.220978,
+              0,
+              0,
+              0.975279
+            ],
+            "scale": [
+              1,
+              1,
+              1
+            ]
+          },
+          {
+            "name": "spine02",
+            "index": 158,
+            "parent": 159,
+            "translation": [
+              0,
+              0.061116,
+              0
+            ],
+            "rotation": [
+              -0.011703,
+              0,
+              0,
+              0.999932
+            ],
+            "scale": [
+              1,
+              1,
+              1
+            ]
+          },
+          {
+            "name": "spine03",
+            "index": 159,
+            "parent": 160,
+            "translation": [
+              0,
+              0.070415,
+              0
+            ],
+            "rotation": [
+              -0.13355,
+              0,
+              0,
+              0.991042
+            ],
+            "scale": [
+              1,
+              1,
+              1
+            ]
+          },
+          {
+            "name": "spine04",
+            "index": 160,
+            "parent": 161,
+            "translation": [
+              0,
+              0.092234,
+              0
+            ],
+            "rotation": [
+              0.239305,
+              0,
+              0,
+              0.970945
+            ],
+            "scale": [
+              1,
+              1,
+              1
+            ]
+          },
+          {
+            "name": "spine05",
+            "index": 161,
+            "parent": 162,
+            "translation": [
+              0,
+              0.071429,
+              0
+            ],
+            "rotation": [
+              -0.775958,
+              0,
+              0,
+              0.630784
+            ],
+            "scale": [
+              1,
+              1,
+              1
+            ]
+          },
+          {
+            "name": "root",
+            "index": 162,
+            "parent": 163,
+            "translation": [
+              0,
+              0.067398,
+              0.912939
+            ],
+            "rotation": [
+              0.997351,
+              0,
+              0,
+              0.072742
+            ],
+            "scale": [
+              1,
+              1,
+              0.999996
+            ]
+          },
+          {
+            "name": "ground",
+            "index": 163,
+            "parent": 164,
+            "translation": [
+              0,
+              0,
+              0
+            ],
+            "rotation": [
+              -0.707107,
+              0,
+              0,
+              0.707107
+            ],
+            "scale": [
+              1,
+              1,
+              1
+            ]
+          },
+          {
+            "name": "Armature",
+            "index": 164,
+            "parent": -1,
+            "translation": [
+              0,
+              0,
+              0
+            ],
+            "rotation": [
+              0,
+              0,
+              0,
+              1
+            ],
+            "scale": [
+              1,
+              1,
+              1
+            ]
+          }
+        ],
+        "skins": [
+          {
+            "name": "Armature",
+            "joints": [
+              163,
+              162,
+              19,
+              18,
+              17,
+              16,
+              15,
+              14,
+              1,
+              0,
+              4,
+              3,
+              2,
+              7,
+              6,
+              5,
+              10,
+              9,
+              8,
+              13,
+              12,
+              11,
+              39,
+              38,
+              37,
+              36,
+              35,
+              34,
+              21,
+              20,
+              24,
+              23,
+              22,
+              27,
+              26,
+              25,
+              30,
+              29,
+              28,
+              33,
+              32,
+              31,
+              161,
+              160,
+              159,
+              158,
+              40,
+              41,
+              157,
+              67,
+              66,
+              65,
+              64,
+              63,
+              62,
+              61,
+              44,
+              43,
+              42,
+              48,
+              47,
+              46,
+              45,
+              52,
+              51,
+              50,
+              49,
+              56,
+              55,
+              54,
+              53,
+              60,
+              59,
+              58,
+              57,
+              93,
+              92,
+              91,
+              90,
+              89,
+              88,
+              87,
+              70,
+              69,
+              68,
+              74,
+              73,
+              72,
+              71,
+              78,
+              77,
+              76,
+              75,
+              82,
+              81,
+              80,
+              79,
+              86,
+              85,
+              84,
+              83,
+              156,
+              155,
+              154,
+              153,
+              112,
+              100,
+              95,
+              94,
+              97,
+              96,
+              99,
+              98,
+              111,
+              110,
+              107,
+              104,
+              101,
+              102,
+              103,
+              105,
+              106,
+              108,
+              109,
+              116,
+              115,
+              114,
+              113,
+              120,
+              119,
+              118,
+              117,
+              127,
+              122,
+              121,
+              124,
+              123,
+              126,
+              125,
+              130,
+              128,
+              129,
+              135,
+              134,
+              131,
+              132,
+              133,
+              140,
+              139,
+              136,
+              137,
+              138,
+              143,
+              142,
+              141,
+              146,
+              145,
+              144,
+              149,
+              148,
+              147,
+              152,
+              151,
+              150
+            ],
+            "root": 163
+          }
+        ],
+        "root": 163,
+        "clips": [
+          {
+            "name": "Walk_Start_Fwd",
+            "duration": 1.533333,
+            "frameRate": 30,
+            "frames": 46,
+            "tracks": 56,
+            "rootMotion": {
+              "delta": [
+                0,
+                0,
+                1.2051
+              ],
+              "distance": 1.2051,
+              "speed": 0.786,
+              "turn": 0
+            }
+          },
+          {
+            "name": "Walk_Stop_L",
+            "duration": 1.133333,
+            "frameRate": 30,
+            "frames": 34,
+            "tracks": 56,
+            "rootMotion": {
+              "delta": [
+                -0.1058,
+                0,
+                0.1393
+              ],
+              "distance": 0.1966,
+              "speed": 0.1735,
+              "turn": 0
+            }
+          },
+          {
+            "name": "Walk_Stop_R",
+            "duration": 1.366667,
+            "frameRate": 30,
+            "frames": 41,
+            "tracks": 56,
+            "rootMotion": {
+              "delta": [
+                0.0725,
+                0,
+                0.532
+              ],
+              "distance": 0.5411,
+              "speed": 0.3959,
+              "turn": 0
+            }
+          }
+        ]
+      }
+    },
     "ualMannequin": {
       "id": "ualMannequin",
       "fileName": "./ualMannequin.glb",
@@ -82036,6 +87290,12 @@
     },
     {
       "type": "importedAsset",
+      "id": "ualHumanoid_gapClips",
+      "name": "UAL humanoid gap clips",
+      "sourcePath": "src/toolkit/animations/ualHumanoid/ualHumanoid_gapClips.importedAsset.json"
+    },
+    {
+      "type": "importedAsset",
       "id": "scatterTestGnGpu",
       "name": "Blender scatter (Gpu)",
       "sourcePath": "src/app/scenes/scatterTest/blenderScatter/scatterTestGnGpu.importedAsset.json"
@@ -82081,6 +87341,12 @@
       "id": "mpfbHumanClips",
       "name": "MPFB human clips",
       "sourcePath": "src/toolkit/models/characters/mpfbHuman/mpfbHumanClips.importedAsset.json"
+    },
+    {
+      "type": "importedAsset",
+      "id": "mpfbHumanGapClips",
+      "name": "MPFB human gap clips",
+      "sourcePath": "src/toolkit/models/characters/mpfbHuman/mpfbHumanGapClips.importedAsset.json"
     },
     {
       "type": "importedAsset",

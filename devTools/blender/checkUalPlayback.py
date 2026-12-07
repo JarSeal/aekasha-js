@@ -17,9 +17,15 @@ mpfbHumanClips.glb, on its own import), every bone's head (`mpfb_report.json`), 
 the human (its source GLB: the encoded one's KTX2 textures don't import) beside Quaternius'
 mannequin at `WALK`'s frame. It needs no downloads.
 
-Run (a Windows blender.exe from WSL2 takes `wslpath -w` paths; the names pick the parts, both by
+The `gap` part (p381 Phase 5) does both for the gap clips, without downloads: their encoded output
+(ualHumanoid_gapClips) on ualMannequin's import against their source, the actions of
+ualHumanoid_gapClips.blend on its control rig (`gap_report.json`), and the MPFB human's
+(mpfbHumanGapClips) against their source GLB (`mpfb_gap_report.json`); no renders (the build's
+contact sheets show them).
+
+Run (a Windows blender.exe from WSL2 takes `wslpath -w` paths; the names pick the parts, all by
 default):
-blender -b --factory-startup --python-exit-code 1 --python checkUalPlayback.py -- <repo root> <out dir> [library] [mpfb]
+blender -b --factory-startup --python-exit-code 1 --python checkUalPlayback.py -- <repo root> <out dir> [library] [mpfb] [gap]
 after `yarn assets` (it reads the lock's outputs). The library part needs the source/raw/
 downloads: its reference is the original actions.
 """
@@ -37,19 +43,22 @@ sys.dont_write_bytecode = True
 
 args = sys.argv[sys.argv.index("--") + 1 :]
 REPO_ROOT, OUT = args[0], args[1]
-PARTS = set(args[2:]) or {"library", "mpfb"}
-for part in PARTS - {"library", "mpfb"}:
-    raise SystemExit(f"Unknown part {part!r}: library or mpfb")
+PARTS = set(args[2:]) or {"library", "mpfb", "gap"}
+for part in PARTS - {"library", "mpfb", "gap"}:
+    raise SystemExit(f"Unknown part {part!r}: library, mpfb or gap")
 os.makedirs(OUT, exist_ok=True)
 
 RAW = os.path.join(REPO_ROOT, "src", "toolkit", "animations", "ualHumanoid", "source", "raw")
 PACKS = (os.path.join(RAW, "ual1", "UAL1.blend"), os.path.join(RAW, "ual2", "UAL2.blend"))
+GAP_BLEND = os.path.join(REPO_ROOT, "src", "toolkit", "animations", "ualHumanoid", "ualHumanoid_gapClips.blend")
 SOURCES = {
     "library": "src/toolkit/animations/ualHumanoid/ualHumanoid.glb",
     "ualMannequin": "src/toolkit/models/characters/ualMannequin/ualMannequin.glb",
     "aekashaMannequin": "src/toolkit/models/characters/aekashaMannequin/aekashaMannequin.glb",
     "mpfbHuman": "src/toolkit/models/characters/mpfbHuman/mpfbHuman.glb",
     "mpfbHumanClips": "src/toolkit/models/characters/mpfbHuman/mpfbHumanClips.glb",
+    "gapClips": "src/toolkit/animations/ualHumanoid/ualHumanoid_gapClips.glb",
+    "mpfbHumanGapClips": "src/toolkit/models/characters/mpfbHuman/mpfbHumanGapClips.glb",
 }
 FPS = 30
 # The screenshot's clip and frame, and the fast clips rendered at a few frames
@@ -255,16 +264,16 @@ def check_library(outputs):
     progress(f"renders and report.json in {OUT}")
 
 
-def check_mpfb(outputs):
-    """The MPFB human's encoded clips on its encoded import against the baked clips before the
-    encode, and the walk render"""
+def check_mpfb(outputs, clips="mpfbHumanClips", report_name="mpfb_report.json", render=True):
+    """The MPFB human's encoded clips (`clips`: the library's or the gap clips) on its encoded
+    import against the baked clips before the encode, and the walk render"""
     new_file()
     scene = bpy.context.scene
-    carrier, _, clip_actions = import_glb_actions(outputs["mpfbHumanClips"])
+    carrier, _, clip_actions = import_glb_actions(outputs[clips])
     human, _, brought = import_glb_actions(outputs["mpfbHuman"])
     if brought:
         raise SystemExit(f"mpfbHuman's import brought actions: {', '.join(brought)}")
-    source = os.path.join(REPO_ROOT, *SOURCES["mpfbHumanClips"].split("/"))
+    source = os.path.join(REPO_ROOT, *SOURCES[clips].split("/"))
     rig, _, rig_actions = import_glb_actions(source)
     missing = [n for n in clip_actions if n not in rig_actions]
     if missing or len(rig_actions) != len(clip_actions):
@@ -275,12 +284,14 @@ def check_mpfb(outputs):
     names = [b.name for b in rig.data.bones]
     progress(f"mpfb: {len(clip_actions)} clips, {len(human.data.bones)} bones")
     report = measure(scene, clip_actions, human, rig, rig_actions, names, root="ground")
-    with open(os.path.join(OUT, "mpfb_report.json"), "w", encoding="utf-8") as file:
+    with open(os.path.join(OUT, report_name), "w", encoding="utf-8") as file:
         json.dump(report, file, indent=1)
     for key, what in (("maxMm", "as played"), ("poseMaxMm", "the pose alone")):
         worst = max(report.items(), key=lambda item: item[1][key])
         median = sorted(r[key] for r in report.values())[len(report) // 2]
-        progress(f"mpfb, {what}: largest {worst[1][key]} mm ({worst[0]}), median clip {median} mm")
+        progress(f"{clips}, {what}: largest {worst[1][key]} mm ({worst[0]}), median clip {median} mm")
+    if not render:
+        return
 
     # The render: Quaternius' mannequin playing the library's clip, the human (its source GLB, for
     # its textures) the retargeted one, 0.9 m apart
@@ -299,8 +310,39 @@ def check_mpfb(outputs):
     progress(f"mpfb: the render and mpfb_report.json in {OUT}")
 
 
+def check_gap(outputs):
+    """The gap clips' encoded output on ualMannequin's import against their source, the .blend's
+    actions on its control rig; then the MPFB human's gap clips (`check_mpfb`)"""
+    new_file()
+    scene = bpy.context.scene
+    gap, _ = import_glb(outputs["gapClips"])
+    gap_actions = {a.name: a for a in bpy.data.actions}
+    gap.animation_data_clear()
+    ual, _ = import_glb(outputs["ualMannequin"])
+    with bpy.data.libraries.load(GAP_BLEND, link=False) as (src, dst):
+        dst.objects = ["Armature"]
+        dst.actions = [n for n in src.actions if n in gap_actions]
+    rig = dst.objects[0]
+    scene.collection.objects.link(rig)
+    rig_actions = {a.name.removesuffix(".001"): a for a in dst.actions}
+    missing = [n for n in gap_actions if n not in rig_actions]
+    if missing or len(rig_actions) != len(gap_actions):
+        raise SystemExit(f"The .blend and the output have different clips: {', '.join(missing)}")
+    rig.location.x = ual.location.x = 50
+    names = [b.name for b in rig.data.bones if b.use_deform]
+    progress(f"gap: {len(gap_actions)} clips")
+    report = measure(scene, gap_actions, ual, rig, rig_actions, names)
+    with open(os.path.join(OUT, "gap_report.json"), "w", encoding="utf-8") as file:
+        json.dump(report, file, indent=1)
+    worst = max(report.items(), key=lambda item: item[1]["maxMm"])
+    progress(f"gap clips: largest {worst[1]['maxMm']} mm ({worst[0]}), p99 at most {max(r['p99Mm'] for r in report.values())} mm")
+    check_mpfb(outputs, "mpfbHumanGapClips", "mpfb_gap_report.json", render=False)
+
+
 outputs = read_outputs()
 if "library" in PARTS:
     check_library(outputs)
 if "mpfb" in PARTS:
     check_mpfb(outputs)
+if "gap" in PARTS:
+    check_gap(outputs)

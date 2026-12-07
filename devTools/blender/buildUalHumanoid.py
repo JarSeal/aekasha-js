@@ -15,15 +15,21 @@ gitignored: see that folder's CREDITS.md row), so it can be made again from the 
 - aekasha: src/toolkit/models/characters/aekashaMannequin/aekashaMannequin.glb, the Ækasha
   mannequin (`aekashaMannequin.py`: a low-poly segmented figure in the brand's colours) made on the
   same armature's deform bones, no clips.
+- gapClips: src/toolkit/animations/ualHumanoid/ualHumanoid_gapClips.glb, the movement clips the
+  packs lack (p381 Phase 5, `gapClips.py`: made from the library's clips on the same control rig,
+  test quality), exported as the library is; and their source beside it,
+  ualHumanoid_gapClips.blend (the rig, the clips, the Ækasha mannequin to look at them on; saved
+  compressed), to improve by hand. With `--renders`, a contact sheet per clip and `gapClips.json`
+  (each clip's check: its feet's slide while planted, its ends against the clips it joins).
 
 `--renders <dir>` renders each character built (front, side, back, and a frame of
 `Jog_Fwd_Loop`) into <dir>, to look at.
 
-Nothing is saved as a .blend, and the packs' files are only read (`libraries.load`).
+Only gapClips saves a .blend (its own), and the packs' files are only read (`libraries.load`).
 
 Run (a Windows blender.exe from WSL2 takes `wslpath -w` paths; the names pick the outputs):
-blender -b --factory-startup --python-exit-code 1 --python buildUalHumanoid.py -- <repo root> [--renders <dir>] [library] [mannequin] [aekasha]
-then `yarn assets --only ualHumanoid --only ualMannequin --only aekashaMannequin`.
+blender -b --factory-startup --python-exit-code 1 --python buildUalHumanoid.py -- <repo root> [--renders <dir>] [library] [mannequin] [aekasha] [gapClips]
+then `yarn assets --only ualHumanoid --only ualMannequin --only aekashaMannequin --only ualHumanoid_gapClips`.
 """
 
 import fnmatch
@@ -48,7 +54,7 @@ if "--renders" in args:
     RENDERS = args[at + 1]
     del args[at : at + 2]
 ONLY = set(args[1:])
-TARGETS = ("library", "mannequin", "aekasha")
+TARGETS = ("library", "mannequin", "aekasha", "gapClips")
 for name in ONLY:
     if name not in TARGETS:
         raise SystemExit(f"Unknown output {name!r}: one of {', '.join(TARGETS)}")
@@ -61,6 +67,8 @@ PACKS = (
 LIBRARY_DIR = os.path.join(REPO_ROOT, "src", "toolkit", "animations", "ualHumanoid")
 LIBRARY_JSON = os.path.join(LIBRARY_DIR, "ualHumanoid.importedAsset.json")
 LIBRARY_GLB = os.path.join(LIBRARY_DIR, "ualHumanoid.glb")
+GAP_GLB = os.path.join(LIBRARY_DIR, "ualHumanoid_gapClips.glb")
+GAP_BLEND = os.path.join(LIBRARY_DIR, "ualHumanoid_gapClips.blend")
 CHARACTERS = os.path.join(REPO_ROOT, "src", "toolkit", "models", "characters")
 MANNEQUIN_GLB = os.path.join(CHARACTERS, "ualMannequin", "ualMannequin.glb")
 AEKASHA_GLB = os.path.join(CHARACTERS, "aekashaMannequin", "aekashaMannequin.glb")
@@ -263,9 +271,134 @@ def build_aekasha():
         render_views("aekashaMannequin", armature, mannequin)
 
 
+def read_bytes(path):
+    if not os.path.exists(path):
+        return None
+    with open(path, "rb") as file:
+        return file.read()
+
+
+def build_gap_clips():
+    new_file()
+    (armature,) = append_objects(PACKS[0], [ARMATURE])
+    gap = load_sibling("gapClips")
+    sources = append_actions(list(gap.SOURCES))
+    clips, report = gap.build(armature, {a.name: a for a in sources}, progress)
+    # Only the gap clips go into the GLB and the .blend: the sources, the armature's own action
+    # (A_TPose) and its NLA tracks out
+    made = set(clips)
+    for action in [a for a in bpy.data.actions if a not in made]:
+        bpy.data.actions.remove(action)
+    animation = armature.animation_data
+    for track in list(animation.nla_tracks):
+        animation.nla_tracks.remove(track)
+    animation.action = clips[0]
+    animation.action_slot = clips[0].slots[0]
+    select_only([armature])
+    before = read_bytes(GAP_GLB)
+    export_glb(GAP_GLB, animations=True)
+    unchanged = before == read_bytes(GAP_GLB)
+    progress(f"gapClips: {len(clips)} clips, {os.path.getsize(GAP_GLB) / 1e6:.2f} MB -> {GAP_GLB}")
+    mannequin, _, _ = load_sibling("aekashaMannequin").create_object(AEKASHA, armature)
+    if RENDERS:
+        with open(os.path.join(RENDERS, "gapClips.json"), "w", encoding="utf-8") as file:
+            json.dump(report, file, indent=1)
+        render_clip_sheets(armature, mannequin, clips)
+    # The source to improve by hand. A save is never the same bytes twice (Blender writes memory
+    # addresses), so it's kept while the clips export the same
+    if unchanged and os.path.exists(GAP_BLEND):
+        progress(f"gapClips: the clips are unchanged, {GAP_BLEND} kept")
+        return
+    # No backup beside it (.blend1), images none
+    bpy.context.preferences.filepaths.save_version = 0
+    bpy.ops.wm.save_as_mainfile(filepath=GAP_BLEND, compress=True, relative_remap=True)
+    progress(f"gapClips: {os.path.getsize(GAP_BLEND) / 1e6:.2f} MB -> {GAP_BLEND}")
+
+
+# A contact sheet's frames: every SHEET_STEP frames of a clip and its last, SHEET_COLUMNS a row;
+# from the character's right and from its front left
+SHEET_STEP = 4
+SHEET_COLUMNS = 5
+SHEET_VIEWS = (("side", (-1, 0, 0.25)), ("front", (0.8, -1, 0.35)))
+
+
+def render_clip_sheets(armature, mesh, clips):
+    """Each clip from the side and the front, the camera still over its whole travel on a floor, at
+    every SHEET_STEP frames, into RENDERS/gap_<clip>_<view>.png (left to right, top to bottom); the
+    render objects removed after"""
+    scene = bpy.context.scene
+    scene.render.engine = "BLENDER_WORKBENCH"
+    scene.display.shading.light = "STUDIO"
+    scene.display.shading.color_type = "VERTEX"
+    scene.display.shading.show_cavity = True
+    scene.render.resolution_x, scene.render.resolution_y = 480, 400
+    bpy.ops.mesh.primitive_plane_add(size=12)
+    floor = bpy.context.object
+    camera = bpy.data.objects.new("Camera", bpy.data.cameras.new("Camera"))
+    camera.data.type = "ORTHO"
+    scene.collection.objects.link(camera)
+    scene.camera = camera
+    data = armature.animation_data
+    for clip in clips:
+        data.action, data.action_slot = clip, clip.slots[0]
+        start, end = (round(f) for f in clip.frame_range)
+        frames = list(range(start, end, SHEET_STEP)) + [end]
+        travel = []
+        for frame in (start, end):
+            scene.frame_set(frame)
+            scene.frame_set(frame)
+            travel.append(armature.pose.bones["root"].matrix.translation.copy())
+        middle = (travel[0] + travel[1]) / 2 + Vector((0, 0, 0.9))
+        camera.data.ortho_scale = max(2.4, abs(travel[1].y - travel[0].y) + 1.6)
+        for view, direction in SHEET_VIEWS:
+            camera.location = middle + Vector(direction).normalized() * 8
+            camera.rotation_euler = (middle - camera.location).to_track_quat("-Z", "Y").to_euler()
+            render_sheet(scene, f"gap_{clip.name}_{view}", frames)
+        progress(f"{clip.name}: sheets of frames {frames}")
+    data.action, data.action_slot = clips[0], clips[0].slots[0]
+    scene.frame_set(0)
+    bpy.data.objects.remove(camera)
+    bpy.data.objects.remove(floor)
+
+
+def render_sheet(scene, name, frames):
+    """`frames` rendered and tiled into RENDERS/<name>.png"""
+    import numpy as np
+
+    tiles = []
+    for frame in frames:
+        scene.frame_set(frame)
+        scene.frame_set(frame)
+        path = os.path.join(RENDERS, f"{name}_{frame:03d}.png")
+        scene.render.filepath = path
+        bpy.ops.render.render(write_still=True)
+        image = bpy.data.images.load(path)
+        pixels = np.empty(len(image.pixels), np.float32)
+        image.pixels.foreach_get(pixels)
+        tiles.append(pixels.reshape(image.size[1], image.size[0], 4))
+        bpy.data.images.remove(image)
+        os.remove(path)
+    height, width = tiles[0].shape[:2]
+    rows = -(-len(tiles) // SHEET_COLUMNS)
+    sheet = np.ones((rows * height, SHEET_COLUMNS * width, 4), np.float32)
+    for i, tile in enumerate(tiles):
+        row, column = divmod(i, SHEET_COLUMNS)
+        # Blender's pixels start at the bottom row
+        top = (rows - 1 - row) * height
+        sheet[top : top + height, column * width : (column + 1) * width] = tile
+    image = bpy.data.images.new(name, SHEET_COLUMNS * width, rows * height, alpha=True)
+    image.pixels.foreach_set(sheet.ravel())
+    image.filepath_raw = os.path.join(RENDERS, f"{name}.png")
+    image.file_format = "PNG"
+    image.save()
+    bpy.data.images.remove(image)
+
+
 if not ONLY or "library" in ONLY:
     build_library()
 if not ONLY or "mannequin" in ONLY:
     build_mannequin()
 if not ONLY or "aekasha" in ONLY:
     build_aekasha()
+if not ONLY or "gapClips" in ONLY:
+    build_gap_clips()

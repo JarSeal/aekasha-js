@@ -13,7 +13,9 @@ pack), and the humanoid library's clips retargeted onto it, so both can be made 
   GLB, ualHumanoid.glb: every frame of every kept clip on the library's deform skeleton, so the
   .blend downloads aren't needed) retargeted onto the human's skeleton (`retarget.py`, the bone map
   `retarget_map()`) and baked per frame; the human's skeleton and the clips, no mesh. The face and
-  toe bones stay at rest.
+  toe bones stay at rest. And mpfbHumanGapClips.glb beside it, the library's gap clips
+  (ualHumanoid_gapClips.glb, our own, p381 Phase 5) the same way: a GLB apart, as the library's
+  are.
 
 The human is made through MPFB's own services (`HumanService.deserialize_from_dict`, what loading
 one of its presets runs), then baked for export: the macro shape keys applied, the helper and
@@ -22,14 +24,15 @@ human (it is deterministic), so the clips' skeleton is the character's.
 
 `--renders <dir>`: the human from the front, the side and the back (human), and the retargeted
 clips at a few frames beside Quaternius' mannequin playing the library's (clips), into <dir>; the
-clips' check (`report.json`: the feet against the library's, per clip) goes there too.
+clips' check (`report.json` and `gapReport.json`: the feet against the library's, per clip) goes
+there too.
 
 Nothing is saved as a .blend.
 
 Run (a Windows blender.exe from WSL2 takes `wslpath -w` paths; MPFB is enabled by the script, so
 --factory-startup is fine):
 blender -b --factory-startup --python-exit-code 1 --python buildMpfbHuman.py -- <repo root> [--renders <dir>] [human] [clips]
-then `yarn assets --only mpfbHuman --only mpfbHumanClips`.
+then `yarn assets --only mpfbHuman --only mpfbHumanClips --only mpfbHumanGapClips`.
 """
 
 import addon_utils
@@ -60,7 +63,10 @@ for name in ONLY:
 CHARACTERS = os.path.join(REPO_ROOT, "src", "toolkit", "models", "characters")
 HUMAN_GLB = os.path.join(CHARACTERS, "mpfbHuman", "mpfbHuman.glb")
 CLIPS_GLB = os.path.join(CHARACTERS, "mpfbHuman", "mpfbHumanClips.glb")
-LIBRARY_GLB = os.path.join(REPO_ROOT, "src", "toolkit", "animations", "ualHumanoid", "ualHumanoid.glb")
+GAP_CLIPS_GLB = os.path.join(CHARACTERS, "mpfbHuman", "mpfbHumanGapClips.glb")
+LIBRARY_DIR = os.path.join(REPO_ROOT, "src", "toolkit", "animations", "ualHumanoid")
+LIBRARY_GLB = os.path.join(LIBRARY_DIR, "ualHumanoid.glb")
+GAP_GLB = os.path.join(LIBRARY_DIR, "ualHumanoid_gapClips.glb")
 # The renders' reference: Quaternius' mannequin playing the library's clips as they are
 UAL_MANNEQUIN_GLB = os.path.join(CHARACTERS, "ualMannequin", "ualMannequin.glb")
 
@@ -431,6 +437,7 @@ def import_glb(path):
 # The clips' check: a foot counts as planted while the library's moves under PLANTED m/s
 PLANTED = 0.15
 # The renders: a clip's frame each, the human beside Quaternius' mannequin
+GAP_RENDER_POSES = (("Walk_Start_Fwd", 16), ("Walk_Stop_L", 10), ("Walk_Stop_R", 16))
 RENDER_POSES = (
     ("Idle_Loop", 0),
     ("Walk_Fwd_Loop", 10),
@@ -478,15 +485,24 @@ class FeetCheck:
 
 
 def build_clips(armature, mesh):
-    scene = bpy.context.scene
+    """Both clip sets, each retargeted from its source GLB into its own clip GLB"""
+    for source_glb, output, report, poses in (
+        (LIBRARY_GLB, CLIPS_GLB, "report.json", RENDER_POSES),
+        (GAP_GLB, GAP_CLIPS_GLB, "gapReport.json", GAP_RENDER_POSES),
+    ):
+        build_clip_set(armature, mesh, source_glb, output, report, poses)
+
+
+def build_clip_set(armature, mesh, source_glb, output, report_name, poses):
     for modifier in mesh.modifiers:  # the bake reads poses only
         modifier.show_viewport = False
-    source, source_meshes, actions = import_glb(LIBRARY_GLB)
+    source, source_meshes, actions = import_glb(source_glb)
     source.name = "Library"
     for obj in source_meshes:
         bpy.data.objects.remove(obj)
     rig = retarget.Retarget(source, armature, retarget_map())
-    progress(f"clips: {len(actions)} from the library, the hips scale {rig.scale:.4f}, {len(rig.keyed)} bones keyed")
+    label = os.path.basename(output)
+    progress(f"{label}: {len(actions)} clips, the hips scale {rig.scale:.4f}, {len(rig.keyed)} bones keyed")
     check = FeetCheck(rig)
     baked = []
     for action in actions:
@@ -498,9 +514,9 @@ def build_clips(armature, mesh):
     for modifier in mesh.modifiers:
         modifier.show_viewport = True
     if RENDERS:
-        with open(os.path.join(RENDERS, "report.json"), "w", encoding="utf-8") as file:
+        with open(os.path.join(RENDERS, report_name), "w", encoding="utf-8") as file:
             json.dump(check.report, file, indent=1)
-        render_clips(armature, mesh, source, {a.name: a for a in actions}, {a.name[:-5]: a for a in baked})
+        render_clips(armature, mesh, source, {a.name: a for a in actions}, {a.name[:-5]: a for a in baked}, poses)
     # The library's actions out, the baked ones under their names: the exporter takes every action
     # the armature can play
     for action in actions:
@@ -512,12 +528,16 @@ def build_clips(armature, mesh):
     data.action = baked[0]
     armature.location = (0, 0, 0)
     select_only([armature])
-    export_glb(CLIPS_GLB, animations=True)
-    progress(f"clips: {len(baked)} clips, {os.path.getsize(CLIPS_GLB) / 1e6:.2f} MB -> {CLIPS_GLB}")
+    export_glb(output, animations=True)
+    progress(f"{label}: {len(baked)} clips, {os.path.getsize(output) / 1e6:.2f} MB -> {output}")
+    # The next set's export takes every action the armature can play: this set's go
+    data.action = None
+    for action in baked:
+        bpy.data.actions.remove(action)
 
 
-def render_clips(armature, mesh, source, library_actions, baked_actions):
-    """RENDER_POSES' frames: Quaternius' mannequin playing the library's clip (left) and the human
+def render_clips(armature, mesh, source, library_actions, baked_actions, poses):
+    """`poses`' frames: Quaternius' mannequin playing the library's clip (left) and the human
     playing its retargeted one (right), 1 m apart, into RENDERS/clip_<clip>_<frame>.png"""
     scene = bpy.context.scene
     reference, _, brought = import_glb(UAL_MANNEQUIN_GLB)
@@ -530,7 +550,7 @@ def render_clips(armature, mesh, source, library_actions, baked_actions):
     camera.data.ortho_scale = 3
     scene.collection.objects.link(camera)
     scene.camera = camera
-    for clip, frame in RENDER_POSES:
+    for clip, frame in poses:
         for rig, action in ((reference, library_actions[clip]), (armature, baked_actions[clip])):
             for bone in rig.pose.bones:
                 bone.matrix_basis = Matrix()

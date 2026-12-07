@@ -923,6 +923,84 @@ so p385 can start on the first rows:
 23 clips. Not made: crouch starts and stops, a walking pivot (Phase 0, step 5), and the upper-body
 gaps (p386).
 
+**As built** (row by row, each stopped for review):
+
+- **The tool:** `devTools/blender/gapClips.py`, a sibling of the build script, loaded by
+  `buildUalHumanoid.py`'s new `gapClips` output (run line in its header; about 13 s, 40 more with
+  `--renders`). A fresh file, `UAL1.blend`'s `Armature` appended, the source actions (`SOURCES`)
+  appended from both packs; each source sampled per frame on the rig (`Source`: every channel it
+  keys, and the armature-space matrices of `root` and both `foot_ik`; a loop unwrapped past its
+  end along its own root motion). A clip's frame is then built and keyed on every channel the
+  sources key, `LINEAR`, every frame:
+  - **The body:** each channel blended between two sources' frames by an eased weight (Euler angles
+    the short way, quaternions renormalized). The actions key `rotation_mode` too (an enum, all 80
+    bones, beside both rotation channels): taken as it is, a build failing where the sources differ.
+    `torso`, `hips` and the leg controls are root-relative (Rigify's `SWITCH_PARENT` armature
+    constraints, `IK_parent` 1 = `root`), so the blend is of the pose relative to the root.
+  - **The root:** a quintic (positions and velocities at both ends, no acceleration at either),
+    from rest into the cycle's speed or from it to rest, checked never to turn back (so its length
+    is at most 2 × distance / speed).
+  - **The feet** in armature space (`Feet`), set through `convert_space` and checked placed within
+    0.1 mm: a planted foot locked; a swing the cycle's (its height and roll) with a correction from
+    where it leaves to where it lands faded out or in over the swing, its height scaled by its
+    length against the cycle's (down to 40 %: a short step lifts less). In the library's cycles a
+    planted `foot_ik` stays put and the heel roll is on its children, so a foot's contact is its
+    `foot_ik` at its lowest height (within 3 mm). A foot whose final stance turns it more than 15°
+    re-plants in a 10-frame step (lifted 25 mm), after the others.
+  - **The check** (`Rig.check`, printed, `gapClips.json` with `--renders`): the root's end, each
+    foot's slide while planted (the contact point's ground speed: heel or ball, whichever is
+    lower), the pelvis's speed range along the travel and its largest acceleration, and the first
+    and last frames against the clips they join (every deform bone's head, root-relative).
+    `--renders` writes a contact sheet per clip from the side and the front (every 4th frame, the
+    Ækasha mannequin, the camera still over the whole travel; tiled with Blender's numpy).
+- **The outputs:** `ualHumanoid_gapClips.glb` (the library's exporter settings: skeleton and clips,
+  no mesh; deterministic) and its source `ualHumanoid_gapClips.blend` (0.69 MB compressed: the
+  rig with its Rigify widgets, the gap actions and nothing else, the Ækasha mannequin skinned to
+  it to look at them on). A `.blend` save is never the same bytes twice (Blender writes memory
+  addresses), so the build keeps it while the GLB exports byte-identical. Its import JSON,
+  `ualHumanoid_gapClips`, the defaults (no budget until the last row), "test quality" in its
+  description.
+- **The MPFB human's** (decided here: a GLB apart, as the library's are): `buildMpfbHuman.py`'s
+  `clips` output bakes both sets (`build_clip_set`, each from its source GLB into its own GLB,
+  the first set's actions removed before the second's export), `mpfbHumanGapClips.glb` and its
+  import JSON beside `mpfbHumanClips`; `mpfbHumanClips.glb` rebuilt byte-identical. The gap set's
+  feet report is `gapReport.json`, its renders `GAP_RENDER_POSES`.
+- **The encode's cost:** `checkUalPlayback.py`'s new `gap` part (no downloads: its reference is the
+  committed `.blend`'s actions on its own rig): the encoded clips on `ualMannequin`'s import
+  within **0.69 mm** (`gap_report.json`), the MPFB human's encoded gap clips against their source
+  GLB within **0.67 mm** (0.52 mm the pose alone; `mpfb_gap_report.json`).
+- **Row 1** (`Idle_Loop` frame 0 and `Walk_Fwd_Loop`). The idle stands **staggered**: the left foot
+  0.39 m ahead of the right, the right turned out 44°, the stance 0.36 m wide against the walk's
+  0.18. The walk: the left foot lands at frame 0 (= 40) and stands to 20 while the right swings;
+  the right lands at 20; no double support. So:
+  - **`Walk_Start_Fwd`** (47 frames, 1.53 s, 1.21 m): **the right foot leads** (the idle's back
+    foot, as Quaternius' `Sprint_Enter` does), lifting at frame 6 into the walk's swing from frame
+    0; the left stays where the idle stands it until its own swing (frame 26, the walk's 20). The
+    root eases from rest from frame 0 and meets the walk's speed (1.01 m/s) at the right foot's
+    landing; the body blends over the first 16 frames. **It ends on `Walk_Fwd_Loop`'s frame 0**,
+    so the loop picks up from its start. Planted feet slide 4 mm/s at most; the pelvis 0-1.01 m/s,
+    2.5 m/s² at most.
+  - **`Walk_Stop_R`** (the right foot planted: 42 frames, 1.37 s): from the walk's frame 20; the
+    left foot's swing lands in the idle's front spot (a near-full step), the root eases to rest
+    over 32 frames (0.53 m forward, 0.07 m left), the right foot swivels out to the idle's 44° in a
+    small step at the end. Pelvis 2 m/s² at most.
+  - **`Walk_Stop_L`** (the left foot planted: 35 frames, 1.13 s): from the walk's frame 0; the
+    right foot comes up 0.23 m to the idle's back spot (lifted 40 % of the walk's height) and
+    turns out on landing. **A short, firm stop**: the planted left foot fixes the final stance, so
+    the root has 0.14 m to stop in (9 frames; 0.11 m to the right, where the idle's wider stance
+    puts it) and the pelvis decelerates at up to 4.6 m/s², settling back 7 cm/s at the end (as
+    `Sprint_Exit`'s pelvis settles). The other way to stop on the left foot, a step past it and
+    another back to the stagger, is a longer clip of three contacts.
+  - Both stops' root motion has a **sideways part** (−0.11 and +0.07 m): the idle's stance is wider
+    and staggered, and the planted foot decides where the root ends.
+  - Every join exact (0 mm against `Idle_Loop` frame 0 and the walk's frames 0 and 20). The
+    encoded output: 3 clips, channels 585 → 159, 201.6 → 72.2 KB (about the library's 24 KB a
+    clip). The MPFB human's: ankle within 4.7 mm of the library's, feet sliding 0.04-0.13 m/s (the
+    library's walks retarget at 0.11-0.16: rotation-only retargeting, Phase 3).
+  - **Open for review:** the build makes the `.blend` from script, so a hand edit to it is lost on
+    the next build. When someone edits it, the build needs a mode that exports the committed
+    `.blend`'s actions instead of making them (an output beside `gapClips`, or a switch).
+
 ### Phase 6: Credits, the Blender notes and versions
 
 1. `CREDITS.md` per category, each model's `debugData.description` naming its source.
