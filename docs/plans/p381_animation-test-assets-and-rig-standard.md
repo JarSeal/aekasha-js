@@ -1,4 +1,4 @@
-Status: in progress | Phase 0 implemented
+Status: in progress | Phases 0-1 implemented
 Category: Animation, Assets
 Epic: p380_animation-epic.md
 Blocks: p382_skinned-import-and-pose-evaluator.md (its test models; the two share a branch)
@@ -304,9 +304,7 @@ masks are written against, and the asset pipeline's handling of skins and clips.
   clips live beside the library** (`animations/ualHumanoid/`). Amended: R2, R4, R5, Phases 2, 3
   and 5, open question 1, and p380's Test assets table.
 
-### Phase 1
-
-### Phase 1: The pipeline keeps and describes animation
+### Phase 1: The pipeline keeps and describes animation — done
 
 1. Import JSON options for animation (`optimize.animation`, `AssetsConfigSchema.ts`): `keep` (a
    clip keep-list, names or globs; default all), `stripConstantTracks` (default on: a track whose
@@ -322,6 +320,58 @@ masks are written against, and the asset pipeline's handling of skins and clips.
    file says.
 4. Tests next to the encoder (a tiny generated rig in gltf-transform: constant-track strip, keep-list,
    cubic bake, the manifest's shape).
+
+**As built** (the detail: `devTools/assetPipeline/CLAUDE.md`'s Skins and animations; the how-to:
+`hub/pages/techniques/asset-optimization/guide.md`'s Skins and animations):
+
+- **Step 1, `optimize.animation`** (`AnimationSettingsSchema`, at every level like `mesh`, `false`
+  keeps the clips as they are): a third side in `settings.ts` with its own pass-through reason; the
+  project's only switch for it is `enabled` / `AEK_ASSETS_OPTIMIZE` (no `AppConfig` change). The
+  step (`gltfAnimation.ts`) runs first in `encodeGLTFAsset`, before the merge (a node whose every
+  channel it drops is static there): keep-list (globs on clip names, an unmatched entry warns), cubic
+  bake (60 keys a second plus the source's), constant strip, `resample` (tolerance 1e-4, its own
+  cleanup off: it dedups the geometry's accessors too), then byte-equal sampler accessors shared.
+  - **"Constant" means constant at its node's rest value** (within 1e-4, a quaternion's sign
+    aside): a track held away from its rest stays (resample shrinks it to two keys). So **p382's
+    evaluator plays a missing track as the character's rest pose**: that is also what keeps a
+    character's own proportions on the library's clips (Phase 0, step 6).
+  - A clip keeps its time range: the widest stripped tracks go back until the kept ones cover it
+    (`A_TPose` keeps one track and its 2.5 s).
+  - gltf-transform 4.5.1's `AnimationSampler` has no default interpolation (its defaults method is
+    misnamed): a sampler made in code is set to `LINEAR`, or `resample` skips it.
+  - **On UAL 1's `_RM` GLB** (in memory, nothing written): channels 23,400 → 5,999, keyframes 1.2 M
+    → 121 k, **animation data 15.6 MB → 2.1 MB** before any keep-list, in 0.6 s. Open question 2
+    (whether resample keeps a fast clip's look) stays for Phase 2's playback check.
+- **Step 2, the weights:** `mesh.weightBits` (8 or 16, default 8; Draco keeps 12). The warning
+  found more than rounding: gltf-transform 4.5.1's renormalization wraps a vertex's smallest weight
+  below 0 to 255 (2 of 1,000 random 8-influence vertices summed to about 2;
+  `docs/issues/i265_gltf-transform-weight-renormalization-wrap.md`, not filed yet). So the pipeline
+  rounds each vertex's weights itself (largest remainder, summing to exactly one) before quantizing,
+  and checks the result: each influence within one step (0.39 % at 8 bits), so the 1 % warning only
+  catches a regression now. Rounding alone measured at most 0.58 % with 4 influences, so the
+  library's 4-influence mannequin needs no 16-bit weights.
+- **Step 3, the manifest** (`AnimationManifestSchema` in `src/_engine/schemas/`, built by
+  `gltfAnimationManifest.ts` on the document as written):
+  - **`nodes`, not bones:** the skin joints, the animated nodes and their ancestors, with each one's
+    file index, parent and rest TRS. A clip-only GLB from Blender (the library's, R4) has no skin,
+    so its skeleton is the animated nodes; ancestors bring the `Armature` node in. **p382 maps
+    channels and joints by the file index** (GLTFLoader renames nodes), as risk 2 says.
+  - `skins` (joints as indices into `nodes`, root joint), `root` (the first skin's root joint, else
+    the shallowest animated node: the library's `root`), and per clip `duration`, `start` (when not
+    0), `frameRate` (the source's key spacing, read before `resample`), `frames`, `tracks`,
+    `rootMotion` (`delta`, ground `distance`, `speed`, `turn` in radians, + left).
+  - **Not done:** markers and notifies (the clip set's, p384, as planned), and a foot-derived speed
+    beside the root's (Phase 0's note on the sideways and backward clips): it needs the feet's roles
+    (`*.rig.json`, p384), so p385 measures it.
+  - In the lock entry and **development data only** (`__animation`): production gets none until
+    p382 decides what the runtime reads (`RuntimeTypes.test.ts` lists it as a tooling key). A GLB
+    passed through (`optimize: false`) has none.
+  - On UAL 1's `_RM` GLB: 66 nodes, every clip at 30 fps, Phase 0's speeds to the digit (walk
+    0.975, jog 5.36, sprint 8.25 m/s; `Turn90_L` +90°, `_R` −90°), 26.6 KB of JSON for 120 clips.
+    `Crouch_Bwd_R_Loop` reads 2.4 s and 1.28 m/s with its lead-in (Phase 2 trims it to 0.75).
+- **Step 4, tests:** `gltfAnimation.test.ts`, `gltfWeights.test.ts`,
+  `gltfAnimationManifest.test.ts` (on `gltfAnimationTestRig.ts`, shared), `generated.test.ts`,
+  and the animation side in `settings.test.ts` and `switches.test.ts`.
 
 ### Phase 2: The library and the mannequin
 

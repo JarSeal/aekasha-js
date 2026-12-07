@@ -119,6 +119,37 @@ The pipeline can't see colliders that only code adds (`ImportPhysicsParams`). If
 "optimize": { "mesh": { "simplify": null } }
 ```
 
+### Skins and animations
+
+A GLB with clips or skins goes through two more steps, and gets a description of its skeletons and clips.
+
+**Clips**: `optimize.animation`, at any level, like `mesh`:
+
+```jsonc
+"optimize": {
+  "animation": { "keep": ["Idle_Loop", "Walk_*", "Jog_*"] },
+}
+```
+
+- **`keep`**: the clips to keep, by name or glob (the config's glob syntax, on clip names); the others are removed from the file. An entry that matches no clip warns, listing the file's clips. Default: every clip.
+- **`stripConstantTracks`** (on by default): a track whose every key equals its node's rest value is dropped, since a missing track plays as the rest pose. A track held away from its rest (an arm bent for the whole clip) stays, shrunk to its two ends. A clip keeps its duration: when all its tracks are at rest, one stays.
+- **`resample`** (on): gltf-transform's `resample`, which removes the keys their neighbours interpolate to, within 1e-4 (a rotation's by slerp).
+- **`cubicToLinear`** (on): bakes `CUBICSPLINE` tracks into `LINEAR` keys, 60 a second plus the source's own. The engine's animation reads `LINEAR` and `STEP`.
+- **`"animation": false`** keeps the clips as they are. The step runs first, before the merge: a node whose every track it drops is static, so it can be merged.
+- **Measured** (2026-12-07, Quaternius' Universal Animation Library 1, its root-motion GLB: 120 clips on a 65-bone rig, sampled at 30 fps with every channel keyed): channels 23,400 → 5,999, keys 1.2 million → 121,000, animation data 15.6 MB → 2.1 MB, in 0.6 s, before the keep-list.
+- **Stats:** the run's line reads `120 clips, channels 23400 → 5999, 15.6 MB → 2.1 MB` for the measured file (`clips 120 → 40, …` when a keep-list drops some); the lock entry and `.cache/asset-pipeline/last-run.json` hold the clips, channels, keys and bytes before and after.
+
+**Skin weights**: a quantized mesh keeps 8 bits per weight; `"mesh": { "weightBits": 16 }` keeps 16 (meshopt, or `none` with `quantize`; Draco keeps 12). Before quantizing, the pipeline rounds each vertex's weights to the bits' steps so they sum to exactly one: each influence moves less than a step (0.39 % at 8 bits). Left to gltf-transform's own rounding, a vertex with many influences could have a small weight wrap to the top of its range and its weights sum to about 2 ([the issue](hub:issues/gltf-transform-weight-renormalization-wrap)). The pipeline then checks the result and warns for a mesh whose influences move more than 1 %, naming the fix (`weightBits: 16`, or `quantize: false`).
+
+**The animation manifest**: each encoded GLB with skins or animations gets one, in its lock entry and, in development data, as the import's `__animation`:
+
+- **`nodes`**: the skin joints, the animated nodes and their ancestors, in the file's order, each with its name, its index in the output file's `nodes`, its parent in the list and its rest translation, rotation and scale. Map by the index: three's GLTFLoader renames nodes.
+- **`skins`**: each skin's joints (in `JOINTS_0`'s order, as indices into `nodes`) and its root joint.
+- **`root`**: the node root motion is read from: the first skin's root joint, else the shallowest animated node.
+- **`clips`**: each clip's name, duration, start (when it isn't 0), frame rate (read from the source's keys, before `resample`), frames, tracks, and root motion: the root's `delta` (its translation at the end less the start), `distance` (its path on the ground plane), `speed`, and `turn` (its yaw from the first key, unwrapped, in radians; positive turns +z towards +x, the character's left). The library's `Walk_Loop`: 40 frames, 1.3 m, 0.975 m/s; its `Turn90_L`: a turn of 1.5708 and no travel.
+
+Production data has no manifest, and a GLB passed through (`"optimize": false`) has none.
+
 ## Profiles and settings
 
 Settings are resolved per texture slot, from these levels, deep-merged, later wins:
@@ -439,7 +470,7 @@ On by default, at three levels:
 
    Off means no encoding and no `ktx`. Each asset is **passed through**: a relative source is copied into `aek-assets/` and a `src/public` source keeps its own URL, so loading works the same either way. `AEK_ASSETS_OPTIMIZE=false` turns `enabled` off for one run.
 
-2. **One asset:** `"optimize": false` in its JSON, or `{ "glob": "…", "optimize": false }` as a rule. A GLB can keep one side as it is: `"optimize": { "textures": false }` or `{ "mesh": false }`.
+2. **One asset:** `"optimize": false` in its JSON, or `{ "glob": "…", "optimize": false }` as a rule. A GLB can keep one side as it is: `"optimize": { "textures": false }`, `{ "mesh": false }` or `{ "animation": false }`. The animation side has no project switch of its own: `enabled: false` turns it off with the others.
 
 3. **One page load (dev / test builds):** the Assets debug tab's "Asset loading" folder has a "Load source files (boot)" checkbox. After a reload, assets load their source files instead of the outputs, for an A/B comparison. Packed textures have no source and stay optimized; a cube texture loads its six faces. A production build ignores it.
 
@@ -465,7 +496,7 @@ UASTC keys: `level` (0–4, encode effort, default 2), `rdo` (λ: 0 off, higher 
 | `draco`      | Smaller download only, slower to decode, always quantized                                        |
 | `none`       | No compression (`quantize: true` still quantizes)                                                |
 
-`simplify` (0–1, a target triangle ratio) is off by default, and always off for collider sources.
+`simplify` (0–1, a target triangle ratio) is off by default, and always off for collider sources. `weightBits` (8 or 16) is the bits a quantized skin weight keeps, 8 by default.
 
 ## Builds and CI
 

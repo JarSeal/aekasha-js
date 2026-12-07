@@ -5,6 +5,7 @@ File at: https://github.com/donmccurdy/glTF-Transform/issues/new?template=bug_re
 Category: Bug, Dependencies, Assets
 Found: 2026-12-07, p381 Phase 1 step 2 (the asset pipeline's skin weights check), `@gltf-transform/functions` 4.5.1
 Our workaround: the asset pipeline rounds each skinned vertex's weights to the weight bits' steps, summing to exactly one, before `quantize()` / `meshopt()` (`roundSkinWeights`, `devTools/assetPipeline/gltfWeights.ts`): `quantize()` then has no leftover to add. Remove it (and bump `GLTF_WEIGHTS_VERSION`) once a fixed release is in.
+
 Also seen in 4.5.1, not filed: `AnimationSampler` names its defaults method `getDefaultAttributes` instead of `getDefaults`, so a sampler made with `createAnimationSampler()` has a `null` interpolation (the reader sets `LINEAR`, so files read from disk are fine) and `resample()` skips it; `devTools/assetPipeline/gltfAnimation.ts` sets `LINEAR` on such samplers.
 
 Everything below the line is the issue body, in the repository's bug report template.

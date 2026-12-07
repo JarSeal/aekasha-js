@@ -190,7 +190,9 @@ template repo does. A developer can still use Mixamo in their own app.
   - Graphs are written in code first, the JSON with the same types later in p384, so p385's needs
     shape them. The asset pipeline writes an **animation manifest** for each import (bones and
     parents, each clip's duration, root curves, markers and notifies), so the gather validates
-    references without parsing GLBs, and a headless runtime reads the same times.
+    references without parsing GLBs, and a headless runtime reads the same times. (As built in
+    p381 Phase 1: `AnimationManifestSchema`'s nodes, skins, root and clips with their root motion,
+    in the lock entry and development data; markers and notifies come from the clip set, p384.)
 - **D6. A presentation root offset.** A node between the character's visual root and its skinned
   mesh holds the only drift the visual may have from the capsule: the turn-in-place yaw lag, the
   smoothing of steps on stairs, the crouch's pelvis. Animation never moves the body (C6).

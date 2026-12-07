@@ -115,6 +115,24 @@ entity (a `merge` custom property on the nodes, or `spawnImportedAsset`'s `merge
 
 :::
 
+## Animated and skinned models
+
+A GLB's clips are cleaned up with its geometry: `optimize.animation` keeps the clips a keep-list
+names (`"keep": ["Idle_Loop", "Walk_*"]`), drops the tracks that hold their node's rest pose,
+removes the keys their neighbours interpolate to and bakes cubic tracks into linear ones, each on
+by default (`"animation": false` keeps the clips as they are). On a 120-clip humanoid library
+sampled at 30 fps with every channel keyed, that took the animation data from 15.6 MB to 2.1 MB
+before any clip was dropped.
+
+- **Skin weights** are quantized to 8 bits (`"mesh": { "weightBits": 16 }` for 16), rounded so
+  each vertex's weights sum to exactly one, and the run warns for a mesh whose influences move
+  more than 1 %.
+- **The animation manifest**: each encoded GLB with skins or clips is described in its lock
+  entry and the development data (`__animation`): its joints and animated nodes with their rest
+  poses, its skins, and each clip's duration, frame rate and root motion (distance, speed, turn).
+
+The detail: [Skins and animations](hub:techniques/asset-optimization#skins-and-animations).
+
 ## Alpha-cut textures
 
 A mip level averages alpha, so a leaf card or an impostor's edge cut by `alphaTest` breaks up
