@@ -7,6 +7,7 @@ import { KTX_VERSION } from './ktxTool';
 import { AEK_ASSETS_DIR, getOutputFile } from './outputs';
 import { ROOT } from '../paths';
 import { isFetchedSourceFile } from './sources';
+import type { GLTFAnimationStats } from './gltfAnimationOptions';
 import type { GLTFMergeStats } from './gltfMergeOptions';
 import type { BuiltLodChain } from './lodChains';
 import type { FontEncodeStats } from './fonts/fontSource';
@@ -16,8 +17,8 @@ import type { EncodedTexture } from './textures';
  * The content-hash cache (p300 §7). An encode is keyed by everything that decides its bytes:
  * the source bytes (every file a pack reads, a .gltf's external files), the settings that apply
  * (sorted keys), the asset's own inputs (sRGB, `importTextures`, a GLB's resolved `lodChain` with
- * the simplifier and LOD format versions, its `merge` with the step's version, the output's
- * logical path), {@link PIPELINE_VERSION} and
+ * the simplifier and LOD format versions, its `merge` with the step's version, a GLB with
+ * animations its animation settings with the step's version, the output's logical path), {@link PIPELINE_VERSION} and
  * the pinned tool versions. Two tiers:
  * - `assets.lock.json` (committed, like the outputs it points to, DD3): key → output URL and the
  *   result's metadata. A hit needs the entry and its file in `aek-assets/`, nothing else: a clone
@@ -56,6 +57,8 @@ export type CacheEntry = {
   lodChains?: BuiltLodChain[];
   /** What a GLB's `merge` joined and kept (p371 D3) */
   merge?: GLTFMergeStats;
+  /** What a GLB's animation step kept and removed (p381 Phase 1) */
+  animation?: GLTFAnimationStats;
   /** What a font's encode made (p391) */
   font?: FontEncodeStats;
   warnings?: string[];

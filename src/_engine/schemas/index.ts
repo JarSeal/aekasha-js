@@ -10,6 +10,7 @@ export {
   TEXTURE_SLOTS,
 } from './AssetsConfigSchema';
 export type {
+  AnimationSettings,
   AssetOptimize,
   AssetsConfig,
   GeneratedAssetFields,

@@ -80,7 +80,46 @@ describe('createSettingsResolver', () => {
     expect(resolve({ sourcePath: 'src/other/a.glb', optimize: false }).passThrough).toEqual({
       textures: 'optimize: false in the asset JSON',
       mesh: 'optimize: false in the asset JSON',
+      animation: 'optimize: false in the asset JSON',
     });
+  });
+
+  it('resolves the animation side like the mesh side, key by key (p381 Phase 1)', () => {
+    expect(resolve({ sourcePath: 'src/other/a.glb' }).animation).toEqual(
+      BUILTIN_DEFAULTS.animation
+    );
+    const config: AssetsConfig = {
+      profiles: { clips: { animation: { keep: ['Walk_*'], resample: false } } },
+      rules: [
+        { glob: 'src/clips/**', profile: 'clips' },
+        { glob: 'src/raw/**', animation: false },
+      ],
+    };
+    const own = createSettingsResolver(config)({
+      sourcePath: 'src/clips/a.glb',
+      optimize: { animation: { keep: ['Idle_Loop'] } },
+    });
+    expect(own.animation).toEqual({
+      keep: ['Idle_Loop'],
+      stripConstantTracks: true,
+      resample: false,
+      cubicToLinear: true,
+    });
+    const raw = createSettingsResolver(config)({ sourcePath: 'src/raw/a.glb' });
+    expect(raw.animation).toBe(false);
+    expect(raw.mesh).toMatchObject({ codec: 'meshopt' });
+    expect(raw.passThrough).toEqual({ animation: 'animation: false in the rule "src/raw/**"' });
+    expect(
+      createSettingsResolver(config)({
+        sourcePath: 'src/a.glb',
+        optimize: { animation: false },
+      }).passThrough
+    ).toEqual({ animation: 'animation: false in the asset JSON' });
+    // Only the whole pipeline's switch turns it off for the project
+    expect(
+      createSettingsResolver({}, { animation: 'off in src/CONFIG.ts' })({ sourcePath: 'src/a.glb' })
+        .animation
+    ).toBe(false);
   });
 
   it('puts the project switches first', () => {

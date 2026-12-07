@@ -24,6 +24,7 @@ import {
   type PipelineCache,
 } from './cache';
 import { hasColliderNodes, listExternalGLTFFiles, readGLTFJson, type GLTFJson } from './gltfJson';
+import { GLTF_ANIMATION_VERSION, type GLTFAnimationStats } from './gltfAnimationOptions';
 import {
   GLTF_MERGE_VERSION,
   type GLTFMergeStats,
@@ -151,6 +152,8 @@ export type PipelineOutcome =
       lodChains?: BuiltLodChain[];
       /** What a GLB's `merge` joined and kept (p371 D3) */
       merge?: GLTFMergeStats;
+      /** What a GLB's animation step kept and removed (p381 Phase 1) */
+      animation?: GLTFAnimationStats;
       /** Outputs written beside `output` (p391: a font's atlas beside its layout) */
       extraOutputs?: PipelineOutput[];
       /** What a font's encode made (p391) */
@@ -201,13 +204,18 @@ const getPassThroughReason = (asset: PipelineAsset, settings: ResolvedAssetSetti
     if (COMPRESSED_TEXTURE_EXTENSIONS.includes(ext)) return `the source is already ${ext}`;
     return null;
   }
-  // A GLB with one side kept as it is still goes through gltf-transform for the other side, and
-  // a merged one for its merge
+  // A GLB with one side kept as it is still goes through gltf-transform for the other side, a
+  // merged one for its merge, and one with animations for its animation side (p381 Phase 1)
   if (!passThrough.textures || !passThrough.mesh || asset.merge) return null;
+  if (!passThrough.animation && hasAnimations(asset)) return null;
   return passThrough.textures === passThrough.mesh
     ? passThrough.textures
     : `${passThrough.textures}; ${passThrough.mesh}`;
 };
+
+/** A local GLB / glTF with animations (only a public source can be missing: it has none) */
+const hasAnimations = ({ source }: PipelineAsset) =>
+  'file' in source && fs.existsSync(source.file) && !!readGLTFJson(source.file).animations?.length;
 
 /** A pack passed through: built at its own size, unflipped, as the runtime loads a PNG. */
 const passThroughPack = async (source: PackSource, isSrgb: boolean) => {
@@ -349,7 +357,8 @@ const toCacheEntry = (
   const recipeKey = getRecipeKey(keyInput);
   const recipe = recipeKey ? { recipeKey } : {};
   if (result.status === 'passThrough') return { source: repoPath, url, bytes, ...recipe };
-  const { textures, droppedTextures, geometryBytes, lodChains, merge, font, warnings } = result;
+  const { textures, droppedTextures, geometryBytes, lodChains, merge, animation, font, warnings } =
+    result;
   const extraOutputs = result.extraOutputs?.map((output) => ({
     url: output.url,
     bytes: output.bytes,
@@ -364,6 +373,7 @@ const toCacheEntry = (
     ...(geometryBytes ? { geometryBytes } : {}),
     ...(lodChains?.length ? { lodChains } : {}),
     ...(merge ? { merge } : {}),
+    ...(animation ? { animation } : {}),
     ...(font ? { font } : {}),
     ...(warnings.length ? { warnings } : {}),
     ...(ktxVersion ? { ktxVersion } : {}),
@@ -386,6 +396,7 @@ const fromCacheEntry = ({ entry }: CacheHit) => ({
   ...(entry.geometryBytes ? { geometryBytes: entry.geometryBytes } : {}),
   ...(entry.lodChains ? { lodChains: entry.lodChains } : {}),
   ...(entry.merge ? { merge: entry.merge } : {}),
+  ...(entry.animation ? { animation: entry.animation } : {}),
   warnings: entry.warnings ?? [],
 });
 
@@ -594,6 +605,11 @@ const planGLTFEncode = (
         : {}),
       // Only when set, so the keys of the files without it didn't change
       ...(asset.merge ? { merge: { options: asset.merge, version: GLTF_MERGE_VERSION } } : {}),
+      // p381 Phase 1: only for a file with animations and the side on, so the other files' keys
+      // didn't change
+      ...(resolved.animation && json.animations?.length
+        ? { animation: { settings: resolved.animation, version: GLTF_ANIMATION_VERSION } }
+        : {}),
       // The recorded dequantization (i020): only a quantizing encode's key has it (Draco's
       // decoder dequantizes into float positions)
       ...(resolved.mesh && resolved.mesh.quantize && resolved.mesh.codec !== 'draco'

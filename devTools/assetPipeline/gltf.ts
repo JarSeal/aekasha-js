@@ -18,6 +18,8 @@ import type { ResolvedLodChainOptions } from '../../src/_engine/features/lod/Lod
 import type { TextureSlot } from '../../src/_engine/schemas';
 import { readImageFile, resizeImage } from './images';
 import type { KtxProvider } from './ktxEncode';
+import { optimizeGLTFAnimations } from './gltfAnimation';
+import type { GLTFAnimationStats } from './gltfAnimationOptions';
 import { mergeGLTFNodes } from './gltfMerge';
 import type { GLTFMergeStats, ResolvedMergeOptions } from './gltfMergeOptions';
 import { listDequantizedPositions, quantizeRecordedAsync } from './gltfQuantization';
@@ -294,6 +296,9 @@ const encodeTextures = async (
  * @param opts.merge Join the file's static pieces (p371 D3, `gltfMerge.ts`) before anything else
  * changes the geometry, so a LOD chain is the joined mesh's. It runs with the mesh side off too:
  * the scenes name the merged nodes.
+ *
+ * The animation step (p381 Phase 1, `gltfAnimation.ts`) runs first, with its side on and only for
+ * a file with animations: a node whose every channel it drops is static for the merge.
  */
 export const encodeGLTFAsset = async (
   source: Extract<AssetSource, { file: string }>,
@@ -312,12 +317,17 @@ export const encodeGLTFAsset = async (
   geometryBytes: { in: number; out: number };
   lodChains?: BuiltLodChain[];
   merge?: GLTFMergeStats;
+  animation?: GLTFAnimationStats;
 }> => {
   const io = await getIO();
   const doc = await io.read(source.file);
   doc.setLogger(new WarningLogger(opts.warn));
   const droppedTextures = opts.importTextures ? 0 : dropTextures(doc);
   const geometryIn = getGeometryBytes(doc);
+  const animation =
+    settings.animation && doc.getRoot().listAnimations().length
+      ? await optimizeGLTFAnimations(doc, settings.animation, opts.warn)
+      : undefined;
   const merge = opts.merge ? await mergeGLTFNodes(doc, opts.merge, opts.warn) : undefined;
   if (settings.mesh) await compressGeometry(doc, settings.mesh, opts.warn);
   let lodChains: BuiltLodChain[] | undefined;
@@ -344,5 +354,6 @@ export const encodeGLTFAsset = async (
     geometryBytes: { in: geometryIn, out: getGeometryBytes(doc) },
     ...(lodChains?.length ? { lodChains } : {}),
     ...(merge ? { merge } : {}),
+    ...(animation ? { animation } : {}),
   };
 };
