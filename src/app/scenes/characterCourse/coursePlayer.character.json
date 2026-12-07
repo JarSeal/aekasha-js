@@ -1,0 +1,14 @@
+{
+  "$schema": "../../../../.schemas/character.schema.json",
+  "id": "coursePlayer",
+  "name": "Course player",
+  "controller": {
+    "kind": "DYNAMIC_CHARACTER",
+    "params": { "config": { "height": 1.6, "radius": 0.5 } }
+  },
+  "brain": {
+    "kind": "WORLD_FIXED",
+    "params": { "inputMap": "coursePlayer", "crouchMode": "HOLD" }
+  },
+  "visual": { "factory": "beakedCapsule", "params": { "beakColor": "#333" } }
+}

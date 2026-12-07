@@ -28,6 +28,8 @@ import type { CharacterObject } from '../CharacterTypes';
 import {
   _applySavedCharacterConfig,
   CHAR_CONFIG_LS_KEY,
+  clearSavedCharacterConfigKeys,
+  getAllSavedCharacterConfigs,
   getSavedCharacterConfig,
 } from './_dbg__CharacterConfigOverrides';
 
@@ -72,5 +74,30 @@ describe('a saved inTheAirDiminisher', () => {
     _applySavedCharacterConfig(character);
     expect(character.controller.config.values.airControl).toBe(0.9);
     expect(readSaved()).toEqual({ _airControl: 0.9 });
+  });
+});
+
+// p846 D4: the "Character config" save source's reads and clears
+describe('every scene’s saved overrides', () => {
+  it('reads them by configuration key, an empty character left out', () => {
+    ls.setItem(
+      CHAR_CONFIG_LS_KEY,
+      JSON.stringify({
+        charScene: { hero: { _inTheAirDiminisher: 0.1, _maxVelocity: 5 }, empty: {} },
+        other: { villain: { _jumpAmount: 6 } },
+      })
+    );
+    expect(getAllSavedCharacterConfigs()).toEqual({
+      charScene: { hero: { airControl: 0.1, maxVelocity: 5 } },
+      other: { villain: { jumpAmount: 6 } },
+    });
+  });
+
+  it('clears the keys a save wrote, a renamed key’s old name too, keeping the rest', () => {
+    save({ _inTheAirDiminisher: 0.1, _maxVelocity: 5, _jumpAmount: 6 });
+    clearSavedCharacterConfigKeys('charScene', 'hero', ['airControl', 'maxVelocity']);
+    expect(readSaved()).toEqual({ _jumpAmount: 6 });
+    clearSavedCharacterConfigKeys('charScene', 'hero', ['jumpAmount']);
+    expect(ls.getItem(CHAR_CONFIG_LS_KEY)).toBeNull();
   });
 });

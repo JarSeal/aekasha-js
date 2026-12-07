@@ -272,7 +272,12 @@ const DEFAULT_STATE: Readonly<DynamicCharacterState> = {
   groundNormal: { x: 0, y: 1, z: 0 },
 };
 
-const DEFAULT_CONFIG: Readonly<DynamicCharacterConfig> = {
+/**
+ * The dynamic controller's configuration defaults (a JSON character's visual factory gets its
+ * `height` and `radius` from them when its config doesn't give them).
+ * @internal
+ */
+export const DEFAULT_CONFIG: Readonly<DynamicCharacterConfig> = {
   height: 1.6,
   radius: 0.5,
   crouchHeight: 1.2,

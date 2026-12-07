@@ -1,7 +1,7 @@
 Status: implemented (Phases 1-9)
 Category: Physics, Assets
 Epic: p840_create-and-save-item-or-entity.md
-Blocks: p846_character-assets-in-json.md (the data collider and world bounds shapes, the spawn pattern)
+Blocks: _DONE_p846_character-assets-in-json.md (the data collider and world bounds shapes, the spawn pattern)
 Related: `src/_engine/features/physics/CLAUDE.md` (deterministic loads, imported physics, simulation tiers, world bounds), `src/_engine/kernel/scene/CLAUDE.md` (the load's steps), `src/_engine/features/streaming/CLAUDE.md` (Bodies: the creation scope), `readme.md` (Roadmap: "Physics objects in the scene JSON schema and multibody joints")
 
 # Physics Objects in the Scene JSON

@@ -21,5 +21,284 @@
     }
   ],
   "worldBounds": { "min": { "y": -50 } },
-  "inputMaps": ["coursePlayer"]
+  "inputMaps": ["coursePlayer"],
+  "characters": [
+    {
+      "id": "courseStairSide",
+      "name": "Course: Stair side",
+      "character": "courseStation",
+      "position": { "x": -3, "y": 1, "z": 4 },
+      "brain": {
+        "kind": "COURSE_SCRIPT",
+        "params": {
+          "script": [
+            { "move": [0.5, -1] },
+            { "atZ": 0, "jump": true },
+            { "afterMs": 3000, "move": [0, 0] }
+          ]
+        }
+      }
+    },
+    {
+      "id": "courseLowLedge",
+      "name": "Course: Low ledge",
+      "character": "courseStation",
+      "position": { "x": 6.5, "y": 1, "z": 4 },
+      "brain": {
+        "kind": "COURSE_SCRIPT",
+        "params": {
+          "script": [
+            { "move": [0.5, -1] },
+            { "atZ": 0, "jump": true },
+            { "afterMs": 3000, "move": [0, 0] }
+          ]
+        }
+      }
+    },
+    {
+      "id": "courseThinLedge",
+      "name": "Course: Thin ledge",
+      "character": "courseStation",
+      "position": { "x": 20, "y": 1, "z": 4 },
+      "brain": {
+        "kind": "COURSE_SCRIPT",
+        "params": {
+          "script": [
+            { "move": [0, -1] },
+            { "atZ": -1, "jump": true },
+            { "afterMs": 3000, "move": [0, 0] }
+          ]
+        }
+      }
+    },
+    {
+      "id": "coursePlatformEdge",
+      "name": "Course: Moving platform edge",
+      "character": "courseStation",
+      "position": { "x": 30, "y": 1, "z": 4 },
+      "brain": {
+        "kind": "COURSE_SCRIPT",
+        "params": {
+          "script": [
+            { "move": [0, -1] },
+            { "atZ": 0, "jump": true },
+            { "afterMs": 3000, "move": [0, 0] }
+          ]
+        }
+      }
+    },
+    {
+      "id": "courseJumpOver",
+      "name": "Course: Jump over a box",
+      "character": "courseStation",
+      "position": { "x": 40, "y": 1, "z": 4 },
+      "brain": {
+        "kind": "COURSE_SCRIPT",
+        "params": {
+          "script": [
+            { "move": [0, -1], "run": true },
+            { "atZ": 0.75, "jump": true },
+            { "afterMs": 3000, "move": [0, 0] }
+          ]
+        }
+      }
+    },
+    {
+      "id": "courseSteep50",
+      "name": "Course: Steep slope 50°",
+      "character": "courseStation",
+      "position": { "x": 50, "y": 2.4, "z": 0 },
+      "brain": {
+        "kind": "COURSE_SCRIPT",
+        "params": {
+          "script": [{ "move": [0, -1] }, { "afterMs": 100, "jump": true, "repeat": 60 }]
+        }
+      }
+    },
+    {
+      "id": "courseSteep60",
+      "name": "Course: Steep slope 60°",
+      "character": "courseStation",
+      "position": { "x": 60, "y": 1, "z": 4 },
+      "brain": {
+        "kind": "COURSE_SCRIPT",
+        "params": {
+          "script": [{ "move": [0, -1] }, { "afterMs": 600, "jump": true, "repeat": 10 }]
+        }
+      }
+    },
+    {
+      "id": "courseBoxStack",
+      "name": "Course: Dynamic box stack",
+      "character": "courseStation",
+      "position": { "x": 70, "y": 1.9, "z": 0 },
+      "brain": {
+        "kind": "COURSE_SCRIPT",
+        "params": {
+          "script": [{ "afterMs": 100, "jump": true, "repeat": 60 }]
+        }
+      }
+    },
+    {
+      "id": "courseTrampoline",
+      "name": "Course: Trampoline pad",
+      "character": "courseStation",
+      "position": { "x": 80, "y": 1.1, "z": 0 },
+      "brain": {
+        "kind": "COURSE_SCRIPT",
+        "params": {
+          "script": [{ "afterMs": 1200, "jump": true, "repeat": 6 }]
+        }
+      }
+    },
+    {
+      "id": "courseCoyoteGap",
+      "name": "Course: Coyote gap",
+      "character": {
+        "controller": {
+          "kind": "DYNAMIC_CHARACTER",
+          "params": { "config": { "height": 1.6, "radius": 0.5, "jumpGraceTime": 150 } }
+        },
+        "visual": { "factory": "beakedCapsule", "params": { "beakColor": "#b04020" } }
+      },
+      "position": { "x": 90, "y": 2, "z": 1.5 },
+      "brain": {
+        "kind": "COURSE_SCRIPT",
+        "params": {
+          "script": [
+            { "move": [0, -1] },
+            { "atZ": -2.8, "jump": true },
+            { "afterMs": 3000, "move": [0, 0] }
+          ]
+        }
+      }
+    },
+    {
+      "id": "courseAirGap",
+      "name": "Course: Air gap",
+      "character": "courseStation",
+      "position": { "x": 100, "y": 2, "z": 1.5 },
+      "brain": {
+        "kind": "COURSE_SCRIPT",
+        "params": {
+          "script": [
+            { "move": [0, -1] },
+            { "atZ": -1.6, "jump": true },
+            { "afterMs": 300, "move": [-1, 0] },
+            { "afterMs": 1500, "move": [0, 0] }
+          ]
+        }
+      }
+    },
+    {
+      "id": "courseCrouchTunnel",
+      "name": "Course: Crouch tunnel",
+      "character": "courseStation",
+      "position": { "x": 110, "y": 1, "z": 4 },
+      "brain": {
+        "kind": "COURSE_SCRIPT",
+        "params": {
+          "script": [
+            { "move": [0, -1] },
+            { "atZ": 0, "crouch": true },
+            { "atZ": -6, "crouch": false },
+            { "afterMs": 3000, "move": [0, 0] }
+          ]
+        }
+      }
+    },
+    {
+      "id": "courseCrouchCorner",
+      "name": "Course: Crouch corner",
+      "character": "courseStation",
+      "position": { "x": 120, "y": 1, "z": 4 },
+      "brain": {
+        "kind": "COURSE_SCRIPT",
+        "params": {
+          "script": [
+            { "move": [0.1, -1] },
+            { "afterMs": 2500, "move": [0.5, -1], "jump": true },
+            { "afterMs": 1200, "jump": true },
+            { "afterMs": 1200, "move": [0, 0], "crouch": true },
+            { "afterMs": 500, "turn": 1 },
+            { "afterMs": 3000, "turn": 0, "crouch": false }
+          ]
+        }
+      }
+    },
+    {
+      "id": "courseSteepSide",
+      "name": "Course: Steep slope from the side",
+      "character": "courseStation",
+      "position": { "x": 132.5, "y": 1, "z": 4 },
+      "brain": {
+        "kind": "COURSE_SCRIPT",
+        "params": {
+          "script": [
+            { "move": [-0.6, -1] },
+            { "atZ": 2.4, "jump": true },
+            { "afterMs": 3000, "move": [0, 0] }
+          ]
+        }
+      }
+    },
+    {
+      "id": "courseJumpOverLate",
+      "name": "Course: Jump over a box, late",
+      "character": "courseStation",
+      "position": { "x": 140, "y": 1, "z": 4 },
+      "brain": {
+        "kind": "COURSE_SCRIPT",
+        "params": {
+          "script": [
+            { "move": [0, -1], "run": true },
+            { "atZ": 0.6, "jump": true },
+            { "afterMs": 3000, "move": [0, 0] }
+          ]
+        }
+      }
+    },
+    {
+      "id": "courseSteepEdge",
+      "name": "Course: Steep slope over a drop",
+      "character": "courseStation",
+      "position": { "x": 150, "y": 3.8, "z": 0.5 },
+      "brain": {
+        "kind": "COURSE_SCRIPT",
+        "params": {
+          "script": [
+            { "move": [0, -1] },
+            { "afterMs": 100, "jump": true, "repeat": 30 },
+            { "move": [0, 0] }
+          ]
+        }
+      }
+    },
+    {
+      "id": "courseCrouchSlide",
+      "name": "Course: Crouch slide along a wall",
+      "character": {
+        "controller": {
+          "kind": "DYNAMIC_CHARACTER",
+          "params": { "config": { "height": 1.6, "radius": 0.5, "turnToMoveDirection": true } }
+        },
+        "visual": { "factory": "beakedCapsule", "params": { "beakColor": "#b04020" } }
+      },
+      "position": { "x": 158, "y": 1, "z": 4 },
+      "brain": {
+        "kind": "COURSE_SCRIPT",
+        "params": {
+          "script": [
+            { "move": [0.5, -1], "crouch": true },
+            { "afterMs": 7000, "move": [0, 0], "crouch": false }
+          ]
+        }
+      }
+    },
+    {
+      "id": "coursePlayer",
+      "character": "coursePlayer",
+      "position": { "x": -10, "y": 1, "z": 4 }
+    }
+  ]
 }

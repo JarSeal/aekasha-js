@@ -1,0 +1,10 @@
+{
+  "$schema": "../../../../.schemas/character.schema.json",
+  "id": "courseStation",
+  "name": "Course station",
+  "controller": {
+    "kind": "DYNAMIC_CHARACTER",
+    "params": { "config": { "height": 1.6, "radius": 0.5 } }
+  },
+  "visual": { "factory": "beakedCapsule", "params": { "beakColor": "#b04020" } }
+}

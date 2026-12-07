@@ -47,6 +47,7 @@ import { fontCreateForm } from '../../src/_engine/features/text/debug/_dbg__Font
 import { decalSetCreateForm } from '../../src/_engine/features/terrain/debug/_dbg__DecalSetCreateForm';
 import { createScatterCreateForm } from '../../src/_engine/features/instancing/debug/_dbg__ScatterCreateForm';
 import { createTerrainBlockCreateForm } from '../../src/_engine/features/terrain/debug/_dbg__TerrainBlockCreateForm';
+import { createCharacterCreateForm } from '../../src/_engine/features/character/debug/_dbg__CharacterCreateForm';
 import { sceneCreateForm } from '../../src/_engine/kernel/scene/debug/_dbg__SceneCreateForm';
 import { SCENE_ID_LISTS } from '../../src/_engine/debug/create/_dbg__AddToScene';
 import { checkTemplateWrite } from '../devFiles/templates';
@@ -663,6 +664,80 @@ const CREATE_FORMS: CreateFormCase[] = [
     ],
   },
   {
+    file: 'src/_engine/features/character/debug/_dbg__CharacterCreateForm.ts',
+    def: createCharacterCreateForm({
+      getControllerKinds: () => ['DYNAMIC_CHARACTER'],
+      getBrainKinds: () => ['TANK', 'WORLD_FIXED', 'CAMERA_RELATIVE', 'GYM_DUMMY'],
+      getBodyPlanIds: () => ['HUMANOID_CAPSULE'],
+      getVisualFactoryIds: () => ['beakedCapsule'],
+      configDefaults: {
+        height: 1.6,
+        radius: 0.5,
+        crouchHeight: 1.2,
+        maxVelocity: 3.7,
+        jumpAmount: 5,
+        airControl: 0.6,
+        maxWalkableAngle: Math.PI / 4,
+      },
+    }) as CreateFormDef,
+    examples: [
+      {
+        name: 'a player on the default bindings with a factory visual, in the scene’s folder',
+        id: 'runner',
+        values: {
+          name: 'Runner',
+          visualFactory: 'beakedCapsule',
+          visualParams: '{ "beakColor": "#333" }',
+          worldBounds: 'DELETE',
+        },
+      },
+      {
+        name: 'a tank player on an input map, tuned, holding run and crouch',
+        id: 'tankRunner',
+        folder: 'src/app/characters/',
+        values: {
+          height: 1.8,
+          radius: 0.4,
+          maxVelocity: 5,
+          maxWalkableAngle: 50,
+          brainKind: 'TANK',
+          input: 'INPUT_MAP',
+          inputMap: 'indexPlayer',
+          runMode: 'HOLD',
+          crouchMode: 'HOLD',
+          turnToMoveDirection: 'ON',
+          visualFactory: 'beakedCapsule',
+        },
+      },
+      {
+        name: 'a camera-relative player with an imported visual and its material',
+        id: 'kitRunner',
+        values: {
+          brainKind: 'CAMERA_RELATIVE',
+          cameraEntityId: 'takenCamera',
+          visual: 'MESH',
+          visualMesh: 'indexKit',
+          visualMaterial: 'indexStone',
+          worldBounds: 'DISABLE',
+        },
+      },
+      {
+        name: 'an app brain with its params',
+        id: 'dummy',
+        values: {
+          brainKind: 'GYM_DUMMY',
+          brainParams: '{ "loop": true }',
+          visualFactory: 'beakedCapsule',
+        },
+      },
+      {
+        name: 'no brain (code sets one)',
+        id: 'scripted',
+        values: { brainKind: 'NONE', visualFactory: 'beakedCapsule' },
+      },
+    ],
+  },
+  {
     file: 'src/_engine/features/terrain/debug/_dbg__TerrainBlockCreateForm.ts',
     def: createTerrainBlockCreateForm(() => ['noiseTerrain', 'rulesTerrain']) as CreateFormDef,
     examples: [
@@ -744,6 +819,12 @@ const INDEX: DevIndexRow[] = [
     type: 'importedAsset',
     id: 'indexKit',
     sourcePath: 'src/app/importedAssets/indexKit.importedAsset.json',
+  },
+  // A character's input map (p846 D4)
+  {
+    type: 'inputMap',
+    id: 'indexPlayer',
+    sourcePath: 'src/app/inputMaps/indexPlayer.inputMap.json',
   },
   // A font's folder is a suggested one (p843 D4)
   { type: 'font', id: 'indexSans', sourcePath: 'src/toolkit/fonts/indexSans/indexSans.font.json' },
@@ -860,14 +941,17 @@ const checkFileForm = (def: CreateFileFormDef, example?: CreateExample): string[
     }
   }
 
-  if (def.sceneList) {
+  if (def.sceneList || def.sceneEntry) {
     const scenePath = `${SCENE_FOLDER}${SCENE_ID}.scene.json`;
-    // The new id and the form's scene refs (p843 D3)
+    // The new id and the form's scene refs (p843 D3), or its entry (p846 D4)
     const additions = getSceneAdditions(def, values, ctx);
-    const unknown = additions.filter(({ list }) => !SCENE_LISTS.has(list));
-    for (const { list } of unknown) problems.push(`the scene list ${list} isn't a scene JSON key`);
+    const entry = def.sceneEntry?.(values, { ...ctx, viewTarget: { x: 1, y: 0.5, z: -2 } });
+    const lists = [...additions.map(({ list }) => list), ...(entry ? [entry.list] : [])];
+    const unknown = lists.filter((list) => !SCENE_LISTS.has(list));
+    for (const list of unknown) problems.push(`the scene list ${list} isn't a scene JSON key`);
     if (!unknown.length) {
-      const scene = addToSceneLists(SCENE_JSON, additions);
+      const listed = addToSceneLists(SCENE_JSON, additions);
+      const scene = entry ? addSceneEntry(listed, SCENE_ID, entry.list, entry.entry).json : listed;
       problems.push(...describeIssues(scenePath, validateGatheredJson(scenePath, scene) ?? []));
     }
   }

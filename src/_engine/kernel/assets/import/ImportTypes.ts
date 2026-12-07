@@ -213,6 +213,12 @@ export type SpawnImportedParams = {
   physicsParams?: ImportPhysicsParams | ImportPhysicsParams[];
   /** Only spawn the nodes this returns true for (the rest of the import is ignored entirely). */
   filter?: (info: ImportedGeometryInfo) => boolean;
+  /** Spawns the pieces under a group entity at `transform` (its app id the prefix, `entityOpts`'
+   * `appId` or the import id), each piece's transform relative to it, so moving the group moves
+   * them all (a character's visual). The nodes' physics, GPU instances and merges aren't spawned
+   * then (warned): a body or a merged piece wouldn't follow the group (a `keepMesh` node's mesh is,
+   * an instanced node's geometry once, at the node). */
+  group?: boolean;
   /** Core entity options for every created entity. `appId` is the prefix of the entities'
    * appIds (default: the import id): `${appId}/${node}` for meshes, `${appId}/${node}-phys` for
    * headless physics entities. Spawning one import twice needs a different appId for stable
@@ -227,6 +233,8 @@ export type SpawnImportedResult = {
   meshEntityIds: number[];
   /** Entities carrying rigid bodies: a mesh entity (anchor) or a headless physics entity. */
   physicsEntityIds: number[];
+  /** The group entity the pieces are in, with `group`. */
+  groupEntityId?: number;
 };
 
 /** One node `spawnImportedAsset` spawns, as the physics extension gets it

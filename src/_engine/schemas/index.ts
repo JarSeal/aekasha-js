@@ -21,6 +21,26 @@ export type {
   TextureSlot,
 } from './AssetsConfigSchema';
 export { CameraAssetSchema, CameraProps } from './CameraSchema';
+export {
+  applyCharacterSaveEntry,
+  CharacterAssetSchema,
+  CharacterBrainSpecSchema,
+  CharacterControllerSpecSchema,
+  characterSchemaPart,
+  CharacterVisualSchema,
+  DynamicCharacterConfigSchema,
+  SceneCharacterSchema,
+} from '../features/character/CharacterSchema';
+export type {
+  CharacterAsset,
+  CharacterDef,
+  CharacterFields,
+  CharacterOverrides,
+  SceneCharacterDef,
+  SceneCharacterEntry,
+  SceneCharacterImportVisual,
+  SceneCharacterMeshVisual,
+} from '../features/character/CharacterSchema';
 export type {
   FeatureSchemaKey,
   FeatureSchemaPart,
@@ -77,6 +97,7 @@ export type { MeshAsset } from './MeshSchema';
 export { PostFxAssetSchema } from './PostFxSchema';
 export type { PostFxAsset, PostFxParamMeta } from './PostFxSchema';
 export {
+  EntityWorldBoundsDataSchema,
   PhysicsBodyDataSchema,
   PhysicsColliderDataSchema,
   PhysicsObjectDataSchema,

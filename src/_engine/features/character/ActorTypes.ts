@@ -7,6 +7,7 @@ import type {
   WorldFixedBrainParams,
 } from './brains/PlayerBrains';
 import type { DynamicCharacterParams } from './controllers/dynamic/DynamicCharacter';
+import type { EntityWorldBounds } from '../physics/types/PhysicsWorldBoundsTypes';
 
 // The actor contracts (p603 C1, C2, C4): what moves an actor (its controller) and what decides
 // where it goes (its brain), named generically so a vehicle (p423) can lift them. Characters are
@@ -140,6 +141,8 @@ export type CharacterControllerFactoryOpts<TParams> = {
   params: TParams;
   /** Its brain, if any. */
   brain?: CharacterBrainSpec;
+  /** Its own world bounds (`createCharacter`'s `worldBounds`), if any. */
+  worldBounds?: EntityWorldBounds;
 };
 
 /**

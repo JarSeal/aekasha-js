@@ -2,8 +2,8 @@
   "formatVersion": 2,
   "total": {
     "exports": {
-      "documented": 5337,
-      "total": 5337
+      "documented": 5382,
+      "total": 5382
     },
     "members": {
       "documented": 1533,
@@ -13,8 +13,8 @@
   "subtrees": {
     "engine": {
       "exports": {
-        "documented": 4781,
-        "total": 4781
+        "documented": 4826,
+        "total": 4826
       },
       "members": {
         "documented": 1357,
@@ -35,8 +35,8 @@
   "folders": {
     "engine/debug": {
       "exports": {
-        "documented": 277,
-        "total": 277
+        "documented": 278,
+        "total": 278
       },
       "members": {
         "documented": 3,
@@ -63,8 +63,8 @@
     },
     "engine/features/character": {
       "exports": {
-        "documented": 65,
-        "total": 65
+        "documented": 103,
+        "total": 103
       },
       "members": {
         "documented": 4,
@@ -77,8 +77,8 @@
     },
     "engine/features/character/brains": {
       "exports": {
-        "documented": 18,
-        "total": 18
+        "documented": 20,
+        "total": 20
       },
       "members": {
         "documented": 0,
@@ -91,8 +91,8 @@
     },
     "engine/features/character/controllers/dynamic": {
       "exports": {
-        "documented": 56,
-        "total": 56
+        "documented": 57,
+        "total": 57
       },
       "members": {
         "documented": 0,
@@ -231,8 +231,8 @@
     },
     "engine/features/physics": {
       "exports": {
-        "documented": 274,
-        "total": 274
+        "documented": 276,
+        "total": 276
       },
       "members": {
         "documented": 34,
@@ -595,8 +595,8 @@
     },
     "engine/kernel/camera/debug": {
       "exports": {
-        "documented": 6,
-        "total": 6
+        "documented": 7,
+        "total": 7
       },
       "members": {
         "documented": 19,

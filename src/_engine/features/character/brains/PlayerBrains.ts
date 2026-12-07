@@ -79,8 +79,10 @@ export type PlayerBrainInputMapId<TMoveActions, TDefs = InputMapDefs> = {
 export type PlayerBrainInput<TActions extends ActionDefs, TMoveActions> =
   | {
       /** Each action's bindings (an action without any reads idle), in the brain's own action map
-       * `<characterId>:input`, which it deletes with itself. */
-      bindings: ActionBindings<TActions>;
+       * `<characterId>:input`, which it deletes with itself. `'default'`: the engine's keyboard
+       * and gamepad set for the brain's actions ({@link DEFAULT_TANK_BRAIN_BINDINGS},
+       * {@link DEFAULT_DIRECTIONAL_BRAIN_BINDINGS}). */
+      bindings: ActionBindings<TActions> | 'default';
       inputMap?: never;
     }
   | {
@@ -183,6 +185,53 @@ const DIRECTIONAL_ACTIONS = {
   ...COMMON_ACTIONS,
 } as const satisfies ActionDefs;
 
+// p846 D1: the bindings a JSON character's brain gets with `bindings: 'default'`
+const COMMON_DEFAULT_BINDINGS = {
+  jump: [
+    { device: 'KEYBOARD', keys: [' '] },
+    { device: 'GAMEPAD', button: 'SOUTH' },
+  ],
+  run: [
+    { device: 'KEYBOARD', keys: ['Shift'] },
+    { device: 'GAMEPAD', button: 'LEFT_STICK' },
+  ],
+  crouch: [
+    { device: 'KEYBOARD', keys: ['Control'] },
+    { device: 'GAMEPAD', button: 'EAST' },
+  ],
+} as const satisfies ActionBindings<typeof COMMON_ACTIONS>;
+
+/**
+ * The `TANK` brain's default bindings (`bindings: 'default'`): A and D or the left stick turn, W
+ * and S or the left stick move, Space or South jumps, Shift or the left stick's press runs, Control
+ * or East crouches.
+ */
+export const DEFAULT_TANK_BRAIN_BINDINGS: Readonly<ActionBindings<TankBrainActions>> = {
+  turn: [
+    { device: 'KEYBOARD', negative: ['d'], positive: ['a'] },
+    { device: 'GAMEPAD', axis: 'LEFT_X', invert: true },
+  ],
+  forward: [
+    { device: 'KEYBOARD', negative: ['s'], positive: ['w'] },
+    { device: 'GAMEPAD', axis: 'LEFT_Y' },
+  ],
+  ...COMMON_DEFAULT_BINDINGS,
+};
+
+/**
+ * The `WORLD_FIXED` and `CAMERA_RELATIVE` brains' default bindings (`bindings: 'default'`): W, A,
+ * S and D or the left stick move, Space or South jumps, Shift or the left stick's press runs,
+ * Control or East crouches.
+ */
+export const DEFAULT_DIRECTIONAL_BRAIN_BINDINGS: Readonly<ActionBindings<DirectionalBrainActions>> =
+  {
+    move: [
+      { device: 'KEYBOARD', up: ['w'], down: ['s'], left: ['a'], right: ['d'] },
+      { device: 'GAMEPAD', stick: 'LEFT' },
+    ],
+    ...COMMON_DEFAULT_BINDINGS,
+  };
+
 /** A player brain's own action map's id (with `bindings`): `<characterId>:input`. */
 export const getPlayerBrainActionMapId = (characterId: string) => `${characterId}:input`;
 
@@ -260,14 +309,21 @@ const createPlayerBrain = <TActions extends ActionDefs & typeof COMMON_ACTIONS>(
   kind: string,
   characterId: string,
   actions: TActions,
+  defaultBindings: Readonly<ActionBindings<TActions>>,
   moveActionIds: readonly (keyof TActions & string)[],
-  params: PlayerBrainCommonParams & { bindings?: ActionBindings<TActions>; inputMap?: string },
+  params: PlayerBrainCommonParams & {
+    bindings?: ActionBindings<TActions> | 'default';
+    inputMap?: string;
+  },
   configDefaults: CharacterConfigValues,
   thinkMove: (map: ActionMap<TActions>, intent: CharacterIntent, step: number, dt: number) => void
 ): ActorBrain<CharacterIntent> => {
   const source =
     params.inputMap === undefined
-      ? createOwnMapSource(characterId, actions, params)
+      ? createOwnMapSource(characterId, actions, {
+          ...params,
+          bindings: params.bindings === 'default' ? defaultBindings : params.bindings,
+        })
       : createInputMapSource(kind, params.inputMap, actions, moveActionIds);
   const runMode = params.runMode ?? 'TOGGLE';
   const crouchMode = params.crouchMode ?? 'TOGGLE';
@@ -419,6 +475,7 @@ export const createTankBrain = (
     'TANK',
     characterId,
     TANK_ACTIONS,
+    DEFAULT_TANK_BRAIN_BINDINGS,
     ['turn', 'forward'],
     params,
     { turnToMoveDirection: params.turnToMoveDirection ?? false },
@@ -438,6 +495,7 @@ export const createWorldFixedBrain = (
     'WORLD_FIXED',
     characterId,
     DIRECTIONAL_ACTIONS,
+    DEFAULT_DIRECTIONAL_BRAIN_BINDINGS,
     ['move'],
     params,
     getDirectionalConfigDefaults(params),
@@ -461,6 +519,7 @@ export const createCameraRelativeBrain = (
     'CAMERA_RELATIVE',
     characterId,
     DIRECTIONAL_ACTIONS,
+    DEFAULT_DIRECTIONAL_BRAIN_BINDINGS,
     ['move'],
     params,
     getDirectionalConfigDefaults(params),

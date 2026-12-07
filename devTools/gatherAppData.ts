@@ -142,6 +142,9 @@ const runGather = (ctx: GatherContext, opts: GatherOptions, outDir: string): Gat
           fonts: Object.fromEntries(
             Object.entries(reg.fonts).map(([id, font]) => [id, toSceneFont(ctx, font)])
           ),
+          // Each character file's with its `__sourcePath`: the debugger's save source finds the
+          // file there (p846 D4)
+          characters: reg.characters,
           // A row per gathered file, the types without a section too (p842 D5): the debugger's
           // id pickers, id checks and file links
           [DEV_INDEX_KEY]: buildDevIndex(ctx, reg),

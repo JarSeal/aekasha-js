@@ -15,6 +15,7 @@ import type {
   LocomotionStateListener,
 } from '../../CharacterTypes';
 import { HUMANOID_CAPSULE } from '../../CharacterBodyPlans';
+import { getCharacterBodyPlanOrThrow } from '../../CharacterRegistries';
 import { clearIntentSubStep, createIntent } from '../../CharacterIntent';
 import type { CharacterBrainSpec } from '../../ActorTypes';
 import { createBrain } from '../../ActorKinds';
@@ -66,6 +67,9 @@ import { createWallSensorHandler } from './Wall';
 export type DynamicCharacterParams = {
   /** The body's shape and kind (default `HUMANOID_CAPSULE`). */
   body?: CharacterBodyPlan;
+  /** The body plan by its registered id (`registerCharacterBodyPlan`), the data's form of `body`,
+   * which wins when both are given. An id nobody registered throws. */
+  bodyPlan?: string;
   /** The configuration, over the defaults (see {@link DynamicCharacterConfig}; a deprecated key
    * writes its new one, with a warning). */
   config?: Partial<DynamicCharacterConfig> & DynamicCharacterDeprecatedConfig;
@@ -356,10 +360,14 @@ export const createDynamicCharacter = async (
     id,
     name,
     visual,
-    body = HUMANOID_CAPSULE,
     brain: brainSpec,
     onLocomotionStateChange: locomotionStateListener,
   } = opts;
+  const body =
+    opts.body ??
+    (opts.bodyPlan !== undefined
+      ? getCharacterBodyPlanOrThrow(opts.bodyPlan, id)
+      : HUMANOID_CAPSULE);
 
   const data = createDynamicCharacterData(opts.config);
   const c = createContext(id, data, body, body.getDimensions(data.config));

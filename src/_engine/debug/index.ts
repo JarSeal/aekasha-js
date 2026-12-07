@@ -38,6 +38,7 @@ export type {
   CreateFormBase,
   CreateFormDef,
   CreateFormGroup,
+  CreateSceneEntry,
   CreateSceneEntryFormDef,
   CreateSceneRef,
   CreateValues,

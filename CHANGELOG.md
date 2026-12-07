@@ -4,6 +4,57 @@ One entry per branch merged to `main`, newest first, written in that branch's PR
 
 Earlier releases are only recorded in the git history.
 
+## 2026-12-06 — p846_character-assets-in-json (p846 Phases 1-8)
+
+Characters as data (p846, the p840 epic's sixth and last child). A `*.character.json` names a character's controller and its config, its brain, its visual and its world bounds; a scene JSON's `characters` places them, each with its app id, pose and an optional brain of its own. The scene load makes them before its first step, so a character course declared in JSON replays its recorded inputs step for step as the code-made one did. The Character controls tab creates character assets and saves a JSON character's tuned config into its JSON.
+
+### Engine 6.45.0 (Sunset)
+
+**Added**
+
+- **The character asset** (`*.character.json`, its id the `id` field or the file name): `controller` (`kind` and `params`; `DYNAMIC_CHARACTER`'s are `bodyPlan`, a registered body plan's id, and `config`, any of the dynamic controller's config keys, each checked against its range), `brain` (`kind` and `params`; the player brains' `bindings`, `"default"` or an `inputMap` id, their run and crouch modes and turning options, `CAMERA_RELATIVE`'s camera as an app id), `visual` (a registered visual factory with its params, or a mesh or imported asset, an import with a material) and `worldBounds` (`DELETE` or `DISABLE`, as a physics object's). The gather checks the engine kinds' params; an app kind's params pass through to its registered params schema at the spawn. Save entries (`__saveData`) merge a controller's or brain's `params` key by key.
+- **A scene's `characters`:** `id`, `name`, `character` (an asset's id, or the asset inline), `position`, `rotation` and `brain` (replacing the asset's; `null` for none). The load makes the visuals in `assetsLoaded`, so they exist while the scene code runs, and the characters in `objectsCreated`, inside physics' settle: stepping starts once every controller is set, and the characters are deterministic on `MAIN_THREAD`. An unknown kind or factory, refused params or a missing camera is logged and that character (or brain) skipped. A scene with `characters` needs `character()` (the feature manifest).
+- The registries a character asset names: `registerCharacterBodyPlan` (`character()` registers `HUMANOID_CAPSULE`) and `registerCharacterVisualFactory` (`CharacterVisualFactory`, its context `CharacterVisualFactoryContext`: `characterId`, `height`, `radius`, `sceneId`), each with `unregister…` and `get…Ids`; and `registerCharacterBrainParamsSchema` / `registerCharacterControllerParamsSchema` with their `unregister…`, a kind's zod schema for its params, checked at the spawn and by the Create form.
+- `createCharacterOfKind`'s `position`, `rotation` and `worldBounds`; `registerControllerKind`'s options (`ControllerKindOpts.preloadAsync`, the kind's code loaded before the load's bodies); `DynamicCharacterParams.bodyPlan` (a registered plan's id, in place of `body`).
+- The player brains' `bindings: "default"`, and the sets it stands for: `DEFAULT_TANK_BRAIN_BINDINGS` and `DEFAULT_DIRECTIONAL_BRAIN_BINDINGS` on `aekasha/character`.
+- The schemas and types on `aekasha/schemas`: `CharacterAssetSchema`, `CharacterControllerSpecSchema`, `CharacterBrainSpecSchema`, `CharacterVisualSchema`, `DynamicCharacterConfigSchema`, `SceneCharacterSchema`, `characterSchemaPart`, `applyCharacterSaveEntry`, `CharacterAsset`, `CharacterDef`, `SceneCharacterDef` and their parts; and physics' `EntityWorldBoundsDataSchema`.
+- `spawnImportedAsset`'s `group`: the pieces under one group entity at `transform`, each relative to it (their physics, GPU instances and merges left out, warned), and `SpawnImportedResult.groupEntityId`.
+- The Character form (the Plus menu's Physics group and the Character controls tab's Create button): the controller kind, body plan and main config keys, the brain and its input, modes and camera (another kind's params as JSON, checked by its params schema), the visual and the world bounds. "Add to scene" appends a `characters` entry standing at the debug camera's target.
+- `CreateFileFormDef.sceneEntry(values, ctx)` and `CreateSceneEntry` on `aekasha/debug`: a file form whose "Add to scene" appends an entry to a scene list, not an id (an entry id the list has is refused). `CreateContext.viewTarget`: the debug camera's saved orbit target.
+- The "Character config" save source: a JSON character's config edits in the state window saved as a save entry of its asset, then cleared. A character made in code, an inline one or an asset two of the scene's characters name says why it can't be saved ("Copy changes" stays for those).
+- The character edit window's Origin, File and Scene entry rows.
+
+**Changed**
+
+- `character()`'s scene hooks: `assetsLoaded` loads the spawn (a lazy chunk) for a scene with `characters`. The `HUMANOID_CAPSULE` body plan now loads with the feature, not only in the controller's chunk.
+- The load's physics settle also waits for the work handed to it (`addPhysicsSettleWait`, internal): a character's controller is set before the first step.
+- The docs: the characters feature page's new Characters in JSON section, the debug suite page's Character form and saving a character's config, the Scenes and assets page's character type, the physics page's imported group; the character `CLAUDE.md`'s new Characters in JSON section, the debug, physics, scene loads' and gather `CLAUDE.md` files, the root `CLAUDE.md` and the readme.
+
+### App 1.49.0 (Preschooler)
+
+**Added**
+
+- The `beakedCapsule` visual factory (`createBeakedCapsuleVisualAsync`, its param `beakColor`), registered in the app's install and loaded on its first use.
+- The `beakedRunner` character asset in `src/app/characters/`, the folder for the characters no one scene owns.
+
+**Changed**
+
+- `characterCourse` declares its characters in its JSON: the stations' characters (the `courseStation` asset, or inline for the two whose config differs), their `COURSE_SCRIPT` scripts as their entries' brains, and the player (`coursePlayer`). Its probe hash and character paths are unchanged.
+- The course script's `repeat` (an entry fired that many times) replaces `jumpRepeatedly`.
+
+### Project
+
+**Added**
+
+- The gathered type `character` (`devTools/gather/characters.ts`): its id space, the development data's `characters` section, the dev index's character rows and `.schemas/character.schema.json`; a `{ mesh }` visual or an `inputMap` no JSON has fails the gather. A scene's `characters` (`sceneCharacters.ts`) append a mesh visual's geometry and material and an import visual's import to the scene's lists, and the texture closure reads a visual mesh's inline material.
+- The gather's union errors: a discriminated union's unknown discriminator counts as a type mismatch at any depth, and branches failing alike are reported once.
+- `src/app/characters/` is an app asset folder in the layout rules.
+- `devTools/gather/createForms.test.ts` has the Character form's examples, and checks a file form's `sceneEntry` through the scene schema.
+
+**Changed**
+
+- The bundle, API and docs baselines are recorded again.
+
 ## 2026-12-06 — p845_physics-objects-in-scene-json (p845 Phases 1-9)
 
 Physics objects as data (p845, the p840 epic's fifth child). A mesh JSON's `physics` gives the mesh a body and colliders, their sizes from its geometry; a scene JSON's `physicsBodies` are bodies without a mesh, and its `joints` join bodies named by app id. Colliders get collision and solver groups, in JSON and in code. The scene load makes all of it before its first step, so a scene declared in JSON is as deterministic as one made in code: the new `physicsJson` scene and its code-made twin give the same probe hash. The Physics API tab's Create menu makes all three.

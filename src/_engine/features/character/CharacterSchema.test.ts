@@ -1,0 +1,253 @@
+import { describe, expect, it } from 'vitest';
+import { expandUnionIssues } from '../../../../devTools/gather/gatheredJson';
+import { createDynamicCharacterData } from './controllers/dynamic/DynamicCharacterData';
+import {
+  DEFAULT_DIRECTIONAL_BRAIN_BINDINGS,
+  DEFAULT_TANK_BRAIN_BINDINGS,
+} from './brains/PlayerBrains';
+import {
+  applyCharacterSaveEntry,
+  CharacterAssetSchema,
+  characterSchemaPart,
+  DynamicCharacterConfigSchema,
+} from './CharacterSchema';
+
+// p846 Phase 2: the character asset's schema. The gather's own tests are
+// devTools/gather/characters.test.ts.
+
+const VISUAL = { factory: 'beakedCapsule' };
+
+/** The issues the gather would log for a character JSON, as `path: message` lines */
+const getIssues = (value: unknown) => {
+  const result = CharacterAssetSchema.safeParse(value);
+  if (result.success) return [];
+  return expandUnionIssues(result.error.issues).map(
+    (issue) => `${issue.path.join('.')}: ${issue.message}`
+  );
+};
+
+describe('CharacterAssetSchema', () => {
+  it('has every key of the dynamic controller’s config, and only those', () => {
+    const { config } = createDynamicCharacterData(undefined);
+    expect(Object.keys(DynamicCharacterConfigSchema.shape).sort()).toEqual(
+      Object.keys(config).sort()
+    );
+    // Every default is in its own range
+    expect(DynamicCharacterConfigSchema.safeParse(config).success).toBe(true);
+  });
+
+  it('takes the engine brains’ default bindings and their own', () => {
+    for (const kind of ['TANK', 'WORLD_FIXED', 'CAMERA_RELATIVE']) {
+      const brain = { kind, params: { bindings: 'default' } };
+      expect(
+        getIssues({ controller: { kind: 'DYNAMIC_CHARACTER' }, brain, visual: VISUAL })
+      ).toEqual([]);
+    }
+    const asset = (kind: string, bindings: unknown) => ({
+      controller: { kind: 'DYNAMIC_CHARACTER' },
+      brain: { kind, params: { bindings } },
+      visual: VISUAL,
+    });
+    expect(getIssues(asset('TANK', DEFAULT_TANK_BRAIN_BINDINGS))).toEqual([]);
+    expect(getIssues(asset('WORLD_FIXED', DEFAULT_DIRECTIONAL_BRAIN_BINDINGS))).toEqual([]);
+    // A directional binding on a TANK axis, an action the brain lacks
+    expect(getIssues(asset('TANK', DEFAULT_DIRECTIONAL_BRAIN_BINDINGS))).toEqual([
+      'brain.params.bindings: Unrecognized key: "move"',
+    ]);
+    expect(
+      getIssues(
+        asset('TANK', {
+          turn: [{ device: 'KEYBOARD', up: ['w'], down: ['s'], left: ['a'], right: ['d'] }],
+        })
+      )
+    ).toEqual(['brain.params.bindings.turn.0: A AXIS_2D binding on the AXIS_1D action "turn".']);
+  });
+
+  it('refuses an engine kind’s unknown key or a value out of its range, at its path', () => {
+    const withConfig = (config: object) => ({
+      controller: { kind: 'DYNAMIC_CHARACTER', params: { bodyPlan: 'HUMANOID_CAPSULE', config } },
+      visual: VISUAL,
+    });
+    expect(getIssues(withConfig({ heigth: 1.8 }))).toEqual([
+      'controller.params.config: Unrecognized key: "heigth"',
+    ]);
+    expect(getIssues(withConfig({ airControl: 1.5 }))).toEqual([
+      'controller.params.config.airControl: Too big: expected number to be <=1',
+    ]);
+    expect(
+      getIssues({
+        controller: { kind: 'DYNAMIC_CHARACTER' },
+        brain: { kind: 'WORLD_FIXED', params: { bindings: 'default', sceneId: 'x' } },
+        visual: VISUAL,
+      })
+    ).toEqual(['brain.params: Unrecognized key: "sceneId"']);
+  });
+
+  it('needs a player brain’s bindings or input map, not both', () => {
+    const asset = (params: object) => ({
+      controller: { kind: 'DYNAMIC_CHARACTER' },
+      brain: { kind: 'CAMERA_RELATIVE', params },
+      visual: VISUAL,
+    });
+    expect(getIssues(asset({ inputMap: 'walk', cameraEntityId: 'mainCam' }))).toEqual([]);
+    expect(getIssues(asset({ runMode: 'HOLD' }))).toEqual([
+      "brain.params: A player brain needs its bindings ('default' for the engine's set) or an inputMap.",
+    ]);
+    expect(getIssues(asset({ bindings: 'default', inputMap: 'walk' }))).toEqual([
+      'brain.params.inputMap: A player brain reads bindings or an inputMap, not both.',
+    ]);
+  });
+
+  it('names what’s wrong with a kind spec', () => {
+    const withController = (controller: object) => ({ controller, visual: VISUAL });
+    expect(getIssues(withController({ kind: 'HOVER', params: 3 }))).toEqual([
+      'controller.params: Invalid input: expected record, received number',
+    ]);
+    expect(getIssues(withController({ kind: 'DYNAMIC_CHARACTER', extra: 1 }))).toEqual([
+      'controller: Unrecognized key: "extra"',
+    ]);
+    expect(getIssues(withController({ params: {} }))).toEqual([
+      'controller.kind: Invalid input: expected string, received undefined',
+    ]);
+  });
+
+  it('passes an app kind’s params through', () => {
+    const asset = {
+      controller: { kind: 'HOVER_CONTROLLER', params: { anything: [1, 2] } },
+      brain: { kind: 'COURSE_SCRIPT', params: { script: [{ steps: 10, moveForward: 1 }] } },
+      visual: { mesh: 'capsuleMesh' },
+      worldBounds: { action: 'DISABLE' },
+    };
+    expect(getIssues(asset)).toEqual([]);
+    expect(CharacterAssetSchema.parse(asset).brain?.params).toEqual(asset.brain.params);
+  });
+
+  it('takes a save entry with a controller’s config', () => {
+    expect(
+      getIssues({
+        controller: { kind: 'DYNAMIC_CHARACTER' },
+        visual: VISUAL,
+        __saveData: {
+          sceneA: [
+            {
+              controller: { kind: 'DYNAMIC_CHARACTER', params: { config: { jumpAmount: 6 } } },
+              __meta: { date: 1 },
+            },
+          ],
+        },
+      })
+    ).toEqual([]);
+  });
+});
+
+describe('applyCharacterSaveEntry (p846 Phase 3)', () => {
+  const character = {
+    name: 'Runner',
+    controller: {
+      kind: 'DYNAMIC_CHARACTER' as const,
+      params: { bodyPlan: 'HUMANOID_CAPSULE', config: { height: 1.8, jumpAmount: 5 } },
+    },
+    brain: {
+      kind: 'WORLD_FIXED' as const,
+      params: { bindings: 'default' as const, releaseGraceMs: 40 },
+    },
+    visual: VISUAL,
+    worldBounds: { action: 'DELETE' as const },
+  };
+
+  it('returns the character itself without an entry', () => {
+    expect(applyCharacterSaveEntry(character)).toBe(character);
+  });
+
+  it('merges a controller’s params and its config key by key, replacing the other fields', () => {
+    const result = applyCharacterSaveEntry(character, {
+      name: 'Saved',
+      controller: { kind: 'DYNAMIC_CHARACTER', params: { config: { jumpAmount: 6 } } },
+      worldBounds: { action: 'DISABLE' },
+      __meta: { date: 1 },
+    });
+    expect(result).toEqual({
+      ...character,
+      name: 'Saved',
+      controller: {
+        kind: 'DYNAMIC_CHARACTER',
+        params: { bodyPlan: 'HUMANOID_CAPSULE', config: { height: 1.8, jumpAmount: 6 } },
+      },
+      worldBounds: { action: 'DISABLE' },
+    });
+    expect(result).not.toHaveProperty('__meta');
+    // The asset is unchanged
+    expect(character.controller.params.config.jumpAmount).toBe(5);
+  });
+
+  it('merges a brain’s params of its kind, a player brain’s input replacing both inputs', () => {
+    expect(
+      applyCharacterSaveEntry(character, {
+        brain: { kind: 'WORLD_FIXED', params: { inputMap: 'walk' } },
+      }).brain
+    ).toEqual({ kind: 'WORLD_FIXED', params: { inputMap: 'walk', releaseGraceMs: 40 } });
+    expect(
+      applyCharacterSaveEntry(character, {
+        brain: { kind: 'WORLD_FIXED', params: { releaseGraceMs: 0 } },
+      }).brain
+    ).toEqual({ kind: 'WORLD_FIXED', params: { bindings: 'default', releaseGraceMs: 0 } });
+  });
+
+  it('replaces a controller or brain of another kind whole', () => {
+    const result = applyCharacterSaveEntry(character, {
+      controller: { kind: 'HOVER', params: { height: 2 } },
+      brain: { kind: 'TANK', params: { inputMap: 'tank' } },
+    });
+    expect(result.controller).toEqual({ kind: 'HOVER', params: { height: 2 } });
+    expect(result.brain).toEqual({ kind: 'TANK', params: { inputMap: 'tank' } });
+  });
+});
+
+describe("a scene's characters (p846 Phase 3)", () => {
+  const { characters } = characterSchemaPart.scene;
+  const getSceneIssues = (value: unknown) => {
+    const result = characters.safeParse(value);
+    if (result.success) return [];
+    return expandUnionIssues(result.error.issues).map(
+      (issue) => `${issue.path.join('.')}: ${issue.message}`
+    );
+  };
+
+  it('takes an asset id or a character inline, a pose and a brain or null', () => {
+    expect(
+      getSceneIssues([
+        {
+          id: 'runner1',
+          character: 'beakedRunner',
+          position: { x: 1, y: 0, z: -2 },
+          rotation: { x: 0, y: Math.PI, z: 0 },
+          brain: null,
+        },
+        {
+          id: 'runner2',
+          name: 'Second',
+          character: { controller: { kind: 'DYNAMIC_CHARACTER' }, visual: VISUAL },
+          brain: { kind: 'TANK', params: { bindings: 'default' } },
+        },
+      ])
+    ).toEqual([]);
+  });
+
+  it('refuses an id twice, an inline save entry and a brain’s bad params', () => {
+    const inline = { controller: { kind: 'DYNAMIC_CHARACTER' }, visual: VISUAL };
+    expect(
+      getSceneIssues([
+        { id: 'a', character: 'x' },
+        { id: 'a', character: 'x' },
+      ])
+    ).toEqual(["1.id: The character 'a' is listed more than once."]);
+    expect(getSceneIssues([{ id: 'a', character: { ...inline, __saveData: {} } }])).toEqual([
+      '0.character: Unrecognized key: "__saveData"',
+    ]);
+    expect(
+      getSceneIssues([{ id: 'a', character: 'x', brain: { kind: 'TANK', params: {} } }])
+    ).toEqual([
+      "0.brain.params: A player brain needs its bindings ('default' for the engine's set) or an inputMap.",
+    ]);
+  });
+});

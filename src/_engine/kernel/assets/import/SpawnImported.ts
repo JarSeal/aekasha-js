@@ -1,6 +1,8 @@
 import * as THREE from 'three/webgpu';
 import { lerror, lwarn } from '../../../utils/Logger';
-import { getEntityIdByAppId } from '../../ecs/ECS';
+import { getECSWorld, getEntityIdByAppId } from '../../ecs/ECS';
+import { ComponentType } from '../../ecs/ECSCoreComponents';
+import { addToGroupEntity, createGroupEntity } from '../../scene/Group';
 import { getGeometryRegistry } from '../Geometry';
 import { getMaterial } from '../Material';
 import { createMeshEntity, type MeshProps } from '../../mesh/Mesh';
@@ -93,6 +95,32 @@ const toSpawnNodes = (
   return nodes;
 };
 
+/** A grouped spawn's group entity, at the root transform, with the pieces' app id prefix (none:
+ * a generated one) and the spawn's entity options */
+const createImportGroup = (params: SpawnImportedParams, appId: string | undefined) => {
+  const { position, rotation, quaternion: q } = params.transform ?? {};
+  return createGroupEntity(
+    {
+      appId,
+      position,
+      rotation,
+      quaternion: q ? new THREE.Quaternion(q.x, q.y, q.z, q.w) : undefined,
+    },
+    { ...params.entityOpts, appId }
+  );
+};
+
+/** Warns once per spawn about what a grouped spawn leaves out of the nodes' custom props */
+const warnGroupedLeftOut = (importId: string, nodes: ImportSpawnNode[]) => {
+  const leftOut = nodes
+    .filter((node) => node.props.isPhysObj || node.props.merge || node.info.instances)
+    .map((node) => node.info.nodeName);
+  if (!leftOut.length) return;
+  lwarn(
+    `spawnImportedAsset: a grouped spawn of "${importId}" leaves out its nodes' physics, GPU instances and merges (${leftOut.join(', ')}): they wouldn't follow the group. Their meshes (a keepMesh one's, an instanced node's once) are in it.`
+  );
+};
+
 const MATRIX_SIZE = 16;
 
 /** A node's instances in world space: its composed transform applied to each */
@@ -129,6 +157,8 @@ const getMeshProps = (
  * fields, `merge` and physics don't; its cells are made once their code has loaded (with the first
  * such node), none when the scene was left meanwhile. Without `instancing()` it warns once and
  * draws the geometry once, at the node. A point cloud (`aekScatterPoints`) spawns nothing: it's a scatter's data.
+ * With `group`, the pieces are children of one group entity at the root transform instead (their
+ * physics, GPU instances and merges left out), so moving it moves them all.
  * @param manifestOrId an import's manifest, or the id of an imported asset
  * @param params the root transform, the material, and the mesh and physics overrides
  * @returns the created entities (none, with an error logged, for an id that isn't imported)
@@ -161,9 +191,14 @@ export const spawnImportedAsset = async (
   // Claimed for the scene spawning it (its collider-only geometries take no refs), see AssetOwners
   retagImportedAsset(manifest.id);
 
-  const nodes = toSpawnNodes(manifest, params);
+  const { group: isGrouped } = params;
+  // A group is at the root transform, its pieces under it at their own
+  const nodes = toSpawnNodes(manifest, isGrouped ? { ...params, transform: undefined } : params);
   let appIdPrefix: string | undefined = params.entityOpts?.appId ?? manifest.id;
-  if (nodes.length && getEntityIdByAppId(`${appIdPrefix}/${nodes[0].localName}`) !== undefined) {
+  if (
+    (nodes.length && getEntityIdByAppId(`${appIdPrefix}/${nodes[0].localName}`) !== undefined) ||
+    (isGrouped && getEntityIdByAppId(appIdPrefix) !== undefined)
+  ) {
     lwarn(
       `spawnImportedAsset: entities with the appId prefix "${appIdPrefix}" already exist, so this spawn of "${manifest.id}" gets generated appIds. Pass a distinct entityOpts.appId for stable ones.`
     );
@@ -187,8 +222,11 @@ export const spawnImportedAsset = async (
       .flatMap(({ nodes: group }) => group)
   );
 
+  const groupEntityId = isGrouped ? createImportGroup(params, appIdPrefix) : undefined;
+  if (isGrouped) warnGroupedLeftOut(manifest.id, nodes);
+
   const meshEntityIds: number[] = [];
-  const spawnInstances = getImportInstancesSpawn();
+  const spawnInstances = isGrouped ? null : getImportInstancesSpawn();
   const instancedNodes = new Set<ImportSpawnNode>();
   /** The GPU instances' spawns, each with its place in `meshEntityIds` */
   const instanceSpawns: { at: number; spawn: ImportInstancesSpawn }[] = [];
@@ -223,7 +261,7 @@ export const spawnImportedAsset = async (
       });
       return;
     }
-    if (instances) {
+    if (instances && !isGrouped) {
       warnMissingImportExtension(
         'instancing',
         'spawnImportedAsset (a node of GPU instances; drawn once, at the node)'
@@ -241,15 +279,20 @@ export const spawnImportedAsset = async (
         position: meshProps?.position ?? node.position,
         quaternion: hasTransformOverride ? meshProps?.quaternion : node.quaternion,
         scale: meshProps?.scale ?? node.scale,
-        merge:
-          meshProps?.merge ??
-          node.props.merge ??
-          (movingNodes.has(node) ? undefined : params.merge),
+        merge: isGrouped
+          ? undefined
+          : meshProps?.merge ??
+            node.props.merge ??
+            (movingNodes.has(node) ? undefined : params.merge),
         appId,
       },
-      { ...params.entityOpts, appId }
+      { ...params.entityOpts, appId, ...(isGrouped ? { doNotAddToScene: true } : {}) }
     );
     meshEntityIds.push(node.entityId);
+    if (groupEntityId !== undefined) {
+      const object = getECSWorld().getComponent(node.entityId, ComponentType.OBJECT3D)?.value;
+      if (object) addToGroupEntity(groupEntityId, object);
+    }
   });
   if (spawnInstances && instanceSpawns.length) {
     // Their code loads with the first: each node's cells go in at its place, the last first
@@ -264,7 +307,7 @@ export const spawnImportedAsset = async (
   const physicsNodes = instancedNodes.size
     ? nodes.filter((node) => !instancedNodes.has(node))
     : nodes;
-  if (physicsNodes.some((node) => node.props.isPhysObj)) {
+  if (!isGrouped && physicsNodes.some((node) => node.props.isPhysObj)) {
     const spawnPhysics = getImportPhysicsSpawn();
     if (spawnPhysics) {
       physicsEntityIds = await spawnPhysics({
@@ -275,5 +318,9 @@ export const spawnImportedAsset = async (
       });
     } else warnMissingImportExtension('physics', 'spawnImportedAsset (a node with physics)');
   }
-  return { meshEntityIds, physicsEntityIds };
+  return {
+    meshEntityIds,
+    physicsEntityIds,
+    ...(groupEntityId !== undefined ? { groupEntityId } : {}),
+  };
 };

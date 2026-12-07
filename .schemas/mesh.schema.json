@@ -69,28 +69,28 @@
       "type": "object",
       "properties": {
         "appId": {
-          "$ref": "#/definitions/__schema342"
+          "$ref": "#/definitions/__schema343"
         },
         "disabled": {
-          "$ref": "#/definitions/__schema344"
+          "$ref": "#/definitions/__schema345"
         },
         "persistent": {
-          "$ref": "#/definitions/__schema346"
+          "$ref": "#/definitions/__schema347"
         },
         "doNotAddToScene": {
-          "$ref": "#/definitions/__schema348"
+          "$ref": "#/definitions/__schema349"
         },
         "userData": {
-          "$ref": "#/definitions/__schema350"
-        },
-        "debugData": {
           "$ref": "#/definitions/__schema351"
         },
-        "spatialIndex": {
+        "debugData": {
           "$ref": "#/definitions/__schema352"
         },
+        "spatialIndex": {
+          "$ref": "#/definitions/__schema353"
+        },
         "ecsFrustumCullingEnabled": {
-          "$ref": "#/definitions/__schema354"
+          "$ref": "#/definitions/__schema355"
         }
       },
       "additionalProperties": false,
@@ -107,7 +107,7 @@
       "description": "Per scene id, its save entries, newest first: the gatherer applies only the first, over the asset. Written by the debugger and the dev files.",
       "allOf": [
         {
-          "$ref": "#/definitions/__schema356"
+          "$ref": "#/definitions/__schema357"
         }
       ]
     }
@@ -3679,100 +3679,104 @@
       "type": "object",
       "properties": {
         "action": {
-          "type": "string",
-          "enum": [
-            "DELETE",
-            "DISABLE"
-          ],
-          "description": "What happens to its entity when its body leaves the world bounds."
+          "$ref": "#/definitions/__schema342"
         }
       },
       "required": [
         "action"
       ],
-      "additionalProperties": false
+      "additionalProperties": false,
+      "description": "The entity's own action when its body leaves the scene's world bounds. A box of its own or a callback needs code (setEntityWorldBounds)."
     },
     "__schema342": {
+      "type": "string",
+      "enum": [
+        "DELETE",
+        "DISABLE"
+      ],
+      "description": "What happens to its entity when its body leaves the world bounds."
+    },
+    "__schema343": {
       "description": "The entity's app id, for getEntityIdByAppId. Default: a generated UUID.",
       "allOf": [
         {
-          "$ref": "#/definitions/__schema343"
+          "$ref": "#/definitions/__schema344"
         }
       ]
     },
-    "__schema343": {
+    "__schema344": {
       "type": "string"
     },
-    "__schema344": {
+    "__schema345": {
       "description": "Creates the entity disabled.",
       "allOf": [
         {
-          "$ref": "#/definitions/__schema345"
+          "$ref": "#/definitions/__schema346"
         }
       ]
     },
-    "__schema345": {
+    "__schema346": {
       "type": "boolean"
     },
-    "__schema346": {
+    "__schema347": {
       "description": "Keeps the entity on a scene switch. A scene's JSON entity needs an app id: later loads reuse it with its first props.",
       "allOf": [
         {
-          "$ref": "#/definitions/__schema347"
+          "$ref": "#/definitions/__schema348"
         }
       ]
     },
-    "__schema347": {
+    "__schema348": {
       "type": "boolean"
     },
-    "__schema348": {
+    "__schema349": {
       "description": "Leaves the entity's object out of the root scene.",
       "allOf": [
         {
-          "$ref": "#/definitions/__schema349"
+          "$ref": "#/definitions/__schema350"
         }
       ]
     },
-    "__schema349": {
+    "__schema350": {
       "type": "boolean"
     },
-    "__schema350": {
+    "__schema351": {
       "allOf": [
         {
           "$ref": "#/definitions/__schema79"
         }
       ]
     },
-    "__schema351": {
+    "__schema352": {
       "allOf": [
         {
           "$ref": "#/definitions/__schema7"
         }
       ]
     },
-    "__schema352": {
+    "__schema353": {
       "description": "false keeps a mesh or a point or spot light out of the spatial index.",
       "allOf": [
         {
-          "$ref": "#/definitions/__schema353"
+          "$ref": "#/definitions/__schema354"
         }
       ]
     },
-    "__schema353": {
+    "__schema354": {
       "type": "boolean"
     },
-    "__schema354": {
+    "__schema355": {
       "description": "A mesh's TAG_FRUSTUM_CULLED follows the camera's frustum, for gameplay systems to read (not three's render culling).",
       "allOf": [
         {
-          "$ref": "#/definitions/__schema355"
+          "$ref": "#/definitions/__schema356"
         }
       ]
     },
-    "__schema355": {
+    "__schema356": {
       "type": "boolean"
     },
-    "__schema356": {
+    "__schema357": {
       "type": "object",
       "propertyNames": {
         "type": "string"

@@ -23,6 +23,8 @@ import { createCharacter, getCharacterById } from './Character';
 import { createDynamicCharacter } from './controllers/dynamic/DynamicCharacter';
 import { registerBrainKind, unregisterBrainKind } from './ActorKinds';
 import type { CharacterBrainSpec } from './ActorTypes';
+import { HUMANOID_CAPSULE } from './CharacterBodyPlans';
+import { registerCharacterBodyPlan, unregisterCharacterBodyPlan } from './CharacterRegistries';
 
 let world: ECSWorld;
 beforeAll(() => {
@@ -114,5 +116,30 @@ describe("a character's own world bounds (p102)", () => {
     const { object } = createVisual('unbounded');
     await createCharacter(charOpts('unbounded', object));
     expect(physics.opts).not.toHaveProperty('worldBounds');
+  });
+});
+
+// p846 Phase 1
+describe("createDynamicCharacter's bodyPlan", () => {
+  it('makes the body from the plan registered under the id', async () => {
+    const getDimensions = vi.fn(HUMANOID_CAPSULE.getDimensions);
+    registerCharacterBodyPlan('TEST_PLAN', { ...HUMANOID_CAPSULE, getDimensions });
+    const { entityId, object } = createVisual('planned');
+    // Stopped at its body's create: past it, the controller needs a real body
+    physics.during = () => world.deleteEntity(entityId);
+    await expect(
+      createDynamicCharacter({ id: 'planned', visual: object, bodyPlan: 'TEST_PLAN' })
+    ).rejects.toThrow(/was deleted while its body was created/);
+    expect(getDimensions).toHaveBeenCalledTimes(1);
+    unregisterCharacterBodyPlan('TEST_PLAN');
+  });
+
+  it('throws on an id nobody registered, before the body', async () => {
+    const { object } = createVisual('unplanned');
+    physics.opts = undefined;
+    await expect(
+      createDynamicCharacter({ id: 'unplanned', visual: object, bodyPlan: 'NOPE' })
+    ).rejects.toThrow(/Unknown body plan 'NOPE' \(character 'unplanned'\)/);
+    expect(physics.opts).toBeUndefined();
   });
 });

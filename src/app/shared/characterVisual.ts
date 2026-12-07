@@ -13,7 +13,7 @@ import {
   getMeshByAppId,
   loadTextureAsync,
 } from 'aekasha';
-import type { CharacterCrouchPose } from 'aekasha/character';
+import type { CharacterCrouchPose, CharacterVisualFactory } from 'aekasha/character';
 
 const _pose: CharacterCrouchPose = {
   pivot: { x: 0, y: 0, z: 0 },
@@ -147,4 +147,23 @@ export const createCharacterVisualAsync = async ({
     getGroupByAppId(rootAppId),
     `Could not find the character visual's root "${rootAppId}".`
   );
+};
+
+/**
+ * The `beakedCapsule` visual factory (`AppECSPlugins.ts` registers it), which a character asset's
+ * `visual` names: {@link createCharacterVisualAsync} keyed by the character's id, at its size.
+ * Its one param is `beakColor` (a CSS colour, `#333` by default); a param of another type throws,
+ * which the spawn logs naming the character.
+ */
+export const createBeakedCapsuleVisualAsync: CharacterVisualFactory = async (
+  params,
+  { characterId, height, radius }
+) => {
+  const { beakColor = '#333' } = params;
+  if (typeof beakColor !== 'string') {
+    throw new Error(
+      `beakedCapsule: params.beakColor is a CSS colour string, got ${JSON.stringify(beakColor)}.`
+    );
+  }
+  return createCharacterVisualAsync({ key: characterId, height, radius, beakColor });
 };

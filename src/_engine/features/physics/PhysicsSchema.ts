@@ -67,6 +67,22 @@ export type SceneWorldBounds = z.infer<typeof SceneWorldBoundsSchema>;
 // geometry), and without the body's pose: a mesh's body starts at the mesh, a scene entry's at
 // its `position`.
 
+/**
+ * An entity's own world bounds as data: `EntityWorldBounds`' action without a box of its own or a
+ * callback (code: `setEntityWorldBounds`). A physics object's `worldBounds` and a character
+ * asset's.
+ */
+export const EntityWorldBoundsDataSchema = z
+  .strictObject({
+    /** What happens to its entity when its body leaves the world bounds. */
+    action: z
+      .enum(['DELETE', 'DISABLE'])
+      .describe('What happens to its entity when its body leaves the world bounds.'),
+  })
+  .describe(
+    "The entity's own action when its body leaves the scene's world bounds. A box of its own or a callback needs code (setEntityWorldBounds)."
+  );
+
 const RIGID_TYPES = ['FIXED', 'DYNAMIC', 'POS_BASED', 'VELO_BASED'] as const;
 const COMBINE_RULES = ['MAX', 'MULTIPLY', 'MIN', 'AVERAGE'] as const;
 const TIERS = ['FULL', 'STATIC', 'DISABLED'] as const;
@@ -321,17 +337,9 @@ const PHYSICS_OBJECT_FIELDS = {
     .optional()
     .describe("A DYNAMIC body's simulation tier (needs the physicsTiers() feature)."),
   /** A `DYNAMIC` body's own world bounds action, over the scene's. */
-  worldBounds: z
-    .strictObject({
-      /** What happens to its entity when its body leaves the world bounds. */
-      action: z
-        .enum(['DELETE', 'DISABLE'])
-        .describe('What happens to its entity when its body leaves the world bounds.'),
-    })
-    .optional()
-    .describe(
-      "A DYNAMIC body's own action when it leaves the scene's world bounds. A box of its own or a callback needs code (setEntityWorldBounds)."
-    ),
+  worldBounds: EntityWorldBoundsDataSchema.optional().describe(
+    "A DYNAMIC body's own action when it leaves the scene's world bounds. A box of its own or a callback needs code (setEntityWorldBounds)."
+  ),
 };
 
 /** Fails a tier or world bounds on a body that isn't `DYNAMIC` (the runtime would ignore them) */

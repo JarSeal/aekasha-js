@@ -1,5 +1,6 @@
-import { afterEach, describe, expect, expectTypeOf, it, vi } from 'vitest';
+import { afterEach, describe, expect, expectTypeOf, it, onTestFinished, vi } from 'vitest';
 import { playActionRecording } from '../../../kernel/input/ActionRecording';
+import { setInputScope } from '../../../kernel/input/InputState';
 import {
   createActionMapFromData,
   getActionMap,
@@ -13,6 +14,8 @@ import type { ActorBrain } from '../ActorTypes';
 import {
   createTankBrain,
   createWorldFixedBrain,
+  DEFAULT_DIRECTIONAL_BRAIN_BINDINGS,
+  DEFAULT_TANK_BRAIN_BINDINGS,
   getPlayerBrainActionMapId,
   type DirectionalBrainMoveActions,
   type PlayerBrainInputMapId,
@@ -261,6 +264,21 @@ describe('inputMap', () => {
       '"run" is AXIS_1D, where the brain reads BUTTON'
     );
     expect(getActionMaps()).toHaveLength(count + 1);
+  });
+
+  it('reads the engine’s default bindings for `bindings: "default"`', () => {
+    // Real bindings: no device listeners in Node
+    setInputScope('NONE');
+    onTestFinished(() => setInputScope('WINDOW'));
+    brain = createTankBrain({ bindings: 'default' }, 'brainTest');
+    const tankMap = getActionMap(getPlayerBrainActionMapId('brainTest'))!;
+    expect(tankMap.getBindings('turn')).toEqual(DEFAULT_TANK_BRAIN_BINDINGS.turn);
+    expect(tankMap.getBindings('jump')).toEqual(DEFAULT_TANK_BRAIN_BINDINGS.jump);
+    brain.dispose?.();
+    brain = createWorldFixedBrain({ bindings: 'default' }, 'brainTest');
+    const map = getActionMap(getPlayerBrainActionMapId('brainTest'))!;
+    expect(map.getBindings('move')).toEqual(DEFAULT_DIRECTIONAL_BRAIN_BINDINGS.move);
+    expect(map.getBindings('crouch')).toEqual(DEFAULT_DIRECTIONAL_BRAIN_BINDINGS.crouch);
   });
 
   it('types the ids of the maps that have the brain’s actions', () => {

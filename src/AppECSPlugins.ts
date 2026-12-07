@@ -8,6 +8,7 @@ import {
   registerMovingPlatformSystem,
   registerFollowObjectCameraRigSystem,
 } from 'aekasha/toolkit/ecs';
+import { registerCharacterVisualFactory } from 'aekasha/character';
 import { setFogColorSource, setFogSunSource } from 'aekasha/fog';
 import { getSkyHorizonColor, getSunDirection, getSunElevation } from 'aekasha/skybox';
 import { setSurfaceSunSource } from 'aekasha/surface';
@@ -39,6 +40,11 @@ export const appECSPlugins: EngineFeature = {
     // The app's brain kinds (a brain goes with its character, so no scene adds a system for it)
     registerGymDummyBrain();
     registerCourseScriptBrain();
+    // The app's character visual (`beakedCapsule`), which character assets name; its module
+    // loads with the first character made with it
+    registerCharacterVisualFactory('beakedCapsule', async (params, context) =>
+      (await import('./app/shared/characterVisual')).createBeakedCapsuleVisualAsync(params, context)
+    );
     // The toolkit's terrain block generators (`noiseTerrain`, `rulesTerrain`), which blocks name
     registerTerrainGenerators();
     // The toolkit's terrain scatter generator (`terrainScatter`), which scatters name

@@ -14,11 +14,24 @@ export {
   getBrainKinds,
   getControllerKinds,
   registerBrainKind,
+  registerCharacterBrainParamsSchema,
+  registerCharacterControllerParamsSchema,
   registerControllerKind,
   unregisterBrainKind,
+  unregisterCharacterBrainParamsSchema,
+  unregisterCharacterControllerParamsSchema,
   unregisterControllerKind,
 } from './ActorKinds';
-export type { CreateCharacterOfKindOpts } from './ActorKinds';
+export type { ControllerKindOpts, CreateCharacterOfKindOpts } from './ActorKinds';
+export {
+  getCharacterBodyPlanIds,
+  getCharacterVisualFactoryIds,
+  registerCharacterBodyPlan,
+  registerCharacterVisualFactory,
+  unregisterCharacterBodyPlan,
+  unregisterCharacterVisualFactory,
+} from './CharacterRegistries';
+export type { CharacterVisualFactory, CharacterVisualFactoryContext } from './CharacterRegistries';
 export type {
   ActorBrain,
   ActorController,
@@ -65,6 +78,10 @@ export type {
   TankBrainParams,
   WorldFixedBrainParams,
   WorldFixedBrainTurnParams,
+} from './brains/PlayerBrains';
+export {
+  DEFAULT_DIRECTIONAL_BRAIN_BINDINGS,
+  DEFAULT_TANK_BRAIN_BINDINGS,
 } from './brains/PlayerBrains';
 export { createDynamicCharacter } from './controllers/dynamic/DynamicCharacter';
 export type {

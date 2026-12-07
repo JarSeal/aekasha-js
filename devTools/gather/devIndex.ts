@@ -175,6 +175,7 @@ export const buildDevIndex = (ctx: GatherContext, reg: Registries): DevIndexRow[
     });
   }
   addAll('inputMap', reg.inputMaps);
+  addAll('character', reg.characters);
   addAll('scatter', reg.scatters);
   addAll('decalSet', reg.decalSets);
   addAll('terrainBlock', reg.terrainBlocks);

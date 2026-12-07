@@ -39,6 +39,7 @@ import type {
 import type { SceneFontDef } from '../../features/text/FontSchema';
 import type { TextEntityDef } from '../../features/text/TextSchema';
 import type { DecalEntityDef } from '../../features/decals/DecalSchema';
+import type { SceneCharacterDef } from '../../features/character/CharacterSchema';
 
 /** A scene looper: called once per frame with the frame's delta (seconds). */
 export type Looper = (delta: number) => void;
@@ -157,6 +158,10 @@ export type SceneData = {
   /** The scene's placed decals (the gatherer added their materials to `materials`; the `decals()`
    * feature makes them after the scene's JSON lights and meshes). */
   decals?: DecalEntityDef[];
+  /** The scene's characters (the gatherer resolved their assets and added a mesh visual's
+   * geometry and material to `geometries` and `materials`; the `character()` feature makes them
+   * after the scene's JSON lights and meshes, before its first physics step). */
+  characters?: SceneCharacterDef[];
   // p607 D10
   /** The features this scene's data needs (the gatherer's manifest): `InitEngine`
    * fails when its `features` doesn't list one. */

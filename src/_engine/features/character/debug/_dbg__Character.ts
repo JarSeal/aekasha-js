@@ -13,7 +13,9 @@ import type { PropertyGridItem } from '../../../ui/forms/PropertyGridItems';
 import {
   createDebugWindowGrid,
   getEntityInfoItems,
+  getFileRowItem,
   getInfoRowItem,
+  getOriginRowItem,
 } from '../../../debug/_dbg__DebugWindowGrid';
 import { getBodyPoseItems } from '../../physics/debug/_dbg__BodyPoseItems';
 import { IS_DEBUG_ENV } from '../../../kernel/config/Config';
@@ -55,6 +57,18 @@ import {
   setCharacterGizmosPinned,
   syncCharacterGizmoPins,
 } from './_dbg__CharacterGizmos';
+
+import { registerCreateForm } from '../../../debug/CreateForms';
+import {
+  getBrainKinds,
+  getCharacterBrainParamsSchema,
+  getCharacterControllerParamsSchema,
+  getControllerKinds,
+} from '../ActorKinds';
+import { getCharacterBodyPlanIds, getCharacterVisualFactoryIds } from '../CharacterRegistries';
+import { DEFAULT_CONFIG } from '../controllers/dynamic/DynamicCharacterData';
+import { createCharacterCreateForm } from './_dbg__CharacterCreateForm';
+import { findCharacterSources, registerCharacterSaveSource } from './_dbg__CharacterSave';
 
 export { _applySavedCharacterConfig } from './_dbg__CharacterConfigOverrides';
 
@@ -119,6 +133,32 @@ const getCharacterInfoItems = (character: CharacterObject): PropertyGridItem[] =
     getInfoRowItem('Brain', character.brain?.kind ?? '- (code)'),
     getInfoRowItem('Control mode', character.controlMode),
     getInfoRowItem('Visual ID', String(character.visualId)),
+    ...getCharacterSourceItems(character),
+  ];
+};
+
+// p846 D4
+/** Where the character was declared: its origin, and for a scene JSON's its asset's file (where
+ * "Character config" saves its config) and its entry in the scene JSON (its pose), read on every
+ * refresh; an inline one's File is its entry */
+const getCharacterSourceItems = (character: CharacterObject): PropertyGridItem[] => {
+  const debugData = getECSWorld().getComponent(character.entityId, ComponentType.DEBUG_DATA);
+  const getSources = () => {
+    const sceneId = getCurrentSceneId();
+    return debugData?.source === 'SCENE_JSON' && sceneId
+      ? findCharacterSources(sceneId, character.id)
+      : { asset: null, entry: null };
+  };
+  return [
+    getOriginRowItem(debugData?.source),
+    getFileRowItem('File', () => {
+      const { asset, entry } = getSources();
+      return asset ?? entry;
+    }),
+    getFileRowItem('Scene entry', () => {
+      const { asset, entry } = getSources();
+      return asset ? entry : null;
+    }),
   ];
 };
 
@@ -275,6 +315,21 @@ const createClearSavedConfigButton = () =>
 
 export const _createCharactersDebuggerGUI = () => {
   if (!IS_DEBUG_ENV) return;
+  // p846 D4: a character asset, from the Plus tool and the tab's Create button, and its config
+  // edits saved into its JSON
+  registerCharacterSaveSource();
+  registerCreateForm({
+    ...createCharacterCreateForm({
+      getControllerKinds,
+      getBrainKinds,
+      getBodyPlanIds: getCharacterBodyPlanIds,
+      getVisualFactoryIds: getCharacterVisualFactoryIds,
+      getBrainParamsSchema: getCharacterBrainParamsSchema,
+      getControllerParamsSchema: getCharacterControllerParamsSchema,
+      configDefaults: DEFAULT_CONFIG,
+    }),
+    tabIds: [CHARACTERS_TAB_ID],
+  });
   createDebuggerTab({
     id: CHARACTERS_TAB_ID,
     title: 'Character controls',

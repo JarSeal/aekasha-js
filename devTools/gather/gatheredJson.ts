@@ -6,6 +6,7 @@ import path from 'path';
 import type z from 'zod';
 import {
   CameraAssetSchema,
+  CharacterAssetSchema,
   DecalSetAssetSchema,
   FogAssetSchema,
   FontAssetSchema,
@@ -53,6 +54,7 @@ export const GATHERED_SUFFIXES = {
   decalSet: '.decalSet.json',
   font: '.font.json',
   inputMap: '.inputMap.json',
+  character: '.character.json',
 } as const;
 
 /** A gathered JSON's type, by its suffix */
@@ -83,6 +85,7 @@ const GATHERED_SCHEMAS: Record<GatheredJsonType, z.ZodType> = {
   decalSet: DecalSetAssetSchema,
   font: FontAssetSchema,
   inputMap: InputMapAssetSchema,
+  character: CharacterAssetSchema,
 };
 
 // The gathered types without per-scene `__saveData`
@@ -130,10 +133,18 @@ export const expandUnionIssues = (issues: ZodIssue[]): ZodIssue[] =>
       );
     }
     if (issue.code !== 'invalid_union') return [issue];
+    // A discriminated union's unknown discriminator is a mismatch wherever its path is
     const isTypeMismatch = (branchIssue: ZodIssue) =>
-      !branchIssue.path.length &&
-      (branchIssue.code === 'invalid_type' || branchIssue.code === 'invalid_value');
-    const matching = issue.errors.filter((branch) => !branch.every(isTypeMismatch));
+      (!branchIssue.path.length &&
+        (branchIssue.code === 'invalid_type' || branchIssue.code === 'invalid_value')) ||
+      (branchIssue.code === 'invalid_union' && 'discriminator' in branchIssue);
+    const branches = issue.errors.filter((branch) => !branch.every(isTypeMismatch));
+    // Branches that fail the same way (an unknown key of a field they share) are one
+    const toKey = (branch: ZodIssue[]) =>
+      JSON.stringify(branch.map(({ path: p, message }) => [p, message]));
+    const matching = branches.filter(
+      (branch, i) => branches.findIndex((other) => toKey(other) === toKey(branch)) === i
+    );
     if (matching.length !== 1) return [issue];
     return expandUnionIssues(
       matching[0].map((branchIssue) => ({

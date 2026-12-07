@@ -45,6 +45,7 @@ import { readScatters } from './scatters';
 import { readTerrainBlocks } from './terrainBlocks';
 import { readFonts } from './fonts';
 import { checkInputMapGroups, readInputMaps } from './inputMaps';
+import { readCharacters } from './characters';
 
 /** The material and PostFX ids the shipped scenes list: their TSL files get loaders (a
  * production build leaves the debug scenes out, and their files with them, p619 G6) */
@@ -245,6 +246,8 @@ export const readRegistries = (ctx: GatherContext): Registries => {
   readFonts(ctx, reg, taken);
   readInputMaps(ctx, reg, taken);
   checkInputMapGroups(ctx, reg);
+  // After the meshes, the imports and the input maps: a character names them
+  readCharacters(ctx, reg, taken);
   readScatters(ctx, reg, taken);
   // After the materials and the imports: a decal set names them
   readDecalSets(ctx, reg, taken);

@@ -2,7 +2,8 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { describe, expect, test } from 'vitest';
-import { isGatheredJsonFile, validateGatheredJson } from './gatheredJson';
+import z from 'zod';
+import { expandUnionIssues, isGatheredJsonFile, validateGatheredJson } from './gatheredJson';
 
 const REPO_ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..');
 const SRC = path.join(REPO_ROOT, 'src');
@@ -159,4 +160,45 @@ describe('an id from the file name', () => {
       expect(validateGatheredJson(file, { ...json, id: 5 })).not.toBeNull();
     }
   );
+});
+
+describe('expandUnionIssues', () => {
+  const messages = (schema: z.ZodType, value: unknown) => {
+    const result = schema.safeParse(value);
+    return result.success
+      ? []
+      : expandUnionIssues(result.error.issues).map((i) => `${i.path.join('.')}: ${i.message}`);
+  };
+  const spec = z.union([
+    z.discriminatedUnion('kind', [
+      z.strictObject({ kind: z.literal('A'), size: z.number().optional() }),
+      z.strictObject({ kind: z.literal('B') }),
+    ]),
+    z.strictObject({ kind: z.string(), params: z.record(z.string(), z.unknown()).optional() }),
+  ]);
+
+  test('shows the one branch past its type check', () => {
+    const optimize = z.union([z.literal(false), z.strictObject({ level: z.number() })]);
+    expect(messages(optimize, { level: 'x' })).toEqual([
+      'level: Invalid input: expected number, received string',
+    ]);
+  });
+
+  test('takes an unknown discriminator as a mismatch (p846)', () => {
+    expect(messages(spec, { kind: 'C', params: 3 })).toEqual([
+      'params: Invalid input: expected record, received number',
+    ]);
+  });
+
+  test('shows branches failing the same way once (p846)', () => {
+    // Both branches take kind A, and both refuse the key
+    expect(messages(spec, { kind: 'A', extra: 1 })).toEqual([': Unrecognized key: "extra"']);
+    const twoShapes = z.union([
+      z.strictObject({ a: z.number() }),
+      z.strictObject({ a: z.number(), b: z.string().optional() }),
+    ]);
+    expect(messages(twoShapes, { a: 1, c: 1 })).toEqual([': Unrecognized key: "c"']);
+    // Branches failing differently stay the union's
+    expect(messages(twoShapes, { a: 1, b: 2 })).toEqual([': Invalid input']);
+  });
 });
