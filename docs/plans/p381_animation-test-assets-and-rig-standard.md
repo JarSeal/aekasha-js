@@ -1,4 +1,4 @@
-Status: in progress | Phases 0-2 implemented, Phase 3 started
+Status: in progress | Phases 0-3 implemented
 Category: Animation, Assets
 Epic: p380_animation-epic.md
 Blocks: p382_skinned-import-and-pose-evaluator.md (its test models; the two share a branch)
@@ -527,7 +527,7 @@ masks are written against, and the asset pipeline's handling of skins and clips.
     floor meshopt's 16-bit rotations and 12-bit translations. The output 1,230,200 bytes (1.23 MB,
     budget 1.3), keyframes 63,521 (+880 against gltf-transform's).
 
-### Phase 3: The high-poly human
+### Phase 3: The high-poly human — done
 
 1. An MPFB2 human (about 20-30k triangles; MPFB's `default` skeleton, 163 bones with face, toe and
    finger bones: R2, Phase 0 step 6), generated through MCP with MPFB2's operators; its clothes and
@@ -651,6 +651,49 @@ masks are written against, and the asset pipeline's handling of skins and clips.
     clip while the library's moves under 0.15 m/s (the planted threshold itself), `Sprint_Loop` the
     most at 0.58. That's rotation-only retargeting keeping the human's own limb lengths; planting the
     feet is foot IK's (p385, p400), at runtime, not this bake's.
+- **Step 3, the role table, the imports and the encode:**
+  - **`mpfbHuman.rig.json`** (`ualMannequin.rig.json`'s provisional shape, `{ id, importedAsset,
+    roles }`): 59 roles, the retarget's map as roles (`ROOT` `ground`, `HIPS` `root`, `SPINE_1`-`3`
+    `spine04`/`02`/`01`, `NECK` `neck01`, `HEAD` `head`, per side `SHOULDER` `clavicle`, `UPPER_ARM`
+    `upperarm01`, `LOWER_ARM` `lowerarm01`, `HAND` `wrist`, the fingers' `_1`-`3`, `UPPER_LEG`
+    `upperleg01`, `LOWER_LEG` `lowerleg01`, `FOOT` `foot`), plus R3's optional **twist roles** for
+    MPFB's second segments: `UPPER_ARM_TWIST` `upperarm02`, `LOWER_ARM_TWIST` `lowerarm02`,
+    `UPPER_LEG_TWIST` `upperleg02`, `LOWER_LEG_TWIST` `lowerleg02`. **No `TOES`** (five toes, no
+    bone over them), so p384's schema makes `TOES` optional. Bones with no role (`spine05`, `spine03`,
+    `neck02`/`03`, `shoulder01`, the metacarpals, toes, face, `breast.L/R`): p384's masks need a rule
+    for them; the natural one is a bone's nearest ancestor with a role (`spine05` with `HIPS`'s
+    region, a toe with `FOOT`'s). Each role checked to name one of the skin's joints.
+  - **`mpfbHuman.importedAsset.json`**: `importTextures: true` (without it the pipeline drops a
+    GLB's textures, `"droppedTextures": 9`: the engine disposes glTF materials and registers no
+    textures, so a character's skinned import (p382) gets them only this way, as
+    `mpfbHuman/<texture>`), the base colours **ETC1S** (`optimize.textures.baseColor.codec`;
+    UASTC everywhere was 2.35 MB, ETC1S on the base colours 1.26 MB; the normal maps stay UASTC),
+    budget `downloadMB` 1.3. Output **2.89 → 1.26 MB**, VRAM 6.48 MB (the pipeline's worst-case
+    transcode), meshopt with 8-bit weights and no weight warning.
+  - **`mpfbHumanClips.importedAsset.json`**: the defaults (every clip, the three cleanups), budget
+    `downloadMB` 1.4. Output **9.32 → 1.37 MB**: channels 35,916 → 4,045 (31,871 constant),
+    keyframes 162 k → 69 k, sampler data 2.16 → 1.19 MB (the library's own: 1.23 MB; the
+    human's has 311 more channels, the spine and neck shares and the forearm twists).
+  - `yarn assets --only` takes one pattern per flag (`--only a --only b`): both build scripts' run
+    lines said `a,b`, fixed. A partial run keeps stale outputs (three lock entries for the human):
+    the full `yarn assets` before the commit prunes them.
+  - **The playback check** (`checkUalPlayback.py`'s `mpfb` part, about 20 s, no downloads; its
+    `library` part unchanged, its reference now played through the same `play()`): the encoded
+    clips on the encoded human against the baked clips' source GLB, every bone head of 164 at every
+    frame (`.cache/verify/ualPlayback/mpfb_report.json`). **The pose: within 0.73 mm** (`Roll`;
+    0.46 mm the median clip), the library's figure. **As played: 2.15 mm** at most (`Slide_Loop`'s
+    last frame), every bone off by the same amount: meshopt's exponential filter keeps 12 bits of
+    mantissa, so a root-motion translation of 8-16 m is stored on 1.95 mm steps (the human's slide
+    travels 8.963 m, scaled by the hips' ratio, stored as 8.961; the library's 9 m is a round number
+    the filter stores exactly). 0.02 % of the travel, an offset of the whole character, so harmless
+    for playback and root-motion speeds; **a pipeline follow-up**: keep the manifest root's
+    translation out of the filter (16-bit or float), since a longer clip loses more (3.9 mm steps
+    at 16-32 m).
+  - The walk at `Walk_Fwd_Loop`'s frame 10, from the encoded clips (the human drawn from its source
+    GLB: Blender's importer doesn't read the encoded one's KTX2 textures), beside Quaternius'
+    mannequin playing the library's:
+
+    ![The MPFB human in its retargeted Walk_Fwd_Loop beside Quaternius' mannequin](images/p381_mpfbWalkFrame.webp)
 
 ### Phase 4: The non-human tests
 

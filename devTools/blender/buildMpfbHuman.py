@@ -29,7 +29,7 @@ Nothing is saved as a .blend.
 Run (a Windows blender.exe from WSL2 takes `wslpath -w` paths; MPFB is enabled by the script, so
 --factory-startup is fine):
 blender -b --factory-startup --python-exit-code 1 --python buildMpfbHuman.py -- <repo root> [--renders <dir>] [human] [clips]
-then `yarn assets --only mpfbHuman,mpfbHumanClips`.
+then `yarn assets --only mpfbHuman --only mpfbHumanClips`.
 """
 
 import addon_utils

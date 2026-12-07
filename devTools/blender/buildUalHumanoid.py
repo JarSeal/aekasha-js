@@ -23,7 +23,7 @@ Nothing is saved as a .blend, and the packs' files are only read (`libraries.loa
 
 Run (a Windows blender.exe from WSL2 takes `wslpath -w` paths; the names pick the outputs):
 blender -b --factory-startup --python-exit-code 1 --python buildUalHumanoid.py -- <repo root> [--renders <dir>] [library] [mannequin] [aekasha]
-then `yarn assets --only ualHumanoid,ualMannequin,aekashaMannequin`.
+then `yarn assets --only ualHumanoid --only ualMannequin --only aekashaMannequin`.
 """
 
 import fnmatch

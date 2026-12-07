@@ -1,0 +1,14 @@
+{
+  "$schema": "../../../../../.schemas/importedAsset.schema.json",
+  "id": "mpfbHumanClips",
+  "fileName": "./mpfbHumanClips.glb",
+  "optimize": {
+    "budget": {
+      "downloadMB": 1.4
+    }
+  },
+  "debugData": {
+    "name": "MPFB human clips",
+    "description": "ualHumanoid's clips (Quaternius' Universal Animation Library 1 and 2, CC0) retargeted onto mpfbHuman's skeleton in Blender and baked per frame: the 73 clips under their library names, root motion on ground, the face and toe bones at rest; the skeleton, no mesh. Built from ualHumanoid.glb by devTools/blender/buildMpfbHuman.py (clips; the retarget in retarget.py)."
+  }
+}

@@ -11,15 +11,23 @@ their constant tracks stripped, meshopt's filters on), and measures what the enc
 - The renders: both mannequins side by side at `WALK`'s frame (EEVEE, on a floor), and a few frames
   of fast clips (`FAST`), into <out dir>.
 
-Run (a Windows blender.exe from WSL2 takes `wslpath -w` paths):
-blender -b --factory-startup --python-exit-code 1 --python checkUalPlayback.py -- <repo root> <out dir>
-after `yarn assets` (it reads the lock's outputs). The source/raw/ downloads are needed: the
-reference is the original actions.
+The `mpfb` part (p381 Phase 3 step 3) does the same for the MPFB human: its encoded clips
+(mpfbHumanClips) on its encoded import against the baked clips before the encode (the source GLB,
+mpfbHumanClips.glb, on its own import), every bone's head (`mpfb_report.json`), and a render of
+the human (its source GLB: the encoded one's KTX2 textures don't import) beside Quaternius'
+mannequin at `WALK`'s frame. It needs no downloads.
+
+Run (a Windows blender.exe from WSL2 takes `wslpath -w` paths; the names pick the parts, both by
+default):
+blender -b --factory-startup --python-exit-code 1 --python checkUalPlayback.py -- <repo root> <out dir> [library] [mpfb]
+after `yarn assets` (it reads the lock's outputs). The library part needs the source/raw/
+downloads: its reference is the original actions.
 """
 
 import json
 import math
 import os
+import re
 import sys
 
 import bpy
@@ -29,6 +37,9 @@ sys.dont_write_bytecode = True
 
 args = sys.argv[sys.argv.index("--") + 1 :]
 REPO_ROOT, OUT = args[0], args[1]
+PARTS = set(args[2:]) or {"library", "mpfb"}
+for part in PARTS - {"library", "mpfb"}:
+    raise SystemExit(f"Unknown part {part!r}: library or mpfb")
 os.makedirs(OUT, exist_ok=True)
 
 RAW = os.path.join(REPO_ROOT, "src", "toolkit", "animations", "ualHumanoid", "source", "raw")
@@ -37,6 +48,8 @@ SOURCES = {
     "library": "src/toolkit/animations/ualHumanoid/ualHumanoid.glb",
     "ualMannequin": "src/toolkit/models/characters/ualMannequin/ualMannequin.glb",
     "aekashaMannequin": "src/toolkit/models/characters/aekashaMannequin/aekashaMannequin.glb",
+    "mpfbHuman": "src/toolkit/models/characters/mpfbHuman/mpfbHuman.glb",
+    "mpfbHumanClips": "src/toolkit/models/characters/mpfbHuman/mpfbHumanClips.glb",
 }
 FPS = 30
 # The screenshot's clip and frame, and the fast clips rendered at a few frames
@@ -63,11 +76,21 @@ def read_outputs():
 
 def import_glb(path):
     """The GLB's objects, imported as the engine reads it: rest from the nodes, no bind pose guess"""
-    before = set(bpy.data.objects)
+    armature, meshes, _ = import_glb_actions(path)
+    return armature, meshes
+
+
+def import_glb_actions(path):
+    """`import_glb`, and the GLB's actions by their clip names (a name another import took first
+    gets Blender's `.001`, taken off here)"""
+    before, actions = set(bpy.data.objects), set(bpy.data.actions)
     bpy.ops.import_scene.gltf(filepath=path, guess_original_bind_pose=False, import_scene_as_collection=False)
     objects = [o for o in bpy.data.objects if o not in before]
     armature = next(o for o in objects if o.type == "ARMATURE")
-    return armature, [o for o in objects if o.type == "MESH"]
+    brought = {re.sub(r"\.\d{3}$", "", a.name): a for a in bpy.data.actions if a not in actions}
+    if armature.animation_data:
+        armature.animation_data_clear()
+    return armature, [o for o in objects if o.type == "MESH"], brought
 
 
 def reset_pose(armature):
@@ -97,26 +120,31 @@ def percentile(values, p):
     return ordered[min(len(ordered) - 1, int(len(ordered) * p))]
 
 
-def measure(scene, library_actions, mannequin, rig, rig_actions, names):
-    """Every clip's per-frame distance between the import's bone heads and the original rig's"""
+def measure(scene, library_actions, mannequin, rig, rig_actions, names, root=None):
+    """Every clip's per-frame distance between the import's bone heads and the reference rig's;
+    with `root` (a bone in both), also the pose's alone: each head relative to the root's, so an
+    offset of the whole skeleton (the root motion's translation) is left out"""
     report = {}
     for name, action in sorted(library_actions.items()):
         play(mannequin, action)
-        reset_pose(rig)
-        rig.animation_data.action = rig_actions[name]
+        play(rig, rig_actions[name])
         last = round(action.frame_range[1])
-        distances, worst = [], (0.0, "", 0)
+        distances, worst, pose_worst = [], (0.0, "", 0), 0.0
         for frame in range(0, last + 1):
             # Rigify's constraints settle on the second evaluation (p381 Phase 0)
             scene.frame_set(frame)
             scene.frame_set(frame)
             got = deform_heads(mannequin, names)
             want = deform_heads(rig, names)
+            if root:
+                offset = deform_heads(mannequin, [root])[0] - deform_heads(rig, [root])[0]
             for bone, a, b in zip(names, got, want):
                 d = (a - b).length
                 distances.append(d)
                 if d > worst[0]:
                     worst = (d, bone, frame)
+                if root:
+                    pose_worst = max(pose_worst, (a - b - offset).length)
         report[name] = {
             "frames": last + 1,
             "maxMm": round(worst[0] * 1000, 2),
@@ -124,7 +152,11 @@ def measure(scene, library_actions, mannequin, rig, rig_actions, names):
             "worstBone": worst[1],
             "worstFrame": worst[2],
         }
-        progress(f"{name}: max {report[name]['maxMm']} mm ({worst[1]} @{worst[2]}), p99 {report[name]['p99Mm']} mm")
+        line = f"{name}: max {report[name]['maxMm']} mm ({worst[1]} @{worst[2]}), p99 {report[name]['p99Mm']} mm"
+        if root:
+            report[name]["poseMaxMm"] = round(pose_worst * 1000, 2)
+            line += f", the pose alone {report[name]['poseMaxMm']} mm"
+        progress(line)
     return report
 
 
@@ -160,11 +192,14 @@ def shoot(scene, camera, target, path, distance=5.5):
     bpy.ops.render.render(write_still=True)
 
 
-def main():
-    outputs = read_outputs()
+def new_file():
     bpy.ops.wm.read_homefile(use_empty=True)
+    bpy.context.scene.render.fps, bpy.context.scene.render.fps_base = FPS, 1
+
+
+def check_library(outputs):
+    new_file()
     scene = bpy.context.scene
-    scene.render.fps, scene.render.fps_base = FPS, 1
 
     library, _ = import_glb(outputs["library"])
     library_actions = {a.name: a for a in bpy.data.actions}
@@ -220,4 +255,52 @@ def main():
     progress(f"renders and report.json in {OUT}")
 
 
-main()
+def check_mpfb(outputs):
+    """The MPFB human's encoded clips on its encoded import against the baked clips before the
+    encode, and the walk render"""
+    new_file()
+    scene = bpy.context.scene
+    carrier, _, clip_actions = import_glb_actions(outputs["mpfbHumanClips"])
+    human, _, brought = import_glb_actions(outputs["mpfbHuman"])
+    if brought:
+        raise SystemExit(f"mpfbHuman's import brought actions: {', '.join(brought)}")
+    source = os.path.join(REPO_ROOT, *SOURCES["mpfbHumanClips"].split("/"))
+    rig, _, rig_actions = import_glb_actions(source)
+    missing = [n for n in clip_actions if n not in rig_actions]
+    if missing or len(rig_actions) != len(clip_actions):
+        raise SystemExit(f"The source and the output have different clips: {', '.join(missing)}")
+    # The clips' own skeleton only carried the actions: they play on the human's
+    bpy.data.objects.remove(carrier)
+    human.location.x = rig.location.x = 50  # out of the renders
+    names = [b.name for b in rig.data.bones]
+    progress(f"mpfb: {len(clip_actions)} clips, {len(human.data.bones)} bones")
+    report = measure(scene, clip_actions, human, rig, rig_actions, names, root="ground")
+    with open(os.path.join(OUT, "mpfb_report.json"), "w", encoding="utf-8") as file:
+        json.dump(report, file, indent=1)
+    for key, what in (("maxMm", "as played"), ("poseMaxMm", "the pose alone")):
+        worst = max(report.items(), key=lambda item: item[1][key])
+        median = sorted(r[key] for r in report.values())[len(report) // 2]
+        progress(f"mpfb, {what}: largest {worst[1][key]} mm ({worst[0]}), median clip {median} mm")
+
+    # The render: Quaternius' mannequin playing the library's clip, the human (its source GLB, for
+    # its textures) the retargeted one, 0.9 m apart
+    library, _, library_actions = import_glb_actions(outputs["library"])
+    bpy.data.objects.remove(library)
+    ual, _ = import_glb(outputs["ualMannequin"])
+    shown, _ = import_glb(os.path.join(REPO_ROOT, *SOURCES["mpfbHuman"].split("/")))
+    ual.location.x, shown.location.x = -0.45, 0.45
+    camera = setup_render(scene)
+    clip, frame = WALK
+    play(ual, library_actions[clip])
+    play(shown, clip_actions[clip])
+    scene.frame_set(frame)
+    target = (deform_heads(ual, ["pelvis"])[0] + deform_heads(shown, ["root"])[0]) / 2
+    shoot(scene, camera, target, os.path.join(OUT, f"mpfb_walk_{clip}_{frame}.png"))
+    progress(f"mpfb: the render and mpfb_report.json in {OUT}")
+
+
+outputs = read_outputs()
+if "library" in PARTS:
+    check_library(outputs)
+if "mpfb" in PARTS:
+    check_mpfb(outputs)
