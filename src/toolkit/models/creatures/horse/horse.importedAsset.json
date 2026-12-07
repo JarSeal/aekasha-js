@@ -1,0 +1,9 @@
+{
+  "$schema": "../../../../../.schemas/importedAsset.schema.json",
+  "id": "horse",
+  "fileName": "./horse.glb",
+  "debugData": {
+    "name": "Horse",
+    "description": "Quaternius' horse from the Ultimate Animated Animal Pack (CC0, quaternius.com), the quadruped test: 2,182 triangles, 8 flat materials, scaled ½ to metres (1.57 m at the croup), facing +z. Re-rigged as a plain FK skeleton of 47 bones (the pack's IK targets made the pasterns, children of the lower legs, the hooves under them; the pole targets dropped; root on the ground above Body, which carries the bob), its 13 clips baked from the pack's rig (in place; Gallop closed), the weights cut to 4 influences by a least-squares fit. Built from source/raw/ by devTools/blender/buildAnimationTests.py (horse; horse.py)."
+  }
+}

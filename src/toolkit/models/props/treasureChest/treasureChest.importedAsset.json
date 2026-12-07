@@ -1,0 +1,9 @@
+{
+  "$schema": "../../../../../.schemas/importedAsset.schema.json",
+  "id": "treasureChest",
+  "fileName": "./treasureChest.glb",
+  "debugData": {
+    "name": "Treasure chest",
+    "description": "A treasure chest with a hinged lid (our own, CC0), the node animation test: no skin, 488 triangles, 0.8 × 0.5 m, 0.58 m tall, facing +z (the clasp's cyan gem). Two nodes: Body (its origin at its base's centre) and its child Lid, whose origin is the hinge on the body's back top edge; the lid turns about its node's x axis (negative opens). One material whose colour is the vertex colours. Clips: Open, Close (the lid), Rattle (the lid and the body). Built by devTools/blender/buildAnimationTests.py (chest; the meshes and clips in treasureChest.py)."
+  }
+}

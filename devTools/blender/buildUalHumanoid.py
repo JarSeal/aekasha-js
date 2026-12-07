@@ -37,6 +37,8 @@ import bpy
 from mathutils import Vector
 
 sys.dont_write_bytecode = True
+# Its siblings import each other (aekashaMannequin.py imports modelParts.py)
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 
 args = sys.argv[sys.argv.index("--") + 1 :]
 REPO_ROOT = args[0]

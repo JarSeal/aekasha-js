@@ -11,122 +11,16 @@ figure, a part per bone lofted along it at rest, so every library clip plays on 
 - Colours are vertex colours (one material, one draw): the brand's slate body, navy joints and feet,
   the accent cyan visor (the facing) and left shoulder (which side is which, so a mirrored clip
   shows).
+
+The parts (lofts, balls, the mesh object, the skin) are `modelParts.py`'s.
 """
 
-import math
-
-import bmesh
-import bpy
 from mathutils import Vector
 
-# The brand's colours (tokens.css, favicon.svg), sRGB
-SLATE = "#7d899b"
-NAVY = "#2b3a52"
-CYAN = "#3fd8f2"
+from modelParts import CYAN, NAVY, SLATE, Mesh, ball, create_mesh_object, frame, linear_rgba, loft, skin
 
 SIDES = ("l", "r")
 FINGERS = ("index", "middle", "ring", "pinky")
-
-
-def linear_rgba(hex_color):
-    """An sRGB hex colour as linear RGBA (Blender's colour attributes and glTF's COLOR_0 are linear)"""
-    channels = [int(hex_color[i : i + 2], 16) / 255 for i in (1, 3, 5)]
-    lin = [c / 12.92 if c <= 0.04045 else ((c + 0.055) / 1.055) ** 2.4 for c in channels]
-    return (*lin, 1.0)
-
-
-class Mesh:
-    """Vertices, faces, per-vertex weights and colours, per-face smoothness, built part by part"""
-
-    def __init__(self):
-        self.verts, self.faces, self.weights, self.colors, self.smooth = [], [], [], [], []
-
-    def add_vertex(self, co, weights, color):
-        self.verts.append(tuple(co))
-        self.weights.append(weights)
-        self.colors.append(color)
-        return len(self.verts) - 1
-
-    def add_face(self, indices, smooth):
-        self.faces.append(indices)
-        self.smooth.append(smooth)
-
-
-def frame(a, b, up):
-    """The segment's direction and an orthonormal (side, up) pair across it"""
-    d = (b - a).normalized()
-    u = (up - d * up.dot(d)).normalized()
-    return d, d.cross(u), u
-
-
-def ring_points(center, side, up, half_w, half_h, sides, square):
-    if square:  # a rectangle's corners
-        return [center + side * (sx * half_w) + up * (sy * half_h) for sx, sy in ((1, 1), (-1, 1), (-1, -1), (1, -1))]
-    points = []
-    for i in range(sides):
-        angle = 2 * math.pi * i / sides
-        points.append(center + side * (math.cos(angle) * half_w) + up * (math.sin(angle) * half_h))
-    return points
-
-
-def loft(mesh, a, b, profile, weights, color, up, sides=8, square=False, start=None, end=None):
-    """A part along a -> b: `profile` is rings of (t, half width, half depth[, offset along up]),
-    t a fraction of the segment (beyond 0..1 reaches past its ends). `start` / `end` blend the
-    first / last ring and its fan's centre: (bone, share)."""
-    d, side, upv = frame(a, b, up)
-    length = (b - a).length
-    smooth = not square
-    count = 4 if square else sides
-
-    def ring_weights(blend):
-        if not blend:
-            return weights
-        bone, share = blend
-        mixed = {name: w * (1 - share) for name, w in weights.items()}
-        mixed[bone] = mixed.get(bone, 0) + share
-        return mixed
-
-    rings = []
-    for index, entry in enumerate(profile):
-        t, half_w, half_h = entry[:3]
-        offset = entry[3] if len(entry) > 3 else 0.0
-        center = a + d * (t * length) + upv * offset
-        blend = start if index == 0 else end if index == len(profile) - 1 else None
-        w = ring_weights(blend)
-        rings.append([mesh.add_vertex(p, w, color) for p in ring_points(center, side, upv, half_w, half_h, sides, square)])
-    for r0, r1 in zip(rings, rings[1:]):
-        for i in range(count):
-            j = (i + 1) % count
-            mesh.add_face((r0[i], r0[j], r1[j], r1[i]), smooth)
-    for ring, blend, outward in ((rings[0], start, -1), (rings[-1], end, 1)):
-        entry = profile[0] if outward < 0 else profile[-1]
-        offset = entry[3] if len(entry) > 3 else 0.0
-        # A round part's cap bulges out a little; a box's is flat
-        bulge = 0 if square else min(entry[1], entry[2]) * 0.5
-        center = a + d * (entry[0] * length + outward * bulge) + upv * offset
-        c = mesh.add_vertex(center, ring_weights(blend), color)
-        for i in range(count):
-            j = (i + 1) % count
-            mesh.add_face((ring[j], ring[i], c) if outward < 0 else (ring[i], ring[j], c), smooth)
-
-
-def ball(mesh, center, radius, weights, color, segments=8, rings=5):
-    """A UV sphere: `rings` latitude bands, poles included"""
-    top = mesh.add_vertex(center + Vector((0, 0, radius)), weights, color)
-    bands = []
-    for k in range(1, rings):
-        phi = math.pi * k / rings
-        z, r = math.cos(phi) * radius, math.sin(phi) * radius
-        bands.append(
-            [mesh.add_vertex(center + Vector((math.cos(2 * math.pi * i / segments) * r, math.sin(2 * math.pi * i / segments) * r, z)), weights, color) for i in range(segments)]
-        )
-    bottom = mesh.add_vertex(center + Vector((0, 0, -radius)), weights, color)
-    for i in range(segments):
-        j = (i + 1) % segments
-        mesh.add_face((top, bands[0][i], bands[0][j]), True)
-        mesh.add_face((bottom, bands[-1][j], bands[-1][i]), True)
-        for b0, b1 in zip(bands, bands[1:]):
-            mesh.add_face((b0[i], b1[i], b1[j], b0[j]), True)
 
 
 def build_parts(bones):
@@ -203,42 +97,6 @@ def create_object(name, armature):
     """The mannequin's mesh object, skinned to `armature`'s deform bones by vertex groups"""
     bones = {b.name: (b.head_local.copy(), b.tail_local.copy()) for b in armature.data.bones if b.use_deform}
     built = build_parts(bones)
-    data = bpy.data.meshes.new(name)
-    data.from_pydata(built.verts, [], built.faces)
-    # Every part is a closed shell: its faces turned outward, whichever way they were wound
-    shells = bmesh.new()
-    shells.from_mesh(data)
-    bmesh.ops.recalc_face_normals(shells, faces=shells.faces)
-    shells.to_mesh(data)
-    shells.free()
-    data.update()
-    for poly, smooth in zip(data.polygons, built.smooth):
-        poly.use_smooth = smooth
-    colors = data.color_attributes.new("Color", "FLOAT_COLOR", "POINT")
-    for i, color in enumerate(built.colors):
-        colors.data[i].color = color
-    data.color_attributes.active_color = colors
-
-    material = bpy.data.materials.new("M_Aekasha")
-    material.use_nodes = True
-    nodes = material.node_tree.nodes
-    bsdf = nodes["Principled BSDF"]
-    bsdf.inputs["Base Color"].default_value = (1, 1, 1, 1)
-    bsdf.inputs["Roughness"].default_value = 0.6
-    attribute = nodes.new("ShaderNodeVertexColor")
-    attribute.layer_name = "Color"
-    material.node_tree.links.new(attribute.outputs["Color"], bsdf.inputs["Base Color"])
-    data.materials.append(material)
-
-    obj = bpy.data.objects.new(name, data)
-    bpy.context.scene.collection.objects.link(obj)
-    for vertex, weights in enumerate(built.weights):
-        for bone, weight in weights.items():
-            if bone not in bones:
-                raise SystemExit(f"The mannequin weights {bone!r}, which the armature hasn't")
-            group = obj.vertex_groups.get(bone) or obj.vertex_groups.new(name=bone)
-            group.add([vertex], weight, "REPLACE")
-    obj.parent = armature
-    modifier = obj.modifiers.new("Armature", "ARMATURE")
-    modifier.object = armature
-    return obj, len(data.polygons), sum(len(f) - 2 for f in built.faces)
+    obj, triangles = create_mesh_object(name, built, "M_Aekasha")
+    skin(obj, armature, built.weights)
+    return obj, len(obj.data.polygons), triangles

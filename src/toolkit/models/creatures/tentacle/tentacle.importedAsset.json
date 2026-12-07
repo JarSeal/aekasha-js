@@ -1,0 +1,9 @@
+{
+  "$schema": "../../../../../.schemas/importedAsset.schema.json",
+  "id": "tentacle",
+  "fileName": "./tentacle.glb",
+  "debugData": {
+    "name": "Tentacle creature",
+    "description": "A tentacle on a small body (our own, CC0), the soft skinning and morph target test: 1,528 triangles, 1.78 m, facing +z (its cyan eyes). One mesh, one material whose colour is the vertex colours, weighted smoothly along the chain (up to 3 influences). 13 bones: root (the body) -> tentacle_01 ... tentacle_12. A morph target, pulse (the body swells, the tentacle's base thickens). Clips keying the bones and the morph together: Idle_Loop, Strike, Pulse_Loop. Built by devTools/blender/buildAnimationTests.py (tentacle; the rig, mesh, morph and clips in tentacle.py)."
+  }
+}

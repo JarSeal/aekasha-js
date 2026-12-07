@@ -1,4 +1,4 @@
-Status: in progress | Phases 0-3 implemented
+Status: in progress | Phases 0-4 implemented
 Category: Animation, Assets
 Epic: p380_animation-epic.md
 Blocks: p382_skinned-import-and-pose-evaluator.md (its test models; the two share a branch)
@@ -695,7 +695,7 @@ masks are written against, and the asset pipeline's handling of skins and clips.
 
     ![The MPFB human in its retargeted Walk_Fwd_Loop beside Quaternius' mannequin](images/p381_mpfbWalkFrame.webp)
 
-### Phase 4: The non-human tests
+### Phase 4: The non-human tests — done
 
 1. **Robot arm with a claw:** a base, three arm segments, a wrist and a two-finger claw; one mesh,
    every vertex weighted wholly to its part's bone (rigid skinning: one draw). Clips: idle sway,
@@ -706,6 +706,195 @@ masks are written against, and the asset pipeline's handling of skins and clips.
    Its collider follows the lid in p382 (a kinematic body).
 4. Optional, if the user wants it: a CC0 quadruped (Quaternius' animated animals) with walk, run
    and idle.
+
+**As built:**
+
+- **The scripts:** `devTools/blender/buildAnimationTests.py` (run line in its header; 14 s, 12 of
+  them the horse's measures), an output per model (`arm`, `tentacle`, `chest`, `horse`), each a GLB of its armature and mesh with its
+  clips through the humanoids' exporter settings (`exportGlb.py`), `--renders <dir>` for each
+  model at rest (front, side, back) and at a few clip frames. Each model in a module of its own
+  beside it (`roboticArm.py`, `tentacle.py`, `treasureChest.py`, `horse.py`). The Ækasha mannequin's lofting helpers moved into
+  `devTools/blender/modelParts.py` (`Mesh`, `loft` with a `flat` cap option, `ball`,
+  `create_mesh_object`: one material of white × the vertex colours; `skin`; `create_armature`
+  from a bone list), which `aekashaMannequin.py` imports: the mannequin rebuilds byte-identical.
+  The build scripts put their folder on `sys.path` (as `buildShowcaseBlocks.py` does), so the
+  siblings import each other plainly. Deterministic, nothing saved as a .blend.
+- **Step 1, the robotic arm** (`src/toolkit/models/machines/roboticArm/`, `roboticArm.py`):
+  - **The rig:** 8 bones, `base` (the pedestal, never keyed: the manifest's root, no root motion)
+    → `turret` (yaw) → `arm1`, `arm2` (the shoulder's and the elbow's pitch) → `arm3` (the
+    forearm's roll) → `wrist` (pitch, and the claw's roll about its own axis: Euler `YXZ`) →
+    `finger_l`, `finger_r`. At rest the arm stands **straight up** (a robot's zero pose; 1.86 m),
+    every bone along +Z with roll 0, so the pitch joints turn about the bone's X (positive tips
+    forward), the yaw and rolls about its Y, the fingers about its Z. The IK chain for p400 is
+    `turret` to `wrist`.
+  - **The mesh:** 584 triangles, 326 vertices, a part per bone (cylinders for the hubs, the
+    turret and the pedestal; boxes for the links, the palm and the fingers), **every vertex
+    weighted 1.0 to its part's bone** (one influence), one material `M_RoboticArm` (roughness
+    0.45), the colours as vertex colours: navy hubs and housings, slate links, cyan hooks and a
+    cyan lamp on the turret's front (the facing, the engine's +z).
+  - **The clips** (30 fps; poses keyed per joint, Bezier between keys, the exporter sampling every
+    frame): each key's pose solved for a **grip point** (between the hooks, 0.24 m from the
+    wrist's pivot) by the arm's planar two-link IK with the claw straight down, and the build
+    checks every key played back (the grip point within 0.1 µm of its target; the keys rolling the
+    forearm, the idle's drift, skipped: the roll swings the claw off the solved point).
+    `Idle_Loop` (4 s: a ready pose with the claw over a point 0.55 m out at 0.75 m, drifting a few
+    degrees), `Reach_Grab` (2.5 s: opens, reaches down to 0.85 m out at 0.06 m, closes; the closed
+    claw holds a part about 2 cm across), `PickPlace_Loop` (8 s: picks 50° to the left, lifts,
+    turns, places 50° to the right with the claw rolled 90°, opens, returns). Loops close (the
+    last frame repeats the first).
+  - **Its import JSON:** the defaults (no budget). Output **103.2 → 19.9 KB**: channels 72 → 18
+    (`base`, and the joints a clip holds at rest, stripped), keyframes 2,781 → 1,088.
+  - **The encode's cost:** `devTools/blender/checkAnimationTests.py` (run line in its header; its
+    `arm` part, 3 s): every bone's head and tail at every frame of every clip, the encoded
+    output against the source GLB (`arm_report.json`): **0.33 mm at most** (a fingertip in
+    `PickPlace_Loop`).
+- **Step 2, the tentacle creature** (`src/toolkit/models/creatures/tentacle/`, `tentacle.py`):
+  - **The rig:** 13 bones, `root` (the body, never keyed: the manifest's root) →
+    `tentacle_01` … `tentacle_12`, a chain straight up from the body's top (0.25 m to 1.75 m,
+    0.125 m a bone, roll 0: X bends forward, Z to the side).
+  - **The mesh:** 1,528 triangles, 772 vertices: a squat sac on the ground (an ellipsoid, 0.6 m
+    across), two cyan eyes on its front (the facing) and a tapered tentacle of rings (four a bone,
+    12 sides, 9 cm radius at the base to 8 mm at the tip). **Smooth weights:** each ring by a tent
+    of 1.25 bones' half-width around each bone's middle, normalized, `root` counted below the
+    first: **up to 3 influences**; the sac's top shares up to 30 % with `tentacle_01`. One
+    material `M_Tentacle`, the colours as vertex colours (a navy sac, a slate tentacle, cyan
+    suckers down its front).
+  - **The morph target `pulse`** (a Blender shape key; glTF's one target, `POSITION` and `NORMAL`,
+    named in the mesh's `extras.targetNames`): the sac swells up to 52 mm, most at its middle in
+    six soft ridges, its base held on the ground, the eyes riding its surface; the tentacle's base
+    thickens 35 %, fading out over its lower 30 %.
+  - **The clips** (30 fps, every frame keyed from functions of time, the build checking the keys
+    against them and the loops closing): `Idle_Loop` (4 s: a curl wave travelling up the
+    tentacle, the sac breathing to 0.2 on the morph), `Strike` (2 s: coils back, lashes forward
+    from the base out, a 15 ms delay a bone, holds, recovers to the idle's first pose; the morph
+    rises to 0.3 in the coil and spikes to 1 at the lash) and `Pulse_Loop` (2 s: two heartbeats a
+    second on the morph, the tentacle straightening on each).
+  - **One action per clip keys the bones and the morph** (Blender 5's slotted actions: a slot for
+    the armature, one for the shape keys), which the exporter writes as **one glTF animation** (its
+    `export_merge_animation` `ACTION`, by name) with a `weights` channel on the mesh node. **Trap:**
+    in `ACTIONS` mode the exporter takes a shape key action only when it's the shape keys'
+    assigned one or on their NLA tracks, so the other clips lost their `weights` channel;
+    `tentacle.py`'s `nla_expose` puts every action on a muted NLA track of the shape keys (none
+    assigned). The importer brings such a clip back as one action with both slots.
+  - **Its import JSON:** the defaults. Output **137.1 → 34.9 KB**: channels 120 → 39 (the twelve
+    tentacle bones' rotations and the morph weights per clip), the morph's channels kept.
+  - **The encode's cost** (`checkAnimationTests.py`'s `tentacle` part, which also compares each
+    morph weight, reading the importer's KEY slot): the bones within **0.96 mm** (the tip of the
+    chain, `Pulse_Loop`), the morph weights within **1·10⁻⁴** (the resample tolerance).
+  - The model categories' layout rule is generated from the folders (`getSubfolderRules`), so
+    `machines/`, `creatures/` and `props/` needed no rule; only its comment changed.
+- **Step 3, the treasure chest** (`src/toolkit/models/props/treasureChest/`, `treasureChest.py`):
+  - **The nodes, no skin:** `Body` (the root node, its origin at its base's centre on the ground)
+    and its child `Lid`, whose origin is the **hinge** on the body's back top edge (glTF (0, 0.42,
+    −0.25)): the lid turns about its node's x axis, negative opens. p382's kinematic lid collider
+    follows that node.
+  - **The meshes:** 488 triangles: the body an open box of five wooden boards (0.8 × 0.5 × 0.42 m)
+    with navy iron plates front and back and a gold heap inside; the lid a faceted barrel top (flat
+    shaded, 0.16 m high) with two navy bands and a gold clasp over the front with a cyan gem (the
+    facing). **One material for both** (`create_mesh_object`'s `material`), so two primitives, a
+    node each.
+  - **The clips** (30 fps, Blender's own interpolations between hand-placed keys, the exporter
+    sampling every frame): `Open` (1 s, to −110° with a back-ease overshoot to −111.4°), `Close`
+    (0.8 s, falling with a cubic ease-in, a 4° bounce on the rim), `Rattle` (1.2 s, the lid banging
+    open up to 10° and the body hopping up to 18 mm with 1° tilts, rest to rest). The build checks
+    every frame: the lid never past the rim, the base never below the ground. That check caught
+    Bezier keys on the body: each curve shaped by its own neighbours, a tilt crossed zero where the
+    height rested on it, a corner 4.4 mm into the ground; the body's keys are `LINEAR`, so height
+    and tilts keep their proportions between keys.
+  - **Object clips need the NLA too:** one action per clip with a slot per object; `Open` and
+    `Close` key the lid only, so they're one-slot actions. The exporter took only each object's
+    assigned action, as with the shape keys (step 2): `expose_actions` (moved into
+    `modelParts.py`, the tentacle's too, its GLB byte-identical) puts each action on a muted NLA
+    track of every object it has a slot for. The GLB: `Rattle` one animation over both nodes,
+    `Open` and `Close` the lid's rotation; 5 channels (the exporter's own optimizer drops an
+    object's constant channels).
+  - **Its import JSON:** the defaults. Output **30.7 → 10.8 KB**, keyframes 167 → 79. The
+    manifest: nodes `Lid`, `Body`, no skin, `root` `Body` (the shallowest animated node), every
+    clip's root motion zero (the body only hops).
+  - **The encode moves each mesh into a pivot:** `Body` and `Lid` are animated (and `Body` has a
+    child), so the quantization puts each mesh in a new child named like its node (Quantized
+    meshes, `devTools/assetPipeline/CLAUDE.md`); the animated nodes keep their names and TRS.
+  - **The encode's cost** (`checkAnimationTests.py`'s `chest` part): each node's bounding box
+    corners carried by its world transform, output against source: **0.23 mm at most** (the lid
+    in `Rattle`). The check was reworked for nodes: a node is the outermost object of its name
+    (not the pivot), its rest read from the GLB's JSON (the importer plays an action on import,
+    so the transform it leaves is posed), an action's slot by ID type and name, a shape keys' by
+    their only KEY slot (the importer names it after the mesh object), and a clip played on no ID
+    or a morph target no clip moves fails the check (an unmatched slot passed silently once).
+- **Step 4, the quadruped** (`src/toolkit/models/creatures/horse/`, `horse.py`; chosen with the
+  user, 2026-12-07):
+  - **The source:** Quaternius' **Ultimate Animated Animal Pack** (July 2021, the free download
+    from quaternius.com; CC0: its `License.txt`, "LowPoly Models by @Quaternius", "CC0 1.0
+    Universal"), 12 animals (alpaca, bull, cow, deer, donkey, fox, horse, white horse, husky, Shiba
+    Inu, stag, wolf) as `.blend`, glTF, FBX and OBJ, unpacked by the user into the horse's
+    gitignored `source/raw/` (124 MB; `.gitignore`'s new `src/toolkit/models/**/source/raw/`). Its
+    row in the new `src/toolkit/models/CREDITS.md` (a layout rule beside `animations/CREDITS.md`'s);
+    the humanoid models' rows are Phase 6's. The horse because it's the classic quadruped
+    locomotion case (walk, gallop) and big enough for p400's foot placement.
+  - **The pack's horse, as read** (`Blends/Horse.blend`, appended by `libraries.load`, no script
+    run): 1,093 vertices, 2,182 triangles, one mesh of 8 flat-colour materials (no textures, no
+    UVs), an "Auto Smooth" Geometry Nodes modifier (Blender's conversion of the old auto smooth);
+    **unitless, 4.8 units tall**; facing −Y (the engine's +z); 30 fps; 13 actions, every channel
+    keyed. Its rig `AnimalArmature`, 50 bones all flagged deform: `Body` (a centre-of-gravity
+    control, 0.91 units up) → `Back` (the hips) → the spine, neck, head, ears, tail and the legs'
+    upper chains; **the lower legs reach IK targets that are root bones** (`IKFrontLeg.*`,
+    `IKBackLeg.*`, which are also the pasterns, weighted, the hooves `FF.*` / `FFB.*` under them),
+    with four unweighted pole targets under `Body`. Up to **9 influences** a vertex (147 vertices
+    over 4). The pack's glTF has the same rig (50 joints, the controls included) with the weights
+    cut to 4, and names the hit reacts `Idle_HitReact1/2` (the .blend's `_Left` / `_Right` are
+    kept).
+  - **Re-rigged as a plain FK skeleton**, so a hoof is its leg's child (the pack's, exported, would
+    have each hoof under a root bone): the pastern under its lower leg, renamed with its hoof
+    (`FrontPastern.L`, `FrontHoof.L`, `BackPastern.L`, `BackHoof.L`, …), the pole targets dropped
+    (their empty vertex groups too), **a `root` bone on the ground** above `Body` (as the
+    humanoids' `root` and MPFB's `ground`: the manifest's root, never keyed; `Body` keeps the bob):
+    47 bones. Scaled **½ to metres** (1.57 m at the croup, 2.4 m to the ear tips, 2.85 m nose to
+    tail). No bone is connected: a connected bone's location is locked, and where the pack's IK
+    doesn't quite reach its target the pastern sits off its leg's tail (the bake keys that as its
+    location; the first build, connected, was 56 mm off).
+  - **The clips baked:** each action played on the pack's rig (the IK evaluated), every bone's
+    armature-space pose recorded at every frame, scaled, and keyed as each new bone's basis from
+    its new parent's recorded pose (location and scale only where they move). **The build checks
+    the rebuilt rig deforms the mesh as the pack's** at every frame of every clip, before any
+    weight change: within **2.5 µm**.
+  - **The clips** (the pack's names; `describe` in the build's log): `Idle`, `Idle_2`,
+    `Idle_Headlow` (100 frames each), `Eating` (180), `Walk` (35), `Gallop` (18), `Gallop_Jump`
+    (44), `Idle_HitReact_Left`, `_Right` (20), `Attack_Headbutt` (31) close (the last frame the
+    first's); `Attack_Kick` (30), `Death` (30) and `Jump_toIdle` (52: from the gallop's first pose
+    to the idle) are one-shots. **All in place:** `Body` doesn't travel but in `Death` (95 mm) and
+    `Jump_toIdle` (111 mm), so every clip's root motion is zero. Not renamed to the library's
+    `_Loop` style: the clip set (p384) says what loops. Kept: all 13 (no keep-list), each a kind
+    the epic tests: idles and their variants, two gaits, jumps out of a gait, hit reacts for
+    additives, one-shots.
+  - **A fix to the pack's `Gallop`:** it didn't close (its right hind foot's IK target 0.23 pack
+    units, 113 mm here, off at the wrap, its right foreleg 3-5°), so its last frame (18) is set to
+    its first on every channel before the bake (`LOOP_FIXES`; it changed `FrontShoulder.R` and
+    `IKBackLeg.R` only).
+  - **The weights to 4 influences:** the plain cut (the 4 largest, normalized: the exporter's, so
+    the pack's own glTF) moves a vertex **56.7 mm** at most against the pack's 9-influence
+    deformation (25.4 mm the median clip's median frame): the dropped weights are on bones that
+    move far (a vertex at the withers, 55 % `Torso2`, keeps 6 % on `Neck2`, and the head goes down
+    to eat). So `fit_influences` fits, for **every 4 of a vertex's bones**, their weights by least
+    squares to its full-weight position at every frame of every clip (summing to 1, none negative),
+    and keeps the best set: **23.6 mm** at most, 7.6 mm the median clip's median frame (fitting
+    only the 4 largest bones: 48.2 and 14.1 mm). The other 946 vertices are the pack's exactly.
+  - **The pack's mesh fails Blender's `validate()`** (nothing countable changes; the exporter calls
+    it and warns "not valid"): validated before the comparison, so the export has nothing to warn.
+  - **Its import JSON:** the defaults (no budget). The GLB 972 KB (every channel of every frame) →
+    **286.2 KB**: channels 1,833 → 435, keyframes 27,558 → 14,041, the animation 407.8 → 256.8 KB
+    (about 20 KB a clip, like the library's). The manifest: 48 nodes, root `root`, 47 joints.
+  - **The encode's cost** (`checkAnimationTests.py`'s `horse` part): within **1.09 mm**
+    (`Gallop_Jump`, an ear tip).
+  - The build is deterministic (byte-identical rebuilds), and needs the download; the other three
+    outputs don't.
+- **The Blender notes for Phase 6** (from this phase): a clip keying several IDs (bones and shape
+  keys, or several objects) is one action with a slot each, and the exporter's `ACTIONS` mode takes
+  a shape key's or a plain object's action only when it's assigned or on its NLA tracks
+  (`expose_actions`); a connected bone's location is locked (a rebuilt rig's bake needs it
+  unconnected); Bezier keys shape each curve by its own neighbours, so curves meant to move in
+  proportion want `LINEAR`; the Vertex Group Limit Total operator did nothing in a background
+  Blender (the data API did it); the importer plays an action on import (a node's rest is its TRS
+  in the file) and names a shape keys' slot after their mesh object.
 
 ### Phase 5: The gap clips
 

@@ -1,0 +1,9 @@
+{
+  "$schema": "../../../../../.schemas/importedAsset.schema.json",
+  "id": "roboticArm",
+  "fileName": "./roboticArm.glb",
+  "debugData": {
+    "name": "Robotic arm",
+    "description": "A robotic arm with a two-finger claw (our own, CC0), the rigid skinning test: 584 triangles, 1.86 m standing straight up at rest (its zero pose), facing +z (the cyan lamp on the turret). One mesh, one material whose colour is the vertex colours, every vertex weighted wholly to its part's bone. 8 bones: base -> turret (yaw) -> arm1, arm2 (pitch) -> arm3 (roll) -> wrist (pitch, roll) -> finger_l, finger_r; turret to wrist is the IK chain. Clips: Idle_Loop, Reach_Grab, PickPlace_Loop. Built by devTools/blender/buildAnimationTests.py (arm; the rig, mesh and clips in roboticArm.py)."
+  }
+}

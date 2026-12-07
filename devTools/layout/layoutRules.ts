@@ -129,9 +129,11 @@ const getToolkitRules = (files: string[]): LayoutRule[] => [
     note: 'the TSL helper the triplanar materials share',
   },
   // One folder per material (`<id>.material.json`, `<id>.tsl.ts`), texture or sky box; a model
-  // folder per category (`brand/`, later p450's `reference/` and `nature/`)
+  // folder per category (`brand/`, `nature/`, `characters/`, `machines/`, `creatures/`, `props/`,
+  // later p450's `reference/`), a folder per model in it
   ...getSubfolderRules(`${T}materials/`, 1, files),
   ...getSubfolderRules(`${T}models/`, 2, files),
+  { from: `${T}models/CREDITS.md`, note: "the third-party models' sources and licences (p381)" },
   ...getSubfolderRules(`${T}textures/`, 1, files),
   {
     from: `${T}textures/CREDITS.md`,
