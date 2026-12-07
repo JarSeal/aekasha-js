@@ -22,7 +22,8 @@ gitignored: see that folder's CREDITS.md row), so it can be made again from the 
   compressed), to improve by hand. With `--renders`, a contact sheet per clip and `gapClips.json`
   (each clip's check: its feet's slide while planted, its ends against the clips it joins).
   The .blend carries a digest of its clips (the text `GAP_DIGEST`): once they're edited by hand the
-  script won't make them again over the edits (`--force` does). `--from-blend` exports the committed
+  script won't make them again over the edits (`--force` does), and the build saves it only when
+  the clips it made differ from that digest. `--from-blend` exports the committed
   .blend's clips instead (after a hand edit; the .blend isn't saved).
 
 `--renders <dir>` renders each character built (front, side, back, and a frame of
@@ -279,13 +280,6 @@ def build_aekasha():
         render_views("aekashaMannequin", armature, mannequin)
 
 
-def read_bytes(path):
-    if not os.path.exists(path):
-        return None
-    with open(path, "rb") as file:
-        return file.read()
-
-
 def actions_digest(actions):
     """A hash of the actions' keys (names, channels, points, interpolations): what a hand edit
     changes"""
@@ -304,9 +298,10 @@ def actions_digest(actions):
 
 def check_gap_blend():
     """Fails when the committed .blend's clips aren't the ones the script last saved there (edited
-    by hand): making them again would lose the edits"""
+    by hand): making them again would lose the edits. Returns their digest (None with --force or
+    no .blend)"""
     if not os.path.exists(GAP_BLEND) or "--force" in FLAGS:
-        return
+        return None
     with bpy.data.libraries.load(GAP_BLEND, link=False) as (src, dst):
         dst.texts = [GAP_DIGEST] if GAP_DIGEST in src.texts else []
         dst.actions = list(src.actions)
@@ -316,11 +311,15 @@ def check_gap_blend():
         bpy.data.texts.remove(text)
     for action in dst.actions:
         bpy.data.actions.remove(action)
+    # The file read stays a library, which the save over it refuses
+    for library in [lib for lib in bpy.data.libraries if os.path.samefile(bpy.path.abspath(lib.filepath), GAP_BLEND)]:
+        bpy.data.libraries.remove(library)
     if saved != now:
         raise SystemExit(
             f"{GAP_BLEND}'s clips were edited since the script saved them: export them with "
             "--from-blend, or make them again over the edits with --force"
         )
+    return saved
 
 
 def export_gap_blend():
@@ -340,7 +339,7 @@ def build_gap_clips():
         export_gap_blend()
         return
     new_file()
-    check_gap_blend()
+    saved = check_gap_blend()
     (armature,) = append_objects(PACKS[0], [ARMATURE])
     gap = load_sibling("gapClips")
     sources = append_actions(list(gap.SOURCES))
@@ -356,9 +355,7 @@ def build_gap_clips():
     animation.action = clips[0]
     animation.action_slot = clips[0].slots[0]
     select_only([armature])
-    before = read_bytes(GAP_GLB)
     export_glb(GAP_GLB, animations=True)
-    unchanged = before == read_bytes(GAP_GLB)
     progress(f"gapClips: {len(clips)} clips, {os.path.getsize(GAP_GLB) / 1e6:.2f} MB -> {GAP_GLB}")
     mannequin, _, _ = load_sibling("aekashaMannequin").create_object(AEKASHA, armature)
     if RENDERS:
@@ -366,12 +363,13 @@ def build_gap_clips():
             json.dump(report, file, indent=1)
         render_clip_sheets(armature, mannequin, clips)
     # The source to improve by hand. A save is never the same bytes twice (Blender writes memory
-    # addresses), so it's kept while the clips export the same
-    if unchanged and os.path.exists(GAP_BLEND) and "--force" not in FLAGS:
+    # addresses), so it's kept while it holds these clips
+    digest = actions_digest(clips)
+    if digest == saved:
         progress(f"gapClips: the clips are unchanged, {GAP_BLEND} kept")
         return
     text = bpy.data.texts.new(GAP_DIGEST)
-    text.write(actions_digest(clips))
+    text.write(digest)
     # No backup beside it (.blend1), images none
     bpy.context.preferences.filepaths.save_version = 0
     bpy.ops.wm.save_as_mainfile(filepath=GAP_BLEND, compress=True, relative_remap=True)
@@ -407,18 +405,21 @@ def render_clip_sheets(armature, mesh, clips):
         data.action, data.action_slot = clip, clip.slots[0]
         start, end = (round(f) for f in clip.frame_range)
         frames = list(range(start, end, SHEET_STEP)) + [end]
-        travel = []
-        for frame in (start, end):
+        # The root's path (a pivot goes out and back): its box
+        low, high = Vector((1e9,) * 3), Vector((-1e9,) * 3)
+        for frame in range(start, end + 1):
             scene.frame_set(frame)
             scene.frame_set(frame)
-            travel.append(armature.pose.bones["root"].matrix.translation.copy())
+            at = armature.pose.bones["root"].matrix.translation
+            low, high = Vector(map(min, low, at)), Vector(map(max, high, at))
         # Still over the whole travel, or following the root past SHEET_FOLLOW metres
-        follow = (travel[1] - travel[0]).length > SHEET_FOLLOW
-        camera.data.ortho_scale = 2.4 if follow else max(2.4, (travel[1] - travel[0]).length + 1.6)
+        size = (high - low).length
+        follow = size > SHEET_FOLLOW
+        camera.data.ortho_scale = 2.4 if follow else max(2.4, size + 1.6)
         for view, direction in SHEET_VIEWS:
 
             def aim(direction=direction):
-                at = armature.pose.bones["root"].matrix.translation if follow else (travel[0] + travel[1]) / 2
+                at = armature.pose.bones["root"].matrix.translation if follow else (low + high) / 2
                 middle = at + Vector((0, 0, 0.9))
                 camera.location = middle + Vector(direction).normalized() * 8
                 camera.rotation_euler = (middle - camera.location).to_track_quat("-Z", "Y").to_euler()

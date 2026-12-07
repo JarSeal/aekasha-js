@@ -1047,6 +1047,91 @@ gaps (p386).
     root's easing, keying, the check), `gapClips.py` the clips (`start`, `stop`, `jog_clips`,
     `into_stop`, `build`); the GLB rebuilt byte-identical across the split. A sheet follows the
     root when a clip travels more than 3 m.
+- **Row 3** (`pivot_clips`; no new source). A 180° turn at the jog's speed: the jog slows into a
+  walk, the body turns about the planted foot, the other foot lands facing back, and the walk speeds
+  up into the jog again. **`Jog_Pivot_L`** turns left (+180° on `root`) on the right foot (the
+  outside foot, as a cut is planted), from the jog's frame 16 (the right foot landing) to its frame
+  2; **`Jog_Pivot_R`** mirrors it on the left foot, from frame 2 to frame 16. Each is one
+  phase-synced blend:
+  - **The phases:** the jog slows into the walk over one cycle (`PIVOT_SLOW`) to the plant foot's
+    landing; the root turns through that foot's stance (the walk's half cycle, the turn over its
+    phases 0.05-0.45, `PIVOT_TURN`); the other foot lands facing back half a cycle after the plant,
+    and the walk speeds up into the jog over one cycle (`PIVOT_RUN`). The walk plays at 36 frames a
+    cycle (`PIVOT_WALK_PERIOD`: 1.13 m/s, between the walk's 40 and the jog start's 28, so the
+    turn's stance lasts 18 frames). The fit is the speed-up curve's exponent alone: on both
+    curves it cancels itself (a later slow-down shortens the clip, a later speed-up lengthens it),
+    and the first build found no fit.
+  - **The turn** (`Turn`, `cycle_blend`'s new argument): per frame the root's yaw step (eased over
+    the phases) is applied about the plant foot's **ball** (`Rig.shapes`: its rest offset in
+    `foot_ik`'s space, 0.15 m ahead of the ankle, where Rigify's `foot_spin_ik` sits), so the blend
+    keeps that foot where it is, and the foot's heading turns with the root (`plant_run`, below).
+    The build fails when the foot isn't planted through its turn.
+  - **83 frames each, 2.73 s**: 5.36 m/s down to 1.13 over about 30 frames, the turn over frames
+    34-47 (peak 23° a frame), back up over about 30, ending 0.49 m past the start (facing back) and
+    0.17 m to the plant foot's side. The plant foot lands on its heel (frame 32), is flat by 36 and
+    stands on its ball through the turn, the heel rising slowly (0.11 to 0.15 m), sliding none. The
+    pelvis along the facing stays above 0.61 m/s and accelerates at up to 8.5 m/s² (the jog stops'
+    5.4-8.2); the root swings round the ball at up to 1.7 m/s mid-turn. Each foot's heading stays
+    within 13° of the body's (the jog's own toe-off, frames 2-4 and 68-72; within 0.5° through the
+    turn), the swinging knee at 0.67 m at most (the walk's 0.66). Joins: 0 mm at the start, 0.4 mm
+    at the end. Planted slide elsewhere: two frames of the other foot's stance before the plant
+    (frames 16-17, to 0.16 m/s).
+  - **Not in it** (test quality): no anticipation (the head and chest don't lead the turn) and no
+    lean back into the braking or into the turn; the body is the jog and walk blend throughout. The
+    foot before the plant doesn't really stand: its contact falls where the jog and walk weigh about
+    the same, the blend's foot can't stay (it's released within a few frames), so it's in the
+    air from about frame 18 to the landing at 50. Shorter, **`PIVOT_SLOW` and `PIVOT_RUN` at 0.5**:
+    51 frames (1.67 s), the pelvis at up to 16.9 m/s², most of that hang gone; rendered for the
+    review, the reviewed design kept.
+  - **The review** (2026-12-07, videos of each clip: `.cache/preview/`, from a scratch script that
+    builds the clips without writing the repo; see the next bullet), and what it changed:
+    - *The swinging leg turned the wrong way* (in `_L`; early in both, the hip twisted like an
+      owl's head): a released foot's own swing slerped its rotation from lift-off to landing in
+      world space, 180° the short way, from the frame it lifted (before the body turned). A swing
+      across the turn is now made **in the turning frame** (`lock_feet`'s `centre`, the point the
+      root turns about): both ends unturned by the root's yaw there, interpolated, turned back per
+      frame, so the foot swings along the body's side and faces where it does (165° off before).
+    - *The knee came up as if stepping over something*: the swing's arc came from its length in the
+      turning frame (over 1 m: the 0.25 m most); it's now from the distance it moves on the ground
+      (about 0.4 m: the body turns over it).
+    - *The shoe pointed up, the toe never down* (every clip): a planted foot was held in its
+      touchdown pose, and the library's walk lands on its heel with the toe up (its ball 9 cm up at
+      the walk's frame 20, flat by 24, then the heel rising while it stands on the ball, all in
+      `foot_ik`'s own rotation). **`plant_run`** (new, under `lock_feet`): a planted foot keeps the
+      blend's pitch and roll and only its heading is held (from touchdown, plus the root's turn),
+      and it stands on its heel while the toe is more than 1 cm up (`HEEL_LEAD`), else on its ball,
+      that point held where it took over (the release measured there). Flat, the heel or the ball
+      was a coin toss on rounding: the first try stood on the heel, swivelled about it while the
+      root turned about the ball, and released the plant foot mid-turn. **`Walk_Stop_L/R`** (row
+      1) held the planted foot at its touchdown the same way, toe up for 24 frames: `stop` now
+      follows the cycle's foot until it's flat (`flat_after`: its ball within 2 mm of its lowest)
+      and holds that; the jog stops run into `Walk_Stop_R`, so they have it too.
+    - *A sideways shoe in the long pivots*: not found in the build (the swing foot's heading, side
+      offset and roll match the walk's); the library's jog turns its foot out about 10° at toe-off,
+      which may be it. Open until the next look.
+  - **What the review changed in rows 1-2** (rebuilt; reviewed with the videos): `Walk_Start_Fwd`
+    unchanged; the stops' planted foot flat (above); `Jog_Stop_L`'s worst slide 0.63 → 0.06 m/s
+    (its frame 24, above, gone); `Jog_Start_Fwd`'s right foot slides 0.25 m/s for two frames
+    (20-21, about 8 mm each) as the toe comes down from its heel strike just before the foot is
+    released (the same frame as before); joins as before (0.73 mm at the start's end).
+  - **The check** (now `clipCheck.py`'s `check(rig, action, joins)`: `clipSynthesis.py` had
+    reached 817 lines with rows 4-8 to come; the GLB and the report rebuilt identical across the
+    split): `rootYawDeg` (the root's turn, summed frame by frame); in a clip
+    that turns, the pelvis's speed is along the root's facing per frame (not the travel's
+    direction); a foot swivelling on its ball (its `foot_ik` moving about 0.2 m per radian of its
+    own turn) counts as planted. The contact sheets frame the root's whole path (a pivot goes out
+    and back), not its two ends.
+  - **The build:** the `.blend`'s digest check left the committed file loaded as a library, and the
+    save over it failed (row 2's build ran with `--force`, which skips the check); the library is
+    now removed after the check. And the `.blend` is now saved when the clips differ from its
+    digest, not when the GLB's bytes changed (an export before a failed save left the GLB new and
+    the `.blend` old, and the next build kept it). The `.blend`: 1.68 MB.
+  - The encode: the library's 8 clips, channels 1,560 → 426, 562.3 → 186.4 KB; within 2.68 mm of
+    their source on `ualMannequin` (the pivots 1.4-1.5 mm). The MPFB human's (`mpfbHumanGapClips`,
+    1.18 MB → 224.4 KB): within 2.81 mm as played, 0.55 mm the pose alone (the pivots 1.5-1.6 and
+    0.44-0.47); its pivots retarget with the ankle within 10.2 mm (as the jogs) but slide 0.21-0.23
+    m/s against the jogs' 0.09-0.13 (likely the swivel: the rotation-only retarget turns its foot
+    about a ball at its own length). Its renders add `Jog_Pivot_L` at frame 40 (mid-turn).
 - **Hand edits to the `.blend`** (decided at row 1's review): the build saves a digest of the clips
   it made into the `.blend` (the text `aek_gapClips_digest`: every action's channels, keys and
   interpolations) and refuses to make them again when the committed `.blend`'s clips no longer

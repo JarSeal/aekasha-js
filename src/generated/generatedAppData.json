@@ -63820,12 +63820,12 @@
         "description": "Test quality: the movement clips Quaternius' Universal Animation Library lacks (walk and jog starts and stops so far), made by script from the library's own clips (Idle_Loop, Walk_Fwd_Loop, Jog_Fwd_Loop) on its control rig, with root motion on root, on the library's 65-bone skeleton (no mesh). Our own work, CC0 like the library. Built by devTools/blender/buildUalHumanoid.py (gapClips; the clips in gapClips.py, the machinery in clipSynthesis.py); their source to improve by hand is ualHumanoid_gapClips.blend beside it."
       },
       "__sourcePath": "src/toolkit/animations/ualHumanoid/ualHumanoid_gapClips.importedAsset.json",
-      "__fileSize": 409684,
+      "__fileSize": 562320,
       "__sourceUrl": "/toolkit/animations/ualHumanoid/ualHumanoid_gapClips.glb",
-      "__url": "/aek-assets/toolkit/animations/ualHumanoid/ualHumanoid_gapClips.913585e6.glb",
+      "__url": "/aek-assets/toolkit/animations/ualHumanoid/ualHumanoid_gapClips.3d15ad59.glb",
       "__bytes": {
-        "in": 409684,
-        "out": 139392
+        "in": 562320,
+        "out": 186376
       },
       "__vramBytes": {
         "in": 0,
@@ -65296,6 +65296,40 @@
         ],
         "root": 64,
         "clips": [
+          {
+            "name": "Jog_Pivot_L",
+            "duration": 2.733333,
+            "frameRate": 30,
+            "frames": 82,
+            "tracks": 54,
+            "rootMotion": {
+              "delta": [
+                -0.1721,
+                0,
+                0.4875
+              ],
+              "distance": 6.7969,
+              "speed": 2.4867,
+              "turn": 3.1416
+            }
+          },
+          {
+            "name": "Jog_Pivot_R",
+            "duration": 2.733333,
+            "frameRate": 30,
+            "frames": 82,
+            "tracks": 54,
+            "rootMotion": {
+              "delta": [
+                0.1721,
+                0,
+                0.4875
+              ],
+              "distance": 6.7969,
+              "speed": 2.4867,
+              "turn": -3.1416
+            }
+          },
           {
             "name": "Jog_Start_Fwd",
             "duration": 1.033333,
@@ -75599,12 +75633,12 @@
         "description": "Test quality: ualHumanoid_gapClips' clips (our own movement clips for the library's gaps, CC0) retargeted onto mpfbHuman's skeleton in Blender and baked per frame, as mpfbHumanClips is: root motion on ground, the face and toe bones at rest; the skeleton, no mesh. Built from ualHumanoid_gapClips.glb by devTools/blender/buildMpfbHuman.py (clips; the retarget in retarget.py)."
       },
       "__sourcePath": "src/toolkit/models/characters/mpfbHuman/mpfbHumanGapClips.importedAsset.json",
-      "__fileSize": 881660,
+      "__fileSize": 1178588,
       "__sourceUrl": "/toolkit/models/characters/mpfbHuman/mpfbHumanGapClips.glb",
-      "__url": "/aek-assets/toolkit/models/characters/mpfbHuman/mpfbHumanGapClips.3dee18b6.glb",
+      "__url": "/aek-assets/toolkit/models/characters/mpfbHuman/mpfbHumanGapClips.18bf6e25.glb",
       "__bytes": {
-        "in": 881660,
-        "out": 173348
+        "in": 1178588,
+        "out": 224372
       },
       "__vramBytes": {
         "in": 0,
@@ -79253,6 +79287,40 @@
         ],
         "root": 163,
         "clips": [
+          {
+            "name": "Jog_Pivot_L",
+            "duration": 2.733333,
+            "frameRate": 30,
+            "frames": 82,
+            "tracks": 57,
+            "rootMotion": {
+              "delta": [
+                -0.1714,
+                0,
+                0.4855
+              ],
+              "distance": 6.769,
+              "speed": 2.4765,
+              "turn": 3.1416
+            }
+          },
+          {
+            "name": "Jog_Pivot_R",
+            "duration": 2.733333,
+            "frameRate": 30,
+            "frames": 82,
+            "tracks": 57,
+            "rootMotion": {
+              "delta": [
+                0.1714,
+                0,
+                0.4855
+              ],
+              "distance": 6.7691,
+              "speed": 2.4765,
+              "turn": -3.1416
+            }
+          },
           {
             "name": "Jog_Start_Fwd",
             "duration": 1.033333,

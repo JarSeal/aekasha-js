@@ -8,15 +8,20 @@ output; how a clip is sampled, blended, placed and keyed is `clipSynthesis.py`'s
   eases from rest into the cycle's speed.
 - **Stops** from a cycle into the idle (`stop`), from the frame a foot lands: the other foot's swing
   lands where the idle stands it beside the planted one; the root eases to rest where that stance
-  puts it; the planted foot turns to the idle's stance last.
+  puts it; the planted foot rolls flat from its heel strike as the cycle has it, then turns to the
+  idle's stance last.
 - **Gaits with a flight** (the jog: `jog_clips`) are phase-synced blends through the walk
   (`Rig.cycle_blend`): a start into the jog, and stops that run into a walk stop (`into_stop`).
+- **Pivots** (`pivot_clips`): the jog slowed into a walk over a cycle, the root turned 180° about
+  the planted foot's ball through its stance (the foot swivelling on it), the other foot landing
+  in the new direction, and the walk sped up into the jog again over a cycle.
 """
 
 import math
 
 from mathutils import Matrix, Quaternion, Vector
 
+from clipCheck import check
 from clipSynthesis import (
     REPLANT_FRAMES,
     SIDES,
@@ -24,7 +29,9 @@ from clipSynthesis import (
     Frame,
     Rig,
     Track,
+    Turn,
     as_frames,
+    ball_point,
     ease_root,
     placed,
     smootherstep,
@@ -37,6 +44,8 @@ from clipSynthesis import (
 SOURCES = ("Idle_Loop", "Walk_Fwd_Loop", "Jog_Fwd_Loop")
 # The frames a stop holds its final stance
 STOP_HOLD = 4
+# A foot is flat once its ball is this close to its lowest after a heel strike
+FLAT_BALL = 0.002
 # The jog clips: Jog_Fwd_Loop's frame where its left foot lands (u = 0; the walk's is its frame 0),
 # the frames the jog start takes off the idle in, and the walk's cycle in it (its first steps as quick
 # as the jog's)
@@ -47,6 +56,13 @@ JOG_START_WALK_PERIOD = 28
 # the stops hand over to the walk stop (the right foot landing a cycle and a half in)
 JOG_START_RUN = 0.25
 JOG_STOP_END = 1.5
+# The jog pivots: the walk's cycle in them (slower than the jog's, so the turn has time), the cycles
+# the jog slows into it over before the plant and speeds up out of it over after the other foot
+# lands, and the turn's phases within the plant's stance (the walk's, half a cycle)
+PIVOT_WALK_PERIOD = 36
+PIVOT_SLOW = 1.0
+PIVOT_RUN = 1.0
+PIVOT_TURN = (0.05, 0.45)
 
 
 def start(rig, name, idle, cycle, lead, lift_at):
@@ -125,11 +141,24 @@ def stop(rig, name, cycle, idle, planted):
     height = swing_lift(cycle, other, other_lift, other_land, split(offset @ cycle.foot_at(other, other_lift)), final[other])
     feet.follow(other, max(leave, 0), arrive, cycle, phase, offset, fix_to=(final[other], source_at_land), lift=height)
     feet.hold(other, arrive, frames - 1, final[other])
-    feet.hold(planted, 0, arrive, plant)
-    feet.replant(planted, arrive, replant_end, plant, final[planted])
+    # The planted foot lands on its heel: it rolls flat as the cycle has it, then stays flat
+    flat = flat_after(rig, cycle, planted, start, start + arrive) - start
+    plant_flat = split(offset @ cycle.foot_at(planted, start + flat))
+    feet.follow(planted, 0, flat, cycle, phase, offset)
+    feet.hold(planted, flat, arrive, plant_flat)
+    feet.replant(planted, arrive, replant_end, plant_flat, final[planted])
     feet.hold(planted, replant_end, frames - 1, final[planted])
     info = {"joins": [(cycle.name, start % cycle.length), (idle.name, idle.start)], "swing": (other, arrive)}
     return as_frames(frames, body, ease, feet), info
+
+
+def flat_after(rig, cycle, side, land, last):
+    """The first frame from `land` (a heel strike) to `last` the cycle has the foot flat: its ball
+    within FLAT_BALL of its lowest over them"""
+    ball = rig.shapes[side].ball
+    heights = [ball_point(split(cycle.foot_at(side, f)), ball).z for f in range(land, last + 1)]
+    low = min(heights)
+    return land + next(i for i, z in enumerate(heights) if z <= low + FLAT_BALL)
 
 
 def into_stop(blend, stop, info):
@@ -197,6 +226,36 @@ def jog_clips(rig, idle, walk, jog):
     return made
 
 
+def pivot_clips(rig, walk, jog):
+    """Row 3: the jog pivots, a 180° turn over either shoulder (`Jog_Pivot_L` turns left on the
+    right foot, `_R` right on the left). A phase-synced blend (`Rig.cycle_blend`) from the jog's
+    landing a cycle before the plant: the jog slows into the walk (PIVOT_SLOW), the plant foot lands
+    and the root turns about its ball (`Turn`) while it stands, the other foot lands facing back, and
+    the walk speeds up into the jog (PIVOT_RUN), ending on the jog's landing of that foot. The fit:
+    the speed-up curve's exponent (on both curves they'd cancel: a later slow-down shortens the clip,
+    a later speed-up lengthens it)"""
+    jog_track = Track(jog, jog.start + JOG_OFFSET, jog.length)
+    tracks = {"jog": jog_track, "walk": Track(walk, walk.start, PIVOT_WALK_PERIOD)}
+    made = {}
+    # The walk's right foot lands at u 0.5, the left at 1
+    for name, plant_side, plant, angle in (("Jog_Pivot_L", "R", 1.5, math.pi), ("Jog_Pivot_R", "L", 1.0, -math.pi)):
+        u0, land = plant - PIVOT_SLOW, plant + 0.5
+        end = land + PIVOT_RUN
+
+        def weights(t, u, shape, u0=u0, plant=plant, land=land, end=end):
+            slow = smootherstep((u - u0) / (plant - u0))
+            run = smootherstep(max((u - land) / (end - land), 0.0) ** shape)
+            walk_weight = slow * (1 - run)
+            return {"jog": 1 - walk_weight, "walk": walk_weight}
+
+        turn = Turn(plant_side, plant + PIVOT_TURN[0], plant + PIVOT_TURN[1], angle)
+        frames = rig.cycle_blend(name, tracks, weights, u0, end, turn)
+        first = round(track_frame(jog_track, u0)) % jog.length
+        last = round(track_frame(jog_track, end)) % jog.length
+        made[name] = (frames, {"joins": [(jog.name, first), (jog.name, last)]})
+    return made
+
+
 def build(armature, actions, progress):
     """The gap clips, in the table's order (p381 Phase 5): `actions` the library's SOURCES by name;
     returns the new actions and each one's check"""
@@ -209,10 +268,11 @@ def build(armature, actions, progress):
         "Walk_Stop_R": stop(rig, "Walk_Stop_R", walk, idle, planted="R"),
     }
     made.update(jog_clips(rig, idle, walk, jog))
+    made.update(pivot_clips(rig, walk, jog))
     clips, report = [], {}
     for name, (frames, info) in made.items():
         action = rig.bake(name, frames)
-        report[action.name] = rig.check(action, info["joins"])
+        report[action.name] = check(rig, action, info["joins"])
         progress(f"{action.name}: { {k: v for k, v in report[action.name].items() if not k.endswith('sMs')} }")
         clips.append(action)
     return clips, report

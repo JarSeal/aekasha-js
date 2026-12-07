@@ -6,12 +6,14 @@ UNDER_CONSTRUCTION
 Fix or tweak these list items:
 - Add the scene ID to the debugger drawer scene title (as smaller sub or pretext).
 - Do an NPM audit and update the outdated dependencies. Also check if the key libraries should be updated and fix any errors that the new libraries bring. If some of these libraries (Three.js, Rapier) have new features that we are not using yet but we should, then suggest creating new plans from them.
-- Create a Github action for when a PR is created or updated. It should:
+- If this is possible with free Github account: Create a Github action for when a PR is created or updated (or when merging to main). It should:
   --- Install the project with 'yarn' successfully
   --- Lint the project successfully
   --- Pass the tests successfully
   --- Pass the build and the hub:build successfully
   --- What else?
+- The TFPS shows different values in the panel and in the profiler window. The TFPS is supposed to show the "True FPS" the maximum FPS that the current scene in view could produce without the capped (I think it is Vsynced) value and it is measured from the start of the loop until the end of the loop. I know this does not fully represent the potential true FPS but it is a good indidcator when adding something to the scene that how much it drops. It helps to approximate the cost of one feature as I can clearly see if it drops significantly. If there is a better way to achieve this or I am missing some key measurements from this, then feel free to make it better and refactor it.
+- We refactored the wall detection for the character a while back to detect the walls better so the character wouldn't get stuck on short walls and ledges. That detection works now great but I have noticed that I am not able to move the boxes nor the Suzanne monkey heads in the Third-person gym scene. And also the Top-down test scene has the same problem (cannot really push the dynamic objects with the character). I am not sure if the refactoring caused this but could you study it and possibly find a fix for it.
 
 If any of these fixes/tweaks are large refactorings/fixes then produce a separate plan for each large one. If there are small plans that can be grouped to a single plan, do that.
 

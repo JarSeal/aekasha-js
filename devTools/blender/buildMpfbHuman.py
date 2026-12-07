@@ -443,6 +443,7 @@ GAP_RENDER_POSES = (
     ("Walk_Stop_R", 16),
     ("Jog_Start_Fwd", 24),
     ("Jog_Stop_R", 12),
+    ("Jog_Pivot_L", 40),
 )
 RENDER_POSES = (
     ("Idle_Loop", 0),
