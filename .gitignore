@@ -27,8 +27,10 @@ src/public/basis/
 # Asset pipeline cache and downloaded sources (p300)
 .cache/
 # A texture set's or source folder's fetched maps (yarn fetchTextureSources, p303 D5, p309 D1):
-# only its source/raw/, the other assets' source/ folders are committed
+# only its source/raw/, the other assets' source/ folders are committed; a clip library's
+# downloaded packs likewise (p381)
 src/toolkit/textures/**/source/raw/
+src/toolkit/animations/**/source/raw/
 src/app/**/source/raw/
 # p300 Phase 1 prop variants (56 MB), rebuilt identically by devTools/assetPipeline/phase1Variants.ts
 src/public/debugger/assets/testOptimized/phase1/metalToolbox/

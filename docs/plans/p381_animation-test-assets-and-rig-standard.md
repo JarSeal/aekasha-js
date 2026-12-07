@@ -73,11 +73,20 @@ masks are written against, and the asset pipeline's handling of skins and clips.
 
 ### Phase 0: The user's downloads and a look inside (by hand, with the user)
 
-1. **The user:** download UAL 1 and UAL 2 (the Source tiers are recommended: every clip and the
-   .blend rig, about $15 each; the free Standard tiers work with fewer clips) and unpack them into
+1. **The user:** download UAL 1 and UAL 2 and unpack them into
    `src/toolkit/animations/ualHumanoid/source/raw/` (gitignored by this phase's `.gitignore` line).
-2. **The user:** install the MPFB2 extension in Blender (Edit → Preferences → Get Extensions →
-   "MPFB"), with its default asset pack.
+   Every tier is CC0; paying buys files, not rights. **Chosen (2026-12-07): the Source tiers of
+   both** (about $15 each): every clip of both packs (UAL 1's 120+, UAL 2's 110-130+) and the .blend
+   files with Quaternius' control rig, so the gap clips (Phase 5) and the user's own later clips
+   start from the original rig and actions. The full packs stay in the gitignored `source/raw/`
+   (the template ships only the keep-list's GLB, R4); the engine exports in them (Unity, Unreal,
+   Godot) aren't used. Phase 0 also notes the control rig's structure (its control bones against
+   the deform bones the GLB exports) for the Blender notes (Phase 6).
+2. **The user:** install the MPFB2 extension in Blender (on the Blender extensions platform,
+   `extensions.blender.org/add-ons/mpfb/`, Blender 4.2+), then its CC0 "makehuman system assets"
+   pack (skins, eyes, teeth; about 270 MB, from `static.makehumancommunity.org/assets/assetpacks/`)
+   through the MPFB sidebar tab's Apply assets → Library settings → "Load pack from zip file", and
+   restart Blender. **Done 2026-12-07:** MPFB 2.0.18 with the system assets pack installed.
 3. Read the licence files in the downloads; record them in `src/toolkit/animations/CREDITS.md`.
 4. Through MCP, in a new empty file: import the GLB with root motion and the one without; list the
    bones (count, hierarchy, fingers, twist bones, a root bone above the hips or not), the rest pose
@@ -85,6 +94,52 @@ masks are written against, and the asset pipeline's handling of skins and clips.
    built" list), and the clip table (p380's clip list against the library: present, missing, which
    pack, which tier).
 5. Decide with the user what the gap clips are (the missing rows of the table).
+6. Decide with the user which characters the epic uses (below: the library's own mannequins and
+   MPFB2's skeletons change the picture), and amend R2, R4, R5 and Phases 2-3 to the decision.
+
+**Done before Phase 0 (2026-12-07, this plan's writing session):**
+
+- Steps 1 and 2: the user bought and downloaded UAL 1 (Standard, Pro, Source) and UAL 2 (Standard,
+  Source); each Source zip holds everything of its Pro and Standard ones. Unpacked into
+  `source/raw/ual1/` and `source/raw/ual2/`: each pack's `.blend` (`UAL1.blend` 37 MB, `UAL2.blend`
+  68 MB), `Unreal-Godot/UAL<n>.glb` and `UAL<n>_RM.glb` (about 21 MB each), `License.txt`,
+  `README.txt`, `root_motion_toggle.py` (Quaternius' Blender add-on switching root motion on and
+  off for a re-export), the Blender export settings image, and UAL 2's `Female Mannequin/`
+  (`Mannequin_F.blend`, `.glb`, `.fbx`; no clips: "both mannequins share the same rig"). The
+  `Unity/` FBX folders were left out. Windows' `:Zone.Identifier` files may sit beside them
+  (harmless, gitignored). The `.gitignore` line `src/toolkit/animations/**/source/raw/` is in the
+  working tree.
+- Both `License.txt`s: CC0 1.0 Universal, "Models by @Quaternius" (step 3 still writes
+  `CREDITS.md`).
+- Read from the GLBs' JSON (not yet in Blender): every GLB is one mesh (about 13,700 triangles: a
+  mannequin), one skin of **65 joints**, Unreal-mannequin names: `root` (above the pelvis: it
+  carries the root motion), `pelvis`, `spine_01`-`03`, `neck_01`, `Head`, per side `clavicle`,
+  `upperarm`, `lowerarm`, `hand`, five fingers of four bones each (the fourth a `_leaf`), `thigh`,
+  `calf`, `foot`, `ball`, `ball_leaf`. No twist bones. UAL 1 has 120 clips, UAL 2 134, the same in
+  the `_RM` files.
+- **The clip table's first pass** (p380's list against the clip names):
+  - Present: idle (`Idle_Loop`, `Idle_LookAround_Loop`, `Idle_Tired_Loop`, …); walk in 8
+    directions (UAL 2 `Walk_Fwd/Bwd/L/R` and their `_L`/`_R` diagonals); run as jog in 8 directions
+    (UAL 1 `Jog_*`, with `Jog_Fwd_LeanL/R_Loop`); sprint (`Sprint_Enter`, `_Loop`, `_Exit`); crouch
+    (`Crouch_Enter`, `_Exit`, `_Idle_Loop`, 8 directions); jump (`Jump_Start`, `_Loop`, `_Land`;
+    `DoubleJump`, `NinjaJump_*`); a hard landing (`LiftAir_Fall_Impact`, `LiftAir_Fall_Air_Loop`);
+    turns in place (`Turn90_L/R`, `Turn180_L/R`); slide (`Slide_Start`, `_Loop`, `_Exit`); getting
+    up (`KipUp`, `LayToIdle`, `IdleToLay`); `Roll`, `Dodge_Left/Right`; hit reactions (`Hit_Chest`,
+    `_Head`, `_Shoulder_L/R`, `_Stomach`, `Hit_Knockback`); `Death01/02`; pistol (`Pistol_Aim_Up`,
+    `_Neutral`, `_Down`: a ready aim offset; `_Idle_Loop`, `_Reload`, `_Shoot`); bow; sword;
+    `Walk_Carry_Loop`; `Push_*`; `Interact`, `PickUp_Kneeling`, `PickUp_Table`, `Chest_Open`;
+    `OverhandThrow`; climbing, vaults (`SafetyVault`, `ClimbUp_1m/2m`, `StepUp`), swimming, sitting,
+    emotes.
+  - Missing (the gap clips' candidates): walk and jog **starts and stops** per foot (only sprint has
+    an enter and an exit), a dedicated fall loop (`Jump_Loop` or `LiftAir_Fall_Air_Loop` may serve),
+    a tumble loop, crouch turns, **rifle** clips (none: pistol, bow and sword only), a carry idle.
+- **What it changes for step 6:**
+  - The library's own mannequins (male in the GLBs, likely in `UAL1.blend` too; female in UAL 2) are
+    ready characters on the reference rig at about 13,700 triangles: a **mid-poly** case with
+    fingers.
+  - "More bones" from MPFB2 then means its **default skeleton** (face and toe bones), not its
+    game-engine skeleton, which is close to this one; check its bone count in Blender.
+  - The Ækasha mannequin (Phase 2) stays the low-poly case, built on this rig.
 
 ### Phase 1: The pipeline keeps and describes animation
 

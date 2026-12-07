@@ -10,8 +10,9 @@ The epic's closing plan: the verification scene finished, and the documentation 
 animation easy to make, use and debug. Each earlier plan documents its own API in its Hub phase;
 this one writes the handbook across them.
 
-The user chose a verification scene and the animated gym player over Hub example scenes and
-tutorials with their own scenes (2026-12-07), so the guides point at `animationShowcase` and the gym.
+The user chose a verification scene and the animated gym player over new Hub example scenes and
+tutorials with their own scenes (2026-12-07), so the guides point at `animationShowcase`, the gym
+and the Hub's Character example, which gets the mannequin and a switch to the capsule (p385 L7).
 
 ## Goal
 

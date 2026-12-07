@@ -42,6 +42,7 @@ IK epic prompt (p400, `docs/templates/todo-plan-prompts.txt`).
 | The layers and the environment in the editor | p383 (later phases) | Mask preview, blend space pad, facts sandbox |
 | Creating, deleting and editing them in the editor later | p387 | Planned now, built last; the data (D5) is designed for it |
 | Tools, documentation and techniques | p389, each plan's Hub phase | The feature page and Techniques guides; the verification scene `animationShowcase` |
+| The Hub's Character example with an animated low-poly character, a switch to the capsule (the default) | p385 (L7, Phase 5) | The mannequin as a second visual on the same controller; its walkthrough section |
 | IK and the kinematic controller: here or another epic? | D10, the p400 prompt | IK and ragdoll: a separate epic plugging into this one's pose modifiers; the kinematic controller stays p421 |
 
 ## Research

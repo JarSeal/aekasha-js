@@ -21,6 +21,8 @@ player becomes the animated mannequin.
   a limited foot IK on the existing floor ray.
 - The presentation root offset (p380 D6).
 - The gym's player animated; the character scenes' path hashes unchanged.
+- The Hub's Character example (`src/app/examples/character/`) with the low-poly mannequin as a
+  second visual, a switch between it and the capsule, the capsule the default (L7).
 
 ## Grounding (2026-12-07)
 
@@ -62,6 +64,26 @@ player becomes the animated mannequin.
 - **L6. The skinned crouch:** stand-to-crouch and crouch AnimStates driven by `crouchBlend`, the
   root offset following `getCrouchPose`'s lean, so the mesh stays inside the tilted capsule; a
   skinned visual doesn't get `followCrouchPose`.
+- **L7. The Character example's switch** (asked for 2026-12-07). The example
+  (`src/app/examples/character/exampleCharacter.ts`, its own capsule visual with `followCrouchPose`,
+  its `#region`s shown on `hub/pages/examples/character/` and the Characters feature page) gets the
+  Ækasha mannequin (p381, low-poly) on the `humanoidLocomotion` graph as a second visual:
+  - **One controller, two visuals.** The visual root holds both, and the switch shows one and hides
+    the other; the body, the brain and the camera rig never change, so switching mid-walk keeps the
+    path, and no visual-swap API is needed. The hidden one costs nothing: the capsule's
+    `followCrouchPose` and the mannequin's graph skip while hidden (the mannequin's through the
+    update gate, p384 G3), and the mannequin restarts its graph from the current facts when shown.
+  - **The switch** is the UI kit's (`createSegmentedControl`, "Capsule" / "Mannequin", or a
+    `createSwitch`) in the example's HUD next to its help panel (`src/app/examples/exampleHud.ts`),
+    keyboard reachable, with a key of its own in the example's input map
+    (`exampleCharacterPlayer.inputMap.json`) shown in the help.
+  - **The capsule is the default**, so the example's first frame, its `exampleCharacter.hub.png`
+    and its `yarn verify:scenes` baselines stay the same; a configuration with the mannequin shown
+    (a URL flag the example reads, or the test bridge) records the animated one.
+  - **Loaded on first use** if the import path allows (the Smallest Build Possible): the mannequin's
+    import, its clips and the animation chunks load when the switch first picks it, the example
+    showing the capsule meanwhile; otherwise they're in the scene's JSON. Phase 5 decides from what
+    the import path supports, and the choice goes into the walkthrough.
 
 ## Phases
 
@@ -85,17 +107,22 @@ the tumble loop and the get-ups.
 
 L6, and L5's foot locking and limited foot IK as pose modifiers.
 
-### Phase 5: The gym's player
+### Phase 5: The gym's player and the Character example
 
-A character asset for the mannequin (`src/app/characters/`) with the graph; the gym's player
-switched to it (its beaked capsule kept as an option for comparison); the top-down scene's and the
-course's later, if they look right. `yarn verify:scenes`: the path hashes unchanged, the screenshots
-re-recorded with the reason.
+1. A character asset for the mannequin (`src/app/characters/`) with the graph; the gym's player
+   switched to it (its beaked capsule kept as an option for comparison); the top-down scene's and
+   the course's later, if they look right. `yarn verify:scenes`: the path hashes unchanged, the
+   screenshots re-recorded with the reason.
+2. The Character example's mannequin and its switch (L7): the second visual, the HUD switch and its
+   key, the load on first use (or in the scene's JSON), the hidden visual's skip; the example's
+   baselines unchanged with the capsule shown, and a new configuration with the mannequin.
 
 ### Phase 6: Hub
 
 The feature page's locomotion section, the Characters page's animated-character section, the toolkit
-page's graph; shares the changelog entry with p386.
+page's graph; the Character example's walkthrough (`hub/pages/examples/character/walkthrough.md`):
+a section on the animated visual and the switch, its code shown through new `#region`s (each
+marker's note naming the page); shares the changelog entry with p386.
 
 ### Phase 7: Versions
 
