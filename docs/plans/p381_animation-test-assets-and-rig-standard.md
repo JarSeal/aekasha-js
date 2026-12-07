@@ -461,6 +461,32 @@ masks are written against, and the asset pipeline's handling of skins and clips.
     `SHOULDER`, `UPPER_ARM`, `LOWER_ARM`, `HAND`, `THUMB_1`-`3` and the other four fingers' `_1`-`3`,
     `UPPER_LEG`, `LOWER_LEG`, `FOOT`, `TOES`); the leaf bones have none. No gathered suffix yet, so
     the gather skips it; each role checked to name one of the skin's joints.
+- **Step 3, `aekashaMannequin`** (`src/toolkit/models/characters/aekashaMannequin/`): **made by
+  script, not by hand through MCP**, so it can be made again like the other two: the build script's
+  `aekasha` output on `UAL1.blend`'s `Armature` (so the skeleton is the library's exactly: its 66
+  nodes' rest equal to `ualMannequin`'s), the mesh from `devTools/blender/aekashaMannequin.py`.
+  `--renders <dir>` renders each character built from the front, the side and the back at rest and
+  in `Jog_Fwd_Loop`'s frame 7 (Workbench, the camera framing the deformed mesh, so root motion stays
+  in view), which is how it was looked at.
+  - **The mesh:** 1,404 triangles, 1,126 vertices, 1.82 m. A part per bone lofted along it at rest
+    (rings of 8, 10 on the head, 6 on the neck; boxes for the hands and feet), closed by fans; ball
+    joints at the shoulders, elbows and knees (UV spheres 8 × 5); a **mitten**: a palm box and three
+    segments along the middle finger, each weighted a quarter to the four fingers' bones of its
+    knuckle, and a thumb of three. No clavicle part (the shoulder ball rides the upper arm). Faces
+    turned outward by bmesh after building (each part is a closed shell), round parts smooth, boxes
+    flat.
+  - **Weights:** rigid per part, plus the seams: the torso's segments share their seam rings half and
+    half with the neighbouring bone, the limbs' rings at the elbow and knee 35 %. The jog pose bends
+    closed; no slate part goes below the feet in four jog frames.
+  - **Colours:** vertex colours (`COLOR_0`, linear floats) under one material `M_Aekasha` (white base
+    colour × the colours, roughness 0.6): one primitive, one draw. The brand's: slate `#7d899b` body,
+    navy `#2b3a52` neck, ball joints and feet, accent cyan `#3fd8f2` for the visor (the facing) and
+    the **left** shoulder ball (which side is which: a mirrored clip shows). The exporter's
+    `export_vertex_color: MATERIAL` (set for every output; `ualMannequin`'s and the library's GLBs
+    are unchanged by it). p382's skinned import has to keep the `color` attribute (GLTFLoader's
+    material turns `vertexColors` on).
+  - Its import JSON, and `aekashaMannequin.rig.json`: `ualMannequin`'s roles (the same bone names).
+    Output 92.2 KB → 28.6 KB. The build is deterministic (a rebuild is a cache hit).
 
 ### Phase 3: The high-poly human
 

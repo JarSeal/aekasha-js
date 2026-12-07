@@ -1,0 +1,9 @@
+{
+  "$schema": "../../../../../.schemas/importedAsset.schema.json",
+  "id": "aekashaMannequin",
+  "fileName": "./aekashaMannequin.glb",
+  "debugData": {
+    "name": "Ækasha mannequin",
+    "description": "The Ækasha mannequin (our own, CC0): a low-poly segmented figure, 1,404 triangles, 1.82 m, a T-pose facing +z; a part per bone, ball joints, a mitten hand; one material whose colour is the vertex colours (the brand's slate, navy joints and feet, a cyan visor and left shoulder). On ualHumanoid's 65-bone skeleton, no clips: it plays the library's as they are. Built by devTools/blender/buildUalHumanoid.py (aekasha, the mesh in aekashaMannequin.py); its bone roles in aekashaMannequin.rig.json."
+  }
+}
