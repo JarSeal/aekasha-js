@@ -998,6 +998,55 @@ gaps (p386).
     clip). The MPFB human's: ankle within 4.7 mm of the library's, feet sliding 0.04-0.13 m/s (the
     library's walks retarget at 0.11-0.16: rotation-only retargeting, Phase 3).
   - Reviewed (2026-12-07): `Walk_Stop_L` stays the short stop.
+- **Row 2** (`Jog_Fwd_Loop` added to the sources). The jog runs at 5.36 m/s with a **flight**: each
+  foot is down 4 frames of the 28 (the left from frame 2-3, the right from 15-16), both in the air
+  for about 10 frames between. So row 1's way (the cycle placed by the standing foot) can't start
+  it (the first step would be a 3 m leap) or stop it (from 5.36 m/s in 0.5 m). The jog clips are
+  **phase-synced blends through the walk** (`Rig.cycle_blend`):
+  - **The blend:** a phase u (a cycle, the left foot landing at 0 and the right at 0.5: the walk's
+    frames 0 and 20, the jog's 2 and 16), each track's frame from it; per frame the weights (from
+    a function of the frame and the phase), the phase stepped by each cycle's weight over its
+    period (an idle's weight holds it), the root by each cycle's own root step times its weight (so
+    a cycle blended with an idle moves its feet and the root alike), the channels blended
+    (`blend_many`), the feet's root-relative matrices blended and placed under the root. A foot is
+    planted while the planted sources' weights reach 0.5, then **locked** (`lock_feet`: held where
+    it touches down, the correction faded across the swings).
+  - **Landing on the end phase:** each weight curve runs to the clip's end phase, and a free
+    parameter of it (the stops' curve exponent, the start's idle take-off length) is bisected on
+    the phase alone so the last frame lands there exactly, each cycle at its own speed (a first try
+    stepped the last frames evenly instead: the start's last frame came out a half step, 5.35 →
+    2.68 m/s, and the stops held the walk's speed for a while).
+  - **Reach:** blending the walk's long stance (half its cycle) with the jog's root speed left a
+    locked foot out of the leg's reach (`Jog_Stop_R`: the ball dragged up 23 cm over 12 frames). A
+    locked foot is now **released** once the blend has it 10 cm from its lock, and since the blend
+    still has it down, that swing is its own (eased from the lock to its next landing on an arc,
+    0.2 m a metre, 0.06 to 0.25 m), not the blend's (which skated the toe along the ground).
+  - **`Jog_Start_Fwd`** (32 frames, 1.03 s, 2.38 m): the idle blends out over 8 frames (its length
+    the fitted parameter) into the walk played as quick as the jog (28 frames a cycle, 1.45 m/s),
+    the right foot first; the jog's weight rises from u 0.25 (no flight before the right foot
+    lands) to 1 at the end; **ends on `Jog_Fwd_Loop`'s frame 0** (0.9 mm off it), at its 5.35 m/s.
+    The acceleration is strong: 1.45 to 5.35 m/s over the second step, the pelvis at up to
+    11.6 m/s² (ending on the jog's next frame 0, a cycle later, would halve it in a 2 s clip).
+  - **`Jog_Stop_L`** (from the jog's frame 2, the left foot landing: 92 frames, 3.03 s, 5.39 m) and
+    **`Jog_Stop_R`** (from frame 16: 75 frames, 2.47 s, 3.88 m): the jog blends into the walk over
+    1.5 and 1 cycles to the walk's right foot landing (u 1.5), then **runs into `Walk_Stop_R`**
+    (`into_stop`: the stop moved to where the blend ends, the swinging foot's difference faded out
+    over its swing). Decelerating at up to 5.4 and 8.2 m/s² (pelvis), smooth into the walk stop.
+    Long, as a 5.36 m/s run stopping through a walk is; the walk stop alone is 1.37 s of it.
+  - **Checks:** every join exact but the start's end (0.9 mm); planted feet still to 5 mm/s but one
+    frame of `Jog_Stop_L` (frame 24, 2 cm: the blended pose can't reach its own landing there at
+    4 m/s, 7.8 cm short before any locking). The slide is now measured at the foot's pivot (the
+    heel or the ball, whichever moved less), since the jog's 40° heel roll moved the lower point.
+  - The encode: the library's 6 clips 409.7 → 139.4 KB; within 1.0-2.7 mm of their source on
+    `ualMannequin` (the jog stops' 4-5 m of root travel on meshopt's 12-bit steps: Phase 3's
+    follow-up), on the MPFB human within 2.8 mm as played and 0.55 mm the pose alone
+    (`mpfbHumanGapClips`, 881.7 → 173.3 KB). The MPFB human's jog gap clips retarget as the
+    library's jogs do (ankle within 8-10 mm, feet 0.10-0.15 m/s).
+  - **The module split** (882 lines with rows 3-8 to come): `devTools/blender/clipSynthesis.py`
+    holds the machinery (sampling with fractional frames, the blends, `Feet`, `lock_feet`, the
+    root's easing, keying, the check), `gapClips.py` the clips (`start`, `stop`, `jog_clips`,
+    `into_stop`, `build`); the GLB rebuilt byte-identical across the split. A sheet follows the
+    root when a clip travels more than 3 m.
 - **Hand edits to the `.blend`** (decided at row 1's review): the build saves a digest of the clips
   it made into the `.blend` (the text `aek_gapClips_digest`: every action's channels, keys and
   interpolations) and refuses to make them again when the committed `.blend`'s clips no longer

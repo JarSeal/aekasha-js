@@ -383,6 +383,7 @@ def build_gap_clips():
 SHEET_STEP = 4
 SHEET_COLUMNS = 5
 SHEET_VIEWS = (("side", (-1, 0, 0.25)), ("front", (0.8, -1, 0.35)))
+SHEET_FOLLOW = 3.0
 
 
 def render_clip_sheets(armature, mesh, clips):
@@ -411,12 +412,18 @@ def render_clip_sheets(armature, mesh, clips):
             scene.frame_set(frame)
             scene.frame_set(frame)
             travel.append(armature.pose.bones["root"].matrix.translation.copy())
-        middle = (travel[0] + travel[1]) / 2 + Vector((0, 0, 0.9))
-        camera.data.ortho_scale = max(2.4, abs(travel[1].y - travel[0].y) + 1.6)
+        # Still over the whole travel, or following the root past SHEET_FOLLOW metres
+        follow = (travel[1] - travel[0]).length > SHEET_FOLLOW
+        camera.data.ortho_scale = 2.4 if follow else max(2.4, (travel[1] - travel[0]).length + 1.6)
         for view, direction in SHEET_VIEWS:
-            camera.location = middle + Vector(direction).normalized() * 8
-            camera.rotation_euler = (middle - camera.location).to_track_quat("-Z", "Y").to_euler()
-            render_sheet(scene, f"gap_{clip.name}_{view}", frames)
+
+            def aim(direction=direction):
+                at = armature.pose.bones["root"].matrix.translation if follow else (travel[0] + travel[1]) / 2
+                middle = at + Vector((0, 0, 0.9))
+                camera.location = middle + Vector(direction).normalized() * 8
+                camera.rotation_euler = (middle - camera.location).to_track_quat("-Z", "Y").to_euler()
+
+            render_sheet(scene, f"gap_{clip.name}_{view}", frames, aim)
         progress(f"{clip.name}: sheets of frames {frames}")
     data.action, data.action_slot = clips[0], clips[0].slots[0]
     scene.frame_set(0)
@@ -424,14 +431,15 @@ def render_clip_sheets(armature, mesh, clips):
     bpy.data.objects.remove(floor)
 
 
-def render_sheet(scene, name, frames):
-    """`frames` rendered and tiled into RENDERS/<name>.png"""
+def render_sheet(scene, name, frames, aim):
+    """`frames` rendered (`aim()` placing the camera at each) and tiled into RENDERS/<name>.png"""
     import numpy as np
 
     tiles = []
     for frame in frames:
         scene.frame_set(frame)
         scene.frame_set(frame)
+        aim()
         path = os.path.join(RENDERS, f"{name}_{frame:03d}.png")
         scene.render.filepath = path
         bpy.ops.render.render(write_still=True)

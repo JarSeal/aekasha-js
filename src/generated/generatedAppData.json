@@ -63817,15 +63817,15 @@
       "fileName": "./ualHumanoid_gapClips.glb",
       "debugData": {
         "name": "UAL humanoid gap clips",
-        "description": "Test quality: the movement clips Quaternius' Universal Animation Library lacks (walk starts and stops so far), made by script from the library's own clips (Idle_Loop, Walk_Fwd_Loop) on its control rig, with root motion on root, on the library's 65-bone skeleton (no mesh). Our own work, CC0 like the library. Built by devTools/blender/buildUalHumanoid.py (gapClips; the clips in gapClips.py); their source to improve by hand is ualHumanoid_gapClips.blend beside it."
+        "description": "Test quality: the movement clips Quaternius' Universal Animation Library lacks (walk and jog starts and stops so far), made by script from the library's own clips (Idle_Loop, Walk_Fwd_Loop, Jog_Fwd_Loop) on its control rig, with root motion on root, on the library's 65-bone skeleton (no mesh). Our own work, CC0 like the library. Built by devTools/blender/buildUalHumanoid.py (gapClips; the clips in gapClips.py, the machinery in clipSynthesis.py); their source to improve by hand is ualHumanoid_gapClips.blend beside it."
       },
       "__sourcePath": "src/toolkit/animations/ualHumanoid/ualHumanoid_gapClips.importedAsset.json",
-      "__fileSize": 201648,
+      "__fileSize": 409684,
       "__sourceUrl": "/toolkit/animations/ualHumanoid/ualHumanoid_gapClips.glb",
-      "__url": "/aek-assets/toolkit/animations/ualHumanoid/ualHumanoid_gapClips.5749bf07.glb",
+      "__url": "/aek-assets/toolkit/animations/ualHumanoid/ualHumanoid_gapClips.913585e6.glb",
       "__bytes": {
-        "in": 201648,
-        "out": 72152
+        "in": 409684,
+        "out": 139392
       },
       "__vramBytes": {
         "in": 0,
@@ -65296,6 +65296,57 @@
         ],
         "root": 64,
         "clips": [
+          {
+            "name": "Jog_Start_Fwd",
+            "duration": 1.033333,
+            "frameRate": 30,
+            "frames": 31,
+            "tracks": 53,
+            "rootMotion": {
+              "delta": [
+                0,
+                0,
+                2.3798
+              ],
+              "distance": 2.3798,
+              "speed": 2.303,
+              "turn": 0
+            }
+          },
+          {
+            "name": "Jog_Stop_L",
+            "duration": 3.033333,
+            "frameRate": 30,
+            "frames": 91,
+            "tracks": 53,
+            "rootMotion": {
+              "delta": [
+                0.0728,
+                0,
+                5.3926
+              ],
+              "distance": 5.4017,
+              "speed": 1.7808,
+              "turn": 0
+            }
+          },
+          {
+            "name": "Jog_Stop_R",
+            "duration": 2.466667,
+            "frameRate": 30,
+            "frames": 74,
+            "tracks": 53,
+            "rootMotion": {
+              "delta": [
+                0.0728,
+                0,
+                3.8783
+              ],
+              "distance": 3.8874,
+              "speed": 1.576,
+              "turn": 0
+            }
+          },
           {
             "name": "Walk_Start_Fwd",
             "duration": 1.533333,
@@ -75548,12 +75599,12 @@
         "description": "Test quality: ualHumanoid_gapClips' clips (our own movement clips for the library's gaps, CC0) retargeted onto mpfbHuman's skeleton in Blender and baked per frame, as mpfbHumanClips is: root motion on ground, the face and toe bones at rest; the skeleton, no mesh. Built from ualHumanoid_gapClips.glb by devTools/blender/buildMpfbHuman.py (clips; the retarget in retarget.py)."
       },
       "__sourcePath": "src/toolkit/models/characters/mpfbHuman/mpfbHumanGapClips.importedAsset.json",
-      "__fileSize": 453036,
+      "__fileSize": 881660,
       "__sourceUrl": "/toolkit/models/characters/mpfbHuman/mpfbHumanGapClips.glb",
-      "__url": "/aek-assets/toolkit/models/characters/mpfbHuman/mpfbHumanGapClips.853bb53d.glb",
+      "__url": "/aek-assets/toolkit/models/characters/mpfbHuman/mpfbHumanGapClips.3dee18b6.glb",
       "__bytes": {
-        "in": 453036,
-        "out": 102376
+        "in": 881660,
+        "out": 173348
       },
       "__vramBytes": {
         "in": 0,
@@ -79202,6 +79253,57 @@
         ],
         "root": 163,
         "clips": [
+          {
+            "name": "Jog_Start_Fwd",
+            "duration": 1.033333,
+            "frameRate": 30,
+            "frames": 31,
+            "tracks": 56,
+            "rootMotion": {
+              "delta": [
+                0,
+                0,
+                2.37
+              ],
+              "distance": 2.37,
+              "speed": 2.2936,
+              "turn": 0
+            }
+          },
+          {
+            "name": "Jog_Stop_L",
+            "duration": 3.033333,
+            "frameRate": 30,
+            "frames": 91,
+            "tracks": 56,
+            "rootMotion": {
+              "delta": [
+                0.0725,
+                0,
+                5.3704
+              ],
+              "distance": 5.3795,
+              "speed": 1.7735,
+              "turn": 0
+            }
+          },
+          {
+            "name": "Jog_Stop_R",
+            "duration": 2.466667,
+            "frameRate": 30,
+            "frames": 74,
+            "tracks": 56,
+            "rootMotion": {
+              "delta": [
+                0.0725,
+                0,
+                3.8623
+              ],
+              "distance": 3.8714,
+              "speed": 1.5695,
+              "turn": 0
+            }
+          },
           {
             "name": "Walk_Start_Fwd",
             "duration": 1.533333,

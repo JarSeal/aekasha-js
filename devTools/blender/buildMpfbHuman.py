@@ -437,7 +437,13 @@ def import_glb(path):
 # The clips' check: a foot counts as planted while the library's moves under PLANTED m/s
 PLANTED = 0.15
 # The renders: a clip's frame each, the human beside Quaternius' mannequin
-GAP_RENDER_POSES = (("Walk_Start_Fwd", 16), ("Walk_Stop_L", 10), ("Walk_Stop_R", 16))
+GAP_RENDER_POSES = (
+    ("Walk_Start_Fwd", 16),
+    ("Walk_Stop_L", 10),
+    ("Walk_Stop_R", 16),
+    ("Jog_Start_Fwd", 24),
+    ("Jog_Stop_R", 12),
+)
 RENDER_POSES = (
     ("Idle_Loop", 0),
     ("Walk_Fwd_Loop", 10),
