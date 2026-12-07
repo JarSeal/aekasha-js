@@ -397,6 +397,71 @@ masks are written against, and the asset pipeline's handling of skins and clips.
    mesh and skeleton without clips (R4).
 4. Both mannequins play a library clip in Blender (a screenshot of a walk frame into the plan).
 
+**As built:**
+
+- **Step 1, the library:** `devTools/blender/buildUalHumanoid.py` (run line in its header; about
+  30 s): a fresh file, `UAL1.blend`'s `Armature` appended, the keep-list's actions appended from
+  both packs (a keep entry matching none, a name in both packs or a renamed append fails),
+  `Crouch_Bwd_R_Loop` given a manual range 0-60 (the exporter honours it), every other action
+  removed (the armature brings `A_TPose` as its own action, which the exporter's
+  `export_anim_single_armature` would export too) and its NLA tracks, then the armature exported
+  alone: `export_def_bones`, `export_rest_position_armature`, force sampling, the exporter's
+  optimizer off (Quaternius' settings). The log's thousands of warnings are Phase 0's stale
+  channels (`*_04_end_*`) and Rigify's mixed rotation modes: harmless.
+  - **The keep-list lives in the import JSON** (`optimize.animation.keep`), and the script reads
+    it there: one list, which the pipeline's keep then confirms. 73 clips from p380's rows (the
+    clip table's "In the library" column): idle and three fidgets (`Idle_LookAround`,
+    `_Tired`, `_FoldArms`), `Idle_Lantern_Loop` (one hand carrying, for p386), walk and jog in 8
+    directions (U2's `Walk_*` set, not U1's `Walk_Loop` / `Walk_Formal_Loop`) and the jog leans,
+    sprint's three, the four turns, crouch's enter, exit, idle and 8 directions, `Jump_Start`,
+    `_Loop`, `_Land`, `LiftAir_Fall_Air_Loop`, `LiftAir_Fall_Impact`, `Roll`, slide's three,
+    `KipUp`, `LayToIdle`, `Hit_Knockback`, the pistol's six, `Walk_Carry_Loop`, `Interact`,
+    `PickUp_Kneeling`, `PickUp_Table`, `Chest_Open`, `OverhandThrow`, the five hits, `Yes`,
+    `Idle_No_Loop`, `Dance_Loop`. Not kept: the "Later" row, melee, bow, spells, `A_TPose` (the rest
+    pose is the T-pose), `DoubleJump` / `NinjaJump_*`, and `Death02` (Phase 5 reads it from the
+    .blend, not the GLB).
+  - **Checked against Quaternius' own exports:** every kept clip, every channel and key equal to
+    `UAL<n>_RM.glb`'s (error 0; `Crouch_Bwd_R_Loop` equal to the reference's keys 12-72); the 66
+    nodes' rest equal. The GLB has no mesh and an unused skin (the exporter writes one; the
+    pipeline's prune drops it).
+  - **Sizes:** the source GLB 11.27 MB (every channel, every frame). The output 1.23 MB
+    (`downloadMB` budget 1.3 in its JSON): channels 14,235 → 3,734, keyframes 619 k → 63 k,
+    sampler data 8.08 → 1.08 MB; **gzipped 292 KiB**. Each clip costs 7-38 KiB of the file
+    (`Idle_LookAround_Loop` the most, the 2-key aim poses the least), **about 70 % of it glTF JSON**:
+    after `resample` each channel has its own times, so 4,372 accessors (861 KiB of the 1.2 MB is
+    the JSON chunk). Sharing a clip's input accessors (resampling every channel of a clip onto the
+    union of their kept times) would cut most of it: a pipeline follow-up, not this phase.
+  - **The quantized meshopt codec is lossy for animation** (Phase 1's grounding said unchanged):
+    `meshopt()`'s `FILTER` method stores sampler outputs as 16-bit quaternions (rotation) and
+    12-bit-mantissa exponentials (translation, scale). It's most of the size win (the same file
+    with the lossless `QUANTIZE` method: 3.6 MB gzipped against 0.6). Open question 2 now covers
+    both (resample and the filters): Phase 2 step 4's playback.
+  - The pipeline warns `reorder: No qualifying primitives found` on a file without meshes
+    (`meshopt()` reorders before it quantizes); harmless.
+  - **The source GLB is the exporter's optimized one** (decided with the user, 2026-12-07):
+    `export_optimize_animation_size` on, 4.39 MB against the full export's 11.27 (the first step-1
+    commit has the full one), lossless (7·10⁻⁶ against the full export, which was the one checked
+    against Quaternius'; some constant channels written as `STEP`), the same output to within 4 KB
+    (1.22 MB). Its cost: the three 5-frame aim poses become 2-key clips, so the manifest reads them
+    as 6 fps, 1 frame (the frame rate is read from the source's key spacing).
+- **Step 2, `ualMannequin`** (`src/toolkit/models/characters/ualMannequin/`): the same script's
+  `mannequin` output, `UAL1.blend`'s `Armature` and `Mannequin` exported together without clips (the
+  same exporter settings). **Equal to the mannequin in Quaternius' `UAL1.glb`**: positions, normals,
+  both UV sets, weights and indices identical, the same 65-joint skin by name (bind matrices equal);
+  only the skin's **joint order** differs (Blender writes a parent's children in another order after
+  the append: `clavicle_l`, `clavicle_r`, then `neck_01` under `spine_03`; the library's node order
+  matches ours, not the reference's). So nothing maps joints across files by index: the clip GLB
+  and the character GLB are matched by name (p382). The exporter cuts the few 5-7 influence
+  vertices to 4 (its one warning), as Quaternius' export did. No textures: two materials of base
+  colour only (`M_Main` orange, `M_Joints` purple), kept; the two UV sets (`UVMap`, `map1`) kept
+  too ("as it comes"). Output 617.5 KB → 125.3 KB (meshopt, 8-bit weights, no warning).
+  - **Its role table** `ualMannequin.rig.json` beside the import (p380 D5: a rig per import),
+    provisional until p384's schema: `{ id, importedAsset, roles }`, 53 roles (`ROOT` the
+    root-motion bone, `HIPS`, `SPINE_1`-`3`, `NECK`, `HEAD`, per side `LEFT_` / `RIGHT_` +
+    `SHOULDER`, `UPPER_ARM`, `LOWER_ARM`, `HAND`, `THUMB_1`-`3` and the other four fingers' `_1`-`3`,
+    `UPPER_LEG`, `LOWER_LEG`, `FOOT`, `TOES`); the leaf bones have none. No gathered suffix yet, so
+    the gather skips it; each role checked to name one of the skin's joints.
+
 ### Phase 3: The high-poly human
 
 1. An MPFB2 human (about 20-30k triangles; MPFB's `default` skeleton, 163 bones with face, toe and
