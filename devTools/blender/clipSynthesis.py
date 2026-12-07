@@ -9,7 +9,9 @@ clips sampled, blended and keyed again. A module beside the build scripts; `gapC
   is interpolated.
 - **The body** (every keyed channel) is a blend per channel of the sources' frames (`Rig.blend`,
   `Rig.blend_many`). Rigify's `torso`, `hips` and leg controls are root-relative, so blending them
-  blends the pose relative to the root.
+  blends the pose relative to the root. A bone two sources key in different rotation modes is
+  blended as rotations (`Rig.blend`), and the modes are set before the rotations (`Rig._set_all`:
+  setting a mode converts the rotation the bone has).
 - **The root** (root motion) is eased between two speeds by a quintic (`ease_root`), or stepped by
   a phase-synced blend's cycles (`Rig.cycle_blend`), and there turned about a planted foot's ball
   (`Turn`: a pivot).
@@ -530,6 +532,22 @@ def pivot_turn(name, frames, side, first, last, angle, shape):
     return turned
 
 
+def rotation_mode(source, bone, frame):
+    """The rotation mode `source` keys `bone` in at `frame`"""
+    return ROTATION_MODES[round(source.value((f'pose.bones["{bone}"].rotation_mode', 0), frame))]
+
+
+def source_rotation(source, bone, frame):
+    """`bone`'s rotation in `source` at `frame`, from the channels its rotation mode uses"""
+    path = f'pose.bones["{bone}"].'
+    mode = rotation_mode(source, bone, frame)
+    if mode == "QUATERNION":
+        return Quaternion([source.value((path + "rotation_quaternion", i), frame) for i in range(4)]).normalized()
+    if mode == "AXIS_ANGLE":
+        raise SystemExit(f"{source.name}: {bone} is keyed in axis-angle, which the blends don't read")
+    return Euler([source.value((path + "rotation_euler", i), frame) for i in range(3)], mode).to_quaternion()
+
+
 def placed(matrix, place):
     """A (position, rotation) moved by `matrix`"""
     return split(matrix @ compose(*place))
@@ -603,10 +621,15 @@ class Rig:
             kind = type(bone[custom])
             bone[custom] = kind(round(value)) if kind in (int, bool) else value
 
+    def _set_all(self, values):
+        """`values` set, the rotation modes first: setting a bone's mode converts the rotation it has
+        into it, which would overwrite the rotation channels set before"""
+        for key in sorted(values, key=lambda key: not key[0].endswith(".rotation_mode")):
+            self._set(key, values[key])
+
     def pose(self, values):
         """The rig posed with `values` (channels; the others as they were) and evaluated"""
-        for key, value in values.items():
-            self._set(key, value)
+        self._set_all(values)
         bpy.context.view_layer.update()
 
     def local(self, name, matrix):
@@ -624,17 +647,18 @@ class Rig:
 
     def blend(self, a, frame_a, b, frame_b, weight):
         """Every channel of either source: `a` at `frame_a` and `b` at `frame_b`, mixed by `weight`
-        (0 is `a`); Euler angles by the short way round, quaternions renormalized"""
+        (0 is `a`); Euler angles by the short way round, quaternions renormalized. A bone the two
+        key in different rotation modes (its channels mean nothing across them) is blended as
+        rotations, written into both its rotation channels, its mode the nearer source's"""
         keys = set(a.channels) | set(b.channels)
-        values = {}
+        values, modes = {}, set()
         for key in keys:
             va = a.value(key, frame_a) if key in a.channels else b.value(key, frame_b)
             vb = b.value(key, frame_b) if key in b.channels else va
             if key[0].endswith(".rotation_mode"):
-                # An enum: both sources have to agree (a bone's channels mean nothing across modes)
                 if round(va) != round(vb):
-                    raise SystemExit(f"{key[0]}: {a.name} and {b.name} differ, {va:g} against {vb:g}")
-                values[key] = va
+                    modes.add(CHANNEL.match(key[0]).group(1))
+                values[key] = va if weight < 0.5 else vb
                 continue
             if key[0].endswith(".rotation_euler"):
                 vb = va + (vb - va + math.pi) % (2 * math.pi) - math.pi
@@ -643,6 +667,19 @@ class Rig:
             q = Quaternion([values[(path, i)] for i in range(4)]).normalized()
             for i in range(4):
                 values[(path, i)] = q[i]
+        for bone in modes:
+            qa, qb = source_rotation(a, bone, frame_a), source_rotation(b, bone, frame_b)
+            if qa.dot(qb) < 0:
+                qb.negate()
+            q = qa.slerp(qb, weight).normalized()
+            path = f'pose.bones["{bone}"].'
+            values.update({(path + "rotation_quaternion", i): q[i] for i in range(4)})
+            # The Euler channels in the order the frame's mode says, or the other source's
+            chosen = ROTATION_MODES[round(values[(path + "rotation_mode", 0)])]
+            other = rotation_mode(b if weight < 0.5 else a, bone, frame_b if weight < 0.5 else frame_a)
+            euler = chosen if chosen != "QUATERNION" else other
+            near = Euler([values.get((path + "rotation_euler", i), 0.0) for i in range(3)], euler)
+            values.update({(path + "rotation_euler", i): c for i, c in enumerate(q.to_euler(euler, near))})
         return values
 
     def blend_many(self, parts):
@@ -760,8 +797,7 @@ class Rig:
         previous = {}
         for t, frame in enumerate(frames):
             values = frame.values
-            for key, value in values.items():
-                self._set(key, value)
+            self._set_all(values)
             location, rotation, _ = frame.root.decompose()
             bones[ROOT].location = location
             bones[ROOT].rotation_euler = rotation.to_euler("XYZ", previous.get(ROOT, Euler()))

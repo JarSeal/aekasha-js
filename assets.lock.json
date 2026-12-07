@@ -16818,6 +16818,1894 @@
       "ktxVersion": "4.4.2",
       "recipeKey": "6bc5234afb47c823e4459c4720a4160e42ed8d76ecdb223b7d3b5baa55f1b1a6"
     },
+    "a70a4a3da1344614c40c47bda5db1928ee4d04fc3f9274080ffb5268a677eda9": {
+      "source": "src/toolkit/animations/ualHumanoid/ualHumanoid_gapClips.glb",
+      "url": "/aek-assets/toolkit/animations/ualHumanoid/ualHumanoid_gapClips.1f40f01a.glb",
+      "bytes": 492704,
+      "geometryBytes": {
+        "in": 0,
+        "out": 0
+      },
+      "animation": {
+        "clips": {
+          "in": 23,
+          "out": 23,
+          "dropped": []
+        },
+        "channels": {
+          "in": 4485,
+          "out": 1219,
+          "constant": 3266
+        },
+        "keyframes": {
+          "in": 45375,
+          "out": 30991
+        },
+        "cubicBaked": 0,
+        "bytes": {
+          "in": 684684,
+          "out": 547660
+        }
+      },
+      "animationManifest": {
+        "version": 1,
+        "nodes": [
+          {
+            "name": "index_04_leaf_l",
+            "index": 0,
+            "parent": 1,
+            "translation": [
+              0,
+              0.0301,
+              0
+            ],
+            "rotation": [
+              0,
+              1,
+              0,
+              0.000004
+            ],
+            "scale": [
+              1,
+              1,
+              1
+            ]
+          },
+          {
+            "name": "index_03_l",
+            "index": 1,
+            "parent": 2,
+            "translation": [
+              0,
+              0.0348,
+              0
+            ],
+            "rotation": [
+              0,
+              0,
+              0,
+              1
+            ],
+            "scale": [
+              1,
+              1,
+              1
+            ]
+          },
+          {
+            "name": "index_02_l",
+            "index": 2,
+            "parent": 3,
+            "translation": [
+              0,
+              0.0407,
+              0
+            ],
+            "rotation": [
+              0,
+              0,
+              0,
+              1
+            ],
+            "scale": [
+              1,
+              1,
+              1
+            ]
+          },
+          {
+            "name": "index_01_l",
+            "index": 3,
+            "parent": 20,
+            "translation": [
+              0.002,
+              0.1199,
+              0.0309
+            ],
+            "rotation": [
+              0,
+              0.70711,
+              0,
+              0.707104
+            ],
+            "scale": [
+              1,
+              1,
+              1
+            ]
+          },
+          {
+            "name": "middle_04_leaf_l",
+            "index": 4,
+            "parent": 5,
+            "translation": [
+              0,
+              0.034437,
+              0
+            ],
+            "rotation": [
+              0,
+              1,
+              0,
+              0.000004
+            ],
+            "scale": [
+              1,
+              1,
+              1
+            ]
+          },
+          {
+            "name": "middle_03_l",
+            "index": 5,
+            "parent": 6,
+            "translation": [
+              0,
+              0.033933,
+              0
+            ],
+            "rotation": [
+              0,
+              0,
+              -0.00113,
+              0.999999
+            ],
+            "scale": [
+              1,
+              1,
+              1
+            ]
+          },
+          {
+            "name": "middle_02_l",
+            "index": 6,
+            "parent": 7,
+            "translation": [
+              0,
+              0.042347,
+              0
+            ],
+            "rotation": [
+              0,
+              0,
+              0.001514,
+              0.999999
+            ],
+            "scale": [
+              1,
+              1,
+              1
+            ]
+          },
+          {
+            "name": "middle_01_l",
+            "index": 7,
+            "parent": 20,
+            "translation": [
+              -0.0004,
+              0.1216,
+              0.0052
+            ],
+            "rotation": [
+              -0.016702,
+              0.706912,
+              -0.016703,
+              0.706907
+            ],
+            "scale": [
+              1,
+              1,
+              1
+            ]
+          },
+          {
+            "name": "pinky_04_leaf_l",
+            "index": 8,
+            "parent": 9,
+            "translation": [
+              0,
+              0.028164,
+              0
+            ],
+            "rotation": [
+              0,
+              1,
+              0,
+              0.000004
+            ],
+            "scale": [
+              1,
+              1,
+              1
+            ]
+          },
+          {
+            "name": "pinky_03_l",
+            "index": 9,
+            "parent": 10,
+            "translation": [
+              0,
+              0.027665,
+              0
+            ],
+            "rotation": [
+              0,
+              0,
+              0.00061,
+              1
+            ],
+            "scale": [
+              1,
+              1,
+              1
+            ]
+          },
+          {
+            "name": "pinky_02_l",
+            "index": 10,
+            "parent": 11,
+            "translation": [
+              0,
+              0.040291,
+              0
+            ],
+            "rotation": [
+              0,
+              0,
+              -0.000834,
+              1
+            ],
+            "scale": [
+              1,
+              1,
+              1
+            ]
+          },
+          {
+            "name": "pinky_01_l",
+            "index": 11,
+            "parent": 20,
+            "translation": [
+              0.0016,
+              0.1077,
+              -0.0408
+            ],
+            "rotation": [
+              -0.023706,
+              0.706712,
+              -0.023706,
+              0.706707
+            ],
+            "scale": [
+              1,
+              1,
+              1
+            ]
+          },
+          {
+            "name": "ring_04_leaf_l",
+            "index": 12,
+            "parent": 13,
+            "translation": [
+              0,
+              0.031823,
+              0
+            ],
+            "rotation": [
+              0,
+              1,
+              0,
+              0.000004
+            ],
+            "scale": [
+              1,
+              1,
+              1
+            ]
+          },
+          {
+            "name": "ring_03_l",
+            "index": 13,
+            "parent": 14,
+            "translation": [
+              0,
+              0.03092,
+              0
+            ],
+            "rotation": [
+              0,
+              0,
+              -0.001067,
+              0.999999
+            ],
+            "scale": [
+              1,
+              1,
+              1
+            ]
+          },
+          {
+            "name": "ring_02_l",
+            "index": 14,
+            "parent": 15,
+            "translation": [
+              0,
+              0.039325,
+              0
+            ],
+            "rotation": [
+              0,
+              0,
+              0.000012,
+              1
+            ],
+            "scale": [
+              1,
+              1,
+              1
+            ]
+          },
+          {
+            "name": "ring_01_l",
+            "index": 15,
+            "parent": 20,
+            "translation": [
+              -0.0001,
+              0.1191,
+              -0.0171
+            ],
+            "rotation": [
+              -0.012589,
+              0.706998,
+              -0.012589,
+              0.706992
+            ],
+            "scale": [
+              1,
+              1,
+              1
+            ]
+          },
+          {
+            "name": "thumb_04_leaf_l",
+            "index": 16,
+            "parent": 17,
+            "translation": [
+              0,
+              0.040862,
+              0
+            ],
+            "rotation": [
+              0,
+              0.506178,
+              0,
+              0.862429
+            ],
+            "scale": [
+              1,
+              1,
+              1
+            ]
+          },
+          {
+            "name": "thumb_03_l",
+            "index": 17,
+            "parent": 18,
+            "translation": [
+              0,
+              0.049078,
+              0
+            ],
+            "rotation": [
+              0.000248,
+              0.000081,
+              -0.000535,
+              1
+            ],
+            "scale": [
+              1,
+              1,
+              1
+            ]
+          },
+          {
+            "name": "thumb_02_l",
+            "index": 18,
+            "parent": 19,
+            "translation": [
+              0,
+              0.04303,
+              0
+            ],
+            "rotation": [
+              -0.000136,
+              -0.000074,
+              0.000048,
+              1
+            ],
+            "scale": [
+              1,
+              1,
+              1
+            ]
+          },
+          {
+            "name": "thumb_01_l",
+            "index": 19,
+            "parent": 20,
+            "translation": [
+              0.0228,
+              0.0273,
+              0.0336
+            ],
+            "rotation": [
+              0.247413,
+              0.945795,
+              0.203441,
+              0.053584
+            ],
+            "scale": [
+              1,
+              1,
+              1
+            ]
+          },
+          {
+            "name": "hand_l",
+            "index": 20,
+            "parent": 21,
+            "translation": [
+              0,
+              0.272641,
+              0
+            ],
+            "rotation": [
+              -0.00862,
+              0,
+              0,
+              0.999963
+            ],
+            "scale": [
+              1,
+              1,
+              1
+            ]
+          },
+          {
+            "name": "lowerarm_l",
+            "index": 21,
+            "parent": 22,
+            "translation": [
+              0,
+              0.27444,
+              0
+            ],
+            "rotation": [
+              0.017182,
+              -0.00002,
+              0,
+              0.999852
+            ],
+            "scale": [
+              1,
+              1,
+              1
+            ]
+          },
+          {
+            "name": "upperarm_l",
+            "index": 22,
+            "parent": 23,
+            "translation": [
+              -0.030072,
+              0.218582,
+              -0.016968
+            ],
+            "rotation": [
+              0.18027,
+              0.68385,
+              -0.179836,
+              0.683748
+            ],
+            "scale": [
+              1,
+              1,
+              1
+            ]
+          },
+          {
+            "name": "clavicle_l",
+            "index": 23,
+            "parent": 50,
+            "translation": [
+              0.0188,
+              0.140554,
+              0.080895
+            ],
+            "rotation": [
+              -0.604021,
+              -0.345103,
+              -0.356718,
+              0.623551
+            ],
+            "scale": [
+              1,
+              1,
+              1
+            ]
+          },
+          {
+            "name": "index_04_leaf_r",
+            "index": 24,
+            "parent": 25,
+            "translation": [
+              0,
+              0.0301,
+              0
+            ],
+            "rotation": [
+              0,
+              -1,
+              0,
+              0.000004
+            ],
+            "scale": [
+              1,
+              1,
+              1
+            ]
+          },
+          {
+            "name": "index_03_r",
+            "index": 25,
+            "parent": 26,
+            "translation": [
+              0,
+              0.0348,
+              0
+            ],
+            "rotation": [
+              0,
+              0,
+              0,
+              1
+            ],
+            "scale": [
+              1,
+              1,
+              1
+            ]
+          },
+          {
+            "name": "index_02_r",
+            "index": 26,
+            "parent": 27,
+            "translation": [
+              0,
+              0.0407,
+              0
+            ],
+            "rotation": [
+              0,
+              0,
+              0,
+              1
+            ],
+            "scale": [
+              1,
+              1,
+              1
+            ]
+          },
+          {
+            "name": "index_01_r",
+            "index": 27,
+            "parent": 44,
+            "translation": [
+              -0.002,
+              0.1199,
+              0.0309
+            ],
+            "rotation": [
+              0,
+              -0.70711,
+              0,
+              0.707104
+            ],
+            "scale": [
+              1,
+              1,
+              1
+            ]
+          },
+          {
+            "name": "middle_04_leaf_r",
+            "index": 28,
+            "parent": 29,
+            "translation": [
+              0,
+              0.034437,
+              0
+            ],
+            "rotation": [
+              0,
+              -1,
+              0,
+              0.000004
+            ],
+            "scale": [
+              1,
+              1,
+              1
+            ]
+          },
+          {
+            "name": "middle_03_r",
+            "index": 29,
+            "parent": 30,
+            "translation": [
+              0,
+              0.033933,
+              0
+            ],
+            "rotation": [
+              0,
+              0,
+              0.00113,
+              0.999999
+            ],
+            "scale": [
+              1,
+              1,
+              1
+            ]
+          },
+          {
+            "name": "middle_02_r",
+            "index": 30,
+            "parent": 31,
+            "translation": [
+              0,
+              0.042347,
+              0
+            ],
+            "rotation": [
+              0,
+              0,
+              -0.001514,
+              0.999999
+            ],
+            "scale": [
+              1,
+              1,
+              1
+            ]
+          },
+          {
+            "name": "middle_01_r",
+            "index": 31,
+            "parent": 44,
+            "translation": [
+              0.0004,
+              0.1216,
+              0.0052
+            ],
+            "rotation": [
+              -0.016702,
+              -0.706912,
+              0.016703,
+              0.706907
+            ],
+            "scale": [
+              1,
+              1,
+              1
+            ]
+          },
+          {
+            "name": "pinky_04_leaf_r",
+            "index": 32,
+            "parent": 33,
+            "translation": [
+              0,
+              0.028164,
+              0
+            ],
+            "rotation": [
+              0,
+              -1,
+              0,
+              0.000004
+            ],
+            "scale": [
+              1,
+              1,
+              1
+            ]
+          },
+          {
+            "name": "pinky_03_r",
+            "index": 33,
+            "parent": 34,
+            "translation": [
+              0,
+              0.027665,
+              0
+            ],
+            "rotation": [
+              0,
+              0,
+              -0.00061,
+              1
+            ],
+            "scale": [
+              1,
+              1,
+              1
+            ]
+          },
+          {
+            "name": "pinky_02_r",
+            "index": 34,
+            "parent": 35,
+            "translation": [
+              0,
+              0.040291,
+              0
+            ],
+            "rotation": [
+              0,
+              0,
+              0.000834,
+              1
+            ],
+            "scale": [
+              1,
+              1,
+              1
+            ]
+          },
+          {
+            "name": "pinky_01_r",
+            "index": 35,
+            "parent": 44,
+            "translation": [
+              -0.0016,
+              0.1077,
+              -0.0408
+            ],
+            "rotation": [
+              -0.023706,
+              -0.706712,
+              0.023706,
+              0.706706
+            ],
+            "scale": [
+              1,
+              1,
+              1
+            ]
+          },
+          {
+            "name": "ring_04_leaf_r",
+            "index": 36,
+            "parent": 37,
+            "translation": [
+              0,
+              0.031823,
+              0
+            ],
+            "rotation": [
+              0,
+              -1,
+              0,
+              0.000004
+            ],
+            "scale": [
+              1,
+              1,
+              1
+            ]
+          },
+          {
+            "name": "ring_03_r",
+            "index": 37,
+            "parent": 38,
+            "translation": [
+              0,
+              0.03092,
+              0
+            ],
+            "rotation": [
+              0,
+              0,
+              0.001067,
+              0.999999
+            ],
+            "scale": [
+              1,
+              1,
+              1
+            ]
+          },
+          {
+            "name": "ring_02_r",
+            "index": 38,
+            "parent": 39,
+            "translation": [
+              0,
+              0.039325,
+              0
+            ],
+            "rotation": [
+              0,
+              0,
+              -0.000012,
+              1
+            ],
+            "scale": [
+              1,
+              1,
+              1
+            ]
+          },
+          {
+            "name": "ring_01_r",
+            "index": 39,
+            "parent": 44,
+            "translation": [
+              0.0001,
+              0.1191,
+              -0.0171
+            ],
+            "rotation": [
+              -0.012589,
+              -0.706998,
+              0.012589,
+              0.706992
+            ],
+            "scale": [
+              1,
+              1,
+              1
+            ]
+          },
+          {
+            "name": "thumb_04_leaf_r",
+            "index": 40,
+            "parent": 41,
+            "translation": [
+              0,
+              0.040862,
+              0
+            ],
+            "rotation": [
+              0,
+              -0.506178,
+              0,
+              0.862429
+            ],
+            "scale": [
+              1,
+              1,
+              1
+            ]
+          },
+          {
+            "name": "thumb_03_r",
+            "index": 41,
+            "parent": 42,
+            "translation": [
+              0,
+              0.049078,
+              0
+            ],
+            "rotation": [
+              0.000248,
+              -0.000081,
+              0.000535,
+              1
+            ],
+            "scale": [
+              1,
+              1,
+              1
+            ]
+          },
+          {
+            "name": "thumb_02_r",
+            "index": 42,
+            "parent": 43,
+            "translation": [
+              0,
+              0.04303,
+              0
+            ],
+            "rotation": [
+              -0.000136,
+              0.000074,
+              -0.000048,
+              1
+            ],
+            "scale": [
+              1,
+              1,
+              1
+            ]
+          },
+          {
+            "name": "thumb_01_r",
+            "index": 43,
+            "parent": 44,
+            "translation": [
+              -0.0228,
+              0.0273,
+              0.0336
+            ],
+            "rotation": [
+              0.247413,
+              -0.945794,
+              -0.203441,
+              0.053584
+            ],
+            "scale": [
+              1,
+              1,
+              1
+            ]
+          },
+          {
+            "name": "hand_r",
+            "index": 44,
+            "parent": 45,
+            "translation": [
+              0,
+              0.27264,
+              0
+            ],
+            "rotation": [
+              -0.00862,
+              0.000001,
+              0,
+              0.999963
+            ],
+            "scale": [
+              1,
+              1,
+              1
+            ]
+          },
+          {
+            "name": "lowerarm_r",
+            "index": 45,
+            "parent": 46,
+            "translation": [
+              0,
+              0.27444,
+              0
+            ],
+            "rotation": [
+              0.017182,
+              0.00002,
+              0,
+              0.999852
+            ],
+            "scale": [
+              1,
+              1,
+              1
+            ]
+          },
+          {
+            "name": "upperarm_r",
+            "index": 46,
+            "parent": 47,
+            "translation": [
+              0.030072,
+              0.218582,
+              -0.016968
+            ],
+            "rotation": [
+              0.18027,
+              -0.68385,
+              0.179836,
+              0.683748
+            ],
+            "scale": [
+              1,
+              1,
+              1
+            ]
+          },
+          {
+            "name": "clavicle_r",
+            "index": 47,
+            "parent": 50,
+            "translation": [
+              -0.0188,
+              0.140554,
+              0.080895
+            ],
+            "rotation": [
+              -0.604021,
+              0.345103,
+              0.356718,
+              0.623551
+            ],
+            "scale": [
+              1,
+              1,
+              1
+            ]
+          },
+          {
+            "name": "Head",
+            "index": 48,
+            "parent": 49,
+            "translation": [
+              0,
+              0.082587,
+              0
+            ],
+            "rotation": [
+              -0.078674,
+              0,
+              0,
+              0.9969
+            ],
+            "scale": [
+              1,
+              1,
+              1
+            ]
+          },
+          {
+            "name": "neck_01",
+            "index": 49,
+            "parent": 50,
+            "translation": [
+              0,
+              0.172891,
+              0
+            ],
+            "rotation": [
+              0.110986,
+              0,
+              0,
+              0.993822
+            ],
+            "scale": [
+              1,
+              1,
+              1
+            ]
+          },
+          {
+            "name": "spine_03",
+            "index": 50,
+            "parent": 51,
+            "translation": [
+              0,
+              0.141272,
+              0
+            ],
+            "rotation": [
+              -0.000269,
+              0,
+              0,
+              1
+            ],
+            "scale": [
+              1,
+              1,
+              1
+            ]
+          },
+          {
+            "name": "spine_02",
+            "index": 51,
+            "parent": 52,
+            "translation": [
+              0,
+              0.124035,
+              0
+            ],
+            "rotation": [
+              -0.07728,
+              0,
+              0,
+              0.997009
+            ],
+            "scale": [
+              1,
+              1,
+              1
+            ]
+          },
+          {
+            "name": "spine_01",
+            "index": 52,
+            "parent": 63,
+            "translation": [
+              0,
+              0.138176,
+              0
+            ],
+            "rotation": [
+              -0.064703,
+              0,
+              0,
+              0.997905
+            ],
+            "scale": [
+              1,
+              1,
+              1
+            ]
+          },
+          {
+            "name": "ball_leaf_l",
+            "index": 53,
+            "parent": 54,
+            "translation": [
+              0,
+              0.0789,
+              0
+            ],
+            "rotation": [
+              0,
+              0,
+              0,
+              1
+            ],
+            "scale": [
+              1,
+              1,
+              1
+            ]
+          },
+          {
+            "name": "ball_l",
+            "index": 54,
+            "parent": 55,
+            "translation": [
+              0,
+              0.173301,
+              0
+            ],
+            "rotation": [
+              0.000137,
+              -0.964307,
+              0.264787,
+              0.000499
+            ],
+            "scale": [
+              1,
+              1,
+              1
+            ]
+          },
+          {
+            "name": "foot_l",
+            "index": 55,
+            "parent": 56,
+            "translation": [
+              0,
+              0.42948,
+              0
+            ],
+            "rotation": [
+              -0.529072,
+              -0.000328,
+              0.000343,
+              0.848577
+            ],
+            "scale": [
+              1,
+              1,
+              1
+            ]
+          },
+          {
+            "name": "calf_l",
+            "index": 56,
+            "parent": 57,
+            "translation": [
+              0,
+              0.40031,
+              0
+            ],
+            "rotation": [
+              0.036586,
+              -0.000131,
+              -0.000005,
+              0.999331
+            ],
+            "scale": [
+              1,
+              1,
+              1
+            ]
+          },
+          {
+            "name": "thigh_l",
+            "index": 57,
+            "parent": 63,
+            "translation": [
+              0.089,
+              0.027771,
+              0.046024
+            ],
+            "rotation": [
+              0.992484,
+              0,
+              0,
+              0.122371
+            ],
+            "scale": [
+              1,
+              1,
+              1
+            ]
+          },
+          {
+            "name": "ball_leaf_r",
+            "index": 58,
+            "parent": 59,
+            "translation": [
+              0,
+              0.0789,
+              0
+            ],
+            "rotation": [
+              0,
+              0,
+              0,
+              1
+            ],
+            "scale": [
+              1,
+              1,
+              1
+            ]
+          },
+          {
+            "name": "ball_r",
+            "index": 59,
+            "parent": 60,
+            "translation": [
+              0,
+              0.173301,
+              0
+            ],
+            "rotation": [
+              0.000137,
+              -0.964307,
+              0.264787,
+              0.000499
+            ],
+            "scale": [
+              1,
+              1,
+              1
+            ]
+          },
+          {
+            "name": "foot_r",
+            "index": 60,
+            "parent": 61,
+            "translation": [
+              0,
+              0.42948,
+              0
+            ],
+            "rotation": [
+              -0.529072,
+              -0.000328,
+              0.000343,
+              0.848577
+            ],
+            "scale": [
+              1,
+              1,
+              1
+            ]
+          },
+          {
+            "name": "calf_r",
+            "index": 61,
+            "parent": 62,
+            "translation": [
+              0,
+              0.40031,
+              0
+            ],
+            "rotation": [
+              0.036586,
+              -0.000131,
+              -0.000005,
+              0.999331
+            ],
+            "scale": [
+              1,
+              1,
+              1
+            ]
+          },
+          {
+            "name": "thigh_r",
+            "index": 62,
+            "parent": 63,
+            "translation": [
+              -0.089,
+              0.027771,
+              0.046024
+            ],
+            "rotation": [
+              0.992484,
+              0,
+              0,
+              0.122371
+            ],
+            "scale": [
+              1,
+              1,
+              1
+            ]
+          },
+          {
+            "name": "pelvis",
+            "index": 63,
+            "parent": 64,
+            "translation": [
+              0,
+              0.0501,
+              0.9167
+            ],
+            "rotation": [
+              0.790469,
+              0,
+              0,
+              0.612503
+            ],
+            "scale": [
+              1,
+              1,
+              1
+            ]
+          },
+          {
+            "name": "root",
+            "index": 64,
+            "parent": 65,
+            "translation": [
+              0,
+              0,
+              0
+            ],
+            "rotation": [
+              -0.707107,
+              0,
+              0,
+              0.707107
+            ],
+            "scale": [
+              1,
+              1,
+              1
+            ]
+          },
+          {
+            "name": "Armature",
+            "index": 65,
+            "parent": -1,
+            "translation": [
+              0,
+              0,
+              0
+            ],
+            "rotation": [
+              0,
+              0,
+              0,
+              1
+            ],
+            "scale": [
+              1,
+              1,
+              1
+            ]
+          }
+        ],
+        "skins": [
+          {
+            "name": "Armature",
+            "joints": [
+              64,
+              63,
+              52,
+              51,
+              50,
+              23,
+              22,
+              21,
+              20,
+              3,
+              2,
+              1,
+              0,
+              7,
+              6,
+              5,
+              4,
+              11,
+              10,
+              9,
+              8,
+              15,
+              14,
+              13,
+              12,
+              19,
+              18,
+              17,
+              16,
+              47,
+              46,
+              45,
+              44,
+              27,
+              26,
+              25,
+              24,
+              31,
+              30,
+              29,
+              28,
+              35,
+              34,
+              33,
+              32,
+              39,
+              38,
+              37,
+              36,
+              43,
+              42,
+              41,
+              40,
+              49,
+              48,
+              57,
+              56,
+              55,
+              54,
+              53,
+              62,
+              61,
+              60,
+              59,
+              58
+            ],
+            "root": 64
+          }
+        ],
+        "root": 64,
+        "clips": [
+          {
+            "name": "Crouch_Turn180_L",
+            "duration": 1.666667,
+            "frameRate": 30,
+            "frames": 50,
+            "tracks": 51,
+            "rootMotion": {
+              "delta": [
+                0,
+                0,
+                0
+              ],
+              "distance": 0,
+              "speed": 0,
+              "turn": 3.1416
+            }
+          },
+          {
+            "name": "Crouch_Turn180_R",
+            "duration": 1.666667,
+            "frameRate": 30,
+            "frames": 50,
+            "tracks": 51,
+            "rootMotion": {
+              "delta": [
+                0,
+                0,
+                0
+              ],
+              "distance": 0,
+              "speed": 0,
+              "turn": -3.1416
+            }
+          },
+          {
+            "name": "Crouch_Turn90_L",
+            "duration": 2,
+            "frameRate": 30,
+            "frames": 60,
+            "tracks": 51,
+            "rootMotion": {
+              "delta": [
+                0,
+                0,
+                0
+              ],
+              "distance": 0,
+              "speed": 0,
+              "turn": 1.5708
+            }
+          },
+          {
+            "name": "Crouch_Turn90_R",
+            "duration": 2,
+            "frameRate": 30,
+            "frames": 60,
+            "tracks": 51,
+            "rootMotion": {
+              "delta": [
+                0,
+                0,
+                0
+              ],
+              "distance": 0,
+              "speed": 0,
+              "turn": -1.5708
+            }
+          },
+          {
+            "name": "GetUp_Front",
+            "duration": 2.8,
+            "frameRate": 30,
+            "frames": 84,
+            "tracks": 54,
+            "rootMotion": {
+              "delta": [
+                -0.0194,
+                0,
+                1.15
+              ],
+              "distance": 1.1501,
+              "speed": 0.4108,
+              "turn": 0.0256
+            }
+          },
+          {
+            "name": "Jog_Pivot_L",
+            "duration": 2.733333,
+            "frameRate": 30,
+            "frames": 82,
+            "tracks": 54,
+            "rootMotion": {
+              "delta": [
+                -0.1721,
+                0,
+                0.4875
+              ],
+              "distance": 6.7969,
+              "speed": 2.4867,
+              "turn": 3.1416
+            }
+          },
+          {
+            "name": "Jog_Pivot_R",
+            "duration": 2.733333,
+            "frameRate": 30,
+            "frames": 82,
+            "tracks": 54,
+            "rootMotion": {
+              "delta": [
+                0.1721,
+                0,
+                0.4875
+              ],
+              "distance": 6.7969,
+              "speed": 2.4867,
+              "turn": -3.1416
+            }
+          },
+          {
+            "name": "Jog_Start_180_L",
+            "duration": 2.766667,
+            "frameRate": 30,
+            "frames": 83,
+            "tracks": 54,
+            "rootMotion": {
+              "delta": [
+                0.353,
+                0,
+                -5.4415
+              ],
+              "distance": 5.9034,
+              "speed": 2.1337,
+              "turn": 3.1416
+            }
+          },
+          {
+            "name": "Jog_Start_180_R",
+            "duration": 2.133333,
+            "frameRate": 30,
+            "frames": 64,
+            "tracks": 54,
+            "rootMotion": {
+              "delta": [
+                -0.6897,
+                0,
+                -3.1359
+              ],
+              "distance": 4.1271,
+              "speed": 1.9346,
+              "turn": -3.1416
+            }
+          },
+          {
+            "name": "Jog_Start_90_L",
+            "duration": 2.766667,
+            "frameRate": 30,
+            "frames": 83,
+            "tracks": 54,
+            "rootMotion": {
+              "delta": [
+                5.011,
+                0,
+                -0.4242
+              ],
+              "distance": 5.6013,
+              "speed": 2.0246,
+              "turn": 1.5708
+            }
+          },
+          {
+            "name": "Jog_Start_90_R",
+            "duration": 2.1,
+            "frameRate": 30,
+            "frames": 63,
+            "tracks": 54,
+            "rootMotion": {
+              "delta": [
+                -4.6574,
+                0,
+                0.0984
+              ],
+              "distance": 4.8862,
+              "speed": 2.3268,
+              "turn": -1.5708
+            }
+          },
+          {
+            "name": "Jog_Start_Fwd",
+            "duration": 1.033333,
+            "frameRate": 30,
+            "frames": 31,
+            "tracks": 53,
+            "rootMotion": {
+              "delta": [
+                0,
+                0,
+                2.3798
+              ],
+              "distance": 2.3798,
+              "speed": 2.303,
+              "turn": 0
+            }
+          },
+          {
+            "name": "Jog_Stop_L",
+            "duration": 3.033333,
+            "frameRate": 30,
+            "frames": 91,
+            "tracks": 53,
+            "rootMotion": {
+              "delta": [
+                0.0728,
+                0,
+                5.3926
+              ],
+              "distance": 5.4017,
+              "speed": 1.7808,
+              "turn": 0
+            }
+          },
+          {
+            "name": "Jog_Stop_R",
+            "duration": 2.466667,
+            "frameRate": 30,
+            "frames": 74,
+            "tracks": 53,
+            "rootMotion": {
+              "delta": [
+                0.0728,
+                0,
+                3.8783
+              ],
+              "distance": 3.8874,
+              "speed": 1.576,
+              "turn": 0
+            }
+          },
+          {
+            "name": "Jump_Start_Running",
+            "duration": 1.233333,
+            "frameRate": 30,
+            "frames": 37,
+            "tracks": 53,
+            "rootMotion": {
+              "delta": [
+                0,
+                0,
+                6.6071
+              ],
+              "distance": 6.6071,
+              "speed": 5.3571,
+              "turn": 0
+            }
+          },
+          {
+            "name": "Tumble_Loop",
+            "duration": 2.6,
+            "frameRate": 30,
+            "frames": 78,
+            "tracks": 50,
+            "rootMotion": {
+              "delta": [
+                0,
+                0,
+                0
+              ],
+              "distance": 0,
+              "speed": 0,
+              "turn": 0
+            }
+          },
+          {
+            "name": "Walk_Start_180_L",
+            "duration": 2.2,
+            "frameRate": 30,
+            "frames": 66,
+            "tracks": 54,
+            "rootMotion": {
+              "delta": [
+                0.3505,
+                0,
+                -1.5395
+              ],
+              "distance": 2.0007,
+              "speed": 0.9094,
+              "turn": 3.1416
+            }
+          },
+          {
+            "name": "Walk_Start_180_R",
+            "duration": 1.533333,
+            "frameRate": 30,
+            "frames": 46,
+            "tracks": 54,
+            "rootMotion": {
+              "delta": [
+                -0.6001,
+                0,
+                -0.2404
+              ],
+              "distance": 1.1767,
+              "speed": 0.7674,
+              "turn": -3.1416
+            }
+          },
+          {
+            "name": "Walk_Start_90_L",
+            "duration": 2.2,
+            "frameRate": 30,
+            "frames": 66,
+            "tracks": 54,
+            "rootMotion": {
+              "delta": [
+                1.1049,
+                0,
+                -0.4242
+              ],
+              "distance": 1.6952,
+              "speed": 0.7706,
+              "turn": 1.5708
+            }
+          },
+          {
+            "name": "Walk_Start_90_R",
+            "duration": 1.533333,
+            "frameRate": 30,
+            "frames": 46,
+            "tracks": 54,
+            "rootMotion": {
+              "delta": [
+                -0.7544,
+                0,
+                0.0948
+              ],
+              "distance": 1.0236,
+              "speed": 0.6675,
+              "turn": -1.5708
+            }
+          },
+          {
+            "name": "Walk_Start_Fwd",
+            "duration": 1.533333,
+            "frameRate": 30,
+            "frames": 46,
+            "tracks": 53,
+            "rootMotion": {
+              "delta": [
+                0,
+                0,
+                1.2101
+              ],
+              "distance": 1.2101,
+              "speed": 0.7892,
+              "turn": 0
+            }
+          },
+          {
+            "name": "Walk_Stop_L",
+            "duration": 1.133333,
+            "frameRate": 30,
+            "frames": 34,
+            "tracks": 53,
+            "rootMotion": {
+              "delta": [
+                -0.1062,
+                0,
+                0.1399
+              ],
+              "distance": 0.1974,
+              "speed": 0.1742,
+              "turn": 0
+            }
+          },
+          {
+            "name": "Walk_Stop_R",
+            "duration": 1.366667,
+            "frameRate": 30,
+            "frames": 41,
+            "tracks": 53,
+            "rootMotion": {
+              "delta": [
+                0.0728,
+                0,
+                0.5342
+              ],
+              "distance": 0.5433,
+              "speed": 0.3975,
+              "turn": 0
+            }
+          }
+        ]
+      }
+    },
     "aa5b6f039146c2a4713f00f5e1075e657cf34b21c10704d04dd1ced5c9c7928a": {
       "source": "src/app/scenes/terrainShowcase/blocks/showcaseAlpine/showcaseAlpine.glb",
       "url": "/aek-assets/app/scenes/terrainShowcase/blocks/showcaseAlpine/showcaseAlpine.113b7f80.glb",
@@ -17192,33 +19080,2151 @@
       ],
       "ktxVersion": "4.4.2"
     },
-    "c985d148f87edc8f84e3f0999ee4133cc27dc1be625029557f95593b5f117869": {
+    "c98a93073ea86ee7cd90877747b9110e9e457830257f1f146d339e4b7c857e4f": {
+      "source": "src/app/scenes/scene01/desertDunes.texture.json",
+      "url": "/aek-assets/app/scenes/scene01/desertDunes.cube.bcbcb2a4.ktx2",
+      "bytes": 637512,
+      "textures": [
+        {
+          "slot": "default",
+          "bytes": 637512,
+          "source": {
+            "width": 2048,
+            "height": 2048,
+            "bytes": 22609060
+          },
+          "codec": "etc1s",
+          "width": 1024,
+          "height": 1024,
+          "hasAlpha": false,
+          "mipmaps": true,
+          "normalMode": false,
+          "isCube": true
+        }
+      ],
+      "ktxVersion": "4.4.2"
+    },
+    "cd61257ab8efc6245ac73f8371824e53009d38ce42510e5f2b0a91ad18bb3994": {
+      "source": "src/app/scenes/largeWorld/largeWorldTreeCross.textureAtlas.json",
+      "url": "/aek-assets/app/scenes/largeWorld/largeWorldTreeCross.atlas.albedo.5916d4c9.ktx2",
+      "bytes": 5603,
+      "textures": [
+        {
+          "slot": "baseColor",
+          "bytes": 5603,
+          "source": {
+            "width": 252,
+            "height": 136,
+            "bytes": 1464
+          },
+          "codec": "uastc",
+          "width": 252,
+          "height": 136,
+          "hasAlpha": true,
+          "mipmaps": true,
+          "normalMode": false,
+          "levels": 8
+        }
+      ],
+      "ktxVersion": "4.4.2"
+    },
+    "cfab93f3299a21aec7fa56db033050826b34d7240cd879c4871b6d9c6a144e8a": {
+      "source": "src/toolkit/textures/rocks01/rocks01_albedoRough.texture.json",
+      "url": "/aek-assets/toolkit/textures/rocks01/rocks01_albedoRough.pack.c6a24dfc.ktx2",
+      "bytes": 1227608,
+      "textures": [
+        {
+          "slot": "baseColor",
+          "bytes": 1227608,
+          "source": {
+            "width": 2048,
+            "height": 2048,
+            "bytes": 12442144
+          },
+          "codec": "uastc",
+          "width": 1024,
+          "height": 1024,
+          "hasAlpha": true,
+          "mipmaps": true,
+          "normalMode": false,
+          "averageColor": [
+            0.4165,
+            0.2873,
+            0.1564
+          ]
+        }
+      ],
+      "ktxVersion": "4.4.2",
+      "recipeKey": "a0e12eaa03ce0aaeecbfbbc4322bbf1c22c3002171ec2cd1a0773083c0eac483"
+    },
+    "d0bb319e3896d5b5ce3f0bb21a95c4297905ea7f225fecd22b454a716c58840b": {
+      "source": "src/toolkit/models/creatures/tentacle/tentacle.glb",
+      "url": "/aek-assets/toolkit/models/creatures/tentacle/tentacle.0b328abc.glb",
+      "bytes": 34888,
+      "geometryBytes": {
+        "in": 52400,
+        "out": 31556
+      },
+      "animation": {
+        "clips": {
+          "in": 3,
+          "out": 3,
+          "dropped": []
+        },
+        "channels": {
+          "in": 120,
+          "out": 39,
+          "constant": 81
+        },
+        "keyframes": {
+          "in": 3321,
+          "out": 1474
+        },
+        "cubicBaked": 0,
+        "bytes": {
+          "in": 49268,
+          "out": 26344
+        }
+      },
+      "animationManifest": {
+        "version": 1,
+        "nodes": [
+          {
+            "name": "tentacle_12",
+            "index": 0,
+            "parent": 1,
+            "translation": [
+              0,
+              0.125,
+              0
+            ],
+            "rotation": [
+              0,
+              0,
+              0,
+              1
+            ],
+            "scale": [
+              1,
+              1,
+              1
+            ]
+          },
+          {
+            "name": "tentacle_11",
+            "index": 1,
+            "parent": 2,
+            "translation": [
+              0,
+              0.125,
+              0
+            ],
+            "rotation": [
+              0,
+              0,
+              0,
+              1
+            ],
+            "scale": [
+              1,
+              1,
+              1
+            ]
+          },
+          {
+            "name": "tentacle_10",
+            "index": 2,
+            "parent": 3,
+            "translation": [
+              0,
+              0.125,
+              0
+            ],
+            "rotation": [
+              0,
+              0,
+              0,
+              1
+            ],
+            "scale": [
+              1,
+              1,
+              1
+            ]
+          },
+          {
+            "name": "tentacle_09",
+            "index": 3,
+            "parent": 4,
+            "translation": [
+              0,
+              0.125,
+              0
+            ],
+            "rotation": [
+              0,
+              0,
+              0,
+              1
+            ],
+            "scale": [
+              1,
+              1,
+              1
+            ]
+          },
+          {
+            "name": "tentacle_08",
+            "index": 4,
+            "parent": 5,
+            "translation": [
+              0,
+              0.125,
+              0
+            ],
+            "rotation": [
+              0,
+              0,
+              0,
+              1
+            ],
+            "scale": [
+              1,
+              1,
+              1
+            ]
+          },
+          {
+            "name": "tentacle_07",
+            "index": 5,
+            "parent": 6,
+            "translation": [
+              0,
+              0.125,
+              0
+            ],
+            "rotation": [
+              0,
+              0,
+              0,
+              1
+            ],
+            "scale": [
+              1,
+              1,
+              1
+            ]
+          },
+          {
+            "name": "tentacle_06",
+            "index": 6,
+            "parent": 7,
+            "translation": [
+              0,
+              0.125,
+              0
+            ],
+            "rotation": [
+              0,
+              0,
+              0,
+              1
+            ],
+            "scale": [
+              1,
+              1,
+              1
+            ]
+          },
+          {
+            "name": "tentacle_05",
+            "index": 7,
+            "parent": 8,
+            "translation": [
+              0,
+              0.125,
+              0
+            ],
+            "rotation": [
+              0,
+              0,
+              0,
+              1
+            ],
+            "scale": [
+              1,
+              1,
+              1
+            ]
+          },
+          {
+            "name": "tentacle_04",
+            "index": 8,
+            "parent": 9,
+            "translation": [
+              0,
+              0.125,
+              0
+            ],
+            "rotation": [
+              0,
+              0,
+              0,
+              1
+            ],
+            "scale": [
+              1,
+              1,
+              1
+            ]
+          },
+          {
+            "name": "tentacle_03",
+            "index": 9,
+            "parent": 10,
+            "translation": [
+              0,
+              0.125,
+              0
+            ],
+            "rotation": [
+              0,
+              0,
+              0,
+              1
+            ],
+            "scale": [
+              1,
+              1,
+              1
+            ]
+          },
+          {
+            "name": "tentacle_02",
+            "index": 10,
+            "parent": 11,
+            "translation": [
+              0,
+              0.125,
+              0
+            ],
+            "rotation": [
+              0,
+              0,
+              0,
+              1
+            ],
+            "scale": [
+              1,
+              1,
+              1
+            ]
+          },
+          {
+            "name": "tentacle_01",
+            "index": 11,
+            "parent": 12,
+            "translation": [
+              0,
+              0.25,
+              0
+            ],
+            "rotation": [
+              0,
+              0,
+              0,
+              1
+            ],
+            "scale": [
+              1,
+              1,
+              1
+            ]
+          },
+          {
+            "name": "root",
+            "index": 12,
+            "parent": 14,
+            "translation": [
+              0,
+              0,
+              0
+            ],
+            "rotation": [
+              0,
+              0,
+              0,
+              1
+            ],
+            "scale": [
+              1,
+              1,
+              1
+            ]
+          },
+          {
+            "name": "Tentacle",
+            "index": 13,
+            "parent": 14,
+            "translation": [
+              0,
+              0,
+              0
+            ],
+            "rotation": [
+              0,
+              0,
+              0,
+              1
+            ],
+            "scale": [
+              1,
+              1,
+              1
+            ]
+          },
+          {
+            "name": "Armature",
+            "index": 14,
+            "parent": -1,
+            "translation": [
+              0,
+              0,
+              0
+            ],
+            "rotation": [
+              0,
+              0,
+              0,
+              1
+            ],
+            "scale": [
+              1,
+              1,
+              1
+            ]
+          }
+        ],
+        "skins": [
+          {
+            "name": "Armature",
+            "joints": [
+              12,
+              11,
+              10,
+              9,
+              8,
+              7,
+              6,
+              5,
+              4,
+              3,
+              2,
+              1,
+              0
+            ],
+            "root": 12
+          }
+        ],
+        "root": 12,
+        "clips": [
+          {
+            "name": "Idle_Loop",
+            "duration": 4,
+            "frameRate": 30,
+            "frames": 120,
+            "tracks": 13,
+            "rootMotion": {
+              "delta": [
+                0,
+                0,
+                0
+              ],
+              "distance": 0,
+              "speed": 0,
+              "turn": 0
+            }
+          },
+          {
+            "name": "Pulse_Loop",
+            "duration": 2,
+            "frameRate": 30,
+            "frames": 60,
+            "tracks": 13,
+            "rootMotion": {
+              "delta": [
+                0,
+                0,
+                0
+              ],
+              "distance": 0,
+              "speed": 0,
+              "turn": 0
+            }
+          },
+          {
+            "name": "Strike",
+            "duration": 2,
+            "frameRate": 30,
+            "frames": 60,
+            "tracks": 13,
+            "rootMotion": {
+              "delta": [
+                0,
+                0,
+                0
+              ],
+              "distance": 0,
+              "speed": 0,
+              "turn": 0
+            }
+          }
+        ]
+      }
+    },
+    "d3a4be112a4d93f1354668bc819b63f4197d930359273c7ee075976317eae5b4": {
+      "source": "src/toolkit/textures/namaqualandBoulder02/namaqualandBoulder02_albedoHeight.texture.json",
+      "url": "/aek-assets/toolkit/textures/namaqualandBoulder02/namaqualandBoulder02_albedoHeight.pack.0c090401.ktx2",
+      "bytes": 1154852,
+      "textures": [
+        {
+          "slot": "baseColor",
+          "bytes": 1154852,
+          "source": {
+            "width": 1024,
+            "height": 1024,
+            "bytes": 1310398
+          },
+          "codec": "uastc",
+          "width": 1024,
+          "height": 1024,
+          "hasAlpha": true,
+          "mipmaps": true,
+          "normalMode": false,
+          "averageColor": [
+            0.1549,
+            0.0908,
+            0.0489
+          ]
+        }
+      ],
+      "ktxVersion": "4.4.2",
+      "recipeKey": "51f657ec4b2e6ca12778c622bd42d9a9511917986521745313ef4530c403080b"
+    },
+    "d45f993420816ec6a40844729694661a9535c36da8736599eb88b00bbd189509": {
+      "source": "src/toolkit/textures/rocks01/rocks01_normalHeight.texture.json",
+      "url": "/aek-assets/toolkit/textures/rocks01/rocks01_normalHeight.pack.e66b9742.ktx2",
+      "bytes": 1288192,
+      "textures": [
+        {
+          "slot": "data",
+          "bytes": 1288192,
+          "source": {
+            "width": 2048,
+            "height": 2048,
+            "bytes": 11125458
+          },
+          "codec": "uastc",
+          "width": 1024,
+          "height": 1024,
+          "hasAlpha": false,
+          "mipmaps": true,
+          "normalMode": false
+        }
+      ],
+      "ktxVersion": "4.4.2",
+      "recipeKey": "3fa59bf7d2820a2248014da905a8710786c94492574df2f883bd6535dc84a925"
+    },
+    "d919833f0fb9267436094df8db6f55abfdc9faf3d487fee85a7d8f92556b4197": {
+      "source": "src/toolkit/textures/decalsGround/decalsGround.textureAtlas.json",
+      "url": "/aek-assets/toolkit/textures/decalsGround/decalsGround.atlas.albedoAlpha.85bafc21.ktx2",
+      "bytes": 887768,
+      "textures": [
+        {
+          "slot": "baseColor",
+          "bytes": 887768,
+          "source": {
+            "width": 2048,
+            "height": 2048,
+            "bytes": 8220017
+          },
+          "codec": "uastc",
+          "width": 2048,
+          "height": 2048,
+          "hasAlpha": true,
+          "mipmaps": true,
+          "normalMode": false,
+          "levels": 5
+        }
+      ],
+      "warnings": [
+        "cells[0] (\"tireTracks\"): sources.albedoAlpha 2048×512 is stretched (its aspect ratio changes by 9.68%) to the cell's 992×224"
+      ],
+      "ktxVersion": "4.4.2",
+      "recipeKey": "c85999f02f40928f31ef36791e14ef3fd5dabb8e25489495d8abd33235a7650c"
+    },
+    "db93cfa3272f42bb1381a5cab0a9ec2e0c4c90ed189f15b31da2f3d5376af82e": {
+      "source": "src/toolkit/textures/cliffs01/cliffs01_albedoHeight.texture.json",
+      "url": "/aek-assets/toolkit/textures/cliffs01/cliffs01_albedoHeight.pack.ac6abe78.ktx2",
+      "bytes": 1193605,
+      "textures": [
+        {
+          "slot": "baseColor",
+          "bytes": 1193605,
+          "source": {
+            "width": 2048,
+            "height": 2048,
+            "bytes": 7291596
+          },
+          "codec": "uastc",
+          "width": 1024,
+          "height": 1024,
+          "hasAlpha": true,
+          "mipmaps": true,
+          "normalMode": false,
+          "averageColor": [
+            0.19,
+            0.1801,
+            0.1381
+          ]
+        }
+      ],
+      "ktxVersion": "4.4.2",
+      "recipeKey": "c520d626edc8f5fb50bc54e42603668b1b8dc244063fcf14b684a9c5636b4eac"
+    },
+    "dcf56d2bf5f29fd63596e62d6adde29072949ee973b4644ea6e0ebc41373fd06": {
+      "source": "src/toolkit/textures/rocks02/rocks02_normalHeight.texture.json",
+      "url": "/aek-assets/toolkit/textures/rocks02/rocks02_normalHeight.pack.77776328.ktx2",
+      "bytes": 1307038,
+      "textures": [
+        {
+          "slot": "data",
+          "bytes": 1307038,
+          "source": {
+            "width": 2048,
+            "height": 2048,
+            "bytes": 4849638
+          },
+          "codec": "uastc",
+          "width": 1024,
+          "height": 1024,
+          "hasAlpha": false,
+          "mipmaps": true,
+          "normalMode": false
+        }
+      ],
+      "ktxVersion": "4.4.2",
+      "recipeKey": "1f5e77400a34da90d5a42db50d4b18c84fee3b56e4636f42707cf68abf579f30"
+    },
+    "deb8c2002b742898ab26d05038ab2bc4ac26c73254aae2d15ed9098855fd62bf": {
+      "source": "src/app/scenes/terrainShowcase/blocks/showcaseAlpine/showcaseAlpine_splat1.png",
+      "url": "/aek-assets/app/scenes/terrainShowcase/blocks/showcaseAlpine/showcaseAlpine_splat1.3e62af53.png",
+      "bytes": 91508,
+      "textures": [
+        {
+          "slot": "data",
+          "bytes": 91508,
+          "source": {
+            "width": 1024,
+            "height": 1024,
+            "bytes": 91508
+          },
+          "codec": "none",
+          "width": 1024,
+          "height": 1024,
+          "hasAlpha": true,
+          "mipmaps": false,
+          "normalMode": false
+        }
+      ]
+    },
+    "df8e7cbfaabd02e98cfed1eae12a1d70cf3a1ea64f8162f20a91623ced13ceab": {
+      "source": "src/app/scenes/terrainShowcase/blocks/showcaseWetlands/showcaseWetlands_decals.glb",
+      "url": "/aek-assets/app/scenes/terrainShowcase/blocks/showcaseWetlands/showcaseWetlands_decals.4d90aa2e.glb",
+      "bytes": 52852,
+      "geometryBytes": {
+        "in": 249624,
+        "out": 182528
+      }
+    },
+    "dfb665f83b385d914018ef8d5ded7695c8da759db63c0c27cc4b5af1d355adfe": {
+      "source": "src/toolkit/models/creatures/horse/horse.glb",
+      "url": "/aek-assets/toolkit/models/creatures/horse/horse.d0ddb7ca.glb",
+      "bytes": 286228,
+      "geometryBytes": {
+        "in": 206604,
+        "out": 127440
+      },
+      "animation": {
+        "clips": {
+          "in": 13,
+          "out": 13,
+          "dropped": []
+        },
+        "channels": {
+          "in": 1833,
+          "out": 435,
+          "constant": 1398
+        },
+        "keyframes": {
+          "in": 27558,
+          "out": 14041
+        },
+        "cubicBaked": 0,
+        "bytes": {
+          "in": 407784,
+          "out": 256796
+        }
+      },
+      "animationManifest": {
+        "version": 1,
+        "nodes": [
+          {
+            "name": "BackHoof.L",
+            "index": 0,
+            "parent": 1,
+            "translation": [
+              0,
+              0.134556,
+              0
+            ],
+            "rotation": [
+              0,
+              -0.9998,
+              -0.019989,
+              0
+            ],
+            "scale": [
+              1,
+              1,
+              1
+            ]
+          },
+          {
+            "name": "BackPastern.L",
+            "index": 1,
+            "parent": 2,
+            "translation": [
+              0,
+              0.466028,
+              0
+            ],
+            "rotation": [
+              0,
+              -0.984728,
+              -0.174101,
+              0
+            ],
+            "scale": [
+              1,
+              1,
+              1
+            ]
+          },
+          {
+            "name": "BackLowerLeg.L",
+            "index": 2,
+            "parent": 3,
+            "translation": [
+              0,
+              0.626186,
+              0
+            ],
+            "rotation": [
+              0,
+              0.916874,
+              -0.399176,
+              0.000001
+            ],
+            "scale": [
+              1,
+              1,
+              1
+            ]
+          },
+          {
+            "name": "BackUpperLeg.L",
+            "index": 3,
+            "parent": 4,
+            "translation": [
+              0,
+              0.411021,
+              0
+            ],
+            "rotation": [
+              0.545997,
+              0,
+              0,
+              0.837787
+            ],
+            "scale": [
+              1,
+              1,
+              1
+            ]
+          },
+          {
+            "name": "BackLeg.L",
+            "index": 4,
+            "parent": 5,
+            "translation": [
+              0,
+              0.165567,
+              0
+            ],
+            "rotation": [
+              0.72256,
+              0.667739,
+              0.121469,
+              0.131441
+            ],
+            "scale": [
+              1,
+              1,
+              1
+            ]
+          },
+          {
+            "name": "BackShoulder.L",
+            "index": 5,
+            "parent": 44,
+            "translation": [
+              0.044441,
+              0.124949,
+              0.054862
+            ],
+            "rotation": [
+              -0.608327,
+              -0.562172,
+              -0.380252,
+              0.411472
+            ],
+            "scale": [
+              1,
+              1,
+              1
+            ]
+          },
+          {
+            "name": "BackHoof.R",
+            "index": 6,
+            "parent": 7,
+            "translation": [
+              0,
+              0.134556,
+              0
+            ],
+            "rotation": [
+              0,
+              0.9998,
+              0.019989,
+              0
+            ],
+            "scale": [
+              1,
+              1,
+              1
+            ]
+          },
+          {
+            "name": "BackPastern.R",
+            "index": 7,
+            "parent": 8,
+            "translation": [
+              0,
+              0.466028,
+              0
+            ],
+            "rotation": [
+              0,
+              0.984728,
+              0.174101,
+              0
+            ],
+            "scale": [
+              1,
+              1,
+              1
+            ]
+          },
+          {
+            "name": "BackLowerLeg.R",
+            "index": 8,
+            "parent": 9,
+            "translation": [
+              0,
+              0.626186,
+              0
+            ],
+            "rotation": [
+              0,
+              -0.916874,
+              0.399176,
+              0.000001
+            ],
+            "scale": [
+              1,
+              1,
+              1
+            ]
+          },
+          {
+            "name": "BackUpperLeg.R",
+            "index": 9,
+            "parent": 10,
+            "translation": [
+              0,
+              0.411021,
+              0
+            ],
+            "rotation": [
+              0.545997,
+              0,
+              0,
+              0.837787
+            ],
+            "scale": [
+              1,
+              1,
+              1
+            ]
+          },
+          {
+            "name": "BackLeg.R",
+            "index": 10,
+            "parent": 11,
+            "translation": [
+              0,
+              0.165566,
+              0
+            ],
+            "rotation": [
+              0.72256,
+              -0.667739,
+              -0.121469,
+              0.131441
+            ],
+            "scale": [
+              1,
+              1,
+              1
+            ]
+          },
+          {
+            "name": "BackShoulder.R",
+            "index": 11,
+            "parent": 44,
+            "translation": [
+              -0.04444,
+              0.124949,
+              0.054862
+            ],
+            "rotation": [
+              -0.608326,
+              0.562173,
+              0.380254,
+              0.41147
+            ],
+            "scale": [
+              1,
+              1,
+              1
+            ]
+          },
+          {
+            "name": "Tail7",
+            "index": 12,
+            "parent": 13,
+            "translation": [
+              0,
+              0.202148,
+              0
+            ],
+            "rotation": [
+              0.212492,
+              0,
+              0,
+              0.977163
+            ],
+            "scale": [
+              1,
+              1,
+              1
+            ]
+          },
+          {
+            "name": "Tail6",
+            "index": 13,
+            "parent": 14,
+            "translation": [
+              0,
+              0.17283,
+              0
+            ],
+            "rotation": [
+              0.068455,
+              0,
+              0,
+              0.997654
+            ],
+            "scale": [
+              1,
+              1,
+              1
+            ]
+          },
+          {
+            "name": "Tail5",
+            "index": 14,
+            "parent": 15,
+            "translation": [
+              0,
+              0.155925,
+              0
+            ],
+            "rotation": [
+              0.019454,
+              0,
+              0,
+              0.999811
+            ],
+            "scale": [
+              1,
+              1,
+              1
+            ]
+          },
+          {
+            "name": "Tail4",
+            "index": 15,
+            "parent": 16,
+            "translation": [
+              0,
+              0.213472,
+              0
+            ],
+            "rotation": [
+              -0.197884,
+              0,
+              0,
+              0.980226
+            ],
+            "scale": [
+              1,
+              1,
+              1
+            ]
+          },
+          {
+            "name": "Tail3",
+            "index": 16,
+            "parent": 17,
+            "translation": [
+              0,
+              0.136912,
+              0
+            ],
+            "rotation": [
+              -0.300168,
+              0,
+              0,
+              0.953887
+            ],
+            "scale": [
+              1,
+              1,
+              1
+            ]
+          },
+          {
+            "name": "Tail2",
+            "index": 17,
+            "parent": 18,
+            "translation": [
+              0,
+              0.155048,
+              0
+            ],
+            "rotation": [
+              -0.540158,
+              0,
+              0,
+              0.841564
+            ],
+            "scale": [
+              1,
+              1,
+              1
+            ]
+          },
+          {
+            "name": "Tail1",
+            "index": 18,
+            "parent": 44,
+            "translation": [
+              0,
+              0,
+              0
+            ],
+            "rotation": [
+              -0.998055,
+              0,
+              0.000001,
+              0.062339
+            ],
+            "scale": [
+              1,
+              1,
+              1.000027
+            ]
+          },
+          {
+            "name": "FrontHoof.L",
+            "index": 19,
+            "parent": 20,
+            "translation": [
+              0,
+              0.134556,
+              0
+            ],
+            "rotation": [
+              0,
+              0.9998,
+              0.019989,
+              0
+            ],
+            "scale": [
+              1,
+              1,
+              1
+            ]
+          },
+          {
+            "name": "FrontPastern.L",
+            "index": 20,
+            "parent": 21,
+            "translation": [
+              0,
+              0.395269,
+              0
+            ],
+            "rotation": [
+              -0.000001,
+              -0.969494,
+              -0.245116,
+              0.000001
+            ],
+            "scale": [
+              1,
+              1,
+              1
+            ]
+          },
+          {
+            "name": "FrontLowerLeg.L",
+            "index": 21,
+            "parent": 22,
+            "translation": [
+              0,
+              0.592999,
+              0
+            ],
+            "rotation": [
+              0,
+              0.99679,
+              0.080066,
+              0.000002
+            ],
+            "scale": [
+              1,
+              1,
+              1
+            ]
+          },
+          {
+            "name": "FrontUpperLeg.L",
+            "index": 22,
+            "parent": 23,
+            "translation": [
+              0,
+              0.099863,
+              0
+            ],
+            "rotation": [
+              0.751689,
+              0.6592,
+              0.013507,
+              0.015402
+            ],
+            "scale": [
+              1,
+              1,
+              1
+            ]
+          },
+          {
+            "name": "FrontShoulder.L",
+            "index": 23,
+            "parent": 42,
+            "translation": [
+              -0.110739,
+              0.635025,
+              -0.1986
+            ],
+            "rotation": [
+              -0.463946,
+              0.529063,
+              0.534216,
+              0.468466
+            ],
+            "scale": [
+              1,
+              1,
+              1
+            ]
+          },
+          {
+            "name": "FrontHoof.R",
+            "index": 24,
+            "parent": 25,
+            "translation": [
+              0,
+              0.134556,
+              0
+            ],
+            "rotation": [
+              0,
+              -0.9998,
+              -0.019989,
+              0
+            ],
+            "scale": [
+              1,
+              1,
+              1
+            ]
+          },
+          {
+            "name": "FrontPastern.R",
+            "index": 25,
+            "parent": 26,
+            "translation": [
+              0,
+              0.395269,
+              0
+            ],
+            "rotation": [
+              -0.000001,
+              0.969494,
+              0.245116,
+              0.000001
+            ],
+            "scale": [
+              1,
+              1,
+              1
+            ]
+          },
+          {
+            "name": "FrontLowerLeg.R",
+            "index": 26,
+            "parent": 27,
+            "translation": [
+              0,
+              0.592999,
+              0
+            ],
+            "rotation": [
+              0,
+              -0.99679,
+              -0.080066,
+              0.000002
+            ],
+            "scale": [
+              1,
+              1,
+              1
+            ]
+          },
+          {
+            "name": "FrontUpperLeg.R",
+            "index": 27,
+            "parent": 28,
+            "translation": [
+              0,
+              0.099863,
+              0
+            ],
+            "rotation": [
+              0.751689,
+              -0.6592,
+              -0.013507,
+              0.015402
+            ],
+            "scale": [
+              1,
+              1,
+              1
+            ]
+          },
+          {
+            "name": "FrontShoulder.R",
+            "index": 28,
+            "parent": 42,
+            "translation": [
+              0.110722,
+              0.635025,
+              -0.19861
+            ],
+            "rotation": [
+              -0.463969,
+              -0.529043,
+              -0.534197,
+              0.468488
+            ],
+            "scale": [
+              1,
+              1,
+              1
+            ]
+          },
+          {
+            "name": "Ear4.L",
+            "index": 29,
+            "parent": 30,
+            "translation": [
+              0,
+              0.060485,
+              0
+            ],
+            "rotation": [
+              -0.024064,
+              -0.007814,
+              0.001324,
+              0.999679
+            ],
+            "scale": [
+              1,
+              1,
+              1
+            ]
+          },
+          {
+            "name": "Ear3.L",
+            "index": 30,
+            "parent": 31,
+            "translation": [
+              0,
+              0.052339,
+              0
+            ],
+            "rotation": [
+              0.064516,
+              0.008232,
+              -0.079503,
+              0.994711
+            ],
+            "scale": [
+              1,
+              1,
+              1
+            ]
+          },
+          {
+            "name": "Ear2.L",
+            "index": 31,
+            "parent": 32,
+            "translation": [
+              0,
+              0.074954,
+              0
+            ],
+            "rotation": [
+              -0.085116,
+              0.694349,
+              0.064683,
+              0.711654
+            ],
+            "scale": [
+              1,
+              1,
+              1
+            ]
+          },
+          {
+            "name": "Ear1.L",
+            "index": 32,
+            "parent": 37,
+            "translation": [
+              -0.088645,
+              -0.029363,
+              0.048874
+            ],
+            "rotation": [
+              0.85811,
+              -0.028985,
+              0.017185,
+              0.512358
+            ],
+            "scale": [
+              1,
+              1,
+              1
+            ]
+          },
+          {
+            "name": "Ear4.R",
+            "index": 33,
+            "parent": 34,
+            "translation": [
+              0,
+              0.060485,
+              0
+            ],
+            "rotation": [
+              -0.024064,
+              0.007814,
+              -0.001324,
+              0.999679
+            ],
+            "scale": [
+              1,
+              1,
+              1
+            ]
+          },
+          {
+            "name": "Ear3.R",
+            "index": 34,
+            "parent": 35,
+            "translation": [
+              0,
+              0.052339,
+              0
+            ],
+            "rotation": [
+              0.064516,
+              -0.008232,
+              0.079503,
+              0.994711
+            ],
+            "scale": [
+              1,
+              1,
+              1
+            ]
+          },
+          {
+            "name": "Ear2.R",
+            "index": 35,
+            "parent": 36,
+            "translation": [
+              0,
+              0.074954,
+              0
+            ],
+            "rotation": [
+              -0.085116,
+              -0.694349,
+              -0.064683,
+              0.711654
+            ],
+            "scale": [
+              1,
+              1,
+              1
+            ]
+          },
+          {
+            "name": "Ear1.R",
+            "index": 36,
+            "parent": 37,
+            "translation": [
+              0.088645,
+              -0.029363,
+              0.048874
+            ],
+            "rotation": [
+              0.85811,
+              0.028986,
+              -0.017187,
+              0.512358
+            ],
+            "scale": [
+              1,
+              1,
+              1
+            ]
+          },
+          {
+            "name": "Head",
+            "index": 37,
+            "parent": 38,
+            "translation": [
+              0,
+              0.315241,
+              0
+            ],
+            "rotation": [
+              -0.691519,
+              0,
+              0.000001,
+              0.722359
+            ],
+            "scale": [
+              1,
+              1,
+              1
+            ]
+          },
+          {
+            "name": "Neck3",
+            "index": 38,
+            "parent": 39,
+            "translation": [
+              0,
+              0.302498,
+              0
+            ],
+            "rotation": [
+              0.00191,
+              0,
+              0,
+              0.999998
+            ],
+            "scale": [
+              1,
+              1,
+              1
+            ]
+          },
+          {
+            "name": "Neck2",
+            "index": 39,
+            "parent": 40,
+            "translation": [
+              0,
+              0.20825,
+              0
+            ],
+            "rotation": [
+              0.015077,
+              0,
+              0,
+              0.999886
+            ],
+            "scale": [
+              1,
+              1,
+              1
+            ]
+          },
+          {
+            "name": "Neck1",
+            "index": 40,
+            "parent": 41,
+            "translation": [
+              0,
+              0.244916,
+              0
+            ],
+            "rotation": [
+              0.26825,
+              0.000002,
+              -0.000001,
+              0.963349
+            ],
+            "scale": [
+              1,
+              1,
+              1
+            ]
+          },
+          {
+            "name": "Torso3",
+            "index": 41,
+            "parent": 42,
+            "translation": [
+              0,
+              0.46514,
+              0
+            ],
+            "rotation": [
+              0.165598,
+              0.000018,
+              -0.000004,
+              0.986193
+            ],
+            "scale": [
+              1,
+              1,
+              1
+            ]
+          },
+          {
+            "name": "Torso2",
+            "index": 42,
+            "parent": 43,
+            "translation": [
+              0,
+              0.408545,
+              0
+            ],
+            "rotation": [
+              0.060318,
+              -0.000019,
+              -0.000001,
+              0.998179
+            ],
+            "scale": [
+              1,
+              1,
+              1
+            ]
+          },
+          {
+            "name": "Torso",
+            "index": 43,
+            "parent": 44,
+            "translation": [
+              0,
+              0.385652,
+              0
+            ],
+            "rotation": [
+              0,
+              0.992137,
+              -0.125158,
+              0.000001
+            ],
+            "scale": [
+              1,
+              1,
+              1
+            ]
+          },
+          {
+            "name": "Back",
+            "index": 44,
+            "parent": 45,
+            "translation": [
+              0,
+              1.114088,
+              -0.717741
+            ],
+            "rotation": [
+              0.828311,
+              -0.000001,
+              -0.000001,
+              0.560268
+            ],
+            "scale": [
+              1,
+              1,
+              1
+            ]
+          },
+          {
+            "name": "Body",
+            "index": 45,
+            "parent": 46,
+            "translation": [
+              0,
+              0.456035,
+              0.000874
+            ],
+            "rotation": [
+              0,
+              0,
+              0,
+              1
+            ],
+            "scale": [
+              1,
+              1,
+              1
+            ]
+          },
+          {
+            "name": "root",
+            "index": 46,
+            "parent": 47,
+            "translation": [
+              0,
+              0,
+              0
+            ],
+            "rotation": [
+              0,
+              0,
+              0,
+              1
+            ],
+            "scale": [
+              1,
+              1,
+              1
+            ]
+          },
+          {
+            "name": "Armature",
+            "index": 48,
+            "parent": -1,
+            "translation": [
+              0,
+              0,
+              0
+            ],
+            "rotation": [
+              0,
+              0,
+              0,
+              1
+            ],
+            "scale": [
+              1,
+              1,
+              1
+            ]
+          }
+        ],
+        "skins": [
+          {
+            "name": "Armature",
+            "joints": [
+              46,
+              45,
+              44,
+              5,
+              4,
+              3,
+              2,
+              1,
+              0,
+              11,
+              10,
+              9,
+              8,
+              7,
+              6,
+              18,
+              17,
+              16,
+              15,
+              14,
+              13,
+              12,
+              43,
+              42,
+              23,
+              22,
+              21,
+              20,
+              19,
+              28,
+              27,
+              26,
+              25,
+              24,
+              41,
+              40,
+              39,
+              38,
+              37,
+              32,
+              31,
+              30,
+              29,
+              36,
+              35,
+              34,
+              33
+            ],
+            "root": 46
+          }
+        ],
+        "root": 46,
+        "clips": [
+          {
+            "name": "Attack_Headbutt",
+            "duration": 1.033333,
+            "frameRate": 30,
+            "frames": 31,
+            "tracks": 31,
+            "rootMotion": {
+              "delta": [
+                0,
+                0,
+                0
+              ],
+              "distance": 0,
+              "speed": 0,
+              "turn": 0
+            }
+          },
+          {
+            "name": "Attack_Kick",
+            "duration": 1,
+            "frameRate": 30,
+            "frames": 30,
+            "tracks": 33,
+            "rootMotion": {
+              "delta": [
+                0,
+                0,
+                0
+              ],
+              "distance": 0,
+              "speed": 0,
+              "turn": 0
+            }
+          },
+          {
+            "name": "Death",
+            "duration": 1,
+            "frameRate": 30,
+            "frames": 30,
+            "tracks": 30,
+            "rootMotion": {
+              "delta": [
+                0,
+                0,
+                0
+              ],
+              "distance": 0,
+              "speed": 0,
+              "turn": 0
+            }
+          },
+          {
+            "name": "Eating",
+            "duration": 6,
+            "frameRate": 30,
+            "frames": 180,
+            "tracks": 29,
+            "rootMotion": {
+              "delta": [
+                0,
+                0,
+                0
+              ],
+              "distance": 0,
+              "speed": 0,
+              "turn": 0
+            }
+          },
+          {
+            "name": "Gallop",
+            "duration": 0.6,
+            "frameRate": 30,
+            "frames": 18,
+            "tracks": 41,
+            "rootMotion": {
+              "delta": [
+                0,
+                0,
+                0
+              ],
+              "distance": 0,
+              "speed": 0,
+              "turn": 0
+            }
+          },
+          {
+            "name": "Gallop_Jump",
+            "duration": 1.466667,
+            "frameRate": 30,
+            "frames": 44,
+            "tracks": 41,
+            "rootMotion": {
+              "delta": [
+                0,
+                0,
+                0
+              ],
+              "distance": 0,
+              "speed": 0,
+              "turn": 0
+            }
+          },
+          {
+            "name": "Idle",
+            "duration": 3.333333,
+            "frameRate": 30,
+            "frames": 100,
+            "tracks": 31,
+            "rootMotion": {
+              "delta": [
+                0,
+                0,
+                0
+              ],
+              "distance": 0,
+              "speed": 0,
+              "turn": 0
+            }
+          },
+          {
+            "name": "Idle_2",
+            "duration": 3.333333,
+            "frameRate": 30,
+            "frames": 100,
+            "tracks": 31,
+            "rootMotion": {
+              "delta": [
+                0,
+                0,
+                0
+              ],
+              "distance": 0,
+              "speed": 0,
+              "turn": 0
+            }
+          },
+          {
+            "name": "Idle_Headlow",
+            "duration": 3.333333,
+            "frameRate": 30,
+            "frames": 100,
+            "tracks": 30,
+            "rootMotion": {
+              "delta": [
+                0,
+                0,
+                0
+              ],
+              "distance": 0,
+              "speed": 0,
+              "turn": 0
+            }
+          },
+          {
+            "name": "Idle_HitReact_Left",
+            "duration": 0.666667,
+            "frameRate": 30,
+            "frames": 20,
+            "tracks": 31,
+            "rootMotion": {
+              "delta": [
+                0,
+                0,
+                0
+              ],
+              "distance": 0,
+              "speed": 0,
+              "turn": 0
+            }
+          },
+          {
+            "name": "Idle_HitReact_Right",
+            "duration": 0.666667,
+            "frameRate": 30,
+            "frames": 20,
+            "tracks": 32,
+            "rootMotion": {
+              "delta": [
+                0,
+                0,
+                0
+              ],
+              "distance": 0,
+              "speed": 0,
+              "turn": 0
+            }
+          },
+          {
+            "name": "Jump_toIdle",
+            "duration": 1.733333,
+            "frameRate": 30,
+            "frames": 52,
+            "tracks": 40,
+            "rootMotion": {
+              "delta": [
+                0,
+                0,
+                0
+              ],
+              "distance": 0,
+              "speed": 0,
+              "turn": 0
+            }
+          },
+          {
+            "name": "Walk",
+            "duration": 1.166667,
+            "frameRate": 30,
+            "frames": 35,
+            "tracks": 35,
+            "rootMotion": {
+              "delta": [
+                0,
+                0,
+                0
+              ],
+              "distance": 0,
+              "speed": 0,
+              "turn": 0
+            }
+          }
+        ]
+      }
+    },
+    "e096d2e820e05f5894abc52cec7aeb5eae539884231aba4ff4961329a6e6b18d": {
+      "source": "src/toolkit/textures/grass02/grass02_normalHeight.texture.json",
+      "url": "/aek-assets/toolkit/textures/grass02/grass02_normalHeight.pack.e2d79646.ktx2",
+      "bytes": 1294001,
+      "textures": [
+        {
+          "slot": "data",
+          "bytes": 1294001,
+          "source": {
+            "width": 2048,
+            "height": 2048,
+            "bytes": 12063008
+          },
+          "codec": "uastc",
+          "width": 1024,
+          "height": 1024,
+          "hasAlpha": false,
+          "mipmaps": true,
+          "normalMode": false
+        }
+      ],
+      "ktxVersion": "4.4.2",
+      "recipeKey": "87b8b42c907aa0163b4226c75f4fd2e66b6c470f9f262312d0f05d72d5129493"
+    },
+    "e66b7c13c7a14fba58c7d4c6136070b1b2fda517e5b3f37e9409aab43dee68e5": {
+      "source": "src/toolkit/textures/grass01/grass01_albedoHeight.texture.json",
+      "url": "/aek-assets/toolkit/textures/grass01/grass01_albedoHeight.pack.12d38140.ktx2",
+      "bytes": 1322723,
+      "textures": [
+        {
+          "slot": "baseColor",
+          "bytes": 1322723,
+          "source": {
+            "width": 2048,
+            "height": 2048,
+            "bytes": 11135473
+          },
+          "codec": "uastc",
+          "width": 1024,
+          "height": 1024,
+          "hasAlpha": true,
+          "mipmaps": true,
+          "normalMode": false,
+          "averageColor": [
+            0.1294,
+            0.1635,
+            0.0353
+          ]
+        }
+      ],
+      "ktxVersion": "4.4.2",
+      "recipeKey": "c40eaf05851762bcbd15c0b3bc46972916c704e1a02168ebe4ce34c0866a3fd2"
+    },
+    "e6f629cfaf73c322796334f2c700e726872605d87f19bb739850f11d7134171c": {
+      "source": "src/app/scenes/lodShowcase/lodShowcaseTreeCross.textureAtlas.json",
+      "url": "/aek-assets/app/scenes/lodShowcase/lodShowcaseTreeCross.atlas.normal.f8c4ac09.ktx2",
+      "bytes": 15194,
+      "textures": [
+        {
+          "slot": "normal",
+          "bytes": 15194,
+          "source": {
+            "width": 252,
+            "height": 136,
+            "bytes": 6744
+          },
+          "codec": "uastc",
+          "width": 252,
+          "height": 136,
+          "hasAlpha": false,
+          "mipmaps": true,
+          "normalMode": false,
+          "levels": 8
+        }
+      ],
+      "ktxVersion": "4.4.2"
+    },
+    "e7a21607c526b3a7e4c2b775110b643cb678ea58b80e276c83515c4f1db18a31": {
+      "source": "src/app/scenes/textureSets/source/ridges/normalHeight.png",
+      "url": "/aek-assets/app/scenes/textureSets/source/ridges/normalHeight.337f111d.ktx2",
+      "bytes": 1104,
+      "textures": [
+        {
+          "slot": "data",
+          "bytes": 1104,
+          "source": {
+            "width": 256,
+            "height": 256,
+            "bytes": 1459
+          },
+          "codec": "uastc",
+          "width": 256,
+          "height": 256,
+          "hasAlpha": false,
+          "mipmaps": true,
+          "normalMode": false
+        }
+      ],
+      "ktxVersion": "4.4.2"
+    },
+    "e8f74dfb25f7d717e6dc1633307f9447768abbd47df82c8b294da5814c0135e9": {
+      "source": "src/toolkit/textures/sand01/sand01_albedoRough.texture.json",
+      "url": "/aek-assets/toolkit/textures/sand01/sand01_albedoRough.pack.42c89ed4.ktx2",
+      "bytes": 861827,
+      "textures": [
+        {
+          "slot": "baseColor",
+          "bytes": 861827,
+          "source": {
+            "width": 2048,
+            "height": 2048,
+            "bytes": 9086447
+          },
+          "codec": "uastc",
+          "width": 1024,
+          "height": 1024,
+          "hasAlpha": true,
+          "mipmaps": true,
+          "normalMode": false,
+          "averageColor": [
+            0.4077,
+            0.303,
+            0.1458
+          ]
+        }
+      ],
+      "ktxVersion": "4.4.2",
+      "recipeKey": "21f1717ad9243ba581c883212ae00996b856d949c9db3a59da8f3a271ad74f4e"
+    },
+    "ee59bc20f8da280f112b89e3282b5b21571b5dc2abbfb9f70d016ec14c8b3828": {
       "source": "src/toolkit/models/characters/mpfbHuman/mpfbHumanGapClips.glb",
-      "url": "/aek-assets/toolkit/models/characters/mpfbHuman/mpfbHumanGapClips.c45d3d91.glb",
-      "bytes": 516972,
+      "url": "/aek-assets/toolkit/models/characters/mpfbHuman/mpfbHumanGapClips.a48da4e0.glb",
+      "bytes": 556416,
       "geometryBytes": {
         "in": 0,
         "out": 0
       },
       "animation": {
         "clips": {
-          "in": 22,
-          "out": 22,
+          "in": 23,
+          "out": 23,
           "dropped": []
         },
         "channels": {
-          "in": 10824,
-          "out": 1237,
-          "constant": 9587
+          "in": 11316,
+          "out": 1294,
+          "constant": 10022
         },
         "keyframes": {
-          "in": 57609,
-          "out": 30243
+          "in": 63324,
+          "out": 33738
         },
         "cubicBaked": 0,
         "bytes": {
-          "in": 815048,
-          "out": 532524
+          "in": 901460,
+          "out": 597100
         }
       },
       "animationManifest": {
@@ -20933,6 +24939,23 @@
             }
           },
           {
+            "name": "GetUp_Front",
+            "duration": 2.8,
+            "frameRate": 30,
+            "frames": 84,
+            "tracks": 57,
+            "rootMotion": {
+              "delta": [
+                -0.0194,
+                0,
+                1.1452
+              ],
+              "distance": 1.1454,
+              "speed": 0.4091,
+              "turn": 0.0256
+            }
+          },
+          {
             "name": "Jog_Pivot_L",
             "duration": 2.733333,
             "frameRate": 30,
@@ -21240,3995 +25263,6 @@
           }
         ]
       }
-    },
-    "c98a93073ea86ee7cd90877747b9110e9e457830257f1f146d339e4b7c857e4f": {
-      "source": "src/app/scenes/scene01/desertDunes.texture.json",
-      "url": "/aek-assets/app/scenes/scene01/desertDunes.cube.bcbcb2a4.ktx2",
-      "bytes": 637512,
-      "textures": [
-        {
-          "slot": "default",
-          "bytes": 637512,
-          "source": {
-            "width": 2048,
-            "height": 2048,
-            "bytes": 22609060
-          },
-          "codec": "etc1s",
-          "width": 1024,
-          "height": 1024,
-          "hasAlpha": false,
-          "mipmaps": true,
-          "normalMode": false,
-          "isCube": true
-        }
-      ],
-      "ktxVersion": "4.4.2"
-    },
-    "cd61257ab8efc6245ac73f8371824e53009d38ce42510e5f2b0a91ad18bb3994": {
-      "source": "src/app/scenes/largeWorld/largeWorldTreeCross.textureAtlas.json",
-      "url": "/aek-assets/app/scenes/largeWorld/largeWorldTreeCross.atlas.albedo.5916d4c9.ktx2",
-      "bytes": 5603,
-      "textures": [
-        {
-          "slot": "baseColor",
-          "bytes": 5603,
-          "source": {
-            "width": 252,
-            "height": 136,
-            "bytes": 1464
-          },
-          "codec": "uastc",
-          "width": 252,
-          "height": 136,
-          "hasAlpha": true,
-          "mipmaps": true,
-          "normalMode": false,
-          "levels": 8
-        }
-      ],
-      "ktxVersion": "4.4.2"
-    },
-    "cfab93f3299a21aec7fa56db033050826b34d7240cd879c4871b6d9c6a144e8a": {
-      "source": "src/toolkit/textures/rocks01/rocks01_albedoRough.texture.json",
-      "url": "/aek-assets/toolkit/textures/rocks01/rocks01_albedoRough.pack.c6a24dfc.ktx2",
-      "bytes": 1227608,
-      "textures": [
-        {
-          "slot": "baseColor",
-          "bytes": 1227608,
-          "source": {
-            "width": 2048,
-            "height": 2048,
-            "bytes": 12442144
-          },
-          "codec": "uastc",
-          "width": 1024,
-          "height": 1024,
-          "hasAlpha": true,
-          "mipmaps": true,
-          "normalMode": false,
-          "averageColor": [
-            0.4165,
-            0.2873,
-            0.1564
-          ]
-        }
-      ],
-      "ktxVersion": "4.4.2",
-      "recipeKey": "a0e12eaa03ce0aaeecbfbbc4322bbf1c22c3002171ec2cd1a0773083c0eac483"
-    },
-    "d0bb319e3896d5b5ce3f0bb21a95c4297905ea7f225fecd22b454a716c58840b": {
-      "source": "src/toolkit/models/creatures/tentacle/tentacle.glb",
-      "url": "/aek-assets/toolkit/models/creatures/tentacle/tentacle.0b328abc.glb",
-      "bytes": 34888,
-      "geometryBytes": {
-        "in": 52400,
-        "out": 31556
-      },
-      "animation": {
-        "clips": {
-          "in": 3,
-          "out": 3,
-          "dropped": []
-        },
-        "channels": {
-          "in": 120,
-          "out": 39,
-          "constant": 81
-        },
-        "keyframes": {
-          "in": 3321,
-          "out": 1474
-        },
-        "cubicBaked": 0,
-        "bytes": {
-          "in": 49268,
-          "out": 26344
-        }
-      },
-      "animationManifest": {
-        "version": 1,
-        "nodes": [
-          {
-            "name": "tentacle_12",
-            "index": 0,
-            "parent": 1,
-            "translation": [
-              0,
-              0.125,
-              0
-            ],
-            "rotation": [
-              0,
-              0,
-              0,
-              1
-            ],
-            "scale": [
-              1,
-              1,
-              1
-            ]
-          },
-          {
-            "name": "tentacle_11",
-            "index": 1,
-            "parent": 2,
-            "translation": [
-              0,
-              0.125,
-              0
-            ],
-            "rotation": [
-              0,
-              0,
-              0,
-              1
-            ],
-            "scale": [
-              1,
-              1,
-              1
-            ]
-          },
-          {
-            "name": "tentacle_10",
-            "index": 2,
-            "parent": 3,
-            "translation": [
-              0,
-              0.125,
-              0
-            ],
-            "rotation": [
-              0,
-              0,
-              0,
-              1
-            ],
-            "scale": [
-              1,
-              1,
-              1
-            ]
-          },
-          {
-            "name": "tentacle_09",
-            "index": 3,
-            "parent": 4,
-            "translation": [
-              0,
-              0.125,
-              0
-            ],
-            "rotation": [
-              0,
-              0,
-              0,
-              1
-            ],
-            "scale": [
-              1,
-              1,
-              1
-            ]
-          },
-          {
-            "name": "tentacle_08",
-            "index": 4,
-            "parent": 5,
-            "translation": [
-              0,
-              0.125,
-              0
-            ],
-            "rotation": [
-              0,
-              0,
-              0,
-              1
-            ],
-            "scale": [
-              1,
-              1,
-              1
-            ]
-          },
-          {
-            "name": "tentacle_07",
-            "index": 5,
-            "parent": 6,
-            "translation": [
-              0,
-              0.125,
-              0
-            ],
-            "rotation": [
-              0,
-              0,
-              0,
-              1
-            ],
-            "scale": [
-              1,
-              1,
-              1
-            ]
-          },
-          {
-            "name": "tentacle_06",
-            "index": 6,
-            "parent": 7,
-            "translation": [
-              0,
-              0.125,
-              0
-            ],
-            "rotation": [
-              0,
-              0,
-              0,
-              1
-            ],
-            "scale": [
-              1,
-              1,
-              1
-            ]
-          },
-          {
-            "name": "tentacle_05",
-            "index": 7,
-            "parent": 8,
-            "translation": [
-              0,
-              0.125,
-              0
-            ],
-            "rotation": [
-              0,
-              0,
-              0,
-              1
-            ],
-            "scale": [
-              1,
-              1,
-              1
-            ]
-          },
-          {
-            "name": "tentacle_04",
-            "index": 8,
-            "parent": 9,
-            "translation": [
-              0,
-              0.125,
-              0
-            ],
-            "rotation": [
-              0,
-              0,
-              0,
-              1
-            ],
-            "scale": [
-              1,
-              1,
-              1
-            ]
-          },
-          {
-            "name": "tentacle_03",
-            "index": 9,
-            "parent": 10,
-            "translation": [
-              0,
-              0.125,
-              0
-            ],
-            "rotation": [
-              0,
-              0,
-              0,
-              1
-            ],
-            "scale": [
-              1,
-              1,
-              1
-            ]
-          },
-          {
-            "name": "tentacle_02",
-            "index": 10,
-            "parent": 11,
-            "translation": [
-              0,
-              0.125,
-              0
-            ],
-            "rotation": [
-              0,
-              0,
-              0,
-              1
-            ],
-            "scale": [
-              1,
-              1,
-              1
-            ]
-          },
-          {
-            "name": "tentacle_01",
-            "index": 11,
-            "parent": 12,
-            "translation": [
-              0,
-              0.25,
-              0
-            ],
-            "rotation": [
-              0,
-              0,
-              0,
-              1
-            ],
-            "scale": [
-              1,
-              1,
-              1
-            ]
-          },
-          {
-            "name": "root",
-            "index": 12,
-            "parent": 14,
-            "translation": [
-              0,
-              0,
-              0
-            ],
-            "rotation": [
-              0,
-              0,
-              0,
-              1
-            ],
-            "scale": [
-              1,
-              1,
-              1
-            ]
-          },
-          {
-            "name": "Tentacle",
-            "index": 13,
-            "parent": 14,
-            "translation": [
-              0,
-              0,
-              0
-            ],
-            "rotation": [
-              0,
-              0,
-              0,
-              1
-            ],
-            "scale": [
-              1,
-              1,
-              1
-            ]
-          },
-          {
-            "name": "Armature",
-            "index": 14,
-            "parent": -1,
-            "translation": [
-              0,
-              0,
-              0
-            ],
-            "rotation": [
-              0,
-              0,
-              0,
-              1
-            ],
-            "scale": [
-              1,
-              1,
-              1
-            ]
-          }
-        ],
-        "skins": [
-          {
-            "name": "Armature",
-            "joints": [
-              12,
-              11,
-              10,
-              9,
-              8,
-              7,
-              6,
-              5,
-              4,
-              3,
-              2,
-              1,
-              0
-            ],
-            "root": 12
-          }
-        ],
-        "root": 12,
-        "clips": [
-          {
-            "name": "Idle_Loop",
-            "duration": 4,
-            "frameRate": 30,
-            "frames": 120,
-            "tracks": 13,
-            "rootMotion": {
-              "delta": [
-                0,
-                0,
-                0
-              ],
-              "distance": 0,
-              "speed": 0,
-              "turn": 0
-            }
-          },
-          {
-            "name": "Pulse_Loop",
-            "duration": 2,
-            "frameRate": 30,
-            "frames": 60,
-            "tracks": 13,
-            "rootMotion": {
-              "delta": [
-                0,
-                0,
-                0
-              ],
-              "distance": 0,
-              "speed": 0,
-              "turn": 0
-            }
-          },
-          {
-            "name": "Strike",
-            "duration": 2,
-            "frameRate": 30,
-            "frames": 60,
-            "tracks": 13,
-            "rootMotion": {
-              "delta": [
-                0,
-                0,
-                0
-              ],
-              "distance": 0,
-              "speed": 0,
-              "turn": 0
-            }
-          }
-        ]
-      }
-    },
-    "d3a4be112a4d93f1354668bc819b63f4197d930359273c7ee075976317eae5b4": {
-      "source": "src/toolkit/textures/namaqualandBoulder02/namaqualandBoulder02_albedoHeight.texture.json",
-      "url": "/aek-assets/toolkit/textures/namaqualandBoulder02/namaqualandBoulder02_albedoHeight.pack.0c090401.ktx2",
-      "bytes": 1154852,
-      "textures": [
-        {
-          "slot": "baseColor",
-          "bytes": 1154852,
-          "source": {
-            "width": 1024,
-            "height": 1024,
-            "bytes": 1310398
-          },
-          "codec": "uastc",
-          "width": 1024,
-          "height": 1024,
-          "hasAlpha": true,
-          "mipmaps": true,
-          "normalMode": false,
-          "averageColor": [
-            0.1549,
-            0.0908,
-            0.0489
-          ]
-        }
-      ],
-      "ktxVersion": "4.4.2",
-      "recipeKey": "51f657ec4b2e6ca12778c622bd42d9a9511917986521745313ef4530c403080b"
-    },
-    "d45f993420816ec6a40844729694661a9535c36da8736599eb88b00bbd189509": {
-      "source": "src/toolkit/textures/rocks01/rocks01_normalHeight.texture.json",
-      "url": "/aek-assets/toolkit/textures/rocks01/rocks01_normalHeight.pack.e66b9742.ktx2",
-      "bytes": 1288192,
-      "textures": [
-        {
-          "slot": "data",
-          "bytes": 1288192,
-          "source": {
-            "width": 2048,
-            "height": 2048,
-            "bytes": 11125458
-          },
-          "codec": "uastc",
-          "width": 1024,
-          "height": 1024,
-          "hasAlpha": false,
-          "mipmaps": true,
-          "normalMode": false
-        }
-      ],
-      "ktxVersion": "4.4.2",
-      "recipeKey": "3fa59bf7d2820a2248014da905a8710786c94492574df2f883bd6535dc84a925"
-    },
-    "d919833f0fb9267436094df8db6f55abfdc9faf3d487fee85a7d8f92556b4197": {
-      "source": "src/toolkit/textures/decalsGround/decalsGround.textureAtlas.json",
-      "url": "/aek-assets/toolkit/textures/decalsGround/decalsGround.atlas.albedoAlpha.85bafc21.ktx2",
-      "bytes": 887768,
-      "textures": [
-        {
-          "slot": "baseColor",
-          "bytes": 887768,
-          "source": {
-            "width": 2048,
-            "height": 2048,
-            "bytes": 8220017
-          },
-          "codec": "uastc",
-          "width": 2048,
-          "height": 2048,
-          "hasAlpha": true,
-          "mipmaps": true,
-          "normalMode": false,
-          "levels": 5
-        }
-      ],
-      "warnings": [
-        "cells[0] (\"tireTracks\"): sources.albedoAlpha 2048×512 is stretched (its aspect ratio changes by 9.68%) to the cell's 992×224"
-      ],
-      "ktxVersion": "4.4.2",
-      "recipeKey": "c85999f02f40928f31ef36791e14ef3fd5dabb8e25489495d8abd33235a7650c"
-    },
-    "db93cfa3272f42bb1381a5cab0a9ec2e0c4c90ed189f15b31da2f3d5376af82e": {
-      "source": "src/toolkit/textures/cliffs01/cliffs01_albedoHeight.texture.json",
-      "url": "/aek-assets/toolkit/textures/cliffs01/cliffs01_albedoHeight.pack.ac6abe78.ktx2",
-      "bytes": 1193605,
-      "textures": [
-        {
-          "slot": "baseColor",
-          "bytes": 1193605,
-          "source": {
-            "width": 2048,
-            "height": 2048,
-            "bytes": 7291596
-          },
-          "codec": "uastc",
-          "width": 1024,
-          "height": 1024,
-          "hasAlpha": true,
-          "mipmaps": true,
-          "normalMode": false,
-          "averageColor": [
-            0.19,
-            0.1801,
-            0.1381
-          ]
-        }
-      ],
-      "ktxVersion": "4.4.2",
-      "recipeKey": "c520d626edc8f5fb50bc54e42603668b1b8dc244063fcf14b684a9c5636b4eac"
-    },
-    "dcf56d2bf5f29fd63596e62d6adde29072949ee973b4644ea6e0ebc41373fd06": {
-      "source": "src/toolkit/textures/rocks02/rocks02_normalHeight.texture.json",
-      "url": "/aek-assets/toolkit/textures/rocks02/rocks02_normalHeight.pack.77776328.ktx2",
-      "bytes": 1307038,
-      "textures": [
-        {
-          "slot": "data",
-          "bytes": 1307038,
-          "source": {
-            "width": 2048,
-            "height": 2048,
-            "bytes": 4849638
-          },
-          "codec": "uastc",
-          "width": 1024,
-          "height": 1024,
-          "hasAlpha": false,
-          "mipmaps": true,
-          "normalMode": false
-        }
-      ],
-      "ktxVersion": "4.4.2",
-      "recipeKey": "1f5e77400a34da90d5a42db50d4b18c84fee3b56e4636f42707cf68abf579f30"
-    },
-    "deb8c2002b742898ab26d05038ab2bc4ac26c73254aae2d15ed9098855fd62bf": {
-      "source": "src/app/scenes/terrainShowcase/blocks/showcaseAlpine/showcaseAlpine_splat1.png",
-      "url": "/aek-assets/app/scenes/terrainShowcase/blocks/showcaseAlpine/showcaseAlpine_splat1.3e62af53.png",
-      "bytes": 91508,
-      "textures": [
-        {
-          "slot": "data",
-          "bytes": 91508,
-          "source": {
-            "width": 1024,
-            "height": 1024,
-            "bytes": 91508
-          },
-          "codec": "none",
-          "width": 1024,
-          "height": 1024,
-          "hasAlpha": true,
-          "mipmaps": false,
-          "normalMode": false
-        }
-      ]
-    },
-    "df8e7cbfaabd02e98cfed1eae12a1d70cf3a1ea64f8162f20a91623ced13ceab": {
-      "source": "src/app/scenes/terrainShowcase/blocks/showcaseWetlands/showcaseWetlands_decals.glb",
-      "url": "/aek-assets/app/scenes/terrainShowcase/blocks/showcaseWetlands/showcaseWetlands_decals.4d90aa2e.glb",
-      "bytes": 52852,
-      "geometryBytes": {
-        "in": 249624,
-        "out": 182528
-      }
-    },
-    "dfb665f83b385d914018ef8d5ded7695c8da759db63c0c27cc4b5af1d355adfe": {
-      "source": "src/toolkit/models/creatures/horse/horse.glb",
-      "url": "/aek-assets/toolkit/models/creatures/horse/horse.d0ddb7ca.glb",
-      "bytes": 286228,
-      "geometryBytes": {
-        "in": 206604,
-        "out": 127440
-      },
-      "animation": {
-        "clips": {
-          "in": 13,
-          "out": 13,
-          "dropped": []
-        },
-        "channels": {
-          "in": 1833,
-          "out": 435,
-          "constant": 1398
-        },
-        "keyframes": {
-          "in": 27558,
-          "out": 14041
-        },
-        "cubicBaked": 0,
-        "bytes": {
-          "in": 407784,
-          "out": 256796
-        }
-      },
-      "animationManifest": {
-        "version": 1,
-        "nodes": [
-          {
-            "name": "BackHoof.L",
-            "index": 0,
-            "parent": 1,
-            "translation": [
-              0,
-              0.134556,
-              0
-            ],
-            "rotation": [
-              0,
-              -0.9998,
-              -0.019989,
-              0
-            ],
-            "scale": [
-              1,
-              1,
-              1
-            ]
-          },
-          {
-            "name": "BackPastern.L",
-            "index": 1,
-            "parent": 2,
-            "translation": [
-              0,
-              0.466028,
-              0
-            ],
-            "rotation": [
-              0,
-              -0.984728,
-              -0.174101,
-              0
-            ],
-            "scale": [
-              1,
-              1,
-              1
-            ]
-          },
-          {
-            "name": "BackLowerLeg.L",
-            "index": 2,
-            "parent": 3,
-            "translation": [
-              0,
-              0.626186,
-              0
-            ],
-            "rotation": [
-              0,
-              0.916874,
-              -0.399176,
-              0.000001
-            ],
-            "scale": [
-              1,
-              1,
-              1
-            ]
-          },
-          {
-            "name": "BackUpperLeg.L",
-            "index": 3,
-            "parent": 4,
-            "translation": [
-              0,
-              0.411021,
-              0
-            ],
-            "rotation": [
-              0.545997,
-              0,
-              0,
-              0.837787
-            ],
-            "scale": [
-              1,
-              1,
-              1
-            ]
-          },
-          {
-            "name": "BackLeg.L",
-            "index": 4,
-            "parent": 5,
-            "translation": [
-              0,
-              0.165567,
-              0
-            ],
-            "rotation": [
-              0.72256,
-              0.667739,
-              0.121469,
-              0.131441
-            ],
-            "scale": [
-              1,
-              1,
-              1
-            ]
-          },
-          {
-            "name": "BackShoulder.L",
-            "index": 5,
-            "parent": 44,
-            "translation": [
-              0.044441,
-              0.124949,
-              0.054862
-            ],
-            "rotation": [
-              -0.608327,
-              -0.562172,
-              -0.380252,
-              0.411472
-            ],
-            "scale": [
-              1,
-              1,
-              1
-            ]
-          },
-          {
-            "name": "BackHoof.R",
-            "index": 6,
-            "parent": 7,
-            "translation": [
-              0,
-              0.134556,
-              0
-            ],
-            "rotation": [
-              0,
-              0.9998,
-              0.019989,
-              0
-            ],
-            "scale": [
-              1,
-              1,
-              1
-            ]
-          },
-          {
-            "name": "BackPastern.R",
-            "index": 7,
-            "parent": 8,
-            "translation": [
-              0,
-              0.466028,
-              0
-            ],
-            "rotation": [
-              0,
-              0.984728,
-              0.174101,
-              0
-            ],
-            "scale": [
-              1,
-              1,
-              1
-            ]
-          },
-          {
-            "name": "BackLowerLeg.R",
-            "index": 8,
-            "parent": 9,
-            "translation": [
-              0,
-              0.626186,
-              0
-            ],
-            "rotation": [
-              0,
-              -0.916874,
-              0.399176,
-              0.000001
-            ],
-            "scale": [
-              1,
-              1,
-              1
-            ]
-          },
-          {
-            "name": "BackUpperLeg.R",
-            "index": 9,
-            "parent": 10,
-            "translation": [
-              0,
-              0.411021,
-              0
-            ],
-            "rotation": [
-              0.545997,
-              0,
-              0,
-              0.837787
-            ],
-            "scale": [
-              1,
-              1,
-              1
-            ]
-          },
-          {
-            "name": "BackLeg.R",
-            "index": 10,
-            "parent": 11,
-            "translation": [
-              0,
-              0.165566,
-              0
-            ],
-            "rotation": [
-              0.72256,
-              -0.667739,
-              -0.121469,
-              0.131441
-            ],
-            "scale": [
-              1,
-              1,
-              1
-            ]
-          },
-          {
-            "name": "BackShoulder.R",
-            "index": 11,
-            "parent": 44,
-            "translation": [
-              -0.04444,
-              0.124949,
-              0.054862
-            ],
-            "rotation": [
-              -0.608326,
-              0.562173,
-              0.380254,
-              0.41147
-            ],
-            "scale": [
-              1,
-              1,
-              1
-            ]
-          },
-          {
-            "name": "Tail7",
-            "index": 12,
-            "parent": 13,
-            "translation": [
-              0,
-              0.202148,
-              0
-            ],
-            "rotation": [
-              0.212492,
-              0,
-              0,
-              0.977163
-            ],
-            "scale": [
-              1,
-              1,
-              1
-            ]
-          },
-          {
-            "name": "Tail6",
-            "index": 13,
-            "parent": 14,
-            "translation": [
-              0,
-              0.17283,
-              0
-            ],
-            "rotation": [
-              0.068455,
-              0,
-              0,
-              0.997654
-            ],
-            "scale": [
-              1,
-              1,
-              1
-            ]
-          },
-          {
-            "name": "Tail5",
-            "index": 14,
-            "parent": 15,
-            "translation": [
-              0,
-              0.155925,
-              0
-            ],
-            "rotation": [
-              0.019454,
-              0,
-              0,
-              0.999811
-            ],
-            "scale": [
-              1,
-              1,
-              1
-            ]
-          },
-          {
-            "name": "Tail4",
-            "index": 15,
-            "parent": 16,
-            "translation": [
-              0,
-              0.213472,
-              0
-            ],
-            "rotation": [
-              -0.197884,
-              0,
-              0,
-              0.980226
-            ],
-            "scale": [
-              1,
-              1,
-              1
-            ]
-          },
-          {
-            "name": "Tail3",
-            "index": 16,
-            "parent": 17,
-            "translation": [
-              0,
-              0.136912,
-              0
-            ],
-            "rotation": [
-              -0.300168,
-              0,
-              0,
-              0.953887
-            ],
-            "scale": [
-              1,
-              1,
-              1
-            ]
-          },
-          {
-            "name": "Tail2",
-            "index": 17,
-            "parent": 18,
-            "translation": [
-              0,
-              0.155048,
-              0
-            ],
-            "rotation": [
-              -0.540158,
-              0,
-              0,
-              0.841564
-            ],
-            "scale": [
-              1,
-              1,
-              1
-            ]
-          },
-          {
-            "name": "Tail1",
-            "index": 18,
-            "parent": 44,
-            "translation": [
-              0,
-              0,
-              0
-            ],
-            "rotation": [
-              -0.998055,
-              0,
-              0.000001,
-              0.062339
-            ],
-            "scale": [
-              1,
-              1,
-              1.000027
-            ]
-          },
-          {
-            "name": "FrontHoof.L",
-            "index": 19,
-            "parent": 20,
-            "translation": [
-              0,
-              0.134556,
-              0
-            ],
-            "rotation": [
-              0,
-              0.9998,
-              0.019989,
-              0
-            ],
-            "scale": [
-              1,
-              1,
-              1
-            ]
-          },
-          {
-            "name": "FrontPastern.L",
-            "index": 20,
-            "parent": 21,
-            "translation": [
-              0,
-              0.395269,
-              0
-            ],
-            "rotation": [
-              -0.000001,
-              -0.969494,
-              -0.245116,
-              0.000001
-            ],
-            "scale": [
-              1,
-              1,
-              1
-            ]
-          },
-          {
-            "name": "FrontLowerLeg.L",
-            "index": 21,
-            "parent": 22,
-            "translation": [
-              0,
-              0.592999,
-              0
-            ],
-            "rotation": [
-              0,
-              0.99679,
-              0.080066,
-              0.000002
-            ],
-            "scale": [
-              1,
-              1,
-              1
-            ]
-          },
-          {
-            "name": "FrontUpperLeg.L",
-            "index": 22,
-            "parent": 23,
-            "translation": [
-              0,
-              0.099863,
-              0
-            ],
-            "rotation": [
-              0.751689,
-              0.6592,
-              0.013507,
-              0.015402
-            ],
-            "scale": [
-              1,
-              1,
-              1
-            ]
-          },
-          {
-            "name": "FrontShoulder.L",
-            "index": 23,
-            "parent": 42,
-            "translation": [
-              -0.110739,
-              0.635025,
-              -0.1986
-            ],
-            "rotation": [
-              -0.463946,
-              0.529063,
-              0.534216,
-              0.468466
-            ],
-            "scale": [
-              1,
-              1,
-              1
-            ]
-          },
-          {
-            "name": "FrontHoof.R",
-            "index": 24,
-            "parent": 25,
-            "translation": [
-              0,
-              0.134556,
-              0
-            ],
-            "rotation": [
-              0,
-              -0.9998,
-              -0.019989,
-              0
-            ],
-            "scale": [
-              1,
-              1,
-              1
-            ]
-          },
-          {
-            "name": "FrontPastern.R",
-            "index": 25,
-            "parent": 26,
-            "translation": [
-              0,
-              0.395269,
-              0
-            ],
-            "rotation": [
-              -0.000001,
-              0.969494,
-              0.245116,
-              0.000001
-            ],
-            "scale": [
-              1,
-              1,
-              1
-            ]
-          },
-          {
-            "name": "FrontLowerLeg.R",
-            "index": 26,
-            "parent": 27,
-            "translation": [
-              0,
-              0.592999,
-              0
-            ],
-            "rotation": [
-              0,
-              -0.99679,
-              -0.080066,
-              0.000002
-            ],
-            "scale": [
-              1,
-              1,
-              1
-            ]
-          },
-          {
-            "name": "FrontUpperLeg.R",
-            "index": 27,
-            "parent": 28,
-            "translation": [
-              0,
-              0.099863,
-              0
-            ],
-            "rotation": [
-              0.751689,
-              -0.6592,
-              -0.013507,
-              0.015402
-            ],
-            "scale": [
-              1,
-              1,
-              1
-            ]
-          },
-          {
-            "name": "FrontShoulder.R",
-            "index": 28,
-            "parent": 42,
-            "translation": [
-              0.110722,
-              0.635025,
-              -0.19861
-            ],
-            "rotation": [
-              -0.463969,
-              -0.529043,
-              -0.534197,
-              0.468488
-            ],
-            "scale": [
-              1,
-              1,
-              1
-            ]
-          },
-          {
-            "name": "Ear4.L",
-            "index": 29,
-            "parent": 30,
-            "translation": [
-              0,
-              0.060485,
-              0
-            ],
-            "rotation": [
-              -0.024064,
-              -0.007814,
-              0.001324,
-              0.999679
-            ],
-            "scale": [
-              1,
-              1,
-              1
-            ]
-          },
-          {
-            "name": "Ear3.L",
-            "index": 30,
-            "parent": 31,
-            "translation": [
-              0,
-              0.052339,
-              0
-            ],
-            "rotation": [
-              0.064516,
-              0.008232,
-              -0.079503,
-              0.994711
-            ],
-            "scale": [
-              1,
-              1,
-              1
-            ]
-          },
-          {
-            "name": "Ear2.L",
-            "index": 31,
-            "parent": 32,
-            "translation": [
-              0,
-              0.074954,
-              0
-            ],
-            "rotation": [
-              -0.085116,
-              0.694349,
-              0.064683,
-              0.711654
-            ],
-            "scale": [
-              1,
-              1,
-              1
-            ]
-          },
-          {
-            "name": "Ear1.L",
-            "index": 32,
-            "parent": 37,
-            "translation": [
-              -0.088645,
-              -0.029363,
-              0.048874
-            ],
-            "rotation": [
-              0.85811,
-              -0.028985,
-              0.017185,
-              0.512358
-            ],
-            "scale": [
-              1,
-              1,
-              1
-            ]
-          },
-          {
-            "name": "Ear4.R",
-            "index": 33,
-            "parent": 34,
-            "translation": [
-              0,
-              0.060485,
-              0
-            ],
-            "rotation": [
-              -0.024064,
-              0.007814,
-              -0.001324,
-              0.999679
-            ],
-            "scale": [
-              1,
-              1,
-              1
-            ]
-          },
-          {
-            "name": "Ear3.R",
-            "index": 34,
-            "parent": 35,
-            "translation": [
-              0,
-              0.052339,
-              0
-            ],
-            "rotation": [
-              0.064516,
-              -0.008232,
-              0.079503,
-              0.994711
-            ],
-            "scale": [
-              1,
-              1,
-              1
-            ]
-          },
-          {
-            "name": "Ear2.R",
-            "index": 35,
-            "parent": 36,
-            "translation": [
-              0,
-              0.074954,
-              0
-            ],
-            "rotation": [
-              -0.085116,
-              -0.694349,
-              -0.064683,
-              0.711654
-            ],
-            "scale": [
-              1,
-              1,
-              1
-            ]
-          },
-          {
-            "name": "Ear1.R",
-            "index": 36,
-            "parent": 37,
-            "translation": [
-              0.088645,
-              -0.029363,
-              0.048874
-            ],
-            "rotation": [
-              0.85811,
-              0.028986,
-              -0.017187,
-              0.512358
-            ],
-            "scale": [
-              1,
-              1,
-              1
-            ]
-          },
-          {
-            "name": "Head",
-            "index": 37,
-            "parent": 38,
-            "translation": [
-              0,
-              0.315241,
-              0
-            ],
-            "rotation": [
-              -0.691519,
-              0,
-              0.000001,
-              0.722359
-            ],
-            "scale": [
-              1,
-              1,
-              1
-            ]
-          },
-          {
-            "name": "Neck3",
-            "index": 38,
-            "parent": 39,
-            "translation": [
-              0,
-              0.302498,
-              0
-            ],
-            "rotation": [
-              0.00191,
-              0,
-              0,
-              0.999998
-            ],
-            "scale": [
-              1,
-              1,
-              1
-            ]
-          },
-          {
-            "name": "Neck2",
-            "index": 39,
-            "parent": 40,
-            "translation": [
-              0,
-              0.20825,
-              0
-            ],
-            "rotation": [
-              0.015077,
-              0,
-              0,
-              0.999886
-            ],
-            "scale": [
-              1,
-              1,
-              1
-            ]
-          },
-          {
-            "name": "Neck1",
-            "index": 40,
-            "parent": 41,
-            "translation": [
-              0,
-              0.244916,
-              0
-            ],
-            "rotation": [
-              0.26825,
-              0.000002,
-              -0.000001,
-              0.963349
-            ],
-            "scale": [
-              1,
-              1,
-              1
-            ]
-          },
-          {
-            "name": "Torso3",
-            "index": 41,
-            "parent": 42,
-            "translation": [
-              0,
-              0.46514,
-              0
-            ],
-            "rotation": [
-              0.165598,
-              0.000018,
-              -0.000004,
-              0.986193
-            ],
-            "scale": [
-              1,
-              1,
-              1
-            ]
-          },
-          {
-            "name": "Torso2",
-            "index": 42,
-            "parent": 43,
-            "translation": [
-              0,
-              0.408545,
-              0
-            ],
-            "rotation": [
-              0.060318,
-              -0.000019,
-              -0.000001,
-              0.998179
-            ],
-            "scale": [
-              1,
-              1,
-              1
-            ]
-          },
-          {
-            "name": "Torso",
-            "index": 43,
-            "parent": 44,
-            "translation": [
-              0,
-              0.385652,
-              0
-            ],
-            "rotation": [
-              0,
-              0.992137,
-              -0.125158,
-              0.000001
-            ],
-            "scale": [
-              1,
-              1,
-              1
-            ]
-          },
-          {
-            "name": "Back",
-            "index": 44,
-            "parent": 45,
-            "translation": [
-              0,
-              1.114088,
-              -0.717741
-            ],
-            "rotation": [
-              0.828311,
-              -0.000001,
-              -0.000001,
-              0.560268
-            ],
-            "scale": [
-              1,
-              1,
-              1
-            ]
-          },
-          {
-            "name": "Body",
-            "index": 45,
-            "parent": 46,
-            "translation": [
-              0,
-              0.456035,
-              0.000874
-            ],
-            "rotation": [
-              0,
-              0,
-              0,
-              1
-            ],
-            "scale": [
-              1,
-              1,
-              1
-            ]
-          },
-          {
-            "name": "root",
-            "index": 46,
-            "parent": 47,
-            "translation": [
-              0,
-              0,
-              0
-            ],
-            "rotation": [
-              0,
-              0,
-              0,
-              1
-            ],
-            "scale": [
-              1,
-              1,
-              1
-            ]
-          },
-          {
-            "name": "Armature",
-            "index": 48,
-            "parent": -1,
-            "translation": [
-              0,
-              0,
-              0
-            ],
-            "rotation": [
-              0,
-              0,
-              0,
-              1
-            ],
-            "scale": [
-              1,
-              1,
-              1
-            ]
-          }
-        ],
-        "skins": [
-          {
-            "name": "Armature",
-            "joints": [
-              46,
-              45,
-              44,
-              5,
-              4,
-              3,
-              2,
-              1,
-              0,
-              11,
-              10,
-              9,
-              8,
-              7,
-              6,
-              18,
-              17,
-              16,
-              15,
-              14,
-              13,
-              12,
-              43,
-              42,
-              23,
-              22,
-              21,
-              20,
-              19,
-              28,
-              27,
-              26,
-              25,
-              24,
-              41,
-              40,
-              39,
-              38,
-              37,
-              32,
-              31,
-              30,
-              29,
-              36,
-              35,
-              34,
-              33
-            ],
-            "root": 46
-          }
-        ],
-        "root": 46,
-        "clips": [
-          {
-            "name": "Attack_Headbutt",
-            "duration": 1.033333,
-            "frameRate": 30,
-            "frames": 31,
-            "tracks": 31,
-            "rootMotion": {
-              "delta": [
-                0,
-                0,
-                0
-              ],
-              "distance": 0,
-              "speed": 0,
-              "turn": 0
-            }
-          },
-          {
-            "name": "Attack_Kick",
-            "duration": 1,
-            "frameRate": 30,
-            "frames": 30,
-            "tracks": 33,
-            "rootMotion": {
-              "delta": [
-                0,
-                0,
-                0
-              ],
-              "distance": 0,
-              "speed": 0,
-              "turn": 0
-            }
-          },
-          {
-            "name": "Death",
-            "duration": 1,
-            "frameRate": 30,
-            "frames": 30,
-            "tracks": 30,
-            "rootMotion": {
-              "delta": [
-                0,
-                0,
-                0
-              ],
-              "distance": 0,
-              "speed": 0,
-              "turn": 0
-            }
-          },
-          {
-            "name": "Eating",
-            "duration": 6,
-            "frameRate": 30,
-            "frames": 180,
-            "tracks": 29,
-            "rootMotion": {
-              "delta": [
-                0,
-                0,
-                0
-              ],
-              "distance": 0,
-              "speed": 0,
-              "turn": 0
-            }
-          },
-          {
-            "name": "Gallop",
-            "duration": 0.6,
-            "frameRate": 30,
-            "frames": 18,
-            "tracks": 41,
-            "rootMotion": {
-              "delta": [
-                0,
-                0,
-                0
-              ],
-              "distance": 0,
-              "speed": 0,
-              "turn": 0
-            }
-          },
-          {
-            "name": "Gallop_Jump",
-            "duration": 1.466667,
-            "frameRate": 30,
-            "frames": 44,
-            "tracks": 41,
-            "rootMotion": {
-              "delta": [
-                0,
-                0,
-                0
-              ],
-              "distance": 0,
-              "speed": 0,
-              "turn": 0
-            }
-          },
-          {
-            "name": "Idle",
-            "duration": 3.333333,
-            "frameRate": 30,
-            "frames": 100,
-            "tracks": 31,
-            "rootMotion": {
-              "delta": [
-                0,
-                0,
-                0
-              ],
-              "distance": 0,
-              "speed": 0,
-              "turn": 0
-            }
-          },
-          {
-            "name": "Idle_2",
-            "duration": 3.333333,
-            "frameRate": 30,
-            "frames": 100,
-            "tracks": 31,
-            "rootMotion": {
-              "delta": [
-                0,
-                0,
-                0
-              ],
-              "distance": 0,
-              "speed": 0,
-              "turn": 0
-            }
-          },
-          {
-            "name": "Idle_Headlow",
-            "duration": 3.333333,
-            "frameRate": 30,
-            "frames": 100,
-            "tracks": 30,
-            "rootMotion": {
-              "delta": [
-                0,
-                0,
-                0
-              ],
-              "distance": 0,
-              "speed": 0,
-              "turn": 0
-            }
-          },
-          {
-            "name": "Idle_HitReact_Left",
-            "duration": 0.666667,
-            "frameRate": 30,
-            "frames": 20,
-            "tracks": 31,
-            "rootMotion": {
-              "delta": [
-                0,
-                0,
-                0
-              ],
-              "distance": 0,
-              "speed": 0,
-              "turn": 0
-            }
-          },
-          {
-            "name": "Idle_HitReact_Right",
-            "duration": 0.666667,
-            "frameRate": 30,
-            "frames": 20,
-            "tracks": 32,
-            "rootMotion": {
-              "delta": [
-                0,
-                0,
-                0
-              ],
-              "distance": 0,
-              "speed": 0,
-              "turn": 0
-            }
-          },
-          {
-            "name": "Jump_toIdle",
-            "duration": 1.733333,
-            "frameRate": 30,
-            "frames": 52,
-            "tracks": 40,
-            "rootMotion": {
-              "delta": [
-                0,
-                0,
-                0
-              ],
-              "distance": 0,
-              "speed": 0,
-              "turn": 0
-            }
-          },
-          {
-            "name": "Walk",
-            "duration": 1.166667,
-            "frameRate": 30,
-            "frames": 35,
-            "tracks": 35,
-            "rootMotion": {
-              "delta": [
-                0,
-                0,
-                0
-              ],
-              "distance": 0,
-              "speed": 0,
-              "turn": 0
-            }
-          }
-        ]
-      }
-    },
-    "e096d2e820e05f5894abc52cec7aeb5eae539884231aba4ff4961329a6e6b18d": {
-      "source": "src/toolkit/textures/grass02/grass02_normalHeight.texture.json",
-      "url": "/aek-assets/toolkit/textures/grass02/grass02_normalHeight.pack.e2d79646.ktx2",
-      "bytes": 1294001,
-      "textures": [
-        {
-          "slot": "data",
-          "bytes": 1294001,
-          "source": {
-            "width": 2048,
-            "height": 2048,
-            "bytes": 12063008
-          },
-          "codec": "uastc",
-          "width": 1024,
-          "height": 1024,
-          "hasAlpha": false,
-          "mipmaps": true,
-          "normalMode": false
-        }
-      ],
-      "ktxVersion": "4.4.2",
-      "recipeKey": "87b8b42c907aa0163b4226c75f4fd2e66b6c470f9f262312d0f05d72d5129493"
-    },
-    "e66b7c13c7a14fba58c7d4c6136070b1b2fda517e5b3f37e9409aab43dee68e5": {
-      "source": "src/toolkit/textures/grass01/grass01_albedoHeight.texture.json",
-      "url": "/aek-assets/toolkit/textures/grass01/grass01_albedoHeight.pack.12d38140.ktx2",
-      "bytes": 1322723,
-      "textures": [
-        {
-          "slot": "baseColor",
-          "bytes": 1322723,
-          "source": {
-            "width": 2048,
-            "height": 2048,
-            "bytes": 11135473
-          },
-          "codec": "uastc",
-          "width": 1024,
-          "height": 1024,
-          "hasAlpha": true,
-          "mipmaps": true,
-          "normalMode": false,
-          "averageColor": [
-            0.1294,
-            0.1635,
-            0.0353
-          ]
-        }
-      ],
-      "ktxVersion": "4.4.2",
-      "recipeKey": "c40eaf05851762bcbd15c0b3bc46972916c704e1a02168ebe4ce34c0866a3fd2"
-    },
-    "e6f629cfaf73c322796334f2c700e726872605d87f19bb739850f11d7134171c": {
-      "source": "src/app/scenes/lodShowcase/lodShowcaseTreeCross.textureAtlas.json",
-      "url": "/aek-assets/app/scenes/lodShowcase/lodShowcaseTreeCross.atlas.normal.f8c4ac09.ktx2",
-      "bytes": 15194,
-      "textures": [
-        {
-          "slot": "normal",
-          "bytes": 15194,
-          "source": {
-            "width": 252,
-            "height": 136,
-            "bytes": 6744
-          },
-          "codec": "uastc",
-          "width": 252,
-          "height": 136,
-          "hasAlpha": false,
-          "mipmaps": true,
-          "normalMode": false,
-          "levels": 8
-        }
-      ],
-      "ktxVersion": "4.4.2"
-    },
-    "e6f65cb82b98c995d5baa8a8a348c6dccf3193464ab9ed19b91a420554268ee8": {
-      "source": "src/toolkit/animations/ualHumanoid/ualHumanoid_gapClips.glb",
-      "url": "/aek-assets/toolkit/animations/ualHumanoid/ualHumanoid_gapClips.a3dda39a.glb",
-      "bytes": 457144,
-      "geometryBytes": {
-        "in": 0,
-        "out": 0
-      },
-      "animation": {
-        "clips": {
-          "in": 22,
-          "out": 22,
-          "dropped": []
-        },
-        "channels": {
-          "in": 4290,
-          "out": 1165,
-          "constant": 3125
-        },
-        "keyframes": {
-          "in": 40503,
-          "out": 27778
-        },
-        "cubicBaked": 0,
-        "bytes": {
-          "in": 608496,
-          "out": 488656
-        }
-      },
-      "animationManifest": {
-        "version": 1,
-        "nodes": [
-          {
-            "name": "index_04_leaf_l",
-            "index": 0,
-            "parent": 1,
-            "translation": [
-              0,
-              0.0301,
-              0
-            ],
-            "rotation": [
-              0,
-              1,
-              0,
-              0.000004
-            ],
-            "scale": [
-              1,
-              1,
-              1
-            ]
-          },
-          {
-            "name": "index_03_l",
-            "index": 1,
-            "parent": 2,
-            "translation": [
-              0,
-              0.0348,
-              0
-            ],
-            "rotation": [
-              0,
-              0,
-              0,
-              1
-            ],
-            "scale": [
-              1,
-              1,
-              1
-            ]
-          },
-          {
-            "name": "index_02_l",
-            "index": 2,
-            "parent": 3,
-            "translation": [
-              0,
-              0.0407,
-              0
-            ],
-            "rotation": [
-              0,
-              0,
-              0,
-              1
-            ],
-            "scale": [
-              1,
-              1,
-              1
-            ]
-          },
-          {
-            "name": "index_01_l",
-            "index": 3,
-            "parent": 20,
-            "translation": [
-              0.002,
-              0.1199,
-              0.0309
-            ],
-            "rotation": [
-              0,
-              0.70711,
-              0,
-              0.707104
-            ],
-            "scale": [
-              1,
-              1,
-              1
-            ]
-          },
-          {
-            "name": "middle_04_leaf_l",
-            "index": 4,
-            "parent": 5,
-            "translation": [
-              0,
-              0.034437,
-              0
-            ],
-            "rotation": [
-              0,
-              1,
-              0,
-              0.000004
-            ],
-            "scale": [
-              1,
-              1,
-              1
-            ]
-          },
-          {
-            "name": "middle_03_l",
-            "index": 5,
-            "parent": 6,
-            "translation": [
-              0,
-              0.033933,
-              0
-            ],
-            "rotation": [
-              0,
-              0,
-              -0.00113,
-              0.999999
-            ],
-            "scale": [
-              1,
-              1,
-              1
-            ]
-          },
-          {
-            "name": "middle_02_l",
-            "index": 6,
-            "parent": 7,
-            "translation": [
-              0,
-              0.042347,
-              0
-            ],
-            "rotation": [
-              0,
-              0,
-              0.001514,
-              0.999999
-            ],
-            "scale": [
-              1,
-              1,
-              1
-            ]
-          },
-          {
-            "name": "middle_01_l",
-            "index": 7,
-            "parent": 20,
-            "translation": [
-              -0.0004,
-              0.1216,
-              0.0052
-            ],
-            "rotation": [
-              -0.016702,
-              0.706912,
-              -0.016703,
-              0.706907
-            ],
-            "scale": [
-              1,
-              1,
-              1
-            ]
-          },
-          {
-            "name": "pinky_04_leaf_l",
-            "index": 8,
-            "parent": 9,
-            "translation": [
-              0,
-              0.028164,
-              0
-            ],
-            "rotation": [
-              0,
-              1,
-              0,
-              0.000004
-            ],
-            "scale": [
-              1,
-              1,
-              1
-            ]
-          },
-          {
-            "name": "pinky_03_l",
-            "index": 9,
-            "parent": 10,
-            "translation": [
-              0,
-              0.027665,
-              0
-            ],
-            "rotation": [
-              0,
-              0,
-              0.00061,
-              1
-            ],
-            "scale": [
-              1,
-              1,
-              1
-            ]
-          },
-          {
-            "name": "pinky_02_l",
-            "index": 10,
-            "parent": 11,
-            "translation": [
-              0,
-              0.040291,
-              0
-            ],
-            "rotation": [
-              0,
-              0,
-              -0.000834,
-              1
-            ],
-            "scale": [
-              1,
-              1,
-              1
-            ]
-          },
-          {
-            "name": "pinky_01_l",
-            "index": 11,
-            "parent": 20,
-            "translation": [
-              0.0016,
-              0.1077,
-              -0.0408
-            ],
-            "rotation": [
-              -0.023706,
-              0.706712,
-              -0.023706,
-              0.706707
-            ],
-            "scale": [
-              1,
-              1,
-              1
-            ]
-          },
-          {
-            "name": "ring_04_leaf_l",
-            "index": 12,
-            "parent": 13,
-            "translation": [
-              0,
-              0.031823,
-              0
-            ],
-            "rotation": [
-              0,
-              1,
-              0,
-              0.000004
-            ],
-            "scale": [
-              1,
-              1,
-              1
-            ]
-          },
-          {
-            "name": "ring_03_l",
-            "index": 13,
-            "parent": 14,
-            "translation": [
-              0,
-              0.03092,
-              0
-            ],
-            "rotation": [
-              0,
-              0,
-              -0.001067,
-              0.999999
-            ],
-            "scale": [
-              1,
-              1,
-              1
-            ]
-          },
-          {
-            "name": "ring_02_l",
-            "index": 14,
-            "parent": 15,
-            "translation": [
-              0,
-              0.039325,
-              0
-            ],
-            "rotation": [
-              0,
-              0,
-              0.000012,
-              1
-            ],
-            "scale": [
-              1,
-              1,
-              1
-            ]
-          },
-          {
-            "name": "ring_01_l",
-            "index": 15,
-            "parent": 20,
-            "translation": [
-              -0.0001,
-              0.1191,
-              -0.0171
-            ],
-            "rotation": [
-              -0.012589,
-              0.706998,
-              -0.012589,
-              0.706992
-            ],
-            "scale": [
-              1,
-              1,
-              1
-            ]
-          },
-          {
-            "name": "thumb_04_leaf_l",
-            "index": 16,
-            "parent": 17,
-            "translation": [
-              0,
-              0.040862,
-              0
-            ],
-            "rotation": [
-              0,
-              0.506178,
-              0,
-              0.862429
-            ],
-            "scale": [
-              1,
-              1,
-              1
-            ]
-          },
-          {
-            "name": "thumb_03_l",
-            "index": 17,
-            "parent": 18,
-            "translation": [
-              0,
-              0.049078,
-              0
-            ],
-            "rotation": [
-              0.000248,
-              0.000081,
-              -0.000535,
-              1
-            ],
-            "scale": [
-              1,
-              1,
-              1
-            ]
-          },
-          {
-            "name": "thumb_02_l",
-            "index": 18,
-            "parent": 19,
-            "translation": [
-              0,
-              0.04303,
-              0
-            ],
-            "rotation": [
-              -0.000136,
-              -0.000074,
-              0.000048,
-              1
-            ],
-            "scale": [
-              1,
-              1,
-              1
-            ]
-          },
-          {
-            "name": "thumb_01_l",
-            "index": 19,
-            "parent": 20,
-            "translation": [
-              0.0228,
-              0.0273,
-              0.0336
-            ],
-            "rotation": [
-              0.247413,
-              0.945795,
-              0.203441,
-              0.053584
-            ],
-            "scale": [
-              1,
-              1,
-              1
-            ]
-          },
-          {
-            "name": "hand_l",
-            "index": 20,
-            "parent": 21,
-            "translation": [
-              0,
-              0.272641,
-              0
-            ],
-            "rotation": [
-              -0.00862,
-              0,
-              0,
-              0.999963
-            ],
-            "scale": [
-              1,
-              1,
-              1
-            ]
-          },
-          {
-            "name": "lowerarm_l",
-            "index": 21,
-            "parent": 22,
-            "translation": [
-              0,
-              0.27444,
-              0
-            ],
-            "rotation": [
-              0.017182,
-              -0.00002,
-              0,
-              0.999852
-            ],
-            "scale": [
-              1,
-              1,
-              1
-            ]
-          },
-          {
-            "name": "upperarm_l",
-            "index": 22,
-            "parent": 23,
-            "translation": [
-              -0.030072,
-              0.218582,
-              -0.016968
-            ],
-            "rotation": [
-              0.18027,
-              0.68385,
-              -0.179836,
-              0.683748
-            ],
-            "scale": [
-              1,
-              1,
-              1
-            ]
-          },
-          {
-            "name": "clavicle_l",
-            "index": 23,
-            "parent": 50,
-            "translation": [
-              0.0188,
-              0.140554,
-              0.080895
-            ],
-            "rotation": [
-              -0.604021,
-              -0.345103,
-              -0.356718,
-              0.623551
-            ],
-            "scale": [
-              1,
-              1,
-              1
-            ]
-          },
-          {
-            "name": "index_04_leaf_r",
-            "index": 24,
-            "parent": 25,
-            "translation": [
-              0,
-              0.0301,
-              0
-            ],
-            "rotation": [
-              0,
-              -1,
-              0,
-              0.000004
-            ],
-            "scale": [
-              1,
-              1,
-              1
-            ]
-          },
-          {
-            "name": "index_03_r",
-            "index": 25,
-            "parent": 26,
-            "translation": [
-              0,
-              0.0348,
-              0
-            ],
-            "rotation": [
-              0,
-              0,
-              0,
-              1
-            ],
-            "scale": [
-              1,
-              1,
-              1
-            ]
-          },
-          {
-            "name": "index_02_r",
-            "index": 26,
-            "parent": 27,
-            "translation": [
-              0,
-              0.0407,
-              0
-            ],
-            "rotation": [
-              0,
-              0,
-              0,
-              1
-            ],
-            "scale": [
-              1,
-              1,
-              1
-            ]
-          },
-          {
-            "name": "index_01_r",
-            "index": 27,
-            "parent": 44,
-            "translation": [
-              -0.002,
-              0.1199,
-              0.0309
-            ],
-            "rotation": [
-              0,
-              -0.70711,
-              0,
-              0.707104
-            ],
-            "scale": [
-              1,
-              1,
-              1
-            ]
-          },
-          {
-            "name": "middle_04_leaf_r",
-            "index": 28,
-            "parent": 29,
-            "translation": [
-              0,
-              0.034437,
-              0
-            ],
-            "rotation": [
-              0,
-              -1,
-              0,
-              0.000004
-            ],
-            "scale": [
-              1,
-              1,
-              1
-            ]
-          },
-          {
-            "name": "middle_03_r",
-            "index": 29,
-            "parent": 30,
-            "translation": [
-              0,
-              0.033933,
-              0
-            ],
-            "rotation": [
-              0,
-              0,
-              0.00113,
-              0.999999
-            ],
-            "scale": [
-              1,
-              1,
-              1
-            ]
-          },
-          {
-            "name": "middle_02_r",
-            "index": 30,
-            "parent": 31,
-            "translation": [
-              0,
-              0.042347,
-              0
-            ],
-            "rotation": [
-              0,
-              0,
-              -0.001514,
-              0.999999
-            ],
-            "scale": [
-              1,
-              1,
-              1
-            ]
-          },
-          {
-            "name": "middle_01_r",
-            "index": 31,
-            "parent": 44,
-            "translation": [
-              0.0004,
-              0.1216,
-              0.0052
-            ],
-            "rotation": [
-              -0.016702,
-              -0.706912,
-              0.016703,
-              0.706907
-            ],
-            "scale": [
-              1,
-              1,
-              1
-            ]
-          },
-          {
-            "name": "pinky_04_leaf_r",
-            "index": 32,
-            "parent": 33,
-            "translation": [
-              0,
-              0.028164,
-              0
-            ],
-            "rotation": [
-              0,
-              -1,
-              0,
-              0.000004
-            ],
-            "scale": [
-              1,
-              1,
-              1
-            ]
-          },
-          {
-            "name": "pinky_03_r",
-            "index": 33,
-            "parent": 34,
-            "translation": [
-              0,
-              0.027665,
-              0
-            ],
-            "rotation": [
-              0,
-              0,
-              -0.00061,
-              1
-            ],
-            "scale": [
-              1,
-              1,
-              1
-            ]
-          },
-          {
-            "name": "pinky_02_r",
-            "index": 34,
-            "parent": 35,
-            "translation": [
-              0,
-              0.040291,
-              0
-            ],
-            "rotation": [
-              0,
-              0,
-              0.000834,
-              1
-            ],
-            "scale": [
-              1,
-              1,
-              1
-            ]
-          },
-          {
-            "name": "pinky_01_r",
-            "index": 35,
-            "parent": 44,
-            "translation": [
-              -0.0016,
-              0.1077,
-              -0.0408
-            ],
-            "rotation": [
-              -0.023706,
-              -0.706712,
-              0.023706,
-              0.706706
-            ],
-            "scale": [
-              1,
-              1,
-              1
-            ]
-          },
-          {
-            "name": "ring_04_leaf_r",
-            "index": 36,
-            "parent": 37,
-            "translation": [
-              0,
-              0.031823,
-              0
-            ],
-            "rotation": [
-              0,
-              -1,
-              0,
-              0.000004
-            ],
-            "scale": [
-              1,
-              1,
-              1
-            ]
-          },
-          {
-            "name": "ring_03_r",
-            "index": 37,
-            "parent": 38,
-            "translation": [
-              0,
-              0.03092,
-              0
-            ],
-            "rotation": [
-              0,
-              0,
-              0.001067,
-              0.999999
-            ],
-            "scale": [
-              1,
-              1,
-              1
-            ]
-          },
-          {
-            "name": "ring_02_r",
-            "index": 38,
-            "parent": 39,
-            "translation": [
-              0,
-              0.039325,
-              0
-            ],
-            "rotation": [
-              0,
-              0,
-              -0.000012,
-              1
-            ],
-            "scale": [
-              1,
-              1,
-              1
-            ]
-          },
-          {
-            "name": "ring_01_r",
-            "index": 39,
-            "parent": 44,
-            "translation": [
-              0.0001,
-              0.1191,
-              -0.0171
-            ],
-            "rotation": [
-              -0.012589,
-              -0.706998,
-              0.012589,
-              0.706992
-            ],
-            "scale": [
-              1,
-              1,
-              1
-            ]
-          },
-          {
-            "name": "thumb_04_leaf_r",
-            "index": 40,
-            "parent": 41,
-            "translation": [
-              0,
-              0.040862,
-              0
-            ],
-            "rotation": [
-              0,
-              -0.506178,
-              0,
-              0.862429
-            ],
-            "scale": [
-              1,
-              1,
-              1
-            ]
-          },
-          {
-            "name": "thumb_03_r",
-            "index": 41,
-            "parent": 42,
-            "translation": [
-              0,
-              0.049078,
-              0
-            ],
-            "rotation": [
-              0.000248,
-              -0.000081,
-              0.000535,
-              1
-            ],
-            "scale": [
-              1,
-              1,
-              1
-            ]
-          },
-          {
-            "name": "thumb_02_r",
-            "index": 42,
-            "parent": 43,
-            "translation": [
-              0,
-              0.04303,
-              0
-            ],
-            "rotation": [
-              -0.000136,
-              0.000074,
-              -0.000048,
-              1
-            ],
-            "scale": [
-              1,
-              1,
-              1
-            ]
-          },
-          {
-            "name": "thumb_01_r",
-            "index": 43,
-            "parent": 44,
-            "translation": [
-              -0.0228,
-              0.0273,
-              0.0336
-            ],
-            "rotation": [
-              0.247413,
-              -0.945794,
-              -0.203441,
-              0.053584
-            ],
-            "scale": [
-              1,
-              1,
-              1
-            ]
-          },
-          {
-            "name": "hand_r",
-            "index": 44,
-            "parent": 45,
-            "translation": [
-              0,
-              0.27264,
-              0
-            ],
-            "rotation": [
-              -0.00862,
-              0.000001,
-              0,
-              0.999963
-            ],
-            "scale": [
-              1,
-              1,
-              1
-            ]
-          },
-          {
-            "name": "lowerarm_r",
-            "index": 45,
-            "parent": 46,
-            "translation": [
-              0,
-              0.27444,
-              0
-            ],
-            "rotation": [
-              0.017182,
-              0.00002,
-              0,
-              0.999852
-            ],
-            "scale": [
-              1,
-              1,
-              1
-            ]
-          },
-          {
-            "name": "upperarm_r",
-            "index": 46,
-            "parent": 47,
-            "translation": [
-              0.030072,
-              0.218582,
-              -0.016968
-            ],
-            "rotation": [
-              0.18027,
-              -0.68385,
-              0.179836,
-              0.683748
-            ],
-            "scale": [
-              1,
-              1,
-              1
-            ]
-          },
-          {
-            "name": "clavicle_r",
-            "index": 47,
-            "parent": 50,
-            "translation": [
-              -0.0188,
-              0.140554,
-              0.080895
-            ],
-            "rotation": [
-              -0.604021,
-              0.345103,
-              0.356718,
-              0.623551
-            ],
-            "scale": [
-              1,
-              1,
-              1
-            ]
-          },
-          {
-            "name": "Head",
-            "index": 48,
-            "parent": 49,
-            "translation": [
-              0,
-              0.082587,
-              0
-            ],
-            "rotation": [
-              -0.078674,
-              0,
-              0,
-              0.9969
-            ],
-            "scale": [
-              1,
-              1,
-              1
-            ]
-          },
-          {
-            "name": "neck_01",
-            "index": 49,
-            "parent": 50,
-            "translation": [
-              0,
-              0.172891,
-              0
-            ],
-            "rotation": [
-              0.110986,
-              0,
-              0,
-              0.993822
-            ],
-            "scale": [
-              1,
-              1,
-              1
-            ]
-          },
-          {
-            "name": "spine_03",
-            "index": 50,
-            "parent": 51,
-            "translation": [
-              0,
-              0.141272,
-              0
-            ],
-            "rotation": [
-              -0.000269,
-              0,
-              0,
-              1
-            ],
-            "scale": [
-              1,
-              1,
-              1
-            ]
-          },
-          {
-            "name": "spine_02",
-            "index": 51,
-            "parent": 52,
-            "translation": [
-              0,
-              0.124035,
-              0
-            ],
-            "rotation": [
-              -0.07728,
-              0,
-              0,
-              0.997009
-            ],
-            "scale": [
-              1,
-              1,
-              1
-            ]
-          },
-          {
-            "name": "spine_01",
-            "index": 52,
-            "parent": 63,
-            "translation": [
-              0,
-              0.138176,
-              0
-            ],
-            "rotation": [
-              -0.064703,
-              0,
-              0,
-              0.997905
-            ],
-            "scale": [
-              1,
-              1,
-              1
-            ]
-          },
-          {
-            "name": "ball_leaf_l",
-            "index": 53,
-            "parent": 54,
-            "translation": [
-              0,
-              0.0789,
-              0
-            ],
-            "rotation": [
-              0,
-              0,
-              0,
-              1
-            ],
-            "scale": [
-              1,
-              1,
-              1
-            ]
-          },
-          {
-            "name": "ball_l",
-            "index": 54,
-            "parent": 55,
-            "translation": [
-              0,
-              0.173301,
-              0
-            ],
-            "rotation": [
-              0.000137,
-              -0.964307,
-              0.264787,
-              0.000499
-            ],
-            "scale": [
-              1,
-              1,
-              1
-            ]
-          },
-          {
-            "name": "foot_l",
-            "index": 55,
-            "parent": 56,
-            "translation": [
-              0,
-              0.42948,
-              0
-            ],
-            "rotation": [
-              -0.529072,
-              -0.000328,
-              0.000343,
-              0.848577
-            ],
-            "scale": [
-              1,
-              1,
-              1
-            ]
-          },
-          {
-            "name": "calf_l",
-            "index": 56,
-            "parent": 57,
-            "translation": [
-              0,
-              0.40031,
-              0
-            ],
-            "rotation": [
-              0.036586,
-              -0.000131,
-              -0.000005,
-              0.999331
-            ],
-            "scale": [
-              1,
-              1,
-              1
-            ]
-          },
-          {
-            "name": "thigh_l",
-            "index": 57,
-            "parent": 63,
-            "translation": [
-              0.089,
-              0.027771,
-              0.046024
-            ],
-            "rotation": [
-              0.992484,
-              0,
-              0,
-              0.122371
-            ],
-            "scale": [
-              1,
-              1,
-              1
-            ]
-          },
-          {
-            "name": "ball_leaf_r",
-            "index": 58,
-            "parent": 59,
-            "translation": [
-              0,
-              0.0789,
-              0
-            ],
-            "rotation": [
-              0,
-              0,
-              0,
-              1
-            ],
-            "scale": [
-              1,
-              1,
-              1
-            ]
-          },
-          {
-            "name": "ball_r",
-            "index": 59,
-            "parent": 60,
-            "translation": [
-              0,
-              0.173301,
-              0
-            ],
-            "rotation": [
-              0.000137,
-              -0.964307,
-              0.264787,
-              0.000499
-            ],
-            "scale": [
-              1,
-              1,
-              1
-            ]
-          },
-          {
-            "name": "foot_r",
-            "index": 60,
-            "parent": 61,
-            "translation": [
-              0,
-              0.42948,
-              0
-            ],
-            "rotation": [
-              -0.529072,
-              -0.000328,
-              0.000343,
-              0.848577
-            ],
-            "scale": [
-              1,
-              1,
-              1
-            ]
-          },
-          {
-            "name": "calf_r",
-            "index": 61,
-            "parent": 62,
-            "translation": [
-              0,
-              0.40031,
-              0
-            ],
-            "rotation": [
-              0.036586,
-              -0.000131,
-              -0.000005,
-              0.999331
-            ],
-            "scale": [
-              1,
-              1,
-              1
-            ]
-          },
-          {
-            "name": "thigh_r",
-            "index": 62,
-            "parent": 63,
-            "translation": [
-              -0.089,
-              0.027771,
-              0.046024
-            ],
-            "rotation": [
-              0.992484,
-              0,
-              0,
-              0.122371
-            ],
-            "scale": [
-              1,
-              1,
-              1
-            ]
-          },
-          {
-            "name": "pelvis",
-            "index": 63,
-            "parent": 64,
-            "translation": [
-              0,
-              0.0501,
-              0.9167
-            ],
-            "rotation": [
-              0.790469,
-              0,
-              0,
-              0.612503
-            ],
-            "scale": [
-              1,
-              1,
-              1
-            ]
-          },
-          {
-            "name": "root",
-            "index": 64,
-            "parent": 65,
-            "translation": [
-              0,
-              0,
-              0
-            ],
-            "rotation": [
-              -0.707107,
-              0,
-              0,
-              0.707107
-            ],
-            "scale": [
-              1,
-              1,
-              1
-            ]
-          },
-          {
-            "name": "Armature",
-            "index": 65,
-            "parent": -1,
-            "translation": [
-              0,
-              0,
-              0
-            ],
-            "rotation": [
-              0,
-              0,
-              0,
-              1
-            ],
-            "scale": [
-              1,
-              1,
-              1
-            ]
-          }
-        ],
-        "skins": [
-          {
-            "name": "Armature",
-            "joints": [
-              64,
-              63,
-              52,
-              51,
-              50,
-              23,
-              22,
-              21,
-              20,
-              3,
-              2,
-              1,
-              0,
-              7,
-              6,
-              5,
-              4,
-              11,
-              10,
-              9,
-              8,
-              15,
-              14,
-              13,
-              12,
-              19,
-              18,
-              17,
-              16,
-              47,
-              46,
-              45,
-              44,
-              27,
-              26,
-              25,
-              24,
-              31,
-              30,
-              29,
-              28,
-              35,
-              34,
-              33,
-              32,
-              39,
-              38,
-              37,
-              36,
-              43,
-              42,
-              41,
-              40,
-              49,
-              48,
-              57,
-              56,
-              55,
-              54,
-              53,
-              62,
-              61,
-              60,
-              59,
-              58
-            ],
-            "root": 64
-          }
-        ],
-        "root": 64,
-        "clips": [
-          {
-            "name": "Crouch_Turn180_L",
-            "duration": 1.666667,
-            "frameRate": 30,
-            "frames": 50,
-            "tracks": 51,
-            "rootMotion": {
-              "delta": [
-                0,
-                0,
-                0
-              ],
-              "distance": 0,
-              "speed": 0,
-              "turn": 3.1416
-            }
-          },
-          {
-            "name": "Crouch_Turn180_R",
-            "duration": 1.666667,
-            "frameRate": 30,
-            "frames": 50,
-            "tracks": 51,
-            "rootMotion": {
-              "delta": [
-                0,
-                0,
-                0
-              ],
-              "distance": 0,
-              "speed": 0,
-              "turn": -3.1416
-            }
-          },
-          {
-            "name": "Crouch_Turn90_L",
-            "duration": 2,
-            "frameRate": 30,
-            "frames": 60,
-            "tracks": 51,
-            "rootMotion": {
-              "delta": [
-                0,
-                0,
-                0
-              ],
-              "distance": 0,
-              "speed": 0,
-              "turn": 1.5708
-            }
-          },
-          {
-            "name": "Crouch_Turn90_R",
-            "duration": 2,
-            "frameRate": 30,
-            "frames": 60,
-            "tracks": 51,
-            "rootMotion": {
-              "delta": [
-                0,
-                0,
-                0
-              ],
-              "distance": 0,
-              "speed": 0,
-              "turn": -1.5708
-            }
-          },
-          {
-            "name": "Jog_Pivot_L",
-            "duration": 2.733333,
-            "frameRate": 30,
-            "frames": 82,
-            "tracks": 54,
-            "rootMotion": {
-              "delta": [
-                -0.1721,
-                0,
-                0.4875
-              ],
-              "distance": 6.7969,
-              "speed": 2.4867,
-              "turn": 3.1416
-            }
-          },
-          {
-            "name": "Jog_Pivot_R",
-            "duration": 2.733333,
-            "frameRate": 30,
-            "frames": 82,
-            "tracks": 54,
-            "rootMotion": {
-              "delta": [
-                0.1721,
-                0,
-                0.4875
-              ],
-              "distance": 6.7969,
-              "speed": 2.4867,
-              "turn": -3.1416
-            }
-          },
-          {
-            "name": "Jog_Start_180_L",
-            "duration": 2.766667,
-            "frameRate": 30,
-            "frames": 83,
-            "tracks": 54,
-            "rootMotion": {
-              "delta": [
-                0.353,
-                0,
-                -5.4415
-              ],
-              "distance": 5.9034,
-              "speed": 2.1337,
-              "turn": 3.1416
-            }
-          },
-          {
-            "name": "Jog_Start_180_R",
-            "duration": 2.133333,
-            "frameRate": 30,
-            "frames": 64,
-            "tracks": 54,
-            "rootMotion": {
-              "delta": [
-                -0.6897,
-                0,
-                -3.1359
-              ],
-              "distance": 4.1271,
-              "speed": 1.9346,
-              "turn": -3.1416
-            }
-          },
-          {
-            "name": "Jog_Start_90_L",
-            "duration": 2.766667,
-            "frameRate": 30,
-            "frames": 83,
-            "tracks": 54,
-            "rootMotion": {
-              "delta": [
-                5.011,
-                0,
-                -0.4242
-              ],
-              "distance": 5.6013,
-              "speed": 2.0246,
-              "turn": 1.5708
-            }
-          },
-          {
-            "name": "Jog_Start_90_R",
-            "duration": 2.1,
-            "frameRate": 30,
-            "frames": 63,
-            "tracks": 54,
-            "rootMotion": {
-              "delta": [
-                -4.6574,
-                0,
-                0.0984
-              ],
-              "distance": 4.8862,
-              "speed": 2.3268,
-              "turn": -1.5708
-            }
-          },
-          {
-            "name": "Jog_Start_Fwd",
-            "duration": 1.033333,
-            "frameRate": 30,
-            "frames": 31,
-            "tracks": 53,
-            "rootMotion": {
-              "delta": [
-                0,
-                0,
-                2.3798
-              ],
-              "distance": 2.3798,
-              "speed": 2.303,
-              "turn": 0
-            }
-          },
-          {
-            "name": "Jog_Stop_L",
-            "duration": 3.033333,
-            "frameRate": 30,
-            "frames": 91,
-            "tracks": 53,
-            "rootMotion": {
-              "delta": [
-                0.0728,
-                0,
-                5.3926
-              ],
-              "distance": 5.4017,
-              "speed": 1.7808,
-              "turn": 0
-            }
-          },
-          {
-            "name": "Jog_Stop_R",
-            "duration": 2.466667,
-            "frameRate": 30,
-            "frames": 74,
-            "tracks": 53,
-            "rootMotion": {
-              "delta": [
-                0.0728,
-                0,
-                3.8783
-              ],
-              "distance": 3.8874,
-              "speed": 1.576,
-              "turn": 0
-            }
-          },
-          {
-            "name": "Jump_Start_Running",
-            "duration": 1.233333,
-            "frameRate": 30,
-            "frames": 37,
-            "tracks": 53,
-            "rootMotion": {
-              "delta": [
-                0,
-                0,
-                6.6071
-              ],
-              "distance": 6.6071,
-              "speed": 5.3571,
-              "turn": 0
-            }
-          },
-          {
-            "name": "Tumble_Loop",
-            "duration": 2.6,
-            "frameRate": 30,
-            "frames": 78,
-            "tracks": 50,
-            "rootMotion": {
-              "delta": [
-                0,
-                0,
-                0
-              ],
-              "distance": 0,
-              "speed": 0,
-              "turn": 0
-            }
-          },
-          {
-            "name": "Walk_Start_180_L",
-            "duration": 2.2,
-            "frameRate": 30,
-            "frames": 66,
-            "tracks": 54,
-            "rootMotion": {
-              "delta": [
-                0.3505,
-                0,
-                -1.5395
-              ],
-              "distance": 2.0007,
-              "speed": 0.9094,
-              "turn": 3.1416
-            }
-          },
-          {
-            "name": "Walk_Start_180_R",
-            "duration": 1.533333,
-            "frameRate": 30,
-            "frames": 46,
-            "tracks": 54,
-            "rootMotion": {
-              "delta": [
-                -0.6001,
-                0,
-                -0.2404
-              ],
-              "distance": 1.1767,
-              "speed": 0.7674,
-              "turn": -3.1416
-            }
-          },
-          {
-            "name": "Walk_Start_90_L",
-            "duration": 2.2,
-            "frameRate": 30,
-            "frames": 66,
-            "tracks": 54,
-            "rootMotion": {
-              "delta": [
-                1.1049,
-                0,
-                -0.4242
-              ],
-              "distance": 1.6952,
-              "speed": 0.7706,
-              "turn": 1.5708
-            }
-          },
-          {
-            "name": "Walk_Start_90_R",
-            "duration": 1.533333,
-            "frameRate": 30,
-            "frames": 46,
-            "tracks": 54,
-            "rootMotion": {
-              "delta": [
-                -0.7544,
-                0,
-                0.0948
-              ],
-              "distance": 1.0236,
-              "speed": 0.6675,
-              "turn": -1.5708
-            }
-          },
-          {
-            "name": "Walk_Start_Fwd",
-            "duration": 1.533333,
-            "frameRate": 30,
-            "frames": 46,
-            "tracks": 53,
-            "rootMotion": {
-              "delta": [
-                0,
-                0,
-                1.2101
-              ],
-              "distance": 1.2101,
-              "speed": 0.7892,
-              "turn": 0
-            }
-          },
-          {
-            "name": "Walk_Stop_L",
-            "duration": 1.133333,
-            "frameRate": 30,
-            "frames": 34,
-            "tracks": 53,
-            "rootMotion": {
-              "delta": [
-                -0.1062,
-                0,
-                0.1399
-              ],
-              "distance": 0.1974,
-              "speed": 0.1742,
-              "turn": 0
-            }
-          },
-          {
-            "name": "Walk_Stop_R",
-            "duration": 1.366667,
-            "frameRate": 30,
-            "frames": 41,
-            "tracks": 53,
-            "rootMotion": {
-              "delta": [
-                0.0728,
-                0,
-                0.5342
-              ],
-              "distance": 0.5433,
-              "speed": 0.3975,
-              "turn": 0
-            }
-          }
-        ]
-      }
-    },
-    "e7a21607c526b3a7e4c2b775110b643cb678ea58b80e276c83515c4f1db18a31": {
-      "source": "src/app/scenes/textureSets/source/ridges/normalHeight.png",
-      "url": "/aek-assets/app/scenes/textureSets/source/ridges/normalHeight.337f111d.ktx2",
-      "bytes": 1104,
-      "textures": [
-        {
-          "slot": "data",
-          "bytes": 1104,
-          "source": {
-            "width": 256,
-            "height": 256,
-            "bytes": 1459
-          },
-          "codec": "uastc",
-          "width": 256,
-          "height": 256,
-          "hasAlpha": false,
-          "mipmaps": true,
-          "normalMode": false
-        }
-      ],
-      "ktxVersion": "4.4.2"
-    },
-    "e8f74dfb25f7d717e6dc1633307f9447768abbd47df82c8b294da5814c0135e9": {
-      "source": "src/toolkit/textures/sand01/sand01_albedoRough.texture.json",
-      "url": "/aek-assets/toolkit/textures/sand01/sand01_albedoRough.pack.42c89ed4.ktx2",
-      "bytes": 861827,
-      "textures": [
-        {
-          "slot": "baseColor",
-          "bytes": 861827,
-          "source": {
-            "width": 2048,
-            "height": 2048,
-            "bytes": 9086447
-          },
-          "codec": "uastc",
-          "width": 1024,
-          "height": 1024,
-          "hasAlpha": true,
-          "mipmaps": true,
-          "normalMode": false,
-          "averageColor": [
-            0.4077,
-            0.303,
-            0.1458
-          ]
-        }
-      ],
-      "ktxVersion": "4.4.2",
-      "recipeKey": "21f1717ad9243ba581c883212ae00996b856d949c9db3a59da8f3a271ad74f4e"
     },
     "ee65dc8dcf7062bb6eaadf73534b178adbe637f9c4103583bcb5b8518e513317": {
       "source": "src/toolkit/fonts/plexSans/IBMPlexSans-Medium.woff",

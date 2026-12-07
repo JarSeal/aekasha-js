@@ -63817,15 +63817,20 @@
       "fileName": "./ualHumanoid_gapClips.glb",
       "debugData": {
         "name": "UAL humanoid gap clips",
-        "description": "Test quality: the movement clips Quaternius' Universal Animation Library lacks (walk and jog starts, starts at an angle, stops, the jog pivots, crouch turns and a running take-off so far), made by script from the library's own clips (Idle_Loop, Walk_Fwd_Loop, Jog_Fwd_Loop, Crouch_Idle_Loop, the turns in place, Jump_Start and Jump_Loop) on its control rig, with root motion on root, on the library's 65-bone skeleton (no mesh). Our own work, CC0 like the library. Built by devTools/blender/buildUalHumanoid.py (gapClips; the clips in gapClips.py, the machinery in clipSynthesis.py); their source to improve by hand is ualHumanoid_gapClips.blend beside it."
+        "description": "Test quality: the movement clips Quaternius' Universal Animation Library lacks (walk and jog starts, starts at an angle, stops, the jog pivots, crouch turns, a running take-off, a tumble loop and getting up from the front), made by script from the library's own clips on its control rig, with root motion on root, on the library's 65-bone skeleton (no mesh). Our own work, CC0 like the library. Built by devTools/blender/buildUalHumanoid.py (gapClips; the clips in gapClips.py, the machinery in clipSynthesis.py); their source to improve by hand is ualHumanoid_gapClips.blend beside it."
+      },
+      "optimize": {
+        "budget": {
+          "downloadMB": 0.55
+        }
       },
       "__sourcePath": "src/toolkit/animations/ualHumanoid/ualHumanoid_gapClips.importedAsset.json",
-      "__fileSize": 1520912,
+      "__fileSize": 1638628,
       "__sourceUrl": "/toolkit/animations/ualHumanoid/ualHumanoid_gapClips.glb",
-      "__url": "/aek-assets/toolkit/animations/ualHumanoid/ualHumanoid_gapClips.a3dda39a.glb",
+      "__url": "/aek-assets/toolkit/animations/ualHumanoid/ualHumanoid_gapClips.1f40f01a.glb",
       "__bytes": {
-        "in": 1520912,
-        "out": 457144
+        "in": 1638628,
+        "out": 492704
       },
       "__vramBytes": {
         "in": 0,
@@ -65362,6 +65367,23 @@
               "distance": 0,
               "speed": 0,
               "turn": -1.5708
+            }
+          },
+          {
+            "name": "GetUp_Front",
+            "duration": 2.8,
+            "frameRate": 30,
+            "frames": 84,
+            "tracks": 54,
+            "rootMotion": {
+              "delta": [
+                -0.0194,
+                0,
+                1.15
+              ],
+              "distance": 1.1501,
+              "speed": 0.4108,
+              "turn": 0.0256
             }
           },
           {
@@ -75870,13 +75892,18 @@
         "name": "MPFB human gap clips",
         "description": "Test quality: ualHumanoid_gapClips' clips (our own movement clips for the library's gaps, CC0) retargeted onto mpfbHuman's skeleton in Blender and baked per frame, as mpfbHumanClips is: root motion on ground, the face and toe bones at rest; the skeleton, no mesh. Built from ualHumanoid_gapClips.glb by devTools/blender/buildMpfbHuman.py (clips; the retarget in retarget.py)."
       },
+      "optimize": {
+        "budget": {
+          "downloadMB": 0.6
+        }
+      },
       "__sourcePath": "src/toolkit/models/characters/mpfbHuman/mpfbHumanGapClips.importedAsset.json",
-      "__fileSize": 3066324,
+      "__fileSize": 3252752,
       "__sourceUrl": "/toolkit/models/characters/mpfbHuman/mpfbHumanGapClips.glb",
-      "__url": "/aek-assets/toolkit/models/characters/mpfbHuman/mpfbHumanGapClips.c45d3d91.glb",
+      "__url": "/aek-assets/toolkit/models/characters/mpfbHuman/mpfbHumanGapClips.a48da4e0.glb",
       "__bytes": {
-        "in": 3066324,
-        "out": 516972
+        "in": 3252752,
+        "out": 556416
       },
       "__vramBytes": {
         "in": 0,
@@ -79591,6 +79618,23 @@
               "distance": 0,
               "speed": 0,
               "turn": -1.5708
+            }
+          },
+          {
+            "name": "GetUp_Front",
+            "duration": 2.8,
+            "frameRate": 30,
+            "frames": 84,
+            "tracks": 57,
+            "rootMotion": {
+              "delta": [
+                -0.0194,
+                0,
+                1.1452
+              ],
+              "distance": 1.1454,
+              "speed": 0.4091,
+              "turn": 0.0256
             }
           },
           {

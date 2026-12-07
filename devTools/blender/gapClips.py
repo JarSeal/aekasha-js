@@ -27,10 +27,15 @@ output; how a clip is sampled, blended, placed and keyed is `clipSynthesis.py`'s
   body's centre is where the idle's is, with flailing layered on (the arms circling, the legs
   kicking, the head and chest wobbling); no root motion, since the tumbling body's turn is the
   physics'.
+- **Getting up from the front** (`get_up_front`): from Death02's end (face down) the body props
+  itself on its forearms into the crawl's prone pose, the hands sliding up the floor on IK targets,
+  then the library's `Crawl_Exit` stands it up into the idle.
 """
 
 import itertools
 import math
+
+import bpy
 
 from mathutils import Euler, Matrix, Quaternion, Vector
 
@@ -80,6 +85,8 @@ SOURCES = (
     "Jump_Start",
     "Jump_Loop",
     "LiftAir_Fall_Air_Loop",
+    "Death02",
+    "Crawl_Exit",
 )
 # The crouch turns and the standing turns they're made from
 CROUCH_TURNS = {f"Crouch_{turn}": turn for turn in ("Turn90_L", "Turn90_R", "Turn180_L", "Turn180_R")}
@@ -182,6 +189,25 @@ TUMBLE_SPINE = (
     ("head", "X", math.radians(15), 3),
     ("head", "Z", math.radians(20), 2),
 )
+# Getting up from the front: the frames the body props itself up in, from Death02's end (flat, the
+# arms by the hips, the face down) to Crawl_Exit's first (on the forearms, the head up); a foot that
+# moves more than GET_UP_FOOT_MOVE meanwhile is lifted GET_UP_FOOT_LIFT at the middle; Crawl_Exit
+# doesn't end quite on Idle_Loop's first frame (its right hand 9 cm out), so its last
+# GET_UP_SETTLE_FRAMES blend into it
+GET_UP_PROP_FRAMES = 24
+GET_UP_FOOT_MOVE = 0.02
+GET_UP_FOOT_LIFT = 0.03
+GET_UP_SETTLE_FRAMES = 12
+# Its arms: Death02 keys them in FK, Crawl_Exit in IK (the hand targets following the root), and a
+# blend of the two chains swings an arm down through the floor. So the prop switches them to IK over
+# its first GET_UP_IK_FRAMES with each hand target where Death02's FK hand is (the chains agree), then
+# carries the target to the crawl's over GET_UP_REACH (prop frames), on an arc GET_UP_HAND_LIFT high,
+# the elbow bending as the crawl's IK bends it
+GET_UP_IK_FRAMES = 6
+GET_UP_REACH = (4, 22)
+GET_UP_HAND_LIFT = 0.07
+IK_SWITCH = "IK_FK"
+HAND_IK = tuple(f"hand_ik.{side}" for side in SIDES)
 
 
 def start(rig, name, idle, cycle, lead, lift_at):
@@ -784,6 +810,126 @@ def tumble_loop(rig, fall, idle, centred=True):
     return frames, {"joins": [("Tumble_Loop", 0), ("Tumble_Loop", 0)]}
 
 
+def ground_place(source, frame):
+    """Where `source` lies at `frame` relative to its root: its pelvis on the ground and the heading
+    from it to its head (a matrix: the pelvis's ground point, turned by that heading)"""
+    root = source.root_at(frame).inverted()
+    pelvis = (root @ source.bone_at("pelvis", frame)).translation
+    head = (root @ source.bone_at("Head", frame)).translation
+    return Matrix.Translation((pelvis.x, pelvis.y, 0)) @ Matrix.Rotation(math.atan2((head - pelvis).y, (head - pelvis).x), 4, "Z")
+
+
+def set_rotation(values, bone, q):
+    """`bone`'s rotation channels in `values` set to `q`: its quaternion channels and its Euler ones
+    (in its keyed Euler order, XYZ while it's keyed in quaternions), whichever it has"""
+    path = f'pose.bones["{bone}"].'
+    if (path + "rotation_quaternion", 0) in values:
+        values.update({(path + "rotation_quaternion", i): q[i] for i in range(4)})
+    if (path + "rotation_euler", 0) in values:
+        mode = ROTATION_MODES[round(values.get((path + "rotation_mode", 0), 1))]
+        order = mode if mode not in ("QUATERNION", "AXIS_ANGLE") else "XYZ"
+        near = Euler([values[(path + "rotation_euler", i)] for i in range(3)], order)
+        values.update({(path + "rotation_euler", i): c for i, c in enumerate(q.to_euler(order, near))})
+
+
+def posed(rig, values, root):
+    """The rig posed with `values` and the root at `root` (the IK hand targets follow it)"""
+    rig.pose(values)
+    rig.bones[ROOT].matrix_basis = root
+    bpy.context.view_layer.update()
+    bpy.context.view_layer.update()
+
+
+def bone_matrices(rig, values, root, names):
+    """`names`' armature-space matrices as the rig poses `values` with the root at `root`"""
+    posed(rig, values, root)
+    found = {name: rig.bones[name].matrix.copy() for name in names}
+    rig.clear_pose()
+    return found
+
+
+def set_hand_ik(rig, values, root, targets):
+    """`values` with each IK hand target's (HAND_IK) location and rotation channels putting it at its
+    side's matrix in `targets` (armature space), as the rig poses `values` with the root at `root`"""
+    posed(rig, values, root)
+    for side, name in zip(SIDES, HAND_IK):
+        path = f'pose.bones["{name}"].'
+        if not any((path + channel, 0) in values for channel in ("rotation_quaternion", "rotation_euler")):
+            raise SystemExit(f"{name}'s rotation isn't keyed by the sources")
+        location, rotation, _ = rig.local(name, targets[side]).decompose()
+        values.update({(path + "location", i): location[i] for i in range(3)})
+        set_rotation(values, name, rotation)
+    rig.clear_pose()
+    return values
+
+
+def get_up_front(rig, death, crawl, idle):
+    """Row 8: `GetUp_Front`, from face down (`death`'s last frame: Death02 ends flat, the arms by the
+    hips) to the idle: the body props itself on its forearms over GET_UP_PROP_FRAMES into `crawl`'s
+    first frame (Crawl_Exit starts in the crawl's prone idle), then `crawl` plays as it is (it pushes
+    up to a crouch, a foot forward, and stands into the idle), its last GET_UP_SETTLE_FRAMES blended
+    into `idle`'s first frame (the body and the feet, root-relative). The crawl is placed so its
+    pelvis and heading on the ground are `death`'s, and the root eases there by the body's blend
+    weight, so the body stays put while the root moves under it. The arms switch to IK while their
+    targets are where Death02's FK hands are, then the targets slide along the floor to the crawl's
+    (GET_UP_IK_FRAMES, GET_UP_REACH)"""
+    place = ground_place(death, death.end) @ ground_place(crawl, crawl.start).inverted()
+    first = death.root_at(death.end).inverted()
+    start_feet = {s: split(first @ death.foot_at(s, death.end)) for s in SIDES}
+    crawl_root = crawl.root_at(crawl.start).inverted()
+    end_feet = {s: split(place @ crawl_root @ crawl.foot_at(s, crawl.start)) for s in SIDES}
+    to = place.decompose()
+    # The arm's follow switch (ARM_FOLLOW, on the parent of both its FK and IK chains) means different
+    # things at its two values, so it isn't blended: the crawl's from the first frame (Death02's
+    # turned the IK elbows down into the floor), Death02's FK upper arms re-expressed under it (the
+    # same pose); the idle's in the settle, which brings its FK arms in
+    follow = {key: crawl.value(key, crawl.start) for key in crawl.channels if key[0].endswith(f'["{ARM_FOLLOW}"]')}
+    idle_follow = {key: idle.value(key, idle.start) for key in follow}
+    first_values = rig.blend(death, death.end, crawl, crawl.start, 0.0)
+    held = bone_matrices(rig, first_values, Matrix(), UPPER_ARMS + tuple(f"hand_fk.{s}" for s in SIDES))
+    posed(rig, {**first_values, **follow}, Matrix())
+    fk_arms = {name: rig.local(name, held[name]).to_quaternion().normalized() for name in UPPER_ARMS}
+    rig.clear_pose()
+    switches = {side: (f'pose.bones["upper_arm_parent.{side}"]["{IK_SWITCH}"]', 0) for side in SIDES}
+    # The hand targets: on Death02's FK hands (the IK and FK hands share their rest), and the crawl's
+    fk_hands = held
+    ik_hands = bone_matrices(rig, rig.blend(death, death.end, crawl, crawl.start, 1.0), place, HAND_IK)
+    hands = {s: (split(fk_hands[f"hand_fk.{s}"]), split(ik_hands[name])) for s, name in zip(SIDES, HAND_IK)}
+    frames = []
+    for t in range(GET_UP_PROP_FRAMES):
+        w = smootherstep(t / GET_UP_PROP_FRAMES)
+        root = Matrix.Translation(to[0] * w) @ Quaternion().slerp(to[1], w).to_matrix().to_4x4()
+        values = {**rig.blend(death, death.end, crawl, crawl.start, w), **follow}
+        for name, rotation in fk_arms.items():
+            set_rotation(values, name, rotation)
+        values.update({key: 1 - smootherstep(t / GET_UP_IK_FRAMES) for key in switches.values()})
+        reach = smootherstep((t - GET_UP_REACH[0]) / (GET_UP_REACH[1] - GET_UP_REACH[0]))
+        targets = {}
+        for s, ((p0, q0), (p1, q1)) in hands.items():
+            position = p0.lerp(p1, reach) + Vector((0, 0, GET_UP_HAND_LIFT * math.sin(math.pi * reach)))
+            targets[s] = compose(position, q0.slerp(q1, reach))
+        values = set_hand_ik(rig, values, root, targets)
+        feet = {}
+        for s in SIDES:
+            (p0, q0), (p1, q1) = start_feet[s], end_feet[s]
+            position = p0.lerp(p1, w)
+            if (p1 - p0).length > GET_UP_FOOT_MOVE:
+                position.z += GET_UP_FOOT_LIFT * math.sin(math.pi * w)
+            feet[s] = (position, q0.slerp(q1, w))
+        frames.append(Frame(values, root, feet))
+    settle = crawl.end - GET_UP_SETTLE_FRAMES
+    for f in range(crawl.start, crawl.end + 1):
+        w = smootherstep((f - settle) / GET_UP_SETTLE_FRAMES)
+        values = {**rig.blend(crawl, f, idle, idle.start, w), **idle_follow}
+        moved = place @ crawl_root @ crawl.root_at(f)
+        feet = {}
+        for s in SIDES:
+            (p0, q0), (p1, q1) = split(local_foot(crawl, s, f)), split(local_foot(idle, s, idle.start))
+            feet[s] = split(moved @ compose(p0.lerp(p1, w), q0.slerp(q1, w)))
+        frames.append(Frame(values, moved, feet))
+    return frames, {"joins": [(death.name, death.length), (idle.name, idle.start)]}
+
+
 def build(armature, actions, progress):
     """The gap clips, in the table's order (p381 Phase 5): `actions` the library's SOURCES by name;
     returns the new actions and each one's check"""
@@ -801,6 +947,7 @@ def build(armature, actions, progress):
     made.update(crouch_turn_clips(rig, rig.sources["Crouch_Idle_Loop"]))
     made["Jump_Start_Running"] = running_take_off(rig, jog, rig.sources["Jump_Start"], rig.sources["Jump_Loop"])
     made["Tumble_Loop"] = tumble_loop(rig, rig.sources["LiftAir_Fall_Air_Loop"], idle)
+    made["GetUp_Front"] = get_up_front(rig, rig.sources["Death02"], rig.sources["Crawl_Exit"], idle)
     clips, report = [], {}
     for name, (frames, info) in made.items():
         action = rig.bake(name, frames)

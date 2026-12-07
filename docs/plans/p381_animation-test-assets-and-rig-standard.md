@@ -958,7 +958,7 @@ gaps (p386).
   rig with its Rigify widgets, the gap actions and nothing else, the Ækasha mannequin skinned to
   it to look at them on). A `.blend` save is never the same bytes twice (Blender writes memory
   addresses), so the build keeps it while the GLB exports byte-identical. Its import JSON,
-  `ualHumanoid_gapClips`, the defaults (no budget until the last row), "test quality" in its
+  `ualHumanoid_gapClips`, the defaults, a budget from the last row (row 8), "test quality" in its
   description.
 - **The MPFB human's** (decided here: a GLB apart, as the library's are): `buildMpfbHuman.py`'s
   `clips` output bakes both sets (`build_clip_set`, each from its source GLB into its own GLB,
@@ -1331,6 +1331,55 @@ gaps (p386).
     (`LiftAir_Fall_Air_Loop` 57.2: the library's floor poses retarget at 50-68). `mpfbHumanClips.glb`
     rebuilt byte-identical; its renders add `Tumble_Loop` at frame 30. Rows 1-6's clips rebuilt
     with the same checks across the new source and sampled bones.
+- **Row 8** (`get_up_front`; `Death02` and `Crawl_Exit` added to the sources). **Not from
+  `LayToIdle`** as the table has it: the library's `Crawl_Exit` (UAL1, 60 frames) already gets up
+  from the front, from the crawl's prone idle (on the forearms, the head up) through a push-up to a
+  crouch, a foot forward, into `Idle_Loop` (Phase 0 compared `KipUp`, `LayToIdle` and `IdleToLay`,
+  all on the back). `Death02` ends flat face down, the arms by the hips, its body 0.89 m ahead of its
+  root (the root stays where it stood); placed by the pelvis and its heading to the head on the
+  ground (`ground_place`), the crawl's root comes 1.15 m ahead of it, and the two bodies then lie
+  in the same place (the pelvis and the head to a centimetre, the left foot 1 cm off, the right
+  0.31 m back). So **`GetUp_Front`** (85 frames, 2.8 s) is:
+  - **The prop** (`GET_UP_PROP_FRAMES`, 24): `Death02`'s last frame blended into `Crawl_Exit`'s first,
+    the root eased under the body by the same weight (so the body stays put while the root moves
+    1.15 m, turning 1.5°), the right foot drawn up 0.31 m on a 3 cm arc.
+  - **Its arms:** `Death02` keys them in FK, `Crawl_Exit` in IK (`IK_FK` 0, the hand targets
+    following the root). Blended, the chains' mix swung the hands down through the floor (17 cm);
+    lifting the FK upper arm per frame where a point went under made the arms pop (single frames at
+    10-16 m/s). So the arms switch to IK over the first 6 frames (`GET_UP_IK_FRAMES`) with each hand
+    target on `Death02`'s FK hand (the chains agree), and the targets slide up the floor to the
+    crawl's over frames 4-22 (`GET_UP_REACH`) on a 7 cm arc, the elbows bending out as the crawl's
+    IK bends them: the hands come up beside the chest, as a push-up starts, then under the head. The
+    arm's follow switch (`FK_limb_follow`, on the parent of both chains) is the crawl's from the first
+    frame (`Death02`'s turned the IK elbows down into the floor), `Death02`'s FK upper arms
+    re-expressed under it. The arms keep at least 1 mm above the floor (`Death02`'s own 6 mm at the
+    start, the crawl's elbow 1.4 cm at the end); the hands at most 2.8 m/s, the elbows 4.6 m/s for
+    about 3 frames as the hands pass the shoulders.
+  - **Then `Crawl_Exit` as it is** (0 mm from it, root-relative), its last 12 frames
+    (`GET_UP_SETTLE_FRAMES`) blended into `Idle_Loop`'s first frame: it ends 93 mm off it (the right
+    hand wider), the switch from its IK arms to the idle's FK ones in that blend.
+  - **Two `clipSynthesis.py` fixes the row needed:** a bone two sources key in different rotation
+    modes (`upper_arm_fk.R`: XYZ in `Death02`, quaternions in `Crawl_Exit`) made `Rig.blend` refuse;
+    it's now blended as rotations, written into both its rotation channels, its mode the nearer
+    source's. And setting a bone's `rotation_mode` in Blender converts the rotation it has into the
+    new mode, so where a mode changes between frames the bake overwrote rotations set before it
+    (frame 0's right hand 15 cm into the floor): `Rig._set_all` sets the modes first. No earlier clip
+    changes a bone's mode, so neither changes them.
+  - **The checks:** joins 0 mm at both ends; no planted slide (1 mm/s); the pelvis −0.87 to
+    0.99 m/s along the travel, 9.4 m/s² at most (`Crawl_Exit`'s push-up).
+  - **Not in it** (test quality): the prop is a single blend (no push of the chest off the floor
+    before the hands arrive), and the propped pose holds a moment as `Crawl_Exit` starts from its
+    idle.
+  - The `.blend`: 4.24 MB.
+  - The encode: the library's 23 clips, channels 4,485 → 1,219, 1.64 MB → 492.7 KB; within 2.68 mm
+    of their source on `ualMannequin` (the get-up 0.77). The MPFB human's (`mpfbHumanGapClips`,
+    3.25 MB → 556.4 KB): within 2.81 mm as played, 0.56 mm the pose alone (the get-up 0.73 and
+    0.55); it retargets with the ankle within 21.1 mm and the feet sliding 0.15 m/s. `mpfbHumanClips.glb`
+    rebuilt byte-identical; its renders add `GetUp_Front` at frame 14 (the hands coming up). Rows
+    1-7's clips rebuilt with the same checks across the `clipSynthesis.py` fixes.
+  - **The budgets** (the last row): `ualHumanoid_gapClips` 0.55 MB, `mpfbHumanGapClips` 0.6 MB
+    (a little more headroom than the library's, the clips being there to improve by hand); the
+    import JSON's description lists all the rows.
 - **Hand edits to the `.blend`** (decided at row 1's review): the build saves a digest of the clips
   it made into the `.blend` (the text `aek_gapClips_digest`: every action's channels, keys and
   interpolations) and refuses to make them again when the committed `.blend`'s clips no longer
