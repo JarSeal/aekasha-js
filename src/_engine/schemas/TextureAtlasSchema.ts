@@ -254,6 +254,7 @@ const TextureAtlasSlotTextureSchema = z.object({
   __atlas: TextureAtlasSlotInfoSchema,
   ...GeneratedAssetFieldsSchema.omit({
     __lodChain: true,
+    __animation: true,
     __sourceUrl: true,
     __sourceUrls: true,
     __averageColor: true,

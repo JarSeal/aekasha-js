@@ -173,8 +173,16 @@ describe('the asset JSONs fit their runtime types', () => {
   test('imported asset (*.importedAsset.json) → ImportAssetParams', () => {
     expectTypeOf<ImportedAsset>().toExtend<ImportAssetParams>();
     expectTypeOf<ExtraKeys<ImportedAsset, ImportAssetParams>>().toEqualTypeOf<
-      // Build time and the Assets tab only: the gatherer drops `optimize` and `merge`
-      ToolingKeys | 'optimize' | 'merge' | '__fileSize' | '__bytes' | '__vramBytes' | '__lodChain'
+      // Build time and the Assets tab only: the gatherer drops `optimize` and `merge`; the
+      // animation manifest is the tools' (p381 Phase 1) until the runtime reads it (p382)
+      | ToolingKeys
+      | 'optimize'
+      | 'merge'
+      | '__fileSize'
+      | '__bytes'
+      | '__vramBytes'
+      | '__lodChain'
+      | '__animation'
     >();
   });
 

@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { AnimationManifestSchema } from './AnimationManifestSchema';
 import { JsonSchemaRefSchema } from './_SaveDataSchema';
 
 // The asset pipeline's settings: `assets.config.json` at the repo root (defaults, profiles, glob
@@ -688,9 +689,13 @@ export const GeneratedAssetFieldsSchema = z.object({
     )
     .optional()
     .describe("Set by the gatherer: the GLB's LOD chains per primitive."),
+  // p381 Phase 1
+  /** An imported GLB's skeletons and clips (its animation manifest), for tooling. Development
+   * data only; none for a file passed through. */
+  __animation: AnimationManifestSchema.optional(),
 });
 
 /** The fields the gatherer bakes into an asset from the asset pipeline's run: the output's URL,
  * the source's, the download and VRAM figures, the codec, a texture's average colour and an
- * import's LOD chains. */
+ * import's LOD chains and animation manifest. */
 export type GeneratedAssetFields = z.infer<typeof GeneratedAssetFieldsSchema>;

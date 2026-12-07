@@ -1,6 +1,7 @@
 import fs from 'fs';
 import path from 'path';
 import { createHash } from 'crypto';
+import type { AnimationManifest } from '../../src/_engine/schemas';
 import { stableStringify } from '../../src/_engine/utils/StableStringify';
 import { writeFileAtomic } from '../files';
 import { KTX_VERSION } from './ktxTool';
@@ -59,6 +60,8 @@ export type CacheEntry = {
   merge?: GLTFMergeStats;
   /** What a GLB's animation step kept and removed (p381 Phase 1) */
   animation?: GLTFAnimationStats;
+  /** A GLB's skeletons and clips (p381 Phase 1), for the generated data's `__animation` */
+  animationManifest?: AnimationManifest;
   /** What a font's encode made (p391) */
   font?: FontEncodeStats;
   warnings?: string[];

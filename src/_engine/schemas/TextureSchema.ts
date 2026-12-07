@@ -296,7 +296,7 @@ const TextureAssetObjectSchema = z.object({
     .number()
     .optional()
     .describe('Set by the gatherer: bytes on disk (all six faces for a cube texture).'),
-  ...GeneratedAssetFieldsSchema.omit({ __lodChain: true }).shape,
+  ...GeneratedAssetFieldsSchema.omit({ __lodChain: true, __animation: true }).shape,
 });
 
 /** The keys a texture's source is given by: one of them at most */

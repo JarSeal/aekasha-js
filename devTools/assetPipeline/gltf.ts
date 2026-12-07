@@ -15,10 +15,11 @@ import {
 } from '@gltf-transform/functions';
 import { MeshoptDecoder, MeshoptEncoder, MeshoptSimplifier } from 'meshoptimizer';
 import type { ResolvedLodChainOptions } from '../../src/_engine/features/lod/LodChainOptions';
-import type { TextureSlot } from '../../src/_engine/schemas';
+import type { AnimationManifest, TextureSlot } from '../../src/_engine/schemas';
 import { readImageFile, resizeImage } from './images';
 import type { KtxProvider } from './ktxEncode';
 import { optimizeGLTFAnimations } from './gltfAnimation';
+import { buildAnimationManifest, readClipFrameRates } from './gltfAnimationManifest';
 import type { GLTFAnimationStats } from './gltfAnimationOptions';
 import { mergeGLTFNodes } from './gltfMerge';
 import type { GLTFMergeStats, ResolvedMergeOptions } from './gltfMergeOptions';
@@ -307,7 +308,9 @@ const encodeTextures = async (
  * the scenes name the merged nodes.
  *
  * The animation step (p381 Phase 1, `gltfAnimation.ts`) runs first, with its side on and only for
- * a file with animations: a node whose every channel it drops is static for the merge.
+ * a file with animations: a node whose every channel it drops is static for the merge. A file
+ * with skins or animations gets its animation manifest (`gltfAnimationManifest.ts`) from the
+ * document as it's written, its clips' frame rates read from the source.
  */
 export const encodeGLTFAsset = async (
   source: Extract<AssetSource, { file: string }>,
@@ -327,12 +330,14 @@ export const encodeGLTFAsset = async (
   lodChains?: BuiltLodChain[];
   merge?: GLTFMergeStats;
   animation?: GLTFAnimationStats;
+  animationManifest?: AnimationManifest;
 }> => {
   const io = await getIO();
   const doc = await io.read(source.file);
   doc.setLogger(new WarningLogger(opts.warn));
   const droppedTextures = opts.importTextures ? 0 : dropTextures(doc);
   const geometryIn = getGeometryBytes(doc);
+  const frameRates = doc.getRoot().listAnimations().length ? readClipFrameRates(doc) : undefined;
   const animation =
     settings.animation && doc.getRoot().listAnimations().length
       ? await optimizeGLTFAnimations(doc, settings.animation, opts.warn)
@@ -355,6 +360,7 @@ export const encodeGLTFAsset = async (
       ? await encodeTextures(doc, settings.textures, opts)
       : [];
   dropUnusedImageFormats(doc);
+  const animationManifest = buildAnimationManifest(doc, frameRates);
   const output = writeOutput(getLogicalPath(source), '.glb', await io.writeBinary(doc));
   return {
     output,
@@ -364,5 +370,6 @@ export const encodeGLTFAsset = async (
     ...(lodChains?.length ? { lodChains } : {}),
     ...(merge ? { merge } : {}),
     ...(animation ? { animation } : {}),
+    ...(animationManifest ? { animationManifest } : {}),
   };
 };

@@ -21,6 +21,11 @@ export type {
   TextureSettings,
   TextureSlot,
 } from './AssetsConfigSchema';
+export {
+  ANIMATION_MANIFEST_FORMAT_VERSION,
+  AnimationManifestSchema,
+} from './AnimationManifestSchema';
+export type { AnimationManifest, AnimationManifestClip } from './AnimationManifestSchema';
 export { CameraAssetSchema, CameraProps } from './CameraSchema';
 export {
   applyCharacterSaveEntry,

@@ -6,7 +6,11 @@ import {
   type ResolvedLodChainOptions,
 } from '../../src/_engine/features/lod/LodChainOptions';
 import { GLTF_QUANTIZATION_FORMAT_VERSION } from '../../src/_engine/kernel/assets/import/GLTFQuantization';
-import type { AssetOptimize } from '../../src/_engine/schemas';
+import {
+  ANIMATION_MANIFEST_FORMAT_VERSION,
+  type AnimationManifest,
+  type AssetOptimize,
+} from '../../src/_engine/schemas';
 import { ALPHA_COVERAGE_VERSION } from './alphaCoverage';
 import { encodePng } from './images';
 import {
@@ -155,6 +159,8 @@ export type PipelineOutcome =
       merge?: GLTFMergeStats;
       /** What a GLB's animation step kept and removed (p381 Phase 1) */
       animation?: GLTFAnimationStats;
+      /** A GLB's skeletons and clips (p381 Phase 1) */
+      animationManifest?: AnimationManifest;
       /** Outputs written beside `output` (p391: a font's atlas beside its layout) */
       extraOutputs?: PipelineOutput[];
       /** What a font's encode made (p391) */
@@ -358,8 +364,8 @@ const toCacheEntry = (
   const recipeKey = getRecipeKey(keyInput);
   const recipe = recipeKey ? { recipeKey } : {};
   if (result.status === 'passThrough') return { source: repoPath, url, bytes, ...recipe };
-  const { textures, droppedTextures, geometryBytes, lodChains, merge, animation, font, warnings } =
-    result;
+  const { textures, droppedTextures, geometryBytes, lodChains, merge, font, warnings } = result;
+  const { animation, animationManifest } = result;
   const extraOutputs = result.extraOutputs?.map((output) => ({
     url: output.url,
     bytes: output.bytes,
@@ -375,6 +381,7 @@ const toCacheEntry = (
     ...(lodChains?.length ? { lodChains } : {}),
     ...(merge ? { merge } : {}),
     ...(animation ? { animation } : {}),
+    ...(animationManifest ? { animationManifest } : {}),
     ...(font ? { font } : {}),
     ...(warnings.length ? { warnings } : {}),
     ...(ktxVersion ? { ktxVersion } : {}),
@@ -398,6 +405,7 @@ const fromCacheEntry = ({ entry }: CacheHit) => ({
   ...(entry.lodChains ? { lodChains: entry.lodChains } : {}),
   ...(entry.merge ? { merge: entry.merge } : {}),
   ...(entry.animation ? { animation: entry.animation } : {}),
+  ...(entry.animationManifest ? { animationManifest: entry.animationManifest } : {}),
   warnings: entry.warnings ?? [],
 });
 
@@ -621,6 +629,10 @@ const planGLTFEncode = (
       // didn't change
       ...(resolved.animation && json.animations?.length
         ? { animation: { settings: resolved.animation, version: GLTF_ANIMATION_VERSION } }
+        : {}),
+      // The manifest is in the lock entry: only for a file with skins or animations
+      ...(isSkinned || json.animations?.length
+        ? { animationManifest: ANIMATION_MANIFEST_FORMAT_VERSION }
         : {}),
       // The recorded dequantization (i020): only a quantizing encode's key has it (Draco's
       // decoder dequantizes into float positions)
