@@ -141,6 +141,10 @@ const getToolkitRules = (files: string[]): LayoutRule[] => [
   // One folder per font (p391 D7: the font, its `*.font.json`, its licence note and OFL text)
   ...getSubfolderRules(`${T}fonts/`, 1, files),
   { from: `${T}fonts/CREDITS.md`, note: "the toolkit fonts' sources and licences (p391 D7)" },
+  // One folder per clip library (p381 R5: `animations/<setId>/`, its downloads in a gitignored
+  // `source/raw/`)
+  ...getSubfolderRules(`${T}animations/`, 1, files),
+  { from: `${T}animations/CREDITS.md`, note: "the clip libraries' sources and licences (p381)" },
 ];
 
 /**
@@ -236,6 +240,7 @@ const SUBFOLDER_PATTERN_FILES = [
   `${T}textures/<id>/x`,
   `${T}skyboxes/<id>/x`,
   `${T}fonts/<id>/x`,
+  `${T}animations/<setId>/x`,
 ];
 
 /** The folders a root's files may be in (`src/app/`: `scenes/<sceneId>/`, `cameras/`, …), as

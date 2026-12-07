@@ -1,4 +1,4 @@
-Status: draft | not-implemented
+Status: in progress | Phase 0 implemented
 Category: Animation, Assets
 Epic: p380_animation-epic.md
 Blocks: p382_skinned-import-and-pose-evaluator.md (its test models; the two share a branch)
@@ -49,29 +49,42 @@ masks are written against, and the asset pipeline's handling of skins and clips.
 - **R1. CC0 or our own, never Mixamo** (p380's Test assets). Third-party sources keep their
   downloads in a gitignored `source/raw/` next to their JSON (like the texture sets), and their
   credits in a `CREDITS.md` in their category.
-- **R2. The library's skeleton is the humanoid reference.** The mannequin is modelled on it, so the
-  clips need no retargeting; the MPFB2 human gets them retargeted in Blender (offline), which also
-  documents the path for any other rig. Runtime retargeting isn't in this epic.
+- **R2. The library's skeleton is the humanoid reference.** Three humanoid test characters
+  (decided in Phase 0, step 6): the **Ækasha mannequin** (low-poly, about 1,500 triangles), modelled
+  on the library's skeleton; **Quaternius' male mannequin** (mid-poly, 13,744 triangles, the
+  library's own character, CC0), shipped as it comes; both play the clips with no retargeting. The
+  **MPFB2 human** (high-poly) on MPFB's `default` skeleton (163 bones: face, toes, fingers) gets
+  them retargeted in Blender (offline, a bone map by role and a rest-pose correction, baked into a
+  clip GLB of its own), which documents the path for any other rig. Runtime retargeting isn't in
+  this epic.
 - **R3. Bone roles.** `*.rig.json` (p380 D5) maps roles to bone names: `HIPS`, `SPINE_1`-`SPINE_3`,
   `NECK`, `HEAD`, per side `SHOULDER`, `UPPER_ARM`, `LOWER_ARM`, `HAND`, `UPPER_LEG`, `LOWER_LEG`,
   `FOOT`, `TOES`, optional finger roles (`THUMB_1`-`3` …) and twist bones. Masks are written by role
   (`UPPER_BODY`, `LOWER_BODY`, `ARMS`, `LEFT_ARM`, `HEAD_NECK`, with per-role weights). The schema
   lands in p384 with the other two types; this plan writes the two humanoid rigs' role tables as
   data the schema will take.
-- **R4. Clips in their own GLBs.** The library is one clip GLB per pack (skeleton + animations, no
-  mesh), trimmed by a keep-list; characters are GLBs with their mesh and skeleton and no clips (the
-  mannequin and MPFB2 human), so one clip library serves every character on its rig. The non-human
-  tests carry their own clips.
+- **R4. Clips in their own GLBs.** The library is **one** clip GLB for both packs (skeleton +
+  animations, no mesh: the two packs' skeletons are identical, Phase 0), trimmed by a keep-list,
+  from the **root motion** actions only (amended in Phase 0: the packs' non-root-motion exports are
+  the same clips with `root` at rest, so p382 plays a clip in place by leaving `root` out and reads
+  its root curves from the same clip); characters are GLBs with their mesh and skeleton and no clips
+  (the two mannequins and the MPFB2 human), so one clip library serves every character on its rig.
+  The gap clips (Phase 5, our own work) are a second GLB beside the library's, apart from
+  Quaternius' clips for the credits. The MPFB2 human's retargeted clips are a clip GLB of its own.
+  The non-human tests carry their own clips.
 - **R5. Where they go** (new folders, each with its `layoutRules.ts` rule):
-  - `src/toolkit/animations/<setId>/`: clip libraries (`ualHumanoid/`), a new asset category.
-  - `src/toolkit/models/characters/<id>/`: `aekashaMannequin`, `mpfbHuman`.
+  - `src/toolkit/animations/<setId>/`: clip libraries (`ualHumanoid/`), a new asset category (its
+    layout rule landed in Phase 0).
+  - `src/toolkit/models/characters/<id>/`: `aekashaMannequin`, `ualMannequin` (Quaternius'),
+    `mpfbHuman` (its retargeted clips `mpfbHumanClips` beside it).
   - `src/toolkit/models/machines/roboticArm/`, `models/creatures/tentacle/`, `models/props/treasureChest/`.
-  - Gap clips in the mannequin's folder (`aekashaMannequin_gapClips.glb`), their `.blend` source
-    beside them (compressed, no packed images), so they can be improved or replaced.
+  - Gap clips beside the library (`animations/ualHumanoid/ualHumanoid_gapClips.glb`, decided in
+    Phase 0, step 6), their `.blend` source beside them (compressed, no packed images), so they
+    can be improved or replaced.
 
 ## Phases
 
-### Phase 0: The user's downloads and a look inside (by hand, with the user)
+### Phase 0: The user's downloads and a look inside (by hand, with the user) — done
 
 1. **The user:** download UAL 1 and UAL 2 and unpack them into
    `src/toolkit/animations/ualHumanoid/source/raw/` (gitignored by this phase's `.gitignore` line).
@@ -141,6 +154,158 @@ masks are written against, and the asset pipeline's handling of skins and clips.
     game-engine skeleton, which is close to this one; check its bone count in Blender.
   - The Ækasha mannequin (Phase 2) stays the low-poly case, built on this rig.
 
+**As built:**
+
+- Step 3: `src/toolkit/animations/CREDITS.md`, by hand (like `fonts/CREDITS.md`; nothing generates
+  it): a row per clip library, `ualHumanoid` the first. The two packs' `License.txt`s are identical
+  (CC0 1.0 Universal, "Models by @Quaternius"), as are their `README.txt`s (the `_RM` file has root
+  motion baked into every clip, the other none; `root_motion_toggle.py` switches it for a re-export;
+  the clips browsable in quaternius.com's Animation Viewer) and their `root_motion_toggle.py`s. UAL
+  2's `Female Mannequin/README.txt`: no clips, "both mannequins share the same rig and very similar
+  proportions". The folder's layout rules (R5) landed with it in `devTools/layout/layoutRules.ts`:
+  `animations/<setId>/` and `animations/CREDITS.md` (the layout check reads untracked files too, so
+  the credits file needed its rule now).
+- Step 4, in Blender 5.3 through MCP: a new empty file (the open one was the untouched factory
+  scene, nothing to save), `UAL1.blend`'s `Armature` and `Mannequin` and both packs' 254 actions
+  appended (`libraries.load`, the packs' files never opened or saved); the GLBs read in WSL by a
+  script (their JSON and binary chunks). The working file was never saved.
+  - **The .blend files:** a Rigify rig, one armature `Armature` of **382 bones**: the 65 deform
+    bones (renamed to the Unreal names, collection `DEF`, `root` in `Root`), the controls (`torso`,
+    `hips`, `chest`, `neck`, `head`, `shoulder.L/R`, per limb IK and FK and tweak sets, the
+    fingers'), `ORG-` and `MCH-` bones; the `WGT-rig_*` widget objects, `rig_ui.py` (Rigify's
+    panel; not run) and the mannequin mesh `Mannequin`. UAL 2's file is the same rig. The female
+    mannequin's file has the same rig plus Rigify's `metarig`. Scene: 30 fps, metric, scale 1.
+  - **Control rig against the deform bones:** the deform hierarchy is exactly the GLBs' (`root`'s
+    parent the `Armature` node there); 52 deform bones follow controls through constraints
+    (`COPY_TRANSFORMS` / `COPY_ROTATION` + `LIMIT_SCALE`, the spine's `STRETCH_TO`); the 13 others
+    are `root` (itself Rigify's root control: root motion is keyed on the exported bone) and the 12
+    leaf bones (`*_04_leaf_*`, `ball_leaf_*`), unconstrained and **unweighted**, as is `root`: 52
+    bones deform the mesh. The actions key the controls only (about 80 bones each; the deform
+    `root` the only deform one), **legs in IK** (`thigh_parent.*["IK_FK"] = 0`: `foot_ik`,
+    `foot_heel_ik`, `foot_spin_ik`, `toe_ik`, `thigh_ik`), **arms in FK** (`IK_FK = 1`), the
+    fingers on their controls, `torso["neck_follow"] = 0.5`; Rigify's switches keyed in every
+    action. `A_TPose` keys 144 bones, the deform ones directly, and 12 stale channels of bones that
+    no longer exist (`foot_end_*`, `*_04_end_*`). A gap clip (Phase 5) is keyed on these controls.
+  - **Actions:** Blender 5 layered actions (one layer, one slot `OBLegacy Slot`), no markers, none
+    flagged cyclic or with a manual range; every one starts at frame 0 but `Crouch_Bwd_R_Loop`
+    (keys from −12). **`root_motion_toggle.py` doesn't run in Blender 5**: it mutes
+    `action.groups["root"]` and `action.fcurves`, the legacy API layered actions replaced (now
+    `action.layers[0].strips[0].channelbag(slot).fcurves` / `.groups`). In the .blend, root motion
+    is on (no root channel muted).
+  - **The GLBs:** each pack's `UAL<n>.glb` and `UAL<n>_RM.glb` hold the same mannequin mesh (13,744
+    triangles, 6,994 vertices, 2 primitives, `M_Main` and `M_Joints`, `TEXCOORD_0` and `_1`, one
+    `JOINTS_0`/`WEIGHTS_0` set: the mesh has up to 7 influences, 145 vertices over 4, cut to 4 by
+    the exporter; 1.83 m tall), the mesh node a child of `Armature`, one skin of 65 joints, no
+    `skeleton`; UAL 1's and UAL 2's skeletons are identical (names, order, rest). Every clip:
+    `LINEAR`, sampled at every frame (30 fps; `keys = frames + 1`, the duration `frames / 30`),
+    **all 195 channels** (65 bones × T, R, S: Quaternius' settings keep every channel, so most are
+    constant). About 2.6 KB per frame as float32: **about 16 MB of each 21 MB file is animation**
+    (UAL 1: 120 clips, 204 s; UAL 2: 134 clips, 183 s). Quaternius' export settings
+    (`Blender_Export_Settings.png`): deform bones only, rest position armature, sampling on, the
+    animation optimizer off, "force keeping channels for bones" on.
+  - **Root motion:** the non-root-motion GLB **is** the `_RM` one with `root` at rest: every other
+    channel matches to 3·10⁻⁵ (IK float noise) in both packs. So one `_RM` export serves both (the
+    import extracts the root curves and plays the clip in place, p380 D8): R4 and Phase 2 amended
+    to one export. Root motion is authored as round numbers on `root` (XYZ Euler), along
+    glTF +z = the character's forward (`Walk_Loop` 1.30 m, `Jog_Fwd_Loop` 5.0 m), and
+    **jumps keep the root on the ground** (the height is in the pelvis: `Jump_Start` starts
+    crouched, pelvis 0.52 m, and ends extended, the foot at 0.44 m; `Jump_Loop` holds it). Root
+    leaves the ground in the climbs, vaults, `LiftAir*`, `Sword_Aerial*` and `JogToFlip`.
+  - **Turns in place live entirely on `root`:** `Turn90_L` turns `root` +90° (left), `Turn180_R`
+    −180°; with root at rest the feet step and the head swings (4-49° mid-clip) but the clip ends
+    facing where it started. So a turn clip needs its root yaw (D6's presentation offset catches
+    the capsule up along it, p385), and the non-root-motion export's turns don't turn.
+  - **Rest pose:** a **T-pose** (the arms along ±X, horizontal), `root` at the origin, the head's
+    tip at about 1.80 m, facing Blender's −Y (the engine's +z: no correction). The capsule's
+    default `height` is 1.6 m (`DEFAULT_CONFIG`): p385 sizes it or the visual.
+  - **Loops:** 101 `_Loop` actions, each compared first frame against last (deform bones, root at
+    rest): all close (the last frame repeats the first; a loop's duration includes it) but
+    `Crouch_Bwd_R_Loop` (closes over 0-60; the GLB exports −12-60 as a 2.4 s clip with a 0.4 s
+    lead-in: trim it), `Sword_Aerial_Combo_Loop` (7°), `Zombie_Run_L_Loop` (head 10°),
+    `Spell_Double_Shoot_Loop` (a finger leaf 2°). A first pass read stale poses: Rigify's
+    constraints settle only on a second `frame_set` after switching action (evaluate twice).
+  - **Root speed against the feet** (a foot within 1 cm of its lowest point counted as planted;
+    rough at 30 fps): the forward walks, jog and sprint slide about 10% of the root speed; the
+    backward and sideways ones 35-60% (`Jog_Bwd_Loop`'s planted foot moves 1.9 of 3.2 m/s,
+    `Walk_L_Loop`'s trailing foot 0.35 of 0.67 m/s). So the manifest's root speed isn't the feet's
+    for those: p385's playback rate should come from foot contacts (Phase 1's manifest could
+    record a foot-derived speed next to the root's).
+  - **Speeds** (root motion over the cycle): walk 0.98 (`Walk_Loop`) / 1.01 (`Walk_Fwd_Loop`), back
+    1.05, left 0.67, right 0.60, forward diagonals 1.06, back diagonals 1.38 m/s; jog forward 5.36,
+    back and sides 3.21, forward diagonals 6.06, back diagonals 4.55; sprint 8.25; crouch forward and
+    back 0.75, sides 0.50, forward diagonals 0.88; slide loop 4.5. The dynamic controller's defaults:
+    `maxVelocity` 3.7 (walking), ×1.5 running (5.55), ×0.9 crouching (3.33): the walk clip at 1
+    m/s and the crouch at 0.75 are far from them (p385: the blend space's speeds, or the config).
+  - **The female mannequin** (`Mannequin_F.glb`, 14,612 triangles, one UV set): the same 65 joints
+    in the same order and hierarchy; only the clavicles (0.191 m against 0.221 m, 9° apart) and
+    the upper arms (0.221 m against 0.274 m) differ. The male clips play on her unchanged.
+  - **The clip table** (p380's list against both packs; frames at 30 fps; "RM" = root motion).
+    **Bold** clips are in the free Standard tiers (read from the Standard zips' `_RM` GLBs in the
+    user's Windows downloads, never extracted: 43 clips each, `A_TPose` included, the same 65
+    joints, the same `License.txt`); the rest are in the paid tiers (UAL 1's Pro has all 120, its
+    Source adds the .blend; UAL 2 has Standard and Source only). Every tier is CC0, so the template
+    ships paid clips; the free tiers hold only the forward basics.
+
+    | p380's row | In the library | Missing |
+    |---|---|---|
+    | Idle | **`Idle_Loop`** (U1, 75 f) | |
+    | Idle fidgets | `Idle_LookAround_Loop` (U1, 138), `Idle_Tired_Loop` (U1, 69), **`Idle_Talking_Loop`** (U1), **`Idle_FoldArms_Loop`**, **`Idle_No_Loop`**, **`Idle_TalkingPhone_Loop`** (U2) | |
+    | Stance idles | crouch **`Crouch_Idle_Loop`** (U1, 88); pistol **`Pistol_Idle_Loop`** (U1, 50); sword **`Sword_Idle`** (U1); shield **`Idle_Shield_Loop`** (U2); spells `Spell_*_Idle_Loop` (**`Spell_Simple_Idle_Loop`**) (U1); one hand holding **`Idle_Torch_Loop`** (U1), **`Idle_Lantern_Loop`** (U2) | carry idle (two hands), rifle idle |
+    | Walk, 8 directions | `Walk_Fwd/Bwd/L/R_Loop` and the four diagonals `Walk_Fwd_L/R`, `Walk_Bwd_L/R` (U2, 40 f, RM); **`Walk_Loop`**, **`Walk_Formal_Loop`** (U1, 40 f) | |
+    | Run, 8 directions | as jog: `Jog_Fwd/Bwd/Left/Right_Loop` (**`Jog_Fwd_Loop`**), `Jog_Fwd_L/R`, `Jog_Bwd_L/R` (U1, 28 f, RM), `Jog_Fwd_LeanL/R_Loop` | |
+    | Sprint | **`Sprint_Loop`** (U1, 20 f), `Sprint_Enter` (26 f, 2 m: from standing, 0.55 m/s at its start), `Sprint_Exit` (50 f, 1 m: to standing) | |
+    | Starts (per foot, 90°, 180°) | only `Sprint_Enter` | walk and jog starts from idle per first foot, at 90° and 180° |
+    | Stops (per planted foot) | only `Sprint_Exit` | walk and jog stops per planted foot |
+    | Pivot (180° while running) | | pivot |
+    | Turn in place | `Turn90_L/R` (U1, 60 f), `Turn180_L/R` (U2, 50 f); yaw on `root` only | |
+    | Crouch | `Crouch_Enter`, `Crouch_Exit` (U1, 25 f), **`Crouch_Idle_Loop`**, 8 directions `Crouch_*_Loop` (**`Crouch_Fwd_Loop`**; U1, 60 f, RM; `Crouch_Bwd_R_Loop` to trim) | crouch turns in place |
+    | Jump | standing take-off **`Jump_Start`** (U1, 40 f, in place), air loop **`Jump_Loop`** (U1, 75 f), `DoubleJump`, **`NinjaJump_Start`**, **`NinjaJump_Idle_Loop`**, `NinjaJump_Double` (U2) | running take-off |
+    | Land | soft **`Jump_Land`** (U1, 38 f), **`NinjaJump_Land`** (U2); hard `LiftAir_Fall_Impact` (U2, 20 f); **`Roll`** (U1, 44 f, 5 m RM) | (the moving landings' additive impact is made from a land clip, p385) |
+    | Fall | **`Jump_Loop`**, `LiftAir_Fall_Air_Loop` (U2, 39 f), `LiftAir_Fall` (U2) | |
+    | Slide | **`Slide_Start`** (25 f, 4 m), **`Slide_Loop`** (60 f, 9 m), **`Slide_Exit`** (15 f, 2 m) (U2, RM) | |
+    | Tumble, get up | `KipUp`, **`LayToIdle`**, `IdleToLay` (U2); **`Hit_Knockback`** (U2, 3 m back) | tumble loop; get up from the front (`KipUp` and **`LayToIdle`** both start on the back, the chest up; `IdleToLay` lies down on the back; `Death02` ends face down) |
+    | Lean | `Jog_Fwd_LeanL/R_Loop` (U1: an additive by difference with **`Jog_Fwd_Loop`**) | slope leans (or a pose modifier, p385) |
+    | Aim offsets | pitch only: **`Pistol_Aim_Up/Neutral/Down`** (U1, 5 f poses), `Bow_Aim_Up/Neutral/Down` (U2) | aim yaw; any rifle aim |
+    | Pistol | **`Pistol_Idle_Loop`**, **`Pistol_Shoot`** (19 f), **`Pistol_Reload`** (50 f) (U1) | pistol equip and unequip |
+    | Rifle | | all: idle, aim, fire, reload, equip, unequip |
+    | Melee (beyond p380's list) | sword (U1, U2: 40+ clips, enter and exit), `Melee_*`, `Punch_*`, `Kick`, shield (U2) | |
+    | Carry | two hands walking **`Walk_Carry_Loop`** (U2, 60 f) | carry idle (one and two hands), carry with one hand |
+    | Interact, pick up | **`Interact`**, `PickUp_Kneeling`, **`PickUp_Table`**, `Drink` (U1), **`Chest_Open`**, **`Consume`** (U2) | |
+    | Throw | **`OverhandThrow`** (U2, 40 f) | |
+    | Hit reactions | **`Hit_Chest`**, **`Hit_Head`**, `Hit_Shoulder_L/R`, `Hit_Stomach` (U1, full body: additive by difference), **`Hit_Knockback`** (U2) | hits from behind (the clips' directions are named, not looked at) |
+    | Emotes | `Celebration`, **`Dance_Loop`**, `Crying` (U1), `Surprise`, **`Yes`**, **`Idle_No_Loop`** (U2) | |
+    | Later (not this epic) | `Death01/02`, `Swim_*`, `Climb_*`, `ClimbLedge` (U1); `ClimbUp_1m/2m`, `SafetyVault`, `StepUp`, `WallRun_*`, `GetOffWall_2m` (U2); crawl, sitting, push, farming, fishing, zombie locomotion | |
+
+    Step 5's candidates (the missing column, locomotion first): walk and jog starts and stops,
+    a running pivot, crouch turns, a running take-off, a tumble loop, getting up from the front,
+    a two-hand carry idle, pistol equip and unequip, aim yaw, and the whole rifle set.
+- Step 5 (decided with the user, 2026-12-07): **the gap clips are the movement ones**, 23 clips,
+  listed in Phase 5 in priority order: walk and jog starts (forward, 90° and 180° each way) and
+  stops (per planted foot), a jog pivot each way, crouch turns (90° and 180° each way), a running
+  take-off, a tumble loop and getting up from the front. Crouch starts and stops and a walking pivot
+  aren't made (the crouch is slow enough to blend in; a walk reverses through a stop and a 180°
+  start). **The upper-body gaps wait for p386** (a carry idle, pistol equip and unequip, aim yaw,
+  the rifle set): aim yaw may be a pose modifier rather than clips, and the rifle set is too large
+  for keyframed test clips; p386 decides, with another CC0 source in view.
+- Step 6's findings (before the decision): MPFB 2.0.18's skeletons (its `data/rigs/`, read in
+  Blender; the weights CC0): `game_engine` 53 bones, **the library's names less its 12 leaf
+  bones** (`Root` and `head` where the library has `root` and `Head`; fingers, no twist, no face);
+  `game_engine_with_breast`; `default` 163 (55 face, 28 toe, 30 finger bones); `default_no_toes`
+  137; `cmu_mb` 31; `mixamo` 52; Rigify's `human` 185 and `human_toes` 213. So the game-engine
+  skeleton's retarget is a two-bone rename plus a rest-pose correction (open question 1), and
+  "more bones" means `default`. The female mannequin shows the proportions question for any
+  second character on the library's rig: the clips carry every bone's translation (constant, the
+  male's lengths), so a character keeps its own proportions only when the evaluator takes those
+  tracks from the character's rest (p382; Phase 1's constant-track strip leaves them out).
+- Step 6 (decided with the user, 2026-12-07): **three humanoid characters**: the Ækasha mannequin
+  (low-poly, Phase 2), Quaternius' male mannequin shipped as `ualMannequin` (mid-poly, Phase 2: no
+  modelling, so p382 has a character on the library's exact rig from the start) and the MPFB2
+  human on MPFB's **`default` skeleton** (163 bones; Phase 3: a real retarget, baked). **The gap
+  clips live beside the library** (`animations/ualHumanoid/`). Amended: R2, R4, R5, Phases 2, 3
+  and 5, open question 1, and p380's Test assets table.
+
+### Phase 1
+
 ### Phase 1: The pipeline keeps and describes animation
 
 1. Import JSON options for animation (`optimize.animation`, `AssetsConfigSchema.ts`): `keep` (a
@@ -160,23 +325,38 @@ masks are written against, and the asset pipeline's handling of skins and clips.
 
 ### Phase 2: The library and the mannequin
 
-1. The `ualHumanoid` clip GLB: the library's skeleton and the clips on p380's list (with the root
-   motion variant and without, per R4 and D8: p382 reads root curves from the root motion one),
-   its `*.importedAsset.json` with the keep-list, `yarn assets --only ualHumanoid`. Size against
-   the budget it gets (devTools/sbp), each clip's share listed.
-2. The **Ækasha mannequin** in Blender (MCP): about 1,500 triangles, segmented (a part per bone, the
+1. The `ualHumanoid` clip GLB: the library's skeleton and the clips on p380's list, with root
+   motion (R4; p382 reads the root curves and plays in place without `root`), both packs in one
+   file. Built by a script run in a background Blender (`devTools/blender/`, like
+   `buildTerrainTemplates.py`, so it's made again from `source/raw/`): `UAL1.blend`'s armature,
+   both packs' actions appended, `Crouch_Bwd_R_Loop`'s range set to 0-60 (its −12 lead-in,
+   Phase 0), the keep-list's actions exported deform bones only, no mesh, sampled, root motion on.
+   (The alternative, merging the two `_RM` GLBs with gltf-transform, trims nothing and drops the
+   mesh by hand; the Blender route is also where the gap clips are made, Phase 5.) Its
+   `*.importedAsset.json`, `yarn assets --only ualHumanoid`. Size against the budget it gets (devTools/sbp), each clip's
+   share listed: the raw per-frame cost is 2.6 KB (65 bones × TRS, float32, every channel kept),
+   so constant-track stripping (Phase 1) matters most.
+2. **Quaternius' mannequin** (`ualMannequin`): `UAL1.blend`'s `Mannequin` on the deform bones,
+   exported without clips by the same script (no Rigify controls or widgets in the GLB), its
+   import JSON naming the source in `debugData.description`, its role table (R3), `yarn assets`.
+   The first character p382 plays clips on. (UAL 2's female mannequin, the same rig with shorter
+   arms, isn't shipped; it's the proportions check if p382 needs one.)
+3. The **Ækasha mannequin** in Blender (MCP): about 1,500 triangles, segmented (a part per bone, the
    joints overlapping so bends stay closed), in the brand's colours, on the library's armature;
    weights from the parts (rigid) with smoothing at the joints; its rig role table (R3). Export the
    mesh and skeleton without clips (R4).
-3. The mannequin plays a library clip in Blender (a screenshot of a walk frame into the plan).
+4. Both mannequins play a library clip in Blender (a screenshot of a walk frame into the plan).
 
 ### Phase 3: The high-poly human
 
-1. An MPFB2 human (about 20-30k triangles; its game-engine skeleton with fingers), generated through
-   MCP with MPFB2's operators; its clothes and textures from MPFB2's CC0 asset pack only.
-2. Retarget the library's clips onto it in Blender (bone map by role, R3; rest-pose correction), bake
-   them into a clip GLB of its own, `mpfbHumanClips`, or record why it shares `ualHumanoid` (when the
-   retarget only renames bones). The steps written down for p389's guide.
+1. An MPFB2 human (about 20-30k triangles; MPFB's `default` skeleton, 163 bones with face, toe and
+   finger bones: R2, Phase 0 step 6), generated through MCP with MPFB2's operators; its clothes and
+   textures from MPFB2's CC0 asset pack only. Record its rest pose (T or A) and bone axes against
+   the library's.
+2. Retarget the library's clips (and the gap clips) onto it in Blender (bone map by role, R3:
+   the library's 52 weighted bones to their `default` counterparts, the face and toe bones left at
+   rest; rest-pose correction), bake them into a clip GLB of its own, `mpfbHumanClips`. The steps
+   written down for p389's guide.
 3. Its role table, its export, `yarn assets`.
 
 ### Phase 4: The non-human tests
@@ -193,9 +373,28 @@ masks are written against, and the asset pipeline's handling of skins and clips.
 
 ### Phase 5: The gap clips
 
-The clips Phase 0 found missing, keyframed in Blender by script on the library's armature (or as
-edits of a library clip: a walk start from the idle and the walk cycle), each named for its slot,
-marked "test quality" in its `debugData.description`, the `.blend` committed as their source.
+The clips Phase 0 found missing (step 5's decision: the movement ones), keyframed in Blender by
+script on the library's control rig (legs in IK, arms in FK, as the library's actions are keyed;
+Phase 0), mostly as edits and blends of library clips (a walk start from the idle into the walk
+cycle), each named for its slot in the library's style, marked "test quality" in its
+`debugData.description`, exported as `animations/ualHumanoid/ualHumanoid_gapClips.glb` (R5) by the
+library's build script, the `.blend` committed beside it as their source. Root motion is keyed on `root` as
+the library's is (travel and, for turns, the yaw), matched to the planted feet. In priority order,
+so p385 can start on the first rows:
+
+| # | Clips | From |
+|---|---|---|
+| 1 | `Walk_Start_Fwd`, `Walk_Stop_L`, `Walk_Stop_R` (the stop per planted foot) | `Idle_Loop` and `Walk_Fwd_Loop` |
+| 2 | `Jog_Start_Fwd`, `Jog_Stop_L`, `Jog_Stop_R` | `Idle_Loop` and `Jog_Fwd_Loop`; `Sprint_Enter` and `Sprint_Exit` as models |
+| 3 | `Jog_Pivot_L`, `Jog_Pivot_R` (a 180° turn while jogging, over either shoulder) | `Jog_Fwd_Loop` |
+| 4 | `Walk_Start_90_L/R`, `Walk_Start_180_L/R`, `Jog_Start_90_L/R`, `Jog_Start_180_L/R` (starting off at an angle to the facing, the first foot on the turn's side) | the forward starts and `Turn90_*` / `Turn180_*` |
+| 5 | `Crouch_Turn90_L/R`, `Crouch_Turn180_L/R` | `Crouch_Idle_Loop` and the turns' feet |
+| 6 | `Jump_Start_Running` (a take-off from the jog) | `Jog_Fwd_Loop` and `Jump_Start` |
+| 7 | `Tumble_Loop` (in the air, out of control) | `LiftAir_Fall_Air_Loop` |
+| 8 | `GetUp_Front` (from face down) | `Death02`'s end pose and `LayToIdle` |
+
+23 clips. Not made: crouch starts and stops, a walking pivot (Phase 0, step 5), and the upper-body
+gaps (p386).
 
 ### Phase 6: Credits, the Blender notes and versions
 
@@ -206,8 +405,10 @@ marked "test quality" in its `debugData.description`, the `.blend` committed as 
 
 ## Open questions
 
-1. Whether MPFB2's skeleton and the library's are close enough that the retarget is a rename (then
-   one clip GLB serves both) or needs a bake (a second clip GLB, about the same size).
-2. The library's frame rate and whether `resample` keeps its look (check a fast clip: a slide).
+1. ~~Whether MPFB2's skeleton and the library's are close enough that the retarget is a rename.~~
+   Answered in Phase 0: the `default` skeleton was chosen, so a bake (a second clip GLB, about the
+   same size); its `game_engine` one would have been a rename plus a rest correction.
+2. Whether `resample` keeps the library's look (check a fast clip: a slide). Its frame rate is 30
+   fps, every frame keyed (Phase 0).
 3. How many clips the template ships: the keep-list against the size budget (the full library is
    for apps that want it, kept in `source/raw/`).

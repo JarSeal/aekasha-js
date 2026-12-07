@@ -148,14 +148,15 @@ template repo does. A developer can still use Mixamo in their own app.
 
 | Model | Source | What it tests |
 |---|---|---|
-| Humanoid clip library | Quaternius' Universal Animation Library 1 and 2 (CC0): one humanoid rig, about 250 clips in the paid Source tiers (8-direction locomotion, jog, sprint, slide, jump, carry, combat), about 90 in the free Standard tiers, with and without root motion | The clip format, retargeting, the locomotion set |
+| Humanoid clip library | Quaternius' Universal Animation Library 1 and 2 (CC0): one humanoid rig (65 bones, fingers, a T-pose, 30 fps), 252 clips and a T-pose in the paid tiers (8-direction locomotion, jog, sprint, slide, jump, carry, combat), 84 in the free Standard tiers (the forward basics), with root motion on `root` (p381 Phase 0) | The clip format, the locomotion set |
 | Low-poly character | **The Ækasha mannequin**, built in Blender through MCP (about 1,500 triangles) on the library's skeleton | Every library clip without retargeting; the cheap case |
-| High-poly character | An MPFB2 (MakeHuman) human (CC0 output), its game-engine skeleton with fingers (about 50+ bones), the library's clips retargeted in Blender | More bones, finger bones, a second rig, a heavier mesh |
+| Mid-poly character | **Quaternius' male mannequin** (`ualMannequin`, 13,744 triangles), the library's own character, shipped as it comes | The library's exact rig from p382's start, fingers |
+| High-poly character | An MPFB2 (MakeHuman) human (CC0 output) on MPFB's `default` skeleton (163 bones: face, toes, fingers), the library's clips retargeted in Blender | More bones, a second rig and a real retarget, a heavier mesh |
 | Robot arm with a claw | Built in Blender: one mesh, each part weighted wholly to its bone | Rigid skinning, a non-human rig, an IK chain later |
 | Tentacle creature | Built in Blender: smooth weights along a bone chain, plus a morph target (a pulse) | Soft deformation; morph targets with skinning |
 | A hinged chest | Built in Blender: node (object transform) animation, no skin | Prop animation; a kinematic collider following it |
 | A quadruped (optional) | Quaternius' CC0 animated animals | The graph isn't humanoid-only |
-| Gap clips | Keyframed in Blender by script, **test quality** | What the library lacks (likely starts, stops, turns in place, crouch) |
+| Gap clips | Keyframed in Blender by script, **test quality**, beside the library | What the library lacks: 23 movement clips (walk and jog starts and stops, a jog pivot, crouch turns, a running take-off, a tumble loop, getting up from the front; p381 Phase 5); the upper-body gaps wait for p386 |
 
 ## Decisions
 
@@ -258,6 +259,8 @@ Each merge bumps the engine, toolkit and app minors it touches (D12).
 7. **Medium: verify determinism** (D4).
 8. **Medium: two UI kit components** (a timeline, p383; a node graph, p387) with their demos and
    checks.
-9. **Low-medium: the library's rig and root motion** aren't confirmed until p381's Phase 0 reads
-   the files.
-10. **Low: the licences**, checked in the files themselves (p381 Phase 0).
+9. ~~**Low-medium: the library's rig and root motion.**~~ Read in p381's Phase 0: a 65-bone rig,
+   root motion on `root` (turns in place only there), the non-root-motion export the same clips
+   with `root` at rest. What it left: the root speed isn't the feet's in the backward and sideways
+   clips (p385), and the clips' speeds are far from the controller's defaults (p385).
+10. ~~**Low: the licences.**~~ CC0 in every tier (p381 Phase 0, `src/toolkit/animations/CREDITS.md`).
