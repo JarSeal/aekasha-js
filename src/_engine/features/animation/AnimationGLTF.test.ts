@@ -5,13 +5,33 @@ import * as THREE from 'three/webgpu';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { MeshoptDecoder } from 'three/addons/libs/meshopt_decoder.module.js';
 import { describe, expect, test, vi } from 'vitest';
+import {
+  AssetsProtocolType,
+  type AssetsDownProtocol,
+  type AssetsLoadGLTFRequest,
+} from '../../kernel/assets/AssetsAPITypes';
+import { assetsSwitchGLTF } from '../../kernel/assets/worker/AssetsSwitchGLTF';
 import { compressGeometry } from '../../../../devTools/assetPipeline/gltf';
-import { addWalk, createRig } from '../../../../devTools/assetPipeline/gltfAnimationTestRig';
+import {
+  SPINE_REST,
+  addWalk,
+  createRig,
+} from '../../../../devTools/assetPipeline/gltfAnimationTestRig';
 import type { ResolvedMeshSettings } from '../../../../devTools/assetPipeline/settings';
 import { extractPrimitives } from '../../kernel/assets/import/GLTFExtract';
-import { extractGLTFAnimationAsync, type TransferableAnimation } from './AnimationGLTF';
-import { readClipBuffer } from './ClipFormat';
+import {
+  addAnimationToTransfer,
+  extractGLTFAnimationAsync,
+  type TransferableAnimation,
+} from './AnimationGLTF';
+import { CLIP_INTERPOLATION, CLIP_TRACK_PATH, readClipBuffer } from './ClipFormat';
 import { computeRigWorldMatrices, computeSkinMatrices, skinPositions } from './RigMatrices';
+
+// The worker's job fetches the file: here it gets the test's GLB
+const files = vi.hoisted(() => new Map<string, Uint8Array>());
+vi.mock(import('../../kernel/assets/worker/AssetsFetch'), () => ({
+  fetchAsset: async (url: string) => new Response(files.get(url)!.slice()),
+}));
 
 // p382 Phase 1 step 2: the quantization traps. A quantized skinned mesh's dequantization is in its
 // skin's inverse bind matrices (gltf-transform's quantize() puts it there; the asset pipeline
@@ -35,14 +55,17 @@ const ARMATURE_ROTATION = new THREE.Quaternion().setFromAxisAngle(
 const BODY_TRANSLATION: [number, number, number] = [5, 5, 5];
 
 /** The test rig's skinned triangle with its inverse bind matrices (the joints' world matrices at
- * rest, inverted: the bind pose is the positions as they are, in the file's space), and the walk */
-const createSkinnedRig = () => {
+ * rest, inverted: the bind pose is the positions as they are, in the file's space), and the walk.
+ * `offsets` moves the Armature and the skinned node. */
+const createSkinnedRig = ({ offsets = true } = {}) => {
   const rig = createRig({ skin: true });
   const root = rig.doc.getRoot();
-  const armature = root.listNodes().find((node) => node.getName() === 'Armature')!;
-  armature.setTranslation(ARMATURE_TRANSLATION).setRotation(ARMATURE_ROTATION.toArray() as never);
-  const body = root.listNodes().find((node) => node.getName() === 'body')!;
-  body.setTranslation(BODY_TRANSLATION);
+  if (offsets) {
+    const armature = root.listNodes().find((node) => node.getName() === 'Armature')!;
+    armature.setTranslation(ARMATURE_TRANSLATION).setRotation(ARMATURE_ROTATION.toArray() as never);
+    const body = root.listNodes().find((node) => node.getName() === 'body')!;
+    body.setTranslation(BODY_TRANSLATION);
+  }
   const skin = root.listSkins()[0];
   const inverseBindMatrices = skin
     .listJoints()
@@ -228,5 +251,247 @@ describe('the quantization traps (a skinned mesh quantized by the asset pipeline
     // 8-bit weights (0.75 as 191/255), 16-bit rotations and 12-bit translations against floats:
     // 0.56 mm (2026-12-08)
     expect(maxDistance(poses[0], poses[1])).toBeLessThan(1e-3);
+  });
+});
+
+// p382 Phase 1 step 3: the transfer of a generated rig round-trips. Written as floats (no
+// meshopt), so every value comes back exactly.
+
+const PATH_NAMES = ['translation', 'rotation', 'scale', 'weights'];
+
+/** The skinned rig with every kind of track: the walk (`LINEAR`, every channel keyed, the times
+ * shared), a `STEP` clip, the triangle's morph target weights, a `CUBICSPLINE` track, and a clip
+ * moving the import root (the Armature) beside the hips */
+const createRoundTripRig = () => {
+  const rig = createSkinnedRig({ offsets: false });
+  const { doc, buffer } = rig;
+  const accessor = (type: 'SCALAR' | 'VEC3', values: number[]) =>
+    doc.createAccessor().setType(type).setArray(new Float32Array(values)).setBuffer(buffer);
+  const nodes = doc.getRoot().listNodes();
+  const byName = (name: string) => nodes.find((node) => node.getName() === name)!;
+
+  const step = rig.addClip('Blink_Step', 4, [
+    { node: 'spine', path: 'rotation', value: (t) => [Math.sin(t), 0, 0, Math.cos(t)] },
+    { node: 'root', path: 'translation', value: (t) => [0, t, 0] },
+  ]);
+  for (const sampler of step.listSamplers()) sampler.setInterpolation('STEP');
+
+  const body = byName('body');
+  body
+    .getMesh()!
+    .setWeights([0])
+    .listPrimitives()[0]
+    .addTarget(
+      doc
+        .createPrimitiveTarget()
+        .setAttribute('POSITION', accessor('VEC3', [0, 0, 0.1, 0, 0, 0.1, 0, 0, 0.1]))
+    );
+  const addClip = (
+    name: string,
+    channels: {
+      node: string;
+      path: 'translation' | 'scale' | 'weights';
+      times: number[];
+      values: number[];
+    }[],
+    interpolation: 'LINEAR' | 'CUBICSPLINE' = 'LINEAR'
+  ) => {
+    const animation = doc.createAnimation(name);
+    for (const channel of channels) {
+      const sampler = doc
+        .createAnimationSampler()
+        .setInput(accessor('SCALAR', channel.times))
+        .setOutput(accessor(channel.path === 'weights' ? 'SCALAR' : 'VEC3', channel.values))
+        .setInterpolation(interpolation);
+      animation
+        .addSampler(sampler)
+        .addChannel(
+          doc
+            .createAnimationChannel()
+            .setTargetNode(byName(channel.node))
+            .setTargetPath(channel.path)
+            .setSampler(sampler)
+        );
+    }
+  };
+  addClip('Pulse', [{ node: 'body', path: 'weights', times: [0, 0.5, 1], values: [0, 1, 0] }]);
+  // An in-tangent, the value and an out-tangent per key
+  addClip(
+    'Sway_Cubic',
+    [
+      {
+        node: 'hips',
+        path: 'translation',
+        times: [0, 1],
+        values: [0, 0, 0, 0, 1, 0, 1, 0, 0, 1, 0, 0, 0.2, 1, 0, 0, 0, 0],
+      },
+    ],
+    'CUBICSPLINE'
+  );
+  addClip('Drift', [
+    { node: 'Armature', path: 'translation', times: [0, 2], values: [0, 0, 0, 0, 0, 3] },
+    { node: 'hips', path: 'scale', times: [0, 2], values: [1, 1, 1, 1, 1.2, 1] },
+  ]);
+  return rig;
+};
+
+/** Each clip's channels as the source has them: target name, path, times and values */
+const readSourceClips = (rig: ReturnType<typeof createRoundTripRig>) =>
+  rig.doc
+    .getRoot()
+    .listAnimations()
+    .map((animation) => ({
+      name: animation.getName(),
+      channels: animation.listChannels().map((channel) => ({
+        node: channel.getTargetNode()!.getName(),
+        path: channel.getTargetPath()!,
+        interpolation: channel.getSampler()!.getInterpolation(),
+        times: channel.getSampler()!.getInput()!.getArray() as Float32Array,
+        values: channel.getSampler()!.getOutput()!.getArray() as Float32Array,
+      })),
+    }));
+
+const writeFloatsAsync = async (rig: ReturnType<typeof createRoundTripRig>) =>
+  (await createIO()).writeBinary(rig.doc);
+
+const URL = 'https://test/rig.glb';
+
+/** The worker's job on the file: its message and transfer list */
+const runWorkerJobAsync = async (glb: Uint8Array, request: Partial<AssetsLoadGLTFRequest> = {}) => {
+  files.set(URL, glb);
+  let message: AssetsDownProtocol | undefined;
+  let transfer: Transferable[] = [];
+  await assetsSwitchGLTF(
+    {
+      type: AssetsProtocolType.LOAD_GLTF,
+      requestId: 1,
+      url: URL,
+      importId: 'rig',
+      importTextures: false,
+      draco: { decoderPath: '/draco/', decoderType: 'wasm' },
+      ktx2: null,
+      readLodChains: false,
+      readAnimation: true,
+      ...request,
+    },
+    (sent, sentTransfer) => {
+      message = sent;
+      transfer = sentTransfer ?? [];
+    }
+  );
+  return {
+    sent: message as Extract<AssetsDownProtocol, { type: AssetsProtocolType.LOAD_GLTF }>,
+    transfer,
+  };
+};
+
+const extractOnMainThreadAsync = async (glb: Uint8Array) => {
+  const gltf = await new GLTFLoader().parseAsync(glb.slice().buffer, '');
+  const extracted = extractPrimitives(gltf, { importId: 'rig' });
+  if (extracted.error !== undefined) throw new Error(extracted.error);
+  return (await extractGLTFAnimationAsync(gltf, extracted))!;
+};
+
+describe('the transfer of a generated rig (the assets worker to the main thread)', () => {
+  test("round-trips: the worker's extraction, transferred, is the main thread's", async () => {
+    const glb = await writeFloatsAsync(createRoundTripRig());
+    const mainThread = await extractOnMainThreadAsync(glb);
+    const { sent, transfer } = await runWorkerJobAsync(glb);
+    const animation = sent.animation!;
+    const expectedTransfer = new Set<ArrayBuffer>();
+    addAnimationToTransfer(animation, expectedTransfer);
+    // The rig's three arrays, the skin's two and the five clips: each its own buffer
+    expect(expectedTransfer.size).toBe(10);
+    for (const buffer of expectedTransfer) expect(transfer).toContain(buffer);
+
+    const received = structuredClone(sent, { transfer });
+    expect(animation.clips[0].buffer.byteLength).toBe(0);
+    expect(received.animation).toEqual(mainThread);
+    expect(received.primitives.map(({ info }) => info.nodeName)).toEqual(['body']);
+  });
+
+  test('the rig: the joints and the animated nodes, parents first, in the import root space', async () => {
+    const { rig, skins } = await extractOnMainThreadAsync(
+      await writeFloatsAsync(createRoundTripRig())
+    );
+    // The Armature is the import root (the file's only top node): out of the rig
+    const parentOf = Object.fromEntries(
+      rig.names.map((name, i) => [name, rig.names[rig.parents[i]] ?? null])
+    );
+    expect(parentOf).toEqual({ root: null, hips: 'root', spine: 'hips', body: null });
+    rig.parents.forEach((parent, i) => expect(parent).toBeLessThan(i));
+    const rest = (name: string) => {
+      const i = rig.names.indexOf(name);
+      return Array.from(rig.restTRS.subarray(i * 10, i * 10 + 10));
+    };
+    expect(rest('hips')).toEqual([0, 1, 0, 0, 0, 0, 1, 1, 1, 1]);
+    expect(rest('spine').slice(0, 3)).toEqual(Array.from(new Float32Array(SPINE_REST)));
+
+    expect(skins).toHaveLength(1);
+    expect(skins[0].name).toBe('rig');
+    expect(Array.from(skins[0].joints, (j) => rig.names[j])).toEqual(['root', 'hips', 'spine']);
+    expect(skins[0].primitives).toEqual([0]);
+    // The source's inverse bind matrices: the joints' world matrices at rest, inverted
+    const hipsInverseBind = new THREE.Matrix4().makeTranslation(0, -1, 0).elements;
+    expect(Array.from(skins[0].inverseBindMatrices.subarray(16, 32))).toEqual(hipsInverseBind);
+  });
+
+  test("every kept track comes back as the source's: target, path, interpolation, times, values", async () => {
+    const source = createRoundTripRig();
+    const sourceClips = readSourceClips(source);
+    const { rig, clips, warnings } = await extractOnMainThreadAsync(await writeFloatsAsync(source));
+    expect(clips.map((clip) => clip.name)).toEqual([
+      'Walk_Loop',
+      'Blink_Step',
+      'Pulse',
+      'Sway_Cubic',
+      'Drift',
+    ]);
+
+    for (const [c, clip] of clips.entries()) {
+      const { tracks } = readClipBuffer(clip.buffer);
+      const kept = sourceClips[c].channels.filter((channel) => channel.node !== 'Armature');
+      expect(tracks.map((t) => `${rig.names[t.target]}.${PATH_NAMES[t.path]}`)).toEqual(
+        kept.map((channel) => `${channel.node}.${channel.path}`)
+      );
+      tracks.forEach((track, t) => {
+        const channel = kept[t];
+        expect(track.interpolation).toBe(
+          channel.interpolation === 'STEP' ? CLIP_INTERPOLATION.STEP : CLIP_INTERPOLATION.LINEAR
+        );
+        expect(track.times).toEqual(channel.times);
+        // A cubic track keeps its values, not its tangents
+        expect(track.values).toEqual(
+          channel.interpolation === 'CUBICSPLINE'
+            ? new Float32Array([0, 1, 0, 0.2, 1, 0])
+            : channel.values
+        );
+      });
+    }
+
+    const pulse = readClipBuffer(clips[2].buffer).tracks[0];
+    expect(pulse.path).toBe(CLIP_TRACK_PATH.WEIGHTS);
+    expect(rig.names[pulse.target]).toBe('body');
+    const walk = readClipBuffer(clips[0].buffer);
+    expect(walk.duration).toBeCloseTo(1, 6);
+    // Every walk track shares its times: stored once
+    expect(new Set(walk.tracks.map((track) => track.times.byteOffset)).size).toBe(1);
+
+    expect(warnings).toEqual([
+      // Found while the rig's nodes are gathered, before the clips are read
+      expect.stringContaining('"Drift": the import root "Armature" is animated'),
+      expect.stringContaining('"Sway_Cubic": its CUBICSPLINE tracks play their keys as LINEAR'),
+    ]);
+  });
+
+  test('the worker sends nothing without readAnimation, or for a file without skins and clips', async () => {
+    const glb = await writeFloatsAsync(createRoundTripRig());
+    expect((await runWorkerJobAsync(glb, { readAnimation: false })).sent.animation).toBeUndefined();
+
+    const plain = createRig({ skin: true });
+    plain.doc.getRoot().listSkins()[0].dispose();
+    const { sent } = await runWorkerJobAsync(await (await createIO()).writeBinary(plain.doc));
+    expect(sent.error).toBeUndefined();
+    expect(sent.animation).toBeUndefined();
   });
 });

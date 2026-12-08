@@ -1,8 +1,6 @@
 {
   "scenes": {
     "banner": {
-      "name": "Banner (the SBP floor)",
-      "description": "The banner embed's scene: a dodecahedron, Plato's solid of the aether, made in code with a TSL material, one light and the camera, slowly turning on a transparent background. No loader, no feature: the smallest build an embed can be.",
       "cameras": [
         {
           "camProps": {
@@ -24,10 +22,7 @@
             "appId": "bannerCamera"
           },
           "entityOpts": {
-            "appId": "bannerCamera",
-            "debugData": {
-              "name": "Banner camera"
-            }
+            "appId": "bannerCamera"
           }
         }
       ],
@@ -50,20 +45,13 @@
             "appId": "bannerLight"
           },
           "entityOpts": {
-            "appId": "bannerLight",
-            "debugData": {
-              "name": "Banner light"
-            }
+            "appId": "bannerLight"
           }
         }
       ],
       "materials": [
         {
           "id": "bannerAether",
-          "debugData": {
-            "name": "Banner aether",
-            "description": "The banner's faceted surface: an indigo-to-teal gradient up the shape, a cyan rim that glows where a face turns away from the camera, breathing slowly, and a warm glow on the faces that turn upward."
-          },
           "params": {
             "roughness": 0.35,
             "metalness": 0.2
@@ -87,8 +75,7 @@
         }
       ],
       "id": "banner",
-      "sceneFile": "./profiles/banner/banner.ts",
-      "__sourcePath": "src/app/profiles/banner/banner.scene.json",
+      "sceneFile": "",
       "__features": []
     }
   }
