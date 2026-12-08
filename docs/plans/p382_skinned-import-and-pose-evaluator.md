@@ -1,4 +1,4 @@
-Status: draft | not-implemented
+Status: in progress | Phase 1 implemented
 Category: Animation, Assets
 Epic: p380_animation-epic.md
 Blocks: p383_animation-editor-view.md, p384_animation-graph.md
@@ -83,9 +83,11 @@ A bench scene (debug only) with N copies of the mannequin (p381) playing a 2D bl
 (eight walk directions), a crossfade and an upper-body clip: three's `AnimationMixer` (masks as
 filtered clips) against a minimal evaluator (sample, blend, write), at 10, 50 and 100 instances.
 CPU ms per frame per character, GC, on WebGPU, both stats panels. Record the figures here. If the
-evaluator isn't clearly cheaper, p380 D1 is reopened with the user before Phase 2.
+evaluator isn't clearly cheaper, p380 D1 is reopened with the user before Phase 2. Phase 1 ran
+first (it doesn't depend on the result); the bench runs next, before Phase 2 (the user's call,
+2026-12-08). Its evaluator can use Phase 1's `ClipFormat.ts` and `RigMatrices.ts`.
 
-### Phase 1: The worker extraction and the transfer
+### Phase 1: The worker extraction and the transfer — done
 
 1. `features/animation/AnimationGLTF.ts`: the extraction (E1), imported by the worker job only when
    the request's `readAnimation` flag is set (set for an import whose manifest has skins or clips,
@@ -94,6 +96,92 @@ evaluator isn't clearly cheaper, p380 D1 is reopened with the user before Phase 
    and an unquantized export render the same.
 3. Tests: the transfer of a generated rig (bones, a skin, a LINEAR and a STEP clip) round-trips.
 4. `assets/AssetsSwitchGLTF.js` stays within its budget (the extraction is its own chunk).
+
+As built:
+
+- **The flag isn't read from the manifest:** the manifest is in the development data only
+  (`__animation`), so production has none. The import sets `readAnimation` when an animation
+  import extension is registered (`ImportRegistry.ts`' `loadInWorker`:
+  `Boolean(getImportAnimation())`), and the worker job (`AssetsSwitchGLTF.ts`) `import()`s the
+  extraction only when the flag is set and the parsed JSON has `skins` or `animations`. The
+  main-thread import calls the extension's `read` on the same parse (`loadOnMainThread`), so both
+  worker targets give the same data; `LoadOutcome.animation` carries it (Phase 2's `runImport`
+  reads it).
+- **The seam:** `ImportExtensions.ts`' `ImportAnimationExtension { read(gltf, { root, primitives })
+  }`, the member `animation` (taken once, as the others), `getImportAnimation()`. Phase 2 adds the
+  spawn side. The kernel's extraction now returns `root` (the import root) and each
+  `ExtractedPrimitive` its parsed `object` (`THREE.Mesh`), for the import extensions.
+- **The transfer** (`AnimationGLTF.ts`, three's types only):
+  - `TransferableRig { names, nodeIndices: Int32Array, parents: Int16Array, restTRS }`. Its members
+    are every skin's joints, every kept track's target and their ancestors below the import root.
+    The order is a depth-first walk from the top members in file order, so parents come first. Its
+    space is the import root's: a top member's rest is its transform under the import root.
+    `names` are the file's (`node_<i>` without one). Mapping is by file index through
+    `parser.associations` (some of its entries are `undefined`). The import root is a member only
+    when it's a joint, with an identity rest: the joint's inverse bind matrix keeps the skin right
+    in that space.
+  - `TransferableSkin { name, joints: Int16Array (rig indices), inverseBindMatrices, primitives }`.
+    `primitives` index the kernel extraction's primitives (their `object` is a `SkinnedMesh`).
+    **No `bindMatrix`** (E1 dropped it): glTF has none, GLTFLoader binds with identity, and E3
+    ignores the skinned node's transform.
+  - `TransferableClip { name, buffer }`. The layout is `ClipFormat.ts` (three-free, versioned
+    `CLIP_FORMAT_VERSION` 1):
+    - A header (version, track count, start, duration).
+    - A row per track (target as a rig index, path `TRANSLATION | ROTATION | SCALE | WEIGHTS`,
+      `LINEAR | STEP`, key count, value size, the offsets).
+    - Then the data. A times array is stored once for every track sharing it, as the pipeline's
+      shared samplers do.
+    - `readClipBuffer` returns views into the buffer.
+  - Left out, each with a warning in `TransferableAnimation.warnings`:
+    - The import root's own tracks (it's the spawn's root; root motion is p384's).
+    - Unknown paths.
+    - Values that don't fit their keys.
+    - `CUBICSPLINE` is kept as `LINEAR` on its keys, the tangents dropped. The pipeline's
+      `cubicToLinear` bakes the curve by default.
+  - `addAnimationToTransfer` adds every buffer to the transfer list.
+- **`RigMatrices.ts`** (three-free, nothing allocates): `composeTRSMatrix`, `multiplyMatrices`,
+  `computeRigWorldMatrices`, `computeSkinMatrices`, `skinPositions` (linear blend). These are the
+  CPU skinning for E4's bounds, and the evaluator's matrix core.
+- **The quantization trap, measured.** A skinned mesh's positions stay int16 normalized (the
+  pipeline doesn't record a skinned node; `quantize()` folds the dequantization into the inverse
+  bind matrices), so skinning the extraction's data puts the vertices back.
+  - Test rig, the bind pose: 0.03 mm quantized, under 1e-6 m as floats.
+  - Test rig, posed: our skinning equals three's `SkinnedMesh` within 1e-5 m, and quantized equals
+    float within 0.56 mm.
+  - p381's models, the encoded output against its float source: bind pose within 0.164 mm, a posed
+    rig within 0.70 mm (the horse; `mpfbHuman` 0.11 / 0.54 mm).
+- **Sizes:**
+  - `assets/AnimationGLTF.js` is its own worker chunk, 2.2 KiB gzipped.
+  - `assets/AssetsSwitchGLTF.js` went from 54,147 to 54,267 B gzipped: within its 53 KiB budget
+    (54,272 B) by 5 B. Any worker-side addition in Phase 2 (E2's detection) raises the budget in
+    that change (`suggestBudget`: 56 KiB).
+  - `bundle.json` isn't updated yet (`yarn verify:baselines --update`, with the plan's last
+    baselines).
+  - `ualHumanoid` (73 clips) sends 1.2 MB, extracted in 17 ms; the models take under 2 ms.
+- **Tests:**
+  - `ClipFormat.test.ts`: the round trip, shared times, the refusals.
+  - `RigMatrices.test.ts`: the matrix maths against three's `Matrix4` and an `Object3D` hierarchy,
+    and the skinning.
+  - `AnimationGLTF.test.ts`:
+    - The quantized and float encodes of the pipeline's test rig, skinned against each other and
+      against three.
+    - The worker job's transfer, after `structuredClone`, equal to the main-thread extraction: the
+      rig, the skin, a `LINEAR`, `STEP`, morph and `CUBICSPLINE` clip, and the warnings.
+    - Nothing sent without the flag or the data.
+
+Found for Phase 2:
+
+- A skinned geometry's bounds from three are in the quantized space, so E4's CPU-skinned sphere is
+  required, not an optimization.
+- The kernel's extraction gives a skinned primitive the transform of its node (its offset under the
+  import root). E3's spawn ignores it.
+- E2's warning can't come from the flag (it's off when `animation()` isn't installed). It needs a
+  skin detected without it: for instance, a `hasSkins` boolean on the worker's response, from the
+  parsed JSON. That adds to `AssetsSwitchGLTF.js`, hence the budget note above.
+- The animation manifest's rest pose is off for a node without a scale. MPFB's `root` reads a z
+  scale of 0.999996 where the file has none (1). The extraction reads the parsed nodes and is
+  right. The likely cause is a decomposition in the manifest's build; fixed in the pipeline in this
+  plan (Phase 2, step 5).
 
 ### Phase 2: The feature, the spawn and the bounds
 
@@ -105,6 +193,11 @@ evaluator isn't clearly cheaper, p380 D1 is reopened with the user before Phase 
 3. Bounds (E4) and the culling's sphere centre; a check scene with a character walking off and on
    screen and its shadow.
 4. The `ANIMATION` stage order (p380 D3) and the clock (p380 D4).
+5. The animation manifest's rest pose (`devTools/assetPipeline/gltfAnimationManifest.ts`): find
+   why MPFB's `root` gets a z scale of 0.999996 where the file has none, fix it, bump
+   `ANIMATION_MANIFEST_FORMAT_VERSION`, run `yarn assets` for the files with skins or clips, and
+   add a test of a node without a scale (Phase 1's As built; the user's call, 2026-12-08: fix it
+   in this plan, not as an issue).
 
 ### Phase 3: The evaluator and the clip player
 

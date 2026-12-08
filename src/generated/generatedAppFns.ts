@@ -144,6 +144,22 @@ export const sceneFileObjects: {
       }
     ).scene({ sceneData, assets });
   },
+  assetCompare: async ({ sceneData, assets }) => {
+    const module = await import('../app/./scenes/assetCompare/assetCompare.ts');
+    await (
+      module as {
+        scene: (sceneData: { sceneData: SceneData; assets: ScenePrimitiveAssets }) => Promise<void>;
+      }
+    ).scene({ sceneData, assets });
+  },
+  batchedMeshSpike: async ({ sceneData, assets }) => {
+    const module = await import('../app/./scenes/batchedMeshSpike/batchedMeshSpike.ts');
+    await (
+      module as {
+        scene: (sceneData: { sceneData: SceneData; assets: ScenePrimitiveAssets }) => Promise<void>;
+      }
+    ).scene({ sceneData, assets });
+  },
   browserDefaults: async ({ sceneData, assets }) => {
     const module = await import('../app/./scenes/browserDefaults/browserDefaults.ts');
     await (
@@ -192,6 +208,22 @@ export const sceneFileObjects: {
       }
     ).scene({ sceneData, assets });
   },
+  mergeMaterials: async ({ sceneData, assets }) => {
+    const module = await import('../app/./scenes/mergeMaterials/mergeMaterials.ts');
+    await (
+      module as {
+        scene: (sceneData: { sceneData: SceneData; assets: ScenePrimitiveAssets }) => Promise<void>;
+      }
+    ).scene({ sceneData, assets });
+  },
+  noiseLibrary: async ({ sceneData, assets }) => {
+    const module = await import('../app/./scenes/noiseLibrary/noiseLibrary.ts');
+    await (
+      module as {
+        scene: (sceneData: { sceneData: SceneData; assets: ScenePrimitiveAssets }) => Promise<void>;
+      }
+    ).scene({ sceneData, assets });
+  },
   physicsJson: async ({ sceneData, assets }) => {
     const module = await import('../app/./scenes/physicsJson/physicsJson.ts');
     await (
@@ -218,6 +250,22 @@ export const sceneFileObjects: {
   },
   physicsTiers: async ({ sceneData, assets }) => {
     const module = await import('../app/./scenes/physicsTiers/physicsTiers.ts');
+    await (
+      module as {
+        scene: (sceneData: { sceneData: SceneData; assets: ScenePrimitiveAssets }) => Promise<void>;
+      }
+    ).scene({ sceneData, assets });
+  },
+  proceduralSurfaces: async ({ sceneData, assets }) => {
+    const module = await import('../app/./scenes/proceduralSurfaces/proceduralSurfaces.ts');
+    await (
+      module as {
+        scene: (sceneData: { sceneData: SceneData; assets: ScenePrimitiveAssets }) => Promise<void>;
+      }
+    ).scene({ sceneData, assets });
+  },
+  scatterTest: async ({ sceneData, assets }) => {
+    const module = await import('../app/./scenes/scatterTest/scatterTest.ts');
     await (
       module as {
         scene: (sceneData: { sceneData: SceneData; assets: ScenePrimitiveAssets }) => Promise<void>;
@@ -272,6 +320,22 @@ export const sceneFileObjects: {
       }
     ).scene({ sceneData, assets });
   },
+  terrainBlockTest: async ({ sceneData, assets }) => {
+    const module = await import('../app/./scenes/terrainBlockTest/terrainBlockTest.ts');
+    await (
+      module as {
+        scene: (sceneData: { sceneData: SceneData; assets: ScenePrimitiveAssets }) => Promise<void>;
+      }
+    ).scene({ sceneData, assets });
+  },
+  terrainGallery: async ({ sceneData, assets }) => {
+    const module = await import('../app/./scenes/terrainGallery/terrainGallery.ts');
+    await (
+      module as {
+        scene: (sceneData: { sceneData: SceneData; assets: ScenePrimitiveAssets }) => Promise<void>;
+      }
+    ).scene({ sceneData, assets });
+  },
   terrainShowcase: async ({ sceneData, assets }) => {
     const module = await import('../app/./scenes/terrainShowcase/terrainShowcase.ts');
     await (
@@ -280,8 +344,40 @@ export const sceneFileObjects: {
       }
     ).scene({ sceneData, assets });
   },
+  testDebugScene: async ({ sceneData, assets }) => {
+    const module = await import('../app/scenes/testDebugScene/testDebugScene.ts');
+    await (
+      module as {
+        scene: (sceneData: { sceneData: SceneData; assets: ScenePrimitiveAssets }) => Promise<void>;
+      }
+    ).scene({ sceneData, assets });
+  },
   textShowcase: async ({ sceneData, assets }) => {
     const module = await import('../app/./scenes/textShowcase/textShowcase.ts');
+    await (
+      module as {
+        scene: (sceneData: { sceneData: SceneData; assets: ScenePrimitiveAssets }) => Promise<void>;
+      }
+    ).scene({ sceneData, assets });
+  },
+  textureArrays: async ({ sceneData, assets }) => {
+    const module = await import('../app/./scenes/textureArrays/textureArrays.ts');
+    await (
+      module as {
+        scene: (sceneData: { sceneData: SceneData; assets: ScenePrimitiveAssets }) => Promise<void>;
+      }
+    ).scene({ sceneData, assets });
+  },
+  textureAtlases: async ({ sceneData, assets }) => {
+    const module = await import('../app/./scenes/textureAtlases/textureAtlases.ts');
+    await (
+      module as {
+        scene: (sceneData: { sceneData: SceneData; assets: ScenePrimitiveAssets }) => Promise<void>;
+      }
+    ).scene({ sceneData, assets });
+  },
+  textureSets: async ({ sceneData, assets }) => {
+    const module = await import('../app/./scenes/textureSets/textureSets.ts');
     await (
       module as {
         scene: (sceneData: { sceneData: SceneData; assets: ScenePrimitiveAssets }) => Promise<void>;
@@ -307,18 +403,53 @@ export const sceneFileObjects: {
 };
 
 export const tslMaterialFileObjects = {
+  exampleTerrainGround: () => import('../app/examples/terrain/exampleTerrainGround.tsl.ts'),
+  exampleTerrainRock: () => import('../app/examples/terrain/exampleTerrainRock.tsl.ts'),
   bannerAether: () => import('../app/profiles/banner/bannerAether.tsl.ts'),
   fogShowcaseGround: () => import('../app/scenes/fogShowcase/fogShowcaseGround.tsl.ts'),
+  scatterTestRulesTerrain: () => import('../app/scenes/scatterTest/scatterTestTerrain.tsl.ts'),
   testTslMat: () => import('../app/scenes/sceneTestECS/testTslMat.tsl.ts'),
+  terrainGalleryPatch: () => import('../app/scenes/terrainGallery/terrainGalleryPatch.tsl.ts'),
+  p302ChannelMat: () => import('../app/scenes/testDebugScene/p302ChannelMat.tsl.ts'),
+  p299ArrayLayerMat: () => import('../app/scenes/textureArrays/p299ArrayLayerMat.tsl.ts'),
+  p299AtlasCellMat: () => import('../app/scenes/textureAtlases/p299AtlasCellMat.tsl.ts'),
+  p303ArrayKtxMat: () => import('../app/scenes/textureSets/p303SetArrayMat.tsl.ts'),
+  p303ArrayPngMat: () => import('../app/scenes/textureSets/p303SetArrayMat.tsl.ts'),
+  p303SetFullMat: () => import('../app/scenes/textureSets/p303TextureSetMat.tsl.ts'),
+  p303SetLiteMat: () => import('../app/scenes/textureSets/p303TextureSetMat.tsl.ts'),
+  p303SetMinimalMat: () => import('../app/scenes/textureSets/p303TextureSetMat.tsl.ts'),
+  terrainBlockTestBlenderSplat: () => import('../app/terrainBlocks/terrainBlockTestBlender/terrainBlockTestBlender.tsl.ts'),
+  terrainBlockTestBlenderVertex: () => import('../app/terrainBlocks/terrainBlockTestBlender/terrainBlockTestBlender.tsl.ts'),
   asteroid: () => import('../toolkit/materials/asteroid/asteroid.tsl.ts'),
   decalsGround_blend: () => import('../toolkit/materials/decal/decal.tsl.ts'),
+  decalsGround_cutout: () => import('../toolkit/materials/decal/decal.tsl.ts'),
   decalsStructure_blend: () => import('../toolkit/materials/decal/decal.tsl.ts'),
+  decalsStructure_cutout: () => import('../toolkit/materials/decal/decal.tsl.ts'),
+  leafLitter: () => import('../toolkit/materials/leafLitter/leafLitter.tsl.ts'),
+  rockScatter: () => import('../toolkit/materials/rockScatter/rockScatter.tsl.ts'),
+  terrain: () => import('../toolkit/materials/terrain/terrain.tsl.ts'),
+  textureSetSurface: () => import('../toolkit/materials/textureSetSurface/textureSetSurface.tsl.ts'),
   triplanarCheckerboard: () => import('../toolkit/materials/triplanarCheckerboard/triplanarCheckerboard.tsl.ts'),
   triplanarGrid: () => import('../toolkit/materials/triplanarGrid/triplanarGrid.tsl.ts'),
+  terrainGalleryPad: () => import('../app/scenes/terrainGallery/pad/terrainGalleryPad.tsl.ts'),
+  rockScatterNamaqualandBoulder02: () => import('../toolkit/materials/rockScatter/rockScatter.tsl.ts'),
+  rockScatterNamaqualandStones01: () => import('../toolkit/materials/rockScatter/rockScatter.tsl.ts'),
+  terrainAlpine: () => import('../app/scenes/terrainShowcase/blocks/showcaseAlpine/terrainAlpine.tsl.ts'),
+  showcaseCoastTracks: () => import('../app/scenes/terrainShowcase/blocks/showcaseCoast/showcaseCoastTracks.tsl.ts'),
+  terrainCoast: () => import('../app/scenes/terrainShowcase/blocks/showcaseCoast/terrainCoast.tsl.ts'),
+  showcaseProceduralRocks: () => import('../app/scenes/terrainShowcase/blocks/showcaseProcedural/showcaseProceduralRocks.tsl.ts'),
+  terrainProcedural: () => import('../app/scenes/terrainShowcase/blocks/showcaseProcedural/terrainProcedural.tsl.ts'),
+  showcaseWetlandsRuts: () => import('../app/scenes/terrainShowcase/blocks/showcaseWetlands/showcaseWetlandsRuts.tsl.ts'),
   structureBunker: () => import('../app/scenes/terrainShowcase/blocks/showcaseWetlands/structureBunker.tsl.ts'),
+  terrainWetlands: () => import('../app/scenes/terrainShowcase/blocks/showcaseWetlands/terrainWetlands.tsl.ts'),
 };
 
 export const postFxFileObjects = {
   ambientOcclusion: () => import('../app/postFx/ambientOcclusion.tsl.ts'),
   heroBloom: () => import('../app/examples/hubHero/heroBloom.tsl.ts'),
+};
+
+export const textureSetGeneratorObjects = {
+  mudCracked: () => import('../toolkit/terrain/procedural/mudCracked/mudCracked.generator.ts'),
+  sandRipples: () => import('../toolkit/terrain/procedural/sandRipples/sandRipples.generator.ts'),
 };
