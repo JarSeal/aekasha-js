@@ -8,14 +8,16 @@ import type {
   TransferableLodChain,
 } from '../../../features/lod/LodChainGLTF';
 import type { MeshLodDef } from '../../../features/lod/LodTypes';
+import type { TransferableAnimation } from '../../../features/animation/AnimationGLTF';
 import type { CoreEntityOpts } from '../../../schemas/_HelperSchemas';
 import type { MeshProps } from '../../mesh/Mesh';
+import type { ExtractedPrimitive } from './GLTFExtract';
 import type { ImportedAssetManifest, ImportSpawnNode, SpawnImportedParams } from './ImportTypes';
 
 // The import seam (p607 D5): what features add to `importAssetAsync` and `spawnImportedAsset`.
 // Physics spawns the bodies the nodes' custom props describe, LOD reads the prebuilt LOD chains a
 // file carries and starts the ones an import asks for, instancing draws a node's GPU instances
-// (p308 D3). The kernel's import calls them here and imports none of these features; an import
+// (p308 D3), animation reads the skins and clips (p382). The kernel's import calls them here and imports none of these features; an import
 // that needs a missing one warns once, naming the feature.
 
 /** What `spawnImportedAsset` hands the physics extension: the spawned nodes (the visible ones
@@ -68,6 +70,18 @@ export type ImportLodChainsExtension = {
   request: (manifest: ImportedAssetManifest, lodChain: true | LodChainOptions) => void;
 };
 
+// p382 Phase 1
+/** The animation extension's part of an import (see {@link ImportExtension}). */
+export type ImportAnimationExtension = {
+  /** Reads the skins and clips of a file parsed on the main thread (null for a file without any),
+   * from the same parse as the kernel's extraction: its import root and primitives. The assets
+   * worker runs the same extraction when the request's `readAnimation` is set. */
+  read: (
+    gltf: GLTF,
+    extracted: { root: THREE.Object3D; primitives: readonly ExtractedPrimitive[] }
+  ) => Promise<TransferableAnimation | null>;
+};
+
 /**
  * A feature's part of the imports (`FeatureContext.registerImportExtension`): each member is
  * optional, and each one has one provider (a second throws). Engine features only so far:
@@ -85,11 +99,14 @@ export type ImportExtension = {
   /** Draws a node's GPU instances in cells of static instances, and resolves the cells' entity
    * ids (none when the scene was left while its code loaded). */
   spawnInstances?: (spawn: ImportInstancesSpawn) => Promise<number[]>;
+  /** Reads the skins and clips. */
+  animation?: ImportAnimationExtension;
 };
 
 let physicsExtension: ImportExtension | null = null;
 let lodChainsExtension: ImportExtension | null = null;
 let instancesExtension: ImportExtension | null = null;
+let animationExtension: ImportExtension | null = null;
 const warnedMissing = new Set<string>();
 
 /**
@@ -107,9 +124,11 @@ export const registerImportExtension = (extension: ImportExtension) => {
   if (extension.spawnPhysics) taken(physicsExtension, 'spawnPhysics');
   if (extension.lodChains) taken(lodChainsExtension, 'lodChains');
   if (extension.spawnInstances) taken(instancesExtension, 'spawnInstances');
+  if (extension.animation) taken(animationExtension, 'animation');
   if (extension.spawnPhysics) physicsExtension = extension;
   if (extension.lodChains) lodChainsExtension = extension;
   if (extension.spawnInstances) instancesExtension = extension;
+  if (extension.animation) animationExtension = extension;
 };
 
 /**
@@ -129,6 +148,12 @@ export const getImportLodChains = () => lodChainsExtension?.lodChains ?? null;
  * @internal
  */
 export const getImportInstancesSpawn = () => instancesExtension?.spawnInstances ?? null;
+
+/**
+ * The skins and clips' hooks of the registered extensions, if any.
+ * @internal
+ */
+export const getImportAnimation = () => animationExtension?.animation ?? null;
 
 /**
  * Warns once per feature and use that an import needs a feature that isn't installed.

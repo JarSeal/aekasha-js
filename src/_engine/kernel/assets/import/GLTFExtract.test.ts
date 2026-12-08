@@ -339,6 +339,7 @@ describe("the assets worker's GLTF job", () => {
         draco: { decoderPath: '/draco/', decoderType: 'wasm' },
         ktx2: null,
         readLodChains: false,
+        readAnimation: false,
       },
       (sent, sentTransfer) => {
         message = sent;

@@ -34,6 +34,9 @@ type ImportTransform = ImportedGeometryInfo['transform'];
  */
 export type ExtractedPrimitive = {
   geometry: THREE.BufferGeometry;
+  /** Its parsed mesh, for an import extension reading the same parse (the animation
+   * extraction's skins); disposed with the rest of the glTF. */
+  object: THREE.Mesh;
   /** Only read for texture registration, then disposed with the rest of the glTF. */
   material: THREE.Material | THREE.Material[];
   /** `geometryId` is the preferred id; the registry step may still add a collision suffix. */
@@ -45,13 +48,18 @@ export type ExtractedPrimitive = {
 };
 
 /**
- * {@link extractPrimitives}' result: the primitives and point clouds, or why there are none (no
- * node at `meshIndex`).
+ * {@link extractPrimitives}' result: the primitives and point clouds with the import root their
+ * transforms are relative to, or why there are none (no node at `meshIndex`).
  * @internal
  */
 export type ExtractResult =
-  | { primitives: ExtractedPrimitive[]; pointClouds: ImportedPointCloudInfo[]; error?: undefined }
-  | { primitives?: undefined; pointClouds?: undefined; error: string };
+  | {
+      primitives: ExtractedPrimitive[];
+      pointClouds: ImportedPointCloudInfo[];
+      root: THREE.Object3D;
+      error?: undefined;
+    }
+  | { primitives?: undefined; pointClouds?: undefined; root?: undefined; error: string };
 
 // i020
 /** The asset pipeline's record of a quantized mesh's dequantization on a node, when it's
@@ -449,6 +457,7 @@ export const extractPrimitives = (
     }
     primitives.push({
       geometry: mesh.geometry,
+      object: mesh as THREE.Mesh,
       material: mesh.material,
       ...(lodChain ? { lodChain } : {}),
       info: {
@@ -473,7 +482,7 @@ export const extractPrimitives = (
     });
   });
 
-  return { primitives, pointClouds };
+  return { primitives, pointClouds, root };
 };
 
 /**

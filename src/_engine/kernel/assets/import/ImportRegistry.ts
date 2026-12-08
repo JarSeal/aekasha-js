@@ -27,7 +27,12 @@ import {
   releaseTransferableImage,
 } from './TextureTransfer';
 import type { ExtractedLodChain } from '../../../features/lod/LodChainGLTF';
-import { getImportLodChains, warnMissingImportExtension } from './ImportExtensions';
+import type { TransferableAnimation } from '../../../features/animation/AnimationGLTF';
+import {
+  getImportAnimation,
+  getImportLodChains,
+  warnMissingImportExtension,
+} from './ImportExtensions';
 import type {
   ImportAssetParams,
   ImportedAssetManifest,
@@ -119,6 +124,9 @@ type LoadOutcome =
       }[];
       pointClouds: ImportedPointCloudInfo[];
       textures: RegisteredGLTFTextures | null;
+      /** The file's skins and clips (their skins name `primitives` by index), read only with the
+       * animation extension and for a file that has some. */
+      animation: TransferableAnimation | null;
       /** Disposes everything the load created except the kept (registered) geometries and the
        * registered textures. */
       disposeLeftovers: (keepGeometries: Set<THREE.BufferGeometry>) => void;
@@ -161,6 +169,9 @@ const loadOnMainThread = async (
     return { error: extracted.error };
   }
 
+  // The animation extension (`animation()`) reads the skins and clips before the parse is disposed
+  const animation = (await getImportAnimation()?.read(gltf, extracted)) ?? null;
+
   const textures = importTextures
     ? runInAssetOwnerScope(ownerScope, () =>
         registerGLTFTextures(
@@ -174,6 +185,7 @@ const loadOnMainThread = async (
     primitives: extracted.primitives,
     pointClouds: extracted.pointClouds,
     textures,
+    animation,
     disposeLeftovers: (keepGeometries) =>
       disposeGLTFLeftovers(gltf, { geometries: keepGeometries, textures: textures?.keep }),
   };
@@ -193,6 +205,8 @@ const loadInWorker = async (
     importId: id,
     // The worker loads the prebuilt LOD chains' code only for this
     readLodChains: Boolean(lodExtension),
+    // And the skins' and clips' code only for this (and a file with some)
+    readAnimation: Boolean(getImportAnimation()),
     meshIndex: params.meshIndex,
     importTextures: Boolean(params.importTextures),
     draco: getDracoWorkerSettings(),
@@ -239,6 +253,7 @@ const loadInWorker = async (
     primitives,
     pointClouds: response.pointClouds,
     textures,
+    animation: response.animation ?? null,
     disposeLeftovers: (keepGeometries) => {
       for (const geometry of geometries) if (!keepGeometries.has(geometry)) geometry.dispose();
       // Same rule as disposeGLTFLeftovers(): an unregistered texture (one a re-import reuses) is

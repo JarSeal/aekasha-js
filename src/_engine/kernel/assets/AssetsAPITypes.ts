@@ -7,6 +7,7 @@ import type { TransferableGeometry } from './import/GeometryTransfer';
 import type { ResolvedLodChainOptions } from '../../features/lod/LodChainOptions';
 import type { SimplifiedLodChain } from '../../features/lod/LodSimplify';
 import type { TransferableLodChain } from '../../features/lod/LodChainGLTF';
+import type { TransferableAnimation } from '../../features/animation/AnimationGLTF';
 import type { ImportedGeometryInfo, ImportedPointCloudInfo } from './import/ImportTypes';
 import type { TransferableImage, TransferableTexture } from './import/TextureTransfer';
 import type { TextureMapKeys } from './Material';
@@ -213,6 +214,10 @@ export type AssetsLoadGLTFRequest = {
   /** Also send the file's prebuilt LOD chains (the `lod()` feature is installed): the worker loads
    * their code only then. */
   readLodChains: boolean;
+  // p382 Phase 1
+  /** Also send the file's skins and clips (the `animation()` feature is installed): the worker
+   * loads their code only then, and only for a file that has any. */
+  readAnimation: boolean;
 };
 
 /**
@@ -354,6 +359,11 @@ export type AssetsLoadGLTFResponse = {
   // p347 Phase 3
   /** The asset pipeline's prebuilt LOD chains, one per base in `geometries`. */
   lodChains: { geometryIndex: number; chain: TransferableLodChain }[];
+  // p382 Phase 1
+  /** The file's rig, skins and clips (AnimationGLTF.ts), their buffers transferred; only with
+   * `readAnimation` and a file that has skins or animations. Its skins name `primitives` by
+   * index. */
+  animation?: TransferableAnimation;
   /** Empty without importTextures. ImageBitmaps, or KTX2 textures' compressed mip levels. */
   images: TransferableImage[];
   /** Empty without importTextures. */
