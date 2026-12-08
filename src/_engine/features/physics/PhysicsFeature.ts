@@ -4,7 +4,9 @@ import type { EngineFeature } from '../../kernel/init/Features';
 import type { ImportExtension } from '../../kernel/assets/import/ImportExtensions';
 import type { FixedStepDriver } from '../../kernel/loop/MainLoop';
 import { setMeshPhysicsHandler } from '../../kernel/mesh/Mesh';
+import { setPresentationClockSource } from '../../kernel/loop/PresentationClock';
 import { spawnMeshPhysics } from './MeshPhysics';
+import { getPhysicsPresentationAdvance } from './PhysicsInterpolation';
 import { flushPhysicsEvents } from './PhysicsMessaging';
 import { resetPhysicsRayStats } from './PhysicsQueryStats';
 import { getPhysicsState } from './PhysicsState';
@@ -68,6 +70,8 @@ export const physics = (): EngineFeature => ({
     installPhysicsWorldBounds(ctx);
     // A mesh's `physics` (p845 D2): its body is started inside createMeshEntity
     setMeshPhysicsHandler(spawnMeshPhysics);
+    // What animation's time follows: the render interpolation's clock (p380 D4)
+    setPresentationClockSource(getPhysicsPresentationAdvance);
     // A snapshot restore's entities (p500 D15): through the hook, as PhysicsEntity.ts imports the
     // facade's modules
     onPhysicsRestore(reconcilePhysicsEntitiesAfterRestore);

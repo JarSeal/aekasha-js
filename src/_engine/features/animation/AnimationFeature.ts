@@ -2,6 +2,7 @@ import type { EngineFeature } from '../../kernel/init/Features';
 import type { ImportExtension } from '../../kernel/assets/import/ImportExtensions';
 import type { ECSWorld } from '../../kernel/ecs/ECS';
 import { ComponentType } from '../../kernel/ecs/ECSCoreComponents';
+import { installAnimationSystem } from './AnimationSystem';
 
 /**
  * Animation's part of the imports: the skins and clips of a file parsed on the main thread, read
@@ -46,6 +47,7 @@ export const animation = (): EngineFeature => ({
   id: 'animation',
   install: (ctx) => {
     ctx.registerImportExtension(animationImportExtension);
+    installAnimationSystem(ctx);
     ctx.registerComponentHooks(ComponentType.ANIMATION, {
       onRemoveComponent: disposeInstance,
       onDeleteEntity: disposeInstance,

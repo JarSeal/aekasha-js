@@ -487,6 +487,32 @@ As built (step 3):
   `ObjectFrustumCullingSystem.test.ts` (an off-centre geometry under a rotated and moved parent;
   a `SkinnedMesh`'s own sphere, never computed), `AnimationSpawn.test.ts` (the spawned sphere).
 
+As built (step 4):
+
+- **The slot** (D3): `APP_RENDER_SYNC_ORDER.ANIMATION = -0.4` (`SystemStages.ts`, documented
+  with the others). `AnimationSystem.ts`' `animationSystem` is registered there in every world
+  by the install (`installAnimationSystem`); it returns at once while the world has no
+  `ANIMATION`. Phase 3's evaluator runs in it.
+- **The clock** (D4): a kernel seam, as the mesh physics handler is (features don't import each
+  other): `kernel/loop/PresentationClock.ts`' `setPresentationClockSource` /
+  `getPresentationAdvance(world, frameDelta)`, how far the poses shown this frame advanced, in
+  seconds: the source's, else the frame's delta. `physics()`' install sets the source,
+  `PhysicsInterpolation.ts`' `getPhysicsPresentationAdvance`: `physicsInterpolationSystem` now
+  runs the interpolation (`interpolateBodies`, which returns the render clock it showed, NaN when
+  it didn't interpolate: `NONE`, nothing stamped yet) and notes the shown clock's advance × the
+  timestep (`recordShownAdvance`; the stepper's clock without a render clock; 0 on the first
+  frame, a sim clock epoch change and a step back). Null while physics doesn't step (`enabled`
+  or `worldStepEnabled` off): the frame's delta then, so a scene with physics off still
+  animates. The animation clock (`getAnimationClock(world)`: `time`, `delta`) advances by it
+  while the world has an instance. Props without physics (E6's render-time ones) get the same
+  clock: it's the frame's delta whenever physics doesn't step.
+- **Randomness** (D4's `anim:<id>` stream): nothing to draw yet. It's one `getRandomStream`
+  call where variants are chosen (Phase 3's player, p384's phrases).
+- The scene runner's system order baseline gains `animationSystem` (Phase 2's end runs
+  `yarn verify:scenes`).
+- Tests: `PresentationClock.test.ts`, `PhysicsPresentationClock.test.ts` (the advance in
+  seconds, the resets and step backs, null while not stepping), `AnimationSystem.test.ts`.
+
 ### Phase 3: The evaluator and the clip player
 
 1. The sampler (LINEAR, STEP; rotations normalized), blends, the bone write (E5, E7), in pure
