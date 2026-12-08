@@ -16,6 +16,7 @@ import type { InstancedMeshSlotData } from '../../features/instancing/InstancedM
 import type { InstanceSetData } from '../../features/instancing/InstanceSetTypes';
 import type { MergeGroupData, MergeMemberData } from '../../features/merging/MergeTypes';
 import type { DecalData } from '../../features/decals/DecalTypes';
+import type { AnimationData } from '../../features/animation/AnimationTypes';
 
 /**
  * The engine's own component keys, whose values (`'CORE_…'`) the debug listings print. App and
@@ -85,6 +86,8 @@ export const ComponentType = {
   TAG_MERGED: 'CORE_TAG_MERGED', // runtime-only, drawn by its group's merged mesh
   // Placed decals (p396 Phase 3) — see features/decals/DecalEntities.ts
   DECAL: 'CORE_DECAL', // runtime-only, set by createDecalEntityAsync
+  // Skinned instances (p382 Phase 2) — see features/animation/
+  ANIMATION: 'CORE_ANIMATION', // runtime-only, set by spawnImportedAsset with animation()
   // Debug
   DEBUG_DATA: 'CORE_DEBUG_DATA',
   DEBUG_LIGHT_HELPER: 'CORE_DEBUG_LIGHT_HELPER',
@@ -264,6 +267,10 @@ export interface CoreComponentData {
    * the entity is its pool's place, its patch rebuilt when the target or the placement changes.
    * Change it with `updateDecalEntity`. Don't add it. */
   [ComponentType.DECAL]: DecalData;
+  // Skinned instances
+  /** A skinned import's spawned instance: its bones, skeletons, skinned meshes and pose
+   * (`aekasha/animation`'s `animation()`, through `spawnImportedAsset`). Don't add it. */
+  [ComponentType.ANIMATION]: AnimationData;
   // Debug
   /** What the debug tools show for the entity ({@link EntityDebugData}); stored only in the debug
    * env and prod test mode. */

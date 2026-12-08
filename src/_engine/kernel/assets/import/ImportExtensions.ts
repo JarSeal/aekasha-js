@@ -86,7 +86,7 @@ export type ImportAnimationExtension = {
  * A feature's part of the imports (`FeatureContext.registerImportExtension`): each member is
  * optional, and each one has one provider (a second throws). Engine features only so far:
  * `physics()` spawns the bodies, `lod()` handles the LOD chains, `instancing()` draws the GPU
- * instances.
+ * instances, `animation()` reads the skins and clips.
  */
 export type ImportExtension = {
   /** The feature's id, named by the warning of an import that needs the missing extension. */

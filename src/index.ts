@@ -7,6 +7,7 @@ import {
   loadScene,
   IS_DEBUG_ENV,
 } from 'aekasha';
+import { animation } from 'aekasha/animation';
 import { character } from 'aekasha/character';
 import { decals } from 'aekasha/decals';
 import { fog } from 'aekasha/fog';
@@ -37,6 +38,7 @@ InitEngine({
     physics(),
     physicsTiers(),
     character(),
+    animation(),
     skyBox(),
     surfaceConditions(),
     rainOcclusion(),
