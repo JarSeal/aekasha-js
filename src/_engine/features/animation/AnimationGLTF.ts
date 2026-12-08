@@ -14,7 +14,7 @@ import {
   type ClipTrackPath,
 } from './ClipFormat';
 
-type Association = { nodes?: number; meshes?: number; primitives?: number };
+type Association = { nodes?: number; meshes?: number; primitives?: number } | undefined;
 
 type GLTFJson = {
   nodes?: { name?: string; children?: number[]; skin?: number }[];
@@ -145,8 +145,10 @@ const getFileParents = (json: GLTFJson) => {
 /** The parsed objects of the file's nodes, by index (a multi-primitive mesh's node is its Group) */
 const getNodeObjects = (associations: Map<THREE.Object3D, Association>) => {
   const objects = new Map<number, THREE.Object3D>();
-  for (const [object, { nodes }] of associations) {
-    if (nodes !== undefined && (object as THREE.Object3D).isObject3D) objects.set(nodes, object);
+  // Not every entry has a value (GLTFLoader sets some to undefined)
+  for (const [object, association] of associations) {
+    const node = association?.nodes;
+    if (node !== undefined && (object as THREE.Object3D).isObject3D) objects.set(node, object);
   }
   return objects;
 };
