@@ -1,4 +1,4 @@
-Status: in progress | Phases 0-4 implemented
+Status: implemented (Phases 0-6)
 Category: Animation, Assets
 Epic: p380_animation-epic.md
 Blocks: p382_skinned-import-and-pose-evaluator.md (its test models; the two share a branch)
@@ -896,7 +896,7 @@ masks are written against, and the asset pipeline's handling of skins and clips.
   Blender (the data API did it); the importer plays an action on import (a node's rest is its TRS
   in the file) and names a shape keys' slot after their mesh object.
 
-### Phase 5: The gap clips
+### Phase 5: The gap clips — done
 
 The clips Phase 0 found missing (step 5's decision: the movement ones), keyframed in Blender by
 script on the library's control rig (legs in IK, arms in FK, as the library's actions are keyed;
@@ -1387,12 +1387,39 @@ gaps (p386).
   `.blend`'s clips as they are (the file isn't saved; on the script's own clips the GLB comes out
   byte-identical), `--force` makes them again over the edits. Checked with a key edited by hand.
 
-### Phase 6: Credits, the Blender notes and versions
+### Phase 6: Credits, the Blender notes and versions — done
 
 1. `CREDITS.md` per category, each model's `debugData.description` naming its source.
 2. The Blender steps (rig, weights, the export with skins and animations, retargeting) into the
    `blender-assets` skill and as notes for p389's guide.
 3. The toolkit minor (new assets); the changelog entry is shared with p382 (one branch).
+
+**As built:**
+
+- **Step 1:** `models/CREDITS.md` got the humanoids' rows (Phase 4 left them here): `ualMannequin`
+  (its download the library's `UAL1.blend`) and `mpfbHuman`, whose source is a tool, not a
+  download: MPFB 2.0.18 and its system assets pack, each asset the build uses named. Its licence
+  read from the installed files: MPFB's `LICENSE.md` (the assets "released under CC0 1.0
+  Universal", its output not claimed, its code GPL-3.0-or-later and not in the repo), `base.obj`'s
+  header ("explicitly released as CC0 in september 2020"), the default weights' `"license": "CC0"`,
+  the pack's record (CC0, 94 of 94). `animations/CREDITS.md` notes the sets made from the library
+  (the gap clips, the MPFB human's two), which take its licence and have no row. Every model's
+  `debugData.description` already named its source.
+- **Open, for the user** (raised at the step's review, not decided): our own assets' descriptions
+  (the gap clips, `aekashaMannequin`, `roboticArm`, `tentacle`, `treasureChest`) and the credits
+  call them CC0 while the repo is MIT; and `mpfbHuman`'s tee carries the MakeHuman logo from the
+  pack's CC0 texture (CC0 grants no trademark rights). Either is a description or build change
+  before the PR.
+- **Step 2:** the `blender-assets` skill's new Rigs and animation (the build scripts, where things
+  go, the rig, weights, the export, several IDs in a clip, Blender 5's layered actions and other
+  traps, checking a clip, retargeting, the made clips' `.blend`, the import JSON), its trigger
+  description naming rigs, clips and retargets. The guide notes went into **p389 itself** ("Notes
+  from p381 for guides 1 and 2"), not here: this plan is removed when the epic closes.
+- **Step 3:** the engine's minor too (6.46.0: `optimize.animation`, `mesh.weightBits` and the
+  manifest's schema on `aekasha/schemas` are new options and exports), the toolkit's 3.11.0; the
+  app unchanged. The branch's `CHANGELOG.md` entry (Engine, Toolkit, Project) for p382 to extend.
+  The root `CLAUDE.md` (the toolkit's model categories and `animations/`) and `readme.md` (Models,
+  Animation clips, the folder tree).
 
 ## Open questions
 
@@ -1403,5 +1430,6 @@ gaps (p386).
    fps, every frame keyed (Phase 0). **Answered in Phase 2 step 4:** with the pipeline's own
    bounded reduction (gltf-transform's drifts; rotations held under slerp and nlerp), every clip
    plays within 1 mm of the original rig, meshopt's filters included.
-3. How many clips the template ships: the keep-list against the size budget (the full library is
-   for apps that want it, kept in `source/raw/`).
+3. ~~How many clips the template ships: the keep-list against the size budget (the full library is
+   for apps that want it, kept in `source/raw/`).~~ Answered in Phase 2: 73 of the packs' 254 (p380's
+   rows), 1.23 MB against a 1.3 MB budget, plus the 23 gap clips (Phase 5).

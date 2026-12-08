@@ -1,9 +1,8 @@
 Status: draft | not-implemented
 Category: Animation, Assets
 Epic: p380_animation-epic.md
-Blocked by: p381_animation-test-assets-and-rig-standard.md (the test models; one branch with it)
 Blocks: p383_animation-editor-view.md, p384_animation-graph.md
-Related: `src/_engine/kernel/assets/` (the glTF import: `import/GLTFExtract.ts`, `import/SpawnImported.ts`, `import/ImportExtensions.ts`, `worker/AssetsSwitchGLTF.ts`), `src/_engine/kernel/scene/CLAUDE.md` (the import path, loaded only for scenes with imports), `src/_engine/kernel/init/CLAUDE.md` (the feature contract, a missing feature's warning), `src/_engine/features/lod/CLAUDE.md` (the LOD worker extraction this copies: a flag and a lazy `import()` in the worker), `devTools/sbp/CLAUDE.md` (budgets), `docs/issues/i140_three-animation-classes-in-builds-without-models.md`
+Related: _DONE_p381_animation-test-assets-and-rig-standard.md (the test models; one branch with it), `src/_engine/kernel/assets/` (the glTF import: `import/GLTFExtract.ts`, `import/SpawnImported.ts`, `import/ImportExtensions.ts`, `worker/AssetsSwitchGLTF.ts`), `src/_engine/kernel/scene/CLAUDE.md` (the import path, loaded only for scenes with imports), `src/_engine/kernel/init/CLAUDE.md` (the feature contract, a missing feature's warning), `src/_engine/features/lod/CLAUDE.md` (the LOD worker extraction this copies: a flag and a lazy `import()` in the worker), `devTools/sbp/CLAUDE.md` (budgets), `docs/issues/i140_three-animation-classes-in-builds-without-models.md`
 
 # Skinned Import and the Pose Evaluator
 

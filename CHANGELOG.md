@@ -4,6 +4,36 @@ One entry per branch merged to `main`, newest first, written in that branch's PR
 
 Earlier releases are only recorded in the git history.
 
+## 2026-12-08 — p381-p382_animation-foundation (p381 Phases 0-6)
+
+The animation epic's foundation (p380's first two children, one branch). p381: the test assets the epic is built and checked on, and the asset pipeline keeping, trimming and describing skins and clips. A humanoid clip library from Quaternius' Universal Animation Library (CC0) and the movement clips it lacks, three humanoid characters on two skeletons, four non-human tests, each rebuilt by a script in a background Blender and checked to play within about a millimetre of its source after encoding.
+
+### Engine 6.46.0 (Sunset)
+
+**Added**
+
+- An import's `optimize.animation` (`AnimationSettings`, at every level as `mesh` is; `false` keeps the clips as they are): `keep` (the clips kept, by name or glob; an entry matching none warns), `stripConstantTracks` (a track held at its node's rest value dropped: a missing track plays as the rest pose), `resample` (keys their neighbours interpolate to removed, within 1e-4, a rotation's under both slerp and nlerp) and `cubicToLinear` (`CUBICSPLINE` samplers baked to `LINEAR`), each on by default.
+- `optimize.mesh.weightBits` (8, the default, or 16): the bits a quantized skin weight keeps.
+- The animation manifest, `AnimationManifestSchema` (with `ANIMATION_MANIFEST_FORMAT_VERSION`, `AnimationManifest`, `AnimationManifestClip`) on `aekasha/schemas`: an import's nodes (by file index, with parents and rest transforms), skins, root and clips (duration, frame rate, frames, tracks, root motion: distance, speed, turn). Written to `assets.lock.json` and to the development data as an import's `__animation` (not the production data yet).
+- The docs: the Asset optimization feature page's Animated and skinned models and its Techniques guide's Skins and animations.
+
+### Toolkit 3.11.0 (Gibbous)
+
+**Added**
+
+- `animations/`, a new asset category: `ualHumanoid`, 73 clips of Quaternius' Universal Animation Library 1 and 2 (CC0) on its 65-bone skeleton, with root motion on `root`, in one clip GLB (1.23 MB, 292 KiB gzipped); `ualHumanoid_gapClips`, 23 movement clips the library lacks, test quality (walk and jog starts, at 90° and 180° too, stops per planted foot, jog pivots, crouch turns, a running take-off, a tumble loop, a get-up from the front), with their `.blend` source to improve by hand; `animations/CREDITS.md`.
+- `models/characters/`: `ualMannequin` (Quaternius' mannequin, 13,744 triangles), `aekashaMannequin` (our low-poly segmented mannequin in the brand's colours, 1,404 triangles), both on the library's skeleton with no clips, and `mpfbHuman` (an MPFB 2 human, 31,820 triangles, textured, MPFB's 163-bone skeleton with face and toe bones in an A-pose) with `mpfbHumanClips` and `mpfbHumanGapClips`, the library's and the gap clips retargeted onto it; each humanoid's bone roles in a provisional `<id>.rig.json`.
+- The non-human tests: `models/machines/roboticArm` (rigid skinning, 8 bones, a claw: idle, reach and grab, pick and place), `models/creatures/tentacle` (smooth weights along 12 bones and a `pulse` morph target keyed with them), `models/creatures/horse` (Quaternius' quadruped re-rigged as plain FK, its 13 clips baked, the weights fitted to 4 influences) and `models/props/treasureChest` (node animation: a hinged lid, open, close, rattle); `models/CREDITS.md`.
+
+### Project
+
+**Added**
+
+- The asset pipeline's animation step (`devTools/assetPipeline/gltfAnimation.ts`: the keep-list, the cubic bake, the constant strip, the bounded resample `gltfResample.ts`, shared sampler accessors), the manifest (`gltfAnimationManifest.ts`), the skin weights rounded per vertex before quantizing with a check of the result (`gltfWeights.ts`; gltf-transform's own renormalization can wrap a weight, `docs/issues/i265_gltf-transform-weight-renormalization-wrap.md`), and a file without meshes compressed with meshopt's filters alone (keeping its skin); their tests.
+- The Blender build scripts in `devTools/blender/`: `buildUalHumanoid.py` (the library, its gap clips, the two mannequins), `buildMpfbHuman.py` (the human and its retargeted clips), `buildAnimationTests.py` (the four non-human tests), with their modules (`exportGlb.py`, the shared exporter settings; `retarget.py`, retargeting for any rig; `clipSynthesis.py`, `gapClips.py`, `clipCheck.py`; `modelParts.py` and a module per model) and the playback checks `checkUalPlayback.py` and `checkAnimationTests.py`.
+- The layout rules of `animations/<setId>/` and both `CREDITS.md` files; `.gitignore` keeps the downloads (`source/raw/`) out under `animations/` and `models/`.
+- The `blender-assets` skill's Rigs and animation.
+
 ## 2026-12-06 — p846_character-assets-in-json (p846 Phases 1-8)
 
 Characters as data (p846, the p840 epic's sixth and last child). A `*.character.json` names a character's controller and its config, its brain, its visual and its world bounds; a scene JSON's `characters` places them, each with its app id, pose and an optional brain of its own. The scene load makes them before its first step, so a character course declared in JSON replays its recorded inputs step for step as the code-made one did. The Character controls tab creates character assets and saves a JSON character's tuned config into its JSON.
