@@ -1,4 +1,4 @@
-Status: in progress | Phases 0-1 implemented
+Status: in progress | Phases 0-2 implemented
 Category: Animation, Assets
 Epic: p380_animation-epic.md
 Blocks: p383_animation-editor-view.md, p384_animation-graph.md
@@ -405,9 +405,11 @@ Found for Phase 2:
 - The animation manifest's rest pose is off for a node without a scale. MPFB's `root` reads a z
   scale of 0.999996 where the file has none (1). The extraction reads the parsed nodes and is
   right. The likely cause is a decomposition in the manifest's build; fixed in the pipeline in this
-  plan (Phase 2, step 5).
+  plan (Phase 2, step 5). **Found in step 5:** no decomposition. The source has that scale
+  (1, 0.99999994, 0.9999962), and gltf-transform's writer leaves out a TRS within 1e-5 of its
+  default, so the output has none: the manifest described the document, not the file.
 
-### Phase 2: The feature, the spawn and the bounds
+### Phase 2: The feature, the spawn and the bounds — done
 
 1. `animation()` (`AnimationFeature.ts`, `index.ts` on `aekasha/animation`, its `tsconfig.json`
    path and alias in `devTools/aliases.ts`, `ENGINE_FEATURE_FACTORIES`, the template's feature
@@ -512,6 +514,33 @@ As built (step 4):
   `yarn verify:scenes`).
 - Tests: `PresentationClock.test.ts`, `PhysicsPresentationClock.test.ts` (the advance in
   seconds, the resets and step backs, null while not stepping), `AnimationSystem.test.ts`.
+
+As built (step 5):
+
+- **The cause:** MPFB's source GLB has `root`'s scale (1, 0.99999994, 0.9999962), and
+  gltf-transform 4.5.1's `NodeIO` writes a node's translation, rotation or scale only when a
+  component is more than 1e-5 from its default (`MathUtils.eq`), so the encoded file has none (1).
+  The manifest, built on the document right before the write, read the document's value. The
+  extraction reads the file and was right.
+- **The fix** (`gltfAnimationManifest.ts`' `asWritten`): the manifest applies the writer's rule
+  before its rounding, so it describes the file as written; `ANIMATION_MANIFEST_FORMAT_VERSION` 2.
+  `yarn assets` rebuilt the 11 GLBs with skins or clips: the outputs are byte for byte the same
+  (only the lock's keys moved), and the manifests changed only in the three MPFB files, four
+  values each (a 0.999996, two 0.999999 and a 0.999998, now 1).
+- Test: `gltfAnimationManifest.test.ts` (a scale a hair off 1 read as the default; a translation
+  with a 4e-6 component kept whole, another of its components past the tolerance; a scale 2e-5
+  off kept; the manifest of the written file read back equal to the document's).
+
+Verification (2026-12-08): `yarn verify:scenes`, 90 scenes × the six configurations, WebGPU in the
+Windows Chrome 157 (AMD RDNA 3). Every case differed only in its system order (`APP_RENDER_SYNC`
+gained `animationSystem@-0.4`), but three: `exampleEcs` `workerMsg`'s snapshot (a timing flake: its
+re-run matched on all four targets), and `testDebugScene`'s debugger shots of the About window (the
+versions since its baseline) and the GPU memory panel (its peaks since boot). No snapshot or
+physics hash moved with step 3's culling change. `skinnedBounds` and Phase 0's `animationBench`
+were new (the test bridge's fixed 1/60 s frames make their frame clock reproducible). Then
+`yarn verify:scenes --update` recorded all 401 cases. The user checked `skinnedBounds` in WebGPU:
+no model vanishes while a part of it is in view, and the shadows of the ones just off the view
+stay.
 
 ### Phase 3: The evaluator and the clip player
 

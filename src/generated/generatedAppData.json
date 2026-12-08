@@ -20489,7 +20489,7 @@
             "out": 359472
           },
           "__animation": {
-            "version": 1,
+            "version": 2,
             "nodes": [
               {
                 "name": "index_04_leaf_l",
@@ -21974,7 +21974,7 @@
             "out": 127440
           },
           "__animation": {
-            "version": 1,
+            "version": 2,
             "nodes": [
               {
                 "name": "BackHoof.L",
@@ -23285,7 +23285,7 @@
             "out": 23978
           },
           "__animation": {
-            "version": 1,
+            "version": 2,
             "nodes": [
               {
                 "name": "finger_l",
@@ -23568,7 +23568,7 @@
             "out": 31556
           },
           "__animation": {
-            "version": 1,
+            "version": 2,
             "nodes": [
               {
                 "name": "tentacle_12",
@@ -64843,7 +64843,7 @@
         "out": 0
       },
       "__animation": {
-        "version": 1,
+        "version": 2,
         "nodes": [
           {
             "name": "index_04_leaf_l",
@@ -67576,7 +67576,7 @@
         "out": 0
       },
       "__animation": {
-        "version": 1,
+        "version": 2,
         "nodes": [
           {
             "name": "index_04_leaf_l",
@@ -69572,7 +69572,7 @@
         "out": 41078
       },
       "__animation": {
-        "version": 1,
+        "version": 2,
         "nodes": [
           {
             "name": "index_04_leaf_l",
@@ -71069,7 +71069,7 @@
         "out": 6482158
       },
       "__animation": {
-        "version": 1,
+        "version": 2,
         "nodes": [
           {
             "name": "toe1-2.L",
@@ -73420,7 +73420,7 @@
             "scale": [
               1,
               1,
-              0.999998
+              1
             ]
           },
           {
@@ -73860,7 +73860,7 @@
             ],
             "scale": [
               1,
-              0.999999,
+              1,
               1
             ]
           },
@@ -73965,7 +73965,7 @@
             ],
             "scale": [
               1,
-              0.999999,
+              1,
               1
             ]
           },
@@ -74491,7 +74491,7 @@
             "scale": [
               1,
               1,
-              0.999996
+              1
             ]
           },
           {
@@ -74738,7 +74738,7 @@
         "out": 0
       },
       "__animation": {
-        "version": 1,
+        "version": 2,
         "nodes": [
           {
             "name": "toe1-2.L",
@@ -77089,7 +77089,7 @@
             "scale": [
               1,
               1,
-              0.999998
+              1
             ]
           },
           {
@@ -77529,7 +77529,7 @@
             ],
             "scale": [
               1,
-              0.999999,
+              1,
               1
             ]
           },
@@ -77634,7 +77634,7 @@
             ],
             "scale": [
               1,
-              0.999999,
+              1,
               1
             ]
           },
@@ -78160,7 +78160,7 @@
             "scale": [
               1,
               1,
-              0.999996
+              1
             ]
           },
           {
@@ -79649,7 +79649,7 @@
         "out": 0
       },
       "__animation": {
-        "version": 1,
+        "version": 2,
         "nodes": [
           {
             "name": "toe1-2.L",
@@ -82000,7 +82000,7 @@
             "scale": [
               1,
               1,
-              0.999998
+              1
             ]
           },
           {
@@ -82440,7 +82440,7 @@
             ],
             "scale": [
               1,
-              0.999999,
+              1,
               1
             ]
           },
@@ -82545,7 +82545,7 @@
             ],
             "scale": [
               1,
-              0.999999,
+              1,
               1
             ]
           },
@@ -83071,7 +83071,7 @@
             "scale": [
               1,
               1,
-              0.999996
+              1
             ]
           },
           {
@@ -83705,7 +83705,7 @@
         "out": 359472
       },
       "__animation": {
-        "version": 1,
+        "version": 2,
         "nodes": [
           {
             "name": "index_04_leaf_l",
@@ -85191,7 +85191,7 @@
         "out": 127440
       },
       "__animation": {
-        "version": 1,
+        "version": 2,
         "nodes": [
           {
             "name": "BackHoof.L",
@@ -86503,7 +86503,7 @@
         "out": 31556
       },
       "__animation": {
-        "version": 1,
+        "version": 2,
         "nodes": [
           {
             "name": "tentacle_12",
@@ -86918,7 +86918,7 @@
         "out": 23978
       },
       "__animation": {
-        "version": 1,
+        "version": 2,
         "nodes": [
           {
             "name": "finger_l",
@@ -87252,7 +87252,7 @@
         "out": 18858
       },
       "__animation": {
-        "version": 1,
+        "version": 2,
         "nodes": [
           {
             "name": "Lid",

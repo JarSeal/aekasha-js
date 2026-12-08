@@ -67,6 +67,24 @@ export const readClipFrameRates = (doc: Document): ClipFrameRates => {
   return rates;
 };
 
+/** A TRS default, as glTF has it */
+const DEFAULT_TRANSLATION = [0, 0, 0];
+const DEFAULT_ROTATION = [0, 0, 0, 1];
+const DEFAULT_SCALE = [1, 1, 1];
+/** gltf-transform's writer's tolerance (its `MathUtils.eq` default, 4.5.1) */
+const WRITE_TOLERANCE = 1e-5;
+
+/**
+ * A node's translation, rotation or scale as the written file has it: gltf-transform's writer
+ * leaves one out when every component is within 1e-5 of its default (4.5.1's `NodeIO`, writing
+ * `json.nodes`: re-check on a gltf-transform update), so a reader of the file gets the default.
+ * MPFB's `root` has a scale of (1, 0.99999994, 0.9999962) in its source and none in the output
+ */
+const asWritten = <T extends number[]>(values: T, defaults: number[]): T =>
+  values.every((value, i) => Math.abs(value - defaults[i]) <= WRITE_TOLERANCE)
+    ? (defaults.slice() as T)
+    : values;
+
 const getDepth = (node: Node) => {
   let depth = 0;
   for (let parent = node.getParentNode(); parent; parent = parent.getParentNode()) depth++;
@@ -166,7 +184,9 @@ const describeClip = (
 
 /**
  * The manifest of a document with skins or animations (null without either), as it will be
- * written: its node indices are `root.listNodes()`' (the order NodeIO writes them in).
+ * written: its node indices are `root.listNodes()`' (the order NodeIO writes them in), and a
+ * rest translation, rotation or scale NodeIO leaves out (within 1e-5 of its default) is the
+ * default.
  * @param frameRates The clips' source key rates (`readClipFrameRates`); a clip without one gets
  * its rate from the document as it is
  */
@@ -227,9 +247,9 @@ export const buildAnimationManifest = (
       name: node.getName(),
       index: fileIndices.get(node)!,
       parent: toIndex(node.getParentNode()),
-      translation: roundAll(node.getTranslation(), 6),
-      rotation: roundAll(node.getRotation(), 6),
-      scale: roundAll(node.getScale(), 6),
+      translation: roundAll(asWritten(node.getTranslation(), DEFAULT_TRANSLATION), 6),
+      rotation: roundAll(asWritten(node.getRotation(), DEFAULT_ROTATION), 6),
+      scale: roundAll(asWritten(node.getScale(), DEFAULT_SCALE), 6),
     })),
     skins: skinEntries,
     root: toIndex(rootNode),

@@ -52,6 +52,29 @@ describe('buildAnimationManifest', () => {
     ]);
   });
 
+  it('a rest TRS within 1e-5 of its default is the default, as NodeIO writes the file', async () => {
+    const rig = createRig({ skin: true });
+    // MPFB's root: a scale a hair off 1, which NodeIO leaves out of the file
+    rig.nodes.root.setScale([1, 0.99999994, 0.9999962]).setTranslation([0, 4e-6, 0.5]);
+    rig.nodes.hips.setRotation([0, 0.3, 0, Math.sqrt(1 - 0.09)]).setScale([1, 1, 0.99998]);
+    const manifest = buildAnimationManifest(rig.doc)!;
+    const rest = (name: string) => {
+      const { translation, rotation, scale } = manifest.nodes.find((node) => node.name === name)!;
+      return { translation, rotation, scale };
+    };
+    expect(rest('root')).toEqual({
+      translation: [0, 0.000004, 0.5],
+      rotation: [0, 0, 0, 1],
+      scale: [1, 1, 1],
+    });
+    // Past the tolerance: kept as it is
+    expect(rest('hips').scale).toEqual([1, 1, 0.99998]);
+    // The written file read back gives the same manifest
+    const io = new NodeIO().setLogger(new Logger(Logger.Verbosity.SILENT));
+    const written = await io.readBinary(await io.writeBinary(rig.doc));
+    expect(buildAnimationManifest(written)!.nodes).toEqual(manifest.nodes);
+  });
+
   it("keeps the source's frame rate through the animation step", async () => {
     const rig = createRig();
     // Only the root's straight line moves: resample leaves its two ends

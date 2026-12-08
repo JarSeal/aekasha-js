@@ -3,14 +3,15 @@ import { z } from 'zod';
 // The animation manifest (p380 D5, p381 Phase 1): what an imported GLB's skeletons and clips are,
 // written by the asset pipeline (devTools/assetPipeline/gltfAnimationManifest.ts) with the
 // output's lock entry and into the development data, so tools read a file's bones and clips
-// without parsing it. Import-free but zod: the pipeline builds it in Node.
+// without parsing it. Import-free but zod: the pipeline builds it in Node. Version 2 (p382 Phase
+// 2): a rest TRS the writer leaves out (within 1e-5 of its default) is the default.
 
 /**
  * Bump on a change to {@link AnimationManifestSchema} or to how it's computed: in the asset
  * pipeline's cache key of a GLB with skins or animations, so those are built again.
  * @internal
  */
-export const ANIMATION_MANIFEST_FORMAT_VERSION = 1;
+export const ANIMATION_MANIFEST_FORMAT_VERSION = 2;
 
 const Vec3Schema = z.tuple([z.number(), z.number(), z.number()]);
 
