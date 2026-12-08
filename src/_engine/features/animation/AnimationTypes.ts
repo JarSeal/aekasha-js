@@ -21,9 +21,10 @@ export type AnimationRig = {
 /**
  * A skinned import's spawned instance (the `ANIMATION` component, made by `spawnImportedAsset`
  * with the `animation()` feature): one set of bones its skinned meshes share, a three `Skeleton`
- * per skin over them, and its pose. The bones skip three's matrix updates: their world matrices
- * are written from the pose (their `position`, `quaternion` and `scale` aren't, so read a bone's
- * local transform from `pose`). Read it; don't add it.
+ * per skin over them, and its pose. The bones are outside the scene graph and skip three's matrix
+ * updates: their `matrixWorld` is written from the pose, in the instance root's space (their
+ * `position`, `quaternion` and `scale` aren't, so read a bone's local transform from `pose`, and
+ * three's `getWorldPosition` gives the root-space one). Read it; don't add it.
  */
 export type AnimationData = {
   /** The import it was spawned from. */
@@ -38,7 +39,8 @@ export type AnimationData = {
   readonly meshEntityIds: readonly number[];
   /** 10 floats per bone: its local translation, rotation and scale, as the rig's `restTRS`. */
   readonly pose: Float32Array;
-  /** 16 floats per bone (column-major): its world matrix from `pose`, as written into the bone's
-   * `matrixWorld`. */
+  /** 16 floats per bone (column-major): its matrix from `pose` in the instance root's space, as
+   * written into the bone's `matrixWorld` (the skinned meshes bind in that space, so the root's
+   * own transform places them). A bone's world matrix is the root's world matrix × this. */
   readonly worldMatrices: Float32Array;
 };

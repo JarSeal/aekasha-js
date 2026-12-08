@@ -78,6 +78,16 @@ the `animation()` feature (p380 D2).
   their `position` / `quaternion` / `scale` aren't written (through three's setters that cost a
   third of the spike's time). Code that reads a bone's local transform reads the pose buffer;
   a bone's world matrix is current after `ANIMATION` (p380 D3).
+  **Amended (Phase 2 step 2, the user's call 2026-12-08): the bones' matrices are in the instance
+  root's space**, `computeRigWorldMatrices`' output as it is: each skinned mesh is bound with an
+  identity bind matrix in three's `detached` mode at identity under the root, so the root's own
+  world matrix (and D6's presentation offset node, between the root and the mesh) places the
+  skin. Moving the character moves its skin without a bone write (an instance whose evaluation
+  p388 skips or throttles still follows its body), and it saves a multiply a bone. A bone's world
+  matrix is `root.matrixWorld × bone.matrixWorld`: three's `bone.getWorldPosition()` reads the
+  root-space one (its world update is off), so Phase 3's API gets `getBoneWorldMatrix`. The bones
+  aren't in the scene graph at all (r187's traversal visits a child whatever its flags, Phase 0):
+  they parent each other, the top ones parentless.
 - **E6. Props are simulation.** A node-animated prop with a collider samples its clip at
   `APP_PHYSICS_STEP` from the step index and writes kinematic targets (as `MovingPlatform` does),
   so it's deterministic and the character rides it; without a collider it animates at render time
@@ -389,7 +399,9 @@ Found for Phase 2:
   import root). E3's spawn ignores it.
 - E2's warning can't come from the flag (it's off when `animation()` isn't installed). It needs a
   skin detected without it: for instance, a `hasSkins` boolean on the worker's response, from the
-  parsed JSON. That adds to `AssetsSwitchGLTF.js`, hence the budget note above.
+  parsed JSON. That adds to `AssetsSwitchGLTF.js`, hence the budget note above. **Superseded
+  (Phase 2 step 2):** the spawn reads the registered geometry's `skinIndex` attribute on the main
+  thread (glTF requires a skin on a node whose mesh has joints), so the worker didn't change.
 - The animation manifest's rest pose is off for a node without a scale. MPFB's `root` reads a z
   scale of 0.999996 where the file has none (1). The extraction reads the parsed nodes and is
   right. The likely cause is a decomposition in the manifest's build; fixed in the pipeline in this
@@ -413,6 +425,68 @@ Found for Phase 2:
    add a test of a node without a scale (Phase 1's As built; the user's call, 2026-12-08: fix it
    in this plan, not as an issue).
 
+As built (steps 1-2):
+
+- **The feature** (`AnimationFeature.ts`): `animation()`, id `animation`, no `requires`; its
+  install registers the import extension (`read`, the main-thread extraction's lazy chunk, which
+  also turns on the worker's `readAnimation`; `loadSpawnSkinsAsync`, the skin spawn's lazy chunk)
+  and the `ANIMATION` hooks (`onRemoveComponent`, `onDeleteEntity`: the skeletons' `dispose`). The
+  entry `aekasha/animation` exports `animation`, `AnimationData`, `AnimationRig`.
+- **`ANIMATION`** (`CORE_ANIMATION`, `AnimationTypes.ts`' `AnimationData`): `importId`, `rig` (the
+  import's, shared by its instances: names, parents, rest TRS), `bones` (by rig index),
+  `skeletons` (one per skin of the file), `meshEntityIds`, `pose` (10 floats a bone),
+  `worldMatrices` (16 a bone, root space). E3's "one skeleton per instance" is one set of bones
+  per instance and a three `Skeleton` per skin over them (a `Skeleton` holds a skin's joint order
+  and inverse bind matrices: a body and its clothes as two skins share the bones). The player and
+  the previous pose come with Phase 3.
+- **The seam:** `ImportAnimationExtension.loadSpawnSkinsAsync() → (spawn: ImportSkinsSpawn) =>
+  void`. `spawnImportedAsset` awaits it before it creates anything (only for an import whose
+  skins have primitives), so the skinned meshes are bound right after they're made, before any
+  other await: none is drawn unbound. The import record keeps the extraction
+  (`getImportedAnimation`) and logs its warnings.
+- **The spawn** (`SpawnImported.ts`, `AnimationSpawn.ts`): a skinned piece is a `SkinnedMesh`
+  made by `addMeshEntity` (the kernel's mesh entity creation) in the instance's root group at
+  identity (its node offset and its `meshProps` transform fields ignored), no physics or merge
+  (warned when its custom props ask). The root is the spawn's group with `group`, else a group
+  entity of its own at the root transform (the app id prefix's), returned as
+  `SpawnImportedResult.animationEntityId`. `spawnSkinnedInstance` makes the bones
+  (`matrixAutoUpdate` and `matrixWorldAutoUpdate` off), the skeletons, binds each mesh (identity,
+  `detached`), writes the rest pose's matrices (`writeBoneMatrices`, which Phase 3 calls each
+  frame) and adds `ANIMATION` to the root. Without `animation()`, a geometry with `skinIndex` warns
+  (E2) and spawns as before.
+- Tests: `AnimationSpawn.test.ts` (a two-bone rig through the real feature: the root group, the
+  bones, the binding, the rest pose skinning to the bind pose and following the root, a turned
+  bone against three's CPU skinning, `group`, the dispose), `SpawnImported.test.ts` (E2).
+
+As built (step 3):
+
+- **The skinned bounds** (`SkinnedBounds.ts`' `getSkinnedBoundingSphere`): a geometry's vertices
+  skinned by its rig's rest pose with `RigMatrices.ts` (positions, joints and weights read as
+  floats, a quantized or 8-bit attribute denormalized), the sphere around them (the box's centre,
+  the farthest vertex) grown by `SKINNED_BOUNDS_MARGIN` (1.4), cached per geometry and skin
+  (`WeakMap`s: an import's copies share one). The spawn sets a clone as each `SkinnedMesh`'s
+  `boundingSphere`, so three's culling (the camera's and the shadow map's) is on with the
+  mesh's default and never calls `computeBoundingSphere`. The margin is a constant: E4's "rig
+  option" waits for a runtime rig asset (p380 D5's `*.rig.json`, read at runtime from p384).
+- **The culling's centre** (`ObjectFrustumCullingSystem.ts`' `getMeshWorldBoundingSphere`, the
+  kernel fix): a mesh's sphere is applied by its world matrix, so its centre counts (a geometry
+  whose origin is at its base) and the parents' scale too; a `SkinnedMesh` uses its own sphere
+  when set (never computing one), else its geometry's. Every mesh with an off-centre geometry
+  under the ECS culling or the spatial feature's light culling is measured right now.
+- **The check scene** `skinnedBounds` (`src/app/scenes/skinnedBounds/`, a debug scene):
+  `ualMannequin`, `horse`, `roboticArm` and `tentacle` at their rest pose, each walking across
+  the fixed camera's view and out of it on its own lane (the frame clock), the sun low from the
+  left, `ecsFrustumCullingEnabled` on their meshes. `_dbg__skinnedBounds.ts` draws each skinned
+  mesh's world sphere as a wireframe and, in a column that stays in view, each model's skinned
+  meshes in view (`TAG_FRUSTUM_CULLED`). Seen in the WebGL2 fallback (SwiftShader, WSL2): no
+  errors; the mannequin at its true 1.83 m in a T-pose (the dequantization through the inverse
+  bind matrices); the shadows; the column's states. The mannequin has two skinned meshes, the
+  horse eight.
+- Tests: `SkinnedBounds.test.ts` (int16-normalized positions with the dequantization in the
+  inverse bind matrices, the cache, a geometry without skin attributes),
+  `ObjectFrustumCullingSystem.test.ts` (an off-centre geometry under a rotated and moved parent;
+  a `SkinnedMesh`'s own sphere, never computed), `AnimationSpawn.test.ts` (the spawned sphere).
+
 ### Phase 3: The evaluator and the clip player
 
 1. The sampler (LINEAR, STEP; rotations normalized), blends, the bone write (E5, E7), in pure
@@ -422,7 +496,9 @@ Found for Phase 2:
    a boxed double: re-run the bench (Phase 5 step 4) when the evaluator lands.
 2. The player: `playClip(entity, clip, { loop: 'LOOP' | 'PING_PONG' | 'ONCE', speed, from,
    fadeIn })`, `setClipTime`, `setClipWeight`, `crossFadeTo`, `pauseAnimation` / `resume`,
-   events at a clip's end and loop. Names follow the coding standards (`create` / `delete`,
+   events at a clip's end and loop. `getBoneWorldMatrix(entity, bone, out)`: a bone's world matrix
+   (the root's × the bone's root-space one, E7 amended), for sockets, attachments and IK targets.
+   Names follow the coding standards (`create` / `delete`,
    `on*` returning the remover); the API's exact shape is settled in this phase and documented.
 3. Morph target tracks (the tentacle's pulse).
 4. Notifies from the clip (a name at a time) through `onAnimationNotify`, presentation side (a

@@ -296,6 +296,14 @@ export const sceneFileObjects: {
       }
     ).scene({ sceneData, assets });
   },
+  skinnedBounds: async ({ sceneData, assets }) => {
+    const module = await import('../app/./scenes/skinnedBounds/skinnedBounds.ts');
+    await (
+      module as {
+        scene: (sceneData: { sceneData: SceneData; assets: ScenePrimitiveAssets }) => Promise<void>;
+      }
+    ).scene({ sceneData, assets });
+  },
   skyShowcase: async ({ sceneData, assets }) => {
     const module = await import('../app/./scenes/skyShowcase/skyShowcase.ts');
     await (

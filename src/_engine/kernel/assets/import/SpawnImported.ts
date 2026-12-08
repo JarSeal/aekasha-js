@@ -5,16 +5,23 @@ import { ComponentType } from '../../ecs/ECSCoreComponents';
 import { addToGroupEntity, createGroupEntity } from '../../scene/Group';
 import { getGeometryRegistry } from '../Geometry';
 import { getMaterial } from '../Material';
-import { createMeshEntity, type MeshProps } from '../../mesh/Mesh';
+import {
+  addMeshEntity,
+  createMeshEntity,
+  resolveMeshAssets,
+  type MeshProps,
+} from '../../mesh/Mesh';
 import { parseCustomProps } from './CustomProps';
 import {
+  getImportAnimation,
   getImportInstancesSpawn,
   getImportPhysicsSpawn,
   type ImportInstancesSpawn,
+  type ImportSkinsSpawn,
   warnMissingImportExtension,
 } from './ImportExtensions';
 import { groupImportPhysicsNodes } from './ImportPhysicsGroups';
-import { getImportedAsset, retagImportedAsset } from './ImportRegistry';
+import { getImportedAnimation, getImportedAsset, retagImportedAsset } from './ImportRegistry';
 import type {
   ImportedAssetManifest,
   ImportedGeometryInfo,
@@ -134,6 +141,52 @@ const toWorldInstances = (node: ImportSpawnNode, matrices: Float32Array) => {
   return world;
 };
 
+/** A skinned piece's mesh entity: a `SkinnedMesh`, unbound (the animation extension binds it),
+ * in its instance's root group at identity (glTF ignores a skinned mesh node's own transform, and
+ * so do its `meshProps`' transform fields), never merged */
+const createSkinnedMeshEntity = (
+  node: ImportSpawnNode,
+  meshProps: Partial<MeshProps> | undefined,
+  opts: {
+    params: SpawnImportedParams;
+    material: MeshProps['mat'];
+    appId: string | undefined;
+    rootEntityId: number;
+  }
+) => {
+  const { params, appId } = opts;
+  const {
+    geo,
+    mat,
+    matOverrides,
+    merge: _merge,
+    physics: _physics,
+    position: _position,
+    rotation: _rotation,
+    quaternion: _quaternion,
+    scale: _scale,
+    ...props
+  } = meshProps ?? {};
+  const assets = resolveMeshAssets(
+    { geo: geo ?? node.info.geometryId, mat: mat ?? opts.material, matOverrides, appId },
+    appId,
+    'spawnImportedAsset'
+  );
+  const mesh = new THREE.SkinnedMesh(assets.geo, assets.mat);
+  const entityId = addMeshEntity(
+    mesh,
+    {
+      ...props,
+      castShadow: props.castShadow ?? params.castShadow,
+      receiveShadow: props.receiveShadow ?? params.receiveShadow,
+      appId,
+    },
+    { ...params.entityOpts, appId, doNotAddToScene: true }
+  );
+  addToGroupEntity(opts.rootEntityId, mesh);
+  return { entityId, mesh };
+};
+
 const getMeshProps = (
   params: SpawnImportedParams,
   info: ImportedGeometryInfo,
@@ -159,6 +212,11 @@ const getMeshProps = (
  * draws the geometry once, at the node. A point cloud (`aekScatterPoints`) spawns nothing: it's a scatter's data.
  * With `group`, the pieces are children of one group entity at the root transform instead (their
  * physics, GPU instances and merges left out), so moving it moves them all.
+ * A skinned piece (the `animation()` feature) is a `SkinnedMesh` in the instance's root group (the
+ * spawn's group, else one of its own at the root transform, `animationEntityId`) at identity,
+ * without physics or a merge; the root gets the `ANIMATION` component (its bones, skeletons and
+ * pose), the bones at the rest pose. Without `animation()` it's a plain mesh, unskinned, with a
+ * warning.
  * @param manifestOrId an import's manifest, or the id of an imported asset
  * @param params the root transform, the material, and the mesh and physics overrides
  * @returns the created entities (none, with an error logged, for an id that isn't imported)
@@ -191,13 +249,35 @@ export const spawnImportedAsset = async (
   // Claimed for the scene spawning it (its collider-only geometries take no refs), see AssetOwners
   retagImportedAsset(manifest.id);
 
+  // The skinned pieces (the animation extension, `animation()`): its skin spawn is loaded before
+  // anything is made, so they're bound as they're made, never drawn unbound
+  const animationExtension = getImportAnimation();
+  const animation = animationExtension ? getImportedAnimation(manifest.id) : null;
+  const skinnedGeometries = new Set(animation?.skins.flatMap(({ primitives }) => primitives));
+  const spawnSkins =
+    animationExtension && skinnedGeometries.size
+      ? await animationExtension.loadSpawnSkinsAsync()
+      : null;
+
   const { group: isGrouped } = params;
   // A group is at the root transform, its pieces under it at their own
   const nodes = toSpawnNodes(manifest, isGrouped ? { ...params, transform: undefined } : params);
+  const skinnedNodes = new Set(
+    nodes.filter(
+      (node) =>
+        !node.info.instances && skinnedGeometries.has(manifest.geometries.indexOf(node.info))
+    )
+  );
+  if (!animationExtension && nodes.some((node) => node.geometry.getAttribute('skinIndex'))) {
+    warnMissingImportExtension(
+      'animation',
+      'spawnImportedAsset (a skinned mesh; spawned unskinned, in its bind pose)'
+    );
+  }
   let appIdPrefix: string | undefined = params.entityOpts?.appId ?? manifest.id;
   if (
     (nodes.length && getEntityIdByAppId(`${appIdPrefix}/${nodes[0].localName}`) !== undefined) ||
-    (isGrouped && getEntityIdByAppId(appIdPrefix) !== undefined)
+    ((isGrouped || skinnedNodes.size) && getEntityIdByAppId(appIdPrefix) !== undefined)
   ) {
     lwarn(
       `spawnImportedAsset: entities with the appId prefix "${appIdPrefix}" already exist, so this spawn of "${manifest.id}" gets generated appIds. Pass a distinct entityOpts.appId for stable ones.`
@@ -224,6 +304,11 @@ export const spawnImportedAsset = async (
 
   const groupEntityId = isGrouped ? createImportGroup(params, appIdPrefix) : undefined;
   if (isGrouped) warnGroupedLeftOut(manifest.id, nodes);
+  // The skinned instance's root: the spawn's group, else a group of its own at the root transform
+  const animationEntityId = skinnedNodes.size
+    ? groupEntityId ?? createImportGroup(params, appIdPrefix)
+    : undefined;
+  const skinnedMeshes: ImportSkinsSpawn['meshes'] = [];
 
   const meshEntityIds: number[] = [];
   const spawnInstances = isGrouped ? null : getImportInstancesSpawn();
@@ -267,6 +352,23 @@ export const spawnImportedAsset = async (
         'spawnImportedAsset (a node of GPU instances; drawn once, at the node)'
       );
     }
+    if (skinnedNodes.has(node) && animationEntityId !== undefined) {
+      if (node.props.isPhysObj || node.props.merge) {
+        lwarn(
+          `spawnImportedAsset: node "${node.info.nodeName}" of import "${manifest.id}" is skinned, which gets no physics or merge (its custom props ask for them): ignored.`
+        );
+      }
+      const { entityId, mesh } = createSkinnedMeshEntity(node, meshProps, {
+        params,
+        material,
+        appId,
+        rootEntityId: animationEntityId,
+      });
+      node.entityId = entityId;
+      meshEntityIds.push(entityId);
+      skinnedMeshes.push({ entityId, mesh, geometryIndex: index });
+      return;
+    }
     if (node.props.isPhysObj && !node.props.keepMesh) return;
     const hasTransformOverride = Boolean(meshProps?.rotation || meshProps?.quaternion);
     node.entityId = createMeshEntity(
@@ -294,6 +396,16 @@ export const spawnImportedAsset = async (
       if (object) addToGroupEntity(groupEntityId, object);
     }
   });
+  // Right after they're made, before any await: no frame draws them unbound
+  if (spawnSkins && animation && animationEntityId !== undefined) {
+    spawnSkins({
+      importId: manifest.id,
+      animation,
+      rootEntityId: animationEntityId,
+      meshes: skinnedMeshes,
+      world: getECSWorld(),
+    });
+  }
   if (spawnInstances && instanceSpawns.length) {
     // Their code loads with the first: each node's cells go in at its place, the last first
     const cells = await Promise.all(instanceSpawns.map(({ spawn }) => spawnInstances(spawn)));
@@ -304,9 +416,10 @@ export const spawnImportedAsset = async (
 
   // The physics extension (`physics()`) spawns the bodies and colliders the nodes describe
   let physicsEntityIds: number[] = [];
-  const physicsNodes = instancedNodes.size
-    ? nodes.filter((node) => !instancedNodes.has(node))
-    : nodes;
+  const physicsNodes =
+    instancedNodes.size || skinnedNodes.size
+      ? nodes.filter((node) => !instancedNodes.has(node) && !skinnedNodes.has(node))
+      : nodes;
   if (!isGrouped && physicsNodes.some((node) => node.props.isPhysObj)) {
     const spawnPhysics = getImportPhysicsSpawn();
     if (spawnPhysics) {
@@ -322,5 +435,6 @@ export const spawnImportedAsset = async (
     meshEntityIds,
     physicsEntityIds,
     ...(groupEntityId !== undefined ? { groupEntityId } : {}),
+    ...(animationEntityId !== undefined ? { animationEntityId } : {}),
   };
 };

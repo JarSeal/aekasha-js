@@ -1,0 +1,82 @@
+{
+  "$schema": "../../../../.schemas/scene.schema.json",
+  "id": "skinnedBounds",
+  "sceneFile": "./scenes/skinnedBounds/skinnedBounds.ts",
+  "isDebugScene": true,
+  "name": "Skinned bounds (p382)",
+  "description": "p382 Phase 2's check of the skinned imports' bounds (E4): ualMannequin, horse, roboticArm and tentacle, each a skinned instance at its rest pose, walking across the camera's view and out of it on its own lane. Each skinned mesh's sphere is its bind pose's grown by a margin, set at the spawn, so three's culling never skins it on the CPU: a model must never vanish while a part of it is in view, and with the sun low from the left a model just off the left edge still casts its shadow into view. The debug overlay draws each sphere and the ECS culling's state (TAG_FRUSTUM_CULLED) above it.",
+  "cameras": [
+    {
+      "camProps": {
+        "type": "PERSPECTIVE",
+        "fov": 50,
+        "near": 0.1,
+        "far": 200,
+        "position": { "x": 0, "y": 2.2, "z": 11 },
+        "lookAtPoint": { "x": 0, "y": 1, "z": 0 },
+        "active": true
+      },
+      "entityOpts": {
+        "appId": "skinnedBoundsCamera",
+        "debugData": {
+          "name": "Skinned bounds camera",
+          "description": "Fixed, framing the lanes: the models walk past its view's edges."
+        }
+      }
+    }
+  ],
+  "lights": [
+    {
+      "lightProps": { "type": "AMBIENT", "color": "#dfe8ff", "intensity": 0.6 },
+      "entityOpts": { "appId": "skinnedBoundsAmbient" }
+    },
+    {
+      "lightProps": {
+        "type": "DIRECTIONAL",
+        "color": "#fff2d9",
+        "intensity": 3,
+        "position": { "x": -20, "y": 9, "z": 4 },
+        "targetPos": { "x": 0, "y": 0, "z": 0 },
+        "castShadow": true,
+        "shadowPreset": "HIGH",
+        "shadowCameraNearFar": [1, 80],
+        "shadowCameraFrustum": [-25, 25, 25, -25],
+        "shadowIntensity": 0.8
+      },
+      "entityOpts": {
+        "appId": "skinnedBoundsSun",
+        "debugData": {
+          "name": "Skinned bounds sun",
+          "description": "Low from the left, so a model just off the view's left edge casts its shadow into it."
+        }
+      }
+    }
+  ],
+  "importedAssets": ["ualMannequin", "horse", "roboticArm", "tentacle"],
+  "geometries": [
+    {
+      "id": "skinnedBoundsGroundGeo",
+      "type": "BOX",
+      "params": { "width": 60, "height": 0.2, "depth": 30 }
+    }
+  ],
+  "materials": [
+    "triplanarGrid",
+    {
+      "id": "skinnedBoundsSkin",
+      "type": "STANDARD",
+      "params": { "color": "#b9a48c", "roughness": 0.7 }
+    }
+  ],
+  "meshes": [
+    {
+      "props": {
+        "appId": "skinnedBoundsGround",
+        "geo": "skinnedBoundsGroundGeo",
+        "mat": "triplanarGrid",
+        "receiveShadow": true,
+        "position": { "x": 0, "y": -0.1, "z": 0 }
+      }
+    }
+  ]
+}

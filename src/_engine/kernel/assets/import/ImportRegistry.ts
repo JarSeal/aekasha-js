@@ -47,6 +47,9 @@ type ImportRecord = {
   hasTextures: boolean;
   /** fileName + meshIndex: an id can only be reused for the same source. */
   sourceKey: string;
+  /** The file's skins and clips, read only with the animation extension (its skins name
+   * `manifest.geometries` by index). */
+  animation: TransferableAnimation | null;
 };
 
 const imports: { [id: string]: ImportRecord } = {};
@@ -104,11 +107,14 @@ const retagImportOwner = (record: ImportRecord) => {
   }
 };
 
-const logWarnings = (manifest: ImportedAssetManifest) => {
+const logWarnings = (manifest: ImportedAssetManifest, animation: TransferableAnimation | null) => {
   for (const info of [...manifest.geometries, ...(manifest.pointClouds ?? [])]) {
     for (const warning of info.customProps.warnings) {
       lwarn(`Import "${manifest.id}" (${manifest.fileName}), node "${info.nodeName}": ${warning}`);
     }
+  }
+  for (const warning of animation?.warnings ?? []) {
+    lwarn(`Import "${manifest.id}" (${manifest.fileName}): ${warning}`);
   }
 };
 
@@ -386,13 +392,14 @@ const runImport = async (
     isPersistent: Boolean(isPersistent),
     hasTextures: Boolean(textures),
     sourceKey,
+    animation: loaded.animation,
   };
   runInAssetOwnerScope(ownerScope, () => recordAssetOwner(imports[id]));
   // The scene release drops a scene's imports through this, set by the first import: the release
   // doesn't import this module, so the glTF import path loads only with an import (p613 D4)
   setSceneImportRelease(releaseImportsOwnedBy);
   recordAssetLoadReport(`import:${id}`, { ...report, sourceUrl: url });
-  logWarnings(manifest);
+  logWarnings(manifest, loaded.animation);
   return manifest;
 };
 
@@ -481,6 +488,15 @@ export const importAssetAsync = async (
  */
 export const getImportedAsset = (id: string): ImportedAssetManifest | undefined =>
   imports[id]?.manifest;
+
+/**
+ * Returns an import's skins and clips, if it has been imported (and not released) with the
+ * animation extension and the file has some.
+ * @internal
+ * @param id import id
+ */
+export const getImportedAnimation = (id: string): TransferableAnimation | null =>
+  imports[id]?.animation ?? null;
 
 /**
  * Re-tags an import (and its geometries and textures) to the scene being loaded, for a scene that

@@ -1,4 +1,4 @@
-import { Matrix4, Vector3 } from 'three/webgpu';
+import { BufferAttribute, Matrix4, Mesh, SkinnedMesh, Vector3 } from 'three/webgpu';
 import { afterEach, beforeAll, describe, expect, test, vi } from 'vitest';
 import { ECSWorld } from '../../ecs/ECS';
 import { ComponentType } from '../../ecs/ECSCoreComponents';
@@ -293,5 +293,25 @@ describe("spawnImportedAsset's group", () => {
     expect(first).toBeDefined();
     expect(groupEntityId).not.toBe(first);
     expect(fns.lwarn).toHaveBeenCalledWith(expect.stringContaining('generated appIds'));
+  });
+});
+
+describe("spawnImportedAsset's skinned pieces", () => {
+  test("without animation() a skinned piece is a plain mesh, with the feature's warning", async () => {
+    const skinned = createGeometry({ id: 'spawnTest/skinned', type: 'BOX', params: {} });
+    skinned.setAttribute(
+      'skinIndex',
+      new BufferAttribute(new Uint16Array(skinned.attributes.position.count * 4), 4)
+    );
+    const manifest = createManifest({ body: {} });
+    manifest.geometries[0].geometryId = 'spawnTest/skinned';
+    const { meshEntityIds, animationEntityId } = await spawnImportedAsset(manifest, {
+      material: 'spawnTestMat',
+    });
+    const mesh = world.getComponent(meshEntityIds[0], ComponentType.OBJECT3D)?.value;
+    expect(mesh).toBeInstanceOf(Mesh);
+    expect(mesh).not.toBeInstanceOf(SkinnedMesh);
+    expect(animationEntityId).toBeUndefined();
+    expect(fns.lwarn).toHaveBeenCalledWith(expect.stringMatching(/skinned mesh.*'animation'/));
   });
 });
