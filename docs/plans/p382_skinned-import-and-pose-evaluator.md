@@ -85,7 +85,77 @@ filtered clips) against a minimal evaluator (sample, blend, write), at 10, 50 an
 CPU ms per frame per character, GC, on WebGPU, both stats panels. Record the figures here. If the
 evaluator isn't clearly cheaper, p380 D1 is reopened with the user before Phase 2. Phase 1 ran
 first (it doesn't depend on the result); the bench runs next, before Phase 2 (the user's call,
-2026-12-08). Its evaluator can use Phase 1's `ClipFormat.ts` and `RigMatrices.ts`.
+2026-12-08).
+
+The design:
+
+- **Where it lives.** The scene `src/app/scenes/animationBench/` (`isDebugScene`), its probe
+  `_dbg__animationBench.ts`, and the CLI `devTools/bench/animationBench.ts` with its pure parts
+  `animationBenchTables.ts` (arguments, URLs, medians, tables) and their test, as `instanceStress`
+  does. The spike's evaluator is app code in the scene's folder, three-free in its sampling and
+  blending: app code reaches the engine only through an entry, and `aekasha/animation` is Phase
+  2's, so it can't import `ClipFormat.ts` or `RigMatrices.ts`. It reads three's `KeyframeTrack`
+  arrays (the same floats `ClipFormat.ts` holds) and composes matrices with three's `Matrix4`.
+  Phase 5 step 4 re-runs the bench on the real evaluator.
+- **The load.** Nothing of the import path skins yet (Phase 2), so the scene loads the encoded
+  outputs itself with three's `GLTFLoader` and the meshopt decoder, on the main thread: the URLs
+  are the development data's `__url` (`getGeneratedAppData().importedAssets`). `ualMannequin` is
+  the character (the clips' own 65-bone skeleton, 13.7k triangles), `ualHumanoid` the clips, bound
+  by bone name. `SkeletonUtils.clone` makes each instance: three objects under the scene's root,
+  no entities, `frustumCulled` off (the camera frames the whole grid on every path). Both paths
+  drop `root`'s tracks, so the characters walk in place.
+- **The workload**, the same on every path, its inputs from the instance's index and the frame
+  clock (no randomness):
+  - Two 2D blend spaces, walk and jog: the eight directions on a ring and `Idle_Loop` at the
+    centre. The point circles at a radius between 0.5 and 1, so three clips weigh at a time (the
+    triangle of the centre and two neighbours).
+  - A crossfade between them on a 4 s cycle (1.5 s each, 0.5 s fades), each instance at its own
+    phase: three clips weigh outside a fade, six inside.
+  - An upper-body layer, `Pistol_Idle_Loop`. Our evaluator weighs it per bone (0.3, 0.6, 1.0 up
+    the spine, 1 above). The mixer can't (p380 D1's table): its action is the clip filtered to
+    the spine and above, at weight 100, which the mixer's normalized sum makes nearly an override.
+  - So 4 to 7 clips sampled per character per frame, each clip at its own time from a per-instance
+    offset. `?animBenchWorkload=single` plays `Walk_Fwd_Loop` alone, `blend` the walk blend space
+    alone: the cost per clip and per blend, apart from the full graph.
+- **The paths** (`?animBenchPath=`), each one system in `APP_RENDER_SYNC` at p380 D3's slot
+  (-0.4), timed inside:
+  - `static`: the bind pose, the floor.
+  - `mixer`: an `AnimationMixer` per instance with its 19 actions playing, the weights set each
+    frame (`setEffectiveWeight`; a zero-weight action samples nothing), `mixer.update(dt)`.
+  - `eval`: the spike. Each clip with weight is sampled into a scratch pose (10 floats a bone,
+    `LINEAR` with a key cursor per track, rotations normalized) and summed into the output pose
+    by weight, per bone for the layer, quaternions with a hemisphere check, then normalized. The
+    pose is written into the bones' `position`, `quaternion` and `scale`. Nothing allocates.
+  - `eval-direct`: `eval`, then our own world matrices from the pose written into the bones'
+    `matrixWorld`, with three's traversal of the bones turned off (the top bone's
+    `matrixWorldAutoUpdate`). p380's risk 6 (three's `updateMatrixWorld` visits every bone, p388)
+    measured now.
+  - Every path then calls each instance root's `updateMatrixWorld()` inside the timing (timed
+    apart: `matricesMs`), and the roots' `matrixWorldAutoUpdate` is off, so the render doesn't
+    repeat it. `skeleton.update()` stays three's (its skinning node, at the render, the same work
+    on every path); it's in the CPU frame.
+- **The pose check.** Before measuring, the probe poses one instance per path at the same time and
+  weights and compares the bones' world positions with the mixer's. The bench prints the largest
+  gap and fails over 5 mm, so a cheaper path can't be cheaper by doing less. Some gap is expected:
+  the mixer blends rotations by successive slerps, ours by a normalized sum.
+- **The figures**, per path at 10, 50 and 100 instances, the median of `--runs 3` pages, each
+  `--warmup 120` then `--frames 300` frames on WebGPU in the debug env:
+  - The animation system's ms (`animMs`, `matricesMs`) and per character.
+  - The CPU frame (the first `MAIN` system to the first `LATE_MAIN` one, as `instanceStress`) and
+    its excess over `static`'s at the same count: the whole cost, the skeleton updates included.
+  - The CPU and GPU stats panels' figures.
+  - GC: the JS heap (CDP `Performance.getMetrics`' `JSHeapUsedSize`, every 250 ms): the rate it
+    grows at between drops (MB/s) and the drops (collections) in the window.
+- **The verdict.** p380 D1 stands when `eval` costs at most two thirds of `mixer` per character at
+  100 instances (p380's estimate was a quarter to a third) and allocates nothing per frame. Otherwise
+  the figures go to the user, and D1 is reopened before Phase 2.
+
+Sections:
+
+1. This design.
+2. The scene and its four paths, the pose check (looked at in the browser).
+3. The probe and the CLI, and the tables' test.
+4. The runs: the figures recorded here (As built) and the verdict.
 
 ### Phase 1: The worker extraction and the transfer — done
 
