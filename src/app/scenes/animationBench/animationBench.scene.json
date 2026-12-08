@@ -1,0 +1,45 @@
+{
+  "$schema": "../../../../.schemas/scene.schema.json",
+  "id": "animationBench",
+  "sceneFile": "./scenes/animationBench/animationBench.ts",
+  "isDebugScene": true,
+  "name": "Animation bench (p382)",
+  "description": "p382 Phase 0's bench (p380 D1 measured): copies of ualMannequin playing ualHumanoid's clips (two 2D blend spaces, walk and jog, a crossfade between them and an upper-body layer) on one of four paths: ?animBenchPath=static (the bind pose), mixer (three's AnimationMixer), eval (the spike evaluator) or eval-direct (the spike, its bones' world matrices written directly). ?animBenchCount=10 (1-400), ?animBenchWorkload=full|blend|single. The load checks the spike's pose against the mixer's and logs the largest gap. devTools/bench/animationBench.ts measures it.",
+  "cameras": [
+    {
+      "camProps": {
+        "type": "PERSPECTIVE",
+        "fov": 50,
+        "near": 0.1,
+        "far": 500,
+        "position": { "x": 0, "y": 3, "z": 8 },
+        "lookAtPoint": { "x": 0, "y": 0.9, "z": 0 },
+        "active": true
+      },
+      "entityOpts": {
+        "appId": "animationBenchCamera",
+        "debugData": {
+          "name": "Animation bench camera",
+          "description": "Placed by animationBench.ts at the enter: in front of the grid of characters, far enough to frame it."
+        }
+      }
+    }
+  ],
+  "lights": [
+    {
+      "lightProps": { "type": "AMBIENT", "color": "#dfe8ff", "intensity": 0.8 },
+      "entityOpts": { "appId": "animationBenchAmbient" }
+    },
+    {
+      "lightProps": {
+        "type": "DIRECTIONAL",
+        "color": "#fff2d9",
+        "intensity": 2.2,
+        "position": { "x": 6, "y": 12, "z": 10 },
+        "targetPos": { "x": 0, "y": 0, "z": 0 },
+        "castShadow": false
+      },
+      "entityOpts": { "appId": "animationBenchSun" }
+    }
+  ]
+}

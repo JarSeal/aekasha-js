@@ -1,0 +1,179 @@
+import { ECSSystemStage, getRenderer } from 'aekasha';
+import type { ECSWorld } from 'aekasha';
+import { registerStatsSource } from 'aekasha/debug';
+import {
+  animationBenchSettings,
+  animationBenchState,
+  onAnimationBenchExit,
+} from './animationBench';
+import { POSE_CHECK_LIMITS } from './animationBenchCharacters';
+
+// The animation bench's measuring (p382 Phase 0, debug env): systems at the stages' far ends
+// bracket the CPU frame (the first MAIN system to the first LATE_MAIN one: the update and the
+// render submit, the skeletons' updates in it) and the render submit (the last APP_RENDER_SYNC
+// system to the first LATE_MAIN one); the scene's own system times the animation and the
+// matrices (`animationBenchState.frame`). `window.__aekAnimationBench.measure(frames)` gives each
+// figure's mean, median and 90th percentile over the next `frames` frames, with the load's facts
+// (the path, the count, the pose check). The profiler's App rows show the animation's figures live.
+
+const PREFIX = 'animationBench:';
+/** Far above and below anything the engine registers in a stage */
+const FIRST = 1e9;
+const LAST = -1e9;
+
+type Frame = {
+  animMs: number;
+  matricesMs: number;
+  renderMs: number;
+  cpuMs: number;
+  intervalMs: number;
+  drawCalls: number;
+};
+const KEYS: (keyof Frame)[] = [
+  'animMs',
+  'matricesMs',
+  'renderMs',
+  'cpuMs',
+  'intervalMs',
+  'drawCalls',
+];
+
+/** A figure over the frames measured */
+export type AnimationBenchFigure = { mean: number; median: number; p90: number };
+
+/** `measure()`'s result */
+export type AnimationBenchSummary = {
+  frames: number;
+  figures: Record<keyof Frame, AnimationBenchFigure>;
+  path: string;
+  workload: string;
+  count: number;
+  backend: 'WebGPU' | 'WebGL2';
+  poseCheck: typeof animationBenchState.poseCheck;
+  poseCheckLimits: typeof POSE_CHECK_LIMITS;
+};
+
+const quantile = (sorted: Float64Array, q: number) =>
+  sorted.length ? sorted[Math.min(sorted.length - 1, Math.floor(sorted.length * q))] : NaN;
+
+const summarizeFigure = (values: Float64Array): AnimationBenchFigure => {
+  let sum = 0;
+  for (const value of values) sum += value;
+  const sorted = values.slice().sort();
+  return {
+    mean: values.length ? sum / values.length : NaN,
+    median: quantile(sorted, 0.5),
+    p90: quantile(sorted, 0.9),
+  };
+};
+
+/** Installs the measuring systems, the window global and the stats sources for this load of the
+ * scene (removed on its exit). */
+export const installAnimationBenchProbe = (world: ECSWorld) => {
+  const frame: Frame = {
+    animMs: 0,
+    matricesMs: 0,
+    renderMs: 0,
+    cpuMs: 0,
+    intervalMs: 0,
+    drawCalls: 0,
+  };
+  const marks = { frameStart: 0, renderStart: 0 };
+  /** The measurement under way: a column of values per figure, filled up to `frames` */
+  let pending: {
+    columns: Record<keyof Frame, Float64Array>;
+    at: number;
+    resolve: (summary: AnimationBenchSummary) => void;
+  } | null = null;
+
+  const backend = () =>
+    (getRenderer()?.backend as { isWebGPUBackend?: boolean } | undefined)?.isWebGPUBackend
+      ? 'WebGPU'
+      : 'WebGL2';
+
+  const finish = () => {
+    const { columns, resolve } = pending!;
+    pending = null;
+    const figures = {} as Record<keyof Frame, AnimationBenchFigure>;
+    for (const key of KEYS) figures[key] = summarizeFigure(columns[key]);
+    resolve({
+      frames: columns.cpuMs.length,
+      figures,
+      path: animationBenchSettings.path,
+      workload: animationBenchSettings.workload,
+      count: animationBenchState.characters.length,
+      backend: backend(),
+      poseCheck: animationBenchState.poseCheck,
+      poseCheckLimits: POSE_CHECK_LIMITS,
+    });
+  };
+
+  const systems: [ECSSystemStage, string, () => void, number][] = [
+    [
+      ECSSystemStage.MAIN,
+      'frameStart',
+      () => {
+        const now = performance.now();
+        frame.intervalMs = marks.frameStart ? now - marks.frameStart : 0;
+        marks.frameStart = now;
+      },
+      FIRST,
+    ],
+    [
+      ECSSystemStage.APP_RENDER_SYNC,
+      'renderStart',
+      () => (marks.renderStart = performance.now()),
+      LAST,
+    ],
+    [
+      ECSSystemStage.LATE_MAIN,
+      'frameEnd',
+      () => {
+        const now = performance.now();
+        frame.renderMs = now - marks.renderStart;
+        frame.cpuMs = now - marks.frameStart;
+        frame.animMs = animationBenchState.frame.animMs;
+        frame.matricesMs = animationBenchState.frame.matricesMs;
+        frame.drawCalls = getRenderer()?.info.render.drawCalls ?? 0;
+        if (!pending) return;
+        for (const key of KEYS) pending.columns[key][pending.at] = frame[key];
+        if (++pending.at >= pending.columns.cpuMs.length) finish();
+      },
+      FIRST,
+    ],
+  ];
+  for (const [stage, id, fn, order] of systems) world.addSystem(stage, PREFIX + id, fn, order);
+
+  const api = {
+    /** The figures over the next `frames` frames (one measurement at a time: a second call
+     * replaces the first, which never resolves) */
+    measure: (frames: number) =>
+      new Promise<AnimationBenchSummary>((resolve) => {
+        const length = Math.max(1, Math.round(frames));
+        const columns = {} as Record<keyof Frame, Float64Array>;
+        for (const key of KEYS) columns[key] = new Float64Array(length);
+        pending = { columns, at: 0, resolve };
+      }),
+  };
+  (window as unknown as { __aekAnimationBench?: typeof api }).__aekAnimationBench = api;
+
+  const sources = (
+    [
+      ['animMs', 'Animation (ms)'],
+      ['matricesMs', 'Matrices (ms)'],
+    ] as const
+  ).map(([key, label]) =>
+    registerStatsSource({
+      id: `animationBench.${key}`,
+      label: `Animation bench: ${label}`,
+      read: () => frame[key],
+      format: (value) => value.toFixed(3),
+    })
+  );
+
+  onAnimationBenchExit(() => {
+    for (const [, id] of systems) world.removeSystem(PREFIX + id);
+    for (const remove of sources) remove();
+    delete (window as unknown as { __aekAnimationBench?: unknown }).__aekAnimationBench;
+  });
+};

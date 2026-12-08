@@ -157,6 +157,73 @@ Sections:
 3. The probe and the CLI, and the tables' test.
 4. The runs: the figures recorded here (As built) and the verdict.
 
+As built (section 2):
+
+- **The files:** `animationBench.ts` (the settings, the load, the system), `animationBenchWorkload.ts`
+  (the clips and each instance's weights), `animationBenchEvaluator.ts` (the spike) and
+  `animationBenchCharacters.ts` (the bind, the instances, each path's work, the pose check).
+- **Clips per character:** Idle is the centre of both blend spaces, one clip shared, so 3 or 4
+  clips are sampled outside a fade (two or three of the walk space, the layer) and up to 6 inside
+  one. The mixer has 18 actions.
+- **The layer's mask** is the mixer's own share (100 / 101) on the bones its filtered clip tracks,
+  not the 0.3 / 0.6 / 1.0 ramp: the pose check compares like with like, and a per-bone weight
+  costs the same whatever its values. The spike's layer clip is filtered as the mixer's is (a
+  bone at 0 isn't sampled).
+- **The matrices:** the characters sit in a container whose `updateMatrixWorld` is a no-op, so
+  the render's traversal skips them, and the bench's system calls each root's `updateMatrixWorld()`
+  once, timed (STATIC, MIXER, EVAL). EVAL_DIRECT turns its bones' auto updates off and writes
+  their world matrices itself, parents first; the non-bone nodes above them are static, set at
+  the spawn. Turning the roots' `matrixWorldAutoUpdate` off doesn't do it: r187's
+  `updateMatrixWorld` recurses into every child whatever its flags.
+- **The pose check has two parts.** A single 5 mm bar couldn't tell the method's gap from a bug:
+  - `exact`: one clip, or two at 50/50, on the clips' keys (1/30 s apart), where the mixer and
+    the spike must agree. 0.056 mm, bar 0.1 mm.
+  - `workload`: the workload's own poses. `SINGLE` 0.05 mm, `BLEND` 4.2 mm, `FULL` 12.3 mm, bar
+    25 mm. The gap is the method: the mixer's successive slerps aren't linear in the weights
+    (two clips at 50/50 agree to 0.013 mm, at 20/80 differ by 0.8 mm), and between two keys the
+    mixer slerps where the spike nlerps.
+  - The bug it caught while the spike was written (a rotation written over the scale) read 989 mm.
+- **Found for Phase 3 (open question 1):** `nlerp` between keys isn't within the asset pipeline's
+  tolerance of `slerp` on every clip, as `ClipFormat.ts`' note has it. `Jog_Fwd_Loop`'s `calf_l`
+  turns 61° between two keys (1/30 s), where nlerp is 2.5 mm off slerp (on the keys, 0.057 mm). The
+  walks are within 0.09 mm, the other jogs 0.06-2.2 mm. Phase 3's sampler slerps a wide step, or
+  the pipeline keeps keys closer where a bone turns fast.
+
+As built (section 3):
+
+- **The probe** (`_dbg__animationBench.ts`, through the debug loader): `MAIN` / `LATE_MAIN`
+  systems bracket the CPU frame and the render submit, and `window.__aekAnimationBench.measure(n)`
+  gives each figure's mean, median and 90th percentile over the next `n` frames, with the path,
+  the count and the pose check. The profiler's App rows show the animation and matrices times.
+- **GC and allocations, instrumented.** Each run measures two windows of `--frames`. The first is
+  untraced: the times, the stats panels' CPU and GPU. The second is instrumented (an instrumented
+  page is slower, hence two windows):
+  - A Chrome trace (`devtools.timeline`): the `MinorGC` / `MajorGC` events on the page's main
+    thread give the page's collections, their time and the heap they freed (`summarizeGcEvents`).
+    Context only: the page allocates about 10 MB/s on every path (the debug env), a window sees
+    one or two scavenges of about 8 MB, so its "collected MB/s" moves in 5 MB/s steps.
+  - The sampling heap profiler (`HeapProfiler.startSampling`, 256 B, the objects minor and major
+    collections freed included): the bytes allocated under the scene's animation system
+    (`animationBench*.ts`'s frames and everything they call, three's mixer included,
+    `sumAllocationsUnder`), a frame, with the top sites (`listAllocationSites`).
+- **The verdict's allocation half:** `eval` allocates at most 1 B a character a frame more than
+  `static` (whose figure is the harness's own `performance.now()` calls, about 30 B a frame). The
+  smallest real leak, one double boxed per character, is 16 B; one per track about 3 KB.
+- **Found for Phase 3 (E5's "nothing allocates"): V8 boxes doubles at call boundaries.** A double
+  passed to or returned from a function V8 doesn't inline becomes a 16-byte HeapNumber. The first
+  spike passed the clip's time to its track sampler (about 50 calls a clip): 125 B a character a
+  frame, from pure arithmetic code. Passing the time through the `clipTimes` typed array (and the
+  harness's clock through the weights' fields, its blend point through a `Float64Array`) brought
+  it to the static path's figure. Phase 3's evaluator keeps hot doubles in typed arrays and fields
+  (a field holding a double from its creation stays in place), and its tests can't see this: the
+  bench is its check. The mixer allocates about 8.4 KB a character a frame (its interpolants'
+  `evaluate`, `update`, `slerpFlat`).
+- **Times are the frames' means** (a frame's cost with its collections); a case's figure is the
+  median of its runs', the per-character one with its range.
+- `devTools/bench/animationBench.ts` (the CLI) and `animationBenchTables.ts` (its pure parts,
+  `animationBenchTables.test.ts`). A run whose page reloads once (Vite optimizing a dependency it
+  found at runtime, `SkeletonUtils` on a fresh cache) goes again.
+
 ### Phase 1: The worker extraction and the transfer — done
 
 1. `features/animation/AnimationGLTF.ts`: the extraction (E1), imported by the worker job only when

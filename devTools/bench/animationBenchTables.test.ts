@@ -1,0 +1,303 @@
+import { describe, expect, it } from 'vitest';
+import {
+  type AnimationBenchPath,
+  type AnimationBenchResult,
+  type AnimationBenchRun,
+  buildAnimationBenchUrl,
+  combineRuns,
+  formatPoseCheck,
+  formatVerdict,
+  formatWorkloadTable,
+  type HeapProfileNode,
+  isAnimationWorkUrl,
+  isPoseCheckOver,
+  listAllocationSites,
+  listAnimationBenchCases,
+  medianOf,
+  parseAnimationBenchArgs,
+  sumAllocationsUnder,
+  summarizeGcEvents,
+  type TraceEvent,
+} from './animationBenchTables';
+
+const parse = (argv: string[]) => {
+  const parsed = parseAnimationBenchArgs(argv);
+  if ('error' in parsed) throw new Error(parsed.error);
+  return parsed.args;
+};
+
+const figure = (mean: number) => ({ mean, median: mean, p90: mean * 1.2 });
+
+/** A run whose animation costs `animMs` and the matrices `matricesMs` (ms, per frame) */
+const run = (
+  count: number,
+  animMs: number,
+  matricesMs: number,
+  opts: { cpuMs?: number; collectedMB?: number; gap?: number; bytes?: number } = {}
+): AnimationBenchRun => ({
+  summary: {
+    frames: 300,
+    figures: {
+      animMs: figure(animMs),
+      matricesMs: figure(matricesMs),
+      renderMs: figure(1),
+      cpuMs: figure(opts.cpuMs ?? 2 + animMs + matricesMs),
+      intervalMs: figure(1000 / 144),
+      drawCalls: figure(count * 2),
+    },
+    path: 'EVAL',
+    workload: 'FULL',
+    count,
+    backend: 'WebGPU',
+    poseCheck: {
+      exact: { eval: 0.00005, evalDirect: 0.00005 },
+      workload: { eval: opts.gap ?? 0.012, evalDirect: opts.gap ?? 0.012 },
+      poses: 280,
+    },
+    poseCheckLimits: { exact: 0.0001, workload: 0.025 },
+  },
+  seconds: 2,
+  gc: { count: 4, major: 0, ms: 2, collectedMB: opts.collectedMB ?? 1 },
+  animationBytesPerFrame: opts.bytes ?? 0,
+  allocationSites: [],
+  panelCpuMs: 3,
+  panelGpuMs: 4,
+});
+
+const result = (
+  count: number,
+  path: AnimationBenchPath,
+  runs: AnimationBenchRun[]
+): AnimationBenchResult => ({ count, path, workload: 'full', runs, errors: [] });
+
+describe('parseAnimationBenchArgs', () => {
+  it("defaults to the plan's counts, every path, the full workload and three runs", () => {
+    const args = parse([]);
+    expect(args.counts).toEqual([10, 50, 100]);
+    expect(args.paths).toEqual(['static', 'mixer', 'eval', 'eval-direct']);
+    expect(args.workloads).toEqual(['full']);
+    expect(args.runs).toBe(3);
+    expect(args.url).toBeNull();
+  });
+
+  it('takes the lists and the numbers', () => {
+    const args = parse([
+      '--counts',
+      '1,400',
+      '--paths',
+      'mixer,eval',
+      '--workloads',
+      'single,blend',
+      '--runs',
+      '1',
+      '--warmup',
+      '0',
+      '--frames',
+      '60',
+      '--url',
+      'http://localhost:8080',
+      '--headed',
+    ]);
+    expect(args).toMatchObject({
+      counts: [1, 400],
+      paths: ['mixer', 'eval'],
+      workloads: ['single', 'blend'],
+      runs: 1,
+      warmupFrames: 0,
+      frames: 60,
+      url: 'http://localhost:8080',
+      headed: true,
+    });
+  });
+
+  it('refuses a count past the scene cap, an unknown path or workload, and no frames', () => {
+    for (const argv of [
+      ['--counts', '401'],
+      ['--counts', '0'],
+      ['--paths', 'mixer,gpu'],
+      ['--workloads', 'graph'],
+      ['--frames', '0'],
+      ['--runs'],
+      ['--nope'],
+    ]) {
+      expect(parseAnimationBenchArgs(argv)).toHaveProperty('error');
+    }
+  });
+});
+
+describe('cases and URLs', () => {
+  it('lists the cases by workload, then count, then path', () => {
+    const args = parse([
+      '--counts',
+      '10,50',
+      '--paths',
+      'mixer,eval',
+      '--workloads',
+      'full,single',
+    ]);
+    expect(listAnimationBenchCases(args).map((c) => `${c.workload} ${c.count} ${c.path}`)).toEqual([
+      'full 10 mixer',
+      'full 10 eval',
+      'full 50 mixer',
+      'full 50 eval',
+      'single 10 mixer',
+      'single 10 eval',
+      'single 50 mixer',
+      'single 50 eval',
+    ]);
+  });
+
+  it("opens the scene in the debug env with the test bridge and the case's flags", () => {
+    const url = new URL(
+      buildAnimationBenchUrl('http://localhost:8092/', {
+        count: 50,
+        path: 'eval-direct',
+        workload: 'blend',
+      })
+    );
+    expect(url.pathname).toBe('/');
+    expect(Object.fromEntries(url.searchParams)).toEqual({
+      isDebug: 'true',
+      aekTest: 'true',
+      startScene: 'animationBench',
+      animBenchPath: 'eval-direct',
+      animBenchCount: '50',
+      animBenchWorkload: 'blend',
+    });
+  });
+});
+
+describe('summarizeGcEvents', () => {
+  const thread = (pid: number, tid: number, name: string): TraceEvent => ({
+    name: 'thread_name',
+    ph: 'M',
+    pid,
+    tid,
+    args: { name },
+  });
+  const gc = (name: string, pid: number, tid: number, before: number, after: number) => ({
+    name,
+    ph: 'X',
+    pid,
+    tid,
+    dur: 500,
+    args: { usedHeapSizeBefore: before, usedHeapSizeAfter: after },
+  });
+  const busy = (pid: number, tid: number, n: number): TraceEvent[] =>
+    Array.from({ length: n }, () => ({ name: 'RunTask', ph: 'X', pid, tid, dur: 10 }));
+  const MB = 1024 * 1024;
+
+  it("counts the busiest renderer main thread's collections, not a worker's or another tab's", () => {
+    const events: TraceEvent[] = [
+      thread(1, 10, 'CrRendererMain'),
+      thread(1, 11, 'DedicatedWorker thread'),
+      thread(2, 20, 'CrRendererMain'),
+      ...busy(1, 10, 50),
+      ...busy(2, 20, 5),
+      gc('MinorGC', 1, 10, 12 * MB, 10 * MB),
+      gc('MajorGC', 1, 10, 30 * MB, 20 * MB),
+      gc('MinorGC', 1, 11, 9 * MB, 1 * MB),
+      gc('MinorGC', 2, 20, 9 * MB, 1 * MB),
+      { name: 'V8.GCScavenger', ph: 'X', pid: 1, tid: 10, dur: 400 },
+    ];
+    expect(summarizeGcEvents(events)).toEqual({ count: 2, major: 1, ms: 1, collectedMB: 12 });
+  });
+
+  it('is null without a renderer main thread, and zero without collections', () => {
+    expect(summarizeGcEvents(busy(1, 10, 3))).toBeNull();
+    expect(summarizeGcEvents([thread(1, 10, 'CrRendererMain'), ...busy(1, 10, 3)])).toEqual({
+      count: 0,
+      major: 0,
+      ms: 0,
+      collectedMB: 0,
+    });
+  });
+});
+
+describe('sumAllocationsUnder', () => {
+  const node = (url: string, selfSize: number, children: HeapProfileNode[] = []) => ({
+    callFrame: { functionName: '', url },
+    selfSize,
+    children,
+  });
+  const SCENE = 'http://localhost:8092/app/scenes/animationBench/';
+
+  it("sums the animation code's subtrees (what it calls included), each once, not the probe's", () => {
+    const head = node('', 1000, [
+      node('http://localhost:8092/_engine/kernel/ecs/ECS.ts', 50, [
+        node(`${SCENE}animationBench.ts?t=1`, 8, [
+          node('http://localhost:8092/node_modules/.vite-verify/deps/three.js', 32),
+          node(`${SCENE}animationBenchCharacters.ts`, 16),
+        ]),
+        node(`${SCENE}_dbg__animationBench.ts`, 64),
+      ]),
+      node(`${SCENE}animationBenchEvaluator.ts`, 4),
+    ]);
+    expect(sumAllocationsUnder(head, isAnimationWorkUrl)).toBe(8 + 32 + 16 + 4);
+    expect(listAllocationSites(head, isAnimationWorkUrl, 2)).toEqual([
+      { site: '(anonymous) three.js', bytes: 32 },
+      { site: '(anonymous) animationBenchCharacters.ts', bytes: 16 },
+    ]);
+    expect(isAnimationWorkUrl(`${SCENE}_dbg__animationBench.ts`)).toBe(false);
+  });
+});
+
+describe('combining runs', () => {
+  it('takes the median of finite figures', () => {
+    expect(medianOf([3, 1, 2])).toBe(2);
+    expect(medianOf([4, 1, 3, 2])).toBe(2.5);
+    expect(medianOf([NaN, 5])).toBe(5);
+    expect(Number.isNaN(medianOf([]))).toBe(true);
+  });
+
+  it('gives the per-character cost in µs with its range, and the GC rates per second', () => {
+    const f = combineRuns([run(100, 1, 0.5), run(100, 2, 0.5), run(100, 1.2, 0.5)])!;
+    expect(f.animMs).toBe(1.2);
+    expect(f.perCharacterUs).toBeCloseTo(17);
+    expect(f.perCharacterSpread[0]).toBeCloseTo(15);
+    expect(f.perCharacterSpread[1]).toBeCloseTo(25);
+    expect(f.gcPerSecond).toBe(2);
+    expect(f.collectedMBPerSecond).toBe(0.5);
+    expect(combineRuns([])).toBeNull();
+  });
+});
+
+describe('the tables and the verdict', () => {
+  const results = (evalAnimMs: number, evalBytes = 0) => [
+    result(100, 'static', [run(100, 0.01, 0.5, { cpuMs: 3, bytes: 30 })]),
+    result(100, 'mixer', [run(100, 3, 0.5, { bytes: 900 })]),
+    result(100, 'eval', [run(100, evalAnimMs, 0.5, { bytes: evalBytes })]),
+    result(100, 'eval-direct', [run(100, evalAnimMs, 0.2)]),
+  ];
+
+  it("gives a row per case, the CPU frame's excess over the static path's at its count", () => {
+    const lines = formatWorkloadTable(results(1));
+    expect(lines).toHaveLength(2 + 4);
+    expect(lines[3]).toContain('| 100 | mixer | 3.000 | 0.500 | 35.0 (35.0-35.0) |');
+    // The mixer's CPU frame: 2 + 3 + 0.5, the static's 3
+    expect(lines[3]).toContain('| 2.50 |');
+    expect(formatWorkloadTable([result(10, 'eval', [])])[2]).toContain('failed: no runs');
+  });
+
+  it('stands when the evaluator costs at most two thirds of the mixer and allocates nothing', () => {
+    const verdict = formatVerdict(results(1));
+    expect(verdict.stands).toBe(true);
+    expect(verdict.lines[0]).toMatch(
+      /^eval at 100: 15\.0 µs a character against the mixer's 35\.0 µs \(43 %/
+    );
+  });
+
+  it("goes back to the user when the evaluator isn't clearly cheaper, or allocates", () => {
+    expect(formatVerdict(results(2.2)).stands).toBe(false);
+    // Over the static path's 30 B: 0.9 B a character, then 1.7
+    expect(formatVerdict(results(1, 120)).stands).toBe(true);
+    expect(formatVerdict(results(1, 200)).stands).toBe(false);
+    expect(formatVerdict([result(100, 'mixer', [run(100, 3, 0.5)])]).stands).toBeNull();
+  });
+
+  it('prints the pose check, and finds one over its bar', () => {
+    expect(formatPoseCheck(results(1))[0]).toContain("the workload's eval 12.000 mm");
+    expect(isPoseCheckOver(run(10, 1, 1).summary)).toBe(false);
+    expect(isPoseCheckOver(run(10, 1, 1, { gap: 0.03 }).summary)).toBe(true);
+  });
+});
