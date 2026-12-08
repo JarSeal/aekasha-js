@@ -64,6 +64,9 @@ export type BenchCharacter = {
   mixer: THREE.AnimationMixer | null;
   actions: THREE.AnimationAction[];
   spike: SpikeInstance | null;
+  /** EVAL writes the pose into the bones' TRS; EVAL_DIRECT doesn't (its matrices come from the
+   * pose, `writeSpikeBoneMatrices`) */
+  writesBones: boolean;
 };
 
 const PATHS: Record<string, SpikePath> = {
@@ -178,7 +181,15 @@ export const createBenchCharacter = (
     object.frustumCulled = false;
   });
   const { bones } = findSkeleton(root);
-  const character: BenchCharacter = { index, root, bones, mixer: null, actions: [], spike: null };
+  const character: BenchCharacter = {
+    index,
+    root,
+    bones,
+    mixer: null,
+    actions: [],
+    spike: null,
+    writesBones: path === 'EVAL',
+  };
   if (path === 'MIXER') {
     const mixer = new THREE.AnimationMixer(root);
     character.mixer = mixer;
@@ -229,7 +240,8 @@ export const animateMixerCharacter = (character: BenchCharacter, weights: BenchW
 
 const clipTimes = new Float32Array(BENCH_CLIP_NAMES.length);
 
-/** EVAL: the spike's pose at the clock time (`weights.time`), into the bones' TRS */
+/** EVAL and EVAL_DIRECT: the spike's pose at the clock time (`weights.time`), and EVAL's into the
+ * bones' TRS */
 export const animateSpikeCharacter = (
   data: BenchData,
   character: BenchCharacter,
@@ -251,6 +263,7 @@ export const animateSpikeCharacter = (
     LAYER_CLIP,
     data.layerMask
   );
+  if (!character.writesBones) return;
   const { pose } = spike;
   const { bones } = character;
   for (let b = 0; b < bones.length; b++) {

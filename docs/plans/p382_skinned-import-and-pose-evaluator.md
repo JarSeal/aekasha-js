@@ -1,4 +1,4 @@
-Status: in progress | Phase 1 implemented
+Status: in progress | Phases 0-1 implemented
 Category: Animation, Assets
 Epic: p380_animation-epic.md
 Blocks: p383_animation-editor-view.md, p384_animation-graph.md
@@ -69,7 +69,15 @@ the `animation()` feature (p380 D2).
 - **E5. The evaluator's buffers:** per rig its rest pose and parent indices; per clip its buffer and
   a binding table per rig (track → bone index); per instance its output pose and the previous one
   (for p384's inertialization); scratch poses shared by all instances (evaluation is sequential).
-  Rotations blend as normalized quaternion sums with a hemisphere check; nothing allocates per frame.
+  Rotations blend as normalized quaternion sums with a hemisphere check; nothing allocates per frame
+  (hot doubles in typed arrays and fields, never a function's arguments: V8 boxes them, Phase 0).
+- **E7. The bone write is world matrices** (Phase 0's verdict, the user's call 2026-12-08): the
+  pose's world matrices, parents first (`RigMatrices.ts`' `computeRigWorldMatrices` against the
+  instance root's), written into the bones' `matrixWorld`; the instance's bones have
+  `matrixAutoUpdate` and `matrixWorldAutoUpdate` off, so three's traversal doesn't visit them, and
+  their `position` / `quaternion` / `scale` aren't written (through three's setters that cost a
+  third of the spike's time). Code that reads a bone's local transform reads the pose buffer;
+  a bone's world matrix is current after `ANIMATION` (p380 D3).
 - **E6. Props are simulation.** A node-animated prop with a collider samples its clip at
   `APP_PHYSICS_STEP` from the step index and writes kinematic targets (as `MovingPlatform` does),
   so it's deterministic and the character rides it; without a collider it animates at render time
@@ -77,7 +85,7 @@ the `animation()` feature (p380 D2).
 
 ## Phases
 
-### Phase 0: Measure D1 (a spike, kept only as a bench)
+### Phase 0: Measure D1 (a spike, kept only as a bench) — done
 
 A bench scene (debug only) with N copies of the mannequin (p381) playing a 2D blend space
 (eight walk directions), a crossfade and an upper-body clip: three's `AnimationMixer` (masks as
@@ -224,6 +232,73 @@ As built (section 3):
   `animationBenchTables.test.ts`). A run whose page reloads once (Vite optimizing a dependency it
   found at runtime, `SkeletonUtils` on a fresh cache) goes again.
 
+The figures (section 4, 2026-12-08): `npx tsx devTools/bench/animationBench.ts`, then `--counts 100
+--workloads single,blend`. WebGPU in the Windows Chrome 157 on an AMD RDNA 3 GPU (WSL2), the
+debug env, 3 runs a case, 120 + 300 frames. A figure is the frames' mean, the median of the runs.
+"Per character" is the bench system's time (the animation and the matrices) over the count;
+"over static" is the whole CPU frame's excess over the static path's at the same count (the
+skeletons' updates and the collections included).
+
+- **Full workload** (3-6 clips a character):
+
+  | Count | Path | Per character µs | CPU frame over static ms | GC ms/s | Animation allocates B/frame |
+  |---:|---|---:|---:|---:|---:|
+  | 10 | mixer | 42.4 | 0.28 | 2.4 | 84,160 |
+  | 10 | eval | 30.1 | 0.16 | 0 | 58 |
+  | 10 | eval-direct | 22.2 * | 0.18 * | 0 | 55 |
+  | 50 | mixer | 35.4 | 1.53 | 16.0 | 418,683 |
+  | 50 | eval | 23.5 | 0.82 | 2.3 | 48 |
+  | 50 | eval-direct | 15.2 | 0.41 | 0.7 | 73 |
+  | 100 | mixer | 31.3 | 2.50 | 20.5 | 833,085 |
+  | 100 | eval | 21.9 | 1.56 | 1.9 | 17 |
+  | 100 | eval-direct | 13.7 | 0.79 | 2.0 | 20 |
+
+  The static path: 6.3-8.4 µs a character (three's traversal of the bind pose), 0-2.2 ms/s of GC
+  and 30-55 B a frame (the harness's `performance.now()`), whatever the count. \* A recheck
+  over two runs: the full run's three read 36.6 µs and 0.63 ms, a page state none of the other
+  cases or the recheck at 10 and 20 showed.
+- **At 100, the parts** (the animation's own time, µs a character, then per character with the
+  matrices):
+
+  | Workload | mixer | eval | eval-direct |
+  |---|---:|---:|---:|
+  | single (1 clip) | 6.9 / 12.2 | 9.9 / 14.9 | 3.2 / 7.4 |
+  | blend (2-3 clips) | 19.3 / 24.7 | 14.3 / 19.6 | 7.7 / 11.3 |
+  | full (3-6 clips) | 26.0 / 31.3 | 16.6 / 21.9 | 10.2 / 13.7 |
+
+- **What they say:**
+  - From one clip to the full graph (about 3.5 more), the mixer adds about 5.5 µs a clip a
+    character, the spike (`eval-direct`) about 2: p380's 3-5× per sample held. The mixer's per-clip figure is far below p380's estimate (31 µs a character
+    for the full graph, not 100-170): V8 runs three's interpolants well.
+  - `eval`'s fixed cost is the bone write: its pose into 65 bones' `position`, `quaternion` and
+    `scale` through three's setters (with the quaternions' change callbacks) is about 6.5 µs a
+    character, a third of its time, and makes it slower than the mixer on one clip (the mixer
+    writes only its 52 tracked properties). `eval-direct` writes no TRS: its world matrices come
+    from the pose in one flat loop, 3.5 µs a character against three's traversal's 5.3.
+  - The mixer allocates about 8.3 KB a character a frame: at 100, 20 ms/s of collections and 2.4
+    collections a second, against the static path's 2 ms/s and 1. Neither spike path allocates
+    (under 1 B a character over static).
+  - The GPU's frame is the same on every animated path (0.37-0.38 ms at 100): three's skinning.
+- **The verdict, by the rule (two thirds of the mixer per character, nothing allocated):** `eval`
+  at 70 % misses it; `eval-direct` at 44 % clears it (32 % of the mixer's CPU frame excess); both
+  allocate nothing. So D1 went back to the user, with the recommendation that it stands with
+  Phase 3's bone write as `eval-direct`'s. **The user's call (2026-12-08): D1 stands, the bone
+  write as `eval-direct`'s** (E7): the world matrices from the pose into the bones'
+  `matrixWorld`, the bones' auto updates off, never their TRS through three's setters.
+
+Found for Phase 2 and 3 (from section 4):
+
+- **The bone write is the evaluator's largest fixed cost.** E5's "write bones" writes world
+  matrices (parents first, the rig's static nodes above them set at the spawn), and the skinned
+  instance's bones skip three's traversal (`matrixAutoUpdate` and `matrixWorldAutoUpdate` off).
+  Anything reading a bone's `position` / `quaternion` (a socket, p384's attachments) reads the
+  pose buffer or the matrix instead. Writing straight into `skeleton.boneMatrices` (skipping
+  three's `skeleton.update()` too) is p388's.
+- **Headroom left in the spike, for Phase 3:** each clip fills a scratch pose with the rest pose and
+  blends all 65 bones (E5 as written); accumulating only the tracked bones and filling the rest
+  once, and a key index from the clips' uniform 1/30 s keys instead of a cursor, both cut the
+  per-clip cost.
+
 ### Phase 1: The worker extraction and the transfer — done
 
 1. `features/animation/AnimationGLTF.ts`: the extraction (E1), imported by the worker job only when
@@ -326,7 +401,9 @@ Found for Phase 2:
    path and alias in `devTools/aliases.ts`, `ENGINE_FEATURE_FACTORIES`, the template's feature
    list after `character()`), the `ANIMATION` component (the instance: rig, pose, player).
 2. The skin spawn seam in `ImportExtensions.ts`, used by `SpawnImported.ts`: bones, skeleton,
-   `SkinnedMesh` per skinned primitive (E3), through the kernel's mesh entity creation.
+   `SkinnedMesh` per skinned primitive (E3), through the kernel's mesh entity creation. The bones'
+   `matrixAutoUpdate` and `matrixWorldAutoUpdate` off (E7): until Phase 3's evaluator writes them,
+   the spawn writes their bind pose's world matrices once.
 3. Bounds (E4) and the culling's sphere centre; a check scene with a character walking off and on
    screen and its shadow.
 4. The `ANIMATION` stage order (p380 D3) and the clock (p380 D4).
@@ -338,8 +415,11 @@ Found for Phase 2:
 
 ### Phase 3: The evaluator and the clip player
 
-1. The sampler (LINEAR, STEP; rotations normalized), blends, the bone write (E5), in pure modules
-   with unit tests (no three in their imports).
+1. The sampler (LINEAR, STEP; rotations normalized), blends, the bone write (E5, E7), in pure
+   modules with unit tests (no three in their imports). Phase 0's findings apply: the sampler
+   slerps a wide key step or the pipeline keeps keys closer (open question 1), and its headroom
+   (the tracked bones only, the uniform keys' index). The unit tests can't see an allocation from
+   a boxed double: re-run the bench (Phase 5 step 4) when the evaluator lands.
 2. The player: `playClip(entity, clip, { loop: 'LOOP' | 'PING_PONG' | 'ONCE', speed, from,
    fadeIn })`, `setClipTime`, `setClipWeight`, `crossFadeTo`, `pauseAnimation` / `resume`,
    events at a clip's end and loop. Names follow the coding standards (`create` / `delete`,

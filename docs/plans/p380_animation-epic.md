@@ -165,7 +165,10 @@ template repo does. A developer can still use Mixamo in their own app.
   the pose modifiers (D10), write the bones once; three's GPU skinning does the rest. Three's mixer
   isn't used, for props either: `spawnImportedAsset` flattens a model's nodes into entities, so a
   prop's animated nodes don't exist after a spawn for a mixer to bind to, and a prop with a collider
-  is simulation (p382 samples it at the step). p382 Phase 0 measures D1 against the mixer first.
+  is simulation (p382 samples it at the step). Measured in p382 Phase 0 (2026-12-08; the user kept
+  D1): at 100 characters on the full graph, the spike costs 44 % of the mixer a character (13.7 µs
+  against 31.3) and allocates nothing, the mixer 8.3 KB a character a frame, when the bones get
+  their world matrices from the pose (p382 E7); written through three's TRS setters, 70 %.
 - **D2. An `animation()` feature** (`features/animation/`, the entry `aekasha/animation`), the
   twentieth, installed after `character()` and working without it (props, the editor). Its
   evaluator, the graph and the glTF extraction are lazy chunks; the install is small.
