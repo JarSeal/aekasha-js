@@ -27,6 +27,7 @@ export { default as arrowClockwiseIcon } from './svg/arrow-clockwise.svg?raw';
 export { default as arrowCounterClockwiseIcon } from './svg/arrow-counterclockwise.svg?raw';
 export { default as assetsIcon } from './svg/assets-collection.svg?raw';
 export { default as aspectRatioIcon } from './svg/aspect-ratio.svg?raw';
+export { default as boneIcon } from './svg/bone.svg?raw';
 export { default as cameraIcon } from './svg/camera2.svg?raw';
 export { default as cameraVideoIcon } from './svg/camera-video.svg?raw';
 export { default as cameraReelsIcon } from './svg/camera-reels.svg?raw';

@@ -17,6 +17,7 @@ export type BuiltInIconName =
   | 'arrowCounterClockwise'
   | 'assets'
   | 'aspectRatio'
+  | 'bone'
   | 'camera'
   | 'cameraVideo'
   | 'cameraReels'
@@ -82,6 +83,7 @@ const BUILT_IN_ICONS = {
   arrowCounterClockwise: builtIn.arrowCounterClockwiseIcon,
   assets: builtIn.assetsIcon,
   aspectRatio: builtIn.aspectRatioIcon,
+  bone: builtIn.boneIcon,
   camera: builtIn.cameraIcon,
   cameraVideo: builtIn.cameraVideoIcon,
   cameraReels: builtIn.cameraReelsIcon,

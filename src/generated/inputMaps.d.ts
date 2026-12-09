@@ -5,6 +5,17 @@ export {};
 
 declare module 'aekasha' {
   interface InputMapDefs {
+    animationShowcaseKeys: {
+      view0: { type: 'BUTTON' };
+      view1: { type: 'BUTTON' };
+      view2: { type: 'BUTTON' };
+      view3: { type: 'BUTTON' };
+      view4: { type: 'BUTTON' };
+      view5: { type: 'BUTTON' };
+      view6: { type: 'BUTTON' };
+      view7: { type: 'BUTTON' };
+      view8: { type: 'BUTTON' };
+    };
     assetCompare: {
       toggleSlot: { type: 'BUTTON' };
     };

@@ -138,7 +138,7 @@ export const createAnimationTab = () => {
             toggles: canDraw
               ? [
                   {
-                    icon: 'personArmsUp',
+                    icon: 'bone',
                     title: 'Skeleton',
                     fn: (itemId, isShown) => setSkeletonShown(Number(itemId), isShown),
                   },

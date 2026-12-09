@@ -152,6 +152,14 @@ export const sceneFileObjects: {
       }
     ).scene({ sceneData, assets });
   },
+  animationShowcase: async ({ sceneData, assets }) => {
+    const module = await import('../app/./scenes/animationShowcase/animationShowcase.ts');
+    await (
+      module as {
+        scene: (sceneData: { sceneData: SceneData; assets: ScenePrimitiveAssets }) => Promise<void>;
+      }
+    ).scene({ sceneData, assets });
+  },
   assetCompare: async ({ sceneData, assets }) => {
     const module = await import('../app/./scenes/assetCompare/assetCompare.ts');
     await (

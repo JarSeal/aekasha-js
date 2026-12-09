@@ -1219,8 +1219,10 @@ As built (step 3):
   italics: every entity has an app id, a generated one unless the spawn's prefix made it, so it's
   the sub line `[appId] [entityId]` instead); its description the rig's bones (nodes for a prop),
   then "paused" and the first three clips with their weights ("Walk_Fwd_Loop 1.00, +1"), or "at
-  rest"; the badge `SIM` for a simulated prop; the toggle (`personArmsUp`) its skeleton, on for
-  every row while "Skeletons" is.
+  rest"; the badge `SIM` for a simulated prop; the toggle its skeleton, on for every row while
+  "Skeletons" is. Its icon is a new built-in, `bone` (the user's call 2026-12-10, over the
+  character's `personArmsUp`; `svg/bone.svg`, drawn for the engine as `personRunning` is: a
+  diagonal shaft with two knobs at each end, filled; on `aekasha/ui` as `boneIcon`).
 - **The overlay** (`debug/_dbg__SkeletonOverlay.ts`) as designed, with these choices: five `THIN`
   lines (a line has one colour, so joints, other nodes and the three axes are a line each);
   dashes need the `FAT` backend, so a top node's link from the root's origin is solid, in its
@@ -1236,6 +1238,56 @@ As built (step 3):
   turned and scaled root: each line's segments, the ticks scaled with the root),
   `debug/_dbg__AnimationTab.test.ts` (the rows: a named and an unnamed instance, the clips past
   three, `SIM`, a row's toggle, "Skeletons", paused, a removed instance gone).
+
+As built (step 4):
+
+- **The files** (`src/app/scenes/animationShowcase/`): `animationShowcase.scene.json` (the camera,
+  an ambient light and a sun with shadows over the stage, a 90 × 100 m ground, a background
+  colour, the 11 imports, `plexSans`, the input map, a material per row), `animationShowcase.ts`
+  (the spawns, labels, the player row's behaviours, the chest's Open / Close, the camera's moves,
+  the frame clock), `animationShowcaseRows.ts` (pure: the rows' table, `getCopyX`, the overview's
+  pose and `getRowPose`), `animationShowcaseKeys.inputMap.json` (`view0`-`view8` on the keys
+  0-8) and `animationShowcaseRows.test.ts`.
+- **The row order changed from the design's:** narrow rows in front, wide ones behind, so a row's
+  preset (above and in front of it) looks over the rows before it: 1 chest, 2 tentacle, 3 arm,
+  4 the clip player, 5 `ualMannequin`, 6 `aekashaMannequin`, 7 `mpfbHuman`, 8 horse, 7 m apart
+  (the horse 8). The keys follow it. The wide rows' presets still show the heads of the row in
+  front along their bottom edge.
+- **Materials:** glTF materials are never imported (`SpawnImportedParams.material`), so each row
+  spawns with one of the scene's: vertex colours for the chest, tentacle, arm and
+  `aekashaMannequin` (their colours are in them), a plain colour for `ualMannequin`, the player
+  row (blue, told apart from row 5), `mpfbHuman` (skin; its seven textured materials aren't
+  shown) and the horse.
+- **Labels:** `createText` (`plexSans`, PLANE facing +z): a copy's clip under it (0.17 m, 0.8 m in
+  front) and the row's title centred in front of them (0.3 m, 1.6 m in front), so a preset frames
+  the title with the row. The player row is spaced 2.4 m for its longer labels.
+- **The player row** (`PLAYER_BEHAVIOURS`): `crossFadeTo` round Idle, Walk, Jog, Sprint every 2 s
+  (0.3 s fades, the frame clock's scheduler), `Interact` on `PING_PONG`, Walk at speed -1, Jog at
+  0.5, Walk at 2, `Walk_Fwd_Loop` and `Walk_L_Loop` at 0.5 each (one length: a diagonal walk),
+  a `ONCE` chain on clip events (`Jump_Start`'s END → `Jump_Loop`, its second LOOP →
+  `Jump_Land`, its END → a second's rest → again), and notifies: two on `Walk_Fwd_Loop` (`a` at
+  0, `b` at 0.667 s; registered for the clip, so every instance playing it passes them, the
+  listener filtering by entity), the label showing the last ("notify "b" at 0.67 s") in yellow
+  for 0.25 s. Not footsteps (their times aren't measured): the notifies' timing, shown.
+- **The chest:** `Rattle` looping, `Open` / `Close` each `ONCE` on the other's END a second later
+  (`crossFadeTo`, duration 0, `from: 0`: a clip already on the player keeps its time otherwise),
+  and one at rest.
+- **The camera:** keys 1-8 a row's preset, 0 the overview (16 m up, 18 m in front, looking at the
+  stage's middle), moved over 0.8 s (smoothstep) by the frame system; `getRowPose` looks down
+  at 32° at a point a little in front of the row, as far as the row's width needs at the camera's
+  field of view and aspect (read at the key press). `?animationShowcaseView=` starts there.
+- **Its `scenes.config.ts` entry:** the variants `overview` and one per row id, the debugger
+  configuration's shot of `animationControls`.
+- **Seen** (the running dev server, WebGL2 in WSL2's Chromium): the overview and the chest,
+  tentacle, player, `mpfbHuman` and horse presets; every row plays (the chest's lid open on its
+  cycle, the tentacle's `Strike`, the horses' `Death` lying down, `mpfbHuman`'s 164 bones
+  posed), no errors. Then `yarn verify:scenes --only animationShowcase --update` (WebGPU, the
+  Windows Chrome 157, AMD RDNA 3) recorded its 45 runs (the 9 variants × the four physics targets
+  and prodTest, plus the debugger configuration's Animation tab with the 60 instances), no console
+  errors, the probe hash the empty world's (`811c9dc5`); a plain run straight after passed all 45
+  (the snapshots stable on the test bridge's fixed frames).
+- Tests: `animationShowcaseRows.test.ts` (the ids, the order, a key per row; each preset frames
+  its row's end copies, feet and heads, at 16:9 and 4:3).
 
 ### Phase 6: Hub, docs
 

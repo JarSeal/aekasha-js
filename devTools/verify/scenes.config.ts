@@ -694,6 +694,31 @@ export const SCENE_VERIFY_CONFIG: Record<string, SceneVerifyConfig> = {
     // freeze
     probeSteps: 360,
   },
+  // p382 Phase 5: the animation feature's showcase, a run from the overview and one per row (the
+  // scene's `animationShowcaseView` parameter starts the camera at a row's preset). Every clip
+  // runs on the animation clock and the player row's schedule on the frame clock, both the test
+  // bridge's fixed frames, so each snapshot is the same on every run. No physics bodies. The
+  // debugger configuration shoots the Animation tab with the showcase's instances listed
+  animationShowcase: {
+    variants: [
+      { id: 'overview', params: {}, reason: 'Every row from the scene camera' },
+      ...[
+        'chest',
+        'tentacle',
+        'arm',
+        'player',
+        'ualMannequin',
+        'aekashaMannequin',
+        'mpfbHuman',
+        'horse',
+      ].map((id) => ({
+        id,
+        params: { animationShowcaseView: id },
+        reason: `The ${id} row from its camera preset`,
+      })),
+    ],
+    debugger: { tabs: ['animationControls'] },
+  },
   propAnimation: {
     // 5 s: the left chest opens (steps 30-90, its rider carried up) and closes (150-200), the
     // middle chest's rattling lid throws the crate (the hash's one dynamic body) off by step 100

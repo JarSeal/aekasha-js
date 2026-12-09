@@ -381,6 +381,7 @@ export {
   arrowCounterClockwiseIcon,
   assetsIcon,
   aspectRatioIcon,
+  boneIcon,
   cameraIcon,
   cameraVideoIcon,
   cameraReelsIcon,
