@@ -1034,15 +1034,147 @@ the TFPS label's live number, its width). `yarn verify:scenes --update` recorded
 
 ### Phase 5: Debug, measurement and the showcase
 
-1. The profiler: bones per skinned mesh in the census; an Animation stat (instances evaluated and
-   skipped, ms) in the stats panels.
-2. A skeleton overlay (the debug draw's lines), toggled per entity from its window (the section
-   registry is p384's; until then a debug tab toggle).
-3. `animationShowcase` (`src/app/scenes/animationShowcase/`): the p381 models on a row each, each
-   playing its clips, with a camera preset per row; its `scenes.config.ts` entry and baselines
-   (the clock makes them stable, p380 D4).
-4. SBP: a budget for the `_engine/features/animation` group (the install only; the evaluator lazy),
-   the bench's figures re-run on the real code.
+The plan's list: the profiler (bones per skinned mesh in the census; an Animation stat, instances
+evaluated and skipped and ms); a skeleton overlay (the debug draw's lines, toggled per entity from
+its window: the section registry is p384's, so until then a debug tab toggle); `animationShowcase`
+(the p381 models on a row each, each playing its clips, a camera preset per row, its
+`scenes.config.ts` entry and baselines); SBP (a budget for the `_engine/features/animation` group,
+the install only, the evaluator lazy) and the bench re-run on the real code.
+
+The design (step 1, 2026-12-09):
+
+- **The animation figures** (`AnimationStats.ts`, the install's part, three-free): one module-level
+  record the install's two systems and the runtime share. Measured only while held
+  (`acquireAnimationStats` / `releaseAnimationStats`, refcounted): the systems check one boolean,
+  so an unheld build pays nothing but it.
+  - Counted per frame: `instances` (the world's), `posed` (the frame's evaluator posed it, or a
+    simulated one's body-less parts were presented), `idle` (skipped: nothing playing or paused,
+    nothing dirty; its pieces re-posed after a root move still count as idle), `steps` (simulated
+    instances posed at the sub-steps, summed over the frame's sub-steps).
+  - Timed with `readStatsClock` around `runtime.evaluate` (`frameMs`) and `runtime.evaluateStep`
+    (`stepMs`, summed over the frame's sub-steps), in the systems, so the bone writes, pieces and
+    morph weights are in it and three's `skeleton.update()` (the render's) isn't.
+  - A read gives the means since the last read (sums and a frame count, reset by the read), so the
+    profiler's update rate is the window; nothing allocates (a reused result object).
+- **Where they show: the profiler's Overview, not the on-screen stats panels.** The panels
+  (TFPS, FPS, CPU, PHY, GPU, CPT) are the frame's own figures in a fixed list owned by the
+  debugger; a feature's figures are a stats source (`registerStatsSource`, the documented path
+  for code that isn't the debugger's). The feature's debug hook (`ctx.onDebug`, gated by
+  `IS_DEBUG_ENV`; its code in `features/animation/debug/`) registers `animation`: label
+  "Animation", `acquire` / `release` the hold, `availability` "no animated instance" while the
+  world has none, `format` "12 posed · 3 idle of 15 · 0.21 ms" (and "· 4 steps 0.05 ms" with
+  simulated instances). It's under the Overview's "App" rows (any source the debugger doesn't
+  build in), which is a wart, not a reason to make the debugger import the feature.
+- **The census' skinning** (`_dbg__Census.ts`): `census.skinning`: `skeletons` and `bones` (each
+  in view / total) and `maxBones`. A skeleton counts once however many meshes share it (a body and
+  its clothes, `ualMannequin`'s two), in view when one of its meshes is (three updates a skeleton
+  once a frame when one of its meshes draws, its bones' matrices into one buffer: the bones are
+  the CPU and upload cost). Unique skeletons by a `Set` reused across walks. The Objects tab's
+  SkinnedMesh row gets them as its sub line ("2 / 4 skeletons · 130 / 260 bones · max 65"), and
+  the "Over time" sparklines nothing. The debugger's `CLAUDE.md` census line says so.
+- **The Animation drawer tab** (`features/animation/debug/_dbg__AnimationTab.ts`, id
+  `animationControls`, icon `cameraReels`, after `charactersControls` in
+  `DEFAULT_DEBUG_DRAWER_TAB_ORDER`): the default world's instances as a `debuggerListCMP` list
+  (the root entity's debug name or app id, else the import id; its sub line the bones or nodes,
+  the clips playing and their weights, `simulated` for a prop with bodies), each row's toggle the
+  skeleton overlay. Above it: "Skeletons" (all instances, an override of the rows), "On top" (no
+  depth test, the default) and the joint axes' size. The list refreshes at the tab's rate (a
+  monitor), not per frame. The state: the global toggles in LS (`AEK_debugAnimation`), the rows'
+  per visit (an entity id doesn't survive a scene change). p384's entity window section takes the
+  row toggle over.
+- **The skeleton overlay** (`features/animation/debug/_dbg__SkeletonOverlay.ts`): one line object
+  of the lines feature (`createLines`, `growth: 'GROW'`, refilled each frame; its debug code imports
+  `lines/Lines.ts` as the physics wireframes and the character gizmos do), marked a debug helper,
+  refilled by a system at `APP_RENDER_SYNC_ORDER.DEBUG_DRAW` (after the animation and the
+  culling) while any instance is shown. Per shown instance, from `worldMatrices` and the root's
+  world matrix (the bones aren't in the scene graph, so three's `SkeletonHelper` can't be used):
+  a segment from each node's parent to it (a top node from the root's origin, dashed), and at
+  each node three short axis ticks (x red, y green, z blue), their length the tab's setting
+  (default 4 cm, in the root's space, so a scaled instance's scale with it). Skin joints one
+  colour, the other rig nodes (a prop's, a morph node) another. Without
+  `lines()` (`isLinesInstalledFor`), the toggles are disabled with that reason. A deleted
+  instance drops out of the overlay at its next refill; the overlay's line is disposed when the
+  last instance is hidden and at a scene exit.
+- **`animationShowcase`** (`src/app/scenes/animationShowcase/`, not a debug scene: the feature
+  page shows it in Phase 6): a stage of rows facing the overview camera, each a model's copies
+  side by side, each copy playing one clip on `LOOP` in place, its clip's name under it
+  (`createText`, `plexSans`, the toolkit's) and the row's title at its left end. The models' own
+  materials, the ground `triplanarGrid`, a sun with shadows. The rows (front to back):
+  1. `ualMannequin` × `ualHumanoid`: `Idle_Loop`, `Walk_Fwd_Loop`, `Jog_Fwd_Loop`, `Sprint_Loop`,
+     `Crouch_Fwd_Loop`, `Jump_Loop`, `Dance_Loop`, `Pistol_Idle_Loop`, and the gap clips'
+     `Tumble_Loop` and `Walk_Stop_L`.
+  2. `aekashaMannequin`: the same ten (the same skeleton).
+  3. `mpfbHuman` × `mpfbHumanClips` / `mpfbHumanGapClips`: the same ten names (its 164 bones: the
+     first time it plays in the engine).
+  4. The player (`ualMannequin`): a crossfade cycle (Idle → Walk → Jog → Sprint, 2 s each, 0.3 s
+     fades, on the clip events' clock), `PING_PONG`, reverse (speed -1), half and double speed,
+     a 50/50 walk and jog blend (`setClipWeight`), a `ONCE` chain (`Jump_Start` → `Jump_Loop` ×2
+     → `Jump_Land` on `END` events), and footstep notifies on `Walk_Fwd_Loop`
+     (`registerClipNotifies`) flashing its label ("L" / "R").
+  5. `horse`: its 13 clips.
+  6. `roboticArm`: its 3.
+  7. `tentacle`: its 3 (the morph target's pulse).
+  8. `treasureChest`: `Rattle`, and `Open` / `Close` in turn on `END` events (the render-time
+     prop path, no colliders).
+  - **The camera presets:** a pose per row (in front of it, a little above, framing its width,
+    computed from the rows' table) and the overview (the scene's camera JSON). Keys 1-8 and 0
+    (`animationShowcaseKeys.inputMap.json`) move the camera there with a 0.8 s ease on the frame
+    clock; `?animationShowcaseView=<row id>|overview` starts it there (the scene runner's
+    variants, as `textShowcase`'s stations).
+  - **Its `scenes.config.ts` entry:** variants `overview` and one per row (9 runs × the six
+    configurations), and the `debugger` configuration's shot of the Animation tab (`tabs:
+    ['animationControls']`). The test bridge's fixed 1/60 s frames drive the animation clock, so
+    the snapshots are stable (as `skinnedBounds`' since Phase 3). No physics bodies: the probe
+    hash is the empty world's.
+  - Its data is in every first download (the `app` group, a few hundred bytes); its code is its
+    scene's chunk.
+- **SBP:** `yarn sbp`'s report names what of `_engine/features/animation` is in the first download:
+  expected `AnimationFeature.ts`, `AnimationSystem.ts`, `AnimationStats.ts` and the install's hooks;
+  `AnimationPlayer.ts` and `AnimationNotifies.ts` come with a scene that calls them (the entry's
+  re-exports are side-effect free), the extraction, the spawn and the evaluators are lazy chunks.
+  The group's budget is `suggestBudget` of what it measures (a code comment says what's in it);
+  anything else there is moved out first. The lazy chunks' sizes go in the As built, not budgets.
+  `bundle.json` waits for Phase 7 (Phase 1's note).
+- **The bench on the real code** (`?animBenchPath=engine`, `ENGINE`): the characters are spawned
+  through the import (`spawnImportedAsset('ualMannequin')`: entities, real `SkinnedMesh`es, culled
+  by their spheres; the scene JSON gains `importedAssets` `ualMannequin` and `ualHumanoid`), each
+  playing the workload's 18 clips (`playClip` once, at weight 0, from its instance's offset), its
+  weights written each frame by the bench's system (`setClipWeight`, at order -0.3, before the
+  animation's -0.4). The engine's own system does the work, so the bench brackets it: a system at
+  -0.35 reads the clock, one at -0.45 reads it again (`animMs`: the evaluator with its bone writes;
+  `matricesMs` is 0: the roots' world matrices are the render traversal's, in the CPU frame). The
+  weight writes are timed apart (`driveMs`).
+  - **The layer's mask:** the evaluator has no per-bone weights yet (p384), so `ENGINE` plays
+    `Pistol_Idle_Loop` whole at its weight: a few more tracks than the spike's filtered clip (an
+    over-estimate), and a pose the mixer's doesn't match. The pose check's `exact` part runs
+    against the mixer as for every path; its `workload` part is against `EVAL` (the same method)
+    on `SINGLE` and `BLEND` and is n/a on `FULL`.
+  - **Allocation, split:** under the engine's animation modules (the evaluator: must be the static
+    path's figure) and under the bench's driver (its `setClipWeight` calls: a fractional weight
+    passed to a call V8 doesn't inline is a boxed double, 16 B, so up to 18 × 16 B a character a
+    frame from the API itself; a finding for p384's graph, which writes its weights inside, not
+    through the API).
+  - The runs: `--paths static,mixer,eval-direct,engine` at 10, 50 and 100, then `--counts 100
+    --workloads single,blend`, recorded here with a verdict: `ENGINE` within 10 % of
+    `EVAL_DIRECT` per character (it adds the playbacks' times, fades and the in-place channels),
+    its evaluator allocating nothing; otherwise the gap is found before the phase ends.
+
+Steps:
+
+1. This design.
+2. The profiler: `AnimationStats.ts` and its hold, the systems' measurement and the runtime's
+   counts, the stats source from the debug hook, the census' skinning and the Objects tab's row.
+   Tests: `AnimationStats.test.ts` (counted through `animationSystem` on a test instance: posed,
+   idle, the means and their reset, nothing measured unheld), `_dbg__Census` (skeletons shared by
+   two meshes counted once, in view when one is), `_dbg__ProfilerObjects.test.ts` (the sub line).
+3. The Animation tab and the skeleton overlay. Tests: the segments and ticks written for a
+   two-bone instance under a moved root (the line writer's buffer), a deleted instance dropped,
+   the tab's rows.
+4. `animationShowcase`, its input map and its `scenes.config.ts` entry; seen in the browser (WebGPU
+   and the WebGL2 fallback), `yarn verify:scenes --only animationShowcase` recorded.
+5. SBP and the bench: the group's budget, the `ENGINE` path, the runs and the verdict. Phase 5's
+   end runs `yarn verify:scenes` (the system order: the bench's and the overlay's systems are the
+   scenes' and the debugger's own, so only the new scene's runs should differ).
 
 ### Phase 6: Hub, docs
 
