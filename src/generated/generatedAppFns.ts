@@ -272,6 +272,14 @@ export const sceneFileObjects: {
       }
     ).scene({ sceneData, assets });
   },
+  propAnimation: async ({ sceneData, assets }) => {
+    const module = await import('../app/./scenes/propAnimation/propAnimation.ts');
+    await (
+      module as {
+        scene: (sceneData: { sceneData: SceneData; assets: ScenePrimitiveAssets }) => Promise<void>;
+      }
+    ).scene({ sceneData, assets });
+  },
   scatterTest: async ({ sceneData, assets }) => {
     const module = await import('../app/./scenes/scatterTest/scatterTest.ts');
     await (

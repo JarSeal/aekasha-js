@@ -1,4 +1,4 @@
-Status: in progress | Phases 0-3 implemented
+Status: in progress | Phases 0-4 implemented
 Category: Animation, Assets
 Epic: p380_animation-epic.md
 Blocks: p383_animation-editor-view.md, p384_animation-graph.md
@@ -767,7 +767,7 @@ Found for Phase 4:
   component (its `bones` empty, its nodes' entities beside them) would let `playClip` and the
   notifies serve props unchanged.
 
-### Phase 4: Prop animation (E6)
+### Phase 4: Prop animation (E6) — done
 
 The chest: its lid's collider a kinematic body following the clip at the step, on both worker
 targets; a character standing on the lid rides it. A test of the step sampling.
@@ -987,6 +987,50 @@ As built (step 3):
   scaled), `PoseBlend.test.ts` (`blendPoses`, a rotation in the other hemisphere),
   `PresentationClock.test.ts`, `SimulationStep.test.ts`. The prop they share is
   `AnimationStepTestProp.ts` (`@internal`, imported by tests only).
+
+As built (step 4):
+
+- **The scene** `propAnimation` (`src/app/scenes/propAnimation/`, a debug scene; `scenes.config.ts`:
+  `probeSteps: 300`): three `treasureChest`s spawned one after another (i040), each with its own
+  app id prefix:
+  - **Left** (`propChestKinematic`): `Lid` and `Body` `POS_BASED` with a `CONVEXHULL` each, through
+    `physicsParams` by the manifest's order (the file's traversal: the lid's mesh, then the
+    body's; the scene warns when the middle chest's lid gets no body, should that order change).
+    `Open` and `Close` by `crossFadeTo` (duration 0, `ONCE`) from an `APP_PHYSICS_STEP` system at
+    steps 30 and 150 of every 240 (`getPhysicsSubStepIndex`, which restarts with each load's
+    world), not from the clip events: an app acting in the simulation counts steps.
+  - **Middle** (`propChestLidOnly`): the lid's collider alone, `Rattle` looping: its `Body` is a
+    body-less piece of a simulated instance. A dynamic crate (the scene JSON's) starts on the lid.
+  - **Right** (`propChestRenderTime`): no colliders, `Rattle` looping on the animation clock.
+  - The rider: a JSON character (`characters`, inline, no brain), `HUMANOID_CAPSULE` 0.6 m tall,
+    radius 0.15, `groundDetectorOffset` 0.09. **Found:** the body plan's floor sensor is a ball of
+    0.8 × the radius at `groundDetectorOffset` (an absolute 0.3 m by default) above the capsule's
+    bottom, so a capsule under about 0.35 m of radius never touches the floor with the default (a
+    0.12 m one floated: never grounded, its air friction 0, sliding off the stage). A small
+    character sets the offset with its radius.
+- **Seen** (the running dev server, WebGL2 in WSL2's Chromium, positions sampled through the page's
+  engine modules; then the scene runner on WebGPU, the Windows Chrome 157, AMD RDNA 3):
+  - The left lid opens from step 30 (-92° at 53, past to -111° and back to -110°), closes from step
+    150 (0 by about 200), opens again at 270. The rider, grounded on the closed lid with
+    `isOnMovingPlatform`, is carried up and back as it opens (y 0.89 → 1.24, z 0 → -0.47), ends on
+    the open lid's rim, and drops off as it closes.
+  - The crate rides the rattling lid about a second, slides off its curved top and rests on the
+    ground behind the chest by step 100: the same positions in `MAIN_THREAD` and `WORKER_THREAD`.
+  - The middle chest's body-less `Body` and the right chest's render-time one move alike; on a
+    worker target a few steps apart (the animation clock against the shown step clock, which
+    trails the steps by the snapshot's lag): expected, the body-less one stays on its own lid.
+  - `yarn verify:scenes --only propAnimation`: no console errors in any configuration, the probe
+    hash the same in `workerSab`, `workerMsg` and `mainThread` (`b9e47d22`), the rider's path on
+    `MAIN_THREAD` (`FALL/IDLE`).
+
+Verification (2026-12-09): `yarn verify:scenes`, every scene × the six configurations, WebGPU in
+the Windows Chrome 157 (AMD RDNA 3): 4 passed (`propAnimation`'s), 401 failed, every one on the
+system order (`APP_PHYSICS_STEP: added animationStepSystem@-1`, step 3's system, in every world
+since the feature is installed); their probe hashes, character paths and snapshots matched. Two
+differences besides: `exampleEcs`' `workerMsg` snapshot (mean 0.215, 0.32 %, the worker message
+path's timing, as in Phase 3) and `testDebugScene`'s `stats.panels` page shot (mean 0.907, 0.56 %:
+the TFPS label's live number, its width). `yarn verify:scenes --update` recorded all 405 cases,
+`propAnimation` again at `b9e47d22` on the three physics targets.
 
 ### Phase 5: Debug, measurement and the showcase
 

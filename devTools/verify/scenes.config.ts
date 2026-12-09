@@ -694,6 +694,11 @@ export const SCENE_VERIFY_CONFIG: Record<string, SceneVerifyConfig> = {
     // freeze
     probeSteps: 360,
   },
+  propAnimation: {
+    // 5 s: the left chest opens (steps 30-90, its rider carried up) and closes (150-200), the
+    // middle chest's rattling lid throws the crate (the hash's one dynamic body) off by step 100
+    probeSteps: 300,
+  },
   characterCourse: {
     // 10 s: every station's scripted character runs its script (the longest, the slopes' ten
     // jumps and the box stack's, end by about 8 s)
