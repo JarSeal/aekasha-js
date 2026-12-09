@@ -51,6 +51,7 @@ export type BuiltInIconName =
   | 'objectsCubes'
   | 'pause'
   | 'personArmsUp'
+  | 'personRunning'
   | 'pin'
   | 'playFill'
   | 'plus'
@@ -115,6 +116,7 @@ const BUILT_IN_ICONS = {
   objectsCubes: builtIn.objectsCubesIcon,
   pause: builtIn.pauseIcon,
   personArmsUp: builtIn.personArmsUpIcon,
+  personRunning: builtIn.personRunningIcon,
   pin: builtIn.pinIcon,
   playFill: builtIn.playFillIcon,
   plus: builtIn.plusIcon,

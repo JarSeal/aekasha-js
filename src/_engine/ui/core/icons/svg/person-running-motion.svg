@@ -1,0 +1,5 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" fill="currentColor" class="bi bi-person-running-motion" viewBox="0 0 16 16">
+  <circle cx="11.4" cy="2.1" r="1.6"/>
+  <path d="M10.3 4.9 8.7 8.7m1.3-3.4 2 1.4 1.6-1M10 5.3 8 6l-1 1.5m1.7 1.2 2 2-.4 3.6m-1.6-5.6-1.4 3-2.6.9" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" fill="none"/>
+  <path d="M1 5h3.5M.75 8.25H4M1.5 11.5h2" stroke="currentColor" stroke-width="1.2" stroke-linecap="round" fill="none"/>
+</svg>

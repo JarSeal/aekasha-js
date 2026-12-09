@@ -61,6 +61,7 @@ export { default as mergeIcon } from './svg/merge-group.svg?raw';
 export { default as objectsCubesIcon } from './svg/cubes-wireframe.svg?raw';
 export { default as pauseIcon } from './svg/pause-fill.svg?raw';
 export { default as personArmsUpIcon } from './svg/person-arms-up.svg?raw';
+export { default as personRunningIcon } from './svg/person-running-motion.svg?raw';
 export { default as pinIcon } from './svg/pin-angle-fill.svg?raw';
 export { default as playFillIcon } from './svg/play-fill.svg?raw';
 export { default as plusIcon } from './svg/plus-lg.svg?raw';

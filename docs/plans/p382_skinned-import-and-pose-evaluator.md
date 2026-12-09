@@ -1073,7 +1073,7 @@ The design (step 1, 2026-12-09):
   SkinnedMesh row gets them as its sub line ("2 / 4 skeletons · 130 / 260 bones · max 65"), and
   the "Over time" sparklines nothing. The debugger's `CLAUDE.md` census line says so.
 - **The Animation drawer tab** (`features/animation/debug/_dbg__AnimationTab.ts`, id
-  `animationControls`, icon `cameraReels`, after `charactersControls` in
+  `animationControls`, icon `personRunning` (see step 3's As built), after `charactersControls` in
   `DEFAULT_DEBUG_DRAWER_TAB_ORDER`): the default world's instances as a `debuggerListCMP` list
   (the root entity's debug name or app id, else the import id; its sub line the bones or nodes,
   the clips playing and their weights, `simulated` for a prop with bodies), each row's toggle the
@@ -1203,6 +1203,39 @@ As built (step 2):
   `_dbg__Census.test.ts` (the first census test: three skinned meshes, two sharing a skeleton, one
   in view; the walk starting again), `_dbg__ProfilerObjects.test.ts` (the SkinnedMesh sub line),
   `debug/_dbg__AnimationDebug.test.ts` (the row's text).
+
+As built (step 3):
+
+- **The tab** (`debug/_dbg__AnimationTab.ts`, created by `_registerAnimationDebug` after the stats
+  source): `animationControls`, its icon a new built-in, `personRunning` (the user's call
+  2026-12-09: not the film camera, a figure in motion; `svg/person-running-motion.svg`, drawn
+  for the engine in Bootstrap Icons' form: a runner with three speed stripes trailing it, rounded
+  strokes on `currentColor`; on `aekasha/ui` as `personRunningIcon`, in the Hub's design page's
+  icon gallery, which reads `BuiltInIcons.ts`), after `charactersControls` in `DEFAULT_DEBUG_DRAWER_TAB_ORDER`,
+  `keepOnSceneChange`, refreshed every 500 ms. Its pane: "Skeletons" (`showAll`), "On top",
+  "Axis ticks" (0-0.5 m, default 0.04), saved in `AEK_debugAnimation` (the tab's `persistKeys`,
+  over `skeletonOverlaySettings`); with no `lines()` they're disabled under a note. Its list
+  (`getAnimationTabRows`): a row is titled by the root's debug name, else its import's id (in
+  italics: every entity has an app id, a generated one unless the spawn's prefix made it, so it's
+  the sub line `[appId] [entityId]` instead); its description the rig's bones (nodes for a prop),
+  then "paused" and the first three clips with their weights ("Walk_Fwd_Loop 1.00, +1"), or "at
+  rest"; the badge `SIM` for a simulated prop; the toggle (`personArmsUp`) its skeleton, on for
+  every row while "Skeletons" is.
+- **The overlay** (`debug/_dbg__SkeletonOverlay.ts`) as designed, with these choices: five `THIN`
+  lines (a line has one colour, so joints, other nodes and the three axes are a line each);
+  dashes need the `FAT` backend, so a top node's link from the root's origin is solid, in its
+  node's colour. Which nodes are joints is a mask per rig from the instance's skeletons (cached).
+  The lines are persistent, made on the first show, hidden while nothing is shown (the system
+  removed then). The shown instances are forgotten at every scene enter
+  (`registerOnAllSceneEnters`, from `installSkeletonOverlay`); a deleted one isn't drawn (the
+  refill walks the world's instance list), its id kept until then.
+- **Seen** (the running dev server, `skinnedBounds`, WebGL2 in WSL2's Chromium, "Skeletons" on,
+  0.08 m ticks): the mannequin's and the arm's skeletons in amber over them with their axes, the
+  tab's four rows (the tentacle's 14 nodes: its 13 joints and the morph node), no errors.
+- Tests: `debug/_dbg__SkeletonOverlay.test.ts` (a joint and a node off the skin under a moved,
+  turned and scaled root: each line's segments, the ticks scaled with the root),
+  `debug/_dbg__AnimationTab.test.ts` (the rows: a named and an unnamed instance, the clips past
+  three, `SIM`, a row's toggle, "Skeletons", paused, a removed instance gone).
 
 ### Phase 6: Hub, docs
 

@@ -1,5 +1,6 @@
 // The animation feature's debug tools (p382 Phase 5), loaded by its debug hook: the profiler's
-// Animation row (the figures of `AnimationStats.ts`, held while the Overview shows it).
+// Animation row (the figures of `AnimationStats.ts`, held while the Overview shows it) and the
+// Animation drawer tab with the skeleton overlay (`_dbg__AnimationTab.ts`).
 import { registerStatsSource } from '../../../debug/Profiler';
 import { getECSWorld } from '../../../kernel/ecs/ECS';
 import {
@@ -9,6 +10,7 @@ import {
   type AnimationStats,
 } from '../AnimationStats';
 import { getAnimationInstances } from '../AnimationSystem';
+import { createAnimationTab } from './_dbg__AnimationTab';
 
 /**
  * The profiler source's id.
@@ -47,4 +49,5 @@ export const _registerAnimationDebug = () => {
     read: readAnimationStats,
     format: formatAnimationStats,
   });
+  createAnimationTab();
 };

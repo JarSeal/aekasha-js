@@ -413,6 +413,7 @@ export {
   objectsCubesIcon,
   pauseIcon,
   personArmsUpIcon,
+  personRunningIcon,
   pinIcon,
   playFillIcon,
   plusIcon,
