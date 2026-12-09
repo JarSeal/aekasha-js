@@ -1,0 +1,50 @@
+// The animation feature's debug tools (p382 Phase 5), loaded by its debug hook: the profiler's
+// Animation row (the figures of `AnimationStats.ts`, held while the Overview shows it).
+import { registerStatsSource } from '../../../debug/Profiler';
+import { getECSWorld } from '../../../kernel/ecs/ECS';
+import {
+  acquireAnimationStats,
+  readAnimationStats,
+  releaseAnimationStats,
+  type AnimationStats,
+} from '../AnimationStats';
+import { getAnimationInstances } from '../AnimationSystem';
+
+/**
+ * The profiler source's id.
+ * @internal
+ */
+export const ANIMATION_STATS_SOURCE_ID = 'animation';
+
+/** A mean count: whole when it is, else with a decimal */
+const formatCount = (value: number) => (Number.isInteger(value) ? String(value) : value.toFixed(1));
+
+/**
+ * The Overview's text: "12 posed · 3 idle of 15 · 0.21 ms", the steps after it when a simulated
+ * instance was posed at them.
+ * @internal
+ */
+export const formatAnimationStats = (stats: Readonly<AnimationStats>) => {
+  let text = `${formatCount(stats.posed)} posed · ${formatCount(stats.idle)} idle of ${formatCount(stats.instances)} · ${stats.frameMs.toFixed(2)} ms`;
+  if (stats.steps > 0) {
+    text += ` · ${formatCount(stats.steps)} steps ${stats.stepMs.toFixed(2)} ms`;
+  }
+  return text;
+};
+
+/**
+ * Registers the animation feature's debug tools (its debug hook).
+ * @internal
+ */
+export const _registerAnimationDebug = () => {
+  registerStatsSource<Readonly<AnimationStats>>({
+    id: ANIMATION_STATS_SOURCE_ID,
+    label: 'Animation',
+    acquire: acquireAnimationStats,
+    release: releaseAnimationStats,
+    availability: () =>
+      getAnimationInstances(getECSWorld()).data.length > 0 ? true : 'no animated instance',
+    read: readAnimationStats,
+    format: formatAnimationStats,
+  });
+};

@@ -316,8 +316,14 @@ const createBreakdownTable = (opts: {
   });
 };
 
-const getKindSub = (kind: CensusKind, bucket: CensusBucket) => {
+const getKindSub = (kind: CensusKind, bucket: CensusBucket, c: Readonly<SceneCensus>) => {
   const parts: string[] = [];
+  const { skinning } = c;
+  if (kind === 'SKINNED_MESH' && skinning.skeletons.total) {
+    parts.push(`${formatInViewTotal(skinning.skeletons)} skeletons`);
+    parts.push(`${formatInViewTotal(skinning.bones)} bones`);
+    parts.push(`max ${formatNumber(skinning.maxBones)}`);
+  }
   const unit = PRIMITIVE_UNITS[kind];
   if (unit && bucket.primitives.total) {
     parts.push(`${formatInViewTotal(bucket.primitives)} ${unit}`);
@@ -470,7 +476,8 @@ const addKindRows = (model: BreakdownModel, c: Readonly<SceneCensus>) => {
   for (let i = 0; i < CENSUS_KINDS.length; i++) {
     const kind = CENSUS_KINDS[i];
     const bucket = c.kinds[kind];
-    if (bucket.objects.total) model.add(kind, KIND_LABELS[kind], getKindSub(kind, bucket), bucket);
+    if (bucket.objects.total)
+      model.add(kind, KIND_LABELS[kind], getKindSub(kind, bucket, c), bucket);
   }
 };
 

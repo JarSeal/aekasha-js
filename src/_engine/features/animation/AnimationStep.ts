@@ -25,6 +25,7 @@ import {
 } from './AnimationEvaluate';
 import { hasAnimationNotifyListeners } from './AnimationNotifies';
 import { hasAnimationClipListeners } from './AnimationPlayer';
+import { ANIMATION_COUNT, animationFrameCounts } from './AnimationStats';
 import type { AnimationInstances } from './AnimationSystem';
 import type { AnimationData, AnimationPiece, AnimationStepHistory } from './AnimationTypes';
 import { blendPoses } from './PoseBlend';
@@ -264,6 +265,7 @@ export const evaluateAnimationStep = (
     instance.rootStepPose.set(rootPose);
     driveBodies(instance);
     player.dirty = false;
+    animationFrameCounts[ANIMATION_COUNT.STEPS]++;
   }
 };
 
@@ -333,5 +335,6 @@ export const presentSimulatedInstances = (world: ECSWorld, { data }: AnimationIn
     writeBoneMatrices(instance);
     if (instance.pieces.length) writePieces(instance, world);
     if (instance.morphMeshes.length) writeMorphWeights(instance);
+    animationFrameCounts[ANIMATION_COUNT.POSED]++;
   }
 };

@@ -1176,6 +1176,34 @@ Steps:
    end runs `yarn verify:scenes` (the system order: the bench's and the overlay's systems are the
    scenes' and the debugger's own, so only the new scene's runs should differ).
 
+The user's calls on the design (2026-12-09): the Animation figures in the profiler's Overview, not
+the on-screen stats panels; the showcase's runs all kept (the overview and every row).
+
+As built (step 2):
+
+- **`AnimationStats.ts`** as designed. The evaluators count into `animationFrameCounts`
+  (`ANIMATION_COUNT.POSED`, `IDLE`, `STEPS`, an `Int32Array`) whether or not anything holds the
+  figures, and `animationSystem` zeroes them after every frame (folding them first while held), so
+  an unheld count never grows. A simulated instance's sub-steps run before the frame's
+  `APP_RENDER_SYNC`, so the frame's system folds that frame's steps. `posed` counts
+  `evaluateAnimation`'s posed instances and the simulated ones `presentSimulatedInstances` wrote;
+  a simulated instance with no body-less part is in neither `posed` nor `idle`.
+- **The debug hook** (`AnimationFeature.ts`' `registerAnimationDebugAsync`, gated by
+  `IS_DEBUG_ENV`) loads `debug/_dbg__AnimationDebug.ts`, whose `_registerAnimationDebug` registers
+  the `animation` stats source (`formatAnimationStats`). Step 3's tab goes in the same module.
+- **The census:** `CensusSkinning` on `SceneCensus.skinning`, counted in `visit` through two
+  `Set<Skeleton>`s cleared after each walk; the Objects tab's `getKindSub` takes the census.
+- **Seen** (the running dev server, `skinnedBounds`, WebGL2 in WSL2's Chromium, the profiler
+  opened with F8): the Overview's App rows "Animation 4 posed · 0 idle of 4 · 0.11 ms"; the
+  Objects tab's SkinnedMesh row "2 / 4 skeletons · 73 / 133 bones · max 65" (the mannequin's 65,
+  the horse's 47, the arm's 8, the tentacle's 13). No errors.
+- Tests: `AnimationStats.test.ts` (two one-bone instances through `animationSystem` and the real
+  evaluator, the stats clock mocked: nothing measured unheld and the counts still zeroed; posed,
+  idle, a sub-step's count folded, the means and their reset, the release),
+  `_dbg__Census.test.ts` (the first census test: three skinned meshes, two sharing a skeleton, one
+  in view; the walk starting again), `_dbg__ProfilerObjects.test.ts` (the SkinnedMesh sub line),
+  `debug/_dbg__AnimationDebug.test.ts` (the row's text).
+
 ### Phase 6: Hub, docs
 
 The Animation feature page started (`hub/pages/features/animation/`, its `aek:covers` for the new

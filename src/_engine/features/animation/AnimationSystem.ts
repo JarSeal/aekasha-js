@@ -10,6 +10,13 @@ import type { FeatureContext } from '../../kernel/init/Features';
 import { getPresentationAdvance } from '../../kernel/loop/PresentationClock';
 import { APP_RENDER_SYNC_ORDER, ECSSystemStage } from '../../kernel/loop/SystemStages';
 import type { TransferableAnimation, TransferableClip } from './AnimationGLTF';
+import {
+  endAnimationFrameTiming,
+  endAnimationStepTiming,
+  isAnimationStatsHeld,
+  resetAnimationFrameCounts,
+  startAnimationTiming,
+} from './AnimationStats';
 import type { AnimationData } from './AnimationTypes';
 
 /**
@@ -119,7 +126,8 @@ export const getAnimationClock = (world: ECSWorld): AnimationClock => {
 
 /**
  * Advances the world's animation clock by the presentation clock and poses its animated instances,
- * while it has some (the `ANIMATION` system).
+ * while it has some (the `ANIMATION` system). While the figures are held it times the evaluation
+ * and folds the frame's counts (`AnimationStats.ts`).
  * @internal
  */
 export const animationSystem = (world: ECSWorld, dt: number) => {
@@ -127,7 +135,12 @@ export const animationSystem = (world: ECSWorld, dt: number) => {
   const clock = getAnimationClock(world);
   clock.delta = getPresentationAdvance(world, dt);
   clock.time += clock.delta;
-  runtime?.evaluate(world, getAnimationInstances(world));
+  const instances = getAnimationInstances(world);
+  const isMeasuring = isAnimationStatsHeld();
+  if (isMeasuring) startAnimationTiming();
+  runtime?.evaluate(world, instances);
+  if (isMeasuring) endAnimationFrameTiming(instances.data.length);
+  resetAnimationFrameCounts();
 };
 
 // p382 Phase 4 (E6)
@@ -146,7 +159,10 @@ export const ANIMATION_STEP_ORDER = -1;
  */
 export const animationStepSystem = (world: ECSWorld, dt: number) => {
   if (world.getStorage(ComponentType.ANIMATION).size === 0) return;
+  const isMeasuring = isAnimationStatsHeld();
+  if (isMeasuring) startAnimationTiming();
   runtime?.evaluateStep(world, dt, getAnimationInstances(world));
+  if (isMeasuring) endAnimationStepTiming();
 };
 
 /**

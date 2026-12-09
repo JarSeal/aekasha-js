@@ -1,3 +1,5 @@
+import { IS_DEBUG_ENV } from '../../kernel/config/Config';
+import { loadDebugModuleAsync, useDebug } from '../../kernel/config/DebugModules';
 import type { EngineFeature } from '../../kernel/init/Features';
 import type { ImportExtension } from '../../kernel/assets/import/ImportExtensions';
 import type { ECSWorld } from '../../kernel/ecs/ECS';
@@ -35,6 +37,12 @@ const disposeInstance = (entityId: number, world: ECSWorld) => {
   untrackAnimationInstance(entityId, world);
 };
 
+/** Loads and registers the debug tools (the feature's `onDebug`). */
+const registerAnimationDebugAsync = async () => {
+  const debug = await loadDebugModuleAsync(() => import('./debug/_dbg__AnimationDebug'));
+  useDebug(debug)?._registerAnimationDebug();
+};
+
 // p380 D2, p382
 /**
  * The animation feature: rigged and animated imports keep their skins and clips, and a spawn of
@@ -62,5 +70,6 @@ export const animation = (): EngineFeature => ({
       onRemoveComponent: disposeInstance,
       onDeleteEntity: disposeInstance,
     });
+    if (IS_DEBUG_ENV) ctx.onDebug(registerAnimationDebugAsync);
   },
 });

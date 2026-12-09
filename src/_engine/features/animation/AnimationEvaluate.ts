@@ -22,6 +22,7 @@ import {
   type AnimationNotifyEvent,
 } from './AnimationNotifies';
 import { emitAnimationClipEvent, hasAnimationClipListeners, PLAYBACK } from './AnimationPlayer';
+import { ANIMATION_COUNT, animationFrameCounts } from './AnimationStats';
 import {
   getAnimationClock,
   type AnimationInstances,
@@ -401,11 +402,13 @@ export const evaluateAnimation = (world: ECSWorld, { entityIds, data }: Animatio
     const isMoving = !player.paused && player.playbacks.length > 0;
     if (!isMoving && !player.dirty) {
       if (hasPieceRootMoved(instance)) writePieces(instance, world);
+      animationFrameCounts[ANIMATION_COUNT.IDLE]++;
       continue;
     }
     if (isMoving) advancePlaybacks(instance, entityIds[i], isListening, isNotifying);
     poseInstance(instance, world);
     player.dirty = false;
+    animationFrameCounts[ANIMATION_COUNT.POSED]++;
   }
   if (eventCount) emitEvents();
   if (notifyCount) emitNotifies();
