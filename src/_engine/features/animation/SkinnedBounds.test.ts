@@ -10,6 +10,8 @@ const RIG: TransferableRig = {
   nodeIndices: Int32Array.of(0),
   parents: Int16Array.of(-1),
   restTRS: Float32Array.of(0, 1, 0, 0, 0, 0, 1, 1, 1, 1),
+  morphOffsets: new Uint16Array(2),
+  restWeights: new Float32Array(0),
 };
 const BONE_WORLD = new THREE.Matrix4().makeTranslation(0, 1, 0);
 /** Quantized space → the bind pose: × 4, then 10 m along +x */

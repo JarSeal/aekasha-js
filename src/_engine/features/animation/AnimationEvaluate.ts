@@ -52,6 +52,23 @@ export const writeBoneMatrices = (data: AnimationData) => {
   }
 };
 
+/**
+ * Writes an instance's morph target weights into its morph meshes' `morphTargetInfluences` (each
+ * its node's).
+ * @internal
+ */
+export const writeMorphWeights = (data: AnimationData) => {
+  const { morphMeshes, morphWeights } = data;
+  const { morphOffsets } = data.rig;
+  for (let m = 0; m < morphMeshes.length; m++) {
+    const { node, mesh } = morphMeshes[m];
+    const influences = mesh.morphTargetInfluences!;
+    const offset = morphOffsets[node];
+    const count = Math.min(morphOffsets[node + 1] - offset, influences.length);
+    for (let k = 0; k < count; k++) influences[k] = morphWeights[offset + k];
+  }
+};
+
 /** A clip bound per rig it plays on (an import's instances share their rig) */
 const boundClips = new WeakMap<AnimationRig, WeakMap<TransferableClip, BoundClip>>();
 
@@ -64,9 +81,15 @@ const getBoundClip = (playback: ClipPlayback, data: AnimationData) => {
   if (bound) return bound;
   bound = bindClip(readClipBuffer(playback.clip.buffer), playback.animation.rig, data.rig);
   byClip.set(playback.clip, bound);
+  const clip = `animation: clip "${playback.clip.name}" of "${playback.importId}"`;
   if (bound.missingBones.length) {
     lwarn(
-      `animation: clip "${playback.clip.name}" of "${playback.importId}" moves ${bound.missingBones.length} node(s) the rig of "${data.importId}" lacks (left out): ${bound.missingBones.join(', ')}.`
+      `${clip} moves ${bound.missingBones.length} node(s) the rig of "${data.importId}" lacks (left out): ${bound.missingBones.join(', ')}.`
+    );
+  }
+  if (bound.morphMismatches.length) {
+    lwarn(
+      `${clip} weighs morph targets the rig of "${data.importId}" has another count of (left out): ${bound.morphMismatches.join(', ')}.`
     );
   }
   return bound;
@@ -183,7 +206,7 @@ const advancePlaybacks = (data: AnimationData, entityId: number, isListening: bo
 /** Samples an instance's playbacks into its pose and writes its bones */
 const poseInstance = (data: AnimationData) => {
   const { playbacks } = data.player;
-  resetPoseAccumulator(acc, data.rig.restTRS);
+  resetPoseAccumulator(acc, data.rig);
   const { input } = acc;
   for (let i = 0; i < playbacks.length; i++) {
     const playback = playbacks[i];
@@ -194,8 +217,9 @@ const poseInstance = (data: AnimationData) => {
     input[POSE_INPUT.IN_PLACE] = playback.inPlace ? 1 : 0;
     accumulateClip(acc, bound);
   }
-  resolvePose(acc, data.pose);
+  resolvePose(acc, data.pose, data.morphWeights);
   writeBoneMatrices(data);
+  if (data.morphMeshes.length) writeMorphWeights(data);
 };
 
 /**

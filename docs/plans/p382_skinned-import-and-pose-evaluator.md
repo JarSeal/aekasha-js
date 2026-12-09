@@ -1,4 +1,4 @@
-Status: in progress | Phases 0-2 implemented, Phase 3 steps 1-2
+Status: in progress | Phases 0-2 implemented, Phase 3 steps 1-3
 Category: Animation, Assets
 Epic: p380_animation-epic.md
 Blocks: p383_animation-editor-view.md, p384_animation-graph.md
@@ -666,7 +666,7 @@ As built (step 2):
   `POSE_INPUT.IN_PLACE` with `BoundClip.trackRoots` (a top bone's translation tracks).
 - **`skinnedBounds` plays clips** (in place, while it walks its lane): the mannequin
   `ualHumanoid`'s `Walk_Fwd_Loop` (its JSON imports the library: a clip GLB through the ordinary
-  import), the horse `Walk`, the arm `PickPlace_Loop`, the tentacle `Idle_Loop`. Its bounds now
+  import), the horse `Walk`, the arm `PickPlace_Loop`, the tentacle `Idle_Loop` (`Pulse_Loop` since step 3). Its bounds now
   meet the poses (open question 2). Seen in the WebGL2 fallback (SwiftShader, WSL2): the
   mannequin upright mid-stride inside its sphere and staying on its lane, the others posed, no
   warnings or errors. Its scene runner snapshot differs from its baseline now (WebGPU, Windows
@@ -676,6 +676,41 @@ As built (step 2):
   once and its end both ways, the crossfade's half-way blend and removal, stops, weights, pause
   and seek, a library clip bound by name with the missing bone warned once, the refusals, a
   bone's world matrix under a moved and turned root, the skipped instances).
+
+As built (step 3):
+
+- **Morph weights are a pose channel of the rig.** The rig gets `morphOffsets` (node `i`'s
+  weights are slots `morphOffsets[i]` to `[i + 1]`) and `restWeights` (the node's glTF
+  `weights`, else its mesh's, else 0); an instance gets `morphWeights` (that layout) and
+  `morphMeshes` (each skinned mesh with morph targets and its node). A clip weighs them as it
+  does the bones' channels: lerped or stepped, the weighted average with the rest filling the
+  share of a clip that doesn't weigh them, then copied into each mesh's `morphTargetInfluences`
+  (`writeMorphWeights`; three's `SkinnedMesh` sized them from the geometry's morph attributes,
+  which the transfer keeps, `morphTargetsRelative` included).
+- **The extraction (E1's shape, extended):** every node whose mesh has morph targets joins the
+  rig (as a top node when its parent isn't one; a clip of another file can then weigh it by
+  name), and `TransferableAnimation.primitiveNodes` gives each extracted primitive's rig node
+  (-1 when not in the rig), which the spawn maps the skinned meshes through. Three more
+  transferred buffers (`morphOffsets`, `restWeights`, `primitiveNodes`).
+- **The binding:** a weights track goes into its own flat arrays (`weightSlots`, `weightCounts`,
+  `weightSteps`, `weightGroups`, `weightValues`; its times share the time groups), so the bone
+  loop is unchanged; one whose weights a key aren't its node's morph targets is left out and
+  warned (`morphMismatches`). The accumulator takes the rig at its reset (`resetPoseAccumulator(acc,
+  rig)`) and `resolvePose(acc, pose, morphWeights)`.
+- **The quantized morph targets:** the tentacle's are int16 normalized like its positions (the
+  pipeline's `quantize()`), in the same space before skinning, so the inverse bind matrices
+  dequantize them with the positions: drawn right as they come.
+- **`skinnedBounds`' tentacle plays `Pulse_Loop`** (every tentacle clip weighs its one morph
+  target; rest 0.062). Seen in the WebGL2 fallback: the live influence follows the clip (0 from
+  0.64 s to 0.93 s, 0.296 at 1.03 s, 0.736 at 1.13 s), and the tentacle held in view at full
+  pulse has its bulb swollen, at 0 its smaller rest shape, no warnings.
+- Not done: a non-skinned mesh's morph targets (a prop's) are Phase 4's spawn (the import's
+  plain meshes aren't an instance's).
+- Tests: `AnimationGLTF.test.ts` (the body's morph slot and rest weight, its primitive's node, 13
+  transferred buffers), `ClipBinding.test.ts` (a weights track's slot by name and by index, its
+  group, the mismatches), `PoseBlend.test.ts` (lerped, stepped, blended, the rest's share),
+  `AnimationPlayer.test.ts` (a mesh's influences from its node's weights, blended with a clip
+  that doesn't weigh them, at rest when nothing plays).
 
 ### Phase 4: Prop animation (E6)
 

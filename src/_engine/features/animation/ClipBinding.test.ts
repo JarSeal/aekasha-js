@@ -15,15 +15,23 @@ const rest = (count: number) => {
   return trs;
 };
 
-const rig = (names: string[]): AnimationRig => ({
-  names,
-  parents: Int16Array.from(names, (_, i) => i - 1),
-  restTRS: rest(names.length),
-});
+/** A rig of a chain of bones, `morphs` the morph targets of each (none by default) */
+const rig = (names: string[], morphs: number[] = []): AnimationRig => {
+  const morphOffsets = new Uint16Array(names.length + 1);
+  names.forEach((_, i) => (morphOffsets[i + 1] = morphOffsets[i] + (morphs[i] ?? 0)));
+  return {
+    names,
+    parents: Int16Array.from(names, (_, i) => i - 1),
+    restTRS: rest(names.length),
+    morphOffsets,
+    restWeights: new Float32Array(morphOffsets[names.length]),
+  };
+};
 
-const CLIP_RIG = rig(['hips', 'spine', 'tail', 'head']);
-/** The same bones in another order, without `tail` */
-const OTHER_RIG = rig(['head', 'hips', 'spine']);
+/** `hips` has two morph targets (a body mesh's node, in a test) */
+const CLIP_RIG = rig(['hips', 'spine', 'tail', 'head'], [2]);
+/** The same bones in another order, without `tail`, a mesh of one morph target first */
+const OTHER_RIG = rig(['mesh', 'head', 'hips', 'spine'], [1, 0, 2]);
 
 /** 1/30 s keys from 0.5 s: the frame grid, each track keeping some of its frames */
 const frames = (...indices: number[]) => Float32Array.from(indices, (f) => 0.5 + f / 30);
@@ -73,7 +81,7 @@ const bind = (tracks: ClipTrack[], to = OTHER_RIG) =>
 describe('a clip bound to a rig', () => {
   test("maps its tracks to another rig's bones by name, leaving out the bones it lacks", () => {
     const clip = bind(TRACKS);
-    expect(Array.from(clip.trackBones)).toEqual([2, 0, 1]);
+    expect(Array.from(clip.trackBones)).toEqual([3, 1, 2]);
     expect(Array.from(clip.trackPaths)).toEqual([
       CLIP_TRACK_PATH.ROTATION,
       CLIP_TRACK_PATH.TRANSLATION,
@@ -81,7 +89,9 @@ describe('a clip bound to a rig', () => {
     ]);
     expect(Array.from(clip.trackSteps)).toEqual([0, 1, 0]);
     expect(clip.missingBones).toEqual(['tail']);
-    expect(clip.morphTracks).toBe(1);
+    // The hips' weights: their slots after the mesh's one
+    expect(Array.from(clip.weightSlots)).toEqual([1]);
+    expect(Array.from(clip.weightCounts)).toEqual([2]);
     expect(clip.start).toBeCloseTo(0.5, 6);
     expect(clip.duration).toBeCloseTo(9 / 30, 6);
   });
@@ -89,7 +99,16 @@ describe('a clip bound to a rig', () => {
   test("binds by index to its own import's rig, whatever the names", () => {
     const clip = bind(TRACKS, CLIP_RIG);
     expect(Array.from(clip.trackBones)).toEqual([1, 3, 2, 0]);
+    expect(Array.from(clip.weightSlots)).toEqual([0]);
     expect(clip.missingBones).toEqual([]);
+  });
+
+  test("leaves out a weights track whose weights a key aren't its node's morph targets", () => {
+    const clip = bind(TRACKS, rig(['hips', 'spine', 'tail', 'head'], [3]));
+    expect(clip.weightSlots.length).toBe(0);
+    expect(clip.morphMismatches).toEqual(['hips']);
+    // A node without morph targets too
+    expect(bind(TRACKS, rig(['hips', 'spine', 'tail', 'head'])).morphMismatches).toEqual(['hips']);
   });
 
   test('points into the buffer: the tracks sharing a times array share a time group', () => {
@@ -97,11 +116,14 @@ describe('a clip bound to a rig', () => {
     const read = readClipBuffer(buffer);
     const clip = bindClip(read, CLIP_RIG, CLIP_RIG);
     expect(clip.data.buffer).toBe(buffer);
+    // The weights track's times are a group of their own (another array than the scale's)
     expect(Array.from(clip.trackGroups)).toEqual([0, 0, 1, 2]);
-    expect(Array.from(clip.groupKeyCounts)).toEqual([4, 2, 3]);
+    expect(Array.from(clip.weightGroups)).toEqual([3]);
+    expect(Array.from(clip.groupKeyCounts)).toEqual([4, 2, 3, 2]);
     expect(Array.from(clip.data.subarray(clip.groupTimes[2], clip.groupTimes[2] + 3))).toEqual(
       Array.from(frames(1, 2, 6))
     );
+    expect(clip.data[clip.weightValues[0]]).toBe(read.tracks[3].values[0]);
     expect(clip.data[clip.trackValues[3]]).toBe(read.tracks[4].values[0]);
   });
 

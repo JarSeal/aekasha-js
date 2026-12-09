@@ -21,7 +21,8 @@ const MAX_FRAME_TABLE = 1 << 16;
 
 /**
  * A clip bound to a rig: its tracks that move the rig's bones, in flat arrays (track `i`'s fields
- * at index `i`), and its time groups' key lookup. Made once per clip and rig
+ * at index `i`), its morph target weights tracks likewise (`weight*`), and its time groups' key
+ * lookup. Made once per clip and rig
  * ({@link bindClip}); read by the sampler, never written.
  * @internal
  */
@@ -59,10 +60,21 @@ export type BoundClip = {
   readonly frameRate: number;
   /** The clip's frames (its duration × `frameRate`). */
   readonly frameCount: number;
+  /** Each weights track's first slot in the morph weights (the rig's `morphOffsets`). */
+  readonly weightSlots: Uint16Array;
+  /** Each weights track's weights a key (its node's morph targets). */
+  readonly weightCounts: Uint16Array;
+  /** 1 for a `STEP` weights track, 0 for `LINEAR`. */
+  readonly weightSteps: Uint8Array;
+  /** Each weights track's time group. */
+  readonly weightGroups: Uint16Array;
+  /** Each weights track's values' word offset in `data`. */
+  readonly weightValues: Uint32Array;
   /** The names of the nodes the clip moves that the rig lacks (their tracks left out). */
   readonly missingBones: readonly string[];
-  /** The morph target weight tracks left out (the sampler doesn't play them yet). */
-  readonly morphTracks: number;
+  /** The names of the nodes whose weights track has another count of morph targets than the
+   * rig's node (left out). */
+  readonly morphMismatches: readonly string[];
 };
 
 /** The clip's frame step, when every key of it is on one grid from its start: the shortest gap
@@ -104,7 +116,9 @@ const fillFrameTable = (
 /**
  * Binds a clip to a rig: each of its tracks moves the rig's bone of its target's name (by index
  * when the clip is the rig's own import's), and a track whose node the rig lacks is left out
- * (named in `missingBones`, for a warning). Morph target weight tracks are left out too.
+ * (named in `missingBones`, for a warning). A morph target weights track weighs its node's
+ * slots, left out (named in `morphMismatches`) when its weights a key aren't the node's morph
+ * targets.
  * @internal
  * @param clipRig the rig of the import the clip came from (its tracks' targets index it)
  * @param rig the rig it plays on
@@ -118,34 +132,43 @@ export const bindClip = (clip: ClipData, clipRig: AnimationRig, rig: AnimationRi
     });
   }
   const missing = new Set<string>();
-  let morphTracks = 0;
-  const kept: { bone: number; track: ClipData['tracks'][number] }[] = [];
+  const mismatches = new Set<string>();
+  type Kept = { bone: number; track: ClipData['tracks'][number] };
+  const kept: Kept[] = [];
+  const keptWeights: Kept[] = [];
   for (const track of clip.tracks) {
-    if (track.path === CLIP_TRACK_PATH.WEIGHTS) {
-      morphTracks++;
-      continue;
-    }
-    const bone = clipRig === rig ? track.target : boneByName.get(clipRig.names[track.target] ?? '');
+    const name = clipRig.names[track.target] ?? `node ${track.target}`;
+    const bone = clipRig === rig ? track.target : boneByName.get(name);
     if (bone === undefined || bone >= rig.names.length) {
-      missing.add(clipRig.names[track.target] ?? `node ${track.target}`);
+      missing.add(name);
       continue;
     }
-    kept.push({ bone, track });
+    if (track.path !== CLIP_TRACK_PATH.WEIGHTS) {
+      kept.push({ bone, track });
+      continue;
+    }
+    const count = rig.morphOffsets[bone + 1] - rig.morphOffsets[bone];
+    if (!count || track.values.length !== track.times.length * count) {
+      mismatches.add(name);
+      continue;
+    }
+    keptWeights.push({ bone, track });
   }
 
   // Tracks sharing a times array share its view's offset
   const groupByOffset = new Map<number, number>();
   const groups: Float32Array[] = [];
-  const trackGroups = new Uint16Array(kept.length);
-  kept.forEach(({ track }, i) => {
+  const toGroup = ({ track }: Kept) => {
     let group = groupByOffset.get(track.times.byteOffset);
     if (group === undefined) {
       group = groups.length;
       groupByOffset.set(track.times.byteOffset, group);
       groups.push(track.times);
     }
-    trackGroups[i] = group;
-  });
+    return group;
+  };
+  const trackGroups = Uint16Array.from(kept, toGroup);
+  const weightGroups = Uint16Array.from(keptWeights, toGroup);
 
   const step = findFrameStep(groups, clip.start);
   const frameCount = step > 0 ? Math.round(clip.duration / step) : 0;
@@ -183,7 +206,20 @@ export const bindClip = (clip: ClipData, clipRig: AnimationRig, rig: AnimationRi
     frameKeys,
     frameRate: hasTables ? 1 / step : 0,
     frameCount: hasTables ? frameCount : 0,
+    weightSlots: Uint16Array.from(keptWeights, ({ bone }) => rig.morphOffsets[bone]),
+    weightCounts: Uint16Array.from(
+      keptWeights,
+      ({ bone }) => rig.morphOffsets[bone + 1] - rig.morphOffsets[bone]
+    ),
+    weightSteps: Uint8Array.from(keptWeights, ({ track }) =>
+      track.interpolation === CLIP_INTERPOLATION.STEP ? 1 : 0
+    ),
+    weightGroups,
+    weightValues: Uint32Array.from(
+      keptWeights,
+      ({ track }) => track.values.byteOffset / WORD_BYTES
+    ),
     missingBones: [...missing],
-    morphTracks,
+    morphMismatches: [...mismatches],
   };
 };

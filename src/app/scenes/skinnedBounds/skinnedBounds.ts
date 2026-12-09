@@ -43,7 +43,7 @@ const LANES: {
   },
   { importId: 'horse', clip: 'Walk', z: -2, reach: 14, period: 18, phase: 1.6 },
   { importId: 'roboticArm', clip: 'PickPlace_Loop', z: -5.5, reach: 16, period: 20, phase: 3.2 },
-  { importId: 'tentacle', clip: 'Idle_Loop', z: 4, reach: 10, period: 11, phase: 4.7 },
+  { importId: 'tentacle', clip: 'Pulse_Loop', z: 4, reach: 10, period: 11, phase: 4.7 },
 ];
 
 /** A spawned model: its instance's root (the `ANIMATION` entity) and its skinned meshes */

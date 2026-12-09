@@ -1,6 +1,7 @@
 // The evaluator's sampling and blending (p382 Phase 3, E5): clips sampled straight into a pose
 // accumulator by weight, then resolved into a pose (10 floats a bone: translation, rotation x, y,
-// z, w, scale). Import-free: no three.
+// z, w, scale) and the morph target weights (the rig's `restWeights` layout; step 3). Import-free:
+// no three.
 //
 // What Phase 0's spike left as headroom, taken: a clip adds only the channels it tracks (no
 // scratch pose filled with the rest pose and blended over every bone per clip), and the rest pose
@@ -16,6 +17,7 @@
 // through the accumulator's `input`, never as arguments; the unit tests can't see a boxed double,
 // the bench (`devTools/bench/animationBench.ts`) can.
 import { CLIP_TRACK_PATH } from './ClipFormat';
+import type { AnimationRig } from './AnimationTypes';
 import type { BoundClip } from './ClipBinding';
 
 const TRS_FLOATS = 10;
@@ -50,10 +52,15 @@ export type PoseAccumulator = {
   boneCount: number;
   /** That rig's rest pose (10 floats a bone). */
   rest: Float32Array;
+  /** That rig's morph target weights at rest. */
+  restWeights: Float32Array;
   /** 10 floats a bone: each channel's weighted sum. */
   sums: Float32Array;
   /** 3 floats a bone: the weight each channel (translation, rotation, scale) got. */
   weights: Float32Array;
+  /** Each morph target weight's weighted sum, and the weight it got. */
+  morphSums: Float32Array;
+  morphTotals: Float32Array;
   /** {@link POSE_INPUT}'s slots (doubles kept off the call boundaries). */
   readonly input: Float64Array;
   /** Each time group's key and the fraction to the next, for the clip being added (scratch). */
@@ -68,8 +75,11 @@ export type PoseAccumulator = {
 export const createPoseAccumulator = (): PoseAccumulator => ({
   boneCount: 0,
   rest: new Float32Array(0),
+  restWeights: new Float32Array(0),
   sums: new Float32Array(0),
   weights: new Float32Array(0),
+  morphSums: new Float32Array(0),
+  morphTotals: new Float32Array(0),
   input: new Float64Array(4),
   groupKeys: new Uint32Array(16),
   groupFractions: new Float64Array(16),
@@ -77,20 +87,27 @@ export const createPoseAccumulator = (): PoseAccumulator => ({
 
 /**
  * Empties an accumulator for a rig: no clip added, no weight. Grows it for a rig larger than any
- * before (an allocation only then).
+ * before (an allocation only then). Keeps the rig's rest pose and weights until the next reset.
  * @internal
- * @param restTRS the rig's rest pose (10 floats a bone), kept until the next reset
  */
-export const resetPoseAccumulator = (acc: PoseAccumulator, restTRS: Float32Array) => {
+export const resetPoseAccumulator = (acc: PoseAccumulator, rig: AnimationRig) => {
+  const { restTRS, restWeights } = rig;
   const boneCount = restTRS.length / TRS_FLOATS;
   if (acc.sums.length < restTRS.length) {
     acc.sums = new Float32Array(restTRS.length);
     acc.weights = new Float32Array(boneCount * CHANNELS);
   }
+  if (acc.morphSums.length < restWeights.length) {
+    acc.morphSums = new Float32Array(restWeights.length);
+    acc.morphTotals = new Float32Array(restWeights.length);
+  }
   acc.boneCount = boneCount;
   acc.rest = restTRS;
+  acc.restWeights = restWeights;
   acc.sums.fill(0, 0, restTRS.length);
   acc.weights.fill(0, 0, boneCount * CHANNELS);
+  acc.morphSums.fill(0, 0, restWeights.length);
+  acc.morphTotals.fill(0, 0, restWeights.length);
   acc.input[POSE_INPUT.TOTAL] = 0;
 };
 
@@ -134,9 +151,9 @@ const findKeys = (clip: BoundClip, acc: PoseAccumulator) => {
 
 /**
  * Samples a bound clip at `acc.input`'s time and adds it to the accumulator at its weight: each
- * track's value between its keys (`LINEAR`: translations and scales lerped, rotations nlerped, or
- * slerped over a wide step; `STEP`: the key before), held at its first and last key outside
- * them. Only the channels the clip tracks get its weight; the others count at rest when
+ * track's value between its keys (`LINEAR`: translations, scales and morph target weights lerped,
+ * rotations nlerped, or slerped over a wide step; `STEP`: the key before), held at its first and
+ * last key outside them. Only the channels the clip tracks get its weight; the others count at rest when
  * resolved. A weight of 0 or less adds nothing.
  * @internal
  */
@@ -224,22 +241,43 @@ export const accumulateClip = (acc: PoseAccumulator, clip: BoundClip) => {
     sums[o + 2] += z * signed;
     sums[o + 3] += w * signed;
   }
+
+  const { weightSlots, weightCounts, weightSteps, weightGroups, weightValues } = clip;
+  const { morphSums, morphTotals } = acc;
+  for (let i = 0; i < weightSlots.length; i++) {
+    const g = weightGroups[i];
+    const count = weightCounts[i];
+    const slot = weightSlots[i];
+    const a = weightValues[i] + groupKeys[g] * count;
+    const t = weightSteps[i] === 1 ? 0 : groupFractions[g];
+    for (let k = 0; k < count; k++) {
+      const value = t > 0 ? data[a + k] + (data[a + count + k] - data[a + k]) * t : data[a + k];
+      morphSums[slot + k] += value * weight;
+      morphTotals[slot + k] += weight;
+    }
+  }
 };
 
 /**
- * Resolves an accumulator into a pose: each channel the weighted average of the clips added, the
- * part of the total weight a channel didn't get filled by the rest pose (an untracked bone's
- * channel counts at rest), rotations normalized. The clips' weights needn't sum to 1. With no
- * weight added, the rest pose.
+ * Resolves an accumulator into a pose and morph target weights: each channel the weighted average
+ * of the clips added, the part of the total weight a channel didn't get filled by the rest pose
+ * (an untracked bone's channel, or weight, counts at rest), rotations normalized. The clips'
+ * weights needn't sum to 1. With no weight added, the rest pose and weights.
  * @internal
  * @param out the pose (10 floats a bone of the rig it was reset for); may not be `acc.sums`
+ * @param outWeights the morph target weights (the rig's `restWeights` layout)
  */
-export const resolvePose = (acc: PoseAccumulator, out: Float32Array) => {
+export const resolvePose = (acc: PoseAccumulator, out: Float32Array, outWeights: Float32Array) => {
   const total = acc.input[POSE_INPUT.TOTAL];
-  const { sums, weights, boneCount, rest: restTRS } = acc;
+  const { sums, weights, boneCount, rest: restTRS, restWeights, morphSums, morphTotals } = acc;
   if (!(total > 0)) {
     for (let i = 0; i < boneCount * TRS_FLOATS; i++) out[i] = restTRS[i];
+    for (let i = 0; i < restWeights.length; i++) outWeights[i] = restWeights[i];
     return;
+  }
+  for (let i = 0; i < restWeights.length; i++) {
+    const missing = total - morphTotals[i];
+    outWeights[i] = (morphSums[i] + restWeights[i] * (missing > 0 ? missing : 0)) / total;
   }
   const inv = 1 / total;
   for (let bone = 0; bone < boneCount; bone++) {

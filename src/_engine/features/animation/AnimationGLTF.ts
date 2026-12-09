@@ -17,7 +17,14 @@ import {
 type Association = { nodes?: number; meshes?: number; primitives?: number } | undefined;
 
 type GLTFJson = {
-  nodes?: { name?: string; children?: number[]; skin?: number }[];
+  nodes?: {
+    name?: string;
+    children?: number[];
+    skin?: number;
+    mesh?: number;
+    weights?: number[];
+  }[];
+  meshes?: { weights?: number[]; primitives: { targets?: unknown[] }[] }[];
   skins?: { name?: string; joints: number[]; inverseBindMatrices?: number }[];
   animations?: {
     name?: string;
@@ -29,11 +36,12 @@ type GLTFJson = {
 type Accessor = THREE.BufferAttribute | THREE.InterleavedBufferAttribute;
 
 /**
- * A file's nodes that a skin joins or a clip animates, and their ancestors below the import root
- * (the root that the kernel's extraction measures the primitives' transforms from), parents
- * before children. Its rest pose is in the import root's space: a top node's rest is its
- * transform under the import root. The import root is a node of its own only when it's a joint,
- * with an identity rest (a joint's inverse bind matrix keeps the skin right in that space).
+ * A file's nodes that a skin joins, a clip animates or whose mesh has morph targets, and their
+ * ancestors below the import root (the root that the kernel's extraction measures the
+ * primitives' transforms from), parents before children. Its rest pose is in the import root's
+ * space: a top node's rest is its transform under the import root. The import root is a node of
+ * its own only when it's a joint, with an identity rest (a joint's inverse bind matrix keeps the
+ * skin right in that space).
  * @internal
  */
 export type TransferableRig = {
@@ -46,6 +54,11 @@ export type TransferableRig = {
   parents: Int16Array;
   /** 10 floats per node: its rest translation, rotation (a quaternion x, y, z, w) and scale. */
   restTRS: Float32Array;
+  /** Each node's morph target weights' slots in `restWeights` (and a pose's weights): node `i`'s
+   * are `morphOffsets[i]` to `morphOffsets[i + 1]` (none for a node without morph targets). */
+  morphOffsets: Uint16Array;
+  /** The morph target weights at rest: the node's `weights`, else its mesh's, else 0. */
+  restWeights: Float32Array;
 };
 
 /**
@@ -88,6 +101,9 @@ export type TransferableAnimation = {
   rig: TransferableRig;
   skins: TransferableSkin[];
   clips: TransferableClip[];
+  /** Each extracted primitive's node, as a rig index (-1 when its node isn't in the rig): the
+   * node a morph weights track names. */
+  primitiveNodes: Int16Array;
   /** What the extraction left out, and why, for the import to log. */
   warnings: string[];
 };
@@ -153,6 +169,12 @@ const getNodeObjects = (associations: Map<THREE.Object3D, Association>) => {
   return objects;
 };
 
+/** A node's mesh's morph targets (its primitives share them, glTF's rule), 0 without a mesh */
+const getMorphTargetCount = (json: GLTFJson, node: number) => {
+  const mesh = json.nodes?.[node]?.mesh;
+  return mesh === undefined ? 0 : json.meshes?.[mesh]?.primitives[0]?.targets?.length ?? 0;
+};
+
 /** The rig: the members, then their ancestors below the import root, in a depth-first walk from
  * the top ones in file order */
 const buildRig = (
@@ -193,13 +215,31 @@ const buildRig = (
     object.quaternion.toArray(restTRS, i * TRS_FLOATS + 3);
     object.scale.toArray(restTRS, i * TRS_FLOATS + 7);
   });
+  const morphOffsets = new Uint16Array(order.length + 1);
+  const weights: number[] = [];
+  order.forEach((node, i) => {
+    const count = getMorphTargetCount(json, node);
+    const own =
+      json.nodes?.[node]?.weights ?? json.meshes?.[json.nodes?.[node]?.mesh ?? -1]?.weights;
+    for (let w = 0; w < count; w++) weights.push(own?.[w] ?? 0);
+    morphOffsets[i + 1] = weights.length;
+  });
   const rig: TransferableRig = {
     names: order.map((node) => json.nodes?.[node]?.name || `node_${node}`),
     nodeIndices: Int32Array.from(order),
     parents: Int16Array.from(order, (node) => rigIndex.get(fileParents.get(node) ?? -1) ?? -1),
     restTRS,
+    morphOffsets,
+    restWeights: Float32Array.from(weights),
   };
   return { rig, rigIndex };
+};
+
+/** The file's node of a primitive the kernel extracted */
+const getPrimitiveNode = (object: THREE.Mesh, associations: Map<THREE.Object3D, Association>) => {
+  // A multi-primitive mesh's node is its Group, the primitive a child Mesh
+  const node = associations.get(object)?.nodes !== undefined ? object : object.parent;
+  return node ? associations.get(node)?.nodes : undefined;
 };
 
 /** The file's skin of a primitive the kernel extracted, if it's skinned */
@@ -209,18 +249,17 @@ const getPrimitiveSkin = (
   associations: Map<THREE.Object3D, Association>
 ) => {
   if (!(object as THREE.SkinnedMesh).isSkinnedMesh) return undefined;
-  // A multi-primitive mesh's node is its Group, the primitive a child Mesh
-  const node = associations.get(object)?.nodes !== undefined ? object : object.parent;
-  const nodeIndex = node ? associations.get(node)?.nodes : undefined;
+  const nodeIndex = getPrimitiveNode(object, associations);
   return nodeIndex !== undefined ? json.nodes?.[nodeIndex]?.skin : undefined;
 };
 
 // p382 E1
 /**
- * Reads a parsed glTF's skins and clips into transferable data: the rig (every joint
- * and animated node with its ancestors below the import root), each skin's joints and inverse
- * bind matrices with the extracted primitives it skins, and each clip's tracks in one buffer
- * (`ClipFormat.ts`). Everything is named by file index through `parser.associations` (GLTFLoader
+ * Reads a parsed glTF's skins and clips into transferable data: the rig (every joint, animated
+ * node and node with morph targets, with its ancestors below the import root, and the morph
+ * target weights at rest), each skin's joints and inverse bind matrices with the extracted
+ * primitives it skins, each clip's tracks in one buffer (`ClipFormat.ts`), and each primitive's
+ * rig node. Everything is named by file index through `parser.associations` (GLTFLoader
  * renames nodes to keep names unique), and the names kept are the file's. A track's normalized
  * values (the asset pipeline's meshopt filters) are read as floats; a `CUBICSPLINE` one plays its
  * keys as `LINEAR` (warned: the asset pipeline's `cubicToLinear` bakes the curve). Left out, with
@@ -246,6 +285,12 @@ export const extractGLTFAnimationAsync = async (
 
   const members = new Set<number>();
   for (const skin of json.skins ?? []) for (const joint of skin.joints) members.add(joint);
+  // A node with morph targets, so a clip (another file's too) can weigh them
+  json.nodes?.forEach((_, node) => {
+    if (node !== importRootNode && nodeObjects.has(node) && getMorphTargetCount(json, node)) {
+      members.add(node);
+    }
+  });
   const isTrackKept = (animation: number, node: number | undefined, path: string) => {
     const name = json.animations?.[animation]?.name || `animation_${animation}`;
     if (node === undefined || !nodeObjects.has(node)) return false;
@@ -332,7 +377,11 @@ export const extractGLTFAnimationAsync = async (
     clips.push({ name, buffer: writeClipBuffer(tracks) });
   }
 
-  return { rig, skins, clips, warnings: [...warnings] };
+  const primitiveNodes = Int16Array.from(extracted.primitives, ({ object }) => {
+    const node = getPrimitiveNode(object, associations);
+    return node === undefined ? -1 : rigIndex.get(node) ?? -1;
+  });
+  return { rig, skins, clips, primitiveNodes, warnings: [...warnings] };
 };
 
 /**
@@ -343,8 +392,15 @@ export const addAnimationToTransfer = (
   animation: TransferableAnimation,
   transfer: Set<ArrayBuffer>
 ) => {
-  const { rig, skins, clips } = animation;
-  for (const array of [rig.nodeIndices, rig.parents, rig.restTRS]) {
+  const { rig, skins, clips, primitiveNodes } = animation;
+  for (const array of [
+    rig.nodeIndices,
+    rig.parents,
+    rig.restTRS,
+    rig.morphOffsets,
+    rig.restWeights,
+    primitiveNodes,
+  ]) {
     transfer.add(array.buffer as ArrayBuffer);
   }
   for (const { joints, inverseBindMatrices } of skins) {

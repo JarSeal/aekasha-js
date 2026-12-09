@@ -42,16 +42,25 @@ const turn = (degrees: number, axis: [number, number, number] = [0, 0, 1]) =>
 const keys = Float32Array.of(0, 1);
 const linear = CLIP_INTERPOLATION.LINEAR;
 
-/** The character: `root` (a top bone, 1 m up) and its `arm`. `walk` moves the root 2 m along x
- * and turns the arm 90° about z in its 1 s; `wave` holds the arm at 45° about x. */
+/** The character: `root` (a top bone, 1 m up), its `arm`, and `body`, its skinned mesh's node
+ * with two morph targets (0.2 and 0 at rest). `walk` moves the root 2 m along x and turns the arm
+ * 90° about z in its 1 s; `wave` holds the arm at 45° about x; `pulse` weighs the body's targets
+ * up from 0 to 1 and 0.5. */
 const CHARACTER: TransferableAnimation = {
   rig: {
-    names: ['root', 'arm'],
-    nodeIndices: Int32Array.of(1, 2),
-    parents: Int16Array.of(-1, 0),
-    restTRS: Float32Array.of(0, 1, 0, 0, 0, 0, 1, 1, 1, 1, 0.5, 0, 0, 0, 0, 0, 1, 1, 1, 1),
+    names: ['root', 'arm', 'body'],
+    nodeIndices: Int32Array.of(1, 2, 3),
+    parents: Int16Array.of(-1, 0, -1),
+    restTRS: Float32Array.of(
+      ...[0, 1, 0, 0, 0, 0, 1, 1, 1, 1],
+      ...[0.5, 0, 0, 0, 0, 0, 1, 1, 1, 1],
+      ...[0, 0, 0, 0, 0, 0, 1, 1, 1, 1]
+    ),
+    morphOffsets: Uint16Array.of(0, 0, 0, 2),
+    restWeights: Float32Array.of(0.2, 0),
   },
   skins: [],
+  primitiveNodes: Int16Array.of(2),
   clips: [
     {
       name: 'walk',
@@ -84,6 +93,18 @@ const CHARACTER: TransferableAnimation = {
         },
       ]),
     },
+    {
+      name: 'pulse',
+      buffer: writeClipBuffer([
+        {
+          target: 2,
+          path: CLIP_TRACK_PATH.WEIGHTS,
+          interpolation: linear,
+          times: keys,
+          values: Float32Array.of(0, 0, 1, 0.5),
+        },
+      ]),
+    },
   ],
   warnings: [],
 };
@@ -95,8 +116,11 @@ const LIBRARY: TransferableAnimation = {
     nodeIndices: Int32Array.of(3, 2, 1),
     parents: Int16Array.of(-1, 2, -1),
     restTRS: new Float32Array(30),
+    morphOffsets: new Uint16Array(4),
+    restWeights: new Float32Array(0),
   },
   skins: [],
+  primitiveNodes: new Int16Array(0),
   clips: [
     {
       name: 'reach',
@@ -128,6 +152,8 @@ const world = new ECSWorld({ id: DEFAULT_ECS_WORLD_ID, maxEntities: 32 });
 let entityId = -1;
 let data: AnimationData;
 let root: THREE.Group;
+/** The body's skinned mesh, as far as the morph weights go */
+let body: THREE.Mesh;
 
 /** A skinned instance as the spawn makes one, without meshes */
 const createInstance = () => {
@@ -137,6 +163,8 @@ const createInstance = () => {
   root.rotation.y = Math.PI / 2;
   const { rig } = CHARACTER;
   const bones = rig.names.map(() => new THREE.Bone());
+  body = new THREE.Mesh();
+  body.morphTargetInfluences = [0.2, 0];
   const instance: AnimationData = {
     importId: 'character',
     rig,
@@ -144,7 +172,9 @@ const createInstance = () => {
     skeletons: [],
     meshEntityIds: [],
     pose: rig.restTRS.slice(),
-    worldMatrices: new Float32Array(32),
+    worldMatrices: new Float32Array(48),
+    morphWeights: rig.restWeights.slice(),
+    morphMeshes: [{ node: 2, mesh: body }],
     player: createAnimationPlayer(),
   };
   world.addComponent(id, ComponentType.OBJECT3D, { value: root, _lastVersion: 0 });
@@ -340,6 +370,20 @@ describe('the clip player', () => {
     const position = new THREE.Vector3().setFromMatrixPosition(out);
     expectClose(position.toArray(), [10, 1.1, -1.5]);
     expect(getBoneWorldMatrix(entityId, 'leg', out)).toBeNull();
+  });
+
+  test("weighs a mesh's morph targets: its node's weights, blended, at rest when no clip does", () => {
+    playClip(entityId, 'pulse');
+    run(1);
+    expectClose(body.morphTargetInfluences!, [0.25, 0.125]);
+    playClip(entityId, 'walk');
+    run(1);
+    // Half the pulse's at 0.5 s, half the rest's
+    expectClose(body.morphTargetInfluences!, [(0.5 + 0.2) / 2, 0.25 / 2]);
+    stopClip(entityId, 'pulse');
+    stopClip(entityId, 'walk');
+    run(1);
+    expectClose(body.morphTargetInfluences!, [0.2, 0]);
   });
 
   test('skips an instance with nothing to do: no clip playing, or paused unchanged', () => {

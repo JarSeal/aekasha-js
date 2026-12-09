@@ -23,7 +23,8 @@ const quat = (axis: [number, number, number], degrees: number) =>
     .setFromAxisAngle(new THREE.Vector3(...axis).normalize(), (degrees * Math.PI) / 180)
     .toArray();
 
-/** Three bones, each with a rest pose of its own */
+/** Three bones, each with a rest pose of its own; the head is a mesh's node too, with two morph
+ * targets (0.5 and 0 at rest) */
 const RIG: AnimationRig = {
   names: ['hips', 'spine', 'head'],
   parents: Int16Array.from([-1, 0, 1]),
@@ -32,6 +33,8 @@ const RIG: AnimationRig = {
     ...[0, 0.3, 0.1, ...quat([1, 0, 0], -10), 1, 2, 1],
     ...[0.1, 0.2, 0, ...quat([0, 0, 1], 35), 0.5, 0.5, 0.5],
   ]),
+  morphOffsets: Uint16Array.of(0, 0, 0, 2),
+  restWeights: Float32Array.of(0.5, 0),
 };
 
 const TIMES = Float32Array.from([0, 3, 4, 9, 15, 16], (f) => 0.25 + f / 30);
@@ -75,9 +78,13 @@ const withoutTables = (clip: BoundClip): BoundClip => ({
 
 const acc = createPoseAccumulator();
 
-/** The pose of the clips at their times and weights */
+/** The morph target weights of the last `sample` */
+const sampledWeights = new Float32Array(2);
+
+/** The pose of the clips at their times and weights (their morph target weights into
+ * `sampledWeights`) */
 const sample = (...clips: [BoundClip, number, number, inPlace?: boolean][]) => {
-  resetPoseAccumulator(acc, RIG.restTRS);
+  resetPoseAccumulator(acc, RIG);
   for (const [clip, time, weight, inPlace] of clips) {
     acc.input[POSE_INPUT.TIME] = time;
     acc.input[POSE_INPUT.WEIGHT] = weight;
@@ -85,7 +92,7 @@ const sample = (...clips: [BoundClip, number, number, inPlace?: boolean][]) => {
     accumulateClip(acc, clip);
   }
   const pose = new Float32Array(30);
-  resolvePose(acc, pose);
+  resolvePose(acc, pose, sampledWeights);
   return pose;
 };
 
@@ -236,12 +243,38 @@ describe('the pose blend', () => {
 
   test('grows for a larger rig, and resolves only the rig it was reset for', () => {
     const large = createPoseAccumulator();
-    const rest = Float32Array.from({ length: 200 }, (_, i) => i);
-    resetPoseAccumulator(large, rest);
-    resetPoseAccumulator(large, RIG.restTRS);
+    resetPoseAccumulator(large, {
+      ...RIG,
+      restTRS: Float32Array.from({ length: 200 }, (_, i) => i),
+      restWeights: new Float32Array(9),
+    });
+    resetPoseAccumulator(large, RIG);
     expect(large.sums.length).toBe(200);
+    expect(large.morphSums.length).toBe(9);
     const out = new Float32Array(30);
-    resolvePose(large, out);
+    const weights = new Float32Array(2);
+    resolvePose(large, out, weights);
     expect(out).toEqual(RIG.restTRS);
+    expect(weights).toEqual(RIG.restWeights);
+  });
+
+  test('blends morph target weights as the other channels: lerped, stepped, the rest filling', () => {
+    const times = Float32Array.from([0, 1]);
+    const pulse = bind([track(2, CLIP_TRACK_PATH.WEIGHTS, [0, 0, 1, 0.5], times)]);
+    const held = bind([
+      track(2, CLIP_TRACK_PATH.WEIGHTS, [1, 1, 0, 0], times, CLIP_INTERPOLATION.STEP),
+    ]);
+    sample([pulse, 0.25, 1]);
+    expectClose(sampledWeights, [0.25, 0.125], 6);
+    sample([held, 0.9, 1]);
+    expectClose(sampledWeights, [1, 1], 6);
+    sample([pulse, 1, 1], [held, 0.5, 1]);
+    expectClose(sampledWeights, [1, 0.75], 6);
+    // A clip that doesn't weigh them leaves its share at rest
+    const moves = bind([track(0, CLIP_TRACK_PATH.TRANSLATION, [0, 0, 0, 0, 0, 0], times)]);
+    sample([pulse, 1, 1], [moves, 0, 3]);
+    expectClose(sampledWeights, [(1 + 0.5 * 3) / 4, 0.5 / 4], 6);
+    sample();
+    expect(sampledWeights).toEqual(RIG.restWeights);
   });
 });

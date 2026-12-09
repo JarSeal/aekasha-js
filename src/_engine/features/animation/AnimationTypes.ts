@@ -5,9 +5,9 @@ import type { TransferableAnimation, TransferableClip } from './AnimationGLTF';
 import type { BoundClip } from './ClipBinding';
 
 /**
- * An import's rig: the nodes its skins join and its clips animate, with their ancestors below the
- * import root, parents before children. Shared by every instance of the import; read it, never
- * write it.
+ * An import's rig: the nodes its skins join, its clips animate or whose meshes have morph
+ * targets, with their ancestors below the import root, parents before children. Shared by every
+ * instance of the import; read it, never write it.
  */
 export type AnimationRig = {
   /** Each bone's name in the file (GLTFLoader's renames left out), `node_<index>` without one. */
@@ -18,6 +18,12 @@ export type AnimationRig = {
   /** 10 floats per bone: its rest translation, rotation (a quaternion x, y, z, w) and scale, in
    * its parent's space (a top bone's in the import root's). */
   readonly restTRS: Float32Array;
+  /** Each bone's morph target weights' slots in `restWeights` (and an instance's
+   * `morphWeights`): bone `i`'s are `morphOffsets[i]` to `morphOffsets[i + 1]`, none for a bone
+   * without morph targets (a joint). */
+  readonly morphOffsets: Uint16Array;
+  /** The morph target weights at rest (the file's, else 0). */
+  readonly restWeights: Float32Array;
 };
 
 /**
@@ -45,6 +51,11 @@ export type AnimationData = {
    * written into the bone's `matrixWorld` (the skinned meshes bind in that space, so the root's
    * own transform places them). A bone's world matrix is the root's world matrix × this. */
   readonly worldMatrices: Float32Array;
+  /** The morph target weights from the clips, in the rig's `restWeights` layout: each skinned
+   * mesh with morph targets shows its node's as its `morphTargetInfluences`. */
+  readonly morphWeights: Float32Array;
+  /** The skinned meshes with morph targets, each with its node (a rig index). */
+  readonly morphMeshes: readonly { readonly node: number; readonly mesh: THREE.Mesh }[];
   /**
    * The clip player's state: the clips playing, written by the player's functions and the
    * animation system.

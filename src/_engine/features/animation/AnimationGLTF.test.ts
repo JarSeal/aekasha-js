@@ -400,8 +400,9 @@ describe('the transfer of a generated rig (the assets worker to the main thread)
     const animation = sent.animation!;
     const expectedTransfer = new Set<ArrayBuffer>();
     addAnimationToTransfer(animation, expectedTransfer);
-    // The rig's three arrays, the skin's two and the five clips: each its own buffer
-    expect(expectedTransfer.size).toBe(10);
+    // The rig's five arrays, the skin's two, the primitives' nodes and the five clips: each its
+    // own buffer
+    expect(expectedTransfer.size).toBe(13);
     for (const buffer of expectedTransfer) expect(transfer).toContain(buffer);
 
     const received = structuredClone(sent, { transfer });
@@ -411,9 +412,8 @@ describe('the transfer of a generated rig (the assets worker to the main thread)
   });
 
   test('the rig: the joints and the animated nodes, parents first, in the import root space', async () => {
-    const { rig, skins } = await extractOnMainThreadAsync(
-      await writeFloatsAsync(createRoundTripRig())
-    );
+    const animation = await extractOnMainThreadAsync(await writeFloatsAsync(createRoundTripRig()));
+    const { rig, skins } = animation;
     // The Armature is the import root (the file's only top node): out of the rig
     const parentOf = Object.fromEntries(
       rig.names.map((name, i) => [name, rig.names[rig.parents[i]] ?? null])
@@ -427,10 +427,18 @@ describe('the transfer of a generated rig (the assets worker to the main thread)
     expect(rest('hips')).toEqual([0, 1, 0, 0, 0, 0, 1, 1, 1, 1]);
     expect(rest('spine').slice(0, 3)).toEqual(Array.from(new Float32Array(SPINE_REST)));
 
+    // The body's one morph target, at its mesh's weight (0); no other node has any
+    const body = rig.names.indexOf('body');
+    expect(Array.from(rig.morphOffsets)).toEqual(
+      rig.names.map((_, i) => (i > body ? 1 : 0)).concat(1)
+    );
+    expect(Array.from(rig.restWeights)).toEqual([0]);
+
     expect(skins).toHaveLength(1);
     expect(skins[0].name).toBe('rig');
     expect(Array.from(skins[0].joints, (j) => rig.names[j])).toEqual(['root', 'hips', 'spine']);
     expect(skins[0].primitives).toEqual([0]);
+    expect(Array.from(animation.primitiveNodes)).toEqual([body]);
     // The source's inverse bind matrices: the joints' world matrices at rest, inverted
     const hipsInverseBind = new THREE.Matrix4().makeTranslation(0, -1, 0).elements;
     expect(Array.from(skins[0].inverseBindMatrices.subarray(16, 32))).toEqual(hipsInverseBind);

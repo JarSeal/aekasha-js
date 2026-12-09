@@ -43,9 +43,12 @@ const createAnimation = (): TransferableAnimation => {
       nodeIndices: Int32Array.of(1, 2),
       parents: Int16Array.of(-1, 0),
       restTRS: Float32Array.of(0, 1, 0, 0, 0, 0, 1, 1, 1, 1, 1, 0, 0, 0, 0, 0, 1, 1, 1, 1),
+      morphOffsets: new Uint16Array(3),
+      restWeights: new Float32Array(0),
     },
     skins: [{ name: 'body', joints: Int16Array.of(0, 1), inverseBindMatrices, primitives: [0] }],
     clips: [],
+    primitiveNodes: Int16Array.of(-1),
     warnings: [],
   };
 };

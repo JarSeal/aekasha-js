@@ -5,7 +5,7 @@
 import * as THREE from 'three/webgpu';
 import { ComponentType } from '../../kernel/ecs/ECSCoreComponents';
 import type { ImportSkinsSpawn } from '../../kernel/assets/import/ImportExtensions';
-import { animationRuntime, writeBoneMatrices } from './AnimationEvaluate';
+import { animationRuntime, writeBoneMatrices, writeMorphWeights } from './AnimationEvaluate';
 import { createAnimationPlayer } from './AnimationPlayer';
 import { setAnimationRuntime } from './AnimationSystem';
 import type { AnimationData } from './AnimationTypes';
@@ -38,8 +38,8 @@ const createBones = ({ names, parents }: ImportSkinsSpawn['animation']['rig']) =
  * for the instance, a skeleton per skin over them, each skinned mesh bound to its skin's skeleton
  * (identity bind matrix, `detached`: its bone matrices are in the instance root's space, so moving
  * the root moves the skin without a bone write) with its bounding sphere (its bind pose's, grown
- * by a margin), the rest pose's bone matrices written once, and the `ANIMATION` component on the
- * root entity.
+ * by a margin), the rest pose's bone matrices and morph target weights written once, and the `ANIMATION`
+ * component on the root entity.
  * @internal
  */
 export const spawnSkinnedInstance = ({
@@ -64,6 +64,7 @@ export const spawnSkinnedInstance = ({
     );
   });
 
+  const morphMeshes: AnimationData['morphMeshes'][number][] = [];
   const skinByGeometry = new Map<number, number>();
   skins.forEach(({ primitives }, s) => {
     for (const geometryIndex of primitives) skinByGeometry.set(geometryIndex, s);
@@ -75,6 +76,11 @@ export const spawnSkinnedInstance = ({
     // Set, so three's culling (the camera's and the shadows') never skins it on the CPU itself,
     // and the engine's culling measures it
     mesh.boundingSphere = getSkinnedBoundingSphere(mesh.geometry, rig, skins[skin]).clone();
+    // Its node's morph target weights become its influences (three sized them for its geometry)
+    const node = animation.primitiveNodes[geometryIndex] ?? -1;
+    if (node >= 0 && rig.morphOffsets[node + 1] > rig.morphOffsets[node]) {
+      if (mesh.morphTargetInfluences?.length) morphMeshes.push({ node, mesh });
+    }
   }
 
   const data: AnimationData = {
@@ -85,8 +91,11 @@ export const spawnSkinnedInstance = ({
     meshEntityIds: meshes.map(({ entityId }) => entityId),
     pose: rig.restTRS.slice(),
     worldMatrices: new Float32Array(rig.names.length * MATRIX_FLOATS),
+    morphWeights: rig.restWeights.slice(),
+    morphMeshes,
     player: createAnimationPlayer(),
   };
   writeBoneMatrices(data);
+  writeMorphWeights(data);
   world.addComponent(rootEntityId, ComponentType.ANIMATION, data);
 };
