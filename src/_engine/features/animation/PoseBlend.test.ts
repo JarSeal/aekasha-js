@@ -1,0 +1,247 @@
+import * as THREE from 'three/webgpu';
+import { describe, expect, test } from 'vitest';
+import type { AnimationRig } from './AnimationTypes';
+import { bindClip, type BoundClip } from './ClipBinding';
+import {
+  CLIP_INTERPOLATION,
+  CLIP_TRACK_PATH,
+  readClipBuffer,
+  writeClipBuffer,
+  type ClipTrack,
+} from './ClipFormat';
+import {
+  accumulateClip,
+  createPoseAccumulator,
+  POSE_INPUT,
+  resetPoseAccumulator,
+  resolvePose,
+  SLERP_MIN_DOT,
+} from './PoseBlend';
+
+const quat = (axis: [number, number, number], degrees: number) =>
+  new THREE.Quaternion()
+    .setFromAxisAngle(new THREE.Vector3(...axis).normalize(), (degrees * Math.PI) / 180)
+    .toArray();
+
+/** Three bones, each with a rest pose of its own */
+const RIG: AnimationRig = {
+  names: ['hips', 'spine', 'head'],
+  parents: Int16Array.from([-1, 0, 1]),
+  restTRS: Float32Array.from([
+    ...[0, 1, 0, ...quat([0, 1, 0], 20), 1, 1, 1],
+    ...[0, 0.3, 0.1, ...quat([1, 0, 0], -10), 1, 2, 1],
+    ...[0.1, 0.2, 0, ...quat([0, 0, 1], 35), 0.5, 0.5, 0.5],
+  ]),
+};
+
+const TIMES = Float32Array.from([0, 3, 4, 9, 15, 16], (f) => 0.25 + f / 30);
+
+const track = (
+  target: number,
+  path: ClipTrack['path'],
+  values: number[],
+  times = TIMES,
+  interpolation: ClipTrack['interpolation'] = CLIP_INTERPOLATION.LINEAR
+): ClipTrack => ({ target, path, interpolation, times, values: Float32Array.from(values) });
+
+/** Rotation keys turning about one axis by these steps (degrees) */
+const turning = (axis: [number, number, number], steps: number[]) => {
+  let angle = 0;
+  return [0, ...steps].flatMap((step) => quat(axis, (angle += step)));
+};
+
+/** A bone each: a translation, rotations with narrow steps (nlerped) and wide ones (slerped), a
+ * stepped scale, on the frame grid */
+const SAMPLED = [
+  track(0, CLIP_TRACK_PATH.TRANSLATION, [0, 1, 0, 1, 1, 0, 1, 2, 0.5, -1, 0, 3, 2, 2, 2, 0, 1, 0]),
+  track(1, CLIP_TRACK_PATH.ROTATION, turning([1, 0.2, 0], [9, -12, 14, 5, -15])),
+  track(2, CLIP_TRACK_PATH.ROTATION, turning([0, 1, 1], [60, -100, 170, 25, 90])),
+  track(
+    2,
+    CLIP_TRACK_PATH.SCALE,
+    [1, 1, 1, 2, 2, 2, 1, 3, 1, 0.5, 0.5, 0.5, 1, 1, 1, 4, 4, 4],
+    TIMES,
+    CLIP_INTERPOLATION.STEP
+  ),
+];
+
+const bind = (tracks: ClipTrack[]) => bindClip(readClipBuffer(writeClipBuffer(tracks)), RIG, RIG);
+
+/** The clip's binding with its frame tables left out: its keys searched */
+const withoutTables = (clip: BoundClip): BoundClip => ({
+  ...clip,
+  groupFrames: new Int32Array(clip.groupFrames.length).fill(-1),
+});
+
+const acc = createPoseAccumulator();
+
+/** The pose of the clips at their times and weights */
+const sample = (...clips: [BoundClip, number, number, inPlace?: boolean][]) => {
+  resetPoseAccumulator(acc, RIG.restTRS);
+  for (const [clip, time, weight, inPlace] of clips) {
+    acc.input[POSE_INPUT.TIME] = time;
+    acc.input[POSE_INPUT.WEIGHT] = weight;
+    acc.input[POSE_INPUT.IN_PLACE] = inPlace ? 1 : 0;
+    accumulateClip(acc, clip);
+  }
+  const pose = new Float32Array(30);
+  resolvePose(acc, pose);
+  return pose;
+};
+
+const expectClose = (actual: ArrayLike<number>, expected: ArrayLike<number>, digits: number) => {
+  expect(actual.length).toBe(expected.length);
+  for (let i = 0; i < expected.length; i++) expect(actual[i]).toBeCloseTo(expected[i], digits);
+};
+
+/** q and -q are one rotation: `actual` compared in `expected`'s hemisphere */
+const expectRotation = (actual: ArrayLike<number>, expected: number[], digits: number) => {
+  const dot = expected.reduce((sum, value, i) => sum + value * actual[i], 0);
+  expectClose(
+    Array.from(actual, (value) => (dot < 0 ? -value : value)),
+    expected,
+    digits
+  );
+};
+
+/** Three's interpolant of a track (the mixer's: slerp for a rotation) */
+const threeInterpolant = ({ path, times, values, interpolation }: ClipTrack) => {
+  const keyframes =
+    path === CLIP_TRACK_PATH.ROTATION
+      ? new THREE.QuaternionKeyframeTrack('.quaternion', times, values)
+      : new THREE.VectorKeyframeTrack('.position', times, values);
+  return interpolation === CLIP_INTERPOLATION.STEP
+    ? keyframes.InterpolantFactoryMethodDiscrete()
+    : keyframes.InterpolantFactoryMethodLinear();
+};
+
+describe('the clip sampler', () => {
+  test("samples one clip as three's interpolants, on the frame tables and by search alike", () => {
+    const clip = bind(SAMPLED);
+    expect(clip.frameRate).toBeGreaterThan(0);
+    const searched = withoutTables(clip);
+    const [translation, narrow, wide, scale] = SAMPLED.map(threeInterpolant);
+    const start = TIMES[0];
+    const end = TIMES[TIMES.length - 1];
+    // Every key, and between them, and before and after the clip
+    const times = [...TIMES];
+    for (let t = start - 0.1; t < end + 0.1; t += 0.0071) times.push(t);
+    for (const time of times) {
+      const pose = sample([clip, time, 1]);
+      expect(sample([searched, time, 1])).toEqual(pose);
+      expectClose(pose.subarray(0, 3), translation.evaluate(time), 5);
+      expectClose(pose.subarray(27, 30), scale.evaluate(time), 6);
+      // nlerp under 15° a step: within 7.2e-5 rad of slerp
+      expectRotation(pose.subarray(13, 17), Array.from(narrow.evaluate(time)), 4);
+      // Slerp over it
+      expectRotation(pose.subarray(23, 27), Array.from(wide.evaluate(time)), 5);
+    }
+  });
+
+  test('its slerp threshold is a 15° step', () => {
+    expect(2 * Math.acos(SLERP_MIN_DOT) * (180 / Math.PI)).toBeCloseTo(15, 6);
+  });
+
+  test('a clip off its frame grid samples by search', () => {
+    const times = Float32Array.from([0, 0.11, 0.2, 0.47]);
+    const values = [0, 0, 0, 1, 0, 0, 1, 5, 0, -2, 0, 1];
+    const clip = bind([track(0, CLIP_TRACK_PATH.TRANSLATION, values, times)]);
+    expect(clip.frameRate).toBe(0);
+    const reference = threeInterpolant(track(0, CLIP_TRACK_PATH.TRANSLATION, values, times));
+    for (let time = -0.05; time < 0.55; time += 0.013) {
+      expectClose(sample([clip, time, 1]).subarray(0, 3), reference.evaluate(time), 5);
+    }
+  });
+
+  test('a track of one key holds it', () => {
+    const one = Float32Array.from([0.4]);
+    const clip = bind([track(1, CLIP_TRACK_PATH.TRANSLATION, [3, 2, 1], one)]);
+    for (const time of [0, 0.4, 2]) {
+      expect(Array.from(sample([clip, time, 1]).subarray(10, 13))).toEqual([3, 2, 1]);
+    }
+  });
+});
+
+describe('the pose blend', () => {
+  const constant = (target: number, path: ClipTrack['path'], value: number[]) =>
+    track(target, path, [...value, ...value], Float32Array.from([0, 1]));
+
+  test('with no weight it is the rest pose; a weight of 0 or less adds nothing', () => {
+    expect(sample()).toEqual(RIG.restTRS);
+    const clip = bind(SAMPLED);
+    expect(sample([clip, 0.3, 0], [clip, 0.3, -1])).toEqual(RIG.restTRS);
+    expect(acc.input[POSE_INPUT.TOTAL]).toBe(0);
+  });
+
+  test("averages clips by weight, which needn't sum to 1", () => {
+    const a = bind([constant(0, CLIP_TRACK_PATH.TRANSLATION, [0, 0, 0])]);
+    const b = bind([constant(0, CLIP_TRACK_PATH.TRANSLATION, [4, 8, -4])]);
+    expectClose(sample([a, 0, 1], [b, 0, 3]).subarray(0, 3), [3, 6, -3], 6);
+    expectClose(sample([a, 0, 0.25], [b, 0, 0.25]).subarray(0, 3), [2, 4, -2], 6);
+  });
+
+  test("a clip weighs only the channels it tracks: the rest pose fills the others' share", () => {
+    const qa = quat([0, 1, 0], 80);
+    const rotates = bind([constant(0, CLIP_TRACK_PATH.ROTATION, qa)]);
+    const moves = bind([constant(0, CLIP_TRACK_PATH.TRANSLATION, [2, 3, 4])]);
+    const pose = sample([rotates, 0, 1], [moves, 0, 1]);
+    const rest = RIG.restTRS;
+    expectClose(pose.subarray(0, 3), [(2 + rest[0]) / 2, (3 + rest[1]) / 2, (4 + rest[2]) / 2], 6);
+    const half = new THREE.Quaternion(...qa)
+      .slerp(new THREE.Quaternion(...rest.subarray(3, 7)), 0.5)
+      .toArray();
+    expectRotation(pose.subarray(3, 7), half, 6);
+    expectClose(pose.subarray(7, 10), rest.subarray(7, 10), 6);
+    // The bones no clip tracks are at rest
+    expectClose(pose.subarray(10), rest.subarray(10), 6);
+  });
+
+  test('blends rotations in one hemisphere: q and -q are the same rotation', () => {
+    const q = quat([1, 1, 0], 50);
+    const a = bind([constant(1, CLIP_TRACK_PATH.ROTATION, q)]);
+    const b = bind([
+      constant(
+        1,
+        CLIP_TRACK_PATH.ROTATION,
+        q.map((value) => -value)
+      ),
+    ]);
+    expectRotation(sample([a, 0, 0.5], [b, 0, 0.5]).subarray(13, 17), q, 6);
+  });
+
+  test("grows its scratch for a clip of many time groups, and a reset forgets what's added", () => {
+    // Not a real clip (glTF moves a node's property once a clip): only its groups count here
+    const tracks = Array.from({ length: 40 }, (_, i) =>
+      track(i % 3, CLIP_TRACK_PATH.SCALE, [1, 1, 1, 3, 3, 3], Float32Array.from([0, 1 + i / 30]))
+    );
+    const clip = bind(tracks);
+    expect(clip.groupTimes.length).toBe(40);
+    sample([clip, 0.5, 1]);
+    expect(acc.groupKeys.length).toBeGreaterThanOrEqual(40);
+    expect(acc.input[POSE_INPUT.TOTAL]).toBe(1);
+    expect(sample()).toEqual(RIG.restTRS);
+  });
+
+  test("in place, a top bone's translation keeps its rest x and z: the clip's root motion", () => {
+    const walks = bind([
+      track(0, CLIP_TRACK_PATH.TRANSLATION, [0, 1, 0, 2, 1.5, 3], Float32Array.from([0, 1])),
+      track(1, CLIP_TRACK_PATH.TRANSLATION, [0, 0, 0, 1, 1, 1], Float32Array.from([0, 1])),
+    ]);
+    expect(Array.from(walks.trackRoots)).toEqual([1, 0]);
+    const rest = RIG.restTRS;
+    expectClose(sample([walks, 0.5, 1, true]).subarray(0, 3), [rest[0], 1.25, rest[2]], 6);
+    expectClose(sample([walks, 0.5, 1, true]).subarray(10, 13), [0.5, 0.5, 0.5], 6);
+    expectClose(sample([walks, 0.5, 1]).subarray(0, 3), [1, 1.25, 1.5], 6);
+  });
+
+  test('grows for a larger rig, and resolves only the rig it was reset for', () => {
+    const large = createPoseAccumulator();
+    const rest = Float32Array.from({ length: 200 }, (_, i) => i);
+    resetPoseAccumulator(large, rest);
+    resetPoseAccumulator(large, RIG.restTRS);
+    expect(large.sums.length).toBe(200);
+    const out = new Float32Array(30);
+    resolvePose(large, out);
+    expect(out).toEqual(RIG.restTRS);
+  });
+});

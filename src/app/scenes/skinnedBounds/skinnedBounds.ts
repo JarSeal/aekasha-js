@@ -8,11 +8,13 @@ import {
   setTransform,
   spawnImportedAsset,
 } from 'aekasha';
+import { playClip, type AnimationClipRef } from 'aekasha/animation';
 import { loadDebugModuleAsync } from 'aekasha/debug';
 
-// p382 Phase 2 step 3's check of the skinned imports' bounds (E4): four rigged models at their
-// rest pose (the evaluator is Phase 3's), each walking across the fixed camera's view and out of
-// it on its own lane. Each skinned mesh's sphere is set at its spawn (its bind pose's, grown by a
+// p382 Phase 2 step 3's check of the skinned imports' bounds (E4): four rigged models, each
+// playing a clip (Phase 3 step 2: the mannequin a clip of the `ualHumanoid` library, the others
+// their own; in place) while it walks across the fixed camera's view and out of it on its own
+// lane. Each skinned mesh's sphere is set at its spawn (its bind pose's, grown by a
 // margin), so three's culling, the camera's and the shadow map's, never skins it on the CPU. What
 // to look for: no model vanishes while a part of it is in view, and one just off the view's left
 // edge still casts its shadow into it (the sun is low from the left). `_dbg__skinnedBounds.ts`
@@ -23,11 +25,25 @@ const SYSTEM_ID = 'skinnedBounds:walk';
 
 /** Each model's lane: how far it walks each side of the middle, and in how many seconds there
  * and back */
-const LANES = [
-  { importId: 'ualMannequin', z: 1.5, reach: 12, period: 14, phase: 0 },
-  { importId: 'horse', z: -2, reach: 14, period: 18, phase: 1.6 },
-  { importId: 'roboticArm', z: -5.5, reach: 16, period: 20, phase: 3.2 },
-  { importId: 'tentacle', z: 4, reach: 10, period: 11, phase: 4.7 },
+const LANES: {
+  importId: string;
+  clip: AnimationClipRef;
+  z: number;
+  reach: number;
+  period: number;
+  phase: number;
+}[] = [
+  {
+    importId: 'ualMannequin',
+    clip: { importId: 'ualHumanoid', name: 'Walk_Fwd_Loop' },
+    z: 1.5,
+    reach: 12,
+    period: 14,
+    phase: 0,
+  },
+  { importId: 'horse', clip: 'Walk', z: -2, reach: 14, period: 18, phase: 1.6 },
+  { importId: 'roboticArm', clip: 'PickPlace_Loop', z: -5.5, reach: 16, period: 20, phase: 3.2 },
+  { importId: 'tentacle', clip: 'Idle_Loop', z: 4, reach: 10, period: 11, phase: 4.7 },
 ];
 
 /** A spawned model: its instance's root (the `ANIMATION` entity) and its skinned meshes */
@@ -71,6 +87,7 @@ export const scene = async () => {
       );
       continue;
     }
+    playClip(animationEntityId, lane.clip);
     subjects.push({
       importId: lane.importId,
       rootEntityId: animationEntityId,

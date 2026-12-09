@@ -2,7 +2,11 @@ import type { EngineFeature } from '../../kernel/init/Features';
 import type { ImportExtension } from '../../kernel/assets/import/ImportExtensions';
 import type { ECSWorld } from '../../kernel/ecs/ECS';
 import { ComponentType } from '../../kernel/ecs/ECSCoreComponents';
-import { installAnimationSystem } from './AnimationSystem';
+import {
+  installAnimationSystem,
+  trackAnimationInstance,
+  untrackAnimationInstance,
+} from './AnimationSystem';
 
 /**
  * Animation's part of the imports: the skins and clips of a file parsed on the main thread, read
@@ -20,11 +24,12 @@ export const animationImportExtension: ImportExtension = {
   },
 };
 
-/** Releases an instance's skeletons: the `ANIMATION` component's removal and its entity's delete
- * (each runs only its own hooks) */
+/** Releases an instance's skeletons and unlists it: the `ANIMATION` component's removal and its
+ * entity's delete (each runs only its own hooks) */
 const disposeInstance = (entityId: number, world: ECSWorld) => {
   const data = world.getComponent(entityId, ComponentType.ANIMATION);
   if (data) for (const skeleton of data.skeletons) skeleton.dispose();
+  untrackAnimationInstance(entityId, world);
 };
 
 // p380 D2, p382
@@ -49,6 +54,7 @@ export const animation = (): EngineFeature => ({
     ctx.registerImportExtension(animationImportExtension);
     installAnimationSystem(ctx);
     ctx.registerComponentHooks(ComponentType.ANIMATION, {
+      onAddComponent: trackAnimationInstance,
       onRemoveComponent: disposeInstance,
       onDeleteEntity: disposeInstance,
     });

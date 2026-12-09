@@ -1,0 +1,233 @@
+// The animation runtime's evaluator (p382 Phase 3 step 2, E5, E7): each frame, every skinned
+// instance's clips advance by the animation clock (fades, loops, ping-pongs, ends), are sampled
+// and blended into its pose (`PoseBlend.ts`), and its bones' matrices are written from the pose.
+// In the skin spawn's lazy chunk with the clip lookup: `AnimationSpawn.ts` sets both as the
+// animation runtime before it makes the first instance. Three-free (its types only).
+//
+// Nothing allocates per frame: the instances are arrays (`getAnimationInstances`), a clip's
+// binding is made once per clip and rig, the clip events are queued into reused slots, and the
+// frame's delta reaches the playbacks through `stepDelta` (a double passed to a function V8
+// doesn't inline is boxed: Phase 0).
+import type { ECSWorld } from '../../kernel/ecs/ECS';
+import { getImportedAnimation } from '../../kernel/assets/import/ImportRegistry';
+import { lwarn } from '../../utils/Logger';
+import { emitAnimationClipEvent, hasAnimationClipListeners, PLAYBACK } from './AnimationPlayer';
+import {
+  getAnimationClock,
+  type AnimationInstances,
+  type AnimationRuntime,
+} from './AnimationSystem';
+import type {
+  AnimationClipEvent,
+  AnimationData,
+  AnimationRig,
+  ClipPlayback,
+} from './AnimationTypes';
+import type { TransferableClip } from './AnimationGLTF';
+import { bindClip, type BoundClip } from './ClipBinding';
+import { readClipBuffer } from './ClipFormat';
+import { computeRigWorldMatrices } from './RigMatrices';
+import {
+  accumulateClip,
+  createPoseAccumulator,
+  POSE_INPUT,
+  resetPoseAccumulator,
+  resolvePose,
+} from './PoseBlend';
+
+const MATRIX_FLOATS = 16;
+const EVENT_LOOP = 0;
+const EVENT_END = 1;
+
+/**
+ * Writes an instance's bones' matrices from its pose: the rig's world matrices (in the instance
+ * root's space) into `worldMatrices` and each bone's `matrixWorld`.
+ * @internal
+ */
+export const writeBoneMatrices = (data: AnimationData) => {
+  computeRigWorldMatrices(data.rig.parents, data.pose, data.worldMatrices);
+  const { bones, worldMatrices } = data;
+  for (let i = 0; i < bones.length; i++) {
+    bones[i].matrixWorld.fromArray(worldMatrices, i * MATRIX_FLOATS);
+  }
+};
+
+/** A clip bound per rig it plays on (an import's instances share their rig) */
+const boundClips = new WeakMap<AnimationRig, WeakMap<TransferableClip, BoundClip>>();
+
+/** A playback's clip bound to the instance's rig: from the cache, else bound now (the rig's
+ * missing bones warned once) */
+const getBoundClip = (playback: ClipPlayback, data: AnimationData) => {
+  let byClip = boundClips.get(data.rig);
+  if (!byClip) boundClips.set(data.rig, (byClip = new WeakMap()));
+  let bound = byClip.get(playback.clip);
+  if (bound) return bound;
+  bound = bindClip(readClipBuffer(playback.clip.buffer), playback.animation.rig, data.rig);
+  byClip.set(playback.clip, bound);
+  if (bound.missingBones.length) {
+    lwarn(
+      `animation: clip "${playback.clip.name}" of "${playback.importId}" moves ${bound.missingBones.length} node(s) the rig of "${data.importId}" lacks (left out): ${bound.missingBones.join(', ')}.`
+    );
+  }
+  return bound;
+};
+
+const acc = createPoseAccumulator();
+/** The frame's advance in seconds (the animation clock's delta) */
+const stepDelta = new Float64Array(1);
+
+// The frame's clip events, dispatched once every instance is posed (a listener may change the
+// playbacks); the slots are reused
+const eventEntityIds: number[] = [];
+const eventPlaybacks: ClipPlayback[] = [];
+const eventTypes: number[] = [];
+let eventCount = 0;
+const event: AnimationClipEvent = { type: 'LOOP', entityId: -1, importId: '', clip: '' };
+
+const queueEvent = (entityId: number, playback: ClipPlayback, type: number) => {
+  eventEntityIds[eventCount] = entityId;
+  eventPlaybacks[eventCount] = playback;
+  eventTypes[eventCount] = type;
+  eventCount++;
+};
+
+const emitEvents = () => {
+  const count = eventCount;
+  eventCount = 0;
+  for (let i = 0; i < count; i++) {
+    event.type = eventTypes[i] === EVENT_END ? 'END' : 'LOOP';
+    event.entityId = eventEntityIds[i];
+    event.importId = eventPlaybacks[i].importId;
+    event.clip = eventPlaybacks[i].clip.name;
+    emitAnimationClipEvent(event);
+  }
+  // Not kept past the frame
+  for (let i = 0; i < count; i++) eventPlaybacks[i] = undefined as unknown as ClipPlayback;
+};
+
+/** Advances a playback by `stepDelta`: its fade, then its time by its loop mode (a ping-pong's on
+ * a phase of twice its duration: forward, then back). Returns -1, or the event it reached. */
+const advanceTime = (playback: ClipPlayback) => {
+  const values = playback.values;
+  const duration = values[PLAYBACK.DURATION];
+  if (playback.ended || !(duration > 0)) return -1;
+  const step = values[PLAYBACK.SPEED] * stepDelta[0];
+  const time = values[PLAYBACK.TIME];
+
+  if (playback.loop === 'LOOP') {
+    const next = time + step;
+    if (next >= 0 && next < duration) {
+      values[PLAYBACK.TIME] = next;
+      return -1;
+    }
+    values[PLAYBACK.TIME] = ((next % duration) + duration) % duration;
+    return EVENT_LOOP;
+  }
+
+  if (playback.loop === 'PING_PONG') {
+    const period = duration + duration;
+    const phase = values[PLAYBACK.DIRECTION] > 0 ? time : period - time;
+    const next = phase + step;
+    const wrapped = ((next % period) + period) % period;
+    const isForward = wrapped <= duration;
+    values[PLAYBACK.TIME] = isForward ? wrapped : period - wrapped;
+    values[PLAYBACK.DIRECTION] = isForward ? 1 : -1;
+    // A turn: the phase crossed the end (duration) or the start (a period's multiple)
+    return Math.floor(next / duration) !== Math.floor(phase / duration) ? EVENT_LOOP : -1;
+  }
+
+  // ONCE: to its end, or its start in reverse
+  const next = time + step;
+  if (next >= duration && step > 0) {
+    values[PLAYBACK.TIME] = duration;
+    playback.ended = true;
+    return EVENT_END;
+  }
+  if (next <= 0 && step < 0) {
+    values[PLAYBACK.TIME] = 0;
+    playback.ended = true;
+    return EVENT_END;
+  }
+  values[PLAYBACK.TIME] = next < 0 ? 0 : next > duration ? duration : next;
+  return -1;
+};
+
+/** Advances an instance's playbacks: fades (a stopped one removed at 0) and times, its events
+ * queued when anything listens */
+const advancePlaybacks = (data: AnimationData, entityId: number, isListening: boolean) => {
+  const { playbacks } = data.player;
+  for (let i = playbacks.length - 1; i >= 0; i--) {
+    const playback = playbacks[i];
+    const { values } = playback;
+    const rate = values[PLAYBACK.FADE_RATE];
+    if (rate !== 0) {
+      const target = values[PLAYBACK.TARGET];
+      let weight = values[PLAYBACK.WEIGHT] + rate * stepDelta[0];
+      if (rate > 0 ? weight >= target : weight <= target) {
+        weight = target;
+        values[PLAYBACK.FADE_RATE] = 0;
+      }
+      values[PLAYBACK.WEIGHT] = weight;
+    }
+    if (playback.stopping && values[PLAYBACK.FADE_RATE] === 0) {
+      // Faded out: removed, the ones after it moved up (the blend's order kept, no allocation)
+      for (let j = i; j < playbacks.length - 1; j++) playbacks[j] = playbacks[j + 1];
+      playbacks.pop();
+      continue;
+    }
+    const reached = advanceTime(playback);
+    if (reached >= 0 && isListening) queueEvent(entityId, playback, reached);
+  }
+};
+
+/** Samples an instance's playbacks into its pose and writes its bones */
+const poseInstance = (data: AnimationData) => {
+  const { playbacks } = data.player;
+  resetPoseAccumulator(acc, data.rig.restTRS);
+  const { input } = acc;
+  for (let i = 0; i < playbacks.length; i++) {
+    const playback = playbacks[i];
+    const bound = playback.bound ?? (playback.bound = getBoundClip(playback, data));
+    const { values } = playback;
+    input[POSE_INPUT.TIME] = bound.start + values[PLAYBACK.TIME];
+    input[POSE_INPUT.WEIGHT] = values[PLAYBACK.WEIGHT];
+    input[POSE_INPUT.IN_PLACE] = playback.inPlace ? 1 : 0;
+    accumulateClip(acc, bound);
+  }
+  resolvePose(acc, data.pose);
+  writeBoneMatrices(data);
+};
+
+/**
+ * Advances every instance's clips by the world's animation clock and poses it (the animation
+ * system, through the runtime). An instance with nothing playing, or paused, is skipped unless a
+ * change wants it posed (`player.dirty`). The clip events go out after the last instance.
+ * @internal
+ */
+export const evaluateAnimation = (world: ECSWorld, { entityIds, data }: AnimationInstances) => {
+  stepDelta[0] = getAnimationClock(world).delta;
+  const isListening = hasAnimationClipListeners();
+  for (let i = 0; i < data.length; i++) {
+    const instance = data[i];
+    const { player } = instance;
+    const isMoving = !player.paused && player.playbacks.length > 0;
+    if (!isMoving && !player.dirty) continue;
+    if (isMoving) advancePlaybacks(instance, entityIds[i], isListening);
+    poseInstance(instance);
+    player.dirty = false;
+  }
+  if (eventCount) emitEvents();
+};
+
+/** A loaded import's clip by name, with the import's skins and clips */
+const findClip: AnimationRuntime['findClip'] = (importId, name) => {
+  const animation = getImportedAnimation(importId);
+  const clip = animation?.clips.find((candidate) => candidate.name === name);
+  return animation && clip ? { animation, clip } : null;
+};
+
+/**
+ * The animation runtime the skin spawn sets: the clip lookup and the evaluator.
+ * @internal
+ */
+export const animationRuntime: AnimationRuntime = { findClip, evaluate: evaluateAnimation };

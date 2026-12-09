@@ -177,3 +177,10 @@ export const readClipBuffer = (buffer: ArrayBuffer): ClipData => {
   }
   return { start: header[2], duration: header[3], tracks };
 };
+
+/**
+ * A clip buffer's duration (the last key's time less the first's), read from its header alone.
+ * @internal
+ */
+export const readClipDuration = (buffer: ArrayBuffer): number =>
+  buffer.byteLength >= CLIP_HEADER_WORDS * WORD_BYTES ? new Float32Array(buffer, 0, 4)[3] : 0;

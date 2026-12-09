@@ -15,7 +15,7 @@ import { createFeatureHost } from '../../kernel/init/Features';
 import { createRootScene } from '../../kernel/scene/Scene';
 import type { TransferableAnimation } from './AnimationGLTF';
 import { animation } from './AnimationFeature';
-import { writeBoneMatrices } from './AnimationSpawn';
+import { writeBoneMatrices } from './AnimationEvaluate';
 import { SKINNED_BOUNDS_MARGIN } from './SkinnedBounds';
 
 // The import's skins and clips, as the import would have kept them (the extraction is

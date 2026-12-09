@@ -1,0 +1,133 @@
+import { describe, expect, test } from 'vitest';
+import type { AnimationRig } from './AnimationTypes';
+import { bindClip } from './ClipBinding';
+import {
+  CLIP_INTERPOLATION,
+  CLIP_TRACK_PATH,
+  readClipBuffer,
+  writeClipBuffer,
+  type ClipTrack,
+} from './ClipFormat';
+
+const rest = (count: number) => {
+  const trs = new Float32Array(count * 10);
+  for (let i = 0; i < count; i++) trs.set([0, 0, 0, 0, 0, 0, 1, 1, 1, 1], i * 10);
+  return trs;
+};
+
+const rig = (names: string[]): AnimationRig => ({
+  names,
+  parents: Int16Array.from(names, (_, i) => i - 1),
+  restTRS: rest(names.length),
+});
+
+const CLIP_RIG = rig(['hips', 'spine', 'tail', 'head']);
+/** The same bones in another order, without `tail` */
+const OTHER_RIG = rig(['head', 'hips', 'spine']);
+
+/** 1/30 s keys from 0.5 s: the frame grid, each track keeping some of its frames */
+const frames = (...indices: number[]) => Float32Array.from(indices, (f) => 0.5 + f / 30);
+
+const shared = frames(0, 3, 4, 9);
+const TRACKS: ClipTrack[] = [
+  {
+    target: 1,
+    path: CLIP_TRACK_PATH.ROTATION,
+    interpolation: CLIP_INTERPOLATION.LINEAR,
+    times: shared,
+    values: new Float32Array(16),
+  },
+  {
+    target: 3,
+    path: CLIP_TRACK_PATH.TRANSLATION,
+    interpolation: CLIP_INTERPOLATION.STEP,
+    times: shared,
+    values: new Float32Array(12),
+  },
+  {
+    target: 2,
+    path: CLIP_TRACK_PATH.SCALE,
+    interpolation: CLIP_INTERPOLATION.LINEAR,
+    times: frames(0, 9),
+    values: new Float32Array(6),
+  },
+  {
+    target: 0,
+    path: CLIP_TRACK_PATH.WEIGHTS,
+    interpolation: CLIP_INTERPOLATION.LINEAR,
+    times: frames(0, 9),
+    values: new Float32Array(4),
+  },
+  {
+    target: 0,
+    path: CLIP_TRACK_PATH.TRANSLATION,
+    interpolation: CLIP_INTERPOLATION.LINEAR,
+    times: frames(1, 2, 6),
+    values: new Float32Array(9),
+  },
+];
+
+const bind = (tracks: ClipTrack[], to = OTHER_RIG) =>
+  bindClip(readClipBuffer(writeClipBuffer(tracks)), CLIP_RIG, to);
+
+describe('a clip bound to a rig', () => {
+  test("maps its tracks to another rig's bones by name, leaving out the bones it lacks", () => {
+    const clip = bind(TRACKS);
+    expect(Array.from(clip.trackBones)).toEqual([2, 0, 1]);
+    expect(Array.from(clip.trackPaths)).toEqual([
+      CLIP_TRACK_PATH.ROTATION,
+      CLIP_TRACK_PATH.TRANSLATION,
+      CLIP_TRACK_PATH.TRANSLATION,
+    ]);
+    expect(Array.from(clip.trackSteps)).toEqual([0, 1, 0]);
+    expect(clip.missingBones).toEqual(['tail']);
+    expect(clip.morphTracks).toBe(1);
+    expect(clip.start).toBeCloseTo(0.5, 6);
+    expect(clip.duration).toBeCloseTo(9 / 30, 6);
+  });
+
+  test("binds by index to its own import's rig, whatever the names", () => {
+    const clip = bind(TRACKS, CLIP_RIG);
+    expect(Array.from(clip.trackBones)).toEqual([1, 3, 2, 0]);
+    expect(clip.missingBones).toEqual([]);
+  });
+
+  test('points into the buffer: the tracks sharing a times array share a time group', () => {
+    const buffer = writeClipBuffer(TRACKS);
+    const read = readClipBuffer(buffer);
+    const clip = bindClip(read, CLIP_RIG, CLIP_RIG);
+    expect(clip.data.buffer).toBe(buffer);
+    expect(Array.from(clip.trackGroups)).toEqual([0, 0, 1, 2]);
+    expect(Array.from(clip.groupKeyCounts)).toEqual([4, 2, 3]);
+    expect(Array.from(clip.data.subarray(clip.groupTimes[2], clip.groupTimes[2] + 3))).toEqual(
+      Array.from(frames(1, 2, 6))
+    );
+    expect(clip.data[clip.trackValues[3]]).toBe(read.tracks[4].values[0]);
+  });
+
+  test('on its frame grid, each time group has a table of the key at or before each frame', () => {
+    const clip = bind(TRACKS, CLIP_RIG);
+    expect(clip.frameRate).toBeCloseTo(30, 3);
+    expect(clip.frameCount).toBe(9);
+    const table = (g: number) =>
+      Array.from(clip.frameKeys.subarray(clip.groupFrames[g], clip.groupFrames[g] + 10));
+    expect(table(0)).toEqual([0, 0, 0, 1, 2, 2, 2, 2, 2, 3]);
+    expect(table(1)).toEqual([0, 0, 0, 0, 0, 0, 0, 0, 0, 1]);
+    // Before its first key, the first
+    expect(table(2)).toEqual([0, 0, 1, 1, 1, 1, 2, 2, 2, 2]);
+  });
+
+  test('off its frame grid, no tables: its keys are searched', () => {
+    const clip = bind([{ ...TRACKS[0], times: new Float32Array([0, 0.1, 0.25, 0.27]) }]);
+    expect(clip.frameRate).toBe(0);
+    expect(Array.from(clip.groupFrames)).toEqual([-1]);
+    expect(clip.frameKeys.length).toBe(0);
+  });
+
+  test('a clip without tracks binds empty', () => {
+    const clip = bind([]);
+    expect(clip.trackBones.length).toBe(0);
+    expect(clip.groupTimes.length).toBe(0);
+    expect(clip.duration).toBe(0);
+  });
+});

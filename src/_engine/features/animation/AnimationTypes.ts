@@ -1,6 +1,8 @@
 // The `ANIMATION` component's data (p382 Phase 2, the kernel's key names this type with
 // `import type`): a skinned import's spawned instance, its bones and its pose.
 import type * as THREE from 'three/webgpu';
+import type { TransferableAnimation, TransferableClip } from './AnimationGLTF';
+import type { BoundClip } from './ClipBinding';
 
 /**
  * An import's rig: the nodes its skins join and its clips animate, with their ancestors below the
@@ -43,4 +45,71 @@ export type AnimationData = {
    * written into the bone's `matrixWorld` (the skinned meshes bind in that space, so the root's
    * own transform places them). A bone's world matrix is the root's world matrix × this. */
   readonly worldMatrices: Float32Array;
+  /**
+   * The clip player's state: the clips playing, written by the player's functions and the
+   * animation system.
+   * @internal
+   */
+  readonly player: AnimationPlayer;
+};
+
+/**
+ * A clip to play: its name in the instance's own import, or a clip of another import (a clip
+ * library: a skeleton and clips, no mesh), matched to the instance's bones by name.
+ */
+export type AnimationClipRef = string | { importId: string; name: string };
+
+/**
+ * How a clip goes on at its end: `LOOP` from its start again, `PING_PONG` back and forth, `ONCE`
+ * holds its last pose.
+ */
+export type AnimationLoop = 'LOOP' | 'PING_PONG' | 'ONCE';
+
+/**
+ * A clip reaching its end: `LOOP` each time a looping clip wraps or a ping-pong one turns (once a
+ * frame at most), `END` once when a `ONCE` clip stops (at its start when it plays in reverse).
+ */
+export type AnimationClipEvent = {
+  /** What happened. */
+  type: 'LOOP' | 'END';
+  /** The instance's entity (its `ANIMATION` root). */
+  entityId: number;
+  /** The import the clip is from. */
+  importId: string;
+  /** The clip's name. */
+  clip: string;
+};
+
+/**
+ * One clip on an instance's player. Its numbers are in `values` (`PLAYBACK`'s slots, in
+ * `AnimationPlayer.ts`), so the evaluator keeps them off the call boundaries.
+ * @internal
+ */
+export type ClipPlayback = {
+  /** The import the clip is from, and its skins and clips (the clip's rig binds it). */
+  readonly importId: string;
+  readonly animation: TransferableAnimation;
+  readonly clip: TransferableClip;
+  /** The clip bound to the instance's rig, by the evaluator on its first use. */
+  bound: BoundClip | null;
+  loop: AnimationLoop;
+  inPlace: boolean;
+  /** Fading out: removed when its weight reaches 0. */
+  stopping: boolean;
+  /** A `ONCE` clip at its end, holding its last pose. */
+  ended: boolean;
+  readonly values: Float64Array;
+};
+
+/**
+ * An instance's clip player.
+ * @internal
+ */
+export type AnimationPlayer = {
+  /** The clips playing, in the order they started (the blend's order). */
+  playbacks: ClipPlayback[];
+  /** Paused: no clip's time or fade moves. */
+  paused: boolean;
+  /** The pose needs evaluating though nothing moves (a clip set, seeked or stopped). */
+  dirty: boolean;
 };

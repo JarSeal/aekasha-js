@@ -1,4 +1,4 @@
-Status: in progress | Phases 0-2 implemented
+Status: in progress | Phases 0-2 implemented, Phase 3 steps 1-2
 Category: Animation, Assets
 Epic: p380_animation-epic.md
 Blocks: p383_animation-editor-view.md, p384_animation-graph.md
@@ -559,6 +559,124 @@ stay.
 4. Notifies from the clip (a name at a time) through `onAnimationNotify`, presentation side (a
    footstep sound, a decal; never simulation).
 
+As built (step 1):
+
+- **Open question 1, closed: our own sampler.** Three's interpolants need its `KeyframeTrack`
+  objects and allocate (Phase 0: 8.4 KB a character a frame, `evaluate`, `slerpFlat`), and E5's
+  core imports no three.
+- **The key layout, measured on p381's encoded files** (5,600 tracks): every key is on its clip's
+  1/30 s grid from its start, but the resample keeps each track's own keys, so they aren't
+  uniform (Phase 0's "uniform keys' index" assumed they were). About four tracks share a times
+  array (`ualHumanoid`: 3,734 tracks, 973 times arrays over 73 clips).
+- **`ClipBinding.ts`** (import-free): `bindClip(clip, clipRig, rig)` → `BoundClip`, made once per
+  clip and rig (step 2 caches them). Tracks map to the rig's bones by name (by index when the
+  clip's rig is the rig itself; the first of a repeated name), flat in typed arrays (bone, path,
+  `STEP`, time group, values' offset into the clip buffer's floats). Left out: a track whose node
+  the rig lacks (`missingBones`, for step 2's warning) and morph weight tracks (`morphTracks`,
+  step 3's). The key lookup is per **time group** (the tracks sharing a times array): on the
+  frame grid, a table from each frame to its last key at or before it (`frameKeys`, `Uint16`;
+  O(1), no per-instance cursor, so a seek, a reverse or a ping-pong costs nothing extra); off it,
+  or past 65,536 table entries a clip, bisection.
+- **`PoseBlend.ts`** (import-free): `createPoseAccumulator(boneCount)`, `resetPoseAccumulator`,
+  `accumulateClip(acc, boundClip)`, `resolvePose(acc, restTRS, out)`.
+  - A clip is sampled straight into the accumulator's weighted sums, only the channels it tracks
+    (each channel's weight counted, 3 a bone); `resolvePose` fills each channel's missing share of
+    the total weight with the rest pose once, then divides by the total (the weights needn't sum
+    to 1) and normalizes rotations; no weight → the rest pose. The same result as the spike (an
+    untracked channel counts at rest), without its scratch pose filled and blended over every
+    bone per clip (Phase 0's headroom).
+  - Rotations between keys: nlerp, or slerp when the step is over 15° (`SLERP_MIN_DOT`, cos 7.5°):
+    under it nlerp is within 7.2e-5 rad of slerp, inside the pipeline's 1e-4 (open question 1's
+    sibling, Phase 0's finding: `Jog_Fwd_Loop`'s 61° step). 2.8 % of p381's rotation key steps
+    are over 15°, the widest 87°. Blended rotations: the sums with a hemisphere check.
+  - Doubles off the call boundaries (E5, Phase 0): the time and the weight go in through
+    `acc.input` (`POSE_INPUT.TIME`, `WEIGHT`; `TOTAL` the weights added), the keys and fractions
+    through the accumulator's scratch arrays (grown once for a clip of more groups). Nothing
+    allocates otherwise.
+- **The bone write** is Phase 2's `writeBoneMatrices` (`AnimationSpawn.ts`: `computeRigWorldMatrices`
+  into `worldMatrices`, copied into each bone's `matrixWorld`), unchanged: step 2's per-frame
+  evaluation calls it after `resolvePose` into the instance's `pose`.
+- **Left for p384:** a pose-to-pose blend with a bone mask (Body layers), additive layers, the
+  previous pose (inertialization) — the accumulator's weighted average covers step 2's
+  crossfades and weights.
+- Tests: `ClipBinding.test.ts` (by name and by index, the missing bones and morph tracks, the
+  time groups and offsets into the buffer, the frame tables, a clip off its grid, an empty one),
+  `PoseBlend.test.ts` (one clip against three's interpolants at and between the keys and outside
+  them, on the tables and by search alike, the narrow steps nlerped and the wide ones slerped, a
+  `STEP` scale, a one-key track; the weighted average, an untracked channel's share at rest, the
+  hemisphere, no weight, the scratch's growth). Allocation stays the bench's to see (Phase 5
+  step 4, once step 2 puts the evaluator on `aekasha/animation`).
+
+As built (step 2):
+
+- **The API** (`AnimationPlayer.ts`, on `aekasha/animation`; the install's part, small):
+  - A clip is an `AnimationClipRef`: a name in the instance's own import, or `{ importId, name }`
+    for another import's (a clip library: `ualHumanoid`), bound to the instance's rig by bone
+    name.
+  - `playClip(entityId, clip, { loop: 'LOOP' | 'PING_PONG' | 'ONCE', speed, from, fadeIn,
+    weight, inPlace, world })` → boolean. Several clips play at once; the pose is their weighted
+    average (step 1's accumulator; the weights needn't sum to 1). A clip already playing keeps
+    its time unless `from` is given, takes the new options and fades from its current weight (so
+    playing it again changes its speed without a restart). A negative speed plays in reverse
+    (a `ONCE` clip then starts at its end).
+  - `crossFadeTo(entityId, clip, { duration, …playClip's })`: the clip fades in, every other one
+    fades out and is removed at 0.
+  - `stopClip(entityId, clip, { fadeOut, world })`: removed at once or after the fade; the bones
+    no clip moves go back to rest.
+  - `setClipTime(entityId, clip, time, world?)` (wrapped for `LOOP`, else clamped),
+    `getClipTime`, `setClipWeight(entityId, clip, weight, world?)` (at once, a fade ends).
+    Positional like `getViewportPointerNDC(id, e, out)`: three required values and the
+    trailing optional world.
+  - `pauseAnimation` / `resumeAnimation` / `isAnimationPaused`: the times and fades stand still;
+    a seek or a new clip still shows.
+  - `getBoneIndex(entityId, name)` (-1 when missing) and `getBoneWorldMatrix(entityId, bone,
+    out, world?)` (an index or a name): the root's world matrix (updated first, its parents too)
+    × the bone's root-space one from `worldMatrices`; null for a missing bone or instance.
+  - `onAnimationClipEvent(listener)` → remover: `{ type: 'LOOP' | 'END', entityId, importId,
+    clip }`, `LOOP` at a wrap or a ping-pong's turn (once a frame at most), `END` once at a
+    `ONCE` clip's end. Told after every instance of the frame is posed (a listener may change
+    the clips); the event object is reused.
+  - **In place** (`inPlace`, default true; the user's call 2026-12-09, until p384's root motion
+    modes): the top bones' translations keep their rest x and z (the ground plane of the
+    instance root's space), their height and rotations play. Every p381 rig's top bone is its
+    skin's root joint (`root`, `ground`, `base`) right under `Armature`, the import root, whose
+    space is Y up (the root joint's own -90° about x is below it).
+- **The state** (`AnimationData.player`, an `@internal` member): `ClipPlayback`s in play order,
+  each with its import, clip, bound clip (bound on first use), loop, flags and a `Float64Array` of
+  numbers (`PLAYBACK`: time, speed, weight, fade target and rate, direction, duration, read from
+  the clip buffer's header, `readClipDuration`), and `paused` / `dirty`.
+- **The runtime** (`AnimationSystem.ts`' `setAnimationRuntime`): the import registry is the
+  import path's chunk, so the install can't import it. The skin spawn's chunk sets
+  `animationRuntime` (`AnimationEvaluate.ts`: `findClip` through `getImportedAnimation`, and
+  `evaluateAnimation`) before it makes an instance; `animationSystem` calls `evaluate` after the
+  clock. No instance exists before that chunk is loaded, so the player's lookup is always there.
+- **The evaluator** (`AnimationEvaluate.ts`, with `writeBoneMatrices` moved in from the spawn):
+  per instance, the playbacks' fades (a stopped one removed at 0, the order kept) and times (a
+  ping-pong on a phase of twice its duration), then the pose (`resetPoseAccumulator`,
+  `accumulateClip` per playback, `resolvePose` into `pose`) and the bone write. An instance with
+  nothing playing, or paused, is skipped unless `dirty` (a play, seek, weight or stop). Bound
+  clips are cached per rig and clip (`WeakMap`s), the rig's missing bones warned once.
+- **No allocation per frame:** the instances are arrays kept by the `ANIMATION` hooks
+  (`getAnimationInstances`, `trackAnimationInstance` on add, `untrackAnimationInstance` with the
+  remove and delete hooks: no storage iterator a frame), the frame's delta reaches the playbacks
+  through a `Float64Array`, the events are queued into reused slots, a removal moves the
+  playbacks up in place.
+- **Step 1's modules changed:** the accumulator keeps the rig's rest pose from its reset (one
+  accumulator for every rig, grown for a larger one), `resolvePose(acc, out)`, and
+  `POSE_INPUT.IN_PLACE` with `BoundClip.trackRoots` (a top bone's translation tracks).
+- **`skinnedBounds` plays clips** (in place, while it walks its lane): the mannequin
+  `ualHumanoid`'s `Walk_Fwd_Loop` (its JSON imports the library: a clip GLB through the ordinary
+  import), the horse `Walk`, the arm `PickPlace_Loop`, the tentacle `Idle_Loop`. Its bounds now
+  meet the poses (open question 2). Seen in the WebGL2 fallback (SwiftShader, WSL2): the
+  mannequin upright mid-stride inside its sphere and staying on its lane, the others posed, no
+  warnings or errors. Its scene runner snapshot differs from its baseline now (WebGPU, Windows
+  Chrome: the poses, no console errors): Phase 3's end runs `yarn verify:scenes` and records it.
+- Tests: `AnimationPlayer.test.ts` (through `animationSystem` and the real evaluator on a
+  two-bone instance: in place and not, loop and its event, ping-pong and its turns, reverse,
+  once and its end both ways, the crossfade's half-way blend and removal, stops, weights, pause
+  and seek, a library clip bound by name with the missing bone warned once, the refusals, a
+  bone's world matrix under a moved and turned root, the skipped instances).
+
 ### Phase 4: Prop animation (E6)
 
 The chest: its lid's collider a kinematic body following the clip at the step, on both worker
@@ -589,9 +707,11 @@ for p381 and p382; mark both done.
 
 ## Open questions
 
-1. Whether the evaluator's sampler reuses three's interpolants on our buffers or is its own (a
-   bench in Phase 3).
+1. ~~Whether the evaluator's sampler reuses three's interpolants on our buffers or is its own (a
+   bench in Phase 3).~~ Its own (Phase 3 step 1's As built).
 2. Whether bounds should follow the pose (a per-frame sphere from a few key bones) for characters
    that stretch far from their bind pose (the robot arm's reach), or the margin is enough.
 3. Whether a clip library GLB (skeleton, no mesh) loads through the same import path or a lighter
-   one (it has no geometry to transfer).
+   one (it has no geometry to transfer). **The same, as built** (Phase 3 step 2): `skinnedBounds`
+   imports `ualHumanoid` by its scene JSON's `importedAssets`, and its 73 clips and 65-bone rig
+   are there (no geometries). A lighter path waits for a measured need.

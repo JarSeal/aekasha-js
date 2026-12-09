@@ -1,11 +1,14 @@
 // A skinned import's instance (p382 Phase 2, E3, E7): its bones, a skeleton per skin and the
 // binding of its skinned meshes, and the `ANIMATION` component. Its own chunk, loaded by
-// `spawnImportedAsset` before the first skinned spawn creates anything.
+// `spawnImportedAsset` before the first skinned spawn creates anything, with the evaluator and the
+// clip lookup (`AnimationEvaluate.ts`), which it sets as the animation runtime.
 import * as THREE from 'three/webgpu';
 import { ComponentType } from '../../kernel/ecs/ECSCoreComponents';
 import type { ImportSkinsSpawn } from '../../kernel/assets/import/ImportExtensions';
+import { animationRuntime, writeBoneMatrices } from './AnimationEvaluate';
+import { createAnimationPlayer } from './AnimationPlayer';
+import { setAnimationRuntime } from './AnimationSystem';
 import type { AnimationData } from './AnimationTypes';
-import { computeRigWorldMatrices } from './RigMatrices';
 import { getSkinnedBoundingSphere } from './SkinnedBounds';
 
 const MATRIX_FLOATS = 16;
@@ -13,19 +16,6 @@ const MATRIX_FLOATS = 16;
 /** The skinned meshes bind with identity: their vertices go into the rig's space (the instance
  * root's), and the root's own transform places them. */
 const IDENTITY = new THREE.Matrix4();
-
-/**
- * Writes an instance's bones' matrices from its pose: the rig's world matrices (in the instance
- * root's space) into `worldMatrices` and each bone's `matrixWorld`.
- * @internal
- */
-export const writeBoneMatrices = (data: AnimationData) => {
-  computeRigWorldMatrices(data.rig.parents, data.pose, data.worldMatrices);
-  const { bones, worldMatrices } = data;
-  for (let i = 0; i < bones.length; i++) {
-    bones[i].matrixWorld.fromArray(worldMatrices, i * MATRIX_FLOATS);
-  }
-};
 
 /** A bone per rig node, parented as the rig is (the top ones parentless: the bones aren't in the
  * scene graph, so three's matrix traversal never visits them) */
@@ -59,6 +49,8 @@ export const spawnSkinnedInstance = ({
   meshes,
   world,
 }: ImportSkinsSpawn) => {
+  // Before the instance exists: the system evaluates it and the player finds clips from now on
+  setAnimationRuntime(animationRuntime);
   const { rig, skins } = animation;
   const bones = createBones(rig);
   const skeletons = skins.map(({ joints, inverseBindMatrices }) => {
@@ -93,6 +85,7 @@ export const spawnSkinnedInstance = ({
     meshEntityIds: meshes.map(({ entityId }) => entityId),
     pose: rig.restTRS.slice(),
     worldMatrices: new Float32Array(rig.names.length * MATRIX_FLOATS),
+    player: createAnimationPlayer(),
   };
   writeBoneMatrices(data);
   world.addComponent(rootEntityId, ComponentType.ANIMATION, data);

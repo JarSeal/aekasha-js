@@ -4,7 +4,7 @@
   "sceneFile": "./scenes/skinnedBounds/skinnedBounds.ts",
   "isDebugScene": true,
   "name": "Skinned bounds (p382)",
-  "description": "p382 Phase 2's check of the skinned imports' bounds (E4): ualMannequin, horse, roboticArm and tentacle, each a skinned instance at its rest pose, walking across the camera's view and out of it on its own lane. Each skinned mesh's sphere is its bind pose's grown by a margin, set at the spawn, so three's culling never skins it on the CPU: a model must never vanish while a part of it is in view, and with the sun low from the left a model just off the left edge still casts its shadow into view. The debug overlay draws each sphere and the ECS culling's state (TAG_FRUSTUM_CULLED) above it.",
+  "description": "p382 Phase 2's check of the skinned imports' bounds (E4): ualMannequin, horse, roboticArm and tentacle, each a skinned instance playing a clip in place (the mannequin a clip of the ualHumanoid library, p382 Phase 3), walking across the camera's view and out of it on its own lane. Each skinned mesh's sphere is its bind pose's grown by a margin, set at the spawn, so three's culling never skins it on the CPU: a model must never vanish while a part of it is in view, and with the sun low from the left a model just off the left edge still casts its shadow into view. The debug overlay draws each sphere and the ECS culling's state (TAG_FRUSTUM_CULLED) above it.",
   "cameras": [
     {
       "camProps": {
@@ -52,7 +52,7 @@
       }
     }
   ],
-  "importedAssets": ["ualMannequin", "horse", "roboticArm", "tentacle"],
+  "importedAssets": ["ualMannequin", "ualHumanoid", "horse", "roboticArm", "tentacle"],
   "geometries": [
     {
       "id": "skinnedBoundsGroundGeo",

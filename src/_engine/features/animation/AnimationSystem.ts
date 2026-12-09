@@ -1,12 +1,15 @@
 // The animation feature's system (p380 D3, D4): at `APP_RENDER_SYNC`'s `ANIMATION` order, after
 // the pose producers and before the consumers, it advances each world's animation clock by the
 // presentation clock (physics' render clock, else the frame's delta) and poses the skinned
-// instances (Phase 3's evaluator).
-import type { ECSWorld } from '../../kernel/ecs/ECS';
+// instances through the animation runtime (Phase 3: the evaluator, `AnimationEvaluate.ts`, which
+// the skin spawn's lazy chunk sets before it makes the first instance).
+import type { ComponentHook, ECSWorld } from '../../kernel/ecs/ECS';
 import { ComponentType } from '../../kernel/ecs/ECSCoreComponents';
 import type { FeatureContext } from '../../kernel/init/Features';
 import { getPresentationAdvance } from '../../kernel/loop/PresentationClock';
 import { APP_RENDER_SYNC_ORDER, ECSSystemStage } from '../../kernel/loop/SystemStages';
+import type { TransferableAnimation, TransferableClip } from './AnimationGLTF';
+import type { AnimationData } from './AnimationTypes';
 
 /**
  * A world's animation clock: its time and this frame's advance, in seconds. They count only
@@ -16,6 +19,88 @@ import { APP_RENDER_SYNC_ORDER, ECSSystemStage } from '../../kernel/loop/SystemS
 export type AnimationClock = { time: number; delta: number };
 
 const clocks = new WeakMap<ECSWorld, AnimationClock>();
+
+/**
+ * A world's skinned instances, kept by the `ANIMATION` hooks so the evaluator walks arrays (no
+ * storage iterator a frame): each one's entity and data, at the same index.
+ * @internal
+ */
+export type AnimationInstances = { entityIds: number[]; data: AnimationData[] };
+
+const instanceLists = new WeakMap<ECSWorld, AnimationInstances>();
+
+/**
+ * `world`'s skinned instances (made on first use).
+ * @internal
+ */
+export const getAnimationInstances = (world: ECSWorld): AnimationInstances => {
+  let instances = instanceLists.get(world);
+  if (!instances) instanceLists.set(world, (instances = { entityIds: [], data: [] }));
+  return instances;
+};
+
+/**
+ * Lists an instance (the `ANIMATION` add hook; a replaced component's data replaces it).
+ * @internal
+ */
+export const trackAnimationInstance: ComponentHook = (entityId, world) => {
+  const data = world.getComponent(entityId, ComponentType.ANIMATION);
+  if (!data) return;
+  const instances = getAnimationInstances(world);
+  const index = instances.entityIds.indexOf(entityId);
+  if (index >= 0) {
+    instances.data[index] = data;
+    return;
+  }
+  instances.entityIds.push(entityId);
+  instances.data.push(data);
+};
+
+/**
+ * Unlists an instance (the `ANIMATION` remove and delete hooks), the last one moved into its
+ * place.
+ * @internal
+ */
+export const untrackAnimationInstance: ComponentHook = (entityId, world) => {
+  const { entityIds, data } = getAnimationInstances(world);
+  const index = entityIds.indexOf(entityId);
+  if (index < 0) return;
+  entityIds[index] = entityIds[entityIds.length - 1];
+  data[index] = data[data.length - 1];
+  entityIds.pop();
+  data.pop();
+};
+
+/**
+ * What the skin spawn's chunk gives the install: the clip lookup (the import registry is the
+ * import path's) and the per-frame evaluator.
+ * @internal
+ */
+export type AnimationRuntime = {
+  /** A loaded import's clip by name, with the import's skins and clips (its rig binds it). */
+  findClip: (
+    importId: string,
+    name: string
+  ) => { animation: TransferableAnimation; clip: TransferableClip } | null;
+  /** Advances the world's instances' clips by its animation clock and poses their bones. */
+  evaluate: (world: ECSWorld, instances: AnimationInstances) => void;
+};
+
+let runtime: AnimationRuntime | null = null;
+
+/**
+ * Sets the animation runtime (the skin spawn, before it makes an instance).
+ * @internal
+ */
+export const setAnimationRuntime = (next: AnimationRuntime) => {
+  runtime = next;
+};
+
+/**
+ * The animation runtime, null until the skin spawn's chunk has loaded (no instance exists before).
+ * @internal
+ */
+export const getAnimationRuntime = () => runtime;
 
 /**
  * `world`'s animation clock (made on first use).
@@ -28,8 +113,8 @@ export const getAnimationClock = (world: ECSWorld): AnimationClock => {
 };
 
 /**
- * Advances the world's animation clock by the presentation clock, while it has skinned
- * instances (the `ANIMATION` system).
+ * Advances the world's animation clock by the presentation clock and poses its skinned instances,
+ * while it has some (the `ANIMATION` system).
  * @internal
  */
 export const animationSystem = (world: ECSWorld, dt: number) => {
@@ -37,6 +122,7 @@ export const animationSystem = (world: ECSWorld, dt: number) => {
   const clock = getAnimationClock(world);
   clock.delta = getPresentationAdvance(world, dt);
   clock.time += clock.delta;
+  runtime?.evaluate(world, getAnimationInstances(world));
 };
 
 /**

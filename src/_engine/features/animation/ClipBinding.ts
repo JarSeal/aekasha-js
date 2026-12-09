@@ -1,0 +1,189 @@
+// A clip bound to a rig (p382 Phase 3, E5): its tracks mapped to the rig's bones by name, flat in
+// typed arrays the sampler (`PoseBlend.ts`) walks without touching an object per track, and the
+// key lookup per time group. Import-free: no three, so the evaluator's core runs anywhere (a
+// headless runtime, the editor view).
+//
+// The key lookup. Tracks sharing a times array (the asset pipeline shares byte-equal ones) are a
+// time group, whose key is found once a sample. The pipeline's resample keeps each track's own
+// keys, so they aren't uniform, but they are on the clip's frame grid (every clip of p381's
+// files: 1/30 s from its start). A group on the grid gets a table from each frame to its key
+// before it (O(1), no per-instance cursor, so a seek, a reverse or a ping-pong costs nothing
+// extra); a clip off the grid is searched by bisection.
+import { CLIP_INTERPOLATION, CLIP_TRACK_PATH, type ClipData } from './ClipFormat';
+import type { AnimationRig } from './AnimationTypes';
+
+const WORD_BYTES = 4;
+/** How far a key may be from the frame grid, in frames, to count as on it */
+const GRID_TOLERANCE = 1e-3;
+/** A clip's frame tables are left out past this many entries in all (a long clip, or a grid far
+ * finer than its keys): it's searched instead */
+const MAX_FRAME_TABLE = 1 << 16;
+
+/**
+ * A clip bound to a rig: its tracks that move the rig's bones, in flat arrays (track `i`'s fields
+ * at index `i`), and its time groups' key lookup. Made once per clip and rig
+ * ({@link bindClip}); read by the sampler, never written.
+ * @internal
+ */
+export type BoundClip = {
+  /** The first key's time, in seconds. */
+  readonly start: number;
+  /** The last key's time less the first's, in seconds. */
+  readonly duration: number;
+  /** The clip buffer's floats: the tracks' times and values, at their word offsets. */
+  readonly data: Float32Array;
+  /** Each track's bone, an index into the rig. */
+  readonly trackBones: Uint16Array;
+  /** Each track's path (`CLIP_TRACK_PATH`'s `TRANSLATION`, `ROTATION` or `SCALE`). */
+  readonly trackPaths: Uint8Array;
+  /** 1 for a `STEP` track (held until the next key), 0 for `LINEAR`. */
+  readonly trackSteps: Uint8Array;
+  /** Each track's time group. */
+  readonly trackGroups: Uint16Array;
+  /** Each track's values' word offset in `data`. */
+  readonly trackValues: Uint32Array;
+  /** 1 for a translation track of a top bone (its parent the instance's root: the root motion a
+   * clip played in place leaves out), else 0. */
+  readonly trackRoots: Uint8Array;
+  /** Each time group's times' word offset in `data`. */
+  readonly groupTimes: Uint32Array;
+  /** Each time group's key count. */
+  readonly groupKeyCounts: Uint32Array;
+  /** Each time group's frame table's offset in `frameKeys`, -1 for none (a clip off its frame
+   * grid: its keys are searched). */
+  readonly groupFrames: Int32Array;
+  /** The time groups' frame tables: for each frame of the clip (0 to `frameCount`), the last key
+   * at or before it (0 when none is). */
+  readonly frameKeys: Uint16Array;
+  /** Frames a second of the clip's grid, 0 when it has no frame tables. */
+  readonly frameRate: number;
+  /** The clip's frames (its duration × `frameRate`). */
+  readonly frameCount: number;
+  /** The names of the nodes the clip moves that the rig lacks (their tracks left out). */
+  readonly missingBones: readonly string[];
+  /** The morph target weight tracks left out (the sampler doesn't play them yet). */
+  readonly morphTracks: number;
+};
+
+/** The clip's frame step, when every key of it is on one grid from its start: the shortest gap
+ * between two keys, else 0 */
+const findFrameStep = (groups: readonly Float32Array[], start: number) => {
+  let step = Infinity;
+  for (const times of groups) {
+    for (let k = 1; k < times.length; k++) {
+      const gap = times[k] - times[k - 1];
+      if (gap > 0 && gap < step) step = gap;
+    }
+  }
+  if (!Number.isFinite(step)) return 0;
+  for (const times of groups) {
+    for (let k = 0; k < times.length; k++) {
+      const frame = (times[k] - start) / step;
+      if (Math.abs(frame - Math.round(frame)) > GRID_TOLERANCE) return 0;
+    }
+  }
+  return step;
+};
+
+/** Each frame's last key at or before it, for one time group */
+const fillFrameTable = (
+  times: Float32Array,
+  start: number,
+  step: number,
+  table: Uint16Array,
+  offset: number,
+  frameCount: number
+) => {
+  let k = 0;
+  for (let frame = 0; frame <= frameCount; frame++) {
+    while (k + 1 < times.length && Math.round((times[k + 1] - start) / step) <= frame) k++;
+    table[offset + frame] = k;
+  }
+};
+
+/**
+ * Binds a clip to a rig: each of its tracks moves the rig's bone of its target's name (by index
+ * when the clip is the rig's own import's), and a track whose node the rig lacks is left out
+ * (named in `missingBones`, for a warning). Morph target weight tracks are left out too.
+ * @internal
+ * @param clipRig the rig of the import the clip came from (its tracks' targets index it)
+ * @param rig the rig it plays on
+ */
+export const bindClip = (clip: ClipData, clipRig: AnimationRig, rig: AnimationRig): BoundClip => {
+  const boneByName = new Map<string, number>();
+  if (clipRig !== rig) {
+    // The first of a repeated name: a file's names aren't unique, the renames are GLTFLoader's
+    rig.names.forEach((name, i) => {
+      if (!boneByName.has(name)) boneByName.set(name, i);
+    });
+  }
+  const missing = new Set<string>();
+  let morphTracks = 0;
+  const kept: { bone: number; track: ClipData['tracks'][number] }[] = [];
+  for (const track of clip.tracks) {
+    if (track.path === CLIP_TRACK_PATH.WEIGHTS) {
+      morphTracks++;
+      continue;
+    }
+    const bone = clipRig === rig ? track.target : boneByName.get(clipRig.names[track.target] ?? '');
+    if (bone === undefined || bone >= rig.names.length) {
+      missing.add(clipRig.names[track.target] ?? `node ${track.target}`);
+      continue;
+    }
+    kept.push({ bone, track });
+  }
+
+  // Tracks sharing a times array share its view's offset
+  const groupByOffset = new Map<number, number>();
+  const groups: Float32Array[] = [];
+  const trackGroups = new Uint16Array(kept.length);
+  kept.forEach(({ track }, i) => {
+    let group = groupByOffset.get(track.times.byteOffset);
+    if (group === undefined) {
+      group = groups.length;
+      groupByOffset.set(track.times.byteOffset, group);
+      groups.push(track.times);
+    }
+    trackGroups[i] = group;
+  });
+
+  const step = findFrameStep(groups, clip.start);
+  const frameCount = step > 0 ? Math.round(clip.duration / step) : 0;
+  const hasTables =
+    step > 0 &&
+    (frameCount + 1) * groups.length <= MAX_FRAME_TABLE &&
+    groups.every((times) => times.length <= 0xffff);
+  const frameKeys = new Uint16Array(hasTables ? (frameCount + 1) * groups.length : 0);
+  const groupFrames = new Int32Array(groups.length).fill(-1);
+  if (hasTables) {
+    groups.forEach((times, g) => {
+      groupFrames[g] = g * (frameCount + 1);
+      fillFrameTable(times, clip.start, step, frameKeys, groupFrames[g], frameCount);
+    });
+  }
+
+  const buffer = clip.tracks[0]?.times.buffer ?? new ArrayBuffer(0);
+  return {
+    start: clip.start,
+    duration: clip.duration,
+    data: new Float32Array(buffer as ArrayBuffer),
+    trackBones: Uint16Array.from(kept, ({ bone }) => bone),
+    trackPaths: Uint8Array.from(kept, ({ track }) => track.path),
+    trackSteps: Uint8Array.from(kept, ({ track }) =>
+      track.interpolation === CLIP_INTERPOLATION.STEP ? 1 : 0
+    ),
+    trackGroups,
+    trackValues: Uint32Array.from(kept, ({ track }) => track.values.byteOffset / WORD_BYTES),
+    trackRoots: Uint8Array.from(kept, ({ bone, track }) =>
+      track.path === CLIP_TRACK_PATH.TRANSLATION && rig.parents[bone] < 0 ? 1 : 0
+    ),
+    groupTimes: Uint32Array.from(groups, (times) => times.byteOffset / WORD_BYTES),
+    groupKeyCounts: Uint32Array.from(groups, (times) => times.length),
+    groupFrames,
+    frameKeys,
+    frameRate: hasTables ? 1 / step : 0,
+    frameCount: hasTables ? frameCount : 0,
+    missingBones: [...missing],
+    morphTracks,
+  };
+};
