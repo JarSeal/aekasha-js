@@ -329,3 +329,37 @@ export const resolvePose = (acc: PoseAccumulator, out: Float32Array, outWeights:
     out[o + 6] = w * invLength;
   }
 };
+
+// p382 Phase 4
+/**
+ * Writes the blend of two poses (10 floats a bone, as a rig's `restTRS`) at `amount[0]` (0: `a`,
+ * 1: `b`) into `out`: translations and scales lerped, rotations nlerped the shorter way round. A
+ * simulated prop's pose between two of its steps, at the step clock its bodies are shown at.
+ * `out` may be `a` or `b`.
+ * @internal
+ * @param amount the blend in its slot 0 (a typed array: a double passed as an argument is boxed)
+ */
+export const blendPoses = (
+  a: Float32Array,
+  b: Float32Array,
+  amount: Float64Array,
+  out: Float32Array
+) => {
+  const t = amount[0];
+  for (let o = 0; o < out.length; o += TRS_FLOATS) {
+    for (let c = 0; c < 3; c++) out[o + c] = a[o + c] + (b[o + c] - a[o + c]) * t;
+    for (let c = 7; c < 10; c++) out[o + c] = a[o + c] + (b[o + c] - a[o + c]) * t;
+    const dot =
+      a[o + 3] * b[o + 3] + a[o + 4] * b[o + 4] + a[o + 5] * b[o + 5] + a[o + 6] * b[o + 6];
+    const sign = dot < 0 ? -1 : 1;
+    const x = a[o + 3] + (b[o + 3] * sign - a[o + 3]) * t;
+    const y = a[o + 4] + (b[o + 4] * sign - a[o + 4]) * t;
+    const z = a[o + 5] + (b[o + 5] * sign - a[o + 5]) * t;
+    const w = a[o + 6] + (b[o + 6] * sign - a[o + 6]) * t;
+    const length = Math.hypot(x, y, z, w) || 1;
+    out[o + 3] = x / length;
+    out[o + 4] = y / length;
+    out[o + 5] = z / length;
+    out[o + 6] = w / length;
+  }
+};

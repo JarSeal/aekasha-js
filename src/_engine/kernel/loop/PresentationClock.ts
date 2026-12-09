@@ -31,3 +31,30 @@ export const setPresentationClockSource = (clock: PresentationClockSource | null
  */
 export const getPresentationAdvance = (world: ECSWorld, frameDelta: number) =>
   source?.(world) ?? frameDelta;
+
+// p382 Phase 4
+/**
+ * The step clock `world`'s poses are shown at this frame, in fixed steps (a snapshot stamped `n`
+ * describes the world after `n` steps), or null when the source has none.
+ * @internal
+ */
+export type PresentationStepSource = (world: ECSWorld) => number | null;
+
+let stepSource: PresentationStepSource | null = null;
+
+/**
+ * Sets the shown step clock's source (`physics()`' install: its render interpolation's clock), or
+ * null for none.
+ * @internal
+ */
+export const setPresentationStepSource = (clock: PresentationStepSource | null) => {
+  stepSource = clock;
+};
+
+/**
+ * The step clock `world`'s bodies are shown at this frame, in fixed steps, fractional between two
+ * snapshots: what a pose kept per step blends to so it stays on the bodies. NaN without a source,
+ * or while it has none (physics not stepping). Read in `APP_RENDER_SYNC` after `POSE_PRODUCERS`.
+ * @internal
+ */
+export const getPresentationStep = (world: ECSWorld) => stepSource?.(world) ?? NaN;

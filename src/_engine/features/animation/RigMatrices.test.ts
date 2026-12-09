@@ -4,6 +4,7 @@ import {
   composeTRSMatrix,
   computeRigWorldMatrices,
   computeSkinMatrices,
+  decomposeRigidMatrix,
   multiplyMatrices,
   skinPositions,
 } from './RigMatrices';
@@ -90,5 +91,35 @@ describe('the rig matrices', () => {
     computeSkinMatrices(world, [1, 2], inverseBind, skinMatrices);
     skinPositions(positions, skinIndex, skinWeight, skinMatrices, out);
     expectClose(out, [1.75, 2, 3, -3, 0.5, 2], 4);
+  });
+});
+
+describe("a body's pose from a matrix (decomposeRigidMatrix)", () => {
+  test("three's decomposition, its scale taken out, on each branch of the quaternion's maths", () => {
+    const out = new Float64Array(7);
+    // Small turns (the trace branch) and half turns about each axis (the three others)
+    const turns: [number, number, number][] = [
+      [0.3, -0.2, 0.1],
+      [Math.PI, 0.1, 0],
+      [0, Math.PI, 0.1],
+      [0.1, 0, Math.PI],
+    ];
+    for (const euler of turns) {
+      const position = new THREE.Vector3(1, -2, 3);
+      const quaternion = new THREE.Quaternion().setFromEuler(new THREE.Euler(...euler));
+      const matrix = new THREE.Matrix4().compose(
+        position,
+        quaternion,
+        new THREE.Vector3(2, 0.5, 3)
+      );
+      decomposeRigidMatrix(matrix.elements, 0, out);
+      expectClose(out.subarray(0, 3), position.toArray());
+      // Either sign is the same rotation
+      const sign = Math.sign(out[6] * quaternion.w + out[3] * quaternion.x) || 1;
+      expectClose(
+        Array.from(out.subarray(3), (v) => v * sign),
+        quaternion.toArray()
+      );
+    }
   });
 });

@@ -5,16 +5,18 @@
 // (`AnimationEvaluate.ts`), which it sets as the animation runtime.
 import * as THREE from 'three/webgpu';
 import { ComponentType } from '../../kernel/ecs/ECSCoreComponents';
+import type { ECSWorld } from '../../kernel/ecs/ECS';
 import type { ImportAnimationSpawn } from '../../kernel/assets/import/ImportExtensions';
-import {
-  animationRuntime,
-  writeBoneMatrices,
-  writeMorphWeights,
-  writePieces,
-} from './AnimationEvaluate';
+import { getImportedAnimation } from '../../kernel/assets/import/ImportRegistry';
+import { lwarn } from '../../utils/Logger';
+import { RigidBodyTypeAPI } from '../physics/types/PhysicsBodyTypes';
+import { writeBoneMatrices, writeMorphWeights, writePieces } from './AnimationEvaluate';
 import { createAnimationPlayer } from './AnimationPlayer';
+import { animationRuntime } from './AnimationRuntime';
+import { createStepHistory, initBodyPiece, readRootStepPose } from './AnimationStep';
 import { setAnimationRuntime } from './AnimationSystem';
 import type { AnimationData, AnimationPiece, AnimationRig } from './AnimationTypes';
+import { CLIP_TRACK_PATH, readClipBuffer } from './ClipFormat';
 import { computeRigWorldMatrices } from './RigMatrices';
 import { getSkinnedBoundingSphere } from './SkinnedBounds';
 
@@ -149,6 +151,9 @@ export const spawnAnimatedInstance = ({
         anchor,
         offset: getPieceOffset(rig, worldMatrices, anchor, geometryIndex, transform),
         isInRoot: object.parent === root,
+        body: null,
+        target: new Float64Array(7),
+        platform: null,
       });
       if ((object as THREE.Mesh).isMesh) addMorphMesh(object as THREE.Mesh, geometryIndex);
     }
@@ -168,10 +173,76 @@ export const spawnAnimatedInstance = ({
     pieces,
     hasWorldPieces: pieces.some(({ isInRoot }) => !isInRoot),
     rootMatrix: new Float32Array(MATRIX_FLOATS),
+    isSimulated: false,
+    stepHistory: null,
+    rootStepPose: new Float64Array(7),
     player: createAnimationPlayer(),
   };
   writeBoneMatrices(data);
   if (pieces.length) writePieces(data, world);
   writeMorphWeights(data);
   world.addComponent(rootEntityId, ComponentType.ANIMATION, data);
+};
+
+const BODY_TYPE_NAMES: Record<number, string> = {
+  [RigidBodyTypeAPI.Dynamic]: 'DYNAMIC',
+  [RigidBodyTypeAPI.Fixed]: 'FIXED',
+  [RigidBodyTypeAPI.KinematicVelocityBased]: 'VELO_BASED',
+};
+
+/** The rig nodes the import's own clips move (a translation, rotation or scale track), with
+ * every node under one */
+const getClipMovedNodes = (importId: string, parents: Int16Array) => {
+  const moved = new Uint8Array(parents.length);
+  for (const { buffer } of getImportedAnimation(importId)?.clips ?? []) {
+    for (const { target, path } of readClipBuffer(buffer).tracks) {
+      if (path !== CLIP_TRACK_PATH.WEIGHTS) moved[target] = 1;
+    }
+  }
+  // Parents come first
+  for (let i = 0; i < parents.length; i++) if (parents[i] >= 0 && moved[parents[i]]) moved[i] = 1;
+  return moved;
+};
+
+// p382 Phase 4 (E6)
+/**
+ * Takes the bodies the physics spawn gave an instance's pieces (the import extension's, after
+ * `spawnPhysics`): a piece with a `POS_BASED` body is moved at the steps by kinematic targets,
+ * which makes the instance simulated (`AnimationStep.ts`); a piece with another body is left to
+ * physics (out of the pieces), warned when the import's clips move its node.
+ * @internal
+ */
+export const attachAnimationBodies = (rootEntityId: number, world: ECSWorld) => {
+  const data = world.getComponent(rootEntityId, ComponentType.ANIMATION);
+  if (!data?.pieces.length) return;
+  let moved: Uint8Array | null = null;
+  const leftOut: string[] = [];
+  const kept = data.pieces.filter((piece) => {
+    const body = world.getRigidBody(piece.entityId);
+    if (!body) return true;
+    const type = body.bodyTypeSync();
+    if (type === RigidBodyTypeAPI.KinematicPositionBased) {
+      piece.body = body;
+      initBodyPiece(piece, world);
+      return true;
+    }
+    moved ??= getClipMovedNodes(data.importId, data.rig.parents);
+    if (moved[piece.anchor]) {
+      leftOut.push(
+        `${piece.object.name || data.rig.names[piece.anchor]} (${BODY_TYPE_NAMES[type] ?? type})`
+      );
+    }
+    return false;
+  });
+  if (leftOut.length) {
+    lwarn(
+      `spawnImportedAsset: import "${data.importId}": a clip moves the node(s) of ${leftOut.join(', ')}, whose body isn't POS_BASED: left to physics (neither its mesh nor its collider follows the clip). Give it rigidType POS_BASED to follow.`
+    );
+  }
+  data.pieces = kept;
+  data.hasWorldPieces = kept.some(({ isInRoot }) => !isInRoot);
+  if (!kept.some(({ body }) => body)) return;
+  data.isSimulated = true;
+  data.stepHistory = createStepHistory(data);
+  readRootStepPose(world, rootEntityId, data);
 };

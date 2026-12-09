@@ -540,3 +540,18 @@ export const getPhysicsPresentationAdvance = (world: ECSWorld): number | null =>
   if (!physicsState.enabled || !physicsState.worldStepEnabled) return null;
   return getWorldInterpolationState(world).shownAdvance;
 };
+
+// p382 Phase 4
+/**
+ * Physics' shown step clock (`kernel/loop/PresentationClock.ts`' step source): the clock, in fixed
+ * steps, the poses `world` shows were evaluated at this frame (its render clock, or the stepper's
+ * clock without interpolation, where the newest snapshot is shown), or null while physics doesn't
+ * step. Read after `physicsInterpolationSystem` (`APP_RENDER_SYNC`, `POSE_PRODUCERS`).
+ * @internal
+ */
+export const getPhysicsShownStep = (world: ECSWorld): number | null => {
+  const physicsState = getPhysicsState();
+  if (!physicsState.enabled || !physicsState.worldStepEnabled) return null;
+  const { shownClock } = getWorldInterpolationState(world);
+  return Number.isNaN(shownClock) ? null : shownClock;
+};

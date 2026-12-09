@@ -3,6 +3,7 @@
 import type * as THREE from 'three/webgpu';
 import type { TransferableAnimation, TransferableClip } from './AnimationGLTF';
 import type { BoundClip } from './ClipBinding';
+import type { RigidBodyAPI } from '../physics/types/PhysicsBodyTypes';
 
 /**
  * An import's rig: the nodes its skins join, its clips animate or whose meshes have morph
@@ -44,6 +45,47 @@ export type AnimationPiece = {
   /** A child of the instance's root (a grouped spawn): posed in the root's space, else in the
    * world's. */
   readonly isInRoot: boolean;
+  /** Its kinematic (`POS_BASED`) body, moved at the steps by kinematic targets (its mesh follows
+   * the body), or null: posed by the evaluator. */
+  body: RigidBodyAPI | null;
+  /** Its body's last kinematic target: position and rotation (7). */
+  readonly target: Float64Array;
+  /** Its body's moving platform user data, written when it changes (null without a body). */
+  platform: PiecePlatformData | null;
+};
+
+/**
+ * What a body piece keeps in its body's user data for the dynamic character to ride it (its
+ * `Platform.ts`): the moving platform's fields, each step's velocities.
+ * @internal
+ */
+export type PiecePlatformData = {
+  /** Always true: the character's floor sensor reads it. */
+  isMovingPlatform: true;
+  /** The piece's velocity over the last step, m/s. */
+  velo: { x: number; y: number; z: number };
+  /** Its angular velocity over the last step, an axis scaled by rad/s. */
+  angVelo: { x: number; y: number; z: number };
+  /** The character's own velocity kept a step without move input: 0 while it turns about y,
+   * else 0.8 (as the toolkit's moving platform). */
+  friction: number;
+};
+
+/**
+ * A simulated instance's poses at its last steps, each stamped with the step clock it describes
+ * (the step's index + 1, as physics' snapshots): its body-less pieces and morph meshes are posed
+ * between two of them at the step clock the bodies are shown at.
+ * @internal
+ */
+export type AnimationStepHistory = {
+  /** A pose per slot (as `pose`). */
+  readonly poses: Float32Array[];
+  /** The morph target weights per slot (as `morphWeights`). */
+  readonly weights: Float32Array[];
+  /** Each slot's step clock, NaN for an empty one. */
+  readonly stamps: Float64Array;
+  /** The slot written last. */
+  newest: number;
 };
 
 /**
@@ -84,18 +126,34 @@ export type AnimationData = {
    * The plain meshes that follow the rig's nodes, posed from `worldMatrices`.
    * @internal
    */
-  readonly pieces: readonly AnimationPiece[];
+  pieces: AnimationPiece[];
   /**
    * Whether a piece is posed in the world's space (a top-level entity, not the root's child): the
    * evaluator then poses the pieces again when the root moves while nothing plays.
    * @internal
    */
-  readonly hasWorldPieces: boolean;
+  hasWorldPieces: boolean;
   /**
    * The root's world matrix the world-space pieces were last posed under.
    * @internal
    */
   readonly rootMatrix: Float32Array;
+  /**
+   * Whether a piece has a kinematic body: the instance is then posed at `APP_PHYSICS_STEP` from
+   * the step clock, not by the animation system (E6).
+   * @internal
+   */
+  isSimulated: boolean;
+  /**
+   * A simulated instance's poses at its last steps (null until it's simulated).
+   * @internal
+   */
+  stepHistory: AnimationStepHistory | null;
+  /**
+   * The root's pose (position and rotation, 7) its body pieces were last stepped under.
+   * @internal
+   */
+  readonly rootStepPose: Float64Array;
   /**
    * The clip player's state: the clips playing, written by the player's functions and the
    * animation system.

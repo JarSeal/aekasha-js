@@ -180,3 +180,56 @@ export const skinPositions = (
     out[v * 3 + 2] = oz;
   }
 };
+
+// p382 Phase 4
+/**
+ * Writes a matrix's translation and rotation (16 floats at `offset`) into `out` (7: x, y, z, then
+ * a unit quaternion x, y, z, w), its scale taken out of the rotation: a body's pose from a piece's
+ * matrix (a body takes no scale). A mirrored matrix (negative determinant) isn't a rotation:
+ * don't pass one.
+ * @internal
+ */
+export const decomposeRigidMatrix = (m: ArrayLike<number>, offset: number, out: Float64Array) => {
+  out[0] = m[offset + 12];
+  out[1] = m[offset + 13];
+  out[2] = m[offset + 14];
+  const sx = Math.hypot(m[offset], m[offset + 1], m[offset + 2]) || 1;
+  const sy = Math.hypot(m[offset + 4], m[offset + 5], m[offset + 6]) || 1;
+  const sz = Math.hypot(m[offset + 8], m[offset + 9], m[offset + 10]) || 1;
+  // The rotation's elements, row r column c (three's Quaternion.setFromRotationMatrix)
+  const m11 = m[offset] / sx;
+  const m21 = m[offset + 1] / sx;
+  const m31 = m[offset + 2] / sx;
+  const m12 = m[offset + 4] / sy;
+  const m22 = m[offset + 5] / sy;
+  const m32 = m[offset + 6] / sy;
+  const m13 = m[offset + 8] / sz;
+  const m23 = m[offset + 9] / sz;
+  const m33 = m[offset + 10] / sz;
+  const trace = m11 + m22 + m33;
+  if (trace > 0) {
+    const s = 0.5 / Math.sqrt(trace + 1);
+    out[6] = 0.25 / s;
+    out[3] = (m32 - m23) * s;
+    out[4] = (m13 - m31) * s;
+    out[5] = (m21 - m12) * s;
+  } else if (m11 > m22 && m11 > m33) {
+    const s = 2 * Math.sqrt(1 + m11 - m22 - m33);
+    out[6] = (m32 - m23) / s;
+    out[3] = 0.25 * s;
+    out[4] = (m12 + m21) / s;
+    out[5] = (m13 + m31) / s;
+  } else if (m22 > m33) {
+    const s = 2 * Math.sqrt(1 + m22 - m11 - m33);
+    out[6] = (m13 - m31) / s;
+    out[3] = (m12 + m21) / s;
+    out[4] = 0.25 * s;
+    out[5] = (m23 + m32) / s;
+  } else {
+    const s = 2 * Math.sqrt(1 + m33 - m11 - m22);
+    out[6] = (m21 - m12) / s;
+    out[3] = (m13 + m31) / s;
+    out[4] = (m23 + m32) / s;
+    out[5] = 0.25 * s;
+  }
+};

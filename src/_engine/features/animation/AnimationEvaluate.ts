@@ -2,8 +2,9 @@
 // instance's clips advance by the animation clock (fades, loops, ping-pongs, ends), are sampled
 // and blended into its pose (`PoseBlend.ts`), and its bones' matrices and its pieces' poses are
 // written from the pose (Phase 4: a prop's pieces at render time).
-// In the instance spawn's lazy chunk with the clip lookup: `AnimationSpawn.ts` sets both as the
-// animation runtime before it makes the first instance. Three-free (its types only).
+// In the instance spawn's lazy chunk with the clip lookup: `AnimationRuntime.ts` puts both (and
+// the step's evaluator, `AnimationStep.ts`) in the animation runtime, which `AnimationSpawn.ts`
+// sets before it makes the first instance. Three-free (its types only).
 //
 // Nothing allocates per frame: the instances are arrays (`getAnimationInstances`), a clip's
 // binding is made once per clip and rig, the clip events are queued into reused slots, and the
@@ -74,8 +75,8 @@ const hasRootMoved = (rootMatrix: Float32Array, elements: ArrayLike<number>) => 
 };
 
 /**
- * Writes an instance's pieces' poses from its rig's matrices (`worldMatrices`): each its anchor's
- * matrix × its offset, in the root's space for a piece in the root (a grouped spawn), else × the
+ * Writes an instance's pieces' poses from its rig's matrices (`worldMatrices`), but those with a
+ * body: each its anchor's matrix × its offset, in the root's space for a piece in the root (a grouped spawn), else × the
  * root's world matrix (updated first, its parents too), into its Object3D and its `TRANSFORM`
  * (gameplay code's pose; the next `MAIN` copy writes the same values).
  * @internal
@@ -86,8 +87,9 @@ export const writePieces = (data: AnimationData, world: ECSWorld) => {
   const transforms = store ? null : world.getStorage(ComponentType.TRANSFORM);
   let rootElements: ArrayLike<number> | null = null;
   for (let i = 0; i < pieces.length; i++) {
-    const { entityId, object, anchor, offset, isInRoot } = pieces[i];
-    if (!world.isAlive(entityId)) continue;
+    const { entityId, object, anchor, offset, isInRoot, body } = pieces[i];
+    // A body piece's mesh follows its body (the physics sync and interpolation)
+    if (body || !world.isAlive(entityId)) continue;
     multiplyMatrices(worldMatrices, anchor * MATRIX_FLOATS, offset, 0, pieceMatrix, 0);
     let matrix = pieceMatrix;
     if (!isInRoot) {
@@ -171,8 +173,12 @@ const getBoundClip = (playback: ClipPlayback, data: AnimationData) => {
 };
 
 const acc = createPoseAccumulator();
-/** The frame's advance in seconds (the animation clock's delta) */
-const stepDelta = new Float64Array(1);
+/**
+ * The advance the playbacks move by, in seconds: the frame's (the animation clock's delta), or a
+ * simulated instance's step (the fixed timestep, `AnimationStep.ts`).
+ * @internal
+ */
+export const stepDelta = new Float64Array(1);
 
 /** A playback's advance this frame on its clip's phase, for its notifies (`NOTIFY_SPAN`) */
 const notifySpan = new Float64Array(4);
@@ -310,9 +316,12 @@ const advanceTime = (playback: ClipPlayback) => {
   return -1;
 };
 
-/** Advances an instance's playbacks: fades (a stopped one removed at 0) and times, its events and
- * notifies queued when anything listens */
-const advancePlaybacks = (
+/**
+ * Advances an instance's playbacks by `stepDelta`: fades (a stopped one removed at 0) and times,
+ * its events and notifies queued when anything listens (told at the frame's animation system).
+ * @internal
+ */
+export const advancePlaybacks = (
   data: AnimationData,
   entityId: number,
   isListening: boolean,
@@ -344,8 +353,11 @@ const advancePlaybacks = (
   }
 };
 
-/** Samples an instance's playbacks into its pose and writes its bones and pieces */
-const poseInstance = (data: AnimationData, world: ECSWorld) => {
+/**
+ * Samples an instance's playbacks into its pose and morph target weights.
+ * @internal
+ */
+export const samplePose = (data: AnimationData) => {
   const { playbacks } = data.player;
   resetPoseAccumulator(acc, data.rig);
   const { input } = acc;
@@ -359,6 +371,11 @@ const poseInstance = (data: AnimationData, world: ECSWorld) => {
     accumulateClip(acc, bound);
   }
   resolvePose(acc, data.pose, data.morphWeights);
+};
+
+/** Samples an instance's playbacks into its pose and writes its bones, pieces and morph meshes */
+const poseInstance = (data: AnimationData, world: ECSWorld) => {
+  samplePose(data);
   writeBoneMatrices(data);
   if (data.pieces.length) writePieces(data, world);
   if (data.morphMeshes.length) writeMorphWeights(data);
@@ -368,7 +385,8 @@ const poseInstance = (data: AnimationData, world: ECSWorld) => {
  * Advances every instance's clips by the world's animation clock and poses it (the animation
  * system, through the runtime). An instance with nothing playing, or paused, is skipped unless a
  * change wants it posed (`player.dirty`), or only its pieces are posed again when its root moved.
- * The clip events go out after the last instance.
+ * A simulated instance is left to the steps. The clip events and notifies go out after the last
+ * instance (a simulated instance's queued at its steps too).
  * @internal
  */
 export const evaluateAnimation = (world: ECSWorld, { entityIds, data }: AnimationInstances) => {
@@ -377,6 +395,8 @@ export const evaluateAnimation = (world: ECSWorld, { entityIds, data }: Animatio
   const isNotifying = hasAnimationNotifyListeners();
   for (let i = 0; i < data.length; i++) {
     const instance = data[i];
+    // Posed at the steps (AnimationStep.ts)
+    if (instance.isSimulated) continue;
     const { player } = instance;
     const isMoving = !player.paused && player.playbacks.length > 0;
     if (!isMoving && !player.dirty) {
@@ -391,15 +411,12 @@ export const evaluateAnimation = (world: ECSWorld, { entityIds, data }: Animatio
   if (notifyCount) emitNotifies();
 };
 
-/** A loaded import's clip by name, with the import's skins and clips */
-const findClip: AnimationRuntime['findClip'] = (importId, name) => {
+/**
+ * A loaded import's clip by name, with the import's skins and clips.
+ * @internal
+ */
+export const findClip: AnimationRuntime['findClip'] = (importId, name) => {
   const animation = getImportedAnimation(importId);
   const clip = animation?.clips.find((candidate) => candidate.name === name);
   return animation && clip ? { animation, clip } : null;
 };
-
-/**
- * The animation runtime the instance spawn sets: the clip lookup and the evaluator.
- * @internal
- */
-export const animationRuntime: AnimationRuntime = { findClip, evaluate: evaluateAnimation };

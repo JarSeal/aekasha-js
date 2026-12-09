@@ -11,6 +11,7 @@ import {
 } from './ClipFormat';
 import {
   accumulateClip,
+  blendPoses,
   createPoseAccumulator,
   POSE_INPUT,
   resetPoseAccumulator,
@@ -276,5 +277,19 @@ describe('the pose blend', () => {
     expectClose(sampledWeights, [(1 + 0.5 * 3) / 4, 0.5 / 4], 6);
     sample();
     expect(sampledWeights).toEqual(RIG.restWeights);
+  });
+});
+
+describe('two poses blended (blendPoses)', () => {
+  test('translations and scales lerped, rotations nlerped the shorter way round', () => {
+    const a = Float32Array.of(0, 0, 0, ...quat([0, 0, 1], 0), 1, 1, 1);
+    // The same 90° turn, written in the other hemisphere
+    const b = Float32Array.of(2, 4, -2, ...quat([0, 0, 1], 90).map((v) => -v), 3, 1, 1);
+    const out = new Float32Array(10);
+    blendPoses(a, b, Float64Array.of(0.5), out);
+    const expected = [1, 2, -1, ...quat([0, 0, 1], 45), 2, 1, 1];
+    out.forEach((value, i) => expect(value).toBeCloseTo(expected[i], 5));
+    blendPoses(a, b, Float64Array.of(0), out);
+    expect(Array.from(out)).toEqual(Array.from(a));
   });
 });

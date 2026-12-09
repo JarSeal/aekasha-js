@@ -4,13 +4,18 @@ import type { EngineFeature } from '../../kernel/init/Features';
 import type { ImportExtension } from '../../kernel/assets/import/ImportExtensions';
 import type { FixedStepDriver } from '../../kernel/loop/MainLoop';
 import { setMeshPhysicsHandler } from '../../kernel/mesh/Mesh';
-import { setPresentationClockSource } from '../../kernel/loop/PresentationClock';
+import {
+  setPresentationClockSource,
+  setPresentationStepSource,
+} from '../../kernel/loop/PresentationClock';
+import { setSimulationStepSource } from '../../kernel/loop/SimulationStep';
 import { spawnMeshPhysics } from './MeshPhysics';
-import { getPhysicsPresentationAdvance } from './PhysicsInterpolation';
+import { getPhysicsPresentationAdvance, getPhysicsShownStep } from './PhysicsInterpolation';
 import { flushPhysicsEvents } from './PhysicsMessaging';
 import { resetPhysicsRayStats } from './PhysicsQueryStats';
 import { getPhysicsState } from './PhysicsState';
 import {
+  getPhysicsSubStepIndex,
   holdPhysicsStepping,
   latchPhysicsSnapshot,
   releasePhysicsStepping,
@@ -72,6 +77,9 @@ export const physics = (): EngineFeature => ({
     setMeshPhysicsHandler(spawnMeshPhysics);
     // What animation's time follows: the render interpolation's clock (p380 D4)
     setPresentationClockSource(getPhysicsPresentationAdvance);
+    // What a simulated prop's body-less pieces are posed at, and its step clock (p382 Phase 4)
+    setPresentationStepSource(getPhysicsShownStep);
+    setSimulationStepSource(getPhysicsSubStepIndex);
     // A snapshot restore's entities (p500 D15): through the hook, as PhysicsEntity.ts imports the
     // facade's modules
     onPhysicsRestore(reconcilePhysicsEntitiesAfterRestore);

@@ -95,6 +95,15 @@ export type ImportAnimationSpawn = {
   world: ECSWorld;
 };
 
+/** The animation extension's instance spawn (its chunk's), see {@link ImportAnimationExtension}. */
+export type ImportAnimationSpawner = {
+  /** Makes the instance: binds the skinned meshes, takes the pieces, adds `ANIMATION`. */
+  spawnInstance: (spawn: ImportAnimationSpawn) => void;
+  /** Takes the bodies the physics spawn gave the instance's pieces (a kinematic one is moved by
+   * the clips at the steps), after `spawnPhysics`. */
+  attachBodies: (rootEntityId: number, world: ECSWorld) => void;
+};
+
 // p382 Phase 1
 /** The animation extension's part of an import (see {@link ImportExtension}). */
 export type ImportAnimationExtension = {
@@ -107,7 +116,7 @@ export type ImportAnimationExtension = {
   ) => Promise<TransferableAnimation | null>;
   /** Loads the instance spawn (its chunk). Awaited by `spawnImportedAsset` before it creates any
    * entity, so the spawn binds its skinned meshes synchronously: none is drawn unbound. */
-  loadSpawnInstanceAsync: () => Promise<(spawn: ImportAnimationSpawn) => void>;
+  loadSpawnInstanceAsync: () => Promise<ImportAnimationSpawner>;
 };
 
 /**

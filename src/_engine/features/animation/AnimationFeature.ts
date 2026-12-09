@@ -20,7 +20,10 @@ export const animationImportExtension: ImportExtension = {
   animation: {
     read: async (gltf, extracted) =>
       (await import('./AnimationGLTF')).extractGLTFAnimationAsync(gltf, extracted),
-    loadSpawnInstanceAsync: async () => (await import('./AnimationSpawn')).spawnAnimatedInstance,
+    loadSpawnInstanceAsync: async () => {
+      const { spawnAnimatedInstance, attachAnimationBodies } = await import('./AnimationSpawn');
+      return { spawnInstance: spawnAnimatedInstance, attachBodies: attachAnimationBodies };
+    },
   },
 };
 

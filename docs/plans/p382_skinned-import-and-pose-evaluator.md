@@ -926,6 +926,68 @@ As built (step 2):
   moved while paused; a grouped spawn; a rigid mesh following a skinned rig's joint),
   `AnimationPlayer.test.ts` (its fixture a character with a skeleton: in place by default).
 
+As built (step 3):
+
+- **Two kernel seams** (`physics()`' install sets both; the kernel and animation import nothing of
+  physics' code): `PresentationClock.ts`' `setPresentationStepSource` / `getPresentationStep(world)`,
+  the step clock the bodies are shown at this frame in fixed steps (physics' `getPhysicsShownStep`:
+  the interpolation's `shownClock`, NaN while physics doesn't step), and `SimulationStep.ts`'
+  `setSimulationStepSource` / `getSimulationStepIndex()` (physics' `getPhysicsSubStepIndex`, -1
+  outside a sub-step). A target written at sub-step `n` is the body's pose in the snapshot stamped
+  `n + 1`, so a step's pose is kept under that stamp.
+- **The seam:** `loadSpawnInstanceAsync` resolves an `ImportAnimationSpawner` (`spawnInstance`,
+  `attachBodies(rootEntityId, world)`). `spawnImportedAsset` calls `attachBodies` after
+  `spawnPhysics` when bodies were made and the root is still alive. It warns itself
+  (`warnAnimatedPhysics`): a collider-only node with an anchor (no mesh entity to follow), and a
+  body whose collider-carrying nodes have different anchors (a plain node joining a lone body's
+  group doesn't count).
+- **`attachAnimationBodies`** (`AnimationSpawn.ts`): a piece whose entity has a body is kept with
+  it when `bodyTypeSync()` is `KinematicPositionBased` (its target starts at its `TRANSFORM`, its
+  user data written once), else taken out of `pieces` and left to physics, warned only when the
+  import's own clips move its anchor or an ancestor (`getClipMovedNodes`: a `FIXED` base under an
+  animated lid isn't warned). One kept body makes the instance `isSimulated`, with its
+  `stepHistory` and `rootStepPose`. `AnimationPiece` gained `body`, `target` (7) and `platform`;
+  `AnimationData` `isSimulated`, `stepHistory`, `rootStepPose`, and `pieces` / `hasWorldPieces`
+  became mutable (`@internal`).
+- **The step** (`AnimationStep.ts`' `evaluateAnimationStep`, the runtime's `evaluateStep`, from
+  `animationStepSystem` at `APP_PHYSICS_STEP` order `ANIMATION_STEP_ORDER` -1): per simulated
+  instance, the root's pose from its `TRANSFORM`; skipped when nothing plays, nothing changed and
+  the root didn't move (its bodies hold); else `advancePlaybacks` by the step (`stepDelta`: the
+  timestep), `samplePose`, the pose kept, the rig's matrices, and each body piece's target (root ×
+  anchor × offset, `decomposeRigidMatrix`: three-free, its scale taken out) through
+  `setNextKinematicTranslation` / `Rotation`, then its velocities.
+- **Riding:** each body piece's `PiecePlatformData` (`isMovingPlatform`, `velo`, `angVelo`,
+  `friction` 0 while it turns about y over 0.001 rad/s, else 0.8) is one object mutated in place
+  and passed to `setUserData(…, true)` only when a value changed (the worker proxy keeps the
+  reference; its command is a clone). The velocities are the step's: the target's change over the
+  timestep, the turn as next × conjugate(previous) the shorter way round.
+- **The history** (`AnimationStepHistory`): 8 slots of pose and morph weights with their stamps,
+  not 2 or 3: on `WORKER_THREAD` the shown clock trails the steps issued by the interpolation's
+  delay plus a snapshot's arrival. After an idle gap, the newest pose is kept again at the stamp
+  before the new one, so a blend doesn't spread the step's change over the gap.
+- **The frame** (`presentSimulatedInstances`, run before `evaluateAnimation` by the runtime's
+  `evaluate`, now in `AnimationRuntime.ts`, so the frame's and the step's evaluators don't import
+  each other): an instance with body-less parts (bones, pieces without a body, morph meshes) gets
+  its pose blended between the slots around the shown step clock (`blendPoses`, the weights
+  lerped; the newest without a clock, the oldest or newest past the ends), then its bones, its
+  body-less pieces (`writePieces` skips a body piece) and its morph meshes written. `pose` and
+  `morphWeights` are then the presentation's. `evaluateAnimation` skips simulated instances; the
+  events and notifies their steps queued go out at its end.
+- **The evaluator's parts** the step shares, now exported (`@internal`): `stepDelta`,
+  `advancePlaybacks`, `samplePose`, `findClip`.
+- Tests: `AnimationStep.test.ts` (real Rapier on `MAIN_THREAD`, the steps driven as the driver
+  does: the bodies at the clip sampled at 41 steps × the timestep, the animation system leaving
+  them; the user data's velocities and their zero at the clip's end; the root moved with nothing
+  playing; the handle, body-less, blended at a shown clock half way between two steps, the newest
+  past it and the oldest of the 8 before; a clip played between steps giving the same poses on two
+  runs; a `DYNAMIC` body left out and warned; a collider without its mesh; colliders moving
+  apart), `AnimationStepWorker.test.ts` (the real worker module and Rapier behind an in-process
+  fake `Worker`, the commands captured per sub-step and sent with it: the same poses, and the
+  proxy's user data), `RigMatrices.test.ts` (`decomposeRigidMatrix` against three on each branch,
+  scaled), `PoseBlend.test.ts` (`blendPoses`, a rotation in the other hemisphere),
+  `PresentationClock.test.ts`, `SimulationStep.test.ts`. The prop they share is
+  `AnimationStepTestProp.ts` (`@internal`, imported by tests only).
+
 ### Phase 5: Debug, measurement and the showcase
 
 1. The profiler: bones per skinned mesh in the census; an Animation stat (instances evaluated and

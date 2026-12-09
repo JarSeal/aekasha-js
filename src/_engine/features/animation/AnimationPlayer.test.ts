@@ -3,7 +3,7 @@ import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
 import { DEFAULT_ECS_WORLD_ID, ECSWorld } from '../../kernel/ecs/ECS';
 import { ComponentType } from '../../kernel/ecs/ECSCoreComponents';
 import type { TransferableAnimation } from './AnimationGLTF';
-import { animationRuntime } from './AnimationEvaluate';
+import { animationRuntime } from './AnimationRuntime';
 import {
   onAnimationNotify,
   registerClipNotifies,
@@ -187,6 +187,9 @@ const createInstance = () => {
     pieces: [],
     hasWorldPieces: false,
     rootMatrix: new Float32Array(16),
+    isSimulated: false,
+    stepHistory: null,
+    rootStepPose: new Float64Array(7),
     player: createAnimationPlayer(),
   };
   world.addComponent(id, ComponentType.OBJECT3D, { value: root, _lastVersion: 0 });

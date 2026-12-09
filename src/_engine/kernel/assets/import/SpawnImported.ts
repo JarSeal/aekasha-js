@@ -187,6 +187,36 @@ const createSkinnedMeshEntity = (
   return { entityId, mesh };
 };
 
+/** Warns about an animated import's physics nodes that can't follow their node: one without a
+ * mesh entity (a collider-only node), and a body whose colliders' nodes follow different
+ * animated nodes (they'd move as one) */
+const warnAnimatedPhysics = (
+  manifest: ImportedAssetManifest,
+  nodes: ImportSpawnNode[],
+  anchors: Int16Array
+) => {
+  const anchorOf = (node: ImportSpawnNode) => anchors[manifest.geometries.indexOf(node.info)] ?? -1;
+  const headless = nodes.filter(
+    (node) => node.props.isPhysObj && !node.props.keepMesh && anchorOf(node) >= 0
+  );
+  if (headless.length) {
+    lwarn(
+      `spawnImportedAsset: import "${manifest.id}": an animated node's collider without its mesh doesn't follow its clips (${headless.map(({ info }) => info.nodeName).join(', ')}): give it keepMesh.`
+    );
+  }
+  for (const { rigid, nodes: group } of groupImportPhysicsNodes(nodes).groups) {
+    // The nodes whose colliders the body carries (a plain node can join a lone body's group)
+    const members = group.filter(
+      (node) => node === rigid || (node.props.isPhysObj && node.props.colliderParams)
+    );
+    const groupAnchors = new Set(members.map(anchorOf));
+    if (groupAnchors.size < 2 || ![...groupAnchors].some((anchor) => anchor >= 0)) continue;
+    lwarn(
+      `spawnImportedAsset: import "${manifest.id}": the body of "${rigid.info.nodeName}" has colliders on nodes that move apart (${members.map(({ info }) => info.nodeName).join(', ')}): they move as one, with its node. Give each animated node a body of its own.`
+    );
+  }
+};
+
 const getMeshProps = (
   params: SpawnImportedParams,
   info: ImportedGeometryInfo,
@@ -277,7 +307,7 @@ export const spawnImportedAsset = async (
         (animation?.primitiveAnchors[manifest.geometries.indexOf(node.info)] ?? -1) >= 0
     )
   );
-  const spawnInstance =
+  const spawner =
     animationExtension && (skinnedNodes.size || animatedPieceNodes.size)
       ? await animationExtension.loadSpawnInstanceAsync()
       : null;
@@ -423,8 +453,8 @@ export const spawnImportedAsset = async (
     }
   });
   // Right after they're made, before any await: no frame draws them unbound or at rest
-  if (spawnInstance && animation && animationEntityId !== undefined) {
-    spawnInstance({
+  if (spawner && animation && animationEntityId !== undefined) {
+    spawner.spawnInstance({
       importId: manifest.id,
       animation,
       rootEntityId: animationEntityId,
@@ -458,6 +488,19 @@ export const spawnImportedAsset = async (
         importId: manifest.id,
       });
     } else warnMissingImportExtension('physics', 'spawnImportedAsset (a node with physics)');
+    if (animation) warnAnimatedPhysics(manifest, physicsNodes, animation.primitiveAnchors);
+  }
+  // The pieces' kinematic bodies follow the clips at the steps (the scene may have been left
+  // while the bodies were made)
+  const world = getECSWorld();
+  if (
+    spawner &&
+    animatedPieces.length &&
+    physicsEntityIds.length &&
+    animationEntityId !== undefined &&
+    world.isAlive(animationEntityId)
+  ) {
+    spawner.attachBodies(animationEntityId, world);
   }
   return {
     meshEntityIds,
