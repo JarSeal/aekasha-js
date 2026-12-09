@@ -1,7 +1,8 @@
-// The animation runtime's evaluator (p382 Phase 3 step 2, E5, E7): each frame, every skinned
+// The animation runtime's evaluator (p382 Phase 3 step 2, E5, E7): each frame, every animated
 // instance's clips advance by the animation clock (fades, loops, ping-pongs, ends), are sampled
-// and blended into its pose (`PoseBlend.ts`), and its bones' matrices are written from the pose.
-// In the skin spawn's lazy chunk with the clip lookup: `AnimationSpawn.ts` sets both as the
+// and blended into its pose (`PoseBlend.ts`), and its bones' matrices and its pieces' poses are
+// written from the pose (Phase 4: a prop's pieces at render time).
+// In the instance spawn's lazy chunk with the clip lookup: `AnimationSpawn.ts` sets both as the
 // animation runtime before it makes the first instance. Three-free (its types only).
 //
 // Nothing allocates per frame: the instances are arrays (`getAnimationInstances`), a clip's
@@ -9,6 +10,7 @@
 // frame's delta reaches the playbacks through `stepDelta` (a double passed to a function V8
 // doesn't inline is boxed: Phase 0).
 import type { ECSWorld } from '../../kernel/ecs/ECS';
+import { ComponentType } from '../../kernel/ecs/ECSCoreComponents';
 import { getImportedAnimation } from '../../kernel/assets/import/ImportRegistry';
 import { lwarn } from '../../utils/Logger';
 import {
@@ -33,7 +35,7 @@ import type {
 import type { TransferableClip } from './AnimationGLTF';
 import { bindClip, type BoundClip } from './ClipBinding';
 import { readClipBuffer } from './ClipFormat';
-import { computeRigWorldMatrices } from './RigMatrices';
+import { computeRigWorldMatrices, multiplyMatrices } from './RigMatrices';
 import {
   accumulateClip,
   createPoseAccumulator,
@@ -57,6 +59,72 @@ export const writeBoneMatrices = (data: AnimationData) => {
   for (let i = 0; i < bones.length; i++) {
     bones[i].matrixWorld.fromArray(worldMatrices, i * MATRIX_FLOATS);
   }
+};
+
+/** A piece's matrix in the root's space, then in the world's */
+const pieceMatrix = new Float32Array(MATRIX_FLOATS);
+const worldPieceMatrix = new Float32Array(MATRIX_FLOATS);
+
+/** Whether the root's world matrix differs from the one the pieces were last posed under */
+const hasRootMoved = (rootMatrix: Float32Array, elements: ArrayLike<number>) => {
+  for (let i = 0; i < MATRIX_FLOATS; i++) {
+    if (rootMatrix[i] !== Math.fround(elements[i])) return true;
+  }
+  return false;
+};
+
+/**
+ * Writes an instance's pieces' poses from its rig's matrices (`worldMatrices`): each its anchor's
+ * matrix × its offset, in the root's space for a piece in the root (a grouped spawn), else × the
+ * root's world matrix (updated first, its parents too), into its Object3D and its `TRANSFORM`
+ * (gameplay code's pose; the next `MAIN` copy writes the same values).
+ * @internal
+ */
+export const writePieces = (data: AnimationData, world: ECSWorld) => {
+  const { pieces, worldMatrices, root, rootMatrix } = data;
+  const store = world.getTypedTransformStore();
+  const transforms = store ? null : world.getStorage(ComponentType.TRANSFORM);
+  let rootElements: ArrayLike<number> | null = null;
+  for (let i = 0; i < pieces.length; i++) {
+    const { entityId, object, anchor, offset, isInRoot } = pieces[i];
+    if (!world.isAlive(entityId)) continue;
+    multiplyMatrices(worldMatrices, anchor * MATRIX_FLOATS, offset, 0, pieceMatrix, 0);
+    let matrix = pieceMatrix;
+    if (!isInRoot) {
+      if (!rootElements) {
+        root.updateWorldMatrix(true, false);
+        rootElements = root.matrixWorld.elements;
+        rootMatrix.set(rootElements);
+      }
+      multiplyMatrices(rootElements, 0, pieceMatrix, 0, worldPieceMatrix, 0);
+      matrix = worldPieceMatrix;
+    }
+    object.matrix.fromArray(matrix);
+    object.matrix.decompose(object.position, object.quaternion, object.scale);
+    const { position: p, quaternion: q, scale: sc } = object;
+    if (store) {
+      const slot = store.getSlot(entityId);
+      if (slot === -1) continue;
+      store.setPosition(slot, p.x, p.y, p.z);
+      store.setQuaternion(slot, q.x, q.y, q.z, q.w);
+      store.setScale(slot, sc.x, sc.y, sc.z);
+      continue;
+    }
+    const transform = transforms?.get(entityId);
+    if (!transform) continue;
+    transform.position.copy(p);
+    transform.quaternion.copy(q);
+    transform.scale.copy(sc);
+    transform.setDirty();
+  }
+};
+
+/** Whether an idle instance's root moved since its world-space pieces were posed (they're top
+ * level entities: moving the root doesn't move them) */
+const hasPieceRootMoved = (data: AnimationData) => {
+  if (!data.hasWorldPieces) return false;
+  data.root.updateWorldMatrix(true, false);
+  return hasRootMoved(data.rootMatrix, data.root.matrixWorld.elements);
 };
 
 /**
@@ -276,8 +344,8 @@ const advancePlaybacks = (
   }
 };
 
-/** Samples an instance's playbacks into its pose and writes its bones */
-const poseInstance = (data: AnimationData) => {
+/** Samples an instance's playbacks into its pose and writes its bones and pieces */
+const poseInstance = (data: AnimationData, world: ECSWorld) => {
   const { playbacks } = data.player;
   resetPoseAccumulator(acc, data.rig);
   const { input } = acc;
@@ -292,13 +360,15 @@ const poseInstance = (data: AnimationData) => {
   }
   resolvePose(acc, data.pose, data.morphWeights);
   writeBoneMatrices(data);
+  if (data.pieces.length) writePieces(data, world);
   if (data.morphMeshes.length) writeMorphWeights(data);
 };
 
 /**
  * Advances every instance's clips by the world's animation clock and poses it (the animation
  * system, through the runtime). An instance with nothing playing, or paused, is skipped unless a
- * change wants it posed (`player.dirty`). The clip events go out after the last instance.
+ * change wants it posed (`player.dirty`), or only its pieces are posed again when its root moved.
+ * The clip events go out after the last instance.
  * @internal
  */
 export const evaluateAnimation = (world: ECSWorld, { entityIds, data }: AnimationInstances) => {
@@ -309,9 +379,12 @@ export const evaluateAnimation = (world: ECSWorld, { entityIds, data }: Animatio
     const instance = data[i];
     const { player } = instance;
     const isMoving = !player.paused && player.playbacks.length > 0;
-    if (!isMoving && !player.dirty) continue;
+    if (!isMoving && !player.dirty) {
+      if (hasPieceRootMoved(instance)) writePieces(instance, world);
+      continue;
+    }
     if (isMoving) advancePlaybacks(instance, entityIds[i], isListening, isNotifying);
-    poseInstance(instance);
+    poseInstance(instance, world);
     player.dirty = false;
   }
   if (eventCount) emitEvents();
@@ -326,7 +399,7 @@ const findClip: AnimationRuntime['findClip'] = (importId, name) => {
 };
 
 /**
- * The animation runtime the skin spawn sets: the clip lookup and the evaluator.
+ * The animation runtime the instance spawn sets: the clip lookup and the evaluator.
  * @internal
  */
 export const animationRuntime: AnimationRuntime = { findClip, evaluate: evaluateAnimation };

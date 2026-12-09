@@ -66,6 +66,7 @@ const CHARACTER: TransferableAnimation = {
   },
   skins: [],
   primitiveNodes: Int16Array.of(2),
+  primitiveAnchors: Int16Array.of(2),
   clips: [
     {
       name: 'walk',
@@ -126,6 +127,7 @@ const LIBRARY: TransferableAnimation = {
   },
   skins: [],
   primitiveNodes: new Int16Array(0),
+  primitiveAnchors: new Int16Array(0),
   clips: [
     {
       name: 'reach',
@@ -172,14 +174,19 @@ const createInstance = () => {
   body.morphTargetInfluences = [0.2, 0];
   const instance: AnimationData = {
     importId: 'character',
+    root,
     rig,
     bones,
-    skeletons: [],
+    // A character: its clips play in place by default
+    skeletons: [new THREE.Skeleton(bones)],
     meshEntityIds: [],
     pose: rig.restTRS.slice(),
     worldMatrices: new Float32Array(48),
     morphWeights: rig.restWeights.slice(),
     morphMeshes: [{ node: 2, mesh: body }],
+    pieces: [],
+    hasWorldPieces: false,
+    rootMatrix: new Float32Array(16),
     player: createAnimationPlayer(),
   };
   world.addComponent(id, ComponentType.OBJECT3D, { value: root, _lastVersion: 0 });

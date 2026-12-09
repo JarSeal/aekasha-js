@@ -71,10 +71,11 @@ export type ImportLodChainsExtension = {
   request: (manifest: ImportedAssetManifest, lodChain: true | LodChainOptions) => void;
 };
 
-// p382 Phase 2
-/** What `spawnImportedAsset` hands the animation extension for one skinned instance: its skinned
- * meshes, made unbound, in their root group (at the spawn's root transform, identity under it). */
-export type ImportSkinsSpawn = {
+// p382 Phase 2, Phase 4
+/** What `spawnImportedAsset` hands the animation extension for one animated instance: its
+ * skinned meshes, made unbound, in their root group (at the spawn's root transform, identity
+ * under it), and the plain meshes that follow its rig's nodes (a prop's pieces). */
+export type ImportAnimationSpawn = {
   /** The import's id. */
   importId: string;
   /** The import's skins and clips (the extraction's, kept by the import). */
@@ -84,6 +85,12 @@ export type ImportSkinsSpawn = {
   /** The skinned meshes, each with its entity and its geometry's index in the manifest (what a
    * skin's `primitives` name). */
   meshes: { entityId: number; mesh: THREE.SkinnedMesh; geometryIndex: number }[];
+  /** The plain meshes whose node or an ancestor is in the rig, each with its entity, its object
+   * and its geometry's index in the manifest (what `primitiveAnchors` name, and the manifest's
+   * transform under the import root). */
+  pieces: { entityId: number; object: THREE.Object3D; geometryIndex: number }[];
+  /** The import's manifest (each piece's transform under the import root). */
+  manifest: ImportedAssetManifest;
   /** The world the entities are in. */
   world: ECSWorld;
 };
@@ -98,9 +105,9 @@ export type ImportAnimationExtension = {
     gltf: GLTF,
     extracted: { root: THREE.Object3D; primitives: readonly ExtractedPrimitive[] }
   ) => Promise<TransferableAnimation | null>;
-  /** Loads the skin spawn (its chunk). Awaited by `spawnImportedAsset` before it creates any
+  /** Loads the instance spawn (its chunk). Awaited by `spawnImportedAsset` before it creates any
    * entity, so the spawn binds its skinned meshes synchronously: none is drawn unbound. */
-  loadSpawnSkinsAsync: () => Promise<(spawn: ImportSkinsSpawn) => void>;
+  loadSpawnInstanceAsync: () => Promise<(spawn: ImportAnimationSpawn) => void>;
 };
 
 /**
@@ -120,7 +127,7 @@ export type ImportExtension = {
   /** Draws a node's GPU instances in cells of static instances, and resolves the cells' entity
    * ids (none when the scene was left while its code loaded). */
   spawnInstances?: (spawn: ImportInstancesSpawn) => Promise<number[]>;
-  /** Reads the skins and clips, and binds a spawn's skinned meshes. */
+  /** Reads the skins and clips, and makes a spawn's animated instance. */
   animation?: ImportAnimationExtension;
 };
 

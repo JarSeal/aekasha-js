@@ -2,7 +2,7 @@
 // the pose producers and before the consumers, it advances each world's animation clock by the
 // presentation clock (physics' render clock, else the frame's delta) and poses the skinned
 // instances through the animation runtime (Phase 3: the evaluator, `AnimationEvaluate.ts`, which
-// the skin spawn's lazy chunk sets before it makes the first instance).
+// the instance spawn's lazy chunk sets before it makes the first instance).
 import type { ComponentHook, ECSWorld } from '../../kernel/ecs/ECS';
 import { ComponentType } from '../../kernel/ecs/ECSCoreComponents';
 import type { FeatureContext } from '../../kernel/init/Features';
@@ -13,7 +13,7 @@ import type { AnimationData } from './AnimationTypes';
 
 /**
  * A world's animation clock: its time and this frame's advance, in seconds. They count only
- * while the world has a skinned instance.
+ * while the world has an animated instance.
  * @internal
  */
 export type AnimationClock = { time: number; delta: number };
@@ -21,7 +21,7 @@ export type AnimationClock = { time: number; delta: number };
 const clocks = new WeakMap<ECSWorld, AnimationClock>();
 
 /**
- * A world's skinned instances, kept by the `ANIMATION` hooks so the evaluator walks arrays (no
+ * A world's animated instances, kept by the `ANIMATION` hooks so the evaluator walks arrays (no
  * storage iterator a frame): each one's entity and data, at the same index.
  * @internal
  */
@@ -30,7 +30,7 @@ export type AnimationInstances = { entityIds: number[]; data: AnimationData[] };
 const instanceLists = new WeakMap<ECSWorld, AnimationInstances>();
 
 /**
- * `world`'s skinned instances (made on first use).
+ * `world`'s animated instances (made on first use).
  * @internal
  */
 export const getAnimationInstances = (world: ECSWorld): AnimationInstances => {
@@ -72,7 +72,7 @@ export const untrackAnimationInstance: ComponentHook = (entityId, world) => {
 };
 
 /**
- * What the skin spawn's chunk gives the install: the clip lookup (the import registry is the
+ * What the instance spawn's chunk gives the install: the clip lookup (the import registry is the
  * import path's) and the per-frame evaluator.
  * @internal
  */
@@ -89,7 +89,7 @@ export type AnimationRuntime = {
 let runtime: AnimationRuntime | null = null;
 
 /**
- * Sets the animation runtime (the skin spawn, before it makes an instance).
+ * Sets the animation runtime (the instance spawn, before it makes an instance).
  * @internal
  */
 export const setAnimationRuntime = (next: AnimationRuntime) => {
@@ -97,7 +97,7 @@ export const setAnimationRuntime = (next: AnimationRuntime) => {
 };
 
 /**
- * The animation runtime, null until the skin spawn's chunk has loaded (no instance exists before).
+ * The animation runtime, null until the instance spawn's chunk has loaded (no instance exists before).
  * @internal
  */
 export const getAnimationRuntime = () => runtime;
@@ -113,7 +113,7 @@ export const getAnimationClock = (world: ECSWorld): AnimationClock => {
 };
 
 /**
- * Advances the world's animation clock by the presentation clock and poses its skinned instances,
+ * Advances the world's animation clock by the presentation clock and poses its animated instances,
  * while it has some (the `ANIMATION` system).
  * @internal
  */

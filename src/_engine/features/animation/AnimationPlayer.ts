@@ -1,6 +1,6 @@
-// The clip player (p382 Phase 3 step 2): the functions an app plays a skinned instance's clips
+// The clip player (p382 Phase 3 step 2): the functions an app plays an animated instance's clips
 // with, writing its `ANIMATION` component's `player`. Part of the install, so it stays small: the
-// animation system's evaluator (`AnimationEvaluate.ts`, in the skin spawn's lazy chunk) advances
+// animation system's evaluator (`AnimationEvaluate.ts`, in the instance spawn's lazy chunk) advances
 // the clips, samples them and writes the bones, and the clip lookup comes from that chunk too
 // (the import registry is the import path's, loaded only for scenes with imports), through
 // `getAnimationRuntime`: an instance exists only once that chunk is loaded.
@@ -52,8 +52,10 @@ export type PlayClipOptions = {
   /** Its weight in the blend (default 1): the pose is the weighted average of the clips playing,
    * an untracked bone counting at rest. */
   weight?: number;
-  /** Leave out the root motion (default true): the top bones keep their rest position on the
-   * ground plane (x, z), so the skin stays with its entity; their height and rotation play. */
+  /** Leave out the root motion: the top bones keep their rest position on the ground plane (x,
+   * z), so the skin stays with its entity; their height and rotation play. Default true for an
+   * instance with skins (a character), false for one without (a prop, whose top node's move is
+   * its motion). */
   inPlace?: boolean;
   /** The instance's world (default: the default world). */
   world?: ECSWorld;
@@ -78,7 +80,7 @@ const listeners: ((event: Readonly<AnimationClipEvent>) => void)[] = [];
 /** The instance's data, or undefined with a warning */
 const getInstance = (entityId: number, world: ECSWorld | undefined, caller: string) => {
   const data = (world ?? getECSWorld()).getComponent(entityId, ComponentType.ANIMATION);
-  if (!data) lwarn(`${caller}: entity ${entityId} isn't a skinned instance (no ANIMATION).`);
+  if (!data) lwarn(`${caller}: entity ${entityId} isn't an animated instance (no ANIMATION).`);
   return data;
 };
 
@@ -140,13 +142,13 @@ const toClipTime = (time: number, duration: number, loop: AnimationLoop) => {
 };
 
 /**
- * Plays a clip on a skinned instance (an entity `spawnImportedAsset` made with the `animation()`
+ * Plays a clip on an animated instance (an entity `spawnImportedAsset` made with the `animation()`
  * feature; its `animationEntityId`). Several clips play at once, the pose their weighted average.
  * A clip already playing keeps its time (unless `from` is given) and takes the new options, its
  * weight fading from where it is, and one fading out (stopped, or crossfaded from) plays on.
  * The clips advance on the animation clock (physics' render clock, else the frame's), from the
  * next frame.
- * @returns false (warned) for an entity that isn't a skinned instance, or a clip not found
+ * @returns false (warned) for an entity that isn't an animated instance, or a clip not found
  * @example
  * ```ts
  * import { spawnImportedAsset } from 'aekasha';
@@ -165,7 +167,8 @@ export const playClip = (
 ): boolean => {
   const data = getInstance(entityId, opts.world, 'playClip');
   if (!data) return false;
-  const { loop = 'LOOP', speed = 1, from, fadeIn = 0, weight = 1, inPlace = true } = opts;
+  const { loop = 'LOOP', speed = 1, from, fadeIn = 0, weight = 1 } = opts;
+  const inPlace = opts.inPlace ?? data.skeletons.length > 0;
   let playback = findPlayback(data, clip);
   if (!playback) {
     const created = createPlayback(data, clip, 'playClip');
@@ -204,7 +207,7 @@ const stopPlayback = (data: AnimationData, playback: ClipPlayback, fadeOut: numb
  * Fades a clip in over `duration` and every other clip on the instance out (each removed when
  * its weight reaches 0): {@link playClip} with `fadeIn`, then a fading {@link stopClip} of the
  * rest. A `duration` of 0 switches at once.
- * @returns false (warned) for an entity that isn't a skinned instance, or a clip not found (the
+ * @returns false (warned) for an entity that isn't an animated instance, or a clip not found (the
  * others keep playing)
  */
 export const crossFadeTo = (entityId: number, clip: AnimationClipRef, opts: CrossFadeOptions) => {
@@ -222,7 +225,7 @@ export const crossFadeTo = (entityId: number, clip: AnimationClipRef, opts: Cros
  * Stops a clip on an instance: removed at once, or fading out over `fadeOut` and removed then.
  * The bones a clip no longer moves go back to their rest pose. A clip that isn't playing is a
  * no-op.
- * @returns false for an entity that isn't a skinned instance (warned) or a clip that isn't
+ * @returns false for an entity that isn't an animated instance (warned) or a clip that isn't
  * playing
  */
 export const stopClip = (
@@ -240,7 +243,7 @@ export const stopClip = (
 /**
  * Seeks a playing clip, in seconds from its start (wrapped for a `LOOP` clip, else clamped to its
  * duration). The pose follows at the next frame, paused or not.
- * @returns false for an entity that isn't a skinned instance (warned) or a clip that isn't
+ * @returns false for an entity that isn't an animated instance (warned) or a clip that isn't
  * playing
  */
 export const setClipTime = (
@@ -262,7 +265,7 @@ export const setClipTime = (
 /**
  * A playing clip's time, in seconds from its start.
  * @returns the time, or undefined for a clip that isn't playing (or an entity that isn't a
- * skinned instance)
+ * animated instance)
  */
 export const getClipTime = (
   entityId: number,
@@ -276,7 +279,7 @@ export const getClipTime = (
 /**
  * Sets a playing clip's weight at once (a fade in progress ends). A weight of 0 keeps it playing
  * unseen: its time goes on.
- * @returns false for an entity that isn't a skinned instance (warned) or a clip that isn't
+ * @returns false for an entity that isn't an animated instance (warned) or a clip that isn't
  * playing
  */
 export const setClipWeight = (
@@ -317,7 +320,7 @@ export const isAnimationPaused = (entityId: number, world?: ECSWorld) =>
 /**
  * A bone's index in an instance's rig, by its name in the file: what a per-frame
  * {@link getBoneWorldMatrix} caller keeps.
- * @returns the index, or -1 for a name the rig lacks (or an entity that isn't a skinned instance)
+ * @returns the index, or -1 for a name the rig lacks (or an entity that isn't an animated instance)
  */
 export const getBoneIndex = (entityId: number, name: string, world?: ECSWorld) =>
   (world ?? getECSWorld())
@@ -327,9 +330,10 @@ export const getBoneIndex = (entityId: number, name: string, world?: ECSWorld) =
 /**
  * A bone's world matrix into `out`: the instance root's world matrix × the bone's matrix in the
  * root's space (its pose's, current after the animation system: read it in `APP_RENDER_SYNC`'s
- * `POSE_CONSUMERS` order or later for this frame's). For a socket, an attachment or an IK target.
+ * `POSE_CONSUMERS` order or later for this frame's). For a socket, an attachment or an IK target;
+ * a prop's node (it has no bones) answers too.
  * @param bone the bone's index ({@link getBoneIndex}; no lookup) or its name
- * @returns `out`, or null for an entity that isn't a skinned instance or a bone it lacks
+ * @returns `out`, or null for an entity that isn't an animated instance or a bone it lacks
  * @remarks The bones aren't in the scene graph, and their own `matrixWorld` is in the root's
  * space: three's `getWorldPosition` on a bone gives that, not the world's. This updates the
  * root's world matrix (and its parents') first, so it's right before the render's update too.
@@ -345,7 +349,7 @@ export const getBoneWorldMatrix = (
   const root = ecsWorld.getComponent(entityId, ComponentType.OBJECT3D)?.value;
   if (!data || !root) return null;
   const index = typeof bone === 'number' ? bone : data.rig.names.indexOf(bone);
-  if (index < 0 || index >= data.bones.length) return null;
+  if (index < 0 || index >= data.rig.names.length) return null;
   root.updateWorldMatrix(true, false);
   return out.fromArray(data.worldMatrices, index * MATRIX_FLOATS).premultiply(root.matrixWorld);
 };

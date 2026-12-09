@@ -104,6 +104,10 @@ export type TransferableAnimation = {
   /** Each extracted primitive's node, as a rig index (-1 when its node isn't in the rig): the
    * node a morph weights track names. */
   primitiveNodes: Int16Array;
+  /** Each extracted primitive's anchor, as a rig index: its node or its nearest ancestor in the
+   * rig (a quantization pivot passes to its source node), -1 for none. A plain mesh follows its
+   * anchor (a prop's animated node, a joint holding a rigid mesh). */
+  primitiveAnchors: Int16Array;
   /** What the extraction left out, and why, for the import to log. */
   warnings: string[];
 };
@@ -242,6 +246,22 @@ const getPrimitiveNode = (object: THREE.Mesh, associations: Map<THREE.Object3D, 
   return node ? associations.get(node)?.nodes : undefined;
 };
 
+/** A primitive's nearest object at or above it that is a rig node, as a rig index (-1 for none):
+ * the parsed objects' parents, so a pivot (the asset pipeline's child holding a quantized mesh)
+ * passes to its source node */
+const getPrimitiveAnchor = (
+  object: THREE.Object3D,
+  associations: Map<THREE.Object3D, Association>,
+  rigIndex: Map<number, number>
+) => {
+  for (let at: THREE.Object3D | null = object; at; at = at.parent) {
+    const node = associations.get(at)?.nodes;
+    const index = node === undefined ? undefined : rigIndex.get(node);
+    if (index !== undefined) return index;
+  }
+  return -1;
+};
+
 /** The file's skin of a primitive the kernel extracted, if it's skinned */
 const getPrimitiveSkin = (
   object: THREE.Mesh,
@@ -259,7 +279,7 @@ const getPrimitiveSkin = (
  * node and node with morph targets, with its ancestors below the import root, and the morph
  * target weights at rest), each skin's joints and inverse bind matrices with the extracted
  * primitives it skins, each clip's tracks in one buffer (`ClipFormat.ts`), and each primitive's
- * rig node. Everything is named by file index through `parser.associations` (GLTFLoader
+ * rig node and anchor. Everything is named by file index through `parser.associations` (GLTFLoader
  * renames nodes to keep names unique), and the names kept are the file's. A track's normalized
  * values (the asset pipeline's meshopt filters) are read as floats; a `CUBICSPLINE` one plays its
  * keys as `LINEAR` (warned: the asset pipeline's `cubicToLinear` bakes the curve). Left out, with
@@ -381,7 +401,10 @@ export const extractGLTFAnimationAsync = async (
     const node = getPrimitiveNode(object, associations);
     return node === undefined ? -1 : rigIndex.get(node) ?? -1;
   });
-  return { rig, skins, clips, primitiveNodes, warnings: [...warnings] };
+  const primitiveAnchors = Int16Array.from(extracted.primitives, ({ object }) =>
+    getPrimitiveAnchor(object, associations, rigIndex)
+  );
+  return { rig, skins, clips, primitiveNodes, primitiveAnchors, warnings: [...warnings] };
 };
 
 /**
@@ -392,7 +415,7 @@ export const addAnimationToTransfer = (
   animation: TransferableAnimation,
   transfer: Set<ArrayBuffer>
 ) => {
-  const { rig, skins, clips, primitiveNodes } = animation;
+  const { rig, skins, clips, primitiveNodes, primitiveAnchors } = animation;
   for (const array of [
     rig.nodeIndices,
     rig.parents,
@@ -400,6 +423,7 @@ export const addAnimationToTransfer = (
     rig.morphOffsets,
     rig.restWeights,
     primitiveNodes,
+    primitiveAnchors,
   ]) {
     transfer.add(array.buffer as ArrayBuffer);
   }

@@ -858,9 +858,9 @@ The design (step 1, 2026-12-09):
   (`ColliderBounds.ts`). Custom props in the GLB would work the same (the physics spawn reads
   either), at the cost of every spawn of the chest needing `physics()`.
 - **What doesn't change:** a skinned instance's path, `playClip` & co. (their warnings say "an
-  animated instance"), the merge, LOD and decal refusals (a piece is a plain mesh: a moving piece
-  is left out of a spawn's `merge` as a moving physics node is, `movingNodes`; a render-time piece
-  is added to it).
+  animated instance"), the merge, LOD and decal refusals. A piece is a plain mesh, but it moves:
+  it's never merged (a spawn's `merge` leaves it out, a node's `merge` custom prop or `meshProps`
+  entry asking is warned).
 
 Steps:
 
@@ -883,6 +883,48 @@ Steps:
    `scenes.config.ts` entry. Seen in the browser on both worker targets, `?physicsProbe=` on each
    (the crate carries the hash), the character's path on `MAIN_THREAD`. Phase 4's end runs
    `yarn verify:scenes`.
+
+As built (step 2):
+
+- **The extraction:** `TransferableAnimation.primitiveAnchors` (`getPrimitiveAnchor`: the parsed
+  objects' parents from the primitive up, the first that's a rig node), 14 transferred buffers.
+  A skinned primitive gets one too (the Armature, when the import root is the scene), unused: the
+  spawn takes only plain meshes as pieces.
+- **The seam:** `ImportAnimationExtension.loadSpawnInstanceAsync` → `(spawn: ImportAnimationSpawn)
+  => void`, with `pieces` (entity, object, geometry index) and the `manifest` beside `meshes`.
+  `spawnImportedAsset` takes a node as a piece when it isn't GPU-instanced or skinned, has a mesh
+  entity (not a collider-only physics node) and an anchor; the instance spawn is loaded, and the
+  root made (`animationEntityId`), for skinned meshes or pieces. A piece gets no `merge` (warned
+  when its custom props or `meshProps` ask). `attachBodies` is step 3's.
+- **The instance** (`AnimationSpawn.ts`' `spawnAnimatedInstance`): no bones without skins.
+  `AnimationData` gained `root` (the root entity's object), `pieces` (`AnimationPiece`: entity,
+  object, anchor, offset, `isInRoot`), `hasWorldPieces` and `rootMatrix` (`@internal`). The
+  offsets are cached per rig and geometry index (`WeakMap`), from the rig's rest world matrices
+  and the manifest's transform. A piece with morph targets whose own node is in the rig joins
+  `morphMeshes` (`primitiveNodes`, as a skinned mesh does).
+- **The write** (`AnimationEvaluate.ts`' `writePieces`): anchor's matrix × offset (× the root's
+  world matrix, updated first, for a top-level piece), into the Object3D (`matrix.fromArray`,
+  then `decompose` into its position, quaternion and scale: the evaluator stays three-free) and
+  the `TRANSFORM` (both storage modes, dirty). After the bone write in `poseInstance`, and at the
+  spawn. **An idle instance whose root moved** (nothing playing, or paused) gets its pieces posed
+  again (`hasPieceRootMoved`: the root's world matrix against `rootMatrix`, 16 compares, only for
+  an instance with top-level pieces): a skin follows its root without a write, top-level pieces
+  don't.
+- **The player:** `inPlace` defaults to true for an instance with skins and false without (a
+  prop's top node moving is its motion: the chest's `Rattle` hops its `Body`).
+  `getBoneWorldMatrix` answers any rig node (a prop has no bones). The warnings and docs say "an
+  animated instance".
+- **Not weighed:** a morph-target mesh the pipeline moved into a pivot (its `primitiveNodes` is -1:
+  the pivot isn't in the rig, and the weights track names the source node, which has no mesh
+  after the move). No p381 asset has one; a follow-up if a prop needs it.
+- Tests: `AnimationGLTF.test.ts` (the pipeline's encode of a rig with an animated node's mesh in a
+  pivot, a static mesh under an animated node quantized in its own TRS, and one outside the rig:
+  the anchors, and the offsets from the manifest's transforms: the static mesh at its node's
+  offset, the pivot's at its node), `AnimationSpawn.test.ts` (a prop through the real feature: no
+  bones, the pieces, anchors and offsets, the floor left out, the rest pose; a clip moving the
+  base along x and turning the lid, a handle under it, the morph weight, the `TRANSFORM`; the root
+  moved while paused; a grouped spawn; a rigid mesh following a skinned rig's joint),
+  `AnimationPlayer.test.ts` (its fixture a character with a skeleton: in place by default).
 
 ### Phase 5: Debug, measurement and the showcase
 

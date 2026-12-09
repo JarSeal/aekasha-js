@@ -11,8 +11,8 @@ import {
 /**
  * Animation's part of the imports: the skins and clips of a file parsed on the main thread, read
  * by the extraction's chunk (the assets worker loads its own copy for a request with
- * `readAnimation`, which this extension's presence sets), and the skin spawn's chunk, which binds
- * a spawn's skinned meshes.
+ * `readAnimation`, which this extension's presence sets), and the instance spawn's chunk, which
+ * binds a spawn's skinned meshes and its pieces.
  * @internal
  */
 export const animationImportExtension: ImportExtension = {
@@ -20,7 +20,7 @@ export const animationImportExtension: ImportExtension = {
   animation: {
     read: async (gltf, extracted) =>
       (await import('./AnimationGLTF')).extractGLTFAnimationAsync(gltf, extracted),
-    loadSpawnSkinsAsync: async () => (await import('./AnimationSpawn')).spawnSkinnedInstance,
+    loadSpawnInstanceAsync: async () => (await import('./AnimationSpawn')).spawnAnimatedInstance,
   },
 };
 
@@ -34,11 +34,12 @@ const disposeInstance = (entityId: number, world: ECSWorld) => {
 
 // p380 D2, p382
 /**
- * The animation feature: rigged imports keep their skins and clips, and a spawn of one is a
- * skinned instance (its bones, skeletons and pose on its root entity's `ANIMATION`). Install it
- * after `character()`; it works without it (props, the editor). Its code is lazy chunks: the
- * extraction, loaded with the first file that has skins or clips, and the skin spawn, with the
- * first skinned spawn. Without it, a skinned import spawns in its bind pose, with a warning.
+ * The animation feature: rigged and animated imports keep their skins and clips, and a spawn of
+ * one is an animated instance (its pose, bones, skeletons and the meshes that follow its nodes on
+ * its root entity's `ANIMATION`). Install it after `character()`; it works without it (props, the
+ * editor). Its code is lazy chunks: the extraction, loaded with the first file that has skins or
+ * clips, and the instance spawn, with the first animated spawn. Without it, a skinned import
+ * spawns in its bind pose, with a warning, and a prop stands still.
  * @example
  * ```ts
  * import { InitEngine } from 'aekasha';

@@ -400,9 +400,9 @@ describe('the transfer of a generated rig (the assets worker to the main thread)
     const animation = sent.animation!;
     const expectedTransfer = new Set<ArrayBuffer>();
     addAnimationToTransfer(animation, expectedTransfer);
-    // The rig's five arrays, the skin's two, the primitives' nodes and the five clips: each its
-    // own buffer
-    expect(expectedTransfer.size).toBe(13);
+    // The rig's five arrays, the skin's two, the primitives' nodes and anchors and the five
+    // clips: each its own buffer
+    expect(expectedTransfer.size).toBe(14);
     for (const buffer of expectedTransfer) expect(transfer).toContain(buffer);
 
     const received = structuredClone(sent, { transfer });
@@ -439,6 +439,8 @@ describe('the transfer of a generated rig (the assets worker to the main thread)
     expect(Array.from(skins[0].joints, (j) => rig.names[j])).toEqual(['root', 'hips', 'spine']);
     expect(skins[0].primitives).toEqual([0]);
     expect(Array.from(animation.primitiveNodes)).toEqual([body]);
+    // The skinned body's node is in the rig (its morph target): its own anchor
+    expect(Array.from(animation.primitiveAnchors)).toEqual([body]);
     // The source's inverse bind matrices: the joints' world matrices at rest, inverted
     const hipsInverseBind = new THREE.Matrix4().makeTranslation(0, -1, 0).elements;
     expect(Array.from(skins[0].inverseBindMatrices.subarray(16, 32))).toEqual(hipsInverseBind);
@@ -501,5 +503,94 @@ describe('the transfer of a generated rig (the assets worker to the main thread)
     const { sent } = await runWorkerJobAsync(await (await createIO()).writeBinary(plain.doc));
     expect(sent.error).toBeUndefined();
     expect(sent.animation).toBeUndefined();
+  });
+});
+
+// p382 Phase 4: a prop's pieces. The walk animates root, hips and spine; `spine` holds a mesh (the
+// pipeline moves an animated node's quantized mesh into a pivot), `prop` is a mesh under the hips
+// that no clip moves (quantized in its own TRS), `ground` a mesh beside the Armature.
+const PROP_OFFSET: [number, number, number] = [0.5, 0, 0.25];
+
+const createPropRig = () => {
+  const rig = createRig();
+  const { doc, buffer, nodes } = rig;
+  const triangle = (name: string) =>
+    doc.createMesh(name).addPrimitive(
+      doc.createPrimitive().setAttribute(
+        'POSITION',
+        doc
+          .createAccessor()
+          .setType('VEC3')
+          .setArray(new Float32Array([0, 0, 0, 0.4, 0, 0, 0, 0.3, 0.1]))
+          .setBuffer(buffer)
+      )
+    );
+  nodes.spine.setMesh(triangle('spine'));
+  nodes.hips.addChild(doc.createNode('prop').setTranslation(PROP_OFFSET).setMesh(triangle('prop')));
+  doc
+    .getRoot()
+    .listScenes()[0]
+    .addChild(doc.createNode('ground').setTranslation([3, 0, 0]).setMesh(triangle('ground')));
+  addWalk(rig);
+  return rig;
+};
+
+describe("a prop's pieces: each primitive's anchor in the rig", () => {
+  test('a pivot passes to its node, a static mesh to its animated parent, none outside the rig', async () => {
+    const { doc } = createPropRig();
+    await compressGeometry(doc, MESHOPT, vi.fn());
+    const glb = await (await createIO()).writeBinary(doc);
+    const gltf = await new GLTFLoader()
+      .setMeshoptDecoder(MeshoptDecoder)
+      .parseAsync(glb.slice().buffer, '');
+    // The pipeline's records: the animated spine's mesh in a pivot, the static prop's in its node
+    const targets = (
+      gltf.parser.json.nodes as { extras?: { aekQuantization?: { target: string } } }[]
+    )
+      .map((node) => node.extras?.aekQuantization?.target)
+      .filter(Boolean)
+      .sort();
+    expect(targets).toEqual(['NODE', 'NODE', 'PIVOT']);
+    const extracted = extractPrimitives(gltf, { importId: 'prop' });
+    if (extracted.error !== undefined) throw new Error(extracted.error);
+    const { rig, primitiveNodes, primitiveAnchors } = (await extractGLTFAnimationAsync(
+      gltf,
+      extracted
+    ))!;
+    const byName = new Map(extracted.primitives.map(({ info }, i) => [info.nodeName, i]));
+    const anchorOf = (name: string) => rig.names[primitiveAnchors[byName.get(name)!]] ?? null;
+    expect(anchorOf('spine')).toBe('spine');
+    expect(anchorOf('prop')).toBe('hips');
+    expect(anchorOf('ground')).toBeNull();
+    // The pivot's node isn't in the rig: no morph slot, its anchor its source node
+    expect(primitiveNodes[byName.get('spine')!]).toBe(-1);
+    expect(rig.names).not.toContain('prop');
+
+    // A piece's offset from its anchor (the spawn's): the anchor's rest matrix inverted × the
+    // primitive's transform, whose dequantization the import took out, so the static mesh is at
+    // its node's own offset and the pivot's mesh at its node
+    const restWorld = new Float32Array(rig.names.length * 16);
+    computeRigWorldMatrices(rig.parents, rig.restTRS, restWorld);
+    const offsetOf = (name: string) => {
+      const {
+        position: p,
+        quaternion: q,
+        scale: sc,
+      } = extracted.primitives[byName.get(name)!].info.transform;
+      const anchor = new THREE.Matrix4()
+        .fromArray(restWorld, primitiveAnchors[byName.get(name)!] * 16)
+        .invert();
+      return new THREE.Matrix4()
+        .compose(
+          new THREE.Vector3(p.x, p.y, p.z),
+          new THREE.Quaternion(q.x, q.y, q.z, q.w),
+          new THREE.Vector3(sc.x, sc.y, sc.z)
+        )
+        .premultiply(anchor);
+    };
+    const expectMatrix = (actual: THREE.Matrix4, expected: THREE.Matrix4) =>
+      actual.elements.forEach((value, i) => expect(value).toBeCloseTo(expected.elements[i], 5));
+    expectMatrix(offsetOf('prop'), new THREE.Matrix4().makeTranslation(...PROP_OFFSET));
+    expectMatrix(offsetOf('spine'), new THREE.Matrix4());
   });
 });
