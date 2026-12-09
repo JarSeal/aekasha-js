@@ -11,6 +11,13 @@
 import type { ECSWorld } from '../../kernel/ecs/ECS';
 import { getImportedAnimation } from '../../kernel/assets/import/ImportRegistry';
 import { lwarn } from '../../utils/Logger';
+import {
+  emitAnimationNotify,
+  hasAnimationNotifyListeners,
+  isNotifyPassed,
+  NOTIFY_SPAN,
+  type AnimationNotifyEvent,
+} from './AnimationNotifies';
 import { emitAnimationClipEvent, hasAnimationClipListeners, PLAYBACK } from './AnimationPlayer';
 import {
   getAnimationClock,
@@ -99,19 +106,66 @@ const acc = createPoseAccumulator();
 /** The frame's advance in seconds (the animation clock's delta) */
 const stepDelta = new Float64Array(1);
 
-// The frame's clip events, dispatched once every instance is posed (a listener may change the
-// playbacks); the slots are reused
+/** A playback's advance this frame on its clip's phase, for its notifies (`NOTIFY_SPAN`) */
+const notifySpan = new Float64Array(4);
+
+// The frame's clip events and notifies, dispatched once every instance is posed (a listener may
+// change the playbacks); the slots are reused
 const eventEntityIds: number[] = [];
 const eventPlaybacks: ClipPlayback[] = [];
 const eventTypes: number[] = [];
 let eventCount = 0;
 const event: AnimationClipEvent = { type: 'LOOP', entityId: -1, importId: '', clip: '' };
+const notifyEntityIds: number[] = [];
+const notifyPlaybacks: ClipPlayback[] = [];
+const notifyIndices: number[] = [];
+let notifyCount = 0;
+const notifyEvent: AnimationNotifyEvent = {
+  notify: '',
+  time: 0,
+  entityId: -1,
+  importId: '',
+  clip: '',
+};
 
 const queueEvent = (entityId: number, playback: ClipPlayback, type: number) => {
   eventEntityIds[eventCount] = entityId;
   eventPlaybacks[eventCount] = playback;
   eventTypes[eventCount] = type;
   eventCount++;
+};
+
+/** Queues the notifies of a playback its advance passed (`notifySpan`), in the direction it
+ * played, those its weight is over */
+const queueNotifies = (entityId: number, playback: ClipPlayback) => {
+  const { notifies, values } = playback;
+  const count = notifies.times.length;
+  const weight = values[PLAYBACK.WEIGHT];
+  const isForward = notifySpan[NOTIFY_SPAN.TO] >= notifySpan[NOTIFY_SPAN.FROM];
+  for (let i = 0; i < count; i++) {
+    const n = isForward ? i : count - 1 - i;
+    if (!(weight > notifies.minWeights[n]) || !isNotifyPassed(notifies, n, notifySpan)) continue;
+    notifyEntityIds[notifyCount] = entityId;
+    notifyPlaybacks[notifyCount] = playback;
+    notifyIndices[notifyCount] = n;
+    notifyCount++;
+  }
+};
+
+const emitNotifies = () => {
+  const count = notifyCount;
+  notifyCount = 0;
+  for (let i = 0; i < count; i++) {
+    const playback = notifyPlaybacks[i];
+    const n = notifyIndices[i];
+    notifyEvent.notify = playback.notifies.names[n];
+    notifyEvent.time = playback.notifies.times[n];
+    notifyEvent.entityId = notifyEntityIds[i];
+    notifyEvent.importId = playback.importId;
+    notifyEvent.clip = playback.clip.name;
+    emitAnimationNotify(notifyEvent);
+  }
+  for (let i = 0; i < count; i++) notifyPlaybacks[i] = undefined as unknown as ClipPlayback;
 };
 
 const emitEvents = () => {
@@ -128,17 +182,24 @@ const emitEvents = () => {
   for (let i = 0; i < count; i++) eventPlaybacks[i] = undefined as unknown as ClipPlayback;
 };
 
-/** Advances a playback by `stepDelta`: its fade, then its time by its loop mode (a ping-pong's on
- * a phase of twice its duration: forward, then back). Returns -1, or the event it reached. */
+/** Advances a playback's time by `stepDelta` by its loop mode (a ping-pong's on a phase of twice
+ * its duration: forward, then back), its span on that phase into `notifySpan`. Returns -1, or the
+ * event it reached. */
 const advanceTime = (playback: ClipPlayback) => {
   const values = playback.values;
   const duration = values[PLAYBACK.DURATION];
+  notifySpan[NOTIFY_SPAN.FROM] = 0;
+  notifySpan[NOTIFY_SPAN.TO] = 0;
+  notifySpan[NOTIFY_SPAN.DURATION] = duration;
   if (playback.ended || !(duration > 0)) return -1;
   const step = values[PLAYBACK.SPEED] * stepDelta[0];
   const time = values[PLAYBACK.TIME];
 
   if (playback.loop === 'LOOP') {
     const next = time + step;
+    notifySpan[NOTIFY_SPAN.FROM] = time;
+    notifySpan[NOTIFY_SPAN.TO] = next;
+    notifySpan[NOTIFY_SPAN.PERIOD] = duration;
     if (next >= 0 && next < duration) {
       values[PLAYBACK.TIME] = next;
       return -1;
@@ -151,6 +212,9 @@ const advanceTime = (playback: ClipPlayback) => {
     const period = duration + duration;
     const phase = values[PLAYBACK.DIRECTION] > 0 ? time : period - time;
     const next = phase + step;
+    notifySpan[NOTIFY_SPAN.FROM] = phase;
+    notifySpan[NOTIFY_SPAN.TO] = next;
+    notifySpan[NOTIFY_SPAN.PERIOD] = period;
     const wrapped = ((next % period) + period) % period;
     const isForward = wrapped <= duration;
     values[PLAYBACK.TIME] = isForward ? wrapped : period - wrapped;
@@ -161,6 +225,9 @@ const advanceTime = (playback: ClipPlayback) => {
 
   // ONCE: to its end, or its start in reverse
   const next = time + step;
+  notifySpan[NOTIFY_SPAN.FROM] = time;
+  notifySpan[NOTIFY_SPAN.TO] = next < 0 ? 0 : next > duration ? duration : next;
+  notifySpan[NOTIFY_SPAN.PERIOD] = 0;
   if (next >= duration && step > 0) {
     values[PLAYBACK.TIME] = duration;
     playback.ended = true;
@@ -175,9 +242,14 @@ const advanceTime = (playback: ClipPlayback) => {
   return -1;
 };
 
-/** Advances an instance's playbacks: fades (a stopped one removed at 0) and times, its events
- * queued when anything listens */
-const advancePlaybacks = (data: AnimationData, entityId: number, isListening: boolean) => {
+/** Advances an instance's playbacks: fades (a stopped one removed at 0) and times, its events and
+ * notifies queued when anything listens */
+const advancePlaybacks = (
+  data: AnimationData,
+  entityId: number,
+  isListening: boolean,
+  isNotifying: boolean
+) => {
   const { playbacks } = data.player;
   for (let i = playbacks.length - 1; i >= 0; i--) {
     const playback = playbacks[i];
@@ -200,6 +272,7 @@ const advancePlaybacks = (data: AnimationData, entityId: number, isListening: bo
     }
     const reached = advanceTime(playback);
     if (reached >= 0 && isListening) queueEvent(entityId, playback, reached);
+    if (isNotifying && playback.notifies.times.length) queueNotifies(entityId, playback);
   }
 };
 
@@ -231,16 +304,18 @@ const poseInstance = (data: AnimationData) => {
 export const evaluateAnimation = (world: ECSWorld, { entityIds, data }: AnimationInstances) => {
   stepDelta[0] = getAnimationClock(world).delta;
   const isListening = hasAnimationClipListeners();
+  const isNotifying = hasAnimationNotifyListeners();
   for (let i = 0; i < data.length; i++) {
     const instance = data[i];
     const { player } = instance;
     const isMoving = !player.paused && player.playbacks.length > 0;
     if (!isMoving && !player.dirty) continue;
-    if (isMoving) advancePlaybacks(instance, entityIds[i], isListening);
+    if (isMoving) advancePlaybacks(instance, entityIds[i], isListening, isNotifying);
     poseInstance(instance);
     player.dirty = false;
   }
   if (eventCount) emitEvents();
+  if (notifyCount) emitNotifies();
 };
 
 /** A loaded import's clip by name, with the import's skins and clips */

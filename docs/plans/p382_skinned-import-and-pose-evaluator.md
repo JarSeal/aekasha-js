@@ -1,4 +1,4 @@
-Status: in progress | Phases 0-2 implemented, Phase 3 steps 1-3
+Status: in progress | Phases 0-3 implemented
 Category: Animation, Assets
 Epic: p380_animation-epic.md
 Blocks: p383_animation-editor-view.md, p384_animation-graph.md
@@ -542,7 +542,7 @@ were new (the test bridge's fixed 1/60 s frames make their frame clock reproduci
 no model vanishes while a part of it is in view, and the shadows of the ones just off the view
 stay.
 
-### Phase 3: The evaluator and the clip player
+### Phase 3: The evaluator and the clip player — done
 
 1. The sampler (LINEAR, STEP; rotations normalized), blends, the bone write (E5, E7), in pure
    modules with unit tests (no three in their imports). Phase 0's findings apply: the sampler
@@ -712,10 +712,177 @@ As built (step 3):
   `AnimationPlayer.test.ts` (a mesh's influences from its node's weights, blended with a clip
   that doesn't weigh them, at rest when nothing plays).
 
+As built (step 4):
+
+- **Notifies are registered from code** until p384's clip sets carry them as data (p380 D5):
+  `registerClipNotifies({ importId, name }, [{ name, time, minWeight? }])` (replacing the clip's
+  notifies) and `unregisterClipNotifies`, per clip, so for every instance playing it, those
+  already playing included (`AnimationNotifies.ts`, the install's part; on `aekasha/animation`
+  with `ClipNotify`, `AnimationNotifyEvent`).
+- **`onAnimationNotify(listener)`** → remover: `{ notify, time, entityId, importId, clip }`, told
+  after every instance of the frame is posed (with the clip events), the event object reused.
+  Presentation only: the animation clock, never the simulation's step.
+- **When one is told:** the clip's time passes it in the direction it plays this frame, with the
+  clip's weight over the notify's `minWeight` (default 0; a footstep's 0.5 keeps a clip fading
+  out of a crossfade, or a minor one of a blend, from stepping twice). A loop's wrap and a
+  ping-pong's turn are passed through (a ping-pong's notify is at its time on the way there and
+  twice the duration less it on the way back, an end once), reverse play passes them backwards,
+  and once at most a frame however far the advance. A seek passes none, and a notify at a
+  looping clip's start is told when the loop comes round, not when the clip starts. Several of a
+  clip in one frame are told by their time in the clip (reversed in reverse), not their order
+  across a wrap.
+- **No per-frame lookups or allocations:** a playback holds its clip's notify list from its start
+  (`getClipNotifyList`: made empty on first use, kept; a registration replaces its typed arrays
+  in place); the evaluator's `advanceTime` writes the frame's span on the clip's phase into a
+  `Float64Array` (`NOTIFY_SPAN`: from, to, period, duration) for `isNotifyPassed`; the notifies
+  passed are queued into reused slots. Nothing is tested while nothing listens.
+- Tests: `AnimationNotifies.test.ts` (the crossing test: without a period, a loop's wrap and a far
+  advance, reverse, a ping-pong both ways and its ends), `AnimationPlayer.test.ts` (through the
+  system: a registration reaching a playing clip, a loop, a frame across the wrap, reverse,
+  ping-pong, once, `minWeight`, seeks, the unregistration and the listener's removal).
+
+Verification (2026-12-09): `yarn verify:scenes`, every scene × the six configurations, WebGPU in
+the Windows Chrome 157 (AMD RDNA 3): 397 passed, 4 failed. Three were `skinnedBounds`' snapshots
+(its models play clips since step 2; no console errors). The fourth, `exampleEcs`' snapshot
+(first `mainThread`, then `workerMsg` on its re-runs, the cubes' spin a fraction of a frame
+apart), is the worker message path's timing, not this phase's: Phase 2's last commit (4fe8d6da)
+gives the same difference (mean 0.215, 0.32 %). `yarn verify:scenes --only
+skinnedBounds,exampleEcs --update` recorded the eight runs, and a plain run of `skinnedBounds`
+matched them on all four configurations (the test bridge's fixed frames drive the animation
+clock). The bench re-run on the real evaluator stays Phase 5 step 4's.
+
+Found for Phase 4:
+
+- **A prop has no instance yet.** The skin spawn (and so `ANIMATION`, the player, the
+  evaluator) runs only for an import whose skins have primitives; `treasureChest` has no skin,
+  so its spawn makes plain mesh entities and its clips aren't played. Its extraction is there
+  (its rig: the animated nodes, `Body` and the lid, with their ancestors; its 3 clips), so Phase
+  4's prop spawn binds the clips to that rig as an instance does (`bindClip`, the accumulator,
+  `resolvePose`) and writes the animated nodes' poses into their entities (a kinematic body's
+  target at `APP_PHYSICS_STEP` from the step index, E6; a render-time transform without a
+  collider). `computeRigWorldMatrices` gives the nodes' matrices in the import root's space.
+- **A plain mesh's morph targets** (a prop's) aren't weighed: `morphMeshes` are the skinned
+  instance's only. The prop spawn maps them as `AnimationSpawn.ts` does (`primitiveNodes`).
+- The clip player's functions take an `ANIMATION` entity; a prop's instance on the same
+  component (its `bones` empty, its nodes' entities beside them) would let `playClip` and the
+  notifies serve props unchanged.
+
 ### Phase 4: Prop animation (E6)
 
 The chest: its lid's collider a kinematic body following the clip at the step, on both worker
 targets; a character standing on the lid rides it. A test of the step sampling.
+
+The design (step 1, 2026-12-09):
+
+- **What the chest is, as encoded.** The scene's one root `Body` (no mesh) holds `Lid` (the hinge,
+  at (0, 0.42, -0.25)) and a pivot child carrying the body's mesh; `Lid` holds the lid's pivot
+  (the pipeline's `PIVOT` quantization: an animated node can't take the dequantization in its own
+  TRS). `getImportRoot` keeps `gltf.scene` (`Body` has a pivot), so `Body` isn't the import root
+  and `Rattle`'s body tracks are kept. The rig is `Body`, `Lid`. Both extracted primitives are
+  pivots, so `primitiveNodes` reads -1 for both (the pivot isn't in the rig), and the
+  manifest's transforms are `Body` × `Lid` for the lid and `Body` for the body (the pivot's
+  dequantization taken out: the registered geometry is dequantized into its source node's space).
+- **A piece** (the word for it in the code): a plain mesh entity of an animated import that
+  follows a rig node, its **anchor**, the node itself or its nearest ancestor in the rig.
+  - The extraction gets `primitiveAnchors: Int16Array` beside `primitiveNodes` (14 transferred
+    buffers): each primitive's anchor, walking up from its parsed object (a pivot passes to its
+    source node), -1 for none. `primitiveNodes` keeps its meaning (the morph slot's exact node).
+  - The piece's offset from its anchor comes from the manifest, not the rig:
+    `inverse(rest world of the anchor) × the primitive's transform`, made once per import and
+    shared (a `WeakMap` on the rig, as the bound clips). That holds for a pivot (identity), a mesh
+    node under an animated empty, and a node quantized in its own TRS (the manifest's transform
+    has the dequantization taken out; the rig's rest of that node doesn't).
+  - The same pieces serve a skinned import: a rigid mesh parented to a joint (a sword in a hand)
+    follows its joint, where today it stands in the bind pose.
+- **The instance** is `ANIMATION` as for a skin, so the player, the events and the notifies serve
+  props unchanged. `AnimationData` gets `pieces` (each: its entity, its anchor, its offset's 16
+  floats, whether it has a kinematic body) and `isSimulated`; a prop's `bones` and `skeletons`
+  are empty. Its root is the spawn's group, else a group entity of its own at the root transform
+  (`animationEntityId`, as for a skin); the pieces stay top-level entities (a body can't follow a
+  parent), each posed at root × anchor's rig matrix × offset. In a grouped spawn they're the
+  group's children (no physics there) and take the root-space pose.
+- **The seam** generalizes: `loadSpawnSkinsAsync` / `ImportSkinsSpawn` become
+  `loadSpawnInstanceAsync` / `ImportAnimationSpawn` (both `@internal`), with `pieces` (entity,
+  object, geometry index) beside the skinned `meshes`. The spawn loads it for an import whose skins
+  have primitives or one of whose spawned primitives has an anchor; the instance is made right
+  after the meshes, before the physics spawn (as now), and the physics spawn then tells it which
+  pieces got a body (`world.getRigidBody` on each piece's entity; an `ImportAnimationExtension`
+  call `attachBodies(rootEntityId, world)` after `spawnPhysics`).
+- **Two paths, chosen per instance:**
+  - **Render time** (no piece has a body): the animation system's evaluator, on the animation
+    clock, as a skinned instance. The pose's rig matrices give each piece's pose, written into its
+    Object3D (position, quaternion, scale; three's traversal composes it, as the interpolation
+    does for bodies) and its `TRANSFORM` (the authoritative pose gameplay code reads; its dirty
+    copy at the next `MAIN` writes the same values). A plain mesh with morph targets is weighed
+    as the skinned ones are (`morphMeshes`, through `primitiveNodes`, Phase 3's "Found for Phase
+    4").
+  - **Simulation** (E6: a piece has a kinematic body): the instance is posed at
+    `APP_PHYSICS_STEP` instead, by a step system the install registers at order -1 (after the
+    app's systems at 0, so a `playClip` in an app's step system starts in that step; before the
+    character brains at -5 and controllers at -10, so a character reads the prop's motion for the
+    step it moves in; the toolkit's `MovingPlatform` is at -100, whose velocities are constant per
+    segment). Its playbacks advance by the fixed timestep × their speed per sub-step (times,
+    fades, loops: the same `advancePlaybacks`, `stepDelta` the timestep), so its clip time is a
+    function of the steps since `playClip`: deterministic on every visit and in both worker
+    targets (the commands are captured per sub-step). A body piece gets
+    `setNextKinematicTranslation` / `Rotation` from the pose of the end of that sub-step, so the
+    physics sync and the interpolation move its mesh (the evaluator never writes it). The root's
+    pose is read from its `TRANSFORM` at the step.
+  - A body piece's body must be `POS_BASED`: a `DYNAMIC` or `FIXED` body on an animated node is
+    warned and left to physics (the clip doesn't move it), and so is a body whose collider group
+    (`index`) spans pieces of different anchors (they'd move rigidly with one). A headless body (an
+    animated node with `isPhysObj` and no `keepMesh`) has no mesh entity, so no piece: warned
+    (a follow-up if one is needed). A body takes no scale: an anchor's animated scale moves its
+    mesh, not its collider.
+  - **Riding:** each body piece carries the moving platform's user data the dynamic character
+    reads (`Platform.ts`): `isMovingPlatform`, `velo` and `angVelo` from its pose's change over the
+    sub-step (the hinge's velocity and the lid's turn: the character's floor velocity is `velo` +
+    `angVelo` × its flat offset from the body, so a lid turning about x lifts what's on it by its
+    distance from the hinge), and `friction` (0 while it turns about y, else 0.8, as
+    `MovingPlatform` chooses). Written with `setUserData` only when they change (once to zero when
+    the prop stops).
+  - **The body-less pieces and morph meshes of a simulated instance** follow the pose between its
+    last two steps at the bodies' interpolation fraction, so a body-less `Body` stays on its lid's
+    interpolated body: the instance keeps the previous step's pose (`previousPose`, E5's buffer,
+    here for this), and a kernel seam beside the presentation clock gives the fraction and stamps
+    physics' interpolation shows this frame (`PresentationClock.ts`; physics' source is
+    `PhysicsInterpolation.ts`). Without physics interpolation (`NONE`) they take the newest step's.
+  - **Events and notifies** of a simulated instance are queued at its steps and told at the
+    frame's `ANIMATION` with the others (presentation, as Phase 3 step 4 has them). An app that
+    must act in the simulation on a clip's end counts steps itself; a step-time event is p384's.
+  - Calls from frame code (UI, a key) take effect at the next sub-step, as `MovingPlatform`'s
+    controls do; a scene's load code calls them before the release, so its first step plays them.
+- **The chest's colliders** come from `physicsParams` in the check scene's code (per geometry
+  index: `CONVEXHULL`, `POS_BASED`, `keepMesh`), so the p381 asset stays as built: a convex hull
+  follows the lid's barrel from the hinge forward, where a primitive would be centred on the hinge
+  (`ColliderBounds.ts`). Custom props in the GLB would work the same (the physics spawn reads
+  either), at the cost of every spawn of the chest needing `physics()`.
+- **What doesn't change:** a skinned instance's path, `playClip` & co. (their warnings say "an
+  animated instance"), the merge, LOD and decal refusals (a piece is a plain mesh: a moving piece
+  is left out of a spawn's `merge` as a moving physics node is, `movingNodes`; a render-time piece
+  is added to it).
+
+Steps:
+
+1. This design.
+2. The extraction's anchors, the seam, the prop instance and the render-time path (pieces posed on
+   the animation clock, a plain mesh's morph targets). Tests: `AnimationGLTF.test.ts` (the
+   anchors through a pivot and an empty), `AnimationSpawn.test.ts` (a node-animated import's
+   pieces, their offsets, a grouped spawn, a rigid mesh under a joint), `AnimationPlayer.test.ts`
+   (a piece posed by a clip under a moved root, a plain mesh's influences).
+3. The simulation path: `attachBodies`, the step system, the step clock, the kinematic targets,
+   the riding user data, the interpolation seam and the body-less pieces. Tests: the step sampling
+   (real Rapier on `MAIN_THREAD` and the worker harness, `PhysicsWorkerRequests.test.ts`'s fake
+   `Worker`: the body's pose after N steps equals the clip sampled at N × the timestep, the same in
+   both targets), the refusals, the user data's velocities against a finite difference, the
+   fraction seam.
+4. The check scene `propAnimation` (`src/app/scenes/propAnimation/`, a debug scene): ground, the
+   chest with its lid and body as kinematic bodies playing `Open` and `Close` in turn (a clip
+   event each), a JSON character (`beakedRunner`, no brain) standing on the lid and a dynamic
+   crate on its other half (the lid's motion reaches the probe's hash through it), a second chest without colliders playing `Rattle` (the render-time path), its
+   `scenes.config.ts` entry. Seen in the browser on both worker targets, `?physicsProbe=` on each
+   (the crate carries the hash), the character's path on `MAIN_THREAD`. Phase 4's end runs
+   `yarn verify:scenes`.
 
 ### Phase 5: Debug, measurement and the showcase
 

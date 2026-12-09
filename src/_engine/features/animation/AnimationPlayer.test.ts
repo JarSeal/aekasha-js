@@ -5,6 +5,11 @@ import { ComponentType } from '../../kernel/ecs/ECSCoreComponents';
 import type { TransferableAnimation } from './AnimationGLTF';
 import { animationRuntime } from './AnimationEvaluate';
 import {
+  onAnimationNotify,
+  registerClipNotifies,
+  unregisterClipNotifies,
+} from './AnimationNotifies';
+import {
   createAnimationPlayer,
   crossFadeTo,
   getBoneIndex,
@@ -396,5 +401,93 @@ describe('the clip player', () => {
     data.pose[1] = 99;
     run(1);
     expect(data.pose[1]).toBe(99);
+  });
+});
+
+describe('the clip notifies', () => {
+  const WALK = { importId: 'character', name: 'walk' };
+
+  /** Records the notifies told: `name@time` */
+  const listenNotifies = () => {
+    const told: string[] = [];
+    const off = onAnimationNotify(({ notify, time, entityId: id, clip }) => {
+      expect(id).toBe(entityId);
+      expect(clip).toBe('walk');
+      told.push(`${notify}@${time}`);
+    });
+    return { told, off };
+  };
+
+  afterEach(() => unregisterClipNotifies(WALK));
+
+  test('are told as the time passes them, across a loop, registered while it plays', () => {
+    const { told, off } = listenNotifies();
+    playClip(entityId, 'walk');
+    registerClipNotifies(WALK, [
+      { name: 'b', time: 0.6 },
+      { name: 'a', time: 0.1 },
+    ]);
+    run(5);
+    expect(told).toEqual(['a@0.1', 'b@0.6', 'a@0.1']);
+    // A frame across the wrap
+    told.length = 0;
+    setClipTime(entityId, 'walk', 0.75);
+    run(1, 0.5);
+    expect(told).toEqual(['a@0.1']);
+    off();
+  });
+
+  test('in reverse, on a ping-pong both ways, and a once clip once', () => {
+    registerClipNotifies(WALK, [
+      { name: 'a', time: 0.1 },
+      { name: 'b', time: 0.6 },
+    ]);
+    const { told, off } = listenNotifies();
+    playClip(entityId, 'walk', { speed: -1, from: 0.75 });
+    run(3);
+    expect(told).toEqual(['b@0.6', 'a@0.1']);
+
+    told.length = 0;
+    playClip(entityId, 'walk', { loop: 'PING_PONG', from: 0 });
+    run(8);
+    expect(told).toEqual(['a@0.1', 'b@0.6', 'b@0.6', 'a@0.1']);
+
+    told.length = 0;
+    playClip(entityId, 'walk', { loop: 'ONCE', from: 0 });
+    run(8);
+    expect(told).toEqual(['a@0.1', 'b@0.6']);
+    off();
+  });
+
+  test("need the clip's weight over their minWeight; a seek passes none", () => {
+    registerClipNotifies(WALK, [{ name: 'step', time: 0.1, minWeight: 0.5 }]);
+    const { told, off } = listenNotifies();
+    playClip(entityId, 'walk', { weight: 0.4 });
+    run(1);
+    expect(told).toEqual([]);
+    setClipWeight(entityId, 'walk', 0.6);
+    setClipTime(entityId, 'walk', 0.05);
+    run(1);
+    expect(told).toEqual(['step@0.1']);
+    setClipTime(entityId, 'walk', 0.05);
+    setClipTime(entityId, 'walk', 0.5);
+    pauseAnimation(entityId);
+    run(1);
+    expect(told).toEqual(['step@0.1']);
+    off();
+  });
+
+  test('stop with their unregistration and the listener removed', () => {
+    registerClipNotifies(WALK, [{ name: 'a', time: 0.1 }]);
+    const { told, off } = listenNotifies();
+    playClip(entityId, 'walk');
+    run(1);
+    unregisterClipNotifies(WALK);
+    run(4);
+    expect(told).toEqual(['a@0.1']);
+    registerClipNotifies(WALK, [{ name: 'a', time: 0.1 }]);
+    off();
+    run(4);
+    expect(told).toEqual(['a@0.1']);
   });
 });

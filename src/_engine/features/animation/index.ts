@@ -1,5 +1,11 @@
 export { animation } from './AnimationFeature';
 export {
+  onAnimationNotify,
+  registerClipNotifies,
+  unregisterClipNotifies,
+} from './AnimationNotifies';
+export type { AnimationNotifyEvent, ClipNotify } from './AnimationNotifies';
+export {
   crossFadeTo,
   getBoneIndex,
   getBoneWorldMatrix,

@@ -15,6 +15,7 @@ import type {
   AnimationLoop,
   ClipPlayback,
 } from './AnimationTypes';
+import { getClipNotifyList } from './AnimationNotifies';
 import { getAnimationRuntime } from './AnimationSystem';
 import { readClipDuration } from './ClipFormat';
 
@@ -109,6 +110,7 @@ const createPlayback = (data: AnimationData, ref: AnimationClipRef, caller: stri
     importId,
     animation: found.animation,
     clip: found.clip,
+    notifies: getClipNotifyList(importId, name),
     bound: null,
     loop: 'LOOP',
     inPlace: true,

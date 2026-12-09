@@ -101,6 +101,8 @@ export type ClipPlayback = {
   readonly importId: string;
   readonly animation: TransferableAnimation;
   readonly clip: TransferableClip;
+  /** The clip's notifies. */
+  readonly notifies: ClipNotifyList;
   /** The clip bound to the instance's rig, by the evaluator on its first use. */
   bound: BoundClip | null;
   loop: AnimationLoop;
@@ -110,6 +112,20 @@ export type ClipPlayback = {
   /** A `ONCE` clip at its end, holding its last pose. */
   ended: boolean;
   readonly values: Float64Array;
+};
+
+/**
+ * A clip's notifies, sorted by time (`registerClipNotifies`), kept per clip and held by its
+ * playbacks: a registration replaces its arrays in place.
+ * @internal
+ */
+export type ClipNotifyList = {
+  /** Each notify's time, seconds from the clip's start. */
+  times: Float64Array;
+  /** Each notify's weight the clip needs to be over. */
+  minWeights: Float64Array;
+  /** Each notify's name. */
+  names: string[];
 };
 
 /**
