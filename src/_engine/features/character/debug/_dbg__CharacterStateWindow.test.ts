@@ -55,6 +55,7 @@ import {
   _redoLastAction,
   _undoLastAction,
 } from '../../../debug/_dbg__UndoRedo';
+import { createCharacterStepEvents, pushCharacterStepEvent } from '../CharacterStepEvents';
 import { CHAR_CONFIG_LS_KEY } from './_dbg__CharacterConfigOverrides';
 import { _createCharacterStateWindowContent } from './_dbg__CharacterStateWindow';
 
@@ -266,5 +267,43 @@ describe('the Character state window', () => {
     expect(root.textContent).toContain('Character not found (deleted?)');
     expect(root.querySelector('.aekFolder')).toBeNull();
     await Promise.resolve();
+  });
+
+  it('shows the motion facts as lines, and flashes the event ring when an event comes (p384 G1)', () => {
+    const character = createCharacter();
+    const events = createCharacterStepEvents();
+    pushCharacterStepEvent(events, 'TAKE_OFF', 80, 5, 'IDLE');
+    pushCharacterStepEvent(events, 'STATE_ENTERED', 80, 0, 'JUMP');
+    pushCharacterStepEvent(events, 'STATE_ENTERED', 94, 0, 'FALL');
+    pushCharacterStepEvent(events, 'LAND', 98, -6.214, 'FALL');
+    Object.assign(character.controller.state, {
+      lastIntent: { moveX: 0, moveZ: -1, moveForward: -0, turn: 0.5, run: true, crouch: false },
+      events,
+      yawRate: Math.PI,
+      locomotionStateStep: 98,
+    });
+    const root = openWindow();
+    expect(getText(root, 'lastIntent')).toBe('move 0.00, -1.00 · fwd 0.00 · turn 0.50 · run');
+    // Newest first, three of them, aged from the shown snapshot (101): 101 - 1 - 98 steps
+    expect(getText(root, 'events')).toBe(
+      '(4) LAND -6.21 m/s, 2 steps (33 ms) ago; STATE_ENTERED FALL, 6 steps (100 ms) ago; ' +
+        'STATE_ENTERED JUMP, 20 steps (333 ms) ago'
+    );
+    expect(getText(root, 'yawRate')).toBe('3.142 rad/s (180.0°/s)');
+    expect(getText(root, 'locomotionStateStep')).toBe('2 steps (33 ms) ago');
+
+    // The refresh finds the same events: no flash; a new one flashes
+    update();
+    expect(getField(root, 'events').hasAttribute('data-flash')).toBe(false);
+    pushCharacterStepEvent(events, 'STATE_ENTERED', 100, 0, 'IDLE');
+    update();
+    expect(getText(root, 'events')).toMatch(/^\(5\) STATE_ENTERED IDLE, 0 steps/);
+    expect(getField(root, 'events').hasAttribute('data-flash')).toBe(true);
+
+    // Frozen, the ring is the freeze's copy: its items are mutated in place by the controller
+    root.querySelector<HTMLButtonElement>('[aria-label="Freeze updates"]')!.click();
+    pushCharacterStepEvent(events, 'TAKE_OFF', 100, 5, 'IDLE');
+    update();
+    expect(getText(root, 'events')).toMatch(/^\(5\) STATE_ENTERED IDLE/);
   });
 });

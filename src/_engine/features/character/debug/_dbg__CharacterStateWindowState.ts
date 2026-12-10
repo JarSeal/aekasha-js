@@ -140,18 +140,20 @@ export const getShownSource = (inst: StateWindowInstance, groupId: GroupId) => {
   return inst.character ? getGroupSource(inst.character, groupId) : NO_DATA;
 };
 
-/** A copy of a group's object deep enough for its rows: each value, an array's or an object's
- * one level down (a vector's components, an array's numbers). */
-const copyGroupSource = (source: Readonly<Record<string, unknown>>) => {
+/** A copy of a value's arrays and objects all the way down (a vector's components, a step event
+ * ring's items, mutated in place by the controller), the rest as it is. */
+const copyShownValue = (value: unknown): unknown => {
+  if (Array.isArray(value)) return value.map(copyShownValue);
+  if (!value || typeof value !== 'object') return value;
   const copy: Record<string, unknown> = {};
-  for (const key of Object.keys(source)) {
-    const value = source[key];
-    if (Array.isArray(value)) copy[key] = value.slice();
-    else if (value && typeof value === 'object') copy[key] = { ...value };
-    else copy[key] = value;
-  }
+  const obj = value as Record<string, unknown>;
+  for (const key of Object.keys(obj)) copy[key] = copyShownValue(obj[key]);
   return copy;
 };
+
+/** A copy of a group's object deep enough for its rows: every array and object in it. */
+const copyGroupSource = (source: Readonly<Record<string, unknown>>) =>
+  copyShownValue(source) as Record<string, unknown>;
 
 /** The three objects copied at the freeze (once, on the click). */
 export const copyFrozenData = (character: CharacterObject): FrozenData => ({

@@ -65,9 +65,16 @@ can use; `DynamicCharacter` stays for the player who wants physical movement and
 3. **Interaction with dynamic bodies:** the KCC pushes nothing by itself; how much push and how
    much a dynamic body pushes back (Rapier's `computedCollisions` plus impulses applied by the tick).
 4. **Locomotion states and facts:** which of the ten `LocomotionState`s it reports (no tumbling),
-   and the animation facts the dynamic controller gains in p384 (p380 D7: `lastIntent`, the
-   step-stamped event ring with take-off and landing speed, `yawRate`), so the animation graph
-   (p384, p385) works with both controllers.
+   and the animation facts the dynamic controller gained in p384 Phase 1 (p380 D7), so the
+   animation graph (p384, p385) works with both controllers. The contract is
+   `CharacterMotionFacts` (`CharacterTypes.ts`, on `aekasha/character`; its fields and how the
+   dynamic controller writes them: `src/_engine/features/character/CLAUDE.md`'s Motion facts):
+   this controller's `state` has `locomotionStateStep`, `lastIntent` (`clearIntentSubStep(intent,
+   state.lastIntent)`), `yawRate` (its own turn, not a platform's) and `events` (a ring from
+   `createCharacterStepEvents`, pushed with `pushCharacterStepEvent`: `TAKE_OFF` at the jump,
+   `LAND` from `JUMP` or `FALL` with the speed before the touch, `STATE_ENTERED`). What's left to
+   decide here: how it measures a landing's speed (a kinematic controller's own vertical speed
+   rather than a sensor's touch).
 5. **Debug tools:** the Character state window reads a controller's `state`, `config.values` and
    `internal` as property-grid folders (`getGroupSource`) and its gizmos draw `probes`, so this
    controller's three objects and probes plug into the same window (`src/_engine/features/character/CLAUDE.md`,

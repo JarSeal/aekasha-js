@@ -1,4 +1,4 @@
-Status: draft | not-implemented
+Status: in progress | Phase 1 implemented
 Category: Animation, Characters
 Epic: p380_animation-epic.md
 Blocks: p385_humanoid-locomotion-set.md, p386_upper-body-overlays.md, p387_animation-graph-editing.md, p383_animation-editor-view.md (its Phases 4-6)
@@ -182,7 +182,7 @@ stands on:
 
 ## Phases
 
-### Phase 1: The facts contract (G1)
+### Phase 1: The facts contract (G1) — done
 
 The fields in `DynamicCharacterData.ts`, written by the tick, the clear in `CharacterIntent.ts`
 copying into `lastIntent` first; tests; the gym's, top-down and course path hashes unchanged
@@ -254,6 +254,26 @@ section 2 compares against main's paths.
    - p421's open question 4: the contract is `CharacterMotionFacts`; its controller fills it.
    - This plan: Phase 1 done, its As built.
    The Hub's characters page gets the facts with the graph's section in Phase 6.
+
+As built (2026-12-10):
+
+- **Section 1:** as the steps say. `pushCharacterStepEvent(events, type, step, verticalSpeed,
+  state)` (the type first); `DEFAULT_STATE` leaves `events` out (each character makes its own
+  ring). The docs ratchet's counts grew (character 103 → 111 exports, the dynamic controller's
+  57 → 59, all documented): `yarn verify:baselines --update` records them in Phase 7.
+- **Section 2:** see its steps' As built notes (the `LAND` rule, the tests, the scene run).
+- **Section 3:** the state window's rows (`_dbg__CharacterStateRows.ts`): `yawRate` as
+  `RAD_PER_S` (`3.142 rad/s (180.0°/s)`), `locomotionStateStep` (and `internal`'s
+  `locomotionStateStartStep`, which had no format) as step stamps, and `TEXT_FORMATS`:
+  `lastIntent` one line that never flashes (a stick moves it every frame) and `events` the newest
+  three with their ages (`(4) LAND -6.21 m/s, 2 steps (33 ms) ago; …`), flashing when `written`
+  changes. **Found:** the freeze copied a group's values one level down, so a frozen window's
+  ring items were the live ones; `_dbg__CharacterStateWindowState.ts`' copy now goes all the way
+  down (`copyShownValue`; arrays and objects, once per freeze click). Tested in
+  `_dbg__CharacterStateWindow.test.ts` (the lines, the ring's flash, the freeze's copy).
+  `features/character/CLAUDE.md`: the tick's order, the Motion facts bullet, the window's rows
+  and the freeze's copy. p421's open question 4 names the contract and what it leaves to that
+  plan (how a kinematic controller measures a landing's speed).
 
 ### Phase 2: Layers, masks and machines in code
 
