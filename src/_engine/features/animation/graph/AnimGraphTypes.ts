@@ -1,7 +1,7 @@
 // The animation graph's definition (p384 Phase 2, p380's Graph structure and D11's names): Facts
 // and Vars, Body layers with their Bone masks, each layer's machine of AnimStates and its
-// Transition table. Written in code (`defineAnimGraph`) and, from Phase 4, as `*.animGraph.json`
-// with the same types. Types and one constant list: nothing here runs.
+// Transition table. Written in code (`defineAnimGraph`) or as `*.animGraph.json` with the same
+// types (Phase 4, `AnimationSchema.ts`). Types and one constant list: nothing here runs.
 import type { ClipNotify } from '../AnimationNotifies';
 import type { AnimationClipRef, AnimationLoop } from '../AnimationTypes';
 
@@ -345,6 +345,9 @@ export type ClipSlotDef = ClipDef | { variants: readonly ClipVariantDef[] };
  * both fill.
  */
 export type ClipSetDef = {
+  /** The import its clips named by a bare name are in (a clip library: `'ualHumanoid'`); without
+   * it, the instance's own import. A clip given as `{ importId, name }` names its own. */
+  importId?: string;
   /** The clips by slot name. */
   clips: Readonly<Record<string, ClipSlotDef>>;
 };

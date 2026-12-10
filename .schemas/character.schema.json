@@ -23,11 +23,14 @@
     "worldBounds": {
       "$ref": "#/definitions/__schema161"
     },
-    "__sourcePath": {
+    "animation": {
       "$ref": "#/definitions/__schema163"
     },
+    "__sourcePath": {
+      "$ref": "#/definitions/__schema168"
+    },
     "__saveData": {
-      "$ref": "#/definitions/__schema164"
+      "$ref": "#/definitions/__schema169"
     }
   },
   "required": [
@@ -35,7 +38,7 @@
     "visual"
   ],
   "additionalProperties": false,
-  "description": "A character as data: its controller, brain, visual and world bounds action. A scene places it in its characters.",
+  "description": "A character as data: its controller, brain, visual, world bounds action and animation. A scene places it in its characters.",
   "definitions": {
     "__schema0": {
       "type": "string",
@@ -1719,18 +1722,57 @@
       "description": "What happens to its entity when its body leaves the world bounds."
     },
     "__schema163": {
-      "type": "string",
-      "description": "Set by the gatherer: the JSON file the asset came from. Not written by hand."
+      "type": "object",
+      "properties": {
+        "graph": {
+          "$ref": "#/definitions/__schema164"
+        },
+        "clipSets": {
+          "$ref": "#/definitions/__schema165"
+        }
+      },
+      "required": [
+        "graph"
+      ],
+      "additionalProperties": false,
+      "description": "The character's animation graph and clip sets: its visual (an imported asset) is posed by the graph, its Facts filled by the character's state."
     },
     "__schema164": {
-      "description": "Per scene id, its save entries, newest first: the gatherer applies only the first, over the asset. Written by the debugger and the dev files.",
+      "type": "string",
+      "minLength": 1,
+      "description": "The animation graph's id (*.animGraph.json) that drives the visual."
+    },
+    "__schema165": {
+      "description": "Clip set ids (*.clipSet.json) filling the graph's slots, in priority order (the last over the others); each set's name is its id (setAnimationClipSet).",
       "allOf": [
         {
-          "$ref": "#/definitions/__schema165"
+          "$ref": "#/definitions/__schema166"
         }
       ]
     },
-    "__schema165": {
+    "__schema166": {
+      "type": "array",
+      "items": {
+        "$ref": "#/definitions/__schema167"
+      }
+    },
+    "__schema167": {
+      "type": "string",
+      "minLength": 1
+    },
+    "__schema168": {
+      "type": "string",
+      "description": "Set by the gatherer: the JSON file the asset came from. Not written by hand."
+    },
+    "__schema169": {
+      "description": "Per scene id, its save entries, newest first: the gatherer applies only the first, over the asset. Written by the debugger and the dev files.",
+      "allOf": [
+        {
+          "$ref": "#/definitions/__schema170"
+        }
+      ]
+    },
+    "__schema170": {
       "type": "object",
       "propertyNames": {
         "type": "string"
@@ -1763,23 +1805,26 @@
             "worldBounds": {
               "$ref": "#/definitions/__schema161"
             },
+            "animation": {
+              "$ref": "#/definitions/__schema163"
+            },
             "__meta": {
               "type": "object",
               "properties": {
                 "date": {
-                  "$ref": "#/definitions/__schema166"
-                },
-                "engineVersion": {
-                  "$ref": "#/definitions/__schema168"
-                },
-                "toolkitVersion": {
-                  "$ref": "#/definitions/__schema170"
-                },
-                "appVersion": {
                   "$ref": "#/definitions/__schema171"
                 },
+                "engineVersion": {
+                  "$ref": "#/definitions/__schema173"
+                },
+                "toolkitVersion": {
+                  "$ref": "#/definitions/__schema175"
+                },
+                "appVersion": {
+                  "$ref": "#/definitions/__schema176"
+                },
                 "author": {
-                  "$ref": "#/definitions/__schema172"
+                  "$ref": "#/definitions/__schema177"
                 }
               },
               "additionalProperties": false,
@@ -1790,54 +1835,54 @@
         }
       }
     },
-    "__schema166": {
+    "__schema171": {
       "description": "When the entry was saved: milliseconds since the UNIX epoch.",
       "allOf": [
         {
-          "$ref": "#/definitions/__schema167"
-        }
-      ]
-    },
-    "__schema167": {
-      "type": "number"
-    },
-    "__schema168": {
-      "description": "The engine's version when it was saved.",
-      "allOf": [
-        {
-          "$ref": "#/definitions/__schema169"
-        }
-      ]
-    },
-    "__schema169": {
-      "type": "string",
-      "pattern": "^\\d+\\.\\d+\\.\\d+$"
-    },
-    "__schema170": {
-      "description": "The toolkit's version when it was saved.",
-      "allOf": [
-        {
-          "$ref": "#/definitions/__schema169"
-        }
-      ]
-    },
-    "__schema171": {
-      "description": "The app's version when it was saved.",
-      "allOf": [
-        {
-          "$ref": "#/definitions/__schema169"
+          "$ref": "#/definitions/__schema172"
         }
       ]
     },
     "__schema172": {
-      "description": "Who saved the entry: git's user.name on the dev server's machine.",
+      "type": "number"
+    },
+    "__schema173": {
+      "description": "The engine's version when it was saved.",
       "allOf": [
         {
-          "$ref": "#/definitions/__schema173"
+          "$ref": "#/definitions/__schema174"
         }
       ]
     },
-    "__schema173": {
+    "__schema174": {
+      "type": "string",
+      "pattern": "^\\d+\\.\\d+\\.\\d+$"
+    },
+    "__schema175": {
+      "description": "The toolkit's version when it was saved.",
+      "allOf": [
+        {
+          "$ref": "#/definitions/__schema174"
+        }
+      ]
+    },
+    "__schema176": {
+      "description": "The app's version when it was saved.",
+      "allOf": [
+        {
+          "$ref": "#/definitions/__schema174"
+        }
+      ]
+    },
+    "__schema177": {
+      "description": "Who saved the entry: git's user.name on the dev server's machine.",
+      "allOf": [
+        {
+          "$ref": "#/definitions/__schema178"
+        }
+      ]
+    },
+    "__schema178": {
       "type": "string"
     }
   }

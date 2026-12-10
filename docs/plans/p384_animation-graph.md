@@ -246,6 +246,36 @@ stands on:
   whose `when` holds, else the first stop; a stop's end goes to `then`; `stopWhen` no longer
   holding in a stop enters the Phrase again (a start chosen anew). Rows from the Phrase leave
   from any part; `getAnimState` answers the Phrase's name, the debug views show its part.
+- **G18. The data assets by id** (Phase 4; amends G7's last clause): `*.animGraph.json`,
+  `*.clipSet.json` and `*.rig.json` are gathered like the other types, without `__saveData` (an
+  input map's way: a graph isn't tuned per scene; p387's editor writes the file). A scene's data
+  holds the ones it uses, resolved by id (`animGraphs`, `clipSets`: the scene's own lists, for its
+  code and its props, plus its characters'; `rigs`: one per listed import that has one), and
+  `setAnimationGraphAsync` and `setAnimationClipSet` take an id where they take a definition,
+  resolved in the current scene's data in every build (an id it lacks: false, warned, naming the
+  list to add it to). The development data's sections (every file, with its `__sourcePath`) serve
+  the debugger and p387, not the lookups, so an id doesn't work in development only. A rig is its
+  import's (`importedAsset`, one rig per import): an instance whose options give no `roles` takes
+  its import's rig's from the scene's data. A prop's graph is its code's
+  (`setAnimationGraphAsync(animationEntityId, 'chestGraph', { clipSets: { base: 'chest' } })`):
+  no `spawnImportedAsset` option, which would put animation's names into the kernel's spawn for
+  one line saved. p380 D5's other clip metadata isn't a clip set's: loop and speed are the
+  AnimState's, root motion modes aren't built (p385), tags have no reader yet. A clip set's
+  `importId` names the import its bare clip names are in (`{ importId: 'ualHumanoid', clips: {
+  idle: 'Idle_Loop' } }`; without it, the instance's own), in code too.
+- **G19. A JSON character's graph** (Phase 4): the character asset's `animation: { graph,
+  clipSets? }` (ids; a save entry's replaces it whole) needs an imported asset visual (its group
+  is the animated instance; any other visual is a gather error). The character feature imports no
+  animation code and the animation feature no character code (p380 D2), so the attach is
+  animation's own scene hook: its `assetsLoaded` (after character's, by the install order, so the
+  visuals exist; awaited, so the graph's chunk loads inside the load) attaches each such
+  character's instance, found by the character's id (its group's app id), with `anim:<id>` its
+  stream. The character's body is made later (its create starts in `objectsCreated` and resolves
+  in the settle), so that attach binds the character source to the instance's root entity: the
+  source looks for its `CHARACTER` component at each evaluation until it's there (one lookup a
+  frame, the Facts at their defaults meanwhile), an internal attach option the public
+  `setAnimationGraphAsync` doesn't have. Its code is a lazy chunk the hook loads for a scene
+  whose characters have `animation` (the install's group stays within its 2 KiB).
 
 ## Phases
 
@@ -863,10 +893,134 @@ As built:
 ### Phase 4: The data assets
 
 The three schemas, the gather (types, registries, closure, `.schemas/`, the dev index), a
-character asset's `animation` key (`CharacterSchema.ts`) and its spawn (`CharacterSceneSpawn.ts`
-gives the visual's import its graph); `readme.md`'s asset types. The code graphs of Phase 3 move to
-JSON, the code path stays.
+character asset's `animation` key and its attach (G19), the ids at runtime (G18);
+`readme.md`'s asset types. The showcase's code graph moves to JSON, the code path stays.
 A notify in a clip set is `{ name, time, minWeight? }` here; p379 adds an optional `bone` (its E11).
+Out of Phase 4: the create forms and editing (p387), the debug section (Phase 5), the gym's
+animated player and the toolkit's `humanoidLocomotion` graph and set (p385).
+
+1. **The schemas** (no gather yet):
+   - `features/animation/AnimationSchema.ts` (zod only, on `aekasha/schemas`, each field
+     `.describe`d for the JSON Schemas): `AnimGraphAssetSchema` (`$schema`, `id?` (default the
+     file name), `name?`, `description?`, `__sourcePath?`, then `AnimGraphDef`'s fields: Facts,
+     Vars, masks (an entry's `role` one of `BONE_ROLES`, `role` or `bone` exactly one), sync
+     groups, layers, AnimStates with the four motions, rows with the three kinds),
+     `ClipSetAssetSchema` (`id?`, `name?`, `importId?`, `clips`: a slot a clip name, `{ importId,
+     name }`, `{ clip, markers?, notifies? }` or `{ variants }`) and `RigAssetSchema` (`id?`,
+     `importedAsset`, `roles`: a strict object over `BONE_ROLES`, each a bone name). Shape only:
+     names, conditions and slots are the compile's and the gather's (Section 2).
+   - The types agree: a test asserts each schema's output type is assignable to `AnimGraphDef`,
+     `ClipSetDef` and `{ importedAsset: string; roles: BoneRoleMap }` (`expectTypeOf`), so a new
+     field in the types fails until the schema has it.
+   - `ClipSetDef.importId?` (G18): `AnimGraphTypes.ts`, `ClipSets.ts`' resolution (a bare name
+     in the set's `importId`, else the instance's own import), `defineClipSet`'s example; a test in
+     `ClipSets.test.ts`.
+   - `CharacterSchema.ts`: `animation?: { graph, clipSets? }` (`CharacterAnimationSchema`, ids, the
+     sets in priority order, each set's name its id) in `CHARACTER_OVERRIDE_FIELDS`, so the asset,
+     an inline one and a save entry take it; `SceneCharacterDef` carries it as written.
+   - `animationSchemaPart` (feature `animation`, in `AnimationSchema.ts`): the scene fields
+     `animGraphs` and `clipSets` (ids, each once), in `ENGINE_SCHEMA_PARTS` and the scene schema's
+     parts; the scene data's resolved types (`SceneAnimGraphDef`, `SceneClipSetDef`,
+     `SceneRigDef`: the asset with its id, no `$schema`) for the runtime.
+   - The three rig JSONs get their `$schema`.
+   - Tests (`AnimationSchema.test.ts`): the showcase's graph and sets as JSON pass; an unknown
+     key, a wrong kind, a mask entry with both `role` and `bone`, a role not in `BONE_ROLES`, a
+     marker without a time fail at their paths; `CharacterSchema.test.ts`: `animation` in an asset,
+     inline and in a save entry (replaced whole by `applyCharacterSaveEntry`).
+2. **The gather:**
+   - `gatheredJson.ts`: the suffixes `animGraph`, `clipSet`, `rig` with their schemas, in
+     `TYPES_WITH_ID_DEFAULT` and `TYPES_WITHOUT_SAVE_DATA`.
+   - `devTools/gather/animation.ts`, pass 1 after the imports and before the characters, each type
+     in its own id space: rigs (an `importedAsset` no import JSON has, or a second rig for one
+     import, fails; with the import's animation manifest from the run, a role's bone not among its
+     nodes fails), clip sets (an `importId` no import JSON has fails; with the import's manifest, a
+     clip it lacks, and a marker or notify outside the clip's duration, fail; a bare name without
+     the set's `importId` is the instance's import's, checked by the attach), graphs (each through
+     `compileAnimGraph`, its problems the file's errors with their paths: `devTools/
+     engineImports.test.ts` lists `AnimGraphCompile.ts`, which imports the condition, blend space
+     and Phrase modules and the seam's constants, three-free and ECS-free).
+   - Characters (`characters.ts`): `animation`'s graph and set ids known (the asset's and its save
+     entries'); `animation` with a visual that isn't an imported asset fails (G19); every slot the
+     graph names filled by its sets (an error naming the slots; a code character's `clips` aren't
+     data); a mask's role the visual's import's rig lacks, or no rig, warns.
+   - The scene pass: `sceneCharacters.ts` appends each character's graph and sets to the scene's
+     `animGraphs` and `clipSets` unless listed; then `sceneAnimation.ts` (before the imports)
+     writes the listed ids as their definitions, each once (an unknown id fails), appends each
+     set's named imports to `importedAssets`, and writes `rigs`: the rig of every import the scene
+     then lists that has one. A streaming scene keeps them in its base (the cells don't cut them).
+   - `animationSchemaPart` (moved here from Section 1: an exported part must be in
+     `ENGINE_SCHEMA_PARTS`, and its id lists must name gathered types for the Add to scene
+     dialog's `SCENE_ID_LISTS`, `createForms.test.ts`): the scene fields `animGraphs` and
+     `clipSets` (ids, each once) in `AnimationSchema.ts`, on `aekasha/schemas`, in
+     `ENGINE_SCHEMA_PARTS` (`engineSchemas.test.ts`' field list) and in `SCENE_ID_LISTS` (group
+     `ASSETS`); the three rig JSONs get their `$schema` once `.schemas/rig.schema.json` exists.
+   - The manifest: the part's fields put `animation`; a character with `animation` too
+     (`getCharacterFeatureIds`, as the terrain block's collider puts `physics`).
+   - The development data's `animGraphs`, `clipSets` and `rigs` sections (every file, its
+     `__sourcePath`); the dev index's `animGraph`, `clipSet` and `rig` rows; `.schemas/`'s three
+     files (`jsonSchemas.ts`).
+   - Tests (`devTools/gather/animation.test.ts`): each pass-1 error, a graph's compile error with
+     its path, the closure (a character's graph and sets in the scene's data once, a set's library
+     import appended, the rig written for the visual's import), the manifest, the two datas'
+     sections.
+3. **The runtime:**
+   - Ids (G18): `setAnimationGraphAsync(entityId, graph: AnimGraphDef | string, { clipSets?:
+     Record<name, ClipSetDef | string> })`, `setAnimationClipSet(entityId, name, set: ClipSetDef |
+     string | null)`, resolved through the current scene's data (`AnimationSceneData.ts`, the
+     feature's: the scene hooks keep the loading scene's `animGraphs`, `clipSets` and `rigs` by id
+     from `assetsLoaded`, dropped at its `exit`); `roles` from the instance's import's rig when not
+     given. The compile's cache keeps working: the data's definitions are the same objects on
+     every visit.
+   - JSON characters (G19): the feature's `assetsLoaded` hook loads `AnimationSceneSpawn.ts` (a
+     lazy chunk) for a scene whose characters have `animation` and attaches each, in their order,
+     awaited; a character whose visual's instance isn't found, or whose attach fails, is logged
+     naming the scene and left on the clip player. The attach's internal `characterFromRoot`
+     (`AnimGraphSeam.ts`, not on `SetAnimationGraphOptions`): `CharacterFacts.ts`' source unbound,
+     looking up `CHARACTER` on the instance's root each evaluation until it finds it.
+   - Tests: an id resolved, an id the scene doesn't list refused (warned with the list's name), a
+     set's `importId`, the rig's roles used for a mask; the hook on `AnimGraphTestRig.ts`'
+     character with a scene's data, its `CHARACTER` added a few frames later (the Facts at their
+     defaults, then the character's); `CharacterSceneSpawn.test.ts`: a JSON character with
+     `animation` on an imported visual (real Rapier, `MAIN_THREAD`) has its graph after the load.
+4. **The showcase in JSON, the check and the docs:**
+   - The graph row's graph and sets as JSON in the scene's folder
+     (`animationShowcaseWalkRun.animGraph.json`: the `INERTIALIZE` synced graph;
+     `animationShowcaseBase.clipSet.json` and `animationShowcaseTired.clipSet.json`, with
+     `importId`), listed in the scene's `animGraphs` and `clipSets`; the copies attached by id, the
+     other kinds and the unsynced one derived in code from the JSON definition (the code path
+     stays, as the bench's graph). `yarn verify:scenes --only animationShowcase`: every snapshot
+     and probe hash unchanged (the same graph and clips).
+   - A JSON character on a graph, through the character source (the review decides where: see
+     the stop's question).
+   - Docs: `features/animation/CLAUDE.md` (The animation graph: the assets, the ids, the scene
+     data, the JSON characters' attach), `features/character/CLAUDE.md` (Characters in JSON:
+     `animation`), `devTools/gather/CLAUDE.md` (the three types, the closure), the root
+     `CLAUDE.md` (the data pipeline's paragraph: a character's `animation` and its closure; the
+     suffix list), `readme.md`'s asset types; `yarn sbp` (the install's group within its budget,
+     the scene spawn's chunk), `yarn hub:build`; this plan's As built.
+
+As built:
+
+- **Section 1:** `features/animation/AnimationSchema.ts` (`AnimGraphAssetSchema`,
+  `ClipSetAssetSchema`, `RigAssetSchema`, their asset types and the scene data's
+  `SceneAnimGraphDef`, `SceneClipSetDef`, `SceneRigDef`, on `aekasha/schemas`; `SceneData`'s
+  `animGraphs`, `clipSets` and `rigs`, `Scene.ts`, by `import type`), with
+  `AnimationSchema.test.ts` (6); `ClipSetDef.importId` (`ClipSets.ts`' resolution and the
+  metadata's registration, 2 tests); the character's `animation` (`CharacterAnimationSchema`, in
+  `CHARACTER_OVERRIDE_FIELDS` and `CharacterFields`; 2 tests); `.schemas/`' character and scene
+  files written again. Differences:
+  - Each object's shape `satisfies Record<keyof TheType, z.ZodType>` (as the dynamic
+    controller's config), so a field added to a type or the schema alone fails the compile; the
+    test's `expectTypeOf(...).toExtend<AnimGraphDef>()` checks the values' types.
+  - The graph asset has `name` and `description` too (the dev index and the debug views).
+  - The clip unions are flat (a slot: a name, `{ importId, name }`, `{ clip, markers?,
+    notifies? }` or `{ variants }`), and `devTools/gather/gatheredJson.ts`' `expandUnionIssues`
+    now takes a union's strict-object branches with a key they don't know at their root as
+    mismatches when another branch has none, so a marker's missing `time` is shown at its path,
+    not as the slot's "Invalid input" (its test: `gatheredJson.test.ts`; one earlier case now
+    gets the better message).
+  - A role a rig doesn't know is shown with the 61 roles listed (zod's record key message).
+  - The scene part (`animGraphs`, `clipSets`) moved to Section 2 (its step says why).
 
 ### Phase 5: The debug section and the graph view (G8)
 

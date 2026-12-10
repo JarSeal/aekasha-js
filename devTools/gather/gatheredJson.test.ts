@@ -198,7 +198,23 @@ describe('expandUnionIssues', () => {
       z.strictObject({ a: z.number(), b: z.string().optional() }),
     ]);
     expect(messages(twoShapes, { a: 1, c: 1 })).toEqual([': Unrecognized key: "c"']);
-    // Branches failing differently stay the union's
-    expect(messages(twoShapes, { a: 1, b: 2 })).toEqual([': Invalid input']);
+    // A branch that knows every key over one that doesn't (p384 Phase 4)
+    expect(messages(twoShapes, { a: 1, b: 2 })).toEqual([
+      'b: Invalid input: expected string, received number',
+    ]);
+  });
+
+  test('takes strict objects with a key they don’t know as mismatches (p384 Phase 4)', () => {
+    const slot = z.union([
+      z.string(),
+      z.strictObject({ importId: z.string(), name: z.string() }),
+      z.strictObject({ clip: z.string(), markers: z.array(z.object({ time: z.number() })) }),
+      z.strictObject({ variants: z.array(z.string()) }),
+    ]);
+    expect(messages(slot, { clip: 'walk', markers: [{}] })).toEqual([
+      'markers.0.time: Invalid input: expected number, received undefined',
+    ]);
+    // Every branch refusing a key: the union's
+    expect(messages(slot, { clip: 'walk', variants: [] })).toEqual([': Invalid input']);
   });
 });

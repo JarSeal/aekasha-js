@@ -79,6 +79,9 @@ const readRef = (ref: AnimationClipRef, ownImportId: string) =>
 const readClip = (def: ClipDef, ownImportId: string) =>
   readRef(isClipObject(def) ? def.clip : def, ownImportId);
 
+/** Where a set's bare clip names are: its `importId`, else the instance's own import */
+const getSetImportId = (set: ClipSetDef, ownImportId: string) => set.importId ?? ownImportId;
+
 const listClips = (def: ClipSlotDef): readonly { clip: ClipDef; weight?: number }[] =>
   typeof def === 'object' && 'variants' in def ? def.variants : [{ clip: def }];
 
@@ -99,7 +102,11 @@ export const resolveClipSlots = (
   const problems: string[] = [];
   const resolved = slots.map((slot): ResolvedSlot => {
     let def: ClipSlotDef | undefined;
-    for (let k = sets.length - 1; k >= 0 && def === undefined; k--) def = sets[k].set.clips[slot];
+    let importId = ownImportId;
+    for (let k = sets.length - 1; k >= 0 && def === undefined; k--) {
+      def = sets[k].set.clips[slot];
+      if (def !== undefined) importId = getSetImportId(sets[k].set, ownImportId);
+    }
     def ??= clips?.[slot];
     if (def === undefined) {
       missing.push(slot);
@@ -109,7 +116,7 @@ export const resolveClipSlots = (
     if (!variants.length) problems.push(`the slot ${slot} has no variant`);
     return variants.map(({ clip, weight = 1 }) => {
       if (!(weight > 0)) problems.push(`a variant of the slot ${slot} is weighted ${weight}`);
-      return { ...readClip(clip, ownImportId), weight };
+      return { ...readClip(clip, importId), weight };
     });
   });
   if (missing.length) problems.unshift(`no clip for the slot(s) ${missing.join(', ')}`);
@@ -134,14 +141,15 @@ export const isSameSlot = (a: ResolvedSlot, b: ResolvedSlot) =>
  */
 export const registerClipSetMetadata = (sets: readonly NamedClipSet[], ownImportId: string) => {
   for (const { name: setName, set } of sets) {
+    const setImportId = getSetImportId(set, ownImportId);
     let imports = registeredSets.get(set);
-    if (imports?.has(ownImportId)) continue;
+    if (imports?.has(setImportId)) continue;
     if (!imports) registeredSets.set(set, (imports = new Set()));
-    imports.add(ownImportId);
+    imports.add(setImportId);
     for (const slotDef of Object.values(set.clips)) {
       for (const { clip } of listClips(slotDef)) {
         if (!isClipObject(clip) || (!clip.markers && !clip.notifies)) continue;
-        const { importId, name } = readClip(clip, ownImportId);
+        const { importId, name } = readClip(clip, setImportId);
         const key = clipKey(importId, name);
         const signature = JSON.stringify([clip.markers ?? null, clip.notifies ?? null]);
         const known = clipMetadata.get(key);

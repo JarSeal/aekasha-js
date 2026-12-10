@@ -1,0 +1,601 @@
+import { z } from 'zod';
+import { JsonSchemaRefSchema, SourcePathSchema } from '../../schemas/_SaveDataSchema';
+import {
+  BONE_ROLES,
+  type AnimFactDef,
+  type AnimGraphDef,
+  type AnimLayerDef,
+  type AnimPhraseDef,
+  type AnimPhraseStartDef,
+  type AnimPhraseStopDef,
+  type AnimStateDef,
+  type AnimTransitionDef,
+  type BoneMaskEntry,
+  type ClipSetDef,
+} from './graph/AnimGraphTypes';
+
+// p384 Phase 4 (G7, G18): the animation feature's data assets, `*.animGraph.json`,
+// `*.clipSet.json` and `*.rig.json`, with the types code writes (`AnimGraphTypes.ts`): each
+// object's shape `satisfies` its type's keys, so a field added to a type fails the compile until
+// it's here. Shape only: names, conditions and slots are checked by the graph's compile, which
+// the gatherer runs. Zod only (the type list `BONE_ROLES` aside).
+
+const name = (description: string) => z.string().min(1).describe(description);
+const seconds = (description: string) => z.number().nonnegative().describe(description);
+const TRANSITION_KINDS = ['CROSSFADE', 'INERTIALIZE', 'FROZEN'] as const;
+const kind = (description: string) => z.enum(TRANSITION_KINDS).optional().describe(description);
+
+/** A Fact's type and default (`AnimFactDef`) */
+const AnimFactSchema = z
+  .discriminatedUnion('type', [
+    z.strictObject({
+      type: z.literal('NUMBER'),
+      /** Its value until the game sets one (default 0). */
+      default: z.number().optional().describe('Its value until the game sets one (default 0).'),
+    }),
+    z.strictObject({
+      type: z.literal('BOOL'),
+      /** Its value until the game sets one (default false). */
+      default: z
+        .boolean()
+        .optional()
+        .describe('Its value until the game sets one (default false).'),
+    }),
+    z.strictObject({
+      type: z.literal('ENUM'),
+      /** Its names, compared in a condition quoted (`stance == 'CROUCH'`). */
+      names: z
+        .array(z.string().min(1))
+        .min(1)
+        .describe("Its names, compared in a condition quoted (stance == 'CROUCH')."),
+      /** Its value until the game sets one (default the first name). */
+      default: z
+        .string()
+        .optional()
+        .describe('Its value until the game sets one (default the first name).'),
+    }),
+    z.strictObject({ type: z.literal('TRIGGER') }),
+  ])
+  .describe(
+    "A Fact: NUMBER, BOOL, ENUM (one of its names) or TRIGGER (true for one evaluation after it's set)."
+  ) satisfies z.ZodType<AnimFactDef>;
+
+/** A Var's type and initial value (`AnimVarDef`) */
+const AnimVarSchema = z
+  .discriminatedUnion('type', [
+    z.strictObject({
+      type: z.literal('NUMBER'),
+      /** Its value at the start (default 0). */
+      initial: z.number().optional().describe('Its value at the start (default 0).'),
+    }),
+    z.strictObject({
+      type: z.literal('BOOL'),
+      /** Its value at the start (default false). */
+      initial: z.boolean().optional().describe('Its value at the start (default false).'),
+    }),
+    z.strictObject({ type: z.literal('TIMER') }),
+  ])
+  .describe(
+    "A Var: the graph's own NUMBER or BOOL, set by an AnimState's onEnter, or a TIMER (seconds since it was last set)."
+  );
+
+const MASK_ENTRY_SHAPE = {
+  /** The bone's role (the rig's roles name its bone). */
+  role: z
+    .enum(BONE_ROLES)
+    .optional()
+    .describe("The bone's role (the rig's *.rig.json names its bone). Give role or bone."),
+  /** The bone's name in the rig. */
+  bone: z.string().min(1).optional().describe("The bone's name in the rig. Give role or bone."),
+  /** The layer's weight on it, 0-1. */
+  weight: z.number().min(0).max(1).describe("The layer's weight on it, 0-1."),
+  /** Whether the bones below it take the same weight (default true). */
+  children: z
+    .boolean()
+    .optional()
+    .describe('Whether the bones below it take the same weight (default true).'),
+} satisfies Record<keyof BoneMaskEntry, z.ZodType>;
+
+/** A Bone mask's entry: a bone by role or name (exactly one), its weight and its children */
+const BoneMaskEntrySchema = z
+  .strictObject(MASK_ENTRY_SHAPE)
+  .superRefine((entry, ctx) => {
+    if ((entry.role === undefined) === (entry.bone === undefined)) {
+      ctx.addIssue({ code: 'custom', path: [], message: 'Give the bone by role or by bone, one.' });
+    }
+  })
+  .describe(
+    'A bone, by its role or its name, and the weight the layer has on it (and on its children); a later entry overrides an earlier one.'
+  );
+
+/** A clip slot at a point of a 1D blend space */
+const Blend1DPointSchema = z.strictObject({
+  /** The clip slot. */
+  slot: name('The clip slot.'),
+  /** Where on the parameter the clip plays alone. */
+  at: z.number().describe('Where on the parameter the clip plays alone.'),
+});
+
+/** A clip slot at a point of a 2D blend space */
+const Blend2DPointSchema = z.strictObject({
+  /** The clip slot. */
+  slot: name('The clip slot.'),
+  /** Where on the two parameters (x, y) the clip plays alone. */
+  at: z
+    .tuple([z.number(), z.number()])
+    .describe('Where on the two parameters (x, y) the clip plays alone.'),
+});
+
+/** The clips an AnimState or a Phrase's loop plays (`AnimClipMotionDef`) */
+const AnimClipMotionSchema = z
+  .union([
+    z.strictObject({
+      /** One clip slot. */
+      slot: name('One clip slot.'),
+    }),
+    z.strictObject({
+      /** Clips on one parameter, the two around its value blended. */
+      blend1D: z
+        .strictObject({
+          /** The parameter: a numeric Fact or Var. */
+          x: name('The parameter: a numeric Fact or Var.'),
+          /** The clips at their points. */
+          points: z.array(Blend1DPointSchema).min(1).describe('The clips at their points.'),
+        })
+        .describe('Clips on one parameter, the two around its value blended.'),
+    }),
+    z.strictObject({
+      /** Clips on two parameters, blended in the triangle of points around the value. */
+      blend2D: z
+        .strictObject({
+          /** The first parameter: a numeric Fact or Var. */
+          x: name('The first parameter: a numeric Fact or Var.'),
+          /** The second parameter. */
+          y: name('The second parameter: a numeric Fact or Var.'),
+          /** The clips at their points. */
+          points: z.array(Blend2DPointSchema).min(1).describe('The clips at their points.'),
+        })
+        .describe('Clips on two parameters, blended in the triangle of points around the value.'),
+    }),
+  ])
+  .describe('What it plays: one clip slot ({ slot }), a 1D blend space or a 2D one.');
+
+const PHRASE_START_SHAPE = {
+  /** The clip slot, played once. */
+  slot: name('The clip slot, played once.'),
+  /** When it's chosen (a condition); without one, always. */
+  when: z
+    .string()
+    .optional()
+    .describe("When it's chosen as the Phrase is entered (a condition); without one, always."),
+  /** Seconds of the switch into it (default: the row's that entered the Phrase). */
+  duration: seconds(
+    "Seconds of the switch into it (default: the row's that entered the Phrase)."
+  ).optional(),
+  /** The switch's kind (default: the row's). */
+  kind: kind("The switch's kind (default: the row's that entered the Phrase)."),
+  /** The phase it goes on into the loop at, 0-1 (default 1). */
+  exitPhase: z
+    .number()
+    .min(0)
+    .optional()
+    .describe('The phase it goes on into the loop at, 0-1 (default 1: its end).'),
+} satisfies Record<keyof AnimPhraseStartDef, z.ZodType>;
+
+const PHRASE_STOP_SHAPE = {
+  /** The clip slot, played once. */
+  slot: name('The clip slot, played once.'),
+  /** The marker of the Phrase's sync group it follows (the foot planted last). */
+  after: z
+    .string()
+    .min(1)
+    .optional()
+    .describe(
+      "The marker of the Phrase's sync group it follows (the foot planted last: 'footL'); without one, any."
+    ),
+  /** A further condition for choosing it. */
+  when: z.string().optional().describe('A further condition for choosing it.'),
+  /** Seconds of the switch into it (default: the Phrase's). */
+  duration: seconds("Seconds of the switch into it (default: the Phrase's).").optional(),
+  /** The switch's kind (default: the Phrase's). */
+  kind: kind("The switch's kind (default: the Phrase's)."),
+  /** The phase it goes on into `then` at, 0-1 (default 1). */
+  exitPhase: z
+    .number()
+    .min(0)
+    .optional()
+    .describe('The phase it goes on into then at, 0-1 (default 1: its end).'),
+} satisfies Record<keyof AnimPhraseStopDef, z.ZodType>;
+
+const PHRASE_SHAPE = {
+  /** Its starts, in the order they're tried. */
+  start: z
+    .array(z.strictObject(PHRASE_START_SHAPE))
+    .optional()
+    .describe("Its starts, in the order they're tried."),
+  /** Its loop. */
+  loop: AnimClipMotionSchema,
+  /** Its stops, in the order they're tried. */
+  stop: z
+    .array(z.strictObject(PHRASE_STOP_SHAPE))
+    .optional()
+    .describe("Its stops, in the order they're tried."),
+  /** When it stops (a condition). */
+  stopWhen: z.string().min(1).describe('When it stops (a condition).'),
+  /** The AnimState it goes to after its stop. */
+  then: name('The AnimState of its layer it goes to after its stop (or at once without stops).'),
+  /** Seconds of its own switches (default 0.2). */
+  duration: seconds(
+    'Seconds of its own switches: start to loop, into a stop, a stop to then (default 0.2).'
+  ).optional(),
+  /** Its own switches' kind (default `INERTIALIZE`). */
+  kind: kind("Its own switches' kind (default INERTIALIZE)."),
+} satisfies Record<keyof AnimPhraseDef, z.ZodType>;
+
+/** What an AnimState plays (`AnimMotionDef`): clips, or a Phrase */
+const AnimMotionSchema = z
+  .union([
+    AnimClipMotionSchema,
+    z.strictObject({
+      /** A start, a loop and a stop, as one AnimState. */
+      phrase: z
+        .strictObject(PHRASE_SHAPE)
+        .describe(
+          'A start, a loop and a stop as one AnimState: the first start whose when holds, the loop, the stop after the planted foot when stopWhen holds, then then.'
+        ),
+    }),
+  ])
+  .describe('What it plays: a clip slot, a 1D or 2D blend space, or a Phrase ({ phrase }).');
+
+const STATE_SHAPE = {
+  /** Its name, unique in its layer. */
+  name: name('Its name, unique in its layer (no ":").'),
+  /** What it plays. */
+  motion: AnimMotionSchema,
+  /** Its clips' speed: a number or a numeric Fact's or Var's name (default 1). */
+  speed: z
+    .union([z.number(), z.string().min(1)])
+    .optional()
+    .describe("Its clips' speed: a number or a numeric Fact's or Var's name (default 1)."),
+  /** How its clips go on at their end (default `LOOP`). */
+  loop: z
+    .enum(['LOOP', 'PING_PONG', 'ONCE'])
+    .optional()
+    .describe('How its clips go on at their end (default LOOP).'),
+  /** The Vars it sets when it's entered. */
+  onEnter: z
+    .record(z.string(), z.union([z.number(), z.boolean()]))
+    .optional()
+    .describe("The Vars it sets when it's entered (a TIMER restarts from the value)."),
+  /** Its sync group. */
+  sync: z
+    .string()
+    .min(1)
+    .optional()
+    .describe("Its sync group (the graph's syncGroups): its clips go by their markers."),
+} satisfies Record<keyof AnimStateDef, z.ZodType>;
+
+const TRANSITION_SHAPE = {
+  /** The AnimState it leaves, or `'*'`: any. */
+  from: name("The AnimState it leaves, or '*': any."),
+  /** The AnimState it enters. */
+  to: name('The AnimState it enters.'),
+  /** The condition; without one, it holds. */
+  when: z
+    .string()
+    .optional()
+    .describe(
+      "The condition over Facts, Vars, timeInState, phase and syncMarker ('speed > 0.2 && !isCrouching'); without one, it holds."
+    ),
+  /** Seconds the switch takes. */
+  duration: seconds('Seconds the switch takes.'),
+  /** How it switches (default `CROSSFADE`). */
+  kind: kind(
+    'How it switches: CROSSFADE (default, the two blended), INERTIALIZE (the new one at once, the difference decayed) or FROZEN (the old pose held and faded out).'
+  ),
+  /** Rows with a higher priority are tried first (default 0). */
+  priority: z
+    .number()
+    .optional()
+    .describe('Rows with a higher priority are tried first (default 0), then in order.'),
+  /** Seconds the layer must have been in `from` (default 0). */
+  minTimeInState: seconds(
+    'Seconds the layer must have been in from before it can fire (default 0).'
+  ).optional(),
+  /** The phase `from` must have reached, 0-1. */
+  exitPhase: z
+    .number()
+    .min(0)
+    .optional()
+    .describe("The phase from's clips must have reached before it can fire, 0-1."),
+} satisfies Record<keyof AnimTransitionDef, z.ZodType>;
+
+const LAYER_SHAPE = {
+  /** Its name, unique in the graph. */
+  name: name('Its name, unique in the graph.'),
+  /** Its Bone mask's name (default: every bone at 1). */
+  mask: z
+    .string()
+    .min(1)
+    .optional()
+    .describe("Its Bone mask's name in the graph's masks (default: every bone at 1)."),
+  /** `OVERRIDE` (default) or `ADDITIVE`. */
+  blend: z
+    .enum(['OVERRIDE', 'ADDITIVE'])
+    .optional()
+    .describe(
+      "OVERRIDE (default) replaces the pose under it by the mask's weight; ADDITIVE adds its difference from its reference."
+    ),
+  /** `LOCAL` (default) or `MESH`. */
+  space: z
+    .enum(['LOCAL', 'MESH'])
+    .optional()
+    .describe(
+      "Where its rotations blend: LOCAL (default) each bone's to its parent, MESH in the root's space."
+    ),
+  /** Its weight: a number or a numeric Fact's or Var's name (default 1). */
+  weight: z
+    .union([z.number().min(0).max(1), z.string().min(1)])
+    .optional()
+    .describe("Its weight over the layers under it, 0-1: a number or a Fact's or Var's name."),
+  /** An additive layer's reference pose. */
+  reference: z
+    .union([
+      z.literal('REST'),
+      z.strictObject({
+        /** The clip slot. */
+        slot: name('The clip slot.'),
+        /** Seconds into it. */
+        time: seconds('Seconds into it.'),
+      }),
+    ])
+    .optional()
+    .describe("An additive layer's reference pose: REST (default) or { slot, time }."),
+  /** The AnimState it starts in. */
+  entry: name('The AnimState it starts in.'),
+  /** Its AnimStates. */
+  states: z.array(z.strictObject(STATE_SHAPE)).min(1).describe('Its AnimStates.'),
+  /** Its Transition table. */
+  transitions: z
+    .array(z.strictObject(TRANSITION_SHAPE))
+    .optional()
+    .describe('Its Transition table: the rows tried by priority, then in order.'),
+} satisfies Record<keyof AnimLayerDef, z.ZodType>;
+
+const GRAPH_SHAPE = {
+  /** The Facts by name. */
+  facts: z.record(z.string(), AnimFactSchema).describe('The Facts by name: what the game gives.'),
+  /** The Vars by name. */
+  vars: z
+    .record(z.string(), AnimVarSchema)
+    .optional()
+    .describe("The Vars by name: the graph's own values."),
+  /** The Bone masks by name. */
+  masks: z
+    .record(z.string(), z.array(BoneMaskEntrySchema))
+    .optional()
+    .describe('The Bone masks by name: a weight per bone, by role or bone name.'),
+  /** The sync groups by name. */
+  syncGroups: z
+    .record(
+      z.string(),
+      z.strictObject({
+        /** The markers' names in their order in a cycle. */
+        markers: z
+          .array(z.string().min(1))
+          .min(1)
+          .describe("The markers' names in their order in a cycle; the first starts a cycle."),
+      })
+    )
+    .optional()
+    .describe("The sync groups by name: the markers their clips share (['footL', 'footR'])."),
+  /** The Body layers, the base first. */
+  layers: z
+    .array(z.strictObject(LAYER_SHAPE))
+    .min(1)
+    .describe('The Body layers, the base first (every bone, OVERRIDE).'),
+} satisfies Record<keyof AnimGraphDef, z.ZodType>;
+
+/**
+ * The animation graph asset (`*.animGraph.json`): an `AnimGraphDef` (its Facts and Vars, Bone
+ * masks, sync groups and Body layers) as data. A character's `animation` or a scene's
+ * `animGraphs` names it by id.
+ */
+export const AnimGraphAssetSchema = z
+  .strictObject({
+    /** The JSON Schema an editor validates the file with. */
+    $schema: JsonSchemaRefSchema.optional(),
+    /** The graph's id: default the file name without `.animGraph.json`. */
+    id: z
+      .string()
+      .min(1)
+      .optional()
+      .describe("The graph's id: default the file name without .animGraph.json."),
+    /** A display name. */
+    name: z.string().optional().describe('A display name (the debug tools show it).'),
+    /** What it's for. */
+    description: z.string().optional().describe("What it's for."),
+    ...GRAPH_SHAPE,
+    /** Set by the gatherer: the file it came from. */
+    __sourcePath: SourcePathSchema.optional(),
+  })
+  .describe(
+    'An animation graph: its Facts and Vars, Bone masks, sync groups and Body layers, each a machine of AnimStates and its Transition table.'
+  );
+
+/** An animation graph asset JSON ({@link AnimGraphAssetSchema}). */
+export type AnimGraphAsset = z.infer<typeof AnimGraphAssetSchema>;
+
+// The clip unions are flat (no union in a union): the gather shows the issues of the one branch
+// whose keys an object has, which a nested union would hide behind its own "Invalid input"
+
+/** A clip by its name in the set's import (else the instance's) */
+const ClipNameSchema = z
+  .string()
+  .min(1)
+  .describe("A clip's name in the set's importId (else the instance's own import).");
+
+/** A clip of a named import */
+const ClipOfImportSchema = z
+  .strictObject({
+    /** The import the clip is in. */
+    importId: name('The import the clip is in.'),
+    /** The clip's name. */
+    name: name("The clip's name."),
+  })
+  .describe('A clip of a named import: { importId, name }.');
+
+/** A clip and its metadata: `{ clip, markers?, notifies? }` */
+const ClipWithMetadataSchema = z
+  .strictObject({
+    /** Which clip it is. */
+    clip: z
+      .union([ClipNameSchema, ClipOfImportSchema])
+      .describe("The clip: its name in the set's importId, or { importId, name }."),
+    /** Its sync markers. */
+    markers: z
+      .array(
+        z.strictObject({
+          /** Its name, one of a sync group's markers. */
+          name: name("Its name, one of a sync group's markers."),
+          /** Seconds from the clip's start. */
+          time: seconds("Seconds from the clip's start."),
+        })
+      )
+      .optional()
+      .describe("Its sync markers (a foot down): the clip's, whichever set names them."),
+    /** Its notifies. */
+    notifies: z
+      .array(
+        z.strictObject({
+          /** The listener's `notify`. */
+          name: name("What it's called: onAnimationNotify's notify."),
+          /** Seconds from the clip's start. */
+          time: seconds("Seconds from the clip's start."),
+          /** The clip's weight it needs to be told (default 0). */
+          minWeight: z
+            .number()
+            .min(0)
+            .max(1)
+            .optional()
+            .describe("The clip's weight it needs to be told (default 0: any weight over 0)."),
+        })
+      )
+      .optional()
+      .describe("Its notifies: the clip's, whichever set names them."),
+  })
+  .describe('A clip with its sync markers and notifies.');
+
+/** A clip as a variant takes it (`ClipDef`) */
+const ClipDefSchema = z
+  .union([ClipNameSchema, ClipOfImportSchema, ClipWithMetadataSchema])
+  .describe('A clip: its name, { importId, name }, or { clip, markers, notifies }.');
+
+/** A slot: a clip, or variants (`ClipSlotDef`) */
+const ClipSlotSchema = z
+  .union([
+    ClipNameSchema,
+    ClipOfImportSchema,
+    ClipWithMetadataSchema,
+    z.strictObject({
+      /** The clips, one drawn each time an AnimState playing the slot starts. */
+      variants: z
+        .array(
+          z.strictObject({
+            /** The variant's clip, with its metadata. */
+            clip: ClipDefSchema,
+            /** Its weight among the variants (default 1). */
+            weight: z
+              .number()
+              .positive()
+              .optional()
+              .describe('Its weight among the variants (default 1).'),
+          })
+        )
+        .min(1)
+        .describe(
+          'The clips, one drawn each time an AnimState playing the slot starts (from the seeded stream anim:<id>).'
+        ),
+    }),
+  ])
+  .describe(
+    'A clip (its name, { importId, name }, or { clip, markers, notifies }), or { variants }.'
+  );
+
+const CLIP_SET_SHAPE = {
+  /** The import its bare clip names are in. */
+  importId: z
+    .string()
+    .min(1)
+    .optional()
+    .describe(
+      "The import its clips named by a bare name are in (a clip library); without it, the instance's own."
+    ),
+  /** The clips by slot name. */
+  clips: z.record(z.string(), ClipSlotSchema).describe('The clips by slot name.'),
+} satisfies Record<keyof ClipSetDef, z.ZodType>;
+
+/**
+ * The clip set asset (`*.clipSet.json`): a `ClipSetDef` (clips by slot, with their sync markers,
+ * notifies and variants) as data. A character's `animation` or a scene's `clipSets` names it by
+ * id.
+ */
+export const ClipSetAssetSchema = z
+  .strictObject({
+    /** The JSON Schema an editor validates the file with. */
+    $schema: JsonSchemaRefSchema.optional(),
+    /** The set's id: default the file name without `.clipSet.json`. */
+    id: z
+      .string()
+      .min(1)
+      .optional()
+      .describe("The set's id: default the file name without .clipSet.json."),
+    /** A display name. */
+    name: z.string().optional().describe('A display name (the debug tools show it).'),
+    ...CLIP_SET_SHAPE,
+    /** Set by the gatherer: the file it came from. */
+    __sourcePath: SourcePathSchema.optional(),
+  })
+  .describe(
+    "A clip set: clips by slot name, filling an animation graph's slots, with their sync markers, notifies and variants."
+  );
+
+/** A clip set asset JSON ({@link ClipSetAssetSchema}). */
+export type ClipSetAsset = z.infer<typeof ClipSetAssetSchema>;
+
+/**
+ * The rig asset (`*.rig.json`): an imported asset's bone name per humanoid role, so a graph's
+ * Bone masks by role work on its skeleton. One per import; an instance of it takes its roles.
+ */
+export const RigAssetSchema = z
+  .strictObject({
+    /** The JSON Schema an editor validates the file with. */
+    $schema: JsonSchemaRefSchema.optional(),
+    /** The rig's id: default the file name without `.rig.json`. */
+    id: z
+      .string()
+      .min(1)
+      .optional()
+      .describe("The rig's id: default the file name without .rig.json."),
+    /** The imported asset whose skeleton it describes. */
+    importedAsset: name('The imported asset whose skeleton it describes (one rig per import).'),
+    /** Its bone's name per role; a role the rig lacks is left out. */
+    roles: z
+      .partialRecord(z.enum(BONE_ROLES), z.string().min(1))
+      .describe("Its bone's name per humanoid role (HIPS, SPINE_1, …); a role it lacks left out."),
+    /** Set by the gatherer: the file it came from. */
+    __sourcePath: SourcePathSchema.optional(),
+  })
+  .describe("A rig: an imported asset's bone name per humanoid role, for Bone masks by role.");
+
+/** A rig asset JSON ({@link RigAssetSchema}). */
+export type RigAsset = z.infer<typeof RigAssetSchema>;
+
+/** A graph as a scene's data holds it, resolved by the gatherer: the asset with its id. */
+export type SceneAnimGraphDef = Omit<AnimGraphAsset, '$schema' | 'id'> & { id: string };
+
+/** A clip set as a scene's data holds it, resolved by the gatherer: the asset with its id. */
+export type SceneClipSetDef = Omit<ClipSetAsset, '$schema' | 'id'> & { id: string };
+
+/** A rig as a scene's data holds it (one per import the scene lists that has one). */
+export type SceneRigDef = Omit<RigAsset, '$schema' | 'id'> & { id: string };

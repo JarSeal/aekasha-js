@@ -26,6 +26,7 @@ import {
   clearClipSetMetadata,
   getClipMarkers,
   isSameSlot,
+  registerClipSetMetadata,
   resolveClipSlots,
   type NamedClipSet,
 } from './ClipSets';
@@ -102,6 +103,25 @@ describe('the slots', () => {
     );
     expect(slots).toEqual([
       [{ importId: 'other', name: 'lean', weight: 1 }],
+      [{ importId: 'character', name: 'walk', weight: 1 }],
+    ]);
+  });
+
+  test("a set's bare names in its importId, the clips' in the instance's own import", () => {
+    const library: NamedClipSet = {
+      name: 'library',
+      set: {
+        importId: 'library',
+        clips: {
+          idle: { variants: [{ clip: 'idle' }, { clip: { importId: 'other', name: 'wave' } }] },
+        },
+      },
+    };
+    expect(resolveClipSlots(['idle', 'walk'], { walk: 'walk' }, [library], 'character')).toEqual([
+      [
+        { importId: 'library', name: 'idle', weight: 1 },
+        { importId: 'other', name: 'wave', weight: 1 },
+      ],
       [{ importId: 'character', name: 'walk', weight: 1 }],
     ]);
   });
@@ -290,5 +310,22 @@ describe("the clips' markers and notifies", () => {
     run(4);
     expect(notifies).toEqual(['walk:step', 'walk:step']);
     off();
+  });
+
+  test("a set's importId names its clips' metadata", () => {
+    registerClipSetMetadata(
+      [
+        {
+          name: 'library',
+          set: {
+            importId: 'library',
+            clips: { walk: { clip: 'walk', markers: [{ name: 'footL', time: 0.2 }] } },
+          },
+        },
+      ],
+      'character'
+    );
+    expect(getClipMarkers('library', 'walk')).toEqual([{ name: 'footL', time: 0.2 }]);
+    expect(getClipMarkers('character', 'walk')).toBeNull();
   });
 });

@@ -1,0 +1,193 @@
+import { describe, expect, expectTypeOf, it } from 'vitest';
+import type { z } from 'zod';
+import { expandUnionIssues } from '../../../../devTools/gather/gatheredJson';
+import { AnimGraphAssetSchema, ClipSetAssetSchema, RigAssetSchema } from './AnimationSchema';
+import type { AnimGraphDef, BoneRoleMap, ClipSetDef } from './graph/AnimGraphTypes';
+
+// p384 Phase 4: the animation assets' schemas. The gather's own tests are
+// devTools/gather/animation.test.ts.
+
+/** The issues the gather would log for a JSON, as `path: message` lines */
+const getIssues = (schema: z.ZodType, value: unknown) => {
+  const result = schema.safeParse(value);
+  if (result.success) return [];
+  return expandUnionIssues(result.error.issues).map(
+    (issue) => `${issue.path.join('.')}: ${issue.message}`
+  );
+};
+
+/** Every motion, a Phrase, a masked additive layer, the Facts' and Vars' types */
+const GRAPH = {
+  $schema: '../../../.schemas/animGraph.schema.json',
+  name: 'Walk and run',
+  facts: {
+    speed: { type: 'NUMBER' },
+    isGrounded: { type: 'BOOL', default: true },
+    stance: { type: 'ENUM', names: ['STAND', 'CROUCH'], default: 'STAND' },
+    land: { type: 'TRIGGER' },
+    lean: { type: 'NUMBER', default: 0 },
+  },
+  vars: { fromIdle: { type: 'BOOL', initial: true }, idleTime: { type: 'TIMER' } },
+  masks: {
+    upper: [
+      { role: 'SPINE_1', weight: 1 },
+      { bone: 'hand_l', weight: 0, children: false },
+    ],
+  },
+  syncGroups: { feet: { markers: ['footL', 'footR'] } },
+  layers: [
+    {
+      name: 'base',
+      entry: 'idle',
+      states: [
+        { name: 'idle', motion: { slot: 'idle' }, onEnter: { fromIdle: true, idleTime: 0 } },
+        {
+          name: 'walk',
+          sync: 'feet',
+          speed: 'lean',
+          motion: {
+            phrase: {
+              start: [{ slot: 'walkStart', when: 'fromIdle', exitPhase: 0.9 }],
+              loop: { blend1D: { x: 'speed', points: [{ slot: 'walk', at: 1 }] } },
+              stop: [{ slot: 'walkStopL', after: 'footL', kind: 'FROZEN' }],
+              stopWhen: 'speed < 0.1',
+              then: 'idle',
+              duration: 0.25,
+              kind: 'INERTIALIZE',
+            },
+          },
+        },
+        {
+          name: 'strafe',
+          loop: 'PING_PONG',
+          motion: {
+            blend2D: {
+              x: 'speed',
+              y: 'lean',
+              points: [
+                { slot: 'idle', at: [0, 0] },
+                { slot: 'walk', at: [1, 0] },
+                { slot: 'walkLeft', at: [0, 1] },
+              ],
+            },
+          },
+        },
+      ],
+      transitions: [
+        { from: 'idle', to: 'walk', when: 'speed > 0.2', duration: 0.2 },
+        { from: '*', to: 'idle', when: "stance == 'CROUCH'", duration: 0, priority: 2 },
+        { from: 'walk', to: 'strafe', duration: 0.3, minTimeInState: 1, exitPhase: 0.5 },
+      ],
+    },
+    {
+      name: 'lean',
+      mask: 'upper',
+      blend: 'ADDITIVE',
+      space: 'MESH',
+      weight: 'lean',
+      reference: { slot: 'leanRef', time: 0 },
+      entry: 'lean',
+      states: [{ name: 'lean', motion: { slot: 'lean' } }],
+    },
+  ],
+};
+
+describe('AnimGraphAssetSchema', () => {
+  it('takes every part of a graph', () => {
+    expect(getIssues(AnimGraphAssetSchema, GRAPH)).toEqual([]);
+  });
+
+  it('has the types’ shapes (a schema’s output is the code’s definition)', () => {
+    expectTypeOf<z.output<typeof AnimGraphAssetSchema>>().toExtend<AnimGraphDef>();
+    expectTypeOf<z.output<typeof ClipSetAssetSchema>>().toExtend<ClipSetDef>();
+    expectTypeOf<z.output<typeof RigAssetSchema>>().toExtend<{
+      importedAsset: string;
+      roles: BoneRoleMap;
+    }>();
+  });
+
+  it('refuses an unknown key, a wrong kind and a bad mask entry at their paths', () => {
+    const layer = GRAPH.layers[0];
+    const withBase = (base: object) => ({ ...GRAPH, layers: [{ ...layer, ...base }] });
+    expect(getIssues(AnimGraphAssetSchema, { ...GRAPH, extra: 1 })).toEqual([
+      ': Unrecognized key: "extra"',
+    ]);
+    expect(
+      getIssues(
+        AnimGraphAssetSchema,
+        withBase({ transitions: [{ from: 'idle', to: 'walk', duration: 0.2, kind: 'SNAP' }] })
+      )
+    ).toEqual([
+      'layers.0.transitions.0.kind: Invalid option: expected one of "CROSSFADE"|"INERTIALIZE"|"FROZEN"',
+    ]);
+    expect(
+      getIssues(AnimGraphAssetSchema, {
+        ...GRAPH,
+        masks: {
+          both: [{ role: 'HIPS', bone: 'pelvis', weight: 1 }],
+          neither: [{ weight: 1 }],
+          unknown: [{ role: 'TAIL', weight: 1 }],
+        },
+      })
+    ).toEqual([
+      'masks.both.0: Give the bone by role or by bone, one.',
+      'masks.neither.0: Give the bone by role or by bone, one.',
+      expect.stringMatching(/^masks\.unknown\.0\.role: Invalid option: expected one of "ROOT"/),
+    ]);
+    expect(getIssues(AnimGraphAssetSchema, { ...GRAPH, layers: [] })).toEqual([
+      'layers: Too small: expected array to have >=1 items',
+    ]);
+  });
+});
+
+describe('ClipSetAssetSchema', () => {
+  it('takes clips by name or import, with markers, notifies and variants', () => {
+    expect(
+      getIssues(ClipSetAssetSchema, {
+        importId: 'ualHumanoid',
+        clips: {
+          idle: { variants: [{ clip: 'Idle_Loop', weight: 2 }, { clip: 'Idle_LookAround_Loop' }] },
+          walk: {
+            clip: 'Walk_Fwd_Loop',
+            markers: [
+              { name: 'footL', time: 0 },
+              { name: 'footR', time: 0.667 },
+            ],
+            notifies: [{ name: 'step', time: 0.1, minWeight: 0.5 }],
+          },
+          walkStart: { importId: 'ualHumanoid_gapClips', name: 'Walk_Start_Fwd' },
+        },
+      })
+    ).toEqual([]);
+  });
+
+  it('refuses a marker without a time, a variant weighted 0 and no variants', () => {
+    expect(
+      getIssues(ClipSetAssetSchema, {
+        clips: {
+          walk: { clip: 'walk', markers: [{ name: 'footL' }] },
+          idle: { variants: [{ clip: 'idle', weight: 0 }] },
+          run: { variants: [] },
+        },
+      })
+    ).toEqual([
+      'clips.walk.markers.0.time: Invalid input: expected number, received undefined',
+      'clips.idle.variants.0.weight: Too small: expected number to be >0',
+      'clips.run.variants: Too small: expected array to have >=1 items',
+    ]);
+  });
+});
+
+describe('RigAssetSchema', () => {
+  it('takes bone names by role, and refuses a role it doesn’t know', () => {
+    expect(
+      getIssues(RigAssetSchema, {
+        importedAsset: 'aekashaMannequin',
+        roles: { HIPS: 'pelvis', LEFT_FOOT: 'foot_l' },
+      })
+    ).toEqual([]);
+    expect(
+      getIssues(RigAssetSchema, { importedAsset: 'aekashaMannequin', roles: { TAIL: 'tail_01' } })
+    ).toEqual([expect.stringMatching(/^roles\.TAIL: Invalid option: expected one of "ROOT"/)]);
+  });
+});

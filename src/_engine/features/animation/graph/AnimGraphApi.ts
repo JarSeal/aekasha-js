@@ -116,17 +116,15 @@ export const defineAnimGraph = <const T extends AnimGraphDef>(
  * ```ts
  * import { defineClipSet } from 'aekasha/animation';
  *
- * const ual = (name: string) => ({ importId: 'ualHumanoid', name });
+ * // Its bare clip names are the ualHumanoid library's
  * const unarmed = defineClipSet({
+ *   importId: 'ualHumanoid',
  *   clips: {
  *     idle: {
- *       variants: [
- *         { clip: ual('Idle_Loop'), weight: 3 },
- *         { clip: ual('Idle_LookAround_Loop') },
- *       ],
+ *       variants: [{ clip: 'Idle_Loop', weight: 3 }, { clip: 'Idle_LookAround_Loop' }],
  *     },
  *     walk: {
- *       clip: ual('Walk_Fwd_Loop'),
+ *       clip: 'Walk_Fwd_Loop',
  *       markers: [
  *         { name: 'footL', time: 0.03 },
  *         { name: 'footR', time: 0.7 },

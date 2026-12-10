@@ -1,4 +1,17 @@
 export type { ColorJSON, CoreEntityOpts, DebugData, ShadowQuality } from './_HelperSchemas';
+export {
+  AnimGraphAssetSchema,
+  ClipSetAssetSchema,
+  RigAssetSchema,
+} from '../features/animation/AnimationSchema';
+export type {
+  AnimGraphAsset,
+  ClipSetAsset,
+  RigAsset,
+  SceneAnimGraphDef,
+  SceneClipSetDef,
+  SceneRigDef,
+} from '../features/animation/AnimationSchema';
 export { CoreEntityOptsSchema } from './_HelperSchemas';
 export { MetaSchema } from './_SaveDataSchema';
 export {
