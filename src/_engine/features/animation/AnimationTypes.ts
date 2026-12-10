@@ -3,6 +3,7 @@
 import type * as THREE from 'three/webgpu';
 import type { TransferableAnimation, TransferableClip } from './AnimationGLTF';
 import type { BoundClip } from './ClipBinding';
+import type { AnimGraphInstance } from './graph/AnimGraphSeam';
 import type { RigidBodyAPI } from '../physics/types/PhysicsBodyTypes';
 
 /**
@@ -160,6 +161,12 @@ export type AnimationData = {
    * @internal
    */
   readonly player: AnimationPlayer;
+  /**
+   * The animation graph driving the instance (`setAnimationGraphAsync`), its clip player's calls
+   * refused meanwhile; none (null or left out) for a clip player's instance.
+   * @internal
+   */
+  graph?: AnimGraphInstance | null;
 };
 
 /**

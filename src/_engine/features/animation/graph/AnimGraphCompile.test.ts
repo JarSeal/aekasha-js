@@ -1,6 +1,7 @@
 import { describe, expect, test } from 'vitest';
 import { defineAnimGraph } from './AnimGraphApi';
-import { ANIM_MOTION, ANIM_VALUE_KIND, compileAnimGraph } from './AnimGraphCompile';
+import { ANIM_MOTION, compileAnimGraph } from './AnimGraphCompile';
+import { ANIM_VALUE_KIND } from './AnimGraphSeam';
 import type { AnimGraphDef } from './AnimGraphTypes';
 
 /** A base layer of idle, a walk-run blend and a jump, and an upper-body layer */

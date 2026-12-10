@@ -38,6 +38,7 @@ import type {
 import type { TransferableClip } from './AnimationGLTF';
 import { bindClip, type BoundClip } from './ClipBinding';
 import { readClipBuffer } from './ClipFormat';
+import { getAnimGraphRuntime } from './graph/AnimGraphSeam';
 import { computeRigWorldMatrices, multiplyMatrices } from './RigMatrices';
 import {
   accumulateClip,
@@ -48,8 +49,16 @@ import {
 } from './PoseBlend';
 
 const MATRIX_FLOATS = 16;
-const EVENT_LOOP = 0;
-const EVENT_END = 1;
+/**
+ * A clip event's kind in the frame's queue: a loop's wrap or a ping-pong's turn.
+ * @internal
+ */
+export const EVENT_LOOP = 0;
+/**
+ * A clip event's kind in the frame's queue: a `ONCE` clip's end.
+ * @internal
+ */
+export const EVENT_END = 1;
 
 // p382 Phase 5's bench: copying the matrices into three's arrays cost 1.5 µs a character of a
 // one-clip pose's 8.8
@@ -164,9 +173,12 @@ export const writeMorphWeights = (data: AnimationData) => {
 /** A clip bound per rig it plays on (an import's instances share their rig) */
 const boundClips = new WeakMap<AnimationRig, WeakMap<TransferableClip, BoundClip>>();
 
-/** A playback's clip bound to the instance's rig: from the cache, else bound now (the rig's
- * missing bones warned once) */
-const getBoundClip = (playback: ClipPlayback, data: AnimationData) => {
+/**
+ * A playback's clip bound to the instance's rig: from the cache, else bound now (the rig's
+ * missing bones warned once).
+ * @internal
+ */
+export const getBoundClip = (playback: ClipPlayback, data: AnimationData) => {
   let byClip = boundClips.get(data.rig);
   if (!byClip) boundClips.set(data.rig, (byClip = new WeakMap()));
   let bound = byClip.get(playback.clip);
@@ -195,8 +207,11 @@ const acc = createPoseAccumulator();
  */
 export const stepDelta = new Float64Array(1);
 
-/** A playback's advance this frame on its clip's phase, for its notifies (`NOTIFY_SPAN`) */
-const notifySpan = new Float64Array(4);
+/**
+ * A playback's advance this frame on its clip's phase, for its notifies (`NOTIFY_SPAN`).
+ * @internal
+ */
+export const notifySpan = new Float64Array(4);
 
 // The frame's clip events and notifies, dispatched once every instance is posed (a listener may
 // change the playbacks); the slots are reused
@@ -217,16 +232,24 @@ const notifyEvent: AnimationNotifyEvent = {
   clip: '',
 };
 
-const queueEvent = (entityId: number, playback: ClipPlayback, type: number) => {
+/**
+ * Queues a clip event ({@link EVENT_LOOP} or {@link EVENT_END}) of a playback, told after the
+ * frame's last instance.
+ * @internal
+ */
+export const queueEvent = (entityId: number, playback: ClipPlayback, type: number) => {
   eventEntityIds[eventCount] = entityId;
   eventPlaybacks[eventCount] = playback;
   eventTypes[eventCount] = type;
   eventCount++;
 };
 
-/** Queues the notifies of a playback its advance passed (`notifySpan`), in the direction it
- * played, those its weight is over */
-const queueNotifies = (entityId: number, playback: ClipPlayback) => {
+/**
+ * Queues the notifies of a playback its advance passed (`notifySpan`), in the direction it
+ * played, those its weight is over.
+ * @internal
+ */
+export const queueNotifies = (entityId: number, playback: ClipPlayback) => {
   const { notifies, values } = playback;
   const count = notifies.times.length;
   const weight = values[PLAYBACK.WEIGHT];
@@ -388,12 +411,29 @@ export const samplePose = (data: AnimationData) => {
   resolvePose(acc, data.pose, data.morphWeights);
 };
 
-/** Samples an instance's playbacks into its pose and writes its bones, pieces and morph meshes */
-const poseInstance = (data: AnimationData, world: ECSWorld) => {
-  samplePose(data);
+/** Writes an instance's bones, pieces and morph meshes from its pose */
+const writePose = (data: AnimationData, world: ECSWorld) => {
   writeBoneMatrices(data);
   if (data.pieces.length) writePieces(data, world);
   if (data.morphMeshes.length) writeMorphWeights(data);
+};
+
+/** Runs an instance's graph and writes its pose (a hidden one only its pieces when its root
+ * moved): whether it was posed */
+const poseGraphInstance = (
+  instance: AnimationData,
+  entityId: number,
+  world: ECSWorld,
+  isListening: boolean,
+  isNotifying: boolean
+) => {
+  const runtime = getAnimGraphRuntime();
+  if (!runtime?.evaluate(instance, entityId, isListening, isNotifying)) {
+    if (hasPieceRootMoved(instance)) writePieces(instance, world);
+    return false;
+  }
+  writePose(instance, world);
+  return true;
 };
 
 /**
@@ -413,6 +453,15 @@ export const evaluateAnimation = (world: ECSWorld, { entityIds, data }: Animatio
     // Posed at the steps (AnimationStep.ts)
     if (instance.isSimulated) continue;
     const { player } = instance;
+    // A graph's instance: its graph runs every frame unless paused (its playbacks are the graph's)
+    if (instance.graph) {
+      const isPosed =
+        (!player.paused || player.dirty) &&
+        poseGraphInstance(instance, entityIds[i], world, isListening, isNotifying);
+      player.dirty = false;
+      animationFrameCounts[isPosed ? ANIMATION_COUNT.POSED : ANIMATION_COUNT.IDLE]++;
+      continue;
+    }
     const isMoving = !player.paused && player.playbacks.length > 0;
     if (!isMoving && !player.dirty) {
       if (hasPieceRootMoved(instance)) writePieces(instance, world);
@@ -420,7 +469,8 @@ export const evaluateAnimation = (world: ECSWorld, { entityIds, data }: Animatio
       continue;
     }
     if (isMoving) advancePlaybacks(instance, entityIds[i], isListening, isNotifying);
-    poseInstance(instance, world);
+    samplePose(instance);
+    writePose(instance, world);
     player.dirty = false;
     animationFrameCounts[ANIMATION_COUNT.POSED]++;
   }

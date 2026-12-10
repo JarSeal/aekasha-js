@@ -188,8 +188,9 @@ stands on:
   compile; an unknown name is a compile error). Operators: `!`, unary `-`, `* /`, `+ -`,
   `< <= > >=`, `== !=`, `&&`, `||`, parentheses. No function calls yet.
 - **G10. A graph owns its instance.** `setAnimationGraphAsync(entityId, graph, …)` drives the
-  instance's pose from then on; the clip player's calls on it warn and return false until
-  `setAnimationGraphAsync(entityId, null)` hands it back (its playbacks cleared). A one-off clip
+  instance's pose from then on (its playbacks cleared); the clip player's calls on it warn and
+  return false until `clearAnimationGraph(entityId)` hands it back (as built: the draft's
+  `setAnimationGraphAsync(entityId, null)` would have made the clips option optional). A one-off clip
   over the graph is a layer's AnimState (p386's actions), not the player's. The graph's clips are
   `ClipPlayback`s made at the attach, so the binding, the sampling, the notifies and the clip
   events are the player's code. A simulated instance (a prop with kinematic bodies) refuses a
@@ -473,6 +474,29 @@ As built (2026-12-10):
     is there), not here.
   - The tests' angles allow 0.1°: the poses are float32, and the rounding through `angleTo`'s
     `acos` near 1 is a few hundredths of a degree.
+- **Section 3:** `graph/AnimGraphSeam.ts` (the instance's types, `ACTIVE_STATES`,
+  `ANIM_VALUE_KIND` (moved from the compile, so the entry's `AnimGraphApi.ts` imports nothing of
+  the lazy chunk), `setAnimGraphRuntime` / `getAnimGraphRuntime`), `graph/AnimGraphRuntime.ts`
+  (the chunk: `attach`, `evaluate`), `AnimGraphApi.ts`' calls, `AnimationData.graph` (optional),
+  the hook in `AnimationEvaluate.ts` (a graph's instance: posed every frame unless paused,
+  `poseGraphInstance`; `getBoundClip`, `queueEvent`, `queueNotifies`, `notifySpan`,
+  `EVENT_LOOP` / `EVENT_END` exported `@internal` for the chunk), the player's refusals
+  (`getPlayerInstance`). Tests: `AnimGraphRuntime.test.ts` (16, every case of the step). Differences:
+  - `clearAnimationGraph(entityId, world?)` hands an instance back (G10 amended); it drops a
+    graph still loading for it too.
+  - `setAnimationGraphAsync` always waits on the chunk's load promise (a microtask once loaded),
+    so "a later call wins" holds whether the chunk had loaded or not.
+  - `pauseAnimation` / `resumeAnimation` work on a graph's instance (its AnimStates, fades and
+    clips stand still: the debug section's freeze, Phase 5); `getClipTime` answers undefined.
+  - `exitPhase` compares the AnimState's phase, which counts on past 1 while it loops: a row's
+    `exitPhase` holds once the first pass reached it, and on every loop after (a per-loop exit
+    time can come with p385 if it needs one).
+  - A transition back to an AnimState fading out puts it on top with its weight and phase; a row
+    into the current AnimState restarts it (phase 0). The fade rate is `1 / duration`.
+  - The settle (a new graph, or shown again) runs every layer's rows up to 4 times from its entry
+    without fades.
+  - A clip's notifies and events use its share: layer weight × AnimState weight × blend weight; a
+    clip at 0 tells none (a blend space's other end).
 
 ### Phase 3: Responsiveness
 

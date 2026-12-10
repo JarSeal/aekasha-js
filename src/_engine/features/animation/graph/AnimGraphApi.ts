@@ -1,6 +1,18 @@
 // The animation graph's public calls (p384 Phase 2). Small, on the entry: the compile and the
-// evaluator are the graph runtime's lazy chunk.
-import type { AnimGraphDef, AnimLayerDef, AnimStateDef, AnimTransitionDef } from './AnimGraphTypes';
+// evaluator are the graph runtime's lazy chunk (`AnimGraphRuntime.ts`), loaded by the first
+// `setAnimationGraphAsync`.
+import { getECSWorld, type ECSWorld } from '../../../kernel/ecs/ECS';
+import { ComponentType } from '../../../kernel/ecs/ECSCoreComponents';
+import { lwarn } from '../../../utils/Logger';
+import type { AnimationClipRef, AnimationData } from '../AnimationTypes';
+import { ANIM_VALUE_KIND, setAnimGraphRuntime, type AnimGraphRuntime } from './AnimGraphSeam';
+import type {
+  AnimGraphDef,
+  AnimLayerDef,
+  AnimStateDef,
+  AnimTransitionDef,
+  BoneRoleMap,
+} from './AnimGraphTypes';
 
 /** The AnimState names of a layer's definition */
 type StateName<L> = L extends { readonly states: readonly (infer S)[] }
@@ -78,3 +90,203 @@ export const defineAnimGraph = <const T extends AnimGraphDef>(
     >;
   }
 ): T => graph;
+
+/** {@link setAnimationGraphAsync}'s options. */
+export type SetAnimationGraphOptions = {
+  /** Each clip slot's clip: every slot the graph's AnimStates and additive references name (a
+   * name in the instance's own import, or a clip of another, as `playClip` takes). */
+  clips: Readonly<Record<string, AnimationClipRef>>;
+  /** The rig's bone name per role, for the Bone masks' roles (a `*.rig.json`'s `roles`). */
+  roles?: BoneRoleMap;
+  /** The instance's world (default: the default world). */
+  world?: ECSWorld;
+};
+
+/** Each instance's latest `setAnimationGraphAsync` or `clearAnimationGraph`: an older call
+ * resolving after it is dropped */
+const latestCalls = new WeakMap<AnimationData, object>();
+
+/** The runtime chunk's load, started by the first call: every call waits on it (resolved, a
+ * microtask), so a later call for an instance wins whether the chunk had loaded or not */
+let runtimeLoad: Promise<AnimGraphRuntime> | null = null;
+
+const loadAnimGraphRuntimeAsync = () =>
+  (runtimeLoad ??= import('./AnimGraphRuntime').then(({ animGraphRuntime }) => {
+    setAnimGraphRuntime(animGraphRuntime);
+    return animGraphRuntime;
+  }));
+
+/**
+ * Drives an animated instance (`spawnImportedAsset`'s `animationEntityId`) by an animation graph:
+ * from the next frame its pose is the graph's, chosen and blended from its Facts each frame, and
+ * the clip player's calls on it are refused until {@link clearAnimationGraph}. Its clips stop.
+ * The graph is checked whole first; the graph's code loads with the first call.
+ * @returns whether the graph drives the instance: false (warned) for an entity that isn't an
+ * animated instance, a prop with kinematic bodies (animated at the physics steps), a graph with
+ * problems (each listed), a clip slot without a clip or a clip not found, and false (quietly)
+ * when a later call for the instance came first or the entity was deleted meanwhile
+ * @example
+ * ```ts
+ * import { spawnImportedAsset } from 'aekasha';
+ * import { defineAnimGraph, setAnimationFact, setAnimationGraphAsync } from 'aekasha/animation';
+ *
+ * const graph = defineAnimGraph({
+ *   facts: { speed: { type: 'NUMBER' } },
+ *   layers: [
+ *     {
+ *       name: 'base',
+ *       entry: 'idle',
+ *       states: [
+ *         { name: 'idle', motion: { slot: 'idle' } },
+ *         { name: 'walk', motion: { slot: 'walk' } },
+ *       ],
+ *       transitions: [
+ *         { from: 'idle', to: 'walk', when: 'speed > 0.2', duration: 0.2 },
+ *         { from: 'walk', to: 'idle', when: 'speed < 0.1', duration: 0.25 },
+ *       ],
+ *     },
+ *   ],
+ * });
+ * const { animationEntityId } = await spawnImportedAsset('ualMannequin');
+ * if (animationEntityId !== undefined) {
+ *   await setAnimationGraphAsync(animationEntityId, graph, {
+ *     clips: {
+ *       idle: { importId: 'ualHumanoid', name: 'Idle_Loop' },
+ *       walk: { importId: 'ualHumanoid', name: 'Walk_Loop' },
+ *     },
+ *   });
+ *   setAnimationFact(animationEntityId, 'speed', 1.4);
+ * }
+ * ```
+ */
+export const setAnimationGraphAsync = async (
+  entityId: number,
+  graph: AnimGraphDef,
+  opts: SetAnimationGraphOptions
+): Promise<boolean> => {
+  const world = opts.world ?? getECSWorld();
+  const data = world.getComponent(entityId, ComponentType.ANIMATION);
+  if (!data) {
+    lwarn(`setAnimationGraphAsync: entity ${entityId} isn't an animated instance (no ANIMATION).`);
+    return false;
+  }
+  const call = {};
+  latestCalls.set(data, call);
+  if (data.isSimulated) {
+    lwarn(
+      `setAnimationGraphAsync: entity ${entityId} is a prop with kinematic bodies, animated at the physics steps: a graph runs on the animation clock only.`
+    );
+    return false;
+  }
+  const runtime = await loadAnimGraphRuntimeAsync();
+  if (latestCalls.get(data) !== call) return false;
+  if (world.getComponent(entityId, ComponentType.ANIMATION) !== data) return false;
+  const problem = runtime.attach(data, graph, opts);
+  if (problem) {
+    lwarn(`setAnimationGraphAsync: entity ${entityId}: ${problem}`);
+    return false;
+  }
+  return true;
+};
+
+/**
+ * Hands an instance an animation graph drives back to the clip player: its pose stays as it is
+ * until a clip plays. A graph still loading for it ({@link setAnimationGraphAsync}) is dropped.
+ * @returns false for an entity that isn't an animated instance (warned) or has no graph
+ */
+export const clearAnimationGraph = (entityId: number, world?: ECSWorld): boolean => {
+  const data = (world ?? getECSWorld()).getComponent(entityId, ComponentType.ANIMATION);
+  if (!data) {
+    lwarn(`clearAnimationGraph: entity ${entityId} isn't an animated instance (no ANIMATION).`);
+    return false;
+  }
+  const hadGraph = Boolean(data.graph) || latestCalls.has(data);
+  latestCalls.delete(data);
+  data.graph = null;
+  return hadGraph;
+};
+
+/** What `setAnimationFact` warned of, by entity, name and problem: once each */
+const factWarnings = new Set<string>();
+
+const warnFactOnce = (entityId: number, name: string, problem: string) => {
+  const key = `${entityId}:${name}:${problem}`;
+  if (factWarnings.has(key)) return;
+  factWarnings.add(key);
+  lwarn(`setAnimationFact: entity ${entityId}, Fact "${name}": ${problem}.`);
+};
+
+/**
+ * Sets a Fact of the graph driving an instance (the game's values the graph reads: a stance, a
+ * weapon, the speed when no fact source gives it): a number for a `NUMBER` Fact, a boolean for a
+ * `BOOL` one, one of its names for an `ENUM` one, `true` for a `TRIGGER` (true for the next
+ * evaluation only). The graph reads it at its next evaluation (the animation system, in
+ * `APP_RENDER_SYNC`).
+ * @returns false (warned once per entity, name and problem) for an entity without a graph, a name
+ * the graph doesn't declare as a Fact, or a value of the wrong type
+ * @remarks Each call looks the name up in a map: cheap, but a per-frame driver of many
+ * characters may want a fact source instead (the character's).
+ */
+export const setAnimationFact = (
+  entityId: number,
+  name: string,
+  value: number | boolean | string,
+  world?: ECSWorld
+): boolean => {
+  const instance = (world ?? getECSWorld()).getComponent(entityId, ComponentType.ANIMATION)?.graph;
+  if (!instance) {
+    warnFactOnce(entityId, name, 'no animation graph drives the entity');
+    return false;
+  }
+  const { graph, values } = instance;
+  const slot = graph.valueSlots.get(name);
+  if (slot === undefined || slot >= graph.factCount) {
+    warnFactOnce(entityId, name, "the graph doesn't declare it");
+    return false;
+  }
+  const kind = graph.valueKinds[slot];
+  if (kind === ANIM_VALUE_KIND.ENUM) {
+    const index = typeof value === 'string' ? graph.enumNames[slot]!.indexOf(value) : -1;
+    if (index < 0) {
+      warnFactOnce(entityId, name, `not one of its names (${graph.enumNames[slot]!.join(', ')})`);
+      return false;
+    }
+    values[slot] = index;
+    return true;
+  }
+  if (kind === ANIM_VALUE_KIND.NUMBER) {
+    if (typeof value !== 'number') {
+      warnFactOnce(entityId, name, 'a NUMBER Fact takes a number');
+      return false;
+    }
+    values[slot] = value;
+    return true;
+  }
+  if (typeof value !== 'boolean') {
+    warnFactOnce(
+      entityId,
+      name,
+      `a ${kind === ANIM_VALUE_KIND.BOOL ? 'BOOL' : 'TRIGGER'} Fact takes a boolean`
+    );
+    return false;
+  }
+  values[slot] = value ? 1 : 0;
+  return true;
+};
+
+/**
+ * The current AnimState of a layer of the graph driving an instance: the one it's in or fading
+ * into.
+ * @returns its name, or undefined for an entity without a graph or a layer the graph lacks
+ */
+export const getAnimState = (
+  entityId: number,
+  layer: string,
+  world?: ECSWorld
+): string | undefined => {
+  const instance = (world ?? getECSWorld()).getComponent(entityId, ComponentType.ANIMATION)?.graph;
+  const layerInstance = instance?.layers.find((candidate) => candidate.layer.name === layer);
+  if (!layerInstance || layerInstance.activeCount === 0) return undefined;
+  const top = layerInstance.activeStates[layerInstance.activeCount - 1];
+  return layerInstance.layer.states[top].name;
+};

@@ -27,7 +27,14 @@ export type {
   AnimationLoop,
   AnimationRig,
 } from './AnimationTypes';
-export { defineAnimGraph } from './graph/AnimGraphApi';
+export {
+  clearAnimationGraph,
+  defineAnimGraph,
+  getAnimState,
+  setAnimationFact,
+  setAnimationGraphAsync,
+} from './graph/AnimGraphApi';
+export type { SetAnimationGraphOptions } from './graph/AnimGraphApi';
 export { BONE_ROLES } from './graph/AnimGraphTypes';
 export type {
   AnimBlend1DPoint,

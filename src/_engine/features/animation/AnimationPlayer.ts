@@ -84,6 +84,16 @@ const getInstance = (entityId: number, world: ECSWorld | undefined, caller: stri
   return data;
 };
 
+/** The instance's data for a clip call, or undefined with a warning (none, or a graph drives it) */
+const getPlayerInstance = (entityId: number, world: ECSWorld | undefined, caller: string) => {
+  const data = getInstance(entityId, world, caller);
+  if (!data?.graph) return data;
+  lwarn(
+    `${caller}: entity ${entityId} plays an animation graph (clearAnimationGraph hands it back to the clip player).`
+  );
+  return undefined;
+};
+
 const describeRef = (ref: AnimationClipRef) =>
   typeof ref === 'string' ? `"${ref}"` : `"${ref.name}" of "${ref.importId}"`;
 
@@ -148,7 +158,8 @@ const toClipTime = (time: number, duration: number, loop: AnimationLoop) => {
  * weight fading from where it is, and one fading out (stopped, or crossfaded from) plays on.
  * The clips advance on the animation clock (physics' render clock, else the frame's), from the
  * next frame.
- * @returns false (warned) for an entity that isn't an animated instance, or a clip not found
+ * @returns false (warned) for an entity that isn't an animated instance, one an animation graph
+ * drives, or a clip not found
  * @example
  * ```ts
  * import { spawnImportedAsset } from 'aekasha';
@@ -165,7 +176,7 @@ export const playClip = (
   clip: AnimationClipRef,
   opts: PlayClipOptions = {}
 ): boolean => {
-  const data = getInstance(entityId, opts.world, 'playClip');
+  const data = getPlayerInstance(entityId, opts.world, 'playClip');
   if (!data) return false;
   const { loop = 'LOOP', speed = 1, from, fadeIn = 0, weight = 1 } = opts;
   const inPlace = opts.inPlace ?? data.skeletons.length > 0;
@@ -233,7 +244,7 @@ export const stopClip = (
   clip: AnimationClipRef,
   opts: StopClipOptions = {}
 ): boolean => {
-  const data = getInstance(entityId, opts.world, 'stopClip');
+  const data = getPlayerInstance(entityId, opts.world, 'stopClip');
   const playback = data && findPlayback(data, clip);
   if (!playback) return false;
   stopPlayback(data, playback, opts.fadeOut ?? 0);
@@ -252,7 +263,7 @@ export const setClipTime = (
   time: number,
   world?: ECSWorld
 ): boolean => {
-  const data = getInstance(entityId, world, 'setClipTime');
+  const data = getPlayerInstance(entityId, world, 'setClipTime');
   const playback = data && findPlayback(data, clip);
   if (!playback) return false;
   const { values } = playback;
@@ -288,7 +299,7 @@ export const setClipWeight = (
   weight: number,
   world?: ECSWorld
 ): boolean => {
-  const data = getInstance(entityId, world, 'setClipWeight');
+  const data = getPlayerInstance(entityId, world, 'setClipWeight');
   const playback = data && findPlayback(data, clip);
   if (!playback) return false;
   playback.stopping = false;
@@ -300,7 +311,8 @@ export const setClipWeight = (
 /**
  * Pauses an instance's clips: their times and fades stand still (a seek or a new clip still
  * shows) until {@link resumeAnimation}. A paused instance with nothing changed costs no
- * evaluation.
+ * evaluation. An instance an animation graph drives pauses its graph: its AnimStates, fades and
+ * clips stand still.
  */
 export const pauseAnimation = (entityId: number, world?: ECSWorld) => {
   const data = getInstance(entityId, world, 'pauseAnimation');

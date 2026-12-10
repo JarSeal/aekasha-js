@@ -19,6 +19,7 @@ import type {
   BoneMaskDef,
 } from './AnimGraphTypes';
 import { BONE_ROLES } from './AnimGraphTypes';
+import { ANIM_VALUE_KIND } from './AnimGraphSeam';
 import { createBlend1D, createBlend2D, type Blend1D, type Blend2D } from './BlendSpace';
 
 /**
@@ -27,19 +28,6 @@ import { createBlend1D, createBlend2D, type Blend1D, type Blend2D } from './Blen
  * @internal
  */
 export const ANIM_BUILTINS = ['timeInState', 'phase'] as const;
-
-/**
- * What a value slot holds.
- * @internal
- */
-export const ANIM_VALUE_KIND = {
-  NUMBER: 0,
-  BOOL: 1,
-  ENUM: 2,
-  TRIGGER: 3,
-  TIMER: 4,
-  BUILTIN: 5,
-} as const;
 
 /**
  * What an AnimState plays.
