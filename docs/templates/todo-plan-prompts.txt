@@ -132,7 +132,6 @@ Create "Trim-sheet workflow" plan in docs/plans/p480_trim-sheet-workflow.md
 
 Category: Trim-sheet, Workflow
 
-UNDER_CONSTRUCTION
 This isn't really a core engine feature but more like a small collection of authoring and debugging capabilities around the existing material, mesh and decal systems. 
 
 An important distinction: trim sheets versus texture atlases
@@ -186,7 +185,7 @@ This is something I'd consider especially important for creating convincing envi
 The shader can then use these values to influence the final appearance. We already support vertex colors in modular merging, with the requirement that pieces sharing an automatic merge group have consistent vertex attributes. That is a good starting point. I'd extend our standard material pipeline to support optional vertex-color-driven effects, ideally through reusable TSL material nodes. This would let developers create substantial visual variation without increasing draw calls or requiring unique materials. One caveat I recognize: vertex colors are only as detailed as the mesh topology. For fine scratches and localized dirt, decals would be better.
 
 **Trim-sheet-aware material debugging**
-We already have a material editor, material preview stages and a decal editor. I'd extend this into a more comprehensive material inspection environment. I'd like to see the following:
+We already have a material editor, material preview stages and a decal editor. I'd extend this into a more comprehensive material inspection environment. I'd like to see the following (this shouldn't be just for trim sheets, but for all materials):
 - Albedo - Base colour and tint
 - Normal - Surface direction and detail
 - ORM - Occlusion, roughness, and metalness
@@ -247,8 +246,7 @@ Create "Audio system feature" epic plan in docs/plans/p600_audio-system-feature.
 
 Category: Audio, Sound FX, Music
 
-UNDER_CONSTRUCTION
-Note that this is an epic and several plans should be created.
+Note that this is a very big epic and several plans should be created.
 
 Audio should be a first-class, modular engine feature, just like physics, terrain and PostFX. I want to go a little further than a conventional sound-effect player. I think Ækasha should eventually have a proper audio engine with spatial sound, mixing, environmental effects and adaptive music.
 
@@ -363,6 +361,7 @@ Sound definitions should be data-driven. The same sound definition can be reused
 }
 ```
 
+**Spatial audio**
 Spatial audio should be one of the main capabilites of Aekasha Audio. The native Web Audio API's PannerNode and AudioListener functionality should be used as the foundation. We get several important capabilities:
 - Distance attenuation.
 - Directional sound.
@@ -582,6 +581,8 @@ An example player configuration:
 ```
 
 Browsers commonly require a user gesture before audio playback can start so we should tackle that somehow. Don't put audio processing in the physics worker. The audio feature should consume them on the main application side and update the audio graph. The browser's Web Audio API already has its own audio rendering infrastructure. AudioWorklet is available for custom processing when more control is needed.
+
+I would like to implement a similar pattern for custom effects (custom buses? What else could this include?) as TSL materials have. This means that developers could easily develop their own custom effects just like they would create a TSL material with a JSON file + a Typescript file. This modularity could be a big win for Aekasha.
 
 If for some reason this plan or some of its features can't or shouldn't be created with this specification or has some high risks of failing the implementation, notify immediately. You are allowed to change the naming of the plan or the header information if they are not well described, but please notify about this. I'd also introduce a higher-level music state manager.
 

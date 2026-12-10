@@ -277,6 +277,45 @@ stands on:
   frame, the Facts at their defaults meanwhile), an internal attach option the public
   `setAnimationGraphAsync` doesn't have. Its code is a lazy chunk the hook loads for a scene
   whose characters have `animation` (the install's group stays within its 2 KiB).
+- **G20. Entity window sections** (Phase 5; p380 D9): `registerEntityWindowSection({ id, title,
+  order?, appliesTo(world, entityId), build(ctx) })` on `aekasha/debug` (the registry in the thin
+  `debug/EntityWindowSections.ts`, kept there as the create forms are; a no-op in a production
+  build), `build` returning `{ items, update?, needsRebuild?, onFreezeChange?, dispose? }`: its
+  property grid items (shown in a folder titled by the section), `update` (called before each of
+  the window's refreshes while it isn't frozen: the section reads the live data into what its
+  rows show, so a freeze is the section not updating), `needsRebuild` (checked at each update: a
+  key came or went, a graph was attached), `onFreezeChange` (a section whose rows read live
+  objects copies them, as the character's groups do) and `dispose`. A host window
+  (`debug/_dbg__EntityWindowSections.ts`' `createEntityWindowSections`) shows every section whose
+  `appliesTo` holds for its entity, in `order`, re-checking `appliesTo` at each update (a change
+  rebuilds), each folder's open state in the window's own settings. Two hosts: the Character state
+  window (its entity the character's, `CharacterObject.entityId`, which is its animated instance's
+  root for an imported visual) and the animated instance window (G22). A host also takes a
+  window's own sections (first, always shown, never registered): the character's three folders
+  are the Character state window's own (`state`, `props`, `internal`, their saved open states
+  unchanged), since only that window shows them and their rows reach into its instance (the
+  flash, the notes, the config actions); the Gizmos folder stays the window's own folder (the
+  window owns the gizmo set).
+- **G21. The Animation section's controls are the instance's** (Phase 5; G8's buttons): Paused
+  (`pauseAnimation` / `resumeAnimation`), Speed 0.1-1× (`AnimationData.player.timeScale`, an
+  `@internal` field `evaluateAnimation` scales the frame's delta by for that instance, the player's
+  path and the graph's), Step (paused: one frame of 1/60 s × the speed, `player.stepSeconds`,
+  consumed by the next evaluation), and per layer Force (an AnimState, a Phrase's part too,
+  entered alone at once as a settle enters its entry: its `onEnter`, a variant drawn) with Hold
+  (the layer's rows don't run until it's released), through the graph runtime's seam
+  (`AnimGraphRuntime.forceState`), so the debug code imports none of the runtime's chunk. They
+  outlive the window (a slowed or held instance shows it in the Animation tab's row: "×0.25",
+  "held"); the section's Reset puts them back. "Open in the animation editor" is p383's (V4): it
+  adds the button to this section through the registry. G8's "update rate" is a row saying
+  whether the graph ran this frame or was skipped hidden: the rate gate is p388's.
+- **G22. A prop's window is the animated instance window** (Phase 5): a window per animated
+  instance (`features/animation/debug/_dbg__AnimationInstanceWindow.ts`, kind
+  `animationInstanceWindow`, keyed by its app id, else its entity id), the entity's info rows, a
+  small header (freeze, the update interval) and the registry's sections (the Animation section;
+  on a character's instance the character's too). The Animation tab's row click and the profiler's
+  heaviest objects open it through the profiler's entity window openers (`registerEntityWindowOpener`,
+  priority 5: a character's instance still opens the Character state window, whose opener is 10;
+  the animation feature imports no character code, p380 D2).
 
 ## Phases
 
@@ -1134,6 +1173,117 @@ The entity window section registry, the Character state window moved onto it (it
 sections), the Animation section; a prop's window gets it too; the read-only Transition table view.
 The section's last notifies come from its own small ring: p379's event recorder replaces it
 (p379 Phase 3).
+
+Everything is debug code (`_dbg__` modules, the folded debug flags) but the runtime's few hooks the
+controls need (G21: the time scale, the step, `forceState` and the hold, the compile's `when` text),
+which `yarn sbp` measures. Out of Phase 5: the editor's button (p383 V4), the rate gate (p388), the
+event recorder (p379), editing a graph (p387).
+
+1. **The section registry and the Character state window on it** (G20; the window looks and
+   behaves as before):
+   - `debug/EntityWindowSections.ts` (thin, on `aekasha/debug`): `registerEntityWindowSection(def)`
+     → its remover (the same id again replaces it), the types `EntityWindowSection`,
+     `EntityWindowSectionContext` (`world`, `entityId`, `windowId`, `isFrozen()`,
+     `requestRebuild()`) and `EntityWindowSectionHandle` (`items`, `update?`, `needsRebuild?`,
+     `onFreezeChange?`, `dispose?`), each with its JSDoc and an `@example`; `_getEntityWindowSections`
+     (`@internal`, sorted by `order` then registration). A no-op outside the debug env.
+   - `debug/_dbg__EntityWindowSections.ts`: `createEntityWindowSections({ world, entityId,
+     windowId, folderExpanded, onFolderExpandedChange })` → `{ items, update(), setFrozen(b),
+     dispose() }`: builds the applying sections' folders; `update()` re-checks `appliesTo` and each
+     `needsRebuild` (either: the host rebuilds its grid), then the sections' `update`s; a section's
+     `build` or `update` that throws is logged and shown as that folder's error note, the others
+     kept. No allocation in `update` (the applying list compared in place).
+   - `_dbg__CharacterStateWindow.ts`: the three groups as the window's own sections
+     (`getGroupSection`: `getGroupFolder`'s items, the folder's title with its count, `needsRebuild`
+     the group's key count and, while open, its rows' shapes: `updateInstance`'s check, per group);
+     the groups' grid the Gizmos folder plus the host's items (the registered sections after the
+     groups); the looper calls the host's `update()` (true: build again) then the grid's refresh;
+     the header's freeze calls `setFrozen` (the groups keep their own freeze copy,
+     `copyFrozenData`).
+   - Tests: `_dbg__EntityWindowSections.test.ts` (the order, `appliesTo` changing, a rebuild asked,
+     a throwing section, the freeze skipping `update`, dispose), `_dbg__CharacterStateWindow.test.ts`
+     unchanged (the lines, the ring's flash, the freeze's copy) plus registered sections in a
+     character's window (after the groups, one for another entity left out, one registered while
+     the window is open shown at its next update).
+2. **The runtime's debug hooks** (G21; tested without a window):
+   - `AnimationPlayerState.timeScale` (1) and `stepSeconds` (0), `@internal`: `evaluateAnimation`
+     sets the instance's delta to the frame's × `timeScale` (restored after it, a compare when 1),
+     and a paused instance with `stepSeconds` evaluates once with it (then 0); the graph runtime's
+     `dt` follows (paused and not stepping: 0).
+   - `AnimGraphRuntime.forceState(data, layer, state, hold)` → null or why not: the layer's stack
+     cleared to the AnimState alone at weight 1 (its `onEnter`, a variant drawn, landing on its sync
+     group's position as a settle doesn't: phase 0), `LAYER_VALUE.HELD` set by `hold`;
+     `forceState(…, -1, false)` releases. `runRows` skips a held layer.
+   - `CompiledAnimTransition.when`: the row's condition as text (a generated Phrase row's from its
+     `stopWhen`: `stopWhen`, `!(stopWhen)`, or null), and `from` (the AnimState whose rows hold it,
+     -1 an any-state row), for the table view and p387.
+   - The Animation tab's row: a graph instance described by its layers' current AnimStates
+     ("graph · base walk 0.80 → run 0.20"), `×0.25` and `held` when set; a row click opens the
+     entity's window (`_getEntityWindowOpener`).
+   - Tests: the time scale (a clip's time after N frames at 0.25), the step (paused, one step's
+     advance, then still), the force (the AnimState alone, its `onEnter`, a held layer's rows not
+     firing, the release), the `when` text of a user row and of the Phrase's generated rows, the
+     tab's descriptions.
+3. **The Animation section and the instance window** (G8, G21, G22):
+   - `features/animation/debug/_dbg__AnimationSection.ts` (registered by `_dbg__AnimationDebug.ts`,
+     `appliesTo` the entity's `ANIMATION`, order 10): a view object made at the build (per layer
+     its arrays sized by `ACTIVE_STATES` and the clip positions) that `update` fills from the
+     instance, every row reading it. Its folders:
+     - Playback: Paused, Speed (a slider 0.1-1), Step, Reset, Skeleton (the overlay's toggle,
+       disabled without `lines()`), Posed this frame / skipped hidden.
+     - Without a graph, Clips: the player's playbacks (clip, weight, time / duration, loop), a
+       stacked bar of the weights.
+     - With a graph, Graph: its id or name ('code' without), the clip sets by name in priority
+       order, "Transition table…" (Section 4's window); a folder per layer (title its name and
+       weight): AnimState (a Phrase's part after it: `walk · stop:1`), time in it, phase, the
+       transition in progress (from → to, kind, progress, seconds left), the switch's state
+       (inertializing, seconds left; frozen, its weight), a stacked bar of the active AnimStates'
+       weights, a stacked bar of the clips' shares with each clip's phase in its legend, the sync
+       group's position and `syncMarker`'s name, the last row fired (its index, from → to, `when`;
+       flashing when it changes), Force (a select of the layer's AnimStates and parts, Hold,
+       Release).
+     - Facts and Vars: a monitor each (a number to 3 places, a boolean, an enum's name, a trigger
+       flashing when set, a `TIMER` in seconds).
+     - Notifies: the last 8 for this entity (name, clip, age), from `onAnimationNotify` while the
+       section lives (a ring of preallocated items; p379 Phase 3 replaces it with its recorder).
+     `needsRebuild`: the graph attached, cleared or replaced (`data.graph`'s identity), the clip
+     sets changed. The stacked bars' part arrays are reused per count.
+   - `_dbg__AnimationInstanceWindow.ts` (G22): the kind, `getEntityInfoItems`, its header (freeze,
+     interval, saved in `AEK_animInstWin` with the folders' open states), the host's sections, a
+     scene looper as the character window's (closed when the entity goes; kept over a scene
+     change when the next scene has the app id); its opener (priority 5).
+   - The Character state window gets the section through the registry alone: after Internal
+     memory (order 10), open by default.
+   - Tests (`_dbg__AnimationSection.test.ts`, on `AnimGraphTestRig.ts`' instance and the kit's test
+     DOM): the rows after evaluations (the AnimState, the transition's progress, the stack's
+     weights, a Fact's and a Var's values, the last row), a frozen window's rows unchanged, the
+     controls (pause, speed, step, force with hold), the rebuild on attach and clear, a notify in
+     the ring, a player instance's clips; the opener's choice (a character's instance: the
+     character's window).
+4. **The Transition table view** (G8's graph view):
+   - `_dbg__AnimGraphTableWindow.ts` (kind `animGraphTableWindow`, one per instance, opened from
+     the section): a segmented control of the layers, then the kit's table (`createTable`,
+     `scheduler` the window's): `#`, From (`*` for an any-state row), To (an AnimState, or the
+     Phrase's start or stop choice), When, Kind, Duration, Priority, Min time, Exit phase, Holds
+     (the condition's value now, evaluated on a copy of the instance's values with the layer's
+     built-ins: only for the current AnimState's rows). The table's own rows first in table order,
+     then the Phrases' generated rows (tone `muted`, "generated" in the From cell's tooltip); the
+     current AnimState's rows plain, the others `muted`; the last row fired `info` and flashing
+     when it changes. Read-only; a row's activation (Enter, a double click) logs its compiled form
+     (p387 edits).
+   - Tests: the rows of the showcase's graph (the Phrase's generated rows, the any-state rows
+     once), the tones as the current AnimState changes, the fired row after a transition, Holds.
+5. **The check and the docs:**
+   - `yarn verify:scenes --only animationShowcase,thirdPersonGymScene` (the `debugger`
+     configuration: the Animation tab's rows now describe the graph instances, its shot to record;
+     the gym's unchanged); by hand on `animationShowcase`: the runner's Character state window
+     with its Animation section, a copy's instance window, the table following the script, the
+     controls; `yarn sbp` (the runtime chunk's growth, the install's group unchanged), `yarn
+     verify:baselines` (no debug module in the production build), `yarn hub:build`.
+   - `src/_engine/debug/CLAUDE.md` (the registry and its host), `features/animation/CLAUDE.md`'s
+     Animation debugging (the section, the window, the table, the controls), `features/character/
+     CLAUDE.md`'s Character debugging (the sections), p383's V4 (the button through the registry),
+     p379 (the ring its recorder replaces); this plan's As built.
 
 ### Phase 6: Hub
 

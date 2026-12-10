@@ -93,6 +93,12 @@ export type {
   DevFilesWriteStatus,
   DevIndexRow,
 } from './DevFilesProtocol';
+export { registerEntityWindowSection } from './EntityWindowSections';
+export type {
+  EntityWindowSection,
+  EntityWindowSectionContext,
+  EntityWindowSectionHandle,
+} from './EntityWindowSections';
 export { onGpuFrameTime } from './GPUFrameTime';
 export { GPU_MEMORY_TAB_ID, registerGPUMemorySource } from './GPUMemory';
 export type { GPUMemoryResource, GPUMemorySource } from './GPUMemory';

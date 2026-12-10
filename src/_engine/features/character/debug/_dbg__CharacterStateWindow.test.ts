@@ -56,6 +56,8 @@ import {
   _undoLastAction,
 } from '../../../debug/_dbg__UndoRedo';
 import { createCharacterStepEvents, pushCharacterStepEvent } from '../CharacterStepEvents';
+import { DEFAULT_ECS_WORLD_ID, ECSWorld, deleteECSWorld } from '../../../kernel/ecs/ECS';
+import { registerEntityWindowSection } from '../../../debug/EntityWindowSections';
 import { CHAR_CONFIG_LS_KEY } from './_dbg__CharacterConfigOverrides';
 import { _createCharacterStateWindowContent } from './_dbg__CharacterStateWindow';
 
@@ -103,7 +105,7 @@ const createCharacter = (id = 'hero') => {
       unknown
     >,
   };
-  const character = { id, name: 'Tester', controller };
+  const character = { id, name: 'Tester', entityId: 7, controller };
   stubs.characters.set(id, character);
   return character;
 };
@@ -305,5 +307,61 @@ describe('the Character state window', () => {
     pushCharacterStepEvent(events, 'TAKE_OFF', 100, 5, 'IDLE');
     update();
     expect(getText(root, 'events')).toMatch(/^\(5\) STATE_ENTERED IDLE/);
+  });
+
+  it("shows the sections registered for the character's entity after its groups (p384 G20)", () => {
+    const world = new ECSWorld({ id: DEFAULT_ECS_WORLD_ID, maxEntities: 8 });
+    const shown = { value: 'first' };
+    const removers = [
+      registerEntityWindowSection({
+        id: 'test.other',
+        title: 'Other feature',
+        appliesTo: (_world, entityId) => entityId === 7,
+        build: ({ world: sectionWorld }) => {
+          expect(sectionWorld).toBe(world);
+          return {
+            items: [
+              { kind: 'monitor', label: 'Shown', interval: 'refresh', get: () => shown.value },
+            ],
+          };
+        },
+      }),
+      registerEntityWindowSection({
+        id: 'test.elsewhere',
+        title: 'Not this one',
+        appliesTo: (_world, entityId) => entityId === 8,
+        build: () => ({ items: [] }),
+      }),
+    ];
+    try {
+      createCharacter();
+      const root = openWindow();
+      expect(getFolderTitles(root)).toEqual([
+        'State (3)',
+        'Properties (4)',
+        'Internal memory (3)',
+        'Other feature',
+      ]);
+      expect(getText(root, 'Shown')).toBe('first');
+      shown.value = 'second';
+      update();
+      expect(getText(root, 'Shown')).toBe('second');
+
+      // One registered while the window is open shows at its next update
+      removers.push(
+        registerEntityWindowSection({
+          id: 'test.late',
+          title: 'Late',
+          order: -1,
+          appliesTo: () => true,
+          build: () => ({ items: [] }),
+        })
+      );
+      update();
+      expect(getFolderTitles(root).slice(3)).toEqual(['Late', 'Other feature']);
+    } finally {
+      for (const remove of removers) remove();
+      deleteECSWorld(DEFAULT_ECS_WORLD_ID);
+    }
   });
 });
