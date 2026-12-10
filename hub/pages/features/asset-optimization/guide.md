@@ -133,6 +133,13 @@ before any clip was dropped.
 
 The detail: [Skins and animations](hub:techniques/asset-optimization#skins-and-animations).
 
+At runtime, a skinned model needs the [animation feature](hub:features/animation): with it, a
+spawn of the model is an animated instance with its skeleton, playing the clips of its file or of
+a clip library on the same skeleton. Without it, the model spawns as plain meshes in its bind
+pose, with a warning, and an animated prop stands still. The quantized positions are put back by
+the skin's inverse bind matrices, not by the import, so a skinned mesh's geometry is in the
+quantized space: the engine gives it bounds of its own.
+
 ## Alpha-cut textures
 
 A mip level averages alpha, so a leaf card or an impostor's edge cut by `alphaTest` breaks up

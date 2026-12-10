@@ -15,7 +15,8 @@ import {
 } from '@gltf-transform/functions';
 import { MeshoptDecoder, MeshoptEncoder, MeshoptSimplifier } from 'meshoptimizer';
 import type { ResolvedLodChainOptions } from '../../src/_engine/features/lod/LodChainOptions';
-import type { AnimationManifest, TextureSlot } from '../../src/_engine/schemas';
+import type { TextureSlot } from '../../src/_engine/schemas';
+import type { AnimationManifest } from '../../src/_engine/schemas/AnimationManifestSchema';
 import { readImageFile, resizeImage } from './images';
 import type { KtxProvider } from './ktxEncode';
 import { optimizeGLTFAnimations } from './gltfAnimation';

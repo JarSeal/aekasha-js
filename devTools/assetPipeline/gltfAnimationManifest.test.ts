@@ -1,6 +1,6 @@
 import { Document, Logger, NodeIO } from '@gltf-transform/core';
 import { describe, expect, it } from 'vitest';
-import { AnimationManifestSchema } from '../../src/_engine/schemas';
+import { AnimationManifestSchema } from '../../src/_engine/schemas/AnimationManifestSchema';
 import { optimizeGLTFAnimations } from './gltfAnimation';
 import { buildAnimationManifest, readClipFrameRates } from './gltfAnimationManifest';
 import { addWalk, createRig, FPS } from './gltfAnimationTestRig';

@@ -3,7 +3,7 @@ import { describe, expect, it } from 'vitest';
 import {
   ANIMATION_MANIFEST_FORMAT_VERSION,
   type AnimationManifest,
-} from '../../src/_engine/schemas';
+} from '../../src/_engine/schemas/AnimationManifestSchema';
 import { SRC_DIR } from '../paths';
 import { getPipelineAssetKey, resolveAssetUse } from './assets';
 import { getGeneratedFields } from './generated';

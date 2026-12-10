@@ -6,11 +6,11 @@ import {
   type ResolvedLodChainOptions,
 } from '../../src/_engine/features/lod/LodChainOptions';
 import { GLTF_QUANTIZATION_FORMAT_VERSION } from '../../src/_engine/kernel/assets/import/GLTFQuantization';
+import type { AssetOptimize } from '../../src/_engine/schemas';
 import {
   ANIMATION_MANIFEST_FORMAT_VERSION,
   type AnimationManifest,
-  type AssetOptimize,
-} from '../../src/_engine/schemas';
+} from '../../src/_engine/schemas/AnimationManifestSchema';
 import { ALPHA_COVERAGE_VERSION } from './alphaCoverage';
 import { encodePng } from './images';
 import {

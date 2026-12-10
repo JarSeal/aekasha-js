@@ -1,4 +1,4 @@
-Status: in progress | Phases 0-5 implemented
+Status: in progress | Phases 0-6 implemented
 Category: Animation, Assets
 Epic: p380_animation-epic.md
 Blocks: p383_animation-editor-view.md, p384_animation-graph.md
@@ -1425,11 +1425,46 @@ arrays) but one; the failures:
 `yarn verify:scenes --only <the 14> --config debugger --update` recorded the 50, `--only exampleEcs
 --config workerMsg --update` the one, and a plain run of the 15 scenes passed all 254 cases.
 
-### Phase 6: Hub, docs
+### Phase 6: Hub, docs — done
 
 The Animation feature page started (`hub/pages/features/animation/`, its `aek:covers` for the new
 `features/animation/CLAUDE.md`), the import page's note on skinned models, `readme.md` (a new
 feature), `src/_engine/features/animation/CLAUDE.md` started and its line in the root's map.
+
+As built (2026-12-10):
+
+- **`src/_engine/features/animation/CLAUDE.md`**, five `##` sections: Animation (the install,
+  what loads when, the runtime seam, the two systems, the clocks, the scenes), Animated imports
+  (the extraction and its transfer, the spawn, the bones outside the scene graph, the bounds),
+  The evaluator and the clip player, Prop animation, Animation debugging. Its line in the root's
+  map. The root's and `kernel/init/CLAUDE.md`'s feature count was still nineteen without
+  `animation()`: twenty now, `animation()` listed after `character()`; `hub/CLAUDE.md`'s feature
+  page list too.
+- **The feature page** (`hub/pages/features/animation/`, World group, `aek:order` 62 after
+  Characters, `aek:covers` the five sections): the intro and `::: scene animationShowcase`; the
+  guide: installing it (sizes by `{{sbp:…}}`), models and clips, playing, loops and seeking, blends
+  and crossfades (what isn't there yet: masks, additive, root motion), in place, events and
+  notifies, bones (sockets; a bone's `matrixWorld` is in the root's space), animated props, skinned
+  meshes in the engine (the bounds' margin, the refusals), what it costs (Phase 5's bench table),
+  debugging, key APIs. Its icon `person-running` is new in `hub/_assets/icons/`: the engine's
+  `personRunning` redrawn as strokes in Lucide's form (Lucide has no runner).
+- **The feature count** on the Hub's quick start, smallest build and architecture pages (twenty,
+  `animation()` in the architecture page's list).
+- **The import notes:** the asset optimization feature page's "Animated and skinned models" (the
+  runtime needs `animation()`; without it the bind pose; a skinned geometry stays in the quantized
+  space), the technique's "Skins and animations" (the runtime reads the GLB, not the manifest; a
+  library's missing bones), and a bullet in the physics page's "From imported models" (an animated
+  node's `POS_BASED` body follows its clip).
+- **`readme.md`:** an Animation feature after Characters, the debug drawer's animation tab, an
+  Animation row in the technical highlights, and the public entries' count, 21 → 27 (stale since
+  before this branch; `aekasha/animation` made it 27).
+- **The animation manifest's names off `aekasha/schemas`** (the user's call 2026-12-10: internal):
+  `yarn hub:build` warned that `ANIMATION_MANIFEST_FORMAT_VERSION`, `AnimationManifestSchema`,
+  `AnimationManifest` and `AnimationManifestClip` (p381) were on the entry but `@internal`. The
+  entry no longer exports them; the asset pipeline imports `AnimationManifestSchema.ts` by path
+  (on `devTools/engineImports.test.ts`' list), and its `{@link}`s are backticks.
+- `yarn hub:build`: no error; the one new warning is `animationShowcase.hub.png`, not saved yet
+  (the snapshot window's Hub image, the overview camera). `yarn test`: 664 files passed.
 
 ### Phase 7: Versions
 

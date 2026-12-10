@@ -3,7 +3,7 @@ import {
   ANIMATION_MANIFEST_FORMAT_VERSION,
   type AnimationManifest,
   type AnimationManifestClip,
-} from '../../src/_engine/schemas';
+} from '../../src/_engine/schemas/AnimationManifestSchema';
 
 /**
  * The animation manifest (p380 D5, p381 Phase 1, `AnimationManifestSchema`): a GLB's skeletons and

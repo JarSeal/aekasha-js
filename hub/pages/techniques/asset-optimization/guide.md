@@ -151,6 +151,10 @@ A GLB with clips or skins goes through two more steps, and gets a description of
 
 Production data has no manifest, and a GLB passed through (`"optimize": false`) has none.
 
+At runtime the [animation feature](hub:features/animation) reads the skins and clips from the GLB
+itself, not from the manifest: a clip library and a model play together when their bone names
+match, and a clip track whose bone the model lacks is left out with a warning.
+
 ## Profiles and settings
 
 Settings are resolved per texture slot, from these levels, deep-merged, later wins:

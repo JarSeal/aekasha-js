@@ -293,6 +293,11 @@ properties (Blender's custom properties, the glTF `extras`):
   it, so the model moves as one object: a [character's visual](hub:features/characters#characters-in-json)
   is spawned so. The nodes' physics, GPU instances and merges are left out, with a warning.
   `groupEntityId` in the result is the group's entity.
+- A node a clip animates (a chest's lid, a door), with the [animation feature](hub:features/animation)
+  installed, gives its body to the clip: a `POS_BASED` body follows it at each physics step,
+  deterministic in both worker targets, and a character rides it. A `DYNAMIC` or `FIXED` body
+  there is left to physics, with a warning. See
+  [Animated props](hub:features/animation#animated-props).
 
 ## Where the simulation runs
 

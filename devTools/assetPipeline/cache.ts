@@ -1,7 +1,7 @@
 import fs from 'fs';
 import path from 'path';
 import { createHash } from 'crypto';
-import type { AnimationManifest } from '../../src/_engine/schemas';
+import type { AnimationManifest } from '../../src/_engine/schemas/AnimationManifestSchema';
 import { stableStringify } from '../../src/_engine/utils/StableStringify';
 import { writeFileAtomic } from '../files';
 import { KTX_VERSION } from './ktxTool';

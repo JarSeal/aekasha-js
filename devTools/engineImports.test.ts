@@ -174,6 +174,10 @@ const ALLOWED_MODULES: Record<string, AllowedModule> = {
   'src/_engine/kernel/assets/import/GLTFQuantization.ts': {
     reason: 'a GLB’s recorded dequantization of a quantized mesh, which the asset pipeline writes',
   },
+  'src/_engine/schemas/AnimationManifestSchema.ts': {
+    reason:
+      'a GLB’s animation manifest (its skeletons and clips), which the asset pipeline writes into its lock entry and the development data; internal, so off `aekasha/schemas` (p382 Phase 6)',
+  },
   'src/_engine/features/lod/LodSimplify.ts': {
     packages: ['three', 'meshoptimizer'],
     reason: 'a GLB’s prebuilt chain comes from the runtime’s own simplifier',

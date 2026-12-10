@@ -7,7 +7,7 @@ import { z } from 'zod';
 // 2): a rest TRS the writer leaves out (within 1e-5 of its default) is the default.
 
 /**
- * Bump on a change to {@link AnimationManifestSchema} or to how it's computed: in the asset
+ * Bump on a change to `AnimationManifestSchema` or to how it's computed: in the asset
  * pipeline's cache key of a GLB with skins or animations, so those are built again.
  * @internal
  */
@@ -95,7 +95,7 @@ const AnimationManifestClipSchema = z.object({
  */
 export const AnimationManifestSchema = z
   .object({
-    /** {@link ANIMATION_MANIFEST_FORMAT_VERSION} when written. */
+    /** `ANIMATION_MANIFEST_FORMAT_VERSION` when written. */
     version: z.number().int().describe('The format version.'),
     /** The skin joints, the animated nodes and their ancestors, in the file's order. */
     nodes: z
@@ -120,7 +120,7 @@ export const AnimationManifestSchema = z
 export type AnimationManifest = z.infer<typeof AnimationManifestSchema>;
 
 /**
- * A clip in an {@link AnimationManifest}.
+ * A clip in an `AnimationManifest`.
  * @internal
  */
 export type AnimationManifestClip = z.infer<typeof AnimationManifestClipSchema>;
