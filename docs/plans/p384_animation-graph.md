@@ -458,6 +458,21 @@ As built (2026-12-10):
     segments between neighbours) and one point.
   - The docs ratchet: the graph folder's 38 exports documented (`yarn verify:baselines --update`
     in Phase 7).
+- **Section 2:** `PoseBlend.ts`' `resetPoseAccumulator(acc, rig, reference?)` as the step says;
+  the combine is its own module, `graph/PoseLayers.ts` (with `PoseLayers.test.ts`; the reference
+  fill's test is in `PoseBlend.test.ts`): `blendLayerPose(base, layer, reference, mask, mode,
+  parents, scratch)`, the mode one of `LAYER_BLEND`'s four, the layer's weight through
+  `scratch.input` (capped at 1) and the bones' weights, the four mesh-rotation arrays in a
+  `LayerBlendScratch` grown with the rig. Differences:
+  - `ADDITIVE` `MESH` applies each bone's mesh difference (`layerMesh × referenceMesh⁻¹`) to the
+    base's own mesh rotation, not through the result's parent: a bone's mesh difference already
+    holds its parents', so chaining it would turn a bent spine's head twice (tested).
+  - A bone at 0 in a mesh-space layer keeps its local rotation and follows its parent's result.
+  - The layers blend bones only: the morph target weights are the base layer's.
+  - The reference pose `{ slot, time }`: sampled at the attach in Section 3 (the clip's binding
+    is there), not here.
+  - The tests' angles allow 0.1°: the poses are float32, and the rounding through `angleTo`'s
+    `acos` near 1 is a few hundredths of a degree.
 
 ### Phase 3: Responsiveness
 
