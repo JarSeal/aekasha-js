@@ -131,9 +131,10 @@ stands on:
     `written` it read up to and reads the items from `max(itsCount, written − 16)`;
     `getCharacterStepEvent(events, seq)` gives the item or null once it's overwritten (a hitch
     past 16 events: the reader takes the state as it is). Types: `TAKE_OFF` (a jump, at
-    `tryJump`'s step, with the vertical speed it set), `LAND` (the floor sensor touching after the
-    character was off the ground, not while rising in a jump, with the vertical speed of the tick
-    before the touch, so negative; with or without a move, a hard one that tumbles too) and
+    `tryJump`'s step, with the vertical speed it set), `LAND` (the floor sensor touching in `JUMP` or
+    `FALL`, not while rising in a jump, with the vertical speed of the tick before the touch, so
+    negative; with or without a move, a hard one that tumbles too; a step down shorter than
+    `fallStateDelay` keeps the grounded state and isn't one) and
     `STATE_ENTERED` (with the state). `step` is the sub-step index: the snapshot stamped `step + 1`
     shows it.
   - `yawRate` (rad/s, positive left): the tick's own turn this step (`turnFromIntent`'s, not a
@@ -219,6 +220,12 @@ section 2 compares against main's paths.
      `pendingLandSpeed` (`state.velocity.y`) when it wasn't grounded before, ahead of its tumble
      and keep-moving branches; the tick pushes it right after `applyPendingLanding` unless
      `isRisingInJump` (an edge brushed on the way up).
+     **As built:** `internal.pendingLandEvent` and `pendingLandSpeed`, pushed by `Floor.ts`'
+     `pushPendingLandEvent` only when the last tick left `JUMP` or `FALL`. The first gate,
+     `isFallingStartStep >= 0`, failed the real-Rapier run: Rapier reports a sensor's touch after
+     the first step, so a character made on the ground "landed" at step 1 at 0 m/s, its first
+     tick having already counted it off the ground. The state is the rule the locomotion states
+     already follow (a short gap keeps the grounded state).
    - Tests: the parts as `Jump.test.ts` tests them (a context stub): the intent's copy and clear,
      `TAKE_OFF`'s speed, `LAND` with and without a move and not while rising, `STATE_ENTERED`'s
      order and step, `yawRate` converging to a held turn's rate and back to 0, and no platform
@@ -227,6 +234,16 @@ section 2 compares against main's paths.
      speed below 0), `STATE_ENTERED IDLE`, the steps rising.
    - `yarn verify:scenes --only thirdPersonGymScene,topDownTestScene,characterCourse`: the path
      hashes unchanged.
+     **As built:** the tests are `controllers/dynamic/MotionFacts.test.ts` (the parts: the copy,
+     `TAKE_OFF`, `LAND` from `FALL` and `JUMP` and none from a grounded state or while rising,
+     `STATE_ENTERED`, `yawRate`'s rise, sign and decay to exactly 0) and
+     `MotionFactsRapier.test.ts` (the controller's `tick` on a `MAIN_THREAD` world, stepped as its
+     driver does: no `LAND` for a character made on the floor; a jump's `TAKE_OFF`, `JUMP`, `FALL`,
+     `LAND`, `IDLE` in order; a held turn's `lastIntent` after the clear and `yawRate` at
+     `rotateSpeed` while `angularVelocity.y` stays 0). The platform's turn being left out of
+     `yawRate` is by construction (the tick measures around `turnFromIntent` only), not tested.
+     The scene run (2026-12-10, WebGPU, Windows Chrome): 13 passed, the path hashes main's
+     (course `dda56333`, gym `20deb1d7`, top-down `9c4d47e7`).
 3. **The state window and the docs:**
    - `_dbg__CharacterStateRows.ts`: `lastIntent` as one line (`move 0.00, −1.00 · fwd 0.00 ·
      turn 0.00 · run · crouch`), `events` as its newest three (`LAND −6.21 m/s · 12 steps (200

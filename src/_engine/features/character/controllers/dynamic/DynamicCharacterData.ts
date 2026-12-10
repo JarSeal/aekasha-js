@@ -227,6 +227,12 @@ export type DynamicCharacterInternal = {
   /** The floor sensor saw a landing with move input: the next tick drops the vertical speed
    * (unless the character is still rising in a jump). */
   pendingLanding: boolean;
+  /** The floor sensor touched the ground after the character was off it: the next tick pushes a
+   * `LAND` step event when that was from `JUMP` or `FALL` (and not still rising in a jump), with
+   * or without a move. */
+  pendingLandEvent: boolean;
+  /** The vertical speed (m/s) the body had before that touch: the last tick's. */
+  pendingLandSpeed: number;
   /** Whether the capsules have their friction (idle and grounded on walkable ground, or moved by
    * physics alone); else they have none, so no contact holds the character up or eats its jump. */
   hasGrip: boolean;
@@ -347,6 +353,8 @@ const DEFAULT_INTERNAL: Readonly<DynamicCharacterInternal> = {
   currentPlatformVelocity: { x: 0, y: 0, z: 0 },
   pendingTumble: false,
   pendingLanding: false,
+  pendingLandEvent: false,
+  pendingLandSpeed: 0,
   hasGrip: true,
 };
 

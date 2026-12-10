@@ -246,8 +246,9 @@ export type CharacterLastIntent = Pick<
  * What happened to a character in a step (a {@link CharacterStepEvent}'s type):
  * - `TAKE_OFF`: a jump, in the step it was applied (the body leaves the ground a step or more
  *   later).
- * - `LAND`: the floor sensor touched the ground after the character was off it (not while still
- *   rising in a jump), with or without a move, a hard landing that tumbles too.
+ * - `LAND`: the floor sensor touched the ground in `JUMP` or `FALL` (not while still rising in a
+ *   jump), with or without a move, a hard landing that tumbles too; a step down shorter than the
+ *   controller's fall state delay isn't one.
  * - `STATE_ENTERED`: the locomotion state changed.
  * - `NONE`: a slot nothing was written to yet.
  */

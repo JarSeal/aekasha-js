@@ -1,8 +1,9 @@
+import { pushCharacterStepEvent } from '../../CharacterStepEvents';
 import { setVec } from './Casts';
 import type { DynamicCharacterContext } from './DynamicCharacterData';
 
-// Jumping: the jump (grounded, standing, off the cooldown) and the jump phase (locomotion state
-// `JUMP`).
+// Jumping: the jump (grounded, standing, off the cooldown, its `TAKE_OFF` step event) and the
+// jump phase (locomotion state `JUMP`).
 
 /** A jump that hasn't left the ground after this long (ms, eg. under a low ceiling) is over. */
 const JUMP_LIFT_OFF_GRACE = 250;
@@ -83,5 +84,6 @@ export const tryJump = (
     internal.jumpStep = step;
     internal.isJumping = true;
     internal.jumpLeftGround = false;
+    pushCharacterStepEvent(state.events, 'TAKE_OFF', step, vels[1], state.locomotionState);
   }
 };
