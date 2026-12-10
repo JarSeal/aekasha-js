@@ -112,12 +112,14 @@ export const graphTestRuntime: AnimationRuntime = {
 
 /**
  * An instance of the test character (import `character`) in `world`, tracked by its animation
- * system.
+ * system: on a new entity, or on `entityId`, its object the root (an import's group).
  * @internal
  */
-export const createGraphTestInstance = (world: ECSWorld) => {
-  const id = world.createEntity();
-  const root = new THREE.Group();
+export const createGraphTestInstance = (world: ECSWorld, entityId?: number) => {
+  const id = entityId ?? world.createEntity();
+  const existing =
+    entityId === undefined ? undefined : world.getComponent(id, ComponentType.OBJECT3D);
+  const root = (existing?.value as THREE.Group | undefined) ?? new THREE.Group();
   const { rig } = GRAPH_TEST_CHARACTER;
   const bones = rig.names.map(() => new THREE.Bone());
   const instance: AnimationData = {
@@ -140,7 +142,7 @@ export const createGraphTestInstance = (world: ECSWorld) => {
     player: createAnimationPlayer(),
   };
   viewBoneMatrices(bones, instance.worldMatrices);
-  world.addComponent(id, ComponentType.OBJECT3D, { value: root, _lastVersion: 0 });
+  if (!existing) world.addComponent(id, ComponentType.OBJECT3D, { value: root, _lastVersion: 0 });
   world.addComponent(id, ComponentType.ANIMATION, instance);
   trackAnimationInstance(id, world);
   return { id, instance, root };

@@ -124,7 +124,9 @@ What it should cover (study each, suggest what is in and what is a later plan):
 
 If for some reason this plan or some of its features can't or shouldn't be created with this specification or has some high risks of failing the implementation, notify immediately. You are allowed to change the naming of the plan or the header information if they are not well described, but please notify about this.
 
+
 ************************************
+
 
 Create "Trim-sheet workflow" plan in docs/plans/p480_trim-sheet-workflow.md
 
@@ -236,5 +238,351 @@ Build an actual sci-fi interior scene demonstrating the whole pipeline, not just
 If this is a large plan (which I think it is), it can (and probably should) become an epic and have several plans.
 
 If for some reason this plan or some of its features/parts can't or shouldn't be created with this specification or has some high risks of failing the implementation, notify immediately. You are allowed to change the naming of the plan or the header information if they are not well described, but please notify about this.
+
+
+************************************
+
+
+Create "Audio system feature" epic plan in docs/plans/p600_audio-system-feature.md
+
+Category: Audio, Sound FX, Music
+
+UNDER_CONSTRUCTION
+Note that this is an epic and several plans should be created.
+
+Audio should be a first-class, modular engine feature, just like physics, terrain and PostFX. I want to go a little further than a conventional sound-effect player. I think Ækasha should eventually have a proper audio engine with spatial sound, mixing, environmental effects and adaptive music.
+
+Here is an example what I mean:
+
+Character animation
+       |
+       v
+  Footstep event
+       |
+       v
+   Audio system
+       |
+       +---- Character velocity
+       +---- Surface material
+       +---- Footstep variation
+       +---- Environment
+       |
+       v
+   Spatial audio
+       |
+       v
+   Audio mixer
+       |
+       v
+      Output
+
+The animation system shouldn't know anything about audio. It simply emits a gameplay event. The audio system subscribes to it, interprets the event and decides what sound to play.
+
+We should use the native Web Audio API and create the whole system from scratch. We can borrow concepts from the Three.js's Audio features but we need much more. We need the Audio sources to eb ECS components and have the audio feature independently manage their Web Audio nodes. It could be something like this (of course with more features than this, but here is an example):
+```typescript
+createAudioSource({
+  clip: 'footstep_concrete',
+  spatial: true,
+  volume: 0.8,
+  maxDistance: 18,
+});
+```
+
+The audio system would synchronize the source's world position with the corresponding Web Audio PannerNode. The listener would follow the active game camera, but wouldn't be owned by the camera. That last detail matters: the listener is a logical audio concept, not necessarily a rendering object. However, we should show the audio components in the debug view as well (same way as cameras and lights) if they have a position (create an audio 3D icon for this, maybe a speaker, with helpers to ). And if they don't have a position, the same way the ambient and hemisphere lights, they should be shown in the audio system debugger tab where each audio component is shown, just like camera's and light's (with their edit windows and helper toggles in the list).
+
+Here is a suggested audio architecture (you can challenge this, but provide reasons and a better alternative architecture):
+
+Audio API / ECS components (Sources, Listeners, Emitters, Audio events)
+       |
+       v
+- Playback manager (Voice pools, Scheduling, Priority)
+- Spatial audio (Position, Distance, Direction)
+- Music manager (Stems, Layers, Transitions)
+- Effects processor (EQ, Reverb, Filters, Dynamics)
+       |
+       v
+Audio mixer (Master, Music, SFX, Ambience, Dialogue, UI)
+       |
+       v
+Web Audio API output
+
+I would want to keep the subsystems internally independent, even if they share the same audio context.
+
+**Sound effects and playback manager**
+This is the foundation of the system. I would distinguish between an audio asset, an audio source, and an audio event/cue. An audio asset is the actual sound file. An audio source is something that plays it. An audio cue is a reusable definition of how and when it should play. For example, a footstep cue might look conceptually like this (The audio system selects a clip, randomizes its volume and pitch, and plays it):
+```typescript
+{
+  id: 'footstep_concrete',
+  clips: [
+    'footstep_concrete_01',
+    'footstep_concrete_02',
+    'footstep_concrete_03',
+    'footstep_concrete_04',
+  ],
+  volume: [0.8, 1.0],
+  pitch: [0.94, 1.06],
+  spatial: true,
+  maxDistance: 18,
+  cooldown: 0.08,
+}
+```
+
+I would want to have these features:
+- One-shot playback = Footsteps, impacts, gunshots
+- Looping playback = Engines, fans, machinery
+- Random variations = Avoid repetitive sounds
+- Pitch and volume randomization = Add natural variation
+- Playback speed = Slow-motion and other effects
+- Fade in/out = Smooth transitions
+- Scheduled playback = Synchronize sounds
+- Audio pooling = Manage frequent playback
+- Priority management = Prevent important sounds being cut
+- Concurrency limits = Limit repeated sounds
+- Voice stealing = Reclaim less important sounds
+- Audio virtualization = Stop processing inaudible sounds while retaining logical playback state
+
+The last two are especially important for larger environments. The manager should determine which sounds deserve actual playback resources. Sound variation should be a first-class capability. For example, a character walking on concrete shouldn't produce the same exact sound every time. We should support:
+- Random clip selection.
+- No immediate repetition.
+- Pitch variation.
+- Volume variation.
+- Different clips for walking, running and landing.
+- Surface-dependent sound selection.
+- Weighted selection (some clips occur more frequently than others)
+
+Sound definitions should be data-driven. The same sound definition can be reused by hundreds of entities. For example:
+```typescript
+{
+  id: 'metal_door_open',
+  clips: ['door_open_01', 'door_open_02'],
+  spatial: true,
+  bus: 'sfx',
+  volume: 0.9,
+  pitch: [0.97, 1.03],
+  effects: ['industrial_room'],
+}
+```
+
+Spatial audio should be one of the main capabilites of Aekasha Audio. The native Web Audio API's PannerNode and AudioListener functionality should be used as the foundation. We get several important capabilities:
+- Distance attenuation.
+- Directional sound.
+- Sound cones.
+- Listener orientation.
+- Stereo panning.
+- HRTF-based spatialization.
+- Doppler effects.
+The Web Audio API already handles the core spatial calculations. Example of spatial audio params:
+```typescript
+createAudioSource({
+  clip: 'industrial_fan',
+  spatial: {
+    referenceDistance: 2,
+    maxDistance: 30,
+    rolloffFactor: 1.2,
+    distanceModel: 'inverse',
+    panningModel: 'HRTF',
+  },
+});
+```
+I would want to support at least these parameters:
+- Reference distance = Distance at which attenuation starts
+- Maximum distance = Maximum audible distance
+- Rolloff factor = How quickly volume decreases
+- Distance model = Linear, inverse or exponential
+- Panning model = Equal-power or HRTF
+- Cone inner/outer angle = Directional sound
+- Cone outer gain = Volume outside the sound cone
+- Doppler factor = Perceived pitch change from relative motion
+
+Could we also add audio occlusion? Imagine a machine running inside a room. You walk outside, and the wall should attenuate the sound. I would like to propose (you shoot this idea down if it isn't viable):
+- Audio obstruction: Something partially blocks the direct sound path.
+- Audio occlusion: An obstacle significantly reduces or filters the sound.
+- The physics system could perform an occasional raycast between the listener and source.
+Depending on the material of the obstacle, the audio system applies:
+- Volume reduction.
+- Low-pass filtering.
+- Optional high-frequency attenuation.
+- Potentially additional reverb.
+These values should be game-configurable rather than treated as physically accurate acoustic properties. I would not raycast every sound every frame. Use cached results, staggered updates and relevance thresholds.
+
+**Environmental audio zones**
+Different environments should have different acoustic properties. For example:
+- Small room: short reverb.
+- Industrial hall: long metallic reverb.
+- Tunnel: pronounced echo.
+- Outdoors: minimal environmental reverb.
+- Underwater: low-pass filtering and altered sound propagation.
+I'd support:
+- Reverb zones.
+- Audio volumes.
+- Zone blending.
+- Environment presets.
+- Priority-based overlapping zones.
+- Optional portal connections between rooms.
+A zone could define a reverb impulse response (IR), which the audio mixer processes through a ConvolverNode. We could also expose simpler procedural reverb controls for users who don't want to manage impulse-response assets.
+
+**Audio mixer, equalizer and effects**
+I would like to build a proper hierarchical mixer with routing and effects. I am thinking this could be the Audio bus hierarchy:
+     MASTER
+       |
+       v
+- MUSIC (Music stems and tracks)
+- SFX (Impacts and gameplay)
+- AMBIENCE (Wind and environment) (note: wind and weather system hasn't been implemented yet, but it will be)
+- DIALOGUE (Voices and narration)
+- UI (Menus and interface)
+- CINEMATIC (Cutscenes and sequences)
+I would also allow custom buses and nested buses, too. For example, SFX could contain:
+- Character.
+- Weapons.
+- Vehicles.
+- Machinery.
+- Environmental effects.
+This makes it possible to change an entire category without touching individual sound sources.
+
+**Player sound settings**
+I would like to expose the following settings (at least and only if they used and there would be an option to opt-out):
+Master volume = Slider
+Music volume = Slider
+Sound effects volume = Slider
+Ambient volume = Slider
+Dialogue volume = Slider
+UI volume = Slider
+Cinematic volume = Slider
+Dynamic range = Preset
+Mono audio = Toggle
+Mute when unfocused = Toggle
+
+One additional feature worth considering is audio ducking. For example, when a character speaks, music automatically becomes quieter. When a cinematic starts, ambient sounds can fade down. This should be configurable through bus relationships rather than hardcoded behavior.
+
+**Equalizer**
+I would absolutely include an EQ system. The Web Audio API has BiquadFilterNode, which gives you the building blocks for low-pass, high-pass, band-pass, lowshelf, highshelf, peaking, notch and all-pass filters. I'd provide two levels of control:
+Basic EQ:
+- Bass.
+- Mid.
+- Treble.
+Advanced EQ:
+- Parametric bands.
+- Frequency.
+- Gain.
+- Q factor.
+- Filter type.
+
+**Effects library**
+I'd start with these:
+- EQ = Frequency shaping
+- Low-pass / high-pass = Filtering
+- Reverb = Environmental space
+- Delay = Echo
+- Compressor = Dynamic range
+- Limiter = Prevent clipping
+- Distortion = Grit and saturation
+- Stereo panner = Stereo positioning
+- Chorus = Modulation
+- Flanger = Modulation
+- Pitch shift = Sound transformation
+I don't want to implement every effect from scratch immediately (just 3-4 is enough) but we can create a plan or plans for them. Many can be built from native Web Audio nodes. For advanced processing, AudioWorklet can provide custom DSP without running processing in the main application thread. One important design decision: effects should be attachable to both individual sources and buses, with optional send/return routing. For example, you could send 30% of a machine's sound to a shared industrial reverb bus instead of creating a separate reverb for every machine. This is more efficient and makes the mixer much more flexible.
+
+**Music system and mixing**
+This is something I'd treat as a separate subsystem within Audio. There are two different capabilities here:
+1. Playing multiple music tracks simultaneously.
+2. Creating adaptive music that changes according to gameplay.
+I'd support both. For example:
+- Exploration: atmosphere and melody.
+- Combat: add percussion and bass.
+- Boss encounter: add tension.
+- Victory: fade out the combat layers and introduce a victory theme.
+The crucial part is that the stems remain synchronized. You don't want a new layer to start halfway through a musical bar. I'd support:
+- Synchronized playback.
+- Individual stem volumes.
+- Fade curves.
+- Crossfades.
+- Quantized transitions (beat/bar).
+- Loop regions.
+- Tempo and time signature metadata.
+- Transition markers.
+- Dynamic layer activation.
+
+I'd introduce a higher-level music state manager.
+```typescript
+music.setState('combat', {
+  transition: 'next-bar',
+  intensity: 0.8,
+});
+```
+The music manager decides which tracks and layers should play. We could also expose continuous gameplay parameters:
+```typescript
+music.setParameter('tension', 0.75);
+music.setParameter('danger', 0.9);
+music.setParameter('exploration', 0.2);
+```
+This gives composers a lot of creative control without requiring gameplay programmers to manage individual music tracks.
+
+I'd also add mixer snapshots. For example:
+- Exploration.
+- Combat.
+- Underwater.
+- Dream sequence.
+- Pause menu.
+- Cinematic.
+A snapshot defines a set of mixer changes that can be blended into the current state. This is particularly useful because it can affect more than music. It could also adjust ambient sounds, reverb and filtering.
+
+**Audio baking**
+We should also implement audio baking.
+
+Audio asset processing should have these features (at least):
+- Format conversion.
+- Compression.
+- Sample-rate conversion.
+- Mono/stereo conversion.
+- Loudness normalization.
+- Peak normalization.
+- Metadata extraction.
+- Loop-point validation.
+- Audio sprites.
+- Automatic asset variants.
+For a game engine, I'd support at least:
+- Ogg Vorbis = General compressed audio
+- Opus = Efficient sound effects and music where supported
+- MP3 = Compatibility fallback
+- WAV = Uncompressed source and short effects
+The browser's actual codec support should be checked rather than assumed. The engine can select an appropriate asset variant at load time.
+
+Offline audio rendering / baking (this could be an optional feature as we already have tons of features). The Web Audio API provides OfflineAudioContext, which can render an audio graph to an AudioBuffer without playing it through the speakers. It can render faster than real time. You could use this for:
+- Combining multiple ambient tracks.
+- Creating pre-mixed audio loops.
+- Rendering sound effect variations.
+- Baking reverb into static audio.
+- Combining music stems into alternate versions.
+- Rendering complex effect chains.
+- Generating audio previews.
+For example, you could take five industrial ambient tracks, apply EQ and reverb, mix them together and export one optimized ambient loop. This can reduce runtime voice count and processing requirements.
+
+**Sound settings and configuration**
+I'd make the audio configuration part of the general game settings framework, but keep the audio feature responsible for applying the settings. I would separate three concepts:
+- Engine configuration: Defines available audio buses, defaults and audio capabilities.
+- Scene configuration: Defines ambient audio, reverb zones and environmental settings.
+- Player settings: Defines the user's volume preferences and audio accessibility options.
+An example player configuration:
+```typescript
+{
+  audio: {
+    master: 0.85,
+    music: 0.65,
+    sfx: 0.9,
+    ambience: 0.75,
+    dialogue: 1.0,
+    ui: 0.8,
+    muted: false,
+    muteWhenUnfocused: true,
+    dynamicRange: 'normal',
+    mono: false,
+  }
+}
+```
+
+Browsers commonly require a user gesture before audio playback can start so we should tackle that somehow. Don't put audio processing in the physics worker. The audio feature should consume them on the main application side and update the audio graph. The browser's Web Audio API already has its own audio rendering infrastructure. AudioWorklet is available for custom processing when more control is needed.
+
+If for some reason this plan or some of its features can't or shouldn't be created with this specification or has some high risks of failing the implementation, notify immediately. You are allowed to change the naming of the plan or the header information if they are not well described, but please notify about this. I'd also introduce a higher-level music state manager.
 
 ************************************

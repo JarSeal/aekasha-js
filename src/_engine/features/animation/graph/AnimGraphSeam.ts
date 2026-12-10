@@ -102,8 +102,11 @@ export type AnimGraphInstance = {
   /** The morph target weights of the layers above the base (not used: the base's are the
    * instance's). */
   readonly morphScratch: Float32Array;
-  /** The character whose state fills its Facts, null for none. */
-  readonly character: CharacterFactSource | null;
+  /** The character whose state fills its Facts, null for none (yet). */
+  character: CharacterFactSource | null;
+  /** The entity whose `CHARACTER` the evaluation binds as `character` once a create puts it
+   * there (a scene JSON's character), -1 for none or once bound. */
+  characterRoot: number;
   /** Whether its clips play in place (an instance with skins). */
   readonly inPlace: boolean;
   /** Its clip sets by name, in priority order (the last over the others), over `clips`. */
@@ -136,6 +139,8 @@ export type AnimGraphAttachOptions = {
   roles?: BoneRoleMap;
   /** The character whose controller's state fills the Facts named as its source's. */
   character?: CharacterObject;
+  /** Without `character`: the entity whose `CHARACTER` fills them once it's there (-1: none). */
+  characterRoot?: number;
 };
 
 /**

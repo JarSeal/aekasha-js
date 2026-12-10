@@ -277,10 +277,14 @@ export const readAnimationAssets = (ctx: GatherContext, reg: Registries, taken: 
   });
 };
 
-/** An asset as a scene's data holds it: production drops its file */
-const toSceneData = <T extends { __sourcePath?: string }>(ctx: GatherContext, asset: T): T => {
+/** An asset as a scene's data holds it: production drops its file, name and description (the
+ * debug views' and the dev index's) */
+const toSceneData = <T extends { __sourcePath?: string; name?: string; description?: string }>(
+  ctx: GatherContext,
+  asset: T
+): T => {
   if (!ctx.isProduction) return asset;
-  const { __sourcePath, ...rest } = asset;
+  const { __sourcePath, name, description, ...rest } = asset;
   return rest as T;
 };
 
@@ -290,42 +294,60 @@ const appendListed = (scene: SceneRun['scene'], key: 'importedAssets', id: strin
   if (!list.includes(id)) scene[key] = [...list, id] as never;
 };
 
-/**
- * The scene pass (after the characters, before the imports): the graphs and clip sets the scene
- * lists, each once, in place of their ids (an unknown id fails the gather), the sets' imports
- * appended to `importedAssets`, and `rigs`, the rig of each import the scene then lists.
- */
-export const resolveSceneAnimation = ({ ctx, reg, scene, reportUnknownId }: SceneRun) => {
-  if (Array.isArray(scene.animGraphs)) {
-    const defs: SceneAnimGraphDef[] = [];
-    for (const graphId of new Set(scene.animGraphs)) {
-      const graph = reg.animGraphs[graphId];
-      if (graph) defs.push(toSceneData(ctx, graph));
-      else reportUnknownId('animation graph', graphId);
-    }
-    // The generated data's shape: the definitions in place of the ids
-    scene.animGraphs = defs as unknown as string[];
+/** The scene's graphs, each once, in place of their ids */
+const resolveGraphs = ({ ctx, reg, scene, reportUnknownId }: SceneRun) => {
+  if (!Array.isArray(scene.animGraphs)) return [];
+  const defs: SceneAnimGraphDef[] = [];
+  for (const graphId of new Set(scene.animGraphs)) {
+    const graph = reg.animGraphs[graphId];
+    if (graph) defs.push(toSceneData(ctx, graph));
+    else reportUnknownId('animation graph', graphId);
   }
-  if (Array.isArray(scene.clipSets)) {
-    const defs: SceneClipSetDef[] = [];
-    for (const setId of new Set(scene.clipSets)) {
-      const set = reg.clipSets[setId];
-      if (!set) {
-        reportUnknownId('clip set', setId);
-        continue;
-      }
-      defs.push(toSceneData(ctx, set));
-      for (const importId of getClipSetImportIds(set))
-        appendListed(scene, 'importedAssets', importId);
+  // The generated data's shape: the definitions in place of the ids
+  scene.animGraphs = defs as unknown as string[];
+  return defs;
+};
+
+/** The scene's clip sets, each once, in place of their ids, their imports appended */
+const resolveClipSets = ({ ctx, reg, scene, reportUnknownId }: SceneRun) => {
+  if (!Array.isArray(scene.clipSets)) return;
+  const defs: SceneClipSetDef[] = [];
+  for (const setId of new Set(scene.clipSets)) {
+    const set = reg.clipSets[setId];
+    if (!set) {
+      reportUnknownId('clip set', setId);
+      continue;
     }
-    scene.clipSets = defs as unknown as string[];
+    defs.push(toSceneData(ctx, set));
+    for (const importId of getClipSetImportIds(set))
+      appendListed(scene, 'importedAssets', importId);
   }
+  scene.clipSets = defs as unknown as string[];
+};
+
+/** The rig of each import the scene lists, once each */
+const resolveRigs = ({ ctx, reg, scene }: SceneRun) => {
   const rigs: SceneRigDef[] = [];
   for (const entry of scene.importedAssets ?? []) {
     const importId = typeof entry === 'string' ? entry : entry.id;
     const rigId = importId === undefined ? undefined : reg.rigsByImport[importId];
-    if (rigId && !rigs.some((rig) => rig.id === rigId))
+    if (rigId && !rigs.some((rig) => rig.id === rigId)) {
       rigs.push(toSceneData(ctx, reg.rigs[rigId]));
+    }
   }
   if (rigs.length) (scene as { rigs?: SceneRigDef[] }).rigs = rigs;
+};
+
+/**
+ * The scene pass (after the characters, before the imports): the graphs and clip sets the scene
+ * lists, each once, in place of their ids (an unknown id fails the gather), the sets' imports
+ * appended to `importedAssets`, and, when one of its graphs names a Bone mask role, `rigs`: the rig
+ * of each import the scene then lists. Not otherwise: the data is in the first download, and a
+ * graph without a role reads none (a code graph's role masks in a scene without one take their
+ * `roles` from the code).
+ */
+export const resolveSceneAnimation = (run: SceneRun) => {
+  const graphs = resolveGraphs(run);
+  resolveClipSets(run);
+  if (graphs.some((graph) => getAnimGraphRoles(graph).length)) resolveRigs(run);
 };

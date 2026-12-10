@@ -173,8 +173,8 @@ export type SceneData = {
   /** The clip sets the scene lists and its characters name, resolved by the gatherer (their
    * imports are in `importedAssets`). */
   clipSets?: SceneClipSetDef[];
-  /** The rigs of the imports the scene lists, one per import that has one (an animated
-   * instance's Bone mask roles). */
+  /** The rigs of the imports the scene lists, one per import that has one, when one of its
+   * graphs names a Bone mask role (an animated instance's roles). */
   rigs?: SceneRigDef[];
   // p607 D10
   /** The features this scene's data needs (the gatherer's manifest): `InitEngine`

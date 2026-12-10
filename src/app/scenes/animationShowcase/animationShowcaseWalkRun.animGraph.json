@@ -1,0 +1,125 @@
+{
+  "$schema": "../../../../.schemas/animGraph.schema.json",
+  "name": "The showcase's walk and run",
+  "description": "p385's first graph (p384 Phase 3's, in JSON since Phase 4): idle with its variants, a walk Phrase (a start from idle only, the loop, a stop by the planted foot) and a run blending the walk, jog and sprint loops at their root speeds, the walk and the run in the sync group feet; its switches INERTIALIZE. The showcase derives its other copies' kinds from it in code.",
+  "facts": {
+    "speed": {
+      "type": "NUMBER"
+    }
+  },
+  "vars": {
+    "fromIdle": {
+      "type": "BOOL",
+      "initial": true
+    }
+  },
+  "syncGroups": {
+    "feet": {
+      "markers": ["footL", "footR"]
+    }
+  },
+  "layers": [
+    {
+      "name": "base",
+      "entry": "idle",
+      "states": [
+        {
+          "name": "idle",
+          "motion": {
+            "slot": "idle"
+          },
+          "onEnter": {
+            "fromIdle": true
+          }
+        },
+        {
+          "name": "walk",
+          "sync": "feet",
+          "motion": {
+            "phrase": {
+              "start": [
+                {
+                  "slot": "walkStart",
+                  "when": "fromIdle"
+                }
+              ],
+              "loop": {
+                "slot": "walk"
+              },
+              "stop": [
+                {
+                  "slot": "walkStopL",
+                  "after": "footL"
+                },
+                {
+                  "slot": "walkStopR",
+                  "after": "footR"
+                }
+              ],
+              "stopWhen": "speed < 0.1",
+              "then": "idle",
+              "duration": 0.25,
+              "kind": "INERTIALIZE"
+            }
+          }
+        },
+        {
+          "name": "run",
+          "sync": "feet",
+          "onEnter": {
+            "fromIdle": false
+          },
+          "motion": {
+            "blend1D": {
+              "x": "speed",
+              "points": [
+                {
+                  "slot": "walk",
+                  "at": 1.01
+                },
+                {
+                  "slot": "jog",
+                  "at": 5.36
+                },
+                {
+                  "slot": "sprint",
+                  "at": 8.25
+                }
+              ]
+            }
+          }
+        }
+      ],
+      "transitions": [
+        {
+          "from": "idle",
+          "to": "walk",
+          "when": "speed > 0.2",
+          "duration": 0.3,
+          "kind": "INERTIALIZE"
+        },
+        {
+          "from": "walk",
+          "to": "run",
+          "when": "speed > 1.5",
+          "duration": 0.3,
+          "kind": "INERTIALIZE"
+        },
+        {
+          "from": "run",
+          "to": "walk",
+          "when": "speed < 1.2",
+          "duration": 0.3,
+          "kind": "INERTIALIZE"
+        },
+        {
+          "from": "run",
+          "to": "idle",
+          "when": "speed < 0.1",
+          "duration": 0.3,
+          "kind": "INERTIALIZE"
+        }
+      ]
+    }
+  ]
+}

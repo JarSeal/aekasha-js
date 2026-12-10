@@ -22,6 +22,7 @@ import {
 } from 'aekasha/animation';
 import { createText, type TextObject } from 'aekasha/text';
 import { createGraphRow } from './animationShowcaseGraph';
+import { startShowcaseRunner } from './animationShowcaseRunner';
 import {
   getCopyX,
   getRowPose,
@@ -36,7 +37,8 @@ import {
 // player's row: a crossfade cycle, ping-pong, reverse, half and double speed, two clips weighed
 // 50/50, a chain of ONCE clips on their END events, and a clip's notifies. The chest's Open /
 // Close plays on END events too (the render-time prop path: no colliders). In front of them, the
-// animation graph's row (p384 Phase 3, `animationShowcaseGraph.ts`). Keys 1-9 move the camera to
+// animation graph's row (p384 Phases 3-4, `animationShowcaseGraph.ts`; its JSON character, the
+// scene JSON's, runs on the physics steps, `animationShowcaseRunner.ts`). Keys 1-9 move the camera to
 // a row's preset, 0 back to the overview; `?animationShowcaseView=<row id>|overview` starts it
 // there (the scene runner's variants). Everything runs on the animation clock and the frame clock,
 // which the test bridge's fixed frames make the same on every run.
@@ -55,6 +57,18 @@ const LABEL_SIZE = 0.17;
 const LABEL_Z = 0.8;
 const TITLE_SIZE = 0.3;
 const TITLE_Z = 1.6;
+
+/** The JSON character's capsule's half height (its config's `height` over 2): its body's origin
+ * above its feet */
+const CHARACTER_HALF_HEIGHT = 0.9;
+/** A stand-in for p380 D6's presentation root offset (p385 builds it): a character's body origin
+ * is its capsule's centre and its forward +x at yaw 0, a mannequin's origin its feet and its
+ * forward +z, so its skinned meshes go down by the half height and turn a quarter left in its
+ * group */
+const CHARACTER_MESH_POSE = {
+  pos: { x: 0, y: -CHARACTER_HALF_HEIGHT, z: 0 },
+  rot: { x: 0, y: Math.SQRT1_2, z: 0, w: Math.SQRT1_2 },
+};
 
 /** The library the player row's clips are in */
 const LIBRARY = 'ualHumanoid';
@@ -160,6 +174,10 @@ const spawnRowAsync = async (row: ShowcaseRow, visit: Visit, schedule: Schedule)
   for (let i = 0; i < row.copies.length; i++) {
     const copy = row.copies[i];
     const x = getCopyX(row, i);
+    if (copy.character) {
+      showSceneCharacter(row, i, visit);
+      continue;
+    }
     const { animationEntityId } = await spawnImportedAsset(row.importId, {
       transform: { position: { x, y: 0, z: row.z } },
       material: row.material,
@@ -185,6 +203,31 @@ const spawnRowAsync = async (row: ShowcaseRow, visit: Visit, schedule: Schedule)
     else if (row.id === 'chest' && i === 1) setUpChestOpenClose(animationEntityId, visit, schedule);
     else if (copy.clip) playClip(animationEntityId, copy.clip);
   }
+};
+
+/** The graph row's JSON character (made by the scene load, on its graph by its `animation`): its
+ * meshes' stand-in offset, its label at its start, its run on the steps */
+const showSceneCharacter = (row: ShowcaseRow, index: number, visit: Visit) => {
+  const world = getECSWorld();
+  const characterId = row.copies[index].character!;
+  const entityId = getEntityIdByAppId(characterId, world);
+  const instance =
+    entityId === undefined ? undefined : world.getComponent(entityId, ComponentType.ANIMATION);
+  const label = createLabel(
+    row.copies[index].label,
+    { x: getCopyX(row, index), y: 0.05, z: row.z + LABEL_Z },
+    LABEL_SIZE,
+    COLORS.label
+  );
+  if (entityId === undefined || !instance) {
+    lwarn(
+      `animationShowcase: the scene JSON's character "${characterId}" has no animated instance.`
+    );
+    return;
+  }
+  for (const meshId of instance.meshEntityIds) world.setTransform(meshId, CHARACTER_MESH_POSE);
+  visit.graphRow.addCharacter(index, entityId, label);
+  visit.removers.push(startShowcaseRunner(world, characterId));
 };
 
 /** The camera: its presets by key and its move between them on the frame clock */
@@ -269,7 +312,7 @@ export const scene = async () => {
     scheduled: [],
     removers: [],
     onClipEvent: new Map(),
-    graphRow: createGraphRow(),
+    graphRow: createGraphRow(ANIMATION_SHOWCASE_SCENE_ID),
   };
   const schedule: Schedule = (delaySeconds, fn) => {
     visit.scheduled.push({ at: visit.time + delaySeconds, fn });

@@ -249,6 +249,19 @@ describe('the gather', () => {
     });
   });
 
+  it('writes no rigs for a scene whose graphs name no mask role', () => {
+    const { masks, ...noMasks } = GRAPH;
+    const { json, errors } = gather({
+      ...FILES,
+      'app/animation/walkRun.animGraph.json': {
+        ...noMasks,
+        layers: [GRAPH.layers[0]],
+      },
+    });
+    expect(errors).toBe('');
+    expect(json!.scenes.a).not.toHaveProperty('rigs');
+  });
+
   it('keeps each file in the development data and the dev index, and neither in production', () => {
     const { json } = gather(FILES);
     expect(json!.animGraphs!.walkRun.__sourcePath).toBe('src/app/animation/walkRun.animGraph.json');
@@ -264,9 +277,10 @@ describe('the gather', () => {
     ]);
     const production = gather(FILES, { isProduction: true }).json!;
     expect(production).not.toHaveProperty('animGraphs');
-    expect(production.scenes.a.animGraphs).toEqual([
-      expect.not.objectContaining({ __sourcePath: expect.anything() }),
-    ]);
+    // Nor the file, the name and the description (the debug views')
+    for (const key of ['__sourcePath', 'name', 'description']) {
+      expect((production.scenes.a.animGraphs as object[])[0]).not.toHaveProperty(key);
+    }
   });
 
   it('fails on a graph’s compile problem, a second rig of an import and an unknown id', () => {

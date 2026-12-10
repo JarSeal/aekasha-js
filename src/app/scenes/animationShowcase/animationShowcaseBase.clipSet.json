@@ -1,0 +1,105 @@
+{
+  "$schema": "../../../../.schemas/clipSet.schema.json",
+  "name": "The showcase's clips",
+  "importId": "ualHumanoid",
+  "clips": {
+    "idle": {
+      "variants": [
+        {
+          "clip": "Idle_Loop",
+          "weight": 2
+        },
+        {
+          "clip": "Idle_LookAround_Loop"
+        }
+      ]
+    },
+    "walkStart": {
+      "clip": {
+        "importId": "ualHumanoid_gapClips",
+        "name": "Walk_Start_Fwd"
+      },
+      "markers": [
+        {
+          "name": "footR",
+          "time": 0.867
+        },
+        {
+          "name": "footL",
+          "time": 1.533
+        }
+      ]
+    },
+    "walk": {
+      "clip": "Walk_Fwd_Loop",
+      "markers": [
+        {
+          "name": "footL",
+          "time": 0
+        },
+        {
+          "name": "footR",
+          "time": 0.667
+        }
+      ]
+    },
+    "jog": {
+      "clip": "Jog_Fwd_Loop",
+      "markers": [
+        {
+          "name": "footL",
+          "time": 0
+        },
+        {
+          "name": "footR",
+          "time": 0.467
+        }
+      ]
+    },
+    "sprint": {
+      "clip": "Sprint_Loop",
+      "markers": [
+        {
+          "name": "footL",
+          "time": 0.033
+        },
+        {
+          "name": "footR",
+          "time": 0.4
+        }
+      ]
+    },
+    "walkStopL": {
+      "clip": {
+        "importId": "ualHumanoid_gapClips",
+        "name": "Walk_Stop_L"
+      },
+      "markers": [
+        {
+          "name": "footL",
+          "time": 0
+        },
+        {
+          "name": "footR",
+          "time": 0.667
+        }
+      ]
+    },
+    "walkStopR": {
+      "clip": {
+        "importId": "ualHumanoid_gapClips",
+        "name": "Walk_Stop_R"
+      },
+      "markers": [
+        {
+          "name": "footR",
+          "time": 0
+        },
+        {
+          "name": "footL",
+          "time": 0.667
+        }
+      ]
+    }
+  }
+}

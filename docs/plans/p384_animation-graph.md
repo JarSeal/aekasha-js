@@ -1,4 +1,4 @@
-Status: in progress | Phases 1-3 implemented
+Status: in progress | Phases 1-4 implemented
 Category: Animation, Characters
 Epic: p380_animation-epic.md
 Blocks: p379_engine-events.md, p385_humanoid-locomotion-set.md, p386_upper-body-overlays.md, p387_animation-graph-editing.md, p383_animation-editor-view.md (its Phases 4-6)
@@ -250,7 +250,8 @@ stands on:
   `*.clipSet.json` and `*.rig.json` are gathered like the other types, without `__saveData` (an
   input map's way: a graph isn't tuned per scene; p387's editor writes the file). A scene's data
   holds the ones it uses, resolved by id (`animGraphs`, `clipSets`: the scene's own lists, for its
-  code and its props, plus its characters'; `rigs`: one per listed import that has one), and
+  code and its props, plus its characters'; `rigs`: one per listed import that has one, when a
+  graph of the scene names a mask role: the data is in the first download), and
   `setAnimationGraphAsync` and `setAnimationClipSet` take an id where they take a definition,
   resolved in the current scene's data in every build (an id it lacks: false, warned, naming the
   list to add it to). The development data's sections (every file, with its `__sourcePath`) serve
@@ -890,7 +891,7 @@ As built:
     runtime `AnimGraphRuntime.js` 17.0 kB (45 kB minified), the showcase's chunk +2.1 kB; the
     install's group unchanged (0.9 kB), all 64 budgets within.
 
-### Phase 4: The data assets
+### Phase 4: The data assets — done
 
 The three schemas, the gather (types, registries, closure, `.schemas/`, the dev index), a
 character asset's `animation` key and its attach (G19), the ids at runtime (G18);
@@ -1053,6 +1054,79 @@ As built:
     for every import the scene lists, so `animationShowcase`, `animationBench` and `skinnedBounds`
     carry their mannequins' rigs now (the development JSON +517 lines). Production's scene data
     drops each asset's `__sourcePath`.
+- **Section 3:** ids in `setAnimationGraphAsync` (the graph and `clipSets`' values) and
+  `setAnimationClipSet`, the import's rig's `roles` as the default, `graph/AnimGraphSceneData.ts`
+  (`findSceneAnimGraph`, `findSceneClipSet`, `findSceneRigRoles`); the JSON characters' attach
+  (`AnimationSceneSpawn.ts`' `attachSceneCharacterGraphsAsync`, a lazy chunk the feature's
+  `assetsLoaded` hook, `AnimationFeature.ts`' `animationSceneHooks`, loads for a scene whose
+  characters have an `animation`), through `AnimGraphApi.ts`' `@internal`
+  `attachAnimationGraphAsync(entityId, graph, opts, characterRoot)`, which the public call wraps
+  with -1. Tests: `AnimationSceneSpawn.test.ts` (5: the ids, the refusals and their messages, the
+  roles, the hook's attach and late binding, its logs) and `AnimationSceneCharacters.test.ts` (1:
+  a JSON character on an animated imported visual through the load's steps, real Rapier on
+  `MAIN_THREAD`). Differences:
+  - No scene hooks keep the data: the lookups read the loading scene's gathered data
+    (`getLoadingSceneId()`, set while its code and hooks run), else the current scene's
+    (`getGeneratedSceneData`), so a failed load can't leave another scene's ids behind. The ids
+    are resolved before the call's await (the scene at the call).
+  - The late binding: `AnimGraphAttachOptions.characterRoot` (an entity), the instance's
+    `characterRoot` (-1 once bound or without) and `character` no longer readonly;
+    `CharacterFacts.ts`' `bindRootCharacter` at the start of the runtime's `evaluate` while
+    `characterRoot >= 0` (the runtime at 796 lines).
+  - A JSON character's sets are named by their ids (`setAnimationClipSet(entityId, 'base', …)`
+    swaps one), its `id` the character's (the stream `anim:<id>`).
+  - The end-to-end test isn't in `CharacterSceneSpawn.test.ts`: a character test importing
+    animation code is a feature cycle with the animation tests' imports of character code
+    (`layout.test.ts` counts tests), so it's on animation's side. `AnimGraphTestRig.ts`'
+    `createGraphTestInstance(world, entityId?)` puts the instance on an existing entity (the
+    mocked import's group).
+- **Section 4:** the showcase's graph and sets in JSON in its folder
+  (`animationShowcaseWalkRun.animGraph.json`, `animationShowcaseBase.clipSet.json`,
+  `animationShowcaseTired.clipSet.json`), listed in the scene's `animGraphs` and `clipSets`; the
+  copies attach by id, the other kinds derived in code from the JSON's definition
+  (`deriveShowcaseGraph`, cached per definition object; its test: the JSON's own variant derives
+  to itself). The sixth copy: `animationShowcaseRunner.character.json` (`DYNAMIC_CHARACTER`, its
+  config's top speed the sprint's 8.25 m/s, `runningMultiplier` 1, no brain) placed by the scene's
+  `characters` at the row's last copy (`GRAPH_ROW_CHARACTER`; the rows' test checks the JSON's
+  place), on a fixed `physicsBodies` box under it; `animationShowcaseRunner.ts` (on
+  `SIMULATION_FILES`) writes its intent at `APP_PHYSICS_STEP` from the row's scripted speed on the
+  step clock, turning on a 1.5 m circle behind the row. Docs: `features/animation/CLAUDE.md` (The
+  data assets, the files, the check), `features/character/CLAUDE.md` (the asset's `animation`),
+  `devTools/gather/CLAUDE.md` (the three types, `animation.ts`, the closure), the root
+  `CLAUDE.md` (the data pipeline, the map line), `readme.md`'s Animation (the graph and its asset
+  types), the scene JSON's description, `scenes.config.ts`' note. Differences and findings:
+  - The `animationShowcaseVertexColors` material moved out of the scene JSON into its own
+    `*.material.json` in the scene's folder (same id): a character asset's visual `material`
+    must be a material JSON.
+  - **No presentation offset yet** (p380 D6, p385): a character's body origin is its capsule's
+    centre and its forward +x at yaw 0, a mannequin's origin its feet and its forward +z. The
+    scene stands in for it: the JSON character's skinned meshes get a local pose in its group
+    (down the half height, a quarter turn; `CHARACTER_MESH_POSE` in `animationShowcase.ts`).
+  - **The floor sensor's trap:** `groundDetectorOffset` (0.3 m) is absolute while the sensor's
+    radius is 0.8 × the body's, so a 0.3 m radius left the sensor 6 cm above the ground: the
+    character moved but was never grounded (FALL throughout). The JSON sets 0.18 (as
+    `propAnimation`'s small rider sets its own).
+  - **No shadow:** `CharacterSceneSpawn.ts` spawns an imported visual without `castShadow` /
+    `receiveShadow` (the import's spawn defaults them off), so the JSON character casts none. Left
+    as it is (character code, p846's spawn): for p385, whose gym player is an imported visual.
+  - The run starts at step 0 of the step clock and the script idles until 2 s, so at the scene
+    runner's 120 probe steps the character stands where it was made in every configuration (its
+    snapshot is stable; its motion was checked with a one-off 720-step run on `mainThread`: IDLE,
+    WALK, a sprint on its circle in view). The path hash is `MAIN_THREAD`'s.
+  - **`rigs` only for role masks** (G18 amended): `yarn sbp` failed three budgets (the first
+    download +1.4 kB, `index.js`, the `app` group +2.9 kB): the scenes' data is in the first
+    download, and every scene listing a mannequin carried its rigs (0.84 kB gzip in
+    `animationShowcase`, whose graph has no mask). `resolveSceneAnimation` now writes `rigs` only
+    when one of the scene's graphs names a mask role, and production drops the assets' `name` and
+    `description` too. After: all 64 budgets within, the `app` group +1.1 kB over the committed
+    baseline; the bundle diff's new chunks (`AnimGraphRuntime.js` 17.4 kB, `AnimGraphApi.js` 1.6
+    kB, `AnimationSceneSpawn.js` 0.4 kB, `AnimationEvaluate.js` 5.7 kB) are recorded in Phase 7.
+  - `yarn verify:scenes --only animationShowcase` (2026-12-10, WebGPU): every recorded snapshot and
+    probe hash unchanged; the expected failures, to record: every variant's system order
+    (`animationShowcase:runner@0` added in `APP_PHYSICS_STEP`) and the `debugger` configuration's
+    `drawer.animationControls` shot (a sixth graph instance listed); the `graph` variant new in all
+    five configurations (never recorded since Phase 3).
+  - `yarn hub:build` passes (its warnings all from before this phase).
 
 ### Phase 5: The debug section and the graph view (G8)
 

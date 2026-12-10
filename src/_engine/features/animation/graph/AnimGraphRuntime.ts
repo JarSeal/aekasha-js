@@ -63,6 +63,7 @@ import {
 import { writeBlend1DWeights, writeBlend2DWeights } from './BlendSpace';
 import { getBoneMaskWeights } from './BoneMask';
 import {
+  bindRootCharacter,
   CHARACTER_FACT_NUMBER,
   createCharacterFactSource,
   type CharacterFactSource,
@@ -230,6 +231,7 @@ const attach: AnimGraphRuntime['attach'] = (data, def, opts) => {
   const instance: AnimGraphInstance = {
     graph,
     character: characterSource,
+    characterRoot: character ? -1 : opts.characterRoot ?? -1,
     values: graph.initialValues.slice(),
     stack: new Float64Array(graph.stackSize),
     layers: layers as AnimLayerInstance[],
@@ -667,6 +669,7 @@ const evaluate: AnimGraphRuntime['evaluate'] = (
   const { graph, values, layers } = instance;
   const { timerSlots, triggerSlots } = graph;
   const isSettling = instance.needsSettle;
+  if (instance.characterRoot >= 0) bindRootCharacter(world, instance);
   const { character } = instance;
   if (character) {
     character.numbers[CHARACTER_FACT_NUMBER.DELTA] = dt;

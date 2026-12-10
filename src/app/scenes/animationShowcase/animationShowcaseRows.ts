@@ -21,8 +21,8 @@ const HUMAN_CLIPS = [
 const HUMAN_GAP_CLIPS = ['Tumble_Loop', 'Walk_Stop_L'];
 
 /** A copy of a row: its label, and the clip it loops (none: the player and graph rows' own setup,
- * or at rest) */
-export type ShowcaseCopy = { label: string; clip?: AnimationClipRef };
+ * or at rest), or the scene JSON's character it is (made by the scene load, not spawned here) */
+export type ShowcaseCopy = { label: string; clip?: AnimationClipRef; character?: string };
 
 /** A row: its id (the camera preset's, `?animationShowcaseView=`), title, model, material, copies
  * and place */
@@ -62,14 +62,20 @@ export const PLAYER_ROW_LABELS = [
 ];
 
 /** The graph row's copies: each one's graph is the graph module's (`animationShowcaseGraph.ts`'
- * `GRAPH_COPIES`, by index), the switches' kind and whether its walk and run are synced */
+ * `GRAPH_COPIES`, by index), the switches' kind and whether its walk and run are synced; the last
+ * is the scene JSON's character (`GRAPH_ROW_CHARACTER`) */
 export const GRAPH_ROW_LABELS = [
   'CROSSFADE',
   'INERTIALIZE',
   'FROZEN',
   'CROSSFADE unsynced',
   'clip set swap',
+  'JSON character',
 ];
+
+/** The graph row's JSON character (p384 Phase 4): the scene JSON's `characters` entry, at the
+ * row's last copy's place, on the graph by its `animation` */
+export const GRAPH_ROW_CHARACTER = 'animationShowcaseRunner';
 
 export const SHOWCASE_ROWS: ShowcaseRow[] = [
   {
@@ -77,7 +83,9 @@ export const SHOWCASE_ROWS: ShowcaseRow[] = [
     title: 'The animation graph',
     importId: 'aekashaMannequin',
     material: 'animationShowcaseVertexColors',
-    copies: GRAPH_ROW_LABELS.map((label) => ({ label })),
+    copies: GRAPH_ROW_LABELS.map((label, i) =>
+      i === GRAPH_ROW_LABELS.length - 1 ? { label, character: GRAPH_ROW_CHARACTER } : { label }
+    ),
     spacing: 2.4,
     z: 7,
     height: 1.9,

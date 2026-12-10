@@ -12,6 +12,7 @@ import {
   setAnimGraphRuntime,
   type AnimGraphRuntime,
 } from './AnimGraphSeam';
+import { findSceneAnimGraph, findSceneClipSet, findSceneRigRoles } from './AnimGraphSceneData';
 import type {
   AnimClipMotionDef,
   AnimGraphDef,
@@ -143,13 +144,15 @@ export type SetAnimationGraphOptions = {
    * must be filled by one or the other. */
   clips?: Readonly<Record<string, AnimationClipRef>>;
   /** Clip sets by name, in priority order: the last over the others, over `clips`
-   * ({@link setAnimationClipSet} swaps one). Their clips' sync markers and notifies are
-   * registered at their first use. */
-  clipSets?: Readonly<Record<string, ClipSetDef>>;
+   * ({@link setAnimationClipSet} swaps one): a definition, or a `*.clipSet.json`'s id in the
+   * scene's data (its `clipSets`). Their clips' sync markers and notifies are registered at their
+   * first use. */
+  clipSets?: Readonly<Record<string, ClipSetDef | string>>;
   /** The instance's name for the seeded stream its clip variants are drawn from (`anim:<id>`):
    * default the character's id, else the import's id. */
   id?: string;
-  /** The rig's bone name per role, for the Bone masks' roles (a `*.rig.json`'s `roles`). */
+  /** The rig's bone name per role, for the Bone masks' roles (default: the `roles` of the
+   * instance's import's `*.rig.json` in the scene's data). */
   roles?: BoneRoleMap;
   /** A character whose controller's state fills the graph's Facts each frame, those it declares
    * under the character source's names (with their types): `speed` and `speedRatio`,
@@ -175,15 +178,35 @@ const loadAnimGraphRuntimeAsync = () =>
     return animGraphRuntime;
   }));
 
+/** A graph and clip sets given by id, found in the scene's data, and the roles' default: the
+ * attach's options, or why not */
+const resolveAttach = (
+  graph: AnimGraphDef | string,
+  opts: SetAnimationGraphOptions
+): { def: AnimGraphDef; clipSets: Record<string, ClipSetDef> | undefined } | string => {
+  const def = typeof graph === 'string' ? findSceneAnimGraph(graph) : graph;
+  if (typeof def === 'string') return def;
+  let clipSets: Record<string, ClipSetDef> | undefined;
+  for (const [name, set] of Object.entries(opts.clipSets ?? {})) {
+    const found = typeof set === 'string' ? findSceneClipSet(set) : set;
+    if (typeof found === 'string') return `the clip set "${name}": ${found}`;
+    (clipSets ??= {})[name] = found;
+  }
+  return { def, clipSets };
+};
+
 /**
  * Drives an animated instance (`spawnImportedAsset`'s `animationEntityId`) by an animation graph:
  * from the next frame its pose is the graph's, chosen and blended from its Facts each frame, and
  * the clip player's calls on it are refused until {@link clearAnimationGraph}. Its clips stop.
- * The graph is checked whole first; the graph's code loads with the first call.
+ * The graph is a definition or a `*.animGraph.json`'s id in the scene's data (its `animGraphs`:
+ * the loading scene's while its code runs, else the current one's), checked whole first; the
+ * graph's code loads with the first call.
  * @returns whether the graph drives the instance: false (warned) for an entity that isn't an
- * animated instance, a prop with kinematic bodies (animated at the physics steps), a graph with
- * problems (each listed), a clip slot without a clip or a clip not found, and false (quietly)
- * when a later call for the instance came first or the entity was deleted meanwhile
+ * animated instance, a prop with kinematic bodies (animated at the physics steps), a graph or a
+ * clip set id the scene's data lacks, a graph with problems (each listed), a clip slot without a
+ * clip or a clip not found, and false (quietly) when a later call for the instance came first or
+ * the entity was deleted meanwhile
  * @example
  * ```ts
  * import { spawnImportedAsset } from 'aekasha';
@@ -208,6 +231,7 @@ const loadAnimGraphRuntimeAsync = () =>
  * });
  * const { animationEntityId } = await spawnImportedAsset('ualMannequin');
  * if (animationEntityId !== undefined) {
+ *   // Or by ids in the scene's data: setAnimationGraphAsync(id, 'walkGraph', { clipSets: { base: 'ualBase' } })
  *   await setAnimationGraphAsync(animationEntityId, graph, {
  *     clips: {
  *       idle: { importId: 'ualHumanoid', name: 'Idle_Loop' },
@@ -218,10 +242,23 @@ const loadAnimGraphRuntimeAsync = () =>
  * }
  * ```
  */
-export const setAnimationGraphAsync = async (
+export const setAnimationGraphAsync = (
   entityId: number,
-  graph: AnimGraphDef,
+  graph: AnimGraphDef | string,
   opts: SetAnimationGraphOptions
+): Promise<boolean> => attachAnimationGraphAsync(entityId, graph, opts, -1);
+
+/**
+ * {@link setAnimationGraphAsync}, its Facts optionally from the character a later create puts on
+ * the instance's root (`characterRoot`, its entity: a scene JSON's character, whose body is made
+ * after its visual's graph).
+ * @internal
+ */
+export const attachAnimationGraphAsync = async (
+  entityId: number,
+  graph: AnimGraphDef | string,
+  opts: SetAnimationGraphOptions,
+  characterRoot: number
 ): Promise<boolean> => {
   const world = opts.world ?? getECSWorld();
   const data = world.getComponent(entityId, ComponentType.ANIMATION);
@@ -237,10 +274,22 @@ export const setAnimationGraphAsync = async (
     );
     return false;
   }
+  // By id in the scene that's loading or current now, before the await
+  const resolved = resolveAttach(graph, opts);
+  if (typeof resolved === 'string') {
+    lwarn(`setAnimationGraphAsync: entity ${entityId}: ${resolved}.`);
+    return false;
+  }
+  const roles = opts.roles ?? findSceneRigRoles(data.importId);
   const runtime = await loadAnimGraphRuntimeAsync();
   if (latestCalls.get(data) !== call) return false;
   if (world.getComponent(entityId, ComponentType.ANIMATION) !== data) return false;
-  const problem = runtime.attach(data, graph, opts);
+  const problem = runtime.attach(data, resolved.def, {
+    ...opts,
+    clipSets: resolved.clipSets,
+    roles,
+    characterRoot,
+  });
   if (problem) {
     lwarn(`setAnimationGraphAsync: entity ${entityId}: ${problem}`);
     return false;
@@ -277,10 +326,12 @@ export type SetAnimationClipSetOptions = {
 /**
  * Puts a Clip set under a name on the graph driving an instance (replacing the set of that name
  * where it is, or on top of the others), or takes it off (`null`), and fills the slots again: a
- * stance's or a weapon's clips over the base set. Each AnimState goes on at its phase in its new
- * clips. The clips must be loaded (their imports).
- * @returns false (warned, nothing changed) for an entity without a graph, a clip not found, a
- * slot the change would leave empty, or a name with no set to take off
+ * stance's or a weapon's clips over the base set. The set is a definition or a `*.clipSet.json`'s
+ * id in the scene's data (its `clipSets`). Each AnimState goes on at its phase in its new clips.
+ * The clips must be loaded (their imports).
+ * @returns false (warned, nothing changed) for an entity without a graph, a set id the scene's
+ * data lacks, a clip not found, a slot the change would leave empty, or a name with no set to take
+ * off
  * @example
  * ```ts
  * import { defineClipSet, setAnimationClipSet } from 'aekasha/animation';
@@ -296,7 +347,7 @@ export type SetAnimationClipSetOptions = {
 export const setAnimationClipSet = (
   entityId: number,
   name: string,
-  set: ClipSetDef | null,
+  set: ClipSetDef | string | null,
   opts: SetAnimationClipSetOptions = {}
 ): boolean => {
   const data = (opts.world ?? getECSWorld()).getComponent(entityId, ComponentType.ANIMATION);
@@ -305,7 +356,9 @@ export const setAnimationClipSet = (
     lwarn(`setAnimationClipSet: no animation graph drives the entity ${entityId}.`);
     return false;
   }
-  const problem = runtime.setClipSet(data, name, set, opts.blend ?? 0);
+  const def = typeof set === 'string' ? findSceneClipSet(set) : set;
+  const problem =
+    typeof def === 'string' ? def : runtime.setClipSet(data, name, def, opts.blend ?? 0);
   if (problem) {
     lwarn(`setAnimationClipSet: entity ${entityId}: ${problem}.`);
     return false;

@@ -697,9 +697,12 @@ export const SCENE_VERIFY_CONFIG: Record<string, SceneVerifyConfig> = {
   // p382 Phase 5: the animation feature's showcase, a run from the overview and one per row (the
   // scene's `animationShowcaseView` parameter starts the camera at a row's preset). Every clip
   // runs on the animation clock and the player row's schedule on the frame clock, both the test
-  // bridge's fixed frames, so each snapshot is the same on every run. No physics bodies. The
-  // debugger configuration shoots the Animation tab with the showcase's instances listed. p384
-  // Phase 3 added the graph row, in front of the others and out of their views
+  // bridge's fixed frames, so each snapshot is the same on every run. The debugger configuration
+  // shoots the Animation tab with the showcase's instances listed. p384 Phase 3 added the graph
+  // row, in front of the others and out of their views, and Phase 4 its JSON character (a fixed
+  // ground body under it, not hashed; its path the runner's on MAIN_THREAD): its run on the step
+  // clock starts at 2 s, so at the probe's 120 steps it stands where it was made in every
+  // configuration
   animationShowcase: {
     variants: [
       { id: 'overview', params: {}, reason: 'Every row from the scene camera' },

@@ -100,6 +100,7 @@ const SIMULATION_FILES = [
   'src/toolkit/ecs/effects/MutualGravity.ts',
   'src/app/scenes/thirdPersonGymScene/GymDummyBrain.ts',
   'src/app/scenes/characterCourse/CourseScriptBrain.ts',
+  'src/app/scenes/animationShowcase/animationShowcaseRunner.ts',
   'src/app/scenes/physicsTiers/physicsTiers.ts',
   'src/app/scenes/streamingPhysics/streamingPhysics.ts',
   'src/app/scenes/batchedMeshSpike/batchedMeshSpike.ts',
