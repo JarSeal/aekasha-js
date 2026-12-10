@@ -769,6 +769,26 @@ As built:
     1.533 s, where `Walk_Fwd_Loop`'s footL is). Off by the heuristic, to correct by hand if used:
     `Jog_Left_Loop` (a second footR at 0.6), `Jog_Stop_R` (footL twice).
   - The root `CLAUDE.md`'s commands and `readme.md` get the tool with Section 5's docs.
+- **Section 4:** the types (`AnimClipMotionDef`, the Phrase's `AnimPhraseDef`,
+  `AnimPhraseStartDef`, `AnimPhraseStopDef`; `AnimMotionDef` the clips or `{ phrase }`),
+  `graph/Phrases.ts` (the parts, the generated rows, `CompiledAnimChoice`, `resolveChoice`), the
+  compile's expansion, the runtime's choice in `runRows`, `defineAnimGraph`'s type check of
+  `then` (and of `sync`, Section 3's, now tested). Tests: the compile (the parts, the choices,
+  the rows, the problems; 2) and `Phrases.test.ts` (6). Differences:
+  - A Phrase's `sync`, `speed` and `onEnter` are its AnimState's (`AnimStateDef`), not the
+    Phrase's own fields; `onEnter` runs on a start and on the loop (a `TIMER` it sets restarts
+    when the loop follows the start).
+  - Each start and stop takes `duration`, `kind` and `exitPhase`; a start's `when` picks it, a
+    stop's `after` and `when`. A candidate's own `duration` or `kind` wins over the row's (a
+    start's entry: the row's from outside unless the start sets one).
+  - The choice candidates are built for every Phrase at the compile (so a start's `when` is
+    checked even when no row enters it); the stop choice's fallback is the first stop with no
+    marker or condition.
+  - A Phrase as a layer's `entry` starts in its loop (the settle's rows then choose from there).
+  - A `loop` on a Phrase's AnimState is a compile error (its parts loop as theirs do).
+  - Rows run after the frame's advance, so the stop is chosen by the foot planted last at the
+    advanced phase (a stop asked for just before a marker gets that marker's foot).
+  - `AnimGraphRuntime.ts` is 782 lines: Section 5 adds nothing there.
 
 ### Phase 4: The data assets
 

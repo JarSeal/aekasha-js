@@ -13,8 +13,10 @@ import {
   type AnimGraphRuntime,
 } from './AnimGraphSeam';
 import type {
+  AnimClipMotionDef,
   AnimGraphDef,
   AnimLayerDef,
+  AnimPhraseDef,
   AnimStateDef,
   AnimTransitionDef,
   BoneRoleMap,
@@ -28,15 +30,21 @@ type StateName<L> = L extends { readonly states: readonly (infer S)[] }
     : never
   : never;
 
-/** A layer whose `entry`, rows, `onEnter` and `sync` name only its AnimStates, the graph's Vars,
- * masks and sync groups */
+/** A motion whose Phrase's `then` names one of its layer's AnimStates */
+type CheckedMotion<N extends string> =
+  | AnimClipMotionDef
+  | { readonly phrase: Omit<AnimPhraseDef, 'then'> & { readonly then: N } };
+
+/** A layer whose `entry`, rows, `onEnter`, `sync` and Phrases' `then` name only its AnimStates,
+ * the graph's Vars, masks and sync groups */
 type CheckedLayer<L, V extends string, M extends string, G extends string> = Omit<
   AnimLayerDef,
   'entry' | 'mask' | 'states' | 'transitions'
 > & {
   readonly entry: StateName<L>;
   readonly mask?: M;
-  readonly states: readonly (Omit<AnimStateDef, 'onEnter' | 'sync'> & {
+  readonly states: readonly (Omit<AnimStateDef, 'onEnter' | 'sync' | 'motion'> & {
+    readonly motion: CheckedMotion<StateName<L>>;
     readonly onEnter?: Readonly<Partial<Record<V, number | boolean>>>;
     readonly sync?: G;
   })[];
@@ -52,9 +60,9 @@ type CheckedLayers<Ls, V extends string, M extends string, G extends string> = {
 };
 
 /**
- * An animation graph's definition, typed: a layer's `entry` and its rows' `from` and `to` must
- * name its AnimStates, `mask` one of the graph's Bone masks, `onEnter` its Vars and `sync` its
- * sync groups, checked by the compiler. Returns the definition as given; it's checked whole when an instance takes it.
+ * An animation graph's definition, typed: a layer's `entry`, its rows' `from` and `to` and its
+ * Phrases' `then` must name its AnimStates, `mask` one of the graph's Bone masks, `onEnter` its
+ * Vars and `sync` its sync groups, checked by the compiler. Returns the definition as given; it's checked whole when an instance takes it.
  * @template T the definition
  * @example
  * ```ts

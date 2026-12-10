@@ -141,7 +141,7 @@ export type AnimBlend2DPoint = {
 };
 
 /**
- * What an AnimState plays:
+ * Clips an AnimState (or a Phrase's loop) plays:
  * - `{ slot }`: one clip slot.
  * - `{ blend1D }`: the clips at points on one parameter (a Fact or a Var), the two around its
  *   value blended by their distance to it, the end ones held past the ends.
@@ -150,10 +150,70 @@ export type AnimBlend2DPoint = {
  *
  * A state's clips share its normalized phase, so a blend's feet stay together.
  */
-export type AnimMotionDef =
+export type AnimClipMotionDef =
   | { slot: string }
   | { blend1D: { x: string; points: readonly AnimBlend1DPoint[] } }
   | { blend2D: { x: string; y: string; points: readonly AnimBlend2DPoint[] } };
+
+/** A Phrase's start: a clip slot played once, and when it's the one chosen. */
+export type AnimPhraseStartDef = {
+  /** The clip slot (played `ONCE`). */
+  slot: string;
+  /** When it's chosen (a condition, as a row's `when`): the first start whose `when` holds as the
+   * Phrase is entered; without one, it always can be. */
+  when?: string;
+  /** Seconds and kind of the switch into it (default: the row's that entered the Phrase). */
+  duration?: number;
+  kind?: AnimTransitionKind;
+  /** The phase it goes on into the loop at, 0-1 (default 1: its end). */
+  exitPhase?: number;
+};
+
+/** A Phrase's stop: a clip slot played once, and the planted foot it's for. */
+export type AnimPhraseStopDef = {
+  /** The clip slot (played `ONCE`). */
+  slot: string;
+  /** The marker of the Phrase's sync group it follows (the foot planted last when the stop is
+   * chosen: `'footL'`); without one, any. */
+  after?: string;
+  /** A further condition for choosing it. */
+  when?: string;
+  /** Seconds and kind of the switch into it (default: the Phrase's). */
+  duration?: number;
+  kind?: AnimTransitionKind;
+  /** The phase it goes on into `then` at, 0-1 (default 1: its end). */
+  exitPhase?: number;
+};
+
+/**
+ * A Phrase: a start, a loop and a stop, as one AnimState. Entered, it plays the first start whose
+ * `when` holds (none: straight into the loop), then the loop; when `stopWhen` holds (in a start or
+ * the loop) the stop whose `after` is the foot planted last (else the first stop), then `then`;
+ * `stopWhen` no longer holding in a stop enters it again (a start chosen anew). Its parts share
+ * the AnimState's `sync` group, `speed`, and `onEnter` (run by a start or the loop).
+ */
+export type AnimPhraseDef = {
+  /** Its starts, in the order they're tried. */
+  start?: readonly AnimPhraseStartDef[];
+  /** Its loop. */
+  loop: AnimClipMotionDef;
+  /** Its stops, in the order they're tried. */
+  stop?: readonly AnimPhraseStopDef[];
+  /** When it stops (a condition). */
+  stopWhen: string;
+  /** The AnimState it goes to after its stop (or at once without stops). */
+  then: string;
+  /** Seconds and kind of its own switches: start to loop, into a stop, a stop to `then`
+   * (default 0.2 s `INERTIALIZE`). */
+  duration?: number;
+  kind?: AnimTransitionKind;
+};
+
+/**
+ * What an AnimState plays: clips (`{ slot }`, `{ blend1D }`, `{ blend2D }`: see
+ * {@link AnimClipMotionDef}), or a Phrase (`{ phrase }`: a start, a loop and a stop).
+ */
+export type AnimMotionDef = AnimClipMotionDef | { phrase: AnimPhraseDef };
 
 /** An AnimState: a state of a layer's machine and what it plays. */
 export type AnimStateDef = {

@@ -77,6 +77,7 @@ import {
   type PlaybackCache,
   type ResolvedSlot,
 } from './ClipSets';
+import { resolveChoice } from './Phrases';
 import {
   advanceSyncGroup,
   getClipPhase,
@@ -414,18 +415,30 @@ const runRows = (
     values[graph.syncMarkerSlot] = getSyncMarker(layer, graph.syncGroups);
     const rows = layer.layer.rows[layer.activeStates[top]];
     let fired = -1;
+    let to = -1;
+    let duration = 0;
+    let kind = 0;
     for (let r = 0; r < rows.length; r++) {
       const row = rows[r];
       if (timeInState < row.minTimeInState) continue;
       if (row.exitPhase >= 0 && phase < row.exitPhase) continue;
       if (row.condition && !evaluateCondition(row.condition, values, stack)) continue;
+      ({ to, duration, kind } = row);
+      if (row.choice >= 0) {
+        // A Phrase's start or stop: the candidate that holds (none: the row doesn't fire)
+        const marker = values[graph.syncMarkerSlot];
+        const candidate = resolveChoice(layer.layer.choices[row.choice], values, stack, marker);
+        if (!candidate) continue;
+        to = candidate.to;
+        if (candidate.duration >= 0) duration = candidate.duration;
+        if (candidate.kind >= 0) kind = candidate.kind;
+      }
       fired = r;
       break;
     }
     if (fired < 0) return;
-    const row = rows[fired];
-    enterState(instance, layer, row.to, isSettling ? 0 : row.duration, row.kind);
-    layer.lastRow = row.index;
+    enterState(instance, layer, to, isSettling ? 0 : duration, kind);
+    layer.lastRow = rows[fired].index;
   }
 };
 

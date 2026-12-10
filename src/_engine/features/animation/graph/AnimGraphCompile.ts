@@ -14,6 +14,7 @@ import {
 import type {
   AnimGraphDef,
   AnimLayerDef,
+  AnimPhraseDef,
   AnimStateDef,
   AnimTransitionDef,
   BoneMaskDef,
@@ -21,6 +22,12 @@ import type {
 import { BONE_ROLES } from './AnimGraphTypes';
 import { ANIM_VALUE_KIND } from './AnimGraphSeam';
 import { createBlend1D, createBlend2D, type Blend1D, type Blend2D } from './BlendSpace';
+import {
+  listPhraseParts,
+  listPhraseRows,
+  type CompiledAnimChoice,
+  type CompiledAnimChoiceCandidate,
+} from './Phrases';
 
 /**
  * The built-in values a condition reads, per layer: the active AnimState's time in it (seconds),
@@ -47,12 +54,16 @@ export const ANIM_TRANSITION_KIND = { CROSSFADE: 0, INERTIALIZE: 1, FROZEN: 2 } 
  * @internal
  */
 export type CompiledAnimTransition = {
-  /** Its index in the layer's table (the debug views, the tie order). */
+  /** Its index in the layer's table (the debug views, the tie order); a Phrase's generated rows
+   * are numbered after the table's. */
   readonly index: number;
   /** An any-state row. */
   readonly isAny: boolean;
-  /** The AnimState it enters. */
+  /** The AnimState it enters, -1 for a choice. */
   readonly to: number;
+  /** The choice it enters (an index into the layer's `choices`: a Phrase's start or stop), -1
+   * for none. */
+  readonly choice: number;
   /** Its condition, or null: it holds. */
   readonly condition: AnimConditionProgram | null;
   readonly duration: number;
@@ -70,7 +81,10 @@ export type CompiledAnimTransition = {
  * @internal
  */
 export type CompiledAnimState = {
+  /** Its name: a Phrase's parts have the Phrase's. */
   readonly name: string;
+  /** A Phrase's part: `start:<i>`, `loop` or `stop:<i>`; null for an AnimState of its own. */
+  readonly part: string | null;
   /** {@link ANIM_MOTION}'s kind. */
   readonly motion: number;
   /** Its clip slots (indices into the graph's `slots`), a blend space's in its points' order. */
@@ -124,6 +138,8 @@ export type CompiledAnimLayer = {
   readonly states: readonly CompiledAnimState[];
   /** Per AnimState, its rows and the any-state rows not to it, by priority then table order. */
   readonly rows: readonly (readonly CompiledAnimTransition[])[];
+  /** The choices rows go to (a Phrase's starts and stops). */
+  readonly choices: readonly CompiledAnimChoice[];
 };
 
 /**
@@ -163,6 +179,26 @@ const RESERVED = new Set<string>(['true', 'false', ...ANIM_BUILTINS]);
 const ROLES = new Set<string>(BONE_ROLES);
 
 const compiled = new WeakMap<AnimGraphDef, CompiledAnimGraph>();
+
+/** A layer's compiled AnimStates an AnimState of its definition became (a Phrase's parts) */
+type StateRange = { readonly first: number; readonly count: number };
+/** An AnimState of a layer's definition, compiled: its range, its Phrase and choices */
+type StateRef = StateRange & {
+  count: number;
+  phrase: AnimPhraseDef | null;
+  readonly path: string;
+  readonly sync: string | undefined;
+  entryChoice: number;
+  stopChoice: number;
+};
+/** A row of a layer, from its AnimStates (null: any) to its target's (an any-state row's
+ * exclusion) */
+type RowItem = {
+  readonly from: StateRange | null;
+  readonly target: StateRange;
+  readonly row: CompiledAnimTransition;
+};
+const NO_STATES: StateRange = { first: -1, count: 0 };
 
 /**
  * Compiles a graph (cached per definition object: change a definition and it isn't seen; make a
@@ -323,7 +359,13 @@ const compileGraph = (def: AnimGraphDef): CompiledAnimGraph => {
     }
   };
 
-  const compileState = (path: string, state: AnimStateDef): CompiledAnimState => {
+  /** An AnimState, or a Phrase's part (its motion's problems named by `motionPath`) */
+  const compileState = (
+    path: string,
+    state: AnimStateDef,
+    motionPath: string,
+    part: string | null
+  ): CompiledAnimState => {
     const { motion } = state;
     let kind: number = ANIM_MOTION.CLIP;
     let stateSlots: number[] = [];
@@ -332,38 +374,41 @@ const compileGraph = (def: AnimGraphDef): CompiledAnimGraph => {
     let xSlot = -1;
     let ySlot = -1;
     if ('slot' in motion) {
-      stateSlots = [slotIndex(`${path}.motion.slot`, motion.slot)];
+      stateSlots = [slotIndex(`${motionPath}.slot`, motion.slot)];
     } else if ('blend1D' in motion) {
       kind = ANIM_MOTION.BLEND_1D;
       const { x, points } = motion.blend1D;
-      xSlot = numericSlot(`${path}.motion.blend1D.x`, x, false);
+      xSlot = numericSlot(`${motionPath}.blend1D.x`, x, false);
       stateSlots = points.map((p, i) =>
-        slotIndex(`${path}.motion.blend1D.points[${i}].slot`, p.slot)
+        slotIndex(`${motionPath}.blend1D.points[${i}].slot`, p.slot)
       );
-      if (!points.length) problem(`${path}.motion.blend1D.points`, 'a blend space needs points');
+      if (!points.length) problem(`${motionPath}.blend1D.points`, 'a blend space needs points');
       else {
         const space = createBlend1D(points.map((p) => p.at));
         if (typeof space === 'number') {
-          problem(`${path}.motion.blend1D.points[${space}].at`, 'another point is there already');
+          problem(`${motionPath}.blend1D.points[${space}].at`, 'another point is there already');
         } else blend1D = space;
       }
     } else if ('blend2D' in motion) {
       kind = ANIM_MOTION.BLEND_2D;
       const { x, y, points } = motion.blend2D;
-      xSlot = numericSlot(`${path}.motion.blend2D.x`, x, false);
-      ySlot = numericSlot(`${path}.motion.blend2D.y`, y, false);
+      xSlot = numericSlot(`${motionPath}.blend2D.x`, x, false);
+      ySlot = numericSlot(`${motionPath}.blend2D.y`, y, false);
       stateSlots = points.map((p, i) =>
-        slotIndex(`${path}.motion.blend2D.points[${i}].slot`, p.slot)
+        slotIndex(`${motionPath}.blend2D.points[${i}].slot`, p.slot)
       );
-      if (!points.length) problem(`${path}.motion.blend2D.points`, 'a blend space needs points');
+      if (!points.length) problem(`${motionPath}.blend2D.points`, 'a blend space needs points');
       else {
         const space = createBlend2D(points.map((p) => p.at));
         if (typeof space === 'number') {
-          problem(`${path}.motion.blend2D.points[${space}].at`, 'another point is there already');
+          problem(`${motionPath}.blend2D.points[${space}].at`, 'another point is there already');
         } else blend2D = space;
       }
     } else {
-      problem(`${path}.motion`, 'a motion is `{ slot }`, `{ blend1D }` or `{ blend2D }`');
+      problem(
+        motionPath,
+        "a motion is `{ slot }`, `{ blend1D }`, `{ blend2D }` or (an AnimState's) `{ phrase }`"
+      );
     }
 
     const loop = state.loop ?? 'LOOP';
@@ -388,6 +433,7 @@ const compileGraph = (def: AnimGraphDef): CompiledAnimGraph => {
     }
     return {
       name: state.name,
+      part,
       motion: kind,
       slots: Int16Array.from(stateSlots),
       blend1D,
@@ -401,6 +447,80 @@ const compileGraph = (def: AnimGraphDef): CompiledAnimGraph => {
       onEnterValues: Float64Array.from(onEnterValues),
       syncGroup,
     };
+  };
+
+  /** A switch kind's number (an unknown one a problem) */
+  const compileKind = (path: string, name: string | undefined) => {
+    const kindName = name ?? 'CROSSFADE';
+    const kind = Object.prototype.hasOwnProperty.call(ANIM_TRANSITION_KIND, kindName)
+      ? ANIM_TRANSITION_KIND[kindName as keyof typeof ANIM_TRANSITION_KIND]
+      : undefined;
+    if (kind === undefined) problem(path, `unknown kind '${name}'`);
+    return kind ?? ANIM_TRANSITION_KIND.CROSSFADE;
+  };
+
+  /** A Phrase part's switch: its seconds and kind (-1: the row's), its phase checked */
+  const compilePartSwitch = (
+    path: string,
+    part: { duration?: number; kind?: string; exitPhase?: number }
+  ) => {
+    if (part.duration !== undefined && !(part.duration >= 0)) {
+      problem(`${path}.duration`, 'a duration is 0 or more seconds');
+    }
+    if (part.exitPhase !== undefined && !(part.exitPhase >= 0 && part.exitPhase <= 1)) {
+      problem(`${path}.exitPhase`, 'a phase is 0-1');
+    }
+    return {
+      duration: part.duration ?? -1,
+      kind: part.kind === undefined ? -1 : compileKind(`${path}.kind`, part.kind),
+    };
+  };
+
+  /** A Phrase's entry choice (its starts by `when`, else its loop) and stop choice (its stops by
+   * `after` and `when`, else the first), into `choices` */
+  const compilePhraseChoices = (ref: StateRef, choices: CompiledAnimChoice[]) => {
+    const phrase = ref.phrase!;
+    const phrasePath = `${ref.path}.motion.phrase`;
+    const starts = phrase.start ?? [];
+    const stops = phrase.stop ?? [];
+    const loop = ref.first + starts.length;
+    const entry: CompiledAnimChoiceCandidate[] = starts.map((start, i) => {
+      const startPath = `${phrasePath}.start[${i}]`;
+      return {
+        to: ref.first + i,
+        condition:
+          start.when === undefined ? null : compileCondition(`${startPath}.when`, start.when),
+        marker: -1,
+        ...compilePartSwitch(startPath, start),
+      };
+    });
+    entry.push({ to: loop, condition: null, marker: -1, duration: -1, kind: -1 });
+    ref.entryChoice = choices.push({ candidates: entry }) - 1;
+    if (!stops.length) return;
+    const group = ref.sync === undefined ? undefined : syncGroups[syncGroupIndex.get(ref.sync)!];
+    const stop: CompiledAnimChoiceCandidate[] = stops.map((part, i) => {
+      const stopPath = `${phrasePath}.stop[${i}]`;
+      let marker = -1;
+      if (part.after !== undefined && ref.sync === undefined) {
+        problem(
+          `${stopPath}.after`,
+          "a stop follows a marker of the Phrase's `sync` group: it has none"
+        );
+      } else if (part.after !== undefined && group && !group.markers.includes(part.after)) {
+        problem(
+          `${stopPath}.after`,
+          `'${part.after}' isn't a marker of the sync group '${ref.sync}'`
+        );
+      } else if (part.after !== undefined) marker = markerNames.indexOf(part.after);
+      return {
+        to: loop + 1 + i,
+        condition: part.when === undefined ? null : compileCondition(`${stopPath}.when`, part.when),
+        marker,
+        ...compilePartSwitch(stopPath, part),
+      };
+    });
+    stop.push({ ...stop[0], condition: null, marker: -1 });
+    ref.stopChoice = choices.push({ candidates: stop }) - 1;
   };
 
   const compileLayer = (layer: AnimLayerDef, l: number): CompiledAnimLayer => {
@@ -423,24 +543,64 @@ const compileGraph = (def: AnimGraphDef): CompiledAnimGraph => {
       referenceTime = layer.reference.time;
     }
 
-    const stateIndex = new Map<string, number>();
-    const states = layer.states.map((state, s) => {
+    // The AnimStates: a Phrase's parts in its place
+    const stateRefs = new Map<string, StateRef>();
+    const states: CompiledAnimState[] = [];
+    const phrases: StateRef[] = [];
+    layer.states.forEach((state, s) => {
       const statePath = `${path}.states[${s}]`;
-      if (stateIndex.has(state.name)) problem(statePath, `'${state.name}' is an AnimState already`);
-      stateIndex.set(state.name, s);
-      return compileState(statePath, state);
+      if (state.name.includes(':')) {
+        problem(statePath, `'${state.name}': ':' is kept for a Phrase's parts`);
+      }
+      if (stateRefs.has(state.name)) problem(statePath, `'${state.name}' is an AnimState already`);
+      const ref: StateRef = {
+        first: states.length,
+        count: 1,
+        phrase: null,
+        path: statePath,
+        sync: state.sync,
+        entryChoice: -1,
+        stopChoice: -1,
+      };
+      const { motion } = state;
+      if ('phrase' in motion) {
+        if (state.loop !== undefined) {
+          problem(
+            `${statePath}.loop`,
+            "a Phrase's parts loop as theirs do (starts and stops ONCE)"
+          );
+        }
+        const parts = listPhraseParts(state, motion.phrase, statePath);
+        for (const p of parts) states.push(compileState(statePath, p.def, p.motionPath, p.part));
+        ref.phrase = motion.phrase;
+        ref.count = parts.length;
+        phrases.push(ref);
+      } else states.push(compileState(statePath, state, `${statePath}.motion`, null));
+      if (!stateRefs.has(state.name)) stateRefs.set(state.name, ref);
     });
     if (!states.length) problem(`${path}.states`, 'a layer needs an AnimState');
-    const entry = stateIndex.get(layer.entry) ?? -1;
-    if (entry < 0) problem(`${path}.entry`, `no AnimState '${layer.entry}'`);
+    const entryRef = stateRefs.get(layer.entry);
+    if (!entryRef) problem(`${path}.entry`, `no AnimState '${layer.entry}'`);
+    // A Phrase starts in its loop
+    const entry = entryRef ? entryRef.first + (entryRef.phrase?.start?.length ?? 0) : -1;
 
-    const transitions = (layer.transitions ?? []).map((row: AnimTransitionDef, t) => {
+    const choices: CompiledAnimChoice[] = [];
+    for (const ref of phrases) compilePhraseChoices(ref, choices);
+    /** Where a row into an AnimState goes: it, or a Phrase's entry choice */
+    const targetOf = (ref: StateRef | undefined) =>
+      !ref
+        ? { to: -1, choice: -1 }
+        : ref.phrase
+          ? { to: -1, choice: ref.entryChoice }
+          : { to: ref.first, choice: -1 };
+
+    const items: RowItem[] = (layer.transitions ?? []).map((row: AnimTransitionDef, t) => {
       const rowPath = `${path}.transitions[${t}]`;
       const isAny = row.from === '*';
-      const from = isAny ? -1 : stateIndex.get(row.from) ?? -2;
-      if (from === -2) problem(`${rowPath}.from`, `no AnimState '${row.from}'`);
-      const to = stateIndex.get(row.to) ?? -1;
-      if (to < 0) problem(`${rowPath}.to`, `no AnimState '${row.to}'`);
+      const from = isAny ? null : stateRefs.get(row.from) ?? NO_STATES;
+      if (from === NO_STATES) problem(`${rowPath}.from`, `no AnimState '${row.from}'`);
+      const target = stateRefs.get(row.to);
+      if (!target) problem(`${rowPath}.to`, `no AnimState '${row.to}'`);
       if (!(row.duration >= 0)) problem(`${rowPath}.duration`, 'a duration is 0 or more seconds');
       if (row.minTimeInState !== undefined && !(row.minTimeInState >= 0)) {
         problem(`${rowPath}.minTimeInState`, 'a time is 0 or more seconds');
@@ -448,27 +608,66 @@ const compileGraph = (def: AnimGraphDef): CompiledAnimGraph => {
       if (row.exitPhase !== undefined && !(row.exitPhase >= 0 && row.exitPhase <= 1)) {
         problem(`${rowPath}.exitPhase`, 'a phase is 0-1');
       }
-      const kindName = row.kind ?? 'CROSSFADE';
-      const kind = Object.prototype.hasOwnProperty.call(ANIM_TRANSITION_KIND, kindName)
-        ? ANIM_TRANSITION_KIND[kindName]
-        : undefined;
-      if (kind === undefined) problem(`${rowPath}.kind`, `unknown kind '${row.kind as string}'`);
+      const kind = compileKind(`${rowPath}.kind`, row.kind);
       const compiledRow: CompiledAnimTransition = {
         index: t,
         isAny,
-        to,
+        ...targetOf(target),
         condition: row.when === undefined ? null : compileCondition(`${rowPath}.when`, row.when),
         duration: row.duration,
-        kind: kind ?? ANIM_TRANSITION_KIND.CROSSFADE,
+        kind,
         priority: row.priority ?? 0,
         minTimeInState: row.minTimeInState ?? 0,
         exitPhase: row.exitPhase ?? -1,
       };
-      return { from, row: compiledRow };
+      return { from, target: target ?? NO_STATES, row: compiledRow };
     });
+
+    // A Phrase's own rows, after the table's
+    let index = items.length;
+    for (const ref of phrases) {
+      const phrase = ref.phrase!;
+      const phrasePath = `${ref.path}.motion.phrase`;
+      if (phrase.duration !== undefined && !(phrase.duration >= 0)) {
+        problem(`${phrasePath}.duration`, 'a duration is 0 or more seconds');
+      }
+      if (phrase.kind !== undefined) compileKind(`${phrasePath}.kind`, phrase.kind);
+      const stop = compileCondition(`${phrasePath}.stopWhen`, phrase.stopWhen);
+      const notStop = stop && compileCondition(`${phrasePath}.stopWhen`, `!(${phrase.stopWhen})`);
+      const thenRef = stateRefs.get(phrase.then);
+      if (!thenRef) problem(`${phrasePath}.then`, `no AnimState '${phrase.then}'`);
+      for (const spec of listPhraseRows(phrase)) {
+        const target =
+          spec.to === 'ENTRY'
+            ? { to: -1, choice: ref.entryChoice }
+            : spec.to === 'STOP'
+              ? { to: -1, choice: ref.stopChoice }
+              : spec.to === 'THEN'
+                ? targetOf(thenRef)
+                : { to: ref.first + spec.to, choice: -1 };
+        items.push({
+          from: { first: ref.first + spec.from, count: 1 },
+          target: NO_STATES,
+          row: {
+            index: index++,
+            isAny: false,
+            ...target,
+            condition: spec.when === 'STOP' ? stop : spec.when === 'NOT_STOP' ? notStop : null,
+            duration: spec.duration,
+            kind: ANIM_TRANSITION_KIND[spec.kind],
+            priority: 0,
+            minTimeInState: 0,
+            exitPhase: spec.exitPhase ?? -1,
+          },
+        });
+      }
+    }
+    const isIn = (range: StateRange, s: number) =>
+      s >= range.first && s < range.first + range.count;
+    // An any-state row never fires in (a part of) the AnimState it enters
     const rows = states.map((_, s) =>
-      transitions
-        .filter(({ from, row }) => from === s || (row.isAny && row.to !== s))
+      items
+        .filter(({ from, target }) => (from ? isIn(from, s) : !isIn(target, s)))
         .map(({ row }) => row)
         .sort((a, b) => b.priority - a.priority || a.index - b.index)
     );
@@ -485,6 +684,7 @@ const compileGraph = (def: AnimGraphDef): CompiledAnimGraph => {
       entry,
       states,
       rows,
+      choices,
     };
   };
 

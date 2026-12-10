@@ -296,6 +296,154 @@ describe('compileAnimGraph', () => {
     ]);
   });
 
+  test('a Phrase: its parts, its choices and its rows, a row from it copied to every part', () => {
+    const phrased = compileAnimGraph(
+      defineAnimGraph({
+        facts: { moving: { type: 'BOOL' }, angle: { type: 'NUMBER' }, abort: { type: 'BOOL' } },
+        syncGroups: { feet: { markers: ['footL', 'footR'] } },
+        layers: [
+          {
+            name: 'base',
+            entry: 'walk',
+            states: [
+              { name: 'idle', motion: { slot: 'idle' } },
+              {
+                name: 'walk',
+                sync: 'feet',
+                motion: {
+                  phrase: {
+                    start: [
+                      { slot: 'turnStart', when: 'angle > 1', duration: 0.3 },
+                      { slot: 'start' },
+                    ],
+                    loop: { slot: 'walk' },
+                    stop: [{ slot: 'stopR', after: 'footR', kind: 'FROZEN' }, { slot: 'stopL' }],
+                    stopWhen: '!moving',
+                    then: 'idle',
+                  },
+                },
+              },
+            ],
+            transitions: [
+              { from: 'idle', to: 'walk', when: 'moving', duration: 0.1 },
+              { from: 'walk', to: 'idle', when: 'abort', duration: 0 },
+              { from: '*', to: 'walk', when: 'abort && moving', duration: 0 },
+            ],
+          },
+        ],
+      })
+    );
+    const { states, rows, choices, entry } = phrased.layers[0];
+    expect(states.map(({ name, part, loop }) => `${name} ${part} ${loop}`)).toEqual([
+      'idle null LOOP',
+      'walk start:0 ONCE',
+      'walk start:1 ONCE',
+      'walk loop LOOP',
+      'walk stop:0 ONCE',
+      'walk stop:1 ONCE',
+    ]);
+    // A Phrase as the entry starts in its loop
+    expect(entry).toBe(3);
+    expect(states.slice(1).every(({ syncGroup }) => syncGroup === 0)).toBe(true);
+    const [entryChoice, stopChoice] = choices;
+    expect(
+      entryChoice.candidates.map(({ to, condition, duration }) => [
+        to,
+        Boolean(condition),
+        duration,
+      ])
+    ).toEqual([
+      [1, true, 0.3],
+      [2, false, -1],
+      [3, false, -1],
+    ]);
+    expect(stopChoice.candidates.map(({ to, marker, kind }) => [to, marker, kind])).toEqual([
+      [4, 1, ANIM_TRANSITION_KIND.FROZEN],
+      [5, -1, -1],
+      // The first stop when none holds
+      [4, -1, ANIM_TRANSITION_KIND.FROZEN],
+    ]);
+    const rowsOf = (state: number) =>
+      rows[state].map(({ index, to, choice, exitPhase }) => [index, to, choice, exitPhase]);
+    // idle: into the Phrase's entry choice (its own row, the any-state row)
+    expect(rowsOf(0)).toEqual([
+      [0, -1, 0, -1],
+      [2, -1, 0, -1],
+    ]);
+    // A start: the table's row from walk, then the stop row, then into the loop at its end; the
+    // any-state row into walk left out
+    expect(rowsOf(1)).toEqual([
+      [1, 0, -1, -1],
+      [3, -1, 1, -1],
+      [6, 3, -1, 1],
+    ]);
+    expect(rowsOf(3)).toEqual([
+      [1, 0, -1, -1],
+      [5, -1, 1, -1],
+    ]);
+    // A stop: into the Phrase again when moving, else into idle at its end
+    expect(rowsOf(4)).toEqual([
+      [1, 0, -1, -1],
+      [8, -1, 0, -1],
+      [9, 0, -1, 1],
+    ]);
+    expect(rows[3][1].kind).toBe(ANIM_TRANSITION_KIND.INERTIALIZE);
+    expect(rows[3][1].duration).toBe(0.2);
+  });
+
+  test("a Phrase's problems", () => {
+    expect(
+      problemsOf({
+        facts: { moving: { type: 'BOOL' } },
+        syncGroups: { feet: { markers: ['footL', 'footR'] } },
+        layers: [
+          {
+            name: 'base',
+            entry: 'walk',
+            states: [
+              { name: 'a:b', motion: { slot: 'a' } },
+              {
+                name: 'walk',
+                loop: 'ONCE',
+                motion: {
+                  phrase: {
+                    start: [{ slot: 'start', exitPhase: 2, duration: -1 }],
+                    loop: { slot: 'walk' },
+                    stop: [{ slot: 'stop', after: 'footL' }],
+                    stopWhen: '!moving &&',
+                    then: 'idle',
+                  },
+                },
+              },
+              {
+                name: 'run',
+                sync: 'feet',
+                motion: {
+                  phrase: {
+                    loop: { slot: 'run' },
+                    stop: [{ slot: 'stop', after: 'heel', kind: 'SNAP' as 'FROZEN' }],
+                    stopWhen: '!moving',
+                    then: 'walk',
+                  },
+                },
+              },
+            ],
+          },
+        ],
+      })
+    ).toEqual([
+      "- layers[0].states[0]: 'a:b': ':' is kept for a Phrase's parts",
+      "- layers[0].states[1].loop: a Phrase's parts loop as theirs do (starts and stops ONCE)",
+      '- layers[0].states[1].motion.phrase.start[0].duration: a duration is 0 or more seconds',
+      '- layers[0].states[1].motion.phrase.start[0].exitPhase: a phase is 0-1',
+      "- layers[0].states[1].motion.phrase.stop[0].after: a stop follows a marker of the Phrase's `sync` group: it has none",
+      "- layers[0].states[2].motion.phrase.stop[0].after: 'heel' isn't a marker of the sync group 'feet'",
+      "- layers[0].states[2].motion.phrase.stop[0].kind: unknown kind 'SNAP'",
+      "- layers[0].states[1].motion.phrase.stopWhen: '!moving &&' at 11: unexpected the end",
+      "- layers[0].states[1].motion.phrase.then: no AnimState 'idle'",
+    ]);
+  });
+
   test('a base layer that masks or adds is refused', () => {
     expect(problemsOf(withBase({ blend: 'ADDITIVE' }))).toEqual([
       '- layers[0]: the first layer is the base: every bone, OVERRIDE (no mask, not ADDITIVE)',
@@ -335,6 +483,31 @@ describe('compileAnimGraph', () => {
           entry: 'a',
           // @ts-expect-error: no Var 'w'
           states: [{ name: 'a', motion: { slot: 'a' }, onEnter: { w: true } }],
+        },
+      ],
+    });
+    defineAnimGraph({
+      facts: {},
+      syncGroups: { feet: { markers: ['footL'] } },
+      layers: [
+        {
+          name: 'l',
+          entry: 'a',
+          // @ts-expect-error: no sync group 'hands'
+          states: [{ name: 'a', motion: { slot: 'a' }, sync: 'hands' }],
+        },
+      ],
+    });
+    defineAnimGraph({
+      facts: {},
+      layers: [
+        {
+          name: 'l',
+          entry: 'p',
+          // @ts-expect-error: a Phrase's `then` names an AnimState of its layer
+          states: [
+            { name: 'p', motion: { phrase: { loop: { slot: 'w' }, stopWhen: 'true', then: 'b' } } },
+          ],
         },
       ],
     });
