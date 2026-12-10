@@ -16234,12 +16234,12 @@
             "name": "MPFB human",
             "description": "A high-poly human made with MPFB 2 (MakeHuman for Blender) from its CC0 makehuman system assets: a young adult man, 31,820 triangles, 1.74 m, MPFB's A-pose facing +z; one skinned mesh of seven materials (skin, eyes, lashes, brows, hair cut out; tee and jeans, shoes), textured. On MPFB's default skeleton (163 bones: fingers, toes, face) plus ground, a root-motion bone above the hips (MPFB's root), up to 4 influences; no clips: it plays mpfbHumanClips (the library's, retargeted). Built by devTools/blender/buildMpfbHuman.py (human); its bone roles in mpfbHuman.rig.json."
           },
-          "__fileSize": 2886316,
+          "__fileSize": 2883160,
           "__sourceUrl": "/toolkit/models/characters/mpfbHuman/mpfbHuman.glb",
-          "__url": "/aek-assets/toolkit/models/characters/mpfbHuman/mpfbHuman.3a77a72f.glb",
+          "__url": "/aek-assets/toolkit/models/characters/mpfbHuman/mpfbHuman.4befd4da.glb",
           "__bytes": {
-            "in": 2886316,
-            "out": 1262672
+            "in": 2883160,
+            "out": 1260936
           },
           "__vramBytes": {
             "in": 24167552,
@@ -101075,12 +101075,12 @@
         }
       },
       "__sourcePath": "src/toolkit/models/characters/mpfbHuman/mpfbHuman.importedAsset.json",
-      "__fileSize": 2886316,
+      "__fileSize": 2883160,
       "__sourceUrl": "/toolkit/models/characters/mpfbHuman/mpfbHuman.glb",
-      "__url": "/aek-assets/toolkit/models/characters/mpfbHuman/mpfbHuman.3a77a72f.glb",
+      "__url": "/aek-assets/toolkit/models/characters/mpfbHuman/mpfbHuman.4befd4da.glb",
       "__bytes": {
-        "in": 2886316,
-        "out": 1262672
+        "in": 2883160,
+        "out": 1260936
       },
       "__vramBytes": {
         "in": 24167552,

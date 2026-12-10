@@ -1,7 +1,7 @@
 Status: implemented (Phases 0-6)
 Category: Animation, Assets
 Epic: p380_animation-epic.md
-Blocks: p382_skinned-import-and-pose-evaluator.md (its test models; the two share a branch)
+Blocks: _DONE_p382_skinned-import-and-pose-evaluator.md (its test models; the two share a branch)
 Related: `.claude/skills/blender-assets/SKILL.md` (the Blender side: the user's open file, paths, export settings), `devTools/assetPipeline/CLAUDE.md` (`yarn assets`, what the encoder does to a GLB), `devTools/layout/CLAUDE.md` (a new toolkit folder gets a layout rule), `hub/pages/techniques/blender-prop/guide.md` (the model-from-Blender path these follow), `src/toolkit/textures/CREDITS.md` and `devTools/fetchTextureSources.ts` (the pattern for third-party sources: gitignored `source/raw/`, credits written down)
 
 # Animation Test Assets and the Rig Standard
@@ -1409,7 +1409,9 @@ gaps (p386).
   (the gap clips, `aekashaMannequin`, `roboticArm`, `tentacle`, `treasureChest`) and the credits
   call them CC0 while the repo is MIT; and `mpfbHuman`'s tee carries the MakeHuman logo from the
   pack's CC0 texture (CC0 grants no trademark rights). Either is a description or build change
-  before the PR.
+  before the PR. **The licence, decided in p382 Phase 7 (2026-12-10):** the repo moved from MIT to
+  Apache-2.0 (`LICENSE`, `NOTICE`), and our own assets stay CC0, listed in the readme's License
+  with the third-party ones. The logo is painted out by `buildMpfbHuman.py` (p382 Phase 7).
 - **Step 2:** the `blender-assets` skill's new Rigs and animation (the build scripts, where things
   go, the rig, weights, the export, several IDs in a clip, Blender 5's layered actions and other
   traps, checking a clip, retargeting, the made clips' `.blend`, the import JSON), its trigger

@@ -7,8 +7,9 @@ pack), and the humanoid library's clips retargeted onto it, so both can be made 
   bone at the origin above MPFB's `root` (which is the hips: `GROUND`), its body, clothes, hair,
   eyes, brows and lashes from the pack (`HUMAN`), joined into one skinned mesh, a material per part
   (MPFB's `GAMEENGINE` materials, the alpha cut out on the cards: `CUTOUT`) and its textures scaled
-  down (`TEXTURE_SIZES`; the asset pipeline encodes them). MPFB's rest pose (its A-pose), facing
-  Blender's -Y (the engine's +z). No clips (p381 R4).
+  down (`TEXTURE_SIZES`; the asset pipeline encodes them), the tee's MakeHuman logo painted out
+  (`paint_out_logo`). MPFB's rest pose (its A-pose), facing Blender's -Y (the engine's +z). No clips
+  (p381 R4).
 - clips: src/toolkit/models/characters/mpfbHuman/mpfbHumanClips.glb, the library's clips (its source
   GLB, ualHumanoid.glb: every frame of every kept clip on the library's deform skeleton, so the
   .blend downloads aren't needed) retargeted onto the human's skeleton (`retarget.py`, the bone map
@@ -136,6 +137,25 @@ TEXTURE_SIZES = (
 # the normal maps and the cutouts' alpha stay PNG
 JPEG_IMAGES = set()
 JPEG_QUALITY = 90
+# The tee's print (p382 Phase 7): the pack's texture is CC0, but its MakeHuman logo is a trademark,
+# which CC0 doesn't license, so it's painted out (`paint_out_logo`). The image, by its file's name,
+# and the print's boxes in it: (left, top, right, bottom) as fractions of the image, from its top
+# left, the front's, the back's and a fragment on the sleeve. The normal map has no print.
+LOGO_IMAGE = "male_casualsuit06_diffuse"
+LOGO_BOXES = (
+    (460 / 1024, 127 / 1024, 634 / 1024, 207 / 1024),
+    (205 / 1024, 123 / 1024, 297 / 1024, 165 / 1024),
+    (752 / 1024, 159 / 1024, 769 / 1024, 180 / 1024),
+)
+# A print pixel in a box: saturated (the orange) or darker than the fabric by this much (the grey
+# letters and ring; the fabric's folds are within it), grown by LOGO_GROW pixels (the edges' blend)
+LOGO_MIN_SATURATION = 0.2
+LOGO_MIN_DARKER = 0.1
+LOGO_GROW = 2
+# Fewer print pixels than these (all boxes, one box): the pack's texture changed, so the boxes are
+# checked by hand
+LOGO_MIN_PIXELS = 3000
+LOGO_MIN_BOX_PIXELS = 20
 
 
 def progress(line):
@@ -216,7 +236,69 @@ def set_up_material(material, cutout):
         material.surface_render_method = "DITHERED"
 
 
+def interpolate_holes(values, holes):
+    """Each hole in a row of an image's pixels (rows × columns × RGB, numpy) interpolated between the
+    unmasked pixels on its left and right"""
+    import numpy as np
+
+    out = values.copy()
+    for row in range(values.shape[0]):
+        kept = np.flatnonzero(~holes[row])
+        gaps = np.flatnonzero(holes[row])
+        if len(gaps):
+            for c in range(3):
+                out[row, gaps, c] = np.interp(gaps, kept, values[row, kept, c])
+    return out
+
+
+def paint_out_logo(image):
+    """The tee's print (`LOGO_BOXES`) replaced by the fabric around it: each print pixel takes the
+    mean of the fabric interpolated across its row and its column from the nearest fabric pixels,
+    so the folds' shading carries through. Fails when a box finds no print (the texture changed)."""
+    import numpy as np
+
+    width, height = image.size
+    channels = image.channels
+    pixels = np.empty(width * height * channels, dtype=np.float32)
+    image.pixels.foreach_get(pixels)
+    # Blender's rows start at the bottom: flipped, so a box's top is row 0's side
+    rgb = pixels.reshape(height, width, channels)[::-1, :, :3].copy()
+    painted = 0
+    for left, top, right, bottom in LOGO_BOXES:
+        x0, x1 = round(left * width), round(right * width)
+        y0, y1 = round(top * height), round(bottom * height)
+        box = rgb[y0:y1, x0:x1]
+        high = box.max(axis=2)
+        saturation = np.where(high > 0, (high - box.min(axis=2)) / np.maximum(high, 1e-6), 0)
+        fabric_value = np.median(high)
+        mask = (saturation > LOGO_MIN_SATURATION) | (high < fabric_value - LOGO_MIN_DARKER)
+        for _ in range(LOGO_GROW):
+            grown = mask.copy()
+            grown[1:] |= mask[:-1]
+            grown[:-1] |= mask[1:]
+            grown[:, 1:] |= mask[:, :-1]
+            grown[:, :-1] |= mask[:, 1:]
+            mask = grown
+        # The box's edge is fabric: its print must keep inside it
+        mask[0, :] = mask[-1, :] = mask[:, 0] = mask[:, -1] = False
+        count = int(mask.sum())
+        if count < LOGO_MIN_BOX_PIXELS:
+            raise SystemExit(f"{image.name}: no print in the box {(left, top, right, bottom)}")
+        painted += count
+
+        rows = interpolate_holes(box, mask)
+        columns = interpolate_holes(box.transpose(1, 0, 2), mask.T).transpose(1, 0, 2)
+        box[mask] = (rows[mask] + columns[mask]) / 2
+    if painted < LOGO_MIN_PIXELS:
+        raise SystemExit(f"{image.name}: {painted} print pixels, expected at least {LOGO_MIN_PIXELS}")
+    pixels.reshape(height, width, channels)[::-1, :, :3] = rgb
+    image.pixels.foreach_set(pixels)
+    image.update()
+    progress(f"{image.name}: the logo painted out ({painted} pixels)")
+
+
 def scale_textures():
+    logo_found = False
     for image in bpy.data.images:
         if image.size[0] == 0:
             continue
@@ -227,6 +309,9 @@ def scale_textures():
             factor = size / max(width, height)
             image.scale(round(width * factor), round(height * factor))
             progress(f"{name}: {width}x{height} -> {image.size[0]}x{image.size[1]}")
+        if LOGO_IMAGE in name:
+            paint_out_logo(image)
+            logo_found = True
         if image.name in JPEG_IMAGES:
             # The exporter's AUTO copies an image's file when it's a JPEG (by its path): saved as
             # one in Blender's temp folder (gone at exit), a smaller source GLB
@@ -235,6 +320,8 @@ def scale_textures():
             image.save(filepath=path, quality=JPEG_QUALITY)
             image.filepath_raw = path
             image.reload()
+    if not logo_found:
+        raise SystemExit(f"no image named like {LOGO_IMAGE}: its logo can't be painted out")
 
 
 def add_ground_bone(armature):

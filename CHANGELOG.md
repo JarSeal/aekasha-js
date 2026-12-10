@@ -32,7 +32,7 @@ The animation epic's foundation (p380's first two children, one branch). p381: t
 **Added**
 
 - `animations/`, a new asset category: `ualHumanoid`, 73 clips of Quaternius' Universal Animation Library 1 and 2 (CC0) on its 65-bone skeleton, with root motion on `root`, in one clip GLB (1.23 MB, 292 KiB gzipped); `ualHumanoid_gapClips`, 23 movement clips the library lacks, test quality (walk and jog starts, at 90° and 180° too, stops per planted foot, jog pivots, crouch turns, a running take-off, a tumble loop, a get-up from the front), with their `.blend` source to improve by hand; `animations/CREDITS.md`.
-- `models/characters/`: `ualMannequin` (Quaternius' mannequin, 13,744 triangles), `aekashaMannequin` (our low-poly segmented mannequin in the brand's colours, 1,404 triangles), both on the library's skeleton with no clips, and `mpfbHuman` (an MPFB 2 human, 31,820 triangles, textured, MPFB's 163-bone skeleton with face and toe bones in an A-pose) with `mpfbHumanClips` and `mpfbHumanGapClips`, the library's and the gap clips retargeted onto it; each humanoid's bone roles in a provisional `<id>.rig.json`.
+- `models/characters/`: `ualMannequin` (Quaternius' mannequin, 13,744 triangles), `aekashaMannequin` (our low-poly segmented mannequin in the brand's colours, 1,404 triangles), both on the library's skeleton with no clips, and `mpfbHuman` (an MPFB 2 human, 31,820 triangles, textured, MPFB's 163-bone skeleton with face and toe bones in an A-pose; its tee's MakeHuman logo painted out by the build) with `mpfbHumanClips` and `mpfbHumanGapClips`, the library's and the gap clips retargeted onto it; each humanoid's bone roles in a provisional `<id>.rig.json`.
 - The non-human tests: `models/machines/roboticArm` (rigid skinning, 8 bones, a claw: idle, reach and grab, pick and place), `models/creatures/tentacle` (smooth weights along 12 bones and a `pulse` morph target keyed with them), `models/creatures/horse` (Quaternius' quadruped re-rigged as plain FK, its 13 clips baked, the weights fitted to 4 influences) and `models/props/treasureChest` (node animation: a hinged lid, open, close, rattle); `models/CREDITS.md`.
 
 ### App 1.50.0 (Preschooler)
@@ -59,6 +59,7 @@ The animation epic's foundation (p380's first two children, one branch). p381: t
 
 - SBP budgets: the initial 441 → 444 KiB, `assets/index.js` 437 → 439 KiB and `app` 37 → 40 KiB (the animation install 0.9 KiB, the presentation clock 0.3 KiB, `animationShowcase`'s data 1.3 KiB).
 - The bundle, API and docs baselines are recorded again.
+- **The licence is Apache 2.0** (it was MIT): `LICENSE` (the licence's text) and `NOTICE` at the repo's root, `package.json`'s `license` `Apache-2.0` (the About dialog shows it). The readme's License lists what has terms of its own: our own animation test assets (CC0), the third-party assets, fonts and code.
 
 ## 2026-12-06 — p846_character-assets-in-json (p846 Phases 1-8)
 

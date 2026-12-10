@@ -42,7 +42,7 @@
     "game-engine"
   ],
   "main": "dist/index.html",
-  "license": "MIT",
+  "license": "Apache-2.0",
   "private": false,
   "type": "module",
   "sideEffects": [

@@ -1,7 +1,7 @@
 Status: draft | not-implemented
 Category: Debugger, Animation
 Epic: p380_animation-epic.md
-Blocked by: p382_skinned-import-and-pose-evaluator.md (the clip player it drives); its Phases 5-6 by p384_animation-graph.md (masks, blend spaces, the graph)
+Blocked by: p384_animation-graph.md (its Phases 5-6: masks, blend spaces, the graph)
 Blocks: p387_animation-graph-editing.md (the view it adds the editing to)
 Related: `src/_engine/debug/editors/CLAUDE.md` (the material editor: `createViewCamera`, `createEditorDrawer`, the selector, undo), `src/_engine/kernel/render/CLAUDE.md`'s Views (`registerView`, the suspended scene), `src/_engine/ui/CLAUDE.md` (the kit; writing a component), `src/_engine/debug/CLAUDE.md` (save sources, debug keys, the test bridge), `hub/CLAUDE.md` (the component library page)
 

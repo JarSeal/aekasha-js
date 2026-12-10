@@ -673,4 +673,13 @@ The engine, toolkit and example app each have their own semantic version and cod
 
 ## License
 
-MIT © JarSeal
+[Apache License 2.0](LICENSE) © Kai Forsman (JarSeal); see [`NOTICE`](NOTICE).
+
+Some files have terms of their own, each stated next to it:
+
+- **Our own assets dedicated to the public domain (CC0 1.0):** the animation test models `aekashaMannequin`, `roboticArm`, `tentacle` and `treasureChest` (`src/toolkit/models/`) and the clip set `ualHumanoid_gapClips` (`src/toolkit/animations/`), as their import JSONs and `CREDITS.md` say.
+- **Third-party assets:** the models, clip libraries and texture sets in [`src/toolkit/models/CREDITS.md`](src/toolkit/models/CREDITS.md), [`src/toolkit/animations/CREDITS.md`](src/toolkit/animations/CREDITS.md) and [`src/toolkit/textures/CREDITS.md`](src/toolkit/textures/CREDITS.md) (CC0 1.0).
+- **Fonts:** IBM Plex (SIL OFL 1.1), each font's `LICENSE.txt` and `OFL.txt` beside it in `src/toolkit/fonts/<id>/` (and [`src/toolkit/fonts/CREDITS.md`](src/toolkit/fonts/CREDITS.md)), the UI kit's in `src/_engine/ui/fonts/`, the text showcase's Japanese subset in `src/app/scenes/textShowcase/plexSansJpDynamic/`.
+- **Third-party code:** Bootstrap Icons (MIT, `src/_engine/ui/core/icons/LICENSE-bootstrap-icons.txt`), Lucide icons in the Hub (ISC, `hub/_assets/icons/LICENSE-lucide.txt`), normalize.css (MIT, its header) and the sky box layers ported from three.js (MIT, their headers).
+
+The Ækasha name and the Æ symbol identify the project; the licence doesn't grant their use for other products (its section 6).

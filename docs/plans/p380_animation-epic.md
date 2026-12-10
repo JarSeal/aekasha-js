@@ -1,6 +1,6 @@
 Status: draft | not-implemented (an epic: p381-p389)
 Category: Animation, Characters
-Blocks: _DONE_p381_animation-test-assets-and-rig-standard.md, p382_skinned-import-and-pose-evaluator.md, p383_animation-editor-view.md, p384_animation-graph.md, p385_humanoid-locomotion-set.md, p386_upper-body-overlays.md, p387_animation-graph-editing.md, p388_animation-lod-and-performance.md, p389_animation-showcase-and-handbook.md
+Blocks: _DONE_p381_animation-test-assets-and-rig-standard.md, _DONE_p382_skinned-import-and-pose-evaluator.md, p383_animation-editor-view.md, p384_animation-graph.md, p385_humanoid-locomotion-set.md, p386_upper-body-overlays.md, p387_animation-graph-editing.md, p388_animation-lod-and-performance.md, p389_animation-showcase-and-handbook.md
 Related: `src/_engine/features/character/CLAUDE.md` (the actor, controller and brain contracts, the locomotion state, the Character state window), p420_npc-simulation-tiers.md (The gameplay contracts: C6, which this epic decides; animation cost per tier), p421_kinematic-character-controller.md (reports the same locomotion state and facts, D7), p424_ai-brains-and-navigation.md (behaviour trees belong there, not here), p510_headless-simulation-runtime.md (The multiplayer path: root motion and a server without three, D8), `src/_engine/kernel/assets/` (the glTF import in the assets worker), `devTools/assetPipeline/CLAUDE.md` (what the encoder does to a skinned GLB), `src/_engine/debug/editors/CLAUDE.md` and `src/_engine/kernel/render/CLAUDE.md`'s Views (the material editor, the model for p383's view), `src/_engine/ui/CLAUDE.md` (the kit p383 and p387 add components to), `.claude/skills/blender-assets/SKILL.md` (the Blender side of p381), `docs/issues/i140_three-animation-classes-in-builds-without-models.md`, the IK epic prompt in `docs/templates/todo-plan-prompts.txt` (p400: IK, foot placement, look-at, ragdoll)
 
 # Animation — Epic
@@ -26,7 +26,7 @@ IK epic prompt (p400, `docs/templates/todo-plan-prompts.txt`).
 | Asked for | Where | Notes |
 |---|---|---|
 | Animated test characters: one low-poly, one high-poly with more bones | p381 | A low-poly Ækasha mannequin built in Blender on the clip library's skeleton; a high-poly MPFB2 (MakeHuman) human with finger bones, the clips retargeted onto it |
-| Build them or download them? Mixamo? | p381, Test assets below | CC0 sources only in the repo (it's public and MIT); no Mixamo |
+| Build them or download them? Mixamo? | p381, Test assets below | CC0 sources only in the repo (it's public and Apache-2.0); no Mixamo |
 | A non-human character: a robot arm with a claw | p381 | Rigidly weighted bones: one mesh, one draw, and an IK chain later (p400) |
 | A skinning example | p381 | Skeletal animation *is* skinning; the tentacle creature shows soft weights and a morph target |
 | Other animated example models | p381 | A node-animated prop (a chest), optionally a CC0 quadruped |
@@ -141,10 +141,11 @@ p386 the upper body; p381 sources or makes the clips.
 
 ## Test assets and their licences
 
-The repo is public and MIT, and the toolkit's assets are made to be copied into apps, so every
-committed asset must be redistributable: CC0, or our own. **Mixamo is out**: Adobe's terms allow
-Mixamo characters and animations inside a project but not the raw files redistributed, which a
-template repo does. A developer can still use Mixamo in their own app.
+The repo is public and Apache-2.0 (our own assets CC0: the readme's License), and the toolkit's
+assets are made to be copied into apps, so every committed asset must be redistributable: CC0, or
+our own.
+**Mixamo is out**: Adobe's terms allow Mixamo characters and animations inside a project but not the
+raw files redistributed, which a template repo does. A developer can still use Mixamo in their own app.
 
 | Model | Source | What it tests |
 |---|---|---|

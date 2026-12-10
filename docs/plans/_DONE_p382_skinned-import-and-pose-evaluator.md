@@ -1,4 +1,4 @@
-Status: in progress | Phases 0-6 implemented
+Status: implemented (Phases 0-7)
 Category: Animation, Assets
 Epic: p380_animation-epic.md
 Blocks: p383_animation-editor-view.md, p384_animation-graph.md
@@ -1308,7 +1308,8 @@ As built (step 5):
   441 → 444, 437 → 439 and 37 → 40 KiB.
 - **Found:** an import's and a texture's `__fileSize`, `__bytes` and `__vramBytes` ship in the
   production data, read only by debug code (and the streaming manifest's gather): 2.2 KiB of the
-  data's 35.8 KiB gzip, 0.3 of it the showcase's.
+  data's 35.8 KiB gzip, 0.3 of it the showcase's. Filed as
+  `docs/issues/i142_debug-only-asset-figures-in-production-data.md` (Phase 7).
 - **The `ENGINE` path** (`animationBenchEngine.ts`, `?animBenchPath=engine`) as designed: the
   scene JSON gains `importedAssets` `ualMannequin` and `ualHumanoid` and a material,
   `animationBenchMannequin` (the GLB's own body colour: glTF materials are never imported, and an
@@ -1466,10 +1467,39 @@ As built (2026-12-10):
 - `yarn hub:build`: no error; the one new warning is `animationShowcase.hub.png`, not saved yet
   (the snapshot window's Hub image, the overview camera). `yarn test`: 664 files passed.
 
-### Phase 7: Versions
+### Phase 7: Versions — done
 
 Engine minor (a feature), toolkit minor (p381's assets), app minor (the scene); one changelog entry
 for p381 and p382; mark both done.
+
+As built (2026-12-10):
+
+- **Versions:** p381's Phase 6 had already bumped the engine (6.46.0) and the toolkit (3.11.0), and
+  a branch bumps once, so p382's engine work is in that minor; p382 changed nothing in the
+  toolkit. The app's minor: 1.49.0 → 1.50.0 (`animation()` in its features, `animationShowcase`
+  and the three debug scenes). `yarn checkVersions --against main` passed.
+- **`CHANGELOG.md`:** p381's entry extended (2026-12-10, "p381 Phases 0-6, p382 Phases 0-7"):
+  the Engine section's p382 items (the feature and its entry, the evaluator, the clip player, the
+  bounds, prop animation, the debugger, the culling's sphere centre), the App section and the
+  Project items (the bench, the scene runner's entries, the SBP budgets). p381's manifest bullet
+  corrected: internal, off `aekasha/schemas` since Phase 6.
+- **The baselines** (Phase 1's note): `yarn verify:baselines --update` recorded the bundle, API and
+  docs baselines; no debug code in the production or embed builds, every export documented. The
+  assets worker's `AnimationGLTF.js` chunk is emitted in the embeds too (as `LodChainGLTF.js`),
+  loaded only for a file with skins or clips. `assets/AssetsSwitchGLTF.js` is 54,266 B gzip
+  against its 53 KiB budget (6 B under): the glTF job's next change goes over it.
+- p381 was marked done in its own Phase 6; this plan is `_DONE_` now, its references updated.
+- **At the PR's review (the user's calls, 2026-12-10):** Phase 5's finding filed as
+  `docs/issues/i142_debug-only-asset-figures-in-production-data.md`. The repo's licence moved
+  from MIT to Apache-2.0: `LICENSE` (the canonical text), `NOTICE`, `package.json`'s `license`,
+  the readme's License (our own animation test assets stay CC0, p381 Phase 6's open item; the
+  third-party assets, fonts and code with their licences), the changelog's Project section.
+  `mpfbHuman`'s tee: its MakeHuman logo (a trademark, which CC0 doesn't license) painted out by
+  `buildMpfbHuman.py`'s `paint_out_logo` (each print pixel in three boxes, the front's, the
+  back's and a sleeve fragment, takes the fabric interpolated across its row and column, so the
+  folds' shading carries through; the build fails when a box finds no print), the human rebuilt
+  (`human`) and encoded (`yarn assets`): only the tee's diffuse changed, the geometry, skin and
+  other textures byte-identical. The normal map has no print.
 
 ## Open questions
 
