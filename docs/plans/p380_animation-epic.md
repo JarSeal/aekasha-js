@@ -1,6 +1,6 @@
-Status: draft | not-implemented (an epic: p381-p389)
+Status: draft | not-implemented (an epic: p379, p381-p389)
 Category: Animation, Characters
-Blocks: _DONE_p381_animation-test-assets-and-rig-standard.md, _DONE_p382_skinned-import-and-pose-evaluator.md, p383_animation-editor-view.md, p384_animation-graph.md, p385_humanoid-locomotion-set.md, p386_upper-body-overlays.md, p387_animation-graph-editing.md, p388_animation-lod-and-performance.md, p389_animation-showcase-and-handbook.md
+Blocks: p379_engine-events.md, _DONE_p381_animation-test-assets-and-rig-standard.md, _DONE_p382_skinned-import-and-pose-evaluator.md, p383_animation-editor-view.md, p384_animation-graph.md, p385_humanoid-locomotion-set.md, p386_upper-body-overlays.md, p387_animation-graph-editing.md, p388_animation-lod-and-performance.md, p389_animation-showcase-and-handbook.md
 Related: `src/_engine/features/character/CLAUDE.md` (the actor, controller and brain contracts, the locomotion state, the Character state window), p420_npc-simulation-tiers.md (The gameplay contracts: C6, which this epic decides; animation cost per tier), p421_kinematic-character-controller.md (reports the same locomotion state and facts, D7), p424_ai-brains-and-navigation.md (behaviour trees belong there, not here), p510_headless-simulation-runtime.md (The multiplayer path: root motion and a server without three, D8), `src/_engine/kernel/assets/` (the glTF import in the assets worker), `devTools/assetPipeline/CLAUDE.md` (what the encoder does to a skinned GLB), `src/_engine/debug/editors/CLAUDE.md` and `src/_engine/kernel/render/CLAUDE.md`'s Views (the material editor, the model for p383's view), `src/_engine/ui/CLAUDE.md` (the kit p383 and p387 add components to), `.claude/skills/blender-assets/SKILL.md` (the Blender side of p381), `docs/issues/i140_three-animation-classes-in-builds-without-models.md`, the IK epic prompt in `docs/templates/todo-plan-prompts.txt` (p400: IK, foot placement, look-at, ragdoll)
 
 # Animation — Epic
@@ -43,6 +43,7 @@ IK epic prompt (p400, `docs/templates/todo-plan-prompts.txt`).
 | Creating, deleting and editing them in the editor later | p387 | Planned now, built last; the data (D5) is designed for it |
 | Tools, documentation and techniques | p389, each plan's Hub phase | The feature page and Techniques guides; the verification scene `animationShowcase` |
 | The Hub's Character example with an animated low-poly character, a switch to the capsule (the default) | p385 (L7, Phase 5) | The mannequin as a second visual on the same controller; its walkthrough section |
+| Animation events for a later sound system (footsteps), as a generic way for systems and features to send and hear events, with debugging | p379, D13 | A typed event channel in the kernel; per frame here, per physics step shaped for p425; footprint decals and a sound blip as the example |
 | IK and the kinematic controller: here or another epic? | D10, the p400 prompt | IK and ragdoll: a separate epic plugging into this one's pose modifiers; the kinematic controller stays p421 |
 
 ## Research
@@ -218,6 +219,12 @@ raw files redistributed, which a template repo does. A developer can still use M
 - **D12. Additive changes only:** optional fields, new seams, a new feature. Each merge is an engine
   (and toolkit) minor; no major, no integration branch. A required member on `ActorController`
   would force a major: avoid it.
+- **D13. Events on a kernel channel** (p379, 2026-12-10). Notifies and clip events reach other
+  systems (a sound system later, decals now) through a typed event channel in the kernel
+  (`getEventChannel`, `onEvent`, `emitEvent` on `aekasha`), not only through animation's own
+  listeners, which stay as wrappers. Presentation only (the `FRAME` domain): a gameplay system
+  hearing a footstep (an AI's hearing) takes the controller's step events on the step clock, p425's
+  `STEP` domain, never a notify.
 
 ## Graph structure (p384 decides the detail)
 
@@ -239,6 +246,7 @@ raw files redistributed, which a template repo does. A developer can still use M
 | `p381-p382_animation-foundation` | p381, p382 | `main` | p382 done (the assets can't be checked without playback) |
 | `p383_animation-editor-view` | p383 | `main` | its Phases 1-6 done; started after p384 (below) |
 | `p384_animation-graph` | p384 | `main` | done; next after p381-p382 (below) |
+| `p379_engine-events` | p379 | `main` | done; after p384, before p385-p386 (its notifies' `bone` and the footstep notifies go into p385's clip sets) |
 | `p385-p386_locomotion-and-upper-body` | p385, p386 | `main` | p386 done (one toolkit graph) |
 | `p387_animation-graph-editing` | p387 | `main` | done |
 | `p388_animation-lod-and-performance` | p388 | `main` | done |
