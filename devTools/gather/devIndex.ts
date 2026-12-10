@@ -176,6 +176,9 @@ export const buildDevIndex = (ctx: GatherContext, reg: Registries): DevIndexRow[
   }
   addAll('inputMap', reg.inputMaps);
   addAll('character', reg.characters);
+  addAll('rig', reg.rigs);
+  addAll('clipSet', reg.clipSets);
+  addAll('animGraph', reg.animGraphs);
   addAll('scatter', reg.scatters);
   addAll('decalSet', reg.decalSets);
   addAll('terrainBlock', reg.terrainBlocks);

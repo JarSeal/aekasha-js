@@ -116,6 +116,12 @@
     "characters": {
       "$ref": "#/definitions/__schema1011"
     },
+    "animGraphs": {
+      "$ref": "#/definitions/__schema1190"
+    },
+    "clipSets": {
+      "$ref": "#/definitions/__schema1193"
+    },
     "id": {
       "type": "string",
       "description": "The scene id: it keys the scene's save data, its saved state and ?startScene=."
@@ -135,7 +141,7 @@
       "description": "Per scene id, its save entries, newest first: the gatherer applies only the first, over the asset. Written by the debugger and the dev files.",
       "allOf": [
         {
-          "$ref": "#/definitions/__schema1190"
+          "$ref": "#/definitions/__schema1196"
         }
       ]
     }
@@ -14094,6 +14100,42 @@
       ]
     },
     "__schema1190": {
+      "description": "Animation graph ids (*.animGraph.json) the scene's code names (setAnimationGraphAsync), each once; its characters' are added.",
+      "allOf": [
+        {
+          "$ref": "#/definitions/__schema1191"
+        }
+      ]
+    },
+    "__schema1191": {
+      "type": "array",
+      "items": {
+        "$ref": "#/definitions/__schema1192"
+      }
+    },
+    "__schema1192": {
+      "type": "string",
+      "minLength": 1
+    },
+    "__schema1193": {
+      "description": "Clip set ids (*.clipSet.json) the scene's code names (setAnimationGraphAsync, setAnimationClipSet), each once; its characters' are added.",
+      "allOf": [
+        {
+          "$ref": "#/definitions/__schema1194"
+        }
+      ]
+    },
+    "__schema1194": {
+      "type": "array",
+      "items": {
+        "$ref": "#/definitions/__schema1195"
+      }
+    },
+    "__schema1195": {
+      "type": "string",
+      "minLength": 1
+    },
+    "__schema1196": {
       "type": "object",
       "propertyNames": {
         "type": "string"
@@ -14223,6 +14265,12 @@
             },
             "characters": {
               "$ref": "#/definitions/__schema1011"
+            },
+            "animGraphs": {
+              "$ref": "#/definitions/__schema1190"
+            },
+            "clipSets": {
+              "$ref": "#/definitions/__schema1193"
             }
           },
           "additionalProperties": false

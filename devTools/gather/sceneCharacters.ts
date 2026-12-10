@@ -6,7 +6,9 @@
  * its geometry and material ids are appended to the scene's `geometries` and `materials` unless
  * listed, so the load registers them (and the texture closure reads an inline material); an
  * imported asset visual is marked `__imported`, its import appended to `importedAssets` and its
- * `material` to `materials`. Runs before the geometries, the materials and the imports.
+ * `material` to `materials`. A character's `animation` (p384 G19) appends its graph and clip sets
+ * to `animGraphs` and `clipSets` (an inline one's checked as pass 1 checks an asset's). Runs before
+ * the geometries, the materials and the imports.
  */
 import {
   applyCharacterSaveEntry,
@@ -15,6 +17,7 @@ import {
   type SceneCharacterDef,
   type SceneCharacterMeshVisual,
 } from '../../src/_engine/schemas';
+import { getCharacterAnimationProblems } from './animation';
 import type { Registries } from './context';
 import { getSaveEntry } from './saveEntries';
 import type { SceneRun } from './sceneAssets';
@@ -106,6 +109,32 @@ const resolveMeshVisual = (
   return { mesh: meshId, __mesh: meshData as unknown as SceneCharacterMeshVisual['__mesh'] };
 };
 
+/** An inline character's `animation` checked as pass 1 checks an asset's (p384 G19): its errors
+ * fail the gather and leave it out, its warnings are logged */
+const checkInlineAnimation = (
+  { ctx, reg, sceneId }: SceneRun,
+  characterId: string,
+  fields: CharacterFields
+) => {
+  const { errors, warnings } = getCharacterAnimationProblems(reg, fields);
+  const label = `Scene "${sceneId}": the character "${characterId}"`;
+  for (const warning of warnings) ctx.log.warn(`${label}: ${warning}`);
+  for (const error of errors) ctx.log.error(`${label}: ${error}`);
+  return !errors.length;
+};
+
+/** A character's graph and clip sets appended to the scene's `animGraphs` and `clipSets` unless
+ * listed (`resolveSceneAnimation` writes them) */
+const appendAnimation = (scene: SceneRun['scene'], animation: CharacterFields['animation']) => {
+  if (!animation) return;
+  if (!scene.animGraphs?.includes(animation.graph)) {
+    scene.animGraphs = [...(scene.animGraphs ?? []), animation.graph];
+  }
+  for (const setId of animation.clipSets ?? []) {
+    if (!scene.clipSets?.includes(setId)) scene.clipSets = [...(scene.clipSets ?? []), setId];
+  }
+};
+
 /**
  * Writes a scene's `characters` as the `character()` feature reads them (`SceneCharacterDef`),
  * in their order. An unknown character id fails the gather; an entry whose visual can't be made
@@ -119,6 +148,8 @@ export const resolveSceneCharacters = (run: SceneRun, resolveMesh: ResolveMesh) 
     const { id, name, character: ref, position, rotation, brain } = entry;
     const fields = getCharacterFields(run, ref);
     if (!fields) continue;
+    if (typeof ref !== 'string' && !checkInlineAnimation(run, id, fields)) continue;
+    appendAnimation(run.scene, fields.animation);
     const visual =
       'mesh' in fields.visual
         ? resolveMeshVisual(run, resolveMesh, id, fields.visual)

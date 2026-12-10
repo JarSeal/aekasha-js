@@ -1,0 +1,328 @@
+import fs from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
+import { afterAll, beforeAll, describe, expect, it, vi, type MockInstance } from 'vitest';
+import type { AnimationManifest } from '../../src/_engine/schemas/AnimationManifestSchema';
+import { gatherSceneData } from '../gatherAppData';
+import {
+  getAnimGraphErrors,
+  getCharacterAnimationProblems,
+  getClipSetErrors,
+  getRigErrors,
+} from './animation';
+import type { Registries } from './context';
+import { GENERATED_APP_DATA_FILENAME } from './output';
+
+// p384 Phase 4: the animation assets through the gather. The checks against an import's animation
+// manifest (development data only, from the pipeline's run) on a registry made here; the rest on
+// small trees in a temp folder (as characters.test.ts' own, no pipeline). The schemas' own cases:
+// src/_engine/features/animation/AnimationSchema.test.ts.
+
+const tempRoots: string[] = [];
+let errorSpy: MockInstance<typeof console.error>;
+let warnSpy: MockInstance<typeof console.warn>;
+
+type Json = {
+  scenes: Record<string, Record<string, unknown> & { __features: string[] }>;
+  animGraphs?: Record<string, { id: string; __sourcePath?: string }>;
+  clipSets?: Record<string, { id: string }>;
+  rigs?: Record<string, { id: string }>;
+  __index?: { type: string; id: string }[];
+};
+
+/** Gathers a tree (path from src/ → JSON value or text; no pipeline) into a temp folder */
+const gather = (files: Record<string, unknown>, opts: { isProduction?: boolean } = {}) => {
+  const root = fs.mkdtempSync(path.join(os.tmpdir(), 'aek-gather-animation-'));
+  tempRoots.push(root);
+  const srcDir = path.join(root, 'src');
+  for (const [file, content] of Object.entries(files)) {
+    const fullPath = path.join(srcDir, file);
+    fs.mkdirSync(path.dirname(fullPath), { recursive: true });
+    fs.writeFileSync(fullPath, typeof content === 'string' ? content : JSON.stringify(content));
+  }
+  const outDir = path.join(root, 'out');
+  errorSpy.mockClear();
+  warnSpy.mockClear();
+  const { isGathered } = gatherSceneData({
+    srcDir,
+    outDir,
+    profiles: [],
+    isProduction: !!opts.isProduction,
+  });
+  const dataFile = path.join(outDir, GENERATED_APP_DATA_FILENAME);
+  return {
+    isGathered,
+    json: fs.existsSync(dataFile)
+      ? (JSON.parse(fs.readFileSync(dataFile, 'utf8')) as Json)
+      : undefined,
+    errors: errorSpy.mock.calls.flat().join('\n'),
+    warnings: warnSpy.mock.calls.flat().join('\n'),
+  };
+};
+
+beforeAll(() => {
+  errorSpy = vi.spyOn(console, 'error').mockImplementation(() => {});
+  warnSpy = vi.spyOn(console, 'warn').mockImplementation(() => {});
+  vi.spyOn(console, 'log').mockImplementation(() => {});
+});
+
+afterAll(() => {
+  vi.restoreAllMocks();
+  for (const root of tempRoots) fs.rmSync(root, { recursive: true, force: true });
+});
+
+/** idle and walk, a mask from the spine */
+const GRAPH = {
+  facts: { speed: { type: 'NUMBER' } },
+  masks: { upper: [{ role: 'SPINE_1', weight: 1 }] },
+  layers: [
+    {
+      name: 'base',
+      entry: 'idle',
+      states: [
+        { name: 'idle', motion: { slot: 'idle' } },
+        { name: 'walk', motion: { slot: 'walk' } },
+      ],
+      transitions: [{ from: 'idle', to: 'walk', when: 'speed > 0.2', duration: 0.2 }],
+    },
+  ],
+};
+
+describe('the checks against an import’s animation manifest', () => {
+  const manifest = {
+    version: 2,
+    nodes: [
+      { name: 'pelvis', index: 0, parent: -1 },
+      { name: 'spine_01', index: 1, parent: 0 },
+    ],
+    skins: [],
+    root: 0,
+    clips: [
+      { name: 'Walk', duration: 1, frameRate: 30, frames: 30, tracks: 2 },
+      { name: 'Idle', duration: 2, frameRate: 30, frames: 60, tracks: 2 },
+    ],
+  } as unknown as AnimationManifest;
+  const reg = {
+    importedAssets: {
+      library: { __animation: manifest },
+      mannequin: { __animation: manifest },
+      noManifest: {},
+    },
+    animGraphs: { walkRun: GRAPH },
+    clipSets: {
+      base: { id: 'base', importId: 'library', clips: { idle: 'Idle', walk: 'Walk' } },
+      idleOnly: { id: 'idleOnly', importId: 'library', clips: { idle: 'Idle' } },
+    },
+    rigs: { mannequinRig: { id: 'mannequinRig', importedAsset: 'mannequin', roles: {} } },
+    rigsByImport: { mannequin: 'mannequinRig' },
+  } as unknown as Registries;
+
+  it('refuses a rig’s import no JSON has and a bone its skeleton lacks', () => {
+    expect(getRigErrors(reg, { importedAsset: 'x', roles: {} })).toEqual([
+      'importedAsset: no *.importedAsset.json has the id "x"',
+    ]);
+    expect(
+      getRigErrors(reg, { importedAsset: 'mannequin', roles: { HIPS: 'pelvis', HEAD: 'head' } })
+    ).toEqual(['roles.HEAD: the import "mannequin" has no bone "head"']);
+    // No manifest (a production gather, no run): the import alone
+    expect(getRigErrors(reg, { importedAsset: 'noManifest', roles: { HEAD: 'head' } })).toEqual([]);
+  });
+
+  it('refuses a clip set’s unknown import, a clip the import lacks and a time past its end', () => {
+    expect(
+      getClipSetErrors(reg, {
+        importId: 'library',
+        clips: {
+          walk: {
+            clip: 'Walk',
+            markers: [{ name: 'footL', time: 1.0005 }],
+            notifies: [{ name: 'step', time: 1.2 }],
+          },
+          run: 'Run',
+          other: { importId: 'gone', name: 'X' },
+          idle: { variants: [{ clip: 'Idle' }, { clip: { clip: 'Wave' } }] },
+        },
+      })
+    ).toEqual([
+      'clips.walk.notifies.0.time: 1.2 s is past the end of "Walk" (1.000 s)',
+      'clips.run: the import "library" has no clip "Run"',
+      'clips.other: no *.importedAsset.json has the id "gone"',
+      'clips.idle.variants.1.clip.clip: the import "library" has no clip "Wave"',
+    ]);
+    expect(getClipSetErrors(reg, { importId: 'gone', clips: { idle: 'Idle' } })).toEqual([
+      'importId: no *.importedAsset.json has the id "gone"',
+    ]);
+    // A bare name without the set's importId is the instance's import's: unchecked here
+    expect(getClipSetErrors(reg, { clips: { idle: 'Anything' } })).toEqual([]);
+  });
+
+  it('names a graph’s compile problems with their paths', () => {
+    expect(getAnimGraphErrors(GRAPH as never)).toEqual([]);
+    const broken = {
+      ...GRAPH,
+      layers: [{ ...GRAPH.layers[0], transitions: [{ from: 'idle', to: 'run', duration: 0 }] }],
+    };
+    expect(getAnimGraphErrors(broken as never)).toEqual([
+      expect.stringMatching(/^layers\[0\]\.transitions\[0\]\.to: .*'run'/),
+    ]);
+  });
+
+  it('checks a character’s animation: its ids, its visual, the slots and the rig’s roles', () => {
+    const check = (animation: unknown, visual: unknown = { mesh: 'mannequin' }) =>
+      getCharacterAnimationProblems(reg, { animation, visual } as never);
+    expect(check({ graph: 'walkRun', clipSets: ['base'] })).toEqual({
+      errors: [],
+      warnings: [
+        'animation: the rig "mannequinRig" of "mannequin" has no bone for the graph\'s mask role(s) SPINE_1 (left out of the masks)',
+      ],
+    });
+    expect(check({ graph: 'walkRun', clipSets: ['idleOnly'] }).errors).toEqual([
+      'animation.clipSets: no clip set fills the graph "walkRun"\'s slot(s) walk',
+    ]);
+    expect(check({ graph: 'gone', clipSets: ['nope'] }, { factory: 'capsule' }).errors).toEqual([
+      'animation: the visual must be an imported asset ({ mesh: <import id> }), whose group the graph poses',
+      'animation.graph: no *.animGraph.json has the id "gone"',
+      'animation.clipSets.0: no *.clipSet.json has the id "nope"',
+    ]);
+    expect(check({ graph: 'walkRun', clipSets: ['base'] }, { mesh: 'library' }).warnings).toEqual([
+      'animation: "library" has no *.rig.json, so the graph\'s mask roles (SPINE_1) name no bone',
+    ]);
+  });
+});
+
+const SCENE_FILE = { 'app/scenes/a/a.ts': 'export const scene = async () => {};\n' };
+/** A mannequin import with its rig, a clip library, a graph, two sets and a character on them */
+const FILES = {
+  ...SCENE_FILE,
+  'app/scenes/a/a.scene.json': {
+    id: 'a',
+    sceneFile: 'scenes/a/a.ts',
+    clipSets: ['tired'],
+    characters: [{ id: 'hero', character: 'hero' }],
+  },
+  'toolkit/mannequin/mannequin.importedAsset.json': { id: 'mannequin', fileName: 'm.glb' },
+  'toolkit/mannequin/m.glb': '',
+  'toolkit/mannequin/mannequin.rig.json': {
+    importedAsset: 'mannequin',
+    roles: { HIPS: 'pelvis', SPINE_1: 'spine_01' },
+  },
+  'toolkit/library/library.importedAsset.json': { id: 'library', fileName: 'l.glb' },
+  'toolkit/library/l.glb': '',
+  'toolkit/library/extra.importedAsset.json': { id: 'extra', fileName: 'e.glb' },
+  'toolkit/library/e.glb': '',
+  'app/animation/walkRun.animGraph.json': { name: 'Walk and run', ...GRAPH },
+  'app/animation/base.clipSet.json': {
+    importId: 'library',
+    clips: { idle: 'Idle', walk: { clip: 'Walk', markers: [{ name: 'footL', time: 0 }] } },
+  },
+  'app/animation/tired.clipSet.json': {
+    clips: { idle: { importId: 'extra', name: 'Idle_Tired' } },
+  },
+  'app/characters/hero.character.json': {
+    controller: { kind: 'DYNAMIC_CHARACTER' },
+    visual: { mesh: 'mannequin' },
+    animation: { graph: 'walkRun', clipSets: ['base', 'tired'] },
+  },
+};
+
+describe('the gather', () => {
+  it('writes a character’s graph and sets into its scene once, their imports and the rig', () => {
+    const { isGathered, json, errors } = gather(FILES);
+    expect(errors).toBe('');
+    expect(isGathered).toBe(true);
+    const scene = json!.scenes.a;
+    expect((scene.animGraphs as { id: string }[]).map(({ id }) => id)).toEqual(['walkRun']);
+    // The scene's own set first, then the character's (the listed one once)
+    expect((scene.clipSets as { id: string }[]).map(({ id }) => id)).toEqual(['tired', 'base']);
+    expect((scene.importedAssets as { id: string }[]).map(({ id }) => id).sort()).toEqual([
+      'extra',
+      'library',
+      'mannequin',
+    ]);
+    expect(scene.rigs).toEqual([
+      expect.objectContaining({ id: 'mannequin', importedAsset: 'mannequin' }),
+    ]);
+    expect(scene.__features).toContain('animation');
+    expect((scene.characters as { animation: unknown }[])[0].animation).toEqual({
+      graph: 'walkRun',
+      clipSets: ['base', 'tired'],
+    });
+  });
+
+  it('keeps each file in the development data and the dev index, and neither in production', () => {
+    const { json } = gather(FILES);
+    expect(json!.animGraphs!.walkRun.__sourcePath).toBe('src/app/animation/walkRun.animGraph.json');
+    expect(Object.keys(json!.clipSets!)).toEqual(['base', 'tired']);
+    expect(Object.keys(json!.rigs!)).toEqual(['mannequin']);
+    expect(
+      json!.__index!.filter(({ type }) => ['rig', 'clipSet', 'animGraph'].includes(type))
+    ).toEqual([
+      expect.objectContaining({ type: 'rig', id: 'mannequin' }),
+      expect.objectContaining({ type: 'clipSet', id: 'base' }),
+      expect.objectContaining({ type: 'clipSet', id: 'tired' }),
+      expect.objectContaining({ type: 'animGraph', id: 'walkRun', name: 'Walk and run' }),
+    ]);
+    const production = gather(FILES, { isProduction: true }).json!;
+    expect(production).not.toHaveProperty('animGraphs');
+    expect(production.scenes.a.animGraphs).toEqual([
+      expect.not.objectContaining({ __sourcePath: expect.anything() }),
+    ]);
+  });
+
+  it('fails on a graph’s compile problem, a second rig of an import and an unknown id', () => {
+    const { isGathered, errors } = gather({
+      ...FILES,
+      'app/animation/walkRun.animGraph.json': {
+        ...GRAPH,
+        layers: [{ ...GRAPH.layers[0], entry: 'sprint' }],
+      },
+      'app/animation/other.rig.json': { importedAsset: 'mannequin', roles: {} },
+      'app/scenes/a/a.scene.json': {
+        id: 'a',
+        sceneFile: 'scenes/a/a.ts',
+        animGraphs: ['missing'],
+      },
+    });
+    expect(isGathered).toBe(false);
+    expect(errors).toContain("walkRun.animGraph.json: layers[0].entry: no AnimState 'sprint'");
+    // The walk reads app/ before toolkit/: the first file keeps the import
+    expect(errors).toContain(
+      'mannequin.rig.json: importedAsset: the import "mannequin" has a rig already ("other", src/app/animation/other.rig.json)'
+    );
+    expect(errors).toContain('Scene "a" lists the animation graph "missing"');
+  });
+
+  it('checks an inline character’s animation, and a save entry’s', () => {
+    const inline = gather({
+      ...FILES,
+      'app/scenes/a/a.scene.json': {
+        id: 'a',
+        sceneFile: 'scenes/a/a.ts',
+        characters: [
+          {
+            id: 'capsule',
+            character: {
+              controller: { kind: 'DYNAMIC_CHARACTER' },
+              visual: { factory: 'beakedCapsule' },
+              animation: { graph: 'walkRun', clipSets: ['base'] },
+            },
+          },
+        ],
+      },
+    });
+    expect(inline.isGathered).toBe(false);
+    expect(inline.errors).toContain(
+      'Scene "a": the character "capsule": animation: the visual must be an imported asset'
+    );
+    const saved = gather({
+      ...FILES,
+      'app/characters/hero.character.json': {
+        ...FILES['app/characters/hero.character.json'],
+        __saveData: { a: [{ animation: { graph: 'walkRun', clipSets: ['tired'] } }] },
+      },
+    });
+    expect(saved.errors).toContain(
+      '__saveData.a[0].animation.clipSets: no clip set fills the graph "walkRun"\'s slot(s) walk'
+    );
+  });
+});

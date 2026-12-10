@@ -1,4 +1,5 @@
 {
+  "$schema": "../../../../../.schemas/rig.schema.json",
   "id": "mpfbHuman",
   "importedAsset": "mpfbHuman",
   "roles": {

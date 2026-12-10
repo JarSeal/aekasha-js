@@ -990,8 +990,12 @@ animated player and the toolkit's `humanoidLocomotion` graph and set (p385).
      other kinds and the unsynced one derived in code from the JSON definition (the code path
      stays, as the bench's graph). `yarn verify:scenes --only animationShowcase`: every snapshot
      and probe hash unchanged (the same graph and clips).
-   - A JSON character on a graph, through the character source (the review decides where: see
-     the stop's question).
+   - A JSON character on a graph, through the character source (decided at Phase 4's first
+     review): a sixth copy in the graph row, a JSON `aekashaMannequin` character on a
+     `DYNAMIC_CHARACTER` with no brain, the scene's code driving its intent from the scripted
+     speed (its own speed then the character source's `speed`), on a ground collider under the
+     row only (the scene gets `physics()`'s body; the overview and the other rows' presets don't
+     see it). Only the `graph` variant's snapshots change (recorded).
    - Docs: `features/animation/CLAUDE.md` (The animation graph: the assets, the ids, the scene
      data, the JSON characters' attach), `features/character/CLAUDE.md` (Characters in JSON:
      `animation`), `devTools/gather/CLAUDE.md` (the three types, the closure), the root
@@ -1021,6 +1025,34 @@ As built:
     gets the better message).
   - A role a rig doesn't know is shown with the 61 roles listed (zod's record key message).
   - The scene part (`animGraphs`, `clipSets`) moved to Section 2 (its step says why).
+- **Section 2:** `devTools/gather/animation.ts` (pass 1's `readAnimationAssets`, after the imports
+  and before the characters; the scene pass's `resolveSceneAnimation`, right before the imports;
+  the checks as functions: `getRigErrors`, `getClipSetErrors`, `getAnimGraphErrors`,
+  `getCharacterAnimationProblems`) with `animation.test.ts` (8); the three types in
+  `gatheredJson.ts` (suffixes, schemas, `TYPES_WITHOUT_SAVE_DATA`), `context.ts` (registries with
+  `rigsByImport`, id spaces, labels), the dev index rows, the development data's sections,
+  `.schemas/`' three files; `animationSchemaPart` in `ENGINE_SCHEMA_PARTS` and the Add to scene
+  dialog's `SCENE_ID_LISTS` (`ASSETS`); `AnimGraphCompile.ts` on `engineImports.test.ts`' list;
+  the rig JSONs' `$schema`. Differences:
+  - Not in `TYPES_WITH_ID_DEFAULT`: that set is for schemas that require an `id` (a sky box's, a
+    fog's); these default it in their readers, as the characters do.
+  - No `getCharacterFeatureIds`: `sceneCharacters.ts` appends a character's graph and sets to the
+    scene's `animGraphs` and `clipSets`, the part's own fields, so the manifest names `animation`.
+  - The checks against an import's animation manifest (a rig's bones, a set's clips, a marker or
+    notify past its clip's end, with 1 ms of slack) run where the manifest is: the development
+    data's `__animation`, from the run. A production gather checks the ids, the imports and the
+    compile only (a dev gather is the stricter). On the repo: the three mannequin rigs' bones all
+    found.
+  - A graph with compile problems is registered still (the errors fail the gather), so a character
+    naming it isn't told its id is unknown too.
+  - The character checks (`getCharacterAnimationProblems`) run in pass 1 on the asset and on each
+    scene's latest save entry that changes its `animation` or `visual` (the character as merged),
+    and in the scene pass on an inline character (a listed one's were pass 1's). The slot check
+    waits for every named set to be known (no cascade after an unknown id).
+  - The scene's own `clipSets` keep their order, the characters' appended after; `rigs` is written
+    for every import the scene lists, so `animationShowcase`, `animationBench` and `skinnedBounds`
+    carry their mannequins' rigs now (the development JSON +517 lines). Production's scene data
+    drops each asset's `__sourcePath`.
 
 ### Phase 5: The debug section and the graph view (G8)
 

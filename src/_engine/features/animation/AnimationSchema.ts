@@ -1,5 +1,6 @@
 import { z } from 'zod';
 import { JsonSchemaRefSchema, SourcePathSchema } from '../../schemas/_SaveDataSchema';
+import type { FeatureSchemaPart } from '../../schemas/FeatureSchemas';
 import {
   BONE_ROLES,
   type AnimFactDef,
@@ -599,3 +600,40 @@ export type SceneClipSetDef = Omit<ClipSetAsset, '$schema' | 'id'> & { id: strin
 
 /** A rig as a scene's data holds it (one per import the scene lists that has one). */
 export type SceneRigDef = Omit<RigAsset, '$schema' | 'id'> & { id: string };
+
+/** A list of ids, each once */
+const createIdListSchema = (what: string, description: string) =>
+  z
+    .array(z.string().min(1))
+    .superRefine((ids, ctx) => {
+      ids.forEach((id, index) => {
+        if (ids.indexOf(id) === index) return;
+        ctx.addIssue({
+          code: 'custom',
+          path: [index],
+          message: `The ${what} '${id}' is listed more than once.`,
+        });
+      });
+    })
+    .optional()
+    .describe(description);
+
+// p384 G18
+/** The animation feature's scene fields: the graphs and clip sets its code and props name by id
+ * (its characters' are added by the gatherer). The assets' schemas are
+ * {@link AnimGraphAssetSchema}, {@link ClipSetAssetSchema} and {@link RigAssetSchema}. */
+export const animationSchemaPart = {
+  feature: 'animation',
+  scene: {
+    /** Animation graph ids its code names (`setAnimationGraphAsync`), each once. */
+    animGraphs: createIdListSchema(
+      'animation graph',
+      "Animation graph ids (*.animGraph.json) the scene's code names (setAnimationGraphAsync), each once; its characters' are added."
+    ),
+    /** Clip set ids its code names, each once. */
+    clipSets: createIdListSchema(
+      'clip set',
+      "Clip set ids (*.clipSet.json) the scene's code names (setAnimationGraphAsync, setAnimationClipSet), each once; its characters' are added."
+    ),
+  },
+} satisfies FeatureSchemaPart;

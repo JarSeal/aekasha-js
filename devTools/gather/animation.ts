@@ -1,0 +1,331 @@
+/**
+ * The animation assets in the gather (p384 Phase 4, G18): pass 1 registers each `*.rig.json`,
+ * `*.clipSet.json` and `*.animGraph.json` in its own id space, after the imports. A rig names an
+ * import (one rig per import); a clip set's imports must be known; a graph is compiled
+ * (`compileAnimGraph`, the runtime's), its problems the file's errors with their paths. With an
+ * import's animation manifest (`__animation`, development data only: the pipeline's run), a rig's
+ * bones and a clip set's clips, markers and notifies are checked against its skeleton and clips.
+ * The scene pass writes the graphs and clip sets a scene lists (its characters' appended by
+ * `sceneCharacters.ts`) in place of their ids, appends the sets' imports to `importedAssets`, and
+ * writes `rigs`: the rig of each import the scene then lists.
+ */
+import {
+  type AnimGraphAsset,
+  type CharacterFields,
+  type ClipSetAsset,
+  type RigAsset,
+  type SceneAnimGraphDef,
+  type SceneClipSetDef,
+  type SceneRigDef,
+  AnimGraphAssetSchema,
+  ClipSetAssetSchema,
+  RigAssetSchema,
+} from '../../src/_engine/schemas';
+import { compileAnimGraph } from '../../src/_engine/features/animation/graph/AnimGraphCompile';
+import type { AnimationManifest } from '../../src/_engine/schemas/AnimationManifestSchema';
+import {
+  claimIds,
+  readAssetJsons,
+  type GatherContext,
+  type Registries,
+  type TakenIds,
+} from './context';
+import { getIdFromFileName } from './gatheredJson';
+import type { SceneRun } from './sceneAssets';
+
+/** A clip's time may pass its duration by this much (the manifest's and a tool's rounding) */
+const TIME_SLACK = 1e-3;
+
+/** An import's animation manifest, when the run gave it one (development data) */
+const getAnimationManifest = (reg: Registries, importId: string) =>
+  (reg.importedAssets[importId] as { __animation?: AnimationManifest } | undefined)?.__animation;
+
+/** A clip of a clip set: a slot's (not its variants) or a variant's */
+type SetClip = Exclude<ClipSetAsset['clips'][string], { variants: unknown }>;
+
+/** A clip set's clips as `[path, clip]`: its slots' clips and their variants' */
+const listSetClips = (set: Pick<ClipSetAsset, 'clips'>): (readonly [string, SetClip])[] =>
+  Object.entries(set.clips).flatMap(([slot, def]) =>
+    typeof def === 'object' && 'variants' in def
+      ? def.variants.map(({ clip }, i) => [`clips.${slot}.variants.${i}.clip`, clip] as const)
+      : [[`clips.${slot}`, def] as const]
+  );
+
+/** A clip of a set as its parts: its import (none for a bare name without the set's `importId`:
+ * the instance's own), its name, its markers and notifies */
+const readSetClip = (set: Pick<ClipSetAsset, 'importId'>, def: SetClip) => {
+  const withMetadata = typeof def === 'object' && 'clip' in def ? def : undefined;
+  const ref = typeof def === 'object' && 'clip' in def ? def.clip : def;
+  const { importId, name } = typeof ref === 'string' ? { importId: set.importId, name: ref } : ref;
+  const times = [
+    ...(withMetadata?.markers ?? []).map((m, i) => ({ what: `markers.${i}`, time: m.time })),
+    ...(withMetadata?.notifies ?? []).map((n, i) => ({ what: `notifies.${i}`, time: n.time })),
+  ];
+  return { importId, name, times, path: withMetadata ? '.clip' : '' };
+};
+
+/**
+ * The imports a clip set names: its `importId` and each `{ importId, name }` clip's, each once.
+ * @internal
+ */
+export const getClipSetImportIds = (set: Pick<ClipSetAsset, 'importId' | 'clips'>) => [
+  ...new Set(
+    [set.importId, ...listSetClips(set).map(([, def]) => readSetClip(set, def).importId)].filter(
+      (id): id is string => id !== undefined
+    )
+  ),
+];
+
+/**
+ * What's wrong with a clip set's imports and, where the run gave an import's manifest, its clips
+ * (a clip the import lacks, a marker or notify past its end).
+ * @internal
+ */
+export const getClipSetErrors = (
+  reg: Pick<Registries, 'importedAssets'>,
+  set: Pick<ClipSetAsset, 'importId' | 'clips'>
+) => {
+  const errors: string[] = [];
+  if (set.importId !== undefined && !reg.importedAssets[set.importId]) {
+    errors.push(`importId: no *.importedAsset.json has the id "${set.importId}"`);
+  }
+  for (const [where, def] of listSetClips(set)) {
+    const { importId, name, times, path } = readSetClip(set, def);
+    if (importId === undefined) continue;
+    if (!reg.importedAssets[importId]) {
+      if (importId !== set.importId) {
+        errors.push(`${where}${path}: no *.importedAsset.json has the id "${importId}"`);
+      }
+      continue;
+    }
+    const manifest = getAnimationManifest(reg as Registries, importId);
+    if (!manifest) continue;
+    const clip = manifest.clips.find((candidate) => candidate.name === name);
+    if (!clip) {
+      errors.push(`${where}${path}: the import "${importId}" has no clip "${name}"`);
+      continue;
+    }
+    for (const { what, time } of times) {
+      if (time <= clip.duration + TIME_SLACK) continue;
+      errors.push(
+        `${where}.${what}.time: ${time} s is past the end of "${name}" (${clip.duration.toFixed(3)} s)`
+      );
+    }
+  }
+  return errors;
+};
+
+/**
+ * What's wrong with a rig: an import no JSON has, or, with the import's manifest, a role's bone
+ * that isn't one of its nodes.
+ * @internal
+ */
+export const getRigErrors = (
+  reg: Pick<Registries, 'importedAssets'>,
+  rig: Pick<RigAsset, 'importedAsset' | 'roles'>
+) => {
+  if (!reg.importedAssets[rig.importedAsset]) {
+    return [`importedAsset: no *.importedAsset.json has the id "${rig.importedAsset}"`];
+  }
+  const manifest = getAnimationManifest(reg as Registries, rig.importedAsset);
+  if (!manifest) return [];
+  const names = new Set(manifest.nodes.map((node) => node.name));
+  return Object.entries(rig.roles)
+    .filter(([, bone]) => !names.has(bone))
+    .map(
+      ([role, bone]) => `roles.${role}: the import "${rig.importedAsset}" has no bone "${bone}"`
+    );
+};
+
+/**
+ * A graph's compile problems (each `path: problem`), none when it compiles.
+ * @internal
+ */
+export const getAnimGraphErrors = (graph: AnimGraphAsset) => {
+  try {
+    compileAnimGraph(graph);
+    return [];
+  } catch (err) {
+    return (err as Error).message
+      .split('\n')
+      .slice(1)
+      .map((line) => line.replace(/^- /, ''));
+  }
+};
+
+/**
+ * The clip slots a graph's AnimStates and additive references name, or null when it doesn't
+ * compile.
+ * @internal
+ */
+export const getAnimGraphSlots = (graph: SceneAnimGraphDef): readonly string[] | null => {
+  try {
+    return compileAnimGraph(graph).slots;
+  } catch {
+    return null;
+  }
+};
+
+/** The roles a graph's Bone masks name */
+export const getAnimGraphRoles = (graph: SceneAnimGraphDef) => [
+  ...new Set(
+    Object.values(graph.masks ?? {}).flatMap((mask) =>
+      mask.flatMap((entry) => (entry.role ? [entry.role] : []))
+    )
+  ),
+];
+
+/**
+ * What's wrong with a character's `animation` (p384 G19): a graph or clip set no JSON has, a
+ * visual that isn't an imported asset (its group is the animated instance), a clip slot of the
+ * graph none of its sets fills (errors); a Bone mask role its visual's import's rig lacks, or no
+ * rig at all (warnings: the mask leaves the bone out).
+ * @internal
+ */
+export const getCharacterAnimationProblems = (
+  reg: Pick<Registries, 'animGraphs' | 'clipSets' | 'importedAssets' | 'rigs' | 'rigsByImport'>,
+  { animation, visual }: Pick<CharacterFields, 'animation' | 'visual'>,
+  where = ''
+) => {
+  const errors: string[] = [];
+  const warnings: string[] = [];
+  if (!animation) return { errors, warnings };
+  const importId = 'mesh' in visual && reg.importedAssets[visual.mesh] ? visual.mesh : undefined;
+  if (importId === undefined) {
+    errors.push(
+      `${where}animation: the visual must be an imported asset ({ mesh: <import id> }), whose group the graph poses`
+    );
+  }
+  const graph = reg.animGraphs[animation.graph];
+  if (!graph) {
+    errors.push(`${where}animation.graph: no *.animGraph.json has the id "${animation.graph}"`);
+  }
+  const sets = (animation.clipSets ?? []).flatMap((setId, i) => {
+    const set = reg.clipSets[setId];
+    if (!set) {
+      errors.push(`${where}animation.clipSets.${i}: no *.clipSet.json has the id "${setId}"`);
+    }
+    return set ? [set] : [];
+  });
+  if (!graph) return { errors, warnings };
+  const missing = (getAnimGraphSlots(graph) ?? []).filter(
+    (slot) => !sets.some((set) => set.clips[slot] !== undefined)
+  );
+  if (missing.length && sets.length === (animation.clipSets ?? []).length) {
+    errors.push(
+      `${where}animation.clipSets: no clip set fills the graph "${animation.graph}"'s slot(s) ${missing.join(', ')}`
+    );
+  }
+  const roles = getAnimGraphRoles(graph);
+  if (roles.length && importId !== undefined) {
+    const rigId = reg.rigsByImport[importId];
+    const rigRoles = rigId ? reg.rigs[rigId].roles : {};
+    const lacking = roles.filter((role) => !(role in rigRoles));
+    if (lacking.length) {
+      warnings.push(
+        rigId
+          ? `${where}animation: the rig "${rigId}" of "${importId}" has no bone for the graph's mask role(s) ${lacking.join(', ')} (left out of the masks)`
+          : `${where}animation: "${importId}" has no *.rig.json, so the graph's mask roles (${lacking.join(', ')}) name no bone`
+      );
+    }
+  }
+  return { errors, warnings };
+};
+
+/** Pass 1: the rigs, clip sets and graphs (after the imports: they name them; before the
+ * characters, which name them) */
+export const readAnimationAssets = (ctx: GatherContext, reg: Registries, taken: TakenIds) => {
+  readAssetJsons(ctx, 'rig', RigAssetSchema, (data, { file, sourcePath }) => {
+    const errors = getRigErrors(reg, data);
+    const other = reg.rigsByImport[data.importedAsset];
+    if (other) {
+      errors.push(
+        `importedAsset: the import "${data.importedAsset}" has a rig already ("${other}", ${reg.rigs[other].__sourcePath})`
+      );
+    }
+    if (errors.length) {
+      for (const error of errors) ctx.log.error(`${file}: ${error}`);
+      return;
+    }
+    const id = data.id || getIdFromFileName(file, 'rig');
+    if (!claimIds(ctx, taken.rigs, 'rig', file, id)) return;
+    const { $schema, ...rig } = data;
+    reg.rigs[id] = { ...rig, id, __sourcePath: sourcePath };
+    reg.rigsByImport[data.importedAsset] = id;
+  });
+  readAssetJsons(ctx, 'clipSet', ClipSetAssetSchema, (data, { file, sourcePath }) => {
+    const errors = getClipSetErrors(reg, data);
+    if (errors.length) {
+      for (const error of errors) ctx.log.error(`${file}: ${error}`);
+      return;
+    }
+    const id = data.id || getIdFromFileName(file, 'clipSet');
+    if (!claimIds(ctx, taken.clipSets, 'clip set', file, id)) return;
+    const { $schema, ...set } = data;
+    reg.clipSets[id] = { ...set, id, __sourcePath: sourcePath };
+  });
+  readAssetJsons(ctx, 'animGraph', AnimGraphAssetSchema, (data, { file, sourcePath }) => {
+    const id = data.id || getIdFromFileName(file, 'animGraph');
+    if (!claimIds(ctx, taken.animGraphs, 'animation graph', file, id)) return;
+    const { $schema, ...graph } = data;
+    // Registered even with problems (they fail the gather): a character naming it isn't told
+    // the id is unknown
+    reg.animGraphs[id] = { ...graph, id, __sourcePath: sourcePath };
+    for (const error of getAnimGraphErrors(reg.animGraphs[id])) {
+      ctx.log.error(`${file}: ${error}`);
+    }
+  });
+};
+
+/** An asset as a scene's data holds it: production drops its file */
+const toSceneData = <T extends { __sourcePath?: string }>(ctx: GatherContext, asset: T): T => {
+  if (!ctx.isProduction) return asset;
+  const { __sourcePath, ...rest } = asset;
+  return rest as T;
+};
+
+/** The scene's list `key` with `id` appended unless it lists it already */
+const appendListed = (scene: SceneRun['scene'], key: 'importedAssets', id: string) => {
+  const list = (scene[key] ?? []) as unknown[];
+  if (!list.includes(id)) scene[key] = [...list, id] as never;
+};
+
+/**
+ * The scene pass (after the characters, before the imports): the graphs and clip sets the scene
+ * lists, each once, in place of their ids (an unknown id fails the gather), the sets' imports
+ * appended to `importedAssets`, and `rigs`, the rig of each import the scene then lists.
+ */
+export const resolveSceneAnimation = ({ ctx, reg, scene, reportUnknownId }: SceneRun) => {
+  if (Array.isArray(scene.animGraphs)) {
+    const defs: SceneAnimGraphDef[] = [];
+    for (const graphId of new Set(scene.animGraphs)) {
+      const graph = reg.animGraphs[graphId];
+      if (graph) defs.push(toSceneData(ctx, graph));
+      else reportUnknownId('animation graph', graphId);
+    }
+    // The generated data's shape: the definitions in place of the ids
+    scene.animGraphs = defs as unknown as string[];
+  }
+  if (Array.isArray(scene.clipSets)) {
+    const defs: SceneClipSetDef[] = [];
+    for (const setId of new Set(scene.clipSets)) {
+      const set = reg.clipSets[setId];
+      if (!set) {
+        reportUnknownId('clip set', setId);
+        continue;
+      }
+      defs.push(toSceneData(ctx, set));
+      for (const importId of getClipSetImportIds(set))
+        appendListed(scene, 'importedAssets', importId);
+    }
+    scene.clipSets = defs as unknown as string[];
+  }
+  const rigs: SceneRigDef[] = [];
+  for (const entry of scene.importedAssets ?? []) {
+    const importId = typeof entry === 'string' ? entry : entry.id;
+    const rigId = importId === undefined ? undefined : reg.rigsByImport[importId];
+    if (rigId && !rigs.some((rig) => rig.id === rigId))
+      rigs.push(toSceneData(ctx, reg.rigs[rigId]));
+  }
+  if (rigs.length) (scene as { rigs?: SceneRigDef[] }).rigs = rigs;
+};

@@ -1,6 +1,7 @@
 export type { ColorJSON, CoreEntityOpts, DebugData, ShadowQuality } from './_HelperSchemas';
 export {
   AnimGraphAssetSchema,
+  animationSchemaPart,
   ClipSetAssetSchema,
   RigAssetSchema,
 } from '../features/animation/AnimationSchema';

@@ -1,7 +1,12 @@
 import { describe, expect, expectTypeOf, it } from 'vitest';
 import type { z } from 'zod';
 import { expandUnionIssues } from '../../../../devTools/gather/gatheredJson';
-import { AnimGraphAssetSchema, ClipSetAssetSchema, RigAssetSchema } from './AnimationSchema';
+import {
+  AnimGraphAssetSchema,
+  animationSchemaPart,
+  ClipSetAssetSchema,
+  RigAssetSchema,
+} from './AnimationSchema';
 import type { AnimGraphDef, BoneRoleMap, ClipSetDef } from './graph/AnimGraphTypes';
 
 // p384 Phase 4: the animation assets' schemas. The gather's own tests are
@@ -189,5 +194,15 @@ describe('RigAssetSchema', () => {
     expect(
       getIssues(RigAssetSchema, { importedAsset: 'aekashaMannequin', roles: { TAIL: 'tail_01' } })
     ).toEqual([expect.stringMatching(/^roles\.TAIL: Invalid option: expected one of "ROOT"/)]);
+  });
+});
+
+describe('animationSchemaPart', () => {
+  it('takes graph and clip set ids, each once', () => {
+    const { animGraphs, clipSets } = animationSchemaPart.scene;
+    expect(animGraphs.safeParse(['walkRun']).success).toBe(true);
+    expect(getIssues(clipSets, ['base', 'tired', 'base'])).toEqual([
+      "2: The clip set 'base' is listed more than once.",
+    ]);
   });
 });

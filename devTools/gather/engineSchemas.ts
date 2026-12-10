@@ -5,6 +5,7 @@
  */
 import type { z } from 'zod';
 import {
+  animationSchemaPart,
   characterSchemaPart,
   type FeatureSchemaPart,
   type PerType,
@@ -46,6 +47,7 @@ export const ENGINE_SCHEMA_PARTS = [
   textSchemaPart,
   decalsSchemaPart,
   characterSchemaPart,
+  animationSchemaPart,
 ] as const;
 
 /** The scene schema with every engine feature's fields */

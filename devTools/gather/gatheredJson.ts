@@ -5,8 +5,10 @@
 import path from 'path';
 import type z from 'zod';
 import {
+  AnimGraphAssetSchema,
   CameraAssetSchema,
   CharacterAssetSchema,
+  ClipSetAssetSchema,
   DecalSetAssetSchema,
   FogAssetSchema,
   FontAssetSchema,
@@ -17,6 +19,7 @@ import {
   LightAssetSchema,
   MergeMaterialAssetSchema,
   PostFxAssetSchema,
+  RigAssetSchema,
   SkyBoxAssetSchema,
   TextureArrayAssetSchema,
   TextureAssetSchema,
@@ -55,6 +58,9 @@ export const GATHERED_SUFFIXES = {
   font: '.font.json',
   inputMap: '.inputMap.json',
   character: '.character.json',
+  animGraph: '.animGraph.json',
+  clipSet: '.clipSet.json',
+  rig: '.rig.json',
 } as const;
 
 /** A gathered JSON's type, by its suffix */
@@ -86,6 +92,9 @@ const GATHERED_SCHEMAS: Record<GatheredJsonType, z.ZodType> = {
   font: FontAssetSchema,
   inputMap: InputMapAssetSchema,
   character: CharacterAssetSchema,
+  animGraph: AnimGraphAssetSchema,
+  clipSet: ClipSetAssetSchema,
+  rig: RigAssetSchema,
 };
 
 // The gathered types without per-scene `__saveData`
@@ -100,6 +109,9 @@ const TYPES_WITHOUT_SAVE_DATA = new Set<GatheredJsonType>([
   'decalSet',
   'font',
   'inputMap',
+  'animGraph',
+  'clipSet',
+  'rig',
 ]);
 
 /** A file's gathered type by its name, or undefined when it isn't one */

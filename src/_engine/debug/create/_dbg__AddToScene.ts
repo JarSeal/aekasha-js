@@ -50,6 +50,8 @@ export const SCENE_ID_LISTS: readonly SceneIdList[] = [
   { list: 'meshes', label: 'Meshes', ref: ['mesh'], group: 'ASSETS' },
   { list: 'impostors', label: 'Impostors', ref: ['impostor'], group: 'ASSETS' },
   { list: 'fonts', label: 'Fonts', ref: ['font'], group: 'ASSETS' },
+  { list: 'animGraphs', label: 'Animation graphs', ref: ['animGraph'], group: 'ASSETS' },
+  { list: 'clipSets', label: 'Clip sets', ref: ['clipSet'], group: 'ASSETS' },
   { list: 'terrainBlocks', label: 'Terrain blocks', ref: ['terrainBlock'], group: 'WORLD' },
   { list: 'scatters', label: 'Scatters', ref: ['scatter'], group: 'WORLD' },
   { list: 'decalSets', label: 'Decal sets', ref: ['decalSet'], group: 'WORLD' },
