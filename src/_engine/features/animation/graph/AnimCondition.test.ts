@@ -1,0 +1,110 @@
+import { describe, expect, test } from 'vitest';
+import {
+  AnimConditionError,
+  compileAnimCondition,
+  evaluateCondition,
+  parseAnimCondition,
+  type AnimConditionName,
+} from './AnimCondition';
+
+/** The values the conditions read, and an enum Fact's names */
+const VALUES: Record<string, number> = {
+  speed: 1.5,
+  isCrouching: 0,
+  isGrounded: 1,
+  locomotionState: 2,
+  timeInState: 0.4,
+  zero: 0,
+};
+const NAMES = Object.keys(VALUES);
+const LOCOMOTION = ['IDLE', 'WALK', 'JUMP', 'FALL'];
+const values = Float64Array.from(NAMES, (name) => VALUES[name]);
+const resolve = (name: string): AnimConditionName | undefined => {
+  const slot = NAMES.indexOf(name);
+  if (slot < 0) return undefined;
+  return { slot, enumNames: name === 'locomotionState' ? LOCOMOTION : undefined };
+};
+
+const run = (source: string) => {
+  const program = compileAnimCondition(source, parseAnimCondition(source), resolve);
+  return evaluateCondition(program, values, new Float64Array(program.stackSize));
+};
+
+const errorOf = (source: string) => {
+  try {
+    compileAnimCondition(source, parseAnimCondition(source), resolve);
+  } catch (error) {
+    expect(error).toBeInstanceOf(AnimConditionError);
+    return (error as Error).message;
+  }
+  throw new Error(`no error for '${source}'`);
+};
+
+describe('the condition language', () => {
+  test.each([
+    ['speed > 0.2 && !isCrouching', true],
+    ['speed > 2 || isGrounded', true],
+    ['speed > 2 || isCrouching', false],
+    ['!isGrounded', false],
+    ['!!isGrounded', true],
+    ['speed * 2 >= 3', true],
+    ['speed * 2 > 3', false],
+    ['1 + 2 * 3 == 7', true],
+    ['(1 + 2) * 3 == 9', true],
+    ['10 - 4 - 3 == 3', true],
+    ['12 / 3 / 2 == 2', true],
+    ['-speed < -1', true],
+    ['- -speed == 1.5', true],
+    ['true && !false', true],
+    ['zero', false],
+    ['speed', true],
+    ['1.5e1 == 15 && .5 == 0.5', true],
+    ["locomotionState == 'JUMP'", true],
+    ["'JUMP' == locomotionState", true],
+    ['locomotionState != "WALK"', true],
+    ["locomotionState == 'FALL' || timeInState > 0.3", true],
+    ['speed > 1 == isGrounded', true],
+    ['isGrounded && speed > 1 || isCrouching && speed < 1', true],
+  ])('%s is %s', (source, expected) => {
+    expect(run(source)).toBe(expected);
+  });
+
+  test('precedence: && binds tighter than ||, comparison tighter than &&', () => {
+    expect(parseAnimCondition('a || b && c')).toMatchObject({
+      op: '||',
+      right: { op: '&&' },
+    });
+    expect(parseAnimCondition('a < 1 && b')).toMatchObject({ op: '&&', left: { op: '<' } });
+    expect(parseAnimCondition('!a == b')).toMatchObject({ op: '==', left: { type: 'UNARY' } });
+  });
+
+  test('the errors name their column', () => {
+    expect(errorOf('speed >> 2')).toBe(`'speed >> 2' at 8: unexpected '>'`);
+    expect(errorOf('speed > ')).toBe(`'speed > ' at 9: unexpected the end`);
+    expect(errorOf('(speed > 1')).toBe(`'(speed > 1' at 11: expected ')', found the end`);
+    expect(errorOf('speed > 1)')).toBe(`'speed > 1)' at 10: unexpected ')'`);
+    expect(errorOf('speed # 1')).toBe(`'speed # 1' at 7: unexpected '#'`);
+    expect(errorOf("state == 'X")).toBe(`'state == 'X' at 10: a string without its closing quote`);
+    expect(errorOf('sped > 1')).toBe(`'sped > 1' at 1: no Fact, Var or built-in 'sped'`);
+    expect(errorOf("locomotionState == 'SWIM'")).toBe(
+      `'locomotionState == 'SWIM'' at 20: 'SWIM' isn't one of locomotionState's names (IDLE, WALK, JUMP, FALL)`
+    );
+    expect(errorOf("speed == 'JUMP'")).toBe(
+      `'speed == 'JUMP'' at 10: 'speed' isn't an enum Fact: compare it with a number`
+    );
+    expect(errorOf("'JUMP'")).toBe(
+      `''JUMP'' at 1: a quoted name goes beside an enum Fact in '==' or '!='`
+    );
+    expect(errorOf("locomotionState < 'JUMP'")).toBe(
+      `'locomotionState < 'JUMP'' at 19: a quoted name goes beside an enum Fact in '==' or '!='`
+    );
+  });
+
+  test('the program keeps its constants once and sizes its stack', () => {
+    const source = 'speed > 1 && speed < 1 || (speed + 1) * (speed - 1) > 0';
+    const program = compileAnimCondition(source, parseAnimCondition(source), resolve);
+    expect([...program.constants]).toEqual([1, 0]);
+    expect(program.stackSize).toBe(4);
+    expect(evaluateCondition(program, values, new Float64Array(program.stackSize))).toBe(true);
+  });
+});

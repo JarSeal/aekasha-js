@@ -27,3 +27,20 @@ export type {
   AnimationLoop,
   AnimationRig,
 } from './AnimationTypes';
+export { defineAnimGraph } from './graph/AnimGraphApi';
+export { BONE_ROLES } from './graph/AnimGraphTypes';
+export type {
+  AnimBlend1DPoint,
+  AnimBlend2DPoint,
+  AnimFactDef,
+  AnimGraphDef,
+  AnimLayerDef,
+  AnimMotionDef,
+  AnimStateDef,
+  AnimTransitionDef,
+  AnimVarDef,
+  BoneMaskDef,
+  BoneMaskEntry,
+  BoneRole,
+  BoneRoleMap,
+} from './graph/AnimGraphTypes';

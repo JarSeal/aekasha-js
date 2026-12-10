@@ -1,0 +1,278 @@
+import { describe, expect, test } from 'vitest';
+import { defineAnimGraph } from './AnimGraphApi';
+import { ANIM_MOTION, ANIM_VALUE_KIND, compileAnimGraph } from './AnimGraphCompile';
+import type { AnimGraphDef } from './AnimGraphTypes';
+
+/** A base layer of idle, a walk-run blend and a jump, and an upper-body layer */
+const GRAPH = defineAnimGraph({
+  facts: {
+    speed: { type: 'NUMBER' },
+    moveAngle: { type: 'NUMBER' },
+    isGrounded: { type: 'BOOL', default: true },
+    locomotionState: { type: 'ENUM', names: ['IDLE', 'WALK', 'JUMP'], default: 'WALK' },
+    land: { type: 'TRIGGER' },
+    aim: { type: 'NUMBER', default: 0.5 },
+  },
+  vars: { sinceLand: { type: 'TIMER' }, hasLanded: { type: 'BOOL', initial: true } },
+  masks: { upperBody: [{ role: 'SPINE_1', weight: 1 }] },
+  layers: [
+    {
+      name: 'base',
+      entry: 'idle',
+      states: [
+        { name: 'idle', motion: { slot: 'idle' } },
+        {
+          name: 'move',
+          speed: 'speed',
+          motion: {
+            blend2D: {
+              x: 'moveAngle',
+              y: 'speed',
+              points: [
+                { slot: 'walk', at: [0, 1.4] },
+                { slot: 'run', at: [0, 4] },
+                { slot: 'strafe', at: [1.57, 1.4] },
+              ],
+            },
+          },
+        },
+        {
+          name: 'jump',
+          loop: 'ONCE',
+          motion: { slot: 'jump' },
+          onEnter: { hasLanded: false, sinceLand: 0 },
+        },
+      ],
+      transitions: [
+        { from: 'idle', to: 'move', when: 'speed > 0.2', duration: 0.2 },
+        { from: 'move', to: 'idle', when: 'speed < 0.1', duration: 0.25, minTimeInState: 0.1 },
+        { from: '*', to: 'jump', when: "locomotionState == 'JUMP'", duration: 0.1 },
+        { from: 'jump', to: 'idle', when: 'land', duration: 0.15, priority: 1 },
+        { from: 'jump', to: 'move', exitPhase: 1, duration: 0.2 },
+      ],
+    },
+    {
+      name: 'upper',
+      mask: 'upperBody',
+      space: 'MESH',
+      weight: 'aim',
+      entry: 'aiming',
+      states: [
+        {
+          name: 'aiming',
+          motion: {
+            blend1D: {
+              x: 'aim',
+              points: [
+                { slot: 'aimDown', at: -1 },
+                { slot: 'aimUp', at: 1 },
+              ],
+            },
+          },
+        },
+      ],
+    },
+  ],
+});
+
+const problemsOf = (def: AnimGraphDef) => {
+  try {
+    compileAnimGraph(def);
+  } catch (error) {
+    return (error as Error).message.split('\n').slice(1);
+  }
+  throw new Error('no problem found');
+};
+
+/** `GRAPH` with its base layer changed */
+const withBase = (base: Partial<AnimGraphDef['layers'][number]>): AnimGraphDef => ({
+  ...GRAPH,
+  layers: [{ ...GRAPH.layers[0], ...base }, GRAPH.layers[1]],
+});
+
+describe('compileAnimGraph', () => {
+  const graph = compileAnimGraph(GRAPH);
+
+  test('the values: Facts, Vars, then the built-ins, with their kinds and initial values', () => {
+    expect(graph.valueNames).toEqual([
+      'speed',
+      'moveAngle',
+      'isGrounded',
+      'locomotionState',
+      'land',
+      'aim',
+      'sinceLand',
+      'hasLanded',
+      'timeInState',
+      'phase',
+    ]);
+    expect([...graph.initialValues]).toEqual([0, 0, 1, 1, 0, 0.5, 0, 1, 0, 0]);
+    expect(graph.valueKinds[3]).toBe(ANIM_VALUE_KIND.ENUM);
+    expect(graph.enumNames[3]).toEqual(['IDLE', 'WALK', 'JUMP']);
+    expect(graph.factCount).toBe(6);
+    expect([...graph.triggerSlots]).toEqual([4]);
+    expect([...graph.timerSlots]).toEqual([6]);
+    expect([graph.timeInStateSlot, graph.phaseSlot]).toEqual([8, 9]);
+  });
+
+  test('the clip slots, each state its own', () => {
+    expect(graph.slots).toEqual(['idle', 'walk', 'run', 'strafe', 'jump', 'aimDown', 'aimUp']);
+    const [idle, move, jump] = graph.layers[0].states;
+    expect([...idle.slots]).toEqual([0]);
+    expect(move.motion).toBe(ANIM_MOTION.BLEND_2D);
+    expect([...move.slots]).toEqual([1, 2, 3]);
+    expect([move.xSlot, move.ySlot, move.speedSlot]).toEqual([1, 0, 0]);
+    expect(move.blend2D!.triangles.length).toBe(3);
+    expect(jump.loop).toBe('ONCE');
+    expect([...jump.onEnterSlots]).toEqual([7, 6]);
+    expect([...jump.onEnterValues]).toEqual([0, 0]);
+    expect(graph.layers[1].states[0].blend1D!.ats).toEqual(Float64Array.of(-1, 1));
+  });
+
+  test('each state its rows and the any-state rows, by priority then order', () => {
+    const { rows, entry } = graph.layers[0];
+    expect(entry).toBe(0);
+    const describeRows = (state: number) => rows[state].map((row) => row.index);
+    expect(describeRows(0)).toEqual([0, 2]);
+    expect(describeRows(1)).toEqual([1, 2]);
+    // Its own any-state row left out, the priority 1 row first
+    expect(describeRows(2)).toEqual([3, 4]);
+    expect(rows[1][0].minTimeInState).toBe(0.1);
+    expect(rows[2][1]).toMatchObject({ condition: null, exitPhase: 1, to: 1 });
+    expect(rows[0][1]).toMatchObject({ isAny: true, to: 2, exitPhase: -1 });
+  });
+
+  test('the layer: its mask, space, weight slot', () => {
+    expect(graph.layers[1]).toMatchObject({
+      maskName: 'upperBody',
+      isMeshSpace: true,
+      isAdditive: false,
+      weightSlot: 5,
+      referenceSlot: -1,
+    });
+    expect(graph.layers[0]).toMatchObject({ mask: null, weight: 1, weightSlot: -1 });
+  });
+
+  test('cached per definition', () => {
+    expect(compileAnimGraph(GRAPH)).toBe(graph);
+  });
+
+  test('every problem, with its path', () => {
+    expect(
+      problemsOf({
+        facts: {
+          speed: { type: 'NUMBER' },
+          phase: { type: 'NUMBER' },
+          'my-fact': { type: 'BOOL' },
+          mode: { type: 'ENUM', names: ['A', 'A'], default: 'B' },
+        },
+        vars: { speed: { type: 'BOOL' } },
+        masks: { m: [{ weight: 2 }, { role: 'TAIL' as 'HIPS', weight: 1 }] },
+        layers: [
+          {
+            name: 'base',
+            mask: 'm',
+            entry: 'nowhere',
+            states: [
+              { name: 'a', motion: { slot: 'a' }, speed: 'mode', onEnter: { speed: 1 } },
+              { name: 'a', motion: { blend1D: { x: 'nope', points: [] } } },
+            ],
+            transitions: [
+              { from: 'b', to: 'a', when: 'speed >', duration: -1, exitPhase: 2 },
+              { from: '*', to: 'c', when: "mode == 'C'", duration: 0 },
+            ],
+          },
+          {
+            name: 'base',
+            reference: { slot: 'ref', time: 0 },
+            entry: 'x',
+            states: [
+              {
+                name: 'x',
+                motion: {
+                  blend2D: {
+                    x: 'speed',
+                    y: 'speed',
+                    points: [
+                      { slot: 'p', at: [0, 0] },
+                      { slot: 'q', at: [0, 0] },
+                    ],
+                  },
+                },
+              },
+            ],
+          },
+        ],
+      })
+    ).toEqual([
+      "- facts.phase: 'phase' is reserved",
+      "- facts.my-fact: 'my-fact' isn't a name a condition can read (letters, digits, _)",
+      '- facts.mode: an enum name is there twice',
+      "- facts.mode.default: 'B' isn't one of its names",
+      "- vars.speed: 'speed' is a Fact or Var already",
+      '- masks.m[0]: name the bone by `role` or by `bone`, one of them',
+      '- masks.m[0].weight: a weight is 0-1',
+      "- masks.m[1].role: 'TAIL' isn't a bone role",
+      '- layers[0]: the first layer is the base: every bone, OVERRIDE (no mask, not ADDITIVE)',
+      "- layers[0].states[0].speed: 'mode' isn't a number",
+      "- layers[0].states[0].onEnter.speed: no Var 'speed' (a Fact is the game's to set)",
+      "- layers[0].states[1]: 'a' is an AnimState already",
+      "- layers[0].states[1].motion.blend1D.x: no Fact or Var 'nope'",
+      '- layers[0].states[1].motion.blend1D.points: a blend space needs points',
+      "- layers[0].entry: no AnimState 'nowhere'",
+      "- layers[0].transitions[0].from: no AnimState 'b'",
+      '- layers[0].transitions[0].duration: a duration is 0 or more seconds',
+      '- layers[0].transitions[0].exitPhase: a phase is 0-1',
+      "- layers[0].transitions[0].when: 'speed >' at 8: unexpected the end",
+      "- layers[0].transitions[1].to: no AnimState 'c'",
+      "- layers[0].transitions[1].when: 'mode == 'C'' at 9: 'C' isn't one of mode's names (A, A)",
+      "- layers[1]: 'base' is a layer already",
+      '- layers[1].reference: only an additive layer has a reference',
+      '- layers[1].states[0].motion.blend2D.points[1].at: another point is there already',
+    ]);
+  });
+
+  test('a base layer that masks or adds is refused', () => {
+    expect(problemsOf(withBase({ blend: 'ADDITIVE' }))).toEqual([
+      '- layers[0]: the first layer is the base: every bone, OVERRIDE (no mask, not ADDITIVE)',
+    ]);
+  });
+
+  test('defineAnimGraph checks the names it can', () => {
+    const states = [{ name: 'a', motion: { slot: 'a' } }] as const;
+    defineAnimGraph({
+      facts: {},
+      // @ts-expect-error: no AnimState 'b'
+      layers: [{ name: 'l', entry: 'b', states }],
+    });
+    defineAnimGraph({
+      facts: {},
+      layers: [
+        {
+          name: 'l',
+          entry: 'a',
+          states,
+          // @ts-expect-error: a row to an AnimState the layer lacks
+          transitions: [{ from: '*', to: 'b', duration: 0 }],
+        },
+      ],
+    });
+    defineAnimGraph({
+      facts: {},
+      // @ts-expect-error: no Bone mask 'm'
+      layers: [{ name: 'l', entry: 'a', mask: 'm', states }],
+    });
+    defineAnimGraph({
+      facts: {},
+      vars: { v: { type: 'BOOL' } },
+      layers: [
+        {
+          name: 'l',
+          entry: 'a',
+          // @ts-expect-error: no Var 'w'
+          states: [{ name: 'a', motion: { slot: 'a' }, onEnter: { w: true } }],
+        },
+      ],
+    });
+  });
+});

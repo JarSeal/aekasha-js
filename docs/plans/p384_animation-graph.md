@@ -179,6 +179,26 @@ stands on:
   Vars, the sync groups' phase, the last notifies, the update rate; buttons to freeze, slow down
   (0.1-1×), step, force an AnimState, and open the editor (p383 V4). A read-only live graph view:
   the Transition table as a table (the kit's), the current row highlighted when it fires.
+- **G9. Conditions are strings** (open question 1): `'speed > 0.2 && !isCrouching'`, the same in
+  code and in JSON, parsed and compiled once at the graph's compile into a postfix program over
+  slot indices (a `Float64Array` stack, no closures), so p387's editor can show the parsed tree
+  and write the string back. Operands: numbers, `true` / `false`, Facts, Vars, the built-ins
+  (`timeInState`, `phase`: the AnimState's normalized phase, 0-1 a loop), and an enum Fact
+  compared with a quoted name (`locomotionState == 'JUMP'`, resolved to its index at the
+  compile; an unknown name is a compile error). Operators: `!`, unary `-`, `* /`, `+ -`,
+  `< <= > >=`, `== !=`, `&&`, `||`, parentheses. No function calls yet.
+- **G10. A graph owns its instance.** `setAnimationGraphAsync(entityId, graph, …)` drives the
+  instance's pose from then on; the clip player's calls on it warn and return false until
+  `setAnimationGraphAsync(entityId, null)` hands it back (its playbacks cleared). A one-off clip
+  over the graph is a layer's AnimState (p386's actions), not the player's. The graph's clips are
+  `ClipPlayback`s made at the attach, so the binding, the sampling, the notifies and the clip
+  events are the player's code. A simulated instance (a prop with kinematic bodies) refuses a
+  graph (warned): the graph runs on the animation clock only.
+- **G11. No nested machines** (open question 2): an AnimState holds a clip slot, a blend space or
+  (Phase 3) a Phrase; what a nested machine would do is another layer. Revisited if p385's graph
+  needs one.
+- **G12. The app's Facts** (open question 3): `setAnimationFact` only, through Phase 4; a Fact
+  read from a component field is a later addition to the JSON, if an app asks.
 
 ## Phases
 
@@ -282,6 +302,163 @@ slot or a 1D or 2D blend space, Transition tables with crossfades, any-state row
 the fact sources (G2); the evaluation order (G3); unit tests on a generated rig (a mask's weights, an
 additive layer, a row's priority, a blend space's weights).
 
+Where it lives: `features/animation/graph/` (the feature's rule in `layoutRules.ts` covers a
+subfolder). The definition's types and `defineAnimGraph` are on `aekasha/animation` and cost
+nothing at runtime; the compile and the evaluator are a lazy chunk (`AnimGraphRuntime.ts`)
+`setAnimationGraphAsync` loads, behind a second runtime seam (`setAnimGraphRuntime`, as
+`setAnimationRuntime`), so a scene without a graph downloads none of it and the install's group
+stays within its 2 KiB. Out of Phase 2: inertialization, `FROZEN`, sync groups by markers,
+Phrases, clip sets as assets (Phase 3); the distance and rate gate (p388); the pose modifiers'
+list (p385 adds it at G3's slot, between the layers' combine and the bone write).
+
+1. **The definition and its compile** (no evaluation yet):
+   - `graph/AnimGraphTypes.ts` (public types, each with its JSDoc): `AnimGraphDef` (`facts`,
+     `vars?`, `masks?`, `layers`), `AnimFactDef` (`NUMBER` with a default, `BOOL`, `ENUM` with its
+     names, `TRIGGER`), `AnimVarDef` (`NUMBER`, `BOOL`, `TIMER`: seconds since it was last set),
+     `BoneMaskDef` (`[{ role | bone, weight, children?: boolean }]`, a later entry overriding an
+     earlier one's subtree), `AnimLayerDef` (`name`, `mask?`, `blend: 'OVERRIDE' | 'ADDITIVE'`,
+     `space: 'LOCAL' | 'MESH'`, `weight`: a number or a Fact's or Var's name, `reference?` for an
+     additive one: `'REST'` or `{ slot, time }`, `entry` AnimState, `states`, `transitions`),
+     `AnimStateDef` (`name`, `motion`: `{ slot }`, `{ blend1D: { fact, points: [{ slot, at }] } }`
+     or `{ blend2D: { x, y, points: [{ slot, at: [x, y] }] } }`; `speed?` (a number or a Fact),
+     `loop?`, `onEnter?: { [varName]: value }`), `AnimTransitionDef` (`from`: a state or `'*'`,
+     `to`, `when` (G9), `duration`, `kind: 'CROSSFADE'` (Phase 3 adds the others), `priority?`
+     (higher first, then the table's order), `minTimeInState?`, `exitPhase?`), and `BoneRole`
+     (the provisional `*.rig.json`s' role names, `HIPS` … `RIGHT_TOES`, as a const list:
+     `BONE_ROLES`) with `BoneRoleMap` (`Partial<Record<BoneRole, string>>`, a bone name per role).
+   - `defineAnimGraph(def)`: returns the definition typed (`const` type parameters, so `from`,
+     `to`, `entry` and `onEnter` name only declared states and Vars at compile time); nothing
+     checked at runtime there.
+   - `graph/AnimCondition.ts`: G9's tokenizer, a precedence-climbing parser to a small tree (kept
+     for p387), and its compile to a postfix program (`Float64Array` constants, `Int32Array`
+     ops and slots); `evaluateCondition(program, values, stack)` with no allocation. Errors name
+     the column (`'speed >> 2' at 7: unexpected '>'`).
+   - `graph/BoneMask.ts`: `compileBoneMask(def, rig, roles)` → a `Float32Array` weight per rig
+     bone (children inherit unless a later entry names them), cached per rig and mask; an unknown
+     bone, or a role the map lacks, warned once and left out.
+   - `graph/BlendSpace.ts`: 1D weights (the two points around the value, clamped at the ends);
+     2D by a Delaunay triangulation of the points made at the compile (Bowyer-Watson; a handful
+     of points), the value's barycentric weights in its triangle, outside the hull the nearest
+     point on its edge. Weights into a preallocated `Float32Array`.
+   - `graph/AnimGraphCompile.ts`: `compileAnimGraph(def)` → `CompiledAnimGraph` (`@internal`):
+     every name to an index (Facts and Vars in one value array, the built-ins after them), each
+     layer's states, its rows per state with the any-state rows merged by priority, the
+     conditions compiled, the blend spaces triangulated, each state's slot list; errors as one
+     `Error` listing every problem with its path (`layers[1].transitions[3].when: …`), cached per
+     definition object (a `WeakMap`).
+   - Tests: the parser (precedence, `!`, enum names, every error kind and its column), the
+     programs' values against a JS evaluation of the same expressions, the compile's errors (an
+     unknown state, Var, Fact or slot; a duplicate name; a `'*'` row to a missing state), a
+     mask's weights on a generated rig (children, overrides, a missing role), the 1D and 2D
+     weights (on a point, on an edge, inside, outside the hull, the weights summing to 1).
+2. **The layers' blend** (`PoseBlend.ts`, import-free, tested alone):
+   - `resetPoseAccumulator(acc, rig, reference?)`: the channels a clip doesn't track fill from
+     `reference` (an additive layer's reference pose) in place of the rest pose.
+   - `blendLayerPose(base, layer, mask, weight, mode, rig, scratch)` into `base`: `OVERRIDE`
+     `LOCAL` (per bone lerp / nlerp by `mask[b] × weight`), `OVERRIDE` `MESH` (rotations blended
+     in the root's space, parents first: each bone's mesh rotation nlerped between the two poses'
+     and taken back into the result's parent; translations and scales local), `ADDITIVE` `LOCAL`
+     (the layer's delta from its reference: translation added, rotation `base × slerp(identity,
+     ref⁻¹ × layer, w)`, scale multiplied) and `ADDITIVE` `MESH` (the delta's rotation in the
+     root's space, for p386's aim offsets). Mesh rotations into a scratch `Float32Array` (4 a
+     bone) grown with the rig, as the accumulator.
+   - A reference pose `{ slot, time }` sampled once per clip and rig into a cached pose.
+   - Tests on a generated rig (a chain hips → spine 1-3 → neck → head, two arms): a mask of 0, 1
+     and 0.5; an override in `LOCAL` against `MESH` with the hips turned (the head's mesh rotation
+     kept in `MESH` only); an additive layer equal to its reference changing nothing, and a
+     known delta added at weight 1 and 0.5; a channel the additive clip doesn't track unchanged.
+3. **The machine and the frame** (the lazy chunk, the seam, the public calls):
+   - `AnimationData.graph` (`@internal`, null without one): the compiled graph, the value array
+     (`Float64Array`: Facts, Vars, the built-ins), per layer its active AnimStates (a preallocated
+     stack of 4: state, weight, fade rate, phase, time in state; a transition pushes the target
+     at weight 0 and fades the others out by the same rate; past 4 the oldest is dropped, its
+     weight given to the next), the `ClipPlayback`s of every state's slots (G10), the layer's
+     pose, the clips' resolved `BoundClip`s.
+   - `setAnimationGraphAsync(entityId, graph | null, { clips, roles?, character?, world? })` →
+     `Promise<boolean>` (`graph/AnimGraphApi.ts`, on the entry): loads the runtime chunk, then
+     re-checks the entity (the coding standards' async rule: a later call wins, an entity deleted
+     meanwhile resolves false), compiles, binds `clips` (slot → `AnimationClipRef`; a missing
+     slot or clip: false, warned), the masks to the rig through `roles`, starts every layer in
+     its `entry` with its Vars' initial values, clears the player's playbacks. `null` detaches.
+   - `setAnimationFact(entityId, name, value, world?)` → boolean (a number, a boolean, an enum
+     name; a trigger by `true`), `getAnimState(entityId, layer, world?)` → the layer's current
+     AnimState name or undefined. The player's calls refuse a graph's instance (G10).
+   - The evaluation, per instance with a graph, in `evaluateAnimation`'s place for it (G3's order
+     without the gate's distance part, inertialization and the modifiers): skipped while its root
+     or an ancestor is hidden (`visible` false; shown again, every layer restarts at its `entry`
+     and its rows run up to 4 times that frame with no fade, so it shows the current facts at
+     once: p385 L7); the fact sources; each layer's Vars (`TIMER`s advance), its rows (the
+     active state's merged with the any-state rows, by priority: the first true one fires, unless
+     its `minTimeInState` or `exitPhase` holds it, an any-state row never to the state it's in),
+     the fades and phases (a state's clips share its normalized phase, each clip's time `phase ×
+     its duration`, the phase advancing at the weighted mean of the clips' rates: a blend space's
+     feet stay together without markers), the clips sampled into the layer's accumulator at
+     `state weight × point weight`, the layers combined in order (step 2; the first is the base,
+     its mask and blend ignored), the bone write as today. Triggers clear after the instance's
+     evaluation, read or not (a stale one firing later is worse than one missed; a row held by
+     `minTimeInState` misses it).
+   - Notifies and clip events from the graph's playbacks as the player's (a notify's
+     `minWeight` against the clip's share: layer weight × state weight × point weight).
+   - Tests (`AnimGraph.test.ts`, the player tests' generated character and clips, the runtime set
+     as `AnimationPlayer.test.ts` does): a row's priority over an earlier lower one, an any-state
+     row from any state and never to itself, `minTimeInState` and `exitPhase` holding a row, a
+     crossfade's weights over its duration and a second transition mid-fade (the stack), a 1D
+     blend space's weights from a Fact and its clips' shared phase, a Var's `onEnter` and a
+     `TIMER` in a condition, a trigger cleared after one evaluation, an upper-body layer through a
+     mask over the base, the hidden skip and the restart, the player refusing while attached and
+     playing again after the detach, a graph on a simulated instance refused.
+4. **The character fact source and the docs:**
+   - `graph/CharacterFacts.ts`: with `{ character }` (a `CharacterObject`, by `import type`: the
+     feature imports no character code, p380 D2) the evaluation reads its controller's `state`
+     by shape and writes the Facts the graph declares under these names (each looked up once at
+     the attach, -1 for one it doesn't declare): `speed` (m/s, `relVelocity`'s ground plane:
+     relative to a moving platform), `speedRatio` (to `config.values.maxVelocity`), `moveAngle`
+     (the velocity's direction against the facing `charRotation`, radians, positive left),
+     `intentAngle` and `intentAmount` (`lastIntent`'s move, so a start reads before the body
+     speeds up), `yawRate`, `isGrounded`, `isRunning`, `isCrouching`, `crouchBlend`, `groundSlope`
+     (radians from `groundNormal`), `locomotionState` (an `ENUM` over `LocomotionState`'s names),
+     `locomotionStateTime` (seconds since the shown change), and from the event ring the triggers
+     `takeOff` and `land` with `landSpeed` (m/s, positive down). A Fact declared under one of
+     these names with another type is a compile warning and left unfilled. A field a controller
+     lacks reads 0 or false.
+   - The step clock: an event is read once the shown step clock (`readPresentationStep`) reaches
+     its `step + 1`, so a landing's trigger fires in the frame its body touches down; the source
+     keeps the ring's `written` up to the last shown event (G1's reader, a hitch past 16 events
+     taking the state as it is). `locomotionStateTime` needs the step's length: the presentation
+     step seam writes the fixed timestep into its `out[1]` (physics' source sets it;
+     `kernel/loop/PresentationClock.ts`), and without a step clock the source counts frames on
+     the animation clock instead.
+   - Tests: a fake controller state through a frame sequence (the angles' signs, the ratio, an
+     event shown only once its step is, a hitch past 16 events, a field missing).
+   - `features/animation/CLAUDE.md`: a `## The animation graph` section (the files, what loads
+     when, G9-G10, the evaluation order, the stack, the phase, triggers, the character source),
+     covered by the animation feature page's `aek:covers` (Phase 6 writes the page's section);
+     `yarn sbp` (the install's group unchanged, the graph's chunk with the first
+     `setAnimationGraphAsync`), `yarn hub:build`; this plan's As built.
+   The bench's graph path and the mannequin are Phase 3's (p385's first graph).
+
+As built (2026-12-10):
+
+- **Section 1:** `graph/AnimGraphTypes.ts`, `AnimCondition.ts`, `BoneMask.ts`, `BlendSpace.ts`,
+  `AnimGraphCompile.ts`, `AnimGraphApi.ts` (`defineAnimGraph` only so far), each with its test.
+  Differences from the steps:
+  - A blend space's parameter is `x` (`blend1D: { x, points }`), as `blend2D`'s `x` and `y`.
+  - The base layer with a mask or `ADDITIVE` is a compile error, not ignored.
+  - A `BoneMaskEntry` names `role` or `bone` (one, the compile checks), `children` default true.
+  - `BONE_ROLES` has the 53 roles of the provisional rig JSONs plus MPFB's 8 twist roles (61);
+    both on `aekasha/animation` with the definition's types.
+  - The mask is `getBoneMaskWeights(mask, rig, roles, name)` (cached per rig, role map and mask).
+  - A row without `when` holds (a row timed by `exitPhase` alone).
+  - Values: a duplicate name keeps its first slot (so one problem, not a cascade); a speed or
+    blend parameter reads a `NUMBER` Fact or Var or a `TIMER`, a layer weight a `BOOL` too.
+  - `defineAnimGraph`'s types check a layer's `entry`, its rows' `from` / `to`, its `mask` and its
+    states' `onEnter` (tested with `@ts-expect-error`); conditions are checked at the compile.
+  - The 2D triangulation handles co-circular points (the 8-direction rings at two speeds, a 3×3
+    grid; tested by putting the value back together from the weights), points on one line (the
+    segments between neighbours) and one point.
+  - The docs ratchet: the graph folder's 38 exports documented (`yarn verify:baselines --update`
+    in Phase 7).
+
 ### Phase 3: Responsiveness
 
 Inertialization (G4), sync groups (G5), Phrases (G6), Clip sets swapping slots at runtime
@@ -312,9 +489,7 @@ Engine minor; mark done.
 
 ## Open questions
 
-1. Whether a Transition table's conditions are a string expression (short to write, parsed once) or
-   structured JSON (easier for p387's editor to show); maybe both, the editor writing the string.
-2. Whether a machine can nest (a "locomotion" AnimState holding its own machine), or layers and
-   Phrases cover it.
-3. Where the app's Facts come from in JSON (a fact naming a component field?) or only through
-   `setAnimationFact`.
+1. ~~Whether a Transition table's conditions are a string expression or structured JSON.~~ Strings,
+   G9.
+2. ~~Whether a machine can nest.~~ Not for now, G11.
+3. ~~Where the app's Facts come from in JSON.~~ `setAnimationFact` only through Phase 4, G12.
