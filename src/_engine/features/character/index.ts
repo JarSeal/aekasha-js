@@ -57,13 +57,19 @@ export type {
   CharacterCrouchPose,
   CharacterDimensions,
   CharacterIntent,
+  CharacterLastIntent,
+  CharacterMotionFacts,
   CharacterMovementConfig,
   CharacterObject,
   CharacterProbeDimensions,
   CharacterProbes,
+  CharacterStepEvent,
+  CharacterStepEvents,
+  CharacterStepEventType,
   LocomotionState,
   LocomotionStateListener,
 } from './CharacterTypes';
+export { getCharacterStepEvent } from './CharacterStepEvents';
 export type {
   CameraRelativeBrainParams,
   DirectionalBrainActions,
