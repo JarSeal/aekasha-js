@@ -2,9 +2,12 @@
 // runtime (`AnimGraphRuntime.ts`, a lazy chunk `setAnimationGraphAsync` loads) the frame's
 // evaluator reaches through `getAnimGraphRuntime`, as the instance spawn's chunk is reached through
 // `setAnimationRuntime`. Types and a setter: a scene without a graph loads none of the runtime.
+import type { ECSWorld } from '../../../kernel/ecs/ECS';
 import type { AnimationClipRef, AnimationData, ClipPlayback } from '../AnimationTypes';
 import type { CompiledAnimGraph, CompiledAnimLayer } from './AnimGraphCompile';
+import type { CharacterObject } from '../../character/CharacterTypes';
 import type { AnimGraphDef, BoneRoleMap } from './AnimGraphTypes';
+import type { CharacterFactSource } from './CharacterFacts';
 
 /**
  * What a value slot holds.
@@ -75,6 +78,8 @@ export type AnimGraphInstance = {
   /** The morph target weights of the layers above the base (not used: the base's are the
    * instance's). */
   readonly morphScratch: Float32Array;
+  /** The character whose state fills its Facts, null for none. */
+  readonly character: CharacterFactSource | null;
   /** Whether its clips play in place (an instance with skins). */
   readonly inPlace: boolean;
   /** Start from the current values at the next evaluation: every layer in its entry AnimState,
@@ -91,6 +96,8 @@ export type AnimGraphAttachOptions = {
   clips: Readonly<Record<string, AnimationClipRef>>;
   /** The rig's bone per role, for the Bone masks' roles. */
   roles?: BoneRoleMap;
+  /** The character whose controller's state fills the Facts named as its source's. */
+  character?: CharacterObject;
 };
 
 /**
@@ -104,6 +111,7 @@ export type AnimGraphRuntime = {
   /** Runs an instance's graph for the frame (`stepDelta`'s advance) into its pose and morph
    * target weights: false when it's hidden (skipped, nothing posed). */
   evaluate: (
+    world: ECSWorld,
     data: AnimationData,
     entityId: number,
     isListening: boolean,

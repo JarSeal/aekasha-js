@@ -31,6 +31,7 @@ import {
   setAnimationFact,
   setAnimationGraphAsync,
 } from './AnimGraphApi';
+import type { CharacterObject } from '../../character/CharacterTypes';
 import type { AnimGraphDef } from './AnimGraphTypes';
 
 const warn = vi.hoisted(() => vi.fn());
@@ -492,6 +493,23 @@ describe('the graph and its instance', () => {
     expect(setAnimationFact(entityId, 'speed', true)).toBe(false);
     expect(setAnimationFact(entityId, 'jump', 1)).toBe(false);
     expect(warn).toHaveBeenCalledTimes(3);
+  });
+
+  test("a character's state fills the Facts its source names", async () => {
+    const state = { relVelocity: { x: 0, y: 0, z: 0 }, charRotation: 0 };
+    const character = {
+      id: 'hero',
+      controller: { kind: 'DYNAMIC_CHARACTER', tick: () => {}, state },
+    } as unknown as CharacterObject;
+    expect(await setAnimationGraphAsync(entityId, LOCOMOTION, { clips: CLIPS, character })).toBe(
+      true
+    );
+    run(1);
+    expect(getAnimState(entityId, 'base')).toBe('idle');
+    state.relVelocity.x = 2;
+    run(1);
+    expect(getAnimState(entityId, 'base')).toBe('move');
+    expect([...base().pointWeights[1]]).toEqual([0.5, 0.5]);
   });
 
   test("the graph's clips tell their notifies and loops, as the player's", async () => {

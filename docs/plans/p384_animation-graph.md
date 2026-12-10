@@ -1,4 +1,4 @@
-Status: in progress | Phase 1 implemented
+Status: in progress | Phases 1-2 implemented
 Category: Animation, Characters
 Epic: p380_animation-epic.md
 Blocks: p385_humanoid-locomotion-set.md, p386_upper-body-overlays.md, p387_animation-graph-editing.md, p383_animation-editor-view.md (its Phases 4-6)
@@ -296,7 +296,7 @@ As built (2026-12-10):
   and the freeze's copy. p421's open question 4 names the contract and what it leaves to that
   plan (how a kinematic controller measures a landing's speed).
 
-### Phase 2: Layers, masks and machines in code
+### Phase 2: Layers, masks and machines in code — done
 
 Facts and Vars, a layer with its mask and blend mode, the machine with AnimStates holding a clip
 slot or a 1D or 2D blend space, Transition tables with crossfades, any-state rows and priorities;
@@ -497,6 +497,26 @@ As built (2026-12-10):
     without fades.
   - A clip's notifies and events use its share: layer weight × AnimState weight × blend weight; a
     clip at 0 tells none (a blend space's other end).
+- **Section 4:** `graph/CharacterFacts.ts` (`CHARACTER_FACTS`, `createCharacterFactSource`,
+  `writeCharacterFacts`, run first in the runtime's `evaluate`, which now takes the world) with
+  `CharacterFacts.test.ts` (8) and a runtime test (a character's speed moving a graph);
+  `PresentationClock.ts`' step seam writes a step's length into `out[1]` when there's room
+  (`PhysicsInterpolation.ts`' `readPhysicsShownStep`: its `timestepRatio`); the
+  `features/animation/CLAUDE.md` section `## The animation graph`, covered by the Animation
+  page's `aek:covers`; the root `CLAUDE.md`'s map line. Differences:
+  - `moveAngle` and `intentAngle` read 0 when still (atan2 of zeros is ±0); a locomotion state
+    the `ENUM` doesn't name reads -1.
+  - A step source that writes no step length leaves 0, and the time in the state then counts
+    frames, as without a clock.
+  - A settle (a new graph, or shown again) takes the ring's events as read: a landing seen late
+    would fire a stale trigger.
+  - `locomotionState` itself is the last tick's, up to the interpolation's delay ahead of the
+    shown bodies (only the events and `locomotionStateTime` follow the shown step clock).
+  - `yarn sbp` (2026-12-10): the animation group's first download unchanged (0.9 kB of its 2
+    KiB), all 64 budgets within; the bundle diff's only changes are Phase 1's (`DynamicCharacter`
+    +0.2 kB, `DynamicCharacterData` +0.2 kB). No app scene calls `setAnimationGraphAsync` yet, so
+    the build has no graph chunk: Phase 3's first graph in a scene shows its split and size.
+    `yarn hub:build` passes.
 
 ### Phase 3: Responsiveness
 

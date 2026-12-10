@@ -4,7 +4,7 @@
 // 1. Skipped while the root or an ancestor is hidden; shown again (or new), it settles: every
 //    layer restarts at its entry AnimState and runs its rows up to SETTLE_ROWS times with no fade,
 //    so it shows the current values at once.
-// 2. The Vars' timers advance.
+// 2. The character's fact source (`CharacterFacts.ts`) writes its Facts; the Vars' timers advance.
 // 3. Per layer: its active AnimStates' fades and phases advance (the clips' notifies and events
 //    queued as the clip player's), its rows run (the current AnimState's merged with the any-state
 //    rows, by priority: the first that holds fires), and its active AnimStates' clips are sampled
@@ -56,6 +56,13 @@ import {
 } from './AnimGraphSeam';
 import { writeBlend1DWeights, writeBlend2DWeights } from './BlendSpace';
 import { getBoneMaskWeights } from './BoneMask';
+import {
+  CHARACTER_FACT_NUMBER,
+  createCharacterFactSource,
+  type CharacterFactSource,
+  writeCharacterFacts,
+} from './CharacterFacts';
+import { lwarn } from '../../../utils/Logger';
 import { blendLayerPose, createLayerBlendScratch, LAYER_BLEND, LAYER_INPUT } from './PoseLayers';
 
 /** How many rows a settling layer may fire in one frame (an entry state to the current one) */
@@ -115,7 +122,7 @@ const sampleReferencePose = (data: AnimationData, playback: ClipPlayback, time: 
   return pose;
 };
 
-const attach: AnimGraphRuntime['attach'] = (data, def, { clips, roles }) => {
+const attach: AnimGraphRuntime['attach'] = (data, def, { clips, roles, character }) => {
   let graph: CompiledAnimGraph;
   try {
     graph = compileAnimGraph(def);
@@ -165,8 +172,15 @@ const attach: AnimGraphRuntime['attach'] = (data, def, { clips, roles }) => {
   });
   if (problems.size) return [...problems].join('; ');
 
+  let characterSource: CharacterFactSource | null = null;
+  if (character) {
+    const { source, problems: factProblems } = createCharacterFactSource(graph, character);
+    for (const problem of factProblems) lwarn(`animation graph of "${character.id}": ${problem}.`);
+    characterSource = source;
+  }
   const instance: AnimGraphInstance = {
     graph,
+    character: characterSource,
     values: graph.initialValues.slice(),
     stack: new Float64Array(graph.stackSize),
     layers: layers as AnimLayerInstance[],
@@ -457,7 +471,13 @@ const isShown = (object: THREE.Object3D) => {
   return true;
 };
 
-const evaluate: AnimGraphRuntime['evaluate'] = (data, entityId, isListening, isNotifying) => {
+const evaluate: AnimGraphRuntime['evaluate'] = (
+  world,
+  data,
+  entityId,
+  isListening,
+  isNotifying
+) => {
   const instance = data.graph!;
   if (!isShown(data.root)) {
     instance.needsSettle = true;
@@ -466,9 +486,14 @@ const evaluate: AnimGraphRuntime['evaluate'] = (data, entityId, isListening, isN
   const dt = data.player.paused ? 0 : stepDelta[0];
   const { graph, values, layers } = instance;
   const { timerSlots, triggerSlots } = graph;
+  const isSettling = instance.needsSettle;
+  const { character } = instance;
+  if (character) {
+    character.numbers[CHARACTER_FACT_NUMBER.DELTA] = dt;
+    writeCharacterFacts(character, values, world, isSettling);
+  }
   for (let i = 0; i < timerSlots.length; i++) values[timerSlots[i]] += dt;
 
-  const isSettling = instance.needsSettle;
   instance.needsSettle = false;
   for (let l = 0; l < layers.length; l++) {
     const layer = layers[l];

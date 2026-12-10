@@ -5,6 +5,7 @@ import { getECSWorld, type ECSWorld } from '../../../kernel/ecs/ECS';
 import { ComponentType } from '../../../kernel/ecs/ECSCoreComponents';
 import { lwarn } from '../../../utils/Logger';
 import type { AnimationClipRef, AnimationData } from '../AnimationTypes';
+import type { CharacterObject } from '../../character/CharacterTypes';
 import { ANIM_VALUE_KIND, setAnimGraphRuntime, type AnimGraphRuntime } from './AnimGraphSeam';
 import type {
   AnimGraphDef,
@@ -98,6 +99,12 @@ export type SetAnimationGraphOptions = {
   clips: Readonly<Record<string, AnimationClipRef>>;
   /** The rig's bone name per role, for the Bone masks' roles (a `*.rig.json`'s `roles`). */
   roles?: BoneRoleMap;
+  /** A character whose controller's state fills the graph's Facts each frame, those it declares
+   * under the character source's names (with their types): `speed` and `speedRatio`,
+   * `moveAngle`, `intentAngle` and `intentAmount`, `yawRate`, `isGrounded`, `isRunning`,
+   * `isCrouching`, `crouchBlend`, `groundSlope`, `locomotionState` (an `ENUM` of its names),
+   * `locomotionStateTime`, the triggers `takeOff` and `land`, and `landSpeed`. */
+  character?: CharacterObject;
   /** The instance's world (default: the default world). */
   world?: ECSWorld;
 };

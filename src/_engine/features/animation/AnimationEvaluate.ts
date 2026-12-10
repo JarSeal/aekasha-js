@@ -428,7 +428,7 @@ const poseGraphInstance = (
   isNotifying: boolean
 ) => {
   const runtime = getAnimGraphRuntime();
-  if (!runtime?.evaluate(instance, entityId, isListening, isNotifying)) {
+  if (!runtime?.evaluate(world, instance, entityId, isListening, isNotifying)) {
     if (hasPieceRootMoved(instance)) writePieces(instance, world);
     return false;
   }

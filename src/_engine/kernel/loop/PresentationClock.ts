@@ -39,8 +39,8 @@ export const readPresentationAdvance = (world: ECSWorld, out: Float64Array) =>
 // p382 Phase 4
 /**
  * Writes the step clock `world`'s poses are shown at this frame, in fixed steps (a snapshot
- * stamped `n` describes the world after `n` steps), into `out[0]`, or returns false (nothing
- * written) when the source has none.
+ * stamped `n` describes the world after `n` steps), into `out[0]`, and a step's length in seconds
+ * into `out[1]` when `out` has room, or returns false (nothing written) when the source has none.
  * @internal
  */
 export type PresentationStepSource = (world: ECSWorld, out: Float64Array) => boolean;
@@ -59,7 +59,8 @@ export const setPresentationStepSource = (clock: PresentationStepSource | null) 
 /**
  * Writes the step clock `world`'s bodies are shown at this frame, in fixed steps, fractional
  * between two snapshots, into `out[0]`: what a pose kept per step blends to so it stays on the
- * bodies. Read in `APP_RENDER_SYNC` after `POSE_PRODUCERS`.
+ * bodies. With room in `out`, a step's length in seconds into `out[1]` (a time from a step count).
+ * Read in `APP_RENDER_SYNC` after `POSE_PRODUCERS`.
  * @internal
  * @returns false (nothing written) without a source, or while it has none (physics not stepping)
  */

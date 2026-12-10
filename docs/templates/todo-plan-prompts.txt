@@ -86,6 +86,8 @@ We should add a syntax for describing and recognizing custom engines (and why no
 
 We should also add versioning for the Hub. It should also show it in the Hub footer.
 
+If for some reason this plan or some of its features can't or shouldn't be created with this specification or has some high risks of failing the implementation, notify immediately. You are allowed to change the naming of the plan or the header information if they are not well described, but please notify about this.
+
 ************************************
 
 DRAFT_BEER*******************
@@ -124,4 +126,115 @@ If for some reason this plan or some of its features can't or shouldn't be creat
 
 ************************************
 
+Create "Trim-sheet workflow" plan in docs/plans/p480_trim-sheet-workflow.md
 
+Category: Trim-sheet, Workflow
+
+UNDER_CONSTRUCTION
+This isn't really a core engine feature but more like a small collection of authoring and debugging capabilities around the existing material, mesh and decal systems. 
+
+An important distinction: trim sheets versus texture atlases
+I want to highlight something in the existing architecture because it's an easy area to accidentally conflate. We already have two useful systems:
+
+- Texture atlases
+Our *.textureAtlas.json system supports packed images, cell definitions, padding, mip handling and sampling through sampleAtlasCell(). It is primarily designed for independent images such as decals, cards and sprites.
+
+- Trim sheets
+A trim sheet is different. It is generally one continuous texture where UV coordinates select arbitrary regions of the texture. For example:
+A trim sheet may contain:
+- Several horizontal structural strips.
+- Different metal and concrete surfaces.
+- Beveled edges.
+- Pipes and cables.
+- Recessed panels.
+- Decorative borders.
+We don't necessarily want to clamp UVs to an atlas cell. We want full control over the UV coordinates and their relationship to the texture. Our existing standard material and modular mesh pipeline already provides this. Don't extend the texture atlas system just to support trim sheets. Keep trim sheets as ordinary PBR textures used by standard materials. The existing atlas system can remain responsible for discrete texture collections. This distinction is important for maintaining a clean asset architecture.
+
+I'd also establish some guidelines for when to use each technique (Situation / Preferred approach):
+- Structural edges and borders = Trim sheet
+- Unique geometry details = Geometry
+- Permanent dirt and scratches = Material decals
+- Repeated signage = Material decals / text
+- Dynamic bullet impacts = Decal pool
+- Unique material appearance = Separate material or palette
+- Hundreds of repeated props = Instancing
+- Static architectural assemblies = Build-time merging
+
+Here are the key new features. These new features should be studied and implemented if possible (they are in order of importance):
+
+**UV inspection and visualization**
+When working with trim sheets, UV coordinates are essentially part of the geometry's material design. I (as a developer) need to be able to understand exactly how each surface maps onto the texture. This doesn't need to be a full UV editor. Blender should remain the primary geometry and UV authoring tool. One particularly useful feature would be a trim-sheet alignment mode. For example, I could configure a texture to display horizontal and vertical guide lines corresponding to its trim regions. Ækasha should provide excellent inspection and validation. The UV inspector features would be (not sure if these should only be in the material editor, in the runtime view, both, or some in one and the other):
+- Display the actual texture behind the UV layout.
+- Draw UV wireframes over the texture.
+- Highlight the selected mesh or individual faces.
+- Display UV coordinates on hover.
+- Display UV channel selection.
+- Show mirrored and rotated UV islands.
+- Show UVs outside the 0–1 range.
+- Show overlapping UV islands.
+- Calculate texel density.
+- Visualize UV orientation and normal-map direction.
+
+**Material variation through vertex colors**
+This is something I'd consider especially important for creating convincing environments. Imagine using one trim sheet for 200 identical wall panels. Without variation, the environment can quickly look repetitive. Vertex colors can help solve this without introducing additional materials. For example, reserve vertex color channels for (an example of a possible usage):
+- Channel R = Surface tint
+- Channel G = Dirt / Grime mask
+- Channel B = Material variation
+- Channel A = Edge wear / damage mask
+The shader can then use these values to influence the final appearance. We already support vertex colors in modular merging, with the requirement that pieces sharing an automatic merge group have consistent vertex attributes. That is a good starting point. I'd extend our standard material pipeline to support optional vertex-color-driven effects, ideally through reusable TSL material nodes. This would let developers create substantial visual variation without increasing draw calls or requiring unique materials. One caveat I recognize: vertex colors are only as detailed as the mesh topology. For fine scratches and localized dirt, decals would be better.
+
+**Trim-sheet-aware material debugging**
+We already have a material editor, material preview stages and a decal editor. I'd extend this into a more comprehensive material inspection environment. I'd like to see the following:
+- Albedo - Base colour and tint
+- Normal - Surface direction and detail
+- ORM - Occlusion, roughness, and metalness
+- Emissive - Lights and illuminated detail
+I would like to add:
+- Individual map preview modes.
+- UV checker mode.
+- Normal-map visualization.
+- Roughness and metallic visualization.
+- Wireframe overlay.
+- UV tiling and offset controls for preview.
+- Material comparison between two materials.
+- A preview mesh selection optimized for trim sheets (rounded box, modular wall, corner, pillar, or maybe even loading a mesh from the scene).
+
+**Decal placement and composition tools**
+I'd expand the existing decal editor with:
+1. Multi-decal selection.
+2. Copy/paste and duplication.
+3. Grouping and layers.
+4. Decal opacity and blending controls.
+5. Randomized rotation and scale.
+6. Decal masks and procedural distribution.
+7. Decal presets and reusable compositions.
+8. Preview of the baked material versus the live composition.
+A particularly useful workflow would be to define a decal composition once and reuse it across several objects. For example, a reusable industrial wall preset could contain:
+- A serial number.
+- A warning label.
+- Two dirt stains.
+- A scratch pattern.
+- An emissive maintenance indicator.
+This would give enormous environmental variation. One thing I'd preserve is the distinction between material decals and projected decals. They solve different problems and the existing architecture already accommodates both.
+
+**Material and geometry validation**
+I'd add a validation tool that checks whether geometry and materials are suitable for the intended rendering pipeline. For example:
+- Missing UVs.
+- Missing normal maps.
+- Inconsistent vertex attributes.
+- Incompatible material merging.
+- Invalid texture dimensions.
+- Unexpected material duplication.
+- UV islands with insufficient padding.
+- Excessively high texel density.
+- Inconsistent material assignments.
+Some of these checks can happen during asset import or build time rather than at runtime.
+
+**Hub demonstration page and scene**
+Build an actual sci-fi interior scene demonstrating the whole pipeline, not just a collection of isolated test objects. Something like a corridor with modular walls, structural beams, pillars, doors, floors, ceiling panels, signage, wear, emissive lighting and dynamic decals. The main camera should be a top down camera, but other cameras inside the scene should also be placed.
+
+If this is a large plan (which I think it is), it can (and probably should) become an epic and have several plans.
+
+If for some reason this plan or some of its features/parts can't or shouldn't be created with this specification or has some high risks of failing the implementation, notify immediately. You are allowed to change the naming of the plan or the header information if they are not well described, but please notify about this.
+
+************************************
