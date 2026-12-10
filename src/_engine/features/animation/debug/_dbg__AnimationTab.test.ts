@@ -5,7 +5,8 @@ import { ComponentType } from '../../../kernel/ecs/ECSCoreComponents';
 import { createAnimationPlayer, PLAYBACK } from '../AnimationPlayer';
 import { trackAnimationInstance, untrackAnimationInstance } from '../AnimationSystem';
 import type { AnimationData, ClipPlayback } from '../AnimationTypes';
-import { getAnimationTabRows } from './_dbg__AnimationTab';
+import type { AnimGraphInstance } from '../graph/AnimGraphSeam';
+import { describeAnimationInstance, getAnimationTabRows } from './_dbg__AnimationTab';
 import { setSkeletonShown, skeletonOverlaySettings } from './_dbg__SkeletonOverlay';
 
 // DEBUG_DATA is stored in the debug env only
@@ -88,4 +89,45 @@ test('the tab lists the instances: their names, rigs, clips and skeleton toggles
       toggleValues: [true],
     },
   ]);
+});
+
+test("a graph instance's row: each layer's AnimStates from the current one, held, slowed (p384 G21)", () => {
+  /** A layer as the description reads it: its AnimStates, the active ones and the hold */
+  const layer = (
+    name: string,
+    states: { name: string; part: string | null }[],
+    active: [number, number][],
+    isHeld = false
+  ) => ({
+    layer: { name, states },
+    activeCount: active.length,
+    activeStates: Int16Array.from(active, ([state]) => state),
+    activeWeights: Float64Array.from(active, ([, weight]) => weight),
+    values: Float64Array.of(0, 0, 0, 0, 0, 0, 0, isHeld ? 1 : 0),
+  });
+  const walk = { name: 'walk', part: 'loop' };
+  const graph = {
+    layers: [
+      layer(
+        'base',
+        [{ name: 'idle', part: null }, walk],
+        [
+          [0, 0.2],
+          [1, 0.8],
+        ]
+      ),
+      layer('upper', [{ name: 'aim', part: null }], [[0, 1]], true),
+    ],
+  } as unknown as AnimGraphInstance;
+  const player = createAnimationPlayer();
+  player.timeScale = 0.25;
+  const data = {
+    rig: { names: new Array(65).fill('bone') },
+    bones: new Array(65),
+    player,
+    graph,
+  } as unknown as AnimationData;
+  expect(describeAnimationInstance(data)).toBe(
+    '65 bones · ×0.25 · graph · base walk:loop 0.80, idle 0.20 · upper aim 1.00 held'
+  );
 });

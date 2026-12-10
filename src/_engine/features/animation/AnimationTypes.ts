@@ -248,4 +248,9 @@ export type AnimationPlayer = {
   paused: boolean;
   /** The pose needs evaluating though nothing moves (a clip set, seeked or stopped). */
   dirty: boolean;
+  /** The frame's advance × this for the instance (1; the debugger's slow motion, 0.1-1). Not a
+   * simulated instance's: its steps are the physics clock's. */
+  timeScale: number;
+  /** Paused, the next evaluation advances this many seconds once (the debugger's step), then 0. */
+  stepSeconds: number;
 };

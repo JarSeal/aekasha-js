@@ -1211,8 +1211,8 @@ event recorder (p379), editing a graph (p387).
      and a paused instance with `stepSeconds` evaluates once with it (then 0); the graph runtime's
      `dt` follows (paused and not stepping: 0).
    - `AnimGraphRuntime.forceState(data, layer, state, hold)` → null or why not: the layer's stack
-     cleared to the AnimState alone at weight 1 (its `onEnter`, a variant drawn, landing on its sync
-     group's position as a settle doesn't: phase 0), `LAYER_VALUE.HELD` set by `hold`;
+     cleared to the AnimState alone at weight 1 (its `onEnter`, a variant drawn), `LAYER_VALUE.HELD`
+     set by `hold`;
      `forceState(…, -1, false)` releases. `runRows` skips a held layer.
    - `CompiledAnimTransition.when`: the row's condition as text (a generated Phrase row's from its
      `stopWhen`: `stopWhen`, `!(stopWhen)`, or null), and `from` (the AnimState whose rows hold it,
@@ -1284,6 +1284,29 @@ event recorder (p379), editing a graph (p387).
      Animation debugging (the section, the window, the table, the controls), `features/character/
      CLAUDE.md`'s Character debugging (the sections), p383's V4 (the button through the registry),
      p379 (the ring its recorder replaces); this plan's As built.
+
+As built:
+
+- **Section 1:** as its steps say (written after the build: the character's groups are the
+  window's own sections, G20). `debug/EntityWindowSections.ts` (the registry, its `@example`
+  type-checked), `debug/_dbg__EntityWindowSections.ts` (the host: `update()` returns true for a
+  rebuild; the registry's version, `appliesTo`, a section's `needsRebuild` or `requestRebuild`;
+  a throwing `appliesTo`, `build` or `update` logged once and the section left out, shown with its
+  error, or left stale), the window's `getGroupSection` and `groupNeedsRebuild` (the old total key
+  count now per group). The world is `ECSWorld.getWorld(DEFAULT_ECS_WORLD_ID)` (a window without
+  one shows its own sections only). Tests: `_dbg__EntityWindowSections.test.ts` (5) and a
+  character window case.
+- **Section 2:** `AnimationPlayer.timeScale` and `stepSeconds` (`evaluateAnimation` writes each
+  instance's `stepDelta`; the runtime's `dt` is 0 when paused and not stepping),
+  `LAYER_VALUE.HELD` with `LAYER_VALUE_COUNT` (8), `forceState` on the runtime (`enterState` with
+  no duration, so the current AnimState forced again restarts at phase 0 and a target of the
+  source's sync group lands on its position, as a row's would), `CompiledAnimTransition.from` and
+  `when`, the tab's graph description and row click. Tests: `graph/AnimGraphDebug.test.ts` (7) and
+  the tab's. Differences:
+  - A settle (shown again) leaves a held layer in the AnimState forced, not its entry.
+  - `AnimGraphRuntime.ts` is 820 lines; its header says why (the frame, the clip set swap and the
+    force share `enterState`, `requestSwitch` and the scratch, a split would be a cycle).
+  - The tab's flags come before every description ("paused · ×0.25 · at rest" too).
 
 ### Phase 6: Hub
 

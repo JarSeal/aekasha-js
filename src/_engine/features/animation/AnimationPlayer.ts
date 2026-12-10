@@ -404,4 +404,6 @@ export const createAnimationPlayer = (): AnimationData['player'] => ({
   playbacks: [],
   paused: false,
   dirty: false,
+  timeScale: 1,
+  stepSeconds: 0,
 });

@@ -24,6 +24,10 @@
 // indexed, and the doubles that cross a call go through typed arrays (the frame's advance in
 // `syncNumbers[DT]`, a phase in `syncNumbers[PHASE]`, a clip's span in `clipSpan`): V8 boxes a
 // double argument or result of a call it doesn't inline, an allocation the bench's sampling sees.
+// The debugger's force (`forceState`, p384 G21) enters an AnimState as a row does, a held layer's
+// rows not run. Over 800 lines: the machine, the frame, the clip set swap and the force share the
+// module's switches and scratch (`enterState`, `requestSwitch`, `switchSeconds`), which a split
+// would export across a cycle.
 import { NOTIFY_SPAN } from '../AnimationNotifies';
 import {
   EVENT_END,
@@ -56,6 +60,7 @@ import {
 import {
   ACTIVE_STATES,
   LAYER_VALUE,
+  LAYER_VALUE_COUNT,
   type AnimGraphInstance,
   type AnimGraphRuntime,
   type AnimLayerInstance,
@@ -208,7 +213,7 @@ const attach: AnimGraphRuntime['attach'] = (data, def, opts) => {
       activeWeights: new Float64Array(ACTIVE_STATES),
       activePhases: new Float64Array(ACTIVE_STATES),
       activeCount: 0,
-      values: new Float64Array(7),
+      values: new Float64Array(LAYER_VALUE_COUNT),
       playbacks: variants.map((state) => state.map((options) => options[0])),
       variants,
       pointWeights: layer.states.map((state) => new Float32Array(state.slots.length).fill(1)),
@@ -419,6 +424,7 @@ const runRows = (
   maxFires: number,
   isSettling: boolean
 ) => {
+  if (layer.values[LAYER_VALUE.HELD] > 0) return;
   const { graph, values, stack } = instance;
   for (let fire = 0; fire < maxFires; fire++) {
     const top = layer.activeCount - 1;
@@ -664,7 +670,8 @@ const evaluate: AnimGraphRuntime['evaluate'] = (
     instance.needsSettle = true;
     return false;
   }
-  const dt = data.player.paused ? 0 : stepDelta[0];
+  const { player } = data;
+  const dt = player.paused && !(player.stepSeconds > 0) ? 0 : stepDelta[0];
   syncNumbers[SYNC_NUMBER.DT] = dt;
   const { graph, values, layers } = instance;
   const { timerSlots, triggerSlots } = graph;
@@ -680,7 +687,8 @@ const evaluate: AnimGraphRuntime['evaluate'] = (
   instance.needsSettle = false;
   for (let l = 0; l < layers.length; l++) {
     const layer = layers[l];
-    if (isSettling) restartLayer(instance, layer);
+    // A held layer keeps the AnimState the debugger forced
+    if (isSettling && layer.values[LAYER_VALUE.HELD] === 0) restartLayer(instance, layer);
     else advanceLayer(instance, layer, entityId, isListening, isNotifying);
     runRows(instance, layer, isSettling ? SETTLE_ROWS : 1, isSettling);
     if (l === 0 || getLayerWeight(instance, layer) > 0) {
@@ -789,8 +797,24 @@ const setClipSet: AnimGraphRuntime['setClipSet'] = (data, name, set, blend) => {
   return null;
 };
 
+// --- The debugger's force (p384 G21) ---
+
+const forceState: AnimGraphRuntime['forceState'] = (data, layerIndex, stateIndex, hold) => {
+  const instance = data.graph;
+  const layer = instance?.layers[layerIndex];
+  if (!instance || !layer) return `no layer ${layerIndex}`;
+  if (stateIndex >= layer.layer.states.length) return `no AnimState ${stateIndex}`;
+  layer.values[LAYER_VALUE.HELD] = hold ? 1 : 0;
+  if (stateIndex < 0) return null;
+  switchSeconds[0] = 0;
+  enterState(instance, layer, stateIndex, ANIM_TRANSITION_KIND.CROSSFADE);
+  layer.lastRow = -1;
+  data.player.dirty = true;
+  return null;
+};
+
 /**
  * The graph runtime `setAnimationGraphAsync` sets.
  * @internal
  */
-export const animGraphRuntime: AnimGraphRuntime = { attach, evaluate, setClipSet };
+export const animGraphRuntime: AnimGraphRuntime = { attach, evaluate, setClipSet, forceState };

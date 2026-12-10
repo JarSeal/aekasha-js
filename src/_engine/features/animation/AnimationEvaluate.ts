@@ -445,7 +445,7 @@ const poseGraphInstance = (
  * @internal
  */
 export const evaluateAnimation = (world: ECSWorld, { entityIds, data }: AnimationInstances) => {
-  stepDelta[0] = getAnimationClock(world).delta;
+  const frameDelta = getAnimationClock(world).delta;
   const isListening = hasAnimationClipListeners();
   const isNotifying = hasAnimationNotifyListeners();
   for (let i = 0; i < data.length; i++) {
@@ -453,16 +453,21 @@ export const evaluateAnimation = (world: ECSWorld, { entityIds, data }: Animatio
     // Posed at the steps (AnimationStep.ts)
     if (instance.isSimulated) continue;
     const { player } = instance;
+    // The debugger's slow motion and step (p384 G21): the instance's own advance
+    const isStepping = player.paused && player.stepSeconds > 0;
+    stepDelta[0] = isStepping ? player.stepSeconds : frameDelta * player.timeScale;
     // A graph's instance: its graph runs every frame unless paused (its playbacks are the graph's)
     if (instance.graph) {
       const isPosed =
-        (!player.paused || player.dirty) &&
+        (!player.paused || player.dirty || isStepping) &&
         poseGraphInstance(instance, entityIds[i], world, isListening, isNotifying);
       player.dirty = false;
+      player.stepSeconds = 0;
       animationFrameCounts[isPosed ? ANIMATION_COUNT.POSED : ANIMATION_COUNT.IDLE]++;
       continue;
     }
-    const isMoving = !player.paused && player.playbacks.length > 0;
+    player.stepSeconds = 0;
+    const isMoving = (!player.paused || isStepping) && player.playbacks.length > 0;
     if (!isMoving && !player.dirty) {
       if (hasPieceRootMoved(instance)) writePieces(instance, world);
       animationFrameCounts[ANIMATION_COUNT.IDLE]++;

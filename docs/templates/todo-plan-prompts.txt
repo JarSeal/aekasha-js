@@ -122,6 +122,8 @@ What it should cover (study each, suggest what is in and what is a later plan):
 - The kinematic character controller (p421) stays with the gameplay stubs (p420-p428); say where the two meet (ragdoll on a KCC character, foot placement with the KCC's ground).
 - Debugging: the IK targets, chains and limits drawn in the Character state window's gizmos and the animation editor (p383); its Hub content and Techniques guide.
 
+If you feel that there could be some beneficial features regarding this plan that are not mentioned here, please suggest them, or if they are small, go ahead and add them to the plan.
+
 If for some reason this plan or some of its features can't or shouldn't be created with this specification or has some high risks of failing the implementation, notify immediately. You are allowed to change the naming of the plan or the header information if they are not well described, but please notify about this.
 
 
@@ -235,6 +237,8 @@ Some of these checks can happen during asset import or build time rather than at
 Build an actual sci-fi interior scene demonstrating the whole pipeline, not just a collection of isolated test objects. Something like a corridor with modular walls, structural beams, pillars, doors, floors, ceiling panels, signage, wear, emissive lighting and dynamic decals. The main camera should be a top down camera, but other cameras inside the scene should also be placed.
 
 If this is a large plan (which I think it is), it can (and probably should) become an epic and have several plans.
+
+If you feel that there could be some beneficial features regarding this plan that are not mentioned here, please suggest them, or if they are small, go ahead and add them to the plan.
 
 If for some reason this plan or some of its features/parts can't or shouldn't be created with this specification or has some high risks of failing the implementation, notify immediately. You are allowed to change the naming of the plan or the header information if they are not well described, but please notify about this.
 
@@ -583,6 +587,8 @@ An example player configuration:
 Browsers commonly require a user gesture before audio playback can start so we should tackle that somehow. Don't put audio processing in the physics worker. The audio feature should consume them on the main application side and update the audio graph. The browser's Web Audio API already has its own audio rendering infrastructure. AudioWorklet is available for custom processing when more control is needed.
 
 I would like to implement a similar pattern for custom effects (custom buses? What else could this include?) as TSL materials have. This means that developers could easily develop their own custom effects just like they would create a TSL material with a JSON file + a Typescript file. This modularity could be a big win for Aekasha.
+
+If you feel that there could be some beneficial features regarding this plan that are not mentioned here, please suggest them, or if they are small, go ahead and add them to the plan/plans.
 
 If for some reason this plan or some of its features can't or shouldn't be created with this specification or has some high risks of failing the implementation, notify immediately. You are allowed to change the naming of the plan or the header information if they are not well described, but please notify about this. I'd also introduce a higher-level music state manager.
 

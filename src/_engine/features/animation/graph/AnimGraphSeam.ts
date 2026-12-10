@@ -35,7 +35,8 @@ export const ACTIVE_STATES = 4;
  * `AnimLayerInstance.values`' slots: the seconds the layer has been in its current AnimState, the
  * current one's fade rate (weight a second, 0 when it's in at 1), how many of its outputs the
  * history holds (0-2) and the seconds between them, whether an inertialization waits for this
- * frame's pose (1), and a `FROZEN` switch's held pose's weight and its fall a second.
+ * frame's pose (1), a `FROZEN` switch's held pose's weight and its fall a second, and whether the
+ * debugger holds it (1: its rows don't run).
  * @internal
  */
 export const LAYER_VALUE = {
@@ -46,7 +47,14 @@ export const LAYER_VALUE = {
   INERTIALIZE: 4,
   FROZEN_WEIGHT: 5,
   FROZEN_RATE: 6,
+  HELD: 7,
 } as const;
+
+/**
+ * How many slots `AnimLayerInstance.values` has.
+ * @internal
+ */
+export const LAYER_VALUE_COUNT = 8;
 
 /**
  * A Body layer of an instance's graph: its machine's state and its pose.
@@ -160,6 +168,10 @@ export type AnimGraphRuntime = {
     set: ClipSetDef | null,
     blend: number
   ) => string | null;
+  /** The debugger's force: a layer into an AnimState (any part of a Phrase) alone at once, as a
+   * row of no duration enters it, its rows held (`hold`) or running; -1 enters none, the hold
+   * set or released. Null, or why it couldn't. */
+  forceState: (data: AnimationData, layer: number, state: number, hold: boolean) => string | null;
   /** Runs an instance's graph for the frame (`stepDelta`'s advance) into its pose and morph
    * target weights: false when it's hidden (skipped, nothing posed). */
   evaluate: (
