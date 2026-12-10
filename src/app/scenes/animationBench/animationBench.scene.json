@@ -4,7 +4,7 @@
   "sceneFile": "./scenes/animationBench/animationBench.ts",
   "isDebugScene": true,
   "name": "Animation bench (p382)",
-  "description": "p382 Phase 0's bench (p380 D1 measured): copies of ualMannequin playing ualHumanoid's clips (two 2D blend spaces, walk and jog, a crossfade between them and an upper-body layer) on one of four paths: ?animBenchPath=static (the bind pose), mixer (three's AnimationMixer), eval (the spike evaluator) or eval-direct (the spike, its bones' world matrices written directly). ?animBenchCount=10 (1-400), ?animBenchWorkload=full|blend|single. The load checks the spike's pose against the mixer's and logs the largest gap. devTools/bench/animationBench.ts measures it.",
+  "description": "p382 Phase 0's bench (p380 D1 measured): copies of ualMannequin playing ualHumanoid's clips (two 2D blend spaces, walk and jog, a crossfade between them and an upper-body layer) on one of five paths: ?animBenchPath=static (the bind pose), mixer (three's AnimationMixer), eval (the spike evaluator), eval-direct (the spike, its bones' world matrices written directly) or engine (Phase 5: the engine's own evaluator on spawned imports, the clips' weights written each frame with setClipWeight). ?animBenchCount=10 (1-400), ?animBenchWorkload=full|blend|single. The load checks the spike's pose against the mixer's (and the engine's, a pose a frame) and logs the largest gap. devTools/bench/animationBench.ts measures it.",
   "cameras": [
     {
       "camProps": {
@@ -40,6 +40,14 @@
         "castShadow": false
       },
       "entityOpts": { "appId": "animationBenchSun" }
+    }
+  ],
+  "importedAssets": ["ualMannequin", "ualHumanoid"],
+  "materials": [
+    {
+      "id": "animationBenchMannequin",
+      "type": "STANDARD",
+      "params": { "color": "#e7aa3a", "roughness": 0.5, "metalness": 0 }
     }
   ]
 }

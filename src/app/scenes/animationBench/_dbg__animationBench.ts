@@ -11,8 +11,8 @@ import { POSE_CHECK_LIMITS } from './animationBenchCharacters';
 // The animation bench's measuring (p382 Phase 0, debug env): systems at the stages' far ends
 // bracket the CPU frame (the first MAIN system to the first LATE_MAIN one: the update and the
 // render submit, the skeletons' updates in it) and the render submit (the last APP_RENDER_SYNC
-// system to the first LATE_MAIN one); the scene's own system times the animation and the
-// matrices (`animationBenchState.frame`). `window.__aekAnimationBench.measure(frames)` gives each
+// system to the first LATE_MAIN one); the scene's own systems time the animation, the matrices
+// and ENGINE's weight writes (`animationBenchState.frame`). `window.__aekAnimationBench.measure(frames)` gives each
 // figure's mean, median and 90th percentile over the next `frames` frames, with the load's facts
 // (the path, the count, the pose check). The profiler's App rows show the animation's figures live.
 
@@ -24,6 +24,7 @@ const LAST = -1e9;
 type Frame = {
   animMs: number;
   matricesMs: number;
+  driveMs: number;
   renderMs: number;
   cpuMs: number;
   intervalMs: number;
@@ -32,6 +33,7 @@ type Frame = {
 const KEYS: (keyof Frame)[] = [
   'animMs',
   'matricesMs',
+  'driveMs',
   'renderMs',
   'cpuMs',
   'intervalMs',
@@ -73,6 +75,7 @@ export const installAnimationBenchProbe = (world: ECSWorld) => {
   const frame: Frame = {
     animMs: 0,
     matricesMs: 0,
+    driveMs: 0,
     renderMs: 0,
     cpuMs: 0,
     intervalMs: 0,
@@ -101,7 +104,7 @@ export const installAnimationBenchProbe = (world: ECSWorld) => {
       figures,
       path: animationBenchSettings.path,
       workload: animationBenchSettings.workload,
-      count: animationBenchState.characters.length,
+      count: animationBenchState.characters.length || animationBenchState.engineCharacters.length,
       backend: backend(),
       poseCheck: animationBenchState.poseCheck,
       poseCheckLimits: POSE_CHECK_LIMITS,
@@ -134,6 +137,7 @@ export const installAnimationBenchProbe = (world: ECSWorld) => {
         frame.cpuMs = now - marks.frameStart;
         frame.animMs = animationBenchState.frame.animMs;
         frame.matricesMs = animationBenchState.frame.matricesMs;
+        frame.driveMs = animationBenchState.frame.driveMs;
         frame.drawCalls = getRenderer()?.info.render.drawCalls ?? 0;
         if (!pending) return;
         for (const key of KEYS) pending.columns[key][pending.at] = frame[key];
@@ -161,6 +165,7 @@ export const installAnimationBenchProbe = (world: ECSWorld) => {
     [
       ['animMs', 'Animation (ms)'],
       ['matricesMs', 'Matrices (ms)'],
+      ['driveMs', 'Drive (ms)'],
     ] as const
   ).map(([key, label]) =>
     registerStatsSource({

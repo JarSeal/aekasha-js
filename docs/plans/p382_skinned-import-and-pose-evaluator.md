@@ -1,4 +1,4 @@
-Status: in progress | Phases 0-4 implemented
+Status: in progress | Phases 0-5 implemented
 Category: Animation, Assets
 Epic: p380_animation-epic.md
 Blocks: p383_animation-editor-view.md, p384_animation-graph.md
@@ -1032,7 +1032,7 @@ path's timing, as in Phase 3) and `testDebugScene`'s `stats.panels` page shot (m
 the TFPS label's live number, its width). `yarn verify:scenes --update` recorded all 405 cases,
 `propAnimation` again at `b9e47d22` on the three physics targets.
 
-### Phase 5: Debug, measurement and the showcase
+### Phase 5: Debug, measurement and the showcase — done
 
 The plan's list: the profiler (bones per skinned mesh in the census; an Animation stat, instances
 evaluated and skipped and ms); a skeleton overlay (the debug draw's lines, toggled per entity from
@@ -1288,6 +1288,142 @@ As built (step 4):
   (the snapshots stable on the test bridge's fixed frames).
 - Tests: `animationShowcaseRows.test.ts` (the ids, the order, a key per row; each preset frames
   its row's end copies, feet and heads, at 16:9 and 4:3).
+
+As built (step 5):
+
+- **SBP, as designed.** `yarn sbp` (2026-12-10): `_engine/features/animation`'s first download is
+  903 B gzip in three modules, `AnimationFeature.ts` (the import extension, the `ANIMATION`
+  hooks, the debug hook's loader), `AnimationSystem.ts` and `AnimationStats.ts`; nothing to move
+  out. Its budget is `suggestBudget`'s 2 KiB. The lazy chunks: `AnimationGLTF.js` 2.2 KiB (the
+  assets worker's copy, `@AssetsWorker`, 2.6 KiB, with `ClipFormat.ts`), `AnimationSpawn.js`
+  8.7 KiB (the spawn, the evaluators, `PoseBlend`, `RigMatrices`, `ClipBinding`, `SkinnedBounds`,
+  `AnimationStep`), `AnimationPlayer.js` 1.5 KiB (the player and the notifies, with
+  `animationShowcase`), `ClipFormat.js` 0.8 KiB (shared by the player and the spawn). No three
+  code joins the first download (the `three` group unchanged).
+- **The rest of the branch's first download** failed three budgets: the initial (442.1 KiB, over
+  441), `assets/index.js` (437.4, over 437) and `app` (38.1, over 37). Against the baseline:
+  animation +903 B, `animationShowcase`'s data +1,357 B (`app`; the design's "a few hundred
+  bytes" missed its 11 imports' entries), the presentation clock (`physics` +196 B, `kernel/loop`
+  +84 B) and the import extension (`kernel/assets` +39 B). Raised as `sbp.config.ts` has before:
+  441 → 444, 437 → 439 and 37 → 40 KiB.
+- **Found:** an import's and a texture's `__fileSize`, `__bytes` and `__vramBytes` ship in the
+  production data, read only by debug code (and the streaming manifest's gather): 2.2 KiB of the
+  data's 35.8 KiB gzip, 0.3 of it the showcase's.
+- **The `ENGINE` path** (`animationBenchEngine.ts`, `?animBenchPath=engine`) as designed: the
+  scene JSON gains `importedAssets` `ualMannequin` and `ualHumanoid` and a material,
+  `animationBenchMannequin` (the GLB's own body colour: glTF materials are never imported, and an
+  unregistered material warns per mesh in the debug env); the spike's paths still load the GLBs
+  with three's `GLTFLoader` (and the pose check's references on every path). The driver at -0.3
+  writes the 18 weights a character (`driveMs`), systems at -0.35 and -0.45 bracket the engine's
+  system (`animMs`; `matricesMs` 0).
+- **The engine's pose check runs a pose a frame** on the grid's first character (paused: the
+  clips' times and weights set at -0.3, its bones read with `getBoneWorldMatrix` at -0.45, less
+  its root's position), against the poses `checkBenchPoses` keeps (`BenchCheckPose`: the mixer's
+  and `EVAL`'s bones at each of its 280); then its clips go back to their offsets, playing. It
+  runs after the scene's load (the first load's frames start after it), so the probe installs
+  only when it ends (the CLI waits up to 60 s). `PoseGap.engine` is null where it isn't measured.
+  `root`'s tracks are ground-plane translations only, so the engine's in-place playing poses
+  `root` at rest, as the other paths' dropped tracks do.
+- **The allocations, split** (`isEngineAnimationUrl`): the engine's animation from its own
+  system (`sumAllocationsUnder` and `listAllocationSites` take an `isSkipped`: a subtree under the
+  bench's code is the driver's), and the scene code's (the driver with the player calls it makes).
+  The table gains "Drive ms" and "Engine animation allocates B/frame", and "Animation allocates"
+  is "Scene code allocates". `formatEngineVerdict`: at the largest count with both, `engine` at
+  most 110 % of `eval-direct` a character (`ENGINE_VERDICT_SHARE`) and its system's allocations at
+  most 1 B a character a frame over static's; the CLI prints D1's verdict only with `eval`, the
+  engine's only with `engine`. Every path is the default `--paths` now.
+- **A short check** (10 characters, `single`, 30 + 60 frames): the engine's pose check exact 0.056
+  mm from the mixer (the spike's figure), 0.001 mm from `EVAL` on the workload. Too short a
+  warm-up for its times and allocations (V8 hasn't optimized yet: the scene code's own 625 B a
+  frame on `eval-direct`); the runs use 120 + 300.
+
+The runs (2026-12-10): `npx tsx devTools/bench/animationBench.ts --paths
+static,mixer,eval-direct,engine`, then `--counts 100 --workloads single,blend`, as Phase 0's:
+WebGPU in the Windows Chrome 157 on an AMD RDNA 3 GPU (WSL2), the debug env, 3 runs a case, 120 +
+300 frames, a figure the frames' mean and the runs' median. "Per character" is the animation's
+time over the count (`engine`: the engine's system, its bone write in it; the others: the bench's
+system with the matrices).
+
+- **The first runs missed the verdict on one clip:** `engine` 8.7 µs a character against
+  `eval-direct`'s 7.2 (122 %) on `single`, 92 % on `blend` and 85 % on `full`. Its per-clip cost
+  was half the spike's (about 1 µs a clip against 2), its fixed cost 2.5 µs more.
+- **The gap: the bone write's copy.** `writeBoneMatrices` computed the rig's matrices into
+  `worldMatrices`, then copied each into its bone's `matrixWorld` (65 × 16 floats into three's
+  arrays). Timed apart on `single` (2 runs each): without the copy 7.3 µs (from 8.8); without
+  advancing the weight-0 playbacks, or without their sample calls, no gain (9.4 and 9.3). **Fixed:**
+  each bone's `matrixWorld.elements` is a `Float32Array` view of its 16 floats of `worldMatrices`
+  (`viewBoneMatrices`, `AnimationEvaluate.ts`, set by the spawn), so the evaluator's write is the
+  bones' and nothing copies (E7's bone write, the same values: the copy widened the same 32-bit
+  floats). Three's skinning reads them by index; nothing of three's writes them (the spawn gives
+  the bind matrix and the inverses, the bones' auto updates are off).
+- **Two allocations a frame, fixed:** the presentation clock returned its doubles (a double a
+  function V8 doesn't inline returns is boxed), read every frame by `animationSystem` and by
+  `presentSimulatedInstances` (with no simulated instance too). Its sources and readers write into
+  a `Float64Array` now and return whether they had one (`readPresentationAdvance`,
+  `readPresentationStep`; physics' `readPhysicsPresentationAdvance`, `readPhysicsShownStep`).
+- **The figures, fixed** (full workload, 3-6 clips a character):
+
+  | Count | Path | Per character µs | CPU frame over static ms | GC ms/s | Animation allocates B/frame |
+  |---:|---|---:|---:|---:|---:|
+  | 10 | mixer | 40.3 | 0.32 | 3.4 | 83,562 |
+  | 10 | eval-direct | 22.9 * | 0.26 | 0 | 45 |
+  | 10 | engine | 21.0 * | 0.45 | 2.0 | 34 |
+  | 50 | mixer | 32.8 | 1.12 | 18.1 | 418,669 |
+  | 50 | eval-direct | 15.2 | 0.20 | 0 | 51 |
+  | 50 | engine | 11.4 | -0.08 | 0 | 20 |
+  | 100 | mixer | 31.0 | 2.42 | 20.6 | 832,806 |
+  | 100 | eval-direct | 13.5 | 0.67 | 1.0 | 15 |
+  | 100 | engine | 9.8 | 0.12 | 0 | 10 |
+
+  `engine`'s allocation column is its system's (the driver's apart: 29-38 B a frame, the
+  harness's `performance.now()` with the weight writes); the others' the bench's code. The static
+  path: 6.3-8.0 µs a character, 0 GC. \* At 10, both spike and engine spread widely over the runs
+  (14-27 µs): fewer calls a frame, so V8 settles later; Phase 0's 10 had one such run too.
+- **At 100, by workload** (µs a character; the engine's driver, its `setClipWeight` calls):
+
+  | Workload | mixer | eval-direct | engine | engine / eval-direct | Driver ms |
+  |---|---:|---:|---:|---:|---:|
+  | single (1 clip) | 12.4 | 7.3 | 7.0 | 95 % | 0.140 |
+  | blend (2-3 clips) | 24.0 | 11.8 | 8.5 | 72 % | 0.194 |
+  | full (3-6 clips) | 31.0 | 13.5 | 9.8 | 73 % | 0.210 |
+
+- **The verdict: it stands.** `ENGINE` is within 10 % of `EVAL_DIRECT` a character on every
+  workload (95 %, 72 %, 73 %), cheaper with more clips: Phase 3's sampler accumulates only a
+  clip's tracked bones and finds its keys by frame (Phase 0's headroom). Its evaluator allocates
+  0.1-0.2 B a character a frame (sampled), under the bar.
+- **The pose check:** the engine's exact part 0.056 mm from the mixer (the spike's figure, bar 0.1
+  mm); its workload part from `EVAL` 0.001 mm (`single`) and 0.016 mm (`blend`): the same method,
+  to the sampler's slerp of a wide step.
+- **Found:**
+  - The design's driver finding didn't happen: 18 `setClipWeight` calls a character cost 1.4-2.1
+    µs and 0.3-0.4 B a frame (the weights aren't boxed: V8 inlines the call). The API is fine for
+    a per-frame driver; p384's graph needn't avoid it for that.
+  - 10-20 B a frame stay sampled under `animationSystem`, the same at every count (0.1-0.2 B a
+    character at 100). Starting the clock's fields as doubles didn't change it, and it's sampled in
+    sites that can't allocate too (`composeTRSMatrix`), so part of it is the sampler's attribution.
+    Not chased further.
+  - The whole CPU frame: `engine`'s is the lowest of the animated paths at every workload (0.12 ms
+    over static at 100 on `full`, `eval-direct` 0.67, the mixer 2.42): its bones aren't in the scene
+    graph, so the render's traversal skips them. Its render submit (1.3-1.4 ms against 1.9) and
+    GPU frame (0.20 ms against 0.33-0.38) are lower too, with the same draws (202); the cause
+    isn't measured (a culled, spawned instance against a `GLTFLoader` clone, its material the
+    scene's), and these aren't the verdict's figures.
+
+Verification (2026-12-10): `yarn verify:scenes`, every scene × the six configurations, WebGPU in
+the Windows Chrome 157 (AMD RDNA 3): 399 passed, 51 failed. Every snapshot, probe hash and
+character path matched (the skinned scenes' too, after the bone write's views and the clock's out
+arrays) but one; the failures:
+
+- 50 `debugger` runs of 14 scenes, all step 3's Animation tab: the drawer's tab order "added
+  `animationControls`" and its shots' tab icon column (0.16-0.34 % changed; `animationShowcase`'s
+  Animation tab also the rows' `bone` icon, chosen after step 4 recorded it).
+- `exampleEcs`' `workerMsg` snapshot (mean 5.188, 9.36 %): the same on three runs, and the same
+  with this step's engine changes stashed, so steps 2-4's (their boot's debug loads), not step 5's.
+  Its cubes spin by the frame's `dt`, so its snapshot counts the frames run before the scene is
+  ready, which on `workerMsg` moves with the boot's timing (Phases 2-4: 0.32 %).
+
+`yarn verify:scenes --only <the 14> --config debugger --update` recorded the 50, `--only exampleEcs
+--config workerMsg --update` the one, and a plain run of the 15 scenes passed all 254 cases.
 
 ### Phase 6: Hub, docs
 

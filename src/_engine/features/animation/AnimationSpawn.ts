@@ -10,7 +10,12 @@ import type { ImportAnimationSpawn } from '../../kernel/assets/import/ImportExte
 import { getImportedAnimation } from '../../kernel/assets/import/ImportRegistry';
 import { lwarn } from '../../utils/Logger';
 import { RigidBodyTypeAPI } from '../physics/types/PhysicsBodyTypes';
-import { writeBoneMatrices, writeMorphWeights, writePieces } from './AnimationEvaluate';
+import {
+  viewBoneMatrices,
+  writeBoneMatrices,
+  writeMorphWeights,
+  writePieces,
+} from './AnimationEvaluate';
 import { createAnimationPlayer } from './AnimationPlayer';
 import { animationRuntime } from './AnimationRuntime';
 import { createStepHistory, initBodyPiece, readRootStepPose } from './AnimationStep';
@@ -139,6 +144,7 @@ export const spawnAnimatedInstance = ({
   }
 
   const worldMatrices = new Float32Array(rig.names.length * MATRIX_FLOATS);
+  viewBoneMatrices(bones, worldMatrices);
   const pieces: AnimationPiece[] = [];
   if (spawnedPieces.length) {
     computeRigWorldMatrices(rig.parents, rig.restTRS, worldMatrices);

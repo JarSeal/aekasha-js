@@ -33,11 +33,13 @@ import {
 // - EVAL_DIRECT: EVAL's pose, then the bones' world matrices computed here in one flat loop
 //   (parents first) and written into their `matrixWorld`, three's per-object traversal skipped
 //   (the bones' auto updates off).
-// The pose check compares EVAL's and EVAL_DIRECT's bones with the mixer's at the same inputs.
+// ENGINE (p382 Phase 5) is the engine's own evaluator on spawned imports
+// (`animationBenchEngine.ts`). The pose check compares EVAL's and EVAL_DIRECT's bones with the
+// mixer's at the same inputs, and keeps its poses for ENGINE's check.
 
 const TRS_FLOATS = 10;
 
-export type BenchPath = 'STATIC' | 'MIXER' | 'EVAL' | 'EVAL_DIRECT';
+export type BenchPath = 'STATIC' | 'MIXER' | 'EVAL' | 'EVAL_DIRECT' | 'ENGINE';
 
 /** What every instance shares: bound once from the two GLTFs */
 export type BenchData = {
@@ -299,8 +301,21 @@ export const writeSpikeBoneMatrices = (data: BenchData, character: BenchCharacte
   }
 };
 
-/** A path's largest gap (metres) from the mixer's bones */
-export type BenchPoseGap = { eval: number; evalDirect: number };
+/** A path's largest gap (metres) from the mixer's bones (ENGINE's workload part: from EVAL's,
+ * the same method; null where it isn't measured) */
+export type BenchPoseGap = { eval: number; evalDirect: number; engine: number | null };
+
+/** One pose of the check: its part, the clock time and the clips' offset, their weights, and the
+ * mixer's and EVAL's bones' world positions there (x, y, z a bone, `boneNames`' order), for
+ * ENGINE's check (`animationBenchEngine.ts`), which poses an instance a frame */
+export type BenchCheckPose = {
+  part: 'exact' | 'workload';
+  time: number;
+  timeOffset: number;
+  weights: Float32Array;
+  mixer: Float32Array;
+  spike: Float32Array;
+};
 
 /** The pose check: `exact` where the mixer's pose and the spike's agree mathematically (one clip,
  * or two at 50/50, on the clips' keys), `workload` on the workload's poses, which differ by the
@@ -329,9 +344,13 @@ const EXACT_PAIRS = [
 /**
  * Poses check clones (outside the scene) at the same inputs on the mixer and on the spike, and
  * measures the bones' world positions' largest gap (`BenchPoseCheck`): the same work, so a cheaper
- * path isn't cheaper by doing less.
+ * path isn't cheaper by doing less. Each pose is added to `keptPoses` when given (ENGINE's check).
  */
-export const checkBenchPoses = (data: BenchData, workload: BenchWorkload): BenchPoseCheck => {
+export const checkBenchPoses = (
+  data: BenchData,
+  workload: BenchWorkload,
+  keptPoses?: BenchCheckPose[]
+): BenchPoseCheck => {
   const origin = new THREE.Vector3();
   const mixer = createBenchCharacter(data, 0, 'MIXER', origin);
   const spike = createBenchCharacter(data, 0, 'EVAL', origin);
@@ -340,11 +359,26 @@ export const checkBenchPoses = (data: BenchData, workload: BenchWorkload): Bench
   const a = new THREE.Vector3();
   const b = new THREE.Vector3();
   const result: BenchPoseCheck = {
-    exact: { eval: 0, evalDirect: 0 },
-    workload: { eval: 0, evalDirect: 0 },
+    exact: { eval: 0, evalDirect: 0, engine: null },
+    workload: { eval: 0, evalDirect: 0, engine: null },
     poses: 0,
   };
-  const measure = (time: number, gap: BenchPoseGap) => {
+  const keep = (part: BenchCheckPose['part'], time: number) => {
+    const pose: BenchCheckPose = {
+      part,
+      time,
+      timeOffset: weights.timeOffset,
+      weights: weights.weights.slice(),
+      mixer: new Float32Array(mixer.bones.length * 3),
+      spike: new Float32Array(spike.bones.length * 3),
+    };
+    for (let bone = 0; bone < mixer.bones.length; bone++) {
+      a.setFromMatrixPosition(mixer.bones[bone].matrixWorld).toArray(pose.mixer, bone * 3);
+      b.setFromMatrixPosition(spike.bones[bone].matrixWorld).toArray(pose.spike, bone * 3);
+    }
+    keptPoses!.push(pose);
+  };
+  const measure = (time: number, gap: BenchPoseGap, part: BenchCheckPose['part']) => {
     mixer.actions.forEach((action, c) => {
       action.time = getBenchClipTime(data.mixerClips[c].duration, time, weights.timeOffset);
     });
@@ -363,6 +397,7 @@ export const checkBenchPoses = (data: BenchData, workload: BenchWorkload): Bench
       b.setFromMatrixPosition(direct.bones[bone].matrixWorld);
       gap.evalDirect = Math.max(gap.evalDirect, a.distanceTo(b));
     }
+    if (keptPoses) keep(part, time);
     result.poses++;
   };
   for (const index of CHECK_INSTANCES) {
@@ -371,16 +406,16 @@ export const checkBenchPoses = (data: BenchData, workload: BenchWorkload): Bench
       weights.time = keyTime;
       computeBenchWeights('SINGLE', index, weights);
       weights.timeOffset = 0;
-      measure(keyTime, result.exact);
+      measure(keyTime, result.exact, 'exact');
       for (const [first, second] of EXACT_PAIRS) {
         weights.weights.fill(0);
         weights.weights[first] = 0.5;
         weights.weights[second] = 0.5;
-        measure(keyTime, result.exact);
+        measure(keyTime, result.exact, 'exact');
       }
       weights.time = time;
       computeBenchWeights(workload, index, weights);
-      measure(time, result.workload);
+      measure(time, result.workload, 'workload');
     }
   }
   for (const character of [mixer, spike, direct]) deleteBenchCharacter(character);

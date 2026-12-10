@@ -3,15 +3,18 @@
 // on. `physics()` sets its source (its render interpolation's clock: a frame's advance doesn't
 // depend on the frame rate, so a verify run's still frame doesn't either); without one, or while
 // the source has none, readers use the frame's delta. Set like the mesh physics handler: the
-// kernel imports nothing of the feature.
+// kernel imports nothing of the feature. Read every frame, so its figures go through an out
+// array, not a return value: a double a function V8 doesn't inline returns is boxed (p382 Phase
+// 5's bench found these two).
 import type { ECSWorld } from '../ecs/ECS';
 
 /**
- * How far the poses `world` shows advanced this frame, in seconds, or null when the source has
- * none this frame (the frame's delta is used then).
+ * Writes how far the poses `world` shows advanced this frame, in seconds, into `out[0]`, or
+ * returns false (nothing written) when the source has none this frame (the frame's delta is used
+ * then).
  * @internal
  */
-export type PresentationClockSource = (world: ECSWorld) => number | null;
+export type PresentationClockSource = (world: ECSWorld, out: Float64Array) => boolean;
 
 let source: PresentationClockSource | null = null;
 
@@ -24,21 +27,23 @@ export const setPresentationClockSource = (clock: PresentationClockSource | null
 };
 
 /**
- * How far the poses `world` shows advanced this frame, in seconds: the source's, else
- * `frameDelta`. Read in `APP_RENDER_SYNC` after `POSE_PRODUCERS` (the source's frame is done).
+ * Writes how far the poses `world` shows advanced this frame, in seconds, into `out[0]`: the
+ * source's. Read in `APP_RENDER_SYNC` after `POSE_PRODUCERS` (the source's frame is done).
  * @internal
- * @param frameDelta the system's delta (the app loop's, in seconds)
+ * @returns false (nothing written) without a source or while it has none: the reader uses the
+ * frame's delta
  */
-export const getPresentationAdvance = (world: ECSWorld, frameDelta: number) =>
-  source?.(world) ?? frameDelta;
+export const readPresentationAdvance = (world: ECSWorld, out: Float64Array) =>
+  source?.(world, out) ?? false;
 
 // p382 Phase 4
 /**
- * The step clock `world`'s poses are shown at this frame, in fixed steps (a snapshot stamped `n`
- * describes the world after `n` steps), or null when the source has none.
+ * Writes the step clock `world`'s poses are shown at this frame, in fixed steps (a snapshot
+ * stamped `n` describes the world after `n` steps), into `out[0]`, or returns false (nothing
+ * written) when the source has none.
  * @internal
  */
-export type PresentationStepSource = (world: ECSWorld) => number | null;
+export type PresentationStepSource = (world: ECSWorld, out: Float64Array) => boolean;
 
 let stepSource: PresentationStepSource | null = null;
 
@@ -52,9 +57,11 @@ export const setPresentationStepSource = (clock: PresentationStepSource | null) 
 };
 
 /**
- * The step clock `world`'s bodies are shown at this frame, in fixed steps, fractional between two
- * snapshots: what a pose kept per step blends to so it stays on the bodies. NaN without a source,
- * or while it has none (physics not stepping). Read in `APP_RENDER_SYNC` after `POSE_PRODUCERS`.
+ * Writes the step clock `world`'s bodies are shown at this frame, in fixed steps, fractional
+ * between two snapshots, into `out[0]`: what a pose kept per step blends to so it stays on the
+ * bodies. Read in `APP_RENDER_SYNC` after `POSE_PRODUCERS`.
  * @internal
+ * @returns false (nothing written) without a source, or while it has none (physics not stepping)
  */
-export const getPresentationStep = (world: ECSWorld) => stepSource?.(world) ?? NaN;
+export const readPresentationStep = (world: ECSWorld, out: Float64Array) =>
+  stepSource?.(world, out) ?? false;

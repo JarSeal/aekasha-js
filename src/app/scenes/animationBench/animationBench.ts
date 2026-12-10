@@ -7,6 +7,7 @@ import {
   getEntityIdByAppId,
   getGeneratedAppData,
   getRootScene,
+  lerror,
   llog,
   lwarn,
   registerOnSceneEnter,
@@ -23,11 +24,18 @@ import {
   deleteBenchCharacter,
   writeSpikeBoneMatrices,
   type BenchCharacter,
+  type BenchCheckPose,
   type BenchData,
   type BenchPath,
   type BenchPoseCheck,
   POSE_CHECK_LIMITS,
 } from './animationBenchCharacters';
+import {
+  checkEnginePosesAsync,
+  spawnEngineCharactersAsync,
+  startEngineAnimating,
+  type EngineCharacter,
+} from './animationBenchEngine';
 import {
   computeBenchWeights,
   createBenchWeights,
@@ -35,15 +43,16 @@ import {
 } from './animationBenchWorkload';
 
 // p382 Phase 0's bench (p380 D1 measured): N copies of `ualMannequin` playing `ualHumanoid`'s clips
-// (`animationBenchWorkload.ts`: two blend spaces, a crossfade, an upper-body layer) on one of four
+// (`animationBenchWorkload.ts`: two blend spaces, a crossfade, an upper-body layer) on one of five
 // paths (`animationBenchCharacters.ts`): STATIC (the bind pose, the floor), MIXER (three's
-// AnimationMixer), EVAL (the spike evaluator) and EVAL_DIRECT (the spike, its bones' world matrices
-// written directly). `?animBenchPath=static|mixer|eval|eval-direct`, `?animBenchCount=` (1-400),
-// `?animBenchWorkload=full|blend|single`.
+// AnimationMixer), EVAL (the spike evaluator), EVAL_DIRECT (the spike, its bones' world matrices
+// written directly) and, since Phase 5, ENGINE (the engine's own evaluator on spawned imports,
+// `animationBenchEngine.ts`). `?animBenchPath=static|mixer|eval|eval-direct|engine`,
+// `?animBenchCount=` (1-400), `?animBenchWorkload=full|blend|single`.
 //
-// Nothing of the import path skins yet (p382 Phase 2), so the scene loads the encoded outputs itself
-// (the development data's `__url`) with three's GLTFLoader, and the characters are three objects,
-// not entities. One system in APP_RENDER_SYNC at p380 D3's animation slot does every character's
+// Phase 0 came before the import path skinned (p382 Phase 2), so the spike's paths load the encoded
+// outputs themselves (the development data's `__url`) with three's GLTFLoader, and their characters
+// are three objects, not entities (the pose check's references too, on every path). One system in APP_RENDER_SYNC at p380 D3's animation slot does every character's
 // work, timed: the animation (`animMs`), then the matrices (`matricesMs`): three's traversal of
 // each character (`updateMatrixWorld`), or EVAL_DIRECT's own bone matrices. The characters sit in a
 // container whose `updateMatrixWorld` does nothing, so the render's traversal of the scene doesn't
@@ -65,6 +74,7 @@ const BENCH_PATHS: Record<string, BenchPath> = {
   mixer: 'MIXER',
   eval: 'EVAL',
   'eval-direct': 'EVAL_DIRECT',
+  engine: 'ENGINE',
 };
 const BENCH_WORKLOADS: Record<string, BenchWorkload> = {
   full: 'FULL',
@@ -81,11 +91,14 @@ export const animationBenchSettings = {
 /** The last frame's figures and the load's facts, for the probe */
 export const animationBenchState = {
   characters: [] as BenchCharacter[],
+  /** ENGINE's characters (the other paths' are `characters`) */
+  engineCharacters: [] as EngineCharacter[],
   data: null as BenchData | null,
   poseCheck: null as BenchPoseCheck | null,
   /** Seconds of animation played (the frame deltas' sum) */
   clock: 0,
-  frame: { animMs: 0, matricesMs: 0 },
+  /** `driveMs`: ENGINE's weight writes, before the animation (0 on the other paths) */
+  frame: { animMs: 0, matricesMs: 0, driveMs: 0 },
 };
 
 const exitTasks: (() => void)[] = [];
@@ -192,6 +205,64 @@ const installProbeAsync = async (world: ECSWorld) => {
   probe?.current?.installAnimationBenchProbe(world);
 };
 
+const mm = (metres: number) => `${(metres * 1000).toFixed(3)} mm`;
+
+/** Logs the pose check (warned over a bar) */
+const logPoseCheck = () => {
+  const { exact, workload, poses } = animationBenchState.poseCheck!;
+  const limits = POSE_CHECK_LIMITS;
+  const isOver =
+    Math.max(exact.eval, exact.evalDirect, exact.engine ?? 0) > limits.exact ||
+    Math.max(workload.eval, workload.evalDirect, workload.engine ?? 0) > limits.workload;
+  const s = animationBenchSettings;
+  const engine =
+    exact.engine === null
+      ? ''
+      : ` ENGINE: exact ${mm(exact.engine)} from the mixer, the workload's ${workload.engine === null ? 'n/a (the layer plays whole)' : mm(workload.engine)} from EVAL.`;
+  (isOver ? lwarn : llog)(
+    `Animation bench: ${s.count} × ${s.path} (${s.workload}). ` +
+      `The bones' largest gap from the mixer over ${poses} poses: exact EVAL ${mm(exact.eval)}, EVAL_DIRECT ${mm(exact.evalDirect)} ` +
+      `(bar ${mm(limits.exact)}); the workload's EVAL ${mm(workload.eval)}, EVAL_DIRECT ${mm(workload.evalDirect)} ` +
+      `(bar ${mm(limits.workload)}).${engine}`
+  );
+};
+
+/** ENGINE: spawns the characters, then (after the load: a pose a frame, and the first load's
+ * frames start after it) checks the engine's poses on the first one, starts the weights and the
+ * brackets, and installs the probe */
+const startEngineAsync = async (
+  world: ECSWorld,
+  data: BenchData,
+  positions: THREE.Vector3[],
+  checkPoses: BenchCheckPose[]
+) => {
+  const visit = { isCurrent: true };
+  onAnimationBenchExit(() => (visit.isCurrent = false));
+  const state = animationBenchState;
+  const characters = await spawnEngineCharactersAsync(positions, () => visit.isCurrent);
+  if (!characters) return;
+  state.engineCharacters = characters;
+  onAnimationBenchExit(() => (state.engineCharacters = []));
+  const { workload } = animationBenchSettings;
+  const finishAsync = async () => {
+    const gap = await checkEnginePosesAsync(
+      world,
+      data,
+      characters[0],
+      checkPoses,
+      workload,
+      onAnimationBenchExit
+    );
+    if (!visit.isCurrent) return;
+    state.poseCheck!.exact.engine = gap.exact;
+    state.poseCheck!.workload.engine = gap.workload;
+    logPoseCheck();
+    onAnimationBenchExit(startEngineAnimating(world, characters, workload, state.frame));
+    await installProbeAsync(world);
+  };
+  finishAsync().catch((err: Error) => lerror(`Animation bench: ${err.message}`));
+};
+
 /** Disposes what the template owns, which every clone shares */
 const disposeTemplate = (template: THREE.Object3D) => {
   template.traverse((object) => {
@@ -214,6 +285,7 @@ export const scene = async () => {
   registerOnSceneEnter(ANIMATION_BENCH_SCENE_ID, () => placeCamera(world));
   const state = animationBenchState;
   state.characters = [];
+  state.engineCharacters = [];
   state.data = null;
   state.poseCheck = null;
 
@@ -227,18 +299,10 @@ export const scene = async () => {
     lwarn(`Animation bench: ${data.droppedTracks} track(s) of no mannequin bone left out.`);
   }
   state.data = data;
-  const check = checkBenchPoses(data, animationBenchSettings.workload);
-  state.poseCheck = check;
-  const mm = (metres: number) => `${(metres * 1000).toFixed(3)} mm`;
-  const isOver =
-    Math.max(check.exact.eval, check.exact.evalDirect) > POSE_CHECK_LIMITS.exact ||
-    Math.max(check.workload.eval, check.workload.evalDirect) > POSE_CHECK_LIMITS.workload;
-  (isOver ? lwarn : llog)(
-    `Animation bench: ${animationBenchSettings.count} × ${animationBenchSettings.path} (${animationBenchSettings.workload}). ` +
-      `The bones' largest gap from the mixer over ${check.poses} poses: exact EVAL ${mm(check.exact.eval)}, EVAL_DIRECT ${mm(check.exact.evalDirect)} ` +
-      `(bar ${mm(POSE_CHECK_LIMITS.exact)}); the workload's EVAL ${mm(check.workload.eval)}, EVAL_DIRECT ${mm(check.workload.evalDirect)} ` +
-      `(bar ${mm(POSE_CHECK_LIMITS.workload)}).`
-  );
+  const { path, count, workload } = animationBenchSettings;
+  const checkPoses: BenchCheckPose[] | undefined = path === 'ENGINE' ? [] : undefined;
+  state.poseCheck = checkBenchPoses(data, workload, checkPoses);
+  if (path !== 'ENGINE') logPoseCheck();
 
   const rootScene = getRootScene();
   if (!rootScene) throw new Error('Animation bench: no root scene.');
@@ -255,19 +319,25 @@ export const scene = async () => {
     ground.material.dispose();
   });
 
-  const { path, count } = animationBenchSettings;
   const { columns, x0, z0 } = getGrid(count);
-  const position = new THREE.Vector3();
-  for (let i = 0; i < count; i++) {
-    position.set(x0 + (i % columns) * SPACING, 0, z0 + Math.floor(i / columns) * SPACING);
-    const benchCharacter = createBenchCharacter(data, i, path, position);
-    container.add(benchCharacter.root);
-    state.characters.push(benchCharacter);
-  }
+  const positions = Array.from(
+    { length: count },
+    (_, i) =>
+      new THREE.Vector3(x0 + (i % columns) * SPACING, 0, z0 + Math.floor(i / columns) * SPACING)
+  );
   onAnimationBenchExit(() => {
     for (const benchCharacter of state.characters.splice(0)) deleteBenchCharacter(benchCharacter);
     container.removeFromParent();
   });
+  if (path === 'ENGINE') {
+    await startEngineAsync(world, data, positions, checkPoses!);
+    return;
+  }
+  for (let i = 0; i < count; i++) {
+    const benchCharacter = createBenchCharacter(data, i, path, positions[i]);
+    container.add(benchCharacter.root);
+    state.characters.push(benchCharacter);
+  }
   startAnimating(world, data, state.characters);
   await installProbeAsync(world);
 };

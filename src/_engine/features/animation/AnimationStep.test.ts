@@ -68,6 +68,11 @@ afterEach(() => {
 });
 
 const DT = 1 / 60;
+/** A shown step clock source at `step` */
+const shownAt = (step: number) => (_world: ECSWorld, out: Float64Array) => {
+  out[0] = step;
+  return true;
+};
 const kinematic = (collider: 'CONVEXHULL' | 'BOX' = 'CONVEXHULL') => ({
   isPhysObj: true,
   keepMesh: true,
@@ -168,7 +173,7 @@ describe('a simulated prop (E6: its pieces have kinematic bodies)', () => {
     playClip(result.animationEntityId!, 'open', { loop: 'ONCE' });
     step(30);
     // The bodies shown half way between the snapshots after steps 27 and 28
-    setPresentationStepSource(() => 27.5);
+    setPresentationStepSource(shownAt(27.5));
     animationSystem(world, DT);
     const t = 27.5 * DT;
     const lid = stepPropPose('lid', t);
@@ -182,10 +187,10 @@ describe('a simulated prop (E6: its pieces have kinematic bodies)', () => {
       4
     );
     // Past the newest step kept: the newest; before the oldest (8 kept: 23 to 30), the oldest
-    setPresentationStepSource(() => 99);
+    setPresentationStepSource(shownAt(99));
     animationSystem(world, DT);
     expect(handle.quaternion.x).toBeCloseTo(stepPropPose('lid', 30 * DT)[3], 5);
-    setPresentationStepSource(() => 5);
+    setPresentationStepSource(shownAt(5));
     animationSystem(world, DT);
     expect(handle.quaternion.x).toBeCloseTo(stepPropPose('lid', 23 * DT)[3], 5);
   });

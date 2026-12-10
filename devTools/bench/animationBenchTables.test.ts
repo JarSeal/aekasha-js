@@ -5,11 +5,13 @@ import {
   type AnimationBenchRun,
   buildAnimationBenchUrl,
   combineRuns,
+  formatEngineVerdict,
   formatPoseCheck,
   formatVerdict,
   formatWorkloadTable,
   type HeapProfileNode,
   isAnimationWorkUrl,
+  isEngineAnimationUrl,
   isPoseCheckOver,
   listAllocationSites,
   listAnimationBenchCases,
@@ -33,13 +35,21 @@ const run = (
   count: number,
   animMs: number,
   matricesMs: number,
-  opts: { cpuMs?: number; collectedMB?: number; gap?: number; bytes?: number } = {}
+  opts: {
+    cpuMs?: number;
+    collectedMB?: number;
+    gap?: number;
+    bytes?: number;
+    engineBytes?: number;
+    engineGap?: { exact: number; workload: number | null };
+  } = {}
 ): AnimationBenchRun => ({
   summary: {
     frames: 300,
     figures: {
       animMs: figure(animMs),
       matricesMs: figure(matricesMs),
+      driveMs: figure(0),
       renderMs: figure(1),
       cpuMs: figure(opts.cpuMs ?? 2 + animMs + matricesMs),
       intervalMs: figure(1000 / 144),
@@ -50,8 +60,12 @@ const run = (
     count,
     backend: 'WebGPU',
     poseCheck: {
-      exact: { eval: 0.00005, evalDirect: 0.00005 },
-      workload: { eval: opts.gap ?? 0.012, evalDirect: opts.gap ?? 0.012 },
+      exact: { eval: 0.00005, evalDirect: 0.00005, engine: opts.engineGap?.exact ?? null },
+      workload: {
+        eval: opts.gap ?? 0.012,
+        evalDirect: opts.gap ?? 0.012,
+        engine: opts.engineGap?.workload ?? null,
+      },
       poses: 280,
     },
     poseCheckLimits: { exact: 0.0001, workload: 0.025 },
@@ -60,6 +74,8 @@ const run = (
   gc: { count: 4, major: 0, ms: 2, collectedMB: opts.collectedMB ?? 1 },
   animationBytesPerFrame: opts.bytes ?? 0,
   allocationSites: [],
+  engineBytesPerFrame: opts.engineBytes ?? 0,
+  engineAllocationSites: [],
   panelCpuMs: 3,
   panelGpuMs: 4,
 });
@@ -74,7 +90,7 @@ describe('parseAnimationBenchArgs', () => {
   it("defaults to the plan's counts, every path, the full workload and three runs", () => {
     const args = parse([]);
     expect(args.counts).toEqual([10, 50, 100]);
-    expect(args.paths).toEqual(['static', 'mixer', 'eval', 'eval-direct']);
+    expect(args.paths).toEqual(['static', 'mixer', 'eval', 'eval-direct', 'engine']);
     expect(args.workloads).toEqual(['full']);
     expect(args.runs).toBe(3);
     expect(args.url).toBeNull();
@@ -240,6 +256,22 @@ describe('sumAllocationsUnder', () => {
     ]);
     expect(isAnimationWorkUrl(`${SCENE}_dbg__animationBench.ts`)).toBe(false);
   });
+
+  it("sums the engine's animation from its own system, not the driver's calls into it", () => {
+    const ENGINE = 'http://localhost:8092/_engine/features/animation/';
+    const head = node('', 1000, [
+      node('http://localhost:8092/_engine/kernel/loop/MainLoop.ts', 50, [
+        node(`${ENGINE}AnimationSystem.ts`, 4, [node(`${ENGINE}PoseBlend.ts`, 16)]),
+        node(`${SCENE}animationBenchEngine.ts`, 8, [node(`${ENGINE}AnimationPlayer.ts`, 32)]),
+      ]),
+    ]);
+    expect(sumAllocationsUnder(head, isEngineAnimationUrl, isAnimationWorkUrl)).toBe(4 + 16);
+    expect(sumAllocationsUnder(head, isAnimationWorkUrl)).toBe(8 + 32);
+    expect(listAllocationSites(head, isEngineAnimationUrl, 5, isAnimationWorkUrl)).toEqual([
+      { site: '(anonymous) PoseBlend.ts', bytes: 16 },
+      { site: '(anonymous) AnimationSystem.ts', bytes: 4 },
+    ]);
+  });
 });
 
 describe('combining runs', () => {
@@ -299,5 +331,41 @@ describe('the tables and the verdict', () => {
     expect(formatPoseCheck(results(1))[0]).toContain("the workload's eval 12.000 mm");
     expect(isPoseCheckOver(run(10, 1, 1).summary)).toBe(false);
     expect(isPoseCheckOver(run(10, 1, 1, { gap: 0.03 }).summary)).toBe(true);
+  });
+
+  describe('the engine', () => {
+    const engineResults = (engineAnimMs: number, engineBytes = 0) => [
+      result(100, 'static', [run(100, 0.01, 0.5, { cpuMs: 3 })]),
+      result(100, 'eval-direct', [run(100, 1, 0.2)]),
+      result(100, 'engine', [
+        run(100, engineAnimMs, 0, {
+          bytes: 1800,
+          engineBytes,
+          engineGap: { exact: 0.00004, workload: null },
+        }),
+      ]),
+    ];
+
+    it('stands within 10 % of eval-direct a character, allocating nothing from its system', () => {
+      const verdict = formatEngineVerdict(engineResults(1.3));
+      expect(verdict.stands).toBe(true);
+      expect(verdict.lines[0]).toBe(
+        "engine at 100: 13.0 µs a character against eval-direct's 12.0 µs (108 %)"
+      );
+      expect(verdict.lines[1]).toContain('18.0 B a character a frame');
+      expect(formatEngineVerdict(engineResults(1.4)).stands).toBe(false);
+      expect(formatEngineVerdict(engineResults(1.3, 200)).stands).toBe(false);
+      expect(formatEngineVerdict(engineResults(1.3).slice(2)).stands).toBeNull();
+    });
+
+    it('prints its pose check, n/a on the full workload, and finds one over its bar', () => {
+      const lines = formatPoseCheck(engineResults(1.3));
+      expect(lines[1]).toBe(
+        "The engine: exact 0.040 mm from the mixer (bar 0.100 mm); the workload's from eval (the same method) n/a (the layer plays whole: the evaluator has no per-bone weights)."
+      );
+      const over = run(10, 1, 0, { engineGap: { exact: 0.00004, workload: 0.03 } });
+      expect(isPoseCheckOver(over.summary)).toBe(true);
+      expect(formatWorkloadTable(engineResults(1.3))[4]).toMatch(/\| 0\.000 \|.*\| 0 \|$/);
+    });
   });
 });

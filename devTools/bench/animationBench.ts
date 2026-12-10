@@ -1,9 +1,10 @@
 /**
  * p382 Phase 0's bench (p380 D1 measured): the `animationBench` scene's paths (`static`, three's
- * `mixer`, the spike evaluator `eval` and `eval-direct`) at each count and workload, printing a
- * table per workload and the verdict on D1.
+ * `mixer`, the spike evaluator `eval` and `eval-direct`, and since Phase 5 the engine's own
+ * `engine`) at each count and workload, printing a table per workload, the verdict on D1 (with
+ * `mixer` and `eval`) and the engine's against `eval-direct` (with both).
  *
- *   npx tsx devTools/bench/animationBench.ts [--counts 10,50,100] [--paths static,mixer,eval,eval-direct]
+ *   npx tsx devTools/bench/animationBench.ts [--counts 10,50,100] [--paths static,mixer,eval,eval-direct,engine]
  *     [--workloads full,blend,single] [--runs 3] [--warmup 120] [--frames 300] [--url <server>]
  *     [--headed] [--webgl] [--json <file>]
  *
@@ -16,7 +17,9 @@
  * collections on the page's main thread are the GC columns, and the sampling heap profiler's,
  * whose allocations under the scene's animation system (`animationBench*.ts`, the mixer's calls
  * from it included) are the bytes the animation allocates a frame, apart from the rest of the page
- * (an instrumented page is slower, so the times come from the first window). The tables give each figure's median over `--runs` runs, and the
+ * (an instrumented page is slower, so the times come from the first window). On `engine` that's
+ * its driver (the `setClipWeight` calls, with the engine's code they run); the engine's animation
+ * called from its own system (`isEngineAnimationUrl`) is a figure of its own. The tables give each figure's median over `--runs` runs, and the
  * per-character figure's range. A pose check over its bar (a path doing less than the mixer) fails
  * the bench. Output: `.cache/bench/progress.log` too.
  */
@@ -36,10 +39,12 @@ import {
   type AnimationBenchSummary,
   averageSamples,
   buildAnimationBenchUrl,
+  formatEngineVerdict,
   formatPoseCheck,
   formatVerdict,
   formatWorkloadTable,
   isAnimationWorkUrl,
+  isEngineAnimationUrl,
   isPoseCheckOver,
   listAllocationSites,
   listAnimationBenchCases,
@@ -128,6 +133,15 @@ const traceGcAsync = async (page: Page, frames: number) => {
     animationBytesPerFrame:
       sumAllocationsUnder(profile.head, isAnimationWorkUrl) / Math.max(1, summary.frames),
     allocationSites: listAllocationSites(profile.head, isAnimationWorkUrl),
+    engineBytesPerFrame:
+      sumAllocationsUnder(profile.head, isEngineAnimationUrl, isAnimationWorkUrl) /
+      Math.max(1, summary.frames),
+    engineAllocationSites: listAllocationSites(
+      profile.head,
+      isEngineAnimationUrl,
+      5,
+      isAnimationWorkUrl
+    ),
   };
 };
 
@@ -182,7 +196,7 @@ const runOnceAsync = async (
     window.clearInterval(p.timer);
     return { cpu: p.cpu, gpu: p.gpu };
   });
-  const { gc, seconds, animationBytesPerFrame, allocationSites } = await traceGcAsync(
+  const { gc, seconds, animationBytesPerFrame, allocationSites, ...engine } = await traceGcAsync(
     page,
     args.frames
   );
@@ -194,6 +208,7 @@ const runOnceAsync = async (
     gc,
     animationBytesPerFrame,
     allocationSites,
+    ...engine,
     panelCpuMs: averageSamples(panels.cpu.slice(skip)),
     panelGpuMs: averageSamples(panels.gpu.slice(skip)),
   };
@@ -229,6 +244,13 @@ const runCaseAsync = async (
         if (r.animationBytesPerFrame > 0) {
           const sites = r.allocationSites.map((a) => `${a.site} ${a.bytes} B`).join(', ');
           out(`    ${DIM}allocated by: ${sites}${RESET}`);
+        }
+        if (c.path === 'engine') {
+          const sites = r.engineAllocationSites.map((a) => `${a.site} ${a.bytes} B`).join(', ');
+          out(
+            `    the driver ${f.driveMs.mean.toFixed(3)} ms; the engine's animation allocates ` +
+              `${r.engineBytesPerFrame.toFixed(0)} B a frame${sites ? ` ${DIM}(${sites})${RESET}` : ''}`
+          );
         }
         if (isPoseCheckOver(r.summary)) {
           result.failure = `the pose check is over its bar: ${formatPoseCheck([result]).join(' ')}`;
@@ -293,8 +315,14 @@ const main = async () => {
     for (const line of formatPoseCheck(of)) out(line);
     out('');
     for (const line of formatWorkloadTable(of)) out(line);
-    out('');
-    for (const line of formatVerdict(of).lines) out(line);
+    if (of.some((r) => r.path === 'eval')) {
+      out('');
+      for (const line of formatVerdict(of).lines) out(line);
+    }
+    if (of.some((r) => r.path === 'engine')) {
+      out('');
+      for (const line of formatEngineVerdict(of).lines) out(line);
+    }
   }
   if (args.json) {
     fs.writeFileSync(args.json, `${JSON.stringify({ args, results }, null, 2)}\n`);

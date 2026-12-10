@@ -517,7 +517,7 @@ const recordShownAdvance = (state: WorldInterpolationState, shownClock: number) 
  * code (collision queries, AI, etc.). No-ops entirely for 'NONE', leaving object3DSyncSystem's
  * own MAIN-stage sync as the sole writer. See the section comment above for the clock model.
  * Also notes how far the shown poses advanced, the presentation clock's source
- * ({@link getPhysicsPresentationAdvance}).
+ * (`readPhysicsPresentationAdvance`).
  * @internal
  */
 export const physicsInterpolationSystem = (world: ECSWorld) => {
@@ -535,10 +535,11 @@ export const physicsInterpolationSystem = (world: ECSWorld) => {
  * Read after `physicsInterpolationSystem` (`APP_RENDER_SYNC`, `POSE_PRODUCERS`).
  * @internal
  */
-export const getPhysicsPresentationAdvance = (world: ECSWorld): number | null => {
+export const readPhysicsPresentationAdvance = (world: ECSWorld, out: Float64Array) => {
   const physicsState = getPhysicsState();
-  if (!physicsState.enabled || !physicsState.worldStepEnabled) return null;
-  return getWorldInterpolationState(world).shownAdvance;
+  if (!physicsState.enabled || !physicsState.worldStepEnabled) return false;
+  out[0] = getWorldInterpolationState(world).shownAdvance;
+  return true;
 };
 
 // p382 Phase 4
@@ -549,9 +550,11 @@ export const getPhysicsPresentationAdvance = (world: ECSWorld): number | null =>
  * step. Read after `physicsInterpolationSystem` (`APP_RENDER_SYNC`, `POSE_PRODUCERS`).
  * @internal
  */
-export const getPhysicsShownStep = (world: ECSWorld): number | null => {
+export const readPhysicsShownStep = (world: ECSWorld, out: Float64Array) => {
   const physicsState = getPhysicsState();
-  if (!physicsState.enabled || !physicsState.worldStepEnabled) return null;
+  if (!physicsState.enabled || !physicsState.worldStepEnabled) return false;
   const { shownClock } = getWorldInterpolationState(world);
-  return Number.isNaN(shownClock) ? null : shownClock;
+  if (Number.isNaN(shownClock)) return false;
+  out[0] = shownClock;
+  return true;
 };

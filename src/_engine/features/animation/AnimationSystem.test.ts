@@ -17,7 +17,10 @@ test('the animation clock advances by the presentation clock, only while the wor
   animationSystem(world, 0.02);
   expect(clock.delta).toBe(0.02);
   // Physics' render clock, when it has one: not the frame's delta
-  setPresentationClockSource(() => 0.0125);
+  setPresentationClockSource((_world, out) => {
+    out[0] = 0.0125;
+    return true;
+  });
   animationSystem(world, 0.02);
   expect(clock.delta).toBe(0.0125);
   expect(clock.time).toBeCloseTo(0.0325, 9);

@@ -10,6 +10,7 @@
 // binding is made once per clip and rig, the clip events are queued into reused slots, and the
 // frame's delta reaches the playbacks through `stepDelta` (a double passed to a function V8
 // doesn't inline is boxed: Phase 0).
+import type * as THREE from 'three/webgpu';
 import type { ECSWorld } from '../../kernel/ecs/ECS';
 import { ComponentType } from '../../kernel/ecs/ECSCoreComponents';
 import { getImportedAnimation } from '../../kernel/assets/import/ImportRegistry';
@@ -50,17 +51,30 @@ const MATRIX_FLOATS = 16;
 const EVENT_LOOP = 0;
 const EVENT_END = 1;
 
+// p382 Phase 5's bench: copying the matrices into three's arrays cost 1.5 µs a character of a
+// one-clip pose's 8.8
+/**
+ * Makes each bone's `matrixWorld` a view of its 16 floats of `worldMatrices` (the spawn's, once),
+ * so the evaluator's write is the bones' too, with no copy. Three's skinning only reads them by
+ * index, and nothing of three's writes them (the spawn's bind matrix and inverses are given, the
+ * bones' auto updates off).
+ * @internal
+ */
+export const viewBoneMatrices = (bones: readonly THREE.Bone[], worldMatrices: Float32Array) => {
+  for (let i = 0; i < bones.length; i++) {
+    const view = worldMatrices.subarray(i * MATRIX_FLOATS, (i + 1) * MATRIX_FLOATS);
+    bones[i].matrixWorld.elements = view as unknown as THREE.Matrix4Tuple;
+  }
+};
+
 /**
  * Writes an instance's bones' matrices from its pose: the rig's world matrices (in the instance
- * root's space) into `worldMatrices` and each bone's `matrixWorld`.
+ * root's space) into `worldMatrices`, which each bone's `matrixWorld` is a view of
+ * (`viewBoneMatrices`).
  * @internal
  */
 export const writeBoneMatrices = (data: AnimationData) => {
   computeRigWorldMatrices(data.rig.parents, data.pose, data.worldMatrices);
-  const { bones, worldMatrices } = data;
-  for (let i = 0; i < bones.length; i++) {
-    bones[i].matrixWorld.fromArray(worldMatrices, i * MATRIX_FLOATS);
-  }
 };
 
 /** A piece's matrix in the root's space, then in the world's */

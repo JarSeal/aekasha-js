@@ -2,6 +2,7 @@ import * as THREE from 'three/webgpu';
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
 import { DEFAULT_ECS_WORLD_ID, ECSWorld } from '../../kernel/ecs/ECS';
 import { ComponentType } from '../../kernel/ecs/ECSCoreComponents';
+import { viewBoneMatrices } from './AnimationEvaluate';
 import type { TransferableAnimation } from './AnimationGLTF';
 import { animationRuntime } from './AnimationRuntime';
 import {
@@ -192,6 +193,7 @@ const createInstance = () => {
     rootStepPose: new Float64Array(7),
     player: createAnimationPlayer(),
   };
+  viewBoneMatrices(bones, instance.worldMatrices);
   world.addComponent(id, ComponentType.OBJECT3D, { value: root, _lastVersion: 0 });
   world.addComponent(id, ComponentType.ANIMATION, instance);
   trackAnimationInstance(id, world);

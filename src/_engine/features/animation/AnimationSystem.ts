@@ -7,7 +7,7 @@
 import type { ComponentHook, ECSWorld } from '../../kernel/ecs/ECS';
 import { ComponentType } from '../../kernel/ecs/ECSCoreComponents';
 import type { FeatureContext } from '../../kernel/init/Features';
-import { getPresentationAdvance } from '../../kernel/loop/PresentationClock';
+import { readPresentationAdvance } from '../../kernel/loop/PresentationClock';
 import { APP_RENDER_SYNC_ORDER, ECSSystemStage } from '../../kernel/loop/SystemStages';
 import type { TransferableAnimation, TransferableClip } from './AnimationGLTF';
 import {
@@ -124,6 +124,9 @@ export const getAnimationClock = (world: ECSWorld): AnimationClock => {
   return clock;
 };
 
+/** The presentation clock's advance this frame (`readPresentationAdvance`) */
+const presentationAdvance = new Float64Array(1);
+
 /**
  * Advances the world's animation clock by the presentation clock and poses its animated instances,
  * while it has some (the `ANIMATION` system). While the figures are held it times the evaluation
@@ -133,7 +136,7 @@ export const getAnimationClock = (world: ECSWorld): AnimationClock => {
 export const animationSystem = (world: ECSWorld, dt: number) => {
   if (world.getStorage(ComponentType.ANIMATION).size === 0) return;
   const clock = getAnimationClock(world);
-  clock.delta = getPresentationAdvance(world, dt);
+  clock.delta = readPresentationAdvance(world, presentationAdvance) ? presentationAdvance[0] : dt;
   clock.time += clock.delta;
   const instances = getAnimationInstances(world);
   const isMeasuring = isAnimationStatsHeld();

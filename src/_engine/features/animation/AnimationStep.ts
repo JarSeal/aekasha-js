@@ -13,7 +13,7 @@
 // targets and velocities are written into reused objects, the user data only when it changes.
 import type { ECSWorld } from '../../kernel/ecs/ECS';
 import { ComponentType } from '../../kernel/ecs/ECSCoreComponents';
-import { getPresentationStep } from '../../kernel/loop/PresentationClock';
+import { readPresentationStep } from '../../kernel/loop/PresentationClock';
 import { getSimulationStepIndex } from '../../kernel/loop/SimulationStep';
 import {
   advancePlaybacks,
@@ -316,7 +316,7 @@ const hasBodylessParts = (data: AnimationData) => {
  * @internal
  */
 export const presentSimulatedInstances = (world: ECSWorld, { data }: AnimationInstances) => {
-  shownStep[0] = getPresentationStep(world);
+  if (!readPresentationStep(world, shownStep)) shownStep[0] = NaN;
   for (let i = 0; i < data.length; i++) {
     const instance = data[i];
     if (!instance.isSimulated || !hasBodylessParts(instance)) continue;

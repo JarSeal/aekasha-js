@@ -1,12 +1,13 @@
 /**
  * The animation bench's pure parts (`animationBench.ts`, p382 Phase 0): its arguments, a case's URL,
- * the GC figures from a trace's events, the runs combined, the tables and the verdict on p380 D1.
+ * the GC figures from a trace's events, the runs combined, the tables, the verdict on p380 D1 and
+ * (Phase 5) the engine's against the spike.
  * No browser, no file system: `animationBenchTables.test.ts` covers them.
  */
 
 /** The scene's paths (`?animBenchPath=`) */
-export type AnimationBenchPath = 'static' | 'mixer' | 'eval' | 'eval-direct';
-const PATHS: readonly string[] = ['static', 'mixer', 'eval', 'eval-direct'];
+export type AnimationBenchPath = 'static' | 'mixer' | 'eval' | 'eval-direct' | 'engine';
+const PATHS: readonly string[] = ['static', 'mixer', 'eval', 'eval-direct', 'engine'];
 
 /** The scene's workloads (`?animBenchWorkload=`) */
 export type AnimationBenchWorkload = 'full' | 'blend' | 'single';
@@ -21,6 +22,10 @@ export const VERDICT_SHARE = 2 / 3;
  * frame (bytes, sampled; the harness's own `performance.now()` calls are the static path's). The
  * smallest real leak, one double boxed per character, is 16; one per track about 3 KB. */
 export const VERDICT_EXTRA_BYTES_PER_CHARACTER = 1;
+/** p382 Phase 5: the engine's evaluator costs at most this share of the spike's `eval-direct` per
+ * character (it adds the playbacks' times, fades and the in-place channels), allocating at most
+ * `VERDICT_EXTRA_BYTES_PER_CHARACTER` a character a frame */
+export const ENGINE_VERDICT_SHARE = 1.1;
 
 /** `npx tsx devTools/bench/animationBench.ts`' arguments */
 export type AnimationBenchArgs = {
@@ -45,7 +50,7 @@ export const parseAnimationBenchArgs = (
 ): { args: AnimationBenchArgs } | { error: string } => {
   const args: AnimationBenchArgs = {
     counts: [10, 50, 100],
-    paths: ['static', 'mixer', 'eval', 'eval-direct'],
+    paths: ['static', 'mixer', 'eval', 'eval-direct', 'engine'],
     workloads: ['full'],
     runs: 3,
     warmupFrames: 120,
@@ -207,25 +212,35 @@ export type HeapProfileNode = {
 const subtreeSize = (node: HeapProfileNode): number =>
   node.children.reduce((sum, child) => sum + subtreeSize(child), node.selfSize);
 
+const NEVER = () => false;
+
 /** The bytes allocated under the frames whose URL matches: each matching frame's whole subtree
- * (what it called included), a match below a match counted once */
+ * (what it called included), a match below a match counted once, nothing under a frame `isSkipped`
+ * matches above a match (the engine's animation called by the bench's driver is the driver's) */
 export const sumAllocationsUnder = (
   head: HeapProfileNode,
-  isMatch: (url: string) => boolean
+  isMatch: (url: string) => boolean,
+  isSkipped: (url: string) => boolean = NEVER
 ): number => {
+  if (isSkipped(head.callFrame.url)) return 0;
   if (isMatch(head.callFrame.url)) return subtreeSize(head);
-  return head.children.reduce((sum, child) => sum + sumAllocationsUnder(child, isMatch), 0);
+  return head.children.reduce(
+    (sum, child) => sum + sumAllocationsUnder(child, isMatch, isSkipped),
+    0
+  );
 };
 
 /** A function's own allocations under the matching frames (bytes, sampled) */
 export type AllocationSite = { site: string; bytes: number };
 
 /** The functions that allocated under the frames whose URL matches, largest first (their own
- * bytes, summed over every call path; a site is the function's name and its file's last part) */
+ * bytes, summed over every call path; a site is the function's name and its file's last part;
+ * `isSkipped` as `sumAllocationsUnder`'s) */
 export const listAllocationSites = (
   head: HeapProfileNode,
   isMatch: (url: string) => boolean,
-  top = 5
+  top = 5,
+  isSkipped: (url: string) => boolean = NEVER
 ): AllocationSite[] => {
   const sites = new Map<string, number>();
   const add = (node: HeapProfileNode) => {
@@ -237,6 +252,7 @@ export const listAllocationSites = (
     for (const child of node.children) add(child);
   };
   const visit = (node: HeapProfileNode) => {
+    if (isSkipped(node.callFrame.url)) return;
     if (isMatch(node.callFrame.url)) add(node);
     else for (const child of node.children) visit(child);
   };
@@ -247,18 +263,32 @@ export const listAllocationSites = (
     .slice(0, top);
 };
 
-/** The scene's animation code (its system and the paths' modules), not its probe */
+/** The scene's animation code (its system and the paths' modules; ENGINE's driver, with the
+ * engine's player it calls), not its probe */
 export const isAnimationWorkUrl = (url: string) =>
   /\/scenes\/animationBench\/animationBench[A-Za-z]*\.ts/.test(url);
+
+/** The engine's animation feature (ENGINE's evaluator, from its system: the driver's calls into
+ * it are skipped, `isAnimationWorkUrl`'s) */
+export const isEngineAnimationUrl = (url: string) =>
+  /\/_engine\/features\/animation\/[A-Za-z]+\.ts/.test(url);
 
 // --- Results ---
 
 /** A figure over a measurement's frames: the probe's (`_dbg__animationBench.ts`) */
 export type BenchFigure = { mean: number; median: number; p90: number };
-type FrameKey = 'animMs' | 'matricesMs' | 'renderMs' | 'cpuMs' | 'intervalMs' | 'drawCalls';
+type FrameKey =
+  | 'animMs'
+  | 'matricesMs'
+  | 'driveMs'
+  | 'renderMs'
+  | 'cpuMs'
+  | 'intervalMs'
+  | 'drawCalls';
 
-/** A path's largest gap from the mixer's bones (metres) */
-export type PoseGap = { eval: number; evalDirect: number };
+/** A path's largest gap from the mixer's bones (metres; the engine's workload part from eval's,
+ * null where it isn't measured: another path, or the full workload) */
+export type PoseGap = { eval: number; evalDirect: number; engine: number | null };
 
 /** The probe's `measure()` result, the fields the bench reads */
 export type AnimationBenchSummary = {
@@ -282,6 +312,10 @@ export type AnimationBenchRun = {
   animationBytesPerFrame: number;
   /** Where it allocated, over the whole window (`listAllocationSites`) */
   allocationSites: AllocationSite[];
+  /** The bytes the engine's animation allocated a frame from its own system, the driver's calls
+   * apart (`isEngineAnimationUrl`), sampled */
+  engineBytesPerFrame: number;
+  engineAllocationSites: AllocationSite[];
   /** The stats panels' CPU and GPU figures (ms), sampled while measuring */
   panelCpuMs: number;
   panelGpuMs: number;
@@ -298,6 +332,8 @@ export type AnimationBenchResult = AnimationBenchCase & {
 export type CombinedFigures = {
   animMs: number;
   matricesMs: number;
+  /** ENGINE's weight writes (ms; 0 on the other paths) */
+  driveMs: number;
   /** (animMs + matricesMs) / count, µs */
   perCharacterUs: number;
   /** The runs' lowest and highest `perCharacterUs` */
@@ -312,6 +348,7 @@ export type CombinedFigures = {
   collectedMBPerSecond: number;
   majorGcs: number;
   animationBytesPerFrame: number;
+  engineBytesPerFrame: number;
 };
 
 /** The median of the numbers that are finite, NaN for none */
@@ -342,6 +379,7 @@ export const combineRuns = (runs: AnimationBenchRun[]): CombinedFigures | null =
   return {
     animMs: of((r) => r.summary.figures.animMs.mean),
     matricesMs: of((r) => r.summary.figures.matricesMs.mean),
+    driveMs: of((r) => r.summary.figures.driveMs.mean),
     perCharacterUs: medianOf(perCharacter),
     perCharacterSpread: [Math.min(...perCharacter), Math.max(...perCharacter)],
     cpuMs: of((r) => r.summary.figures.cpuMs.mean),
@@ -354,6 +392,7 @@ export const combineRuns = (runs: AnimationBenchRun[]): CombinedFigures | null =
     collectedMBPerSecond: rate((gc) => gc.collectedMB),
     majorGcs: of((r) => r.gc?.major ?? NaN),
     animationBytesPerFrame: of((r) => r.animationBytesPerFrame),
+    engineBytesPerFrame: of((r) => r.engineBytesPerFrame),
   };
 };
 
@@ -367,16 +406,29 @@ const table = (header: string[], rows: string[][], rightFrom: number) => {
   return lines;
 };
 
-/** The pose check's lines for a workload (the same on every case of it: read from the first) */
+/** The pose check's lines for a workload (the same on every case of it: read from the first;
+ * the engine's from an engine case) */
 export const formatPoseCheck = (results: AnimationBenchResult[]) => {
   const summary = results.find((r) => r.runs[0]?.summary.poseCheck)?.runs[0].summary;
   if (!summary?.poseCheck) return ['Pose check: none read.'];
   const { exact, workload, poses } = summary.poseCheck;
   const limits = summary.poseCheckLimits;
-  return [
+  const lines = [
     `Pose check against the mixer (${poses} poses): exact eval ${mm(exact.eval)}, eval-direct ${mm(exact.evalDirect)} (bar ${mm(limits.exact)}); ` +
       `the workload's eval ${mm(workload.eval)}, eval-direct ${mm(workload.evalDirect)} (bar ${mm(limits.workload)}).`,
   ];
+  const engine = results.find((r) => r.path === 'engine' && r.runs[0]?.summary.poseCheck)?.runs[0]
+    .summary.poseCheck;
+  if (engine && engine.exact.engine !== null) {
+    const fromEval =
+      engine.workload.engine === null
+        ? 'n/a (the layer plays whole: the evaluator has no per-bone weights)'
+        : `${mm(engine.workload.engine)} (bar ${mm(limits.workload)})`;
+    lines.push(
+      `The engine: exact ${mm(engine.exact.engine)} from the mixer (bar ${mm(limits.exact)}); the workload's from eval (the same method) ${fromEval}.`
+    );
+  }
+  return lines;
 };
 
 /** Whether a pose check is over either bar (the bench fails then: a path doing less work) */
@@ -385,8 +437,9 @@ export const isPoseCheckOver = (summary: AnimationBenchSummary) => {
   if (!check) return true;
   const limits = summary.poseCheckLimits;
   return (
-    Math.max(check.exact.eval, check.exact.evalDirect) > limits.exact ||
-    Math.max(check.workload.eval, check.workload.evalDirect) > limits.workload
+    Math.max(check.exact.eval, check.exact.evalDirect, check.exact.engine ?? 0) > limits.exact ||
+    Math.max(check.workload.eval, check.workload.evalDirect, check.workload.engine ?? 0) >
+      limits.workload
   );
 };
 
@@ -406,6 +459,7 @@ export const formatWorkloadTable = (results: AnimationBenchResult[]) => {
       fixed(f.animMs, 3),
       fixed(f.matricesMs, 3),
       `${fixed(f.perCharacterUs, 1)} (${fixed(low, 1)}-${fixed(high, 1)})`,
+      fixed(f.driveMs, 3),
       `${fixed(f.cpuMs)} / ${fixed(f.cpuP90Ms)}`,
       base === undefined ? '—' : fixed(f.cpuMs - base),
       fixed(f.panelCpuMs),
@@ -413,6 +467,7 @@ export const formatWorkloadTable = (results: AnimationBenchResult[]) => {
       `${fixed(f.gcPerSecond, 1)} / ${fixed(f.gcMsPerSecond, 2)}`,
       fixed(f.collectedMBPerSecond, 2),
       fixed(f.animationBytesPerFrame, 0),
+      fixed(f.engineBytesPerFrame, 0),
     ];
   });
   return table(
@@ -422,13 +477,15 @@ export const formatWorkloadTable = (results: AnimationBenchResult[]) => {
       'Anim ms',
       'Matrices ms',
       'Per character µs (runs)',
+      'Drive ms',
       'CPU frame mean / p90 ms',
       'Over static ms',
       'CPU panel ms',
       'GPU panel ms',
       'GCs/s / GC ms/s',
       'Page collected MB/s',
-      'Animation allocates B/frame',
+      'Scene code allocates B/frame',
+      'Engine animation allocates B/frame',
     ],
     rows,
     2
@@ -472,5 +529,38 @@ export const formatVerdict = (results: AnimationBenchResult[]) => {
       ? `Verdict: p380 D1 stands (eval at most ${fixed(VERDICT_SHARE * 100, 0)} % of the mixer a character, allocating at most ${VERDICT_EXTRA_BYTES_PER_CHARACTER} B a character a frame over the static path).`
       : `Verdict: eval isn't clearly cheaper (over ${fixed(VERDICT_SHARE * 100, 0)} % of the mixer a character, or allocating over ${VERDICT_EXTRA_BYTES_PER_CHARACTER} B a character a frame over the static path): p380 D1 goes back to the user.`
   );
+  return { lines, stands };
+};
+
+/**
+ * The verdict on the engine (p382 Phase 5) for a workload: at its largest count with both, the
+ * engine's cost per character against the spike's `eval-direct` (`ENGINE_VERDICT_SHARE`), and what
+ * its animation allocates from its own system over the static path's; the driver's allocations
+ * (the API's calls) reported apart.
+ */
+export const formatEngineVerdict = (results: AnimationBenchResult[]) => {
+  const at = (count: number, path: AnimationBenchPath) =>
+    combineRuns(results.find((r) => r.count === count && r.path === path)?.runs ?? []);
+  const counts = [...new Set(results.map((r) => r.count))].sort((a, b) => b - a);
+  const count = counts.find((n) => at(n, 'engine') && at(n, 'eval-direct'));
+  if (count === undefined) {
+    return { lines: ['Engine verdict: needs the engine and eval-direct paths.'], stands: null };
+  }
+  const engine = at(count, 'engine')!;
+  const direct = at(count, 'eval-direct')!;
+  const still = at(count, 'static');
+  const share = engine.perCharacterUs / direct.perCharacterUs;
+  const extraPerCharacter =
+    (engine.engineBytesPerFrame - (still?.engineBytesPerFrame ?? 0)) / count;
+  const stands =
+    share <= ENGINE_VERDICT_SHARE && extraPerCharacter <= VERDICT_EXTRA_BYTES_PER_CHARACTER;
+  const lines = [
+    `engine at ${count}: ${fixed(engine.perCharacterUs, 1)} µs a character against eval-direct's ${fixed(direct.perCharacterUs, 1)} µs (${fixed(share * 100, 0)} %)`,
+    `The engine's animation allocates ${fixed(engine.engineBytesPerFrame, 0)} B a frame from its system (${fixed(extraPerCharacter, 2)} B a character over static, sampled); ` +
+      `the driver's weight writes ${fixed(engine.driveMs, 3)} ms and ${fixed(engine.animationBytesPerFrame / count, 1)} B a character a frame`,
+    stands
+      ? `Engine verdict: within ${fixed((ENGINE_VERDICT_SHARE - 1) * 100, 0)} % of eval-direct a character, its evaluator allocating at most ${VERDICT_EXTRA_BYTES_PER_CHARACTER} B a character a frame.`
+      : `Engine verdict: over ${fixed((ENGINE_VERDICT_SHARE - 1) * 100, 0)} % of eval-direct a character, or allocating: find the gap before Phase 5 ends.`,
+  ];
   return { lines, stands };
 };

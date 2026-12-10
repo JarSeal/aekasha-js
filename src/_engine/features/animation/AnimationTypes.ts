@@ -112,10 +112,10 @@ export type AnimationData = {
   readonly meshEntityIds: readonly number[];
   /** 10 floats per bone: its local translation, rotation and scale, as the rig's `restTRS`. */
   readonly pose: Float32Array;
-  /** 16 floats per bone (column-major): its matrix from `pose` in the instance root's space, as
-   * written into the bone's `matrixWorld` (the skinned meshes bind in that space, so the root's
-   * own transform places them) and the pieces' poses are made from. A bone's world matrix is the
-   * root's world matrix × this. */
+  /** 16 floats per bone (column-major): its matrix from `pose` in the instance root's space, which
+   * the bone's `matrixWorld` is a view of (its `elements` a `Float32Array` on these floats; the
+   * skinned meshes bind in that space, so the root's own transform places them) and the pieces'
+   * poses are made from. A bone's world matrix is the root's world matrix × this. */
   readonly worldMatrices: Float32Array;
   /** The morph target weights from the clips, in the rig's `restWeights` layout: each skinned
    * mesh with morph targets shows its node's as its `morphTargetInfluences`. */

@@ -1,6 +1,6 @@
 import { describe, expect, test, vi } from 'vitest';
 import { ECSWorld } from '../../kernel/ecs/ECS';
-import { getPhysicsPresentationAdvance, physicsInterpolationSystem } from './PhysicsInterpolation';
+import { physicsInterpolationSystem, readPhysicsPresentationAdvance } from './PhysicsInterpolation';
 import { getPhysicsState } from './PhysicsState';
 
 // The stepper's clock, in steps, and its epoch (a new world or a restore bumps it)
@@ -23,10 +23,12 @@ describe("physics' presentation clock (p380 D4)", () => {
       timestepRatio: STEP,
     });
     const world = new ECSWorld({ id: 'presentationClock', maxEntities: 4 });
+    const out = new Float64Array(1);
     const frame = (clock: number) => {
       sim.clock = clock;
       physicsInterpolationSystem(world);
-      return getPhysicsPresentationAdvance(world)!;
+      expect(readPhysicsPresentationAdvance(world, out)).toBe(true);
+      return out[0];
     };
     expect(frame(10)).toBe(0);
     expect(frame(11.5)).toBeCloseTo(1.5 * STEP, 9);
@@ -37,11 +39,11 @@ describe("physics' presentation clock (p380 D4)", () => {
     expect(frame(0)).toBe(0);
     expect(frame(1)).toBeCloseTo(STEP, 9);
 
-    // Not stepping: null, the frame's delta is used
+    // Not stepping: none, the frame's delta is used
     getPhysicsState().worldStepEnabled = false;
-    expect(getPhysicsPresentationAdvance(world)).toBeNull();
+    expect(readPhysicsPresentationAdvance(world, out)).toBe(false);
     getPhysicsState().worldStepEnabled = true;
     getPhysicsState().enabled = false;
-    expect(getPhysicsPresentationAdvance(world)).toBeNull();
+    expect(readPhysicsPresentationAdvance(world, out)).toBe(false);
   });
 });
