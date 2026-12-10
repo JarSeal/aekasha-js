@@ -1,29 +1,14 @@
 import * as THREE from 'three/webgpu';
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
 import { DEFAULT_ECS_WORLD_ID, ECSWorld } from '../../../kernel/ecs/ECS';
-import { ComponentType } from '../../../kernel/ecs/ECSCoreComponents';
-import { viewBoneMatrices } from '../AnimationEvaluate';
-import type { TransferableAnimation } from '../AnimationGLTF';
 import {
   onAnimationNotify,
   registerClipNotifies,
   unregisterClipNotifies,
 } from '../AnimationNotifies';
-import {
-  createAnimationPlayer,
-  onAnimationClipEvent,
-  PLAYBACK,
-  playClip,
-} from '../AnimationPlayer';
-import { animationRuntime } from '../AnimationRuntime';
-import {
-  animationSystem,
-  getAnimationInstances,
-  setAnimationRuntime,
-  trackAnimationInstance,
-} from '../AnimationSystem';
+import { onAnimationClipEvent, PLAYBACK, playClip } from '../AnimationPlayer';
+import { animationSystem, getAnimationInstances, setAnimationRuntime } from '../AnimationSystem';
 import type { AnimationClipEvent, AnimationData } from '../AnimationTypes';
-import { CLIP_INTERPOLATION, CLIP_TRACK_PATH, writeClipBuffer } from '../ClipFormat';
 import {
   clearAnimationGraph,
   defineAnimGraph,
@@ -32,7 +17,18 @@ import {
   setAnimationGraphAsync,
 } from './AnimGraphApi';
 import type { CharacterObject } from '../../character/CharacterTypes';
-import type { AnimGraphDef } from './AnimGraphTypes';
+import type { AnimGraphDef, AnimTransitionKind } from './AnimGraphTypes';
+import {
+  ARM,
+  createGraphTestInstance,
+  getTestBoneAngle,
+  GRAPH_TEST_CLIPS,
+  graphTestRuntime,
+  LEG,
+  SPINE,
+  turn,
+} from './AnimGraphTestRig';
+import { isInertializing } from './Inertialization';
 
 const warn = vi.hoisted(() => vi.fn());
 vi.mock(import('../../../utils/Logger'), async (importOriginal) => ({
@@ -40,105 +36,14 @@ vi.mock(import('../../../utils/Logger'), async (importOriginal) => ({
   lwarn: warn,
 }));
 
-const turn = (degrees: number, axis: [number, number, number] = [0, 0, 1]) =>
-  new THREE.Quaternion()
-    .setFromAxisAngle(new THREE.Vector3(...axis), (degrees * Math.PI) / 180)
-    .toArray();
-
-/** A clip turning one bone about z from `from` to `to` degrees over `duration` seconds */
-const turning = (name: string, bone: number, from: number, to: number, duration = 1) => ({
-  name,
-  buffer: writeClipBuffer([
-    {
-      target: bone,
-      path: CLIP_TRACK_PATH.ROTATION,
-      interpolation: CLIP_INTERPOLATION.LINEAR,
-      times: Float32Array.of(0, duration),
-      values: Float32Array.of(...turn(from), ...turn(to)),
-    },
-  ]),
-});
-
-const [SPINE, ARM, LEG] = [1, 2, 3];
-
-/** root → spine → arm, and a leg off the root. Each clip turns one bone, so the pose tells which
- * clip played and where: `walk` the leg 0-90° in 1 s, `run` in 0.5 s, `idle` the leg -10° held,
- * `jump` the spine 0-60° once in 1 s, `wave` the arm 45° held, `lean` the spine 20° held */
-const CHARACTER: TransferableAnimation = {
-  rig: {
-    names: ['root', 'spine', 'arm', 'leg'],
-    nodeIndices: Int32Array.of(1, 2, 3, 4),
-    parents: Int16Array.of(-1, 0, 1, 0),
-    restTRS: Float32Array.of(
-      ...[0, 1, 0, 0, 0, 0, 1, 1, 1, 1],
-      ...[0, 0.3, 0, 0, 0, 0, 1, 1, 1, 1],
-      ...[0.2, 0.2, 0, 0, 0, 0, 1, 1, 1, 1],
-      ...[0.1, -0.5, 0, 0, 0, 0, 1, 1, 1, 1]
-    ),
-    morphOffsets: new Uint16Array(5),
-    restWeights: new Float32Array(0),
-  },
-  skins: [],
-  primitiveNodes: new Int16Array(0),
-  primitiveAnchors: new Int16Array(0),
-  clips: [
-    turning('idle', LEG, -10, -10),
-    turning('walk', LEG, 0, 90),
-    turning('run', LEG, 0, 90, 0.5),
-    turning('jump', SPINE, 0, 60),
-    turning('wave', ARM, 45, 45),
-    turning('lean', SPINE, 20, 20),
-  ],
-  warnings: [],
-};
-
-const CLIPS = { idle: 'idle', walk: 'walk', run: 'run', jump: 'jump', wave: 'wave', lean: 'lean' };
-
 const world = new ECSWorld({ id: DEFAULT_ECS_WORLD_ID, maxEntities: 32 });
 let entityId = -1;
 let data: AnimationData;
 let root: THREE.Group;
 
-const createInstance = () => {
-  const id = world.createEntity();
-  root = new THREE.Group();
-  const { rig } = CHARACTER;
-  const bones = rig.names.map(() => new THREE.Bone());
-  const instance: AnimationData = {
-    importId: 'character',
-    root,
-    rig,
-    bones,
-    skeletons: [new THREE.Skeleton(bones)],
-    meshEntityIds: [],
-    pose: rig.restTRS.slice(),
-    worldMatrices: new Float32Array(64),
-    morphWeights: new Float32Array(0),
-    morphMeshes: [],
-    pieces: [],
-    hasWorldPieces: false,
-    rootMatrix: new Float32Array(16),
-    isSimulated: false,
-    stepHistory: null,
-    rootStepPose: new Float64Array(7),
-    player: createAnimationPlayer(),
-  };
-  viewBoneMatrices(bones, instance.worldMatrices);
-  world.addComponent(id, ComponentType.OBJECT3D, { value: root, _lastVersion: 0 });
-  world.addComponent(id, ComponentType.ANIMATION, instance);
-  trackAnimationInstance(id, world);
-  return { id, instance };
-};
-
 beforeEach(() => {
-  setAnimationRuntime({
-    ...animationRuntime,
-    findClip: (importId, name) => {
-      const clip = CHARACTER.clips.find((candidate) => candidate.name === name);
-      return importId === 'character' && clip ? { animation: CHARACTER, clip } : null;
-    },
-  });
-  ({ id: entityId, instance: data } = createInstance());
+  setAnimationRuntime(graphTestRuntime);
+  ({ id: entityId, instance: data, root } = createGraphTestInstance(world));
   warn.mockClear();
 });
 
@@ -153,14 +58,10 @@ const run = (frames: number, dt = 0.25) => {
   for (let i = 0; i < frames; i++) animationSystem(world, dt);
 };
 
-/** A bone's rotation angle in its pose, degrees, signed by its axis' z (the clips turn about z) */
-const angle = (bone: number) => {
-  const q = new THREE.Quaternion().fromArray(data.pose, bone * 10 + 3);
-  const degrees = (2 * Math.acos(Math.min(1, Math.abs(q.w))) * 180) / Math.PI;
-  return q.z * q.w < 0 ? -degrees : degrees;
-};
+/** A bone's rotation angle in the pose, degrees */
+const angle = (bone: number) => getTestBoneAngle(data.pose, bone);
 
-const attach = async (graph: AnimGraphDef, clips: Record<string, string> = CLIPS) => {
+const attach = async (graph: AnimGraphDef, clips: Record<string, string> = GRAPH_TEST_CLIPS) => {
   expect(await setAnimationGraphAsync(entityId, graph, { clips })).toBe(true);
 };
 
@@ -373,6 +274,105 @@ describe('the graph machine', () => {
   });
 });
 
+describe('INERTIALIZE and FROZEN switches', () => {
+  /** idle (the leg at -10°) and walk (the leg 0-90° in 1 s), switched on `go` */
+  const switching = (kind: AnimTransitionKind, duration: number) =>
+    defineAnimGraph({
+      facts: { go: { type: 'BOOL' }, fast: { type: 'BOOL' } },
+      layers: [
+        {
+          name: 'base',
+          entry: 'idle',
+          states: [
+            { name: 'idle', motion: { slot: 'idle' } },
+            { name: 'walk', motion: { slot: 'walk' } },
+            { name: 'run', motion: { slot: 'run' } },
+          ],
+          transitions: [
+            { from: 'idle', to: 'walk', when: 'go', duration, kind },
+            { from: 'walk', to: 'run', when: 'fast', duration: 0.5 },
+          ],
+        },
+      ],
+    });
+
+  test('INERTIALIZE: the target alone at once, the old pose decayed off it over the duration', async () => {
+    await attach(switching('INERTIALIZE', 0.5));
+    run(1);
+    expect(angle(LEG)).toBeCloseTo(-10, 3);
+    setAnimationFact(entityId, 'go', true);
+    run(1);
+    expect(getAnimState(entityId, 'base')).toBe('walk');
+    expect(weights()).toEqual([1]);
+    // walk at phase 0 (0°) under half the -10° offset (the quintic half way at half the time)
+    expect(angle(LEG)).toBeCloseTo(-5, 3);
+    run(1);
+    // The offset gone: walk alone, 0.25 s in
+    expect(angle(LEG)).toBeCloseTo(22.5, 3);
+  });
+
+  test('FROZEN: the last pose held still and faded out over the target', async () => {
+    await attach(switching('FROZEN', 1));
+    run(1);
+    setAnimationFact(entityId, 'go', true);
+    run(1);
+    expect(weights()).toEqual([1]);
+    // 0.75 of the held -10° over walk's 0°
+    expect(angle(LEG)).toBeCloseTo(-7.5, 1);
+    run(1);
+    // Half of it over walk's 22.5°
+    expect(angle(LEG)).toBeCloseTo(6.25, 1);
+    run(2);
+    expect(angle(LEG)).toBeCloseTo(67.5, 3);
+  });
+
+  test('a crossfade mid-inertialization: the offset decays on over the blend', async () => {
+    await attach(switching('INERTIALIZE', 1));
+    run(1);
+    setAnimationFact(entityId, 'go', true);
+    run(1);
+    setAnimationFact(entityId, 'fast', true);
+    run(1);
+    expect(getAnimState(entityId, 'base')).toBe('run');
+    expect(weights()).toEqual([1, 0]);
+    // walk alone (run at 0) at 0.25 s, the offset at 0.5 s of its 1 s
+    expect(angle(LEG)).toBeCloseTo(22.5 - 5, 2);
+    run(3);
+    expect(isInertializing(data.graph!.layers[0].inertia)).toBe(false);
+  });
+
+  test("a layer's switch leaves the bones out of its mask alone", async () => {
+    await attach(
+      defineAnimGraph({
+        facts: { waving: { type: 'BOOL' } },
+        masks: { upperBody: [{ bone: 'spine', weight: 1 }] },
+        layers: [
+          { name: 'base', entry: 'walk', states: [{ name: 'walk', motion: { slot: 'walk' } }] },
+          {
+            name: 'upper',
+            mask: 'upperBody',
+            entry: 'wave',
+            states: [
+              { name: 'wave', motion: { slot: 'wave' } },
+              { name: 'rest', motion: { slot: 'lean' } },
+            ],
+            transitions: [
+              { from: 'wave', to: 'rest', when: '!waving', duration: 0.5, kind: 'INERTIALIZE' },
+            ],
+          },
+        ],
+      })
+    );
+    setAnimationFact(entityId, 'waving', true);
+    run(1);
+    setAnimationFact(entityId, 'waving', false);
+    run(1);
+    // The arm half way from its 45° to the rest pose; the leg walks on, untouched
+    expect(angle(ARM)).toBeCloseTo(22.5, 3);
+    expect(angle(LEG)).toBeCloseTo(22.5, 3);
+  });
+});
+
 describe('the layers', () => {
   const UPPER = defineAnimGraph({
     facts: { waving: { type: 'BOOL' }, leaning: { type: 'NUMBER' } },
@@ -452,11 +452,11 @@ describe('the graph and its instance', () => {
   });
 
   test('a later call wins; a deleted entity resolves false', async () => {
-    const first = setAnimationGraphAsync(entityId, LOCOMOTION, { clips: CLIPS });
-    const second = setAnimationGraphAsync(entityId, LOCOMOTION, { clips: CLIPS });
+    const first = setAnimationGraphAsync(entityId, LOCOMOTION, { clips: GRAPH_TEST_CLIPS });
+    const second = setAnimationGraphAsync(entityId, LOCOMOTION, { clips: GRAPH_TEST_CLIPS });
     expect(await first).toBe(false);
     expect(await second).toBe(true);
-    const third = setAnimationGraphAsync(entityId, LOCOMOTION, { clips: CLIPS });
+    const third = setAnimationGraphAsync(entityId, LOCOMOTION, { clips: GRAPH_TEST_CLIPS });
     clearAnimationGraph(entityId);
     expect(await third).toBe(false);
     expect(data.graph).toBeNull();
@@ -470,18 +470,22 @@ describe('the graph and its instance', () => {
       `setAnimationGraphAsync: entity ${entityId}: no clip for the slot(s) walk, run, jump`
     );
     expect(
-      await setAnimationGraphAsync(entityId, LOCOMOTION, { clips: { ...CLIPS, run: 'sprint' } })
+      await setAnimationGraphAsync(entityId, LOCOMOTION, {
+        clips: { ...GRAPH_TEST_CLIPS, run: 'sprint' },
+      })
     ).toBe(false);
     expect(warn.mock.calls.at(-1)![0]).toContain('no clip "sprint"');
     const broken: AnimGraphDef = {
       ...LOCOMOTION,
       layers: [{ ...LOCOMOTION.layers[0], entry: 'x' }],
     };
-    expect(await setAnimationGraphAsync(entityId, broken, { clips: CLIPS })).toBe(false);
+    expect(await setAnimationGraphAsync(entityId, broken, { clips: GRAPH_TEST_CLIPS })).toBe(false);
     expect(warn.mock.calls.at(-1)![0]).toContain("layers[0].entry: no AnimState 'x'");
     expect(data.graph ?? null).toBeNull();
     data.isSimulated = true;
-    expect(await setAnimationGraphAsync(entityId, LOCOMOTION, { clips: CLIPS })).toBe(false);
+    expect(await setAnimationGraphAsync(entityId, LOCOMOTION, { clips: GRAPH_TEST_CLIPS })).toBe(
+      false
+    );
   });
 
   test('setAnimationFact checks the name and the type, warning once', async () => {
@@ -501,9 +505,9 @@ describe('the graph and its instance', () => {
       id: 'hero',
       controller: { kind: 'DYNAMIC_CHARACTER', tick: () => {}, state },
     } as unknown as CharacterObject;
-    expect(await setAnimationGraphAsync(entityId, LOCOMOTION, { clips: CLIPS, character })).toBe(
-      true
-    );
+    expect(
+      await setAnimationGraphAsync(entityId, LOCOMOTION, { clips: GRAPH_TEST_CLIPS, character })
+    ).toBe(true);
     run(1);
     expect(getAnimState(entityId, 'base')).toBe('idle');
     state.relVelocity.x = 2;

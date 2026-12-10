@@ -23,17 +23,24 @@ import { ANIM_VALUE_KIND } from './AnimGraphSeam';
 import { createBlend1D, createBlend2D, type Blend1D, type Blend2D } from './BlendSpace';
 
 /**
- * The built-in values a condition reads, per layer: the active AnimState's time in it (seconds)
- * and its normalized phase.
+ * The built-in values a condition reads, per layer: the active AnimState's time in it (seconds),
+ * its normalized phase and the last marker of its sync group passed (a marker's index in the
+ * graph's `markerNames`, -1 for none).
  * @internal
  */
-export const ANIM_BUILTINS = ['timeInState', 'phase'] as const;
+export const ANIM_BUILTINS = ['timeInState', 'phase', 'syncMarker'] as const;
 
 /**
  * What an AnimState plays.
  * @internal
  */
 export const ANIM_MOTION = { CLIP: 0, BLEND_1D: 1, BLEND_2D: 2 } as const;
+
+/**
+ * How a row switches (`AnimTransitionKind`), as a compiled row holds it.
+ * @internal
+ */
+export const ANIM_TRANSITION_KIND = { CROSSFADE: 0, INERTIALIZE: 1, FROZEN: 2 } as const;
 
 /**
  * A Transition table row, compiled.
@@ -49,6 +56,8 @@ export type CompiledAnimTransition = {
   /** Its condition, or null: it holds. */
   readonly condition: AnimConditionProgram | null;
   readonly duration: number;
+  /** {@link ANIM_TRANSITION_KIND}'s kind. */
+  readonly kind: number;
   readonly priority: number;
   readonly minTimeInState: number;
   /** The phase its AnimState must have reached, -1 for none. */
@@ -78,6 +87,20 @@ export type CompiledAnimState = {
   /** The Vars its entry sets, and their values. */
   readonly onEnterSlots: Int32Array;
   readonly onEnterValues: Float64Array;
+  /** Its sync group's index in the graph's `syncGroups`, -1 for none. */
+  readonly syncGroup: number;
+};
+
+/**
+ * A sync group, compiled.
+ * @internal
+ */
+export type CompiledSyncGroup = {
+  readonly name: string;
+  /** Its markers' names in their order in a cycle. */
+  readonly markers: readonly string[];
+  /** Each marker's index in the graph's `markerNames`. */
+  readonly markerIds: Int16Array;
 };
 
 /**
@@ -124,6 +147,10 @@ export type CompiledAnimGraph = {
   readonly timerSlots: Int32Array;
   readonly timeInStateSlot: number;
   readonly phaseSlot: number;
+  readonly syncMarkerSlot: number;
+  readonly syncGroups: readonly CompiledSyncGroup[];
+  /** Every sync group's marker names, each once: what `syncMarker` compares with. */
+  readonly markerNames: readonly string[];
   /** The clip slots the AnimStates and additive references name, in their first use's order. */
   readonly slots: readonly string[];
   readonly layers: readonly CompiledAnimLayer[];
@@ -212,14 +239,34 @@ const compileGraph = (def: AnimGraphDef): CompiledAnimGraph => {
     else if (v.type === 'TIMER') addValue(path, name, ANIM_VALUE_KIND.TIMER, 0);
     else problem(path, `unknown type '${(v as { type: string }).type}'`);
   }
+
+  // The sync groups, and their markers' names for `syncMarker`
+  const markerNames: string[] = [];
+  const syncGroupIndex = new Map<string, number>();
+  const syncGroups = Object.entries(def.syncGroups ?? {}).map(([name, group], g) => {
+    const path = `syncGroups.${name}`;
+    syncGroupIndex.set(name, g);
+    if (!group.markers.length) problem(`${path}.markers`, 'a sync group needs a marker');
+    if (new Set(group.markers).size !== group.markers.length) {
+      problem(`${path}.markers`, 'a marker is there twice');
+    }
+    const markerIds = Int16Array.from(group.markers, (marker) => {
+      let id = markerNames.indexOf(marker);
+      if (id < 0) id = markerNames.push(marker) - 1;
+      return id;
+    });
+    return { name, markers: group.markers, markerIds };
+  });
+
   const timeInStateSlot = valueNames.length;
   const phaseSlot = timeInStateSlot + 1;
+  const syncMarkerSlot = timeInStateSlot + 2;
   for (const name of ANIM_BUILTINS) {
     valueSlots.set(name, valueNames.length);
     valueNames.push(name);
     kinds.push(ANIM_VALUE_KIND.BUILTIN);
-    enumNames.push(null);
-    initial.push(0);
+    enumNames.push(name === 'syncMarker' ? markerNames : null);
+    initial.push(name === 'syncMarker' ? -1 : 0);
   }
 
   /** A numeric Fact's or Var's slot (a built-in or a bool too where allowed), else -1 and a
@@ -319,6 +366,13 @@ const compileGraph = (def: AnimGraphDef): CompiledAnimGraph => {
       problem(`${path}.motion`, 'a motion is `{ slot }`, `{ blend1D }` or `{ blend2D }`');
     }
 
+    const loop = state.loop ?? 'LOOP';
+    let syncGroup = -1;
+    if (state.sync !== undefined) {
+      syncGroup = syncGroupIndex.get(state.sync) ?? -1;
+      if (syncGroup < 0) problem(`${path}.sync`, `no sync group '${state.sync}'`);
+      if (loop === 'PING_PONG') problem(`${path}.sync`, "a PING_PONG AnimState can't be synced");
+    }
     const speed = state.speed ?? 1;
     const speedSlot = typeof speed === 'string' ? numericSlot(`${path}.speed`, speed, false) : -1;
     const onEnterSlots: number[] = [];
@@ -342,9 +396,10 @@ const compileGraph = (def: AnimGraphDef): CompiledAnimGraph => {
       ySlot,
       speed: typeof speed === 'number' ? speed : 1,
       speedSlot,
-      loop: state.loop ?? 'LOOP',
+      loop,
       onEnterSlots: Int32Array.from(onEnterSlots),
       onEnterValues: Float64Array.from(onEnterValues),
+      syncGroup,
     };
   };
 
@@ -393,15 +448,18 @@ const compileGraph = (def: AnimGraphDef): CompiledAnimGraph => {
       if (row.exitPhase !== undefined && !(row.exitPhase >= 0 && row.exitPhase <= 1)) {
         problem(`${rowPath}.exitPhase`, 'a phase is 0-1');
       }
-      if (row.kind !== undefined && row.kind !== 'CROSSFADE') {
-        problem(`${rowPath}.kind`, `unknown kind '${row.kind as string}'`);
-      }
+      const kindName = row.kind ?? 'CROSSFADE';
+      const kind = Object.prototype.hasOwnProperty.call(ANIM_TRANSITION_KIND, kindName)
+        ? ANIM_TRANSITION_KIND[kindName]
+        : undefined;
+      if (kind === undefined) problem(`${rowPath}.kind`, `unknown kind '${row.kind as string}'`);
       const compiledRow: CompiledAnimTransition = {
         index: t,
         isAny,
         to,
         condition: row.when === undefined ? null : compileCondition(`${rowPath}.when`, row.when),
         duration: row.duration,
+        kind: kind ?? ANIM_TRANSITION_KIND.CROSSFADE,
         priority: row.priority ?? 0,
         minTimeInState: row.minTimeInState ?? 0,
         exitPhase: row.exitPhase ?? -1,
@@ -459,6 +517,9 @@ const compileGraph = (def: AnimGraphDef): CompiledAnimGraph => {
     ),
     timeInStateSlot,
     phaseSlot,
+    syncMarkerSlot,
+    syncGroups,
+    markerNames,
     slots,
     layers,
     stackSize,

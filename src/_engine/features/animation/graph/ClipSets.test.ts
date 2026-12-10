@@ -1,0 +1,294 @@
+import type * as THREE from 'three/webgpu';
+import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
+import { DEFAULT_ECS_WORLD_ID, ECSWorld } from '../../../kernel/ecs/ECS';
+import { getRandomStream, resetRandomStreams } from '../../../utils/RandomStreams';
+import { onAnimationNotify, unregisterClipNotifies } from '../AnimationNotifies';
+import { animationSystem, getAnimationInstances, setAnimationRuntime } from '../AnimationSystem';
+import type { AnimationData } from '../AnimationTypes';
+import {
+  defineAnimGraph,
+  defineClipSet,
+  setAnimationClipSet,
+  setAnimationFact,
+  setAnimationGraphAsync,
+  type SetAnimationGraphOptions,
+} from './AnimGraphApi';
+import { LAYER_VALUE } from './AnimGraphSeam';
+import {
+  ARM,
+  createGraphTestInstance,
+  getTestBoneAngle,
+  graphTestRuntime,
+  LEG,
+  SPINE,
+} from './AnimGraphTestRig';
+import {
+  clearClipSetMetadata,
+  getClipMarkers,
+  isSameSlot,
+  resolveClipSlots,
+  type NamedClipSet,
+} from './ClipSets';
+import { isInertializing } from './Inertialization';
+
+const warn = vi.hoisted(() => vi.fn());
+vi.mock(import('../../../utils/Logger'), async (importOriginal) => ({
+  ...(await importOriginal()),
+  lwarn: warn,
+}));
+
+const world = new ECSWorld({ id: DEFAULT_ECS_WORLD_ID, maxEntities: 32 });
+let entityId = -1;
+let data: AnimationData;
+let root: THREE.Group;
+
+beforeEach(() => {
+  setAnimationRuntime(graphTestRuntime);
+  ({ id: entityId, instance: data, root } = createGraphTestInstance(world));
+  warn.mockClear();
+});
+
+afterEach(() => {
+  world.deleteEntity(entityId);
+  getAnimationInstances(world).entityIds.length = 0;
+  getAnimationInstances(world).data.length = 0;
+  clearClipSetMetadata();
+  unregisterClipNotifies({ importId: 'character', name: 'walk' });
+  root.removeFromParent();
+});
+
+const run = (frames: number, dt = 0.25) => {
+  for (let i = 0; i < frames; i++) animationSystem(world, dt);
+};
+
+const angle = (bone: number) => getTestBoneAngle(data.pose, bone);
+const base = () => data.graph!.layers[0];
+
+/** idle and walk, on `go` */
+const GRAPH = defineAnimGraph({
+  facts: { go: { type: 'BOOL' } },
+  layers: [
+    {
+      name: 'base',
+      entry: 'idle',
+      states: [
+        { name: 'idle', motion: { slot: 'idle' } },
+        { name: 'walk', motion: { slot: 'walk' } },
+      ],
+      transitions: [
+        { from: 'idle', to: 'walk', when: 'go', duration: 0 },
+        { from: 'walk', to: 'idle', when: '!go', duration: 0 },
+      ],
+    },
+  ],
+});
+
+const attach = async (opts: SetAnimationGraphOptions) => {
+  expect(await setAnimationGraphAsync(entityId, GRAPH, opts)).toBe(true);
+};
+
+describe('the slots', () => {
+  const set = (name: string, clips: NamedClipSet['set']['clips']): NamedClipSet => ({
+    name,
+    set: { clips },
+  });
+
+  test('resolved through the sets, the last first, then the clips', () => {
+    const slots = resolveClipSlots(
+      ['idle', 'walk'],
+      { idle: 'idle', walk: 'walk' },
+      [set('base', { idle: 'wave' }), set('mood', { idle: { importId: 'other', name: 'lean' } })],
+      'character'
+    );
+    expect(slots).toEqual([
+      [{ importId: 'other', name: 'lean', weight: 1 }],
+      [{ importId: 'character', name: 'walk', weight: 1 }],
+    ]);
+  });
+
+  test('variants with their weights; what a slot lacks', () => {
+    const slots = resolveClipSlots(
+      ['idle'],
+      undefined,
+      [
+        set('base', {
+          idle: { variants: [{ clip: 'idle', weight: 3 }, { clip: { clip: 'wave' } }] },
+        }),
+      ],
+      'character'
+    );
+    expect(slots).toEqual([
+      [
+        { importId: 'character', name: 'idle', weight: 3 },
+        { importId: 'character', name: 'wave', weight: 1 },
+      ],
+    ]);
+    expect(
+      resolveClipSlots(
+        ['idle', 'walk', 'run'],
+        undefined,
+        [set('base', { idle: { variants: [] }, run: { variants: [{ clip: 'run', weight: 0 }] } })],
+        'character'
+      )
+    ).toBe(
+      'no clip for the slot(s) walk; the slot idle has no variant; a variant of the slot run is weighted 0'
+    );
+  });
+
+  test('two resolutions compared by clip and weight', () => {
+    const a = [{ importId: 'character', name: 'idle', weight: 1 }];
+    expect(isSameSlot(a, [{ ...a[0] }])).toBe(true);
+    expect(isSameSlot(a, [{ ...a[0], weight: 2 }])).toBe(false);
+    expect(isSameSlot(a, [...a, ...a])).toBe(false);
+  });
+});
+
+describe('an instance’s clip sets', () => {
+  test('the later set over the earlier, over the clips; taken off, the one under shows', async () => {
+    await attach({
+      clips: { idle: 'idle', walk: 'walk' },
+      clipSets: {
+        base: defineClipSet({ clips: { idle: 'wave' } }),
+        mood: defineClipSet({ clips: { idle: 'lean' } }),
+      },
+    });
+    run(1);
+    expect(angle(SPINE)).toBeCloseTo(20, 3);
+    expect(setAnimationClipSet(entityId, 'mood', null)).toBe(true);
+    run(1);
+    expect(angle(SPINE)).toBeCloseTo(0, 3);
+    expect(angle(ARM)).toBeCloseTo(45, 3);
+    expect(setAnimationClipSet(entityId, 'base', null)).toBe(true);
+    run(1);
+    expect(angle(LEG)).toBeCloseTo(-10, 3);
+  });
+
+  test('a swap keeps the phase; swapped back, the same playbacks', async () => {
+    const walking = defineClipSet({ clips: { walk: 'walk' } });
+    await attach({ clips: { idle: 'idle' }, clipSets: { gait: walking } });
+    setAnimationFact(entityId, 'go', true);
+    run(2);
+    const playback = base().playbacks[1][0];
+    expect(base().activePhases[0]).toBeCloseTo(0.25);
+    expect(setAnimationClipSet(entityId, 'gait', defineClipSet({ clips: { walk: 'run' } }))).toBe(
+      true
+    );
+    expect(base().activePhases[0]).toBeCloseTo(0.25);
+    expect(base().playbacks[1][0].clip.name).toBe('run');
+    run(1);
+    // The phase on at run's rate (2 a second): 0.75 of run's turn
+    expect(angle(LEG)).toBeCloseTo(67.5, 3);
+    setAnimationClipSet(entityId, 'gait', walking);
+    expect(base().playbacks[1][0]).toBe(playback);
+  });
+
+  test('a blend inertializes the layers whose shown AnimStates changed', async () => {
+    await attach({ clips: { idle: 'idle', walk: 'walk' } });
+    run(1);
+    // walk isn't shown: no blend
+    setAnimationClipSet(entityId, 'gait', defineClipSet({ clips: { walk: 'run' } }), {
+      blend: 0.5,
+    });
+    expect(base().values[LAYER_VALUE.INERTIALIZE]).toBe(0);
+    setAnimationClipSet(entityId, 'mood', defineClipSet({ clips: { idle: 'wave' } }), {
+      blend: 0.5,
+    });
+    expect(base().values[LAYER_VALUE.INERTIALIZE]).toBe(1);
+    run(1);
+    expect(isInertializing(base().inertia)).toBe(true);
+    // Half way from idle's pose to wave's: the leg from -10° to rest, the arm from rest to 45°
+    expect(angle(LEG)).toBeCloseTo(-5, 3);
+    expect(angle(ARM)).toBeCloseTo(22.5, 3);
+  });
+
+  test('refused, nothing changed: an empty slot, a clip not found, no set by the name', async () => {
+    await attach({ clips: { idle: 'idle' }, clipSets: { base: { clips: { walk: 'walk' } } } });
+    expect(setAnimationClipSet(entityId, 'base', null)).toBe(false);
+    expect(warn).toHaveBeenLastCalledWith(
+      `setAnimationClipSet: entity ${entityId}: no clip for the slot(s) walk.`
+    );
+    expect(setAnimationClipSet(entityId, 'base', { clips: { walk: 'sprint' } })).toBe(false);
+    expect(warn.mock.calls.at(-1)![0]).toContain('no clip "sprint" of "character"');
+    expect(setAnimationClipSet(entityId, 'mood', null)).toBe(false);
+    expect(warn.mock.calls.at(-1)![0]).toContain('no clip set "mood"');
+    expect(data.graph!.clipSets.map(({ name }) => name)).toEqual(['base']);
+    expect(base().playbacks[1][0].clip.name).toBe('walk');
+  });
+});
+
+describe('variants', () => {
+  /** idle again at each end of its clip (1 s), a variant drawn each time */
+  const RESTARTING = defineAnimGraph({
+    facts: {},
+    layers: [
+      {
+        name: 'base',
+        entry: 'idle',
+        states: [{ name: 'idle', motion: { slot: 'idle' } }],
+        transitions: [{ from: 'idle', to: 'idle', exitPhase: 1, duration: 0 }],
+      },
+    ],
+  });
+  const VARIANTS = defineClipSet({
+    clips: { idle: { variants: [{ clip: 'idle' }, { clip: 'wave', weight: 3 }] } },
+  });
+
+  test('one drawn as its AnimState starts, from the stream anim:<id>', async () => {
+    resetRandomStreams();
+    expect(
+      await setAnimationGraphAsync(entityId, RESTARTING, {
+        clipSets: { base: VARIANTS },
+        id: 'hero',
+      })
+    ).toBe(true);
+    const drawn: string[] = [];
+    // The settle draws, then each restart (every 4 frames of 0.25 s)
+    for (let i = 0; i < 6; i++) {
+      run(i ? 4 : 1);
+      drawn.push(base().playbacks[0][0].clip.name);
+    }
+    resetRandomStreams();
+    const stream = getRandomStream('anim:hero');
+    const expected = drawn.map(() => (stream() * 4 < 1 ? 'idle' : 'wave'));
+    expect(drawn).toEqual(expected);
+    expect(new Set(drawn).size).toBe(2);
+  });
+});
+
+describe("the clips' markers and notifies", () => {
+  test("a set's are its clips', registered at its first use; another set's differing warned", async () => {
+    const notifies: string[] = [];
+    const off = onAnimationNotify((event) => notifies.push(`${event.clip}:${event.notify}`));
+    const stepping = defineClipSet({
+      clips: {
+        walk: {
+          clip: 'walk',
+          markers: [
+            { name: 'footR', time: 0.5 },
+            { name: 'footL', time: 0 },
+          ],
+          notifies: [{ name: 'step', time: 0.6 }],
+        },
+      },
+    });
+    await attach({ clips: { idle: 'idle' }, clipSets: { base: stepping } });
+    expect(getClipMarkers('character', 'walk')).toEqual([
+      { name: 'footL', time: 0 },
+      { name: 'footR', time: 0.5 },
+    ]);
+    setAnimationFact(entityId, 'go', true);
+    run(4);
+    expect(notifies).toEqual(['walk:step']);
+    expect(
+      setAnimationClipSet(entityId, 'other', {
+        clips: { walk: { clip: 'walk', notifies: [{ name: 'scuff', time: 0.1 }] } },
+      })
+    ).toBe(true);
+    expect(warn.mock.calls.at(-1)![0]).toContain(
+      'clip set "other": the clip "walk" of "character" has other markers or notifies in another set'
+    );
+    run(4);
+    expect(notifies).toEqual(['walk:step', 'walk:step']);
+    off();
+  });
+});

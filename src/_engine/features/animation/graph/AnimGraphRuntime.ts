@@ -9,6 +9,9 @@
 //    queued as the clip player's), its rows run (the current AnimState's merged with the any-state
 //    rows, by priority: the first that holds fires), and its active AnimStates' clips are sampled
 //    into its pose, each at its AnimState's weight × its blend weight.
+//    Its pose is then finished: an `INERTIALIZE` switch's offsets decayed onto it
+//    (`Inertialization.ts`) or a `FROZEN` switch's held pose faded over it, and kept as its last
+//    output (the next switch's start).
 // 4. The triggers clear, read or not.
 // 5. The layers go over the base by their masks and weights (`PoseLayers.ts`).
 // An AnimState's clips share its normalized phase: each clip's time is the phase × its duration,
@@ -16,9 +19,10 @@
 // blend space's clips stay in step. A layer keeps ACTIVE_STATES AnimStates: a transition puts its
 // target on top at weight 0 (or moves it there from below, its weight and phase kept) and fades it
 // in, the others falling in proportion; past ACTIVE_STATES the oldest is dropped, its weight given
-// to the next. Nothing allocates per frame: the playbacks, poses and weights are made at the
+// to the next; an `INERTIALIZE` or `FROZEN` switch leaves the target alone at once. Nothing
+// allocates per frame: the playbacks, poses and weights are made at the
 // attach, the frame's advance comes from `stepDelta`, and the loops are indexed.
-import { getClipNotifyList, NOTIFY_SPAN } from '../AnimationNotifies';
+import { NOTIFY_SPAN } from '../AnimationNotifies';
 import {
   EVENT_END,
   EVENT_LOOP,
@@ -29,16 +33,10 @@ import {
   stepDelta,
 } from '../AnimationEvaluate';
 import { PLAYBACK } from '../AnimationPlayer';
-import { getAnimationRuntime } from '../AnimationSystem';
-import type {
-  AnimationClipRef,
-  AnimationData,
-  AnimationLoop,
-  ClipPlayback,
-} from '../AnimationTypes';
-import { readClipDuration } from '../ClipFormat';
+import type { AnimationData, AnimationLoop, ClipPlayback } from '../AnimationTypes';
 import {
   accumulateClip,
+  blendPoses,
   createPoseAccumulator,
   POSE_INPUT,
   resetPoseAccumulator,
@@ -46,7 +44,13 @@ import {
 } from '../PoseBlend';
 import type * as THREE from 'three/webgpu';
 import { evaluateCondition } from './AnimCondition';
-import { ANIM_MOTION, compileAnimGraph, type CompiledAnimGraph } from './AnimGraphCompile';
+import {
+  ANIM_MOTION,
+  ANIM_TRANSITION_KIND,
+  compileAnimGraph,
+  type CompiledAnimGraph,
+  type CompiledAnimLayer,
+} from './AnimGraphCompile';
 import {
   ACTIVE_STATES,
   LAYER_VALUE,
@@ -62,54 +66,59 @@ import {
   type CharacterFactSource,
   writeCharacterFacts,
 } from './CharacterFacts';
+import {
+  drawVariant,
+  getLayerVariants,
+  getSlotPlaybacks,
+  isSameSlot,
+  registerClipSetMetadata,
+  resolveClipSlots,
+  type PlaybackBuild,
+  type PlaybackCache,
+  type ResolvedSlot,
+} from './ClipSets';
+import {
+  advanceSyncGroup,
+  getClipPhase,
+  getPhaseRate,
+  getStatePosition,
+  getSyncMarker,
+  setStatePosition,
+  SYNC_PLACE,
+} from './SyncGroups';
 import { lwarn } from '../../../utils/Logger';
+import {
+  applyInertialization,
+  createInertialization,
+  INERTIA_INPUT,
+  isInertializing,
+  startInertialization,
+  stopInertialization,
+} from './Inertialization';
 import { blendLayerPose, createLayerBlendScratch, LAYER_BLEND, LAYER_INPUT } from './PoseLayers';
 
 /** How many rows a settling layer may fire in one frame (an entry state to the current one) */
 const SETTLE_ROWS = 4;
 /** An AnimState fading out under this weight is dropped */
 const MIN_WEIGHT = 1e-4;
-const PLAYBACK_SLOTS = PLAYBACK.DURATION + 1;
 
 const acc = createPoseAccumulator();
 const layerScratch = createLayerBlendScratch();
+/** A `FROZEN` switch's held pose's weight, for `blendPoses` */
+const frozenAmount = new Float64Array(1);
+/** A layer's active AnimStates' phases before the frame's advance */
+const phasesBefore = new Float64Array(ACTIVE_STATES);
 
 // --- The attach ---
 
-const describeRef = (ref: AnimationClipRef) =>
-  typeof ref === 'string' ? `"${ref}"` : `"${ref.name}" of "${ref.importId}"`;
-
-/** A playback of a clip slot's clip for an AnimState (not on the player), or why there's none */
-const createGraphPlayback = (
+/** An additive layer's reference pose: a clip's pose at a time (clamped to the clip), into `out`
+ * (made when null) */
+const sampleReferencePose = (
   data: AnimationData,
-  ref: AnimationClipRef,
-  loop: AnimationLoop,
-  inPlace: boolean
-): ClipPlayback | string => {
-  const importId = typeof ref === 'string' ? data.importId : ref.importId;
-  const name = typeof ref === 'string' ? ref : ref.name;
-  const found = getAnimationRuntime()?.findClip(importId, name);
-  if (!found) return `no clip ${describeRef(ref)} (is the import loaded?)`;
-  const values = new Float64Array(PLAYBACK_SLOTS);
-  values[PLAYBACK.DURATION] = readClipDuration(found.clip.buffer);
-  values[PLAYBACK.DIRECTION] = 1;
-  values[PLAYBACK.SPEED] = 1;
-  return {
-    importId,
-    animation: found.animation,
-    clip: found.clip,
-    notifies: getClipNotifyList(importId, name),
-    bound: null,
-    loop,
-    inPlace,
-    stopping: false,
-    ended: false,
-    values,
-  };
-};
-
-/** An additive layer's reference pose: a clip's pose at a time (clamped to the clip) */
-const sampleReferencePose = (data: AnimationData, playback: ClipPlayback, time: number) => {
+  playback: ClipPlayback,
+  time: number,
+  out: Float32Array | null
+) => {
   const bound = getBoundClip(playback, data);
   const duration = playback.values[PLAYBACK.DURATION];
   resetPoseAccumulator(acc, data.rig);
@@ -117,44 +126,68 @@ const sampleReferencePose = (data: AnimationData, playback: ClipPlayback, time: 
   acc.input[POSE_INPUT.WEIGHT] = 1;
   acc.input[POSE_INPUT.IN_PLACE] = playback.inPlace ? 1 : 0;
   accumulateClip(acc, bound);
-  const pose = new Float32Array(data.rig.restTRS.length);
+  const pose = out ?? new Float32Array(data.rig.restTRS.length);
   resolvePose(acc, pose, new Float32Array(data.rig.restWeights.length));
   return pose;
 };
 
-const attach: AnimGraphRuntime['attach'] = (data, def, { clips, roles, character }) => {
+/** An additive layer's reference clip playback, from the slot's first variant */
+const getReferencePlayback = (
+  build: PlaybackBuild,
+  slots: readonly ResolvedSlot[],
+  layer: CompiledAnimLayer,
+  l: number
+) =>
+  getSlotPlaybacks(
+    build,
+    `${l}/reference`,
+    slots[layer.referenceSlot].slice(0, 1),
+    'ONCE',
+    null
+  )[0] as ClipPlayback | undefined;
+
+/** A playback build's warnings told (a synced clip whose markers make no map) */
+const warnBuild = ({ warnings }: PlaybackBuild) => {
+  for (const warning of warnings) lwarn(`animation graph: ${warning}.`);
+};
+
+const attach: AnimGraphRuntime['attach'] = (data, def, opts) => {
+  const { clips, roles, character } = opts;
   let graph: CompiledAnimGraph;
   try {
     graph = compileAnimGraph(def);
   } catch (error) {
     return (error as Error).message;
   }
-  const missing = graph.slots.filter((slot) => !clips[slot]);
-  if (missing.length) return `no clip for the slot(s) ${missing.join(', ')}`;
+  const clipSets = Object.entries(opts.clipSets ?? {}).map(([name, set]) => ({ name, set }));
+  const slots = resolveClipSlots(graph.slots, clips, clipSets, data.importId);
+  if (typeof slots === 'string') return slots;
+  registerClipSetMetadata(clipSets, data.importId);
 
   const inPlace = data.skeletons.length > 0;
-  const problems = new Set<string>();
-  const playbackFor = (slot: number, loop: AnimationLoop) => {
-    const playback = createGraphPlayback(data, clips[graph.slots[slot]], loop, inPlace);
-    if (typeof playback === 'string') problems.add(playback);
-    return playback;
+  const playbackCache: PlaybackCache = new Map();
+  const build: PlaybackBuild = {
+    cache: playbackCache,
+    inPlace,
+    problems: new Set(),
+    warnings: new Set(),
   };
+  const { problems } = build;
   const { rig } = data;
   const layers = graph.layers.map((layer, l): AnimLayerInstance | null => {
-    const playbacks = layer.states.map((state) =>
-      Array.from(state.slots, (slot) => playbackFor(slot, state.loop))
-    );
+    const variants = getLayerVariants(build, slots, layer, l, graph.syncGroups);
     let reference: Float32Array | null = null;
     if (layer.isAdditive) {
       reference = rig.restTRS;
       if (layer.referenceSlot >= 0) {
-        const playback = playbackFor(layer.referenceSlot, 'ONCE');
-        if (typeof playback !== 'string') {
-          reference = sampleReferencePose(data, playback, layer.referenceTime);
-        }
+        const playback = getReferencePlayback(build, slots, layer, l);
+        if (playback) reference = sampleReferencePose(data, playback, layer.referenceTime, null);
       }
     }
     if (problems.size) return null;
+    const hasFrozen = layer.rows.some((rows) =>
+      rows.some((row) => row.kind === ANIM_TRANSITION_KIND.FROZEN)
+    );
     return {
       layer,
       mask: layer.mask ? getBoneMaskWeights(layer.mask, rig, roles, layer.maskName!) : null,
@@ -164,13 +197,19 @@ const attach: AnimGraphRuntime['attach'] = (data, def, { clips, roles, character
       activeWeights: new Float64Array(ACTIVE_STATES),
       activePhases: new Float64Array(ACTIVE_STATES),
       activeCount: 0,
-      values: new Float64Array(2),
-      playbacks: playbacks as ClipPlayback[][],
+      values: new Float64Array(7),
+      playbacks: variants.map((state) => state.map((options) => options[0])),
+      variants,
       pointWeights: layer.states.map((state) => new Float32Array(state.slots.length).fill(1)),
       lastRow: -1,
+      previous: new Float32Array(rig.restTRS.length),
+      beforePrevious: new Float32Array(rig.restTRS.length),
+      inertia: createInertialization(rig.parents.length),
+      frozen: hasFrozen ? new Float32Array(rig.restTRS.length) : null,
     };
   });
   if (problems.size) return [...problems].join('; ');
+  warnBuild(build);
 
   let characterSource: CharacterFactSource | null = null;
   if (character) {
@@ -186,6 +225,11 @@ const attach: AnimGraphRuntime['attach'] = (data, def, { clips, roles, character
     layers: layers as AnimLayerInstance[],
     morphScratch: new Float32Array(rig.restWeights.length),
     inPlace,
+    clipSets,
+    clips,
+    slots,
+    playbackCache,
+    streamName: `anim:${character?.id ?? opts.id ?? data.importId}`,
     needsSettle: true,
   };
   data.player.playbacks.length = 0;
@@ -218,12 +262,43 @@ const writePointWeights = (
   }
 };
 
-/** Enters an AnimState: its `onEnter` Vars set, its blend weights, the time in it from 0 */
-const startState = (instance: AnimGraphInstance, layer: AnimLayerInstance, stateIndex: number) => {
+/** Draws an AnimState's variants: each clip position with several its clip for this time */
+const drawVariants = (
+  instance: AnimGraphInstance,
+  layer: AnimLayerInstance,
+  stateIndex: number
+) => {
+  const options = layer.variants[stateIndex];
+  const { slots } = layer.layer.states[stateIndex];
+  for (let i = 0; i < options.length; i++) {
+    if (options[i].length < 2) continue;
+    layer.playbacks[stateIndex][i] =
+      options[i][drawVariant(instance.slots[slots[i]], instance.streamName)];
+  }
+};
+
+/** Enters an AnimState: its `onEnter` Vars set, its blend weights, the time in it from 0, and
+ * when it starts afresh (not back from fading out) its variants drawn */
+const startState = (
+  instance: AnimGraphInstance,
+  layer: AnimLayerInstance,
+  stateIndex: number,
+  isFresh: boolean
+) => {
   const { onEnterSlots, onEnterValues } = layer.layer.states[stateIndex];
   for (let i = 0; i < onEnterSlots.length; i++) instance.values[onEnterSlots[i]] = onEnterValues[i];
+  if (isFresh) drawVariants(instance, layer, stateIndex);
   layer.values[LAYER_VALUE.TIME_IN_STATE] = 0;
   writePointWeights(instance, layer, stateIndex);
+};
+
+/** Drops a layer's switches and its history: its next pose is shown as sampled, and kept */
+const clearSwitches = (layer: AnimLayerInstance) => {
+  const { values } = layer;
+  values[LAYER_VALUE.HISTORY] = 0;
+  values[LAYER_VALUE.INERTIALIZE] = 0;
+  values[LAYER_VALUE.FROZEN_WEIGHT] = 0;
+  stopInertialization(layer.inertia);
 };
 
 /** A layer back in its entry AnimState alone */
@@ -234,7 +309,27 @@ const restartLayer = (instance: AnimGraphInstance, layer: AnimLayerInstance) => 
   layer.activeCount = 1;
   layer.values[LAYER_VALUE.FADE_RATE] = 0;
   layer.lastRow = -1;
-  startState(instance, layer, layer.layer.entry);
+  clearSwitches(layer);
+  startState(instance, layer, layer.layer.entry, true);
+};
+
+/** An `INERTIALIZE` or `FROZEN` switch over `duration` seconds from the layer's last output (none
+ * before it has one) */
+const requestSwitch = (layer: AnimLayerInstance, kind: number, duration: number) => {
+  const { values, inertia, frozen } = layer;
+  if (values[LAYER_VALUE.HISTORY] === 0) return;
+  // Each starts from the output as shown, the other's switch in it
+  if (kind === ANIM_TRANSITION_KIND.INERTIALIZE) {
+    inertia.input[INERTIA_INPUT.DURATION] = duration;
+    values[LAYER_VALUE.INERTIALIZE] = 1;
+    values[LAYER_VALUE.FROZEN_WEIGHT] = 0;
+  } else if (frozen) {
+    frozen.set(layer.previous);
+    values[LAYER_VALUE.FROZEN_WEIGHT] = 1;
+    values[LAYER_VALUE.FROZEN_RATE] = 1 / duration;
+    values[LAYER_VALUE.INERTIALIZE] = 0;
+    stopInertialization(inertia);
+  }
 };
 
 /** Removes the active AnimState at `k`, those after it moved down */
@@ -248,19 +343,27 @@ const removeActive = (layer: AnimLayerInstance, k: number) => {
   layer.activeCount--;
 };
 
-/** A transition into an AnimState over `duration` seconds (0: at once, the others dropped) */
+/** A transition into an AnimState over `duration` seconds by its kind (0, `INERTIALIZE` and
+ * `FROZEN`: the others dropped at once) */
 const enterState = (
   instance: AnimGraphInstance,
   layer: AnimLayerInstance,
   stateIndex: number,
-  duration: number
+  duration: number,
+  kind: number
 ) => {
   const { activeStates, activeWeights, activePhases } = layer;
+  const { states } = layer.layer;
+  // The source's point of its sync group's cycle, for a target of the group to land on
+  const source = layer.activeCount - 1;
+  const sourceGroup = source >= 0 ? states[activeStates[source]].syncGroup : -1;
+  const sourcePosition = sourceGroup >= 0 ? getStatePosition(layer, source) : 0;
   let k = -1;
   for (let j = 0; j < layer.activeCount; j++) if (activeStates[j] === stateIndex) k = j;
   let weight = 0;
   let phase = 0;
-  if (k >= 0 && k < layer.activeCount - 1) {
+  const isFadingOut = k >= 0 && k < layer.activeCount - 1;
+  if (isFadingOut) {
     // Fading out: back on top, its weight and phase kept
     weight = activeWeights[k];
     phase = activePhases[k];
@@ -277,7 +380,8 @@ const enterState = (
   activeStates[top] = stateIndex;
   activeWeights[top] = weight;
   activePhases[top] = phase;
-  if (duration > 0 && weight < 1) {
+  const isCrossfade = kind === ANIM_TRANSITION_KIND.CROSSFADE;
+  if (duration > 0 && weight < 1 && isCrossfade) {
     layer.values[LAYER_VALUE.FADE_RATE] = 1 / duration;
   } else {
     activeStates[0] = stateIndex;
@@ -286,7 +390,11 @@ const enterState = (
     layer.activeCount = 1;
     layer.values[LAYER_VALUE.FADE_RATE] = 0;
   }
-  startState(instance, layer, stateIndex);
+  if (duration > 0 && !isCrossfade) requestSwitch(layer, kind, duration);
+  startState(instance, layer, stateIndex, !isFadingOut);
+  if (k < 0 && sourceGroup >= 0 && states[stateIndex].syncGroup === sourceGroup) {
+    setStatePosition(layer, layer.activeCount - 1, sourcePosition, SYNC_PLACE.LAND);
+  }
 };
 
 /** Runs a layer's rows: up to `maxFires` transitions, each from the AnimState the last entered */
@@ -303,6 +411,7 @@ const runRows = (
     const phase = layer.activePhases[top];
     values[graph.timeInStateSlot] = timeInState;
     values[graph.phaseSlot] = phase;
+    values[graph.syncMarkerSlot] = getSyncMarker(layer, graph.syncGroups);
     const rows = layer.layer.rows[layer.activeStates[top]];
     let fired = -1;
     for (let r = 0; r < rows.length; r++) {
@@ -315,7 +424,7 @@ const runRows = (
     }
     if (fired < 0) return;
     const row = rows[fired];
-    enterState(instance, layer, row.to, isSettling ? 0 : row.duration);
+    enterState(instance, layer, row.to, isSettling ? 0 : row.duration, row.kind);
     layer.lastRow = row.index;
   }
 };
@@ -326,23 +435,6 @@ const getClipTime = (phase: number, loop: AnimationLoop, duration: number) => {
   if (loop === 'ONCE') return (phase < 0 ? 0 : phase > 1 ? 1 : phase) * duration;
   const p = phase - 2 * Math.floor(phase / 2);
   return (p <= 1 ? p : 2 - p) * duration;
-};
-
-/** An AnimState's phase rate: its clips' rates (1 / duration) by their blend weights × its speed */
-const getPhaseRate = (
-  instance: AnimGraphInstance,
-  layer: AnimLayerInstance,
-  stateIndex: number
-) => {
-  const state = layer.layer.states[stateIndex];
-  const playbacks = layer.playbacks[stateIndex];
-  const weights = layer.pointWeights[stateIndex];
-  let rate = 0;
-  for (let i = 0; i < playbacks.length; i++) {
-    const duration = playbacks[i].values[PLAYBACK.DURATION];
-    if (duration > 0) rate += weights[i] / duration;
-  }
-  return rate * (state.speedSlot >= 0 ? instance.values[state.speedSlot] : state.speed);
 };
 
 /** Queues a playback's notifies and its loop or end event for its advance from one phase to the
@@ -411,14 +503,31 @@ const advanceLayer = (
     if (layer.activeCount === 1) activeWeights[0] = 1;
   }
 
+  // The phases: a sync group's together, the others each at its own rate
+  const { states } = layer.layer;
+  const count = layer.activeCount;
+  for (let k = 0; k < count; k++) {
+    writePointWeights(instance, layer, activeStates[k]);
+    phasesBefore[k] = activePhases[k];
+  }
+  let synced = 0;
+  for (let k = 0; k < count; k++) {
+    if (synced & (1 << k)) continue;
+    if (states[activeStates[k]].syncGroup >= 0) {
+      synced |= advanceSyncGroup(layer, k, instance.values, dt);
+    } else activePhases[k] += getPhaseRate(layer, activeStates[k], instance.values) * dt;
+    if (states[activeStates[k]].loop === 'ONCE') {
+      const phase = activePhases[k];
+      activePhases[k] = phase < 0 ? 0 : phase > 1 ? 1 : phase;
+    }
+  }
+
   const layerWeight = getLayerWeight(instance, layer);
-  for (let k = 0; k < layer.activeCount; k++) {
+  for (let k = 0; k < count; k++) {
     const stateIndex = activeStates[k];
-    writePointWeights(instance, layer, stateIndex);
-    const from = activePhases[k];
-    let to = from + getPhaseRate(instance, layer, stateIndex) * dt;
-    if (layer.layer.states[stateIndex].loop === 'ONCE') to = to < 0 ? 0 : to > 1 ? 1 : to;
-    activePhases[k] = to;
+    const state = states[stateIndex];
+    const from = phasesBefore[k];
+    const to = activePhases[k];
     const playbacks = layer.playbacks[stateIndex];
     const weights = layer.pointWeights[stateIndex];
     for (let i = 0; i < playbacks.length; i++) {
@@ -426,7 +535,9 @@ const advanceLayer = (
       const weight = layerWeight * activeWeights[k] * weights[i];
       playback.values[PLAYBACK.WEIGHT] = weight;
       if (weight > 0 && to !== from) {
-        queueClipEvents(playback, entityId, from, to, isListening, isNotifying);
+        const clipFrom = getClipPhase(state, playback, from);
+        const clipTo = getClipPhase(state, playback, to);
+        queueClipEvents(playback, entityId, clipFrom, clipTo, isListening, isNotifying);
       }
     }
   }
@@ -446,6 +557,7 @@ const sampleLayer = (
   input[POSE_INPUT.IN_PLACE] = instance.inPlace ? 1 : 0;
   for (let k = 0; k < layer.activeCount; k++) {
     const stateIndex = layer.activeStates[k];
+    const state = layer.layer.states[stateIndex];
     const stateWeight = layer.activeWeights[k];
     const phase = layer.activePhases[k];
     const playbacks = layer.playbacks[stateIndex];
@@ -453,7 +565,8 @@ const sampleLayer = (
     for (let i = 0; i < playbacks.length; i++) {
       const playback = playbacks[i];
       const { values } = playback;
-      values[PLAYBACK.TIME] = getClipTime(phase, playback.loop, values[PLAYBACK.DURATION]);
+      const clipPhase = getClipPhase(state, playback, phase);
+      values[PLAYBACK.TIME] = getClipTime(clipPhase, playback.loop, values[PLAYBACK.DURATION]);
       const weight = stateWeight * weights[i];
       if (!(weight > 0)) continue;
       const bound = playback.bound ?? (playback.bound = getBoundClip(playback, data));
@@ -463,6 +576,50 @@ const sampleLayer = (
     }
   }
   resolvePose(acc, layer.pose, isBase ? data.morphWeights : instance.morphScratch);
+};
+
+/** A layer's sampled pose finished: a switch's offsets or held pose over it, then kept as its last
+ * output (a settle's twice: no velocity) */
+const finishLayerPose = (layer: AnimLayerInstance, dt: number, isSettling: boolean) => {
+  const { values, inertia, pose } = layer;
+  if (values[LAYER_VALUE.INERTIALIZE]) {
+    values[LAYER_VALUE.INERTIALIZE] = 0;
+    const hasVelocity = values[LAYER_VALUE.HISTORY] > 1;
+    inertia.input[INERTIA_INPUT.PREVIOUS_DT] = hasVelocity ? values[LAYER_VALUE.PREVIOUS_DT] : 0;
+    startInertialization(
+      inertia,
+      layer.previous,
+      hasVelocity ? layer.beforePrevious : layer.previous,
+      pose,
+      layer.mask
+    );
+  }
+  if (isInertializing(inertia)) {
+    inertia.input[INERTIA_INPUT.DT] = dt;
+    applyInertialization(inertia, pose);
+  }
+  let frozenWeight = values[LAYER_VALUE.FROZEN_WEIGHT];
+  if (frozenWeight > 0) {
+    frozenWeight -= values[LAYER_VALUE.FROZEN_RATE] * dt;
+    values[LAYER_VALUE.FROZEN_WEIGHT] = frozenWeight > 0 ? frozenWeight : 0;
+    if (frozenWeight > 0) {
+      frozenAmount[0] = frozenWeight;
+      blendPoses(pose, layer.frozen!, frozenAmount, pose);
+    }
+  }
+  if (isSettling) {
+    layer.previous.set(pose);
+    layer.beforePrevious.set(pose);
+    values[LAYER_VALUE.HISTORY] = 2;
+    values[LAYER_VALUE.PREVIOUS_DT] = 0;
+  } else if (dt > 0) {
+    const older = layer.beforePrevious;
+    layer.beforePrevious = layer.previous;
+    layer.previous = older;
+    older.set(pose);
+    values[LAYER_VALUE.HISTORY] = values[LAYER_VALUE.HISTORY] > 0 ? 2 : 1;
+    values[LAYER_VALUE.PREVIOUS_DT] = dt;
+  }
 };
 
 /** Whether an object and its ancestors are visible */
@@ -500,7 +657,13 @@ const evaluate: AnimGraphRuntime['evaluate'] = (
     if (isSettling) restartLayer(instance, layer);
     else advanceLayer(instance, layer, dt, entityId, isListening, isNotifying);
     runRows(instance, layer, isSettling ? SETTLE_ROWS : 1, isSettling);
-    if (l === 0 || getLayerWeight(instance, layer) > 0) sampleLayer(data, instance, layer, l === 0);
+    if (l === 0 || getLayerWeight(instance, layer) > 0) {
+      sampleLayer(data, instance, layer, l === 0);
+      finishLayerPose(layer, dt, isSettling);
+    } else if (layer.values[LAYER_VALUE.HISTORY] > 0) {
+      // Not shown: its next pose is shown as sampled
+      clearSwitches(layer);
+    }
   }
   for (let i = 0; i < triggerSlots.length; i++) values[triggerSlots[i]] = 0;
 
@@ -523,8 +686,84 @@ const evaluate: AnimGraphRuntime['evaluate'] = (
   return true;
 };
 
+// --- Clip sets ---
+
+/** Whether a layer's active AnimStates play a clip position that changed */
+const isShownChanged = (layer: AnimLayerInstance, changed: readonly boolean[][]) => {
+  for (let k = 0; k < layer.activeCount; k++) {
+    if (changed[layer.activeStates[k]].some(Boolean)) return true;
+  }
+  return false;
+};
+
+const setClipSet: AnimGraphRuntime['setClipSet'] = (data, name, set, blend) => {
+  const instance = data.graph!;
+  const { graph, layers } = instance;
+  const clipSets = instance.clipSets.slice();
+  const k = clipSets.findIndex((entry) => entry.name === name);
+  if (set) {
+    if (k >= 0) clipSets[k] = { name, set };
+    else clipSets.push({ name, set });
+  } else if (k < 0) {
+    return `no clip set "${name}"`;
+  } else clipSets.splice(k, 1);
+  const slots = resolveClipSlots(graph.slots, instance.clips, clipSets, data.importId);
+  if (typeof slots === 'string') return slots;
+  registerClipSetMetadata(clipSets, data.importId);
+  const build: PlaybackBuild = {
+    cache: instance.playbackCache,
+    inPlace: instance.inPlace,
+    problems: new Set(),
+    warnings: new Set(),
+  };
+  const variants = layers.map((layer, l) =>
+    getLayerVariants(build, slots, layer.layer, l, graph.syncGroups)
+  );
+  const references = layers.map((layer, l) =>
+    layer.layer.referenceSlot >= 0 &&
+    !isSameSlot(instance.slots[layer.layer.referenceSlot], slots[layer.layer.referenceSlot])
+      ? getReferencePlayback(build, slots, layer.layer, l)
+      : undefined
+  );
+  if (build.problems.size) return [...build.problems].join('; ');
+  warnBuild(build);
+
+  // Every clip found: the change made
+  const isSlotChanged = graph.slots.map(
+    (_, slot) => !isSameSlot(instance.slots[slot], slots[slot])
+  );
+  instance.clipSets.length = 0;
+  instance.clipSets.push(...clipSets);
+  instance.slots = slots;
+  layers.forEach((layer, l) => {
+    const changed = layer.layer.states.map((state) =>
+      Array.from(state.slots, (slot) => isSlotChanged[slot])
+    );
+    if (blend > 0 && isShownChanged(layer, changed)) {
+      requestSwitch(layer, ANIM_TRANSITION_KIND.INERTIALIZE, blend);
+    }
+    // A changed position's clip (a variant drawn): the AnimStates' phases kept
+    changed.forEach((positions, s) =>
+      positions.forEach((isChanged, i) => {
+        if (!isChanged) return;
+        const options = variants[l][s][i];
+        const slot = slots[layer.layer.states[s].slots[i]];
+        layer.variants[s][i] = options;
+        layer.playbacks[s][i] =
+          options[options.length > 1 ? drawVariant(slot, instance.streamName) : 0];
+      })
+    );
+    const reference = references[l];
+    if (reference && layer.reference) {
+      sampleReferencePose(data, reference, layer.layer.referenceTime, layer.reference);
+    }
+  });
+  data.player.dirty = true;
+  return null;
+};
+
 /**
  * The graph runtime `setAnimationGraphAsync` sets.
  * @internal
  */
-export const animGraphRuntime: AnimGraphRuntime = { attach, evaluate };
+export const animGraphRuntime: AnimGraphRuntime = { attach, evaluate, setClipSet };

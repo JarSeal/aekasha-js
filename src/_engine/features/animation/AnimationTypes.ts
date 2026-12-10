@@ -4,6 +4,7 @@ import type * as THREE from 'three/webgpu';
 import type { TransferableAnimation, TransferableClip } from './AnimationGLTF';
 import type { BoundClip } from './ClipBinding';
 import type { AnimGraphInstance } from './graph/AnimGraphSeam';
+import type { SyncMap } from './graph/SyncMarkers';
 import type { RigidBodyAPI } from '../physics/types/PhysicsBodyTypes';
 
 /**
@@ -217,6 +218,9 @@ export type ClipPlayback = {
   /** A `ONCE` clip at its end, holding its last pose. */
   ended: boolean;
   readonly values: Float64Array;
+  /** An animation graph's playback in a synced AnimState: its clip's map to the group's position
+   * (null: its markers don't make one, it plays on the AnimState's phase as one cycle). */
+  syncMap?: SyncMap | null;
 };
 
 /**

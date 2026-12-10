@@ -6,13 +6,19 @@ import { ComponentType } from '../../../kernel/ecs/ECSCoreComponents';
 import { lwarn } from '../../../utils/Logger';
 import type { AnimationClipRef, AnimationData } from '../AnimationTypes';
 import type { CharacterObject } from '../../character/CharacterTypes';
-import { ANIM_VALUE_KIND, setAnimGraphRuntime, type AnimGraphRuntime } from './AnimGraphSeam';
+import {
+  ANIM_VALUE_KIND,
+  getAnimGraphRuntime,
+  setAnimGraphRuntime,
+  type AnimGraphRuntime,
+} from './AnimGraphSeam';
 import type {
   AnimGraphDef,
   AnimLayerDef,
   AnimStateDef,
   AnimTransitionDef,
   BoneRoleMap,
+  ClipSetDef,
 } from './AnimGraphTypes';
 
 /** The AnimState names of a layer's definition */
@@ -22,15 +28,17 @@ type StateName<L> = L extends { readonly states: readonly (infer S)[] }
     : never
   : never;
 
-/** A layer whose `entry`, rows and `onEnter` name only its AnimStates, the graph's Vars and masks */
-type CheckedLayer<L, V extends string, M extends string> = Omit<
+/** A layer whose `entry`, rows, `onEnter` and `sync` name only its AnimStates, the graph's Vars,
+ * masks and sync groups */
+type CheckedLayer<L, V extends string, M extends string, G extends string> = Omit<
   AnimLayerDef,
   'entry' | 'mask' | 'states' | 'transitions'
 > & {
   readonly entry: StateName<L>;
   readonly mask?: M;
-  readonly states: readonly (Omit<AnimStateDef, 'onEnter'> & {
+  readonly states: readonly (Omit<AnimStateDef, 'onEnter' | 'sync'> & {
     readonly onEnter?: Readonly<Partial<Record<V, number | boolean>>>;
+    readonly sync?: G;
   })[];
   readonly transitions?: readonly (Omit<AnimTransitionDef, 'from' | 'to'> & {
     readonly from: StateName<L> | '*';
@@ -39,14 +47,14 @@ type CheckedLayer<L, V extends string, M extends string> = Omit<
 };
 
 /** Each layer checked (a mapped type over a type parameter keeps a tuple a tuple) */
-type CheckedLayers<Ls, V extends string, M extends string> = {
-  readonly [K in keyof Ls]: CheckedLayer<Ls[K], V, M>;
+type CheckedLayers<Ls, V extends string, M extends string, G extends string> = {
+  readonly [K in keyof Ls]: CheckedLayer<Ls[K], V, M, G>;
 };
 
 /**
  * An animation graph's definition, typed: a layer's `entry` and its rows' `from` and `to` must
- * name its AnimStates, `mask` one of the graph's Bone masks and `onEnter` its Vars, checked by the
- * compiler. Returns the definition as given; it's checked whole when an instance takes it.
+ * name its AnimStates, `mask` one of the graph's Bone masks, `onEnter` its Vars and `sync` its
+ * sync groups, checked by the compiler. Returns the definition as given; it's checked whole when an instance takes it.
  * @template T the definition
  * @example
  * ```ts
@@ -87,16 +95,54 @@ export const defineAnimGraph = <const T extends AnimGraphDef>(
     readonly layers: CheckedLayers<
       T['layers'],
       keyof NonNullable<T['vars']> & string,
-      keyof NonNullable<T['masks']> & string
+      keyof NonNullable<T['masks']> & string,
+      keyof NonNullable<T['syncGroups']> & string
     >;
   }
 ): T => graph;
 
+/**
+ * A Clip set's definition, typed: returns it as given (it's checked when an instance takes it).
+ * @template T the set's own type, its slot names kept
+ * @example
+ * ```ts
+ * import { defineClipSet } from 'aekasha/animation';
+ *
+ * const ual = (name: string) => ({ importId: 'ualHumanoid', name });
+ * const unarmed = defineClipSet({
+ *   clips: {
+ *     idle: {
+ *       variants: [
+ *         { clip: ual('Idle_Loop'), weight: 3 },
+ *         { clip: ual('Idle_LookAround_Loop') },
+ *       ],
+ *     },
+ *     walk: {
+ *       clip: ual('Walk_Fwd_Loop'),
+ *       markers: [
+ *         { name: 'footL', time: 0.03 },
+ *         { name: 'footR', time: 0.7 },
+ *       ],
+ *     },
+ *   },
+ * });
+ * ```
+ */
+export const defineClipSet = <const T extends ClipSetDef>(set: T): T => set;
+
 /** {@link setAnimationGraphAsync}'s options. */
 export type SetAnimationGraphOptions = {
-  /** Each clip slot's clip: every slot the graph's AnimStates and additive references name (a
-   * name in the instance's own import, or a clip of another, as `playClip` takes). */
-  clips: Readonly<Record<string, AnimationClipRef>>;
+  /** Clips by slot (a name in the instance's own import, or a clip of another, as `playClip`
+   * takes), under the clip sets: every slot the graph's AnimStates and additive references name
+   * must be filled by one or the other. */
+  clips?: Readonly<Record<string, AnimationClipRef>>;
+  /** Clip sets by name, in priority order: the last over the others, over `clips`
+   * ({@link setAnimationClipSet} swaps one). Their clips' sync markers and notifies are
+   * registered at their first use. */
+  clipSets?: Readonly<Record<string, ClipSetDef>>;
+  /** The instance's name for the seeded stream its clip variants are drawn from (`anim:<id>`):
+   * default the character's id, else the import's id. */
+  id?: string;
   /** The rig's bone name per role, for the Bone masks' roles (a `*.rig.json`'s `roles`). */
   roles?: BoneRoleMap;
   /** A character whose controller's state fills the graph's Facts each frame, those it declares
@@ -211,6 +257,54 @@ export const clearAnimationGraph = (entityId: number, world?: ECSWorld): boolean
   latestCalls.delete(data);
   data.graph = null;
   return hadGraph;
+};
+
+/** {@link setAnimationClipSet}'s options. */
+export type SetAnimationClipSetOptions = {
+  /** Seconds the change is smoothed over (inertialized) on the layers whose shown AnimStates it
+   * changes (default 0: at once). */
+  blend?: number;
+  /** The instance's world (default: the default world). */
+  world?: ECSWorld;
+};
+
+/**
+ * Puts a Clip set under a name on the graph driving an instance (replacing the set of that name
+ * where it is, or on top of the others), or takes it off (`null`), and fills the slots again: a
+ * stance's or a weapon's clips over the base set. Each AnimState goes on at its phase in its new
+ * clips. The clips must be loaded (their imports).
+ * @returns false (warned, nothing changed) for an entity without a graph, a clip not found, a
+ * slot the change would leave empty, or a name with no set to take off
+ * @example
+ * ```ts
+ * import { defineClipSet, setAnimationClipSet } from 'aekasha/animation';
+ *
+ * const tired = defineClipSet({
+ *   clips: { idle: { importId: 'ualHumanoid', name: 'Idle_Tired_Loop' } },
+ * });
+ * setAnimationClipSet(entityId, 'mood', tired, { blend: 0.3 });
+ * // Back to the sets under it
+ * setAnimationClipSet(entityId, 'mood', null, { blend: 0.3 });
+ * ```
+ */
+export const setAnimationClipSet = (
+  entityId: number,
+  name: string,
+  set: ClipSetDef | null,
+  opts: SetAnimationClipSetOptions = {}
+): boolean => {
+  const data = (opts.world ?? getECSWorld()).getComponent(entityId, ComponentType.ANIMATION);
+  const runtime = getAnimGraphRuntime();
+  if (!data?.graph || !runtime) {
+    lwarn(`setAnimationClipSet: no animation graph drives the entity ${entityId}.`);
+    return false;
+  }
+  const problem = runtime.setClipSet(data, name, set, opts.blend ?? 0);
+  if (problem) {
+    lwarn(`setAnimationClipSet: entity ${entityId}: ${problem}.`);
+    return false;
+  }
+  return true;
 };
 
 /** What `setAnimationFact` warned of, by entity, name and problem: once each */

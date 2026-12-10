@@ -30,11 +30,13 @@ export type {
 export {
   clearAnimationGraph,
   defineAnimGraph,
+  defineClipSet,
   getAnimState,
+  setAnimationClipSet,
   setAnimationFact,
   setAnimationGraphAsync,
 } from './graph/AnimGraphApi';
-export type { SetAnimationGraphOptions } from './graph/AnimGraphApi';
+export type { SetAnimationClipSetOptions, SetAnimationGraphOptions } from './graph/AnimGraphApi';
 export { BONE_ROLES } from './graph/AnimGraphTypes';
 export type {
   AnimBlend1DPoint,
@@ -44,10 +46,17 @@ export type {
   AnimLayerDef,
   AnimMotionDef,
   AnimStateDef,
+  AnimSyncGroupDef,
   AnimTransitionDef,
+  AnimTransitionKind,
   AnimVarDef,
   BoneMaskDef,
   BoneMaskEntry,
   BoneRole,
   BoneRoleMap,
+  ClipDef,
+  ClipMarker,
+  ClipSetDef,
+  ClipSlotDef,
+  ClipVariantDef,
 } from './graph/AnimGraphTypes';

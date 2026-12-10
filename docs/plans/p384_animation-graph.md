@@ -200,6 +200,52 @@ stands on:
   needs one.
 - **G12. The app's Facts** (open question 3): `setAnimationFact` only, through Phase 4; a Fact
   read from a component field is a later addition to the JSON, if an app asks.
+- **G13. Inertialization per layer** (Phase 3; amends G3's order): each layer's resolved pose is
+  inertialized before the combine, not the combined pose after it. A transition belongs to a
+  layer: on the combined pose, an upper-body row's offset would take in the legs' last frame of
+  motion too and drag them for its duration. The base layer's inertialized pose is the combined
+  pose's start, so a graph of one layer is G3's order exactly. Bollo's quintic per bone and
+  channel (translation, rotation as an axis and angle, scale): the offset from the layer's last
+  output to the new target and its velocity from the two outputs before, the velocity clamped so
+  the offset never grows, the decay's time shortened when the velocity would reach 0 first. The
+  switch itself is instant (the target alone in the stack), `duration` the decay's time; a new
+  request mid-decay starts from the output as shown (the old offset in it). Morph weights switch
+  at once (no humanoid has any; the base layer's only).
+- **G14. `FROZEN`** (G4): the layer's last output kept as a pose and faded out over `duration`
+  over the new AnimState, alone in the stack (the old AnimStates aren't sampled any more: the
+  cheapest switch). Both kinds read the layer's last two outputs: every layer keeps them (a copy
+  a frame; gated by its rows' kinds if the bench shows the cost).
+- **G15. Sync groups on the AnimState** (amends G4's row field): a graph's `syncGroups` name their
+  markers in cycle order (`feet: { markers: ['footL', 'footR'] }`); an AnimState's `sync` names
+  its group. Its phase then counts the group's cycles from its first marker, each clip's time
+  mapped through its own markers (piecewise linear, wrapped over its whole cycles), and it
+  advances at the blend-weighted mean of the clips' rates in their current segment. A row between
+  two AnimStates of one group lands the target at the source's group position (the same foot);
+  while several of a group are active they share the heaviest one's position (the leader's). Per
+  layer: a group doesn't reach across layers. A clip without the group's markers in whole cycles
+  plays linearly on the phase (warned at the attach). A built-in `syncMarker`: the last marker of
+  the current AnimState's group passed, compared with a quoted marker name (`syncMarker ==
+  'footL'`), -1 for none.
+- **G16. Markers and variants are the clip set's; a clip's metadata is the clip's** (p380 D5):
+  a Clip set fills slots with clips, each with its sync markers and notifies, or with variants
+  (weighted clips, one drawn when the AnimState starts, from the stream `anim:<id>`: the
+  character's id, else the attach's `id`, else the import's id; p380 D4). A clip's markers and
+  notifies are registered per clip at their set's first use (the notifies through
+  `registerClipNotifies`); a second set giving one clip others is warned and the first kept. An
+  instance has its clip sets by name in priority order (the attach's `clipSets`, then those
+  `setAnimationClipSet` adds, over the plain `clips`); `setAnimationClipSet(entityId, name, set |
+  null, { blend?, world? })` swaps one and re-resolves the slots (the AnimStates' phases kept, so
+  the new clips go on where the old were), inertializing the layers it changed over `blend`
+  seconds. The plan's draft `setAnimationClipSet(entity, slot, setId)` took an id: ids are Phase 4's.
+- **G17. A Phrase compiles into AnimStates** (G6): `motion: { phrase: { start?, loop, stop?,
+  stopWhen, then } }` becomes the layer's sub-AnimStates (`walk:start:0`, `walk:loop`,
+  `walk:stop:1`; `:` is reserved in names) and generated rows, so the stack, the fades,
+  inertialization and sync serve it unchanged. A row into the Phrase goes to a **choice**
+  resolved when it fires: the first start whose `when` holds, else the loop; `stopWhen` in the
+  start or the loop goes to the stop whose `after` is the `syncMarker` (the planted foot) and
+  whose `when` holds, else the first stop; a stop's end goes to `then`; `stopWhen` no longer
+  holding in a stop enters the Phrase again (a start chosen anew). Rows from the Phrase leave
+  from any part; `getAnimState` answers the Phrase's name, the debug views show its part.
 
 ## Phases
 
@@ -520,9 +566,209 @@ As built (2026-12-10):
 
 ### Phase 3: Responsiveness
 
-Inertialization (G4), sync groups (G5), Phrases (G6), Clip sets swapping slots at runtime
-(`setAnimationClipSet(entity, slot, setId)`). Checked on the mannequin with p385's first graph
-(idle, walk, run) in code.
+Inertialization and `FROZEN` (G4, G13, G14), clip sets with markers, notifies and variants
+swapped at runtime (G16), sync groups by markers (G5, G15), Phrases (G6, G17). Checked on the
+mannequin with p385's first graph (idle, walk, run) in code, and measured on the bench.
+
+Everything is additive: the definition's types widen (`kind`, `motion`, `syncGroups`, `sync`),
+`setAnimationGraphAsync`'s `clips` becomes optional beside `clipSets`, and the new code is in the
+runtime's lazy chunk (the entry gains `defineClipSet` and `setAnimationClipSet`, small). Out of
+Phase 3: playback rate from the root speed, stride and orientation warping, distance-matched stops
+(p385 L1-L2); clip sets as JSON and ids (Phase 4); sync across layers.
+
+1. **Inertialization and `FROZEN`** (G13, G14):
+   - `graph/Inertialization.ts` (import-free, tested alone): `startInertialization(state, previous,
+     beforePrevious, target, rig, mask?)` writes per bone and channel the direction, `x0`, `v0`,
+     `a0` and `t1` (Bollo's quintic; a bone at mask weight 0 gets none), its time through an
+     input array (doubles off the call boundaries, as `PoseBlend.ts`); `applyInertialization(state,
+     pose)` adds the decayed offsets in place and returns whether any remain. A rotation's offset
+     is `previous × target⁻¹` as an axis and angle, its velocity `beforePrevious × target⁻¹`'s
+     twist about that axis; translation and scale as vectors along their offset.
+   - `AnimTransitionDef.kind`: `'CROSSFADE' | 'INERTIALIZE' | 'FROZEN'`; the compile keeps it.
+   - `AnimLayerInstance`: its last two outputs (`previous`, `beforePrevious`, swapped by pointer,
+     the newer copied after the layer's inertialization, before the combine) and the frame's `dt`
+     before; its inertialization state (made at the attach); `frozen` (a pose) and its weight and
+     rate. `enterState` by kind: `CROSSFADE` as now; `INERTIALIZE` the target alone at weight 1,
+     then the request (`needsInertialization`, run after the sample, when the target pose exists);
+     `FROZEN` the target alone, `previous` copied into `frozen` at weight 1. The settle clears
+     both.
+   - The frame per layer: sample; the request started, or the running decay applied; `frozen`
+     blended over (`blendPoses`, its weight falling at `1 / duration`); the output copied into
+     the history; then the combine as now.
+   - Tests: the module (an offset decaying to 0 by `t1`, no overshoot with a velocity away from
+     the target, `t1` shortened, a rotation's axis kept, a masked bone untouched, a second
+     request mid-decay continuous); the runtime (`AnimGraphRuntime.test.ts`: an `INERTIALIZE` row
+     posing the source's pose on its first frame and the target's after `duration`, only the
+     target sampled meanwhile, the upper layer's inertialization leaving the base's bones alone,
+     `FROZEN` holding the last pose and fading, a crossfade mid-inertialization).
+2. **Clip sets and variants** (G16):
+   - Types (`AnimGraphTypes.ts`, on the entry): `ClipMarker` (`{ name, time }`), `ClipDef`
+     (an `AnimationClipRef`, or `{ clip, markers?, notifies? }`), `ClipSlotDef` (a `ClipDef`, or
+     `{ variants: [{ clip: ClipDef, weight? }] }`), `ClipSetDef` (`{ clips: { [slot]:
+     ClipSlotDef } }`); `defineClipSet(def)` (typed, nothing checked) in `AnimGraphApi.ts`.
+   - `setAnimationGraphAsync`'s options: `clips` optional, `clipSets` (by name, in priority
+     order, over `clips`), `id` (the random stream's name when there's no character). A slot no
+     set or `clips` fills is the attach's refusal, as now.
+   - `graph/ClipSets.ts` (the chunk): the slots resolved through the sets; a playback per
+     distinct clip and loop, cached per instance (a swap back allocates nothing); the per-clip
+     registry of markers (graph-only, in the chunk) and the notifies through
+     `registerClipNotifies`, at a set's first use, a different second one warned and the first
+     kept.
+   - Variants: a slot's variants each a playback; `startState` draws one per variant slot (the
+     stream's name built at the attach, the stream itself looked up at the draw: a scene load
+     replaces it), the AnimState's playback for that slot pointed at it.
+   - `setAnimationClipSet(entityId, name, set | null, { blend?, world? })` → boolean (on the entry,
+     through the seam to the chunk): false (warned) without a graph, for a clip not found, or a
+     removal leaving a slot empty; the slots re-resolved, each changed AnimState slot's playback
+     replaced in place (its phase kept), and with `blend` each layer whose active AnimStates
+     changed inertialized (Section 1's request).
+   - Tests: resolution order (a later set over an earlier, over `clips`; `null` back to the one
+     under), the swap keeping the phase and allocating nothing the second time, the blend's
+     request, a refused removal, a variant drawn per entry from the named stream (the same
+     sequence after `resetRandomStreams`), a set's notifies told and a conflicting second set's
+     warned.
+3. **Sync groups** (G5, G15):
+   - Types: `AnimGraphDef.syncGroups` (`{ [name]: { markers: string[] } }`),
+     `AnimStateDef.sync`; the compile checks the group names, marker names unique in a group, a
+     synced AnimState looping (a `ONCE` one is in a group for its markers only: a Phrase's start
+     and stop), and adds `syncMarker` to the built-ins (its quoted names the graph's marker names,
+     resolved at the compile like an enum's).
+   - `graph/SyncMarkers.ts` (import-free, tested alone): per clip and group a `SyncMap` made at the
+     attach (the markers of the group in time order checked to repeat its sequence a whole number
+     of times; a time ↔ position map over the clip's cycles), `getSyncPosition(map, time)`,
+     `getSyncTime(map, position)` (the first time at that position; a `ONCE` clip's from the
+     start), the segment's rate.
+   - The runtime: a synced AnimState's phase is its group position; each clip's time through its
+     map; the rate the blend-weighted mean of the clips' segment rates × speed; per layer the
+     group's leader (the active AnimState of the group with the most weight) advanced, the others
+     of its group set to its position; a transition into the group lands at the leader's position
+     (a `ONCE` target at its first time there); `syncMarker` per layer from the leader's clip
+     with the most blend weight.
+   - `devTools/animation/findSyncMarkers.ts` (`npx tsx`, its header the usage): reads a GLB with
+     gltf-transform, poses the rig's feet per frame (its own small forward kinematics over the
+     file's nodes and channels: no engine import, the devTools rule) and prints, per clip, the
+     frames each foot plants (its lowest, slowest frames in the root's space) as `ClipMarker`s
+     named `footL` / `footR`, by the roles of a `*.rig.json`; its test on a generated two-bone
+     clip. Run on `ualHumanoid` and its gap clips for the check's clips (the walk, jog and sprint
+     loops, the walk start and stops), the times reviewed in the showcase.
+   - Tests: the maps (one and two cycles, markers off the clip's start, a clip with a marker
+     missing refused), the walk-to-run blend's feet (both clips at the same position at every
+     weight), a transition landing on the same foot, the leader changing mid-crossfade without a
+     jump, `syncMarker` in a condition.
+4. **Phrases** (G6, G17):
+   - Types: `AnimMotionDef` gains `{ phrase: AnimPhraseDef }`: `start?` (`[{ slot, when?,
+     duration?, kind?, exitPhase? }]`), `loop` (a slot or a blend space), `stop?` (`[{ slot,
+     after?, when?, duration?, kind? }]`), `stopWhen`, `then` (an AnimState of the layer; the
+     typed check as `to`), `sync?` (the group its parts share); the parts' defaults 0.2 s
+     `INERTIALIZE`.
+   - The compile (`AnimGraphCompile.ts`): a Phrase's parts as sub-AnimStates (`CompiledAnimState`
+     gains `owner`, the Phrase's index for `getAnimState`, and `part`), its generated rows after
+     the user's of the same priority, a user row `from` the Phrase copied to every part, a row
+     `to` it (and the stop's restart) targeting a **choice** (`CompiledAnimChoice`: candidates of
+     an AnimState, a condition and a marker, the first that holds; a row's `to` is an AnimState
+     or a choice), `:` in a user's AnimState name an error, an any-state row never into the
+     Phrase it's in.
+   - The runtime: `runRows` resolves a choice when its row fires (the conditions on the
+     instance's stack, the marker against the layer's `syncMarker`); a row whose choice has no
+     candidate holding doesn't fire.
+   - Tests: the compile (the parts and rows, a user row copied, the errors); the runtime (a
+     start chosen by a Fact, none holding straight into the loop, the start into the loop at its
+     `exitPhase` on the same foot, a stop by the planted foot, a tap stopping from the start, a
+     stop interrupted into a new start, `then` at the stop's end, `getAnimState` the Phrase's
+     name throughout).
+5. **The check, the bench and the docs:**
+   - The showcase's graph row (`animationShowcase`, row `graph`, its camera preset, the scene
+     runner's variant): `aekashaMannequin` copies on p385's first graph in code
+     (`animationShowcaseGraph.ts`: idle with its variants (`Idle_Loop`, `Idle_LookAround_Loop`),
+     a walk Phrase (`Walk_Start_Fwd`, `Walk_Fwd_Loop`, `Walk_Stop_L` / `_R` by the planted foot),
+     and a synced 1D blend over speed of `Walk_Fwd_Loop`, `Jog_Fwd_Loop`, `Sprint_Loop` at their
+     root speeds), every copy driven by the same scripted `speed` through `setAnimationFact` on
+     the animation clock (idle → walk → run → sprint → walk → stop), side by side: `CROSSFADE`,
+     `INERTIALIZE`, `FROZEN`, unsynced, and a clip set swap (a tired set: `Idle_Tired_Loop`,
+     `Walk_Carry_Loop`) every few seconds with a blend; each copy's label its AnimState and kind.
+     `yarn verify:scenes --only animationShowcase` (the new variant recorded, the others
+     unchanged).
+   - The bench's `graph` path (`animationBench`, `?animBenchPath=graph`, `--paths graph`): each
+     workload as a graph (`full`: the 2D blend space, a transition cycling, an upper-body layer;
+     `blend`; `single`), driven by Facts in place of `setClipWeight`; its figures against
+     `engine` (the time a character, the allocations: none a frame) into
+     `features/animation/CLAUDE.md`'s Measured.
+   - `features/animation/CLAUDE.md`'s `## The animation graph`: inertialization and `FROZEN`, clip
+     sets and variants, sync groups, Phrases, the files; `yarn sbp` (the install's group
+     unchanged, the graph chunk's size now that a scene uses it), `yarn hub:build`; this plan's
+     As built.
+
+As built:
+
+- **Section 1:** `graph/Inertialization.ts` (with its test, 7) and the switches in
+  `AnimGraphRuntime.ts` (4 runtime tests; the compile's kind check in its test). Differences:
+  - The module's calls take the times through `state.input` (`INERTIA_INPUT`: `DURATION`,
+    `PREVIOUS_DT`, `DT`, `ELAPSED`, `END`), and the curves keep only `x0`, `v0`, `a0`, `t1` and the
+    direction per channel (7 floats, `Float32Array`): the quintic's other coefficients are made at
+    each evaluation (a few multiplies) rather than stored, 5.5 KB a layer for 65 bones.
+  - `applyInertialization` advances the time before it evaluates, so the switch's own frame shows
+    the old pose carried on by its velocity (the curve at one frame's time), not held for a frame;
+    the same for `FROZEN`'s weight. Its end check has a 1 ns slack (frames' deltas summed in
+    floats fall short).
+  - The history (`previous`, `beforePrevious`, `LAYER_VALUE.HISTORY` 0-2 and `PREVIOUS_DT`) isn't
+    recorded on a frame with no advance (paused): a velocity over 0 s has no meaning. A switch on
+    a layer with no history yet switches at once; one with a single output has no velocity.
+  - `frozen` is made only for a layer that has a `FROZEN` row; the history and the curves for
+    every layer (Section 2's clip set blend inertializes any).
+  - `AnimTransitionKind` is its own exported type on the entry; the compiled row's `kind` is
+    `ANIM_TRANSITION_KIND`'s number.
+- **Section 2:** `graph/ClipSets.ts` (with `ClipSets.test.ts`, 9), the types (`ClipMarker`,
+  `ClipDef`, `ClipVariantDef`, `ClipSlotDef`, `ClipSetDef`), `defineClipSet`,
+  `setAnimationClipSet` and `SetAnimationClipSetOptions` on the entry, the attach rebuilt on the
+  resolution, the seam's `setClipSet`. Differences:
+  - The generated character of the runtime tests moved into `graph/AnimGraphTestRig.ts` (tests
+    only, as `AnimationStepTestProp.ts`), so the clip set tests (and Sections 3-4's) have files
+    of their own: `AnimGraphRuntime.test.ts` was near 800 lines.
+  - The cache key is the place and the clip (`<layer>/<state>/<position>` + import + name), not
+    "per distinct clip and loop": two AnimStates playing one clip at once (a crossfade into
+    itself, a Phrase's parts) each need their own playback's time and weight. The swap back
+    reuses the playbacks; its arrays of variants are made again (a call, not a frame).
+  - A set's metadata is registered once per set object and import (a set naming its clips by
+    bare name reads them in the instance's own import).
+  - A variant is drawn when its AnimState starts afresh, not when it comes back from fading out
+    (its pose would jump mid-fade), and for a position a swap changed.
+  - A swap that fails changes nothing (the sets, the slots and the playbacks are replaced only
+    once every clip is found); taking off a name with no set is a refusal.
+  - `setAnimationClipSet` is synchronous: an instance with a graph has the chunk loaded.
+- **Section 3:** `AnimSyncGroupDef` and `syncGroups`, `AnimStateDef.sync` (checked by
+  `defineAnimGraph`'s types too), the compile's groups and `syncMarker` (`CompiledSyncGroup`,
+  `markerNames`), `graph/SyncMarkers.ts` (the maps, 5 tests), `graph/SyncGroups.ts` (the runtime's
+  part, `SyncGroups.test.ts` 5), `ClipPlayback.syncMap`, and `devTools/animation/findSyncMarkers.ts`
+  (5 tests). Differences:
+  - The runtime's part is its own module (`SyncGroups.ts`), with the unsynced phase rate moved
+    there too: `AnimGraphRuntime.ts` stays under 800 lines.
+  - A synced `ONCE` AnimState keeps its clip's 0-1 phase (`exitPhase` and its end mean what they
+    did); only a looping one's phase is the group position. A lone `ONCE` one plays by its time.
+  - The group's rate is the members' rates blended by their AnimState weights (each member's the
+    blend-weighted mean of its clips' map slopes), so a walk-to-run crossfade's cadence changes
+    smoothly rather than jumping when the lead changes. A follower goes to the nearest position of
+    the same point of the cycle (so it never jumps a cycle).
+  - Landing happens only for a target new on the stack (not one fading back in, which the group's
+    advance places, nor the current one restarting at phase 0); from an AnimState of no group, a
+    synced loop starts at phase 0, its first marker of the group's first name.
+  - `syncMarker` for a `ONCE` AnimState before its first marker reads the marker before it in the
+    cycle (its map runs on backwards), not -1.
+  - The map's rate is its segment's slope at the frame's start, so a frame crossing a marker
+    carries the old slope a little past it (a fraction of a frame's motion; no drift: the time is
+    always read back through the map).
+  - The tool: the plants are taken with the clip's root motion (a planted foot stands still) by
+    forward differences (a landing frame's speed is the foot's own stillness), a contact being low
+    (within 20 % of the foot's lift, 2 cm at least) and slow (under 25 % of its fastest, 0.15 m/s
+    at least) for 2 frames, a plant one landing 10 cm or more from where its last contact ended
+    (no heel-then-toe or settling shuffle counted twice), a foot lifting under 3 cm never
+    stepping, and both feet down at a `ONCE` clip's start a standing pose (no plant at 0). On the
+    library (60 fps): `Walk_Fwd_Loop` footL 0, footR 0.667; `Jog_Fwd_Loop` 0, 0.467;
+    `Sprint_Loop` 0.033, 0.4; `Walk_Bwd_Loop` 0.117, 0.7; the idles none; `Walk_Stop_L` footL 0,
+    footR 0.667; `Walk_Stop_R` footR 0, footL 0.667; `Walk_Start_Fwd` footR 0.867 only (the right
+    foot leads, the left lands just past the clip's end: Section 5's set adds footL at its end,
+    1.533 s, where `Walk_Fwd_Loop`'s footL is). Off by the heuristic, to correct by hand if used:
+    `Jog_Left_Loop` (a second footR at 0.6), `Jog_Stop_R` (footL twice).
+  - The root `CLAUDE.md`'s commands and `readme.md` get the tool with Section 5's docs.
 
 ### Phase 4: The data assets
 

@@ -2,7 +2,8 @@
 // and Vars, Body layers with their Bone masks, each layer's machine of AnimStates and its
 // Transition table. Written in code (`defineAnimGraph`) and, from Phase 4, as `*.animGraph.json`
 // with the same types. Types and one constant list: nothing here runs.
-import type { AnimationLoop } from '../AnimationTypes';
+import type { ClipNotify } from '../AnimationNotifies';
+import type { AnimationClipRef, AnimationLoop } from '../AnimationTypes';
 
 /**
  * Ækasha's humanoid bone roles: what a Bone mask names, so a graph's masks work on every rig
@@ -167,7 +168,14 @@ export type AnimStateDef = {
   loop?: AnimationLoop;
   /** The Vars it sets when it's entered (a `TIMER` restarts from the value). */
   onEnter?: Readonly<Record<string, number | boolean>>;
+  /** Its sync group (the graph's `syncGroups`): its clips go by their markers, so a blend's feet
+   * stay in step and a row from another AnimState of the group lands on the same foot. A looping
+   * AnimState's phase then counts the group's cycles; a `ONCE` one's stays its clip's 0-1. */
+  sync?: string;
 };
+
+/** How a Transition table row switches AnimStates (see `AnimTransitionDef.kind`). */
+export type AnimTransitionKind = 'CROSSFADE' | 'INERTIALIZE' | 'FROZEN';
 
 /**
  * A row of a layer's Transition table: when `when` holds in `from` (or in any AnimState, `'*'`),
@@ -180,15 +188,21 @@ export type AnimTransitionDef = {
   from: string;
   /** The AnimState it enters. */
   to: string;
-  /** The condition, over Facts, Vars and the built-ins `timeInState` (seconds) and `phase` (the
-   * AnimState's normalized phase: 0-1 a loop, counting on past 1): `'speed > 0.2 &&
-   * !isCrouching'`, `"locomotionState == 'JUMP'"`. Without one, it holds (a row timed by
+  /** The condition, over Facts, Vars and the built-ins `timeInState` (seconds), `phase` (the
+   * AnimState's normalized phase: 0-1 a loop, counting on past 1; a synced loop's in its group's
+   * cycles) and `syncMarker` (the last marker of its sync group passed, compared with a quoted
+   * name: `syncMarker == 'footL'`): `'speed > 0.2 && !isCrouching'`, `"locomotionState ==
+   * 'JUMP'"`. Without one, it holds (a row timed by
    * `exitPhase` alone). */
   when?: string;
   /** Seconds the switch takes. */
   duration: number;
-  /** How it switches: `CROSSFADE` blends the two AnimStates over `duration` (default). */
-  kind?: 'CROSSFADE';
+  /** How it switches over `duration`:
+   * - `CROSSFADE` (default): the two AnimStates sampled and blended.
+   * - `INERTIALIZE`: the new one alone at once, the difference from the pose shown before decayed
+   *   to nothing (the cheapest smooth switch: it reacts in the frame it fires).
+   * - `FROZEN`: the new one alone, the pose shown before held still and faded out over it. */
+  kind?: AnimTransitionKind;
   /** Rows with a higher priority are tried first (default 0). */
   priority?: number;
   /** Seconds the layer must have been in `from` before it can fire (default 0). */
@@ -227,6 +241,64 @@ export type AnimLayerDef = {
   transitions?: readonly AnimTransitionDef[];
 };
 
+/** A sync marker: a name at a time of a clip (a foot down), which a sync group's clips match. */
+export type ClipMarker = {
+  /** Its name, one of a sync group's `markers`. */
+  name: string;
+  /** Seconds from the clip's start. */
+  time: number;
+};
+
+/**
+ * A clip in a Clip set: a clip (as `playClip` takes it), or the clip with its sync markers and
+ * notifies. Markers and notifies are the clip's, whichever set names them: a second set giving
+ * the same clip others is warned and the first kept.
+ */
+export type ClipDef =
+  | AnimationClipRef
+  | {
+      /** The clip. */
+      clip: AnimationClipRef;
+      /** Its sync markers. */
+      markers?: readonly ClipMarker[];
+      /** Its notifies (as `registerClipNotifies` takes them). */
+      notifies?: readonly ClipNotify[];
+    };
+
+/** One of a slot's variants: a clip and its chance against the others. */
+export type ClipVariantDef = {
+  /** The clip. */
+  clip: ClipDef;
+  /** Its weight among the slot's variants (default 1). */
+  weight?: number;
+};
+
+/**
+ * A Clip set's slot: a clip, or variants, one of which is drawn each time an AnimState playing
+ * the slot starts (from the instance's seeded stream `anim:<id>`).
+ */
+export type ClipSlotDef = ClipDef | { variants: readonly ClipVariantDef[] };
+
+/**
+ * A Clip set: clips by slot name, filling a graph's slots, so a stance or a weapon swaps clips,
+ * not graphs. An instance takes several by name, the later over the earlier for the slots they
+ * both fill.
+ */
+export type ClipSetDef = {
+  /** The clips by slot name. */
+  clips: Readonly<Record<string, ClipSlotDef>>;
+};
+
+/**
+ * A sync group: the markers its clips share, in their order in a cycle (`['footL', 'footR']`:
+ * the left foot down, then the right). Each clip of an AnimState in the group has them in that
+ * order (a looping clip a whole number of cycles), in its clip set's `markers`.
+ */
+export type AnimSyncGroupDef = {
+  /** The markers' names, in their order in a cycle; the first starts a cycle. */
+  markers: readonly string[];
+};
+
 /** An animation graph: its Facts and Vars, its Bone masks and its Body layers, base first. */
 export type AnimGraphDef = {
   /** The Facts by name. */
@@ -235,6 +307,8 @@ export type AnimGraphDef = {
   vars?: Readonly<Record<string, AnimVarDef>>;
   /** The Bone masks by name. */
   masks?: Readonly<Record<string, BoneMaskDef>>;
+  /** The sync groups by name. */
+  syncGroups?: Readonly<Record<string, AnimSyncGroupDef>>;
   /** The Body layers, the base first. */
   layers: readonly AnimLayerDef[];
 };

@@ -1,6 +1,6 @@
 import { describe, expect, test } from 'vitest';
 import { defineAnimGraph } from './AnimGraphApi';
-import { ANIM_MOTION, compileAnimGraph } from './AnimGraphCompile';
+import { ANIM_MOTION, ANIM_TRANSITION_KIND, compileAnimGraph } from './AnimGraphCompile';
 import { ANIM_VALUE_KIND } from './AnimGraphSeam';
 import type { AnimGraphDef } from './AnimGraphTypes';
 
@@ -106,14 +106,46 @@ describe('compileAnimGraph', () => {
       'hasLanded',
       'timeInState',
       'phase',
+      'syncMarker',
     ]);
-    expect([...graph.initialValues]).toEqual([0, 0, 1, 1, 0, 0.5, 0, 1, 0, 0]);
+    expect([...graph.initialValues]).toEqual([0, 0, 1, 1, 0, 0.5, 0, 1, 0, 0, -1]);
     expect(graph.valueKinds[3]).toBe(ANIM_VALUE_KIND.ENUM);
     expect(graph.enumNames[3]).toEqual(['IDLE', 'WALK', 'JUMP']);
     expect(graph.factCount).toBe(6);
     expect([...graph.triggerSlots]).toEqual([4]);
     expect([...graph.timerSlots]).toEqual([6]);
-    expect([graph.timeInStateSlot, graph.phaseSlot]).toEqual([8, 9]);
+    expect([graph.timeInStateSlot, graph.phaseSlot, graph.syncMarkerSlot]).toEqual([8, 9, 10]);
+  });
+
+  test("sync groups: their markers, an AnimState's group, syncMarker's names", () => {
+    const synced = compileAnimGraph(
+      defineAnimGraph({
+        facts: {},
+        syncGroups: {
+          feet: { markers: ['footL', 'footR'] },
+          hands: { markers: ['handR', 'footL'] },
+        },
+        layers: [
+          {
+            name: 'base',
+            entry: 'walk',
+            states: [
+              { name: 'walk', motion: { slot: 'walk' }, sync: 'feet' },
+              { name: 'wave', motion: { slot: 'wave' }, sync: 'hands', loop: 'ONCE' },
+              { name: 'idle', motion: { slot: 'idle' } },
+            ],
+            transitions: [{ from: 'walk', to: 'idle', when: "syncMarker == 'footR'", duration: 0 }],
+          },
+        ],
+      })
+    );
+    expect(synced.markerNames).toEqual(['footL', 'footR', 'handR']);
+    expect(synced.syncGroups.map(({ name, markerIds }) => [name, [...markerIds]])).toEqual([
+      ['feet', [0, 1]],
+      ['hands', [2, 0]],
+    ]);
+    expect(synced.layers[0].states.map(({ syncGroup }) => syncGroup)).toEqual([0, 1, -1]);
+    expect(synced.enumNames[synced.syncMarkerSlot]).toBe(synced.markerNames);
   });
 
   test('the clip slots, each state its own', () => {
@@ -141,6 +173,10 @@ describe('compileAnimGraph', () => {
     expect(rows[1][0].minTimeInState).toBe(0.1);
     expect(rows[2][1]).toMatchObject({ condition: null, exitPhase: 1, to: 1 });
     expect(rows[0][1]).toMatchObject({ isAny: true, to: 2, exitPhase: -1 });
+    expect(rows[0].map((row) => row.kind)).toEqual([
+      ANIM_TRANSITION_KIND.CROSSFADE,
+      ANIM_TRANSITION_KIND.CROSSFADE,
+    ]);
   });
 
   test('the layer: its mask, space, weight slot', () => {
@@ -180,7 +216,7 @@ describe('compileAnimGraph', () => {
             ],
             transitions: [
               { from: 'b', to: 'a', when: 'speed >', duration: -1, exitPhase: 2 },
-              { from: '*', to: 'c', when: "mode == 'C'", duration: 0 },
+              { from: '*', to: 'c', when: "mode == 'C'", duration: 0, kind: 'FADE' as 'FROZEN' },
             ],
           },
           {
@@ -226,10 +262,37 @@ describe('compileAnimGraph', () => {
       '- layers[0].transitions[0].exitPhase: a phase is 0-1',
       "- layers[0].transitions[0].when: 'speed >' at 8: unexpected the end",
       "- layers[0].transitions[1].to: no AnimState 'c'",
+      "- layers[0].transitions[1].kind: unknown kind 'FADE'",
       "- layers[0].transitions[1].when: 'mode == 'C'' at 9: 'C' isn't one of mode's names (A, A)",
       "- layers[1]: 'base' is a layer already",
       '- layers[1].reference: only an additive layer has a reference',
       '- layers[1].states[0].motion.blend2D.points[1].at: another point is there already',
+    ]);
+  });
+
+  test("a sync group's and a synced AnimState's problems", () => {
+    expect(
+      problemsOf({
+        facts: {},
+        syncGroups: { none: { markers: [] }, twice: { markers: ['a', 'a'] } },
+        layers: [
+          {
+            name: 'base',
+            entry: 'a',
+            states: [
+              { name: 'a', motion: { slot: 'a' }, sync: 'feet' },
+              { name: 'b', motion: { slot: 'b' }, sync: 'twice', loop: 'PING_PONG' },
+            ],
+            transitions: [{ from: 'a', to: 'b', when: "syncMarker == 'c'", duration: 0 }],
+          },
+        ],
+      })
+    ).toEqual([
+      '- syncGroups.none.markers: a sync group needs a marker',
+      '- syncGroups.twice.markers: a marker is there twice',
+      "- layers[0].states[0].sync: no sync group 'feet'",
+      "- layers[0].states[1].sync: a PING_PONG AnimState can't be synced",
+      "- layers[0].transitions[0].when: 'syncMarker == 'c'' at 15: 'c' isn't one of syncMarker's names (a)",
     ]);
   });
 
