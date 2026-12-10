@@ -169,7 +169,11 @@ const profiles: SbpProfile[] = [
         // lazy: the extraction (`AnimationGLTF.js`, 2.2 KiB, the assets worker's copy 2.6 KiB)
         // with the first file that has skins or clips, the spawn with the evaluators
         // (`AnimationSpawn.js`, 8.7 KiB) with the first animated spawn, the clip player and
-        // notifies (`AnimationPlayer.js`, 1.5 KiB) with a scene that calls them
+        // notifies (`AnimationPlayer.js`, 1.5 KiB) with a scene that calls them. p384 Phase 3's
+        // first graph in a scene split them again: the evaluators (`AnimationEvaluate.js`, 5.7
+        // KiB) out of the spawn's (3.8 KiB), shared with the graph's runtime (`AnimGraphRuntime.js`,
+        // 17.0 KiB), and the player with the graph's seam (`AnimGraphSeam.js`, 1.7 KiB); the
+        // install unchanged
         '_engine/features/animation': 2 * KIB,
         // p354: the instance sets' front (createInstanceSetAsync, on the entry; its backends are
         // lazy) took it to 3.9 KiB in Phase 1, and Phase 3's `maxSlots` option to 4.0 KiB (4,102 B):

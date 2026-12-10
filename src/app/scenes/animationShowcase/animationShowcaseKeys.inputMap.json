@@ -3,14 +3,15 @@
   "name": "Animation showcase",
   "actions": {
     "view0": { "type": "BUTTON", "name": "Overview", "description": "The camera over the whole stage." },
-    "view1": { "type": "BUTTON", "name": "Chest row", "description": "The treasure chest's row: node animation." },
-    "view2": { "type": "BUTTON", "name": "Tentacle row", "description": "The tentacle's row: soft skinning and a morph target." },
-    "view3": { "type": "BUTTON", "name": "Robotic arm row", "description": "The robotic arm's row: rigid skinning." },
-    "view4": { "type": "BUTTON", "name": "Clip player row", "description": "The clip player's row: crossfades, ping-pong, speeds, weights, events and notifies." },
-    "view5": { "type": "BUTTON", "name": "ualMannequin row", "description": "ualMannequin playing ualHumanoid's clips." },
-    "view6": { "type": "BUTTON", "name": "aekashaMannequin row", "description": "aekashaMannequin playing ualHumanoid's clips." },
-    "view7": { "type": "BUTTON", "name": "mpfbHuman row", "description": "mpfbHuman playing its retargeted clips." },
-    "view8": { "type": "BUTTON", "name": "Horse row", "description": "The horse's clips." }
+    "view1": { "type": "BUTTON", "name": "Graph row", "description": "The animation graph's row: one scripted speed through idle, a walk Phrase and a synced run blend, switched by crossfade, inertialization and a frozen pose, unsynced, and with a clip set swap." },
+    "view2": { "type": "BUTTON", "name": "Chest row", "description": "The treasure chest's row: node animation." },
+    "view3": { "type": "BUTTON", "name": "Tentacle row", "description": "The tentacle's row: soft skinning and a morph target." },
+    "view4": { "type": "BUTTON", "name": "Robotic arm row", "description": "The robotic arm's row: rigid skinning." },
+    "view5": { "type": "BUTTON", "name": "Clip player row", "description": "The clip player's row: crossfades, ping-pong, speeds, weights, events and notifies." },
+    "view6": { "type": "BUTTON", "name": "ualMannequin row", "description": "ualMannequin playing ualHumanoid's clips." },
+    "view7": { "type": "BUTTON", "name": "aekashaMannequin row", "description": "aekashaMannequin playing ualHumanoid's clips." },
+    "view8": { "type": "BUTTON", "name": "mpfbHuman row", "description": "mpfbHuman playing its retargeted clips." },
+    "view9": { "type": "BUTTON", "name": "Horse row", "description": "The horse's clips." }
   },
   "bindings": {
     "view0": [{ "device": "KEYBOARD", "keys": ["0"] }],
@@ -21,6 +22,7 @@
     "view5": [{ "device": "KEYBOARD", "keys": ["5"] }],
     "view6": [{ "device": "KEYBOARD", "keys": ["6"] }],
     "view7": [{ "device": "KEYBOARD", "keys": ["7"] }],
-    "view8": [{ "device": "KEYBOARD", "keys": ["8"] }]
+    "view8": [{ "device": "KEYBOARD", "keys": ["8"] }],
+    "view9": [{ "device": "KEYBOARD", "keys": ["9"] }]
   }
 }

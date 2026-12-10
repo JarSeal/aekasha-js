@@ -343,6 +343,29 @@ export const setAnimationFact = (
   world?: ECSWorld
 ): boolean => {
   const instance = (world ?? getECSWorld()).getComponent(entityId, ComponentType.ANIMATION)?.graph;
+  // The per-frame case first, and the rest apart: a call V8 doesn't inline boxes its double
+  // argument, an allocation a frame for a driver of many characters
+  const slot = instance ? instance.graph.valueSlots.get(name) : undefined;
+  if (
+    instance &&
+    slot !== undefined &&
+    typeof value === 'number' &&
+    slot < instance.graph.factCount &&
+    instance.graph.valueKinds[slot] === ANIM_VALUE_KIND.NUMBER
+  ) {
+    instance.values[slot] = value;
+    return true;
+  }
+  return setCheckedFact(entityId, name, value, instance);
+};
+
+/** {@link setAnimationFact}'s checks and every type of value but a `NUMBER` Fact's number */
+const setCheckedFact = (
+  entityId: number,
+  name: string,
+  value: number | boolean | string,
+  instance: AnimationData['graph'] | undefined
+) => {
   if (!instance) {
     warnFactOnce(entityId, name, 'no animation graph drives the entity');
     return false;
@@ -364,12 +387,9 @@ export const setAnimationFact = (
     return true;
   }
   if (kind === ANIM_VALUE_KIND.NUMBER) {
-    if (typeof value !== 'number') {
-      warnFactOnce(entityId, name, 'a NUMBER Fact takes a number');
-      return false;
-    }
-    values[slot] = value;
-    return true;
+    // A number for it is `setAnimationFact`'s own case
+    warnFactOnce(entityId, name, 'a NUMBER Fact takes a number');
+    return false;
   }
   if (typeof value !== 'boolean') {
     warnFactOnce(

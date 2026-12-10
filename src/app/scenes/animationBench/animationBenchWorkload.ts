@@ -32,9 +32,10 @@ export const BENCH_CLIP_NAMES = [
 ] as const;
 
 export const IDLE_CLIP = 0;
-const WALK_RING = 1;
-const JOG_RING = 9;
-const RING_SIZE = 8;
+/** The rings' first clips and their size */
+export const WALK_RING = 1;
+export const JOG_RING = 9;
+export const RING_SIZE = 8;
 /** The upper-body layer's clip */
 export const LAYER_CLIP = 17;
 /** The base clips: every clip but the layer's */
@@ -118,6 +119,19 @@ const addBlendSpace = (weights: Float32Array, ring: number) => {
   weights[IDLE_CLIP] += (1 - alpha - beta) * scale;
 };
 
+/** An instance's phase, 0-1 (spread by the golden ratio, so neighbours differ) */
+const getInstancePhase = (instance: number) => (instance * 0.618034) % 1;
+
+/** `blendPoint`'s radius and angle for an instance's phase at a clock time */
+const setBlendPoint = (phase: number, time: number) => {
+  blendPoint[0] = 0.75 + 0.25 * Math.sin(phase * 11 + time * RADIUS_SPEED);
+  blendPoint[1] = phase * Math.PI * 2 + time * TURN_SPEED;
+};
+
+/** An instance's time of the crossfade's cycle */
+const getCycleTime = (phase: number, time: number) =>
+  (time + phase * CROSSFADE_CYCLE) % CROSSFADE_CYCLE;
+
 /** Writes an instance's weights at the clock time `out.time` into `out`. No allocation. */
 export const computeBenchWeights = (
   workload: BenchWorkload,
@@ -126,22 +140,21 @@ export const computeBenchWeights = (
 ) => {
   const { weights } = out;
   const time = out.time;
-  const phase = (instance * 0.618034) % 1;
+  const phase = getInstancePhase(instance);
   weights.fill(0);
   out.timeOffset = phase * 7;
   if (workload === 'SINGLE') {
     weights[WALK_RING] = 1;
     return;
   }
-  blendPoint[0] = 0.75 + 0.25 * Math.sin(phase * 11 + time * RADIUS_SPEED);
-  blendPoint[1] = phase * Math.PI * 2 + time * TURN_SPEED;
+  setBlendPoint(phase, time);
   if (workload === 'BLEND') {
     blendPoint[2] = 1;
     addBlendSpace(weights, WALK_RING);
     return;
   }
   // The crossfade's share of the jog space at this instance's time of its cycle
-  const cycleTime = (time + phase * CROSSFADE_CYCLE) % CROSSFADE_CYCLE;
+  const cycleTime = getCycleTime(phase, time);
   let jog = 1;
   if (cycleTime < CROSSFADE_HOLD) jog = 0;
   else if (cycleTime < CROSSFADE_HOLD + CROSSFADE_FADE) {
@@ -160,3 +173,24 @@ export const computeBenchWeights = (
  * spread by the golden ratio, so neighbours differ) */
 export const getBenchClipTime = (duration: number, time: number, timeOffset: number) =>
   duration > 0 ? (time + timeOffset) % duration : 0;
+
+/** A graph's Facts for an instance (the GRAPH path, p384), and the clock they're for: the blend
+ * point on the rings' plane (a ring's directions at their angles, Idle at the centre) and whether
+ * the jog space is the one held or fading in (the graph's 0.5 s crossfade then follows the
+ * weights' fade). In the fields, as `BenchWeights`' clock. */
+export type BenchFacts = { time: number; x: number; y: number; isJog: boolean };
+
+// Doubles in the fields from the start (V8 keeps a field's double in place once it's one)
+export const createBenchFacts = (): BenchFacts => ({ time: 0.5, x: 0.5, y: 0.5, isJog: false });
+
+/** Writes an instance's Facts at the clock time `out.time` into `out` (`SINGLE` has none). No
+ * allocation. */
+export const computeBenchFacts = (instance: number, out: BenchFacts) => {
+  const time = out.time;
+  const phase = getInstancePhase(instance);
+  setBlendPoint(phase, time);
+  out.x = blendPoint[0] * Math.cos(blendPoint[1]);
+  out.y = blendPoint[0] * Math.sin(blendPoint[1]);
+  const cycleTime = getCycleTime(phase, time);
+  out.isJog = cycleTime >= CROSSFADE_HOLD && cycleTime < CROSSFADE_HOLD * 2 + CROSSFADE_FADE;
+};

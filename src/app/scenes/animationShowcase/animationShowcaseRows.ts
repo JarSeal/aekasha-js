@@ -2,8 +2,10 @@ import type { AnimationClipRef } from 'aekasha/animation';
 
 // animationShowcase's stage: a row per model, front to back, each its copies side by side facing
 // the camera (+z). The narrow rows are in front and the wide ones behind, so a row's camera preset
-// (above and in front of it, framing its width) looks over the rows before it. Pure: the scene
-// file spawns from it, the presets are worked out from it.
+// (above and in front of it, framing its width) looks over the rows before it. The graph row
+// (p384) is in front of them all, below the overview's frame and behind every other row's preset
+// camera, so it shows in its own preset only. Pure: the scene file spawns from it, the presets are
+// worked out from it.
 
 /** The p381 humans' clips, by name in their clip library and its gap clips */
 const HUMAN_CLIPS = [
@@ -18,8 +20,8 @@ const HUMAN_CLIPS = [
 ];
 const HUMAN_GAP_CLIPS = ['Tumble_Loop', 'Walk_Stop_L'];
 
-/** A copy of a row: its label, and the clip it loops (none: the player row's own setup, or at
- * rest) */
+/** A copy of a row: its label, and the clip it loops (none: the player and graph rows' own setup,
+ * or at rest) */
 export type ShowcaseCopy = { label: string; clip?: AnimationClipRef };
 
 /** A row: its id (the camera preset's, `?animationShowcaseView=`), title, model, material, copies
@@ -59,7 +61,27 @@ export const PLAYER_ROW_LABELS = [
   'notifies',
 ];
 
+/** The graph row's copies: each one's graph is the graph module's (`animationShowcaseGraph.ts`'
+ * `GRAPH_COPIES`, by index), the switches' kind and whether its walk and run are synced */
+export const GRAPH_ROW_LABELS = [
+  'CROSSFADE',
+  'INERTIALIZE',
+  'FROZEN',
+  'CROSSFADE unsynced',
+  'clip set swap',
+];
+
 export const SHOWCASE_ROWS: ShowcaseRow[] = [
+  {
+    id: 'graph',
+    title: 'The animation graph',
+    importId: 'aekashaMannequin',
+    material: 'animationShowcaseVertexColors',
+    copies: GRAPH_ROW_LABELS.map((label) => ({ label })),
+    spacing: 2.4,
+    z: 7,
+    height: 1.9,
+  },
   {
     id: 'chest',
     title: 'treasureChest (node animation)',

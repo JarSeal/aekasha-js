@@ -36,6 +36,7 @@ import {
   startEngineAnimating,
   type EngineCharacter,
 } from './animationBenchEngine';
+import { attachBenchGraphsAsync, startGraphAnimating } from './animationBenchGraph';
 import {
   computeBenchWeights,
   createBenchWeights,
@@ -43,11 +44,13 @@ import {
 } from './animationBenchWorkload';
 
 // p382 Phase 0's bench (p380 D1 measured): N copies of `ualMannequin` playing `ualHumanoid`'s clips
-// (`animationBenchWorkload.ts`: two blend spaces, a crossfade, an upper-body layer) on one of five
+// (`animationBenchWorkload.ts`: two blend spaces, a crossfade, an upper-body layer) on one of six
 // paths (`animationBenchCharacters.ts`): STATIC (the bind pose, the floor), MIXER (three's
 // AnimationMixer), EVAL (the spike evaluator), EVAL_DIRECT (the spike, its bones' world matrices
-// written directly) and, since Phase 5, ENGINE (the engine's own evaluator on spawned imports,
-// `animationBenchEngine.ts`). `?animBenchPath=static|mixer|eval|eval-direct|engine`,
+// written directly), since Phase 5 ENGINE (the engine's own evaluator on spawned imports,
+// `animationBenchEngine.ts`) and since p384 Phase 3 GRAPH (the workload as an animation graph on
+// ENGINE's characters, driven by Facts, `animationBenchGraph.ts`).
+// `?animBenchPath=static|mixer|eval|eval-direct|engine|graph`,
 // `?animBenchCount=` (1-400), `?animBenchWorkload=full|blend|single`.
 //
 // Phase 0 came before the import path skinned (p382 Phase 2), so the spike's paths load the encoded
@@ -75,6 +78,7 @@ const BENCH_PATHS: Record<string, BenchPath> = {
   eval: 'EVAL',
   'eval-direct': 'EVAL_DIRECT',
   engine: 'ENGINE',
+  graph: 'GRAPH',
 };
 const BENCH_WORKLOADS: Record<string, BenchWorkload> = {
   full: 'FULL',
@@ -91,13 +95,14 @@ export const animationBenchSettings = {
 /** The last frame's figures and the load's facts, for the probe */
 export const animationBenchState = {
   characters: [] as BenchCharacter[],
-  /** ENGINE's characters (the other paths' are `characters`) */
+  /** ENGINE's and GRAPH's characters (the other paths' are `characters`) */
   engineCharacters: [] as EngineCharacter[],
   data: null as BenchData | null,
   poseCheck: null as BenchPoseCheck | null,
   /** Seconds of animation played (the frame deltas' sum) */
   clock: 0,
-  /** `driveMs`: ENGINE's weight writes, before the animation (0 on the other paths) */
+  /** `driveMs`: ENGINE's weight writes or GRAPH's Facts, before the animation (0 on the other
+   * paths) */
   frame: { animMs: 0, matricesMs: 0, driveMs: 0 },
 };
 
@@ -239,7 +244,10 @@ const startEngineAsync = async (
   const visit = { isCurrent: true };
   onAnimationBenchExit(() => (visit.isCurrent = false));
   const state = animationBenchState;
-  const characters = await spawnEngineCharactersAsync(positions, () => visit.isCurrent);
+  const characters = await spawnEngineCharactersAsync(positions, {
+    isCurrent: () => visit.isCurrent,
+    playsClips: true,
+  });
   if (!characters) return;
   state.engineCharacters = characters;
   onAnimationBenchExit(() => (state.engineCharacters = []));
@@ -261,6 +269,27 @@ const startEngineAsync = async (
     await installProbeAsync(world);
   };
   finishAsync().catch((err: Error) => lerror(`Animation bench: ${err.message}`));
+};
+
+/** GRAPH: spawns the characters, puts them on the workload's graph, starts the Facts and the
+ * brackets, and installs the probe (no pose check: the spike's is logged alone) */
+const startGraphAsync = async (world: ECSWorld, positions: THREE.Vector3[]) => {
+  const visit = { isCurrent: true };
+  onAnimationBenchExit(() => (visit.isCurrent = false));
+  const state = animationBenchState;
+  const characters = await spawnEngineCharactersAsync(positions, {
+    isCurrent: () => visit.isCurrent,
+    playsClips: false,
+  });
+  if (!characters) return;
+  state.engineCharacters = characters;
+  onAnimationBenchExit(() => (state.engineCharacters = []));
+  const { workload } = animationBenchSettings;
+  const isAttached = await attachBenchGraphsAsync(characters, workload, world);
+  if (!visit.isCurrent) return;
+  if (!isAttached) throw new Error('Animation bench: a character refused the graph.');
+  onAnimationBenchExit(startGraphAnimating(world, characters, workload, state.frame));
+  await installProbeAsync(world);
 };
 
 /** Disposes what the template owns, which every clone shares */
@@ -331,6 +360,10 @@ export const scene = async () => {
   });
   if (path === 'ENGINE') {
     await startEngineAsync(world, data, positions, checkPoses!);
+    return;
+  }
+  if (path === 'GRAPH') {
+    await startGraphAsync(world, positions);
     return;
   }
   for (let i = 0; i < count; i++) {

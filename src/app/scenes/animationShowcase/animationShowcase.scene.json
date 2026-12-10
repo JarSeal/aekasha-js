@@ -4,7 +4,7 @@
   "sceneFile": "./scenes/animationShowcase/animationShowcase.ts",
   "name": "Animation showcase",
   "backgroundColor": "#2b3440",
-  "description": "The animation feature's showcase: p381's models on a row each, every copy looping one of its clips in place with the clip's name under it. Front to back: the treasure chest (node animation: Rattle, and Open / Close in turn on their END events), the tentacle (soft skinning and its morph target's pulse), the robotic arm (rigid skinning), the clip player (a crossfade every 2 s, PING_PONG, speed -1, 0.5 and 2, two clips weighed 50/50, a chain of ONCE clips on their END events, and a clip's notifies flashing its label), ualMannequin and aekashaMannequin playing the ualHumanoid library and its gap clips, mpfbHuman playing its retargeted copies of them, and the horse's 13 clips. Keys 1-8 move the camera to a row, 0 back to this overview; ?animationShowcaseView=<row id>|overview starts it there. In the debug env the Animation tab lists the instances and draws their skeletons.",
+  "description": "The animation feature's showcase: p381's models on a row each, every copy looping one of its clips in place with the clip's name under it. In front, out of this overview, the animation graph's row: aekashaMannequin copies on one graph (idle with its variants, a walk Phrase with its start and its stops by the planted foot, a run blending the walk, jog and sprint loops in step) driven by one scripted speed, switched by CROSSFADE, INERTIALIZE and FROZEN, a crossfade unsynced, and a tired clip set swapped in and out. Then, front to back: the treasure chest (node animation: Rattle, and Open / Close in turn on their END events), the tentacle (soft skinning and its morph target's pulse), the robotic arm (rigid skinning), the clip player (a crossfade every 2 s, PING_PONG, speed -1, 0.5 and 2, two clips weighed 50/50, a chain of ONCE clips on their END events, and a clip's notifies flashing its label), ualMannequin and aekashaMannequin playing the ualHumanoid library and its gap clips, mpfbHuman playing its retargeted copies of them, and the horse's 13 clips. Keys 1-9 move the camera to a row (1 the graph's), 0 back to this overview; ?animationShowcaseView=<row id>|overview starts it there. In the debug env the Animation tab lists the instances and draws their skeletons.",
   "cameras": [
     {
       "camProps": {
@@ -20,7 +20,7 @@
         "appId": "animationShowcaseCamera",
         "debugData": {
           "name": "Animation showcase camera",
-          "description": "The overview; keys 1-8 move it to a row's preset, 0 back here."
+          "description": "The overview; keys 1-9 move it to a row's preset, 0 back here."
         }
       }
     }

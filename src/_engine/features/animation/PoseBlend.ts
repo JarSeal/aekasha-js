@@ -365,7 +365,8 @@ export const blendPoses = (
     const y = a[o + 4] + (b[o + 4] * sign - a[o + 4]) * t;
     const z = a[o + 5] + (b[o + 5] * sign - a[o + 5]) * t;
     const w = a[o + 6] + (b[o + 6] * sign - a[o + 6]) * t;
-    const length = Math.hypot(x, y, z, w) || 1;
+    // Not Math.hypot: V8's is many times slower than this, and boxes its four doubles
+    const length = Math.sqrt(x * x + y * y + z * z + w * w) || 1;
     out[o + 3] = x / length;
     out[o + 4] = y / length;
     out[o + 5] = z / length;

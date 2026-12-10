@@ -209,9 +209,10 @@ export const writeBlend2DWeights = (
     const by = points[b * 2 + 1];
     const cx = points[c * 2];
     const cy = points[c * 2 + 1];
-    const area = cross(ax, ay, bx, by, cx, cy);
-    const wa = cross(bx, by, cx, cy, x, y) / area;
-    const wb = cross(cx, cy, ax, ay, x, y) / area;
+    // `cross` written out: its six doubles would be boxed where V8 doesn't inline it
+    const area = (bx - ax) * (cy - ay) - (by - ay) * (cx - ax);
+    const wa = ((cx - bx) * (y - by) - (cy - by) * (x - bx)) / area;
+    const wb = ((ax - cx) * (y - cy) - (ay - cy) * (x - cx)) / area;
     const wc = 1 - wa - wb;
     const tolerance = -1e-9;
     if (wa >= tolerance && wb >= tolerance && wc >= tolerance) {

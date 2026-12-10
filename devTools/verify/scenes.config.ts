@@ -698,11 +698,13 @@ export const SCENE_VERIFY_CONFIG: Record<string, SceneVerifyConfig> = {
   // scene's `animationShowcaseView` parameter starts the camera at a row's preset). Every clip
   // runs on the animation clock and the player row's schedule on the frame clock, both the test
   // bridge's fixed frames, so each snapshot is the same on every run. No physics bodies. The
-  // debugger configuration shoots the Animation tab with the showcase's instances listed
+  // debugger configuration shoots the Animation tab with the showcase's instances listed. p384
+  // Phase 3 added the graph row, in front of the others and out of their views
   animationShowcase: {
     variants: [
       { id: 'overview', params: {}, reason: 'Every row from the scene camera' },
       ...[
+        'graph',
         'chest',
         'tentacle',
         'arm',

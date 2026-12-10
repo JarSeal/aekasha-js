@@ -21,6 +21,7 @@ import {
   type AnimationClipEvent,
 } from 'aekasha/animation';
 import { createText, type TextObject } from 'aekasha/text';
+import { createGraphRow } from './animationShowcaseGraph';
 import {
   getCopyX,
   getRowPose,
@@ -34,10 +35,11 @@ import {
 // looping one clip in place with its name under it (`animationShowcaseRows.ts`), and the clip
 // player's row: a crossfade cycle, ping-pong, reverse, half and double speed, two clips weighed
 // 50/50, a chain of ONCE clips on their END events, and a clip's notifies. The chest's Open /
-// Close plays on END events too (the render-time prop path: no colliders). Keys 1-8 move the
-// camera to a row's preset, 0 back to the overview; `?animationShowcaseView=<row id>|overview`
-// starts it there (the scene runner's variants). Everything runs on the animation clock and the
-// frame clock, which the test bridge's fixed frames make the same on every run.
+// Close plays on END events too (the render-time prop path: no colliders). In front of them, the
+// animation graph's row (p384 Phase 3, `animationShowcaseGraph.ts`). Keys 1-9 move the camera to
+// a row's preset, 0 back to the overview; `?animationShowcaseView=<row id>|overview` starts it
+// there (the scene runner's variants). Everything runs on the animation clock and the frame clock,
+// which the test bridge's fixed frames make the same on every run.
 
 export const ANIMATION_SHOWCASE_SCENE_ID = 'animationShowcase';
 const CAMERA_APP_ID = 'animationShowcaseCamera';
@@ -71,6 +73,7 @@ type Visit = {
   removers: (() => void)[];
   /** The clip events the scene acts on, by entity */
   onClipEvent: Map<number, (event: Readonly<AnimationClipEvent>) => void>;
+  graphRow: ReturnType<typeof createGraphRow>;
 };
 
 /** The player row's behaviours, by copy (`PLAYER_ROW_LABELS`' order) */
@@ -145,7 +148,7 @@ const createLabel = (text: string, position: THREE.Vector3Like, size: number, co
 /** Spawns a row's copies (one after another) with their labels, and starts their clips */
 const spawnRowAsync = async (row: ShowcaseRow, visit: Visit, schedule: Schedule) => {
   // The row's title centred in front of its labels, inside its camera preset's frame
-  createText({
+  const title = createText({
     font: FONT,
     text: row.title,
     size: TITLE_SIZE,
@@ -153,6 +156,7 @@ const spawnRowAsync = async (row: ShowcaseRow, visit: Visit, schedule: Schedule)
     anchor: 'BOTTOM_CENTER',
     position: { x: 0, y: 0.05, z: row.z + TITLE_Z },
   });
+  if (row.id === 'graph') visit.graphRow.setTitle(title);
   for (let i = 0; i < row.copies.length; i++) {
     const copy = row.copies[i];
     const x = getCopyX(row, i);
@@ -177,6 +181,7 @@ const spawnRowAsync = async (row: ShowcaseRow, visit: Visit, schedule: Schedule)
     }
     if (row.id === 'player')
       PLAYER_BEHAVIOURS[i]?.({ entityId: animationEntityId, label }, visit, schedule);
+    else if (row.id === 'graph') await visit.graphRow.attachAsync(i, animationEntityId, label);
     else if (row.id === 'chest' && i === 1) setUpChestOpenClose(animationEntityId, visit, schedule);
     else if (copy.clip) playClip(animationEntityId, copy.clip);
   }
@@ -253,6 +258,7 @@ const VIEW_ACTION_IDS = [
   'view6',
   'view7',
   'view8',
+  'view9',
 ] as const;
 
 export const scene = async () => {
@@ -263,6 +269,7 @@ export const scene = async () => {
     scheduled: [],
     removers: [],
     onClipEvent: new Map(),
+    graphRow: createGraphRow(),
   };
   const schedule: Schedule = (delaySeconds, fn) => {
     visit.scheduled.push({ at: visit.time + delaySeconds, fn });
@@ -289,10 +296,12 @@ export const scene = async () => {
     onAnimationClipEvent((event) => visit.onClipEvent.get(event.entityId)?.(event))
   );
 
-  // The frame clock: the camera's move and the scheduled calls (a look, not a simulation)
+  // The frame clock: the camera's move, the graph row's script and the scheduled calls (a look,
+  // not a simulation)
   world.addSystem(ECSSystemStage.APP_LOGIC, SYSTEM_ID, (_world, dt) => {
     visit.time += dt;
     camera.step(dt);
+    visit.graphRow.step(dt);
     const { scheduled } = visit;
     for (let i = scheduled.length - 1; i >= 0; i--) {
       if (scheduled[i].at > visit.time) continue;

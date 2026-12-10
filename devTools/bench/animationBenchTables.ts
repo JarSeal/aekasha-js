@@ -1,13 +1,13 @@
 /**
  * The animation bench's pure parts (`animationBench.ts`, p382 Phase 0): its arguments, a case's URL,
- * the GC figures from a trace's events, the runs combined, the tables, the verdict on p380 D1 and
- * (Phase 5) the engine's against the spike.
+ * the GC figures from a trace's events, the runs combined, the tables, the verdict on p380 D1,
+ * (Phase 5) the engine's against the spike and (p384 Phase 3) the graph's against the engine.
  * No browser, no file system: `animationBenchTables.test.ts` covers them.
  */
 
 /** The scene's paths (`?animBenchPath=`) */
-export type AnimationBenchPath = 'static' | 'mixer' | 'eval' | 'eval-direct' | 'engine';
-const PATHS: readonly string[] = ['static', 'mixer', 'eval', 'eval-direct', 'engine'];
+export type AnimationBenchPath = 'static' | 'mixer' | 'eval' | 'eval-direct' | 'engine' | 'graph';
+const PATHS: readonly string[] = ['static', 'mixer', 'eval', 'eval-direct', 'engine', 'graph'];
 
 /** The scene's workloads (`?animBenchWorkload=`) */
 export type AnimationBenchWorkload = 'full' | 'blend' | 'single';
@@ -50,7 +50,7 @@ export const parseAnimationBenchArgs = (
 ): { args: AnimationBenchArgs } | { error: string } => {
   const args: AnimationBenchArgs = {
     counts: [10, 50, 100],
-    paths: ['static', 'mixer', 'eval', 'eval-direct', 'engine'],
+    paths: ['static', 'mixer', 'eval', 'eval-direct', 'engine', 'graph'],
     workloads: ['full'],
     runs: 3,
     warmupFrames: 120,
@@ -268,10 +268,10 @@ export const listAllocationSites = (
 export const isAnimationWorkUrl = (url: string) =>
   /\/scenes\/animationBench\/animationBench[A-Za-z]*\.ts/.test(url);
 
-/** The engine's animation feature (ENGINE's evaluator, from its system: the driver's calls into
- * it are skipped, `isAnimationWorkUrl`'s) */
+/** The engine's animation feature, its graph's modules too (ENGINE's and GRAPH's evaluation, from
+ * its system: the driver's calls into it are skipped, `isAnimationWorkUrl`'s) */
 export const isEngineAnimationUrl = (url: string) =>
-  /\/_engine\/features\/animation\/[A-Za-z]+\.ts/.test(url);
+  /\/_engine\/features\/animation\/(?:graph\/)?[A-Za-z]+\.ts/.test(url);
 
 // --- Results ---
 
@@ -332,7 +332,7 @@ export type AnimationBenchResult = AnimationBenchCase & {
 export type CombinedFigures = {
   animMs: number;
   matricesMs: number;
-  /** ENGINE's weight writes (ms; 0 on the other paths) */
+  /** ENGINE's weight writes or GRAPH's Facts (ms; 0 on the other paths) */
   driveMs: number;
   /** (animMs + matricesMs) / count, µs */
   perCharacterUs: number;
@@ -561,6 +561,39 @@ export const formatEngineVerdict = (results: AnimationBenchResult[]) => {
     stands
       ? `Engine verdict: within ${fixed((ENGINE_VERDICT_SHARE - 1) * 100, 0)} % of eval-direct a character, its evaluator allocating at most ${VERDICT_EXTRA_BYTES_PER_CHARACTER} B a character a frame.`
       : `Engine verdict: over ${fixed((ENGINE_VERDICT_SHARE - 1) * 100, 0)} % of eval-direct a character, or allocating: find the gap before Phase 5 ends.`,
+  ];
+  return { lines, stands };
+};
+
+/**
+ * The graph against the engine (p384 Phase 3) for a workload: at its largest count with both, the
+ * graph's cost per character against the clip player's (no bar: a graph does more, its layers'
+ * masks, its rows and its own blend spaces' weights), and whether its evaluation allocates from
+ * the engine's system over the static path's (the verdict: at most
+ * `VERDICT_EXTRA_BYTES_PER_CHARACTER` a character a frame); the driver's Facts reported apart.
+ */
+export const formatGraphVerdict = (results: AnimationBenchResult[]) => {
+  const at = (count: number, path: AnimationBenchPath) =>
+    combineRuns(results.find((r) => r.count === count && r.path === path)?.runs ?? []);
+  const counts = [...new Set(results.map((r) => r.count))].sort((a, b) => b - a);
+  const count = counts.find((n) => at(n, 'graph') && at(n, 'engine'));
+  if (count === undefined) {
+    return { lines: ['Graph verdict: needs the graph and engine paths.'], stands: null };
+  }
+  const graph = at(count, 'graph')!;
+  const engine = at(count, 'engine')!;
+  const still = at(count, 'static');
+  const share = graph.perCharacterUs / engine.perCharacterUs;
+  const extraPerCharacter = (graph.engineBytesPerFrame - (still?.engineBytesPerFrame ?? 0)) / count;
+  const stands = extraPerCharacter <= VERDICT_EXTRA_BYTES_PER_CHARACTER;
+  const lines = [
+    `graph at ${count}: ${fixed(graph.perCharacterUs, 1)} µs a character against the engine's clip player's ${fixed(engine.perCharacterUs, 1)} µs (${fixed(share * 100, 0)} %)`,
+    `The graph's evaluation allocates ${fixed(graph.engineBytesPerFrame, 0)} B a frame from the engine's system (${fixed(extraPerCharacter, 2)} B a character over static, sampled); ` +
+      `the driver's Facts ${fixed(graph.driveMs, 3)} ms and ${fixed(graph.animationBytesPerFrame / count, 1)} B a character a frame, ` +
+      `the clip player's weights ${fixed(engine.driveMs, 3)} ms`,
+    stands
+      ? `Graph verdict: its evaluation allocates at most ${VERDICT_EXTRA_BYTES_PER_CHARACTER} B a character a frame.`
+      : `Graph verdict: its evaluation allocates (over ${VERDICT_EXTRA_BYTES_PER_CHARACTER} B a character a frame): find it before Phase 3 ends.`,
   ];
   return { lines, stands };
 };

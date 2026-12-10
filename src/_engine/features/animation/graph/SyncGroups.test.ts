@@ -13,7 +13,7 @@ import {
 import type { AnimGraphDef } from './AnimGraphTypes';
 import { createGraphTestInstance, graphTestRuntime } from './AnimGraphTestRig';
 import { clearClipSetMetadata } from './ClipSets';
-import { getSyncPosition } from './SyncMarkers';
+import { syncValue, toSyncPosition } from './SyncMarkers';
 
 const warn = vi.hoisted(() => vi.fn());
 vi.mock(import('../../../utils/Logger'), async (importOriginal) => ({
@@ -80,8 +80,11 @@ const attach = async (graph: AnimGraphDef) => {
 };
 
 /** A playback's position in its sync group, at its time */
-const positionOf = (playback: ClipPlayback) =>
-  getSyncPosition(playback.syncMap!, playback.values[PLAYBACK.TIME]);
+const positionOf = (playback: ClipPlayback) => {
+  syncValue[0] = playback.values[PLAYBACK.TIME];
+  toSyncPosition(playback.syncMap!);
+  return syncValue[0];
+};
 
 /** Two positions as points of the cycle (mod 1) */
 const expectSamePoint = (a: number, b: number) => {

@@ -11,7 +11,8 @@
 //   its first marker of the group's first name (those before it negative); past its first and
 //   last marker the map goes on at the nearest segment's rate.
 // Import-free; a map is made when an instance's playback is, and read every frame without
-// allocating.
+// allocating: the lookups take and give their double through `syncValue` (V8 boxes a double
+// argument or result of a call it doesn't inline).
 
 import type { ClipMarker } from './AnimGraphTypes';
 
@@ -88,56 +89,65 @@ export const createSyncMap = (
   return { times, positions, cycles: isLoop ? n / k : 0, duration };
 };
 
-/** The segment (its first knot) holding `x` in increasing `values`, the end ones past the ends */
-const findSegment = (values: Float64Array, x: number) => {
+/**
+ * The double the map lookups take and give: a time or a position in, the other or a rate out.
+ * @internal
+ */
+export const syncValue = new Float64Array(1);
+
+// The segment (its first knot) holding a value in increasing knots is found in place in each
+// lookup (`while (j < length - 2 && x >= knots[j + 1]) j++`): the end ones past the ends
+
+/**
+ * The group's position at the time of the clip in `syncValue[0]`, into it: a looping clip's in
+ * [0, cycles) for any time (it wraps), a `ONCE` clip's on from its ends at their segments' rates.
+ * @internal
+ */
+export const toSyncPosition = (map: SyncMap) => {
+  const { times, positions, cycles, duration } = map;
+  const time = syncValue[0];
+  const wrapped = time - times[0];
+  const t = cycles > 0 ? times[0] + wrapped - duration * Math.floor(wrapped / duration) : time;
   let j = 0;
-  while (j < values.length - 2 && x >= values[j + 1]) j++;
-  return j;
+  while (j < times.length - 2 && t >= times[j + 1]) j++;
+  syncValue[0] =
+    positions[j] + ((t - times[j]) * (positions[j + 1] - positions[j])) / (times[j + 1] - times[j]);
 };
 
 /**
- * The group's position at a time of the clip: a looping clip's in [0, cycles) for any time (it
- * wraps), a `ONCE` clip's on from its ends at their segments' rates.
+ * The clip's time at the position in `syncValue[0]`, into it: a looping clip's unwrapped (a
+ * cycle of its positions is its duration on, so it grows with the position; take it modulo the
+ * duration for the clip's time), a `ONCE` clip's on from its ends at their segments' rates (clamp
+ * it to the clip).
  * @internal
  */
-export const getSyncPosition = (map: SyncMap, time: number) => {
+export const toSyncTime = (map: SyncMap) => {
   const { times, positions, cycles, duration } = map;
-  const t = cycles > 0 ? times[0] + mod(time - times[0], duration) : time;
-  const j = findSegment(times, t);
-  return (
-    positions[j] + ((t - times[j]) * (positions[j + 1] - positions[j])) / (times[j + 1] - times[j])
-  );
-};
-
-/**
- * The clip's time at a position: a looping clip's unwrapped (a cycle of its positions is its
- * duration on, so it grows with the position; take it modulo the duration for the clip's time),
- * a `ONCE` clip's on from its ends at their segments' rates (clamp it to the clip).
- * @internal
- */
-export const getSyncTime = (map: SyncMap, position: number) => {
-  const { times, positions, cycles, duration } = map;
+  const position = syncValue[0];
   let turns = 0;
   let p = position;
   if (cycles > 0) {
     turns = Math.floor(position / cycles);
     p -= turns * cycles;
   }
-  const j = findSegment(positions, p);
-  return (
+  let j = 0;
+  while (j < positions.length - 2 && p >= positions[j + 1]) j++;
+  syncValue[0] =
     turns * duration +
     times[j] +
-    ((p - positions[j]) * (times[j + 1] - times[j])) / (positions[j + 1] - positions[j])
-  );
+    ((p - positions[j]) * (times[j + 1] - times[j])) / (positions[j + 1] - positions[j]);
 };
 
 /**
- * The position's rate at a position: positions a second of the clip's time (its segment's).
+ * The position's rate at the position in `syncValue[0]`, into it: positions a second of the
+ * clip's time (its segment's).
  * @internal
  */
-export const getSyncRate = (map: SyncMap, position: number) => {
+export const toSyncRate = (map: SyncMap) => {
   const { times, positions, cycles } = map;
-  const p = cycles > 0 ? mod(position, cycles) : position;
-  const j = findSegment(positions, p);
-  return (positions[j + 1] - positions[j]) / (times[j + 1] - times[j]);
+  const position = syncValue[0];
+  const p = cycles > 0 ? position - cycles * Math.floor(position / cycles) : position;
+  let j = 0;
+  while (j < positions.length - 2 && p >= positions[j + 1]) j++;
+  syncValue[0] = (positions[j + 1] - positions[j]) / (times[j + 1] - times[j]);
 };

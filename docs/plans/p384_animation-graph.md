@@ -1,4 +1,4 @@
-Status: in progress | Phases 1-2 implemented
+Status: in progress | Phases 1-3 implemented
 Category: Animation, Characters
 Epic: p380_animation-epic.md
 Blocks: p385_humanoid-locomotion-set.md, p386_upper-body-overlays.md, p387_animation-graph-editing.md, p383_animation-editor-view.md (its Phases 4-6)
@@ -564,7 +564,7 @@ As built (2026-12-10):
     the build has no graph chunk: Phase 3's first graph in a scene shows its split and size.
     `yarn hub:build` passes.
 
-### Phase 3: Responsiveness
+### Phase 3: Responsiveness — done
 
 Inertialization and `FROZEN` (G4, G13, G14), clip sets with markers, notifies and variants
 swapped at runtime (G16), sync groups by markers (G5, G15), Phrases (G6, G17). Checked on the
@@ -789,6 +789,76 @@ As built:
   - Rows run after the frame's advance, so the stop is chosen by the foot planted last at the
     advanced phase (a stop asked for just before a marker gets that marker's foot).
   - `AnimGraphRuntime.ts` is 782 lines: Section 5 adds nothing there.
+- **Section 5:** the showcase's graph row (`animationShowcaseGraph.ts` with its test, the row
+  `graph` in `animationShowcaseRows.ts`, key 1, the scene runner's variant `graph`), the bench's
+  `graph` path (`animationBenchGraph.ts`; `--paths graph`, in the defaults;
+  `formatGraphVerdict` with its test), the docs (`features/animation/CLAUDE.md`, the root
+  `CLAUDE.md`'s commands and `readme.md`'s table get `findSyncMarkers.ts`, the Animation page's
+  chunks, `sbp.config.ts`' note). Differences:
+  - The graph: idle (its two variants), a walk Phrase and a separate `run` AnimState holding the
+    synced 1D blend (walk, jog, sprint at their root speeds, measured on the GLB: 1.01, 5.36 and
+    8.25 m/s), not the blend as the Phrase's loop: back from the run, the walk goes straight into
+    its loop on the same foot, since its start's `when` is a `BOOL` Var (`fromIdle`) the idle's
+    and the run's `onEnter` set. Rows idle → walk at 0.2 m/s, walk ↔ run at 1.5 / 1.2 m/s.
+  - The script runs on the showcase's frame clock (its schedule's), 20 s a cycle, from the frame
+    every copy is on its graph: idle 2 s, a step to the walk, a ramp to the jog and the sprint,
+    back down to the walk, a step to 0 (the stop by the planted foot), idle. The tired set swaps
+    every 4 s with a 0.3 s blend on the fifth copy (`INERTIALIZE`). The unsynced copy is a
+    `CROSSFADE` one with no `sync` and stops without `after` (the first stop).
+  - Each label is its kind and `getAnimState` (the Phrase's name: its part is Phase 5's section),
+    the title the speed.
+  - The row stands in front of the stage (z 7): below the overview's frame and behind every other
+    preset's camera, so every other variant's snapshot and probe hash is unchanged
+    (`yarn verify:scenes --only animationShowcase`, 2026-12-10: 36 passed, the 5 `graph` runs new).
+    The keys moved up one (1 the graph's, 9 the horse's). The `debugger` configuration's Animation
+    tab shot differs on all nine variants: the graph's five instances, spawned first, are listed
+    first (`drawer.animationControls`, 5 % of its pixels): its baselines to record.
+  - The bench's `graph` path spawns the `engine` path's characters without clips
+    (`spawnEngineCharactersAsync`' `playsClips`) and times the engine's system with its brackets
+    (`startEngineBrackets`, the engine's driver now one of its two drivers). The `full` graph's
+    blend spaces are the rings with Idle at the centre at the workload's angles, the upper layer a
+    mask from `spine_01` by bone name; every character's AnimStates start at phase 0. No pose
+    check: the masked layer and the triangulated blend aren't the other paths' pose. The verdict
+    is the allocations alone (the cost against the player is reported, no bar).
+    `isEngineAnimationUrl` takes `animation/graph/` modules too.
+  - **The bench found the evaluation allocating** about 48 B a character a frame in Chrome (4.9 kB
+    a frame at 100), and a Node probe (V8's sampling heap profiler on the test character, with the
+    objects a minor GC collected, inlining on and off; a temporary test, not kept) 99-224 B:
+    doubles boxed across calls V8 didn't inline (`dt` into `advanceLayer` and `finishLayerPose`,
+    the clips' spans into `queueClipEvents`, the sync group's positions and rates, the map
+    lookups, the inertialization's curve values, a transition's seconds, `Math.hypot` in
+    `blendPoses`, `cross` in the 2D weights). Fixed by the animation code's own rule: those doubles
+    go through typed arrays (`SyncGroups.ts`' `syncNumbers`: a phase, a position, the frame's `dt`,
+    a rate; `SyncMarkers.ts`' `syncValue`, its lookups now `toSyncPosition`, `toSyncTime`,
+    `toSyncRate`; the runtime's `clipSpan` and `switchSeconds`; `INERTIA_INPUT.OFFSET` and
+    `OFFSET_BEFORE`), `advanceStatePhase` and `addPositionRate` add in place,
+    `setPlaybackTime` moved to `SyncGroups.ts` (the runtime at 793 lines). After: the probe
+    0.15-0.19 B a character in every graph shape with inlining on and off (its own loop's), and
+    Chrome 0.49 B a character on `full` against the player path's 0.16.
+  - **The driver's `setAnimationFact`** is split into a small fast path (a number for a `NUMBER`
+    Fact) and its checks (`setCheckedFact`). Chrome inlines it into the bench's `blend` driver
+    (two numbers: 0.7 B a character a frame) but not into `full`'s (two numbers and a boolean: 25
+    B, each double boxed). The graph's own source (the character's) doesn't go through it. Open
+    question 4.
+  - Measured (the bench, 100 characters, WebGPU, AMD RDNA 3, 3 runs; µs a character, the
+    evaluation's allocations a character a frame, sampled):
+
+    | Workload | `engine` (the player) | `graph`        | Graph's allocations |
+    | -------- | --------------------- | -------------- | ------------------- |
+    | `full`   | 10.3                  | 14.4 (140 %)   | 0.44 B              |
+    | `blend`  | 12.5                  | 9.0 (72 %)     | 0.45 B              |
+    | `single` | 6.7                   | 6.9 (103 %)    | 0.56 B              |
+
+    The player's path 0.13-0.18 B. The player's `blend` is above its p382 figure (8.5): not
+    looked into. The page collects about 45 kB a frame on every path, the render's (three's render
+    lists and cache keys, `object3DSyncSystem`, the spatial index), so the GC columns don't tell
+    the paths apart (a 2 s trace window sees a collection or doesn't).
+  - The SBP split with a scene on a graph: the player and notifies share `AnimGraphSeam.js` with
+    the graph's seam (`AnimationPlayer.js` gone, so the Animation page's `{{sbp:…}}` named a chunk
+    that no longer existed and `yarn hub:build` failed: the page now names the new split), the
+    evaluators are `AnimationEvaluate.js` (5.7 kB gzip) beside `AnimationSpawn.js` (3.8 kB), the
+    runtime `AnimGraphRuntime.js` 17.0 kB (45 kB minified), the showcase's chunk +2.1 kB; the
+    install's group unchanged (0.9 kB), all 64 budgets within.
 
 ### Phase 4: The data assets
 
@@ -818,3 +888,8 @@ Engine minor; mark done.
    G9.
 2. ~~Whether a machine can nest.~~ Not for now, G11.
 3. ~~Where the app's Facts come from in JSON.~~ `setAnimationFact` only through Phase 4, G12.
+4. Whether a per-frame driver of many characters needs an allocation-free way to set Facts:
+   `setAnimationFact` takes its value as an argument, and where V8 doesn't inline the call (the
+   bench's `full` driver, in Chrome) each double is boxed, 12 B. A handle (a Fact's slot looked up
+   once, its values a `Float64Array` the app writes) would make it certain, at the cost of a
+   second way to set a Fact; or the docs say "a fact source for many characters" and leave it.

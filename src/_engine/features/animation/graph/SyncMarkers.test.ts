@@ -1,11 +1,22 @@
 import { describe, expect, test } from 'vitest';
 import {
   createSyncMap,
-  getSyncPosition,
-  getSyncRate,
-  getSyncTime,
+  syncValue,
+  toSyncPosition,
+  toSyncRate,
+  toSyncTime,
   type SyncMap,
 } from './SyncMarkers';
+
+/** The lookups as functions (they take and give their value through `syncValue`) */
+const through = (lookup: (map: SyncMap) => void) => (map: SyncMap, value: number) => {
+  syncValue[0] = value;
+  lookup(map);
+  return syncValue[0];
+};
+const getSyncPosition = through(toSyncPosition);
+const getSyncTime = through(toSyncTime);
+const getSyncRate = through(toSyncRate);
 
 const FEET = ['footL', 'footR'];
 const markers = (...pairs: [string, number][]) => pairs.map(([name, time]) => ({ name, time }));

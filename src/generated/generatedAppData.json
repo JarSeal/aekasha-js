@@ -3348,8 +3348,8 @@
     },
     "animationBench": {
       "isDebugScene": true,
-      "name": "Animation bench (p382)",
-      "description": "p382 Phase 0's bench (p380 D1 measured): copies of ualMannequin playing ualHumanoid's clips (two 2D blend spaces, walk and jog, a crossfade between them and an upper-body layer) on one of five paths: ?animBenchPath=static (the bind pose), mixer (three's AnimationMixer), eval (the spike evaluator), eval-direct (the spike, its bones' world matrices written directly) or engine (Phase 5: the engine's own evaluator on spawned imports, the clips' weights written each frame with setClipWeight). ?animBenchCount=10 (1-400), ?animBenchWorkload=full|blend|single. The load checks the spike's pose against the mixer's (and the engine's, a pose a frame) and logs the largest gap. devTools/bench/animationBench.ts measures it.",
+      "name": "Animation bench (p382, p384)",
+      "description": "p382 Phase 0's bench (p380 D1 measured): copies of ualMannequin playing ualHumanoid's clips (two 2D blend spaces, walk and jog, a crossfade between them and an upper-body layer) on one of six paths: ?animBenchPath=static (the bind pose), mixer (three's AnimationMixer), eval (the spike evaluator), eval-direct (the spike, its bones' world matrices written directly), engine (Phase 5: the engine's own evaluator on spawned imports, the clips' weights written each frame with setClipWeight) or graph (p384 Phase 3: the workload as an animation graph on the engine's characters, driven by Facts: the two spaces as 2D blend spaces, a crossfade between them, the layer masked from spine_01). ?animBenchCount=10 (1-400), ?animBenchWorkload=full|blend|single. The load checks the spike's pose against the mixer's (and the engine's, a pose a frame) and logs the largest gap. devTools/bench/animationBench.ts measures it.",
       "cameras": [
         {
           "camProps": {
@@ -7652,7 +7652,7 @@
     },
     "animationShowcase": {
       "name": "Animation showcase",
-      "description": "The animation feature's showcase: p381's models on a row each, every copy looping one of its clips in place with the clip's name under it. Front to back: the treasure chest (node animation: Rattle, and Open / Close in turn on their END events), the tentacle (soft skinning and its morph target's pulse), the robotic arm (rigid skinning), the clip player (a crossfade every 2 s, PING_PONG, speed -1, 0.5 and 2, two clips weighed 50/50, a chain of ONCE clips on their END events, and a clip's notifies flashing its label), ualMannequin and aekashaMannequin playing the ualHumanoid library and its gap clips, mpfbHuman playing its retargeted copies of them, and the horse's 13 clips. Keys 1-8 move the camera to a row, 0 back to this overview; ?animationShowcaseView=<row id>|overview starts it there. In the debug env the Animation tab lists the instances and draws their skeletons.",
+      "description": "The animation feature's showcase: p381's models on a row each, every copy looping one of its clips in place with the clip's name under it. In front, out of this overview, the animation graph's row: aekashaMannequin copies on one graph (idle with its variants, a walk Phrase with its start and its stops by the planted foot, a run blending the walk, jog and sprint loops in step) driven by one scripted speed, switched by CROSSFADE, INERTIALIZE and FROZEN, a crossfade unsynced, and a tired clip set swapped in and out. Then, front to back: the treasure chest (node animation: Rattle, and Open / Close in turn on their END events), the tentacle (soft skinning and its morph target's pulse), the robotic arm (rigid skinning), the clip player (a crossfade every 2 s, PING_PONG, speed -1, 0.5 and 2, two clips weighed 50/50, a chain of ONCE clips on their END events, and a clip's notifies flashing its label), ualMannequin and aekashaMannequin playing the ualHumanoid library and its gap clips, mpfbHuman playing its retargeted copies of them, and the horse's 13 clips. Keys 1-9 move the camera to a row (1 the graph's), 0 back to this overview; ?animationShowcaseView=<row id>|overview starts it there. In the debug env the Animation tab lists the instances and draws their skeletons.",
       "backgroundColor": "#2b3440",
       "cameras": [
         {
@@ -7677,7 +7677,7 @@
             "appId": "animationShowcaseCamera",
             "debugData": {
               "name": "Animation showcase camera",
-              "description": "The overview; keys 1-8 move it to a row's preset, 0 back here."
+              "description": "The overview; keys 1-9 move it to a row's preset, 0 back here."
             }
           }
         }
@@ -30173,40 +30173,45 @@
             },
             "view1": {
               "type": "BUTTON",
+              "name": "Graph row",
+              "description": "The animation graph's row: one scripted speed through idle, a walk Phrase and a synced run blend, switched by crossfade, inertialization and a frozen pose, unsynced, and with a clip set swap."
+            },
+            "view2": {
+              "type": "BUTTON",
               "name": "Chest row",
               "description": "The treasure chest's row: node animation."
             },
-            "view2": {
+            "view3": {
               "type": "BUTTON",
               "name": "Tentacle row",
               "description": "The tentacle's row: soft skinning and a morph target."
             },
-            "view3": {
+            "view4": {
               "type": "BUTTON",
               "name": "Robotic arm row",
               "description": "The robotic arm's row: rigid skinning."
             },
-            "view4": {
+            "view5": {
               "type": "BUTTON",
               "name": "Clip player row",
               "description": "The clip player's row: crossfades, ping-pong, speeds, weights, events and notifies."
             },
-            "view5": {
+            "view6": {
               "type": "BUTTON",
               "name": "ualMannequin row",
               "description": "ualMannequin playing ualHumanoid's clips."
             },
-            "view6": {
+            "view7": {
               "type": "BUTTON",
               "name": "aekashaMannequin row",
               "description": "aekashaMannequin playing ualHumanoid's clips."
             },
-            "view7": {
+            "view8": {
               "type": "BUTTON",
               "name": "mpfbHuman row",
               "description": "mpfbHuman playing its retargeted clips."
             },
-            "view8": {
+            "view9": {
               "type": "BUTTON",
               "name": "Horse row",
               "description": "The horse's clips."
@@ -30282,6 +30287,14 @@
                 "device": "KEYBOARD",
                 "keys": [
                   "8"
+                ]
+              }
+            ],
+            "view9": [
+              {
+                "device": "KEYBOARD",
+                "keys": [
+                  "9"
                 ]
               }
             ]
@@ -119048,7 +119061,7 @@
     {
       "type": "scene",
       "id": "animationBench",
-      "name": "Animation bench (p382)",
+      "name": "Animation bench (p382, p384)",
       "sourcePath": "src/app/scenes/animationBench/animationBench.scene.json",
       "sceneLists": {
         "importedAssets": [

@@ -25,10 +25,20 @@ const END_SLACK = 1e-9;
 /**
  * `InertializationState.input`'s slots: the transition's time (s), the time between the two poses
  * shown before the request (s, 0: no velocity), this frame's advance (s), the time since the
- * request (s) and when the last curve ends (s, 0 when none runs).
+ * request (s), when the last curve ends (s, 0 when none runs), and the module's own passing slots
+ * (a channel's offset now and a frame before at a start, a curve's offset at a time: a double
+ * argument or result of a call V8 doesn't inline is boxed).
  * @internal
  */
-export const INERTIA_INPUT = { DURATION: 0, PREVIOUS_DT: 1, DT: 2, ELAPSED: 3, END: 4 } as const;
+export const INERTIA_INPUT = {
+  DURATION: 0,
+  PREVIOUS_DT: 1,
+  DT: 2,
+  ELAPSED: 3,
+  END: 4,
+  OFFSET: 5,
+  OFFSET_BEFORE: 6,
+} as const;
 
 /**
  * A layer's inertialization: a curve per bone and channel.
@@ -46,7 +56,7 @@ export type InertializationState = {
  */
 export const createInertialization = (boneCount: number): InertializationState => ({
   channels: new Float32Array(boneCount * BONE_FLOATS),
-  input: new Float64Array(5),
+  input: new Float64Array(7),
 });
 
 /**
@@ -63,19 +73,15 @@ export const stopInertialization = (state: InertializationState) => {
   state.input[INERTIA_INPUT.END] = 0;
 };
 
-/** A channel's curve from its offset now (`x0`, ≥ 0) and a frame before along the same direction:
- * its end, 0 for none */
-const setCurve = (
-  channels: Float32Array,
-  c: number,
-  x0: number,
-  xBefore: number,
-  input: Float64Array
-) => {
+/** A channel's curve from its offset now (`input[OFFSET]`, ≥ 0) and a frame before along the same
+ * direction (`input[OFFSET_BEFORE]`); its end (0 for none) moves `input[END]` on */
+const setCurve = (channels: Float32Array, c: number, input: Float64Array) => {
+  const x0 = input[INERTIA_INPUT.OFFSET];
+  const xBefore = input[INERTIA_INPUT.OFFSET_BEFORE];
   const duration = input[INERTIA_INPUT.DURATION];
   if (!(x0 > EPSILON) || !(duration > 0)) {
     channels[c + CHANNEL.T1] = 0;
-    return 0;
+    return;
   }
   const dt = input[INERTIA_INPUT.PREVIOUS_DT];
   let v0 = dt > 0 ? (x0 - xBefore) / dt : 0;
@@ -88,7 +94,7 @@ const setCurve = (
   channels[c + CHANNEL.V0] = v0;
   channels[c + CHANNEL.A0] = a0;
   channels[c + CHANNEL.T1] = t1;
-  return t1;
+  if (t1 > input[INERTIA_INPUT.END]) input[INERTIA_INPUT.END] = t1;
 };
 
 /** A vector channel (translation at 0, scale at 7) of bone at `p` */
@@ -105,7 +111,11 @@ const startVector = (
   const dy = previous[p + 1] - target[p + 1];
   const dz = previous[p + 2] - target[p + 2];
   const x0 = Math.sqrt(dx * dx + dy * dy + dz * dz);
-  if (!(x0 > EPSILON)) return setCurve(channels, c, 0, 0, input);
+  if (!(x0 > EPSILON)) {
+    input[INERTIA_INPUT.OFFSET] = 0;
+    setCurve(channels, c, input);
+    return;
+  }
   const nx = dx / x0;
   const ny = dy / x0;
   const nz = dz / x0;
@@ -116,7 +126,9 @@ const startVector = (
     (beforePrevious[p] - target[p]) * nx +
     (beforePrevious[p + 1] - target[p + 1]) * ny +
     (beforePrevious[p + 2] - target[p + 2]) * nz;
-  return setCurve(channels, c, x0, xBefore, input);
+  input[INERTIA_INPUT.OFFSET] = x0;
+  input[INERTIA_INPUT.OFFSET_BEFORE] = xBefore;
+  setCurve(channels, c, input);
 };
 
 /** The rotation channel of the bone whose quaternion is at `p`: the offset `previous × target⁻¹`
@@ -152,7 +164,11 @@ const startRotation = (
   }
   const sine = Math.sqrt(x * x + y * y + z * z);
   const x0 = 2 * Math.atan2(sine, w);
-  if (!(x0 > EPSILON)) return setCurve(channels, c, 0, 0, input);
+  if (!(x0 > EPSILON)) {
+    input[INERTIA_INPUT.OFFSET] = 0;
+    setCurve(channels, c, input);
+    return;
+  }
   const nx = x / sine;
   const ny = y / sine;
   const nz = z / sine;
@@ -170,7 +186,9 @@ const startRotation = (
   // On the offset's hemisphere, its twist about the offset's axis
   const sign = bx * x + by * y + bz * z + bw * w < 0 ? -1 : 1;
   const xBefore = 2 * Math.atan2((bx * nx + by * ny + bz * nz) * sign, bw * sign);
-  return setCurve(channels, c, x0, xBefore, input);
+  input[INERTIA_INPUT.OFFSET] = x0;
+  input[INERTIA_INPUT.OFFSET_BEFORE] = xBefore;
+  setCurve(channels, c, input);
 };
 
 /**
@@ -189,7 +207,7 @@ export const startInertialization = (
 ) => {
   const { channels, input } = state;
   const boneCount = channels.length / BONE_FLOATS;
-  let end = 0;
+  input[INERTIA_INPUT.END] = 0;
   for (let b = 0; b < boneCount; b++) {
     const o = b * BONE_FLOATS;
     if (mask && !(mask[b] > 0)) {
@@ -199,21 +217,21 @@ export const startInertialization = (
       continue;
     }
     const p = b * TRS_FLOATS;
-    end = Math.max(
-      end,
-      startVector(channels, o, previous, beforePrevious, target, p, input),
-      startRotation(channels, o + CHANNEL_FLOATS, previous, beforePrevious, target, p + 3, input),
-      startVector(channels, o + 2 * CHANNEL_FLOATS, previous, beforePrevious, target, p + 7, input)
-    );
+    startVector(channels, o, previous, beforePrevious, target, p, input);
+    startRotation(channels, o + CHANNEL_FLOATS, previous, beforePrevious, target, p + 3, input);
+    startVector(channels, o + 2 * CHANNEL_FLOATS, previous, beforePrevious, target, p + 7, input);
   }
   input[INERTIA_INPUT.ELAPSED] = 0;
-  input[INERTIA_INPUT.END] = end;
 };
 
-/** A channel's offset at `t` (0 past its end) */
-const evaluateCurve = (channels: Float32Array, c: number, t: number) => {
+/** A channel's offset at `input[ELAPSED]` into `input[OFFSET]` (0 past its end) */
+const evaluateCurve = (channels: Float32Array, c: number, input: Float64Array) => {
+  const t = input[INERTIA_INPUT.ELAPSED];
   const t1 = channels[c + CHANNEL.T1];
-  if (!(t < t1)) return 0;
+  if (!(t < t1)) {
+    input[INERTIA_INPUT.OFFSET] = 0;
+    return;
+  }
   const x0 = channels[c + CHANNEL.X0];
   const v0 = channels[c + CHANNEL.V0];
   const a0 = channels[c + CHANNEL.A0];
@@ -222,7 +240,7 @@ const evaluateCurve = (channels: Float32Array, c: number, t: number) => {
   const a = -(a0 * t2 + 6 * v0 * t1 + 12 * x0) / (2 * t3 * t2);
   const b = (3 * a0 * t2 + 16 * v0 * t1 + 30 * x0) / (2 * t2 * t2);
   const k = -(3 * a0 * t2 + 12 * v0 * t1 + 20 * x0) / (2 * t3);
-  return ((((a * t + b) * t + k) * t + a0 * 0.5) * t + v0) * t + x0;
+  input[INERTIA_INPUT.OFFSET] = ((((a * t + b) * t + k) * t + a0 * 0.5) * t + v0) * t + x0;
 };
 
 /**
@@ -242,14 +260,16 @@ export const applyInertialization = (state: InertializationState, pose: Float32A
   for (let b = 0; b < boneCount; b++) {
     const o = b * BONE_FLOATS;
     const p = b * TRS_FLOATS;
-    let x = evaluateCurve(channels, o, t);
+    evaluateCurve(channels, o, input);
+    let x = input[INERTIA_INPUT.OFFSET];
     if (x !== 0) {
       pose[p] += channels[o] * x;
       pose[p + 1] += channels[o + 1] * x;
       pose[p + 2] += channels[o + 2] * x;
     }
     const r = o + CHANNEL_FLOATS;
-    x = evaluateCurve(channels, r, t);
+    evaluateCurve(channels, r, input);
+    x = input[INERTIA_INPUT.OFFSET];
     if (x !== 0) {
       const half = x * 0.5;
       const s = Math.sin(half);
@@ -268,7 +288,8 @@ export const applyInertialization = (state: InertializationState, pose: Float32A
       pose[q + 3] = ow * bw - ox * bx - oy * by - oz * bz;
     }
     const k = o + 2 * CHANNEL_FLOATS;
-    x = evaluateCurve(channels, k, t);
+    evaluateCurve(channels, k, input);
+    x = input[INERTIA_INPUT.OFFSET];
     if (x !== 0) {
       pose[p + 7] += channels[k] * x;
       pose[p + 8] += channels[k + 1] * x;
