@@ -1,4 +1,4 @@
-Status: in progress | Phases 1-4 implemented
+Status: in progress | Phases 1-5 implemented
 Category: Animation, Characters
 Epic: p380_animation-epic.md
 Blocks: p379_engine-events.md, p385_humanoid-locomotion-set.md, p386_upper-body-overlays.md, p387_animation-graph-editing.md, p383_animation-editor-view.md (its Phases 4-6)
@@ -1168,7 +1168,7 @@ As built:
     five configurations (never recorded since Phase 3).
   - `yarn hub:build` passes (its warnings all from before this phase).
 
-### Phase 5: The debug section and the graph view (G8)
+### Phase 5: The debug section and the graph view (G8) — done
 
 The entity window section registry, the Character state window moved onto it (its three folders as
 sections), the Animation section; a prop's window gets it too; the read-only Transition table view.
@@ -1320,6 +1320,11 @@ As built:
     window's update can read it, so its row can't flash. The `land` and `takeOff` triggers show in
     the character's `events` row.
   - The "Transition table…" button comes with Section 4's window.
+  - The instance window closes on a scene change (`closeOnSceneChange`, as G22 says), not kept for
+    a next scene with the app id as the step said: an instance's sections are built for its entity,
+    and the LOD window does the same.
+  - A character's instance opens the character's edit window (its opener, priority 10), not its
+    state window: the edit window's "Open character state window" shows the section (G22).
   - Seen in the browser (`?isDebug=true`, WebGL on SwiftShader, `animationShowcase`): the instance
     window from a graph copy's row, and the runner's Character state window with the section after
     Internal memory; no console error. The freeze button's tooltip shows over the title when the
@@ -1364,6 +1369,48 @@ As built:
   one-off real-Rapier run (not kept), 0.32 m over 0.7 s with the stop started at its first step.
   The scripted copies never set it (stand-ins on the spot). A stop matched to its clip's distance
   is p385's (its L1-L2).
+- **Section 5:** the checks (2026-12-11, on the Windows Chrome's WebGPU, AMD RDNA 3):
+  - `yarn verify:scenes --only animationShowcase,thirdPersonGymScene`: the gym passes in all five
+    configurations (its debugger shots unchanged). The showcase's local baseline was recorded
+    before Phase 4, so it fails as Phase 4's As built recorded, and with this phase's shot: every
+    variant's system order (`animationShowcase:runner@0` added in `APP_PHYSICS_STEP`, Phase 4) and
+    the `debugger` configuration's `drawer.animationControls` (66 instances; the graph copies and
+    the JSON character described by their layers, "graph · base walk:start:0 0.06, idle 0.94"),
+    the `graph` variant new in all five; every snapshot and probe hash unchanged, no console
+    error. Recorded with `--update --only animationShowcase`: its 50 runs, no error.
+  - By hand, scripted on the runner's server and browser through the test bridge (not kept): the
+    Animation tab's rows; a graph copy's row opening its animated instance window; its
+    "Transition table…" (the walk's stop trying rows 9 and 10, `no` and `waits: exit phase`, the
+    fired row marked); Paused, Step, Speed at 0.1 and Force with Hold (idle alone, the table's
+    Holds `held`, the tab's row "paused · ×0.1 · graph · base idle 1.00 held"), Reset; the JSON
+    character's row opening its edit window, whose "Open character state window" shows Gizmos,
+    State, Properties, Internal memory, then Animation (its layer, Facts, Vars, Last notifies).
+  - **Found (the force's warning):** every force that worked logged "[Animation] Force: no graph
+    runtime": `forceState` answers null when it forced, and the section read it with
+    `?? 'no graph runtime'`. The section now asks for the runtime first; the section test's
+    controls case checks that a force logs nothing (it failed before the fix).
+  - `yarn sbp`: the install's group unchanged (its modules untouched since Phase 4; 1.0 kB over
+    p382's committed 0.9). One budget failed: `assets/index.js` 439.1 KiB, 99 B over its 439 KiB,
+    and the initial 443.8 KiB within 444 by less than the 1 KiB the config keeps: the epic's
+    first-download growth (the character's motion facts and step events, the graphs' scene hook,
+    `animationShowcase`'s graph, clip sets and JSON character in the scenes' data, `app` +1.4 KiB
+    over p382's; Phase 4's `stopping` Fact last). `sbp.config.ts` raises them, 444 → 445 and
+    439 → 441 KiB, with that comment: all 64 within. The new lazy chunks (`AnimGraphRuntime.js`
+    17.6 kB with Section 2's hooks, `AnimGraphApi.js`, `AnimGraphSeam.js`, `AnimationEvaluate.js`
+    5.8 kB, `AnimationSceneSpawn.js`) are recorded in Phase 7.
+  - `yarn verify:baselines`: no debug code in the production build or either embed profile; its
+    other 182 changes are the epic's new API, docs (100 % documented) and chunks, recorded in
+    Phase 7.
+  - `yarn hub:build` passes, no warning.
+  - Docs: `src/_engine/debug/CLAUDE.md` (Entity window sections: the registry and its host; the
+    public API line; the openers' priorities), `features/animation/CLAUDE.md`'s Animation
+    debugging (the tab's rows and click, the skeleton overlay's skin frame, the controls, the
+    section, the instance window, the table), `features/character/CLAUDE.md`'s Character
+    debugging (the groups as the window's own sections, the registered ones after them), p383's
+    V4 (the button as a section of its own through the registry, right after the Animation
+    section's order), p379's Phase 3 step 6 (the ring its recorder replaces, by name). The
+    comments saying a character's instance opens its state window (the Animation tab, the
+    instance window) say its edit window now.
 
 ### Phase 6: Hub
 

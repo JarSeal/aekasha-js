@@ -1,4 +1,4 @@
-import { afterEach, beforeAll, beforeEach, describe, expect, test } from 'vitest';
+import { afterEach, beforeAll, beforeEach, describe, expect, test, vi } from 'vitest';
 import { stubKitDomAsync } from '../../../ui/testing/KitDom';
 import type { CMPHandle } from '../../../ui/core/CMPTypes';
 import { initEnvironment } from '../../../kernel/config/Config';
@@ -164,8 +164,12 @@ describe('the Animation section', () => {
     getButton(root, 'Step one frame').click();
     expect(data.player.stepSeconds).toBeCloseTo(0.5 / 60);
 
-    // The entry (idle) forced and held: the speed's row waits
+    // The entry (idle) forced and held: the speed's row waits. A force that worked logs nothing
+    // (its null answer once read as "no graph runtime")
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => undefined);
     getButton(root, 'Force the AnimState').click();
+    expect(warn).not.toHaveBeenCalled();
+    warn.mockRestore();
     expect(data.graph!.layers[0].values[LAYER_VALUE.HELD]).toBe(1);
     setAnimationFact(entityId, 'speed', 1);
     run(2);

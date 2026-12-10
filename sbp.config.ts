@@ -132,11 +132,15 @@ const profiles: SbpProfile[] = [
     // (`_engine/features/animation` 0.9 KiB, below), the presentation clock (`physics` +0.2,
     // `kernel/loop` +0.1 KiB) and the `animationShowcase` scene's data (`app` +1.3 KiB, below)
     // took the initial to 442.1 and `assets/index.js` to 437.4 KiB: 441 → 444 and 437 → 439 KiB
-    // (at least 1 KiB over each)
+    // (at least 1 KiB over each). p384 Phases 1-5: the character's motion facts and step events,
+    // the graphs' scene hook, and `animationShowcase`'s graph, clip sets and JSON character in the
+    // scenes' data (`app` +1.4 KiB over p382's; its graph's `stopping` Fact last) took the initial
+    // to 443.8 and `assets/index.js` to 439.1 KiB: 444 → 445 and 439 → 441 KiB (at least 1 KiB
+    // over each)
     budgets: {
-      initial: 444 * KIB,
+      initial: 445 * KIB,
       chunks: {
-        'assets/index.js': 439 * KIB,
+        'assets/index.js': 441 * KIB,
         // p613 D5: the draggable windows' styles left with the windows. p801: the UI kit's design
         // tokens (`ui/styles/tokens.css`, in every build) took it from 0.9 to 2.3 KiB. p808
         // Phase 8: 4 → 6 KiB (`suggestBudget` of 4.2 KiB): the game HUD example's minimap is the

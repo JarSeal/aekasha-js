@@ -202,7 +202,9 @@ const getForceItems = (data: AnimationData, l: number, view: AnimationLayerView)
     value: String(s),
   }));
   const force = (state: number, hold: boolean) => {
-    const problem = getAnimGraphRuntime()?.forceState(data, l, state, hold) ?? 'no graph runtime';
+    // forceState answers null when it forced (`??` would read that as no runtime)
+    const runtime = getAnimGraphRuntime();
+    const problem = runtime ? runtime.forceState(data, l, state, hold) : 'no graph runtime';
     if (problem) lwarn(`[Animation] Force: ${problem}`);
   };
   return [

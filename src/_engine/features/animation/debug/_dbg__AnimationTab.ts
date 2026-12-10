@@ -1,6 +1,6 @@
 // The Animation drawer tab (p382 Phase 5): the default world's animated instances, each row's
 // toggle its skeleton in the overlay (`_dbg__SkeletonOverlay.ts`) and its click the entity's
-// window (p384 G22: a character's state window, else the animated instance window), and the
+// window (p384 G22: a character's edit window, else the animated instance window), and the
 // overlay's settings, saved in `AEK_debugAnimation`. The rows are re-read at the tab's refresh, so
 // the tab keeps across scenes.
 import {
@@ -157,7 +157,7 @@ export const createAnimationTab = () => {
           heading: 'Instances',
           emptyText: 'No animated instance in this scene.',
           perItemConfig: {
-            // A character's state window, else the animated instance window (the profiler's
+            // A character's edit window, else the animated instance window (the profiler's
             // openers: animation imports no character code)
             onClick: (itemId) => {
               const world = getECSWorld();

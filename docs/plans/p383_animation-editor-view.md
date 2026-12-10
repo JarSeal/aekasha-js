@@ -65,9 +65,16 @@ it slots in.
   range. Useful later for the sequencer (p426) and particles.
 - **V3. Edits are data edits** to a clip set's or rig's JSON through the dev file server, with undo
   and a save source, as the material editor's. Nothing is written into a GLB.
-- **V4. A live link from the game, one way:** the Character state window's "Open in animation
-  editor" (p384) opens the view on that character's model, its current clips and its Facts as the
+- **V4. A live link from the game, one way:** "Open in animation editor" in the entity windows of
+  an animated instance (the Character state window, the animated instance window: p384's Animation
+  section) opens the view on that instance's model, its current clips and its Facts as the
   sandbox's start. The scene is suspended meanwhile, so the view shows a copy, never the live one.
+  The button comes through p384's entity window section registry (`registerEntityWindowSection` on
+  `aekasha/debug`, `src/_engine/debug/CLAUDE.md`'s Entity window sections): a section of its own
+  registered by the editor's debug module, `appliesTo` the entity's `ANIMATION`, its order right
+  after the Animation section's (10), so neither the Animation section nor the windows change. A
+  registry section is a folder of its own; if the button belongs inside the Animation section's
+  Playback folder instead, that section grows an extension point then.
 
 ## Phases
 

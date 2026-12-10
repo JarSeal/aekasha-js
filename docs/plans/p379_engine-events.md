@@ -184,7 +184,11 @@ at all while nobody listens, and with debugging tools to see what fired, when an
 5. **The test bridge:** `events.record(channels)` and `events.take()` (the recorded copies since
    the last take), so a scene runner variant counts footsteps.
 6. The animation and character channels' `describe` and `position` from their debug hooks; p384's
-   Animation section's last notifies read from the recorder.
+   Animation section's Last notifies read from the recorder (the entity's last 8 notifies), and its
+   own ring goes: `NOTIFY_RING` and the ring's items and fill in
+   `features/animation/debug/_dbg__AnimationSectionView.ts`, the `onAnimationNotify` listener the
+   section's build adds and its `dispose` removes (`_dbg__AnimationSection.ts`), and the ring's case
+   in `_dbg__AnimationSection.test.ts`.
 7. Verification: `yarn test` (the tab's rows as data, the recorder's copies), `yarn verify:baselines`
    (no debug code in the production build), the tab checked by hand on `animationShowcase`.
 

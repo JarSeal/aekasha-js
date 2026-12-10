@@ -3,7 +3,7 @@
 // them; the registry is `debug/EntityWindowSections.ts`), refreshed by a scene looper at its
 // interval, with a freeze. One per entity, closed on a scene change (entity ids don't outlive a
 // scene). Opened by the Animation tab's row and the profiler's heaviest objects through the
-// profiler's entity window openers, after a character's state window.
+// profiler's entity window openers, after a character's edit window.
 import { createEntityWindowSections } from '../../../debug/_dbg__EntityWindowSections';
 import type { EntityWindowSectionsHost } from '../../../debug/_dbg__EntityWindowSections';
 import {
@@ -268,7 +268,7 @@ const toggleAnimationInstanceWindow = (world: ECSWorld, entityId: number) => {
 
 /**
  * Registers the window's kind and its profiler opener (the animation feature's debug hook): an
- * animated instance's entity opens it, after a character's state window (priority 10).
+ * animated instance's entity opens it, after a character's edit window (priority 10).
  * @internal
  */
 export const registerAnimationInstanceWindow = () => {
