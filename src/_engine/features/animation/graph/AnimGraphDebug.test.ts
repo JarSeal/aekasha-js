@@ -14,8 +14,8 @@ import { getAnimGraphRuntime, LAYER_VALUE } from './AnimGraphSeam';
 import { createGraphTestInstance, GRAPH_TEST_CLIPS, graphTestRuntime } from './AnimGraphTestRig';
 
 // p384 G21: the hooks the debugger's Animation section drives (the instance's slow motion and
-// step, the force and hold of a layer's AnimState) and the compiled rows' `from` and `when` its
-// Transition table shows
+// step, the force and hold of a layer's AnimState) and the compiled rows' `from` and conditions'
+// sources its Transition table shows
 
 const world = new ECSWorld({ id: DEFAULT_ECS_WORLD_ID, maxEntities: 32 });
 let entityId = -1;
@@ -147,7 +147,7 @@ describe("the debugger's force", () => {
   });
 });
 
-describe("the compiled rows' from and when", () => {
+describe("the compiled rows' from and their conditions' sources", () => {
   test("a table row's, an any-state row's and a Phrase's generated rows'", () => {
     const graph = compileAnimGraph(
       defineAnimGraph({
@@ -182,15 +182,15 @@ describe("the compiled rows' from and when", () => {
     );
     const [base] = graph.layers;
     const byIndex = new Map(base.rows.flat().map((row) => [row.index, row]));
-    expect(byIndex.get(0)).toMatchObject({ from: 0, when: 'moving' });
-    expect(byIndex.get(1)).toMatchObject({ from: -1, isAny: true, when: 'hit' });
+    expect(byIndex.get(0)).toMatchObject({ from: 0, condition: { source: 'moving' } });
+    expect(byIndex.get(1)).toMatchObject({ from: -1, isAny: true, condition: { source: 'hit' } });
     // From the Phrase: its first part (every part has the row), no condition
-    expect(byIndex.get(2)).toMatchObject({ from: 1, when: null });
+    expect(byIndex.get(2)).toMatchObject({ from: 1, condition: null });
     // The Phrase's parts are 1 (start), 2 (loop) and 3 (stop); its rows after the table's
     const generated = [...byIndex.values()]
       .filter((row) => row.index >= 3)
       .sort((a, b) => a.index - b.index)
-      .map((row) => [row.from, row.when]);
+      .map((row) => [row.from, row.condition?.source ?? null]);
     expect(generated).toEqual([
       [1, '!moving'],
       [2, '!moving'],

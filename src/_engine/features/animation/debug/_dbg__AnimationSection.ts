@@ -43,6 +43,7 @@ import {
   type AnimationLayerView,
   type AnimationView,
 } from './_dbg__AnimationSectionView';
+import { toggleAnimGraphTableWindow } from './_dbg__AnimGraphTableWindow';
 import { canShowSkeletons, isSkeletonShown, setSkeletonShown } from './_dbg__SkeletonOverlay';
 import styles from './AnimationSection.module.scss';
 
@@ -325,6 +326,11 @@ const buildAnimationSection = (ctx: EntityWindowSectionContext): EntityWindowSec
       monitor('Clip sets', () =>
         graph.clipSets.length ? graph.clipSets.map((set) => set.name).join(' < ') : 'none'
       ),
+      {
+        type: 'button',
+        title: 'Transition table…',
+        onClick: () => toggleAnimGraphTableWindow(entityId, getGraphName(view)),
+      },
       ...view.layers.map((_, l) => getLayerFolder(ctx, data, view, l, disposers)),
       ...getValueFolders(view)
     );

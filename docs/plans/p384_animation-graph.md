@@ -1215,9 +1215,8 @@ event recorder (p379), editing a graph (p387).
      cleared to the AnimState alone at weight 1 (its `onEnter`, a variant drawn), `LAYER_VALUE.HELD`
      set by `hold`;
      `forceState(…, -1, false)` releases. `runRows` skips a held layer.
-   - `CompiledAnimTransition.when`: the row's condition as text (a generated Phrase row's from its
-     `stopWhen`: `stopWhen`, `!(stopWhen)`, or null), and `from` (the AnimState whose rows hold it,
-     -1 an any-state row), for the table view and p387.
+   - `CompiledAnimTransition.from` (the AnimState whose rows hold it, -1 an any-state row), for
+     the table view and p387 (the condition's text is its program's `source`).
    - The Animation tab's row: a graph instance described by its layers' current AnimStates
      ("graph · base walk 0.80 → run 0.20"), `×0.25` and `held` when set; a row click opens the
      entity's window (`_getEntityWindowOpener`).
@@ -1301,8 +1300,8 @@ As built:
   instance's `stepDelta`; the runtime's `dt` is 0 when paused and not stepping),
   `LAYER_VALUE.HELD` with `LAYER_VALUE_COUNT` (8), `forceState` on the runtime (`enterState` with
   no duration, so the current AnimState forced again restarts at phase 0 and a target of the
-  source's sync group lands on its position, as a row's would), `CompiledAnimTransition.from` and
-  `when`, the tab's graph description and row click. Tests: `graph/AnimGraphDebug.test.ts` (7) and
+  source's sync group lands on its position, as a row's would), `CompiledAnimTransition.from` (and
+  `when`, dropped in Section 4), the tab's graph description and row click. Tests: `graph/AnimGraphDebug.test.ts` (7) and
   the tab's. Differences:
   - A settle (shown again) leaves a held layer in the AnimState forced, not its entry.
   - `AnimGraphRuntime.ts` is 820 lines; its header says why (the frame, the clip set swap and the
@@ -1325,6 +1324,23 @@ As built:
     window from a graph copy's row, and the runner's Character state window with the section after
     Internal memory; no console error. The freeze button's tooltip shows over the title when the
     window opens (the focus lands on it), as in the character window.
+- **Section 4:** `debug/_dbg__AnimGraphTableWindow.ts` (`getTransitionTableRows`: a layer's rows
+  once each, by index; `readTransitionTableState`: the rows the current AnimState tries and their
+  Holds on a copy of the values with the layer's built-ins; the window, `toggleAnimGraphTableWindow`
+  from the section's "Transition table…" button, `registerAnimGraphTableWindow` by the debug hook)
+  with its test (3). Differences:
+  - **`CompiledAnimTransition.when` (Section 2) dropped:** the condition's program keeps its
+    source (`AnimConditionProgram.source`, a generated row's `stopWhen` or `!(stopWhen)`), so the
+    views read `row.condition?.source`. `from` stays.
+  - Holds reads `yes`, `no`, `waits: min time`, `waits: exit phase` or `held`; a row into a
+    Phrase reads "walk (choice)" (its candidates aren't resolved there).
+  - The fired row's `info` tone is on its `#` cell only (a tone draws its mark in each cell it's
+    on); its other cells keep the tried / muted tone, the row flashing when it fires. A generated
+    row's From says "(generated)". The layers' switch shows only for a graph of two or more.
+  - Refreshed by an interval (100 ms) while open, as the LOD window; no freeze (read-only and
+    live: pause the instance in its section).
+  - Seen in the browser (`animationShowcase`, the `CROSSFADE` copy): its 11 rows, the walk's
+    start trying rows 1, 4 and 6 with their Holds, the others muted, row 0 fired.
 - **Found (Phase 4's runner):** `animationShowcaseRunner.ts` drove its circle open loop (forward
   at the script's speed, turning at that speed over the radius), but the body's speed lags the
   script's, so every ramp tightened the circle and moved its centre: in its second cycle the
@@ -1333,6 +1349,21 @@ As built:
   state, no turn while standing). A one-off real-Rapier run (`MAIN_THREAD`, 4 cycles, not kept):
   the old steering off the ground in cycle 2, the new within 0.62 m of the circle throughout. The
   first 2 s are unchanged (standing, no turn), so the scene runner's snapshot and path hash are.
+- **Found (the JSON character's skeleton):** the skeleton overlay drew the rig from the instance's
+  root, but the showcase moves the character's skinned meshes in its group (half its height down,
+  a quarter turn: Phase 4's stand-in for the presentation offset), so the bones stood half a body
+  up and turned. A skin is drawn by its skinned mesh's world matrix (bound at identity in the
+  root), so the overlay now draws from the first skinned mesh's (`getSkinFrame`, the root's for any
+  other instance; its test). Seen on `animationShowcase`: the bones on the body.
+- **Found (the JSON character's stop):** `stopWhen` read the body's speed (`speed < 0.1`), and the
+  controller lets friction stop a body without move input in 0.2 s (0.10 m), so the stop clip's
+  step (its second foot at 0.667 s) played after the body stood still. The graph has a `stopping`
+  Fact (`stopWhen` `speed < 0.1 || stopping`, the idle's row into the walk `&& !stopping`, the
+  run's into the idle `|| stopping`) that the runner sets while the script's speed is 0, and the
+  runner slows the body from the walk to 0 over the stop's step (`getScriptedStopSeconds`): a
+  one-off real-Rapier run (not kept), 0.32 m over 0.7 s with the stop started at its first step.
+  The scripted copies never set it (stand-ins on the spot). A stop matched to its clip's distance
+  is p385's (its L1-L2).
 
 ### Phase 6: Hub
 

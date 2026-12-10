@@ -122,6 +122,19 @@ export const getScriptedSpeed = (seconds: number) => {
   return SPEED_SCRIPT[0][1];
 };
 
+/** The seconds since the script's speed last stepped down to 0 (a stop), -1 while it moves or
+ * before its cycle's first stop. The speed it stepped from is `getScriptedSpeed` just before it. */
+export const getScriptedStopSeconds = (seconds: number) => {
+  if (getScriptedSpeed(seconds) !== 0) return -1;
+  const t = seconds % SCRIPT_SECONDS;
+  for (let i = SPEED_SCRIPT.length - 1; i > 0; i--) {
+    const [t0, v0] = SPEED_SCRIPT[i - 1];
+    const [t1, v1] = SPEED_SCRIPT[i];
+    if (t1 <= t && t0 === t1 && v0 > 0 && v1 === 0) return t - t1;
+  }
+  return -1;
+};
+
 type GraphCopy = {
   entityId: number;
   label: TextObject;

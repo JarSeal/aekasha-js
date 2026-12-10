@@ -30379,10 +30379,13 @@
       "animGraphs": [
         {
           "name": "The showcase's walk and run",
-          "description": "p385's first graph (p384 Phase 3's, in JSON since Phase 4): idle with its variants, a walk Phrase (a start from idle only, the loop, a stop by the planted foot) and a run blending the walk, jog and sprint loops at their root speeds, the walk and the run in the sync group feet; its switches INERTIALIZE. The showcase derives its other copies' kinds from it in code.",
+          "description": "p385's first graph (p384 Phase 3's, in JSON since Phase 4): idle with its variants, a walk Phrase (a start from idle only, the loop, a stop by the planted foot) and a run blending the walk, jog and sprint loops at their root speeds, the walk and the run in the sync group feet; its switches INERTIALIZE. The Fact stopping starts the stop before the speed falls (the JSON character's runner sets it while it slows the body over the stop's step; the scripted copies never do). The showcase derives its other copies' kinds from it in code.",
           "facts": {
             "speed": {
               "type": "NUMBER"
+            },
+            "stopping": {
+              "type": "BOOL"
             }
           },
           "vars": {
@@ -30436,7 +30439,7 @@
                           "after": "footR"
                         }
                       ],
-                      "stopWhen": "speed < 0.1",
+                      "stopWhen": "speed < 0.1 || stopping",
                       "then": "idle",
                       "duration": 0.25,
                       "kind": "INERTIALIZE"
@@ -30475,7 +30478,7 @@
                 {
                   "from": "idle",
                   "to": "walk",
-                  "when": "speed > 0.2",
+                  "when": "speed > 0.2 && !stopping",
                   "duration": 0.3,
                   "kind": "INERTIALIZE"
                 },
@@ -30496,7 +30499,7 @@
                 {
                   "from": "run",
                   "to": "idle",
-                  "when": "speed < 0.1",
+                  "when": "speed < 0.1 || stopping",
                   "duration": 0.3,
                   "kind": "INERTIALIZE"
                 }
@@ -119109,10 +119112,13 @@
   "animGraphs": {
     "animationShowcaseWalkRun": {
       "name": "The showcase's walk and run",
-      "description": "p385's first graph (p384 Phase 3's, in JSON since Phase 4): idle with its variants, a walk Phrase (a start from idle only, the loop, a stop by the planted foot) and a run blending the walk, jog and sprint loops at their root speeds, the walk and the run in the sync group feet; its switches INERTIALIZE. The showcase derives its other copies' kinds from it in code.",
+      "description": "p385's first graph (p384 Phase 3's, in JSON since Phase 4): idle with its variants, a walk Phrase (a start from idle only, the loop, a stop by the planted foot) and a run blending the walk, jog and sprint loops at their root speeds, the walk and the run in the sync group feet; its switches INERTIALIZE. The Fact stopping starts the stop before the speed falls (the JSON character's runner sets it while it slows the body over the stop's step; the scripted copies never do). The showcase derives its other copies' kinds from it in code.",
       "facts": {
         "speed": {
           "type": "NUMBER"
+        },
+        "stopping": {
+          "type": "BOOL"
         }
       },
       "vars": {
@@ -119166,7 +119172,7 @@
                       "after": "footR"
                     }
                   ],
-                  "stopWhen": "speed < 0.1",
+                  "stopWhen": "speed < 0.1 || stopping",
                   "then": "idle",
                   "duration": 0.25,
                   "kind": "INERTIALIZE"
@@ -119205,7 +119211,7 @@
             {
               "from": "idle",
               "to": "walk",
-              "when": "speed > 0.2",
+              "when": "speed > 0.2 && !stopping",
               "duration": 0.3,
               "kind": "INERTIALIZE"
             },
@@ -119226,7 +119232,7 @@
             {
               "from": "run",
               "to": "idle",
-              "when": "speed < 0.1",
+              "when": "speed < 0.1 || stopping",
               "duration": 0.3,
               "kind": "INERTIALIZE"
             }

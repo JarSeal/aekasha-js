@@ -62,9 +62,6 @@ export type CompiledAnimTransition = {
   /** The AnimState it leaves (a Phrase's first part for a row from the Phrase, which every part
    * has), -1 for an any-state row: the debug views'. */
   readonly from: number;
-  /** Its condition as written (a Phrase's generated row's from its `stopWhen`), null for none:
-   * the debug views' and the editor's. */
-  readonly when: string | null;
   /** The AnimState it enters, -1 for a choice. */
   readonly to: number;
   /** The choice it enters (an index into the layer's `choices`: a Phrase's start or stop), -1
@@ -619,7 +616,6 @@ const compileGraph = (def: AnimGraphDef): CompiledAnimGraph => {
         index: t,
         isAny,
         from: from ? from.first : -1,
-        when: row.when ?? null,
         ...targetOf(target),
         condition: row.when === undefined ? null : compileCondition(`${rowPath}.when`, row.when),
         duration: row.duration,
@@ -660,12 +656,6 @@ const compileGraph = (def: AnimGraphDef): CompiledAnimGraph => {
             index: index++,
             isAny: false,
             from: ref.first + spec.from,
-            when:
-              spec.when === 'STOP'
-                ? phrase.stopWhen
-                : spec.when === 'NOT_STOP'
-                  ? `!(${phrase.stopWhen})`
-                  : null,
             ...target,
             condition: spec.when === 'STOP' ? stop : spec.when === 'NOT_STOP' ? notStop : null,
             duration: spec.duration,

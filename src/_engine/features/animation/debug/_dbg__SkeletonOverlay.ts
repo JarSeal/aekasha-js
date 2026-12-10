@@ -1,14 +1,18 @@
 // The skeleton overlay (p382 Phase 5): an animated instance's rig drawn over it, a segment from
 // each node's parent to it (a top node's from the instance root's origin) and three short axis
-// ticks at each node (x red, y green, z blue). From the evaluator's `worldMatrices` and the root's
-// world matrix: the bones aren't in the scene graph, so three's `SkeletonHelper` can't draw them.
+// ticks at each node (x red, y green, z blue). From the evaluator's `worldMatrices` and the world
+// matrix the skin is drawn by: the bones aren't in the scene graph, so three's `SkeletonHelper`
+// can't draw them. A skinned mesh is bound at identity in the root, so its world matrix is the
+// root's, unless an app moved the mesh in the root (a JSON character's visual, standing in for a
+// presentation offset): the overlay follows the skin, as the eye does.
 // Skin joints in one colour, the rig's other nodes (a prop's, a morph node) in another. Five lines
 // of the lines feature (a line has one colour), made on the first show and kept (persistent: a
 // scene change empties them, it doesn't dispose them), refilled at `APP_RENDER_SYNC`'s
 // `DEBUG_DRAW` (after the animation and the culling) in the default world while anything is
 // shown. Shown per instance (the Animation tab's rows) or for all of them.
 import { markDebugHelper } from '../../../debug/Profiler';
-import { getECSWorld } from '../../../kernel/ecs/ECS';
+import { getECSWorld, type ECSWorld } from '../../../kernel/ecs/ECS';
+import { ComponentType } from '../../../kernel/ecs/ECSCoreComponents';
 import { APP_RENDER_SYNC_ORDER, ECSSystemStage } from '../../../kernel/loop/SystemStages';
 import { registerOnAllSceneEnters } from '../../../kernel/scene/Scene';
 import { createLines, isLinesInstalledFor } from '../../lines/Lines';
@@ -163,17 +167,31 @@ export const writeSkeletonSegments = (
 
 const writers = {} as SkeletonWriters;
 
+/**
+ * The object whose world matrix the instance's skin is drawn by: its first skinned mesh (the
+ * bones' matrices are in the root's space, skinned by the mesh's world matrix), else the root.
+ * @internal
+ */
+export const getSkinFrame = (world: ECSWorld, data: AnimationData) => {
+  for (let m = 0; m < data.meshEntityIds.length; m++) {
+    const mesh = world.getComponent(data.meshEntityIds[m], ComponentType.OBJECT3D)?.value;
+    if (mesh && (mesh as { isSkinnedMesh?: boolean }).isSkinnedMesh) return mesh;
+  }
+  return data.root;
+};
+
 /** Refills the lines with the shown instances' skeletons (the overlay's system) */
 const refill = () => {
   if (!lines) return;
   for (const id of LINE_IDS) writers[id] = lines[id].beginWrite();
-  const { entityIds, data } = getAnimationInstances(getECSWorld());
+  const world = getECSWorld();
+  const { entityIds, data } = getAnimationInstances(world);
   const { showAll, tickLength } = skeletonOverlaySettings;
   for (let i = 0; i < data.length; i++) {
     if (!showAll && !shownEntities.has(entityIds[i])) continue;
-    const { root } = data[i];
-    root.updateWorldMatrix(true, false);
-    writeSkeletonSegments(data[i], root.matrixWorld.elements, tickLength, writers);
+    const frame = getSkinFrame(world, data[i]);
+    frame.updateWorldMatrix(true, false);
+    writeSkeletonSegments(data[i], frame.matrixWorld.elements, tickLength, writers);
   }
   for (const id of LINE_IDS) lines[id].endWrite();
 };

@@ -273,7 +273,7 @@ export const formatLastRow = (view: AnimationLayerView) => {
     row.to >= 0
       ? view.layer.states[row.to].name
       : `${view.layer.states[choiceTo ?? 0]?.name ?? '?'} (choice)`;
-  const when = row.when === null ? '' : `, when '${row.when}'`;
+  const when = row.condition ? `, when '${row.condition.source}'` : '';
   return `#${row.index} ${from} → ${to}, ${KIND_NAMES[row.kind]} ${row.duration} s${when}`;
 };
 
