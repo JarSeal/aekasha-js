@@ -237,12 +237,19 @@ raw files redistributed, which a template repo does. A developer can still use M
 | Branch | Plans | Into | PR when |
 |---|---|---|---|
 | `p381-p382_animation-foundation` | p381, p382 | `main` | p382 done (the assets can't be checked without playback) |
-| `p383_animation-editor-view` | p383 | `main` | its Phases 1-4 done; its later phases wait for p384 and go on the same or a new branch |
-| `p384_animation-graph` | p384 | `main` | done; can run alongside p383 once p382 is in |
+| `p383_animation-editor-view` | p383 | `main` | its Phases 1-6 done; started after p384 (below) |
+| `p384_animation-graph` | p384 | `main` | done; next after p381-p382 (below) |
 | `p385-p386_locomotion-and-upper-body` | p385, p386 | `main` | p386 done (one toolkit graph) |
 | `p387_animation-graph-editing` | p387 | `main` | done |
 | `p388_animation-lod-and-performance` | p388 | `main` | done |
 | `p389_animation-showcase-and-handbook` | p389 | `main` | done; closes the epic |
+
+**The order after p381-p382 (decided 2026-12-10, at p382's PR): p384 before p383.** p384 is on
+the critical path (it blocks p385, p386, p387 and most of p383), its first phase is Risk 1 (the
+facts), and p383's Phase 4 saves sync markers and notifies into a clip set's JSON, whose schema is
+p384's Phase 4, so p383 started first would stop after its Phase 3 or invent that schema. p383's
+Phases 1-3 (the view, the timeline, the transport) depend on nothing of p384's: they can run
+alongside it, on their own branch, when a break from the graph helps.
 
 Each merge bumps the engine, toolkit and app minors it touches (D12).
 

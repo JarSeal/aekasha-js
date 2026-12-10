@@ -1,7 +1,7 @@
 Status: draft | not-implemented
 Category: Debugger, Animation
 Epic: p380_animation-epic.md
-Blocked by: p384_animation-graph.md (its Phases 5-6: masks, blend spaces, the graph)
+Blocked by: p384_animation-graph.md (its Phase 4: the clip set JSON it saves into; its Phases 5-6: masks, blend spaces, the graph)
 Blocks: p387_animation-graph-editing.md (the view it adds the editing to)
 Related: `src/_engine/debug/editors/CLAUDE.md` (the material editor: `createViewCamera`, `createEditorDrawer`, the selector, undo), `src/_engine/kernel/render/CLAUDE.md`'s Views (`registerView`, the suspended scene), `src/_engine/ui/CLAUDE.md` (the kit; writing a component), `src/_engine/debug/CLAUDE.md` (save sources, debug keys, the test bridge), `hub/CLAUDE.md` (the component library page)
 
@@ -96,7 +96,7 @@ densities.
    speed and turn curves in a chart under the timeline.
 4. Two clips at once: a crossfade preview with its duration, so a transition can be judged.
 
-### Phase 4: Clip metadata, saving, undo
+### Phase 4: Clip metadata, saving, undo (after p384's Phase 4)
 
 The clip's fields (p380 D5): loop, speed, root motion mode, tags; sync markers and notifies on the
 timeline's lanes (add, drag, rename, delete); an "auto markers" action placing foot-down markers

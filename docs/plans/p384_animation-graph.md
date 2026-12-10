@@ -1,7 +1,7 @@
 Status: draft | not-implemented
 Category: Animation, Characters
 Epic: p380_animation-epic.md
-Blocks: p385_humanoid-locomotion-set.md, p386_upper-body-overlays.md, p387_animation-graph-editing.md, p383_animation-editor-view.md (its Phases 5-6)
+Blocks: p385_humanoid-locomotion-set.md, p386_upper-body-overlays.md, p387_animation-graph-editing.md, p383_animation-editor-view.md (its Phases 4-6)
 Related: `src/_engine/features/character/CLAUDE.md` (the controller's `state`, the locomotion state, characters in JSON, the Character state window), p421_kinematic-character-controller.md (reports the same facts, its open question 4), `devTools/gather/CLAUDE.md` (adding gathered asset types), `src/_engine/debug/CLAUDE.md` (drawer tabs, windows), `src/_engine/ui/CLAUDE.md` (the property grid, graphs, tables)
 
 # The Animation Graph
