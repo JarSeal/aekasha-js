@@ -7,6 +7,10 @@ import {
 } from '../../src/_engine/features/lod/LodChainOptions';
 import { GLTF_QUANTIZATION_FORMAT_VERSION } from '../../src/_engine/kernel/assets/import/GLTFQuantization';
 import type { AssetOptimize } from '../../src/_engine/schemas';
+import {
+  ANIMATION_MANIFEST_FORMAT_VERSION,
+  type AnimationManifest,
+} from '../../src/_engine/schemas/AnimationManifestSchema';
 import { ALPHA_COVERAGE_VERSION } from './alphaCoverage';
 import { encodePng } from './images';
 import {
@@ -24,6 +28,8 @@ import {
   type PipelineCache,
 } from './cache';
 import { hasColliderNodes, listExternalGLTFFiles, readGLTFJson, type GLTFJson } from './gltfJson';
+import { GLTF_ANIMATION_VERSION, type GLTFAnimationStats } from './gltfAnimationOptions';
+import { GLTF_WEIGHTS_VERSION } from './gltfWeightsOptions';
 import {
   GLTF_MERGE_VERSION,
   type GLTFMergeStats,
@@ -151,6 +157,10 @@ export type PipelineOutcome =
       lodChains?: BuiltLodChain[];
       /** What a GLB's `merge` joined and kept (p371 D3) */
       merge?: GLTFMergeStats;
+      /** What a GLB's animation step kept and removed (p381 Phase 1) */
+      animation?: GLTFAnimationStats;
+      /** A GLB's skeletons and clips (p381 Phase 1) */
+      animationManifest?: AnimationManifest;
       /** Outputs written beside `output` (p391: a font's atlas beside its layout) */
       extraOutputs?: PipelineOutput[];
       /** What a font's encode made (p391) */
@@ -201,13 +211,18 @@ const getPassThroughReason = (asset: PipelineAsset, settings: ResolvedAssetSetti
     if (COMPRESSED_TEXTURE_EXTENSIONS.includes(ext)) return `the source is already ${ext}`;
     return null;
   }
-  // A GLB with one side kept as it is still goes through gltf-transform for the other side, and
-  // a merged one for its merge
+  // A GLB with one side kept as it is still goes through gltf-transform for the other side, a
+  // merged one for its merge, and one with animations for its animation side (p381 Phase 1)
   if (!passThrough.textures || !passThrough.mesh || asset.merge) return null;
+  if (!passThrough.animation && hasAnimations(asset)) return null;
   return passThrough.textures === passThrough.mesh
     ? passThrough.textures
     : `${passThrough.textures}; ${passThrough.mesh}`;
 };
+
+/** A local GLB / glTF with animations (only a public source can be missing: it has none) */
+const hasAnimations = ({ source }: PipelineAsset) =>
+  'file' in source && fs.existsSync(source.file) && !!readGLTFJson(source.file).animations?.length;
 
 /** A pack passed through: built at its own size, unflipped, as the runtime loads a PNG. */
 const passThroughPack = async (source: PackSource, isSrgb: boolean) => {
@@ -350,6 +365,7 @@ const toCacheEntry = (
   const recipe = recipeKey ? { recipeKey } : {};
   if (result.status === 'passThrough') return { source: repoPath, url, bytes, ...recipe };
   const { textures, droppedTextures, geometryBytes, lodChains, merge, font, warnings } = result;
+  const { animation, animationManifest } = result;
   const extraOutputs = result.extraOutputs?.map((output) => ({
     url: output.url,
     bytes: output.bytes,
@@ -364,6 +380,8 @@ const toCacheEntry = (
     ...(geometryBytes ? { geometryBytes } : {}),
     ...(lodChains?.length ? { lodChains } : {}),
     ...(merge ? { merge } : {}),
+    ...(animation ? { animation } : {}),
+    ...(animationManifest ? { animationManifest } : {}),
     ...(font ? { font } : {}),
     ...(warnings.length ? { warnings } : {}),
     ...(ktxVersion ? { ktxVersion } : {}),
@@ -386,6 +404,8 @@ const fromCacheEntry = ({ entry }: CacheHit) => ({
   ...(entry.geometryBytes ? { geometryBytes: entry.geometryBytes } : {}),
   ...(entry.lodChains ? { lodChains: entry.lodChains } : {}),
   ...(entry.merge ? { merge: entry.merge } : {}),
+  ...(entry.animation ? { animation: entry.animation } : {}),
+  ...(entry.animationManifest ? { animationManifest: entry.animationManifest } : {}),
   warnings: entry.warnings ?? [],
 });
 
@@ -573,6 +593,17 @@ const planGLTFEncode = (
   // code and the format is what the runtime reads, so both versions are in it too, and so is
   // three's: the simplifier welds with its `mergeVertices` (p619 §1.4 A5).
   const lodChain = resolved.mesh ? asset.lodChain : undefined;
+  // p381 Phase 1: a skin's weight bits, and the weights step's version when they're quantized,
+  // only for a skinned file, so the other files' keys didn't change
+  const { weightBits, ...mesh } = resolved.mesh || { weightBits: null };
+  const isSkinned = !!json.skins?.length;
+  const skinMesh = resolved.mesh && {
+    ...mesh,
+    weightBits,
+    ...(resolved.mesh.quantize && resolved.mesh.codec !== 'draco'
+      ? { weightsVersion: GLTF_WEIGHTS_VERSION }
+      : {}),
+  };
   const keyInput: CacheKeyInput = {
     type: 'importedAsset',
     files: listGLTFFiles(source.file, json),
@@ -581,7 +612,7 @@ const planGLTFEncode = (
       importTextures,
       // Without importTextures the textures are dropped, whatever their settings
       textures: importTextures ? resolved.textures : null,
-      mesh: resolved.mesh,
+      mesh: resolved.mesh && (isSkinned ? skinMesh : mesh),
       ...(lodChain
         ? {
             lodChain: {
@@ -594,6 +625,15 @@ const planGLTFEncode = (
         : {}),
       // Only when set, so the keys of the files without it didn't change
       ...(asset.merge ? { merge: { options: asset.merge, version: GLTF_MERGE_VERSION } } : {}),
+      // p381 Phase 1: only for a file with animations and the side on, so the other files' keys
+      // didn't change
+      ...(resolved.animation && json.animations?.length
+        ? { animation: { settings: resolved.animation, version: GLTF_ANIMATION_VERSION } }
+        : {}),
+      // The manifest is in the lock entry: only for a file with skins or animations
+      ...(isSkinned || json.animations?.length
+        ? { animationManifest: ANIMATION_MANIFEST_FORMAT_VERSION }
+        : {}),
       // The recorded dequantization (i020): only a quantizing encode's key has it (Draco's
       // decoder dequantizes into float positions)
       ...(resolved.mesh && resolved.mesh.quantize && resolved.mesh.codec !== 'draco'

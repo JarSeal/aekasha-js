@@ -1,0 +1,957 @@
+"""The humanoid library's gap clips (p381 Phase 5): the movement clips Quaternius' packs lack, made
+by script from the library's own clips on UAL1.blend's control rig, test quality, in the table's
+order. A module beside buildUalHumanoid.py, which loads it (`load_sibling`) for its `gapClips`
+output; how a clip is sampled, blended, placed and keyed is `clipSynthesis.py`'s.
+
+- **Starts** from the idle into a cycle (`start`): the lead foot steps first, the cycle's swing of
+  it corrected to leave from the idle's stance; the other foot stays until its own swing; the root
+  eases from rest into the cycle's speed.
+- **Stops** from a cycle into the idle (`stop`), from the frame a foot lands: the other foot's swing
+  lands where the idle stands it beside the planted one; the root eases to rest where that stance
+  puts it; the planted foot rolls flat from its heel strike as the cycle has it, then turns to the
+  idle's stance last.
+- **Gaits with a flight** (the jog: `jog_clips`) are phase-synced blends through the walk
+  (`Rig.cycle_blend`): a start into the jog, and stops that run into a walk stop (`into_stop`).
+- **Pivots** (`pivot_clips`): the jog slowed into a walk over a cycle, the root turned 180° about
+  the planted foot's ball through its stance (the foot swivelling on it), the other foot landing
+  in the new direction, and the walk sped up into the jog again over a cycle.
+- **Starts at an angle** (`turn_start_clips`): a forward start turned about the standing foot's ball
+  over the other foot's swing (`pivot_turn`); the foot on the turn's side steps first, so a left
+  turn starts with a turning step of the left foot round the right foot's ball (`turn_step`).
+- **Crouch turns** (`crouch_turn_clips`): the library's standing turns crouched, their root's yaw
+  and timing as they are; the body the crouch idle's first frame with the turn's motion layered on
+  (`layered`), the feet the turn's carried onto the crouch's stance (`carried`).
+- **A running take-off** (`running_take_off`): the jog into the standing jump's air pose, taking off
+  from the jog's right foot stance, the root running on at the jog's speed.
+- **A tumble loop** (`tumble_loop`): the library's fall loop (on the back, the limbs up) moved so the
+  body's centre is where the idle's is, with flailing layered on (the arms circling, the legs
+  kicking, the head and chest wobbling); no root motion, since the tumbling body's turn is the
+  physics'.
+- **Getting up from the front** (`get_up_front`): from Death02's end (face down) the body props
+  itself on its forearms into the crawl's prone pose, the hands sliding up the floor on IK targets,
+  then the library's `Crawl_Exit` stands it up into the idle.
+"""
+
+import itertools
+import math
+
+import bpy
+
+from mathutils import Euler, Matrix, Quaternion, Vector
+
+from clipCheck import check
+from clipSynthesis import (
+    CHANNEL,
+    ROOT,
+    ROTATION_MODES,
+    REPLANT_FRAMES,
+    SIDES,
+    Feet,
+    Frame,
+    Rig,
+    Track,
+    Turn,
+    as_frames,
+    ball_point,
+    compose,
+    ease_root,
+    foot_down,
+    foot_heading,
+    local_foot,
+    lock_feet,
+    pivot_turn,
+    placed,
+    smootherstep,
+    split,
+    swing_lift,
+    swing_window,
+    track_frame,
+    turn_about,
+    weighted_rotation,
+    wrap_angle,
+    yaw_rotation,
+)
+
+# The library's clips the gap clips are made from
+SOURCES = (
+    "Idle_Loop",
+    "Walk_Fwd_Loop",
+    "Jog_Fwd_Loop",
+    "Crouch_Idle_Loop",
+    "Turn90_L",
+    "Turn90_R",
+    "Turn180_L",
+    "Turn180_R",
+    "Jump_Start",
+    "Jump_Loop",
+    "LiftAir_Fall_Air_Loop",
+    "Death02",
+    "Crawl_Exit",
+)
+# The crouch turns and the standing turns they're made from
+CROUCH_TURNS = {f"Crouch_{turn}": turn for turn in ("Turn90_L", "Turn90_R", "Turn180_L", "Turn180_R")}
+# The running take-off: Jump_Start's frames the jog's take-off stance plays (crouched to extended:
+# its push-off), how much faster than its own its tuck after it plays into the air pose (its last
+# frame, Jump_Loop's first), and the jog frames before the take-off foot lands and after it leaves
+# the body blends from the jog into the jump over
+TAKE_OFF_PUSH = (1, 2)
+TAKE_OFF_TUCK_RATE = 2.0
+TAKE_OFF_BLEND = (2, 3)
+# Its arms (SWING_BONES: the FK arm controls and the chest, whose counter-twist carries them) run the
+# jog's swing ahead of its legs, eased in from the clip's
+# start to TAKE_OFF_ARM_LEAD frames ahead at the toe-off (the jog's right hand is furthest forward
+# at its frame 28, 8 after the right toe-off: the take-off foot's arm drives forward and up, the
+# other back), exaggerated TAKE_OFF_ARM_GAIN times about the jog's mean arm pose; in the air they
+# swing on TAKE_OFF_ARM_AIR_RATE times the jog's pace (reversing: that arm down and back, the other
+# forward) and blend into the jump's air pose from TAKE_OFF_ARM_SETTLE frames after the toe-off. The
+# jog swings its arms across the body, so a larger gain only crosses them: a forward arm is lifted
+# instead, its upper arm turned forward and up about the shoulder by up to TAKE_OFF_ARM_LIFT as far
+# forward as the swing has it (the right hand furthest forward at the jog's frame
+# TAKE_OFF_ARM_FORWARD["R"], the left half a cycle later)
+TAKE_OFF_ARM_LEAD = 8
+TAKE_OFF_ARM_GAIN = 1.4
+TAKE_OFF_ARM_AIR_RATE = 1.5
+TAKE_OFF_ARM_SETTLE = 6
+TAKE_OFF_ARM_LIFT = math.radians(35)
+TAKE_OFF_ARM_FORWARD = {"R": 28, "L": 14}
+SWING_BONES = ("chest",) + tuple(f"{bone}.{side}" for bone in ("shoulder", "upper_arm_fk", "forearm_fk", "hand_fk") for side in SIDES)
+# Rigify's FK arm switch (on `upper_arm_parent.*`): at 0 the FK arm follows the chest, at 1 the root.
+# The jog keys 0, the jump 1, so their upper arms' rotations mean different things: a take-off keeps
+# the jog's and takes the jump's upper arm by its pose (sampled, `UPPER_ARMS`), not its channels
+ARM_FOLLOW = "FK_limb_follow"
+UPPER_ARMS = tuple(f"upper_arm_fk.{side}" for side in SIDES)
+# The foot roll controls (under foot_ik): a crouch turn keeps the crouch's, its back foot on its toes
+FOOT_ROLL = tuple(f"{bone}.{side}" for bone in ("foot_heel_ik", "foot_spin_ik", "toe_ik") for side in ("L", "R"))
+# The frames a stop holds its final stance
+STOP_HOLD = 4
+# A foot is flat once its ball is this close to its lowest after a heel strike
+FLAT_BALL = 0.002
+# The jog clips: Jog_Fwd_Loop's frame where its left foot lands (u = 0; the walk's is its frame 0),
+# the frames the jog start takes off the idle in, and the walk's cycle in it (its first steps as quick
+# as the jog's)
+JOG_OFFSET = 2
+JOG_START_BLEND = 8
+JOG_START_WALK_PERIOD = 28
+# The phase the jog start's jog weight starts rising at (the first step is the walk's), and where
+# the stops hand over to the walk stop (the right foot landing a cycle and a half in)
+JOG_START_RUN = 0.25
+JOG_STOP_END = 1.5
+# The jog pivots: the walk's cycle in them (slower than the jog's, so the turn has time), the cycles
+# the jog slows into it over before the plant and speeds up out of it over after the other foot
+# lands, and the turn's phases within the plant's stance (the walk's, half a cycle)
+PIVOT_WALK_PERIOD = 36
+PIVOT_SLOW = 1.0
+PIVOT_RUN = 1.0
+PIVOT_TURN = (0.05, 0.45)
+# The starts at an angle: the share of a 180° the first stance turns (the next the rest); the turning
+# step a left turn starts with (the idle has the left foot ahead, so its first step can't be a walk
+# step), its frames and lift; and the jog starts' base, slower than `Jog_Start_Fwd` so the turn has
+# time: the walk's cycle in it and the phase the jog takes over from (after the turns)
+TURN_START_SPLIT = 0.5
+TURN_STEP_FRAMES = 20
+TURN_STEP_LIFT = 0.08
+TURN_START_WALK_PERIOD = 32
+TURN_START_RUN = {90: 0.5, 180: 1.0}
+# The tumble loop: the fall loop's cycles it lasts; the deform bones whose heads' mean is the body's
+# centre (no fingers: they'd weigh the hands), placed where the idle's first frame has it, and the
+# leg bones (`thigh_<side>`, where each leg's reach is measured from)
+TUMBLE_CYCLES = 2
+CENTRE_BONES = ("pelvis", "spine_01", "spine_02", "spine_03", "neck_01", "Head") + tuple(
+    f"{bone}_{side.lower()}" for bone in ("upperarm", "lowerarm", "hand", "thigh", "foot") for side in SIDES
+)
+# Its flailing, each motion a whole number of cycles in the loop (so it loops), the sides at different
+# rates (so they drift against each other, out of control): each arm circles on a cone tilted out
+# from its pose by as much as the cone is wide, so the circle runs from the pose out to the side and
+# never in across the head (TUMBLE_ARM: cycles and the way round; the cone's angle widening and
+# narrowing by TUMBLE_ARM_WOBBLE at TUMBLE_ARM_WOBBLE_CYCLES), its elbow bending up to TUMBLE_ELBOW
+# as it goes out (straight back at the pose, the hands clear of the head) and its wrist flapping
+# TUMBLE_WRIST as it goes round; each foot pulled in towards its hip up to TUMBLE_KNEE_IN
+# and kicked across the leg TUMBLE_KICK (a bicycle kick, TUMBLE_LEG cycles), scissoring sideways
+# TUMBLE_SCISSOR at another rate, its ankle pitching TUMBLE_ANKLE, and never past
+# TUMBLE_REACH of the leg's length from the hip; the chest twisting and bending, the head nodding
+# and rolling (TUMBLE_SPINE: bone, local axis, angle, cycles)
+TUMBLE_ARM = {"L": (5, 1), "R": (6, -1)}
+TUMBLE_ARM_CONE = math.radians(30)
+TUMBLE_ARM_WOBBLE = 0.35
+TUMBLE_ARM_WOBBLE_CYCLES = {"L": 3, "R": 2}
+TUMBLE_ELBOW = math.radians(55)
+TUMBLE_WRIST = math.radians(25)
+TUMBLE_LEG = {"L": 4, "R": 5}
+TUMBLE_KNEE_IN = 0.25
+TUMBLE_KICK = 0.15
+TUMBLE_SCISSOR = 0.06
+TUMBLE_SCISSOR_CYCLES = {"L": 3, "R": 2}
+TUMBLE_ANKLE = math.radians(25)
+TUMBLE_REACH = 0.97
+TUMBLE_SPINE = (
+    ("chest", "Z", math.radians(12), 1),
+    ("chest", "Y", math.radians(8), 2),
+    ("head", "X", math.radians(15), 3),
+    ("head", "Z", math.radians(20), 2),
+)
+# Getting up from the front: the frames the body props itself up in, from Death02's end (flat, the
+# arms by the hips, the face down) to Crawl_Exit's first (on the forearms, the head up); a foot that
+# moves more than GET_UP_FOOT_MOVE meanwhile is lifted GET_UP_FOOT_LIFT at the middle; Crawl_Exit
+# doesn't end quite on Idle_Loop's first frame (its right hand 9 cm out), so its last
+# GET_UP_SETTLE_FRAMES blend into it
+GET_UP_PROP_FRAMES = 24
+GET_UP_FOOT_MOVE = 0.02
+GET_UP_FOOT_LIFT = 0.03
+GET_UP_SETTLE_FRAMES = 12
+# Its arms: Death02 keys them in FK, Crawl_Exit in IK (the hand targets following the root), and a
+# blend of the two chains swings an arm down through the floor. So the prop switches them to IK over
+# its first GET_UP_IK_FRAMES with each hand target where Death02's FK hand is (the chains agree), then
+# carries the target to the crawl's over GET_UP_REACH (prop frames), on an arc GET_UP_HAND_LIFT high,
+# the elbow bending as the crawl's IK bends it
+GET_UP_IK_FRAMES = 6
+GET_UP_REACH = (4, 22)
+GET_UP_HAND_LIFT = 0.07
+IK_SWITCH = "IK_FK"
+HAND_IK = tuple(f"hand_ik.{side}" for side in SIDES)
+
+
+def start(rig, name, idle, cycle, lead, lift_at):
+    """From the idle's first frame into `cycle`: `lead` steps first, leaving at `lift_at`, the
+    cycle's swing of it from there; the other foot stays where the idle stands it until its own
+    swing in the cycle; the clip ends at the cycle's frame the lead's swing started from, a
+    cycle later, so the loop picks up there"""
+    other = SIDES[1 - SIDES.index(lead)]
+    lead_lift, lead_land = cycle.swing_after(lead, cycle.start)
+    other_lift, other_land = cycle.swing_after(other, lead_lift)
+
+    def phase(t):
+        return lead_lift + max(t - lift_at, 0)
+
+    frames = lift_at + cycle.length + 1
+    if lift_at + other_land - lead_lift > frames - 1:
+        raise SystemExit(f"{name}: the {other} foot lands after the clip ends")
+    # The cycle placed so the standing foot's stance is where the idle has it, along the facing
+    stand = cycle.foot_at(other, lead_lift).translation
+    offset = Matrix.Translation((0, rig.idle_place(idle, other)[0].y - stand.y, 0))
+    join = lift_at + lead_land - lead_lift
+    joined = (offset @ cycle.root_at(lead_land)).translation
+    ease = ease_root(Vector(), Vector(), joined, cycle.root_velocity(lead_land), join, name)
+
+    def root(t):
+        return ease(t) if t < join else (offset @ cycle.root_at(phase(t))).translation
+
+    body_frames = lift_at + (lead_land - lead_lift) // 2
+
+    def body(t):
+        return rig.blend(idle, idle.start, cycle, phase(t), smootherstep(t / body_frames))
+
+    feet = Feet()
+    for side, lift, land in ((lead, lead_lift, lead_land), (other, other_lift, other_land)):
+        leave, arrive = lift_at + lift - lead_lift, lift_at + land - lead_lift
+        place = rig.idle_place(idle, side)
+        feet.hold(side, 0, leave, place)
+        source_at_leave = split(offset @ cycle.foot_at(side, lift))
+        height = swing_lift(cycle, side, lift, land, place, split(offset @ cycle.foot_at(side, land)))
+        feet.follow(side, leave, arrive, cycle, phase, offset, fix_from=(place, source_at_leave), lift=height)
+        feet.follow(side, arrive, frames - 1, cycle, phase, offset)
+    return as_frames(frames, body, root, feet), {"joins": [(idle.name, idle.start), (cycle.name, lead_lift % cycle.length)]}
+
+def stop(rig, name, cycle, idle, planted):
+    """From `cycle` at the frame `planted` lands into the idle's first frame: the other foot's
+    swing from the cycle lands where the idle stands it beside the planted one; the root eases to
+    rest where that stance puts it; the planted foot turns to the idle's stance last"""
+    other = SIDES[1 - SIDES.index(planted)]
+    land_frames = [land for _, land in cycle.swings(planted)]
+    start = min(land_frames)
+    other_lift, other_land = cycle.swing_after(other, start - 1)
+    offset = cycle.root_at(start).inverted()
+    plant = split(offset @ cycle.foot_at(planted, start))
+    idle_plant = rig.idle_place(idle, planted)[0]
+    end_root = Vector((plant[0].x - idle_plant.x, plant[0].y - idle_plant.y, 0))
+    velocity = (offset.to_3x3() @ cycle.root_velocity(start))
+    distance = end_root.length
+    root_frames = max(math.floor(2 * distance / velocity.length), 1)
+    ease = ease_root(Vector(), velocity, end_root, Vector(), root_frames, name)
+    leave, arrive = other_lift - start, other_land - start
+    body_frames = max(arrive, root_frames) + 6
+    end_matrix = Matrix.Translation(end_root)
+    final = {side: rig.idle_place(idle, side, end_matrix) for side in SIDES}
+    replant_end = arrive + REPLANT_FRAMES
+    frames = max(body_frames, replant_end) + STOP_HOLD + 1
+
+    def phase(t):
+        return start + min(t, arrive)
+
+    def body(t):
+        return rig.blend(idle, idle.start, cycle, phase(t), 1 - smootherstep(t / body_frames))
+
+    feet = Feet()
+    feet.follow(other, 0, max(leave, 0), cycle, phase, offset)
+    source_at_land = split(offset @ cycle.foot_at(other, other_land))
+    height = swing_lift(cycle, other, other_lift, other_land, split(offset @ cycle.foot_at(other, other_lift)), final[other])
+    feet.follow(other, max(leave, 0), arrive, cycle, phase, offset, fix_to=(final[other], source_at_land), lift=height)
+    feet.hold(other, arrive, frames - 1, final[other])
+    # The planted foot lands on its heel: it rolls flat as the cycle has it, then stays flat
+    flat = flat_after(rig, cycle, planted, start, start + arrive) - start
+    plant_flat = split(offset @ cycle.foot_at(planted, start + flat))
+    feet.follow(planted, 0, flat, cycle, phase, offset)
+    feet.hold(planted, flat, arrive, plant_flat)
+    feet.replant(planted, arrive, replant_end, plant_flat, final[planted])
+    feet.hold(planted, replant_end, frames - 1, final[planted])
+    info = {"joins": [(cycle.name, start % cycle.length), (idle.name, idle.start)], "swing": (other, arrive)}
+    return as_frames(frames, body, ease, feet), info
+
+
+def flat_after(rig, cycle, side, land, last):
+    """The first frame from `land` (a heel strike) to `last` the cycle has the foot flat: its ball
+    within FLAT_BALL of its lowest over them"""
+    ball = rig.shapes[side].ball
+    heights = [ball_point(split(cycle.foot_at(side, f)), ball).z for f in range(land, last + 1)]
+    low = min(heights)
+    return land + next(i for i, z in enumerate(heights) if z <= low + FLAT_BALL)
+
+
+def into_stop(blend, stop, info):
+    """`blend`'s frames running into a stop's (`stop`, from the frame its planted foot lands,
+    which is the blend's last): the stop moved to where the blend ends, and the other foot's
+    difference there (the blend's locking) faded out over its swing"""
+    last = blend[-1]
+    base = last.root
+    other, arrive = info["swing"]
+    planted = SIDES[1 - SIDES.index(other)]
+    if (placed(base, stop[0].feet[planted])[0] - last.feet[planted][0]).length > 0.002:
+        raise SystemExit("The stop's planted foot isn't where the blend plants it")
+    have = placed(base, stop[0].feet[other])
+    want = last.feet[other]
+    move, turn = want[0] - have[0], want[1] @ have[1].inverted()
+    frames = blend[:-1]
+    for t, frame in enumerate(stop):
+        feet = {side: placed(base, frame.feet[side]) for side in SIDES}
+        k = 1 - smootherstep(t / max(arrive, 1))
+        position, rotation = feet[other]
+        feet[other] = (position + move * k, Quaternion().slerp(turn, k) @ rotation)
+        frames.append(Frame(frame.values, base @ frame.root, feet))
+    return frames
+
+
+def jog_start(rig, name, idle, walk, jog, walk_period, run_from, end):
+    """A phase-synced blend (`Rig.cycle_blend`) from the idle's first frame into the jog, ending at
+    phase `end`: the idle blends out (the fit: its length, JOG_START_BLEND frames at 1) into the
+    walk played at `walk_period` frames a cycle, the right foot first, and the jog's weight rises from
+    phase `run_from` to 1 at the end; the left foot stands where the idle has it until the walk lifts
+    it (`hold_start`)"""
+    tracks = {
+        "idle": Track(idle, idle.start, None),
+        "walk": Track(walk, walk.start, walk_period),
+        "jog": Track(jog, jog.start + JOG_OFFSET, jog.length),
+    }
+
+    def weights(t, u, fit):
+        still = 1 - smootherstep(t / (JOG_START_BLEND * fit))
+        run = (1 - still) * smootherstep(max((u - run_from) / (end - run_from), 0.0))
+        return {"idle": still, "walk": max(1 - still - run, 0.0), "jog": run}
+
+    return rig.cycle_blend(name, tracks, weights, 0.0, end, hold_start=True)
+
+
+def jog_clips(rig, idle, walk, jog):
+    """Row 2: the jog start and stops. The jog has a flight (a foot down 4 of every 14 frames, 5.36
+    m/s), so they're phase-synced blends (`Rig.cycle_blend`) through the walk, left feet landing
+    together: the start takes off the idle into a quick walk step, the right foot first, and blends
+    into the jog over the second step, ending on the jog's frame 0; a stop blends the jog into the
+    walk over a cycle or more and runs into the walk stop on the right foot (`Walk_Stop_R`, the
+    smoother of the two). Each weight curve runs to the clip's end phase, its shape fitted so the
+    last frame lands there (`fit_shape`)"""
+    jog_track = Track(jog, jog.start + JOG_OFFSET, jog.length)
+    jog_end = (jog.length - JOG_OFFSET) / jog.length
+    start = jog_start(rig, "Jog_Start_Fwd", idle, walk, jog, JOG_START_WALK_PERIOD, JOG_START_RUN, jog_end)
+    made = {"Jog_Start_Fwd": (start, {"joins": [(idle.name, idle.start), (jog.name, 0)]})}
+
+    stop_tracks = {"jog": jog_track, "walk": Track(walk, walk.start, walk.length)}
+    walk_stop, info = stop(rig, "Walk_Stop_R", walk, idle, planted="R")
+    # The walk's right foot lands at u 0.5: the stops hand over at u 1.5. The fit: the curve's
+    # exponent
+    for name, u0 in (("Jog_Stop_L", 0.0), ("Jog_Stop_R", 0.5)):
+
+        def weights(t, u, shape, u0=u0):
+            k = smootherstep(max((u - u0) / (JOG_STOP_END - u0), 0.0) ** shape)
+            return {"jog": 1 - k, "walk": k}
+
+        blend = rig.cycle_blend(name, stop_tracks, weights, u0, JOG_STOP_END)
+        first = round(track_frame(jog_track, u0)) % jog.length
+        made[name] = (into_stop(blend, walk_stop, info), {"joins": [(jog.name, first), (idle.name, idle.start)]})
+    return made
+
+
+def pivot_clips(rig, walk, jog):
+    """Row 3: the jog pivots, a 180° turn over either shoulder (`Jog_Pivot_L` turns left on the
+    right foot, `_R` right on the left). A phase-synced blend (`Rig.cycle_blend`) from the jog's
+    landing a cycle before the plant: the jog slows into the walk (PIVOT_SLOW), the plant foot lands
+    and the root turns about its ball (`Turn`) while it stands, the other foot lands facing back, and
+    the walk speeds up into the jog (PIVOT_RUN), ending on the jog's landing of that foot. The fit:
+    the speed-up curve's exponent (on both curves they'd cancel: a later slow-down shortens the clip,
+    a later speed-up lengthens it)"""
+    jog_track = Track(jog, jog.start + JOG_OFFSET, jog.length)
+    tracks = {"jog": jog_track, "walk": Track(walk, walk.start, PIVOT_WALK_PERIOD)}
+    made = {}
+    # The walk's right foot lands at u 0.5, the left at 1
+    for name, plant_side, plant, angle in (("Jog_Pivot_L", "R", 1.5, math.pi), ("Jog_Pivot_R", "L", 1.0, -math.pi)):
+        u0, land = plant - PIVOT_SLOW, plant + 0.5
+        end = land + PIVOT_RUN
+
+        def weights(t, u, shape, u0=u0, plant=plant, land=land, end=end):
+            slow = smootherstep((u - u0) / (plant - u0))
+            run = smootherstep(max((u - land) / (end - land), 0.0) ** shape)
+            walk_weight = slow * (1 - run)
+            return {"jog": 1 - walk_weight, "walk": walk_weight}
+
+        turn = Turn(plant_side, plant + PIVOT_TURN[0], plant + PIVOT_TURN[1], angle)
+        frames = rig.cycle_blend(name, tracks, weights, u0, end, turn)
+        first = round(track_frame(jog_track, u0)) % jog.length
+        last = round(track_frame(jog_track, end)) % jog.length
+        made[name] = (frames, {"joins": [(jog.name, first), (jog.name, last)]})
+    return made
+
+
+def turn_step(rig, idle, side, frames, angle):
+    """A step in place from the idle's first frame, the body as it is there: `side`'s foot lifted
+    (TURN_STEP_LIFT) and carried round the other foot's ball by `angle` over `frames` frames, both
+    eased, landing where the idle stands it turned. Returns the frames and that ball"""
+    other = SIDES[1 - SIDES.index(side)]
+    values = rig.blend_many([(idle, idle.start, 1.0)])
+    place = {s: rig.idle_place(idle, s) for s in SIDES}
+    centre = ball_point(place[other], rig.shapes[other].ball)
+    turned = turn_about([Frame(values, Matrix(), place)] * (frames + 1), centre, angle, 1, frames)
+    for t in range(2, frames):
+        position, rotation = turned[t].feet[side]
+        lift = Vector((0, 0, TURN_STEP_LIFT * math.sin(math.pi * (t - 1) / (frames - 1))))
+        turned[t] = Frame(values, turned[t].root, {**turned[t].feet, side: (position + lift, rotation)})
+    return turned, centre
+
+
+def turn_start_clips(rig, idle, walk, jog, walk_start, outside=False):
+    """Row 4: the starts at an angle to the facing (`Walk_Start_90_L` … `Jog_Start_180_R`), each a
+    forward start turned (`pivot_turn`), the right foot first as the forward starts are (the idle's
+    back foot): `Walk_Start_Fwd` and, for the jog, `jog_start` slower (TURN_START_WALK_PERIOD) with
+    the jog taking over after the turns. A right turn turns about the left foot's ball over the right
+    foot's first swing (a 180°: TURN_START_SPLIT of it, the rest about the right foot's ball over the
+    left foot's swing). A left turn starts with the left foot, the turn's side: a turning step
+    (`turn_step`, a 180°'s first share), then the forward start turned on, a 180°'s rest about the
+    left foot's ball over the right foot's swing. `outside` starts a left turn as a right one (the
+    right foot first, across: the library's `Turn90_L` steps so), to compare. `walk_start` is
+    `Walk_Start_Fwd`'s (frames, info)"""
+    jog_end = (jog.length - JOG_OFFSET) / jog.length
+    jog_last = round(JOG_OFFSET + (1 + jog_end) * jog.length) % jog.length
+    bases = {("Walk", degrees): walk_start for degrees in (90, 180)}
+    for degrees in (90, 180):
+        frames = jog_start(rig, f"Jog_Start_{degrees}", idle, walk, jog, TURN_START_WALK_PERIOD, TURN_START_RUN[degrees], 1 + jog_end)
+        bases[("Jog", degrees)] = (frames, {"joins": [(idle.name, idle.start), (jog.name, jog_last)]})
+    shapes = rig.shapes
+    made = {}
+    for gait, degrees, side in itertools.product(("Walk", "Jog"), (90, 180), SIDES):
+        name = f"{gait}_Start_{degrees}_{side}"
+        angle = math.radians(degrees) * (1 if side == "L" else -1)
+        first = angle if degrees == 90 else angle * TURN_START_SPLIT
+        if side == "R" or outside:
+            base, info = bases[(gait, degrees)]
+            r_lift, r_land = swing_window(base, "R", 0, shapes["R"])
+            frames = pivot_turn(name, base, "L", r_lift, r_land, first, shapes["L"])
+            if degrees == 180:
+                # The right foot lands on its heel: its turn starts once its ball is down
+                l_lift, l_land = swing_window(base, "L", r_land, shapes["L"])
+                down = foot_down(base, "R", shapes["R"], ball_only=True)
+                start = next(t for t in range(l_lift, l_land) if down[t])
+                frames = pivot_turn(name, frames, "R", start, l_land, angle - first, shapes["R"])
+        else:
+            base, info = bases[(gait, 90)]
+            step, centre = turn_step(rig, idle, "L", TURN_STEP_FRAMES, first)
+            frames = turn_about(base, centre, first)
+            if degrees == 180:
+                r_lift, r_land = swing_window(base, "R", 0, shapes["R"])
+                frames = pivot_turn(name, frames, "L", r_lift, r_land, angle - first, shapes["L"])
+            frames = step[:-1] + frames
+        made[name + ("_outside" if outside and side == "L" else "")] = (frames, info)
+    return made
+
+
+def layered(base, base_frame, source, frame, k, keep=()):
+    """Every channel of `base` at `base_frame` with `source`'s motion at `frame` added: its difference
+    from a reference running from its first frame to its last (by `k`, 0 to 1), so the layer adds
+    nothing at either end. Locations, scales and Euler angles add (the angles the short way),
+    quaternions compose in the bone's space; Rigify's switches and `rotation_mode` stay `base`'s, and
+    a bone whose `rotation_mode` the two differ on (anywhere in `source`), or named in `keep`, takes
+    none of it. A channel only `source` keys is its own"""
+    first, last = source.start, source.end
+    still = set(keep)
+    for key in base.channels:
+        if key[0].endswith(".rotation_mode") and key in source.channels:
+            mode = round(base.value(key, base_frame))
+            if any(round(v) != mode for v in source.channels[key]):
+                still.add(CHANNEL.match(key[0]).group(1))
+    values, quaternions = {}, set()
+    for key in set(base.channels) | set(source.channels):
+        path = key[0]
+        if key not in base.channels:
+            values[key] = source.value(key, frame)
+            continue
+        value = base.value(key, base_frame)
+        if key not in source.channels or CHANNEL.match(path).group(1) in still:
+            values[key] = value
+        elif path.endswith(".rotation_quaternion"):
+            quaternions.add(path)
+        elif path.endswith((".location", ".scale")):
+            a, b = source.value(key, first), source.value(key, last)
+            values[key] = value + source.value(key, frame) - (a + (b - a) * k)
+        elif path.endswith(".rotation_euler"):
+            a, b = source.value(key, first), source.value(key, last)
+            reference = a + wrap_angle(b - a) * k
+            values[key] = value + wrap_angle(source.value(key, frame) - reference)
+        else:
+            values[key] = value
+    for path in quaternions:
+
+        def q(of, f):
+            return Quaternion([of.value((path, i), f) for i in range(4)]).normalized()
+
+        reference = q(source, first).slerp(q(source, last), k)
+        turned = (q(base, base_frame) @ reference.inverted() @ q(source, frame)).normalized()
+        for i in range(4):
+            values[(path, i)] = turned[i]
+    return values
+
+
+def carried(source, side, onto, angle):
+    """`source`'s foot `side` per frame (position, rotation) carried onto `onto` (a place at the
+    source's first frame): moved as the source moves it, turned as it turns it on the ground (its
+    pitch and roll `onto`'s: a crouch's back foot stays on its toes), its offset from where the source
+    stands it first turned by the foot's heading at its touchdown, across a swing as far as the source
+    foot has travelled of it, so a planted foot stays put (the source's swivels pivot it as they do
+    the source's) and the offset turns while the foot is in the air; over its last swing a
+    correction fades in that lands it at `onto` turned by `angle` (radians, + to the left) about the
+    origin, where the clip's root ends"""
+    p0, r0 = split(source.foot_at(side, source.start))
+    offset = onto[0] - p0
+    places = [split(source.foot_at(side, f)) for f in range(source.start, source.end + 1)]
+    down = [source.planted(side, f) for f in range(source.start, source.end + 1)]
+    lands = [0] + [t for t in range(1, len(down)) if down[t] and not down[t - 1]]
+    if len(lands) < 2:
+        raise SystemExit(f"{source.name}: the {side} foot never steps")
+    lifts = [max(t for t in range(land) if down[t] and not down[t + 1]) for land in lands[1:]]
+    # The offset's turn: each contact's heading at touchdown, from one to the next over a swing as the
+    # source foot travels it (its distance on the ground from where it lifted, never back)
+    held = [wrap_angle(foot_heading(places[land][1]) - foot_heading(r0)) for land in lands]
+    turns, k = [], 0.0
+    for t in range(len(places)):
+        n = sum(1 for land in lands[1:] if land <= t)
+        if n < len(lifts) and t > lifts[n]:
+            a, b = places[lifts[n]][0].xy, places[lands[n + 1]][0].xy
+            k = max(k, min((places[t][0].xy - a).length / max((b - a).length, 1e-6), 1.0))
+            turns.append(held[n] + wrap_angle(held[n + 1] - held[n]) * k)
+        else:
+            turns.append(held[n])
+            k = 0.0
+    have = []
+    for (position, rotation), spin in zip(places, turns):
+        heading = yaw_rotation(wrap_angle(foot_heading(rotation) - foot_heading(r0)))
+        have.append((position + yaw_rotation(spin) @ offset, (heading @ onto[1]).normalized()))
+    turn = yaw_rotation(angle)
+    move, spin = turn @ onto[0] - have[-1][0], turn @ onto[1] @ have[-1][1].inverted()
+    lift, land = lifts[-1], lands[-1]
+    feet = []
+    for t, (position, rotation) in enumerate(have):
+        k = smootherstep((t - lift) / (land - lift))
+        feet.append((position + move * k, (Quaternion().slerp(spin, k) @ rotation).normalized()))
+    return feet
+
+
+def crouch_turn_clips(rig, crouch):
+    """Row 5: the crouch turns in place (`Crouch_Turn90_L` … `Crouch_Turn180_R`), each the library's
+    standing turn crouched, from and to the crouch idle's first frame: the turn's root (its yaw on
+    `root`, the timing as it is), the body the crouch idle's first frame with the turn's motion
+    layered on (`layered`: the head leading, the hips and the weight shifting, the knees following
+    the feet), the feet the turn's carried onto the crouch's stance (`carried`)"""
+    made = {}
+    for name, turn_name in CROUCH_TURNS.items():
+        turn = rig.sources[turn_name]
+        angle = turn.root_at(turn.end).to_euler().z
+        feet = {side: carried(turn, side, rig.idle_place(crouch, side), angle) for side in SIDES}
+        count = turn.end - turn.start + 1
+        frames = []
+        for t in range(count):
+            values = layered(crouch, crouch.start, turn, turn.start + t, smootherstep(t / (count - 1)), FOOT_ROLL)
+            frames.append(Frame(values, turn.root_at(turn.start + t), {side: feet[side][t] for side in SIDES}))
+        made[name] = (frames, {"joins": [(crouch.name, 0), (crouch.name, 0)]})
+    return made
+
+
+def swing_mean(source, keys):
+    """Each of a loop's channels `keys` averaged over its cycle (Euler angles about the first frame's,
+    a quaternion's four together, normalized)"""
+    mean = {}
+    for key in keys:
+        samples = source.channels[key][: source.length]
+        if key[0].endswith(".rotation_euler"):
+            samples = [samples[0] + wrap_angle(v - samples[0]) for v in samples]
+        mean[key] = sum(samples) / len(samples)
+    for path in {key[0] for key in keys if key[0].endswith(".rotation_quaternion")}:
+        rows = [Quaternion([source.channels[(path, i)][n] for i in range(4)]) for n in range(source.length)]
+        average = weighted_rotation([(q, 1.0) for q in rows])
+        for i in range(4):
+            mean[(path, i)] = average[i]
+    return mean
+
+
+def exaggerated(values, mean, gain):
+    """`values` (channels) with their rotations `gain` times as far from `mean` (`swing_mean`): Euler
+    angles the short way, a quaternion's angle from the mean's; the rest as they are"""
+    out = dict(values)
+    for key, value in values.items():
+        if key[0].endswith(".rotation_euler"):
+            out[key] = mean[key] + wrap_angle(value - mean[key]) * gain
+    for path in {key[0] for key in values if key[0].endswith(".rotation_quaternion")}:
+        q = Quaternion([values[(path, i)] for i in range(4)])
+        m = Quaternion([mean[(path, i)] for i in range(4)])
+        delta = m.inverted() @ q
+        if delta.w < 0:
+            delta.negate()
+        axis, angle = delta.to_axis_angle()
+        turned = (m @ Quaternion(axis, angle * gain)).normalized()
+        for i in range(4):
+            out[(path, i)] = turned[i]
+    return out
+
+
+def mixed(a, b, weight):
+    """Channels `a` mixed towards `b` (a channel `b` lacks stays `a`'s) by `weight`: Euler angles the
+    short way, quaternions slerped, `rotation_mode` `a`'s"""
+    out = {}
+    for key, va in a.items():
+        vb, path = b.get(key, va), key[0]
+        if path.endswith(".rotation_mode") or path.endswith(".rotation_quaternion"):
+            out[key] = va
+        elif path.endswith(".rotation_euler"):
+            out[key] = va + wrap_angle(vb - va) * weight
+        else:
+            out[key] = va + (vb - va) * weight
+    for path in {key[0] for key in a if key[0].endswith(".rotation_quaternion")}:
+        qa = Quaternion([a[(path, i)] for i in range(4)])
+        qb = Quaternion([b.get((path, i), a[(path, i)]) for i in range(4)])
+        q = qa.slerp(qb, weight).normalized()
+        for i in range(4):
+            out[(path, i)] = q[i]
+    return out
+
+
+def upper_arms(rig, values, swing, lifts, source, frame, weight):
+    """Each upper arm's rotation channels (UPPER_ARMS): `swing`'s, turned forward and up about the
+    shoulder by its side's angle in `lifts` (radians), mixed towards where `source` holds it at `frame`
+    (its sampled pose, root-relative) by `weight`, as the rig posed with `values` and `swing`'s upper
+    arms has their parents (whatever their FK follow switch)"""
+    rig.pose({**values, **{key: v for key, v in swing.items() if CHANNEL.match(key[0]).group(1) in UPPER_ARMS}})
+    root = rig.bones[ROOT].matrix
+    # Forward and up: about the character's left (-x; it faces -y)
+    axis = -root.col[0].xyz.normalized()
+    out = {}
+    for side, name in zip(SIDES, UPPER_ARMS):
+        bone = rig.bones[name]
+        head = bone.matrix.translation
+        lifted = Matrix.Translation(head) @ Matrix.Rotation(lifts[side], 4, axis) @ Matrix.Translation(-head) @ bone.matrix
+        have = rig.local(name, lifted).to_quaternion()
+        wanted = rig.local(name, root @ source.root_at(frame).inverted() @ source.bone_at(name, frame)).to_quaternion()
+        q = have.slerp(wanted, weight).normalized()
+        path = f'pose.bones["{name}"].'
+        if bone.rotation_mode == "QUATERNION":
+            out.update({(path + "rotation_quaternion", i): q[i] for i in range(4)})
+        else:
+            near = Euler([swing[(path + "rotation_euler", i)] for i in range(3)], bone.rotation_mode)
+            out.update({(path + "rotation_euler", i): c for i, c in enumerate(q.to_euler(bone.rotation_mode, near))})
+    return out
+
+
+def running_take_off(rig, jog, jump, loop, side="R"):
+    """Row 6: `Jump_Start_Running`, a take-off from the jog into `jump`'s air pose (its last frame,
+    `loop`'s first), from the jog's left foot landing (its frame JOG_OFFSET): the jog runs on until
+    `side`'s foot (the standing jump's air pose hangs the right leg and lifts the left knee) lands
+    and stands, its stance playing the jump's push-off (TAKE_OFF_PUSH), then the jump's tuck
+    TAKE_OFF_TUCK_RATE times as fast into the air pose; the body and the feet (root-relative) blend
+    from the jog into the jump over TAKE_OFF_BLEND around that stance (the free foot into the jump
+    from the frame it lifts that knee highest: the standing jump pushes off with both feet, which
+    pulled it down beside the take-off foot, a two-footed hop), the arms on their own
+    (TAKE_OFF_ARM_*: the jog's swing led and exaggerated into the take-off, reversing in the air,
+    then into the jump's arms), the jog's planted feet locked
+    until the take-off (`lock_feet`), and the root runs on at the jog's speed (the jump's height is
+    the physics', as the library's jumps keep the root on the ground)"""
+    start = jog.start + JOG_OFFSET
+    lift, next_land = jog.swing_after(side, start)
+    land, off = next_land - jog.length, lift + 1
+    if land < start:
+        raise SystemExit(f"Jump_Start_Running: the {side} foot lands before the clip starts")
+    push, (blend_before, blend_after) = TAKE_OFF_PUSH, TAKE_OFF_BLEND
+    tuck = round((jump.end - push[1]) / TAKE_OFF_TUCK_RATE)
+    count = off - start + tuck + 1
+    base = jog.root_at(start).inverted()
+    free = SIDES[1 - SIDES.index(side)]
+    knee = max(range(jump.start, jump.end + 1), key=lambda f: jump.foot_at(free, f).translation.z)
+    arm_keys = [key for key in jog.channels if CHANNEL.match(key[0]).group(1) in SWING_BONES]
+    follow_keys = [key for key in jog.channels if key[0].endswith(f'["{ARM_FOLLOW}"]')]
+    mean, take = swing_mean(jog, arm_keys), off - start
+
+    def jump_frame(f):
+        if f <= off:
+            return push[0] + (push[1] - push[0]) * min(max((f - land) / (off - land), 0.0), 1.0)
+        return push[1] + (jump.end - push[1]) * (f - off) / tuck
+
+    bodies, roots = [], []
+    raw, contact = {s: [] for s in SIDES}, {s: [] for s in SIDES}
+    for t in range(count):
+        f, j = start + t, jump_frame(start + t)
+        w = smootherstep((f - (land - blend_before)) / (off + blend_after - (land - blend_before)))
+        body = rig.blend(jog, f, jump, j, w)
+        lead = smootherstep(t / take)
+        if f <= off:
+            arm, gain = f + TAKE_OFF_ARM_LEAD * lead, 1 + (TAKE_OFF_ARM_GAIN - 1) * lead
+        else:
+            arm, gain = off + TAKE_OFF_ARM_LEAD + (f - off) * TAKE_OFF_ARM_AIR_RATE, TAKE_OFF_ARM_GAIN
+        settle = smootherstep((t - take - TAKE_OFF_ARM_SETTLE) / (count - 1 - take - TAKE_OFF_ARM_SETTLE))
+        swing = exaggerated({key: jog.value(key, arm) for key in arm_keys}, mean, gain)
+        jumping = {key: jump.value(key, j) for key in arm_keys if key in jump.channels}
+        body.update({key: jog.value(key, f) for key in follow_keys})
+        body.update(mixed(swing, jumping, settle))
+        forward = {s: max(math.cos(2 * math.pi * (arm - TAKE_OFF_ARM_FORWARD[s]) / jog.length), 0.0) for s in SIDES}
+        lifts = {s: TAKE_OFF_ARM_LIFT * lead * forward[s] for s in SIDES}
+        body.update(upper_arms(rig, body, swing, lifts, jump, j, settle))
+        bodies.append(body)
+        root = base @ jog.root_at(f)
+        roots.append(root)
+        for s in SIDES:
+            (pa, qa), (pb, qb) = split(local_foot(jog, s, f)), split(local_foot(jump, s, max(j, knee) if s == free else j))
+            raw[s].append(split(root @ compose(pa.lerp(pb, w), qa.slerp(qb, w))))
+            contact[s].append(f < off and jog.planted(s, f))
+    feet = {s: lock_feet(raw[s], contact[s], [jog.ground[s]] * count, rig.shapes[s]) for s in SIDES}
+    frames = [Frame(bodies[t], roots[t], {s: feet[s][t] for s in SIDES}) for t in range(count)]
+    return frames, {"joins": [(jog.name, JOG_OFFSET), (loop.name, 0)]}
+
+
+def turned_bone(rig, values, bone, delta):
+    """`values` with bone `bone`'s rotation turned by `delta` (a quaternion in the bone's own posed
+    space), in the rotation mode it's keyed in"""
+    path = f'pose.bones["{bone}"].'
+    mode_key = (path + "rotation_mode", 0)
+    mode = ROTATION_MODES[round(values[mode_key])] if mode_key in values else rig.bones[bone].rotation_mode
+    if mode == "QUATERNION":
+        q = (Quaternion([values[(path + "rotation_quaternion", i)] for i in range(4)]) @ delta).normalized()
+        values.update({(path + "rotation_quaternion", i): q[i] for i in range(4)})
+    else:
+        e = Euler([values[(path + "rotation_euler", i)] for i in range(3)], mode)
+        values.update({(path + "rotation_euler", i): c for i, c in enumerate((e.to_quaternion() @ delta).to_euler(mode, e))})
+
+
+def body_centre(source, frame):
+    """The mean of CENTRE_BONES' heads at `frame` (sampled, root-relative)"""
+    root = source.root_at(frame).inverted()
+    return sum(((root @ source.bone_at(name, frame)).translation for name in CENTRE_BONES), Vector()) / len(CENTRE_BONES)
+
+
+def tumble_loop(rig, fall, idle, centred=True):
+    """Row 7: `Tumble_Loop`, out of control in the air: `fall`'s pose (the library's fall loop, on the
+    back, the limbs up) over TUMBLE_CYCLES of its cycles, moved (`torso` and both feet) so the body's
+    centre (`body_centre`) is where `idle`'s first frame has it (`centred`; else where the library
+    has it, 0.17 m over the root), with flailing layered on (TUMBLE_*): the arms circling, the legs
+    kicking, the head and chest wobbling. No root motion and no turn: a tumbling character's body
+    turns by physics, about its middle"""
+    count = TUMBLE_CYCLES * fall.length + 1
+    offset = body_centre(idle, idle.start) - body_centre(fall, fall.start) if centred else Vector()
+    torso = 'pose.bones["torso"].location'
+    if rig.bones["torso"].bone.matrix_local.to_3x3() != Matrix.Identity(3):
+        raise SystemExit("Tumble_Loop: torso's rest isn't the armature's axes, so its location isn't an armature-space move")
+    rest = rig.armature.data.bones
+    leg = {s: (rest[f"foot_{s.lower()}"].head_local - rest[f"thigh_{s.lower()}"].head_local).length for s in SIDES}
+    side_axis = Vector((1, 0, 0))
+    # Which way each upper arm's local X points across the body in the fall's pose (out: +1): a tilt
+    # of the bone (its Y) towards its X is a turn about its Z, towards its Z one about its X
+    rig.clear_pose()
+    rig.pose({key: fall.value(key, fall.start) for key in fall.channels})
+    out = {
+        side: math.copysign(1.0, rig.bones[f"upper_arm_fk.{side}"].matrix.col[0].x * (1 if side == "L" else -1))
+        for side in SIDES
+    }
+    rig.clear_pose()
+    frames = []
+    for t in range(count):
+        f, cycle = fall.start + t, 2 * math.pi * t / (count - 1)
+        values = {key: fall.value(key, f) for key in fall.channels}
+        for i in range(3):
+            values[(torso, i)] += offset[i]
+        for side, (cycles, way) in TUMBLE_ARM.items():
+            turn = way * cycles * cycle
+            cone = TUMBLE_ARM_CONE * (1 + TUMBLE_ARM_WOBBLE * math.sin(TUMBLE_ARM_WOBBLE_CYCLES[side] * cycle))
+            # The tilt towards local X (out) and Z, then as a turn about the axis across it
+            tilt_x, tilt_z = out[side] * (cone + cone * math.cos(turn)), cone * math.sin(turn)
+            axis = Vector((tilt_z, 0, -tilt_x))
+            turned_bone(rig, values, f"upper_arm_fk.{side}", Quaternion(axis.normalized(), axis.length) if axis.length > 1e-9 else Quaternion())
+            turned_bone(rig, values, f"forearm_fk.{side}", Quaternion((1, 0, 0), TUMBLE_ELBOW * (0.5 + 0.5 * math.cos(turn))))
+            turned_bone(rig, values, f"hand_fk.{side}", Quaternion((1, 0, 0), TUMBLE_WRIST * math.sin(turn)))
+        for bone, axis, angle, cycles in TUMBLE_SPINE:
+            turned_bone(rig, values, bone, Quaternion(Vector({"X": (1, 0, 0), "Y": (0, 1, 0), "Z": (0, 0, 1)}[axis]), angle * math.sin(cycles * cycle)))
+        feet = {}
+        for side in SIDES:
+            position, rotation = split(fall.foot_at(side, f))
+            position += offset
+            hip = fall.bone_at(f"thigh_{side.lower()}", f).translation + offset
+            along = (hip - position).normalized()
+            across = along.cross(side_axis).normalized()
+            kick = TUMBLE_LEG[side] * cycle
+            position = (
+                position
+                + along * TUMBLE_KNEE_IN * (0.5 - 0.5 * math.cos(kick))
+                + across * TUMBLE_KICK * math.sin(kick)
+                + side_axis * TUMBLE_SCISSOR * math.sin(TUMBLE_SCISSOR_CYCLES[side] * cycle)
+            )
+            reach = TUMBLE_REACH * leg[side]
+            if (position - hip).length > reach:
+                position = hip + (position - hip).normalized() * reach
+            feet[side] = (position, (Quaternion(side_axis, TUMBLE_ANKLE * math.cos(kick)) @ rotation).normalized())
+        frames.append(Frame(values, Matrix(), feet))
+    return frames, {"joins": [("Tumble_Loop", 0), ("Tumble_Loop", 0)]}
+
+
+def ground_place(source, frame):
+    """Where `source` lies at `frame` relative to its root: its pelvis on the ground and the heading
+    from it to its head (a matrix: the pelvis's ground point, turned by that heading)"""
+    root = source.root_at(frame).inverted()
+    pelvis = (root @ source.bone_at("pelvis", frame)).translation
+    head = (root @ source.bone_at("Head", frame)).translation
+    return Matrix.Translation((pelvis.x, pelvis.y, 0)) @ Matrix.Rotation(math.atan2((head - pelvis).y, (head - pelvis).x), 4, "Z")
+
+
+def set_rotation(values, bone, q):
+    """`bone`'s rotation channels in `values` set to `q`: its quaternion channels and its Euler ones
+    (in its keyed Euler order, XYZ while it's keyed in quaternions), whichever it has"""
+    path = f'pose.bones["{bone}"].'
+    if (path + "rotation_quaternion", 0) in values:
+        values.update({(path + "rotation_quaternion", i): q[i] for i in range(4)})
+    if (path + "rotation_euler", 0) in values:
+        mode = ROTATION_MODES[round(values.get((path + "rotation_mode", 0), 1))]
+        order = mode if mode not in ("QUATERNION", "AXIS_ANGLE") else "XYZ"
+        near = Euler([values[(path + "rotation_euler", i)] for i in range(3)], order)
+        values.update({(path + "rotation_euler", i): c for i, c in enumerate(q.to_euler(order, near))})
+
+
+def posed(rig, values, root):
+    """The rig posed with `values` and the root at `root` (the IK hand targets follow it)"""
+    rig.pose(values)
+    rig.bones[ROOT].matrix_basis = root
+    bpy.context.view_layer.update()
+    bpy.context.view_layer.update()
+
+
+def bone_matrices(rig, values, root, names):
+    """`names`' armature-space matrices as the rig poses `values` with the root at `root`"""
+    posed(rig, values, root)
+    found = {name: rig.bones[name].matrix.copy() for name in names}
+    rig.clear_pose()
+    return found
+
+
+def set_hand_ik(rig, values, root, targets):
+    """`values` with each IK hand target's (HAND_IK) location and rotation channels putting it at its
+    side's matrix in `targets` (armature space), as the rig poses `values` with the root at `root`"""
+    posed(rig, values, root)
+    for side, name in zip(SIDES, HAND_IK):
+        path = f'pose.bones["{name}"].'
+        if not any((path + channel, 0) in values for channel in ("rotation_quaternion", "rotation_euler")):
+            raise SystemExit(f"{name}'s rotation isn't keyed by the sources")
+        location, rotation, _ = rig.local(name, targets[side]).decompose()
+        values.update({(path + "location", i): location[i] for i in range(3)})
+        set_rotation(values, name, rotation)
+    rig.clear_pose()
+    return values
+
+
+def get_up_front(rig, death, crawl, idle):
+    """Row 8: `GetUp_Front`, from face down (`death`'s last frame: Death02 ends flat, the arms by the
+    hips) to the idle: the body props itself on its forearms over GET_UP_PROP_FRAMES into `crawl`'s
+    first frame (Crawl_Exit starts in the crawl's prone idle), then `crawl` plays as it is (it pushes
+    up to a crouch, a foot forward, and stands into the idle), its last GET_UP_SETTLE_FRAMES blended
+    into `idle`'s first frame (the body and the feet, root-relative). The crawl is placed so its
+    pelvis and heading on the ground are `death`'s, and the root eases there by the body's blend
+    weight, so the body stays put while the root moves under it. The arms switch to IK while their
+    targets are where Death02's FK hands are, then the targets slide along the floor to the crawl's
+    (GET_UP_IK_FRAMES, GET_UP_REACH)"""
+    place = ground_place(death, death.end) @ ground_place(crawl, crawl.start).inverted()
+    first = death.root_at(death.end).inverted()
+    start_feet = {s: split(first @ death.foot_at(s, death.end)) for s in SIDES}
+    crawl_root = crawl.root_at(crawl.start).inverted()
+    end_feet = {s: split(place @ crawl_root @ crawl.foot_at(s, crawl.start)) for s in SIDES}
+    to = place.decompose()
+    # The arm's follow switch (ARM_FOLLOW, on the parent of both its FK and IK chains) means different
+    # things at its two values, so it isn't blended: the crawl's from the first frame (Death02's
+    # turned the IK elbows down into the floor), Death02's FK upper arms re-expressed under it (the
+    # same pose); the idle's in the settle, which brings its FK arms in
+    follow = {key: crawl.value(key, crawl.start) for key in crawl.channels if key[0].endswith(f'["{ARM_FOLLOW}"]')}
+    idle_follow = {key: idle.value(key, idle.start) for key in follow}
+    first_values = rig.blend(death, death.end, crawl, crawl.start, 0.0)
+    held = bone_matrices(rig, first_values, Matrix(), UPPER_ARMS + tuple(f"hand_fk.{s}" for s in SIDES))
+    posed(rig, {**first_values, **follow}, Matrix())
+    fk_arms = {name: rig.local(name, held[name]).to_quaternion().normalized() for name in UPPER_ARMS}
+    rig.clear_pose()
+    switches = {side: (f'pose.bones["upper_arm_parent.{side}"]["{IK_SWITCH}"]', 0) for side in SIDES}
+    # The hand targets: on Death02's FK hands (the IK and FK hands share their rest), and the crawl's
+    fk_hands = held
+    ik_hands = bone_matrices(rig, rig.blend(death, death.end, crawl, crawl.start, 1.0), place, HAND_IK)
+    hands = {s: (split(fk_hands[f"hand_fk.{s}"]), split(ik_hands[name])) for s, name in zip(SIDES, HAND_IK)}
+    frames = []
+    for t in range(GET_UP_PROP_FRAMES):
+        w = smootherstep(t / GET_UP_PROP_FRAMES)
+        root = Matrix.Translation(to[0] * w) @ Quaternion().slerp(to[1], w).to_matrix().to_4x4()
+        values = {**rig.blend(death, death.end, crawl, crawl.start, w), **follow}
+        for name, rotation in fk_arms.items():
+            set_rotation(values, name, rotation)
+        values.update({key: 1 - smootherstep(t / GET_UP_IK_FRAMES) for key in switches.values()})
+        reach = smootherstep((t - GET_UP_REACH[0]) / (GET_UP_REACH[1] - GET_UP_REACH[0]))
+        targets = {}
+        for s, ((p0, q0), (p1, q1)) in hands.items():
+            position = p0.lerp(p1, reach) + Vector((0, 0, GET_UP_HAND_LIFT * math.sin(math.pi * reach)))
+            targets[s] = compose(position, q0.slerp(q1, reach))
+        values = set_hand_ik(rig, values, root, targets)
+        feet = {}
+        for s in SIDES:
+            (p0, q0), (p1, q1) = start_feet[s], end_feet[s]
+            position = p0.lerp(p1, w)
+            if (p1 - p0).length > GET_UP_FOOT_MOVE:
+                position.z += GET_UP_FOOT_LIFT * math.sin(math.pi * w)
+            feet[s] = (position, q0.slerp(q1, w))
+        frames.append(Frame(values, root, feet))
+    settle = crawl.end - GET_UP_SETTLE_FRAMES
+    for f in range(crawl.start, crawl.end + 1):
+        w = smootherstep((f - settle) / GET_UP_SETTLE_FRAMES)
+        values = {**rig.blend(crawl, f, idle, idle.start, w), **idle_follow}
+        moved = place @ crawl_root @ crawl.root_at(f)
+        feet = {}
+        for s in SIDES:
+            (p0, q0), (p1, q1) = split(local_foot(crawl, s, f)), split(local_foot(idle, s, idle.start))
+            feet[s] = split(moved @ compose(p0.lerp(p1, w), q0.slerp(q1, w)))
+        frames.append(Frame(values, moved, feet))
+    return frames, {"joins": [(death.name, death.length), (idle.name, idle.start)]}
+
+
+def build(armature, actions, progress):
+    """The gap clips, in the table's order (p381 Phase 5): `actions` the library's SOURCES by name;
+    returns the new actions and each one's check"""
+    rig = Rig(armature, actions, progress, bones=UPPER_ARMS + CENTRE_BONES)
+    idle, walk = rig.sources["Idle_Loop"], rig.sources["Walk_Fwd_Loop"]
+    jog = rig.sources["Jog_Fwd_Loop"]
+    made = {
+        "Walk_Start_Fwd": start(rig, "Walk_Start_Fwd", idle, walk, lead="R", lift_at=6),
+        "Walk_Stop_L": stop(rig, "Walk_Stop_L", walk, idle, planted="L"),
+        "Walk_Stop_R": stop(rig, "Walk_Stop_R", walk, idle, planted="R"),
+    }
+    made.update(jog_clips(rig, idle, walk, jog))
+    made.update(pivot_clips(rig, walk, jog))
+    made.update(turn_start_clips(rig, idle, walk, jog, made["Walk_Start_Fwd"]))
+    made.update(crouch_turn_clips(rig, rig.sources["Crouch_Idle_Loop"]))
+    made["Jump_Start_Running"] = running_take_off(rig, jog, rig.sources["Jump_Start"], rig.sources["Jump_Loop"])
+    made["Tumble_Loop"] = tumble_loop(rig, rig.sources["LiftAir_Fall_Air_Loop"], idle)
+    made["GetUp_Front"] = get_up_front(rig, rig.sources["Death02"], rig.sources["Crawl_Exit"], idle)
+    clips, report = [], {}
+    for name, (frames, info) in made.items():
+        action = rig.bake(name, frames)
+        report[action.name] = check(rig, action, info["joins"])
+        progress(f"{action.name}: { {k: v for k, v in report[action.name].items() if not k.endswith('sMs')} }")
+        clips.append(action)
+    return clips, report

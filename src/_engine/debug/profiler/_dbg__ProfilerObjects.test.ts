@@ -62,6 +62,11 @@ const createCensus = () => {
     owners: [{ key: 'SCENE', label: 'Scene', bucket: kinds.MESH }],
     heaviest: [heavy('Rock', 3000), heavy('Tree', 1000)],
     meshes: kinds.MESH,
+    skinning: {
+      skeletons: { inView: 0, total: 0 },
+      bones: { inView: 0, total: 0 },
+      maxBones: 0,
+    },
     isDebugCamera: false,
     view: null,
     isApprox: false,
@@ -152,6 +157,22 @@ describe('profiler Objects tab on the kit (p807 D7)', () => {
     const linesTriangles = lines.querySelectorAll('td')[1];
     expect(linesTriangles.textContent).toBe('—');
     expect(linesTriangles.getAttribute('data-tone')).toBe('muted');
+    objects.close();
+  });
+
+  it('gives the SkinnedMesh row its skeletons and bones (p382 Phase 5)', () => {
+    const objects = openObjects();
+    objects.census.kinds.SKINNED_MESH = bucket(3, 1, 600);
+    objects.census.skinning = {
+      skeletons: { inView: 1, total: 2 },
+      bones: { inView: 65, total: 112 },
+      maxBones: 65,
+    };
+    objects.refresh();
+    const row = objects.table('profilerBreakdown').querySelector('tr[data-key="SKINNED_MESH"]')!;
+    expect(row.querySelector('.profilerName__sub')?.textContent).toBe(
+      '1 / 2 skeletons · 65 / 112 bones · max 65'
+    );
     objects.close();
   });
 

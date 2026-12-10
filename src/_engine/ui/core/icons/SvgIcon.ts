@@ -17,6 +17,7 @@ export type BuiltInIconName =
   | 'arrowCounterClockwise'
   | 'assets'
   | 'aspectRatio'
+  | 'bone'
   | 'camera'
   | 'cameraVideo'
   | 'cameraReels'
@@ -51,6 +52,7 @@ export type BuiltInIconName =
   | 'objectsCubes'
   | 'pause'
   | 'personArmsUp'
+  | 'personRunning'
   | 'pin'
   | 'playFill'
   | 'plus'
@@ -81,6 +83,7 @@ const BUILT_IN_ICONS = {
   arrowCounterClockwise: builtIn.arrowCounterClockwiseIcon,
   assets: builtIn.assetsIcon,
   aspectRatio: builtIn.aspectRatioIcon,
+  bone: builtIn.boneIcon,
   camera: builtIn.cameraIcon,
   cameraVideo: builtIn.cameraVideoIcon,
   cameraReels: builtIn.cameraReelsIcon,
@@ -115,6 +118,7 @@ const BUILT_IN_ICONS = {
   objectsCubes: builtIn.objectsCubesIcon,
   pause: builtIn.pauseIcon,
   personArmsUp: builtIn.personArmsUpIcon,
+  personRunning: builtIn.personRunningIcon,
   pin: builtIn.pinIcon,
   playFill: builtIn.playFillIcon,
   plus: builtIn.plusIcon,

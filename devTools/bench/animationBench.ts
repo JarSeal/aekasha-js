@@ -1,0 +1,336 @@
+/**
+ * p382 Phase 0's bench (p380 D1 measured): the `animationBench` scene's paths (`static`, three's
+ * `mixer`, the spike evaluator `eval` and `eval-direct`, and since Phase 5 the engine's own
+ * `engine`) at each count and workload, printing a table per workload, the verdict on D1 (with
+ * `mixer` and `eval`) and the engine's against `eval-direct` (with both).
+ *
+ *   npx tsx devTools/bench/animationBench.ts [--counts 10,50,100] [--paths static,mixer,eval,eval-direct,engine]
+ *     [--workloads full,blend,single] [--runs 3] [--warmup 120] [--frames 300] [--url <server>]
+ *     [--headed] [--webgl] [--json <file>]
+ *
+ * Each run is a page of its own in the debug env (its own dev server, the scene runner's, unless
+ * `--url`), on WebGPU (on WSL2 the Windows Chrome on the machine's GPU), the test bridge's fixed
+ * frame delta posing every character the same way on every run. After `--warmup` frames, two
+ * windows of `--frames` frames: the first untraced, the scene's probe (`_dbg__animationBench.ts`)
+ * giving the animation's and the matrices' times and the CPU frame, the stats panels' CPU and GPU
+ * figures sampled meanwhile; the second under a Chrome trace (`devtools.timeline`), whose
+ * collections on the page's main thread are the GC columns, and the sampling heap profiler's,
+ * whose allocations under the scene's animation system (`animationBench*.ts`, the mixer's calls
+ * from it included) are the bytes the animation allocates a frame, apart from the rest of the page
+ * (an instrumented page is slower, so the times come from the first window). On `engine` that's
+ * its driver (the `setClipWeight` calls, with the engine's code they run); the engine's animation
+ * called from its own system (`isEngineAnimationUrl`) is a figure of its own. The tables give each figure's median over `--runs` runs, and the
+ * per-character figure's range. A pose check over its bar (a path doing less than the mixer) fails
+ * the bench. Output: `.cache/bench/progress.log` too.
+ */
+import fs from 'node:fs';
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
+import type { Page } from 'playwright-core';
+import { ROOT } from '../paths';
+import { out, setProgressLogFile } from '../progressLog';
+import { EVALUATE_MARGIN_MS, launchVerifyChromiumAsync, withTimeout } from '../verify/browser';
+import { startVerifyServerAsync } from '../verify/devServer';
+import {
+  type AnimationBenchArgs,
+  type AnimationBenchCase,
+  type AnimationBenchResult,
+  type AnimationBenchRun,
+  type AnimationBenchSummary,
+  averageSamples,
+  buildAnimationBenchUrl,
+  formatEngineVerdict,
+  formatPoseCheck,
+  formatVerdict,
+  formatWorkloadTable,
+  isAnimationWorkUrl,
+  isEngineAnimationUrl,
+  isPoseCheckOver,
+  listAllocationSites,
+  listAnimationBenchCases,
+  parseAnimationBenchArgs,
+  sumAllocationsUnder,
+  summarizeGcEvents,
+  type TraceEvent,
+} from './animationBenchTables';
+
+const RED = '\x1b[31m';
+const YELLOW = '\x1b[33m';
+const DIM = '\x1b[2m';
+const RESET = '\x1b[0m';
+
+const LOG_FILE = path.join(ROOT, '.cache/bench/progress.log');
+const VIEWPORT = { width: 1600, height: 900 };
+const READY_TIMEOUT_MS = 180_000;
+const PROBE_TIMEOUT_MS = 60_000;
+/** The stats panels' figures change at 4 Hz */
+const PANEL_SAMPLE_MS = 250;
+/** A frame at 20 fps at worst, for a measurement's timeout */
+const SLOWEST_FRAME_MS = 50;
+
+const fail = (message: string): never => {
+  out(`${RED}${message}${RESET}`, true);
+  process.exit(2);
+};
+
+/** The stats panels with the CPU and GPU figures on, before the page's first script */
+const STATS_SETTINGS = JSON.stringify({
+  enabled: true,
+  trackTFPS: true,
+  trackFPS: true,
+  trackCPU: true,
+  trackHz: false,
+  trackGPU: true,
+  trackCPT: false,
+  horizontal: false,
+});
+
+type BenchWindow = Window & {
+  __aekAnimationBench?: { measure: (frames: number) => Promise<AnimationBenchSummary> };
+  __benchPanels?: { cpu: number[]; gpu: number[]; timer: number };
+};
+
+const measureAsync = (page: Page, frames: number, label: string) =>
+  withTimeout(
+    page.evaluate((n) => (window as BenchWindow).__aekAnimationBench!.measure(n), frames),
+    frames * SLOWEST_FRAME_MS + EVALUATE_MARGIN_MS,
+    label
+  );
+
+/** The sampling heap profiler's interval (bytes): a sample per this much allocated, on average */
+const HEAP_SAMPLING_INTERVAL = 256;
+
+/** The page's collections over a measurement, from a trace of its main thread, and what the
+ * animation's own code allocated meanwhile, from the sampling heap profiler (the objects
+ * collected since counted too) */
+const traceGcAsync = async (page: Page, frames: number) => {
+  const cdp = await page.context().newCDPSession(page);
+  const events: TraceEvent[] = [];
+  cdp.on('Tracing.dataCollected', ({ value }) =>
+    events.push(...(value as unknown as TraceEvent[]))
+  );
+  const complete = new Promise<void>((resolve) =>
+    cdp.once('Tracing.tracingComplete', () => resolve())
+  );
+  await cdp.send('HeapProfiler.enable');
+  await cdp.send('HeapProfiler.startSampling', {
+    samplingInterval: HEAP_SAMPLING_INTERVAL,
+    includeObjectsCollectedByMajorGC: true,
+    includeObjectsCollectedByMinorGC: true,
+  });
+  await cdp.send('Tracing.start', {
+    categories: 'devtools.timeline',
+    transferMode: 'ReportEvents',
+  });
+  const summary = await measureAsync(page, frames, 'the traced measuring');
+  await cdp.send('Tracing.end');
+  const { profile } = await cdp.send('HeapProfiler.stopSampling');
+  await withTimeout(complete, 60_000, 'the trace');
+  await cdp.detach();
+  return {
+    gc: summarizeGcEvents(events),
+    seconds: (summary.figures.intervalMs.mean * summary.frames) / 1000,
+    animationBytesPerFrame:
+      sumAllocationsUnder(profile.head, isAnimationWorkUrl) / Math.max(1, summary.frames),
+    allocationSites: listAllocationSites(profile.head, isAnimationWorkUrl),
+    engineBytesPerFrame:
+      sumAllocationsUnder(profile.head, isEngineAnimationUrl, isAnimationWorkUrl) /
+      Math.max(1, summary.frames),
+    engineAllocationSites: listAllocationSites(
+      profile.head,
+      isEngineAnimationUrl,
+      5,
+      isAnimationWorkUrl
+    ),
+  };
+};
+
+const runOnceAsync = async (
+  page: Page,
+  url: string,
+  args: AnimationBenchArgs,
+  errors: string[]
+): Promise<AnimationBenchRun> => {
+  page.on('pageerror', (err) => errors.push(`[pageerror] ${err.message}`));
+  page.on('console', (msg) => {
+    if (msg.type() === 'error') errors.push(msg.text());
+  });
+  await page.addInitScript(
+    (stats) => localStorage.setItem('AEK_debugStats', stats),
+    STATS_SETTINGS
+  );
+  await page.goto(url, { waitUntil: 'domcontentloaded' });
+  await page.waitForFunction(() => Boolean(window.__AEK_TEST__), null, { timeout: 60_000 });
+  const ready = await withTimeout(
+    page.evaluate((ms) => window.__AEK_TEST__!.whenSceneReady({ timeoutMs: ms }), READY_TIMEOUT_MS),
+    READY_TIMEOUT_MS + EVALUATE_MARGIN_MS,
+    'whenSceneReady'
+  );
+  if (ready.status !== 'READY') throw new Error(`the scene didn't load (${ready.status})`);
+  await page
+    .waitForFunction(() => Boolean((window as BenchWindow).__aekAnimationBench), null, {
+      timeout: PROBE_TIMEOUT_MS,
+    })
+    .catch(() => {
+      throw new Error("the scene's probe didn't load (window.__aekAnimationBench) in 60 s");
+    });
+  if (args.warmupFrames > 0) await measureAsync(page, args.warmupFrames, 'the warm-up');
+
+  // No named function in the page's code: tsx's `__name` helper isn't there
+  await page.evaluate((everyMs) => {
+    const panels = { cpu: [] as number[], gpu: [] as number[], timer: 0 };
+    panels.timer = window.setInterval(() => {
+      for (const [panel, list] of [
+        ['CPU', panels.cpu],
+        ['GPU', panels.gpu],
+      ] as const) {
+        const figure = document.querySelector(`[data-panel="${panel}"] .statsLive`);
+        list.push(parseFloat(figure?.textContent ?? ''));
+      }
+    }, everyMs);
+    (window as BenchWindow).__benchPanels = panels;
+  }, PANEL_SAMPLE_MS);
+  const summary = await measureAsync(page, args.frames, 'the measuring');
+  const panels = await page.evaluate(() => {
+    const p = (window as BenchWindow).__benchPanels!;
+    window.clearInterval(p.timer);
+    return { cpu: p.cpu, gpu: p.gpu };
+  });
+  const { gc, seconds, animationBytesPerFrame, allocationSites, ...engine } = await traceGcAsync(
+    page,
+    args.frames
+  );
+  // The first second's figures still average the warm-up's frames
+  const skip = Math.ceil(1000 / PANEL_SAMPLE_MS);
+  return {
+    summary,
+    seconds,
+    gc,
+    animationBytesPerFrame,
+    allocationSites,
+    ...engine,
+    panelCpuMs: averageSamples(panels.cpu.slice(skip)),
+    panelGpuMs: averageSamples(panels.gpu.slice(skip)),
+  };
+};
+
+/** A Vite dependency found at runtime reloads the page once: such a run goes again */
+const isReload = (err: Error) => /Execution context was destroyed|navigat/i.test(err.message);
+
+const runCaseAsync = async (
+  launched: Awaited<ReturnType<typeof launchVerifyChromiumAsync>>,
+  baseUrl: string,
+  args: AnimationBenchArgs,
+  c: AnimationBenchCase
+): Promise<AnimationBenchResult> => {
+  const result: AnimationBenchResult = { ...c, runs: [], errors: [] };
+  const url = buildAnimationBenchUrl(baseUrl, c);
+  for (let run = 0; run < args.runs; run++) {
+    for (let attempt = 0; attempt < 2; attempt++) {
+      const page = await launched.browser.newPage({ viewport: VIEWPORT });
+      const started = Date.now();
+      try {
+        const r = await runOnceAsync(page, url, args, result.errors);
+        result.runs.push(r);
+        const f = r.summary.figures;
+        const perCharacter = ((f.animMs.mean + f.matricesMs.mean) * 1000) / r.summary.count;
+        out(
+          `  ${c.count} ${c.path} (${c.workload}) ${run + 1}/${args.runs}: anim ${f.animMs.mean.toFixed(3)} ms, ` +
+            `matrices ${f.matricesMs.mean.toFixed(3)} ms, ${perCharacter.toFixed(1)} µs a character, ` +
+            `CPU frame ${f.cpuMs.mean.toFixed(2)} ms, ${r.gc ? `${r.gc.count} GCs` : 'no trace'}, ` +
+            `the animation allocates ${r.animationBytesPerFrame.toFixed(0)} B a frame ` +
+            `${DIM}(${((Date.now() - started) / 1000).toFixed(1)} s)${RESET}`
+        );
+        if (r.animationBytesPerFrame > 0) {
+          const sites = r.allocationSites.map((a) => `${a.site} ${a.bytes} B`).join(', ');
+          out(`    ${DIM}allocated by: ${sites}${RESET}`);
+        }
+        if (c.path === 'engine') {
+          const sites = r.engineAllocationSites.map((a) => `${a.site} ${a.bytes} B`).join(', ');
+          out(
+            `    the driver ${f.driveMs.mean.toFixed(3)} ms; the engine's animation allocates ` +
+              `${r.engineBytesPerFrame.toFixed(0)} B a frame${sites ? ` ${DIM}(${sites})${RESET}` : ''}`
+          );
+        }
+        if (isPoseCheckOver(r.summary)) {
+          result.failure = `the pose check is over its bar: ${formatPoseCheck([result]).join(' ')}`;
+        }
+        break;
+      } catch (err) {
+        if (attempt === 0 && isReload(err as Error)) {
+          out(
+            `${YELLOW}  ${c.count} ${c.path}: the page reloaded (a dependency optimized): again${RESET}`
+          );
+          continue;
+        }
+        result.failure = (err as Error).message;
+        break;
+      } finally {
+        await withTimeout(page.close(), 30_000, 'closing the page').catch(() => undefined);
+      }
+    }
+    if (result.failure) break;
+  }
+  if (result.failure)
+    out(`${RED}✗ ${c.count} ${c.path} (${c.workload}): ${result.failure}${RESET}`);
+  for (const e of result.errors.slice(0, 5)) out(`    ${RED}${e.slice(0, 300)}${RESET}`);
+  return result;
+};
+
+const main = async () => {
+  const parsed = parseAnimationBenchArgs(process.argv.slice(2));
+  if ('error' in parsed) return fail(parsed.error);
+  const { args } = parsed;
+  const watch = setProgressLogFile(LOG_FILE);
+  const cases = listAnimationBenchCases(args);
+  const server = args.url
+    ? null
+    : await startVerifyServerAsync()
+        .then(({ server: s, url }) => ({ url, close: () => s.close() }))
+        .catch((err: Error) => fail(err.message));
+  const baseUrl = server ? server.url : args.url!;
+  const launched = await launchVerifyChromiumAsync({
+    webgl: args.webgl,
+    headed: args.headed,
+    probeUrl: baseUrl,
+    onNote: (note) => out(`${YELLOW}${note}${RESET}`),
+  });
+  out(
+    `Animation bench against ${baseUrl} (${launched.label}): ${cases.length} case(s) × ${args.runs} run(s), ` +
+      `${args.warmupFrames} + ${args.frames} + ${args.frames} (traced) frames each`
+  );
+  out(`${DIM}Watch it: cd ${ROOT} && ${watch}${RESET}\n`);
+
+  const results: AnimationBenchResult[] = [];
+  try {
+    for (const c of cases) results.push(await runCaseAsync(launched, baseUrl, args, c));
+  } finally {
+    await launched.closeAsync().catch(() => undefined);
+    await server?.close();
+  }
+
+  for (const workload of args.workloads) {
+    const of = results.filter((r) => r.workload === workload);
+    out(`\n## Workload ${workload}\n`);
+    for (const line of formatPoseCheck(of)) out(line);
+    out('');
+    for (const line of formatWorkloadTable(of)) out(line);
+    if (of.some((r) => r.path === 'eval')) {
+      out('');
+      for (const line of formatVerdict(of).lines) out(line);
+    }
+    if (of.some((r) => r.path === 'engine')) {
+      out('');
+      for (const line of formatEngineVerdict(of).lines) out(line);
+    }
+  }
+  if (args.json) {
+    fs.writeFileSync(args.json, `${JSON.stringify({ args, results }, null, 2)}\n`);
+    out(`\n${DIM}Results: ${args.json}${RESET}`);
+  }
+  if (results.some((r) => r.failure)) process.exit(1);
+};
+
+if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
+  main().catch((err: Error) => fail(`The bench stopped: ${err.stack ?? err.message}`));
+}

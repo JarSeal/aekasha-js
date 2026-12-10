@@ -115,6 +115,31 @@ entity (a `merge` custom property on the nodes, or `spawnImportedAsset`'s `merge
 
 :::
 
+## Animated and skinned models
+
+A GLB's clips are cleaned up with its geometry: `optimize.animation` keeps the clips a keep-list
+names (`"keep": ["Idle_Loop", "Walk_*"]`), drops the tracks that hold their node's rest pose,
+removes the keys their neighbours interpolate to and bakes cubic tracks into linear ones, each on
+by default (`"animation": false` keeps the clips as they are). On a 120-clip humanoid library
+sampled at 30 fps with every channel keyed, that took the animation data from 15.6 MB to 2.1 MB
+before any clip was dropped.
+
+- **Skin weights** are quantized to 8 bits (`"mesh": { "weightBits": 16 }` for 16), rounded so
+  each vertex's weights sum to exactly one, and the run warns for a mesh whose influences move
+  more than 1 %.
+- **The animation manifest**: each encoded GLB with skins or clips is described in its lock
+  entry and the development data (`__animation`): its joints and animated nodes with their rest
+  poses, its skins, and each clip's duration, frame rate and root motion (distance, speed, turn).
+
+The detail: [Skins and animations](hub:techniques/asset-optimization#skins-and-animations).
+
+At runtime, a skinned model needs the [animation feature](hub:features/animation): with it, a
+spawn of the model is an animated instance with its skeleton, playing the clips of its file or of
+a clip library on the same skeleton. Without it, the model spawns as plain meshes in its bind
+pose, with a warning, and an animated prop stands still. The quantized positions are put back by
+the skin's inverse bind matrices, not by the import, so a skinned mesh's geometry is in the
+quantized space: the engine gives it bounds of its own.
+
 ## Alpha-cut textures
 
 A mip level averages alpha, so a leaf card or an impostor's edge cut by `alphaTest` breaks up

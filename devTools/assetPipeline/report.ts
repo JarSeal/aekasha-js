@@ -2,6 +2,7 @@ import fs from 'fs';
 import path from 'path';
 import { getResultFigures } from './generated';
 import type { FontEncodeStats } from './fonts/fontSource';
+import type { GLTFAnimationStats } from './gltfAnimationOptions';
 import type { GLTFMergeStats } from './gltfMergeOptions';
 import type { PipelineRun, PipelineRunResult } from './run';
 import { ROOT } from '../paths';
@@ -43,6 +44,8 @@ export type RunSummaryAsset = {
   codec?: string;
   /** What a GLB's `merge` joined and kept (p371 D3) */
   merge?: GLTFMergeStats;
+  /** What a GLB's animation step kept and removed (p381 Phase 1) */
+  animation?: GLTFAnimationStats;
   /** What a font's encode made (p391) */
   font?: FontEncodeStats;
   /** Why it was passed through, skipped or not encoded, or what failed */
@@ -110,6 +113,7 @@ export const summarizeRun = (
         ? { codec: result.textures[0].codec }
         : {}),
       ...(result.status === 'optimized' && result.merge ? { merge: result.merge } : {}),
+      ...(result.status === 'optimized' && result.animation ? { animation: result.animation } : {}),
       ...(result.status === 'optimized' && result.font ? { font: result.font } : {}),
       ...('reason' in result ? { reason: result.reason } : {}),
       ...('warnings' in result && result.warnings.length ? { warnings: result.warnings } : {}),

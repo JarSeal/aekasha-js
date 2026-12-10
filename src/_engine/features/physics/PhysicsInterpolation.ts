@@ -124,6 +124,12 @@ type WorldInterpolationState = {
   readout: PhysicsInterpolationReadout;
   /** Renders the newest snapshot, no blend (setPhysicsInterpolationPinnedToNewest). */
   isPinnedToNewest: boolean;
+  /** The clock the poses were last shown at, in steps (NaN: never). */
+  shownClock: number;
+  /** The sim clock epoch `shownClock` is on. */
+  shownEpoch: number;
+  /** How far the shown poses advanced in the last frame, in seconds. */
+  shownAdvance: number;
 };
 
 // Per world: entity ids (and so history keys) are only unique within one world.
@@ -151,6 +157,9 @@ const getWorldInterpolationState = (world: ECSWorld) => {
       isClockAnchored: false,
       readout: { lagMs: 0, rate: 1, delayMs: 0, intervalMs: 0, errorMs: 0, resets: 0 },
       isPinnedToNewest: false,
+      shownClock: NaN,
+      shownEpoch: -1,
+      shownAdvance: 0,
     };
     worldInterpolationStates.set(world, state);
   }
@@ -263,19 +272,14 @@ export const onPhysicsTransformReset: TransformResetListener = (world, entityId)
   history.snapUntilStep = getPhysicsWriteVisibleStep();
 };
 
-/**
- * Render-only smoothing on top of the discrete physics-step pose: writes the blended pose only
- * into the Object3D — TRANSFORM stays the authoritative, non-interpolated pose for gameplay
- * code (collision queries, AI, etc.). No-ops entirely for 'NONE', leaving object3DSyncSystem's
- * own MAIN-stage sync as the sole writer. See the section comment above for the clock model.
- * @internal
- */
-export const physicsInterpolationSystem = (world: ECSWorld) => {
+/** The interpolation itself (see {@link physicsInterpolationSystem}): returns the render clock
+ * the poses were shown at, NaN when it didn't interpolate ('NONE', nothing stamped yet) */
+const interpolateBodies = (world: ECSWorld, state: WorldInterpolationState): number => {
   const physicsState = getPhysicsState();
   const mode = physicsState.interpolationMode;
-  if (mode === 'NONE') return;
+  if (mode === 'NONE') return NaN;
   // Reserved, not implemented.
-  if (mode === 'EXTRAPOLATION') return;
+  if (mode === 'EXTRAPOLATION') return NaN;
 
   if (
     IS_DEBUG_ENV &&
@@ -289,7 +293,6 @@ export const physicsInterpolationSystem = (world: ECSWorld) => {
     );
   }
 
-  const state = getWorldInterpolationState(world);
   const timestepRatio = physicsState.timestepRatio;
 
   // --- Reset events (snap and re-anchor, no servoing) ---
@@ -347,7 +350,7 @@ export const physicsInterpolationSystem = (world: ECSWorld) => {
     }
     state.lastStep = snapshotStamp.step;
   }
-  if (state.lastStep === NO_SNAPSHOT) return; // nothing stamped yet — leave the MAIN sync pose
+  if (state.lastStep === NO_SNAPSHOT) return NaN; // nothing stamped yet — leave the MAIN sync pose
 
   // --- Delay D: one snapshot interval, measured (max over the recent window, so alternating
   // intervals are extra-delayed on the short ones instead of clamping on the long ones) ---
@@ -491,4 +494,67 @@ export const physicsInterpolationSystem = (world: ECSWorld) => {
     scratchQuatB.set(poses[b + 3], poses[b + 4], poses[b + 5], poses[b + 6]);
     obj3D.quaternion.copy(scratchQuatA.slerp(scratchQuatB, alpha));
   }
+  return renderClock;
+};
+
+// p382 Phase 2 step 4 (p380 D4)
+/** Notes how far the shown poses advanced this frame, in seconds: from the render clock they
+ * were shown at, else the stepper's clock. 0 on the first frame, a clock reset (a new world, a
+ * snapshot restore) and a clock that went back (the switch between the two) */
+const recordShownAdvance = (state: WorldInterpolationState, shownClock: number) => {
+  const epoch = getPhysicsSimClockEpoch();
+  const isReset = state.shownEpoch !== epoch || Number.isNaN(state.shownClock);
+  state.shownAdvance = isReset
+    ? 0
+    : Math.max(0, shownClock - state.shownClock) * getPhysicsState().timestepRatio;
+  state.shownClock = shownClock;
+  state.shownEpoch = epoch;
+};
+
+/**
+ * Render-only smoothing on top of the discrete physics-step pose: writes the blended pose only
+ * into the Object3D — TRANSFORM stays the authoritative, non-interpolated pose for gameplay
+ * code (collision queries, AI, etc.). No-ops entirely for 'NONE', leaving object3DSyncSystem's
+ * own MAIN-stage sync as the sole writer. See the section comment above for the clock model.
+ * Also notes how far the shown poses advanced, the presentation clock's source
+ * (`readPhysicsPresentationAdvance`).
+ * @internal
+ */
+export const physicsInterpolationSystem = (world: ECSWorld) => {
+  const state = getWorldInterpolationState(world);
+  const renderClock = interpolateBodies(world, state);
+  recordShownAdvance(state, Number.isNaN(renderClock) ? getPhysicsSimClock() : renderClock);
+};
+
+// p380 D4
+/**
+ * Physics' presentation clock (`kernel/loop/PresentationClock.ts`): how far the poses
+ * `world` shows advanced this frame, in seconds of simulated time (its render clock's advance, so
+ * what's drawn with them, animation, moves on the same time whatever the frame rate), or null
+ * while physics doesn't step (disabled, or its world's stepping off): then the frame's delta.
+ * Read after `physicsInterpolationSystem` (`APP_RENDER_SYNC`, `POSE_PRODUCERS`).
+ * @internal
+ */
+export const readPhysicsPresentationAdvance = (world: ECSWorld, out: Float64Array) => {
+  const physicsState = getPhysicsState();
+  if (!physicsState.enabled || !physicsState.worldStepEnabled) return false;
+  out[0] = getWorldInterpolationState(world).shownAdvance;
+  return true;
+};
+
+// p382 Phase 4
+/**
+ * Physics' shown step clock (`kernel/loop/PresentationClock.ts`' step source): the clock, in fixed
+ * steps, the poses `world` shows were evaluated at this frame (its render clock, or the stepper's
+ * clock without interpolation, where the newest snapshot is shown), or null while physics doesn't
+ * step. Read after `physicsInterpolationSystem` (`APP_RENDER_SYNC`, `POSE_PRODUCERS`).
+ * @internal
+ */
+export const readPhysicsShownStep = (world: ECSWorld, out: Float64Array) => {
+  const physicsState = getPhysicsState();
+  if (!physicsState.enabled || !physicsState.worldStepEnabled) return false;
+  const { shownClock } = getWorldInterpolationState(world);
+  if (Number.isNaN(shownClock)) return false;
+  out[0] = shownClock;
+  return true;
 };

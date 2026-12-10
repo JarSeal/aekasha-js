@@ -1,6 +1,6 @@
 Status: draft | not-implemented (an epic: p381-p389)
 Category: Animation, Characters
-Blocks: p381_animation-test-assets-and-rig-standard.md, p382_skinned-import-and-pose-evaluator.md, p383_animation-editor-view.md, p384_animation-graph.md, p385_humanoid-locomotion-set.md, p386_upper-body-overlays.md, p387_animation-graph-editing.md, p388_animation-lod-and-performance.md, p389_animation-showcase-and-handbook.md
+Blocks: _DONE_p381_animation-test-assets-and-rig-standard.md, _DONE_p382_skinned-import-and-pose-evaluator.md, p383_animation-editor-view.md, p384_animation-graph.md, p385_humanoid-locomotion-set.md, p386_upper-body-overlays.md, p387_animation-graph-editing.md, p388_animation-lod-and-performance.md, p389_animation-showcase-and-handbook.md
 Related: `src/_engine/features/character/CLAUDE.md` (the actor, controller and brain contracts, the locomotion state, the Character state window), p420_npc-simulation-tiers.md (The gameplay contracts: C6, which this epic decides; animation cost per tier), p421_kinematic-character-controller.md (reports the same locomotion state and facts, D7), p424_ai-brains-and-navigation.md (behaviour trees belong there, not here), p510_headless-simulation-runtime.md (The multiplayer path: root motion and a server without three, D8), `src/_engine/kernel/assets/` (the glTF import in the assets worker), `devTools/assetPipeline/CLAUDE.md` (what the encoder does to a skinned GLB), `src/_engine/debug/editors/CLAUDE.md` and `src/_engine/kernel/render/CLAUDE.md`'s Views (the material editor, the model for p383's view), `src/_engine/ui/CLAUDE.md` (the kit p383 and p387 add components to), `.claude/skills/blender-assets/SKILL.md` (the Blender side of p381), `docs/issues/i140_three-animation-classes-in-builds-without-models.md`, the IK epic prompt in `docs/templates/todo-plan-prompts.txt` (p400: IK, foot placement, look-at, ragdoll)
 
 # Animation — Epic
@@ -26,7 +26,7 @@ IK epic prompt (p400, `docs/templates/todo-plan-prompts.txt`).
 | Asked for | Where | Notes |
 |---|---|---|
 | Animated test characters: one low-poly, one high-poly with more bones | p381 | A low-poly Ækasha mannequin built in Blender on the clip library's skeleton; a high-poly MPFB2 (MakeHuman) human with finger bones, the clips retargeted onto it |
-| Build them or download them? Mixamo? | p381, Test assets below | CC0 sources only in the repo (it's public and MIT); no Mixamo |
+| Build them or download them? Mixamo? | p381, Test assets below | CC0 sources only in the repo (it's public and Apache-2.0); no Mixamo |
 | A non-human character: a robot arm with a claw | p381 | Rigidly weighted bones: one mesh, one draw, and an IK chain later (p400) |
 | A skinning example | p381 | Skeletal animation *is* skinning; the tentacle creature shows soft weights and a morph target |
 | Other animated example models | p381 | A node-animated prop (a chest), optionally a CC0 quadruped |
@@ -141,21 +141,23 @@ p386 the upper body; p381 sources or makes the clips.
 
 ## Test assets and their licences
 
-The repo is public and MIT, and the toolkit's assets are made to be copied into apps, so every
-committed asset must be redistributable: CC0, or our own. **Mixamo is out**: Adobe's terms allow
-Mixamo characters and animations inside a project but not the raw files redistributed, which a
-template repo does. A developer can still use Mixamo in their own app.
+The repo is public and Apache-2.0 (our own assets CC0: the readme's License), and the toolkit's
+assets are made to be copied into apps, so every committed asset must be redistributable: CC0, or
+our own.
+**Mixamo is out**: Adobe's terms allow Mixamo characters and animations inside a project but not the
+raw files redistributed, which a template repo does. A developer can still use Mixamo in their own app.
 
 | Model | Source | What it tests |
 |---|---|---|
-| Humanoid clip library | Quaternius' Universal Animation Library 1 and 2 (CC0): one humanoid rig, about 250 clips in the paid Source tiers (8-direction locomotion, jog, sprint, slide, jump, carry, combat), about 90 in the free Standard tiers, with and without root motion | The clip format, retargeting, the locomotion set |
+| Humanoid clip library | Quaternius' Universal Animation Library 1 and 2 (CC0): one humanoid rig (65 bones, fingers, a T-pose, 30 fps), 252 clips and a T-pose in the paid tiers (8-direction locomotion, jog, sprint, slide, jump, carry, combat), 84 in the free Standard tiers (the forward basics), with root motion on `root` (p381 Phase 0) | The clip format, the locomotion set |
 | Low-poly character | **The Ækasha mannequin**, built in Blender through MCP (about 1,500 triangles) on the library's skeleton | Every library clip without retargeting; the cheap case |
-| High-poly character | An MPFB2 (MakeHuman) human (CC0 output), its game-engine skeleton with fingers (about 50+ bones), the library's clips retargeted in Blender | More bones, finger bones, a second rig, a heavier mesh |
+| Mid-poly character | **Quaternius' male mannequin** (`ualMannequin`, 13,744 triangles), the library's own character, shipped as it comes | The library's exact rig from p382's start, fingers |
+| High-poly character | An MPFB2 (MakeHuman) human (CC0 output) on MPFB's `default` skeleton (163 bones: face, toes, fingers), the library's clips retargeted in Blender | More bones, a second rig and a real retarget, a heavier mesh |
 | Robot arm with a claw | Built in Blender: one mesh, each part weighted wholly to its bone | Rigid skinning, a non-human rig, an IK chain later |
 | Tentacle creature | Built in Blender: smooth weights along a bone chain, plus a morph target (a pulse) | Soft deformation; morph targets with skinning |
 | A hinged chest | Built in Blender: node (object transform) animation, no skin | Prop animation; a kinematic collider following it |
 | A quadruped (optional) | Quaternius' CC0 animated animals | The graph isn't humanoid-only |
-| Gap clips | Keyframed in Blender by script, **test quality** | What the library lacks (likely starts, stops, turns in place, crouch) |
+| Gap clips | Keyframed in Blender by script, **test quality**, beside the library | What the library lacks: 23 movement clips (walk and jog starts and stops, a jog pivot, crouch turns, a running take-off, a tumble loop, getting up from the front; p381 Phase 5); the upper-body gaps wait for p386 |
 
 ## Decisions
 
@@ -164,7 +166,10 @@ template repo does. A developer can still use Mixamo in their own app.
   the pose modifiers (D10), write the bones once; three's GPU skinning does the rest. Three's mixer
   isn't used, for props either: `spawnImportedAsset` flattens a model's nodes into entities, so a
   prop's animated nodes don't exist after a spawn for a mixer to bind to, and a prop with a collider
-  is simulation (p382 samples it at the step). p382 Phase 0 measures D1 against the mixer first.
+  is simulation (p382 samples it at the step). Measured in p382 Phase 0 (2026-12-08; the user kept
+  D1): at 100 characters on the full graph, the spike costs 44 % of the mixer a character (13.7 µs
+  against 31.3) and allocates nothing, the mixer 8.3 KB a character a frame, when the bones get
+  their world matrices from the pose (p382 E7); written through three's TRS setters, 70 %.
 - **D2. An `animation()` feature** (`features/animation/`, the entry `aekasha/animation`), the
   twentieth, installed after `character()` and working without it (props, the editor). Its
   evaluator, the graph and the glTF extraction are lazy chunks; the install is small.
@@ -189,7 +194,9 @@ template repo does. A developer can still use Mixamo in their own app.
   - Graphs are written in code first, the JSON with the same types later in p384, so p385's needs
     shape them. The asset pipeline writes an **animation manifest** for each import (bones and
     parents, each clip's duration, root curves, markers and notifies), so the gather validates
-    references without parsing GLBs, and a headless runtime reads the same times.
+    references without parsing GLBs, and a headless runtime reads the same times. (As built in
+    p381 Phase 1: `AnimationManifestSchema`'s nodes, skins, root and clips with their root motion,
+    in the lock entry and development data; markers and notifies come from the clip set, p384.)
 - **D6. A presentation root offset.** A node between the character's visual root and its skinned
   mesh holds the only drift the visual may have from the capsule: the turn-in-place yaw lag, the
   smoothing of steps on stairs, the crouch's pelvis. Animation never moves the body (C6).
@@ -258,6 +265,8 @@ Each merge bumps the engine, toolkit and app minors it touches (D12).
 7. **Medium: verify determinism** (D4).
 8. **Medium: two UI kit components** (a timeline, p383; a node graph, p387) with their demos and
    checks.
-9. **Low-medium: the library's rig and root motion** aren't confirmed until p381's Phase 0 reads
-   the files.
-10. **Low: the licences**, checked in the files themselves (p381 Phase 0).
+9. ~~**Low-medium: the library's rig and root motion.**~~ Read in p381's Phase 0: a 65-bone rig,
+   root motion on `root` (turns in place only there), the non-root-motion export the same clips
+   with `root` at rest. What it left: the root speed isn't the feet's in the backward and sideways
+   clips (p385), and the clips' speeds are far from the controller's defaults (p385).
+10. ~~**Low: the licences.**~~ CC0 in every tier (p381 Phase 0, `src/toolkit/animations/CREDITS.md`).

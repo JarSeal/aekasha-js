@@ -82,6 +82,17 @@ export type CensusOwnerKey =
 
 export type CensusOwner = { key: CensusOwnerKey; label: string; bucket: CensusBucket };
 
+/** The skinned meshes' skeletons: each counted once however many meshes share it (a body and its
+ * clothes), in view when one of its meshes is (three updates a skeleton, its bones' matrices into
+ * one buffer, once a frame when one of its meshes draws). Debug helpers left out. */
+export type CensusSkinning = {
+  skeletons: InViewTotal;
+  /** The skeletons' bones */
+  bones: InViewTotal;
+  /** The most bones of a skeleton, of every one counted */
+  maxBones: number;
+};
+
 /** One of the heaviest objects in view (mesh kinds, debug helpers left out). Holds no scene
  * graph reference. */
 export type CensusHeavyObject = {
@@ -111,6 +122,7 @@ export type SceneCensus = {
   heaviest: readonly CensusHeavyObject[];
   /** The mesh kinds summed. */
   meshes: CensusBucket;
+  skinning: CensusSkinning;
   /** Shown lights (they pass the visibility and layer tests). */
   lights: {
     count: number;
@@ -243,6 +255,7 @@ const census: SceneCensus = {
   owners: shownOwners,
   heaviest,
   meshes: createBucket(),
+  skinning: { skeletons: createInViewTotal(), bones: createInViewTotal(), maxBones: 0 },
   lights: { count: 0, shadowCasters: 0, shadowPasses: 0 },
   entities: createInViewTotal(),
   worlds: 0,
@@ -275,6 +288,10 @@ const entityWorlds: ECSWorld[] = [];
 const entityOwners: CensusOwner[] = [];
 /** `MANAGED:<manager>` owner keys by manager, so a sample doesn't build the strings again. */
 const managerKeys = new Map<string, CensusOwnerKey>();
+
+/** The skeletons counted in this walk, and those in view */
+const walkSkeletons = new Set<THREE.Skeleton>();
+const walkSkeletonsInView = new Set<THREE.Skeleton>();
 
 /** One drawable's figures, filled by `measureDrawable`. */
 const measured = { instances: 0, primitives: 0, vertices: 0 };
@@ -400,6 +417,24 @@ const measureDrawable = (obj: CensusObject, kind: CensusKind) => {
   measured.vertices = (geometry.attributes.position?.count || 0) * instances;
 };
 
+/** Counts a skinned mesh's skeleton, once a walk (and once in view). */
+const countSkeleton = (skeleton: THREE.Skeleton | undefined, isInView: boolean) => {
+  if (!skeleton) return;
+  const { skinning } = census;
+  const bones = skeleton.bones.length;
+  if (!walkSkeletons.has(skeleton)) {
+    walkSkeletons.add(skeleton);
+    skinning.skeletons.total++;
+    skinning.bones.total += bones;
+    if (bones > skinning.maxBones) skinning.maxBones = bones;
+  }
+  if (isInView && !walkSkeletonsInView.has(skeleton)) {
+    walkSkeletonsInView.add(skeleton);
+    skinning.skeletons.inView++;
+    skinning.bones.inView += bones;
+  }
+};
+
 const countLight = (light: THREE.Light & { shadow?: THREE.LightShadow }) => {
   census.lights.count++;
   if (!light.castShadow || !light.shadow) return;
@@ -464,6 +499,9 @@ const visit = (
         ? getOwner(walkNoEntityOwner)
         : entityOwners[entityIndex];
     addMeasured(owner.bucket, isInView, isMeshKind);
+    if (kind === 'SKINNED_MESH' && !isInHelper) {
+      countSkeleton((obj as unknown as THREE.SkinnedMesh).skeleton, isInView);
+    }
     if (isInView) {
       if (kind === 'LIGHTS' && !isInHelper) countLight(obj as unknown as THREE.Light);
       // A drawable, not a light or camera, makes its entity "in view"
@@ -595,6 +633,10 @@ export const runSceneCensus = (excludeDebugHelpers: boolean): Readonly<SceneCens
   for (const owner of ownerBuckets.values()) resetBucket(owner.bucket);
   heaviest.length = 0;
   census.lights.count = census.lights.shadowCasters = census.lights.shadowPasses = 0;
+  const { skinning } = census;
+  skinning.skeletons.inView = skinning.skeletons.total = 0;
+  skinning.bones.inView = skinning.bones.total = 0;
+  skinning.maxBones = 0;
   census.isApprox = false;
   census.excludesDebugHelpers = excludeDebugHelpers;
   census.isDebugCamera = !view && isDebugCameraActive();
@@ -638,6 +680,8 @@ export const runSceneCensus = (excludeDebugHelpers: boolean): Readonly<SceneCens
 
   // Don't keep the scene graph (or the worlds) alive between samples
   inViewObjects.clear();
+  walkSkeletons.clear();
+  walkSkeletonsInView.clear();
   clearEntityObjects();
   walkCamera = null;
 

@@ -13,6 +13,7 @@ import path from 'path';
 /** Entry → its file, from the repo root */
 export const ENTRY_FILES = {
   aekasha: 'src/_engine/index.ts',
+  'aekasha/animation': 'src/_engine/features/animation/index.ts',
   'aekasha/character': 'src/_engine/features/character/index.ts',
   'aekasha/decals': 'src/_engine/features/decals/index.ts',
   'aekasha/fog': 'src/_engine/features/fog/index.ts',

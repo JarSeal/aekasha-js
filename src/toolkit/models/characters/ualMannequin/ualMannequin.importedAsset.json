@@ -1,0 +1,9 @@
+{
+  "$schema": "../../../../../.schemas/importedAsset.schema.json",
+  "id": "ualMannequin",
+  "fileName": "./ualMannequin.glb",
+  "debugData": {
+    "name": "UAL mannequin",
+    "description": "Quaternius' male mannequin from the Universal Animation Library 1 (CC0, quaternius.com): 13,744 triangles, 1.83 m, a T-pose facing +z, its two plain materials (M_Main, M_Joints), skinned to the library's 65-bone skeleton (52 bones weighted, up to 4 influences), no clips: it plays ualHumanoid's as they are. Built from the library's source/raw/ by devTools/blender/buildUalHumanoid.py; its bone roles in ualMannequin.rig.json."
+  }
+}

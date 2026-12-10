@@ -235,6 +235,10 @@ export type SpawnImportedResult = {
   physicsEntityIds: number[];
   /** The group entity the pieces are in, with `group`. */
   groupEntityId?: number;
+  /** The skinned instance's root, with the `animation()` feature and a skinned piece: a group
+   * entity with the `ANIMATION` component, its skinned meshes in it (`groupEntityId` with
+   * `group`). */
+  animationEntityId?: number;
 };
 
 /** One node `spawnImportedAsset` spawns, as the physics extension gets it

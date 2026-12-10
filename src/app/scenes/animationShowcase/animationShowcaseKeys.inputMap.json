@@ -1,0 +1,26 @@
+{
+  "$schema": "../../../../.schemas/inputMap.schema.json",
+  "name": "Animation showcase",
+  "actions": {
+    "view0": { "type": "BUTTON", "name": "Overview", "description": "The camera over the whole stage." },
+    "view1": { "type": "BUTTON", "name": "Chest row", "description": "The treasure chest's row: node animation." },
+    "view2": { "type": "BUTTON", "name": "Tentacle row", "description": "The tentacle's row: soft skinning and a morph target." },
+    "view3": { "type": "BUTTON", "name": "Robotic arm row", "description": "The robotic arm's row: rigid skinning." },
+    "view4": { "type": "BUTTON", "name": "Clip player row", "description": "The clip player's row: crossfades, ping-pong, speeds, weights, events and notifies." },
+    "view5": { "type": "BUTTON", "name": "ualMannequin row", "description": "ualMannequin playing ualHumanoid's clips." },
+    "view6": { "type": "BUTTON", "name": "aekashaMannequin row", "description": "aekashaMannequin playing ualHumanoid's clips." },
+    "view7": { "type": "BUTTON", "name": "mpfbHuman row", "description": "mpfbHuman playing its retargeted clips." },
+    "view8": { "type": "BUTTON", "name": "Horse row", "description": "The horse's clips." }
+  },
+  "bindings": {
+    "view0": [{ "device": "KEYBOARD", "keys": ["0"] }],
+    "view1": [{ "device": "KEYBOARD", "keys": ["1"] }],
+    "view2": [{ "device": "KEYBOARD", "keys": ["2"] }],
+    "view3": [{ "device": "KEYBOARD", "keys": ["3"] }],
+    "view4": [{ "device": "KEYBOARD", "keys": ["4"] }],
+    "view5": [{ "device": "KEYBOARD", "keys": ["5"] }],
+    "view6": [{ "device": "KEYBOARD", "keys": ["6"] }],
+    "view7": [{ "device": "KEYBOARD", "keys": ["7"] }],
+    "view8": [{ "device": "KEYBOARD", "keys": ["8"] }]
+  }
+}

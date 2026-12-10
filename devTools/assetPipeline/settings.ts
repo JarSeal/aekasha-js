@@ -3,6 +3,7 @@ import path from 'path';
 import {
   AssetsConfigSchema,
   TEXTURE_SLOTS,
+  type AnimationSettings,
   type AssetOptimize,
   type AssetsConfig,
   type MeshSettings,
@@ -21,7 +22,8 @@ import type { ProjectOptOut } from './switches';
  * the asset JSON's own overrides,
  * later wins. Within each level, a texture slot's entry merges over that level's `default`.
  * The project switches (src/CONFIG.ts, `AEK_ASSETS_OPTIMIZE`) and an `optimize: false` (or
- * `textures: false` / `mesh: false`) in a rule or the asset JSON win over all of it.
+ * `textures: false` / `mesh: false` / `animation: false`) in a rule or the asset JSON win over all
+ * of it.
  * The `budget` (Phase 4, checked by `budgets.ts`) resolves through the same levels, key by key.
  */
 
@@ -29,7 +31,9 @@ export const ASSETS_CONFIG_FILE = path.join(ROOT, 'assets.config.json');
 
 /** Phase 1's measured defaults (§4). `assets.config.json`'s `defaults` merge over these. */
 export const BUILTIN_DEFAULTS = {
-  mesh: { codec: 'meshopt', quantize: true, simplify: null },
+  mesh: { codec: 'meshopt', quantize: true, simplify: null, weightBits: 8 },
+  // p381 Phase 1: every clip, cleaned up losslessly (within resample's tolerance)
+  animation: { keep: null, stripConstantTracks: true, resample: true, cubicToLinear: true },
   textures: {
     default: {
       codec: 'uastc',
@@ -88,6 +92,9 @@ export type ResolvedTextureSettings =
 /** A GLB's geometry settings with every default filled in */
 export type ResolvedMeshSettings = Required<MeshSettings>;
 
+/** A GLB's animation settings with every default filled in */
+export type ResolvedAnimationSettings = Required<AnimationSettings>;
+
 /** A budget limit and the level that set it (eg. `the profile "prop"`) */
 export type BudgetLimit = { mb: number; from: string };
 
@@ -117,9 +124,11 @@ export type ResolvedAssetSettings = {
   textures: false | Record<TextureSlot, ResolvedTextureSettings>;
   /** false: keep the geometry as it is */
   mesh: false | ResolvedMeshSettings;
+  /** false: keep the clips as they are */
+  animation: false | ResolvedAnimationSettings;
   budget: ResolvedBudget;
   /** Why a side is kept as it is */
-  passThrough: { textures?: string; mesh?: string };
+  passThrough: { textures?: string; mesh?: string; animation?: string };
 };
 
 /** What the resolver resolves an asset's settings from */
@@ -197,29 +206,33 @@ export const createSettingsResolver = (
     const matched = rules.filter(({ regExp }) => regExp.test(input.sourcePath)).map((r) => r.rule);
     const own = input.optimize === false ? null : input.optimize;
     const passThrough: ResolvedAssetSettings['passThrough'] = {};
-    const setPassThrough = (side: 'textures' | 'mesh', reason: string) => {
+    const setPassThrough = (side: 'textures' | 'mesh' | 'animation', reason: string) => {
       passThrough[side] ??= reason;
+    };
+    const setAllPassThrough = (reason: string) => {
+      for (const side of ['textures', 'mesh', 'animation'] as const) setPassThrough(side, reason);
     };
 
     if (projectOptOut.textures) setPassThrough('textures', projectOptOut.textures);
     if (projectOptOut.mesh) setPassThrough('mesh', projectOptOut.mesh);
+    if (projectOptOut.animation) setPassThrough('animation', projectOptOut.animation);
 
     for (const rule of matched) {
-      if (rule.optimize === false) {
-        setPassThrough('textures', `optimize: false in the rule "${rule.glob}"`);
-        setPassThrough('mesh', `optimize: false in the rule "${rule.glob}"`);
-      }
+      if (rule.optimize === false) setAllPassThrough(`optimize: false in the rule "${rule.glob}"`);
       if (rule.textures === false) {
         setPassThrough('textures', `textures: false in the rule "${rule.glob}"`);
       }
       if (rule.mesh === false) setPassThrough('mesh', `mesh: false in the rule "${rule.glob}"`);
+      if (rule.animation === false) {
+        setPassThrough('animation', `animation: false in the rule "${rule.glob}"`);
+      }
     }
-    if (input.optimize === false) {
-      setPassThrough('textures', 'optimize: false in the asset JSON');
-      setPassThrough('mesh', 'optimize: false in the asset JSON');
-    }
+    if (input.optimize === false) setAllPassThrough('optimize: false in the asset JSON');
     if (own?.textures === false) setPassThrough('textures', 'textures: false in the asset JSON');
     if (own?.mesh === false) setPassThrough('mesh', 'mesh: false in the asset JSON');
+    if (own?.animation === false) {
+      setPassThrough('animation', 'animation: false in the asset JSON');
+    }
 
     // The last matching rule's profile and slot (lib is ES2021: no findLast)
     const lastRules = [...matched].reverse();
@@ -235,12 +248,14 @@ export const createSettingsResolver = (
       level?: {
         textures?: OptimizeLevel['textures'] | false;
         mesh?: OptimizeLevel['mesh'] | false;
+        animation?: OptimizeLevel['animation'] | false;
         budget?: OptimizeLevel['budget'];
       }
     ): OptimizeLevel & { from: string } => ({
       from,
       textures: level?.textures || undefined,
       mesh: level?.mesh || undefined,
+      animation: level?.animation || undefined,
       budget: level?.budget,
     });
     const configLevels = [
@@ -272,7 +287,11 @@ export const createSettingsResolver = (
       >;
 
     let mesh: MeshSettings = {};
-    for (const level of levels) mesh = { ...mesh, ...level.mesh };
+    let animation: AnimationSettings = {};
+    for (const level of levels) {
+      mesh = { ...mesh, ...level.mesh };
+      animation = { ...animation, ...level.animation };
+    }
 
     // Key by key, later wins; a null clears the limit an earlier level set
     const budget: ResolvedBudget = {
@@ -294,6 +313,7 @@ export const createSettingsResolver = (
       slot: own?.slot ?? lastRules.find((rule) => rule.slot)?.slot ?? 'default',
       textures: passThrough.textures ? false : resolveSlots(),
       mesh: passThrough.mesh ? false : (mesh as ResolvedMeshSettings),
+      animation: passThrough.animation ? false : (animation as ResolvedAnimationSettings),
       budget,
       passThrough,
     };

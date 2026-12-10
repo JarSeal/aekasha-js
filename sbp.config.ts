@@ -128,11 +128,15 @@ const profiles: SbpProfile[] = [
     // shrank 0.8 KiB) and the install's registries, the `DYNAMIC_CHARACTER` kind's preload and the
     // player brains' default bindings (`character` +1.1 KiB; the scene spawn and the schema are
     // lazy chunks) took the initial to 439.7 and `assets/index.js` to 435.0 KiB: 439 → 441 and
-    // 434 → 437 KiB (at least 1 KiB over each)
+    // 434 → 437 KiB (at least 1 KiB over each). p382: the `animation()` feature's install
+    // (`_engine/features/animation` 0.9 KiB, below), the presentation clock (`physics` +0.2,
+    // `kernel/loop` +0.1 KiB) and the `animationShowcase` scene's data (`app` +1.3 KiB, below)
+    // took the initial to 442.1 and `assets/index.js` to 437.4 KiB: 441 → 444 and 437 → 439 KiB
+    // (at least 1 KiB over each)
     budgets: {
-      initial: 441 * KIB,
+      initial: 444 * KIB,
       chunks: {
-        'assets/index.js': 437 * KIB,
+        'assets/index.js': 439 * KIB,
         // p613 D5: the draggable windows' styles left with the windows. p801: the UI kit's design
         // tokens (`ui/styles/tokens.css`, in every build) took it from 0.9 to 2.3 KiB. p808
         // Phase 8: 4 → 6 KiB (`suggestBudget` of 4.2 KiB): the game HUD example's minimap is the
@@ -159,6 +163,14 @@ const profiles: SbpProfile[] = [
         // `characters` spawn (`CharacterSceneSpawn.ts`) and the asset schema stay lazy: 4 → 6 KiB
         // (`suggestBudget`)
         '_engine/features/character': 6 * KIB,
+        // p382 Phase 5: the install alone (903 B, three modules: `AnimationFeature.ts` with the
+        // import extension and the `ANIMATION` hooks, `AnimationSystem.ts` with the clock and
+        // the instance lists, `AnimationStats.ts`' counts), `suggestBudget`. Everything else is
+        // lazy: the extraction (`AnimationGLTF.js`, 2.2 KiB, the assets worker's copy 2.6 KiB)
+        // with the first file that has skins or clips, the spawn with the evaluators
+        // (`AnimationSpawn.js`, 8.7 KiB) with the first animated spawn, the clip player and
+        // notifies (`AnimationPlayer.js`, 1.5 KiB) with a scene that calls them
+        '_engine/features/animation': 2 * KIB,
         // p354: the instance sets' front (createInstanceSetAsync, on the entry; its backends are
         // lazy) took it to 3.9 KiB in Phase 1, and Phase 3's `maxSlots` option to 4.0 KiB (4,102 B):
         // 4 → 5 KiB, for Phase 5's removeInstances / setInstanceMatrices on the front too.
@@ -263,8 +275,9 @@ const profiles: SbpProfile[] = [
         // p771: 31 → 35 KiB (34.0 KiB): the scenes' action maps as data (24 input map
         // definitions, 2.3 KiB), and the `exampleInputHelp` scene's. p845 Phase 6: 35 → 37 KiB
         // (35.8 KiB): the `physicsJson` scene's data (every body, collider and joint in its JSON)
-        // and `physicsJsonCode`'s
-        app: 37 * KIB,
+        // and `physicsJsonCode`'s. p382 Phase 5: 37 → 40 KiB (38.1 KiB): the `animationShowcase`
+        // scene's data (1.3 KiB, most of it its 11 imports' entries)
+        app: 40 * KIB,
         toolkit: 7 * KIB,
       },
       modules: {

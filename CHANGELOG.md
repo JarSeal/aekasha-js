@@ -4,6 +4,63 @@ One entry per branch merged to `main`, newest first, written in that branch's PR
 
 Earlier releases are only recorded in the git history.
 
+## 2026-12-10 — p381-p382_animation-foundation (p381 Phases 0-6, p382 Phases 0-7)
+
+The animation epic's foundation (p380's first two children, one branch). p381: the test assets the epic is built and checked on, and the asset pipeline keeping, trimming and describing skins and clips. A humanoid clip library from Quaternius' Universal Animation Library (CC0) and the movement clips it lacks, three humanoid characters on two skeletons, four non-human tests, each rebuilt by a script in a background Blender and checked to play within about a millimetre of its source after encoding. p382: the `animation()` feature plays them. Rigged and animated imports spawn as skinned instances and play through the engine's own pose evaluator (no `AnimationMixer`) behind a small clip player API. A node-animated prop with colliders is posed at the physics steps, so a character can ride it. The `animationShowcase` scene shows every model and the player's features.
+
+### Engine 6.46.0 (Sunset)
+
+**Added**
+
+- **The `animation()` feature** on a new entry, `aekasha/animation` (the twentieth feature, listed after `character()`). With it, the assets worker extracts a file's rig, skins and clips into transferable buffers (its code loads only for a file that has them). `spawnImportedAsset` then makes an **animated instance**: a `SkinnedMesh` per skinned primitive over one set of bones per instance, which its skins share (a body and its clothes). Its root entity has the new `ANIMATION` component (`SpawnImportedResult.animationEntityId`). The bones are outside the scene graph, their matrices in the root's space, so moving the entity moves its skin without a bone write. Without the feature, a skinned import spawns in its bind pose with one warning. Its first download is 0.9 KiB gzipped. The extraction, the spawn with the evaluator, and the clip player are lazy chunks.
+- **The pose evaluator:** clips are sampled into pose buffers, blended by weight (rotations as normalized quaternion sums) and written as the bones' matrices. Nothing allocates a frame. Measured at 100 characters (WebGPU, AMD RDNA 3): 7.0-9.8 µs a character on 1-6 clips, against three's mixer's 12.4-31.0, with the pose within 0.06 mm of the mixer's.
+- **The clip player:** `playClip` (`PlayClipOptions`: `loop` `LOOP`, `PING_PONG` or `ONCE`, `speed` (negative plays in reverse), `from`, `fadeIn`, `weight`, `inPlace`), `crossFadeTo` (`CrossFadeOptions`), `stopClip` (`StopClipOptions`), `setClipTime`, `getClipTime`, `setClipWeight`, `pauseAnimation`, `resumeAnimation`, `isAnimationPaused`, `getBoneIndex` and `getBoneWorldMatrix`. A clip (`AnimationClipRef`) is a name in the instance's own import or `{ importId, name }` in another import (a clip library such as `ualHumanoid`), bound to the rig by bone name. Clip events: `onAnimationClipEvent` (`AnimationClipEvent`: `LOOP`, `END`). Notifies: `registerClipNotifies`, `unregisterClipNotifies` and `onAnimationNotify` (`ClipNotify`, `AnimationNotifyEvent`), named times on a clip with a `minWeight`. The types `AnimationData`, `AnimationLoop` and `AnimationRig`, and `APP_RENDER_SYNC_ORDER.ANIMATION` (-0.4, where the instances are posed).
+- **Skinned bounds:** each skinned mesh's bounding sphere is its bind pose's, skinned once on the CPU (cached per geometry and skin) and grown by 1.4. So neither the engine's culling nor three's (the camera's and the shadow map's) skins vertices on the CPU.
+- **Prop animation:** an import's node-animated meshes follow their nodes, and a rigid mesh under a joint follows the joint. A node with a kinematic position-based body is posed at the physics steps from the step index, so it's deterministic on every worker target. Its body carries moving platform data, so a character rides it. Without a body, it animates at render time.
+- **The debugger:** the Animation tab (`animationControls`, after Character controls) lists the instances with their clips and weights, and draws a skeleton overlay per instance or for all of them (on `lines()`). The profiler Overview has an Animation row (posed, idle, ms), and the Objects tab's SkinnedMesh row counts skeletons and bones. The UI kit's icons `personRunningIcon` and `boneIcon` are on `aekasha/ui`.
+- An import's `optimize.animation` (`AnimationSettings`, at every level as `mesh` is; `false` keeps the clips as they are): `keep` (the clips kept, by name or glob; an entry matching none warns), `stripConstantTracks` (a track held at its node's rest value dropped: a missing track plays as the rest pose), `resample` (keys their neighbours interpolate to removed, within 1e-4, a rotation's under both slerp and nlerp) and `cubicToLinear` (`CUBICSPLINE` samplers baked to `LINEAR`), each on by default.
+- `optimize.mesh.weightBits` (8, the default, or 16): the bits a quantized skin weight keeps.
+- The animation manifest (internal, not on an entry): an import's nodes (by file index, with parents and rest transforms), skins, root and clips (duration, frame rate, frames, tracks, root motion: distance, speed, turn). It's written to `assets.lock.json` and to the development data as an import's `__animation` (not to the production data yet).
+- The docs: the Animation feature page with the `animationShowcase` scene (installing, models and clips, playing, blends and crossfades, events and notifies, bones, animated props, the costs, debugging). The Asset optimization feature page's Animated and skinned models and its Techniques guide's Skins and animations. The physics page's note on an animated node's body. `features/animation/CLAUDE.md`, and the feature count (twenty) in the root and kernel `CLAUDE.md` files, the Hub and the readme.
+
+**Changed**
+
+- The ECS frustum culling places a mesh's bounding sphere by its world matrix, so a sphere's centre counts (a geometry whose origin is at its base, not only a skinned one), and it uses a `SkinnedMesh`'s own sphere.
+
+### Toolkit 3.11.0 (Gibbous)
+
+**Added**
+
+- `animations/`, a new asset category: `ualHumanoid`, 73 clips of Quaternius' Universal Animation Library 1 and 2 (CC0) on its 65-bone skeleton, with root motion on `root`, in one clip GLB (1.23 MB, 292 KiB gzipped); `ualHumanoid_gapClips`, 23 movement clips the library lacks, test quality (walk and jog starts, at 90° and 180° too, stops per planted foot, jog pivots, crouch turns, a running take-off, a tumble loop, a get-up from the front), with their `.blend` source to improve by hand; `animations/CREDITS.md`.
+- `models/characters/`: `ualMannequin` (Quaternius' mannequin, 13,744 triangles), `aekashaMannequin` (our low-poly segmented mannequin in the brand's colours, 1,404 triangles), both on the library's skeleton with no clips, and `mpfbHuman` (an MPFB 2 human, 31,820 triangles, textured, MPFB's 163-bone skeleton with face and toe bones in an A-pose; its tee's MakeHuman logo painted out by the build) with `mpfbHumanClips` and `mpfbHumanGapClips`, the library's and the gap clips retargeted onto it; each humanoid's bone roles in a provisional `<id>.rig.json`.
+- The non-human tests: `models/machines/roboticArm` (rigid skinning, 8 bones, a claw: idle, reach and grab, pick and place), `models/creatures/tentacle` (smooth weights along 12 bones and a `pulse` morph target keyed with them), `models/creatures/horse` (Quaternius' quadruped re-rigged as plain FK, its 13 clips baked, the weights fitted to 4 influences) and `models/props/treasureChest` (node animation: a hinged lid, open, close, rattle); `models/CREDITS.md`.
+
+### App 1.50.0 (Preschooler)
+
+**Added**
+
+- `animation()` in the app's features, after `character()`.
+- The `animationShowcase` scene (the Animation feature page's), with eight rows. `ualMannequin`, `aekashaMannequin` and `mpfbHuman` each play the same ten clips. The horse, the robotic arm and the tentacle play all their clips, and the tentacle's include its morph target. The treasure chest opens and closes on clip events. The clip player row shows crossfades, ping-pong, reverse, half and double speed, a 50/50 blend, a `ONCE` chain on clip events and notifies. Each copy's clip is named under it (`text()`). Keys 1-8 move the camera to a row's preset and 0 to the overview, and `?animationShowcaseView=<row>|overview` starts there.
+- Three debug scenes. `skinnedBounds` walks four skinned models out of view (the bounds and the culling, a sphere overlay). `propAnimation` has three chests: a simulated one a character rides, one with only its lid simulated, and a render-time one. `animationBench` is p380 D1's bench: three's mixer, the spike evaluator and the engine's own, by `?animBenchPath=`.
+
+### Project
+
+**Added**
+
+- The asset pipeline's animation step (`devTools/assetPipeline/gltfAnimation.ts`: the keep-list, the cubic bake, the constant strip, the bounded resample `gltfResample.ts`, shared sampler accessors), the manifest (`gltfAnimationManifest.ts`), the skin weights rounded per vertex before quantizing with a check of the result (`gltfWeights.ts`; gltf-transform's own renormalization can wrap a weight, `docs/issues/i265_gltf-transform-weight-renormalization-wrap.md`), and a file without meshes compressed with meshopt's filters alone (keeping its skin); their tests.
+- The Blender build scripts in `devTools/blender/`: `buildUalHumanoid.py` (the library, its gap clips, the two mannequins), `buildMpfbHuman.py` (the human and its retargeted clips), `buildAnimationTests.py` (the four non-human tests), with their modules (`exportGlb.py`, the shared exporter settings; `retarget.py`, retargeting for any rig; `clipSynthesis.py`, `gapClips.py`, `clipCheck.py`; `modelParts.py` and a module per model) and the playback checks `checkUalPlayback.py` and `checkAnimationTests.py`.
+- The layout rules of `animations/<setId>/` and both `CREDITS.md` files; `.gitignore` keeps the downloads (`source/raw/`) out under `animations/` and `models/`.
+- The `blender-assets` skill's Rigs and animation.
+- The animation bench, `devTools/bench/animationBench.ts` (`ENGINE` path included): per character time, CPU frame, GC and allocations by path and count, a pose check against three's mixer, and the verdicts.
+- The scene runner's `animationShowcase` (the overview and a run per row, and the debugger's Animation tab) and `propAnimation` (300 probe steps).
+- The `_engine/features/animation` SBP group's budget (2 KiB).
+
+**Changed**
+
+- SBP budgets: the initial 441 → 444 KiB, `assets/index.js` 437 → 439 KiB and `app` 37 → 40 KiB (the animation install 0.9 KiB, the presentation clock 0.3 KiB, `animationShowcase`'s data 1.3 KiB).
+- The bundle, API and docs baselines are recorded again.
+- **The licence is Apache 2.0** (it was MIT): `LICENSE` (the licence's text) and `NOTICE` at the repo's root, `package.json`'s `license` `Apache-2.0` (the About dialog shows it). The readme's License lists what has terms of its own: our own animation test assets (CC0), the third-party assets, fonts and code.
+
 ## 2026-12-06 — p846_character-assets-in-json (p846 Phases 1-8)
 
 Characters as data (p846, the p840 epic's sixth and last child). A `*.character.json` names a character's controller and its config, its brain, its visual and its world bounds; a scene JSON's `characters` places them, each with its app id, pose and an optional brain of its own. The scene load makes them before its first step, so a character course declared in JSON replays its recorded inputs step for step as the code-made one did. The Character controls tab creates character assets and saves a JSON character's tuned config into its JSON.

@@ -1,0 +1,439 @@
+// The animation runtime's evaluator (p382 Phase 3 step 2, E5, E7): each frame, every animated
+// instance's clips advance by the animation clock (fades, loops, ping-pongs, ends), are sampled
+// and blended into its pose (`PoseBlend.ts`), and its bones' matrices and its pieces' poses are
+// written from the pose (Phase 4: a prop's pieces at render time).
+// In the instance spawn's lazy chunk with the clip lookup: `AnimationRuntime.ts` puts both (and
+// the step's evaluator, `AnimationStep.ts`) in the animation runtime, which `AnimationSpawn.ts`
+// sets before it makes the first instance. Three-free (its types only).
+//
+// Nothing allocates per frame: the instances are arrays (`getAnimationInstances`), a clip's
+// binding is made once per clip and rig, the clip events are queued into reused slots, and the
+// frame's delta reaches the playbacks through `stepDelta` (a double passed to a function V8
+// doesn't inline is boxed: Phase 0).
+import type * as THREE from 'three/webgpu';
+import type { ECSWorld } from '../../kernel/ecs/ECS';
+import { ComponentType } from '../../kernel/ecs/ECSCoreComponents';
+import { getImportedAnimation } from '../../kernel/assets/import/ImportRegistry';
+import { lwarn } from '../../utils/Logger';
+import {
+  emitAnimationNotify,
+  hasAnimationNotifyListeners,
+  isNotifyPassed,
+  NOTIFY_SPAN,
+  type AnimationNotifyEvent,
+} from './AnimationNotifies';
+import { emitAnimationClipEvent, hasAnimationClipListeners, PLAYBACK } from './AnimationPlayer';
+import { ANIMATION_COUNT, animationFrameCounts } from './AnimationStats';
+import {
+  getAnimationClock,
+  type AnimationInstances,
+  type AnimationRuntime,
+} from './AnimationSystem';
+import type {
+  AnimationClipEvent,
+  AnimationData,
+  AnimationRig,
+  ClipPlayback,
+} from './AnimationTypes';
+import type { TransferableClip } from './AnimationGLTF';
+import { bindClip, type BoundClip } from './ClipBinding';
+import { readClipBuffer } from './ClipFormat';
+import { computeRigWorldMatrices, multiplyMatrices } from './RigMatrices';
+import {
+  accumulateClip,
+  createPoseAccumulator,
+  POSE_INPUT,
+  resetPoseAccumulator,
+  resolvePose,
+} from './PoseBlend';
+
+const MATRIX_FLOATS = 16;
+const EVENT_LOOP = 0;
+const EVENT_END = 1;
+
+// p382 Phase 5's bench: copying the matrices into three's arrays cost 1.5 µs a character of a
+// one-clip pose's 8.8
+/**
+ * Makes each bone's `matrixWorld` a view of its 16 floats of `worldMatrices` (the spawn's, once),
+ * so the evaluator's write is the bones' too, with no copy. Three's skinning only reads them by
+ * index, and nothing of three's writes them (the spawn's bind matrix and inverses are given, the
+ * bones' auto updates off).
+ * @internal
+ */
+export const viewBoneMatrices = (bones: readonly THREE.Bone[], worldMatrices: Float32Array) => {
+  for (let i = 0; i < bones.length; i++) {
+    const view = worldMatrices.subarray(i * MATRIX_FLOATS, (i + 1) * MATRIX_FLOATS);
+    bones[i].matrixWorld.elements = view as unknown as THREE.Matrix4Tuple;
+  }
+};
+
+/**
+ * Writes an instance's bones' matrices from its pose: the rig's world matrices (in the instance
+ * root's space) into `worldMatrices`, which each bone's `matrixWorld` is a view of
+ * (`viewBoneMatrices`).
+ * @internal
+ */
+export const writeBoneMatrices = (data: AnimationData) => {
+  computeRigWorldMatrices(data.rig.parents, data.pose, data.worldMatrices);
+};
+
+/** A piece's matrix in the root's space, then in the world's */
+const pieceMatrix = new Float32Array(MATRIX_FLOATS);
+const worldPieceMatrix = new Float32Array(MATRIX_FLOATS);
+
+/** Whether the root's world matrix differs from the one the pieces were last posed under */
+const hasRootMoved = (rootMatrix: Float32Array, elements: ArrayLike<number>) => {
+  for (let i = 0; i < MATRIX_FLOATS; i++) {
+    if (rootMatrix[i] !== Math.fround(elements[i])) return true;
+  }
+  return false;
+};
+
+/**
+ * Writes an instance's pieces' poses from its rig's matrices (`worldMatrices`), but those with a
+ * body: each its anchor's matrix × its offset, in the root's space for a piece in the root (a grouped spawn), else × the
+ * root's world matrix (updated first, its parents too), into its Object3D and its `TRANSFORM`
+ * (gameplay code's pose; the next `MAIN` copy writes the same values).
+ * @internal
+ */
+export const writePieces = (data: AnimationData, world: ECSWorld) => {
+  const { pieces, worldMatrices, root, rootMatrix } = data;
+  const store = world.getTypedTransformStore();
+  const transforms = store ? null : world.getStorage(ComponentType.TRANSFORM);
+  let rootElements: ArrayLike<number> | null = null;
+  for (let i = 0; i < pieces.length; i++) {
+    const { entityId, object, anchor, offset, isInRoot, body } = pieces[i];
+    // A body piece's mesh follows its body (the physics sync and interpolation)
+    if (body || !world.isAlive(entityId)) continue;
+    multiplyMatrices(worldMatrices, anchor * MATRIX_FLOATS, offset, 0, pieceMatrix, 0);
+    let matrix = pieceMatrix;
+    if (!isInRoot) {
+      if (!rootElements) {
+        root.updateWorldMatrix(true, false);
+        rootElements = root.matrixWorld.elements;
+        rootMatrix.set(rootElements);
+      }
+      multiplyMatrices(rootElements, 0, pieceMatrix, 0, worldPieceMatrix, 0);
+      matrix = worldPieceMatrix;
+    }
+    object.matrix.fromArray(matrix);
+    object.matrix.decompose(object.position, object.quaternion, object.scale);
+    const { position: p, quaternion: q, scale: sc } = object;
+    if (store) {
+      const slot = store.getSlot(entityId);
+      if (slot === -1) continue;
+      store.setPosition(slot, p.x, p.y, p.z);
+      store.setQuaternion(slot, q.x, q.y, q.z, q.w);
+      store.setScale(slot, sc.x, sc.y, sc.z);
+      continue;
+    }
+    const transform = transforms?.get(entityId);
+    if (!transform) continue;
+    transform.position.copy(p);
+    transform.quaternion.copy(q);
+    transform.scale.copy(sc);
+    transform.setDirty();
+  }
+};
+
+/** Whether an idle instance's root moved since its world-space pieces were posed (they're top
+ * level entities: moving the root doesn't move them) */
+const hasPieceRootMoved = (data: AnimationData) => {
+  if (!data.hasWorldPieces) return false;
+  data.root.updateWorldMatrix(true, false);
+  return hasRootMoved(data.rootMatrix, data.root.matrixWorld.elements);
+};
+
+/**
+ * Writes an instance's morph target weights into its morph meshes' `morphTargetInfluences` (each
+ * its node's).
+ * @internal
+ */
+export const writeMorphWeights = (data: AnimationData) => {
+  const { morphMeshes, morphWeights } = data;
+  const { morphOffsets } = data.rig;
+  for (let m = 0; m < morphMeshes.length; m++) {
+    const { node, mesh } = morphMeshes[m];
+    const influences = mesh.morphTargetInfluences!;
+    const offset = morphOffsets[node];
+    const count = Math.min(morphOffsets[node + 1] - offset, influences.length);
+    for (let k = 0; k < count; k++) influences[k] = morphWeights[offset + k];
+  }
+};
+
+/** A clip bound per rig it plays on (an import's instances share their rig) */
+const boundClips = new WeakMap<AnimationRig, WeakMap<TransferableClip, BoundClip>>();
+
+/** A playback's clip bound to the instance's rig: from the cache, else bound now (the rig's
+ * missing bones warned once) */
+const getBoundClip = (playback: ClipPlayback, data: AnimationData) => {
+  let byClip = boundClips.get(data.rig);
+  if (!byClip) boundClips.set(data.rig, (byClip = new WeakMap()));
+  let bound = byClip.get(playback.clip);
+  if (bound) return bound;
+  bound = bindClip(readClipBuffer(playback.clip.buffer), playback.animation.rig, data.rig);
+  byClip.set(playback.clip, bound);
+  const clip = `animation: clip "${playback.clip.name}" of "${playback.importId}"`;
+  if (bound.missingBones.length) {
+    lwarn(
+      `${clip} moves ${bound.missingBones.length} node(s) the rig of "${data.importId}" lacks (left out): ${bound.missingBones.join(', ')}.`
+    );
+  }
+  if (bound.morphMismatches.length) {
+    lwarn(
+      `${clip} weighs morph targets the rig of "${data.importId}" has another count of (left out): ${bound.morphMismatches.join(', ')}.`
+    );
+  }
+  return bound;
+};
+
+const acc = createPoseAccumulator();
+/**
+ * The advance the playbacks move by, in seconds: the frame's (the animation clock's delta), or a
+ * simulated instance's step (the fixed timestep, `AnimationStep.ts`).
+ * @internal
+ */
+export const stepDelta = new Float64Array(1);
+
+/** A playback's advance this frame on its clip's phase, for its notifies (`NOTIFY_SPAN`) */
+const notifySpan = new Float64Array(4);
+
+// The frame's clip events and notifies, dispatched once every instance is posed (a listener may
+// change the playbacks); the slots are reused
+const eventEntityIds: number[] = [];
+const eventPlaybacks: ClipPlayback[] = [];
+const eventTypes: number[] = [];
+let eventCount = 0;
+const event: AnimationClipEvent = { type: 'LOOP', entityId: -1, importId: '', clip: '' };
+const notifyEntityIds: number[] = [];
+const notifyPlaybacks: ClipPlayback[] = [];
+const notifyIndices: number[] = [];
+let notifyCount = 0;
+const notifyEvent: AnimationNotifyEvent = {
+  notify: '',
+  time: 0,
+  entityId: -1,
+  importId: '',
+  clip: '',
+};
+
+const queueEvent = (entityId: number, playback: ClipPlayback, type: number) => {
+  eventEntityIds[eventCount] = entityId;
+  eventPlaybacks[eventCount] = playback;
+  eventTypes[eventCount] = type;
+  eventCount++;
+};
+
+/** Queues the notifies of a playback its advance passed (`notifySpan`), in the direction it
+ * played, those its weight is over */
+const queueNotifies = (entityId: number, playback: ClipPlayback) => {
+  const { notifies, values } = playback;
+  const count = notifies.times.length;
+  const weight = values[PLAYBACK.WEIGHT];
+  const isForward = notifySpan[NOTIFY_SPAN.TO] >= notifySpan[NOTIFY_SPAN.FROM];
+  for (let i = 0; i < count; i++) {
+    const n = isForward ? i : count - 1 - i;
+    if (!(weight > notifies.minWeights[n]) || !isNotifyPassed(notifies, n, notifySpan)) continue;
+    notifyEntityIds[notifyCount] = entityId;
+    notifyPlaybacks[notifyCount] = playback;
+    notifyIndices[notifyCount] = n;
+    notifyCount++;
+  }
+};
+
+const emitNotifies = () => {
+  const count = notifyCount;
+  notifyCount = 0;
+  for (let i = 0; i < count; i++) {
+    const playback = notifyPlaybacks[i];
+    const n = notifyIndices[i];
+    notifyEvent.notify = playback.notifies.names[n];
+    notifyEvent.time = playback.notifies.times[n];
+    notifyEvent.entityId = notifyEntityIds[i];
+    notifyEvent.importId = playback.importId;
+    notifyEvent.clip = playback.clip.name;
+    emitAnimationNotify(notifyEvent);
+  }
+  for (let i = 0; i < count; i++) notifyPlaybacks[i] = undefined as unknown as ClipPlayback;
+};
+
+const emitEvents = () => {
+  const count = eventCount;
+  eventCount = 0;
+  for (let i = 0; i < count; i++) {
+    event.type = eventTypes[i] === EVENT_END ? 'END' : 'LOOP';
+    event.entityId = eventEntityIds[i];
+    event.importId = eventPlaybacks[i].importId;
+    event.clip = eventPlaybacks[i].clip.name;
+    emitAnimationClipEvent(event);
+  }
+  // Not kept past the frame
+  for (let i = 0; i < count; i++) eventPlaybacks[i] = undefined as unknown as ClipPlayback;
+};
+
+/** Advances a playback's time by `stepDelta` by its loop mode (a ping-pong's on a phase of twice
+ * its duration: forward, then back), its span on that phase into `notifySpan`. Returns -1, or the
+ * event it reached. */
+const advanceTime = (playback: ClipPlayback) => {
+  const values = playback.values;
+  const duration = values[PLAYBACK.DURATION];
+  notifySpan[NOTIFY_SPAN.FROM] = 0;
+  notifySpan[NOTIFY_SPAN.TO] = 0;
+  notifySpan[NOTIFY_SPAN.DURATION] = duration;
+  if (playback.ended || !(duration > 0)) return -1;
+  const step = values[PLAYBACK.SPEED] * stepDelta[0];
+  const time = values[PLAYBACK.TIME];
+
+  if (playback.loop === 'LOOP') {
+    const next = time + step;
+    notifySpan[NOTIFY_SPAN.FROM] = time;
+    notifySpan[NOTIFY_SPAN.TO] = next;
+    notifySpan[NOTIFY_SPAN.PERIOD] = duration;
+    if (next >= 0 && next < duration) {
+      values[PLAYBACK.TIME] = next;
+      return -1;
+    }
+    values[PLAYBACK.TIME] = ((next % duration) + duration) % duration;
+    return EVENT_LOOP;
+  }
+
+  if (playback.loop === 'PING_PONG') {
+    const period = duration + duration;
+    const phase = values[PLAYBACK.DIRECTION] > 0 ? time : period - time;
+    const next = phase + step;
+    notifySpan[NOTIFY_SPAN.FROM] = phase;
+    notifySpan[NOTIFY_SPAN.TO] = next;
+    notifySpan[NOTIFY_SPAN.PERIOD] = period;
+    const wrapped = ((next % period) + period) % period;
+    const isForward = wrapped <= duration;
+    values[PLAYBACK.TIME] = isForward ? wrapped : period - wrapped;
+    values[PLAYBACK.DIRECTION] = isForward ? 1 : -1;
+    // A turn: the phase crossed the end (duration) or the start (a period's multiple)
+    return Math.floor(next / duration) !== Math.floor(phase / duration) ? EVENT_LOOP : -1;
+  }
+
+  // ONCE: to its end, or its start in reverse
+  const next = time + step;
+  notifySpan[NOTIFY_SPAN.FROM] = time;
+  notifySpan[NOTIFY_SPAN.TO] = next < 0 ? 0 : next > duration ? duration : next;
+  notifySpan[NOTIFY_SPAN.PERIOD] = 0;
+  if (next >= duration && step > 0) {
+    values[PLAYBACK.TIME] = duration;
+    playback.ended = true;
+    return EVENT_END;
+  }
+  if (next <= 0 && step < 0) {
+    values[PLAYBACK.TIME] = 0;
+    playback.ended = true;
+    return EVENT_END;
+  }
+  values[PLAYBACK.TIME] = next < 0 ? 0 : next > duration ? duration : next;
+  return -1;
+};
+
+/**
+ * Advances an instance's playbacks by `stepDelta`: fades (a stopped one removed at 0) and times,
+ * its events and notifies queued when anything listens (told at the frame's animation system).
+ * @internal
+ */
+export const advancePlaybacks = (
+  data: AnimationData,
+  entityId: number,
+  isListening: boolean,
+  isNotifying: boolean
+) => {
+  const { playbacks } = data.player;
+  for (let i = playbacks.length - 1; i >= 0; i--) {
+    const playback = playbacks[i];
+    const { values } = playback;
+    const rate = values[PLAYBACK.FADE_RATE];
+    if (rate !== 0) {
+      const target = values[PLAYBACK.TARGET];
+      let weight = values[PLAYBACK.WEIGHT] + rate * stepDelta[0];
+      if (rate > 0 ? weight >= target : weight <= target) {
+        weight = target;
+        values[PLAYBACK.FADE_RATE] = 0;
+      }
+      values[PLAYBACK.WEIGHT] = weight;
+    }
+    if (playback.stopping && values[PLAYBACK.FADE_RATE] === 0) {
+      // Faded out: removed, the ones after it moved up (the blend's order kept, no allocation)
+      for (let j = i; j < playbacks.length - 1; j++) playbacks[j] = playbacks[j + 1];
+      playbacks.pop();
+      continue;
+    }
+    const reached = advanceTime(playback);
+    if (reached >= 0 && isListening) queueEvent(entityId, playback, reached);
+    if (isNotifying && playback.notifies.times.length) queueNotifies(entityId, playback);
+  }
+};
+
+/**
+ * Samples an instance's playbacks into its pose and morph target weights.
+ * @internal
+ */
+export const samplePose = (data: AnimationData) => {
+  const { playbacks } = data.player;
+  resetPoseAccumulator(acc, data.rig);
+  const { input } = acc;
+  for (let i = 0; i < playbacks.length; i++) {
+    const playback = playbacks[i];
+    const bound = playback.bound ?? (playback.bound = getBoundClip(playback, data));
+    const { values } = playback;
+    input[POSE_INPUT.TIME] = bound.start + values[PLAYBACK.TIME];
+    input[POSE_INPUT.WEIGHT] = values[PLAYBACK.WEIGHT];
+    input[POSE_INPUT.IN_PLACE] = playback.inPlace ? 1 : 0;
+    accumulateClip(acc, bound);
+  }
+  resolvePose(acc, data.pose, data.morphWeights);
+};
+
+/** Samples an instance's playbacks into its pose and writes its bones, pieces and morph meshes */
+const poseInstance = (data: AnimationData, world: ECSWorld) => {
+  samplePose(data);
+  writeBoneMatrices(data);
+  if (data.pieces.length) writePieces(data, world);
+  if (data.morphMeshes.length) writeMorphWeights(data);
+};
+
+/**
+ * Advances every instance's clips by the world's animation clock and poses it (the animation
+ * system, through the runtime). An instance with nothing playing, or paused, is skipped unless a
+ * change wants it posed (`player.dirty`), or only its pieces are posed again when its root moved.
+ * A simulated instance is left to the steps. The clip events and notifies go out after the last
+ * instance (a simulated instance's queued at its steps too).
+ * @internal
+ */
+export const evaluateAnimation = (world: ECSWorld, { entityIds, data }: AnimationInstances) => {
+  stepDelta[0] = getAnimationClock(world).delta;
+  const isListening = hasAnimationClipListeners();
+  const isNotifying = hasAnimationNotifyListeners();
+  for (let i = 0; i < data.length; i++) {
+    const instance = data[i];
+    // Posed at the steps (AnimationStep.ts)
+    if (instance.isSimulated) continue;
+    const { player } = instance;
+    const isMoving = !player.paused && player.playbacks.length > 0;
+    if (!isMoving && !player.dirty) {
+      if (hasPieceRootMoved(instance)) writePieces(instance, world);
+      animationFrameCounts[ANIMATION_COUNT.IDLE]++;
+      continue;
+    }
+    if (isMoving) advancePlaybacks(instance, entityIds[i], isListening, isNotifying);
+    poseInstance(instance, world);
+    player.dirty = false;
+    animationFrameCounts[ANIMATION_COUNT.POSED]++;
+  }
+  if (eventCount) emitEvents();
+  if (notifyCount) emitNotifies();
+};
+
+/**
+ * A loaded import's clip by name, with the import's skins and clips.
+ * @internal
+ */
+export const findClip: AnimationRuntime['findClip'] = (importId, name) => {
+  const animation = getImportedAnimation(importId);
+  const clip = animation?.clips.find((candidate) => candidate.name === name);
+  return animation && clip ? { animation, clip } : null;
+};

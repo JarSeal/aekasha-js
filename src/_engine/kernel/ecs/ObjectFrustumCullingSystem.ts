@@ -117,15 +117,18 @@ const getInstanceWorldBoundingSphere = (entityId: number, world: ECSWorld) => {
 
 const _meshBoundingSphere = new THREE.Sphere();
 
-// i090; the conservative radius: p080 §2.2; the instance bounds provider: i100
+// i090; the conservative radius: p080 §2.2; the instance bounds provider: i100; the centre and a
+// skinned mesh's own sphere: p382 E4
 /**
- * A mesh entity's world-space bounding sphere: its geometry's (computed if missing) at its world
- * position, the radius scaled by its largest scale axis (conservative for a non-uniform scale).
- * An `InstancedMesh`'s is its own sphere over every instance (computed if missing)
- * in its world space, so a cell of static instances is measured whole. An entity without
- * an `OBJECT3D` is measured by its instance bounds provider (`registerInstanceBoundsProvider`: a
- * pool instance's drawn copy). Undefined for an entity without a mesh, or an instance not
- * drawn.
+ * A mesh entity's world-space bounding sphere: its geometry's (computed if missing) in its world
+ * space, the centre placed by its world matrix (a geometry whose origin isn't its middle, eg. at
+ * its base) and the radius scaled by the largest scale axis (conservative for a non-uniform
+ * scale). An `InstancedMesh`'s is its own sphere over every instance (computed if missing), so a
+ * cell of static instances is measured whole; a `SkinnedMesh`'s its own when set (a skinned
+ * import's, its poses' reach: computing it would skin every vertex on the CPU), else its
+ * geometry's. An entity without an `OBJECT3D` is measured by its instance bounds provider
+ * (`registerInstanceBoundsProvider`: a pool instance's drawn copy). Undefined for an entity
+ * without a mesh, or an instance not drawn.
  * Shared with the spatial feature's light culling.
  * @internal
  * @returns a scratch sphere, overwritten by the next call: copy it to keep it
@@ -136,20 +139,19 @@ export const getMeshWorldBoundingSphere: BoundingVolumeProvider = (entityId, wor
   if (!obj) return getInstanceWorldBoundingSphere(entityId, world);
   if (!(obj instanceof THREE.Mesh)) return undefined;
 
+  // Each computeBoundingSphere sets one
+  let local: THREE.Sphere;
   if (obj instanceof THREE.InstancedMesh) {
     if (!obj.boundingSphere) obj.computeBoundingSphere();
-    obj.updateWorldMatrix(true, false);
-    return _meshBoundingSphere.copy(obj.boundingSphere!).applyMatrix4(obj.matrixWorld);
+    local = obj.boundingSphere!;
+  } else if (obj instanceof THREE.SkinnedMesh && obj.boundingSphere) {
+    local = obj.boundingSphere;
+  } else {
+    if (!obj.geometry.boundingSphere) obj.geometry.computeBoundingSphere();
+    local = obj.geometry.boundingSphere!;
   }
-
-  const geometry = obj.geometry;
-  if (!geometry.boundingSphere) geometry.computeBoundingSphere();
-  const localRadius = geometry.boundingSphere?.radius ?? 0;
-  const maxScale = Math.max(Math.abs(obj.scale.x), Math.abs(obj.scale.y), Math.abs(obj.scale.z));
-
-  obj.getWorldPosition(_meshBoundingSphere.center);
-  _meshBoundingSphere.radius = localRadius * maxScale;
-  return _meshBoundingSphere;
+  obj.updateWorldMatrix(true, false);
+  return _meshBoundingSphere.copy(local).applyMatrix4(obj.matrixWorld);
 };
 
 // Checked in this order per entity — first tag present wins. An entity carrying

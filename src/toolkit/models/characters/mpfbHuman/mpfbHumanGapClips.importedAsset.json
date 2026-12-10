@@ -1,0 +1,14 @@
+{
+  "$schema": "../../../../../.schemas/importedAsset.schema.json",
+  "id": "mpfbHumanGapClips",
+  "fileName": "./mpfbHumanGapClips.glb",
+  "optimize": {
+    "budget": {
+      "downloadMB": 0.6
+    }
+  },
+  "debugData": {
+    "name": "MPFB human gap clips",
+    "description": "Test quality: ualHumanoid_gapClips' clips (our own movement clips for the library's gaps, CC0) retargeted onto mpfbHuman's skeleton in Blender and baked per frame, as mpfbHumanClips is: root motion on ground, the face and toe bones at rest; the skeleton, no mesh. Built from ualHumanoid_gapClips.glb by devTools/blender/buildMpfbHuman.py (clips; the retarget in retarget.py)."
+  }
+}

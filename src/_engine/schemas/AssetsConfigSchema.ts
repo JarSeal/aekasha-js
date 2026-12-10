@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { AnimationManifestSchema } from './AnimationManifestSchema';
 import { JsonSchemaRefSchema } from './_SaveDataSchema';
 
 // The asset pipeline's settings: `assets.config.json` at the repo root (defaults, profiles, glob
@@ -137,10 +138,57 @@ const MeshSettingsSchema = z.strictObject({
     .nullable()
     .optional()
     .describe('Target triangle ratio (null: off).'),
+  /** The bits a quantized skin weight keeps: 8 or 16 (meshopt, or `none` with `quantize`; Draco
+   * keeps 12). Default 8. */
+  weightBits: z
+    .union([z.literal(8), z.literal(16)])
+    .optional()
+    .describe(
+      "Bits a quantized skin weight keeps: 8 (the default) or 16, when 8 move a vertex's influences too far (the pipeline warns). meshopt, or none with quantize; Draco keeps 12."
+    ),
 });
 
 /** A GLB's geometry settings at one level: compression, quantization, simplification. */
 export type MeshSettings = z.infer<typeof MeshSettingsSchema>;
+
+const AnimationSettingsSchema = z.strictObject({
+  /** The clips to keep, by name or glob (`*`, `?`, `{a,b}`); `null`: every clip. Default
+   * every clip. */
+  keep: z
+    .array(z.string().min(1))
+    .nullable()
+    .optional()
+    .describe(
+      'The clips to keep, by name or glob (*, ?, {a,b}); the others are removed from the file. null: every clip (the default).'
+    ),
+  /** Drops a track whose value never changes and equals its node's rest value: a missing track
+   * plays as the rest pose. Default true. */
+  stripConstantTracks: z
+    .boolean()
+    .optional()
+    .describe(
+      "Drop a track whose value never changes and equals its node's rest value (a missing track plays as the rest pose). Default true."
+    ),
+  /** Removes the keyframes their neighbours interpolate to (within 1e-4): gltf-transform's
+   * `resample`. Default true. */
+  resample: z
+    .boolean()
+    .optional()
+    .describe(
+      "Remove the keyframes their neighbours interpolate to, within 1e-4 (gltf-transform's resample). Default true."
+    ),
+  /** Bakes `CUBICSPLINE` samplers into `LINEAR` keyframes at 60 per second (and the source's).
+   * Default true. */
+  cubicToLinear: z
+    .boolean()
+    .optional()
+    .describe(
+      "Bake CUBICSPLINE samplers into LINEAR keyframes, 60 per second plus the source's (the runtime reads LINEAR and STEP). Default true."
+    ),
+});
+
+/** A GLB's animation settings at one level: the clips kept and the tracks' cleanup. */
+export type AnimationSettings = z.infer<typeof AnimationSettingsSchema>;
 
 const BudgetMBSchema = z.number().positive().nullable().optional();
 
@@ -166,6 +214,10 @@ const OptimizeLevelSchema = z.strictObject({
   /** The GLB geometry settings. */
   mesh: MeshSettingsSchema.optional().describe(
     "A GLB's geometry: compression, quantization, simplification."
+  ),
+  /** The GLB animation settings. */
+  animation: AnimationSettingsSchema.optional().describe(
+    "A GLB's animations: the clips kept, the tracks' cleanup."
   ),
   /** The per-asset limits. */
   budget: AssetBudgetSchema.optional(),
@@ -193,6 +245,11 @@ const OptimizeObjectShape = {
     .union([z.literal(false), MeshSettingsSchema])
     .optional()
     .describe('Overrides, or false to keep the geometry as it is.'),
+  /** Animation overrides, or `false` to keep the clips as they are. */
+  animation: z
+    .union([z.literal(false), AnimationSettingsSchema])
+    .optional()
+    .describe('Overrides, or false to keep the clips as they are.'),
   /** The asset's limits; set here, they also replace the per-texture ceiling. */
   budget: AssetBudgetSchema.optional(),
 };
@@ -251,7 +308,7 @@ export const refineAlphaCoverageSlot = (
 export const TextureOptimizeSchema = z
   .union([
     z.literal(false),
-    OptimizeObjectSchema.omit({ mesh: true })
+    OptimizeObjectSchema.omit({ mesh: true, animation: true })
       .extend({ alphaCoverage: AlphaCoverageSchema.optional() })
       .superRefine(refineAlphaCoverageSlot),
   ])
@@ -268,7 +325,7 @@ export const TextureOptimizeSchema = z
 export const TextureArrayOptimizeSchema = OptimizeObjectSchema.extend({
   textures: TexturesSettingsSchema.optional().describe('Per-slot overrides.'),
 })
-  .omit({ mesh: true })
+  .omit({ mesh: true, animation: true })
   .describe(
     "The asset pipeline's settings: a profile, the slot and per-slot overrides, applied to every layer. The codec can't be none: an array is a KTX2 file."
   );
@@ -632,9 +689,13 @@ export const GeneratedAssetFieldsSchema = z.object({
     )
     .optional()
     .describe("Set by the gatherer: the GLB's LOD chains per primitive."),
+  // p381 Phase 1
+  /** An imported GLB's skeletons and clips (its animation manifest), for tooling. Development
+   * data only; none for a file passed through. */
+  __animation: AnimationManifestSchema.optional(),
 });
 
 /** The fields the gatherer bakes into an asset from the asset pipeline's run: the output's URL,
  * the source's, the download and VRAM figures, the codec, a texture's average colour and an
- * import's LOD chains. */
+ * import's LOD chains and animation manifest. */
 export type GeneratedAssetFields = z.infer<typeof GeneratedAssetFieldsSchema>;

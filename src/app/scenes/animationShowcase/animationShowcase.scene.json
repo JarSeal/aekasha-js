@@ -1,0 +1,116 @@
+{
+  "$schema": "../../../../.schemas/scene.schema.json",
+  "id": "animationShowcase",
+  "sceneFile": "./scenes/animationShowcase/animationShowcase.ts",
+  "name": "Animation showcase",
+  "backgroundColor": "#2b3440",
+  "description": "The animation feature's showcase: p381's models on a row each, every copy looping one of its clips in place with the clip's name under it. Front to back: the treasure chest (node animation: Rattle, and Open / Close in turn on their END events), the tentacle (soft skinning and its morph target's pulse), the robotic arm (rigid skinning), the clip player (a crossfade every 2 s, PING_PONG, speed -1, 0.5 and 2, two clips weighed 50/50, a chain of ONCE clips on their END events, and a clip's notifies flashing its label), ualMannequin and aekashaMannequin playing the ualHumanoid library and its gap clips, mpfbHuman playing its retargeted copies of them, and the horse's 13 clips. Keys 1-8 move the camera to a row, 0 back to this overview; ?animationShowcaseView=<row id>|overview starts it there. In the debug env the Animation tab lists the instances and draws their skeletons.",
+  "cameras": [
+    {
+      "camProps": {
+        "type": "PERSPECTIVE",
+        "fov": 50,
+        "near": 0.1,
+        "far": 300,
+        "position": { "x": 0, "y": 16, "z": 18 },
+        "lookAtPoint": { "x": 0, "y": 0, "z": -22 },
+        "active": true
+      },
+      "entityOpts": {
+        "appId": "animationShowcaseCamera",
+        "debugData": {
+          "name": "Animation showcase camera",
+          "description": "The overview; keys 1-8 move it to a row's preset, 0 back here."
+        }
+      }
+    }
+  ],
+  "lights": [
+    {
+      "lightProps": { "type": "AMBIENT", "color": "#dfe8ff", "intensity": 0.7 },
+      "entityOpts": { "appId": "animationShowcaseAmbient" }
+    },
+    {
+      "lightProps": {
+        "type": "DIRECTIONAL",
+        "color": "#fff2d9",
+        "intensity": 3,
+        "position": { "x": -18, "y": 30, "z": 10 },
+        "targetPos": { "x": 0, "y": 0, "z": -25 },
+        "castShadow": true,
+        "shadowPreset": "HIGH",
+        "shadowCameraNearFar": [1, 120],
+        "shadowCameraFrustum": [-40, 40, 40, -40],
+        "shadowIntensity": 0.8
+      },
+      "entityOpts": {
+        "appId": "animationShowcaseSun",
+        "debugData": {
+          "name": "Animation showcase sun",
+          "description": "From the front left, over the whole stage."
+        }
+      }
+    }
+  ],
+  "importedAssets": [
+    "treasureChest",
+    "tentacle",
+    "roboticArm",
+    "ualMannequin",
+    "ualHumanoid",
+    "ualHumanoid_gapClips",
+    "aekashaMannequin",
+    "mpfbHuman",
+    "mpfbHumanClips",
+    "mpfbHumanGapClips",
+    "horse"
+  ],
+  "fonts": ["plexSans"],
+  "inputMaps": ["animationShowcaseKeys"],
+  "geometries": [
+    {
+      "id": "animationShowcaseGroundGeo",
+      "type": "BOX",
+      "params": { "width": 90, "height": 0.2, "depth": 100 }
+    }
+  ],
+  "materials": [
+    "triplanarGrid",
+    {
+      "id": "animationShowcaseVertexColors",
+      "type": "STANDARD",
+      "params": { "vertexColors": true, "roughness": 0.75 }
+    },
+    {
+      "id": "animationShowcaseMannequin",
+      "type": "STANDARD",
+      "params": { "color": "#c9b79c", "roughness": 0.7 }
+    },
+    {
+      "id": "animationShowcasePlayer",
+      "type": "STANDARD",
+      "params": { "color": "#8fb3c9", "roughness": 0.7 }
+    },
+    {
+      "id": "animationShowcaseSkin",
+      "type": "STANDARD",
+      "params": { "color": "#d2a183", "roughness": 0.8 }
+    },
+    {
+      "id": "animationShowcaseHorse",
+      "type": "STANDARD",
+      "params": { "color": "#8a5a3c", "roughness": 0.85 }
+    }
+  ],
+  "meshes": [
+    {
+      "props": {
+        "appId": "animationShowcaseGround",
+        "geo": "animationShowcaseGroundGeo",
+        "mat": "triplanarGrid",
+        "receiveShadow": true,
+        "position": { "x": 0, "y": -0.1, "z": -35 }
+      }
+    }
+  ]
+}

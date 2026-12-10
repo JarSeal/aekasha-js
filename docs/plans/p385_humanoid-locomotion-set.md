@@ -1,7 +1,7 @@
 Status: draft | not-implemented
 Category: Animation, Characters
 Epic: p380_animation-epic.md
-Blocked by: p384_animation-graph.md (the graph, the facts), p381_animation-test-assets-and-rig-standard.md (the clips)
+Blocked by: p384_animation-graph.md (the graph, the facts)
 Blocks: p386_upper-body-overlays.md (shares its branch and graph)
 Related: `src/_engine/features/character/CLAUDE.md` (the locomotion state, the dynamic controller, the crouch: `getCrouchPose`, `crouchBlend`; the floor ray in `probes`), `src/app/shared/characterVisual.ts` (the capsule visual's crouch pivot), `src/app/scenes/thirdPersonGymScene/` (the gym), `devTools/verify/CLAUDE.md` (the character path hashes), the IK epic prompt (p400) in `docs/templates/todo-plan-prompts.txt` (full foot placement)
 

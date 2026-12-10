@@ -1,13 +1,17 @@
 {
   "formatVersion": 2,
   "chunks": {
+    "assets/AnimationGLTF.js": {
+      "bytes": 6177,
+      "gzip": 2663
+    },
     "assets/AssetsSwitchGLTF.js": {
-      "bytes": 154774,
-      "gzip": 54147
+      "bytes": 155068,
+      "gzip": 54275
     },
     "assets/AssetsSwitchGlyphs.js": {
       "bytes": 9215,
-      "gzip": 4152
+      "gzip": 4154
     },
     "assets/AssetsSwitchMerge.js": {
       "bytes": 6563,
@@ -19,11 +23,11 @@
     },
     "assets/AssetsSwitchTexture.js": {
       "bytes": 4093,
-      "gzip": 1964
+      "gzip": 1966
     },
     "assets/AssetsWorker.js": {
       "bytes": 158,
-      "gzip": 158
+      "gzip": 157
     },
     "assets/AssetsWorker.js@AssetsWorker": {
       "bytes": 2344,
@@ -34,16 +38,16 @@
       "gzip": 2477
     },
     "assets/banner.embed.js": {
-      "bytes": 983161,
-      "gzip": 275609
+      "bytes": 983292,
+      "gzip": 275631
     },
     "assets/banner.js": {
       "bytes": 483,
-      "gzip": 338
+      "gzip": 343
     },
     "assets/bannerAether.tsl.js": {
       "bytes": 407,
-      "gzip": 288
+      "gzip": 290
     },
     "assets/basis_transcoder.js": {
       "bytes": 57529,
@@ -63,7 +67,7 @@
     },
     "assets/DeviceBenchmark.js": {
       "bytes": 13838,
-      "gzip": 5869
+      "gzip": 5870
     },
     "assets/DeviceCapabilities.js": {
       "bytes": 18922,
@@ -71,7 +75,7 @@
     },
     "assets/DeviceObserver.js": {
       "bytes": 2731,
-      "gzip": 1469
+      "gzip": 1467
     },
     "assets/draco_decoder.js": {
       "bytes": 719410,
@@ -95,47 +99,47 @@
     },
     "assets/DRACOLoader.js": {
       "bytes": 7637,
-      "gzip": 3099
+      "gzip": 3098
     },
     "assets/Fullscreen.js": {
       "bytes": 880,
-      "gzip": 482
+      "gzip": 483
     },
     "assets/GeometryMerge.js": {
       "bytes": 8253,
-      "gzip": 3430
+      "gzip": 3428
     },
     "assets/GeometryTransfer.js": {
       "bytes": 1934,
-      "gzip": 861
+      "gzip": 859
     },
     "assets/GeometryTransfer.js@AssetsWorker": {
       "bytes": 2051,
       "gzip": 913
     },
     "assets/GLTFLoader.js": {
-      "bytes": 47088,
-      "gzip": 14023
+      "bytes": 47082,
+      "gzip": 14022
     },
     "assets/HDRLoader.js": {
       "bytes": 3407,
-      "gzip": 1632
+      "gzip": 1633
     },
     "assets/ImportRegistry.js": {
-      "bytes": 20489,
-      "gzip": 8247
+      "bytes": 20843,
+      "gzip": 8346
     },
     "assets/InputMapLoad.js": {
       "bytes": 21668,
-      "gzip": 8342
+      "gzip": 8341
     },
     "assets/KTX2Loader.js": {
       "bytes": 60312,
-      "gzip": 24505
+      "gzip": 24506
     },
     "assets/LodChainGLTF.js": {
       "bytes": 2210,
-      "gzip": 969
+      "gzip": 972
     },
     "assets/meshopt_decoder.module.js": {
       "bytes": 26491,
@@ -151,7 +155,7 @@
     },
     "assets/TextureInputResolvers.js": {
       "bytes": 3306,
-      "gzip": 1371
+      "gzip": 1370
     },
     "assets/three.core.js": {
       "bytes": 199218,
@@ -159,7 +163,7 @@
     },
     "assets/three.module.js": {
       "bytes": 220,
-      "gzip": 181
+      "gzip": 183
     },
     "assets/three.module.js@AssetsWorker": {
       "bytes": 218,
@@ -167,20 +171,20 @@
     },
     "banner.embed.js": {
       "bytes": 251,
-      "gzip": 211
+      "gzip": 209
     }
   },
   "main": {
     "chunk": "assets/banner.embed.js",
     "modules": 70,
-    "minified": 1007865,
-    "gzip": 281950
+    "minified": 1007987,
+    "gzip": 281977
   },
   "mainGroups": {
     "_engine/kernel/assets": {
       "modules": 16,
-      "minified": 33539,
-      "gzip": 11811
+      "minified": 33666,
+      "gzip": 11848
     },
     "_engine/kernel/camera": {
       "modules": 1,
@@ -190,17 +194,17 @@
     "_engine/kernel/config": {
       "modules": 1,
       "minified": 2429,
-      "gzip": 1080
+      "gzip": 1078
     },
     "_engine/kernel/ecs": {
       "modules": 6,
-      "minified": 25629,
-      "gzip": 7281
+      "minified": 25575,
+      "gzip": 7260
     },
     "_engine/kernel/init": {
       "modules": 5,
-      "minified": 9426,
-      "gzip": 3841
+      "minified": 9475,
+      "gzip": 3854
     },
     "_engine/kernel/input": {
       "modules": 2,

@@ -22,6 +22,7 @@ import { collectGLTFTextures } from '../import/GLTFTextureCollect';
 import type { TransferableGeometry } from '../import/GeometryTransfer';
 import { addInstancesToTransfer, serializeGeometry } from '../import/GeometryTransfer';
 import type { TransferableLodChain } from '../../../features/lod/LodChainGLTF';
+import type { TransferableAnimation } from '../../../features/animation/AnimationGLTF';
 import type { TransferableImage } from '../import/TextureTransfer';
 import { collectImageTransferables, serializeTexture } from '../import/TextureTransfer';
 import { fetchAsset } from './AssetsFetch';
@@ -72,8 +73,8 @@ const getGLTFLoader = (draco: DracoWorkerSettings) => {
 /**
  * The assets worker's GLTF job (`AssetsWorker.ts` imports this module on the first one): fetches
  * and parses the file with the worker's own loaders, runs the main-thread import's extraction and
- * texture collection, and answers with the geometries, textures and prebuilt LOD chains as
- * transferable data (the rest of the parse is disposed first). A missing node (`meshIndex`) is
+ * texture collection, and answers with the geometries, textures, prebuilt LOD chains and skins and
+ * clips as transferable data (the rest of the parse is disposed first). A missing node (`meshIndex`) is
  * answered with `error`: the file loaded, the import fails.
  * @internal
  * @param data the request
@@ -86,8 +87,18 @@ export const assetsSwitchGLTF = async (
   data: AssetsLoadGLTFRequest,
   sendMessage: (message: AssetsDownProtocol, transfer?: Transferable[]) => void
 ) => {
-  const { type, requestId, url, importId, meshIndex, importTextures, draco, ktx2, readLodChains } =
-    data;
+  const {
+    type,
+    requestId,
+    url,
+    importId,
+    meshIndex,
+    importTextures,
+    draco,
+    ktx2,
+    readLodChains,
+    readAnimation,
+  } = data;
   const buffer = await (await fetchAsset(url)).arrayBuffer();
   const needs = getGLTFDecoderNeeds(readGLTFExtensionsUsed(buffer));
   if (needs.ktx2 && !ktx2) {
@@ -125,6 +136,16 @@ export const assetsSwitchGLTF = async (
   }
 
   const transfer = new Set<ArrayBuffer>();
+  // The skins' and clips' code (the animation feature's) loads only when the main thread has
+  // animation and the file has some (p382 Phase 1)
+  const json = gltf.parser.json as { skins?: unknown[]; animations?: unknown[] };
+  let animation: TransferableAnimation | null = null;
+  if (readAnimation && (json.skins?.length || json.animations?.length)) {
+    const extraction = await import('../../../features/animation/AnimationGLTF');
+    animation = await extraction.extractGLTFAnimationAsync(gltf, extracted);
+    if (animation) extraction.addAnimationToTransfer(animation, transfer);
+  }
+
   const geometries: TransferableGeometry[] = [];
   const indexByGeometry = new Map<THREE.BufferGeometry, number>();
   const lodChains: { geometryIndex: number; chain: TransferableLodChain }[] = [];
@@ -176,6 +197,7 @@ export const assetsSwitchGLTF = async (
       primitives,
       pointClouds: extracted.pointClouds,
       lodChains,
+      ...(animation ? { animation } : {}),
       images,
       textures,
       textureSlotsPerPrimitive: collected?.slotsPerPrimitive || [],

@@ -18,8 +18,8 @@ import type { EncodedTexture } from './textures';
 /**
  * What the gatherer writes into an asset's generated data from a pipeline run (p300 §5): the
  * output to load, the source for the dev-only "Load source files" override (DD8 level 3), and
- * the download and VRAM figures before and after, and a GLB's LOD chains
- * (`GeneratedAssetFieldsSchema`).
+ * the download and VRAM figures before and after, a GLB's LOD chains, and its animation manifest
+ * in development data (`GeneratedAssetFieldsSchema`).
  */
 
 /** Every generated key: a scene entry drops the asset's own before it gets its file's. */
@@ -32,6 +32,7 @@ export const GENERATED_FIELD_KEYS = [
   '__codec',
   '__averageColor',
   '__lodChain',
+  '__animation',
 ] as const satisfies readonly (keyof GeneratedAssetFields)[];
 
 const toUrl = (base: string, file: string) =>
@@ -244,6 +245,11 @@ export const getGeneratedFields = (
       : undefined;
   if (!run) return sourceUrls ? { __sourceUrls: sourceUrls } : {};
   const result = run.results.get(getPipelineAssetKey(type, jsonFile, use));
+  // Development data only (p381 Phase 1): the tools' until the runtime reads it (p382)
+  const animationManifest =
+    !opts.isProduction && type === 'importedAsset' && result?.status === 'optimized'
+      ? result.animationManifest
+      : undefined;
   // Development data only (p303 D1): a texture set takes its albedo's into its own data
   const averageColor =
     !opts.isProduction && type === 'texture' && result?.status === 'optimized'
@@ -254,6 +260,7 @@ export const getGeneratedFields = (
     ...(sourceUrls ? { __sourceUrls: sourceUrls } : {}),
     ...getOutputFields(type, result),
     ...(averageColor ? { __averageColor: averageColor } : {}),
+    ...(animationManifest ? { __animation: animationManifest } : {}),
   };
 };
 

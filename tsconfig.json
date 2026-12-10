@@ -20,6 +20,7 @@
     // The public entries (p606): devTools/aliases.ts is the list, aliases.test.ts checks this copy
     "paths": {
       "aekasha": ["./src/_engine/index.ts"],
+      "aekasha/animation": ["./src/_engine/features/animation/index.ts"],
       "aekasha/character": ["./src/_engine/features/character/index.ts"],
       "aekasha/decals": ["./src/_engine/features/decals/index.ts"],
       "aekasha/fog": ["./src/_engine/features/fog/index.ts"],

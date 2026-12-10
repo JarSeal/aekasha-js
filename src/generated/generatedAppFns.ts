@@ -144,6 +144,22 @@ export const sceneFileObjects: {
       }
     ).scene({ sceneData, assets });
   },
+  animationBench: async ({ sceneData, assets }) => {
+    const module = await import('../app/./scenes/animationBench/animationBench.ts');
+    await (
+      module as {
+        scene: (sceneData: { sceneData: SceneData; assets: ScenePrimitiveAssets }) => Promise<void>;
+      }
+    ).scene({ sceneData, assets });
+  },
+  animationShowcase: async ({ sceneData, assets }) => {
+    const module = await import('../app/./scenes/animationShowcase/animationShowcase.ts');
+    await (
+      module as {
+        scene: (sceneData: { sceneData: SceneData; assets: ScenePrimitiveAssets }) => Promise<void>;
+      }
+    ).scene({ sceneData, assets });
+  },
   assetCompare: async ({ sceneData, assets }) => {
     const module = await import('../app/./scenes/assetCompare/assetCompare.ts');
     await (
@@ -264,6 +280,14 @@ export const sceneFileObjects: {
       }
     ).scene({ sceneData, assets });
   },
+  propAnimation: async ({ sceneData, assets }) => {
+    const module = await import('../app/./scenes/propAnimation/propAnimation.ts');
+    await (
+      module as {
+        scene: (sceneData: { sceneData: SceneData; assets: ScenePrimitiveAssets }) => Promise<void>;
+      }
+    ).scene({ sceneData, assets });
+  },
   scatterTest: async ({ sceneData, assets }) => {
     const module = await import('../app/./scenes/scatterTest/scatterTest.ts');
     await (
@@ -282,6 +306,14 @@ export const sceneFileObjects: {
   },
   sceneTestECS: async ({ sceneData, assets }) => {
     const module = await import('../app/./scenes/sceneTestECS/sceneTestECS.ts');
+    await (
+      module as {
+        scene: (sceneData: { sceneData: SceneData; assets: ScenePrimitiveAssets }) => Promise<void>;
+      }
+    ).scene({ sceneData, assets });
+  },
+  skinnedBounds: async ({ sceneData, assets }) => {
+    const module = await import('../app/./scenes/skinnedBounds/skinnedBounds.ts');
     await (
       module as {
         scene: (sceneData: { sceneData: SceneData; assets: ScenePrimitiveAssets }) => Promise<void>;

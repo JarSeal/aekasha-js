@@ -513,6 +513,7 @@ export const loadHDRTextureInWorker = async (url: string) => {
  * @param opts.draco the main thread's DRACO settings (DracoDecoder.ts's getDracoWorkerSettings())
  * @param opts.ktx2 the main thread's KTX2 settings (KTX2.ts's getKTX2WorkerSettings())
  * @param opts.readLodChains also send the file's prebuilt LOD chains (the `lod()` feature's)
+ * @param opts.readAnimation also send the file's skins and clips (the `animation()` feature's)
  */
 export const loadGLTFInWorker = (
   url: string,
@@ -523,6 +524,7 @@ export const loadGLTFInWorker = (
     draco: DracoWorkerSettings;
     ktx2: KTX2WorkerSettings | null;
     readLodChains: boolean;
+    readAnimation: boolean;
   }
 ) =>
   requestAssetsWorker<AssetsLoadGLTFResponse>({
@@ -534,6 +536,7 @@ export const loadGLTFInWorker = (
     draco: opts.draco,
     ktx2: opts.ktx2,
     readLodChains: opts.readLodChains,
+    readAnimation: opts.readAnimation,
   });
 
 /**

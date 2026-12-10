@@ -44,10 +44,10 @@
     "merge": {
       "anyOf": [
         {
-          "$ref": "#/definitions/__schema100"
+          "$ref": "#/definitions/__schema106"
         },
         {
-          "$ref": "#/definitions/__schema101"
+          "$ref": "#/definitions/__schema107"
         }
       ],
       "description": "Build time only: the asset pipeline joins the file's static pieces into __merged nodes (physics, skinned, animated and excluded nodes stay as they are)."
@@ -60,7 +60,7 @@
       "description": "Set by the gatherer: the file's bytes on disk (not a .gltf's external buffers).",
       "allOf": [
         {
-          "$ref": "#/definitions/__schema104"
+          "$ref": "#/definitions/__schema110"
         }
       ]
     },
@@ -68,7 +68,7 @@
       "description": "Set by the gatherer: the pipeline's output.",
       "allOf": [
         {
-          "$ref": "#/definitions/__schema105"
+          "$ref": "#/definitions/__schema111"
         }
       ]
     },
@@ -76,7 +76,7 @@
       "description": "Set by the gatherer: the source as the dev server serves it.",
       "allOf": [
         {
-          "$ref": "#/definitions/__schema106"
+          "$ref": "#/definitions/__schema112"
         }
       ]
     },
@@ -84,7 +84,7 @@
       "description": "Set by the gatherer: the download in bytes.",
       "allOf": [
         {
-          "$ref": "#/definitions/__schema107"
+          "$ref": "#/definitions/__schema113"
         }
       ]
     },
@@ -92,7 +92,7 @@
       "description": "Set by the gatherer: the estimated GPU memory in bytes.",
       "allOf": [
         {
-          "$ref": "#/definitions/__schema107"
+          "$ref": "#/definitions/__schema113"
         }
       ]
     },
@@ -100,15 +100,44 @@
       "description": "Set by the gatherer: the GLB's LOD chains per primitive.",
       "allOf": [
         {
-          "$ref": "#/definitions/__schema108"
+          "$ref": "#/definitions/__schema114"
         }
       ]
+    },
+    "__animation": {
+      "type": "object",
+      "properties": {
+        "version": {
+          "$ref": "#/definitions/__schema116"
+        },
+        "nodes": {
+          "$ref": "#/definitions/__schema117"
+        },
+        "skins": {
+          "$ref": "#/definitions/__schema128"
+        },
+        "root": {
+          "$ref": "#/definitions/__schema131"
+        },
+        "clips": {
+          "$ref": "#/definitions/__schema132"
+        }
+      },
+      "required": [
+        "version",
+        "nodes",
+        "skins",
+        "root",
+        "clips"
+      ],
+      "additionalProperties": false,
+      "description": "Set by the gatherer (development data): the GLB's skeletons and clips."
     },
     "__saveData": {
       "description": "Per scene id, its save entries, newest first: the gatherer applies only the first, over the asset. Written by the debugger and the dev files.",
       "allOf": [
         {
-          "$ref": "#/definitions/__schema110"
+          "$ref": "#/definitions/__schema137"
         }
       ]
     }
@@ -863,14 +892,22 @@
             }
           ]
         },
+        "animation": {
+          "description": "Overrides, or false to keep the clips as they are.",
+          "allOf": [
+            {
+              "$ref": "#/definitions/__schema97"
+            }
+          ]
+        },
         "budget": {
           "type": "object",
           "properties": {
             "vramMB": {
-              "$ref": "#/definitions/__schema96"
+              "$ref": "#/definitions/__schema102"
             },
             "downloadMB": {
-              "$ref": "#/definitions/__schema99"
+              "$ref": "#/definitions/__schema105"
             }
           },
           "additionalProperties": false,
@@ -1125,6 +1162,14 @@
                   "$ref": "#/definitions/__schema95"
                 }
               ]
+            },
+            "weightBits": {
+              "description": "Bits a quantized skin weight keeps: 8 (the default) or 16, when 8 move a vertex's influences too far (the pipeline warns). meshopt, or none with quantize; Draco keeps 12.",
+              "allOf": [
+                {
+                  "$ref": "#/definitions/__schema96"
+                }
+              ]
             }
           },
           "additionalProperties": false
@@ -1155,15 +1200,96 @@
       ]
     },
     "__schema96": {
+      "anyOf": [
+        {
+          "type": "number",
+          "const": 8
+        },
+        {
+          "type": "number",
+          "const": 16
+        }
+      ]
+    },
+    "__schema97": {
+      "anyOf": [
+        {
+          "type": "boolean",
+          "const": false
+        },
+        {
+          "type": "object",
+          "properties": {
+            "keep": {
+              "description": "The clips to keep, by name or glob (*, ?, {a,b}); the others are removed from the file. null: every clip (the default).",
+              "allOf": [
+                {
+                  "$ref": "#/definitions/__schema98"
+                }
+              ]
+            },
+            "stripConstantTracks": {
+              "description": "Drop a track whose value never changes and equals its node's rest value (a missing track plays as the rest pose). Default true.",
+              "allOf": [
+                {
+                  "$ref": "#/definitions/__schema99"
+                }
+              ]
+            },
+            "resample": {
+              "description": "Remove the keyframes their neighbours interpolate to, within 1e-4 (gltf-transform's resample). Default true.",
+              "allOf": [
+                {
+                  "$ref": "#/definitions/__schema100"
+                }
+              ]
+            },
+            "cubicToLinear": {
+              "description": "Bake CUBICSPLINE samplers into LINEAR keyframes, 60 per second plus the source's (the runtime reads LINEAR and STEP). Default true.",
+              "allOf": [
+                {
+                  "$ref": "#/definitions/__schema101"
+                }
+              ]
+            }
+          },
+          "additionalProperties": false
+        }
+      ]
+    },
+    "__schema98": {
+      "anyOf": [
+        {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "minLength": 1
+          }
+        },
+        {
+          "type": "null"
+        }
+      ]
+    },
+    "__schema99": {
+      "type": "boolean"
+    },
+    "__schema100": {
+      "type": "boolean"
+    },
+    "__schema101": {
+      "type": "boolean"
+    },
+    "__schema102": {
       "description": "Estimated GPU memory of the whole asset in MB: its textures (KTX2 at 1 B/px, the most it takes on any device) plus a GLB's geometry (null: no limit).",
       "allOf": [
         {
-          "$ref": "#/definitions/__schema97"
+          "$ref": "#/definitions/__schema103"
         }
       ],
-      "$ref": "#/definitions/__schema98"
+      "$ref": "#/definitions/__schema104"
     },
-    "__schema97": {
+    "__schema103": {
       "anyOf": [
         {
           "type": "number",
@@ -1174,34 +1300,34 @@
         }
       ]
     },
-    "__schema98": {
+    "__schema104": {
       "allOf": [
         {
-          "$ref": "#/definitions/__schema97"
+          "$ref": "#/definitions/__schema103"
         }
       ]
     },
-    "__schema99": {
+    "__schema105": {
       "description": "The output file's size in MB (null: no limit).",
       "allOf": [
         {
-          "$ref": "#/definitions/__schema97"
+          "$ref": "#/definitions/__schema103"
         }
       ],
-      "$ref": "#/definitions/__schema98"
+      "$ref": "#/definitions/__schema104"
     },
-    "__schema100": {
+    "__schema106": {
       "type": "boolean",
       "const": true
     },
-    "__schema101": {
+    "__schema107": {
       "type": "object",
       "properties": {
         "mode": {
           "description": "BY_MATERIAL: one node per glTF material (__merged_<material>), the default. ALL: one node (__merged).",
           "allOf": [
             {
-              "$ref": "#/definitions/__schema102"
+              "$ref": "#/definitions/__schema108"
             }
           ]
         },
@@ -1209,37 +1335,37 @@
           "description": "Node names (globs: *, ?, {a,b}) kept as they are, with their children.",
           "allOf": [
             {
-              "$ref": "#/definitions/__schema103"
+              "$ref": "#/definitions/__schema109"
             }
           ]
         }
       },
       "additionalProperties": false
     },
-    "__schema102": {
+    "__schema108": {
       "type": "string",
       "enum": [
         "BY_MATERIAL",
         "ALL"
       ]
     },
-    "__schema103": {
+    "__schema109": {
       "type": "array",
       "items": {
         "type": "string",
         "minLength": 1
       }
     },
-    "__schema104": {
+    "__schema110": {
       "type": "number"
     },
-    "__schema105": {
+    "__schema111": {
       "type": "string"
     },
-    "__schema106": {
+    "__schema112": {
       "type": "string"
     },
-    "__schema107": {
+    "__schema113": {
       "type": "object",
       "properties": {
         "in": {
@@ -1257,7 +1383,7 @@
       ],
       "additionalProperties": false
     },
-    "__schema108": {
+    "__schema114": {
       "type": "array",
       "items": {
         "type": "object",
@@ -1286,7 +1412,7 @@
           "levels": {
             "type": "array",
             "items": {
-              "$ref": "#/definitions/__schema109"
+              "$ref": "#/definitions/__schema115"
             },
             "description": "Each level's triangles and error, the base first."
           }
@@ -1301,7 +1427,7 @@
         "additionalProperties": false
       }
     },
-    "__schema109": {
+    "__schema115": {
       "type": "object",
       "properties": {
         "triangles": {
@@ -1319,7 +1445,294 @@
       ],
       "additionalProperties": false
     },
-    "__schema110": {
+    "__schema116": {
+      "type": "integer",
+      "minimum": -9007199254740991,
+      "maximum": 9007199254740991,
+      "description": "The format version."
+    },
+    "__schema117": {
+      "type": "array",
+      "items": {
+        "$ref": "#/definitions/__schema118"
+      },
+      "description": "The skin joints, the animated nodes and their ancestors, in the file order."
+    },
+    "__schema118": {
+      "type": "object",
+      "properties": {
+        "name": {
+          "type": "string",
+          "description": "The node's name in the file (GLTFLoader may rename it)."
+        },
+        "index": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 9007199254740991,
+          "description": "The node's index in the file's nodes."
+        },
+        "parent": {
+          "description": "Its parent's index in the manifest's nodes, -1 for a scene root.",
+          "allOf": [
+            {
+              "$ref": "#/definitions/__schema119"
+            }
+          ]
+        },
+        "translation": {
+          "description": "The rest translation.",
+          "allOf": [
+            {
+              "$ref": "#/definitions/__schema123"
+            }
+          ],
+          "minItems": 3,
+          "maxItems": 3,
+          "additionalItems": false
+        },
+        "rotation": {
+          "type": "array",
+          "items": [
+            {
+              "$ref": "#/definitions/__schema124"
+            },
+            {
+              "$ref": "#/definitions/__schema125"
+            },
+            {
+              "$ref": "#/definitions/__schema126"
+            },
+            {
+              "$ref": "#/definitions/__schema127"
+            }
+          ],
+          "description": "The rest rotation, a quaternion (x, y, z, w).",
+          "minItems": 4,
+          "maxItems": 4,
+          "additionalItems": false
+        },
+        "scale": {
+          "description": "The rest scale.",
+          "allOf": [
+            {
+              "$ref": "#/definitions/__schema123"
+            }
+          ],
+          "minItems": 3,
+          "maxItems": 3,
+          "additionalItems": false
+        }
+      },
+      "required": [
+        "name",
+        "index",
+        "parent",
+        "translation",
+        "rotation",
+        "scale"
+      ],
+      "additionalProperties": false
+    },
+    "__schema119": {
+      "type": "integer",
+      "minimum": -1,
+      "maximum": 9007199254740991
+    },
+    "__schema120": {
+      "type": "number"
+    },
+    "__schema121": {
+      "type": "number"
+    },
+    "__schema122": {
+      "type": "number"
+    },
+    "__schema123": {
+      "type": "array",
+      "items": [
+        {
+          "$ref": "#/definitions/__schema120"
+        },
+        {
+          "$ref": "#/definitions/__schema121"
+        },
+        {
+          "$ref": "#/definitions/__schema122"
+        }
+      ],
+      "minItems": 3,
+      "maxItems": 3,
+      "additionalItems": false
+    },
+    "__schema124": {
+      "type": "number"
+    },
+    "__schema125": {
+      "type": "number"
+    },
+    "__schema126": {
+      "type": "number"
+    },
+    "__schema127": {
+      "type": "number"
+    },
+    "__schema128": {
+      "type": "array",
+      "items": {
+        "$ref": "#/definitions/__schema129"
+      },
+      "description": "The file's skins."
+    },
+    "__schema129": {
+      "type": "object",
+      "properties": {
+        "name": {
+          "type": "string",
+          "description": "The skin's name in the file."
+        },
+        "joints": {
+          "type": "array",
+          "items": {
+            "$ref": "#/definitions/__schema130"
+          },
+          "description": "Its joints in the skin's order, as indices into the manifest's nodes."
+        },
+        "root": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 9007199254740991,
+          "description": "Its root joint, an index into the manifest's nodes."
+        }
+      },
+      "required": [
+        "name",
+        "joints",
+        "root"
+      ],
+      "additionalProperties": false
+    },
+    "__schema130": {
+      "type": "integer",
+      "minimum": 0,
+      "maximum": 9007199254740991
+    },
+    "__schema131": {
+      "description": "The root motion node, an index into nodes (-1: none): the first skin's root joint, else the shallowest animated node.",
+      "allOf": [
+        {
+          "$ref": "#/definitions/__schema119"
+        }
+      ]
+    },
+    "__schema132": {
+      "type": "array",
+      "items": {
+        "$ref": "#/definitions/__schema133"
+      },
+      "description": "The file's clips, in its order."
+    },
+    "__schema133": {
+      "type": "object",
+      "properties": {
+        "name": {
+          "type": "string",
+          "description": "The clip's name."
+        },
+        "duration": {
+          "type": "number",
+          "description": "Its last key's time less its first's, in seconds."
+        },
+        "start": {
+          "description": "Its first key's time, when it isn't 0.",
+          "allOf": [
+            {
+              "$ref": "#/definitions/__schema134"
+            }
+          ]
+        },
+        "frameRate": {
+          "anyOf": [
+            {
+              "$ref": "#/definitions/__schema135"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "The source's keys per second (its most common key interval's), null for single keys."
+        },
+        "frames": {
+          "type": "integer",
+          "minimum": -9007199254740991,
+          "maximum": 9007199254740991,
+          "description": "duration × frameRate, rounded."
+        },
+        "tracks": {
+          "type": "integer",
+          "minimum": -9007199254740991,
+          "maximum": 9007199254740991,
+          "description": "Its channels in the file."
+        },
+        "rootMotion": {
+          "description": "What the root node does over the clip; absent without a root.",
+          "allOf": [
+            {
+              "$ref": "#/definitions/__schema136"
+            }
+          ]
+        }
+      },
+      "required": [
+        "name",
+        "duration",
+        "frameRate",
+        "frames",
+        "tracks"
+      ],
+      "additionalProperties": false
+    },
+    "__schema134": {
+      "type": "number"
+    },
+    "__schema135": {
+      "type": "number"
+    },
+    "__schema136": {
+      "type": "object",
+      "properties": {
+        "delta": {
+          "description": "The root's translation at the end less the start, in its parent's space.",
+          "allOf": [
+            {
+              "$ref": "#/definitions/__schema123"
+            }
+          ],
+          "minItems": 3,
+          "maxItems": 3,
+          "additionalItems": false
+        },
+        "distance": {
+          "type": "number",
+          "description": "The root's path length on the ground plane (x, z), in metres."
+        },
+        "speed": {
+          "type": "number",
+          "description": "distance over the duration, in metres per second."
+        },
+        "turn": {
+          "type": "number",
+          "description": "The root's yaw at the end less the start, unwrapped, in radians: positive turns +z towards +x (left)."
+        }
+      },
+      "required": [
+        "delta",
+        "distance",
+        "speed",
+        "turn"
+      ],
+      "additionalProperties": false
+    },
+    "__schema137": {
       "type": "object",
       "propertyNames": {
         "type": "string"
@@ -1333,19 +1746,19 @@
               "type": "object",
               "properties": {
                 "date": {
-                  "$ref": "#/definitions/__schema111"
+                  "$ref": "#/definitions/__schema138"
                 },
                 "engineVersion": {
-                  "$ref": "#/definitions/__schema113"
+                  "$ref": "#/definitions/__schema140"
                 },
                 "toolkitVersion": {
-                  "$ref": "#/definitions/__schema115"
+                  "$ref": "#/definitions/__schema142"
                 },
                 "appVersion": {
-                  "$ref": "#/definitions/__schema116"
+                  "$ref": "#/definitions/__schema143"
                 },
                 "author": {
-                  "$ref": "#/definitions/__schema117"
+                  "$ref": "#/definitions/__schema144"
                 }
               },
               "additionalProperties": false,
@@ -1384,54 +1797,54 @@
         }
       }
     },
-    "__schema111": {
+    "__schema138": {
       "description": "When the entry was saved: milliseconds since the UNIX epoch.",
       "allOf": [
         {
-          "$ref": "#/definitions/__schema112"
+          "$ref": "#/definitions/__schema139"
         }
       ]
     },
-    "__schema112": {
+    "__schema139": {
       "type": "number"
     },
-    "__schema113": {
+    "__schema140": {
       "description": "The engine's version when it was saved.",
       "allOf": [
         {
-          "$ref": "#/definitions/__schema114"
+          "$ref": "#/definitions/__schema141"
         }
       ]
     },
-    "__schema114": {
+    "__schema141": {
       "type": "string",
       "pattern": "^\\d+\\.\\d+\\.\\d+$"
     },
-    "__schema115": {
+    "__schema142": {
       "description": "The toolkit's version when it was saved.",
       "allOf": [
         {
-          "$ref": "#/definitions/__schema114"
+          "$ref": "#/definitions/__schema141"
         }
       ]
     },
-    "__schema116": {
+    "__schema143": {
       "description": "The app's version when it was saved.",
       "allOf": [
         {
-          "$ref": "#/definitions/__schema114"
+          "$ref": "#/definitions/__schema141"
         }
       ]
     },
-    "__schema117": {
+    "__schema144": {
       "description": "Who saved the entry: git's user.name on the dev server's machine.",
       "allOf": [
         {
-          "$ref": "#/definitions/__schema118"
+          "$ref": "#/definitions/__schema145"
         }
       ]
     },
-    "__schema118": {
+    "__schema145": {
       "type": "string"
     }
   }

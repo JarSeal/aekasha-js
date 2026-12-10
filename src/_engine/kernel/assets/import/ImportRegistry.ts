@@ -27,7 +27,12 @@ import {
   releaseTransferableImage,
 } from './TextureTransfer';
 import type { ExtractedLodChain } from '../../../features/lod/LodChainGLTF';
-import { getImportLodChains, warnMissingImportExtension } from './ImportExtensions';
+import type { TransferableAnimation } from '../../../features/animation/AnimationGLTF';
+import {
+  getImportAnimation,
+  getImportLodChains,
+  warnMissingImportExtension,
+} from './ImportExtensions';
 import type {
   ImportAssetParams,
   ImportedAssetManifest,
@@ -42,6 +47,9 @@ type ImportRecord = {
   hasTextures: boolean;
   /** fileName + meshIndex: an id can only be reused for the same source. */
   sourceKey: string;
+  /** The file's skins and clips, read only with the animation extension (its skins name
+   * `manifest.geometries` by index). */
+  animation: TransferableAnimation | null;
 };
 
 const imports: { [id: string]: ImportRecord } = {};
@@ -99,11 +107,14 @@ const retagImportOwner = (record: ImportRecord) => {
   }
 };
 
-const logWarnings = (manifest: ImportedAssetManifest) => {
+const logWarnings = (manifest: ImportedAssetManifest, animation: TransferableAnimation | null) => {
   for (const info of [...manifest.geometries, ...(manifest.pointClouds ?? [])]) {
     for (const warning of info.customProps.warnings) {
       lwarn(`Import "${manifest.id}" (${manifest.fileName}), node "${info.nodeName}": ${warning}`);
     }
+  }
+  for (const warning of animation?.warnings ?? []) {
+    lwarn(`Import "${manifest.id}" (${manifest.fileName}): ${warning}`);
   }
 };
 
@@ -119,6 +130,9 @@ type LoadOutcome =
       }[];
       pointClouds: ImportedPointCloudInfo[];
       textures: RegisteredGLTFTextures | null;
+      /** The file's skins and clips (their skins name `primitives` by index), read only with the
+       * animation extension and for a file that has some. */
+      animation: TransferableAnimation | null;
       /** Disposes everything the load created except the kept (registered) geometries and the
        * registered textures. */
       disposeLeftovers: (keepGeometries: Set<THREE.BufferGeometry>) => void;
@@ -161,6 +175,9 @@ const loadOnMainThread = async (
     return { error: extracted.error };
   }
 
+  // The animation extension (`animation()`) reads the skins and clips before the parse is disposed
+  const animation = (await getImportAnimation()?.read(gltf, extracted)) ?? null;
+
   const textures = importTextures
     ? runInAssetOwnerScope(ownerScope, () =>
         registerGLTFTextures(
@@ -174,6 +191,7 @@ const loadOnMainThread = async (
     primitives: extracted.primitives,
     pointClouds: extracted.pointClouds,
     textures,
+    animation,
     disposeLeftovers: (keepGeometries) =>
       disposeGLTFLeftovers(gltf, { geometries: keepGeometries, textures: textures?.keep }),
   };
@@ -193,6 +211,8 @@ const loadInWorker = async (
     importId: id,
     // The worker loads the prebuilt LOD chains' code only for this
     readLodChains: Boolean(lodExtension),
+    // And the skins' and clips' code only for this (and a file with some)
+    readAnimation: Boolean(getImportAnimation()),
     meshIndex: params.meshIndex,
     importTextures: Boolean(params.importTextures),
     draco: getDracoWorkerSettings(),
@@ -239,6 +259,7 @@ const loadInWorker = async (
     primitives,
     pointClouds: response.pointClouds,
     textures,
+    animation: response.animation ?? null,
     disposeLeftovers: (keepGeometries) => {
       for (const geometry of geometries) if (!keepGeometries.has(geometry)) geometry.dispose();
       // Same rule as disposeGLTFLeftovers(): an unregistered texture (one a re-import reuses) is
@@ -371,13 +392,14 @@ const runImport = async (
     isPersistent: Boolean(isPersistent),
     hasTextures: Boolean(textures),
     sourceKey,
+    animation: loaded.animation,
   };
   runInAssetOwnerScope(ownerScope, () => recordAssetOwner(imports[id]));
   // The scene release drops a scene's imports through this, set by the first import: the release
   // doesn't import this module, so the glTF import path loads only with an import (p613 D4)
   setSceneImportRelease(releaseImportsOwnedBy);
   recordAssetLoadReport(`import:${id}`, { ...report, sourceUrl: url });
-  logWarnings(manifest);
+  logWarnings(manifest, loaded.animation);
   return manifest;
 };
 
@@ -466,6 +488,15 @@ export const importAssetAsync = async (
  */
 export const getImportedAsset = (id: string): ImportedAssetManifest | undefined =>
   imports[id]?.manifest;
+
+/**
+ * Returns an import's skins and clips, if it has been imported (and not released) with the
+ * animation extension and the file has some.
+ * @internal
+ * @param id import id
+ */
+export const getImportedAnimation = (id: string): TransferableAnimation | null =>
+  imports[id]?.animation ?? null;
 
 /**
  * Re-tags an import (and its geometries and textures) to the scene being loaded, for a scene that

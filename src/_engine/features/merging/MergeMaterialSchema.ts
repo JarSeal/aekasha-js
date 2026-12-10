@@ -262,7 +262,8 @@ const MergeMaterialSlotTextureSchema = z.object({
   __layers: z.array(z.string()),
   /** The palette and the slot. */
   __mergeMaterial: z.object({ id: z.string(), slot: z.enum(MERGE_MATERIAL_SLOTS) }),
-  ...GeneratedAssetFieldsSchema.omit({ __lodChain: true, __sourceUrl: true }).shape,
+  ...GeneratedAssetFieldsSchema.omit({ __lodChain: true, __animation: true, __sourceUrl: true })
+    .shape,
 });
 
 /**

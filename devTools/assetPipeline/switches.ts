@@ -11,8 +11,11 @@ import { SRC_DIR } from '../paths';
 
 export type OptimizationConfig = NonNullable<NonNullable<AppConfig['assets']>['optimization']>;
 
-/** Why each side is off for the whole project; an absent key means it's on. */
-export type ProjectOptOut = { textures?: string; mesh?: string };
+/**
+ * Why each side is off for the whole project; an absent key means it's on. Animation has no
+ * switch of its own: only the whole pipeline's (`enabled`, `AEK_ASSETS_OPTIMIZE`) turns it off.
+ */
+export type ProjectOptOut = { textures?: string; mesh?: string; animation?: string };
 
 /** `src/CONFIG.ts`: its `assets.optimization` holds the project switches */
 export const CONFIG_FILE = path.join(SRC_DIR, 'CONFIG.ts');
@@ -51,14 +54,14 @@ export const resolveProjectOptOut = (
     const envValue = env[ENV_KEY];
     if (!isEnabled) {
       const reason = `${ENV_KEY}=${envValue}`;
-      return { textures: reason, mesh: reason };
+      return { textures: reason, mesh: reason, animation: reason };
     }
     // An env var that turns it on overrides `enabled` only, not the per-side switches
     optimization = { ...optimization, enabled: true };
   }
   if (optimization.enabled === false) {
     const reason = 'assets.optimization.enabled: false in src/CONFIG.ts';
-    return { textures: reason, mesh: reason };
+    return { textures: reason, mesh: reason, animation: reason };
   }
   return {
     ...(optimization.textures === false

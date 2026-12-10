@@ -230,6 +230,7 @@ export const ENGINE_FEATURE_FACTORIES: Record<string, string> = {
   physics: "physics() from 'aekasha/physics'",
   physicstiers: "physicsTiers() from 'aekasha/physics'",
   character: "character() from 'aekasha/character'",
+  animation: "animation() from 'aekasha/animation'",
   skybox: "skyBox() from 'aekasha/skybox'",
   surfaceconditions: "surfaceConditions() from 'aekasha/surface'",
   rainocclusion: "rainOcclusion() from 'aekasha/surface'",

@@ -69,6 +69,7 @@ export const TextureArrayAssetSchema = z.object({
     .describe("Set by the gatherer: each layer's name, by layer index."),
   ...GeneratedAssetFieldsSchema.omit({
     __lodChain: true,
+    __animation: true,
     __sourceUrl: true,
     __sourceUrls: true,
     __averageColor: true,

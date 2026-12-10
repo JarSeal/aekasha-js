@@ -1,0 +1,103 @@
+{
+  "$schema": "../../../../.schemas/scene.schema.json",
+  "id": "propAnimation",
+  "sceneFile": "./scenes/propAnimation/propAnimation.ts",
+  "isDebugScene": true,
+  "name": "Prop animation (p382)",
+  "description": "p382 Phase 4's check of prop animation (E6): three treasure chests (no skin, their nodes animated). Left: its lid and body kinematic bodies posed at the physics steps, opening and closing on a schedule of steps, a small character standing on the lid riding it up as it opens (it ends on the open lid's rim and drops off as it closes). Middle: only its lid has a collider, rattling with a crate on it (the probe's hash); its body, without a collider, follows between two steps at the step clock the bodies are shown at, so it stays on its lid. Right: no colliders, rattling on the animation clock (the render-time path): it moves as smoothly as the middle one, a few steps apart on a worker target (the animation clock against the step clock the bodies are shown at, which trails the steps by the snapshot's lag).",
+  "cameras": [
+    {
+      "camProps": {
+        "type": "PERSPECTIVE",
+        "fov": 45,
+        "near": 0.05,
+        "far": 100,
+        "position": { "x": 0.6, "y": 1.6, "z": 3.6 },
+        "lookAtPoint": { "x": 0, "y": 0.4, "z": 0 },
+        "active": true
+      },
+      "entityOpts": {
+        "appId": "propAnimationCamera",
+        "debugData": { "name": "Prop animation camera", "description": "Fixed, framing the three chests." }
+      }
+    }
+  ],
+  "lights": [
+    {
+      "lightProps": { "type": "AMBIENT", "color": "#dfe8ff", "intensity": 0.7 },
+      "entityOpts": { "appId": "propAnimationAmbient" }
+    },
+    {
+      "lightProps": {
+        "type": "DIRECTIONAL",
+        "color": "#fff2d9",
+        "intensity": 3,
+        "position": { "x": -4, "y": 6, "z": 5 },
+        "targetPos": { "x": 0, "y": 0, "z": 0 },
+        "castShadow": true,
+        "shadowPreset": "HIGH",
+        "shadowCameraNearFar": [1, 20],
+        "shadowCameraFrustum": [-4, 4, 4, -4],
+        "shadowIntensity": 0.8
+      },
+      "entityOpts": { "appId": "propAnimationSun" }
+    }
+  ],
+  "worldBounds": { "min": { "y": -20 } },
+  "importedAssets": ["treasureChest"],
+  "geometries": [
+    { "id": "propAnimationGroundGeo", "type": "BOX", "params": { "width": 10, "height": 0.2, "depth": 6 } },
+    { "id": "propAnimationCrateGeo", "type": "BOX", "params": { "width": 0.16, "height": 0.16, "depth": 0.16 } }
+  ],
+  "materials": [
+    "triplanarGrid",
+    "triplanarCheckerboard",
+    {
+      "id": "propAnimationChest",
+      "type": "STANDARD",
+      "params": { "vertexColors": true, "roughness": 0.8 }
+    }
+  ],
+  "meshes": [
+    {
+      "props": {
+        "appId": "propAnimationGround",
+        "geo": "propAnimationGroundGeo",
+        "mat": "triplanarGrid",
+        "receiveShadow": true,
+        "position": { "x": 0, "y": -0.1, "z": 0 },
+        "physics": { "colliders": [{ "type": "BOX", "friction": 1 }] }
+      }
+    },
+    {
+      "props": {
+        "appId": "propAnimationCrate",
+        "geo": "propAnimationCrateGeo",
+        "mat": "triplanarCheckerboard",
+        "castShadow": true,
+        "receiveShadow": true,
+        "position": { "x": 0.15, "y": 0.72, "z": 0 },
+        "physics": {
+          "body": { "rigidType": "DYNAMIC" },
+          "colliders": [{ "type": "BOX", "friction": 0.8 }]
+        }
+      }
+    }
+  ],
+  "characters": [
+    {
+      "id": "propAnimationRider",
+      "name": "Prop animation: rider",
+      "character": {
+        "controller": {
+          "kind": "DYNAMIC_CHARACTER",
+          "params": { "bodyPlan": "HUMANOID_CAPSULE", "config": { "height": 0.6, "radius": 0.15, "groundDetectorOffset": 0.09 } }
+        },
+        "visual": { "factory": "beakedCapsule", "params": { "beakColor": "#333" } },
+        "worldBounds": { "action": "DELETE" }
+      },
+      "position": { "x": -1.3, "y": 0.92, "z": 0 },
+      "brain": null
+    }
+  ]
+}

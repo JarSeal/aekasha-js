@@ -42,7 +42,7 @@ export enum ECSSystemStage {
 }
 
 // MERGE_BATCH_SYNC: p375 (a batched member's level swap: p375 Phase 2); TEXT_SYNC: p392;
-// DEBUG_DRAW: p394 D4; DECAL_SYNC: p396 Phase 3
+// DEBUG_DRAW: p394 D4; DECAL_SYNC: p396 Phase 3; ANIMATION: p380 D3
 /**
  * `addSystem` order values for `ECSSystemStage.APP_RENDER_SYNC` (higher runs earlier, equal
  * values run in registration order).
@@ -55,6 +55,9 @@ export enum ECSSystemStage {
  *   batched merge group's members' instance matrices from their own Object3Ds' final poses: after
  *   every producer, before the consumers (nothing reads a batch's matrices). Before LOD_SELECTION
  *   too: a batched member's level swap is counted and compacted the next frame.
+ * - ANIMATION: the `animation()` feature's system, which poses the skinned instances: after the
+ *   pose producers (an instance's root at its final pose, the presentation clock's frame done)
+ *   and the batched merges, before the consumers (a camera rig or an attachment reading a bone).
  * - POSE_CONSUMERS: systems that read the final render pose of another entity (camera rigs).
  *   Deliberately fractional: it has to run after every order-0 producer whatever their
  *   registration sequence (the follow camera rig registers before physics() does), and
@@ -79,6 +82,7 @@ export const APP_RENDER_SYNC_ORDER = {
   MERGE_BUILD: 0.5,
   POSE_PRODUCERS: 0,
   MERGE_BATCH_SYNC: -0.25,
+  ANIMATION: -0.4,
   POSE_CONSUMERS: -0.5,
   DECAL_SYNC: -0.55,
   TEXT_SYNC: -0.6,

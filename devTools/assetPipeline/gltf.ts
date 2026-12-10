@@ -16,11 +16,16 @@ import {
 import { MeshoptDecoder, MeshoptEncoder, MeshoptSimplifier } from 'meshoptimizer';
 import type { ResolvedLodChainOptions } from '../../src/_engine/features/lod/LodChainOptions';
 import type { TextureSlot } from '../../src/_engine/schemas';
+import type { AnimationManifest } from '../../src/_engine/schemas/AnimationManifestSchema';
 import { readImageFile, resizeImage } from './images';
 import type { KtxProvider } from './ktxEncode';
+import { optimizeGLTFAnimations } from './gltfAnimation';
+import { buildAnimationManifest, readClipFrameRates } from './gltfAnimationManifest';
+import type { GLTFAnimationStats } from './gltfAnimationOptions';
 import { mergeGLTFNodes } from './gltfMerge';
 import type { GLTFMergeStats, ResolvedMergeOptions } from './gltfMergeOptions';
 import { listDequantizedPositions, quantizeRecordedAsync } from './gltfQuantization';
+import { prepareSkinWeightsAsync } from './gltfWeights';
 import { buildLodChains, type BuiltLodChain } from './lodChains';
 import { getLogicalPath, writeOutput, type PipelineOutput } from './outputs';
 import type { ResolvedAssetSettings, ResolvedMeshSettings } from './settings';
@@ -104,9 +109,13 @@ const COMPRESSION_EXTENSIONS: [string, ResolvedMeshSettings['codec']][] = [
  * - draco: always quantized.
  * - none: `quantize()` alone (KHR_mesh_quantization, recorded the same way), or the geometry as
  *   it is.
- * `simplify` (a triangle ratio) welds and simplifies first.
+ * `simplify` (a triangle ratio) welds and simplifies first. The quantizing ones keep `weightBits`
+ * of a skin weight, rounded first so they sum to one, and warn for a mesh they move past the
+ * tolerance (`gltfWeights.ts`, p381 Phase 1); Draco keeps 12 (its generic attributes'). A file
+ * without primitives (a clip GLB) only gets meshopt's filters, keeping its skin. Exported for its
+ * tests.
  */
-const compressGeometry = async (
+export const compressGeometry = async (
   doc: Document,
   mesh: ResolvedMeshSettings,
   warn: (message: string) => void
@@ -126,8 +135,27 @@ const compressGeometry = async (
     await doc.transform(weld(), simplify({ simplifier: MeshoptSimplifier, ratio: mesh.simplify }));
   }
   if (mesh.codec === 'meshopt') {
-    if (mesh.quantize) {
-      await quantizeRecordedAsync(doc, meshopt({ encoder: MeshoptEncoder }), warn);
+    const hasPrimitives = doc
+      .getRoot()
+      .listMeshes()
+      .some((m) => m.listPrimitives().length > 0);
+    if (mesh.quantize && !hasPrimitives) {
+      // A clip GLB (p381): meshopt()'s reorder and quantize have nothing to do, and quantize's
+      // prune would drop the skin no mesh uses, the skeleton's definition for a tool (Blender
+      // imports joints without one as empties). Its filters still compress the clips' data.
+      if (doc.getRoot().listAccessors().length) {
+        doc
+          .createExtension(EXTMeshoptCompression)
+          .setRequired(true)
+          .setEncoderOptions({ method: EXTMeshoptCompression.EncoderMethod.FILTER });
+      }
+    } else if (mesh.quantize) {
+      await prepareSkinWeightsAsync(doc, mesh.weightBits, warn);
+      await quantizeRecordedAsync(
+        doc,
+        meshopt({ encoder: MeshoptEncoder, quantizeWeight: mesh.weightBits }),
+        warn
+      );
     } else {
       doc
         .createExtension(EXTMeshoptCompression)
@@ -140,7 +168,8 @@ const compressGeometry = async (
     }
     await doc.transform(draco());
   } else if (mesh.quantize) {
-    await quantizeRecordedAsync(doc, quantize(), warn);
+    await prepareSkinWeightsAsync(doc, mesh.weightBits, warn);
+    await quantizeRecordedAsync(doc, quantize({ quantizeWeight: mesh.weightBits }), warn);
   }
 };
 
@@ -294,6 +323,11 @@ const encodeTextures = async (
  * @param opts.merge Join the file's static pieces (p371 D3, `gltfMerge.ts`) before anything else
  * changes the geometry, so a LOD chain is the joined mesh's. It runs with the mesh side off too:
  * the scenes name the merged nodes.
+ *
+ * The animation step (p381 Phase 1, `gltfAnimation.ts`) runs first, with its side on and only for
+ * a file with animations: a node whose every channel it drops is static for the merge. A file
+ * with skins or animations gets its animation manifest (`gltfAnimationManifest.ts`) from the
+ * document as it's written, its clips' frame rates read from the source.
  */
 export const encodeGLTFAsset = async (
   source: Extract<AssetSource, { file: string }>,
@@ -312,12 +346,19 @@ export const encodeGLTFAsset = async (
   geometryBytes: { in: number; out: number };
   lodChains?: BuiltLodChain[];
   merge?: GLTFMergeStats;
+  animation?: GLTFAnimationStats;
+  animationManifest?: AnimationManifest;
 }> => {
   const io = await getIO();
   const doc = await io.read(source.file);
   doc.setLogger(new WarningLogger(opts.warn));
   const droppedTextures = opts.importTextures ? 0 : dropTextures(doc);
   const geometryIn = getGeometryBytes(doc);
+  const frameRates = doc.getRoot().listAnimations().length ? readClipFrameRates(doc) : undefined;
+  const animation =
+    settings.animation && doc.getRoot().listAnimations().length
+      ? await optimizeGLTFAnimations(doc, settings.animation, opts.warn)
+      : undefined;
   const merge = opts.merge ? await mergeGLTFNodes(doc, opts.merge, opts.warn) : undefined;
   if (settings.mesh) await compressGeometry(doc, settings.mesh, opts.warn);
   let lodChains: BuiltLodChain[] | undefined;
@@ -336,6 +377,7 @@ export const encodeGLTFAsset = async (
       ? await encodeTextures(doc, settings.textures, opts)
       : [];
   dropUnusedImageFormats(doc);
+  const animationManifest = buildAnimationManifest(doc, frameRates);
   const output = writeOutput(getLogicalPath(source), '.glb', await io.writeBinary(doc));
   return {
     output,
@@ -344,5 +386,7 @@ export const encodeGLTFAsset = async (
     geometryBytes: { in: geometryIn, out: getGeometryBytes(doc) },
     ...(lodChains?.length ? { lodChains } : {}),
     ...(merge ? { merge } : {}),
+    ...(animation ? { animation } : {}),
+    ...(animationManifest ? { animationManifest } : {}),
   };
 };
