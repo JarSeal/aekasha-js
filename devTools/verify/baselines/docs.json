@@ -2,23 +2,23 @@
   "formatVersion": 2,
   "total": {
     "exports": {
-      "documented": 5382,
-      "total": 5382
+      "documented": 5525,
+      "total": 5525
     },
     "members": {
-      "documented": 1533,
-      "total": 1533
+      "documented": 1534,
+      "total": 1534
     }
   },
   "subtrees": {
     "engine": {
       "exports": {
-        "documented": 4826,
-        "total": 4826
+        "documented": 4969,
+        "total": 4969
       },
       "members": {
-        "documented": 1357,
-        "total": 1357
+        "documented": 1358,
+        "total": 1358
       }
     },
     "toolkit": {
@@ -51,6 +51,20 @@
       "exports": {
         "documented": 5,
         "total": 5
+      },
+      "members": {
+        "documented": 0,
+        "total": 0
+      },
+      "undocumented": {
+        "exports": [],
+        "members": []
+      }
+    },
+    "engine/features/animation": {
+      "exports": {
+        "documented": 123,
+        "total": 123
       },
       "members": {
         "documented": 0,
@@ -231,8 +245,8 @@
     },
     "engine/features/physics": {
       "exports": {
-        "documented": 276,
-        "total": 276
+        "documented": 278,
+        "total": 278
       },
       "members": {
         "documented": 34,
@@ -553,8 +567,8 @@
     },
     "engine/kernel/assets/import": {
       "exports": {
-        "documented": 77,
-        "total": 77
+        "documented": 82,
+        "total": 82
       },
       "members": {
         "documented": 0,
@@ -641,8 +655,8 @@
         "total": 102
       },
       "members": {
-        "documented": 167,
-        "total": 167
+        "documented": 168,
+        "total": 168
       },
       "undocumented": {
         "exports": [],
@@ -707,8 +721,8 @@
     },
     "engine/kernel/loop": {
       "exports": {
-        "documented": 48,
-        "total": 48
+        "documented": 56,
+        "total": 56
       },
       "members": {
         "documented": 0,
@@ -777,8 +791,8 @@
     },
     "engine/schemas": {
       "exports": {
-        "documented": 132,
-        "total": 132
+        "documented": 137,
+        "total": 137
       },
       "members": {
         "documented": 0,

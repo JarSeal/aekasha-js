@@ -58,6 +58,7 @@ The animation epic's foundation (p380's first two children, one branch). p381: t
 **Changed**
 
 - SBP budgets: the initial 441 → 444 KiB, `assets/index.js` 437 → 439 KiB and `app` 37 → 40 KiB (the animation install 0.9 KiB, the presentation clock 0.3 KiB, `animationShowcase`'s data 1.3 KiB).
+- The bundle, API and docs baselines are recorded again.
 
 ## 2026-12-06 — p846_character-assets-in-json (p846 Phases 1-8)
 

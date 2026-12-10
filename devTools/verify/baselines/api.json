@@ -334,6 +334,163 @@
       "UndoRedoScope": "TypeAlias",
       "UndoRedoSettings": "TypeAlias"
     },
+    "src/_engine/features/animation/AnimationEvaluate.ts": {
+      "advancePlaybacks": "Function",
+      "evaluateAnimation": "Function",
+      "findClip": "Variable",
+      "samplePose": "Function",
+      "stepDelta": "Variable",
+      "viewBoneMatrices": "Function",
+      "writeBoneMatrices": "Function",
+      "writeMorphWeights": "Function",
+      "writePieces": "Function"
+    },
+    "src/_engine/features/animation/AnimationFeature.ts": {
+      "animation": "Function",
+      "animationImportExtension": "Variable"
+    },
+    "src/_engine/features/animation/AnimationGLTF.ts": {
+      "addAnimationToTransfer": "Function",
+      "extractGLTFAnimationAsync": "Function",
+      "TransferableAnimation": "TypeAlias",
+      "TransferableClip": "TypeAlias",
+      "TransferableRig": "TypeAlias",
+      "TransferableSkin": "TypeAlias"
+    },
+    "src/_engine/features/animation/AnimationNotifies.ts": {
+      "AnimationNotifyEvent": "TypeAlias",
+      "ClipNotify": "TypeAlias",
+      "emitAnimationNotify": "Function",
+      "getClipNotifyList": "Function",
+      "hasAnimationNotifyListeners": "Function",
+      "isNotifyPassed": "Function",
+      "NOTIFY_SPAN": "Variable",
+      "onAnimationNotify": "Function",
+      "registerClipNotifies": "Function",
+      "unregisterClipNotifies": "Function"
+    },
+    "src/_engine/features/animation/AnimationPlayer.ts": {
+      "createAnimationPlayer": "Function",
+      "CrossFadeOptions": "TypeAlias",
+      "crossFadeTo": "Function",
+      "emitAnimationClipEvent": "Function",
+      "getBoneIndex": "Function",
+      "getBoneWorldMatrix": "Function",
+      "getClipTime": "Function",
+      "hasAnimationClipListeners": "Function",
+      "isAnimationPaused": "Function",
+      "onAnimationClipEvent": "Function",
+      "pauseAnimation": "Function",
+      "PLAYBACK": "Variable",
+      "playClip": "Function",
+      "PlayClipOptions": "TypeAlias",
+      "resumeAnimation": "Function",
+      "setClipTime": "Function",
+      "setClipWeight": "Function",
+      "stopClip": "Function",
+      "StopClipOptions": "TypeAlias"
+    },
+    "src/_engine/features/animation/AnimationRuntime.ts": {
+      "animationRuntime": "Variable"
+    },
+    "src/_engine/features/animation/AnimationSpawn.ts": {
+      "attachAnimationBodies": "Function",
+      "spawnAnimatedInstance": "Function"
+    },
+    "src/_engine/features/animation/AnimationStats.ts": {
+      "acquireAnimationStats": "Function",
+      "ANIMATION_COUNT": "Variable",
+      "animationFrameCounts": "Variable",
+      "AnimationStats": "TypeAlias",
+      "endAnimationFrameTiming": "Function",
+      "endAnimationStepTiming": "Function",
+      "isAnimationStatsHeld": "Function",
+      "readAnimationStats": "Function",
+      "releaseAnimationStats": "Function",
+      "resetAnimationFrameCounts": "Function",
+      "startAnimationTiming": "Function"
+    },
+    "src/_engine/features/animation/AnimationStep.ts": {
+      "createStepHistory": "Function",
+      "evaluateAnimationStep": "Function",
+      "initBodyPiece": "Function",
+      "presentSimulatedInstances": "Function",
+      "readRootStepPose": "Function"
+    },
+    "src/_engine/features/animation/AnimationStepTestProp.ts": {
+      "createStepProp": "Function",
+      "STEP_PROP_MANIFEST": "Variable",
+      "stepPropPose": "Function",
+      "turnX": "Function"
+    },
+    "src/_engine/features/animation/AnimationSystem.ts": {
+      "ANIMATION_STEP_ORDER": "Variable",
+      "AnimationClock": "TypeAlias",
+      "AnimationInstances": "TypeAlias",
+      "AnimationRuntime": "TypeAlias",
+      "animationStepSystem": "Function",
+      "animationSystem": "Function",
+      "getAnimationClock": "Function",
+      "getAnimationInstances": "Function",
+      "getAnimationRuntime": "Function",
+      "installAnimationSystem": "Function",
+      "setAnimationRuntime": "Function",
+      "trackAnimationInstance": "Variable",
+      "untrackAnimationInstance": "Variable"
+    },
+    "src/_engine/features/animation/AnimationTypes.ts": {
+      "AnimationClipEvent": "TypeAlias",
+      "AnimationClipRef": "TypeAlias",
+      "AnimationData": "TypeAlias",
+      "AnimationLoop": "TypeAlias",
+      "AnimationPiece": "TypeAlias",
+      "AnimationPlayer": "TypeAlias",
+      "AnimationRig": "TypeAlias",
+      "AnimationStepHistory": "TypeAlias",
+      "ClipNotifyList": "TypeAlias",
+      "ClipPlayback": "TypeAlias",
+      "PiecePlatformData": "TypeAlias"
+    },
+    "src/_engine/features/animation/ClipBinding.ts": {
+      "bindClip": "Function",
+      "BoundClip": "TypeAlias"
+    },
+    "src/_engine/features/animation/ClipFormat.ts": {
+      "CLIP_FORMAT_VERSION": "Variable",
+      "CLIP_HEADER_WORDS": "Variable",
+      "CLIP_INTERPOLATION": "Variable",
+      "CLIP_TRACK_PATH": "Variable",
+      "CLIP_TRACK_WORDS": "Variable",
+      "ClipData": "TypeAlias",
+      "ClipInterpolation": "TypeAlias",
+      "ClipTrack": "TypeAlias",
+      "ClipTrackPath": "TypeAlias",
+      "readClipBuffer": "Function",
+      "readClipDuration": "Function",
+      "writeClipBuffer": "Function"
+    },
+    "src/_engine/features/animation/PoseBlend.ts": {
+      "accumulateClip": "Function",
+      "blendPoses": "Function",
+      "createPoseAccumulator": "Function",
+      "POSE_INPUT": "Variable",
+      "PoseAccumulator": "TypeAlias",
+      "resetPoseAccumulator": "Function",
+      "resolvePose": "Function",
+      "SLERP_MIN_DOT": "Variable"
+    },
+    "src/_engine/features/animation/RigMatrices.ts": {
+      "composeTRSMatrix": "Function",
+      "computeRigWorldMatrices": "Function",
+      "computeSkinMatrices": "Function",
+      "decomposeRigidMatrix": "Function",
+      "multiplyMatrices": "Function",
+      "skinPositions": "Function"
+    },
+    "src/_engine/features/animation/SkinnedBounds.ts": {
+      "getSkinnedBoundingSphere": "Function",
+      "SKINNED_BOUNDS_MARGIN": "Variable"
+    },
     "src/_engine/features/character/ActorKinds.ts": {
       "ControllerKindOpts": "TypeAlias",
       "createBrain": "Function",
@@ -1818,6 +1975,8 @@
       "onPhysicsTransformReset": "Variable",
       "PhysicsInterpolationReadout": "TypeAlias",
       "physicsInterpolationSystem": "Function",
+      "readPhysicsPresentationAdvance": "Function",
+      "readPhysicsShownStep": "Function",
       "resetPhysicsInterpolationHistory": "Function",
       "setPhysicsInterpolationPinnedToNewest": "Function"
     },
@@ -3635,9 +3794,13 @@
       "TextureSlots": "TypeAlias"
     },
     "src/_engine/kernel/assets/import/ImportExtensions.ts": {
+      "getImportAnimation": "Function",
       "getImportInstancesSpawn": "Function",
       "getImportLodChains": "Function",
       "getImportPhysicsSpawn": "Function",
+      "ImportAnimationExtension": "TypeAlias",
+      "ImportAnimationSpawn": "TypeAlias",
+      "ImportAnimationSpawner": "TypeAlias",
       "ImportExtension": "TypeAlias",
       "ImportInstancesSpawn": "TypeAlias",
       "ImportLodChainsExtension": "TypeAlias",
@@ -3650,6 +3813,7 @@
       "ImportPhysicsGroup": "TypeAlias"
     },
     "src/_engine/kernel/assets/import/ImportRegistry.ts": {
+      "getImportedAnimation": "Function",
       "getImportedAsset": "Function",
       "importAssetAsync": "Function",
       "releaseImportedAsset": "Function",
@@ -4509,6 +4673,18 @@
       "transformMainSpeedValue": "Function",
       "transformTimeValue": "Function"
     },
+    "src/_engine/kernel/loop/PresentationClock.ts": {
+      "PresentationClockSource": "TypeAlias",
+      "PresentationStepSource": "TypeAlias",
+      "readPresentationAdvance": "Function",
+      "readPresentationStep": "Function",
+      "setPresentationClockSource": "Function",
+      "setPresentationStepSource": "Function"
+    },
+    "src/_engine/kernel/loop/SimulationStep.ts": {
+      "getSimulationStepIndex": "Function",
+      "setSimulationStepSource": "Function"
+    },
     "src/_engine/kernel/loop/SystemStages.ts": {
       "APP_RENDER_SYNC_ORDER": "Variable",
       "ECSSystemStage": "Enum"
@@ -4832,8 +5008,15 @@
       "MetaSchema": "Variable",
       "SourcePathSchema": "Variable"
     },
+    "src/_engine/schemas/AnimationManifestSchema.ts": {
+      "ANIMATION_MANIFEST_FORMAT_VERSION": "Variable",
+      "AnimationManifest": "TypeAlias",
+      "AnimationManifestClip": "TypeAlias",
+      "AnimationManifestSchema": "Variable"
+    },
     "src/_engine/schemas/AssetsConfigSchema.ts": {
       "AlphaCoverageSchema": "Variable",
+      "AnimationSettings": "TypeAlias",
       "AssetFileNameSchema": "Variable",
       "AssetOptimize": "TypeAlias",
       "AssetsConfig": "TypeAlias",
@@ -5148,6 +5331,7 @@
       "arrowCounterClockwiseIcon": "Reference",
       "aspectRatioIcon": "Reference",
       "assetsIcon": "Reference",
+      "boneIcon": "Reference",
       "cameraIcon": "Reference",
       "cameraReelsIcon": "Reference",
       "cameraVideoIcon": "Reference",
@@ -5182,6 +5366,7 @@
       "objectsCubesIcon": "Reference",
       "pauseIcon": "Reference",
       "personArmsUpIcon": "Reference",
+      "personRunningIcon": "Reference",
       "pinIcon": "Reference",
       "playFillIcon": "Reference",
       "plusIcon": "Reference",
@@ -7524,6 +7709,34 @@
       "transformMainSpeedValue",
       "unregisterView"
     ],
+    "aekasha/animation": [
+      "AnimationClipEvent",
+      "AnimationClipRef",
+      "AnimationData",
+      "AnimationLoop",
+      "AnimationNotifyEvent",
+      "AnimationRig",
+      "ClipNotify",
+      "CrossFadeOptions",
+      "PlayClipOptions",
+      "StopClipOptions",
+      "animation",
+      "crossFadeTo",
+      "getBoneIndex",
+      "getBoneWorldMatrix",
+      "getClipTime",
+      "isAnimationPaused",
+      "onAnimationClipEvent",
+      "onAnimationNotify",
+      "pauseAnimation",
+      "playClip",
+      "registerClipNotifies",
+      "resumeAnimation",
+      "setClipTime",
+      "setClipWeight",
+      "stopClip",
+      "unregisterClipNotifies"
+    ],
     "aekasha/character": [
       "ActorBrain",
       "ActorController",
@@ -8098,6 +8311,7 @@
     "aekasha/schemas": [
       "ATLAS_MIP_CHAINS",
       "ActionBindingSchema",
+      "AnimationSettings",
       "AssetOptimize",
       "AssetsConfig",
       "AssetsConfigSchema",
@@ -9140,6 +9354,7 @@
       "arrowCounterClockwiseIcon",
       "aspectRatioIcon",
       "assetsIcon",
+      "boneIcon",
       "bringDraggableWindowToFront",
       "cameraIcon",
       "cameraReelsIcon",
@@ -9279,6 +9494,7 @@
       "openDraggableWindow",
       "pauseIcon",
       "personArmsUpIcon",
+      "personRunningIcon",
       "pinIcon",
       "playFillIcon",
       "plusIcon",
