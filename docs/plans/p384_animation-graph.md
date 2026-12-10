@@ -310,12 +310,13 @@ stands on:
   whether the graph ran this frame or was skipped hidden: the rate gate is p388's.
 - **G22. A prop's window is the animated instance window** (Phase 5): a window per animated
   instance (`features/animation/debug/_dbg__AnimationInstanceWindow.ts`, kind
-  `animationInstanceWindow`, keyed by its app id, else its entity id), the entity's info rows, a
-  small header (freeze, the update interval) and the registry's sections (the Animation section;
-  on a character's instance the character's too). The Animation tab's row click and the profiler's
-  heaviest objects open it through the profiler's entity window openers (`registerEntityWindowOpener`,
-  priority 5: a character's instance still opens the Character state window, whose opener is 10;
-  the animation feature imports no character code, p380 D2).
+  `animationInstanceWindow`, keyed by its entity id and closed on a scene change, as the LOD
+  window: entity ids don't outlive a scene), a small header (freeze, the update interval), the
+  registry's sections (the Animation section) and the entity's info rows. The Animation tab's row
+  click and the profiler's heaviest objects open it through the profiler's entity window openers
+  (`registerEntityWindowOpener`, priority 5: a character's instance opens the character's own
+  window instead, its opener's priority 10: the edit window, whose "Open character state window"
+  shows the Animation section; the animation feature imports no character code, p380 D2).
 
 ## Phases
 
@@ -1307,6 +1308,31 @@ As built:
   - `AnimGraphRuntime.ts` is 820 lines; its header says why (the frame, the clip set swap and the
     force share `enterState`, `requestSwitch` and the scratch, a split would be a cycle).
   - The tab's flags come before every description ("paused · ×0.25 · at rest" too).
+- **Section 3:** `debug/_dbg__AnimationSectionView.ts` (the view: per layer its active
+  AnimStates, weights, phases, switches, hold, last row, `syncMarker` (the runtime's
+  `getSyncMarker`, imported by the debug module) and its clips' shares and phases, the values, the
+  clip player's playbacks, the notify ring; and the rows' formats), `debug/_dbg__AnimationSection.ts`
+  (`animationSection`: the playback controls, the graph's name and clip sets, a folder per layer,
+  Facts, Vars, Last notifies; or the clip player's clips), `debug/_dbg__AnimationInstanceWindow.ts`
+  (`registerAnimationInstanceWindow`: the kind and the opener; registered by the debug hook with the
+  section, not at the module's load: a bare import of a side-effect free module is dropped),
+  `AnimationSection.module.scss`. Tests: `_dbg__AnimationSection.test.ts` (6). Differences:
+  - A `TRIGGER` reads "cleared each frame": a trigger is cleared inside the evaluation, before any
+    window's update can read it, so its row can't flash. The `land` and `takeOff` triggers show in
+    the character's `events` row.
+  - The "Transition table…" button comes with Section 4's window.
+  - Seen in the browser (`?isDebug=true`, WebGL on SwiftShader, `animationShowcase`): the instance
+    window from a graph copy's row, and the runner's Character state window with the section after
+    Internal memory; no console error. The freeze button's tooltip shows over the title when the
+    window opens (the focus lands on it), as in the character window.
+- **Found (Phase 4's runner):** `animationShowcaseRunner.ts` drove its circle open loop (forward
+  at the script's speed, turning at that speed over the radius), but the body's speed lags the
+  script's, so every ramp tightened the circle and moved its centre: in its second cycle the
+  character left its 5 m ground and fell. It now faces the circle's tangent around the ground's
+  centre, bent toward the circle by how far the body is off it (`faceYaw` from the controller's
+  state, no turn while standing). A one-off real-Rapier run (`MAIN_THREAD`, 4 cycles, not kept):
+  the old steering off the ground in cycle 2, the new within 0.62 m of the circle throughout. The
+  first 2 s are unchanged (standing, no turn), so the scene runner's snapshot and path hash are.
 
 ### Phase 6: Hub
 
