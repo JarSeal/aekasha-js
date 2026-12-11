@@ -172,6 +172,7 @@ export const spawnAnimatedInstance = ({
     bones,
     skeletons,
     meshEntityIds: meshes.map(({ entityId }) => entityId),
+    skinFrame: meshes[0]?.mesh ?? root,
     pose: rig.restTRS.slice(),
     worldMatrices,
     morphWeights: rig.restWeights.slice(),

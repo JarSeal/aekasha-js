@@ -503,7 +503,9 @@ if (getBoneWorldMatrix(hero, hand, handMatrix)) sword.matrix.copy(handMatrix);
 ```
 
 - [`getBoneWorldMatrix`](api:getBoneWorldMatrix) gives a bone's (or a prop's node's) world matrix
-  for this frame's pose, by index or by name.
+  for this frame's pose, by index or by name: where its skin draws it, so a skinned mesh moved
+  inside the instance's root (a character's visual set down to the body's feet) moves its bones
+  with it.
 - The bones aren't in the scene graph and three.js doesn't update them: the engine writes their
   matrices straight from the pose, relative to the instance's root, so moving the entity moves the
   skin without a bone being written. A bone's own `matrixWorld`, and three's `getWorldPosition()`

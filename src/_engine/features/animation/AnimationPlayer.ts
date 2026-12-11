@@ -351,15 +351,17 @@ export const getBoneIndex = (entityId: number, name: string, world?: ECSWorld) =
     ?.rig.names.indexOf(name) ?? -1;
 
 /**
- * A bone's world matrix into `out`: the instance root's world matrix × the bone's matrix in the
- * root's space (its pose's, current after the animation system: read it in `APP_RENDER_SYNC`'s
- * `POSE_CONSUMERS` order or later for this frame's). For a socket, an attachment or an IK target;
- * a prop's node (it has no bones) answers too.
+ * A bone's world matrix into `out`, where its skin draws it: the world matrix of the instance's
+ * first skinned mesh (the root's, for a prop or a mesh at the root's origin) × the bone's matrix
+ * in the root's space (its pose's, current after the animation system: read it in
+ * `APP_RENDER_SYNC`'s `POSE_CONSUMERS` order or later for this frame's). For a socket, an
+ * attachment, an IK target or a footstep; a prop's node (it has no bones) answers too.
  * @param bone the bone's index ({@link getBoneIndex}; no lookup) or its name
  * @returns `out`, or null for an entity that isn't an animated instance or a bone it lacks
  * @remarks The bones aren't in the scene graph, and their own `matrixWorld` is in the root's
- * space: three's `getWorldPosition` on a bone gives that, not the world's. This updates the
- * root's world matrix (and its parents') first, so it's right before the render's update too.
+ * space: three's `getWorldPosition` on a bone gives that, not the world's. A skinned mesh moved
+ * in its root (a character visual's offset) moves its bones with it. This updates the skinned
+ * mesh's world matrix (and its parents') first, so it's right before the render's update too.
  */
 export const getBoneWorldMatrix = (
   entityId: number,
@@ -369,12 +371,14 @@ export const getBoneWorldMatrix = (
 ): THREE.Matrix4 | null => {
   const ecsWorld = world ?? getECSWorld();
   const data = ecsWorld.getComponent(entityId, ComponentType.ANIMATION);
-  const root = ecsWorld.getComponent(entityId, ComponentType.OBJECT3D)?.value;
-  if (!data || !root) return null;
+  if (!data) return null;
   const index = typeof bone === 'number' ? bone : data.rig.names.indexOf(bone);
   if (index < 0 || index >= data.rig.names.length) return null;
-  root.updateWorldMatrix(true, false);
-  return out.fromArray(data.worldMatrices, index * MATRIX_FLOATS).premultiply(root.matrixWorld);
+  const { skinFrame } = data;
+  skinFrame.updateWorldMatrix(true, false);
+  return out
+    .fromArray(data.worldMatrices, index * MATRIX_FLOATS)
+    .premultiply(skinFrame.matrixWorld);
 };
 
 /**

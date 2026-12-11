@@ -17,7 +17,8 @@ import {
   type EventRecorder,
 } from './_dbg__EventRecorder';
 
-declare module '../EventTypes' {
+// Through 'aekasha' only: a second path to the interface drops the app's channels' keys
+declare module 'aekasha' {
   interface EngineEventMap {
     'recorderTest.step': { entityId: number; foot: string; weight: number; data: object };
     'recorderTest.plain': { value: number };

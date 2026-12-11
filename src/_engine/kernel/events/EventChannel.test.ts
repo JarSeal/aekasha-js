@@ -37,7 +37,8 @@ import {
   releaseEventStats,
 } from './EventChannel';
 
-declare module './EventTypes' {
+// Through 'aekasha' only: a second path to the interface drops the app's channels' keys
+declare module 'aekasha' {
   interface EngineEventMap {
     'test.entity': { entityId: number; value: number };
     'test.plain': { value: number };

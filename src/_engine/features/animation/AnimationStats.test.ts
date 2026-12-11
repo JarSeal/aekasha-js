@@ -57,13 +57,15 @@ const createInstance = () => {
   const id = world.createEntity();
   const { rig } = RIG_ANIMATION;
   const bones = [new THREE.Bone()];
+  const frameRoot = new THREE.Group();
   const instance: AnimationData = {
     importId: 'rig',
-    root: new THREE.Group(),
+    root: frameRoot,
     rig,
     bones,
     skeletons: [new THREE.Skeleton(bones)],
     meshEntityIds: [],
+    skinFrame: frameRoot,
     pose: rig.restTRS.slice(),
     worldMatrices: new Float32Array(16),
     morphWeights: new Float32Array(0),

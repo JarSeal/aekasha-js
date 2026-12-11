@@ -134,6 +134,11 @@ at all while nobody listens, and with debugging tools to see what fired, when an
   2026-12-11: (a)). What a scene's clip sets registered is forgotten at its exit, the notifies
   they gave unregistered, so each scene's sets give their clips' own whichever scene came first,
   and the example's foot notifies live in its clip set's JSON with their bones.
+- **E13. A bone is where its skin draws it** (open question 6, decided 2026-12-11: (a)).
+  `getBoneWorldMatrix` takes a skinned instance's frame from its first skinned mesh
+  (`AnimationData.skinFrame`, set by the spawn), as the skeleton overlay did, so a visual whose
+  skinned meshes are moved in its group (the stand-in for p385's presentation offset) gives its
+  bones where they're drawn: the footprints and the Events tab's marks at the feet.
 
 ## Phases
 
@@ -424,7 +429,7 @@ Sections (each stopped for review):
    system, on `SIMULATION_FILES`: a loop on the step clock, walking, running, walking, standing,
    and a jump on a timer); a camera that shows the loop whole. No listener yet: checked by the
    Animation section's Last notifies and the Events tab's marks on the bones.
-3. **The listeners**: a footprint decal per notify at its foot (`getBoneWorldMatrix`, onto the
+3. **The listeners** — done. A footprint decal per notify at its foot (`getBoneWorldMatrix`, onto the
    ground, turned to the heading; `createDecalPool` on `decalsGround_blend`, `footprintBoot`), a
    landing puff from `character.stepEvent`'s `LAND` (a few pooled meshes growing and fading, sized
    by `verticalSpeed`), and the app's channel `app.footstepCount` (declared in the example with
@@ -491,6 +496,36 @@ As built:
   the hips, 0.9 m above the feet: `getBoneWorldMatrix` is the root's world matrix × the bone's
   root-space one, so it misses a skinned mesh moved in its group (the stand-in pose), which the
   skeleton overlay takes from the first skinned mesh's frame (`getSkinFrame`). Open question 6.
+- **Section 3, the listeners**, with E13 first. **E13** (`AnimationPlayer.ts`, `AnimationTypes.ts`,
+  `AnimationSpawn.ts`): `AnimationData.skinFrame` (the spawn's first skinned mesh, else the root);
+  `getBoneWorldMatrix` premultiplies its world matrix (updated with its parents) instead of the
+  root's, and no longer reads the entity's `OBJECT3D`; the skeleton overlay reads `skinFrame`, its
+  `getSkinFrame` (a lookup of the mesh components each refill) and that function's test gone; a
+  player test of a skin moved and turned in its root. The test fixtures building an
+  `AnimationData` take `skinFrame`. The animation `CLAUDE.md` and the Hub's Animation page say it.
+  **Found: an app's channel didn't type-check** since Phase 1: five engine tests merged their test
+  channels through relative paths (`declare module './EventTypes'`), and a second path to the
+  interface drops the `'aekasha'` merges' keys from the program (`ComponentDataMap`'s rule), so
+  `getEventChannel('app.footstepCount')` failed `tsc` (the `@example` check's program has no
+  tests, so it passed). The tests merge through `'aekasha'` now; `kernel/events/CLAUDE.md` says
+  the rule. **The example** (`exampleEvents.ts`, regions `app-channel`, `footprints`, `landings`,
+  `hud-counter` for Phase 5's page): `app.footstepCount` (`ExampleFootstepEvent`: `entityId`,
+  `count`, `foot`) declared in the scene file; the footprints' listener (the walker's entity's own,
+  `untilSceneExit`) reads the foot from `getBoneWorldMatrix(event.entityId, event.boneIndex)`, the
+  heading from the controller's `charRotation`, and stamps `footprintBoot` 6 cm ahead of the ankle
+  with `spawnDecalAsync` (a pool of 64 on `decalsGround_blend`, 30 s lifetimes; the async spawn
+  loads the ground mesh's decal code at the first print, and its options are built from copies,
+  the event being borrowed), then emits the app's channel with its own reused event, filling it
+  only while `hasEventListeners`; the ground is looked up by app id at each print (the scene JSON's
+  meshes are made after the scene code). The landings' listener (`character.stepEvent`, `LAND`)
+  spawns a puff at the body's `OBJECT3D` sized 0.3 × the landing speed (`exampleEventsPuffs.ts`:
+  four half-sphere domes, a `BASIC` transparent material each, growing and fading over 0.5 s in an
+  `APP_LOGIC` system on the frame's `dt`, their Object3Ds written directly). The HUD counter hears
+  `app.footstepCount` and the landings ("Footsteps: 24 · Landings: 3"). Checked in the Windows
+  Chrome: every foot notify stamps a print under its foot, turned along the path, and emits once
+  (30 of 30); the puffs where the walker lands; the notify marks at the feet; no warning or
+  error. The prints read dark on the sand (the cell's albedo is a muddy boot's; the tint lightens
+  them little).
 
 ### Phase 5: Hub and docs
 
@@ -524,7 +559,7 @@ Engine minor, app minor (the example); `CHANGELOG.md`; mark done.
    signature, no warning): no engine change, but the example doesn't show the clip set's `bone`.
    (c) The same notifies in both scenes' clip sets, and the showcase's code notifies moved to a
    clip no set names: no engine change, two scenes kept in step by hand.
-6. **A bone's world position under a moved skin** (Phase 4 section 2): `getBoneWorldMatrix` is the
+6. **A bone's world position under a moved skin** (Phase 4 section 2; decided: E13, option (a)): `getBoneWorldMatrix` is the
    root's world matrix × the bone's root-space matrix, while a skin is drawn by its skinned mesh's
    world matrix, so on a visual whose skinned meshes are moved in its group (the showcase's and
    the example's stand-in for p385's presentation offset) it gives the bone off by that move: the

@@ -6,7 +6,8 @@ vi.mock(import('../kernel/loop/MainLoop'), () => ({ getMainLoopFrame: () => stat
 import { emitEvent, getEventChannel, hasEventListeners } from '../kernel/events/EventChannel';
 import { testBridgeEvents } from './_dbg__TestBridgeEvents';
 
-declare module '../kernel/events/EventTypes' {
+// Through 'aekasha' only: a second path to the interface drops the app's channels' keys
+declare module 'aekasha' {
   interface EngineEventMap {
     'bridgeTest.step': { entityId: number; foot: string };
   }

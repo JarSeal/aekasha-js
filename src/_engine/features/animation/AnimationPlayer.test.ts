@@ -183,6 +183,7 @@ const createInstance = () => {
     // A character: its clips play in place by default
     skeletons: [new THREE.Skeleton(bones)],
     meshEntityIds: [],
+    skinFrame: root,
     pose: rig.restTRS.slice(),
     worldMatrices: new Float32Array(48),
     morphWeights: rig.restWeights.slice(),
@@ -389,6 +390,32 @@ describe('the clip player', () => {
     const position = new THREE.Vector3().setFromMatrixPosition(out);
     expectClose(position.toArray(), [10, 1.1, -1.5]);
     expect(getBoneWorldMatrix(entityId, 'leg', out)).toBeNull();
+  });
+
+  test('gives a bone where its skin draws it: a skinned mesh moved in the root moves it too', () => {
+    playClip(entityId, 'walk', { inPlace: false, from: 0.5 });
+    run(1, 0);
+    // A character visual's offset: the skin down 0.9 m and a quarter turn in the root
+    const skin = new THREE.SkinnedMesh();
+    skin.position.set(0, -0.9, 0);
+    skin.quaternion.setFromAxisAngle(new THREE.Vector3(0, 1, 0), Math.PI / 2);
+    root.add(skin);
+    const frame = data as { skinFrame: THREE.Object3D };
+    frame.skinFrame = skin;
+    try {
+      const out = new THREE.Matrix4();
+      expect(getBoneWorldMatrix(entityId, 'arm', out)).toBe(out);
+      root.updateMatrixWorld();
+      const expected = skin.matrixWorld.clone().multiply(data.bones[1].matrixWorld);
+      expectClose(out.elements, expected.elements);
+      // The arm 1.5 m along the root's x unmoved (world -z); the skin's quarter turn puts it on
+      // the root's -z (world -x), 0.9 m lower
+      const position = new THREE.Vector3().setFromMatrixPosition(out);
+      expectClose(position.toArray(), [8.5, 0.2, 0]);
+    } finally {
+      frame.skinFrame = root;
+      skin.removeFromParent();
+    }
   });
 
   test("weighs a mesh's morph targets: its node's weights, blended, at rest when no clip does", () => {

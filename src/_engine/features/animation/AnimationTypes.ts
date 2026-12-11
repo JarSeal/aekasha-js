@@ -112,6 +112,9 @@ export type AnimationData = {
   readonly skeletons: readonly THREE.Skeleton[];
   /** The instance's skinned mesh entities. */
   readonly meshEntityIds: readonly number[];
+  /** What draws the bones: its first skinned mesh (bound at identity in the root, so the bones'
+   * root-space matrices are in its space, wherever it's moved in the root), else the root. */
+  readonly skinFrame: THREE.Object3D;
   /** 10 floats per bone: its local translation, rotation and scale, as the rig's `restTRS`. */
   readonly pose: Float32Array;
   /** 16 floats per bone (column-major): its matrix from `pose` in the instance root's space, which

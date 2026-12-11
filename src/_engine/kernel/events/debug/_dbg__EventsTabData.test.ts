@@ -14,7 +14,8 @@ import {
   type EventStatsFigures,
 } from './_dbg__EventsTabData';
 
-declare module '../EventTypes' {
+// Through 'aekasha' only: a second path to the interface drops the app's channels' keys
+declare module 'aekasha' {
   interface EngineEventMap {
     'tabTest.entity': { entityId: number };
   }

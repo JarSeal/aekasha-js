@@ -3,7 +3,7 @@
   "id": "exampleEvents",
   "sceneFile": "./examples/events/exampleEvents.ts",
   "name": "Example: Events",
-  "description": "Engine events: a character on an animation graph walks, runs and jumps round a scripted loop on a sand ground, its walk's and jog's footstep notifies (in its clip set, with the foot bones) told on the animation.notify channel and its landings on character.stepEvent. Later the sound feature's example too.",
+  "description": "Engine events: a character on an animation graph walks, runs and jumps round a scripted loop on a sand ground, its walk's and jog's footstep notifies (in its clip set, with the foot bones) told on the animation.notify channel stamp footprints (decalsGround's footprintBoot) at their bones, its landings on character.stepEvent raise dust puffs, and the app's own channel app.footstepCount carries the count to the HUD. Later the sound feature's example too.",
   "backgroundColor": "#1c212b",
   "cameras": ["exampleEventsCamera"],
   "lights": ["exampleEventsAmbient", "exampleEventsSun"],
@@ -16,6 +16,7 @@
   ],
   "materials": [
     "exampleEventsMannequin",
+    "decalsGround_blend",
     {
       "id": "exampleEventsGround",
       "type": "STANDARD",
