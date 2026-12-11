@@ -589,6 +589,45 @@ As built (section 2, 2026-12-12):
 - **For Phase 6:** the Animation CLAUDE.md has The drift. The Hub's Animation page doesn't have it
   yet; the yaw modes and `drift` go into its graph section.
 
+As built (section 3, 2026-12-12):
+
+- **The definition:** `match` takes `AnimDistanceMatchDef`
+  (`{ distance: 'START' | 'STOP' | 'PIVOT', remaining?, clamp? }`) beside the speed match.
+  - `remaining` names the value to stop or turn in (default `stopDistance`, which the graph must
+    declare); a `START` with one is a compile error.
+  - One clip (`{ slot }`), played `ONCE`; the clamp's default is `[0.5, 3]`.
+  - A Phrase's start and stop take their own `match` over the Phrase's: the loop matches speed,
+    they match distance.
+  - The schema's `match` is a union of the two strict objects, so its errors name the field.
+- **The body's path:** an odometer on the instance (`AnimGraphInstance.travel`), the root's world
+  ground position frame to frame, its shown pose like the drift's yaw; reset at a settle; only for
+  a graph with a distance match (`usesDistance`).
+  - It counts a moving platform's carry too, which `stopDistance` (relative to the platform)
+    doesn't: a start on a moving platform runs ahead. Left for now.
+- **The clip's points** (`RootMotion.ts`, cached with its curves):
+  - `travelEndTime`: the first key within 1 cm of the whole path.
+  - `turnTime` and `turnDistance`: the key farthest along the way its first 10 cm went. A clip
+    that doesn't turn back has it at its travel's end.
+- **The time:**
+  - **The entry:** the first advance after a fresh entry jumps to its distance and sets the phase
+    before it too. It's a seek, so the notifies it skips aren't told.
+  - **After it:** the time goes toward its distance at a rate within the clamp × the AnimState's
+    `speed`. A blocked body's start plays at the least rate.
+  - **`STOP`:** its target is capped at its travel's end; past it, the clip plays on by its time
+    (the settle).
+  - **`PIVOT`:** turns when the distance left is under 2 cm or has grown 5 cm past the least seen
+    (the body's speed after the reversal gives a growing distance), then counts the path since then
+    from the turning point.
+- **Where it runs:** in the layer's advance, after the phases advance and before the clips' events
+  are queued. It overrides a synced AnimState's phase too. In a crossfade the group's others were
+  placed against the leader before that; fine for a start's or a stop's `INERTIALIZE`, which
+  leaves it alone.
+- **Tests:** `DistanceMatch.test.ts`, on the test character's new `halt` (1 m in 0.5 s, then
+  still) and `pivot` (1 m out and back) clips beside `stride`, with the root group as the body;
+  also `RootMotion.test.ts`, `AnimGraphCompile.test.ts` and `AnimationSchema.test.ts`.
+- **`AnimGraphRuntime.ts`** is 939 lines. Its header's reason holds; the new parts are their
+  own files.
+
 ### Phase 3: Air, landings, slides, tumbles
 
 Take-off standing and running, rising, apex, fall loop, the landings (L4), slide start, loop and end,

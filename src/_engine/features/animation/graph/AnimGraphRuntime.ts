@@ -15,7 +15,8 @@
 // 4. The triggers clear, read or not.
 // 5. The layers go over the base by their masks and weights (`PoseLayers.ts`).
 // 6. The pose modifiers run on the result (`PoseModifiers.ts`, p385 L12).
-// The drift (`RootDrift.ts`, p385 L18), the visual's yaw against the body's by the base layer's
+// A distance-matched AnimState's phase comes from the root's path (`DistanceMatch.ts`, p385 L19),
+// in its layer's advance. The drift (`RootDrift.ts`, p385 L18), the visual's yaw against the body's by the base layer's
 // current AnimState's yaw mode, runs after the base layer's advance, before its rows (they read
 // `yawDrift`); a `CLIP` AnimState's clips are sampled with their root yaw out.
 // An AnimState's clips share its normalized phase: each clip's time is the phase × its duration,
@@ -65,12 +66,14 @@ import {
 } from './AnimGraphCompile';
 import {
   ACTIVE_STATES,
+  DISTANCE_MATCH_COUNT,
   DRIFT_COUNT,
   LAYER_VALUE,
   LAYER_VALUE_COUNT,
   type AnimGraphInstance,
   type AnimGraphRuntime,
   type AnimLayerInstance,
+  TRAVEL_COUNT,
 } from './AnimGraphSeam';
 import { writeBlend1DWeights, writeBlend2DWeights } from './BlendSpace';
 import { getBoneMaskWeights } from './BoneMask';
@@ -119,6 +122,12 @@ import {
 import { blendLayerPose, createLayerBlendScratch, LAYER_BLEND, LAYER_INPUT } from './PoseLayers';
 import { applyPoseModifiers, createPoseModifiers } from './PoseModifiers';
 import { readPlaybackYaw, resetDrift, updateDrift } from './RootDrift';
+import {
+  advanceDistanceMatches,
+  resetTravel,
+  startDistanceMatch,
+  updateTravel,
+} from './DistanceMatch';
 import { rootValue } from '../RootMotion';
 
 /** How many rows a settling layer may fire in one frame (an entry state to the current one) */
@@ -233,6 +242,9 @@ const attach: AnimGraphRuntime['attach'] = (data, def, opts) => {
       pointWeights: layer.states.map((state) => new Float32Array(state.slots.length).fill(1)),
       stateRates: new Float64Array(layer.states.length).fill(1),
       strideRatios: new Float64Array(layer.states.length).fill(1),
+      distanceMatches: layer.hasDistanceMatch
+        ? new Float64Array(layer.states.length * DISTANCE_MATCH_COUNT)
+        : null,
       lastRow: -1,
       previous: new Float32Array(rig.restTRS.length),
       beforePrevious: new Float32Array(rig.restTRS.length),
@@ -278,6 +290,7 @@ const attach: AnimGraphRuntime['attach'] = (data, def, opts) => {
     mount,
     needsSettle: true,
     drift: new Float64Array(DRIFT_COUNT),
+    travel: new Float64Array(TRAVEL_COUNT),
   };
   data.player.playbacks.length = 0;
   data.player.dirty = true;
@@ -383,6 +396,7 @@ const startState = (
   const { onEnterSlots, onEnterValues } = layer.layer.states[stateIndex];
   for (let i = 0; i < onEnterSlots.length; i++) instance.values[onEnterSlots[i]] = onEnterValues[i];
   if (isFresh) drawVariants(instance, layer, stateIndex);
+  if (isFresh && layer.distanceMatches) startDistanceMatch(instance, layer, stateIndex);
   layer.values[LAYER_VALUE.TIME_IN_STATE] = 0;
   writePointWeights(instance, layer, stateIndex);
 };
@@ -628,6 +642,8 @@ const advanceLayer = (
       activePhases[k] = phase < 0 ? 0 : phase > 1 ? 1 : phase;
     }
   }
+  // A distance match's phase is its distance's (p385 L19)
+  if (layer.distanceMatches) advanceDistanceMatches(instance, layer, phasesBefore);
 
   const layerWeight = getLayerWeight(instance, layer);
   for (let k = 0; k < count; k++) {
@@ -778,6 +794,10 @@ const evaluate: AnimGraphRuntime['evaluate'] = (
 
   instance.needsSettle = false;
   if (isSettling && graph.usesDrift) resetDrift(data, instance);
+  if (graph.usesDistance) {
+    if (isSettling) resetTravel(instance);
+    updateTravel(data, instance);
+  }
   for (let l = 0; l < layers.length; l++) {
     const layer = layers[l];
     // A held layer keeps the AnimState the debugger forced

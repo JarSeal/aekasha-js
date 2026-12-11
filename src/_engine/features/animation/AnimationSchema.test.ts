@@ -21,7 +21,8 @@ const getIssues = (schema: z.ZodType, value: unknown) => {
   );
 };
 
-/** Every motion, a Phrase, a masked additive layer, the Facts' and Vars' types */
+/** Every motion, a Phrase (its parts' matches and yaw modes), a masked additive layer, the Facts'
+ * and Vars' types, the drift */
 const GRAPH = {
   $schema: '../../../.schemas/animGraph.schema.json',
   name: 'Walk and run',
@@ -45,7 +46,12 @@ const GRAPH = {
       name: 'base',
       entry: 'idle',
       states: [
-        { name: 'idle', motion: { slot: 'idle' }, onEnter: { fromIdle: true, idleTime: 0 } },
+        {
+          name: 'idle',
+          motion: { slot: 'idle' },
+          onEnter: { fromIdle: true, idleTime: 0 },
+          yaw: 'HOLD',
+        },
         {
           name: 'walk',
           sync: 'feet',
@@ -53,9 +59,24 @@ const GRAPH = {
           match: { speed: 'speed', clamp: [0.8, 1.5] },
           motion: {
             phrase: {
-              start: [{ slot: 'walkStart', when: 'fromIdle', exitPhase: 0.9 }],
+              start: [
+                {
+                  slot: 'walkStart',
+                  when: 'fromIdle',
+                  exitPhase: 0.9,
+                  match: { distance: 'START', clamp: [0.5, 2] },
+                  yaw: 'CLIP',
+                },
+              ],
               loop: { blend1D: { x: 'speed', points: [{ slot: 'walk', at: 1 }] } },
-              stop: [{ slot: 'walkStopL', after: 'footL', kind: 'FROZEN' }],
+              stop: [
+                {
+                  slot: 'walkStopL',
+                  after: 'footL',
+                  kind: 'FROZEN',
+                  match: { distance: 'STOP', remaining: 'lean' },
+                },
+              ],
               stopWhen: 'speed < 0.1',
               then: 'idle',
               duration: 0.25,
@@ -96,6 +117,7 @@ const GRAPH = {
       states: [{ name: 'lean', motion: { slot: 'lean' } }],
     },
   ],
+  drift: { yawRate: 90, maxYaw: 135 },
   modifiers: [
     { type: 'STRIDE_WARP', clamp: [0.6, 1.4] },
     {
@@ -124,6 +146,14 @@ describe('AnimGraphAssetSchema', () => {
   it('refuses an unknown key, a wrong kind and a bad mask entry at their paths', () => {
     const layer = GRAPH.layers[0];
     const withBase = (base: object) => ({ ...GRAPH, layers: [{ ...layer, ...base }] });
+    const idle = (state: object) => withBase({ states: [{ ...layer.states[0], ...state }] });
+    expect(getIssues(AnimGraphAssetSchema, idle({ yaw: 'SPIN' }))).toEqual([
+      'layers.0.states.0.yaw: Invalid option: expected one of "BODY"|"HOLD"|"CLIP"',
+    ]);
+    // The match's union names the field: a distance match's kind
+    expect(getIssues(AnimGraphAssetSchema, idle({ match: { distance: 'SLIDE' } }))).toEqual([
+      'layers.0.states.0.match.distance: Invalid option: expected one of "START"|"STOP"|"PIVOT"',
+    ]);
     expect(getIssues(AnimGraphAssetSchema, { ...GRAPH, extra: 1 })).toEqual([
       ': Unrecognized key: "extra"',
     ]);

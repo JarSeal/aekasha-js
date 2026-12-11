@@ -169,6 +169,8 @@ export type AnimPhraseStartDef = {
   exitPhase?: number;
   /** How the visual's yaw follows the body's in it (default: the Phrase's AnimState's). */
   yaw?: AnimYawMode;
+  /** Its clip's match (default: the Phrase's AnimState's): a distance, where the loop's is a speed. */
+  match?: AnimSpeedMatchDef | AnimDistanceMatchDef;
 };
 
 /** A Phrase's stop: a clip slot played once, and the planted foot it's for. */
@@ -187,6 +189,8 @@ export type AnimPhraseStopDef = {
   exitPhase?: number;
   /** How the visual's yaw follows the body's in it (default: the Phrase's AnimState's). */
   yaw?: AnimYawMode;
+  /** Its clip's match (default: the Phrase's AnimState's): a distance, where the loop's is a speed. */
+  match?: AnimSpeedMatchDef | AnimDistanceMatchDef;
 };
 
 /**
@@ -236,8 +240,9 @@ export type AnimStateDef = {
    * stay in step and a row from another AnimState of the group lands on the same foot. A looping
    * AnimState's phase then counts the group's cycles; a `ONCE` one's stays its clip's 0-1. */
   sync?: string;
-  /** Its clips' playback matched to a speed (see {@link AnimSpeedMatchDef}). */
-  match?: AnimSpeedMatchDef;
+  /** Its clips' playback matched to a speed (see {@link AnimSpeedMatchDef}), or its clip's time to a
+   * distance (see {@link AnimDistanceMatchDef}). */
+  match?: AnimSpeedMatchDef | AnimDistanceMatchDef;
   /** How the visual's yaw follows the body's while it's the base layer's current AnimState (see
    * {@link AnimYawMode}; default `'BODY'`). A base layer's AnimState only. */
   yaw?: AnimYawMode;
@@ -281,6 +286,31 @@ export type AnimSpeedMatchDef = {
   /** The playback rate's range, `[min, max]`, 0 < min ≤ max (default `[0.8, 1.25]`). */
   clamp?: readonly [number, number];
 };
+
+/**
+ * An AnimState's distance match: its clip's time is where its root's ground path (× the visual's
+ * scale) has gone as far as its root (the instance's, a character's body) has. One clip
+ * (`{ slot }`), played `ONCE`; the first frame jumps there (no notifies for what it skips), then
+ * the time goes on at a rate within `clamp` × its `speed`.
+ * - `'START'`: the path the root has gone since the AnimState's entry (a start).
+ * - `'STOP'`: the path its clip has left to the end of its travel is `remaining` (a stop); once
+ *   there, it plays on by its time (the settle).
+ * - `'PIVOT'`: `'STOP'` to its clip's turning point (where its path is farthest along the way it
+ *   started), then `'START'` from it once the root turns back (`remaining` near 0, or growing
+ *   again).
+ */
+export type AnimDistanceMatchDef = {
+  /** What it matches: `'START'`, `'STOP'` or `'PIVOT'`. */
+  distance: AnimDistanceMatchKind;
+  /** The distance left to stop or turn in, metres: a numeric Fact's or Var's name (default
+   * `'stopDistance'`, the character's); `'STOP'` and `'PIVOT'` only. */
+  remaining?: string;
+  /** The time's rate's range, `[min, max]`, 0 < min ≤ max (default `[0.5, 3]`). */
+  clamp?: readonly [number, number];
+};
+
+/** What a distance match matches (see {@link AnimDistanceMatchDef}). */
+export type AnimDistanceMatchKind = 'START' | 'STOP' | 'PIVOT';
 
 /** How a Transition table row switches AnimStates (see `AnimTransitionDef.kind`). */
 export type AnimTransitionKind = 'CROSSFADE' | 'INERTIALIZE' | 'FROZEN';

@@ -26,6 +26,14 @@ export type ClipRootMotion = {
    * clip that ends within 1 cm of its start (an idle, a turn in place). */
   readonly directionX: number;
   readonly directionZ: number;
+  /** When its travel ends: the first key whose path is within 1 cm of the whole path's length,
+   * seconds (a stop's settle comes after it; 0 without a path). */
+  readonly travelEndTime: number;
+  /** Its turning point: the key where its path is farthest along the way it started (its first 10
+   * cm), its time and its path's length there (a pivot turns back there; a clip that doesn't, its
+   * end). */
+  readonly turnTime: number;
+  readonly turnDistance: number;
   /** The translation track's key times, seconds from the clip's start (empty without one). */
   readonly times: Float32Array;
   /** The ground path's length from the first key to each key. */
@@ -51,14 +59,20 @@ const NONE: ClipRootMotion = {
   turn: 0,
   directionX: 0,
   directionZ: 0,
+  travelEndTime: 0,
+  turnTime: 0,
+  turnDistance: 0,
   times: EMPTY,
   distances: EMPTY,
   yawTimes: EMPTY,
   yaws: EMPTY,
 };
 
-/** A ground path ending closer to its start than this (metres) has no direction */
+/** A ground path ending closer to its start than this (metres) has no direction; its travel ends
+ * this close to its whole length */
 const MIN_TRAVEL = 0.01;
+/** The path a clip's starting direction is read over (metres) */
+const START_DIRECTION_PATH = 0.1;
 
 const cache = new WeakMap<ArrayBuffer, WeakMap<AnimationRig, ClipRootMotion>>();
 
@@ -109,12 +123,15 @@ const readMotion = (buffer: ArrayBuffer, rig: AnimationRig): ClipRootMotion => {
   let distances = EMPTY;
   let directionX = 0;
   let directionZ = 0;
+  let distance = 0;
+  let travelEndTime = 0;
+  let turnTime = 0;
+  let turnDistance = 0;
   if (translation && translation.times.length > 1) {
     const { values } = translation;
     const count = translation.times.length;
     times = Float32Array.from(translation.times, (time) => time - start);
     distances = new Float32Array(count);
-    let distance = 0;
     for (let k = 1; k < count; k++) {
       const dx = values[k * 3] - values[(k - 1) * 3];
       const dz = values[k * 3 + 2] - values[(k - 1) * 3 + 2];
@@ -128,6 +145,29 @@ const readMotion = (buffer: ArrayBuffer, rig: AnimationRig): ClipRootMotion => {
       directionX = travelX / travel;
       directionZ = travelZ / travel;
     }
+    let end = count - 1;
+    while (end > 0 && distances[end - 1] >= distance - MIN_TRAVEL) end--;
+    travelEndTime = times[end];
+    // The turning point: farthest along the way its first 10 cm went
+    let first = 1;
+    while (first < count - 1 && distances[first] < START_DIRECTION_PATH) first++;
+    const startX = values[first * 3] - values[0];
+    const startZ = values[first * 3 + 2] - values[2];
+    const startLength = Math.sqrt(startX * startX + startZ * startZ);
+    let turn = count - 1;
+    if (startLength > 0) {
+      let farthest = -Infinity;
+      for (let k = 0; k < count; k++) {
+        const along =
+          (values[k * 3] - values[0]) * startX + (values[k * 3 + 2] - values[2]) * startZ;
+        if (along > farthest) {
+          farthest = along;
+          turn = k;
+        }
+      }
+    }
+    turnTime = times[turn];
+    turnDistance = distances[turn];
   }
   let yawTimes = EMPTY;
   let yaws = EMPTY;
@@ -142,13 +182,15 @@ const readMotion = (buffer: ArrayBuffer, rig: AnimationRig): ClipRootMotion => {
       yaws[k] = yaw;
     }
   }
-  const distance = distances.length ? distances[distances.length - 1] : 0;
   return {
     distance,
     speed: duration > 0 ? distance / duration : 0,
     turn: yaws.length ? yaws[yaws.length - 1] : 0,
     directionX,
     directionZ,
+    travelEndTime,
+    turnTime,
+    turnDistance,
     times,
     distances,
     yawTimes,

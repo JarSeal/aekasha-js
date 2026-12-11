@@ -17,6 +17,7 @@ import type {
   AnimLayerDef,
   AnimPhraseDef,
   AnimStateDef,
+  AnimDistanceMatchKind,
   AnimTransitionDef,
   AnimYawMode,
   BoneMaskDef,
@@ -46,6 +47,13 @@ export const ANIM_BUILTINS = ['timeInState', 'phase', 'syncMarker', 'yawDrift'] 
  * @internal
  */
 export const ANIM_YAW = { BODY: 0, HOLD: 1, CLIP: 2 } as const;
+
+/**
+ * An AnimState's distance match (`AnimDistanceMatchKind`), as a compiled AnimState holds it: 0 for
+ * none.
+ * @internal
+ */
+export const ANIM_DISTANCE = { NONE: 0, START: 1, STOP: 2, PIVOT: 3 } as const;
 
 /**
  * What an AnimState plays.
@@ -110,10 +118,15 @@ export type CompiledAnimState = {
   /** Its speed, or the value slot it reads (-1: the number). */
   readonly speed: number;
   readonly speedSlot: number;
-  /** Its speed match's value slot (-1: none) and its playback rate's range. */
+  /** Its speed match's value slot (-1: none) and its playback rate's range (a distance match's
+   * time's too). */
   readonly matchSlot: number;
   readonly matchMin: number;
   readonly matchMax: number;
+  /** Its distance match's {@link ANIM_DISTANCE} kind, and the value slot of the distance left to
+   * stop or turn in (-1 for a start's, or none). */
+  readonly matchDistance: number;
+  readonly remainingSlot: number;
   readonly loop: AnimationLoop;
   /** The Vars its entry sets, and their values. */
   readonly onEnterSlots: Int32Array;
@@ -162,6 +175,8 @@ export type CompiledAnimLayer = {
   /** The `STRIDE_WARP` reading it (an index into the graph's `modifiers`), -1 for none: its
    * speed matches' rate leaves their clamp where the stride's ends. */
   readonly strideWarp: number;
+  /** Whether one of its AnimStates matches a distance. */
+  readonly hasDistanceMatch: boolean;
 };
 
 /**
@@ -192,6 +207,8 @@ export type CompiledAnimGraph = {
   readonly driftMaxYaw: number;
   /** Whether an AnimState gives a yaw mode (the instance then needs a presentation to show it). */
   readonly usesDrift: boolean;
+  /** Whether an AnimState matches a distance (the instance then counts its root's path). */
+  readonly usesDistance: boolean;
   readonly syncGroups: readonly CompiledSyncGroup[];
   /** Every sync group's marker names, each once: what `syncMarker` compares with. */
   readonly markerNames: readonly string[];
@@ -210,6 +227,11 @@ const ROLES = new Set<string>(BONE_ROLES);
 // p385 L14
 /** An AnimState's speed match's default playback rate range */
 const DEFAULT_MATCH_CLAMP = [0.8, 1.25] as const;
+// p385 L19
+/** A distance match's default time rate range, and its default distance left */
+const DEFAULT_DISTANCE_CLAMP = [0.5, 3] as const;
+const DEFAULT_REMAINING = 'stopDistance';
+const DISTANCE_KINDS: Readonly<Record<AnimDistanceMatchKind, number>> = ANIM_DISTANCE;
 // p385 L18
 /** The drift's defaults, degrees: a `BODY` AnimState's ease a second, a `HOLD` one's most */
 const DEFAULT_DRIFT_YAW_RATE = 180;
@@ -254,8 +276,9 @@ export const compileAnimGraph = (def: AnimGraphDef): CompiledAnimGraph => {
 const compileGraph = (def: AnimGraphDef): CompiledAnimGraph => {
   const problems: string[] = [];
   const problem = (path: string, message: string) => problems.push(`${path}: ${message}`);
-  // Set by an AnimState giving a yaw mode
+  // Set by an AnimState giving a yaw mode, or matching a distance
   let usesDrift = false;
+  let usesDistance = false;
 
   // The values: Facts, Vars, built-ins
   const valueNames: string[] = [];
@@ -461,10 +484,35 @@ const compileGraph = (def: AnimGraphDef): CompiledAnimGraph => {
     const speed = state.speed ?? 1;
     const speedSlot = typeof speed === 'string' ? numericSlot(`${path}.speed`, speed, false) : -1;
     const { match } = state;
-    const matchSlot = match ? numericSlot(`${path}.match.speed`, match.speed, false) : -1;
-    const [matchMin, matchMax] = match?.clamp ?? DEFAULT_MATCH_CLAMP;
+    const distance = match && 'distance' in match ? match : null;
+    const matchSlot =
+      match && 'speed' in match ? numericSlot(`${path}.match.speed`, match.speed, false) : -1;
+    const [matchMin, matchMax] =
+      match?.clamp ?? (distance ? DEFAULT_DISTANCE_CLAMP : DEFAULT_MATCH_CLAMP);
     if (!(matchMin > 0 && matchMax >= matchMin)) {
       problem(`${path}.match.clamp`, 'a clamp is [min, max], 0 < min ≤ max');
+    }
+    let matchDistance: number = ANIM_DISTANCE.NONE;
+    let remainingSlot = -1;
+    if (distance) {
+      usesDistance = true;
+      if (Object.prototype.hasOwnProperty.call(DISTANCE_KINDS, distance.distance)) {
+        matchDistance = DISTANCE_KINDS[distance.distance];
+      } else problem(`${path}.match.distance`, `unknown distance match '${distance.distance}'`);
+      if (kind !== ANIM_MOTION.CLIP) {
+        problem(`${path}.match`, 'a distance match plays one clip (`{ slot }`)');
+      }
+      if ((state.loop ?? 'LOOP') !== 'ONCE') {
+        problem(`${path}.match`, "a distance match's clip plays ONCE");
+      }
+      if (matchDistance === ANIM_DISTANCE.START) {
+        if (distance.remaining !== undefined) {
+          problem(`${path}.match.remaining`, 'a START match has no distance left');
+        }
+      } else if (matchDistance !== ANIM_DISTANCE.NONE) {
+        const name = distance.remaining ?? DEFAULT_REMAINING;
+        remainingSlot = numericSlot(`${path}.match.remaining`, name, false);
+      }
     }
     const onEnterSlots: number[] = [];
     const onEnterValues: number[] = [];
@@ -498,6 +546,8 @@ const compileGraph = (def: AnimGraphDef): CompiledAnimGraph => {
       matchSlot,
       matchMin,
       matchMax,
+      matchDistance,
+      remainingSlot,
       loop,
       onEnterSlots: Int32Array.from(onEnterSlots),
       onEnterValues: Float64Array.from(onEnterValues),
@@ -761,6 +811,7 @@ const compileGraph = (def: AnimGraphDef): CompiledAnimGraph => {
       rows,
       choices,
       strideWarp: strideWarps.get(l) ?? -1,
+      hasDistanceMatch: states.some((state) => state.matchDistance !== ANIM_DISTANCE.NONE),
     };
   };
 
@@ -798,6 +849,7 @@ const compileGraph = (def: AnimGraphDef): CompiledAnimGraph => {
     driftYawRate: ((def.drift?.yawRate ?? DEFAULT_DRIFT_YAW_RATE) * Math.PI) / 180,
     driftMaxYaw: ((def.drift?.maxYaw ?? DEFAULT_DRIFT_MAX_YAW) * Math.PI) / 180,
     usesDrift,
+    usesDistance,
     syncGroups,
     markerNames,
     slots,

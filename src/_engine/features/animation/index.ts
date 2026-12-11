@@ -49,6 +49,8 @@ export type {
   AnimBlend1DPoint,
   AnimBlend2DPoint,
   AnimClipMotionDef,
+  AnimDistanceMatchDef,
+  AnimDistanceMatchKind,
   AnimDriftDef,
   AnimFactDef,
   AnimGraphDef,

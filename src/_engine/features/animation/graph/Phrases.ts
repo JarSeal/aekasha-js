@@ -62,7 +62,8 @@ export type CompiledAnimChoice = { readonly candidates: readonly CompiledAnimCho
 
 /**
  * A Phrase's parts as AnimStates: its starts (`ONCE`), its loop, its stops (`ONCE`), sharing the
- * Phrase's name, `speed`, `match` and `sync`; its `onEnter` on the starts and the loop.
+ * Phrase's name, `speed`, `match`, `yaw` and `sync` (a start's or stop's own `match` and `yaw` over
+ * the Phrase's); its `onEnter` on the starts and the loop.
  * @internal
  */
 export const listPhraseParts = (state: AnimStateDef, phrase: AnimPhraseDef, path: string) => {
@@ -77,6 +78,7 @@ export const listPhraseParts = (state: AnimStateDef, phrase: AnimPhraseDef, path
         loop: 'ONCE',
         onEnter: state.onEnter,
         yaw: start.yaw ?? state.yaw,
+        match: start.match ?? state.match,
       },
       motionPath: `${path}.motion.phrase.start[${i}]`,
     })
@@ -89,7 +91,13 @@ export const listPhraseParts = (state: AnimStateDef, phrase: AnimPhraseDef, path
   (phrase.stop ?? []).forEach((stop, i) =>
     parts.push({
       part: `stop:${i}`,
-      def: { ...shared, motion: { slot: stop.slot }, loop: 'ONCE', yaw: stop.yaw ?? state.yaw },
+      def: {
+        ...shared,
+        motion: { slot: stop.slot },
+        loop: 'ONCE',
+        yaw: stop.yaw ?? state.yaw,
+        match: stop.match ?? state.match,
+      },
       motionPath: `${path}.motion.phrase.stop[${i}]`,
     })
   );

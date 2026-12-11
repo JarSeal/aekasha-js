@@ -1,6 +1,12 @@
 import { describe, expect, test } from 'vitest';
 import { defineAnimGraph } from './AnimGraphApi';
-import { ANIM_MOTION, ANIM_TRANSITION_KIND, ANIM_YAW, compileAnimGraph } from './AnimGraphCompile';
+import {
+  ANIM_DISTANCE,
+  ANIM_MOTION,
+  ANIM_TRANSITION_KIND,
+  ANIM_YAW,
+  compileAnimGraph,
+} from './AnimGraphCompile';
 import { ANIM_VALUE_KIND } from './AnimGraphSeam';
 import { ANIM_MODIFIER } from './PoseModifierCompile';
 import type { AnimGraphDef } from './AnimGraphTypes';
@@ -348,6 +354,87 @@ describe('compileAnimGraph', () => {
       "- layers[0].states[0].match.speed: no Fact or Var 'pace'",
       "- layers[0].states[1].match.speed: 'go' isn't a number",
       '- layers[0].states[1].match.clamp: a clamp is [min, max], 0 < min ≤ max',
+    ]);
+  });
+
+  test("a distance match: its kind, its distance left, a Phrase's parts', its problems", () => {
+    const matched = compileAnimGraph({
+      facts: { speed: { type: 'NUMBER' }, stopDistance: { type: 'NUMBER' }, go: { type: 'BOOL' } },
+      layers: [
+        {
+          name: 'base',
+          entry: 'idle',
+          states: [
+            { name: 'idle', motion: { slot: 'idle' } },
+            {
+              name: 'walk',
+              match: { speed: 'speed' },
+              motion: {
+                phrase: {
+                  start: [{ slot: 'start', match: { distance: 'START' } }],
+                  loop: { slot: 'loop' },
+                  stop: [{ slot: 'stop', match: { distance: 'STOP', clamp: [1, 2] } }],
+                  stopWhen: '!go',
+                  then: 'idle',
+                },
+              },
+            },
+          ],
+        },
+      ],
+    });
+    const [idle, start, loop, stop] = matched.layers[0].states;
+    const speedSlot = matched.valueSlots.get('speed');
+    expect(idle).toMatchObject({ matchDistance: ANIM_DISTANCE.NONE, remainingSlot: -1 });
+    expect(start).toMatchObject({
+      matchDistance: ANIM_DISTANCE.START,
+      matchSlot: -1,
+      remainingSlot: -1,
+      matchMin: 0.5,
+      matchMax: 3,
+    });
+    // The loop keeps the Phrase's speed match
+    expect(loop).toMatchObject({ matchDistance: ANIM_DISTANCE.NONE, matchSlot: speedSlot });
+    expect(stop).toMatchObject({
+      matchDistance: ANIM_DISTANCE.STOP,
+      remainingSlot: matched.valueSlots.get('stopDistance'),
+      matchMin: 1,
+      matchMax: 2,
+    });
+    expect(matched.usesDistance).toBe(true);
+    expect(matched.layers[0].hasDistanceMatch).toBe(true);
+    expect(
+      problemsOf({
+        facts: { x: { type: 'NUMBER' } },
+        layers: [
+          {
+            name: 'base',
+            entry: 'a',
+            states: [
+              { name: 'a', motion: { slot: 'a' }, match: { distance: 'STOP' } },
+              {
+                name: 'b',
+                motion: { blend1D: { x: 'x', points: [{ slot: 'b', at: 0 }] } },
+                loop: 'ONCE',
+                match: { distance: 'START', remaining: 'x' },
+              },
+              {
+                name: 'c',
+                motion: { slot: 'c' },
+                loop: 'ONCE',
+                // @ts-expect-error: an unknown kind
+                match: { distance: 'SLIDE' },
+              },
+            ],
+          },
+        ],
+      })
+    ).toEqual([
+      "- layers[0].states[0].match: a distance match's clip plays ONCE",
+      "- layers[0].states[0].match.remaining: no Fact or Var 'stopDistance'",
+      '- layers[0].states[1].match: a distance match plays one clip (`{ slot }`)',
+      '- layers[0].states[1].match.remaining: a START match has no distance left',
+      "- layers[0].states[2].match.distance: unknown distance match 'SLIDE'",
     ]);
   });
 

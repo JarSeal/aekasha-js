@@ -12,6 +12,8 @@ import {
 const { rig } = GRAPH_TEST_CHARACTER;
 const stride = GRAPH_TEST_CHARACTER.clips.find(({ name }) => name === 'stride')!.buffer;
 const walk = GRAPH_TEST_CHARACTER.clips.find(({ name }) => name === 'walk')!.buffer;
+const halt = GRAPH_TEST_CHARACTER.clips.find(({ name }) => name === 'halt')!.buffer;
+const pivot = GRAPH_TEST_CHARACTER.clips.find(({ name }) => name === 'pivot')!.buffer;
 
 const at = (read: () => void, value: number) => {
   rootValue[0] = value;
@@ -30,6 +32,23 @@ describe('a clip’s root motion', () => {
     expect(motion.directionX).toBeCloseTo(Math.SQRT1_2);
     expect(motion.directionZ).toBeCloseTo(Math.SQRT1_2);
     expect(getClipRootMotion(stride, rig)).toBe(motion);
+  });
+
+  test('its travel end and its turning point', () => {
+    // A stop: 1 m in 0.5 s, then still; it turns back nowhere, so its turn is where it stops
+    const stop = getClipRootMotion(halt, rig);
+    expect(stop.distance).toBeCloseTo(1);
+    expect(stop.travelEndTime).toBeCloseTo(0.5);
+    expect(stop.turnTime).toBeCloseTo(0.5);
+    // A pivot: 1 m out and back; its travel ends at its end, its turn halfway
+    const turnBack = getClipRootMotion(pivot, rig);
+    expect(turnBack.distance).toBeCloseTo(2);
+    expect(turnBack.travelEndTime).toBeCloseTo(1);
+    expect(turnBack.turnTime).toBeCloseTo(0.5);
+    expect(turnBack.turnDistance).toBeCloseTo(1);
+    // Without a path: 0s
+    const still = getClipRootMotion(walk, rig);
+    expect([still.travelEndTime, still.turnTime, still.turnDistance]).toEqual([0, 0, 0]);
   });
 
   test('the curves: the path and the yaw at a time, the time at a distance', () => {

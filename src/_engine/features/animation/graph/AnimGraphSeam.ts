@@ -76,6 +76,35 @@ export const DRIFT = { YAW: 0, BODY: 1, HAS_BODY: 2 } as const;
  */
 export const DRIFT_COUNT = 3;
 
+// p385 L19
+/**
+ * `AnimGraphInstance.travel`'s slots: the root's last ground position (x, z of its world matrix),
+ * whether it was read (1), and the ground path it has gone since (metres, the odometer a distance
+ * match reads).
+ * @internal
+ */
+export const TRAVEL = { X: 0, Z: 1, HAS: 2, PATH: 3 } as const;
+
+/**
+ * How many slots `AnimGraphInstance.travel` has.
+ * @internal
+ */
+export const TRAVEL_COUNT = 4;
+
+/**
+ * `AnimLayerInstance.distanceMatches`' slots per AnimState: the odometer's path at its entry (a
+ * pivot's: at its turn), its stage (0 entered: its next advance jumps to its distance; 1 running;
+ * 2 a pivot past its turn) and the least distance left seen (a pivot's turn is where it grows).
+ * @internal
+ */
+export const DISTANCE_MATCH = { ENTRY: 0, STAGE: 1, LEAST: 2 } as const;
+
+/**
+ * How many slots each AnimState has in `AnimLayerInstance.distanceMatches`.
+ * @internal
+ */
+export const DISTANCE_MATCH_COUNT = 3;
+
 /**
  * A Body layer of an instance's graph: its machine's state and its pose.
  * @internal
@@ -109,6 +138,9 @@ export type AnimLayerInstance = {
    * it advances. */
   readonly stateRates: Float64Array;
   readonly strideRatios: Float64Array;
+  /** Per AnimState, its distance match's state ({@link DISTANCE_MATCH}'s slots, each
+   * `DISTANCE_MATCH_COUNT`), null for a layer without one. */
+  readonly distanceMatches: Float64Array | null;
   /** The Transition table row that fired last (its index in the table), -1 for none yet. */
   lastRow: number;
   /** Its last output (the resolved pose after its switch, before the combine) and the one before:
@@ -207,6 +239,8 @@ export type AnimGraphInstance = {
   needsSettle: boolean;
   /** The visual's yaw against its root's ({@link DRIFT}'s slots). */
   readonly drift: Float64Array;
+  /** Its root's ground path ({@link TRAVEL}'s slots). */
+  readonly travel: Float64Array;
 };
 
 /**

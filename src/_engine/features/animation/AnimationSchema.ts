@@ -11,6 +11,7 @@ import {
   type AnimPhraseStartDef,
   type AnimPhraseStopDef,
   type AnimSpeedMatchDef,
+  type AnimDistanceMatchDef,
   type AnimDriftDef,
   type AnimStateDef,
   type AnimStrideWarpDef,
@@ -167,9 +168,43 @@ const AnimClipMotionSchema = z
   ])
   .describe('What it plays: one clip slot ({ slot }), a 1D blend space or a 2D one.');
 
+/** An AnimState's speed match (`AnimSpeedMatchDef`) or distance match (`AnimDistanceMatchDef`) */
+const AnimMatchSchema = z.union([
+  z.strictObject({
+    /** The speed to match: a numeric Fact's or Var's name. */
+    speed: name("The speed to match, m/s: a numeric Fact's or Var's name (the character's speed)."),
+    /** The playback rate's range. */
+    clamp: z
+      .tuple([z.number().positive(), z.number().positive()])
+      .optional()
+      .describe("The playback rate's range, [min, max] (default [0.8, 1.25])."),
+  } satisfies Record<keyof AnimSpeedMatchDef, z.ZodType>),
+  z.strictObject({
+    /** What it matches. */
+    distance: z
+      .enum(['START', 'STOP', 'PIVOT'])
+      .describe(
+        'What it matches: START the path the body went since the entry, STOP the path left to its clip travel end, PIVOT a STOP to its clip turning point then a START from it.'
+      ),
+    /** The distance left to stop or turn in: a numeric Fact's or Var's name. */
+    remaining: name(
+      "The distance left to stop or turn in, metres: a numeric Fact's or Var's name (default stopDistance); STOP and PIVOT only."
+    ).optional(),
+    /** The time's rate's range. */
+    clamp: z
+      .tuple([z.number().positive(), z.number().positive()])
+      .optional()
+      .describe("The time's rate's range, [min, max] (default [0.5, 3])."),
+  } satisfies Record<keyof AnimDistanceMatchDef, z.ZodType>),
+]);
+
 const PHRASE_START_SHAPE = {
   /** The clip slot, played once. */
   slot: name('The clip slot, played once.'),
+  /** Its clip's match (default: the Phrase's AnimState's). */
+  match: AnimMatchSchema.optional().describe(
+    "Its clip's match (default: the Phrase's AnimState's): a distance (START), where the loop's is a speed."
+  ),
   /** When it's chosen (a condition); without one, always. */
   when: z
     .string()
@@ -194,6 +229,10 @@ const PHRASE_START_SHAPE = {
 } satisfies Record<keyof AnimPhraseStartDef, z.ZodType>;
 
 const PHRASE_STOP_SHAPE = {
+  /** Its clip's match (default: the Phrase's AnimState's). */
+  match: AnimMatchSchema.optional().describe(
+    "Its clip's match (default: the Phrase's AnimState's): a distance (STOP), where the loop's is a speed."
+  ),
   /** The clip slot, played once. */
   slot: name('The clip slot, played once.'),
   /** The marker of the Phrase's sync group it follows (the foot planted last). */
@@ -288,23 +327,10 @@ const STATE_SHAPE = {
     .min(1)
     .optional()
     .describe("Its sync group (the graph's syncGroups): its clips go by their markers."),
-  /** Its clips' playback matched to a speed. */
-  match: z
-    .strictObject({
-      /** The speed to match: a numeric Fact's or Var's name. */
-      speed: name(
-        "The speed to match, m/s: a numeric Fact's or Var's name (the character's speed)."
-      ),
-      /** The playback rate's range. */
-      clamp: z
-        .tuple([z.number().positive(), z.number().positive()])
-        .optional()
-        .describe("The playback rate's range, [min, max] (default [0.8, 1.25])."),
-    } satisfies Record<keyof AnimSpeedMatchDef, z.ZodType>)
-    .optional()
-    .describe(
-      "Its clips played at the rate that moves them at speed (their root motion's speed, or their clip set's, by their blend weights), clamped; the rest is a STRIDE_WARP's."
-    ),
+  /** Its clips' playback matched to a speed, or its clip's time to a distance. */
+  match: AnimMatchSchema.optional().describe(
+    "Its clips played at the rate that moves them at speed (their root motion's speed, or their clip set's, by their blend weights), clamped, the rest a STRIDE_WARP's; or its one clip's time where its root path has gone as far as the body (distance: START, STOP, PIVOT)."
+  ),
   /** How the visual's yaw follows the body's while it's the base layer's current AnimState. */
   yaw: yawMode(
     "How the visual's yaw follows the body's while it's the base layer's current AnimState (default BODY): BODY eases the drift back, HOLD keeps the visual's yaw in the world (a turn in place), CLIP turns it to the body by its clip's root turn."
