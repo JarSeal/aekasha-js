@@ -1416,7 +1416,54 @@ As built:
 
 The feature page's graph section (the concepts, the names, a graph's JSON with its walkthrough);
 the Characters page's link and its motion facts (Phase 1's contract: the fields, reading the
-event ring); `features/animation/CLAUDE.md`'s sections.
+event ring); `features/animation/CLAUDE.md`'s sections. Public pages: no plan references, so the
+showcase's graph JSON, included as it is, gets a `description` without them.
+
+1. **The Animation page** (`hub/pages/features/animation/`):
+   - The head's `aek:description` and `aek:tags` with the graph's words; the intro (the graph beside
+     the clip player) and the scene's caption (the graph row in front, keys 1-9).
+   - Blends and crossfades' "What isn't there yet": masks, additive layers and inertialization are
+     the graph's; root motion still to come.
+   - `## The animation graph`, after Clip events and notifies: what it is and when to use it over
+     the player, the names (a table); `### A graph in JSON` (`animationShowcaseWalkRun.animGraph.json`
+     included, its walkthrough); `### Clip sets` (the base set included: slots, `importId`,
+     variants, markers; the swap); `### On an instance` (the scene's lists, `setAnimationGraphAsync`
+     by id and with `defineAnimGraph`, `setAnimationFact`, `getAnimState`, `clearAnimationGraph`,
+     the player refused); `### Conditions`; `### Transitions` (priority, any-state rows,
+     `minTimeInState`, `exitPhase`, the three kinds); `### Blend spaces`; `### Sync groups`
+     (markers, landing on the same foot, `syncMarker`, `findSyncMarkers.ts`); `### Phrases`;
+     `### Layers and Bone masks` (roles and the rig JSON, `OVERRIDE` / `ADDITIVE`, `LOCAL` /
+     `MESH`, a weight from a Fact); `### A character on a graph` (the asset's `animation`, the
+     character's Facts as a table, `{ character }` in code; the Characters page's motion facts).
+   - What it costs: the graph's figures (Phase 3's) beside the player's. Debugging: the Animation
+     section, the instance window, the Transition table, the controls. Key APIs: the graph's.
+2. **The Characters page, the CLAUDE.md files and the check:**
+   - `hub/pages/features/characters/guide.md`: `## Motion facts` after Its state
+     (`CharacterMotionFacts`: the fields; the event ring read with `getCharacterStepEvent`, a
+     reader's code; the step against the shown step clock), Characters in JSON's `animation`, the
+     crouch's "a skinned character plays a crouch animation" linking the graph, Key APIs, the tags.
+   - `features/animation/CLAUDE.md` (The animation graph's pointer to the page without the plan's
+     phase), `features/character/CLAUDE.md`'s Motion facts (the page).
+   - `yarn hub:build` (the `api:` links, the includes), the pages read in the dev Hub; this plan's
+     As built.
+
+As built:
+
+- **Section 1:** as its steps say: `## The animation graph` after Clip events and notifies (the
+  names' table, then `### A graph in JSON`, `### Clip sets`, `### On an instance`, `###
+  Conditions`, `### Transitions`, `### Blend spaces`, `### Sync groups`, `### Phrases`, `###
+  Layers and Bone masks`, `### A character on a graph` with the character's Facts table and a
+  note on the visual's missing offset); the graph JSON, the base clip set and the runner's
+  character JSON are included whole (no regions in a `.json`). The graph JSON's `description`
+  lost its plan references (the gather wrote `generatedAppData.json` again). What it costs got
+  Phase 3's table (by workload); Debugging the section, the instance window, the table and the
+  controls; Key APIs the graph's calls and types. Differences:
+  - The character Facts' link to the Characters page points at `#its-state` until Section 2 writes
+    `## Motion facts`: a dead `hub:` link fails `yarn hub:build`, and `devTools/hub/
+    buildGuard.test.ts`' write-step case builds the real pages, so the link failed `yarn test` too
+    (the build stops with its error before the step the test makes throw). Section 2 points it at
+    `#motion-facts`.
+  - `yarn hub:build` passes, no warning.
 
 ### Phase 7: Versions
 

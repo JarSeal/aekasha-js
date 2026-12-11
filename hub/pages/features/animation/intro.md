@@ -5,8 +5,16 @@ ping-pong, reverse, speed and seeking, clip events and timed notifies, and nothi
 from one frame to the next. A model animated without a skeleton (a chest's lid, a lever) plays
 the same way, and its colliders can follow the clip as kinematic bodies a character rides.
 
+Your code can play the clips one by one, or hand an instance to an **animation graph**, which
+picks and blends them itself from what the game knows (a speed, a landing, a stance): body
+layers, state machines, blend spaces, feet kept in step and switches that react at once,
+written as JSON or in code.
+
 ::: scene animationShowcase
 Every test model in a row of its own, each copy playing one clip, and a row showing the clip
 player: a crossfade cycle, ping-pong, reverse, half and double speed, a 50/50 blend, a chain of
-one-shot clips and notifies. Keys 1-8 move the camera to a row, 0 back to the overview.
+one-shot clips and notifies. In front, the animation graph's row: mannequins on one walk and run
+graph, given the same speed, switching by crossfade, inertialization and a frozen pose, one out
+of step, one swapping its clips, and a character running its own circle on the graph. Keys 1-9
+move the camera to a row (1 the graph's), 0 back to the overview.
 :::
