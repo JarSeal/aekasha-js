@@ -129,6 +129,7 @@ travel by default: a chest hopping as it rattles is its clip.
 ```ts
 import {
   crossFadeTo,
+  getAnimationNotifyId,
   onAnimationClipEvent,
   onAnimationNotify,
   registerClipNotifies,
@@ -139,12 +140,15 @@ const offEvents = onAnimationClipEvent(({ type, entityId, clip }) => {
   if (type === 'END' && clip === 'Jump_Land') crossFadeTo(entityId, 'Idle_Loop', { duration: 0.2 });
 });
 
-// Footsteps: a name at a time of a clip, for every instance playing it
+// Footsteps: a name at a time of a clip, for every instance playing it, at a foot's bone
 registerClipNotifies({ importId: 'ualHumanoid', name: 'Walk_Fwd_Loop' }, [
-  { name: 'footLeft', time: 0.1, minWeight: 0.5 },
-  { name: 'footRight', time: 0.63, minWeight: 0.5 },
+  { name: 'footL', time: 0, minWeight: 0.5, bone: 'foot_l' },
+  { name: 'footR', time: 0.667, minWeight: 0.5, bone: 'foot_r' },
 ]);
-const offNotifies = onAnimationNotify(({ notify, entityId }) => playFootstep(entityId, notify));
+const footL = getAnimationNotifyId('footL');
+const offNotifies = onAnimationNotify(({ notifyId, entityId, boneIndex, weight }) => {
+  playFootstep(entityId, boneIndex, notifyId === footL ? 'LEFT' : 'RIGHT', weight);
+});
 ```
 
 - [`onAnimationClipEvent`](api:onAnimationClipEvent) tells `LOOP` each time a looping clip wraps
@@ -153,10 +157,27 @@ const offNotifies = onAnimationNotify(({ notify, entityId }) => playFootstep(ent
   had); [`onAnimationNotify`](api:onAnimationNotify) tells each one the clip's time passes, in
   the direction it plays, through a loop's wrap and a ping-pong's turn. A seek passes none.
   `minWeight` keeps a clip that's fading out, or a small part of a blend, from stepping twice.
+- **What a notify tells** ([`AnimationNotifyEvent`](api:AnimationNotifyEvent)): its `notify` and
+  `time`, the instance's entity, the import and the clip, and:
+  - `weight`: the clip's share of the pose when it's told, 0-1 (its weight in the player; on a
+    graph, its layer's weight × its AnimState's × its share of the blend). A footstep of a clip
+    fading in is quieter: a volume.
+  - `boneIndex`: the bone its `bone` names, -1 without one. A bone name, or on a graph's instance
+    a role (`LEFT_FOOT`) of its rig. Where the foot is this frame is
+    [`getBoneWorldMatrix`](api:getBoneWorldMatrix)`(entityId, boneIndex, out)`.
+  - `notifyId`: the name's number, the same for every clip naming it
+    ([`getAnimationNotifyId`](api:getAnimationNotifyId)), so a listener compares numbers.
 - Both are told after every instance of the frame is posed, so a listener may play, stop or seek
   clips. The event object is reused: copy what you keep. Both return their remover.
+- They're [event channels](hub:features/events), `animation.clipEvent` and `animation.notify`:
+  [`onEvent`](api:onEvent) with an `entityId` hears one instance's only (a character's own
+  footsteps), and the debug drawer's Events tab records them and marks each notify at its bone.
+  Nothing is queued or tested while nobody listens.
 - They're the presentation's: sounds, decals, particles. Code that acts in the simulation counts
   physics steps instead (see [Animated props](#animated-props)).
+- `devTools/animation/findSyncMarkers.ts --notifies` prints a clip's foot plants as notifies
+  with their bones, for a clip set's `notifies`. The [events example](hub:examples/events) stamps
+  footprints and plays a sound on them.
 
 ## The animation graph
 
@@ -168,18 +189,18 @@ switches that react in the frame they're asked for, feet that stay in step throu
 starts and stops on the right foot. A graph is data (a `*.animGraph.json`, its clips in
 `*.clipSet.json`s) or code with the same types, and one graph drives any number of instances.
 
-| Name             | What it is                                                                                                   |
-| ---------------- | ------------------------------------------------------------------------------------------------------------ |
+| Name             | What it is                                                                                                               |
+| ---------------- | ------------------------------------------------------------------------------------------------------------------------ |
 | Fact             | A value from the game the graph reads: a number, a boolean, an enum or a trigger. Code sets it, or a character fills it. |
-| Var              | The graph's own value, set when an AnimState starts: a number, a boolean or a timer.                         |
-| Body layer       | A state machine with a pose of its own, over the layers before it. The first is the base.                    |
-| Bone mask        | How much of a layer each bone takes, by bone role or by bone name.                                           |
-| AnimState        | What a layer plays: a clip slot, a blend space or a Phrase.                                                  |
-| Transition table | A layer's rows: from an AnimState (or any) to another when a condition holds, how fast and how.              |
-| Blend space      | Clips placed along one or two Facts, blended by where the value is.                                          |
-| Sync group       | Clips whose markers (left foot down, right foot down) keep them in step.                                     |
-| Phrase           | A start, a loop and a stop as one AnimState.                                                                 |
-| Clip set         | The clips that fill a graph's slots, swapped at runtime for a stance, a weapon or a mood.                    |
+| Var              | The graph's own value, set when an AnimState starts: a number, a boolean or a timer.                                     |
+| Body layer       | A state machine with a pose of its own, over the layers before it. The first is the base.                                |
+| Bone mask        | How much of a layer each bone takes, by bone role or by bone name.                                                       |
+| AnimState        | What a layer plays: a clip slot, a blend space or a Phrase.                                                              |
+| Transition table | A layer's rows: from an AnimState (or any) to another when a condition holds, how fast and how.                          |
+| Blend space      | Clips placed along one or two Facts, blended by where the value is.                                                      |
+| Sync group       | Clips whose markers (left foot down, right foot down) keep them in step.                                                 |
+| Phrase           | A start, a loop and a stop as one AnimState.                                                                             |
+| Clip set         | The clips that fill a graph's slots, swapped at runtime for a stance, a weapon or a mood.                                |
 
 The graph names **slots**, never clips: a clip set fills them, so one graph serves every
 character whose clips fit it.
@@ -223,7 +244,7 @@ A clip set fills a graph's slots. The showcase's:
   instance's own. A clip of another import is `{ importId, name }`, as
   [`playClip`](api:playClip) takes it (the walk's start and stops are `ualHumanoid_gapClips`').
 - **A slot:** a clip, the clip with its `markers` (its sync markers) and `notifies` (as
-  [`registerClipNotifies`](api:registerClipNotifies) takes them), or `variants`: the idle draws
+  [`registerClipNotifies`](api:registerClipNotifies) takes them, a `bone` each by name or role), or `variants`: the idle draws
   one of its two each time it starts, `Idle_Loop` twice as often, from the seeded random stream
   `anim:<id>` (the character's id, else the instance's), so a scene draws the same idles on every
   visit.
@@ -463,20 +484,20 @@ the graph plays, and the scene's load puts the visual on the graph, with the set
 (`setAnimationClipSet(entityId, 'animationShowcaseBase', …)` swaps one), and its character fills
 the Facts the graph declares under these names, with these types, each frame:
 
-| Fact                                     | Type      | What it is                                                                                              |
-| ---------------------------------------- | --------- | ------------------------------------------------------------------------------------------------------- |
-| `speed`                                  | `NUMBER`  | m/s on the ground plane, relative to a moving platform.                                                 |
-| `speedRatio`                             | `NUMBER`  | `speed` over the controller's `maxVelocity`.                                                            |
-| `moveAngle`                              | `NUMBER`  | The velocity's direction against the facing, radians, positive to the left (0 forward, ±π backward).    |
+| Fact                                     | Type      | What it is                                                                                             |
+| ---------------------------------------- | --------- | ------------------------------------------------------------------------------------------------------ |
+| `speed`                                  | `NUMBER`  | m/s on the ground plane, relative to a moving platform.                                                |
+| `speedRatio`                             | `NUMBER`  | `speed` over the controller's `maxVelocity`.                                                           |
+| `moveAngle`                              | `NUMBER`  | The velocity's direction against the facing, radians, positive to the left (0 forward, ±π backward).   |
 | `intentAngle`, `intentAmount`            | `NUMBER`  | The move input's direction the same way, and its length (0-1): a start reads it before the body moves. |
-| `yawRate`                                | `NUMBER`  | The character's own turn, rad/s, positive to the left.                                                  |
-| `isGrounded`, `isRunning`, `isCrouching` | `BOOL`    | As the controller's state has them.                                                                     |
-| `crouchBlend`                            | `NUMBER`  | How far the crouch has gone, 0 standing to 1.                                                           |
-| `groundSlope`                            | `NUMBER`  | The ground's angle from level, radians.                                                                 |
+| `yawRate`                                | `NUMBER`  | The character's own turn, rad/s, positive to the left.                                                 |
+| `isGrounded`, `isRunning`, `isCrouching` | `BOOL`    | As the controller's state has them.                                                                    |
+| `crouchBlend`                            | `NUMBER`  | How far the crouch has gone, 0 standing to 1.                                                          |
+| `groundSlope`                            | `NUMBER`  | The ground's angle from level, radians.                                                                |
 | `locomotionState`                        | `ENUM`    | The [locomotion state](hub:features/characters#its-state), its `names` any of the states.              |
-| `locomotionStateTime`                    | `NUMBER`  | Seconds since the shown body entered it.                                                                |
-| `takeOff`, `land`                        | `TRIGGER` | In the frame the body is shown leaving the ground in a jump, or landing from a jump or a fall.          |
-| `landSpeed`                              | `NUMBER`  | The landing's speed, m/s downward.                                                                      |
+| `locomotionStateTime`                    | `NUMBER`  | Seconds since the shown body entered it.                                                               |
+| `takeOff`, `land`                        | `TRIGGER` | In the frame the body is shown leaving the ground in a jump, or landing from a jump or a fall.         |
+| `landSpeed`                              | `NUMBER`  | The landing's speed, m/s downward.                                                                     |
 
 The triggers and the time follow the body as it's drawn (physics interpolates it a little behind
 its last step), so a landing's trigger fires in the frame the feet are shown touching down. They
@@ -585,10 +606,10 @@ The same workloads on an animation graph, its Facts set every frame, measured in
 the same bench and setup, so the clip player's column is that run's (its 2D blend came out higher
 than in the table above, which hasn't been explained yet):
 
-| Workload                                                                     | Clip player | Graph   |
-| ---------------------------------------------------------------------------- | ----------: | ------: |
-| One clip                                                                     |      6.7 µs |  6.9 µs |
-| A 2D blend space of 9 clips                                                  |     12.5 µs |  9.0 µs |
+| Workload                                                                    | Clip player |   Graph |
+| --------------------------------------------------------------------------- | ----------: | ------: |
+| One clip                                                                    |      6.7 µs |  6.9 µs |
+| A 2D blend space of 9 clips                                                 |     12.5 µs |  9.0 µs |
 | Two 2D blend spaces with a crossfade between them, and a masked upper layer |     10.3 µs | 14.4 µs |
 
 A masked layer costs its own sampling and blend, which the clip player's whole-pose clips don't
@@ -607,16 +628,19 @@ its Facts call for.
 - **An instance's window:** a row's click opens it (a character's opens its edit window, whose
   "Open character state window" has the same section). Its **Animation** section shows, live or
   frozen with the window:
+
   - Playback: paused, slowed (0.1-1×), stepped a frame at a time, and the skeleton.
   - On a graph, per layer: the AnimState (a Phrase's part after it) with its time and phase, the
     transition in progress, the inertialization or frozen pose fading, bars of the AnimStates'
     and the clips' weights, the sync group's position and last marker, the last row fired, and
     **Force**: an AnimState entered at once, held there while **Hold** is on.
-  - The Facts and Vars, and the last notifies.
+  - The Facts and Vars, and the instance's last 8 notifies (recorded from its `animation.notify`
+    events, so a frozen window keeps its moment's).
   - Without a graph, the clips playing.
 
   The controls stay on the instance when the window closes (the tab's row says "×0.25", "held");
   **Reset the controls** puts them back.
+
 - **The Transition table** ("Transition table…" in the section): a layer's rows as a table, the
   Phrases' generated rows after the table's own, the rows the current AnimState tries in full
   with whether each holds now (or what it waits for), the others dimmed, the last row fired
@@ -636,8 +660,10 @@ its Facts call for.
   [`resumeAnimation`](api:resumeAnimation) / [`isAnimationPaused`](api:isAnimationPaused).
 - [`onAnimationClipEvent`](api:onAnimationClipEvent),
   [`registerClipNotifies`](api:registerClipNotifies) /
-  [`unregisterClipNotifies`](api:unregisterClipNotifies) and
-  [`onAnimationNotify`](api:onAnimationNotify).
+  [`unregisterClipNotifies`](api:unregisterClipNotifies),
+  [`onAnimationNotify`](api:onAnimationNotify) with
+  [`AnimationNotifyEvent`](api:AnimationNotifyEvent), and
+  [`getAnimationNotifyId`](api:getAnimationNotifyId); the channels on [Events](hub:features/events).
 - The animation graph: [`setAnimationGraphAsync`](api:setAnimationGraphAsync) with
   [`SetAnimationGraphOptions`](api:SetAnimationGraphOptions),
   [`clearAnimationGraph`](api:clearAnimationGraph), [`setAnimationFact`](api:setAnimationFact),

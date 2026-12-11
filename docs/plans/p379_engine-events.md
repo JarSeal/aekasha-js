@@ -609,7 +609,7 @@ Sections (each stopped for review):
    the sound feature's example later, the walkthrough over the scene file's regions (`app-channel`,
    `footprints`, `footstep-sound`, `landings`, `hud-counter`) and the clip set, "Try it"; the
    Events page's link to it; the scene's Hub image (`exampleEvents.hub.png`).
-3. **The other pages and files:** the Animation page (the notifies' `weight`, `bone`,
+3. **The other pages and files** — done: the Animation page (the notifies' `weight`, `bone`,
    `notifyId`, the channels), the Characters page (`character.stepEvent`, the wrapper), the
    Debug suite page (the Events tab, `registerEventChannelDebug`, the test bridge's events), the
    animation and character `CLAUDE.md` files, `readme.md`'s Features and Debug suite, the root
@@ -656,6 +656,25 @@ As built:
   window's `HUB_CARD` 1600 × 1000 (the same `takeSnapshotAsync`, the active camera, no debug
   helper); of steps 540, 660 and 780, 660 (walking, the trail round the loop). `yarn hub:build`:
   no warning of the branch; `yarn test` 7,021.
+- **Section 3, the other pages and files.** The Animation page: Clip events and notifies
+  rewritten (the example with `bone` and `getAnimationNotifyId`, what a notify tells: `weight`,
+  `boneIndex` by name or role, `notifyId`; the two channels, `onEvent`'s `entityId`, the Events
+  tab; `findSyncMarkers.ts --notifies`; the example's link), Clip sets' slot naming the `bone`,
+  Debugging's last notifies (recorded, so a frozen window keeps them), Key APIs. The Characters
+  page: Its state (`character.locomotionState`, told in the step: the intent, never the body),
+  Motion facts (`character.stepEvent` with a landing-dust listener in place of counting the ring,
+  when it's told, the example), Key APIs, Read more. The Debug suite page: the drawer's tabs
+  (events), the test bridge's `events` (in its `::: dev-only`), `registerEventChannelDebug` in
+  Key APIs; its profiler section lists no App rows, so none added. The Docs page's `aekasha` row
+  names event channels. `features/animation/CLAUDE.md`: `ClipNotify.bone` and a "Their channels"
+  bullet (the wrappers, the gate, `notifyId`, `weight`, `boneIndex` and the bone cache: Phase 2's
+  As built, which only the plan and the kernel's table held); `features/character/CLAUDE.md`: a
+  "The channels" bullet (both channels, the wrapper's `try` and removal, the step event system's
+  rules). `readme.md`: an Engine events feature, an Events tab in the Debug suite, the example in
+  the Examples paragraph (sixteen pages, fourteen scenes). The root map line names the file's new
+  parts (an emitter's rules, the wrappers, the `STEP` shape). Prettier padded three existing
+  tables of the Animation page (it flagged the file before these edits). `yarn hub:build`: no
+  warning of the branch.
 
 ### Phase 6: Versions
 
