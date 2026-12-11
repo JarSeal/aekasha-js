@@ -1,0 +1,26 @@
+{
+  "$schema": "../../../../.schemas/character.schema.json",
+  "name": "Events example: the walker",
+  "controller": {
+    "kind": "DYNAMIC_CHARACTER",
+    "params": {
+      "config": {
+        "height": 1.8,
+        "radius": 0.3,
+        "groundDetectorOffset": 0.18,
+        "maxVelocity": 4,
+        "runningMultiplier": 1,
+        "rotateSpeed": 6,
+        "jumpAmount": 1.5
+      }
+    }
+  },
+  "visual": {
+    "mesh": "aekashaMannequin",
+    "material": "exampleEventsMannequin"
+  },
+  "animation": {
+    "graph": "exampleEventsWalker",
+    "clipSets": ["exampleEventsWalker"]
+  }
+}

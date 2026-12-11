@@ -1,0 +1,6 @@
+{
+  "$schema": "../../../../.schemas/material.schema.json",
+  "id": "exampleEventsMannequin",
+  "type": "STANDARD",
+  "params": { "vertexColors": true, "roughness": 0.75 }
+}

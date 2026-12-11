@@ -1,0 +1,32 @@
+{
+  "$schema": "../../../../.schemas/clipSet.schema.json",
+  "name": "The events example's clips",
+  "importId": "ualHumanoid",
+  "clips": {
+    "idle": "Idle_Loop",
+    "walk": {
+      "clip": "Walk_Fwd_Loop",
+      "markers": [
+        { "name": "footL", "time": 0 },
+        { "name": "footR", "time": 0.667 }
+      ],
+      "notifies": [
+        { "name": "footL", "time": 0, "minWeight": 0.5, "bone": "foot_l" },
+        { "name": "footR", "time": 0.667, "minWeight": 0.5, "bone": "foot_r" }
+      ]
+    },
+    "jog": {
+      "clip": "Jog_Fwd_Loop",
+      "markers": [
+        { "name": "footL", "time": 0 },
+        { "name": "footR", "time": 0.467 }
+      ],
+      "notifies": [
+        { "name": "footL", "time": 0, "minWeight": 0.5, "bone": "foot_l" },
+        { "name": "footR", "time": 0.467, "minWeight": 0.5, "bone": "foot_r" }
+      ]
+    },
+    "air": "Jump_Loop",
+    "land": "Jump_Land"
+  }
+}

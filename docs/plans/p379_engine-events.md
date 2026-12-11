@@ -413,7 +413,7 @@ Grounding (2026-12-11, on this branch after Phase 3):
 Sections (each stopped for review):
 
 1. **A clip set's metadata per scene** (E12) — done.
-2. **The scene and its walker** (`src/app/examples/events/`, its own asset ids): the scene JSON
+2. **The scene and its walker** — done. (`src/app/examples/events/`, its own asset ids): the scene JSON
    (camera, lights, a ground mesh with a `FIXED` body, `aekashaMannequin`, `ualHumanoid`, a vertex
    colour material of its own), the character asset `exampleEventsWalker.character.json` on its
    own graph `exampleEvents.animGraph.json` (idle; `move`, a 1D blend of the walk and jog loops over
@@ -464,6 +464,33 @@ As built:
   notifies kept, the next scene's set giving others unwarned, the same set registered again in the
   next scene, the null scope. `yarn test` 7,004; `tsc`, lint, the docs ratchet. The animation
   `CLAUDE.md`'s Clip sets and the Hub's Animation page (Clip sets) say the rule.
+- **Section 2, the scene and its walker** (`src/app/examples/events/`): `exampleEvents.scene.json`
+  (a 14 m sand ground mesh and its `FIXED` body from `physicsBodies`, the character from
+  `characters` at (4, 0.9, 0); the gather appends the import, the clip library, the graph and the
+  set), its camera and two lights, `exampleEventsMannequin.material.json` (vertex colours),
+  `exampleEventsWalker.character.json` (the showcase runner's config, `maxVelocity` 4,
+  `jumpAmount` 1.5: the default 5 took this light capsule off at 11 m/s, and it tumbled on
+  landing), `exampleEventsWalker.animGraph.json` and `.clipSet.json`. The graph as planned but the
+  jump: no start (`Jump_Start` is 1.3 s, a standing jump's wind-up; the gap clips'
+  `Jump_Start_Running` takes off from one foot of the jog), so `air` is a Phrase of `Jump_Loop` and
+  `Jump_Land` (`exitPhase` 0.3, then `move`), entered by an any-state row while the
+  `locomotionState` Fact (an `ENUM` of `JUMP`, `FALL`; others read -1) is either, its `stopWhen`
+  neither: the `takeOff` / `land` triggers can't hold a Phrase's `stopWhen` (a stop re-enters the
+  Phrase the frame it stops holding). Clip sets take no `description`: the set's note is in the
+  graph's. `exampleEventsWalker.ts` (on `SIMULATION_FILES`): the showcase runner's circle steering
+  (4 m about the origin), a 16 s cycle on the step clock (stand to 0.5 s, walk 1.3 m/s, run 4 m/s
+  from 5.5 s, walk from 10.5 s, stand from 13.5 s), a jump pressed at 3 s and 8 s. `exampleEvents.ts`:
+  the meshes' stand-in pose in the group (as the showcase's JSON character: down 0.9 m, a quarter
+  turn), their shadows on, the walker's system removed at the exit, the HUD line. Checked in the
+  Windows Chrome (WebGPU) through the test bridge's recorder (a scratch script on the scene
+  runner's browser and server): per 16 s cycle 15 foot notifies, each with its bone (`footR
+  @foot_r · Walk_Fwd_Loop · 0.93`; the jog's alone at 0.69 while running: `minWeight` 0.5 holds),
+  none in the air, steps again about 0.9 s after a landing; two jumps (`TAKE_OFF 3.3 m/s`, `LAND
+  3.2 m/s`, 0.7 s in the air); the controller stays `WALK` while running (`run` isn't pressed: the
+  graph reads `speed`); no console error. **Found:** the Events tab's marks of the notifies sit at
+  the hips, 0.9 m above the feet: `getBoneWorldMatrix` is the root's world matrix × the bone's
+  root-space one, so it misses a skinned mesh moved in its group (the stand-in pose), which the
+  skeleton overlay takes from the first skinned mesh's frame (`getSkinFrame`). Open question 6.
 
 ### Phase 5: Hub and docs
 
@@ -497,3 +524,12 @@ Engine minor, app minor (the example); `CHANGELOG.md`; mark done.
    signature, no warning): no engine change, but the example doesn't show the clip set's `bone`.
    (c) The same notifies in both scenes' clip sets, and the showcase's code notifies moved to a
    clip no set names: no engine change, two scenes kept in step by hand.
+6. **A bone's world position under a moved skin** (Phase 4 section 2): `getBoneWorldMatrix` is the
+   root's world matrix × the bone's root-space matrix, while a skin is drawn by its skinned mesh's
+   world matrix, so on a visual whose skinned meshes are moved in its group (the showcase's and
+   the example's stand-in for p385's presentation offset) it gives the bone off by that move: the
+   footprints would need the move undone by hand, and the Events tab's notify marks sit at the
+   hips. (a) `getBoneWorldMatrix` takes a skinned instance's frame from its first skinned mesh, as
+   the skeleton overlay does (the same for every instance whose skins are at identity, so a fix
+   for the rest); (b) the example corrects it in its own code until p385; (c) p385's offset
+   replaces the stand-in and `getBoneWorldMatrix` applies it.
