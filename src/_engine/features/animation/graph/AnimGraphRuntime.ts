@@ -39,7 +39,8 @@ import {
   stepDelta,
 } from '../AnimationEvaluate';
 import { PLAYBACK } from '../AnimationPlayer';
-import type { AnimationData, ClipPlayback } from '../AnimationTypes';
+import { applyAnimationMount } from '../AnimationMount';
+import { PRESENTATION, type AnimationData, type ClipPlayback } from '../AnimationTypes';
 import {
   accumulateClip,
   blendPoses,
@@ -85,6 +86,7 @@ import {
   type PlaybackCache,
   type ResolvedSlot,
 } from './ClipSets';
+import { mountOnCharacter } from './CharacterMount';
 import { resolveChoice } from './Phrases';
 import {
   advanceStatePhase,
@@ -171,7 +173,7 @@ const warnBuild = ({ warnings }: PlaybackBuild) => {
 };
 
 const attach: AnimGraphRuntime['attach'] = (data, def, opts) => {
-  const { clips, roles, character } = opts;
+  const { clips, roles, character, mount } = opts;
   let graph: CompiledAnimGraph;
   try {
     graph = compileAnimGraph(def);
@@ -253,12 +255,16 @@ const attach: AnimGraphRuntime['attach'] = (data, def, opts) => {
     playbackCache,
     streamName: `anim:${character?.id ?? opts.id ?? data.importId}`,
     roles,
-    visualScale: 1,
+    visualScale: data.presentation ? data.presentation.values[PRESENTATION.SCALE] : 1,
+    mount,
     needsSettle: true,
   };
   data.player.playbacks.length = 0;
   data.player.dirty = true;
   data.graph = instance;
+  // The mount: on the character's body now, or once a create binds it, else the mount as given
+  if (character) mountOnCharacter(data, character, mount);
+  else if (mount && instance.characterRoot < 0) applyAnimationMount(data, mount);
   return null;
 };
 
@@ -718,7 +724,7 @@ const evaluate: AnimGraphRuntime['evaluate'] = (
   const { graph, values, layers } = instance;
   const { timerSlots, triggerSlots } = graph;
   const isSettling = instance.needsSettle;
-  if (instance.characterRoot >= 0) bindRootCharacter(world, instance);
+  if (instance.characterRoot >= 0) bindRootCharacter(world, data, instance);
   const { character } = instance;
   if (character) {
     character.numbers[CHARACTER_FACT_NUMBER.DELTA] = dt;

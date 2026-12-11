@@ -29,11 +29,12 @@ import {
   type AnimationInstances,
   type AnimationRuntime,
 } from './AnimationSystem';
-import type {
-  AnimationClipEvent,
-  AnimationData,
-  AnimationRig,
-  ClipPlayback,
+import {
+  PRESENTATION,
+  type AnimationClipEvent,
+  type AnimationData,
+  type AnimationRig,
+  type ClipPlayback,
 } from './AnimationTypes';
 import type { TransferableClip } from './AnimationGLTF';
 import { bindClip, type BoundClip } from './ClipBinding';
@@ -141,6 +142,49 @@ export const writePieces = (data: AnimationData, world: ECSWorld) => {
     transform.position.copy(p);
     transform.quaternion.copy(q);
     transform.scale.copy(sc);
+    transform.setDirty();
+  }
+};
+
+/**
+ * Writes an instance's presentation (its mount and drift) into its skinned meshes' transforms in
+ * the root: their Object3Ds, for this frame, and their `TRANSFORM`s, the pose gameplay reads.
+ * @internal
+ */
+export const writePresentation = (data: AnimationData, world: ECSWorld) => {
+  const presentation = data.presentation!;
+  presentation.dirty = false;
+  const { values } = presentation;
+  const x = values[PRESENTATION.X] + values[PRESENTATION.DRIFT_X];
+  const y = values[PRESENTATION.Y] + values[PRESENTATION.DRIFT_Y];
+  const z = values[PRESENTATION.Z] + values[PRESENTATION.DRIFT_Z];
+  const half = (values[PRESENTATION.YAW] + values[PRESENTATION.DRIFT_YAW]) / 2;
+  const qy = Math.sin(half);
+  const qw = Math.cos(half);
+  const scale = values[PRESENTATION.SCALE];
+  const store = world.getTypedTransformStore();
+  const transforms = store ? null : world.getStorage(ComponentType.TRANSFORM);
+  const { meshEntityIds } = data;
+  for (let i = 0; i < meshEntityIds.length; i++) {
+    const entityId = meshEntityIds[i];
+    const object = world.getComponent(entityId, ComponentType.OBJECT3D)?.value;
+    if (!object) continue;
+    object.position.set(x, y, z);
+    object.quaternion.set(0, qy, 0, qw);
+    object.scale.set(scale, scale, scale);
+    if (store) {
+      const slot = store.getSlot(entityId);
+      if (slot === -1) continue;
+      store.setPosition(slot, x, y, z);
+      store.setQuaternion(slot, 0, qy, 0, qw);
+      store.setScale(slot, scale, scale, scale);
+      continue;
+    }
+    const transform = transforms?.get(entityId);
+    if (!transform) continue;
+    transform.position.copy(object.position);
+    transform.quaternion.copy(object.quaternion);
+    transform.scale.copy(object.scale);
     transform.setDirty();
   }
 };
@@ -530,6 +574,7 @@ export const evaluateAnimation = (world: ECSWorld, { entityIds, data }: Animatio
   const isNotifying = hasAnimationNotifyListeners();
   for (let i = 0; i < data.length; i++) {
     const instance = data[i];
+    if (instance.presentation?.dirty) writePresentation(instance, world);
     // Posed at the steps (AnimationStep.ts)
     if (instance.isSimulated) continue;
     const { player } = instance;

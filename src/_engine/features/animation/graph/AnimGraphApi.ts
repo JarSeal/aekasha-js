@@ -4,7 +4,7 @@
 import { getECSWorld, type ECSWorld } from '../../../kernel/ecs/ECS';
 import { ComponentType } from '../../../kernel/ecs/ECSCoreComponents';
 import { lwarn } from '../../../utils/Logger';
-import type { AnimationClipRef, AnimationData } from '../AnimationTypes';
+import type { AnimationClipRef, AnimationData, AnimationMount } from '../AnimationTypes';
 import type { CharacterObject } from '../../character/CharacterTypes';
 import {
   ANIM_VALUE_KIND,
@@ -164,6 +164,12 @@ export type SetAnimationGraphOptions = {
    * `isCrouching`, `crouchBlend`, `groundSlope`, `locomotionState` (an `ENUM` of its names),
    * `locomotionStateTime`, the triggers `takeOff` and `land`, and `landSpeed`. */
   character?: CharacterObject;
+  /** Where the instance's skinned meshes sit in its root (see `setAnimationMount`): with a
+   * character, its fields over the character's body's (down half its height, a quarter turn from
+   * the rig's +z to the body's +x, scaled from the rig's rest height to the body's height); without
+   * one, the mount itself; neither leaves the instance's as it is. The graph's speed matches take
+   * its scale. */
+  mount?: AnimationMount;
   /** The instance's world (default: the default world). */
   world?: ECSWorld;
 };

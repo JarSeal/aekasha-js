@@ -121,10 +121,13 @@ const createVisualAsync = async (
     if (!object) lerror(`${label} wasn't made: its visual mesh '${visual.mesh}' wasn't created.`);
     return object;
   }
-  // An imported asset: its pieces in one group, the character's id its app id
+  // An imported asset: its pieces in one group, the character's id its app id, casting and
+  // receiving shadows as a character's visual does
   const { groupEntityId } = await spawnImportedAsset(visual.mesh, {
     group: true,
     material: visual.material,
+    castShadow: true,
+    receiveShadow: true,
     entityOpts: { appId: def.id },
   });
   const object = getEntityObject(groupEntityId);

@@ -1,7 +1,11 @@
 import * as THREE from 'three/webgpu';
 import { describe, expect, test } from 'vitest';
 import type { TransferableRig, TransferableSkin } from './AnimationGLTF';
-import { getSkinnedBoundingSphere, SKINNED_BOUNDS_MARGIN } from './SkinnedBounds';
+import {
+  getSkinnedBoundingSphere,
+  getSkinnedRestBox,
+  SKINNED_BOUNDS_MARGIN,
+} from './SkinnedBounds';
 
 // One bone at (0, 1, 0). A quantized mesh keeps its positions as int16 normalized (in -1..1) and
 // its dequantization in the inverse bind matrices, as the asset pipeline's quantize() writes it
@@ -64,8 +68,17 @@ describe('a skinned mesh bounding sphere (E4)', () => {
 
   test("without skin attributes, its geometry's sphere grown alike", () => {
     const geometry = new THREE.BoxGeometry(2, 2, 2);
-    const sphere = getSkinnedBoundingSphere(geometry, RIG, createSkin(DEQUANTIZE), 2);
-    expect(sphere.radius).toBeCloseTo(Math.sqrt(3) * 2, 5);
+    const sphere = getSkinnedBoundingSphere(geometry, RIG, createSkin(DEQUANTIZE));
+    expect(sphere.radius).toBeCloseTo(Math.sqrt(3) * SKINNED_BOUNDS_MARGIN, 5);
     expect(sphere).not.toBe(geometry.boundingSphere);
+  });
+
+  test("the rest pose's box: the skinned vertices', cached with the sphere", () => {
+    const geometry = createQuantizedGeometry();
+    const skin = createSkin(DEQUANTIZE);
+    const box = getSkinnedRestBox(geometry, RIG, skin);
+    expect(box.min.x).toBeCloseTo(6, 4);
+    expect(box.max.x).toBeCloseTo(14, 4);
+    expect(getSkinnedRestBox(geometry, RIG, skin)).toBe(box);
   });
 });

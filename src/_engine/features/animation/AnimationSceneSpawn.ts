@@ -25,7 +25,7 @@ export const attachSceneCharacterGraphsAsync = async (
   const world = getECSWorld();
   for (const def of sceneData.characters ?? []) {
     if (!def.animation) continue;
-    const { graph, clipSets = [] } = def.animation;
+    const { graph, clipSets = [], mount } = def.animation;
     const label = `The scene "${sceneData.id}"'s character "${def.id}"`;
     const entityId = getEntityIdByAppId(def.id);
     if (entityId === undefined || !world.hasComponent(entityId, ComponentType.ANIMATION)) {
@@ -38,7 +38,7 @@ export const attachSceneCharacterGraphsAsync = async (
     const isAttached = await attachAnimationGraphAsync(
       entityId,
       graph,
-      { clipSets: Object.fromEntries(clipSets.map((id) => [id, id])), id: def.id },
+      { clipSets: Object.fromEntries(clipSets.map((id) => [id, id])), id: def.id, mount },
       entityId
     );
     if (!isAttached) lerror(`${label}'s graph "${graph}" wasn't attached (see the warning).`);

@@ -16,8 +16,10 @@ import { ComponentType } from '../../../kernel/ecs/ECSCoreComponents';
 import { readPresentationStep } from '../../../kernel/loop/PresentationClock';
 import { lwarn } from '../../../utils/Logger';
 import type { CharacterObject, CharacterStepEvents } from '../../character/CharacterTypes';
+import type { AnimationData } from '../AnimationTypes';
 import type { CompiledAnimGraph } from './AnimGraphCompile';
 import { ANIM_VALUE_KIND, type AnimGraphInstance } from './AnimGraphSeam';
+import { mountOnCharacter } from './CharacterMount';
 
 /**
  * The Facts the character's source fills, each name with the type a graph declares it as:
@@ -154,16 +156,22 @@ export const createCharacterFactSource = (
 /**
  * Binds the character a create has put on an instance's root (`characterRoot`) as its fact
  * source, once it's there (a scene JSON's character, whose body is made after its visual's
- * graph): one lookup an evaluation until then, the Facts at their defaults meanwhile.
+ * graph), and mounts the instance on its body: one lookup an evaluation until then, the Facts at
+ * their defaults meanwhile.
  * @internal
  */
-export const bindRootCharacter = (world: ECSWorld, instance: AnimGraphInstance) => {
+export const bindRootCharacter = (
+  world: ECSWorld,
+  data: AnimationData,
+  instance: AnimGraphInstance
+) => {
   const character = world.getComponent(instance.characterRoot, ComponentType.CHARACTER);
   if (!character) return;
   instance.characterRoot = -1;
   const { source, problems } = createCharacterFactSource(instance.graph, character);
   for (const problem of problems) lwarn(`animation graph of "${character.id}": ${problem}.`);
   instance.character = source;
+  mountOnCharacter(data, character, instance.mount);
 };
 
 /** The shown step clock and a step's length */

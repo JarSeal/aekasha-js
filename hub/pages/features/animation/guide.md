@@ -507,10 +507,13 @@ code, and the graph may declare others for your code to set. In code, `setAnimat
 `character` option (the [`createDynamicCharacter`](api:createDynamicCharacter) result's
 `character`) does the same for any instance.
 
-::: note The visual's offset
+::: note The visual's mount
 A character's body is placed by its capsule's centre and faces +x, where a mannequin stands on its
-feet and faces +z. Until a character's visual takes an offset of its own, move the skinned meshes
-inside the visual's group: the showcase puts them half the height down and a quarter turn round.
+feet and faces +z. A character's graph mounts its visual on the body by itself: the skinned meshes
+half the body's height down, a quarter turn round, and scaled from the rig's rest height to the
+body's height. A character asset's `animation.mount` (or `setAnimationGraphAsync`'s `mount`)
+changes any of the three (`scale: 1` keeps the rig's own size), and
+[`setAnimationMount`](api:setAnimationMount) places any animated instance's meshes in its root.
 :::
 
 ## Bones: sockets and attachments

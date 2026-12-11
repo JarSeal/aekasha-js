@@ -21,11 +21,13 @@ export {
   stopClip,
 } from './AnimationPlayer';
 export type { CrossFadeOptions, PlayClipOptions, StopClipOptions } from './AnimationPlayer';
+export { setAnimationMount } from './AnimationMount';
 export type {
   AnimationClipEvent,
   AnimationClipRef,
   AnimationData,
   AnimationLoop,
+  AnimationMount,
   AnimationRig,
 } from './AnimationTypes';
 export {

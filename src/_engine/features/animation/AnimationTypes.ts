@@ -172,6 +172,62 @@ export type AnimationData = {
    * @internal
    */
   graph?: AnimGraphInstance | null;
+  /** How tall its skinned meshes stand at the rig's rest pose above the root's origin (their
+   * rest box's top), metres; 0 without skins. A character's mount fits it to the body's height. */
+  readonly restHeight: number;
+  /**
+   * Where its skinned meshes sit in the root (its mount and drift), written into their
+   * transforms when it changes; none (null or left out) leaves them where they are.
+   * @internal
+   */
+  presentation?: AnimationPresentation | null;
+};
+
+/**
+ * `AnimationPresentation.values`' slots: the mount (where the rig's origin sits in the root, its
+ * turn about the root's y, positive left, and its uniform scale) and the drift over it (a move and
+ * a turn the presentation adds frame to frame: a turn in place's lag, a step's smoothing).
+ * @internal
+ */
+export const PRESENTATION = {
+  X: 0,
+  Y: 1,
+  Z: 2,
+  YAW: 3,
+  SCALE: 4,
+  DRIFT_X: 5,
+  DRIFT_Y: 6,
+  DRIFT_Z: 7,
+  DRIFT_YAW: 8,
+} as const;
+
+// p380 D6
+/**
+ * An instance's skinned meshes' place in its root: the only way its visual may leave
+ * the root (a character's body); the evaluator writes it into the meshes when `dirty`.
+ * @internal
+ */
+export type AnimationPresentation = {
+  /** {@link PRESENTATION}'s slots. */
+  readonly values: Float64Array;
+  /** Changed since it was last written. */
+  dirty: boolean;
+};
+
+/**
+ * Where an animated instance's skinned meshes sit in its root (`setAnimationMount`, or
+ * `setAnimationGraphAsync`'s `mount`): a rig whose origin is its feet and whose forward is +z
+ * placed on a body whose origin is its centre and whose forward another axis. A field left out is
+ * 0 (`scale` 1), or for a character's graph its body's (down half its height, a quarter turn
+ * from +z to the body's +x, scaled from the rig's rest height to the body's height).
+ */
+export type AnimationMount = {
+  /** Where the rig's origin sits in the root, metres. */
+  offset?: { x: number; y: number; z: number };
+  /** Its turn about the root's y, radians, positive left (+z towards +x). */
+  yaw?: number;
+  /** Its uniform scale. */
+  scale?: number;
 };
 
 /**

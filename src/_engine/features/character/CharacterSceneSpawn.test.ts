@@ -272,7 +272,14 @@ describe("a scene's characters (p846 Phase 3)", () => {
       ])
     );
     expect(fns.spawnParams).toEqual([
-      { id: 'crate', group: true, material: 'p846Mat', entityOpts: { appId: 'crateMan' } },
+      {
+        id: 'crate',
+        group: true,
+        material: 'p846Mat',
+        castShadow: true,
+        receiveShadow: true,
+        entityOpts: { appId: 'crateMan' },
+      },
     ]);
     expect(getCharacterById('crateMan')?.entityId).toBe(world.getEntityIdByAppId('crateMan'));
   });

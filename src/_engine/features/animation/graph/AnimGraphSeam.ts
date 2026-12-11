@@ -3,7 +3,12 @@
 // evaluator reaches through `getAnimGraphRuntime`, as the instance spawn's chunk is reached through
 // `setAnimationRuntime`. Types and a setter: a scene without a graph loads none of the runtime.
 import type { ECSWorld } from '../../../kernel/ecs/ECS';
-import type { AnimationClipRef, AnimationData, ClipPlayback } from '../AnimationTypes';
+import type {
+  AnimationClipRef,
+  AnimationData,
+  AnimationMount,
+  ClipPlayback,
+} from '../AnimationTypes';
 import type { CompiledAnimGraph, CompiledAnimLayer } from './AnimGraphCompile';
 import type { CharacterObject } from '../../character/CharacterTypes';
 import type { AnimGraphDef, BoneRoleMap, ClipSetDef } from './AnimGraphTypes';
@@ -134,9 +139,11 @@ export type AnimGraphInstance = {
   readonly streamName: string;
   /** The rig's bone per role it was attached with (its masks' and its notifies' roles). */
   readonly roles: BoneRoleMap | undefined;
-  /** The scale its visual shows its rig at (1 unscaled): a speed match takes its clips' speeds ×
-   * it. */
+  /** The scale its visual shows its rig at (its mount's, 1 unscaled): a speed match takes its
+   * clips' speeds × it. */
   visualScale: number;
+  /** The mount the attach gave: over a character's derived one when its character binds. */
+  readonly mount: AnimationMount | undefined;
   /** Start from the current values at the next evaluation: every layer in its entry AnimState,
    * its rows run without fades (a new graph, or one shown again after it was hidden). */
   needsSettle: boolean;
@@ -159,6 +166,9 @@ export type AnimGraphAttachOptions = {
   character?: CharacterObject;
   /** Without `character`: the entity whose `CHARACTER` fills them once it's there (-1: none). */
   characterRoot?: number;
+  /** Where its skinned meshes sit in the root: over the character's body's (once it's bound), or
+   * the mount itself without a character; neither leaves the instance's as it is. */
+  mount?: AnimationMount;
 };
 
 /**

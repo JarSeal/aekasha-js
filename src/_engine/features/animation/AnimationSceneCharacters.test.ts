@@ -36,6 +36,7 @@ import { physicsSceneHooks } from '../physics/PhysicsFeature';
 import { createPhysicsWorld, initPhysics } from '../physics/PhysicsWorld';
 import { attachSceneCharacterGraphsAsync } from './AnimationSceneSpawn';
 import { animationSystem, getAnimationInstances, setAnimationRuntime } from './AnimationSystem';
+import { PRESENTATION } from './AnimationTypes';
 import { getAnimState } from './graph/AnimGraphApi';
 import { graphTestRuntime } from './graph/AnimGraphTestRig';
 
@@ -67,7 +68,7 @@ const SCENE = {
       id: 'animatedMan',
       controller: { kind: 'DYNAMIC_CHARACTER' },
       visual: { mesh: 'animated', __imported: true },
-      animation: { graph: 'walk', clipSets: ['base'] },
+      animation: { graph: 'walk', clipSets: ['base'], mount: { scale: 0.5 } },
     },
   ],
   animGraphs: [
@@ -125,6 +126,13 @@ test("a scene's character gets its graph, its Facts from its state once it's mad
   expect(instance.graph?.character?.character.id).toBe('animatedMan');
   expect(instance.graph?.characterRoot).toBe(-1);
   expect(getAnimState(entityId, 'base')).toBe('idle');
+  // Mounted on its body as it's bound: half the default 1.6 m down, a quarter turn, the asset's
+  // scale over the fit
+  const mount = instance.presentation!.values;
+  expect(mount[PRESENTATION.Y]).toBeCloseTo(-0.8);
+  expect(mount[PRESENTATION.YAW]).toBeCloseTo(Math.PI / 2);
+  expect(mount[PRESENTATION.SCALE]).toBe(0.5);
+  expect(instance.graph?.visualScale).toBe(0.5);
   expect(fns.lerror).not.toHaveBeenCalled();
   characterSceneHooks.exit?.(undefined);
   world.clearWorld();

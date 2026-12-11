@@ -58,18 +58,6 @@ const LABEL_Z = 0.8;
 const TITLE_SIZE = 0.3;
 const TITLE_Z = 1.6;
 
-/** The JSON character's capsule's half height (its config's `height` over 2): its body's origin
- * above its feet */
-const CHARACTER_HALF_HEIGHT = 0.9;
-/** A stand-in for p380 D6's presentation root offset (p385 builds it): a character's body origin
- * is its capsule's centre and its forward +x at yaw 0, a mannequin's origin its feet and its
- * forward +z, so its skinned meshes go down by the half height and turn a quarter left in its
- * group */
-const CHARACTER_MESH_POSE = {
-  pos: { x: 0, y: -CHARACTER_HALF_HEIGHT, z: 0 },
-  rot: { x: 0, y: Math.SQRT1_2, z: 0, w: Math.SQRT1_2 },
-};
-
 /** The library the player row's clips are in */
 const LIBRARY = 'ualHumanoid';
 const libraryClip = (name: string) => ({ importId: LIBRARY, name });
@@ -225,7 +213,6 @@ const showSceneCharacter = (row: ShowcaseRow, index: number, visit: Visit) => {
     );
     return;
   }
-  for (const meshId of instance.meshEntityIds) world.setTransform(meshId, CHARACTER_MESH_POSE);
   visit.graphRow.addCharacter(index, entityId, label);
   visit.removers.push(startShowcaseRunner(world, characterId));
 };
