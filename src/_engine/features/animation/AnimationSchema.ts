@@ -480,6 +480,14 @@ const ClipWithMetadataSchema = z
             .max(1)
             .optional()
             .describe("The clip's weight it needs to be told (default 0: any weight over 0)."),
+          /** The bone it happens at: a bone name, or a role on a graph with a role map. */
+          bone: z
+            .string()
+            .min(1)
+            .optional()
+            .describe(
+              "The bone it happens at (a foot): a bone name, or a role (LEFT_FOOT) on a graph's instance with a role map; the event's boneIndex."
+            ),
         })
       )
       .optional()

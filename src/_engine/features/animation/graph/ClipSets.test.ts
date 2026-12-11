@@ -312,6 +312,33 @@ describe("the clips' markers and notifies", () => {
     off();
   });
 
+  test("a notify's bone is a bone name or a role of the instance's role map", async () => {
+    const told: string[] = [];
+    const off = onAnimationNotify(({ notify, weight, boneIndex }) =>
+      told.push(`${notify} ${weight} ${boneIndex}`)
+    );
+    const stepping = defineClipSet({
+      clips: {
+        walk: {
+          clip: 'walk',
+          notifies: [
+            { name: 'swing', time: 0.2, bone: 'arm' },
+            { name: 'step', time: 0.6, bone: 'LEFT_FOOT' },
+          ],
+        },
+      },
+    });
+    await attach({
+      clips: { idle: 'idle' },
+      clipSets: { base: stepping },
+      roles: { LEFT_FOOT: 'leg' },
+    });
+    setAnimationFact(entityId, 'go', true);
+    run(4);
+    expect(told).toEqual([`swing 1 ${ARM}`, `step 1 ${LEG}`]);
+    off();
+  });
+
   test("a set's importId names its clips' metadata", () => {
     registerClipSetMetadata(
       [

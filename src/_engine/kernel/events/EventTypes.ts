@@ -1,10 +1,14 @@
 // The engine events' types (p379 E2, E4, E6): the channel map the engine, the toolkit and the
 // app merge their channels into, and a channel's handle. The functions are EventChannel.ts'.
+// The engine's channels name their features' event types (types only: the kernel imports no
+// feature code, p612 D2); the stage each fires at is `kernel/events/CLAUDE.md`'s table.
+import type { AnimationNotifyEvent } from '../../features/animation/AnimationNotifies';
+import type { AnimationClipEvent } from '../../features/animation/AnimationTypes';
 
 /**
- * The event channels by name, each name's event type: the engine declares its own here, the
- * toolkit and the app add theirs by declaration merging. A name is `<owner>.<event>`: a feature's
- * id (`animation.notify`), `toolkit.<…>` or `app.<…>`.
+ * The event channels by name, each name's event type: the engine declares its own here (its
+ * features' events), the toolkit and the app add theirs by declaration merging. A name is
+ * `<owner>.<event>`: a feature's id (`animation.notify`), `toolkit.<…>` or `app.<…>`.
  * @example
  * ```ts
  * declare module 'aekasha' {
@@ -14,8 +18,14 @@
  * }
  * ```
  */
-// eslint-disable-next-line @typescript-eslint/no-empty-object-type -- the declaration merging target
-export interface EngineEventMap {}
+export interface EngineEventMap {
+  /** A clip's notify passed (`animation()`; `onAnimationNotify`), told after the frame's clip
+   * events. */
+  'animation.notify': AnimationNotifyEvent;
+  /** A clip's loop or end (`animation()`; `onAnimationClipEvent`), told once every instance of the
+   * frame is posed. */
+  'animation.clipEvent': AnimationClipEvent;
+}
 
 /** Any channel name the program knows: the engine's and every merged one. */
 export type EventChannelName = keyof EngineEventMap & string;

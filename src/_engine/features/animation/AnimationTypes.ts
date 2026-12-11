@@ -218,6 +218,10 @@ export type ClipPlayback = {
   /** A `ONCE` clip at its end, holding its last pose. */
   ended: boolean;
   readonly values: Float64Array;
+  /** Its notifies' bone indices in the instance's rig (-1: none or missing), resolved on the
+   * first notify told from `notifyBonesOf`, the list's `bones` then (a registration replaces it). */
+  notifyBones: Int32Array | null;
+  notifyBonesOf: readonly (string | null)[] | null;
   /** An animation graph's playback in a synced AnimState: its clip's map to the group's position
    * (null: its markers don't make one, it plays on the AnimState's phase as one cycle). */
   syncMap?: SyncMap | null;
@@ -235,6 +239,10 @@ export type ClipNotifyList = {
   minWeights: Float64Array;
   /** Each notify's name. */
   names: string[];
+  /** Each notify's name's id (`getAnimationNotifyId`). */
+  ids: Int32Array;
+  /** Each notify's bone, a bone name or a role (null: none). */
+  bones: (string | null)[];
 };
 
 /**

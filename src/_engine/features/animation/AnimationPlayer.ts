@@ -6,6 +6,13 @@
 // `getAnimationRuntime`: an instance exists only once that chunk is loaded.
 import type * as THREE from 'three/webgpu';
 import { getECSWorld, type ECSWorld } from '../../kernel/ecs/ECS';
+import {
+  emitEvent,
+  getEventChannel,
+  hasEventListeners,
+  onEvent,
+} from '../../kernel/events/EventChannel';
+import type { EventChannel } from '../../kernel/events/EventTypes';
 import { ComponentType } from '../../kernel/ecs/ECSCoreComponents';
 import { lwarn } from '../../utils/Logger';
 import type {
@@ -75,7 +82,9 @@ export type StopClipOptions = {
   world?: ECSWorld;
 };
 
-const listeners: ((event: Readonly<AnimationClipEvent>) => void)[] = [];
+let clipEventChannel: EventChannel<'animation.clipEvent'> | undefined;
+/** The clip events' channel, made on first use */
+const getClipEventChannel = () => (clipEventChannel ??= getEventChannel('animation.clipEvent'));
 
 /** The instance's data, or undefined with a warning */
 const getInstance = (entityId: number, world: ECSWorld | undefined, caller: string) => {
@@ -129,6 +138,8 @@ const createPlayback = (data: AnimationData, ref: AnimationClipRef, caller: stri
     stopping: false,
     ended: false,
     values,
+    notifyBones: null,
+    notifyBonesOf: null,
   };
   return playback;
 };
@@ -368,32 +379,27 @@ export const getBoneWorldMatrix = (
 
 /**
  * Listens to the clips' events (a loop's wrap, a `ONCE` clip's end), told after the animation
- * system has posed every instance of the frame.
+ * system has posed every instance of the frame. The `animation.clipEvent` event channel's
+ * listener (`onEvent` with an `entityId` hears one instance's).
  * @returns the remover
  * @remarks The event object is reused: read it in the call, copy what you keep. A listener may
  * play, stop or seek clips.
  */
-export const onAnimationClipEvent = (listener: (event: Readonly<AnimationClipEvent>) => void) => {
-  listeners.push(listener);
-  return () => {
-    const index = listeners.indexOf(listener);
-    if (index >= 0) listeners.splice(index, 1);
-  };
-};
+export const onAnimationClipEvent = (listener: (event: Readonly<AnimationClipEvent>) => void) =>
+  onEvent(getClipEventChannel(), listener);
 
 /**
  * Whether anything listens to the clips' events (the evaluator queues none otherwise).
  * @internal
  */
-export const hasAnimationClipListeners = () => listeners.length > 0;
+export const hasAnimationClipListeners = () => hasEventListeners(getClipEventChannel());
 
 /**
  * Tells the listeners of a clip event.
  * @internal
  */
 export const emitAnimationClipEvent = (event: Readonly<AnimationClipEvent>) => {
-  // Backwards: a listener may remove itself
-  for (let i = listeners.length - 1; i >= 0; i--) listeners[i]?.(event);
+  emitEvent(getClipEventChannel(), event);
 };
 
 /**

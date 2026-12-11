@@ -1,8 +1,16 @@
 // Clip notifies (p382 Phase 3 step 4): names at times of a clip (a footstep, a hand's contact),
 // told as a playing clip passes them, for the presentation (a sound, a decal, a particle; never
 // the simulation, which runs on the step clock). Registered from code per clip, or by a clip set
-// that names them (`graph/ClipSets.ts`' `registerClipSetMetadata`). Part of the install: the registry, the listeners and the crossing
-// test, which the evaluator (`AnimationEvaluate.ts`) runs per playback.
+// that names them (`graph/ClipSets.ts`' `registerClipSetMetadata`): the registry, the names' ids,
+// the crossing test, which the evaluator (`AnimationEvaluate.ts`) runs per playback, and the
+// kernel's `animation.notify` event channel they're told on (p379).
+import {
+  emitEvent,
+  getEventChannel,
+  hasEventListeners,
+  onEvent,
+} from '../../kernel/events/EventChannel';
+import type { EventChannel } from '../../kernel/events/EventTypes';
 import type { ClipNotifyList } from './AnimationTypes';
 
 /** A notify of {@link registerClipNotifies}: a name at a time of the clip. */
@@ -14,14 +22,25 @@ export type ClipNotify = {
   /** The clip's weight it needs to be told (default 0: any weight over 0), so a clip fading out
    * of a crossfade, or a minor one of a blend, doesn't step twice. */
   minWeight?: number;
+  /** The bone it happens at (a foot): a bone name, or a role (`LEFT_FOOT`) on an instance whose
+   * animation graph has a role map. The event's `boneIndex`. */
+  bone?: string;
 };
 
 /** A notify passed, as {@link onAnimationNotify}'s listener is told it. */
 export type AnimationNotifyEvent = {
-  /** The notify's name. */
+  /** The notify's name (the same string each time). */
   notify: string;
+  /** The name's number ({@link getAnimationNotifyId}): compare these. */
+  notifyId: number;
   /** Its time in the clip, in seconds from its start. */
   time: number;
+  /** The clip's share of the pose when told, 0-1 (its weight in the player; layer weight ×
+   * AnimState weight × blend weight in a graph): a volume. */
+  weight: number;
+  /** Its bone's index in the instance's rig, -1 without one: its position is
+   * {@link getBoneWorldMatrix}'s. */
+  boneIndex: number;
   /** The instance's entity (its `ANIMATION` root). */
   entityId: number;
   /** The import the clip is from. */
@@ -31,9 +50,37 @@ export type AnimationNotifyEvent = {
 };
 
 const lists = new Map<string, ClipNotifyList>();
-const listeners: ((event: Readonly<AnimationNotifyEvent>) => void)[] = [];
+const notifyIds = new Map<string, number>();
 
 const EMPTY_TIMES = new Float64Array(0);
+const EMPTY_IDS = new Int32Array(0);
+
+let channel: EventChannel<'animation.notify'> | undefined;
+/** The notifies' channel, made on first use */
+const getNotifyChannel = () => (channel ??= getEventChannel('animation.notify'));
+
+/**
+ * A notify name's number, the same for every clip naming it: a listener compares an event's
+ * `notifyId` with it rather than the name. Given out on a name's first use (here or by a
+ * registration), and kept.
+ * @example
+ * ```ts
+ * import { getAnimationNotifyId, onAnimationNotify } from 'aekasha/animation';
+ *
+ * const footLeft = getAnimationNotifyId('footL');
+ * const off = onAnimationNotify(({ notifyId, weight }) => {
+ *   if (notifyId === footLeft) console.log('left foot', weight);
+ * });
+ * ```
+ */
+export const getAnimationNotifyId = (name: string) => {
+  let id = notifyIds.get(name);
+  if (id === undefined) {
+    id = notifyIds.size;
+    notifyIds.set(name, id);
+  }
+  return id;
+};
 
 /**
  * The notify list of a clip, made empty on first use and kept: a playback holds it, so a later
@@ -44,7 +91,7 @@ export const getClipNotifyList = (importId: string, clip: string): ClipNotifyLis
   const key = `${importId}\n${clip}`;
   let list = lists.get(key);
   if (!list) {
-    list = { times: EMPTY_TIMES, minWeights: EMPTY_TIMES, names: [] };
+    list = { times: EMPTY_TIMES, minWeights: EMPTY_TIMES, names: [], ids: EMPTY_IDS, bones: [] };
     lists.set(key, list);
   }
   return list;
@@ -62,8 +109,8 @@ export const getClipNotifyList = (importId: string, clip: string): ClipNotifyLis
  * import { onAnimationNotify, registerClipNotifies } from 'aekasha/animation';
  *
  * registerClipNotifies({ importId: 'ualHumanoid', name: 'Walk_Fwd_Loop' }, [
- *   { name: 'footLeft', time: 0.1, minWeight: 0.5 },
- *   { name: 'footRight', time: 0.63, minWeight: 0.5 },
+ *   { name: 'footLeft', time: 0.1, minWeight: 0.5, bone: 'foot_l' },
+ *   { name: 'footRight', time: 0.63, minWeight: 0.5, bone: 'foot_r' },
  * ]);
  * const off = onAnimationNotify(({ notify, entityId }) => playFootstep(entityId, notify));
  * ```
@@ -77,6 +124,8 @@ export const registerClipNotifies = (
   list.times = Float64Array.from(sorted, ({ time }) => time);
   list.minWeights = Float64Array.from(sorted, ({ minWeight }) => minWeight ?? 0);
   list.names = sorted.map(({ name }) => name);
+  list.ids = Int32Array.from(sorted, ({ name }) => getAnimationNotifyId(name));
+  list.bones = sorted.map(({ bone }) => bone ?? null);
 };
 
 /** Removes a clip's notifies ({@link registerClipNotifies}). */
@@ -87,32 +136,27 @@ export const unregisterClipNotifies = (clip: { importId: string; name: string })
 /**
  * Listens to the clips' notifies, told after the animation system has posed every instance of
  * the frame, in the presentation's time (the animation clock): for sounds, decals and particles,
- * never the simulation.
+ * never the simulation. The `animation.notify` event channel's listener (`onEvent` with an
+ * `entityId` hears one instance's).
  * @returns the remover
  * @remarks The event object is reused: read it in the call, copy what you keep. A listener may
  * play, stop or seek clips.
  */
-export const onAnimationNotify = (listener: (event: Readonly<AnimationNotifyEvent>) => void) => {
-  listeners.push(listener);
-  return () => {
-    const index = listeners.indexOf(listener);
-    if (index >= 0) listeners.splice(index, 1);
-  };
-};
+export const onAnimationNotify = (listener: (event: Readonly<AnimationNotifyEvent>) => void) =>
+  onEvent(getNotifyChannel(), listener);
 
 /**
  * Whether anything listens to the notifies (the evaluator tests none otherwise).
  * @internal
  */
-export const hasAnimationNotifyListeners = () => listeners.length > 0;
+export const hasAnimationNotifyListeners = () => hasEventListeners(getNotifyChannel());
 
 /**
  * Tells the listeners of a notify.
  * @internal
  */
 export const emitAnimationNotify = (event: Readonly<AnimationNotifyEvent>) => {
-  // Backwards: a listener may remove itself
-  for (let i = listeners.length - 1; i >= 0; i--) listeners[i]?.(event);
+  emitEvent(getNotifyChannel(), event);
 };
 
 /**

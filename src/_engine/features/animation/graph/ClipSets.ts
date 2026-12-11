@@ -209,6 +209,8 @@ const createGraphPlayback = (
     stopping: false,
     ended: false,
     values,
+    notifyBones: null,
+    notifyBonesOf: null,
   };
 };
 

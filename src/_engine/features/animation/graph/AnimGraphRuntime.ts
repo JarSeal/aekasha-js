@@ -247,6 +247,7 @@ const attach: AnimGraphRuntime['attach'] = (data, def, opts) => {
     slots,
     playbackCache,
     streamName: `anim:${character?.id ?? opts.id ?? data.importId}`,
+    roles,
     needsSettle: true,
   };
   data.player.playbacks.length = 0;
@@ -467,6 +468,7 @@ const runRows = (
  * one clip phase to the next */
 const queueClipEvents = (
   playback: ClipPlayback,
+  data: AnimationData,
   entityId: number,
   isListening: boolean,
   isNotifying: boolean
@@ -489,7 +491,7 @@ const queueClipEvents = (
       notifySpan[NOTIFY_SPAN.TO] = start + (to - from) * duration;
       notifySpan[NOTIFY_SPAN.PERIOD] = passes * duration;
     }
-    queueNotifies(entityId, playback);
+    queueNotifies(entityId, playback, data);
   }
   if (!isListening) return;
   if (loop === 'ONCE') {
@@ -502,6 +504,7 @@ const queueClipEvents = (
 /** A layer's fades, phases and time in its AnimState advanced by `syncNumbers[DT]`, its clips'
  * notifies and events queued */
 const advanceLayer = (
+  data: AnimationData,
   instance: AnimGraphInstance,
   layer: AnimLayerInstance,
   entityId: number,
@@ -567,7 +570,7 @@ const advanceLayer = (
         syncNumbers[SYNC_NUMBER.PHASE] = to;
         toClipPhase(state, playback);
         clipSpan[1] = syncNumbers[SYNC_NUMBER.PHASE];
-        queueClipEvents(playback, entityId, isListening, isNotifying);
+        queueClipEvents(playback, data, entityId, isListening, isNotifying);
       }
     }
   }
@@ -689,7 +692,7 @@ const evaluate: AnimGraphRuntime['evaluate'] = (
     const layer = layers[l];
     // A held layer keeps the AnimState the debugger forced
     if (isSettling && layer.values[LAYER_VALUE.HELD] === 0) restartLayer(instance, layer);
-    else advanceLayer(instance, layer, entityId, isListening, isNotifying);
+    else advanceLayer(data, instance, layer, entityId, isListening, isNotifying);
     runRows(instance, layer, isSettling ? SETTLE_ROWS : 1, isSettling);
     if (l === 0 || getLayerWeight(instance, layer) > 0) {
       sampleLayer(data, instance, layer, l === 0);
