@@ -285,6 +285,14 @@ As built (so far):
   text filters, Clear, Copy as JSON, one line a record). Saved in `AEK_debugEvents`: `recording`,
   `recordChannels`. Checked by hand on `animationShowcase` (WebGL, SwiftShader): the channels, a
   Record press adding the recorder's listener, the listeners' sites, the notifies recorded.
+- **Item 2, the stats source** (`events`, "Events" under the Overview's App rows): "142 told/s · 4 of
+  6 channels heard · 0.04 ms": listener calls a second (events are sparse, often under one a
+  frame, so a second, not animation's per-frame means), the channels with a listener of those
+  made, the listeners' ms a frame, each since the last read (the first read after a hold only
+  starts). Its own hold and last stats (`sumEventStats`, `formatEventStats` in
+  `_dbg__EventsTabData.ts`), beside the tab's. Debug env only: the stats count in the debug
+  env's dispatch, so in prod test mode it would read zeros. `_dbg__EventsDebug.ts` is the module
+  the boot's loader calls (`_registerEventsDebug`: the tab, the source; items 3-5 register there).
 
 ### Phase 4: The example
 

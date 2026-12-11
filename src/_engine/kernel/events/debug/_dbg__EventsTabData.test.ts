@@ -5,10 +5,13 @@ import type { EventRecord } from './_dbg__EventRecorder';
 import {
   createEventChannelRow,
   filterEventRecords,
+  formatEventStats,
   formatListenerSite,
   parseListenerSite,
+  sumEventStats,
   toSourcePath,
   updateEventChannelRow,
+  type EventStatsFigures,
 } from './_dbg__EventsTabData';
 
 declare module '../EventTypes' {
@@ -49,6 +52,51 @@ describe("the Events tab's channel rows", () => {
     updateEventChannelRow(row, any, prev, 0, 0);
     expect(row.perSecond).toBeNull();
     removers.forEach((remove) => remove());
+  });
+});
+
+describe('the events stats source', () => {
+  /** A channel as the sum reads it: its stats and its listener count */
+  const channel = (emitted: number, told: number, ms: number, listenerCount: number) =>
+    ({ stats: Float64Array.of(emitted, told, ms), listenerCount }) as unknown as EventChannel;
+  const out = (): EventStatsFigures => ({
+    emittedPerSecond: 0,
+    toldPerSecond: 0,
+    heard: 0,
+    channels: 0,
+    msPerFrame: 0,
+  });
+
+  it("sums the channels' change since the last read, a new channel's from 0", () => {
+    const a = channel(10, 30, 0.6, 2);
+    const b = channel(0, 0, 0, 0);
+    const prev = new Map<EventChannel, Float64Array>();
+    const figures = sumEventStats([a, b], prev, 500, 30, out());
+    expect(figures).toEqual({
+      emittedPerSecond: 20,
+      toldPerSecond: 60,
+      heard: 1,
+      channels: 2,
+      msPerFrame: 0.02,
+    });
+    a.stats.set([15, 40, 0.9]);
+    const c = channel(4, 4, 0.3, 1);
+    sumEventStats([a, b, c], prev, 1000, 60, figures);
+    expect(figures.emittedPerSecond).toBe(9);
+    expect(figures.toldPerSecond).toBe(14);
+    expect(figures.heard).toBe(2);
+    expect(figures.channels).toBe(3);
+    expect(figures.msPerFrame).toBeCloseTo(0.01);
+    sumEventStats([a], prev, 0, 0, figures);
+    expect(figures).toMatchObject({ emittedPerSecond: 0, toldPerSecond: 0, msPerFrame: 0 });
+  });
+
+  it('writes the Overview row: told a second, the channels heard, the ms a frame', () => {
+    const figures = { ...out(), toldPerSecond: 142.4, heard: 4, channels: 6, msPerFrame: 0.0412 };
+    expect(formatEventStats(figures)).toBe('142 told/s · 4 of 6 channels heard · 0.04 ms');
+    expect(formatEventStats({ ...figures, toldPerSecond: 7.56 })).toBe(
+      '7.6 told/s · 4 of 6 channels heard · 0.04 ms'
+    );
   });
 });
 

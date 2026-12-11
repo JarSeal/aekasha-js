@@ -16,12 +16,13 @@ export type EventChannelRow = {
   domain: string;
   /** The channel's own listeners. */
   listeners: number;
-  /** The entities' listeners, and how many entities have one. */
+  /** The entities' listeners. */
   entityListeners: number;
+  /** The entities with a listener of their own. */
   entities: number;
-  /** Events a second and the listeners' ms a frame since the last refresh (null before a second
-   * read). */
+  /** Events a second since the last refresh (null before a second read). */
   perSecond: number | null;
+  /** The listeners' ms a frame since the last refresh (null before a second read). */
   msPerFrame: number | null;
 };
 
@@ -175,3 +176,67 @@ export const filterEventRecords = (
   }
   return kept;
 };
+
+/**
+ * The `events` stats source's figures: events and listener calls a second, the channels heard
+ * (one listener or more) of those made, and the listeners' ms a frame.
+ * @internal
+ */
+export type EventStatsFigures = {
+  /** Events emitted a second. */
+  emittedPerSecond: number;
+  /** Listener calls a second. */
+  toldPerSecond: number;
+  /** The channels with a listener now. */
+  heard: number;
+  /** The channels made so far. */
+  channels: number;
+  /** The listeners' ms a frame. */
+  msPerFrame: number;
+};
+
+/**
+ * Sums every channel's stats' change since `prev` (over `elapsedMs` and `frames`) into `out`, and
+ * keeps each channel's stats in `prev` for the next; a channel new to `prev` counts from 0 (the
+ * stats are zeroed at their first hold, and a channel made since has counted from its start).
+ * @internal
+ */
+export const sumEventStats = (
+  channels: readonly EventChannel[],
+  prev: Map<EventChannel, Float64Array>,
+  elapsedMs: number,
+  frames: number,
+  out: EventStatsFigures
+) => {
+  let emitted = 0;
+  let told = 0;
+  let ms = 0;
+  let heard = 0;
+  for (const channel of channels) {
+    const { stats } = channel;
+    let last = prev.get(channel);
+    if (!last) prev.set(channel, (last = new Float64Array(stats.length)));
+    emitted += stats[EVENT_STAT.EMITTED] - last[EVENT_STAT.EMITTED];
+    told += stats[EVENT_STAT.TOLD] - last[EVENT_STAT.TOLD];
+    ms += stats[EVENT_STAT.MS] - last[EVENT_STAT.MS];
+    last.set(stats);
+    if (channel.listenerCount > 0) heard++;
+  }
+  const seconds = elapsedMs / 1000;
+  out.emittedPerSecond = seconds > 0 ? emitted / seconds : 0;
+  out.toldPerSecond = seconds > 0 ? told / seconds : 0;
+  out.heard = heard;
+  out.channels = channels.length;
+  out.msPerFrame = frames > 0 ? ms / frames : 0;
+  return out;
+};
+
+/** A rate: whole from 10 on, else with a decimal */
+const formatRate = (value: number) => (value >= 10 ? String(Math.round(value)) : value.toFixed(1));
+
+/**
+ * The Overview's text: "142 told/s · 4 of 6 channels heard · 0.04 ms".
+ * @internal
+ */
+export const formatEventStats = (figures: Readonly<EventStatsFigures>) =>
+  `${formatRate(figures.toldPerSecond)} told/s · ${figures.heard} of ${figures.channels} channels heard · ${figures.msPerFrame.toFixed(2)} ms`;
