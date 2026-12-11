@@ -339,6 +339,45 @@ describe("the clips' markers and notifies", () => {
     off();
   });
 
+  test("a notify's weight is its clip's share: told mid-crossfade at the AnimState's weight", async () => {
+    const fading = defineAnimGraph({
+      ...GRAPH,
+      layers: [
+        {
+          ...GRAPH.layers[0],
+          transitions: [{ from: 'idle', to: 'walk', when: 'go', duration: 1 }],
+        },
+      ],
+    });
+    const weights: number[] = [];
+    const walkWeights: number[] = [];
+    const off = onAnimationNotify(({ weight }) => {
+      weights.push(weight);
+      // The walk on top of the stack: its weight this frame
+      const { activeStates, activeWeights } = base();
+      const walk = [...activeStates].indexOf(1);
+      walkWeights.push(activeWeights[walk]);
+    });
+    expect(
+      await setAnimationGraphAsync(entityId, fading, {
+        clips: { idle: 'idle' },
+        clipSets: {
+          base: defineClipSet({
+            clips: { walk: { clip: 'walk', notifies: [{ name: 'step', time: 0.6 }] } },
+          }),
+        },
+      })
+    ).toBe(true);
+    run(1);
+    setAnimationFact(entityId, 'go', true);
+    run(4);
+    expect(weights).toHaveLength(1);
+    expect(weights[0]).toBeGreaterThan(0);
+    expect(weights[0]).toBeLessThan(1);
+    expect(weights[0]).toBeCloseTo(walkWeights[0], 10);
+    off();
+  });
+
   test("a set's importId names its clips' metadata", () => {
     registerClipSetMetadata(
       [
