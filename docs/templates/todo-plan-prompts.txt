@@ -586,9 +586,343 @@ An example player configuration:
 
 Browsers commonly require a user gesture before audio playback can start so we should tackle that somehow. Don't put audio processing in the physics worker. The audio feature should consume them on the main application side and update the audio graph. The browser's Web Audio API already has its own audio rendering infrastructure. AudioWorklet is available for custom processing when more control is needed.
 
-I would like to implement a similar pattern for custom effects (custom buses? What else could this include?) as TSL materials have. This means that developers could easily develop their own custom effects just like they would create a TSL material with a JSON file + a Typescript file. This modularity could be a big win for Aekasha.
+I would like to implement a similar pattern for custom effects (custom buses? What else could this include?) as TSL materials have. This means that developers could easily develop their own custom effects just like they would create a TSL material with a JSON file + a Typescript file (maybe this is optional as some effects could be just achieved with a JSON file). This modularity could be a big win for Aekasha.
 
 If you feel that there could be some beneficial features regarding this plan that are not mentioned here, please suggest them, or if they are small, go ahead and add them to the plan/plans.
+
+If for some reason this plan or some of its features can't or shouldn't be created with this specification or has some high risks of failing the implementation, notify immediately. You are allowed to change the naming of the plan or the header information if they are not well described, but please notify about this. I'd also introduce a higher-level music state manager.
+
+************************************
+
+
+Create "VFX features and composer" epic plan in docs/plans/p700_vfx-features-and-composer.md
+
+Category: VFX, Particle, Flipbook, Volumetric
+
+Note that this is a very big epic and several plans should be created.
+
+The VFX Manager should manage and coordinate effects. It should not own every technology that can contribute to an effect. Particles, flipbooks, volumetrics, decals, audio, post-processing and mesh animation should remain independently usable systems. The Composer should combine them into a single authored effect.
+
+**Overall architecture**
+I would divide the system into four layers (if you disagree on the architecture, please provide a reason and an alternative solution):
+
+VFX Composer (Authoring, sequencing, orchestration and reusable effect assets) [EVENTS, SEQUENCES, CONDITIONS, SUB-EFFECTS, PARAMETERS]
+       |
+       v
+- VFX Runtime (Effect instances, lifecycle, pooling, budgets, scheduling and coordination)
+- Effect Assets (JSON definitions, parameters, references, presets and implementation metadata)
+       |
+       v
+Independent runtime systems
+- Particles
+- Flipbooks
+- Volumetrics
+- Decals
+- Mesh animation
+- PostFX
+- Audio
+- Trails & beams
+
+The Composer is therefore not the particle system, the volumetric renderer or the animation system. It is an orchestration layer that tells those systems what to do and when. The independent runtime systems can also be used independently without the composer. For example, we might want a procedural foliage system (not yet implemented) to emit leaves, or a weather system (not yet implemented) to produce rain. Those systems shouldn't need to create a VFX Composer asset just to spawn particles. The same applies to volumetrics. Our skybox should be able to create and manage clouds directly, without depending on the VFX Manager. I would establish a common runtime contract, but keep the implementations independent.
+
+A possible structure (just an idea, but you can modify this as you feel):
+vfx/
+├── core/
+│   ├── VFXManager
+│   ├── VFXInstance
+│   ├── VFXRegistry
+│   ├── VFXPool
+│   └── VFXBudget
+│
+├── composer/
+│   ├── VFXComposer
+│   ├── VFXGraph
+│   └── VFXTimeline
+│
+├── particles/
+├── flipbooks/
+├── volumetrics/
+├── trails/
+└── ...
+
+The independent systems could be installed or imported separately. The Composer would simply depend on the interfaces and registries exposed by those systems.
+
+One particularly important distinction: an effect definition and an effect instance should be different things. A single explosion definition might have 50 active instances in a scene, each with its own position, parameters, random seed and lifecycle.
+
+**What should the Composer actually compose?**
+I would think of a VFX effect as a collection of coordinated actions rather than a single visual object. For example, a bullet hitting a concrete wall:
+
+Concrete bullet impact (Illustrative execution sequence):
+1. Impact event: Receives position, surface type, normal, incoming velocity and projectile information.
+2. Immediate visual response: Particle burst with concrete dust, sparks and small fragments.
+3. Surface mark: Spawn a bullet-hole decal aligned to the impact normal.
+4. Secondary effects: Smoke particles or a small smoke flipbook, depending on the material and impact strength.
+5. Audio: Play a concrete impact sound, potentially with randomized variations.
+6. Optional feedback: Trigger a small camera impulse or screen-space effect if appropriate.
+
+This is where the Composer becomes really useful: it can coordinate different systems while leaving their responsibilities separate. I would support at least these Composer operations:
+- Event = Start when an engine event occurs
+- Sequence = Run actions in order
+- Parallel = Run actions simultaneously
+- Delay = Wait before continuing
+- Random = Select a variation or branch
+- Condition = Branch based on input parameters
+- Spawn = Create a component or sub-effect
+- Parameter = Set or animate a parameter
+- Stop = Stop a component or sub-effect
+- Sub-effect = Reference another reusable VFX asset
+
+It should also support input parameters. For example, the bullet impact could receive surfaceType, impactVelocity, caliber and normal. The effect could then choose different particles, sounds and decals. This makes the effect reusable rather than creating a separate asset for every possible impact.
+
+**PostFX, light, camera, decal, mesh interfaces or events?**
+We already have PostFX as a completely separate rendering system (and of course we also have the other systems/managers), but we should expose them to the Composer through an interface or have it listen for an event to trigger it (or create a light or a mesh or an instanced mesh). For example:
+- Explosion → temporary bloom increase.
+- Explosion → screen flash.
+- Explosion → create light, increase its intensity and dispose.
+- Explosion → camera shake.
+- Explosion → chromatic aberration, if desired.
+The Composer can trigger these actions, but it should not implement them. The VFX manager should be also able to start, stop, sync, parametrize etc. animated meshes. The same logic should apply to sound/music or weather/wind (these might not yet be implemented). The weather/wind should be taken into consideration for all these systems (again if the weather/wind system hasn't been implemented yet, those should be an isolated input system for now with a comment that this will be further developed when the weather/wind system is implemented).
+
+**Particles: make them considerably more capable than simple sprites**
+Provide three particle simulation modes (if you think more of these types, then go ahead, add them):
+- GPU particles, high volume (For smoke, dust, rain, snow, debris and other large particle counts. Use GPU simulation where possible)
+- CPU simulated particles, collision capable and option to use multi-threading if found more performant (For sparks, fragments and debris that need collision, bouncing, friction and interaction with the environment)
+- Physics-backed particles, limited count or limited physics objects count but high volume per physics object (For a small number of important fragments that genuinely need rigid-body interaction)
+
+For the CPU simulated particles, I would use lightweight collision tests against the physics world, rather than creating a Rapier rigid body for every particle. For example:
+1. Simulate particle position and velocity.
+2. Perform a raycast or sphere cast along its movement.
+3. Detect collision.
+4. Reflect velocity using the collision normal.
+5. Apply restitution and friction.
+6. Optionally settle, die, or spawn another effect.
+This would be enough to create convincing sparks that bounce along the ground.
+
+We could also support different collision responses based on surface material. Sparks might bounce on metal, die quickly on concrete, and behave differently on water. Particle features I would want included (you can add more or give reasons if something shouldn't be implemented or should be implemented differently):
+- Spawn shapes = Point, sphere, box, cone, mesh surface, volume
+- Burst and continuous emission = Explosions versus rain
+- Sub-emitters = Particles spawn other particles on death or collision
+- Trails and ribbons = Sparks, magic, projectiles and smoke trails
+- Velocity over lifetime = Acceleration, drag and gravity
+- Color/size/rotation over lifetime = Essential artistic controls
+- Forces and attractors = Wind, turbulence, vortex and gravity
+- Collision = World, terrain, mesh and particle interaction
+- Soft particles = Fade intersections against scene depth
+- Flipbook animation = Animated particle textures
+- Mesh particles = Small debris, leaves, stones
+- Sorting and blending = Correct transparency and visual quality
+- Lighting = Particle response to scene lighting
+- LOD and budgets = Performance control
+
+I would also include a particle event system: particle collision, death, spawn and trigger events. These can feed back into the Composer. For instance, a spark particle could spawn a tiny secondary spark when it hits the ground. Soft particles should be part of the particle renderer, not a separate effect type. Typically, you compare the particle's depth against the scene depth texture and fade its opacity as it intersects nearby geometry. This avoids the harsh intersection line you often see with smoke and dust. I would design the renderer around the depth resources and render pipeline capabilities we have available, rather than assuming every material/render pass has access to a compatible depth texture (I don't know how this should be implemented, I will leave this to you to implement in a performant way).
+
+**Flipbooks**
+I would design the flipbook system around a few different asset types. A good example of the goal for these is Battlefront II – Layered Explosion (excellent breakdown of layered game VFX and I would want to achieve similar effects with Aekasha): https://simonschreibt.de/gat/battlefront-ii-layered-explosion/?utm_source=chatgpt.com
+
+Basic 2D flipbooks:
+- Sprite sheet with configurable rows and columns.
+- Frame rate and playback speed.
+- Looping, once, ping-pong.
+- Random starting frame.
+- Frame blending/interpolation.
+- Lifetime and opacity controls.
+- Camera-facing, axis-aligned or custom orientation.
+
+Advanced flipbooks:
+This is where you can get closer to the Battlefront-style effects.
+- Color/albedo frames.
+- Normal maps.
+- Depth maps.
+- Optional distortion or motion information.
+- Multiple view directions (view-dependent flipbooks).
+- Animated lighting and emissive intensity.
+- Frame interpolation.
+- Soft particle integration.
+A regular 2D flipbook always faces the camera, so a large explosion can look flat when viewed from the side. Multiple viewing directions or depth-aware techniques can help considerably.
+
+I would also want to introduce Blender import pipeline for this (a dedicated flipbook importer/baker workflow). A possible pipeline:
+
+Blender simulation (Smoke, fire, explosion, dust)
+       |
+       v
+Bake / render (Frames, alpha, optional depth and normals)
+       |
+       v
+Aekasha importer (Atlas generation, compression, metadata and validation)
+       |
+       v
+Flipbook asset (Reusable runtime asset for particles or Composer effects)
+
+Blender's volumetric simulations can also be exported as VDB sequences. However, I would not make the browser runtime depend on reading OpenVDB directly. Instead, use a build-time conversion process to generate the runtime textures or flipbook assets you need. I would want to support at least (please suggest or implement more if you see them a good addition):
+- Color + alpha flipbooks.
+- Color + alpha + depth.
+- Color + alpha + normal.
+- Multiple directional views.
+- High-resolution cinematic flipbooks.
+For explosions, consider storing the flipbook frames in texture arrays rather than relying exclusively on a single giant atlas. This can simplify frame addressing and avoid some atlas sampling issues. You can support both depending on the asset and renderer.
+
+**Volumetrics (share the renderer, not the ownership)**
+I want volumetrics for:
+- Clouds.
+- Smoke.
+- Steam.
+- Explosions.
+- Fog.
+- Dust.
+- Liquids.
+- Possibly fire and other emissive volumes.
+
+I want a standalone Volumetric System that can be used by both the Skybox and VFX Manager. I do not want the Skybox to create its clouds through the VFX Manager.
+- The Skybox owns cloud creation, placement, lifetime, weather and large-scale cloud behaviour.
+- The VFX Manager owns transient volumetric effects such as smoke, explosions and steam.
+- Both use the same Volumetric System for rendering and, where appropriate, simulation.
+
+I would not try to build one universal volumetric technique that handles everything equally well. Different effects have different requirements:
+- Procedural raymarched volumes = Clouds, fog and stylized smoke
+- 3D density textures = Baked smoke and detailed volumes
+- Animated 3D texture sequences = Smoke, fire and explosions
+- Sparse volume representation = Large or complex volumetric assets
+- Flipbooks = Cheaper approximations of smoke and explosions
+- Analytic primitives = Fog spheres, simple steam and localized clouds
+
+For WebGPU, we can implement volumetric raymarching through your rendering pipeline using 3D textures and compute resources where appropriate. However, real-time volumetric lighting, shadows and temporal reconstruction are expensive. I would introduce quality tiers early:
+- Low: procedural approximation or flipbook.
+- Medium: lower-resolution raymarching.
+- High: higher-resolution raymarching with lighting.
+- Cinematic: temporal accumulation, richer lighting and additional detail.
+Also think about temporal stability. Volumetric effects can flicker or look noisy when the camera moves. Temporal accumulation, jittered sampling and appropriate history management will eventually become important.
+
+For liquids, I would be more cautious. Volumetric smoke and clouds are fundamentally different from convincing liquid rendering. You may want a separate liquid rendering feature that shares some of the volume infrastructure, rather than trying to make every liquid effect a generic smoke volume.
+
+**Animated meshes (integrate, don't duplicate)**
+We already have an animation system. The VFX Manager should be able to start, stop, synchronize and parameterize animations, but it should not implement another animation runtime. There are, however, some animation-like features that do belong in VFX:
+- Procedural mesh deformation.
+- Animated mesh particles.
+- Vertex displacement.
+- Mesh-based trails.
+- Animated material parameters.
+- Dissolve effects.
+- UV scrolling.
+- Animated emissive effects.
+- Vertex shader effects.
+
+I would distinguish between two things:
+- Object animation: a robot arm moves, a chest opens, a character performs an action. This belongs to your animation system.
+- Visual effect animation: a mesh dissolves, a surface burns, an object emits animated energy, a mesh deforms during an explosion. This belongs to VFX/material/shader systems.
+
+The Composer can coordinate both. For example, an exploding machine might:
+1. Play a rigid animation that opens the machine.
+2. Trigger a particle burst.
+3. Start a mesh dissolve effect.
+4. Spawn smoke and fire.
+5. Play an audio cue.
+6. Trigger a camera impulse.
+All these systems should be independently reusable.
+
+**Sound and music**
+The VFX features will be implemented before the sound and music features are implemented. The Composer should be able to reference an audio cue or trigger an audio action, but the Audio Manager should own playback, spatialization, mixing, effects and lifecycle. For example, a bullet impact could trigger the general impact event, which starts a default visual and audio response. The Composer could then add more specific effects based on the surface material.
+
+**What else**
+There are a few capabilities I would consider essential for a production-quality VFX system:
+- Trails, beams and ribbons: projectiles, lasers, electricity, magic, sword trails, energy streams and flowing effects. These deserve a first-class renderer rather than being approximated with ordinary particles.
+- Shockwaves and distortion: radial rings, heat haze, refraction, water ripples and screen-space distortion. Some belong in scene rendering, others in PostFX.
+- Dynamic lights: an explosion can create a short-lived light, and sparks can contribute small emissive effects. Use a strict light budget and pooling; don't create unlimited real-time lights.
+- Environmental forces and fields: wind, turbulence, gravity, vortexes, attractors and directional forces. These can be shared by particles, foliage, clouds and other simulation systems.
+- Surface and material effects: dissolve, burn, wetness, scorch, snow accumulation, emissive pulses and damage overlays. These can be implemented through your material system and controlled by VFX.
+
+I would also build the following into the architecture from the beginning:
+- Pooling: reuse particle emitters, flipbook instances, decals and other short-lived objects.
+- Culling: camera frustum, distance and occlusion where appropriate.
+- LOD: switch between volumetrics, flipbooks and cheaper representations.
+- Budgets: maximum active particles, volumes, lights, decals and draw calls.
+- Deterministic seeds: reproducible random variations, especially for editor previews and potential networking.
+- Time control: pause, time scale, simulation speed and lifetime scaling.
+- Event callbacks: spawned, finished, collision, particle death and other lifecycle events.
+- Asset validation: missing textures, unsupported formats, excessive memory use and invalid parameters.
+
+These features will matter more as we start combining multiple complex effects.
+
+**VFX Composer editor**
+I would definitely give the Composer its own editor window and a separate editor view. Create two levels of editing:
+1. Composer Editor: controls the complete effect and its relationships.
+2. Component Editor: edits an individual particle system, flipbook, volumetric effect, decal, etc.
+
+The Composer Editor should have somekind of timeline editing but not sure how much work that is. If it is plausible to first create a light weight  timeline editor, then that is okay. We can then build on that later. An effect graph might look something like this:
+
+On Impact (Event input, position, normal, material, force)
+       |
+       v
+- Particles [Concrete sparks] (Burst, 20-40 particles)
+- Particles [Dual burst] (Burst, 10-20 particles)
+       |
+       v
+- Decal (Bullet hole, persistent)
+- Audio (Concrete impact cue)
+       |
+       v
+Delayed action (After 100ms: spawn smoke flipbook)
+
+The graph should support:
+- Dragging components from a library.
+- Connecting nodes.
+- Selecting nodes to edit their parameters.
+- Grouping and nesting.
+- Reusable sub-effects.
+- Conditions and random branches.
+- Variables and exposed parameters.
+- Previewing the effect from different angles.
+- Timeline playback and scrubbing.
+I would not make the node graph responsible for every low-level particle parameter. That is what the Component Editor is for.
+
+**Component editor**
+This should be its own view with all the different component editors (accessed via tabs, kinda like the debugger tabs in the runtime view). Then the properties would be the right side drawer's main content with collapsible sections. For example the particle editor could have:
+- General = Name, description, type, renderer, simulation mode
+- Emission = Rate, bursts, spawn shapes
+- Movement = Velocity, gravity, drag, forces
+- Lifetime = Duration, size, color, rotation curves
+- Rendering = Material, blending, soft particles, sorting
+- Collision = World collision, bounce, friction, sub-emitters
+- Events = Spawn, collision, death
+- Performance = Limits, LOD, culling, budgets
+The same pattern can then be used for flipbooks and volumetrics, with different specialized controls.
+
+Preview viewport:
+This is particularly important. The editor should have a dedicated preview area where you can:
+- Play, pause and restart.
+- Scrub through time.
+- Change the random seed.
+- Change the camera angle.
+- Preview against different backgrounds and different on different meshes/physics objects.
+- Display bounding boxes and simulation bounds.
+- Show particle counts, draw calls and GPU/CPU timing (the performance should also be measured in the main profiler).
+- Preview the effect in isolation or inside a test scene.
+For volumetrics, I would add a quality selector so you can see how the effect looks at different rendering budgets.
+
+**VFX assets and file definitions:**
+The JSON definitions would describe the asset, its parameters, references, configuration and implementation type. TypeScript would implement custom behavior or simulation where necessary. I would avoid requiring a TypeScript file for every simple effect. A particle emitter or flipbook that only uses built-in functionality should be configurable through JSON alone. A custom TypeScript implementation should be an extension, not a requirement. I would follow the same general design philosophy you have for custom TSL materials: data-driven definitions plus TypeScript implementations where needed. For example:
+assets/
+└── vfx/
+    ├── explosions/
+    │   ├── explosion-small.vfx.json
+    │   ├── explosion-large.vfx.json
+    │   └── explosion-plasma.vfx.json
+    │
+    ├── particles/
+    │   ├── concrete-sparks.particles.json
+    │   ├── dust-burst.particles.json
+    │   └── fire-embers.particles.json
+    │
+    ├── flipbooks/
+    │   ├── explosion-large.flipbook.json
+    │   └── smoke-heavy.flipbook.json
+    │
+    └── volumetrics/
+        ├── smoke-heavy.volume.json
+        └── cloud-cumulus.volume.json
+
+We should also already produce a set of VFX examples and toolkit assets, meaning we should have good sprite collection for the particles (maybe an atlas that would then only use the selected sprites), and also smoke (coffee steam, puff of smoke after a gun shot, chimney smoke, raging fire smoke, air vent steam), fire (candle, bonfire, raging fire), etc. (come up with some usual game specific examples) flipbooks. We should also have some volumetric (clouds, fluids, etc.) examples and an Hub example page and scene (it should show, if not all, most of the features).
+
+If you feel that there could be some beneficial features regarding this plan that are not mentioned here, please suggest them, or if they are small, go ahead and add them to the plan/plans. The engine event system should be used for this. The VFX Composer should be able to reference an audio cue or trigger an audio action, but the Audio Manager should own playback, spatialization, mixing, effects and lifecycle.
 
 If for some reason this plan or some of its features can't or shouldn't be created with this specification or has some high risks of failing the implementation, notify immediately. You are allowed to change the naming of the plan or the header information if they are not well described, but please notify about this. I'd also introduce a higher-level music state manager.
 
