@@ -15,6 +15,7 @@
 // it, so the two go in either order. Stateless from frame to frame; nothing allocates, and no
 // double crosses a call (each modifier's weight and results go through its `values`).
 import type { AnimationRig } from '../AnimationTypes';
+import { ANIM_YAW } from './AnimGraphCompile';
 import {
   MODIFIER_VALUE,
   MODIFIER_VALUE_COUNT,
@@ -35,6 +36,9 @@ const MAX_PELVIS_DROP = 0.2;
 const MIN_SHARE = 1e-3;
 /** A move slower than this (m/s) has no direction */
 const MIN_MOVE = 0.05;
+/** A clip turning this much (radians, 1°) in a `CLIP` AnimState turns the visual, not its travel:
+ * the drift's own threshold (`RootDrift.ts`) */
+const MIN_CLIP_TURN = Math.PI / 180;
 
 /** The doubles the modifiers pass between their steps */
 const NUMBER = {
@@ -146,9 +150,12 @@ export const createPoseModifiers = (
 // --- The frame ---
 
 /** The direction the layer's active clips travel (their root motion's, by their weights) into
- * `numbers[DIR_X]`, `[DIR_Z]`: as long as the share of the pose that moves, at most */
+ * `numbers[DIR_X]`, `[DIR_Z]`: as long as the share of the pose that moves, at most. A clip whose
+ * turn a `CLIP` AnimState takes into the drift (a start at an angle, a pivot) doesn't
+ * count: its net travel turns with it, not with the visual. */
 const writeClipsDirection = (instance: AnimGraphInstance, l: number) => {
   const layer = instance.layers[l];
+  const { states } = layer.layer;
   let x = 0;
   let z = 0;
   for (let k = 0; k < layer.activeCount; k++) {
@@ -156,9 +163,11 @@ const writeClipsDirection = (instance: AnimGraphInstance, l: number) => {
     const weight = layer.activeWeights[k];
     const playbacks = layer.playbacks[state];
     const pointWeights = layer.pointWeights[state];
+    const isClipYaw = states[state].yaw === ANIM_YAW.CLIP;
     for (let i = 0; i < playbacks.length; i++) {
       const motion = playbacks[i].rootMotion;
       if (!motion) continue;
+      if (isClipYaw && Math.abs(motion.turn) >= MIN_CLIP_TURN) continue;
       const share = weight * pointWeights[i];
       x += share * motion.directionX;
       z += share * motion.directionZ;

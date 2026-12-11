@@ -28,6 +28,20 @@
           "name": "footL",
           "time": 1.533
         }
+      ],
+      "notifies": [
+        {
+          "name": "footR",
+          "time": 0.867,
+          "minWeight": 0.5,
+          "bone": "RIGHT_FOOT"
+        },
+        {
+          "name": "footL",
+          "time": 1.533,
+          "minWeight": 0.5,
+          "bone": "LEFT_FOOT"
+        }
       ]
     },
     "walk": {
@@ -125,6 +139,20 @@
           "name": "footR",
           "time": 0.667
         }
+      ],
+      "notifies": [
+        {
+          "name": "footL",
+          "time": 0,
+          "minWeight": 0.5,
+          "bone": "LEFT_FOOT"
+        },
+        {
+          "name": "footR",
+          "time": 0.667,
+          "minWeight": 0.5,
+          "bone": "RIGHT_FOOT"
+        }
       ]
     },
     "walkStopR": {
@@ -140,6 +168,20 @@
         {
           "name": "footL",
           "time": 0.667
+        }
+      ],
+      "notifies": [
+        {
+          "name": "footR",
+          "time": 0,
+          "minWeight": 0.5,
+          "bone": "RIGHT_FOOT"
+        },
+        {
+          "name": "footL",
+          "time": 0.667,
+          "minWeight": 0.5,
+          "bone": "LEFT_FOOT"
         }
       ]
     }

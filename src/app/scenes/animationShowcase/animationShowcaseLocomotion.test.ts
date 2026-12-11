@@ -51,10 +51,17 @@ test("the rings' velocities are the toolkit graph's move points", () => {
       'utf8'
     )
   ) as {
-    layers: { states: { name: string; motion: { blend2D?: { points: PointDef[] } } }[] }[];
+    layers: {
+      states: {
+        name: string;
+        motion: { phrase?: { loop: { blend2D?: { points: PointDef[] } } } };
+      }[];
+    }[];
   };
   type PointDef = { slot: string; at: [number, number] };
-  const points = graph.layers[0].states.find(({ name }) => name === 'move')!.motion.blend2D!.points;
+  // move is a Phrase: its loop the blend space
+  const move = graph.layers[0].states.find(({ name }) => name === 'move')!;
+  const points = move.motion.phrase!.loop.blend2D!.points;
   const slotOf = (tier: string, direction: string) =>
     tier +
     direction

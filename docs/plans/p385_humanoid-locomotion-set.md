@@ -628,6 +628,56 @@ As built (section 3, 2026-12-12):
 - **`AnimGraphRuntime.ts`** is 939 lines. Its header's reason holds; the new parts are their
   own files.
 
+As built (section 4, 2026-12-12):
+
+- **The plants:** `findSyncMarkers.ts` on the gap clips and the library's turns, with
+  `ualMannequin.rig.json`, checked against the MPFB copies (`mpfbHuman.rig.json`): within a frame
+  everywhere; the library's kept, each difference noted in the table.
+  - The four starts with one plant (both forward starts, `Walk_Start_90_R`, `Walk_Start_180_R`)
+    get `footL` at their end: a synced `ONCE` clip needs two markers, and it's half a cycle after
+    their last plant, where their loop takes over (the showcase's set gave `Walk_Start_Fwd` the
+    same).
+  - `Jog_Stop_R`'s second `footL` (0.733 s, the foot settling after 0.417) is dropped.
+  - `Walk_Start_90_L` keeps both of its early plants: the right foot pivoting at 0.45 s, the left
+    stepping out at 0.567 s.
+  - The turns' plants are notifies only; the turns aren't synced.
+- **The table's 20 new slots:** `walkStart*`, `jogStart*` (`Fwd`, `90L`, `90R`, `180L`, `180R`),
+  `walkStopL` / `R`, `jogStopL` / `R`, `jogPivotL` / `R`, and `turn90L` / `R`, `turn180L` / `R`.
+  Both sets have them.
+- **The graph** (L21 as decided, the names its own):
+  - **States:** `idle`, `move`, `turnLeft90`, `turnRight90`, `turnLeft180`, `turnRight180`,
+    `pivotLeft`, `pivotRight`.
+  - **Rows into `move`:** from `idle` and from each turn when `intentAmount > 0.1 || speed > 0.5`,
+    a move before a turn in the table's order.
+  - **Turn rows:** a 180° turn's row is tried before its 90° one; a turn goes back to `idle` at its
+    end. Every switch is 0.2 s `INERTIALIZE`.
+  - **Starts:** need `speed < 1`; the angled ones need `turnsToMove`, the forward ones don't (a
+    tank's forward move starts too).
+  - **Stops:** the Phrase's `stopWhen` is `intentAmount < 0.1`.
+  - **Pivots:** need `turnsToMove` (without it the clip's turn would have no body turn to land
+    on). They're synced on `feet`, so the Phrase's loop lands on the pivot's foot when the pivot
+    returns to it.
+  - **Drift:** 180°/s and 160°; past 135° is reachable only under a 160° maximum.
+- **The warps and a `CLIP` AnimState's turning clips** (an engine change): both warps read the
+  clips' travel direction, which now leaves out a clip turning 1° or more in a `CLIP` AnimState.
+  - Its net travel turns with it, so a 90° start's sideways travel would have twisted the hips
+    45° against a body already facing the move.
+  - Tested on the test humanoid's new `sidestep` clip (1 m left, turning 90° left).
+- **A known limit:** the starts' angle `intentAngle - yawDrift` isn't wrapped (conditions have no
+  function for it). Past ±180° (a move far behind a visual lagging far the other way) a start may
+  take the wrong side; only possible with a drift of over 45°, which `idle`'s turns keep rare.
+- **The checks:**
+  - `devTools/animation/humanoidLocomotionGraph.test.ts` runs the graph's compiled rows and Phrase
+    choices on values (the starts, stops, pivots, turns and each part's match and yaw).
+    `devTools/engineImports.test.ts` allows `AnimCondition.ts` and `Phrases.ts` for it, with the
+    reason.
+  - The showcase's `animationShowcaseBase.clipSet.json` gives the toolkit set's notifies for
+    `Walk_Start_Fwd` and the walk stops, which both sets now name. A clip's metadata is the first
+    set's, and its markers were the same already.
+  - `animationShowcaseLocomotion.test.ts` reads the blend space from `move`'s Phrase loop.
+- **Not checked yet:** the clips' sync maps and the graph on a character are attach-time, so
+  section 5's row shows them.
+
 ### Phase 3: Air, landings, slides, tumbles
 
 Take-off standing and running, rising, apex, fall loop, the landings (L4), slide start, loop and end,

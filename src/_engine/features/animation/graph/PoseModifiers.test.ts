@@ -168,6 +168,36 @@ describe('ORIENTATION_WARP', () => {
     expect(yawOf(HUMANOID.hips)).toBeCloseTo(0, 5);
   });
 
+  test("leaves out a CLIP AnimState's turning clip: its travel turns with it", async () => {
+    const sidestepping = (yaw: 'BODY' | 'CLIP') =>
+      defineAnimGraph({
+        facts: { left: { type: 'NUMBER' }, forward: { type: 'NUMBER' } },
+        layers: [
+          {
+            name: 'base',
+            entry: 'step',
+            states: [{ name: 'step', motion: { slot: 'sidestep' }, yaw }],
+          },
+        ],
+        modifiers: [ORIENT],
+      });
+    const attachStep = async (yaw: 'BODY' | 'CLIP') =>
+      setAnimationGraphAsync(entityId, sidestepping(yaw), {
+        clips: { sidestep: 'sidestep' },
+        roles: HUMANOID_ROLES,
+      });
+    // Moving forward: against its clip's travel (left), the hips turned its largest, right
+    expect(await attachStep('BODY')).toBe(true);
+    pose({ left: 0, forward: 1 });
+    expect(values(0)[MODIFIER_VALUE.CLIPS_YAW]).toBeCloseTo(Math.PI / 2);
+    expect(values(0)[MODIFIER_VALUE.YAW]).toBeCloseTo(-Math.PI / 4);
+    // Its turn the drift's: no travelling clip, no turn
+    expect(await attachStep('CLIP')).toBe(true);
+    pose({ left: 0, forward: 1 });
+    expect(values(0)[MODIFIER_VALUE.MOVE_YAW]).toBeNaN();
+    expect(values(0)[MODIFIER_VALUE.YAW]).toBe(0);
+  });
+
   test('with a STRIDE_WARP, either order strides along the turned legs', async () => {
     const feet = async (modifiers: readonly AnimModifierDef[]) => {
       expect(await attach(modifiers)).toBe(true);

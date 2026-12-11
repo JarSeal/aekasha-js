@@ -1,6 +1,7 @@
 /* eslint-disable no-console -- a command's own output */
 /**
- * p385 Phase 1's clip sets for the toolkit's `humanoidLocomotion` graph: one table of slots, each
+ * p385's clip sets for the toolkit's `humanoidLocomotion` graph (Phase 1's loops, Phase 2's starts,
+ * stops, pivots and turns in place): one table of slots, each
  * a clip with its feet's plants (`findSyncMarkers.ts`' times on the `ualHumanoid` library, checked
  * on the MPFB human's retargeted copy, corrected by hand where noted), written as two clip sets,
  * one per library: `humanoidLocomotion.clipSet.json` (`ualHumanoid` and its gap clips: the Ækasha
@@ -162,6 +163,208 @@ const SLOTS: Readonly<Record<string, SlotClip | { variants: readonly SlotClip[] 
     plants: [
       ['footL', 0.033],
       ['footR', 0.4],
+    ],
+  },
+
+  // p385 Phase 2: the starts (the gap clips, at rest), each ending where its loop takes over. A
+  // start the heuristic found one plant in gets its next foot (footL) at its end, half a cycle
+  // after its last plant: a synced ONCE clip needs two markers, and its loop lands on that foot.
+  walkStartFwd: {
+    name: 'Walk_Start_Fwd',
+    gap: true,
+    plants: [
+      ['footR', 0.867],
+      ['footL', 1.533],
+    ],
+  },
+  // The right foot pivots under the turn (0.45), then the left steps out (0.567)
+  walkStart90L: {
+    name: 'Walk_Start_90_L',
+    gap: true,
+    plants: [
+      ['footR', 0.45],
+      ['footL', 0.567],
+      ['footR', 1.533],
+    ],
+  },
+  walkStart90R: {
+    name: 'Walk_Start_90_R',
+    gap: true,
+    plants: [
+      ['footR', 0.867],
+      ['footL', 1.533],
+    ],
+  },
+  walkStart180L: {
+    name: 'Walk_Start_180_L',
+    gap: true,
+    plants: [
+      ['footL', 0.567],
+      ['footR', 1.533],
+    ],
+  },
+  walkStart180R: {
+    name: 'Walk_Start_180_R',
+    gap: true,
+    plants: [
+      ['footR', 0.867],
+      ['footL', 1.533],
+    ],
+  },
+  jogStartFwd: {
+    name: 'Jog_Start_Fwd',
+    gap: true,
+    plants: [
+      ['footR', 0.6],
+      ['footL', 1.033],
+    ],
+  },
+  // The MPFB copy's first plant 1 frame later (0.533): the library's kept
+  jogStart90L: {
+    name: 'Jog_Start_90_L',
+    gap: true,
+    plants: [
+      ['footL', 0.517],
+      ['footR', 1.333],
+      ['footL', 1.8],
+      ['footR', 2.3],
+    ],
+  },
+  jogStart90R: {
+    name: 'Jog_Start_90_R',
+    gap: true,
+    plants: [
+      ['footR', 0.667],
+      ['footL', 1.133],
+      ['footR', 1.633],
+    ],
+  },
+  // The MPFB copy's first plant 1 frame later (0.533): the library's kept
+  jogStart180L: {
+    name: 'Jog_Start_180_L',
+    gap: true,
+    plants: [
+      ['footL', 0.517],
+      ['footR', 1.333],
+      ['footL', 1.8],
+      ['footR', 2.3],
+    ],
+  },
+  jogStart180R: {
+    name: 'Jog_Start_180_R',
+    gap: true,
+    plants: [
+      ['footR', 0.667],
+      ['footL', 1.167],
+      ['footR', 1.667],
+    ],
+  },
+
+  // The stops, each from the foot planted at its start
+  walkStopL: {
+    name: 'Walk_Stop_L',
+    gap: true,
+    plants: [
+      ['footL', 0],
+      ['footR', 0.667],
+    ],
+  },
+  walkStopR: {
+    name: 'Walk_Stop_R',
+    gap: true,
+    plants: [
+      ['footR', 0],
+      ['footL', 0.667],
+    ],
+  },
+  // The MPFB copy's second plant 1 frame later (0.417): the library's kept
+  jogStopL: {
+    name: 'Jog_Stop_L',
+    gap: true,
+    plants: [
+      ['footL', 0],
+      ['footR', 0.4],
+      ['footL', 0.933],
+      ['footR', 1.6],
+      ['footL', 2.217],
+    ],
+  },
+  // The heuristic also found a footL at 0.733 (0.717 on the MPFB copy), the foot settling after
+  // its plant at 0.417: not a step
+  jogStopR: {
+    name: 'Jog_Stop_R',
+    gap: true,
+    plants: [
+      ['footR', 0],
+      ['footL', 0.417],
+      ['footR', 1.05],
+      ['footL', 1.667],
+    ],
+  },
+
+  // The pivots: jogging in, the plant and the turn back, jogging out (the MPFB copy's fourth plant
+  // 1 frame earlier on the left one, 1.55: the library's kept)
+  jogPivotL: {
+    name: 'Jog_Pivot_L',
+    gap: true,
+    plants: [
+      ['footR', 0],
+      ['footL', 0.417],
+      ['footR', 0.95],
+      ['footL', 1.567],
+      ['footR', 2.167],
+      ['footL', 2.683],
+    ],
+  },
+  jogPivotR: {
+    name: 'Jog_Pivot_R',
+    gap: true,
+    plants: [
+      ['footL', 0],
+      ['footR', 0.417],
+      ['footL', 0.95],
+      ['footR', 1.55],
+      ['footL', 2.15],
+      ['footR', 2.667],
+    ],
+  },
+
+  // The turns in place (the library's: they step), not synced: their plants are notifies
+  turn90L: {
+    name: 'Turn90_L',
+    plants: [
+      ['footL', 0],
+      ['footR', 0.467],
+      ['footL', 1.033],
+    ],
+  },
+  turn90R: {
+    name: 'Turn90_R',
+    plants: [
+      ['footL', 0],
+      ['footR', 0.467],
+      ['footL', 1],
+    ],
+  },
+  // The MPFB copy's last plant 1 frame later (1.633): the library's kept
+  turn180L: {
+    name: 'Turn180_L',
+    plants: [
+      ['footL', 0.233],
+      ['footR', 0.633],
+      ['footL', 1.033],
+      ['footR', 1.4],
+      ['footL', 1.617],
+    ],
+  },
+  turn180R: {
+    name: 'Turn180_R',
+    plants: [
+      ['footL', 0],
+      ['footR', 0.333],
+      ['footL', 0.767],
+      ['footR', 1.133],
+      ['footL', 1.533],
     ],
   },
 };

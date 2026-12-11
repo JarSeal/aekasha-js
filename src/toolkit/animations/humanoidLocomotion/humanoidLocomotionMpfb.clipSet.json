@@ -474,6 +474,874 @@
           "bone": "RIGHT_FOOT"
         }
       ]
+    },
+    "walkStartFwd": {
+      "clip": {
+        "importId": "mpfbHumanGapClips",
+        "name": "Walk_Start_Fwd"
+      },
+      "markers": [
+        {
+          "name": "footR",
+          "time": 0.867
+        },
+        {
+          "name": "footL",
+          "time": 1.533
+        }
+      ],
+      "notifies": [
+        {
+          "name": "footR",
+          "time": 0.867,
+          "minWeight": 0.5,
+          "bone": "RIGHT_FOOT"
+        },
+        {
+          "name": "footL",
+          "time": 1.533,
+          "minWeight": 0.5,
+          "bone": "LEFT_FOOT"
+        }
+      ]
+    },
+    "walkStart90L": {
+      "clip": {
+        "importId": "mpfbHumanGapClips",
+        "name": "Walk_Start_90_L"
+      },
+      "markers": [
+        {
+          "name": "footR",
+          "time": 0.45
+        },
+        {
+          "name": "footL",
+          "time": 0.567
+        },
+        {
+          "name": "footR",
+          "time": 1.533
+        }
+      ],
+      "notifies": [
+        {
+          "name": "footR",
+          "time": 0.45,
+          "minWeight": 0.5,
+          "bone": "RIGHT_FOOT"
+        },
+        {
+          "name": "footL",
+          "time": 0.567,
+          "minWeight": 0.5,
+          "bone": "LEFT_FOOT"
+        },
+        {
+          "name": "footR",
+          "time": 1.533,
+          "minWeight": 0.5,
+          "bone": "RIGHT_FOOT"
+        }
+      ]
+    },
+    "walkStart90R": {
+      "clip": {
+        "importId": "mpfbHumanGapClips",
+        "name": "Walk_Start_90_R"
+      },
+      "markers": [
+        {
+          "name": "footR",
+          "time": 0.867
+        },
+        {
+          "name": "footL",
+          "time": 1.533
+        }
+      ],
+      "notifies": [
+        {
+          "name": "footR",
+          "time": 0.867,
+          "minWeight": 0.5,
+          "bone": "RIGHT_FOOT"
+        },
+        {
+          "name": "footL",
+          "time": 1.533,
+          "minWeight": 0.5,
+          "bone": "LEFT_FOOT"
+        }
+      ]
+    },
+    "walkStart180L": {
+      "clip": {
+        "importId": "mpfbHumanGapClips",
+        "name": "Walk_Start_180_L"
+      },
+      "markers": [
+        {
+          "name": "footL",
+          "time": 0.567
+        },
+        {
+          "name": "footR",
+          "time": 1.533
+        }
+      ],
+      "notifies": [
+        {
+          "name": "footL",
+          "time": 0.567,
+          "minWeight": 0.5,
+          "bone": "LEFT_FOOT"
+        },
+        {
+          "name": "footR",
+          "time": 1.533,
+          "minWeight": 0.5,
+          "bone": "RIGHT_FOOT"
+        }
+      ]
+    },
+    "walkStart180R": {
+      "clip": {
+        "importId": "mpfbHumanGapClips",
+        "name": "Walk_Start_180_R"
+      },
+      "markers": [
+        {
+          "name": "footR",
+          "time": 0.867
+        },
+        {
+          "name": "footL",
+          "time": 1.533
+        }
+      ],
+      "notifies": [
+        {
+          "name": "footR",
+          "time": 0.867,
+          "minWeight": 0.5,
+          "bone": "RIGHT_FOOT"
+        },
+        {
+          "name": "footL",
+          "time": 1.533,
+          "minWeight": 0.5,
+          "bone": "LEFT_FOOT"
+        }
+      ]
+    },
+    "jogStartFwd": {
+      "clip": {
+        "importId": "mpfbHumanGapClips",
+        "name": "Jog_Start_Fwd"
+      },
+      "markers": [
+        {
+          "name": "footR",
+          "time": 0.6
+        },
+        {
+          "name": "footL",
+          "time": 1.033
+        }
+      ],
+      "notifies": [
+        {
+          "name": "footR",
+          "time": 0.6,
+          "minWeight": 0.5,
+          "bone": "RIGHT_FOOT"
+        },
+        {
+          "name": "footL",
+          "time": 1.033,
+          "minWeight": 0.5,
+          "bone": "LEFT_FOOT"
+        }
+      ]
+    },
+    "jogStart90L": {
+      "clip": {
+        "importId": "mpfbHumanGapClips",
+        "name": "Jog_Start_90_L"
+      },
+      "markers": [
+        {
+          "name": "footL",
+          "time": 0.517
+        },
+        {
+          "name": "footR",
+          "time": 1.333
+        },
+        {
+          "name": "footL",
+          "time": 1.8
+        },
+        {
+          "name": "footR",
+          "time": 2.3
+        }
+      ],
+      "notifies": [
+        {
+          "name": "footL",
+          "time": 0.517,
+          "minWeight": 0.5,
+          "bone": "LEFT_FOOT"
+        },
+        {
+          "name": "footR",
+          "time": 1.333,
+          "minWeight": 0.5,
+          "bone": "RIGHT_FOOT"
+        },
+        {
+          "name": "footL",
+          "time": 1.8,
+          "minWeight": 0.5,
+          "bone": "LEFT_FOOT"
+        },
+        {
+          "name": "footR",
+          "time": 2.3,
+          "minWeight": 0.5,
+          "bone": "RIGHT_FOOT"
+        }
+      ]
+    },
+    "jogStart90R": {
+      "clip": {
+        "importId": "mpfbHumanGapClips",
+        "name": "Jog_Start_90_R"
+      },
+      "markers": [
+        {
+          "name": "footR",
+          "time": 0.667
+        },
+        {
+          "name": "footL",
+          "time": 1.133
+        },
+        {
+          "name": "footR",
+          "time": 1.633
+        }
+      ],
+      "notifies": [
+        {
+          "name": "footR",
+          "time": 0.667,
+          "minWeight": 0.5,
+          "bone": "RIGHT_FOOT"
+        },
+        {
+          "name": "footL",
+          "time": 1.133,
+          "minWeight": 0.5,
+          "bone": "LEFT_FOOT"
+        },
+        {
+          "name": "footR",
+          "time": 1.633,
+          "minWeight": 0.5,
+          "bone": "RIGHT_FOOT"
+        }
+      ]
+    },
+    "jogStart180L": {
+      "clip": {
+        "importId": "mpfbHumanGapClips",
+        "name": "Jog_Start_180_L"
+      },
+      "markers": [
+        {
+          "name": "footL",
+          "time": 0.517
+        },
+        {
+          "name": "footR",
+          "time": 1.333
+        },
+        {
+          "name": "footL",
+          "time": 1.8
+        },
+        {
+          "name": "footR",
+          "time": 2.3
+        }
+      ],
+      "notifies": [
+        {
+          "name": "footL",
+          "time": 0.517,
+          "minWeight": 0.5,
+          "bone": "LEFT_FOOT"
+        },
+        {
+          "name": "footR",
+          "time": 1.333,
+          "minWeight": 0.5,
+          "bone": "RIGHT_FOOT"
+        },
+        {
+          "name": "footL",
+          "time": 1.8,
+          "minWeight": 0.5,
+          "bone": "LEFT_FOOT"
+        },
+        {
+          "name": "footR",
+          "time": 2.3,
+          "minWeight": 0.5,
+          "bone": "RIGHT_FOOT"
+        }
+      ]
+    },
+    "jogStart180R": {
+      "clip": {
+        "importId": "mpfbHumanGapClips",
+        "name": "Jog_Start_180_R"
+      },
+      "markers": [
+        {
+          "name": "footR",
+          "time": 0.667
+        },
+        {
+          "name": "footL",
+          "time": 1.167
+        },
+        {
+          "name": "footR",
+          "time": 1.667
+        }
+      ],
+      "notifies": [
+        {
+          "name": "footR",
+          "time": 0.667,
+          "minWeight": 0.5,
+          "bone": "RIGHT_FOOT"
+        },
+        {
+          "name": "footL",
+          "time": 1.167,
+          "minWeight": 0.5,
+          "bone": "LEFT_FOOT"
+        },
+        {
+          "name": "footR",
+          "time": 1.667,
+          "minWeight": 0.5,
+          "bone": "RIGHT_FOOT"
+        }
+      ]
+    },
+    "walkStopL": {
+      "clip": {
+        "importId": "mpfbHumanGapClips",
+        "name": "Walk_Stop_L"
+      },
+      "markers": [
+        {
+          "name": "footL",
+          "time": 0
+        },
+        {
+          "name": "footR",
+          "time": 0.667
+        }
+      ],
+      "notifies": [
+        {
+          "name": "footL",
+          "time": 0,
+          "minWeight": 0.5,
+          "bone": "LEFT_FOOT"
+        },
+        {
+          "name": "footR",
+          "time": 0.667,
+          "minWeight": 0.5,
+          "bone": "RIGHT_FOOT"
+        }
+      ]
+    },
+    "walkStopR": {
+      "clip": {
+        "importId": "mpfbHumanGapClips",
+        "name": "Walk_Stop_R"
+      },
+      "markers": [
+        {
+          "name": "footR",
+          "time": 0
+        },
+        {
+          "name": "footL",
+          "time": 0.667
+        }
+      ],
+      "notifies": [
+        {
+          "name": "footR",
+          "time": 0,
+          "minWeight": 0.5,
+          "bone": "RIGHT_FOOT"
+        },
+        {
+          "name": "footL",
+          "time": 0.667,
+          "minWeight": 0.5,
+          "bone": "LEFT_FOOT"
+        }
+      ]
+    },
+    "jogStopL": {
+      "clip": {
+        "importId": "mpfbHumanGapClips",
+        "name": "Jog_Stop_L"
+      },
+      "markers": [
+        {
+          "name": "footL",
+          "time": 0
+        },
+        {
+          "name": "footR",
+          "time": 0.4
+        },
+        {
+          "name": "footL",
+          "time": 0.933
+        },
+        {
+          "name": "footR",
+          "time": 1.6
+        },
+        {
+          "name": "footL",
+          "time": 2.217
+        }
+      ],
+      "notifies": [
+        {
+          "name": "footL",
+          "time": 0,
+          "minWeight": 0.5,
+          "bone": "LEFT_FOOT"
+        },
+        {
+          "name": "footR",
+          "time": 0.4,
+          "minWeight": 0.5,
+          "bone": "RIGHT_FOOT"
+        },
+        {
+          "name": "footL",
+          "time": 0.933,
+          "minWeight": 0.5,
+          "bone": "LEFT_FOOT"
+        },
+        {
+          "name": "footR",
+          "time": 1.6,
+          "minWeight": 0.5,
+          "bone": "RIGHT_FOOT"
+        },
+        {
+          "name": "footL",
+          "time": 2.217,
+          "minWeight": 0.5,
+          "bone": "LEFT_FOOT"
+        }
+      ]
+    },
+    "jogStopR": {
+      "clip": {
+        "importId": "mpfbHumanGapClips",
+        "name": "Jog_Stop_R"
+      },
+      "markers": [
+        {
+          "name": "footR",
+          "time": 0
+        },
+        {
+          "name": "footL",
+          "time": 0.417
+        },
+        {
+          "name": "footR",
+          "time": 1.05
+        },
+        {
+          "name": "footL",
+          "time": 1.667
+        }
+      ],
+      "notifies": [
+        {
+          "name": "footR",
+          "time": 0,
+          "minWeight": 0.5,
+          "bone": "RIGHT_FOOT"
+        },
+        {
+          "name": "footL",
+          "time": 0.417,
+          "minWeight": 0.5,
+          "bone": "LEFT_FOOT"
+        },
+        {
+          "name": "footR",
+          "time": 1.05,
+          "minWeight": 0.5,
+          "bone": "RIGHT_FOOT"
+        },
+        {
+          "name": "footL",
+          "time": 1.667,
+          "minWeight": 0.5,
+          "bone": "LEFT_FOOT"
+        }
+      ]
+    },
+    "jogPivotL": {
+      "clip": {
+        "importId": "mpfbHumanGapClips",
+        "name": "Jog_Pivot_L"
+      },
+      "markers": [
+        {
+          "name": "footR",
+          "time": 0
+        },
+        {
+          "name": "footL",
+          "time": 0.417
+        },
+        {
+          "name": "footR",
+          "time": 0.95
+        },
+        {
+          "name": "footL",
+          "time": 1.567
+        },
+        {
+          "name": "footR",
+          "time": 2.167
+        },
+        {
+          "name": "footL",
+          "time": 2.683
+        }
+      ],
+      "notifies": [
+        {
+          "name": "footR",
+          "time": 0,
+          "minWeight": 0.5,
+          "bone": "RIGHT_FOOT"
+        },
+        {
+          "name": "footL",
+          "time": 0.417,
+          "minWeight": 0.5,
+          "bone": "LEFT_FOOT"
+        },
+        {
+          "name": "footR",
+          "time": 0.95,
+          "minWeight": 0.5,
+          "bone": "RIGHT_FOOT"
+        },
+        {
+          "name": "footL",
+          "time": 1.567,
+          "minWeight": 0.5,
+          "bone": "LEFT_FOOT"
+        },
+        {
+          "name": "footR",
+          "time": 2.167,
+          "minWeight": 0.5,
+          "bone": "RIGHT_FOOT"
+        },
+        {
+          "name": "footL",
+          "time": 2.683,
+          "minWeight": 0.5,
+          "bone": "LEFT_FOOT"
+        }
+      ]
+    },
+    "jogPivotR": {
+      "clip": {
+        "importId": "mpfbHumanGapClips",
+        "name": "Jog_Pivot_R"
+      },
+      "markers": [
+        {
+          "name": "footL",
+          "time": 0
+        },
+        {
+          "name": "footR",
+          "time": 0.417
+        },
+        {
+          "name": "footL",
+          "time": 0.95
+        },
+        {
+          "name": "footR",
+          "time": 1.55
+        },
+        {
+          "name": "footL",
+          "time": 2.15
+        },
+        {
+          "name": "footR",
+          "time": 2.667
+        }
+      ],
+      "notifies": [
+        {
+          "name": "footL",
+          "time": 0,
+          "minWeight": 0.5,
+          "bone": "LEFT_FOOT"
+        },
+        {
+          "name": "footR",
+          "time": 0.417,
+          "minWeight": 0.5,
+          "bone": "RIGHT_FOOT"
+        },
+        {
+          "name": "footL",
+          "time": 0.95,
+          "minWeight": 0.5,
+          "bone": "LEFT_FOOT"
+        },
+        {
+          "name": "footR",
+          "time": 1.55,
+          "minWeight": 0.5,
+          "bone": "RIGHT_FOOT"
+        },
+        {
+          "name": "footL",
+          "time": 2.15,
+          "minWeight": 0.5,
+          "bone": "LEFT_FOOT"
+        },
+        {
+          "name": "footR",
+          "time": 2.667,
+          "minWeight": 0.5,
+          "bone": "RIGHT_FOOT"
+        }
+      ]
+    },
+    "turn90L": {
+      "clip": "Turn90_L",
+      "markers": [
+        {
+          "name": "footL",
+          "time": 0
+        },
+        {
+          "name": "footR",
+          "time": 0.467
+        },
+        {
+          "name": "footL",
+          "time": 1.033
+        }
+      ],
+      "notifies": [
+        {
+          "name": "footL",
+          "time": 0,
+          "minWeight": 0.5,
+          "bone": "LEFT_FOOT"
+        },
+        {
+          "name": "footR",
+          "time": 0.467,
+          "minWeight": 0.5,
+          "bone": "RIGHT_FOOT"
+        },
+        {
+          "name": "footL",
+          "time": 1.033,
+          "minWeight": 0.5,
+          "bone": "LEFT_FOOT"
+        }
+      ]
+    },
+    "turn90R": {
+      "clip": "Turn90_R",
+      "markers": [
+        {
+          "name": "footL",
+          "time": 0
+        },
+        {
+          "name": "footR",
+          "time": 0.467
+        },
+        {
+          "name": "footL",
+          "time": 1
+        }
+      ],
+      "notifies": [
+        {
+          "name": "footL",
+          "time": 0,
+          "minWeight": 0.5,
+          "bone": "LEFT_FOOT"
+        },
+        {
+          "name": "footR",
+          "time": 0.467,
+          "minWeight": 0.5,
+          "bone": "RIGHT_FOOT"
+        },
+        {
+          "name": "footL",
+          "time": 1,
+          "minWeight": 0.5,
+          "bone": "LEFT_FOOT"
+        }
+      ]
+    },
+    "turn180L": {
+      "clip": "Turn180_L",
+      "markers": [
+        {
+          "name": "footL",
+          "time": 0.233
+        },
+        {
+          "name": "footR",
+          "time": 0.633
+        },
+        {
+          "name": "footL",
+          "time": 1.033
+        },
+        {
+          "name": "footR",
+          "time": 1.4
+        },
+        {
+          "name": "footL",
+          "time": 1.617
+        }
+      ],
+      "notifies": [
+        {
+          "name": "footL",
+          "time": 0.233,
+          "minWeight": 0.5,
+          "bone": "LEFT_FOOT"
+        },
+        {
+          "name": "footR",
+          "time": 0.633,
+          "minWeight": 0.5,
+          "bone": "RIGHT_FOOT"
+        },
+        {
+          "name": "footL",
+          "time": 1.033,
+          "minWeight": 0.5,
+          "bone": "LEFT_FOOT"
+        },
+        {
+          "name": "footR",
+          "time": 1.4,
+          "minWeight": 0.5,
+          "bone": "RIGHT_FOOT"
+        },
+        {
+          "name": "footL",
+          "time": 1.617,
+          "minWeight": 0.5,
+          "bone": "LEFT_FOOT"
+        }
+      ]
+    },
+    "turn180R": {
+      "clip": "Turn180_R",
+      "markers": [
+        {
+          "name": "footL",
+          "time": 0
+        },
+        {
+          "name": "footR",
+          "time": 0.333
+        },
+        {
+          "name": "footL",
+          "time": 0.767
+        },
+        {
+          "name": "footR",
+          "time": 1.133
+        },
+        {
+          "name": "footL",
+          "time": 1.533
+        }
+      ],
+      "notifies": [
+        {
+          "name": "footL",
+          "time": 0,
+          "minWeight": 0.5,
+          "bone": "LEFT_FOOT"
+        },
+        {
+          "name": "footR",
+          "time": 0.333,
+          "minWeight": 0.5,
+          "bone": "RIGHT_FOOT"
+        },
+        {
+          "name": "footL",
+          "time": 0.767,
+          "minWeight": 0.5,
+          "bone": "LEFT_FOOT"
+        },
+        {
+          "name": "footR",
+          "time": 1.133,
+          "minWeight": 0.5,
+          "bone": "RIGHT_FOOT"
+        },
+        {
+          "name": "footL",
+          "time": 1.533,
+          "minWeight": 0.5,
+          "bone": "LEFT_FOOT"
+        }
+      ]
     }
   }
 }

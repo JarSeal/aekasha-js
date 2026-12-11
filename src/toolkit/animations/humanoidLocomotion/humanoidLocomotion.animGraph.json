@@ -1,75 +1,453 @@
 {
   "$schema": "../../../../.schemas/animGraph.schema.json",
   "name": "Humanoid locomotion",
-  "description": "The toolkit's locomotion for a character with the humanoid roles, driven by its body: idle with its variants; move, a 2D blend space over the body's velocity in its facing's frame (velocityLeft, velocityForward) with the walk ring, the jog ring and the sprint at their clips' root velocities, in the sync group feet and speed matched to the body's speed. Its pose modifiers: a STRIDE_WARP takes up the speed the match's clamp leaves (past the walk, under it, a scaled visual), and an ORIENTATION_WARP turns the hips and legs toward the body's move where the blend's clips travel another way, the chest keeping the facing. Its clip sets are humanoidLocomotion (the UAL library: the Ækasha and UAL mannequins) and humanoidLocomotionMpfb (the MPFB human), whose foot plants are sync markers and notifies at the feet's roles (footL, footR) for footstep sounds and decals.",
+  "description": "The toolkit's locomotion for a character with the humanoid roles, driven by its body. idle (its variants) holds the visual's yaw while the body turns (yaw HOLD) and turns in place past 60° of drift (Turn90, past 135° Turn180; their root turn played into the drift, yaw CLIP). move is a Phrase: a start from standing chosen by the move's angle to the visual and the speed asked (forward, 90° and 180° each side, walk or jog; the angled ones only when the body turns to its move), distance matched to the body's path; its loop a 2D blend space over the body's velocity in its facing's frame (velocityLeft, velocityForward) with the walk ring, the jog ring and the sprint at their clips' root velocities, in the sync group feet and speed matched; a stop by the planted foot and the speed, distance matched to the body's stopDistance. A pivot (the move reversed above 2.5 m/s, the body turning to it) plays a jog pivot distance matched to the reversal. Its pose modifiers: a STRIDE_WARP takes up the speed the match's clamp leaves (past the walk, under it, a scaled visual), and an ORIENTATION_WARP turns the hips and legs toward the body's move where the blend's clips travel another way, the chest keeping the facing. Its clip sets are humanoidLocomotion (the UAL library: the Ækasha and UAL mannequins) and humanoidLocomotionMpfb (the MPFB human), whose foot plants are sync markers and notifies at the feet's roles (footL, footR) for footstep sounds and decals.",
   "facts": {
-    "speed": { "type": "NUMBER" },
-    "velocityForward": { "type": "NUMBER" },
-    "velocityLeft": { "type": "NUMBER" }
+    "speed": {
+      "type": "NUMBER"
+    },
+    "velocityForward": {
+      "type": "NUMBER"
+    },
+    "velocityLeft": {
+      "type": "NUMBER"
+    },
+    "intentForward": {
+      "type": "NUMBER"
+    },
+    "intentLeft": {
+      "type": "NUMBER"
+    },
+    "intentAngle": {
+      "type": "NUMBER"
+    },
+    "intentAmount": {
+      "type": "NUMBER"
+    },
+    "targetSpeed": {
+      "type": "NUMBER"
+    },
+    "turnsToMove": {
+      "type": "BOOL"
+    },
+    "stopDistance": {
+      "type": "NUMBER"
+    }
   },
   "syncGroups": {
-    "feet": { "markers": ["footL", "footR"] }
+    "feet": {
+      "markers": ["footL", "footR"]
+    }
   },
   "layers": [
     {
       "name": "base",
       "entry": "idle",
       "states": [
-        { "name": "idle", "motion": { "slot": "idle" } },
+        {
+          "name": "idle",
+          "motion": {
+            "slot": "idle"
+          },
+          "yaw": "HOLD"
+        },
         {
           "name": "move",
           "sync": "feet",
-          "match": { "speed": "speed" },
+          "match": {
+            "speed": "speed"
+          },
           "motion": {
-            "blend2D": {
-              "x": "velocityLeft",
-              "y": "velocityForward",
-              "points": [
-                { "slot": "walkFwd", "at": [0, 1.012] },
-                { "slot": "walkBwd", "at": [0, -1.05] },
-                { "slot": "walkLeft", "at": [0.675, 0] },
-                { "slot": "walkRight", "at": [-0.6, 0] },
-                { "slot": "walkFwdLeft", "at": [0.75, 0.75] },
-                { "slot": "walkFwdRight", "at": [-0.75, 0.75] },
-                { "slot": "walkBwdLeft", "at": [0.975, -0.975] },
-                { "slot": "walkBwdRight", "at": [-0.975, -0.975] },
-                { "slot": "jogFwd", "at": [0, 5.357] },
-                { "slot": "jogBwd", "at": [0, -3.214] },
-                { "slot": "jogLeft", "at": [3.214, 0] },
-                { "slot": "jogRight", "at": [-3.214, 0] },
-                { "slot": "jogFwdLeft", "at": [4.286, 4.286] },
-                { "slot": "jogFwdRight", "at": [-4.286, 4.286] },
-                { "slot": "jogBwdLeft", "at": [3.214, -3.214] },
-                { "slot": "jogBwdRight", "at": [-3.214, -3.214] },
-                { "slot": "sprint", "at": [0, 8.25] }
-              ]
+            "phrase": {
+              "start": [
+                {
+                  "slot": "jogStartFwd",
+                  "when": "speed < 1 && targetSpeed >= 2.5 && intentAngle - yawDrift > -0.785 && intentAngle - yawDrift < 0.785",
+                  "match": {
+                    "distance": "START"
+                  },
+                  "yaw": "CLIP"
+                },
+                {
+                  "slot": "jogStart90L",
+                  "when": "speed < 1 && targetSpeed >= 2.5 && turnsToMove && intentAngle - yawDrift >= 0.785 && intentAngle - yawDrift < 2.356",
+                  "match": {
+                    "distance": "START"
+                  },
+                  "yaw": "CLIP"
+                },
+                {
+                  "slot": "jogStart90R",
+                  "when": "speed < 1 && targetSpeed >= 2.5 && turnsToMove && intentAngle - yawDrift <= -0.785 && intentAngle - yawDrift > -2.356",
+                  "match": {
+                    "distance": "START"
+                  },
+                  "yaw": "CLIP"
+                },
+                {
+                  "slot": "jogStart180L",
+                  "when": "speed < 1 && targetSpeed >= 2.5 && turnsToMove && intentAngle - yawDrift >= 2.356",
+                  "match": {
+                    "distance": "START"
+                  },
+                  "yaw": "CLIP"
+                },
+                {
+                  "slot": "jogStart180R",
+                  "when": "speed < 1 && targetSpeed >= 2.5 && turnsToMove && intentAngle - yawDrift <= -2.356",
+                  "match": {
+                    "distance": "START"
+                  },
+                  "yaw": "CLIP"
+                },
+                {
+                  "slot": "walkStartFwd",
+                  "when": "speed < 1 && targetSpeed < 2.5 && intentAngle - yawDrift > -0.785 && intentAngle - yawDrift < 0.785",
+                  "match": {
+                    "distance": "START"
+                  },
+                  "yaw": "CLIP"
+                },
+                {
+                  "slot": "walkStart90L",
+                  "when": "speed < 1 && targetSpeed < 2.5 && turnsToMove && intentAngle - yawDrift >= 0.785 && intentAngle - yawDrift < 2.356",
+                  "match": {
+                    "distance": "START"
+                  },
+                  "yaw": "CLIP"
+                },
+                {
+                  "slot": "walkStart90R",
+                  "when": "speed < 1 && targetSpeed < 2.5 && turnsToMove && intentAngle - yawDrift <= -0.785 && intentAngle - yawDrift > -2.356",
+                  "match": {
+                    "distance": "START"
+                  },
+                  "yaw": "CLIP"
+                },
+                {
+                  "slot": "walkStart180L",
+                  "when": "speed < 1 && targetSpeed < 2.5 && turnsToMove && intentAngle - yawDrift >= 2.356",
+                  "match": {
+                    "distance": "START"
+                  },
+                  "yaw": "CLIP"
+                },
+                {
+                  "slot": "walkStart180R",
+                  "when": "speed < 1 && targetSpeed < 2.5 && turnsToMove && intentAngle - yawDrift <= -2.356",
+                  "match": {
+                    "distance": "START"
+                  },
+                  "yaw": "CLIP"
+                }
+              ],
+              "loop": {
+                "blend2D": {
+                  "x": "velocityLeft",
+                  "y": "velocityForward",
+                  "points": [
+                    {
+                      "slot": "walkFwd",
+                      "at": [0, 1.012]
+                    },
+                    {
+                      "slot": "walkBwd",
+                      "at": [0, -1.05]
+                    },
+                    {
+                      "slot": "walkLeft",
+                      "at": [0.675, 0]
+                    },
+                    {
+                      "slot": "walkRight",
+                      "at": [-0.6, 0]
+                    },
+                    {
+                      "slot": "walkFwdLeft",
+                      "at": [0.75, 0.75]
+                    },
+                    {
+                      "slot": "walkFwdRight",
+                      "at": [-0.75, 0.75]
+                    },
+                    {
+                      "slot": "walkBwdLeft",
+                      "at": [0.975, -0.975]
+                    },
+                    {
+                      "slot": "walkBwdRight",
+                      "at": [-0.975, -0.975]
+                    },
+                    {
+                      "slot": "jogFwd",
+                      "at": [0, 5.357]
+                    },
+                    {
+                      "slot": "jogBwd",
+                      "at": [0, -3.214]
+                    },
+                    {
+                      "slot": "jogLeft",
+                      "at": [3.214, 0]
+                    },
+                    {
+                      "slot": "jogRight",
+                      "at": [-3.214, 0]
+                    },
+                    {
+                      "slot": "jogFwdLeft",
+                      "at": [4.286, 4.286]
+                    },
+                    {
+                      "slot": "jogFwdRight",
+                      "at": [-4.286, 4.286]
+                    },
+                    {
+                      "slot": "jogBwdLeft",
+                      "at": [3.214, -3.214]
+                    },
+                    {
+                      "slot": "jogBwdRight",
+                      "at": [-3.214, -3.214]
+                    },
+                    {
+                      "slot": "sprint",
+                      "at": [0, 8.25]
+                    }
+                  ]
+                }
+              },
+              "stop": [
+                {
+                  "slot": "walkStopL",
+                  "after": "footL",
+                  "when": "speed < 2.5",
+                  "match": {
+                    "distance": "STOP"
+                  }
+                },
+                {
+                  "slot": "walkStopR",
+                  "after": "footR",
+                  "when": "speed < 2.5",
+                  "match": {
+                    "distance": "STOP"
+                  }
+                },
+                {
+                  "slot": "jogStopL",
+                  "after": "footL",
+                  "match": {
+                    "distance": "STOP"
+                  }
+                },
+                {
+                  "slot": "jogStopR",
+                  "after": "footR",
+                  "match": {
+                    "distance": "STOP"
+                  }
+                }
+              ],
+              "stopWhen": "intentAmount < 0.1",
+              "then": "idle"
             }
           }
+        },
+        {
+          "name": "turnLeft90",
+          "motion": {
+            "slot": "turn90L"
+          },
+          "loop": "ONCE",
+          "yaw": "CLIP"
+        },
+        {
+          "name": "turnRight90",
+          "motion": {
+            "slot": "turn90R"
+          },
+          "loop": "ONCE",
+          "yaw": "CLIP"
+        },
+        {
+          "name": "turnLeft180",
+          "motion": {
+            "slot": "turn180L"
+          },
+          "loop": "ONCE",
+          "yaw": "CLIP"
+        },
+        {
+          "name": "turnRight180",
+          "motion": {
+            "slot": "turn180R"
+          },
+          "loop": "ONCE",
+          "yaw": "CLIP"
+        },
+        {
+          "name": "pivotLeft",
+          "motion": {
+            "slot": "jogPivotL"
+          },
+          "loop": "ONCE",
+          "sync": "feet",
+          "match": {
+            "distance": "PIVOT"
+          },
+          "yaw": "CLIP"
+        },
+        {
+          "name": "pivotRight",
+          "motion": {
+            "slot": "jogPivotR"
+          },
+          "loop": "ONCE",
+          "sync": "feet",
+          "match": {
+            "distance": "PIVOT"
+          },
+          "yaw": "CLIP"
         }
       ],
       "transitions": [
         {
           "from": "idle",
           "to": "move",
-          "when": "speed > 0.2",
-          "duration": 0.25,
+          "when": "intentAmount > 0.1 || speed > 0.5",
+          "duration": 0.2,
+          "kind": "INERTIALIZE"
+        },
+        {
+          "from": "turnLeft90",
+          "to": "move",
+          "when": "intentAmount > 0.1 || speed > 0.5",
+          "duration": 0.2,
+          "kind": "INERTIALIZE"
+        },
+        {
+          "from": "turnRight90",
+          "to": "move",
+          "when": "intentAmount > 0.1 || speed > 0.5",
+          "duration": 0.2,
+          "kind": "INERTIALIZE"
+        },
+        {
+          "from": "turnLeft180",
+          "to": "move",
+          "when": "intentAmount > 0.1 || speed > 0.5",
+          "duration": 0.2,
+          "kind": "INERTIALIZE"
+        },
+        {
+          "from": "turnRight180",
+          "to": "move",
+          "when": "intentAmount > 0.1 || speed > 0.5",
+          "duration": 0.2,
+          "kind": "INERTIALIZE"
+        },
+        {
+          "from": "idle",
+          "to": "turnLeft180",
+          "when": "yawDrift <= -2.356",
+          "duration": 0.2,
+          "kind": "INERTIALIZE"
+        },
+        {
+          "from": "idle",
+          "to": "turnRight180",
+          "when": "yawDrift >= 2.356",
+          "duration": 0.2,
+          "kind": "INERTIALIZE"
+        },
+        {
+          "from": "idle",
+          "to": "turnLeft90",
+          "when": "yawDrift < -1.047",
+          "duration": 0.2,
+          "kind": "INERTIALIZE"
+        },
+        {
+          "from": "idle",
+          "to": "turnRight90",
+          "when": "yawDrift > 1.047",
+          "duration": 0.2,
+          "kind": "INERTIALIZE"
+        },
+        {
+          "from": "turnLeft90",
+          "to": "idle",
+          "exitPhase": 1,
+          "duration": 0.2,
+          "kind": "INERTIALIZE"
+        },
+        {
+          "from": "turnRight90",
+          "to": "idle",
+          "exitPhase": 1,
+          "duration": 0.2,
+          "kind": "INERTIALIZE"
+        },
+        {
+          "from": "turnLeft180",
+          "to": "idle",
+          "exitPhase": 1,
+          "duration": 0.2,
+          "kind": "INERTIALIZE"
+        },
+        {
+          "from": "turnRight180",
+          "to": "idle",
+          "exitPhase": 1,
+          "duration": 0.2,
           "kind": "INERTIALIZE"
         },
         {
           "from": "move",
-          "to": "idle",
-          "when": "speed < 0.1",
-          "duration": 0.3,
+          "to": "pivotLeft",
+          "when": "turnsToMove && speed > 2.5 && intentForward * velocityForward + intentLeft * velocityLeft < -0.707 * speed * intentAmount && velocityForward * intentLeft - velocityLeft * intentForward >= 0",
+          "duration": 0.2,
+          "kind": "INERTIALIZE"
+        },
+        {
+          "from": "move",
+          "to": "pivotRight",
+          "when": "turnsToMove && speed > 2.5 && intentForward * velocityForward + intentLeft * velocityLeft < -0.707 * speed * intentAmount && velocityForward * intentLeft - velocityLeft * intentForward < 0",
+          "duration": 0.2,
+          "kind": "INERTIALIZE"
+        },
+        {
+          "from": "pivotLeft",
+          "to": "move",
+          "exitPhase": 1,
+          "duration": 0.2,
+          "kind": "INERTIALIZE"
+        },
+        {
+          "from": "pivotRight",
+          "to": "move",
+          "exitPhase": 1,
+          "duration": 0.2,
           "kind": "INERTIALIZE"
         }
       ]
     }
   ],
+  "drift": {
+    "yawRate": 180,
+    "maxYaw": 160
+  },
   "modifiers": [
-    { "type": "STRIDE_WARP" },
+    {
+      "type": "STRIDE_WARP"
+    },
     {
       "type": "ORIENTATION_WARP",
-      "direction": { "left": "velocityLeft", "forward": "velocityForward" }
+      "direction": {
+        "left": "velocityLeft",
+        "forward": "velocityForward"
+      }
     }
   ]
 }

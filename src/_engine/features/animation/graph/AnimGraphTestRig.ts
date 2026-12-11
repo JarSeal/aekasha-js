@@ -209,7 +209,8 @@ const holding = (bone: number, degrees: number) => ({
  * A humanoid (import `humanoid`), facing +z, y up, 1.1 m: root → hips (1 m up) → spine1 → spine2
  * → chest (0.15 m apart), and each leg off the hips (0.1 m to its side, +x the left, 0.05 m down)
  * → lower leg → foot, 0.45 m each. Its clip `walk` holds a stride for 1 s (the left foot forward,
- * the right back, both knees bent) while its root goes 1 m forward (+z): 1 m/s.
+ * the right back, both knees bent) while its root goes 1 m forward (+z): 1 m/s; `sidestep` the same
+ * stride while its root goes 1 m left (+x) turning 90° left (a start at an angle's travel).
  * @internal
  */
 export const GRAPH_TEST_HUMANOID: TransferableAnimation = {
@@ -246,6 +247,29 @@ export const GRAPH_TEST_HUMANOID: TransferableAnimation = {
           interpolation: CLIP_INTERPOLATION.LINEAR,
           times: Float32Array.of(0, 1),
           values: Float32Array.of(0, 0, 0, 0, 0, 1),
+        },
+        holding(HUMANOID.upperL, -25),
+        holding(HUMANOID.lowerL, 15),
+        holding(HUMANOID.upperR, 20),
+        holding(HUMANOID.lowerR, 20),
+      ]),
+    },
+    {
+      name: 'sidestep',
+      buffer: writeClipBuffer([
+        {
+          target: HUMANOID.root,
+          path: CLIP_TRACK_PATH.TRANSLATION,
+          interpolation: CLIP_INTERPOLATION.LINEAR,
+          times: Float32Array.of(0, 1),
+          values: Float32Array.of(0, 0, 0, 1, 0, 0),
+        },
+        {
+          target: HUMANOID.root,
+          path: CLIP_TRACK_PATH.ROTATION,
+          interpolation: CLIP_INTERPOLATION.LINEAR,
+          times: Float32Array.of(0, 1),
+          values: Float32Array.of(...turn(0, [0, 1, 0]), ...turn(90, [0, 1, 0])),
         },
         holding(HUMANOID.upperL, -25),
         holding(HUMANOID.lowerL, 15),
