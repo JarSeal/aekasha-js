@@ -1,4 +1,4 @@
-Status: in progress | Phases 1-3 implemented
+Status: in progress | Phases 1-4 implemented
 Category: Kernel, Animation
 Epic: p380_animation-epic.md
 Blocks: p425_game-events-missions-and-save-games.md
@@ -368,7 +368,7 @@ As built:
   overlays), `animation` (the channels' descriptions, Last notifies), `character`, `text`, and
   the root's map line.
 
-### Phase 4: The example
+### Phase 4: The example — done
 
 The Hub example `src/app/examples/events/`: a character on p384's graph (the toolkit's walk and
 run, Phase 4's character asset) walking a scripted loop on a ground; its walk's notifies with the
@@ -444,7 +444,7 @@ Sections (each stopped for review):
    (the characters' rule, p428) and noted elsewhere; a setting on the scene, not a variant (the
    example has one view). The example's entry with `probeSteps` past a few prints and a landing.
    Tests for the pure parts; `devTools/verify/CLAUDE.md`.
-6. **Verification**: `yarn test`, lint, `tsc`, `yarn verify:scenes --only exampleEvents` (every
+6. **Verification** — done. `yarn test`, lint, `tsc`, `yarn verify:scenes --only exampleEvents` (every
    configuration) and `--only animationShowcase` (E12 moved no notify of it), `yarn sbp` (the
    example's chunk; the first download unchanged but E12's hook), by hand in the debug env (the
    Events tab: the app's channel listed, the notifies marked at the feet; the showcase, then the
@@ -564,6 +564,29 @@ As built:
   The scene is new on this branch, so its baseline was recorded here (`main` has none). The
   docs: `devTools/verify/CLAUDE.md` (the scene runner), `src/_engine/debug/CLAUDE.md` (the test
   bridge), `kernel/events/CLAUDE.md` (Debugging).
+- **Section 6, verification** (2026-12-11): `yarn test` (7,021), `tsc` both, lint.
+  `yarn verify:scenes --only animationShowcase,exampleEvents` in the Windows Chrome (WebGPU):
+  `exampleEvents` passes in every configuration against section 5's recording. Every
+  `animationShowcase` run (the ten variants × five configurations, against `main`'s baseline at
+  `a16bc4ae`) fails only on the branch's planned changes: the system order's
+  `characterStepEventSystem@0` (Phase 2), the drawer's tab order with `eventsControls` and the
+  Animation tab's shot (Phase 3; the diff is the rail's icons below the new tab, the content
+  unchanged). Its probe hashes, character paths and snapshots match, so E12 moved nothing it
+  shows. The baselines are recorded before the PR (Phase 6). **The first download did change**,
+  against section 6's plan ("unchanged but E12's hook"): every scene's data ships in it, so the
+  example's (`app` +1.8 kB gzip) joined the events core and the character's channels (Phases
+  1-2, within the headroom at Phase 3), and `yarn sbp` failed three budgets (initial 446.5 kB,
+  `assets/index.js` 441.8, `app` 41.2). Raised in `sbp.config.ts` with the growth named, as its
+  convention asks: initial 445 → 448 and `assets/index.js` 441 → 443 KiB (at least 1 KiB over
+  each), `app` 40 → 42 KiB. `yarn sbp --profile all`: every budget within, both embeds'
+  bundles unchanged; the example's own chunk `exampleEvents.js` 2.3 kB gzip. By hand, scripted
+  in the Windows Chrome (one page: the showcase, `loadScene` of the example, the showcase
+  again, every notify tagged with the scene current when told): each scene's notifies are its
+  own once it's current (the example's `footL` / `footR` with their bones, 57 and 62; the
+  showcase's code notifies `a` / `b` on both visits). The previous scene's are told while the
+  next one loads, which is the old scene still running, not E12. The Events tab lists
+  `app.footstepCount` with its listeners; the marks at the feet as section 3 checked; no error
+  or warning but Chrome's `powerPreference` note.
 
 ### Phase 5: Hub and docs
 
