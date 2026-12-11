@@ -18,9 +18,7 @@ import {
 } from '../graph/AnimGraphSeam';
 import { INERTIA_INPUT, isInertializing } from '../graph/Inertialization';
 import { getSyncMarker } from '../graph/SyncGroups';
-
-/** The notifies the section keeps, newest last */
-export const NOTIFY_RING = 8;
+import type { EventRecord } from '../../../kernel/events/debug/_dbg__EventRecorder';
 
 const KIND_NAMES = Object.keys(ANIM_TRANSITION_KIND) as (keyof typeof ANIM_TRANSITION_KIND)[];
 
@@ -72,12 +70,6 @@ export type AnimationView = {
   playerTimes: Float64Array;
   playerDurations: Float64Array;
   playerCount: number;
-  /** The last notifies for the entity, a ring: name, clip and `performance.now()` they came at */
-  readonly notifyNames: string[];
-  readonly notifyClips: string[];
-  readonly notifyTimes: Float64Array;
-  /** The notifies ever pushed */
-  notifyWritten: number;
 };
 
 const createLayerView = (layer: AnimLayerInstance): AnimationLayerView => {
@@ -128,10 +120,6 @@ export const createAnimationView = (data: AnimationData): AnimationView => {
     playerTimes: new Float64Array(4),
     playerDurations: new Float64Array(4),
     playerCount: 0,
-    notifyNames: new Array<string>(NOTIFY_RING).fill(''),
-    notifyClips: new Array<string>(NOTIFY_RING).fill(''),
-    notifyTimes: new Float64Array(NOTIFY_RING),
-    notifyWritten: 0,
   };
   updateAnimationView(view);
   return view;
@@ -206,19 +194,6 @@ export const updateAnimationView = (view: AnimationView) => {
     view.playerDurations[i] = values[PLAYBACK.DURATION];
   }
   view.playerCount = playbacks.length;
-};
-
-/**
- * Puts a notify in the view's ring (the section's listener, live: the ring shows what came while
- * frozen once unfrozen).
- * @internal
- */
-export const pushViewNotify = (view: AnimationView, name: string, clip: string, now: number) => {
-  const slot = view.notifyWritten % NOTIFY_RING;
-  view.notifyNames[slot] = name;
-  view.notifyClips[slot] = clip;
-  view.notifyTimes[slot] = now;
-  view.notifyWritten++;
 };
 
 // --- The rows' texts ---
@@ -317,15 +292,14 @@ export const formatPlayerClips = (view: AnimationView) => {
   return lines.join('\n');
 };
 
-/** The ring's notifies, newest first, with their ages ("footL (Walk) 0.4 s ago") */
-export const formatNotifies = (view: AnimationView, now: number) => {
-  const count = Math.min(view.notifyWritten, NOTIFY_RING);
-  if (!count) return 'none yet';
+/** The recorded notifies (a recorder's records, oldest first), newest first with their ages
+ * ("footL (Walk) 0.4 s ago"; `now` on the records' clock) */
+export const formatNotifies = (records: readonly EventRecord[], now: number) => {
+  if (!records.length) return 'none yet';
   const lines: string[] = [];
-  for (let i = 0; i < count; i++) {
-    const slot = (view.notifyWritten - 1 - i) % NOTIFY_RING;
-    const age = ((now - view.notifyTimes[slot]) / 1000).toFixed(1);
-    lines.push(`${view.notifyNames[slot]} (${view.notifyClips[slot]}) ${age} s ago`);
+  for (let i = records.length - 1; i >= 0; i--) {
+    const { event, timeMs } = records[i];
+    lines.push(`${event.notify} (${event.clip}) ${((now - timeMs) / 1000).toFixed(1)} s ago`);
   }
   return lines.join('\n');
 };

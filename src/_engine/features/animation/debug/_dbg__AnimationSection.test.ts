@@ -28,7 +28,10 @@ import {
 } from '../graph/AnimGraphTestRig';
 import { registerAnimationInstanceWindow } from './_dbg__AnimationInstanceWindow';
 import { animationSection } from './_dbg__AnimationSection';
-import { createAnimationView, formatNotifies, pushViewNotify } from './_dbg__AnimationSectionView';
+import { formatNotifies } from './_dbg__AnimationSectionView';
+import { emitEvent, getEventChannel, hasEventListeners } from '../../../kernel/events/EventChannel';
+import type { EventRecord } from '../../../kernel/events/debug/_dbg__EventRecorder';
+import type { AnimationNotifyEvent } from '../AnimationNotifies';
 
 // p384 G8, G21, G22: the Animation section in an entity window, its rows from the view the
 // window's update reads, its controls on the instance, and the instance window's opener
@@ -199,14 +202,46 @@ describe('the Animation section', () => {
     expect(getText(player.root, 'Status')).toBe('posed every frame');
   });
 
-  test('the notifies ring: the newest first, its oldest overwritten', () => {
-    const view = createAnimationView(data);
-    expect(formatNotifies(view, 0)).toBe('none yet');
-    for (let i = 0; i < 10; i++) pushViewNotify(view, `n${i}`, 'walk', i * 100);
-    const lines = formatNotifies(view, 1000).split('\n');
+  test('the notifies: newest first with their ages, none yet without', () => {
+    expect(formatNotifies([], 0)).toBe('none yet');
+    const records = [100, 400].map(
+      (timeMs, i) =>
+        ({ timeMs, event: { notify: `n${i}`, clip: 'walk' } }) as unknown as EventRecord
+    );
+    expect(formatNotifies(records, 1000).split('\n')).toEqual([
+      'n1 (walk) 0.6 s ago',
+      'n0 (walk) 0.9 s ago',
+    ]);
+  });
+
+  test("shows its entity's last 8 notifies as the window's update read them, and stops with it", () => {
+    const channel = getEventChannel('animation.notify');
+    const notify = (entity: number, name: string) =>
+      emitEvent(channel, {
+        notify: name,
+        notifyId: 0,
+        time: 0,
+        weight: 1,
+        boneIndex: -1,
+        entityId: entity,
+        importId: 'test',
+        clip: 'walk',
+      } satisfies AnimationNotifyEvent);
+    const { root, update } = openSections();
+    expect(getText(root, 'Notifies')).toBe('none yet');
+    for (let i = 0; i < 10; i++) notify(entityId, `n${i}`);
+    notify(entityId + 1, 'other');
+    // Read at the window's update only (a frozen window keeps its moment)
+    expect(getText(root, 'Notifies')).toBe('none yet');
+    update();
+    const lines = getText(root, 'Notifies')!.split('\n');
     expect(lines).toHaveLength(8);
-    expect(lines[0]).toBe('n9 (walk) 0.1 s ago');
-    expect(lines[7]).toBe('n2 (walk) 0.8 s ago');
+    expect(lines[0]).toMatch(/^n9 \(walk\) \d+\.\d s ago$/);
+    expect(lines[7]).toMatch(/^n2 /);
+    // Its listener is the entity's own, gone with the window
+    expect(channel.entityListeners.get(entityId)).toHaveLength(1);
+    for (const cmp of built.splice(0)) cmp.remove();
+    expect(hasEventListeners(channel)).toBe(false);
   });
 });
 

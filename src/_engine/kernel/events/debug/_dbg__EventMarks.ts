@@ -43,10 +43,22 @@ let removeOverlay: (() => void) | null = null;
 const point = new Vector3();
 const warnedPosition = new Set<string>();
 
-/** A mark's text: the event's description, cut to `MARK_TEXT_MAX` */
-const toMarkText = (channel: string, event: object) => {
-  const line = describeEvent(channel, event);
-  return line.length > MARK_TEXT_MAX ? `${line.slice(0, MARK_TEXT_MAX - 1)}…` : line;
+/** The descriptions' own symbols in ASCII: the debug text's `plexMono` has no others */
+const ASCII_SYMBOLS: [RegExp, string][] = [
+  [/·/g, '|'],
+  [/→/g, '->'],
+  [/←/g, '<-'],
+  [/…/g, '...'],
+];
+
+/**
+ * A mark's text: an event's description with its symbols in ASCII, cut to 48 characters.
+ * @internal
+ */
+export const toMarkText = (line: string) => {
+  let text = line;
+  for (const [symbol, ascii] of ASCII_SYMBOLS) text = text.replace(symbol, ascii);
+  return text.length > MARK_TEXT_MAX ? `${text.slice(0, MARK_TEXT_MAX - 3)}...` : text;
 };
 
 /** Marks an event where its channel's `position` puts it (none: nothing) */
@@ -66,7 +78,7 @@ const addMark = (channel: string, event: object) => {
   const index = markedNames.indexOf(channel);
   marks.push({
     point: point.clone(),
-    text: toMarkText(channel, event),
+    text: toMarkText(describeEvent(channel, event)),
     color: MARK_COLORS[index % MARK_COLORS.length],
     untilMs: readStatsClock() + EVENT_MARK_MS,
   });

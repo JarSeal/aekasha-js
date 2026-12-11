@@ -324,6 +324,26 @@ As built (so far):
   listens to nothing. Count and compare the events and their frames, not `timeMs` (the page's
   clock). Checked in the page: `animationShowcase`'s notifies recorded from before the load,
   taken once.
+- **Item 6, the engine channels' descriptions and the Animation section.** Animation's
+  (`features/animation/debug/_dbg__AnimationEventsDebug.ts`, from `_registerAnimationDebug`): a
+  notify `footL @foot_l · Walk_Fwd_Loop · 0.80` (the bone's rig name), placed at its bone
+  (`getBoneWorldMatrix`), else the instance's root; a clip event `LOOP Walk_Fwd_Loop` at the root.
+  The character's (`features/character/debug/_dbg__CharacterEventsDebug.ts`, re-exported by
+  `_dbg__Character.ts` and called by `registerCharacterTools` right after its load, the `onDebug`
+  hook, so before the first scene's events): `hero: WALK → RUN`, `hero: LAND 4.2 m/s`,
+  `hero: entered RUN` (the display name, else the id), each at the character's entity. An
+  entity's place is the kernel's `setFromEntityPosition` (`kernel/events/debug/_dbg__EventPositions.ts`,
+  its default-world Object3D's). The world marks spell the descriptions' symbols in ASCII
+  (`toMarkText`: `·` `|`, `→` `->`, `…` `...`): the debug text's `plexMono` is ASCII only (the
+  check warned "no ·"). The Animation section's Last notifies: a recorder of its entity's
+  `animation.notify` (capacity 8, the entity's own listener, disposed with the section),
+  copied at the window's update with the clock's time, so a frozen window keeps its moment (the
+  old ring filled live); `formatNotifies(records, now)`. `NOTIFY_RING`, the view's ring fields,
+  `pushViewNotify` and the section's `onAnimationNotify` listener are gone, and the ring's test
+  case is replaced by the records' format and the section's own entity's last 8 at an update.
+  Checked on `animationShowcase`: every engine channel's Mark on, the notifies described and
+  marked at their roots (no notify of the app has a bone yet: Phase 4's example shows the bone
+  marks).
 
 ### Phase 4: The example
 

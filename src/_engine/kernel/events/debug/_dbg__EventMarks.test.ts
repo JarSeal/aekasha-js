@@ -35,6 +35,7 @@ import {
   EVENT_MARKS_MAX,
   getMarkOffReason,
   setEventChannelsMarked,
+  toMarkText,
 } from './_dbg__EventMarks';
 
 declare module '../EventTypes' {
@@ -137,5 +138,13 @@ describe('the world marks', () => {
     expect(getMarkOffReason('marksTest.step', false, 'Needs text()')).toBe('Needs text()');
     expect(getMarkOffReason('marksTest.step', false, null)).toBeNull();
     expect(getMarkOffReason('marksTest.plain', false, null)).toContain('no position');
+  });
+
+  it("writes a mark's text in the debug font's ASCII, cut to 48 characters", () => {
+    expect(toMarkText('footL @foot_l · Walk · 0.80')).toBe('footL @foot_l | Walk | 0.80');
+    expect(toMarkText('hero: WALK → RUN')).toBe('hero: WALK -> RUN');
+    const long = toMarkText(`a · ${'x'.repeat(60)}`);
+    expect(long).toHaveLength(48);
+    expect(long.endsWith('...')).toBe(true);
   });
 });

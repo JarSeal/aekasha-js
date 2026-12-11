@@ -338,6 +338,8 @@ let debugGUI: DebugModuleRef<CharacterDebugModule> | null = null;
 /** Loads the characters' debug tools (debug environment only; `InitEngine` calls it). */
 export const registerCharacterTools = async () => {
   debugGUI = await loadDebugModuleAsync(() => import('./debug/_dbg__Character'), true);
+  // The character channels' descriptions for the Events tab (the hook runs in the debug env only)
+  useDebug(debugGUI)?._registerCharacterEventsDebug();
 };
 
 /** Creates the Characters debugger tab (debug environment only; `InitEngine` calls it). */
