@@ -315,6 +315,15 @@ As built (so far):
   `tell` (no `try`: the throw reaches the emitter, the later listeners untold); `emitEvent`'s
   JSDoc says both. The tab: a channel row's name gets "(n threw)" in the danger tone, a listener's
   row a Threw column.
+- **Item 5, the test bridge** (`debug/_dbg__TestBridgeEvents.ts`, `TEST_BRIDGE_VERSION` 10):
+  `window.__AEK_TEST__.events.record(channels)` (by name, so before the first load too; `[]`
+  stops; what's recorded and not taken stays) and `events.take()` → `TestBridgeEventTake`
+  (`{ records: TestBridgeEventRecord[], dropped }`, the records since the last take, oldest
+  first; the types in `debug/TestBridge.ts`, plain data). One recorder of 4,096
+  (`TEST_BRIDGE_EVENTS_CAPACITY`) made at the first `record`, so a page that records nothing
+  listens to nothing. Count and compare the events and their frames, not `timeMs` (the page's
+  clock). Checked in the page: `animationShowcase`'s notifies recorded from before the load,
+  taken once.
 
 ### Phase 4: The example
 

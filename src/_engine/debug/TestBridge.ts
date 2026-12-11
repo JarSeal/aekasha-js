@@ -10,7 +10,7 @@ const TEST_BRIDGE_QUERY_PARAM = 'aekTest';
  * bridge's and the scene runner's.
  * @internal
  */
-export const TEST_BRIDGE_VERSION = 9;
+export const TEST_BRIDGE_VERSION = 10;
 
 /**
  * Key events the bridge dispatches right before fixed physics steps of the first scene's world
@@ -138,6 +138,32 @@ export type TestBridgeFocusResult =
   | { status: 'FOCUSED'; tag: string }
   | { status: 'MISSING'; seen: string[] };
 
+// p379 Phase 3
+/**
+ * A recorded engine event (`events.take()`): a plain copy, its `frame` the main loop's and its
+ * `timeMs` the page's clock (count and compare the events, not their times), `line` its channel's
+ * debug description, `event` its fields whose values are primitives. The test bridge's and the
+ * scene runner's.
+ * @internal
+ */
+export type TestBridgeEventRecord = {
+  seq: number;
+  frame: number;
+  timeMs: number;
+  channel: string;
+  entityId: number | null;
+  line: string;
+  event: Record<string, string | number | boolean | null>;
+};
+
+/**
+ * `events.take()`'s result: the events recorded since the last take, oldest first, and how many
+ * of them were lost (past the recorder's 4,096 between two takes). The test bridge's and the
+ * scene runner's.
+ * @internal
+ */
+export type TestBridgeEventTake = { records: TestBridgeEventRecord[]; dropped: number };
+
 // p601
 /**
  * `window.__AEK_TEST__`: what the scene runner (`devTools/verify/scenes.ts`) drives a page
@@ -207,6 +233,16 @@ export type AekTestBridge = {
   /** Marks the on-screen stats panels' root as root `statsPanels`; MISSING when they aren't
    * shown (measuring off) */
   markStatsPanels: () => Promise<TestBridgeDebuggerRoot>;
+  // p379 Phase 3
+  /** The engine events' recorder, so a scene runner variant counts events (footsteps) */
+  events: {
+    /** Records these channels' events from now on (by name: one not made yet is made, so it may
+     * be called before the first load), the others no more; `[]` stops. What's recorded and not
+     * yet taken stays. */
+    record: (channels: string[]) => void;
+    /** The events recorded since the last take ({@link TestBridgeEventTake}) */
+    take: () => TestBridgeEventTake;
+  };
 };
 
 declare global {
