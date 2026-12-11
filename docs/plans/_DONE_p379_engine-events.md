@@ -1,4 +1,4 @@
-Status: in progress | Phases 1-5 implemented
+Status: implemented (Phases 1-6)
 Category: Kernel, Animation
 Epic: p380_animation-epic.md
 Blocks: p425_game-events-missions-and-save-games.md
@@ -690,9 +690,33 @@ As built:
   as every three-column table does there. The phone-width inline code past the viewport on the
   Animation and Characters pages is theirs (the scene panel's long dev URL, an existing table).
 
-### Phase 6: Versions
+### Phase 6: Versions — done
 
 Engine minor, app minor (the example); `CHANGELOG.md`; mark done.
+
+As built (2026-12-11):
+
+- **Versions:** engine (and project) 6.47.0 → 6.48.0, app 1.51.0 → 1.52.0; the toolkit unchanged
+  (no file of `src/toolkit/` on the branch). `CHANGELOG.md`'s entry: Engine (the channels, the
+  engine's four, the notifies' `weight`, `bone` and `notifyId`, the debugger, the docs; changed:
+  the wrappers' order and removal, E12, E13, the Animation section's last notifies, the first
+  download and the lazy chunks), App (the example, the bench's notifies), Project (the tools'
+  `--notifies`, the scene runner's event counts, the simulation lint's list, the Hub icon, the
+  SBP budgets, the baselines). `yarn checkVersions --against main` passes.
+- **The baselines** (`yarn verify:baselines`): the API's additions (the public names above and
+  the internal ones the API baseline lists), the docs at 100 % (`kernel/events` 18 exports and 4
+  members), no debug code in the production build or either embed, the main bundle's changes
+  (`assets/index.js` +2.7 KiB gzip: `character` +0.5, `kernel/events` +0.5, `app` +1.8; the new
+  `exampleEvents.js` 2.3 KiB; `AnimationEvaluate.js` +0.4, `AnimationPlayer.js` and
+  `AnimGraphRuntime.js` +0.2, `DecalSpawn.js` +0.1) recorded with `--update`. Both embeds'
+  recordings moved only by gzip bytes, so their files were restored (`devTools/verify/CLAUDE.md`:
+  no such commit without a change that explains it); a run against them passes. The scene
+  baselines are local (`.cache/verify/scenes/`): `animationShowcase`'s fail only on the branch's
+  planned changes (Phase 4 section 6), recorded with `yarn verify:scenes --update` once the
+  branch is on `main`.
+- **Marked done:** the file is `_DONE_p379_engine-events.md`; p380's and p384's `Blocks`, p425's
+  mention name it, and p425's `Blocked by` (this plan alone) is gone. Open questions 1-4 are still open,
+  here: they move to the plans they concern (or p990) before this file is removed.
 
 ## Open questions
 
