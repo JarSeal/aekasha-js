@@ -1,6 +1,6 @@
 import { Document, Logger, type Node } from '@gltf-transform/core';
 import { describe, expect, it } from 'vitest';
-import { findFootPlants, findSyncMarkers, toFootNotifies } from './findSyncMarkers';
+import { FOOT_ROLES, findFootPlants, findSyncMarkers, toFootNotifies } from './findSyncMarkers';
 
 const KEY_RATE = 30;
 
@@ -125,6 +125,11 @@ describe('findSyncMarkers', () => {
     expect(toFootNotifies(markers, { footL: 'foot_l', footR: 'foot_r' })).toEqual([
       { name: 'footL', time: 0.1, bone: 'foot_l' },
       { name: 'footR', time: 0.6, bone: 'foot_r' },
+    ]);
+    // --roles: any rig with a role map
+    expect(toFootNotifies(markers, FOOT_ROLES).map(({ bone }) => bone)).toEqual([
+      'LEFT_FOOT',
+      'RIGHT_FOOT',
     ]);
   });
 

@@ -262,6 +262,29 @@ describe('the gather', () => {
     expect(json!.scenes.a).not.toHaveProperty('rigs');
   });
 
+  it("writes the rigs for a scene whose sets' notifies name a bone by role", () => {
+    const { masks, ...noMasks } = GRAPH;
+    const { json, errors } = gather({
+      ...FILES,
+      'app/animation/walkRun.animGraph.json': { ...noMasks, layers: [GRAPH.layers[0]] },
+      'app/animation/base.clipSet.json': {
+        importId: 'library',
+        clips: {
+          idle: 'Idle',
+          walk: {
+            clip: 'Walk',
+            notifies: [
+              { name: 'footL', time: 0, bone: 'LEFT_FOOT' },
+              { name: 'scuff', time: 0.1, bone: 'foot_l' },
+            ],
+          },
+        },
+      },
+    });
+    expect(errors).toBe('');
+    expect(json!.scenes.a.rigs).toEqual([expect.objectContaining({ id: 'mannequin' })]);
+  });
+
   it('keeps each file in the development data and the dev index, and neither in production', () => {
     const { json } = gather(FILES);
     expect(json!.animGraphs!.walkRun.__sourcePath).toBe('src/app/animation/walkRun.animGraph.json');

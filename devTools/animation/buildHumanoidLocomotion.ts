@@ -1,0 +1,254 @@
+/* eslint-disable no-console -- a command's own output */
+/**
+ * p385 Phase 1's clip sets for the toolkit's `humanoidLocomotion` graph: one table of slots, each
+ * a clip with its feet's plants (`findSyncMarkers.ts`' times on the `ualHumanoid` library, checked
+ * on the MPFB human's retargeted copy, corrected by hand where noted), written as two clip sets,
+ * one per library: `humanoidLocomotion.clipSet.json` (`ualHumanoid` and its gap clips: the Ækasha
+ * and UAL mannequins) and `humanoidLocomotionMpfb.clipSet.json` (`mpfbHumanClips` and
+ * `mpfbHumanGapClips`: the MPFB human). Each plant is a sync marker and a notify at the foot's role
+ * (`LEFT_FOOT`, `RIGHT_FOOT`), `minWeight` 0.5: the footsteps a game's sounds and decals hear on
+ * `animation.notify`.
+ *
+ *   npx tsx devTools/animation/buildHumanoidLocomotion.ts [--check]
+ *
+ * `--check` writes nothing and fails when a file differs from the table (the test does the same).
+ */
+import fs from 'node:fs';
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
+import { writeFileIfChanged } from '../files';
+import { SRC_DIR } from '../paths';
+
+/** Where the graph and its sets are */
+export const HUMANOID_LOCOMOTION_DIR = path.join(SRC_DIR, 'toolkit/animations/humanoidLocomotion');
+
+/** A foot's plant: its marker's name and its time in the clip, seconds */
+type Plant = readonly ['footL' | 'footR', number];
+
+/** A slot's clip: its name in the library (`gap`: in the gap clips), its plants, and its variants'
+ * weight */
+type SlotClip = {
+  readonly name: string;
+  readonly gap?: boolean;
+  readonly plants?: readonly Plant[];
+  readonly weight?: number;
+};
+
+/** The slots: a clip, or variants */
+const SLOTS: Readonly<Record<string, SlotClip | { variants: readonly SlotClip[] }>> = {
+  idle: {
+    variants: [
+      { name: 'Idle_Loop', weight: 2 },
+      { name: 'Idle_LookAround_Loop', weight: 1 },
+    ],
+  },
+  walkFwd: {
+    name: 'Walk_Fwd_Loop',
+    plants: [
+      ['footL', 0],
+      ['footR', 0.667],
+    ],
+  },
+  walkBwd: {
+    name: 'Walk_Bwd_Loop',
+    plants: [
+      ['footL', 0.117],
+      ['footR', 0.7],
+    ],
+  },
+  // The MPFB copy's plants 1 frame earlier (0.967): the library's kept
+  walkLeft: {
+    name: 'Walk_L_Loop',
+    plants: [
+      ['footL', 0.25],
+      ['footR', 0.983],
+    ],
+  },
+  // The MPFB copy's left plant 1 frame earlier (0.3): the library's kept
+  walkRight: {
+    name: 'Walk_R_Loop',
+    plants: [
+      ['footL', 0.317],
+      ['footR', 0.667],
+    ],
+  },
+  walkFwdLeft: {
+    name: 'Walk_Fwd_L_Loop',
+    plants: [
+      ['footL', 0],
+      ['footR', 0.667],
+    ],
+  },
+  walkFwdRight: {
+    name: 'Walk_Fwd_R_Loop',
+    plants: [
+      ['footL', 0],
+      ['footR', 0.667],
+    ],
+  },
+  walkBwdLeft: {
+    name: 'Walk_Bwd_L_Loop',
+    plants: [
+      ['footL', 0.117],
+      ['footR', 0.733],
+    ],
+  },
+  walkBwdRight: {
+    name: 'Walk_Bwd_R_Loop',
+    plants: [
+      ['footL', 0.117],
+      ['footR', 0.733],
+    ],
+  },
+  jogFwd: {
+    name: 'Jog_Fwd_Loop',
+    plants: [
+      ['footL', 0],
+      ['footR', 0.467],
+    ],
+  },
+  jogBwd: {
+    name: 'Jog_Bwd_Loop',
+    plants: [
+      ['footL', 0.3],
+      ['footR', 0.767],
+    ],
+  },
+  // The library's heuristic also found a footR at 0.6 (the foot settling): not a step
+  jogLeft: {
+    name: 'Jog_Left_Loop',
+    plants: [
+      ['footL', 0],
+      ['footR', 0.467],
+    ],
+  },
+  jogRight: {
+    name: 'Jog_Right_Loop',
+    plants: [
+      ['footL', 0],
+      ['footR', 0.467],
+    ],
+  },
+  jogFwdLeft: {
+    name: 'Jog_Fwd_L_Loop',
+    plants: [
+      ['footL', 0],
+      ['footR', 0.467],
+    ],
+  },
+  jogFwdRight: {
+    name: 'Jog_Fwd_R_Loop',
+    plants: [
+      ['footL', 0],
+      ['footR', 0.467],
+    ],
+  },
+  jogBwdLeft: {
+    name: 'Jog_Bwd_L_Loop',
+    plants: [
+      ['footL', 0.3],
+      ['footR', 0.767],
+    ],
+  },
+  jogBwdRight: {
+    name: 'Jog_Bwd_R_Loop',
+    plants: [
+      ['footL', 0.333],
+      ['footR', 0.767],
+    ],
+  },
+  sprint: {
+    name: 'Sprint_Loop',
+    plants: [
+      ['footL', 0.033],
+      ['footR', 0.4],
+    ],
+  },
+};
+
+/** The two libraries the sets are written for: their file, name, description and imports */
+export const LOCOMOTION_LIBRARIES = [
+  {
+    file: 'humanoidLocomotion.clipSet.json',
+    name: 'Humanoid locomotion (UAL)',
+    description:
+      "The humanoidLocomotion graph's clips from Quaternius' Universal Animation Library (ualHumanoid) and its gap clips, for the rigs on its skeleton (the Ækasha and UAL mannequins). Written by devTools/animation/buildHumanoidLocomotion.ts: change its table, not this file.",
+    importId: 'ualHumanoid',
+    gapImportId: 'ualHumanoid_gapClips',
+  },
+  {
+    file: 'humanoidLocomotionMpfb.clipSet.json',
+    name: 'Humanoid locomotion (MPFB human)',
+    description:
+      "The humanoidLocomotion graph's clips retargeted onto the MPFB human (mpfbHumanClips, mpfbHumanGapClips), the same slots and plants as humanoidLocomotion.clipSet.json. Written by devTools/animation/buildHumanoidLocomotion.ts: change its table, not this file.",
+    importId: 'mpfbHumanClips',
+    gapImportId: 'mpfbHumanGapClips',
+  },
+] as const;
+
+type Library = (typeof LOCOMOTION_LIBRARIES)[number];
+
+/** The feet's roles: a notify's `bone` resolves on any rig with a role map */
+const FOOT_ROLE = { footL: 'LEFT_FOOT', footR: 'RIGHT_FOOT' } as const;
+/** A notify is told for the AnimState in front of a crossfade only */
+const NOTIFY_MIN_WEIGHT = 0.5;
+
+const toClip = ({ name, gap, plants }: SlotClip, library: Library) => {
+  const clip = gap ? { importId: library.gapImportId, name } : name;
+  if (!plants) return clip;
+  return {
+    clip,
+    markers: plants.map(([marker, time]) => ({ name: marker, time })),
+    notifies: plants.map(([marker, time]) => ({
+      name: marker,
+      time,
+      minWeight: NOTIFY_MIN_WEIGHT,
+      bone: FOOT_ROLE[marker],
+    })),
+  };
+};
+
+/** A library's clip set, as its JSON file holds it */
+export const buildLocomotionClipSet = (library: Library) => ({
+  $schema: '../../../../.schemas/clipSet.schema.json',
+  name: library.name,
+  description: library.description,
+  importId: library.importId,
+  clips: Object.fromEntries(
+    Object.entries(SLOTS).map(([slot, def]) => [
+      slot,
+      'variants' in def
+        ? {
+            variants: def.variants.map((variant) => ({
+              clip: toClip(variant, library),
+              weight: variant.weight ?? 1,
+            })),
+          }
+        : toClip(def, library),
+    ])
+  ),
+});
+
+/** A library's clip set as its file's text */
+export const formatLocomotionClipSet = (library: Library) =>
+  `${JSON.stringify(buildLocomotionClipSet(library), null, 2)}\n`;
+
+const main = () => {
+  const isCheck = process.argv.includes('--check');
+  let stale = 0;
+  for (const library of LOCOMOTION_LIBRARIES) {
+    const file = path.join(HUMANOID_LOCOMOTION_DIR, library.file);
+    const text = formatLocomotionClipSet(library);
+    if (isCheck) {
+      const isSame = fs.existsSync(file) && fs.readFileSync(file, 'utf8') === text;
+      if (!isSame) stale++;
+      console.log(`${isSame ? '✓' : '✗'} ${library.file}`);
+    } else {
+      fs.mkdirSync(HUMANOID_LOCOMOTION_DIR, { recursive: true });
+      console.log(`${writeFileIfChanged(file, text) ? 'wrote' : 'unchanged'} ${library.file}`);
+    }
+  }
+  if (stale) process.exitCode = 1;
+};
+
+if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url)) main();

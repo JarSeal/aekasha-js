@@ -7,7 +7,8 @@
  * bones and a clip set's clips, markers and notifies are checked against its skeleton and clips.
  * The scene pass writes the graphs and clip sets a scene lists (its characters' appended by
  * `sceneCharacters.ts`) in place of their ids, appends the sets' imports to `importedAssets`, and
- * writes `rigs`: the rig of each import the scene then lists.
+ * writes `rigs`: the rig of each import the scene then lists, when its graphs' masks or its sets'
+ * notifies name a role.
  */
 import {
   type AnimGraphAsset,
@@ -21,6 +22,7 @@ import {
   ClipSetAssetSchema,
   RigAssetSchema,
 } from '../../src/_engine/schemas';
+import { BONE_ROLES } from '../../src/_engine/features/animation/graph/AnimGraphTypes';
 import { compileAnimGraph } from '../../src/_engine/features/animation/graph/AnimGraphCompile';
 import type { AnimationManifest } from '../../src/_engine/schemas/AnimationManifestSchema';
 import {
@@ -33,6 +35,8 @@ import {
 import { getIdFromFileName } from './gatheredJson';
 import type { SceneRun } from './sceneAssets';
 
+/** The bone roles, for a notify's `bone` that names one */
+const ROLES = new Set<string>(BONE_ROLES);
 /** A clip's time may pass its duration by this much (the manifest's and a tool's rounding) */
 const TIME_SLACK = 1e-3;
 
@@ -308,9 +312,24 @@ const resolveGraphs = ({ ctx, reg, scene, reportUnknownId }: SceneRun) => {
   return defs;
 };
 
+/**
+ * The bone roles a clip set's notifies name (a notify's `bone` that's a role, p385 L9: it
+ * resolves through the instance's rig).
+ * @internal
+ */
+export const getClipSetNotifyRoles = (set: Pick<ClipSetAsset, 'clips'>) => [
+  ...new Set(
+    listSetClips(set).flatMap(([, def]) =>
+      typeof def === 'object' && 'clip' in def
+        ? (def.notifies ?? []).flatMap(({ bone }) => (bone && ROLES.has(bone) ? [bone] : []))
+        : []
+    )
+  ),
+];
+
 /** The scene's clip sets, each once, in place of their ids, their imports appended */
 const resolveClipSets = ({ ctx, reg, scene, reportUnknownId }: SceneRun) => {
-  if (!Array.isArray(scene.clipSets)) return;
+  if (!Array.isArray(scene.clipSets)) return [];
   const defs: SceneClipSetDef[] = [];
   for (const setId of new Set(scene.clipSets)) {
     const set = reg.clipSets[setId];
@@ -323,6 +342,7 @@ const resolveClipSets = ({ ctx, reg, scene, reportUnknownId }: SceneRun) => {
       appendListed(scene, 'importedAssets', importId);
   }
   scene.clipSets = defs as unknown as string[];
+  return defs;
 };
 
 /** The rig of each import the scene lists, once each */
@@ -341,13 +361,18 @@ const resolveRigs = ({ ctx, reg, scene }: SceneRun) => {
 /**
  * The scene pass (after the characters, before the imports): the graphs and clip sets the scene
  * lists, each once, in place of their ids (an unknown id fails the gather), the sets' imports
- * appended to `importedAssets`, and, when one of its graphs names a Bone mask role, `rigs`: the rig
- * of each import the scene then lists. Not otherwise: the data is in the first download, and a
- * graph without a role reads none (a code graph's role masks in a scene without one take their
- * `roles` from the code).
+ * appended to `importedAssets`, and, when one of its graphs names a Bone mask role or one of its
+ * sets' notifies a bone by role, `rigs`: the rig of each import the scene then lists. Not
+ * otherwise: the data is in the first download, and a graph without a role reads none (a code
+ * graph's role masks in a scene without one take their `roles` from the code).
  */
 export const resolveSceneAnimation = (run: SceneRun) => {
   const graphs = resolveGraphs(run);
-  resolveClipSets(run);
-  if (graphs.some((graph) => getAnimGraphRoles(graph).length)) resolveRigs(run);
+  const sets = resolveClipSets(run);
+  if (
+    graphs.some((graph) => getAnimGraphRoles(graph).length) ||
+    sets.some((set) => getClipSetNotifyRoles(set).length)
+  ) {
+    resolveRigs(run);
+  }
 };

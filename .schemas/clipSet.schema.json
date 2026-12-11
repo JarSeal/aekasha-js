@@ -11,14 +11,17 @@
     "name": {
       "$ref": "#/definitions/__schema3"
     },
-    "importId": {
+    "description": {
       "$ref": "#/definitions/__schema5"
     },
-    "clips": {
+    "importId": {
       "$ref": "#/definitions/__schema7"
     },
+    "clips": {
+      "$ref": "#/definitions/__schema9"
+    },
     "__sourcePath": {
-      "$ref": "#/definitions/__schema27"
+      "$ref": "#/definitions/__schema29"
     }
   },
   "required": [
@@ -55,7 +58,7 @@
       "type": "string"
     },
     "__schema5": {
-      "description": "The import its clips named by a bare name are in (a clip library); without it, the instance's own.",
+      "description": "What it's for.",
       "allOf": [
         {
           "$ref": "#/definitions/__schema6"
@@ -63,52 +66,63 @@
       ]
     },
     "__schema6": {
+      "type": "string"
+    },
+    "__schema7": {
+      "description": "The import its clips named by a bare name are in (a clip library); without it, the instance's own.",
+      "allOf": [
+        {
+          "$ref": "#/definitions/__schema8"
+        }
+      ]
+    },
+    "__schema8": {
       "type": "string",
       "minLength": 1
     },
-    "__schema7": {
+    "__schema9": {
       "type": "object",
       "propertyNames": {
-        "$ref": "#/definitions/__schema8"
+        "$ref": "#/definitions/__schema10"
       },
       "additionalProperties": {
-        "$ref": "#/definitions/__schema9"
+        "$ref": "#/definitions/__schema11"
       },
       "description": "The clips by slot name."
     },
-    "__schema8": {
+    "__schema10": {
       "type": "string"
     },
-    "__schema9": {
+    "__schema11": {
       "anyOf": [
         {
-          "$ref": "#/definitions/__schema10"
+          "$ref": "#/definitions/__schema12"
         },
         {
-          "$ref": "#/definitions/__schema11"
+          "$ref": "#/definitions/__schema13"
         },
         {
-          "$ref": "#/definitions/__schema14"
+          "$ref": "#/definitions/__schema16"
         },
         {
-          "$ref": "#/definitions/__schema24"
+          "$ref": "#/definitions/__schema26"
         }
       ],
       "description": "A clip (its name, { importId, name }, or { clip, markers, notifies }), or { variants }."
     },
-    "__schema10": {
+    "__schema12": {
       "type": "string",
       "minLength": 1,
       "description": "A clip's name in the set's importId (else the instance's own import)."
     },
-    "__schema11": {
+    "__schema13": {
       "type": "object",
       "properties": {
         "importId": {
-          "$ref": "#/definitions/__schema12"
+          "$ref": "#/definitions/__schema14"
         },
         "name": {
-          "$ref": "#/definitions/__schema13"
+          "$ref": "#/definitions/__schema15"
         }
       },
       "required": [
@@ -118,30 +132,30 @@
       "additionalProperties": false,
       "description": "A clip of a named import: { importId, name }."
     },
-    "__schema12": {
+    "__schema14": {
       "type": "string",
       "minLength": 1,
       "description": "The import the clip is in."
     },
-    "__schema13": {
+    "__schema15": {
       "type": "string",
       "minLength": 1,
       "description": "The clip's name."
     },
-    "__schema14": {
+    "__schema16": {
       "type": "object",
       "properties": {
         "clip": {
-          "$ref": "#/definitions/__schema15"
+          "$ref": "#/definitions/__schema17"
         },
         "markers": {
-          "$ref": "#/definitions/__schema16"
-        },
-        "notifies": {
           "$ref": "#/definitions/__schema18"
         },
+        "notifies": {
+          "$ref": "#/definitions/__schema20"
+        },
         "speed": {
-          "$ref": "#/definitions/__schema22"
+          "$ref": "#/definitions/__schema24"
         }
       },
       "required": [
@@ -150,26 +164,26 @@
       "additionalProperties": false,
       "description": "A clip with its sync markers, notifies and speed."
     },
-    "__schema15": {
+    "__schema17": {
       "anyOf": [
         {
-          "$ref": "#/definitions/__schema10"
+          "$ref": "#/definitions/__schema12"
         },
         {
-          "$ref": "#/definitions/__schema11"
+          "$ref": "#/definitions/__schema13"
         }
       ],
       "description": "The clip: its name in the set's importId, or { importId, name }."
     },
-    "__schema16": {
+    "__schema18": {
       "description": "Its sync markers (a foot down): the clip's, whichever set names them.",
       "allOf": [
         {
-          "$ref": "#/definitions/__schema17"
+          "$ref": "#/definitions/__schema19"
         }
       ]
     },
-    "__schema17": {
+    "__schema19": {
       "type": "array",
       "items": {
         "type": "object",
@@ -192,15 +206,15 @@
         "additionalProperties": false
       }
     },
-    "__schema18": {
+    "__schema20": {
       "description": "Its notifies: the clip's, whichever set names them.",
       "allOf": [
         {
-          "$ref": "#/definitions/__schema19"
+          "$ref": "#/definitions/__schema21"
         }
       ]
     },
-    "__schema19": {
+    "__schema21": {
       "type": "array",
       "items": {
         "type": "object",
@@ -219,7 +233,7 @@
             "description": "The clip's weight it needs to be told (default 0: any weight over 0).",
             "allOf": [
               {
-                "$ref": "#/definitions/__schema20"
+                "$ref": "#/definitions/__schema22"
               }
             ]
           },
@@ -227,7 +241,7 @@
             "description": "The bone it happens at (a foot): a bone name, or a role (LEFT_FOOT) on a graph's instance with a role map; the event's boneIndex.",
             "allOf": [
               {
-                "$ref": "#/definitions/__schema21"
+                "$ref": "#/definitions/__schema23"
               }
             ]
           }
@@ -239,35 +253,35 @@
         "additionalProperties": false
       }
     },
-    "__schema20": {
+    "__schema22": {
       "type": "number",
       "minimum": 0,
       "maximum": 1
     },
-    "__schema21": {
+    "__schema23": {
       "type": "string",
       "minLength": 1
     },
-    "__schema22": {
+    "__schema24": {
       "description": "Its speed in m/s for an AnimState's match, over its root motion's (the feet's speed where the root's isn't): the clip's, whichever set names it.",
       "allOf": [
         {
-          "$ref": "#/definitions/__schema23"
+          "$ref": "#/definitions/__schema25"
         }
       ]
     },
-    "__schema23": {
+    "__schema25": {
       "type": "number",
       "exclusiveMinimum": 0
     },
-    "__schema24": {
+    "__schema26": {
       "type": "object",
       "properties": {
         "variants": {
           "minItems": 1,
           "type": "array",
           "items": {
-            "$ref": "#/definitions/__schema25"
+            "$ref": "#/definitions/__schema27"
           },
           "description": "The clips, one drawn each time an AnimState playing the slot starts (from the seeded stream anim:<id>)."
         }
@@ -277,19 +291,19 @@
       ],
       "additionalProperties": false
     },
-    "__schema25": {
+    "__schema27": {
       "type": "object",
       "properties": {
         "clip": {
           "anyOf": [
             {
-              "$ref": "#/definitions/__schema10"
+              "$ref": "#/definitions/__schema12"
             },
             {
-              "$ref": "#/definitions/__schema11"
+              "$ref": "#/definitions/__schema13"
             },
             {
-              "$ref": "#/definitions/__schema14"
+              "$ref": "#/definitions/__schema16"
             }
           ],
           "description": "A clip: its name, { importId, name }, or { clip, markers, notifies, speed }."
@@ -298,7 +312,7 @@
           "description": "Its weight among the variants (default 1).",
           "allOf": [
             {
-              "$ref": "#/definitions/__schema26"
+              "$ref": "#/definitions/__schema28"
             }
           ]
         }
@@ -308,11 +322,11 @@
       ],
       "additionalProperties": false
     },
-    "__schema26": {
+    "__schema28": {
       "type": "number",
       "exclusiveMinimum": 0
     },
-    "__schema27": {
+    "__schema29": {
       "type": "string",
       "description": "Set by the gatherer: the JSON file the asset came from. Not written by hand."
     }

@@ -182,6 +182,10 @@ const ALLOWED_MODULES: Record<string, AllowedModule> = {
     reason:
       'an animation graph’s compile, which the gather runs on each `*.animGraph.json` so its problems fail the gather with their paths (p384 G18); it imports only the graph folder’s condition, blend space and Phrase modules and the seam’s constants',
   },
+  'src/_engine/features/animation/graph/AnimGraphTypes.ts': {
+    reason:
+      'the bone roles (`BONE_ROLES`), which the gather reads a clip set’s notifies’ `bone` against to know whether a scene needs its rigs (p385 L9); types and that list only',
+  },
   'src/_engine/features/lod/LodSimplify.ts': {
     packages: ['three', 'meshoptimizer'],
     reason: 'a GLB’s prebuilt chain comes from the runtime’s own simplifier',

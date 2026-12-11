@@ -1,0 +1,68 @@
+{
+  "$schema": "../../../../.schemas/animGraph.schema.json",
+  "name": "Humanoid locomotion",
+  "description": "The toolkit's locomotion for a character with the humanoid roles, driven by its body: idle with its variants; move, a 2D blend space over the body's velocity in its facing's frame (velocityLeft, velocityForward) with the walk ring, the jog ring and the sprint at their clips' root velocities, in the sync group feet and speed matched to the body's speed. Its clip sets are humanoidLocomotion (the UAL library: the Ækasha and UAL mannequins) and humanoidLocomotionMpfb (the MPFB human), whose foot plants are sync markers and notifies at the feet's roles (footL, footR) for footstep sounds and decals.",
+  "facts": {
+    "speed": { "type": "NUMBER" },
+    "velocityForward": { "type": "NUMBER" },
+    "velocityLeft": { "type": "NUMBER" }
+  },
+  "syncGroups": {
+    "feet": { "markers": ["footL", "footR"] }
+  },
+  "layers": [
+    {
+      "name": "base",
+      "entry": "idle",
+      "states": [
+        { "name": "idle", "motion": { "slot": "idle" } },
+        {
+          "name": "move",
+          "sync": "feet",
+          "match": { "speed": "speed" },
+          "motion": {
+            "blend2D": {
+              "x": "velocityLeft",
+              "y": "velocityForward",
+              "points": [
+                { "slot": "walkFwd", "at": [0, 1.012] },
+                { "slot": "walkBwd", "at": [0, -1.05] },
+                { "slot": "walkLeft", "at": [0.675, 0] },
+                { "slot": "walkRight", "at": [-0.6, 0] },
+                { "slot": "walkFwdLeft", "at": [0.75, 0.75] },
+                { "slot": "walkFwdRight", "at": [-0.75, 0.75] },
+                { "slot": "walkBwdLeft", "at": [0.975, -0.975] },
+                { "slot": "walkBwdRight", "at": [-0.975, -0.975] },
+                { "slot": "jogFwd", "at": [0, 5.357] },
+                { "slot": "jogBwd", "at": [0, -3.214] },
+                { "slot": "jogLeft", "at": [3.214, 0] },
+                { "slot": "jogRight", "at": [-3.214, 0] },
+                { "slot": "jogFwdLeft", "at": [4.286, 4.286] },
+                { "slot": "jogFwdRight", "at": [-4.286, 4.286] },
+                { "slot": "jogBwdLeft", "at": [3.214, -3.214] },
+                { "slot": "jogBwdRight", "at": [-3.214, -3.214] },
+                { "slot": "sprint", "at": [0, 8.25] }
+              ]
+            }
+          }
+        }
+      ],
+      "transitions": [
+        {
+          "from": "idle",
+          "to": "move",
+          "when": "speed > 0.2",
+          "duration": 0.25,
+          "kind": "INERTIALIZE"
+        },
+        {
+          "from": "move",
+          "to": "idle",
+          "when": "speed < 0.1",
+          "duration": 0.3,
+          "kind": "INERTIALIZE"
+        }
+      ]
+    }
+  ]
+}

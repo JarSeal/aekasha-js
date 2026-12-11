@@ -282,6 +282,33 @@ Sections (2026-12-11), each stopped for review:
    test`, `yarn verify:scenes --only animationShowcase,exampleEvents,thirdPersonGymScene`, `yarn
    sbp`, `yarn verify:baselines`; the Animation CLAUDE.md's sections.
 
+As built (sections 1-3, 2026-12-11):
+
+- **Section 1:** the root curves are read when a graph's playback is made (`ClipSets.ts`'
+  `createGraphPlayback`, `RootMotion.ts`' `getClipRootMotion`, cached per clip buffer and rig),
+  not at the binding: the speed match needs them before the first sample. The playback carries
+  `rootMotion` and `rootSpeed` (the clip set's `speed` over the root's, the clip's metadata like
+  its markers). L8's notify weight goes in through `notifySpan[NOTIFY_SPAN.WEIGHT]` (the player
+  writes its clip weight there). `AnimGraphInstance.visualScale` is the mount's scale.
+- **Section 2:** the mount is `AnimationData.presentation` (`PRESENTATION`'s slots: the mount's x,
+  y, z, yaw and scale, and the drift's x, y, z and yaw for Phase 2), written into the skinned
+  meshes' Object3Ds and `TRANSFORM`s by `evaluateAnimation` only when `dirty`. `restHeight` (the
+  skinned meshes' rest box top, `SkinnedBounds.ts`' `getSkinnedRestBox`) is what L15's fit scales
+  from. A public `setAnimationMount` beside the graph's `mount` option. A JSON character's mount is
+  applied when its body binds (`bindRootCharacter`): its meshes stand at the group's origin until
+  then. The JSON characters at 1.8 m now show at 1.8 / 1.82 of the mannequin's size (the showcase's
+  snapshots within tolerance). `getSkinnedBoundingSphere` lost its unused `margin` parameter.
+- **Section 3:** the feet's own speed (L10's clip set `speed` for the sideways and backward
+  clips) couldn't be measured reliably from the GLBs (the planted window is a few frames of heel
+  to toe roll; the sprint read 0.5 m/s): the sets give none, and the showcase's row tunes them by
+  eye (section 5). The library's walk diagonals are the forward walk with the pelvis turned 35°
+  toward the diagonal (the legs' tracks identical). The two sets come from one table
+  (`devTools/animation/buildHumanoidLocomotion.ts`, its test checking the files), the MPFB copy's
+  plants taken as the library's (two sideways walks differ by a frame); `Jog_Left_Loop`'s second
+  `footR` (0.6 s, the foot settling) dropped. A clip set asset takes a `description`. Role
+  notifies need the instance's role map, so the gather writes a scene's `rigs` when its sets'
+  notifies name a role too (`getClipSetNotifyRoles`), not only its graphs' masks.
+
 ### Phase 2: Starts, stops, pivots and turns
 
 L2 and L3, the root offset (p380 D6); the gap clips where the library has none.

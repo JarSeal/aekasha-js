@@ -587,6 +587,8 @@ export const ClipSetAssetSchema = z
       .describe("The set's id: default the file name without .clipSet.json."),
     /** A display name. */
     name: z.string().optional().describe('A display name (the debug tools show it).'),
+    /** What it's for. */
+    description: z.string().optional().describe("What it's for."),
     ...CLIP_SET_SHAPE,
     /** Set by the gatherer: the file it came from. */
     __sourcePath: SourcePathSchema.optional(),

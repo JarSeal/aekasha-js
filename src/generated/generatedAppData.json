@@ -124812,6 +124812,195 @@
       ],
       "id": "animationShowcaseWalkRun",
       "__sourcePath": "src/app/scenes/animationShowcase/animationShowcaseWalkRun.animGraph.json"
+    },
+    "humanoidLocomotion": {
+      "name": "Humanoid locomotion",
+      "description": "The toolkit's locomotion for a character with the humanoid roles, driven by its body: idle with its variants; move, a 2D blend space over the body's velocity in its facing's frame (velocityLeft, velocityForward) with the walk ring, the jog ring and the sprint at their clips' root velocities, in the sync group feet and speed matched to the body's speed. Its clip sets are humanoidLocomotion (the UAL library: the Ækasha and UAL mannequins) and humanoidLocomotionMpfb (the MPFB human), whose foot plants are sync markers and notifies at the feet's roles (footL, footR) for footstep sounds and decals.",
+      "facts": {
+        "speed": {
+          "type": "NUMBER"
+        },
+        "velocityForward": {
+          "type": "NUMBER"
+        },
+        "velocityLeft": {
+          "type": "NUMBER"
+        }
+      },
+      "syncGroups": {
+        "feet": {
+          "markers": [
+            "footL",
+            "footR"
+          ]
+        }
+      },
+      "layers": [
+        {
+          "name": "base",
+          "entry": "idle",
+          "states": [
+            {
+              "name": "idle",
+              "motion": {
+                "slot": "idle"
+              }
+            },
+            {
+              "name": "move",
+              "motion": {
+                "blend2D": {
+                  "x": "velocityLeft",
+                  "y": "velocityForward",
+                  "points": [
+                    {
+                      "slot": "walkFwd",
+                      "at": [
+                        0,
+                        1.012
+                      ]
+                    },
+                    {
+                      "slot": "walkBwd",
+                      "at": [
+                        0,
+                        -1.05
+                      ]
+                    },
+                    {
+                      "slot": "walkLeft",
+                      "at": [
+                        0.675,
+                        0
+                      ]
+                    },
+                    {
+                      "slot": "walkRight",
+                      "at": [
+                        -0.6,
+                        0
+                      ]
+                    },
+                    {
+                      "slot": "walkFwdLeft",
+                      "at": [
+                        0.75,
+                        0.75
+                      ]
+                    },
+                    {
+                      "slot": "walkFwdRight",
+                      "at": [
+                        -0.75,
+                        0.75
+                      ]
+                    },
+                    {
+                      "slot": "walkBwdLeft",
+                      "at": [
+                        0.975,
+                        -0.975
+                      ]
+                    },
+                    {
+                      "slot": "walkBwdRight",
+                      "at": [
+                        -0.975,
+                        -0.975
+                      ]
+                    },
+                    {
+                      "slot": "jogFwd",
+                      "at": [
+                        0,
+                        5.357
+                      ]
+                    },
+                    {
+                      "slot": "jogBwd",
+                      "at": [
+                        0,
+                        -3.214
+                      ]
+                    },
+                    {
+                      "slot": "jogLeft",
+                      "at": [
+                        3.214,
+                        0
+                      ]
+                    },
+                    {
+                      "slot": "jogRight",
+                      "at": [
+                        -3.214,
+                        0
+                      ]
+                    },
+                    {
+                      "slot": "jogFwdLeft",
+                      "at": [
+                        4.286,
+                        4.286
+                      ]
+                    },
+                    {
+                      "slot": "jogFwdRight",
+                      "at": [
+                        -4.286,
+                        4.286
+                      ]
+                    },
+                    {
+                      "slot": "jogBwdLeft",
+                      "at": [
+                        3.214,
+                        -3.214
+                      ]
+                    },
+                    {
+                      "slot": "jogBwdRight",
+                      "at": [
+                        -3.214,
+                        -3.214
+                      ]
+                    },
+                    {
+                      "slot": "sprint",
+                      "at": [
+                        0,
+                        8.25
+                      ]
+                    }
+                  ]
+                }
+              },
+              "sync": "feet",
+              "match": {
+                "speed": "speed"
+              }
+            }
+          ],
+          "transitions": [
+            {
+              "from": "idle",
+              "to": "move",
+              "when": "speed > 0.2",
+              "duration": 0.25,
+              "kind": "INERTIALIZE"
+            },
+            {
+              "from": "move",
+              "to": "idle",
+              "when": "speed < 0.1",
+              "duration": 0.3,
+              "kind": "INERTIALIZE"
+            }
+          ]
+        }
+      ],
+      "id": "humanoidLocomotion",
+      "__sourcePath": "src/toolkit/animations/humanoidLocomotion/humanoidLocomotion.animGraph.json"
     }
   },
   "clipSets": {
@@ -125007,6 +125196,966 @@
       },
       "id": "animationShowcaseTired",
       "__sourcePath": "src/app/scenes/animationShowcase/animationShowcaseTired.clipSet.json"
+    },
+    "humanoidLocomotion": {
+      "name": "Humanoid locomotion (UAL)",
+      "description": "The humanoidLocomotion graph's clips from Quaternius' Universal Animation Library (ualHumanoid) and its gap clips, for the rigs on its skeleton (the Ækasha and UAL mannequins). Written by devTools/animation/buildHumanoidLocomotion.ts: change its table, not this file.",
+      "importId": "ualHumanoid",
+      "clips": {
+        "idle": {
+          "variants": [
+            {
+              "clip": "Idle_Loop",
+              "weight": 2
+            },
+            {
+              "clip": "Idle_LookAround_Loop",
+              "weight": 1
+            }
+          ]
+        },
+        "walkFwd": {
+          "clip": "Walk_Fwd_Loop",
+          "markers": [
+            {
+              "name": "footL",
+              "time": 0
+            },
+            {
+              "name": "footR",
+              "time": 0.667
+            }
+          ],
+          "notifies": [
+            {
+              "name": "footL",
+              "time": 0,
+              "minWeight": 0.5,
+              "bone": "LEFT_FOOT"
+            },
+            {
+              "name": "footR",
+              "time": 0.667,
+              "minWeight": 0.5,
+              "bone": "RIGHT_FOOT"
+            }
+          ]
+        },
+        "walkBwd": {
+          "clip": "Walk_Bwd_Loop",
+          "markers": [
+            {
+              "name": "footL",
+              "time": 0.117
+            },
+            {
+              "name": "footR",
+              "time": 0.7
+            }
+          ],
+          "notifies": [
+            {
+              "name": "footL",
+              "time": 0.117,
+              "minWeight": 0.5,
+              "bone": "LEFT_FOOT"
+            },
+            {
+              "name": "footR",
+              "time": 0.7,
+              "minWeight": 0.5,
+              "bone": "RIGHT_FOOT"
+            }
+          ]
+        },
+        "walkLeft": {
+          "clip": "Walk_L_Loop",
+          "markers": [
+            {
+              "name": "footL",
+              "time": 0.25
+            },
+            {
+              "name": "footR",
+              "time": 0.983
+            }
+          ],
+          "notifies": [
+            {
+              "name": "footL",
+              "time": 0.25,
+              "minWeight": 0.5,
+              "bone": "LEFT_FOOT"
+            },
+            {
+              "name": "footR",
+              "time": 0.983,
+              "minWeight": 0.5,
+              "bone": "RIGHT_FOOT"
+            }
+          ]
+        },
+        "walkRight": {
+          "clip": "Walk_R_Loop",
+          "markers": [
+            {
+              "name": "footL",
+              "time": 0.317
+            },
+            {
+              "name": "footR",
+              "time": 0.667
+            }
+          ],
+          "notifies": [
+            {
+              "name": "footL",
+              "time": 0.317,
+              "minWeight": 0.5,
+              "bone": "LEFT_FOOT"
+            },
+            {
+              "name": "footR",
+              "time": 0.667,
+              "minWeight": 0.5,
+              "bone": "RIGHT_FOOT"
+            }
+          ]
+        },
+        "walkFwdLeft": {
+          "clip": "Walk_Fwd_L_Loop",
+          "markers": [
+            {
+              "name": "footL",
+              "time": 0
+            },
+            {
+              "name": "footR",
+              "time": 0.667
+            }
+          ],
+          "notifies": [
+            {
+              "name": "footL",
+              "time": 0,
+              "minWeight": 0.5,
+              "bone": "LEFT_FOOT"
+            },
+            {
+              "name": "footR",
+              "time": 0.667,
+              "minWeight": 0.5,
+              "bone": "RIGHT_FOOT"
+            }
+          ]
+        },
+        "walkFwdRight": {
+          "clip": "Walk_Fwd_R_Loop",
+          "markers": [
+            {
+              "name": "footL",
+              "time": 0
+            },
+            {
+              "name": "footR",
+              "time": 0.667
+            }
+          ],
+          "notifies": [
+            {
+              "name": "footL",
+              "time": 0,
+              "minWeight": 0.5,
+              "bone": "LEFT_FOOT"
+            },
+            {
+              "name": "footR",
+              "time": 0.667,
+              "minWeight": 0.5,
+              "bone": "RIGHT_FOOT"
+            }
+          ]
+        },
+        "walkBwdLeft": {
+          "clip": "Walk_Bwd_L_Loop",
+          "markers": [
+            {
+              "name": "footL",
+              "time": 0.117
+            },
+            {
+              "name": "footR",
+              "time": 0.733
+            }
+          ],
+          "notifies": [
+            {
+              "name": "footL",
+              "time": 0.117,
+              "minWeight": 0.5,
+              "bone": "LEFT_FOOT"
+            },
+            {
+              "name": "footR",
+              "time": 0.733,
+              "minWeight": 0.5,
+              "bone": "RIGHT_FOOT"
+            }
+          ]
+        },
+        "walkBwdRight": {
+          "clip": "Walk_Bwd_R_Loop",
+          "markers": [
+            {
+              "name": "footL",
+              "time": 0.117
+            },
+            {
+              "name": "footR",
+              "time": 0.733
+            }
+          ],
+          "notifies": [
+            {
+              "name": "footL",
+              "time": 0.117,
+              "minWeight": 0.5,
+              "bone": "LEFT_FOOT"
+            },
+            {
+              "name": "footR",
+              "time": 0.733,
+              "minWeight": 0.5,
+              "bone": "RIGHT_FOOT"
+            }
+          ]
+        },
+        "jogFwd": {
+          "clip": "Jog_Fwd_Loop",
+          "markers": [
+            {
+              "name": "footL",
+              "time": 0
+            },
+            {
+              "name": "footR",
+              "time": 0.467
+            }
+          ],
+          "notifies": [
+            {
+              "name": "footL",
+              "time": 0,
+              "minWeight": 0.5,
+              "bone": "LEFT_FOOT"
+            },
+            {
+              "name": "footR",
+              "time": 0.467,
+              "minWeight": 0.5,
+              "bone": "RIGHT_FOOT"
+            }
+          ]
+        },
+        "jogBwd": {
+          "clip": "Jog_Bwd_Loop",
+          "markers": [
+            {
+              "name": "footL",
+              "time": 0.3
+            },
+            {
+              "name": "footR",
+              "time": 0.767
+            }
+          ],
+          "notifies": [
+            {
+              "name": "footL",
+              "time": 0.3,
+              "minWeight": 0.5,
+              "bone": "LEFT_FOOT"
+            },
+            {
+              "name": "footR",
+              "time": 0.767,
+              "minWeight": 0.5,
+              "bone": "RIGHT_FOOT"
+            }
+          ]
+        },
+        "jogLeft": {
+          "clip": "Jog_Left_Loop",
+          "markers": [
+            {
+              "name": "footL",
+              "time": 0
+            },
+            {
+              "name": "footR",
+              "time": 0.467
+            }
+          ],
+          "notifies": [
+            {
+              "name": "footL",
+              "time": 0,
+              "minWeight": 0.5,
+              "bone": "LEFT_FOOT"
+            },
+            {
+              "name": "footR",
+              "time": 0.467,
+              "minWeight": 0.5,
+              "bone": "RIGHT_FOOT"
+            }
+          ]
+        },
+        "jogRight": {
+          "clip": "Jog_Right_Loop",
+          "markers": [
+            {
+              "name": "footL",
+              "time": 0
+            },
+            {
+              "name": "footR",
+              "time": 0.467
+            }
+          ],
+          "notifies": [
+            {
+              "name": "footL",
+              "time": 0,
+              "minWeight": 0.5,
+              "bone": "LEFT_FOOT"
+            },
+            {
+              "name": "footR",
+              "time": 0.467,
+              "minWeight": 0.5,
+              "bone": "RIGHT_FOOT"
+            }
+          ]
+        },
+        "jogFwdLeft": {
+          "clip": "Jog_Fwd_L_Loop",
+          "markers": [
+            {
+              "name": "footL",
+              "time": 0
+            },
+            {
+              "name": "footR",
+              "time": 0.467
+            }
+          ],
+          "notifies": [
+            {
+              "name": "footL",
+              "time": 0,
+              "minWeight": 0.5,
+              "bone": "LEFT_FOOT"
+            },
+            {
+              "name": "footR",
+              "time": 0.467,
+              "minWeight": 0.5,
+              "bone": "RIGHT_FOOT"
+            }
+          ]
+        },
+        "jogFwdRight": {
+          "clip": "Jog_Fwd_R_Loop",
+          "markers": [
+            {
+              "name": "footL",
+              "time": 0
+            },
+            {
+              "name": "footR",
+              "time": 0.467
+            }
+          ],
+          "notifies": [
+            {
+              "name": "footL",
+              "time": 0,
+              "minWeight": 0.5,
+              "bone": "LEFT_FOOT"
+            },
+            {
+              "name": "footR",
+              "time": 0.467,
+              "minWeight": 0.5,
+              "bone": "RIGHT_FOOT"
+            }
+          ]
+        },
+        "jogBwdLeft": {
+          "clip": "Jog_Bwd_L_Loop",
+          "markers": [
+            {
+              "name": "footL",
+              "time": 0.3
+            },
+            {
+              "name": "footR",
+              "time": 0.767
+            }
+          ],
+          "notifies": [
+            {
+              "name": "footL",
+              "time": 0.3,
+              "minWeight": 0.5,
+              "bone": "LEFT_FOOT"
+            },
+            {
+              "name": "footR",
+              "time": 0.767,
+              "minWeight": 0.5,
+              "bone": "RIGHT_FOOT"
+            }
+          ]
+        },
+        "jogBwdRight": {
+          "clip": "Jog_Bwd_R_Loop",
+          "markers": [
+            {
+              "name": "footL",
+              "time": 0.333
+            },
+            {
+              "name": "footR",
+              "time": 0.767
+            }
+          ],
+          "notifies": [
+            {
+              "name": "footL",
+              "time": 0.333,
+              "minWeight": 0.5,
+              "bone": "LEFT_FOOT"
+            },
+            {
+              "name": "footR",
+              "time": 0.767,
+              "minWeight": 0.5,
+              "bone": "RIGHT_FOOT"
+            }
+          ]
+        },
+        "sprint": {
+          "clip": "Sprint_Loop",
+          "markers": [
+            {
+              "name": "footL",
+              "time": 0.033
+            },
+            {
+              "name": "footR",
+              "time": 0.4
+            }
+          ],
+          "notifies": [
+            {
+              "name": "footL",
+              "time": 0.033,
+              "minWeight": 0.5,
+              "bone": "LEFT_FOOT"
+            },
+            {
+              "name": "footR",
+              "time": 0.4,
+              "minWeight": 0.5,
+              "bone": "RIGHT_FOOT"
+            }
+          ]
+        }
+      },
+      "id": "humanoidLocomotion",
+      "__sourcePath": "src/toolkit/animations/humanoidLocomotion/humanoidLocomotion.clipSet.json"
+    },
+    "humanoidLocomotionMpfb": {
+      "name": "Humanoid locomotion (MPFB human)",
+      "description": "The humanoidLocomotion graph's clips retargeted onto the MPFB human (mpfbHumanClips, mpfbHumanGapClips), the same slots and plants as humanoidLocomotion.clipSet.json. Written by devTools/animation/buildHumanoidLocomotion.ts: change its table, not this file.",
+      "importId": "mpfbHumanClips",
+      "clips": {
+        "idle": {
+          "variants": [
+            {
+              "clip": "Idle_Loop",
+              "weight": 2
+            },
+            {
+              "clip": "Idle_LookAround_Loop",
+              "weight": 1
+            }
+          ]
+        },
+        "walkFwd": {
+          "clip": "Walk_Fwd_Loop",
+          "markers": [
+            {
+              "name": "footL",
+              "time": 0
+            },
+            {
+              "name": "footR",
+              "time": 0.667
+            }
+          ],
+          "notifies": [
+            {
+              "name": "footL",
+              "time": 0,
+              "minWeight": 0.5,
+              "bone": "LEFT_FOOT"
+            },
+            {
+              "name": "footR",
+              "time": 0.667,
+              "minWeight": 0.5,
+              "bone": "RIGHT_FOOT"
+            }
+          ]
+        },
+        "walkBwd": {
+          "clip": "Walk_Bwd_Loop",
+          "markers": [
+            {
+              "name": "footL",
+              "time": 0.117
+            },
+            {
+              "name": "footR",
+              "time": 0.7
+            }
+          ],
+          "notifies": [
+            {
+              "name": "footL",
+              "time": 0.117,
+              "minWeight": 0.5,
+              "bone": "LEFT_FOOT"
+            },
+            {
+              "name": "footR",
+              "time": 0.7,
+              "minWeight": 0.5,
+              "bone": "RIGHT_FOOT"
+            }
+          ]
+        },
+        "walkLeft": {
+          "clip": "Walk_L_Loop",
+          "markers": [
+            {
+              "name": "footL",
+              "time": 0.25
+            },
+            {
+              "name": "footR",
+              "time": 0.983
+            }
+          ],
+          "notifies": [
+            {
+              "name": "footL",
+              "time": 0.25,
+              "minWeight": 0.5,
+              "bone": "LEFT_FOOT"
+            },
+            {
+              "name": "footR",
+              "time": 0.983,
+              "minWeight": 0.5,
+              "bone": "RIGHT_FOOT"
+            }
+          ]
+        },
+        "walkRight": {
+          "clip": "Walk_R_Loop",
+          "markers": [
+            {
+              "name": "footL",
+              "time": 0.317
+            },
+            {
+              "name": "footR",
+              "time": 0.667
+            }
+          ],
+          "notifies": [
+            {
+              "name": "footL",
+              "time": 0.317,
+              "minWeight": 0.5,
+              "bone": "LEFT_FOOT"
+            },
+            {
+              "name": "footR",
+              "time": 0.667,
+              "minWeight": 0.5,
+              "bone": "RIGHT_FOOT"
+            }
+          ]
+        },
+        "walkFwdLeft": {
+          "clip": "Walk_Fwd_L_Loop",
+          "markers": [
+            {
+              "name": "footL",
+              "time": 0
+            },
+            {
+              "name": "footR",
+              "time": 0.667
+            }
+          ],
+          "notifies": [
+            {
+              "name": "footL",
+              "time": 0,
+              "minWeight": 0.5,
+              "bone": "LEFT_FOOT"
+            },
+            {
+              "name": "footR",
+              "time": 0.667,
+              "minWeight": 0.5,
+              "bone": "RIGHT_FOOT"
+            }
+          ]
+        },
+        "walkFwdRight": {
+          "clip": "Walk_Fwd_R_Loop",
+          "markers": [
+            {
+              "name": "footL",
+              "time": 0
+            },
+            {
+              "name": "footR",
+              "time": 0.667
+            }
+          ],
+          "notifies": [
+            {
+              "name": "footL",
+              "time": 0,
+              "minWeight": 0.5,
+              "bone": "LEFT_FOOT"
+            },
+            {
+              "name": "footR",
+              "time": 0.667,
+              "minWeight": 0.5,
+              "bone": "RIGHT_FOOT"
+            }
+          ]
+        },
+        "walkBwdLeft": {
+          "clip": "Walk_Bwd_L_Loop",
+          "markers": [
+            {
+              "name": "footL",
+              "time": 0.117
+            },
+            {
+              "name": "footR",
+              "time": 0.733
+            }
+          ],
+          "notifies": [
+            {
+              "name": "footL",
+              "time": 0.117,
+              "minWeight": 0.5,
+              "bone": "LEFT_FOOT"
+            },
+            {
+              "name": "footR",
+              "time": 0.733,
+              "minWeight": 0.5,
+              "bone": "RIGHT_FOOT"
+            }
+          ]
+        },
+        "walkBwdRight": {
+          "clip": "Walk_Bwd_R_Loop",
+          "markers": [
+            {
+              "name": "footL",
+              "time": 0.117
+            },
+            {
+              "name": "footR",
+              "time": 0.733
+            }
+          ],
+          "notifies": [
+            {
+              "name": "footL",
+              "time": 0.117,
+              "minWeight": 0.5,
+              "bone": "LEFT_FOOT"
+            },
+            {
+              "name": "footR",
+              "time": 0.733,
+              "minWeight": 0.5,
+              "bone": "RIGHT_FOOT"
+            }
+          ]
+        },
+        "jogFwd": {
+          "clip": "Jog_Fwd_Loop",
+          "markers": [
+            {
+              "name": "footL",
+              "time": 0
+            },
+            {
+              "name": "footR",
+              "time": 0.467
+            }
+          ],
+          "notifies": [
+            {
+              "name": "footL",
+              "time": 0,
+              "minWeight": 0.5,
+              "bone": "LEFT_FOOT"
+            },
+            {
+              "name": "footR",
+              "time": 0.467,
+              "minWeight": 0.5,
+              "bone": "RIGHT_FOOT"
+            }
+          ]
+        },
+        "jogBwd": {
+          "clip": "Jog_Bwd_Loop",
+          "markers": [
+            {
+              "name": "footL",
+              "time": 0.3
+            },
+            {
+              "name": "footR",
+              "time": 0.767
+            }
+          ],
+          "notifies": [
+            {
+              "name": "footL",
+              "time": 0.3,
+              "minWeight": 0.5,
+              "bone": "LEFT_FOOT"
+            },
+            {
+              "name": "footR",
+              "time": 0.767,
+              "minWeight": 0.5,
+              "bone": "RIGHT_FOOT"
+            }
+          ]
+        },
+        "jogLeft": {
+          "clip": "Jog_Left_Loop",
+          "markers": [
+            {
+              "name": "footL",
+              "time": 0
+            },
+            {
+              "name": "footR",
+              "time": 0.467
+            }
+          ],
+          "notifies": [
+            {
+              "name": "footL",
+              "time": 0,
+              "minWeight": 0.5,
+              "bone": "LEFT_FOOT"
+            },
+            {
+              "name": "footR",
+              "time": 0.467,
+              "minWeight": 0.5,
+              "bone": "RIGHT_FOOT"
+            }
+          ]
+        },
+        "jogRight": {
+          "clip": "Jog_Right_Loop",
+          "markers": [
+            {
+              "name": "footL",
+              "time": 0
+            },
+            {
+              "name": "footR",
+              "time": 0.467
+            }
+          ],
+          "notifies": [
+            {
+              "name": "footL",
+              "time": 0,
+              "minWeight": 0.5,
+              "bone": "LEFT_FOOT"
+            },
+            {
+              "name": "footR",
+              "time": 0.467,
+              "minWeight": 0.5,
+              "bone": "RIGHT_FOOT"
+            }
+          ]
+        },
+        "jogFwdLeft": {
+          "clip": "Jog_Fwd_L_Loop",
+          "markers": [
+            {
+              "name": "footL",
+              "time": 0
+            },
+            {
+              "name": "footR",
+              "time": 0.467
+            }
+          ],
+          "notifies": [
+            {
+              "name": "footL",
+              "time": 0,
+              "minWeight": 0.5,
+              "bone": "LEFT_FOOT"
+            },
+            {
+              "name": "footR",
+              "time": 0.467,
+              "minWeight": 0.5,
+              "bone": "RIGHT_FOOT"
+            }
+          ]
+        },
+        "jogFwdRight": {
+          "clip": "Jog_Fwd_R_Loop",
+          "markers": [
+            {
+              "name": "footL",
+              "time": 0
+            },
+            {
+              "name": "footR",
+              "time": 0.467
+            }
+          ],
+          "notifies": [
+            {
+              "name": "footL",
+              "time": 0,
+              "minWeight": 0.5,
+              "bone": "LEFT_FOOT"
+            },
+            {
+              "name": "footR",
+              "time": 0.467,
+              "minWeight": 0.5,
+              "bone": "RIGHT_FOOT"
+            }
+          ]
+        },
+        "jogBwdLeft": {
+          "clip": "Jog_Bwd_L_Loop",
+          "markers": [
+            {
+              "name": "footL",
+              "time": 0.3
+            },
+            {
+              "name": "footR",
+              "time": 0.767
+            }
+          ],
+          "notifies": [
+            {
+              "name": "footL",
+              "time": 0.3,
+              "minWeight": 0.5,
+              "bone": "LEFT_FOOT"
+            },
+            {
+              "name": "footR",
+              "time": 0.767,
+              "minWeight": 0.5,
+              "bone": "RIGHT_FOOT"
+            }
+          ]
+        },
+        "jogBwdRight": {
+          "clip": "Jog_Bwd_R_Loop",
+          "markers": [
+            {
+              "name": "footL",
+              "time": 0.333
+            },
+            {
+              "name": "footR",
+              "time": 0.767
+            }
+          ],
+          "notifies": [
+            {
+              "name": "footL",
+              "time": 0.333,
+              "minWeight": 0.5,
+              "bone": "LEFT_FOOT"
+            },
+            {
+              "name": "footR",
+              "time": 0.767,
+              "minWeight": 0.5,
+              "bone": "RIGHT_FOOT"
+            }
+          ]
+        },
+        "sprint": {
+          "clip": "Sprint_Loop",
+          "markers": [
+            {
+              "name": "footL",
+              "time": 0.033
+            },
+            {
+              "name": "footR",
+              "time": 0.4
+            }
+          ],
+          "notifies": [
+            {
+              "name": "footL",
+              "time": 0.033,
+              "minWeight": 0.5,
+              "bone": "LEFT_FOOT"
+            },
+            {
+              "name": "footR",
+              "time": 0.4,
+              "minWeight": 0.5,
+              "bone": "RIGHT_FOOT"
+            }
+          ]
+        }
+      },
+      "id": "humanoidLocomotionMpfb",
+      "__sourcePath": "src/toolkit/animations/humanoidLocomotion/humanoidLocomotionMpfb.clipSet.json"
     }
   },
   "rigs": {
@@ -128844,6 +129993,18 @@
       "sourcePath": "src/app/scenes/animationShowcase/animationShowcaseTired.clipSet.json"
     },
     {
+      "type": "clipSet",
+      "id": "humanoidLocomotion",
+      "name": "Humanoid locomotion (UAL)",
+      "sourcePath": "src/toolkit/animations/humanoidLocomotion/humanoidLocomotion.clipSet.json"
+    },
+    {
+      "type": "clipSet",
+      "id": "humanoidLocomotionMpfb",
+      "name": "Humanoid locomotion (MPFB human)",
+      "sourcePath": "src/toolkit/animations/humanoidLocomotion/humanoidLocomotionMpfb.clipSet.json"
+    },
+    {
       "type": "animGraph",
       "id": "exampleEventsWalker",
       "name": "The events example's walker",
@@ -128854,6 +130015,12 @@
       "id": "animationShowcaseWalkRun",
       "name": "The showcase's walk and run",
       "sourcePath": "src/app/scenes/animationShowcase/animationShowcaseWalkRun.animGraph.json"
+    },
+    {
+      "type": "animGraph",
+      "id": "humanoidLocomotion",
+      "name": "Humanoid locomotion",
+      "sourcePath": "src/toolkit/animations/humanoidLocomotion/humanoidLocomotion.animGraph.json"
     },
     {
       "type": "scatter",

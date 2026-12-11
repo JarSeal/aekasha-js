@@ -7,7 +7,10 @@
  * sounds and decals.
  *
  *   npx tsx devTools/animation/findSyncMarkers.ts <file.glb> --rig <file.rig.json>
- *     [--clips <name>[,<name>…]] [--fps 60] [--notifies] [--json]
+ *     [--clips <name>[,<name>…]] [--fps 60] [--notifies] [--roles] [--json]
+ *
+ * `--roles` (p385 L9) writes the notifies' `bone` as the feet's roles (`LEFT_FOOT`,
+ * `RIGHT_FOOT`), which resolve on any rig with a role map.
  *
  * The feet are the rig JSON's `LEFT_FOOT` and `RIGHT_FOOT` roles (the bones' names in the file).
  * Each clip is sampled at `--fps` with its root motion, the feet posed by their ancestors'
@@ -60,7 +63,10 @@ export type ClipMarkers = {
   markers: FoundMarker[];
 };
 
-/** The plants as a clip set's notifies, each with its foot's bone */
+/** The feet's roles, for notifies whose `bone` serves any rig with the roles */
+export const FOOT_ROLES = { footL: 'LEFT_FOOT', footR: 'RIGHT_FOOT' } as const;
+
+/** The plants as a clip set's notifies, each with its foot's bone (or role) */
 export const toFootNotifies = (
   markers: readonly FoundMarker[],
   feet: { footL: string; footR: string }
@@ -283,6 +289,7 @@ const readArgs = (argv: string[]) => {
     clips: undefined as string[] | undefined,
     fps: 60,
     notifies: false,
+    roles: false,
     json: false,
   };
   for (let i = 0; i < argv.length; i++) {
@@ -291,13 +298,14 @@ const readArgs = (argv: string[]) => {
     else if (arg === '--clips') args.clips = argv[++i].split(',');
     else if (arg === '--fps') args.fps = Number(argv[++i]);
     else if (arg === '--notifies') args.notifies = true;
+    else if (arg === '--roles') args.roles = true;
     else if (arg === '--json') args.json = true;
     else if (!arg.startsWith('--')) args.file = arg;
     else throw new Error(`unknown option ${arg}`);
   }
   if (!args.file || !args.rig)
     throw new Error(
-      'usage: findSyncMarkers.ts <file.glb> --rig <file.rig.json> [--clips a,b] [--fps 60] [--notifies] [--json]'
+      'usage: findSyncMarkers.ts <file.glb> --rig <file.rig.json> [--clips a,b] [--fps 60] [--notifies] [--roles] [--json]'
     );
   if (!(args.fps > 0)) throw new Error('--fps takes a number over 0');
   return args;
@@ -316,10 +324,11 @@ const main = async () => {
     .registerDependencies({ 'meshopt.decoder': MeshoptDecoder });
   const doc = await io.read(args.file);
   const feet = { footL, footR };
+  const bones = args.roles ? FOOT_ROLES : feet;
   const found = findSyncMarkers(doc, feet, { clips: args.clips, fps: args.fps });
   if (args.json) {
     const output = args.notifies
-      ? found.map((clip) => ({ ...clip, notifies: toFootNotifies(clip.markers, feet) }))
+      ? found.map((clip) => ({ ...clip, notifies: toFootNotifies(clip.markers, bones) }))
       : found;
     console.log(JSON.stringify(output, null, 2));
     return;
@@ -331,7 +340,7 @@ const main = async () => {
       : '(none)';
     console.log(`${clip} (${duration} s${isLoop ? ', loop' : ''}): markers: [${list}]`);
     if (!args.notifies || !markers.length) continue;
-    const notifies = toFootNotifies(markers, feet)
+    const notifies = toFootNotifies(markers, bones)
       .map(({ name, time, bone }) => `{ name: '${name}', time: ${time}, bone: '${bone}' }`)
       .join(', ');
     console.log(`  notifies: [${notifies}]`);
