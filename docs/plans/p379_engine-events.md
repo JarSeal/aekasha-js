@@ -1,4 +1,4 @@
-Status: draft | not-implemented
+Status: in progress | Phase 1 implemented
 Category: Kernel, Animation
 Epic: p380_animation-epic.md
 Blocks: p425_game-events-missions-and-save-games.md
@@ -81,7 +81,8 @@ at all while nobody listens, and with debugging tools to see what fired, when an
 - **E1. In the kernel, on `aekasha`** (`kernel/events/`), because both ends must reach it without
   importing each other (Grounding). Nothing the boot runs imports it: an app whose code and
   features emit nothing doesn't carry it (`yarn sbp --profile banner` unchanged). Its budget: under
-  1 kB minified for the core (`EventChannel.ts`), the debug code in `_dbg__` modules.
+  1.2 kB minified for the core (`EventChannel.ts`; raised from 1 kB at Phase 1: 1,115 B, 588 B
+  gzip, most of the rest `untilSceneExit`'s bookkeeping), the debug code in `_dbg__` modules.
 - **E2. Channels by declaration merging.** `interface EngineEventMap { 'animation.notify':
   AnimationNotifyEvent; … }` in the engine; the toolkit and the app add theirs with
   `declare module 'aekasha' { interface EngineEventMap { … } }`. Names are `<owner>.<event>`: a
@@ -132,7 +133,7 @@ at all while nobody listens, and with debugging tools to see what fired, when an
 
 ## Phases
 
-### Phase 1: The channel
+### Phase 1: The channel — done
 
 1. `kernel/events/EventTypes.ts`: `EngineEventMap` (empty, for merging), `EventChannelName`,
    `EventOf<N>`, `EventDomain` (`'FRAME'`), `EventChannel<N>` (public: `name`, `domain`; the
@@ -146,6 +147,25 @@ at all while nobody listens, and with debugging tools to see what fired, when an
    `untilSceneExit`, the unheard path filling nothing, the lists and maps unchanged after 10,000
    emits (an allocation per emit is the bench's to see, Phase 2: Vitest can't).
 5. Verification: `yarn test`; `yarn sbp --profile all` (the banner unchanged; the core's size).
+
+As built:
+
+- **`untilSceneExit` doesn't use `registerOnSceneExit`** (one function per scene: it would replace
+  the scene's own). The listener keeps the loading scene's id, else the current one's, and a kernel
+  `exit` scene hook (`addSceneHooks`, added with the first such listener) removes the listeners of
+  the scene it's given, so a failed load's go too. One added before any scene goes at the first load.
+- **The order:** the channel's own listeners in the order added, then the event's entity's, both
+  lists read when the emit starts.
+- **The stats** (`stats`, a `Float64Array` per channel, `EVENT_STAT`'s slots; `acquireEventStats`,
+  `releaseEventStats` and `getEventChannels`, `@internal`) are counted only in the debug env's
+  dispatch: only the debugger holds them, so a production emit counts nothing.
+- **Two dispatch paths** (E10's shape): production calls the listeners with no `try`; the debug env's
+  (`tellInDebug`, chosen by `IS_DEBUG_ENV`, folded in production) warns once on nesting past 8 and
+  counts. Phase 3's error capture goes there.
+- **`EngineEventListener<N>`** is a public type too (`EventListener` is the DOM's).
+- **The size** (Rollup, the debug flag off, the import and export lines left out): 1,115 B minified,
+  588 B gzip; E1's budget raised to 1.2 kB. `yarn sbp --profile all`: every profile unchanged
+  (nothing emits yet). The API baseline (`yarn verify:baselines --update`) is recorded before the PR.
 
 ### Phase 2: The first channels
 
