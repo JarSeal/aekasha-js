@@ -52,6 +52,11 @@ by a scene JSON's `characters`. The app's `beakedRunner`:
   fails the gather.
 - **`worldBounds`** (optional): `DELETE` or `DISABLE` when it leaves the
   [world bounds](#falling-out-of-the-level). A respawn's callback stays code.
+- **`animation`** (optional): `{ graph, clipSets? }`, the ids of an animation graph and its clip
+  sets, for a visual that's an imported asset with a skeleton. The scene's load puts the visual on
+  the graph, and the character fills its Facts (its speed, the landings): see
+  [A character on a graph](hub:features/animation#a-character-on-a-graph). The gather adds the
+  graph and the sets to the scene's lists, and fails when a slot the graph plays has no clip.
 
 A scene places them in its `characters`:
 
@@ -295,7 +300,8 @@ frame the blend has changed:
 
 The app's test characters do the same with a pivot node, easing it at the crouch's speed per
 frame ([`characterVisual.ts`](repo:src/app/shared/characterVisual.ts)). A skinned character
-plays a crouch animation instead. A body plan of your own without `getCrouchPose` crouches by
+plays a crouch animation instead: an [animation graph](hub:features/animation#the-animation-graph)
+reads `crouchBlend` and `isCrouching` as Facts. A body plan of your own without `getCrouchPose` crouches by
 swapping its `MAIN` collider for a `CROUCH` one at once.
 
 ## Falling out of the level
@@ -361,6 +367,61 @@ and sounds. Listen with `onLocomotionStateChange` (an option of `createDynamicCh
 [`setControlMode`](api:setControlMode) with `PHYSICS_ONLY` hands the body to physics, for a
 ragdoll or a knock-back, and `CONTROLLED` takes it back.
 
+## Motion facts
+
+Animation, sounds and effects run every frame, while the controller works in physics steps:
+several steps can happen in one frame, and the intent's moves and turn are cleared after each one.
+So the controller's `state` also keeps what its last steps saw, its
+[`CharacterMotionFacts`](api:CharacterMotionFacts), which any character controller fills:
+
+- **`lastIntent`:** the intent as the last step read it (`moveX`, `moveZ`, `moveForward`, `turn`,
+  `run`, `crouch`), before the clear: a move input shows here before the body has sped up.
+- **`yawRate`:** how fast the character turns by itself, rad/s, positive to the left, smoothed
+  over about 0.1 s. A moving platform's spin isn't in it (the body's angular velocity reads about
+  0: its rotations are locked while the controller moves it).
+- **`locomotionStateStep`:** the physics step `locomotionState` last changed in, so the time in a
+  state is the steps since then.
+- **`events`:** the last step events, a ring of 16, oldest overwritten first:
+  - `TAKE_OFF`: a jump, in the step it was applied, with the vertical speed it set.
+  - `LAND`: touching the ground from a jump or a fall, with the vertical speed before the touch
+    (below 0), a hard landing that tumbles too. A step down too short to change the state to
+    `FALL` isn't one.
+  - `STATE_ENTERED`: the locomotion state changed, with the new state.
+
+  Each event has its `step` (the physics step it happened in), its `verticalSpeed` and the
+  `state`.
+
+The ring's items are reused: a reader keeps the count it read up to (`written`) and reads the
+events since with [`getCharacterStepEvent`](api:getCharacterStepEvent), which answers null for
+one already overwritten (more than 16 events since the last read, a long frame):
+
+```ts
+import { createDynamicCharacter, getCharacterStepEvent } from 'aekasha/character';
+
+const { controller } = await createDynamicCharacter({ id: 'player', visual: playerMesh });
+let lastRead = controller.state.events.written;
+
+// In APP_RENDER_SYNC (or any frame code): what happened since the last frame
+world.addSystem(ECSSystemStage.APP_RENDER_SYNC, 'landingDust', () => {
+  const { events } = controller.state;
+  for (let seq = lastRead; seq < events.written; seq++) {
+    const event = getCharacterStepEvent(events, seq);
+    if (event?.type === 'LAND' && event.verticalSpeed < -6) spawnDust(controller.state.position);
+  }
+  lastRead = events.written;
+});
+```
+
+- Copy the fields you keep: the item is written over by a later event.
+- Physics draws the body a little behind its last step (it interpolates between the last two), so
+  frame code can see an event slightly before the body is shown doing it. The
+  [animation graph](hub:features/animation#a-character-on-a-graph) reads them through its
+  character Facts, which wait for the drawn body: its `land` trigger fires in the frame the feet
+  touch down.
+- They're for the presentation. Code that acts in the simulation reads the controller in a step
+  (`APP_PHYSICS_STEP`) or listens with `onLocomotionStateChange`.
+- None of it moves the body: reading or ignoring them changes nothing in the simulation.
+
 ## Debugging characters
 
 The drawer's Characters tab lists them. A character's state window shows its live data, grouped
@@ -371,6 +432,9 @@ it (red while standing up is blocked), and can be pinned to stay after the windo
 
 - **Its JSON:** a character's edit window shows where it came from, with links to its asset's
   file and its entry in the scene JSON.
+- **Its motion facts and animation:** the state window shows `lastIntent`, `yawRate` and the
+  newest events with their ages, flashing when one comes; for a character on an animation graph,
+  an Animation section follows (see [Debugging](hub:features/animation#debugging)).
 - **Saving the config:** the Æ menu's Save writes a JSON character's edited config into its
   asset's entry for the scene ("Character config"), and the page reloads with it. A character
   made in code, written inline or sharing its asset with another of the scene's characters isn't
@@ -421,6 +485,9 @@ to try: open them with `?isDebug=true&startScene=<id>`.
 - [`getCharacterById`](api:getCharacterById) and [`getCharacters`](api:getCharacters).
 - [`setControlMode`](api:setControlMode) and
   [`onLocomotionStateChange`](api:onLocomotionStateChange).
+- Motion facts: [`CharacterMotionFacts`](api:CharacterMotionFacts),
+  [`CharacterStepEvents`](api:CharacterStepEvents), [`CharacterStepEvent`](api:CharacterStepEvent)
+  and [`getCharacterStepEvent`](api:getCharacterStepEvent).
 - [`setCharacterBrain`](api:setCharacterBrain) and [`registerBrainKind`](api:registerBrainKind);
   [`ActorBrain`](api:ActorBrain) and [`CharacterIntent`](api:CharacterIntent).
 - [`createCharacterOfKind`](api:createCharacterOfKind) and
@@ -438,6 +505,7 @@ to try: open them with `?isDebug=true&startScene=<id>`.
 - [Physics](hub:features/physics), which characters are built on.
 - [Scenes and assets](hub:features/scenes-and-assets): the asset JSONs and the scene lists.
 - [Input](hub:features/input): the action maps the player brains read.
+- [Animation](hub:features/animation#a-character-on-a-graph): a character's animation graph.
 - The API reference: [`aekasha/character`](hub:documentation/aekasha/character).
 
 ::: claude-md

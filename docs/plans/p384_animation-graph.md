@@ -1,4 +1,4 @@
-Status: in progress | Phases 1-5 implemented
+Status: in progress | Phases 1-6 implemented
 Category: Animation, Characters
 Epic: p380_animation-epic.md
 Blocks: p379_engine-events.md, p385_humanoid-locomotion-set.md, p386_upper-body-overlays.md, p387_animation-graph-editing.md, p383_animation-editor-view.md (its Phases 4-6)
@@ -1412,7 +1412,7 @@ As built:
     comments saying a character's instance opens its state window (the Animation tab, the
     instance window) say its edit window now.
 
-### Phase 6: Hub
+### Phase 6: Hub — done
 
 The feature page's graph section (the concepts, the names, a graph's JSON with its walkthrough);
 the Characters page's link and its motion facts (Phase 1's contract: the fields, reading the
@@ -1463,11 +1463,50 @@ As built:
     buildGuard.test.ts`' write-step case builds the real pages, so the link failed `yarn test` too
     (the build stops with its error before the step the test makes throw). Section 2 points it at
     `#motion-facts`.
-  - `yarn hub:build` passes, no warning.
+  - `yarn hub:build` passes, no error. (Its 22 warnings are the API docs' `{@link}`s and
+    signatures in source files this phase doesn't touch: terrain, input, physics, and this plan's
+    Phase 2 `defineAnimGraph`, whose signature names the internal `CheckedLayers`.)
+- **Section 2:** as its steps say: the Characters page's `## Motion facts` after Its state (the
+  four fields, the ring's three event types, a reader keeping `written` with
+  `getCharacterStepEvent` in an `APP_RENDER_SYNC` system, and its limits: the item reused, frame
+  code seeing an event up to the interpolation's delay before the drawn body, the graph's Facts
+  waiting for it, presentation only), Characters in JSON's `animation` bullet, the crouch's line
+  and a debugging bullet linking the graph, Key APIs, Read more and the tags; the Animation page's
+  link to `#motion-facts`; the pointers in `features/animation/CLAUDE.md` (The animation graph's
+  how-to) and `features/character/CLAUDE.md` (Motion facts). Differences:
+  - No public shown step clock: `readPresentationStep` is the kernel's, so the page tells an app
+    what a frame read gets rather than how to wait for the drawn body.
+  - The Animation page's graph cost table says its clip player column is a later run's (Phase 3's
+    bench), its 2D blend above p382's figure and unexplained, as Phase 3's As built recorded.
+  - Read in a browser from the built Hub (`dist-hub/`, Playwright screenshots of the new sections,
+    not kept): the TOC, tables, code and nested lists render; no console error.
+  - `yarn hub:build` passes (the same 22 warnings).
 
 ### Phase 7: Versions
 
-Engine minor; mark done.
+The branch's PR into `main` (the epic's Branches and PRs: `p384_animation-graph` → `main` when
+done). Each merge bumps the minor of every part it touches (p380 D12).
+
+1. **The baselines the earlier phases left to record:** `yarn verify:baselines` first (read its
+   diff: the docs ratchet's counts, Phase 1's character exports and Phase 2's graph folder, all
+   documented; the API's new names; the bundle's new chunks `AnimGraphRuntime.js`,
+   `AnimGraphApi.js`, `AnimGraphSeam.js`, `AnimationEvaluate.js`, `AnimationSceneSpawn.js`; no
+   debug code in the production build), then `--update`; `yarn sbp` and its committed baseline
+   (`sbp.config.ts`' raised budgets stay, Phase 5).
+2. **`CheckedLayers`** (found in Phase 6: `yarn hub:build` warns that `defineAnimGraph`'s signature
+   names a type on no entry, against the coding standards' "no internal types in public
+   signatures"): export it on `aekasha/animation` with its JSDoc, or inline it in the signature;
+   the warning gone.
+3. **Versions:** engine 6.46.0 → 6.47.0 (and the project version with it), app 1.50.0 → 1.51.0
+   (the showcase's graph row, its JSON character and runner), toolkit 3.11.0 → 3.12.0 by D12,
+   though its only change is the three rig JSONs' `$schema` line (the root's rule alone would make
+   it a patch: ask). `CHANGELOG.md`'s entry (Engine, Toolkit, App, Project for the tools:
+   `findSyncMarkers.ts`, the gather's animation types, the bench's graph path);
+   `yarn checkVersions --against main`.
+4. **Mark the plan done** (`docs/plans/CLAUDE.md`): Status `implemented (Phases 1-7)`, `git mv` to
+   `_DONE_p384_animation-graph.md`, the references updated (the epic, p379, p383, p385-p388, p421,
+   the CLAUDE.md files, code comments naming the file); the root `CLAUDE.md` and `readme.md` read
+   for anything this plan changed that they don't say yet. Then say it's time for the PR.
 
 ## Open questions
 

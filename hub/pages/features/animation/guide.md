@@ -478,7 +478,7 @@ the Facts the graph declares under these names, with these types, each frame:
 
 The triggers and the time follow the body as it's drawn (physics interpolates it a little behind
 its last step), so a landing's trigger fires in the frame the feet are shown touching down. They
-come from the controller's [motion facts](hub:features/characters#its-state), which any
+come from the controller's [motion facts](hub:features/characters#motion-facts), which any
 controller can fill. A Fact under one of these names with another type is warned and left to your
 code, and the graph may declare others for your code to set. In code, `setAnimationGraphAsync`'s
 `character` option (the [`createDynamicCharacter`](api:createDynamicCharacter) result's
@@ -577,8 +577,9 @@ Its bones skip three.js' scene graph traversal too, so the whole CPU frame grew 
 the same 100 copies standing still, against the mixer's 2.42 ms. An instance with nothing playing,
 or paused, costs nothing.
 
-The same workloads on an animation graph, its Facts set every frame (the same setup, 100
-characters, three runs):
+The same workloads on an animation graph, its Facts set every frame, measured in a later run of
+the same bench and setup, so the clip player's column is that run's (its 2D blend came out higher
+than in the table above, which hasn't been explained yet):
 
 | Workload                                                                     | Clip player | Graph   |
 | ---------------------------------------------------------------------------- | ----------: | ------: |
