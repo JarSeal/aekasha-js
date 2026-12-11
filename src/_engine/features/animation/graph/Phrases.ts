@@ -71,19 +71,25 @@ export const listPhraseParts = (state: AnimStateDef, phrase: AnimPhraseDef, path
   (phrase.start ?? []).forEach((start, i) =>
     parts.push({
       part: `start:${i}`,
-      def: { ...shared, motion: { slot: start.slot }, loop: 'ONCE', onEnter: state.onEnter },
+      def: {
+        ...shared,
+        motion: { slot: start.slot },
+        loop: 'ONCE',
+        onEnter: state.onEnter,
+        yaw: start.yaw ?? state.yaw,
+      },
       motionPath: `${path}.motion.phrase.start[${i}]`,
     })
   );
   parts.push({
     part: 'loop',
-    def: { ...shared, motion: phrase.loop, loop: 'LOOP', onEnter: state.onEnter },
+    def: { ...shared, motion: phrase.loop, loop: 'LOOP', onEnter: state.onEnter, yaw: state.yaw },
     motionPath: `${path}.motion.phrase.loop`,
   });
   (phrase.stop ?? []).forEach((stop, i) =>
     parts.push({
       part: `stop:${i}`,
-      def: { ...shared, motion: { slot: stop.slot }, loop: 'ONCE' },
+      def: { ...shared, motion: { slot: stop.slot }, loop: 'ONCE', yaw: stop.yaw ?? state.yaw },
       motionPath: `${path}.motion.phrase.stop[${i}]`,
     })
   );

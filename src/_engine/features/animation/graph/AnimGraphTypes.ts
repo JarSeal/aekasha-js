@@ -167,6 +167,8 @@ export type AnimPhraseStartDef = {
   kind?: AnimTransitionKind;
   /** The phase it goes on into the loop at, 0-1 (default 1: its end). */
   exitPhase?: number;
+  /** How the visual's yaw follows the body's in it (default: the Phrase's AnimState's). */
+  yaw?: AnimYawMode;
 };
 
 /** A Phrase's stop: a clip slot played once, and the planted foot it's for. */
@@ -183,6 +185,8 @@ export type AnimPhraseStopDef = {
   kind?: AnimTransitionKind;
   /** The phase it goes on into `then` at, 0-1 (default 1: its end). */
   exitPhase?: number;
+  /** How the visual's yaw follows the body's in it (default: the Phrase's AnimState's). */
+  yaw?: AnimYawMode;
 };
 
 /**
@@ -234,6 +238,33 @@ export type AnimStateDef = {
   sync?: string;
   /** Its clips' playback matched to a speed (see {@link AnimSpeedMatchDef}). */
   match?: AnimSpeedMatchDef;
+  /** How the visual's yaw follows the body's while it's the base layer's current AnimState (see
+   * {@link AnimYawMode}; default `'BODY'`). A base layer's AnimState only. */
+  yaw?: AnimYawMode;
+};
+
+/**
+ * How an instance's visual turns against its root (a character's body) while an AnimState is the
+ * base layer's current one, through the drift: the visual's yaw less the body's, which the
+ * built-in `yawDrift` reads (radians, positive left).
+ * - `'BODY'`: the drift eases back to 0 at the graph's `drift.yawRate`.
+ * - `'HOLD'`: the visual keeps its yaw in the world while the body turns (an idle's turn in
+ *   place), up to the graph's `drift.maxYaw`, past which it turns with the body.
+ * - `'CLIP'`: its clips' root yaw is taken out of their pose, and the visual turns from its yaw at
+ *   the entry to the body's by the share of its clip's turn played (its heaviest clip's root yaw over
+ *   its whole turn): a turn in place, a start or a pivot ends facing the body, whatever its clip's
+ *   angle and however far the body turned meanwhile. A clip turning under 1° counts as `'BODY'`.
+ */
+export type AnimYawMode = 'BODY' | 'HOLD' | 'CLIP';
+
+/**
+ * The drift's settings (see {@link AnimYawMode}).
+ */
+export type AnimDriftDef = {
+  /** Degrees a second a `'BODY'` AnimState's drift eases back at (default 180). */
+  yawRate?: number;
+  /** The most a `'HOLD'` AnimState lets the visual lag the body, degrees (default 120). */
+  maxYaw?: number;
 };
 
 /**
@@ -450,4 +481,6 @@ export type AnimGraphDef = {
   layers: readonly AnimLayerDef[];
   /** The pose modifiers, in the order they run on the layers' pose. */
   modifiers?: readonly AnimModifierDef[];
+  /** The drift's settings: how the visual's yaw eases back and how far it may lag. */
+  drift?: AnimDriftDef;
 };

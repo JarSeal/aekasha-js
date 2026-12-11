@@ -590,6 +590,8 @@ export const evaluateAnimation = (world: ECSWorld, { entityIds, data }: Animatio
       const isPosed =
         (!player.paused || player.dirty || isStepping) &&
         poseGraphInstance(instance, entityIds[i], world, isListening, isNotifying);
+      // The graph's drift (p385 L18) shows in the frame it was evaluated
+      if (instance.presentation?.dirty) writePresentation(instance, world);
       player.dirty = false;
       player.stepSeconds = 0;
       animationFrameCounts[isPosed ? ANIMATION_COUNT.POSED : ANIMATION_COUNT.IDLE]++;

@@ -1,6 +1,6 @@
 import { describe, expect, test } from 'vitest';
 import { defineAnimGraph } from './AnimGraphApi';
-import { ANIM_MOTION, ANIM_TRANSITION_KIND, compileAnimGraph } from './AnimGraphCompile';
+import { ANIM_MOTION, ANIM_TRANSITION_KIND, ANIM_YAW, compileAnimGraph } from './AnimGraphCompile';
 import { ANIM_VALUE_KIND } from './AnimGraphSeam';
 import { ANIM_MODIFIER } from './PoseModifierCompile';
 import type { AnimGraphDef } from './AnimGraphTypes';
@@ -108,14 +108,16 @@ describe('compileAnimGraph', () => {
       'timeInState',
       'phase',
       'syncMarker',
+      'yawDrift',
     ]);
-    expect([...graph.initialValues]).toEqual([0, 0, 1, 1, 0, 0.5, 0, 1, 0, 0, -1]);
+    expect([...graph.initialValues]).toEqual([0, 0, 1, 1, 0, 0.5, 0, 1, 0, 0, -1, 0]);
     expect(graph.valueKinds[3]).toBe(ANIM_VALUE_KIND.ENUM);
     expect(graph.enumNames[3]).toEqual(['IDLE', 'WALK', 'JUMP']);
     expect(graph.factCount).toBe(6);
     expect([...graph.triggerSlots]).toEqual([4]);
     expect([...graph.timerSlots]).toEqual([6]);
     expect([graph.timeInStateSlot, graph.phaseSlot, graph.syncMarkerSlot]).toEqual([8, 9, 10]);
+    expect(graph.yawDriftSlot).toBe(11);
   });
 
   test("sync groups: their markers, an AnimState's group, syncMarker's names", () => {
@@ -346,6 +348,75 @@ describe('compileAnimGraph', () => {
       "- layers[0].states[0].match.speed: no Fact or Var 'pace'",
       "- layers[0].states[1].match.speed: 'go' isn't a number",
       '- layers[0].states[1].match.clamp: a clamp is [min, max], 0 < min ≤ max',
+    ]);
+  });
+
+  test("yaw modes: an AnimState's, a Phrase's parts', the drift's settings, their problems", () => {
+    const turning = compileAnimGraph({
+      facts: { go: { type: 'BOOL' } },
+      drift: { yawRate: 90, maxYaw: 45 },
+      layers: [
+        {
+          name: 'base',
+          entry: 'idle',
+          states: [
+            { name: 'idle', motion: { slot: 'idle' }, yaw: 'HOLD' },
+            {
+              name: 'walk',
+              motion: {
+                phrase: {
+                  start: [{ slot: 'start', yaw: 'CLIP' }, { slot: 'start2' }],
+                  loop: { slot: 'loop' },
+                  stop: [{ slot: 'stop', yaw: 'HOLD' }],
+                  stopWhen: '!go',
+                  then: 'idle',
+                },
+              },
+            },
+          ],
+        },
+      ],
+    });
+    expect(turning.layers[0].states.map((state) => state.yaw)).toEqual([
+      ANIM_YAW.HOLD,
+      ANIM_YAW.CLIP,
+      ANIM_YAW.BODY,
+      ANIM_YAW.BODY,
+      ANIM_YAW.HOLD,
+    ]);
+    expect(turning.usesDrift).toBe(true);
+    expect(turning.driftYawRate).toBeCloseTo(Math.PI / 2);
+    expect(turning.driftMaxYaw).toBeCloseTo(Math.PI / 4);
+    // BODY alone needs no drift; the defaults 180°/s and 120°
+    const plain = compileAnimGraph({
+      facts: {},
+      layers: [
+        { name: 'base', entry: 'a', states: [{ name: 'a', motion: { slot: 'a' }, yaw: 'BODY' }] },
+      ],
+    });
+    expect(plain.usesDrift).toBe(false);
+    expect(plain.driftYawRate).toBeCloseTo(Math.PI);
+    expect(plain.driftMaxYaw).toBeCloseTo((2 * Math.PI) / 3);
+    expect(
+      problemsOf({
+        facts: {},
+        layers: [
+          {
+            name: 'base',
+            entry: 'a',
+            // @ts-expect-error: an unknown mode
+            states: [{ name: 'a', motion: { slot: 'a' }, yaw: 'SPIN' }],
+          },
+          {
+            name: 'upper',
+            entry: 'b',
+            states: [{ name: 'b', motion: { slot: 'b' }, yaw: 'HOLD' }],
+          },
+        ],
+      })
+    ).toEqual([
+      "- layers[0].states[0].yaw: unknown yaw mode 'SPIN'",
+      "- layers[1].states[0].yaw: only the base layer's AnimStates turn the visual",
     ]);
   });
 

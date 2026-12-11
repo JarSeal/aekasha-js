@@ -248,6 +248,31 @@ describe('the Animation section', () => {
     );
   });
 
+  test("a graph's drift: the visual's yaw against the body's and its mode, only when it has one", async () => {
+    const turning = defineAnimGraph({
+      facts: {},
+      layers: [
+        {
+          name: 'base',
+          entry: 'idle',
+          states: [{ name: 'idle', motion: { slot: 'idle' }, yaw: 'HOLD' }],
+        },
+      ],
+    });
+    expect(await setAnimationGraphAsync(entityId, turning, { clips: GRAPH_TEST_CLIPS })).toBe(true);
+    run(1);
+    const { root, update } = openSections();
+    expect(getText(root, 'Drift')).toBe('0° · HOLD');
+    data.root.rotation.y = Math.PI / 8;
+    run(1);
+    update();
+    expect(getText(root, 'Drift')).toBe('22.5° right · HOLD');
+
+    await attach();
+    const plain = openSections();
+    expect(() => getField(plain.root, 'Drift')).toThrow();
+  });
+
   test('the notifies: newest first with their ages, none yet without', () => {
     expect(formatNotifies([], 0)).toBe('none yet');
     const records = [100, 400].map(

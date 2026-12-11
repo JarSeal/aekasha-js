@@ -15,6 +15,9 @@
 // 4. The triggers clear, read or not.
 // 5. The layers go over the base by their masks and weights (`PoseLayers.ts`).
 // 6. The pose modifiers run on the result (`PoseModifiers.ts`, p385 L12).
+// The drift (`RootDrift.ts`, p385 L18), the visual's yaw against the body's by the base layer's
+// current AnimState's yaw mode, runs after the base layer's advance, before its rows (they read
+// `yawDrift`); a `CLIP` AnimState's clips are sampled with their root yaw out.
 // An AnimState's clips share its normalized phase: each clip's time is the phase × its duration,
 // and the phase advances at the weighted mean of the clips' rates (1 / duration), × its speed, so a
 // blend space's clips stay in step. A layer keeps ACTIVE_STATES AnimStates: a transition puts its
@@ -55,12 +58,14 @@ import { evaluateCondition } from './AnimCondition';
 import {
   ANIM_MOTION,
   ANIM_TRANSITION_KIND,
+  ANIM_YAW,
   compileAnimGraph,
   type CompiledAnimGraph,
   type CompiledAnimLayer,
 } from './AnimGraphCompile';
 import {
   ACTIVE_STATES,
+  DRIFT_COUNT,
   LAYER_VALUE,
   LAYER_VALUE_COUNT,
   type AnimGraphInstance,
@@ -113,6 +118,8 @@ import {
 } from './Inertialization';
 import { blendLayerPose, createLayerBlendScratch, LAYER_BLEND, LAYER_INPUT } from './PoseLayers';
 import { applyPoseModifiers, createPoseModifiers } from './PoseModifiers';
+import { readPlaybackYaw, resetDrift, updateDrift } from './RootDrift';
+import { rootValue } from '../RootMotion';
 
 /** How many rows a settling layer may fire in one frame (an entry state to the current one) */
 const SETTLE_ROWS = 4;
@@ -270,6 +277,7 @@ const attach: AnimGraphRuntime['attach'] = (data, def, opts) => {
     visualScale: data.presentation ? data.presentation.values[PRESENTATION.SCALE] : 1,
     mount,
     needsSettle: true,
+    drift: new Float64Array(DRIFT_COUNT),
   };
   data.player.playbacks.length = 0;
   data.player.dirty = true;
@@ -277,6 +285,11 @@ const attach: AnimGraphRuntime['attach'] = (data, def, opts) => {
   // The mount: on the character's body now, or once a create binds it, else the mount as given
   if (character && !waitsForController) mountOnCharacter(data, character, mount);
   else if (mount && instance.characterRoot < 0) applyAnimationMount(data, mount);
+  // The drift shows through the presentation: without a mount, one at the root's origin (a
+  // character's is made with its mount)
+  if (graph.usesDrift && !data.presentation && instance.characterRoot < 0 && !character) {
+    applyAnimationMount(data, null);
+  }
   return null;
 };
 
@@ -664,6 +677,7 @@ const sampleLayer = (
     const stateWeight = layer.activeWeights[k];
     const playbacks = layer.playbacks[stateIndex];
     const weights = layer.pointWeights[stateIndex];
+    const isClipYaw = state.yaw === ANIM_YAW.CLIP;
     for (let i = 0; i < playbacks.length; i++) {
       const playback = playbacks[i];
       const { values } = playback;
@@ -674,6 +688,11 @@ const sampleLayer = (
       const bound = playback.bound ?? (playback.bound = getBoundClip(playback, data));
       input[POSE_INPUT.TIME] = bound.start + values[PLAYBACK.TIME];
       input[POSE_INPUT.WEIGHT] = weight;
+      // A CLIP AnimState's turn is the drift's
+      if (isClipYaw) {
+        readPlaybackYaw(playback);
+        input[POSE_INPUT.YAW] = rootValue[0];
+      } else input[POSE_INPUT.YAW] = 0;
       accumulateClip(acc, bound);
     }
   }
@@ -758,11 +777,17 @@ const evaluate: AnimGraphRuntime['evaluate'] = (
   for (let i = 0; i < timerSlots.length; i++) values[timerSlots[i]] += dt;
 
   instance.needsSettle = false;
+  if (isSettling && graph.usesDrift) resetDrift(data, instance);
   for (let l = 0; l < layers.length; l++) {
     const layer = layers[l];
     // A held layer keeps the AnimState the debugger forced
-    if (isSettling && layer.values[LAYER_VALUE.HELD] === 0) restartLayer(instance, layer);
-    else advanceLayer(data, instance, layer, entityId, isListening, isNotifying);
+    const isAdvanced = !(isSettling && layer.values[LAYER_VALUE.HELD] === 0);
+    if (isAdvanced) advanceLayer(data, instance, layer, entityId, isListening, isNotifying);
+    else restartLayer(instance, layer);
+    // The drift by what played this frame's advance (a settle's: nothing played)
+    if (l === 0 && graph.usesDrift) {
+      updateDrift(data, instance, isAdvanced ? phasesBefore : layer.activePhases);
+    }
     runRows(instance, layer, isSettling ? SETTLE_ROWS : 1, isSettling);
     if (l === 0 || getLayerWeight(instance, layer) > 0) {
       sampleLayer(data, instance, layer, l === 0);

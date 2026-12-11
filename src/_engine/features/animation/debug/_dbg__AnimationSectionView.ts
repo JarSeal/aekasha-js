@@ -296,6 +296,17 @@ const formatTurn = (radians: number) => {
   return `${Math.abs(degrees).toFixed(1)}° ${degrees > 0 ? 'left' : 'right'}`;
 };
 
+const YAW_MODE_NAMES = ['BODY', 'HOLD', 'CLIP'];
+
+/** The drift as last read, the visual's yaw against the body's with the base layer's current
+ * AnimState's yaw mode ("12.5° right · HOLD"; `yawDrift`) */
+export const formatDrift = (view: AnimationView) => {
+  const { graph } = view.graph!;
+  const base = view.layers[0];
+  const mode = base.count ? graph.layers[0].states[base.states[base.count - 1]].yaw : 0;
+  return `${formatTurn(view.values[graph.yawDriftSlot])} · ${YAW_MODE_NAMES[mode]}`;
+};
+
 /** What a pose modifier did in the last frame read: a `STRIDE_WARP`'s "weight 1.00 · stride 1.32
  * · pelvis 4.1 cm down", an `ORIENTATION_WARP`'s "weight 1.00 · hips 12.5° left (move 30.0° left,
  * clips 17.5° left)", or why it did nothing */

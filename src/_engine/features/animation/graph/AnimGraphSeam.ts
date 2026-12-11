@@ -62,6 +62,20 @@ export const LAYER_VALUE = {
  */
 export const LAYER_VALUE_COUNT = 8;
 
+// p385 L18
+/**
+ * `AnimGraphInstance.drift`'s slots: the drift (the visual's yaw less the body's, radians, positive
+ * left), the body's shown yaw last read, and whether it was read (1).
+ * @internal
+ */
+export const DRIFT = { YAW: 0, BODY: 1, HAS_BODY: 2 } as const;
+
+/**
+ * How many slots `AnimGraphInstance.drift` has.
+ * @internal
+ */
+export const DRIFT_COUNT = 3;
+
 /**
  * A Body layer of an instance's graph: its machine's state and its pose.
  * @internal
@@ -191,6 +205,8 @@ export type AnimGraphInstance = {
   /** Start from the current values at the next evaluation: every layer in its entry AnimState,
    * its rows run without fades (a new graph, or one shown again after it was hidden). */
   needsSettle: boolean;
+  /** The visual's yaw against its root's ({@link DRIFT}'s slots). */
+  readonly drift: Float64Array;
 };
 
 /**

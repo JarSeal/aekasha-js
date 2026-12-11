@@ -18,6 +18,7 @@ import type {
   AnimPhraseDef,
   AnimStateDef,
   AnimTransitionDef,
+  AnimYawMode,
   BoneMaskDef,
 } from './AnimGraphTypes';
 import { BONE_ROLES } from './AnimGraphTypes';
@@ -32,12 +33,19 @@ import {
 } from './Phrases';
 
 /**
- * The built-in values a condition reads, per layer: the active AnimState's time in it (seconds),
+ * The built-in values a condition reads: per layer, the active AnimState's time in it (seconds),
  * its normalized phase and the last marker of its sync group passed (a marker's index in the
- * graph's `markerNames`, -1 for none).
+ * graph's `markerNames`, -1 for none); per instance, `yawDrift`, the visual's yaw less its body's
+ * (radians, positive left).
  * @internal
  */
-export const ANIM_BUILTINS = ['timeInState', 'phase', 'syncMarker'] as const;
+export const ANIM_BUILTINS = ['timeInState', 'phase', 'syncMarker', 'yawDrift'] as const;
+
+/**
+ * An AnimState's yaw mode (`AnimYawMode`), as a compiled AnimState holds it.
+ * @internal
+ */
+export const ANIM_YAW = { BODY: 0, HOLD: 1, CLIP: 2 } as const;
 
 /**
  * What an AnimState plays.
@@ -112,6 +120,8 @@ export type CompiledAnimState = {
   readonly onEnterValues: Float64Array;
   /** Its sync group's index in the graph's `syncGroups`, -1 for none. */
   readonly syncGroup: number;
+  /** Its {@link ANIM_YAW} mode. */
+  readonly yaw: number;
 };
 
 /**
@@ -176,6 +186,12 @@ export type CompiledAnimGraph = {
   readonly timeInStateSlot: number;
   readonly phaseSlot: number;
   readonly syncMarkerSlot: number;
+  readonly yawDriftSlot: number;
+  /** The drift's settings, radians: a `BODY` AnimState's ease (a second) and a `HOLD` one's most. */
+  readonly driftYawRate: number;
+  readonly driftMaxYaw: number;
+  /** Whether an AnimState gives a yaw mode (the instance then needs a presentation to show it). */
+  readonly usesDrift: boolean;
   readonly syncGroups: readonly CompiledSyncGroup[];
   /** Every sync group's marker names, each once: what `syncMarker` compares with. */
   readonly markerNames: readonly string[];
@@ -194,6 +210,11 @@ const ROLES = new Set<string>(BONE_ROLES);
 // p385 L14
 /** An AnimState's speed match's default playback rate range */
 const DEFAULT_MATCH_CLAMP = [0.8, 1.25] as const;
+// p385 L18
+/** The drift's defaults, degrees: a `BODY` AnimState's ease a second, a `HOLD` one's most */
+const DEFAULT_DRIFT_YAW_RATE = 180;
+const DEFAULT_DRIFT_MAX_YAW = 120;
+const YAW_MODES: Readonly<Record<AnimYawMode, number>> = ANIM_YAW;
 const compiled = new WeakMap<AnimGraphDef, CompiledAnimGraph>();
 
 /** A layer's compiled AnimStates an AnimState of its definition became (a Phrase's parts) */
@@ -233,6 +254,8 @@ export const compileAnimGraph = (def: AnimGraphDef): CompiledAnimGraph => {
 const compileGraph = (def: AnimGraphDef): CompiledAnimGraph => {
   const problems: string[] = [];
   const problem = (path: string, message: string) => problems.push(`${path}: ${message}`);
+  // Set by an AnimState giving a yaw mode
+  let usesDrift = false;
 
   // The values: Facts, Vars, built-ins
   const valueNames: string[] = [];
@@ -313,6 +336,7 @@ const compileGraph = (def: AnimGraphDef): CompiledAnimGraph => {
   const timeInStateSlot = valueNames.length;
   const phaseSlot = timeInStateSlot + 1;
   const syncMarkerSlot = timeInStateSlot + 2;
+  const yawDriftSlot = timeInStateSlot + 3;
   for (const name of ANIM_BUILTINS) {
     valueSlots.set(name, valueNames.length);
     valueNames.push(name);
@@ -453,6 +477,13 @@ const compileGraph = (def: AnimGraphDef): CompiledAnimGraph => {
       onEnterSlots.push(slot);
       onEnterValues.push(typeof value === 'boolean' ? (value ? 1 : 0) : value);
     }
+    let yaw: number = ANIM_YAW.BODY;
+    if (state.yaw !== undefined) {
+      // A Phrase's parts take the Phrase's, so only a mode given anywhere counts
+      if (state.yaw !== 'BODY') usesDrift = true;
+      if (Object.prototype.hasOwnProperty.call(YAW_MODES, state.yaw)) yaw = YAW_MODES[state.yaw];
+      else problem(`${path}.yaw`, `unknown yaw mode '${state.yaw}'`);
+    }
     return {
       name: state.name,
       part,
@@ -471,6 +502,7 @@ const compileGraph = (def: AnimGraphDef): CompiledAnimGraph => {
       onEnterSlots: Int32Array.from(onEnterSlots),
       onEnterValues: Float64Array.from(onEnterValues),
       syncGroup,
+      yaw,
     };
   };
 
@@ -607,6 +639,19 @@ const compileGraph = (def: AnimGraphDef): CompiledAnimGraph => {
       if (!stateRefs.has(state.name)) stateRefs.set(state.name, ref);
     });
     if (!states.length) problem(`${path}.states`, 'a layer needs an AnimState');
+    // The drift is the instance's: the base layer's AnimStates drive it
+    if (l > 0) {
+      layer.states.forEach((state, s) => {
+        const { motion } = state;
+        const phrase = 'phrase' in motion ? motion.phrase : null;
+        const hasYaw =
+          state.yaw !== undefined ||
+          phrase?.start?.some((part) => part.yaw !== undefined) ||
+          phrase?.stop?.some((part) => part.yaw !== undefined);
+        if (hasYaw)
+          problem(`${path}.states[${s}].yaw`, "only the base layer's AnimStates turn the visual");
+      });
+    }
     const entryRef = stateRefs.get(layer.entry);
     if (!entryRef) problem(`${path}.entry`, `no AnimState '${layer.entry}'`);
     // A Phrase starts in its loop
@@ -749,6 +794,10 @@ const compileGraph = (def: AnimGraphDef): CompiledAnimGraph => {
     timeInStateSlot,
     phaseSlot,
     syncMarkerSlot,
+    yawDriftSlot,
+    driftYawRate: ((def.drift?.yawRate ?? DEFAULT_DRIFT_YAW_RATE) * Math.PI) / 180,
+    driftMaxYaw: ((def.drift?.maxYaw ?? DEFAULT_DRIFT_MAX_YAW) * Math.PI) / 180,
+    usesDrift,
     syncGroups,
     markerNames,
     slots,

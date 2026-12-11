@@ -11,6 +11,7 @@ import {
   type AnimPhraseStartDef,
   type AnimPhraseStopDef,
   type AnimSpeedMatchDef,
+  type AnimDriftDef,
   type AnimStateDef,
   type AnimStrideWarpDef,
   type AnimTransitionDef,
@@ -28,6 +29,8 @@ const name = (description: string) => z.string().min(1).describe(description);
 const seconds = (description: string) => z.number().nonnegative().describe(description);
 const TRANSITION_KINDS = ['CROSSFADE', 'INERTIALIZE', 'FROZEN'] as const;
 const kind = (description: string) => z.enum(TRANSITION_KINDS).optional().describe(description);
+const YAW_MODES = ['BODY', 'HOLD', 'CLIP'] as const;
+const yawMode = (description: string) => z.enum(YAW_MODES).optional().describe(description);
 
 /** A Fact's type and default (`AnimFactDef`) */
 const AnimFactSchema = z
@@ -184,6 +187,10 @@ const PHRASE_START_SHAPE = {
     .min(0)
     .optional()
     .describe('The phase it goes on into the loop at, 0-1 (default 1: its end).'),
+  /** How the visual's yaw follows the body's in it. */
+  yaw: yawMode(
+    "How the visual's yaw follows the body's in it (default: the Phrase's AnimState's)."
+  ),
 } satisfies Record<keyof AnimPhraseStartDef, z.ZodType>;
 
 const PHRASE_STOP_SHAPE = {
@@ -209,6 +216,10 @@ const PHRASE_STOP_SHAPE = {
     .min(0)
     .optional()
     .describe('The phase it goes on into then at, 0-1 (default 1: its end).'),
+  /** How the visual's yaw follows the body's in it. */
+  yaw: yawMode(
+    "How the visual's yaw follows the body's in it (default: the Phrase's AnimState's)."
+  ),
 } satisfies Record<keyof AnimPhraseStopDef, z.ZodType>;
 
 const PHRASE_SHAPE = {
@@ -294,6 +305,10 @@ const STATE_SHAPE = {
     .describe(
       "Its clips played at the rate that moves them at speed (their root motion's speed, or their clip set's, by their blend weights), clamped; the rest is a STRIDE_WARP's."
     ),
+  /** How the visual's yaw follows the body's while it's the base layer's current AnimState. */
+  yaw: yawMode(
+    "How the visual's yaw follows the body's while it's the base layer's current AnimState (default BODY): BODY eases the drift back, HOLD keeps the visual's yaw in the world (a turn in place), CLIP turns it to the body by its clip's root turn."
+  ),
 } satisfies Record<keyof AnimStateDef, z.ZodType>;
 
 const TRANSITION_SHAPE = {
@@ -485,6 +500,27 @@ const GRAPH_SHAPE = {
     .array(AnimModifierSchema)
     .optional()
     .describe("The pose modifiers, in the order they run on the layers' pose (bones by role)."),
+  /** The drift's settings. */
+  drift: z
+    .strictObject({
+      /** Degrees a second a BODY AnimState's drift eases back at. */
+      yawRate: z
+        .number()
+        .positive()
+        .optional()
+        .describe("Degrees a second a BODY AnimState's drift eases back at (default 180)."),
+      /** The most a HOLD AnimState lets the visual lag the body, degrees. */
+      maxYaw: z
+        .number()
+        .min(0)
+        .max(180)
+        .optional()
+        .describe('The most a HOLD AnimState lets the visual lag the body, degrees (default 120).'),
+    } satisfies Record<keyof AnimDriftDef, z.ZodType>)
+    .optional()
+    .describe(
+      "The drift's settings: how the visual's yaw eases back to the body's, how far it may lag."
+    ),
 } satisfies Record<keyof AnimGraphDef, z.ZodType>;
 
 /**

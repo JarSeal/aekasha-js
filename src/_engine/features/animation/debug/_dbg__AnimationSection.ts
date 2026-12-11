@@ -33,6 +33,7 @@ import { lwarn } from '../../../utils/Logger';
 import {
   createAnimationView,
   formatCurrentState,
+  formatDrift,
   formatLastRow,
   formatModifier,
   formatNotifies,
@@ -363,6 +364,15 @@ const buildAnimationSection = (ctx: EntityWindowSectionContext): EntityWindowSec
       },
       ...view.layers.map((_, l) => getLayerFolder(ctx, data, view, l, disposers)),
       ...(graph.modifiers.length ? [getModifiersFolder(view)] : []),
+      ...(graph.graph.usesDrift
+        ? [
+            monitor(
+              'Drift',
+              () => formatDrift(view),
+              "The visual's yaw less the body's (yawDrift), by the base layer's AnimState's yaw mode"
+            ),
+          ]
+        : []),
       ...getValueFolders(view)
     );
   } else {

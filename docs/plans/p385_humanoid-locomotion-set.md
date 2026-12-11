@@ -549,6 +549,46 @@ As built (section 1, 2026-12-12):
 - **Also updated:** the Hub's Animation page lists the three Facts in its table, and the Animation
   CLAUDE.md's character source line has them.
 
+As built (section 2, 2026-12-12):
+
+- **`CLIP`, memoryless.** The visual doesn't lerp from its yaw at the entry; each frame it closes
+  the share of its gap to the body that the heaviest clip's turn played of what it had left:
+  drift × (1 − share after) / (1 − share before).
+  - The two shares are the clip's root yaw over its whole turn, at the layer's phases before and
+    after the frame's advance (`phasesBefore`).
+  - With a still body it's the same lerp. A body that turns on is chased, and the clip's end lands
+    on it.
+  - It needs no entry state: an AnimState back from fading out, or one landed mid-clip by a sync
+    group, goes on from where it is.
+- **When it runs:** right after the base layer's advance and before its rows, not after the
+  evaluation.
+  - Its rows read this frame's `yawDrift`, so a turn starts in the frame the lag passes its
+    threshold.
+  - A turn clip reaching its end puts the visual on the body before its row (`exitPhase` 1) leaves
+    it. Run at the end, the next AnimState's `HOLD` would have kept the clip's last step as a
+    residue.
+- **The strip:** `BoundClip.trackRoots` is 2 for a top bone's rotation track (1 stays its
+  translation, `inPlace`'s). `POSE_INPUT.YAW` turns that track by the opposite of the root curve's
+  yaw at the clip's time (`RootMotion.ts`' twist about the parent's up from the first key).
+  `resetPoseAccumulator` zeroes it, so the clip player's path never strips.
+- **The presentation:** `writePresentation` runs again right after a graph's pose, so the drift
+  shows in its own frame.
+  - A graph using `yaw` on an instance without a presentation (no character, no `mount`) gets one
+    at the root's origin at the attach.
+  - A settle resets the drift (`resetDrift`).
+- **The definition:** `drift: { yawRate?, maxYaw? }` is in degrees (default 180°/s and 120°), as
+  `ORIENTATION_WARP`'s `maxAngle` is; `yawDrift` is in radians, as the Facts it's compared with
+  (`intentAngle`).
+  - A Phrase's start and stop take their own `yaw`; the loop takes the Phrase's.
+  - `yaw` on another layer than the base is a compile error.
+  - `usesDrift` (any mode but `BODY`) gates every drift cost.
+- **The debugger:** the Animation section has a Drift row ("22.5° right · HOLD") when the graph
+  uses the drift.
+- **Tests:** `RootDrift.test.ts` (the test character's `stride`, 90° left over 1 s, as the turn
+  clip; the root group as the body), `AnimGraphCompile.test.ts` and `_dbg__AnimationSection.test.ts`.
+- **For Phase 6:** the Animation CLAUDE.md has The drift. The Hub's Animation page doesn't have it
+  yet; the yaw modes and `drift` go into its graph section.
+
 ### Phase 3: Air, landings, slides, tumbles
 
 Take-off standing and running, rising, apex, fall loop, the landings (L4), slide start, loop and end,
