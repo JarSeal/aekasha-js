@@ -36,7 +36,11 @@ export {
   setAnimationFact,
   setAnimationGraphAsync,
 } from './graph/AnimGraphApi';
-export type { SetAnimationClipSetOptions, SetAnimationGraphOptions } from './graph/AnimGraphApi';
+export type {
+  CheckedAnimLayers,
+  SetAnimationClipSetOptions,
+  SetAnimationGraphOptions,
+} from './graph/AnimGraphApi';
 export { BONE_ROLES } from './graph/AnimGraphTypes';
 export type {
   AnimBlend1DPoint,

@@ -24,40 +24,43 @@ import type {
   ClipSetDef,
 } from './AnimGraphTypes';
 
-/** The AnimState names of a layer's definition */
-type StateName<L> = L extends { readonly states: readonly (infer S)[] }
-  ? S extends { readonly name: infer N extends string }
-    ? N
-    : never
-  : never;
-
-/** A motion whose Phrase's `then` names one of its layer's AnimStates */
-type CheckedMotion<N extends string> =
-  | AnimClipMotionDef
-  | { readonly phrase: Omit<AnimPhraseDef, 'then'> & { readonly then: N } };
-
-/** A layer whose `entry`, rows, `onEnter`, `sync` and Phrases' `then` name only its AnimStates,
- * the graph's Vars, masks and sync groups */
-type CheckedLayer<L, V extends string, M extends string, G extends string> = Omit<
-  AnimLayerDef,
-  'entry' | 'mask' | 'states' | 'transitions'
-> & {
-  readonly entry: StateName<L>;
-  readonly mask?: M;
-  readonly states: readonly (Omit<AnimStateDef, 'onEnter' | 'sync' | 'motion'> & {
-    readonly motion: CheckedMotion<StateName<L>>;
-    readonly onEnter?: Readonly<Partial<Record<V, number | boolean>>>;
-    readonly sync?: G;
-  })[];
-  readonly transitions?: readonly (Omit<AnimTransitionDef, 'from' | 'to'> & {
-    readonly from: StateName<L> | '*';
-    readonly to: StateName<L>;
-  })[];
-};
-
-/** Each layer checked (a mapped type over a type parameter keeps a tuple a tuple) */
-type CheckedLayers<Ls, V extends string, M extends string, G extends string> = {
-  readonly [K in keyof Ls]: CheckedLayer<Ls[K], V, M, G>;
+// One type, not a helper per part: the Hub's API check follows a public type into the types it
+// names. The mapped type is over a type parameter, so a tuple stays a tuple (one over `T['layers']`
+// maps `length` too); `extends infer N` binds a layer's AnimState names without distributing.
+/**
+ * The layers `defineAnimGraph` takes, each checked against its own AnimStates and the graph: its
+ * `entry`, its rows' `from` and `to` and its Phrases' `then` name its AnimStates, its `mask` one of
+ * the graph's Bone masks, its AnimStates' `onEnter` the graph's Vars and their `sync` its sync
+ * groups. An app doesn't write it: `defineAnimGraph` infers it from the definition.
+ * @template Ls the layers as written, a tuple
+ * @template V the graph's Var names
+ * @template M the graph's Bone mask names
+ * @template G the graph's sync group names
+ */
+export type CheckedAnimLayers<Ls, V extends string, M extends string, G extends string> = {
+  readonly [K in keyof Ls]: (
+    Ls[K] extends { readonly states: readonly (infer S)[] }
+      ? S extends { readonly name: infer Name extends string }
+        ? Name
+        : never
+      : never
+  ) extends infer N extends string
+    ? Omit<AnimLayerDef, 'entry' | 'mask' | 'states' | 'transitions'> & {
+        readonly entry: N;
+        readonly mask?: M;
+        readonly states: readonly (Omit<AnimStateDef, 'onEnter' | 'sync' | 'motion'> & {
+          readonly motion:
+            | AnimClipMotionDef
+            | { readonly phrase: Omit<AnimPhraseDef, 'then'> & { readonly then: N } };
+          readonly onEnter?: Readonly<Partial<Record<V, number | boolean>>>;
+          readonly sync?: G;
+        })[];
+        readonly transitions?: readonly (Omit<AnimTransitionDef, 'from' | 'to'> & {
+          readonly from: N | '*';
+          readonly to: N;
+        })[];
+      }
+    : never;
 };
 
 /**
@@ -101,7 +104,7 @@ type CheckedLayers<Ls, V extends string, M extends string, G extends string> = {
  */
 export const defineAnimGraph = <const T extends AnimGraphDef>(
   graph: T & {
-    readonly layers: CheckedLayers<
+    readonly layers: CheckedAnimLayers<
       T['layers'],
       keyof NonNullable<T['vars']> & string,
       keyof NonNullable<T['masks']> & string,

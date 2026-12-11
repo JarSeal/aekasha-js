@@ -510,6 +510,7 @@
     },
     "src/_engine/features/animation/graph/AnimGraphApi.ts": {
       "attachAnimationGraphAsync": "Function",
+      "CheckedAnimLayers": "TypeAlias",
       "clearAnimationGraph": "Function",
       "defineAnimGraph": "Function",
       "defineClipSet": "Function",
@@ -7948,6 +7949,7 @@
       "BoneMaskEntry",
       "BoneRole",
       "BoneRoleMap",
+      "CheckedAnimLayers",
       "ClipDef",
       "ClipMarker",
       "ClipNotify",

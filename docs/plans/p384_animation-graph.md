@@ -1522,6 +1522,15 @@ As built:
   278 → 284). No debug code in the production build or either embed. Recorded with `--update
   --no-build` on the same build; `yarn sbp --profile all --no-build` on it: the diff unchanged,
   all budgets within (app 64, banner 30, uiKit 43; the app's first download 443.8 kB).
+- **Step 2:** exported, as one type: `CheckedAnimLayers` on `aekasha/animation`
+  (`graph/AnimGraphApi.ts`, with its JSDoc and `@template`s). Exporting `CheckedLayers` as it was
+  would have moved the warning to its three helpers (`findLeakedTypes` follows a leaked type into
+  the types it names), and inlining it still named them, so the helpers (`StateName`,
+  `CheckedMotion`, `CheckedLayer`) are folded into it: a layer's AnimState names bound once by
+  `(…) extends infer N extends string` (not distributive), the mapped type still over its type
+  parameter. `tsc` (the compile test's `@ts-expect-error` cases all still errors), `yarn test`;
+  `yarn hub:build` 21 warnings, none of this plan's (the terrain and input ones from before);
+  `api.json` and `docs.json` recorded again (the one export, documented).
 
 ## Open questions
 
