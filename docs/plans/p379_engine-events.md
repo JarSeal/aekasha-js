@@ -605,7 +605,7 @@ Sections (each stopped for review):
    (Lucide's; the kit's `broadcast` is its own 16 px drawing). `kernel/events/CLAUDE.md`
    completed: the decisions' rules folded in, its sections `Engine events`, `Event debugging`
    and `The channel table`, all three in the page's `aek:covers`.
-2. **The example's page** (`hub/pages/examples/events/`): the scene panel with the note that it's
+2. **The example's page** (`hub/pages/examples/events/`) — done: the scene panel with the note that it's
    the sound feature's example later, the walkthrough over the scene file's regions (`app-channel`,
    `footprints`, `footstep-sound`, `landings`, `hud-counter`) and the clip set, "Try it"; the
    Events page's link to it; the scene's Hub image (`exampleEvents.hub.png`).
@@ -639,6 +639,23 @@ As built:
   each module now has an `import type` of them, with an `eslint-disable-next-line` naming the
   reason (lint doesn't count a JSDoc use). `yarn hub:build`: no warning of the branch but the
   example's missing Hub image (section 2); `yarn test` 7,021; lint clean.
+- **Section 2, the example's page** (`hub/pages/examples/events/`, `aek:order` 27, after the
+  character example): the intro (the scene panel, the three listeners and the app channel, a
+  `::: note` that it's the sound feature's example too, the `// SOUND SYSTEM:` marks) and the
+  walkthrough: The walker (the character asset, its graph, the script on the step clock; the clip
+  set included whole, its markers, notifies, `bone` and `minWeight`), The app's channel
+  (`app-channel`), Footprints (`footprints`: the entity's listener, the bone's place, the borrowed
+  event and the async spawn, the pool, the gated emit), The HUD's counter (`hud-counter`),
+  Landings (`landings`: told as drawn, the speed, the puffs), The footstep sound
+  (`footstep-sound`: a second listener, the weight as the volume, the stand-in's parts), Try it
+  (the Events tab, Record, Mark, the Animation window's last notifies, a notify's time edited).
+  The Events page's panel links it. **The Hub image** (`exampleEvents.hub.png`) wasn't saved from
+  the snapshot window but scripted: a scratch script on the scene runner's server and Windows
+  Chrome (WebGPU, RDNA 3) loaded the scene with `?physicsProbe=N`, froze it at the probe
+  (`whenProbeDone({ freeze: true })`) and took the test bridge's `snapshot` at the snapshot
+  window's `HUB_CARD` 1600 × 1000 (the same `takeSnapshotAsync`, the active camera, no debug
+  helper); of steps 540, 660 and 780, 660 (walking, the trail round the loop). `yarn hub:build`:
+  no warning of the branch; `yarn test` 7,021.
 
 ### Phase 6: Versions
 
