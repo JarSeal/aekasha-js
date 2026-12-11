@@ -260,6 +260,32 @@ As built:
 7. Verification: `yarn test` (the tab's rows as data, the recorder's copies), `yarn verify:baselines`
    (no debug code in the production build), the tab checked by hand on `animationShowcase`.
 
+As built (so far):
+
+- **Item 1, the tab and the recorder.** The core keeps, in the debug env only (`IS_DEBUG_ENV`
+  branches, folded in production), each listener's site: an `Error` made at `onEvent`, its stack
+  read only when shown (the console maps an `Error`'s frames to the sources), removed with the
+  listener (`getEventListenerSites`, `EventListenerSite`, `@internal`); and times the dispatch while
+  the stats are held (`EVENT_STAT.MS`, a third slot). `registerEventChannelDebug(name,
+  { describe?, position? })` is public on `aekasha/debug` (`debug/EventChannelDebug.ts`, a registry
+  kept in the thin module as the entity window sections are; `position(event, out)` returns false
+  for no place). The recorder is a factory (`kernel/events/debug/_dbg__EventRecorder.ts`,
+  `createEventRecorder({ capacity, channels?, entityId?, recording? })`): the tab's, the test
+  bridge's (item 5: its `take()` gives the records since the last take and how many were lost) and
+  the Animation section's (item 6: `entityId`, capacity 8) are three. A copy is the event's
+  primitive fields, `frame` (`getMainLoopFrame`), `timeMs` (`readStatsClock`), `entityId` and the
+  line (`describe`, else the fields as `name: value`; a throwing `describe` warned once). The tab
+  (`_dbg__EventsTab.ts`, pure parts in `_dbg__EventsTabData.ts`; created by the boot's debug step
+  through the thin `kernel/events/EventsDebug.ts`, after the ECS tab; `eventsControls` after
+  `ecsControls` in the tab order; a new built-in icon `broadcast`): the channels table (its Record
+  column a toggle button, not a checkbox field, whose reset button would show in every row), a
+  selected row's listeners with their sites (the first two frames outside the core, `fn (file)`, a
+  wrapper first, the file an Open in editor link; no line: Vite's transform moves lines, so a
+  served module's line isn't the source's), and the recorder (Recording, the channel, entity and
+  text filters, Clear, Copy as JSON, one line a record). Saved in `AEK_debugEvents`: `recording`,
+  `recordChannels`. Checked by hand on `animationShowcase` (WebGL, SwiftShader): the channels, a
+  Record press adding the recorder's listener, the listeners' sites, the notifies recorded.
+
 ### Phase 4: The example
 
 The Hub example `src/app/examples/events/`: a character on p384's graph (the toolkit's walk and

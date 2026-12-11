@@ -18,6 +18,7 @@ export type BuiltInIconName =
   | 'assets'
   | 'aspectRatio'
   | 'bone'
+  | 'broadcast'
   | 'camera'
   | 'cameraVideo'
   | 'cameraReels'
@@ -84,6 +85,7 @@ const BUILT_IN_ICONS = {
   assets: builtIn.assetsIcon,
   aspectRatio: builtIn.aspectRatioIcon,
   bone: builtIn.boneIcon,
+  broadcast: builtIn.broadcastIcon,
   camera: builtIn.cameraIcon,
   cameraVideo: builtIn.cameraVideoIcon,
   cameraReels: builtIn.cameraReelsIcon,

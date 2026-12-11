@@ -7,6 +7,7 @@ import { IS_DEBUG_ENV } from '../config/Config';
 import { getCurrentSceneId, getLoadingSceneId } from '../scene/Scene';
 import { addSceneHooks } from '../scene/SceneHooks';
 import { lwarn } from '../../utils/Logger';
+import { readStatsClock } from '../../utils/StatsClock';
 import type {
   EngineEventListener,
   EventChannel,
@@ -16,10 +17,22 @@ import type {
 } from './EventTypes';
 
 /**
- * A channel's `stats` slots: events emitted, listener calls.
+ * A channel's `stats` slots: events emitted, listener calls, the listeners' time (ms, a nested
+ * dispatch's counted in its own channel and its emitter's too).
  * @internal
  */
-export const EVENT_STAT = { EMITTED: 0, TOLD: 1 } as const;
+export const EVENT_STAT = { EMITTED: 0, TOLD: 1, MS: 2 } as const;
+
+/**
+ * A listener as the debug env saw it added: where (an `Error` made at `onEvent`, its stack read
+ * only when shown; the console maps its frames to the sources) and for which entity.
+ * @internal
+ */
+export type EventListenerSite = {
+  listener: EngineEventListener;
+  entityId: number | null;
+  site: Error;
+};
 
 /** A dispatch nested deeper than this (a listener emitting) is warned once in the debug env. */
 const MAX_NESTING = 8;
@@ -31,6 +44,9 @@ const channelList: EventChannel[] = [];
 type SceneScoped = { sceneId: string | null; remove: () => void };
 const sceneScoped = new Set<SceneScoped>();
 let isSceneHookAdded = false;
+
+/** The debug env's listener sites, by channel, in the order added */
+const listenerSites = new Map<EventChannel, EventListenerSite[]>();
 
 let statsHolds = 0;
 let nesting = 0;
@@ -57,6 +73,31 @@ const setList = (
   else channel.entityListeners.delete(entityId);
 };
 
+/** Keeps where a listener was added (the debug env's) */
+const addListenerSite = (
+  channel: EventChannel,
+  entityId: number | undefined,
+  listener: EngineEventListener
+) => {
+  let sites = listenerSites.get(channel);
+  if (!sites) listenerSites.set(channel, (sites = []));
+  sites.push({ listener, entityId: entityId ?? null, site: new Error('Event listener added') });
+};
+
+/** Drops a removed listener's site (the first of its function and entity: as its list's) */
+const removeListenerSite = (
+  channel: EventChannel,
+  entityId: number | undefined,
+  listener: EngineEventListener
+) => {
+  const sites = listenerSites.get(channel);
+  if (!sites) return;
+  const index = sites.findIndex(
+    (s) => s.listener === listener && s.entityId === (entityId ?? null)
+  );
+  if (index !== -1) sites.splice(index, 1);
+};
+
 /** Calls a channel's listeners and the event's entity's, as they were when called; returns how
  * many it called. */
 const tell = (channel: EventChannel, event: object) => {
@@ -77,11 +118,15 @@ const tellInDebug = (channel: EventChannel, event: object) => {
     lwarn(`Events nested over ${MAX_NESTING} deep, at '${channel.name}': a listener's emit loops?`);
   }
   try {
-    const told = tell(channel, event);
-    if (statsHolds > 0) {
-      channel.stats[EVENT_STAT.EMITTED]++;
-      channel.stats[EVENT_STAT.TOLD] += told;
+    if (statsHolds === 0) {
+      tell(channel, event);
+      return;
     }
+    const start = readStatsClock();
+    const told = tell(channel, event);
+    channel.stats[EVENT_STAT.MS] += readStatsClock() - start;
+    channel.stats[EVENT_STAT.EMITTED]++;
+    channel.stats[EVENT_STAT.TOLD] += told;
   } finally {
     nesting--;
   }
@@ -112,7 +157,7 @@ export const getEventChannel = <N extends EventChannelName>(name: N): EventChann
       listeners: [],
       entityListeners: new Map(),
       listenerCount: 0,
-      stats: new Float64Array(2),
+      stats: new Float64Array(3),
     };
     channels.set(name, channel);
     channelList.push(channel);
@@ -153,6 +198,7 @@ export const onEvent = <N extends EventChannelName>(
   const target = channel as unknown as EventChannel;
   setList(target, entityId, [...getList(target, entityId), listener as EngineEventListener]);
   channel.listenerCount++;
+  if (IS_DEBUG_ENV) addListenerSite(target, entityId, listener as EngineEventListener);
 
   let scoped: SceneScoped | undefined;
   let isRemoved = false;
@@ -161,6 +207,7 @@ export const onEvent = <N extends EventChannelName>(
     isRemoved = true;
     channel.listenerCount--;
     if (scoped) sceneScoped.delete(scoped);
+    if (IS_DEBUG_ENV) removeListenerSite(target, entityId, listener as EngineEventListener);
     const list = getList(target, entityId);
     const index = list.indexOf(listener as EngineEventListener);
     setList(
@@ -238,6 +285,15 @@ export const hasEventListeners = <N extends EventChannelName>(channel: EventChan
  * @internal
  */
 export const getEventChannels = (): readonly EventChannel[] => channelList;
+
+/**
+ * Where each of a channel's listeners was added, in the order added (the debug env's; empty
+ * elsewhere).
+ * @internal
+ */
+export const getEventListenerSites = <N extends EventChannelName>(
+  channel: EventChannel<N>
+): readonly EventListenerSite[] => listenerSites.get(channel as unknown as EventChannel) ?? [];
 
 /**
  * Holds the channels' stats (refcounted; counted in the debug env only): the first hold zeroes

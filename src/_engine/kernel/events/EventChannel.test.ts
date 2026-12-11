@@ -29,6 +29,7 @@ import {
   EVENT_STAT,
   getEventChannel,
   getEventChannels,
+  getEventListenerSites,
   hasEventListeners,
   onEvent,
   releaseEventStats,
@@ -170,7 +171,7 @@ describe('event channels', () => {
     acquireEventStats();
     expect(hasEventListeners(channel)).toBe(false);
     emitEvent(channel, { value: 1 });
-    expect([...channel.stats]).toEqual([0, 0]);
+    expect([...channel.stats]).toEqual([0, 0, 0]);
     releaseEventStats();
   });
 
@@ -180,7 +181,7 @@ describe('event channels', () => {
     listen(channel, () => {});
     listen(channel, () => {}, { entityId: 1 });
     emitEvent(channel, { entityId: 1, value: 0 });
-    expect([...channel.stats]).toEqual([0, 0]);
+    expect([...channel.stats]).toEqual([0, 0, 0]);
     acquireEventStats();
     emitEvent(channel, { entityId: 1, value: 0 });
     emitEvent(channel, { entityId: 2, value: 0 });
@@ -190,8 +191,40 @@ describe('event channels', () => {
     emitEvent(channel, { entityId: 1, value: 0 });
     expect(channel.stats[EVENT_STAT.EMITTED]).toBe(2);
     acquireEventStats();
-    expect([...channel.stats]).toEqual([0, 0]);
+    expect([...channel.stats]).toEqual([0, 0, 0]);
     releaseEventStats();
+  });
+
+  it('times the listeners while the stats are held', () => {
+    state.isDebug = true;
+    const channel = getEventChannel('test.plain');
+    let now = 100;
+    const clock = vi.spyOn(performance, 'now').mockImplementation(() => now);
+    listen(channel, () => {
+      now += 2.5;
+    });
+    acquireEventStats();
+    emitEvent(channel, { value: 0 });
+    emitEvent(channel, { value: 1 });
+    expect(channel.stats[EVENT_STAT.MS]).toBeCloseTo(5);
+    releaseEventStats();
+    clock.mockRestore();
+  });
+
+  it('keeps where each listener was added in the debug env only, until removed', () => {
+    const channel = getEventChannel('test.entity');
+    const listener = () => {};
+    listen(channel, listener);
+    expect(getEventListenerSites(channel)).toEqual([]);
+    state.isDebug = true;
+    const remove = listen(channel, listener, { entityId: 3 });
+    listen(channel, listener);
+    const sites = getEventListenerSites(channel);
+    expect(sites.map((s) => s.entityId)).toEqual([3, null]);
+    expect(sites[0].listener).toBe(listener);
+    expect(sites[0].site.stack).toContain('EventChannel.test.ts');
+    remove();
+    expect(getEventListenerSites(channel).map((s) => s.entityId)).toEqual([null]);
   });
 
   it('keeps its lists and maps over 10,000 emits', () => {

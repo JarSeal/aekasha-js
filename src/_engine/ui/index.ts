@@ -382,6 +382,7 @@ export {
   assetsIcon,
   aspectRatioIcon,
   boneIcon,
+  broadcastIcon,
   cameraIcon,
   cameraVideoIcon,
   cameraReelsIcon,
