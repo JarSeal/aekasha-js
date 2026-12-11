@@ -1,4 +1,4 @@
-Status: in progress | Phases 1-4 implemented
+Status: in progress | Phases 1-5 implemented
 Category: Kernel, Animation
 Epic: p380_animation-epic.md
 Blocks: p425_game-events-missions-and-save-games.md
@@ -588,7 +588,7 @@ As built:
   `app.footstepCount` with its listeners; the marks at the feet as section 3 checked; no error
   or warning but Chrome's `powerPreference` note.
 
-### Phase 5: Hub and docs
+### Phase 5: Hub and docs — done
 
 The Hub's Events page (Docs: the two domains, channels, declaring one, per-entity listeners, the
 borrowed event, the channel table, the debugging tools) and the example's page;
@@ -614,7 +614,7 @@ Sections (each stopped for review):
    Debug suite page (the Events tab, `registerEventChannelDebug`, the test bridge's events), the
    animation and character `CLAUDE.md` files, `readme.md`'s Features and Debug suite, the root
    `CLAUDE.md`'s map line.
-4. **Verification:** `yarn hub:build` (no coverage warning for the events sections, no dead
+4. **Verification** — done: `yarn hub:build` (no coverage warning for the events sections, no dead
    link), `yarn test`, lint, `tsc` both, the pages read on `yarn hub:preview`.
 
 As built:
@@ -675,6 +675,20 @@ As built:
   parts (an emitter's rules, the wrappers, the `STEP` shape). Prettier padded three existing
   tables of the Animation page (it flagged the file before these edits). `yarn hub:build`: no
   warning of the branch.
+- **Section 4, verification** (2026-12-11): `yarn test` (7,021), `tsc` both, lint (no error; its
+  4 warnings the generated `generatedAppFns.ts`' toolkit decal material ids), the docs ratchet
+  (`engine/kernel/events` members 4 / 4 documented). The full `yarn hub:build` (embeds too): no
+  warning of the branch (its 21 are `BrowserBehavior.ts`', the toolkit terrain's and the collider
+  types'). On `yarn hub:preview`, a scratch Playwright script (Chromium) read the Events,
+  example, Animation, Characters and Debug suite pages and the `events/` API page at 1440 and 390
+  px: every page 200, no page overflow, no broken in-page anchor, image or link (42 checked), no
+  console error. **Changed:** the Events page's channel table was four columns, its event types
+  and their fields as inline code that doesn't wrap, so its last column (what a listener sees)
+  was cut off behind a horizontal scroll at desktop width; it's three now (channel, told, what a
+  listener sees), the event types in a sentence under it with their entries, `stepEvent`'s `type`
+  values and the notify's bone in the bullets. At 390 px it scrolls inside the Hub's table box,
+  as every three-column table does there. The phone-width inline code past the viewport on the
+  Animation and Characters pages is theirs (the scene panel's long dev URL, an existing table).
 
 ### Phase 6: Versions
 

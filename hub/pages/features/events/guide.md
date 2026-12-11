@@ -123,15 +123,24 @@ touching down, not in the physics step that found it, which can run a frame ahea
 Each engine channel is told at a fixed point of the frame, so a listener knows what's already
 updated (the stages: [ECS](hub:features/ecs#systems-and-stages)):
 
-| Channel                     | Event                                                                                                                       | Told                                                                                                       | A listener sees                                                                                                     |
-| --------------------------- | --------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------- |
-| `character.locomotionState` | [`CharacterLocomotionStateEvent`](api:CharacterLocomotionStateEvent): `entityId`, `character`, `state`, `prevState`         | In the physics step that changed the state (`APP_PHYSICS_STEP`, the controller's tick), on the main thread | That step's controller state, the body not yet stepped. It's in the simulation: write the intent, never the body    |
-| `character.stepEvent`       | [`CharacterShownStepEvent`](api:CharacterShownStepEvent): `entityId`, `character`, `type`, `step`, `verticalSpeed`, `state` | `APP_RENDER_SYNC`, among the pose producers, once the drawn body reaches the step it happened in           | The body where it's drawn; not this frame's bones yet. `type` is `TAKE_OFF`, `LAND` or `STATE_ENTERED`              |
-| `animation.clipEvent`       | [`AnimationClipEvent`](api:AnimationClipEvent): `type`, `entityId`, `importId`, `clip`                                      | `APP_RENDER_SYNC`, once every animated instance of the frame is posed                                      | Every instance's pose and bones this frame. A listener may play, stop or seek clips: the next frame shows it        |
-| `animation.notify`          | [`AnimationNotifyEvent`](api:AnimationNotifyEvent): `notify`, `notifyId`, `time`, `weight`, `boneIndex`, `entityId`, …      | Right after the frame's clip events                                                                        | As a clip event. The notify's bone is at [`getBoneWorldMatrix`](api:getBoneWorldMatrix)`(entityId, boneIndex, out)` |
+| Channel                     | Told                                                                      | A listener sees                                                                      |
+| --------------------------- | ------------------------------------------------------------------------- | ------------------------------------------------------------------------------------ |
+| `character.locomotionState` | In the physics step that changed the state, on the main thread            | That step's state, the body not yet stepped: it may write the intent, never the body |
+| `character.stepEvent`       | In `APP_RENDER_SYNC`, once the drawn body reaches the step it happened in | The body where it's drawn; this frame's bones not posed yet                          |
+| `animation.clipEvent`       | In `APP_RENDER_SYNC`, once every animated instance is posed               | Every pose and bone of this frame; it may play, stop or seek clips                   |
+| `animation.notify`          | Right after the clip events                                               | As a clip event                                                                      |
 
+Their events are [`CharacterLocomotionStateEvent`](api:CharacterLocomotionStateEvent),
+[`CharacterShownStepEvent`](api:CharacterShownStepEvent) (on `aekasha/character`),
+[`AnimationClipEvent`](api:AnimationClipEvent) and
+[`AnimationNotifyEvent`](api:AnimationNotifyEvent) (on `aekasha/animation`). Each has the
+`entityId` it's about.
+
+- `character.stepEvent`'s `type` is `TAKE_OFF`, `LAND` or `STATE_ENTERED`, with the step it
+  happened in and its `verticalSpeed`.
 - A notify's `weight` is its clip's share of the pose when it's told (a step of a clip fading in
-  is quieter), and `boneIndex` the bone its clip set names, -1 without one: see
+  is quieter), and `boneIndex` the bone its clip set names, -1 without one: the foot is at
+  [`getBoneWorldMatrix`](api:getBoneWorldMatrix)`(entityId, boneIndex, out)`. See
   [Clip events and notifies](hub:features/animation#clip-events-and-notifies).
 - A listener added to `character.stepEvent` hears the events from then on, not the ones the
   character had before.
