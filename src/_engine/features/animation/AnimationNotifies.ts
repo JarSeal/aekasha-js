@@ -164,11 +164,13 @@ export const emitAnimationNotify = (event: Readonly<AnimationNotifyEvent>) => {
 /**
  * `NOTIFY_SPAN`'s slots: a playback's advance this frame on its clip's phase, from (excluded)
  * and to (included; less than from in reverse), and the phase's period (a looping clip's
- * duration, twice a ping-pong's, 0 for a `ONCE` clip). The evaluator writes them for
- * {@link isNotifyPassed}: doubles kept off the call boundaries.
+ * duration, twice a ping-pong's, 0 for a `ONCE` clip), its duration, and the weight its notifies
+ * are told at (the player's clip weight; a graph's AnimState share for a blend's heaviest clip).
+ * The evaluator writes them for {@link isNotifyPassed} and `queueNotifies`: doubles kept off the
+ * call boundaries.
  * @internal
  */
-export const NOTIFY_SPAN = { FROM: 0, TO: 1, PERIOD: 2, DURATION: 3 } as const;
+export const NOTIFY_SPAN = { FROM: 0, TO: 1, PERIOD: 2, DURATION: 3, WEIGHT: 4 } as const;
 
 /**
  * Whether a notify at `list.times[index]` is passed by the advance in `span`

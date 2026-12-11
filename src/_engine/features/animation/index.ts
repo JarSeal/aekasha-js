@@ -54,6 +54,7 @@ export type {
   AnimPhraseDef,
   AnimPhraseStartDef,
   AnimPhraseStopDef,
+  AnimSpeedMatchDef,
   AnimStateDef,
   AnimSyncGroupDef,
   AnimTransitionDef,

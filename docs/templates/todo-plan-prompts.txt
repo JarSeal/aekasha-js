@@ -4,6 +4,7 @@ Category: Bug, Refactor
 
 UNDER_CONSTRUCTION
 Fix or tweak these list items:
+- The runtime debugger drawer's close button (x) is a bit too small. Make it bigger. I think 2x would be good but I am not sure. Feel free to find the right size. Also make the Debug drawer's handle a bit bigger (at least increase the padding). Also the drawer toggle button's focus (the blue line around when tabbed into) goes further into the drawer then the edge of the drawer (looks weird). There is also the problem that the drawer resizer sometimes highjacks the hovering and when clicked it does not toggle the drawer away but tries to resize the drawer. Make the button appear on top of the drawer and resize it a bit so that the edge is aligned with the drawer's edge.
 - Add the scene ID to the debugger drawer scene title (as smaller sub or pretext).
 - Do an NPM audit and update the outdated dependencies. Also check if the key libraries should be updated and fix any errors that the new libraries bring. If some of these libraries (Three.js, Rapier) have new features that we are not using yet but we should, then suggest creating new plans from them.
 - If this is possible with free Github account: Create a Github action for when a PR is created or updated (or when merging to main). It should:

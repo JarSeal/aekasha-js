@@ -62,11 +62,11 @@ export type CompiledAnimChoice = { readonly candidates: readonly CompiledAnimCho
 
 /**
  * A Phrase's parts as AnimStates: its starts (`ONCE`), its loop, its stops (`ONCE`), sharing the
- * Phrase's name, `speed` and `sync`; its `onEnter` on the starts and the loop.
+ * Phrase's name, `speed`, `match` and `sync`; its `onEnter` on the starts and the loop.
  * @internal
  */
 export const listPhraseParts = (state: AnimStateDef, phrase: AnimPhraseDef, path: string) => {
-  const shared = { name: state.name, speed: state.speed, sync: state.sync };
+  const shared = { name: state.name, speed: state.speed, sync: state.sync, match: state.match };
   const parts: PhrasePart[] = [];
   (phrase.start ?? []).forEach((start, i) =>
     parts.push({

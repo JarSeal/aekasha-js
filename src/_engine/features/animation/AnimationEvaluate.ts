@@ -211,7 +211,7 @@ export const stepDelta = new Float64Array(1);
  * A playback's advance this frame on its clip's phase, for its notifies (`NOTIFY_SPAN`).
  * @internal
  */
-export const notifySpan = new Float64Array(4);
+export const notifySpan = new Float64Array(5);
 
 // The frame's clip events and notifies, dispatched once every instance is posed (a listener may
 // change the playbacks); the slots are reused
@@ -253,13 +253,13 @@ export const queueEvent = (entityId: number, playback: ClipPlayback, type: numbe
 
 /**
  * Queues the notifies of a playback its advance passed (`notifySpan`), in the direction it
- * played, those its weight is over.
+ * played, those the weight they're told at (`notifySpan[WEIGHT]`) is over.
  * @internal
  */
 export const queueNotifies = (entityId: number, playback: ClipPlayback, data: AnimationData) => {
-  const { notifies, values } = playback;
+  const { notifies } = playback;
   const count = notifies.times.length;
-  const weight = values[PLAYBACK.WEIGHT];
+  const weight = notifySpan[NOTIFY_SPAN.WEIGHT];
   const isForward = notifySpan[NOTIFY_SPAN.TO] >= notifySpan[NOTIFY_SPAN.FROM];
   for (let i = 0; i < count; i++) {
     const n = isForward ? i : count - 1 - i;
@@ -464,7 +464,10 @@ export const advancePlaybacks = (
     }
     const reached = advanceTime(playback);
     if (reached >= 0 && isListening) queueEvent(entityId, playback, reached);
-    if (isNotifying && playback.notifies.times.length) queueNotifies(entityId, playback, data);
+    if (isNotifying && playback.notifies.times.length) {
+      notifySpan[NOTIFY_SPAN.WEIGHT] = values[PLAYBACK.WEIGHT];
+      queueNotifies(entityId, playback, data);
+    }
   }
 };
 

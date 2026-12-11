@@ -50,6 +50,7 @@ const GRAPH = {
           name: 'walk',
           sync: 'feet',
           speed: 'lean',
+          match: { speed: 'speed', clamp: [0.8, 1.5] },
           motion: {
             phrase: {
               start: [{ slot: 'walkStart', when: 'fromIdle', exitPhase: 0.9 }],
@@ -146,7 +147,7 @@ describe('AnimGraphAssetSchema', () => {
 });
 
 describe('ClipSetAssetSchema', () => {
-  it('takes clips by name or import, with markers, notifies and variants', () => {
+  it('takes clips by name or import, with markers, notifies, speed and variants', () => {
     expect(
       getIssues(ClipSetAssetSchema, {
         importId: 'ualHumanoid',
@@ -159,6 +160,7 @@ describe('ClipSetAssetSchema', () => {
               { name: 'footR', time: 0.667 },
             ],
             notifies: [{ name: 'step', time: 0.1, minWeight: 0.5 }],
+            speed: 0.9,
           },
           walkStart: { importId: 'ualHumanoid_gapClips', name: 'Walk_Start_Fwd' },
         },

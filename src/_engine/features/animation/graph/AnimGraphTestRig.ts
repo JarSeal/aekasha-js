@@ -51,10 +51,40 @@ export const ARM = 2;
  */
 export const LEG = 3;
 
+/** A clip moving the root on the ground plane (0.5 s to +x 1 m, then 0.5 s to +z 1 m: 2 m in 1 s,
+ * at its rest height) and turning it a quarter left about y, with the leg turning 0-90° */
+const striding = (name: string) => ({
+  name,
+  buffer: writeClipBuffer([
+    {
+      target: 0,
+      path: CLIP_TRACK_PATH.TRANSLATION,
+      interpolation: CLIP_INTERPOLATION.LINEAR,
+      times: Float32Array.of(0, 0.5, 1),
+      values: Float32Array.of(0, 1, 0, 1, 1, 0, 1, 1, 1),
+    },
+    {
+      target: 0,
+      path: CLIP_TRACK_PATH.ROTATION,
+      interpolation: CLIP_INTERPOLATION.LINEAR,
+      times: Float32Array.of(0, 1),
+      values: Float32Array.of(...turn(0, [0, 1, 0]), ...turn(90, [0, 1, 0])),
+    },
+    {
+      target: LEG,
+      path: CLIP_TRACK_PATH.ROTATION,
+      interpolation: CLIP_INTERPOLATION.LINEAR,
+      times: Float32Array.of(0, 1),
+      values: Float32Array.of(...turn(0), ...turn(90)),
+    },
+  ]),
+});
+
 /**
  * root → spine → arm, and a leg off the root. Each clip turns one bone, so the pose tells which
  * clip played and where: `walk` the leg 0-90° in 1 s, `run` in 0.5 s, `idle` the leg -10° held,
- * `jump` the spine 0-60° once in 1 s, `wave` the arm 45° held, `lean` the spine 20° held.
+ * `jump` the spine 0-60° once in 1 s, `wave` the arm 45° held, `lean` the spine 20° held. `stride`
+ * has root motion: the walk's leg, and the root 2 m along the ground in 1 s turning 90° left.
  * @internal
  */
 export const GRAPH_TEST_CHARACTER: TransferableAnimation = {
@@ -81,6 +111,7 @@ export const GRAPH_TEST_CHARACTER: TransferableAnimation = {
     turning('jump', SPINE, 0, 60),
     turning('wave', ARM, 45, 45),
     turning('lean', SPINE, 20, 20),
+    striding('stride'),
   ],
   warnings: [],
 };
@@ -96,6 +127,7 @@ export const GRAPH_TEST_CLIPS = {
   jump: 'jump',
   wave: 'wave',
   lean: 'lean',
+  stride: 'stride',
 };
 
 /**

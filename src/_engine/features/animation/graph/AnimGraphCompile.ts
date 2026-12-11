@@ -100,6 +100,10 @@ export type CompiledAnimState = {
   /** Its speed, or the value slot it reads (-1: the number). */
   readonly speed: number;
   readonly speedSlot: number;
+  /** Its speed match's value slot (-1: none) and its playback rate's range. */
+  readonly matchSlot: number;
+  readonly matchMin: number;
+  readonly matchMax: number;
   readonly loop: AnimationLoop;
   /** The Vars its entry sets, and their values. */
   readonly onEnterSlots: Int32Array;
@@ -180,6 +184,9 @@ export type CompiledAnimGraph = {
 const IDENTIFIER = /^[A-Za-z_][A-Za-z0-9_]*$/;
 const RESERVED = new Set<string>(['true', 'false', ...ANIM_BUILTINS]);
 const ROLES = new Set<string>(BONE_ROLES);
+// p385 L14
+/** An AnimState's speed match's default playback rate range */
+const DEFAULT_MATCH_CLAMP = [0.8, 1.25] as const;
 
 const compiled = new WeakMap<AnimGraphDef, CompiledAnimGraph>();
 
@@ -423,6 +430,12 @@ const compileGraph = (def: AnimGraphDef): CompiledAnimGraph => {
     }
     const speed = state.speed ?? 1;
     const speedSlot = typeof speed === 'string' ? numericSlot(`${path}.speed`, speed, false) : -1;
+    const { match } = state;
+    const matchSlot = match ? numericSlot(`${path}.match.speed`, match.speed, false) : -1;
+    const [matchMin, matchMax] = match?.clamp ?? DEFAULT_MATCH_CLAMP;
+    if (!(matchMin > 0 && matchMax >= matchMin)) {
+      problem(`${path}.match.clamp`, 'a clamp is [min, max], 0 < min ≤ max');
+    }
     const onEnterSlots: number[] = [];
     const onEnterValues: number[] = [];
     for (const [name, value] of Object.entries(state.onEnter ?? {})) {
@@ -445,6 +458,9 @@ const compileGraph = (def: AnimGraphDef): CompiledAnimGraph => {
       ySlot,
       speed: typeof speed === 'number' ? speed : 1,
       speedSlot,
+      matchSlot,
+      matchMin,
+      matchMax,
       loop,
       onEnterSlots: Int32Array.from(onEnterSlots),
       onEnterValues: Float64Array.from(onEnterValues),

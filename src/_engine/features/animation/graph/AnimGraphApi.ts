@@ -159,7 +159,8 @@ export type SetAnimationGraphOptions = {
   roles?: BoneRoleMap;
   /** A character whose controller's state fills the graph's Facts each frame, those it declares
    * under the character source's names (with their types): `speed` and `speedRatio`,
-   * `moveAngle`, `intentAngle` and `intentAmount`, `yawRate`, `isGrounded`, `isRunning`,
+   * `moveAngle`, `intentAngle` and `intentAmount`, `velocityForward` and `velocityLeft`,
+   * `intentForward` and `intentLeft`, `yawRate`, `isGrounded`, `isRunning`,
    * `isCrouching`, `crouchBlend`, `groundSlope`, `locomotionState` (an `ENUM` of its names),
    * `locomotionStateTime`, the triggers `takeOff` and `land`, and `landSpeed`. */
   character?: CharacterObject;

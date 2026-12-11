@@ -2,7 +2,7 @@ Status: draft | not-implemented
 Category: Animation, Characters
 Epic: p380_animation-epic.md
 Blocks: p386_upper-body-overlays.md (shares its branch and graph)
-Related: _DONE_p384_animation-graph.md (the graph, the facts), `src/_engine/features/character/CLAUDE.md` (the locomotion state, the dynamic controller, the crouch: `getCrouchPose`, `crouchBlend`; the floor ray in `probes`), `src/app/shared/characterVisual.ts` (the capsule visual's crouch pivot), `src/app/scenes/thirdPersonGymScene/` (the gym), `devTools/verify/CLAUDE.md` (the character path hashes), the IK epic prompt (p400) in `docs/templates/todo-plan-prompts.txt` (full foot placement)
+Related: _DONE_p384_animation-graph.md (the graph, the facts), `src/_engine/features/character/CLAUDE.md` (the locomotion state, the dynamic controller, the crouch: `getCrouchPose`, `crouchBlend`; the floor ray in `probes`), `src/app/shared/characterVisual.ts` (the capsule visual's crouch pivot), `src/app/scenes/thirdPersonGymScene/` (the gym), `devTools/verify/CLAUDE.md` (the character path hashes), _DONE_p379_engine-events.md (`animation.notify` with its `bone`, which footstep sounds and decals hear), `devTools/animation/findSyncMarkers.ts` (the markers and the foot notifies), the IK epic prompt (p400) in `docs/templates/todo-plan-prompts.txt` (full foot placement)
 
 # The Humanoid Locomotion Set
 
@@ -39,17 +39,108 @@ player becomes the animated mannequin.
   course) hash the bodies' paths on `MAIN_THREAD`; animation never writes a body (C6), so they must
   stay equal.
 
+### Checked against the code (2026-12-11, after p379's merge)
+
+The draft predates p384's build and p379. What holds, what changed, and what the locomotion set
+stands on:
+
+- **What the graph has** (p384; `features/animation/CLAUDE.md`'s The animation graph): the
+  character's Facts (`CharacterFacts.ts`' `CHARACTER_FACTS`: `speed`, `speedRatio`, `moveAngle`,
+  `intentAngle`, `intentAmount`, `yawRate`, `isGrounded`, `isRunning`, `isCrouching`,
+  `crouchBlend`, `groundSlope`, `locomotionState`, `locomotionStateTime`, `takeOff`, `land`,
+  `landSpeed`); an AnimState's `speed` a number or a numeric Fact's or Var's name; 1D and 2D blend
+  spaces (outside a 2D hull, the nearest hull edge's two points); sync groups by markers; Phrases
+  with start and stop choices (`when`, `after` a marker); clip sets with markers, notifies and
+  variants, registered per scene (p379 Phase 4); inertialization per layer; masks by role;
+  `setAnimationGraphAsync(entityId, graph, { clipSets, character, … })` for a character made in
+  code, a character asset's `animation` for a JSON one. **No velocity in the facing's frame:** a
+  2D blend space over eight directions needs cartesian axes; `moveAngle` is polar and wraps at ±π.
+- **No pose modifiers and no presentation offset.** `poseGraphInstance` goes from the layers'
+  combine straight to the bone write (`computeRigWorldMatrices`). The offset's stand-ins are the
+  apps': `animationShowcase.ts`' `CHARACTER_MESH_POSE` and `exampleEvents.ts`' `MESH_POSE` set
+  each skinned mesh's transform in the visual's group (down half the capsule's height and a
+  quarter turn: the body's origin is its capsule's centre and its forward +x at yaw 0, a rig's
+  origin its feet and its forward +z). `getBoneWorldMatrix` and the skeleton overlay draw from the
+  first skinned mesh's world matrix (`AnimationData.skinFrame`, p379 E13), so an offset carried by
+  the skinned meshes is honoured by both already.
+- **Root motion at runtime:** the manifest's `rootMotion` (`delta`, `distance`, `speed`, `turn`:
+  a summary, no curve) is in the lock and the development data only, not in a scene's data.
+  Nothing at runtime has a root curve (ground distance or yaw over the clip's time), which L2's
+  distance matching needs. The clip buffers do hold `root`'s tracks: `inPlace` pins the top bones'
+  x and z at rest after sampling and plays their height and rotation. So **`Turn90_L` turns the
+  mesh 90° over the clip and snaps back at its end** (L3's offset must take the clip's yaw out of
+  the pose and into itself).
+- **The clips** (the manifest's root speeds, m/s; durations in s). Walk ring (1.333 s):
+  `Walk_Fwd_Loop` 1.01, `Walk_Bwd_Loop` 1.05, `Walk_L_Loop` 0.68, `Walk_R_Loop` 0.60, forward
+  diagonals 1.06, backward 1.38. Jog ring (0.933 s): `Jog_Fwd_Loop` 5.36, backward and sides 3.21,
+  forward diagonals 6.06, backward 4.55. `Sprint_Loop` 8.25 (0.667 s). Crouch ring (2.0 s): 0.75
+  forward and back, 0.50 sides, 0.88 forward diagonals, 0.71 backward. The gap clips:
+  `Walk_Start_Fwd` 1.21 m over 1.53 s, `Jog_Start_Fwd` 2.38 m over 1.03 s, the 90° and 180°
+  starts 1.0-5.9 m over 1.5-2.8 s; `Walk_Stop_L` / `_R` 0.20 / 0.54 m over 1.13 / 1.37 s,
+  `Jog_Stop_L` / `_R` 5.39 / 3.88 m over 3.03 / 2.47 s; `Jog_Pivot_L` / `_R` 2.73 s, 6.8 m of path
+  for 0.49 m net; `Jump_Start_Running` 6.6 m over 1.23 s; `GetUp_Front` 1.15 m over 2.8 s. Turns in
+  place: `Turn90_L` / `_R` 2.0 s, `Turn180_L` / `_R` 1.67 s, the crouch turns the same. p381's
+  finding stands: the backward and sideways clips' planted feet slide 35-60 % of their root speed,
+  so their root speed isn't their feet's.
+- **The controllers against the clips.** The gym's and the Character example's config: `height`
+  1.6, `radius` 0.5, the rest the defaults: walking at `maxVelocity` 3.7 m/s (between the walk
+  loop's 1.01 and the jog's 5.36: a slow jog), running ×1.5 = 5.55, crouching ×0.9 = 3.33 (the
+  crouch clips' 0.75: 4.4×); acceleration `accumulateVeloPerInterval` 30 m/s² (0 to 3.7 m/s in
+  0.12 s, 7 steps); the stop by the idle grip's friction (no move: the capsules' friction back on,
+  roughly 12 m/s² on the gym's ground, so about 0.3 s and 0.55 m from 3.7 m/s; Phase 2 measures
+  it); turning at `rotateSpeed` 5 rad/s (90° in 0.31 s). **The capsule starts, stops and turns
+  3-10× quicker than the clips do**: matching them compresses the clips' travel into the
+  capsule's. The mannequins are 1.82 m (Ækasha's) and 1.83 m (`ualMannequin`), MPFB's human 1.74
+  m, against the 1.6 m capsule. The JSON characters (the showcase's runner, the events example's
+  walker) are 1.8 × 0.3 m on their own speeds.
+- **Notifies in a blend:** a notify is told when its clip's share (layer × AnimState × blend
+  weight) is over `minWeight`. The events example's set gives 0.5 on a 1D walk-jog blend (two
+  clips at most, so one tells); in a 2D blend space three clips share the weight (about a third
+  each on a diagonal between rings) and none tells, or with a lower `minWeight` two or three tell
+  in the same frame.
+- **Bones in notifies:** `ClipNotify.bone` is a bone name, else a role of the instance's graph
+  (`AnimGraphInstance.roles`), so a set naming `LEFT_FOOT` serves every rig with the roles.
+  `findSyncMarkers.ts --notifies` prints the file's bone names (`foot_l`). The MPFB human plays
+  its own retargeted imports (`mpfbHumanClips`, 73 clips, and `mpfbHumanGapClips`, 23, under the
+  same names), so it needs a clip set of its own over them, with the same slots.
+- **The gym's characters** are made in code (`createGymCharactersAsync`): `topDownChar` (TANK on
+  `tankPlayer`, the follow camera's target, the input script's WASD player), `arrowKeysChar`
+  (CAMERA_RELATIVE) and `testDummyChar` (GYM_DUMMY), each on `createCharacterVisualAsync`'s
+  beaked capsule with its `followCrouchPose`. `recordPaths` folds the bodies' poses and
+  `locomotionState` only, so a new visual keeps the hashes while the config and the bodies'
+  creation order stay. The gym's `debugger` configuration shoots the character and character
+  state windows: an animated player adds the Animation section (re-recorded with the reason).
+- **A JSON character's imported visual casts no shadow** (`CharacterSceneSpawn.ts` spawns it
+  without `castShadow` / `receiveShadow`; p384 left it for here); the events example sets
+  `castShadow` on its meshes itself.
+- **The tumble and the get-up:** tumbling unlocks the body's rotations, so the visual rolls with
+  the capsule; `updateGettingUp` turns the body upright over `gettingUpDuration` (1 s) by
+  `setRotation`. A get-up clip from lying would turn the mesh twice (the body's turn and the
+  clip's), so the offset holds the body's tilt out of the visual during `GET_UP`. Which side the
+  character lies on isn't a Fact: the instance root's world matrix has it (the body's +x, its
+  facing, against up).
+- **The floor ray** (`controller.probes.floorRay`, the step's last record: its hit and normal;
+  async in the worker targets, a step or more late), `state.groundNormal` and `isOnStairs`: what
+  L5's limited foot IK reads, by field names (animation imports no character code).
+- **Layout:** the toolkit's clip libraries are `src/toolkit/animations/<setId>/`, a folder each
+  (`layoutRules.ts`); a graph and its clip sets there are gathered as the app's are.
+
 ## Decisions
 
 - **L1. Capsule-driven, clip-matched.** The capsule moves; the graph picks and times clips to it:
   playback rate from the capsule's speed against the clip's root speed (p381's manifest), clamped,
   and **stride warping** (scaling the legs' stride when the rate would leave the clamp);
   **orientation warping** turns the lower body toward the velocity while the upper body keeps the
-  facing, so 8 directions look like more.
+  facing, so 8 directions look like more. (Grounded 2026-12-11: the rate is L14's, the clips'
+  speeds L10's; within a blend space whose points sit at their clips' speeds the rate is about 1
+  already, so matching serves the ends (under the walk ring, past the sprint), the crouch, and a
+  scaled visual.)
 - **L2. Starts from intent, stops from distance.** A start begins when `lastIntent` has a move
   (p384 G1), before the body speeds up, its clip chosen by the angle of the move to the facing and
   the first foot. A stop is chosen by the planted foot and timed to the distance left at the
-  capsule's deceleration (distance matching on the clip's root curve).
+  capsule's deceleration (distance matching on the clip's root curve). (Grounded 2026-12-11: a
+  start is distance matched too, its clip's travel against the capsule's since the start, since
+  the capsule reaches its speed in 0.12 s and the clips in 1-1.5 s; the root curves are L10's.)
 - **L3. Turn in place** only while idle: the root offset (p380 D6) keeps the visual's yaw behind
   `charRotation`; past a threshold a 90° or 180° turn clip catches it up; small angles turn with the
   feet planted (foot locking).
@@ -83,6 +174,70 @@ player becomes the animated mannequin.
     import, its clips and the animation chunks load when the switch first picks it, the example
     showing the capsule meanwhile; otherwise they're in the scene's JSON. Phase 5 decides from what
     the import path supports, and the choice goes into the walkthrough.
+- **L8. One notify per blend** (2026-12-11, from the grounding's notifies in a blend). A blend
+  space's notifies are its heaviest clip's, told at the AnimState's share (layer weight ×
+  AnimState weight), so `minWeight` 0.5 means "the AnimState in front" whatever the blend: one
+  footstep per plant across a 2D blend and across a crossfade. A synced AnimState's clips pass a
+  marker together, so the heaviest changing mid-cycle neither skips nor doubles one. Two equally
+  heavy clips: the first point's. Engine minor; the events example's 1D blend told the heavier
+  clip's already (its event counts checked).
+- **L9. The foot notifies are the sets', by role.** Every clip of `humanoidLocomotion`'s sets in
+  which a foot plants gets `footL` / `footR` notifies at `findSyncMarkers.ts --notifies`' times
+  (checked by eye in the showcase's row, corrected by hand where the heuristic is off), `minWeight`
+  0.5, `bone` the role (`LEFT_FOOT`, `RIGHT_FOOT`) so a set serves any rig with the roles: the
+  loops, starts, stops, pivots, turns in place, crouch moves and turns, landings and get-ups. A
+  synced clip's markers are at the same times. The names are the events example's, so its
+  footprints and footstep sounds work on the toolkit graph unchanged (a game's footstep sounds and
+  decals hear `animation.notify`). The tool gets `--roles` to print roles in `bone`.
+- **L10. Root curves at runtime.** A clip's root curves (ground distance and yaw from its start
+  over its time, and its root speed, distance over duration) are read from its own buffer's
+  `root` track at its first binding and cached per clip, as the binding is: no manifest or scene
+  data change. A clip set's clip may give `speed` (m/s) over the root's: the feet's speed, for the
+  backward and sideways clips (p381). Speed matching (L14), distance matching (L2) and the turns'
+  yaw (L3) read them.
+- **L11. The presentation offset (p380 D6) is the instance's.** `AnimationData` gets a
+  presentation transform that the evaluator writes as the skinned meshes' local transform in the
+  root: a **mount** (static: a translation, a yaw and a uniform scale) times a **drift** (dynamic:
+  the turn in place's yaw lag, the stairs' height smoothing, the crouch's lean, the get-up's held
+  tilt; Phases 2-4). For a character the mount is derived at the attach from its controller's
+  config and the rig standard (down half its `height`, the rig's +z turned to the body's +x,
+  scaled to the capsule's height, L15); a character asset's `animation.mount` (`{ offset?, yaw?,
+  scale? }`) and `setAnimationGraphAsync`'s `mount` option override it. The showcase's and the
+  events example's stand-ins go, and a JSON character's imported visual casts and receives
+  shadows. Engine minor.
+- **L12. Pose modifiers are the graph's data** (p380 D10). `AnimGraphDef.modifiers`, an ordered
+  list run after the layers' combine and before the bone write (p384 G3's slot), each `{ type,
+  weight?, … }` naming bones by role: `STRIDE_WARP` (the legs' stride scaled about the hips by
+  the share of the speed the rate's clamp left over, the pelvis lowered to keep the feet down),
+  `ORIENTATION_WARP` (the hips and legs turned toward the move up to a limit, the spine turned
+  back so the chest keeps the facing), `FOOT_LOCK` and `FOOT_IK` (Phase 4). `weight` a number, a
+  Fact or a Var, skipped at 0; compiled with the graph (in the JSON schema too), its scratch made
+  at the attach, no allocation a frame; a missing role refuses the attach (warned). p400 adds its
+  solvers to the same list.
+- **L13. The velocity in the facing's frame.** The character's source adds `velocityForward` and
+  `velocityLeft` (m/s, the ground velocity relative to a platform, positive forward and left) and
+  `intentForward` and `intentLeft` (the last step's move, 0-1): the 2D blend spaces' axes and the
+  starts' choice.
+- **L14. Rate matching on the AnimState.** An AnimState's `match: { speed, clamp? }` (`speed` a
+  numeric Fact or Var, `clamp` default `[0.8, 1.25]`, open question 1): its playback rate is that
+  value over its clips' blended speed (each clip's L10 speed × the mount's scale, by blend weight;
+  under 0.05 m/s, rate 1), clamped and multiplied into its `speed`; the share outside the clamp is
+  its stride ratio, which `STRIDE_WARP` reads.
+- **L15. The mannequin fits the capsule, the configs stay** (the user, 2026-12-11; open question
+  4). A character's derived mount scales its rig to the controller's `height` (the rig's height
+  from its rest pose's head, so 0.88 for the Ækasha mannequin in the 1.6 m capsule), and speed
+  matching counts the scale (L14). The gym's and the Character example's configs don't change, so
+  their path hashes and the example's baselines hold; the crouch walk at 3.33 m/s plays its 0.75
+  m/s clips past the clamp (stride warping, then a faster rate): accepted for these scenes. A
+  scale of 1 (`animation.mount.scale`) keeps a rig its own size.
+- **L16. A pivot clip above a speed** (the user, 2026-12-11; open question 2). A reversed intent
+  (`intentForward` / `intentLeft` against the velocity past about 135°) above about 2.5 m/s plays
+  `Jog_Pivot_L` / `_R` (the turn's side from the intent), its travel distance-matched to the
+  capsule's reversal; below that speed the stop by the planted foot and a 180° start. Phase 2.
+- **L17. The gym's player is the mannequin, the capsule beside it** (the user, 2026-12-11; open
+  question 5). `topDownChar` (TANK, the follow camera's target, the input script's WASD player)
+  gets the Ækasha mannequin on `humanoidLocomotion`; `arrowKeysChar` keeps the beaked capsule as
+  the comparison and `testDummyChar` stays a capsule. Phase 5.
 
 ## Phases
 
@@ -93,14 +248,54 @@ backward, strafes, diagonals), sprint; the clip set; speed matching and stride a
 warping (L1); sync groups across walk and run. The mannequin and the MPFB2 human in
 `animationShowcase`'s locomotion row on a scripted path (the course's script brain).
 
+Sections (2026-12-11), each stopped for review:
+
+1. **The runtime's parts** (engine, no data yet): L10's root curves and speed per clip (read at
+   its first binding, cached; the clip set's `speed`), L13's four Facts, L14's `match` on an
+   AnimState (types, the JSON schema, the compile, the runtime's rate and stride ratio), L8's one
+   notify per blend. Tests on `AnimGraphTestRig.ts`' character (its clips given root motion), the
+   schema tests; the events example's notify count unchanged.
+2. **The mount** (L11's static part): the presentation transform on `AnimationData`, written by
+   the evaluator into the skinned meshes' local transform (the drift at identity until Phase 2),
+   derived for a character at the attach (code and JSON), `animation.mount` in the character
+   schema and `mount` on `setAnimationGraphAsync`; a JSON character's imported visual casting and
+   receiving shadows (`CharacterSceneSpawn.ts`). The showcase's and the events example's
+   stand-ins removed; their snapshots and the footprints' places unchanged.
+3. **The toolkit graph and its sets:** `src/toolkit/animations/humanoidLocomotion/` with
+   `humanoidLocomotion.animGraph.json` (the base layer: `idle` with its variants, `move` a 2D
+   blend space over `velocityLeft` / `velocityForward` with the walk ring, the jog ring, the sprint
+   forward and the idle at the centre, synced on `feet` and matched on `speed`; the rows between
+   them), `humanoidLocomotion.clipSet.json` (over `ualHumanoid` and `ualHumanoid_gapClips`) and
+   `humanoidLocomotionMpfb.clipSet.json` (over `mpfbHumanClips` and `mpfbHumanGapClips`, the
+   same slots), the markers and role notifies from `findSyncMarkers.ts --notifies --roles` (the
+   flag added, with its test); a test that both sets have the same slots, markers and notifies;
+   the toolkit's `CREDITS.md` and the gather's checks.
+4. **`STRIDE_WARP` and `ORIENTATION_WARP`** (L12's list and its first two modifiers): the
+   definition, the schema, the compile against the rig's roles, the runtime's slot after the
+   combine, the debug section's rows (each modifier's weight and what it did this frame); tests
+   on the test rig (a stride scaled, the feet's height kept; the hips turned, the chest's
+   direction kept).
+5. **The showcase's locomotion row and the checks:** the Ækasha mannequin and the MPFB human as
+   JSON characters on the toolkit graph, driven by a script on the step clock (the eight
+   directions at walk, jog and sprint speeds, strafes with the facing held, a speed past the
+   sprint and under the walk); its scene runner variant (standing at the 120 probe steps); `yarn
+   test`, `yarn verify:scenes --only animationShowcase,exampleEvents,thirdPersonGymScene`, `yarn
+   sbp`, `yarn verify:baselines`; the Animation CLAUDE.md's sections.
+
 ### Phase 2: Starts, stops, pivots and turns
 
 L2 and L3, the root offset (p380 D6); the gap clips where the library has none.
+(Grounded 2026-12-11: the drift's yaw lag (L11) takes a turn clip's root yaw out of the pose; the
+capsule's stop deceleration measured on the gym's ground before the stops' distance matching; the
+pivot as open question 2 decides.)
 
 ### Phase 3: Air, landings, slides, tumbles
 
 Take-off standing and running, rising, apex, fall loop, the landings (L4), slide start, loop and end,
 the tumble loop and the get-ups.
+(Grounded 2026-12-11: during `GET_UP` the drift holds the body's tilt out of the visual, blended
+from the tumble's roll; the side it lies on read from the instance root's world matrix at the
+get-up's start, a built-in of the character's source.)
 
 ### Phase 4: Crouch and feet
 
@@ -111,7 +306,12 @@ L6, and L5's foot locking and limited foot IK as pose modifiers.
 1. A character asset for the mannequin (`src/app/characters/`) with the graph; the gym's player
    switched to it (its beaked capsule kept as an option for comparison); the top-down scene's and
    the course's later, if they look right. `yarn verify:scenes`: the path hashes unchanged, the
-   screenshots re-recorded with the reason.
+   screenshots re-recorded with the reason. (Grounded 2026-12-11, L17: `topDownChar` stays made
+   in code, its visual the mannequin's import spawned with a group and attached with
+   `setAnimationGraphAsync(…, { character })`: a JSON character's body is made after the scene
+   code's, so moving it to JSON would change the bodies' order and every gym path hash. The
+   character asset in `src/app/characters/` serves the JSON scenes. `arrowKeysChar` keeps the
+   beaked capsule beside it.)
 2. The Character example's mannequin and its switch (L7): the second visual, the HUD switch and its
    key, the load on first use (or in the scene's JSON), the hidden visual's skip; the example's
    baselines unchanged with the capsule shown, and a new configuration with the mannequin.
@@ -130,8 +330,12 @@ for p386, one branch).
 
 ## Open questions
 
-1. The clamp on the playback rate before stride warping takes over (about 0.8-1.25 is common).
-2. How the 180° pivot reads: a pivot clip when the move reverses above a speed, or the stop and a
-   start.
-3. Whether the stairs need the root offset's smoothing only, or foot placement on each step (then
-   p400).
+1. ~~The clamp on the playback rate before stride warping takes over.~~ `[0.8, 1.25]` by default,
+   per AnimState in `match` (L14); tuned in the showcase's row.
+2. ~~How the 180° pivot reads.~~ A pivot clip above a speed (L16).
+3. ~~Whether the stairs need the root offset's smoothing only, or foot placement on each step.~~
+   The offset's smoothing (L5, the drift of L11); placement on each step is p400's.
+4. ~~How the mannequin fits the existing controllers.~~ Scaled to the capsule, every config kept
+   (L15).
+5. ~~Which of the gym's characters becomes the mannequin.~~ The player only, the capsule beside it
+   (L17).

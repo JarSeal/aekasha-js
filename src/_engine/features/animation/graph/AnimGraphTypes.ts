@@ -232,6 +232,22 @@ export type AnimStateDef = {
    * stay in step and a row from another AnimState of the group lands on the same foot. A looping
    * AnimState's phase then counts the group's cycles; a `ONCE` one's stays its clip's 0-1. */
   sync?: string;
+  /** Its clips' playback matched to a speed (see {@link AnimSpeedMatchDef}). */
+  match?: AnimSpeedMatchDef;
+};
+
+/**
+ * An AnimState's speed match: its clips play at the rate that moves them at `speed` (a numeric
+ * Fact's or Var's name, metres a second: the character's `speed`), against their speed blended
+ * by their weights (each clip's root motion's, or its clip set's `speed`, × the visual's scale),
+ * clamped to `clamp` (default `[0.8, 1.25]`); the share past the clamp is the stride a
+ * `STRIDE_WARP` takes up. Its clips' speed under 0.05 m/s (an idle) plays at 1. × its `speed`.
+ */
+export type AnimSpeedMatchDef = {
+  /** The speed to match: a numeric Fact's or Var's name. */
+  speed: string;
+  /** The playback rate's range, `[min, max]`, 0 < min ≤ max (default `[0.8, 1.25]`). */
+  clamp?: readonly [number, number];
 };
 
 /** How a Transition table row switches AnimStates (see `AnimTransitionDef.kind`). */
@@ -323,6 +339,10 @@ export type ClipDef =
       markers?: readonly ClipMarker[];
       /** Its notifies (as `registerClipNotifies` takes them). */
       notifies?: readonly ClipNotify[];
+      /** Its speed in metres a second, which an AnimState's `match` takes for it over its root
+       * motion's (the feet's speed, where the root's isn't: a sideways clip whose planted foot
+       * slides). */
+      speed?: number;
     };
 
 /** One of a slot's variants: a clip and its chance against the others. */

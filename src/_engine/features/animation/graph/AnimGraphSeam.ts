@@ -84,6 +84,11 @@ export type AnimLayerInstance = {
   readonly variants: (readonly ClipPlayback[])[][];
   /** Per AnimState, each clip's weight in it (a blend space's, else 1). */
   readonly pointWeights: readonly Float32Array[];
+  /** Per AnimState, its speed match's playback rate (1 without a `match`) and its stride ratio:
+   * the rate it wanted over the rate clamped (1 inside the clamp), for a `STRIDE_WARP`; written as
+   * it advances. */
+  readonly stateRates: Float64Array;
+  readonly strideRatios: Float64Array;
   /** The Transition table row that fired last (its index in the table), -1 for none yet. */
   lastRow: number;
   /** Its last output (the resolved pose after its switch, before the combine) and the one before:
@@ -129,6 +134,9 @@ export type AnimGraphInstance = {
   readonly streamName: string;
   /** The rig's bone per role it was attached with (its masks' and its notifies' roles). */
   readonly roles: BoneRoleMap | undefined;
+  /** The scale its visual shows its rig at (1 unscaled): a speed match takes its clips' speeds ×
+   * it. */
+  visualScale: number;
   /** Start from the current values at the next evaluation: every layer in its entry AnimState,
    * its rows run without fades (a new graph, or one shown again after it was hidden). */
   needsSettle: boolean;

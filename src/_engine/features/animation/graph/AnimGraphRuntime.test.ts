@@ -538,3 +538,74 @@ describe('the graph and its instance', () => {
     unregisterClipNotifies({ importId: 'character', name: 'walk' });
   });
 });
+
+describe('the speed match and the notifies of a blend', () => {
+  /** One AnimState playing `slot`, its playback matched to the Fact `speed` */
+  const matched = (slot: string, clamp?: [number, number]) =>
+    defineAnimGraph({
+      facts: { speed: { type: 'NUMBER' } },
+      layers: [
+        {
+          name: 'base',
+          entry: 'go',
+          states: [{ name: 'go', motion: { slot }, match: { speed: 'speed', clamp } }],
+        },
+      ],
+    });
+
+  /** The base layer's phase after a settle and one frame of 0.25 s at `speed` */
+  const phaseAt = (speed: number) => {
+    setAnimationFact(entityId, 'speed', speed);
+    data.graph!.needsSettle = true;
+    run(2);
+    return base().activePhases[0];
+  };
+
+  test('plays its clips at the rate that moves them at the speed, clamped; the rest is stride', async () => {
+    // `stride` moves its root 2 m in 1 s
+    await attach(matched('stride'));
+    expect(phaseAt(2)).toBeCloseTo(0.25);
+    expect(base().strideRatios[0]).toBeCloseTo(1);
+    expect(phaseAt(2.2)).toBeCloseTo(0.25 * 1.1);
+    // 1.5 wanted: the clamp's 1.25, the rest a longer stride
+    expect(phaseAt(3)).toBeCloseTo(0.25 * 1.25);
+    expect(base().stateRates[0]).toBeCloseTo(1.25);
+    expect(base().strideRatios[0]).toBeCloseTo(1.2);
+    // 0.5 wanted: the clamp's 0.8
+    expect(phaseAt(1)).toBeCloseTo(0.25 * 0.8);
+    expect(base().strideRatios[0]).toBeCloseTo(0.625);
+    // A visual shown at half size: its clips move at half the speed
+    data.graph!.visualScale = 0.5;
+    expect(phaseAt(1)).toBeCloseTo(0.25);
+  });
+
+  test("a clamp of its own, and clips that don't move play at their rate", async () => {
+    await attach(matched('stride', [0.5, 3]));
+    expect(phaseAt(6)).toBeCloseTo(0.25 * 3);
+    await attach(matched('walk'));
+    expect(phaseAt(6)).toBeCloseTo(0.25);
+    expect(base().strideRatios[0]).toBe(1);
+  });
+
+  test("a blend tells its heaviest clip's notifies at the AnimState's share", async () => {
+    const told: string[] = [];
+    // At their clips' phase 0.6 (walk 1 s, run 0.5 s), each over any weight
+    registerClipNotifies({ importId: 'character', name: 'walk' }, [
+      { name: 'walkStep', time: 0.6 },
+    ]);
+    registerClipNotifies({ importId: 'character', name: 'run' }, [{ name: 'runStep', time: 0.3 }]);
+    const off = onAnimationNotify(({ notify, weight }) => told.push(`${notify} ${weight}`));
+    await attach(LOCOMOTION);
+    // 0.7 walk, 0.3 run
+    setAnimationFact(entityId, 'speed', 1.6);
+    run(4);
+    expect(told).toEqual(['walkStep 1']);
+    // 0.2 walk, 0.8 run: 2.2 cycles in 1 s, two of its steps
+    setAnimationFact(entityId, 'speed', 2.6);
+    run(4);
+    expect(told).toEqual(['walkStep 1', 'runStep 1', 'runStep 1']);
+    off();
+    unregisterClipNotifies({ importId: 'character', name: 'walk' });
+    unregisterClipNotifies({ importId: 'character', name: 'run' });
+  });
+});

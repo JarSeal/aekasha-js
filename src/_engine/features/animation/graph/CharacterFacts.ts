@@ -27,6 +27,9 @@ import { ANIM_VALUE_KIND, type AnimGraphInstance } from './AnimGraphSeam';
  *   ±π backward; 0 when still).
  * - `intentAngle`, `intentAmount`: the last step's move intent (`lastIntent`) the same way, and
  *   its length (0-1): a start reads it before the body speeds up.
+ * - `velocityForward`, `velocityLeft`: the ground velocity (`speed`'s) in the facing's frame, m/s:
+ *   a 2D blend space's axes over the eight directions (`moveAngle` wraps at ±π).
+ * - `intentForward`, `intentLeft`: the last step's move intent the same way, its length up to 1.
  * - `yawRate`: the character's own turn, rad/s, positive left.
  * - `isGrounded`, `isRunning`, `isCrouching`, `crouchBlend`: as the state's.
  * - `groundSlope`: the ground's angle from level, radians (`groundNormal`).
@@ -43,6 +46,10 @@ export const CHARACTER_FACTS = {
   moveAngle: ANIM_VALUE_KIND.NUMBER,
   intentAngle: ANIM_VALUE_KIND.NUMBER,
   intentAmount: ANIM_VALUE_KIND.NUMBER,
+  velocityForward: ANIM_VALUE_KIND.NUMBER,
+  velocityLeft: ANIM_VALUE_KIND.NUMBER,
+  intentForward: ANIM_VALUE_KIND.NUMBER,
+  intentLeft: ANIM_VALUE_KIND.NUMBER,
   yawRate: ANIM_VALUE_KIND.NUMBER,
   isGrounded: ANIM_VALUE_KIND.BOOL,
   isRunning: ANIM_VALUE_KIND.BOOL,
@@ -233,17 +240,34 @@ export const writeCharacterFacts = (
   if (slots[FACT.moveAngle] >= 0) {
     values[slots[FACT.moveAngle]] = speed > 0 ? angleToFacing(vx, vz, yaw) : 0;
   }
+  // The facing's forward is (cos yaw, -sin yaw), its left (-sin yaw, -cos yaw)
+  const cos = Math.cos(yaw);
+  const sin = Math.sin(yaw);
+  if (slots[FACT.velocityForward] >= 0) values[slots[FACT.velocityForward]] = vx * cos - vz * sin;
+  if (slots[FACT.velocityLeft] >= 0) values[slots[FACT.velocityLeft]] = -vx * sin - vz * cos;
 
   const intent = state.lastIntent;
-  if (slots[FACT.intentAngle] >= 0 || slots[FACT.intentAmount] >= 0) {
+  if (
+    slots[FACT.intentAngle] >= 0 ||
+    slots[FACT.intentAmount] >= 0 ||
+    slots[FACT.intentForward] >= 0 ||
+    slots[FACT.intentLeft] >= 0
+  ) {
     // The world move and the move along the facing, as the controller adds them
-    const ix = intent ? intent.moveX + intent.moveForward * Math.cos(yaw) : 0;
-    const iz = intent ? intent.moveZ - intent.moveForward * Math.sin(yaw) : 0;
+    const ix = intent ? intent.moveX + intent.moveForward * cos : 0;
+    const iz = intent ? intent.moveZ - intent.moveForward * sin : 0;
     const amount = Math.sqrt(ix * ix + iz * iz);
     if (slots[FACT.intentAngle] >= 0) {
       values[slots[FACT.intentAngle]] = amount > 0 ? angleToFacing(ix, iz, yaw) : 0;
     }
     if (slots[FACT.intentAmount] >= 0) values[slots[FACT.intentAmount]] = amount > 1 ? 1 : amount;
+    // Up to length 1, as the controller clamps the move
+    const scale = amount > 1 ? 1 / amount : 1;
+    if (slots[FACT.intentForward] >= 0) {
+      values[slots[FACT.intentForward]] = (ix * cos - iz * sin) * scale;
+    }
+    if (slots[FACT.intentLeft] >= 0)
+      values[slots[FACT.intentLeft]] = (-ix * sin - iz * cos) * scale;
   }
 
   if (slots[FACT.yawRate] >= 0) values[slots[FACT.yawRate]] = state.yawRate ?? 0;

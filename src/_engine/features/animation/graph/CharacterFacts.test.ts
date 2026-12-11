@@ -25,6 +25,10 @@ const GRAPH = compileAnimGraph(
       moveAngle: { type: 'NUMBER' },
       intentAngle: { type: 'NUMBER' },
       intentAmount: { type: 'NUMBER' },
+      velocityForward: { type: 'NUMBER' },
+      velocityLeft: { type: 'NUMBER' },
+      intentForward: { type: 'NUMBER' },
+      intentLeft: { type: 'NUMBER' },
       yawRate: { type: 'NUMBER' },
       isGrounded: { type: 'BOOL' },
       isCrouching: { type: 'BOOL' },
@@ -136,6 +140,34 @@ describe("the character's fact source", () => {
     values = read(source);
     expect(Math.abs(valueOf(values, 'intentAngle'))).toBeCloseTo(Math.PI);
     expect(valueOf(values, 'intentAmount')).toBeCloseTo(0.5);
+  });
+
+  test("the velocity and the intent in the facing's frame", () => {
+    const { source } = createCharacterFactSource(GRAPH, character());
+    // Facing +x, moving forward and to the left (-z)
+    state.relVelocity.x = 3;
+    state.relVelocity.z = -1;
+    let values = read(source);
+    expect(valueOf(values, 'velocityForward')).toBeCloseTo(3);
+    expect(valueOf(values, 'velocityLeft')).toBeCloseTo(1);
+    // Facing -z (a quarter turn left): +x is to the right, -z forward
+    state.charRotation = Math.PI / 2;
+    values = read(source);
+    expect(valueOf(values, 'velocityForward')).toBeCloseTo(1);
+    expect(valueOf(values, 'velocityLeft')).toBeCloseTo(-3);
+
+    // The intent: forward along the facing plus a world move to -x (the facing's left), clamped
+    // to length 1
+    state.lastIntent.moveForward = 1;
+    state.lastIntent.moveX = -1;
+    values = read(source);
+    expect(valueOf(values, 'intentForward')).toBeCloseTo(Math.SQRT1_2);
+    expect(valueOf(values, 'intentLeft')).toBeCloseTo(Math.SQRT1_2);
+    state.lastIntent.moveForward = 0;
+    state.lastIntent.moveX = 0.5;
+    values = read(source);
+    expect(valueOf(values, 'intentForward')).toBeCloseTo(0);
+    expect(valueOf(values, 'intentLeft')).toBeCloseTo(-0.5);
   });
 
   test('the flags, the blend, the slope, the state by its enum names', () => {

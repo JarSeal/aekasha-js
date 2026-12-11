@@ -3,6 +3,7 @@
 import type * as THREE from 'three/webgpu';
 import type { TransferableAnimation, TransferableClip } from './AnimationGLTF';
 import type { BoundClip } from './ClipBinding';
+import type { ClipRootMotion } from './RootMotion';
 import type { AnimGraphInstance } from './graph/AnimGraphSeam';
 import type { SyncMap } from './graph/SyncMarkers';
 import type { RigidBodyAPI } from '../physics/types/PhysicsBodyTypes';
@@ -229,6 +230,10 @@ export type ClipPlayback = {
   /** An animation graph's playback in a synced AnimState: its clip's map to the group's position
    * (null: its markers don't make one, it plays on the AnimState's phase as one cycle). */
   syncMap?: SyncMap | null;
+  /** An animation graph's playback: its clip's root motion, and the speed an AnimState's `match`
+   * takes for it (its clip set's `speed`, else the root motion's), metres a second. */
+  rootMotion?: ClipRootMotion;
+  rootSpeed?: number;
 };
 
 /**

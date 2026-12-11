@@ -89,6 +89,7 @@ import { resolveChoice } from './Phrases';
 import {
   advanceStatePhase,
   advanceSyncGroup,
+  getMainClip,
   getSyncMarker,
   readStatePosition,
   setStatePosition,
@@ -113,6 +114,8 @@ import { blendLayerPose, createLayerBlendScratch, LAYER_BLEND, LAYER_INPUT } fro
 const SETTLE_ROWS = 4;
 /** An AnimState fading out under this weight is dropped */
 const MIN_WEIGHT = 1e-4;
+/** A speed match's clips under this speed (m/s, an idle's) play at their own rate */
+const MIN_MATCH_SPEED = 0.05;
 
 const acc = createPoseAccumulator();
 const layerScratch = createLayerBlendScratch();
@@ -217,6 +220,8 @@ const attach: AnimGraphRuntime['attach'] = (data, def, opts) => {
       playbacks: variants.map((state) => state.map((options) => options[0])),
       variants,
       pointWeights: layer.states.map((state) => new Float32Array(state.slots.length).fill(1)),
+      stateRates: new Float64Array(layer.states.length).fill(1),
+      strideRatios: new Float64Array(layer.states.length).fill(1),
       lastRow: -1,
       previous: new Float32Array(rig.restTRS.length),
       beforePrevious: new Float32Array(rig.restTRS.length),
@@ -248,6 +253,7 @@ const attach: AnimGraphRuntime['attach'] = (data, def, opts) => {
     playbackCache,
     streamName: `anim:${character?.id ?? opts.id ?? data.importId}`,
     roles,
+    visualScale: 1,
     needsSettle: true,
   };
   data.player.playbacks.length = 0;
@@ -278,6 +284,33 @@ const writePointWeights = (
   } else if (state.motion === ANIM_MOTION.BLEND_2D) {
     writeBlend2DWeights(state.blend2D!, instance.values, state.xSlot, state.ySlot, out);
   }
+};
+
+// p385 L14
+/** An AnimState's speed match: the rate that moves its clips, by their blend weights, at its
+ * `match` value, clamped, and the share past the clamp as its stride ratio */
+const writeStateRate = (
+  instance: AnimGraphInstance,
+  layer: AnimLayerInstance,
+  stateIndex: number
+) => {
+  const state = layer.layer.states[stateIndex];
+  if (state.matchSlot < 0) return;
+  const playbacks = layer.playbacks[stateIndex];
+  const weights = layer.pointWeights[stateIndex];
+  let clipSpeed = 0;
+  for (let i = 0; i < playbacks.length; i++) clipSpeed += weights[i] * playbacks[i].rootSpeed!;
+  clipSpeed *= instance.visualScale;
+  let rate = 1;
+  let stride = 1;
+  if (clipSpeed >= MIN_MATCH_SPEED) {
+    const wanted = instance.values[state.matchSlot] / clipSpeed;
+    const { matchMin, matchMax } = state;
+    rate = wanted < matchMin ? matchMin : wanted > matchMax ? matchMax : wanted;
+    stride = wanted / rate;
+  }
+  layer.stateRates[stateIndex] = rate;
+  layer.strideRatios[stateIndex] = stride;
 };
 
 /** Draws an AnimState's variants: each clip position with several its clip for this time */
@@ -537,6 +570,7 @@ const advanceLayer = (
   const count = layer.activeCount;
   for (let k = 0; k < count; k++) {
     writePointWeights(instance, layer, activeStates[k]);
+    writeStateRate(instance, layer, activeStates[k]);
     phasesBefore[k] = activePhases[k];
   }
   let synced = 0;
@@ -559,9 +593,13 @@ const advanceLayer = (
     const to = activePhases[k];
     const playbacks = layer.playbacks[stateIndex];
     const weights = layer.pointWeights[stateIndex];
+    // A blend's notifies are its heaviest clip's, at the AnimState's share (p385 L8): one footstep
+    // a plant whatever the blend's weights
+    const main = playbacks.length > 1 ? getMainClip(layer, stateIndex) : 0;
+    const stateWeight = layerWeight * activeWeights[k];
     for (let i = 0; i < playbacks.length; i++) {
       const playback = playbacks[i];
-      const weight = layerWeight * activeWeights[k] * weights[i];
+      const weight = stateWeight * weights[i];
       playback.values[PLAYBACK.WEIGHT] = weight;
       if (weight > 0 && to !== from) {
         syncNumbers[SYNC_NUMBER.PHASE] = from;
@@ -570,7 +608,8 @@ const advanceLayer = (
         syncNumbers[SYNC_NUMBER.PHASE] = to;
         toClipPhase(state, playback);
         clipSpan[1] = syncNumbers[SYNC_NUMBER.PHASE];
-        queueClipEvents(playback, data, entityId, isListening, isNotifying);
+        notifySpan[NOTIFY_SPAN.WEIGHT] = stateWeight;
+        queueClipEvents(playback, data, entityId, isListening, isNotifying && i === main);
       }
     }
   }

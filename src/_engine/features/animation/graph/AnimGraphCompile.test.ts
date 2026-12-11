@@ -296,6 +296,58 @@ describe('compileAnimGraph', () => {
     ]);
   });
 
+  test("a speed match: its value slot and clamp, a Phrase's parts sharing it, its problems", () => {
+    const matched = compileAnimGraph({
+      facts: { speed: { type: 'NUMBER' }, go: { type: 'BOOL' } },
+      layers: [
+        {
+          name: 'base',
+          entry: 'idle',
+          states: [
+            { name: 'idle', motion: { slot: 'idle' } },
+            {
+              name: 'walk',
+              match: { speed: 'speed', clamp: [0.5, 2] },
+              motion: {
+                phrase: {
+                  start: [{ slot: 'start' }],
+                  loop: { slot: 'loop' },
+                  stopWhen: '!go',
+                  then: 'idle',
+                },
+              },
+            },
+          ],
+        },
+      ],
+    });
+    const [idle, ...parts] = matched.layers[0].states;
+    expect(idle).toMatchObject({ matchSlot: -1, matchMin: 0.8, matchMax: 1.25 });
+    const speedSlot = matched.valueSlots.get('speed');
+    for (const part of parts) {
+      expect(part).toMatchObject({ matchSlot: speedSlot, matchMin: 0.5, matchMax: 2 });
+    }
+    expect(
+      problemsOf({
+        facts: { go: { type: 'BOOL' } },
+        layers: [
+          {
+            name: 'base',
+            entry: 'a',
+            states: [
+              { name: 'a', motion: { slot: 'a' }, match: { speed: 'pace' } },
+              { name: 'b', motion: { slot: 'b' }, match: { speed: 'go', clamp: [1.5, 1] } },
+            ],
+          },
+        ],
+      })
+    ).toEqual([
+      "- layers[0].states[0].match.speed: no Fact or Var 'pace'",
+      "- layers[0].states[1].match.speed: 'go' isn't a number",
+      '- layers[0].states[1].match.clamp: a clamp is [min, max], 0 < min ≤ max',
+    ]);
+  });
+
   test('a Phrase: its parts, its choices and its rows, a row from it copied to every part', () => {
     const phrased = compileAnimGraph(
       defineAnimGraph({

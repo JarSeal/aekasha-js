@@ -2,7 +2,7 @@
 // instance's clip sets (by name, the later over the earlier) and its plain `clips`, each slot a
 // list of variants; a playback per AnimState, clip position and variant, cached per instance so a
 // set swapped back finds its playbacks again; the draw of a variant from the instance's seeded
-// stream; and the clips' metadata. A clip's sync markers and notifies are the clip's (p380 D5): the
+// stream; and the clips' metadata. A clip's sync markers, notifies and speed are the clip's (p380 D5): the
 // first set naming them registers them (the notifies through `registerClipNotifies`, the markers
 // here, read by the sync groups), a later set giving the same clip others is warned and ignored.
 // Per scene (p379 Phase 4): what a scene's sets registered is forgotten at its exit (the
@@ -17,6 +17,7 @@ import { PLAYBACK } from '../AnimationPlayer';
 import { getAnimationRuntime, setAnimationSceneExit } from '../AnimationSystem';
 import type { AnimationClipRef, AnimationLoop, ClipPlayback } from '../AnimationTypes';
 import { readClipDuration } from '../ClipFormat';
+import { getClipRootMotion } from '../RootMotion';
 import { getRandomStream } from '../../../utils/RandomStreams';
 import { lwarn } from '../../../utils/Logger';
 import { getCurrentSceneId, getLoadingSceneId } from '../../../kernel/scene/Scene';
@@ -66,13 +67,14 @@ export type PlaybackBuild = {
   readonly warnings: Set<string>;
 };
 
-/** A clip's markers and notifies as the first set gave them, by `importId\nname`: the scene they
- * were registered in (null before any) and whether that set gave notifies */
+/** A clip's markers, notifies and speed as the first set gave them, by `importId\nname`: the
+ * scene they were registered in (null before any) and whether that set gave notifies */
 const clipMetadata = new Map<
   string,
   {
     readonly signature: string;
     readonly markers: readonly ClipMarker[] | null;
+    readonly speed: number | null;
     readonly sceneId: string | null;
     readonly hasNotifies: boolean;
   }
@@ -189,21 +191,33 @@ export const registerClipSetMetadata = (sets: readonly NamedClipSet[], ownImport
     imports.add(setImportId);
     for (const slotDef of Object.values(set.clips)) {
       for (const { clip } of listClips(slotDef)) {
-        if (!isClipObject(clip) || (!clip.markers && !clip.notifies)) continue;
+        if (!isClipObject(clip) || (!clip.markers && !clip.notifies && clip.speed === undefined)) {
+          continue;
+        }
         const { importId, name } = readClip(clip, setImportId);
         const key = clipKey(importId, name);
-        const signature = JSON.stringify([clip.markers ?? null, clip.notifies ?? null]);
+        const signature = JSON.stringify([
+          clip.markers ?? null,
+          clip.notifies ?? null,
+          clip.speed ?? null,
+        ]);
         const known = clipMetadata.get(key);
         if (known) {
           if (known.signature !== signature) {
             lwarn(
-              `clip set "${setName}": the clip "${name}" of "${importId}" has other markers or notifies in another set of this scene; the first set's are kept (a clip's are the clip's).`
+              `clip set "${setName}": the clip "${name}" of "${importId}" has other markers, notifies or speed in another set of this scene; the first set's are kept (a clip's are the clip's).`
             );
           }
           continue;
         }
         const markers = clip.markers ? [...clip.markers].sort((a, b) => a.time - b.time) : null;
-        clipMetadata.set(key, { signature, markers, sceneId, hasNotifies: !!clip.notifies });
+        clipMetadata.set(key, {
+          signature,
+          markers,
+          speed: clip.speed ?? null,
+          sceneId,
+          hasNotifies: !!clip.notifies,
+        });
         if (clip.notifies) registerClipNotifies({ importId, name }, clip.notifies);
       }
     }
@@ -216,6 +230,13 @@ export const registerClipSetMetadata = (sets: readonly NamedClipSet[], ownImport
  */
 export const getClipMarkers = (importId: string, name: string) =>
   clipMetadata.get(clipKey(importId, name))?.markers ?? null;
+
+/**
+ * A clip's speed (metres a second) from the first clip set that gave one; null for none.
+ * @internal
+ */
+export const getClipSpeed = (importId: string, name: string) =>
+  clipMetadata.get(clipKey(importId, name))?.speed ?? null;
 
 /**
  * Forgets every clip's markers and which sets were registered (the tests').
@@ -240,6 +261,7 @@ const createGraphPlayback = (
   values[PLAYBACK.DURATION] = readClipDuration(found.clip.buffer);
   values[PLAYBACK.DIRECTION] = 1;
   values[PLAYBACK.SPEED] = 1;
+  const rootMotion = getClipRootMotion(found.clip.buffer, found.animation.rig);
   return {
     importId,
     animation: found.animation,
@@ -253,6 +275,8 @@ const createGraphPlayback = (
     values,
     notifyBones: null,
     notifyBonesOf: null,
+    rootMotion,
+    rootSpeed: getClipSpeed(importId, name) ?? rootMotion.speed,
   };
 };
 

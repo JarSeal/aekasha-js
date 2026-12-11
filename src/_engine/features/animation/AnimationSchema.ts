@@ -9,6 +9,7 @@ import {
   type AnimPhraseDef,
   type AnimPhraseStartDef,
   type AnimPhraseStopDef,
+  type AnimSpeedMatchDef,
   type AnimStateDef,
   type AnimTransitionDef,
   type BoneMaskEntry,
@@ -274,6 +275,23 @@ const STATE_SHAPE = {
     .min(1)
     .optional()
     .describe("Its sync group (the graph's syncGroups): its clips go by their markers."),
+  /** Its clips' playback matched to a speed. */
+  match: z
+    .strictObject({
+      /** The speed to match: a numeric Fact's or Var's name. */
+      speed: name(
+        "The speed to match, m/s: a numeric Fact's or Var's name (the character's speed)."
+      ),
+      /** The playback rate's range. */
+      clamp: z
+        .tuple([z.number().positive(), z.number().positive()])
+        .optional()
+        .describe("The playback rate's range, [min, max] (default [0.8, 1.25])."),
+    } satisfies Record<keyof AnimSpeedMatchDef, z.ZodType>)
+    .optional()
+    .describe(
+      "Its clips played at the rate that moves them at speed (their root motion's speed, or their clip set's, by their blend weights), clamped; the rest is a STRIDE_WARP's."
+    ),
 } satisfies Record<keyof AnimStateDef, z.ZodType>;
 
 const TRANSITION_SHAPE = {
@@ -446,7 +464,7 @@ const ClipOfImportSchema = z
   })
   .describe('A clip of a named import: { importId, name }.');
 
-/** A clip and its metadata: `{ clip, markers?, notifies? }` */
+/** A clip and its metadata: `{ clip, markers?, notifies?, speed? }` */
 const ClipWithMetadataSchema = z
   .strictObject({
     /** Which clip it is. */
@@ -492,13 +510,21 @@ const ClipWithMetadataSchema = z
       )
       .optional()
       .describe("Its notifies: the clip's, whichever set names them."),
+    /** Its speed for a speed match, over its root motion's. */
+    speed: z
+      .number()
+      .positive()
+      .optional()
+      .describe(
+        "Its speed in m/s for an AnimState's match, over its root motion's (the feet's speed where the root's isn't): the clip's, whichever set names it."
+      ),
   })
-  .describe('A clip with its sync markers and notifies.');
+  .describe('A clip with its sync markers, notifies and speed.');
 
 /** A clip as a variant takes it (`ClipDef`) */
 const ClipDefSchema = z
   .union([ClipNameSchema, ClipOfImportSchema, ClipWithMetadataSchema])
-  .describe('A clip: its name, { importId, name }, or { clip, markers, notifies }.');
+  .describe('A clip: its name, { importId, name }, or { clip, markers, notifies, speed }.');
 
 /** A slot: a clip, or variants (`ClipSlotDef`) */
 const ClipSlotSchema = z

@@ -36,6 +36,7 @@ import {
 import {
   clearClipSetMetadata,
   getClipMarkers,
+  getClipSpeed,
   isSameSlot,
   registerClipSetMetadata,
   resolveClipSlots,
@@ -317,7 +318,7 @@ describe("the clips' markers and notifies", () => {
       })
     ).toBe(true);
     expect(warn.mock.calls.at(-1)![0]).toContain(
-      'clip set "other": the clip "walk" of "character" has other markers or notifies in another set'
+      'clip set "other": the clip "walk" of "character" has other markers, notifies or speed in another set'
     );
     run(4);
     expect(notifies).toEqual(['walk:step', 'walk:step']);
@@ -468,5 +469,34 @@ describe("the clips' markers and notifies", () => {
     );
     expect(getClipMarkers('library', 'walk')).toEqual([{ name: 'footL', time: 0.2 }]);
     expect(getClipMarkers('character', 'walk')).toBeNull();
+  });
+
+  test("a clip's speed is its root motion's, or its set's over it, the clip's like its markers", async () => {
+    const matching = defineAnimGraph({
+      facts: { speed: { type: 'NUMBER' } },
+      layers: [
+        {
+          name: 'base',
+          entry: 'go',
+          states: [{ name: 'go', motion: { slot: 'stride' }, match: { speed: 'speed' } }],
+        },
+      ],
+    });
+    expect(await setAnimationGraphAsync(entityId, matching, { clips: { stride: 'stride' } })).toBe(
+      true
+    );
+    // Its root's 2 m in 1 s
+    expect(base().playbacks[0][0].rootSpeed).toBeCloseTo(2);
+    expect(base().playbacks[0][0].rootMotion!.turn).toBeCloseTo(Math.PI / 2);
+    clearClipSetMetadata();
+    const slow = defineClipSet({ clips: { stride: { clip: 'stride', speed: 1 } } });
+    expect(await setAnimationGraphAsync(entityId, matching, { clipSets: { base: slow } })).toBe(
+      true
+    );
+    expect(getClipSpeed('character', 'stride')).toBe(1);
+    expect(base().playbacks[0][0].rootSpeed).toBe(1);
+    setAnimationFact(entityId, 'speed', 1);
+    run(2);
+    expect(base().activePhases[0]).toBeCloseTo(0.25);
   });
 });
