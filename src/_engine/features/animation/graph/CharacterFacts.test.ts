@@ -10,6 +10,7 @@ import { defineAnimGraph } from './AnimGraphApi';
 import { compileAnimGraph } from './AnimGraphCompile';
 import {
   CHARACTER_FACT_NUMBER,
+  DEFAULT_GRIP_DECELERATION,
   createCharacterFactSource,
   writeCharacterFacts,
   type CharacterFactSource,
@@ -39,6 +40,9 @@ const GRAPH = compileAnimGraph(
       takeOff: { type: 'TRIGGER' },
       land: { type: 'TRIGGER' },
       landSpeed: { type: 'NUMBER' },
+      stopDistance: { type: 'NUMBER' },
+      targetSpeed: { type: 'NUMBER' },
+      turnsToMove: { type: 'BOOL' },
       // Under a source's name with another type: left unfilled
       isRunning: { type: 'NUMBER', default: 7 },
       stance: { type: 'NUMBER', default: 3 },
@@ -63,6 +67,7 @@ const createState = () => ({
   locomotionState: 'IDLE',
   locomotionStateStep: -1,
   lastIntent: { moveX: 0, moveZ: 0, moveForward: 0, turn: 0, run: false, crouch: false },
+  hasMoveInput: false,
   events: createCharacterStepEvents(),
 });
 
@@ -74,7 +79,15 @@ const character = (controllerState: object = state) =>
       kind: 'DYNAMIC_CHARACTER',
       tick: () => {},
       state: controllerState,
-      config: { values: { maxVelocity: 4 } },
+      config: {
+        values: {
+          maxVelocity: 4,
+          runningMultiplier: 1.5,
+          crouchingMultiplier: 0.5,
+          accumulateVeloPerInterval: 30,
+          turnToMoveDirection: true,
+        },
+      },
     },
   }) as unknown as CharacterObject;
 
@@ -246,6 +259,85 @@ describe("the character's fact source", () => {
     writeCharacterFacts(source, settled, world, true);
     expect(valueOf(settled, 'land')).toBe(0);
     expect(source.numbers[CHARACTER_FACT_NUMBER.READ]).toBe(events.written);
+  });
+
+  test("the move's target speed: the max × the run's or the crouch's multiplier × the intent", () => {
+    const { source } = createCharacterFactSource(GRAPH, character());
+    expect(valueOf(read(source), 'targetSpeed')).toBe(0);
+    state.lastIntent.moveForward = 0.5;
+    expect(valueOf(read(source), 'targetSpeed')).toBe(2);
+    state.isRunning = true;
+    expect(valueOf(read(source), 'targetSpeed')).toBe(3);
+    // Crouching wins over running, as the controller's; off the ground, neither
+    state.isCrouching = true;
+    expect(valueOf(read(source), 'targetSpeed')).toBe(1);
+    state.isGrounded = false;
+    expect(valueOf(read(source), 'targetSpeed')).toBe(2);
+    // A move over length 1 asks for the max
+    state.lastIntent.moveX = 3;
+    expect(valueOf(read(source), 'targetSpeed')).toBe(4);
+    expect(valueOf(read(source), 'turnsToMove')).toBe(1);
+  });
+
+  test("the stop's distance: the grip's deceleration without a move, the move's against it", () => {
+    const { source } = createCharacterFactSource(GRAPH, character());
+    // Moving along +x with the move: the distance were the move to stop now, by the default grip
+    state.relVelocity.x = 4;
+    state.hasMoveInput = true;
+    state.lastIntent.moveForward = 1;
+    expect(valueOf(read(source), 'stopDistance')).toBeCloseTo(16 / (2 * DEFAULT_GRIP_DECELERATION));
+    // A move against the velocity: the move's acceleration, half a step's travel on (the shown
+    // step clock's step is 0.25 s here)
+    state.lastIntent.moveForward = -1;
+    shown = 0;
+    expect(valueOf(read(source), 'stopDistance')).toBeCloseTo(16 / 60 + (4 * 0.25) / 2);
+    // Crouched: × 1 + crouchingMultiplier
+    state.isCrouching = true;
+    expect(valueOf(read(source), 'stopDistance')).toBeCloseTo(16 / 90 + (4 * 0.25) / 2);
+    // Still: 0
+    state.relVelocity.x = 0;
+    expect(valueOf(read(source), 'stopDistance')).toBe(0);
+  });
+
+  test("the grip's deceleration observed from a stop's speed, from 0.1 s on, a knock left out", () => {
+    const { source } = createCharacterFactSource(GRAPH, character());
+    state.relVelocity.x = 6;
+    shown = 0;
+    read(source);
+    // Under 0.1 s (a step's 0.25 s, but the clock at 0.2 steps): the default kept
+    shown = 0.2;
+    state.relVelocity.x = 5.9;
+    read(source);
+    expect(source.numbers[CHARACTER_FACT_NUMBER.GRIP]).toBe(DEFAULT_GRIP_DECELERATION);
+    // 2 m/s off in 0.25 s
+    shown = 1;
+    state.relVelocity.x = 4;
+    expect(valueOf(read(source), 'stopDistance')).toBeCloseTo(16 / (2 * 8));
+    expect(source.numbers[CHARACTER_FACT_NUMBER.GRIP]).toBeCloseTo(8);
+    // A move ends the stop; the next starts from its own speed, the grip kept meanwhile
+    state.hasMoveInput = true;
+    state.relVelocity.x = 3;
+    read(source);
+    expect(source.numbers[CHARACTER_FACT_NUMBER.STOP_SPEED]).toBe(-1);
+    expect(source.numbers[CHARACTER_FACT_NUMBER.GRIP]).toBeCloseTo(8);
+    // Without a step clock, the time is the frames' advances: 1 m/s off in 0.2 s
+    shown = null;
+    state.hasMoveInput = false;
+    read(source, undefined, 0.1);
+    state.relVelocity.x = 2;
+    read(source, undefined, 0.1);
+    read(source, undefined, 0.1);
+    expect(source.numbers[CHARACTER_FACT_NUMBER.GRIP]).toBeCloseTo(5);
+
+    // A knock: 5.8 m/s off in 0.11 s, over 50 m/s²: not the grip
+    const { source: knocked } = createCharacterFactSource(GRAPH, character());
+    state.relVelocity.x = 6;
+    shown = 0;
+    read(knocked);
+    shown = 0.44;
+    state.relVelocity.x = 0.2;
+    read(knocked);
+    expect(knocked.numbers[CHARACTER_FACT_NUMBER.GRIP]).toBe(DEFAULT_GRIP_DECELERATION);
   });
 
   test('a controller without the fields reads 0 and false; none reads nothing', () => {

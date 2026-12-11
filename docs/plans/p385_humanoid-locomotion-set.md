@@ -238,6 +238,67 @@ stands on:
   question 5). `topDownChar` (TANK, the follow camera's target, the input script's WASD player)
   gets the Ækasha mannequin on `humanoidLocomotion`; `arrowKeysChar` keeps the beaked capsule as
   the comparison and `testDummyChar` stays a capsule. Phase 5.
+- **L18. The drift's yaw is an AnimState's `yaw`** (2026-12-12, L3, L11's dynamic part). How the
+  visual's yaw relates to the body's in that AnimState:
+  - `'BODY'` (the default): the drift's yaw eases back to 0 at the graph's `drift.yawRate` (rad/s).
+  - `'HOLD'`: the visual keeps its world yaw, and the body's turn goes into the drift up to the
+    graph's `drift.maxYaw`. Past that the visual turns with the body (a held turn key at
+    `rotateSpeed` outruns any clip).
+  - `'CLIP'`: the AnimState's clips' root yaw is taken out of their pose (the top bone's turn about
+    up, by its L10 root curve, as `inPlace` takes x and z), and the visual turns from its yaw at the
+    entry toward the body's yaw by the share of its clip's turn played so far (root yaw over total
+    turn, 0-1). The clip's end lands on the body whatever the clip's angle and however far the
+    body turned meanwhile, so a 90° clip serves a 60° lag, a start at an angle and a pivot alike.
+    In a blend, the heaviest clip's turn counts. A clip that turns under 1° counts as `'BODY'`.
+  - The body's yaw is its **shown** yaw (the instance root's world matrix), not `charRotation`,
+    which runs ahead of the shown body by the interpolation's delay.
+  - The built-in `yawDrift` (rad, positive left: the visual's yaw less the body's) is in
+    conditions, per instance.
+  - The drift is written after the graph's evaluation, in the same frame (today `writePresentation`
+    runs before the pose).
+- **L19. Distance matching is the match's `distance`** (2026-12-12, L2). An AnimState's `match`
+  takes `distance` in place of `speed`; its clips' time comes from their L10 root path's length,
+  over the visual's scale:
+  - `'START'`: the length equals the body's ground path since the AnimState's entry.
+  - `'STOP'`: the length left to the end of its travel equals the character's `stopDistance`.
+    Once the body is still, the clip plays on by time to its end (the settle).
+  - `'PIVOT'`: `'STOP'` up to the clip's turning point, then `'START'` from it once the body
+    reverses. The turning point is the root path's farthest point along its start direction, found
+    by `RootMotion.ts` and cached with the curves.
+  - The time's rate is kept in the match's `clamp`, default `[0.5, 3]` for a distance. The capsule
+    starts and stops 3-10× quicker than the clips, and the entry jumps into the clip at its
+    distance rather than at 0. Tuned in the showcase's row.
+  - A Phrase's start and stop take a `match` of their own, over the Phrase's: the loop matches
+    speed, the starts and stops distance.
+- **L20. The Facts the starts and stops read** (2026-12-12; the character's source, read by field
+  name as `mountOnCharacter` reads `config.values.height`):
+  - `stopDistance` (m): how far the body still goes on the ground before it stops or reverses,
+    v² / 2a. Against a reversing move (the move against the velocity), a is the controller's
+    `accumulateVeloPerInterval`, × the crouch's multiplier as `applyMove` does. Otherwise a is the
+    grip's deceleration: observed from the speed's fall while the grip holds (`hasMoveInput`
+    false), starting from section 1's measured value, so ice or another ground corrects it.
+  - `targetSpeed` (m/s): the speed the move asks for, `maxVelocity` × the run or crouch multiplier
+    × the intent's length. It picks a walk start or a jog start before the body has a speed.
+  - `turnsToMove` (BOOL): the controller's `turnToMoveDirection`. A start at an angle turns its
+    clip only when the body turns toward the move. TANK backward and a strafe start in the loop
+    instead.
+- **L21. The graph's starts, stops, pivots and turns** (2026-12-12, the toolkit graph):
+  - **`move` becomes a Phrase** with the blend space as its loop.
+  - **Starts:** only from a standing body (`speed` under 1 m/s), and only with `turnsToMove`. Each
+    is chosen by the move's angle to the visual (`intentAngle - yawDrift`): forward under 45°, 90°
+    left or right to 135°, 180° past it, as a walk or a jog by `targetSpeed` (2.5 m/s, L16's
+    line). Each start is `yaw: 'CLIP'` and `distance: 'START'`.
+  - **Stops:** by the planted foot (`after`) and the speed (walk under 2.5 m/s), `distance:
+'STOP'`.
+  - **`idle`** is `yaw: 'HOLD'`, with `Turn90_L` / `_R` past 60° of `yawDrift` and `Turn180_L` /
+    `_R` past 135° (`yaw: 'CLIP'`, back to `idle` at their end).
+  - **The pivots** (L16): rows from the Phrase when the intent is against the velocity past 135°
+    (`intentForward * velocityForward + intentLeft * velocityLeft` under -0.707 × `speed` ×
+    `intentAmount`) above 2.5 m/s, their side from the cross product's sign; `yaw: 'CLIP'`,
+    `distance: 'PIVOT'`, back into the Phrase (its loop, since no start holds at speed).
+  - **Not in Phase 2:** the library has one forward start a gait (no left- or right-foot choice),
+    the crouch turns are Phase 4's, and `Sprint_Enter` / `_Exit` are left out (the blend space
+    reaches the sprint).
 
 ## Phases
 
@@ -379,6 +440,114 @@ L2 and L3, the root offset (p380 D6); the gap clips where the library has none.
 (Grounded 2026-12-11: the drift's yaw lag (L11) takes a turn clip's root yaw out of the pose; the
 capsule's stop deceleration measured on the gym's ground before the stops' distance matching; the
 pivot as open question 2 decides.)
+
+Checked against the code (2026-12-12):
+
+- **The capsule's three changes of speed** (`Locomotion.ts`, `Friction.ts`):
+  - A start or a reversal is `applyMove`'s acceleration, `accumulateVeloPerInterval` (30 m/s²,
+    the crouch's × 1.9), with the capsules' friction at 0.
+  - A stop writes nothing: with no move on walkable ground the grip comes back (`updateFriction`,
+    `!state.hasMoveInput`, from the next physics step), and Rapier's friction stops the body.
+  - A reversal at 5.55 m/s turns the body 0.51 m on, in 0.19 s.
+- **The gap clips** (the lock's manifests):
+  - The 90° and 180° starts turn their root 90° or 180° (`Walk_Start_90_L` 1.70 m over 2.2 s,
+    `Jog_Start_180_R` 4.13 m over 2.13 s), and the left and right versions differ in length.
+  - `Jog_Pivot_L` / `_R` turn 180°.
+  - The library's `Turn90_L` / `_R` (2.0 s) and `Turn180_L` / `_R` (1.67 s) travel nothing.
+  - `Crouch_Turn*` are the gap clips', for Phase 4.
+- **The presentation write:** `evaluateAnimation` writes it (`writePresentation`, when `dirty`)
+  before `poseGraphInstance`, so a drift the graph writes would show a frame late. Section 2
+  writes it after.
+- **The files' sizes:** `AnimGraphRuntime.ts` is 894 lines (over the standard, its header says
+  why), so the drift and the distance match go into files of their own (`graph/RootDrift.ts`,
+  `graph/DistanceMatch.ts`).
+
+Sections (2026-12-12), each stopped for review:
+
+1. **The capsule measured, and the Facts** (engine; L20). A Rapier test on `MAIN_THREAD`, as
+   `MotionFactsRapier.test.ts` (the gym's ground friction and the gym's config), records:
+
+   - the stop from 3.7 and 5.55 m/s: the deceleration over time, the distance, the time; whether
+     the grip's deceleration is constant (Coulomb) decides whether the observed estimate needs
+     smoothing;
+   - the reversal at 5.55 m/s, the start to 3.7 and 5.55 m/s, and a turn at `rotateSpeed`.
+
+   The figures go into this plan. `CharacterFacts.ts` gets `stopDistance` (with its observed grip
+   deceleration, per instance), `targetSpeed` and `turnsToMove`. The test checks `stopDistance` at
+   a stop's first shown step, and at a reversal's, against the distance the body then goes
+   (within 10 %).
+
+2. **The drift's yaw** (engine; L18):
+   - The AnimState's `yaw` (types, the JSON schema, the compile; a Phrase's starts and stops
+     take their own), and the graph's `drift: { yawRate?, maxYaw? }`.
+   - A `'CLIP'` AnimState's clips' root yaw out of their pose (`PoseBlend.ts`' accumulate, a
+     `POSE_INPUT` beside `IN_PLACE`).
+   - `graph/RootDrift.ts`: the body's shown yaw from the root's world matrix, the three modes,
+     `PRESENTATION.DRIFT_YAW` written after the graph's evaluation (`writePresentation` moved), and
+     `yawDrift` among the built-ins.
+   - The Animation debug section's drift row.
+   - Tests on the test rig, which gets a turn clip with a root yaw track: `'HOLD'` keeps the
+     visual's world yaw while the root turns, up to `maxYaw`; `'CLIP'` lands on the root's yaw at
+     its clip's end, with the root still turning during it; `'BODY'` eases at `yawRate`;
+     `yawDrift` in a row's condition.
+3. **Distance matching** (engine; L19):
+   - `match.distance` (`'START'`, `'STOP'`, `'PIVOT'`) and its clamp, and a Phrase start's and
+     stop's own `match`.
+   - `RootMotion.ts`: the turning point and the length-to-time lookups.
+   - `graph/DistanceMatch.ts`: per active AnimState, its entry's distance and a pivot's half.
+   - Tests on the test rig: a start's clip time follows the body's path; a stop's end of travel
+     lands where the body stops, then the settle by time; a pivot's turning point lands at the
+     reversal; the clamp holds a blocked body's start at its minimum rate.
+4. **The toolkit graph's starts, stops, pivots and turns** (data; L21):
+   - The build table's new slots: the walk and jog starts (forward, 90° and 180° each side), the
+     stops, the pivots and the four turns. Their plants and role notifies come from
+     `findSyncMarkers.ts --notifies --roles` (L9: a turn in place steps too), checked against the
+     MPFB copies, in both sets.
+   - The graph's Phrase, turn AnimStates, pivot rows and `drift`.
+   - The test (both sets' slots; the graph's points and thresholds against L21) and the gather.
+5. **The showcase's row and the checks:**
+   - The locomotion row's script gets: starts from standing in each direction at walk and jog
+     speeds, with `turnToMoveDirection` on for those legs (the step system writes the config the
+     tick reads); stops at both speeds onto either foot; a pivot each side; turns in place by
+     `faceYaw` (45°, 90°, 180°, and a held turn past `maxYaw`). The labels show the AnimState and
+     `yawDrift`.
+   - The thresholds, clamps and `yawRate` tuned by eye, and the clip set `speed`s if the starts
+     and stops show they're needed (section 5 of Phase 1 left them).
+   - The checks: the row's scene runner variant, `yarn test`, `yarn verify:scenes --only
+animationShowcase,exampleEvents,thirdPersonGymScene` (the path hashes unchanged), `yarn sbp`,
+     `yarn verify:baselines`.
+   - The Animation CLAUDE.md's Root motion and the speed match (the distance match), The mount (the
+     drift), and the Phrases; the character source's Facts.
+
+As built (section 1, 2026-12-12):
+
+- **Measured** (`CapsuleMotionRapier.test.ts`, the character folder: the gym's ground, friction 2,
+  and the gym's config; 60 Hz steps). Each phase is measured from the state its first tick left:
+  - **Start:** the walk's 3.7 m/s in 7 steps over 0.233 m; the run's 5.55 m/s in 11 steps over
+    0.544 m.
+  - **Stop:** the walk in 19 steps over 0.555 m, the run in 28 steps over 1.251 m. The deceleration
+    is constant from the stop's first step: 0.204 m/s a step, 12.26 m/s². That is Coulomb friction
+    at μ 1.25 × g (the capsule's grip, Rapier's default 0.5, averaged with the ground's 2), so the
+    distance is v² / 2a within 5 mm.
+  - **Reversal at the run's speed:** 11 steps, 0.4675 m on before it turns (v² / 2a at 30 m/s², less
+    half a step's travel: the move's change is applied before the step moves the body), then 0.54
+    m back up to speed.
+  - **A 90° turn by `faceYaw`:** 19 steps (0.31 s).
+- **The Facts** (`CharacterFacts.ts`):
+  - **`stopDistance` against a reversing move:** v² / 2a **plus** half a step's travel. The state's
+    velocity has the tick's change in it, while its position is still the step before's.
+  - **The grip's deceleration:** observed per source in `CHARACTER_FACT_NUMBER`'s new slots (`GRIP`,
+    `TIME`, `STOP_SPEED`, `STOP_TIME`), from 0.1 s into a stop on. The time is the shown step clock's
+    seconds, else the frames' advances. An observation over 50 m/s² is a knock and isn't taken.
+  - **Before the first observation:** `DEFAULT_GRIP_DECELERATION` 12.26, the gym's ground.
+  - **`targetSpeed`** follows `applyMove`'s max. **`turnsToMove`** reads `turnToMoveDirection`.
+    Both read the config by key, as the mount reads `height`.
+- **Against the body's own stop** (`graph/CharacterFactsRapier.test.ts`, the animation side: a
+  character test importing animation code makes a feature cycle), predicted / went:
+  - walk stop 0.558 / 0.555 m, run stop 1.256 / 1.251 m, reversal 0.467 / 0.468 m;
+  - the grip observed at 12.3 m/s².
+- **Also updated:** the Hub's Animation page lists the three Facts in its table, and the Animation
+  CLAUDE.md's character source line has them.
 
 ### Phase 3: Air, landings, slides, tumbles
 

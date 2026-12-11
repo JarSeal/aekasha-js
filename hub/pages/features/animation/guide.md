@@ -498,6 +498,9 @@ the Facts the graph declares under these names, with these types, each frame:
 | `locomotionStateTime`                    | `NUMBER`  | Seconds since the shown body entered it.                                                               |
 | `takeOff`, `land`                        | `TRIGGER` | In the frame the body is shown leaving the ground in a jump, or landing from a jump or a fall.         |
 | `landSpeed`                              | `NUMBER`  | The landing's speed, m/s downward.                                                                     |
+| `stopDistance`                           | `NUMBER`  | How far the body still goes before it stops or turns back, m: what a stop's distance match reads.      |
+| `targetSpeed`                            | `NUMBER`  | The speed the move input asks for, m/s: a walk start or a jog start before the body has a speed.       |
+| `turnsToMove`                            | `BOOL`    | Whether the body turns to face its move (the controller's `turnToMoveDirection`).                      |
 
 The triggers and the time follow the body as it's drawn (physics interpolates it a little behind
 its last step), so a landing's trigger fires in the frame the feet are shown touching down. They

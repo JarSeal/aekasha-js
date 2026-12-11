@@ -40,6 +40,18 @@ import { mountOnCharacter } from './CharacterMount';
  * - `locomotionStateTime`: seconds since the shown step clock reached the state's change.
  * - `takeOff`, `land`: true for the evaluation that shows a jump's take-off or a landing.
  * - `landSpeed`: the last landing's speed, m/s, positive down.
+ * - `stopDistance`: how far the body still goes on the ground before it stops or reverses, m:
+ *   v² / 2a. Against a move that reverses it, a is the move's acceleration (the controller's
+ *   `accumulateVeloPerInterval`, × 1 + `crouchingMultiplier` crouched) and the distance gains half
+ *   a step's travel (the state's velocity has the tick's change in it, its position not the step's
+ *   travel). Otherwise a is the grip's: observed while the body slows without a move on the ground
+ *   ({@link DEFAULT_GRIP_DECELERATION} until then), so another ground corrects it from its first
+ *   stop on.
+ * - `targetSpeed`: the speed the move asks for, m/s: `maxVelocity` × the run's or the crouch's
+ *   multiplier (on the ground, as the controller's) × the intent's length (0-1). It tells a walk
+ *   start from a jog start before the body has a speed.
+ * - `turnsToMove`: the controller's `turnToMoveDirection`, the body turning to face its move (a
+ *   start at an angle turns with it; a strafe or a tank's backward move doesn't).
  * @internal
  */
 export const CHARACTER_FACTS = {
@@ -63,6 +75,9 @@ export const CHARACTER_FACTS = {
   takeOff: ANIM_VALUE_KIND.TRIGGER,
   land: ANIM_VALUE_KIND.TRIGGER,
   landSpeed: ANIM_VALUE_KIND.NUMBER,
+  stopDistance: ANIM_VALUE_KIND.NUMBER,
+  targetSpeed: ANIM_VALUE_KIND.NUMBER,
+  turnsToMove: ANIM_VALUE_KIND.BOOL,
 } as const;
 
 const NAMES = Object.keys(CHARACTER_FACTS) as (keyof typeof CHARACTER_FACTS)[];
@@ -73,10 +88,34 @@ const FACT = Object.fromEntries(NAMES.map((name, i) => [name, i])) as Record<
 
 /**
  * `CharacterFactSource.numbers`' slots: the events read up to (the ring's count), the seconds in
- * the locomotion state without a step clock, and the frame's advance (the runtime writes it).
+ * the locomotion state without a step clock, the frame's advance (the runtime writes it), and the
+ * grip's observation: its deceleration (m/s²), the time (the shown step clock's seconds, else the
+ * advances' sum), the speed a stop started at (-1 outside one) and its time.
  * @internal
  */
-export const CHARACTER_FACT_NUMBER = { READ: 0, STATE_TIME: 1, DELTA: 2 } as const;
+export const CHARACTER_FACT_NUMBER = {
+  READ: 0,
+  STATE_TIME: 1,
+  DELTA: 2,
+  GRIP: 3,
+  TIME: 4,
+  STOP_SPEED: 5,
+  STOP_TIME: 6,
+} as const;
+
+/**
+ * The grip's deceleration before a stop is observed, m/s²: the dynamic character's capsule on the
+ * gym's ground (Coulomb friction, its 0.5 averaged with the ground's 2, × 9.81; measured by
+ * `CapsuleMotionRapier.test.ts`).
+ * @internal
+ */
+export const DEFAULT_GRIP_DECELERATION = 12.26;
+
+/** A stop's deceleration is observed from this many seconds on (the state runs up to a step
+ * ahead of the shown clock: over 0.1 s, a sixth at most) */
+const GRIP_OBSERVE_SECONDS = 0.1;
+/** An observed deceleration over this isn't the grip's (μ 5 × g) */
+const MAX_GRIP_DECELERATION = 50;
 
 /**
  * A graph instance's reader of a character's state.
@@ -108,7 +147,18 @@ type ReadState = {
   locomotionState?: string;
   locomotionStateStep?: number;
   lastIntent?: { moveX: number; moveZ: number; moveForward: number };
+  hasMoveInput?: boolean;
   events?: CharacterStepEvents;
+};
+
+/** A controller config's number by its key, else `fallback` */
+const readConfigNumber = (
+  values: Readonly<Record<string, unknown>> | undefined,
+  key: string,
+  fallback: number
+) => {
+  const value = values?.[key];
+  return typeof value === 'number' ? value : fallback;
 };
 
 /**
@@ -138,8 +188,10 @@ export const createCharacterFactSource = (
   const stateSlot = slots[FACT.locomotionState];
   const names = stateSlot >= 0 ? graph.enumNames[stateSlot]! : [];
   const state = character.controller?.state as ReadState | undefined;
-  const numbers = new Float64Array(3);
+  const numbers = new Float64Array(7);
   numbers[CHARACTER_FACT_NUMBER.READ] = state?.events?.written ?? 0;
+  numbers[CHARACTER_FACT_NUMBER.GRIP] = DEFAULT_GRIP_DECELERATION;
+  numbers[CHARACTER_FACT_NUMBER.STOP_SPEED] = -1;
   return {
     source: {
       character,
@@ -218,6 +270,55 @@ const readEvents = (
   numbers[CHARACTER_FACT_NUMBER.READ] = seq;
 };
 
+/** The speed the move asks for (`targetSpeed`), as the controller's `applyMove` sets its max */
+const readTargetSpeed = (source: CharacterFactSource, state: ReadState, amount: number) => {
+  const values = source.character.controller?.config?.values;
+  const max = readConfigNumber(values, 'maxVelocity', 0);
+  const multiplier =
+    state.isRunning && state.isGrounded && !state.isCrouching
+      ? readConfigNumber(values, 'runningMultiplier', 1)
+      : state.isGrounded && state.isCrouching
+        ? readConfigNumber(values, 'crouchingMultiplier', 1)
+        : 1;
+  return max * multiplier * amount;
+};
+
+/**
+ * How far the body still goes before it stops or reverses (`stopDistance`): against a reversing
+ * move, by the move's acceleration; otherwise by the grip's deceleration, which a stop without a
+ * move on the ground updates (its speed's fall over the time since it started, once that's
+ * {@link GRIP_OBSERVE_SECONDS}).
+ */
+const readStopDistance = (
+  source: CharacterFactSource,
+  state: ReadState,
+  speed: number,
+  isReversing: boolean
+) => {
+  const { numbers } = source;
+  const time = numbers[CHARACTER_FACT_NUMBER.TIME];
+  const isGripping = state.isGrounded === true && state.hasMoveInput === false && speed > 0.05;
+  if (!isGripping) numbers[CHARACTER_FACT_NUMBER.STOP_SPEED] = -1;
+  else if (numbers[CHARACTER_FACT_NUMBER.STOP_SPEED] < 0) {
+    numbers[CHARACTER_FACT_NUMBER.STOP_SPEED] = speed;
+    numbers[CHARACTER_FACT_NUMBER.STOP_TIME] = time;
+  } else {
+    const elapsed = time - numbers[CHARACTER_FACT_NUMBER.STOP_TIME];
+    const fall = numbers[CHARACTER_FACT_NUMBER.STOP_SPEED] - speed;
+    // A knock against something (the fall far past any grip) isn't the grip
+    if (elapsed >= GRIP_OBSERVE_SECONDS && fall > 0) {
+      const deceleration = fall / elapsed;
+      if (deceleration <= MAX_GRIP_DECELERATION) numbers[CHARACTER_FACT_NUMBER.GRIP] = deceleration;
+    }
+  }
+  if (!isReversing) return (speed * speed) / (2 * numbers[CHARACTER_FACT_NUMBER.GRIP]);
+  const values = source.character.controller?.config?.values;
+  const crouch = state.isCrouching ? readConfigNumber(values, 'crouchingMultiplier', 0) + 1 : 1;
+  const acceleration = readConfigNumber(values, 'accumulateVeloPerInterval', 0) * crouch;
+  if (acceleration <= 0) return 0;
+  return (speed * speed) / (2 * acceleration) + (speed * shownStep[1]) / 2;
+};
+
 /**
  * Writes a character's state into the graph's Facts the source binds (before the graph's rows
  * run), the events the shown step clock reached into its triggers.
@@ -236,6 +337,11 @@ export const writeCharacterFacts = (
   // A source that doesn't write a step's length leaves 0: the time then counts frames
   shownStep[1] = 0;
   const hasClock = readPresentationStep(world, shownStep);
+  // The grip's observation counts on the shown step clock, else on the frames' advances
+  numbers[CHARACTER_FACT_NUMBER.TIME] =
+    hasClock && shownStep[1] > 0
+      ? shownStep[0] * shownStep[1]
+      : numbers[CHARACTER_FACT_NUMBER.TIME] + numbers[CHARACTER_FACT_NUMBER.DELTA];
   const yaw = state.charRotation ?? 0;
 
   const velocity = state.relVelocity ?? state.velocity;
@@ -262,12 +368,21 @@ export const writeCharacterFacts = (
     slots[FACT.intentAngle] >= 0 ||
     slots[FACT.intentAmount] >= 0 ||
     slots[FACT.intentForward] >= 0 ||
-    slots[FACT.intentLeft] >= 0
+    slots[FACT.intentLeft] >= 0 ||
+    slots[FACT.stopDistance] >= 0 ||
+    slots[FACT.targetSpeed] >= 0
   ) {
     // The world move and the move along the facing, as the controller adds them
     const ix = intent ? intent.moveX + intent.moveForward * cos : 0;
     const iz = intent ? intent.moveZ - intent.moveForward * sin : 0;
     const amount = Math.sqrt(ix * ix + iz * iz);
+    if (slots[FACT.stopDistance] >= 0) {
+      const isReversing = ix * vx + iz * vz < 0;
+      values[slots[FACT.stopDistance]] = readStopDistance(source, state, speed, isReversing);
+    }
+    if (slots[FACT.targetSpeed] >= 0) {
+      values[slots[FACT.targetSpeed]] = readTargetSpeed(source, state, amount > 1 ? 1 : amount);
+    }
     if (slots[FACT.intentAngle] >= 0) {
       values[slots[FACT.intentAngle]] = amount > 0 ? angleToFacing(ix, iz, yaw) : 0;
     }
@@ -281,6 +396,10 @@ export const writeCharacterFacts = (
       values[slots[FACT.intentLeft]] = (-ix * sin - iz * cos) * scale;
   }
 
+  if (slots[FACT.turnsToMove] >= 0) {
+    const turns = controller?.config?.values.turnToMoveDirection;
+    values[slots[FACT.turnsToMove]] = turns === true ? 1 : 0;
+  }
   if (slots[FACT.yawRate] >= 0) values[slots[FACT.yawRate]] = state.yawRate ?? 0;
   if (slots[FACT.isGrounded] >= 0) values[slots[FACT.isGrounded]] = state.isGrounded ? 1 : 0;
   if (slots[FACT.isRunning] >= 0) values[slots[FACT.isRunning]] = state.isRunning ? 1 : 0;
