@@ -31,6 +31,8 @@ export type BaselineEntry = {
   pathHashes?: Record<string, string>;
   pathSteps?: number;
   probeConfig?: string;
+  /** Each recorded channel's events over the probe's steps (`SceneVerifyConfig.events`, p379) */
+  eventCounts?: Record<string, number>;
   /** File name in the baseline folder */
   snapshot?: string;
   /** The page shot's (`PageShotSettings`), in the baseline folder */
@@ -90,6 +92,7 @@ export type RunResult = {
   pathHashes?: Record<string, string>;
   pathSteps?: number;
   probeConfig?: string;
+  eventCounts?: Record<string, number>;
   snapshotFile?: string;
   pageShotFile?: string;
   systemOrder?: TestBridgeSystemOrder;
@@ -242,6 +245,7 @@ export const recordBaseline = (opts: {
         pathSteps: r.pathSteps,
       });
     }
+    if (r.eventCounts) entry.eventCounts = r.eventCounts;
     if (r.systemOrder) entry.systemOrder = r.systemOrder;
     if (r.tabOrder) entry.tabOrder = r.tabOrder;
     if (r.axe) entry.axe = r.axe;

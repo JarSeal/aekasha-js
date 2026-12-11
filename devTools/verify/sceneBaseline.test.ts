@@ -131,7 +131,7 @@ describe('recordBaseline', () => {
       ...extra,
     }) as RunResult;
 
-  it('merges the passed and new runs, copies their snapshots and page shots and marks them recorded', () => {
+  it('merges the passed and new runs, copies their snapshots and page shots, keeps their event counts and marks them recorded', () => {
     const paths = getResultPaths('webgl', TMP);
     file(path.relative(TMP, path.join(paths.lastRunDir, 'a.workerSab.png')), 'png');
     file(path.relative(TMP, path.join(paths.lastRunDir, 'a.workerSab.page.png')), 'page');
@@ -141,6 +141,7 @@ describe('recordBaseline', () => {
         hash: 'h',
         steps: 600,
         probeConfig: 'P',
+        eventCounts: { 'animation.notify': 7, 'app.footstepCount': 7 },
         snapshotFile: 'a.workerSab.png',
         pageShotFile: 'a.workerSab.page.png',
       }),
@@ -159,6 +160,7 @@ describe('recordBaseline', () => {
         hash: 'h',
         steps: 600,
         probeConfig: 'P',
+        eventCounts: { 'animation.notify': 7, 'app.footstepCount': 7 },
         snapshot: 'a.workerSab.png',
         pageShot: 'a.workerSab.page.png',
       },

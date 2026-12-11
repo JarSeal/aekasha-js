@@ -437,7 +437,7 @@ Sections (each stopped for review):
 4. **The sound stand-in** — done. The WebAudio blip at the notify's `weight`, behind a "Sound on" button
    (the kit's `createButton` on the HUD), every stand-in marked `// SOUND SYSTEM: …`, the scene
    file's header saying it's the sound example later.
-5. **The scene runner's event counts**: an init script's `window.__AEK_TEST_EVENTS__` (the
+5. **The scene runner's event counts** — done. An init script's `window.__AEK_TEST_EVENTS__` (the
    channels), recorded by the bridge from its install (`TEST_BRIDGE_VERSION` 11); a scene's
    `events` setting (`{ channels, reason }`, `scenes.config.ts`) takes the records after the probe
    and keeps each channel's count in its baseline entry, a changed count failing on `MAIN_THREAD`
@@ -542,6 +542,28 @@ As built:
   ramps counted from an init script: none before the press, the button `aria-pressed` after it,
   then a blip per foot notify (14 of 14), the walk's at 0.233 (its weight 0.93) and the jog's at
   0.172 (0.69); a `loadScene` of another scene removes the button; no error.
+- **Section 5, the scene runner's event counts**: the bridge (`TEST_BRIDGE_VERSION` 11) reads
+  `window.__AEK_TEST_EVENTS__` at its install (`_dbg__TestBridgeEvents.ts`' `installTestEvents`,
+  right after the input script's) and records those channels from then on, before the first load.
+  The runner: `SceneVerifyConfig.events` (`{ channels, reason }`); the init script sets the
+  global in the debug configurations only (prod test mode has no probe to stop at, so its counts
+  would be the settle's); after the probe and the character paths, `compareEventCountsAsync`
+  (`sceneRun.ts`) takes the records and hands them to the pure `sceneEvents.ts`: `countEvents`
+  (per channel, in the setting's order, 0 for a silent one) and `compareEventCounts` (a note with
+  the counts; a channel that told nothing warns; lost records fail; against the baseline entry at
+  the same probe steps, a changed count fails when the probe ran on `MAIN_THREAD`, else a note; a
+  missing count, other steps or no counts are `no baseline` notes, so the run is NEW). The entry
+  it compares with is `getComparedEntry`'s, now shared with the hashes (the run's own, Firefox's
+  Chromium's, none while recording). `BaselineEntry.eventCounts` and `RunResult.eventCounts`,
+  recorded by `recordBaseline` (no format bump: an optional field). Tests: `sceneEvents.test.ts`,
+  `sceneBaseline.test.ts`' recording; `yarn test` 7,021. The example's entry: `probeSteps` 300 and
+  the channels `animation.notify`, `character.stepEvent`, `app.footstepCount`. Checked in the
+  Windows Chrome (WebGPU): `--update`, then a run: every debug configuration counted
+  `animation.notify` 4, `character.stepEvent` 6 (the state entries, the take-off and the
+  landing), `app.footstepCount` 4, the worker targets' too, and passed against the recording.
+  The scene is new on this branch, so its baseline was recorded here (`main` has none). The
+  docs: `devTools/verify/CLAUDE.md` (the scene runner), `src/_engine/debug/CLAUDE.md` (the test
+  bridge), `kernel/events/CLAUDE.md` (Debugging).
 
 ### Phase 5: Hub and docs
 

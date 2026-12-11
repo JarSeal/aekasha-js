@@ -10,7 +10,7 @@ const TEST_BRIDGE_QUERY_PARAM = 'aekTest';
  * bridge's and the scene runner's.
  * @internal
  */
-export const TEST_BRIDGE_VERSION = 10;
+export const TEST_BRIDGE_VERSION = 11;
 
 /**
  * Key events the bridge dispatches right before fixed physics steps of the first scene's world
@@ -234,7 +234,8 @@ export type AekTestBridge = {
    * shown (measuring off) */
   markStatsPanels: () => Promise<TestBridgeDebuggerRoot>;
   // p379 Phase 3
-  /** The engine events' recorder, so a scene runner variant counts events (footsteps) */
+  /** The engine events' recorder, so the scene runner counts a scene's events (its footsteps).
+   * `window.__AEK_TEST_EVENTS__` starts it at the install. */
   events: {
     /** Records these channels' events from now on (by name: one not made yet is made, so it may
      * be called before the first load), the others no more; `[]` stops. What's recorded and not
@@ -250,6 +251,9 @@ declare global {
     __AEK_TEST__?: AekTestBridge;
     /** The runner's input script ({@link TestBridgeInputScript}), read when the bridge installs */
     __AEK_TEST_INPUT__?: TestBridgeInputScript;
+    /** The engine event channels the bridge records from its install (as `events.record`, so the
+     * first load's events are taken too): the runner's init script sets it */
+    __AEK_TEST_EVENTS__?: string[];
   }
 }
 

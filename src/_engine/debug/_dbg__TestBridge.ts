@@ -27,7 +27,7 @@ import type { PhysicsProbeReport } from '../features/physics/PhysicsProbeTypes';
 import { encodeRGBA8PNG } from './_dbg__PNGEncoder';
 import { getCharacterPaths, installTestInput } from './_dbg__TestBridgeInput';
 import { testBridgeDebugger } from './_dbg__TestBridgeDebugger';
-import { testBridgeEvents } from './_dbg__TestBridgeEvents';
+import { installTestEvents, testBridgeEvents } from './_dbg__TestBridgeEvents';
 import { TEST_BRIDGE_VERSION, type AekTestBridge, type TestBridgeSystemOrder } from './TestBridge';
 
 const DEFAULT_TIMEOUT_MS = 60_000;
@@ -174,6 +174,7 @@ export const _installTestBridge = () => {
   if (window.__AEK_TEST__) return;
   useTestClock();
   installTestInput(window.__AEK_TEST_INPUT__ ?? null);
+  installTestEvents(window.__AEK_TEST_EVENTS__ ?? null);
   // Installed before the first load (Boot.ts), for the page's life
   addSceneHooks({
     loadStart: () => {
