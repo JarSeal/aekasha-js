@@ -76,6 +76,45 @@ describe("an instance's mount", () => {
     expect([...values.subarray(0, 5)]).toEqual([0, 0, 0, Math.PI / 2, 1]);
   });
 
+  test("a character's body binds once its controller is on it, then mounts on its height", async () => {
+    const { setAnimationGraphAsync } = await import('./graph/AnimGraphApi');
+    const graph = {
+      facts: {},
+      layers: [
+        { name: 'base', entry: 'idle', states: [{ name: 'idle', motion: { slot: 'idle' } }] },
+      ],
+    };
+    // A JSON character's: its root named, its CHARACTER not there yet
+    const { attachAnimationGraphAsync } = await import('./graph/AnimGraphApi');
+    expect(
+      await attachAnimationGraphAsync(entityId, graph, { clips: { idle: 'idle' } }, entityId)
+    ).toBe(true);
+    // createCharacter's component, before the controller kind put itself on it
+    const char = { id: 'walker', entityId } as unknown as CharacterObject;
+    world.addComponent(entityId, ComponentType.CHARACTER, char);
+    animationSystem(world, 0.1);
+    expect(data.graph!.characterRoot).toBe(entityId);
+    expect(data.presentation).toBeUndefined();
+    (char as { controller?: unknown }).controller = character(1.8).controller;
+    animationSystem(world, 0.1);
+    expect(data.graph!.characterRoot).toBe(-1);
+    expect(data.presentation!.values[1]).toBeCloseTo(-0.9);
+    world.removeComponent(entityId, ComponentType.CHARACTER);
+
+    // In code: a character given without its controller waits for it the same way
+    const bare = { id: 'coded', entityId } as unknown as CharacterObject;
+    world.addComponent(entityId, ComponentType.CHARACTER, bare);
+    expect(
+      await setAnimationGraphAsync(entityId, graph, { clips: { idle: 'idle' }, character: bare })
+    ).toBe(true);
+    expect(data.graph!.characterRoot).toBe(entityId);
+    (bare as { controller?: unknown }).controller = character(1.6).controller;
+    animationSystem(world, 0.1);
+    expect(data.graph!.characterRoot).toBe(-1);
+    expect(data.presentation!.values[1]).toBeCloseTo(-0.8);
+    world.removeComponent(entityId, ComponentType.CHARACTER);
+  });
+
   test('refuses an entity without an animated instance', () => {
     expect(setAnimationMount(meshId, {})).toBe(false);
     expect(warn).toHaveBeenCalledWith(

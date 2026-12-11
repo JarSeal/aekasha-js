@@ -26,6 +26,9 @@ describe('a clip’s root motion', () => {
     expect(motion.speed).toBeCloseTo(2);
     // A quarter turn about y, +z towards +x: left
     expect(motion.turn).toBeCloseTo(Math.PI / 2);
+    // From its start (0, 0) to its end (1, 1): a diagonal
+    expect(motion.directionX).toBeCloseTo(Math.SQRT1_2);
+    expect(motion.directionZ).toBeCloseTo(Math.SQRT1_2);
     expect(getClipRootMotion(stride, rig)).toBe(motion);
   });
 
@@ -47,7 +50,7 @@ describe('a clip’s root motion', () => {
 
   test('a clip without a track on a top bone has none', () => {
     const motion = getClipRootMotion(walk, rig);
-    expect(motion).toMatchObject({ distance: 0, speed: 0, turn: 0 });
+    expect(motion).toMatchObject({ distance: 0, speed: 0, turn: 0, directionX: 0, directionZ: 0 });
     expect(at(() => readRootDistance(motion), 0.5)).toBe(0);
     expect(at(() => findRootDistanceTime(motion), 0.5)).toBe(0);
   });

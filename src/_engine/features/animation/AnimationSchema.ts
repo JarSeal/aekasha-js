@@ -6,11 +6,13 @@ import {
   type AnimFactDef,
   type AnimGraphDef,
   type AnimLayerDef,
+  type AnimOrientationWarpDef,
   type AnimPhraseDef,
   type AnimPhraseStartDef,
   type AnimPhraseStopDef,
   type AnimSpeedMatchDef,
   type AnimStateDef,
+  type AnimStrideWarpDef,
   type AnimTransitionDef,
   type BoneMaskEntry,
   type ClipSetDef,
@@ -381,6 +383,71 @@ const LAYER_SHAPE = {
     .describe('Its Transition table: the rows tried by priority, then in order.'),
 } satisfies Record<keyof AnimLayerDef, z.ZodType>;
 
+/** A pose modifier's weight: a number or a Fact's or Var's name */
+const modifierWeight = z
+  .union([z.number().min(0).max(1), z.string().min(1)])
+  .optional()
+  .describe(
+    "How much of it applies, 0-1: a number or a numeric or boolean Fact's or Var's name (default 1; 0 skips it)."
+  );
+
+const STRIDE_WARP_SHAPE = {
+  type: z.literal('STRIDE_WARP'),
+  /** How much of the stride it takes. */
+  weight: modifierWeight,
+  /** The layer whose speed matches it reads. */
+  layer: name(
+    "The layer whose AnimStates' speed matches it reads (default the base). One a layer."
+  ).optional(),
+  /** The stride ratio's range. */
+  clamp: z
+    .tuple([z.number().positive(), z.number().positive()])
+    .optional()
+    .describe(
+      "The stride ratio's range, [min, max], 0 < min ≤ 1 ≤ max (default [0.5, 1.5]); past it the rate leaves its match clamp."
+    ),
+} satisfies Record<keyof AnimStrideWarpDef, z.ZodType>;
+
+const ORIENTATION_WARP_SHAPE = {
+  type: z.literal('ORIENTATION_WARP'),
+  /** How much of the angle it turns. */
+  weight: modifierWeight,
+  /** The layer whose clips' direction it turns from. */
+  layer: name("The layer whose clips' direction it turns from (default the base).").optional(),
+  /** The move in the facing's frame. */
+  direction: z
+    .strictObject({
+      /** The move's leftward part: a numeric Fact's or Var's name. */
+      left: name("The move's leftward part: a numeric Fact's or Var's name (velocityLeft)."),
+      /** The move's forward part: a numeric Fact's or Var's name. */
+      forward: name("The move's forward part: a numeric Fact's or Var's name (velocityForward)."),
+    })
+    .describe("The move in the facing's frame, from two numeric Facts or Vars."),
+  /** The largest turn, degrees. */
+  maxAngle: z
+    .number()
+    .positive()
+    .max(180)
+    .optional()
+    .describe('The largest turn, degrees, 0-180 (default 45).'),
+} satisfies Record<keyof AnimOrientationWarpDef, z.ZodType>;
+
+/** A pose modifier (`AnimModifierDef`) */
+const AnimModifierSchema = z
+  .discriminatedUnion('type', [
+    z
+      .strictObject(STRIDE_WARP_SHAPE)
+      .describe(
+        "STRIDE_WARP: the legs' stride scaled by what the speed match's clamp left over, the pelvis lowered to keep the feet down (roles HIPS and each side's UPPER_LEG, LOWER_LEG, FOOT)."
+      ),
+    z
+      .strictObject(ORIENTATION_WARP_SHAPE)
+      .describe(
+        'ORIENTATION_WARP: the hips and legs turned toward the move from the direction the clips travel, the spine turned back so the chest keeps the facing (roles HIPS, SPINE_1, and SPINE_2 and SPINE_3 when mapped).'
+      ),
+  ])
+  .describe("A pose modifier, run on the layers' pose before the bones are written.");
+
 const GRAPH_SHAPE = {
   /** The Facts by name. */
   facts: z.record(z.string(), AnimFactSchema).describe('The Facts by name: what the game gives.'),
@@ -413,6 +480,11 @@ const GRAPH_SHAPE = {
     .array(z.strictObject(LAYER_SHAPE))
     .min(1)
     .describe('The Body layers, the base first (every bone, OVERRIDE).'),
+  /** The pose modifiers, in the order they run. */
+  modifiers: z
+    .array(AnimModifierSchema)
+    .optional()
+    .describe("The pose modifiers, in the order they run on the layers' pose (bones by role)."),
 } satisfies Record<keyof AnimGraphDef, z.ZodType>;
 
 /**

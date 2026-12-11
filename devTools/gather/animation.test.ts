@@ -6,6 +6,7 @@ import type { AnimationManifest } from '../../src/_engine/schemas/AnimationManif
 import { gatherSceneData } from '../gatherAppData';
 import {
   getAnimGraphErrors,
+  getAnimGraphRoles,
   getCharacterAnimationProblems,
   getClipSetErrors,
   getRigErrors,
@@ -108,7 +109,14 @@ describe('the checks against an import’s animation manifest', () => {
       mannequin: { __animation: manifest },
       noManifest: {},
     },
-    animGraphs: { walkRun: GRAPH },
+    animGraphs: {
+      walkRun: GRAPH,
+      warped: {
+        ...GRAPH,
+        masks: {},
+        modifiers: [{ type: 'ORIENTATION_WARP', direction: { left: 'speed', forward: 'speed' } }],
+      },
+    },
     clipSets: {
       base: { id: 'base', importId: 'library', clips: { idle: 'Idle', walk: 'Walk' } },
       idleOnly: { id: 'idleOnly', importId: 'library', clips: { idle: 'Idle' } },
@@ -186,6 +194,22 @@ describe('the checks against an import’s animation manifest', () => {
     ]);
     expect(check({ graph: 'walkRun', clipSets: ['base'] }, { mesh: 'library' }).warnings).toEqual([
       'animation: "library" has no *.rig.json, so the graph\'s mask roles (SPINE_1) name no bone',
+    ]);
+    // A pose modifier's roles: the attach would refuse the graph
+    expect(check({ graph: 'warped', clipSets: ['base'] })).toEqual({
+      errors: [
+        'animation: the rig "mannequinRig" of "mannequin" has no bone for the role(s) HIPS, SPINE_1 the graph\'s pose modifiers need',
+      ],
+      warnings: [],
+    });
+    expect(check({ graph: 'warped', clipSets: ['base'] }, { mesh: 'library' }).errors).toEqual([
+      'animation: "library" has no *.rig.json, so the graph\'s pose modifiers find none of their roles (HIPS, SPINE_1)',
+    ]);
+    expect(getAnimGraphRoles(reg.animGraphs.warped)).toEqual([
+      'HIPS',
+      'SPINE_1',
+      'SPINE_2',
+      'SPINE_3',
     ]);
   });
 });

@@ -124815,7 +124815,7 @@
     },
     "humanoidLocomotion": {
       "name": "Humanoid locomotion",
-      "description": "The toolkit's locomotion for a character with the humanoid roles, driven by its body: idle with its variants; move, a 2D blend space over the body's velocity in its facing's frame (velocityLeft, velocityForward) with the walk ring, the jog ring and the sprint at their clips' root velocities, in the sync group feet and speed matched to the body's speed. Its clip sets are humanoidLocomotion (the UAL library: the Ækasha and UAL mannequins) and humanoidLocomotionMpfb (the MPFB human), whose foot plants are sync markers and notifies at the feet's roles (footL, footR) for footstep sounds and decals.",
+      "description": "The toolkit's locomotion for a character with the humanoid roles, driven by its body: idle with its variants; move, a 2D blend space over the body's velocity in its facing's frame (velocityLeft, velocityForward) with the walk ring, the jog ring and the sprint at their clips' root velocities, in the sync group feet and speed matched to the body's speed. Its pose modifiers: a STRIDE_WARP takes up the speed the match's clamp leaves (past the walk, under it, a scaled visual), and an ORIENTATION_WARP turns the hips and legs toward the body's move where the blend's clips travel another way, the chest keeping the facing. Its clip sets are humanoidLocomotion (the UAL library: the Ækasha and UAL mannequins) and humanoidLocomotionMpfb (the MPFB human), whose foot plants are sync markers and notifies at the feet's roles (footL, footR) for footstep sounds and decals.",
       "facts": {
         "speed": {
           "type": "NUMBER"
@@ -124997,6 +124997,18 @@
               "kind": "INERTIALIZE"
             }
           ]
+        }
+      ],
+      "modifiers": [
+        {
+          "type": "STRIDE_WARP"
+        },
+        {
+          "type": "ORIENTATION_WARP",
+          "direction": {
+            "left": "velocityLeft",
+            "forward": "velocityForward"
+          }
         }
       ],
       "id": "humanoidLocomotion",

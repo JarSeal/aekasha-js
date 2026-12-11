@@ -180,7 +180,11 @@ const ALLOWED_MODULES: Record<string, AllowedModule> = {
   },
   'src/_engine/features/animation/graph/AnimGraphCompile.ts': {
     reason:
-      'an animation graph’s compile, which the gather runs on each `*.animGraph.json` so its problems fail the gather with their paths (p384 G18); it imports only the graph folder’s condition, blend space and Phrase modules and the seam’s constants',
+      'an animation graph’s compile, which the gather runs on each `*.animGraph.json` so its problems fail the gather with their paths (p384 G18); it imports only the graph folder’s condition, blend space, Phrase and pose modifier compile modules and the seam’s constants',
+  },
+  'src/_engine/features/animation/graph/PoseModifierCompile.ts': {
+    reason:
+      'the pose modifiers’ bone roles (`ANIM_MODIFIER_ROLES`), which the gather checks a character’s rig against and counts in whether a scene needs its rigs (p385 L12); import-free',
   },
   'src/_engine/features/animation/graph/AnimGraphTypes.ts': {
     reason:

@@ -14,6 +14,7 @@
 //    output (the next switch's start).
 // 4. The triggers clear, read or not.
 // 5. The layers go over the base by their masks and weights (`PoseLayers.ts`).
+// 6. The pose modifiers run on the result (`PoseModifiers.ts`, p385 L12).
 // An AnimState's clips share its normalized phase: each clip's time is the phase × its duration,
 // and the phase advances at the weighted mean of the clips' rates (1 / duration), × its speed, so a
 // blend space's clips stay in step. A layer keeps ACTIVE_STATES AnimStates: a transition puts its
@@ -111,6 +112,7 @@ import {
   stopInertialization,
 } from './Inertialization';
 import { blendLayerPose, createLayerBlendScratch, LAYER_BLEND, LAYER_INPUT } from './PoseLayers';
+import { applyPoseModifiers, createPoseModifiers } from './PoseModifiers';
 
 /** How many rows a settling layer may fire in one frame (an entry state to the current one) */
 const SETTLE_ROWS = 4;
@@ -232,10 +234,14 @@ const attach: AnimGraphRuntime['attach'] = (data, def, opts) => {
     };
   });
   if (problems.size) return [...problems].join('; ');
+  const modifiers = createPoseModifiers(graph, rig, roles);
+  if (typeof modifiers === 'string') return modifiers;
   warnBuild(build);
 
+  // A character without its controller yet (its create still settling) is bound once it has it
+  const waitsForController = !!character && !character.controller;
   let characterSource: CharacterFactSource | null = null;
-  if (character) {
+  if (character && !waitsForController) {
     const { source, problems: factProblems } = createCharacterFactSource(graph, character);
     for (const problem of factProblems) lwarn(`animation graph of "${character.id}": ${problem}.`);
     characterSource = source;
@@ -243,10 +249,16 @@ const attach: AnimGraphRuntime['attach'] = (data, def, opts) => {
   const instance: AnimGraphInstance = {
     graph,
     character: characterSource,
-    characterRoot: character ? -1 : opts.characterRoot ?? -1,
+    characterRoot: waitsForController
+      ? character!.entityId
+      : character
+        ? -1
+        : opts.characterRoot ?? -1,
     values: graph.initialValues.slice(),
     stack: new Float64Array(graph.stackSize),
     layers: layers as AnimLayerInstance[],
+    modifiers: modifiers.modifiers,
+    modifierMesh: modifiers.mesh,
     morphScratch: new Float32Array(rig.restWeights.length),
     inPlace,
     clipSets,
@@ -263,7 +275,7 @@ const attach: AnimGraphRuntime['attach'] = (data, def, opts) => {
   data.player.dirty = true;
   data.graph = instance;
   // The mount: on the character's body now, or once a create binds it, else the mount as given
-  if (character) mountOnCharacter(data, character, mount);
+  if (character && !waitsForController) mountOnCharacter(data, character, mount);
   else if (mount && instance.characterRoot < 0) applyAnimationMount(data, mount);
   return null;
 };
@@ -292,9 +304,11 @@ const writePointWeights = (
   }
 };
 
-// p385 L14
+// p385 L14, L15
 /** An AnimState's speed match: the rate that moves its clips, by their blend weights, at its
- * `match` value, clamped, and the share past the clamp as its stride ratio */
+ * `match` value, clamped, and the share past the clamp as its stride ratio; with its layer's
+ * `STRIDE_WARP` at a weight, the stride ratio clamped to the warp's and the rate past its own clamp
+ * by the rest (a faster rate where the legs can't stride further) */
 const writeStateRate = (
   instance: AnimGraphInstance,
   layer: AnimLayerInstance,
@@ -314,6 +328,17 @@ const writeStateRate = (
     const { matchMin, matchMax } = state;
     rate = wanted < matchMin ? matchMin : wanted > matchMax ? matchMax : wanted;
     stride = wanted / rate;
+    const warp = layer.layer.strideWarp;
+    if (warp >= 0 && stride !== 1) {
+      const { weight, weightSlot, strideMin, strideMax } = instance.graph.modifiers[warp];
+      if ((weightSlot >= 0 ? instance.values[weightSlot] : weight) > 0) {
+        const clamped = stride < strideMin ? strideMin : stride > strideMax ? strideMax : stride;
+        if (clamped !== stride) {
+          stride = clamped;
+          rate = wanted / stride;
+        }
+      }
+    }
   }
   layer.stateRates[stateIndex] = rate;
   layer.strideRatios[stateIndex] = stride;
@@ -765,6 +790,7 @@ const evaluate: AnimGraphRuntime['evaluate'] = (
     layerScratch.input[LAYER_INPUT.WEIGHT] = weight;
     blendLayerPose(data.pose, layer.pose, layer.reference, layer.mask, mode, parents, layerScratch);
   }
+  if (instance.modifierMesh) applyPoseModifiers(instance, data.pose, parents);
   return true;
 };
 

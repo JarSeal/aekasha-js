@@ -22,6 +22,10 @@ export type ClipRootMotion = {
   readonly speed: number;
   /** The yaw at the end less the start, unwrapped, radians. */
   readonly turn: number;
+  /** The direction from its start to its end on the ground (x, z), a unit vector; 0, 0 for a
+   * clip that ends within 1 cm of its start (an idle, a turn in place). */
+  readonly directionX: number;
+  readonly directionZ: number;
   /** The translation track's key times, seconds from the clip's start (empty without one). */
   readonly times: Float32Array;
   /** The ground path's length from the first key to each key. */
@@ -45,11 +49,16 @@ const NONE: ClipRootMotion = {
   distance: 0,
   speed: 0,
   turn: 0,
+  directionX: 0,
+  directionZ: 0,
   times: EMPTY,
   distances: EMPTY,
   yawTimes: EMPTY,
   yaws: EMPTY,
 };
+
+/** A ground path ending closer to its start than this (metres) has no direction */
+const MIN_TRAVEL = 0.01;
 
 const cache = new WeakMap<ArrayBuffer, WeakMap<AnimationRig, ClipRootMotion>>();
 
@@ -98,6 +107,8 @@ const readMotion = (buffer: ArrayBuffer, rig: AnimationRig): ClipRootMotion => {
   );
   let times = EMPTY;
   let distances = EMPTY;
+  let directionX = 0;
+  let directionZ = 0;
   if (translation && translation.times.length > 1) {
     const { values } = translation;
     const count = translation.times.length;
@@ -109,6 +120,13 @@ const readMotion = (buffer: ArrayBuffer, rig: AnimationRig): ClipRootMotion => {
       const dz = values[k * 3 + 2] - values[(k - 1) * 3 + 2];
       distance += Math.sqrt(dx * dx + dz * dz);
       distances[k] = distance;
+    }
+    const travelX = values[(count - 1) * 3] - values[0];
+    const travelZ = values[(count - 1) * 3 + 2] - values[2];
+    const travel = Math.sqrt(travelX * travelX + travelZ * travelZ);
+    if (travel >= MIN_TRAVEL) {
+      directionX = travelX / travel;
+      directionZ = travelZ / travel;
     }
   }
   let yawTimes = EMPTY;
@@ -129,6 +147,8 @@ const readMotion = (buffer: ArrayBuffer, rig: AnimationRig): ClipRootMotion => {
     distance,
     speed: duration > 0 ? distance / duration : 0,
     turn: yaws.length ? yaws[yaws.length - 1] : 0,
+    directionX,
+    directionZ,
     times,
     distances,
     yawTimes,

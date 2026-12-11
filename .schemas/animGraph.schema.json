@@ -29,8 +29,11 @@
     "layers": {
       "$ref": "#/definitions/__schema37"
     },
-    "__sourcePath": {
+    "modifiers": {
       "$ref": "#/definitions/__schema86"
+    },
+    "__sourcePath": {
+      "$ref": "#/definitions/__schema103"
     }
   },
   "required": [
@@ -1237,6 +1240,179 @@
       "minimum": 0
     },
     "__schema86": {
+      "description": "The pose modifiers, in the order they run on the layers' pose (bones by role).",
+      "allOf": [
+        {
+          "$ref": "#/definitions/__schema87"
+        }
+      ]
+    },
+    "__schema87": {
+      "type": "array",
+      "items": {
+        "oneOf": [
+          {
+            "$ref": "#/definitions/__schema88"
+          },
+          {
+            "$ref": "#/definitions/__schema95"
+          }
+        ],
+        "description": "A pose modifier, run on the layers' pose before the bones are written."
+      }
+    },
+    "__schema88": {
+      "type": "object",
+      "properties": {
+        "type": {
+          "$ref": "#/definitions/__schema89"
+        },
+        "weight": {
+          "$ref": "#/definitions/__schema90"
+        },
+        "layer": {
+          "$ref": "#/definitions/__schema92"
+        },
+        "clamp": {
+          "$ref": "#/definitions/__schema93"
+        }
+      },
+      "required": [
+        "type"
+      ],
+      "additionalProperties": false,
+      "description": "STRIDE_WARP: the legs' stride scaled by what the speed match's clamp left over, the pelvis lowered to keep the feet down (roles HIPS and each side's UPPER_LEG, LOWER_LEG, FOOT)."
+    },
+    "__schema89": {
+      "type": "string",
+      "const": "STRIDE_WARP"
+    },
+    "__schema90": {
+      "description": "How much of it applies, 0-1: a number or a numeric or boolean Fact's or Var's name (default 1; 0 skips it).",
+      "allOf": [
+        {
+          "$ref": "#/definitions/__schema91"
+        }
+      ]
+    },
+    "__schema91": {
+      "anyOf": [
+        {
+          "type": "number",
+          "minimum": 0,
+          "maximum": 1
+        },
+        {
+          "type": "string",
+          "minLength": 1
+        }
+      ]
+    },
+    "__schema92": {
+      "type": "string",
+      "minLength": 1,
+      "description": "The layer whose AnimStates' speed matches it reads (default the base). One a layer."
+    },
+    "__schema93": {
+      "description": "The stride ratio's range, [min, max], 0 < min ≤ 1 ≤ max (default [0.5, 1.5]); past it the rate leaves its match clamp.",
+      "allOf": [
+        {
+          "$ref": "#/definitions/__schema94"
+        }
+      ]
+    },
+    "__schema94": {
+      "type": "array",
+      "items": [
+        {
+          "type": "number",
+          "exclusiveMinimum": 0
+        },
+        {
+          "type": "number",
+          "exclusiveMinimum": 0
+        }
+      ],
+      "minItems": 2,
+      "maxItems": 2,
+      "additionalItems": false
+    },
+    "__schema95": {
+      "type": "object",
+      "properties": {
+        "type": {
+          "$ref": "#/definitions/__schema96"
+        },
+        "weight": {
+          "$ref": "#/definitions/__schema90"
+        },
+        "layer": {
+          "$ref": "#/definitions/__schema97"
+        },
+        "direction": {
+          "$ref": "#/definitions/__schema98"
+        },
+        "maxAngle": {
+          "$ref": "#/definitions/__schema101"
+        }
+      },
+      "required": [
+        "type",
+        "direction"
+      ],
+      "additionalProperties": false,
+      "description": "ORIENTATION_WARP: the hips and legs turned toward the move from the direction the clips travel, the spine turned back so the chest keeps the facing (roles HIPS, SPINE_1, and SPINE_2 and SPINE_3 when mapped)."
+    },
+    "__schema96": {
+      "type": "string",
+      "const": "ORIENTATION_WARP"
+    },
+    "__schema97": {
+      "type": "string",
+      "minLength": 1,
+      "description": "The layer whose clips' direction it turns from (default the base)."
+    },
+    "__schema98": {
+      "type": "object",
+      "properties": {
+        "left": {
+          "$ref": "#/definitions/__schema99"
+        },
+        "forward": {
+          "$ref": "#/definitions/__schema100"
+        }
+      },
+      "required": [
+        "left",
+        "forward"
+      ],
+      "additionalProperties": false,
+      "description": "The move in the facing's frame, from two numeric Facts or Vars."
+    },
+    "__schema99": {
+      "type": "string",
+      "minLength": 1,
+      "description": "The move's leftward part: a numeric Fact's or Var's name (velocityLeft)."
+    },
+    "__schema100": {
+      "type": "string",
+      "minLength": 1,
+      "description": "The move's forward part: a numeric Fact's or Var's name (velocityForward)."
+    },
+    "__schema101": {
+      "description": "The largest turn, degrees, 0-180 (default 45).",
+      "allOf": [
+        {
+          "$ref": "#/definitions/__schema102"
+        }
+      ]
+    },
+    "__schema102": {
+      "type": "number",
+      "exclusiveMinimum": 0,
+      "maximum": 180
+    },
+    "__schema103": {
       "type": "string",
       "description": "Set by the gatherer: the JSON file the asset came from. Not written by hand."
     }

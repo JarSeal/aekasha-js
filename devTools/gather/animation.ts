@@ -7,8 +7,8 @@
  * bones and a clip set's clips, markers and notifies are checked against its skeleton and clips.
  * The scene pass writes the graphs and clip sets a scene lists (its characters' appended by
  * `sceneCharacters.ts`) in place of their ids, appends the sets' imports to `importedAssets`, and
- * writes `rigs`: the rig of each import the scene then lists, when its graphs' masks or its sets'
- * notifies name a role.
+ * writes `rigs`: the rig of each import the scene then lists, when its graphs' masks or pose
+ * modifiers or its sets' notifies name a role.
  */
 import {
   type AnimGraphAsset,
@@ -24,6 +24,7 @@ import {
 } from '../../src/_engine/schemas';
 import { BONE_ROLES } from '../../src/_engine/features/animation/graph/AnimGraphTypes';
 import { compileAnimGraph } from '../../src/_engine/features/animation/graph/AnimGraphCompile';
+import { ANIM_MODIFIER_ROLES } from '../../src/_engine/features/animation/graph/PoseModifierCompile';
 import type { AnimationManifest } from '../../src/_engine/schemas/AnimationManifestSchema';
 import {
   claimIds,
@@ -171,7 +172,7 @@ export const getAnimGraphSlots = (graph: SceneAnimGraphDef): readonly string[] |
 };
 
 /** The roles a graph's Bone masks name */
-export const getAnimGraphRoles = (graph: SceneAnimGraphDef) => [
+export const getAnimGraphMaskRoles = (graph: SceneAnimGraphDef) => [
   ...new Set(
     Object.values(graph.masks ?? {}).flatMap((mask) =>
       mask.flatMap((entry) => (entry.role ? [entry.role] : []))
@@ -179,11 +180,32 @@ export const getAnimGraphRoles = (graph: SceneAnimGraphDef) => [
   ),
 ];
 
+/** The roles a graph's pose modifiers read (p385 L12): the ones they need, and the ones they use
+ * when the rig has them */
+export const getAnimGraphModifierRoles = (graph: SceneAnimGraphDef) => {
+  const required = new Set<string>();
+  const optional = new Set<string>();
+  for (const { type } of graph.modifiers ?? []) {
+    const roles = ANIM_MODIFIER_ROLES[type];
+    if (!roles) continue;
+    for (const role of roles.required) required.add(role);
+    for (const role of roles.optional) optional.add(role);
+  }
+  return { required: [...required], optional: [...optional] };
+};
+
+/** Every role a graph names: its Bone masks' and its pose modifiers' */
+export const getAnimGraphRoles = (graph: SceneAnimGraphDef) => {
+  const { required, optional } = getAnimGraphModifierRoles(graph);
+  return [...new Set([...getAnimGraphMaskRoles(graph), ...required, ...optional])];
+};
+
 /**
  * What's wrong with a character's `animation` (p384 G19): a graph or clip set no JSON has, a
  * visual that isn't an imported asset (its group is the animated instance), a clip slot of the
- * graph none of its sets fills (errors); a Bone mask role its visual's import's rig lacks, or no
- * rig at all (warnings: the mask leaves the bone out).
+ * graph none of its sets fills, a role a pose modifier needs that its visual's import's rig lacks,
+ * or no rig at all then (errors: the attach refuses the graph); a Bone mask role the rig lacks, or
+ * no rig (warnings: the mask leaves the bone out).
  * @internal
  */
 export const getCharacterAnimationProblems = (
@@ -220,10 +242,19 @@ export const getCharacterAnimationProblems = (
       `${where}animation.clipSets: no clip set fills the graph "${animation.graph}"'s slot(s) ${missing.join(', ')}`
     );
   }
-  const roles = getAnimGraphRoles(graph);
-  if (roles.length && importId !== undefined) {
+  const roles = getAnimGraphMaskRoles(graph);
+  const modifierRoles = getAnimGraphModifierRoles(graph).required;
+  if ((roles.length || modifierRoles.length) && importId !== undefined) {
     const rigId = reg.rigsByImport[importId];
     const rigRoles = rigId ? reg.rigs[rigId].roles : {};
+    const needed = modifierRoles.filter((role) => !(role in rigRoles));
+    if (needed.length) {
+      errors.push(
+        rigId
+          ? `${where}animation: the rig "${rigId}" of "${importId}" has no bone for the role(s) ${needed.join(', ')} the graph's pose modifiers need`
+          : `${where}animation: "${importId}" has no *.rig.json, so the graph's pose modifiers find none of their roles (${needed.join(', ')})`
+      );
+    }
     const lacking = roles.filter((role) => !(role in rigRoles));
     if (lacking.length) {
       warnings.push(
@@ -361,8 +392,8 @@ const resolveRigs = ({ ctx, reg, scene }: SceneRun) => {
 /**
  * The scene pass (after the characters, before the imports): the graphs and clip sets the scene
  * lists, each once, in place of their ids (an unknown id fails the gather), the sets' imports
- * appended to `importedAssets`, and, when one of its graphs names a Bone mask role or one of its
- * sets' notifies a bone by role, `rigs`: the rig of each import the scene then lists. Not
+ * appended to `importedAssets`, and, when one of its graphs names a Bone mask role or has a pose
+ * modifier or one of its sets' notifies a bone by role, `rigs`: the rig of each import the scene then lists. Not
  * otherwise: the data is in the first download, and a graph without a role reads none (a code
  * graph's role masks in a scene without one take their `roles` from the code).
  */

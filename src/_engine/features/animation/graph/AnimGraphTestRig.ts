@@ -1,6 +1,7 @@
 // The generated character the graph's runtime tests share (`AnimGraphRuntime.test.ts`,
 // `ClipSets.test.ts`; p384 Phases 2-3): its rig and clips, an instance of it in a world, and the
-// clip lookup the tests set as the animation runtime's. Imported by tests only.
+// clip lookup the tests set as the animation runtime's; and a small humanoid with legs and a spine
+// for the pose modifiers' (`PoseModifiers.test.ts`, p385 L12). Imported by tests only.
 import * as THREE from 'three/webgpu';
 import { ComponentType } from '../../../kernel/ecs/ECSCoreComponents';
 import type { ECSWorld } from '../../../kernel/ecs/ECS';
@@ -10,6 +11,7 @@ import { createAnimationPlayer } from '../AnimationPlayer';
 import { animationRuntime } from '../AnimationRuntime';
 import { trackAnimationInstance, type AnimationRuntime } from '../AnimationSystem';
 import type { AnimationData } from '../AnimationTypes';
+import type { BoneRoleMap } from './AnimGraphTypes';
 import { CLIP_INTERPOLATION, CLIP_TRACK_PATH, writeClipBuffer } from '../ClipFormat';
 
 /**
@@ -131,31 +133,141 @@ export const GRAPH_TEST_CLIPS = {
 };
 
 /**
- * The animation runtime with the test character's clips as the import `character`'s.
+ * The test humanoid's bones by role (its names are its roles' in lower case).
+ * @internal
+ */
+export const HUMANOID_ROLES: BoneRoleMap = {
+  ROOT: 'root',
+  HIPS: 'hips',
+  SPINE_1: 'spine1',
+  SPINE_2: 'spine2',
+  SPINE_3: 'chest',
+  LEFT_UPPER_LEG: 'upperL',
+  LEFT_LOWER_LEG: 'lowerL',
+  LEFT_FOOT: 'footL',
+  RIGHT_UPPER_LEG: 'upperR',
+  RIGHT_LOWER_LEG: 'lowerR',
+  RIGHT_FOOT: 'footR',
+};
+
+/**
+ * The test humanoid's bones' indices, by name.
+ * @internal
+ */
+export const HUMANOID = {
+  root: 0,
+  hips: 1,
+  spine1: 2,
+  spine2: 3,
+  chest: 4,
+  upperL: 5,
+  lowerL: 6,
+  footL: 7,
+  upperR: 8,
+  lowerR: 9,
+  footR: 10,
+} as const;
+
+/** A rotation's track holding `degrees` about x on a bone for 1 s */
+const holding = (bone: number, degrees: number) => ({
+  target: bone,
+  path: CLIP_TRACK_PATH.ROTATION,
+  interpolation: CLIP_INTERPOLATION.LINEAR,
+  times: Float32Array.of(0, 1),
+  values: Float32Array.of(...turn(degrees, [1, 0, 0]), ...turn(degrees, [1, 0, 0])),
+});
+
+/**
+ * A humanoid (import `humanoid`), facing +z, y up, 1.1 m: root → hips (1 m up) → spine1 → spine2
+ * → chest (0.15 m apart), and each leg off the hips (0.1 m to its side, +x the left, 0.05 m down)
+ * → lower leg → foot, 0.45 m each. Its clip `walk` holds a stride for 1 s (the left foot forward,
+ * the right back, both knees bent) while its root goes 1 m forward (+z): 1 m/s.
+ * @internal
+ */
+export const GRAPH_TEST_HUMANOID: TransferableAnimation = {
+  rig: {
+    names: Object.keys(HUMANOID),
+    nodeIndices: Int32Array.from(Object.values(HUMANOID), (bone) => bone + 1),
+    parents: Int16Array.of(-1, 0, 1, 2, 3, 1, 5, 6, 1, 8, 9),
+    restTRS: Float32Array.of(
+      ...[0, 0, 0, 0, 0, 0, 1, 1, 1, 1],
+      ...[0, 1, 0, 0, 0, 0, 1, 1, 1, 1],
+      ...[0, 0.15, 0, 0, 0, 0, 1, 1, 1, 1],
+      ...[0, 0.15, 0, 0, 0, 0, 1, 1, 1, 1],
+      ...[0, 0.15, 0, 0, 0, 0, 1, 1, 1, 1],
+      ...[0.1, -0.05, 0, 0, 0, 0, 1, 1, 1, 1],
+      ...[0, -0.45, 0, 0, 0, 0, 1, 1, 1, 1],
+      ...[0, -0.45, 0, 0, 0, 0, 1, 1, 1, 1],
+      ...[-0.1, -0.05, 0, 0, 0, 0, 1, 1, 1, 1],
+      ...[0, -0.45, 0, 0, 0, 0, 1, 1, 1, 1],
+      ...[0, -0.45, 0, 0, 0, 0, 1, 1, 1, 1]
+    ),
+    morphOffsets: new Uint16Array(12),
+    restWeights: new Float32Array(0),
+  },
+  skins: [],
+  primitiveNodes: new Int16Array(0),
+  primitiveAnchors: new Int16Array(0),
+  clips: [
+    {
+      name: 'walk',
+      buffer: writeClipBuffer([
+        {
+          target: HUMANOID.root,
+          path: CLIP_TRACK_PATH.TRANSLATION,
+          interpolation: CLIP_INTERPOLATION.LINEAR,
+          times: Float32Array.of(0, 1),
+          values: Float32Array.of(0, 0, 0, 0, 0, 1),
+        },
+        holding(HUMANOID.upperL, -25),
+        holding(HUMANOID.lowerL, 15),
+        holding(HUMANOID.upperR, 20),
+        holding(HUMANOID.lowerR, 20),
+      ]),
+    },
+  ],
+  warnings: [],
+};
+
+/** The test animations by import */
+const TEST_IMPORTS: Record<string, TransferableAnimation> = {
+  character: GRAPH_TEST_CHARACTER,
+  humanoid: GRAPH_TEST_HUMANOID,
+};
+
+/**
+ * The animation runtime with the test character's clips as the import `character`'s and the test
+ * humanoid's as `humanoid`'s.
  * @internal
  */
 export const graphTestRuntime: AnimationRuntime = {
   ...animationRuntime,
   findClip: (importId, name) => {
-    const clip = GRAPH_TEST_CHARACTER.clips.find((candidate) => candidate.name === name);
-    return importId === 'character' && clip ? { animation: GRAPH_TEST_CHARACTER, clip } : null;
+    const animation = TEST_IMPORTS[importId];
+    const clip = animation?.clips.find((candidate) => candidate.name === name);
+    return clip ? { animation, clip } : null;
   },
 };
 
 /**
- * An instance of the test character (import `character`) in `world`, tracked by its animation
- * system: on a new entity, or on `entityId`, its object the root (an import's group).
+ * An instance of the test character (import `character`, or `importId`'s: `humanoid`) in `world`,
+ * tracked by its animation system: on a new entity, or on `entityId`, its object the root (an
+ * import's group).
  * @internal
  */
-export const createGraphTestInstance = (world: ECSWorld, entityId?: number) => {
+export const createGraphTestInstance = (
+  world: ECSWorld,
+  entityId?: number,
+  importId: 'character' | 'humanoid' = 'character'
+) => {
   const id = entityId ?? world.createEntity();
   const existing =
     entityId === undefined ? undefined : world.getComponent(id, ComponentType.OBJECT3D);
   const root = (existing?.value as THREE.Group | undefined) ?? new THREE.Group();
-  const { rig } = GRAPH_TEST_CHARACTER;
+  const { rig } = TEST_IMPORTS[importId];
   const bones = rig.names.map(() => new THREE.Bone());
   const instance: AnimationData = {
-    importId: 'character',
+    importId,
     root,
     rig,
     bones,
@@ -163,7 +275,7 @@ export const createGraphTestInstance = (world: ECSWorld, entityId?: number) => {
     meshEntityIds: [],
     skinFrame: root,
     pose: rig.restTRS.slice(),
-    worldMatrices: new Float32Array(64),
+    worldMatrices: new Float32Array(rig.parents.length * 16),
     morphWeights: new Float32Array(0),
     morphMeshes: [],
     pieces: [],

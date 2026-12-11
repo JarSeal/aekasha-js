@@ -96,6 +96,15 @@ const GRAPH = {
       states: [{ name: 'lean', motion: { slot: 'lean' } }],
     },
   ],
+  modifiers: [
+    { type: 'STRIDE_WARP', clamp: [0.6, 1.4] },
+    {
+      type: 'ORIENTATION_WARP',
+      weight: 'lean',
+      direction: { left: 'speed', forward: 'lean' },
+      maxAngle: 30,
+    },
+  ],
 };
 
 describe('AnimGraphAssetSchema', () => {
@@ -139,6 +148,18 @@ describe('AnimGraphAssetSchema', () => {
       'masks.both.0: Give the bone by role or by bone, one.',
       'masks.neither.0: Give the bone by role or by bone, one.',
       expect.stringMatching(/^masks\.unknown\.0\.role: Invalid option: expected one of "ROOT"/),
+    ]);
+    expect(
+      getIssues(AnimGraphAssetSchema, {
+        ...GRAPH,
+        modifiers: [
+          { type: 'ORIENTATION_WARP', direction: { left: 'speed' } },
+          { type: 'STRIDE_WARP', maxAngle: 30 },
+        ],
+      })
+    ).toEqual([
+      'modifiers.0.direction.forward: Invalid input: expected string, received undefined',
+      'modifiers.1: Unrecognized key: "maxAngle"',
     ]);
     expect(getIssues(AnimGraphAssetSchema, { ...GRAPH, layers: [] })).toEqual([
       'layers: Too small: expected array to have >=1 items',

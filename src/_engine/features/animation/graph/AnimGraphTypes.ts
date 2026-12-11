@@ -241,7 +241,8 @@ export type AnimStateDef = {
  * Fact's or Var's name, metres a second: the character's `speed`), against their speed blended
  * by their weights (each clip's root motion's, or its clip set's `speed`, × the visual's scale),
  * clamped to `clamp` (default `[0.8, 1.25]`); the share past the clamp is the stride a
- * `STRIDE_WARP` takes up. Its clips' speed under 0.05 m/s (an idle) plays at 1. × its `speed`.
+ * `STRIDE_WARP` takes up, and past the warp's own clamp the rate leaves this one. Its clips' speed
+ * under 0.05 m/s (an idle) plays at 1. × its `speed`.
  */
 export type AnimSpeedMatchDef = {
   /** The speed to match: a numeric Fact's or Var's name. */
@@ -382,6 +383,59 @@ export type AnimSyncGroupDef = {
   markers: readonly string[];
 };
 
+/**
+ * A `STRIDE_WARP` pose modifier: the legs' stride scaled where the speed match's clamp left the
+ * clips' speed short of the body's (`AnimSpeedMatchDef`), so the feet keep up without a faster
+ * rate. Each foot's distance from the hips along the direction the clips travel is scaled by its
+ * layer's stride ratio (the speed wanted over the speed played, × the modifier's weight), the
+ * pelvis lowered as far as the longer stride needs, the legs bent to the feet by a two-bone solve,
+ * the feet's heights and rotations kept. The stride ratio is clamped to `clamp`; past it the layer's
+ * rate leaves its own clamp instead (a faster rate, no sliding). Bones by role: `HIPS`, and each
+ * side's `UPPER_LEG`, `LOWER_LEG` and `FOOT`.
+ */
+export type AnimStrideWarpDef = {
+  type: 'STRIDE_WARP';
+  /** How much of the stride it takes, 0-1: a number or a numeric or boolean Fact's or Var's name
+   * (default 1; 0 skips it). */
+  weight?: number | string;
+  /** The layer whose AnimStates' speed matches it reads (default the base). One a layer. */
+  layer?: string;
+  /** The stride ratio's range, `[min, max]`, 0 < min ≤ 1 ≤ max (default `[0.5, 1.5]`). */
+  clamp?: readonly [number, number];
+};
+
+/**
+ * An `ORIENTATION_WARP` pose modifier: the hips and legs turned about the vertical toward the
+ * body's move, the spine turned back so the chest keeps the facing, so a few directions of clips
+ * look like every direction. The angle is the move's (`direction`) less the direction its layer's
+ * clips travel (their root motion's, by their weights), up to `maxAngle`, × the moving clips'
+ * share and the weight: a blend space's points at their velocities leave it what the blend misses.
+ * Bones by role: `HIPS`, `SPINE_1`, and `SPINE_2` and `SPINE_3` when the rig has them.
+ */
+export type AnimOrientationWarpDef = {
+  type: 'ORIENTATION_WARP';
+  /** How much of the angle it turns, 0-1: a number or a numeric or boolean Fact's or Var's name
+   * (default 1; 0 skips it). */
+  weight?: number | string;
+  /** The layer whose clips' direction it turns from (default the base). */
+  layer?: string;
+  /** The move in the facing's frame: two numeric Facts' or Vars' names (the character's
+   * `velocityLeft` and `velocityForward`). */
+  direction: { left: string; forward: string };
+  /** The largest turn, degrees, 0-180 (default 45). */
+  maxAngle?: number;
+};
+
+/**
+ * A pose modifier: run on the pose the layers made, in the graph's `modifiers` order, before the
+ * bones are written. Bones by role (the rig's `*.rig.json`): a rig without one the modifier needs
+ * refuses the graph.
+ */
+export type AnimModifierDef = AnimStrideWarpDef | AnimOrientationWarpDef;
+
+/** A pose modifier's type (see {@link AnimModifierDef}). */
+export type AnimModifierType = AnimModifierDef['type'];
+
 /** An animation graph: its Facts and Vars, its Bone masks and its Body layers, base first. */
 export type AnimGraphDef = {
   /** The Facts by name. */
@@ -394,4 +448,6 @@ export type AnimGraphDef = {
   syncGroups?: Readonly<Record<string, AnimSyncGroupDef>>;
   /** The Body layers, the base first. */
   layers: readonly AnimLayerDef[];
+  /** The pose modifiers, in the order they run on the layers' pose. */
+  modifiers?: readonly AnimModifierDef[];
 };

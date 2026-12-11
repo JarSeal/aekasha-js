@@ -13,9 +13,12 @@ import {
   ACTIVE_STATES,
   ANIM_VALUE_KIND,
   LAYER_VALUE,
+  MODIFIER_VALUE,
+  MODIFIER_VALUE_COUNT,
   type AnimGraphInstance,
   type AnimLayerInstance,
 } from '../graph/AnimGraphSeam';
+import { ANIM_MODIFIER } from '../graph/PoseModifierCompile';
 import { INERTIA_INPUT, isInertializing } from '../graph/Inertialization';
 import { getSyncMarker } from '../graph/SyncGroups';
 import type { EventRecord } from '../../../kernel/events/debug/_dbg__EventRecorder';
@@ -64,6 +67,8 @@ export type AnimationView = {
   /** The graph's Facts, Vars and built-ins */
   readonly values: Float64Array;
   readonly layers: AnimationLayerView[];
+  /** The pose modifiers' last frames (`MODIFIER_VALUE_COUNT` each: `AnimModifierInstance.values`) */
+  readonly modifierValues: Float64Array;
   /** The clip player's playbacks: each one's clip, weight, time and duration */
   readonly playerNames: string[];
   playerWeights: Float64Array;
@@ -115,6 +120,7 @@ export const createAnimationView = (data: AnimationData): AnimationView => {
     isHidden: false,
     values: new Float64Array(graph?.values.length ?? 0),
     layers: graph ? graph.layers.map(createLayerView) : [],
+    modifierValues: new Float64Array((graph?.modifiers.length ?? 0) * MODIFIER_VALUE_COUNT),
     playerNames: [],
     playerWeights: new Float64Array(4),
     playerTimes: new Float64Array(4),
@@ -180,6 +186,9 @@ export const updateAnimationView = (view: AnimationView) => {
     view.isHidden = graph.needsSettle;
     view.values.set(graph.values);
     for (let l = 0; l < view.layers.length; l++) readLayer(view.layers[l], graph.layers[l], graph);
+    graph.modifiers.forEach(({ values }, m) =>
+      view.modifierValues.set(values, m * MODIFIER_VALUE_COUNT)
+    );
     return;
   }
   const { playbacks } = data.player;
@@ -278,6 +287,37 @@ export const formatValue = (view: AnimationView, slot: number) => {
     default:
       return value.toFixed(3);
   }
+};
+
+/** An angle in degrees, its side named ("12.5° left") */
+const formatTurn = (radians: number) => {
+  const degrees = (radians * 180) / Math.PI;
+  if (Math.abs(degrees) < 0.05) return '0°';
+  return `${Math.abs(degrees).toFixed(1)}° ${degrees > 0 ? 'left' : 'right'}`;
+};
+
+/** What a pose modifier did in the last frame read: a `STRIDE_WARP`'s "weight 1.00 · stride 1.32
+ * · pelvis 4.1 cm down", an `ORIENTATION_WARP`'s "weight 1.00 · hips 12.5° left (move 30.0° left,
+ * clips 17.5° left)", or why it did nothing */
+export const formatModifier = (view: AnimationView, m: number) => {
+  const { type } = view.graph!.modifiers[m].modifier;
+  const o = m * MODIFIER_VALUE_COUNT;
+  const values = view.modifierValues;
+  const weight = values[o + MODIFIER_VALUE.WEIGHT];
+  if (!(weight > 0)) return 'skipped (weight 0)';
+  const head = `weight ${weight.toFixed(2)}`;
+  if (type === ANIM_MODIFIER.STRIDE_WARP) {
+    const stride = values[o + MODIFIER_VALUE.STRIDE];
+    if (stride === 1) return `${head} · stride 1 (the rate matches)`;
+    const drop = values[o + MODIFIER_VALUE.PELVIS_DROP];
+    const pelvis = drop > 0 ? `pelvis ${(drop * 100).toFixed(1)} cm down` : 'pelvis kept';
+    return `${head} · stride ${stride.toFixed(2)} · ${pelvis}`;
+  }
+  const move = values[o + MODIFIER_VALUE.MOVE_YAW];
+  if (Number.isNaN(move)) return `${head} · no move or no travelling clip`;
+  const clips = values[o + MODIFIER_VALUE.CLIPS_YAW];
+  const yaw = values[o + MODIFIER_VALUE.YAW];
+  return `${head} · hips ${formatTurn(yaw)} (move ${formatTurn(move)}, clips ${formatTurn(clips)})`;
 };
 
 /** The clip player's clips, one a line ("Walk 0.70 · 0.31 / 1.03 s") */

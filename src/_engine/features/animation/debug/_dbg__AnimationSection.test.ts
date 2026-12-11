@@ -23,6 +23,7 @@ import {
 import { LAYER_VALUE } from '../graph/AnimGraphSeam';
 import {
   createGraphTestInstance,
+  HUMANOID_ROLES,
   GRAPH_TEST_CLIPS,
   graphTestRuntime,
 } from '../graph/AnimGraphTestRig';
@@ -200,6 +201,51 @@ describe('the Animation section', () => {
     const player = openSections();
     expect(getText(player.root, 'Clips')).toMatch(/^walk 1\.00 · 0\.10 \/ 1\.00 s$/);
     expect(getText(player.root, 'Status')).toBe('posed every frame');
+  });
+
+  test("a graph's pose modifiers: a row each, what it did in the last frame", async () => {
+    world.deleteEntity(entityId);
+    getAnimationInstances(world).entityIds.length = 0;
+    getAnimationInstances(world).data.length = 0;
+    ({ id: entityId, instance: data } = createGraphTestInstance(world, undefined, 'humanoid'));
+    const graph = defineAnimGraph({
+      facts: { speed: { type: 'NUMBER' }, left: { type: 'NUMBER' }, forward: { type: 'NUMBER' } },
+      layers: [
+        {
+          name: 'base',
+          entry: 'walk',
+          states: [
+            { name: 'walk', motion: { slot: 'walk' }, match: { speed: 'speed', clamp: [1, 1] } },
+          ],
+        },
+      ],
+      modifiers: [
+        { type: 'STRIDE_WARP' },
+        { type: 'ORIENTATION_WARP', direction: { left: 'left', forward: 'forward' } },
+      ],
+    });
+    const opts = { clips: { walk: 'walk' }, roles: HUMANOID_ROLES };
+    expect(await setAnimationGraphAsync(entityId, graph, opts)).toBe(true);
+    const go = (speed: number, left: number, forward: number) => {
+      setAnimationFact(entityId, 'speed', speed);
+      setAnimationFact(entityId, 'left', left);
+      setAnimationFact(entityId, 'forward', forward);
+      run(2);
+    };
+    go(1.4, 1, 1);
+    const { root, update } = openSections();
+    expect(getText(root, '1. STRIDE_WARP')).toMatch(
+      /^weight 1\.00 · stride 1\.40 · pelvis \d+\.\d cm down$/
+    );
+    expect(getText(root, '2. ORIENTATION_WARP')).toBe(
+      'weight 1.00 · hips 45.0° left (move 45.0° left, clips 0°)'
+    );
+    go(1, 0, 0);
+    update();
+    expect(getText(root, '1. STRIDE_WARP')).toBe('weight 1.00 · stride 1 (the rate matches)');
+    expect(getText(root, '2. ORIENTATION_WARP')).toBe(
+      'weight 1.00 · no move or no travelling clip'
+    );
   });
 
   test('the notifies: newest first with their ages, none yet without', () => {

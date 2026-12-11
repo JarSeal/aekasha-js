@@ -1,8 +1,9 @@
 // An animation graph's compile (p384 Phase 2): the definition checked whole and turned into
 // indices, so the frame's evaluation compares numbers and walks arrays. Every name gets a value
 // slot (the Facts, the Vars, then the built-ins), each layer's rows are merged per AnimState with
-// the any-state rows and sorted by priority, the conditions are compiled (`AnimCondition.ts`) and
-// the blend spaces triangulated (`BlendSpace.ts`). Cached per definition object. Import-free.
+// the any-state rows and sorted by priority, the conditions are compiled (`AnimCondition.ts`), the
+// blend spaces triangulated (`BlendSpace.ts`) and the pose modifiers checked (p385 L12; they run
+// in `PoseModifiers.ts`). Cached per definition object. Import-free.
 import type { AnimationLoop } from '../AnimationTypes';
 import {
   AnimConditionError,
@@ -22,6 +23,7 @@ import type {
 import { BONE_ROLES } from './AnimGraphTypes';
 import { ANIM_VALUE_KIND } from './AnimGraphSeam';
 import { createBlend1D, createBlend2D, type Blend1D, type Blend2D } from './BlendSpace';
+import { compileAnimModifiers, type CompiledAnimModifier } from './PoseModifierCompile';
 import {
   listPhraseParts,
   listPhraseRows,
@@ -147,6 +149,9 @@ export type CompiledAnimLayer = {
   readonly rows: readonly (readonly CompiledAnimTransition[])[];
   /** The choices rows go to (a Phrase's starts and stops). */
   readonly choices: readonly CompiledAnimChoice[];
+  /** The `STRIDE_WARP` reading it (an index into the graph's `modifiers`), -1 for none: its
+   * speed matches' rate leaves their clamp where the stride's ends. */
+  readonly strideWarp: number;
 };
 
 /**
@@ -177,6 +182,8 @@ export type CompiledAnimGraph = {
   /** The clip slots the AnimStates and additive references name, in their first use's order. */
   readonly slots: readonly string[];
   readonly layers: readonly CompiledAnimLayer[];
+  /** The pose modifiers, in their order. */
+  readonly modifiers: readonly CompiledAnimModifier[];
   /** The deepest condition's stack. */
   readonly stackSize: number;
 };
@@ -187,7 +194,6 @@ const ROLES = new Set<string>(BONE_ROLES);
 // p385 L14
 /** An AnimState's speed match's default playback rate range */
 const DEFAULT_MATCH_CLAMP = [0.8, 1.25] as const;
-
 const compiled = new WeakMap<AnimGraphDef, CompiledAnimGraph>();
 
 /** A layer's compiled AnimStates an AnimState of its definition became (a Phrase's parts) */
@@ -542,6 +548,9 @@ const compileGraph = (def: AnimGraphDef): CompiledAnimGraph => {
     ref.stopChoice = choices.push({ candidates: stop }) - 1;
   };
 
+  // The pose modifiers (before the layers: a layer keeps its STRIDE_WARP)
+  const { modifiers, strideWarps } = compileAnimModifiers(def, numericSlot, problem);
+
   const compileLayer = (layer: AnimLayerDef, l: number): CompiledAnimLayer => {
     const path = `layers[${l}]`;
     const isAdditive = layer.blend === 'ADDITIVE';
@@ -706,6 +715,7 @@ const compileGraph = (def: AnimGraphDef): CompiledAnimGraph => {
       states,
       rows,
       choices,
+      strideWarp: strideWarps.get(l) ?? -1,
     };
   };
 
@@ -743,6 +753,7 @@ const compileGraph = (def: AnimGraphDef): CompiledAnimGraph => {
     markerNames,
     slots,
     layers,
+    modifiers,
     stackSize,
   };
 };

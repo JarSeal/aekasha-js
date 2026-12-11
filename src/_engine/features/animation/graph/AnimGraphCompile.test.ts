@@ -2,6 +2,7 @@ import { describe, expect, test } from 'vitest';
 import { defineAnimGraph } from './AnimGraphApi';
 import { ANIM_MOTION, ANIM_TRANSITION_KIND, compileAnimGraph } from './AnimGraphCompile';
 import { ANIM_VALUE_KIND } from './AnimGraphSeam';
+import { ANIM_MODIFIER } from './PoseModifierCompile';
 import type { AnimGraphDef } from './AnimGraphTypes';
 
 /** A base layer of idle, a walk-run blend and a jump, and an upper-body layer */
@@ -345,6 +346,74 @@ describe('compileAnimGraph', () => {
       "- layers[0].states[0].match.speed: no Fact or Var 'pace'",
       "- layers[0].states[1].match.speed: 'go' isn't a number",
       '- layers[0].states[1].match.clamp: a clamp is [min, max], 0 < min ≤ max',
+    ]);
+  });
+
+  test("the pose modifiers: their values, layer and slots, a layer's STRIDE_WARP, their problems", () => {
+    const layer = (name: string) => ({
+      name,
+      entry: 'a',
+      states: [{ name: 'a', motion: { slot: 'a' } }],
+    });
+    const graph = compileAnimGraph({
+      facts: { left: { type: 'NUMBER' }, forward: { type: 'NUMBER' }, on: { type: 'BOOL' } },
+      layers: [layer('base'), layer('upper')],
+      modifiers: [
+        { type: 'STRIDE_WARP', weight: 'on' },
+        {
+          type: 'ORIENTATION_WARP',
+          layer: 'upper',
+          weight: 0.5,
+          direction: { left: 'left', forward: 'forward' },
+          maxAngle: 30,
+        },
+      ],
+    });
+    expect(graph.modifiers[0]).toMatchObject({
+      type: ANIM_MODIFIER.STRIDE_WARP,
+      typeName: 'STRIDE_WARP',
+      weightSlot: graph.valueSlots.get('on'),
+      layer: 0,
+      strideMin: 0.5,
+      strideMax: 1.5,
+    });
+    expect(graph.modifiers[1]).toMatchObject({
+      type: ANIM_MODIFIER.ORIENTATION_WARP,
+      weight: 0.5,
+      weightSlot: -1,
+      layer: 1,
+      leftSlot: graph.valueSlots.get('left'),
+      forwardSlot: graph.valueSlots.get('forward'),
+    });
+    expect(graph.modifiers[1].maxAngle).toBeCloseTo(Math.PI / 6);
+    expect(graph.layers.map((l) => l.strideWarp)).toEqual([0, -1]);
+    expect(
+      problemsOf({
+        facts: { mode: { type: 'ENUM', names: ['A'] } },
+        layers: [layer('base')],
+        modifiers: [
+          { type: 'STRIDE_WARP', clamp: [1.2, 2], weight: 2 },
+          { type: 'STRIDE_WARP', layer: 'base' },
+          { type: 'STRIDE_WARP', layer: 'legs' },
+          {
+            type: 'ORIENTATION_WARP',
+            direction: { left: 'mode', forward: 'pace' },
+            maxAngle: 0,
+            weight: 'mode',
+          },
+          { type: 'TWIST' as 'STRIDE_WARP' },
+        ],
+      })
+    ).toEqual([
+      '- modifiers[0].weight: a weight is 0-1',
+      '- modifiers[0].clamp: a stride clamp is [min, max], 0 < min ≤ 1 ≤ max',
+      "- modifiers[1]: the layer 'base' has a STRIDE_WARP already",
+      "- modifiers[2].layer: no layer 'legs'",
+      "- modifiers[3].weight: 'mode' isn't a number or a bool",
+      "- modifiers[3].direction.left: 'mode' isn't a number",
+      "- modifiers[3].direction.forward: no Fact or Var 'pace'",
+      '- modifiers[3].maxAngle: an angle is 0-180°',
+      "- modifiers[4].type: unknown pose modifier 'TWIST'",
     ]);
   });
 

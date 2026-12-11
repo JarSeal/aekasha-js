@@ -282,7 +282,7 @@ Sections (2026-12-11), each stopped for review:
    test`, `yarn verify:scenes --only animationShowcase,exampleEvents,thirdPersonGymScene`, `yarn
    sbp`, `yarn verify:baselines`; the Animation CLAUDE.md's sections.
 
-As built (sections 1-3, 2026-12-11):
+As built (sections 1-4, 2026-12-11):
 
 - **Section 1:** the root curves are read when a graph's playback is made (`ClipSets.ts`'
   `createGraphPlayback`, `RootMotion.ts`' `getClipRootMotion`, cached per clip buffer and rig),
@@ -297,7 +297,11 @@ As built (sections 1-3, 2026-12-11):
   from. A public `setAnimationMount` beside the graph's `mount` option. A JSON character's mount is
   applied when its body binds (`bindRootCharacter`): its meshes stand at the group's origin until
   then. The JSON characters at 1.8 m now show at 1.8 / 1.82 of the mannequin's size (the showcase's
-  snapshots within tolerance). `getSkinnedBoundingSphere` lost its unused `margin` parameter.
+  snapshots within tolerance). `getSkinnedBoundingSphere` lost its unused `margin` parameter. Fixed
+  after section 4: the body bound (`bindRootCharacter`, and the attach's `character`) only once
+  the character has its controller; bound in the gap between `createCharacter`'s `CHARACTER` and
+  the dynamic controller's (an await of the mass on `WORKER_THREAD`), the mount had no height and
+  the events example's walker stood half its height up, on some revisits.
 - **Section 3:** the feet's own speed (L10's clip set `speed` for the sideways and backward
   clips) couldn't be measured reliably from the GLBs (the planted window is a few frames of heel
   to toe roll; the sprint read 0.5 m/s): the sets give none, and the showcase's row tunes them by
@@ -308,6 +312,26 @@ As built (sections 1-3, 2026-12-11):
   `footR` (0.6 s, the foot settling) dropped. A clip set asset takes a `description`. Role
   notifies need the instance's role map, so the gather writes a scene's `rigs` when its sets'
   notifies name a role too (`getClipSetNotifyRoles`), not only its graphs' masks.
+- **Section 4:** the modifiers are `graph/PoseModifierCompile.ts` (`ANIM_MODIFIER`,
+  `ANIM_MODIFIER_ROLES`, `compileAnimModifiers`; split from `AnimGraphCompile.ts` for its size),
+  `graph/PoseModifiers.ts` (the attach's `createPoseModifiers`, the frame's `applyPoseModifiers`
+  at the end of the runtime's `evaluate`) and `graph/PoseMath.ts` (the bones' transforms in the
+  root's space down a chain of only the bones a modifier reads, and Daniel Holden's two-bone solve,
+  for Phase 4's foot IK too). `STRIDE_WARP` takes `layer` and `clamp` (the stride ratio's range,
+  default `[0.5, 1.5]`), no direction: it scales along the direction the layer's clips travel
+  (`ClipRootMotion.directionX` / `Z`, added: the net ground displacement), turned by the
+  `ORIENTATION_WARP`s run before it, so the two go in either order. L15's "then a faster rate" is
+  built: with a layer's `STRIDE_WARP` at a weight, the speed match clamps the stride ratio to the
+  warp's range and the rate leaves the match's clamp by the rest (a matched AnimState at speed 0
+  stands still then). `ORIENTATION_WARP` takes `direction: { left, forward }` (two numeric Facts or
+  Vars) and `maxAngle` (degrees, default 45), and turns by the move's angle less the clips'
+  travel direction's, × the share of the pose whose clips travel: with the toolkit's blend space
+  it turns what the blend misses, with a clip per direction the whole angle. Roles: `HIPS`, each
+  side's `UPPER_LEG`, `LOWER_LEG`, `FOOT`; `HIPS`, `SPINE_1`, and `SPINE_2` / `SPINE_3` when
+  mapped. The gather fails a character whose rig lacks a required one, and counts the modifiers'
+  roles for a scene's `rigs`. The toolkit graph has both (defaults, tuned in section 5). The pelvis
+  drop has internal limits (a leg's reach 0.98 of its length, the drop at most 0.2 of it), not
+  options. Tests on `AnimGraphTestRig.ts`' new small humanoid (import `humanoid`, `HUMANOID_ROLES`).
 
 ### Phase 2: Starts, stops, pivots and turns
 

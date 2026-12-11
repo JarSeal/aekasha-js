@@ -1,0 +1,214 @@
+import * as THREE from 'three/webgpu';
+import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
+import { DEFAULT_ECS_WORLD_ID, ECSWorld } from '../../../kernel/ecs/ECS';
+import { animationSystem, getAnimationInstances, setAnimationRuntime } from '../AnimationSystem';
+import type { AnimationData } from '../AnimationTypes';
+import { defineAnimGraph, setAnimationFact, setAnimationGraphAsync } from './AnimGraphApi';
+import { MODIFIER_VALUE } from './AnimGraphSeam';
+import type { AnimModifierDef } from './AnimGraphTypes';
+import {
+  createGraphTestInstance,
+  graphTestRuntime,
+  HUMANOID,
+  HUMANOID_ROLES,
+} from './AnimGraphTestRig';
+
+// p385 L12: the pose modifiers on the test humanoid (its `walk` a held stride, 1 m/s forward),
+// through the animation system as a game runs them.
+
+const warn = vi.hoisted(() => vi.fn());
+vi.mock(import('../../../utils/Logger'), async (importOriginal) => ({
+  ...(await importOriginal()),
+  lwarn: warn,
+}));
+
+const world = new ECSWorld({ id: DEFAULT_ECS_WORLD_ID, maxEntities: 8 });
+let entityId = -1;
+let data: AnimationData;
+
+beforeEach(() => {
+  setAnimationRuntime(graphTestRuntime);
+  ({ id: entityId, instance: data } = createGraphTestInstance(world, undefined, 'humanoid'));
+  warn.mockClear();
+});
+
+afterEach(() => {
+  world.deleteEntity(entityId);
+  getAnimationInstances(world).entityIds.length = 0;
+  getAnimationInstances(world).data.length = 0;
+});
+
+/** One AnimState walking, matched to `speed` at a rate of 1 (all the rest is stride), with
+ * `modifiers`, each at the Fact `warp`'s weight */
+const walking = (modifiers: readonly AnimModifierDef[]) =>
+  defineAnimGraph({
+    facts: {
+      speed: { type: 'NUMBER' },
+      left: { type: 'NUMBER' },
+      forward: { type: 'NUMBER' },
+      warp: { type: 'NUMBER', default: 1 },
+    },
+    layers: [
+      {
+        name: 'base',
+        entry: 'walk',
+        states: [
+          { name: 'walk', motion: { slot: 'walk' }, match: { speed: 'speed', clamp: [1, 1] } },
+        ],
+      },
+    ],
+    modifiers: modifiers.map((modifier) => ({ ...modifier, weight: 'warp' })),
+  });
+
+const STRIDE: AnimModifierDef = { type: 'STRIDE_WARP' };
+const ORIENT: AnimModifierDef = {
+  type: 'ORIENTATION_WARP',
+  direction: { left: 'left', forward: 'forward' },
+};
+
+const attach = async (modifiers: readonly AnimModifierDef[]) =>
+  setAnimationGraphAsync(entityId, walking(modifiers), {
+    clips: { walk: 'walk' },
+    roles: HUMANOID_ROLES,
+  });
+
+/** The Facts set and a frame of 0.25 s run (after a settle) */
+const pose = (facts: Record<string, number>) => {
+  for (const [name, value] of Object.entries(facts)) setAnimationFact(entityId, name, value);
+  data.graph!.needsSettle = true;
+  animationSystem(world, 0.25);
+  animationSystem(world, 0.25);
+};
+
+/** A bone's matrix in the root's space */
+const matrixOf = (bone: number) => new THREE.Matrix4().fromArray(data.worldMatrices, bone * 16);
+const positionOf = (bone: number) => new THREE.Vector3().setFromMatrixPosition(matrixOf(bone));
+const rotationOf = (bone: number) => new THREE.Quaternion().setFromRotationMatrix(matrixOf(bone));
+/** A bone's forward (+z) in the root's space, on the ground plane, as a yaw (degrees, left +) */
+const yawOf = (bone: number) => {
+  const forward = new THREE.Vector3(0, 0, 1).applyQuaternion(rotationOf(bone));
+  return (Math.atan2(forward.x, forward.z) * 180) / Math.PI;
+};
+const values = (m: number) => data.graph!.modifiers[m].values;
+
+describe('STRIDE_WARP', () => {
+  test("scales each foot's stride about the hips, keeps its height and rotation, lowers the pelvis", async () => {
+    expect(await attach([STRIDE])).toBe(true);
+    pose({ speed: 1, warp: 1 });
+    const footL = positionOf(HUMANOID.footL);
+    const footR = positionOf(HUMANOID.footR);
+    const footRotation = rotationOf(HUMANOID.footR);
+    expect(values(0)[MODIFIER_VALUE.STRIDE]).toBe(1);
+
+    // 1.4 m/s at a rate of 1: a stride 1.4 times as long
+    pose({ speed: 1.4 });
+    expect(values(0)[MODIFIER_VALUE.STRIDE]).toBeCloseTo(1.4);
+    const hips = positionOf(HUMANOID.hips);
+    for (const [foot, before] of [
+      [HUMANOID.footL, footL],
+      [HUMANOID.footR, footR],
+    ] as const) {
+      const after = positionOf(foot);
+      expect(after.x).toBeCloseTo(before.x, 5);
+      expect(after.y).toBeCloseTo(before.y, 5);
+      expect(after.z - hips.z).toBeCloseTo(before.z * 1.4, 5);
+    }
+    expect(rotationOf(HUMANOID.footR).angleTo(footRotation)).toBeCloseTo(0, 3);
+    // The right leg's longer stride is past its reach: the pelvis lowers for it
+    const drop = values(0)[MODIFIER_VALUE.PELVIS_DROP];
+    expect(drop).toBeGreaterThan(0.1);
+    expect(hips.y).toBeCloseTo(1 - drop, 5);
+  });
+
+  test("past its clamp, the rate leaves the match's; at weight 0 it does nothing", async () => {
+    expect(await attach([STRIDE])).toBe(true);
+    // 3 m/s: the stride's 1.5, the rate 2
+    pose({ speed: 3 });
+    const base = data.graph!.layers[0];
+    expect(base.strideRatios[0]).toBeCloseTo(1.5);
+    expect(base.stateRates[0]).toBeCloseTo(2);
+    expect(base.activePhases[0]).toBeCloseTo(0.5);
+    const footL = positionOf(HUMANOID.footL);
+
+    pose({ speed: 3, warp: 0 });
+    expect(base.stateRates[0]).toBe(1);
+    expect(base.strideRatios[0]).toBeCloseTo(3);
+    expect(values(0)[MODIFIER_VALUE.WEIGHT]).toBe(0);
+    expect(positionOf(HUMANOID.footL).z).toBeLessThan(footL.z);
+
+    // Half the weight: half the stride's change
+    pose({ speed: 1.4, warp: 0.5 });
+    expect(values(0)[MODIFIER_VALUE.STRIDE]).toBeCloseTo(1.2);
+  });
+});
+
+describe('ORIENTATION_WARP', () => {
+  test('turns the hips toward the move, the spine back in steps, the chest keeps the facing', async () => {
+    expect(await attach([ORIENT])).toBe(true);
+    pose({ speed: 1, left: 1, forward: 1 });
+    expect(values(0)[MODIFIER_VALUE.MOVE_YAW]).toBeCloseTo(Math.PI / 4);
+    expect(values(0)[MODIFIER_VALUE.CLIPS_YAW]).toBeCloseTo(0);
+    expect(yawOf(HUMANOID.hips)).toBeCloseTo(45, 4);
+    expect(yawOf(HUMANOID.footL)).toBeCloseTo(45, 4);
+    expect(yawOf(HUMANOID.spine1)).toBeCloseTo(30, 4);
+    expect(yawOf(HUMANOID.spine2)).toBeCloseTo(15, 4);
+    expect(yawOf(HUMANOID.chest)).toBeCloseTo(0, 4);
+    expect(rotationOf(HUMANOID.chest).angleTo(new THREE.Quaternion())).toBeCloseTo(0, 3);
+
+    // Straight left: past its largest turn (45°)
+    pose({ left: 1, forward: 0 });
+    expect(yawOf(HUMANOID.hips)).toBeCloseTo(45, 4);
+    // To the right, at half the weight
+    pose({ left: -1, forward: 3 ** 0.5, warp: 0.5 });
+    expect(yawOf(HUMANOID.hips)).toBeCloseTo(-15, 4);
+    // No move: no turn
+    pose({ left: 0, forward: 0, warp: 1 });
+    expect(values(0)[MODIFIER_VALUE.YAW]).toBe(0);
+    expect(values(0)[MODIFIER_VALUE.MOVE_YAW]).toBeNaN();
+    expect(yawOf(HUMANOID.hips)).toBeCloseTo(0, 5);
+  });
+
+  test('with a STRIDE_WARP, either order strides along the turned legs', async () => {
+    const feet = async (modifiers: readonly AnimModifierDef[]) => {
+      expect(await attach(modifiers)).toBe(true);
+      pose({ speed: 1.4, left: 1, forward: 1, warp: 1 });
+      return [positionOf(HUMANOID.footL), positionOf(HUMANOID.footR)];
+    };
+    const strideFirst = await feet([STRIDE, ORIENT]);
+    const turnFirst = await feet([ORIENT, STRIDE]);
+    strideFirst.forEach((foot, i) => expect(foot.distanceTo(turnFirst[i])).toBeCloseTo(0, 5));
+    // The left foot 1.4 times its stride ahead, along the move (45° left)
+    const hips = positionOf(HUMANOID.hips);
+    const along = new THREE.Vector3(Math.SQRT1_2, 0, Math.SQRT1_2);
+    const ahead = strideFirst[0].clone().sub(hips).dot(along);
+    expect(ahead).toBeGreaterThan(0.3);
+  });
+});
+
+describe('the attach', () => {
+  test('a rig without a role refuses the graph, warned', async () => {
+    const { LEFT_FOOT, ...withoutFoot } = HUMANOID_ROLES;
+    expect(LEFT_FOOT).toBe('footL');
+    const graph = walking([STRIDE, ORIENT]);
+    expect(
+      await setAnimationGraphAsync(entityId, graph, { clips: { walk: 'walk' }, roles: withoutFoot })
+    ).toBe(false);
+    expect(warn).toHaveBeenCalledWith(
+      expect.stringContaining('modifiers[0] (STRIDE_WARP) needs the bone role(s) LEFT_FOOT')
+    );
+    // Without SPINE_2 and SPINE_3 the one spine bone turns back alone
+    const { SPINE_2, SPINE_3, ...oneSpine } = HUMANOID_ROLES;
+    expect([SPINE_2, SPINE_3]).toEqual(['spine2', 'chest']);
+    expect(
+      await setAnimationGraphAsync(entityId, walking([ORIENT]), {
+        clips: { walk: 'walk' },
+        roles: oneSpine,
+      })
+    ).toBe(true);
+    pose({ speed: 1, left: 1, forward: 1 });
+    expect(yawOf(HUMANOID.spine1)).toBeCloseTo(0, 4);
+    expect(data.graph!.modifiers[0].bones).toEqual(
+      Int16Array.of(HUMANOID.hips, HUMANOID.spine1, -1, -1)
+    );
+  });
+});

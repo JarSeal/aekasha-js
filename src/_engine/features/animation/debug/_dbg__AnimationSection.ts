@@ -2,10 +2,12 @@
 // `debug/EntityWindowSections.ts`): an animated instance's playback controls (pause, slow motion,
 // step, reset, its skeleton), and its graph per layer (the AnimState, the crossfade and the switch
 // in progress, the active AnimStates' and the clips' weights as stacked bars, the sync group's
-// marker, the last row fired, the force) with its Facts, Vars and last notifies (p379: an events
-// recorder of the entity's `animation.notify`), or the clip player's clips. Its rows read the view (`_dbg__AnimationSectionView.ts`) the window's update
-// fills, so a frozen window keeps its moment; the controls act on the instance (G21: they outlive
-// the window, and the Animation tab's row shows them).
+// marker, the last row fired, the force), its pose modifiers (p385 L12: what each did in the
+// last frame) and its Facts, Vars and last notifies (p379: an events recorder of the entity's
+// `animation.notify`), or the clip player's clips. Its rows read the view
+// (`_dbg__AnimationSectionView.ts`) the window's update fills, so a frozen window keeps its moment;
+// the controls act on the instance (G21: they outlive the window, and the Animation tab's row
+// shows them).
 import type {
   EntityWindowSection,
   EntityWindowSectionContext,
@@ -32,6 +34,7 @@ import {
   createAnimationView,
   formatCurrentState,
   formatLastRow,
+  formatModifier,
   formatNotifies,
   formatPlayerClips,
   formatStateName,
@@ -305,6 +308,23 @@ const getValueFolders = (view: AnimationView): PropertyGridItem[] => {
   ];
 };
 
+/** The pose modifiers' folder: a row each, what it did in the last frame */
+const getModifiersFolder = (view: AnimationView): PropertyGridItem => {
+  const { modifiers } = view.graph!;
+  return {
+    type: 'folder',
+    id: `${ANIMATION_SECTION_ID}.modifiers`,
+    title: `Pose modifiers (${modifiers.length})`,
+    items: modifiers.map(({ modifier }, m) =>
+      monitor(
+        `${m + 1}. ${modifier.typeName}`,
+        () => formatModifier(view, m),
+        `On the layer "${view.layers[modifier.layer].layer.name}"'s pose, after the layers' combine`
+      )
+    ),
+  };
+};
+
 /** The graph's name: an asset's id or name, else 'code' */
 const getGraphName = (view: AnimationView) => {
   const def = view.graph!.graph.def as { id?: string; name?: string };
@@ -342,6 +362,7 @@ const buildAnimationSection = (ctx: EntityWindowSectionContext): EntityWindowSec
         onClick: () => toggleAnimGraphTableWindow(entityId, getGraphName(view)),
       },
       ...view.layers.map((_, l) => getLayerFolder(ctx, data, view, l, disposers)),
+      ...(graph.modifiers.length ? [getModifiersFolder(view)] : []),
       ...getValueFolders(view)
     );
   } else {

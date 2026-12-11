@@ -15,6 +15,7 @@ import type { AnimGraphDef, BoneRoleMap, ClipSetDef } from './AnimGraphTypes';
 import type { CharacterFactSource } from './CharacterFacts';
 import type { NamedClipSet, PlaybackCache, ResolvedSlot } from './ClipSets';
 import type { InertializationState } from './Inertialization';
+import type { CompiledAnimModifier } from './PoseModifierCompile';
 
 /**
  * What a value slot holds.
@@ -107,6 +108,44 @@ export type AnimLayerInstance = {
 };
 
 /**
+ * `AnimModifierInstance.values`' slots, what a modifier did in the last frame (the debug views'):
+ * its weight (0: skipped), then a `STRIDE_WARP`'s stride ratio applied and pelvis drop (metres),
+ * an `ORIENTATION_WARP`'s turn, the move's angle and its clips' (radians, positive left; the
+ * angles NaN without a move or a clip that travels).
+ * @internal
+ */
+export const MODIFIER_VALUE = {
+  WEIGHT: 0,
+  STRIDE: 1,
+  PELVIS_DROP: 2,
+  YAW: 1,
+  MOVE_YAW: 2,
+  CLIPS_YAW: 3,
+} as const;
+
+/**
+ * How many slots `AnimModifierInstance.values` has.
+ * @internal
+ */
+export const MODIFIER_VALUE_COUNT = 4;
+
+/**
+ * A pose modifier on an instance: its bones by role, the bones whose mesh transforms it reads,
+ * and what it did last.
+ * @internal
+ */
+export type AnimModifierInstance = {
+  readonly modifier: CompiledAnimModifier;
+  /** Its roles' bones in the rig, in `ANIM_MODIFIER_ROLES`' order (-1: an optional one the rig
+   * lacks). */
+  readonly bones: Int16Array;
+  /** Its bones and their ancestors, parents first: the mesh transforms it reads. */
+  readonly chain: Int16Array;
+  /** {@link MODIFIER_VALUE}'s slots. */
+  readonly values: Float64Array;
+};
+
+/**
  * An instance's graph (`AnimationData.graph`): the compiled graph, its values and its layers.
  * @internal
  */
@@ -117,6 +156,11 @@ export type AnimGraphInstance = {
   /** The conditions' stack. */
   readonly stack: Float64Array;
   readonly layers: readonly AnimLayerInstance[];
+  /** Its pose modifiers, in their order. */
+  readonly modifiers: readonly AnimModifierInstance[];
+  /** The modifiers' bones' transforms in the root's space (`PoseMath.ts`' `MESH_FLOATS` a bone of
+   * the rig), null without modifiers. */
+  readonly modifierMesh: Float64Array | null;
   /** The morph target weights of the layers above the base (not used: the base's are the
    * instance's). */
   readonly morphScratch: Float32Array;

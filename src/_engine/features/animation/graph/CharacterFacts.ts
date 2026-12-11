@@ -155,9 +155,9 @@ export const createCharacterFactSource = (
 // p384 G19
 /**
  * Binds the character a create has put on an instance's root (`characterRoot`) as its fact
- * source, once it's there (a scene JSON's character, whose body is made after its visual's
- * graph), and mounts the instance on its body: one lookup an evaluation until then, the Facts at
- * their defaults meanwhile.
+ * source, once it's there with its controller (a scene JSON's character, whose body is made after
+ * its visual's graph), and mounts the instance on its body: one lookup an evaluation until then,
+ * the Facts at their defaults meanwhile.
  * @internal
  */
 export const bindRootCharacter = (
@@ -166,7 +166,10 @@ export const bindRootCharacter = (
   instance: AnimGraphInstance
 ) => {
   const character = world.getComponent(instance.characterRoot, ComponentType.CHARACTER);
-  if (!character) return;
+  // `createCharacter` adds `CHARACTER` with the body; a controller kind puts itself on it after
+  // (the dynamic one after the body's mass, an await on WORKER_THREAD), and the mount reads the
+  // controller's config: bound before it, the mount had no height, the visual a half height up
+  if (!character?.controller) return;
   instance.characterRoot = -1;
   const { source, problems } = createCharacterFactSource(instance.graph, character);
   for (const problem of problems) lwarn(`animation graph of "${character.id}": ${problem}.`);
