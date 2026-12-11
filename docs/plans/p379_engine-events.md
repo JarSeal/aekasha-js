@@ -1,4 +1,4 @@
-Status: in progress | Phases 1-2 implemented
+Status: in progress | Phases 1-3 implemented
 Category: Kernel, Animation
 Epic: p380_animation-epic.md
 Blocks: p425_game-events-missions-and-save-games.md
@@ -237,7 +237,7 @@ As built:
   `queueClipEvents` in 2 of 5 `graph` runs (612 B, 820 B over 300 frames): the queue's arrays
   growing to a new peak count, not a cost a frame.
 
-### Phase 3: Debugging (E9, E10)
+### Phase 3: Debugging (E9, E10) — done
 
 1. **The Events tab** (`kernel/events/debug/_dbg__EventsTab.ts`, id `eventsControls`): a table of
    the channels (name, domain, global and per-entity listeners, events a second, the listeners'
@@ -260,7 +260,7 @@ As built:
 7. Verification: `yarn test` (the tab's rows as data, the recorder's copies), `yarn verify:baselines`
    (no debug code in the production build), the tab checked by hand on `animationShowcase`.
 
-As built (so far):
+As built:
 
 - **Item 1, the tab and the recorder.** The core keeps, in the debug env only (`IS_DEBUG_ENV`
   branches, folded in production), each listener's site: an `Error` made at `onEvent`, its stack
@@ -344,6 +344,20 @@ As built (so far):
   Checked on `animationShowcase`: every engine channel's Mark on, the notifies described and
   marked at their roots (no notify of the app has a bone yet: Phase 4's example shows the bone
   marks).
+- **Item 7, verification** (2026-12-11): `yarn test` (7,001), `tsc` both, lint, the docs ratchet
+  100 %. `yarn verify:baselines`: no debug code in the production build or either embed, both
+  embeds' bundles unchanged; the bundle's changes are Phase 2's (the events core and
+  `CharacterEvents.ts` in the first download, `AnimationEvaluate.js` +0.4 kB gzip) and the API's
+  are Phases 1-3's export additions, recorded before the PR (Phase 6, `--update`), as planned.
+  `yarn sbp --profile all`: every budget within, the embeds unchanged. The core as built is
+  1,069 B minified, 552 B gzip (`module-sizes.json`), within E1's 1.2 kB, and holds nothing of
+  Phase 3 (its debug branches fold: no site, `try` or debug dispatch in the chunk; the stats
+  array's length the only trace). Phase 2's 741 B note was another measure: `kernel/events/CLAUDE.md`
+  has the current figure. The tab and each item checked by hand on `animationShowcase` (WebGL on
+  SwiftShader, WSL2; the scripts drove the test bridge). The `CLAUDE.md` files: `kernel/events`
+  (Debugging, the dispatch paths), `debug` (the API list, the test bridge, the debug text's
+  overlays), `animation` (the channels' descriptions, Last notifies), `character`, `text`, and
+  the root's map line.
 
 ### Phase 4: The example
 
