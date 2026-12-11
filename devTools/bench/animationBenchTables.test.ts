@@ -55,6 +55,7 @@ const run = (
       cpuMs: figure(opts.cpuMs ?? 2 + animMs + matricesMs),
       intervalMs: figure(1000 / 144),
       drawCalls: figure(count * 2),
+      notifies: figure(0),
     },
     path: 'EVAL',
     workload: 'FULL',

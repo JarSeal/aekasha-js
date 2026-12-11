@@ -1,4 +1,4 @@
-Status: in progress | Phase 1 implemented
+Status: in progress | Phases 1-2 implemented
 Category: Kernel, Animation
 Epic: p380_animation-epic.md
 Blocks: p425_game-events-missions-and-save-games.md
@@ -167,7 +167,7 @@ As built:
   588 B gzip; E1's budget raised to 1.2 kB. `yarn sbp --profile all`: every profile unchanged
   (nothing emits yet). The API baseline (`yarn verify:baselines --update`) is recorded before the PR.
 
-### Phase 2: The first channels
+### Phase 2: The first channels — done
 
 1. **Animation:** `animation.notify` and `animation.clipEvent`, emitted where the evaluator tells
    them now; `onAnimationNotify` and `onAnimationClipEvent` wrap them; the evaluator's gate reads
@@ -187,6 +187,55 @@ As built:
 6. Verification: `yarn test`; the bench (`animationBench.ts`, `engine` and `graph` paths, 100
    characters) with a notify listener on every character's walk: no measurable change in µs a
    character, and the allocation sampling shows nothing from the dispatch.
+
+As built:
+
+- **The engine's channels are declared in the kernel** (`kernel/events/EventTypes.ts`' `EngineEventMap`,
+  `import type` of the features' event types, which p612 D2 allows), not by augmentation from each
+  feature: one place lists them. Each feature looks its channel up on first use (a `let`, `??=`).
+- **The wrappers call in the order added** (E3); `onAnimationNotify` and `onAnimationClipEvent`
+  called their lists backwards before. No test depended on it.
+- **`getAnimationNotifyId(name)`** (public, `aekasha/animation`): a number per notify name, given out
+  on its first use or registration; `ClipNotifyList.ids`. No string interning: JS compares strings
+  by value, so `notify` is already the same name each time.
+- **The bone:** `ClipNotify.bone` (a bone name, else a role of the instance's graph:
+  `AnimGraphInstance.roles`, kept from the attach), resolved at the first notify told and shared by
+  every playback of the clip's registration on a rig and role map (`AnimationEvaluate.ts`'
+  `notifyBoneCache`, `WeakMap`s; the playback keeps a pointer, `notifyBones`, until a registration
+  replaces the list). The first bench run, resolved per playback, allocated about 1 B a character
+  a frame while the blend reached new clips. A missing bone is warned once per import and name, the
+  notify told with -1. `queueNotifies` takes the instance; the weight is taken at the queue
+  (`notifyWeights`, a `Float64Array` grown by doubling).
+- **Character:** `CharacterEvents.ts` (`CharacterLocomotionStateEvent`: `entityId`, `character`,
+  `state`, `prevState`; `CharacterShownStepEvent`: `entityId`, `character`, `type`, `step`,
+  `verticalSpeed`, `state`; both on `aekasha/character`). `onLocomotionStateChange` keeps its id
+  lookup and its try/catch per call (a throw can't break the sub-step); its listeners are removed
+  with the entity (`locomotionStateRemovers`). `characterStepEventSystem` runs at `POSE_PRODUCERS`
+  after physics' interpolation (registered before it); without a clock it tells at once; when the
+  channel goes from unheard to heard, every ring's earlier events are taken as told (a listener
+  hears from its add on), and a character first seen while heard is told from its ring's start.
+- **The first download:** `character()`'s install imports the core (its system checks the channel
+  every frame): +1.0 kB gzip with it (the core 0.5, `CharacterEvents.ts` 0.5), within E1's rule
+  (an app whose features emit nothing doesn't carry it). `AnimationEvaluate.js` 5.8 → 6.1 kB gzip.
+  The bundle baseline is recorded before the PR (`yarn verify:baselines --update`).
+- **`findSyncMarkers.ts --notifies`:** the bone is the foot's name in the file (clips bind by bone
+  name, so it resolves in the clip player too, where a role needs a graph's role map); no
+  `minWeight`.
+- **`kernel/events/CLAUDE.md`:** "Engine events" (the core so far) and "The channel table"; its line
+  in the root map. `yarn hub:build` warns on both sections until Phase 5's page covers them.
+- **Tests:** `CharacterEvents.test.ts` (the wrapper, its removal, a step event once at its shown
+  step, no clock, a late listener, an entity's own, the hitch, nothing read unheard); the player's
+  weight, id, bone, missing bone and re-registration, and an entity's own listener
+  (`AnimationPlayer.test.ts`); a role's bone and a notify mid-crossfade at its AnimState's weight
+  (`ClipSets.test.ts`); `toFootNotifies`.
+- **The bench** (`animationBench.ts --notifies`: `footL` 0.1 s, `footR` 0.5 s with their bones on
+  the 16 walk and jog clips, no `minWeight`, one listener reading the weight and bone; the probe's
+  `notifies` figure). 100 characters, `full`, 5 runs each, 2026-12-11, AMD RDNA 3: `engine` 10.8 µs
+  a character (10.7-11.5) without, 11.1 (11.0-11.4) with 7.6 notifies told a frame; `graph` 15.5
+  (15.3-21.9) without, 15.4 (15.0-15.8) with 7.4. The engine's animation allocates 12 → 16 B a frame
+  on `engine`, 48 → 53 on `graph`, within the runs' spread; nothing sampled in the dispatch, but
+  `queueClipEvents` in 2 of 5 `graph` runs (612 B, 820 B over 300 frames): the queue's arrays
+  growing to a new peak count, not a cost a frame.
 
 ### Phase 3: Debugging (E9, E10)
 

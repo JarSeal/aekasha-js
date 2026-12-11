@@ -218,8 +218,9 @@ export type ClipPlayback = {
   /** A `ONCE` clip at its end, holding its last pose. */
   ended: boolean;
   readonly values: Float64Array;
-  /** Its notifies' bone indices in the instance's rig (-1: none or missing), resolved on the
-   * first notify told from `notifyBonesOf`, the list's `bones` then (a registration replaces it). */
+  /** Its notifies' bone indices in the instance's rig (-1: none or missing), shared by the clip's
+   * playbacks on the rig and found on the first notify told, from `notifyBonesOf`, the list's
+   * `bones` then (a registration replaces it). */
   notifyBones: Int32Array | null;
   notifyBonesOf: readonly (string | null)[] | null;
   /** An animation graph's playback in a synced AnimState: its clip's map to the group's position

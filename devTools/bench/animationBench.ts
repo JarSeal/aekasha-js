@@ -7,7 +7,7 @@
  *
  *   npx tsx devTools/bench/animationBench.ts [--counts 10,50,100] [--paths static,mixer,eval,eval-direct,engine,graph]
  *     [--workloads full,blend,single] [--runs 3] [--warmup 120] [--frames 300] [--url <server>]
- *     [--headed] [--webgl] [--json <file>]
+ *     [--headed] [--webgl] [--notifies] [--json <file>]
  *
  * Each run is a page of its own in the debug env (its own dev server, the scene runner's, unless
  * `--url`), on WebGPU (on WSL2 the Windows Chrome on the machine's GPU), the test bridge's fixed
@@ -22,7 +22,9 @@
  * `graph` that's their driver (the `setClipWeight` or `setAnimationFact` calls, with the engine's
  * code they run); the engine's animation called from its own system (`isEngineAnimationUrl`, the
  * graph's modules included) is a figure of its own. The tables give each figure's median over `--runs` runs, and the
- * per-character figure's range. A pose check over its bar (a path doing less than the mixer) fails
+ * per-character figure's range. `--notifies` (p379 Phase 2): on `engine` and `graph`, footstep
+ * notifies (`footL`, `footR`, with their bones) on the walk and jog clips and one listener on the
+ * `animation.notify` channel, its count a frame printed with the driver's figures. A pose check over its bar (a path doing less than the mixer) fails
  * the bench. Output: `.cache/bench/progress.log` too.
  */
 import fs from 'node:fs';
@@ -251,7 +253,9 @@ const runCaseAsync = async (
         if (c.path === 'engine' || c.path === 'graph') {
           const sites = r.engineAllocationSites.map((a) => `${a.site} ${a.bytes} B`).join(', ');
           out(
-            `    the driver ${f.driveMs.mean.toFixed(3)} ms; the engine's animation allocates ` +
+            `    the driver ${f.driveMs.mean.toFixed(3)} ms` +
+              (c.notifies ? `, ${f.notifies.mean.toFixed(1)} notifies told a frame` : '') +
+              `; the engine's animation allocates ` +
               `${r.engineBytesPerFrame.toFixed(0)} B a frame${sites ? ` ${DIM}(${sites})${RESET}` : ''}`
           );
         }

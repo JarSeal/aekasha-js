@@ -278,31 +278,54 @@ export const queueNotifies = (entityId: number, playback: ClipPlayback, data: An
   }
 };
 
-/** A playback's notifies' bone indices in its instance's rig (a bone name, else a role of the
- * instance's graph), resolved once per registration of the clip's notifies */
-const getNotifyBones = (data: AnimationData, playback: ClipPlayback) => {
-  const { bones } = playback.notifies;
-  if (playback.notifyBones && playback.notifyBonesOf === bones) return playback.notifyBones;
+/** Notifies' bone indices shared by every playback of a clip registration (its `bones` list) on
+ * a rig with a role map (the rig itself without one): resolved once per rig, not per instance */
+const notifyBoneCache = new WeakMap<
+  readonly (string | null)[],
+  WeakMap<AnimationRig, WeakMap<object, Int32Array>>
+>();
+
+/** Resolves a notify list's bones on a rig: a bone name, else a role of the role map */
+const resolveNotifyBones = (
+  bones: readonly (string | null)[],
+  data: AnimationData,
+  roles: Readonly<Record<string, string>> | undefined,
+  clip: string
+) => {
   const { names } = data.rig;
-  const roles = data.graph?.roles as Readonly<Record<string, string>> | undefined;
   const indices = new Int32Array(bones.length);
   for (let i = 0; i < bones.length; i++) {
     const bone = bones[i];
-    if (bone === null) {
-      indices[i] = -1;
-      continue;
-    }
-    let index = names.indexOf(bone);
-    const role = roles?.[bone];
+    let index = bone === null ? -1 : names.indexOf(bone);
+    const role = bone === null ? undefined : roles?.[bone];
     if (index < 0 && role !== undefined) index = names.indexOf(role);
     indices[i] = index;
+    if (bone === null || index >= 0) continue;
     const key = `${data.importId}\n${bone}`;
-    if (index < 0 && !warnedNotifyBones.has(key)) {
-      warnedNotifyBones.add(key);
-      lwarn(
-        `animation notifies: "${data.importId}" has no bone "${bone}" (nor a role of its graph naming one): a notify of "${playback.clip.name}" is told without it.`
-      );
-    }
+    if (warnedNotifyBones.has(key)) continue;
+    warnedNotifyBones.add(key);
+    lwarn(
+      `animation notifies: "${data.importId}" has no bone "${bone}" (nor a role of its graph naming one): a notify of "${clip}" is told without it.`
+    );
+  }
+  return indices;
+};
+
+/** A playback's notifies' bone indices in its instance's rig (a bone name, else a role of the
+ * instance's graph), kept on the playback until the clip's notifies are registered again */
+const getNotifyBones = (data: AnimationData, playback: ClipPlayback) => {
+  const { bones } = playback.notifies;
+  if (playback.notifyBones && playback.notifyBonesOf === bones) return playback.notifyBones;
+  const roles = data.graph?.roles as Readonly<Record<string, string>> | undefined;
+  let byRig = notifyBoneCache.get(bones);
+  if (!byRig) notifyBoneCache.set(bones, (byRig = new WeakMap()));
+  let byRoles = byRig.get(data.rig);
+  if (!byRoles) byRig.set(data.rig, (byRoles = new WeakMap()));
+  const rolesKey = roles ?? data.rig;
+  let indices = byRoles.get(rolesKey);
+  if (!indices) {
+    indices = resolveNotifyBones(bones, data, roles, playback.clip.name);
+    byRoles.set(rolesKey, indices);
   }
   playback.notifyBones = indices;
   playback.notifyBonesOf = bones;
