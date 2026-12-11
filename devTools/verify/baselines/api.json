@@ -365,7 +365,8 @@
       "viewBoneMatrices": "Function",
       "writeBoneMatrices": "Function",
       "writeMorphWeights": "Function",
-      "writePieces": "Function"
+      "writePieces": "Function",
+      "writePresentation": "Function"
     },
     "src/_engine/features/animation/AnimationFeature.ts": {
       "animation": "Function",
@@ -378,6 +379,11 @@
       "TransferableClip": "TypeAlias",
       "TransferableRig": "TypeAlias",
       "TransferableSkin": "TypeAlias"
+    },
+    "src/_engine/features/animation/AnimationMount.ts": {
+      "applyAnimationMount": "Function",
+      "NO_MOUNT": "Variable",
+      "setAnimationMount": "Function"
     },
     "src/_engine/features/animation/AnimationNotifies.ts": {
       "AnimationNotifyEvent": "TypeAlias",
@@ -483,13 +489,16 @@
       "AnimationClipRef": "TypeAlias",
       "AnimationData": "TypeAlias",
       "AnimationLoop": "TypeAlias",
+      "AnimationMount": "TypeAlias",
       "AnimationPiece": "TypeAlias",
       "AnimationPlayer": "TypeAlias",
+      "AnimationPresentation": "TypeAlias",
       "AnimationRig": "TypeAlias",
       "AnimationStepHistory": "TypeAlias",
       "ClipNotifyList": "TypeAlias",
       "ClipPlayback": "TypeAlias",
-      "PiecePlatformData": "TypeAlias"
+      "PiecePlatformData": "TypeAlias",
+      "PRESENTATION": "Variable"
     },
     "src/_engine/features/animation/ClipBinding.ts": {
       "bindClip": "Function",
@@ -558,9 +567,12 @@
       "AnimGraphInstance": "TypeAlias",
       "AnimGraphRuntime": "TypeAlias",
       "AnimLayerInstance": "TypeAlias",
+      "AnimModifierInstance": "TypeAlias",
       "getAnimGraphRuntime": "Function",
       "LAYER_VALUE": "Variable",
       "LAYER_VALUE_COUNT": "Variable",
+      "MODIFIER_VALUE": "Variable",
+      "MODIFIER_VALUE_COUNT": "Variable",
       "setAnimGraphRuntime": "Function"
     },
     "src/_engine/features/animation/graph/AnimGraphTestRig.ts": {
@@ -569,7 +581,10 @@
       "getTestBoneAngle": "Function",
       "GRAPH_TEST_CHARACTER": "Variable",
       "GRAPH_TEST_CLIPS": "Variable",
+      "GRAPH_TEST_HUMANOID": "Variable",
       "graphTestRuntime": "Variable",
+      "HUMANOID": "Variable",
+      "HUMANOID_ROLES": "Variable",
       "LEG": "Variable",
       "SPINE": "Variable",
       "turn": "Function"
@@ -581,11 +596,16 @@
       "AnimFactDef": "TypeAlias",
       "AnimGraphDef": "TypeAlias",
       "AnimLayerDef": "TypeAlias",
+      "AnimModifierDef": "TypeAlias",
+      "AnimModifierType": "TypeAlias",
       "AnimMotionDef": "TypeAlias",
+      "AnimOrientationWarpDef": "TypeAlias",
       "AnimPhraseDef": "TypeAlias",
       "AnimPhraseStartDef": "TypeAlias",
       "AnimPhraseStopDef": "TypeAlias",
+      "AnimSpeedMatchDef": "TypeAlias",
       "AnimStateDef": "TypeAlias",
+      "AnimStrideWarpDef": "TypeAlias",
       "AnimSyncGroupDef": "TypeAlias",
       "AnimTransitionDef": "TypeAlias",
       "AnimTransitionKind": "TypeAlias",
@@ -620,10 +640,14 @@
       "createCharacterFactSource": "Function",
       "writeCharacterFacts": "Function"
     },
+    "src/_engine/features/animation/graph/CharacterMount.ts": {
+      "mountOnCharacter": "Function"
+    },
     "src/_engine/features/animation/graph/ClipSets.ts": {
       "clearClipSetMetadata": "Function",
       "drawVariant": "Function",
       "getClipMarkers": "Function",
+      "getClipSpeed": "Function",
       "getLayerVariants": "Function",
       "getSlotPlaybacks": "Function",
       "isSameSlot": "Function",
@@ -661,9 +685,30 @@
       "LAYER_INPUT": "Variable",
       "LayerBlendScratch": "TypeAlias"
     },
+    "src/_engine/features/animation/graph/PoseMath.ts": {
+      "MESH": "Variable",
+      "MESH_FLOATS": "Variable",
+      "multiplyInverseQuat": "Function",
+      "multiplyQuat": "Function",
+      "solveTwoBone": "Function",
+      "writeAxisAngle": "Function",
+      "writeChainMesh": "Function",
+      "writeLocalRotation": "Function"
+    },
+    "src/_engine/features/animation/graph/PoseModifierCompile.ts": {
+      "ANIM_MODIFIER": "Variable",
+      "ANIM_MODIFIER_ROLES": "Variable",
+      "compileAnimModifiers": "Function",
+      "CompiledAnimModifier": "TypeAlias"
+    },
+    "src/_engine/features/animation/graph/PoseModifiers.ts": {
+      "applyPoseModifiers": "Function",
+      "createPoseModifiers": "Function"
+    },
     "src/_engine/features/animation/graph/SyncGroups.ts": {
       "advanceStatePhase": "Function",
       "advanceSyncGroup": "Function",
+      "getMainClip": "Function",
       "getSyncMarker": "Function",
       "readStatePosition": "Function",
       "setPlaybackTime": "Function",
@@ -699,8 +744,17 @@
       "multiplyMatrices": "Function",
       "skinPositions": "Function"
     },
+    "src/_engine/features/animation/RootMotion.ts": {
+      "ClipRootMotion": "TypeAlias",
+      "findRootDistanceTime": "Function",
+      "getClipRootMotion": "Function",
+      "readRootDistance": "Function",
+      "readRootYaw": "Function",
+      "rootValue": "Variable"
+    },
     "src/_engine/features/animation/SkinnedBounds.ts": {
       "getSkinnedBoundingSphere": "Function",
+      "getSkinnedRestBox": "Function",
       "SKINNED_BOUNDS_MARGIN": "Variable"
     },
     "src/_engine/features/character/ActorKinds.ts": {
@@ -7982,11 +8036,16 @@
       "AnimFactDef",
       "AnimGraphDef",
       "AnimLayerDef",
+      "AnimModifierDef",
+      "AnimModifierType",
       "AnimMotionDef",
+      "AnimOrientationWarpDef",
       "AnimPhraseDef",
       "AnimPhraseStartDef",
       "AnimPhraseStopDef",
+      "AnimSpeedMatchDef",
       "AnimStateDef",
+      "AnimStrideWarpDef",
       "AnimSyncGroupDef",
       "AnimTransitionDef",
       "AnimTransitionKind",
@@ -7995,6 +8054,7 @@
       "AnimationClipRef",
       "AnimationData",
       "AnimationLoop",
+      "AnimationMount",
       "AnimationNotifyEvent",
       "AnimationRig",
       "BONE_ROLES",
@@ -8034,6 +8094,7 @@
       "setAnimationClipSet",
       "setAnimationFact",
       "setAnimationGraphAsync",
+      "setAnimationMount",
       "setClipTime",
       "setClipWeight",
       "stopClip",

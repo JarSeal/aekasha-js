@@ -1,4 +1,4 @@
-Status: draft | not-implemented
+Status: in progress | Phase 1 implemented
 Category: Animation, Characters
 Epic: p380_animation-epic.md
 Blocks: p386_upper-body-overlays.md (shares its branch and graph)
@@ -241,7 +241,7 @@ stands on:
 
 ## Phases
 
-### Phase 1: Idle, walk, run and the blend spaces
+### Phase 1: Idle, walk, run and the blend spaces — done
 
 The graph's base layer: idle, a 2D blend space over speed and direction for walk and run (forward,
 backward, strafes, diagonals), sprint; the clip set; speed matching and stride and orientation
@@ -282,7 +282,7 @@ Sections (2026-12-11), each stopped for review:
    test`, `yarn verify:scenes --only animationShowcase,exampleEvents,thirdPersonGymScene`, `yarn
    sbp`, `yarn verify:baselines`; the Animation CLAUDE.md's sections.
 
-As built (sections 1-4, 2026-12-11):
+As built (sections 1-5, 2026-12-11 / 12):
 
 - **Section 1:** the root curves are read when a graph's playback is made (`ClipSets.ts`'
   `createGraphPlayback`, `RootMotion.ts`' `getClipRootMotion`, cached per clip buffer and rig),
@@ -332,6 +332,46 @@ As built (sections 1-4, 2026-12-11):
   roles for a scene's `rigs`. The toolkit graph has both (defaults, tuned in section 5). The pelvis
   drop has internal limits (a leg's reach 0.98 of its length, the drop at most 0.2 of it), not
   options. Tests on `AnimGraphTestRig.ts`' new small humanoid (import `humanoid`, `HUMANOID_ROLES`).
+- **Section 5:** the locomotion row is `animationShowcase`'s first row (key 1; the other rows' keys
+  moved up one, the horse's to `-`), in front of the graph row on a ground of its own (the stage's
+  ground box 25 m longer forward, a fixed body under the row) that no other camera sees (tested),
+  its preset framing the row's `area`. Its characters are the scene JSON's
+  `animationShowcaseLocomotion` (Ækasha mannequin) and `animationShowcaseLocomotionMpfb` (MPFB
+  human; `animationShowcaseSkin` moved from the scene's inline materials to a file, since a
+  character asset names a material file), `mount.scale` 1 (each rig its own size, so the match
+  reads the clips' own speeds), `maxVelocity` 12. **Not the course's script brain:** a step system
+  in the scene folder (`animationShowcaseLocomotion.ts`, on the simulation lint) writes their
+  intents, as the graph row's runner does, so the script loops, each leg steers toward its end
+  (the speed-ups, corners and slides don't add up), and the labels read its legs. The script:
+  the facing held toward the camera, a star of eight legs at 135° steps (each direction once, the
+  path closing) at the walk ring's and the jog ring's velocities (the graph's points, tested
+  against the JSON) and at 8.25 m/s in every direction, a dash at 12 m/s and back, a step at 0.5
+  m/s and back, 3 s standing first (the probe's 120 steps); the second copy mirrored. **Two clip
+  sets in one scene:** the graph row's `animationShowcaseBase` named the walk, jog and sprint loops
+  with markers only, and a clip's metadata is the first set's, so the toolkit set's notifies were
+  dropped (warned); the base set now gives the toolkit set's markers and role notifies for them.
+  The clip player row's notifies copy plays `Dance_Loop` (its code registration replaced
+  `Walk_Fwd_Loop`'s notifies for every instance, the locomotion row's too). Checks: `yarn test`;
+  `yarn verify:scenes --only animationShowcase,exampleEvents,thirdPersonGymScene` (the events
+  example passes with its notify counts unchanged; the showcase fails only on what's new: the
+  step system, the two characters' paths, the Animation tab's shot, the player and arm rows'
+  snapshots (the notifies copy's clip); the gym only on its baseline being older than p379's
+  merge, its path hash unchanged); `yarn verify:baselines` (sections 1-4's API, the chunks' growth,
+  the new `Label.js`; docs 100 %, no debug code); `yarn sbp` over three budgets (below).
+- **After section 5's review** (the user, 2026-12-12): the defaults look right in the row for
+  now (no clip set `speed`, the modifiers' default `clamp` and `maxAngle`, the markers as
+  written); tuning comes back with Phase 2's starts and stops if they show it. The budgets
+  raised: the showcase's data put about 2 kB gzip into the first download (the toolkit graph,
+  its two sets, the three rigs their role notifies need, two characters): `initial` 448 → 450,
+  `assets/index.js` 443 → 446, the `app` group 42 → 45 KiB. **A role notify on an instance
+  without a graph** (the MPFB row's copies on the clip player, told the toolkit set's notifies
+  on `mpfbHumanClips`, warned that `LEFT_FOOT` isn't a bone) now takes its import's rig's roles
+  from the scene's data (`AnimationEvaluate.ts`' `getNotifyBones`, `findSceneRigRoles`, as an
+  attach without `roles` does); the scene data lookup moved into the seam's lazy chunk,
+  `AnimGraphSeam.js` → `AnimGraphSceneData.js` (0.6 kB gzip), so a scene playing clips without
+  a graph downloads about 0.4 kB more with the player, and the Animation page names the player's
+  own chunk (`AnimationPlayer.js`) for its size. The scene runner's and the committed baselines
+  recorded.
 
 ### Phase 2: Starts, stops, pivots and turns
 

@@ -25,7 +25,8 @@ export type ClipNotify = {
    * of a crossfade, or a minor one of a blend, doesn't step twice. */
   minWeight?: number;
   /** The bone it happens at (a foot): a bone name, or a role (`LEFT_FOOT`) on an instance whose
-   * animation graph has a role map. The event's `boneIndex`. */
+   * animation graph has a role map, or, without a graph, whose import's rig is in the scene's
+   * data. The event's `boneIndex`. */
   bone?: string;
 };
 

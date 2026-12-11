@@ -15,6 +15,7 @@ Every test model in a row of its own, each copy playing one clip, and a row show
 player: a crossfade cycle, ping-pong, reverse, half and double speed, a 50/50 blend, a chain of
 one-shot clips and notifies. In front, the animation graph's row: mannequins on one walk and run
 graph, given the same speed, switching by crossfade, inertialization and a frozen pose, one out
-of step, one swapping its clips, and a character running its own circle on the graph. Keys 1-9
-move the camera to a row (1 the graph's), 0 back to the overview.
+of step, one swapping its clips, and a character running its own circle on the graph; in front
+of it, two humans on the toolkit's locomotion graph running every direction. Keys 1-9 and -
+move the camera to a row (1 the locomotion row, 2 the graph's), 0 back to the overview.
 :::

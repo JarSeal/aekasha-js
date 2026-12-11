@@ -1,0 +1,6 @@
+{
+  "$schema": "../../../../.schemas/material.schema.json",
+  "id": "animationShowcaseSkin",
+  "type": "STANDARD",
+  "params": { "color": "#d2a183", "roughness": 0.8 }
+}

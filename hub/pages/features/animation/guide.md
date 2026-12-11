@@ -11,7 +11,7 @@ simply not read.
 
 The feature's part of the first download is {{sbp:app.group:_engine/features/animation}}: its
 flag, its two systems and its figures. The rest loads when it's used: the clip player
-({{sbp:app.chunk:assets/AnimGraphSeam.js}}, with the first scene that calls it or the animation
+({{sbp:app.chunk:assets/AnimationPlayer.js}}, with the first scene that calls it or the animation
 graph), the clips' extraction from a model ({{sbp:app.chunk:assets/AnimationGLTF.js}}, with the
 first file that has skins or clips), the spawn ({{sbp:app.chunk:assets/AnimationSpawn.js}}) and
 the evaluator ({{sbp:app.chunk:assets/AnimationEvaluate.js}}) with the first animated spawn, and

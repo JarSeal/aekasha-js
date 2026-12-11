@@ -709,11 +709,15 @@ export const SCENE_VERIFY_CONFIG: Record<string, SceneVerifyConfig> = {
   // row, in front of the others and out of their views, and Phase 4 its JSON character (a fixed
   // ground body under it, not hashed; its path the runner's on MAIN_THREAD): its run on the step
   // clock starts at 2 s, so at the probe's 120 steps it stands where it was made in every
-  // configuration
+  // configuration. p385 Phase 1 added the locomotion row in front of it all (two JSON characters
+  // on the toolkit's humanoidLocomotion graph, their ground a fixed body, not hashed; their paths
+  // on MAIN_THREAD): their script waits 3 s on the step clock, so at the probe they stand in their
+  // idle where they were made
   animationShowcase: {
     variants: [
       { id: 'overview', params: {}, reason: 'Every row from the scene camera' },
       ...[
+        'locomotion',
         'graph',
         'chest',
         'tentacle',

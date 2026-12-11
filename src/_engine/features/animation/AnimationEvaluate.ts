@@ -15,6 +15,7 @@ import type { ECSWorld } from '../../kernel/ecs/ECS';
 import { ComponentType } from '../../kernel/ecs/ECSCoreComponents';
 import { getImportedAnimation } from '../../kernel/assets/import/ImportRegistry';
 import { lwarn } from '../../utils/Logger';
+import { findSceneRigRoles } from './graph/AnimGraphSceneData';
 import {
   emitAnimationNotify,
   hasAnimationNotifyListeners,
@@ -349,18 +350,21 @@ const resolveNotifyBones = (
     if (warnedNotifyBones.has(key)) continue;
     warnedNotifyBones.add(key);
     lwarn(
-      `animation notifies: "${data.importId}" has no bone "${bone}" (nor a role of its graph naming one): a notify of "${clip}" is told without it.`
+      `animation notifies: "${data.importId}" has no bone "${bone}" (nor a role of its graph or its import's rig naming one): a notify of "${clip}" is told without it.`
     );
   }
   return indices;
 };
 
 /** A playback's notifies' bone indices in its instance's rig (a bone name, else a role of the
- * instance's graph), kept on the playback until the clip's notifies are registered again */
+ * instance's graph, or without one of its import's rig in the scene's data: a clip the player
+ * plays), kept on the playback until the clip's notifies are registered again */
 const getNotifyBones = (data: AnimationData, playback: ClipPlayback) => {
   const { bones } = playback.notifies;
   if (playback.notifyBones && playback.notifyBonesOf === bones) return playback.notifyBones;
-  const roles = data.graph?.roles as Readonly<Record<string, string>> | undefined;
+  const roles = (data.graph ? data.graph.roles : findSceneRigRoles(data.importId)) as
+    | Readonly<Record<string, string>>
+    | undefined;
   let byRig = notifyBoneCache.get(bones);
   if (!byRig) notifyBoneCache.set(bones, (byRig = new WeakMap()));
   let byRoles = byRig.get(data.rig);

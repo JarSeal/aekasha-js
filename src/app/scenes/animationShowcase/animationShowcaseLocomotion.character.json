@@ -1,0 +1,25 @@
+{
+  "$schema": "../../../../.schemas/character.schema.json",
+  "name": "Animation showcase: locomotion (Ækasha mannequin)",
+  "controller": {
+    "kind": "DYNAMIC_CHARACTER",
+    "params": {
+      "config": {
+        "height": 1.8,
+        "radius": 0.3,
+        "groundDetectorOffset": 0.18,
+        "maxVelocity": 12,
+        "runningMultiplier": 1
+      }
+    }
+  },
+  "visual": {
+    "mesh": "aekashaMannequin",
+    "material": "animationShowcaseVertexColors"
+  },
+  "animation": {
+    "graph": "humanoidLocomotion",
+    "clipSets": ["humanoidLocomotion"],
+    "mount": { "scale": 1 }
+  }
+}

@@ -6,6 +6,8 @@ import { viewBoneMatrices } from './AnimationEvaluate';
 import type { TransferableAnimation } from './AnimationGLTF';
 import { animationRuntime } from './AnimationRuntime';
 import { getEventChannel, onEvent } from '../../kernel/events/EventChannel';
+import { getAppData, setAppData } from '../../kernel/scene/AppData';
+import { setLoadingSceneId } from '../../kernel/scene/Scene';
 import {
   getAnimationNotifyId,
   onAnimationNotify,
@@ -551,6 +553,45 @@ describe('the clip notifies', () => {
     expect(told).toEqual(['step 0.8 0']);
     off();
     offOther();
+  });
+
+  test("take a role from the import's rig in the scene's data on an instance without a graph", () => {
+    registerClipNotifies(WALK, [{ name: 'step', time: 0.1, bone: 'LEFT_FOOT' }]);
+    const told: string[] = [];
+    const off = onEvent(getEventChannel('animation.notify'), ({ boneIndex }) =>
+      told.push(`step ${boneIndex}`)
+    );
+    const previous = getAppData();
+    setAppData({
+      ...previous,
+      json: {
+        scenes: {
+          a: {
+            id: 'a',
+            rigs: [{ id: 'characterRig', importedAsset: 'character', roles: { LEFT_FOOT: 'arm' } }],
+          },
+        },
+      },
+    });
+    setLoadingSceneId('a');
+    try {
+      playClip(entityId, 'walk');
+      run(4);
+      expect(told).toEqual(['step 1']);
+      expect(warn).not.toHaveBeenCalled();
+      // Without the rig in the scene's data: told without its bone, warned
+      registerClipNotifies(WALK, [{ name: 'step', time: 0.1, bone: 'RIGHT_FOOT' }]);
+      told.length = 0;
+      run(4);
+      expect(told).toEqual(['step -1']);
+      expect(String(warn.mock.calls.at(-1)![0])).toContain(
+        `has no bone "RIGHT_FOOT" (nor a role of its graph or its import's rig naming one)`
+      );
+    } finally {
+      setLoadingSceneId(null);
+      setAppData(previous);
+      off();
+    }
   });
 
   test('stop with their unregistration and the listener removed', () => {

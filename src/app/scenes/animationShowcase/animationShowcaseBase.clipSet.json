@@ -41,6 +41,20 @@
           "name": "footR",
           "time": 0.667
         }
+      ],
+      "notifies": [
+        {
+          "name": "footL",
+          "time": 0,
+          "minWeight": 0.5,
+          "bone": "LEFT_FOOT"
+        },
+        {
+          "name": "footR",
+          "time": 0.667,
+          "minWeight": 0.5,
+          "bone": "RIGHT_FOOT"
+        }
       ]
     },
     "jog": {
@@ -54,6 +68,20 @@
           "name": "footR",
           "time": 0.467
         }
+      ],
+      "notifies": [
+        {
+          "name": "footL",
+          "time": 0,
+          "minWeight": 0.5,
+          "bone": "LEFT_FOOT"
+        },
+        {
+          "name": "footR",
+          "time": 0.467,
+          "minWeight": 0.5,
+          "bone": "RIGHT_FOOT"
+        }
       ]
     },
     "sprint": {
@@ -66,6 +94,20 @@
         {
           "name": "footR",
           "time": 0.4
+        }
+      ],
+      "notifies": [
+        {
+          "name": "footL",
+          "time": 0.033,
+          "minWeight": 0.5,
+          "bone": "LEFT_FOOT"
+        },
+        {
+          "name": "footR",
+          "time": 0.4,
+          "minWeight": 0.5,
+          "bone": "RIGHT_FOOT"
         }
       ]
     },

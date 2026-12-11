@@ -1,0 +1,25 @@
+{
+  "$schema": "../../../../.schemas/character.schema.json",
+  "name": "Animation showcase: locomotion (MPFB human)",
+  "controller": {
+    "kind": "DYNAMIC_CHARACTER",
+    "params": {
+      "config": {
+        "height": 1.8,
+        "radius": 0.3,
+        "groundDetectorOffset": 0.18,
+        "maxVelocity": 12,
+        "runningMultiplier": 1
+      }
+    }
+  },
+  "visual": {
+    "mesh": "mpfbHuman",
+    "material": "animationShowcaseSkin"
+  },
+  "animation": {
+    "graph": "humanoidLocomotion",
+    "clipSets": ["humanoidLocomotionMpfb"],
+    "mount": { "scale": 1 }
+  }
+}

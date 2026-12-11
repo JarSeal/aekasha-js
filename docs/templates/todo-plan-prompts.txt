@@ -928,3 +928,396 @@ If you feel that there could be some beneficial features regarding this plan tha
 If for some reason this plan or some of its features can't or shouldn't be created with this specification or has some high risks of failing the implementation, notify immediately. You are allowed to change the naming of the plan or the header information if they are not well described, but please notify about this. I'd also introduce a higher-level music state manager.
 
 ************************************
+
+
+Create "Weather system" plan in docs/plans/p800_weather-system.md
+
+Category: Weather, Wind
+
+UNDER_CONSTRUCTION
+Note that this is an epic and several plans should be created.
+
+We need to implement a world environment system with weather and wind. Weather and wind are two closely related but distinct responsibilites. Where weather is mainly visual it can also affect different surfaces with how much friction they have. Usually wet surfaces slide more, but not always, for example sand has about the same friction wet and dry, but mud slides way more wet than dry (and metal surfaces as well).  Rain is one element that causes wetness and it belongs to weather. Of course it shouldn't affect interior or roofed environments (roofs without walls can become wet a bit under the shelter but not entirely).
+
+Wind is another weather effect that causes different outcomes for a player. It causes grass, bushes and trees to sway more but it can also cause slower movements when the player is facing the wind. This should cause the movement to slow down or speed up according to the force of the wind (this can be opted out). This should also affect VFX (smoke, sparks etc. need to have a small force applied when the wind is stronger). Sounds / music should also react to this by getting an event (can be opted out). Here are some examples that wind affects:
+- Foliage bends and trees sway.
+- Grass and other vegetation move.
+- Clouds drift.
+- Smoke and particles are carried by the wind.
+- Rain and snow are affected by wind direction.
+- Flags, cloth and other simulated objects react to gusts.
+- Water surfaces and waves respond to wind.
+- Physics objects can experience wind resistance or assistance.
+- Audio can use wind intensity to control ambient sounds.
+This makes wind the most important environmental feature and I wouldn't just bury it to the weather system, but instead make it a first-class environmental service that the weather system controls.
+
+There is also an important distinction between weather state, environmental conditions, and visual representation. Rain falling on the screen, for example, is a visual effect. Rainfall intensity is environmental data. Wetness accumulating on surfaces is an environmental simulation. Those should communicate with each other, but shouldn't be the same system.
+
+My recommendation is to create an Environment System that provides shared environmental information and services, with specialized systems for weather, wind, precipitation and surface conditions:
+
+Environment System (Shared environmental state, spatial queries, time progression and coordination)
+       |
+       v
+- Weather system (Opting-in: Rain, snow, storms, cloudiness, temperature, humidity)
+- Wind system (Opting-in: Wind fields, direction, speed, gusts, turbulence)
+- Precipitation system (Opting-in: Rain, snow, hail, accumulation and distribution)
+- Surface Conditions (Opting-in: Wetness, snow cover, puddles, drying and material response)
+       |
+       v
+Consumers of environmental data:
+- Foliage
+- VFX
+- Skybox
+- Terrain
+- Water
+- Physics
+- Audio
+- Lighting
+- Animation
+- Fog
+
+The most important part is that other systems can access environmental information without needing to know which weather preset or weather event produced it. Wind should be a spatial field, not just a direction and speed. Consider a forest during a storm. Wind should not necessarily affect every object identically:
+- A tree canopy might sway significantly.
+- Grass might bend more rapidly.
+- Smoke might drift with turbulence.
+- A flag might react to gusts.
+- A sheltered area might experience less wind.
+- Wind might vary across a large landscape.
+I would implement wind as a queryable vector field.
+
+Conceptually: vec{W}(x,y,z,t)
+This returns a wind velocity vector at a world position and time.
+
+For example:
+```typescript
+const wind = environment.wind.sample(position);
+
+console.log(wind.velocity);
+console.log(wind.strength);
+console.log(wind.gust);
+console.log(wind.turbulence);
+```
+An example result might be:
+```typescript
+interface WindSample {
+  velocity: Vector3;
+  strength: number;
+  gust: number;
+  turbulence: number;
+  direction: Vector3;
+}
+```
+The vector is the most important part. It tells consumers the actual direction and speed of the wind at that position. The other values are useful additional information for systems that need to respond differently to gusts and turbulence.
+
+**Wind layers**
+I would compose wind from multiple layers rather than having one global vector:
+1. Base wind (The general prevailing wind direction and speed)
+2. Gusts (Temporary increases or decreases in wind speed, with configurable duration and frequency)
+3. Turbulance (Small-scale variations that make smoke, foliage, and particles behave less uniformly)
+4. Local wind fields (Areas with their own wind behavior, such as valleys, mountain passes, buildings and storms)
+5. Environmental modifiers (Sheltering, terrain influence, altitude, obstacles and other factors)
+
+You can combine these to calculate the final wind velocity at any point. For example:
+
+vec{W}_{final} = vec{W}_{base} + vec{W}_{gust} + vec{W}_{local} + vec{W}_{turbulence}
+
+This is a conceptual model; the actual combination should account for the scale and blending of each field. I would also expose a wind direction in world coordinates, not only a compass direction. This keeps it independent of the scene's orientation.
+
+I would make wind zones first-class assets. They can be placed in the world and influence the wind field. Examples:
+- A mountain pass that accelerates wind.
+- A forest that reduces wind strength.
+- A building that creates a sheltered area.
+- A storm cell that introduces strong, turbulent winds.
+- A magical area with unusual wind behaviour.
+A wind zone could have:
+```typescript
+interface WindZone {
+  shape: "box" | "sphere" | "cylinder";
+  priority: number;
+
+  influence: number;
+  blendDistance: number;
+
+  direction?: Vector3;
+  speedMultiplier?: number;
+  turbulence?: number;
+}
+```
+I would support several influence modes:
+- Additive: adds wind to the existing field.
+- Override: replaces the underlying wind within the zone.
+- Multiply: increases or reduces wind strength.
+- Directional influence: gradually changes wind direction.
+This gives Aekasha a flexible system without needing to simulate atmospheric fluid dynamics. One thing I would avoid initially is trying to calculate realistic wind flow around every individual tree and building. That is a much bigger problem. Use authored zones, procedural noise and simple environmental modifiers first.
+
+**Weather should control conditions, not directly control every effect**
+I would make weather data-driven, using weather presets and transitions. For example, a weather preset could define:
+```typescript
+{
+  "id": "heavy-storm",
+  "temperature": 14,
+  "humidity": 0.95,
+  "cloudiness": 1.0,
+  "precipitation": {
+    "type": "rain",
+    "intensity": 0.9
+  },
+  "wind": {
+    "speed": 18,
+    "direction": [1, 0, 0],
+    "gustIntensity": 0.8,
+    "turbulence": 0.7
+  },
+  "lighting": {
+    "ambientIntensity": 0.35
+  }
+}
+```
+The values here are illustrative, not a proposed final schema. The weather system owns the current conditions and transitions between them. It does not need to know how each consumer renders those conditions. For example, when you transition from clear weather to a heavy storm:
+- Wind System gradually increases wind speed and turbulence.
+- Precipitation System starts rain.
+- Surface Conditions System begins accumulating water.
+- Skybox adjusts cloud coverage and cloud movement.
+- Lighting adjusts the ambient illumination.
+- Audio changes the ambient soundscape.
+- VFX creates rain, mist, lightning and other visual effects.
+This is much more maintainable than having a Storm class directly manipulate all those systems.
+
+**Weather states and transitions**
+I would support:
+- Weather presets.
+- Gradual transitions between presets.
+- Independently adjustable parameters.
+- Local weather regions.
+- Weather events, such as thunderstorms or sudden gusts.
+- Randomized weather sequences.
+- Scripted weather changes.
+A particularly useful feature is parameter overrides. For example, you might be in a cloudy weather preset but want to temporarily increase wind speed without replacing the entire weather state.
+
+```typescript
+weather.transitionTo("cloudy", {
+  duration: 60,
+});
+
+weather.setOverride("wind.speed", 20, {
+  duration: 10,
+});
+```
+I would also separate the weather state from its visual presentation. You might have a thunderstorm that has already started raining but whose clouds and lighting are still transitioning.
+
+**Events are important, but don't use events for everything**
+Our general engine event system is a very good fit here. However, I would use two complementary mechanisms:
+1. Events for changes and occurrences.
+2. Queries for continuously changing environmental values.
+
+This distinction is important:
+- Weather changed from clear to rain = Event
+- Storm started = Event
+- Lightning struck = Event
+- Wind speed changed significantly = Event
+- Current wind at a position = Query
+- Current wetness at a position = Query
+- Current rainfall intensity = Query
+- Current cloudiness = Query
+
+For example:
+```typescript
+environment.events.on("weather.changed", (event) => {
+  // Update systems that need to react to weather transitions.
+});
+
+environment.events.on("weather.lightning", (event) => {
+  // Trigger lightning VFX, audio and lighting.
+});
+```
+But a particle system should not need to wait for an event every time it wants to know the current wind direction. It should be able to query the wind field directly. I would define events such as:
+- weather.changed = Previous and current weather state
+- weather.transition.started = Target state and duration
+- weather.transition.completed = Final state
+- weather.storm.started = Storm parameters
+- weather.storm.ended = Storm identifier
+- weather.lightning = Position, intensity, radius
+- weather.precipitation.changed = Type and intensity
+- wind.gust.started = Position, direction, strength
+- wind.gust.ended = Gust identifier
+- environment.surface.changed = Position/region and changed condition
+I would avoid emitting wind.changed every frame. That can become extremely noisy. Prefer threshold-based notifications or explicit gust events.
+
+**Rain, wetness and surface conditions**
+This is where I would make a clear distinction between precipitation and wetness. Rain is something that falls through the world. Wetness is a condition of surfaces that changes over time. Your terrain materials already support wetness, which is a good starting point. I would make the Surface Conditions System responsible for supplying that wetness data. At a basic level, wetness is a value between 0 and 1:
+W \in [0,1]
+It increases when precipitation reaches a surface and decreases through evaporation and drying. A simplified model could be:
+\[
+\frac{dW}{dt} =
+R \cdot A \cdot (1-W) - D \cdot W
+\]
+
+Where:
+- \(R\) = precipitation intensity.
+- \(A\) = surface exposure to precipitation.
+- \(D\) = drying rate, affected by temperature, wind and sunlight.
+This is a deliberately simplified model. We can later make it more physically meaningful with material properties, water runoff and saturation. For example:
+- Exposed concrete gets wet quickly.
+- Soil absorbs water.
+- A roof shelters surfaces beneath it.
+- A surface in sunlight dries faster.
+- A sheltered forest floor dries more slowly.
+- Wind accelerates evaporation.
+The key is that precipitation, wind and lighting all contribute to the surface conditions.
+
+**How should terrain materials receive wetness?**
+I would avoid updating every terrain material manually when it rains. Instead, make the terrain shader able to access a shared wetness resource. There are two possible levels of implementation:
+
+Level 1: Global wetness
+A single global value, suitable for a small scene or a simple prototype.
+```typescript
+terrain.material.setEnvironment({
+  wetness: environment.surfaces.globalWetness,
+});
+```
+
+Level 2: Spatial wetness
+A world-space wetness map or field. This allows different areas of the world to have different wetness values. For our terrain system, I would aim for spatial wetness. For example, you could use a low-resolution texture representing wetness over the terrain. The terrain shader samples it using world-space coordinates. You could update this map at a relatively low frequency rather than every rendering frame. For larger worlds, use tiled maps or clipmaps around the camera. This avoids needing a massive texture for the entire world. I would also expose wetness independently of material appearance. Your material system can decide what wetness does visually:
+- Darker albedo.
+- Increased smoothness.
+- Reduced roughness.
+- Stronger reflections.
+- Water layer or puddle formation.
+This is important because wetness should not dictate the appearance of every material identically. And don't forget snow. I would design the Surface Conditions System to support more than wetness from the beginning. For example:
+- Wetness = Darker surfaces, lower roughness, puddles
+- Snow accumulation = Snow coverage and displacement
+- Mud = Material changes, tracks
+- Dust = Surface accumulation
+- Ice = Slipperiness and visual coating
+- Puddles = Local water surfaces
+You don't need to implement all of them immediately. But a generic surface-condition interface will make adding them much easier.
+
+**Precipitation should be its own feature**
+I would create a Precipitation System that supports different precipitation types:
+- Rain
+- Snow
+- Hail
+- Mist
+The Precipitation System should control the environmental parameters, while the actual visuals can be implemented using your VFX systems. For rain, for example:
+- A particle system renders nearby rain.
+- A shader or screen-space technique can provide distant rain.
+- Small impact particles create splashes.
+- Surface Conditions accumulates water.
+- Audio plays rain ambience and surface-specific impact sounds.
+I would also support precipitation intensity and distribution separately. Heavy rain might not be uniform everywhere, and wind should affect its direction.
+
+**Storms should be coordinated environmental events**
+I would treat a storm as a higher-level environmental event, not simply a weather preset with more rain. A storm can coordinate:
+- Stronger base wind.
+- Gusts and turbulence.
+- Rain or hail.
+- Lightning.
+- Thunder.
+- Reduced visibility.
+- Cloud movement.
+- Ambient light changes.
+- Water and foliage responses.
+- Optional atmospheric pressure changes.
+I would make lightning a separate event generator that the weather system can control. For each lightning strike:
+1. Select a strike position.
+2. Trigger a lightning event.
+3. Flash the scene lighting.
+4. Trigger a PostFX flash if appropriate.
+5. Play thunder with a distance-dependent delay.
+6. Optionally spawn a visible lightning bolt VFX.
+The distance-dependent thunder delay is a nice detail:
+\[
+t = \frac{d}{343}
+\]
+Where \(d\) is the distance in metres and \(343\) m/s is an approximate speed of sound. This also makes our Audio System more useful because it can handle the spatial and temporal behaviour.
+
+**How other systems should use environmental data**
+This is where I would invest in good interfaces. Other systems should not need to understand weather presets or internal weather logic. I would expose a small set of stable environmental APIs:
+- Foliage = Wind velocity, gust, turbulence
+- Grass = Wind velocity, wind direction
+- Clouds = Wind field, cloudiness, humidity
+- Particle System = Wind velocity, turbulence
+- Flipbooks = Wind direction and drift
+- Volumetrics = Wind velocity, turbulence
+- Physics = Wind velocity and air density
+- Water = Wind speed and direction
+- Terrain = Wetness, snow and surface conditions
+- Audio = Wind intensity, rain intensity, thunder
+- Lighting = Cloudiness, sun visibility, storm state
+- Camera = Rain and wind presentation, visibility
+For example, our foliage system might simply do:
+```typescript
+const wind = environment.wind.sample(worldPosition);
+
+foliageMaterial.setWind({
+  direction: wind.direction,
+  strength: wind.strength,
+  turbulence: wind.turbulence,
+});
+```
+Your particle system might use the same wind sample but apply it differently:
+```typescript
+particle.velocity.addScaledVector(
+  wind.velocity,
+  windInfluence * deltaTime,
+);
+```
+Our physics system might calculate an aerodynamic force based on the relative velocity between the wind and the object:
+\[
+F = \frac{1}{2}\rho C_d A |\vec{v}_{rel}|\vec{v}_{rel}
+\]
+This would be useful for lightweight objects such as leaves, paper, debris and flags. It should not be automatically applied to every rigid body. The beauty of this architecture is that each consumer decides how it responds to the same environmental conditions.
+
+**A shared environmental field for GPU and CPU systems**
+There is one additional technical consideration I would plan for early: some systems will need environmental data on the CPU, while others will need it on the GPU. For example:
+- Physics needs wind values on the CPU.
+- Particle simulation may need wind values on the GPU.
+- Foliage shaders need wind values on the GPU.
+- Volumetric clouds need wind values in their shaders.
+- Terrain materials need wetness values in their shaders.
+I would avoid implementing five different wind calculations. Instead, define a common wind model with two ways of accessing it:
+Wind field -> CPU sampling (Physics, gameplay, CPU particles, animation) -> GPU representation (Foliage, GPU particles, clouds, volumetrics)
+Both use the same underlaying field parameters, coordinate conventions and time source.
+
+For a first implementation, the wind field could be calculated from a few parameters and procedural noise. We don't need a full 3D wind simulation. Later, you could use a 2D or 3D wind texture to represent more complex local wind variations. This would be particularly useful for large environments. I would also make the field deterministic for a given world position and simulation time. This helps keep CPU and GPU responses consistent, and makes debugging easier. For wetness, the equivalent shared resource could be a world-space texture or tiled field that both CPU queries and terrain shaders can access.
+
+**Weather editor**
+I would give this system its own editor view. I would divide it into at least these main areas (or something else if your design suggests a better UX):
+- Weather overview, current conditions and globale controls (Wind speed, precipitation, cloudiness, temperature)
+- Window controls (Base speed, gust intensity, turbulance)
+- Weather preset (calm, heavy storm, etc.)
+- Preview of the current scene
+
+I would have these tabs:
+- Weather: presets, transitions, temperature, humidity, precipitation, cloudiness.
+- Wind: direction, speed, gusts, turbulence, wind zones and field visualization.
+- Surfaces: wetness accumulation, drying, snow, material response.
+- Atmosphere: fog, visibility, cloud settings and lighting integration.
+- Events: storms, lightning, thunder and scripted weather sequences.
+- Debug: environmental sampling, wind vectors, region boundaries, wetness maps and performance.
+The wind debug view would be especially useful. You should be able to see wind vectors drawn across the scene, with their length and direction indicating local wind velocity.
+
+**Weather regions and large worlds**
+I don't want to implement this now but you can create a plan for this (p945). I would plan for local weather from the beginning, even if our first version only has global weather. Imagine a world where one part is experiencing heavy rain, while another is relatively clear. We could have weather regions:
+- Global weather state.
+- Local weather volumes.
+- Storm cells.
+- Altitude-dependent conditions.
+- Transition boundaries between regions.
+Each region could define its own weather parameters and blending behaviour. For example:
+```typescript
+weather.createRegion({
+  shape: "sphere",
+  position,
+  radius: 500,
+  preset: "heavy-rain",
+  blendDistance: 150,
+});
+```
+When sampling weather at a position, the system combines the global state with any relevant local regions. I would keep this separate from wind zones. A weather region can influence wind, but wind zones should also work independently. For example, a mountain pass could be windy even when the weather is clear. Also consider altitude. It could affect temperature, precipitation type, wind and cloud conditions. You don't need a meteorological simulation, but allowing altitude-based modifiers will be useful. As said, this does not need to be part of the epic and can become a stub plan.
+
+If you feel that there could be some beneficial features regarding this plan that are not mentioned here, please suggest them, or if they are small, go ahead and add them to the plan/plans. The engine event system should be used for this. The VFX Composer should be able to reference an audio cue or trigger an audio action, but the Audio Manager should own playback, spatialization, mixing, effects and lifecycle.
+
+If for some reason this plan or some of its features can't or shouldn't be created with this specification or has some high risks of failing the implementation, notify immediately. You are allowed to change the naming of the plan or the header information if they are not well described, but please notify about this.
+
+************************************

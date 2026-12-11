@@ -39,11 +39,11 @@
     },
     "assets/banner.embed.js": {
       "bytes": 983292,
-      "gzip": 275631
+      "gzip": 275633
     },
     "assets/banner.js": {
       "bytes": 483,
-      "gzip": 343
+      "gzip": 339
     },
     "assets/bannerAether.tsl.js": {
       "bytes": 407,
@@ -67,7 +67,7 @@
     },
     "assets/DeviceBenchmark.js": {
       "bytes": 13838,
-      "gzip": 5870
+      "gzip": 5871
     },
     "assets/DeviceCapabilities.js": {
       "bytes": 18922,
@@ -75,7 +75,7 @@
     },
     "assets/DeviceObserver.js": {
       "bytes": 2731,
-      "gzip": 1467
+      "gzip": 1469
     },
     "assets/draco_decoder.js": {
       "bytes": 719410,
@@ -99,11 +99,11 @@
     },
     "assets/DRACOLoader.js": {
       "bytes": 7637,
-      "gzip": 3098
+      "gzip": 3099
     },
     "assets/Fullscreen.js": {
       "bytes": 880,
-      "gzip": 483
+      "gzip": 481
     },
     "assets/GeometryMerge.js": {
       "bytes": 8253,
@@ -111,7 +111,7 @@
     },
     "assets/GeometryTransfer.js": {
       "bytes": 1934,
-      "gzip": 859
+      "gzip": 860
     },
     "assets/GeometryTransfer.js@AssetsWorker": {
       "bytes": 2051,
@@ -119,7 +119,7 @@
     },
     "assets/GLTFLoader.js": {
       "bytes": 47082,
-      "gzip": 14022
+      "gzip": 14021
     },
     "assets/HDRLoader.js": {
       "bytes": 3407,
@@ -131,11 +131,11 @@
     },
     "assets/InputMapLoad.js": {
       "bytes": 21668,
-      "gzip": 8341
+      "gzip": 8342
     },
     "assets/KTX2Loader.js": {
       "bytes": 60312,
-      "gzip": 24506
+      "gzip": 24505
     },
     "assets/LodChainGLTF.js": {
       "bytes": 2210,
@@ -171,14 +171,14 @@
     },
     "banner.embed.js": {
       "bytes": 251,
-      "gzip": 209
+      "gzip": 211
     }
   },
   "main": {
     "chunk": "assets/banner.embed.js",
     "modules": 70,
     "minified": 1007987,
-    "gzip": 281977
+    "gzip": 281979
   },
   "mainGroups": {
     "_engine/kernel/assets": {
@@ -194,7 +194,7 @@
     "_engine/kernel/config": {
       "modules": 1,
       "minified": 2429,
-      "gzip": 1078
+      "gzip": 1080
     },
     "_engine/kernel/ecs": {
       "modules": 6,

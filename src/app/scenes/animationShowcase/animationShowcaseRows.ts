@@ -3,9 +3,10 @@ import type { AnimationClipRef } from 'aekasha/animation';
 // animationShowcase's stage: a row per model, front to back, each its copies side by side facing
 // the camera (+z). The narrow rows are in front and the wide ones behind, so a row's camera preset
 // (above and in front of it, framing its width) looks over the rows before it. The graph row
-// (p384) is in front of them all, below the overview's frame and behind every other row's preset
-// camera, so it shows in its own preset only. Pure: the scene file spawns from it, the presets are
-// worked out from it.
+// (p384) is in front of them, below the overview's frame and behind every other row's preset
+// camera, so it shows in its own preset only; the locomotion row (p385) in front of it all, on a
+// ground of its own behind every other camera, its preset framing the ground its characters run
+// over. Pure: the scene file spawns from it, the presets are worked out from it.
 
 /** The p381 humans' clips, by name in their clip library and its gap clips */
 const HUMAN_CLIPS = [
@@ -38,7 +39,12 @@ export type ShowcaseRow = {
   z: number;
   /** About how tall the model stands, m (the preset frames it) */
   height: number;
+  /** The ground its copies move over, when they run (the preset frames it, not their width) */
+  area?: ShowcaseArea;
 };
+
+/** A row's ground on x and z, m */
+export type ShowcaseArea = { minX: number; maxX: number; minZ: number; maxZ: number };
 
 const libraryCopies = (library: string, gapLibrary: string): ShowcaseCopy[] => [
   ...HUMAN_CLIPS.map((name) => ({ label: name, clip: { importId: library, name } })),
@@ -77,7 +83,31 @@ export const GRAPH_ROW_LABELS = [
  * row's last copy's place, on the graph by its `animation` */
 export const GRAPH_ROW_CHARACTER = 'animationShowcaseRunner';
 
+/** The locomotion row's JSON characters (p385), the scene JSON's `characters` entries at its
+ * copies' places, on the toolkit's `humanoidLocomotion` graph by their `animation`, run by
+ * `animationShowcaseLocomotion.ts`' script */
+export const LOCOMOTION_ROW_CHARACTERS = [
+  'animationShowcaseLocomotion',
+  'animationShowcaseLocomotionMpfb',
+];
+
 export const SHOWCASE_ROWS: ShowcaseRow[] = [
+  {
+    id: 'locomotion',
+    title: 'Humanoid locomotion',
+    importId: 'aekashaMannequin',
+    material: 'animationShowcaseVertexColors',
+    copies: [
+      { label: 'aekashaMannequin', character: LOCOMOTION_ROW_CHARACTERS[0] },
+      { label: 'mpfbHuman', character: LOCOMOTION_ROW_CHARACTERS[1] },
+    ],
+    spacing: 8,
+    z: 22,
+    height: 1.9,
+    // The script's paths (its test checks them inside): each copy's stars from its place outward,
+    // the dash 8 m toward the camera, the stops' slides
+    area: { minX: -10, maxX: 10, minZ: 19, maxZ: 33 },
+  },
   {
     id: 'graph',
     title: 'The animation graph',
@@ -211,13 +241,69 @@ const PRESET_PITCH = (32 * Math.PI) / 180;
 /** Room around a row's copies and its labels, m */
 const PRESET_MARGIN = 1;
 
+/** How far inside the view's edges an area's corners stay, in NDC */
+const AREA_NDC_LIMIT = 0.92;
+/** The steps a preset backs away by until its area fits, m */
+const AREA_STEP = 0.25;
+
+/** Whether a point is inside the view, `AREA_NDC_LIMIT` in, from a pose (x 0, looking along z and
+ * down, no roll: its right is +x) */
+const isInView = (
+  pose: ShowcasePose,
+  tanV: number,
+  tanH: number,
+  x: number,
+  y: number,
+  z: number
+) => {
+  const fx = pose.look.x - pose.pos.x;
+  const fy = pose.look.y - pose.pos.y;
+  const fz = pose.look.z - pose.pos.z;
+  const length = Math.sqrt(fx * fx + fy * fy + fz * fz);
+  // The view's forward, its right (forward × up, on the ground) and its up (right × forward)
+  const [ax, ay, az] = [fx / length, fy / length, fz / length];
+  const rightLength = Math.sqrt(az * az + ax * ax);
+  const [rx, rz] = [-az / rightLength, ax / rightLength];
+  const [ux, uy, uz] = [-rz * ay, rz * ax - rx * az, rx * ay];
+  const [vx, vy, vz] = [x - pose.pos.x, y - pose.pos.y, z - pose.pos.z];
+  const depth = vx * ax + vy * ay + vz * az;
+  if (depth <= 0) return false;
+  const ndcX = (vx * rx + vz * rz) / (depth * tanH);
+  const ndcY = (vx * ux + vy * uy + vz * uz) / (depth * tanV);
+  return Math.abs(ndcX) <= AREA_NDC_LIMIT && Math.abs(ndcY) <= AREA_NDC_LIMIT;
+};
+
+/** A row's area's preset: looking at its middle at `PRESET_PITCH`, backed away until its corners,
+ * on the ground and at the row's height, are in view */
+const getAreaPose = (row: ShowcaseRow, area: ShowcaseArea, tanV: number, tanH: number) => {
+  const look = { x: 0, y: row.height / 2, z: (area.minZ + area.maxZ) / 2 };
+  const pose: ShowcasePose = { pos: { x: 0, y: 0, z: 0 }, look };
+  const fits = () => {
+    for (const x of [area.minX, area.maxX]) {
+      for (const z of [area.minZ, area.maxZ]) {
+        for (const y of [0, row.height]) {
+          if (!isInView(pose, tanV, tanH, x, y, z)) return false;
+        }
+      }
+    }
+    return true;
+  };
+  for (let distance = AREA_STEP; ; distance += AREA_STEP) {
+    pose.pos.y = look.y + distance * Math.sin(PRESET_PITCH);
+    pose.pos.z = look.z + distance * Math.cos(PRESET_PITCH);
+    if (fits()) return pose;
+  }
+};
+
 /**
  * A row's camera preset: in front of it and above, at `PRESET_PITCH`, as far as framing its width
- * (and height) needs at the camera's vertical field of view and aspect.
+ * (and height) needs at the camera's vertical field of view and aspect; a row with an `area`, as
+ * far as framing that.
  */
 export const getRowPose = (row: ShowcaseRow, fovDegrees: number, aspect: number): ShowcasePose => {
   const tanV = Math.tan((fovDegrees * Math.PI) / 360);
   const tanH = tanV * aspect;
+  if (row.area) return getAreaPose(row, row.area, tanV, tanH);
   const halfWidth = (row.copies.length * row.spacing) / 2 + PRESET_MARGIN;
   const halfHeight = row.height / 2 + PRESET_MARGIN;
   const distance = Math.max(halfWidth / tanH, halfHeight / tanV);
