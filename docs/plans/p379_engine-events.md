@@ -434,7 +434,7 @@ Sections (each stopped for review):
    landing puff from `character.stepEvent`'s `LAND` (a few pooled meshes growing and fading, sized
    by `verticalSpeed`), and the app's channel `app.footstepCount` (declared in the example with
    `declare module 'aekasha'`, emitted per print) to a HUD counter.
-4. **The sound stand-in**: the WebAudio blip at the notify's `weight`, behind a "Sound on" button
+4. **The sound stand-in** — done. The WebAudio blip at the notify's `weight`, behind a "Sound on" button
    (the kit's `createButton` on the HUD), every stand-in marked `// SOUND SYSTEM: …`, the scene
    file's header saying it's the sound example later.
 5. **The scene runner's event counts**: an init script's `window.__AEK_TEST_EVENTS__` (the
@@ -526,6 +526,22 @@ As built:
   (30 of 30); the puffs where the walker lands; the notify marks at the feet; no warning or
   error. The prints read dark on the sand (the cell's albedo is a muddy boot's; the tint lightens
   them little).
+- **Section 4, the sound stand-in** (`exampleEventsSound.ts`, the whole module the stand-in,
+  its header saying so): `createFootstepBlips()` puts a "Sound on" toggle (the kit's
+  `createButton`, `pressed`, `size: 'sm'`) in a box of its own on the HUD root (the example's text
+  panel ignores the pointer), above the text; a press makes and resumes the `AudioContext` (a
+  browser starts audio only after a gesture); `playBlip(foot, weight)` plays a triangle wave per
+  foot (150 Hz left, 125 Hz right), 5 ms up to 0.25 × the weight and down over 90 ms. `dispose`
+  closes the context and removes the box (the scene's exit). Marked `// SOUND SYSTEM:`: the module,
+  the context and oscillator (the feature's playback of a sound asset), the button (its autoplay
+  unlock), the gain from the weight (its mixing and attenuation), and in `exampleEvents.ts`' new
+  `footstep-sound` region the foot's `getBoneWorldMatrix` read for nothing yet (a positional sound
+  at it). The listener is a second one on `animation.notify` for the walker's entity, beside the
+  footprints'. The scene file's header and the scene JSON's description say it's the sound
+  feature's example later. Checked in the Windows Chrome with `createOscillator` and the gain
+  ramps counted from an init script: none before the press, the button `aria-pressed` after it,
+  then a blip per foot notify (14 of 14), the walk's at 0.233 (its weight 0.93) and the jog's at
+  0.172 (0.69); a `loadScene` of another scene removes the button; no error.
 
 ### Phase 5: Hub and docs
 
