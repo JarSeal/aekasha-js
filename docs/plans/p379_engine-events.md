@@ -307,6 +307,14 @@ As built (so far):
   debug description has no position". Checked by hand with a channel of the test's own (a
   position registered from the page): its marks drawn, the engine's channels' toggles off until
   item 6 gives them places.
+- **Item 4, error capture** (E10, `EventChannel.ts`): the debug env's dispatch (`tellInDebug`)
+  calls each listener in a `try` of its own (`tellCaught`, `tellEachCaught`); a throw is logged
+  once per listener (`lerror`: the channel, the error, then the site's `Error`, so the console
+  maps both stacks) and counted on its site (`EventListenerSite.throws`); the others are told. A
+  listener added outside the debug env has no site: logged once, "unknown". Production keeps
+  `tell` (no `try`: the throw reaches the emitter, the later listeners untold); `emitEvent`'s
+  JSDoc says both. The tab: a channel row's name gets "(n threw)" in the danger tone, a listener's
+  row a Threw column.
 
 ### Phase 4: The example
 

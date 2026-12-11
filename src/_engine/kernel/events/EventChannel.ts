@@ -1,12 +1,14 @@
-// The engine events (p379 E1-E3, E5-E7): typed channels in the kernel, so one system tells others
+// The engine events (p379 E1-E3, E5-E7, E10): typed channels in the kernel, so one system tells others
 // what happened without either importing the other. A `FRAME` emit tells the listeners at once,
 // the channel's own in the order added, then the entity's; the lists are copied when they change,
 // never when emitted, so a listener added or removed during a dispatch counts from the next one.
-// Nothing the boot runs imports this: an app that emits nothing doesn't carry it.
+// Nothing the boot runs imports this: an app that emits nothing doesn't carry it. The debug env
+// dispatches through its own path (folded out of a production build): each listener in a `try`,
+// a throw logged with where the listener was added, the nesting watched and the stats counted.
 import { IS_DEBUG_ENV } from '../config/Config';
 import { getCurrentSceneId, getLoadingSceneId } from '../scene/Scene';
 import { addSceneHooks } from '../scene/SceneHooks';
-import { lwarn } from '../../utils/Logger';
+import { lerror, lwarn } from '../../utils/Logger';
 import { readStatsClock } from '../../utils/StatsClock';
 import type {
   EngineEventListener,
@@ -32,6 +34,8 @@ export type EventListenerSite = {
   listener: EngineEventListener;
   entityId: number | null;
   site: Error;
+  /** The times it threw (the debug env's dispatch catches each, E10). */
+  throws: number;
 };
 
 /** A dispatch nested deeper than this (a listener emitting) is warned once in the debug env. */
@@ -81,7 +85,12 @@ const addListenerSite = (
 ) => {
   let sites = listenerSites.get(channel);
   if (!sites) listenerSites.set(channel, (sites = []));
-  sites.push({ listener, entityId: entityId ?? null, site: new Error('Event listener added') });
+  sites.push({
+    listener,
+    entityId: entityId ?? null,
+    site: new Error('Event listener added'),
+    throws: 0,
+  });
 };
 
 /** Drops a removed listener's site (the first of its function and entity: as its list's) */
@@ -111,7 +120,66 @@ const tell = (channel: EventChannel, event: object) => {
   return list.length + own.length;
 };
 
-/** The debug env's dispatch: warns once on deep nesting, counts while the stats are held. */
+/** The listeners without a site that threw (added outside the debug env), logged once each */
+const reportedUnsited = new WeakSet<EngineEventListener>();
+
+/** Logs a listener's throw with its channel and where it was added, once per listener; its site
+ * counts every one */
+const reportListenerError = (
+  channel: EventChannel,
+  listener: EngineEventListener,
+  entityId: number | null,
+  error: unknown
+) => {
+  const site = listenerSites
+    .get(channel)
+    ?.find((s) => s.listener === listener && s.entityId === entityId);
+  if (site) {
+    if (site.throws++ > 0) return;
+  } else {
+    if (reportedUnsited.has(listener)) return;
+    reportedUnsited.add(listener);
+  }
+  lerror(
+    `[Events] A listener of '${channel.name}' threw (the others were told; logged once per listener):`,
+    error,
+    '\nIt was added at:',
+    site?.site ?? 'unknown'
+  );
+};
+
+/** Calls a list's listeners, each in a `try` of its own: a throw is reported, the rest told */
+const tellEachCaught = (
+  channel: EventChannel,
+  list: readonly EngineEventListener[],
+  entityId: number | null,
+  event: object
+) => {
+  for (let i = 0; i < list.length; i++) {
+    try {
+      list[i](event as never);
+    } catch (error) {
+      reportListenerError(channel, list[i], entityId, error);
+    }
+  }
+};
+
+/** The debug env's `tell` (E10): each listener's throw caught and logged; returns the calls */
+const tellCaught = (channel: EventChannel, event: object) => {
+  const list = channel.listeners;
+  const entityId = (event as { entityId?: number }).entityId;
+  const own =
+    channel.entityListeners.size && entityId !== undefined
+      ? channel.entityListeners.get(entityId)
+      : undefined;
+  tellEachCaught(channel, list, null, event);
+  if (!own) return list.length;
+  tellEachCaught(channel, own, entityId as number, event);
+  return list.length + own.length;
+};
+
+/** The debug env's dispatch: each listener's throw caught and logged, warns once on deep
+ * nesting, counts while the stats are held. */
 const tellInDebug = (channel: EventChannel, event: object) => {
   if (++nesting > MAX_NESTING && !isNestingWarned) {
     isNestingWarned = true;
@@ -119,11 +187,11 @@ const tellInDebug = (channel: EventChannel, event: object) => {
   }
   try {
     if (statsHolds === 0) {
-      tell(channel, event);
+      tellCaught(channel, event);
       return;
     }
     const start = readStatsClock();
-    const told = tell(channel, event);
+    const told = tellCaught(channel, event);
     channel.stats[EVENT_STAT.MS] += readStatsClock() - start;
     channel.stats[EVENT_STAT.EMITTED]++;
     channel.stats[EVENT_STAT.TOLD] += told;
@@ -231,6 +299,9 @@ export const onEvent = <N extends EventChannelName>(
 /**
  * Tells a channel's listeners an event, at once. Fill the event only when
  * {@link hasEventListeners} says one listens, and reuse its object: it's borrowed for the calls.
+ * @remarks A listener that throws: in the debug env it's logged once, with its channel and where
+ * it was added, and the other listeners are told; elsewhere the throw reaches the emitter, and
+ * the listeners after it aren't told.
  * @example
  * ```ts
  * import { emitEvent, getEventChannel, hasEventListeners } from 'aekasha';

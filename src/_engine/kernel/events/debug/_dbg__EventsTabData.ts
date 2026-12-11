@@ -1,7 +1,7 @@
 // The Events tab's rows as data (p379 Phase 3): each channel's figures from its stats, where a
 // listener was added (its stack's frames), and the recorder's filter. No DOM, so the tests read
 // them as the tab shows them.
-import { EVENT_STAT } from '../EventChannel';
+import { EVENT_STAT, getEventListenerSites } from '../EventChannel';
 import type { EventChannel } from '../EventTypes';
 import type { EventRecord } from './_dbg__EventRecorder';
 
@@ -24,6 +24,8 @@ export type EventChannelRow = {
   perSecond: number | null;
   /** The listeners' ms a frame since the last refresh (null before a second read). */
   msPerFrame: number | null;
+  /** The times its listeners threw (the debug env's count). */
+  throws: number;
 };
 
 /**
@@ -38,6 +40,7 @@ export const createEventChannelRow = (channel: EventChannel): EventChannelRow =>
   entities: 0,
   perSecond: null,
   msPerFrame: null,
+  throws: 0,
 });
 
 /**
@@ -58,6 +61,9 @@ export const updateEventChannelRow = (
   row.listeners = channel.listeners.length;
   row.entityListeners = entityListeners;
   row.entities = channel.entityListeners.size;
+  let throws = 0;
+  for (const site of getEventListenerSites(channel)) throws += site.throws;
+  row.throws = throws;
   const { stats } = channel;
   if (!prev) return;
   row.perSecond =

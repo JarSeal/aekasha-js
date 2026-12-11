@@ -82,8 +82,13 @@ const markReasons = new WeakMap<Button, string | null>();
 /** The channel whose listeners show */
 let shownChannel: string | null = null;
 
-/** A listener's row: its site's frames, parsed once */
-type ListenerRow = { id: string; scope: string; frames: ListenerSiteFrame[] };
+/** A listener's row: its site (its throws read live) and its frames, parsed once */
+type ListenerRow = {
+  id: string;
+  scope: string;
+  site: EventListenerSite;
+  frames: ListenerSiteFrame[];
+};
 const listenerRows = new WeakMap<EventListenerSite, ListenerRow>();
 let listenerRowCount = 0;
 
@@ -148,7 +153,15 @@ const buildChannelsTable = (container: CMPHandle, onShow: () => void) => {
     class: styles.table,
     sticky: { header: true, firstColumn: true },
     columns: [
-      { key: 'id', label: 'Channel', rowHeader: true, sortable: true },
+      {
+        key: 'id',
+        label: 'Channel',
+        rowHeader: true,
+        sortable: true,
+        format: (_, row) => (row.throws ? `${row.id} (${row.throws} threw)` : row.id),
+        // A listener threw: logged once in the console, counted on its row below
+        tone: (row) => (row.throws ? 'danger' : null),
+      },
       { key: 'domain', label: 'Domain' },
       {
         key: 'listeners',
@@ -247,6 +260,7 @@ const getListenerRow = (site: EventListenerSite) => {
     row = {
       id: String(++listenerRowCount),
       scope: site.entityId === null ? 'every event' : `entity ${site.entityId}`,
+      site,
       frames: parseListenerSite(site.site.stack),
     };
     listenerRows.set(site, row);
@@ -281,6 +295,16 @@ const buildListenersTable = (container: CMPHandle) => {
     class: styles.table,
     columns: [
       { key: 'scope', label: 'Hears' },
+      {
+        key: 'throws',
+        label: 'Threw',
+        align: 'end',
+        value: (row) => row.site.throws,
+        format: (value) => (value ? `${value as number}×` : ''),
+        tone: (row) => (row.site.throws ? 'danger' : null),
+        headerTooltip:
+          'The times it threw (its first throw is in the console, with where it was added)',
+      },
       {
         key: 'site',
         label: 'Added at',

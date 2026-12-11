@@ -5,6 +5,7 @@ const state = vi.hoisted(() => ({
   currentSceneId: null as string | null,
   loadingSceneId: null as string | null,
   warnings: [] as string[],
+  errors: [] as unknown[][],
 }));
 
 vi.mock(import('../config/Config'), async (importOriginal) => ({
@@ -20,6 +21,7 @@ vi.mock(import('../scene/Scene'), () => ({
 vi.mock(import('../../utils/Logger'), async (importOriginal) => ({
   ...(await importOriginal()),
   lwarn: (message: unknown) => void state.warnings.push(String(message)),
+  lerror: (...data: unknown[]) => void state.errors.push(data),
 }));
 
 import { runSceneExitHooks } from '../scene/SceneHooks';
@@ -56,6 +58,7 @@ afterEach(() => {
   state.currentSceneId = null;
   state.loadingSceneId = null;
   state.warnings.length = 0;
+  state.errors.length = 0;
 });
 
 describe('event channels', () => {
@@ -244,5 +247,67 @@ describe('event channels', () => {
     expect(channel.entityListeners).toBe(entityListeners);
     expect(entityListeners.size).toBe(1);
     expect(entityListeners.get(5)).toBe(own);
+  });
+
+  it("logs a listener's throw once in the debug env, with where it was added, and tells the rest", () => {
+    state.isDebug = true;
+    const channel = getEventChannel('test.entity');
+    const told: string[] = [];
+    const error = new Error('broken listener');
+    const throwing = () => {
+      told.push('throwing');
+      throw error;
+    };
+    listen(channel, throwing);
+    listen(channel, () => void told.push('next'));
+    listen(channel, throwing, { entityId: 4 });
+    listen(channel, () => void told.push('entity next'), { entityId: 4 });
+    emitEvent(channel, { entityId: 4, value: 0 });
+    emitEvent(channel, { entityId: 4, value: 1 });
+    expect(told).toEqual([
+      'throwing',
+      'next',
+      'throwing',
+      'entity next',
+      'throwing',
+      'next',
+      'throwing',
+      'entity next',
+    ]);
+    // Once per listener (its own site and its entity's), each with the channel and the site
+    expect(state.errors).toHaveLength(2);
+    const [message, logged, , site] = state.errors[0];
+    expect(message).toContain("'test.entity'");
+    expect(logged).toBe(error);
+    expect((site as Error).stack).toContain('EventChannel.test.ts');
+    const sites = getEventListenerSites(channel);
+    expect(sites.map((s) => s.throws)).toEqual([2, 0, 2, 0]);
+  });
+
+  it('logs a throw of a listener added outside the debug env once, without a site', () => {
+    const channel = getEventChannel('test.plain');
+    const throwing = () => {
+      throw new Error('broken');
+    };
+    listen(channel, throwing);
+    state.isDebug = true;
+    emitEvent(channel, { value: 0 });
+    emitEvent(channel, { value: 1 });
+    expect(state.errors).toHaveLength(1);
+    expect(state.errors[0][3]).toBe('unknown');
+  });
+
+  it("lets a listener's throw reach the emitter outside the debug env, the rest untold", () => {
+    const channel = getEventChannel('test.plain');
+    let isNextTold = false;
+    listen(channel, () => {
+      throw new Error('broken');
+    });
+    listen(channel, () => {
+      isNextTold = true;
+    });
+    expect(() => emitEvent(channel, { value: 0 })).toThrow('broken');
+    expect(isNextTold).toBe(false);
+    expect(state.errors).toEqual([]);
   });
 });
