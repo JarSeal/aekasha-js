@@ -227,8 +227,10 @@ A clip set fills a graph's slots. The showcase's:
   one of its two each time it starts, `Idle_Loop` twice as often, from the seeded random stream
   `anim:<id>` (the character's id, else the instance's), so a scene draws the same idles on every
   visit.
-- **Markers and notifies are the clip's**, whichever set names them: the first set naming a clip
-  gives it its markers, and a later set giving it others is warned and ignored.
+- **Markers and notifies are the clip's**, whichever set names them: the first set of a scene
+  naming a clip gives it its markers and notifies, and a later set giving it others is warned and
+  ignored. They last until that scene exits, so each scene's sets give their own, whichever scene
+  was visited first; notifies registered by code stay until the code unregisters them.
 
 An instance takes its clip sets by name, the last over the others.
 [`setAnimationClipSet`](api:setAnimationClipSet) puts one on top (a mood, a weapon) or takes it

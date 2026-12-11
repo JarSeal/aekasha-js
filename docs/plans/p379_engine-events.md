@@ -130,6 +130,10 @@ at all while nobody listens, and with debugging tools to see what fired, when an
   `getBoneWorldMatrix`. The clip set schema (p384 Phase 4) gets the optional `bone`.
   Notify names are interned when registered: the event's `notify` is the same string each time and
   `notifyId` a number, so a listener compares numbers.
+- **E12. A clip set's markers and notifies are its scene's** (open question 5, decided
+  2026-12-11: (a)). What a scene's clip sets registered is forgotten at its exit, the notifies
+  they gave unregistered, so each scene's sets give their clips' own whichever scene came first,
+  and the example's foot notifies live in its clip set's JSON with their bones.
 
 ## Phases
 
@@ -385,6 +389,82 @@ scene rather than starting its own, so the parts it will replace are marked wher
 - The blip stays app code with no sound asset and no dependency, so it costs the app's build
   nothing and is deleted whole when the feature lands.
 
+Grounding (2026-12-11, on this branch after Phase 3):
+
+- **A clip's markers and notifies are the page's, not the scene's** (`ClipSets.ts`'
+  `registerClipSetMetadata`, p384 G16): the first clip set naming a clip registers them for the
+  page load; a later set with others is warned and ignored. `animationShowcaseBase` names
+  `Walk_Fwd_Loop` and `Jog_Fwd_Loop` with markers and no notifies, and `animationShowcase.ts`
+  registers notifies on `Walk_Fwd_Loop` from code at its visit and unregisters them at its exit
+  (`unregisterClipNotifies`: the clip's, whoever registered them). So an example clip set with
+  JSON notifies on those clips loses them after a visit to the showcase (warned, or wiped by its
+  exit), or wins over the showcase's when visited first. Decided: E12 (section 1).
+- `findSyncMarkers.ts --notifies` on `ualHumanoid.glb` with `aekashaMannequin.rig.json`:
+  `Walk_Fwd_Loop` (1.333 s) `footL` 0 `foot_l`, `footR` 0.667 `foot_r`; `Jog_Fwd_Loop` (0.933 s)
+  `footL` 0, `footR` 0.467; the markers the showcase's set already has.
+- The toolkit's `decalsGround` atlas has `footprintBoot` (`terrainShowcase`'s `showcasePlayer.ts`
+  stamps it from the walked distance, `decalsGround_blend`); a plain ground box takes it through the
+  mesh provider (12 triangles).
+- The scene runner reads no events yet: the bridge's `events.record` / `take` (Phase 3) have no
+  caller. A key script reaches the page as `window.__AEK_TEST_INPUT__` from an init script, read at
+  the bridge's install (`_dbg__TestBridge.ts`); events recorded from the start of the load need the
+  same.
+
+Sections (each stopped for review):
+
+1. **A clip set's metadata per scene** (E12) — done.
+2. **The scene and its walker** (`src/app/examples/events/`, its own asset ids): the scene JSON
+   (camera, lights, a ground mesh with a `FIXED` body, `aekashaMannequin`, `ualHumanoid`, a vertex
+   colour material of its own), the character asset `exampleEventsWalker.character.json` on its
+   own graph `exampleEvents.animGraph.json` (idle; `move`, a 1D blend of the walk and jog loops over
+   `speed` in the sync group `feet`; a jump Phrase, `Jump_Start` / `Jump_Loop` / `Jump_Land`, on the
+   character's `takeOff` and `isGrounded`) and clip set `exampleEvents.clipSet.json` (the markers,
+   and the foot notifies with their bones and `minWeight` 0.5, so a blend tells one clip's), placed
+   by the scene JSON's `characters`; the driver `exampleEventsWalker.ts` (an `APP_PHYSICS_STEP`
+   system, on `SIMULATION_FILES`: a loop on the step clock, walking, running, walking, standing,
+   and a jump on a timer); a camera that shows the loop whole. No listener yet: checked by the
+   Animation section's Last notifies and the Events tab's marks on the bones.
+3. **The listeners**: a footprint decal per notify at its foot (`getBoneWorldMatrix`, onto the
+   ground, turned to the heading; `createDecalPool` on `decalsGround_blend`, `footprintBoot`), a
+   landing puff from `character.stepEvent`'s `LAND` (a few pooled meshes growing and fading, sized
+   by `verticalSpeed`), and the app's channel `app.footstepCount` (declared in the example with
+   `declare module 'aekasha'`, emitted per print) to a HUD counter.
+4. **The sound stand-in**: the WebAudio blip at the notify's `weight`, behind a "Sound on" button
+   (the kit's `createButton` on the HUD), every stand-in marked `// SOUND SYSTEM: …`, the scene
+   file's header saying it's the sound example later.
+5. **The scene runner's event counts**: an init script's `window.__AEK_TEST_EVENTS__` (the
+   channels), recorded by the bridge from its install (`TEST_BRIDGE_VERSION` 11); a scene's
+   `events` setting (`{ channels, reason }`, `scenes.config.ts`) takes the records after the probe
+   and keeps each channel's count in its baseline entry, a changed count failing on `MAIN_THREAD`
+   (the characters' rule, p428) and noted elsewhere; a setting on the scene, not a variant (the
+   example has one view). The example's entry with `probeSteps` past a few prints and a landing.
+   Tests for the pure parts; `devTools/verify/CLAUDE.md`.
+6. **Verification**: `yarn test`, lint, `tsc`, `yarn verify:scenes --only exampleEvents` (every
+   configuration) and `--only animationShowcase` (E12 moved no notify of it), `yarn sbp` (the
+   example's chunk; the first download unchanged but E12's hook), by hand in the debug env (the
+   Events tab: the app's channel listed, the notifies marked at the feet; the showcase, then the
+   example, then the showcase again, each scene's notifies its own). The Hub page and the scene's
+   Hub image are Phase 5's.
+
+As built:
+
+- **Section 1, a clip set's metadata per scene** (E12, `graph/ClipSets.ts`): each clip's metadata
+  keeps the scene it was registered in (`getLoadingSceneId() ?? getCurrentSceneId()`, null before
+  any) and whether its set gave notifies, and each set registered its scene (`sceneSets`); at that
+  scene's exit (a failed load's too) `forgetSceneClipSetMetadata` deletes its clips' metadata,
+  unregisters the notifies its sets gave (code's notifies on a clip whose set gave none are kept:
+  the showcase's on `Walk_Fwd_Loop`) and forgets its sets, so the next scene's register again. The
+  hook: a feature reaches the kernel through its install's `ctx`, and the install can't import the
+  graph's chunk, so `AnimationFeature.ts`' scene hooks get `exit: runAnimationSceneExit`
+  (`AnimationSystem.ts`, first download: a holder of what the chunk sets with
+  `setAnimationSceneExit`, called by `registerClipSetMetadata`, so every registration path arms it).
+  The warning now says "another set of this scene". A persistent instance's playbacks keep their
+  sync maps (made at their creation); the notify lists they hold are emptied in place at the exit.
+  Tests (`ClipSets.test.ts`): a scene's metadata forgotten at its exit and not at another's, code's
+  notifies kept, the next scene's set giving others unwarned, the same set registered again in the
+  next scene, the null scope. `yarn test` 7,004; `tsc`, lint, the docs ratchet. The animation
+  `CLAUDE.md`'s Clip sets and the Hub's Animation page (Clip sets) say the rule.
+
 ### Phase 5: Hub and docs
 
 The Hub's Events page (Docs: the two domains, channels, declaring one, per-entity listeners, the
@@ -408,3 +488,12 @@ Engine minor, app minor (the example); `CHANGELOG.md`; mark done.
 4. **A deferred `FRAME` emit:** whether an emitter inside an iteration it mustn't disturb needs
    `queueEvent` (told at a fixed point, `LATE_MAIN`) beside the synchronous `emitEvent`. None of
    Phase 2's does: each already tells after its loop.
+5. **Clip notifies across scenes** (Phase 4's Grounding; decided: E12, option (a)): where the example's foot notifies live,
+   given a clip's markers and notifies are the page's. (a) In its clip set's JSON, and the clip
+   sets' metadata scoped to the scene that registered it (forgotten, and its notifies
+   unregistered, at that scene's exit, so the next scene's sets register theirs): an engine change
+   to `ClipSets.ts`, with tests. (b) Registered by the example's code at its load and unregistered
+   at its exit, as the showcase and the bench do; its clip set the showcase's markers (the same
+   signature, no warning): no engine change, but the example doesn't show the clip set's `bone`.
+   (c) The same notifies in both scenes' clip sets, and the showcase's code notifies moved to a
+   clip no set names: no engine change, two scenes kept in step by hand.

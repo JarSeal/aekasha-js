@@ -114,6 +114,28 @@ export const setAnimationRuntime = (next: AnimationRuntime) => {
  */
 export const getAnimationRuntime = () => runtime;
 
+// p379 Phase 4
+/** What the graph's chunk forgets at a scene's exit (its clip sets' metadata), once it registered
+ * any */
+let sceneExit: ((prevSceneId: string | undefined) => void) | null = null;
+
+/**
+ * Sets what the feature's `exit` scene hook runs, from the graph's chunk: the install can't import
+ * it.
+ * @internal
+ */
+export const setAnimationSceneExit = (exit: (prevSceneId: string | undefined) => void) => {
+  sceneExit = exit;
+};
+
+/**
+ * The feature's `exit` scene hook: what the graph's chunk set, if it's loaded.
+ * @internal
+ */
+export const runAnimationSceneExit = (prevSceneId: string | undefined) => {
+  sceneExit?.(prevSceneId);
+};
+
 /**
  * `world`'s animation clock (made on first use).
  * @internal
