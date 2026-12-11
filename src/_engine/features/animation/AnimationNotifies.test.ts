@@ -6,6 +6,8 @@ const list = (...times: number[]): ClipNotifyList => ({
   times: Float64Array.from(times),
   minWeights: new Float64Array(times.length),
   names: times.map(String),
+  ids: new Int32Array(times.length),
+  bones: times.map(() => null),
 });
 
 /** The notifies of `notifies` passed by an advance from `from` to `to` on a phase of `period` (0:

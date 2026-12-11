@@ -4,6 +4,60 @@ One entry per branch merged to `main`, newest first, written in that branch's PR
 
 Earlier releases are only recorded in the git history.
 
+## 2026-12-11 — p379_engine-events (p379 Phases 1-6)
+
+The animation epic's engine events (p380's child). A typed event channel in the kernel lets one system tell others what happened without either importing the other: a feature to the app, the app to itself. Its first channels are animation's clip events and footstep notifies (now with the clip's weight and the foot's bone) and the character's locomotion state changes and step events. A channel nobody listens to costs one check. The debugger records, marks and counts the events, and the scene runner counts them over a run. The new events example stamps footprints, raises landing dust and plays a footstep sound from them, and becomes the sound feature's example later.
+
+### Engine 6.48.0 (Sunset)
+
+**Added**
+
+- **Event channels** on `aekasha`: `getEventChannel(name)` (made on first use and kept), `onEvent(channel, listener, { entityId?, untilSceneExit? })` → remover, `emitEvent` and `hasEventListeners`, with the types `EngineEventMap`, `EventChannel`, `EventChannelName`, `EventOf`, `EventDomain`, `EngineEventListener` and `EventListenerOptions`.
+  - A channel's name types its events: the toolkit and the app add channels by merging into `EngineEventMap` through `'aekasha'` (`app.<event>`, `toolkit.<event>`).
+  - `FRAME` channels tell at once, in the order the listeners were added, then the event's entity's (`entityId`: a listener of one entity, kept apart, so it isn't tried on every entity's events). `untilSceneExit` removes a listener when its scene exits. A listener added or removed during a dispatch counts from the next one, and a listener may emit (nested; warned past 8 deep in the debug env).
+  - Events are borrowed: the emitter reuses one object, typed `Readonly`. An emitter checks `hasEventListeners` before it fills anything, so an unheard channel costs one field read.
+  - In the debug env each listener is called in a `try` of its own: a throw is logged once with its channel and where the listener was added, and the others are told. Production has no `try`.
+  - The core is about 0.5 KiB gzipped. Nothing the boot runs imports it: it's in the first download with `character()` (its system checks its channel every frame), else in the chunk of its first emitter.
+- **The engine's channels:** `animation.clipEvent`, `animation.notify`, `character.locomotionState` and `character.stepEvent`, each told at a documented point of the frame (the Events page's table).
+  - `character.stepEvent` (`CharacterShownStepEvent` on `aekasha/character`: `TAKE_OFF`, `LAND` with its vertical speed, `STATE_ENTERED`) tells the controller's step events in the frame the drawn body reaches each one's step. `character.locomotionState` (`CharacterLocomotionStateEvent`) is told in the physics step that changed the state.
+  - A notify's event (`AnimationNotifyEvent`) has `weight` (its clip's share of the pose when told: the player's weight, or layer × AnimState × blend weight in a graph), `boneIndex` (from the notify's new `bone`, a bone name or a graph role; -1 without) and `notifyId` (`getAnimationNotifyId`, on `aekasha/animation`). A clip set's notifies take `bone` too. Measured at 100 characters on a graph (WebGPU, AMD RDNA 3): 15.4 µs a character with a listener hearing 7.4 notifies a frame, against 15.5 without, within the runs' spread; nothing allocated by the dispatch.
+- **The debugger:**
+  - The Events tab (`eventsControls`, after ECS; the UI kit's new icon `broadcastIcon`): every channel with its listeners, its rate and the listeners' time, "(n threw)"; a row's listeners with where each was added (an editor link); a recorder of the last 256 events as copies (filtered by channel, entity or text, paused, copied as JSON), recording across scenes with the tab closed; and world marks, each event's line drawn where it happened for half a second.
+  - `registerEventChannelDebug` on `aekasha/debug` (`EventChannelDebug`: `describe`, `position`), how the recorder and the marks show a channel's events. Animation's and the character's channels have theirs: a notify `footL @foot_l · Walk_Fwd_Loop · 0.80` at its bone.
+  - The profiler's Events row ("142 told/s · 4 of 6 channels heard · 0.04 ms").
+  - The test bridge (version 11): `events.record(channels)` and `events.take()`, and `window.__AEK_TEST_EVENTS__` to record from its install.
+- The docs: the Hub's Events page (listening, channels and declaring one, emitting, one entity's events, the two clocks, the engine's channels, a throwing listener, debugging, the costs) and the events example's page. The Animation page's Clip events and notifies, the Characters page's Its state and Motion facts, the Debug suite page. `kernel/events/CLAUDE.md` (Engine events, Event debugging, The channel table), the animation and character `CLAUDE.md` files' channels.
+
+**Changed**
+
+- `onAnimationNotify`, `onAnimationClipEvent` and `onLocomotionStateChange` are listeners on the channels. The first two call their listeners in the order added (they called them backwards). `onLocomotionStateChange`'s listeners are removed with their character's entity.
+- A clip set's markers and notifies are its scene's: forgotten at that scene's exit, the notifies its sets gave unregistered, so each scene's sets give their clips their own whichever scene came first. Notifies registered by code stay.
+- `getBoneWorldMatrix` gives a bone where its skin draws it: a skinned instance's frame is its first skinned mesh (`AnimationData.skinFrame`), so a skinned mesh moved in its group (a character visual set down to the body's feet) moves its bones too. The skeleton overlay reads the same frame.
+- An animated instance's window shows its last 8 notifies from a recorder of its `animation.notify` events (a frozen window keeps its moment's), not a ring of its own.
+- The first download with `character()`: the events core and the character's channels, about 1 KiB gzipped. The lazy chunks: `AnimationEvaluate.js` +0.4 KiB gzipped (the notifies' weights and bones), `AnimationPlayer.js` and `AnimGraphRuntime.js` +0.2 KiB.
+
+### App 1.52.0 (Preschooler)
+
+**Added**
+
+- The events example, `exampleEvents` (`src/app/examples/events/`): a JSON character on an animation graph of its own (idle, a walk and jog blend in a sync group, a jump's loop and landing) walks, runs and jumps round a 4 m circle on a 16 s script on the step clock. Its clip set's foot notifies (with their bones, `minWeight` 0.5) stamp `footprintBoot` decals at the foot, its landings on `character.stepEvent` raise dust puffs sized by the landing's speed, and the app's own channel `app.footstepCount` carries the count to the HUD. A "Sound on" button plays a WebAudio blip per footstep at the notify's weight: a stand-in for the sound feature, every part it replaces marked `// SOUND SYSTEM:`. Its Hub image.
+- The animation bench's `?animBenchNotifies=true`: footstep notifies on the walk and jog clips and one listener.
+
+### Project
+
+**Added**
+
+- `devTools/animation/findSyncMarkers.ts --notifies`: the foot plants as a clip set's `notifies` too, with each foot's bone.
+- `animationBench.ts --notifies`, and the probe's notifies figure in its tables.
+- The scene runner's event counts: a scene's `events` setting (`{ channels, reason }`, `scenes.config.ts`) records those channels from the page's start and keeps each one's count at the probe in the baseline entry (`eventCounts`), a changed count failing on `MAIN_THREAD` (`sceneEvents.ts`). `exampleEvents` has one.
+- The example's walker is on the simulation lint's list.
+- The Hub's icon `radio`.
+
+**Changed**
+
+- SBP budgets: the initial 445 → 448 KiB, `assets/index.js` 441 → 443 KiB and `app` 40 → 42 KiB (the events core and the character's channels, and the `exampleEvents` scene's data).
+- The bundle, API and docs baselines are recorded again.
+
 ## 2026-12-11 — p384_animation-graph (p384 Phases 1-7)
 
 The animation epic's graph (p380's third child). A layered animation graph picks and blends an animated instance's poses from what the game knows. It has Facts and Vars, Body layers with Bone masks, and per layer a machine of AnimStates and its Transition table. An AnimState plays a clip slot, a 1D or 2D blend space or a Phrase (start, loop and stop). Transitions switch by crossfade, inertialization or a frozen pose, and sync groups keep the feet in step. Clip sets fill the slots, so a stance swaps clips, not graphs. A graph is written in code or as `*.animGraph.json` with `*.clipSet.json` and `*.rig.json`, and a character asset names one. The dynamic character controller reports the motion facts a graph reads. The debugger shows a graph live in an entity window section and a Transition table.

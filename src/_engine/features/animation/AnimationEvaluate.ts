@@ -221,16 +221,23 @@ const eventTypes: number[] = [];
 let eventCount = 0;
 const event: AnimationClipEvent = { type: 'LOOP', entityId: -1, importId: '', clip: '' };
 const notifyEntityIds: number[] = [];
+const notifyInstances: AnimationData[] = [];
 const notifyPlaybacks: ClipPlayback[] = [];
 const notifyIndices: number[] = [];
+/** Each queued notify's clip weight (a typed array: no boxed double), grown by doubling */
+let notifyWeights = new Float64Array(16);
 let notifyCount = 0;
 const notifyEvent: AnimationNotifyEvent = {
   notify: '',
+  notifyId: -1,
   time: 0,
+  weight: 0,
+  boneIndex: -1,
   entityId: -1,
   importId: '',
   clip: '',
 };
+const warnedNotifyBones = new Set<string>();
 
 /**
  * Queues a clip event ({@link EVENT_LOOP} or {@link EVENT_END}) of a playback, told after the
@@ -249,7 +256,7 @@ export const queueEvent = (entityId: number, playback: ClipPlayback, type: numbe
  * played, those its weight is over.
  * @internal
  */
-export const queueNotifies = (entityId: number, playback: ClipPlayback) => {
+export const queueNotifies = (entityId: number, playback: ClipPlayback, data: AnimationData) => {
   const { notifies, values } = playback;
   const count = notifies.times.length;
   const weight = values[PLAYBACK.WEIGHT];
@@ -257,11 +264,72 @@ export const queueNotifies = (entityId: number, playback: ClipPlayback) => {
   for (let i = 0; i < count; i++) {
     const n = isForward ? i : count - 1 - i;
     if (!(weight > notifies.minWeights[n]) || !isNotifyPassed(notifies, n, notifySpan)) continue;
+    if (notifyCount === notifyWeights.length) {
+      const grown = new Float64Array(notifyCount * 2);
+      grown.set(notifyWeights);
+      notifyWeights = grown;
+    }
     notifyEntityIds[notifyCount] = entityId;
+    notifyInstances[notifyCount] = data;
     notifyPlaybacks[notifyCount] = playback;
     notifyIndices[notifyCount] = n;
+    notifyWeights[notifyCount] = weight;
     notifyCount++;
   }
+};
+
+/** Notifies' bone indices shared by every playback of a clip registration (its `bones` list) on
+ * a rig with a role map (the rig itself without one): resolved once per rig, not per instance */
+const notifyBoneCache = new WeakMap<
+  readonly (string | null)[],
+  WeakMap<AnimationRig, WeakMap<object, Int32Array>>
+>();
+
+/** Resolves a notify list's bones on a rig: a bone name, else a role of the role map */
+const resolveNotifyBones = (
+  bones: readonly (string | null)[],
+  data: AnimationData,
+  roles: Readonly<Record<string, string>> | undefined,
+  clip: string
+) => {
+  const { names } = data.rig;
+  const indices = new Int32Array(bones.length);
+  for (let i = 0; i < bones.length; i++) {
+    const bone = bones[i];
+    let index = bone === null ? -1 : names.indexOf(bone);
+    const role = bone === null ? undefined : roles?.[bone];
+    if (index < 0 && role !== undefined) index = names.indexOf(role);
+    indices[i] = index;
+    if (bone === null || index >= 0) continue;
+    const key = `${data.importId}\n${bone}`;
+    if (warnedNotifyBones.has(key)) continue;
+    warnedNotifyBones.add(key);
+    lwarn(
+      `animation notifies: "${data.importId}" has no bone "${bone}" (nor a role of its graph naming one): a notify of "${clip}" is told without it.`
+    );
+  }
+  return indices;
+};
+
+/** A playback's notifies' bone indices in its instance's rig (a bone name, else a role of the
+ * instance's graph), kept on the playback until the clip's notifies are registered again */
+const getNotifyBones = (data: AnimationData, playback: ClipPlayback) => {
+  const { bones } = playback.notifies;
+  if (playback.notifyBones && playback.notifyBonesOf === bones) return playback.notifyBones;
+  const roles = data.graph?.roles as Readonly<Record<string, string>> | undefined;
+  let byRig = notifyBoneCache.get(bones);
+  if (!byRig) notifyBoneCache.set(bones, (byRig = new WeakMap()));
+  let byRoles = byRig.get(data.rig);
+  if (!byRoles) byRig.set(data.rig, (byRoles = new WeakMap()));
+  const rolesKey = roles ?? data.rig;
+  let indices = byRoles.get(rolesKey);
+  if (!indices) {
+    indices = resolveNotifyBones(bones, data, roles, playback.clip.name);
+    byRoles.set(rolesKey, indices);
+  }
+  playback.notifyBones = indices;
+  playback.notifyBonesOf = bones;
+  return indices;
 };
 
 const emitNotifies = () => {
@@ -270,14 +338,23 @@ const emitNotifies = () => {
   for (let i = 0; i < count; i++) {
     const playback = notifyPlaybacks[i];
     const n = notifyIndices[i];
-    notifyEvent.notify = playback.notifies.names[n];
-    notifyEvent.time = playback.notifies.times[n];
+    const { notifies } = playback;
+    notifyEvent.notify = notifies.names[n];
+    notifyEvent.notifyId = notifies.ids[n];
+    notifyEvent.time = notifies.times[n];
+    notifyEvent.weight = notifyWeights[i];
+    notifyEvent.boneIndex =
+      notifies.bones[n] === null ? -1 : getNotifyBones(notifyInstances[i], playback)[n];
     notifyEvent.entityId = notifyEntityIds[i];
     notifyEvent.importId = playback.importId;
     notifyEvent.clip = playback.clip.name;
     emitAnimationNotify(notifyEvent);
   }
-  for (let i = 0; i < count; i++) notifyPlaybacks[i] = undefined as unknown as ClipPlayback;
+  // Not kept past the frame
+  for (let i = 0; i < count; i++) {
+    notifyPlaybacks[i] = undefined as unknown as ClipPlayback;
+    notifyInstances[i] = undefined as unknown as AnimationData;
+  }
 };
 
 const emitEvents = () => {
@@ -387,7 +464,7 @@ export const advancePlaybacks = (
     }
     const reached = advanceTime(playback);
     if (reached >= 0 && isListening) queueEvent(entityId, playback, reached);
-    if (isNotifying && playback.notifies.times.length) queueNotifies(entityId, playback);
+    if (isNotifying && playback.notifies.times.length) queueNotifies(entityId, playback, data);
   }
 };
 

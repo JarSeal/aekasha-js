@@ -1,6 +1,5 @@
 Status: stub — not-implemented
 Category: Gameplay, Save games
-Blocked by: p379_engine-events.md
 Related: p420_npc-simulation-tiers.md (The gameplay contracts: C7's events, missions and the save service; `ABSTRACT` NPC state is game state), p510_headless-simulation-runtime.md (The multiplayer path, rule 7: serializable components, shared with network replication), p511_network-transport-and-replication.md (what is replicated), `src/_engine/features/physics/CLAUDE.md`'s Deterministic scene loads (the snapshot functions, p500: the physics part of a save), `src/_engine/features/character/CLAUDE.md` (controllers and brains rebuilt from `{ kind, params }`, `createCharacterOfKind`), `src/_engine/debug/CLAUDE.md` (the Æ menu and its save sources, p355; not this: it saves debug edits into asset JSONs)
 
 # Game Events, Missions and Save Games — Stub
@@ -18,7 +17,7 @@ implements them. This plan decides their shapes.
 
 ## The channel it builds on (p379)
 
-p379 (`p379_engine-events.md`) puts a typed event channel in the kernel: `getEventChannel`,
+p379 (`_DONE_p379_engine-events.md`) puts a typed event channel in the kernel: `getEventChannel`,
 `onEvent`, `emitEvent`, `hasEventListeners` on `aekasha`, channels by declaration merging
 (`EngineEventMap`), per-entity listeners, and its debugging (the Events tab, the recorder, the test
 bridge's recorder). It builds only the `FRAME` domain (presentation, synchronous) and fixes the

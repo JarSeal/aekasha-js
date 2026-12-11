@@ -514,6 +514,5358 @@
       "__sourcePath": "src/app/examples/ecs/exampleEcs.scene.json",
       "__features": []
     },
+    "exampleEvents": {
+      "name": "Example: Events",
+      "description": "Engine events: a character on an animation graph walks, runs and jumps round a scripted loop on a sand ground, its walk's and jog's footstep notifies (in its clip set, with the foot bones) told on the animation.notify channel stamp footprints (decalsGround's footprintBoot) at their bones, its landings on character.stepEvent raise dust puffs, and the app's own channel app.footstepCount carries the count to the HUD. A Sound on button plays a WebAudio blip per footstep at the notify's weight: a stand-in, marked SOUND SYSTEM in the code, for the sound feature, whose example this scene becomes.",
+      "backgroundColor": "#1c212b",
+      "cameras": [
+        {
+          "camProps": {
+            "active": true,
+            "near": 0.1,
+            "far": 100,
+            "position": {
+              "x": 0,
+              "y": 7,
+              "z": 9.5
+            },
+            "lookAtPoint": {
+              "x": 0,
+              "y": 0.4,
+              "z": 0
+            },
+            "type": "PERSPECTIVE",
+            "fov": 45,
+            "appId": "exampleEventsCamera"
+          },
+          "entityOpts": {
+            "appId": "exampleEventsCamera",
+            "debugData": {
+              "name": "Events example camera",
+              "description": "South of and above the walker's loop (a 4 m circle round the origin), the whole loop in view."
+            }
+          }
+        }
+      ],
+      "lights": [
+        {
+          "lightProps": {
+            "type": "AMBIENT",
+            "color": "#dfe8ff",
+            "intensity": 0.7,
+            "appId": "exampleEventsAmbient"
+          },
+          "entityOpts": {
+            "appId": "exampleEventsAmbient",
+            "debugData": {
+              "name": "Events example ambient light"
+            }
+          }
+        },
+        {
+          "lightProps": {
+            "type": "DIRECTIONAL",
+            "color": "#fff2d9",
+            "intensity": 3,
+            "position": {
+              "x": -6,
+              "y": 14,
+              "z": 8
+            },
+            "targetPos": {
+              "x": 0,
+              "y": 0,
+              "z": 0
+            },
+            "castShadow": true,
+            "shadowCameraNearFar": [
+              1,
+              40
+            ],
+            "shadowCameraFrustum": [
+              -9,
+              9,
+              9,
+              -9
+            ],
+            "appId": "exampleEventsSun"
+          },
+          "entityOpts": {
+            "appId": "exampleEventsSun",
+            "debugData": {
+              "name": "Events example sun"
+            }
+          }
+        }
+      ],
+      "geometries": [
+        {
+          "id": "exampleEventsGroundGeo",
+          "type": "BOX",
+          "params": {
+            "width": 14,
+            "height": 0.2,
+            "depth": 14
+          }
+        }
+      ],
+      "materials": [
+        {
+          "id": "exampleEventsMannequin",
+          "params": {
+            "vertexColors": true,
+            "roughness": 0.75
+          },
+          "type": "STANDARD"
+        },
+        {
+          "id": "decalsGround_blend",
+          "debugData": {
+            "name": "Ground decals, BLEND",
+            "description": "Decals (p309 D2) of the decalsGround atlas (tyre tracks, cracks, stains, footprints) in its DECAL packing: the mesh's UV in the atlas's space, its second UV set 0..1 over the decal for the edge fade (edgeFade UV1: a mesh without it draws nothing). BLEND: alpha-blended in the transparent pass, no depth writes (soft decals); polygon offset -1, -4 (params). Wet by the surface conditions (FULL: puddles fill the puddle mask first, rain ripples from rippleAtlas) with frost. Static defines: mode (BLEND, CUTOUT), edgeFade (UV1, NONE), wet (FULL, SIMPLE, NONE), frost, rainOcclusion (NORMAL_Y, MAP). Numbers and colours (optional inputs): tint, opacity, normalStrength, roughnessScale, edgeFade, puddleDepth, porosity, wetDarkening, wetRoughness, puddleResponse; optional snow ({ textureSet }). Draw it after the surface (the mesh's renderOrder, eg. 10), castShadow false, receiveShadow true."
+          },
+          "params": {
+            "polygonOffsetFactor": -1,
+            "polygonOffsetUnits": -4
+          },
+          "tslFile": "materials/decal/decal.tsl.ts",
+          "staticDefines": {
+            "mode": "BLEND",
+            "edgeFade": "UV1",
+            "wet": "FULL",
+            "frost": true,
+            "rainOcclusion": "NORMAL_Y"
+          },
+          "inputs": {
+            "albedoAlpha": {
+              "texture": "decalsGround.albedoAlpha"
+            },
+            "normalRough": {
+              "texture": "decalsGround.normalRough"
+            },
+            "ripples": {
+              "texture": "rippleAtlas"
+            }
+          },
+          "type": "STANDARDNODEMATERIAL"
+        },
+        {
+          "id": "exampleEventsGround",
+          "params": {
+            "color": "#c9b48c",
+            "roughness": 0.95
+          },
+          "type": "STANDARD"
+        }
+      ],
+      "meshes": [
+        {
+          "props": {
+            "geo": "exampleEventsGroundGeo",
+            "mat": "exampleEventsGround",
+            "receiveShadow": true,
+            "position": {
+              "x": 0,
+              "y": -0.1,
+              "z": 0
+            },
+            "appId": "exampleEventsGround"
+          }
+        }
+      ],
+      "physicsBodies": [
+        {
+          "id": "exampleEventsGroundBody",
+          "name": "The ground",
+          "position": {
+            "x": 0,
+            "y": -0.1,
+            "z": 0
+          },
+          "colliders": [
+            {
+              "type": "BOX",
+              "hx": 7,
+              "hy": 0.1,
+              "hz": 7
+            }
+          ]
+        }
+      ],
+      "characters": [
+        {
+          "name": "Events example: the walker",
+          "controller": {
+            "kind": "DYNAMIC_CHARACTER",
+            "params": {
+              "config": {
+                "height": 1.8,
+                "radius": 0.3,
+                "groundDetectorOffset": 0.18,
+                "rotateSpeed": 6,
+                "maxVelocity": 4,
+                "jumpAmount": 1.5,
+                "runningMultiplier": 1
+              }
+            }
+          },
+          "visual": {
+            "mesh": "aekashaMannequin",
+            "material": "exampleEventsMannequin",
+            "__imported": true
+          },
+          "animation": {
+            "graph": "exampleEventsWalker",
+            "clipSets": [
+              "exampleEventsWalker"
+            ]
+          },
+          "id": "exampleEventsWalker",
+          "character": "exampleEventsWalker",
+          "position": {
+            "x": 4,
+            "y": 0.9,
+            "z": 0
+          }
+        }
+      ],
+      "id": "exampleEvents",
+      "sceneFile": "./examples/events/exampleEvents.ts",
+      "__sourcePath": "src/app/examples/events/exampleEvents.scene.json",
+      "animGraphs": [
+        {
+          "name": "The events example's walker",
+          "description": "Idle; move, the walk and jog loops blended over speed at their root speeds in the sync group feet; and air, a Phrase of the jump's loop and its landing while the controller's locomotion state is JUMP or FALL (an any-state row), back to move as the landing settles. Its Facts are the character's (speed, locomotionState). Its clip set (exampleEventsWalker.clipSet.json) gives the walk's and jog's foot plants as sync markers and as notifies with their foot bones (findSyncMarkers.ts --notifies), minWeight 0.5 so a blend of the two tells one clip's: what the example's footprints and footstep sounds hear on animation.notify.",
+          "facts": {
+            "speed": {
+              "type": "NUMBER"
+            },
+            "locomotionState": {
+              "type": "ENUM",
+              "names": [
+                "JUMP",
+                "FALL"
+              ]
+            }
+          },
+          "syncGroups": {
+            "feet": {
+              "markers": [
+                "footL",
+                "footR"
+              ]
+            }
+          },
+          "layers": [
+            {
+              "name": "base",
+              "entry": "idle",
+              "states": [
+                {
+                  "name": "idle",
+                  "motion": {
+                    "slot": "idle"
+                  }
+                },
+                {
+                  "name": "move",
+                  "motion": {
+                    "blend1D": {
+                      "x": "speed",
+                      "points": [
+                        {
+                          "slot": "walk",
+                          "at": 1.01
+                        },
+                        {
+                          "slot": "jog",
+                          "at": 5.36
+                        }
+                      ]
+                    }
+                  },
+                  "sync": "feet"
+                },
+                {
+                  "name": "air",
+                  "motion": {
+                    "phrase": {
+                      "loop": {
+                        "slot": "air"
+                      },
+                      "stop": [
+                        {
+                          "slot": "land",
+                          "exitPhase": 0.3
+                        }
+                      ],
+                      "stopWhen": "locomotionState != 'JUMP' && locomotionState != 'FALL'",
+                      "then": "move",
+                      "duration": 0.15,
+                      "kind": "INERTIALIZE"
+                    }
+                  }
+                }
+              ],
+              "transitions": [
+                {
+                  "from": "*",
+                  "to": "air",
+                  "when": "locomotionState == 'JUMP' || locomotionState == 'FALL'",
+                  "duration": 0.15,
+                  "kind": "INERTIALIZE"
+                },
+                {
+                  "from": "idle",
+                  "to": "move",
+                  "when": "speed > 0.2",
+                  "duration": 0.3,
+                  "kind": "INERTIALIZE"
+                },
+                {
+                  "from": "move",
+                  "to": "idle",
+                  "when": "speed < 0.1",
+                  "duration": 0.3,
+                  "kind": "INERTIALIZE"
+                }
+              ]
+            }
+          ],
+          "id": "exampleEventsWalker",
+          "__sourcePath": "src/app/examples/events/exampleEventsWalker.animGraph.json"
+        }
+      ],
+      "clipSets": [
+        {
+          "name": "The events example's clips",
+          "importId": "ualHumanoid",
+          "clips": {
+            "idle": "Idle_Loop",
+            "walk": {
+              "clip": "Walk_Fwd_Loop",
+              "markers": [
+                {
+                  "name": "footL",
+                  "time": 0
+                },
+                {
+                  "name": "footR",
+                  "time": 0.667
+                }
+              ],
+              "notifies": [
+                {
+                  "name": "footL",
+                  "time": 0,
+                  "minWeight": 0.5,
+                  "bone": "foot_l"
+                },
+                {
+                  "name": "footR",
+                  "time": 0.667,
+                  "minWeight": 0.5,
+                  "bone": "foot_r"
+                }
+              ]
+            },
+            "jog": {
+              "clip": "Jog_Fwd_Loop",
+              "markers": [
+                {
+                  "name": "footL",
+                  "time": 0
+                },
+                {
+                  "name": "footR",
+                  "time": 0.467
+                }
+              ],
+              "notifies": [
+                {
+                  "name": "footL",
+                  "time": 0,
+                  "minWeight": 0.5,
+                  "bone": "foot_l"
+                },
+                {
+                  "name": "footR",
+                  "time": 0.467,
+                  "minWeight": 0.5,
+                  "bone": "foot_r"
+                }
+              ]
+            },
+            "air": "Jump_Loop",
+            "land": "Jump_Land"
+          },
+          "id": "exampleEventsWalker",
+          "__sourcePath": "src/app/examples/events/exampleEventsWalker.clipSet.json"
+        }
+      ],
+      "importedAssets": [
+        {
+          "id": "aekashaMannequin",
+          "fileName": "./aekashaMannequin.glb",
+          "debugData": {
+            "name": "Ækasha mannequin",
+            "description": "The Ækasha mannequin (our own, CC0): a low-poly segmented figure, 1,404 triangles, 1.82 m, a T-pose facing +z; a part per bone, ball joints, a mitten hand; one material whose colour is the vertex colours (the brand's slate, navy joints and feet, a cyan visor and left shoulder). On ualHumanoid's 65-bone skeleton, no clips: it plays the library's as they are. Built by devTools/blender/buildUalHumanoid.py (aekasha, the mesh in aekashaMannequin.py); its bone roles in aekashaMannequin.rig.json."
+          },
+          "__fileSize": 92180,
+          "__sourceUrl": "/toolkit/models/characters/aekashaMannequin/aekashaMannequin.glb",
+          "__url": "/aek-assets/toolkit/models/characters/aekashaMannequin/aekashaMannequin.bc6c15ff.glb",
+          "__bytes": {
+            "in": 92180,
+            "out": 28552
+          },
+          "__vramBytes": {
+            "in": 71480,
+            "out": 41078
+          },
+          "__animation": {
+            "version": 2,
+            "nodes": [
+              {
+                "name": "index_04_leaf_l",
+                "index": 0,
+                "parent": 1,
+                "translation": [
+                  0,
+                  0.0301,
+                  0
+                ],
+                "rotation": [
+                  0,
+                  1,
+                  0,
+                  0.000004
+                ],
+                "scale": [
+                  1,
+                  1,
+                  1
+                ]
+              },
+              {
+                "name": "index_03_l",
+                "index": 1,
+                "parent": 2,
+                "translation": [
+                  0,
+                  0.0348,
+                  0
+                ],
+                "rotation": [
+                  0,
+                  0,
+                  0,
+                  1
+                ],
+                "scale": [
+                  1,
+                  1,
+                  1
+                ]
+              },
+              {
+                "name": "index_02_l",
+                "index": 2,
+                "parent": 3,
+                "translation": [
+                  0,
+                  0.0407,
+                  0
+                ],
+                "rotation": [
+                  0,
+                  0,
+                  0,
+                  1
+                ],
+                "scale": [
+                  1,
+                  1,
+                  1
+                ]
+              },
+              {
+                "name": "index_01_l",
+                "index": 3,
+                "parent": 20,
+                "translation": [
+                  0.002,
+                  0.1199,
+                  0.0309
+                ],
+                "rotation": [
+                  0,
+                  0.70711,
+                  0,
+                  0.707104
+                ],
+                "scale": [
+                  1,
+                  1,
+                  1
+                ]
+              },
+              {
+                "name": "middle_04_leaf_l",
+                "index": 4,
+                "parent": 5,
+                "translation": [
+                  0,
+                  0.034437,
+                  0
+                ],
+                "rotation": [
+                  0,
+                  1,
+                  0,
+                  0.000004
+                ],
+                "scale": [
+                  1,
+                  1,
+                  1
+                ]
+              },
+              {
+                "name": "middle_03_l",
+                "index": 5,
+                "parent": 6,
+                "translation": [
+                  0,
+                  0.033933,
+                  0
+                ],
+                "rotation": [
+                  0,
+                  0,
+                  -0.00113,
+                  0.999999
+                ],
+                "scale": [
+                  1,
+                  1,
+                  1
+                ]
+              },
+              {
+                "name": "middle_02_l",
+                "index": 6,
+                "parent": 7,
+                "translation": [
+                  0,
+                  0.042347,
+                  0
+                ],
+                "rotation": [
+                  0,
+                  0,
+                  0.001514,
+                  0.999999
+                ],
+                "scale": [
+                  1,
+                  1,
+                  1
+                ]
+              },
+              {
+                "name": "middle_01_l",
+                "index": 7,
+                "parent": 20,
+                "translation": [
+                  -0.0004,
+                  0.1216,
+                  0.0052
+                ],
+                "rotation": [
+                  -0.016702,
+                  0.706912,
+                  -0.016703,
+                  0.706907
+                ],
+                "scale": [
+                  1,
+                  1,
+                  1
+                ]
+              },
+              {
+                "name": "pinky_04_leaf_l",
+                "index": 8,
+                "parent": 9,
+                "translation": [
+                  0,
+                  0.028164,
+                  0
+                ],
+                "rotation": [
+                  0,
+                  1,
+                  0,
+                  0.000004
+                ],
+                "scale": [
+                  1,
+                  1,
+                  1
+                ]
+              },
+              {
+                "name": "pinky_03_l",
+                "index": 9,
+                "parent": 10,
+                "translation": [
+                  0,
+                  0.027665,
+                  0
+                ],
+                "rotation": [
+                  0,
+                  0,
+                  0.00061,
+                  1
+                ],
+                "scale": [
+                  1,
+                  1,
+                  1
+                ]
+              },
+              {
+                "name": "pinky_02_l",
+                "index": 10,
+                "parent": 11,
+                "translation": [
+                  0,
+                  0.040291,
+                  0
+                ],
+                "rotation": [
+                  0,
+                  0,
+                  -0.000834,
+                  1
+                ],
+                "scale": [
+                  1,
+                  1,
+                  1
+                ]
+              },
+              {
+                "name": "pinky_01_l",
+                "index": 11,
+                "parent": 20,
+                "translation": [
+                  0.0016,
+                  0.1077,
+                  -0.0408
+                ],
+                "rotation": [
+                  -0.023706,
+                  0.706712,
+                  -0.023706,
+                  0.706707
+                ],
+                "scale": [
+                  1,
+                  1,
+                  1
+                ]
+              },
+              {
+                "name": "ring_04_leaf_l",
+                "index": 12,
+                "parent": 13,
+                "translation": [
+                  0,
+                  0.031823,
+                  0
+                ],
+                "rotation": [
+                  0,
+                  1,
+                  0,
+                  0.000004
+                ],
+                "scale": [
+                  1,
+                  1,
+                  1
+                ]
+              },
+              {
+                "name": "ring_03_l",
+                "index": 13,
+                "parent": 14,
+                "translation": [
+                  0,
+                  0.03092,
+                  0
+                ],
+                "rotation": [
+                  0,
+                  0,
+                  -0.001067,
+                  0.999999
+                ],
+                "scale": [
+                  1,
+                  1,
+                  1
+                ]
+              },
+              {
+                "name": "ring_02_l",
+                "index": 14,
+                "parent": 15,
+                "translation": [
+                  0,
+                  0.039325,
+                  0
+                ],
+                "rotation": [
+                  0,
+                  0,
+                  0.000012,
+                  1
+                ],
+                "scale": [
+                  1,
+                  1,
+                  1
+                ]
+              },
+              {
+                "name": "ring_01_l",
+                "index": 15,
+                "parent": 20,
+                "translation": [
+                  -0.0001,
+                  0.1191,
+                  -0.0171
+                ],
+                "rotation": [
+                  -0.012589,
+                  0.706998,
+                  -0.012589,
+                  0.706992
+                ],
+                "scale": [
+                  1,
+                  1,
+                  1
+                ]
+              },
+              {
+                "name": "thumb_04_leaf_l",
+                "index": 16,
+                "parent": 17,
+                "translation": [
+                  0,
+                  0.040862,
+                  0
+                ],
+                "rotation": [
+                  0,
+                  0.506178,
+                  0,
+                  0.862429
+                ],
+                "scale": [
+                  1,
+                  1,
+                  1
+                ]
+              },
+              {
+                "name": "thumb_03_l",
+                "index": 17,
+                "parent": 18,
+                "translation": [
+                  0,
+                  0.049078,
+                  0
+                ],
+                "rotation": [
+                  0.000248,
+                  0.000081,
+                  -0.000535,
+                  1
+                ],
+                "scale": [
+                  1,
+                  1,
+                  1
+                ]
+              },
+              {
+                "name": "thumb_02_l",
+                "index": 18,
+                "parent": 19,
+                "translation": [
+                  0,
+                  0.04303,
+                  0
+                ],
+                "rotation": [
+                  -0.000136,
+                  -0.000074,
+                  0.000048,
+                  1
+                ],
+                "scale": [
+                  1,
+                  1,
+                  1
+                ]
+              },
+              {
+                "name": "thumb_01_l",
+                "index": 19,
+                "parent": 20,
+                "translation": [
+                  0.0228,
+                  0.0273,
+                  0.0336
+                ],
+                "rotation": [
+                  0.247413,
+                  0.945795,
+                  0.203441,
+                  0.053584
+                ],
+                "scale": [
+                  1,
+                  1,
+                  1
+                ]
+              },
+              {
+                "name": "hand_l",
+                "index": 20,
+                "parent": 21,
+                "translation": [
+                  0,
+                  0.272641,
+                  0
+                ],
+                "rotation": [
+                  -0.00862,
+                  0,
+                  0,
+                  0.999963
+                ],
+                "scale": [
+                  1,
+                  1,
+                  1
+                ]
+              },
+              {
+                "name": "lowerarm_l",
+                "index": 21,
+                "parent": 22,
+                "translation": [
+                  0,
+                  0.27444,
+                  0
+                ],
+                "rotation": [
+                  0.017182,
+                  -0.00002,
+                  0,
+                  0.999852
+                ],
+                "scale": [
+                  1,
+                  1,
+                  1
+                ]
+              },
+              {
+                "name": "upperarm_l",
+                "index": 22,
+                "parent": 23,
+                "translation": [
+                  -0.030072,
+                  0.218582,
+                  -0.016968
+                ],
+                "rotation": [
+                  0.18027,
+                  0.68385,
+                  -0.179836,
+                  0.683748
+                ],
+                "scale": [
+                  1,
+                  1,
+                  1
+                ]
+              },
+              {
+                "name": "clavicle_l",
+                "index": 23,
+                "parent": 50,
+                "translation": [
+                  0.0188,
+                  0.140554,
+                  0.080895
+                ],
+                "rotation": [
+                  -0.604021,
+                  -0.345103,
+                  -0.356718,
+                  0.623551
+                ],
+                "scale": [
+                  1,
+                  1,
+                  1
+                ]
+              },
+              {
+                "name": "index_04_leaf_r",
+                "index": 24,
+                "parent": 25,
+                "translation": [
+                  0,
+                  0.0301,
+                  0
+                ],
+                "rotation": [
+                  0,
+                  -1,
+                  0,
+                  0.000004
+                ],
+                "scale": [
+                  1,
+                  1,
+                  1
+                ]
+              },
+              {
+                "name": "index_03_r",
+                "index": 25,
+                "parent": 26,
+                "translation": [
+                  0,
+                  0.0348,
+                  0
+                ],
+                "rotation": [
+                  0,
+                  0,
+                  0,
+                  1
+                ],
+                "scale": [
+                  1,
+                  1,
+                  1
+                ]
+              },
+              {
+                "name": "index_02_r",
+                "index": 26,
+                "parent": 27,
+                "translation": [
+                  0,
+                  0.0407,
+                  0
+                ],
+                "rotation": [
+                  0,
+                  0,
+                  0,
+                  1
+                ],
+                "scale": [
+                  1,
+                  1,
+                  1
+                ]
+              },
+              {
+                "name": "index_01_r",
+                "index": 27,
+                "parent": 44,
+                "translation": [
+                  -0.002,
+                  0.1199,
+                  0.0309
+                ],
+                "rotation": [
+                  0,
+                  -0.70711,
+                  0,
+                  0.707104
+                ],
+                "scale": [
+                  1,
+                  1,
+                  1
+                ]
+              },
+              {
+                "name": "middle_04_leaf_r",
+                "index": 28,
+                "parent": 29,
+                "translation": [
+                  0,
+                  0.034437,
+                  0
+                ],
+                "rotation": [
+                  0,
+                  -1,
+                  0,
+                  0.000004
+                ],
+                "scale": [
+                  1,
+                  1,
+                  1
+                ]
+              },
+              {
+                "name": "middle_03_r",
+                "index": 29,
+                "parent": 30,
+                "translation": [
+                  0,
+                  0.033933,
+                  0
+                ],
+                "rotation": [
+                  0,
+                  0,
+                  0.00113,
+                  0.999999
+                ],
+                "scale": [
+                  1,
+                  1,
+                  1
+                ]
+              },
+              {
+                "name": "middle_02_r",
+                "index": 30,
+                "parent": 31,
+                "translation": [
+                  0,
+                  0.042347,
+                  0
+                ],
+                "rotation": [
+                  0,
+                  0,
+                  -0.001514,
+                  0.999999
+                ],
+                "scale": [
+                  1,
+                  1,
+                  1
+                ]
+              },
+              {
+                "name": "middle_01_r",
+                "index": 31,
+                "parent": 44,
+                "translation": [
+                  0.0004,
+                  0.1216,
+                  0.0052
+                ],
+                "rotation": [
+                  -0.016702,
+                  -0.706912,
+                  0.016703,
+                  0.706907
+                ],
+                "scale": [
+                  1,
+                  1,
+                  1
+                ]
+              },
+              {
+                "name": "pinky_04_leaf_r",
+                "index": 32,
+                "parent": 33,
+                "translation": [
+                  0,
+                  0.028164,
+                  0
+                ],
+                "rotation": [
+                  0,
+                  -1,
+                  0,
+                  0.000004
+                ],
+                "scale": [
+                  1,
+                  1,
+                  1
+                ]
+              },
+              {
+                "name": "pinky_03_r",
+                "index": 33,
+                "parent": 34,
+                "translation": [
+                  0,
+                  0.027665,
+                  0
+                ],
+                "rotation": [
+                  0,
+                  0,
+                  -0.00061,
+                  1
+                ],
+                "scale": [
+                  1,
+                  1,
+                  1
+                ]
+              },
+              {
+                "name": "pinky_02_r",
+                "index": 34,
+                "parent": 35,
+                "translation": [
+                  0,
+                  0.040291,
+                  0
+                ],
+                "rotation": [
+                  0,
+                  0,
+                  0.000834,
+                  1
+                ],
+                "scale": [
+                  1,
+                  1,
+                  1
+                ]
+              },
+              {
+                "name": "pinky_01_r",
+                "index": 35,
+                "parent": 44,
+                "translation": [
+                  -0.0016,
+                  0.1077,
+                  -0.0408
+                ],
+                "rotation": [
+                  -0.023706,
+                  -0.706712,
+                  0.023706,
+                  0.706706
+                ],
+                "scale": [
+                  1,
+                  1,
+                  1
+                ]
+              },
+              {
+                "name": "ring_04_leaf_r",
+                "index": 36,
+                "parent": 37,
+                "translation": [
+                  0,
+                  0.031823,
+                  0
+                ],
+                "rotation": [
+                  0,
+                  -1,
+                  0,
+                  0.000004
+                ],
+                "scale": [
+                  1,
+                  1,
+                  1
+                ]
+              },
+              {
+                "name": "ring_03_r",
+                "index": 37,
+                "parent": 38,
+                "translation": [
+                  0,
+                  0.03092,
+                  0
+                ],
+                "rotation": [
+                  0,
+                  0,
+                  0.001067,
+                  0.999999
+                ],
+                "scale": [
+                  1,
+                  1,
+                  1
+                ]
+              },
+              {
+                "name": "ring_02_r",
+                "index": 38,
+                "parent": 39,
+                "translation": [
+                  0,
+                  0.039325,
+                  0
+                ],
+                "rotation": [
+                  0,
+                  0,
+                  -0.000012,
+                  1
+                ],
+                "scale": [
+                  1,
+                  1,
+                  1
+                ]
+              },
+              {
+                "name": "ring_01_r",
+                "index": 39,
+                "parent": 44,
+                "translation": [
+                  0.0001,
+                  0.1191,
+                  -0.0171
+                ],
+                "rotation": [
+                  -0.012589,
+                  -0.706998,
+                  0.012589,
+                  0.706992
+                ],
+                "scale": [
+                  1,
+                  1,
+                  1
+                ]
+              },
+              {
+                "name": "thumb_04_leaf_r",
+                "index": 40,
+                "parent": 41,
+                "translation": [
+                  0,
+                  0.040862,
+                  0
+                ],
+                "rotation": [
+                  0,
+                  -0.506178,
+                  0,
+                  0.862429
+                ],
+                "scale": [
+                  1,
+                  1,
+                  1
+                ]
+              },
+              {
+                "name": "thumb_03_r",
+                "index": 41,
+                "parent": 42,
+                "translation": [
+                  0,
+                  0.049078,
+                  0
+                ],
+                "rotation": [
+                  0.000248,
+                  -0.000081,
+                  0.000535,
+                  1
+                ],
+                "scale": [
+                  1,
+                  1,
+                  1
+                ]
+              },
+              {
+                "name": "thumb_02_r",
+                "index": 42,
+                "parent": 43,
+                "translation": [
+                  0,
+                  0.04303,
+                  0
+                ],
+                "rotation": [
+                  -0.000136,
+                  0.000074,
+                  -0.000048,
+                  1
+                ],
+                "scale": [
+                  1,
+                  1,
+                  1
+                ]
+              },
+              {
+                "name": "thumb_01_r",
+                "index": 43,
+                "parent": 44,
+                "translation": [
+                  -0.0228,
+                  0.0273,
+                  0.0336
+                ],
+                "rotation": [
+                  0.247413,
+                  -0.945794,
+                  -0.203441,
+                  0.053584
+                ],
+                "scale": [
+                  1,
+                  1,
+                  1
+                ]
+              },
+              {
+                "name": "hand_r",
+                "index": 44,
+                "parent": 45,
+                "translation": [
+                  0,
+                  0.27264,
+                  0
+                ],
+                "rotation": [
+                  -0.00862,
+                  0.000001,
+                  0,
+                  0.999963
+                ],
+                "scale": [
+                  1,
+                  1,
+                  1
+                ]
+              },
+              {
+                "name": "lowerarm_r",
+                "index": 45,
+                "parent": 46,
+                "translation": [
+                  0,
+                  0.27444,
+                  0
+                ],
+                "rotation": [
+                  0.017182,
+                  0.00002,
+                  0,
+                  0.999852
+                ],
+                "scale": [
+                  1,
+                  1,
+                  1
+                ]
+              },
+              {
+                "name": "upperarm_r",
+                "index": 46,
+                "parent": 47,
+                "translation": [
+                  0.030072,
+                  0.218582,
+                  -0.016968
+                ],
+                "rotation": [
+                  0.18027,
+                  -0.68385,
+                  0.179836,
+                  0.683748
+                ],
+                "scale": [
+                  1,
+                  1,
+                  1
+                ]
+              },
+              {
+                "name": "clavicle_r",
+                "index": 47,
+                "parent": 50,
+                "translation": [
+                  -0.0188,
+                  0.140554,
+                  0.080895
+                ],
+                "rotation": [
+                  -0.604021,
+                  0.345103,
+                  0.356718,
+                  0.623551
+                ],
+                "scale": [
+                  1,
+                  1,
+                  1
+                ]
+              },
+              {
+                "name": "Head",
+                "index": 48,
+                "parent": 49,
+                "translation": [
+                  0,
+                  0.082587,
+                  0
+                ],
+                "rotation": [
+                  -0.078674,
+                  0,
+                  0,
+                  0.9969
+                ],
+                "scale": [
+                  1,
+                  1,
+                  1
+                ]
+              },
+              {
+                "name": "neck_01",
+                "index": 49,
+                "parent": 50,
+                "translation": [
+                  0,
+                  0.172891,
+                  0
+                ],
+                "rotation": [
+                  0.110986,
+                  0,
+                  0,
+                  0.993822
+                ],
+                "scale": [
+                  1,
+                  1,
+                  1
+                ]
+              },
+              {
+                "name": "spine_03",
+                "index": 50,
+                "parent": 51,
+                "translation": [
+                  0,
+                  0.141272,
+                  0
+                ],
+                "rotation": [
+                  -0.000269,
+                  0,
+                  0,
+                  1
+                ],
+                "scale": [
+                  1,
+                  1,
+                  1
+                ]
+              },
+              {
+                "name": "spine_02",
+                "index": 51,
+                "parent": 52,
+                "translation": [
+                  0,
+                  0.124035,
+                  0
+                ],
+                "rotation": [
+                  -0.07728,
+                  0,
+                  0,
+                  0.997009
+                ],
+                "scale": [
+                  1,
+                  1,
+                  1
+                ]
+              },
+              {
+                "name": "spine_01",
+                "index": 52,
+                "parent": 63,
+                "translation": [
+                  0,
+                  0.138176,
+                  0
+                ],
+                "rotation": [
+                  -0.064703,
+                  0,
+                  0,
+                  0.997905
+                ],
+                "scale": [
+                  1,
+                  1,
+                  1
+                ]
+              },
+              {
+                "name": "ball_leaf_l",
+                "index": 53,
+                "parent": 54,
+                "translation": [
+                  0,
+                  0.0789,
+                  0
+                ],
+                "rotation": [
+                  0,
+                  0,
+                  0,
+                  1
+                ],
+                "scale": [
+                  1,
+                  1,
+                  1
+                ]
+              },
+              {
+                "name": "ball_l",
+                "index": 54,
+                "parent": 55,
+                "translation": [
+                  0,
+                  0.173301,
+                  0
+                ],
+                "rotation": [
+                  0.000137,
+                  -0.964307,
+                  0.264787,
+                  0.000499
+                ],
+                "scale": [
+                  1,
+                  1,
+                  1
+                ]
+              },
+              {
+                "name": "foot_l",
+                "index": 55,
+                "parent": 56,
+                "translation": [
+                  0,
+                  0.42948,
+                  0
+                ],
+                "rotation": [
+                  -0.529072,
+                  -0.000328,
+                  0.000343,
+                  0.848577
+                ],
+                "scale": [
+                  1,
+                  1,
+                  1
+                ]
+              },
+              {
+                "name": "calf_l",
+                "index": 56,
+                "parent": 57,
+                "translation": [
+                  0,
+                  0.40031,
+                  0
+                ],
+                "rotation": [
+                  0.036586,
+                  -0.000131,
+                  -0.000005,
+                  0.999331
+                ],
+                "scale": [
+                  1,
+                  1,
+                  1
+                ]
+              },
+              {
+                "name": "thigh_l",
+                "index": 57,
+                "parent": 63,
+                "translation": [
+                  0.089,
+                  0.027771,
+                  0.046024
+                ],
+                "rotation": [
+                  0.992484,
+                  0,
+                  0,
+                  0.122371
+                ],
+                "scale": [
+                  1,
+                  1,
+                  1
+                ]
+              },
+              {
+                "name": "ball_leaf_r",
+                "index": 58,
+                "parent": 59,
+                "translation": [
+                  0,
+                  0.0789,
+                  0
+                ],
+                "rotation": [
+                  0,
+                  0,
+                  0,
+                  1
+                ],
+                "scale": [
+                  1,
+                  1,
+                  1
+                ]
+              },
+              {
+                "name": "ball_r",
+                "index": 59,
+                "parent": 60,
+                "translation": [
+                  0,
+                  0.173301,
+                  0
+                ],
+                "rotation": [
+                  0.000137,
+                  -0.964307,
+                  0.264787,
+                  0.000499
+                ],
+                "scale": [
+                  1,
+                  1,
+                  1
+                ]
+              },
+              {
+                "name": "foot_r",
+                "index": 60,
+                "parent": 61,
+                "translation": [
+                  0,
+                  0.42948,
+                  0
+                ],
+                "rotation": [
+                  -0.529072,
+                  -0.000328,
+                  0.000343,
+                  0.848577
+                ],
+                "scale": [
+                  1,
+                  1,
+                  1
+                ]
+              },
+              {
+                "name": "calf_r",
+                "index": 61,
+                "parent": 62,
+                "translation": [
+                  0,
+                  0.40031,
+                  0
+                ],
+                "rotation": [
+                  0.036586,
+                  -0.000131,
+                  -0.000005,
+                  0.999331
+                ],
+                "scale": [
+                  1,
+                  1,
+                  1
+                ]
+              },
+              {
+                "name": "thigh_r",
+                "index": 62,
+                "parent": 63,
+                "translation": [
+                  -0.089,
+                  0.027771,
+                  0.046024
+                ],
+                "rotation": [
+                  0.992484,
+                  0,
+                  0,
+                  0.122371
+                ],
+                "scale": [
+                  1,
+                  1,
+                  1
+                ]
+              },
+              {
+                "name": "pelvis",
+                "index": 63,
+                "parent": 64,
+                "translation": [
+                  0,
+                  0.0501,
+                  0.9167
+                ],
+                "rotation": [
+                  0.790469,
+                  0,
+                  0,
+                  0.612503
+                ],
+                "scale": [
+                  1,
+                  1,
+                  1
+                ]
+              },
+              {
+                "name": "root",
+                "index": 64,
+                "parent": 65,
+                "translation": [
+                  0,
+                  0,
+                  0
+                ],
+                "rotation": [
+                  -0.707107,
+                  0,
+                  0,
+                  0.707107
+                ],
+                "scale": [
+                  1,
+                  1,
+                  1
+                ]
+              },
+              {
+                "name": "Armature",
+                "index": 66,
+                "parent": -1,
+                "translation": [
+                  0,
+                  0,
+                  0
+                ],
+                "rotation": [
+                  0,
+                  0,
+                  0,
+                  1
+                ],
+                "scale": [
+                  1,
+                  1,
+                  1
+                ]
+              }
+            ],
+            "skins": [
+              {
+                "name": "Armature",
+                "joints": [
+                  64,
+                  63,
+                  52,
+                  51,
+                  50,
+                  23,
+                  22,
+                  21,
+                  20,
+                  3,
+                  2,
+                  1,
+                  0,
+                  7,
+                  6,
+                  5,
+                  4,
+                  11,
+                  10,
+                  9,
+                  8,
+                  15,
+                  14,
+                  13,
+                  12,
+                  19,
+                  18,
+                  17,
+                  16,
+                  47,
+                  46,
+                  45,
+                  44,
+                  27,
+                  26,
+                  25,
+                  24,
+                  31,
+                  30,
+                  29,
+                  28,
+                  35,
+                  34,
+                  33,
+                  32,
+                  39,
+                  38,
+                  37,
+                  36,
+                  43,
+                  42,
+                  41,
+                  40,
+                  49,
+                  48,
+                  57,
+                  56,
+                  55,
+                  54,
+                  53,
+                  62,
+                  61,
+                  60,
+                  59,
+                  58
+                ],
+                "root": 64
+              }
+            ],
+            "root": 64,
+            "clips": []
+          }
+        },
+        {
+          "id": "ualHumanoid",
+          "fileName": "./ualHumanoid.glb",
+          "debugData": {
+            "name": "UAL humanoid clips",
+            "description": "Quaternius' Universal Animation Library 1 and 2 (CC0, quaternius.com): the clips on the animation epic's list, with root motion on root, on the library's 65-bone skeleton (no mesh). Built from source/raw/ by devTools/blender/buildUalHumanoid.py; the keep list here is the one it exports."
+          },
+          "__fileSize": 4387748,
+          "__sourceUrl": "/toolkit/animations/ualHumanoid/ualHumanoid.glb",
+          "__url": "/aek-assets/toolkit/animations/ualHumanoid/ualHumanoid.be15d005.glb",
+          "__bytes": {
+            "in": 4387748,
+            "out": 1230200
+          },
+          "__vramBytes": {
+            "in": 0,
+            "out": 0
+          },
+          "__animation": {
+            "version": 2,
+            "nodes": [
+              {
+                "name": "index_04_leaf_l",
+                "index": 0,
+                "parent": 1,
+                "translation": [
+                  0,
+                  0.0301,
+                  0
+                ],
+                "rotation": [
+                  0,
+                  1,
+                  0,
+                  0.000004
+                ],
+                "scale": [
+                  1,
+                  1,
+                  1
+                ]
+              },
+              {
+                "name": "index_03_l",
+                "index": 1,
+                "parent": 2,
+                "translation": [
+                  0,
+                  0.0348,
+                  0
+                ],
+                "rotation": [
+                  0,
+                  0,
+                  0,
+                  1
+                ],
+                "scale": [
+                  1,
+                  1,
+                  1
+                ]
+              },
+              {
+                "name": "index_02_l",
+                "index": 2,
+                "parent": 3,
+                "translation": [
+                  0,
+                  0.0407,
+                  0
+                ],
+                "rotation": [
+                  0,
+                  0,
+                  0,
+                  1
+                ],
+                "scale": [
+                  1,
+                  1,
+                  1
+                ]
+              },
+              {
+                "name": "index_01_l",
+                "index": 3,
+                "parent": 20,
+                "translation": [
+                  0.002,
+                  0.1199,
+                  0.0309
+                ],
+                "rotation": [
+                  0,
+                  0.70711,
+                  0,
+                  0.707104
+                ],
+                "scale": [
+                  1,
+                  1,
+                  1
+                ]
+              },
+              {
+                "name": "middle_04_leaf_l",
+                "index": 4,
+                "parent": 5,
+                "translation": [
+                  0,
+                  0.034437,
+                  0
+                ],
+                "rotation": [
+                  0,
+                  1,
+                  0,
+                  0.000004
+                ],
+                "scale": [
+                  1,
+                  1,
+                  1
+                ]
+              },
+              {
+                "name": "middle_03_l",
+                "index": 5,
+                "parent": 6,
+                "translation": [
+                  0,
+                  0.033933,
+                  0
+                ],
+                "rotation": [
+                  0,
+                  0,
+                  -0.00113,
+                  0.999999
+                ],
+                "scale": [
+                  1,
+                  1,
+                  1
+                ]
+              },
+              {
+                "name": "middle_02_l",
+                "index": 6,
+                "parent": 7,
+                "translation": [
+                  0,
+                  0.042347,
+                  0
+                ],
+                "rotation": [
+                  0,
+                  0,
+                  0.001514,
+                  0.999999
+                ],
+                "scale": [
+                  1,
+                  1,
+                  1
+                ]
+              },
+              {
+                "name": "middle_01_l",
+                "index": 7,
+                "parent": 20,
+                "translation": [
+                  -0.0004,
+                  0.1216,
+                  0.0052
+                ],
+                "rotation": [
+                  -0.016702,
+                  0.706912,
+                  -0.016703,
+                  0.706907
+                ],
+                "scale": [
+                  1,
+                  1,
+                  1
+                ]
+              },
+              {
+                "name": "pinky_04_leaf_l",
+                "index": 8,
+                "parent": 9,
+                "translation": [
+                  0,
+                  0.028164,
+                  0
+                ],
+                "rotation": [
+                  0,
+                  1,
+                  0,
+                  0.000004
+                ],
+                "scale": [
+                  1,
+                  1,
+                  1
+                ]
+              },
+              {
+                "name": "pinky_03_l",
+                "index": 9,
+                "parent": 10,
+                "translation": [
+                  0,
+                  0.027665,
+                  0
+                ],
+                "rotation": [
+                  0,
+                  0,
+                  0.00061,
+                  1
+                ],
+                "scale": [
+                  1,
+                  1,
+                  1
+                ]
+              },
+              {
+                "name": "pinky_02_l",
+                "index": 10,
+                "parent": 11,
+                "translation": [
+                  0,
+                  0.040291,
+                  0
+                ],
+                "rotation": [
+                  0,
+                  0,
+                  -0.000834,
+                  1
+                ],
+                "scale": [
+                  1,
+                  1,
+                  1
+                ]
+              },
+              {
+                "name": "pinky_01_l",
+                "index": 11,
+                "parent": 20,
+                "translation": [
+                  0.0016,
+                  0.1077,
+                  -0.0408
+                ],
+                "rotation": [
+                  -0.023706,
+                  0.706712,
+                  -0.023706,
+                  0.706707
+                ],
+                "scale": [
+                  1,
+                  1,
+                  1
+                ]
+              },
+              {
+                "name": "ring_04_leaf_l",
+                "index": 12,
+                "parent": 13,
+                "translation": [
+                  0,
+                  0.031823,
+                  0
+                ],
+                "rotation": [
+                  0,
+                  1,
+                  0,
+                  0.000004
+                ],
+                "scale": [
+                  1,
+                  1,
+                  1
+                ]
+              },
+              {
+                "name": "ring_03_l",
+                "index": 13,
+                "parent": 14,
+                "translation": [
+                  0,
+                  0.03092,
+                  0
+                ],
+                "rotation": [
+                  0,
+                  0,
+                  -0.001067,
+                  0.999999
+                ],
+                "scale": [
+                  1,
+                  1,
+                  1
+                ]
+              },
+              {
+                "name": "ring_02_l",
+                "index": 14,
+                "parent": 15,
+                "translation": [
+                  0,
+                  0.039325,
+                  0
+                ],
+                "rotation": [
+                  0,
+                  0,
+                  0.000012,
+                  1
+                ],
+                "scale": [
+                  1,
+                  1,
+                  1
+                ]
+              },
+              {
+                "name": "ring_01_l",
+                "index": 15,
+                "parent": 20,
+                "translation": [
+                  -0.0001,
+                  0.1191,
+                  -0.0171
+                ],
+                "rotation": [
+                  -0.012589,
+                  0.706998,
+                  -0.012589,
+                  0.706992
+                ],
+                "scale": [
+                  1,
+                  1,
+                  1
+                ]
+              },
+              {
+                "name": "thumb_04_leaf_l",
+                "index": 16,
+                "parent": 17,
+                "translation": [
+                  0,
+                  0.040862,
+                  0
+                ],
+                "rotation": [
+                  0,
+                  0.506178,
+                  0,
+                  0.862429
+                ],
+                "scale": [
+                  1,
+                  1,
+                  1
+                ]
+              },
+              {
+                "name": "thumb_03_l",
+                "index": 17,
+                "parent": 18,
+                "translation": [
+                  0,
+                  0.049078,
+                  0
+                ],
+                "rotation": [
+                  0.000248,
+                  0.000081,
+                  -0.000535,
+                  1
+                ],
+                "scale": [
+                  1,
+                  1,
+                  1
+                ]
+              },
+              {
+                "name": "thumb_02_l",
+                "index": 18,
+                "parent": 19,
+                "translation": [
+                  0,
+                  0.04303,
+                  0
+                ],
+                "rotation": [
+                  -0.000136,
+                  -0.000074,
+                  0.000048,
+                  1
+                ],
+                "scale": [
+                  1,
+                  1,
+                  1
+                ]
+              },
+              {
+                "name": "thumb_01_l",
+                "index": 19,
+                "parent": 20,
+                "translation": [
+                  0.0228,
+                  0.0273,
+                  0.0336
+                ],
+                "rotation": [
+                  0.247413,
+                  0.945795,
+                  0.203441,
+                  0.053584
+                ],
+                "scale": [
+                  1,
+                  1,
+                  1
+                ]
+              },
+              {
+                "name": "hand_l",
+                "index": 20,
+                "parent": 21,
+                "translation": [
+                  0,
+                  0.272641,
+                  0
+                ],
+                "rotation": [
+                  -0.00862,
+                  0,
+                  0,
+                  0.999963
+                ],
+                "scale": [
+                  1,
+                  1,
+                  1
+                ]
+              },
+              {
+                "name": "lowerarm_l",
+                "index": 21,
+                "parent": 22,
+                "translation": [
+                  0,
+                  0.27444,
+                  0
+                ],
+                "rotation": [
+                  0.017182,
+                  -0.00002,
+                  0,
+                  0.999852
+                ],
+                "scale": [
+                  1,
+                  1,
+                  1
+                ]
+              },
+              {
+                "name": "upperarm_l",
+                "index": 22,
+                "parent": 23,
+                "translation": [
+                  -0.030072,
+                  0.218582,
+                  -0.016968
+                ],
+                "rotation": [
+                  0.18027,
+                  0.68385,
+                  -0.179836,
+                  0.683748
+                ],
+                "scale": [
+                  1,
+                  1,
+                  1
+                ]
+              },
+              {
+                "name": "clavicle_l",
+                "index": 23,
+                "parent": 50,
+                "translation": [
+                  0.0188,
+                  0.140554,
+                  0.080895
+                ],
+                "rotation": [
+                  -0.604021,
+                  -0.345103,
+                  -0.356718,
+                  0.623551
+                ],
+                "scale": [
+                  1,
+                  1,
+                  1
+                ]
+              },
+              {
+                "name": "index_04_leaf_r",
+                "index": 24,
+                "parent": 25,
+                "translation": [
+                  0,
+                  0.0301,
+                  0
+                ],
+                "rotation": [
+                  0,
+                  -1,
+                  0,
+                  0.000004
+                ],
+                "scale": [
+                  1,
+                  1,
+                  1
+                ]
+              },
+              {
+                "name": "index_03_r",
+                "index": 25,
+                "parent": 26,
+                "translation": [
+                  0,
+                  0.0348,
+                  0
+                ],
+                "rotation": [
+                  0,
+                  0,
+                  0,
+                  1
+                ],
+                "scale": [
+                  1,
+                  1,
+                  1
+                ]
+              },
+              {
+                "name": "index_02_r",
+                "index": 26,
+                "parent": 27,
+                "translation": [
+                  0,
+                  0.0407,
+                  0
+                ],
+                "rotation": [
+                  0,
+                  0,
+                  0,
+                  1
+                ],
+                "scale": [
+                  1,
+                  1,
+                  1
+                ]
+              },
+              {
+                "name": "index_01_r",
+                "index": 27,
+                "parent": 44,
+                "translation": [
+                  -0.002,
+                  0.1199,
+                  0.0309
+                ],
+                "rotation": [
+                  0,
+                  -0.70711,
+                  0,
+                  0.707104
+                ],
+                "scale": [
+                  1,
+                  1,
+                  1
+                ]
+              },
+              {
+                "name": "middle_04_leaf_r",
+                "index": 28,
+                "parent": 29,
+                "translation": [
+                  0,
+                  0.034437,
+                  0
+                ],
+                "rotation": [
+                  0,
+                  -1,
+                  0,
+                  0.000004
+                ],
+                "scale": [
+                  1,
+                  1,
+                  1
+                ]
+              },
+              {
+                "name": "middle_03_r",
+                "index": 29,
+                "parent": 30,
+                "translation": [
+                  0,
+                  0.033933,
+                  0
+                ],
+                "rotation": [
+                  0,
+                  0,
+                  0.00113,
+                  0.999999
+                ],
+                "scale": [
+                  1,
+                  1,
+                  1
+                ]
+              },
+              {
+                "name": "middle_02_r",
+                "index": 30,
+                "parent": 31,
+                "translation": [
+                  0,
+                  0.042347,
+                  0
+                ],
+                "rotation": [
+                  0,
+                  0,
+                  -0.001514,
+                  0.999999
+                ],
+                "scale": [
+                  1,
+                  1,
+                  1
+                ]
+              },
+              {
+                "name": "middle_01_r",
+                "index": 31,
+                "parent": 44,
+                "translation": [
+                  0.0004,
+                  0.1216,
+                  0.0052
+                ],
+                "rotation": [
+                  -0.016702,
+                  -0.706912,
+                  0.016703,
+                  0.706907
+                ],
+                "scale": [
+                  1,
+                  1,
+                  1
+                ]
+              },
+              {
+                "name": "pinky_04_leaf_r",
+                "index": 32,
+                "parent": 33,
+                "translation": [
+                  0,
+                  0.028164,
+                  0
+                ],
+                "rotation": [
+                  0,
+                  -1,
+                  0,
+                  0.000004
+                ],
+                "scale": [
+                  1,
+                  1,
+                  1
+                ]
+              },
+              {
+                "name": "pinky_03_r",
+                "index": 33,
+                "parent": 34,
+                "translation": [
+                  0,
+                  0.027665,
+                  0
+                ],
+                "rotation": [
+                  0,
+                  0,
+                  -0.00061,
+                  1
+                ],
+                "scale": [
+                  1,
+                  1,
+                  1
+                ]
+              },
+              {
+                "name": "pinky_02_r",
+                "index": 34,
+                "parent": 35,
+                "translation": [
+                  0,
+                  0.040291,
+                  0
+                ],
+                "rotation": [
+                  0,
+                  0,
+                  0.000834,
+                  1
+                ],
+                "scale": [
+                  1,
+                  1,
+                  1
+                ]
+              },
+              {
+                "name": "pinky_01_r",
+                "index": 35,
+                "parent": 44,
+                "translation": [
+                  -0.0016,
+                  0.1077,
+                  -0.0408
+                ],
+                "rotation": [
+                  -0.023706,
+                  -0.706712,
+                  0.023706,
+                  0.706706
+                ],
+                "scale": [
+                  1,
+                  1,
+                  1
+                ]
+              },
+              {
+                "name": "ring_04_leaf_r",
+                "index": 36,
+                "parent": 37,
+                "translation": [
+                  0,
+                  0.031823,
+                  0
+                ],
+                "rotation": [
+                  0,
+                  -1,
+                  0,
+                  0.000004
+                ],
+                "scale": [
+                  1,
+                  1,
+                  1
+                ]
+              },
+              {
+                "name": "ring_03_r",
+                "index": 37,
+                "parent": 38,
+                "translation": [
+                  0,
+                  0.03092,
+                  0
+                ],
+                "rotation": [
+                  0,
+                  0,
+                  0.001067,
+                  0.999999
+                ],
+                "scale": [
+                  1,
+                  1,
+                  1
+                ]
+              },
+              {
+                "name": "ring_02_r",
+                "index": 38,
+                "parent": 39,
+                "translation": [
+                  0,
+                  0.039325,
+                  0
+                ],
+                "rotation": [
+                  0,
+                  0,
+                  -0.000012,
+                  1
+                ],
+                "scale": [
+                  1,
+                  1,
+                  1
+                ]
+              },
+              {
+                "name": "ring_01_r",
+                "index": 39,
+                "parent": 44,
+                "translation": [
+                  0.0001,
+                  0.1191,
+                  -0.0171
+                ],
+                "rotation": [
+                  -0.012589,
+                  -0.706998,
+                  0.012589,
+                  0.706992
+                ],
+                "scale": [
+                  1,
+                  1,
+                  1
+                ]
+              },
+              {
+                "name": "thumb_04_leaf_r",
+                "index": 40,
+                "parent": 41,
+                "translation": [
+                  0,
+                  0.040862,
+                  0
+                ],
+                "rotation": [
+                  0,
+                  -0.506178,
+                  0,
+                  0.862429
+                ],
+                "scale": [
+                  1,
+                  1,
+                  1
+                ]
+              },
+              {
+                "name": "thumb_03_r",
+                "index": 41,
+                "parent": 42,
+                "translation": [
+                  0,
+                  0.049078,
+                  0
+                ],
+                "rotation": [
+                  0.000248,
+                  -0.000081,
+                  0.000535,
+                  1
+                ],
+                "scale": [
+                  1,
+                  1,
+                  1
+                ]
+              },
+              {
+                "name": "thumb_02_r",
+                "index": 42,
+                "parent": 43,
+                "translation": [
+                  0,
+                  0.04303,
+                  0
+                ],
+                "rotation": [
+                  -0.000136,
+                  0.000074,
+                  -0.000048,
+                  1
+                ],
+                "scale": [
+                  1,
+                  1,
+                  1
+                ]
+              },
+              {
+                "name": "thumb_01_r",
+                "index": 43,
+                "parent": 44,
+                "translation": [
+                  -0.0228,
+                  0.0273,
+                  0.0336
+                ],
+                "rotation": [
+                  0.247413,
+                  -0.945794,
+                  -0.203441,
+                  0.053584
+                ],
+                "scale": [
+                  1,
+                  1,
+                  1
+                ]
+              },
+              {
+                "name": "hand_r",
+                "index": 44,
+                "parent": 45,
+                "translation": [
+                  0,
+                  0.27264,
+                  0
+                ],
+                "rotation": [
+                  -0.00862,
+                  0.000001,
+                  0,
+                  0.999963
+                ],
+                "scale": [
+                  1,
+                  1,
+                  1
+                ]
+              },
+              {
+                "name": "lowerarm_r",
+                "index": 45,
+                "parent": 46,
+                "translation": [
+                  0,
+                  0.27444,
+                  0
+                ],
+                "rotation": [
+                  0.017182,
+                  0.00002,
+                  0,
+                  0.999852
+                ],
+                "scale": [
+                  1,
+                  1,
+                  1
+                ]
+              },
+              {
+                "name": "upperarm_r",
+                "index": 46,
+                "parent": 47,
+                "translation": [
+                  0.030072,
+                  0.218582,
+                  -0.016968
+                ],
+                "rotation": [
+                  0.18027,
+                  -0.68385,
+                  0.179836,
+                  0.683748
+                ],
+                "scale": [
+                  1,
+                  1,
+                  1
+                ]
+              },
+              {
+                "name": "clavicle_r",
+                "index": 47,
+                "parent": 50,
+                "translation": [
+                  -0.0188,
+                  0.140554,
+                  0.080895
+                ],
+                "rotation": [
+                  -0.604021,
+                  0.345103,
+                  0.356718,
+                  0.623551
+                ],
+                "scale": [
+                  1,
+                  1,
+                  1
+                ]
+              },
+              {
+                "name": "Head",
+                "index": 48,
+                "parent": 49,
+                "translation": [
+                  0,
+                  0.082587,
+                  0
+                ],
+                "rotation": [
+                  -0.078674,
+                  0,
+                  0,
+                  0.9969
+                ],
+                "scale": [
+                  1,
+                  1,
+                  1
+                ]
+              },
+              {
+                "name": "neck_01",
+                "index": 49,
+                "parent": 50,
+                "translation": [
+                  0,
+                  0.172891,
+                  0
+                ],
+                "rotation": [
+                  0.110986,
+                  0,
+                  0,
+                  0.993822
+                ],
+                "scale": [
+                  1,
+                  1,
+                  1
+                ]
+              },
+              {
+                "name": "spine_03",
+                "index": 50,
+                "parent": 51,
+                "translation": [
+                  0,
+                  0.141272,
+                  0
+                ],
+                "rotation": [
+                  -0.000269,
+                  0,
+                  0,
+                  1
+                ],
+                "scale": [
+                  1,
+                  1,
+                  1
+                ]
+              },
+              {
+                "name": "spine_02",
+                "index": 51,
+                "parent": 52,
+                "translation": [
+                  0,
+                  0.124035,
+                  0
+                ],
+                "rotation": [
+                  -0.07728,
+                  0,
+                  0,
+                  0.997009
+                ],
+                "scale": [
+                  1,
+                  1,
+                  1
+                ]
+              },
+              {
+                "name": "spine_01",
+                "index": 52,
+                "parent": 63,
+                "translation": [
+                  0,
+                  0.138176,
+                  0
+                ],
+                "rotation": [
+                  -0.064703,
+                  0,
+                  0,
+                  0.997905
+                ],
+                "scale": [
+                  1,
+                  1,
+                  1
+                ]
+              },
+              {
+                "name": "ball_leaf_l",
+                "index": 53,
+                "parent": 54,
+                "translation": [
+                  0,
+                  0.0789,
+                  0
+                ],
+                "rotation": [
+                  0,
+                  0,
+                  0,
+                  1
+                ],
+                "scale": [
+                  1,
+                  1,
+                  1
+                ]
+              },
+              {
+                "name": "ball_l",
+                "index": 54,
+                "parent": 55,
+                "translation": [
+                  0,
+                  0.173301,
+                  0
+                ],
+                "rotation": [
+                  0.000137,
+                  -0.964307,
+                  0.264787,
+                  0.000499
+                ],
+                "scale": [
+                  1,
+                  1,
+                  1
+                ]
+              },
+              {
+                "name": "foot_l",
+                "index": 55,
+                "parent": 56,
+                "translation": [
+                  0,
+                  0.42948,
+                  0
+                ],
+                "rotation": [
+                  -0.529072,
+                  -0.000328,
+                  0.000343,
+                  0.848577
+                ],
+                "scale": [
+                  1,
+                  1,
+                  1
+                ]
+              },
+              {
+                "name": "calf_l",
+                "index": 56,
+                "parent": 57,
+                "translation": [
+                  0,
+                  0.40031,
+                  0
+                ],
+                "rotation": [
+                  0.036586,
+                  -0.000131,
+                  -0.000005,
+                  0.999331
+                ],
+                "scale": [
+                  1,
+                  1,
+                  1
+                ]
+              },
+              {
+                "name": "thigh_l",
+                "index": 57,
+                "parent": 63,
+                "translation": [
+                  0.089,
+                  0.027771,
+                  0.046024
+                ],
+                "rotation": [
+                  0.992484,
+                  0,
+                  0,
+                  0.122371
+                ],
+                "scale": [
+                  1,
+                  1,
+                  1
+                ]
+              },
+              {
+                "name": "ball_leaf_r",
+                "index": 58,
+                "parent": 59,
+                "translation": [
+                  0,
+                  0.0789,
+                  0
+                ],
+                "rotation": [
+                  0,
+                  0,
+                  0,
+                  1
+                ],
+                "scale": [
+                  1,
+                  1,
+                  1
+                ]
+              },
+              {
+                "name": "ball_r",
+                "index": 59,
+                "parent": 60,
+                "translation": [
+                  0,
+                  0.173301,
+                  0
+                ],
+                "rotation": [
+                  0.000137,
+                  -0.964307,
+                  0.264787,
+                  0.000499
+                ],
+                "scale": [
+                  1,
+                  1,
+                  1
+                ]
+              },
+              {
+                "name": "foot_r",
+                "index": 60,
+                "parent": 61,
+                "translation": [
+                  0,
+                  0.42948,
+                  0
+                ],
+                "rotation": [
+                  -0.529072,
+                  -0.000328,
+                  0.000343,
+                  0.848577
+                ],
+                "scale": [
+                  1,
+                  1,
+                  1
+                ]
+              },
+              {
+                "name": "calf_r",
+                "index": 61,
+                "parent": 62,
+                "translation": [
+                  0,
+                  0.40031,
+                  0
+                ],
+                "rotation": [
+                  0.036586,
+                  -0.000131,
+                  -0.000005,
+                  0.999331
+                ],
+                "scale": [
+                  1,
+                  1,
+                  1
+                ]
+              },
+              {
+                "name": "thigh_r",
+                "index": 62,
+                "parent": 63,
+                "translation": [
+                  -0.089,
+                  0.027771,
+                  0.046024
+                ],
+                "rotation": [
+                  0.992484,
+                  0,
+                  0,
+                  0.122371
+                ],
+                "scale": [
+                  1,
+                  1,
+                  1
+                ]
+              },
+              {
+                "name": "pelvis",
+                "index": 63,
+                "parent": 64,
+                "translation": [
+                  0,
+                  0.0501,
+                  0.9167
+                ],
+                "rotation": [
+                  0.790469,
+                  0,
+                  0,
+                  0.612503
+                ],
+                "scale": [
+                  1,
+                  1,
+                  1
+                ]
+              },
+              {
+                "name": "root",
+                "index": 64,
+                "parent": 65,
+                "translation": [
+                  0,
+                  0,
+                  0
+                ],
+                "rotation": [
+                  -0.707107,
+                  0,
+                  0,
+                  0.707107
+                ],
+                "scale": [
+                  1,
+                  1,
+                  1
+                ]
+              },
+              {
+                "name": "Armature",
+                "index": 65,
+                "parent": -1,
+                "translation": [
+                  0,
+                  0,
+                  0
+                ],
+                "rotation": [
+                  0,
+                  0,
+                  0,
+                  1
+                ],
+                "scale": [
+                  1,
+                  1,
+                  1
+                ]
+              }
+            ],
+            "skins": [
+              {
+                "name": "Armature",
+                "joints": [
+                  64,
+                  63,
+                  52,
+                  51,
+                  50,
+                  23,
+                  22,
+                  21,
+                  20,
+                  3,
+                  2,
+                  1,
+                  0,
+                  7,
+                  6,
+                  5,
+                  4,
+                  11,
+                  10,
+                  9,
+                  8,
+                  15,
+                  14,
+                  13,
+                  12,
+                  19,
+                  18,
+                  17,
+                  16,
+                  47,
+                  46,
+                  45,
+                  44,
+                  27,
+                  26,
+                  25,
+                  24,
+                  31,
+                  30,
+                  29,
+                  28,
+                  35,
+                  34,
+                  33,
+                  32,
+                  39,
+                  38,
+                  37,
+                  36,
+                  43,
+                  42,
+                  41,
+                  40,
+                  49,
+                  48,
+                  57,
+                  56,
+                  55,
+                  54,
+                  53,
+                  62,
+                  61,
+                  60,
+                  59,
+                  58
+                ],
+                "root": 64
+              }
+            ],
+            "root": 64,
+            "clips": [
+              {
+                "name": "Chest_Open",
+                "duration": 1.366667,
+                "frameRate": 30,
+                "frames": 41,
+                "tracks": 50,
+                "rootMotion": {
+                  "delta": [
+                    0,
+                    0,
+                    0
+                  ],
+                  "distance": 0,
+                  "speed": 0,
+                  "turn": 0
+                }
+              },
+              {
+                "name": "Crouch_Bwd_L_Loop",
+                "duration": 2,
+                "frameRate": 30,
+                "frames": 60,
+                "tracks": 52,
+                "rootMotion": {
+                  "delta": [
+                    1,
+                    0,
+                    -1
+                  ],
+                  "distance": 1.4142,
+                  "speed": 0.7071,
+                  "turn": 0
+                }
+              },
+              {
+                "name": "Crouch_Bwd_Loop",
+                "duration": 2,
+                "frameRate": 30,
+                "frames": 60,
+                "tracks": 52,
+                "rootMotion": {
+                  "delta": [
+                    0,
+                    0,
+                    -1.5
+                  ],
+                  "distance": 1.5,
+                  "speed": 0.75,
+                  "turn": 0
+                }
+              },
+              {
+                "name": "Crouch_Bwd_R_Loop",
+                "duration": 2,
+                "frameRate": 30,
+                "frames": 60,
+                "tracks": 52,
+                "rootMotion": {
+                  "delta": [
+                    -1,
+                    0,
+                    -1
+                  ],
+                  "distance": 1.4142,
+                  "speed": 0.7071,
+                  "turn": 0
+                }
+              },
+              {
+                "name": "Crouch_Enter",
+                "duration": 0.833333,
+                "frameRate": 30,
+                "frames": 25,
+                "tracks": 51,
+                "rootMotion": {
+                  "delta": [
+                    0,
+                    0,
+                    0
+                  ],
+                  "distance": 0,
+                  "speed": 0,
+                  "turn": 0
+                }
+              },
+              {
+                "name": "Crouch_Exit",
+                "duration": 0.833333,
+                "frameRate": 30,
+                "frames": 25,
+                "tracks": 51,
+                "rootMotion": {
+                  "delta": [
+                    0,
+                    0,
+                    0
+                  ],
+                  "distance": 0,
+                  "speed": 0,
+                  "turn": 0
+                }
+              },
+              {
+                "name": "Crouch_Fwd_L_Loop",
+                "duration": 2,
+                "frameRate": 30,
+                "frames": 60,
+                "tracks": 52,
+                "rootMotion": {
+                  "delta": [
+                    1.25,
+                    0,
+                    1.25
+                  ],
+                  "distance": 1.7678,
+                  "speed": 0.8839,
+                  "turn": 0
+                }
+              },
+              {
+                "name": "Crouch_Fwd_Loop",
+                "duration": 2,
+                "frameRate": 30,
+                "frames": 60,
+                "tracks": 52,
+                "rootMotion": {
+                  "delta": [
+                    0,
+                    0,
+                    1.5
+                  ],
+                  "distance": 1.5,
+                  "speed": 0.75,
+                  "turn": 0
+                }
+              },
+              {
+                "name": "Crouch_Fwd_R_Loop",
+                "duration": 2,
+                "frameRate": 30,
+                "frames": 60,
+                "tracks": 52,
+                "rootMotion": {
+                  "delta": [
+                    -1.25,
+                    0,
+                    1.25
+                  ],
+                  "distance": 1.7678,
+                  "speed": 0.8839,
+                  "turn": 0
+                }
+              },
+              {
+                "name": "Crouch_Idle_Loop",
+                "duration": 2.933333,
+                "frameRate": 30,
+                "frames": 88,
+                "tracks": 51,
+                "rootMotion": {
+                  "delta": [
+                    0,
+                    0,
+                    0
+                  ],
+                  "distance": 0,
+                  "speed": 0,
+                  "turn": 0
+                }
+              },
+              {
+                "name": "Crouch_Left_Loop",
+                "duration": 2,
+                "frameRate": 30,
+                "frames": 60,
+                "tracks": 52,
+                "rootMotion": {
+                  "delta": [
+                    1,
+                    0,
+                    0
+                  ],
+                  "distance": 1,
+                  "speed": 0.5,
+                  "turn": 0
+                }
+              },
+              {
+                "name": "Crouch_Right_Loop",
+                "duration": 2,
+                "frameRate": 30,
+                "frames": 60,
+                "tracks": 52,
+                "rootMotion": {
+                  "delta": [
+                    -1,
+                    0,
+                    0
+                  ],
+                  "distance": 1,
+                  "speed": 0.5,
+                  "turn": 0
+                }
+              },
+              {
+                "name": "Dance_Loop",
+                "duration": 1,
+                "frameRate": 30,
+                "frames": 30,
+                "tracks": 50,
+                "rootMotion": {
+                  "delta": [
+                    0,
+                    0,
+                    0
+                  ],
+                  "distance": 0,
+                  "speed": 0,
+                  "turn": 0
+                }
+              },
+              {
+                "name": "Hit_Chest",
+                "duration": 0.333333,
+                "frameRate": 30,
+                "frames": 10,
+                "tracks": 50,
+                "rootMotion": {
+                  "delta": [
+                    0,
+                    0,
+                    0
+                  ],
+                  "distance": 0,
+                  "speed": 0,
+                  "turn": 0
+                }
+              },
+              {
+                "name": "Hit_Head",
+                "duration": 0.433333,
+                "frameRate": 30,
+                "frames": 13,
+                "tracks": 50,
+                "rootMotion": {
+                  "delta": [
+                    0,
+                    0,
+                    0
+                  ],
+                  "distance": 0,
+                  "speed": 0,
+                  "turn": 0
+                }
+              },
+              {
+                "name": "Hit_Knockback",
+                "duration": 0.833333,
+                "frameRate": 30,
+                "frames": 25,
+                "tracks": 51,
+                "rootMotion": {
+                  "delta": [
+                    0,
+                    0,
+                    -3
+                  ],
+                  "distance": 3,
+                  "speed": 3.6,
+                  "turn": 0
+                }
+              },
+              {
+                "name": "Hit_Shoulder_L",
+                "duration": 0.533333,
+                "frameRate": 30,
+                "frames": 16,
+                "tracks": 50,
+                "rootMotion": {
+                  "delta": [
+                    0,
+                    0,
+                    0
+                  ],
+                  "distance": 0,
+                  "speed": 0,
+                  "turn": 0
+                }
+              },
+              {
+                "name": "Hit_Shoulder_R",
+                "duration": 0.5,
+                "frameRate": 30,
+                "frames": 15,
+                "tracks": 50,
+                "rootMotion": {
+                  "delta": [
+                    0,
+                    0,
+                    0
+                  ],
+                  "distance": 0,
+                  "speed": 0,
+                  "turn": 0
+                }
+              },
+              {
+                "name": "Hit_Stomach",
+                "duration": 0.666667,
+                "frameRate": 30,
+                "frames": 20,
+                "tracks": 50,
+                "rootMotion": {
+                  "delta": [
+                    0,
+                    0,
+                    0
+                  ],
+                  "distance": 0,
+                  "speed": 0,
+                  "turn": 0
+                }
+              },
+              {
+                "name": "Idle_FoldArms_Loop",
+                "duration": 2.5,
+                "frameRate": 30,
+                "frames": 75,
+                "tracks": 51,
+                "rootMotion": {
+                  "delta": [
+                    0,
+                    0,
+                    0
+                  ],
+                  "distance": 0,
+                  "speed": 0,
+                  "turn": 0
+                }
+              },
+              {
+                "name": "Idle_Lantern_Loop",
+                "duration": 2.5,
+                "frameRate": 30,
+                "frames": 75,
+                "tracks": 50,
+                "rootMotion": {
+                  "delta": [
+                    0,
+                    0,
+                    0
+                  ],
+                  "distance": 0,
+                  "speed": 0,
+                  "turn": 0
+                }
+              },
+              {
+                "name": "Idle_LookAround_Loop",
+                "duration": 4.6,
+                "frameRate": 30,
+                "frames": 138,
+                "tracks": 50,
+                "rootMotion": {
+                  "delta": [
+                    0,
+                    0,
+                    0
+                  ],
+                  "distance": 0,
+                  "speed": 0,
+                  "turn": 0
+                }
+              },
+              {
+                "name": "Idle_Loop",
+                "duration": 2.5,
+                "frameRate": 30,
+                "frames": 75,
+                "tracks": 50,
+                "rootMotion": {
+                  "delta": [
+                    0,
+                    0,
+                    0
+                  ],
+                  "distance": 0,
+                  "speed": 0,
+                  "turn": 0
+                }
+              },
+              {
+                "name": "Idle_No_Loop",
+                "duration": 2.5,
+                "frameRate": 30,
+                "frames": 75,
+                "tracks": 50,
+                "rootMotion": {
+                  "delta": [
+                    0,
+                    0,
+                    0
+                  ],
+                  "distance": 0,
+                  "speed": 0,
+                  "turn": 0
+                }
+              },
+              {
+                "name": "Idle_Tired_Loop",
+                "duration": 2.3,
+                "frameRate": 30,
+                "frames": 69,
+                "tracks": 48,
+                "rootMotion": {
+                  "delta": [
+                    0,
+                    0,
+                    0
+                  ],
+                  "distance": 0,
+                  "speed": 0,
+                  "turn": 0
+                }
+              },
+              {
+                "name": "Interact",
+                "duration": 2,
+                "frameRate": 30,
+                "frames": 60,
+                "tracks": 50,
+                "rootMotion": {
+                  "delta": [
+                    0,
+                    0,
+                    0
+                  ],
+                  "distance": 0,
+                  "speed": 0,
+                  "turn": 0
+                }
+              },
+              {
+                "name": "Jog_Bwd_L_Loop",
+                "duration": 0.933333,
+                "frameRate": 30,
+                "frames": 28,
+                "tracks": 53,
+                "rootMotion": {
+                  "delta": [
+                    3,
+                    0,
+                    -3
+                  ],
+                  "distance": 4.2426,
+                  "speed": 4.5457,
+                  "turn": 0
+                }
+              },
+              {
+                "name": "Jog_Bwd_Loop",
+                "duration": 0.933333,
+                "frameRate": 30,
+                "frames": 28,
+                "tracks": 53,
+                "rootMotion": {
+                  "delta": [
+                    0,
+                    0,
+                    -3
+                  ],
+                  "distance": 3,
+                  "speed": 3.2143,
+                  "turn": 0
+                }
+              },
+              {
+                "name": "Jog_Bwd_R_Loop",
+                "duration": 0.933333,
+                "frameRate": 30,
+                "frames": 28,
+                "tracks": 53,
+                "rootMotion": {
+                  "delta": [
+                    -3,
+                    0,
+                    -3
+                  ],
+                  "distance": 4.2426,
+                  "speed": 4.5457,
+                  "turn": 0
+                }
+              },
+              {
+                "name": "Jog_Fwd_L_Loop",
+                "duration": 0.933333,
+                "frameRate": 30,
+                "frames": 28,
+                "tracks": 53,
+                "rootMotion": {
+                  "delta": [
+                    4,
+                    0,
+                    4
+                  ],
+                  "distance": 5.6569,
+                  "speed": 6.0609,
+                  "turn": 0
+                }
+              },
+              {
+                "name": "Jog_Fwd_LeanL_Loop",
+                "duration": 0.933333,
+                "frameRate": 30,
+                "frames": 28,
+                "tracks": 53,
+                "rootMotion": {
+                  "delta": [
+                    0,
+                    0,
+                    5
+                  ],
+                  "distance": 5,
+                  "speed": 5.3571,
+                  "turn": 0
+                }
+              },
+              {
+                "name": "Jog_Fwd_LeanR_Loop",
+                "duration": 0.933333,
+                "frameRate": 30,
+                "frames": 28,
+                "tracks": 53,
+                "rootMotion": {
+                  "delta": [
+                    0,
+                    0,
+                    5
+                  ],
+                  "distance": 5,
+                  "speed": 5.3571,
+                  "turn": 0
+                }
+              },
+              {
+                "name": "Jog_Fwd_Loop",
+                "duration": 0.933333,
+                "frameRate": 30,
+                "frames": 28,
+                "tracks": 53,
+                "rootMotion": {
+                  "delta": [
+                    0,
+                    0,
+                    5
+                  ],
+                  "distance": 5,
+                  "speed": 5.3571,
+                  "turn": 0
+                }
+              },
+              {
+                "name": "Jog_Fwd_R_Loop",
+                "duration": 0.933333,
+                "frameRate": 30,
+                "frames": 28,
+                "tracks": 53,
+                "rootMotion": {
+                  "delta": [
+                    -4,
+                    0,
+                    4
+                  ],
+                  "distance": 5.6569,
+                  "speed": 6.0609,
+                  "turn": 0
+                }
+              },
+              {
+                "name": "Jog_Left_Loop",
+                "duration": 0.933333,
+                "frameRate": 30,
+                "frames": 28,
+                "tracks": 53,
+                "rootMotion": {
+                  "delta": [
+                    3,
+                    0,
+                    0
+                  ],
+                  "distance": 3,
+                  "speed": 3.2143,
+                  "turn": 0
+                }
+              },
+              {
+                "name": "Jog_Right_Loop",
+                "duration": 0.933333,
+                "frameRate": 30,
+                "frames": 28,
+                "tracks": 53,
+                "rootMotion": {
+                  "delta": [
+                    -3,
+                    0,
+                    0
+                  ],
+                  "distance": 3,
+                  "speed": 3.2143,
+                  "turn": 0
+                }
+              },
+              {
+                "name": "Jump_Land",
+                "duration": 1.266667,
+                "frameRate": 30,
+                "frames": 38,
+                "tracks": 52,
+                "rootMotion": {
+                  "delta": [
+                    0,
+                    0,
+                    0
+                  ],
+                  "distance": 0,
+                  "speed": 0,
+                  "turn": 0
+                }
+              },
+              {
+                "name": "Jump_Loop",
+                "duration": 2.5,
+                "frameRate": 30,
+                "frames": 75,
+                "tracks": 48,
+                "rootMotion": {
+                  "delta": [
+                    0,
+                    0,
+                    0
+                  ],
+                  "distance": 0,
+                  "speed": 0,
+                  "turn": 0
+                }
+              },
+              {
+                "name": "Jump_Start",
+                "duration": 1.333333,
+                "frameRate": 30,
+                "frames": 40,
+                "tracks": 50,
+                "rootMotion": {
+                  "delta": [
+                    0,
+                    0,
+                    0
+                  ],
+                  "distance": 0,
+                  "speed": 0,
+                  "turn": 0
+                }
+              },
+              {
+                "name": "KipUp",
+                "duration": 1.166667,
+                "frameRate": 30,
+                "frames": 35,
+                "tracks": 50,
+                "rootMotion": {
+                  "delta": [
+                    0,
+                    0,
+                    0
+                  ],
+                  "distance": 0,
+                  "speed": 0,
+                  "turn": 0
+                }
+              },
+              {
+                "name": "LayToIdle",
+                "duration": 1.533333,
+                "frameRate": 30,
+                "frames": 46,
+                "tracks": 50,
+                "rootMotion": {
+                  "delta": [
+                    0,
+                    0,
+                    0
+                  ],
+                  "distance": 0,
+                  "speed": 0,
+                  "turn": 0
+                }
+              },
+              {
+                "name": "LiftAir_Fall_Air_Loop",
+                "duration": 1.3,
+                "frameRate": 30,
+                "frames": 39,
+                "tracks": 50,
+                "rootMotion": {
+                  "delta": [
+                    0,
+                    0,
+                    0
+                  ],
+                  "distance": 0,
+                  "speed": 0,
+                  "turn": 0
+                }
+              },
+              {
+                "name": "LiftAir_Fall_Impact",
+                "duration": 0.666667,
+                "frameRate": 30,
+                "frames": 20,
+                "tracks": 50,
+                "rootMotion": {
+                  "delta": [
+                    0,
+                    0,
+                    0
+                  ],
+                  "distance": 0,
+                  "speed": 0,
+                  "turn": 0
+                }
+              },
+              {
+                "name": "OverhandThrow",
+                "duration": 1.333333,
+                "frameRate": 30,
+                "frames": 40,
+                "tracks": 51,
+                "rootMotion": {
+                  "delta": [
+                    0,
+                    0,
+                    0
+                  ],
+                  "distance": 0,
+                  "speed": 0,
+                  "turn": 0
+                }
+              },
+              {
+                "name": "PickUp_Kneeling",
+                "duration": 1.933333,
+                "frameRate": 30,
+                "frames": 58,
+                "tracks": 51,
+                "rootMotion": {
+                  "delta": [
+                    0,
+                    0,
+                    0
+                  ],
+                  "distance": 0,
+                  "speed": 0,
+                  "turn": 0
+                }
+              },
+              {
+                "name": "PickUp_Table",
+                "duration": 0.833333,
+                "frameRate": 30,
+                "frames": 25,
+                "tracks": 50,
+                "rootMotion": {
+                  "delta": [
+                    0,
+                    0,
+                    0
+                  ],
+                  "distance": 0,
+                  "speed": 0,
+                  "turn": 0
+                }
+              },
+              {
+                "name": "Pistol_Aim_Down",
+                "duration": 0.166667,
+                "frameRate": 6,
+                "frames": 1,
+                "tracks": 46,
+                "rootMotion": {
+                  "delta": [
+                    0,
+                    0,
+                    0
+                  ],
+                  "distance": 0,
+                  "speed": 0,
+                  "turn": 0
+                }
+              },
+              {
+                "name": "Pistol_Aim_Neutral",
+                "duration": 0.166667,
+                "frameRate": 6,
+                "frames": 1,
+                "tracks": 46,
+                "rootMotion": {
+                  "delta": [
+                    0,
+                    0,
+                    0
+                  ],
+                  "distance": 0,
+                  "speed": 0,
+                  "turn": 0
+                }
+              },
+              {
+                "name": "Pistol_Aim_Up",
+                "duration": 0.166667,
+                "frameRate": 6,
+                "frames": 1,
+                "tracks": 46,
+                "rootMotion": {
+                  "delta": [
+                    0,
+                    0,
+                    0
+                  ],
+                  "distance": 0,
+                  "speed": 0,
+                  "turn": 0
+                }
+              },
+              {
+                "name": "Pistol_Idle_Loop",
+                "duration": 1.666667,
+                "frameRate": 30,
+                "frames": 50,
+                "tracks": 46,
+                "rootMotion": {
+                  "delta": [
+                    0,
+                    0,
+                    0
+                  ],
+                  "distance": 0,
+                  "speed": 0,
+                  "turn": 0
+                }
+              },
+              {
+                "name": "Pistol_Reload",
+                "duration": 1.666667,
+                "frameRate": 30,
+                "frames": 50,
+                "tracks": 50,
+                "rootMotion": {
+                  "delta": [
+                    0,
+                    0,
+                    0
+                  ],
+                  "distance": 0,
+                  "speed": 0,
+                  "turn": 0
+                }
+              },
+              {
+                "name": "Pistol_Shoot",
+                "duration": 0.633333,
+                "frameRate": 30,
+                "frames": 19,
+                "tracks": 46,
+                "rootMotion": {
+                  "delta": [
+                    0,
+                    0,
+                    0
+                  ],
+                  "distance": 0,
+                  "speed": 0,
+                  "turn": 0
+                }
+              },
+              {
+                "name": "Roll",
+                "duration": 1.466667,
+                "frameRate": 30,
+                "frames": 44,
+                "tracks": 53,
+                "rootMotion": {
+                  "delta": [
+                    0,
+                    0,
+                    4.9914
+                  ],
+                  "distance": 4.9914,
+                  "speed": 3.4032,
+                  "turn": 0
+                }
+              },
+              {
+                "name": "Slide_Exit",
+                "duration": 0.5,
+                "frameRate": 30,
+                "frames": 15,
+                "tracks": 52,
+                "rootMotion": {
+                  "delta": [
+                    0,
+                    0,
+                    2
+                  ],
+                  "distance": 2,
+                  "speed": 4,
+                  "turn": 0
+                }
+              },
+              {
+                "name": "Slide_Loop",
+                "duration": 2,
+                "frameRate": 30,
+                "frames": 60,
+                "tracks": 52,
+                "rootMotion": {
+                  "delta": [
+                    0,
+                    0,
+                    9
+                  ],
+                  "distance": 9,
+                  "speed": 4.5,
+                  "turn": 0
+                }
+              },
+              {
+                "name": "Slide_Start",
+                "duration": 0.833333,
+                "frameRate": 30,
+                "frames": 25,
+                "tracks": 52,
+                "rootMotion": {
+                  "delta": [
+                    0,
+                    0,
+                    4
+                  ],
+                  "distance": 4,
+                  "speed": 4.8,
+                  "turn": 0
+                }
+              },
+              {
+                "name": "Sprint_Enter",
+                "duration": 0.866667,
+                "frameRate": 30,
+                "frames": 26,
+                "tracks": 53,
+                "rootMotion": {
+                  "delta": [
+                    0,
+                    0,
+                    2
+                  ],
+                  "distance": 2,
+                  "speed": 2.3077,
+                  "turn": 0
+                }
+              },
+              {
+                "name": "Sprint_Exit",
+                "duration": 1.666667,
+                "frameRate": 30,
+                "frames": 50,
+                "tracks": 52,
+                "rootMotion": {
+                  "delta": [
+                    0,
+                    0,
+                    1
+                  ],
+                  "distance": 1,
+                  "speed": 0.6,
+                  "turn": 0
+                }
+              },
+              {
+                "name": "Sprint_Loop",
+                "duration": 0.666667,
+                "frameRate": 30,
+                "frames": 20,
+                "tracks": 53,
+                "rootMotion": {
+                  "delta": [
+                    0,
+                    0,
+                    5.5
+                  ],
+                  "distance": 5.5,
+                  "speed": 8.25,
+                  "turn": 0
+                }
+              },
+              {
+                "name": "Turn180_L",
+                "duration": 1.666667,
+                "frameRate": 30,
+                "frames": 50,
+                "tracks": 53,
+                "rootMotion": {
+                  "delta": [
+                    0,
+                    0,
+                    0
+                  ],
+                  "distance": 0,
+                  "speed": 0,
+                  "turn": 3.1416
+                }
+              },
+              {
+                "name": "Turn180_R",
+                "duration": 1.666667,
+                "frameRate": 30,
+                "frames": 50,
+                "tracks": 53,
+                "rootMotion": {
+                  "delta": [
+                    0,
+                    0,
+                    0
+                  ],
+                  "distance": 0,
+                  "speed": 0,
+                  "turn": -3.1416
+                }
+              },
+              {
+                "name": "Turn90_L",
+                "duration": 2,
+                "frameRate": 30,
+                "frames": 60,
+                "tracks": 53,
+                "rootMotion": {
+                  "delta": [
+                    0,
+                    0,
+                    0
+                  ],
+                  "distance": 0,
+                  "speed": 0,
+                  "turn": 1.5708
+                }
+              },
+              {
+                "name": "Turn90_R",
+                "duration": 2,
+                "frameRate": 30,
+                "frames": 60,
+                "tracks": 53,
+                "rootMotion": {
+                  "delta": [
+                    0,
+                    0,
+                    0
+                  ],
+                  "distance": 0,
+                  "speed": 0,
+                  "turn": -1.5708
+                }
+              },
+              {
+                "name": "Walk_Bwd_L_Loop",
+                "duration": 1.333333,
+                "frameRate": 30,
+                "frames": 40,
+                "tracks": 53,
+                "rootMotion": {
+                  "delta": [
+                    1.3,
+                    0,
+                    -1.3
+                  ],
+                  "distance": 1.8385,
+                  "speed": 1.3789,
+                  "turn": 0
+                }
+              },
+              {
+                "name": "Walk_Bwd_Loop",
+                "duration": 1.333333,
+                "frameRate": 30,
+                "frames": 40,
+                "tracks": 53,
+                "rootMotion": {
+                  "delta": [
+                    0,
+                    0,
+                    -1.4
+                  ],
+                  "distance": 1.4,
+                  "speed": 1.05,
+                  "turn": 0
+                }
+              },
+              {
+                "name": "Walk_Bwd_R_Loop",
+                "duration": 1.333333,
+                "frameRate": 30,
+                "frames": 40,
+                "tracks": 53,
+                "rootMotion": {
+                  "delta": [
+                    -1.3,
+                    0,
+                    -1.3
+                  ],
+                  "distance": 1.8385,
+                  "speed": 1.3789,
+                  "turn": 0
+                }
+              },
+              {
+                "name": "Walk_Carry_Loop",
+                "duration": 2,
+                "frameRate": 30,
+                "frames": 60,
+                "tracks": 51,
+                "rootMotion": {
+                  "delta": [
+                    0,
+                    0,
+                    1.3
+                  ],
+                  "distance": 1.3,
+                  "speed": 0.65,
+                  "turn": 0
+                }
+              },
+              {
+                "name": "Walk_Fwd_L_Loop",
+                "duration": 1.333333,
+                "frameRate": 30,
+                "frames": 40,
+                "tracks": 53,
+                "rootMotion": {
+                  "delta": [
+                    1,
+                    0,
+                    1
+                  ],
+                  "distance": 1.4142,
+                  "speed": 1.0607,
+                  "turn": 0
+                }
+              },
+              {
+                "name": "Walk_Fwd_Loop",
+                "duration": 1.333333,
+                "frameRate": 30,
+                "frames": 40,
+                "tracks": 53,
+                "rootMotion": {
+                  "delta": [
+                    0,
+                    0,
+                    1.35
+                  ],
+                  "distance": 1.35,
+                  "speed": 1.0125,
+                  "turn": 0
+                }
+              },
+              {
+                "name": "Walk_Fwd_R_Loop",
+                "duration": 1.333333,
+                "frameRate": 30,
+                "frames": 40,
+                "tracks": 53,
+                "rootMotion": {
+                  "delta": [
+                    -1,
+                    0,
+                    1
+                  ],
+                  "distance": 1.4142,
+                  "speed": 1.0607,
+                  "turn": 0
+                }
+              },
+              {
+                "name": "Walk_L_Loop",
+                "duration": 1.333333,
+                "frameRate": 30,
+                "frames": 40,
+                "tracks": 53,
+                "rootMotion": {
+                  "delta": [
+                    0.9,
+                    0,
+                    0
+                  ],
+                  "distance": 0.9,
+                  "speed": 0.675,
+                  "turn": 0
+                }
+              },
+              {
+                "name": "Walk_R_Loop",
+                "duration": 1.333333,
+                "frameRate": 30,
+                "frames": 40,
+                "tracks": 52,
+                "rootMotion": {
+                  "delta": [
+                    -0.8,
+                    0,
+                    0
+                  ],
+                  "distance": 0.8,
+                  "speed": 0.6,
+                  "turn": 0
+                }
+              },
+              {
+                "name": "Yes",
+                "duration": 2.5,
+                "frameRate": 30,
+                "frames": 75,
+                "tracks": 50,
+                "rootMotion": {
+                  "delta": [
+                    0,
+                    0,
+                    0
+                  ],
+                  "distance": 0,
+                  "speed": 0,
+                  "turn": 0
+                }
+              }
+            ]
+          }
+        }
+      ],
+      "textures": [
+        {
+          "id": "decalsGround.albedoAlpha",
+          "texOpts": {
+            "colorSpace": "srgb"
+          },
+          "debugData": {
+            "name": "Ground decals",
+            "description": "p309 D1: the toolkit's ground decals in the DECAL packing (albedoAlpha: sRGB albedo, A opacity; normalRough: normal XY, roughness, A the puddle mask), a 4 × 4 grid of 512 cells with 16 px of padding (480² of content; levels 0-4), but tireTracks, a 1024 × 256 strip at its source's 4:1 (992 × 224 of content), the grid cell under it and the last one free. tireTracks (ambientCG TireTracks001) and asphaltDamage (AsphaltDamage001) from their pack recipes (decalTireTracks01/, decalAsphaltDamage01/); the other cells are procedural (p309 D5): a generator's bake exported as source/<cellId>_albedoAlpha.png and _normalRough.png (480², the content size; the terrain gallery tab's procedural decals), the cell's data its recipe (generator, seed, params; params left out are the generator's defaults). A cell's data: physicalSize in m, tileAlong, opacitySource, and a procedural cell's generator, seed and params."
+          },
+          "__atlas": {
+            "id": "decalsGround",
+            "slot": "albedoAlpha",
+            "size": [
+              2048,
+              2048
+            ],
+            "padding": 16,
+            "levels": 5,
+            "cells": {
+              "tireTracks": {
+                "uv": [
+                  0.0078125,
+                  0.8828125,
+                  0.4921875,
+                  0.9921875
+                ],
+                "size": [
+                  992,
+                  224
+                ],
+                "data": {
+                  "physicalSize": [
+                    1.8,
+                    0.45
+                  ],
+                  "tileAlong": "U",
+                  "opacitySource": "HEIGHT"
+                }
+              },
+              "asphaltDamage": {
+                "uv": [
+                  0.5078125,
+                  0.7578125,
+                  0.7421875,
+                  0.9921875
+                ],
+                "size": [
+                  480,
+                  480
+                ],
+                "data": {
+                  "physicalSize": [
+                    1.2,
+                    1.2
+                  ],
+                  "tileAlong": "NONE",
+                  "opacitySource": "MAP"
+                }
+              },
+              "crack": {
+                "uv": [
+                  0.7578125,
+                  0.7578125,
+                  0.9921875,
+                  0.9921875
+                ],
+                "size": [
+                  480,
+                  480
+                ],
+                "data": {
+                  "physicalSize": [
+                    1,
+                    1
+                  ],
+                  "tileAlong": "NONE",
+                  "opacitySource": "GENERATED",
+                  "generator": "decalCracks",
+                  "seed": 1,
+                  "params": {}
+                }
+              },
+              "mudSplatter": {
+                "uv": [
+                  0.0078125,
+                  0.5078125,
+                  0.2421875,
+                  0.7421875
+                ],
+                "size": [
+                  480,
+                  480
+                ],
+                "data": {
+                  "physicalSize": [
+                    1,
+                    1
+                  ],
+                  "tileAlong": "NONE",
+                  "opacitySource": "GENERATED",
+                  "generator": "decalMudSplatter",
+                  "seed": 1,
+                  "params": {}
+                }
+              },
+              "wetPatch": {
+                "uv": [
+                  0.2578125,
+                  0.5078125,
+                  0.4921875,
+                  0.7421875
+                ],
+                "size": [
+                  480,
+                  480
+                ],
+                "data": {
+                  "physicalSize": [
+                    2,
+                    2
+                  ],
+                  "tileAlong": "NONE",
+                  "opacitySource": "GENERATED",
+                  "generator": "decalWetPatch",
+                  "seed": 1,
+                  "params": {}
+                }
+              },
+              "stain01": {
+                "uv": [
+                  0.5078125,
+                  0.5078125,
+                  0.7421875,
+                  0.7421875
+                ],
+                "size": [
+                  480,
+                  480
+                ],
+                "data": {
+                  "physicalSize": [
+                    1.5,
+                    1.5
+                  ],
+                  "tileAlong": "NONE",
+                  "opacitySource": "GENERATED",
+                  "generator": "decalStain",
+                  "seed": 1,
+                  "params": {}
+                }
+              },
+              "stain02": {
+                "uv": [
+                  0.7578125,
+                  0.5078125,
+                  0.9921875,
+                  0.7421875
+                ],
+                "size": [
+                  480,
+                  480
+                ],
+                "data": {
+                  "physicalSize": [
+                    1.5,
+                    1.5
+                  ],
+                  "tileAlong": "NONE",
+                  "opacitySource": "GENERATED",
+                  "generator": "decalStain",
+                  "seed": 2,
+                  "params": {
+                    "color": "#4a3a2a",
+                    "roughness": 0.75,
+                    "rim": 0.7
+                  }
+                }
+              },
+              "scorch": {
+                "uv": [
+                  0.0078125,
+                  0.2578125,
+                  0.2421875,
+                  0.4921875
+                ],
+                "size": [
+                  480,
+                  480
+                ],
+                "data": {
+                  "physicalSize": [
+                    2,
+                    2
+                  ],
+                  "tileAlong": "NONE",
+                  "opacitySource": "GENERATED",
+                  "generator": "decalScorch",
+                  "seed": 1,
+                  "params": {}
+                }
+              },
+              "footprintBoot": {
+                "uv": [
+                  0.2578125,
+                  0.2578125,
+                  0.4921875,
+                  0.4921875
+                ],
+                "size": [
+                  480,
+                  480
+                ],
+                "data": {
+                  "physicalSize": [
+                    0.35,
+                    0.35
+                  ],
+                  "tileAlong": "NONE",
+                  "opacitySource": "GENERATED",
+                  "generator": "decalFootprint",
+                  "seed": 1,
+                  "params": {
+                    "shape": "BOOT"
+                  }
+                }
+              },
+              "footprintBare": {
+                "uv": [
+                  0.5078125,
+                  0.2578125,
+                  0.7421875,
+                  0.4921875
+                ],
+                "size": [
+                  480,
+                  480
+                ],
+                "data": {
+                  "physicalSize": [
+                    0.3,
+                    0.3
+                  ],
+                  "tileAlong": "NONE",
+                  "opacitySource": "GENERATED",
+                  "generator": "decalFootprint",
+                  "seed": 1,
+                  "params": {
+                    "shape": "BARE"
+                  }
+                }
+              },
+              "footprintPaw": {
+                "uv": [
+                  0.7578125,
+                  0.2578125,
+                  0.9921875,
+                  0.4921875
+                ],
+                "size": [
+                  480,
+                  480
+                ],
+                "data": {
+                  "physicalSize": [
+                    0.12,
+                    0.12
+                  ],
+                  "tileAlong": "NONE",
+                  "opacitySource": "GENERATED",
+                  "generator": "decalFootprint",
+                  "seed": 1,
+                  "params": {
+                    "shape": "PAW"
+                  }
+                }
+              },
+              "footprintSnowBoot": {
+                "uv": [
+                  0.0078125,
+                  0.0078125,
+                  0.2421875,
+                  0.2421875
+                ],
+                "size": [
+                  480,
+                  480
+                ],
+                "data": {
+                  "physicalSize": [
+                    0.35,
+                    0.35
+                  ],
+                  "tileAlong": "NONE",
+                  "opacitySource": "GENERATED",
+                  "generator": "decalFootprint",
+                  "seed": 1,
+                  "params": {
+                    "shape": "SNOW_BOOT"
+                  }
+                }
+              },
+              "leafPatch": {
+                "uv": [
+                  0.2578125,
+                  0.0078125,
+                  0.4921875,
+                  0.2421875
+                ],
+                "size": [
+                  480,
+                  480
+                ],
+                "data": {
+                  "physicalSize": [
+                    1.5,
+                    1.5
+                  ],
+                  "tileAlong": "NONE",
+                  "opacitySource": "GENERATED",
+                  "generator": "decalLeafPatch",
+                  "seed": 1,
+                  "params": {}
+                }
+              },
+              "iceCrack": {
+                "uv": [
+                  0.5078125,
+                  0.0078125,
+                  0.7421875,
+                  0.2421875
+                ],
+                "size": [
+                  480,
+                  480
+                ],
+                "data": {
+                  "physicalSize": [
+                    1.5,
+                    1.5
+                  ],
+                  "tileAlong": "NONE",
+                  "opacitySource": "GENERATED",
+                  "generator": "decalIceCrack",
+                  "seed": 1,
+                  "params": {}
+                }
+              }
+            }
+          },
+          "__url": "/aek-assets/toolkit/textures/decalsGround/decalsGround.atlas.albedoAlpha.85bafc21.ktx2",
+          "__bytes": {
+            "in": 8220017,
+            "out": 887768
+          },
+          "__vramBytes": {
+            "in": 22369620,
+            "out": 5586944
+          },
+          "__codec": "uastc"
+        },
+        {
+          "id": "decalsGround.normalRough",
+          "debugData": {
+            "name": "Ground decals",
+            "description": "p309 D1: the toolkit's ground decals in the DECAL packing (albedoAlpha: sRGB albedo, A opacity; normalRough: normal XY, roughness, A the puddle mask), a 4 × 4 grid of 512 cells with 16 px of padding (480² of content; levels 0-4), but tireTracks, a 1024 × 256 strip at its source's 4:1 (992 × 224 of content), the grid cell under it and the last one free. tireTracks (ambientCG TireTracks001) and asphaltDamage (AsphaltDamage001) from their pack recipes (decalTireTracks01/, decalAsphaltDamage01/); the other cells are procedural (p309 D5): a generator's bake exported as source/<cellId>_albedoAlpha.png and _normalRough.png (480², the content size; the terrain gallery tab's procedural decals), the cell's data its recipe (generator, seed, params; params left out are the generator's defaults). A cell's data: physicalSize in m, tileAlong, opacitySource, and a procedural cell's generator, seed and params."
+          },
+          "__atlas": {
+            "id": "decalsGround",
+            "slot": "normalRough",
+            "size": [
+              2048,
+              2048
+            ],
+            "padding": 16,
+            "levels": 5,
+            "cells": {
+              "tireTracks": {
+                "uv": [
+                  0.0078125,
+                  0.8828125,
+                  0.4921875,
+                  0.9921875
+                ],
+                "size": [
+                  992,
+                  224
+                ],
+                "data": {
+                  "physicalSize": [
+                    1.8,
+                    0.45
+                  ],
+                  "tileAlong": "U",
+                  "opacitySource": "HEIGHT"
+                }
+              },
+              "asphaltDamage": {
+                "uv": [
+                  0.5078125,
+                  0.7578125,
+                  0.7421875,
+                  0.9921875
+                ],
+                "size": [
+                  480,
+                  480
+                ],
+                "data": {
+                  "physicalSize": [
+                    1.2,
+                    1.2
+                  ],
+                  "tileAlong": "NONE",
+                  "opacitySource": "MAP"
+                }
+              },
+              "crack": {
+                "uv": [
+                  0.7578125,
+                  0.7578125,
+                  0.9921875,
+                  0.9921875
+                ],
+                "size": [
+                  480,
+                  480
+                ],
+                "data": {
+                  "physicalSize": [
+                    1,
+                    1
+                  ],
+                  "tileAlong": "NONE",
+                  "opacitySource": "GENERATED",
+                  "generator": "decalCracks",
+                  "seed": 1,
+                  "params": {}
+                }
+              },
+              "mudSplatter": {
+                "uv": [
+                  0.0078125,
+                  0.5078125,
+                  0.2421875,
+                  0.7421875
+                ],
+                "size": [
+                  480,
+                  480
+                ],
+                "data": {
+                  "physicalSize": [
+                    1,
+                    1
+                  ],
+                  "tileAlong": "NONE",
+                  "opacitySource": "GENERATED",
+                  "generator": "decalMudSplatter",
+                  "seed": 1,
+                  "params": {}
+                }
+              },
+              "wetPatch": {
+                "uv": [
+                  0.2578125,
+                  0.5078125,
+                  0.4921875,
+                  0.7421875
+                ],
+                "size": [
+                  480,
+                  480
+                ],
+                "data": {
+                  "physicalSize": [
+                    2,
+                    2
+                  ],
+                  "tileAlong": "NONE",
+                  "opacitySource": "GENERATED",
+                  "generator": "decalWetPatch",
+                  "seed": 1,
+                  "params": {}
+                }
+              },
+              "stain01": {
+                "uv": [
+                  0.5078125,
+                  0.5078125,
+                  0.7421875,
+                  0.7421875
+                ],
+                "size": [
+                  480,
+                  480
+                ],
+                "data": {
+                  "physicalSize": [
+                    1.5,
+                    1.5
+                  ],
+                  "tileAlong": "NONE",
+                  "opacitySource": "GENERATED",
+                  "generator": "decalStain",
+                  "seed": 1,
+                  "params": {}
+                }
+              },
+              "stain02": {
+                "uv": [
+                  0.7578125,
+                  0.5078125,
+                  0.9921875,
+                  0.7421875
+                ],
+                "size": [
+                  480,
+                  480
+                ],
+                "data": {
+                  "physicalSize": [
+                    1.5,
+                    1.5
+                  ],
+                  "tileAlong": "NONE",
+                  "opacitySource": "GENERATED",
+                  "generator": "decalStain",
+                  "seed": 2,
+                  "params": {
+                    "color": "#4a3a2a",
+                    "roughness": 0.75,
+                    "rim": 0.7
+                  }
+                }
+              },
+              "scorch": {
+                "uv": [
+                  0.0078125,
+                  0.2578125,
+                  0.2421875,
+                  0.4921875
+                ],
+                "size": [
+                  480,
+                  480
+                ],
+                "data": {
+                  "physicalSize": [
+                    2,
+                    2
+                  ],
+                  "tileAlong": "NONE",
+                  "opacitySource": "GENERATED",
+                  "generator": "decalScorch",
+                  "seed": 1,
+                  "params": {}
+                }
+              },
+              "footprintBoot": {
+                "uv": [
+                  0.2578125,
+                  0.2578125,
+                  0.4921875,
+                  0.4921875
+                ],
+                "size": [
+                  480,
+                  480
+                ],
+                "data": {
+                  "physicalSize": [
+                    0.35,
+                    0.35
+                  ],
+                  "tileAlong": "NONE",
+                  "opacitySource": "GENERATED",
+                  "generator": "decalFootprint",
+                  "seed": 1,
+                  "params": {
+                    "shape": "BOOT"
+                  }
+                }
+              },
+              "footprintBare": {
+                "uv": [
+                  0.5078125,
+                  0.2578125,
+                  0.7421875,
+                  0.4921875
+                ],
+                "size": [
+                  480,
+                  480
+                ],
+                "data": {
+                  "physicalSize": [
+                    0.3,
+                    0.3
+                  ],
+                  "tileAlong": "NONE",
+                  "opacitySource": "GENERATED",
+                  "generator": "decalFootprint",
+                  "seed": 1,
+                  "params": {
+                    "shape": "BARE"
+                  }
+                }
+              },
+              "footprintPaw": {
+                "uv": [
+                  0.7578125,
+                  0.2578125,
+                  0.9921875,
+                  0.4921875
+                ],
+                "size": [
+                  480,
+                  480
+                ],
+                "data": {
+                  "physicalSize": [
+                    0.12,
+                    0.12
+                  ],
+                  "tileAlong": "NONE",
+                  "opacitySource": "GENERATED",
+                  "generator": "decalFootprint",
+                  "seed": 1,
+                  "params": {
+                    "shape": "PAW"
+                  }
+                }
+              },
+              "footprintSnowBoot": {
+                "uv": [
+                  0.0078125,
+                  0.0078125,
+                  0.2421875,
+                  0.2421875
+                ],
+                "size": [
+                  480,
+                  480
+                ],
+                "data": {
+                  "physicalSize": [
+                    0.35,
+                    0.35
+                  ],
+                  "tileAlong": "NONE",
+                  "opacitySource": "GENERATED",
+                  "generator": "decalFootprint",
+                  "seed": 1,
+                  "params": {
+                    "shape": "SNOW_BOOT"
+                  }
+                }
+              },
+              "leafPatch": {
+                "uv": [
+                  0.2578125,
+                  0.0078125,
+                  0.4921875,
+                  0.2421875
+                ],
+                "size": [
+                  480,
+                  480
+                ],
+                "data": {
+                  "physicalSize": [
+                    1.5,
+                    1.5
+                  ],
+                  "tileAlong": "NONE",
+                  "opacitySource": "GENERATED",
+                  "generator": "decalLeafPatch",
+                  "seed": 1,
+                  "params": {}
+                }
+              },
+              "iceCrack": {
+                "uv": [
+                  0.5078125,
+                  0.0078125,
+                  0.7421875,
+                  0.2421875
+                ],
+                "size": [
+                  480,
+                  480
+                ],
+                "data": {
+                  "physicalSize": [
+                    1.5,
+                    1.5
+                  ],
+                  "tileAlong": "NONE",
+                  "opacitySource": "GENERATED",
+                  "generator": "decalIceCrack",
+                  "seed": 1,
+                  "params": {}
+                }
+              }
+            }
+          },
+          "__url": "/aek-assets/toolkit/textures/decalsGround/decalsGround.atlas.normalRough.8d7873bb.ktx2",
+          "__bytes": {
+            "in": 14260960,
+            "out": 1003515
+          },
+          "__vramBytes": {
+            "in": 22369620,
+            "out": 5586944
+          },
+          "__codec": "uastc"
+        },
+        {
+          "id": "rippleAtlas",
+          "fileName": "./source/rippleAtlas.png",
+          "texOpts": {
+            "wrapS": 1000,
+            "wrapT": 1000
+          },
+          "debugData": {
+            "name": "Rain ripple atlas (shared, tileable)",
+            "description": "4 × 4 rain drops for a wet surface's rings: RG the direction away from the texel's drop (× 0.5 + 0.5), B 1 at the drop falling to 0 at the ring's largest radius, A the cell's time offset. Decoded by the toolkit's decodeRippleAtlas(). Linear data, UASTC without RDO. The toolkit's bakeRippleAtlas() with its defaults (256², 4 cells, seed 0), exported on WebGPU from the noiseLibrary scene's tab (exportBakedTexture, p304 D4-D5): the same texture without a bake at load."
+          },
+          "__fileSize": 42233,
+          "__sourceUrl": "/toolkit/textures/rippleAtlas/source/rippleAtlas.png",
+          "__url": "/aek-assets/toolkit/textures/rippleAtlas/source/rippleAtlas.5c747ea3.ktx2",
+          "__bytes": {
+            "in": 42233,
+            "out": 34899
+          },
+          "__vramBytes": {
+            "in": 349524,
+            "out": 87408
+          },
+          "__codec": "uastc"
+        }
+      ],
+      "__features": [
+        "physics",
+        "character",
+        "animation"
+      ]
+    },
     "exampleGameHud": {
       "name": "Example: A game HUD",
       "description": "A small arena played with a keyboard and mouse or a gamepad, its HUD the UI kit's game pieces: a character with an orbiting camera, health and stamina bars, a hotbar with cooldowns, a crosshair with hit markers on the crates, nameplates, a waypoint and the crates' health over the world, a compass and a minimap, a notification feed, an objective tracker, subtitles, a dialogue with an NPC, a radial emote menu, input prompts that follow the device, and a pause menu with an inventory and a settings menu (the theme, the UI scale, reduced motion, the subtitles and the controls page, saved in the browser).",
@@ -76896,6 +82248,34 @@
       },
       "__sourcePath": "src/app/examples/ecs/exampleEcsCamera.camera.json"
     },
+    "exampleEventsCamera": {
+      "camProps": {
+        "active": true,
+        "near": 0.1,
+        "far": 100,
+        "position": {
+          "x": 0,
+          "y": 7,
+          "z": 9.5
+        },
+        "lookAtPoint": {
+          "x": 0,
+          "y": 0.4,
+          "z": 0
+        },
+        "type": "PERSPECTIVE",
+        "fov": 45,
+        "appId": "exampleEventsCamera"
+      },
+      "entityOpts": {
+        "appId": "exampleEventsCamera",
+        "debugData": {
+          "name": "Events example camera",
+          "description": "South of and above the walker's loop (a 4 m circle round the origin), the whole loop in view."
+        }
+      },
+      "__sourcePath": "src/app/examples/events/exampleEventsCamera.camera.json"
+    },
     "exampleGameHudCamera": {
       "camProps": {
         "active": true,
@@ -77979,6 +83359,57 @@
         }
       },
       "__sourcePath": "src/app/examples/ecs/exampleEcsSun.light.json"
+    },
+    "exampleEventsAmbient": {
+      "lightProps": {
+        "type": "AMBIENT",
+        "color": "#dfe8ff",
+        "intensity": 0.7,
+        "appId": "exampleEventsAmbient"
+      },
+      "entityOpts": {
+        "appId": "exampleEventsAmbient",
+        "debugData": {
+          "name": "Events example ambient light"
+        }
+      },
+      "__sourcePath": "src/app/examples/events/exampleEventsAmbient.light.json"
+    },
+    "exampleEventsSun": {
+      "lightProps": {
+        "type": "DIRECTIONAL",
+        "color": "#fff2d9",
+        "intensity": 3,
+        "position": {
+          "x": -6,
+          "y": 14,
+          "z": 8
+        },
+        "targetPos": {
+          "x": 0,
+          "y": 0,
+          "z": 0
+        },
+        "castShadow": true,
+        "shadowCameraNearFar": [
+          1,
+          40
+        ],
+        "shadowCameraFrustum": [
+          -9,
+          9,
+          9,
+          -9
+        ],
+        "appId": "exampleEventsSun"
+      },
+      "entityOpts": {
+        "appId": "exampleEventsSun",
+        "debugData": {
+          "name": "Events example sun"
+        }
+      },
+      "__sourcePath": "src/app/examples/events/exampleEventsSun.light.json"
     },
     "exampleGameHudAmbient": {
       "lightProps": {
@@ -92724,6 +98155,15 @@
     }
   },
   "materials": {
+    "exampleEventsMannequin": {
+      "id": "exampleEventsMannequin",
+      "params": {
+        "vertexColors": true,
+        "roughness": 0.75
+      },
+      "type": "STANDARD",
+      "__sourcePath": "src/app/examples/events/exampleEventsMannequin.material.json"
+    },
     "exampleTerrainGround": {
       "id": "exampleTerrainGround",
       "debugData": {
@@ -119033,6 +124473,35 @@
       },
       "__sourcePath": "src/app/characters/beakedRunner.character.json"
     },
+    "exampleEventsWalker": {
+      "name": "Events example: the walker",
+      "controller": {
+        "kind": "DYNAMIC_CHARACTER",
+        "params": {
+          "config": {
+            "height": 1.8,
+            "radius": 0.3,
+            "groundDetectorOffset": 0.18,
+            "rotateSpeed": 6,
+            "maxVelocity": 4,
+            "jumpAmount": 1.5,
+            "runningMultiplier": 1
+          }
+        }
+      },
+      "visual": {
+        "mesh": "aekashaMannequin",
+        "material": "exampleEventsMannequin"
+      },
+      "animation": {
+        "graph": "exampleEventsWalker",
+        "clipSets": [
+          "exampleEventsWalker"
+        ]
+      },
+      "id": "exampleEventsWalker",
+      "__sourcePath": "src/app/examples/events/exampleEventsWalker.character.json"
+    },
     "animationShowcaseRunner": {
       "name": "Animation showcase: JSON character",
       "controller": {
@@ -119110,6 +124579,108 @@
     }
   },
   "animGraphs": {
+    "exampleEventsWalker": {
+      "name": "The events example's walker",
+      "description": "Idle; move, the walk and jog loops blended over speed at their root speeds in the sync group feet; and air, a Phrase of the jump's loop and its landing while the controller's locomotion state is JUMP or FALL (an any-state row), back to move as the landing settles. Its Facts are the character's (speed, locomotionState). Its clip set (exampleEventsWalker.clipSet.json) gives the walk's and jog's foot plants as sync markers and as notifies with their foot bones (findSyncMarkers.ts --notifies), minWeight 0.5 so a blend of the two tells one clip's: what the example's footprints and footstep sounds hear on animation.notify.",
+      "facts": {
+        "speed": {
+          "type": "NUMBER"
+        },
+        "locomotionState": {
+          "type": "ENUM",
+          "names": [
+            "JUMP",
+            "FALL"
+          ]
+        }
+      },
+      "syncGroups": {
+        "feet": {
+          "markers": [
+            "footL",
+            "footR"
+          ]
+        }
+      },
+      "layers": [
+        {
+          "name": "base",
+          "entry": "idle",
+          "states": [
+            {
+              "name": "idle",
+              "motion": {
+                "slot": "idle"
+              }
+            },
+            {
+              "name": "move",
+              "motion": {
+                "blend1D": {
+                  "x": "speed",
+                  "points": [
+                    {
+                      "slot": "walk",
+                      "at": 1.01
+                    },
+                    {
+                      "slot": "jog",
+                      "at": 5.36
+                    }
+                  ]
+                }
+              },
+              "sync": "feet"
+            },
+            {
+              "name": "air",
+              "motion": {
+                "phrase": {
+                  "loop": {
+                    "slot": "air"
+                  },
+                  "stop": [
+                    {
+                      "slot": "land",
+                      "exitPhase": 0.3
+                    }
+                  ],
+                  "stopWhen": "locomotionState != 'JUMP' && locomotionState != 'FALL'",
+                  "then": "move",
+                  "duration": 0.15,
+                  "kind": "INERTIALIZE"
+                }
+              }
+            }
+          ],
+          "transitions": [
+            {
+              "from": "*",
+              "to": "air",
+              "when": "locomotionState == 'JUMP' || locomotionState == 'FALL'",
+              "duration": 0.15,
+              "kind": "INERTIALIZE"
+            },
+            {
+              "from": "idle",
+              "to": "move",
+              "when": "speed > 0.2",
+              "duration": 0.3,
+              "kind": "INERTIALIZE"
+            },
+            {
+              "from": "move",
+              "to": "idle",
+              "when": "speed < 0.1",
+              "duration": 0.3,
+              "kind": "INERTIALIZE"
+            }
+          ]
+        }
+      ],
+      "id": "exampleEventsWalker",
+      "__sourcePath": "src/app/examples/events/exampleEventsWalker.animGraph.json"
+    },
     "animationShowcaseWalkRun": {
       "name": "The showcase's walk and run",
       "description": "Idle with its variants, a walk Phrase (a start from idle only, the loop, a stop by the planted foot) and a run blending the walk, jog and sprint loops at their root speeds, the walk and the run in the sync group feet; its switches INERTIALIZE. The Fact stopping starts the stop before the speed falls (the JSON character's runner sets it while it slows the body over the stop's step; the scripted copies never do). The showcase derives its other copies' kinds from it in code.",
@@ -119244,6 +124815,71 @@
     }
   },
   "clipSets": {
+    "exampleEventsWalker": {
+      "name": "The events example's clips",
+      "importId": "ualHumanoid",
+      "clips": {
+        "idle": "Idle_Loop",
+        "walk": {
+          "clip": "Walk_Fwd_Loop",
+          "markers": [
+            {
+              "name": "footL",
+              "time": 0
+            },
+            {
+              "name": "footR",
+              "time": 0.667
+            }
+          ],
+          "notifies": [
+            {
+              "name": "footL",
+              "time": 0,
+              "minWeight": 0.5,
+              "bone": "foot_l"
+            },
+            {
+              "name": "footR",
+              "time": 0.667,
+              "minWeight": 0.5,
+              "bone": "foot_r"
+            }
+          ]
+        },
+        "jog": {
+          "clip": "Jog_Fwd_Loop",
+          "markers": [
+            {
+              "name": "footL",
+              "time": 0
+            },
+            {
+              "name": "footR",
+              "time": 0.467
+            }
+          ],
+          "notifies": [
+            {
+              "name": "footL",
+              "time": 0,
+              "minWeight": 0.5,
+              "bone": "foot_l"
+            },
+            {
+              "name": "footR",
+              "time": 0.467,
+              "minWeight": 0.5,
+              "bone": "foot_r"
+            }
+          ]
+        },
+        "air": "Jump_Loop",
+        "land": "Jump_Land"
+      },
+      "id": "exampleEventsWalker",
+      "__sourcePath": "src/app/examples/events/exampleEventsWalker.clipSet.json"
+    },
     "animationShowcaseBase": {
       "name": "The showcase's clips",
       "importId": "ualHumanoid",
@@ -119628,6 +125264,25 @@
         "lights": [
           "exampleEcsAmbient",
           "exampleEcsSun"
+        ]
+      }
+    },
+    {
+      "type": "scene",
+      "id": "exampleEvents",
+      "name": "Example: Events",
+      "sourcePath": "src/app/examples/events/exampleEvents.scene.json",
+      "sceneLists": {
+        "cameras": [
+          "exampleEventsCamera"
+        ],
+        "lights": [
+          "exampleEventsAmbient",
+          "exampleEventsSun"
+        ],
+        "materials": [
+          "exampleEventsMannequin",
+          "decalsGround_blend"
         ]
       }
     },
@@ -120685,6 +126340,12 @@
     },
     {
       "type": "camera",
+      "id": "exampleEventsCamera",
+      "name": "Events example camera",
+      "sourcePath": "src/app/examples/events/exampleEventsCamera.camera.json"
+    },
+    {
+      "type": "camera",
       "id": "exampleGameHudCamera",
       "name": "Game HUD example camera",
       "sourcePath": "src/app/examples/gameHud/exampleGameHudCamera.camera.json"
@@ -120922,6 +126583,18 @@
       "id": "exampleEcsSun",
       "name": "ECS example sun",
       "sourcePath": "src/app/examples/ecs/exampleEcsSun.light.json"
+    },
+    {
+      "type": "light",
+      "id": "exampleEventsAmbient",
+      "name": "Events example ambient light",
+      "sourcePath": "src/app/examples/events/exampleEventsAmbient.light.json"
+    },
+    {
+      "type": "light",
+      "id": "exampleEventsSun",
+      "name": "Events example sun",
+      "sourcePath": "src/app/examples/events/exampleEventsSun.light.json"
     },
     {
       "type": "light",
@@ -122273,6 +127946,11 @@
     },
     {
       "type": "material",
+      "id": "exampleEventsMannequin",
+      "sourcePath": "src/app/examples/events/exampleEventsMannequin.material.json"
+    },
+    {
+      "type": "material",
       "id": "exampleTerrainGround",
       "name": "Terrain example ground",
       "sourcePath": "src/app/examples/terrain/exampleTerrainGround.material.json"
@@ -123110,6 +128788,12 @@
     },
     {
       "type": "character",
+      "id": "exampleEventsWalker",
+      "name": "Events example: the walker",
+      "sourcePath": "src/app/examples/events/exampleEventsWalker.character.json"
+    },
+    {
+      "type": "character",
       "id": "animationShowcaseRunner",
       "name": "Animation showcase: JSON character",
       "sourcePath": "src/app/scenes/animationShowcase/animationShowcaseRunner.character.json"
@@ -123143,6 +128827,12 @@
     },
     {
       "type": "clipSet",
+      "id": "exampleEventsWalker",
+      "name": "The events example's clips",
+      "sourcePath": "src/app/examples/events/exampleEventsWalker.clipSet.json"
+    },
+    {
+      "type": "clipSet",
       "id": "animationShowcaseBase",
       "name": "The showcase's clips",
       "sourcePath": "src/app/scenes/animationShowcase/animationShowcaseBase.clipSet.json"
@@ -123152,6 +128842,12 @@
       "id": "animationShowcaseTired",
       "name": "The showcase's tired clips",
       "sourcePath": "src/app/scenes/animationShowcase/animationShowcaseTired.clipSet.json"
+    },
+    {
+      "type": "animGraph",
+      "id": "exampleEventsWalker",
+      "name": "The events example's walker",
+      "sourcePath": "src/app/examples/events/exampleEventsWalker.animGraph.json"
     },
     {
       "type": "animGraph",

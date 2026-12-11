@@ -5,13 +5,21 @@
 // stream; and the clips' metadata. A clip's sync markers and notifies are the clip's (p380 D5): the
 // first set naming them registers them (the notifies through `registerClipNotifies`, the markers
 // here, read by the sync groups), a later set giving the same clip others is warned and ignored.
-import { getClipNotifyList, registerClipNotifies } from '../AnimationNotifies';
+// Per scene (p379 Phase 4): what a scene's sets registered is forgotten at its exit (the
+// notifies they gave unregistered), so the next scene's sets register theirs, whichever scene
+// came first.
+import {
+  getClipNotifyList,
+  registerClipNotifies,
+  unregisterClipNotifies,
+} from '../AnimationNotifies';
 import { PLAYBACK } from '../AnimationPlayer';
-import { getAnimationRuntime } from '../AnimationSystem';
+import { getAnimationRuntime, setAnimationSceneExit } from '../AnimationSystem';
 import type { AnimationClipRef, AnimationLoop, ClipPlayback } from '../AnimationTypes';
 import { readClipDuration } from '../ClipFormat';
 import { getRandomStream } from '../../../utils/RandomStreams';
 import { lwarn } from '../../../utils/Logger';
+import { getCurrentSceneId, getLoadingSceneId } from '../../../kernel/scene/Scene';
 import type { CompiledAnimLayer, CompiledSyncGroup } from './AnimGraphCompile';
 import type { ClipDef, ClipMarker, ClipSetDef, ClipSlotDef } from './AnimGraphTypes';
 import { createSyncMap } from './SyncMarkers';
@@ -58,13 +66,39 @@ export type PlaybackBuild = {
   readonly warnings: Set<string>;
 };
 
-/** A clip's markers and notifies as the first set gave them, by `importId\nname` */
+/** A clip's markers and notifies as the first set gave them, by `importId\nname`: the scene they
+ * were registered in (null before any) and whether that set gave notifies */
 const clipMetadata = new Map<
   string,
-  { readonly signature: string; readonly markers: readonly ClipMarker[] | null }
+  {
+    readonly signature: string;
+    readonly markers: readonly ClipMarker[] | null;
+    readonly sceneId: string | null;
+    readonly hasNotifies: boolean;
+  }
 >();
 /** The sets whose metadata is registered, with the imports their bare clip names were read in */
 let registeredSets = new WeakMap<ClipSetDef, Set<string>>();
+/** The sets registered, with the scene each was registered in, to forget at its exit */
+const sceneSets: { readonly set: ClipSetDef; readonly sceneId: string | null }[] = [];
+
+/** Forgets what the exiting scene's sets registered (a failed load's too): its clips' markers and
+ * metadata, the notifies its sets gave unregistered */
+const forgetSceneClipSetMetadata = (prevSceneId: string | undefined) => {
+  const sceneId = prevSceneId ?? null;
+  for (const [key, known] of clipMetadata) {
+    if (known.sceneId !== sceneId) continue;
+    clipMetadata.delete(key);
+    if (!known.hasNotifies) continue;
+    const at = key.indexOf('\n');
+    unregisterClipNotifies({ importId: key.slice(0, at), name: key.slice(at + 1) });
+  }
+  for (let k = sceneSets.length - 1; k >= 0; k--) {
+    if (sceneSets[k].sceneId !== sceneId) continue;
+    registeredSets.delete(sceneSets[k].set);
+    sceneSets.splice(k, 1);
+  }
+};
 
 const clipKey = (importId: string, name: string) => `${importId}\n${name}`;
 
@@ -136,15 +170,22 @@ export const isSameSlot = (a: ResolvedSlot, b: ResolvedSlot) =>
 
 /**
  * Registers the markers and notifies of the sets' clips, each set once: a clip's first, a
- * different later one warned and ignored.
+ * different later one warned and ignored. Kept until the exit of the scene they were registered
+ * in (the loading scene's while one loads, else the current one's), which unregisters the
+ * notifies they gave.
  * @internal
  */
 export const registerClipSetMetadata = (sets: readonly NamedClipSet[], ownImportId: string) => {
+  setAnimationSceneExit(forgetSceneClipSetMetadata);
+  const sceneId = getLoadingSceneId() ?? getCurrentSceneId();
   for (const { name: setName, set } of sets) {
     const setImportId = getSetImportId(set, ownImportId);
     let imports = registeredSets.get(set);
     if (imports?.has(setImportId)) continue;
-    if (!imports) registeredSets.set(set, (imports = new Set()));
+    if (!imports) {
+      registeredSets.set(set, (imports = new Set()));
+      sceneSets.push({ set, sceneId });
+    }
     imports.add(setImportId);
     for (const slotDef of Object.values(set.clips)) {
       for (const { clip } of listClips(slotDef)) {
@@ -156,13 +197,13 @@ export const registerClipSetMetadata = (sets: readonly NamedClipSet[], ownImport
         if (known) {
           if (known.signature !== signature) {
             lwarn(
-              `clip set "${setName}": the clip "${name}" of "${importId}" has other markers or notifies in another set; the first set's are kept (a clip's are the clip's).`
+              `clip set "${setName}": the clip "${name}" of "${importId}" has other markers or notifies in another set of this scene; the first set's are kept (a clip's are the clip's).`
             );
           }
           continue;
         }
         const markers = clip.markers ? [...clip.markers].sort((a, b) => a.time - b.time) : null;
-        clipMetadata.set(key, { signature, markers });
+        clipMetadata.set(key, { signature, markers, sceneId, hasNotifies: !!clip.notifies });
         if (clip.notifies) registerClipNotifies({ importId, name }, clip.notifies);
       }
     }
@@ -183,6 +224,7 @@ export const getClipMarkers = (importId: string, name: string) =>
 export const clearClipSetMetadata = () => {
   clipMetadata.clear();
   registeredSets = new WeakMap();
+  sceneSets.length = 0;
 };
 
 /** A playback of a clip for an AnimState (not on the player), or why there's none */
@@ -209,6 +251,8 @@ const createGraphPlayback = (
     stopping: false,
     ended: false,
     values,
+    notifyBones: null,
+    notifyBonesOf: null,
   };
 };
 

@@ -127,6 +127,8 @@ export type AnimGraphInstance = {
   readonly playbackCache: PlaybackCache;
   /** The seeded stream its variants are drawn from: `anim:<id>`. */
   readonly streamName: string;
+  /** The rig's bone per role it was attached with (its masks' and its notifies' roles). */
+  readonly roles: BoneRoleMap | undefined;
   /** Start from the current values at the next evaluation: every layer in its entry AnimState,
    * its rows run without fades (a new graph, or one shown again after it was hidden). */
   needsSettle: boolean;

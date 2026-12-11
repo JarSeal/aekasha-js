@@ -93,6 +93,8 @@ export type {
   DevFilesWriteStatus,
   DevIndexRow,
 } from './DevFilesProtocol';
+export { registerEventChannelDebug } from './EventChannelDebug';
+export type { EventChannelDebug } from './EventChannelDebug';
 export { registerEntityWindowSection } from './EntityWindowSections';
 export type {
   EntityWindowSection,

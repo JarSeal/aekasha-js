@@ -1,0 +1,8 @@
+{
+  "$schema": "../../../../.schemas/light.schema.json",
+  "lightProps": { "type": "AMBIENT", "color": "#dfe8ff", "intensity": 0.7 },
+  "entityOpts": {
+    "appId": "exampleEventsAmbient",
+    "debugData": { "name": "Events example ambient light" }
+  }
+}

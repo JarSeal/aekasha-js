@@ -1,0 +1,25 @@
+// The Events tab (_dbg__EventsTab.ts), on the tokens, unlayered (p806 D9). Loaded with it, so no
+// build without the debug tools carries it (p617 S1).
+
+// Each table scrolls in its own box past about ten rows
+.table {
+  --aek-table-max-height: calc(var(--aek-space-7) * 6);
+
+  margin-bottom: var(--aek-space-3);
+}
+
+// The recorder's 256 rows, one line each (the box scrolls sideways for a long event)
+.records {
+  --aek-table-max-height: calc(var(--aek-space-7) * 10);
+
+  :is(th, td) {
+    white-space: nowrap;
+  }
+}
+
+// A listener's site: its link, cut to the cell
+.site {
+  display: inline-flex;
+  max-width: 100%;
+  min-width: 0;
+}

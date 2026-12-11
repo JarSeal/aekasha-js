@@ -2,8 +2,8 @@
 // `debug/EntityWindowSections.ts`): an animated instance's playback controls (pause, slow motion,
 // step, reset, its skeleton), and its graph per layer (the AnimState, the crossfade and the switch
 // in progress, the active AnimStates' and the clips' weights as stacked bars, the sync group's
-// marker, the last row fired, the force) with its Facts, Vars and last notifies, or the clip
-// player's clips. Its rows read the view (`_dbg__AnimationSectionView.ts`) the window's update
+// marker, the last row fired, the force) with its Facts, Vars and last notifies (p379: an events
+// recorder of the entity's `animation.notify`), or the clip player's clips. Its rows read the view (`_dbg__AnimationSectionView.ts`) the window's update
 // fills, so a frozen window keeps its moment; the controls act on the instance (G21: they outlive
 // the window, and the Animation tab's row shows them).
 import type {
@@ -21,7 +21,9 @@ import type {
   PropertyGridFieldItem,
   PropertyGridItem,
 } from '../../../ui/forms/PropertyGridItems';
-import { onAnimationNotify } from '../AnimationNotifies';
+import { createEventRecorder } from '../../../kernel/events/debug/_dbg__EventRecorder';
+import type { EventRecord } from '../../../kernel/events/debug/_dbg__EventRecorder';
+import { readStatsClock } from '../../../utils/StatsClock';
 import { pauseAnimation, resumeAnimation } from '../AnimationPlayer';
 import type { AnimationData } from '../AnimationTypes';
 import { ANIM_VALUE_KIND, getAnimGraphRuntime, LAYER_VALUE } from '../graph/AnimGraphSeam';
@@ -38,7 +40,6 @@ import {
   formatSync,
   formatTransition,
   formatValue,
-  pushViewNotify,
   updateAnimationView,
   type AnimationLayerView,
   type AnimationView,
@@ -310,16 +311,23 @@ const getGraphName = (view: AnimationView) => {
   return def.name ?? def.id ?? '(defined in code)';
 };
 
+/** The last notifies the section shows */
+const SHOWN_NOTIFIES = 8;
+
 const buildAnimationSection = (ctx: EntityWindowSectionContext): EntityWindowSectionHandle => {
   const { world, entityId } = ctx;
   const data = world.getComponent(entityId, ComponentType.ANIMATION)!;
   const view = createAnimationView(data);
-  const removeNotifyListener = onAnimationNotify((event) => {
-    if (event.entityId === entityId) {
-      pushViewNotify(view, event.notify, event.clip, performance.now());
-    }
+  // The entity's own listener (E6: not tried on every instance's notifies) while the section lives
+  const notifies = createEventRecorder({
+    capacity: SHOWN_NOTIFIES,
+    channels: ['animation.notify'],
+    entityId,
   });
-  const disposers: (() => void)[] = [removeNotifyListener];
+  /** The notifies as the last update read them, and when: a frozen window keeps its moment */
+  let shownNotifies: EventRecord[] = [];
+  let shownAt = 0;
+  const disposers: (() => void)[] = [notifies.dispose];
   const items: PropertyGridItem[] = [...getPlaybackItems(ctx, data, view)];
   if (view.graph) {
     const graph = view.graph;
@@ -345,7 +353,7 @@ const buildAnimationSection = (ctx: EntityWindowSectionContext): EntityWindowSec
     title: 'Last notifies',
     items: [
       {
-        ...monitor('Notifies', () => formatNotifies(view, performance.now())),
+        ...monitor('Notifies', () => formatNotifies(shownNotifies, shownAt)),
         multiline: true,
         rows: 4,
       },
@@ -353,7 +361,11 @@ const buildAnimationSection = (ctx: EntityWindowSectionContext): EntityWindowSec
   });
   return {
     items,
-    update: () => updateAnimationView(view),
+    update: () => {
+      updateAnimationView(view);
+      shownNotifies = notifies.getRecords();
+      shownAt = readStatsClock();
+    },
     // A graph set, cleared or replaced: its folders are another graph's
     needsRebuild: () =>
       (world.getComponent(entityId, ComponentType.ANIMATION)?.graph ?? null) !== view.graph,

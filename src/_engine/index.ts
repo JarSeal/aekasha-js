@@ -396,6 +396,21 @@ export {
   registerOnSceneExit,
 } from './kernel/scene/Scene';
 export type { Looper, SceneData } from './kernel/scene/Scene';
+export {
+  emitEvent,
+  getEventChannel,
+  hasEventListeners,
+  onEvent,
+} from './kernel/events/EventChannel';
+export type {
+  EngineEventListener,
+  EngineEventMap,
+  EventChannel,
+  EventChannelName,
+  EventDomain,
+  EventListenerOptions,
+  EventOf,
+} from './kernel/events/EventTypes';
 export { createSceneLoader, getLoaderStatusUpdater, loadScene } from './kernel/scene/SceneLoader';
 export type {
   LoadSceneProps,

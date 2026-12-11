@@ -71,6 +71,7 @@ import { createCharacterCreateForm } from './_dbg__CharacterCreateForm';
 import { findCharacterSources, registerCharacterSaveSource } from './_dbg__CharacterSave';
 
 export { _applySavedCharacterConfig } from './_dbg__CharacterConfigOverrides';
+export { _registerCharacterEventsDebug } from './_dbg__CharacterEventsDebug';
 
 const CHARACTERS_TAB_ID = 'charactersControls';
 /** The edit windows' kind: one window per character, keyed by its id */

@@ -362,7 +362,11 @@ and what a scene's [JSON characters](#characters-in-json) are made with. A contr
 The controller reports what the character is doing as a locomotion state: `IDLE`, `WALK`,
 `RUN`, `CROUCH`, `CROUCH_WALK`, `JUMP`, `FALL`, `SLIDE`, `TUMBLE` or `GET_UP`, for animations
 and sounds. Listen with `onLocomotionStateChange` (an option of `createDynamicCharacter`) or
-[`onLocomotionStateChange`](api:onLocomotionStateChange) by id.
+[`onLocomotionStateChange`](api:onLocomotionStateChange) by id: both listen to one character on
+the [event channel](hub:features/events) `character.locomotionState`, which
+[`onEvent`](api:onEvent) hears for every character. Its listeners are told in the physics step
+that changed the state, so they're in the simulation: one may write the character's intent, never
+its body.
 
 [`setControlMode`](api:setControlMode) with `PHYSICS_ONLY` hands the body to physics, for a
 ragdoll or a knock-back, and `CONTROLLED` takes it back.
@@ -382,6 +386,7 @@ So the controller's `state` also keeps what its last steps saw, its
 - **`locomotionStateStep`:** the physics step `locomotionState` last changed in, so the time in a
   state is the steps since then.
 - **`events`:** the last step events, a ring of 16, oldest overwritten first:
+
   - `TAKE_OFF`: a jump, in the step it was applied, with the vertical speed it set.
   - `LAND`: touching the ground from a jump or a fall, with the vertical speed before the touch
     (below 0), a hard landing that tumbles too. A step down too short to change the state to
@@ -418,6 +423,33 @@ world.addSystem(ECSSystemStage.APP_RENDER_SYNC, 'landingDust', () => {
   [animation graph](hub:features/animation#a-character-on-a-graph) reads them through its
   character Facts, which wait for the drawn body: its `land` trigger fires in the frame the feet
   touch down.
+
+The same events are told on the [event channel](hub:features/events) `character.stepEvent` once
+the drawn body reaches the step each happened in, so a listener needn't keep a count or wait for
+the drawn body itself:
+
+```ts
+import { ComponentType, getECSWorld, getEventChannel, onEvent } from 'aekasha';
+
+// Dust where the player lands: told in the frame its body is drawn touching down
+onEvent(
+  getEventChannel('character.stepEvent'),
+  (event) => {
+    if (event.type !== 'LAND' || event.verticalSpeed > -6) return;
+    const body = getECSWorld().getComponent(event.entityId, ComponentType.OBJECT3D)?.value;
+    if (body) spawnDust(body.position);
+  },
+  { entityId: playerEntityId, untilSceneExit: true }
+);
+```
+
+- The event ([`CharacterShownStepEvent`](api:CharacterShownStepEvent)) has the character's
+  entity and object, the event's `type`, `step`, `verticalSpeed` and `state`. It's borrowed: copy what
+  you keep.
+- It's told in `APP_RENDER_SYNC` among the pose producers: the body is where it's drawn, this
+  frame's bones not posed yet. A listener hears the events from its add on; after a long frame,
+  what the ring of 16 still holds.
+- The [events example](hub:examples/events) raises its dust this way.
 - They're for the presentation. Code that acts in the simulation reads the controller in a step
   (`APP_PHYSICS_STEP`) or listens with `onLocomotionStateChange`.
 - None of it moves the body: reading or ignoring them changes nothing in the simulation.
@@ -484,10 +516,12 @@ to try: open them with `?isDebug=true&startScene=<id>`.
   [`deleteCharacter`](api:deleteCharacter).
 - [`getCharacterById`](api:getCharacterById) and [`getCharacters`](api:getCharacters).
 - [`setControlMode`](api:setControlMode) and
-  [`onLocomotionStateChange`](api:onLocomotionStateChange).
+  [`onLocomotionStateChange`](api:onLocomotionStateChange) with
+  [`CharacterLocomotionStateEvent`](api:CharacterLocomotionStateEvent).
 - Motion facts: [`CharacterMotionFacts`](api:CharacterMotionFacts),
   [`CharacterStepEvents`](api:CharacterStepEvents), [`CharacterStepEvent`](api:CharacterStepEvent)
-  and [`getCharacterStepEvent`](api:getCharacterStepEvent).
+  and [`getCharacterStepEvent`](api:getCharacterStepEvent); the shown ones,
+  [`CharacterShownStepEvent`](api:CharacterShownStepEvent).
 - [`setCharacterBrain`](api:setCharacterBrain) and [`registerBrainKind`](api:registerBrainKind);
   [`ActorBrain`](api:ActorBrain) and [`CharacterIntent`](api:CharacterIntent).
 - [`createCharacterOfKind`](api:createCharacterOfKind) and
@@ -506,6 +540,7 @@ to try: open them with `?isDebug=true&startScene=<id>`.
 - [Scenes and assets](hub:features/scenes-and-assets): the asset JSONs and the scene lists.
 - [Input](hub:features/input): the action maps the player brains read.
 - [Animation](hub:features/animation#a-character-on-a-graph): a character's animation graph.
+- [Events](hub:features/events): the characters' channels and when they're told.
 - The API reference: [`aekasha/character`](hub:documentation/aekasha/character).
 
 ::: claude-md

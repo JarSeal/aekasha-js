@@ -226,6 +226,13 @@ export type SceneVerifyConfig = {
    * another's bodies another way (p845: physicsJsonCode, physicsJson's JSON objects in code), with
    * the same probe steps. A different hash fails the run; nothing to compare with is a warning */
   sameHashAs?: { run: string; reason: string };
+  /** Engine event channels whose events the debug configurations count (p379 Phase 4): the test
+   * bridge records them from its install (`window.__AEK_TEST_EVENTS__`, the init script), the
+   * runner takes the records after the probe and keeps each channel's count in the run's baseline
+   * entry. A changed count fails on `MAIN_THREAD` and is noted in the worker targets (their
+   * characters aren't deterministic, p428); a channel that told nothing warns (a misspelled
+   * name records nothing) */
+  events?: { channels: string[]; reason: string };
   /** No snapshot comparison, or a looser tolerance (eg. characters, which aren't deterministic) */
   snapshot?:
     | { skip: true; reason: string }
@@ -723,6 +730,17 @@ export const SCENE_VERIFY_CONFIG: Record<string, SceneVerifyConfig> = {
       })),
     ],
     debugger: { tabs: ['animationControls'] },
+  },
+  // p379 Phase 4: the engine events' example. 5 s: the walker stands to 0.5 s, walks (a print per
+  // foot notify), jumps at 3 s and lands about 0.7 s later, and walks again; the counts are the
+  // footprints' notifies, the landing's step events and the app's own channel, one per print
+  exampleEvents: {
+    probeSteps: 300,
+    events: {
+      channels: ['animation.notify', 'character.stepEvent', 'app.footstepCount'],
+      reason:
+        "the walker's foot notifies, its take-off and landing, and the app's channel the footprints' listener emits once per print",
+    },
   },
   propAnimation: {
     // 5 s: the left chest opens (steps 30-90, its rider carried up) and closes (150-200), the

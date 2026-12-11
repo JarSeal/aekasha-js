@@ -6,6 +6,13 @@
 // `getAnimationRuntime`: an instance exists only once that chunk is loaded.
 import type * as THREE from 'three/webgpu';
 import { getECSWorld, type ECSWorld } from '../../kernel/ecs/ECS';
+import {
+  emitEvent,
+  getEventChannel,
+  hasEventListeners,
+  onEvent,
+} from '../../kernel/events/EventChannel';
+import type { EventChannel } from '../../kernel/events/EventTypes';
 import { ComponentType } from '../../kernel/ecs/ECSCoreComponents';
 import { lwarn } from '../../utils/Logger';
 import type {
@@ -75,7 +82,9 @@ export type StopClipOptions = {
   world?: ECSWorld;
 };
 
-const listeners: ((event: Readonly<AnimationClipEvent>) => void)[] = [];
+let clipEventChannel: EventChannel<'animation.clipEvent'> | undefined;
+/** The clip events' channel, made on first use */
+const getClipEventChannel = () => (clipEventChannel ??= getEventChannel('animation.clipEvent'));
 
 /** The instance's data, or undefined with a warning */
 const getInstance = (entityId: number, world: ECSWorld | undefined, caller: string) => {
@@ -129,6 +138,8 @@ const createPlayback = (data: AnimationData, ref: AnimationClipRef, caller: stri
     stopping: false,
     ended: false,
     values,
+    notifyBones: null,
+    notifyBonesOf: null,
   };
   return playback;
 };
@@ -340,15 +351,17 @@ export const getBoneIndex = (entityId: number, name: string, world?: ECSWorld) =
     ?.rig.names.indexOf(name) ?? -1;
 
 /**
- * A bone's world matrix into `out`: the instance root's world matrix × the bone's matrix in the
- * root's space (its pose's, current after the animation system: read it in `APP_RENDER_SYNC`'s
- * `POSE_CONSUMERS` order or later for this frame's). For a socket, an attachment or an IK target;
- * a prop's node (it has no bones) answers too.
+ * A bone's world matrix into `out`, where its skin draws it: the world matrix of the instance's
+ * first skinned mesh (the root's, for a prop or a mesh at the root's origin) × the bone's matrix
+ * in the root's space (its pose's, current after the animation system: read it in
+ * `APP_RENDER_SYNC`'s `POSE_CONSUMERS` order or later for this frame's). For a socket, an
+ * attachment, an IK target or a footstep; a prop's node (it has no bones) answers too.
  * @param bone the bone's index ({@link getBoneIndex}; no lookup) or its name
  * @returns `out`, or null for an entity that isn't an animated instance or a bone it lacks
  * @remarks The bones aren't in the scene graph, and their own `matrixWorld` is in the root's
- * space: three's `getWorldPosition` on a bone gives that, not the world's. This updates the
- * root's world matrix (and its parents') first, so it's right before the render's update too.
+ * space: three's `getWorldPosition` on a bone gives that, not the world's. A skinned mesh moved
+ * in its root (a character visual's offset) moves its bones with it. This updates the skinned
+ * mesh's world matrix (and its parents') first, so it's right before the render's update too.
  */
 export const getBoneWorldMatrix = (
   entityId: number,
@@ -358,42 +371,39 @@ export const getBoneWorldMatrix = (
 ): THREE.Matrix4 | null => {
   const ecsWorld = world ?? getECSWorld();
   const data = ecsWorld.getComponent(entityId, ComponentType.ANIMATION);
-  const root = ecsWorld.getComponent(entityId, ComponentType.OBJECT3D)?.value;
-  if (!data || !root) return null;
+  if (!data) return null;
   const index = typeof bone === 'number' ? bone : data.rig.names.indexOf(bone);
   if (index < 0 || index >= data.rig.names.length) return null;
-  root.updateWorldMatrix(true, false);
-  return out.fromArray(data.worldMatrices, index * MATRIX_FLOATS).premultiply(root.matrixWorld);
+  const { skinFrame } = data;
+  skinFrame.updateWorldMatrix(true, false);
+  return out
+    .fromArray(data.worldMatrices, index * MATRIX_FLOATS)
+    .premultiply(skinFrame.matrixWorld);
 };
 
 /**
  * Listens to the clips' events (a loop's wrap, a `ONCE` clip's end), told after the animation
- * system has posed every instance of the frame.
+ * system has posed every instance of the frame. The `animation.clipEvent` event channel's
+ * listener (`onEvent` with an `entityId` hears one instance's).
  * @returns the remover
  * @remarks The event object is reused: read it in the call, copy what you keep. A listener may
  * play, stop or seek clips.
  */
-export const onAnimationClipEvent = (listener: (event: Readonly<AnimationClipEvent>) => void) => {
-  listeners.push(listener);
-  return () => {
-    const index = listeners.indexOf(listener);
-    if (index >= 0) listeners.splice(index, 1);
-  };
-};
+export const onAnimationClipEvent = (listener: (event: Readonly<AnimationClipEvent>) => void) =>
+  onEvent(getClipEventChannel(), listener);
 
 /**
  * Whether anything listens to the clips' events (the evaluator queues none otherwise).
  * @internal
  */
-export const hasAnimationClipListeners = () => listeners.length > 0;
+export const hasAnimationClipListeners = () => hasEventListeners(getClipEventChannel());
 
 /**
  * Tells the listeners of a clip event.
  * @internal
  */
 export const emitAnimationClipEvent = (event: Readonly<AnimationClipEvent>) => {
-  // Backwards: a listener may remove itself
-  for (let i = listeners.length - 1; i >= 0; i--) listeners[i]?.(event);
+  emitEvent(getClipEventChannel(), event);
 };
 
 /**

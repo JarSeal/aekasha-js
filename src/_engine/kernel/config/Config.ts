@@ -40,6 +40,7 @@ export const DEFAULT_DEBUG_DRAWER_TAB_ORDER = [
   'charactersControls',
   'animationControls',
   'ecsControls',
+  'eventsControls',
   'spatialGridControls',
   'lodControls',
   'streamingControls',

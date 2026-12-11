@@ -81,6 +81,21 @@ export const drawDebugText = (
 };
 
 /**
+ * Why the debug text can't draw, null when it can (the debug env with the `text()` feature), or
+ * undefined while its implementation loads (the first call starts the load: ask again). A tool
+ * drawing with it disables its toggle with the reason.
+ * @internal
+ */
+export const getDebugTextOffReason = (): string | null | undefined => {
+  if (!__AEK_DEBUG__ || !IS_DEBUG_ENV) return 'The debug text draws in the debug env only';
+  if (!debugText) {
+    void loadDebugTextAsync();
+    return undefined;
+  }
+  return debugText._isDebugTextAvailable() ? null : 'Needs the text() feature (aekasha/text)';
+};
+
+/**
  * Adds a debug overlay drawn with debug text: `draw` runs right before each flush of the debug
  * text (the frame's final poses; while the app loop is paused too) and calls `drawDebugText`.
  * The debugger's overlays (Entity names, the bodies' names, the spatial cells' counts).

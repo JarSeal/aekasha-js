@@ -42,6 +42,8 @@ export type AnimationBenchArgs = {
   webgl: boolean;
   /** Writes the results there too, as JSON */
   json: string | null;
+  /** ENGINE and GRAPH: footstep notifies on the walk and jog clips, and a listener (p379) */
+  notifies: boolean;
 };
 
 /** The arguments, or the first problem with them */
@@ -59,6 +61,7 @@ export const parseAnimationBenchArgs = (
     headed: false,
     webgl: false,
     json: null,
+    notifies: false,
   };
   const withValue = [
     '--counts',
@@ -106,6 +109,7 @@ export const parseAnimationBenchArgs = (
     else if (arg === '--json') args.json = value!;
     else if (arg === '--headed') args.headed = true;
     else if (arg === '--webgl') args.webgl = true;
+    else if (arg === '--notifies') args.notifies = true;
     else return { error: `Unknown argument: ${arg}` };
   }
   return { args };
@@ -116,12 +120,16 @@ export type AnimationBenchCase = {
   count: number;
   path: AnimationBenchPath;
   workload: AnimationBenchWorkload;
+  /** With the footstep notifies and their listener */
+  notifies?: boolean;
 };
 
 /** Every case, by workload, then count, then path */
 export const listAnimationBenchCases = (args: AnimationBenchArgs): AnimationBenchCase[] =>
   args.workloads.flatMap((workload) =>
-    args.counts.flatMap((count) => args.paths.map((path) => ({ count, path, workload })))
+    args.counts.flatMap((count) =>
+      args.paths.map((path) => ({ count, path, workload, notifies: args.notifies }))
+    )
   );
 
 /** A case's page: the debug env, the test bridge (its fixed frame delta: the same poses on every
@@ -134,6 +142,7 @@ export const buildAnimationBenchUrl = (baseUrl: string, c: AnimationBenchCase) =
   params.set('animBenchPath', c.path);
   params.set('animBenchCount', String(c.count));
   params.set('animBenchWorkload', c.workload);
+  if (c.notifies) params.set('animBenchNotifies', 'true');
   return `${baseUrl.replace(/\/$/, '')}/?${params}`;
 };
 
@@ -284,7 +293,8 @@ type FrameKey =
   | 'renderMs'
   | 'cpuMs'
   | 'intervalMs'
-  | 'drawCalls';
+  | 'drawCalls'
+  | 'notifies';
 
 /** A path's largest gap from the mixer's bones (metres; the engine's workload part from eval's,
  * null where it isn't measured: another path, or the full workload) */

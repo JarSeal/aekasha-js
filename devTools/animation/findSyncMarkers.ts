@@ -1,10 +1,13 @@
 /* eslint-disable no-console -- a command's own output */
 /**
  * p384 Phase 3's sync marker finder: the frames each foot of a GLB's clips plants, printed as the
- * `markers` of a clip set (`footL`, `footR`), for an animation graph's sync groups.
+ * `markers` of a clip set (`footL`, `footR`), for an animation graph's sync groups; with
+ * `--notifies` (p379 Phase 2) as its `notifies` too, each with its foot bone (`bone`, the name in
+ * the file: clips bind by bone name, so it resolves on any rig the clip plays on), for footstep
+ * sounds and decals.
  *
  *   npx tsx devTools/animation/findSyncMarkers.ts <file.glb> --rig <file.rig.json>
- *     [--clips <name>[,<name>…]] [--fps 60] [--json]
+ *     [--clips <name>[,<name>…]] [--fps 60] [--notifies] [--json]
  *
  * The feet are the rig JSON's `LEFT_FOOT` and `RIGHT_FOOT` roles (the bones' names in the file).
  * Each clip is sampled at `--fps` with its root motion, the feet posed by their ancestors'
@@ -46,6 +49,9 @@ export type FootTrack = {
 /** A marker of a clip set: a name at a time of the clip */
 export type FoundMarker = { name: string; time: number };
 
+/** A notify of a clip set: a marker's name and time, at its foot's bone */
+export type FoundNotify = FoundMarker & { bone: string };
+
 /** A clip's markers, or why it has none */
 export type ClipMarkers = {
   clip: string;
@@ -53,6 +59,17 @@ export type ClipMarkers = {
   isLoop: boolean;
   markers: FoundMarker[];
 };
+
+/** The plants as a clip set's notifies, each with its foot's bone */
+export const toFootNotifies = (
+  markers: readonly FoundMarker[],
+  feet: { footL: string; footR: string }
+): FoundNotify[] =>
+  markers.map(({ name, time }) => ({
+    name,
+    time,
+    bone: name === 'footL' ? feet.footL : feet.footR,
+  }));
 
 /** A contact's height band over the foot's lowest: this share of its lift, at least 2 cm */
 const HEIGHT_BAND = 0.2;
@@ -265,6 +282,7 @@ const readArgs = (argv: string[]) => {
     rig: '',
     clips: undefined as string[] | undefined,
     fps: 60,
+    notifies: false,
     json: false,
   };
   for (let i = 0; i < argv.length; i++) {
@@ -272,13 +290,14 @@ const readArgs = (argv: string[]) => {
     if (arg === '--rig') args.rig = argv[++i];
     else if (arg === '--clips') args.clips = argv[++i].split(',');
     else if (arg === '--fps') args.fps = Number(argv[++i]);
+    else if (arg === '--notifies') args.notifies = true;
     else if (arg === '--json') args.json = true;
     else if (!arg.startsWith('--')) args.file = arg;
     else throw new Error(`unknown option ${arg}`);
   }
   if (!args.file || !args.rig)
     throw new Error(
-      'usage: findSyncMarkers.ts <file.glb> --rig <file.rig.json> [--clips a,b] [--fps 60] [--json]'
+      'usage: findSyncMarkers.ts <file.glb> --rig <file.rig.json> [--clips a,b] [--fps 60] [--notifies] [--json]'
     );
   if (!(args.fps > 0)) throw new Error('--fps takes a number over 0');
   return args;
@@ -296,9 +315,13 @@ const main = async () => {
     .registerExtensions(ALL_EXTENSIONS)
     .registerDependencies({ 'meshopt.decoder': MeshoptDecoder });
   const doc = await io.read(args.file);
-  const found = findSyncMarkers(doc, { footL, footR }, { clips: args.clips, fps: args.fps });
+  const feet = { footL, footR };
+  const found = findSyncMarkers(doc, feet, { clips: args.clips, fps: args.fps });
   if (args.json) {
-    console.log(JSON.stringify(found, null, 2));
+    const output = args.notifies
+      ? found.map((clip) => ({ ...clip, notifies: toFootNotifies(clip.markers, feet) }))
+      : found;
+    console.log(JSON.stringify(output, null, 2));
     return;
   }
   console.log(`${path.basename(args.file)}: the feet ${footL}, ${footR} at ${args.fps} fps`);
@@ -307,6 +330,11 @@ const main = async () => {
       ? markers.map(({ name, time }) => `{ name: '${name}', time: ${time} }`).join(', ')
       : '(none)';
     console.log(`${clip} (${duration} s${isLoop ? ', loop' : ''}): markers: [${list}]`);
+    if (!args.notifies || !markers.length) continue;
+    const notifies = toFootNotifies(markers, feet)
+      .map(({ name, time, bone }) => `{ name: '${name}', time: ${time}, bone: '${bone}' }`)
+      .join(', ');
+    console.log(`  notifies: [${notifies}]`);
   }
 };
 

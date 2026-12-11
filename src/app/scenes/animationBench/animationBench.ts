@@ -14,6 +14,7 @@ import {
   registerOnSceneExit,
 } from 'aekasha';
 import type { ECSWorld } from 'aekasha';
+import { onAnimationNotify, registerClipNotifies, unregisterClipNotifies } from 'aekasha/animation';
 import { loadDebugModuleAsync } from 'aekasha/debug';
 import {
   animateMixerCharacter,
@@ -38,8 +39,12 @@ import {
 } from './animationBenchEngine';
 import { attachBenchGraphsAsync, startGraphAnimating } from './animationBenchGraph';
 import {
+  BENCH_CLIP_NAMES,
   computeBenchWeights,
   createBenchWeights,
+  JOG_RING,
+  RING_SIZE,
+  WALK_RING,
   type BenchWorkload,
 } from './animationBenchWorkload';
 
@@ -51,7 +56,8 @@ import {
 // `animationBenchEngine.ts`) and since p384 Phase 3 GRAPH (the workload as an animation graph on
 // ENGINE's characters, driven by Facts, `animationBenchGraph.ts`).
 // `?animBenchPath=static|mixer|eval|eval-direct|engine|graph`,
-// `?animBenchCount=` (1-400), `?animBenchWorkload=full|blend|single`.
+// `?animBenchCount=` (1-400), `?animBenchWorkload=full|blend|single`, `?animBenchNotifies=true`
+// (ENGINE and GRAPH, p379 Phase 2: footstep notifies on the walk and jog clips, one listener).
 //
 // Phase 0 came before the import path skinned (p382 Phase 2), so the spike's paths load the encoded
 // outputs themselves (the development data's `__url`) with three's GLTFLoader, and their characters
@@ -90,6 +96,7 @@ export const animationBenchSettings = {
   path: 'EVAL' as BenchPath,
   count: 10,
   workload: 'FULL' as BenchWorkload,
+  notifies: false,
 };
 
 /** The last frame's figures and the load's facts, for the probe */
@@ -103,7 +110,9 @@ export const animationBenchState = {
   clock: 0,
   /** `driveMs`: ENGINE's weight writes or GRAPH's Facts, before the animation (0 on the other
    * paths) */
-  frame: { animMs: 0, matricesMs: 0, driveMs: 0 },
+  frame: { animMs: 0, matricesMs: 0, driveMs: 0, notifies: 0 },
+  /** What the notifies' listener read (`?animBenchNotifies=true`), kept so the read stays */
+  notifyRead: 0,
 };
 
 const exitTasks: (() => void)[] = [];
@@ -119,6 +128,32 @@ const readUrlOverrides = () => {
   s.workload = BENCH_WORKLOADS[params.get('animBenchWorkload') ?? ''] ?? 'FULL';
   const count = Number(params.get('animBenchCount'));
   s.count = count > 0 ? Math.min(Math.round(count), MAX_COUNT) : 10;
+  s.notifies = params.get('animBenchNotifies') === 'true';
+};
+
+/** ENGINE and GRAPH with `?animBenchNotifies=true`: two footstep notifies with their bones on each
+ * walk and jog clip (any weight: a blend tells each of its clips'), and one listener that counts
+ * them and reads their weight and bone */
+const startNotifies = () => {
+  const clips = BENCH_CLIP_NAMES.slice(WALK_RING, JOG_RING + RING_SIZE).map((name) => ({
+    importId: LIBRARY_ID,
+    name,
+  }));
+  for (const clip of clips) {
+    registerClipNotifies(clip, [
+      { name: 'footL', time: 0.1, bone: 'foot_l' },
+      { name: 'footR', time: 0.5, bone: 'foot_r' },
+    ]);
+  }
+  const state = animationBenchState;
+  const off = onAnimationNotify(({ weight, boneIndex }) => {
+    state.frame.notifies++;
+    state.notifyRead += weight + boneIndex;
+  });
+  onAnimationBenchExit(() => {
+    off();
+    for (const clip of clips) unregisterClipNotifies(clip);
+  });
 };
 
 /** An import's encoded output, parsed by three's GLTFLoader (the development data's `__url`) */
@@ -358,6 +393,7 @@ export const scene = async () => {
     for (const benchCharacter of state.characters.splice(0)) deleteBenchCharacter(benchCharacter);
     container.removeFromParent();
   });
+  if ((path === 'ENGINE' || path === 'GRAPH') && animationBenchSettings.notifies) startNotifies();
   if (path === 'ENGINE') {
     await startEngineAsync(world, data, positions, checkPoses!);
     return;

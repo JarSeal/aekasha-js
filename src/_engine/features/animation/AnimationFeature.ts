@@ -7,6 +7,7 @@ import type { SceneHooks } from '../../kernel/scene/SceneHooks';
 import { ComponentType } from '../../kernel/ecs/ECSCoreComponents';
 import {
   installAnimationSystem,
+  runAnimationSceneExit,
   trackAnimationInstance,
   untrackAnimationInstance,
 } from './AnimationSystem';
@@ -41,10 +42,12 @@ const disposeInstance = (entityId: number, world: ECSWorld) => {
 /** The JSON characters' graphs' chunk, once a scene needed it */
 let sceneSpawn: typeof import('./AnimationSceneSpawn') | null = null;
 
-// p384 G19
+// p384 G19, p379 Phase 4
 /** Animation's part of a scene load: its JSON characters' graphs, after their visuals (the
- * character feature's `assetsLoaded`, installed before), before the scene code runs */
+ * character feature's `assetsLoaded`, installed before), before the scene code runs; and at the
+ * exit, the clip sets' metadata the scene registered forgotten */
 const animationSceneHooks: SceneHooks = {
+  exit: runAnimationSceneExit,
   assetsLoaded: async (sceneData) => {
     if (!sceneData.characters?.some((def) => def.animation)) return;
     sceneSpawn ??= await import('./AnimationSceneSpawn');

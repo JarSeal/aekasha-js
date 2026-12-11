@@ -1,0 +1,70 @@
+{
+  "$schema": "../../../../.schemas/animGraph.schema.json",
+  "name": "The events example's walker",
+  "description": "Idle; move, the walk and jog loops blended over speed at their root speeds in the sync group feet; and air, a Phrase of the jump's loop and its landing while the controller's locomotion state is JUMP or FALL (an any-state row), back to move as the landing settles. Its Facts are the character's (speed, locomotionState). Its clip set (exampleEventsWalker.clipSet.json) gives the walk's and jog's foot plants as sync markers and as notifies with their foot bones (findSyncMarkers.ts --notifies), minWeight 0.5 so a blend of the two tells one clip's: what the example's footprints and footstep sounds hear on animation.notify.",
+  "facts": {
+    "speed": { "type": "NUMBER" },
+    "locomotionState": { "type": "ENUM", "names": ["JUMP", "FALL"] }
+  },
+  "syncGroups": {
+    "feet": { "markers": ["footL", "footR"] }
+  },
+  "layers": [
+    {
+      "name": "base",
+      "entry": "idle",
+      "states": [
+        { "name": "idle", "motion": { "slot": "idle" } },
+        {
+          "name": "move",
+          "sync": "feet",
+          "motion": {
+            "blend1D": {
+              "x": "speed",
+              "points": [
+                { "slot": "walk", "at": 1.01 },
+                { "slot": "jog", "at": 5.36 }
+              ]
+            }
+          }
+        },
+        {
+          "name": "air",
+          "motion": {
+            "phrase": {
+              "loop": { "slot": "air" },
+              "stop": [{ "slot": "land", "exitPhase": 0.3 }],
+              "stopWhen": "locomotionState != 'JUMP' && locomotionState != 'FALL'",
+              "then": "move",
+              "duration": 0.15,
+              "kind": "INERTIALIZE"
+            }
+          }
+        }
+      ],
+      "transitions": [
+        {
+          "from": "*",
+          "to": "air",
+          "when": "locomotionState == 'JUMP' || locomotionState == 'FALL'",
+          "duration": 0.15,
+          "kind": "INERTIALIZE"
+        },
+        {
+          "from": "idle",
+          "to": "move",
+          "when": "speed > 0.2",
+          "duration": 0.3,
+          "kind": "INERTIALIZE"
+        },
+        {
+          "from": "move",
+          "to": "idle",
+          "when": "speed < 0.1",
+          "duration": 0.3,
+          "kind": "INERTIALIZE"
+        }
+      ]
+    }
+  ]
+}

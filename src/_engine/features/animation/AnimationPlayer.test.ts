@@ -5,7 +5,9 @@ import { ComponentType } from '../../kernel/ecs/ECSCoreComponents';
 import { viewBoneMatrices } from './AnimationEvaluate';
 import type { TransferableAnimation } from './AnimationGLTF';
 import { animationRuntime } from './AnimationRuntime';
+import { getEventChannel, onEvent } from '../../kernel/events/EventChannel';
 import {
+  getAnimationNotifyId,
   onAnimationNotify,
   registerClipNotifies,
   unregisterClipNotifies,
@@ -181,6 +183,7 @@ const createInstance = () => {
     // A character: its clips play in place by default
     skeletons: [new THREE.Skeleton(bones)],
     meshEntityIds: [],
+    skinFrame: root,
     pose: rig.restTRS.slice(),
     worldMatrices: new Float32Array(48),
     morphWeights: rig.restWeights.slice(),
@@ -389,6 +392,32 @@ describe('the clip player', () => {
     expect(getBoneWorldMatrix(entityId, 'leg', out)).toBeNull();
   });
 
+  test('gives a bone where its skin draws it: a skinned mesh moved in the root moves it too', () => {
+    playClip(entityId, 'walk', { inPlace: false, from: 0.5 });
+    run(1, 0);
+    // A character visual's offset: the skin down 0.9 m and a quarter turn in the root
+    const skin = new THREE.SkinnedMesh();
+    skin.position.set(0, -0.9, 0);
+    skin.quaternion.setFromAxisAngle(new THREE.Vector3(0, 1, 0), Math.PI / 2);
+    root.add(skin);
+    const frame = data as { skinFrame: THREE.Object3D };
+    frame.skinFrame = skin;
+    try {
+      const out = new THREE.Matrix4();
+      expect(getBoneWorldMatrix(entityId, 'arm', out)).toBe(out);
+      root.updateMatrixWorld();
+      const expected = skin.matrixWorld.clone().multiply(data.bones[1].matrixWorld);
+      expectClose(out.elements, expected.elements);
+      // The arm 1.5 m along the root's x unmoved (world -z); the skin's quarter turn puts it on
+      // the root's -z (world -x), 0.9 m lower
+      const position = new THREE.Vector3().setFromMatrixPosition(out);
+      expectClose(position.toArray(), [8.5, 0.2, 0]);
+    } finally {
+      frame.skinFrame = root;
+      skin.removeFromParent();
+    }
+  });
+
   test("weighs a mesh's morph targets: its node's weights, blended, at rest when no clip does", () => {
     playClip(entityId, 'pulse');
     run(1);
@@ -487,6 +516,40 @@ describe('the clip notifies', () => {
     run(1);
     expect(told).toEqual(['step@0.1']);
     off();
+  });
+
+  test("carry the clip's weight, the name's id and the bone, to an entity's own listener", () => {
+    registerClipNotifies(WALK, [
+      { name: 'step', time: 0.1, bone: 'arm' },
+      { name: 'tap', time: 0.6 },
+      { name: 'swish', time: 0.7, bone: 'tail' },
+    ]);
+    const told: string[] = [];
+    const channel = getEventChannel('animation.notify');
+    const off = onEvent(
+      channel,
+      ({ notify, notifyId, weight, boneIndex }) => {
+        expect(notifyId).toBe(getAnimationNotifyId(notify));
+        told.push(`${notify} ${weight} ${boneIndex}`);
+      },
+      { entityId }
+    );
+    const offOther = onEvent(channel, () => told.push('other'), { entityId: entityId + 1 });
+    playClip(entityId, 'walk', { weight: 0.8 });
+    run(4);
+    // The missing bone warned once, the notify told without it
+    expect(told).toEqual(['step 0.8 1', 'tap 0.8 -1', 'swish 0.8 -1']);
+    expect(warn.mock.calls.filter(([message]) => String(message).includes('"tail"'))).toHaveLength(
+      1
+    );
+    expect(getAnimationNotifyId('step')).not.toBe(getAnimationNotifyId('tap'));
+    // Registered again, the bones are resolved again
+    registerClipNotifies(WALK, [{ name: 'step', time: 0.1, bone: 'root' }]);
+    told.length = 0;
+    run(4);
+    expect(told).toEqual(['step 0.8 0']);
+    off();
+    offOther();
   });
 
   test('stop with their unregistration and the listener removed', () => {

@@ -11,8 +11,7 @@
 // `DEBUG_DRAW` (after the animation and the culling) in the default world while anything is
 // shown. Shown per instance (the Animation tab's rows) or for all of them.
 import { markDebugHelper } from '../../../debug/Profiler';
-import { getECSWorld, type ECSWorld } from '../../../kernel/ecs/ECS';
-import { ComponentType } from '../../../kernel/ecs/ECSCoreComponents';
+import { getECSWorld } from '../../../kernel/ecs/ECS';
 import { APP_RENDER_SYNC_ORDER, ECSSystemStage } from '../../../kernel/loop/SystemStages';
 import { registerOnAllSceneEnters } from '../../../kernel/scene/Scene';
 import { createLines, isLinesInstalledFor } from '../../lines/Lines';
@@ -167,19 +166,6 @@ export const writeSkeletonSegments = (
 
 const writers = {} as SkeletonWriters;
 
-/**
- * The object whose world matrix the instance's skin is drawn by: its first skinned mesh (the
- * bones' matrices are in the root's space, skinned by the mesh's world matrix), else the root.
- * @internal
- */
-export const getSkinFrame = (world: ECSWorld, data: AnimationData) => {
-  for (let m = 0; m < data.meshEntityIds.length; m++) {
-    const mesh = world.getComponent(data.meshEntityIds[m], ComponentType.OBJECT3D)?.value;
-    if (mesh && (mesh as { isSkinnedMesh?: boolean }).isSkinnedMesh) return mesh;
-  }
-  return data.root;
-};
-
 /** Refills the lines with the shown instances' skeletons (the overlay's system) */
 const refill = () => {
   if (!lines) return;
@@ -189,7 +175,8 @@ const refill = () => {
   const { showAll, tickLength } = skeletonOverlaySettings;
   for (let i = 0; i < data.length; i++) {
     if (!showAll && !shownEntities.has(entityIds[i])) continue;
-    const frame = getSkinFrame(world, data[i]);
+    // Where the skin is drawn: its first skinned mesh, moved in the root or not
+    const frame = data[i].skinFrame;
     frame.updateWorldMatrix(true, false);
     writeSkeletonSegments(data[i], frame.matrixWorld.elements, tickLength, writers);
   }

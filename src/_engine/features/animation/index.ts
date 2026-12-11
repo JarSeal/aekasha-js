@@ -1,5 +1,6 @@
 export { animation } from './AnimationFeature';
 export {
+  getAnimationNotifyId,
   onAnimationNotify,
   registerClipNotifies,
   unregisterClipNotifies,

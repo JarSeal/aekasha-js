@@ -29,6 +29,8 @@ type Frame = {
   cpuMs: number;
   intervalMs: number;
   drawCalls: number;
+  /** Notifies told this frame (`?animBenchNotifies=true`) */
+  notifies: number;
 };
 const KEYS: (keyof Frame)[] = [
   'animMs',
@@ -38,6 +40,7 @@ const KEYS: (keyof Frame)[] = [
   'cpuMs',
   'intervalMs',
   'drawCalls',
+  'notifies',
 ];
 
 /** A figure over the frames measured */
@@ -80,6 +83,7 @@ export const installAnimationBenchProbe = (world: ECSWorld) => {
     cpuMs: 0,
     intervalMs: 0,
     drawCalls: 0,
+    notifies: 0,
   };
   const marks = { frameStart: 0, renderStart: 0 };
   /** The measurement under way: a column of values per figure, filled up to `frames` */
@@ -138,6 +142,8 @@ export const installAnimationBenchProbe = (world: ECSWorld) => {
         frame.animMs = animationBenchState.frame.animMs;
         frame.matricesMs = animationBenchState.frame.matricesMs;
         frame.driveMs = animationBenchState.frame.driveMs;
+        frame.notifies = animationBenchState.frame.notifies;
+        animationBenchState.frame.notifies = 0;
         frame.drawCalls = getRenderer()?.info.render.drawCalls ?? 0;
         if (!pending) return;
         for (const key of KEYS) pending.columns[key][pending.at] = frame[key];

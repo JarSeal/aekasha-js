@@ -53,6 +53,7 @@ import {
 } from './Features';
 
 import { type ECSWorld, initECSWorld, registerECSDebugGUI } from '../ecs/ECS';
+import { registerEventsDebugGUI } from '../events/EventsDebug';
 import { initDebugCamera, registerCameraDebugGUI } from '../camera/Camera';
 import { registerLightDebugGUI } from '../light/Light';
 import { load3DSymbols } from '../../debug/symbols/3DSymbols';
@@ -293,6 +294,7 @@ const bootDebugToolsAsync = async (debugHooks: FeatureDebugHook[]) => {
     await registerMaterialEditor();
     registerDefaultDebugKeyBindings();
     await registerECSDebugGUI();
+    await registerEventsDebugGUI();
     // The features' own, in install order
     await runFeatureDebugHooksAsync(debugHooks);
   }

@@ -2,8 +2,19 @@ import type * as THREE from 'three/webgpu';
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
 import { DEFAULT_ECS_WORLD_ID, ECSWorld } from '../../../kernel/ecs/ECS';
 import { getRandomStream, resetRandomStreams } from '../../../utils/RandomStreams';
-import { onAnimationNotify, unregisterClipNotifies } from '../AnimationNotifies';
-import { animationSystem, getAnimationInstances, setAnimationRuntime } from '../AnimationSystem';
+import { setLoadingSceneId } from '../../../kernel/scene/Scene';
+import {
+  getClipNotifyList,
+  onAnimationNotify,
+  registerClipNotifies,
+  unregisterClipNotifies,
+} from '../AnimationNotifies';
+import {
+  animationSystem,
+  getAnimationInstances,
+  runAnimationSceneExit,
+  setAnimationRuntime,
+} from '../AnimationSystem';
 import type { AnimationData } from '../AnimationTypes';
 import {
   defineAnimGraph,
@@ -55,6 +66,7 @@ afterEach(() => {
   getAnimationInstances(world).data.length = 0;
   clearClipSetMetadata();
   unregisterClipNotifies({ importId: 'character', name: 'walk' });
+  setLoadingSceneId(null);
   root.removeFromParent();
 });
 
@@ -310,6 +322,135 @@ describe("the clips' markers and notifies", () => {
     run(4);
     expect(notifies).toEqual(['walk:step', 'walk:step']);
     off();
+  });
+
+  test("a notify's bone is a bone name or a role of the instance's role map", async () => {
+    const told: string[] = [];
+    const off = onAnimationNotify(({ notify, weight, boneIndex }) =>
+      told.push(`${notify} ${weight} ${boneIndex}`)
+    );
+    const stepping = defineClipSet({
+      clips: {
+        walk: {
+          clip: 'walk',
+          notifies: [
+            { name: 'swing', time: 0.2, bone: 'arm' },
+            { name: 'step', time: 0.6, bone: 'LEFT_FOOT' },
+          ],
+        },
+      },
+    });
+    await attach({
+      clips: { idle: 'idle' },
+      clipSets: { base: stepping },
+      roles: { LEFT_FOOT: 'leg' },
+    });
+    setAnimationFact(entityId, 'go', true);
+    run(4);
+    expect(told).toEqual([`swing 1 ${ARM}`, `step 1 ${LEG}`]);
+    off();
+  });
+
+  test("a notify's weight is its clip's share: told mid-crossfade at the AnimState's weight", async () => {
+    const fading = defineAnimGraph({
+      ...GRAPH,
+      layers: [
+        {
+          ...GRAPH.layers[0],
+          transitions: [{ from: 'idle', to: 'walk', when: 'go', duration: 1 }],
+        },
+      ],
+    });
+    const weights: number[] = [];
+    const walkWeights: number[] = [];
+    const off = onAnimationNotify(({ weight }) => {
+      weights.push(weight);
+      // The walk on top of the stack: its weight this frame
+      const { activeStates, activeWeights } = base();
+      const walk = [...activeStates].indexOf(1);
+      walkWeights.push(activeWeights[walk]);
+    });
+    expect(
+      await setAnimationGraphAsync(entityId, fading, {
+        clips: { idle: 'idle' },
+        clipSets: {
+          base: defineClipSet({
+            clips: { walk: { clip: 'walk', notifies: [{ name: 'step', time: 0.6 }] } },
+          }),
+        },
+      })
+    ).toBe(true);
+    run(1);
+    setAnimationFact(entityId, 'go', true);
+    run(4);
+    expect(weights).toHaveLength(1);
+    expect(weights[0]).toBeGreaterThan(0);
+    expect(weights[0]).toBeLessThan(1);
+    expect(weights[0]).toBeCloseTo(walkWeights[0], 10);
+    off();
+  });
+
+  test("a scene's sets' metadata is forgotten at its exit, the notifies they gave unregistered", () => {
+    const register = (name: string, set: NamedClipSet['set']) =>
+      registerClipSetMetadata([{ name, set }], 'character');
+    setLoadingSceneId('a');
+    register('a', {
+      clips: {
+        walk: {
+          clip: 'walk',
+          markers: [{ name: 'footL', time: 0 }],
+          notifies: [{ name: 'step', time: 0.6 }],
+        },
+        idle: { clip: 'idle', markers: [{ name: 'footL', time: 0.1 }] },
+      },
+    });
+    // Code's notifies on a clip the set gave none are the code's
+    registerClipNotifies({ importId: 'character', name: 'idle' }, [{ name: 'blink', time: 0.2 }]);
+    expect(getClipNotifyList('character', 'walk').names).toEqual(['step']);
+    // Another scene's exit (a failed load's) forgets nothing of this one's
+    runAnimationSceneExit('b');
+    expect(getClipMarkers('character', 'walk')).toEqual([{ name: 'footL', time: 0 }]);
+    runAnimationSceneExit('a');
+    expect(getClipMarkers('character', 'walk')).toBeNull();
+    expect(getClipMarkers('character', 'idle')).toBeNull();
+    expect(getClipNotifyList('character', 'walk').names).toEqual([]);
+    expect(getClipNotifyList('character', 'idle').names).toEqual(['blink']);
+    // The next scene's set gives the clip others: registered, not warned
+    setLoadingSceneId('b');
+    register('b', {
+      clips: { walk: { clip: 'walk', notifies: [{ name: 'scuff', time: 0.1, bone: 'leg' }] } },
+    });
+    expect(warn).not.toHaveBeenCalled();
+    expect(getClipNotifyList('character', 'walk').names).toEqual(['scuff']);
+    expect(getClipMarkers('character', 'walk')).toBeNull();
+    unregisterClipNotifies({ importId: 'character', name: 'idle' });
+  });
+
+  test('a set registered again in the next scene registers its metadata again', () => {
+    const set = defineClipSet({
+      clips: { walk: { clip: 'walk', notifies: [{ name: 'step', time: 0.6 }] } },
+    });
+    setLoadingSceneId('a');
+    registerClipSetMetadata([{ name: 'base', set }], 'character');
+    runAnimationSceneExit('a');
+    expect(getClipNotifyList('character', 'walk').names).toEqual([]);
+    setLoadingSceneId('b');
+    registerClipSetMetadata([{ name: 'base', set }], 'character');
+    expect(getClipNotifyList('character', 'walk').names).toEqual(['step']);
+  });
+
+  test('without a loading scene, the current one (null before any) is the scope', () => {
+    registerClipSetMetadata(
+      [
+        {
+          name: 'base',
+          set: { clips: { walk: { clip: 'walk', notifies: [{ name: 'step', time: 0.6 }] } } },
+        },
+      ],
+      'character'
+    );
+    runAnimationSceneExit(undefined);
+    expect(getClipNotifyList('character', 'walk').names).toEqual([]);
   });
 
   test("a set's importId names its clips' metadata", () => {

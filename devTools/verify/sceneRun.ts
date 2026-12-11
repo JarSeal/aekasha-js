@@ -2,8 +2,9 @@
  * One page load of the scene runner (`yarn verify:scenes`, `scenes.ts`): a scene in a
  * configuration, through the dev-only test bridge (`window.__AEK_TEST__`,
  * `src/_engine/debug/TestBridge.ts`), compared with its baseline (`sceneBaseline.ts`): the errors,
- * the probe and character path hashes, the snapshot (and a page shot) and the system order, and
- * in the `debugger` configuration the debugger's (`sceneDebugger.ts`).
+ * the probe and character path hashes, the event counts (`sceneEvents.ts`), the snapshot (and a
+ * page shot) and the system order, and in the `debugger` configuration the debugger's
+ * (`sceneDebugger.ts`).
  */
 import fs from 'fs';
 import path from 'path';
@@ -11,6 +12,7 @@ import type { Browser, BrowserContext, Page } from 'playwright-core';
 import { ROOT } from '../paths';
 import type {
   TestBridgeCharacterPaths,
+  TestBridgeEventTake,
   TestBridgeInputScript,
   TestBridgeProbeResult,
   TestBridgeSceneReady,
@@ -56,6 +58,7 @@ import {
 } from './sceneSelect';
 import { EVALUATE_MARGIN_MS, withTimeout } from './browser';
 import { runDebuggerChecksAsync } from './sceneDebugger';
+import { compareEventCounts, countEvents } from './sceneEvents';
 import { compareSnapshots } from './snapshotDiff';
 import { diffSystemOrders } from './systemOrder';
 
@@ -137,6 +140,21 @@ const compareRunHash = (
   }
 };
 
+/** The baseline entry a run compares with: its own, or for Firefox Chromium's (`source` names
+ * it); null while recording */
+const getComparedEntry = (
+  ctx: LoadContext,
+  baseline: BaselineFile,
+  result: RunResult
+): { entry: BaselineEntry | undefined; source?: string } | null => {
+  const key = runKey(result.sceneId, result.config);
+  if (ctx.browserName === 'firefox') {
+    const chromium = getChromiumEntry(ctx, key);
+    return { entry: chromium?.entry, source: `Chromium ${chromium?.backend ?? ''}`.trim() };
+  }
+  return ctx.isRecording ? null : { entry: baseline.entries[key] };
+};
+
 /** Compares a hash with the run's own baseline, or for Firefox with Chromium's */
 const compareWithBaseline = (
   ctx: LoadContext,
@@ -144,19 +162,41 @@ const compareWithBaseline = (
   baseline: BaselineFile,
   result: RunResult
 ) => {
-  const key = runKey(result.sceneId, result.config);
-  if (ctx.browserName === 'firefox') {
-    const chromium = getChromiumEntry(ctx, key);
-    compareRunHash(
-      which,
-      chromium?.entry,
-      result,
-      ctx.browserName,
-      `Chromium ${chromium?.backend ?? ''}`
-    );
-  } else if (!ctx.isRecording) {
-    compareRunHash(which, baseline.entries[key], result, ctx.browserName);
+  const compared = getComparedEntry(ctx, baseline, result);
+  if (compared) {
+    compareRunHash(which, compared.entry, result, ctx.browserName, compared.source);
   }
+};
+
+/** The scene's `events` setting: the events the bridge recorded since its install, counted per
+ * channel once the probe has frozen the page, and compared with the baseline's counts (a changed
+ * count fails on `MAIN_THREAD` only) */
+const compareEventCountsAsync = async (
+  ctx: LoadContext,
+  page: Page,
+  baseline: BaselineFile,
+  channels: string[],
+  result: RunResult
+) => {
+  const take: TestBridgeEventTake = await withTimeout(
+    page.evaluate(() => window.__AEK_TEST__!.events.take()),
+    EVALUATE_MARGIN_MS,
+    'events.take'
+  );
+  const counts = countEvents(take, channels);
+  result.eventCounts = counts;
+  const compared = getComparedEntry(ctx, baseline, result);
+  const findings = compareEventCounts({
+    counts,
+    dropped: take.dropped,
+    steps: result.steps,
+    base: compared ? compared.entry : null,
+    isStrict: Boolean(result.probeConfig?.startsWith('MAIN_THREAD')),
+    source: compared?.source,
+  });
+  result.failures.push(...findings.failures);
+  result.warnings.push(...findings.warnings);
+  result.notes.push(...findings.notes);
 };
 
 const compareSystemOrder = (entry: BaselineEntry | undefined, result: RunResult) => {
@@ -224,7 +264,7 @@ const handleSnapshot = async (
 };
 
 /** A fresh browser context with the run's init script (no GPU for WebGL2, the physics boot, the
- * input script) and a page whose console errors, warnings and page errors go into the result */
+ * input script, the recorded event channels in the debug env) and a page whose console errors, warnings and page errors go into the result */
 const openPage = async (
   ctx: LoadContext,
   def: VerifyConfigDef,
@@ -234,12 +274,20 @@ const openPage = async (
   const input = sceneConfig.inputScript ? readInputScript(sceneConfig.inputScript) : null;
   const context: BrowserContext = await ctx.browser.newContext({ viewport: VIEWPORT });
   await context.addInitScript(
-    ({ hideGPU, bootKey, boot, input }) => {
+    ({ hideGPU, bootKey, boot, input, events }) => {
       if (hideGPU) delete (Object.getPrototypeOf(navigator) as { gpu?: unknown }).gpu;
       if (boot) localStorage.setItem(bootKey, JSON.stringify(boot));
       if (input) window.__AEK_TEST_INPUT__ = input;
+      if (events) window.__AEK_TEST_EVENTS__ = events;
     },
-    { hideGPU: ctx.useWebGL, bootKey: PHYSICS_BOOT_LS_KEY, boot: def.physicsBoot ?? null, input }
+    {
+      hideGPU: ctx.useWebGL,
+      bootKey: PHYSICS_BOOT_LS_KEY,
+      boot: def.physicsBoot ?? null,
+      input,
+      // Counted after the probe: prod test mode has none, so its counts would be the settle's
+      events: def.mode === 'DEBUG' ? sceneConfig.events?.channels ?? null : null,
+    }
   );
   const page: Page = await context.newPage();
   const warnings = new Set<string>();
@@ -315,7 +363,7 @@ const loadScene = async (
 };
 
 /** The debug configurations' checks: the probe's hash and configuration, the characters' paths
- * (`MAIN_THREAD` only), the snapshot and the run's page shot */
+ * (`MAIN_THREAD` only), the event counts, the snapshot and the run's page shot */
 const runProbe = async (
   ctx: LoadContext,
   page: Page,
@@ -369,6 +417,9 @@ const runProbe = async (
   }
   if (probe.characterCount && !result.pathHash && !sceneConfig.unstableHash) {
     result.notes.push(`${probe.characterCount} character(s), not in the probe hash`);
+  }
+  if (sceneConfig.events) {
+    await compareEventCountsAsync(ctx, page, baseline, sceneConfig.events.channels, result);
   }
 
   if (ctx.browserName === 'firefox') {

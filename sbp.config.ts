@@ -136,11 +136,15 @@ const profiles: SbpProfile[] = [
     // the graphs' scene hook, and `animationShowcase`'s graph, clip sets and JSON character in the
     // scenes' data (`app` +1.4 KiB over p382's; its graph's `stopping` Fact last) took the initial
     // to 443.8 and `assets/index.js` to 439.1 KiB: 444 → 445 and 439 → 441 KiB (at least 1 KiB
+    // over each). p379: the engine events' core and the character's channels
+    // (`_engine/kernel/events` 0.5 KiB, `character` +0.5 KiB: `character()` checks a channel
+    // every frame) and the `exampleEvents` scene's data (`app` +1.8 KiB, below) took the initial
+    // to 446.5 and `assets/index.js` to 441.8 KiB: 445 → 448 and 441 → 443 KiB (at least 1 KiB
     // over each)
     budgets: {
-      initial: 445 * KIB,
+      initial: 448 * KIB,
       chunks: {
-        'assets/index.js': 441 * KIB,
+        'assets/index.js': 443 * KIB,
         // p613 D5: the draggable windows' styles left with the windows. p801: the UI kit's design
         // tokens (`ui/styles/tokens.css`, in every build) took it from 0.9 to 2.3 KiB. p808
         // Phase 8: 4 → 6 KiB (`suggestBudget` of 4.2 KiB): the game HUD example's minimap is the
@@ -284,8 +288,9 @@ const profiles: SbpProfile[] = [
         // definitions, 2.3 KiB), and the `exampleInputHelp` scene's. p845 Phase 6: 35 → 37 KiB
         // (35.8 KiB): the `physicsJson` scene's data (every body, collider and joint in its JSON)
         // and `physicsJsonCode`'s. p382 Phase 5: 37 → 40 KiB (38.1 KiB): the `animationShowcase`
-        // scene's data (1.3 KiB, most of it its 11 imports' entries)
-        app: 40 * KIB,
+        // scene's data (1.3 KiB, most of it its 11 imports' entries). p379 Phase 4: 40 → 42 KiB
+        // (41.2 KiB): the `exampleEvents` scene's data (its graph, clip set and character)
+        app: 42 * KIB,
         toolkit: 7 * KIB,
       },
       modules: {

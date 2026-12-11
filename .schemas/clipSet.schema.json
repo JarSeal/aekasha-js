@@ -18,7 +18,7 @@
       "$ref": "#/definitions/__schema7"
     },
     "__sourcePath": {
-      "$ref": "#/definitions/__schema24"
+      "$ref": "#/definitions/__schema25"
     }
   },
   "required": [
@@ -91,7 +91,7 @@
           "$ref": "#/definitions/__schema14"
         },
         {
-          "$ref": "#/definitions/__schema21"
+          "$ref": "#/definitions/__schema22"
         }
       ],
       "description": "A clip (its name, { importId, name }, or { clip, markers, notifies }), or { variants }."
@@ -219,6 +219,14 @@
                 "$ref": "#/definitions/__schema20"
               }
             ]
+          },
+          "bone": {
+            "description": "The bone it happens at (a foot): a bone name, or a role (LEFT_FOOT) on a graph's instance with a role map; the event's boneIndex.",
+            "allOf": [
+              {
+                "$ref": "#/definitions/__schema21"
+              }
+            ]
           }
         },
         "required": [
@@ -234,13 +242,17 @@
       "maximum": 1
     },
     "__schema21": {
+      "type": "string",
+      "minLength": 1
+    },
+    "__schema22": {
       "type": "object",
       "properties": {
         "variants": {
           "minItems": 1,
           "type": "array",
           "items": {
-            "$ref": "#/definitions/__schema22"
+            "$ref": "#/definitions/__schema23"
           },
           "description": "The clips, one drawn each time an AnimState playing the slot starts (from the seeded stream anim:<id>)."
         }
@@ -250,7 +262,7 @@
       ],
       "additionalProperties": false
     },
-    "__schema22": {
+    "__schema23": {
       "type": "object",
       "properties": {
         "clip": {
@@ -271,7 +283,7 @@
           "description": "Its weight among the variants (default 1).",
           "allOf": [
             {
-              "$ref": "#/definitions/__schema23"
+              "$ref": "#/definitions/__schema24"
             }
           ]
         }
@@ -281,11 +293,11 @@
       ],
       "additionalProperties": false
     },
-    "__schema23": {
+    "__schema24": {
       "type": "number",
       "exclusiveMinimum": 0
     },
-    "__schema24": {
+    "__schema25": {
       "type": "string",
       "description": "Set by the gatherer: the JSON file the asset came from. Not written by hand."
     }

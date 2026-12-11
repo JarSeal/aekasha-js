@@ -14,7 +14,7 @@ Next to either, `?startScene=<scene id>` picks the first scene.
 
 `h` opens the drawer. Its tabs cover the engine: stats, the main loop, the sky box, the debug
 tools, physics, the renderer, assets, PostFX, ray casting, lights, cameras, characters, the ECS,
-the spatial index, levels of detail, [world streaming](hub:features/streaming) and
+[events](hub:features/events#debugging), the spatial index, levels of detail, [world streaming](hub:features/streaming) and
 [mesh merging](hub:features/mesh-merging#debugging). A feature's tab is there when the app lists
 the feature. The drawer remembers its tab, its width and each tab's
 settings in localStorage.
@@ -862,6 +862,7 @@ characters:
   - **Its id:** no other entity of the scene may have it (a camera, a light, a mesh, a text or a
     placed decal).
 - **Joint…:** an entry in the scene JSON's `joints`.
+
   - **The bodies:** the kind, then Body 1 and Body 2. Pick each from the scene's physics entities
     that have an app id, or type one.
   - **The joint:** the anchors, the type and its fields (an axis, a rope's length, a spring's rest
@@ -984,9 +985,7 @@ registerCreateForm<{ position: { x: number; y: number; z: number }; width: numbe
   toEntry: (values, ctx) => ({
     id: ctx.id,
     position: values.position,
-    colliders: [
-      { type: 'BOX', hx: values.width / 2, hy: 1, hz: values.width / 2, isSensor: true },
-    ],
+    colliders: [{ type: 'BOX', hx: values.width / 2, hy: 1, hz: values.width / 2, isSensor: true }],
   }),
 });
 ```
@@ -1185,6 +1184,10 @@ page side of `yarn verify:scenes`: it tells when the first scene is ready, waits
 determinism probe, freezes the loops and takes a snapshot. It also runs a test clock, every frame
 1/60 s, so what a page shows depends on how many frames ran, not on how fast the machine is. See
 the [Quick start](hub:examples/quick-start#check-your-changes) for the commands.
+
+Its `events.record(channels)` and `events.take()` record [event channels](hub:features/events)
+for a test: a scene runner script counts a scene's footsteps that way (see
+[The test bridge's events](hub:features/events#debugging)).
 :::
 
 ## Physics and characters
@@ -1216,6 +1219,8 @@ it all for a bug report.
   (`AppConfig.debugKeyBindings`) with [`DebugKeyListConfig`](api:DebugKeyListConfig), and
   [`DebugKeyListEntry`](api:DebugKeyListEntry) (`ViewDef.debugKeys`).
 - [`addDebugToast`](api:addDebugToast): a short message on screen.
+- [`registerEventChannelDebug`](api:registerEventChannelDebug): how the Events tab's recorder
+  and world marks show a channel's events (see [Events](hub:features/events#debugging)).
 - [`setHubImageDefaults`](api:setHubImageDefaults): a scene's Hub image size and background in
   the snapshot window.
 - [`loadDebugModuleAsync`](api:loadDebugModuleAsync): a debug module that also loads in prod

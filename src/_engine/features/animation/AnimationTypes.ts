@@ -112,6 +112,9 @@ export type AnimationData = {
   readonly skeletons: readonly THREE.Skeleton[];
   /** The instance's skinned mesh entities. */
   readonly meshEntityIds: readonly number[];
+  /** What draws the bones: its first skinned mesh (bound at identity in the root, so the bones'
+   * root-space matrices are in its space, wherever it's moved in the root), else the root. */
+  readonly skinFrame: THREE.Object3D;
   /** 10 floats per bone: its local translation, rotation and scale, as the rig's `restTRS`. */
   readonly pose: Float32Array;
   /** 16 floats per bone (column-major): its matrix from `pose` in the instance root's space, which
@@ -218,6 +221,11 @@ export type ClipPlayback = {
   /** A `ONCE` clip at its end, holding its last pose. */
   ended: boolean;
   readonly values: Float64Array;
+  /** Its notifies' bone indices in the instance's rig (-1: none or missing), shared by the clip's
+   * playbacks on the rig and found on the first notify told, from `notifyBonesOf`, the list's
+   * `bones` then (a registration replaces it). */
+  notifyBones: Int32Array | null;
+  notifyBonesOf: readonly (string | null)[] | null;
   /** An animation graph's playback in a synced AnimState: its clip's map to the group's position
    * (null: its markers don't make one, it plays on the AnimState's phase as one cycle). */
   syncMap?: SyncMap | null;
@@ -235,6 +243,10 @@ export type ClipNotifyList = {
   minWeights: Float64Array;
   /** Each notify's name. */
   names: string[];
+  /** Each notify's name's id (`getAnimationNotifyId`). */
+  ids: Int32Array;
+  /** Each notify's bone, a bone name or a role (null: none). */
+  bones: (string | null)[];
 };
 
 /**

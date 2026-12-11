@@ -1,6 +1,6 @@
 import { Document, Logger, type Node } from '@gltf-transform/core';
 import { describe, expect, it } from 'vitest';
-import { findFootPlants, findSyncMarkers } from './findSyncMarkers';
+import { findFootPlants, findSyncMarkers, toFootNotifies } from './findSyncMarkers';
 
 const KEY_RATE = 30;
 
@@ -115,6 +115,17 @@ describe('findSyncMarkers', () => {
     const xs = [0, 0, 0.02, 0.02, 0.02, 0.5, 0.8, 1, 1];
     const ground = Float64Array.from(xs.flatMap((x) => [x, 0]));
     expect(findFootPlants({ heights, speeds, ground, travel: [0, 0] }, false)).toEqual([0, 7]);
+  });
+
+  it("the plants as notifies, each at its foot's bone", () => {
+    const markers = [
+      { name: 'footL', time: 0.1 },
+      { name: 'footR', time: 0.6 },
+    ];
+    expect(toFootNotifies(markers, { footL: 'foot_l', footR: 'foot_r' })).toEqual([
+      { name: 'footL', time: 0.1, bone: 'foot_l' },
+      { name: 'footR', time: 0.6, bone: 'foot_r' },
+    ]);
   });
 
   it('a foot the file lacks is an error', () => {

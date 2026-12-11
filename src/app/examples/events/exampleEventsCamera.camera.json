@@ -1,0 +1,19 @@
+{
+  "$schema": "../../../../.schemas/camera.schema.json",
+  "camProps": {
+    "type": "PERSPECTIVE",
+    "fov": 45,
+    "near": 0.1,
+    "far": 100,
+    "position": { "x": 0, "y": 7, "z": 9.5 },
+    "lookAtPoint": { "x": 0, "y": 0.4, "z": 0 },
+    "active": true
+  },
+  "entityOpts": {
+    "appId": "exampleEventsCamera",
+    "debugData": {
+      "name": "Events example camera",
+      "description": "South of and above the walker's loop (a 4 m circle round the origin), the whole loop in view."
+    }
+  }
+}
