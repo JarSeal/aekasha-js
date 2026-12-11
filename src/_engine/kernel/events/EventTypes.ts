@@ -4,6 +4,10 @@
 // feature code, p612 D2); the stage each fires at is `kernel/events/CLAUDE.md`'s table.
 import type { AnimationNotifyEvent } from '../../features/animation/AnimationNotifies';
 import type { AnimationClipEvent } from '../../features/animation/AnimationTypes';
+import type {
+  CharacterLocomotionStateEvent,
+  CharacterShownStepEvent,
+} from '../../features/character/CharacterTypes';
 
 /**
  * The event channels by name, each name's event type: the engine declares its own here (its
@@ -25,6 +29,12 @@ export interface EngineEventMap {
   /** A clip's loop or end (`animation()`; `onAnimationClipEvent`), told once every instance of the
    * frame is posed. */
   'animation.clipEvent': AnimationClipEvent;
+  /** A character's locomotion state change (`character()`; `onLocomotionStateChange`), told from
+   * its controller's tick, inside the physics sub-step. */
+  'character.locomotionState': CharacterLocomotionStateEvent;
+  /** A character's take-off, landing or state entered, told at render time once the bodies are
+   * shown at its step (`character()`). */
+  'character.stepEvent': CharacterShownStepEvent;
 }
 
 /** Any channel name the program knows: the engine's and every merged one. */

@@ -234,6 +234,38 @@ export type LocomotionStateListener = (
   character: CharacterObject
 ) => void;
 
+/** A character's locomotion state change, as the `character.locomotionState` event channel tells
+ * it: from the controller's tick, in the physics sub-step that changed it. */
+export type CharacterLocomotionStateEvent = {
+  /** The character's entity. */
+  entityId: number;
+  /** The character. */
+  character: CharacterObject;
+  /** The state it entered. */
+  state: LocomotionState;
+  /** The state it left. */
+  prevState: LocomotionState;
+};
+
+/** A character's step event as it's shown, as the `character.stepEvent` event channel tells it:
+ * at render time, once the bodies are shown at its step (the ring's item, {@link CharacterStepEvent},
+ * copied). */
+export type CharacterShownStepEvent = {
+  /** The character's entity. */
+  entityId: number;
+  /** The character. */
+  character: CharacterObject;
+  /** What happened: `TAKE_OFF`, `LAND` or `STATE_ENTERED`. */
+  type: CharacterStepEventType;
+  /** The physics sub-step it happened in. */
+  step: number;
+  /** The vertical speed (m/s, up positive): a take-off's, a landing's before the touch (below
+   * 0); 0 for a `STATE_ENTERED`. */
+  verticalSpeed: number;
+  /** A `STATE_ENTERED`'s new locomotion state; the state at the time for the others. */
+  state: LocomotionState;
+};
+
 /** The intent's fields a controller's tick read in its last step, before it cleared the
  * per-sub-step ones: as written (a move not yet clamped to length 1, `moveForward` along the facing
  * after that step's turn). */

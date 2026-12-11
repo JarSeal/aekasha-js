@@ -1,6 +1,6 @@
 import * as THREE from 'three/webgpu';
 import { LEVEL_GROUND_NORMAL } from '../../../../kernel/render/ThreeMath';
-import { emitLocomotionStateChange } from '../../Character';
+import { emitLocomotionStateChange } from '../../CharacterEvents';
 import { wrapToPi, yawFromDirection } from '../../CharacterIntent';
 import { pushCharacterStepEvent } from '../../CharacterStepEvents';
 import type { LocomotionState } from '../../CharacterTypes';

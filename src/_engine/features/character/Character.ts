@@ -12,13 +12,14 @@ import type {
   CharacterControlMode,
   CharacterIntent,
   CharacterObject,
-  LocomotionState,
   LocomotionStateListener,
 } from './CharacterTypes';
 import { createIntent } from './CharacterIntent';
 import type { ActorBrain, CharacterBrainSpec } from './ActorTypes';
 import { createBrain } from './ActorKinds';
-import { ECSSystemStage } from '../../kernel/loop/SystemStages';
+import { onEvent } from '../../kernel/events/EventChannel';
+import { APP_RENDER_SYNC_ORDER, ECSSystemStage } from '../../kernel/loop/SystemStages';
+import { characterStepEventSystem, getLocomotionStateChannel } from './CharacterEvents';
 import { existsOrThrow } from '../../utils/Assert';
 import { lerror, lwarn } from '../../utils/Logger';
 import {
@@ -43,8 +44,9 @@ export type {
  * character). The characters themselves live in the CHARACTER component storage. */
 const characterEntityIds = new Map<string, number>();
 let onDeleteCharacter: { [characterId: string]: () => void } = {};
-/** Entity id → its character's locomotion state listeners (gone with the entity). */
-const locomotionStateListeners = new Map<number, LocomotionStateListener[]>();
+/** Entity id → the removers of its character's `onLocomotionStateChange` listeners (called when
+ * the entity goes). */
+const locomotionStateRemovers = new Map<number, (() => void)[]>();
 
 /** After the other APP_PHYSICS_STEP systems (default order 0), so what those write to a
  * character's intent applies in the same sub-step, and after the brains. */
@@ -93,6 +95,12 @@ export const installCharacters = (ctx: FeatureContext) => {
       characterControllerSystem,
       CHARACTER_SYSTEM_ORDER
     );
+    world.addSystem(
+      ECSSystemStage.APP_RENDER_SYNC,
+      'characterStepEventSystem',
+      characterStepEventSystem,
+      APP_RENDER_SYNC_ORDER.POSE_PRODUCERS
+    );
   });
 
   // Every way a character's entity goes (deleteCharacter, a scene change, the debugger, a direct
@@ -105,7 +113,9 @@ export const installCharacters = (ctx: FeatureContext) => {
       char.brain = undefined;
       char.controller?.dispose?.();
       if (characterEntityIds.get(char.id) === entityId) characterEntityIds.delete(char.id);
-      locomotionStateListeners.delete(entityId);
+      const removers = locomotionStateRemovers.get(entityId);
+      locomotionStateRemovers.delete(entityId);
+      if (removers) for (let i = 0; i < removers.length; i++) removers[i]();
       const onDelete = onDeleteCharacter[char.id];
       delete onDeleteCharacter[char.id];
       onDelete?.();
@@ -283,8 +293,10 @@ export const setCharacterBrain = (id: string, spec: CharacterBrainSpec | null): 
 
 /**
  * Calls `listener` once per change of a character's locomotion state ({@link LocomotionState}),
- * from its controller's tick. The listener goes with the character (a new character with the same
- * id needs a new one). Returns a function that removes it (a no-op when no character has this id).
+ * from its controller's tick: the `character.locomotionState` event channel's listener for the
+ * character's entity, a throw logged without stopping the others or the physics sub-step. The
+ * listener goes with the character (a new character with the same id needs a new one). Returns a
+ * function that removes it (a no-op when no character has this id).
  */
 export const onLocomotionStateChange = (id: string, listener: LocomotionStateListener) => {
   const entityId = characterEntityIds.get(id);
@@ -292,37 +304,29 @@ export const onLocomotionStateChange = (id: string, listener: LocomotionStateLis
     lwarn(`onLocomotionStateChange: no character with id '${id}'.`);
     return () => {};
   }
-  let listeners = locomotionStateListeners.get(entityId);
-  if (!listeners) {
-    listeners = [];
-    locomotionStateListeners.set(entityId, listeners);
+  const remove = onEvent(
+    getLocomotionStateChannel(),
+    ({ state, prevState, character }) => {
+      try {
+        listener(state, prevState, character);
+      } catch (err) {
+        lerror(`Locomotion state listener of character '${character.id}' threw:`, err);
+      }
+    },
+    { entityId }
+  );
+  let removers = locomotionStateRemovers.get(entityId);
+  if (!removers) {
+    removers = [];
+    locomotionStateRemovers.set(entityId, removers);
   }
-  listeners.push(listener);
+  removers.push(remove);
   return () => {
-    const list = locomotionStateListeners.get(entityId);
-    const index = list ? list.indexOf(listener) : -1;
+    remove();
+    const list = locomotionStateRemovers.get(entityId);
+    const index = list ? list.indexOf(remove) : -1;
     if (index !== -1) list!.splice(index, 1);
   };
-};
-
-/** For controllers: calls the character's locomotion state listeners. A throwing listener is
- * logged and doesn't stop the others (or the physics sub-step). */
-export const emitLocomotionStateChange = (
-  char: CharacterObject,
-  next: LocomotionState,
-  prev: LocomotionState
-) => {
-  const listeners = locomotionStateListeners.get(char.entityId);
-  if (!listeners?.length) return;
-  // A copy: a listener may remove itself. State changes are rare, so is this allocation.
-  const snapshot = listeners.slice();
-  for (let i = 0; i < snapshot.length; i++) {
-    try {
-      snapshot[i](next, prev, char);
-    } catch (err) {
-      lerror(`Locomotion state listener of character '${char.id}' threw:`, err);
-    }
-  }
 };
 
 // Debugger stuff for characters
