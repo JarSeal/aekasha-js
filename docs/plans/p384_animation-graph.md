@@ -1531,6 +1531,11 @@ As built:
   parameter. `tsc` (the compile test's `@ts-expect-error` cases all still errors), `yarn test`;
   `yarn hub:build` 21 warnings, none of this plan's (the terrain and input ones from before);
   `api.json` and `docs.json` recorded again (the one export, documented).
+- **Step 3:** engine 6.46.0 → 6.47.0 (and the project version), app 1.50.0 → 1.51.0, the toolkit
+  a patch, 3.11.0 → 3.11.1 (decided: its only change, the rig JSONs' `$schema` line, adds nothing,
+  so the root's rule over D12's minor). `CHANGELOG.md`'s entry `2026-12-11 — p384_animation-graph`
+  (Engine, Toolkit, App, Project); `yarn checkVersions --against main` passes; the changelog page
+  builds (`yarn hub:build --no-api`).
 
 ## Open questions
 

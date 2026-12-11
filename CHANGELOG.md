@@ -4,6 +4,71 @@ One entry per branch merged to `main`, newest first, written in that branch's PR
 
 Earlier releases are only recorded in the git history.
 
+## 2026-12-11 — p384_animation-graph (p384 Phases 1-7)
+
+The animation epic's graph (p380's third child). A layered animation graph picks and blends an animated instance's poses from what the game knows. It has Facts and Vars, Body layers with Bone masks, and per layer a machine of AnimStates and its Transition table. An AnimState plays a clip slot, a 1D or 2D blend space or a Phrase (start, loop and stop). Transitions switch by crossfade, inertialization or a frozen pose, and sync groups keep the feet in step. Clip sets fill the slots, so a stance swaps clips, not graphs. A graph is written in code or as `*.animGraph.json` with `*.clipSet.json` and `*.rig.json`, and a character asset names one. The dynamic character controller reports the motion facts a graph reads. The debugger shows a graph live in an entity window section and a Transition table.
+
+### Engine 6.47.0 (Sunset)
+
+**Added**
+
+- **The animation graph** on `aekasha/animation`: `defineAnimGraph` (its types check each layer's `entry`, rows, mask, `onEnter`, `sync` and Phrases' `then` against its own AnimStates and the graph, `CheckedAnimLayers`), `setAnimationGraphAsync` (`SetAnimationGraphOptions`: `clips`, `clipSets`, `roles`, `character`, `id`), `clearAnimationGraph`, `setAnimationFact`, `getAnimState`, and the definition's types (`AnimGraphDef`, `AnimFactDef`, `AnimVarDef`, `AnimLayerDef`, `AnimStateDef`, `AnimMotionDef`, `AnimClipMotionDef`, `AnimBlend1DPoint`, `AnimBlend2DPoint`, `AnimPhraseDef`, `AnimPhraseStartDef`, `AnimPhraseStopDef`, `AnimTransitionDef`, `AnimTransitionKind`, `AnimSyncGroupDef`, `BoneMaskDef`, `BoneMaskEntry`, `BoneRole`, `BoneRoleMap`, `BONE_ROLES`).
+  - Facts (`NUMBER`, `BOOL`, `ENUM`, `TRIGGER`) and Vars (`NUMBER`, `BOOL`, `TIMER`). Conditions are strings, the same in code and JSON (Facts, Vars, `timeInState`, `phase`, `syncMarker`, an enum compared with a quoted name), compiled once to a program over value slots. A problem names its path and column.
+  - Layers, the base first: a Bone mask by role or bone, `OVERRIDE` or `ADDITIVE`, in `LOCAL` or `MESH` space (a masked spine keeps its direction whatever the hips do), and a weight from a number, a Fact or a Var.
+  - Transition tables: rows by priority, any-state rows, `minTimeInState`, `exitPhase`, and up to four active AnimStates per layer. A row's `kind` is `CROSSFADE`, `INERTIALIZE` (the offsets of the layer's last pose decaying on a quintic, per layer) or `FROZEN` (the last pose faded out over the new one).
+  - Blend spaces: 1D, and 2D triangulated once at the compile. An AnimState's clips share one normalized phase.
+  - Sync groups from a clip's markers: an AnimState's clips and the AnimStates in a layer advance together, and a transition within a group lands on the same point of the cycle (the same foot).
+  - Phrases (`{ phrase: { start?, loop, stop?, stopWhen, then } }`) compile into AnimStates and generated rows, a start chosen by condition and a stop by the last planted foot.
+  - The runtime is a lazy chunk, loaded by the first `setAnimationGraphAsync` (`AnimGraphRuntime.js`, 17.6 KiB gzipped). Nothing allocates a frame. Measured at 100 characters (WebGPU, AMD RDNA 3): 14.4 µs a character for two 2D blend spaces, a crossfade and a masked layer, against the clip player's 10.3; 9.0 µs for one 2D blend space; 6.9 µs for one clip.
+- **Clip sets:** `defineClipSet` and `setAnimationClipSet` (`SetAnimationClipSetOptions`: `blend`; `ClipSetDef`, `ClipSlotDef`, `ClipDef`, `ClipVariantDef`, `ClipMarker`). A slot is a clip with its sync markers and notifies, or variants drawn by weight from a seeded stream. Sets stack by priority, and a swap keeps each AnimState's phase and can inertialize.
+- **The data assets** on `aekasha/schemas`: `AnimGraphAssetSchema` (`*.animGraph.json`), `ClipSetAssetSchema` (`*.clipSet.json`), `RigAssetSchema` (`*.rig.json`: an import's bone per role) with their types, and the scene's `animGraphs` and `clipSets` (`animationSchemaPart`). A scene's data holds them resolved, and the rigs of its imports only when one of its graphs masks by role. `setAnimationGraphAsync` and `setAnimationClipSet` take ids. A character asset's `animation: { graph, clipSets? }` puts its imported visual on the graph, its Facts filled by the character.
+- **The character's Facts:** a graph that declares them by name gets `speed`, `speedRatio`, `moveAngle`, `intentAngle`, `intentAmount`, `yawRate`, `isGrounded`, `isRunning`, `isCrouching`, `crouchBlend`, `groundSlope`, `locomotionState`, `locomotionStateTime`, and the step events `takeOff`, `land` and `landSpeed`, each read once the shown bodies reach its step.
+- **The motion facts** on `aekasha/character`: the dynamic controller's state has `yawRate`, `locomotionStateStep`, `lastIntent` (`CharacterLastIntent`) and `events`, a ring of step events (`TAKE_OFF`, `LAND` with its vertical speed, `STATE_ENTERED`; `CharacterStepEvents`, `CharacterStepEvent`, `CharacterStepEventType`, `CharacterMotionFacts`) read with `getCharacterStepEvent`. Written at the step, so the path hashes are unchanged.
+- **The debugger:**
+  - Entity window sections on `aekasha/debug`: `registerEntityWindowSection` (`EntityWindowSection`, `EntityWindowSectionContext`, `EntityWindowSectionHandle`). The Character state window's folders are sections now, the registered ones after them.
+  - The Animation section, in a character's state window and in the new animated instance window (a prop's or any other instance's). It shows the playback (pause, speed 0.1-1, a step, the skeleton), and with a graph its clip sets, each layer's AnimState, phase, transition, switch, weights, sync position, the last row fired and a Force control with Hold. Then the Facts, the Vars and the last notifies, or without a graph the player's clips.
+  - The Transition table window: a layer's rows with their conditions, kinds and whether each holds now, the last fired highlighted.
+  - The Animation tab lists a graph instance's layers with their active AnimStates and opens the entity's window.
+  - The Add to scene dialog lists animation graphs and clip sets.
+- `readPresentationStep` writes a step's length into `out[1]` when there's room.
+- The docs: the Animation page's The animation graph (the names, the showcase's graph and clip set walked through, each part, a character on a graph), its costs and debugging. The Characters page's Motion facts. `features/animation/CLAUDE.md`'s The animation graph, `features/character/CLAUDE.md`'s Motion facts, `debug/CLAUDE.md`'s Entity window sections.
+
+**Changed**
+
+- `playClip`, `crossFadeTo`, `stopClip`, `setClipTime` and `setClipWeight` on an instance a graph drives warn and return false (`clearAnimationGraph` hands it back). `pauseAnimation` pauses its graph.
+- With a scene on a graph, the evaluator is its own lazy chunk (`AnimationEvaluate.js`, 5.8 KiB), shared by the spawn's (3.9 KiB, was 8.7) and the graph's runtime.
+
+### Toolkit 3.11.1 (Gibbous)
+
+**Changed**
+
+- The three rig JSONs (`ualMannequin`, `aekashaMannequin`, `mpfbHuman`) name their schema (`.schemas/rig.schema.json`): they're gathered and checked against their imports now.
+
+### App 1.51.0 (Preschooler)
+
+**Added**
+
+- `animationShowcase`'s graph row, in front of the other rows: five `aekashaMannequin` copies on one scripted speed through idle (two variants), a walk Phrase (a start, the loop, a stop per planted foot) and a run blend of the walk, jog and sprint at their root speeds, in the sync group `feet`. They switch by crossfade, inertialization, a frozen pose and an unsynced crossfade, and a tired clip set is put on and taken off every 4 s. Its graph and clip sets are JSON (`animationShowcaseWalkRun.animGraph.json`, `animationShowcaseBase.clipSet.json`, `animationShowcaseTired.clipSet.json`). A sixth copy is a JSON character, `animationShowcaseRunner`, on the same graph by its `animation`, running a scripted circle on the step clock.
+- The animation bench's `graph` path (`?animBenchPath=graph`): its workload as a graph, its Facts through `setAnimationFact`.
+
+**Changed**
+
+- `animationShowcase`'s keys: 1 is the graph row, the others moved to 2-9.
+
+### Project
+
+**Added**
+
+- `devTools/animation/findSyncMarkers.ts`: the times each foot of a GLB's clips plants, printed as a clip set's sync markers (test quality).
+- The gather's animation types (`devTools/gather/animation.ts`): `*.animGraph.json` (compiled, its problems failing the gather with their paths), `*.clipSet.json` and `*.rig.json` (checked against their imports' animation manifests), their `.schemas/`, the scenes' and characters' closure and the dev index. `devTools/engineImports.test.ts` lists the graph's compile.
+- The animation bench's `graph` path and its tables (`--paths …,graph`).
+- The scene runner's `animationShowcase@graph` variant. The showcase's runner is on the simulation lint's list.
+
+**Changed**
+
+- SBP budgets: the initial 444 → 445 KiB and `assets/index.js` 439 → 441 KiB (the character's motion facts and step events, the graphs' scene hook, `animationShowcase`'s graph, clip sets and JSON character in the scenes' data).
+- The bundle, API and docs baselines are recorded again.
+
 ## 2026-12-10 — p381-p382_animation-foundation (p381 Phases 0-6, p382 Phases 0-7)
 
 The animation epic's foundation (p380's first two children, one branch). p381: the test assets the epic is built and checked on, and the asset pipeline keeping, trimming and describing skins and clips. A humanoid clip library from Quaternius' Universal Animation Library (CC0) and the movement clips it lacks, three humanoid characters on two skeletons, four non-human tests, each rebuilt by a script in a background Blender and checked to play within about a millimetre of its source after encoding. p382: the `animation()` feature plays them. Rigged and animated imports spawn as skinned instances and play through the engine's own pose evaluator (no `AnimationMixer`) behind a small clip player API. A node-animated prop with colliders is posed at the physics steps, so a character can ride it. The `animationShowcase` scene shows every model and the player's features.
