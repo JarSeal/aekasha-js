@@ -595,6 +595,51 @@ borrowed event, the channel table, the debugging tools) and the example's page;
 `kernel/events/CLAUDE.md` completed and its line in the root map; the animation and character
 `CLAUDE.md` files' events; `readme.md`'s Features.
 
+Sections (each stopped for review):
+
+1. **The Events page and `kernel/events/CLAUDE.md`** — done. A Features page, `hub/pages/features/events/`
+   (the Core group, after ECS: every kernel area's page is a Features page; "Docs" above means
+   what it documents), its `intro` (the `exampleEvents` panel) and `guide` (listening, channels
+   and declaring one, emitting, one entity's events, the two clocks, the engine's channels and
+   their moments, a throwing listener, debugging, what it costs, Key APIs); a Hub icon `radio`
+   (Lucide's; the kit's `broadcast` is its own 16 px drawing). `kernel/events/CLAUDE.md`
+   completed: the decisions' rules folded in, its sections `Engine events`, `Event debugging`
+   and `The channel table`, all three in the page's `aek:covers`.
+2. **The example's page** (`hub/pages/examples/events/`): the scene panel with the note that it's
+   the sound feature's example later, the walkthrough over the scene file's regions (`app-channel`,
+   `footprints`, `footstep-sound`, `landings`, `hud-counter`) and the clip set, "Try it"; the
+   Events page's link to it; the scene's Hub image (`exampleEvents.hub.png`).
+3. **The other pages and files:** the Animation page (the notifies' `weight`, `bone`,
+   `notifyId`, the channels), the Characters page (`character.stepEvent`, the wrapper), the
+   Debug suite page (the Events tab, `registerEventChannelDebug`, the test bridge's events), the
+   animation and character `CLAUDE.md` files, `readme.md`'s Features and Debug suite, the root
+   `CLAUDE.md`'s map line.
+4. **Verification:** `yarn hub:build` (no coverage warning for the events sections, no dead
+   link), `yarn test`, lint, `tsc` both, the pages read on `yarn hub:preview`.
+
+As built:
+
+- **Section 1, the Events page** (`hub/pages/features/events/`: Core, `aek:order` 35, icon
+  `radio`, `aek:covers` the three sections): the intro (what a channel is, nothing while unheard,
+  the `exampleEvents` panel; its link to the example's page comes with section 2) and the guide:
+  Listening, Channels (names, looked up once, never at module load) with Declaring your own,
+  Emitting, One entity's events (not removed with its entity), Two clocks (`FRAME`; `STEP`
+  planned, said without the plan's number: a public page), The engine's channels (the table
+  rewritten for a reader, the wrappers), When a listener throws, Debugging (the tab, the
+  recorder, the marks, the profiler's row, the Animation window's last notifies,
+  `registerEventChannelDebug` with an example; the test bridge and the scene runner's counts in
+  `::: dev-only`), What it costs (no size by hand: the Hub's rule; Phase 2's `graph` bench
+  figures with their date and setup), Key APIs, Read more. `kernel/events/CLAUDE.md`: the
+  decisions' rules folded into Engine events (in the kernel and why, names, an emitter's rules,
+  the `STEP` shape for p425, the wrappers, entities per world, no removal with the entity), the
+  Phase 3 list moved into its own `## Event debugging`, the page and the example named; the
+  "Phase 5 completes this file" line gone. **Found:** three `{@link}`s of this branch resolved
+  nowhere on the API pages (`EventTypes.ts`' `getEventChannel` and `onEvent`,
+  `AnimationNotifies.ts`' `getBoneWorldMatrix`: TypeDoc resolves a name in the module's scope);
+  each module now has an `import type` of them, with an `eslint-disable-next-line` naming the
+  reason (lint doesn't count a JSDoc use). `yarn hub:build`: no warning of the branch but the
+  example's missing Hub image (section 2); `yarn test` 7,021; lint clean.
+
 ### Phase 6: Versions
 
 Engine minor, app minor (the example); `CHANGELOG.md`; mark done.

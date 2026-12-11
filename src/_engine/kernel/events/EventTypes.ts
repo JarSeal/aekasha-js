@@ -8,6 +8,8 @@ import type {
   CharacterLocomotionStateEvent,
   CharacterShownStepEvent,
 } from '../../features/character/CharacterTypes';
+// eslint-disable-next-line @typescript-eslint/no-unused-vars -- the JSDoc's {@link}s (TypeDoc resolves a name in scope)
+import type { getEventChannel, onEvent } from './EventChannel';
 
 /**
  * The event channels by name, each name's event type: the engine declares its own here (its

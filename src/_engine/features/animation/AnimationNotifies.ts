@@ -12,6 +12,8 @@ import {
 } from '../../kernel/events/EventChannel';
 import type { EventChannel } from '../../kernel/events/EventTypes';
 import type { ClipNotifyList } from './AnimationTypes';
+// eslint-disable-next-line @typescript-eslint/no-unused-vars -- the JSDoc's {@link} (TypeDoc resolves a name in scope)
+import type { getBoneWorldMatrix } from './AnimationPlayer';
 
 /** A notify of {@link registerClipNotifies}: a name at a time of the clip. */
 export type ClipNotify = {
