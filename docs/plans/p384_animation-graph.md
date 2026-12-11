@@ -1508,6 +1508,21 @@ done). Each merge bumps the minor of every part it touches (p380 D12).
    the CLAUDE.md files, code comments naming the file); the root `CLAUDE.md` and `readme.md` read
    for anything this plan changed that they don't say yet. Then say it's time for the PR.
 
+As built:
+
+- **Step 1:** `yarn verify:baselines` read as the step says: the bundle's five new chunks
+  (`AnimGraphRuntime.js` 17.6 kB, `AnimationEvaluate.js` 5.8, `AnimGraphApi.js` 1.6,
+  `AnimationSceneSpawn.js` 0.4, `AnimGraphSeam.js` 0.2), `AnimationSpawn.js` 8.7 → 3.9 kB (the
+  evaluator moved out), `animationShowcase.js` +1.7 kB (the graph row), `DynamicCharacter.js` and
+  `DynamicCharacterData.js` +0.2 kB each (the motion facts), the main chunk's `app` +1.4 kB; both
+  embeds unchanged. The API's new names on `aekasha/animation`, `aekasha/character`,
+  `aekasha/debug` (the entity window sections) and `aekasha/schemas`; `api.json` also lists
+  `graph/AnimGraphTestRig.ts`' exports (a test helper, as the UI kit's `testing/`). Docs 100 %
+  (graph 0 → 137, animation 123 → 140, character 103 → 111, the dynamic controller 57 → 59, debug
+  278 → 284). No debug code in the production build or either embed. Recorded with `--update
+  --no-build` on the same build; `yarn sbp --profile all --no-build` on it: the diff unchanged,
+  all budgets within (app 64, banner 30, uiKit 43; the app's first download 443.8 kB).
+
 ## Open questions
 
 1. ~~Whether a Transition table's conditions are a string expression or structured JSON.~~ Strings,

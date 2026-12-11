@@ -2,8 +2,8 @@
   "formatVersion": 2,
   "total": {
     "exports": {
-      "documented": 5525,
-      "total": 5525
+      "documented": 5695,
+      "total": 5695
     },
     "members": {
       "documented": 1534,
@@ -13,8 +13,8 @@
   "subtrees": {
     "engine": {
       "exports": {
-        "documented": 4969,
-        "total": 4969
+        "documented": 5139,
+        "total": 5139
       },
       "members": {
         "documented": 1358,
@@ -35,8 +35,8 @@
   "folders": {
     "engine/debug": {
       "exports": {
-        "documented": 278,
-        "total": 278
+        "documented": 284,
+        "total": 284
       },
       "members": {
         "documented": 3,
@@ -63,8 +63,22 @@
     },
     "engine/features/animation": {
       "exports": {
-        "documented": 123,
-        "total": 123
+        "documented": 140,
+        "total": 140
+      },
+      "members": {
+        "documented": 0,
+        "total": 0
+      },
+      "undocumented": {
+        "exports": [],
+        "members": []
+      }
+    },
+    "engine/features/animation/graph": {
+      "exports": {
+        "documented": 137,
+        "total": 137
       },
       "members": {
         "documented": 0,
@@ -77,8 +91,8 @@
     },
     "engine/features/character": {
       "exports": {
-        "documented": 103,
-        "total": 103
+        "documented": 111,
+        "total": 111
       },
       "members": {
         "documented": 4,
@@ -105,8 +119,8 @@
     },
     "engine/features/character/controllers/dynamic": {
       "exports": {
-        "documented": 57,
-        "total": 57
+        "documented": 59,
+        "total": 59
       },
       "members": {
         "documented": 0,
