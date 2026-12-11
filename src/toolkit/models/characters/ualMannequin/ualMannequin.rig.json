@@ -1,4 +1,5 @@
 {
+  "$schema": "../../../../../.schemas/rig.schema.json",
   "id": "ualMannequin",
   "importedAsset": "ualMannequin",
   "roles": {

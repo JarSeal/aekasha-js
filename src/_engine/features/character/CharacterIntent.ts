@@ -1,4 +1,4 @@
-import type { CharacterIntent } from './CharacterTypes';
+import type { CharacterIntent, CharacterLastIntent } from './CharacterTypes';
 
 export type { CharacterIntent } from './CharacterTypes';
 
@@ -19,8 +19,17 @@ export const createIntent = (): CharacterIntent => ({
 });
 
 /** Clears the per-sub-step fields (moves, turn, jump). Controllers call this after their tick
- * has read the intent; `faceYaw`, `run` and `crouch` are kept. */
-export const clearIntentSubStep = (intent: CharacterIntent) => {
+ * has read the intent; `faceYaw`, `run` and `crouch` are kept. With `last` (the state's
+ * `lastIntent`), copies the fields there first, so the step's intent can still be read after it. */
+export const clearIntentSubStep = (intent: CharacterIntent, last?: CharacterLastIntent) => {
+  if (last) {
+    last.moveX = intent.moveX;
+    last.moveZ = intent.moveZ;
+    last.moveForward = intent.moveForward;
+    last.turn = intent.turn;
+    last.run = intent.run;
+    last.crouch = intent.crouch;
+  }
   intent.moveX = 0;
   intent.moveZ = 0;
   intent.moveForward = 0;

@@ -1,0 +1,377 @@
+// The Animation section of the debugger's entity windows (p384 G8, G21; the registry is
+// `debug/EntityWindowSections.ts`): an animated instance's playback controls (pause, slow motion,
+// step, reset, its skeleton), and its graph per layer (the AnimState, the crossfade and the switch
+// in progress, the active AnimStates' and the clips' weights as stacked bars, the sync group's
+// marker, the last row fired, the force) with its Facts, Vars and last notifies, or the clip
+// player's clips. Its rows read the view (`_dbg__AnimationSectionView.ts`) the window's update
+// fills, so a frozen window keeps its moment; the controls act on the instance (G21: they outlive
+// the window, and the Animation tab's row shows them).
+import type {
+  EntityWindowSection,
+  EntityWindowSectionContext,
+  EntityWindowSectionHandle,
+} from '../../../debug/EntityWindowSections';
+import { getInfoRowItem, getNoteItem } from '../../../debug/_dbg__DebugWindowGrid';
+import { ComponentType } from '../../../kernel/ecs/ECSCoreComponents';
+import { createStackedBar, type StackedBar } from '../../../ui/data/graphs/StackedBar';
+import type { GraphPart } from '../../../ui/data/graphs/GraphParts';
+import { createFlash } from '../../../ui/forms/binding/BindingScheduler';
+import type {
+  PropertyGridCustomItem,
+  PropertyGridFieldItem,
+  PropertyGridItem,
+} from '../../../ui/forms/PropertyGridItems';
+import { onAnimationNotify } from '../AnimationNotifies';
+import { pauseAnimation, resumeAnimation } from '../AnimationPlayer';
+import type { AnimationData } from '../AnimationTypes';
+import { ANIM_VALUE_KIND, getAnimGraphRuntime, LAYER_VALUE } from '../graph/AnimGraphSeam';
+import { lwarn } from '../../../utils/Logger';
+import {
+  createAnimationView,
+  formatCurrentState,
+  formatLastRow,
+  formatNotifies,
+  formatPlayerClips,
+  formatStateName,
+  formatStateTime,
+  formatSwitch,
+  formatSync,
+  formatTransition,
+  formatValue,
+  pushViewNotify,
+  updateAnimationView,
+  type AnimationLayerView,
+  type AnimationView,
+} from './_dbg__AnimationSectionView';
+import { toggleAnimGraphTableWindow } from './_dbg__AnimGraphTableWindow';
+import { canShowSkeletons, isSkeletonShown, setSkeletonShown } from './_dbg__SkeletonOverlay';
+import styles from './AnimationSection.module.scss';
+
+/**
+ * The section's id: its folder's open state is saved by it.
+ * @internal
+ */
+export const ANIMATION_SECTION_ID = 'animation';
+/** The debugger's step: one frame at 60 Hz, × the instance's speed */
+const STEP_SECONDS = 1 / 60;
+
+/** A read-only text row, read on the window's refresh */
+const monitor = (label: string, get: () => string, hint?: string): PropertyGridFieldItem => ({
+  label,
+  get,
+  kind: 'monitor',
+  readonly: true,
+  interval: 'refresh',
+  ...(hint ? { hint } : {}),
+});
+
+/** A stacked bar under a caption, its parts read on every refresh into arrays kept per count */
+const getBarItem = (
+  caption: string,
+  readParts: (parts: (count: number) => GraphPart[]) => readonly GraphPart[]
+): PropertyGridCustomItem => ({
+  type: 'custom',
+  build: (container) => {
+    const row = container.add({ class: styles.barRow });
+    row.add({ tag: 'span', class: styles.barCaption, text: caption });
+    let bar: StackedBar | null = null;
+    const byCount: GraphPart[][] = [];
+    const parts = (count: number) => {
+      let list = byCount[count];
+      if (!list) {
+        list = Array.from({ length: count }, () => ({ label: '', value: 0 }));
+        byCount[count] = list;
+      }
+      return list;
+    };
+    const refresh = () => {
+      const next = readParts(parts);
+      if (!bar) {
+        bar = createStackedBar({ parts: next, label: caption, legend: true });
+        row.add(bar.cmp);
+      } else bar.setParts(next);
+    };
+    refresh();
+    return refresh;
+  },
+});
+
+/** Pause, slow motion, step, reset and the skeleton: the instance's, read live */
+const getPlaybackItems = (
+  ctx: EntityWindowSectionContext,
+  data: AnimationData,
+  view: AnimationView
+): PropertyGridItem[] => {
+  const { world, entityId } = ctx;
+  const { player } = data;
+  const canDraw = canShowSkeletons();
+  return [
+    monitor('Status', () =>
+      data.isSimulated
+        ? 'posed at the physics steps'
+        : view.isHidden
+          ? 'skipped while hidden (settles when shown)'
+          : view.paused
+            ? 'paused'
+            : 'posed every frame'
+    ),
+    {
+      label: 'Paused',
+      get: () => player.paused,
+      set: (value: unknown) =>
+        value === true ? pauseAnimation(entityId, world) : resumeAnimation(entityId, world),
+      hint: 'Stops its clips, AnimStates and fades (pauseAnimation)',
+    },
+    {
+      label: 'Speed',
+      kind: 'slider',
+      get: () => player.timeScale,
+      set: (value: unknown) => {
+        const n = Number(value);
+        if (Number.isFinite(n)) player.timeScale = Math.min(1, Math.max(0.1, n));
+      },
+      min: 0.1,
+      max: 1,
+      step: 0.05,
+      unit: '×',
+      disabled: data.isSimulated,
+      hint: "Slow motion: the frame's advance × this, for this instance only",
+    },
+    {
+      type: 'button',
+      title: 'Step one frame',
+      disabled: () => !player.paused || data.isSimulated,
+      onClick: () => {
+        player.stepSeconds = STEP_SECONDS * player.timeScale;
+      },
+    },
+    {
+      type: 'button',
+      title: 'Reset the controls',
+      onClick: () => {
+        player.timeScale = 1;
+        resumeAnimation(entityId, world);
+        const runtime = getAnimGraphRuntime();
+        const graph = data.graph;
+        if (runtime && graph) {
+          for (let l = 0; l < graph.layers.length; l++) runtime.forceState(data, l, -1, false);
+        }
+      },
+    },
+    {
+      label: 'Skeleton',
+      get: () => isSkeletonShown(entityId),
+      set: (value: unknown) => setSkeletonShown(entityId, value === true),
+      disabled: !canDraw,
+      hint: canDraw ? 'Its bones in the skeleton overlay' : 'The skeleton overlay needs lines()',
+    },
+  ];
+};
+
+/** The last row fired, flashing when another fires (not on the build, nor while frozen); its
+ * flash's disposer into `disposers` */
+const getLastRowItem = (
+  ctx: EntityWindowSectionContext,
+  layerView: AnimationLayerView,
+  disposers: (() => void)[]
+): PropertyGridFieldItem => {
+  let shownRow = layerView.lastRow;
+  let flash: (() => void) | null = null;
+  return {
+    ...monitor('Last row', () => {
+      if (layerView.lastRow !== shownRow) {
+        shownRow = layerView.lastRow;
+        if (!ctx.isFrozen()) flash?.();
+      }
+      return formatLastRow(layerView);
+    }),
+    class: styles.flashRow,
+    onCreate: (field) => {
+      const rowFlash = createFlash(field.cmp.elem);
+      flash = rowFlash.flash;
+      disposers.push(rowFlash.dispose);
+    },
+  };
+};
+
+/** Force an AnimState of the layer (any part of a Phrase), held or not, and release it */
+const getForceItems = (data: AnimationData, l: number, view: AnimationLayerView) => {
+  const choice = { state: String(view.layer.entry), hold: true };
+  const options = view.layer.states.map((_, s) => ({
+    label: formatStateName(view.layer, s),
+    value: String(s),
+  }));
+  const force = (state: number, hold: boolean) => {
+    // forceState answers null when it forced (`??` would read that as no runtime)
+    const runtime = getAnimGraphRuntime();
+    const problem = runtime ? runtime.forceState(data, l, state, hold) : 'no graph runtime';
+    if (problem) lwarn(`[Animation] Force: ${problem}`);
+  };
+  return [
+    {
+      label: 'Force',
+      kind: 'select',
+      options,
+      get: () => choice.state,
+      set: (value: unknown) => (choice.state = String(value)),
+    },
+    {
+      label: 'Hold',
+      get: () => choice.hold,
+      set: (value: unknown) => (choice.hold = value === true),
+      hint: "Held, the layer's rows don't run until it's released",
+    },
+    {
+      type: 'button',
+      title: 'Force the AnimState',
+      onClick: () => force(Number(choice.state), choice.hold),
+    },
+    {
+      type: 'button',
+      title: 'Release the hold',
+      disabled: () => !(data.graph?.layers[l]?.values[LAYER_VALUE.HELD] ?? 0),
+      onClick: () => force(-1, false),
+    },
+  ] satisfies PropertyGridItem[];
+};
+
+/** A layer's folder */
+const getLayerFolder = (
+  ctx: EntityWindowSectionContext,
+  data: AnimationData,
+  view: AnimationView,
+  l: number,
+  disposers: (() => void)[]
+): PropertyGridItem => {
+  const layerView = view.layers[l];
+  const graph = view.graph!;
+  const { layer } = layerView;
+  return {
+    type: 'folder',
+    id: `${ANIMATION_SECTION_ID}.layer.${layer.name}`,
+    title: l === 0 ? `Layer: ${layer.name} (base)` : `Layer: ${layer.name}`,
+    items: [
+      monitor('AnimState', () => formatCurrentState(layerView)),
+      monitor('Time in it', () => formatStateTime(layerView)),
+      ...(l > 0 ? [monitor('Weight', () => layerView.layerWeight.toFixed(2))] : []),
+      monitor('Crossfade', () => formatTransition(layerView)),
+      monitor('Switch', () => formatSwitch(layerView)),
+      getBarItem('Active AnimStates', (parts) => {
+        const list = parts(layerView.count);
+        for (let k = 0; k < layerView.count; k++) {
+          list[k].label = formatStateName(layer, layerView.states[k]);
+          list[k].value = layerView.weights[k];
+        }
+        return list;
+      }),
+      getBarItem('Clips (share · clip phase)', (parts) => {
+        const list = parts(layerView.clipCount);
+        for (let c = 0; c < layerView.clipCount; c++) {
+          list[c].label = `${layerView.clipNames[c]} · ${layerView.clipPhases[c].toFixed(2)}`;
+          list[c].value = layerView.clipShares[c];
+        }
+        return list;
+      }),
+      monitor('Sync', () => formatSync(layerView, graph)),
+      getLastRowItem(ctx, layerView, disposers),
+      ...getForceItems(data, l, layerView),
+    ],
+  };
+};
+
+/** The Facts' and the Vars' folders: a row each */
+const getValueFolders = (view: AnimationView): PropertyGridItem[] => {
+  const { graph } = view.graph!;
+  const facts: PropertyGridItem[] = [];
+  const vars: PropertyGridItem[] = [];
+  graph.valueNames.forEach((name, slot) => {
+    if (graph.valueKinds[slot] === ANIM_VALUE_KIND.BUILTIN) return;
+    (slot < graph.factCount ? facts : vars).push(monitor(name, () => formatValue(view, slot)));
+  });
+  return [
+    {
+      type: 'folder',
+      id: `${ANIMATION_SECTION_ID}.facts`,
+      title: `Facts (${facts.length})`,
+      items: facts.length ? facts : [getNoteItem('The graph declares no Facts.')],
+    },
+    {
+      type: 'folder',
+      id: `${ANIMATION_SECTION_ID}.vars`,
+      title: `Vars (${vars.length})`,
+      items: vars.length ? vars : [getNoteItem('The graph declares no Vars.')],
+    },
+  ];
+};
+
+/** The graph's name: an asset's id or name, else 'code' */
+const getGraphName = (view: AnimationView) => {
+  const def = view.graph!.graph.def as { id?: string; name?: string };
+  return def.name ?? def.id ?? '(defined in code)';
+};
+
+const buildAnimationSection = (ctx: EntityWindowSectionContext): EntityWindowSectionHandle => {
+  const { world, entityId } = ctx;
+  const data = world.getComponent(entityId, ComponentType.ANIMATION)!;
+  const view = createAnimationView(data);
+  const removeNotifyListener = onAnimationNotify((event) => {
+    if (event.entityId === entityId) {
+      pushViewNotify(view, event.notify, event.clip, performance.now());
+    }
+  });
+  const disposers: (() => void)[] = [removeNotifyListener];
+  const items: PropertyGridItem[] = [...getPlaybackItems(ctx, data, view)];
+  if (view.graph) {
+    const graph = view.graph;
+    items.push(
+      getInfoRowItem('Graph', getGraphName(view)),
+      monitor('Clip sets', () =>
+        graph.clipSets.length ? graph.clipSets.map((set) => set.name).join(' < ') : 'none'
+      ),
+      {
+        type: 'button',
+        title: 'Transition table…',
+        onClick: () => toggleAnimGraphTableWindow(entityId, getGraphName(view)),
+      },
+      ...view.layers.map((_, l) => getLayerFolder(ctx, data, view, l, disposers)),
+      ...getValueFolders(view)
+    );
+  } else {
+    items.push({ ...monitor('Clips', () => formatPlayerClips(view)), multiline: true, rows: 4 });
+  }
+  items.push({
+    type: 'folder',
+    id: `${ANIMATION_SECTION_ID}.notifies`,
+    title: 'Last notifies',
+    items: [
+      {
+        ...monitor('Notifies', () => formatNotifies(view, performance.now())),
+        multiline: true,
+        rows: 4,
+      },
+    ],
+  });
+  return {
+    items,
+    update: () => updateAnimationView(view),
+    // A graph set, cleared or replaced: its folders are another graph's
+    needsRebuild: () =>
+      (world.getComponent(entityId, ComponentType.ANIMATION)?.graph ?? null) !== view.graph,
+    dispose: () => {
+      for (const dispose of disposers) dispose();
+    },
+  };
+};
+
+/**
+ * The Animation section: shown in the windows of an entity with `ANIMATION` (an animated
+ * instance's root).
+ * @internal
+ */
+export const animationSection: EntityWindowSection = {
+  id: ANIMATION_SECTION_ID,
+  title: 'Animation',
+  order: 10,
+  appliesTo: (world, entityId) => world.hasComponent(entityId, ComponentType.ANIMATION),
+  build: buildAnimationSection,
+};

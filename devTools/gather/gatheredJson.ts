@@ -5,8 +5,10 @@
 import path from 'path';
 import type z from 'zod';
 import {
+  AnimGraphAssetSchema,
   CameraAssetSchema,
   CharacterAssetSchema,
+  ClipSetAssetSchema,
   DecalSetAssetSchema,
   FogAssetSchema,
   FontAssetSchema,
@@ -17,6 +19,7 @@ import {
   LightAssetSchema,
   MergeMaterialAssetSchema,
   PostFxAssetSchema,
+  RigAssetSchema,
   SkyBoxAssetSchema,
   TextureArrayAssetSchema,
   TextureAssetSchema,
@@ -55,6 +58,9 @@ export const GATHERED_SUFFIXES = {
   font: '.font.json',
   inputMap: '.inputMap.json',
   character: '.character.json',
+  animGraph: '.animGraph.json',
+  clipSet: '.clipSet.json',
+  rig: '.rig.json',
 } as const;
 
 /** A gathered JSON's type, by its suffix */
@@ -86,6 +92,9 @@ const GATHERED_SCHEMAS: Record<GatheredJsonType, z.ZodType> = {
   font: FontAssetSchema,
   inputMap: InputMapAssetSchema,
   character: CharacterAssetSchema,
+  animGraph: AnimGraphAssetSchema,
+  clipSet: ClipSetAssetSchema,
+  rig: RigAssetSchema,
 };
 
 // The gathered types without per-scene `__saveData`
@@ -100,6 +109,9 @@ const TYPES_WITHOUT_SAVE_DATA = new Set<GatheredJsonType>([
   'decalSet',
   'font',
   'inputMap',
+  'animGraph',
+  'clipSet',
+  'rig',
 ]);
 
 /** A file's gathered type by its name, or undefined when it isn't one */
@@ -123,8 +135,11 @@ export const getIdFromFileName = (filePath: string, type: GatheredJsonType) =>
 type ZodIssue = z.ZodError['issues'][number];
 
 /** A union's "Invalid input" says nothing: when exactly one branch got past its type check (eg.
- * `optimize`'s object, not its `false`), its own issues are the ones to show. Nor does a record's
- * "Invalid key in record": the key's own issues are shown instead. */
+ * `optimize`'s object, not its `false`), its own issues are the ones to show. Among strict
+ * objects told apart by their keys (a clip set's slot: `{ importId, name }`, `{ clip }`,
+ * `{ variants }`), the branches with a key they don't know at their root are mismatches too, when
+ * another has none. Nor does a record's "Invalid key in record": the key's own issues are shown
+ * instead. */
 export const expandUnionIssues = (issues: ZodIssue[]): ZodIssue[] =>
   issues.flatMap((issue) => {
     if (issue.code === 'invalid_key') {
@@ -138,7 +153,11 @@ export const expandUnionIssues = (issues: ZodIssue[]): ZodIssue[] =>
       (!branchIssue.path.length &&
         (branchIssue.code === 'invalid_type' || branchIssue.code === 'invalid_value')) ||
       (branchIssue.code === 'invalid_union' && 'discriminator' in branchIssue);
-    const branches = issue.errors.filter((branch) => !branch.every(isTypeMismatch));
+    const typed = issue.errors.filter((branch) => !branch.every(isTypeMismatch));
+    const hasUnknownKey = (branch: ZodIssue[]) =>
+      branch.some(({ code, path: p }) => code === 'unrecognized_keys' && !p.length);
+    const keyed = typed.filter((branch) => !hasUnknownKey(branch));
+    const branches = keyed.length ? keyed : typed;
     // Branches that fail the same way (an unknown key of a field they share) are one
     const toKey = (branch: ZodIssue[]) =>
       JSON.stringify(branch.map(({ path: p, message }) => [p, message]));

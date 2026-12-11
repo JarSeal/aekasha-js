@@ -116,6 +116,12 @@
     "characters": {
       "$ref": "#/definitions/__schema1011"
     },
+    "animGraphs": {
+      "$ref": "#/definitions/__schema1190"
+    },
+    "clipSets": {
+      "$ref": "#/definitions/__schema1193"
+    },
     "id": {
       "type": "string",
       "description": "The scene id: it keys the scene's save data, its saved state and ?startScene=."
@@ -135,7 +141,7 @@
       "description": "Per scene id, its save entries, newest first: the gatherer applies only the first, over the asset. Written by the debugger and the dev files.",
       "allOf": [
         {
-          "$ref": "#/definitions/__schema1185"
+          "$ref": "#/definitions/__schema1196"
         }
       ]
     }
@@ -12271,13 +12277,13 @@
           "$ref": "#/definitions/__schema1016"
         },
         "position": {
-          "$ref": "#/definitions/__schema1181"
+          "$ref": "#/definitions/__schema1186"
         },
         "rotation": {
-          "$ref": "#/definitions/__schema1182"
+          "$ref": "#/definitions/__schema1187"
         },
         "brain": {
-          "$ref": "#/definitions/__schema1183"
+          "$ref": "#/definitions/__schema1188"
         }
       },
       "required": [
@@ -12338,6 +12344,9 @@
         },
         "worldBounds": {
           "$ref": "#/definitions/__schema1180"
+        },
+        "animation": {
+          "$ref": "#/definitions/__schema1181"
         }
       },
       "required": [
@@ -14018,23 +14027,28 @@
       ]
     },
     "__schema1181": {
-      "description": "Where the character starts. Default: the origin.",
-      "allOf": [
-        {
-          "$ref": "#/definitions/__schema32"
+      "type": "object",
+      "properties": {
+        "graph": {
+          "$ref": "#/definitions/__schema1182"
+        },
+        "clipSets": {
+          "$ref": "#/definitions/__schema1183"
         }
-      ]
+      },
+      "required": [
+        "graph"
+      ],
+      "additionalProperties": false,
+      "description": "The character's animation graph and clip sets: its visual (an imported asset) is posed by the graph, its Facts filled by the character's state."
     },
     "__schema1182": {
-      "description": "Its starting rotation, Euler angles in radians (XYZ order): usually its yaw (y) alone.",
-      "allOf": [
-        {
-          "$ref": "#/definitions/__schema32"
-        }
-      ]
+      "type": "string",
+      "minLength": 1,
+      "description": "The animation graph's id (*.animGraph.json) that drives the visual."
     },
     "__schema1183": {
-      "description": "A brain in place of the asset's, whole (null: none, code drives the character through its intent).",
+      "description": "Clip set ids (*.clipSet.json) filling the graph's slots, in priority order (the last over the others); each set's name is its id (setAnimationClipSet).",
       "allOf": [
         {
           "$ref": "#/definitions/__schema1184"
@@ -14042,6 +14056,40 @@
       ]
     },
     "__schema1184": {
+      "type": "array",
+      "items": {
+        "$ref": "#/definitions/__schema1185"
+      }
+    },
+    "__schema1185": {
+      "type": "string",
+      "minLength": 1
+    },
+    "__schema1186": {
+      "description": "Where the character starts. Default: the origin.",
+      "allOf": [
+        {
+          "$ref": "#/definitions/__schema32"
+        }
+      ]
+    },
+    "__schema1187": {
+      "description": "Its starting rotation, Euler angles in radians (XYZ order): usually its yaw (y) alone.",
+      "allOf": [
+        {
+          "$ref": "#/definitions/__schema32"
+        }
+      ]
+    },
+    "__schema1188": {
+      "description": "A brain in place of the asset's, whole (null: none, code drives the character through its intent).",
+      "allOf": [
+        {
+          "$ref": "#/definitions/__schema1189"
+        }
+      ]
+    },
+    "__schema1189": {
       "anyOf": [
         {
           "$ref": "#/definitions/__schema1113"
@@ -14051,7 +14099,43 @@
         }
       ]
     },
-    "__schema1185": {
+    "__schema1190": {
+      "description": "Animation graph ids (*.animGraph.json) the scene's code names (setAnimationGraphAsync), each once; its characters' are added.",
+      "allOf": [
+        {
+          "$ref": "#/definitions/__schema1191"
+        }
+      ]
+    },
+    "__schema1191": {
+      "type": "array",
+      "items": {
+        "$ref": "#/definitions/__schema1192"
+      }
+    },
+    "__schema1192": {
+      "type": "string",
+      "minLength": 1
+    },
+    "__schema1193": {
+      "description": "Clip set ids (*.clipSet.json) the scene's code names (setAnimationGraphAsync, setAnimationClipSet), each once; its characters' are added.",
+      "allOf": [
+        {
+          "$ref": "#/definitions/__schema1194"
+        }
+      ]
+    },
+    "__schema1194": {
+      "type": "array",
+      "items": {
+        "$ref": "#/definitions/__schema1195"
+      }
+    },
+    "__schema1195": {
+      "type": "string",
+      "minLength": 1
+    },
+    "__schema1196": {
       "type": "object",
       "propertyNames": {
         "type": "string"
@@ -14181,6 +14265,12 @@
             },
             "characters": {
               "$ref": "#/definitions/__schema1011"
+            },
+            "animGraphs": {
+              "$ref": "#/definitions/__schema1190"
+            },
+            "clipSets": {
+              "$ref": "#/definitions/__schema1193"
             }
           },
           "additionalProperties": false

@@ -145,6 +145,11 @@ const runGather = (ctx: GatherContext, opts: GatherOptions, outDir: string): Gat
           // Each character file's with its `__sourcePath`: the debugger's save source finds the
           // file there (p846 D4)
           characters: reg.characters,
+          // Each file's with its `__sourcePath` (p384 G18): the debugger's views and p387's
+          // editor; the runtime resolves ids in the scene's own lists only
+          animGraphs: reg.animGraphs,
+          clipSets: reg.clipSets,
+          rigs: reg.rigs,
           // A row per gathered file, the types without a section too (p842 D5): the debugger's
           // id pickers, id checks and file links
           [DEV_INDEX_KEY]: buildDevIndex(ctx, reg),

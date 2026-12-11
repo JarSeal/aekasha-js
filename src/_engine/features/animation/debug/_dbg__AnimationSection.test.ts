@@ -1,0 +1,232 @@
+import { afterEach, beforeAll, beforeEach, describe, expect, test, vi } from 'vitest';
+import { stubKitDomAsync } from '../../../ui/testing/KitDom';
+import type { CMPHandle } from '../../../ui/core/CMPTypes';
+import { initEnvironment } from '../../../kernel/config/Config';
+import { DEFAULT_ECS_WORLD_ID, ECSWorld } from '../../../kernel/ecs/ECS';
+import { ComponentType } from '../../../kernel/ecs/ECSCoreComponents';
+import { createDebugWindowGrid } from '../../../debug/_dbg__DebugWindowGrid';
+import {
+  createEntityWindowSections,
+  type EntityWindowSectionsHost,
+} from '../../../debug/_dbg__EntityWindowSections';
+import { registerEntityWindowSection } from '../../../debug/EntityWindowSections';
+import { _getEntityWindowOpener, registerEntityWindowOpener } from '../../../debug/Profiler';
+import { playClip } from '../AnimationPlayer';
+import { animationSystem, getAnimationInstances, setAnimationRuntime } from '../AnimationSystem';
+import type { AnimationData } from '../AnimationTypes';
+import {
+  clearAnimationGraph,
+  defineAnimGraph,
+  setAnimationFact,
+  setAnimationGraphAsync,
+} from '../graph/AnimGraphApi';
+import { LAYER_VALUE } from '../graph/AnimGraphSeam';
+import {
+  createGraphTestInstance,
+  GRAPH_TEST_CLIPS,
+  graphTestRuntime,
+} from '../graph/AnimGraphTestRig';
+import { registerAnimationInstanceWindow } from './_dbg__AnimationInstanceWindow';
+import { animationSection } from './_dbg__AnimationSection';
+import { createAnimationView, formatNotifies, pushViewNotify } from './_dbg__AnimationSectionView';
+
+// p384 G8, G21, G22: the Animation section in an entity window, its rows from the view the
+// window's update reads, its controls on the instance, and the instance window's opener
+
+const world = new ECSWorld({ id: DEFAULT_ECS_WORLD_ID, maxEntities: 32 });
+let entityId = -1;
+let data: AnimationData;
+const removers: (() => void)[] = [];
+const built: CMPHandle[] = [];
+
+beforeAll(async () => {
+  await stubKitDomAsync();
+  initEnvironment({ search: '?isDebug=true', env: { VITE_APP_ENV: 'development' } });
+});
+
+beforeEach(() => {
+  setAnimationRuntime(graphTestRuntime);
+  ({ id: entityId, instance: data } = createGraphTestInstance(world));
+  removers.push(registerEntityWindowSection(animationSection));
+});
+
+afterEach(() => {
+  for (const remove of removers.splice(0)) remove();
+  for (const cmp of built.splice(0)) cmp.remove();
+  world.deleteEntity(entityId);
+  getAnimationInstances(world).entityIds.length = 0;
+  getAnimationInstances(world).data.length = 0;
+});
+
+const run = (frames: number, dt = 0.1) => {
+  for (let i = 0; i < frames; i++) animationSystem(world, dt);
+};
+
+const GRAPH = defineAnimGraph({
+  facts: { speed: { type: 'NUMBER', default: 0 } },
+  vars: { walked: { type: 'BOOL', initial: false } },
+  layers: [
+    {
+      name: 'base',
+      entry: 'idle',
+      states: [
+        { name: 'idle', motion: { slot: 'idle' } },
+        { name: 'walk', motion: { slot: 'walk' }, onEnter: { walked: true } },
+      ],
+      transitions: [
+        { from: 'idle', to: 'walk', when: 'speed > 0.5', duration: 0.4 },
+        { from: 'walk', to: 'idle', when: 'speed <= 0.5', duration: 0 },
+      ],
+    },
+  ],
+});
+
+/** A window's sections for the instance, in the document as a window's grid */
+const openSections = () => {
+  const host = createEntityWindowSections({ world, entityId, windowId: 'test' });
+  const grid = createDebugWindowGrid({ items: host.items, onRemove: host.dispose });
+  built.push(grid.cmp);
+  document.body.append(grid.cmp.elem);
+  /** The window's update: the sections' updates, then the grid's refresh */
+  const update = (window: EntityWindowSectionsHost = host) => {
+    const rebuild = window.update();
+    grid.grid.refresh();
+    return rebuild;
+  };
+  return { host, root: grid.cmp.elem, update };
+};
+
+const getField = (root: HTMLElement, label: string) => {
+  const field = [...root.querySelectorAll<HTMLElement>('.aekField')].find(
+    (elem) => elem.querySelector('.aekField__label')?.textContent === label
+  );
+  if (!field) throw new Error(`No field "${label}"`);
+  return field;
+};
+/** A monitor's text: a line's, or a multi-line one's text area's */
+const getText = (root: HTMLElement, label: string) => {
+  const field = getField(root, label);
+  const area = field.querySelector<HTMLTextAreaElement>('textarea.aekMonitor__text');
+  return area ? area.value : field.querySelector('.aekMonitor__value')?.textContent;
+};
+const getButton = (root: HTMLElement, text: string) =>
+  [...root.querySelectorAll<HTMLButtonElement>('button')].find((b) => b.textContent === text)!;
+
+const attach = async () => {
+  expect(await setAnimationGraphAsync(entityId, GRAPH, { clips: GRAPH_TEST_CLIPS })).toBe(true);
+  run(1);
+};
+
+describe('the Animation section', () => {
+  test("a graph's layer, its crossfade, its last row, its Facts and Vars, from the update", async () => {
+    await attach();
+    const { root, update } = openSections();
+    expect(getText(root, 'AnimState')).toBe('idle');
+    expect(getText(root, 'Crossfade')).toBe('none');
+    expect(getText(root, 'Last row')).toBe('none yet');
+    expect(getText(root, 'speed')).toBe('0.000');
+    expect(getText(root, 'walked')).toBe('false');
+    expect(root.querySelectorAll('.aekStackedBar')).toHaveLength(2);
+
+    setAnimationFact(entityId, 'speed', 1);
+    run(2);
+    update();
+    expect(getText(root, 'AnimState')).toBe('walk');
+    expect(getText(root, 'Crossfade')).toMatch(/^idle → walk, 25 %, 0\.30 s left$/);
+    expect(getText(root, 'Last row')).toBe("#0 idle → walk, CROSSFADE 0.4 s, when 'speed > 0.5'");
+    expect(getField(root, 'Last row').hasAttribute('data-flash')).toBe(true);
+    expect(getText(root, 'speed')).toBe('1.000');
+    expect(getText(root, 'walked')).toBe('true');
+  });
+
+  test("frozen, the rows keep the update's moment", async () => {
+    await attach();
+    const { host, root, update } = openSections();
+    host.setFrozen(true);
+    setAnimationFact(entityId, 'speed', 1);
+    run(2);
+    update();
+    expect(getText(root, 'AnimState')).toBe('idle');
+    host.setFrozen(false);
+    update();
+    expect(getText(root, 'AnimState')).toBe('walk');
+  });
+
+  test('the controls act on the instance: pause, step, force with a hold, reset', async () => {
+    await attach();
+    const { root, update } = openSections();
+    const step = getButton(root, 'Step one frame');
+    expect(step.getAttribute('aria-disabled') ?? String(step.disabled)).toBe('true');
+    getField(root, 'Paused').querySelector('input')!.click();
+    expect(data.player.paused).toBe(true);
+    update();
+    data.player.timeScale = 0.5;
+    getButton(root, 'Step one frame').click();
+    expect(data.player.stepSeconds).toBeCloseTo(0.5 / 60);
+
+    // The entry (idle) forced and held: the speed's row waits. A force that worked logs nothing
+    // (its null answer once read as "no graph runtime")
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => undefined);
+    getButton(root, 'Force the AnimState').click();
+    expect(warn).not.toHaveBeenCalled();
+    warn.mockRestore();
+    expect(data.graph!.layers[0].values[LAYER_VALUE.HELD]).toBe(1);
+    setAnimationFact(entityId, 'speed', 1);
+    run(2);
+    update();
+    expect(getText(root, 'AnimState')).toBe('idle · held');
+
+    getButton(root, 'Reset the controls').click();
+    expect(data.player.paused).toBe(false);
+    expect(data.player.timeScale).toBe(1);
+    expect(data.graph!.layers[0].values[LAYER_VALUE.HELD]).toBe(0);
+    run(1);
+    update();
+    expect(getText(root, 'AnimState')).toBe('walk');
+  });
+
+  test("asks for a rebuild when the graph goes, and shows the clip player's clips then", async () => {
+    await attach();
+    const { update } = openSections();
+    expect(update()).toBe(false);
+    clearAnimationGraph(entityId);
+    expect(update()).toBe(true);
+
+    expect(playClip(entityId, 'walk')).toBe(true);
+    run(1);
+    const player = openSections();
+    expect(getText(player.root, 'Clips')).toMatch(/^walk 1\.00 · 0\.10 \/ 1\.00 s$/);
+    expect(getText(player.root, 'Status')).toBe('posed every frame');
+  });
+
+  test('the notifies ring: the newest first, its oldest overwritten', () => {
+    const view = createAnimationView(data);
+    expect(formatNotifies(view, 0)).toBe('none yet');
+    for (let i = 0; i < 10; i++) pushViewNotify(view, `n${i}`, 'walk', i * 100);
+    const lines = formatNotifies(view, 1000).split('\n');
+    expect(lines).toHaveLength(8);
+    expect(lines[0]).toBe('n9 (walk) 0.1 s ago');
+    expect(lines[7]).toBe('n2 (walk) 0.8 s ago');
+  });
+});
+
+describe('the animated instance window', () => {
+  test("opens for an animated instance, after a character's window", () => {
+    registerAnimationInstanceWindow();
+    expect(_getEntityWindowOpener(world, entityId)?.id).toBe('animationInstance');
+    registerEntityWindowOpener({
+      id: 'testCharacter',
+      label: 'Character',
+      priority: 10,
+      canOpen: (w, id) => w.hasComponent(id, ComponentType.ANIMATION),
+      toggle: () => undefined,
+    });
+    expect(_getEntityWindowOpener(world, entityId)?.id).toBe('testCharacter');
+    registerEntityWindowOpener({
+      id: 'testCharacter',
+      label: 'Character',
+      canOpen: () => false,
+      toggle: () => undefined,
+    });
+  });
+});

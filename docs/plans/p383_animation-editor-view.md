@@ -1,9 +1,8 @@
 Status: draft | not-implemented
 Category: Debugger, Animation
 Epic: p380_animation-epic.md
-Blocked by: p384_animation-graph.md (its Phases 5-6: masks, blend spaces, the graph)
 Blocks: p387_animation-graph-editing.md (the view it adds the editing to)
-Related: `src/_engine/debug/editors/CLAUDE.md` (the material editor: `createViewCamera`, `createEditorDrawer`, the selector, undo), `src/_engine/kernel/render/CLAUDE.md`'s Views (`registerView`, the suspended scene), `src/_engine/ui/CLAUDE.md` (the kit; writing a component), `src/_engine/debug/CLAUDE.md` (save sources, debug keys, the test bridge), `hub/CLAUDE.md` (the component library page)
+Related: _DONE_p384_animation-graph.md (the clip set JSON it saves into; the masks, blend spaces and graph it shows), `src/_engine/debug/editors/CLAUDE.md` (the material editor: `createViewCamera`, `createEditorDrawer`, the selector, undo), `src/_engine/kernel/render/CLAUDE.md`'s Views (`registerView`, the suspended scene), `src/_engine/ui/CLAUDE.md` (the kit; writing a component), `src/_engine/debug/CLAUDE.md` (save sources, debug keys, the test bridge), `hub/CLAUDE.md` (the component library page)
 
 # The Animation Editor View
 
@@ -65,9 +64,16 @@ it slots in.
   range. Useful later for the sequencer (p426) and particles.
 - **V3. Edits are data edits** to a clip set's or rig's JSON through the dev file server, with undo
   and a save source, as the material editor's. Nothing is written into a GLB.
-- **V4. A live link from the game, one way:** the Character state window's "Open in animation
-  editor" (p384) opens the view on that character's model, its current clips and its Facts as the
+- **V4. A live link from the game, one way:** "Open in animation editor" in the entity windows of
+  an animated instance (the Character state window, the animated instance window: p384's Animation
+  section) opens the view on that instance's model, its current clips and its Facts as the
   sandbox's start. The scene is suspended meanwhile, so the view shows a copy, never the live one.
+  The button comes through p384's entity window section registry (`registerEntityWindowSection` on
+  `aekasha/debug`, `src/_engine/debug/CLAUDE.md`'s Entity window sections): a section of its own
+  registered by the editor's debug module, `appliesTo` the entity's `ANIMATION`, its order right
+  after the Animation section's (10), so neither the Animation section nor the windows change. A
+  registry section is a folder of its own; if the button belongs inside the Animation section's
+  Playback folder instead, that section grows an extension point then.
 
 ## Phases
 
@@ -96,7 +102,7 @@ densities.
    speed and turn curves in a chart under the timeline.
 4. Two clips at once: a crossfade preview with its duration, so a transition can be judged.
 
-### Phase 4: Clip metadata, saving, undo
+### Phase 4: Clip metadata, saving, undo (after p384's Phase 4)
 
 The clip's fields (p380 D5): loop, speed, root motion mode, tags; sync markers and notifies on the
 timeline's lanes (add, drag, rename, delete); an "auto markers" action placing foot-down markers

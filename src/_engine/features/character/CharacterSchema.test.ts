@@ -138,6 +138,34 @@ describe('CharacterAssetSchema', () => {
       })
     ).toEqual([]);
   });
+
+  it('takes an animation graph and clip sets by id, each set once (p384 G19)', () => {
+    const asset = (animation: unknown) => ({
+      controller: { kind: 'DYNAMIC_CHARACTER' },
+      visual: { mesh: 'aekashaMannequin' },
+      animation,
+    });
+    expect(getIssues(asset({ graph: 'walkRun', clipSets: ['base', 'tired'] }))).toEqual([]);
+    expect(getIssues(asset({ graph: 'walkRun' }))).toEqual([]);
+    expect(getIssues(asset({ clipSets: ['base'] }))).toEqual([
+      'animation.graph: Invalid input: expected string, received undefined',
+    ]);
+    expect(getIssues(asset({ graph: 'walkRun', clipSets: ['base', 'base'] }))).toEqual([
+      "animation.clipSets.1: The clip set 'base' is listed more than once.",
+    ]);
+    // Inline in a scene, and in a save entry
+    expect(
+      characterSchemaPart.scene.characters.safeParse([
+        { id: 'a', character: asset({ graph: 'walkRun' }) },
+      ]).success
+    ).toBe(true);
+    expect(
+      getIssues({
+        ...asset({ graph: 'walkRun' }),
+        __saveData: { sceneA: [{ animation: { graph: 'other' }, __meta: { date: 1 } }] },
+      })
+    ).toEqual([]);
+  });
 });
 
 describe('applyCharacterSaveEntry (p846 Phase 3)', () => {
@@ -191,6 +219,13 @@ describe('applyCharacterSaveEntry (p846 Phase 3)', () => {
         brain: { kind: 'WORLD_FIXED', params: { releaseGraceMs: 0 } },
       }).brain
     ).toEqual({ kind: 'WORLD_FIXED', params: { bindings: 'default', releaseGraceMs: 0 } });
+  });
+
+  it('replaces the animation whole (p384 G19)', () => {
+    const animated = { ...character, animation: { graph: 'walkRun', clipSets: ['base', 'tired'] } };
+    expect(applyCharacterSaveEntry(animated, { animation: { graph: 'other' } }).animation).toEqual({
+      graph: 'other',
+    });
   });
 
   it('replaces a controller or brain of another kind whole', () => {

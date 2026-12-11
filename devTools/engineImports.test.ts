@@ -178,6 +178,10 @@ const ALLOWED_MODULES: Record<string, AllowedModule> = {
     reason:
       'a GLB’s animation manifest (its skeletons and clips), which the asset pipeline writes into its lock entry and the development data; internal, so off `aekasha/schemas` (p382 Phase 6)',
   },
+  'src/_engine/features/animation/graph/AnimGraphCompile.ts': {
+    reason:
+      'an animation graph’s compile, which the gather runs on each `*.animGraph.json` so its problems fail the gather with their paths (p384 G18); it imports only the graph folder’s condition, blend space and Phrase modules and the seam’s constants',
+  },
   'src/_engine/features/lod/LodSimplify.ts': {
     packages: ['three', 'meshoptimizer'],
     reason: 'a GLB’s prebuilt chain comes from the runtime’s own simplifier',

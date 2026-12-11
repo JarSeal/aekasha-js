@@ -546,8 +546,8 @@ export const readPhysicsPresentationAdvance = (world: ECSWorld, out: Float64Arra
 /**
  * Physics' shown step clock (`kernel/loop/PresentationClock.ts`' step source): the clock, in fixed
  * steps, the poses `world` shows were evaluated at this frame (its render clock, or the stepper's
- * clock without interpolation, where the newest snapshot is shown), or null while physics doesn't
- * step. Read after `physicsInterpolationSystem` (`APP_RENDER_SYNC`, `POSE_PRODUCERS`).
+ * clock without interpolation, where the newest snapshot is shown), and with room in `out` a step's
+ * length in seconds, or nothing (false) while physics doesn't step. Read after `physicsInterpolationSystem` (`APP_RENDER_SYNC`, `POSE_PRODUCERS`).
  * @internal
  */
 export const readPhysicsShownStep = (world: ECSWorld, out: Float64Array) => {
@@ -556,5 +556,6 @@ export const readPhysicsShownStep = (world: ECSWorld, out: Float64Array) => {
   const { shownClock } = getWorldInterpolationState(world);
   if (Number.isNaN(shownClock)) return false;
   out[0] = shownClock;
+  if (out.length > 1) out[1] = physicsState.timestepRatio;
   return true;
 };

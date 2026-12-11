@@ -234,6 +234,78 @@ export type LocomotionStateListener = (
   character: CharacterObject
 ) => void;
 
+/** The intent's fields a controller's tick read in its last step, before it cleared the
+ * per-sub-step ones: as written (a move not yet clamped to length 1, `moveForward` along the facing
+ * after that step's turn). */
+export type CharacterLastIntent = Pick<
+  CharacterIntent,
+  'moveX' | 'moveZ' | 'moveForward' | 'turn' | 'run' | 'crouch'
+>;
+
+/**
+ * What happened to a character in a step (a {@link CharacterStepEvent}'s type):
+ * - `TAKE_OFF`: a jump, in the step it was applied (the body leaves the ground a step or more
+ *   later).
+ * - `LAND`: the floor sensor touched the ground in `JUMP` or `FALL` (not while still rising in a
+ *   jump), with or without a move, a hard landing that tumbles too; a step down shorter than the
+ *   controller's fall state delay isn't one.
+ * - `STATE_ENTERED`: the locomotion state changed.
+ * - `NONE`: a slot nothing was written to yet.
+ */
+export type CharacterStepEventType = 'NONE' | 'TAKE_OFF' | 'LAND' | 'STATE_ENTERED';
+
+/** One event of a character's step event ring ({@link CharacterStepEvents}): an item mutated in
+ * place, so read its fields, never keep it. */
+export type CharacterStepEvent = {
+  /** What happened. */
+  type: CharacterStepEventType;
+  /** The physics sub-step it happened in (`getPhysicsSubStepIndex`): the snapshot stamped
+   * `step + 1` is the first to show it. */
+  step: number;
+  /** The vertical speed (m/s, up positive): a `TAKE_OFF`'s, set by the jump; a `LAND`'s, the
+   * body's before the touch (below 0); 0 for a `STATE_ENTERED`. */
+  verticalSpeed: number;
+  /** A `STATE_ENTERED`'s new locomotion state; the state at the time for the others. */
+  state: LocomotionState;
+};
+
+/**
+ * A character's last step events, a ring of preallocated items written by its controller's tick,
+ * so a reader at render time sees what happened between two frames (a one-step jump, a
+ * landing's speed). Item `seq` (0 for the first event ever pushed) is
+ * `items[seq % items.length]` while `seq >= written - items.length`: a reader keeps the `written`
+ * it read up to and reads from there, or through `getCharacterStepEvent`, which says when an item
+ * was overwritten (more events than the ring holds since the last read, eg. in a long frame).
+ */
+export type CharacterStepEvents = {
+  /** How many events were ever pushed. */
+  written: number;
+  /** The ring's items, each mutated in place. */
+  readonly items: readonly CharacterStepEvent[];
+};
+
+/**
+ * The facts a character controller's `state` gives the animation graph (and any reader at render
+ * time), on top of its locomotion state: what the controller's step saw that the body's pose
+ * doesn't keep. The intent's moves and turn are cleared after every step, so they read zero at
+ * render time; a jump's step and a landing's speed happen between frames. `DynamicCharacterState`
+ * has them all.
+ */
+export type CharacterMotionFacts = {
+  /** What the body is doing (see {@link LocomotionState}). */
+  locomotionState: LocomotionState;
+  /** The physics sub-step `locomotionState` last changed in (-1 before the first change). */
+  locomotionStateStep: number;
+  /** The intent as the last step read it. */
+  lastIntent: CharacterLastIntent;
+  /** The last step events: take-offs, landings, locomotion state changes. */
+  events: CharacterStepEvents;
+  /** How fast the character turns by itself (rad/s, positive left, counter-clockwise from above):
+   * the controller's own turn per step (a turn input, a yaw to face, the move direction), not a
+   * moving platform's spin, smoothed over about 0.1 s. */
+  yawRate: number;
+};
+
 /**
  * Who moves the character's body:
  * - `CONTROLLED`: the controller (velocities, turning, upright rotation lock).

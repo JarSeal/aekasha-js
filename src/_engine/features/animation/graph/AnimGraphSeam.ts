@@ -1,0 +1,200 @@
+// The animation graph's runtime seam (p384 Phase 2, G10): an instance's graph state, and the
+// runtime (`AnimGraphRuntime.ts`, a lazy chunk `setAnimationGraphAsync` loads) the frame's
+// evaluator reaches through `getAnimGraphRuntime`, as the instance spawn's chunk is reached through
+// `setAnimationRuntime`. Types and a setter: a scene without a graph loads none of the runtime.
+import type { ECSWorld } from '../../../kernel/ecs/ECS';
+import type { AnimationClipRef, AnimationData, ClipPlayback } from '../AnimationTypes';
+import type { CompiledAnimGraph, CompiledAnimLayer } from './AnimGraphCompile';
+import type { CharacterObject } from '../../character/CharacterTypes';
+import type { AnimGraphDef, BoneRoleMap, ClipSetDef } from './AnimGraphTypes';
+import type { CharacterFactSource } from './CharacterFacts';
+import type { NamedClipSet, PlaybackCache, ResolvedSlot } from './ClipSets';
+import type { InertializationState } from './Inertialization';
+
+/**
+ * What a value slot holds.
+ * @internal
+ */
+export const ANIM_VALUE_KIND = {
+  NUMBER: 0,
+  BOOL: 1,
+  ENUM: 2,
+  TRIGGER: 3,
+  TIMER: 4,
+  BUILTIN: 5,
+} as const;
+
+/**
+ * How many AnimStates a layer keeps active at once (the current one and those fading out): a
+ * transition past it drops the oldest, its weight given to the next.
+ * @internal
+ */
+export const ACTIVE_STATES = 4;
+
+/**
+ * `AnimLayerInstance.values`' slots: the seconds the layer has been in its current AnimState, the
+ * current one's fade rate (weight a second, 0 when it's in at 1), how many of its outputs the
+ * history holds (0-2) and the seconds between them, whether an inertialization waits for this
+ * frame's pose (1), a `FROZEN` switch's held pose's weight and its fall a second, and whether the
+ * debugger holds it (1: its rows don't run).
+ * @internal
+ */
+export const LAYER_VALUE = {
+  TIME_IN_STATE: 0,
+  FADE_RATE: 1,
+  HISTORY: 2,
+  PREVIOUS_DT: 3,
+  INERTIALIZE: 4,
+  FROZEN_WEIGHT: 5,
+  FROZEN_RATE: 6,
+  HELD: 7,
+} as const;
+
+/**
+ * How many slots `AnimLayerInstance.values` has.
+ * @internal
+ */
+export const LAYER_VALUE_COUNT = 8;
+
+/**
+ * A Body layer of an instance's graph: its machine's state and its pose.
+ * @internal
+ */
+export type AnimLayerInstance = {
+  readonly layer: CompiledAnimLayer;
+  /** Its Bone mask's weight per bone, null for every bone at 1. */
+  readonly mask: Float32Array | null;
+  /** An additive layer's reference pose (the rig's rest pose, or a clip's: sampled again in place
+   * when a clip set changes its slot), null otherwise. */
+  readonly reference: Float32Array | null;
+  /** Its resolved pose: the instance's own `pose` for the base layer. */
+  readonly pose: Float32Array;
+  /** The active AnimStates, oldest first, the last the current: each one's index, weight and
+   * phase (normalized: 1 a clip's length, counting on past 1 while it loops). */
+  readonly activeStates: Int16Array;
+  readonly activeWeights: Float64Array;
+  readonly activePhases: Float64Array;
+  activeCount: number;
+  /** {@link LAYER_VALUE}'s slots. */
+  readonly values: Float64Array;
+  /** Per AnimState, a playback per clip it plays (a blend space's in its points' order): its slot's
+   * variant drawn when the AnimState last started. */
+  readonly playbacks: readonly ClipPlayback[][];
+  /** Per AnimState and clip position, its slot's variants' playbacks (one without variants). */
+  readonly variants: (readonly ClipPlayback[])[][];
+  /** Per AnimState, each clip's weight in it (a blend space's, else 1). */
+  readonly pointWeights: readonly Float32Array[];
+  /** The Transition table row that fired last (its index in the table), -1 for none yet. */
+  lastRow: number;
+  /** Its last output (the resolved pose after its switch, before the combine) and the one before:
+   * where an `INERTIALIZE` or `FROZEN` switch starts from. Swapped each frame. */
+  previous: Float32Array;
+  beforePrevious: Float32Array;
+  /** Its `INERTIALIZE` switches' curves. */
+  readonly inertia: InertializationState;
+  /** The pose a `FROZEN` switch holds, null for a layer without a `FROZEN` row. */
+  readonly frozen: Float32Array | null;
+};
+
+/**
+ * An instance's graph (`AnimationData.graph`): the compiled graph, its values and its layers.
+ * @internal
+ */
+export type AnimGraphInstance = {
+  readonly graph: CompiledAnimGraph;
+  /** The Facts, Vars and built-ins, by the graph's value slots. */
+  readonly values: Float64Array;
+  /** The conditions' stack. */
+  readonly stack: Float64Array;
+  readonly layers: readonly AnimLayerInstance[];
+  /** The morph target weights of the layers above the base (not used: the base's are the
+   * instance's). */
+  readonly morphScratch: Float32Array;
+  /** The character whose state fills its Facts, null for none (yet). */
+  character: CharacterFactSource | null;
+  /** The entity whose `CHARACTER` the evaluation binds as `character` once a create puts it
+   * there (a scene JSON's character), -1 for none or once bound. */
+  characterRoot: number;
+  /** Whether its clips play in place (an instance with skins). */
+  readonly inPlace: boolean;
+  /** Its clip sets by name, in priority order (the last over the others), over `clips`. */
+  readonly clipSets: NamedClipSet[];
+  /** The clips the attach gave by slot, under the sets. */
+  readonly clips: Readonly<Record<string, AnimationClipRef>> | undefined;
+  /** Each of the graph's clip slots as resolved now, by its slot index. */
+  slots: readonly ResolvedSlot[];
+  /** Its playbacks, by place and clip: a set swapped back finds its own. */
+  readonly playbackCache: PlaybackCache;
+  /** The seeded stream its variants are drawn from: `anim:<id>`. */
+  readonly streamName: string;
+  /** Start from the current values at the next evaluation: every layer in its entry AnimState,
+   * its rows run without fades (a new graph, or one shown again after it was hidden). */
+  needsSettle: boolean;
+};
+
+/**
+ * What an instance's graph is made with.
+ * @internal
+ */
+export type AnimGraphAttachOptions = {
+  /** Clips by slot, under the clip sets. */
+  clips?: Readonly<Record<string, AnimationClipRef>>;
+  /** Clip sets by name, in priority order (the last over the others). */
+  clipSets?: Readonly<Record<string, ClipSetDef>>;
+  /** The instance's name for its variants' stream (`anim:<id>`) without a character. */
+  id?: string;
+  /** The rig's bone per role, for the Bone masks' roles. */
+  roles?: BoneRoleMap;
+  /** The character whose controller's state fills the Facts named as its source's. */
+  character?: CharacterObject;
+  /** Without `character`: the entity whose `CHARACTER` fills them once it's there (-1: none). */
+  characterRoot?: number;
+};
+
+/**
+ * The graph runtime's lazy chunk, as the frame's evaluator and the graph's calls see it.
+ * @internal
+ */
+export type AnimGraphRuntime = {
+  /** Compiles a graph, binds it to the instance and makes its state (`data.graph`), the clip
+   * player's clips cleared: null, or why it couldn't. */
+  attach: (data: AnimationData, graph: AnimGraphDef, opts: AnimGraphAttachOptions) => string | null;
+  /** Puts a clip set under a name on an instance's graph (null: takes it off) and resolves the
+   * slots again, the layers whose shown AnimStates changed inertialized over `blend` seconds:
+   * null, or why it couldn't (nothing changed then). */
+  setClipSet: (
+    data: AnimationData,
+    name: string,
+    set: ClipSetDef | null,
+    blend: number
+  ) => string | null;
+  /** The debugger's force: a layer into an AnimState (any part of a Phrase) alone at once, as a
+   * row of no duration enters it, its rows held (`hold`) or running; -1 enters none, the hold
+   * set or released. Null, or why it couldn't. */
+  forceState: (data: AnimationData, layer: number, state: number, hold: boolean) => string | null;
+  /** Runs an instance's graph for the frame (`stepDelta`'s advance) into its pose and morph
+   * target weights: false when it's hidden (skipped, nothing posed). */
+  evaluate: (
+    world: ECSWorld,
+    data: AnimationData,
+    entityId: number,
+    isListening: boolean,
+    isNotifying: boolean
+  ) => boolean;
+};
+
+let runtime: AnimGraphRuntime | null = null;
+
+/**
+ * Sets the graph runtime (its chunk, once loaded).
+ * @internal
+ */
+export const setAnimGraphRuntime = (next: AnimGraphRuntime) => {
+  runtime = next;
+};
+
+/**
+ * The graph runtime, null until a graph was first set (no instance has one before).
+ * @internal
+ */
+export const getAnimGraphRuntime = () => runtime;

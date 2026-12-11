@@ -8,6 +8,7 @@ import { lsGetItem, lsSetItem } from '../../../utils/LocalAndSessionStorage';
 import type { CharacterObject } from '../CharacterTypes';
 import type { CharacterGizmoSet } from './_dbg__CharacterGizmos';
 import type { DebugWindowGrid } from '../../../debug/_dbg__DebugWindowGrid';
+import type { EntityWindowSectionsHost } from '../../../debug/_dbg__EntityWindowSections';
 
 export type GroupId = 'state' | 'props' | 'internal';
 export const GROUPS: { id: GroupId; title: string }[] = [
@@ -15,7 +16,8 @@ export const GROUPS: { id: GroupId; title: string }[] = [
   { id: 'props', title: 'Properties' },
   { id: 'internal', title: 'Internal memory' },
 ];
-/** The folders' ids: the groups' and the gizmos' (`groupsOpen`'s keys) */
+/** The window's own folders' ids: the groups' and the gizmos' (`groupsOpen`'s keys, with the
+ * registered sections' ids) */
 export type FolderId = GroupId | 'gizmos';
 
 const LS_KEY = 'AEK_charStateWin';
@@ -27,7 +29,8 @@ export type StateWindowSettings = {
   flash: boolean;
   /** Show each key's note under its row (the configuration keys' and the gizmos') */
   notes: boolean;
-  groupsOpen: Record<FolderId, boolean>;
+  /** Each folder's open state: the window's own (`FolderId`) and the registered sections' */
+  groupsOpen: Record<FolderId, boolean> & Record<string, boolean>;
 };
 export const DEFAULT_SETTINGS: StateWindowSettings = {
   intervalMs: 0,
@@ -85,10 +88,13 @@ export type StateWindowInstance = {
   root: CMPHandle;
   /** The update interval, flash and notes settings and the toolbar: built once */
   header: DebugWindowGrid | null;
-  /** The gizmos and the three groups: rebuilt when the character's keys change */
+  /** The gizmos, the three groups and the registered sections: rebuilt when the character's keys
+   * change or a section comes or goes */
   groupsGrid: DebugWindowGrid | null;
+  // p384 G20
+  /** The three groups (the window's own sections) and the registered sections */
+  sections: EntityWindowSectionsHost | null;
   groups: StateGroup[];
-  keyCount: number;
   settings: StateWindowSettings;
   /** Updates are skipped and the read-only rows show `frozen` (per window, not persisted) */
   isFrozen: boolean;
@@ -140,18 +146,20 @@ export const getShownSource = (inst: StateWindowInstance, groupId: GroupId) => {
   return inst.character ? getGroupSource(inst.character, groupId) : NO_DATA;
 };
 
-/** A copy of a group's object deep enough for its rows: each value, an array's or an object's
- * one level down (a vector's components, an array's numbers). */
-const copyGroupSource = (source: Readonly<Record<string, unknown>>) => {
+/** A copy of a value's arrays and objects all the way down (a vector's components, a step event
+ * ring's items, mutated in place by the controller), the rest as it is. */
+const copyShownValue = (value: unknown): unknown => {
+  if (Array.isArray(value)) return value.map(copyShownValue);
+  if (!value || typeof value !== 'object') return value;
   const copy: Record<string, unknown> = {};
-  for (const key of Object.keys(source)) {
-    const value = source[key];
-    if (Array.isArray(value)) copy[key] = value.slice();
-    else if (value && typeof value === 'object') copy[key] = { ...value };
-    else copy[key] = value;
-  }
+  const obj = value as Record<string, unknown>;
+  for (const key of Object.keys(obj)) copy[key] = copyShownValue(obj[key]);
   return copy;
 };
+
+/** A copy of a group's object deep enough for its rows: every array and object in it. */
+const copyGroupSource = (source: Readonly<Record<string, unknown>>) =>
+  copyShownValue(source) as Record<string, unknown>;
 
 /** The three objects copied at the freeze (once, on the click). */
 export const copyFrozenData = (character: CharacterObject): FrozenData => ({

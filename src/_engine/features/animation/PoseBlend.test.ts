@@ -204,6 +204,24 @@ describe('the pose blend', () => {
     expectClose(pose.subarray(10), rest.subarray(10), 6);
   });
 
+  test('reset with a reference, the untracked channels resolve to it, not the rest pose', () => {
+    const reference = Float32Array.from(RIG.restTRS, (value, i) => value + (i % 10 < 3 ? 0.5 : 0));
+    const moves = bind([constant(0, CLIP_TRACK_PATH.TRANSLATION, [2, 3, 4])]);
+    resetPoseAccumulator(acc, RIG, reference);
+    acc.input[POSE_INPUT.TIME] = 0;
+    acc.input[POSE_INPUT.WEIGHT] = 1;
+    acc.input[POSE_INPUT.IN_PLACE] = 0;
+    accumulateClip(acc, moves);
+    const pose = new Float32Array(30);
+    resolvePose(acc, pose, sampledWeights);
+    expectClose(pose.subarray(0, 3), [2, 3, 4], 6);
+    expectClose(pose.subarray(3), reference.subarray(3), 6);
+    // Nothing added: the reference
+    resetPoseAccumulator(acc, RIG, reference);
+    resolvePose(acc, pose, sampledWeights);
+    expectClose(pose, reference, 6);
+  });
+
   test('blends rotations in one hemisphere: q and -q are the same rotation', () => {
     const q = quat([1, 1, 0], 50);
     const a = bind([constant(1, CLIP_TRACK_PATH.ROTATION, q)]);

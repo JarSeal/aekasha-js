@@ -14,7 +14,8 @@ import type { FeatureSchemaPart } from '../../schemas/FeatureSchemas';
 import type { MeshProps } from '../../kernel/mesh/Mesh';
 
 // p846 D1: the character asset (`*.character.json`): a character's controller with its config,
-// its brain with its params, its visual and its world bounds. The engine's kinds' params are
+// its brain with its params, its visual and its world bounds (and, p384 G19, its animation graph
+// and clip sets by id). The engine's kinds' params are
 // checked here (the gather checks them); an app's kind's params pass as a record, checked at the
 // spawn by the schema its debug module registers (registerCharacterBrainParamsSchema). A zod-only
 // module: the kinds' params mirror their types (`DynamicCharacterParams`, the player brains'),
@@ -386,8 +387,40 @@ export const CharacterVisualSchema = z
     "The character's visual: a registered factory and its params ({ factory, params }), or a mesh or imported asset ({ mesh })."
   );
 
-/** The fields a character's save entry may give: its name, controller, brain, visual and world
- * bounds, each replacing the asset's (a controller's or brain's `params` merged key by key). */
+// p384 G19
+/** A character's animation graph and clip sets, by id (the animation feature attaches them) */
+const CharacterAnimationSchema = z
+  .strictObject({
+    /** The animation graph's id. */
+    graph: z
+      .string()
+      .min(1)
+      .describe("The animation graph's id (*.animGraph.json) that drives the visual."),
+    /** Clip set ids in priority order (the last over the others), each its set's name. */
+    clipSets: z
+      .array(z.string().min(1))
+      .superRefine((ids, ctx) => {
+        ids.forEach((id, index) => {
+          if (ids.indexOf(id) === index) return;
+          ctx.addIssue({
+            code: 'custom',
+            path: [index],
+            message: `The clip set '${id}' is listed more than once.`,
+          });
+        });
+      })
+      .optional()
+      .describe(
+        "Clip set ids (*.clipSet.json) filling the graph's slots, in priority order (the last over the others); each set's name is its id (setAnimationClipSet)."
+      ),
+  })
+  .describe(
+    "The character's animation graph and clip sets: its visual (an imported asset) is posed by the graph, its Facts filled by the character's state."
+  );
+
+/** The fields a character's save entry may give: its name, controller, brain, visual, world
+ * bounds and animation, each replacing the asset's (a controller's or brain's `params` merged key
+ * by key). */
 const CHARACTER_OVERRIDE_FIELDS = {
   /** A display name (the debug tools show it). */
   name: z.string().optional().describe('A display name (the debug tools show it).'),
@@ -396,6 +429,8 @@ const CHARACTER_OVERRIDE_FIELDS = {
   visual: CharacterVisualSchema,
   /** The character's own world bounds action. */
   worldBounds: EntityWorldBoundsDataSchema.optional(),
+  /** Its animation graph and clip sets (needs an imported asset visual). */
+  animation: CharacterAnimationSchema.optional(),
 };
 
 /** A character's save entry: the fields it replaces, and when it was saved. */
@@ -428,7 +463,7 @@ export const CharacterAssetSchema = z
     __saveData: createSaveDataSchema(CharacterOverridesSchema),
   })
   .describe(
-    'A character as data: its controller, brain, visual and world bounds action. A scene places it in its characters.'
+    'A character as data: its controller, brain, visual, world bounds action and animation. A scene places it in its characters.'
   );
 
 /** A character asset JSON ({@link CharacterAssetSchema}). */
@@ -440,7 +475,7 @@ export type CharacterDef = Omit<CharacterAsset, '$schema' | 'id'> & { id: string
 /** A character's fields a save entry replaces or merges into ({@link applyCharacterSaveEntry}). */
 export type CharacterFields = Pick<
   CharacterAsset,
-  'name' | 'controller' | 'brain' | 'visual' | 'worldBounds'
+  'name' | 'controller' | 'brain' | 'visual' | 'worldBounds' | 'animation'
 >;
 
 /** A character's save entry (`__saveData`'s): the fields it changes. */
@@ -483,8 +518,8 @@ const mergeBrainSpec = (base: AnySpec | undefined, over: AnySpec | undefined) =>
 };
 
 /**
- * A character with a scene's save entry over it: the entry's `name`, `visual` and `worldBounds`
- * replace the character's; its `controller` and `brain`, of the character's kind, merge their
+ * A character with a scene's save entry over it: the entry's `name`, `visual`, `worldBounds` and
+ * `animation` replace the character's; its `controller` and `brain`, of the character's kind, merge their
  * `params` key by key (the controller's `config` key by key too; a player brain's `bindings` or
  * `inputMap` replacing both), of another kind replace them.
  * @template C the character's type

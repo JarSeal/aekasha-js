@@ -1,5 +1,6 @@
 Status: stub — not-implemented
 Category: Gameplay, Save games
+Blocked by: p379_engine-events.md
 Related: p420_npc-simulation-tiers.md (The gameplay contracts: C7's events, missions and the save service; `ABSTRACT` NPC state is game state), p510_headless-simulation-runtime.md (The multiplayer path, rule 7: serializable components, shared with network replication), p511_network-transport-and-replication.md (what is replicated), `src/_engine/features/physics/CLAUDE.md`'s Deterministic scene loads (the snapshot functions, p500: the physics part of a save), `src/_engine/features/character/CLAUDE.md` (controllers and brains rebuilt from `{ kind, params }`, `createCharacterOfKind`), `src/_engine/debug/CLAUDE.md` (the Æ menu and its save sources, p355; not this: it saves debug edits into asset JSONs)
 
 # Game Events, Missions and Save Games — Stub
@@ -14,6 +15,19 @@ implements them. This plan decides their shapes.
 - **Missions and objectives:** state machines over game events, with their state in save data.
 - **Save games:** components marked serializable, saved and loaded by one service, which mission
   state, p420's `ABSTRACT` NPCs and network snapshots (p511) share.
+
+## The channel it builds on (p379)
+
+p379 (`p379_engine-events.md`) puts a typed event channel in the kernel: `getEventChannel`,
+`onEvent`, `emitEvent`, `hasEventListeners` on `aekasha`, channels by declaration merging
+(`EngineEventMap`), per-entity listeners, and its debugging (the Events tab, the recorder, the test
+bridge's recorder). It builds only the `FRAME` domain (presentation, synchronous) and fixes the
+`STEP` domain's shape (its E4): stamped with the sub-step index, copied into preallocated slots as
+plain data, told at the next sub-step right after `flushPhysicsEvents` in emission order, shown to
+the player through a `FRAME` channel once the shown step clock reaches it. This plan's game events
+are that `STEP` domain (widening `EventDomain`, a minor), so `emitGameEvent` is `emitEvent` on a
+`STEP` channel, and its open question 2 is answered for presentation code: it hears `FRAME`
+channels.
 
 ## The direction it starts from (C7)
 

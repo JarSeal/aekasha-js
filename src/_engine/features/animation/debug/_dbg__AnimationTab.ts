@@ -1,18 +1,21 @@
 // The Animation drawer tab (p382 Phase 5): the default world's animated instances, each row's
-// toggle its skeleton in the overlay (`_dbg__SkeletonOverlay.ts`; p384's entity window section
-// takes it over), and the overlay's settings, saved in `AEK_debugAnimation`. The rows are re-read
-// at the tab's refresh, so the tab keeps across scenes.
+// toggle its skeleton in the overlay (`_dbg__SkeletonOverlay.ts`) and its click the entity's
+// window (p384 G22: a character's edit window, else the animated instance window), and the
+// overlay's settings, saved in `AEK_debugAnimation`. The rows are re-read at the tab's refresh, so
+// the tab keeps across scenes.
 import {
   createDebuggerTab,
   debuggerListCMP,
   type DebuggerListItem,
 } from '../../../debug/DebuggerGUI';
 import { getNoteItem } from '../../../debug/_dbg__DebugWindowGrid';
+import { _getEntityWindowOpener } from '../../../debug/Profiler';
 import { getECSWorld } from '../../../kernel/ecs/ECS';
 import { ComponentType } from '../../../kernel/ecs/ECSCoreComponents';
 import { PLAYBACK } from '../AnimationPlayer';
 import { getAnimationInstances } from '../AnimationSystem';
 import type { AnimationData } from '../AnimationTypes';
+import { LAYER_VALUE, type AnimGraphInstance } from '../graph/AnimGraphSeam';
 import {
   canShowSkeletons,
   installSkeletonOverlay,
@@ -32,23 +35,42 @@ const REFRESH_MS = 500;
 /** The clips a row names, the rest counted */
 const LISTED_CLIPS = 3;
 
+/** A graph's layers, each its active AnimStates from the current one with their weights ("base
+ * walk:loop 0.80, idle 0.20 · upper aim 1.00 held") */
+const describeGraph = (graph: AnimGraphInstance) =>
+  graph.layers
+    .map((layer) => {
+      const states: string[] = [];
+      for (let k = layer.activeCount - 1; k >= 0; k--) {
+        const state = layer.layer.states[layer.activeStates[k]];
+        const name = state.part ? `${state.name}:${state.part}` : state.name;
+        states.push(`${name} ${layer.activeWeights[k].toFixed(2)}`);
+      }
+      const held = layer.values[LAYER_VALUE.HELD] > 0 ? ' held' : '';
+      return `${layer.layer.name} ${states.join(', ')}${held}`;
+    })
+    .join(' · ');
+
 /**
- * A row's description: the rig's size, then the clips playing with their weights ("Walk 0.70,
- * Idle 0.30"), or what holds it still.
+ * A row's description: the rig's size, then a graph's layers with their AnimStates, or the clips
+ * playing with their weights ("Walk 0.70, Idle 0.30"), or what holds it still; the debugger's
+ * slow motion as "×0.25".
  * @internal
  */
 export const describeAnimationInstance = (data: AnimationData) => {
   const nodes = data.rig.names.length;
   const size = data.bones.length ? `${nodes} bones` : `${nodes} nodes`;
-  const { playbacks, paused } = data.player;
-  if (!playbacks.length) return `${size} · at rest`;
+  const { playbacks, paused, timeScale } = data.player;
+  const flags = `${paused ? 'paused · ' : ''}${timeScale !== 1 ? `×${timeScale} · ` : ''}`;
+  if (data.graph) return `${size} · ${flags}graph · ${describeGraph(data.graph)}`;
+  if (!playbacks.length) return `${size} · ${flags}at rest`;
   const clips: string[] = [];
   for (let i = 0; i < playbacks.length && i < LISTED_CLIPS; i++) {
     const playback = playbacks[i];
     clips.push(`${playback.clip.name} ${playback.values[PLAYBACK.WEIGHT].toFixed(2)}`);
   }
   if (playbacks.length > LISTED_CLIPS) clips.push(`+${playbacks.length - LISTED_CLIPS}`);
-  return `${size} · ${paused ? 'paused · ' : ''}${clips.join(', ')}`;
+  return `${size} · ${flags}${clips.join(', ')}`;
 };
 
 /**
@@ -135,6 +157,12 @@ export const createAnimationTab = () => {
           heading: 'Instances',
           emptyText: 'No animated instance in this scene.',
           perItemConfig: {
+            // A character's edit window, else the animated instance window (the profiler's
+            // openers: animation imports no character code)
+            onClick: (itemId) => {
+              const world = getECSWorld();
+              _getEntityWindowOpener(world, Number(itemId))?.toggle(world, Number(itemId));
+            },
             toggles: canDraw
               ? [
                   {

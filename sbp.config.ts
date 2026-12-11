@@ -132,11 +132,15 @@ const profiles: SbpProfile[] = [
     // (`_engine/features/animation` 0.9 KiB, below), the presentation clock (`physics` +0.2,
     // `kernel/loop` +0.1 KiB) and the `animationShowcase` scene's data (`app` +1.3 KiB, below)
     // took the initial to 442.1 and `assets/index.js` to 437.4 KiB: 441 → 444 and 437 → 439 KiB
-    // (at least 1 KiB over each)
+    // (at least 1 KiB over each). p384 Phases 1-5: the character's motion facts and step events,
+    // the graphs' scene hook, and `animationShowcase`'s graph, clip sets and JSON character in the
+    // scenes' data (`app` +1.4 KiB over p382's; its graph's `stopping` Fact last) took the initial
+    // to 443.8 and `assets/index.js` to 439.1 KiB: 444 → 445 and 439 → 441 KiB (at least 1 KiB
+    // over each)
     budgets: {
-      initial: 444 * KIB,
+      initial: 445 * KIB,
       chunks: {
-        'assets/index.js': 439 * KIB,
+        'assets/index.js': 441 * KIB,
         // p613 D5: the draggable windows' styles left with the windows. p801: the UI kit's design
         // tokens (`ui/styles/tokens.css`, in every build) took it from 0.9 to 2.3 KiB. p808
         // Phase 8: 4 → 6 KiB (`suggestBudget` of 4.2 KiB): the game HUD example's minimap is the
@@ -169,7 +173,11 @@ const profiles: SbpProfile[] = [
         // lazy: the extraction (`AnimationGLTF.js`, 2.2 KiB, the assets worker's copy 2.6 KiB)
         // with the first file that has skins or clips, the spawn with the evaluators
         // (`AnimationSpawn.js`, 8.7 KiB) with the first animated spawn, the clip player and
-        // notifies (`AnimationPlayer.js`, 1.5 KiB) with a scene that calls them
+        // notifies (`AnimationPlayer.js`, 1.5 KiB) with a scene that calls them. p384 Phase 3's
+        // first graph in a scene split them again: the evaluators (`AnimationEvaluate.js`, 5.7
+        // KiB) out of the spawn's (3.8 KiB), shared with the graph's runtime (`AnimGraphRuntime.js`,
+        // 17.0 KiB), and the player with the graph's seam (`AnimGraphSeam.js`, 1.7 KiB); the
+        // install unchanged
         '_engine/features/animation': 2 * KIB,
         // p354: the instance sets' front (createInstanceSetAsync, on the entry; its backends are
         // lazy) took it to 3.9 KiB in Phase 1, and Phase 3's `maxSlots` option to 4.0 KiB (4,102 B):

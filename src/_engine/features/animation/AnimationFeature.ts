@@ -3,6 +3,7 @@ import { loadDebugModuleAsync, useDebug } from '../../kernel/config/DebugModules
 import type { EngineFeature } from '../../kernel/init/Features';
 import type { ImportExtension } from '../../kernel/assets/import/ImportExtensions';
 import type { ECSWorld } from '../../kernel/ecs/ECS';
+import type { SceneHooks } from '../../kernel/scene/SceneHooks';
 import { ComponentType } from '../../kernel/ecs/ECSCoreComponents';
 import {
   installAnimationSystem,
@@ -37,6 +38,20 @@ const disposeInstance = (entityId: number, world: ECSWorld) => {
   untrackAnimationInstance(entityId, world);
 };
 
+/** The JSON characters' graphs' chunk, once a scene needed it */
+let sceneSpawn: typeof import('./AnimationSceneSpawn') | null = null;
+
+// p384 G19
+/** Animation's part of a scene load: its JSON characters' graphs, after their visuals (the
+ * character feature's `assetsLoaded`, installed before), before the scene code runs */
+const animationSceneHooks: SceneHooks = {
+  assetsLoaded: async (sceneData) => {
+    if (!sceneData.characters?.some((def) => def.animation)) return;
+    sceneSpawn ??= await import('./AnimationSceneSpawn');
+    await sceneSpawn.attachSceneCharacterGraphsAsync(sceneData);
+  },
+};
+
 /** Loads and registers the debug tools (the feature's `onDebug`). */
 const registerAnimationDebugAsync = async () => {
   const debug = await loadDebugModuleAsync(() => import('./debug/_dbg__AnimationDebug'));
@@ -49,7 +64,8 @@ const registerAnimationDebugAsync = async () => {
  * one is an animated instance (its pose, bones, skeletons and the meshes that follow its nodes on
  * its root entity's `ANIMATION`). Install it after `character()`; it works without it (props, the
  * editor). Its code is lazy chunks: the extraction, loaded with the first file that has skins or
- * clips, and the instance spawn, with the first animated spawn. Without it, a skinned import
+ * clips, and the instance spawn, with the first animated spawn. A scene JSON's character with an
+ * `animation` gets its graph as its scene loads. Without it, a skinned import
  * spawns in its bind pose, with a warning, and a prop stands still.
  * @example
  * ```ts
@@ -65,6 +81,7 @@ export const animation = (): EngineFeature => ({
   install: (ctx) => {
     ctx.registerImportExtension(animationImportExtension);
     installAnimationSystem(ctx);
+    ctx.addSceneHooks(animationSceneHooks);
     ctx.registerComponentHooks(ComponentType.ANIMATION, {
       onAddComponent: trackAnimationInstance,
       onRemoveComponent: disposeInstance,

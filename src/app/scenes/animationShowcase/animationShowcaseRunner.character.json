@@ -1,0 +1,25 @@
+{
+  "$schema": "../../../../.schemas/character.schema.json",
+  "name": "Animation showcase: JSON character",
+  "controller": {
+    "kind": "DYNAMIC_CHARACTER",
+    "params": {
+      "config": {
+        "height": 1.8,
+        "radius": 0.3,
+        "groundDetectorOffset": 0.18,
+        "maxVelocity": 8.25,
+        "runningMultiplier": 1,
+        "rotateSpeed": 6
+      }
+    }
+  },
+  "visual": {
+    "mesh": "aekashaMannequin",
+    "material": "animationShowcaseVertexColors"
+  },
+  "animation": {
+    "graph": "animationShowcaseWalkRun",
+    "clipSets": ["animationShowcaseBase"]
+  }
+}

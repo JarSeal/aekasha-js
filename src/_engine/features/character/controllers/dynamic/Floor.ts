@@ -12,6 +12,7 @@ import {
 } from '../../../physics/types/PhysicsQueryTypes';
 import { LEVEL_GROUND_NORMAL } from '../../../../kernel/render/ThreeMath';
 import { hasMoveIntent } from '../../CharacterIntent';
+import { pushCharacterStepEvent } from '../../CharacterStepEvents';
 import {
   castPos,
   copyVec,
@@ -127,6 +128,26 @@ export const applyPendingLanding = (c: DynamicCharacterContext) => {
   }
 };
 
+/** A touch-down the floor sensor recorded, as a `LAND` step event: only from the air states the
+ * last tick left (`JUMP`, `FALL`), so not a stair step down shorter than `fallStateDelay` (which
+ * keeps the grounded state) nor a character made on the ground (its sensor reports the touch
+ * after the first step), and not while it's still rising in a jump (an edge brushed on the way
+ * up). Right after `applyPendingLanding`. */
+export const pushPendingLandEvent = (c: DynamicCharacterContext, step: number) => {
+  const { state, internal } = c;
+  if (!internal.pendingLandEvent) return;
+  internal.pendingLandEvent = false;
+  const fromAir = state.locomotionState === 'JUMP' || state.locomotionState === 'FALL';
+  if (!fromAir || isRisingInJump(c)) return;
+  pushCharacterStepEvent(
+    state.events,
+    'LAND',
+    step,
+    internal.pendingLandSpeed,
+    state.locomotionState
+  );
+};
+
 /** `isFalling`: off the ground for longer than `isFallingThreshold`, counted from the step the
  * character left it. Leaving ground too steep to walk (the floor ray's last hit, from before it
  * left) uses up the grace jump. */
@@ -175,6 +196,13 @@ const onFloorTouchStart = (
   internal.touchingGroundColliders.push(otherColliderId);
   internal.touchingGroundJumpMultipliers.push(userData?.jumpMultiplier ?? 1);
   state.isGrounded = true;
+
+  // A touch-down, whatever follows (a tumble, keeping the move): its speed is the last tick's,
+  // before the contact took it
+  if (!internal.lastIsGroundedState) {
+    internal.pendingLandEvent = true;
+    internal.pendingLandSpeed = state.velocity.y;
+  }
 
   // In PHYSICS_ONLY mode physics alone moves the body: no tumble or landing of the controller's
   const isControlled = c.appliedControlMode === 'CONTROLLED';

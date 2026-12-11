@@ -7,6 +7,7 @@ import type {
   CharacterControllerConfig,
   CharacterDimensions,
   CharacterIntent,
+  CharacterMotionFacts,
   CharacterMovementConfig,
   CharacterObject,
   CharacterProbes,
@@ -16,6 +17,7 @@ import type { RigidBodyAPI } from '../../../physics/types/PhysicsBodyTypes';
 import type { ColliderAPI } from '../../../physics/types/PhysicsColliderTypes';
 import type { PhysVector } from '../../../physics/types/PhysicsCommonTypes';
 import { lwarn } from '../../../../utils/Logger';
+import { createCharacterStepEvents } from '../../CharacterStepEvents';
 import type { CharacterCast } from './Casts';
 
 // The dynamic character's data, as three objects on its controller (p610 D5): `state` (written by
@@ -24,8 +26,9 @@ import type { CharacterCast } from './Casts';
 // one across ticks expecting a snapshot. Durations are in milliseconds and measured in fixed
 // physics steps; step stamps are step indices (getPhysicsSubStepIndex), -1 when not set.
 
-/** A dynamic character's state, written by its controller's tick once per physics step. */
-export type DynamicCharacterState = {
+/** A dynamic character's state, written by its controller's tick once per physics step: the
+ * motion facts every controller gives ({@link CharacterMotionFacts}) and its own. */
+export type DynamicCharacterState = CharacterMotionFacts & {
   /** What the body is doing (see {@link LocomotionState}), derived at the end of every tick. */
   locomotionState: LocomotionState;
   /** World position of the body's center. */
@@ -224,6 +227,12 @@ export type DynamicCharacterInternal = {
   /** The floor sensor saw a landing with move input: the next tick drops the vertical speed
    * (unless the character is still rising in a jump). */
   pendingLanding: boolean;
+  /** The floor sensor touched the ground after the character was off it: the next tick pushes a
+   * `LAND` step event when that was from `JUMP` or `FALL` (and not still rising in a jump), with
+   * or without a move. */
+  pendingLandEvent: boolean;
+  /** The vertical speed (m/s) the body had before that touch: the last tick's. */
+  pendingLandSpeed: number;
   /** Whether the capsules have their friction (idle and grounded on walkable ground, or moved by
    * physics alone); else they have none, so no contact holds the character up or eats its jump. */
   hasGrip: boolean;
@@ -246,8 +255,13 @@ export type DynamicCharacterController = CharacterController<
   probes: Readonly<CharacterProbes>;
 };
 
-const DEFAULT_STATE: Readonly<DynamicCharacterState> = {
+/** The state's defaults; its ring of step events is made per character
+ * (`createDynamicCharacterData`). */
+const DEFAULT_STATE: Readonly<Omit<DynamicCharacterState, 'events'>> = {
   locomotionState: 'IDLE',
+  locomotionStateStep: -1,
+  lastIntent: { moveX: 0, moveZ: 0, moveForward: 0, turn: 0, run: false, crouch: false },
+  yawRate: 0,
   position: { x: 0, y: 0, z: 0 },
   velocity: { x: 0, y: 0, z: 0, length: 0 },
   relVelocity: { x: 0, y: 0, z: 0, length: 0 },
@@ -339,6 +353,8 @@ const DEFAULT_INTERNAL: Readonly<DynamicCharacterInternal> = {
   currentPlatformVelocity: { x: 0, y: 0, z: 0 },
   pendingTumble: false,
   pendingLanding: false,
+  pendingLandEvent: false,
+  pendingLandSpeed: 0,
   hasGrip: true,
 };
 
@@ -411,6 +427,8 @@ export const createDynamicCharacterData = (
   const d = DEFAULT_STATE;
   const state: DynamicCharacterState = {
     ...d,
+    lastIntent: { ...d.lastIntent },
+    events: createCharacterStepEvents(),
     position: { ...d.position },
     velocity: { ...d.velocity },
     relVelocity: { ...d.relVelocity },

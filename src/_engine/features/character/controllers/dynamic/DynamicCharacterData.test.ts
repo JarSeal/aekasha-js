@@ -41,3 +41,40 @@ describe('the deprecated inTheAirDiminisher', () => {
     expect(data.givenConfigKeys.size).toBe(0);
   });
 });
+
+describe('the data objects', () => {
+  it("are each character's own, the motion facts too", () => {
+    const a = createDynamicCharacterData(undefined);
+    const b = createDynamicCharacterData(undefined);
+    const nested = (data: typeof a) => [
+      data.state.lastIntent,
+      data.state.events,
+      data.state.events.items,
+      data.state.events.items[0],
+      data.state.position,
+      data.state.velocity,
+      data.state.relVelocity,
+      data.state.angularVelocity,
+      data.state.groundNormal,
+      data.internal.touchingGroundColliders,
+      data.internal.lastAppliedPlatformVelocity,
+    ];
+    const ofB = nested(b);
+    nested(a).forEach((obj, i) => expect(obj).not.toBe(ofB[i]));
+  });
+
+  it('start with no motion facts', () => {
+    const { state } = createDynamicCharacterData(undefined);
+    expect(state.locomotionStateStep).toBe(-1);
+    expect(state.yawRate).toBe(0);
+    expect(state.events.written).toBe(0);
+    expect(state.lastIntent).toEqual({
+      moveX: 0,
+      moveZ: 0,
+      moveForward: 0,
+      turn: 0,
+      run: false,
+      crouch: false,
+    });
+  });
+});

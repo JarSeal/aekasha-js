@@ -2,7 +2,7 @@ Status: draft | not-implemented (refined when p385 lands)
 Category: Animation, Characters
 Epic: p380_animation-epic.md
 Blocked by: p385_humanoid-locomotion-set.md (the graph it adds layers to; one branch)
-Related: p384_animation-graph.md (Body layers, Bone masks, Clip sets, additive layers), _DONE_p381_animation-test-assets-and-rig-standard.md (the library's gun, carry and interact clips), the IK epic prompt (p400) in `docs/templates/todo-plan-prompts.txt` (aim IK and hand IK on weapons)
+Related: _DONE_p384_animation-graph.md (Body layers, Bone masks, Clip sets, additive layers), _DONE_p381_animation-test-assets-and-rig-standard.md (the library's gun, carry and interact clips), the IK epic prompt (p400) in `docs/templates/todo-plan-prompts.txt` (aim IK and hand IK on weapons)
 
 # Upper-Body Overlays
 

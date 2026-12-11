@@ -27,3 +27,44 @@ export type {
   AnimationLoop,
   AnimationRig,
 } from './AnimationTypes';
+export {
+  clearAnimationGraph,
+  defineAnimGraph,
+  defineClipSet,
+  getAnimState,
+  setAnimationClipSet,
+  setAnimationFact,
+  setAnimationGraphAsync,
+} from './graph/AnimGraphApi';
+export type {
+  CheckedAnimLayers,
+  SetAnimationClipSetOptions,
+  SetAnimationGraphOptions,
+} from './graph/AnimGraphApi';
+export { BONE_ROLES } from './graph/AnimGraphTypes';
+export type {
+  AnimBlend1DPoint,
+  AnimBlend2DPoint,
+  AnimClipMotionDef,
+  AnimFactDef,
+  AnimGraphDef,
+  AnimLayerDef,
+  AnimMotionDef,
+  AnimPhraseDef,
+  AnimPhraseStartDef,
+  AnimPhraseStopDef,
+  AnimStateDef,
+  AnimSyncGroupDef,
+  AnimTransitionDef,
+  AnimTransitionKind,
+  AnimVarDef,
+  BoneMaskDef,
+  BoneMaskEntry,
+  BoneRole,
+  BoneRoleMap,
+  ClipDef,
+  ClipMarker,
+  ClipSetDef,
+  ClipSlotDef,
+  ClipVariantDef,
+} from './graph/AnimGraphTypes';

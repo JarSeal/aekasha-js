@@ -12,7 +12,7 @@ import { POSE_CHECK_LIMITS } from './animationBenchCharacters';
 // bracket the CPU frame (the first MAIN system to the first LATE_MAIN one: the update and the
 // render submit, the skeletons' updates in it) and the render submit (the last APP_RENDER_SYNC
 // system to the first LATE_MAIN one); the scene's own systems time the animation, the matrices
-// and ENGINE's weight writes (`animationBenchState.frame`). `window.__aekAnimationBench.measure(frames)` gives each
+// and ENGINE's weight writes or GRAPH's Facts (`animationBenchState.frame`). `window.__aekAnimationBench.measure(frames)` gives each
 // figure's mean, median and 90th percentile over the next `frames` frames, with the load's facts
 // (the path, the count, the pose check). The profiler's App rows show the animation's figures live.
 

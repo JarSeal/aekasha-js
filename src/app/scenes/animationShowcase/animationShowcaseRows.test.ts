@@ -1,7 +1,8 @@
 import * as THREE from 'three';
 import { expect, test } from 'vitest';
 import keys from './animationShowcaseKeys.inputMap.json';
-import { getCopyX, getRowPose, SHOWCASE_ROWS } from './animationShowcaseRows';
+import scene from './animationShowcase.scene.json';
+import { getCopyX, getRowPose, GRAPH_ROW_CHARACTER, SHOWCASE_ROWS } from './animationShowcaseRows';
 
 test('the rows: unique ids, front to back, a key each after the overview', () => {
   const ids = SHOWCASE_ROWS.map((row) => row.id);
@@ -29,4 +30,13 @@ test('a row’s preset frames every copy of it at the camera’s aspect', () => 
       }
     }
   }
+});
+
+test("the graph row's JSON character stands at its copy's place", () => {
+  const row = SHOWCASE_ROWS.find(({ id }) => id === 'graph')!;
+  const index = row.copies.findIndex(({ character }) => character === GRAPH_ROW_CHARACTER);
+  const entry = scene.characters.find(({ id }) => id === GRAPH_ROW_CHARACTER)!;
+  expect(index).toBe(row.copies.length - 1);
+  expect(entry.position.x).toBeCloseTo(getCopyX(row, index));
+  expect(entry.position.z).toBe(row.z);
 });

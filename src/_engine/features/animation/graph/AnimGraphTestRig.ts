@@ -1,0 +1,159 @@
+// The generated character the graph's runtime tests share (`AnimGraphRuntime.test.ts`,
+// `ClipSets.test.ts`; p384 Phases 2-3): its rig and clips, an instance of it in a world, and the
+// clip lookup the tests set as the animation runtime's. Imported by tests only.
+import * as THREE from 'three/webgpu';
+import { ComponentType } from '../../../kernel/ecs/ECSCoreComponents';
+import type { ECSWorld } from '../../../kernel/ecs/ECS';
+import { viewBoneMatrices } from '../AnimationEvaluate';
+import type { TransferableAnimation } from '../AnimationGLTF';
+import { createAnimationPlayer } from '../AnimationPlayer';
+import { animationRuntime } from '../AnimationRuntime';
+import { trackAnimationInstance, type AnimationRuntime } from '../AnimationSystem';
+import type { AnimationData } from '../AnimationTypes';
+import { CLIP_INTERPOLATION, CLIP_TRACK_PATH, writeClipBuffer } from '../ClipFormat';
+
+/**
+ * A rotation of `degrees` about an axis (z by default), as a quaternion's x, y, z, w.
+ * @internal
+ */
+export const turn = (degrees: number, axis: [number, number, number] = [0, 0, 1]) =>
+  new THREE.Quaternion()
+    .setFromAxisAngle(new THREE.Vector3(...axis), (degrees * Math.PI) / 180)
+    .toArray();
+
+/** A clip turning one bone about z from `from` to `to` degrees over `duration` seconds */
+const turning = (name: string, bone: number, from: number, to: number, duration = 1) => ({
+  name,
+  buffer: writeClipBuffer([
+    {
+      target: bone,
+      path: CLIP_TRACK_PATH.ROTATION,
+      interpolation: CLIP_INTERPOLATION.LINEAR,
+      times: Float32Array.of(0, duration),
+      values: Float32Array.of(...turn(from), ...turn(to)),
+    },
+  ]),
+});
+
+/**
+ * The test character's spine bone.
+ * @internal
+ */
+export const SPINE = 1;
+/**
+ * The test character's arm bone, under the spine.
+ * @internal
+ */
+export const ARM = 2;
+/**
+ * The test character's leg bone, off the root.
+ * @internal
+ */
+export const LEG = 3;
+
+/**
+ * root → spine → arm, and a leg off the root. Each clip turns one bone, so the pose tells which
+ * clip played and where: `walk` the leg 0-90° in 1 s, `run` in 0.5 s, `idle` the leg -10° held,
+ * `jump` the spine 0-60° once in 1 s, `wave` the arm 45° held, `lean` the spine 20° held.
+ * @internal
+ */
+export const GRAPH_TEST_CHARACTER: TransferableAnimation = {
+  rig: {
+    names: ['root', 'spine', 'arm', 'leg'],
+    nodeIndices: Int32Array.of(1, 2, 3, 4),
+    parents: Int16Array.of(-1, 0, 1, 0),
+    restTRS: Float32Array.of(
+      ...[0, 1, 0, 0, 0, 0, 1, 1, 1, 1],
+      ...[0, 0.3, 0, 0, 0, 0, 1, 1, 1, 1],
+      ...[0.2, 0.2, 0, 0, 0, 0, 1, 1, 1, 1],
+      ...[0.1, -0.5, 0, 0, 0, 0, 1, 1, 1, 1]
+    ),
+    morphOffsets: new Uint16Array(5),
+    restWeights: new Float32Array(0),
+  },
+  skins: [],
+  primitiveNodes: new Int16Array(0),
+  primitiveAnchors: new Int16Array(0),
+  clips: [
+    turning('idle', LEG, -10, -10),
+    turning('walk', LEG, 0, 90),
+    turning('run', LEG, 0, 90, 0.5),
+    turning('jump', SPINE, 0, 60),
+    turning('wave', ARM, 45, 45),
+    turning('lean', SPINE, 20, 20),
+  ],
+  warnings: [],
+};
+
+/**
+ * Each test clip by a slot of its own name.
+ * @internal
+ */
+export const GRAPH_TEST_CLIPS = {
+  idle: 'idle',
+  walk: 'walk',
+  run: 'run',
+  jump: 'jump',
+  wave: 'wave',
+  lean: 'lean',
+};
+
+/**
+ * The animation runtime with the test character's clips as the import `character`'s.
+ * @internal
+ */
+export const graphTestRuntime: AnimationRuntime = {
+  ...animationRuntime,
+  findClip: (importId, name) => {
+    const clip = GRAPH_TEST_CHARACTER.clips.find((candidate) => candidate.name === name);
+    return importId === 'character' && clip ? { animation: GRAPH_TEST_CHARACTER, clip } : null;
+  },
+};
+
+/**
+ * An instance of the test character (import `character`) in `world`, tracked by its animation
+ * system: on a new entity, or on `entityId`, its object the root (an import's group).
+ * @internal
+ */
+export const createGraphTestInstance = (world: ECSWorld, entityId?: number) => {
+  const id = entityId ?? world.createEntity();
+  const existing =
+    entityId === undefined ? undefined : world.getComponent(id, ComponentType.OBJECT3D);
+  const root = (existing?.value as THREE.Group | undefined) ?? new THREE.Group();
+  const { rig } = GRAPH_TEST_CHARACTER;
+  const bones = rig.names.map(() => new THREE.Bone());
+  const instance: AnimationData = {
+    importId: 'character',
+    root,
+    rig,
+    bones,
+    skeletons: [new THREE.Skeleton(bones)],
+    meshEntityIds: [],
+    pose: rig.restTRS.slice(),
+    worldMatrices: new Float32Array(64),
+    morphWeights: new Float32Array(0),
+    morphMeshes: [],
+    pieces: [],
+    hasWorldPieces: false,
+    rootMatrix: new Float32Array(16),
+    isSimulated: false,
+    stepHistory: null,
+    rootStepPose: new Float64Array(7),
+    player: createAnimationPlayer(),
+  };
+  viewBoneMatrices(bones, instance.worldMatrices);
+  if (!existing) world.addComponent(id, ComponentType.OBJECT3D, { value: root, _lastVersion: 0 });
+  world.addComponent(id, ComponentType.ANIMATION, instance);
+  trackAnimationInstance(id, world);
+  return { id, instance, root };
+};
+
+/**
+ * A bone's rotation angle in a pose, degrees, signed by its axis' z (the test clips turn about z).
+ * @internal
+ */
+export const getTestBoneAngle = (pose: Float32Array, bone: number) => {
+  const q = new THREE.Quaternion().fromArray(pose, bone * 10 + 3);
+  const degrees = (2 * Math.acos(Math.min(1, Math.abs(q.w))) * 180) / Math.PI;
+  return q.z * q.w < 0 ? -degrees : degrees;
+};

@@ -1,10 +1,12 @@
 import * as THREE from 'three/webgpu';
 import { expect, test } from 'vitest';
+import { ECSWorld } from '../../../kernel/ecs/ECS';
+import { ComponentType } from '../../../kernel/ecs/ECSCoreComponents';
 import { createArrayWriteTarget, LineWriter } from '../../lines/LineWriter';
 import { createAnimationPlayer } from '../AnimationPlayer';
 import type { AnimationData, AnimationRig } from '../AnimationTypes';
 import { computeRigWorldMatrices } from '../RigMatrices';
-import { writeSkeletonSegments, type SkeletonWriters } from './_dbg__SkeletonOverlay';
+import { getSkinFrame, writeSkeletonSegments, type SkeletonWriters } from './_dbg__SkeletonOverlay';
 
 /** `hip` (a skin joint, 1 m up, turned 90° about z) and `tip`, a node off the skin 0.5 m along
  * the hip's x */
@@ -83,4 +85,19 @@ test('a skeleton is drawn in the world from its root: joints, other nodes and th
   expect(segments('axisX')).toEqual([10, 2, 0, 10, 2.1, 0, 10, 3, 0, 10, 3.1, 0]);
   expect(segments('axisY')).toEqual([10, 2, 0, 10, 2, 0.1, 10, 3, 0, 10, 3, 0.1]);
   expect(segments('axisZ')).toEqual([10, 2, 0, 10.1, 2, 0, 10, 3, 0, 10.1, 3, 0]);
+});
+
+test('a skeleton is drawn where its skin is: the first skinned mesh, else the root (p384 Phase 5)', () => {
+  const world = new ECSWorld({ id: 'skeletonOverlaySkinFrame', maxEntities: 8 });
+  const data = createInstance();
+  // A prop without skins: its root
+  expect(getSkinFrame(world, data)).toBe(data.root);
+  // A plain mesh entity first, then the skinned one (moved in the root by an app)
+  const plain = world.createEntity();
+  world.addComponent(plain, ComponentType.OBJECT3D, { value: new THREE.Mesh(), _lastVersion: 0 });
+  const skin = new THREE.SkinnedMesh();
+  skin.position.set(0, -0.9, 0);
+  const skinned = world.createEntity();
+  world.addComponent(skinned, ComponentType.OBJECT3D, { value: skin, _lastVersion: 0 });
+  expect(getSkinFrame(world, { ...data, meshEntityIds: [plain, skinned] })).toBe(skin);
 });

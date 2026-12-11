@@ -11,10 +11,12 @@ simply not read.
 
 The feature's part of the first download is {{sbp:app.group:_engine/features/animation}}: its
 flag, its two systems and its figures. The rest loads when it's used: the clip player
-({{sbp:app.chunk:assets/AnimationPlayer.js}}, with the first scene that calls it), the clips'
-extraction from a model ({{sbp:app.chunk:assets/AnimationGLTF.js}}, with the first file that has
-skins or clips) and the spawn with the evaluator ({{sbp:app.chunk:assets/AnimationSpawn.js}},
-with the first animated spawn). No three.js animation code is added.
+({{sbp:app.chunk:assets/AnimGraphSeam.js}}, with the first scene that calls it or the animation
+graph), the clips' extraction from a model ({{sbp:app.chunk:assets/AnimationGLTF.js}}, with the
+first file that has skins or clips), the spawn ({{sbp:app.chunk:assets/AnimationSpawn.js}}) and
+the evaluator ({{sbp:app.chunk:assets/AnimationEvaluate.js}}) with the first animated spawn, and
+the animation graph's compile and evaluator ({{sbp:app.chunk:assets/AnimGraphRuntime.js}}, with
+the first graph an instance takes). No three.js animation code is added.
 
 ## Models and clips
 
@@ -110,9 +112,9 @@ stopClip(hero, 'Walk_L_Loop', { fadeOut: 0.2 });
 - [`stopClip`](api:stopClip) removes it at once or after `fadeOut`. The bones no clip moves any
   more go back to their rest pose.
 
-What isn't there yet: a weight per bone (the upper body from one clip, the legs from another),
-additive clips, root motion and smooth transitions without both poses evaluated. They come with
-the animation graph.
+A weight per bone (the upper body from one clip, the legs from another), additive clips and
+switches that react at once without evaluating both poses are the
+[animation graph](#the-animation-graph)'s. Root motion isn't there yet (see [In place](#in-place)).
 
 ## In place
 
@@ -155,6 +157,338 @@ const offNotifies = onAnimationNotify(({ notify, entityId }) => playFootstep(ent
   clips. The event object is reused: copy what you keep. Both return their remover.
 - They're the presentation's: sounds, decals, particles. Code that acts in the simulation counts
   physics steps instead (see [Animated props](#animated-props)).
+
+## The animation graph
+
+The clip player does what your code tells it, clip by clip. An **animation graph** decides for
+itself: you give it what the game knows (a speed, a stance, a landing), and every frame it picks
+the clips, blends them and switches between them. It has the parts a character's animation
+needs: the upper body and the legs from different clips, blends over a speed or a direction,
+switches that react in the frame they're asked for, feet that stay in step through a blend, and
+starts and stops on the right foot. A graph is data (a `*.animGraph.json`, its clips in
+`*.clipSet.json`s) or code with the same types, and one graph drives any number of instances.
+
+| Name             | What it is                                                                                                   |
+| ---------------- | ------------------------------------------------------------------------------------------------------------ |
+| Fact             | A value from the game the graph reads: a number, a boolean, an enum or a trigger. Code sets it, or a character fills it. |
+| Var              | The graph's own value, set when an AnimState starts: a number, a boolean or a timer.                         |
+| Body layer       | A state machine with a pose of its own, over the layers before it. The first is the base.                    |
+| Bone mask        | How much of a layer each bone takes, by bone role or by bone name.                                           |
+| AnimState        | What a layer plays: a clip slot, a blend space or a Phrase.                                                  |
+| Transition table | A layer's rows: from an AnimState (or any) to another when a condition holds, how fast and how.              |
+| Blend space      | Clips placed along one or two Facts, blended by where the value is.                                          |
+| Sync group       | Clips whose markers (left foot down, right foot down) keep them in step.                                     |
+| Phrase           | A start, a loop and a stop as one AnimState.                                                                 |
+| Clip set         | The clips that fill a graph's slots, swapped at runtime for a stance, a weapon or a mood.                    |
+
+The graph names **slots**, never clips: a clip set fills them, so one graph serves every
+character whose clips fit it.
+
+### A graph in JSON
+
+The showcase's graph row runs this one: an idle, a walk that starts, loops and stops on the foot
+it planted last, and a run blending the walk, jog and sprint by the speed:
+
+<<< src/app/scenes/animationShowcase/animationShowcaseWalkRun.animGraph.json
+
+- **`facts`:** `speed` (the showcase's code sets it; on a character, the character fills it:
+  [A character on a graph](#a-character-on-a-graph)) and `stopping`, which starts the stop a
+  little before the speed falls. A `NUMBER` or `BOOL` Fact takes a `default`, an `ENUM` its
+  `names`; a `TRIGGER` has none.
+- **`vars`:** `fromIdle`, set to true by the idle's `onEnter` and to false by the run's. The walk's
+  start plays only `when` it's true, so back from the run the walk goes straight into its loop.
+- **`syncGroups`:** `feet`, its markers in the order of a cycle. The walk and the run are in it
+  (`sync`), so they hand over on the same foot.
+- **`layers`:** one, `base`, starting in `idle`. Its `states` are the idle (a clip slot), the
+  walk (a Phrase: a start from idle, the loop, a stop chosen by the foot planted last, back to
+  `idle` at its end) and the run (a 1D blend space over `speed`, each clip at the speed its feet
+  travel at).
+- **`transitions`:** its Transition table. `idle` to `walk` above 0.2 m/s, `walk` to `run` above
+  1.5, back below 1.2 (the gap keeps it from flickering at one speed), `run` to `idle` at a stop.
+  Each switch takes 0.3 s and inertializes.
+
+The gather checks a graph as it will run: an unknown AnimState, Fact, Var, mask or sync group, a
+condition that doesn't parse, a name given twice, each listed with its path
+(`layers[0].transitions[3].when: …`), and fails on any. A scene names the graphs its code uses in
+its `animGraphs` and their clip sets in its `clipSets`; the sets' imports are added to its
+`importedAssets`.
+
+### Clip sets
+
+A clip set fills a graph's slots. The showcase's:
+
+<<< src/app/scenes/animationShowcase/animationShowcaseBase.clipSet.json
+
+- **`importId`:** the import its bare clip names are in (here the `ualHumanoid` library), else the
+  instance's own. A clip of another import is `{ importId, name }`, as
+  [`playClip`](api:playClip) takes it (the walk's start and stops are `ualHumanoid_gapClips`').
+- **A slot:** a clip, the clip with its `markers` (its sync markers) and `notifies` (as
+  [`registerClipNotifies`](api:registerClipNotifies) takes them), or `variants`: the idle draws
+  one of its two each time it starts, `Idle_Loop` twice as often, from the seeded random stream
+  `anim:<id>` (the character's id, else the instance's), so a scene draws the same idles on every
+  visit.
+- **Markers and notifies are the clip's**, whichever set names them: the first set naming a clip
+  gives it its markers, and a later set giving it others is warned and ignored.
+
+An instance takes its clip sets by name, the last over the others.
+[`setAnimationClipSet`](api:setAnimationClipSet) puts one on top (a mood, a weapon) or takes it
+off, and every AnimState goes on at its point of the cycle in its new clips; with `blend`, the
+change is inertialized. The showcase's tired copy swaps in a set of two slots:
+
+```ts
+import { setAnimationClipSet } from 'aekasha/animation';
+
+// The tired idle and walk over the base set, the other slots still the base's
+setAnimationClipSet(hero, 'mood', 'animationShowcaseTired', { blend: 0.3 });
+// And back
+setAnimationClipSet(hero, 'mood', null, { blend: 0.3 });
+```
+
+### On an instance
+
+[`setAnimationGraphAsync`](api:setAnimationGraphAsync) puts an animated instance on a graph, by
+its id in the scene's data or by its definition, its clip sets by name. From the next frame its
+pose is the graph's:
+
+```ts
+import { spawnImportedAsset } from 'aekasha';
+import { getAnimState, setAnimationFact, setAnimationGraphAsync } from 'aekasha/animation';
+
+const { animationEntityId: hero } = await spawnImportedAsset('aekashaMannequin', {
+  material: 'heroBody',
+});
+if (
+  hero !== undefined &&
+  (await setAnimationGraphAsync(hero, 'animationShowcaseWalkRun', {
+    clipSets: { base: 'animationShowcaseBase' },
+  }))
+) {
+  setAnimationFact(hero, 'speed', 1.4); // Read at the next frame
+  getAnimState(hero, 'base'); // 'idle' now, 'walk' once that frame has run
+}
+```
+
+- It resolves false, with a warning saying why, for an entity that isn't an animated instance, an
+  id the scene's lists lack (naming the list), a graph with problems or a slot without a clip. A
+  later call for the same instance wins, and the graph's code loads with the first call.
+- [`setAnimationFact`](api:setAnimationFact) takes a number, a boolean, an enum's name or `true`
+  for a trigger; a name the graph doesn't declare is warned once.
+  [`getAnimState`](api:getAnimState) answers a layer's current AnimState (a Phrase's name for any
+  of its parts).
+- While the graph drives it, the clip player's calls on the instance warn and do nothing.
+  [`pauseAnimation`](api:pauseAnimation) still pauses it, and
+  [`clearAnimationGraph`](api:clearAnimationGraph) hands it back to the clip player.
+- A prop whose colliders follow its clips can't take a graph: its clips run on the physics
+  steps, and a graph on the frames.
+
+In code, [`defineAnimGraph`](api:defineAnimGraph) and [`defineClipSet`](api:defineClipSet) give
+the same definitions their types, so a row's `from` and `to`, a layer's `entry` and `mask` and an
+AnimState's `onEnter` must name what the graph declares:
+
+```ts
+import { defineAnimGraph, defineClipSet, setAnimationGraphAsync } from 'aekasha/animation';
+
+const graph = defineAnimGraph({
+  facts: { speed: { type: 'NUMBER' } },
+  layers: [
+    {
+      name: 'base',
+      entry: 'idle',
+      states: [
+        { name: 'idle', motion: { slot: 'idle' } },
+        { name: 'walk', motion: { slot: 'walk' } },
+      ],
+      transitions: [
+        { from: 'idle', to: 'walk', when: 'speed > 0.2', duration: 0.2 },
+        { from: 'walk', to: 'idle', when: 'speed < 0.1', duration: 0.25 },
+      ],
+    },
+  ],
+});
+const clips = defineClipSet({
+  importId: 'ualHumanoid',
+  clips: { idle: 'Idle_Loop', walk: 'Walk_Fwd_Loop' },
+});
+await setAnimationGraphAsync(hero, graph, { clipSets: { base: clips } });
+```
+
+The graph is compiled once per definition object: build a changed graph as a new object.
+
+### Conditions
+
+A row's `when` is a string, the same in JSON and in code: `'speed > 0.2 && !stopping'`. It reads
+the graph's Facts and Vars by name, numbers, `true` and `false`, and three values of its layer:
+`timeInState` (seconds in the current AnimState), `phase` (how far its clips are: 0-1 a cycle,
+counting on past 1 while it loops) and `syncMarker` (below). An enum Fact is compared with one
+of its names in quotes: `"locomotionState == 'JUMP'"`. The operators are `!`, unary `-`, `*`, `/`,
+`+`, `-`, `<`, `<=`, `>`, `>=`, `==`, `!=`, `&&`, `||` and parentheses, in the usual precedence.
+A condition is parsed once when the graph is compiled, and an error names its column:
+`'speed >> 2' at 7: unexpected '>'`.
+
+### Transitions
+
+Each frame a layer tries the rows that leave its current AnimState, and the first that holds
+fires:
+
+- **The order:** a higher `priority` first (default 0), then the table's order. A row `from: '*'`
+  leaves any AnimState (a fall from anywhere), but never into the one it's in.
+- **Holding a row back:** `minTimeInState` (seconds in `from` first) and `exitPhase` (how far its
+  clips must be, 0-1: 1 is a one-shot clip's end). A row without `when` waits for those alone.
+- **A trigger** is true for one evaluation, then false whether a row read it or not: a row held
+  back that frame misses it.
+- **`duration`** is the switch's time, and **`kind`** how it switches:
+  - `CROSSFADE` (the default): both AnimStates sampled and blended over the time. A new switch
+    during a fade stacks on it (up to four AnimStates fading at once).
+  - `INERTIALIZE`: the new AnimState alone at once, and the difference from the pose shown
+    before (and the speed it was moving at) decays to nothing over the time. Only one AnimState
+    is sampled, and the new motion shows in the frame the row fires: the switch to use for a
+    character's controls.
+  - `FROZEN`: the new AnimState alone, the last pose held still and faded out over it. The
+    cheapest; it suits a switch the eye doesn't follow.
+
+A row into the AnimState it leaves starts it again from its beginning.
+
+### Blend spaces
+
+An AnimState's `motion` is a slot, a blend space or a Phrase:
+
+- **`blend1D`:** points along one Fact or Var (`x`), each a slot `at` a value. The value blends the
+  two points around it, and past the ends the end's clip plays alone.
+- **`blend2D`:** points on two (`x`, `y`), a direction and a speed, say: the points are joined
+  into triangles once, the value blends its triangle's three, and outside them the nearest edge's
+  two.
+- An AnimState's clips share one phase, so a blend's clips of different lengths go through their
+  cycles together, its `speed` (a number, or a Fact's or Var's name) scales them, and its `loop`
+  is `LOOP` (the default), `ONCE` or `PING_PONG`.
+
+### Sync groups
+
+Clips of one length keep their feet together in a blend; clips of different paces need their
+markers. A sync group names markers in the order of a cycle (`footL`, then `footR`), and each
+clip of an AnimState in the group has them at its own times (its clip set's `markers`). The
+group's clips then go from marker to marker together, each at its own pace in between:
+
+- A walk-to-run blend keeps both clips on the same step at every weight, its cadence the
+  weights' blend of theirs.
+- A row between two AnimStates of the group starts the new one at the old one's point of the
+  cycle: a walk turning into a run lands on the same foot.
+- `syncMarker` in a condition is the last marker the layer passed: `syncMarker == 'footL'` holds
+  from the left foot's plant to the right's.
+- A looping clip's markers repeat the group's order a whole number of times; a one-shot clip in
+  the group (a Phrase's start or stop) needs two or more. A clip whose markers don't fit is
+  warned, and plays through its length as one cycle.
+
+The markers for a GLB's clips can be found by script: `npx tsx devTools/animation/findSyncMarkers.ts
+<file.glb> --rig <file.rig.json> --clips Walk_Fwd_Loop,Jog_Fwd_Loop` prints the frames each foot
+plants (low and still, with the clip's root motion) as a clip set's `markers`. Check them on the
+model before you rely on them: a shuffle or a slide can fool it.
+
+### Phrases
+
+A move that starts, loops and stops is one AnimState, a **Phrase**: its `start`s, its `loop`,
+its `stop`s and the AnimState it goes on to (`then`):
+
+- **Into it:** a row into the Phrase plays the first `start` whose `when` holds, else goes
+  straight into the loop. The start goes on into the loop at its `exitPhase` (its end by
+  default).
+- **Out of it:** once `stopWhen` holds (in a start or the loop), it plays the first `stop` whose
+  `after` is the last marker passed (the foot that's down) and whose `when` holds, and at the
+  stop's end goes to `then`. If `stopWhen` stops holding during the stop (the player pushes on
+  again), the Phrase starts again from a start.
+- Its own switches take the Phrase's `duration` and `kind` (0.2 s and `INERTIALIZE` by default),
+  or a start's or stop's own. The rows from the Phrase in the table leave from any of its parts.
+- [`getAnimState`](api:getAnimState) answers the Phrase's name throughout; the debugger shows its
+  part (`walk · stop:1`).
+
+### Layers and Bone masks
+
+A layer after the base plays over it, through its mask, at its `weight` (a number, or a Fact's
+or Var's name: an aim that comes and goes). The upper body aiming over the legs' walk:
+
+```ts
+import { defineAnimGraph } from 'aekasha/animation';
+
+const graph = defineAnimGraph({
+  facts: { speed: { type: 'NUMBER' }, aiming: { type: 'BOOL' } },
+  masks: {
+    // From the first spine bone up, the lower spine taking less of it
+    upperBody: [
+      { role: 'SPINE_1', weight: 1 },
+      { role: 'SPINE_1', weight: 0.3, children: false },
+      { role: 'SPINE_2', weight: 0.6, children: false },
+    ],
+  },
+  layers: [
+    { name: 'base', entry: 'idle', states: [{ name: 'idle', motion: { slot: 'idle' } }] },
+    {
+      name: 'upper',
+      mask: 'upperBody',
+      space: 'MESH', // The aim keeps its direction while the hips under it sway
+      weight: 'aiming',
+      entry: 'aim',
+      states: [{ name: 'aim', motion: { slot: 'aim' } }],
+    },
+  ],
+});
+```
+
+- **A mask's entries** name a bone by its `role` or by `bone` name, with the weight the layer has
+  on it and on every bone under it (`children: false`: on it alone). A later entry overrides an
+  earlier one.
+- **Roles** are a rig's bones by what they are (`HIPS`, `SPINE_1`, `LEFT_HAND`: the list is
+  [`BONE_ROLES`](api:BONE_ROLES)), so one mask fits every rig. A model's `*.rig.json` names its
+  bone for each role (the toolkit's mannequins have one), and an instance takes its import's rig
+  from the scene's data, which carries the rigs only when one of the scene's graphs names a role.
+  Code can pass `roles` instead.
+- **`blend`:** `OVERRIDE` (the default) replaces the pose under it by the mask's weights.
+  `ADDITIVE` adds its pose's difference from its `reference` (the rig's rest pose, or a slot's
+  pose at a time): a lean, a breath or a flinch on top of whatever plays.
+- **`space`:** `LOCAL` (the default) blends each bone's rotation to its parent; `MESH` blends in
+  the model's space, so a masked spine points where its clip says whatever the hips do.
+- The base layer has every bone and overrides: a mask or `ADDITIVE` on it is an error. A layer
+  at weight 0 isn't sampled, and each layer switches on its own: an upper-body row's
+  inertialization leaves the legs alone.
+
+### A character on a graph
+
+A [character asset](hub:features/characters#characters-in-json) whose visual is an imported
+asset takes its graph by id:
+
+<<< src/app/scenes/animationShowcase/animationShowcaseRunner.character.json
+
+The gather adds the graph and the sets to the scene's lists, checks that the sets fill every slot
+the graph plays, and the scene's load puts the visual on the graph, with the sets under their ids
+(`setAnimationClipSet(entityId, 'animationShowcaseBase', …)` swaps one), and its character fills
+the Facts the graph declares under these names, with these types, each frame:
+
+| Fact                                     | Type      | What it is                                                                                              |
+| ---------------------------------------- | --------- | ------------------------------------------------------------------------------------------------------- |
+| `speed`                                  | `NUMBER`  | m/s on the ground plane, relative to a moving platform.                                                 |
+| `speedRatio`                             | `NUMBER`  | `speed` over the controller's `maxVelocity`.                                                            |
+| `moveAngle`                              | `NUMBER`  | The velocity's direction against the facing, radians, positive to the left (0 forward, ±π backward).    |
+| `intentAngle`, `intentAmount`            | `NUMBER`  | The move input's direction the same way, and its length (0-1): a start reads it before the body moves. |
+| `yawRate`                                | `NUMBER`  | The character's own turn, rad/s, positive to the left.                                                  |
+| `isGrounded`, `isRunning`, `isCrouching` | `BOOL`    | As the controller's state has them.                                                                     |
+| `crouchBlend`                            | `NUMBER`  | How far the crouch has gone, 0 standing to 1.                                                           |
+| `groundSlope`                            | `NUMBER`  | The ground's angle from level, radians.                                                                 |
+| `locomotionState`                        | `ENUM`    | The [locomotion state](hub:features/characters#its-state), its `names` any of the states.              |
+| `locomotionStateTime`                    | `NUMBER`  | Seconds since the shown body entered it.                                                                |
+| `takeOff`, `land`                        | `TRIGGER` | In the frame the body is shown leaving the ground in a jump, or landing from a jump or a fall.          |
+| `landSpeed`                              | `NUMBER`  | The landing's speed, m/s downward.                                                                      |
+
+The triggers and the time follow the body as it's drawn (physics interpolates it a little behind
+its last step), so a landing's trigger fires in the frame the feet are shown touching down. They
+come from the controller's [motion facts](hub:features/characters#motion-facts), which any
+controller can fill. A Fact under one of these names with another type is warned and left to your
+code, and the graph may declare others for your code to set. In code, `setAnimationGraphAsync`'s
+`character` option (the [`createDynamicCharacter`](api:createDynamicCharacter) result's
+`character`) does the same for any instance.
+
+::: note The visual's offset
+A character's body is placed by its capsule's centre and faces +x, where a mannequin stands on its
+feet and faces +z. Until a character's visual takes an offset of its own, move the skinned meshes
+inside the visual's group: the showcase puts them half the height down and a quarter turn round.
+:::
 
 ## Bones: sockets and attachments
 
@@ -229,7 +563,7 @@ Without colliders, a prop animates at render time like a character.
 
 Measured on 2026-12-10 (100 copies of a 65-bone mannequin, WebGPU in Chrome on an AMD RDNA 3 GPU,
 the debug build, a figure the median of three runs of 300 frames), the time a character a frame,
-its bones' matrices included:
+its bones' matrices included, for the clip player:
 
 | Clips a character      | Engine | three.js' `AnimationMixer` |
 | ---------------------- | -----: | -------------------------: |
@@ -243,13 +577,46 @@ Its bones skip three.js' scene graph traversal too, so the whole CPU frame grew 
 the same 100 copies standing still, against the mixer's 2.42 ms. An instance with nothing playing,
 or paused, costs nothing.
 
+The same workloads on an animation graph, its Facts set every frame, measured in a later run of
+the same bench and setup, so the clip player's column is that run's (its 2D blend came out higher
+than in the table above, which hasn't been explained yet):
+
+| Workload                                                                     | Clip player | Graph   |
+| ---------------------------------------------------------------------------- | ----------: | ------: |
+| One clip                                                                     |      6.7 µs |  6.9 µs |
+| A 2D blend space of 9 clips                                                  |     12.5 µs |  9.0 µs |
+| Two 2D blend spaces with a crossfade between them, and a masked upper layer |     10.3 µs | 14.4 µs |
+
+A masked layer costs its own sampling and blend, which the clip player's whole-pose clips don't
+do. The graph allocates under 1 byte a character a frame. A graph hidden (its model or a parent
+not `visible`) isn't evaluated, and when it's shown again it settles straight into the AnimStates
+its Facts call for.
+
 ## Debugging
 
 - **The Animation tab** in the debug drawer lists the scene's animated instances, each with its
-  bones (or nodes), the clips playing and their weights, `SIM` for a prop with bodies; a row's
+  bones (or nodes), the clips playing and their weights (or, on a graph, each layer's AnimStates
+  and their weights: "graph · base walk 0.80, run 0.20"), `SIM` for a prop with bodies; a row's
   toggle draws its skeleton over it (joints, the other animated nodes and each one's axes).
   "Skeletons" shows them all, "On top" draws them through the model, "Axis ticks" sets the axes'
-  length. It needs [lines](hub:features/lines).
+  length. The skeletons need [lines](hub:features/lines).
+- **An instance's window:** a row's click opens it (a character's opens its edit window, whose
+  "Open character state window" has the same section). Its **Animation** section shows, live or
+  frozen with the window:
+  - Playback: paused, slowed (0.1-1×), stepped a frame at a time, and the skeleton.
+  - On a graph, per layer: the AnimState (a Phrase's part after it) with its time and phase, the
+    transition in progress, the inertialization or frozen pose fading, bars of the AnimStates'
+    and the clips' weights, the sync group's position and last marker, the last row fired, and
+    **Force**: an AnimState entered at once, held there while **Hold** is on.
+  - The Facts and Vars, and the last notifies.
+  - Without a graph, the clips playing.
+
+  The controls stay on the instance when the window closes (the tab's row says "×0.25", "held");
+  **Reset the controls** puts them back.
+- **The Transition table** ("Transition table…" in the section): a layer's rows as a table, the
+  Phrases' generated rows after the table's own, the rows the current AnimState tries in full
+  with whether each holds now (or what it waits for), the others dimmed, the last row fired
+  marked.
 - **The profiler** (`F8`, see [Profiler and GPU memory](hub:features/debug-suite#profiler-and-gpu-memory)):
   the Overview's Animation row ("12 posed · 3 idle of 15 · 0.21 ms"), and the Objects tab's
   skinned meshes with their skeletons and bones in view.
@@ -267,6 +634,15 @@ or paused, costs nothing.
   [`registerClipNotifies`](api:registerClipNotifies) /
   [`unregisterClipNotifies`](api:unregisterClipNotifies) and
   [`onAnimationNotify`](api:onAnimationNotify).
+- The animation graph: [`setAnimationGraphAsync`](api:setAnimationGraphAsync) with
+  [`SetAnimationGraphOptions`](api:SetAnimationGraphOptions),
+  [`clearAnimationGraph`](api:clearAnimationGraph), [`setAnimationFact`](api:setAnimationFact),
+  [`getAnimState`](api:getAnimState), [`setAnimationClipSet`](api:setAnimationClipSet);
+  [`defineAnimGraph`](api:defineAnimGraph) with [`AnimGraphDef`](api:AnimGraphDef),
+  [`AnimLayerDef`](api:AnimLayerDef), [`AnimStateDef`](api:AnimStateDef),
+  [`AnimPhraseDef`](api:AnimPhraseDef) and [`AnimTransitionDef`](api:AnimTransitionDef);
+  [`defineClipSet`](api:defineClipSet) with [`ClipSetDef`](api:ClipSetDef);
+  [`BONE_ROLES`](api:BONE_ROLES).
 - [`getBoneIndex`](api:getBoneIndex) and [`getBoneWorldMatrix`](api:getBoneWorldMatrix);
   [`AnimationData`](api:AnimationData) and [`AnimationRig`](api:AnimationRig), the instance as
   the `ANIMATION` component holds it.

@@ -1,10 +1,11 @@
 /**
  * p382 Phase 0's bench (p380 D1 measured): the `animationBench` scene's paths (`static`, three's
- * `mixer`, the spike evaluator `eval` and `eval-direct`, and since Phase 5 the engine's own
- * `engine`) at each count and workload, printing a table per workload, the verdict on D1 (with
- * `mixer` and `eval`) and the engine's against `eval-direct` (with both).
+ * `mixer`, the spike evaluator `eval` and `eval-direct`, since Phase 5 the engine's own `engine`,
+ * and since p384 Phase 3 the animation graph's `graph`) at each count and workload, printing a
+ * table per workload, the verdict on D1 (with `mixer` and `eval`), the engine's against
+ * `eval-direct` (with both) and the graph's against `engine` (with both).
  *
- *   npx tsx devTools/bench/animationBench.ts [--counts 10,50,100] [--paths static,mixer,eval,eval-direct,engine]
+ *   npx tsx devTools/bench/animationBench.ts [--counts 10,50,100] [--paths static,mixer,eval,eval-direct,engine,graph]
  *     [--workloads full,blend,single] [--runs 3] [--warmup 120] [--frames 300] [--url <server>]
  *     [--headed] [--webgl] [--json <file>]
  *
@@ -17,9 +18,10 @@
  * collections on the page's main thread are the GC columns, and the sampling heap profiler's,
  * whose allocations under the scene's animation system (`animationBench*.ts`, the mixer's calls
  * from it included) are the bytes the animation allocates a frame, apart from the rest of the page
- * (an instrumented page is slower, so the times come from the first window). On `engine` that's
- * its driver (the `setClipWeight` calls, with the engine's code they run); the engine's animation
- * called from its own system (`isEngineAnimationUrl`) is a figure of its own. The tables give each figure's median over `--runs` runs, and the
+ * (an instrumented page is slower, so the times come from the first window). On `engine` and
+ * `graph` that's their driver (the `setClipWeight` or `setAnimationFact` calls, with the engine's
+ * code they run); the engine's animation called from its own system (`isEngineAnimationUrl`, the
+ * graph's modules included) is a figure of its own. The tables give each figure's median over `--runs` runs, and the
  * per-character figure's range. A pose check over its bar (a path doing less than the mixer) fails
  * the bench. Output: `.cache/bench/progress.log` too.
  */
@@ -40,6 +42,7 @@ import {
   averageSamples,
   buildAnimationBenchUrl,
   formatEngineVerdict,
+  formatGraphVerdict,
   formatPoseCheck,
   formatVerdict,
   formatWorkloadTable,
@@ -245,7 +248,7 @@ const runCaseAsync = async (
           const sites = r.allocationSites.map((a) => `${a.site} ${a.bytes} B`).join(', ');
           out(`    ${DIM}allocated by: ${sites}${RESET}`);
         }
-        if (c.path === 'engine') {
+        if (c.path === 'engine' || c.path === 'graph') {
           const sites = r.engineAllocationSites.map((a) => `${a.site} ${a.bytes} B`).join(', ');
           out(
             `    the driver ${f.driveMs.mean.toFixed(3)} ms; the engine's animation allocates ` +
@@ -322,6 +325,10 @@ const main = async () => {
     if (of.some((r) => r.path === 'engine')) {
       out('');
       for (const line of formatEngineVerdict(of).lines) out(line);
+    }
+    if (of.some((r) => r.path === 'graph')) {
+      out('');
+      for (const line of formatGraphVerdict(of).lines) out(line);
     }
   }
   if (args.json) {

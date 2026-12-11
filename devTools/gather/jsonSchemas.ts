@@ -7,9 +7,11 @@ import fs from 'fs';
 import path from 'path';
 import z from 'zod';
 import {
+  AnimGraphAssetSchema,
   AssetsConfigSchema,
   CameraAssetSchema,
   CharacterAssetSchema,
+  ClipSetAssetSchema,
   DecalSetAssetSchema,
   GeoAssetSchema,
   ImportedAssetSchema,
@@ -17,6 +19,7 @@ import {
   LightAssetSchema,
   MergeMaterialAssetSchema,
   PostFxAssetSchema,
+  RigAssetSchema,
   FogAssetSchema,
   FontAssetSchema,
   InputMapAssetSchema,
@@ -136,6 +139,9 @@ export const writeJsonSchemas = () => {
     { name: 'font.schema.json', schema: FontAssetSchema },
     { name: 'inputMap.schema.json', schema: InputMapAssetSchema },
     { name: 'character.schema.json', schema: CharacterAssetSchema },
+    { name: 'animGraph.schema.json', schema: AnimGraphAssetSchema },
+    { name: 'clipSet.schema.json', schema: ClipSetAssetSchema },
+    { name: 'rig.schema.json', schema: RigAssetSchema },
     { name: 'assetsConfig.schema.json', schema: AssetsConfigSchema },
     { name: 'localSettings.schema.json', schema: LocalSettingsSchema },
   ];

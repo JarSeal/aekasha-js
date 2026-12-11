@@ -50,7 +50,8 @@ export const POSE_INPUT = { TIME: 0, WEIGHT: 1, IN_PLACE: 2, TOTAL: 3 } as const
 export type PoseAccumulator = {
   /** The bones of the rig it was last reset for. */
   boneCount: number;
-  /** That rig's rest pose (10 floats a bone). */
+  /** That rig's rest pose, or the reference it was reset with (10 floats a bone): what an
+   * untracked channel resolves to. */
   rest: Float32Array;
   /** That rig's morph target weights at rest. */
   restWeights: Float32Array;
@@ -87,11 +88,19 @@ export const createPoseAccumulator = (): PoseAccumulator => ({
 
 /**
  * Empties an accumulator for a rig: no clip added, no weight. Grows it for a rig larger than any
- * before (an allocation only then). Keeps the rig's rest pose and weights until the next reset.
+ * before (an allocation only then). Keeps the rig's rest pose and weights until the next reset: the
+ * channels the clips don't track resolve to them.
  * @internal
+ * @param reference a pose (as the rig's `restTRS`) the untracked channels resolve to in place of
+ * the rest pose: an additive layer's reference, so they add nothing
  */
-export const resetPoseAccumulator = (acc: PoseAccumulator, rig: AnimationRig) => {
-  const { restTRS, restWeights } = rig;
+export const resetPoseAccumulator = (
+  acc: PoseAccumulator,
+  rig: AnimationRig,
+  reference?: Float32Array
+) => {
+  const { restWeights } = rig;
+  const restTRS = reference ?? rig.restTRS;
   const boneCount = restTRS.length / TRS_FLOATS;
   if (acc.sums.length < restTRS.length) {
     acc.sums = new Float32Array(restTRS.length);
@@ -356,7 +365,8 @@ export const blendPoses = (
     const y = a[o + 4] + (b[o + 4] * sign - a[o + 4]) * t;
     const z = a[o + 5] + (b[o + 5] * sign - a[o + 5]) * t;
     const w = a[o + 6] + (b[o + 6] * sign - a[o + 6]) * t;
-    const length = Math.hypot(x, y, z, w) || 1;
+    // Not Math.hypot: V8's is many times slower than this, and boxes its four doubles
+    const length = Math.sqrt(x * x + y * y + z * z + w * w) || 1;
     out[o + 3] = x / length;
     out[o + 4] = y / length;
     out[o + 5] = z / length;

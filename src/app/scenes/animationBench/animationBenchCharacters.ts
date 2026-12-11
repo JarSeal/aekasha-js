@@ -34,12 +34,13 @@ import {
 //   (parents first) and written into their `matrixWorld`, three's per-object traversal skipped
 //   (the bones' auto updates off).
 // ENGINE (p382 Phase 5) is the engine's own evaluator on spawned imports
-// (`animationBenchEngine.ts`). The pose check compares EVAL's and EVAL_DIRECT's bones with the
+// (`animationBenchEngine.ts`), GRAPH (p384 Phase 3) an animation graph on them
+// (`animationBenchGraph.ts`). The pose check compares EVAL's and EVAL_DIRECT's bones with the
 // mixer's at the same inputs, and keeps its poses for ENGINE's check.
 
 const TRS_FLOATS = 10;
 
-export type BenchPath = 'STATIC' | 'MIXER' | 'EVAL' | 'EVAL_DIRECT' | 'ENGINE';
+export type BenchPath = 'STATIC' | 'MIXER' | 'EVAL' | 'EVAL_DIRECT' | 'ENGINE' | 'GRAPH';
 
 /** What every instance shares: bound once from the two GLTFs */
 export type BenchData = {

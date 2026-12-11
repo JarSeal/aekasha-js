@@ -1,8 +1,8 @@
 Status: draft | not-implemented (refined when p383 and p384 land)
 Category: Debugger, Animation
 Epic: p380_animation-epic.md
-Blocked by: p383_animation-editor-view.md (the view), p384_animation-graph.md (the data it edits)
-Related: `src/_engine/debug/CLAUDE.md` (create forms, save sources, undo), `src/_engine/ui/CLAUDE.md` (writing a component: the node graph), `src/_engine/debug/editors/CLAUDE.md` (the material editor's edit and undo model)
+Blocked by: p383_animation-editor-view.md (the view)
+Related: _DONE_p384_animation-graph.md (the data it edits), `src/_engine/debug/CLAUDE.md` (create forms, save sources, undo), `src/_engine/ui/CLAUDE.md` (writing a component: the node graph), `src/_engine/debug/editors/CLAUDE.md` (the material editor's edit and undo model)
 
 # Animation Graph Editing
 

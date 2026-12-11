@@ -1,0 +1,21 @@
+{
+  "$schema": "../../../../.schemas/clipSet.schema.json",
+  "name": "The showcase's tired clips",
+  "importId": "ualHumanoid",
+  "clips": {
+    "idle": "Idle_Tired_Loop",
+    "walk": {
+      "clip": "Walk_Carry_Loop",
+      "markers": [
+        {
+          "name": "footL",
+          "time": 0
+        },
+        {
+          "name": "footR",
+          "time": 1
+        }
+      ]
+    }
+  }
+}

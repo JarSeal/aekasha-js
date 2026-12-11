@@ -1,7 +1,7 @@
 // Clip notifies (p382 Phase 3 step 4): names at times of a clip (a footstep, a hand's contact),
 // told as a playing clip passes them, for the presentation (a sound, a decal, a particle; never
-// the simulation, which runs on the step clock). Registered from code per clip until p384's clip
-// sets carry them as data. Part of the install: the registry, the listeners and the crossing
+// the simulation, which runs on the step clock). Registered from code per clip, or by a clip set
+// that names them (`graph/ClipSets.ts`' `registerClipSetMetadata`). Part of the install: the registry, the listeners and the crossing
 // test, which the evaluator (`AnimationEvaluate.ts`) runs per playback.
 import type { ClipNotifyList } from './AnimationTypes';
 

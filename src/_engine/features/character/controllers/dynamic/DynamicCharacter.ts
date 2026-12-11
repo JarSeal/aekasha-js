@@ -43,6 +43,7 @@ import {
 import {
   applyPendingLanding,
   createFloorSensorHandler,
+  pushPendingLandEvent,
   refreshFloorNormal,
   updateFalling,
 } from './Floor';
@@ -52,6 +53,7 @@ import {
   moveFromIntent,
   turnFromIntent,
   updateLocomotionState,
+  updateYawRate,
   writeMotionState,
   writeVelocityState,
 } from './Locomotion';
@@ -153,22 +155,27 @@ const tickDynamicCharacter = (
   body.readPoseInto(c.pose);
   body.readVelocitiesInto(c.vels);
   applyPendingLanding(c);
+  pushPendingLandEvent(c, step);
 
   const isControlled = applyControlMode(c, step);
 
-  // The intent of this sub-step, read once (its per-sub-step fields are cleared right away)
+  // The intent of this sub-step, read once (its per-sub-step fields are cleared right away, after
+  // their copy into the state's `lastIntent`)
   const turnInput = Math.max(-1, Math.min(1, intent.turn));
   const worldMoveX = intent.moveX;
   const worldMoveZ = intent.moveZ;
   const moveForward = intent.moveForward;
   const wantsJump = intent.jump;
-  clearIntentSubStep(intent);
+  clearIntentSubStep(intent, state.lastIntent);
   state.isRunning = intent.run;
   updateCrouch(c, intent.crouch, isControlled, stepMs);
 
+  // The character's own turn (not a platform's) is the yaw rate's
+  const rotationBeforeTurn = state.charRotation;
   if (isControlled && !state.isTumbling) {
     turnFromIntent(c, turnInput, intent.faceYaw, worldMoveX, worldMoveZ, dt);
   }
+  updateYawRate(c, state.charRotation - rotationBeforeTurn, dt);
   moveFromIntent(c, worldMoveX, worldMoveZ, moveForward, isControlled, dt);
   updateTumbling(c, step, stepMs, isControlled);
   updateGettingUp(c, step, stepMs, isControlled);

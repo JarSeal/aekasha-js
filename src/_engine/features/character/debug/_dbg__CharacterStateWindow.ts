@@ -1,12 +1,16 @@
 // The Character state window (p806 D10, D11): a character's controller data on the UI kit's
 // property grids, the header's (`_dbg__CharacterStateHeader.ts`) and the groups' (the gizmos, then
 // State, Properties and Internal memory: `_dbg__CharacterStateRows.ts`,
-// `_dbg__CharacterConfigItems.ts`), refreshed by a scene looper at the window's interval; the
-// window kind and the Characters tab's openers.
+// `_dbg__CharacterConfigItems.ts`; then the entity window sections registered for the character's
+// entity, p384 G20), refreshed by a scene looper at the window's interval; the window kind and the
+// Characters tab's openers.
 import { CMP } from '../../../ui/core/CMP';
 import { createEmptyState } from '../../../ui/components/EmptyState';
 import type { PropertyGridItem } from '../../../ui/forms/PropertyGridItems';
 import { createDebugWindowGrid } from '../../../debug/_dbg__DebugWindowGrid';
+import { createEntityWindowSections } from '../../../debug/_dbg__EntityWindowSections';
+import type { EntityWindowSection } from '../../../debug/EntityWindowSections';
+import { DEFAULT_ECS_WORLD_ID, ECSWorld } from '../../../kernel/ecs/ECS';
 import { lsSubscribe } from '../../../utils/LocalAndSessionStorage';
 import { getCharacterById } from '../Character';
 import type { CharacterObject } from '../CharacterTypes';
@@ -79,14 +83,27 @@ onConfigApplied((charId) => {
   inst.groupsGrid?.grid.refresh();
 });
 
-/** The keys of every group's object (a change means a rebuild). */
-const countKeys = (character: CharacterObject) => {
+/** The keys of a group's object (a change means a rebuild). */
+const countKeys = (character: CharacterObject, groupId: StateGroup['id']) => {
+  const data = getGroupSource(character, groupId);
   let count = 0;
-  for (let i = 0; i < GROUPS.length; i++) {
-    const data = getGroupSource(character, GROUPS[i].id);
-    for (const key in data) if (Object.prototype.hasOwnProperty.call(data, key)) count++;
-  }
+  for (const key in data) if (Object.prototype.hasOwnProperty.call(data, key)) count++;
   return count;
+};
+
+/** Whether a group's rows are no longer the character's: a key came or went, or (while its
+ * folder is open) a value changed its shape. */
+const groupNeedsRebuild = (inst: StateWindowInstance, group: StateGroup, keyCount: number) => {
+  const character = inst.character;
+  if (!character) return false;
+  if (countKeys(character, group.id) !== keyCount) return true;
+  if (!inst.settings.groupsOpen[group.id]) return false;
+  const data = getGroupSource(character, group.id);
+  for (let j = 0; j < group.rows.length; j++) {
+    const row = group.rows[j];
+    if (!row.matches(data[row.key])) return true;
+  }
+  return false;
 };
 
 /** A group's folder: the Properties group's lead items and editors, and a read-only row for
@@ -113,30 +130,48 @@ const getGroupFolder = (
     items.push(built.item);
     rows.push(built.row);
   }
-  return {
-    group: { id, rows },
-    keyCount: keys.length,
-    folder: { type: 'folder', id, title: `${title} (${keys.length})`, items } as const,
-  };
+  return { group: { id, rows }, title: `${title} (${keys.length})`, items, keyCount: keys.length };
 };
 
-/** Builds (or builds again) the groups' grid: the Gizmos folder, then a folder per group, each
- * open as the viewer left it. */
+/** A group as the window's own section: its folder's items, rebuilt when its keys change. */
+const getGroupSection = (
+  inst: StateWindowInstance,
+  character: CharacterObject,
+  id: StateGroup['id'],
+  title: string
+): EntityWindowSection => ({
+  id,
+  title,
+  appliesTo: () => true,
+  build: () => {
+    const built = getGroupFolder(inst, character, id, title);
+    inst.groups.push(built.group);
+    return {
+      title: built.title,
+      items: built.items,
+      needsRebuild: () => groupNeedsRebuild(inst, built.group, built.keyCount),
+    };
+  },
+});
+
+/** Builds (or builds again) the groups' grid: the Gizmos folder, then a folder per group, then
+ * the registered sections that apply to the character's entity, each open as the viewer left
+ * it. */
 const buildGroups = (inst: StateWindowInstance, character: CharacterObject) => {
   inst.groupsGrid?.cmp.remove();
   inst.configActions = null;
   inst.character = character;
+  inst.groups = [];
+  const sections = createEntityWindowSections({
+    world: ECSWorld.getWorld(DEFAULT_ECS_WORLD_ID),
+    entityId: character.entityId,
+    windowId: inst.winId,
+    own: GROUPS.map(({ id, title }) => getGroupSection(inst, character, id, title)),
+    isFrozen: inst.isFrozen,
+  });
+  inst.sections = sections;
   const items: PropertyGridItem[] = inst.gizmos ? [getGizmoFolderItem(inst, inst.gizmos)] : [];
-  const groups: StateGroup[] = [];
-  let keyCount = 0;
-  for (const { id, title } of GROUPS) {
-    const built = getGroupFolder(inst, character, id, title);
-    groups.push(built.group);
-    items.push(built.folder);
-    keyCount += built.keyCount;
-  }
-  inst.groups = groups;
-  inst.keyCount = keyCount;
+  items.push(...sections.items);
   /** The flashes the grid's rows make (`onCreate`), disposed with it */
   const disposers: (() => void)[] = [];
   inst.groupsGrid = createDebugWindowGrid({
@@ -148,6 +183,8 @@ const buildGroups = (inst: StateWindowInstance, character: CharacterObject) => {
     },
     onRemove: () => {
       for (const dispose of disposers) dispose();
+      sections.dispose();
+      if (inst.sections === sections) inst.sections = null;
     },
   });
   disposers.push(...inst.flashDisposers.splice(0));
@@ -162,6 +199,7 @@ const setFrozen = (inst: StateWindowInstance, isFrozen: boolean) => {
   inst.isFrozen = isFrozen;
   inst.frozen = isFrozen && character ? copyFrozenData(character) : null;
   inst.character = character ?? null;
+  inst.sections?.setFrozen(isFrozen);
   inst.groupsGrid?.grid.refresh();
   inst.lastUpdate = performance.now();
   // The gizmos hold the same moment as the rows
@@ -182,6 +220,8 @@ const disposeInstance = (inst: StateWindowInstance) => {
     releaseCharacterGizmos(inst.gizmos, inst);
     inst.gizmos = null;
   }
+  inst.sections?.dispose();
+  inst.sections = null;
   // A rebuilt window's new instance may already be registered under the same character
   if (instances.get(inst.charId) === inst) instances.delete(inst.charId);
 };
@@ -196,31 +236,21 @@ const disposeFromLooper = (inst: StateWindowInstance) => {
 const showCharacterNotFound = (inst: StateWindowInstance) => {
   inst.groupsGrid?.cmp.remove();
   inst.groupsGrid = null;
+  inst.sections = null;
   inst.groups = [];
   inst.character = null;
   inst.root.add(createEmptyState({ title: NOT_FOUND_TITLE }).cmp);
   disposeFromLooper(inst);
 };
 
-/** Rebuilds when a key came or went or an open group's value changed its shape (rare), else
- * refreshes the groups' grid: its shown fields read the data, a changed read-only row flashes. */
+/** Rebuilds when a key came or went or an open group's value changed its shape (rare), or a
+ * registered section came, went or asked; else updates the sections and refreshes the groups'
+ * grid: its shown fields read the data, a changed read-only row flashes. */
 const updateInstance = (inst: StateWindowInstance, character: CharacterObject) => {
   inst.character = character;
-  if (countKeys(character) !== inst.keyCount) {
+  if (inst.sections?.update()) {
     buildGroups(inst, character);
     return;
-  }
-  for (let i = 0; i < inst.groups.length; i++) {
-    const group = inst.groups[i];
-    if (!inst.settings.groupsOpen[group.id]) continue;
-    const data = getGroupSource(character, group.id);
-    for (let j = 0; j < group.rows.length; j++) {
-      const row = group.rows[j];
-      if (!row.matches(data[row.key])) {
-        buildGroups(inst, character);
-        return;
-      }
-    }
   }
   inst.isRefreshing = true;
   inst.groupsGrid?.grid.refresh();
@@ -282,8 +312,8 @@ export const _createCharacterStateWindowContent = (winData?: { [key: string]: un
     root: CMP({ class: styles.root, onRemoveCmp: () => disposeInstance(inst) }),
     header: null,
     groupsGrid: null,
+    sections: null,
     groups: [],
-    keyCount: 0,
     settings: loadSettings(),
     isFrozen: false,
     frozen: null,

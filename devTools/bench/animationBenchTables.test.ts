@@ -6,6 +6,7 @@ import {
   buildAnimationBenchUrl,
   combineRuns,
   formatEngineVerdict,
+  formatGraphVerdict,
   formatPoseCheck,
   formatVerdict,
   formatWorkloadTable,
@@ -90,7 +91,7 @@ describe('parseAnimationBenchArgs', () => {
   it("defaults to the plan's counts, every path, the full workload and three runs", () => {
     const args = parse([]);
     expect(args.counts).toEqual([10, 50, 100]);
-    expect(args.paths).toEqual(['static', 'mixer', 'eval', 'eval-direct', 'engine']);
+    expect(args.paths).toEqual(['static', 'mixer', 'eval', 'eval-direct', 'engine', 'graph']);
     expect(args.workloads).toEqual(['full']);
     expect(args.runs).toBe(3);
     expect(args.url).toBeNull();
@@ -271,6 +272,8 @@ describe('sumAllocationsUnder', () => {
       { site: '(anonymous) PoseBlend.ts', bytes: 16 },
       { site: '(anonymous) AnimationSystem.ts', bytes: 4 },
     ]);
+    // The graph's modules are the engine's animation too
+    expect(isEngineAnimationUrl(`${ENGINE}graph/AnimGraphRuntime.ts?t=2`)).toBe(true);
   });
 });
 
@@ -366,6 +369,27 @@ describe('the tables and the verdict', () => {
       const over = run(10, 1, 0, { engineGap: { exact: 0.00004, workload: 0.03 } });
       expect(isPoseCheckOver(over.summary)).toBe(true);
       expect(formatWorkloadTable(engineResults(1.3))[4]).toMatch(/\| 0\.000 \|.*\| 0 \|$/);
+    });
+  });
+
+  describe('the graph', () => {
+    const graphResults = (graphBytes: number) => [
+      result(100, 'static', [run(100, 0.01, 0.5, { cpuMs: 3, engineBytes: 20 })]),
+      result(100, 'engine', [run(100, 1.3, 0)]),
+      result(100, 'graph', [run(100, 1.95, 0, { bytes: 500, engineBytes: graphBytes })]),
+    ];
+
+    it("gives its cost against the clip player's, and stands while its evaluation allocates nothing", () => {
+      const verdict = formatGraphVerdict(graphResults(20));
+      expect(verdict.stands).toBe(true);
+      expect(verdict.lines[0]).toBe(
+        "graph at 100: 19.5 µs a character against the engine's clip player's 13.0 µs (150 %)"
+      );
+      expect(verdict.lines[1]).toContain('5.0 B a character a frame');
+      // Over the static path's 20 B: 0.9 B a character, then 1.8
+      expect(formatGraphVerdict(graphResults(110)).stands).toBe(true);
+      expect(formatGraphVerdict(graphResults(200)).stands).toBe(false);
+      expect(formatGraphVerdict(graphResults(0).slice(2)).stands).toBeNull();
     });
   });
 });

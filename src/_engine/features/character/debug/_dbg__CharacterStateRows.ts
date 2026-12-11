@@ -6,6 +6,8 @@ import { createFlash } from '../../../ui/forms/binding/BindingScheduler';
 import type { PropertyGridFieldItem } from '../../../ui/forms/PropertyGridItems';
 import { getPhysicsState } from '../../physics/PhysicsState';
 import { getPhysicsSnapshotStepIndex } from '../../physics/PhysicsStepping';
+import { getCharacterStepEvent } from '../CharacterStepEvents';
+import type { CharacterLastIntent, CharacterStepEvents } from '../CharacterTypes';
 import {
   getShownSource,
   RAD_TO_DEG,
@@ -16,11 +18,18 @@ import {
 import styles from './CharacterStateWindow.module.scss';
 
 type RowKind = 'BOOL' | 'NUMBER' | 'STRING' | 'VECTOR' | 'NUM_ARRAY' | 'OTHER';
-/** A known number key's display: a physics step stamp (-1 = unset), or an angle in radians */
-export type NumberFormat = 'STEP_AGO' | 'RAD_DEG';
+/** A known number key's display: a physics step stamp (-1 = unset), an angle in radians, or an
+ * angular speed in radians a second */
+export type NumberFormat = 'STEP_AGO' | 'RAD_DEG' | 'RAD_PER_S';
+// The motion facts' rows: p384 G1
+/** A known object key's display, one line of text: the motion facts' last intent and step event
+ * ring */
+type TextFormat = 'LAST_INTENT' | 'STEP_EVENTS';
 
 const ARRAY_MAX_ITEMS = 8;
 const OTHER_MAX_CHARS = 120;
+/** The step events a row shows, newest first */
+const STEP_EVENTS_SHOWN = 3;
 
 /** Readable displays for known keys (any other key gets its type's display) */
 export const NUMBER_FORMATS: Record<string, NumberFormat> = {
@@ -29,8 +38,16 @@ export const NUMBER_FORMATS: Record<string, NumberFormat> = {
   isTumblingStartStep: 'STEP_AGO',
   isGettingUpStartStep: 'STEP_AGO',
   locomotionStateStartStep: 'STEP_AGO',
+  locomotionStateStep: 'STEP_AGO',
   charRotation: 'RAD_DEG',
   maxWalkableAngle: 'RAD_DEG',
+  yawRate: 'RAD_PER_S',
+};
+
+/** Readable displays for known object keys (any other object is JSON) */
+const TEXT_FORMATS: Record<string, TextFormat> = {
+  lastIntent: 'LAST_INTENT',
+  events: 'STEP_EVENTS',
 };
 
 /** Values written by an async physics query, so they can trail the other values by a step */
@@ -106,10 +123,53 @@ export const formatRadians = (value: unknown) =>
     ? `${value.toFixed(3)} rad (${(value * RAD_TO_DEG).toFixed(1)}°)`
     : String(value);
 
+const formatRadiansPerSecond = (value: unknown) =>
+  typeof value === 'number'
+    ? `${value.toFixed(3)} rad/s (${(value * RAD_TO_DEG).toFixed(1)}°/s)`
+    : String(value);
+
 const formatStepAgo = (steps: unknown) => {
   if (typeof steps !== 'number' || steps < 0) return '—';
   const ms = Math.round(steps * getPhysicsState().timestepRatio * 1000);
   return `${steps} steps (${ms} ms) ago`;
+};
+
+/** A stamp's age in steps from the snapshot shown (as a `STEP_AGO` row reads it) */
+const getStepAge = (stamp: number) => Math.max(0, getPhysicsSnapshotStepIndex() - 1 - stamp);
+
+/** -0 shows as 0 */
+const formatAxis = (value: number) => (value === 0 ? 0 : value).toFixed(2);
+
+/** `lastIntent` as one line: the moves and the turn, then `run` and `crouch` when on */
+const formatLastIntent = (value: unknown) => {
+  if (!value || typeof value !== 'object') return String(value);
+  const intent = value as Partial<CharacterLastIntent>;
+  const axis = (v: number | undefined) => (typeof v === 'number' ? formatAxis(v) : '?');
+  let text = `move ${axis(intent.moveX)}, ${axis(intent.moveZ)} · fwd ${axis(intent.moveForward)} · turn ${axis(intent.turn)}`;
+  if (intent.run) text += ' · run';
+  if (intent.crouch) text += ' · crouch';
+  return text;
+};
+
+/** An event ring's newest events, newest first, each with its age: `(count) LAND -6.21 m/s, 12
+ * steps (200 ms) ago; …` */
+const formatStepEvents = (value: unknown) => {
+  const events = value as Partial<CharacterStepEvents> | null;
+  if (!events || typeof events.written !== 'number' || !Array.isArray(events.items)) {
+    return String(value);
+  }
+  if (events.written === 0) return '—';
+  const shown: string[] = [];
+  for (let seq = events.written - 1; seq >= 0 && shown.length < STEP_EVENTS_SHOWN; seq--) {
+    const event = getCharacterStepEvent(events as CharacterStepEvents, seq);
+    if (!event) break;
+    const what =
+      event.type === 'STATE_ENTERED'
+        ? `${event.type} ${event.state}`
+        : `${event.type} ${event.verticalSpeed.toFixed(2)} m/s`;
+    shown.push(`${what}, ${formatStepAgo(getStepAge(event.step))}`);
+  }
+  return `(${events.written}) ${shown.join('; ')}`;
 };
 
 const formatNumArray = (arr: unknown[]) => {
@@ -151,7 +211,7 @@ const getRowReader = (
             noteChange(hasChanged(last, stamp));
             last = stamp;
             if (typeof stamp !== 'number' || stamp < 0) return -1;
-            return Math.max(0, getPhysicsSnapshotStepIndex() - 1 - stamp);
+            return getStepAge(stamp);
           },
           format: formatStepAgo,
         };
@@ -163,7 +223,11 @@ const getRowReader = (
           last = value;
           return value;
         },
-        ...(format === 'RAD_DEG' ? { format: formatRadians } : { precision: 3 }),
+        ...(format === 'RAD_DEG'
+          ? { format: formatRadians }
+          : format === 'RAD_PER_S'
+            ? { format: formatRadiansPerSecond }
+            : { precision: 3 }),
       };
     case 'VECTOR': {
       // A scratch of the axes (a length as `w`), so the monitor compares them all: the object
@@ -235,6 +299,27 @@ const getRowReader = (
   }
 };
 
+/** A text row's read: its line made on every read (an event's age moves with the steps); the
+ * event ring flashes when an event comes (`written` changes), the last intent never (a stick
+ * moves it every frame). */
+const getTextRowReader = (
+  format: TextFormat,
+  read: () => unknown,
+  noteChange: (changed: boolean) => void
+) => {
+  let lastWritten: unknown = undefined;
+  return {
+    get: () => {
+      const value = read();
+      if (format === 'LAST_INTENT') return formatLastIntent(value);
+      const written = (value as Partial<CharacterStepEvents> | null)?.written;
+      noteChange(lastWritten !== undefined && hasChanged(lastWritten, written));
+      lastWritten = written;
+      return formatStepEvents(value);
+    },
+  };
+};
+
 /**
  * A read-only row: the value of `groupId`'s object at `key` as a monitor read by the window's
  * refresh only (`interval: 'refresh'`; while frozen, the freeze's copy). A row that flashes
@@ -250,13 +335,16 @@ export const getReadonlyRowItem = (
 ): { item: PropertyGridFieldItem; row: StateRow } => {
   const kind = getRowKind(value);
   const format = (kind === 'NUMBER' && NUMBER_FORMATS[key]) || null;
-  const flashes = rowFlashes(groupId, kind);
+  const textFormat = (kind === 'OTHER' && TEXT_FORMATS[key]) || null;
+  const flashes = textFormat !== 'LAST_INTENT' && rowFlashes(groupId, kind);
   let flash: (() => void) | null = null;
   const noteChange = (changed: boolean) => {
     if (changed && flash && inst.isRefreshing && inst.settings.flash) flash();
   };
   const read = () => getShownSource(inst, groupId)[key];
-  const reader = getRowReader(kind, format, read, noteChange, value);
+  const reader = textFormat
+    ? getTextRowReader(textFormat, read, noteChange)
+    : getRowReader(kind, format, read, noteChange, value);
   const item: PropertyGridFieldItem = {
     ...reader,
     label: key,

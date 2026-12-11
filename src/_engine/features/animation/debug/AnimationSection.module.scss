@@ -1,0 +1,68 @@
+// The Animation section of the entity windows (_dbg__AnimationSection.ts, p384 G8), the animated
+// instance window (_dbg__AnimationInstanceWindow.ts) and the Transition table window
+// (_dbg__AnimGraphTableWindow.ts), on the tokens, unlayered (p806 D9).
+// The grids' padding is DebugWindowGrid.module.scss'.
+
+// The instance window: its header's grid, then the sections' grid
+.root {
+  display: flex;
+  flex-direction: column;
+}
+
+// The table window: the layers' switch, then the table
+.tableRoot {
+  display: flex;
+  flex-direction: column;
+  gap: var(--aek-space-2);
+  padding-top: var(--aek-space-2);
+}
+
+// The table window's table, filling the window below the switch
+.tableBody {
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+  padding: var(--aek-space-2);
+}
+
+// The row that fired last, flashing as it fires (the kit's `data-flash`, createFlash)
+.table :where(tr[data-flash]) > * {
+  background-color: var(--aek-field-flash-color, var(--aek-accent-soft));
+}
+
+// The header grid's first row: the freeze and its badge
+.toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--aek-space-2) var(--aek-space-3);
+
+  > [hidden] {
+    display: none;
+  }
+}
+
+// A stacked bar across both columns, its caption over it
+.barRow {
+  display: flex;
+  flex-direction: column;
+  gap: var(--aek-space-1);
+  padding-block: var(--aek-space-1);
+}
+
+.barCaption {
+  color: var(--aek-text-muted);
+  font-size: var(--aek-font-size-sm);
+}
+
+// The last row's change: the kit's `data-flash` (createFlash) in the edit fields' flash colour,
+// fading out over the base motion (with `--aek-motion: 0`, a tint while it's set)
+.flashRow {
+  border-radius: var(--aek-radius-sm);
+  transition: background-color var(--aek-motion-base) ease-out;
+
+  &[data-flash] {
+    background-color: var(--aek-field-flash-color, var(--aek-accent-soft));
+    transition: none;
+  }
+}

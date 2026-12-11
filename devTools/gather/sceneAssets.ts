@@ -41,6 +41,7 @@ import { resolveFonts, resolveTexts } from './fonts';
 import { resolveInputMaps } from './inputMaps';
 import { resolveMaterialDecalFonts, resolveSceneDecals } from './sceneDecals';
 import { resolveSceneCharacters } from './sceneCharacters';
+import { resolveSceneAnimation } from './animation';
 
 /** A scene as the scene pass resolves it: its JSON with its own save entry */
 export type SceneJSON = Omit<EngineSceneAsset, '$schema' | '__saveData'>;
@@ -445,6 +446,8 @@ export const resolveSceneAssets = (run: SceneRun) => {
   resolveTextures(run);
   // The set arrays' members the textures don't hold (pass 1 checked each slot is a texture asset)
   declareTextureSetArrayMembers(run, (texId) => resolveTextureAsset(run, run.reg.textures[texId]));
+  // After the characters (their graphs and sets appended): appends the sets' imports
+  resolveSceneAnimation(run);
   resolveImportedAssets(run);
   resolvePostFx(run);
   resolveInputMaps(run);

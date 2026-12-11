@@ -1,0 +1,293 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "type": "object",
+  "properties": {
+    "$schema": {
+      "$ref": "#/definitions/__schema0"
+    },
+    "id": {
+      "$ref": "#/definitions/__schema1"
+    },
+    "name": {
+      "$ref": "#/definitions/__schema3"
+    },
+    "importId": {
+      "$ref": "#/definitions/__schema5"
+    },
+    "clips": {
+      "$ref": "#/definitions/__schema7"
+    },
+    "__sourcePath": {
+      "$ref": "#/definitions/__schema24"
+    }
+  },
+  "required": [
+    "clips"
+  ],
+  "additionalProperties": false,
+  "description": "A clip set: clips by slot name, filling an animation graph's slots, with their sync markers, notifies and variants.",
+  "definitions": {
+    "__schema0": {
+      "type": "string",
+      "description": "The JSON Schema in .schemas/ an editor validates this file with. The gatherer ignores it."
+    },
+    "__schema1": {
+      "description": "The set's id: default the file name without .clipSet.json.",
+      "allOf": [
+        {
+          "$ref": "#/definitions/__schema2"
+        }
+      ]
+    },
+    "__schema2": {
+      "type": "string",
+      "minLength": 1
+    },
+    "__schema3": {
+      "description": "A display name (the debug tools show it).",
+      "allOf": [
+        {
+          "$ref": "#/definitions/__schema4"
+        }
+      ]
+    },
+    "__schema4": {
+      "type": "string"
+    },
+    "__schema5": {
+      "description": "The import its clips named by a bare name are in (a clip library); without it, the instance's own.",
+      "allOf": [
+        {
+          "$ref": "#/definitions/__schema6"
+        }
+      ]
+    },
+    "__schema6": {
+      "type": "string",
+      "minLength": 1
+    },
+    "__schema7": {
+      "type": "object",
+      "propertyNames": {
+        "$ref": "#/definitions/__schema8"
+      },
+      "additionalProperties": {
+        "$ref": "#/definitions/__schema9"
+      },
+      "description": "The clips by slot name."
+    },
+    "__schema8": {
+      "type": "string"
+    },
+    "__schema9": {
+      "anyOf": [
+        {
+          "$ref": "#/definitions/__schema10"
+        },
+        {
+          "$ref": "#/definitions/__schema11"
+        },
+        {
+          "$ref": "#/definitions/__schema14"
+        },
+        {
+          "$ref": "#/definitions/__schema21"
+        }
+      ],
+      "description": "A clip (its name, { importId, name }, or { clip, markers, notifies }), or { variants }."
+    },
+    "__schema10": {
+      "type": "string",
+      "minLength": 1,
+      "description": "A clip's name in the set's importId (else the instance's own import)."
+    },
+    "__schema11": {
+      "type": "object",
+      "properties": {
+        "importId": {
+          "$ref": "#/definitions/__schema12"
+        },
+        "name": {
+          "$ref": "#/definitions/__schema13"
+        }
+      },
+      "required": [
+        "importId",
+        "name"
+      ],
+      "additionalProperties": false,
+      "description": "A clip of a named import: { importId, name }."
+    },
+    "__schema12": {
+      "type": "string",
+      "minLength": 1,
+      "description": "The import the clip is in."
+    },
+    "__schema13": {
+      "type": "string",
+      "minLength": 1,
+      "description": "The clip's name."
+    },
+    "__schema14": {
+      "type": "object",
+      "properties": {
+        "clip": {
+          "$ref": "#/definitions/__schema15"
+        },
+        "markers": {
+          "$ref": "#/definitions/__schema16"
+        },
+        "notifies": {
+          "$ref": "#/definitions/__schema18"
+        }
+      },
+      "required": [
+        "clip"
+      ],
+      "additionalProperties": false,
+      "description": "A clip with its sync markers and notifies."
+    },
+    "__schema15": {
+      "anyOf": [
+        {
+          "$ref": "#/definitions/__schema10"
+        },
+        {
+          "$ref": "#/definitions/__schema11"
+        }
+      ],
+      "description": "The clip: its name in the set's importId, or { importId, name }."
+    },
+    "__schema16": {
+      "description": "Its sync markers (a foot down): the clip's, whichever set names them.",
+      "allOf": [
+        {
+          "$ref": "#/definitions/__schema17"
+        }
+      ]
+    },
+    "__schema17": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "name": {
+            "type": "string",
+            "minLength": 1,
+            "description": "Its name, one of a sync group's markers."
+          },
+          "time": {
+            "type": "number",
+            "minimum": 0,
+            "description": "Seconds from the clip's start."
+          }
+        },
+        "required": [
+          "name",
+          "time"
+        ],
+        "additionalProperties": false
+      }
+    },
+    "__schema18": {
+      "description": "Its notifies: the clip's, whichever set names them.",
+      "allOf": [
+        {
+          "$ref": "#/definitions/__schema19"
+        }
+      ]
+    },
+    "__schema19": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "name": {
+            "type": "string",
+            "minLength": 1,
+            "description": "What it's called: onAnimationNotify's notify."
+          },
+          "time": {
+            "type": "number",
+            "minimum": 0,
+            "description": "Seconds from the clip's start."
+          },
+          "minWeight": {
+            "description": "The clip's weight it needs to be told (default 0: any weight over 0).",
+            "allOf": [
+              {
+                "$ref": "#/definitions/__schema20"
+              }
+            ]
+          }
+        },
+        "required": [
+          "name",
+          "time"
+        ],
+        "additionalProperties": false
+      }
+    },
+    "__schema20": {
+      "type": "number",
+      "minimum": 0,
+      "maximum": 1
+    },
+    "__schema21": {
+      "type": "object",
+      "properties": {
+        "variants": {
+          "minItems": 1,
+          "type": "array",
+          "items": {
+            "$ref": "#/definitions/__schema22"
+          },
+          "description": "The clips, one drawn each time an AnimState playing the slot starts (from the seeded stream anim:<id>)."
+        }
+      },
+      "required": [
+        "variants"
+      ],
+      "additionalProperties": false
+    },
+    "__schema22": {
+      "type": "object",
+      "properties": {
+        "clip": {
+          "anyOf": [
+            {
+              "$ref": "#/definitions/__schema10"
+            },
+            {
+              "$ref": "#/definitions/__schema11"
+            },
+            {
+              "$ref": "#/definitions/__schema14"
+            }
+          ],
+          "description": "A clip: its name, { importId, name }, or { clip, markers, notifies }."
+        },
+        "weight": {
+          "description": "Its weight among the variants (default 1).",
+          "allOf": [
+            {
+              "$ref": "#/definitions/__schema23"
+            }
+          ]
+        }
+      },
+      "required": [
+        "clip"
+      ],
+      "additionalProperties": false
+    },
+    "__schema23": {
+      "type": "number",
+      "exclusiveMinimum": 0
+    },
+    "__schema24": {
+      "type": "string",
+      "description": "Set by the gatherer: the JSON file the asset came from. Not written by hand."
+    }
+  }
+}

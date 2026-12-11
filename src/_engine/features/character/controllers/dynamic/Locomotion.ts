@@ -2,6 +2,7 @@ import * as THREE from 'three/webgpu';
 import { LEVEL_GROUND_NORMAL } from '../../../../kernel/render/ThreeMath';
 import { emitLocomotionStateChange } from '../../Character';
 import { wrapToPi, yawFromDirection } from '../../CharacterIntent';
+import { pushCharacterStepEvent } from '../../CharacterStepEvents';
 import type { LocomotionState } from '../../CharacterTypes';
 import { setRot, setVec } from './Casts';
 import { isRisingInJump } from './Jump';
@@ -28,6 +29,11 @@ const SLIDE_STATE_SPEED_MARGIN = 0.1;
 /** A move direction's (unit) part against the ground normal's horizontal part past which it has
  * an uphill part. */
 const UPHILL_EPSILON = 1e-3;
+/** The time constant (s) `yawRate` follows the character's own turn rate with: a step's jitter
+ * smoothed, a turn's start seen within a few steps. */
+const YAW_RATE_SMOOTHING_TIME = 0.1;
+/** Below this (rad/s), `yawRate` is 0. */
+const YAW_RATE_EPSILON = 1e-4;
 
 const _yawQuat = new THREE.Quaternion();
 const _moveVel = new THREE.Vector3();
@@ -337,7 +343,20 @@ export const updateLocomotionState = (
   const nextState = deriveLocomotionState(state, c.config, c.internal, step, stepMs, isControlled);
   if (nextState !== prevState) {
     state.locomotionState = nextState;
+    state.locomotionStateStep = step;
     c.internal.locomotionStateStartStep = step;
+    pushCharacterStepEvent(state.events, 'STATE_ENTERED', step, 0, nextState);
     emitLocomotionStateChange(c.character, nextState, prevState);
   }
+};
+
+/** Folds this step's own turn (`ownTurn` radians: the intent's, not a platform's) into
+ * `yawRate`, smoothed over `YAW_RATE_SMOOTHING_TIME`. Every step, so the rate decays to 0 while
+ * nothing turns the character. */
+export const updateYawRate = (c: DynamicCharacterContext, ownTurn: number, dt: number) => {
+  const { state } = c;
+  const share = 1 - Math.exp(-dt / YAW_RATE_SMOOTHING_TIME);
+  const yawRate = state.yawRate + (ownTurn / dt - state.yawRate) * share;
+  // Snapped to 0, so the decay ends
+  state.yawRate = Math.abs(yawRate) < YAW_RATE_EPSILON ? 0 : yawRate;
 };

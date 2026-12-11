@@ -1,0 +1,331 @@
+// The Animation section's view (p384 G8, G21): what its rows show, read from the instance at the
+// window's update (`updateAnimationView`) into arrays made at the build, so a frozen window keeps
+// the last read and a refresh reads no live data. The rows format it (`formatX`) on the grid's
+// refresh. No DOM: the section (`_dbg__AnimationSection.ts`) and its tests read it.
+import { PLAYBACK } from '../AnimationPlayer';
+import type { AnimationData } from '../AnimationTypes';
+import {
+  ANIM_TRANSITION_KIND,
+  type CompiledAnimLayer,
+  type CompiledAnimTransition,
+} from '../graph/AnimGraphCompile';
+import {
+  ACTIVE_STATES,
+  ANIM_VALUE_KIND,
+  LAYER_VALUE,
+  type AnimGraphInstance,
+  type AnimLayerInstance,
+} from '../graph/AnimGraphSeam';
+import { INERTIA_INPUT, isInertializing } from '../graph/Inertialization';
+import { getSyncMarker } from '../graph/SyncGroups';
+
+/** The notifies the section keeps, newest last */
+export const NOTIFY_RING = 8;
+
+const KIND_NAMES = Object.keys(ANIM_TRANSITION_KIND) as (keyof typeof ANIM_TRANSITION_KIND)[];
+
+/** A layer as last read: its active AnimStates (oldest first), their clips' shares, its switches
+ * and its rows. */
+export type AnimationLayerView = {
+  readonly layer: CompiledAnimLayer;
+  /** Each compiled row by its index (the table's, then a Phrase's generated rows) */
+  readonly rowsByIndex: ReadonlyMap<number, CompiledAnimTransition>;
+  readonly states: Int16Array;
+  readonly weights: Float64Array;
+  readonly phases: Float64Array;
+  count: number;
+  /** The layer's weight (a number, or its Fact's or Var's value) */
+  layerWeight: number;
+  timeInState: number;
+  fadeRate: number;
+  /** An inertialization's seconds left, 0 for none */
+  inertiaLeft: number;
+  /** A `FROZEN` switch's held pose's weight, 0 for none */
+  frozenWeight: number;
+  isHeld: boolean;
+  lastRow: number;
+  /** The last marker of the current AnimState's sync group passed (`markerNames`' index), -1 */
+  syncMarker: number;
+  /** Each clip of the active AnimStates: its name, its share of the layer and its clip phase
+   * (its time over its duration) */
+  readonly clipNames: string[];
+  readonly clipShares: Float64Array;
+  readonly clipPhases: Float64Array;
+  clipCount: number;
+};
+
+/** The instance as last read. */
+export type AnimationView = {
+  readonly data: AnimationData;
+  /** The graph the view was made for, null for the clip player's */
+  readonly graph: AnimGraphInstance | null;
+  paused: boolean;
+  timeScale: number;
+  /** The graph skipped hidden (it settles when shown) */
+  isHidden: boolean;
+  /** The graph's Facts, Vars and built-ins */
+  readonly values: Float64Array;
+  readonly layers: AnimationLayerView[];
+  /** The clip player's playbacks: each one's clip, weight, time and duration */
+  readonly playerNames: string[];
+  playerWeights: Float64Array;
+  playerTimes: Float64Array;
+  playerDurations: Float64Array;
+  playerCount: number;
+  /** The last notifies for the entity, a ring: name, clip and `performance.now()` they came at */
+  readonly notifyNames: string[];
+  readonly notifyClips: string[];
+  readonly notifyTimes: Float64Array;
+  /** The notifies ever pushed */
+  notifyWritten: number;
+};
+
+const createLayerView = (layer: AnimLayerInstance): AnimationLayerView => {
+  const { layer: compiled } = layer;
+  let positions = 1;
+  for (const state of compiled.states) positions = Math.max(positions, state.slots.length);
+  const clipCapacity = ACTIVE_STATES * positions;
+  const rowsByIndex = new Map<number, CompiledAnimTransition>();
+  for (const rows of compiled.rows) for (const row of rows) rowsByIndex.set(row.index, row);
+  return {
+    layer: compiled,
+    rowsByIndex,
+    states: new Int16Array(ACTIVE_STATES),
+    weights: new Float64Array(ACTIVE_STATES),
+    phases: new Float64Array(ACTIVE_STATES),
+    count: 0,
+    layerWeight: 1,
+    timeInState: 0,
+    fadeRate: 0,
+    inertiaLeft: 0,
+    frozenWeight: 0,
+    isHeld: false,
+    lastRow: -1,
+    syncMarker: -1,
+    clipNames: new Array<string>(clipCapacity).fill(''),
+    clipShares: new Float64Array(clipCapacity),
+    clipPhases: new Float64Array(clipCapacity),
+    clipCount: 0,
+  };
+};
+
+/**
+ * The view of an instance, read once.
+ * @internal
+ */
+export const createAnimationView = (data: AnimationData): AnimationView => {
+  const graph = data.graph ?? null;
+  const view: AnimationView = {
+    data,
+    graph,
+    paused: false,
+    timeScale: 1,
+    isHidden: false,
+    values: new Float64Array(graph?.values.length ?? 0),
+    layers: graph ? graph.layers.map(createLayerView) : [],
+    playerNames: [],
+    playerWeights: new Float64Array(4),
+    playerTimes: new Float64Array(4),
+    playerDurations: new Float64Array(4),
+    playerCount: 0,
+    notifyNames: new Array<string>(NOTIFY_RING).fill(''),
+    notifyClips: new Array<string>(NOTIFY_RING).fill(''),
+    notifyTimes: new Float64Array(NOTIFY_RING),
+    notifyWritten: 0,
+  };
+  updateAnimationView(view);
+  return view;
+};
+
+const readLayer = (
+  view: AnimationLayerView,
+  layer: AnimLayerInstance,
+  graph: AnimGraphInstance
+) => {
+  const { values } = layer;
+  view.count = layer.activeCount;
+  view.states.set(layer.activeStates);
+  view.weights.set(layer.activeWeights);
+  view.phases.set(layer.activePhases);
+  const { weight, weightSlot } = layer.layer;
+  view.layerWeight = weightSlot >= 0 ? Math.min(1, Math.max(0, graph.values[weightSlot])) : weight;
+  view.timeInState = values[LAYER_VALUE.TIME_IN_STATE];
+  view.fadeRate = values[LAYER_VALUE.FADE_RATE];
+  const { input } = layer.inertia;
+  view.inertiaLeft = isInertializing(layer.inertia)
+    ? Math.max(0, input[INERTIA_INPUT.END] - input[INERTIA_INPUT.ELAPSED])
+    : 0;
+  view.frozenWeight = values[LAYER_VALUE.FROZEN_WEIGHT];
+  view.isHeld = values[LAYER_VALUE.HELD] > 0;
+  view.lastRow = layer.lastRow;
+  view.syncMarker = getSyncMarker(layer, graph.graph.syncGroups);
+  let c = 0;
+  for (let k = 0; k < layer.activeCount && c < view.clipShares.length; k++) {
+    const state = layer.activeStates[k];
+    const playbacks = layer.playbacks[state];
+    const pointWeights = layer.pointWeights[state];
+    for (let i = 0; i < playbacks.length && c < view.clipShares.length; i++) {
+      const playback = playbacks[i];
+      const duration = playback.values[PLAYBACK.DURATION];
+      view.clipNames[c] = playback.clip.name;
+      view.clipShares[c] = layer.activeWeights[k] * pointWeights[i];
+      view.clipPhases[c] = duration > 0 ? playback.values[PLAYBACK.TIME] / duration : 0;
+      c++;
+    }
+  }
+  view.clipCount = c;
+};
+
+const growTo = (array: Float64Array, length: number) =>
+  array.length >= length ? array : new Float64Array(Math.max(length, array.length * 2));
+
+/**
+ * Reads the instance into the view (the window's update while it isn't frozen). Allocates only
+ * when the clip player plays more clips than ever before.
+ * @internal
+ */
+export const updateAnimationView = (view: AnimationView) => {
+  const { data, graph } = view;
+  view.paused = data.player.paused;
+  view.timeScale = data.player.timeScale;
+  if (graph) {
+    view.isHidden = graph.needsSettle;
+    view.values.set(graph.values);
+    for (let l = 0; l < view.layers.length; l++) readLayer(view.layers[l], graph.layers[l], graph);
+    return;
+  }
+  const { playbacks } = data.player;
+  view.playerWeights = growTo(view.playerWeights, playbacks.length);
+  view.playerTimes = growTo(view.playerTimes, playbacks.length);
+  view.playerDurations = growTo(view.playerDurations, playbacks.length);
+  for (let i = 0; i < playbacks.length; i++) {
+    const { values, clip } = playbacks[i];
+    view.playerNames[i] = clip.name;
+    view.playerWeights[i] = values[PLAYBACK.WEIGHT];
+    view.playerTimes[i] = values[PLAYBACK.TIME];
+    view.playerDurations[i] = values[PLAYBACK.DURATION];
+  }
+  view.playerCount = playbacks.length;
+};
+
+/**
+ * Puts a notify in the view's ring (the section's listener, live: the ring shows what came while
+ * frozen once unfrozen).
+ * @internal
+ */
+export const pushViewNotify = (view: AnimationView, name: string, clip: string, now: number) => {
+  const slot = view.notifyWritten % NOTIFY_RING;
+  view.notifyNames[slot] = name;
+  view.notifyClips[slot] = clip;
+  view.notifyTimes[slot] = now;
+  view.notifyWritten++;
+};
+
+// --- The rows' texts ---
+
+/** An AnimState's name, a Phrase's part after it ("walk · stop:1") */
+export const formatStateName = (layer: CompiledAnimLayer, state: number) => {
+  const { name, part } = layer.states[state];
+  return part ? `${name} · ${part}` : name;
+};
+
+/** The layer's current AnimState with its time in it and its phase */
+export const formatCurrentState = (view: AnimationLayerView) => {
+  const top = view.count - 1;
+  if (top < 0) return '–';
+  const held = view.isHeld ? ' · held' : '';
+  return `${formatStateName(view.layer, view.states[top])}${held}`;
+};
+
+/** The current AnimState's time and phase ("1.25 s · phase 0.42") */
+export const formatStateTime = (view: AnimationLayerView) =>
+  view.count
+    ? `${view.timeInState.toFixed(2)} s · phase ${view.phases[view.count - 1].toFixed(2)}`
+    : '–';
+
+/** The crossfade in progress ("idle → walk, 40 %, 0.12 s left"), or "none" */
+export const formatTransition = (view: AnimationLayerView) => {
+  const top = view.count - 1;
+  if (top < 1 || !(view.fadeRate > 0)) return 'none';
+  const from = formatStateName(view.layer, view.states[top - 1]);
+  const to = formatStateName(view.layer, view.states[top]);
+  const weight = view.weights[top];
+  const left = (1 - weight) / view.fadeRate;
+  return `${from} → ${to}, ${Math.round(weight * 100)} %, ${left.toFixed(2)} s left`;
+};
+
+/** An `INERTIALIZE` or `FROZEN` switch running, or "none" */
+export const formatSwitch = (view: AnimationLayerView) => {
+  if (view.inertiaLeft > 0) return `inertializing, ${view.inertiaLeft.toFixed(2)} s left`;
+  if (view.frozenWeight > 0) return `frozen pose at ${Math.round(view.frozenWeight * 100)} %`;
+  return 'none';
+};
+
+/** The row that fired last ("#2 walk → idle, CROSSFADE 0.2 s, when 'speed < 0.2'"), or "none
+ * yet" */
+export const formatLastRow = (view: AnimationLayerView) => {
+  const row = view.rowsByIndex.get(view.lastRow);
+  if (!row) return 'none yet';
+  const from = row.from < 0 ? '*' : view.layer.states[row.from].name;
+  // A row into a Phrase goes to its choice: named by its candidates' Phrase
+  const choiceTo = row.choice >= 0 ? view.layer.choices[row.choice].candidates[0]?.to : undefined;
+  const to =
+    row.to >= 0
+      ? view.layer.states[row.to].name
+      : `${view.layer.states[choiceTo ?? 0]?.name ?? '?'} (choice)`;
+  const when = row.condition ? `, when '${row.condition.source}'` : '';
+  return `#${row.index} ${from} → ${to}, ${KIND_NAMES[row.kind]} ${row.duration} s${when}`;
+};
+
+/** The sync group of the current AnimState and its last marker ("feet · footL"), or "none" */
+export const formatSync = (view: AnimationLayerView, graph: AnimGraphInstance) => {
+  const top = view.count - 1;
+  const group = top >= 0 ? view.layer.states[view.states[top]].syncGroup : -1;
+  if (group < 0) return 'none';
+  const marker = view.syncMarker >= 0 ? graph.graph.markerNames[view.syncMarker] : '–';
+  return `${graph.graph.syncGroups[group].name} · ${marker}`;
+};
+
+/** A Fact's or a Var's value by its kind: a number to 3 places, a boolean, an enum's name, a
+ * timer's seconds */
+export const formatValue = (view: AnimationView, slot: number) => {
+  const graph = view.graph!.graph;
+  const value = view.values[slot];
+  switch (graph.valueKinds[slot]) {
+    case ANIM_VALUE_KIND.BOOL:
+      return value > 0 ? 'true' : 'false';
+    case ANIM_VALUE_KIND.ENUM:
+      return graph.enumNames[slot]?.[value] ?? `${value} (none)`;
+    case ANIM_VALUE_KIND.TRIGGER:
+      return 'cleared each frame';
+    case ANIM_VALUE_KIND.TIMER:
+      return `${value.toFixed(2)} s`;
+    default:
+      return value.toFixed(3);
+  }
+};
+
+/** The clip player's clips, one a line ("Walk 0.70 · 0.31 / 1.03 s") */
+export const formatPlayerClips = (view: AnimationView) => {
+  if (!view.playerCount) return 'at rest';
+  const lines: string[] = [];
+  for (let i = 0; i < view.playerCount; i++) {
+    const weight = view.playerWeights[i].toFixed(2);
+    const time = `${view.playerTimes[i].toFixed(2)} / ${view.playerDurations[i].toFixed(2)} s`;
+    lines.push(`${view.playerNames[i]} ${weight} · ${time}`);
+  }
+  return lines.join('\n');
+};
+
+/** The ring's notifies, newest first, with their ages ("footL (Walk) 0.4 s ago") */
+export const formatNotifies = (view: AnimationView, now: number) => {
+  const count = Math.min(view.notifyWritten, NOTIFY_RING);
+  if (!count) return 'none yet';
+  const lines: string[] = [];
+  for (let i = 0; i < count; i++) {
+    const slot = (view.notifyWritten - 1 - i) % NOTIFY_RING;
+    const age = ((now - view.notifyTimes[slot]) / 1000).toFixed(1);
+    lines.push(`${view.notifyNames[slot]} (${view.notifyClips[slot]}) ${age} s ago`);
+  }
+  return lines.join('\n');
+};

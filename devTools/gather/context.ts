@@ -22,6 +22,9 @@ import type {
   TextureAsset,
   TextureAtlasSlotTexture,
   TextureSetDef,
+  SceneAnimGraphDef,
+  SceneClipSetDef,
+  SceneRigDef,
 } from '../../src/_engine/schemas';
 import type { PipelineRun } from '../assetPipeline/run';
 import { listSourceFiles } from '../files';
@@ -103,6 +106,14 @@ export type Registries = {
   inputMaps: Record<string, InputMapDef>;
   /** Character assets (p846 D1), in their own id space: their ids resolved, `__sourcePath` set */
   characters: Record<string, CharacterDef>;
+  /** Animation graphs (p384 G18), in their own id space: their ids resolved, `__sourcePath` set */
+  animGraphs: Record<string, SceneAnimGraphDef>;
+  /** Clip sets (p384 G18), in their own id space */
+  clipSets: Record<string, SceneClipSetDef>;
+  /** Rigs (p384 G18), in their own id space */
+  rigs: Record<string, SceneRigDef>;
+  /** Each rig's id by its imported asset's (one rig per import) */
+  rigsByImport: Record<string, string>;
   /** The procedural texture set generators (p304 D3), each module by its id (`<id>.generator.ts`),
    * as paths from `srcDir` */
   generators: Record<string, string>;
@@ -139,7 +150,10 @@ export type IdSpace =
   | 'decalSets'
   | 'fonts'
   | 'inputMaps'
-  | 'characters';
+  | 'characters'
+  | 'animGraphs'
+  | 'clipSets'
+  | 'rigs';
 
 /** The ids taken in each space */
 export type TakenIds = Record<IdSpace, Set<string>>;
@@ -171,6 +185,10 @@ export const createRegistries = (): { registries: Registries; taken: TakenIds } 
     fonts: {},
     inputMaps: {},
     characters: {},
+    animGraphs: {},
+    clipSets: {},
+    rigs: {},
+    rigsByImport: {},
     generators: {},
     loaders: { scenes: {}, tslMaterials: {}, postFx: {}, textureSetGenerators: {} },
   },
@@ -194,6 +212,9 @@ export const createRegistries = (): { registries: Registries; taken: TakenIds } 
     fonts: new Set(),
     inputMaps: new Set(),
     characters: new Set(),
+    animGraphs: new Set(),
+    clipSets: new Set(),
+    rigs: new Set(),
   },
 });
 
@@ -264,6 +285,9 @@ const TYPE_LABELS: Record<GatheredJsonType, string> = {
   font: 'font',
   inputMap: 'input map',
   character: 'character',
+  animGraph: 'animation graph',
+  clipSet: 'clip set',
+  rig: 'rig',
 };
 
 /**
