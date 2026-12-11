@@ -1,7 +1,6 @@
 Status: draft | not-implemented
 Category: Kernel, Animation
 Epic: p380_animation-epic.md
-Blocked by: p384_animation-graph.md
 Blocks: p425_game-events-missions-and-save-games.md
 Related: `src/_engine/features/animation/CLAUDE.md` (the clip events and notifies this plan puts on channels), `src/_engine/features/character/CLAUDE.md` (the step event ring, `onLocomotionStateChange`), `src/_engine/kernel/loop/PresentationClock.ts` (`readPresentationStep`: when a step event is shown), `src/_engine/features/decals/CLAUDE.md` (the example's footprints), `src/_engine/debug/CLAUDE.md` (drawer tabs, the stats sources, the test bridge), p990_follow-ups-from-done-plans.md (`getSurfaceAt`: which ground a footstep falls on, for its sound and decal), p428_character-determinism-in-worker-targets.md (step-stamped events in the worker targets: what the `STEP` domain waits on)
 

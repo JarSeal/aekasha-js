@@ -1,9 +1,8 @@
 Status: draft | not-implemented
 Category: Debugger, Animation
 Epic: p380_animation-epic.md
-Blocked by: p384_animation-graph.md (its Phase 4: the clip set JSON it saves into; its Phases 5-6: masks, blend spaces, the graph)
 Blocks: p387_animation-graph-editing.md (the view it adds the editing to)
-Related: `src/_engine/debug/editors/CLAUDE.md` (the material editor: `createViewCamera`, `createEditorDrawer`, the selector, undo), `src/_engine/kernel/render/CLAUDE.md`'s Views (`registerView`, the suspended scene), `src/_engine/ui/CLAUDE.md` (the kit; writing a component), `src/_engine/debug/CLAUDE.md` (save sources, debug keys, the test bridge), `hub/CLAUDE.md` (the component library page)
+Related: _DONE_p384_animation-graph.md (the clip set JSON it saves into; the masks, blend spaces and graph it shows), `src/_engine/debug/editors/CLAUDE.md` (the material editor: `createViewCamera`, `createEditorDrawer`, the selector, undo), `src/_engine/kernel/render/CLAUDE.md`'s Views (`registerView`, the suspended scene), `src/_engine/ui/CLAUDE.md` (the kit; writing a component), `src/_engine/debug/CLAUDE.md` (save sources, debug keys, the test bridge), `hub/CLAUDE.md` (the component library page)
 
 # The Animation Editor View
 

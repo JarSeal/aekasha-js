@@ -1,4 +1,4 @@
-Status: in progress | Phases 1-6 implemented
+Status: implemented (Phases 1-7)
 Category: Animation, Characters
 Epic: p380_animation-epic.md
 Blocks: p379_engine-events.md, p385_humanoid-locomotion-set.md, p386_upper-body-overlays.md, p387_animation-graph-editing.md, p383_animation-editor-view.md (its Phases 4-6)
@@ -1482,7 +1482,7 @@ As built:
     not kept): the TOC, tables, code and nested lists render; no console error.
   - `yarn hub:build` passes (the same 22 warnings).
 
-### Phase 7: Versions
+### Phase 7: Versions — done
 
 The branch's PR into `main` (the epic's Branches and PRs: `p384_animation-graph` → `main` when
 done). Each merge bumps the minor of every part it touches (p380 D12).
@@ -1536,6 +1536,17 @@ As built:
   so the root's rule over D12's minor). `CHANGELOG.md`'s entry `2026-12-11 — p384_animation-graph`
   (Engine, Toolkit, App, Project); `yarn checkVersions --against main` passes; the changelog page
   builds (`yarn hub:build --no-api`).
+- **Step 4:** Status `implemented (Phases 1-7)`, `git mv` to `_DONE_p384_animation-graph.md`. The
+  references: the epic's and `_DONE_p382`'s `Blocks`, p386's `Related` renamed; p379's `Blocked by`
+  dropped; p383's, p385's and p387's `Blocked by` entries moved into their `Related` with their
+  notes (what each relies on), p387's keeping p383. The branch name stays where it's the branch
+  (the epic's table, p379's Grounding, the changelog). p388 and p421 name no file of this plan. The
+  stale forward references: `features/animation/CLAUDE.md` (Later plans: p385's root motion modes
+  and locomotion set, p379's channels; `inPlace` until p385's root motion; notifies from code or a
+  clip set; a step-time event's `STEP` channel p425's) and `AnimationNotifies.ts`' header. The
+  root `CLAUDE.md`'s `animation()` bullet got the graph; `readme.md`'s debug drawer line (a
+  graph's AnimStates, the instance's window, entity window sections on `aekasha/debug`) and
+  Characters line (the motion facts). The roadmap builds without a warning; `yarn test` passes.
 
 ## Open questions
 
