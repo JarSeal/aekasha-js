@@ -1,9 +1,12 @@
 import { describe, expect, it, vi } from 'vitest';
 
-const fake = vi.hoisted(() => ({ imports: 0, calls: [] as unknown[][] }));
+const fake = vi.hoisted(() => ({ imports: 0, calls: [] as unknown[][], hasText: true }));
 vi.mock('../features/text/debug/_dbg__DebugText', () => {
   fake.imports++;
-  return { _drawDebugText: (...args: unknown[]) => fake.calls.push(args) };
+  return {
+    _drawDebugText: (...args: unknown[]) => fake.calls.push(args),
+    _isDebugTextAvailable: () => fake.hasText,
+  };
 });
 
 /** The module's dynamic import and the calls after it. */
@@ -40,5 +43,23 @@ describe('drawDebugText, the thin entry (p394 D4)', () => {
     drawDebugText({ x: 0, y: 0, z: 0 }, 'a');
     await flushAsync();
     expect([fake.imports, fake.calls.length]).toEqual([0, 0]);
+  });
+
+  it('says why it can’t draw: undefined while it loads, then null with text(), else the reason', async () => {
+    await load('?isDebug=true');
+    const { getDebugTextOffReason } = await import('./DebugText');
+    expect(getDebugTextOffReason()).toBeUndefined();
+    await flushAsync();
+    fake.hasText = true;
+    expect(getDebugTextOffReason()).toBeNull();
+    fake.hasText = false;
+    expect(getDebugTextOffReason()).toContain('text()');
+    fake.hasText = true;
+
+    await load('');
+    const outside = await import('./DebugText');
+    expect(outside.getDebugTextOffReason()).toContain('debug env');
+    await flushAsync();
+    expect(fake.imports).toBe(0);
   });
 });

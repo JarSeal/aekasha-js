@@ -204,6 +204,13 @@ const registerSystems = () => {
 };
 
 /**
+ * Whether the debug text can draw: `text()` is installed (`getDebugTextOffReason`'s, see
+ * debug/DebugText.ts).
+ * @internal
+ */
+export const _isDebugTextAvailable = () => isTextFeatureInstalled();
+
+/**
  * `drawDebugText`'s implementation (see debug/DebugText.ts).
  * @internal
  */

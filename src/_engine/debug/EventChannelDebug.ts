@@ -1,4 +1,4 @@
-import type { Vector3 } from 'three';
+import type { Vector3 } from 'three/webgpu';
 import type { EventChannelName, EventOf } from '../kernel/events/EventTypes';
 
 // p379 E9

@@ -14,6 +14,7 @@ import {
   createDebuggerTab,
   persistDebuggerTabValue,
 } from '../../../debug/DebuggerGUI';
+import { getDebugTextOffReason } from '../../../debug/DebugText';
 import { getNoteItem } from '../../../debug/_dbg__DebugWindowGrid';
 import { createOpenInEditorLink } from '../../../debug/_dbg__OpenInEditor';
 import { readStatsClock } from '../../../utils/StatsClock';
@@ -26,6 +27,7 @@ import {
   type EventListenerSite,
 } from '../EventChannel';
 import type { EventChannel } from '../EventTypes';
+import { getMarkOffReason, setEventChannelsMarked } from './_dbg__EventMarks';
 import { createEventRecorder, type EventRecord } from './_dbg__EventRecorder';
 import {
   createEventChannelRow,
@@ -50,9 +52,14 @@ const REFRESH_MS = 500;
 const RECORDER_CAPACITY = 256;
 
 /** The tab's state: the recorder's (saved) and its filter (not) */
-const eventsTabState: { recording: boolean; recordChannels: string[] } & EventRecordFilter = {
+const eventsTabState: {
+  recording: boolean;
+  recordChannels: string[];
+  markChannels: string[];
+} & EventRecordFilter = {
   recording: true,
   recordChannels: [],
+  markChannels: [],
   channel: '',
   entity: '',
   text: '',
@@ -68,6 +75,10 @@ let prevTimeMs = 0;
 let prevFrame = 0;
 /** Each row's Record toggle, put back in step at each refresh (a clear of the saved state) */
 const recordButtons = new Map<string, Button>();
+/** Each row's Mark toggle, its pressed and disabled states put back at each refresh */
+const markButtons = new Map<string, Button>();
+/** The reason each Mark toggle was last given (null: on) */
+const markReasons = new WeakMap<Button, string | null>();
 /** The channel whose listeners show */
 let shownChannel: string | null = null;
 
@@ -98,7 +109,26 @@ const getChannelRows = () =>
     .map((c) => channelRows.get(c.name))
     .filter(Boolean) as EventChannelRow[];
 
-/** Records a channel, or no more (its row's checkbox), and saves the list */
+/** Marks a channel's events in the world, or no more (its row's toggle), and saves the list */
+const setChannelMarked = (name: string, isMarked: boolean) => {
+  const names = eventsTabState.markChannels.filter((n) => n !== name);
+  if (isMarked) names.push(name);
+  eventsTabState.markChannels = names;
+  setEventChannelsMarked(names);
+  persistDebuggerTabValue(EVENTS_TAB_ID, 'markChannels');
+};
+
+/** Puts a Mark toggle in step with the state: pressed, or off with its reason */
+const syncMarkButton = (name: string, button: Button) => {
+  const isMarked = eventsTabState.markChannels.includes(name);
+  if (button.isPressed() !== isMarked) button.setPressed(isMarked);
+  const reason = getMarkOffReason(name, isMarked, getDebugTextOffReason());
+  if (markReasons.get(button) === reason) return;
+  markReasons.set(button, reason);
+  button.setDisabled(reason !== null, reason ?? undefined);
+};
+
+/** Records a channel, or no more (its row's toggle), and saves the list */
 const setChannelRecorded = (name: string, isRecorded: boolean) => {
   const names = eventsTabState.recordChannels.filter((n) => n !== name);
   if (isRecorded) names.push(name);
@@ -167,6 +197,25 @@ const buildChannelsTable = (container: CMPHandle, onShow: () => void) => {
           return button.cmp;
         },
       },
+      {
+        key: 'mark',
+        label: 'Mark',
+        value: (row) => eventsTabState.markChannels.includes(row.id),
+        headerTooltip: 'Draws each event where it happened for half a second (debug text)',
+        cell: (row) => {
+          const button = createButton({
+            label: 'Mark',
+            size: 'sm',
+            pressed: eventsTabState.markChannels.includes(row.id),
+            focusableWhenDisabled: true,
+            onPressedChange: (isMarked) => setChannelMarked(row.id, isMarked),
+            attr: { 'aria-label': `Mark ${row.id} in the world` },
+          });
+          markButtons.set(row.id, button);
+          syncMarkButton(row.id, button);
+          return button.cmp;
+        },
+      },
     ],
     rows: getChannelRows,
     selection: 'single',
@@ -186,6 +235,7 @@ const buildChannelsTable = (container: CMPHandle, onShow: () => void) => {
         const isRecorded = eventsTabState.recordChannels.includes(name);
         if (button.isPressed() !== isRecorded) button.setPressed(isRecorded);
       }
+      for (const [name, button] of markButtons) syncMarkButton(name, button);
     },
   };
 };
@@ -309,10 +359,12 @@ export const _createEventsTab = () => {
     icon: 'broadcast',
     lsKey: LS_KEY,
     state: eventsTabState,
-    persistKeys: ['recording', 'recordChannels'],
+    persistKeys: ['recording', 'recordChannels', 'markChannels'],
     onClearLS: () => {
       eventsTabState.recording = true;
       eventsTabState.recordChannels = [];
+      eventsTabState.markChannels = [];
+      setEventChannelsMarked([]);
       recorder?.setChannels([]);
       recorder?.setRecording(true);
     },
@@ -418,4 +470,5 @@ export const _createEventsTab = () => {
     channels: eventsTabState.recordChannels,
     recording: eventsTabState.recording,
   });
+  setEventChannelsMarked(eventsTabState.markChannels);
 };

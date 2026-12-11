@@ -293,6 +293,20 @@ As built (so far):
   `_dbg__EventsTabData.ts`), beside the tab's. Debug env only: the stats count in the debug
   env's dispatch, so in prod test mode it would read zeros. `_dbg__EventsDebug.ts` is the module
   the boot's loader calls (`_registerEventsDebug`: the tab, the source; items 3-5 register there).
+- **Item 3, the world marks** (`_dbg__EventMarks.ts`): a Mark toggle per channel row (saved in
+  `markChannels`) listens to the channel and draws each event's description (cut to 48
+  characters) at its `position`, taken when told, for 500 ms of the page's clock (so it runs out
+  while paused too), up to 256 marks, a colour per marked channel; through `addDebugTextOverlay`
+  while any channel is marked. A marked channel listens whether or not its owner has described a
+  position yet (the features' debug hooks run after the tab is made); an event without one draws
+  nothing, a throwing `position` is warned once. The toggle is off with its reason while
+  unmarked (a marked one can always be turned off): the debug text's, from the thin entry's new
+  `getDebugTextOffReason()` (`@internal`: undefined while its implementation loads, then null or
+  "Needs the text() feature"; the implementation's `_isDebugTextAvailable` reads
+  `isTextFeatureInstalled`, so the kernel's tab imports no feature code), else "No place: its
+  debug description has no position". Checked by hand with a channel of the test's own (a
+  position registered from the page): its marks drawn, the engine's channels' toggles off until
+  item 6 gives them places.
 
 ### Phase 4: The example
 
