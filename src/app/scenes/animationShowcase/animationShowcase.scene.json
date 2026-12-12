@@ -117,8 +117,8 @@
     {
       "id": "animationShowcaseLocomotionGround",
       "name": "The locomotion row's ground",
-      "position": { "x": 0, "y": -0.1, "z": 26 },
-      "colliders": [{ "type": "BOX", "hx": 11, "hy": 0.1, "hz": 8 }]
+      "position": { "x": 0, "y": -0.1, "z": 25 },
+      "colliders": [{ "type": "BOX", "hx": 16, "hy": 0.1, "hz": 15 }]
     }
   ],
   "characters": [

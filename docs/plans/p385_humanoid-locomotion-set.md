@@ -1,4 +1,4 @@
-Status: in progress | Phase 1 implemented
+Status: in progress | Phases 1-2 implemented
 Category: Animation, Characters
 Epic: p380_animation-epic.md
 Blocks: p386_upper-body-overlays.md (shares its branch and graph)
@@ -434,7 +434,7 @@ As built (sections 1-5, 2026-12-11 / 12):
   own chunk (`AnimationPlayer.js`) for its size. The scene runner's and the committed baselines
   recorded.
 
-### Phase 2: Starts, stops, pivots and turns
+### Phase 2: Starts, stops, pivots and turns — done
 
 L2 and L3, the root offset (p380 D6); the gap clips where the library has none.
 (Grounded 2026-12-11: the drift's yaw lag (L11) takes a turn clip's root yaw out of the pose; the
@@ -677,6 +677,71 @@ As built (section 4, 2026-12-12):
   - `animationShowcaseLocomotion.test.ts` reads the blend space from `move`'s Phrase loop.
 - **Not checked yet:** the clips' sync maps and the graph on a character are attach-time, so
   section 5's row shows them.
+
+As built (section 5, 2026-12-12):
+
+- **The script's starts** don't zigzag: the jog starts travel 4.1-5.9 m and turn up to 180°, more
+  than the row's area holds. Each start is a `face` wait turning the body in place to minus the
+  start's angle (which plays a turn clip), a move toward +z with `turnToMoveDirection` on (the
+  step system writes `config.values` and calls `onChange`), a stop, a strafe back facing the camera
+  and a wait. Walk 1.4 m/s over 3 m, jog 4 m/s over 7 m, the angles 0°, ±90° and ±170° (180°'s
+  side would be a toss-up). So the setup turns are the turns in place, and the turns section is a
+  45° turn and a held one. The jog's strafe back waits 3 s before the next turn: a turn begun in
+  the jog stop (`BODY`) leaves only part of its angle for `idle`'s drift, and the 90° starts read
+  as forward ones. The test checks each start's angle band and gait and each pivot's reversal and
+  side, unmirrored and mirrored.
+- **The labels' readers** (public, on `aekasha/animation`): `getAnimStatePart(entityId, layer,
+  world?)` (`start:<slot>`, `loop`, `stop:<slot>`; null outside a Phrase) and
+  `getAnimYawDrift(entityId, world?)` (radians, positive left). A function of its own, not an
+  option on `getAnimState`: an options object would have had to take its optional `world`.
+- **The check** was a log, not the eye alone: each copy's AnimState, part and drift per frame over
+  a whole loop, in the Windows Chrome on WebGPU (the scene runner's server and launcher, the
+  page importing the dev server's modules). It found:
+  - **Phase 1's ground was too small:** the sprint star's last stop slid the body 5.5 m, off the
+    row's physics box (x -11..11, z 18..34), and it fell for the rest of the loop (never
+    grounded, so never gripped). The box is now x -16..16, z 10..40, inside the visible ground.
+    Its default friction slows a body at about 5.5 m/s² (the gym's 12.26), which `stopDistance`'s
+    observed grip corrects for.
+  - **"Is there a move" read `intentAmount`**, the move's share of `maxVelocity`: at the row's 12
+    m/s a 1 m/s walk is 0.084, under the 0.1 line, and the Phrase flickered between its loop, a
+    stop and `idle`. The rows into `move` and `stopWhen` read `targetSpeed` (m/s) over or under
+    0.3.
+  - **Turn180 never played:** the body turns at `rotateSpeed` (286°/s), so the drift passed the
+    90° turn's 60° before the 180° turn's 135°. The 90° turns wait for the body to stop turning
+    (`yawRate` within ±0.5 rad/s, a Fact the graph now declares); past 135° the 180° turn fires at
+    once (a held turn).
+  - **A backward or sideways move ended in a forward stop clip** (the Phrase always picks a stop).
+    `stopWhen` needs the body going mostly forward (`velocityForward > 0.7 × speed`, or under 0.05
+    m/s: a body stopped before the row below saw it gets a stop at its settle); a new row takes
+    `move` to `idle` (0.3 s `INERTIALIZE`) under 0.5 m/s otherwise, so the loop's blend follows
+    the slowing body first.
+  - **A spawn's rotation was lost** (engine): the dynamic controller started `charRotation` at 0
+    (+x) whatever the visual's yaw, and its first tick turned the body away. It starts at the
+    visual's yaw now (`createDynamicCharacter`; `CharacterSceneSpawn.test.ts`). Only the
+    showcase's two locomotion characters give a rotation, so no other scene's path moves.
+  - After the fixes every start, stop (both feet at both gaits), pivot and turn fires as scripted,
+    on both copies and every loop.
+- **Tuning by eye:** none yet beyond the above (no clip set `speed`, the clamps and `yawRate` as
+  they were).
+- **The checks:**
+  - `yarn test` (7096).
+  - `yarn verify:scenes --only animationShowcase,exampleEvents,thirdPersonGymScene`: the gym's
+    and the events example's runs pass (path hashes and notify counts unchanged). The showcase
+    fails only on its character path hash, on `mainThread` and `debugger` in every variant,
+    naming only the two locomotion characters (the script, the ground, the spawn's facing); its
+    snapshots and the graph row's runner unchanged. Its baseline recorded again.
+  - `yarn verify:baselines`: Phase 2's API (sections 1-4's internal names, the four definition
+    types and the two readers on `aekasha/animation`) and chunks (`AnimGraphRuntime.js` +2.8 kB
+    gzip, `animationShowcase.js` +0.6, `assets/index.js` +2.0); docs 100 %; no debug code.
+    Recorded.
+  - `yarn sbp`: section 4's data (the graph's new parts, both sets' 20 slots; sections 1-4 hadn't
+    run it) took three budgets over, raised as Phase 1's were: `initial` 450 → 452,
+    `assets/index.js` 446 → 448, the `app` group 45 → 47 KiB.
+  - `yarn hub:build`: no warnings.
+- **Docs:** the Animation CLAUDE.md's check (the row's Phase 2 script and labels), its Phrases and
+  drift lines (the readers); the Characters CLAUDE.md and the Hub's Characters page (a spawn's
+  rotation sets the facing); the Hub's Animation page (the readers). The yaw modes, `drift` and the
+  distance match on the Hub's Animation page are Phase 6's.
 
 ### Phase 3: Air, landings, slides, tumbles
 

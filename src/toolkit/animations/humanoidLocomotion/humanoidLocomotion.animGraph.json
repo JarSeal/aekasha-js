@@ -1,7 +1,7 @@
 {
   "$schema": "../../../../.schemas/animGraph.schema.json",
   "name": "Humanoid locomotion",
-  "description": "The toolkit's locomotion for a character with the humanoid roles, driven by its body. idle (its variants) holds the visual's yaw while the body turns (yaw HOLD) and turns in place past 60° of drift (Turn90, past 135° Turn180; their root turn played into the drift, yaw CLIP). move is a Phrase: a start from standing chosen by the move's angle to the visual and the speed asked (forward, 90° and 180° each side, walk or jog; the angled ones only when the body turns to its move), distance matched to the body's path; its loop a 2D blend space over the body's velocity in its facing's frame (velocityLeft, velocityForward) with the walk ring, the jog ring and the sprint at their clips' root velocities, in the sync group feet and speed matched; a stop by the planted foot and the speed, distance matched to the body's stopDistance. A pivot (the move reversed above 2.5 m/s, the body turning to it) plays a jog pivot distance matched to the reversal. Its pose modifiers: a STRIDE_WARP takes up the speed the match's clamp leaves (past the walk, under it, a scaled visual), and an ORIENTATION_WARP turns the hips and legs toward the body's move where the blend's clips travel another way, the chest keeping the facing. Its clip sets are humanoidLocomotion (the UAL library: the Ækasha and UAL mannequins) and humanoidLocomotionMpfb (the MPFB human), whose foot plants are sync markers and notifies at the feet's roles (footL, footR) for footstep sounds and decals.",
+  "description": "The toolkit's locomotion for a character with the humanoid roles, driven by its body. idle (its variants) holds the visual's yaw while the body turns (yaw HOLD) and turns in place past 60° of drift once the body has stopped turning (Turn90; past 135° Turn180 at once; their root turn played into the drift, yaw CLIP). move is a Phrase: a start from standing chosen by the move's angle to the visual and the speed asked (forward, 90° and 180° each side, walk or jog; the angled ones only when the body turns to its move), distance matched to the body's path; its loop a 2D blend space over the body's velocity in its facing's frame (velocityLeft, velocityForward) with the walk ring, the jog ring and the sprint at their clips' root velocities, in the sync group feet and speed matched; a stop by the planted foot and the speed when the move asks for under 0.3 m/s (targetSpeed: m/s, so the same for any maxVelocity) and the body goes mostly forward, distance matched to the body's stopDistance (a body going backward or sideways goes on in the loop, then to idle once under 0.5 m/s). A pivot (the move reversed above 2.5 m/s, the body turning to it) plays a jog pivot distance matched to the reversal. Its pose modifiers: a STRIDE_WARP takes up the speed the match's clamp leaves (past the walk, under it, a scaled visual), and an ORIENTATION_WARP turns the hips and legs toward the body's move where the blend's clips travel another way, the chest keeping the facing. Its clip sets are humanoidLocomotion (the UAL library: the Ækasha and UAL mannequins) and humanoidLocomotionMpfb (the MPFB human), whose foot plants are sync markers and notifies at the feet's roles (footL, footR) for footstep sounds and decals.",
   "facts": {
     "speed": {
       "type": "NUMBER"
@@ -31,6 +31,9 @@
       "type": "BOOL"
     },
     "stopDistance": {
+      "type": "NUMBER"
+    },
+    "yawRate": {
       "type": "NUMBER"
     }
   },
@@ -249,7 +252,7 @@
                   }
                 }
               ],
-              "stopWhen": "intentAmount < 0.1",
+              "stopWhen": "targetSpeed < 0.3 && (velocityForward > 0.7 * speed || speed < 0.05)",
               "then": "idle"
             }
           }
@@ -315,35 +318,35 @@
         {
           "from": "idle",
           "to": "move",
-          "when": "intentAmount > 0.1 || speed > 0.5",
+          "when": "targetSpeed > 0.3 || speed > 0.5",
           "duration": 0.2,
           "kind": "INERTIALIZE"
         },
         {
           "from": "turnLeft90",
           "to": "move",
-          "when": "intentAmount > 0.1 || speed > 0.5",
+          "when": "targetSpeed > 0.3 || speed > 0.5",
           "duration": 0.2,
           "kind": "INERTIALIZE"
         },
         {
           "from": "turnRight90",
           "to": "move",
-          "when": "intentAmount > 0.1 || speed > 0.5",
+          "when": "targetSpeed > 0.3 || speed > 0.5",
           "duration": 0.2,
           "kind": "INERTIALIZE"
         },
         {
           "from": "turnLeft180",
           "to": "move",
-          "when": "intentAmount > 0.1 || speed > 0.5",
+          "when": "targetSpeed > 0.3 || speed > 0.5",
           "duration": 0.2,
           "kind": "INERTIALIZE"
         },
         {
           "from": "turnRight180",
           "to": "move",
-          "when": "intentAmount > 0.1 || speed > 0.5",
+          "when": "targetSpeed > 0.3 || speed > 0.5",
           "duration": 0.2,
           "kind": "INERTIALIZE"
         },
@@ -364,14 +367,14 @@
         {
           "from": "idle",
           "to": "turnLeft90",
-          "when": "yawDrift < -1.047",
+          "when": "yawDrift < -1.047 && yawRate > -0.5 && yawRate < 0.5",
           "duration": 0.2,
           "kind": "INERTIALIZE"
         },
         {
           "from": "idle",
           "to": "turnRight90",
-          "when": "yawDrift > 1.047",
+          "when": "yawDrift > 1.047 && yawRate > -0.5 && yawRate < 0.5",
           "duration": 0.2,
           "kind": "INERTIALIZE"
         },
@@ -429,6 +432,13 @@
           "to": "move",
           "exitPhase": 1,
           "duration": 0.2,
+          "kind": "INERTIALIZE"
+        },
+        {
+          "from": "move",
+          "to": "idle",
+          "when": "targetSpeed < 0.3 && speed > 0.05 && speed < 0.5 && velocityForward < 0.7 * speed",
+          "duration": 0.3,
           "kind": "INERTIALIZE"
         }
       ]

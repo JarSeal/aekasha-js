@@ -535,6 +535,8 @@
       "defineAnimGraph": "Function",
       "defineClipSet": "Function",
       "getAnimState": "Function",
+      "getAnimStatePart": "Function",
+      "getAnimYawDrift": "Function",
       "setAnimationClipSet": "Function",
       "SetAnimationClipSetOptions": "TypeAlias",
       "setAnimationFact": "Function",
@@ -543,8 +545,10 @@
     },
     "src/_engine/features/animation/graph/AnimGraphCompile.ts": {
       "ANIM_BUILTINS": "Variable",
+      "ANIM_DISTANCE": "Variable",
       "ANIM_MOTION": "Variable",
       "ANIM_TRANSITION_KIND": "Variable",
+      "ANIM_YAW": "Variable",
       "compileAnimGraph": "Function",
       "CompiledAnimGraph": "TypeAlias",
       "CompiledAnimLayer": "TypeAlias",
@@ -568,12 +572,18 @@
       "AnimGraphRuntime": "TypeAlias",
       "AnimLayerInstance": "TypeAlias",
       "AnimModifierInstance": "TypeAlias",
+      "DISTANCE_MATCH": "Variable",
+      "DISTANCE_MATCH_COUNT": "Variable",
+      "DRIFT": "Variable",
+      "DRIFT_COUNT": "Variable",
       "getAnimGraphRuntime": "Function",
       "LAYER_VALUE": "Variable",
       "LAYER_VALUE_COUNT": "Variable",
       "MODIFIER_VALUE": "Variable",
       "MODIFIER_VALUE_COUNT": "Variable",
-      "setAnimGraphRuntime": "Function"
+      "setAnimGraphRuntime": "Function",
+      "TRAVEL": "Variable",
+      "TRAVEL_COUNT": "Variable"
     },
     "src/_engine/features/animation/graph/AnimGraphTestRig.ts": {
       "ARM": "Variable",
@@ -593,6 +603,9 @@
       "AnimBlend1DPoint": "TypeAlias",
       "AnimBlend2DPoint": "TypeAlias",
       "AnimClipMotionDef": "TypeAlias",
+      "AnimDistanceMatchDef": "TypeAlias",
+      "AnimDistanceMatchKind": "TypeAlias",
+      "AnimDriftDef": "TypeAlias",
       "AnimFactDef": "TypeAlias",
       "AnimGraphDef": "TypeAlias",
       "AnimLayerDef": "TypeAlias",
@@ -610,6 +623,7 @@
       "AnimTransitionDef": "TypeAlias",
       "AnimTransitionKind": "TypeAlias",
       "AnimVarDef": "TypeAlias",
+      "AnimYawMode": "TypeAlias",
       "BONE_ROLES": "Variable",
       "BoneMaskDef": "TypeAlias",
       "BoneMaskEntry": "TypeAlias",
@@ -638,6 +652,7 @@
       "CHARACTER_FACTS": "Variable",
       "CharacterFactSource": "TypeAlias",
       "createCharacterFactSource": "Function",
+      "DEFAULT_GRIP_DECELERATION": "Variable",
       "writeCharacterFacts": "Function"
     },
     "src/_engine/features/animation/graph/CharacterMount.ts": {
@@ -658,6 +673,12 @@
       "resolveClipSlots": "Function",
       "ResolvedClip": "TypeAlias",
       "ResolvedSlot": "TypeAlias"
+    },
+    "src/_engine/features/animation/graph/DistanceMatch.ts": {
+      "advanceDistanceMatches": "Function",
+      "resetTravel": "Function",
+      "startDistanceMatch": "Function",
+      "updateTravel": "Function"
     },
     "src/_engine/features/animation/graph/Inertialization.ts": {
       "applyInertialization": "Function",
@@ -704,6 +725,11 @@
     "src/_engine/features/animation/graph/PoseModifiers.ts": {
       "applyPoseModifiers": "Function",
       "createPoseModifiers": "Function"
+    },
+    "src/_engine/features/animation/graph/RootDrift.ts": {
+      "readPlaybackYaw": "Function",
+      "resetDrift": "Function",
+      "updateDrift": "Function"
     },
     "src/_engine/features/animation/graph/SyncGroups.ts": {
       "advanceStatePhase": "Function",
@@ -8033,6 +8059,9 @@
       "AnimBlend1DPoint",
       "AnimBlend2DPoint",
       "AnimClipMotionDef",
+      "AnimDistanceMatchDef",
+      "AnimDistanceMatchKind",
+      "AnimDriftDef",
       "AnimFactDef",
       "AnimGraphDef",
       "AnimLayerDef",
@@ -8050,6 +8079,7 @@
       "AnimTransitionDef",
       "AnimTransitionKind",
       "AnimVarDef",
+      "AnimYawMode",
       "AnimationClipEvent",
       "AnimationClipRef",
       "AnimationData",
@@ -8080,6 +8110,8 @@
       "defineAnimGraph",
       "defineClipSet",
       "getAnimState",
+      "getAnimStatePart",
+      "getAnimYawDrift",
       "getAnimationNotifyId",
       "getBoneIndex",
       "getBoneWorldMatrix",

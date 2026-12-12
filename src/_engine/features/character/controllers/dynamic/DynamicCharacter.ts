@@ -348,6 +348,8 @@ const createControllerConfig = (
   };
 };
 
+const spawnEuler = new THREE.Euler();
+
 /**
  * Creates a dynamic character: a dynamic, rotation-locked rigid body moved by setting its
  * velocities, with gravity and contacts left to the physics engine. It walks, runs, crouches,
@@ -377,6 +379,9 @@ export const createDynamicCharacter = async (
       : HUMANOID_CAPSULE);
 
   const data = createDynamicCharacterData(opts.config);
+  // Facing the way it's made (its visual's yaw: a scene character's `rotation`), so its first tick
+  // doesn't turn the body to +x
+  data.state.charRotation = spawnEuler.setFromQuaternion(visual.quaternion, 'YXZ').y;
   const c = createContext(id, data, body, body.getDimensions(data.config));
   const { intent } = c;
   const colliders = getBodyColliders(c, body);

@@ -76,7 +76,7 @@ A scene places them in its `characters`:
 
 - **`id`** is the character's, unique in the scene (its visual's app ids are named after it).
   `character` is an asset's id, or the asset written inline. `position` and `rotation` (Euler XYZ,
-  radians) are where its body's centre starts.
+  radians) are where its body's centre starts and which way it faces (the rotation's yaw).
 - **`brain`** replaces the asset's whole, and `null` takes it away. Several characters can name
   one asset.
 - **A save entry:** an asset's [`__saveData`](hub:features/scenes-and-assets#per-scene-overrides)

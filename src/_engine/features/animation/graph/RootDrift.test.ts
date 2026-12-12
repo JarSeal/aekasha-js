@@ -4,7 +4,12 @@ import { DEFAULT_ECS_WORLD_ID, ECSWorld } from '../../../kernel/ecs/ECS';
 import { ComponentType } from '../../../kernel/ecs/ECSCoreComponents';
 import { animationSystem, getAnimationInstances, setAnimationRuntime } from '../AnimationSystem';
 import { PRESENTATION, type AnimationData } from '../AnimationTypes';
-import { defineAnimGraph, setAnimationFact, setAnimationGraphAsync } from './AnimGraphApi';
+import {
+  defineAnimGraph,
+  getAnimYawDrift,
+  setAnimationFact,
+  setAnimationGraphAsync,
+} from './AnimGraphApi';
 import { createGraphTestInstance, GRAPH_TEST_CLIPS, graphTestRuntime } from './AnimGraphTestRig';
 
 // p385 L18: the drift's yaw through the animation system, the root group standing in for a
@@ -87,6 +92,7 @@ describe("the drift's yaw", () => {
     frame(0.6);
     expect(stateOf()).toBe('idle');
     expect(driftOf()).toBeCloseTo(-0.6);
+    expect(getAnimYawDrift(entityId)).toBeCloseTo(-0.6);
     expect(data.presentation!.values[PRESENTATION.DRIFT_YAW]).toBeCloseTo(-0.6);
     expect(meshYaw()).toBeCloseTo(-0.6);
     // Past 90°: clamped (and over 1 rad, so the turn starts in the same frame)
@@ -159,5 +165,8 @@ describe("the drift's yaw", () => {
     expect(await setAnimationGraphAsync(entityId, plain, { clips: GRAPH_TEST_CLIPS })).toBe(true);
     frame(1);
     expect(data.presentation).toBeNull();
+    expect(getAnimYawDrift(entityId)).toBe(0);
+    data.graph = null;
+    expect(getAnimYawDrift(entityId)).toBeUndefined();
   });
 });

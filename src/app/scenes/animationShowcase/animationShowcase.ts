@@ -14,6 +14,8 @@ import {
 import {
   crossFadeTo,
   getAnimState,
+  getAnimStatePart,
+  getAnimYawDrift,
   onAnimationClipEvent,
   onAnimationNotify,
   playClip,
@@ -42,8 +44,8 @@ import {
 // animation graph's row (p384 Phases 3-4, `animationShowcaseGraph.ts`; its JSON character, the
 // scene JSON's, runs on the physics steps, `animationShowcaseRunner.ts`), and in front of that the
 // locomotion row (p385: two JSON characters on the toolkit's `humanoidLocomotion` graph, run by a
-// script on the physics steps, `animationShowcaseLocomotion.ts`, each labelled with its AnimState
-// and its leg). Keys 1-9 and - move the camera to a row's preset, 0 back to the overview;
+// script on the physics steps, `animationShowcaseLocomotion.ts`, each labelled with its AnimState,
+// its Phrase part, its drift and its leg). Keys 1-9 and - move the camera to a row's preset, 0 back to the overview;
 // `?animationShowcaseView=<row id>|overview` starts it there (the scene runner's variants).
 // Everything runs on the animation clock and the frame clock, which the test bridge's fixed frames
 // make the same on every run, or on the physics steps.
@@ -236,6 +238,17 @@ const showSceneCharacter = (row: ShowcaseRow, index: number, visit: Visit) => {
 /** How high over its character's place a locomotion label stands, m */
 const LOCOMOTION_LABEL_Y = 2.1;
 
+/** A locomotion copy's AnimState, its Phrase part and its drift (whole degrees, so a label is
+ * set again only when they change): `move · start:walkStart90L · drift 12° left` */
+const describeLocomotionState = (entityId: number) => {
+  const state = getAnimState(entityId, 'base') ?? '—';
+  const part = getAnimStatePart(entityId, 'base');
+  const degrees = Math.round(((getAnimYawDrift(entityId) ?? 0) * 180) / Math.PI);
+  const drift =
+    degrees === 0 ? '' : ` · drift ${Math.abs(degrees)}° ${degrees > 0 ? 'left' : 'right'}`;
+  return `${state}${part ? ` · ${part}` : ''}${drift}`;
+};
+
 /** The locomotion row's JSON characters (made by the scene load, on the toolkit graph by their
  * `animation`): the script on the steps, and a label over each, its AnimState and its leg */
 const showLocomotionRow = (row: ShowcaseRow, visit: Visit) => {
@@ -265,7 +278,7 @@ const showLocomotionRow = (row: ShowcaseRow, visit: Visit) => {
     });
     let shown = '';
     visit.locomotionLabels.push(() => {
-      const text = `${name}: ${getAnimState(entityId, 'base') ?? '—'}\n${script.getLegLabel(i)}`;
+      const text = `${name}: ${describeLocomotionState(entityId)}\n${script.getLegLabel(i)}`;
       if (text === shown) return;
       shown = text;
       label.setText(text);

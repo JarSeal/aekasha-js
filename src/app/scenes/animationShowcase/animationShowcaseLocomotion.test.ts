@@ -3,7 +3,9 @@ import { expect, test } from 'vitest';
 import {
   LOCOMOTION_LEGS,
   LOCOMOTION_MAX_VELOCITY,
+  mirrorLegs,
   RING_VELOCITIES,
+  START_ANGLES,
   type LocomotionLeg,
 } from './animationShowcaseLocomotion';
 import { getCopyX, SHOWCASE_ROWS } from './animationShowcaseRows';
@@ -96,3 +98,70 @@ test('no leg is faster than the characters can go, and every leg stays in the ro
     }
   }
 });
+
+/** The toolkit graph's lines (its rows' and the Phrase's conditions, p385 L21): a start's angle
+ * bands (degrees from the visual's facing), and the speed between a walk and a jog start, and
+ * under which no pivot plays */
+const FORWARD_START_MAX = 45;
+const SIDE_START_MAX = 135;
+const JOG_SPEED = 2.5;
+
+const speedOf = ([left, forward]: [number, number]) => Math.sqrt(left * left + forward * forward);
+const degreesOf = ([left, forward]: [number, number]) =>
+  (Math.atan2(left, forward) * 180) / Math.PI;
+const wrapDegrees = (angle: number) => ((((angle + 180) % 360) + 360) % 360) - 180;
+
+for (const [name, legs] of [
+  ['unmirrored', LOCOMOTION_LEGS],
+  ['mirrored', mirrorLegs(LOCOMOTION_LEGS)],
+] as const) {
+  test(`${name}: each start is from standing, at its angle's band and its gait's speed`, () => {
+    // The body's facing (degrees left of the camera's) before each leg
+    let facing = 0;
+    const seen = new Set<string>();
+    legs.forEach((leg, i) => {
+      if (leg.kind === 'MOVE' && leg.turnsToMove && / start, /.test(leg.label)) {
+        const [, tier, start] = /^(walk|jog) start, (.+): /.exec(leg.label)!;
+        expect(legs[i - 1].kind, leg.label).toBe('WAIT');
+        const angle = wrapDegrees(degreesOf(leg.velocity) - facing);
+        const side = Math.abs(angle);
+        if (start === 'forward') expect(side, leg.label).toBeLessThan(FORWARD_START_MAX);
+        else {
+          expect(Math.sign(angle), leg.label).toBe(start.endsWith('left') ? 1 : -1);
+          if (start.startsWith('90°')) {
+            expect(side, leg.label).toBeGreaterThan(FORWARD_START_MAX);
+            expect(side, leg.label).toBeLessThan(SIDE_START_MAX);
+          } else expect(side, leg.label).toBeGreaterThan(SIDE_START_MAX);
+        }
+        const speed = speedOf(leg.velocity);
+        if (tier === 'walk') expect(speed, leg.label).toBeLessThan(JOG_SPEED);
+        else expect(speed, leg.label).toBeGreaterThan(JOG_SPEED);
+        seen.add(`${tier} ${start}`);
+      }
+      if (leg.kind === 'MOVE') facing = leg.turnsToMove ? degreesOf(leg.velocity) : 0;
+      else if (!leg.turnsToMove) facing = leg.turn ? NaN : leg.face ?? 0;
+    });
+    expect(seen.size).toBe(START_ANGLES.length * 2);
+  });
+
+  test(`${name}: each pivot reverses a move over the jog's speed, on its side`, () => {
+    const sides: string[] = [];
+    legs.forEach((leg, i) => {
+      if (leg.kind !== 'MOVE' || !leg.label.startsWith('pivot ')) return;
+      const before = legs[i - 1];
+      expect(before.kind, leg.label).toBe('MOVE');
+      if (before.kind !== 'MOVE') return;
+      expect(leg.turnsToMove && before.turnsToMove, leg.label).toBe(true);
+      expect(speedOf(before.velocity), leg.label).toBeGreaterThan(JOG_SPEED);
+      const [vLeft, vForward] = before.velocity;
+      const [iLeft, iForward] = leg.velocity;
+      const dot = (vLeft * iLeft + vForward * iForward) / speedOf(before.velocity);
+      expect(dot / speedOf(leg.velocity), leg.label).toBeLessThan(-Math.SQRT1_2);
+      // The graph's side: the cross product's sign, left at 0 or over
+      const side = vForward * iLeft - vLeft * iForward >= 0 ? 'left' : 'right';
+      expect(leg.label.startsWith(`pivot ${side}:`), leg.label).toBe(true);
+      sides.push(side);
+    });
+    expect(sides.sort()).toEqual(['left', 'right']);
+  });
+}

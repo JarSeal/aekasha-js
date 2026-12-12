@@ -87,22 +87,48 @@ describe('the humanoid locomotion graph', () => {
     expect(fire('turnLeft90', { ...STANDING, intentAngle: 1.57 })).toBe('move start: jogStart90L');
   });
 
-  it('stops by the planted foot and the speed', () => {
-    const stopping = { speed: 1, intentAmount: 0 };
+  it('stops by the planted foot and the speed, going forward', () => {
+    const stopping = { speed: 1, velocityForward: 1, intentAmount: 0, targetSpeed: 0 };
     expect(fire('move loop', stopping, marker('footL'))).toBe('move stop: walkStopL');
     expect(fire('move loop', stopping, marker('footR'))).toBe('move stop: walkStopR');
-    expect(fire('move loop', { ...stopping, speed: 4 }, marker('footL'))).toBe(
-      'move stop: jogStopL'
-    );
-    expect(fire('move loop', { ...stopping, speed: 4 }, marker('footR'))).toBe(
-      'move stop: jogStopR'
-    );
+    const jogging = { ...stopping, speed: 4, velocityForward: 4 };
+    expect(fire('move loop', jogging, marker('footL'))).toBe('move stop: jogStopL');
+    expect(fire('move loop', jogging, marker('footR'))).toBe('move stop: jogStopR');
     // From a start as well
     expect(fire('move start: jogStartFwd', stopping, marker('footR'))).toBe('move stop: walkStopR');
+    // A slow move asked of a character with a high maxVelocity (1 m/s of 12: an intent of 0.08)
+    // still moves: the line is the speed asked, not the intent's share of the top speed
+    const creeping = { speed: 1, velocityForward: 1, intentAmount: 0.08, targetSpeed: 1 };
+    expect(fire('move loop', creeping, marker('footL'))).toBeNull();
+    expect(fire('idle', { ...creeping, speed: 0, intentForward: 1 })).toBe(
+      'move start: walkStartFwd'
+    );
+  });
+
+  it('ends a backward or sideways move in idle once under 0.5 m/s, with no stop clip', () => {
+    const backing = { speed: 1, velocityForward: -1, targetSpeed: 0 };
+    // Sliding back: the loop goes on, its blend following the velocity
+    expect(fire('move loop', backing, marker('footL'))).toBeNull();
+    expect(fire('move loop', { ...backing, speed: 0.4, velocityForward: -0.4 })).toBe('idle');
+    expect(fire('move loop', { speed: 0.4, velocityLeft: 0.4, targetSpeed: 0 })).toBe('idle');
+    // Stopped before the row saw it: a stop, at its settle
+    expect(fire('move loop', { speed: 0.01, targetSpeed: 0 }, marker('footR'))).toBe(
+      'move stop: walkStopR'
+    );
+    // A forward stop's settle isn't cut short as the body slows, nor once it's still
+    const settling = { speed: 0.3, velocityForward: 0.3, targetSpeed: 0 };
+    expect(fire('move stop: walkStopL', settling)).toBeNull();
+    expect(fire('move stop: walkStopL', { targetSpeed: 0 })).toBeNull();
   });
 
   it('pivots on a move reversed above 2.5 m/s, its side from the move, the body turning to it', () => {
-    const running = { speed: 5, velocityForward: 5, intentAmount: 1, turnsToMove: true };
+    const running = {
+      speed: 5,
+      velocityForward: 5,
+      intentAmount: 1,
+      targetSpeed: 5,
+      turnsToMove: true,
+    };
     expect(fire('move loop', { ...running, intentForward: -1, intentLeft: 0.1 })).toBe('pivotLeft');
     expect(fire('move loop', { ...running, intentForward: -1, intentLeft: -0.1 })).toBe(
       'pivotRight'
@@ -122,6 +148,10 @@ describe('the humanoid locomotion graph', () => {
     expect(fire('idle', { yawDrift: 1.2 })).toBe('turnRight90');
     expect(fire('idle', { yawDrift: -2.5 })).toBe('turnLeft180');
     expect(fire('idle', { yawDrift: 2.5 })).toBe('turnRight180');
+    // The 90° turns wait for the body to stop turning; past 135° the 180° turn doesn't
+    expect(fire('idle', { yawDrift: -1.2, yawRate: 3 })).toBeNull();
+    expect(fire('idle', { yawDrift: 1.2, yawRate: -3 })).toBeNull();
+    expect(fire('idle', { yawDrift: -2.5, yawRate: 3 })).toBe('turnLeft180');
     // A move first: straight ahead of the body, 2.5 rad left of the lagging visual
     expect(fire('idle', { ...STANDING, yawDrift: -2.5 })).toBe('move start: jogStart180L');
   });

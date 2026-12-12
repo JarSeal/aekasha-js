@@ -1,19 +1,28 @@
 import { ECSSystemStage, type ECSWorld } from 'aekasha';
-import { getCharacterById, type DynamicCharacterState } from 'aekasha/character';
+import {
+  getCharacterById,
+  type CharacterObject,
+  type DynamicCharacterState,
+} from 'aekasha/character';
 import { getPhysicsSubStepIndex } from 'aekasha/physics';
 
-// animationShowcase's locomotion row (p385 Phase 1): the toolkit's `humanoidLocomotion` graph on
-// JSON characters run by a script on the step clock, so their graphs' Facts are their bodies'.
-// Each faces the camera throughout (the facing held: every move a strafe of some angle) and runs
-// the eight directions as a star, a leg each at 135° from the last (so each direction once, the
-// path closing at its place), at the walk ring's and the jog ring's speeds (the toolkit graph's
-// `move` points: its clips' root velocities, where the blend lands on a clip) and at the sprint's
-// speed in every direction (past the blend space's edge but forward); then a dash forward past
-// the sprint and back, and a step forward and back under the walk; then again. The second copy
-// runs it mirrored (left for right), so the two stars spread outward. A leg steers toward its end
-// (what the body's speed-up, its corners and its stops' slides take off the path doesn't add up
-// over the loops), and ends there. A simulation file (eslint.config.js' SIMULATION_FILES): time is
-// the step index, the position the controller's state of the last tick.
+// animationShowcase's locomotion row (p385 Phases 1-2): the toolkit's `humanoidLocomotion` graph
+// on JSON characters run by a script on the step clock, so their graphs' Facts are their bodies'.
+// Phase 1's part faces the camera throughout (the facing held: every move a strafe of some angle)
+// and runs the eight directions as a star, a leg each at 135° from the last (so each direction
+// once, the path closing at its place), at the walk ring's and the jog ring's speeds (the toolkit
+// graph's `move` points: its clips' root velocities, where the blend lands on a clip) and at the
+// sprint's speed in every direction (past the blend space's edge but forward); then a dash forward
+// past the sprint and back, and a step forward and back under the walk. Phase 2's part: the starts
+// from standing at a walk and a jog, each angle once (the body turned in place first to the
+// start's angle from +z, so every start runs toward the far end and a turn clip plays before it;
+// the body then turning to its move, `turnToMoveDirection`), each ending in a stop and a strafe
+// back; a pivot each side; a 45° turn in place (under the turns' threshold) and a held turn past
+// the drift's limit. Then again. The second copy runs it mirrored (left for right), so the two
+// spread outward. A leg steers toward its end (what the body's speed-up, its corners and its
+// stops' slides take off the path doesn't add up over the loops), and ends there. A simulation
+// file (eslint.config.js' SIMULATION_FILES): time is the step index, the position the
+// controller's state of the last tick.
 
 const SYSTEM_ID = 'animationShowcase:locomotion';
 /** The characters' config (`animationShowcaseLocomotion*.character.json`) top speed, m/s: the
@@ -75,14 +84,37 @@ const SPRINT_SPEED = 8.25;
 /** Under the walk ring, m/s */
 const CREEP_SPEED = 0.5;
 
+/** The walk starts' speed, m/s: under the graph's 2.5 m/s line between a walk and a jog start */
+export const WALK_START_SPEED = 1.4;
+/** The jog starts' speed, m/s */
+export const JOG_START_SPEED = 4;
+/** The pivots' speed, m/s: over the graph's 2.5 m/s, the least a pivot plays at */
+export const PIVOT_SPEED = 4.5;
+
 /**
  * A leg of the script: a wait standing, or a move to a point (from the copy's place, in the
- * facing's frame: left, forward, m) at a velocity (its direction the leg's line, its length the
- * speed, m/s). `label` names it for the row's title.
+ * camera facing's frame: left, forward, m) at a velocity (its direction the leg's line, its length
+ * the speed, m/s). `label` names it for the row's title. The body faces the camera unless the leg
+ * says otherwise: `face` (a wait's: degrees left of the camera's facing), `turn` (a wait's: a held
+ * turn input, -1..1, positive left, written every step) or `turnsToMove` (the body turns to its
+ * move, the controller's `turnToMoveDirection` on; standing, it keeps the facing it has).
  */
 export type LocomotionLeg =
-  | { kind: 'WAIT'; seconds: number; label: string }
-  | { kind: 'MOVE'; to: [number, number]; velocity: [number, number]; label: string };
+  | {
+      kind: 'WAIT';
+      seconds: number;
+      label: string;
+      face?: number;
+      turn?: number;
+      turnsToMove?: boolean;
+    }
+  | {
+      kind: 'MOVE';
+      to: [number, number];
+      velocity: [number, number];
+      label: string;
+      turnsToMove?: boolean;
+    };
 
 /** A star's legs from the point `from`: each direction's velocity, each leg `side` m long */
 const starLegs = (
@@ -105,6 +137,62 @@ const starLegs = (
     };
   });
 };
+
+/** The starts by their angle from the facing (degrees, positive left) and their label's name */
+export const START_ANGLES: { name: string; angle: number }[] = [
+  { name: 'forward', angle: 0 },
+  { name: '90° left', angle: 90 },
+  { name: '90° right', angle: -90 },
+  // Past the graph's 135° but not 180°, where the side would be a toss-up
+  { name: '180° left', angle: 170 },
+  { name: '180° right', angle: -170 },
+];
+
+/**
+ * A gait's starts from standing at the copy's place: for each, the body turned in place to the
+ * start's angle from +z (a turn clip past the graph's 60°), then a move to `length` m ahead along
+ * +z at `speed` with the body turning to it (the start, its loop, its stop at the end), a wait,
+ * and a strafe back facing the camera at `backSpeed`, then `settle` s standing: the strafe's stop
+ * must have ended before the next turn, since a stop follows the body's turn (yaw `BODY`) and
+ * only what's left of it reaches the idle's drift.
+ */
+const startLegs = (
+  tier: string,
+  speed: number,
+  length: number,
+  backSpeed: number,
+  settle: number
+): LocomotionLeg[] =>
+  START_ANGLES.flatMap(({ name, angle }) => [
+    { kind: 'WAIT', seconds: 2.5, face: -angle, label: `${tier} start, ${name}: turned` },
+    {
+      kind: 'MOVE',
+      to: [0, length],
+      velocity: [0, speed],
+      turnsToMove: true,
+      label: `${tier} start, ${name}: ${speed.toFixed(2)} m/s`,
+    },
+    { kind: 'WAIT', seconds: 1.5, turnsToMove: true, label: `${tier} stop` },
+    {
+      kind: 'MOVE',
+      to: [0, 0],
+      velocity: [0, -backSpeed],
+      label: `back: ${backSpeed.toFixed(2)} m/s`,
+    },
+    { kind: 'WAIT', seconds: settle, label: 'standing' },
+  ]);
+
+/** The pivots' leg length, m */
+const PIVOT_LENGTH = 6;
+/** A pivot's reversal: 170° from the move before (positive left; past the graph's 135°, its side
+ * clear) */
+const PIVOT_ANGLE = 170;
+const pivotTurn = (PIVOT_ANGLE * Math.PI) / 180;
+/** The pivot left's leg: from straight ahead (+z) turned 170° left */
+const pivotLeftEnd: [number, number] = [
+  PIVOT_LENGTH * Math.sin(pivotTurn),
+  PIVOT_LENGTH + PIVOT_LENGTH * Math.cos(pivotTurn),
+];
 
 /** The script, once round (then from its start again), for an unmirrored copy */
 export const LOCOMOTION_LEGS: LocomotionLeg[] = [
@@ -144,13 +232,61 @@ export const LOCOMOTION_LEGS: LocomotionLeg[] = [
     velocity: [0, -CREEP_SPEED],
     label: `under the walk, back: ${CREEP_SPEED.toFixed(2)} m/s`,
   },
+  { kind: 'WAIT', seconds: 1.5, label: 'standing' },
+  // Phase 2: the starts, each ending in a stop (the walk's under 2.5 m/s, the jog's over it)
+  ...startLegs('walk', WALK_START_SPEED, 3, RING_VELOCITIES.walk.back[1] * -1, 1),
+  // The jog's strafe back ends in a jog stop (up to 3 s)
+  ...startLegs('jog', JOG_START_SPEED, 7, RING_VELOCITIES.jog.back[1] * -1, 3),
+  // The pivots: a jog ahead, reversed 170° left, then 170° right (each a pivot at its speed), a stop
+  {
+    kind: 'MOVE',
+    to: [0, PIVOT_LENGTH],
+    velocity: [0, PIVOT_SPEED],
+    turnsToMove: true,
+    label: `jog ahead: ${PIVOT_SPEED.toFixed(2)} m/s`,
+  },
+  {
+    kind: 'MOVE',
+    to: pivotLeftEnd,
+    velocity: [PIVOT_SPEED * Math.sin(pivotTurn), PIVOT_SPEED * Math.cos(pivotTurn)],
+    turnsToMove: true,
+    label: `pivot left: ${PIVOT_SPEED.toFixed(2)} m/s`,
+  },
+  {
+    kind: 'MOVE',
+    to: [pivotLeftEnd[0], pivotLeftEnd[1] + PIVOT_LENGTH],
+    velocity: [0, PIVOT_SPEED],
+    turnsToMove: true,
+    label: `pivot right: ${PIVOT_SPEED.toFixed(2)} m/s`,
+  },
+  { kind: 'WAIT', seconds: 1.5, turnsToMove: true, label: 'jog stop' },
+  {
+    kind: 'MOVE',
+    to: [0, 0],
+    velocity: RING_VELOCITIES.jog.back,
+    label: `back: ${(-RING_VELOCITIES.jog.back[1]).toFixed(2)} m/s`,
+  },
+  // The turns in place: 45° (under the graph's 60°: the visual holds its yaw) and back, then a
+  // turn held 1.5 s (about 430° at the controller's 5 rad/s: past the drift's limit), and back to
+  // the camera's facing (the shortest way)
+  { kind: 'WAIT', seconds: 2, face: 45, label: 'turned 45° left' },
+  { kind: 'WAIT', seconds: 2, label: 'turned back' },
+  { kind: 'WAIT', seconds: 1.5, turn: 1, label: 'turn held left' },
+  { kind: 'WAIT', seconds: 3, label: 'turned back' },
 ];
 
 /** The script mirrored, left for right (the labels too) */
-const mirrorLegs = (legs: LocomotionLeg[]): LocomotionLeg[] =>
+export const mirrorLegs = (legs: LocomotionLeg[]): LocomotionLeg[] =>
   legs.map((leg) => {
     const label = leg.label.replace(/left|right/, (side) => (side === 'left' ? 'right' : 'left'));
-    if (leg.kind === 'WAIT') return { ...leg, label };
+    if (leg.kind === 'WAIT') {
+      return {
+        ...leg,
+        label,
+        ...(leg.face !== undefined && { face: -leg.face }),
+        ...(leg.turn !== undefined && { turn: -leg.turn }),
+      };
+    }
     return {
       ...leg,
       to: [-leg.to[0], leg.to[1]],
@@ -177,6 +313,21 @@ const nextLeg = (state: RunnerState, step: number) => {
   state.legStart = step;
 };
 
+/** The leg's facing: the intent's `faceYaw` and `turn`, and the controller's
+ * `turnToMoveDirection` (written only when it changes: the tick reads it live) */
+const faceLeg = (character: CharacterObject, leg: LocomotionLeg) => {
+  const { intent } = character;
+  const turnsToMove = leg.turnsToMove === true;
+  if (turnsToMove) intent.faceYaw = null;
+  else intent.faceYaw = FACE_YAW + (leg.kind === 'WAIT' ? ((leg.face ?? 0) * Math.PI) / 180 : 0);
+  if (leg.kind === 'WAIT' && leg.turn) intent.turn += leg.turn;
+  const config = character.controller?.config;
+  if (config && config.values.turnToMoveDirection !== turnsToMove) {
+    config.values.turnToMoveDirection = turnsToMove;
+    config.onChange('turnToMoveDirection');
+  }
+};
+
 /** The leg's move this step, written into the intent (none at its end: the next leg's then) */
 const driveRunner = (state: RunnerState, step: number) => {
   const character = getCharacterById(state.runner.characterId);
@@ -185,12 +336,14 @@ const driveRunner = (state: RunnerState, step: number) => {
   if (!character || !position) return;
   if (state.legStart < 0) state.legStart = step;
   const { intent } = character;
-  intent.faceYaw = FACE_YAW;
   // A step's legs: a wait or a move that ends here hands the step to the next one
   for (let tries = 0; tries < state.legs.length; tries++) {
     const leg = state.legs[state.leg];
     if (leg.kind === 'WAIT') {
-      if ((step - state.legStart) * STEP_SECONDS < leg.seconds) return;
+      if ((step - state.legStart) * STEP_SECONDS < leg.seconds) {
+        faceLeg(character, leg);
+        return;
+      }
       nextLeg(state, step);
       continue;
     }
@@ -211,6 +364,7 @@ const driveRunner = (state: RunnerState, step: number) => {
     const steerX = lineX * ahead + (toX - along * lineX);
     const steerZ = lineZ * ahead + (toZ - along * lineZ);
     const scale = speed / LOCOMOTION_MAX_VELOCITY / Math.sqrt(steerX * steerX + steerZ * steerZ);
+    faceLeg(character, leg);
     intent.moveX += steerX * scale;
     intent.moveZ += steerZ * scale;
     return;

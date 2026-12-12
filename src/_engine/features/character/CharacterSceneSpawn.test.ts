@@ -184,6 +184,9 @@ describe("a scene's characters (p846 Phase 3)", () => {
     expect(getBodyPosition('runner')).toEqual({ x: 2, y: 1, z: -3 });
     const visual = world.getComponent(runner.entityId, ComponentType.OBJECT3D)!.value;
     expect(visual.rotation.y).toBeCloseTo(Math.PI / 2);
+    // Its facing is the rotation's yaw, not +x (the steps since have turned it nowhere)
+    const state = runner.controller!.state as { charRotation: number };
+    expect(state.charRotation).toBeCloseTo(Math.PI / 2);
     // The config, and the world bounds with the body (DYNAMIC_CHARACTER's hand-off)
     expect(
       (runner.controller as unknown as { config: { values: { jumpAmount: number } } }).config.values

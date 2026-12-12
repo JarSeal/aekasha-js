@@ -35,6 +35,8 @@ export {
   defineAnimGraph,
   defineClipSet,
   getAnimState,
+  getAnimStatePart,
+  getAnimYawDrift,
   setAnimationClipSet,
   setAnimationFact,
   setAnimationGraphAsync,

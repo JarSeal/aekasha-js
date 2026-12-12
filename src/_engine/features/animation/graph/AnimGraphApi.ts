@@ -8,6 +8,7 @@ import type { AnimationClipRef, AnimationData, AnimationMount } from '../Animati
 import type { CharacterObject } from '../../character/CharacterTypes';
 import {
   ANIM_VALUE_KIND,
+  DRIFT,
   getAnimGraphRuntime,
   setAnimGraphRuntime,
   type AnimGraphRuntime,
@@ -473,10 +474,58 @@ export const getAnimState = (
   entityId: number,
   layer: string,
   world?: ECSWorld
-): string | undefined => {
+): string | undefined => findTopState(entityId, layer, world)?.state.name;
+
+/** A layer's current AnimState (compiled) and the instance's graph, undefined for none */
+const findTopState = (entityId: number, layer: string, world: ECSWorld | undefined) => {
   const instance = (world ?? getECSWorld()).getComponent(entityId, ComponentType.ANIMATION)?.graph;
   const layerInstance = instance?.layers.find((candidate) => candidate.layer.name === layer);
-  if (!layerInstance || layerInstance.activeCount === 0) return undefined;
+  if (!instance || !layerInstance || layerInstance.activeCount === 0) return undefined;
   const top = layerInstance.activeStates[layerInstance.activeCount - 1];
-  return layerInstance.layer.states[top].name;
+  return { instance, state: layerInstance.layer.states[top] };
 };
+
+/**
+ * Which part of a Phrase a layer of the graph driving an instance is in, where
+ * {@link getAnimState} gives the Phrase's name throughout: its current AnimState's (the one it's
+ * in or fading into).
+ * @returns `start:<slot>` or `stop:<slot>` (the clip slot of the start or stop playing), `loop`;
+ *   null when the AnimState isn't a Phrase; undefined for an entity without a graph or a layer the
+ *   graph lacks
+ * @example
+ * ```ts
+ * import { getAnimState, getAnimStatePart } from 'aekasha/animation';
+ *
+ * // 'move · start:walkStart90L', 'move · loop', 'idle'
+ * const part = getAnimStatePart(entityId, 'base');
+ * const shown = part ? `${getAnimState(entityId, 'base')} · ${part}` : getAnimState(entityId, 'base');
+ * ```
+ */
+export const getAnimStatePart = (
+  entityId: number,
+  layer: string,
+  world?: ECSWorld
+): string | null | undefined => {
+  const found = findTopState(entityId, layer, world);
+  if (!found) return undefined;
+  const { part, slots } = found.state;
+  if (part === null || part === 'loop') return part;
+  return `${part.slice(0, part.indexOf(':'))}:${found.instance.graph.slots[slots[0]]}`;
+};
+
+/**
+ * The drift of the graph driving an instance: its visual's yaw less its root's (a character's
+ * body's, as shown), as its AnimStates' `yaw` (`BODY`, `HOLD`, `CLIP`) and the graph's `drift`
+ * left it at its last evaluation; the condition built-in `yawDrift`.
+ * @returns radians, positive left (0 for a graph whose AnimStates all follow the body); undefined
+ *   for an entity without a graph
+ * @example
+ * ```ts
+ * import { getAnimYawDrift } from 'aekasha/animation';
+ *
+ * const drift = getAnimYawDrift(entityId) ?? 0;
+ * const shown = `${Math.abs((drift * 180) / Math.PI).toFixed(0)}° ${drift < 0 ? 'right' : 'left'}`;
+ * ```
+ */
+export const getAnimYawDrift = (entityId: number, world?: ECSWorld): number | undefined =>
+  (world ?? getECSWorld()).getComponent(entityId, ComponentType.ANIMATION)?.graph?.drift[DRIFT.YAW];

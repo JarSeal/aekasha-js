@@ -297,7 +297,9 @@ if (
 - [`setAnimationFact`](api:setAnimationFact) takes a number, a boolean, an enum's name or `true`
   for a trigger; a name the graph doesn't declare is warned once.
   [`getAnimState`](api:getAnimState) answers a layer's current AnimState (a Phrase's name for any
-  of its parts).
+  of its parts), [`getAnimStatePart`](api:getAnimStatePart) which part of a Phrase it's in, and
+  [`getAnimYawDrift`](api:getAnimYawDrift) the visual's yaw against its root's (the `yawDrift` a
+  row reads).
 - While the graph drives it, the clip player's calls on the instance warn and do nothing.
   [`pauseAnimation`](api:pauseAnimation) still pauses it, and
   [`clearAnimationGraph`](api:clearAnimationGraph) hands it back to the clip player.
@@ -420,8 +422,9 @@ its `stop`s and the AnimState it goes on to (`then`):
   again), the Phrase starts again from a start.
 - Its own switches take the Phrase's `duration` and `kind` (0.2 s and `INERTIALIZE` by default),
   or a start's or stop's own. The rows from the Phrase in the table leave from any of its parts.
-- [`getAnimState`](api:getAnimState) answers the Phrase's name throughout; the debugger shows its
-  part (`walk · stop:1`).
+- [`getAnimState`](api:getAnimState) answers the Phrase's name throughout, and
+  [`getAnimStatePart`](api:getAnimStatePart) its part by the clip slot playing (`start:walkStart`,
+  `loop`, `stop:walkStopL`); the debugger shows the part too (`walk · stop:1`).
 
 ### Layers and Bone masks
 
@@ -673,7 +676,8 @@ its Facts call for.
 - The animation graph: [`setAnimationGraphAsync`](api:setAnimationGraphAsync) with
   [`SetAnimationGraphOptions`](api:SetAnimationGraphOptions),
   [`clearAnimationGraph`](api:clearAnimationGraph), [`setAnimationFact`](api:setAnimationFact),
-  [`getAnimState`](api:getAnimState), [`setAnimationClipSet`](api:setAnimationClipSet);
+  [`getAnimState`](api:getAnimState), [`getAnimStatePart`](api:getAnimStatePart),
+  [`getAnimYawDrift`](api:getAnimYawDrift), [`setAnimationClipSet`](api:setAnimationClipSet);
   [`defineAnimGraph`](api:defineAnimGraph) with [`AnimGraphDef`](api:AnimGraphDef),
   [`AnimLayerDef`](api:AnimLayerDef), [`AnimStateDef`](api:AnimStateDef),
   [`AnimPhraseDef`](api:AnimPhraseDef) and [`AnimTransitionDef`](api:AnimTransitionDef);
