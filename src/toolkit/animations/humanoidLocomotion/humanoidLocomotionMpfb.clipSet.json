@@ -2175,6 +2175,10 @@
         }
       ]
     },
+    "tumbleStart": {
+      "importId": "mpfbHumanGapClips",
+      "name": "Tumble_Start"
+    },
     "tumbleLoop": {
       "importId": "mpfbHumanGapClips",
       "name": "Tumble_Loop"

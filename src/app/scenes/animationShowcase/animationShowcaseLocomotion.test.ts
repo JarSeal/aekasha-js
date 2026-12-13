@@ -2,7 +2,14 @@ import { readFileSync } from 'node:fs';
 import { expect, test } from 'vitest';
 import {
   DROP_HEIGHTS,
+  HILL,
+  HILL_ENDS,
+  HILL_SLOPE_RUN,
+  HILL_STEP_COUNT,
+  HILL_STEPS_LEFT,
+  HILL_TOP_LEFT,
   LEDGE,
+  LOCOMOTION_CROUCH_MULTIPLIER,
   LOCOMOTION_HEIGHT,
   LOCOMOTION_LEGS,
   LOCOMOTION_MAX_VELOCITY,
@@ -11,9 +18,10 @@ import {
   RAMP,
   RAMP_RUN,
   RING_VELOCITIES,
+  SHELTER,
   START_ANGLES,
   type LocomotionLeg,
-} from './animationShowcaseLocomotion';
+} from './animationShowcaseLocomotionLegs';
 import { getCopyX, isInRowView, SHOWCASE_ROWS } from './animationShowcaseRows';
 
 type MoveLeg = Extract<LocomotionLeg, { kind: 'MOVE' }>;
@@ -26,7 +34,7 @@ const starLegs = (prefix: string) => {
 };
 
 test('each star runs the eight directions once, at 135° steps, and closes at its start', () => {
-  for (const tier of ['walk,', 'jog,', 'sprint speed,']) {
+  for (const tier of ['walk,', 'jog,', 'sprint speed,', 'crouch,']) {
     const legs = starLegs(tier);
     expect(legs, tier).toHaveLength(8);
     const directions = legs.map(({ velocity: [left, forward] }) =>
@@ -62,14 +70,20 @@ test("the rings' velocities are the toolkit graph's move points", () => {
     layers: {
       states: {
         name: string;
-        motion: { phrase?: { loop: { blend2D?: { points: PointDef[] } } } };
+        motion: {
+          blend2D?: { points: PointDef[] };
+          phrase?: { loop: { blend2D?: { points: PointDef[] } } };
+        };
       }[];
     }[];
   };
   type PointDef = { slot: string; at: [number, number] };
-  // move is a Phrase: its loop the blend space
-  const move = graph.layers[0].states.find(({ name }) => name === 'move')!;
-  const points = move.motion.phrase!.loop.blend2D!.points;
+  const stateOf = (name: string) => graph.layers[0].states.find((state) => state.name === name)!;
+  // move is a Phrase (its loop the blend space), crouchMove the blend space
+  const points = [
+    ...stateOf('move').motion.phrase!.loop.blend2D!.points,
+    ...stateOf('crouchMove').motion.blend2D!.points,
+  ];
   const slotOf = (tier: string, direction: string) =>
     tier +
     direction
@@ -88,28 +102,49 @@ test("the rings' velocities are the toolkit graph's move points", () => {
 const readSceneFile = <T>(name: string) =>
   JSON.parse(readFileSync(new URL(`./${name}`, import.meta.url), 'utf8')) as T;
 
-test('no leg is faster than the characters can go, and every leg stays in the row’s area', () => {
+/** How far the run over the hill slides past its leg's end, m: a stop from the jog loop's speed
+ * on the characters' capsule (measured 2026-12-13: 3.06 m) */
+const RUN_SLIDE = 3.1;
+
+test('no leg is faster than the characters can go, and every leg stays in the row’s area or on its far side', () => {
   const row = SHOWCASE_ROWS.find(({ id }) => id === 'locomotion')!;
   const area = row.area!;
+  const ground = readSceneFile<SceneJson>('animationShowcase.scene.json').physicsBodies.find(
+    ({ id }) => id === 'animationShowcaseLocomotionGround'
+  )!;
+  const groundMinZ = ground.position.z - ground.colliders[0].hz;
+  const groundMaxX = ground.position.x + ground.colliders[0].hx;
   for (const leg of LOCOMOTION_LEGS) {
     if (leg.kind !== 'MOVE') continue;
     const speed = Math.sqrt(leg.velocity[0] ** 2 + leg.velocity[1] ** 2);
-    expect(speed, leg.label).toBeLessThanOrEqual(LOCOMOTION_MAX_VELOCITY + 1e-9);
+    const maxSpeed = LOCOMOTION_MAX_VELOCITY * (leg.crouch ? LOCOMOTION_CROUCH_MULTIPLIER : 1);
+    expect(speed, leg.label).toBeLessThanOrEqual(maxSpeed + 1e-9);
     for (let i = 0; i < row.copies.length; i++) {
       // The copy on the left runs it mirrored (the scene file's choice)
       const x0 = getCopyX(row, i);
       const x = x0 + (x0 < 0 ? -leg.to[0] : leg.to[0]);
       const z = row.z + leg.to[1];
-      // A metre's room for the corners and the stops' slides inside the area
-      expect(x, leg.label).toBeGreaterThanOrEqual(area.minX + 1);
-      expect(x, leg.label).toBeLessThanOrEqual(area.maxX - 1);
-      expect(z, leg.label).toBeGreaterThanOrEqual(area.minZ + 1);
       expect(z, leg.label).toBeLessThanOrEqual(area.maxZ - 1);
+      if (z >= area.minZ + 1) {
+        // A metre's room for the corners and the stops' slides inside the area
+        expect(x, leg.label).toBeGreaterThanOrEqual(area.minX + 1);
+        expect(x, leg.label).toBeLessThanOrEqual(area.maxX - 1);
+        continue;
+      }
+      // Behind it, the hill's and the roof's lanes: on the ground and in the preset's view
+      expect(Math.abs(x), leg.label).toBeLessThanOrEqual(groundMaxX - 1);
+      expect(z, leg.label).toBeGreaterThanOrEqual(groundMinZ + 1);
+      expect(isInRowView(row, 50, 16 / 9, x, LOCOMOTION_HEIGHT, z), leg.label).toBe(true);
     }
   }
+  // The run over the hill stops at its outer end with a slide that stays on the ground
+  const outer = getCopyX(row, 1) + HILL_ENDS[1] + RUN_SLIDE + LOCOMOTION_RADIUS;
+  expect(outer).toBeLessThanOrEqual(groundMaxX);
 });
 
+type Vec3 = { x: number; y: number; z: number };
 type SceneJson = {
+  lights: { lightProps: { type: string; position?: Vec3; targetPos?: Vec3 } }[];
   geometries: { id: string; params?: { width: number; height: number; depth: number } }[];
   meshes: {
     props: {
@@ -117,7 +152,7 @@ type SceneJson = {
       geo: string;
       position: { x: number; y: number; z: number };
       rotation?: { x: number; y: number; z: number };
-      physics?: { colliders: { type: string }[] };
+      physics?: { body?: { userData?: object }; colliders: { type: string }[] };
     };
   }[];
   physicsBodies: {
@@ -189,13 +224,140 @@ test("the ledges and ramps are the scene JSON's blocks, at each copy's outer sid
   }
 });
 
+/** The dynamic controller's default `crouchHeight`, m, which the characters' config leaves: the
+ * crouched capsule's top */
+const CROUCH_HEIGHT = 1.2;
+/** The steps a block is sampled in along each axis */
+const SAMPLES = 6;
+
+test("the hill and the low roof are the scene JSON's blocks behind each copy, out of the graph row's view", () => {
+  const scene = readSceneFile<SceneJson>('animationShowcase.scene.json');
+  const row = SHOWCASE_ROWS.find(({ id }) => id === 'locomotion')!;
+  const graphRow = SHOWCASE_ROWS.find(({ id }) => id === 'graph')!;
+  const ground = scene.physicsBodies.find(({ id }) => id === 'animationShowcaseLocomotionGround')!;
+  const block = (appId: string, isStairs = false) => {
+    const mesh = scene.meshes.find(({ props }) => props.appId === appId)!.props;
+    expect(mesh.physics?.colliders, appId).toEqual([{ type: 'BOX' }]);
+    expect(mesh.physics?.body?.userData, appId).toEqual(isStairs ? { isStairs: true } : undefined);
+    const size = scene.geometries.find(({ id }) => id === mesh.geo)!.params!;
+    return { ...mesh, size };
+  };
+  const close = (actual: number, expected: number, what: string) =>
+    expect(Math.abs(actual - expected), what).toBeLessThan(1e-3);
+  const angle = (HILL.angle * Math.PI) / 180;
+  // The sun's direction, from its place toward its target
+  const { position: from, targetPos: to } = scene.lights.find(
+    ({ lightProps }) => lightProps.type === 'DIRECTIONAL'
+  )!.lightProps;
+  const sun = { x: to!.x - from!.x, y: to!.y - from!.y, z: to!.z - from!.z };
+  for (const [side, x0] of [
+    ['Right', getCopyX(row, 1)],
+    ['Left', getCopyX(row, 0)],
+  ] as const) {
+    const sign = Math.sign(x0);
+    const hillZ = row.z + HILL.forward;
+    // The slope's box: its top face from the ground at `slopeLeft` up to the top's edge
+    const slope = block(`animationShowcaseHillSlope${side}`);
+    close(slope.size.width, HILL.height / Math.sin(angle), 'slope length');
+    close(slope.size.depth, HILL.depth, 'slope depth');
+    close(slope.rotation!.z, sign * angle, 'slope angle');
+    const half = slope.size.height / 2;
+    const faceLeft = HILL.slopeLeft + HILL_SLOPE_RUN / 2;
+    close(slope.position.x, x0 + sign * (faceLeft + half * Math.sin(angle)), 'slope x');
+    close(slope.position.y, HILL.height / 2 - half * Math.cos(angle), 'slope y');
+    close(slope.position.z, hillZ, 'slope z');
+    const top = block(`animationShowcaseHillTop${side}`, true);
+    close(top.position.x, x0 + sign * (HILL_TOP_LEFT + HILL.topWidth / 2), 'top x');
+    close(top.size.width, HILL.topWidth, 'top width');
+    close(top.size.height, HILL.height, 'top height');
+    close(top.position.z, hillZ, 'top z');
+    // Each step a box from the ground to its tread, down outward
+    expect(HILL_STEP_COUNT).toBe(3);
+    for (let k = 1; k <= HILL_STEP_COUNT; k++) {
+      const step = block(`animationShowcaseHillStep${k}${side}`, true);
+      const tread = HILL.height - k * HILL.stepRise;
+      close(step.position.x, x0 + sign * (HILL_STEPS_LEFT + (k - 0.5) * HILL.stepRun), 'step x');
+      close(step.position.y, tread / 2, 'step y');
+      close(step.size.height, tread, 'step height');
+      close(step.size.width, HILL.stepRun, 'step width');
+      close(step.position.z, hillZ, 'step z');
+    }
+    // The roof on its wall, over the crouched capsule and under the standing one
+    expect(SHELTER.height).toBeGreaterThan(CROUCH_HEIGHT + 0.1);
+    expect(SHELTER.height).toBeLessThan(LOCOMOTION_HEIGHT - 0.1);
+    const roofX = x0 + (sign * (SHELTER.minLeft + SHELTER.maxLeft)) / 2;
+    const roof = block(`animationShowcaseRoof${side}`);
+    close(roof.position.x, roofX, 'roof x');
+    close(roof.position.y, SHELTER.height + SHELTER.thickness / 2, 'roof y');
+    close(roof.position.z, row.z + (SHELTER.minForward + SHELTER.maxForward) / 2, 'roof z');
+    close(roof.size.width, SHELTER.maxLeft - SHELTER.minLeft, 'roof width');
+    close(roof.size.height, SHELTER.thickness, 'roof thickness');
+    close(roof.size.depth, SHELTER.maxForward - SHELTER.minForward, 'roof depth');
+    const wall = block(`animationShowcaseRoofWall${side}`);
+    close(wall.position.x, roofX, 'wall x');
+    close(wall.position.y, (SHELTER.height + SHELTER.thickness) / 2, 'wall y');
+    close(wall.position.z, row.z + SHELTER.minForward - SHELTER.wallDepth / 2, 'wall z');
+    close(wall.size.height, SHELTER.height + SHELTER.thickness, 'wall height');
+    // The crouched capsule (moved 0.26 m back by its lean) clears the wall in the roof's lane
+    expect(SHELTER.forward - 0.26 - LOCOMOTION_RADIUS).toBeGreaterThan(SHELTER.minForward);
+    // Each block (left, height, forward ranges) on the ground behind the copies' area, its top in
+    // the preset's view; it and its shadow (the sun's, onto the ground) out of the whole frame of
+    // the graph row's camera, which looks away from it, sampled through it (its edges cross the
+    // frame's corners between its corners)
+    const blocks = [
+      [HILL.slopeLeft, HILL_STEPS_LEFT + HILL_STEP_COUNT * HILL.stepRun, HILL.height, HILL],
+      [SHELTER.minLeft, SHELTER.maxLeft, SHELTER.height + SHELTER.thickness, SHELTER],
+    ] as const;
+    for (const [minLeft, maxLeft, height, block] of blocks) {
+      const [minForward, maxForward] =
+        block === SHELTER
+          ? [SHELTER.minForward - SHELTER.wallDepth, SHELTER.maxForward]
+          : [HILL.forward - HILL.depth / 2, HILL.forward + HILL.depth / 2];
+      for (let i = 0; i <= SAMPLES; i++) {
+        for (let j = 0; j <= SAMPLES; j++) {
+          for (let k = 0; k <= SAMPLES; k++) {
+            const left = minLeft + ((maxLeft - minLeft) * i) / SAMPLES;
+            const y = (height * j) / SAMPLES;
+            const forward = minForward + ((maxForward - minForward) * k) / SAMPLES;
+            const [x, z] = [x0 + sign * left, row.z + forward];
+            const at = `${side} ${x.toFixed(2)}, ${y.toFixed(2)}, ${z.toFixed(2)}`;
+            const isTopCorner = j === SAMPLES && i % SAMPLES === 0 && k % SAMPLES === 0;
+            if (isTopCorner) {
+              expect(Math.abs(x), at).toBeLessThanOrEqual(
+                ground.position.x + ground.colliders[0].hx
+              );
+              expect(z, at).toBeGreaterThanOrEqual(ground.position.z - ground.colliders[0].hz);
+              expect(z, at).toBeLessThan(row.area!.minZ);
+              expect(isInRowView(row, 50, 16 / 9, x, y, z), at).toBe(true);
+            }
+            expect(isInRowView(graphRow, 50, 16 / 9, x, y, z, 1), at).toBe(false);
+            const [sx, sz] = [x + (sun.x * y) / -sun.y, z + (sun.z * y) / -sun.y];
+            expect(isInRowView(graphRow, 50, 16 / 9, sx, 0, sz, 1), `shadow ${at}`).toBe(false);
+          }
+        }
+      }
+    }
+  }
+});
+
 test("the places are on the blocks' tops and faces, at the characters' size", () => {
   type CharacterJson = {
-    controller: { params: { config: { height: number; radius: number } } };
+    controller: {
+      params: {
+        config: {
+          height: number;
+          radius: number;
+          crouchHeight?: number;
+          crouchingMultiplier?: number;
+        };
+      };
+    };
   };
   for (const name of ['animationShowcaseLocomotion', 'animationShowcaseLocomotionMpfb']) {
     const { config } = readSceneFile<CharacterJson>(`${name}.character.json`).controller.params;
     expect([config.height, config.radius], name).toEqual([LOCOMOTION_HEIGHT, LOCOMOTION_RADIUS]);
+    // The crouch's defaults: the script's crouched speeds and the roof's height count on them
+    expect([config.crouchHeight, config.crouchingMultiplier], name).toEqual([undefined, undefined]);
   }
   const places = LOCOMOTION_LEGS.flatMap(({ place }) => (place ? [place] : []));
   expect(places).toHaveLength(2);

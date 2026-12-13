@@ -509,6 +509,10 @@ the Facts the graph declares under these names, with these types, each frame:
 | `wantsCrouch`                            | `BOOL`    | Whether the crouch is going down or held: the crouch input, or a stand-up blocked by a low ceiling.    |
 | `groundSlope`                            | `NUMBER`  | The ground's angle from level, radians.                                                                |
 | `groundGap`                              | `NUMBER`  | How far the floor is under the body, m: about 0 standing, more on a slope's hop or over a ledge.       |
+| `fallSpeed`                              | `NUMBER`  | The body's downward speed, m/s: 0 rising or standing.                                                  |
+| `timeToGround`                           | `NUMBER`  | Seconds until a fall reaches the floor under the body, `Infinity` with no floor in its ray's reach.    |
+| `impactSpeed`                            | `NUMBER`  | The speed the body will land at, m/s (0 with no floor in reach): against `tumbleSpeed`, a tumble.      |
+| `tumbleSpeed`                            | `NUMBER`  | The controller's `tumblingGroundSpeedThreshold`: a landing faster than it tumbles.                     |
 | `locomotionState`                        | `ENUM`    | The [locomotion state](hub:features/characters#its-state), its `names` any of the states.              |
 | `locomotionStateTime`                    | `NUMBER`  | Seconds since the shown body entered it.                                                               |
 | `takeOff`, `land`                        | `TRIGGER` | In the frame the body is shown leaving the ground in a jump, or landing from a jump or a fall.         |

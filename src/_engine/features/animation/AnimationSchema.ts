@@ -543,7 +543,7 @@ const FOOT_LOCK_SHAPE = {
     .positive()
     .optional()
     .describe(
-      "How far (metres, in the world) the pose's foot may get from its lock before it lets go (default 0.3)."
+      "How far (metres, in the world) the pose's foot may get from its lock before it lets go (default 0.15)."
     ),
   /** The seconds a released foot blends back to the pose over. */
   blendTime: z

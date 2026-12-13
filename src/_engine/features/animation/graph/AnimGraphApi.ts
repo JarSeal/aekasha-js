@@ -12,8 +12,10 @@ import {
 } from '../AnimationTypes';
 import type { CharacterObject } from '../../character/CharacterTypes';
 import {
+  ANIM_MODIFIER,
   ANIM_VALUE_KIND,
   DRIFT,
+  MODIFIER_VALUE,
   getAnimGraphRuntime,
   setAnimGraphRuntime,
   type AnimGraphRuntime,
@@ -554,4 +556,35 @@ export const getAnimTilt = (entityId: number, world?: ECSWorld): number | undefi
   if (!data?.graph) return undefined;
   const w = data.presentation?.values[PRESENTATION.TILT_W] ?? 1;
   return 2 * Math.acos(Math.min(1, Math.abs(w)));
+};
+
+/**
+ * How firmly the graph driving an instance holds a foot where it planted (its `FOOT_LOCK`
+ * modifier, the first when it has several), as its last evaluation left it: 1 while held, falling
+ * to 0 over the modifier's `blendTime` as it lets go (its contact over, or the pose's foot past
+ * `maxDistance`), 0 free or at the modifier's weight 0.
+ * @param foot the rig's `LEFT_FOOT` or `RIGHT_FOOT` role's
+ * @returns 0 to 1; undefined for an entity without a graph or a graph without a `FOOT_LOCK`
+ * @example
+ * ```ts
+ * import { getAnimFootLock } from 'aekasha/animation';
+ *
+ * const shown = (['LEFT', 'RIGHT'] as const)
+ *   .map((foot) => `${foot} ${(getAnimFootLock(entityId, foot) ?? 0) >= 1 ? 'held' : 'free'}`)
+ *   .join(' · ');
+ * ```
+ */
+export const getAnimFootLock = (
+  entityId: number,
+  foot: 'LEFT' | 'RIGHT',
+  world?: ECSWorld
+): number | undefined => {
+  const graph = (world ?? getECSWorld()).getComponent(entityId, ComponentType.ANIMATION)?.graph;
+  if (!graph) return undefined;
+  for (const { modifier, values } of graph.modifiers) {
+    if (modifier.type !== ANIM_MODIFIER.FOOT_LOCK) continue;
+    const side = foot === 'LEFT' ? 0 : MODIFIER_VALUE.FOOT_SIDE;
+    return values[MODIFIER_VALUE.FOOT_LOCK + side];
+  }
+  return undefined;
 };

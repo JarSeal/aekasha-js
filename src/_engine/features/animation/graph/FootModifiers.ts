@@ -21,7 +21,12 @@
 import { presentationTransform, writePresentationTransform } from '../AnimationEvaluate';
 import { PLAYBACK } from '../AnimationPlayer';
 import type { AnimationData } from '../AnimationTypes';
-import { MODIFIER_VALUE, type AnimGraphInstance, type AnimModifierInstance } from './AnimGraphSeam';
+import {
+  ANIM_MODIFIER,
+  MODIFIER_VALUE,
+  type AnimGraphInstance,
+  type AnimModifierInstance,
+} from './AnimGraphSeam';
 import { CHARACTER_FACT_NUMBER } from './CharacterFacts';
 import {
   LEG_DROP,
@@ -33,13 +38,14 @@ import {
   writeChainMesh,
   writeLegDrop,
 } from './PoseMath';
-import { ANIM_MODIFIER } from './PoseModifierCompile';
 import { SYNC_NUMBER, syncNumbers } from './SyncGroups';
 
 /** A foot's planted share it locks at (and lets go under) */
 const LOCK_SHARE = 0.5;
-/** A root moving farther in a frame (metres) teleported: the locks dropped */
+/** A root moving farther in a frame (metres), or faster (m/s: twice a 12 m/s dash; a fast fall
+ * holds no lock anyway), teleported: the locks dropped */
 const TELEPORT = 1;
+const TELEPORT_SPEED = 25;
 /** A `FOOT_LOCK`'s `state`: per foot (the left's, then the right's at `SIDE`) its lock in the
  * world, its weight (1 held, falling as it blends back), whether it's held (1) and whether it
  * waits for the share to fall before it locks again (1: let go past `maxDistance`); then the
@@ -285,12 +291,17 @@ export const applyFootLock = (
   const { pose } = data;
   const { parents } = data.rig;
   writeVisualFrame(data);
-  // A teleport (the root over TELEPORT in a frame) drops the locks
+  // A teleport drops the locks: the root over TELEPORT_SPEED (physics' interpolation spreads a
+  // teleport at a step over the frames shown until the next one), or over TELEPORT in a frame (a
+  // hitch's long frame)
+  const dt = syncNumbers[SYNC_NUMBER.DT];
   const e = data.root.matrixWorld.elements;
   const mx = e[12] - state[LOCK_ROOT];
   const my = e[13] - state[LOCK_ROOT + 1];
   const mz = e[14] - state[LOCK_ROOT + 2];
-  if (state[LOCK_HAS_ROOT] && mx * mx + my * my + mz * mz > TELEPORT * TELEPORT) state.fill(0);
+  const moved = mx * mx + my * my + mz * mz;
+  const teleport = Math.min(TELEPORT, TELEPORT_SPEED * dt);
+  if (state[LOCK_HAS_ROOT] && moved > teleport * teleport) state.fill(0);
   state[LOCK_ROOT] = e[12];
   state[LOCK_ROOT + 1] = e[13];
   state[LOCK_ROOT + 2] = e[14];
@@ -298,7 +309,6 @@ export const applyFootLock = (
 
   writeFootShares(instance, modifier);
   writeChainMesh(pose, parents, chain, mesh);
-  const dt = syncNumbers[SYNC_NUMBER.DT];
   const isLeftSolved = updateFootLock(modifier, mesh, 0, dt);
   const isRightSolved = updateFootLock(modifier, mesh, 1, dt);
   values[MODIFIER_VALUE.LOCK_DROP] = 0;

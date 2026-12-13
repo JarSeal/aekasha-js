@@ -181,6 +181,18 @@ export type AnimLayerInstance = {
 };
 
 /**
+ * A pose modifier's type (`AnimModifierType`), as a compiled modifier holds it. Here rather than
+ * with the compile, so the entry's readers (`getAnimFootLock`) name it without the runtime's code.
+ * @internal
+ */
+export const ANIM_MODIFIER = {
+  STRIDE_WARP: 0,
+  ORIENTATION_WARP: 1,
+  FOOT_LOCK: 2,
+  FOOT_IK: 3,
+} as const;
+
+/**
  * `AnimModifierInstance.values`' slots, what a modifier did in the last frame (the debug views'):
  * its weight (0: skipped), then a `STRIDE_WARP`'s stride ratio applied and pelvis drop (metres),
  * an `ORIENTATION_WARP`'s turn, the move's angle from the visual's facing (the drift taken out)

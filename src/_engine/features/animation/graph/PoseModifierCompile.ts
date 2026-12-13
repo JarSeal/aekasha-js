@@ -1,18 +1,8 @@
 // A graph's pose modifiers compiled (p385 L12): each `AnimModifierDef` checked and turned into
 // numbers and value slots, by `compileAnimGraph` (its problems the graph's, with their paths).
-// They run in `PoseModifiers.ts`. Import-free.
+// They run in `PoseModifiers.ts`. Imports the seam's constants only.
+import { ANIM_MODIFIER } from './AnimGraphSeam';
 import type { AnimGraphDef, AnimModifierDef, AnimModifierType, BoneRole } from './AnimGraphTypes';
-
-/**
- * A pose modifier's type (`AnimModifierType`), as a compiled modifier holds it.
- * @internal
- */
-export const ANIM_MODIFIER = {
-  STRIDE_WARP: 0,
-  ORIENTATION_WARP: 1,
-  FOOT_LOCK: 2,
-  FOOT_IK: 3,
-} as const;
 
 /** The legs' roles from the hips: a `STRIDE_WARP`'s and a `FOOT_LOCK`'s */
 const LEG_ROLES = [
@@ -75,8 +65,9 @@ export type CompiledAnimModifier = {
 const DEFAULT_STRIDE_CLAMP = [0.5, 1.5] as const;
 /** An `ORIENTATION_WARP`'s default largest turn, degrees */
 const DEFAULT_MAX_ANGLE = 45;
-/** A `FOOT_LOCK`'s defaults: its farthest stretch, metres, and its release's blend, seconds */
-const DEFAULT_MAX_DISTANCE = 0.3;
+/** A `FOOT_LOCK`'s defaults: its farthest stretch, metres (past 0.15 a held humanoid leg drags the
+ * pelvis down toward its cap), and its release's blend, seconds */
+const DEFAULT_MAX_DISTANCE = 0.15;
 const DEFAULT_BLEND_TIME = 0.15;
 /** A `FOOT_IK`'s defaults: its most drop, metres, and its ease's half-life, seconds */
 const DEFAULT_MAX_DROP = 0.25;

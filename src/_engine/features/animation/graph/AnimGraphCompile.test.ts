@@ -9,8 +9,7 @@ import {
   ANIM_YAW,
   compileAnimGraph,
 } from './AnimGraphCompile';
-import { ANIM_VALUE_KIND } from './AnimGraphSeam';
-import { ANIM_MODIFIER } from './PoseModifierCompile';
+import { ANIM_MODIFIER, ANIM_VALUE_KIND } from './AnimGraphSeam';
 import type { AnimGraphDef } from './AnimGraphTypes';
 
 /** A base layer of idle, a walk-run blend and a jump, and an upper-body layer */
@@ -739,7 +738,7 @@ describe('compileAnimGraph', () => {
     expect(graph.modifiers[2]).toMatchObject({
       type: ANIM_MODIFIER.FOOT_LOCK,
       layer: 0,
-      maxDistance: 0.3,
+      maxDistance: 0.15,
       blendTime: 0.15,
     });
     expect(graph.modifiers[3]).toMatchObject({ maxDistance: 0.2, blendTime: 0 });

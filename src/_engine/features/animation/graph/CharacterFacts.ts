@@ -13,6 +13,7 @@
 // to the left (counter-clockwise from above), as `yawRate`.
 import type { Object3D } from 'three/webgpu';
 import type { ECSWorld } from '../../../kernel/ecs/ECS';
+import { getConfig } from '../../../kernel/config/Config';
 import { ComponentType } from '../../../kernel/ecs/ECSCoreComponents';
 import { readPresentationStep } from '../../../kernel/loop/PresentationClock';
 import { lwarn } from '../../../utils/Logger';
@@ -39,10 +40,22 @@ import { mountOnCharacter } from './CharacterMount';
  *   stand-up waits under something (`isCrouchBlocked`). `isCrouching` lasts until the blend is back
  *   at 0, so it doesn't tell a crouch going down from one standing up.
  * - `groundSlope`: the ground's angle from level, radians (`groundNormal`).
- * - `groundGap`: how far the floor is under the capsule's bottom, m: the floor ray's distance from
- *   the body's centre less half the config's `height` (on a slope, r (1 / cos θ − 1); a body hopping
- *   down a slope, the hop's height). Past the ray's length when it misses. Without a floor ray, 0
- *   while grounded and `Infinity` otherwise.
+ * - `groundGap`: how far the floor is under the capsule's bottom, m: the body's centre less half
+ *   the config's `height` over the floor ray's hit's plane (along `groundNormal`) under it, which
+ *   is the ray's distance less half the height while its result is fresh, and the floor's real
+ *   gap when it's from before a teleport (on a slope, r (1 / cos θ − 1); a body hopping down a
+ *   slope, the hop's height). Past the ray's length when it misses. Without a floor ray, 0 while
+ *   grounded and `Infinity` otherwise.
+ * - `fallSpeed`: the body's downward speed, m/s (`relVelocity`'s; 0 rising or still).
+ * - `timeToGround`: how long the fall takes to cover `groundGap`, s, at `fallSpeed` under the
+ *   config's gravity (`AppConfig.physics.gravity`, its down part). `Infinity` while the body isn't
+ *   falling or the floor ray sees no floor (its reach under the capsule: 1.8 m on a 1.6 × 0.5 m
+ *   body), so a landing can be met before it happens.
+ * - `impactSpeed`: the speed the body will touch that floor at, m/s, as a landing's tumble reads it
+ *   (`relVelocity`'s length): its ground speed with the fall grown over `groundGap`. 0 while
+ *   `timeToGround` is `Infinity`.
+ * - `tumbleSpeed`: the controller's `tumblingGroundSpeedThreshold`, m/s: a landing faster than it
+ *   tumbles (`Infinity` for a controller without the key).
  * - `locomotionState`: the state (an `ENUM` naming any of `LocomotionState`'s names; a state it
  *   doesn't name reads -1, matching none).
  * - `locomotionStateTime`: seconds since the shown step clock reached the state's change.
@@ -83,6 +96,10 @@ export const CHARACTER_FACTS = {
   wantsCrouch: ANIM_VALUE_KIND.BOOL,
   groundSlope: ANIM_VALUE_KIND.NUMBER,
   groundGap: ANIM_VALUE_KIND.NUMBER,
+  fallSpeed: ANIM_VALUE_KIND.NUMBER,
+  timeToGround: ANIM_VALUE_KIND.NUMBER,
+  impactSpeed: ANIM_VALUE_KIND.NUMBER,
+  tumbleSpeed: ANIM_VALUE_KIND.NUMBER,
   locomotionState: ANIM_VALUE_KIND.ENUM,
   locomotionStateTime: ANIM_VALUE_KIND.NUMBER,
   takeOff: ANIM_VALUE_KIND.TRIGGER,
@@ -109,7 +126,8 @@ const FACT = Object.fromEntries(NAMES.map((name, i) => [name, i])) as Record<
  * tilt and travel read (each evaluation): the ground's normal (world), the capsule's half height
  * and radius (the config's `height` / 2 and `radius`), and the ground velocity (`relVelocity`'s x
  * and z). Then the floor the pose modifiers and the drift's height read: whether the floor ray's
- * last result hit (1 or 0), its world hit point, and `groundGap`.
+ * last result hit (1 or 0), its world hit point, and `groundGap`. Then the gravity's down part,
+ * m/s² (the config's, read at the source's creation), for `timeToGround`.
  * @internal
  */
 export const CHARACTER_FACT_NUMBER = {
@@ -132,10 +150,11 @@ export const CHARACTER_FACT_NUMBER = {
   FLOOR_Y: 16,
   FLOOR_Z: 17,
   FLOOR_GAP: 18,
+  GRAVITY: 19,
 } as const;
 
 /** How many slots `CharacterFactSource.numbers` has */
-const NUMBER_COUNT = CHARACTER_FACT_NUMBER.FLOOR_GAP + 1;
+const NUMBER_COUNT = CHARACTER_FACT_NUMBER.GRAVITY + 1;
 
 /**
  * The grip's deceleration before a stop is observed, m/s²: the dynamic character's capsule on the
@@ -169,8 +188,8 @@ export type CharacterFactSource = {
 
 /** The state's fields the source reads, each optional (a controller may lack it) */
 type ReadState = {
-  relVelocity?: { x: number; z: number };
-  velocity?: { x: number; z: number };
+  relVelocity?: { x: number; y?: number; z: number };
+  velocity?: { x: number; y?: number; z: number };
   charRotation?: number;
   isGrounded?: boolean;
   isRunning?: boolean;
@@ -178,6 +197,7 @@ type ReadState = {
   crouchBlend?: number;
   isCrouchBlocked?: boolean;
   groundNormal?: { x: number; y: number; z: number };
+  position?: { x: number; y: number; z: number };
   yawRate?: number;
   locomotionState?: string;
   locomotionStateStep?: number;
@@ -228,6 +248,8 @@ export const createCharacterFactSource = (
   numbers[CHARACTER_FACT_NUMBER.READ] = state?.events?.written ?? 0;
   numbers[CHARACTER_FACT_NUMBER.GRIP] = DEFAULT_GRIP_DECELERATION;
   numbers[CHARACTER_FACT_NUMBER.STOP_SPEED] = -1;
+  const gravity = getConfig().physics?.gravity;
+  numbers[CHARACTER_FACT_NUMBER.GRAVITY] = gravity ? -gravity.y : 9.81;
   return {
     source: {
       character,
@@ -364,7 +386,16 @@ type ReadFloorRay = {
   point?: { x: number; y: number; z: number };
 };
 
-/** The floor under the body from the floor ray's last result: the hit and `groundGap` */
+/** A ground normal flatter than this (its up component) gives its plane no height under a point */
+const MIN_FLOOR_NORMAL_Y = 1e-3;
+
+/**
+ * The floor under the body from the floor ray's last result: the hit and `groundGap`, the capsule's
+ * bottom over the hit's plane (along `groundNormal`) under the body's centre where it is now. Fresh,
+ * that's the ray's distance less half the height (the ray is straight down from the centre); a
+ * result from before a teleport (the worker targets' rays land a step or more late) reads the
+ * floor it hit, far from the body, not the old distance.
+ */
 const writeFloorNumbers = (source: CharacterFactSource, state: ReadState) => {
   const { numbers } = source;
   const probes = source.character.controller?.probes as { floorRay?: ReadFloorRay } | undefined;
@@ -383,8 +414,43 @@ const writeFloorNumbers = (source: CharacterFactSource, state: ReadState) => {
     numbers[CHARACTER_FACT_NUMBER.FLOOR_Y] = point.y;
     numbers[CHARACTER_FACT_NUMBER.FLOOR_Z] = point.z;
   }
-  numbers[CHARACTER_FACT_NUMBER.FLOOR_GAP] =
-    (isHit ? ray.distance ?? 0 : ray.maxDistance ?? 0) - half;
+  const { position, groundNormal: n } = state;
+  if (!isHit || !position) {
+    numbers[CHARACTER_FACT_NUMBER.FLOOR_GAP] =
+      (isHit ? ray.distance ?? 0 : ray.maxDistance ?? 0) - half;
+    return;
+  }
+  let floor = point.y;
+  if (n && n.y > MIN_FLOOR_NORMAL_Y) {
+    floor -= (n.x * (position.x - point.x) + n.z * (position.z - point.z)) / n.y;
+  }
+  numbers[CHARACTER_FACT_NUMBER.FLOOR_GAP] = position.y - half - floor;
+};
+
+/** The fall toward the floor the ray sees: `fallSpeed`, `timeToGround`, `impactSpeed` */
+const writeFallFacts = (
+  source: CharacterFactSource,
+  values: Float64Array,
+  groundSpeed: number,
+  vy: number
+) => {
+  const { numbers, slots } = source;
+  const fall = vy < 0 ? -vy : 0;
+  if (slots[FACT.fallSpeed] >= 0) values[slots[FACT.fallSpeed]] = fall;
+  if (slots[FACT.timeToGround] < 0 && slots[FACT.impactSpeed] < 0) return;
+  let time = Infinity;
+  let impact = 0;
+  if (fall > 0 && numbers[CHARACTER_FACT_NUMBER.FLOOR_HIT] === 1) {
+    const gap = Math.max(numbers[CHARACTER_FACT_NUMBER.FLOOR_GAP], 0);
+    const gravity = Math.max(numbers[CHARACTER_FACT_NUMBER.GRAVITY], 0);
+    // The fall's speed at the floor, v² + 2 g d; the time 2 d / (v + v₁), which is d / v without
+    // gravity and doesn't cancel as (v₁ - v) / g would
+    const landing = Math.sqrt(fall * fall + 2 * gravity * gap);
+    time = (2 * gap) / (fall + landing);
+    impact = Math.sqrt(groundSpeed * groundSpeed + landing * landing);
+  }
+  if (slots[FACT.timeToGround] >= 0) values[slots[FACT.timeToGround]] = time;
+  if (slots[FACT.impactSpeed] >= 0) values[slots[FACT.impactSpeed]] = impact;
 };
 
 /** What the drift's tilt and travel read: the ground's normal, the capsule's size, the velocity */
@@ -522,6 +588,12 @@ export const writeCharacterFacts = (
   }
   if (slots[FACT.groundGap] >= 0) {
     values[slots[FACT.groundGap]] = numbers[CHARACTER_FACT_NUMBER.FLOOR_GAP];
+  }
+  writeFallFacts(source, values, speed, velocity?.y ?? 0);
+  if (slots[FACT.tumbleSpeed] >= 0) {
+    const config = controller?.config?.values;
+    const threshold = readConfigNumber(config, 'tumblingGroundSpeedThreshold', Infinity);
+    values[slots[FACT.tumbleSpeed]] = threshold;
   }
 
   const locomotionState = state.locomotionState ?? '';

@@ -633,6 +633,9 @@ const SLOTS: Readonly<Record<string, SlotClip | { variants: readonly SlotClip[] 
     plants: [['footR', 0.183]],
     contacts: [['footR', 0.183, 0.3]],
   },
+  // Phase 4 (L38): the tumble a log roll, and its start, bracing from the air pose into it, the
+  // feet in the air
+  tumbleStart: { name: 'Tumble_Start', gap: true },
   tumbleLoop: { name: 'Tumble_Loop', gap: true },
   // By hand (the heuristic found the right foot sliding to a stop at 0.633, lying): the right foot
   // set under the body, then the left stepping up to stand; the right's shuffle at 2.3-2.5 s lifts

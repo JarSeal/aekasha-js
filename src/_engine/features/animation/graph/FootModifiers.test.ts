@@ -7,6 +7,7 @@ import { PRESENTATION, type AnimationData } from '../AnimationTypes';
 import {
   defineAnimGraph,
   defineClipSet,
+  getAnimFootLock,
   setAnimationFact,
   setAnimationGraphAsync,
 } from './AnimGraphApi';
@@ -178,6 +179,9 @@ describe('FOOT_LOCK', () => {
     frame(0.2, 0.05);
     expect(foot(1).share).toBe(0);
     expect(foot(1).lock).toBe(0);
+    // The entry's reader: each foot's lock weight
+    expect(getAnimFootLock(entityId, 'LEFT')).toBe(1);
+    expect(getAnimFootLock(entityId, 'RIGHT')).toBe(0);
     expect(worldOf(HUMANOID.footL).distanceTo(footL)).toBeCloseTo(0, 4);
     const poseR = footR.clone().setZ(footR.z + 0.1);
     expect(worldOf(HUMANOID.footR).distanceTo(poseR)).toBeCloseTo(0, 4);
@@ -187,6 +191,7 @@ describe('FOOT_LOCK', () => {
     frame(0.1);
     expect(foot(0).share).toBe(0);
     expect(foot(0).lock).toBeCloseTo(1 / 3, 5);
+    expect(getAnimFootLock(entityId, 'LEFT')).toBeCloseTo(1 / 3, 5);
   });
 
   test('lets go past maxDistance and waits for the clip to lift the foot before it locks again', async () => {
@@ -244,6 +249,11 @@ describe('FOOT_LOCK', () => {
     // A teleport (2 m): the locks start again where the pose has the feet
     frame(0.05, 2);
     expect(foot(0)).toEqual({ share: 1, lock: 1, stretch: 0 });
+    // One spread by the interpolation over a 144 Hz page's frames: 0.35 m a frame, 50 m/s
+    frame(0.05, 0.05);
+    expect(foot(0).stretch).toBeCloseTo(0.05, 4);
+    frame(1 / 144, 0.35);
+    expect(foot(0)).toEqual({ share: 1, lock: 1, stretch: 0 });
     // Weight 0: dropped, and nothing done
     setAnimationFact(entityId, 'warp', 0);
     frame(0.05, 0.05);
@@ -295,6 +305,7 @@ describe('FOOT_LOCK', () => {
       })
     ).toBe(true);
     expect(data.graph!.layers[0].playbacks[0][0].contacts).toBeNull();
+    expect(getAnimFootLock(entityId, 'LEFT')).toBeUndefined();
   });
 });
 

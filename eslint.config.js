@@ -102,6 +102,7 @@ const SIMULATION_FILES = [
   'src/app/scenes/characterCourse/CourseScriptBrain.ts',
   'src/app/scenes/animationShowcase/animationShowcaseRunner.ts',
   'src/app/scenes/animationShowcase/animationShowcaseLocomotion.ts',
+  'src/app/scenes/animationShowcase/animationShowcaseLocomotionLegs.ts',
   'src/app/examples/events/exampleEventsWalker.ts',
   'src/app/scenes/physicsTiers/physicsTiers.ts',
   'src/app/scenes/streamingPhysics/streamingPhysics.ts',

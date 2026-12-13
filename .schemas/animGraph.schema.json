@@ -1674,7 +1674,7 @@
       "description": "The layer whose clips' contacts it reads (default the base)."
     },
     "__schema118": {
-      "description": "How far (metres, in the world) the pose's foot may get from its lock before it lets go (default 0.3).",
+      "description": "How far (metres, in the world) the pose's foot may get from its lock before it lets go (default 0.15).",
       "allOf": [
         {
           "$ref": "#/definitions/__schema119"

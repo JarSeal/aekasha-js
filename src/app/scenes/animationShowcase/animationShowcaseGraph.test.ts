@@ -1,4 +1,5 @@
 import { expect, test } from 'vitest';
+import { readFileSync } from 'node:fs';
 import type { AnimGraphDef, AnimPhraseDef } from 'aekasha/animation';
 import { deriveShowcaseGraph, getScriptedSpeed } from './animationShowcaseGraph';
 import walkRun from './animationShowcaseWalkRun.animGraph.json';
@@ -32,4 +33,41 @@ test('the copies’ graphs derived from the JSON: its own variant the same, othe
   expect(phrase(unsynced).stop!.map(({ after }) => after)).toEqual([undefined, undefined]);
   // The JSON's definition is left as it was
   expect(phrase(graph).stop!.map(({ after }) => after)).toEqual(['footL', 'footR']);
+});
+
+test("the showcase's clip set gives its clips the toolkit set's metadata", () => {
+  // A clip's markers, notifies, speed and contacts are the first set's naming it, and this set
+  // comes before the toolkit's in the scene: what differs here would be the locomotion row's too.
+  // Read as data: the app imports no toolkit file
+  type ClipRef = string | { importId: string; name: string };
+  type ClipDef = { clip: ClipRef } & Record<string, unknown>;
+  // A slot is a clip, a clip with its metadata, or variants
+  type ClipSet = { importId: string; clips: Record<string, ClipRef | ClipDef | object> };
+  const read = (url: URL) => JSON.parse(readFileSync(url, 'utf8')) as ClipSet;
+  const toolkit = read(
+    new URL(
+      '../../../toolkit/animations/humanoidLocomotion/humanoidLocomotion.clipSet.json',
+      import.meta.url
+    )
+  );
+  const base = read(new URL('./animationShowcaseBase.clipSet.json', import.meta.url));
+  const nameOf = (set: ClipSet, clip: ClipRef) =>
+    typeof clip === 'string' ? `${set.importId}/${clip}` : `${clip.importId}/${clip.name}`;
+  const byClip = (set: ClipSet) => {
+    const clips = new Map<string, Record<string, unknown>>();
+    for (const def of Object.values(set.clips)) {
+      if (typeof def === 'string' || 'name' in def) clips.set(nameOf(set, def as ClipRef), {});
+      else if ('clip' in def) clips.set(nameOf(set, (def as ClipDef).clip), def);
+    }
+    return clips;
+  };
+  const toolkitClips = byClip(toolkit);
+  const shared = [...byClip(base)].filter(([clip]) => toolkitClips.has(clip));
+  expect(shared.length).toBeGreaterThan(5);
+  for (const [clip, def] of shared) {
+    const theirs = toolkitClips.get(clip)!;
+    for (const field of ['markers', 'notifies', 'speed', 'contacts']) {
+      expect(def[field], `${clip} ${field}`).toEqual(theirs[field]);
+    }
+  }
 });

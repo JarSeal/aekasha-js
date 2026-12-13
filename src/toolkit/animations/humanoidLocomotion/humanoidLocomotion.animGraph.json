@@ -1,7 +1,7 @@
 {
   "$schema": "../../../../.schemas/animGraph.schema.json",
   "name": "Humanoid locomotion",
-  "description": "The toolkit's locomotion for a character with the humanoid roles, driven by its body. idle (its variants) holds the visual's yaw while the body turns (yaw HOLD) and turns in place past 60° of drift once the body has stopped turning (Turn90; past 135° Turn180 at once; their root turn played into the drift, yaw CLIP). move is a Phrase: a start from standing chosen by the move's angle to the visual and the speed asked (forward, 90° and 180° each side, walk or jog; the angled ones only when the body turns to its move), distance matched to the body's path; its loop a 2D blend space over the body's velocity in its facing's frame (velocityLeft, velocityForward) with the walk ring, the jog ring and the sprint at their clips' root velocities, in the sync group feet and speed matched; a stop by the planted foot and the speed when the move asks for under 0.3 m/s (targetSpeed: m/s, so the same for any maxVelocity) and the body goes mostly forward, distance matched to the body's stopDistance (a body going backward or sideways goes on in the loop, then to idle once under 0.5 m/s). A pivot (the move reversed above 2.5 m/s, the body turning to it) plays a jog pivot distance matched to the reversal. A jump starts at its take-off (running over 2.5 m/s) and runs into the air pose, which a walk-off (FALL) enters once the floor is over 0.8 m under the capsule (groundGap): a hop down a slope or off a step stays on the ground, its visual on the floor. A landing under 6.5 m/s goes back to the ground's AnimStates while the impact layer adds Jump_Land's dip from its contact, weighted by the landing's speed, after a real flight only (the Var airborne: a hop's landing doesn't dip); past 6.5 m/s it's a full hard landing, or a roll turned to the body's travel when moving. A slide (SLIDE past 0.05 s) is a Phrase laid on the ground's normal and turned to the travel, riding out the body's short falls and steps off it, then gets up (Slide_Exit, an AnimState of its own: a stop of the Phrase would play its start again at any change of the body's state); a tumble rolls with the body, and the get-up, by the side it lies on (faceUp), stands the visual upright where the body will stand (tilt UPRIGHT), at 1.5× (a move cuts it once the body is up). A crouch standing still plays Crouch_Enter at the body's crouchBlend (a phase match: the mesh crouches as fast as the capsule, and back if the crouch is let go), then the crouched idle, which holds its yaw and turns in place as idle does (Crouch_Turn90, Crouch_Turn180); standing up plays Crouch_Exit at 1 - crouchBlend (back into the crouch when a stand-up is blocked). Moving crouched is a 2D blend space like move's with the crouch ring and the crouched idle at its centre, crossed to and from move over 0.25 s by wantsCrouch (the crouch's way: isCrouching lasts until the body stands). The ground's AnimStates stand the visual on the floor the body's floor ray sees (height GROUND): the body's bounce over steps and its hops down slopes don't reach the visual. Its pose modifiers: a STRIDE_WARP takes up the speed the match's clamp leaves (past the walk, under it, a scaled visual); an ORIENTATION_WARP turns the hips and legs toward the body's move where the blend's clips travel another way, the chest keeping the facing; a FOOT_LOCK holds a foot its clip has down (the sets' contacts) where it went down; and a FOOT_IK puts the feet on the floor (on the ground or hopping, not in the air AnimStates' flight, nor sliding, tumbling or getting up) (never under it: an air pose's hanging foot at a landing), the pelvis lowered as the legs need and the planted feet turned to the floor's slope. Its clip sets are humanoidLocomotion (the UAL library: the Ækasha and UAL mannequins) and humanoidLocomotionMpfb (the MPFB human), whose foot plants are sync markers and notifies at the feet's roles (footL, footR) for footstep sounds and decals.",
+  "description": "The toolkit's locomotion for a character with the humanoid roles, driven by its body. idle (its variants) holds the visual's yaw while the body turns (yaw HOLD) and turns in place past 60° of drift once the body has stopped turning (Turn90; past 135° Turn180 at once; their root turn played into the drift, yaw CLIP). move is a Phrase: a start from standing chosen by the move's angle to the visual and the speed asked (forward, 90° and 180° each side, walk or jog; the angled ones only when the body turns to its move), distance matched to the body's path; its loop a 2D blend space over the body's velocity in its facing's frame (velocityLeft, velocityForward) with the walk ring, the jog ring and the sprint at their clips' root velocities, in the sync group feet and speed matched; a stop by the planted foot and the speed when the move asks for under 0.3 m/s (targetSpeed: m/s, so the same for any maxVelocity) and the body goes mostly forward, distance matched to the body's stopDistance (a body going backward or sideways goes on in the loop, then to idle once under 0.5 m/s). A pivot (the move reversed above 2.5 m/s, the body turning to it) plays a jog pivot distance matched to the reversal. A jump starts at its take-off (running over 2.5 m/s) and runs into the air pose, which a walk-off (FALL) enters once the floor is over 0.8 m under the capsule (groundGap): a hop down a slope or off a step stays on the ground, its visual on the floor. Once a fall is under 0.15 s from the floor the body's floor ray sees (timeToGround), the air reaches for the ground (Jump_Land up to its contact by a phase match), or braces for a tumble (Tumble_Start, from the air pose into the log roll) when the speed it will land at is past the controller's tumble speed (impactSpeed, tumbleSpeed), so the tumble starts before the impact. A landing under 6.5 m/s goes back to the ground's AnimStates while the impact layer adds Jump_Land's dip from its contact, weighted by the landing's speed, after a real flight only (the Var airborne: a hop's landing doesn't dip); past 6.5 m/s it's a full hard landing, or a roll turned to the body's travel when moving. A slide (SLIDE past 0.05 s) is a Phrase laid on the ground's normal and turned to the travel, riding out the body's short falls and steps off it, then gets up (Slide_Exit, an AnimState of its own: a stop of the Phrase would play its start again at any change of the body's state); a tumble rolls with the body (a log roll inside the capsule), and the get-up, by the side it lies on (faceUp), stands the visual upright where the body will stand (tilt UPRIGHT), at 1.5× (a move cuts it once the body is up). A crouch standing still plays Crouch_Enter at the body's crouchBlend (a phase match: the mesh crouches as fast as the capsule, and back if the crouch is let go), then the crouched idle, which holds its yaw and turns in place as idle does (Crouch_Turn90, Crouch_Turn180); standing up plays Crouch_Exit at 1 - crouchBlend (back into the crouch when a stand-up is blocked). Moving crouched is a 2D blend space like move's with the crouch ring and the crouched idle at its centre, crossed to and from move over 0.25 s by wantsCrouch (the crouch's way: isCrouching lasts until the body stands). The ground's AnimStates stand the visual on the floor the body's floor ray sees (height GROUND): the body's bounce over steps and its hops down slopes don't reach the visual. Its pose modifiers: a STRIDE_WARP takes up the speed the match's clamp leaves (past the walk, under it, a scaled visual); an ORIENTATION_WARP turns the hips and legs toward the body's move where the blend's clips travel another way, the chest keeping the facing; a FOOT_LOCK holds a foot its clip has down (the sets' contacts) where it went down; and a FOOT_IK puts the feet on the floor (on the ground or hopping, not in the air AnimStates' flight, nor sliding, tumbling or getting up) (never under it: an air pose's hanging foot at a landing), the pelvis lowered as the legs need and the planted feet turned to the floor's slope. Its clip sets are humanoidLocomotion (the UAL library: the Ækasha and UAL mannequins) and humanoidLocomotionMpfb (the MPFB human), whose foot plants are sync markers and notifies at the feet's roles (footL, footR) for footstep sounds and decals.",
   "facts": {
     "speed": {
       "type": "NUMBER"
@@ -76,6 +76,19 @@
       "type": "BOOL"
     },
     "groundGap": {
+      "type": "NUMBER"
+    },
+    "fallSpeed": {
+      "type": "NUMBER"
+    },
+    "timeToGround": {
+      "type": "NUMBER",
+      "default": 1000
+    },
+    "impactSpeed": {
+      "type": "NUMBER"
+    },
+    "tumbleSpeed": {
       "type": "NUMBER"
     }
   },
@@ -523,6 +536,23 @@
           }
         },
         {
+          "name": "landReach",
+          "motion": {
+            "slot": "jumpLand"
+          },
+          "loop": "ONCE",
+          "match": {
+            "phase": "0.053 * max(clamp(1 - timeToGround / 0.15, 0, 1), isGrounded)"
+          }
+        },
+        {
+          "name": "tumbleBrace",
+          "motion": {
+            "slot": "tumbleStart"
+          },
+          "loop": "ONCE"
+        },
+        {
           "name": "landHard",
           "motion": {
             "slot": "jumpLand"
@@ -798,7 +828,7 @@
         {
           "from": "crouchMove",
           "to": "move",
-          "when": "!wantsCrouch",
+          "when": "!wantsCrouch && crouchBlend < 0.75",
           "duration": 0.25,
           "kind": "INERTIALIZE"
         },
@@ -1219,6 +1249,114 @@
           "kind": "INERTIALIZE"
         },
         {
+          "from": "air",
+          "to": "tumbleBrace",
+          "when": "timeToGround < 0.15 && impactSpeed > tumbleSpeed",
+          "priority": 1,
+          "duration": 0.1,
+          "kind": "INERTIALIZE"
+        },
+        {
+          "from": "air",
+          "to": "landReach",
+          "when": "timeToGround < 0.15",
+          "priority": 1,
+          "duration": 0.1,
+          "kind": "INERTIALIZE"
+        },
+        {
+          "from": "landReach",
+          "to": "roll",
+          "when": "land && landSpeed >= 6.5 && speed > 2.5",
+          "priority": 1,
+          "duration": 0.15,
+          "kind": "INERTIALIZE"
+        },
+        {
+          "from": "landReach",
+          "to": "landHard",
+          "when": "land && landSpeed >= 6.5",
+          "priority": 1,
+          "duration": 0.1,
+          "kind": "INERTIALIZE"
+        },
+        {
+          "from": "landReach",
+          "to": "move",
+          "when": "land && (targetSpeed > 0.3 || speed > 0.5)",
+          "priority": 1,
+          "duration": 0.15,
+          "kind": "INERTIALIZE"
+        },
+        {
+          "from": "landReach",
+          "to": "idle",
+          "when": "land",
+          "priority": 1,
+          "duration": 0.15,
+          "kind": "INERTIALIZE"
+        },
+        {
+          "from": "landReach",
+          "to": "idle",
+          "when": "locomotionState != 'JUMP' && locomotionState != 'FALL' && locomotionStateTime > 0.2",
+          "duration": 0.3,
+          "kind": "INERTIALIZE"
+        },
+        {
+          "from": "landReach",
+          "to": "air",
+          "when": "fallSpeed > 1 && timeToGround > 0.3",
+          "duration": 0.2,
+          "kind": "INERTIALIZE"
+        },
+        {
+          "from": "tumbleBrace",
+          "to": "roll",
+          "when": "land && landSpeed >= 6.5 && speed > 2.5",
+          "priority": 1,
+          "duration": 0.15,
+          "kind": "INERTIALIZE"
+        },
+        {
+          "from": "tumbleBrace",
+          "to": "landHard",
+          "when": "land && landSpeed >= 6.5",
+          "priority": 1,
+          "duration": 0.1,
+          "kind": "INERTIALIZE"
+        },
+        {
+          "from": "tumbleBrace",
+          "to": "move",
+          "when": "land && (targetSpeed > 0.3 || speed > 0.5)",
+          "priority": 1,
+          "duration": 0.15,
+          "kind": "INERTIALIZE"
+        },
+        {
+          "from": "tumbleBrace",
+          "to": "idle",
+          "when": "land",
+          "priority": 1,
+          "duration": 0.15,
+          "kind": "INERTIALIZE"
+        },
+        {
+          "from": "tumbleBrace",
+          "to": "idle",
+          "when": "locomotionState != 'JUMP' && locomotionState != 'FALL' && locomotionStateTime > 0.2",
+          "duration": 0.3,
+          "kind": "INERTIALIZE"
+        },
+        {
+          "from": "tumbleBrace",
+          "to": "air",
+          "when": "fallSpeed > 1 && timeToGround > 0.3",
+          "duration": 0.2,
+          "kind": "INERTIALIZE"
+        },
+        {
           "from": "jumpStart",
           "to": "roll",
           "when": "land && landSpeed >= 6.5 && speed > 2.5",
@@ -1258,6 +1396,14 @@
           "kind": "INERTIALIZE"
         },
         {
+          "from": "jumpStart",
+          "to": "tumbleBrace",
+          "when": "timeToGround < 0.15 && impactSpeed > tumbleSpeed",
+          "priority": 1,
+          "duration": 0.1,
+          "kind": "INERTIALIZE"
+        },
+        {
           "from": "jumpStartRunning",
           "to": "roll",
           "when": "land && landSpeed >= 6.5 && speed > 2.5",
@@ -1294,6 +1440,14 @@
           "to": "idle",
           "when": "locomotionState != 'JUMP' && locomotionState != 'FALL' && locomotionStateTime > 0.2",
           "duration": 0.3,
+          "kind": "INERTIALIZE"
+        },
+        {
+          "from": "jumpStartRunning",
+          "to": "tumbleBrace",
+          "when": "timeToGround < 0.15 && impactSpeed > tumbleSpeed",
+          "priority": 1,
+          "duration": 0.1,
           "kind": "INERTIALIZE"
         },
         {
@@ -1471,7 +1625,8 @@
       }
     },
     {
-      "type": "FOOT_LOCK"
+      "type": "FOOT_LOCK",
+      "weight": "!airborne && groundGap <= 0.8 && locomotionState != 'SLIDE' && locomotionState != 'TUMBLE' && locomotionState != 'GET_UP'"
     },
     {
       "type": "FOOT_IK",

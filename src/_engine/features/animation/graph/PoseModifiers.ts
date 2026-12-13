@@ -20,6 +20,7 @@
 import type { AnimationData, AnimationRig } from '../AnimationTypes';
 import { ANIM_YAW } from './AnimGraphCompile';
 import {
+  ANIM_MODIFIER,
   DRIFT,
   MODIFIER_VALUE,
   MODIFIER_VALUE_COUNT,
@@ -39,7 +40,7 @@ import {
   writeLegDrop,
   writeLocalRotation,
 } from './PoseMath';
-import { ANIM_MODIFIER, ANIM_MODIFIER_ROLES } from './PoseModifierCompile';
+import { ANIM_MODIFIER_ROLES } from './PoseModifierCompile';
 
 /** Clips whose directions' weighted sum is shorter than this have no direction (an idle) */
 const MIN_SHARE = 1e-3;

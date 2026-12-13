@@ -17,8 +17,8 @@ import { resolveChoice } from '../../src/_engine/features/animation/graph/Phrase
 import { HUMANOID_LOCOMOTION_DIR } from './buildHumanoidLocomotion';
 
 // p385 Phase 2 (L16, L21): the toolkit locomotion graph's starts, stops, pivots and turns in
-// place, Phase 3 (L22, L28): its air, landings, slide, tumble and get-ups, and Phase 4 (L30, L31):
-// its crouch, its compiled rows
+// place, Phase 3 (L22, L28): its air, landings, slide, tumble and get-ups, and Phase 4 (L30, L31,
+// L37): its crouch and the ground ahead, its compiled rows
 // and its Phrases' choices run on chosen values (the runtime's own tests run the machine; this one
 // checks the graph's data says what the plan decided)
 
@@ -257,7 +257,16 @@ describe('the humanoid locomotion graph', () => {
       'landHard',
       'roll',
     ]);
-    for (const name of ['air', 'jumpStart', 'tumble', 'getUpBack', 'slide loop', 'slideExit']) {
+    for (const name of [
+      'air',
+      'landReach',
+      'tumbleBrace',
+      'jumpStart',
+      'tumble',
+      'getUpBack',
+      'slide loop',
+      'slideExit',
+    ]) {
       expect(stateOf(name).height, name).toBe(ANIM_HEIGHT.BODY);
     }
   });
@@ -282,6 +291,23 @@ describe('the humanoid locomotion graph', () => {
     expect(weightOf({ isGrounded: true, locomotionState: 'IDLE', airborne: true })).toBe(1);
     // A fall past the reach
     expect(weightOf({ locomotionState: 'FALL', groundGap: 1 })).toBe(0);
+    for (const locomotionState of ['SLIDE', 'TUMBLE', 'GET_UP']) {
+      expect(weightOf({ isGrounded: true, locomotionState }), locomotionState).toBe(0);
+    }
+  });
+
+  it("has FOOT_LOCK on the ground or hopping, not from a take-off to the landing's frame", () => {
+    const lock = graph.expressions.find(({ slot }) => slot === graph.modifiers[2].weightSlot)!;
+    const weightOf = (set: Values) => {
+      evaluateAnimValue(lock.program, valuesOf(set), stack);
+      return stack[0];
+    };
+    expect(weightOf({ isGrounded: true, locomotionState: 'WALK' })).toBe(1);
+    expect(weightOf({ locomotionState: 'FALL', groundGap: 0.4 })).toBe(1);
+    // A take-off's steps still grounded: the clips' feet leave with the body
+    expect(weightOf({ isGrounded: true, locomotionState: 'JUMP', airborne: true })).toBe(0);
+    expect(weightOf({ locomotionState: 'FALL', groundGap: 1 })).toBe(0);
+    // The visual moved for the state (the slide's slope, the get-up's tilt and path)
     for (const locomotionState of ['SLIDE', 'TUMBLE', 'GET_UP']) {
       expect(weightOf({ isGrounded: true, locomotionState }), locomotionState).toBe(0);
     }
@@ -391,6 +417,65 @@ describe('the humanoid locomotion graph', () => {
     expect(fire('getUpBack', {})).toBeNull();
   });
 
+  describe('the ground ahead', () => {
+    /** A fall 0.1 s from the floor at 9 m/s down, which lands under the tumble's speed */
+    const near = { fallSpeed: 9, timeToGround: 0.1, impactSpeed: 8, tumbleSpeed: 9 };
+
+    it('reaches for the ground under 0.15 s from it, or braces past the tumble speed', () => {
+      expect(fire('air', near)).toBe('landReach');
+      expect(fire('air', { ...near, timeToGround: 0.2 })).toBeNull();
+      // The Fact's default (no character yet): no reach
+      expect(fire('air', { fallSpeed: 9 })).toBeNull();
+      expect(fire('air', { ...near, impactSpeed: 10.5 })).toBe('tumbleBrace');
+      // From a take-off playing on into the fall
+      for (const from of ['jumpStart', 'jumpStartRunning']) {
+        expect(fire(from, { ...near, impactSpeed: 10.5 }), from).toBe('tumbleBrace');
+        expect(fire(from, near), from).toBeNull();
+      }
+      // A landing in the same frame is the landing
+      expect(fire('air', { ...near, land: true, landSpeed: 5 })).toBe('idle');
+    });
+
+    it("reaches by Jump_Land's phase up to its contact, held there once down", () => {
+      const reach = stateOf('landReach');
+      const phase = graph.expressions.find(({ slot }) => slot === reach.phaseSlot)!;
+      const phaseOf = (set: Values) => {
+        evaluateAnimValue(phase.program, valuesOf(set), stack);
+        return stack[0];
+      };
+      expect(phaseOf({ timeToGround: 0.15 })).toBe(0);
+      expect(phaseOf({ timeToGround: 0.075 })).toBeCloseTo(0.053 / 2);
+      expect(phaseOf({ timeToGround: 0 })).toBeCloseTo(0.053);
+      // Down before the landing's trigger: the fall's time gone (Infinity), the contact held
+      expect(phaseOf({ timeToGround: Infinity, isGrounded: true })).toBeCloseTo(0.053);
+      expect(stateOf('tumbleBrace').startPhase).toBe(0);
+    });
+
+    it("lands from the reach and the brace as from the air; the tumble's row wins", () => {
+      for (const from of ['landReach', 'tumbleBrace']) {
+        expect(fire(from, { land: true, landSpeed: 4.95 }), from).toBe('idle');
+        expect(fire(from, { land: true, landSpeed: 7 }), from).toBe('landHard');
+        expect(fire(from, { land: true, landSpeed: 7, speed: 5 }), from).toBe('roll');
+        expect(fire(from, { land: true, landSpeed: 5, speed: 5, targetSpeed: 5 }), from).toBe(
+          'move loop'
+        );
+        expect(fire(from, { land: true, landSpeed: 10.5, locomotionState: 'TUMBLE' }), from).toBe(
+          'tumble'
+        );
+        expect(fire(from, { locomotionState: 'TUMBLE' }), from).toBe('tumble');
+        // Down without the trigger (hidden at the landing): idle after 0.2 s
+        expect(fire(from, { locomotionStateTime: 0.3 }), from).toBe('idle');
+        // Past an edge the floor's gone: back to the air, but not once the body is down
+        expect(
+          fire(from, { fallSpeed: 9, timeToGround: Infinity, locomotionState: 'FALL' }),
+          from
+        ).toBe('air');
+        expect(fire(from, { timeToGround: Infinity, locomotionState: 'FALL' }), from).toBeNull();
+        expect(fire(from, { ...near, locomotionState: 'FALL' }), from).toBeNull();
+      }
+    });
+  });
+
   it("gives the air's and the ground's AnimStates their start phases, yaw and tilt", () => {
     expect(stateOf('jumpStart').startPhase).toBeCloseTo(0.1 / 1.333, 2);
     expect(stateOf('jumpStartRunning').startPhase).toBeCloseTo(0.633 / 1.233, 2);
@@ -489,6 +574,9 @@ describe('the humanoid locomotion graph', () => {
         'move start: walkStartFwd'
       );
       expect(fire('crouchMove', { ...MOVING, speed: 3, velocityForward: 3 })).toBe('move loop');
+      // A stand-up blocked a step or more late (the worker targets' check): the crouch let go, the
+      // blend a step down and no block yet, it stays crouched
+      expect(fire('crouchMove', { ...MOVING, wantsCrouch: false, crouchBlend: 0.93 })).toBeNull();
     });
 
     it('walks off a ledge crouched into the air', () => {

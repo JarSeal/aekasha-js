@@ -248,15 +248,16 @@ const AREA_NDC_LIMIT = 0.92;
 /** The steps a preset backs away by until its area fits, m */
 const AREA_STEP = 0.25;
 
-/** Whether a point is inside the view, `AREA_NDC_LIMIT` in, from a pose (x 0, looking along z and
- * down, no roll: its right is +x) */
+/** Whether a point is inside the view, `limit` in (NDC, default `AREA_NDC_LIMIT`), from a pose
+ * (x 0, looking along z and down, no roll: its right is +x) */
 const isInView = (
   pose: ShowcasePose,
   tanV: number,
   tanH: number,
   x: number,
   y: number,
-  z: number
+  z: number,
+  limit = AREA_NDC_LIMIT
 ) => {
   const fx = pose.look.x - pose.pos.x;
   const fy = pose.look.y - pose.pos.y;
@@ -272,7 +273,7 @@ const isInView = (
   if (depth <= 0) return false;
   const ndcX = (vx * rx + vz * rz) / (depth * tanH);
   const ndcY = (vx * ux + vy * uy + vz * uz) / (depth * tanV);
-  return Math.abs(ndcX) <= AREA_NDC_LIMIT && Math.abs(ndcY) <= AREA_NDC_LIMIT;
+  return Math.abs(ndcX) <= limit && Math.abs(ndcY) <= limit;
 };
 
 /** A row's area's preset: looking at its middle at `PRESET_PITCH`, backed away until its corners,
@@ -321,16 +322,17 @@ export const getRowPose = (row: ShowcaseRow, fovDegrees: number, aspect: number)
   };
 };
 
-/** Whether a point (world x, y, z, m) is in a row's preset's view, `AREA_NDC_LIMIT` in from its
- * edges, at the camera's vertical field of view and aspect */
+/** Whether a point (world x, y, z, m) is in a row's preset's view, `limit` in from its edges (NDC,
+ * default `AREA_NDC_LIMIT`; 1 the whole frame), at the camera's vertical field of view and aspect */
 export const isInRowView = (
   row: ShowcaseRow,
   fovDegrees: number,
   aspect: number,
   x: number,
   y: number,
-  z: number
+  z: number,
+  limit?: number
 ) => {
   const tanV = Math.tan((fovDegrees * Math.PI) / 360);
-  return isInView(getRowPose(row, fovDegrees, aspect), tanV, tanV * aspect, x, y, z);
+  return isInView(getRowPose(row, fovDegrees, aspect), tanV, tanV * aspect, x, y, z, limit);
 };

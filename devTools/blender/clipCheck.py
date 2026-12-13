@@ -90,10 +90,15 @@ def check(rig, action, joins):
     first, _ = heads(action, start)
     last, _ = heads(action, end)
     (join_a, frame_a), (join_b, frame_b) = joins
-    # A join is a source's frame, or the clip's own (a loop's last frame against its first)
+    # A join is a source's frame, the clip's own (a loop's last frame against its first) or a clip
+    # made before it
     starts = {s.name: s.start for s in rig.sources.values()} | {action.name: start}
-    ref_a, _ = heads(bpy.data.actions[join_a], starts[join_a] + frame_a)
-    ref_b, _ = heads(bpy.data.actions[join_b], starts[join_b] + frame_b)
+
+    def join_start(name):
+        return starts[name] if name in starts else round(bpy.data.actions[name].frame_range[0])
+
+    ref_a, _ = heads(bpy.data.actions[join_a], join_start(join_a) + frame_a)
+    ref_b, _ = heads(bpy.data.actions[join_b], join_start(join_b) + frame_b)
     data.action = None
     rig.clear_pose()
     return {

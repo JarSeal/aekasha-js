@@ -67,6 +67,7 @@ import {
   type CompiledAnimLayer,
 } from './AnimGraphCompile';
 import {
+  ANIM_MODIFIER,
   ACTIVE_STATES,
   DISTANCE_MATCH_COUNT,
   DRIFT,
@@ -124,7 +125,6 @@ import {
 } from './Inertialization';
 import { blendLayerPose, createLayerBlendScratch, LAYER_BLEND, LAYER_INPUT } from './PoseLayers';
 import { applyPoseModifiers, createPoseModifiers, resetPoseModifiers } from './PoseModifiers';
-import { ANIM_MODIFIER } from './PoseModifierCompile';
 import { readPlaybackYaw, resetDrift, updateDrift } from './RootDrift';
 import { updateHeight } from './RootHeight';
 import { updateTilt } from './RootTilt';

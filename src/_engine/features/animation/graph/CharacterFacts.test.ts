@@ -38,6 +38,10 @@ const GRAPH = compileAnimGraph(
       wantsCrouch: { type: 'BOOL' },
       groundSlope: { type: 'NUMBER' },
       groundGap: { type: 'NUMBER' },
+      fallSpeed: { type: 'NUMBER' },
+      timeToGround: { type: 'NUMBER' },
+      impactSpeed: { type: 'NUMBER' },
+      tumbleSpeed: { type: 'NUMBER' },
       locomotionState: { type: 'ENUM', names: ['IDLE', 'WALK', 'JUMP', 'FALL'] },
       locomotionStateTime: { type: 'NUMBER' },
       takeOff: { type: 'TRIGGER' },
@@ -107,6 +111,7 @@ const character = (controllerState: object = state, probes: object | null = { fl
           crouchingMultiplier: 0.5,
           accumulateVeloPerInterval: 30,
           turnToMoveDirection: true,
+          tumblingGroundSpeedThreshold: 9,
         },
       },
     },
@@ -267,6 +272,67 @@ describe("the character's fact source", () => {
     // A controller without a floor ray: by `isGrounded`
     const { source: noRay } = createCharacterFactSource(GRAPH, character(state, null));
     expect(valueOf(read(noRay), 'groundGap')).toBe(0);
+  });
+
+  test("the gap with the body's position: the hit's plane under it, a result from before a teleport far", () => {
+    const { source } = createCharacterFactSource(GRAPH, character());
+    floorRay.resolvedAtStep = 10;
+    floorRay.isHit = true;
+    floorRay.distance = 0.85;
+    floorRay.point = { x: 4, y: 0, z: -2 };
+    // Fresh: the ray's distance less half the height (0.8)
+    Object.assign(state, { position: { x: 4, y: 0.85, z: -2 } });
+    expect(valueOf(read(source), 'groundGap')).toBeCloseTo(0.05);
+    // Put 3 m up before the next result: the old floor, 3 m farther
+    Object.assign(state, { position: { x: 4, y: 3.85, z: -2 } });
+    expect(valueOf(read(source), 'groundGap')).toBeCloseTo(3.05);
+    // On a 25° slope rising toward +x, 0.1 m uphill of the hit: its plane 0.1 tan 25° higher
+    const angle = (25 * Math.PI) / 180;
+    state.groundNormal = { x: -Math.sin(angle), y: Math.cos(angle), z: 0 };
+    Object.assign(state, { position: { x: 4.1, y: 0.85, z: -2 } });
+    expect(valueOf(read(source), 'groundGap')).toBeCloseTo(0.05 - 0.1 * Math.tan(angle));
+  });
+
+  test('the fall toward the floor the ray sees: its speed, its time, the speed it lands at', () => {
+    const { source } = createCharacterFactSource(GRAPH, character());
+    // No config loaded: the default gravity
+    expect(source.numbers[CHARACTER_FACT_NUMBER.GRAVITY]).toBe(9.81);
+    // Standing: not falling
+    floorRay.resolvedAtStep = 10;
+    floorRay.isHit = true;
+    floorRay.distance = 0.8;
+    let values = read(source);
+    expect(valueOf(values, 'fallSpeed')).toBe(0);
+    expect(valueOf(values, 'timeToGround')).toBe(Infinity);
+    expect(valueOf(values, 'impactSpeed')).toBe(0);
+    expect(valueOf(values, 'tumbleSpeed')).toBe(9);
+    // Falling at 5 m/s and moving at 3, the floor 2 m under the capsule: 5 t + g t² / 2 = 2
+    state.isGrounded = false;
+    state.relVelocity = { x: 3, y: -5, z: 0 };
+    floorRay.distance = 2.8;
+    values = read(source);
+    expect(valueOf(values, 'fallSpeed')).toBe(5);
+    expect(valueOf(values, 'timeToGround')).toBeCloseTo((Math.sqrt(25 + 2 * 9.81 * 2) - 5) / 9.81);
+    expect(valueOf(values, 'impactSpeed')).toBeCloseTo(Math.sqrt(9 + 25 + 2 * 9.81 * 2));
+    // Without gravity, the gap over the speed
+    source.numbers[CHARACTER_FACT_NUMBER.GRAVITY] = 0;
+    expect(valueOf(read(source), 'timeToGround')).toBeCloseTo(0.4);
+    source.numbers[CHARACTER_FACT_NUMBER.GRAVITY] = 9.81;
+    // Rising: not falling yet
+    state.relVelocity.y = 2;
+    values = read(source);
+    expect(valueOf(values, 'fallSpeed')).toBe(0);
+    expect(valueOf(values, 'timeToGround')).toBe(Infinity);
+    // Falling with no floor in the ray's reach
+    state.relVelocity.y = -5;
+    floorRay.isHit = false;
+    values = read(source);
+    expect(valueOf(values, 'fallSpeed')).toBe(5);
+    expect(valueOf(values, 'timeToGround')).toBe(Infinity);
+    expect(valueOf(values, 'impactSpeed')).toBe(0);
+    // A controller without a floor ray never sees one
+    const { source: noRay } = createCharacterFactSource(GRAPH, character(state, null));
+    expect(valueOf(read(noRay), 'timeToGround')).toBe(Infinity);
   });
 
   test("the body's tilt and its forward's up component, from the root's shown pose", () => {
@@ -440,6 +506,8 @@ describe("the character's fact source", () => {
     expect(valueOf(values, 'isGrounded')).toBe(1);
     expect(valueOf(values, 'groundSlope')).toBe(0);
     expect(valueOf(values, 'locomotionState')).toBe(-1);
+    expect(valueOf(values, 'fallSpeed')).toBe(0);
+    expect(valueOf(values, 'timeToGround')).toBe(Infinity);
     // No controller yet (its creator sets it once the character exists)
     const noController = { id: 'hero' } as unknown as CharacterObject;
     const { source: none } = createCharacterFactSource(GRAPH, noController);

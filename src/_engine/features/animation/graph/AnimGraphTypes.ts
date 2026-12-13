@@ -594,7 +594,7 @@ export type AnimFootLockDef = {
   /** The layer whose clips' contacts it reads (default the base). */
   layer?: string;
   /** How far (metres, in the world) the pose's foot may get from its lock before it lets go
-   * (default 0.3). */
+   * (default 0.15). */
   maxDistance?: number;
   /** The seconds a released foot takes to blend back to the pose (default 0.15). */
   blendTime?: number;

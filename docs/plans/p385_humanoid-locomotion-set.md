@@ -1,4 +1,4 @@
-Status: in progress | Phases 1-3 implemented
+Status: in progress | Phases 1-4 implemented
 Category: Animation, Characters
 Epic: p380_animation-epic.md
 Blocks: p386_upper-body-overlays.md (shares its branch and graph)
@@ -1224,7 +1224,7 @@ As built (section 5, 2026-12-13):
   the Hub's Animation page (`getAnimTilt` among the readers). The character source's Facts were
   section 1's.
 
-### Phase 4: Crouch and feet
+### Phase 4: Crouch and feet — done
 
 L6, and L5's foot locking and limited foot IK as pose modifiers.
 
@@ -1742,6 +1742,203 @@ As built (section 4, 2026-12-13):
   `drift`, The drift's height, Pose modifiers' `FOOT_IK` and the files, the section's rows). The
   Hub's Animation page gets them in Phase 6.
 
+As built (section 5, 2026-12-13):
+
+- **The fall's Facts** (`CharacterFacts.ts`, L37): `fallSpeed`, `timeToGround`, `tumbleSpeed`,
+  and `impactSpeed`, beyond the plan.
+  - **`timeToGround` counts gravity**, where L37 said the gap over the speed:
+    2 d / (v + √(v² + 2 g d)), g the config's gravity (`AppConfig.physics.gravity`, default
+    9.81) read at the source's creation into `CHARACTER_FACT_NUMBER.GRAVITY`. Without gravity it
+    is d / v. `Infinity` while not falling or without a floor hit.
+  - **`impactSpeed`:** the brace can't compare `fallSpeed` with `tumbleSpeed`. The tumble's test
+    is the whole speed at the touch (`relVelocity.length`), and the fall gains 1.5 m/s over the
+    last 0.15 s. A 5.5 m drop at a run reads 9.0 m/s down 0.15 s out and lands at 11.1, a sprint
+    jump 9.7 with 8.25 of it ground speed. So the source predicts it: the ground speed with the
+    fall grown over the gap, √(h² + v² + 2 g d), 0 while `timeToGround` is `Infinity`.
+  - **`tumbleSpeed`:** the config's `tumblingGroundSpeedThreshold`, `Infinity` without the key.
+- **Measured** (`CharacterFactsRapier.test.ts`, a 5.5 m drop moving forward, on `MAIN_THREAD`):
+  - `timeToGround` is within a step of the capsule's touch on every step in reach, and
+    `impactSpeed` within 1 % of the speed there (11.10 m/s: 10.46 down, 3.7 forward). The tick
+    reads the floor sensor's touch a step after the capsule's.
+  - **The reach:** the floor ray is first in reach 0.177 s before the touch on the gym's capsule
+    (1.8 m under its bottom) and 0.145 s on the showcase row's 1.8 × 0.3 m one (1.5 m). So L37's
+    0.15 s fits the gym but not quite the row at a 5.5 m drop's speed: the brace fires as soon
+    as the row's ray sees the floor. A longer ray is the controller's (it would move the path
+    hashes).
+  - **A thin capsule's floor sensor** needs its `groundDetectorOffset` lowered: at the default
+    0.3 a 0.3 m radius capsule's ball sensor (0.24 m) sits 6 cm over the ground and never
+    touches. The showcase's characters set 0.18; the test does too.
+- **Tests:** `CharacterFacts.test.ts` (standing, a fall with and without gravity, rising, a miss,
+  no ray), `CharacterFactsRapier.test.ts` (both capsules' drops).
+- **Docs:** the Animation CLAUDE.md's character source, the Hub's Facts table.
+- **The log roll** (`gapClips.py`' `log_roll`, `tumble_loop`, L38), bracing (the user, 2026-12-13:
+  arms crossed and legs straight read as a body lying in a casket): `Idle_Loop`'s first frame with
+  the arms guarding the head, the knees bent, the chin tucked 20°, the toes pointed 20°, the whole
+  body lifted until its span is centred 0.9 m over the root.
+  - **The arms:** each upper arm aimed at an elbow down and forward of its shoulder, the forearm up
+    to a point in front of the chest and the face (the right hand higher), the hand straight up.
+    The fingers forward reached 0.318 m on the MPFB human (its retarget puts the hands and knees
+    3-6 cm wider than the UAL rig's), 1.8 cm outside the row's capsule.
+  - **The legs:** each ankle moved up and back from under its hip (left 10 cm up, 9 cm back; right
+    11 and 17), so the knees bend forward, not out, the feet a little apart.
+  - **Its squirm:** the chest's twist and side bend (6°, 4°), the head's nod and roll (6°, 5°),
+    the elbows pumping (6°) and each foot drawn up 4-5 cm, each a whole number of cycles in its
+    2.6 s.
+  - **Its arms' FK follow switch is `Jump_Loop`'s** (the root), not the idle's (the chest), so the
+    start blends between two poses that mean the same: the switch's two values make different arm
+    rotations of the same channels, as `Jump_Start_Running` found.
+  - **The old loop's source**, `LiftAir_Fall_Air_Loop`, left `SOURCES`. Its body-centre bones did
+    too, but `pelvis` and `Head`, which `get_up_front` samples (`GROUND_PLACE_BONES`).
+- **`Tumble_Start`** (`tumble_start`): `Jump_Loop`'s first frame (the air pose) into the roll's
+  over 12 frames (0.4 s), the feet drawn up 8 cm at its middle (the brace). No root motion, no
+  contacts.
+- **The check:** `clipCheck.py` takes a join against a clip made before it (`Tumble_Start` ends on
+  `Tumble_Loop`), not only against the library's sources.
+- **Measured** (every joint of the source GLBs, the root's motion none; the axis through the rig's
+  origin):
+  - **`Tumble_Loop`:** the UAL rig's farthest joint is 0.256 m from the axis (the right shin, the
+    knee drawn up), the MPFB human's 0.285 (its right shin). Both are inside the gym's fit (0.568
+    rig m: 0.5 m at 0.88) and the row's (0.3 m at 1), 4.4 and 1.5 cm to spare there. Its span is
+    0 to 1.60 m (the UAL joints), 1.69 (MPFB's).
+  - **`Tumble_Start`** starts where `Jump_Loop` is (0.93 m from the axis at the fingertips).
+  - The old loop reached 0.90 m.
+- **The builds:** `buildUalHumanoid.py gapClips` (24 clips) and `buildMpfbHuman.py clips`. The
+  other 22 gap clips and all 73 of the MPFB human's library clips came out the same, channel for
+  channel. The encoded gap clips are 490.3 KB (UAL; 0.55 MB budget) and 554.3 KB (MPFB).
+- **The table:** a `tumbleStart` slot (`Tumble_Start`, `gap`), in both sets.
+- **Docs:** the root CLAUDE.md's and the readme's gap clip count (24), the gap clips' import
+  description, the Animation CLAUDE.md's toolkit graph line (the log roll, the start's slot).
+- **The graph's ground ahead** (L37; 28 AnimStates, 124 rows):
+  - **The Facts:** `fallSpeed`, `timeToGround` (its `default` 1000: a JSON character's graph runs
+    a few frames before its body binds, and a NUMBER Fact's default 0 would reach at once),
+    `impactSpeed`, `tumbleSpeed`.
+  - **`landReach`:** `Jump_Land` by a phase match, `0.053 * max(clamp(1 - timeToGround / 0.15, 0,
+    1), isGrounded)`, from its start (the air pose's legs) to its contact at 0.067 s as the floor
+    comes in the last 0.15 s. `landHard` starts there too. Once the body is down the fall's time
+    is `Infinity` again (it isn't falling), and the state runs ahead of the shown body, so the
+    `isGrounded` term holds the contact until the `land` row fires.
+  - **`tumbleBrace`:** `Tumble_Start`, `ONCE`.
+  - **The rows:** `air` into `tumbleBrace` on `timeToGround < 0.15 && impactSpeed > tumbleSpeed`,
+    else into `landReach` on `timeToGround < 0.15`; `jumpStart` and `jumpStartRunning` into
+    `tumbleBrace` too. All priority 1 after the landing rows, so a `land` in the same frame wins.
+    Both new AnimStates take `air`'s landing rows and its fallback to `idle`, and go back into
+    `air` on `fallSpeed > 1 && timeToGround > 0.3` (the floor gone past an edge; not once down).
+  - **The tumble's entry is unchanged:** `*` into `tumble` on `TUMBLE` (priority 2), from the brace
+    mid-clip too. `Tumble_Start` is 0.4 s and the brace starts 0.15 s before the impact, so the
+    inertialization's 0.3 s carries it on into the roll.
+  - **Beyond the plan:** the return into `air`. A `FALL` past the floor ray's reach, which a
+    ledge's edge gives under a moving body, would otherwise stay in a reach for a landing the ray
+    no longer sees.
+- **The test** (`humanoidLocomotionGraph.test.ts`, the ground ahead): the reach and the brace by
+  their time and speed (and from the take-offs), the default's none, a landing in the same frame,
+  the reach's phase (its contact held once down), their landings and the tumble's row, and the way
+  back into `air`, not once down. The new AnimStates on the body (`height`).
+- **Docs:** the Animation CLAUDE.md's toolkit graph line (the ground ahead).
+
+As built (section 6, 2026-12-13):
+
+- **The script's Phase 4 part** (`animationShowcaseLocomotionLegs.ts`, split out of
+  `animationShowcaseLocomotion.ts` past 800 lines: the legs are data, the runner the system; both
+  on the simulation lint):
+  - Crouching down and up standing, the crouched turns (90° and 170° each way), the crouch ring's
+    star (`RING_VELOCITIES.crouch`, checked against `crouchMove`'s points), crouching and standing
+    up while walking toward the camera.
+  - **The hill** (`HILL`): a 25° slope rising outward, a 1.2 m top, three 0.2 m steps down
+    (`isStairs`, no ramp), 0.8 m high, behind each copy at z 16-18; a walk (1.4 m/s) and a run
+    (5.36 m/s, the jog loop's own) over it and back, turned to the move.
+  - **The low roof** (`SHELTER`): its underside 1.45 m up on a back wall, at z 13.0-14.6, beside
+    the hill's outer half (x ±8-9.5); crouched under it from the hill's side, a stand-up there
+    blocked, out standing up once clear past the hill's foot, and back along the hill's front.
+  - Both blocks are behind the copies' area and in the preset's view. They and their shadows
+    (the scene's sun, from -x) are out of the graph row's whole frame, sampled through each
+    block: the roof first stood 4 m further in, where its shadow showed in that row's shot
+    (`isInRowView` takes a `limit`, 1 the whole frame). The test checks them against the scene
+    JSON too.
+  - A leg's `crouch` holds the intent's crouch; a crouched move's intent is over
+    `LOCOMOTION_CROUCH_MULTIPLIER` (the controller's default 0.9).
+  - **Measured** (a throwaway Rapier test on the row's 1.8 × 0.3 m capsule): it climbs 0.2 m steps
+    without a `FALL` at the walk and flies off their edges at the run; a stop from 5.36 m/s slides
+    3.06 m past its leg's end (the test keeps the outer end's slide on the ground).
+  - **`lieOn` is shown:** the body rolls onto its side over 0.4 s (`LIE_TURN_PER_STEP`), not in one
+    step, so the log roll turns with it.
+- **The labels:** a third line, each foot's lock (`feet L held · R 0.4`), through a new public
+  reader, `getAnimFootLock(entityId, 'LEFT' | 'RIGHT', world?)` (the lock's weight, undefined
+  without a `FOOT_LOCK`). `ANIM_MODIFIER` moved into `AnimGraphSeam.ts` beside `MODIFIER_VALUE`,
+  so the entry's reader names it without pulling the compile out of the runtime's chunk. The
+  labels have ids (`<character id>:label`), for a page script.
+- **The tuning** (a logger in the Windows Chrome on WebGPU, the page importing the dev server's
+  modules, the script cut to Phases 3-4: each copy's label and body per change, and per leg the
+  planted feet's sole over the floor, the locks' releases, the drops, the visual's height; a loop
+  per parameter set, the values written into the compiled graph):
+  - **`FOOT_LOCK`'s `maxDistance` 0.15** (the engine's default, was 0.3). Over Phase 4's legs, per
+    copy: 0.3 let a lock go by its stretch 41 times and dropped the pelvis over 5 cm for about
+    1,000 frames, to the 17 cm cap; 0.2 59 and 700; 0.15 77 and 490. A dragged foot skates 15 cm
+    back over `blendTime` rather than 30 cm with a squat. The drops left at 0.15 are on the hill (a
+    foot held on a lower tread while the body climbs), and 9-11 cm on a 1.4 m/s walk past its
+    clip's stride.
+  - **Kept:** `blendTime` 0.15, `FOOT_IK`'s `maxDrop` 0.25 (never reached: 20 cm at most, the run)
+    and `dropHalfLife` 0.08, the drift's `heightHalfLife` 0.05 (a 0.2 m tread over about 0.15 s, a
+    step's time) and `groundReach` 0.8 (passed only by the run's flight off the hill's top).
+  - **The toolkit graph's `FOOT_LOCK` weight:** `!airborne && groundGap <= 0.8` and not `SLIDE`,
+    `TUMBLE` or `GET_UP` (was 1). The get-ups' tilt and root path, the slide's slope and a
+    take-off move the visual, and the locks held the feet against them.
+  - **Teleports by speed:** `FOOT_LOCK` drops its locks when the root moves over 25 m/s, or over
+    1 m in a frame. Physics' interpolation spreads a teleport at a step over the frames shown
+    (under 1 m a frame at 144 Hz for the script's lifts), so a lock stretched, let go and blended
+    back from a metre away (54-120 m/s).
+  - **`groundGap` from the plane:** the capsule's bottom over the floor ray's hit's plane under the
+    body where it is now (the state's `position`), not the ray's distance: the same when the
+    result is fresh, and the real gap when it's from before a teleport (the worker targets' rays
+    are a step late). After the body was put on the ramp 3 m up, the drift's height and
+    `FOOT_IK` aimed at the old floor (feet at 80-106 m/s).
+  - **The showcase's base clip set** had no contacts on the six clips it shares with the toolkit's
+    set (`Walk_Fwd_Loop`, `Jog_Fwd_Loop`, `Sprint_Loop`, `Walk_Start_Fwd`, both walk stops), and
+    the first set's metadata wins: the mannequin's walk locked nothing. It has the toolkit's now,
+    and `animationShowcaseGraph.test.ts` checks the two agree.
+  - **The look** (close-ups every 0.4 s): the crouch, the crouched mesh under the roof, and the
+    feet on the slope and on the hill's top read right.
+- **Left as found:**
+  - On the steps the feet are ±0.2 m off the treads: `FOOT_IK`'s floor is one plane through the
+    body's ray hit (L34; a cast per foot is p400's).
+  - `ORIENTATION_WARP`'s turn jumps (0° to 37° in a frame) at an `INERTIALIZE` switch from a
+    clip that doesn't travel into one that does (the roll into the Phrase's loop): the switch puts
+    the target alone at once, and the warp has no easing. An eased turn is a follow-up.
+  - The distance-matched stops and pivots (the jog stops most, after a landing at a jog too)
+    enter their clips near the match's clamp (3×): the leg swings fast while a foot blends back
+    (50-94 m/s for a few frames). L19's clamp as designed.
+- **The checks** (part 4):
+  - **The loop's log** (the whole script, both copies, in the Windows Chrome on WebGPU): every
+    start, stop (both feet, both gaits), pivot, turn, jump, landing, drop, tumble, get-up and the
+    slide fires as before, and Phase 4's legs as scripted (`crouchEnter` / `crouchExit`, the four
+    crouch turns, `crouchMove` over the star, the crossings while walking, the hill's starts and
+    stops; the run flies off the hill's top into `air` and `landReach`, a real 0.8 m drop). No page
+    errors.
+  - **It found the crouch walk standing up under the roof** for a frame or two: in the worker
+    targets the stand-up check is a step or more late, so `wantsCrouch` read false once the crouch
+    was let go, and `crouchMove`'s row into the Phrase fired. That row now waits for
+    `crouchBlend < 0.75` too (about 4 steps into a real stand-up); the crouched idle's go through
+    `crouchExit`, which follows the blend.
+  - **`yarn verify:scenes --only animationShowcase,exampleEvents,thirdPersonGymScene`:** the gym and
+    the events example pass in every configuration (path hashes, event counts and snapshots
+    unchanged). `animationShowcase`'s character path hash is unchanged; its snapshots differ where
+    expected: the locomotion row (the labels' third line, the blocks) and the clip rows'
+    `Tumble_Loop` copies (section 5's log roll). Recorded as this machine's baselines.
+  - **`yarn sbp`:** the scene data's growth over Phase 4 (`app` +2.2 KiB: the toolkit graph's
+    crouch, ground and ground ahead, both sets' new slots and contacts, the blocks) took three
+    budgets over: initial 454 → 456, `assets/index.js` 449 → 451, `app` 48 → 50 KiB
+    (`sbp.config.ts`, with the reason). The graph runtime's lazy chunk grew 4.5 KiB (the foot
+    modifiers, the phase match, the height).
+  - **`yarn verify:baselines`:** the bundle, API and docs baselines recorded (Phase 4's internal
+    exports, `aekasha/animation`'s `getAnimFootLock`, `AnimFootIkDef`, `AnimFootLockDef`,
+    `AnimHeightMode`, `AnimPhaseMatchDef`, `ClipContact`; `ANIM_MODIFIER` moved); no debug code in
+    the production build or the embeds.
+- **Docs** (part 5): the Animation CLAUDE.md (the toolkit graph's lock weight and the crouch walk's
+  gate, `FOOT_LOCK`'s teleports by speed and `getAnimFootLock`, the seam's `ANIM_MODIFIER`,
+  `groundGap` from the plane, the graph row's set with the contacts, the locomotion row's Phase 4
+  part, its labels and this section's run). The Hub's Animation page gets `getAnimFootLock`, the
+  locks' `maxDistance` default and the toolkit graph's lock weight with the contacts and
+  `FOOT_LOCK` in Phase 6; its Facts table's `groundGap` line holds as written.
+
 ### Phase 5: The gym's player and the Character example
 
 1. A character asset for the mannequin (`src/app/characters/`) with the graph; the gym's player
@@ -1763,6 +1960,14 @@ The feature page's locomotion section, the Characters page's animated-character 
 page's graph; the Character example's walkthrough (`hub/pages/examples/character/walkthrough.md`):
 a section on the animated visual and the switch, its code shown through new `#region`s (each
 marker's note naming the page); shares the changelog entry with p386.
+
+From Phase 4, for the Animation page (each section's As built has the detail): the phase match,
+with the yaw modes and the distance match (section 2); clip sets' contacts and `FOOT_LOCK`
+(section 3; its `maxDistance` default 0.15, teleports by speed, section 6); `FOOT_IK` and the
+drift's height (section 4); `getAnimFootLock` (section 6); the toolkit graph's crouch, ground and
+ground ahead, its modifiers' weights and the crouch walk's gate; the Facts `wantsCrouch`,
+`groundGap`, `fallSpeed`, `timeToGround`, `impactSpeed` and `tumbleSpeed` (the Facts table has
+them).
 
 ### Phase 7: Versions
 

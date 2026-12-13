@@ -34,6 +34,7 @@ export {
   clearAnimationGraph,
   defineAnimGraph,
   defineClipSet,
+  getAnimFootLock,
   getAnimState,
   getAnimStatePart,
   getAnimTilt,

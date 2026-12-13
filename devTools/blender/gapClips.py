@@ -23,10 +23,13 @@ output; how a clip is sampled, blended, placed and keyed is `clipSynthesis.py`'s
   (`layered`), the feet the turn's carried onto the crouch's stance (`carried`).
 - **A running take-off** (`running_take_off`): the jog into the standing jump's air pose, taking off
   from the jog's right foot stance, the root running on at the jog's speed.
-- **A tumble loop** (`tumble_loop`): the library's fall loop (on the back, the limbs up) moved so the
-  body's centre is where the idle's is, with flailing layered on (the arms circling, the legs
-  kicking, the head and chest wobbling); no root motion, since the tumbling body's turn is the
-  physics'.
+- **A tumble loop** (`tumble_loop`, p385 L38): a log roll, the body along the rig's up (the capsule's
+  axis) and inside the thinnest capsule a character fits, bracing: the arms guarding in front of the
+  chest and the face, the knees bent, the chin tucked, with a squirm (the elbows pumping, the knees
+  working); no root motion, since
+  the tumbling body's turn is the physics' and the visual turns rigidly with it.
+- **The tumble's start** (`tumble_start`): from the air pose into the log roll, the knees drawn up as
+  it braces.
 - **Getting up from the front** (`get_up_front`): from Death02's end (face down) the body props
   itself on its forearms into the crawl's prone pose, the hands sliding up the floor on IK targets,
   then the library's `Crawl_Exit` stands it up into the idle.
@@ -57,6 +60,7 @@ from clipSynthesis import (
     ease_root,
     foot_down,
     foot_heading,
+    foot_name,
     local_foot,
     lock_feet,
     pivot_turn,
@@ -84,7 +88,6 @@ SOURCES = (
     "Turn180_R",
     "Jump_Start",
     "Jump_Loop",
-    "LiftAir_Fall_Air_Loop",
     "Death02",
     "Crawl_Exit",
 )
@@ -152,43 +155,40 @@ TURN_STEP_FRAMES = 20
 TURN_STEP_LIFT = 0.08
 TURN_START_WALK_PERIOD = 32
 TURN_START_RUN = {90: 0.5, 180: 1.0}
-# The tumble loop: the fall loop's cycles it lasts; the deform bones whose heads' mean is the body's
-# centre (no fingers: they'd weigh the hands), placed where the idle's first frame has it, and the
-# leg bones (`thigh_<side>`, where each leg's reach is measured from)
-TUMBLE_CYCLES = 2
-CENTRE_BONES = ("pelvis", "spine_01", "spine_02", "spine_03", "neck_01", "Head") + tuple(
-    f"{bone}_{side.lower()}" for bone in ("upperarm", "lowerarm", "hand", "thigh", "foot") for side in SIDES
+# The tumble loop (a log roll, bracing): its frames (2.6 s); the span of the deform bones centred
+# TUMBLE_MIDDLE over the root (the middle of the row's 1.8 m capsule, about the gym's 1.82 rig metres'
+# too); each leg from nearly straight (TUMBLE_LEG_REACH of its length, the ankle under the hip at
+# TUMBLE_FOOT's x) bent by its ankle moved up and back (TUMBLE_FOOT's rest: the knee forward), the
+# toes pointed TUMBLE_TOES; the chin tucked TUMBLE_CHIN (the head's local X); each arm guarding,
+# trying to break the fall: its elbow TUMBLE_ELBOW from its shoulder (the left arm's, mirrored for the
+# right: out, forward and down), its forearm aimed up at TUMBLE_HAND in front of the chest and the
+# face (each side's own, armature space: the right arm higher) and its hand along TUMBLE_PALM (the
+# fingers straight up: forward, the MPFB human's longer fingers reached past the thin capsule)
+TUMBLE_FRAMES = 78
+TUMBLE_MIDDLE = 0.9
+TUMBLE_LEG_REACH = 0.995
+TUMBLE_FOOT = {"L": (0.06, 0.09, 0.10), "R": (-0.04, 0.17, 0.11)}
+TUMBLE_TOES = math.radians(20)
+TUMBLE_CHIN = math.radians(20)
+TUMBLE_ELBOW = Vector((-0.01, -0.13, -0.22))
+TUMBLE_HAND = {"L": Vector((0.05, -0.15, 1.38)), "R": Vector((-0.03, -0.16, 1.49))}
+TUMBLE_PALM = Vector((0, 0, 1))
+# Its squirm, each a whole number of cycles in the loop: the chest twisting and bending, the head
+# nodding and rolling and the elbows pumping (bone, local axis, angle, cycles), and each foot drawn
+# up by as much as TUMBLE_DRAW (its knee working) at its own rate
+TUMBLE_SQUIRM = (
+    ("chest", "Z", math.radians(6), 1),
+    ("chest", "Y", math.radians(4), 2),
+    ("head", "X", math.radians(6), 2),
+    ("head", "Z", math.radians(5), 3),
+    ("forearm_fk.L", "X", math.radians(6), 2),
+    ("forearm_fk.R", "X", math.radians(6), 3),
 )
-# Its flailing, each motion a whole number of cycles in the loop (so it loops), the sides at different
-# rates (so they drift against each other, out of control): each arm circles on a cone tilted out
-# from its pose by as much as the cone is wide, so the circle runs from the pose out to the side and
-# never in across the head (TUMBLE_ARM: cycles and the way round; the cone's angle widening and
-# narrowing by TUMBLE_ARM_WOBBLE at TUMBLE_ARM_WOBBLE_CYCLES), its elbow bending up to TUMBLE_ELBOW
-# as it goes out (straight back at the pose, the hands clear of the head) and its wrist flapping
-# TUMBLE_WRIST as it goes round; each foot pulled in towards its hip up to TUMBLE_KNEE_IN
-# and kicked across the leg TUMBLE_KICK (a bicycle kick, TUMBLE_LEG cycles), scissoring sideways
-# TUMBLE_SCISSOR at another rate, its ankle pitching TUMBLE_ANKLE, and never past
-# TUMBLE_REACH of the leg's length from the hip; the chest twisting and bending, the head nodding
-# and rolling (TUMBLE_SPINE: bone, local axis, angle, cycles)
-TUMBLE_ARM = {"L": (5, 1), "R": (6, -1)}
-TUMBLE_ARM_CONE = math.radians(30)
-TUMBLE_ARM_WOBBLE = 0.35
-TUMBLE_ARM_WOBBLE_CYCLES = {"L": 3, "R": 2}
-TUMBLE_ELBOW = math.radians(55)
-TUMBLE_WRIST = math.radians(25)
-TUMBLE_LEG = {"L": 4, "R": 5}
-TUMBLE_KNEE_IN = 0.25
-TUMBLE_KICK = 0.15
-TUMBLE_SCISSOR = 0.06
-TUMBLE_SCISSOR_CYCLES = {"L": 3, "R": 2}
-TUMBLE_ANKLE = math.radians(25)
-TUMBLE_REACH = 0.97
-TUMBLE_SPINE = (
-    ("chest", "Z", math.radians(12), 1),
-    ("chest", "Y", math.radians(8), 2),
-    ("head", "X", math.radians(15), 3),
-    ("head", "Z", math.radians(20), 2),
-)
+TUMBLE_DRAW = {"L": (0.05, 2), "R": (0.04, 3)}
+# The tumble's start: Jump_Loop's first frame (the air pose) into the log roll's over
+# TUMBLE_START_FRAMES, the feet drawn up TUMBLE_BRACE at its middle
+TUMBLE_START_FRAMES = 12
+TUMBLE_BRACE = 0.08
 # Getting up from the front: the frames the body props itself up in, from Death02's end (flat, the
 # arms by the hips, the face down) to Crawl_Exit's first (on the forearms, the head up); a foot that
 # moves more than GET_UP_FOOT_MOVE meanwhile is lifted GET_UP_FOOT_LIFT at the middle; Crawl_Exit
@@ -741,73 +741,131 @@ def turned_bone(rig, values, bone, delta):
         values.update({(path + "rotation_euler", i): c for i, c in enumerate((e.to_quaternion() @ delta).to_euler(mode, e))})
 
 
-def body_centre(source, frame):
-    """The mean of CENTRE_BONES' heads at `frame` (sampled, root-relative)"""
-    root = source.root_at(frame).inverted()
-    return sum(((root @ source.bone_at(name, frame)).translation for name in CENTRE_BONES), Vector()) / len(CENTRE_BONES)
+def pose_frame(rig, frame):
+    """The rig posed as `bake` keys `frame` (a Frame): its channels, the root and the feet placed"""
+    rig.clear_pose()
+    rig.pose(frame.values)
+    rig.bones[ROOT].matrix_basis = frame.root
+    bpy.context.view_layer.update()
+    for side in SIDES:
+        bone = rig.bones[foot_name(side)]
+        bone.matrix_basis = rig.armature.convert_space(
+            pose_bone=bone, matrix=compose(*frame.feet[side]), from_space="POSE", to_space="LOCAL"
+        )
+    bpy.context.view_layer.update()
+    bpy.context.view_layer.update()
 
 
-def tumble_loop(rig, fall, idle, centred=True):
-    """Row 7: `Tumble_Loop`, out of control in the air: `fall`'s pose (the library's fall loop, on the
-    back, the limbs up) over TUMBLE_CYCLES of its cycles, moved (`torso` and both feet) so the body's
-    centre (`body_centre`) is where `idle`'s first frame has it (`centred`; else where the library
-    has it, 0.17 m over the root), with flailing layered on (TUMBLE_*): the arms circling, the legs
-    kicking, the head and chest wobbling. No root motion and no turn: a tumbling character's body
-    turns by physics, about its middle"""
-    count = TUMBLE_CYCLES * fall.length + 1
-    offset = body_centre(idle, idle.start) - body_centre(fall, fall.start) if centred else Vector()
+def aimed(rig, values, bone, direction):
+    """`values` with `bone` turned the shortest way from how they pose it to point along `direction`
+    (armature space), its children carried"""
+    rig.clear_pose()
+    rig.pose(values)
+    matrix = rig.bones[bone].matrix
+    turn = matrix.to_3x3().normalized().col[1].rotation_difference(direction.normalized())
+    target = Matrix.Translation(matrix.translation) @ (turn.to_matrix() @ matrix.to_3x3()).to_4x4()
+    set_rotation(values, bone, rig.local(bone, target).to_quaternion().normalized())
+    rig.clear_pose()
+    return values
+
+
+def deform_span(rig):
+    """The lowest and highest of the deform bones' heads and tails, as the rig is posed now"""
+    ends = [z for b in rig.bones if b.bone.use_deform for z in (b.head.z, b.tail.z)]
+    return min(ends), max(ends)
+
+
+class Posed:
+    """A made frame's channels as a one-frame source, for `Rig.blend`"""
+
+    def __init__(self, name, values):
+        self.name, self.channels, self._values = name, dict.fromkeys(values), values
+
+    def value(self, key, frame):
+        return self._values[key]
+
+
+def log_roll(rig, idle, arms_from):
+    """The log roll's base frame: `idle`'s first frame, the arms' FK follow switch (ARM_FOLLOW) as
+    `arms_from` keys it at its first frame (the tumble's start blends from it: the switch's two values
+    mean different arm rotations), the arms guarding in front of the chest and the face (TUMBLE_ELBOW,
+    TUMBLE_HAND, TUMBLE_PALM), the chin tucked, the knees bent (TUMBLE_FOOT), the toes pointed, and
+    the whole body moved up until its span is centred TUMBLE_MIDDLE over the root"""
+    values = {key: idle.value(key, idle.start) for key in idle.channels}
+    values.update(
+        {key: arms_from.value(key, arms_from.start) for key in arms_from.channels if key[0].endswith(f'["{ARM_FOLLOW}"]')}
+    )
+    turned_bone(rig, values, "head", Quaternion((1, 0, 0), TUMBLE_CHIN))
+    for side in SIDES:
+        mirror = Vector((1 if side == "L" else -1, 1, 1))
+        values = aimed(rig, values, f"upper_arm_fk.{side}", TUMBLE_ELBOW * mirror)
+        rig.pose(values)
+        elbow = rig.bones[f"forearm_fk.{side}"].head.copy()
+        rig.clear_pose()
+        values = aimed(rig, values, f"forearm_fk.{side}", TUMBLE_HAND[side] - elbow)
+        values = aimed(rig, values, f"hand_fk.{side}", TUMBLE_PALM)
+    rig.pose(values)
+    rest = rig.armature.data.bones
+    feet = {}
+    for side in SIDES:
+        hip = rig.bones[f"thigh_{side.lower()}"].head
+        reach = TUMBLE_LEG_REACH * (rest[f"foot_{side.lower()}"].head_local - rest[f"thigh_{side.lower()}"].head_local).length
+        x, back, up = TUMBLE_FOOT[side]
+        ankle = Vector((x, hip.y + back, hip.z - math.sqrt(reach * reach - (x - hip.x) ** 2) + up))
+        rotation = Quaternion((1, 0, 0), TUMBLE_TOES) @ rest[foot_name(side)].matrix_local.to_quaternion()
+        feet[side] = (ankle, rotation)
+    rig.clear_pose()
     torso = 'pose.bones["torso"].location'
     if rig.bones["torso"].bone.matrix_local.to_3x3() != Matrix.Identity(3):
         raise SystemExit("Tumble_Loop: torso's rest isn't the armature's axes, so its location isn't an armature-space move")
-    rest = rig.armature.data.bones
-    leg = {s: (rest[f"foot_{s.lower()}"].head_local - rest[f"thigh_{s.lower()}"].head_local).length for s in SIDES}
-    side_axis = Vector((1, 0, 0))
-    # Which way each upper arm's local X points across the body in the fall's pose (out: +1): a tilt
-    # of the bone (its Y) towards its X is a turn about its Z, towards its Z one about its X
+    pose_frame(rig, Frame(values, Matrix(), feet))
+    low, high = deform_span(rig)
+    lift = TUMBLE_MIDDLE - (low + high) / 2
+    values[(torso, 2)] += lift
+    feet = {side: (position + Vector((0, 0, lift)), rotation) for side, (position, rotation) in feet.items()}
     rig.clear_pose()
-    rig.pose({key: fall.value(key, fall.start) for key in fall.channels})
-    out = {
-        side: math.copysign(1.0, rig.bones[f"upper_arm_fk.{side}"].matrix.col[0].x * (1 if side == "L" else -1))
-        for side in SIDES
-    }
-    rig.clear_pose()
+    return Frame(values, Matrix(), feet)
+
+
+def tumble_loop(rig, base):
+    """Row 7: `Tumble_Loop`, out of control on the ground: the log roll (`base`, `log_roll`'s) over
+    TUMBLE_FRAMES with its squirm (TUMBLE_SQUIRM, TUMBLE_DRAW). No root motion and no turn: a
+    tumbling character's body turns by physics, about its middle, and the visual with it"""
+    axes = {"X": Vector((1, 0, 0)), "Y": Vector((0, 1, 0)), "Z": Vector((0, 0, 1))}
     frames = []
-    for t in range(count):
-        f, cycle = fall.start + t, 2 * math.pi * t / (count - 1)
-        values = {key: fall.value(key, f) for key in fall.channels}
-        for i in range(3):
-            values[(torso, i)] += offset[i]
-        for side, (cycles, way) in TUMBLE_ARM.items():
-            turn = way * cycles * cycle
-            cone = TUMBLE_ARM_CONE * (1 + TUMBLE_ARM_WOBBLE * math.sin(TUMBLE_ARM_WOBBLE_CYCLES[side] * cycle))
-            # The tilt towards local X (out) and Z, then as a turn about the axis across it
-            tilt_x, tilt_z = out[side] * (cone + cone * math.cos(turn)), cone * math.sin(turn)
-            axis = Vector((tilt_z, 0, -tilt_x))
-            turned_bone(rig, values, f"upper_arm_fk.{side}", Quaternion(axis.normalized(), axis.length) if axis.length > 1e-9 else Quaternion())
-            turned_bone(rig, values, f"forearm_fk.{side}", Quaternion((1, 0, 0), TUMBLE_ELBOW * (0.5 + 0.5 * math.cos(turn))))
-            turned_bone(rig, values, f"hand_fk.{side}", Quaternion((1, 0, 0), TUMBLE_WRIST * math.sin(turn)))
-        for bone, axis, angle, cycles in TUMBLE_SPINE:
-            turned_bone(rig, values, bone, Quaternion(Vector({"X": (1, 0, 0), "Y": (0, 1, 0), "Z": (0, 0, 1)}[axis]), angle * math.sin(cycles * cycle)))
+    for t in range(TUMBLE_FRAMES + 1):
+        cycle = 2 * math.pi * t / TUMBLE_FRAMES
+        values = dict(base.values)
+        for bone, axis, angle, cycles in TUMBLE_SQUIRM:
+            turned_bone(rig, values, bone, Quaternion(axes[axis], angle * math.sin(cycles * cycle)))
         feet = {}
-        for side in SIDES:
-            position, rotation = split(fall.foot_at(side, f))
-            position += offset
-            hip = fall.bone_at(f"thigh_{side.lower()}", f).translation + offset
-            along = (hip - position).normalized()
-            across = along.cross(side_axis).normalized()
-            kick = TUMBLE_LEG[side] * cycle
-            position = (
-                position
-                + along * TUMBLE_KNEE_IN * (0.5 - 0.5 * math.cos(kick))
-                + across * TUMBLE_KICK * math.sin(kick)
-                + side_axis * TUMBLE_SCISSOR * math.sin(TUMBLE_SCISSOR_CYCLES[side] * cycle)
-            )
-            reach = TUMBLE_REACH * leg[side]
-            if (position - hip).length > reach:
-                position = hip + (position - hip).normalized() * reach
-            feet[side] = (position, (Quaternion(side_axis, TUMBLE_ANKLE * math.cos(kick)) @ rotation).normalized())
+        for side, (position, rotation) in base.feet.items():
+            draw, cycles = TUMBLE_DRAW[side]
+            feet[side] = (position + Vector((0, 0, draw * (0.5 - 0.5 * math.cos(cycles * cycle)))), rotation)
         frames.append(Frame(values, Matrix(), feet))
     return frames, {"joins": [("Tumble_Loop", 0), ("Tumble_Loop", 0)]}
+
+
+def tumble_start(rig, jump, base):
+    """Row 7b: `Tumble_Start`, bracing for a tumble: `jump`'s first frame (Jump_Loop: the air pose)
+    into the log roll's (`base`) over TUMBLE_START_FRAMES, the body and the root-relative feet
+    blended, the feet drawn up TUMBLE_BRACE at the middle (the knees tucking, then straight)"""
+    log = Posed("Tumble_Loop", base.values)
+    frames = []
+    for t in range(TUMBLE_START_FRAMES + 1):
+        w = smootherstep(t / TUMBLE_START_FRAMES)
+        values = rig.blend(jump, jump.start, log, 0, w)
+        feet = {}
+        for side in SIDES:
+            (p0, q0), (p1, q1) = split(local_foot(jump, side, jump.start)), base.feet[side]
+            position = p0.lerp(p1, w) + Vector((0, 0, TUMBLE_BRACE * math.sin(math.pi * w)))
+            feet[side] = (position, q0.slerp(q1, w))
+        frames.append(Frame(values, Matrix(), feet))
+    return frames, {"joins": [(jump.name, 0), ("Tumble_Loop", 0)]}
+
+
+# The bones `ground_place` reads (sampled with the sources)
+GROUND_PLACE_BONES = ("pelvis", "Head")
 
 
 def ground_place(source, frame):
@@ -933,7 +991,7 @@ def get_up_front(rig, death, crawl, idle):
 def build(armature, actions, progress):
     """The gap clips, in the table's order (p381 Phase 5): `actions` the library's SOURCES by name;
     returns the new actions and each one's check"""
-    rig = Rig(armature, actions, progress, bones=UPPER_ARMS + CENTRE_BONES)
+    rig = Rig(armature, actions, progress, bones=UPPER_ARMS + GROUND_PLACE_BONES)
     idle, walk = rig.sources["Idle_Loop"], rig.sources["Walk_Fwd_Loop"]
     jog = rig.sources["Jog_Fwd_Loop"]
     made = {
@@ -946,7 +1004,10 @@ def build(armature, actions, progress):
     made.update(turn_start_clips(rig, idle, walk, jog, made["Walk_Start_Fwd"]))
     made.update(crouch_turn_clips(rig, rig.sources["Crouch_Idle_Loop"]))
     made["Jump_Start_Running"] = running_take_off(rig, jog, rig.sources["Jump_Start"], rig.sources["Jump_Loop"])
-    made["Tumble_Loop"] = tumble_loop(rig, rig.sources["LiftAir_Fall_Air_Loop"], idle)
+    jump_air = rig.sources["Jump_Loop"]
+    log = log_roll(rig, idle, jump_air)
+    made["Tumble_Loop"] = tumble_loop(rig, log)
+    made["Tumble_Start"] = tumble_start(rig, jump_air, log)
     made["GetUp_Front"] = get_up_front(rig, rig.sources["Death02"], rig.sources["Crawl_Exit"], idle)
     clips, report = [], {}
     for name, (frames, info) in made.items():

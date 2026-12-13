@@ -358,6 +358,7 @@
       "findClip": "Variable",
       "getBoundClip": "Function",
       "notifySpan": "Variable",
+      "presentationTransform": "Variable",
       "queueEvent": "Function",
       "queueNotifies": "Function",
       "samplePose": "Function",
@@ -366,7 +367,8 @@
       "writeBoneMatrices": "Function",
       "writeMorphWeights": "Function",
       "writePieces": "Function",
-      "writePresentation": "Function"
+      "writePresentation": "Function",
+      "writePresentationTransform": "Function"
     },
     "src/_engine/features/animation/AnimationFeature.ts": {
       "animation": "Function",
@@ -498,6 +500,7 @@
       "ClipNotifyList": "TypeAlias",
       "ClipPlayback": "TypeAlias",
       "PiecePlatformData": "TypeAlias",
+      "PlaybackContacts": "TypeAlias",
       "PRESENTATION": "Variable",
       "PRESENTATION_COUNT": "Variable"
     },
@@ -538,6 +541,7 @@
       "clearAnimationGraph": "Function",
       "defineAnimGraph": "Function",
       "defineClipSet": "Function",
+      "getAnimFootLock": "Function",
       "getAnimState": "Function",
       "getAnimStatePart": "Function",
       "getAnimTilt": "Function",
@@ -551,6 +555,7 @@
     "src/_engine/features/animation/graph/AnimGraphCompile.ts": {
       "ANIM_BUILTINS": "Variable",
       "ANIM_DISTANCE": "Variable",
+      "ANIM_HEIGHT": "Variable",
       "ANIM_MOTION": "Variable",
       "ANIM_TILT": "Variable",
       "ANIM_TRANSITION_KIND": "Variable",
@@ -573,6 +578,7 @@
     },
     "src/_engine/features/animation/graph/AnimGraphSeam.ts": {
       "ACTIVE_STATES": "Variable",
+      "ANIM_MODIFIER": "Variable",
       "ANIM_VALUE_KIND": "Variable",
       "AnimGraphAttachOptions": "TypeAlias",
       "AnimGraphInstance": "TypeAlias",
@@ -614,12 +620,16 @@
       "AnimDistanceMatchKind": "TypeAlias",
       "AnimDriftDef": "TypeAlias",
       "AnimFactDef": "TypeAlias",
+      "AnimFootIkDef": "TypeAlias",
+      "AnimFootLockDef": "TypeAlias",
       "AnimGraphDef": "TypeAlias",
+      "AnimHeightMode": "TypeAlias",
       "AnimLayerDef": "TypeAlias",
       "AnimModifierDef": "TypeAlias",
       "AnimModifierType": "TypeAlias",
       "AnimMotionDef": "TypeAlias",
       "AnimOrientationWarpDef": "TypeAlias",
+      "AnimPhaseMatchDef": "TypeAlias",
       "AnimPhraseDef": "TypeAlias",
       "AnimPhraseStartDef": "TypeAlias",
       "AnimPhraseStopDef": "TypeAlias",
@@ -637,6 +647,7 @@
       "BoneMaskEntry": "TypeAlias",
       "BoneRole": "TypeAlias",
       "BoneRoleMap": "TypeAlias",
+      "ClipContact": "TypeAlias",
       "ClipDef": "TypeAlias",
       "ClipMarker": "TypeAlias",
       "ClipSetDef": "TypeAlias",
@@ -669,6 +680,7 @@
     "src/_engine/features/animation/graph/ClipSets.ts": {
       "clearClipSetMetadata": "Function",
       "drawVariant": "Function",
+      "getClipContacts": "Function",
       "getClipMarkers": "Function",
       "getClipSpeed": "Function",
       "getLayerVariants": "Function",
@@ -688,6 +700,11 @@
       "startDistanceMatch": "Function",
       "updateTravel": "Function"
     },
+    "src/_engine/features/animation/graph/FootModifiers.ts": {
+      "applyFootIk": "Function",
+      "applyFootLock": "Function",
+      "createFootModifierState": "Function"
+    },
     "src/_engine/features/animation/graph/Inertialization.ts": {
       "applyInertialization": "Function",
       "createInertialization": "Function",
@@ -696,6 +713,10 @@
       "isInertializing": "Function",
       "startInertialization": "Function",
       "stopInertialization": "Function"
+    },
+    "src/_engine/features/animation/graph/PhaseMatch.ts": {
+      "advancePhaseMatches": "Function",
+      "startPhaseMatch": "Function"
     },
     "src/_engine/features/animation/graph/Phrases.ts": {
       "CompiledAnimChoice": "TypeAlias",
@@ -715,6 +736,9 @@
       "LayerBlendScratch": "TypeAlias"
     },
     "src/_engine/features/animation/graph/PoseMath.ts": {
+      "LEG_DROP": "Variable",
+      "legDrop": "Variable",
+      "lowerBone": "Function",
       "MESH": "Variable",
       "MESH_FLOATS": "Variable",
       "multiplyInverseQuat": "Function",
@@ -722,22 +746,26 @@
       "solveTwoBone": "Function",
       "writeAxisAngle": "Function",
       "writeChainMesh": "Function",
+      "writeLegDrop": "Function",
       "writeLocalRotation": "Function"
     },
     "src/_engine/features/animation/graph/PoseModifierCompile.ts": {
-      "ANIM_MODIFIER": "Variable",
       "ANIM_MODIFIER_ROLES": "Variable",
       "compileAnimModifiers": "Function",
       "CompiledAnimModifier": "TypeAlias"
     },
     "src/_engine/features/animation/graph/PoseModifiers.ts": {
       "applyPoseModifiers": "Function",
-      "createPoseModifiers": "Function"
+      "createPoseModifiers": "Function",
+      "resetPoseModifiers": "Function"
     },
     "src/_engine/features/animation/graph/RootDrift.ts": {
       "readPlaybackYaw": "Function",
       "resetDrift": "Function",
       "updateDrift": "Function"
+    },
+    "src/_engine/features/animation/graph/RootHeight.ts": {
+      "updateHeight": "Function"
     },
     "src/_engine/features/animation/graph/RootTilt.ts": {
       "updateTilt": "Function"
@@ -8076,12 +8104,16 @@
       "AnimDistanceMatchKind",
       "AnimDriftDef",
       "AnimFactDef",
+      "AnimFootIkDef",
+      "AnimFootLockDef",
       "AnimGraphDef",
+      "AnimHeightMode",
       "AnimLayerDef",
       "AnimModifierDef",
       "AnimModifierType",
       "AnimMotionDef",
       "AnimOrientationWarpDef",
+      "AnimPhaseMatchDef",
       "AnimPhraseDef",
       "AnimPhraseStartDef",
       "AnimPhraseStopDef",
@@ -8106,6 +8138,7 @@
       "BoneRole",
       "BoneRoleMap",
       "CheckedAnimLayers",
+      "ClipContact",
       "ClipDef",
       "ClipMarker",
       "ClipNotify",
@@ -8122,6 +8155,7 @@
       "crossFadeTo",
       "defineAnimGraph",
       "defineClipSet",
+      "getAnimFootLock",
       "getAnimState",
       "getAnimStatePart",
       "getAnimTilt",

@@ -13,6 +13,7 @@ import {
 } from 'aekasha';
 import {
   crossFadeTo,
+  getAnimFootLock,
   getAnimState,
   getAnimStatePart,
   getAnimTilt,
@@ -46,7 +47,7 @@ import {
 // scene JSON's, runs on the physics steps, `animationShowcaseRunner.ts`), and in front of that the
 // locomotion row (p385: two JSON characters on the toolkit's `humanoidLocomotion` graph, run by a
 // script on the physics steps, `animationShowcaseLocomotion.ts`, each labelled with its AnimState,
-// its Phrase part, its drift, its tilt and its leg). Keys 1-9 and - move the camera to a row's preset, 0 back to the overview;
+// its Phrase part, its drift, its tilt, its feet's locks and its leg). Keys 1-9 and - move the camera to a row's preset, 0 back to the overview;
 // `?animationShowcaseView=<row id>|overview` starts it there (the scene runner's variants).
 // Everything runs on the animation clock and the frame clock, which the test bridge's fixed frames
 // make the same on every run, or on the physics steps.
@@ -253,8 +254,17 @@ const describeLocomotionState = (entityId: number) => {
   return `${state}${part ? ` · ${part}` : ''}${drift}${tilt}`;
 };
 
+/** A foot's lock (`FOOT_LOCK`, in tenths while it blends back, so a label is set again only when
+ * it changes): `L held`, `R 0.4`, `R free` */
+const describeFootLock = (entityId: number, foot: 'LEFT' | 'RIGHT') => {
+  const lock = getAnimFootLock(entityId, foot) ?? 0;
+  const shown = lock >= 1 ? 'held' : lock <= 0 ? 'free' : lock.toFixed(1);
+  return `${foot === 'LEFT' ? 'L' : 'R'} ${shown}`;
+};
+
 /** The locomotion row's JSON characters (made by the scene load, on the toolkit graph by their
- * `animation`): the script on the steps, and a label over each, its AnimState and its leg */
+ * `animation`): the script on the steps, and a label over each, its AnimState, its feet's locks
+ * and its leg */
 const showLocomotionRow = (row: ShowcaseRow, visit: Visit) => {
   const world = getECSWorld();
   const script = startLocomotionScript(
@@ -275,6 +285,8 @@ const showLocomotionRow = (row: ShowcaseRow, visit: Visit) => {
       return;
     }
     const label = createLabel({
+      // By id (`getText`), for a page script logging the row
+      id: `${character}:label`,
       font: FONT,
       target: entityId,
       offset: { x: 0, y: LOCOMOTION_LABEL_Y, z: 0 },
@@ -282,7 +294,8 @@ const showLocomotionRow = (row: ShowcaseRow, visit: Visit) => {
     });
     let shown = '';
     visit.locomotionLabels.push(() => {
-      const text = `${name}: ${describeLocomotionState(entityId)}\n${script.getLegLabel(i)}`;
+      const feet = `feet ${describeFootLock(entityId, 'LEFT')} · ${describeFootLock(entityId, 'RIGHT')}`;
+      const text = `${name}: ${describeLocomotionState(entityId)}\n${feet}\n${script.getLegLabel(i)}`;
       if (text === shown) return;
       shown = text;
       label.setText(text);

@@ -2175,6 +2175,10 @@
         }
       ]
     },
+    "tumbleStart": {
+      "importId": "ualHumanoid_gapClips",
+      "name": "Tumble_Start"
+    },
     "tumbleLoop": {
       "importId": "ualHumanoid_gapClips",
       "name": "Tumble_Loop"

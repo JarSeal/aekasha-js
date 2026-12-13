@@ -13119,6 +13119,69 @@
             "height": 3,
             "depth": 3
           }
+        },
+        {
+          "id": "animationShowcaseHillSlopeGeo",
+          "type": "BOX",
+          "params": {
+            "width": 1.893,
+            "height": 0.5,
+            "depth": 2
+          }
+        },
+        {
+          "id": "animationShowcaseHillTopGeo",
+          "type": "BOX",
+          "params": {
+            "width": 1.2,
+            "height": 0.8,
+            "depth": 2
+          }
+        },
+        {
+          "id": "animationShowcaseHillStep1Geo",
+          "type": "BOX",
+          "params": {
+            "width": 0.4,
+            "height": 0.6,
+            "depth": 2
+          }
+        },
+        {
+          "id": "animationShowcaseHillStep2Geo",
+          "type": "BOX",
+          "params": {
+            "width": 0.4,
+            "height": 0.4,
+            "depth": 2
+          }
+        },
+        {
+          "id": "animationShowcaseHillStep3Geo",
+          "type": "BOX",
+          "params": {
+            "width": 0.4,
+            "height": 0.2,
+            "depth": 2
+          }
+        },
+        {
+          "id": "animationShowcaseRoofGeo",
+          "type": "BOX",
+          "params": {
+            "width": 1.5,
+            "height": 0.15,
+            "depth": 1.3
+          }
+        },
+        {
+          "id": "animationShowcaseRoofWallGeo",
+          "type": "BOX",
+          "params": {
+            "width": 1.5,
+            "height": 1.6,
+            "depth": 0.2
+          }
         }
       ],
       "materials": [
@@ -13338,6 +13401,358 @@
               "z": 24
             },
             "appId": "animationShowcaseRampTopLeft",
+            "physics": {
+              "colliders": [
+                {
+                  "type": "BOX"
+                }
+              ]
+            }
+          }
+        },
+        {
+          "props": {
+            "geo": "animationShowcaseHillSlopeGeo",
+            "mat": "triplanarGrid",
+            "castShadow": true,
+            "receiveShadow": true,
+            "position": {
+              "x": 6.9635,
+              "y": 0.1734,
+              "z": 17
+            },
+            "rotation": {
+              "x": 0,
+              "y": 0,
+              "z": 0.436332
+            },
+            "appId": "animationShowcaseHillSlopeRight",
+            "physics": {
+              "colliders": [
+                {
+                  "type": "BOX"
+                }
+              ]
+            }
+          }
+        },
+        {
+          "props": {
+            "geo": "animationShowcaseHillTopGeo",
+            "mat": "triplanarGrid",
+            "castShadow": true,
+            "receiveShadow": true,
+            "position": {
+              "x": 8.3156,
+              "y": 0.4,
+              "z": 17
+            },
+            "appId": "animationShowcaseHillTopRight",
+            "physics": {
+              "body": {
+                "rigidType": "FIXED",
+                "userData": {
+                  "isStairs": true
+                }
+              },
+              "colliders": [
+                {
+                  "type": "BOX"
+                }
+              ]
+            }
+          }
+        },
+        {
+          "props": {
+            "geo": "animationShowcaseHillStep1Geo",
+            "mat": "triplanarGrid",
+            "castShadow": true,
+            "receiveShadow": true,
+            "position": {
+              "x": 9.1156,
+              "y": 0.3,
+              "z": 17
+            },
+            "appId": "animationShowcaseHillStep1Right",
+            "physics": {
+              "body": {
+                "rigidType": "FIXED",
+                "userData": {
+                  "isStairs": true
+                }
+              },
+              "colliders": [
+                {
+                  "type": "BOX"
+                }
+              ]
+            }
+          }
+        },
+        {
+          "props": {
+            "geo": "animationShowcaseHillStep2Geo",
+            "mat": "triplanarGrid",
+            "castShadow": true,
+            "receiveShadow": true,
+            "position": {
+              "x": 9.5156,
+              "y": 0.2,
+              "z": 17
+            },
+            "appId": "animationShowcaseHillStep2Right",
+            "physics": {
+              "body": {
+                "rigidType": "FIXED",
+                "userData": {
+                  "isStairs": true
+                }
+              },
+              "colliders": [
+                {
+                  "type": "BOX"
+                }
+              ]
+            }
+          }
+        },
+        {
+          "props": {
+            "geo": "animationShowcaseHillStep3Geo",
+            "mat": "triplanarGrid",
+            "castShadow": true,
+            "receiveShadow": true,
+            "position": {
+              "x": 9.9156,
+              "y": 0.1,
+              "z": 17
+            },
+            "appId": "animationShowcaseHillStep3Right",
+            "physics": {
+              "body": {
+                "rigidType": "FIXED",
+                "userData": {
+                  "isStairs": true
+                }
+              },
+              "colliders": [
+                {
+                  "type": "BOX"
+                }
+              ]
+            }
+          }
+        },
+        {
+          "props": {
+            "geo": "animationShowcaseRoofGeo",
+            "mat": "triplanarGrid",
+            "castShadow": true,
+            "receiveShadow": true,
+            "position": {
+              "x": 8.75,
+              "y": 1.525,
+              "z": 13.95
+            },
+            "appId": "animationShowcaseRoofRight",
+            "physics": {
+              "colliders": [
+                {
+                  "type": "BOX"
+                }
+              ]
+            }
+          }
+        },
+        {
+          "props": {
+            "geo": "animationShowcaseRoofWallGeo",
+            "mat": "triplanarGrid",
+            "castShadow": true,
+            "receiveShadow": true,
+            "position": {
+              "x": 8.75,
+              "y": 0.8,
+              "z": 13.2
+            },
+            "appId": "animationShowcaseRoofWallRight",
+            "physics": {
+              "colliders": [
+                {
+                  "type": "BOX"
+                }
+              ]
+            }
+          }
+        },
+        {
+          "props": {
+            "geo": "animationShowcaseHillSlopeGeo",
+            "mat": "triplanarGrid",
+            "castShadow": true,
+            "receiveShadow": true,
+            "position": {
+              "x": -6.9635,
+              "y": 0.1734,
+              "z": 17
+            },
+            "rotation": {
+              "x": 0,
+              "y": 0,
+              "z": -0.436332
+            },
+            "appId": "animationShowcaseHillSlopeLeft",
+            "physics": {
+              "colliders": [
+                {
+                  "type": "BOX"
+                }
+              ]
+            }
+          }
+        },
+        {
+          "props": {
+            "geo": "animationShowcaseHillTopGeo",
+            "mat": "triplanarGrid",
+            "castShadow": true,
+            "receiveShadow": true,
+            "position": {
+              "x": -8.3156,
+              "y": 0.4,
+              "z": 17
+            },
+            "appId": "animationShowcaseHillTopLeft",
+            "physics": {
+              "body": {
+                "rigidType": "FIXED",
+                "userData": {
+                  "isStairs": true
+                }
+              },
+              "colliders": [
+                {
+                  "type": "BOX"
+                }
+              ]
+            }
+          }
+        },
+        {
+          "props": {
+            "geo": "animationShowcaseHillStep1Geo",
+            "mat": "triplanarGrid",
+            "castShadow": true,
+            "receiveShadow": true,
+            "position": {
+              "x": -9.1156,
+              "y": 0.3,
+              "z": 17
+            },
+            "appId": "animationShowcaseHillStep1Left",
+            "physics": {
+              "body": {
+                "rigidType": "FIXED",
+                "userData": {
+                  "isStairs": true
+                }
+              },
+              "colliders": [
+                {
+                  "type": "BOX"
+                }
+              ]
+            }
+          }
+        },
+        {
+          "props": {
+            "geo": "animationShowcaseHillStep2Geo",
+            "mat": "triplanarGrid",
+            "castShadow": true,
+            "receiveShadow": true,
+            "position": {
+              "x": -9.5156,
+              "y": 0.2,
+              "z": 17
+            },
+            "appId": "animationShowcaseHillStep2Left",
+            "physics": {
+              "body": {
+                "rigidType": "FIXED",
+                "userData": {
+                  "isStairs": true
+                }
+              },
+              "colliders": [
+                {
+                  "type": "BOX"
+                }
+              ]
+            }
+          }
+        },
+        {
+          "props": {
+            "geo": "animationShowcaseHillStep3Geo",
+            "mat": "triplanarGrid",
+            "castShadow": true,
+            "receiveShadow": true,
+            "position": {
+              "x": -9.9156,
+              "y": 0.1,
+              "z": 17
+            },
+            "appId": "animationShowcaseHillStep3Left",
+            "physics": {
+              "body": {
+                "rigidType": "FIXED",
+                "userData": {
+                  "isStairs": true
+                }
+              },
+              "colliders": [
+                {
+                  "type": "BOX"
+                }
+              ]
+            }
+          }
+        },
+        {
+          "props": {
+            "geo": "animationShowcaseRoofGeo",
+            "mat": "triplanarGrid",
+            "castShadow": true,
+            "receiveShadow": true,
+            "position": {
+              "x": -8.75,
+              "y": 1.525,
+              "z": 13.95
+            },
+            "appId": "animationShowcaseRoofLeft",
+            "physics": {
+              "colliders": [
+                {
+                  "type": "BOX"
+                }
+              ]
+            }
+          }
+        },
+        {
+          "props": {
+            "geo": "animationShowcaseRoofWallGeo",
+            "mat": "triplanarGrid",
+            "castShadow": true,
+            "receiveShadow": true,
+            "position": {
+              "x": -8.75,
+              "y": 0.8,
+              "z": 13.2
+            },
+            "appId": "animationShowcaseRoofWallLeft",
             "physics": {
               "colliders": [
                 {
@@ -18384,14 +18799,14 @@
           "fileName": "./ualHumanoid_gapClips.glb",
           "debugData": {
             "name": "UAL humanoid gap clips",
-            "description": "Test quality: the movement clips Quaternius' Universal Animation Library lacks (walk and jog starts, starts at an angle, stops, the jog pivots, crouch turns, a running take-off, a tumble loop and getting up from the front), made by script from the library's own clips on its control rig, with root motion on root, on the library's 65-bone skeleton (no mesh). Our own work, CC0 like the library. Built by devTools/blender/buildUalHumanoid.py (gapClips; the clips in gapClips.py, the machinery in clipSynthesis.py); their source to improve by hand is ualHumanoid_gapClips.blend beside it."
+            "description": "Test quality: the movement clips Quaternius' Universal Animation Library lacks (walk and jog starts, starts at an angle, stops, the jog pivots, crouch turns, a running take-off, a tumble loop as a log roll with its start, and getting up from the front), made by script from the library's own clips on its control rig, with root motion on root, on the library's 65-bone skeleton (no mesh). Our own work, CC0 like the library. Built by devTools/blender/buildUalHumanoid.py (gapClips; the clips in gapClips.py, the machinery in clipSynthesis.py); their source to improve by hand is ualHumanoid_gapClips.blend beside it."
           },
-          "__fileSize": 1638628,
+          "__fileSize": 1652044,
           "__sourceUrl": "/toolkit/animations/ualHumanoid/ualHumanoid_gapClips.glb",
-          "__url": "/aek-assets/toolkit/animations/ualHumanoid/ualHumanoid_gapClips.1f40f01a.glb",
+          "__url": "/aek-assets/toolkit/animations/ualHumanoid/ualHumanoid_gapClips.3eb66be6.glb",
           "__bytes": {
-            "in": 1638628,
-            "out": 492704
+            "in": 1652044,
+            "out": 490348
           },
           "__vramBytes": {
             "in": 0,
@@ -20122,6 +20537,23 @@
                 "duration": 2.6,
                 "frameRate": 30,
                 "frames": 78,
+                "tracks": 50,
+                "rootMotion": {
+                  "delta": [
+                    0,
+                    0,
+                    0
+                  ],
+                  "distance": 0,
+                  "speed": 0,
+                  "turn": 0
+                }
+              },
+              {
+                "name": "Tumble_Start",
+                "duration": 0.4,
+                "frameRate": 30,
+                "frames": 12,
                 "tracks": 50,
                 "rootMotion": {
                   "delta": [
@@ -30317,12 +30749,12 @@
             "name": "MPFB human gap clips",
             "description": "Test quality: ualHumanoid_gapClips' clips (our own movement clips for the library's gaps, CC0) retargeted onto mpfbHuman's skeleton in Blender and baked per frame, as mpfbHumanClips is: root motion on ground, the face and toe bones at rest; the skeleton, no mesh. Built from ualHumanoid_gapClips.glb by devTools/blender/buildMpfbHuman.py (clips; the retarget in retarget.py)."
           },
-          "__fileSize": 3252752,
+          "__fileSize": 3329504,
           "__sourceUrl": "/toolkit/models/characters/mpfbHuman/mpfbHumanGapClips.glb",
-          "__url": "/aek-assets/toolkit/models/characters/mpfbHuman/mpfbHumanGapClips.a48da4e0.glb",
+          "__url": "/aek-assets/toolkit/models/characters/mpfbHuman/mpfbHumanGapClips.ec21bfb6.glb",
           "__bytes": {
-            "in": 3252752,
-            "out": 556416
+            "in": 3329504,
+            "out": 554324
           },
           "__vramBytes": {
             "in": 0,
@@ -34244,6 +34676,23 @@
                 }
               },
               {
+                "name": "Tumble_Start",
+                "duration": 0.4,
+                "frameRate": 30,
+                "frames": 12,
+                "tracks": 55,
+                "rootMotion": {
+                  "delta": [
+                    0,
+                    0,
+                    0
+                  ],
+                  "distance": 0,
+                  "speed": 0,
+                  "turn": 0
+                }
+              },
+              {
                 "name": "Walk_Start_180_L",
                 "duration": 2.2,
                 "frameRate": 30,
@@ -36144,7 +36593,7 @@
         },
         {
           "name": "Humanoid locomotion",
-          "description": "The toolkit's locomotion for a character with the humanoid roles, driven by its body. idle (its variants) holds the visual's yaw while the body turns (yaw HOLD) and turns in place past 60° of drift once the body has stopped turning (Turn90; past 135° Turn180 at once; their root turn played into the drift, yaw CLIP). move is a Phrase: a start from standing chosen by the move's angle to the visual and the speed asked (forward, 90° and 180° each side, walk or jog; the angled ones only when the body turns to its move), distance matched to the body's path; its loop a 2D blend space over the body's velocity in its facing's frame (velocityLeft, velocityForward) with the walk ring, the jog ring and the sprint at their clips' root velocities, in the sync group feet and speed matched; a stop by the planted foot and the speed when the move asks for under 0.3 m/s (targetSpeed: m/s, so the same for any maxVelocity) and the body goes mostly forward, distance matched to the body's stopDistance (a body going backward or sideways goes on in the loop, then to idle once under 0.5 m/s). A pivot (the move reversed above 2.5 m/s, the body turning to it) plays a jog pivot distance matched to the reversal. A jump starts at its take-off (running over 2.5 m/s) and runs into the air pose, which a walk-off (FALL) enters once the floor is over 0.8 m under the capsule (groundGap): a hop down a slope or off a step stays on the ground, its visual on the floor. A landing under 6.5 m/s goes back to the ground's AnimStates while the impact layer adds Jump_Land's dip from its contact, weighted by the landing's speed, after a real flight only (the Var airborne: a hop's landing doesn't dip); past 6.5 m/s it's a full hard landing, or a roll turned to the body's travel when moving. A slide (SLIDE past 0.05 s) is a Phrase laid on the ground's normal and turned to the travel, riding out the body's short falls and steps off it, then gets up (Slide_Exit, an AnimState of its own: a stop of the Phrase would play its start again at any change of the body's state); a tumble rolls with the body, and the get-up, by the side it lies on (faceUp), stands the visual upright where the body will stand (tilt UPRIGHT), at 1.5× (a move cuts it once the body is up). A crouch standing still plays Crouch_Enter at the body's crouchBlend (a phase match: the mesh crouches as fast as the capsule, and back if the crouch is let go), then the crouched idle, which holds its yaw and turns in place as idle does (Crouch_Turn90, Crouch_Turn180); standing up plays Crouch_Exit at 1 - crouchBlend (back into the crouch when a stand-up is blocked). Moving crouched is a 2D blend space like move's with the crouch ring and the crouched idle at its centre, crossed to and from move over 0.25 s by wantsCrouch (the crouch's way: isCrouching lasts until the body stands). The ground's AnimStates stand the visual on the floor the body's floor ray sees (height GROUND): the body's bounce over steps and its hops down slopes don't reach the visual. Its pose modifiers: a STRIDE_WARP takes up the speed the match's clamp leaves (past the walk, under it, a scaled visual); an ORIENTATION_WARP turns the hips and legs toward the body's move where the blend's clips travel another way, the chest keeping the facing; a FOOT_LOCK holds a foot its clip has down (the sets' contacts) where it went down; and a FOOT_IK puts the feet on the floor (on the ground or hopping, not in the air AnimStates' flight, nor sliding, tumbling or getting up) (never under it: an air pose's hanging foot at a landing), the pelvis lowered as the legs need and the planted feet turned to the floor's slope. Its clip sets are humanoidLocomotion (the UAL library: the Ækasha and UAL mannequins) and humanoidLocomotionMpfb (the MPFB human), whose foot plants are sync markers and notifies at the feet's roles (footL, footR) for footstep sounds and decals.",
+          "description": "The toolkit's locomotion for a character with the humanoid roles, driven by its body. idle (its variants) holds the visual's yaw while the body turns (yaw HOLD) and turns in place past 60° of drift once the body has stopped turning (Turn90; past 135° Turn180 at once; their root turn played into the drift, yaw CLIP). move is a Phrase: a start from standing chosen by the move's angle to the visual and the speed asked (forward, 90° and 180° each side, walk or jog; the angled ones only when the body turns to its move), distance matched to the body's path; its loop a 2D blend space over the body's velocity in its facing's frame (velocityLeft, velocityForward) with the walk ring, the jog ring and the sprint at their clips' root velocities, in the sync group feet and speed matched; a stop by the planted foot and the speed when the move asks for under 0.3 m/s (targetSpeed: m/s, so the same for any maxVelocity) and the body goes mostly forward, distance matched to the body's stopDistance (a body going backward or sideways goes on in the loop, then to idle once under 0.5 m/s). A pivot (the move reversed above 2.5 m/s, the body turning to it) plays a jog pivot distance matched to the reversal. A jump starts at its take-off (running over 2.5 m/s) and runs into the air pose, which a walk-off (FALL) enters once the floor is over 0.8 m under the capsule (groundGap): a hop down a slope or off a step stays on the ground, its visual on the floor. Once a fall is under 0.15 s from the floor the body's floor ray sees (timeToGround), the air reaches for the ground (Jump_Land up to its contact by a phase match), or braces for a tumble (Tumble_Start, from the air pose into the log roll) when the speed it will land at is past the controller's tumble speed (impactSpeed, tumbleSpeed), so the tumble starts before the impact. A landing under 6.5 m/s goes back to the ground's AnimStates while the impact layer adds Jump_Land's dip from its contact, weighted by the landing's speed, after a real flight only (the Var airborne: a hop's landing doesn't dip); past 6.5 m/s it's a full hard landing, or a roll turned to the body's travel when moving. A slide (SLIDE past 0.05 s) is a Phrase laid on the ground's normal and turned to the travel, riding out the body's short falls and steps off it, then gets up (Slide_Exit, an AnimState of its own: a stop of the Phrase would play its start again at any change of the body's state); a tumble rolls with the body (a log roll inside the capsule), and the get-up, by the side it lies on (faceUp), stands the visual upright where the body will stand (tilt UPRIGHT), at 1.5× (a move cuts it once the body is up). A crouch standing still plays Crouch_Enter at the body's crouchBlend (a phase match: the mesh crouches as fast as the capsule, and back if the crouch is let go), then the crouched idle, which holds its yaw and turns in place as idle does (Crouch_Turn90, Crouch_Turn180); standing up plays Crouch_Exit at 1 - crouchBlend (back into the crouch when a stand-up is blocked). Moving crouched is a 2D blend space like move's with the crouch ring and the crouched idle at its centre, crossed to and from move over 0.25 s by wantsCrouch (the crouch's way: isCrouching lasts until the body stands). The ground's AnimStates stand the visual on the floor the body's floor ray sees (height GROUND): the body's bounce over steps and its hops down slopes don't reach the visual. Its pose modifiers: a STRIDE_WARP takes up the speed the match's clamp leaves (past the walk, under it, a scaled visual); an ORIENTATION_WARP turns the hips and legs toward the body's move where the blend's clips travel another way, the chest keeping the facing; a FOOT_LOCK holds a foot its clip has down (the sets' contacts) where it went down; and a FOOT_IK puts the feet on the floor (on the ground or hopping, not in the air AnimStates' flight, nor sliding, tumbling or getting up) (never under it: an air pose's hanging foot at a landing), the pelvis lowered as the legs need and the planted feet turned to the floor's slope. Its clip sets are humanoidLocomotion (the UAL library: the Ækasha and UAL mannequins) and humanoidLocomotionMpfb (the MPFB human), whose foot plants are sync markers and notifies at the feet's roles (footL, footR) for footstep sounds and decals.",
           "facts": {
             "speed": {
               "type": "NUMBER"
@@ -36219,6 +36668,19 @@
               "type": "BOOL"
             },
             "groundGap": {
+              "type": "NUMBER"
+            },
+            "fallSpeed": {
+              "type": "NUMBER"
+            },
+            "timeToGround": {
+              "type": "NUMBER",
+              "default": 1000
+            },
+            "impactSpeed": {
+              "type": "NUMBER"
+            },
+            "tumbleSpeed": {
               "type": "NUMBER"
             }
           },
@@ -36747,6 +37209,23 @@
                   }
                 },
                 {
+                  "name": "landReach",
+                  "motion": {
+                    "slot": "jumpLand"
+                  },
+                  "loop": "ONCE",
+                  "match": {
+                    "phase": "0.053 * max(clamp(1 - timeToGround / 0.15, 0, 1), isGrounded)"
+                  }
+                },
+                {
+                  "name": "tumbleBrace",
+                  "motion": {
+                    "slot": "tumbleStart"
+                  },
+                  "loop": "ONCE"
+                },
+                {
                   "name": "landHard",
                   "motion": {
                     "slot": "jumpLand"
@@ -37022,7 +37501,7 @@
                 {
                   "from": "crouchMove",
                   "to": "move",
-                  "when": "!wantsCrouch",
+                  "when": "!wantsCrouch && crouchBlend < 0.75",
                   "duration": 0.25,
                   "kind": "INERTIALIZE"
                 },
@@ -37443,6 +37922,114 @@
                   "kind": "INERTIALIZE"
                 },
                 {
+                  "from": "air",
+                  "to": "tumbleBrace",
+                  "when": "timeToGround < 0.15 && impactSpeed > tumbleSpeed",
+                  "duration": 0.1,
+                  "kind": "INERTIALIZE",
+                  "priority": 1
+                },
+                {
+                  "from": "air",
+                  "to": "landReach",
+                  "when": "timeToGround < 0.15",
+                  "duration": 0.1,
+                  "kind": "INERTIALIZE",
+                  "priority": 1
+                },
+                {
+                  "from": "landReach",
+                  "to": "roll",
+                  "when": "land && landSpeed >= 6.5 && speed > 2.5",
+                  "duration": 0.15,
+                  "kind": "INERTIALIZE",
+                  "priority": 1
+                },
+                {
+                  "from": "landReach",
+                  "to": "landHard",
+                  "when": "land && landSpeed >= 6.5",
+                  "duration": 0.1,
+                  "kind": "INERTIALIZE",
+                  "priority": 1
+                },
+                {
+                  "from": "landReach",
+                  "to": "move",
+                  "when": "land && (targetSpeed > 0.3 || speed > 0.5)",
+                  "duration": 0.15,
+                  "kind": "INERTIALIZE",
+                  "priority": 1
+                },
+                {
+                  "from": "landReach",
+                  "to": "idle",
+                  "when": "land",
+                  "duration": 0.15,
+                  "kind": "INERTIALIZE",
+                  "priority": 1
+                },
+                {
+                  "from": "landReach",
+                  "to": "idle",
+                  "when": "locomotionState != 'JUMP' && locomotionState != 'FALL' && locomotionStateTime > 0.2",
+                  "duration": 0.3,
+                  "kind": "INERTIALIZE"
+                },
+                {
+                  "from": "landReach",
+                  "to": "air",
+                  "when": "fallSpeed > 1 && timeToGround > 0.3",
+                  "duration": 0.2,
+                  "kind": "INERTIALIZE"
+                },
+                {
+                  "from": "tumbleBrace",
+                  "to": "roll",
+                  "when": "land && landSpeed >= 6.5 && speed > 2.5",
+                  "duration": 0.15,
+                  "kind": "INERTIALIZE",
+                  "priority": 1
+                },
+                {
+                  "from": "tumbleBrace",
+                  "to": "landHard",
+                  "when": "land && landSpeed >= 6.5",
+                  "duration": 0.1,
+                  "kind": "INERTIALIZE",
+                  "priority": 1
+                },
+                {
+                  "from": "tumbleBrace",
+                  "to": "move",
+                  "when": "land && (targetSpeed > 0.3 || speed > 0.5)",
+                  "duration": 0.15,
+                  "kind": "INERTIALIZE",
+                  "priority": 1
+                },
+                {
+                  "from": "tumbleBrace",
+                  "to": "idle",
+                  "when": "land",
+                  "duration": 0.15,
+                  "kind": "INERTIALIZE",
+                  "priority": 1
+                },
+                {
+                  "from": "tumbleBrace",
+                  "to": "idle",
+                  "when": "locomotionState != 'JUMP' && locomotionState != 'FALL' && locomotionStateTime > 0.2",
+                  "duration": 0.3,
+                  "kind": "INERTIALIZE"
+                },
+                {
+                  "from": "tumbleBrace",
+                  "to": "air",
+                  "when": "fallSpeed > 1 && timeToGround > 0.3",
+                  "duration": 0.2,
+                  "kind": "INERTIALIZE"
+                },
+                {
                   "from": "jumpStart",
                   "to": "roll",
                   "when": "land && landSpeed >= 6.5 && speed > 2.5",
@@ -37482,6 +38069,14 @@
                   "kind": "INERTIALIZE"
                 },
                 {
+                  "from": "jumpStart",
+                  "to": "tumbleBrace",
+                  "when": "timeToGround < 0.15 && impactSpeed > tumbleSpeed",
+                  "duration": 0.1,
+                  "kind": "INERTIALIZE",
+                  "priority": 1
+                },
+                {
                   "from": "jumpStartRunning",
                   "to": "roll",
                   "when": "land && landSpeed >= 6.5 && speed > 2.5",
@@ -37519,6 +38114,14 @@
                   "when": "locomotionState != 'JUMP' && locomotionState != 'FALL' && locomotionStateTime > 0.2",
                   "duration": 0.3,
                   "kind": "INERTIALIZE"
+                },
+                {
+                  "from": "jumpStartRunning",
+                  "to": "tumbleBrace",
+                  "when": "timeToGround < 0.15 && impactSpeed > tumbleSpeed",
+                  "duration": 0.1,
+                  "kind": "INERTIALIZE",
+                  "priority": 1
                 },
                 {
                   "from": "jumpStart",
@@ -37691,7 +38294,8 @@
               }
             },
             {
-              "type": "FOOT_LOCK"
+              "type": "FOOT_LOCK",
+              "weight": "!airborne && groundGap <= 0.8 && locomotionState != 'SLIDE' && locomotionState != 'TUMBLE' && locomotionState != 'GET_UP'"
             },
             {
               "type": "FOOT_IK",
@@ -37750,6 +38354,23 @@
                   "minWeight": 0.5,
                   "bone": "LEFT_FOOT"
                 }
+              ],
+              "contacts": [
+                {
+                  "foot": "LEFT_FOOT",
+                  "start": 0,
+                  "end": 0.75
+                },
+                {
+                  "foot": "RIGHT_FOOT",
+                  "start": 0,
+                  "end": 0.183
+                },
+                {
+                  "foot": "RIGHT_FOOT",
+                  "start": 0.867,
+                  "end": 1.417
+                }
               ]
             },
             "walk": {
@@ -37776,6 +38397,18 @@
                   "time": 0.667,
                   "minWeight": 0.5,
                   "bone": "RIGHT_FOOT"
+                }
+              ],
+              "contacts": [
+                {
+                  "foot": "LEFT_FOOT",
+                  "start": 0,
+                  "end": 0.55
+                },
+                {
+                  "foot": "RIGHT_FOOT",
+                  "start": 0.667,
+                  "end": 1.317
                 }
               ]
             },
@@ -37804,6 +38437,18 @@
                   "minWeight": 0.5,
                   "bone": "RIGHT_FOOT"
                 }
+              ],
+              "contacts": [
+                {
+                  "foot": "LEFT_FOOT",
+                  "start": 0,
+                  "end": 0.167
+                },
+                {
+                  "foot": "RIGHT_FOOT",
+                  "start": 0.467,
+                  "end": 0.633
+                }
               ]
             },
             "sprint": {
@@ -37830,6 +38475,18 @@
                   "time": 0.4,
                   "minWeight": 0.5,
                   "bone": "RIGHT_FOOT"
+                }
+              ],
+              "contacts": [
+                {
+                  "foot": "LEFT_FOOT",
+                  "start": 0.033,
+                  "end": 0.117
+                },
+                {
+                  "foot": "RIGHT_FOOT",
+                  "start": 0.4,
+                  "end": 0.483
                 }
               ]
             },
@@ -37861,6 +38518,18 @@
                   "minWeight": 0.5,
                   "bone": "RIGHT_FOOT"
                 }
+              ],
+              "contacts": [
+                {
+                  "foot": "LEFT_FOOT",
+                  "start": 0,
+                  "end": 1.133
+                },
+                {
+                  "foot": "RIGHT_FOOT",
+                  "start": 0.667,
+                  "end": 1.133
+                }
               ]
             },
             "walkStopR": {
@@ -37890,6 +38559,28 @@
                   "time": 0.667,
                   "minWeight": 0.5,
                   "bone": "LEFT_FOOT"
+                }
+              ],
+              "contacts": [
+                {
+                  "foot": "RIGHT_FOOT",
+                  "start": 0,
+                  "end": 0.317
+                },
+                {
+                  "foot": "LEFT_FOOT",
+                  "start": 0.667,
+                  "end": 1.367
+                },
+                {
+                  "foot": "RIGHT_FOOT",
+                  "start": 0.667,
+                  "end": 0.733
+                },
+                {
+                  "foot": "RIGHT_FOOT",
+                  "start": 0.9,
+                  "end": 1.367
                 }
               ]
             }
@@ -40094,6 +40785,10 @@
                   "end": 0.3
                 }
               ]
+            },
+            "tumbleStart": {
+              "importId": "ualHumanoid_gapClips",
+              "name": "Tumble_Start"
             },
             "tumbleLoop": {
               "importId": "ualHumanoid_gapClips",
@@ -42835,6 +43530,10 @@
                   "end": 0.3
                 }
               ]
+            },
+            "tumbleStart": {
+              "importId": "mpfbHumanGapClips",
+              "name": "Tumble_Start"
             },
             "tumbleLoop": {
               "importId": "mpfbHumanGapClips",
@@ -110965,7 +111664,7 @@
       "fileName": "./ualHumanoid_gapClips.glb",
       "debugData": {
         "name": "UAL humanoid gap clips",
-        "description": "Test quality: the movement clips Quaternius' Universal Animation Library lacks (walk and jog starts, starts at an angle, stops, the jog pivots, crouch turns, a running take-off, a tumble loop and getting up from the front), made by script from the library's own clips on its control rig, with root motion on root, on the library's 65-bone skeleton (no mesh). Our own work, CC0 like the library. Built by devTools/blender/buildUalHumanoid.py (gapClips; the clips in gapClips.py, the machinery in clipSynthesis.py); their source to improve by hand is ualHumanoid_gapClips.blend beside it."
+        "description": "Test quality: the movement clips Quaternius' Universal Animation Library lacks (walk and jog starts, starts at an angle, stops, the jog pivots, crouch turns, a running take-off, a tumble loop as a log roll with its start, and getting up from the front), made by script from the library's own clips on its control rig, with root motion on root, on the library's 65-bone skeleton (no mesh). Our own work, CC0 like the library. Built by devTools/blender/buildUalHumanoid.py (gapClips; the clips in gapClips.py, the machinery in clipSynthesis.py); their source to improve by hand is ualHumanoid_gapClips.blend beside it."
       },
       "optimize": {
         "budget": {
@@ -110973,12 +111672,12 @@
         }
       },
       "__sourcePath": "src/toolkit/animations/ualHumanoid/ualHumanoid_gapClips.importedAsset.json",
-      "__fileSize": 1638628,
+      "__fileSize": 1652044,
       "__sourceUrl": "/toolkit/animations/ualHumanoid/ualHumanoid_gapClips.glb",
-      "__url": "/aek-assets/toolkit/animations/ualHumanoid/ualHumanoid_gapClips.1f40f01a.glb",
+      "__url": "/aek-assets/toolkit/animations/ualHumanoid/ualHumanoid_gapClips.3eb66be6.glb",
       "__bytes": {
-        "in": 1638628,
-        "out": 492704
+        "in": 1652044,
+        "out": 490348
       },
       "__vramBytes": {
         "in": 0,
@@ -112709,6 +113408,23 @@
             "duration": 2.6,
             "frameRate": 30,
             "frames": 78,
+            "tracks": 50,
+            "rootMotion": {
+              "delta": [
+                0,
+                0,
+                0
+              ],
+              "distance": 0,
+              "speed": 0,
+              "turn": 0
+            }
+          },
+          {
+            "name": "Tumble_Start",
+            "duration": 0.4,
+            "frameRate": 30,
+            "frames": 12,
             "tracks": 50,
             "rootMotion": {
               "delta": [
@@ -123046,12 +123762,12 @@
         }
       },
       "__sourcePath": "src/toolkit/models/characters/mpfbHuman/mpfbHumanGapClips.importedAsset.json",
-      "__fileSize": 3252752,
+      "__fileSize": 3329504,
       "__sourceUrl": "/toolkit/models/characters/mpfbHuman/mpfbHumanGapClips.glb",
-      "__url": "/aek-assets/toolkit/models/characters/mpfbHuman/mpfbHumanGapClips.a48da4e0.glb",
+      "__url": "/aek-assets/toolkit/models/characters/mpfbHuman/mpfbHumanGapClips.ec21bfb6.glb",
       "__bytes": {
-        "in": 3252752,
-        "out": 556416
+        "in": 3329504,
+        "out": 554324
       },
       "__vramBytes": {
         "in": 0,
@@ -126960,6 +127676,23 @@
             "duration": 2.6,
             "frameRate": 30,
             "frames": 78,
+            "tracks": 55,
+            "rootMotion": {
+              "delta": [
+                0,
+                0,
+                0
+              ],
+              "distance": 0,
+              "speed": 0,
+              "turn": 0
+            }
+          },
+          {
+            "name": "Tumble_Start",
+            "duration": 0.4,
+            "frameRate": 30,
+            "frames": 12,
             "tracks": 55,
             "rootMotion": {
               "delta": [
@@ -132488,7 +133221,7 @@
     },
     "humanoidLocomotion": {
       "name": "Humanoid locomotion",
-      "description": "The toolkit's locomotion for a character with the humanoid roles, driven by its body. idle (its variants) holds the visual's yaw while the body turns (yaw HOLD) and turns in place past 60° of drift once the body has stopped turning (Turn90; past 135° Turn180 at once; their root turn played into the drift, yaw CLIP). move is a Phrase: a start from standing chosen by the move's angle to the visual and the speed asked (forward, 90° and 180° each side, walk or jog; the angled ones only when the body turns to its move), distance matched to the body's path; its loop a 2D blend space over the body's velocity in its facing's frame (velocityLeft, velocityForward) with the walk ring, the jog ring and the sprint at their clips' root velocities, in the sync group feet and speed matched; a stop by the planted foot and the speed when the move asks for under 0.3 m/s (targetSpeed: m/s, so the same for any maxVelocity) and the body goes mostly forward, distance matched to the body's stopDistance (a body going backward or sideways goes on in the loop, then to idle once under 0.5 m/s). A pivot (the move reversed above 2.5 m/s, the body turning to it) plays a jog pivot distance matched to the reversal. A jump starts at its take-off (running over 2.5 m/s) and runs into the air pose, which a walk-off (FALL) enters once the floor is over 0.8 m under the capsule (groundGap): a hop down a slope or off a step stays on the ground, its visual on the floor. A landing under 6.5 m/s goes back to the ground's AnimStates while the impact layer adds Jump_Land's dip from its contact, weighted by the landing's speed, after a real flight only (the Var airborne: a hop's landing doesn't dip); past 6.5 m/s it's a full hard landing, or a roll turned to the body's travel when moving. A slide (SLIDE past 0.05 s) is a Phrase laid on the ground's normal and turned to the travel, riding out the body's short falls and steps off it, then gets up (Slide_Exit, an AnimState of its own: a stop of the Phrase would play its start again at any change of the body's state); a tumble rolls with the body, and the get-up, by the side it lies on (faceUp), stands the visual upright where the body will stand (tilt UPRIGHT), at 1.5× (a move cuts it once the body is up). A crouch standing still plays Crouch_Enter at the body's crouchBlend (a phase match: the mesh crouches as fast as the capsule, and back if the crouch is let go), then the crouched idle, which holds its yaw and turns in place as idle does (Crouch_Turn90, Crouch_Turn180); standing up plays Crouch_Exit at 1 - crouchBlend (back into the crouch when a stand-up is blocked). Moving crouched is a 2D blend space like move's with the crouch ring and the crouched idle at its centre, crossed to and from move over 0.25 s by wantsCrouch (the crouch's way: isCrouching lasts until the body stands). The ground's AnimStates stand the visual on the floor the body's floor ray sees (height GROUND): the body's bounce over steps and its hops down slopes don't reach the visual. Its pose modifiers: a STRIDE_WARP takes up the speed the match's clamp leaves (past the walk, under it, a scaled visual); an ORIENTATION_WARP turns the hips and legs toward the body's move where the blend's clips travel another way, the chest keeping the facing; a FOOT_LOCK holds a foot its clip has down (the sets' contacts) where it went down; and a FOOT_IK puts the feet on the floor (on the ground or hopping, not in the air AnimStates' flight, nor sliding, tumbling or getting up) (never under it: an air pose's hanging foot at a landing), the pelvis lowered as the legs need and the planted feet turned to the floor's slope. Its clip sets are humanoidLocomotion (the UAL library: the Ækasha and UAL mannequins) and humanoidLocomotionMpfb (the MPFB human), whose foot plants are sync markers and notifies at the feet's roles (footL, footR) for footstep sounds and decals.",
+      "description": "The toolkit's locomotion for a character with the humanoid roles, driven by its body. idle (its variants) holds the visual's yaw while the body turns (yaw HOLD) and turns in place past 60° of drift once the body has stopped turning (Turn90; past 135° Turn180 at once; their root turn played into the drift, yaw CLIP). move is a Phrase: a start from standing chosen by the move's angle to the visual and the speed asked (forward, 90° and 180° each side, walk or jog; the angled ones only when the body turns to its move), distance matched to the body's path; its loop a 2D blend space over the body's velocity in its facing's frame (velocityLeft, velocityForward) with the walk ring, the jog ring and the sprint at their clips' root velocities, in the sync group feet and speed matched; a stop by the planted foot and the speed when the move asks for under 0.3 m/s (targetSpeed: m/s, so the same for any maxVelocity) and the body goes mostly forward, distance matched to the body's stopDistance (a body going backward or sideways goes on in the loop, then to idle once under 0.5 m/s). A pivot (the move reversed above 2.5 m/s, the body turning to it) plays a jog pivot distance matched to the reversal. A jump starts at its take-off (running over 2.5 m/s) and runs into the air pose, which a walk-off (FALL) enters once the floor is over 0.8 m under the capsule (groundGap): a hop down a slope or off a step stays on the ground, its visual on the floor. Once a fall is under 0.15 s from the floor the body's floor ray sees (timeToGround), the air reaches for the ground (Jump_Land up to its contact by a phase match), or braces for a tumble (Tumble_Start, from the air pose into the log roll) when the speed it will land at is past the controller's tumble speed (impactSpeed, tumbleSpeed), so the tumble starts before the impact. A landing under 6.5 m/s goes back to the ground's AnimStates while the impact layer adds Jump_Land's dip from its contact, weighted by the landing's speed, after a real flight only (the Var airborne: a hop's landing doesn't dip); past 6.5 m/s it's a full hard landing, or a roll turned to the body's travel when moving. A slide (SLIDE past 0.05 s) is a Phrase laid on the ground's normal and turned to the travel, riding out the body's short falls and steps off it, then gets up (Slide_Exit, an AnimState of its own: a stop of the Phrase would play its start again at any change of the body's state); a tumble rolls with the body (a log roll inside the capsule), and the get-up, by the side it lies on (faceUp), stands the visual upright where the body will stand (tilt UPRIGHT), at 1.5× (a move cuts it once the body is up). A crouch standing still plays Crouch_Enter at the body's crouchBlend (a phase match: the mesh crouches as fast as the capsule, and back if the crouch is let go), then the crouched idle, which holds its yaw and turns in place as idle does (Crouch_Turn90, Crouch_Turn180); standing up plays Crouch_Exit at 1 - crouchBlend (back into the crouch when a stand-up is blocked). Moving crouched is a 2D blend space like move's with the crouch ring and the crouched idle at its centre, crossed to and from move over 0.25 s by wantsCrouch (the crouch's way: isCrouching lasts until the body stands). The ground's AnimStates stand the visual on the floor the body's floor ray sees (height GROUND): the body's bounce over steps and its hops down slopes don't reach the visual. Its pose modifiers: a STRIDE_WARP takes up the speed the match's clamp leaves (past the walk, under it, a scaled visual); an ORIENTATION_WARP turns the hips and legs toward the body's move where the blend's clips travel another way, the chest keeping the facing; a FOOT_LOCK holds a foot its clip has down (the sets' contacts) where it went down; and a FOOT_IK puts the feet on the floor (on the ground or hopping, not in the air AnimStates' flight, nor sliding, tumbling or getting up) (never under it: an air pose's hanging foot at a landing), the pelvis lowered as the legs need and the planted feet turned to the floor's slope. Its clip sets are humanoidLocomotion (the UAL library: the Ækasha and UAL mannequins) and humanoidLocomotionMpfb (the MPFB human), whose foot plants are sync markers and notifies at the feet's roles (footL, footR) for footstep sounds and decals.",
       "facts": {
         "speed": {
           "type": "NUMBER"
@@ -132563,6 +133296,19 @@
           "type": "BOOL"
         },
         "groundGap": {
+          "type": "NUMBER"
+        },
+        "fallSpeed": {
+          "type": "NUMBER"
+        },
+        "timeToGround": {
+          "type": "NUMBER",
+          "default": 1000
+        },
+        "impactSpeed": {
+          "type": "NUMBER"
+        },
+        "tumbleSpeed": {
           "type": "NUMBER"
         }
       },
@@ -133091,6 +133837,23 @@
               }
             },
             {
+              "name": "landReach",
+              "motion": {
+                "slot": "jumpLand"
+              },
+              "loop": "ONCE",
+              "match": {
+                "phase": "0.053 * max(clamp(1 - timeToGround / 0.15, 0, 1), isGrounded)"
+              }
+            },
+            {
+              "name": "tumbleBrace",
+              "motion": {
+                "slot": "tumbleStart"
+              },
+              "loop": "ONCE"
+            },
+            {
               "name": "landHard",
               "motion": {
                 "slot": "jumpLand"
@@ -133366,7 +134129,7 @@
             {
               "from": "crouchMove",
               "to": "move",
-              "when": "!wantsCrouch",
+              "when": "!wantsCrouch && crouchBlend < 0.75",
               "duration": 0.25,
               "kind": "INERTIALIZE"
             },
@@ -133787,6 +134550,114 @@
               "kind": "INERTIALIZE"
             },
             {
+              "from": "air",
+              "to": "tumbleBrace",
+              "when": "timeToGround < 0.15 && impactSpeed > tumbleSpeed",
+              "duration": 0.1,
+              "kind": "INERTIALIZE",
+              "priority": 1
+            },
+            {
+              "from": "air",
+              "to": "landReach",
+              "when": "timeToGround < 0.15",
+              "duration": 0.1,
+              "kind": "INERTIALIZE",
+              "priority": 1
+            },
+            {
+              "from": "landReach",
+              "to": "roll",
+              "when": "land && landSpeed >= 6.5 && speed > 2.5",
+              "duration": 0.15,
+              "kind": "INERTIALIZE",
+              "priority": 1
+            },
+            {
+              "from": "landReach",
+              "to": "landHard",
+              "when": "land && landSpeed >= 6.5",
+              "duration": 0.1,
+              "kind": "INERTIALIZE",
+              "priority": 1
+            },
+            {
+              "from": "landReach",
+              "to": "move",
+              "when": "land && (targetSpeed > 0.3 || speed > 0.5)",
+              "duration": 0.15,
+              "kind": "INERTIALIZE",
+              "priority": 1
+            },
+            {
+              "from": "landReach",
+              "to": "idle",
+              "when": "land",
+              "duration": 0.15,
+              "kind": "INERTIALIZE",
+              "priority": 1
+            },
+            {
+              "from": "landReach",
+              "to": "idle",
+              "when": "locomotionState != 'JUMP' && locomotionState != 'FALL' && locomotionStateTime > 0.2",
+              "duration": 0.3,
+              "kind": "INERTIALIZE"
+            },
+            {
+              "from": "landReach",
+              "to": "air",
+              "when": "fallSpeed > 1 && timeToGround > 0.3",
+              "duration": 0.2,
+              "kind": "INERTIALIZE"
+            },
+            {
+              "from": "tumbleBrace",
+              "to": "roll",
+              "when": "land && landSpeed >= 6.5 && speed > 2.5",
+              "duration": 0.15,
+              "kind": "INERTIALIZE",
+              "priority": 1
+            },
+            {
+              "from": "tumbleBrace",
+              "to": "landHard",
+              "when": "land && landSpeed >= 6.5",
+              "duration": 0.1,
+              "kind": "INERTIALIZE",
+              "priority": 1
+            },
+            {
+              "from": "tumbleBrace",
+              "to": "move",
+              "when": "land && (targetSpeed > 0.3 || speed > 0.5)",
+              "duration": 0.15,
+              "kind": "INERTIALIZE",
+              "priority": 1
+            },
+            {
+              "from": "tumbleBrace",
+              "to": "idle",
+              "when": "land",
+              "duration": 0.15,
+              "kind": "INERTIALIZE",
+              "priority": 1
+            },
+            {
+              "from": "tumbleBrace",
+              "to": "idle",
+              "when": "locomotionState != 'JUMP' && locomotionState != 'FALL' && locomotionStateTime > 0.2",
+              "duration": 0.3,
+              "kind": "INERTIALIZE"
+            },
+            {
+              "from": "tumbleBrace",
+              "to": "air",
+              "when": "fallSpeed > 1 && timeToGround > 0.3",
+              "duration": 0.2,
+              "kind": "INERTIALIZE"
+            },
+            {
               "from": "jumpStart",
               "to": "roll",
               "when": "land && landSpeed >= 6.5 && speed > 2.5",
@@ -133826,6 +134697,14 @@
               "kind": "INERTIALIZE"
             },
             {
+              "from": "jumpStart",
+              "to": "tumbleBrace",
+              "when": "timeToGround < 0.15 && impactSpeed > tumbleSpeed",
+              "duration": 0.1,
+              "kind": "INERTIALIZE",
+              "priority": 1
+            },
+            {
               "from": "jumpStartRunning",
               "to": "roll",
               "when": "land && landSpeed >= 6.5 && speed > 2.5",
@@ -133863,6 +134742,14 @@
               "when": "locomotionState != 'JUMP' && locomotionState != 'FALL' && locomotionStateTime > 0.2",
               "duration": 0.3,
               "kind": "INERTIALIZE"
+            },
+            {
+              "from": "jumpStartRunning",
+              "to": "tumbleBrace",
+              "when": "timeToGround < 0.15 && impactSpeed > tumbleSpeed",
+              "duration": 0.1,
+              "kind": "INERTIALIZE",
+              "priority": 1
             },
             {
               "from": "jumpStart",
@@ -134035,7 +134922,8 @@
           }
         },
         {
-          "type": "FOOT_LOCK"
+          "type": "FOOT_LOCK",
+          "weight": "!airborne && groundGap <= 0.8 && locomotionState != 'SLIDE' && locomotionState != 'TUMBLE' && locomotionState != 'GET_UP'"
         },
         {
           "type": "FOOT_IK",
@@ -134159,6 +135047,23 @@
               "minWeight": 0.5,
               "bone": "LEFT_FOOT"
             }
+          ],
+          "contacts": [
+            {
+              "foot": "LEFT_FOOT",
+              "start": 0,
+              "end": 0.75
+            },
+            {
+              "foot": "RIGHT_FOOT",
+              "start": 0,
+              "end": 0.183
+            },
+            {
+              "foot": "RIGHT_FOOT",
+              "start": 0.867,
+              "end": 1.417
+            }
           ]
         },
         "walk": {
@@ -134185,6 +135090,18 @@
               "time": 0.667,
               "minWeight": 0.5,
               "bone": "RIGHT_FOOT"
+            }
+          ],
+          "contacts": [
+            {
+              "foot": "LEFT_FOOT",
+              "start": 0,
+              "end": 0.55
+            },
+            {
+              "foot": "RIGHT_FOOT",
+              "start": 0.667,
+              "end": 1.317
             }
           ]
         },
@@ -134213,6 +135130,18 @@
               "minWeight": 0.5,
               "bone": "RIGHT_FOOT"
             }
+          ],
+          "contacts": [
+            {
+              "foot": "LEFT_FOOT",
+              "start": 0,
+              "end": 0.167
+            },
+            {
+              "foot": "RIGHT_FOOT",
+              "start": 0.467,
+              "end": 0.633
+            }
           ]
         },
         "sprint": {
@@ -134239,6 +135168,18 @@
               "time": 0.4,
               "minWeight": 0.5,
               "bone": "RIGHT_FOOT"
+            }
+          ],
+          "contacts": [
+            {
+              "foot": "LEFT_FOOT",
+              "start": 0.033,
+              "end": 0.117
+            },
+            {
+              "foot": "RIGHT_FOOT",
+              "start": 0.4,
+              "end": 0.483
             }
           ]
         },
@@ -134270,6 +135211,18 @@
               "minWeight": 0.5,
               "bone": "RIGHT_FOOT"
             }
+          ],
+          "contacts": [
+            {
+              "foot": "LEFT_FOOT",
+              "start": 0,
+              "end": 1.133
+            },
+            {
+              "foot": "RIGHT_FOOT",
+              "start": 0.667,
+              "end": 1.133
+            }
           ]
         },
         "walkStopR": {
@@ -134299,6 +135252,28 @@
               "time": 0.667,
               "minWeight": 0.5,
               "bone": "LEFT_FOOT"
+            }
+          ],
+          "contacts": [
+            {
+              "foot": "RIGHT_FOOT",
+              "start": 0,
+              "end": 0.317
+            },
+            {
+              "foot": "LEFT_FOOT",
+              "start": 0.667,
+              "end": 1.367
+            },
+            {
+              "foot": "RIGHT_FOOT",
+              "start": 0.667,
+              "end": 0.733
+            },
+            {
+              "foot": "RIGHT_FOOT",
+              "start": 0.9,
+              "end": 1.367
             }
           ]
         }
@@ -136503,6 +137478,10 @@
               "end": 0.3
             }
           ]
+        },
+        "tumbleStart": {
+          "importId": "ualHumanoid_gapClips",
+          "name": "Tumble_Start"
         },
         "tumbleLoop": {
           "importId": "ualHumanoid_gapClips",
@@ -139244,6 +140223,10 @@
               "end": 0.3
             }
           ]
+        },
+        "tumbleStart": {
+          "importId": "mpfbHumanGapClips",
+          "name": "Tumble_Start"
         },
         "tumbleLoop": {
           "importId": "mpfbHumanGapClips",

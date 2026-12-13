@@ -13,6 +13,7 @@ import {
   type CompiledAnimTransition,
 } from '../graph/AnimGraphCompile';
 import {
+  ANIM_MODIFIER,
   ACTIVE_STATES,
   ANIM_VALUE_KIND,
   DRIFT,
@@ -23,7 +24,6 @@ import {
   type AnimGraphInstance,
   type AnimLayerInstance,
 } from '../graph/AnimGraphSeam';
-import { ANIM_MODIFIER } from '../graph/PoseModifierCompile';
 import { INERTIA_INPUT, isInertializing } from '../graph/Inertialization';
 import { getSyncMarker } from '../graph/SyncGroups';
 import type { EventRecord } from '../../../kernel/events/debug/_dbg__EventRecorder';

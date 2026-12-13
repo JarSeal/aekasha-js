@@ -87,6 +87,41 @@
       "id": "animationShowcaseRampTopGeo",
       "type": "BOX",
       "params": { "width": 0.5, "height": 3, "depth": 3 }
+    },
+    {
+      "id": "animationShowcaseHillSlopeGeo",
+      "type": "BOX",
+      "params": { "width": 1.893, "height": 0.5, "depth": 2 }
+    },
+    {
+      "id": "animationShowcaseHillTopGeo",
+      "type": "BOX",
+      "params": { "width": 1.2, "height": 0.8, "depth": 2 }
+    },
+    {
+      "id": "animationShowcaseHillStep1Geo",
+      "type": "BOX",
+      "params": { "width": 0.4, "height": 0.6, "depth": 2 }
+    },
+    {
+      "id": "animationShowcaseHillStep2Geo",
+      "type": "BOX",
+      "params": { "width": 0.4, "height": 0.4, "depth": 2 }
+    },
+    {
+      "id": "animationShowcaseHillStep3Geo",
+      "type": "BOX",
+      "params": { "width": 0.4, "height": 0.2, "depth": 2 }
+    },
+    {
+      "id": "animationShowcaseRoofGeo",
+      "type": "BOX",
+      "params": { "width": 1.5, "height": 0.15, "depth": 1.3 }
+    },
+    {
+      "id": "animationShowcaseRoofWallGeo",
+      "type": "BOX",
+      "params": { "width": 1.5, "height": 1.6, "depth": 0.2 }
     }
   ],
   "materials": [
@@ -184,6 +219,186 @@
         "castShadow": true,
         "receiveShadow": true,
         "position": { "x": -13.75, "y": 1.5, "z": 24 },
+        "physics": { "colliders": [{ "type": "BOX" }] }
+      }
+    },
+    {
+      "props": {
+        "appId": "animationShowcaseHillSlopeRight",
+        "geo": "animationShowcaseHillSlopeGeo",
+        "mat": "triplanarGrid",
+        "castShadow": true,
+        "receiveShadow": true,
+        "position": { "x": 6.9635, "y": 0.1734, "z": 17 },
+        "rotation": { "x": 0, "y": 0, "z": 0.436332 },
+        "physics": { "colliders": [{ "type": "BOX" }] }
+      }
+    },
+    {
+      "props": {
+        "appId": "animationShowcaseHillTopRight",
+        "geo": "animationShowcaseHillTopGeo",
+        "mat": "triplanarGrid",
+        "castShadow": true,
+        "receiveShadow": true,
+        "position": { "x": 8.3156, "y": 0.4, "z": 17 },
+        "physics": {
+          "body": { "rigidType": "FIXED", "userData": { "isStairs": true } },
+          "colliders": [{ "type": "BOX" }]
+        }
+      }
+    },
+    {
+      "props": {
+        "appId": "animationShowcaseHillStep1Right",
+        "geo": "animationShowcaseHillStep1Geo",
+        "mat": "triplanarGrid",
+        "castShadow": true,
+        "receiveShadow": true,
+        "position": { "x": 9.1156, "y": 0.3, "z": 17 },
+        "physics": {
+          "body": { "rigidType": "FIXED", "userData": { "isStairs": true } },
+          "colliders": [{ "type": "BOX" }]
+        }
+      }
+    },
+    {
+      "props": {
+        "appId": "animationShowcaseHillStep2Right",
+        "geo": "animationShowcaseHillStep2Geo",
+        "mat": "triplanarGrid",
+        "castShadow": true,
+        "receiveShadow": true,
+        "position": { "x": 9.5156, "y": 0.2, "z": 17 },
+        "physics": {
+          "body": { "rigidType": "FIXED", "userData": { "isStairs": true } },
+          "colliders": [{ "type": "BOX" }]
+        }
+      }
+    },
+    {
+      "props": {
+        "appId": "animationShowcaseHillStep3Right",
+        "geo": "animationShowcaseHillStep3Geo",
+        "mat": "triplanarGrid",
+        "castShadow": true,
+        "receiveShadow": true,
+        "position": { "x": 9.9156, "y": 0.1, "z": 17 },
+        "physics": {
+          "body": { "rigidType": "FIXED", "userData": { "isStairs": true } },
+          "colliders": [{ "type": "BOX" }]
+        }
+      }
+    },
+    {
+      "props": {
+        "appId": "animationShowcaseRoofRight",
+        "geo": "animationShowcaseRoofGeo",
+        "mat": "triplanarGrid",
+        "castShadow": true,
+        "receiveShadow": true,
+        "position": { "x": 8.75, "y": 1.525, "z": 13.95 },
+        "physics": { "colliders": [{ "type": "BOX" }] }
+      }
+    },
+    {
+      "props": {
+        "appId": "animationShowcaseRoofWallRight",
+        "geo": "animationShowcaseRoofWallGeo",
+        "mat": "triplanarGrid",
+        "castShadow": true,
+        "receiveShadow": true,
+        "position": { "x": 8.75, "y": 0.8, "z": 13.2 },
+        "physics": { "colliders": [{ "type": "BOX" }] }
+      }
+    },
+    {
+      "props": {
+        "appId": "animationShowcaseHillSlopeLeft",
+        "geo": "animationShowcaseHillSlopeGeo",
+        "mat": "triplanarGrid",
+        "castShadow": true,
+        "receiveShadow": true,
+        "position": { "x": -6.9635, "y": 0.1734, "z": 17 },
+        "rotation": { "x": 0, "y": 0, "z": -0.436332 },
+        "physics": { "colliders": [{ "type": "BOX" }] }
+      }
+    },
+    {
+      "props": {
+        "appId": "animationShowcaseHillTopLeft",
+        "geo": "animationShowcaseHillTopGeo",
+        "mat": "triplanarGrid",
+        "castShadow": true,
+        "receiveShadow": true,
+        "position": { "x": -8.3156, "y": 0.4, "z": 17 },
+        "physics": {
+          "body": { "rigidType": "FIXED", "userData": { "isStairs": true } },
+          "colliders": [{ "type": "BOX" }]
+        }
+      }
+    },
+    {
+      "props": {
+        "appId": "animationShowcaseHillStep1Left",
+        "geo": "animationShowcaseHillStep1Geo",
+        "mat": "triplanarGrid",
+        "castShadow": true,
+        "receiveShadow": true,
+        "position": { "x": -9.1156, "y": 0.3, "z": 17 },
+        "physics": {
+          "body": { "rigidType": "FIXED", "userData": { "isStairs": true } },
+          "colliders": [{ "type": "BOX" }]
+        }
+      }
+    },
+    {
+      "props": {
+        "appId": "animationShowcaseHillStep2Left",
+        "geo": "animationShowcaseHillStep2Geo",
+        "mat": "triplanarGrid",
+        "castShadow": true,
+        "receiveShadow": true,
+        "position": { "x": -9.5156, "y": 0.2, "z": 17 },
+        "physics": {
+          "body": { "rigidType": "FIXED", "userData": { "isStairs": true } },
+          "colliders": [{ "type": "BOX" }]
+        }
+      }
+    },
+    {
+      "props": {
+        "appId": "animationShowcaseHillStep3Left",
+        "geo": "animationShowcaseHillStep3Geo",
+        "mat": "triplanarGrid",
+        "castShadow": true,
+        "receiveShadow": true,
+        "position": { "x": -9.9156, "y": 0.1, "z": 17 },
+        "physics": {
+          "body": { "rigidType": "FIXED", "userData": { "isStairs": true } },
+          "colliders": [{ "type": "BOX" }]
+        }
+      }
+    },
+    {
+      "props": {
+        "appId": "animationShowcaseRoofLeft",
+        "geo": "animationShowcaseRoofGeo",
+        "mat": "triplanarGrid",
+        "castShadow": true,
+        "receiveShadow": true,
+        "position": { "x": -8.75, "y": 1.525, "z": 13.95 },
+        "physics": { "colliders": [{ "type": "BOX" }] }
+      }
+    },
+    {
+      "props": {
+        "appId": "animationShowcaseRoofWallLeft",
+        "geo": "animationShowcaseRoofWallGeo",
+        "mat": "triplanarGrid",
+        "castShadow": true,
+        "receiveShadow": true,
+        "position": { "x": -8.75, "y": 0.8, "z": 13.2 },
         "physics": { "colliders": [{ "type": "BOX" }] }
       }
     }
