@@ -14,7 +14,8 @@
 //   centre less the radius along the normal.
 // The move written is the place's (blended from the mount's) less the tilt × the mount's place,
 // since the presentation turns the mount's place by the tilt (`AnimationEvaluate.ts`'
-// `writePresentation`). Runs after the base layer's rows and sample (the AnimState they left, its
+// `writePresentation`), kept in the drift's `MOVE_X`-`MOVE_Z`: the presentation's move is it + the
+// drift's height's (`RootHeight.ts`). Runs after the base layer's rows and sample (the AnimState they left, its
 // clip's time as sampled), so a get-up's row tilts the visual in its own frame; the drift's yaw
 // (`updateDrift`) brought the root's world matrix up to date before. No double crosses a call: the
 // maths goes through this module's scratch arrays.
@@ -268,8 +269,11 @@ export const updateTilt = (data: AnimationData, instance: AnimGraphInstance) => 
   values[PRESENTATION.TILT_Z] = q[SCRATCH + 2];
   values[PRESENTATION.TILT_W] = q[SCRATCH + 3];
   const rest = 1 - weight;
-  values[PRESENTATION.DRIFT_X] = drift[DRIFT.PLACE_X] * weight + mx * rest - q[V];
-  values[PRESENTATION.DRIFT_Y] = drift[DRIFT.PLACE_Y] * weight + my * rest - q[V + 1];
-  values[PRESENTATION.DRIFT_Z] = drift[DRIFT.PLACE_Z] * weight + mz * rest - q[V + 2];
+  drift[DRIFT.MOVE_X] = drift[DRIFT.PLACE_X] * weight + mx * rest - q[V];
+  drift[DRIFT.MOVE_Y] = drift[DRIFT.PLACE_Y] * weight + my * rest - q[V + 1];
+  drift[DRIFT.MOVE_Z] = drift[DRIFT.PLACE_Z] * weight + mz * rest - q[V + 2];
+  values[PRESENTATION.DRIFT_X] = drift[DRIFT.MOVE_X] + drift[DRIFT.HEIGHT_X];
+  values[PRESENTATION.DRIFT_Y] = drift[DRIFT.MOVE_Y] + drift[DRIFT.HEIGHT_Y];
+  values[PRESENTATION.DRIFT_Z] = drift[DRIFT.MOVE_Z] + drift[DRIFT.HEIGHT_Z];
   presentation.dirty = true;
 };

@@ -13,20 +13,10 @@
 //   clips' (their root motion's directions by their weights), up to its
 //   largest turn, × the moving clips' share, the spine bones turned back in even steps so the last
 //   keeps its rotation in the root's space: the chest keeps the facing.
-// - `FOOT_LOCK` (p385 L32, L33): a foot its layer's clips have down (their contacts, by the
-//   AnimStates' and blend weights: the planted share) held where it was shown in the world when the
-//   share reached 0.5, the leg solved to it each frame as `STRIDE_WARP` solves its feet (the pelvis
-//   lowered past the leg's reach); released when the share falls under 0.5 or the pose's foot gets
-//   `maxDistance` from it (then it waits for the share to fall), blending back to the pose over
-//   `blendTime`. Its locks are in the world, the visual's world transform composed from the root's
-//   world matrix and the presentation (written after the pose: `writePresentationTransform`), so a
-//   held foot stays put while the body moves on or the drift turns the visual. The one modifier
-//   with memory (`AnimModifierInstance.state`): a settle, weight 0 or a teleport drops it.
+// - `FOOT_LOCK` and `FOOT_IK` (p385 L33, L34): `FootModifiers.ts`.
 // The direction a `STRIDE_WARP` scales along is the clips' turned by the `ORIENTATION_WARP`s before
 // it, so the two go in either order. Nothing allocates, and no double crosses a call (each
 // modifier's weight and results go through its `values`).
-import { presentationTransform, writePresentationTransform } from '../AnimationEvaluate';
-import { PLAYBACK } from '../AnimationPlayer';
 import type { AnimationData, AnimationRig } from '../AnimationTypes';
 import { ANIM_YAW } from './AnimGraphCompile';
 import {
@@ -38,15 +28,19 @@ import {
 } from './AnimGraphSeam';
 import type { CompiledAnimGraph } from './AnimGraphCompile';
 import type { BoneRoleMap } from './AnimGraphTypes';
-import { MESH_FLOATS, solveTwoBone, writeChainMesh, writeLocalRotation } from './PoseMath';
+import { applyFootIk, applyFootLock, createFootModifierState } from './FootModifiers';
+import {
+  LEG_DROP,
+  legDrop,
+  lowerBone,
+  MESH_FLOATS,
+  solveTwoBone,
+  writeChainMesh,
+  writeLegDrop,
+  writeLocalRotation,
+} from './PoseMath';
 import { ANIM_MODIFIER, ANIM_MODIFIER_ROLES } from './PoseModifierCompile';
-import { SYNC_NUMBER, syncNumbers } from './SyncGroups';
 
-const TRS_FLOATS = 10;
-/** How far a warped leg may straighten, of its length, before the pelvis lowers */
-const REACH = 0.98;
-/** The pelvis lowers at most this much of the shorter leg's length */
-const MAX_PELVIS_DROP = 0.2;
 /** Clips whose directions' weighted sum is shorter than this have no direction (an idle) */
 const MIN_SHARE = 1e-3;
 /** A move slower than this (m/s) has no direction */
@@ -54,19 +48,6 @@ const MIN_MOVE = 0.05;
 /** A clip turning this much (radians, 1°) in a `CLIP` AnimState turns the visual, not its travel:
  * the drift's own threshold (`RootDrift.ts`) */
 const MIN_CLIP_TURN = Math.PI / 180;
-/** A foot's planted share it locks at (and lets go under) */
-const LOCK_SHARE = 0.5;
-/** A root moving farther in a frame (metres) teleported: the locks dropped */
-const TELEPORT = 1;
-
-/** A `FOOT_LOCK`'s `state`: per foot (the left's, then the right's at `SIDE`) its lock in the
- * world, its weight (1 held, falling as it blends back), whether it's held (1) and whether it
- * waits for the share to fall before it locks again (1: let go past `maxDistance`); then the
- * root's world position last frame and whether there was one */
-const LOCK = { X: 0, Y: 1, Z: 2, WEIGHT: 3, HELD: 4, WAITS: 5, SIDE: 6 } as const;
-const LOCK_ROOT = 12;
-const LOCK_HAS_ROOT = 15;
-const LOCK_STATE_COUNT = 16;
 
 /** The doubles the modifiers pass between their steps */
 const NUMBER = {
@@ -78,18 +59,12 @@ const NUMBER = {
   /** The stride's direction on the ground, a unit vector: x, z */
   STRIDE_X: 3,
   STRIDE_Z: 4,
-  /** How far the pelvis lowers */
-  DROP: 5,
 } as const;
-const numbers = new Float64Array(6);
+const numbers = new Float64Array(5);
 /** The feet's targets, the left's then the right's */
 const targets = new Float64Array(6);
 /** A bone's rotation turned about the root's up (the angle in at `[3]`) */
 const turned = new Float64Array(4);
-/** The visual's transform in the world (the root's world matrix × the presentation), a 3 × 3
- * column-major then its translation, and its inverse */
-const frame = new Float64Array(12);
-const inverse = new Float64Array(12);
 
 // --- The attach ---
 
@@ -113,11 +88,18 @@ const listChain = (parents: Int16Array, bones: Int16Array) => {
  * one before */
 const getOrderProblem = (typeName: string, parents: Int16Array, bones: Int16Array) => {
   const below = (bone: number, ancestor: number) => bone < 0 || isBelow(parents, bone, ancestor);
-  if (typeName === 'STRIDE_WARP' || typeName === 'FOOT_LOCK') {
+  if (typeName === 'STRIDE_WARP' || typeName === 'FOOT_LOCK' || typeName === 'FOOT_IK') {
     for (let side = 0; side < 2; side++) {
       const [upper, lower, foot] = bones.subarray(1 + side * 3, 4 + side * 3);
-      if (!below(upper, bones[0]) || !below(lower, upper) || !below(foot, lower)) {
-        return `the ${side ? 'right' : 'left'} leg's upper leg, lower leg and foot aren't each below the one before (from the hips)`;
+      // A `FOOT_IK`'s toes after the legs, when the rig has them
+      const toes = bones.length > 7 ? bones[7 + side] : -1;
+      if (
+        !below(upper, bones[0]) ||
+        !below(lower, upper) ||
+        !below(foot, lower) ||
+        !below(toes, foot)
+      ) {
+        return `the ${side ? 'right' : 'left'} leg's upper leg, lower leg, foot and toes aren't each below the one before (from the hips)`;
       }
     }
   } else {
@@ -172,10 +154,23 @@ export const createPoseModifiers = (
       bones,
       chain: listChain(parents, bones),
       values: new Float64Array(MODIFIER_VALUE_COUNT),
-      state: modifier.type === ANIM_MODIFIER.FOOT_LOCK ? new Float64Array(LOCK_STATE_COUNT) : null,
+      state: createFootModifierState(modifier.type),
+      rest: null,
     };
   });
   if (problems.length) return problems.join('; ');
+  // A `FOOT_IK`'s feet's and toes' heights in the rest pose
+  const restMesh = new Float64Array(parents.length * MESH_FLOATS);
+  for (let m = 0; m < modifiers.length; m++) {
+    const { modifier, bones, chain } = modifiers[m];
+    if (modifier.type !== ANIM_MODIFIER.FOOT_IK) continue;
+    writeChainMesh(rig.restTRS, parents, chain, restMesh);
+    const height = (bone: number) => (bone < 0 ? NaN : restMesh[bone * MESH_FLOATS + 5]);
+    modifiers[m] = {
+      ...modifiers[m],
+      rest: Float64Array.of(height(bones[3]), height(bones[6]), height(bones[7]), height(bones[8])),
+    };
+  }
   const mesh = modifiers.length ? new Float64Array(parents.length * MESH_FLOATS) : null;
   return { modifiers, mesh };
 };
@@ -231,67 +226,6 @@ const writeLegTarget = (
   targets[to + 2] = mesh[c + 2] + along * dz;
 };
 
-/** The pelvis' drop a leg needs to reach its target (at `targets[to]`) into `numbers[DROP]`, the
- * larger of it and what's there: its reach its length × `REACH`, or its stretch now if more */
-const writeLegDrop = (mesh: Float64Array, bones: Int16Array, side: number, to: number) => {
-  const a = bones[1 + side * 3] * MESH_FLOATS + 4;
-  const b = bones[2 + side * 3] * MESH_FLOATS + 4;
-  const c = bones[3 + side * 3] * MESH_FLOATS + 4;
-  const cx = mesh[c];
-  const cy = mesh[c + 1];
-  const cz = mesh[c + 2];
-  const tx = targets[to];
-  const ty = targets[to + 1];
-  const tz = targets[to + 2];
-  const abx = mesh[b] - mesh[a];
-  const aby = mesh[b + 1] - mesh[a + 1];
-  const abz = mesh[b + 2] - mesh[a + 2];
-  const bcx = cx - mesh[b];
-  const bcy = cy - mesh[b + 1];
-  const bcz = cz - mesh[b + 2];
-  const acx = cx - mesh[a];
-  const acy = cy - mesh[a + 1];
-  const acz = cz - mesh[a + 2];
-  const length =
-    Math.sqrt(abx * abx + aby * aby + abz * abz) + Math.sqrt(bcx * bcx + bcy * bcy + bcz * bcz);
-  const stretch = Math.sqrt(acx * acx + acy * acy + acz * acz);
-  const reach = stretch > length * REACH ? stretch : length * REACH;
-  const vx = tx - mesh[a];
-  const vy = ty - mesh[a + 1];
-  const vz = tz - mesh[a + 2];
-  const ground = vx * vx + vz * vz;
-  if (ground + vy * vy <= reach * reach) return;
-  // The hip lowered until the target is at its reach (to the target's height past its reach)
-  let drop = ground < reach * reach ? -vy - Math.sqrt(reach * reach - ground) : -vy;
-  const limit = length * MAX_PELVIS_DROP;
-  if (drop > limit) drop = limit;
-  if (drop > numbers[NUMBER.DROP]) numbers[NUMBER.DROP] = drop;
-};
-
-/** Lowers a bone by `numbers[DROP]` in the root's space (its local translation through its
- * parent's rotation and scale) */
-const lowerBone = (pose: Float32Array, parents: Int16Array, mesh: Float64Array, bone: number) => {
-  const drop = numbers[NUMBER.DROP];
-  const p = bone * TRS_FLOATS;
-  const parent = parents[bone];
-  if (parent < 0) {
-    pose[p + 1] -= drop;
-    return;
-  }
-  // (0, -drop, 0) turned by the parent's rotation's inverse, over its scale
-  const o = parent * MESH_FLOATS;
-  const qx = -mesh[o];
-  const qy = -mesh[o + 1];
-  const qz = -mesh[o + 2];
-  const qw = mesh[o + 3];
-  const ty = -drop / mesh[o + 7];
-  const cx = 2 * (-qz * ty);
-  const cz = 2 * (qx * ty);
-  pose[p] += qw * cx + qy * cz;
-  pose[p + 1] += ty + qz * cx - qx * cz;
-  pose[p + 2] += qw * cz - qy * cx;
-};
-
 const applyStrideWarp = (
   instance: AnimGraphInstance,
   modifier: AnimModifierInstance,
@@ -322,12 +256,13 @@ const applyStrideWarp = (
   numbers[NUMBER.STRIDE_Z] = dz * cos - dx * sin;
 
   writeChainMesh(pose, parents, chain, mesh);
-  numbers[NUMBER.DROP] = 0;
+  legDrop[LEG_DROP.DROP] = 0;
+  legDrop[LEG_DROP.CAP] = 0;
   writeLegTarget(mesh, bones, 0, values, 0);
   writeLegTarget(mesh, bones, 1, values, 3);
-  writeLegDrop(mesh, bones, 0, 0);
-  writeLegDrop(mesh, bones, 1, 3);
-  const drop = numbers[NUMBER.DROP];
+  writeLegDrop(mesh, bones, 0, targets, 0);
+  writeLegDrop(mesh, bones, 1, targets, 3);
+  const drop = legDrop[LEG_DROP.DROP];
   if (drop > 0) {
     values[MODIFIER_VALUE.PELVIS_DROP] = drop;
     lowerBone(pose, parents, mesh, bones[0]);
@@ -411,245 +346,6 @@ const applyOrientationWarp = (
   }
 };
 
-/** The visual's transform in the world into `frame` (the root's world matrix × the presentation's
- * transform in the root, the root's alone without one) and its inverse into `inverse` */
-const writeVisualFrame = (data: AnimationData) => {
-  const { root, presentation } = data;
-  root.updateWorldMatrix(true, false);
-  const e = root.matrixWorld.elements;
-  if (presentation) {
-    writePresentationTransform(presentation.values);
-    const p = presentationTransform;
-    const qx = p[3];
-    const qy = p[4];
-    const qz = p[5];
-    const qw = p[6];
-    const s = p[7];
-    // The presentation's rotation × its scale, column by column
-    const r0 = (1 - 2 * (qy * qy + qz * qz)) * s;
-    const r1 = 2 * (qx * qy + qw * qz) * s;
-    const r2 = 2 * (qx * qz - qw * qy) * s;
-    const r3 = 2 * (qx * qy - qw * qz) * s;
-    const r4 = (1 - 2 * (qx * qx + qz * qz)) * s;
-    const r5 = 2 * (qy * qz + qw * qx) * s;
-    const r6 = 2 * (qx * qz + qw * qy) * s;
-    const r7 = 2 * (qy * qz - qw * qx) * s;
-    const r8 = (1 - 2 * (qx * qx + qy * qy)) * s;
-    for (let row = 0; row < 3; row++) {
-      const a = e[row];
-      const b = e[row + 4];
-      const c = e[row + 8];
-      frame[row] = a * r0 + b * r1 + c * r2;
-      frame[row + 3] = a * r3 + b * r4 + c * r5;
-      frame[row + 6] = a * r6 + b * r7 + c * r8;
-      frame[row + 9] = a * p[0] + b * p[1] + c * p[2] + e[row + 12];
-    }
-  } else {
-    for (let row = 0; row < 3; row++) {
-      frame[row] = e[row];
-      frame[row + 3] = e[row + 4];
-      frame[row + 6] = e[row + 8];
-      frame[row + 9] = e[row + 12];
-    }
-  }
-  // The 3 × 3's inverse by its cofactors, then the translation taken back through it
-  // Row by row: a b c / d f g / h i j
-  const a = frame[0];
-  const b = frame[3];
-  const c = frame[6];
-  const d = frame[1];
-  const f = frame[4];
-  const g = frame[7];
-  const h = frame[2];
-  const i = frame[5];
-  const j = frame[8];
-  const c00 = f * j - g * i;
-  const c01 = g * h - d * j;
-  const c02 = d * i - f * h;
-  const det = a * c00 + b * c01 + c * c02;
-  const k = det !== 0 ? 1 / det : 0;
-  inverse[0] = c00 * k;
-  inverse[1] = c01 * k;
-  inverse[2] = c02 * k;
-  inverse[3] = (c * i - b * j) * k;
-  inverse[4] = (a * j - c * h) * k;
-  inverse[5] = (b * h - a * i) * k;
-  inverse[6] = (b * g - c * f) * k;
-  inverse[7] = (c * d - a * g) * k;
-  inverse[8] = (a * f - b * d) * k;
-  const tx = frame[9];
-  const ty = frame[10];
-  const tz = frame[11];
-  for (let row = 0; row < 3; row++) {
-    inverse[row + 9] = -(inverse[row] * tx + inverse[row + 3] * ty + inverse[row + 6] * tz);
-  }
-};
-
-/** Whether a clip time is inside a contact (a loop's across its end when it ends before it
- * starts) */
-const isInContact = (time: number, start: number, end: number) =>
-  start <= end ? time >= start && time <= end : time >= start || time <= end;
-
-/** Each foot's planted share into the modifier's `values`: the weights (AnimState × blend) of the
- * layer's active clips whose time is inside one of the foot's contacts, each clip once a foot */
-const writeFootShares = (instance: AnimGraphInstance, modifier: AnimModifierInstance) => {
-  const { values, bones } = modifier;
-  const layer = instance.layers[modifier.modifier.layer];
-  const footL = bones[3];
-  const footR = bones[6];
-  let left = 0;
-  let right = 0;
-  for (let k = 0; k < layer.activeCount; k++) {
-    const state = layer.activeStates[k];
-    const weight = layer.activeWeights[k];
-    const playbacks = layer.playbacks[state];
-    const pointWeights = layer.pointWeights[state];
-    for (let i = 0; i < playbacks.length; i++) {
-      const contacts = playbacks[i].contacts;
-      if (!contacts) continue;
-      const time = playbacks[i].values[PLAYBACK.TIME];
-      const { bones: feet, starts, ends } = contacts;
-      let isLeft = false;
-      let isRight = false;
-      for (let c = 0; c < feet.length; c++) {
-        if (!isInContact(time, starts[c], ends[c])) continue;
-        if (feet[c] === footL) isLeft = true;
-        else if (feet[c] === footR) isRight = true;
-      }
-      const share = weight * pointWeights[i];
-      if (isLeft) left += share;
-      if (isRight) right += share;
-    }
-  }
-  values[MODIFIER_VALUE.FOOT_SHARE] = left;
-  values[MODIFIER_VALUE.FOOT_SHARE + MODIFIER_VALUE.FOOT_SIDE] = right;
-};
-
-/** A foot's lock this frame: held, let go or locked (in `state` at `o`), and its target in the
- * root's space into `targets` at `to` (the pose's foot, or toward the lock by its weight × the
- * modifier's); whether its leg needs a solve */
-const updateFootLock = (
-  modifier: AnimModifierInstance,
-  mesh: Float64Array,
-  side: number,
-  dt: number
-) => {
-  const { values, bones } = modifier;
-  const state = modifier.state!;
-  const o = side * LOCK.SIDE;
-  const v = side * MODIFIER_VALUE.FOOT_SIDE;
-  const c = bones[3 + side * 3] * MESH_FLOATS + 4;
-  const px = mesh[c];
-  const py = mesh[c + 1];
-  const pz = mesh[c + 2];
-  // The pose's foot in the world
-  const wx = frame[0] * px + frame[3] * py + frame[6] * pz + frame[9];
-  const wy = frame[1] * px + frame[4] * py + frame[7] * pz + frame[10];
-  const wz = frame[2] * px + frame[5] * py + frame[8] * pz + frame[11];
-  const share = values[MODIFIER_VALUE.FOOT_SHARE + v];
-  const weight = values[MODIFIER_VALUE.WEIGHT];
-  let dx = state[o + LOCK.X] - wx;
-  let dy = state[o + LOCK.Y] - wy;
-  let dz = state[o + LOCK.Z] - wz;
-  if (state[o + LOCK.HELD]) {
-    if (share < LOCK_SHARE) {
-      state[o + LOCK.HELD] = 0;
-    } else if (dx * dx + dy * dy + dz * dz > modifier.modifier.maxDistance ** 2) {
-      state[o + LOCK.HELD] = 0;
-      state[o + LOCK.WAITS] = 1;
-    }
-  }
-  if (!state[o + LOCK.HELD]) {
-    if (state[o + LOCK.WAITS] && share < LOCK_SHARE) state[o + LOCK.WAITS] = 0;
-    if (!state[o + LOCK.WAITS] && share >= LOCK_SHARE) {
-      // Locked where the foot shows: the pose's, or toward a lock still blending back
-      const shown = state[o + LOCK.WEIGHT] * weight;
-      state[o + LOCK.X] = wx + dx * shown;
-      state[o + LOCK.Y] = wy + dy * shown;
-      state[o + LOCK.Z] = wz + dz * shown;
-      state[o + LOCK.WEIGHT] = 1;
-      state[o + LOCK.HELD] = 1;
-      dx *= shown;
-      dy *= shown;
-      dz *= shown;
-    } else {
-      const blendTime = modifier.modifier.blendTime;
-      const fall = blendTime > 0 ? dt / blendTime : 1;
-      const left = state[o + LOCK.WEIGHT] - fall;
-      state[o + LOCK.WEIGHT] = left > 0 ? left : 0;
-    }
-  }
-  const lockWeight = state[o + LOCK.WEIGHT];
-  values[MODIFIER_VALUE.FOOT_LOCK + v] = lockWeight;
-  values[MODIFIER_VALUE.FOOT_STRETCH + v] = state[o + LOCK.HELD]
-    ? Math.sqrt(dx * dx + dy * dy + dz * dz)
-    : 0;
-  const to = side * 3;
-  const applied = lockWeight * weight;
-  if (!(applied > 0)) {
-    targets[to] = px;
-    targets[to + 1] = py;
-    targets[to + 2] = pz;
-    return false;
-  }
-  // Toward the lock, back in the root's space
-  const tx = wx + (state[o + LOCK.X] - wx) * applied;
-  const ty = wy + (state[o + LOCK.Y] - wy) * applied;
-  const tz = wz + (state[o + LOCK.Z] - wz) * applied;
-  targets[to] = inverse[0] * tx + inverse[3] * ty + inverse[6] * tz + inverse[9];
-  targets[to + 1] = inverse[1] * tx + inverse[4] * ty + inverse[7] * tz + inverse[10];
-  targets[to + 2] = inverse[2] * tx + inverse[5] * ty + inverse[8] * tz + inverse[11];
-  return true;
-};
-
-const applyFootLock = (
-  data: AnimationData,
-  instance: AnimGraphInstance,
-  modifier: AnimModifierInstance,
-  mesh: Float64Array
-) => {
-  const { values, bones, chain } = modifier;
-  const state = modifier.state!;
-  const { pose } = data;
-  const { parents } = data.rig;
-  writeVisualFrame(data);
-  // A teleport (the root over TELEPORT in a frame) drops the locks
-  const e = data.root.matrixWorld.elements;
-  const mx = e[12] - state[LOCK_ROOT];
-  const my = e[13] - state[LOCK_ROOT + 1];
-  const mz = e[14] - state[LOCK_ROOT + 2];
-  if (state[LOCK_HAS_ROOT] && mx * mx + my * my + mz * mz > TELEPORT * TELEPORT) state.fill(0);
-  state[LOCK_ROOT] = e[12];
-  state[LOCK_ROOT + 1] = e[13];
-  state[LOCK_ROOT + 2] = e[14];
-  state[LOCK_HAS_ROOT] = 1;
-
-  writeFootShares(instance, modifier);
-  writeChainMesh(pose, parents, chain, mesh);
-  const dt = syncNumbers[SYNC_NUMBER.DT];
-  const isLeftSolved = updateFootLock(modifier, mesh, 0, dt);
-  const isRightSolved = updateFootLock(modifier, mesh, 1, dt);
-  values[MODIFIER_VALUE.LOCK_DROP] = 0;
-  if (!isLeftSolved && !isRightSolved) return;
-  // The pelvis lowered as far as a held leg needs; a free leg then solved back to its pose's foot
-  numbers[NUMBER.DROP] = 0;
-  if (isLeftSolved) writeLegDrop(mesh, bones, 0, 0);
-  if (isRightSolved) writeLegDrop(mesh, bones, 1, 3);
-  const drop = numbers[NUMBER.DROP];
-  const isDropped = drop > 0;
-  if (isDropped) {
-    values[MODIFIER_VALUE.LOCK_DROP] = drop;
-    lowerBone(pose, parents, mesh, bones[0]);
-    writeChainMesh(pose, parents, chain, mesh);
-  }
-  if (isLeftSolved || isDropped) {
-    solveTwoBone(pose, parents, mesh, bones[1], bones[2], bones[3], targets, 0);
-  }
-  if (isRightSolved || isDropped) {
-    solveTwoBone(pose, parents, mesh, bones[4], bones[5], bones[6], targets, 3);
-  }
-};
-
 /**
  * Forgets what an instance's pose modifiers kept (a `FOOT_LOCK`'s locks): a settle starts afresh.
  * @internal
@@ -688,6 +384,8 @@ export const applyPoseModifiers = (data: AnimationData, instance: AnimGraphInsta
       applyOrientationWarp(instance, modifier, pose, parents, mesh);
     } else if (type === ANIM_MODIFIER.FOOT_LOCK) {
       applyFootLock(data, instance, modifier, mesh);
+    } else if (type === ANIM_MODIFIER.FOOT_IK) {
+      applyFootIk(data, instance, modifier, mesh);
     }
   }
 };

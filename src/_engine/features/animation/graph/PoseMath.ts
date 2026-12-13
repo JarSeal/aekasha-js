@@ -3,7 +3,8 @@
 // rotation in the root's space, and a two-bone solve (Daniel Holden's analytic one) that bends a
 // limb to reach a point, its end keeping its rotation. Phase 4's foot lock and foot IK use the
 // same solve. A transform in the root's space is `MESH_FLOATS` doubles: a rotation (x, y, z, w),
-// a position and a uniform scale (each bone's x scale: a rig's scales are taken as uniform).
+// a position and a uniform scale (each bone's x scale: a rig's scales are taken as uniform). The
+// legs' pelvis drop (`writeLegDrop`, `lowerBone`) is the leg modifiers' shared step.
 // Import-free; nothing allocates, and no double crosses a call (V8 boxes a double argument or
 // result of a call it doesn't inline): an angle goes in through the quaternion slot it becomes.
 
@@ -310,4 +311,107 @@ export const solveTwoBone = (
   multiplyQuat(ik, R, ik, R1, ik, D);
   multiplyInverseQuat(ik, D, mesh, end * MESH_FLOATS, ik, Q);
   writeLocalRotation(pose, end, parents, mesh, ik, Q);
+};
+
+// p385 L12, L33, L34: the legs' pelvis drop, shared by `STRIDE_WARP`, `FOOT_LOCK` and `FOOT_IK`
+/** How far a solved leg may straighten, of its length, before the pelvis lowers */
+const REACH = 0.98;
+/** The pelvis lowers at most this much of a leg's length, without a cap */
+const MAX_PELVIS_DROP = 0.2;
+/** A drop under this (the root's space) is a straight leg's rounding: none */
+const MIN_DROP = 1e-6;
+
+/**
+ * `legDrop`'s slots: how far the pelvis lowers (the root's space), and the most it may (0: each
+ * leg's `MAX_PELVIS_DROP` of its length).
+ * @internal
+ */
+export const LEG_DROP = { DROP: 0, CAP: 1 } as const;
+
+/**
+ * The pelvis' drop the legs need, and its cap (`LEG_DROP`'s slots): set by a modifier, read by
+ * `writeLegDrop` and `lowerBone`.
+ * @internal
+ */
+export const legDrop = new Float64Array(2);
+
+/**
+ * The pelvis' drop a leg needs to reach its target (at `target[to..to + 2]`, the root's space) into
+ * `legDrop[DROP]`, the larger of it and what's there: its reach its length × `REACH`, or its
+ * stretch now if more; at most `legDrop[CAP]` (0: `MAX_PELVIS_DROP` of the leg's length). `bones`
+ * are the hips, then each side's upper leg, lower leg and foot (`side` 0 the left, 1 the right).
+ * @internal
+ */
+export const writeLegDrop = (
+  mesh: Float64Array,
+  bones: Int16Array,
+  side: number,
+  target: Float64Array,
+  to: number
+) => {
+  const a = bones[1 + side * 3] * MESH_FLOATS + 4;
+  const b = bones[2 + side * 3] * MESH_FLOATS + 4;
+  const c = bones[3 + side * 3] * MESH_FLOATS + 4;
+  const cx = mesh[c];
+  const cy = mesh[c + 1];
+  const cz = mesh[c + 2];
+  const tx = target[to];
+  const ty = target[to + 1];
+  const tz = target[to + 2];
+  const abx = mesh[b] - mesh[a];
+  const aby = mesh[b + 1] - mesh[a + 1];
+  const abz = mesh[b + 2] - mesh[a + 2];
+  const bcx = cx - mesh[b];
+  const bcy = cy - mesh[b + 1];
+  const bcz = cz - mesh[b + 2];
+  const acx = cx - mesh[a];
+  const acy = cy - mesh[a + 1];
+  const acz = cz - mesh[a + 2];
+  const length =
+    Math.sqrt(abx * abx + aby * aby + abz * abz) + Math.sqrt(bcx * bcx + bcy * bcy + bcz * bcz);
+  const stretch = Math.sqrt(acx * acx + acy * acy + acz * acz);
+  const reach = stretch > length * REACH ? stretch : length * REACH;
+  const vx = tx - mesh[a];
+  const vy = ty - mesh[a + 1];
+  const vz = tz - mesh[a + 2];
+  const ground = vx * vx + vz * vz;
+  if (ground + vy * vy <= reach * reach) return;
+  // The hip lowered until the target is at its reach (to the target's height past its reach)
+  let drop = ground < reach * reach ? -vy - Math.sqrt(reach * reach - ground) : -vy;
+  const cap = legDrop[LEG_DROP.CAP];
+  const limit = cap > 0 ? cap : length * MAX_PELVIS_DROP;
+  if (drop > limit) drop = limit;
+  if (drop > MIN_DROP && drop > legDrop[LEG_DROP.DROP]) legDrop[LEG_DROP.DROP] = drop;
+};
+
+/**
+ * Lowers a bone by `legDrop[DROP]` in the root's space (its local translation through its parent's
+ * rotation and scale, the parent's transform in `mesh`).
+ * @internal
+ */
+export const lowerBone = (
+  pose: Float32Array,
+  parents: Int16Array,
+  mesh: Float64Array,
+  bone: number
+) => {
+  const drop = legDrop[LEG_DROP.DROP];
+  const p = bone * TRS_FLOATS;
+  const parent = parents[bone];
+  if (parent < 0) {
+    pose[p + 1] -= drop;
+    return;
+  }
+  // (0, -drop, 0) turned by the parent's rotation's inverse, over its scale
+  const o = parent * MESH_FLOATS;
+  const qx = -mesh[o];
+  const qy = -mesh[o + 1];
+  const qz = -mesh[o + 2];
+  const qw = mesh[o + 3];
+  const ty = -drop / mesh[o + 7];
+  const cx = 2 * (-qz * ty);
+  const cz = 2 * (qx * ty);
+  pose[p] += qw * cx + qy * cz;
+  pose[p + 1] += ty + qz * cx - qx * cz;
+  pose[p + 2] += qw * cz - qy * cx;
 };

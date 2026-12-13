@@ -72,7 +72,8 @@ export type PlaybackCache = Map<string, ClipPlayback>;
 
 /**
  * What an instance's playbacks are made with: its cache, whether its clips play in place, the rig
- * and role map their contacts resolve on (null: a graph without a `FOOT_LOCK`, no contacts), and
+ * and role map their contacts resolve on (null: a graph without a `FOOT_LOCK` or `FOOT_IK`, no
+ * contacts), and
  * the problems (refusing the change) and warnings the clips give.
  * @internal
  */

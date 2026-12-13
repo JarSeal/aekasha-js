@@ -4,6 +4,7 @@ import type { FeatureSchemaPart } from '../../schemas/FeatureSchemas';
 import {
   BONE_ROLES,
   type AnimFactDef,
+  type AnimFootIkDef,
   type AnimFootLockDef,
   type AnimGraphDef,
   type AnimLayerDef,
@@ -36,6 +37,8 @@ const YAW_MODES = ['BODY', 'HOLD', 'CLIP', 'TRAVEL'] as const;
 const yawMode = (description: string) => z.enum(YAW_MODES).optional().describe(description);
 // p385 L26
 const TILT_MODES = ['BODY', 'UPRIGHT', 'GROUND'] as const;
+// p385 L35
+const HEIGHT_MODES = ['BODY', 'GROUND'] as const;
 // p385 L24
 const startPhase = (description: string) =>
   z.number().min(0).lt(1).optional().describe(description);
@@ -381,6 +384,13 @@ const STATE_SHAPE = {
     .describe(
       "How the visual tilts against the body while it's the base layer's current AnimState (default BODY): BODY with the body, UPRIGHT upright on the ground under it (a get-up from lying), GROUND along the ground's normal (a slide)."
     ),
+  /** Where the visual stands while it's the base layer's current AnimState. */
+  height: z
+    .enum(HEIGHT_MODES)
+    .optional()
+    .describe(
+      "Where the visual stands while it's the base layer's current AnimState (default BODY): BODY on the body, GROUND on the floor the character's floor ray sees under it (steps, hops down a slope) within the drift's groundReach."
+    ),
 } satisfies Record<keyof AnimStateDef, z.ZodType>;
 
 const TRANSITION_SHAPE = {
@@ -543,6 +553,28 @@ const FOOT_LOCK_SHAPE = {
     .describe('The seconds a released foot takes to blend back to the pose (default 0.15).'),
 } satisfies Record<keyof AnimFootLockDef, z.ZodType>;
 
+const FOOT_IK_SHAPE = {
+  type: z.literal('FOOT_IK'),
+  /** How much of it applies. */
+  weight: modifierWeight,
+  /** The layer whose clips' contacts tilt the feet. */
+  layer: name("The layer whose clips' contacts tilt the feet (default the base).").optional(),
+  /** The most the pelvis lowers, metres. */
+  maxDrop: z
+    .number()
+    .nonnegative()
+    .optional()
+    .describe('The most the pelvis lowers, metres in the world (default 0.25).'),
+  /** The seconds the pelvis' drop takes to go half the way. */
+  dropHalfLife: z
+    .number()
+    .positive()
+    .optional()
+    .describe(
+      "The seconds the pelvis' drop takes to go half the way to where the legs need it (default 0.08)."
+    ),
+} satisfies Record<keyof AnimFootIkDef, z.ZodType>;
+
 /** A pose modifier (`AnimModifierDef`) */
 const AnimModifierSchema = z
   .discriminatedUnion('type', [
@@ -560,6 +592,11 @@ const AnimModifierSchema = z
       .strictObject(FOOT_LOCK_SHAPE)
       .describe(
         "FOOT_LOCK: a foot its clips have down (their clip sets' contacts) held where it went down in the world, the leg bent to reach it, released when the clips lift it or the pose's foot gets past maxDistance (roles HIPS and each side's UPPER_LEG, LOWER_LEG, FOOT)."
+      ),
+    z
+      .strictObject(FOOT_IK_SHAPE)
+      .describe(
+        "FOOT_IK: the feet on the floor the character's floor ray sees, at their height over the visual's ground in the pose and never under their rest height, the pelvis lowered as a leg needs, each planted foot turned to the floor's normal (roles HIPS, each side's UPPER_LEG, LOWER_LEG, FOOT, and TOES when mapped)."
       ),
   ])
   .describe("A pose modifier, run on the layers' pose before the bones are written.");
@@ -617,6 +654,22 @@ const GRAPH_SHAPE = {
         .max(180)
         .optional()
         .describe('The most a HOLD AnimState lets the visual lag the body, degrees (default 120).'),
+      /** The seconds the visual's height takes to go half the way to its target. */
+      heightHalfLife: z
+        .number()
+        .positive()
+        .optional()
+        .describe(
+          "The seconds the visual's height takes to go half the way to its target (a step's edge, a switch between BODY and GROUND; default 0.05)."
+        ),
+      /** How far the floor may be under the capsule for a GROUND AnimState to stand on it, m. */
+      groundReach: z
+        .number()
+        .nonnegative()
+        .optional()
+        .describe(
+          "How far the floor may be under the capsule's bottom, metres, for a GROUND AnimState to stand the visual on it (default 0.8: a hop, not a fall)."
+        ),
     } satisfies Record<keyof AnimDriftDef, z.ZodType>)
     .optional()
     .describe(

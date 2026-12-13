@@ -5,6 +5,7 @@
 import { PLAYBACK } from '../AnimationPlayer';
 import type { AnimationData } from '../AnimationTypes';
 import {
+  ANIM_HEIGHT,
   ANIM_TILT,
   ANIM_TRANSITION_KIND,
   ANIM_YAW,
@@ -307,22 +308,37 @@ const formatTurn = (radians: number) => {
 const YAW_MODE_NAMES = Object.keys(ANIM_YAW);
 const TILT_MODE_NAMES = Object.keys(ANIM_TILT);
 
+const HEIGHT_MODE_NAMES = Object.keys(ANIM_HEIGHT);
+
+/** A length in centimetres, signed ("+3.2 cm", "-40.0 cm") */
+const formatCentimetres = (metres: number) =>
+  `${metres >= 0 ? '+' : '-'}${Math.abs(metres * 100).toFixed(1)} cm`;
+
 /** The drift as last read, the visual's yaw against the body's with the base layer's current
- * AnimState's yaw mode ("12.5° right · HOLD"; `yawDrift`), and for a graph that tilts, the tilt:
- * its mode, its target's angle and its weight ("tilt UPRIGHT 86.0° × 0.60") */
+ * AnimState's yaw mode ("12.5° right · HOLD"; `yawDrift`); for a graph that tilts, the tilt: its
+ * mode, its target's angle and its weight ("tilt UPRIGHT 86.0° × 0.60"); for one that places the
+ * visual, its height and the mode ("height -40.0 cm GROUND") */
 export const formatDrift = (view: AnimationView) => {
   const { graph } = view.graph!;
   const base = view.layers[0];
   const state = base.count ? graph.layers[0].states[base.states[base.count - 1]] : null;
-  const yaw = `${formatTurn(view.values[graph.yawDriftSlot])} · ${YAW_MODE_NAMES[state?.yaw ?? 0]}`;
-  if (!graph.usesTilt) return yaw;
   const { drift } = view;
-  const weight = drift[DRIFT.TILT_WEIGHT];
-  if (!(weight > 0)) return `${yaw} · no tilt`;
-  const w = Math.min(Math.abs(drift[DRIFT.TILT_W]), 1);
-  const angle = (2 * Math.acos(w) * 180) / Math.PI;
-  const mode = TILT_MODE_NAMES[state?.tilt ?? 0];
-  return `${yaw} · tilt ${mode} ${angle.toFixed(1)}° × ${weight.toFixed(2)}`;
+  let text = `${formatTurn(view.values[graph.yawDriftSlot])} · ${YAW_MODE_NAMES[state?.yaw ?? 0]}`;
+  if (graph.usesTilt) {
+    const weight = drift[DRIFT.TILT_WEIGHT];
+    if (!(weight > 0)) text += ' · no tilt';
+    else {
+      const w = Math.min(Math.abs(drift[DRIFT.TILT_W]), 1);
+      const angle = (2 * Math.acos(w) * 180) / Math.PI;
+      const mode = TILT_MODE_NAMES[state?.tilt ?? 0];
+      text += ` · tilt ${mode} ${angle.toFixed(1)}° × ${weight.toFixed(2)}`;
+    }
+  }
+  if (graph.usesHeight) {
+    const mode = HEIGHT_MODE_NAMES[state?.height ?? 0];
+    text += ` · height ${formatCentimetres(drift[DRIFT.HEIGHT])} ${mode}`;
+  }
+  return text;
 };
 
 /** A `FOOT_LOCK`'s foot: "L held 0.80 · 3.2 cm", "R free 0.20", "R back 0.45 · 0.00" (its planted
@@ -338,11 +354,21 @@ const formatFoot = (values: Float64Array, o: number, side: number) => {
   return `${name} free ${share}`;
 };
 
+/** A `FOOT_IK`'s foot: "L +3.2 cm 25.0°" (its lift, and its tilt when it has one) */
+const formatIkFoot = (values: Float64Array, o: number, side: number) => {
+  const v = o + side * MODIFIER_VALUE.FOOT_SIDE;
+  const degrees = (values[v + MODIFIER_VALUE.FOOT_TILT] * 180) / Math.PI;
+  const tilt = degrees >= 0.05 ? ` ${degrees.toFixed(1)}°` : '';
+  return `${side ? 'R' : 'L'} ${formatCentimetres(values[v + MODIFIER_VALUE.FOOT_LIFT])}${tilt}`;
+};
+
 /** What a pose modifier did in the last frame read: a `STRIDE_WARP`'s "weight 1.00 · stride 1.32
  * · pelvis 4.1 cm down", an `ORIENTATION_WARP`'s "weight 1.00 · hips 12.5° left (move 30.0° left,
  * clips 17.5° left)", a `FOOT_LOCK`'s "weight 1.00 · L held 0.80 · 3.2 cm · R free 0.20" (each
  * foot's planted share, then its stretch held or its weight blending back; the pelvis' drop when
- * a held leg needed one), or why it did nothing */
+ * a held leg needed one), a `FOOT_IK`'s "weight 1.00 · L +3.2 cm 25.0° · R -1.0 cm · pelvis 4.1 cm
+ * down" (each foot's lift onto the floor and its tilt; the pelvis' eased drop) or "no floor", or
+ * why it did nothing */
 export const formatModifier = (view: AnimationView, m: number) => {
   const { type } = view.graph!.modifiers[m].modifier;
   const o = m * MODIFIER_VALUE_COUNT;
@@ -356,6 +382,12 @@ export const formatModifier = (view: AnimationView, m: number) => {
     const drop = values[o + MODIFIER_VALUE.PELVIS_DROP];
     const pelvis = drop > 0 ? `pelvis ${(drop * 100).toFixed(1)} cm down` : 'pelvis kept';
     return `${head} · stride ${stride.toFixed(2)} · ${pelvis}`;
+  }
+  if (type === ANIM_MODIFIER.FOOT_IK) {
+    const drop = values[o + MODIFIER_VALUE.IK_DROP];
+    const pelvis = drop > 0 ? ` · pelvis ${(drop * 100).toFixed(1)} cm down` : '';
+    if (Number.isNaN(values[o + MODIFIER_VALUE.FOOT_LIFT])) return `${head} · no floor${pelvis}`;
+    return `${head} · ${formatIkFoot(values, o, 0)} · ${formatIkFoot(values, o, 1)}${pelvis}`;
   }
   if (type === ANIM_MODIFIER.FOOT_LOCK) {
     const drop = values[o + MODIFIER_VALUE.LOCK_DROP];

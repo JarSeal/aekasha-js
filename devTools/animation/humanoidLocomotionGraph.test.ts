@@ -7,6 +7,7 @@ import {
 } from '../../src/_engine/features/animation/graph/AnimCondition';
 import {
   ANIM_DISTANCE,
+  ANIM_HEIGHT,
   ANIM_TILT,
   ANIM_YAW,
   compileAnimGraph,
@@ -215,7 +216,7 @@ describe('the humanoid locomotion graph', () => {
     expect(fire('jumpStartRunning', { locomotionState: 'FALL' })).toBeNull();
   });
 
-  it('walks off into the air from the ground, at once', () => {
+  it('walks off into the air from the ground once the floor is past 0.8 m under it', () => {
     for (const from of [
       'idle',
       'move loop',
@@ -228,7 +229,61 @@ describe('the humanoid locomotion graph', () => {
       'slideExit',
       'getUpBack',
     ]) {
-      expect(fire(from, { locomotionState: 'FALL' }), from).toBe('air');
+      expect(fire(from, { locomotionState: 'FALL', groundGap: 1 }), from).toBe('air');
+      // A hop down a slope or off a step: on the ground, the visual on the floor
+      expect(fire(from, { locomotionState: 'FALL', groundGap: 0.5 }), from).not.toBe('air');
+    }
+  });
+
+  it("stands the ground's AnimStates on the floor (height GROUND), the air's and the lying's on the body", () => {
+    const grounded = base.states.filter(({ height }) => height === ANIM_HEIGHT.GROUND);
+    expect([...new Set(grounded.map(({ name }) => name))]).toEqual([
+      'idle',
+      'move',
+      'turnLeft90',
+      'turnRight90',
+      'turnLeft180',
+      'turnRight180',
+      'pivotLeft',
+      'pivotRight',
+      'crouchEnter',
+      'crouchIdle',
+      'crouchMove',
+      'crouchExit',
+      'crouchTurnLeft90',
+      'crouchTurnRight90',
+      'crouchTurnLeft180',
+      'crouchTurnRight180',
+      'landHard',
+      'roll',
+    ]);
+    for (const name of ['air', 'jumpStart', 'tumble', 'getUpBack', 'slide loop', 'slideExit']) {
+      expect(stateOf(name).height, name).toBe(ANIM_HEIGHT.BODY);
+    }
+  });
+
+  it('has the foot modifiers after the warps, FOOT_IK on the ground or hopping, not in a flight', () => {
+    expect(graph.modifiers.map(({ typeName }) => typeName)).toEqual([
+      'STRIDE_WARP',
+      'ORIENTATION_WARP',
+      'FOOT_LOCK',
+      'FOOT_IK',
+    ]);
+    const ik = graph.expressions.find(({ slot }) => slot === graph.modifiers[3].weightSlot)!;
+    const weightOf = (set: Values) => {
+      evaluateAnimValue(ik.program, valuesOf(set), stack);
+      return stack[0];
+    };
+    expect(weightOf({ isGrounded: true, locomotionState: 'WALK' })).toBe(1);
+    // A hop down a slope: not grounded, never in the air AnimStates, the floor within reach
+    expect(weightOf({ locomotionState: 'FALL', groundGap: 0.4 })).toBe(1);
+    // A flight near the ground: off until it lands (the landing's frame: grounded)
+    expect(weightOf({ locomotionState: 'FALL', groundGap: 0.4, airborne: true })).toBe(0);
+    expect(weightOf({ isGrounded: true, locomotionState: 'IDLE', airborne: true })).toBe(1);
+    // A fall past the reach
+    expect(weightOf({ locomotionState: 'FALL', groundGap: 1 })).toBe(0);
+    for (const locomotionState of ['SLIDE', 'TUMBLE', 'GET_UP']) {
+      expect(weightOf({ isGrounded: true, locomotionState }), locomotionState).toBe(0);
     }
   });
 
@@ -258,11 +313,26 @@ describe('the humanoid locomotion graph', () => {
 
   it("dips on the impact layer under the hard line, weighted by the landing's speed", () => {
     const dip = (from: string, set: Values) => fire(from, set, -1, impact);
-    expect(dip('rest', { land: true, landSpeed: 4.95 })).toBe('dip');
-    expect(dip('rest', { land: true, landSpeed: 6.5 })).toBeNull();
-    expect(dip('rest', { landSpeed: 4.95 })).toBeNull();
+    expect(dip('rest', { land: true, landSpeed: 4.95, airborne: true })).toBe('dip');
+    expect(dip('rest', { land: true, landSpeed: 6.5, airborne: true })).toBeNull();
+    expect(dip('rest', { landSpeed: 4.95, airborne: true })).toBeNull();
+    // A hop's landing (never in the air AnimStates) doesn't dip
+    expect(dip('rest', { land: true, landSpeed: 4.95 })).toBeNull();
     // A landing during a dip dips again
-    expect(dip('dip', { land: true, landSpeed: 3 })).toBe('dip');
+    expect(dip('dip', { land: true, landSpeed: 3, airborne: true })).toBe('dip');
+    // The air AnimStates set airborne, the dip and the full-body landings and the tumble clear it
+    const airborne = graph.valueSlots.get('airborne')!;
+    const setsAirborne = (state: (typeof base.states)[number]) => {
+      const k = Array.from(state.onEnterSlots).indexOf(airborne);
+      return k < 0 ? null : state.onEnterValues[k];
+    };
+    for (const name of ['air', 'jumpStart', 'jumpStartRunning']) {
+      expect(setsAirborne(stateOf(name)), name).toBe(1);
+    }
+    for (const name of ['landHard', 'roll', 'tumble']) {
+      expect(setsAirborne(stateOf(name)), name).toBe(0);
+    }
+    expect(setsAirborne(impact.states[1])).toBe(0);
     expect(impact.states[1]).toMatchObject({ startPhase: 0.053 });
 
     const expression = graph.expressions.find(({ slot }) => slot === impact.weightSlot);
@@ -423,7 +493,9 @@ describe('the humanoid locomotion graph', () => {
 
     it('walks off a ledge crouched into the air', () => {
       for (const name of ['crouchEnter', 'crouchIdle', 'crouchMove', 'crouchExit']) {
-        expect(fire(name, { wantsCrouch: true, locomotionState: 'FALL' }), name).toBe('air');
+        expect(fire(name, { wantsCrouch: true, locomotionState: 'FALL', groundGap: 1 }), name).toBe(
+          'air'
+        );
       }
     });
   });

@@ -303,7 +303,7 @@ export type ClipPlayback = {
    * takes for it (its clip set's `speed`, else the root motion's), metres a second. */
   rootMotion?: ClipRootMotion;
   rootSpeed?: number;
-  /** An animation graph's playback with a `FOOT_LOCK`: its clip's feet's contacts (its clip set's
+  /** An animation graph's playback with a `FOOT_LOCK` or `FOOT_IK`: its clip's feet's contacts (its clip set's
    * `contacts`) on the instance's rig, null for none. */
   contacts?: PlaybackContacts | null;
 };

@@ -63,12 +63,15 @@ export const LAYER_VALUE = {
  */
 export const LAYER_VALUE_COUNT = 8;
 
-// p385 L18, L26
+// p385 L18, L26, L35
 /**
  * `AnimGraphInstance.drift`'s slots: the drift (the visual's yaw less the body's, radians, positive
  * left), the body's shown yaw last read, and whether it was read (1); the tilt's weight (0-1) and
  * the rate it moves at (a second: 1 / the last switch's duration on the base layer, Infinity for
- * an instant one), and its target in the root's space: a rotation (x, y, z, w) and a move.
+ * an instant one), and its target in the root's space: a rotation (x, y, z, w) and a move; the
+ * move the tilt last wrote into the presentation (`MOVE_X`-`MOVE_Z`, the root's space); the
+ * height (metres up in the world, eased), whether it was set (1), and its move in the root's space
+ * (`HEIGHT_X`-`HEIGHT_Z`). The presentation's drift move is the tilt's + the height's.
  * @internal
  */
 export const DRIFT = {
@@ -84,13 +87,21 @@ export const DRIFT = {
   PLACE_X: 9,
   PLACE_Y: 10,
   PLACE_Z: 11,
+  MOVE_X: 12,
+  MOVE_Y: 13,
+  MOVE_Z: 14,
+  HEIGHT: 15,
+  HAS_HEIGHT: 16,
+  HEIGHT_X: 17,
+  HEIGHT_Y: 18,
+  HEIGHT_Z: 19,
 } as const;
 
 /**
  * How many slots `AnimGraphInstance.drift` has.
  * @internal
  */
-export const DRIFT_COUNT = 12;
+export const DRIFT_COUNT = 20;
 
 // p385 L19
 /**
@@ -176,7 +187,10 @@ export type AnimLayerInstance = {
  * and its clips' (radians, positive left; the angles NaN without a move or a clip that travels),
  * a `FOOT_LOCK`'s per foot (the left's, then the right's `FOOT_SIDE` on): its planted share
  * (0-1), its lock's weight (0-1: 1 held, falling while it blends back) and its stretch (metres in
- * the world from the pose's foot to its lock, 0 unlocked), and its pelvis drop.
+ * the world from the pose's foot to its lock, 0 unlocked), and its pelvis drop; a `FOOT_IK`'s per
+ * foot its planted share, its lift (metres in the world from the pose's foot to its target, NaN
+ * without a floor) and its tilt (radians toward the floor's normal), and its pelvis drop (metres in
+ * the world, eased).
  * @internal
  */
 export const MODIFIER_VALUE = {
@@ -191,6 +205,9 @@ export const MODIFIER_VALUE = {
   FOOT_STRETCH: 3,
   FOOT_SIDE: 3,
   LOCK_DROP: 7,
+  FOOT_LIFT: 2,
+  FOOT_TILT: 3,
+  IK_DROP: 7,
 } as const;
 
 /**
@@ -213,8 +230,12 @@ export type AnimModifierInstance = {
   readonly chain: Int16Array;
   /** {@link MODIFIER_VALUE}'s slots. */
   readonly values: Float64Array;
-  /** What it keeps from frame to frame (a `FOOT_LOCK`'s locks), null for a stateless one. */
+  /** What it keeps from frame to frame (a `FOOT_LOCK`'s locks, a `FOOT_IK`'s drop), null for a
+   * stateless one. */
   readonly state: Float64Array | null;
+  /** What it measured on the rig's rest pose at the attach (a `FOOT_IK`'s feet's and toes'
+   * heights), null for none. */
+  readonly rest: Float64Array | null;
 };
 
 /**

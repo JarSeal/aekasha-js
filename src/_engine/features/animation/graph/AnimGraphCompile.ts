@@ -22,6 +22,7 @@ import type {
   AnimDistanceMatchKind,
   AnimTransitionDef,
   AnimTiltMode,
+  AnimHeightMode,
   AnimYawMode,
   BoneMaskDef,
 } from './AnimGraphTypes';
@@ -56,6 +57,12 @@ export const ANIM_YAW = { BODY: 0, HOLD: 1, CLIP: 2, TRAVEL: 3 } as const;
  * @internal
  */
 export const ANIM_TILT = { BODY: 0, UPRIGHT: 1, GROUND: 2 } as const;
+
+/**
+ * An AnimState's height mode (`AnimHeightMode`), as a compiled AnimState holds it.
+ * @internal
+ */
+export const ANIM_HEIGHT = { BODY: 0, GROUND: 1 } as const;
 
 /**
  * An AnimState's distance match (`AnimDistanceMatchKind`), as a compiled AnimState holds it: 0 for
@@ -150,6 +157,8 @@ export type CompiledAnimState = {
   readonly yaw: number;
   /** Its {@link ANIM_TILT} mode. */
   readonly tilt: number;
+  /** Its {@link ANIM_HEIGHT} mode. */
+  readonly height: number;
 };
 
 /**
@@ -221,11 +230,17 @@ export type CompiledAnimGraph = {
   /** The drift's settings, radians: a `BODY` AnimState's ease (a second) and a `HOLD` one's most. */
   readonly driftYawRate: number;
   readonly driftMaxYaw: number;
-  /** Whether an AnimState gives a yaw or tilt mode (the instance then needs a presentation to show
-   * it). */
+  /** The drift's height: its half-life (seconds) and how far under the capsule a floor stands a
+   * `GROUND` AnimState's visual (metres). */
+  readonly driftHeightHalfLife: number;
+  readonly driftGroundReach: number;
+  /** Whether an AnimState gives a yaw, tilt or height mode (the instance then needs a presentation
+   * to show it). */
   readonly usesDrift: boolean;
   /** Whether an AnimState gives a tilt mode. */
   readonly usesTilt: boolean;
+  /** Whether an AnimState gives a height mode. */
+  readonly usesHeight: boolean;
   /** Whether an AnimState matches a distance (the instance then counts its root's path). */
   readonly usesDistance: boolean;
   readonly syncGroups: readonly CompiledSyncGroup[];
@@ -272,6 +287,11 @@ const DEFAULT_DRIFT_YAW_RATE = 180;
 const DEFAULT_DRIFT_MAX_YAW = 120;
 const YAW_MODES: Readonly<Record<AnimYawMode, number>> = ANIM_YAW;
 const TILT_MODES: Readonly<Record<AnimTiltMode, number>> = ANIM_TILT;
+const HEIGHT_MODES: Readonly<Record<AnimHeightMode, number>> = ANIM_HEIGHT;
+// p385 L35
+/** The drift's height's defaults: its half-life, seconds, and the floor's reach, metres */
+const DEFAULT_DRIFT_HEIGHT_HALF_LIFE = 0.05;
+const DEFAULT_DRIFT_GROUND_REACH = 0.8;
 const compiled = new WeakMap<AnimGraphDef, CompiledAnimGraph>();
 
 /** A layer's compiled AnimStates an AnimState of its definition became (a Phrase's parts) */
@@ -314,6 +334,7 @@ const compileGraph = (def: AnimGraphDef): CompiledAnimGraph => {
   // Set by an AnimState giving a yaw mode, or matching a distance
   let usesDrift = false;
   let usesTilt = false;
+  let usesHeight = false;
   let usesDistance = false;
 
   // The values: Facts, Vars, built-ins
@@ -616,6 +637,13 @@ const compileGraph = (def: AnimGraphDef): CompiledAnimGraph => {
         tilt = TILT_MODES[state.tilt];
       else problem(`${path}.tilt`, `unknown tilt mode '${state.tilt}'`);
     }
+    let height: number = ANIM_HEIGHT.BODY;
+    if (state.height !== undefined) {
+      if (state.height !== 'BODY') usesDrift = usesHeight = true;
+      if (Object.prototype.hasOwnProperty.call(HEIGHT_MODES, state.height))
+        height = HEIGHT_MODES[state.height];
+      else problem(`${path}.height`, `unknown height mode '${state.height}'`);
+    }
     return {
       name: state.name,
       part,
@@ -640,6 +668,7 @@ const compileGraph = (def: AnimGraphDef): CompiledAnimGraph => {
       syncGroup,
       yaw,
       tilt,
+      height,
     };
   };
 
@@ -790,6 +819,12 @@ const compileGraph = (def: AnimGraphDef): CompiledAnimGraph => {
         if (state.tilt !== undefined) {
           problem(`${path}.states[${s}].tilt`, "only the base layer's AnimStates tilt the visual");
         }
+        if (state.height !== undefined) {
+          problem(
+            `${path}.states[${s}].height`,
+            "only the base layer's AnimStates place the visual"
+          );
+        }
       });
     }
     const entryRef = stateRefs.get(layer.entry);
@@ -939,8 +974,11 @@ const compileGraph = (def: AnimGraphDef): CompiledAnimGraph => {
     yawDriftSlot,
     driftYawRate: ((def.drift?.yawRate ?? DEFAULT_DRIFT_YAW_RATE) * Math.PI) / 180,
     driftMaxYaw: ((def.drift?.maxYaw ?? DEFAULT_DRIFT_MAX_YAW) * Math.PI) / 180,
+    driftHeightHalfLife: def.drift?.heightHalfLife ?? DEFAULT_DRIFT_HEIGHT_HALF_LIFE,
+    driftGroundReach: def.drift?.groundReach ?? DEFAULT_DRIFT_GROUND_REACH,
     usesDrift,
     usesTilt,
+    usesHeight,
     usesDistance,
     syncGroups,
     markerNames,

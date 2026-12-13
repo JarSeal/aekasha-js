@@ -7,7 +7,12 @@ import type { AnimGraphDef, AnimModifierDef, AnimModifierType, BoneRole } from '
  * A pose modifier's type (`AnimModifierType`), as a compiled modifier holds it.
  * @internal
  */
-export const ANIM_MODIFIER = { STRIDE_WARP: 0, ORIENTATION_WARP: 1, FOOT_LOCK: 2 } as const;
+export const ANIM_MODIFIER = {
+  STRIDE_WARP: 0,
+  ORIENTATION_WARP: 1,
+  FOOT_LOCK: 2,
+  FOOT_IK: 3,
+} as const;
 
 /** The legs' roles from the hips: a `STRIDE_WARP`'s and a `FOOT_LOCK`'s */
 const LEG_ROLES = [
@@ -29,6 +34,7 @@ export const ANIM_MODIFIER_ROLES = {
   STRIDE_WARP: { required: LEG_ROLES, optional: [] },
   ORIENTATION_WARP: { required: ['HIPS', 'SPINE_1'], optional: ['SPINE_2', 'SPINE_3'] },
   FOOT_LOCK: { required: LEG_ROLES, optional: [] },
+  FOOT_IK: { required: LEG_ROLES, optional: ['LEFT_TOES', 'RIGHT_TOES'] },
 } as const satisfies Record<
   AnimModifierType,
   { required: readonly BoneRole[]; optional: readonly BoneRole[] }
@@ -60,6 +66,9 @@ export type CompiledAnimModifier = {
    * blend (seconds); 0 for another type. */
   readonly maxDistance: number;
   readonly blendTime: number;
+  /** A `FOOT_IK`'s most drop (metres) and its ease's half-life (seconds); 0 for another type. */
+  readonly maxDrop: number;
+  readonly dropHalfLife: number;
 };
 
 /** A `STRIDE_WARP`'s default stride ratio range */
@@ -69,6 +78,9 @@ const DEFAULT_MAX_ANGLE = 45;
 /** A `FOOT_LOCK`'s defaults: its farthest stretch, metres, and its release's blend, seconds */
 const DEFAULT_MAX_DISTANCE = 0.3;
 const DEFAULT_BLEND_TIME = 0.15;
+/** A `FOOT_IK`'s defaults: its most drop, metres, and its ease's half-life, seconds */
+const DEFAULT_MAX_DROP = 0.25;
+const DEFAULT_DROP_HALF_LIFE = 0.08;
 
 /**
  * A graph's pose modifiers compiled, and each layer's `STRIDE_WARP` (its index in `modifiers`, by
@@ -106,6 +118,8 @@ export const compileAnimModifiers = (
     let maxAngle = 0;
     let maxDistance = 0;
     let blendTime = 0;
+    let maxDrop = 0;
+    let dropHalfLife = 0;
     if (modifier.type === 'STRIDE_WARP') {
       [strideMin, strideMax] = modifier.clamp ?? DEFAULT_STRIDE_CLAMP;
       if (!(strideMin > 0 && strideMin <= 1 && strideMax >= 1)) {
@@ -126,6 +140,11 @@ export const compileAnimModifiers = (
       if (!(maxDistance > 0)) problem(`${path}.maxDistance`, 'a distance is over 0');
       blendTime = modifier.blendTime ?? DEFAULT_BLEND_TIME;
       if (!(blendTime >= 0)) problem(`${path}.blendTime`, 'a time is 0 or more');
+    } else if (modifier.type === 'FOOT_IK') {
+      maxDrop = modifier.maxDrop ?? DEFAULT_MAX_DROP;
+      if (!(maxDrop >= 0)) problem(`${path}.maxDrop`, 'a distance is 0 or more');
+      dropHalfLife = modifier.dropHalfLife ?? DEFAULT_DROP_HALF_LIFE;
+      if (!(dropHalfLife > 0)) problem(`${path}.dropHalfLife`, 'a time is over 0');
     }
     return {
       type,
@@ -140,6 +159,8 @@ export const compileAnimModifiers = (
       maxAngle,
       maxDistance,
       blendTime,
+      maxDrop,
+      dropHalfLife,
     };
   };
   return { modifiers: (def.modifiers ?? []).map(compileModifier), strideWarps };

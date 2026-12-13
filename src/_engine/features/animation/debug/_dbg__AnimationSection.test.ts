@@ -225,6 +225,7 @@ describe('the Animation section', () => {
         { type: 'STRIDE_WARP' },
         { type: 'ORIENTATION_WARP', direction: { left: 'left', forward: 'forward' } },
         { type: 'FOOT_LOCK' },
+        { type: 'FOOT_IK' },
       ],
     });
     // The left foot down throughout, the right never
@@ -252,6 +253,8 @@ describe('the Animation section', () => {
     expect(getText(root, '3. FOOT_LOCK')).toMatch(
       /^weight 1\.00 · L held 1\.00 · \d+\.\d cm · R free 0\.00( · pelvis \d+\.\d cm down)?$/
     );
+    // No character: no floor
+    expect(getText(root, '4. FOOT_IK')).toBe('weight 1.00 · no floor');
     go(1, 0, 0);
     update();
     expect(getText(root, '1. STRIDE_WARP')).toBe('weight 1.00 · stride 1 (the rate matches)');
@@ -267,18 +270,19 @@ describe('the Animation section', () => {
         {
           name: 'base',
           entry: 'idle',
-          states: [{ name: 'idle', motion: { slot: 'idle' }, yaw: 'HOLD' }],
+          states: [{ name: 'idle', motion: { slot: 'idle' }, yaw: 'HOLD', height: 'GROUND' }],
         },
       ],
     });
     expect(await setAnimationGraphAsync(entityId, turning, { clips: GRAPH_TEST_CLIPS })).toBe(true);
     run(1);
     const { root, update } = openSections();
-    expect(getText(root, 'Drift')).toBe('0° · HOLD');
+    // No character: the body's height
+    expect(getText(root, 'Drift')).toBe('0° · HOLD · height +0.0 cm GROUND');
     data.root.rotation.y = Math.PI / 8;
     run(1);
     update();
-    expect(getText(root, 'Drift')).toBe('22.5° right · HOLD');
+    expect(getText(root, 'Drift')).toBe('22.5° right · HOLD · height +0.0 cm GROUND');
 
     await attach();
     const plain = openSections();

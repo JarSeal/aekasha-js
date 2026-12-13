@@ -30,13 +30,13 @@
       "$ref": "#/definitions/__schema37"
     },
     "modifiers": {
-      "$ref": "#/definitions/__schema97"
+      "$ref": "#/definitions/__schema98"
     },
     "drift": {
-      "$ref": "#/definitions/__schema121"
+      "$ref": "#/definitions/__schema129"
     },
     "__sourcePath": {
-      "$ref": "#/definitions/__schema125"
+      "$ref": "#/definitions/__schema135"
     }
   },
   "required": [
@@ -551,7 +551,7 @@
           "description": "Its Transition table: the rows tried by priority, then in order.",
           "allOf": [
             {
-              "$ref": "#/definitions/__schema92"
+              "$ref": "#/definitions/__schema93"
             }
           ]
         }
@@ -702,6 +702,14 @@
           "allOf": [
             {
               "$ref": "#/definitions/__schema91"
+            }
+          ]
+        },
+        "height": {
+          "description": "Where the visual stands while it's the base layer's current AnimState (default BODY): BODY on the body, GROUND on the floor the character's floor ray sees under it (steps, hops down a slope) within the drift's groundReach.",
+          "allOf": [
+            {
+              "$ref": "#/definitions/__schema92"
             }
           ]
         }
@@ -1362,6 +1370,13 @@
       ]
     },
     "__schema92": {
+      "type": "string",
+      "enum": [
+        "BODY",
+        "GROUND"
+      ]
+    },
+    "__schema93": {
       "type": "array",
       "items": {
         "type": "object",
@@ -1380,7 +1395,7 @@
             "description": "The condition over Facts, Vars, timeInState, phase and syncMarker ('speed > 0.2 && !isCrouching'); without one, it holds.",
             "allOf": [
               {
-                "$ref": "#/definitions/__schema93"
+                "$ref": "#/definitions/__schema94"
               }
             ]
           },
@@ -1393,7 +1408,7 @@
             "description": "How it switches: CROSSFADE (default, the two blended), INERTIALIZE (the new one at once, the difference decayed) or FROZEN (the old pose held and faded out).",
             "allOf": [
               {
-                "$ref": "#/definitions/__schema94"
+                "$ref": "#/definitions/__schema95"
               }
             ]
           },
@@ -1401,7 +1416,7 @@
             "description": "Rows with a higher priority are tried first (default 0), then in order.",
             "allOf": [
               {
-                "$ref": "#/definitions/__schema95"
+                "$ref": "#/definitions/__schema96"
               }
             ]
           },
@@ -1414,7 +1429,7 @@
             "description": "The phase from's clips must have reached before it can fire, 0-1.",
             "allOf": [
               {
-                "$ref": "#/definitions/__schema96"
+                "$ref": "#/definitions/__schema97"
               }
             ]
           }
@@ -1427,10 +1442,10 @@
         "additionalProperties": false
       }
     },
-    "__schema93": {
+    "__schema94": {
       "type": "string"
     },
-    "__schema94": {
+    "__schema95": {
       "type": "string",
       "enum": [
         "CROSSFADE",
@@ -1438,52 +1453,55 @@
         "FROZEN"
       ]
     },
-    "__schema95": {
+    "__schema96": {
       "type": "number"
     },
-    "__schema96": {
+    "__schema97": {
       "type": "number",
       "minimum": 0
     },
-    "__schema97": {
+    "__schema98": {
       "description": "The pose modifiers, in the order they run on the layers' pose (bones by role).",
       "allOf": [
         {
-          "$ref": "#/definitions/__schema98"
+          "$ref": "#/definitions/__schema99"
         }
       ]
     },
-    "__schema98": {
+    "__schema99": {
       "type": "array",
       "items": {
         "oneOf": [
           {
-            "$ref": "#/definitions/__schema99"
+            "$ref": "#/definitions/__schema100"
           },
           {
-            "$ref": "#/definitions/__schema106"
+            "$ref": "#/definitions/__schema107"
           },
           {
-            "$ref": "#/definitions/__schema114"
+            "$ref": "#/definitions/__schema115"
+          },
+          {
+            "$ref": "#/definitions/__schema122"
           }
         ],
         "description": "A pose modifier, run on the layers' pose before the bones are written."
       }
     },
-    "__schema99": {
+    "__schema100": {
       "type": "object",
       "properties": {
         "type": {
-          "$ref": "#/definitions/__schema100"
-        },
-        "weight": {
           "$ref": "#/definitions/__schema101"
         },
+        "weight": {
+          "$ref": "#/definitions/__schema102"
+        },
         "layer": {
-          "$ref": "#/definitions/__schema103"
+          "$ref": "#/definitions/__schema104"
         },
         "clamp": {
-          "$ref": "#/definitions/__schema104"
+          "$ref": "#/definitions/__schema105"
         }
       },
       "required": [
@@ -1492,19 +1510,19 @@
       "additionalProperties": false,
       "description": "STRIDE_WARP: the legs' stride scaled by what the speed match's clamp left over, the pelvis lowered to keep the feet down (roles HIPS and each side's UPPER_LEG, LOWER_LEG, FOOT)."
     },
-    "__schema100": {
+    "__schema101": {
       "type": "string",
       "const": "STRIDE_WARP"
     },
-    "__schema101": {
+    "__schema102": {
       "description": "How much of it applies, 0-1: a number, a numeric or boolean Fact's or Var's name, or an expression (default 1; 0 skips it).",
       "allOf": [
         {
-          "$ref": "#/definitions/__schema102"
+          "$ref": "#/definitions/__schema103"
         }
       ]
     },
-    "__schema102": {
+    "__schema103": {
       "anyOf": [
         {
           "type": "number",
@@ -1517,20 +1535,20 @@
         }
       ]
     },
-    "__schema103": {
+    "__schema104": {
       "type": "string",
       "minLength": 1,
       "description": "The layer whose AnimStates' speed matches it reads (default the base). One a layer."
     },
-    "__schema104": {
+    "__schema105": {
       "description": "The stride ratio's range, [min, max], 0 < min ≤ 1 ≤ max (default [0.5, 1.5]); past it the rate leaves its match clamp.",
       "allOf": [
         {
-          "$ref": "#/definitions/__schema105"
+          "$ref": "#/definitions/__schema106"
         }
       ]
     },
-    "__schema105": {
+    "__schema106": {
       "type": "array",
       "items": [
         {
@@ -1546,23 +1564,23 @@
       "maxItems": 2,
       "additionalItems": false
     },
-    "__schema106": {
+    "__schema107": {
       "type": "object",
       "properties": {
         "type": {
-          "$ref": "#/definitions/__schema107"
-        },
-        "weight": {
-          "$ref": "#/definitions/__schema101"
-        },
-        "layer": {
           "$ref": "#/definitions/__schema108"
         },
-        "direction": {
+        "weight": {
+          "$ref": "#/definitions/__schema102"
+        },
+        "layer": {
           "$ref": "#/definitions/__schema109"
         },
+        "direction": {
+          "$ref": "#/definitions/__schema110"
+        },
         "maxAngle": {
-          "$ref": "#/definitions/__schema112"
+          "$ref": "#/definitions/__schema113"
         }
       },
       "required": [
@@ -1572,23 +1590,23 @@
       "additionalProperties": false,
       "description": "ORIENTATION_WARP: the hips and legs turned toward the move from the direction the clips travel, the spine turned back so the chest keeps the facing (roles HIPS, SPINE_1, and SPINE_2 and SPINE_3 when mapped)."
     },
-    "__schema107": {
+    "__schema108": {
       "type": "string",
       "const": "ORIENTATION_WARP"
     },
-    "__schema108": {
+    "__schema109": {
       "type": "string",
       "minLength": 1,
       "description": "The layer whose clips' direction it turns from (default the base)."
     },
-    "__schema109": {
+    "__schema110": {
       "type": "object",
       "properties": {
         "left": {
-          "$ref": "#/definitions/__schema110"
+          "$ref": "#/definitions/__schema111"
         },
         "forward": {
-          "$ref": "#/definitions/__schema111"
+          "$ref": "#/definitions/__schema112"
         }
       },
       "required": [
@@ -1598,46 +1616,46 @@
       "additionalProperties": false,
       "description": "The move in the facing's frame, from two numeric Facts or Vars."
     },
-    "__schema110": {
+    "__schema111": {
       "type": "string",
       "minLength": 1,
       "description": "The move's leftward part: a numeric Fact's or Var's name (velocityLeft)."
     },
-    "__schema111": {
+    "__schema112": {
       "type": "string",
       "minLength": 1,
       "description": "The move's forward part: a numeric Fact's or Var's name (velocityForward)."
     },
-    "__schema112": {
+    "__schema113": {
       "description": "The largest turn, degrees, 0-180 (default 45).",
       "allOf": [
         {
-          "$ref": "#/definitions/__schema113"
+          "$ref": "#/definitions/__schema114"
         }
       ]
     },
-    "__schema113": {
+    "__schema114": {
       "type": "number",
       "exclusiveMinimum": 0,
       "maximum": 180
     },
-    "__schema114": {
+    "__schema115": {
       "type": "object",
       "properties": {
         "type": {
-          "$ref": "#/definitions/__schema115"
-        },
-        "weight": {
-          "$ref": "#/definitions/__schema101"
-        },
-        "layer": {
           "$ref": "#/definitions/__schema116"
         },
-        "maxDistance": {
+        "weight": {
+          "$ref": "#/definitions/__schema102"
+        },
+        "layer": {
           "$ref": "#/definitions/__schema117"
         },
+        "maxDistance": {
+          "$ref": "#/definitions/__schema118"
+        },
         "blendTime": {
-          "$ref": "#/definitions/__schema119"
+          "$ref": "#/definitions/__schema120"
         }
       },
       "required": [
@@ -1646,55 +1664,113 @@
       "additionalProperties": false,
       "description": "FOOT_LOCK: a foot its clips have down (their clip sets' contacts) held where it went down in the world, the leg bent to reach it, released when the clips lift it or the pose's foot gets past maxDistance (roles HIPS and each side's UPPER_LEG, LOWER_LEG, FOOT)."
     },
-    "__schema115": {
+    "__schema116": {
       "type": "string",
       "const": "FOOT_LOCK"
     },
-    "__schema116": {
+    "__schema117": {
       "type": "string",
       "minLength": 1,
       "description": "The layer whose clips' contacts it reads (default the base)."
     },
-    "__schema117": {
+    "__schema118": {
       "description": "How far (metres, in the world) the pose's foot may get from its lock before it lets go (default 0.3).",
       "allOf": [
         {
-          "$ref": "#/definitions/__schema118"
+          "$ref": "#/definitions/__schema119"
         }
       ]
     },
-    "__schema118": {
+    "__schema119": {
       "type": "number",
       "exclusiveMinimum": 0
     },
-    "__schema119": {
+    "__schema120": {
       "description": "The seconds a released foot takes to blend back to the pose (default 0.15).",
       "allOf": [
         {
-          "$ref": "#/definitions/__schema120"
+          "$ref": "#/definitions/__schema121"
         }
       ]
     },
-    "__schema120": {
+    "__schema121": {
       "type": "number",
       "minimum": 0
     },
-    "__schema121": {
-      "description": "The drift's settings: how the visual's yaw eases back to the body's, how far it may lag.",
+    "__schema122": {
+      "type": "object",
+      "properties": {
+        "type": {
+          "$ref": "#/definitions/__schema123"
+        },
+        "weight": {
+          "$ref": "#/definitions/__schema102"
+        },
+        "layer": {
+          "$ref": "#/definitions/__schema124"
+        },
+        "maxDrop": {
+          "$ref": "#/definitions/__schema125"
+        },
+        "dropHalfLife": {
+          "$ref": "#/definitions/__schema127"
+        }
+      },
+      "required": [
+        "type"
+      ],
+      "additionalProperties": false,
+      "description": "FOOT_IK: the feet on the floor the character's floor ray sees, at their height over the visual's ground in the pose and never under their rest height, the pelvis lowered as a leg needs, each planted foot turned to the floor's normal (roles HIPS, each side's UPPER_LEG, LOWER_LEG, FOOT, and TOES when mapped)."
+    },
+    "__schema123": {
+      "type": "string",
+      "const": "FOOT_IK"
+    },
+    "__schema124": {
+      "type": "string",
+      "minLength": 1,
+      "description": "The layer whose clips' contacts tilt the feet (default the base)."
+    },
+    "__schema125": {
+      "description": "The most the pelvis lowers, metres in the world (default 0.25).",
       "allOf": [
         {
-          "$ref": "#/definitions/__schema122"
+          "$ref": "#/definitions/__schema126"
         }
       ]
     },
-    "__schema122": {
+    "__schema126": {
+      "type": "number",
+      "minimum": 0
+    },
+    "__schema127": {
+      "description": "The seconds the pelvis' drop takes to go half the way to where the legs need it (default 0.08).",
+      "allOf": [
+        {
+          "$ref": "#/definitions/__schema128"
+        }
+      ]
+    },
+    "__schema128": {
+      "type": "number",
+      "exclusiveMinimum": 0
+    },
+    "__schema129": {
+      "description": "The drift's settings: how the visual's yaw eases back to the body's, how far it may lag.",
+      "allOf": [
+        {
+          "$ref": "#/definitions/__schema130"
+        }
+      ]
+    },
+    "__schema130": {
       "type": "object",
       "properties": {
         "yawRate": {
           "description": "Degrees a second a BODY AnimState's drift eases back at (default 180).",
           "allOf": [
             {
-              "$ref": "#/definitions/__schema123"
+              "$ref": "#/definitions/__schema131"
             }
           ]
         },
@@ -1702,23 +1778,47 @@
           "description": "The most a HOLD AnimState lets the visual lag the body, degrees (default 120).",
           "allOf": [
             {
-              "$ref": "#/definitions/__schema124"
+              "$ref": "#/definitions/__schema132"
+            }
+          ]
+        },
+        "heightHalfLife": {
+          "description": "The seconds the visual's height takes to go half the way to its target (a step's edge, a switch between BODY and GROUND; default 0.05).",
+          "allOf": [
+            {
+              "$ref": "#/definitions/__schema133"
+            }
+          ]
+        },
+        "groundReach": {
+          "description": "How far the floor may be under the capsule's bottom, metres, for a GROUND AnimState to stand the visual on it (default 0.8: a hop, not a fall).",
+          "allOf": [
+            {
+              "$ref": "#/definitions/__schema134"
             }
           ]
         }
       },
       "additionalProperties": false
     },
-    "__schema123": {
+    "__schema131": {
       "type": "number",
       "exclusiveMinimum": 0
     },
-    "__schema124": {
+    "__schema132": {
       "type": "number",
       "minimum": 0,
       "maximum": 180
     },
-    "__schema125": {
+    "__schema133": {
+      "type": "number",
+      "exclusiveMinimum": 0
+    },
+    "__schema134": {
+      "type": "number",
+      "minimum": 0
+    },
+    "__schema135": {
       "type": "string",
       "description": "Set by the gatherer: the JSON file the asset came from. Not written by hand."
     }

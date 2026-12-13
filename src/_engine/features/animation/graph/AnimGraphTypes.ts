@@ -259,7 +259,24 @@ export type AnimStateDef = {
    * {@link AnimTiltMode}; default `'BODY'`). A base layer's AnimState only; a Phrase's parts take
    * the Phrase's. */
   tilt?: AnimTiltMode;
+  /** Where the visual stands while it's the base layer's current AnimState (see
+   * {@link AnimHeightMode}; default `'BODY'`). A base layer's AnimState only; a Phrase's parts take
+   * the Phrase's. */
+  height?: AnimHeightMode;
 };
+
+/**
+ * Where an instance's visual stands while an AnimState is the base layer's current one: the
+ * drift's height, a move up or down in the world, eased with the graph's `drift.heightHalfLife`.
+ * - `'BODY'`: on its root (a character's capsule's bottom, the mount's place).
+ * - `'GROUND'`: on the floor a character's floor ray sees under its root (the ray's hit, the plane
+ *   through it along its normal under the root's centre), so a body bouncing over steps or hopping
+ *   down a slope doesn't carry the visual with it. While the floor is farther under the capsule
+ *   than the graph's `drift.groundReach` (a real fall), or the ray misses, or there's no
+ *   character, it's the body's. For an upright AnimState: a `'GROUND'` tilt places the visual
+ *   itself.
+ */
+export type AnimHeightMode = 'BODY' | 'GROUND';
 
 /**
  * How an instance's visual tilts against its root (a character's body) while an AnimState is the
@@ -302,6 +319,12 @@ export type AnimDriftDef = {
   yawRate?: number;
   /** The most a `'HOLD'` AnimState lets the visual lag the body, degrees (default 120). */
   maxYaw?: number;
+  /** The seconds the visual's height takes to go half the way to its target (a step's edge, a
+   * switch between `'BODY'` and `'GROUND'`; default 0.05). See {@link AnimHeightMode}. */
+  heightHalfLife?: number;
+  /** How far the floor may be under the capsule's bottom, metres, for a `'GROUND'` AnimState to
+   * stand the visual on it (default 0.8: a hop, not a fall). */
+  groundReach?: number;
 };
 
 /**
@@ -578,11 +601,43 @@ export type AnimFootLockDef = {
 };
 
 /**
+ * A `FOOT_IK` pose modifier: the feet put on the floor a character's floor ray sees (the plane
+ * through its last hit along its normal), for slopes and the stairs' smoothing. Each foot's target
+ * height is the plane's height under it plus the foot's height over the visual's ground in the
+ * pose, never under its height in the rig's rest pose (its ankle over its sole, and its toes', when
+ * the rig maps them, over theirs): a foot the pose sinks into the ground is lifted onto it. The
+ * pelvis lowers as far as a leg needs to reach its target, at most `maxDrop`, easing there with
+ * `dropHalfLife` so a new plane (an edge) doesn't snap it; the legs are bent to their targets by a
+ * two-bone solve, and each foot turned from the visual's up toward the floor's normal by its
+ * planted share (its clips' `contacts`, as a `FOOT_LOCK` reads them) × the weight. Without a
+ * character or a floor hit it does nothing. Run after a `FOOT_LOCK`, a held foot keeps its place on
+ * the ground and takes the plane's height. A cast per foot isn't here. Bones by role: `HIPS`, each
+ * side's `UPPER_LEG`, `LOWER_LEG` and `FOOT`, and each side's `TOES` when the rig has them.
+ */
+export type AnimFootIkDef = {
+  type: 'FOOT_IK';
+  /** How much of it applies, 0-1: a number, a numeric or boolean Fact's or Var's name, or an
+   * expression over them (default 1; 0 skips it). */
+  weight?: number | string;
+  /** The layer whose clips' contacts tilt the feet (default the base). */
+  layer?: string;
+  /** The most the pelvis lowers, metres in the world (default 0.25). */
+  maxDrop?: number;
+  /** The seconds the pelvis' drop takes to go half the way to where the legs need it (default
+   * 0.08). */
+  dropHalfLife?: number;
+};
+
+/**
  * A pose modifier: run on the pose the layers made, in the graph's `modifiers` order, before the
  * bones are written. Bones by role (the rig's `*.rig.json`): a rig without one the modifier needs
  * refuses the graph.
  */
-export type AnimModifierDef = AnimStrideWarpDef | AnimOrientationWarpDef | AnimFootLockDef;
+export type AnimModifierDef =
+  | AnimStrideWarpDef
+  | AnimOrientationWarpDef
+  | AnimFootLockDef
+  | AnimFootIkDef;
 
 /** A pose modifier's type (see {@link AnimModifierDef}). */
 export type AnimModifierType = AnimModifierDef['type'];

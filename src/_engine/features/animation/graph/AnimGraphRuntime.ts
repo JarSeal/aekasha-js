@@ -16,9 +16,11 @@
 // 5. The layers go over the base by their masks and weights (`PoseLayers.ts`).
 // 6. The pose modifiers run on the result (`PoseModifiers.ts`, p385 L12).
 // A distance-matched AnimState's phase comes from the root's path (`DistanceMatch.ts`, p385 L19),
-// and a phase-matched one's from its value (`PhaseMatch.ts`, p385 L30), in its layer's advance. The drift (`RootDrift.ts`, p385 L18), the visual's yaw against the body's by the base layer's
-// current AnimState's yaw mode, runs after the base layer's advance, before its rows (they read
-// `yawDrift`); a `CLIP` AnimState's clips are sampled with their root yaw out.
+// and a phase-matched one's from its value (`PhaseMatch.ts`, p385 L30), in its layer's advance.
+// The drift's tilt and height (`RootTilt.ts`, `RootHeight.ts`, p385 L26, L35) follow the base
+// layer's sample. The drift (`RootDrift.ts`, p385 L18), the visual's yaw against the body's by the
+// base layer's current AnimState's yaw mode, runs after the base layer's advance, before its rows
+// (they read `yawDrift`); a `CLIP` AnimState's clips are sampled with their root yaw out.
 // An AnimState's clips share its normalized phase: each clip's time is the phase × its duration,
 // and the phase advances at the weighted mean of the clips' rates (1 / duration), × its speed, so a
 // blend space's clips stay in step. A layer keeps ACTIVE_STATES AnimStates: a transition puts its
@@ -124,6 +126,7 @@ import { blendLayerPose, createLayerBlendScratch, LAYER_BLEND, LAYER_INPUT } fro
 import { applyPoseModifiers, createPoseModifiers, resetPoseModifiers } from './PoseModifiers';
 import { ANIM_MODIFIER } from './PoseModifierCompile';
 import { readPlaybackYaw, resetDrift, updateDrift } from './RootDrift';
+import { updateHeight } from './RootHeight';
 import { updateTilt } from './RootTilt';
 import {
   advanceDistanceMatches,
@@ -189,9 +192,12 @@ const getReferencePlayback = (
     null
   )[0] as ClipPlayback | undefined;
 
-/** Whether a graph has a `FOOT_LOCK`: its playbacks then carry their clips' contacts */
-const hasFootLock = (graph: CompiledAnimGraph) =>
-  graph.modifiers.some(({ type }) => type === ANIM_MODIFIER.FOOT_LOCK);
+/** Whether a graph has a `FOOT_LOCK` or a `FOOT_IK`: its playbacks then carry their clips'
+ * contacts */
+const usesContacts = (graph: CompiledAnimGraph) =>
+  graph.modifiers.some(
+    ({ type }) => type === ANIM_MODIFIER.FOOT_LOCK || type === ANIM_MODIFIER.FOOT_IK
+  );
 
 /** A playback build's warnings told (a synced clip whose markers make no map) */
 const warnBuild = ({ warnings }: PlaybackBuild) => {
@@ -216,7 +222,7 @@ const attach: AnimGraphRuntime['attach'] = (data, def, opts) => {
   const build: PlaybackBuild = {
     cache: playbackCache,
     inPlace,
-    contactRig: hasFootLock(graph) ? { rig: data.rig, roles } : null,
+    contactRig: usesContacts(graph) ? { rig: data.rig, roles } : null,
     problems: new Set(),
     warnings: new Set(),
   };
@@ -842,6 +848,8 @@ const evaluate: AnimGraphRuntime['evaluate'] = (
       finishLayerPose(layer, isSettling);
       // The tilt by the AnimState its rows left, its clip's time as sampled
       if (l === 0 && graph.usesTilt) updateTilt(data, instance);
+      // The height after the tilt: the drift's move is theirs together
+      if (l === 0 && graph.usesHeight) updateHeight(data, instance);
     } else if (layer.values[LAYER_VALUE.HISTORY] > 0) {
       // Not shown: its next pose is shown as sampled
       clearSwitches(layer);
@@ -896,7 +904,7 @@ const setClipSet: AnimGraphRuntime['setClipSet'] = (data, name, set, blend) => {
   const build: PlaybackBuild = {
     cache: instance.playbackCache,
     inPlace: instance.inPlace,
-    contactRig: hasFootLock(graph) ? { rig: data.rig, roles: instance.roles } : null,
+    contactRig: usesContacts(graph) ? { rig: data.rig, roles: instance.roles } : null,
     problems: new Set(),
     warnings: new Set(),
   };

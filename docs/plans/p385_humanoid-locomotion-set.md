@@ -1358,6 +1358,11 @@ Decisions (2026-12-13):
     plane and no change.
   - **The feet:** each foot's target height is the plane's height under it plus the foot's
     height above the visual's ground in the pose.
+  - **Never under the floor** (2026-12-13, from the landings in the row): that height is at least
+    the foot's height in the rig's rest pose (its ankle over its sole), so a foot the pose puts
+    under the visual's ground is lifted onto the floor. `Jump_Loop` hangs its right toe 8-13 cm
+    under the rig's feet, and a landing under 6.5 m/s blends out of it over 0.15 s with the toe in
+    the ground; any clip or additive dip that sinks a foot is caught the same way.
   - **The pelvis** lowers as far as the lower foot needs, at most `maxDrop` (default 0.25 m in the
     world). It eases toward that at `rate`, so a new plane (an edge) doesn't snap it.
   - **The legs** are solved to their targets.
@@ -1396,6 +1401,32 @@ Decisions (2026-12-13):
     a hop down a slope stays in the move Phrase with the visual on the floor.
   - **The dip** (the `impact` layer) plays only after the base layer was airborne: a Var the air
     AnimStates set and the ground's clear, so a hop's `LAND` (2-3 a slope at the walk) doesn't dip.
+- **L37. The ground ahead** (2026-12-13, from the falls and tumbles in the row). Measured on the
+  clips: `Tumble_Loop` is a ball centred on the capsule's centre, reaching 0.86 m from it (the
+  rig's metres; the feet and hands), and the visual turns rigidly with the body. The tumble is the
+  controller's, decided at the impact, so the graph enters it after the body hits the ground, from
+  whatever pose, over 0.3 s.
+  - **The Facts** (the character source, from the floor ray and the body's velocity, by field
+    names): `timeToGround` (s: `groundGap` over the downward speed; `Infinity` rising, still or
+    with no floor in reach) and `fallSpeed` (m/s, the downward speed, 0 rising), with
+    `tumbleSpeed` (the controller's `tumblingGroundSpeedThreshold`, read by key as `turnsToMove`
+    reads its key).
+  - **Reaching for the ground:** the air AnimState goes into a pre-landing one (`Jump_Land` held
+    before its contact) when `timeToGround` falls under about 0.15 s, so the landing starts with
+    the feet down.
+  - **Bracing for a tumble:** past `tumbleSpeed`, the air goes into a tumble start under the same
+    time instead, so the tumble begins before the impact rather than 0.3 s after it.
+- **L38. A tumble shaped like the capsule** (2026-12-13). The fix for limbs in the ground is a
+  pose that fits the collider, not a solve:
+  - **`Tumble_Loop` is made again** as a log roll: arms tucked to the chest, legs together, the
+    body along the rig's up (the capsule's axis) and within its radius, so turning rigidly with
+    the body is right in any orientation. A gap clip by script in Blender, as before (the
+    `blender-assets` skill), in both libraries (the MPFB copy retargeted).
+  - **`Tumble_Start`**, a gap clip too: from the air pose (and a standing one) into the log roll,
+    braced, played by L37's brace and the tumble's entry.
+  - **Not here:** a limb clamp modifier (hands, feet and head over the floor plane), only if the
+    row shows leftovers; a ragdoll for the visual only (its own collision group, never the
+    capsule's, so the path hashes hold) is a plan of its own next to p400's.
 
 Sections (2026-12-13), each stopped for review:
 
@@ -1438,8 +1469,18 @@ Sections (2026-12-13), each stopped for review:
      visual on the floor), a step's edge eased, past the reach to the body, `'BODY'` in the air.
    - The toolkit graph: `height` per AnimState, the walk-offs' `groundGap`, the dip's Var, the
      two modifiers; `humanoidLocomotionGraph.test.ts`.
-5. **The showcase's row and the checks:**
-   - **The script's Phase 4 part:** crouching down and up standing, a blocked stand-up under a
+   - The floor clamp (L34's "never under the floor"), tested on a pose that sinks a foot.
+5. **The ground ahead and the tumble** (engine, data and Blender; L37, L38):
+   - The character source's `timeToGround`, `fallSpeed` and `tumbleSpeed`, tested on a stub
+     character and in the Rapier test (a drop: the time against the steps left to the landing).
+   - `Tumble_Loop` made again and `Tumble_Start` made in Blender by script (`devTools/blender/`),
+     both libraries, measured as the old one was (every joint within the capsule's radius at the
+     gym's and the showcase's fits); the build table's slots.
+   - The graph's pre-landing and brace rows; `humanoidLocomotionGraph.test.ts`.
+6. **The showcase's row and the checks:**
+   - **The script's Phase 4 part:** the drops' landings and tumbles again (the feet on the floor,
+     the brace, the log roll; the script's `lieOn` turns the body in one step, which the visual
+     follows: show it or drop it), crouching down and up standing, a blocked stand-up under a
      low roof, the crouch walk in the eight directions, crouched turns (90°, 180°), crouching
      while walking and standing up while walking; a walk and a run up and down a 25° slope and
      steps without a ramp (new blocks: the hops of `i050` riding in the move Phrase, the visual on
@@ -1540,7 +1581,7 @@ As built (section 2, 2026-12-13):
   - **Walk-offs:** each crouch AnimState into `air` on `FALL`, with the ground's.
   - **Standing up while moving under 1 m/s** (`crouchMove` or `crouchExit` into `move`) enters
     the Phrase by a start (its starts are for a body under 1 m/s), over it the loop. Left for
-    section 5's look: a walk start after a crouch walk may read oddly, and the Phrase's loop would
+    section 6's look: a walk start after a crouch walk may read oddly, and the Phrase's loop would
     take a way into it that rows can't name today.
   - The description says the crouch. The gather compiles it, and both sets fill its slots.
 - **The test** (`humanoidLocomotionGraph.test.ts`): the entries standing and moving (and over the
@@ -1588,7 +1629,7 @@ As built (section 3, 2026-12-13):
     in both sets, and that every plant is inside a contact of its foot. The exceptions are the four
     starts' sync plant at their end (the loop's contact takes the foot on).
   - **Size:** the contacts add about 0.8 kB gzip a set to a scene's data. Both sets are in the
-    showcase's first download, so section 5's `yarn sbp` measures it.
+    showcase's first download, so section 6's `yarn sbp` measures it.
 - **`FOOT_LOCK`** (`AnimFootLockDef`; `ANIM_MODIFIER.FOOT_LOCK`, the legs' roles shared with
   `STRIDE_WARP` as `LEG_ROLES`; `maxDistance` 0.3 m, `blendTime` 0.15 s; their problems compiled):
   - **The share:** as L33, each clip counted once a foot.
@@ -1621,11 +1662,85 @@ As built (section 3, 2026-12-13):
   - Also `AnimGraphCompile.test.ts`, `AnimationSchema.test.ts`, `_dbg__AnimationSection.test.ts`
     and `devTools/gather/animation.test.ts`.
 - **Not in the toolkit graph yet:** `FOOT_LOCK` joins the graph's `modifiers` with `FOOT_IK` in
-  section 4. Its weight (grounded, and not in the air states) is set there, and section 5 tunes it
+  section 4. Its weight (grounded, and not in the air states) is set there, and section 6 tunes it
   by eye.
 - **Docs:** the Animation CLAUDE.md (Clip sets' contacts, Pose modifiers' `FOOT_LOCK`, the tool's
   flag, the section's row, the mount's transform), the root CLAUDE.md's `findSyncMarkers.ts` line.
   The Hub's Animation page gets the contacts and `FOOT_LOCK` in Phase 6.
+
+As built (section 4, 2026-12-13):
+
+- **The drift's height** (`RootHeight.ts`' `updateHeight`, after `updateTilt`):
+  - **The definition:** `AnimStateDef.height` (`AnimHeightMode`, `ANIM_HEIGHT`; a base layer's
+    only, a Phrase's parts the Phrase's through `listPhraseParts`, which now passes `height`).
+    `AnimDriftDef.heightHalfLife` (0.05 s) and `groundReach` (0.8 m); compiled as
+    `driftHeightHalfLife`, `driftGroundReach` and `usesHeight`.
+  - **`'GROUND'`:** the visual's origin goes to the floor plane's height under the root's centre,
+    less the capsule's bottom (`HALF_HEIGHT`, else the mount's place).
+  - **The move it writes:** a world-up move taken into the root's space (`DRIFT.HEIGHT_X`-`Z`,
+    through its rotation and scale). The tilt now keeps its own move in `DRIFT.MOVE_X`-`Z`, and
+    each writes their sum into the presentation (`DRIFT_COUNT` 20).
+  - **The easing:** a settle puts it there at once (`HAS_HEIGHT`). Within 0.1 mm of its target it
+    snaps, so a `BODY` AnimState back at 0 costs nothing.
+- **`FOOT_IK`** (`AnimFootIkDef`):
+  - **The options:** `maxDrop` 0.25 m and **`dropHalfLife`** 0.08 s, an exponential ease in place
+    of L34's `rate`, as the drift's height eases (section 6 tunes both).
+  - **The roles:** the legs', and optional `LEFT_TOES` / `RIGHT_TOES`. The UAL rigs map them; the
+    MPFB rig doesn't, so its feet are clamped by the ankle alone.
+  - **The clamp:** L34's "never under the floor" uses each foot's and toe's rest-pose height,
+    measured at the attach (`AnimModifierInstance.rest`). The Ækasha mannequin's ankle rests at
+    0.104 m and its ball at 0.015 m.
+  - **The pelvis:** its drop goes through `writeLegDrop` with a cap (`legDrop[CAP]`, `maxDrop` in
+    rig units). A drop under 1e-6 counts as none: a leg at its full stretch read 1e-16 on flat
+    ground.
+  - **The tilt:** each foot is turned before both legs are solved, so the solve keeps the turned
+    rotation.
+  - **Without a floor:** no lift, and the drop eases back.
+  - **Contacts:** a graph with a `FOOT_IK` reads its clips' contacts too, for the tilt's share
+    (`usesContacts`, which was `FOOT_LOCK` only).
+- **The split, beyond the plan:**
+  - `PoseModifiers.ts` passed 900 lines with `FOOT_IK`. `FOOT_LOCK` and `FOOT_IK` are now
+    `FootModifiers.ts` (with `createFootModifierState`), and the legs' pelvis drop
+    (`writeLegDrop`, `lowerBone`, `legDrop`, `LEG_DROP`) is `PoseMath.ts`', shared by all three
+    leg modifiers.
+  - The `FOOT_LOCK` tests moved to `FootModifiers.test.ts` with the `FOOT_IK` ones.
+- **The test humanoid's `sink`** (`AnimGraphTestRig.ts`): the stride with its root 0.2 m down,
+  both feet under its ground.
+- **The Animation section:** `FOOT_IK`'s row ("L +3.2 cm 25.0° · R -1.0 cm · pelvis 4.1 cm down",
+  or "no floor"). The Drift row adds the height ("height -40.0 cm GROUND").
+- **The toolkit graph:**
+  - **The Facts:** `isGrounded`, `groundGap`, and the Var `airborne`.
+  - **`height: 'GROUND'`** on idle, `move`, the turns, the pivots, the crouch's, `landHard` and
+    `roll`.
+  - **The walk-offs:** the 21 rows into `air` on `FALL` wait for `groundGap > 0.8`. The slide's own
+    row is unchanged.
+  - **The dip:** it needs `airborne`, which `air`, `jumpStart` and `jumpStartRunning` set and the
+    dip, `landHard`, `roll` and `tumble` clear.
+  - **The modifiers:** `FOOT_LOCK` (weight 1), then `FOOT_IK`, after the warps.
+  - **`FOOT_IK`'s weight, beyond the plan:** `(isGrounded || !airborne) && groundGap <= 0.8` and
+    not `SLIDE`, `TUMBLE` or `GET_UP`, where the plan said "grounded".
+    - On a hop down a slope the body isn't grounded, but the visual is on the floor, so the IK
+      stays on.
+    - In a flight near the ground it's off, since the IK would pull the air pose's feet down
+      before the landing.
+    - On the landing's frame `isGrounded` turns it on: the weights' expressions are worked out
+      before the layers run, so `airborne` is a frame late there.
+- **Tests:**
+  - `FootModifiers.test.ts`' `FOOT_IK`: a flat floor and one 10 cm up; a 25° slope (each foot
+    over the floor under it, the pelvis lowered within `maxDrop`, the planted foot tilted 25°, the
+    free one not); `sink`'s feet at their rest height; half the weight; the drop's ease; a miss;
+    weight 0.
+  - `RootHeight.test.ts`: a hop's body 0.4 m up with the visual on the floor; a scaled and turned
+    root; a step's edge eased; a slope's plane under the centre; past the reach; a miss; `BODY`
+    back to 0 and then idle.
+  - Also `AnimGraphCompile.test.ts`, `AnimationSchema.test.ts`, `_dbg__AnimationSection.test.ts`
+    and `humanoidLocomotionGraph.test.ts`: the walk-offs past and under the reach, the heights by
+    AnimState, the dip's `airborne`, and the IK's weight on values.
+- **Not checked yet:** the look in the row (section 6). In particular whether `FOOT_IK` on
+  `Jump_Loop`'s landing frames hides the toe, and how the drop reads on the gym's ramp stairs.
+- **Docs:** the Animation CLAUDE.md (the toolkit graph's ground, the definition's `height` and
+  `drift`, The drift's height, Pose modifiers' `FOOT_IK` and the files, the section's rows). The
+  Hub's Animation page gets them in Phase 6.
 
 ### Phase 5: The gym's player and the Character example
 

@@ -3,6 +3,7 @@ import { defineAnimGraph } from './AnimGraphApi';
 import {
   ANIM_DISTANCE,
   ANIM_MOTION,
+  ANIM_HEIGHT,
   ANIM_TILT,
   ANIM_TRANSITION_KIND,
   ANIM_YAW,
@@ -639,6 +640,62 @@ describe('compileAnimGraph', () => {
     ]);
   });
 
+  test("an AnimState's height and the drift's height settings; a base layer's only", () => {
+    const placing = compileAnimGraph({
+      facts: {},
+      drift: { heightHalfLife: 0.1, groundReach: 0.5 },
+      layers: [
+        {
+          name: 'base',
+          entry: 'a',
+          states: [
+            { name: 'a', motion: { slot: 'a' }, height: 'GROUND' },
+            { name: 'b', motion: { slot: 'b' }, height: 'BODY' },
+            { name: 'c', motion: { slot: 'c' } },
+          ],
+        },
+      ],
+    });
+    expect(placing.layers[0].states.map((state) => state.height)).toEqual([
+      ANIM_HEIGHT.GROUND,
+      ANIM_HEIGHT.BODY,
+      ANIM_HEIGHT.BODY,
+    ]);
+    expect(placing).toMatchObject({
+      usesHeight: true,
+      usesDrift: true,
+      usesTilt: false,
+      driftHeightHalfLife: 0.1,
+      driftGroundReach: 0.5,
+    });
+    expect(compileAnimGraph(GRAPH)).toMatchObject({
+      usesHeight: false,
+      driftHeightHalfLife: 0.05,
+      driftGroundReach: 0.8,
+    });
+    expect(
+      problemsOf({
+        facts: {},
+        layers: [
+          {
+            name: 'base',
+            entry: 'a',
+            // @ts-expect-error: an unknown mode
+            states: [{ name: 'a', motion: { slot: 'a' }, height: 'FLOAT' }],
+          },
+          {
+            name: 'upper',
+            entry: 'b',
+            states: [{ name: 'b', motion: { slot: 'b' }, height: 'GROUND' }],
+          },
+        ],
+      })
+    ).toEqual([
+      "- layers[0].states[0].height: unknown height mode 'FLOAT'",
+      "- layers[1].states[0].height: only the base layer's AnimStates place the visual",
+    ]);
+  });
+
   test("the pose modifiers: their values, layer and slots, a layer's STRIDE_WARP, their problems", () => {
     const layer = (name: string) => ({
       name,
@@ -659,6 +716,7 @@ describe('compileAnimGraph', () => {
         },
         { type: 'FOOT_LOCK' },
         { type: 'FOOT_LOCK', maxDistance: 0.2, blendTime: 0 },
+        { type: 'FOOT_IK', weight: 'on', maxDrop: 0.1 },
       ],
     });
     expect(graph.modifiers[0]).toMatchObject({
@@ -685,6 +743,12 @@ describe('compileAnimGraph', () => {
       blendTime: 0.15,
     });
     expect(graph.modifiers[3]).toMatchObject({ maxDistance: 0.2, blendTime: 0 });
+    expect(graph.modifiers[4]).toMatchObject({
+      type: ANIM_MODIFIER.FOOT_IK,
+      weightSlot: graph.valueSlots.get('on'),
+      maxDrop: 0.1,
+      dropHalfLife: 0.08,
+    });
     expect(graph.layers.map((l) => l.strideWarp)).toEqual([0, -1]);
     expect(
       problemsOf({
@@ -702,6 +766,7 @@ describe('compileAnimGraph', () => {
           },
           { type: 'TWIST' as 'STRIDE_WARP' },
           { type: 'FOOT_LOCK', maxDistance: 0, blendTime: -1 },
+          { type: 'FOOT_IK', maxDrop: -1, dropHalfLife: 0 },
         ],
       })
     ).toEqual([
@@ -716,6 +781,8 @@ describe('compileAnimGraph', () => {
       "- modifiers[4].type: unknown pose modifier 'TWIST'",
       '- modifiers[5].maxDistance: a distance is over 0',
       '- modifiers[5].blendTime: a time is 0 or more',
+      '- modifiers[6].maxDrop: a distance is 0 or more',
+      '- modifiers[6].dropHalfLife: a time is over 0',
     ]);
   });
 

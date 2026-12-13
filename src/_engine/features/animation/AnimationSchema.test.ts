@@ -52,6 +52,7 @@ const GRAPH = {
           onEnter: { fromIdle: true, idleTime: 0 },
           yaw: 'HOLD',
           tilt: 'UPRIGHT',
+          height: 'GROUND',
         },
         {
           name: 'walk',
@@ -121,7 +122,7 @@ const GRAPH = {
       states: [{ name: 'lean', motion: { slot: 'lean' } }],
     },
   ],
-  drift: { yawRate: 90, maxYaw: 135 },
+  drift: { yawRate: 90, maxYaw: 135, heightHalfLife: 0.08, groundReach: 0.6 },
   modifiers: [
     { type: 'STRIDE_WARP', clamp: [0.6, 1.4] },
     {
@@ -131,6 +132,7 @@ const GRAPH = {
       maxAngle: 30,
     },
     { type: 'FOOT_LOCK', weight: 'lean', maxDistance: 0.25, blendTime: 0.2 },
+    { type: 'FOOT_IK', weight: 'lean', maxDrop: 0.2, dropHalfLife: 0.1 },
   ],
 };
 
@@ -157,6 +159,9 @@ describe('AnimGraphAssetSchema', () => {
     ]);
     expect(getIssues(AnimGraphAssetSchema, idle({ tilt: 'FLAT' }))).toEqual([
       'layers.0.states.0.tilt: Invalid option: expected one of "BODY"|"UPRIGHT"|"GROUND"',
+    ]);
+    expect(getIssues(AnimGraphAssetSchema, idle({ height: 'FLOAT' }))).toEqual([
+      'layers.0.states.0.height: Invalid option: expected one of "BODY"|"GROUND"',
     ]);
     expect(getIssues(AnimGraphAssetSchema, idle({ startPhase: 1 }))).toEqual([
       'layers.0.states.0.startPhase: Too big: expected number to be <1',
