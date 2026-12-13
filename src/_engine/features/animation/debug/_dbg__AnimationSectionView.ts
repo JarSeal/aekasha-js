@@ -325,9 +325,24 @@ export const formatDrift = (view: AnimationView) => {
   return `${yaw} · tilt ${mode} ${angle.toFixed(1)}° × ${weight.toFixed(2)}`;
 };
 
+/** A `FOOT_LOCK`'s foot: "L held 0.80 · 3.2 cm", "R free 0.20", "R back 0.45 · 0.00" (its planted
+ * share, and its lock's weight blending back or its stretch held) */
+const formatFoot = (values: Float64Array, o: number, side: number) => {
+  const v = o + side * MODIFIER_VALUE.FOOT_SIDE;
+  const share = values[v + MODIFIER_VALUE.FOOT_SHARE].toFixed(2);
+  const lock = values[v + MODIFIER_VALUE.FOOT_LOCK];
+  const stretch = values[v + MODIFIER_VALUE.FOOT_STRETCH];
+  const name = side ? 'R' : 'L';
+  if (lock >= 1) return `${name} held ${share} · ${(stretch * 100).toFixed(1)} cm`;
+  if (lock > 0) return `${name} back ${share} · ${lock.toFixed(2)}`;
+  return `${name} free ${share}`;
+};
+
 /** What a pose modifier did in the last frame read: a `STRIDE_WARP`'s "weight 1.00 · stride 1.32
  * · pelvis 4.1 cm down", an `ORIENTATION_WARP`'s "weight 1.00 · hips 12.5° left (move 30.0° left,
- * clips 17.5° left)", or why it did nothing */
+ * clips 17.5° left)", a `FOOT_LOCK`'s "weight 1.00 · L held 0.80 · 3.2 cm · R free 0.20" (each
+ * foot's planted share, then its stretch held or its weight blending back; the pelvis' drop when
+ * a held leg needed one), or why it did nothing */
 export const formatModifier = (view: AnimationView, m: number) => {
   const { type } = view.graph!.modifiers[m].modifier;
   const o = m * MODIFIER_VALUE_COUNT;
@@ -341,6 +356,11 @@ export const formatModifier = (view: AnimationView, m: number) => {
     const drop = values[o + MODIFIER_VALUE.PELVIS_DROP];
     const pelvis = drop > 0 ? `pelvis ${(drop * 100).toFixed(1)} cm down` : 'pelvis kept';
     return `${head} · stride ${stride.toFixed(2)} · ${pelvis}`;
+  }
+  if (type === ANIM_MODIFIER.FOOT_LOCK) {
+    const drop = values[o + MODIFIER_VALUE.LOCK_DROP];
+    const pelvis = drop > 0 ? ` · pelvis ${(drop * 100).toFixed(1)} cm down` : '';
+    return `${head} · ${formatFoot(values, o, 0)} · ${formatFoot(values, o, 1)}${pelvis}`;
   }
   const move = values[o + MODIFIER_VALUE.MOVE_YAW];
   if (Number.isNaN(move)) return `${head} · no move or no travelling clip`;

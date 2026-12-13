@@ -7,7 +7,18 @@ import type { AnimGraphDef, AnimModifierDef, AnimModifierType, BoneRole } from '
  * A pose modifier's type (`AnimModifierType`), as a compiled modifier holds it.
  * @internal
  */
-export const ANIM_MODIFIER = { STRIDE_WARP: 0, ORIENTATION_WARP: 1 } as const;
+export const ANIM_MODIFIER = { STRIDE_WARP: 0, ORIENTATION_WARP: 1, FOOT_LOCK: 2 } as const;
+
+/** The legs' roles from the hips: a `STRIDE_WARP`'s and a `FOOT_LOCK`'s */
+const LEG_ROLES = [
+  'HIPS',
+  'LEFT_UPPER_LEG',
+  'LEFT_LOWER_LEG',
+  'LEFT_FOOT',
+  'RIGHT_UPPER_LEG',
+  'RIGHT_LOWER_LEG',
+  'RIGHT_FOOT',
+] as const;
 
 /**
  * The bone roles each pose modifier reads, in the order its instance's `bones` holds them: the
@@ -15,19 +26,9 @@ export const ANIM_MODIFIER = { STRIDE_WARP: 0, ORIENTATION_WARP: 1 } as const;
  * @internal
  */
 export const ANIM_MODIFIER_ROLES = {
-  STRIDE_WARP: {
-    required: [
-      'HIPS',
-      'LEFT_UPPER_LEG',
-      'LEFT_LOWER_LEG',
-      'LEFT_FOOT',
-      'RIGHT_UPPER_LEG',
-      'RIGHT_LOWER_LEG',
-      'RIGHT_FOOT',
-    ],
-    optional: [],
-  },
+  STRIDE_WARP: { required: LEG_ROLES, optional: [] },
   ORIENTATION_WARP: { required: ['HIPS', 'SPINE_1'], optional: ['SPINE_2', 'SPINE_3'] },
+  FOOT_LOCK: { required: LEG_ROLES, optional: [] },
 } as const satisfies Record<
   AnimModifierType,
   { required: readonly BoneRole[]; optional: readonly BoneRole[] }
@@ -55,12 +56,19 @@ export type CompiledAnimModifier = {
   readonly forwardSlot: number;
   /** An `ORIENTATION_WARP`'s largest turn, radians (0 for another type). */
   readonly maxAngle: number;
+  /** A `FOOT_LOCK`'s farthest the pose's foot may get from its lock (metres) and its release's
+   * blend (seconds); 0 for another type. */
+  readonly maxDistance: number;
+  readonly blendTime: number;
 };
 
 /** A `STRIDE_WARP`'s default stride ratio range */
 const DEFAULT_STRIDE_CLAMP = [0.5, 1.5] as const;
 /** An `ORIENTATION_WARP`'s default largest turn, degrees */
 const DEFAULT_MAX_ANGLE = 45;
+/** A `FOOT_LOCK`'s defaults: its farthest stretch, metres, and its release's blend, seconds */
+const DEFAULT_MAX_DISTANCE = 0.3;
+const DEFAULT_BLEND_TIME = 0.15;
 
 /**
  * A graph's pose modifiers compiled, and each layer's `STRIDE_WARP` (its index in `modifiers`, by
@@ -96,6 +104,8 @@ export const compileAnimModifiers = (
     let leftSlot = -1;
     let forwardSlot = -1;
     let maxAngle = 0;
+    let maxDistance = 0;
+    let blendTime = 0;
     if (modifier.type === 'STRIDE_WARP') {
       [strideMin, strideMax] = modifier.clamp ?? DEFAULT_STRIDE_CLAMP;
       if (!(strideMin > 0 && strideMin <= 1 && strideMax >= 1)) {
@@ -111,6 +121,11 @@ export const compileAnimModifiers = (
       const degrees = modifier.maxAngle ?? DEFAULT_MAX_ANGLE;
       if (!(degrees > 0 && degrees <= 180)) problem(`${path}.maxAngle`, 'an angle is 0-180°');
       maxAngle = (degrees * Math.PI) / 180;
+    } else if (modifier.type === 'FOOT_LOCK') {
+      maxDistance = modifier.maxDistance ?? DEFAULT_MAX_DISTANCE;
+      if (!(maxDistance > 0)) problem(`${path}.maxDistance`, 'a distance is over 0');
+      blendTime = modifier.blendTime ?? DEFAULT_BLEND_TIME;
+      if (!(blendTime >= 0)) problem(`${path}.blendTime`, 'a time is 0 or more');
     }
     return {
       type,
@@ -123,6 +138,8 @@ export const compileAnimModifiers = (
       leftSlot,
       forwardSlot,
       maxAngle,
+      maxDistance,
+      blendTime,
     };
   };
   return { modifiers: (def.modifiers ?? []).map(compileModifier), strideWarps };

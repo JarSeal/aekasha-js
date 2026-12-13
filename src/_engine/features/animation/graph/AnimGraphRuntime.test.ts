@@ -683,3 +683,68 @@ describe('a start phase and a speed expression', () => {
     expect(data.graph!.values[slot]).toBe(0.5);
   });
 });
+
+// p385 L30
+describe('a phase match', () => {
+  /** `enter` plays `jump` (the spine 0-60° over 1 s) at the phase `blend` gives, entered from idle
+   * once it's over 0; its `speed` plays no part */
+  const ENTER = defineAnimGraph({
+    facts: { blend: { type: 'NUMBER', default: 0 } },
+    layers: [
+      {
+        name: 'base',
+        entry: 'idle',
+        states: [
+          { name: 'idle', motion: { slot: 'idle' } },
+          {
+            name: 'enter',
+            motion: { slot: 'jump' },
+            loop: 'ONCE',
+            speed: 3,
+            match: { phase: 'blend' },
+          },
+        ],
+        transitions: [{ from: 'idle', to: 'enter', when: 'blend > 0', duration: 0 }],
+      },
+    ],
+  });
+
+  test('its phase is the value, forward and back; only a forward move tells its notifies', async () => {
+    const told: string[] = [];
+    registerClipNotifies({ importId: 'character', name: 'jump' }, [
+      { name: 'crouch', time: 0.25 },
+      { name: 'mid', time: 0.5 },
+    ]);
+    const off = onAnimationNotify((event) => told.push(event.notify));
+    await attach(ENTER);
+    run(1);
+    // Entered at the value: a seek, the notify before it untold
+    setAnimationFact(entityId, 'blend', 0.3);
+    run(1, 0.1);
+    expect(getAnimState(entityId, 'base')).toBe('enter');
+    expect(base().activePhases[0]).toBeCloseTo(0.3, 9);
+    expect(angle(SPINE)).toBeCloseTo(18, 4);
+    // The value held: the time doesn't move it, whatever the speed
+    run(2, 0.25);
+    expect(base().activePhases[0]).toBeCloseTo(0.3, 9);
+    expect(told).toEqual([]);
+    setAnimationFact(entityId, 'blend', 0.6);
+    run(1, 0.1);
+    expect(angle(SPINE)).toBeCloseTo(36, 4);
+    expect(told).toEqual(['mid']);
+    // Back: nothing told
+    setAnimationFact(entityId, 'blend', 0.2);
+    run(1, 0.1);
+    expect(base().activePhases[0]).toBeCloseTo(0.2, 9);
+    expect(angle(SPINE)).toBeCloseTo(12, 4);
+    expect(told).toEqual(['mid']);
+    // Forward again past both, and clamped at the end
+    setAnimationFact(entityId, 'blend', 1.5);
+    run(1, 0.1);
+    expect(base().activePhases[0]).toBe(1);
+    expect(angle(SPINE)).toBeCloseTo(60, 4);
+    expect(told).toEqual(['mid', 'crouch', 'mid']);
+    off();
+    unregisterClipNotifies({ importId: 'character', name: 'jump' });
+  });
+});

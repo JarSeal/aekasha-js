@@ -439,6 +439,69 @@ describe('compileAnimGraph', () => {
     ]);
   });
 
+  test('a phase match: its value slot (a name or an expression), its problems', () => {
+    const matched = compileAnimGraph({
+      facts: { crouchBlend: { type: 'NUMBER' } },
+      layers: [
+        {
+          name: 'base',
+          entry: 'enter',
+          states: [
+            { name: 'enter', motion: { slot: 'a' }, loop: 'ONCE', match: { phase: 'crouchBlend' } },
+            {
+              name: 'exit',
+              motion: { slot: 'b' },
+              loop: 'ONCE',
+              match: { phase: '1 - crouchBlend' },
+            },
+            { name: 'idle', motion: { slot: 'c' } },
+          ],
+        },
+      ],
+    });
+    const [enter, exit, idle] = matched.layers[0].states;
+    expect(enter.phaseSlot).toBe(matched.valueSlots.get('crouchBlend'));
+    expect(exit.phaseSlot).toBe(matched.expressions[0].slot);
+    expect(idle.phaseSlot).toBe(-1);
+    expect(matched.layers[0].hasPhaseMatch).toBe(true);
+    expect(matched.layers[0].hasDistanceMatch).toBe(false);
+    expect(
+      problemsOf({
+        facts: { x: { type: 'NUMBER' } },
+        syncGroups: { feet: { markers: ['footL', 'footR'] } },
+        layers: [
+          {
+            name: 'base',
+            entry: 'a',
+            states: [
+              { name: 'a', motion: { slot: 'a' }, match: { phase: 'x' } },
+              {
+                name: 'b',
+                motion: { blend1D: { x: 'x', points: [{ slot: 'b', at: 0 }] } },
+                loop: 'ONCE',
+                match: { phase: 'y' },
+              },
+              {
+                name: 'c',
+                motion: { slot: 'c' },
+                loop: 'ONCE',
+                startPhase: 0.5,
+                sync: 'feet',
+                match: { phase: 'x' },
+              },
+            ],
+          },
+        ],
+      })
+    ).toEqual([
+      "- layers[0].states[0].match: a phase match's clip plays ONCE",
+      "- layers[0].states[1].match.phase: no Fact or Var 'y'",
+      '- layers[0].states[1].match: a phase match plays one clip (`{ slot }`)',
+      "- layers[0].states[2].startPhase: a phase match places its clip's phase itself",
+      "- layers[0].states[2].sync: a phase match isn't synced",
+    ]);
+  });
+
   test("yaw modes: an AnimState's, a Phrase's parts', the drift's settings, their problems", () => {
     const turning = compileAnimGraph({
       facts: { go: { type: 'BOOL' } },
@@ -594,6 +657,8 @@ describe('compileAnimGraph', () => {
           direction: { left: 'left', forward: 'forward' },
           maxAngle: 30,
         },
+        { type: 'FOOT_LOCK' },
+        { type: 'FOOT_LOCK', maxDistance: 0.2, blendTime: 0 },
       ],
     });
     expect(graph.modifiers[0]).toMatchObject({
@@ -613,6 +678,13 @@ describe('compileAnimGraph', () => {
       forwardSlot: graph.valueSlots.get('forward'),
     });
     expect(graph.modifiers[1].maxAngle).toBeCloseTo(Math.PI / 6);
+    expect(graph.modifiers[2]).toMatchObject({
+      type: ANIM_MODIFIER.FOOT_LOCK,
+      layer: 0,
+      maxDistance: 0.3,
+      blendTime: 0.15,
+    });
+    expect(graph.modifiers[3]).toMatchObject({ maxDistance: 0.2, blendTime: 0 });
     expect(graph.layers.map((l) => l.strideWarp)).toEqual([0, -1]);
     expect(
       problemsOf({
@@ -629,6 +701,7 @@ describe('compileAnimGraph', () => {
             weight: 'mode',
           },
           { type: 'TWIST' as 'STRIDE_WARP' },
+          { type: 'FOOT_LOCK', maxDistance: 0, blendTime: -1 },
         ],
       })
     ).toEqual([
@@ -641,6 +714,8 @@ describe('compileAnimGraph', () => {
       "- modifiers[3].direction.forward: no Fact or Var 'pace'",
       '- modifiers[3].maxAngle: an angle is 0-180°',
       "- modifiers[4].type: unknown pose modifier 'TWIST'",
+      '- modifiers[5].maxDistance: a distance is over 0',
+      '- modifiers[5].blendTime: a time is 0 or more',
     ]);
   });
 

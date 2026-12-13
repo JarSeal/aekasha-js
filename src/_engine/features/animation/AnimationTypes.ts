@@ -303,6 +303,22 @@ export type ClipPlayback = {
    * takes for it (its clip set's `speed`, else the root motion's), metres a second. */
   rootMotion?: ClipRootMotion;
   rootSpeed?: number;
+  /** An animation graph's playback with a `FOOT_LOCK`: its clip's feet's contacts (its clip set's
+   * `contacts`) on the instance's rig, null for none. */
+  contacts?: PlaybackContacts | null;
+};
+
+// p385 L32
+/**
+ * A clip's feet's contacts on an instance's rig: each contact's foot bone (-1: not in the rig),
+ * and the seconds it's down from and lifts at (a loop's end before its start: across the loop's
+ * end).
+ * @internal
+ */
+export type PlaybackContacts = {
+  readonly bones: Int16Array;
+  readonly starts: Float64Array;
+  readonly ends: Float64Array;
 };
 
 /**

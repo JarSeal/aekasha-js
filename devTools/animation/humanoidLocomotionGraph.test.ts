@@ -16,7 +16,8 @@ import { resolveChoice } from '../../src/_engine/features/animation/graph/Phrase
 import { HUMANOID_LOCOMOTION_DIR } from './buildHumanoidLocomotion';
 
 // p385 Phase 2 (L16, L21): the toolkit locomotion graph's starts, stops, pivots and turns in
-// place, and Phase 3 (L22, L28): its air, landings, slide, tumble and get-ups, its compiled rows
+// place, Phase 3 (L22, L28): its air, landings, slide, tumble and get-ups, and Phase 4 (L30, L31):
+// its crouch, its compiled rows
 // and its Phrases' choices run on chosen values (the runtime's own tests run the machine; this one
 // checks the graph's data says what the plan decided)
 
@@ -335,5 +336,95 @@ describe('the humanoid locomotion graph', () => {
       expect(stateOf(getUp), getUp).toMatchObject({ speed: 1.5, tilt: ANIM_TILT.UPRIGHT });
     }
     expect(stateOf('tumble')).toMatchObject({ yaw: ANIM_YAW.BODY, tilt: ANIM_TILT.BODY });
+  });
+
+  describe('the crouch', () => {
+    const MOVING = { speed: 0.7, velocityForward: 0.7, targetSpeed: 1, intentForward: 1 };
+    /** A phase-matched AnimState's phase at `set`'s values */
+    const phaseOf = (name: string, set: Values) => {
+      const { phaseSlot } = stateOf(name);
+      const values = valuesOf(set);
+      const expression = graph.expressions.find(({ slot }) => slot === phaseSlot);
+      if (!expression) return values[phaseSlot];
+      evaluateAnimValue(expression.program, values, stack);
+      return stack[0];
+    };
+
+    it('enters standing still by the enter clip at the blend, moving by the crouch move', () => {
+      expect(fire('idle', { wantsCrouch: true, crouchBlend: 0.07 })).toBe('crouchEnter');
+      expect(fire('idle', { ...MOVING, wantsCrouch: true })).toBe('crouchMove');
+      // Over a move asked: the crouch's rows come first
+      expect(fire('idle', { ...STANDING, wantsCrouch: true })).toBe('crouchMove');
+      expect(fire('turnLeft90', { wantsCrouch: true })).toBe('crouchEnter');
+      // Over the move Phrase's stop
+      expect(fire('move loop', { speed: 1, velocityForward: 1, wantsCrouch: true })).toBe(
+        'crouchMove'
+      );
+      expect(fire('move start: walkStartFwd', { ...MOVING, wantsCrouch: true })).toBe('crouchMove');
+    });
+
+    it('plays the enter and the exit at the blend, either way, to the end they reach', () => {
+      expect(phaseOf('crouchEnter', { crouchBlend: 0.4 })).toBe(0.4);
+      expect(phaseOf('crouchExit', { crouchBlend: 0.4 })).toBeCloseTo(0.6, 9);
+      for (const name of ['crouchEnter', 'crouchExit']) {
+        expect(stateOf(name), name).toMatchObject({ loop: 'ONCE', yaw: ANIM_YAW.HOLD });
+      }
+      // Mid-blend, whichever way it goes: no row
+      expect(fire('crouchEnter', { wantsCrouch: true, crouchBlend: 0.5 })).toBeNull();
+      expect(fire('crouchEnter', { wantsCrouch: false, crouchBlend: 0.5 })).toBeNull();
+      expect(fire('crouchEnter', { wantsCrouch: true, crouchBlend: 1 })).toBe('crouchIdle');
+      expect(fire('crouchEnter', { wantsCrouch: false, crouchBlend: 0 })).toBe('idle');
+      expect(fire('crouchEnter', { ...MOVING, wantsCrouch: true, crouchBlend: 0.5 })).toBe(
+        'crouchMove'
+      );
+      expect(fire('crouchExit', { crouchBlend: 0.5 })).toBeNull();
+      expect(fire('crouchExit', { crouchBlend: 0 })).toBe('idle');
+      // Back down: a stand-up blocked, or the crouch asked again
+      expect(fire('crouchExit', { wantsCrouch: true, crouchBlend: 1 })).toBe('crouchIdle');
+      expect(fire('crouchExit', { ...MOVING, crouchBlend: 0.5 })).toBe('move start: walkStartFwd');
+      expect(fire('crouchExit', { ...MOVING, wantsCrouch: true, crouchBlend: 0.5 })).toBe(
+        'crouchMove'
+      );
+    });
+
+    it('holds crouched, turning in place as idle does, standing up when let go', () => {
+      const crouched = { wantsCrouch: true, crouchBlend: 1 };
+      expect(fire('crouchIdle', crouched)).toBeNull();
+      expect(fire('crouchIdle', { ...crouched, crouchBlend: 1, wantsCrouch: false })).toBe(
+        'crouchExit'
+      );
+      expect(fire('crouchIdle', { ...crouched, ...MOVING })).toBe('crouchMove');
+      expect(fire('crouchIdle', { ...crouched, yawDrift: -1.2 })).toBe('crouchTurnLeft90');
+      expect(fire('crouchIdle', { ...crouched, yawDrift: 1.2, yawRate: 1 })).toBeNull();
+      expect(fire('crouchIdle', { ...crouched, yawDrift: 2.5 })).toBe('crouchTurnRight180');
+      expect(stateOf('crouchIdle').yaw).toBe(ANIM_YAW.HOLD);
+      for (const turn of ['crouchTurnLeft90', 'crouchTurnRight180']) {
+        expect(stateOf(turn).yaw, turn).toBe(ANIM_YAW.CLIP);
+        expect(fire(turn, crouched), turn).toBeNull();
+        expect(fire(turn, { crouchBlend: 1 }), turn).toBe('crouchExit');
+        expect(fire(turn, { ...crouched, ...MOVING }), turn).toBe('crouchMove');
+      }
+    });
+
+    it("moves crouched in a blend space at the crouch ring's velocities, the idle at its centre", () => {
+      const move = stateOf('crouchMove');
+      expect(move.slots.length).toBe(9);
+      expect(graph.slots[move.slots[0]]).toBe('crouchIdle');
+      expect(move.syncGroup).toBe(graph.syncGroups.findIndex((g) => g.name === 'feet'));
+      expect(move.matchSlot).toBe(graph.valueSlots.get('speed'));
+      expect(fire('crouchMove', { ...MOVING, wantsCrouch: true })).toBeNull();
+      expect(fire('crouchMove', { wantsCrouch: true, speed: 0.1 })).toBe('crouchIdle');
+      // Standing up while moving: the move Phrase (a start under 1 m/s, its loop over it)
+      expect(fire('crouchMove', { ...MOVING, wantsCrouch: false })).toBe(
+        'move start: walkStartFwd'
+      );
+      expect(fire('crouchMove', { ...MOVING, speed: 3, velocityForward: 3 })).toBe('move loop');
+    });
+
+    it('walks off a ledge crouched into the air', () => {
+      for (const name of ['crouchEnter', 'crouchIdle', 'crouchMove', 'crouchExit']) {
+        expect(fire(name, { wantsCrouch: true, locomotionState: 'FALL' }), name).toBe('air');
+      }
+    });
   });
 });

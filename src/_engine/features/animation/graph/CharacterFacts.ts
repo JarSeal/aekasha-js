@@ -35,7 +35,14 @@ import { mountOnCharacter } from './CharacterMount';
  * - `intentForward`, `intentLeft`: the last step's move intent the same way, its length up to 1.
  * - `yawRate`: the character's own turn, rad/s, positive left.
  * - `isGrounded`, `isRunning`, `isCrouching`, `crouchBlend`: as the state's.
+ * - `wantsCrouch`: the crouch's way, toward crouched: the last step's intent asks for it, or a
+ *   stand-up waits under something (`isCrouchBlocked`). `isCrouching` lasts until the blend is back
+ *   at 0, so it doesn't tell a crouch going down from one standing up.
  * - `groundSlope`: the ground's angle from level, radians (`groundNormal`).
+ * - `groundGap`: how far the floor is under the capsule's bottom, m: the floor ray's distance from
+ *   the body's centre less half the config's `height` (on a slope, r (1 / cos θ − 1); a body hopping
+ *   down a slope, the hop's height). Past the ray's length when it misses. Without a floor ray, 0
+ *   while grounded and `Infinity` otherwise.
  * - `locomotionState`: the state (an `ENUM` naming any of `LocomotionState`'s names; a state it
  *   doesn't name reads -1, matching none).
  * - `locomotionStateTime`: seconds since the shown step clock reached the state's change.
@@ -73,7 +80,9 @@ export const CHARACTER_FACTS = {
   isRunning: ANIM_VALUE_KIND.BOOL,
   isCrouching: ANIM_VALUE_KIND.BOOL,
   crouchBlend: ANIM_VALUE_KIND.NUMBER,
+  wantsCrouch: ANIM_VALUE_KIND.BOOL,
   groundSlope: ANIM_VALUE_KIND.NUMBER,
+  groundGap: ANIM_VALUE_KIND.NUMBER,
   locomotionState: ANIM_VALUE_KIND.ENUM,
   locomotionStateTime: ANIM_VALUE_KIND.NUMBER,
   takeOff: ANIM_VALUE_KIND.TRIGGER,
@@ -99,7 +108,8 @@ const FACT = Object.fromEntries(NAMES.map((name, i) => [name, i])) as Record<
  * advances' sum), the speed a stop started at (-1 outside one) and its time. Then what the drift's
  * tilt and travel read (each evaluation): the ground's normal (world), the capsule's half height
  * and radius (the config's `height` / 2 and `radius`), and the ground velocity (`relVelocity`'s x
- * and z).
+ * and z). Then the floor the pose modifiers and the drift's height read: whether the floor ray's
+ * last result hit (1 or 0), its world hit point, and `groundGap`.
  * @internal
  */
 export const CHARACTER_FACT_NUMBER = {
@@ -117,10 +127,15 @@ export const CHARACTER_FACT_NUMBER = {
   RADIUS: 11,
   VELOCITY_X: 12,
   VELOCITY_Z: 13,
+  FLOOR_HIT: 14,
+  FLOOR_X: 15,
+  FLOOR_Y: 16,
+  FLOOR_Z: 17,
+  FLOOR_GAP: 18,
 } as const;
 
 /** How many slots `CharacterFactSource.numbers` has */
-const NUMBER_COUNT = CHARACTER_FACT_NUMBER.VELOCITY_Z + 1;
+const NUMBER_COUNT = CHARACTER_FACT_NUMBER.FLOOR_GAP + 1;
 
 /**
  * The grip's deceleration before a stop is observed, m/s²: the dynamic character's capsule on the
@@ -161,11 +176,12 @@ type ReadState = {
   isRunning?: boolean;
   isCrouching?: boolean;
   crouchBlend?: number;
+  isCrouchBlocked?: boolean;
   groundNormal?: { x: number; y: number; z: number };
   yawRate?: number;
   locomotionState?: string;
   locomotionStateStep?: number;
-  lastIntent?: { moveX: number; moveZ: number; moveForward: number };
+  lastIntent?: { moveX: number; moveZ: number; moveForward: number; crouch?: boolean };
   hasMoveInput?: boolean;
   events?: CharacterStepEvents;
 };
@@ -339,6 +355,38 @@ const readStopDistance = (
   return (speed * speed) / (2 * acceleration) + (speed * shownStep[1]) / 2;
 };
 
+/** The floor ray's record's fields the source reads (`probes.floorRay`, by its fields' names) */
+type ReadFloorRay = {
+  resolvedAtStep?: number;
+  isHit?: boolean;
+  distance?: number;
+  maxDistance?: number;
+  point?: { x: number; y: number; z: number };
+};
+
+/** The floor under the body from the floor ray's last result: the hit and `groundGap` */
+const writeFloorNumbers = (source: CharacterFactSource, state: ReadState) => {
+  const { numbers } = source;
+  const probes = source.character.controller?.probes as { floorRay?: ReadFloorRay } | undefined;
+  const ray = probes?.floorRay;
+  const half = numbers[CHARACTER_FACT_NUMBER.HALF_HEIGHT];
+  if (!ray || (ray.resolvedAtStep ?? -1) < 0) {
+    numbers[CHARACTER_FACT_NUMBER.FLOOR_HIT] = 0;
+    numbers[CHARACTER_FACT_NUMBER.FLOOR_GAP] = state.isGrounded ? 0 : Infinity;
+    return;
+  }
+  const point = ray.point;
+  const isHit = ray.isHit === true && point !== undefined;
+  numbers[CHARACTER_FACT_NUMBER.FLOOR_HIT] = isHit ? 1 : 0;
+  if (isHit) {
+    numbers[CHARACTER_FACT_NUMBER.FLOOR_X] = point.x;
+    numbers[CHARACTER_FACT_NUMBER.FLOOR_Y] = point.y;
+    numbers[CHARACTER_FACT_NUMBER.FLOOR_Z] = point.z;
+  }
+  numbers[CHARACTER_FACT_NUMBER.FLOOR_GAP] =
+    (isHit ? ray.distance ?? 0 : ray.maxDistance ?? 0) - half;
+};
+
 /** What the drift's tilt and travel read: the ground's normal, the capsule's size, the velocity */
 const writeBodyNumbers = (
   source: CharacterFactSource,
@@ -355,6 +403,7 @@ const writeBodyNumbers = (
   numbers[CHARACTER_FACT_NUMBER.RADIUS] = readConfigNumber(values, 'radius', 0);
   numbers[CHARACTER_FACT_NUMBER.VELOCITY_X] = velocity ? velocity.x : 0;
   numbers[CHARACTER_FACT_NUMBER.VELOCITY_Z] = velocity ? velocity.z : 0;
+  writeFloorNumbers(source, state);
 };
 
 /** The shown body's tilt and the up component of its forward (+x), from the root's world matrix
@@ -463,9 +512,16 @@ export const writeCharacterFacts = (
   if (slots[FACT.isRunning] >= 0) values[slots[FACT.isRunning]] = state.isRunning ? 1 : 0;
   if (slots[FACT.isCrouching] >= 0) values[slots[FACT.isCrouching]] = state.isCrouching ? 1 : 0;
   if (slots[FACT.crouchBlend] >= 0) values[slots[FACT.crouchBlend]] = state.crouchBlend ?? 0;
+  if (slots[FACT.wantsCrouch] >= 0) {
+    const wants = state.lastIntent?.crouch === true || state.isCrouchBlocked === true;
+    values[slots[FACT.wantsCrouch]] = wants ? 1 : 0;
+  }
   if (slots[FACT.groundSlope] >= 0) {
     const y = state.groundNormal ? state.groundNormal.y : 1;
     values[slots[FACT.groundSlope]] = Math.acos(y > 1 ? 1 : y < -1 ? -1 : y);
+  }
+  if (slots[FACT.groundGap] >= 0) {
+    values[slots[FACT.groundGap]] = numbers[CHARACTER_FACT_NUMBER.FLOOR_GAP];
   }
 
   const locomotionState = state.locomotionState ?? '';

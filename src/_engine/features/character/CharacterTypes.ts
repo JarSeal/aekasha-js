@@ -394,7 +394,8 @@ export type CharacterController<
   config?: CharacterControllerConfig<TConfig>;
   /** The tick's memory between steps (read-only, diagnostics only). */
   internal?: Readonly<TInternal>;
-  /** The body and the probes' last results, for diagnostics (read-only). */
+  /** The body and the probes' last results, for diagnostics and the animation's floor (its
+   * `groundGap`, read by field names; read-only). */
   probes?: Readonly<CharacterProbes>;
 };
 

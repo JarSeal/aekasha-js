@@ -2,10 +2,16 @@ import * as THREE from 'three/webgpu';
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
 import { DEFAULT_ECS_WORLD_ID, ECSWorld } from '../../../kernel/ecs/ECS';
 import { animationSystem, getAnimationInstances, setAnimationRuntime } from '../AnimationSystem';
-import type { AnimationData } from '../AnimationTypes';
-import { defineAnimGraph, setAnimationFact, setAnimationGraphAsync } from './AnimGraphApi';
+import { PRESENTATION, type AnimationData } from '../AnimationTypes';
+import {
+  defineAnimGraph,
+  defineClipSet,
+  setAnimationFact,
+  setAnimationGraphAsync,
+} from './AnimGraphApi';
 import { DRIFT, MODIFIER_VALUE } from './AnimGraphSeam';
-import type { AnimModifierDef } from './AnimGraphTypes';
+import type { AnimFootLockDef, AnimModifierDef, ClipContact } from './AnimGraphTypes';
+import { clearClipSetMetadata } from './ClipSets';
 import {
   createGraphTestInstance,
   graphTestRuntime,
@@ -243,6 +249,217 @@ describe('ORIENTATION_WARP', () => {
     const along = new THREE.Vector3(Math.SQRT1_2, 0, Math.SQRT1_2);
     const ahead = strideFirst[0].clone().sub(hips).dot(along);
     expect(ahead).toBeGreaterThan(0.3);
+  });
+});
+
+describe('FOOT_LOCK', () => {
+  const { FOOT_SHARE, FOOT_LOCK, FOOT_STRETCH, FOOT_SIDE, LOCK_DROP } = MODIFIER_VALUE;
+  /** A foot's planted share, lock weight and stretch (0 the left, 1 the right) */
+  const foot = (side: number) => {
+    const v = values(0);
+    const o = side * FOOT_SIDE;
+    return { share: v[FOOT_SHARE + o], lock: v[FOOT_LOCK + o], stretch: v[FOOT_STRETCH + o] };
+  };
+  /** The left foot down for the clip's first half (by role), the right (by bone name) from 0.7 s
+   * across the loop's end to 0.2 s */
+  const CONTACTS: ClipContact[] = [
+    { foot: 'LEFT_FOOT', start: 0, end: 0.5 },
+    { foot: 'footR', start: 0.7, end: 0.2 },
+  ];
+  const locking = (lock: Partial<AnimFootLockDef> = {}, motion: 'walk' | 'blend' = 'walk') =>
+    defineAnimGraph({
+      facts: { warp: { type: 'NUMBER', default: 1 }, x: { type: 'NUMBER' } },
+      layers: [
+        {
+          name: 'base',
+          entry: 'walk',
+          states: [
+            {
+              name: 'walk',
+              motion:
+                motion === 'walk'
+                  ? { slot: 'walk' }
+                  : {
+                      blend1D: {
+                        x: 'x',
+                        points: [
+                          { slot: 'walk', at: 0 },
+                          { slot: 'sidestep', at: 1 },
+                        ],
+                      },
+                    },
+            },
+          ],
+        },
+      ],
+      modifiers: [{ type: 'FOOT_LOCK', weight: 'warp', ...lock }],
+    });
+  const attachLock = async (
+    graph = locking(),
+    contacts: readonly ClipContact[] = CONTACTS,
+    extra: { mount?: Parameters<typeof setAnimationGraphAsync>[2]['mount'] } = {}
+  ) =>
+    setAnimationGraphAsync(entityId, graph, {
+      clipSets: {
+        base: defineClipSet({
+          clips: { walk: { clip: 'walk', contacts }, sidestep: 'sidestep' },
+        }),
+      },
+      roles: HUMANOID_ROLES,
+      ...extra,
+    });
+  /** A bone's place in the world: the root's world matrix × the presentation × its own */
+  const worldOf = (bone: number) => {
+    root.updateMatrixWorld();
+    const p = data.presentation?.values;
+    const presentation = p
+      ? new THREE.Matrix4().compose(
+          new THREE.Vector3(p[PRESENTATION.X], p[PRESENTATION.Y], p[PRESENTATION.Z]),
+          new THREE.Quaternion().setFromAxisAngle(
+            new THREE.Vector3(0, 1, 0),
+            p[PRESENTATION.YAW] + p[PRESENTATION.DRIFT_YAW]
+          ),
+          new THREE.Vector3().setScalar(p[PRESENTATION.SCALE])
+        )
+      : new THREE.Matrix4();
+    return positionOf(bone).applyMatrix4(presentation).applyMatrix4(root.matrixWorld);
+  };
+  /** A frame of `dt` seconds, the root moved `dz` forward first */
+  const frame = (dt: number, dz = 0) => {
+    root.position.z += dz;
+    animationSystem(world, dt);
+  };
+
+  beforeEach(() => {
+    clearClipSetMetadata();
+    root.position.set(0, 0, 0);
+    root.rotation.set(0, 0, 0);
+  });
+
+  test('holds a planted foot in the world while the root moves; lets go as the clip lifts it, blending back', async () => {
+    expect(await attachLock(locking({ blendTime: 0.15 }))).toBe(true);
+    frame(0);
+    // At 0 s both feet are down: held where the pose had them
+    expect(foot(0)).toEqual({ share: 1, lock: 1, stretch: 0 });
+    expect(foot(1).lock).toBe(1);
+    const footL = worldOf(HUMANOID.footL);
+    const footR = worldOf(HUMANOID.footR);
+    const footRotation = rotationOf(HUMANOID.footL);
+
+    // The body 5 cm on: both feet stay, the legs bent to them, the feet's rotations kept
+    frame(0.1, 0.05);
+    expect(worldOf(HUMANOID.footL).distanceTo(footL)).toBeCloseTo(0, 4);
+    expect(worldOf(HUMANOID.footR).distanceTo(footR)).toBeCloseTo(0, 4);
+    expect(foot(0).stretch).toBeCloseTo(0.05, 4);
+    expect(rotationOf(HUMANOID.footL).angleTo(footRotation)).toBeCloseTo(0, 3);
+
+    // At 0.3 s the right foot's contact is over: it lets go, back on the pose over 0.15 s
+    frame(0.2, 0.05);
+    expect(foot(1).share).toBe(0);
+    expect(foot(1).lock).toBe(0);
+    expect(worldOf(HUMANOID.footL).distanceTo(footL)).toBeCloseTo(0, 4);
+    const poseR = footR.clone().setZ(footR.z + 0.1);
+    expect(worldOf(HUMANOID.footR).distanceTo(poseR)).toBeCloseTo(0, 4);
+    // At 0.55 s the left's is over: two thirds of the blend back in 0.1 s
+    frame(0.15);
+    expect(foot(0).lock).toBe(1);
+    frame(0.1);
+    expect(foot(0).share).toBe(0);
+    expect(foot(0).lock).toBeCloseTo(1 / 3, 5);
+  });
+
+  test('lets go past maxDistance and waits for the clip to lift the foot before it locks again', async () => {
+    expect(await attachLock(locking({ maxDistance: 0.3, blendTime: 0.15 }))).toBe(true);
+    frame(0);
+    const footL = worldOf(HUMANOID.footL);
+    frame(0.1, 0.25);
+    expect(foot(0).lock).toBe(1);
+    expect(worldOf(HUMANOID.footL).distanceTo(footL)).toBeCloseTo(0, 4);
+    // 35 cm from its lock: let go, a third of the way back after 0.05 s
+    frame(0.05, 0.1);
+    expect(foot(0).share).toBe(1);
+    expect(foot(0).lock).toBeCloseTo(2 / 3, 5);
+    expect(foot(0).stretch).toBe(0);
+    // Still down in the clip, it doesn't lock again
+    frame(0.2);
+    expect(foot(0)).toEqual({ share: 1, lock: 0, stretch: 0 });
+    // Lifted (0.5-1 s), then down again at the loop's start: locked where the pose has it
+    frame(0.3);
+    expect(foot(0).share).toBe(0);
+    frame(0.4);
+    expect(foot(0)).toEqual({ share: 1, lock: 1, stretch: 0 });
+  });
+
+  test('a held leg out of reach lowers the pelvis; the free leg keeps its foot', async () => {
+    // The right foot down throughout, the left never
+    const contacts = [{ foot: 'RIGHT_FOOT', start: 0, end: 1 }];
+    expect(await attachLock(locking(), contacts)).toBe(true);
+    frame(0);
+    const footR = worldOf(HUMANOID.footR);
+    frame(0.1, 0.1);
+    // The right foot, behind, held 10 cm farther back: past the leg's reach
+    expect(values(0)[LOCK_DROP]).toBeGreaterThan(0.03);
+    expect(positionOf(HUMANOID.hips).y).toBeCloseTo(1 - values(0)[LOCK_DROP], 5);
+    expect(worldOf(HUMANOID.footR).distanceTo(footR)).toBeCloseTo(0, 4);
+    // The left foot where its pose has it, in the root's space
+    const free = positionOf(HUMANOID.footL);
+    expect(foot(0).lock).toBe(0);
+    setAnimationFact(entityId, 'warp', 0);
+    frame(0);
+    expect(positionOf(HUMANOID.footL).distanceTo(free)).toBeCloseTo(0, 4);
+  });
+
+  test("works in the visual's world: the mount, a turned root; a teleport, a settle and weight 0 drop the locks", async () => {
+    const mount = { offset: { x: 0, y: -0.5, z: 0.1 }, yaw: Math.PI / 2, scale: 0.9 };
+    expect(await attachLock(locking(), CONTACTS, { mount })).toBe(true);
+    root.position.set(3, 1, -2);
+    frame(0);
+    const footL = worldOf(HUMANOID.footL);
+    // The root turned 20° and moved 5 cm: the foot stays in the world
+    root.rotation.y = (20 * Math.PI) / 180;
+    frame(0.05, 0.05);
+    expect(worldOf(HUMANOID.footL).distanceTo(footL)).toBeCloseTo(0, 4);
+    expect(foot(0).stretch).toBeGreaterThan(0.02);
+    // A teleport (2 m): the locks start again where the pose has the feet
+    frame(0.05, 2);
+    expect(foot(0)).toEqual({ share: 1, lock: 1, stretch: 0 });
+    // Weight 0: dropped, and nothing done
+    setAnimationFact(entityId, 'warp', 0);
+    frame(0.05, 0.05);
+    expect(foot(0)).toEqual({ share: 0, lock: 0, stretch: 0 });
+    expect(data.graph!.modifiers[0].state!.every((value) => value === 0)).toBe(true);
+    // Back at 1, then a settle: locked afresh
+    setAnimationFact(entityId, 'warp', 1);
+    frame(0.05, 0.05);
+    frame(0.05, 0.05);
+    expect(foot(0).stretch).toBeCloseTo(0.05, 4);
+    data.graph!.needsSettle = true;
+    frame(0.05, 0.05);
+    expect(foot(0).stretch).toBe(0);
+  });
+
+  test("a blend's planted share is its clips' with contacts; under 0.5 nothing locks", async () => {
+    expect(await attachLock(locking({}, 'blend'))).toBe(true);
+    setAnimationFact(entityId, 'x', 0.6);
+    frame(0);
+    expect(foot(0).share).toBeCloseTo(0.4, 5);
+    expect(foot(0).lock).toBe(0);
+    setAnimationFact(entityId, 'x', 0.4);
+    frame(0.05);
+    expect(foot(0).share).toBeCloseTo(0.6, 5);
+    expect(foot(0).lock).toBe(1);
+  });
+
+  test("a contact's foot is a bone or a role (else warned); a graph without a FOOT_LOCK reads none", async () => {
+    expect(await attachLock(locking(), [...CONTACTS, { foot: 'TOES', start: 0, end: 1 }])).toBe(
+      true
+    );
+    const playback = data.graph!.layers[0].playbacks[0][0];
+    expect(playback.contacts!.bones).toEqual(Int16Array.of(HUMANOID.footL, HUMANOID.footR, -1));
+    expect(warn).toHaveBeenCalledWith(expect.stringContaining('a contact of the foot "TOES"'));
+    clearClipSetMetadata();
+    expect(await attach([STRIDE])).toBe(true);
+    expect(data.graph!.layers[0].playbacks[0][0].contacts).toBeNull();
   });
 });
 

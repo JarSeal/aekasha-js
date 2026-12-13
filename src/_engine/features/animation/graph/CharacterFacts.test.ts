@@ -35,7 +35,9 @@ const GRAPH = compileAnimGraph(
       isGrounded: { type: 'BOOL' },
       isCrouching: { type: 'BOOL' },
       crouchBlend: { type: 'NUMBER' },
+      wantsCrouch: { type: 'BOOL' },
       groundSlope: { type: 'NUMBER' },
+      groundGap: { type: 'NUMBER' },
       locomotionState: { type: 'ENUM', names: ['IDLE', 'WALK', 'JUMP', 'FALL'] },
       locomotionStateTime: { type: 'NUMBER' },
       takeOff: { type: 'TRIGGER' },
@@ -77,15 +79,29 @@ const createState = () => ({
 let state = createState();
 /** The instance's root: the shown body (a character's body faces +x) */
 let root = new THREE.Group();
-const character = (controllerState: object = state) =>
+/** The floor ray's last result, as the dynamic controller's probes hold it: none yet */
+const createFloorRay = () => ({
+  resolvedAtStep: -1,
+  isHit: false,
+  distance: 0,
+  maxDistance: 2.6,
+  point: { x: 0, y: 0, z: 0 },
+  normal: { x: 0, y: 1, z: 0 },
+});
+
+let floorRay = createFloorRay();
+
+const character = (controllerState: object = state, probes: object | null = { floorRay }) =>
   ({
     id: 'hero',
     controller: {
       kind: 'DYNAMIC_CHARACTER',
       tick: () => {},
       state: controllerState,
+      probes,
       config: {
         values: {
+          height: 1.6,
           maxVelocity: 4,
           runningMultiplier: 1.5,
           crouchingMultiplier: 0.5,
@@ -111,6 +127,7 @@ beforeEach(() => {
 afterEach(() => {
   setPresentationStepSource(null);
   state = createState();
+  floorRay = createFloorRay();
   root = new THREE.Group();
   shown = null;
 });
@@ -207,6 +224,49 @@ describe("the character's fact source", () => {
     // A state the enum doesn't name matches none
     state.locomotionState = 'TUMBLE';
     expect(valueOf(read(source), 'locomotionState')).toBe(-1);
+  });
+
+  test("the crouch's way: the intent's crouch, or a stand-up blocked", () => {
+    const { source } = createCharacterFactSource(GRAPH, character());
+    state.isCrouching = true;
+    state.crouchBlend = 0.6;
+    expect(valueOf(read(source), 'wantsCrouch')).toBe(0);
+    state.lastIntent.crouch = true;
+    expect(valueOf(read(source), 'wantsCrouch')).toBe(1);
+    state.lastIntent.crouch = false;
+    Object.assign(state, { isCrouchBlocked: true });
+    expect(valueOf(read(source), 'wantsCrouch')).toBe(1);
+  });
+
+  test("the floor from the ray's last result: the gap under the capsule and the hit", () => {
+    const { source } = createCharacterFactSource(GRAPH, character());
+    const { numbers } = source;
+    // No result yet: grounded reads 0, else past any reach
+    expect(valueOf(read(source), 'groundGap')).toBe(0);
+    expect(numbers[CHARACTER_FACT_NUMBER.FLOOR_HIT]).toBe(0);
+    state.isGrounded = false;
+    expect(valueOf(read(source), 'groundGap')).toBe(Infinity);
+    // On a 25° slope: the capsule's lowest point r (1 / cos θ − 1) over it (radius 0.5)
+    floorRay.resolvedAtStep = 10;
+    floorRay.isHit = true;
+    floorRay.distance = 0.852;
+    floorRay.point = { x: 4, y: 0.95, z: -2 };
+    state.isGrounded = true;
+    expect(valueOf(read(source), 'groundGap')).toBeCloseTo(0.052);
+    expect(numbers[CHARACTER_FACT_NUMBER.FLOOR_HIT]).toBe(1);
+    expect([
+      numbers[CHARACTER_FACT_NUMBER.FLOOR_X],
+      numbers[CHARACTER_FACT_NUMBER.FLOOR_Y],
+      numbers[CHARACTER_FACT_NUMBER.FLOOR_Z],
+    ]).toEqual([4, 0.95, -2]);
+    // A miss: past the ray's length, the last hit kept
+    floorRay.isHit = false;
+    expect(valueOf(read(source), 'groundGap')).toBeCloseTo(1.8);
+    expect(numbers[CHARACTER_FACT_NUMBER.FLOOR_HIT]).toBe(0);
+    expect(numbers[CHARACTER_FACT_NUMBER.FLOOR_Y]).toBe(0.95);
+    // A controller without a floor ray: by `isGrounded`
+    const { source: noRay } = createCharacterFactSource(GRAPH, character(state, null));
+    expect(valueOf(read(noRay), 'groundGap')).toBe(0);
   });
 
   test("the body's tilt and its forward's up component, from the root's shown pose", () => {

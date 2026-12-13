@@ -250,8 +250,8 @@ export type AnimStateDef = {
    * AnimState's phase then counts the group's cycles; a `ONCE` one's stays its clip's 0-1. */
   sync?: string;
   /** Its clips' playback matched to a speed (see {@link AnimSpeedMatchDef}), or its clip's time to a
-   * distance (see {@link AnimDistanceMatchDef}). */
-  match?: AnimSpeedMatchDef | AnimDistanceMatchDef;
+   * distance (see {@link AnimDistanceMatchDef}) or to a value (see {@link AnimPhaseMatchDef}). */
+  match?: AnimSpeedMatchDef | AnimDistanceMatchDef | AnimPhaseMatchDef;
   /** How the visual's yaw follows the body's while it's the base layer's current AnimState (see
    * {@link AnimYawMode}; default `'BODY'`). A base layer's AnimState only. */
   yaw?: AnimYawMode;
@@ -344,6 +344,20 @@ export type AnimDistanceMatchDef = {
 /** What a distance match matches (see {@link AnimDistanceMatchDef}). */
 export type AnimDistanceMatchKind = 'START' | 'STOP' | 'PIVOT';
 
+/**
+ * An AnimState's phase match: its clip's phase is a value, 0-1 (clamped), each frame: a transition
+ * clip following the game's own blend (a crouch's `Crouch_Enter` at the character's `crouchBlend`,
+ * so the mesh crouches exactly as fast as the body, and back with the blend). One clip
+ * (`{ slot }`), played `ONCE`, not synced, without a `startPhase`; its `speed` plays no part. An
+ * entry starts at the value (a seek: no notifies for what it skips), and its notifies are told
+ * only while the phase moves forward. An AnimState's only, not a Phrase's.
+ */
+export type AnimPhaseMatchDef = {
+  /** The phase, 0-1: a numeric Fact's or Var's name, or an expression over Facts and Vars
+   * (`'1 - crouchBlend'`). */
+  phase: string;
+};
+
 /** How a Transition table row switches AnimStates (see `AnimTransitionDef.kind`). */
 export type AnimTransitionKind = 'CROSSFADE' | 'INERTIALIZE' | 'FROZEN';
 
@@ -421,9 +435,23 @@ export type ClipMarker = {
 };
 
 /**
- * A clip in a Clip set: a clip (as `playClip` takes it), or the clip with its sync markers and
- * notifies. Markers and notifies are the clip's, whichever set names them: a second set giving
- * the same clip others is warned and the first kept.
+ * A foot's contact with the ground in a clip: from the time it's down to the time it lifts, which
+ * a `FOOT_LOCK` holds it in place over.
+ */
+export type ClipContact = {
+  /** The foot: a bone name, or a role (`LEFT_FOOT`) on a graph's instance with a role map. */
+  foot: string;
+  /** Seconds from the clip's start it's down at. */
+  start: number;
+  /** Seconds from the clip's start it lifts at; a looping clip's may be before `start` (a contact
+   * across the loop's end). */
+  end: number;
+};
+
+/**
+ * A clip in a Clip set: a clip (as `playClip` takes it), or the clip with its sync markers,
+ * notifies, speed and feet's contacts. They're the clip's, whichever set names them: a second set
+ * giving the same clip others is warned and the first kept.
  */
 export type ClipDef =
   | AnimationClipRef
@@ -438,6 +466,9 @@ export type ClipDef =
        * motion's (the feet's speed, where the root's isn't: a sideways clip whose planted foot
        * slides). */
       speed?: number;
+      /** Its feet's contacts with the ground, which a `FOOT_LOCK` holds the feet over (a clip
+       * without them locks nothing). */
+      contacts?: readonly ClipContact[];
     };
 
 /** One of a slot's variants: a clip and its chance against the others. */
@@ -521,11 +552,37 @@ export type AnimOrientationWarpDef = {
 };
 
 /**
+ * A `FOOT_LOCK` pose modifier: a foot the clips have down (their clip sets' `contacts`) held where
+ * it was in the world when it went down, so it doesn't slide while the body moves or the visual
+ * turns. A foot's planted share is the weights (AnimState × blend) of its layer's clips whose time
+ * is inside one of its contacts; at 0.5 or more it locks where it's shown, and the leg is bent to
+ * reach it by a two-bone solve (the foot's rotation kept, the pelvis lowered if the leg can't
+ * reach). It releases when the share falls under 0.5, or when the pose's foot gets more than
+ * `maxDistance` from the lock (then it waits for the share to fall before it locks again), and
+ * blends back to the pose over `blendTime`. A settle, the modifier at weight 0, or the root moving
+ * more than 1 m in a frame (a teleport) drops the locks. Bones by role: `HIPS`, and each side's
+ * `UPPER_LEG`, `LOWER_LEG` and `FOOT` (a contact's `foot` names one of the two feet).
+ */
+export type AnimFootLockDef = {
+  type: 'FOOT_LOCK';
+  /** How much of the lock applies, 0-1: a number, a numeric or boolean Fact's or Var's name, or
+   * an expression over them (default 1; 0 skips it and drops the locks). */
+  weight?: number | string;
+  /** The layer whose clips' contacts it reads (default the base). */
+  layer?: string;
+  /** How far (metres, in the world) the pose's foot may get from its lock before it lets go
+   * (default 0.3). */
+  maxDistance?: number;
+  /** The seconds a released foot takes to blend back to the pose (default 0.15). */
+  blendTime?: number;
+};
+
+/**
  * A pose modifier: run on the pose the layers made, in the graph's `modifiers` order, before the
  * bones are written. Bones by role (the rig's `*.rig.json`): a rig without one the modifier needs
  * refuses the graph.
  */
-export type AnimModifierDef = AnimStrideWarpDef | AnimOrientationWarpDef;
+export type AnimModifierDef = AnimStrideWarpDef | AnimOrientationWarpDef | AnimFootLockDef;
 
 /** A pose modifier's type (see {@link AnimModifierDef}). */
 export type AnimModifierType = AnimModifierDef['type'];

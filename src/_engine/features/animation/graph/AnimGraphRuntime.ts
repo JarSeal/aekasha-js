@@ -16,7 +16,7 @@
 // 5. The layers go over the base by their masks and weights (`PoseLayers.ts`).
 // 6. The pose modifiers run on the result (`PoseModifiers.ts`, p385 L12).
 // A distance-matched AnimState's phase comes from the root's path (`DistanceMatch.ts`, p385 L19),
-// in its layer's advance. The drift (`RootDrift.ts`, p385 L18), the visual's yaw against the body's by the base layer's
+// and a phase-matched one's from its value (`PhaseMatch.ts`, p385 L30), in its layer's advance. The drift (`RootDrift.ts`, p385 L18), the visual's yaw against the body's by the base layer's
 // current AnimState's yaw mode, runs after the base layer's advance, before its rows (they read
 // `yawDrift`); a `CLIP` AnimState's clips are sampled with their root yaw out.
 // An AnimState's clips share its normalized phase: each clip's time is the phase × its duration,
@@ -121,7 +121,8 @@ import {
   stopInertialization,
 } from './Inertialization';
 import { blendLayerPose, createLayerBlendScratch, LAYER_BLEND, LAYER_INPUT } from './PoseLayers';
-import { applyPoseModifiers, createPoseModifiers } from './PoseModifiers';
+import { applyPoseModifiers, createPoseModifiers, resetPoseModifiers } from './PoseModifiers';
+import { ANIM_MODIFIER } from './PoseModifierCompile';
 import { readPlaybackYaw, resetDrift, updateDrift } from './RootDrift';
 import { updateTilt } from './RootTilt';
 import {
@@ -130,6 +131,7 @@ import {
   startDistanceMatch,
   updateTravel,
 } from './DistanceMatch';
+import { advancePhaseMatches, startPhaseMatch } from './PhaseMatch';
 import { rootValue } from '../RootMotion';
 
 /** How many rows a settling layer may fire in one frame (an entry state to the current one) */
@@ -187,6 +189,10 @@ const getReferencePlayback = (
     null
   )[0] as ClipPlayback | undefined;
 
+/** Whether a graph has a `FOOT_LOCK`: its playbacks then carry their clips' contacts */
+const hasFootLock = (graph: CompiledAnimGraph) =>
+  graph.modifiers.some(({ type }) => type === ANIM_MODIFIER.FOOT_LOCK);
+
 /** A playback build's warnings told (a synced clip whose markers make no map) */
 const warnBuild = ({ warnings }: PlaybackBuild) => {
   for (const warning of warnings) lwarn(`animation graph: ${warning}.`);
@@ -210,6 +216,7 @@ const attach: AnimGraphRuntime['attach'] = (data, def, opts) => {
   const build: PlaybackBuild = {
     cache: playbackCache,
     inPlace,
+    contactRig: hasFootLock(graph) ? { rig: data.rig, roles } : null,
     problems: new Set(),
     warnings: new Set(),
   };
@@ -399,6 +406,7 @@ const startState = (
   for (let i = 0; i < onEnterSlots.length; i++) instance.values[onEnterSlots[i]] = onEnterValues[i];
   if (isFresh) drawVariants(instance, layer, stateIndex);
   if (isFresh && layer.distanceMatches) startDistanceMatch(instance, layer, stateIndex);
+  if (isFresh && layer.layer.hasPhaseMatch) startPhaseMatch(instance, layer);
   layer.values[LAYER_VALUE.TIME_IN_STATE] = 0;
   writePointWeights(instance, layer, stateIndex);
 };
@@ -654,6 +662,8 @@ const advanceLayer = (
   }
   // A distance match's phase is its distance's (p385 L19)
   if (layer.distanceMatches) advanceDistanceMatches(instance, layer, phasesBefore);
+  // A phase match's phase is its value's (p385 L30)
+  if (layer.layer.hasPhaseMatch) advancePhaseMatches(instance, layer, phasesBefore);
 
   const layerWeight = getLayerWeight(instance, layer);
   for (let k = 0; k < count; k++) {
@@ -811,6 +821,7 @@ const evaluate: AnimGraphRuntime['evaluate'] = (
 
   instance.needsSettle = false;
   if (isSettling && graph.usesDrift) resetDrift(data, instance);
+  if (isSettling) resetPoseModifiers(instance);
   if (graph.usesDistance) {
     if (isSettling) resetTravel(instance);
     updateTravel(data, instance);
@@ -854,7 +865,7 @@ const evaluate: AnimGraphRuntime['evaluate'] = (
     layerScratch.input[LAYER_INPUT.WEIGHT] = weight;
     blendLayerPose(data.pose, layer.pose, layer.reference, layer.mask, mode, parents, layerScratch);
   }
-  if (instance.modifierMesh) applyPoseModifiers(instance, data.pose, parents);
+  if (instance.modifierMesh) applyPoseModifiers(data, instance);
   return true;
 };
 
@@ -885,6 +896,7 @@ const setClipSet: AnimGraphRuntime['setClipSet'] = (data, name, set, blend) => {
   const build: PlaybackBuild = {
     cache: instance.playbackCache,
     inPlace: instance.inPlace,
+    contactRig: hasFootLock(graph) ? { rig: data.rig, roles: instance.roles } : null,
     problems: new Set(),
     warnings: new Set(),
   };

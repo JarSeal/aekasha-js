@@ -4,7 +4,8 @@
  * import (one rig per import); a clip set's imports must be known; a graph is compiled
  * (`compileAnimGraph`, the runtime's), its problems the file's errors with their paths. With an
  * import's animation manifest (`__animation`, development data only: the pipeline's run), a rig's
- * bones and a clip set's clips, markers and notifies are checked against its skeleton and clips.
+ * bones and a clip set's clips, markers, notifies and contacts are checked against its skeleton and
+ * clips.
  * The scene pass writes the graphs and clip sets a scene lists (its characters' appended by
  * `sceneCharacters.ts`) in place of their ids, appends the sets' imports to `importedAssets`, and
  * writes `rigs`: the rig of each import the scene then lists, when its graphs' masks or pose
@@ -57,14 +58,18 @@ const listSetClips = (set: Pick<ClipSetAsset, 'clips'>): (readonly [string, SetC
   );
 
 /** A clip of a set as its parts: its import (none for a bare name without the set's `importId`:
- * the instance's own), its name, its markers and notifies */
+ * the instance's own), its name, and its markers', notifies' and contacts' times */
 const readSetClip = (set: Pick<ClipSetAsset, 'importId'>, def: SetClip) => {
   const withMetadata = typeof def === 'object' && 'clip' in def ? def : undefined;
   const ref = typeof def === 'object' && 'clip' in def ? def.clip : def;
   const { importId, name } = typeof ref === 'string' ? { importId: set.importId, name: ref } : ref;
   const times = [
-    ...(withMetadata?.markers ?? []).map((m, i) => ({ what: `markers.${i}`, time: m.time })),
-    ...(withMetadata?.notifies ?? []).map((n, i) => ({ what: `notifies.${i}`, time: n.time })),
+    ...(withMetadata?.markers ?? []).map((m, i) => ({ what: `markers.${i}.time`, time: m.time })),
+    ...(withMetadata?.notifies ?? []).map((n, i) => ({ what: `notifies.${i}.time`, time: n.time })),
+    ...(withMetadata?.contacts ?? []).flatMap((c, i) => [
+      { what: `contacts.${i}.start`, time: c.start },
+      { what: `contacts.${i}.end`, time: c.end },
+    ]),
   ];
   return { importId, name, times, path: withMetadata ? '.clip' : '' };
 };
@@ -83,7 +88,7 @@ export const getClipSetImportIds = (set: Pick<ClipSetAsset, 'importId' | 'clips'
 
 /**
  * What's wrong with a clip set's imports and, where the run gave an import's manifest, its clips
- * (a clip the import lacks, a marker or notify past its end).
+ * (a clip the import lacks, a marker, notify or contact past its end).
  * @internal
  */
 export const getClipSetErrors = (
@@ -113,7 +118,7 @@ export const getClipSetErrors = (
     for (const { what, time } of times) {
       if (time <= clip.duration + TIME_SLACK) continue;
       errors.push(
-        `${where}.${what}.time: ${time} s is past the end of "${name}" (${clip.duration.toFixed(3)} s)`
+        `${where}.${what}: ${time} s is past the end of "${name}" (${clip.duration.toFixed(3)} s)`
       );
     }
   }

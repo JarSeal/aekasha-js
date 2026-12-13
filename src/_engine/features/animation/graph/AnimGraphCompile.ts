@@ -138,6 +138,8 @@ export type CompiledAnimState = {
    * stop or turn in (-1 for a start's, or none). */
   readonly matchDistance: number;
   readonly remainingSlot: number;
+  /** Its phase match's value slot (a Fact's, a Var's or an expression's), -1 for none. */
+  readonly phaseSlot: number;
   readonly loop: AnimationLoop;
   /** The Vars its entry sets, and their values. */
   readonly onEnterSlots: Int32Array;
@@ -188,8 +190,9 @@ export type CompiledAnimLayer = {
   /** The `STRIDE_WARP` reading it (an index into the graph's `modifiers`), -1 for none: its
    * speed matches' rate leaves their clamp where the stride's ends. */
   readonly strideWarp: number;
-  /** Whether one of its AnimStates matches a distance. */
+  /** Whether one of its AnimStates matches a distance, or a phase. */
   readonly hasDistanceMatch: boolean;
+  readonly hasPhaseMatch: boolean;
 };
 
 /**
@@ -541,10 +544,11 @@ const compileGraph = (def: AnimGraphDef): CompiledAnimGraph => {
     }
     const { match } = state;
     const distance = match && 'distance' in match ? match : null;
+    const phaseMatch = match && 'phase' in match ? match : null;
     const matchSlot =
       match && 'speed' in match ? numericSlot(`${path}.match.speed`, match.speed, false) : -1;
-    const [matchMin, matchMax] =
-      match?.clamp ?? (distance ? DEFAULT_DISTANCE_CLAMP : DEFAULT_MATCH_CLAMP);
+    const clamp = match && 'clamp' in match ? match.clamp : undefined;
+    const [matchMin, matchMax] = clamp ?? (distance ? DEFAULT_DISTANCE_CLAMP : DEFAULT_MATCH_CLAMP);
     if (!(matchMin > 0 && matchMax >= matchMin)) {
       problem(`${path}.match.clamp`, 'a clamp is [min, max], 0 < min ≤ max');
     }
@@ -572,6 +576,20 @@ const compileGraph = (def: AnimGraphDef): CompiledAnimGraph => {
         const name = distance.remaining ?? DEFAULT_REMAINING;
         remainingSlot = numericSlot(`${path}.match.remaining`, name, false);
       }
+    }
+    let phaseSlot = -1;
+    if (phaseMatch) {
+      phaseSlot = numericValue(`${path}.match.phase`, phaseMatch.phase, false);
+      if (kind !== ANIM_MOTION.CLIP) {
+        problem(`${path}.match`, 'a phase match plays one clip (`{ slot }`)');
+      }
+      if ((state.loop ?? 'LOOP') !== 'ONCE') {
+        problem(`${path}.match`, "a phase match's clip plays ONCE");
+      }
+      if (startPhase !== 0) {
+        problem(`${path}.startPhase`, "a phase match places its clip's phase itself");
+      }
+      if (state.sync !== undefined) problem(`${path}.sync`, "a phase match isn't synced");
     }
     const onEnterSlots: number[] = [];
     const onEnterValues: number[] = [];
@@ -615,6 +633,7 @@ const compileGraph = (def: AnimGraphDef): CompiledAnimGraph => {
       matchMax,
       matchDistance,
       remainingSlot,
+      phaseSlot,
       loop,
       onEnterSlots: Int32Array.from(onEnterSlots),
       onEnterValues: Float64Array.from(onEnterValues),
@@ -883,6 +902,7 @@ const compileGraph = (def: AnimGraphDef): CompiledAnimGraph => {
       choices,
       strideWarp: strideWarps.get(l) ?? -1,
       hasDistanceMatch: states.some((state) => state.matchDistance !== ANIM_DISTANCE.NONE),
+      hasPhaseMatch: states.some((state) => state.phaseSlot >= 0),
     };
   };
 

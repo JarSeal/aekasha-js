@@ -21,7 +21,7 @@
       "$ref": "#/definitions/__schema9"
     },
     "__sourcePath": {
-      "$ref": "#/definitions/__schema29"
+      "$ref": "#/definitions/__schema31"
     }
   },
   "required": [
@@ -105,7 +105,7 @@
           "$ref": "#/definitions/__schema16"
         },
         {
-          "$ref": "#/definitions/__schema26"
+          "$ref": "#/definitions/__schema28"
         }
       ],
       "description": "A clip (its name, { importId, name }, or { clip, markers, notifies }), or { variants }."
@@ -156,13 +156,16 @@
         },
         "speed": {
           "$ref": "#/definitions/__schema24"
+        },
+        "contacts": {
+          "$ref": "#/definitions/__schema26"
         }
       },
       "required": [
         "clip"
       ],
       "additionalProperties": false,
-      "description": "A clip with its sync markers, notifies and speed."
+      "description": "A clip with its sync markers, notifies, speed and contacts."
     },
     "__schema17": {
       "anyOf": [
@@ -275,13 +278,50 @@
       "exclusiveMinimum": 0
     },
     "__schema26": {
+      "description": "Its feet's contacts with the ground, which a FOOT_LOCK holds the feet over: the clip's, whichever set names them.",
+      "allOf": [
+        {
+          "$ref": "#/definitions/__schema27"
+        }
+      ]
+    },
+    "__schema27": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "foot": {
+            "type": "string",
+            "minLength": 1,
+            "description": "The foot: a bone name, or a role (LEFT_FOOT) on a graph's instance with a role map."
+          },
+          "start": {
+            "type": "number",
+            "minimum": 0,
+            "description": "Seconds from the clip's start it's down at."
+          },
+          "end": {
+            "type": "number",
+            "minimum": 0,
+            "description": "Seconds from the clip's start it lifts at; a looping clip's may be before start (across the loop's end)."
+          }
+        },
+        "required": [
+          "foot",
+          "start",
+          "end"
+        ],
+        "additionalProperties": false
+      }
+    },
+    "__schema28": {
       "type": "object",
       "properties": {
         "variants": {
           "minItems": 1,
           "type": "array",
           "items": {
-            "$ref": "#/definitions/__schema27"
+            "$ref": "#/definitions/__schema29"
           },
           "description": "The clips, one drawn each time an AnimState playing the slot starts (from the seeded stream anim:<id>)."
         }
@@ -291,7 +331,7 @@
       ],
       "additionalProperties": false
     },
-    "__schema27": {
+    "__schema29": {
       "type": "object",
       "properties": {
         "clip": {
@@ -312,7 +352,7 @@
           "description": "Its weight among the variants (default 1).",
           "allOf": [
             {
-              "$ref": "#/definitions/__schema28"
+              "$ref": "#/definitions/__schema30"
             }
           ]
         }
@@ -322,11 +362,11 @@
       ],
       "additionalProperties": false
     },
-    "__schema28": {
+    "__schema30": {
       "type": "number",
       "exclusiveMinimum": 0
     },
-    "__schema29": {
+    "__schema31": {
       "type": "string",
       "description": "Set by the gatherer: the JSON file the asset came from. Not written by hand."
     }

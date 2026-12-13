@@ -318,7 +318,7 @@ describe("the clips' markers and notifies", () => {
       })
     ).toBe(true);
     expect(warn.mock.calls.at(-1)![0]).toContain(
-      'clip set "other": the clip "walk" of "character" has other markers, notifies or speed in another set'
+      'clip set "other": the clip "walk" of "character" has other markers, notifies, speed or contacts in another set'
     );
     run(4);
     expect(notifies).toEqual(['walk:step', 'walk:step']);

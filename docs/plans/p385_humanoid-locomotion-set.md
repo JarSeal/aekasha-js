@@ -1228,6 +1228,405 @@ As built (section 5, 2026-12-13):
 
 L6, and L5's foot locking and limited foot IK as pose modifiers.
 
+Checked against the code and the clips (2026-12-13; every bone of the clips sampled with
+`findSyncMarkers.ts`' `sampleFootTracks`, in the rig's metres: +z forward, the origin at the feet,
+the root's motion taken off):
+
+- **The capsule's crouch** (`CharacterBodyPlans.ts`' `getCrouchPose`, `Crouch.ts`):
+  - **The lean is the collider's, not the body's.** `MAIN` and the wall sensor turn about the
+    bottom sphere's centre in body space, then move back by `crouchBalance` × the lean's forward
+    reach of the middle. The body itself stays upright, and so does the instance root.
+  - **`crouchBlend`** moves by `stepMs / crouchTransitionTime` (250 ms: 15 steps) toward the
+    intent's crouch. A blocked stand-up turns it back toward 1. `isCrouching` lasts until it's back
+    at 0. The state's value is the last tick's, not interpolated.
+  - **The gym's capsule** (1.6 × 0.5 m, the default `crouchHeight` 1.2 and `crouchBalance` 0.5)
+    leans 70.5° and moves 0.14 m back. Its bottom sphere's centre is then at x −0.14 (0.5 m up),
+    its top sphere's at x 0.42 (0.7 m up): the hull spans x −0.64 to 0.92 m, its top at 1.2 m.
+  - **The showcase's characters** (1.8 × 0.3 m) lean 60° and move 0.26 m back.
+- **The crouch clips** (`ualHumanoid`):
+  - **What there is:** `Crouch_Enter` and `Crouch_Exit` (0.83 s, in place), `Crouch_Idle_Loop`
+    (2.93 s), the crouch ring (2.0 s: 0.75 m/s forward and back, 0.50 sideways, 0.88 forward
+    diagonals, 0.71 backward), and the gap clips' `Crouch_Turn90_L` / `_R` (2.0 s) and
+    `Crouch_Turn180_L` / `_R` (1.67 s).
+  - **The joins:** `Crouch_Enter` starts on `Idle_Loop`'s first pose and ends on
+    `Crouch_Idle_Loop`'s; `Crouch_Exit` is the way back.
+  - **The crouched pose** is deep: the pelvis at 0.47 m (0.88 standing), 0.28 m back; the head bone
+    at 0.84 m (1.53), 0.21 m forward. The right foot stands on its toes (0.19 m, 0.33 m back), the
+    left flat at 0.22 m forward. The bones span z −0.33 to 0.45, the mesh's top about 1.1 m.
+  - **Against the gym's leaned capsule** (the Ækasha mannequin at L15's 0.88): the bones span z
+    −0.29 to 0.40 and the top is about 0.97 m. That's inside the hull, the head within its top
+    sphere and the hips within its bottom one, with no tilt or move of the visual.
+  - **Against the showcase's thin capsule** (scale 1): its axis at the head's height is 0.47 m
+    ahead of the head, so the crouched mesh sits behind the capsule. That's the capsule's
+    `crouchHeight` and radius, not the visual's.
+- **The feet's contacts** (`findFootPlants` finds each contact's frames and keeps only their
+  starts; 60 fps):
+  - **Each foot's share of the clip down:** `Walk_Fwd_Loop` 43 / 50 %, `Walk_L_Loop` 31 / 19 %,
+    `Jog_Fwd_Loop` 20 / 20 %, `Sprint_Loop` 15 / 15 %, `Crouch_Fwd_Loop` 43 / 37 %, `Turn90_L`
+    69 / 77 % (each foot steps once), the idles and `Crouch_Idle_Loop` 100 / 100 %.
+  - **On its toes:** the crouch's right foot is down at 0.18-0.19 m, against the others' 0.10.
+  - **Stepping while in place:** `Crouch_Enter`'s right foot is down for its first 25 % only (it
+    steps back), and `Walk_Stop_L`'s left foot is down throughout.
+- **The floor** (`controller.probes.floorRay`, `CharacterCastRecord`: `isHit`, `point`, `normal`,
+  `distance`, `resolvedAtStep`):
+  - **One ray**, straight down from the body's centre, every step, standing or crouched. On
+    `MAIN_THREAD` it's the same step's; in the worker targets a step or more late. `groundNormal`
+    is its last hit's.
+  - **The gym's stairs** are visual steps (0.2 m rise, 0.4 m run) under a 26.5° ramp collider
+    (`isStairs`). The body and the ray ride the ramp, so the ray sees a slope and the treads are
+    0-0.2 m under it.
+  - **The course's `StairSide`** has steps with no ramp (boxes with `isStairs`): the capsule's
+    round bottom rides up each edge. How abruptly isn't measured yet.
+  - **On a slope** of angle θ the capsule's lowest point is r (1 / cos θ − 1) above the slope under
+    its centre: 6 cm on the gym's ramp. The visual's origin (the mount's: down half the height)
+    floats that much, and the feet a stride apart are ±0.15 m off the slope.
+- **The modifiers** (`PoseModifiers.ts`): stateless frame to frame, each from the pose the one
+  before left; they work in the rig's space. The visual's world transform this frame is the root's
+  world matrix × the presentation, which `writePresentation` writes only after the graph's pose,
+  so a modifier working in the world composes it from `PRESENTATION`'s slots. A modifier's roles
+  must each be below the one before.
+- **Clip data:** a clip set's clip has `markers`, `notifies` and `speed`, the clip's metadata
+  whichever set names it first. Sync groups map clips by all their markers' names, so a new
+  marker name would change the cycles they sync on.
+- **The graph has no way to set a clip's time from a value**: `speed`, the speed match and the
+  distance match only move it on.
+
+Decisions (2026-12-13):
+
+- **L29. The skinned crouch doesn't lean** (L6 and L26 refined by the clips).
+  - The crouch clips' pose is the crouch, and it sits inside the gym's leaned capsule as it is:
+    no tilt or move of the visual. L26's "third use of the rotation" is dropped.
+  - A capsule that leans ahead of the crouched mesh (a thin one) is its config's to fit
+    (`crouchHeight`, `radius`).
+  - A skinned visual doesn't get `followCrouchPose` (Phase 5's scenes).
+- **L30. A phase match.** An AnimState's `match: { phase }`: its clip's phase is the value (a
+  numeric Fact, Var or expression, clamped 0-1).
+  - One clip (`{ slot }`), `ONCE`, as the distance match.
+  - It tells notifies only while the phase moves forward.
+  - The stand-to-crouch is `Crouch_Enter` at `crouchBlend` and the stand-up `Crouch_Exit` at
+    `1 - crouchBlend`, so the mesh crouches exactly as the capsule does (0.25 s, against the
+    clip's 0.83).
+  - A blocked stand-up plays `Crouch_Exit` back into the crouch.
+- **L31. The toolkit graph's crouch** (data):
+  - **States:**
+    - `crouchEnter` and `crouchExit` (the phase match).
+    - `crouchIdle`: `yaw: 'HOLD'`, with the crouch turns as `idle` has the standing turns.
+    - `crouchMove`: a 2D blend space over `velocityLeft` / `velocityForward` with the crouch ring
+      at its clips' velocities and `Crouch_Idle_Loop` at the centre, synced on `feet`, matched on
+      `speed`.
+    - `crouchTurnLeft90`, `crouchTurnRight90`, `crouchTurnLeft180`, `crouchTurnRight180`.
+  - **Rows:**
+    - Standing still: `idle` into `crouchEnter` on `isCrouching`, and into `crouchIdle` at a full
+      `crouchBlend`.
+    - Standing up: `crouchIdle` into `crouchExit` once `crouchBlend` falls under 1, then into
+      `idle` at 0. A blend back at 1 returns to `crouchIdle`.
+    - Moving: the move Phrase and `crouchMove` cross into each other over the controller's
+      crouch time (0.25 s), since the library has no moving crouch enter, nor crouched starts or
+      stops.
+    - Air: the walk-off rows also leave from the crouch states.
+  - **The gym's crouch walk** (3.33 m/s against the clips' 0.66 at 0.88) is L15's accepted case:
+    the stride warp, then a faster rate.
+- **L32. The feet's contacts are clip data** (L5's "until its marker lifts it" refined). A clip set's
+  clip gets `contacts`: each `{ foot, start, end }`.
+  - `foot` is a bone or a role, as a notify's `bone`; `start` and `end` are seconds, and a loop's
+    may wrap.
+  - Written by `findSyncMarkers.ts --contacts` (the contacts it finds already, a foot down
+    throughout one contact over the whole clip) through the build table, for every slot in both
+    sets, corrected by hand where needed.
+  - **Not as lift markers:** sync groups map by every marker's name, and a lift's time is
+    looser than a plant's.
+  - **Not found from the pose each frame:** the speed is noisy across frame rates and blends,
+    and data can be corrected by hand, as the plants were.
+  - A clip without contacts locks nothing.
+- **L33. `FOOT_LOCK`** (L5, L12; the roles: the hips and both legs, as `STRIDE_WARP`):
+  - **The share:** each foot's planted share is the sum of the layer's active clips' weights
+    (AnimState × blend) whose time is inside one of its contacts.
+  - **The lock:** at 0.5 or more, the foot's world position is kept where the pose had it when the
+    lock began. Each frame the leg is solved to it (the two-bone solve, the foot's rotation in the
+    rig's space kept), and the pelvis lowers if the leg can't reach (`STRIDE_WARP`'s limits).
+  - **The release:** when the share falls under 0.5, or the pose's foot is more than `maxDistance`
+    from the lock (default 0.3 m in the world), the foot blends back to the pose over `blendTime`
+    (default 0.15 s).
+  - **The jumps:** a settle, or the root moving over 1 m in a frame (a teleport), drops the locks.
+  - **State per instance:** each foot's lock point and lock weight. This is the first modifier
+    with memory.
+  - **The drift's turns:** a held foot stays put while a `BODY` drift eases the visual round. That's
+    L3's "small angles turn with the feet planted", up to `maxDistance`.
+- **L34. `FOOT_IK`** (L5; the same roles):
+  - **The floor:** a plane through the floor ray's last hit along its normal. The character
+    source reads `probes.floorRay` by its fields' names; without a hit or a character there's no
+    plane and no change.
+  - **The feet:** each foot's target height is the plane's height under it plus the foot's
+    height above the visual's ground in the pose.
+  - **The pelvis** lowers as far as the lower foot needs, at most `maxDrop` (default 0.25 m in the
+    world). It eases toward that at `rate`, so a new plane (an edge) doesn't snap it.
+  - **The legs** are solved to their targets.
+  - **The tilt:** each foot is turned from the visual's up toward the normal by its planted share
+    (L32's contacts) × the weight.
+  - **Its weight** is an expression: in the toolkit graph, grounded and not sliding.
+  - **The order:** it runs after `FOOT_LOCK`, so a held foot keeps its place on the ground and
+    gets the plane's height.
+  - **Not here:** a cast per foot (the treads under the gym's ramp, a foot over an edge) is
+    p400's.
+- **L35. The drift's height** (L11's stairs smoothing; reworked after section 1's measurement,
+  2026-12-13): an AnimState's `height`, `'BODY'` (the default) or `'GROUND'`, base layer only (a
+  Phrase's parts take the Phrase's), as its `yaw` and `tilt`.
+  - **`'GROUND'`:** the visual's origin stands on the floor the ray sees under the root (the
+    character source's hit, its plane's height under the root's centre), not on the body. While
+    `groundGap` is over `drift.groundReach` (default 0.8 m: a real fall, not a hop), or the ray
+    misses, it's the body's.
+  - **The easing:** the height the visual stands at eases toward its target with
+    `drift.heightHalfLife` (default 0.05 s), so a step's edge (the ray's hit 0.2 m higher) rises
+    smoothly. A switch between `'BODY'` and `'GROUND'` eases the same way.
+  - **Why the floor, not a lagged body height:** the body bounces 0.02-0.33 m over the treads
+    going up steps, and hops up to 0.45 m (walk) and 0.84 m (run) going down any slope
+    (`i050`). A lag would carry the bounce onto the mesh, while the floor under it is steady.
+  - **On a slope** the floor under the centre is r (1 / cos θ − 1) under the capsule's lowest point
+    (5-6 cm at 25-26.5°): `'GROUND'` puts the visual there, and `FOOT_IK` the feet on the plane.
+  - It shares the drift's move (`DRIFT_X`-`DRIFT_Z`) with the tilt, added after it. A `'GROUND'`
+    tilt (the slide) places the visual itself, so `height` is for the upright AnimStates.
+  - The toolkit graph: `'GROUND'` on the ground's AnimStates (idle, the move Phrase, the turns, the
+    pivots, the crouch's, the landings' after their contact), `'BODY'` in the air, the take-offs,
+    the tumble, the get-ups and the slide.
+- **L36. `groundGap` and the graph's gates** (2026-12-13, from section 1's hops):
+  - **The Fact** (the character source, from the floor ray, by its fields' names): how far the
+    floor is under the capsule's bottom, m. Past the ray's length on a miss; without a ray, 0
+    grounded and `Infinity` otherwise.
+  - **The walk-offs** into `air` (the toolkit graph) wait for `groundGap > 0.8` (the reach), so
+    a hop down a slope stays in the move Phrase with the visual on the floor.
+  - **The dip** (the `impact` layer) plays only after the base layer was airborne: a Var the air
+    AnimStates set and the ground's clear, so a hop's `LAND` (2-3 a slope at the walk) doesn't dip.
+
+Sections (2026-12-13), each stopped for review:
+
+1. **The capsule measured, and the floor** (engine). A Rapier test on `MAIN_THREAD` (the gym's
+   ground and config) records:
+   - the crouch: `crouchBlend` per step down and up, and a blocked stand-up;
+   - walking up and down 0.2 m steps without a ramp (the course's) and the gym's ramp stairs: the
+     body's height per step against the steps, its speed, `isOnStairs`, and the floor ray's hit
+     height and normal;
+   - a walkable slope (25°): the capsule's lowest point against the slope under its centre, the
+     ray's plane.
+
+   The figures go into this plan and decide L35. The character source gets the floor's plane
+   (`CHARACTER_FACT_NUMBER`'s hit point and normal from `probes.floorRay`, and whether it hit),
+   tested on a stub character.
+2. **The phase match and the crouch** (engine and data; L30, L31):
+   - `match: { phase }` (the types, the schema, the compile: one clip, `ONCE`, no `startPhase`;
+     the runtime: the phase set from the value, the notifies told forward only); tests on the
+     test rig.
+   - The build table's crouch slots (`crouchEnter`, `crouchExit`, `crouchIdle`, the crouch ring,
+     the four crouch turns) with their plants and notifies (`findSyncMarkers.ts`, checked against
+     the MPFB copies), in both sets.
+   - The graph's crouch states and rows; `humanoidLocomotionGraph.test.ts` (the rows on values).
+3. **Contacts and `FOOT_LOCK`** (engine and data; L32, L33):
+   - `contacts` on a clip set's clip (the types, the schema, the clip's metadata beside its
+     markers, a role resolved as a notify's `bone`).
+   - `findSyncMarkers.ts --contacts` (with its test).
+   - The build table writing every slot's contacts, in both sets.
+   - The modifier: the planted share per foot, the lock's state, the solve, the release, the
+     jumps; the Animation section's rows (each foot's share, lock and stretch).
+   - Tests on the test humanoid: a foot held while the root moves, released past `maxDistance`
+     and under the share, the blend back, a teleport.
+4. **`FOOT_IK` and the drift's height** (engine and data; L34, L35, L36):
+   - The modifier: the plane, the targets, the pelvis' drop and its easing, the feet's tilt by
+     their shares; its debug rows.
+   - The AnimState's `height`, `drift.heightHalfLife` and `drift.groundReach` (the types, the
+     schema, the compile; `RootDrift.ts` or a file of its own), the Drift row's height.
+   - Tests on the test humanoid and a stub character: feet on a 25° slope, the drop's limit, the
+     tilt only on a planted foot; `'GROUND'` on a slope, through a hop (the body 0.4 m up, the
+     visual on the floor), a step's edge eased, past the reach to the body, `'BODY'` in the air.
+   - The toolkit graph: `height` per AnimState, the walk-offs' `groundGap`, the dip's Var, the
+     two modifiers; `humanoidLocomotionGraph.test.ts`.
+5. **The showcase's row and the checks:**
+   - **The script's Phase 4 part:** crouching down and up standing, a blocked stand-up under a
+     low roof, the crouch walk in the eight directions, crouched turns (90°, 180°), crouching
+     while walking and standing up while walking; a walk and a run up and down a 25° slope and
+     steps without a ramp (new blocks: the hops of `i050` riding in the move Phrase, the visual on
+     the floor), and foot locking on the stops and turns.
+   - **The labels** show the feet's locks.
+   - **Tuned by eye:** `maxDistance`, `blendTime`, `maxDrop`, the IK's `rate`, the drift's
+     `heightHalfLife` and `groundReach`, and the toolkit graph's modifiers' weights.
+   - **The checks:** the log of each copy's AnimState over a loop (the Windows Chrome), the row's
+     scene runner variant, `yarn test`, `yarn verify:scenes --only
+     animationShowcase,exampleEvents,thirdPersonGymScene` (the path hashes unchanged but the
+     row's), `yarn sbp`, `yarn verify:baselines`.
+   - **The docs:** the Animation CLAUDE.md (the phase match, contacts, the two modifiers, the
+     drift's height, the check), the character source's floor.
+
+As built (section 1, 2026-12-13):
+
+- **Measured** (`FloorMotionRapier.test.ts`, the dynamic controller's folder: the gym's ground,
+  friction 2, the gym's config; a lane each along +x, every character on one world):
+  - **The crouch:** down in 15 steps and up in 15, a fifteenth a step. Under a roof 1.3 m up, a
+    stand-up never starts: the blend stays at 1 with `isCrouchBlocked`.
+  - **Up 0.2 m steps with no ramp** (the course's `StairSide` kind, `isStairs`): the capsule rides
+    each edge and bounces, its bottom 0.02-0.33 m over the tread under its centre, up to 3 m/s
+    upward, off the ground in short gaps (never as long as `FALL`'s 100 ms). The ray reads each
+    tread, level.
+  - **Up the gym's ramp stairs (26.47°) and a 25° slope:** it rides the face, its bottom 0.059
+    and 0.052 m over it (r (1 / cos θ − 1)), never off the ground; the ray's normal cos θ.
+    Cresting the top at 3.7 m/s it flies about 0.24 m and reads `FALL` for a few steps.
+  - **Standing on either:** `IDLE`, still; the ray 0.859 and 0.852 m down.
+  - **Down any of the three, it hops** (filed as
+    `docs/issues/i050_dynamic-character-hops-down-slopes.md`):
+    - **At the walk:** off the ground for 70-80 % of the way, `FALL` for 29-38 of 65-70 steps in
+      runs of up to 11-17, only 2-3 `LAND`s; its bottom up to 0.30-0.45 m over the face.
+    - **At the run:** `FALL` runs of 24-34 steps (0.57 s), 0-1 `LAND`s; up to 0.6-0.84 m over the
+      face.
+    - **Why:** the move writes the horizontal velocity and keeps the body's vertical one
+      (`applyMove`), so nothing gives the body the face's downward speed.
+    - **The figures move** by several cm with the world's other bodies (an earlier run's world
+      gave 0.25-0.46 m and 0.60-0.73 m), so the test checks bounds.
+- **What it changed:** L35 reworked (the visual on the floor the ray sees, an AnimState's
+  `height`), L36 new (`groundGap`, the walk-offs and the dip gated). The controller isn't
+  changed: p385 keeps every path hash.
+- **The character source** (`CharacterFacts.ts`): `groundGap` among the Facts (L36), and the
+  floor in `CHARACTER_FACT_NUMBER`'s new slots `FLOOR_HIT`, `FLOOR_X`-`FLOOR_Z` and `FLOOR_GAP`
+  (each evaluation, from `controller.probes.floorRay` by its fields' names: a record not resolved
+  yet reads no hit). The plane's normal is the existing `NORMAL_X`-`NORMAL_Z` (`groundNormal`,
+  the ray's last hit's). Tested in `CharacterFacts.test.ts` (no result yet, on a slope, a miss,
+  no ray). `CharacterProbes`' doc says the animation reads it.
+- **Docs:** the Animation CLAUDE.md's character source line, the Hub's Animation page's Facts
+  table.
+
+As built (section 2, 2026-12-13):
+
+- **The phase match** (`AnimPhaseMatchDef`, on `aekasha/animation`; `graph/PhaseMatch.ts`):
+  - `match: { phase }` is an AnimState's only: a Phrase's starts and stops keep the speed or
+    distance match. Its value is a Fact's, a Var's or an expression's (`'1 - crouchBlend'`).
+  - **The compile:** `CompiledAnimState.phaseSlot` and the layer's `hasPhaseMatch`. One clip,
+    `ONCE`, no `startPhase`, not synced; each else a compile error. Its `speed` plays no part.
+  - **The runtime:** a fresh entry starts at the value (`startPhaseMatch`, from `startState`: a
+    seek). Each frame `advancePhaseMatches`, after the distance matches, sets the phase from the
+    value, and moving back sets the phase before too, so nothing is told for a phase going back.
+  - **Tests:** `AnimGraphRuntime.test.ts` (the value forward and back, a held value against a
+    speed of 3, the notifies forward only, the clamp), `AnimGraphCompile.test.ts` (a name, an
+    expression, the four problems), `AnimationSchema.test.ts`.
+- **`wantsCrouch`** (a Fact, beyond the plan): the last step's intent's `crouch`, or
+  `isCrouchBlocked`. The rows need the crouch's way: `isCrouching` lasts until the blend is back
+  at 0, so standing up while walking would have crossed straight back into the crouch. Tested in
+  `CharacterFacts.test.ts`; in the Hub's Facts table and the Animation CLAUDE.md.
+- **The crouch slots** (15, both sets; `findSyncMarkers.ts` on both libraries, within 2 frames
+  but where noted):
+  - `crouchEnter` (no plant: the right foot steps back onto its toes, landing at the clip's end),
+    `crouchExit` (`footR` 0.633; the heuristic's `footL` at 0 is the crouched pose's flat foot),
+    `crouchIdle`.
+  - The ring: forward (`footR` 0.967, `footL` 1.967), back and the back diagonals (`footL`
+    0.367-0.383, `footR` 1.367), left (`footR` 0.833, `footL` 1.85), the forward diagonals.
+  - **`crouchRight` by hand:** `footR` 0.7, `footL` 1.7, where each foot's speed falls under
+    0.4 m/s. The heuristic's `footL` 0.633 was the left foot settling (0.163 → 0.124 m), 0.18 s
+    before the right's landing, on both libraries.
+  - The turns: `crouchTurn90L` `footL` 1.033, `crouchTurn90R` `footL` 0 and `footR` 0.433 (as
+    the standing turns keep their first), the 180° ones none (their feet shuffle under 3 cm).
+- **The graph** (L31, with `wantsCrouch` for the crouch's way; 26 AnimStates, 108 rows):
+  - **Facts:** `crouchBlend`, `wantsCrouch`.
+  - **AnimStates:** `crouchEnter` (`phase: 'crouchBlend'`, `HOLD`), `crouchExit` (`phase: '1 -
+    crouchBlend'`, `HOLD`), `crouchIdle` (`HOLD`), `crouchMove` (the crouch ring at its clips'
+    velocities, from the library's root motion: 0.75 forward and back, 0.5 sideways, 0.625 and
+    0.5 on the diagonals; `crouchIdle` at the centre; synced on `feet`, matched on `speed`), and
+    the four crouch turns (`CLIP`).
+  - **The crouch's rows come first** (before `idle`'s into `move`):
+    - From `idle` and the standing turns: `crouchEnter` standing still, `crouchMove` moving.
+    - `crouchEnter` and `crouchExit` ride the blend either way. The enter goes to `crouchIdle`
+      at 1 and back to `idle` at 0; the exit to `idle` at 0 and back to `crouchIdle` at 1 (a
+      stand-up blocked, or the crouch asked again). Either goes to `crouchMove` or `move` once
+      moving, by `wantsCrouch`.
+    - `crouchIdle` and the crouch turns: as `idle`'s turns, the exit on `!wantsCrouch`.
+    - `crouchMove` back to `crouchIdle` under 0.2 m/s with no move asked, to `move` on
+      `!wantsCrouch`; every crossing 0.25 s `INERTIALIZE`.
+  - **`move` into `crouchMove`** on `wantsCrouch` at priority 1, so it wins over the Phrase's
+    stops (its generated rows are 0), with the walk-offs.
+  - **Walk-offs:** each crouch AnimState into `air` on `FALL`, with the ground's.
+  - **Standing up while moving under 1 m/s** (`crouchMove` or `crouchExit` into `move`) enters
+    the Phrase by a start (its starts are for a body under 1 m/s), over it the loop. Left for
+    section 5's look: a walk start after a crouch walk may read oddly, and the Phrase's loop would
+    take a way into it that rows can't name today.
+  - The description says the crouch. The gather compiles it, and both sets fill its slots.
+- **The test** (`humanoidLocomotionGraph.test.ts`): the entries standing and moving (and over the
+  Phrase's stop), the enter and the exit at the blend either way, the crouched idle's turns and
+  its exit, the blend space's points, sync and match, the walk-offs.
+- **Docs:** the Animation CLAUDE.md (The phase match, the definition's `match`, the toolkit graph's
+  crouch, `wantsCrouch`). The Hub's Animation page gets the phase match with the yaw modes and the
+  distance match in Phase 6.
+
+As built (section 3, 2026-12-13):
+
+- **Contacts** (`ClipContact`, on `aekasha/animation`; a clip set's clip `contacts`):
+  - **The metadata:** the clip's, as its markers, notifies and speed (`getClipContacts`; the
+    first set's, a differing one warned, forgotten at the scene's exit).
+  - **Resolved per instance:** when a graph's playback is made (`ClipSets.ts`' `resolveContacts`,
+    `ClipPlayback.contacts`: `PlaybackContacts`, each contact's bone, start and end). The foot is a
+    bone name, else a role of the role map, as a notify's `bone`.
+  - **Only for a graph with a `FOOT_LOCK`** (`PlaybackBuild.contactRig`). A graph without one reads
+    none and warns of nothing. A foot that resolves to no bone is warned at the attach and locks
+    nothing.
+  - **The gather** checks their times against the clip's length (`getClipSetErrors`).
+  - **No role count:** a scene's `rigs` don't count the contacts' roles. The feet they name are
+    `FOOT_LOCK`'s required roles, which the gather counts already.
+- **`findSyncMarkers.ts --contacts`** (`findFootContacts`, the plants' runs shared through
+  `findContactRuns`):
+  - Each contact runs from a plant's first frame to its last frame down.
+  - **The join, beyond the plan:** a run that isn't a plant joins the contact before it only
+    within 0.1 s of its end (`MAX_JOIN_GAP`); a later one is a contact of its own. Joined
+    unbounded, `Walk_Stop_R`'s right foot counted as down through its 0.35 s lift.
+  - A foot down throughout is one contact over the whole clip. A loop's contacts are counted on
+    from its first plant, across its end.
+  - In the JSON and printed output, `foot` is the bone, or the role with `--roles`.
+  - Tests: a walk loop, a contact across a loop's end, an idle, a stop and a start (standing
+    contacts kept), the heel-toe join within and past the gap.
+- **The table** (`buildHumanoidLocomotion.ts`): every slot's contacts, the UAL library's as found
+  (the MPFB copy within 2 frames but where its comments say). By hand:
+  - **None** for the take-offs, `Jump_Loop`, the slide's start and loop, and the tumble.
+    `Jump_Start`'s found "contact" at its end is its right foot in the air: the clip's root
+    rises, so the height band is off.
+  - **`Roll` and `Slide_Exit`** leave out their contact at 0, as their plants do.
+  - **The get-ups** have each plant to the clip's end. The contacts found are the feet lying.
+  - **`Crouch_Right_Loop`:** `footR` 0.7-0.25 and `footL` 1.7-1.15. The left is down on its toes
+    at 16-17 cm, outside the heuristic's band.
+  - **The test** (`buildHumanoidLocomotion.test.ts`) checks the contacts are at roles and the same
+    in both sets, and that every plant is inside a contact of its foot. The exceptions are the four
+    starts' sync plant at their end (the loop's contact takes the foot on).
+  - **Size:** the contacts add about 0.8 kB gzip a set to a scene's data. Both sets are in the
+    showcase's first download, so section 5's `yarn sbp` measures it.
+- **`FOOT_LOCK`** (`AnimFootLockDef`; `ANIM_MODIFIER.FOOT_LOCK`, the legs' roles shared with
+  `STRIDE_WARP` as `LEG_ROLES`; `maxDistance` 0.3 m, `blendTime` 0.15 s; their problems compiled):
+  - **The share:** as L33, each clip counted once a foot.
+  - **The lock:** at 0.5 it locks where the foot **shows**: the pose's foot, or toward a lock
+    still blending back by its weight, so a new lock never pops.
+  - **The release:** past `maxDistance` the foot also **waits** for its share to fall under 0.5
+    before it locks again. Without the wait, a dragged foot would re-lock the next frame and
+    stutter along in steps of `maxDistance`.
+  - **The world:** the visual's, the root's world matrix × the presentation's transform. The
+    transform is `writePresentationTransform`, split out of `writePresentation` in
+    `AnimationEvaluate.ts`, which `PoseModifiers.ts` now imports. Its inverse is a general 3 × 4,
+    so a scaled or tilted presentation is right too.
+  - **The solve:** a held leg is solved to its target, the foot's rotation kept. When a held leg
+    can't reach, the pelvis lowers (`writeLegDrop`, split from `STRIDE_WARP`'s `writeLegTarget`;
+    `lowerBone` reads `numbers[DROP]`) and the free leg is solved back to its own foot.
+  - **Teleports:** a root moving over 1 m in a frame drops the locks, as weight 0 and a settle do
+    (`resetPoseModifiers` from the runtime's settle).
+  - **The frame:** the runtime calls `applyPoseModifiers(data, instance)` (the root and the
+    presentation are needed), and the frame's `dt` comes from `syncNumbers[DT]`.
+  - **What it did:** `MODIFIER_VALUE_COUNT` is 8: per foot `FOOT_SHARE`, `FOOT_LOCK`,
+    `FOOT_STRETCH` (`FOOT_SIDE` apart), and `LOCK_DROP`.
+- **The Animation section's row:** "weight 1.00 · L held 0.80 · 3.2 cm · R free 0.20", with
+  "back 0.45" while a foot blends back and the pelvis' drop when there is one.
+- **Tests:**
+  - `PoseModifiers.test.ts`, on the test humanoid with a clip set giving contacts: held while the
+    root moves; let go as the contact ends, blended back; let go past `maxDistance` and waiting; a
+    held leg out of reach lowering the pelvis, the free foot kept; the mount (an offset, a quarter
+    turn, 0.9 scale) under a turned and moved root; a teleport, weight 0 and a settle; a blend's
+    share; a foot by bone and by role, one warned; none without the modifier.
+  - Also `AnimGraphCompile.test.ts`, `AnimationSchema.test.ts`, `_dbg__AnimationSection.test.ts`
+    and `devTools/gather/animation.test.ts`.
+- **Not in the toolkit graph yet:** `FOOT_LOCK` joins the graph's `modifiers` with `FOOT_IK` in
+  section 4. Its weight (grounded, and not in the air states) is set there, and section 5 tunes it
+  by eye.
+- **Docs:** the Animation CLAUDE.md (Clip sets' contacts, Pose modifiers' `FOOT_LOCK`, the tool's
+  flag, the section's row, the mount's transform), the root CLAUDE.md's `findSyncMarkers.ts` line.
+  The Hub's Animation page gets the contacts and `FOOT_LOCK` in Phase 6.
+
 ### Phase 5: The gym's player and the Character example
 
 1. A character asset for the mannequin (`src/app/characters/`) with the graph; the gym's player

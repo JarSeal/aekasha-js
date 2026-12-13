@@ -173,8 +173,10 @@ export type AnimLayerInstance = {
  * `AnimModifierInstance.values`' slots, what a modifier did in the last frame (the debug views'):
  * its weight (0: skipped), then a `STRIDE_WARP`'s stride ratio applied and pelvis drop (metres),
  * an `ORIENTATION_WARP`'s turn, the move's angle from the visual's facing (the drift taken out)
- * and its clips' (radians, positive left; the
- * angles NaN without a move or a clip that travels).
+ * and its clips' (radians, positive left; the angles NaN without a move or a clip that travels),
+ * a `FOOT_LOCK`'s per foot (the left's, then the right's `FOOT_SIDE` on): its planted share
+ * (0-1), its lock's weight (0-1: 1 held, falling while it blends back) and its stretch (metres in
+ * the world from the pose's foot to its lock, 0 unlocked), and its pelvis drop.
  * @internal
  */
 export const MODIFIER_VALUE = {
@@ -184,13 +186,18 @@ export const MODIFIER_VALUE = {
   YAW: 1,
   MOVE_YAW: 2,
   CLIPS_YAW: 3,
+  FOOT_SHARE: 1,
+  FOOT_LOCK: 2,
+  FOOT_STRETCH: 3,
+  FOOT_SIDE: 3,
+  LOCK_DROP: 7,
 } as const;
 
 /**
  * How many slots `AnimModifierInstance.values` has.
  * @internal
  */
-export const MODIFIER_VALUE_COUNT = 4;
+export const MODIFIER_VALUE_COUNT = 8;
 
 /**
  * A pose modifier on an instance: its bones by role, the bones whose mesh transforms it reads,
@@ -206,6 +213,8 @@ export type AnimModifierInstance = {
   readonly chain: Int16Array;
   /** {@link MODIFIER_VALUE}'s slots. */
   readonly values: Float64Array;
+  /** What it keeps from frame to frame (a `FOOT_LOCK`'s locks), null for a stateless one. */
+  readonly state: Float64Array | null;
 };
 
 /**

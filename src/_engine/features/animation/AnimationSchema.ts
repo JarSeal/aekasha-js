@@ -4,6 +4,7 @@ import type { FeatureSchemaPart } from '../../schemas/FeatureSchemas';
 import {
   BONE_ROLES,
   type AnimFactDef,
+  type AnimFootLockDef,
   type AnimGraphDef,
   type AnimLayerDef,
   type AnimOrientationWarpDef,
@@ -12,6 +13,7 @@ import {
   type AnimPhraseStopDef,
   type AnimSpeedMatchDef,
   type AnimDistanceMatchDef,
+  type AnimPhaseMatchDef,
   type AnimDriftDef,
   type AnimStateDef,
   type AnimStrideWarpDef,
@@ -173,34 +175,52 @@ const AnimClipMotionSchema = z
   ])
   .describe('What it plays: one clip slot ({ slot }), a 1D blend space or a 2D one.');
 
-/** An AnimState's speed match (`AnimSpeedMatchDef`) or distance match (`AnimDistanceMatchDef`) */
-const AnimMatchSchema = z.union([
+/** A speed match (`AnimSpeedMatchDef`) */
+const AnimSpeedMatchSchema = z.strictObject({
+  /** The speed to match: a numeric Fact's or Var's name. */
+  speed: name("The speed to match, m/s: a numeric Fact's or Var's name (the character's speed)."),
+  /** The playback rate's range. */
+  clamp: z
+    .tuple([z.number().positive(), z.number().positive()])
+    .optional()
+    .describe("The playback rate's range, [min, max] (default [0.8, 1.25])."),
+} satisfies Record<keyof AnimSpeedMatchDef, z.ZodType>);
+
+/** A distance match (`AnimDistanceMatchDef`) */
+const AnimDistanceMatchSchema = z.strictObject({
+  /** What it matches. */
+  distance: z
+    .enum(['START', 'STOP', 'PIVOT'])
+    .describe(
+      'What it matches: START the path the body went since the entry, STOP the path left to its clip travel end, PIVOT a STOP to its clip turning point then a START from it.'
+    ),
+  /** The distance left to stop or turn in: a numeric Fact's or Var's name. */
+  remaining: name(
+    "The distance left to stop or turn in, metres: a numeric Fact's or Var's name (default stopDistance); STOP and PIVOT only."
+  ).optional(),
+  /** The time's rate's range. */
+  clamp: z
+    .tuple([z.number().positive(), z.number().positive()])
+    .optional()
+    .describe("The time's rate's range, [min, max] (default [0.5, 3])."),
+} satisfies Record<keyof AnimDistanceMatchDef, z.ZodType>);
+
+/** A Phrase start's or stop's match: a speed or a distance */
+const AnimMatchSchema = z.union([AnimSpeedMatchSchema, AnimDistanceMatchSchema]);
+
+/** An AnimState's match: a speed, a distance, or a phase (`AnimPhaseMatchDef`) */
+const AnimStateMatchSchema = z.union([
+  AnimSpeedMatchSchema,
+  AnimDistanceMatchSchema,
   z.strictObject({
-    /** The speed to match: a numeric Fact's or Var's name. */
-    speed: name("The speed to match, m/s: a numeric Fact's or Var's name (the character's speed)."),
-    /** The playback rate's range. */
-    clamp: z
-      .tuple([z.number().positive(), z.number().positive()])
-      .optional()
-      .describe("The playback rate's range, [min, max] (default [0.8, 1.25])."),
-  } satisfies Record<keyof AnimSpeedMatchDef, z.ZodType>),
-  z.strictObject({
-    /** What it matches. */
-    distance: z
-      .enum(['START', 'STOP', 'PIVOT'])
+    /** Its clip's phase, 0-1: a numeric Fact's or Var's name, or an expression. */
+    phase: z
+      .string()
+      .min(1)
       .describe(
-        'What it matches: START the path the body went since the entry, STOP the path left to its clip travel end, PIVOT a STOP to its clip turning point then a START from it.'
+        "Its one clip's phase, 0-1 (clamped): a numeric Fact's or Var's name, or an expression ('1 - crouchBlend')."
       ),
-    /** The distance left to stop or turn in: a numeric Fact's or Var's name. */
-    remaining: name(
-      "The distance left to stop or turn in, metres: a numeric Fact's or Var's name (default stopDistance); STOP and PIVOT only."
-    ).optional(),
-    /** The time's rate's range. */
-    clamp: z
-      .tuple([z.number().positive(), z.number().positive()])
-      .optional()
-      .describe("The time's rate's range, [min, max] (default [0.5, 3])."),
-  } satisfies Record<keyof AnimDistanceMatchDef, z.ZodType>),
+  } satisfies Record<keyof AnimPhaseMatchDef, z.ZodType>),
 ]);
 
 const PHRASE_START_SHAPE = {
@@ -346,9 +366,9 @@ const STATE_SHAPE = {
     .min(1)
     .optional()
     .describe("Its sync group (the graph's syncGroups): its clips go by their markers."),
-  /** Its clips' playback matched to a speed, or its clip's time to a distance. */
-  match: AnimMatchSchema.optional().describe(
-    "Its clips played at the rate that moves them at speed (their root motion's speed, or their clip set's, by their blend weights), clamped, the rest a STRIDE_WARP's; or its one clip's time where its root path has gone as far as the body (distance: START, STOP, PIVOT)."
+  /** Its clips' playback matched to a speed, or its clip's time to a distance or a value. */
+  match: AnimStateMatchSchema.optional().describe(
+    "Its clips played at the rate that moves them at speed (their root motion's speed, or their clip set's, by their blend weights), clamped, the rest a STRIDE_WARP's; or its one clip's time where its root path has gone as far as the body (distance: START, STOP, PIVOT); or its one clip's phase a value (phase: a crouch's enter at crouchBlend)."
   ),
   /** How the visual's yaw follows the body's while it's the base layer's current AnimState. */
   yaw: yawMode(
@@ -501,6 +521,28 @@ const ORIENTATION_WARP_SHAPE = {
     .describe('The largest turn, degrees, 0-180 (default 45).'),
 } satisfies Record<keyof AnimOrientationWarpDef, z.ZodType>;
 
+const FOOT_LOCK_SHAPE = {
+  type: z.literal('FOOT_LOCK'),
+  /** How much of the lock applies. */
+  weight: modifierWeight,
+  /** The layer whose clips' contacts it reads. */
+  layer: name("The layer whose clips' contacts it reads (default the base).").optional(),
+  /** How far the pose's foot may get from its lock, metres. */
+  maxDistance: z
+    .number()
+    .positive()
+    .optional()
+    .describe(
+      "How far (metres, in the world) the pose's foot may get from its lock before it lets go (default 0.3)."
+    ),
+  /** The seconds a released foot blends back to the pose over. */
+  blendTime: z
+    .number()
+    .nonnegative()
+    .optional()
+    .describe('The seconds a released foot takes to blend back to the pose (default 0.15).'),
+} satisfies Record<keyof AnimFootLockDef, z.ZodType>;
+
 /** A pose modifier (`AnimModifierDef`) */
 const AnimModifierSchema = z
   .discriminatedUnion('type', [
@@ -513,6 +555,11 @@ const AnimModifierSchema = z
       .strictObject(ORIENTATION_WARP_SHAPE)
       .describe(
         'ORIENTATION_WARP: the hips and legs turned toward the move from the direction the clips travel, the spine turned back so the chest keeps the facing (roles HIPS, SPINE_1, and SPINE_2 and SPINE_3 when mapped).'
+      ),
+    z
+      .strictObject(FOOT_LOCK_SHAPE)
+      .describe(
+        "FOOT_LOCK: a foot its clips have down (their clip sets' contacts) held where it went down in the world, the leg bent to reach it, released when the clips lift it or the pose's foot gets past maxDistance (roles HIPS and each side's UPPER_LEG, LOWER_LEG, FOOT)."
       ),
   ])
   .describe("A pose modifier, run on the layers' pose before the bones are written.");
@@ -680,8 +727,28 @@ const ClipWithMetadataSchema = z
       .describe(
         "Its speed in m/s for an AnimState's match, over its root motion's (the feet's speed where the root's isn't): the clip's, whichever set names it."
       ),
+    /** Its feet's contacts with the ground. */
+    contacts: z
+      .array(
+        z.strictObject({
+          /** The foot: a bone name, or a role. */
+          foot: name(
+            "The foot: a bone name, or a role (LEFT_FOOT) on a graph's instance with a role map."
+          ),
+          /** Seconds from the clip's start it's down at. */
+          start: seconds("Seconds from the clip's start it's down at."),
+          /** Seconds from the clip's start it lifts at. */
+          end: seconds(
+            "Seconds from the clip's start it lifts at; a looping clip's may be before start (across the loop's end)."
+          ),
+        })
+      )
+      .optional()
+      .describe(
+        "Its feet's contacts with the ground, which a FOOT_LOCK holds the feet over: the clip's, whichever set names them."
+      ),
   })
-  .describe('A clip with its sync markers, notifies and speed.');
+  .describe('A clip with its sync markers, notifies, speed and contacts.');
 
 /** A clip as a variant takes it (`ClipDef`) */
 const ClipDefSchema = z

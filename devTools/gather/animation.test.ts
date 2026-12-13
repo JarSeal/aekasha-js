@@ -145,6 +145,7 @@ describe('the checks against an import’s animation manifest', () => {
             clip: 'Walk',
             markers: [{ name: 'footL', time: 1.0005 }],
             notifies: [{ name: 'step', time: 1.2 }],
+            contacts: [{ foot: 'LEFT_FOOT', start: 0.6, end: 1.1 }],
           },
           run: 'Run',
           other: { importId: 'gone', name: 'X' },
@@ -153,6 +154,7 @@ describe('the checks against an import’s animation manifest', () => {
       })
     ).toEqual([
       'clips.walk.notifies.0.time: 1.2 s is past the end of "Walk" (1.000 s)',
+      'clips.walk.contacts.0.end: 1.1 s is past the end of "Walk" (1.000 s)',
       'clips.run: the import "library" has no clip "Run"',
       'clips.other: no *.importedAsset.json has the id "gone"',
       'clips.idle.variants.1.clip.clip: the import "library" has no clip "Wave"',

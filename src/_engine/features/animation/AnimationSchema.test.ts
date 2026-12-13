@@ -130,6 +130,7 @@ const GRAPH = {
       direction: { left: 'speed', forward: 'lean' },
       maxAngle: 30,
     },
+    { type: 'FOOT_LOCK', weight: 'lean', maxDistance: 0.25, blendTime: 0.2 },
   ],
 };
 
@@ -164,6 +165,13 @@ describe('AnimGraphAssetSchema', () => {
     expect(getIssues(AnimGraphAssetSchema, idle({ match: { distance: 'SLIDE' } }))).toEqual([
       'layers.0.states.0.match.distance: Invalid option: expected one of "START"|"STOP"|"PIVOT"',
     ]);
+    // A phase match: a name or an expression, not empty
+    expect(getIssues(AnimGraphAssetSchema, idle({ match: { phase: '1 - crouchBlend' } }))).toEqual(
+      []
+    );
+    expect(getIssues(AnimGraphAssetSchema, idle({ match: { phase: '' } }))).toEqual([
+      'layers.0.states.0.match.phase: Too small: expected string to have >=1 characters',
+    ]);
     expect(getIssues(AnimGraphAssetSchema, { ...GRAPH, extra: 1 })).toEqual([
       ': Unrecognized key: "extra"',
     ]);
@@ -195,11 +203,13 @@ describe('AnimGraphAssetSchema', () => {
         modifiers: [
           { type: 'ORIENTATION_WARP', direction: { left: 'speed' } },
           { type: 'STRIDE_WARP', maxAngle: 30 },
+          { type: 'FOOT_LOCK', maxDistance: 0 },
         ],
       })
     ).toEqual([
       'modifiers.0.direction.forward: Invalid input: expected string, received undefined',
       'modifiers.1: Unrecognized key: "maxAngle"',
+      'modifiers.2.maxDistance: Too small: expected number to be >0',
     ]);
     expect(getIssues(AnimGraphAssetSchema, { ...GRAPH, layers: [] })).toEqual([
       'layers: Too small: expected array to have >=1 items',
@@ -208,7 +218,7 @@ describe('AnimGraphAssetSchema', () => {
 });
 
 describe('ClipSetAssetSchema', () => {
-  it('takes clips by name or import, with markers, notifies, speed and variants', () => {
+  it('takes clips by name or import, with markers, notifies, speed, contacts and variants', () => {
     expect(
       getIssues(ClipSetAssetSchema, {
         importId: 'ualHumanoid',
@@ -222,6 +232,10 @@ describe('ClipSetAssetSchema', () => {
             ],
             notifies: [{ name: 'step', time: 0.1, minWeight: 0.5 }],
             speed: 0.9,
+            contacts: [
+              { foot: 'LEFT_FOOT', start: 0, end: 0.5 },
+              { foot: 'foot_r', start: 0.65, end: 0.1 },
+            ],
           },
           walkStart: { importId: 'ualHumanoid_gapClips', name: 'Walk_Start_Fwd' },
         },
@@ -229,17 +243,22 @@ describe('ClipSetAssetSchema', () => {
     ).toEqual([]);
   });
 
-  it('refuses a marker without a time, a variant weighted 0 and no variants', () => {
+  it('refuses a marker without a time, a contact without an end, a variant weighted 0 and no variants', () => {
     expect(
       getIssues(ClipSetAssetSchema, {
         clips: {
-          walk: { clip: 'walk', markers: [{ name: 'footL' }] },
+          walk: {
+            clip: 'walk',
+            markers: [{ name: 'footL' }],
+            contacts: [{ foot: 'footL', start: 0 }],
+          },
           idle: { variants: [{ clip: 'idle', weight: 0 }] },
           run: { variants: [] },
         },
       })
     ).toEqual([
       'clips.walk.markers.0.time: Invalid input: expected number, received undefined',
+      'clips.walk.contacts.0.end: Invalid input: expected number, received undefined',
       'clips.idle.variants.0.weight: Too small: expected number to be >0',
       'clips.run.variants: Too small: expected array to have >=1 items',
     ]);

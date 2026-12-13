@@ -17,9 +17,11 @@ import type { AnimationData } from '../AnimationTypes';
 import {
   clearAnimationGraph,
   defineAnimGraph,
+  defineClipSet,
   setAnimationFact,
   setAnimationGraphAsync,
 } from '../graph/AnimGraphApi';
+import { clearClipSetMetadata } from '../graph/ClipSets';
 import { LAYER_VALUE } from '../graph/AnimGraphSeam';
 import {
   createGraphTestInstance,
@@ -222,9 +224,16 @@ describe('the Animation section', () => {
       modifiers: [
         { type: 'STRIDE_WARP' },
         { type: 'ORIENTATION_WARP', direction: { left: 'left', forward: 'forward' } },
+        { type: 'FOOT_LOCK' },
       ],
     });
-    const opts = { clips: { walk: 'walk' }, roles: HUMANOID_ROLES };
+    // The left foot down throughout, the right never
+    clearClipSetMetadata();
+    const contacts = [{ foot: 'LEFT_FOOT', start: 0, end: 1 }];
+    const opts = {
+      clipSets: { base: defineClipSet({ clips: { walk: { clip: 'walk', contacts } } }) },
+      roles: HUMANOID_ROLES,
+    };
     expect(await setAnimationGraphAsync(entityId, graph, opts)).toBe(true);
     const go = (speed: number, left: number, forward: number) => {
       setAnimationFact(entityId, 'speed', speed);
@@ -239,6 +248,9 @@ describe('the Animation section', () => {
     );
     expect(getText(root, '2. ORIENTATION_WARP')).toBe(
       'weight 1.00 · hips 45.0° left (move 45.0° left, clips 0°)'
+    );
+    expect(getText(root, '3. FOOT_LOCK')).toMatch(
+      /^weight 1\.00 · L held 1\.00 · \d+\.\d cm · R free 0\.00( · pelvis \d+\.\d cm down)?$/
     );
     go(1, 0, 0);
     update();

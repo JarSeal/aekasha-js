@@ -1,15 +1,18 @@
 /* eslint-disable no-console -- a command's own output */
 /**
  * p385's clip sets for the toolkit's `humanoidLocomotion` graph (Phase 1's loops, Phase 2's starts,
- * stops, pivots and turns in place, Phase 3's air, landings, slide, tumble and get-ups): one table
- * of slots, each
- * a clip with its feet's plants (`findSyncMarkers.ts`' times on the `ualHumanoid` library, checked
- * on the MPFB human's retargeted copy, corrected by hand where noted), written as two clip sets,
+ * stops, pivots and turns in place, Phase 3's air, landings, slide, tumble and get-ups, Phase 4's
+ * crouch): one table of slots, each a clip with its feet's plants and contacts (`findSyncMarkers.ts`'
+ * times, with `--contacts` for the contacts, on the `ualHumanoid` library, checked on the MPFB
+ * human's retargeted copy, corrected by hand where noted), written as two clip sets,
  * one per library: `humanoidLocomotion.clipSet.json` (`ualHumanoid` and its gap clips: the Ækasha
  * and UAL mannequins) and `humanoidLocomotionMpfb.clipSet.json` (`mpfbHumanClips` and
  * `mpfbHumanGapClips`: the MPFB human). Each plant is a sync marker and a notify at the foot's role
  * (`LEFT_FOOT`, `RIGHT_FOOT`), `minWeight` 0.5: the footsteps a game's sounds and decals hear on
- * `animation.notify`.
+ * `animation.notify`. Each contact (p385 L32) is a clip set's `contacts` entry at the foot's role,
+ * which a `FOOT_LOCK` holds the foot over: a foot that's down, from its plant (or the clip's start)
+ * to the last frame before it lifts, a loop's across its end where its end is before its start.
+ * The MPFB copy's are within 2 frames of the library's but where noted.
  *
  *   npx tsx devTools/animation/buildHumanoidLocomotion.ts [--check]
  *
@@ -27,12 +30,16 @@ export const HUMANOID_LOCOMOTION_DIR = path.join(SRC_DIR, 'toolkit/animations/hu
 /** A foot's plant: its marker's name and its time in the clip, seconds */
 type Plant = readonly ['footL' | 'footR', number];
 
-/** A slot's clip: its name in the library (`gap`: in the gap clips), its plants, and its variants'
- * weight */
+/** A foot's contact: its marker's name, and the seconds it's down from and lifts at */
+type Contact = readonly ['footL' | 'footR', number, number];
+
+/** A slot's clip: its name in the library (`gap`: in the gap clips), its plants, its contacts, and
+ * its variants' weight */
 type SlotClip = {
   readonly name: string;
   readonly gap?: boolean;
   readonly plants?: readonly Plant[];
+  readonly contacts?: readonly Contact[];
   readonly weight?: number;
 };
 
@@ -40,8 +47,22 @@ type SlotClip = {
 const SLOTS: Readonly<Record<string, SlotClip | { variants: readonly SlotClip[] }>> = {
   idle: {
     variants: [
-      { name: 'Idle_Loop', weight: 2 },
-      { name: 'Idle_LookAround_Loop', weight: 1 },
+      {
+        name: 'Idle_Loop',
+        weight: 2,
+        contacts: [
+          ['footL', 0, 2.5],
+          ['footR', 0, 2.5],
+        ],
+      },
+      {
+        name: 'Idle_LookAround_Loop',
+        weight: 1,
+        contacts: [
+          ['footL', 0, 4.6],
+          ['footR', 0, 4.6],
+        ],
+      },
     ],
   },
   walkFwd: {
@@ -50,12 +71,20 @@ const SLOTS: Readonly<Record<string, SlotClip | { variants: readonly SlotClip[] 
       ['footL', 0],
       ['footR', 0.667],
     ],
+    contacts: [
+      ['footL', 0, 0.55],
+      ['footR', 0.667, 1.317],
+    ],
   },
   walkBwd: {
     name: 'Walk_Bwd_Loop',
     plants: [
       ['footL', 0.117],
       ['footR', 0.7],
+    ],
+    contacts: [
+      ['footL', 0.117, 0.617],
+      ['footR', 0.7, 1.283],
     ],
   },
   // The MPFB copy's plants 1 frame earlier (0.967): the library's kept
@@ -65,6 +94,10 @@ const SLOTS: Readonly<Record<string, SlotClip | { variants: readonly SlotClip[] 
       ['footL', 0.25],
       ['footR', 0.983],
     ],
+    contacts: [
+      ['footL', 0.25, 0.65],
+      ['footR', 0.983, 1.217],
+    ],
   },
   // The MPFB copy's left plant 1 frame earlier (0.3): the library's kept
   walkRight: {
@@ -73,12 +106,20 @@ const SLOTS: Readonly<Record<string, SlotClip | { variants: readonly SlotClip[] 
       ['footL', 0.317],
       ['footR', 0.667],
     ],
+    contacts: [
+      ['footL', 0.317, 0.583],
+      ['footR', 0.667, 1.317],
+    ],
   },
   walkFwdLeft: {
     name: 'Walk_Fwd_L_Loop',
     plants: [
       ['footL', 0],
       ['footR', 0.667],
+    ],
+    contacts: [
+      ['footL', 0, 0.55],
+      ['footR', 0.667, 1.317],
     ],
   },
   walkFwdRight: {
@@ -87,12 +128,20 @@ const SLOTS: Readonly<Record<string, SlotClip | { variants: readonly SlotClip[] 
       ['footL', 0],
       ['footR', 0.667],
     ],
+    contacts: [
+      ['footL', 0, 0.55],
+      ['footR', 0.667, 1.317],
+    ],
   },
   walkBwdLeft: {
     name: 'Walk_Bwd_L_Loop',
     plants: [
       ['footL', 0.117],
       ['footR', 0.733],
+    ],
+    contacts: [
+      ['footL', 0.117, 0.583],
+      ['footR', 0.733, 1.25],
     ],
   },
   walkBwdRight: {
@@ -101,12 +150,20 @@ const SLOTS: Readonly<Record<string, SlotClip | { variants: readonly SlotClip[] 
       ['footL', 0.117],
       ['footR', 0.733],
     ],
+    contacts: [
+      ['footL', 0.117, 0.583],
+      ['footR', 0.733, 1.25],
+    ],
   },
   jogFwd: {
     name: 'Jog_Fwd_Loop',
     plants: [
       ['footL', 0],
       ['footR', 0.467],
+    ],
+    contacts: [
+      ['footL', 0, 0.167],
+      ['footR', 0.467, 0.633],
     ],
   },
   jogBwd: {
@@ -115,13 +172,23 @@ const SLOTS: Readonly<Record<string, SlotClip | { variants: readonly SlotClip[] 
       ['footL', 0.3],
       ['footR', 0.767],
     ],
+    contacts: [
+      ['footL', 0.3, 0.45],
+      ['footR', 0.767, 0.017],
+    ],
   },
-  // The library's heuristic also found a footR at 0.6 (the foot settling): not a step
+  // The library's heuristic also found a footR at 0.6 (the foot settling): not a step. Its contacts
+  // are as found, two for the right foot (the MPFB copy's one, 0.467-0.65)
   jogLeft: {
     name: 'Jog_Left_Loop',
     plants: [
       ['footL', 0],
       ['footR', 0.467],
+    ],
+    contacts: [
+      ['footL', 0, 0.183],
+      ['footR', 0.467, 0.517],
+      ['footR', 0.6, 0.65],
     ],
   },
   jogRight: {
@@ -130,12 +197,20 @@ const SLOTS: Readonly<Record<string, SlotClip | { variants: readonly SlotClip[] 
       ['footL', 0],
       ['footR', 0.467],
     ],
+    contacts: [
+      ['footL', 0, 0.183],
+      ['footR', 0.467, 0.65],
+    ],
   },
   jogFwdLeft: {
     name: 'Jog_Fwd_L_Loop',
     plants: [
       ['footL', 0],
       ['footR', 0.467],
+    ],
+    contacts: [
+      ['footL', 0, 0.167],
+      ['footR', 0.467, 0.633],
     ],
   },
   jogFwdRight: {
@@ -144,12 +219,20 @@ const SLOTS: Readonly<Record<string, SlotClip | { variants: readonly SlotClip[] 
       ['footL', 0],
       ['footR', 0.467],
     ],
+    contacts: [
+      ['footL', 0, 0.167],
+      ['footR', 0.467, 0.633],
+    ],
   },
   jogBwdLeft: {
     name: 'Jog_Bwd_L_Loop',
     plants: [
       ['footL', 0.3],
       ['footR', 0.767],
+    ],
+    contacts: [
+      ['footL', 0.3, 0.45],
+      ['footR', 0.767, 0.017],
     ],
   },
   jogBwdRight: {
@@ -158,12 +241,20 @@ const SLOTS: Readonly<Record<string, SlotClip | { variants: readonly SlotClip[] 
       ['footL', 0.333],
       ['footR', 0.767],
     ],
+    contacts: [
+      ['footL', 0.333, 0.467],
+      ['footR', 0.767, 0.917],
+    ],
   },
   sprint: {
     name: 'Sprint_Loop',
     plants: [
       ['footL', 0.033],
       ['footR', 0.4],
+    ],
+    contacts: [
+      ['footL', 0.033, 0.117],
+      ['footR', 0.4, 0.483],
     ],
   },
 
@@ -177,6 +268,11 @@ const SLOTS: Readonly<Record<string, SlotClip | { variants: readonly SlotClip[] 
       ['footR', 0.867],
       ['footL', 1.533],
     ],
+    contacts: [
+      ['footL', 0, 0.75],
+      ['footR', 0, 0.183],
+      ['footR', 0.867, 1.417],
+    ],
   },
   // The right foot pivots under the turn (0.45), then the left steps out (0.567)
   walkStart90L: {
@@ -187,6 +283,13 @@ const SLOTS: Readonly<Record<string, SlotClip | { variants: readonly SlotClip[] 
       ['footL', 0.567],
       ['footR', 1.533],
     ],
+    contacts: [
+      ['footL', 0, 0.117],
+      ['footR', 0, 0.217],
+      ['footR', 0.45, 0.85],
+      ['footL', 0.567, 1.417],
+      ['footR', 1.533, 2.083],
+    ],
   },
   walkStart90R: {
     name: 'Walk_Start_90_R',
@@ -194,6 +297,11 @@ const SLOTS: Readonly<Record<string, SlotClip | { variants: readonly SlotClip[] 
     plants: [
       ['footR', 0.867],
       ['footL', 1.533],
+    ],
+    contacts: [
+      ['footL', 0, 0.75],
+      ['footR', 0, 0.183],
+      ['footR', 0.867, 1.417],
     ],
   },
   walkStart180L: {
@@ -203,6 +311,12 @@ const SLOTS: Readonly<Record<string, SlotClip | { variants: readonly SlotClip[] 
       ['footL', 0.567],
       ['footR', 1.533],
     ],
+    contacts: [
+      ['footL', 0, 0.117],
+      ['footR', 0, 0.85],
+      ['footL', 0.567, 1.417],
+      ['footR', 1.533, 2.083],
+    ],
   },
   walkStart180R: {
     name: 'Walk_Start_180_R',
@@ -211,6 +325,11 @@ const SLOTS: Readonly<Record<string, SlotClip | { variants: readonly SlotClip[] 
       ['footR', 0.867],
       ['footL', 1.533],
     ],
+    contacts: [
+      ['footL', 0, 0.75],
+      ['footR', 0, 0.183],
+      ['footR', 0.867, 1.117],
+    ],
   },
   jogStartFwd: {
     name: 'Jog_Start_Fwd',
@@ -218,6 +337,11 @@ const SLOTS: Readonly<Record<string, SlotClip | { variants: readonly SlotClip[] 
     plants: [
       ['footR', 0.6],
       ['footL', 1.033],
+    ],
+    contacts: [
+      ['footL', 0, 0.533],
+      ['footR', 0, 0.233],
+      ['footR', 0.6, 0.683],
     ],
   },
   // The MPFB copy's first plant 1 frame later (0.533): the library's kept
@@ -230,6 +354,14 @@ const SLOTS: Readonly<Record<string, SlotClip | { variants: readonly SlotClip[] 
       ['footL', 1.8],
       ['footR', 2.3],
     ],
+    contacts: [
+      ['footL', 0, 0.183],
+      ['footR', 0, 0.883],
+      ['footL', 0.517, 1.2],
+      ['footR', 1.333, 1.85],
+      ['footL', 1.8, 1.983],
+      ['footR', 2.3, 2.467],
+    ],
   },
   jogStart90R: {
     name: 'Jog_Start_90_R',
@@ -238,6 +370,13 @@ const SLOTS: Readonly<Record<string, SlotClip | { variants: readonly SlotClip[] 
       ['footR', 0.667],
       ['footL', 1.133],
       ['footR', 1.633],
+    ],
+    contacts: [
+      ['footL', 0, 0.533],
+      ['footR', 0, 0.217],
+      ['footR', 0.667, 1.183],
+      ['footL', 1.133, 1.317],
+      ['footR', 1.633, 1.8],
     ],
   },
   // The MPFB copy's first plant 1 frame later (0.533): the library's kept
@@ -250,6 +389,14 @@ const SLOTS: Readonly<Record<string, SlotClip | { variants: readonly SlotClip[] 
       ['footL', 1.8],
       ['footR', 2.3],
     ],
+    contacts: [
+      ['footL', 0, 0.183],
+      ['footR', 0, 0.85],
+      ['footL', 0.517, 1.2],
+      ['footR', 1.333, 1.85],
+      ['footL', 1.8, 1.983],
+      ['footR', 2.3, 2.467],
+    ],
   },
   jogStart180R: {
     name: 'Jog_Start_180_R',
@@ -258,6 +405,13 @@ const SLOTS: Readonly<Record<string, SlotClip | { variants: readonly SlotClip[] 
       ['footR', 0.667],
       ['footL', 1.167],
       ['footR', 1.667],
+    ],
+    contacts: [
+      ['footL', 0, 0.483],
+      ['footR', 0, 0.183],
+      ['footR', 0.667, 1.233],
+      ['footL', 1.167, 1.5],
+      ['footR', 1.667, 1.833],
     ],
   },
 
@@ -269,6 +423,10 @@ const SLOTS: Readonly<Record<string, SlotClip | { variants: readonly SlotClip[] 
       ['footL', 0],
       ['footR', 0.667],
     ],
+    contacts: [
+      ['footL', 0, 1.133],
+      ['footR', 0.667, 1.133],
+    ],
   },
   walkStopR: {
     name: 'Walk_Stop_R',
@@ -276,6 +434,12 @@ const SLOTS: Readonly<Record<string, SlotClip | { variants: readonly SlotClip[] 
     plants: [
       ['footR', 0],
       ['footL', 0.667],
+    ],
+    contacts: [
+      ['footR', 0, 0.317],
+      ['footL', 0.667, 1.367],
+      ['footR', 0.667, 0.733],
+      ['footR', 0.9, 1.367],
     ],
   },
   // The MPFB copy's second plant 1 frame later (0.417): the library's kept
@@ -289,6 +453,13 @@ const SLOTS: Readonly<Record<string, SlotClip | { variants: readonly SlotClip[] 
       ['footR', 1.6],
       ['footL', 2.217],
     ],
+    contacts: [
+      ['footL', 0, 0.083],
+      ['footR', 0.4, 0.567],
+      ['footL', 0.933, 1.783],
+      ['footR', 1.6, 3.033],
+      ['footL', 2.217, 3.033],
+    ],
   },
   // The heuristic also found a footL at 0.733 (0.717 on the MPFB copy), the foot settling after
   // its plant at 0.417: not a step
@@ -300,6 +471,13 @@ const SLOTS: Readonly<Record<string, SlotClip | { variants: readonly SlotClip[] 
       ['footL', 0.417],
       ['footR', 1.05],
       ['footL', 1.667],
+    ],
+    contacts: [
+      ['footR', 0, 0.05],
+      ['footL', 0.417, 0.617],
+      ['footL', 0.733, 1.183],
+      ['footR', 1.05, 2.467],
+      ['footL', 1.667, 2.467],
     ],
   },
 
@@ -316,6 +494,14 @@ const SLOTS: Readonly<Record<string, SlotClip | { variants: readonly SlotClip[] 
       ['footR', 2.167],
       ['footL', 2.683],
     ],
+    contacts: [
+      ['footR', 0, 0.1],
+      ['footL', 0.417, 0.7],
+      ['footR', 0.95, 1.75],
+      ['footL', 1.567, 2.083],
+      ['footR', 2.167, 2.367],
+      ['footL', 2.683, 2.733],
+    ],
   },
   jogPivotR: {
     name: 'Jog_Pivot_R',
@@ -328,6 +514,14 @@ const SLOTS: Readonly<Record<string, SlotClip | { variants: readonly SlotClip[] 
       ['footL', 2.15],
       ['footR', 2.667],
     ],
+    contacts: [
+      ['footL', 0, 0.1],
+      ['footR', 0.417, 0.7],
+      ['footL', 0.95, 1.75],
+      ['footR', 1.55, 2.117],
+      ['footL', 2.15, 2.367],
+      ['footR', 2.667, 2.733],
+    ],
   },
 
   // The turns in place (the library's: they step), not synced: their plants are notifies
@@ -338,6 +532,11 @@ const SLOTS: Readonly<Record<string, SlotClip | { variants: readonly SlotClip[] 
       ['footR', 0.467],
       ['footL', 1.033],
     ],
+    contacts: [
+      ['footL', 0, 0.383],
+      ['footR', 0.467, 2],
+      ['footL', 1.033, 2],
+    ],
   },
   turn90R: {
     name: 'Turn90_R',
@@ -345,6 +544,11 @@ const SLOTS: Readonly<Record<string, SlotClip | { variants: readonly SlotClip[] 
       ['footL', 0],
       ['footR', 0.467],
       ['footL', 1],
+    ],
+    contacts: [
+      ['footL', 0, 0.417],
+      ['footR', 0.467, 2],
+      ['footL', 1, 2],
     ],
   },
   // The MPFB copy's last plant 1 frame later (1.633): the library's kept
@@ -357,6 +561,15 @@ const SLOTS: Readonly<Record<string, SlotClip | { variants: readonly SlotClip[] 
       ['footR', 1.4],
       ['footL', 1.617],
     ],
+    contacts: [
+      ['footL', 0, 0.017],
+      ['footR', 0, 0.25],
+      ['footL', 0.233, 0.717],
+      ['footR', 0.633, 1.117],
+      ['footL', 1.033, 1.45],
+      ['footR', 1.4, 1.667],
+      ['footL', 1.617, 1.667],
+    ],
   },
   turn180R: {
     name: 'Turn180_R',
@@ -367,12 +580,22 @@ const SLOTS: Readonly<Record<string, SlotClip | { variants: readonly SlotClip[] 
       ['footR', 1.133],
       ['footL', 1.533],
     ],
+    contacts: [
+      ['footL', 0, 0.417],
+      ['footR', 0.333, 0.783],
+      ['footL', 0.767, 1.217],
+      ['footR', 1.133, 1.55],
+      ['footL', 1.533, 1.667],
+    ],
   },
 
   // p385 Phase 3: the air, the landings, the slide, the tumble and the get-ups. The take-offs
   // start at their take-off (the graph's startPhase: Jump_Start's left foot lifting at 0.1 s,
   // Jump_Start_Running's push-off at 0.633), past their only plants, so they tell none; the air,
-  // the slide's start and loop and the tumble don't step
+  // the slide's start and loop and the tumble don't step. None of them has contacts: the
+  // take-offs' are before where they start (Jump_Start's found at its end are its feet in the air,
+  // its root's height out of the heuristic's band), the air loop's are its lowest feet in the air,
+  // and the slide's and the tumble's feet slide
   jumpStart: { name: 'Jump_Start' },
   jumpStartRunning: { name: 'Jump_Start_Running', gap: true },
   jumpLoop: { name: 'Jump_Loop' },
@@ -383,26 +606,38 @@ const SLOTS: Readonly<Record<string, SlotClip | { variants: readonly SlotClip[] 
       ['footL', 0.1],
       ['footR', 0.1],
     ],
+    contacts: [
+      ['footL', 0.1, 1.267],
+      ['footR', 0.1, 1.267],
+    ],
   },
-  // The heuristic's footL at 0 is the landing it starts from, which the row into it hears as LAND
+  // The heuristic's footL at 0 is the landing it starts from, which the row into it hears as LAND;
+  // its contact (0-0.117, the body already rolling on) left out too
   roll: {
     name: 'Roll',
     plants: [
       ['footL', 0.8],
       ['footR', 0.867],
     ],
+    contacts: [
+      ['footL', 0.8, 1.467],
+      ['footR', 0.867, 1.467],
+    ],
   },
   slideStart: { name: 'Slide_Start' },
   slideLoop: { name: 'Slide_Loop' },
-  // The heuristic's footL at 0 is the feet sliding on the ground as it lies: not a step
+  // The heuristic's footL at 0 is the feet sliding on the ground as it lies: not a step, nor a
+  // contact (0-0.15)
   slideExit: {
     name: 'Slide_Exit',
     plants: [['footR', 0.183]],
+    contacts: [['footR', 0.183, 0.3]],
   },
   tumbleLoop: { name: 'Tumble_Loop', gap: true },
   // By hand (the heuristic found the right foot sliding to a stop at 0.633, lying): the right foot
   // set under the body, then the left stepping up to stand; the right's shuffle at 2.3-2.5 s lifts
-  // under 3 cm
+  // under 3 cm. Its contacts by hand too, each plant to the end: the ones found are the feet lying
+  // (the MPFB copy's last is the left's, 1.867-2.8)
   getUpFront: {
     name: 'GetUp_Front',
     gap: true,
@@ -410,12 +645,180 @@ const SLOTS: Readonly<Record<string, SlotClip | { variants: readonly SlotClip[] 
       ['footR', 1.4],
       ['footL', 1.9],
     ],
+    contacts: [
+      ['footR', 1.4, 2.8],
+      ['footL', 1.9, 2.8],
+    ],
   },
   // By hand (the heuristic found none): the right foot's step as it stands (the MPFB copy's 1 frame
-  // later, 1.35: the library's kept); the left is drawn in along the ground, not lifted
+  // later, 1.35: the library's kept); the left is drawn in along the ground, not lifted. Its contact
+  // by hand, the plant to the end: the library's found are the feet lying (0-0.05)
   getUpBack: {
     name: 'LayToIdle',
     plants: [['footR', 1.333]],
+    contacts: [['footR', 1.333, 1.533]],
+  },
+  // Phase 4: the crouch. The enter steps the right foot back onto its toes, landing at the clip's
+  // end (not found: its toes, 9 cm over the left foot's sole); played by a phase match, it tells
+  // nothing anyway at its end
+  crouchEnter: {
+    name: 'Crouch_Enter',
+    contacts: [
+      ['footL', 0, 0.833],
+      ['footR', 0, 0.2],
+    ],
+  },
+  // The heuristic's footL at 0 is the crouched pose's flat foot (the right on its toes), not a step;
+  // the MPFB copy's footR 1 frame later (0.65): the library's kept
+  crouchExit: {
+    name: 'Crouch_Exit',
+    plants: [['footR', 0.633]],
+    contacts: [
+      ['footL', 0, 0.833],
+      ['footR', 0.633, 0.683],
+    ],
+  },
+  crouchIdle: {
+    name: 'Crouch_Idle_Loop',
+    contacts: [
+      ['footL', 0, 2.933],
+      ['footR', 0, 2.933],
+    ],
+  },
+  crouchFwd: {
+    name: 'Crouch_Fwd_Loop',
+    plants: [
+      ['footR', 0.967],
+      ['footL', 1.967],
+    ],
+    contacts: [
+      ['footR', 0.967, 1.683],
+      ['footL', 1.967, 0.817],
+    ],
+  },
+  crouchBwd: {
+    name: 'Crouch_Bwd_Loop',
+    plants: [
+      ['footL', 0.367],
+      ['footR', 1.367],
+    ],
+    contacts: [
+      ['footL', 0.367, 1.25],
+      ['footR', 1.367, 0.183],
+    ],
+  },
+  crouchLeft: {
+    name: 'Crouch_Left_Loop',
+    plants: [
+      ['footR', 0.833],
+      ['footL', 1.85],
+    ],
+    contacts: [
+      ['footR', 0.833, 0.183],
+      ['footL', 1.183, 1.317],
+      ['footL', 1.85, 0.367],
+    ],
+  },
+  // By hand (the heuristic's footL 0.633 is the left foot settling, 0.18 s before the right's
+  // landing, on both libraries): each foot's landing, where its speed falls under 0.4 m/s. Its
+  // contacts by hand too, each from its landing to its lift (its speed over 0.4 m/s): the left is
+  // down on its toes at 16-17 cm, out of the heuristic's band (which found 0.633-1.15 only)
+  crouchRight: {
+    name: 'Crouch_Right_Loop',
+    plants: [
+      ['footR', 0.7],
+      ['footL', 1.7],
+    ],
+    contacts: [
+      ['footR', 0.7, 0.25],
+      ['footL', 1.7, 1.15],
+    ],
+  },
+  // The MPFB copy's footL 2 frames earlier (0.067): the library's kept
+  crouchFwdLeft: {
+    name: 'Crouch_Fwd_L_Loop',
+    plants: [
+      ['footL', 0.1],
+      ['footR', 1.1],
+    ],
+    contacts: [
+      ['footL', 0.1, 0.617],
+      ['footR', 1.1, 1.6],
+    ],
+  },
+  crouchFwdRight: {
+    name: 'Crouch_Fwd_R_Loop',
+    plants: [
+      ['footL', 0],
+      ['footR', 1.033],
+    ],
+    contacts: [
+      ['footL', 0, 0.617],
+      ['footR', 1.033, 1.533],
+    ],
+  },
+  crouchBwdLeft: {
+    name: 'Crouch_Bwd_L_Loop',
+    plants: [
+      ['footL', 0.367],
+      ['footR', 1.367],
+    ],
+    contacts: [
+      ['footL', 0.367, 1.117],
+      ['footR', 1.367, 0.183],
+    ],
+  },
+  crouchBwdRight: {
+    name: 'Crouch_Bwd_R_Loop',
+    plants: [
+      ['footL', 0.383],
+      ['footR', 1.367],
+    ],
+    contacts: [
+      ['footL', 0.383, 1.117],
+      ['footR', 1.367, 0.183],
+    ],
+  },
+  crouchTurn90L: {
+    name: 'Crouch_Turn90_L',
+    gap: true,
+    plants: [['footL', 1.033]],
+    contacts: [
+      ['footL', 0, 0.45],
+      ['footR', 0, 2],
+      ['footL', 1.033, 2],
+    ],
+  },
+  // The MPFB copy also finds a footL at 1 (the foot settling), and its contacts the left foot's
+  // lift between (0.417-1): the library's kept, its left down throughout
+  crouchTurn90R: {
+    name: 'Crouch_Turn90_R',
+    gap: true,
+    plants: [
+      ['footL', 0],
+      ['footR', 0.433],
+    ],
+    contacts: [
+      ['footL', 0, 2],
+      ['footR', 0.433, 2],
+    ],
+  },
+  // Their feet shuffle round, lifting under 3 cm: no steps
+  crouchTurn180L: {
+    name: 'Crouch_Turn180_L',
+    gap: true,
+    contacts: [
+      ['footL', 0, 1.667],
+      ['footR', 0, 1.667],
+    ],
+  },
+  crouchTurn180R: {
+    name: 'Crouch_Turn180_R',
+    gap: true,
+    contacts: [
+      ['footL', 0, 1.667],
+      ['footR', 0, 1.667],
+    ],
   },
 };
 
@@ -446,18 +849,23 @@ const FOOT_ROLE = { footL: 'LEFT_FOOT', footR: 'RIGHT_FOOT' } as const;
 /** A notify is told for the AnimState in front of a crossfade only */
 const NOTIFY_MIN_WEIGHT = 0.5;
 
-const toClip = ({ name, gap, plants }: SlotClip, library: Library) => {
+const toClip = ({ name, gap, plants, contacts }: SlotClip, library: Library) => {
   const clip = gap ? { importId: library.gapImportId, name } : name;
-  if (!plants) return clip;
+  if (!plants && !contacts) return clip;
   return {
     clip,
-    markers: plants.map(([marker, time]) => ({ name: marker, time })),
-    notifies: plants.map(([marker, time]) => ({
-      name: marker,
-      time,
-      minWeight: NOTIFY_MIN_WEIGHT,
-      bone: FOOT_ROLE[marker],
-    })),
+    ...(plants && {
+      markers: plants.map(([marker, time]) => ({ name: marker, time })),
+      notifies: plants.map(([marker, time]) => ({
+        name: marker,
+        time,
+        minWeight: NOTIFY_MIN_WEIGHT,
+        bone: FOOT_ROLE[marker],
+      })),
+    }),
+    ...(contacts && {
+      contacts: contacts.map(([marker, start, end]) => ({ foot: FOOT_ROLE[marker], start, end })),
+    }),
   };
 };
 

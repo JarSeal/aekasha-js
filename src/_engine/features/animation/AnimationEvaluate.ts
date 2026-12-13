@@ -148,14 +148,20 @@ export const writePieces = (data: AnimationData, world: ECSWorld) => {
 };
 
 /**
- * Writes an instance's presentation (its mount and drift) into its skinned meshes' transforms in
- * the root: their Object3Ds, for this frame, and their `TRANSFORM`s, the pose gameplay reads.
+ * The skinned meshes' transform in the root a presentation's values make, written by
+ * `writePresentationTransform`: a position (x, y, z), a rotation (x, y, z, w) and a uniform scale.
  * @internal
  */
-export const writePresentation = (data: AnimationData, world: ECSWorld) => {
-  const presentation = data.presentation!;
-  presentation.dirty = false;
-  const { values } = presentation;
+export const presentationTransform = new Float64Array(8);
+
+/**
+ * The skinned meshes' transform in the root from a presentation's values into
+ * `presentationTransform`: the drift's move + the tilt × the mount's place, turned by the tilt ×
+ * the mount's and the drift's yaws, at the mount's scale. A `FOOT_LOCK` composes the visual's
+ * world transform from it.
+ * @internal
+ */
+export const writePresentationTransform = (values: Float64Array) => {
   // The tilt (a unit quaternion) turns the mount's place about the root's origin, then its yaw
   const tx = values[PRESENTATION.TILT_X];
   const ty = values[PRESENTATION.TILT_Y];
@@ -168,18 +174,39 @@ export const writePresentation = (data: AnimationData, world: ECSWorld) => {
   const cx = 2 * (ty * mz - tz * my);
   const cy = 2 * (tz * mx - tx * mz);
   const cz = 2 * (tx * my - ty * mx);
-  const x = mx + tw * cx + (ty * cz - tz * cy) + values[PRESENTATION.DRIFT_X];
-  const y = my + tw * cy + (tz * cx - tx * cz) + values[PRESENTATION.DRIFT_Y];
-  const z = mz + tw * cz + (tx * cy - ty * cx) + values[PRESENTATION.DRIFT_Z];
+  const out = presentationTransform;
+  out[0] = mx + tw * cx + (ty * cz - tz * cy) + values[PRESENTATION.DRIFT_X];
+  out[1] = my + tw * cy + (tz * cx - tx * cz) + values[PRESENTATION.DRIFT_Y];
+  out[2] = mz + tw * cz + (tx * cy - ty * cx) + values[PRESENTATION.DRIFT_Z];
   const half = (values[PRESENTATION.YAW] + values[PRESENTATION.DRIFT_YAW]) / 2;
   const sy = Math.sin(half);
   const cw = Math.cos(half);
   // tilt × yaw
-  const qx = tx * cw - tz * sy;
-  const qy = ty * cw + tw * sy;
-  const qz = tz * cw + tx * sy;
-  const qw = tw * cw - ty * sy;
-  const scale = values[PRESENTATION.SCALE];
+  out[3] = tx * cw - tz * sy;
+  out[4] = ty * cw + tw * sy;
+  out[5] = tz * cw + tx * sy;
+  out[6] = tw * cw - ty * sy;
+  out[7] = values[PRESENTATION.SCALE];
+};
+
+/**
+ * Writes an instance's presentation (its mount and drift) into its skinned meshes' transforms in
+ * the root: their Object3Ds, for this frame, and their `TRANSFORM`s, the pose gameplay reads.
+ * @internal
+ */
+export const writePresentation = (data: AnimationData, world: ECSWorld) => {
+  const presentation = data.presentation!;
+  presentation.dirty = false;
+  writePresentationTransform(presentation.values);
+  const out = presentationTransform;
+  const x = out[0];
+  const y = out[1];
+  const z = out[2];
+  const qx = out[3];
+  const qy = out[4];
+  const qz = out[5];
+  const qw = out[6];
+  const scale = out[7];
   const store = world.getTypedTransformStore();
   const transforms = store ? null : world.getStorage(ComponentType.TRANSFORM);
   const { meshEntityIds } = data;
