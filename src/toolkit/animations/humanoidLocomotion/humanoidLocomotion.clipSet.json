@@ -1342,6 +1342,136 @@
           "bone": "LEFT_FOOT"
         }
       ]
+    },
+    "jumpStart": "Jump_Start",
+    "jumpStartRunning": {
+      "importId": "ualHumanoid_gapClips",
+      "name": "Jump_Start_Running"
+    },
+    "jumpLoop": "Jump_Loop",
+    "jumpLand": {
+      "clip": "Jump_Land",
+      "markers": [
+        {
+          "name": "footL",
+          "time": 0.1
+        },
+        {
+          "name": "footR",
+          "time": 0.1
+        }
+      ],
+      "notifies": [
+        {
+          "name": "footL",
+          "time": 0.1,
+          "minWeight": 0.5,
+          "bone": "LEFT_FOOT"
+        },
+        {
+          "name": "footR",
+          "time": 0.1,
+          "minWeight": 0.5,
+          "bone": "RIGHT_FOOT"
+        }
+      ]
+    },
+    "roll": {
+      "clip": "Roll",
+      "markers": [
+        {
+          "name": "footL",
+          "time": 0.8
+        },
+        {
+          "name": "footR",
+          "time": 0.867
+        }
+      ],
+      "notifies": [
+        {
+          "name": "footL",
+          "time": 0.8,
+          "minWeight": 0.5,
+          "bone": "LEFT_FOOT"
+        },
+        {
+          "name": "footR",
+          "time": 0.867,
+          "minWeight": 0.5,
+          "bone": "RIGHT_FOOT"
+        }
+      ]
+    },
+    "slideStart": "Slide_Start",
+    "slideLoop": "Slide_Loop",
+    "slideExit": {
+      "clip": "Slide_Exit",
+      "markers": [
+        {
+          "name": "footR",
+          "time": 0.183
+        }
+      ],
+      "notifies": [
+        {
+          "name": "footR",
+          "time": 0.183,
+          "minWeight": 0.5,
+          "bone": "RIGHT_FOOT"
+        }
+      ]
+    },
+    "tumbleLoop": {
+      "importId": "ualHumanoid_gapClips",
+      "name": "Tumble_Loop"
+    },
+    "getUpFront": {
+      "clip": {
+        "importId": "ualHumanoid_gapClips",
+        "name": "GetUp_Front"
+      },
+      "markers": [
+        {
+          "name": "footR",
+          "time": 1.4
+        },
+        {
+          "name": "footL",
+          "time": 1.9
+        }
+      ],
+      "notifies": [
+        {
+          "name": "footR",
+          "time": 1.4,
+          "minWeight": 0.5,
+          "bone": "RIGHT_FOOT"
+        },
+        {
+          "name": "footL",
+          "time": 1.9,
+          "minWeight": 0.5,
+          "bone": "LEFT_FOOT"
+        }
+      ]
+    },
+    "getUpBack": {
+      "clip": "LayToIdle",
+      "markers": [
+        {
+          "name": "footR",
+          "time": 1.333
+        }
+      ],
+      "notifies": [
+        {
+          "name": "footR",
+          "time": 1.333,
+          "minWeight": 0.5,
+          "bone": "RIGHT_FOOT"
+        }
+      ]
     }
   }
 }

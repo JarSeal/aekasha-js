@@ -1,9 +1,13 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { describe, expect, it } from 'vitest';
-import { evaluateCondition } from '../../src/_engine/features/animation/graph/AnimCondition';
+import {
+  evaluateAnimValue,
+  evaluateCondition,
+} from '../../src/_engine/features/animation/graph/AnimCondition';
 import {
   ANIM_DISTANCE,
+  ANIM_TILT,
   ANIM_YAW,
   compileAnimGraph,
 } from '../../src/_engine/features/animation/graph/AnimGraphCompile';
@@ -12,52 +16,65 @@ import { resolveChoice } from '../../src/_engine/features/animation/graph/Phrase
 import { HUMANOID_LOCOMOTION_DIR } from './buildHumanoidLocomotion';
 
 // p385 Phase 2 (L16, L21): the toolkit locomotion graph's starts, stops, pivots and turns in
-// place, its compiled rows and its Phrase's choices run on chosen values (the runtime's own tests
-// run the machine; this one checks the graph's data says what the plan decided)
+// place, and Phase 3 (L22, L28): its air, landings, slide, tumble and get-ups, its compiled rows
+// and its Phrases' choices run on chosen values (the runtime's own tests run the machine; this one
+// checks the graph's data says what the plan decided)
 
-const graph = compileAnimGraph(
-  JSON.parse(
-    fs.readFileSync(path.join(HUMANOID_LOCOMOTION_DIR, 'humanoidLocomotion.animGraph.json'), 'utf8')
-  ) as AnimGraphDef
-);
+const definition = JSON.parse(
+  fs.readFileSync(path.join(HUMANOID_LOCOMOTION_DIR, 'humanoidLocomotion.animGraph.json'), 'utf8')
+) as AnimGraphDef;
+const graph = compileAnimGraph(definition);
 const base = graph.layers[0];
+const impact = graph.layers[1];
 const stack = new Float64Array(graph.stackSize);
 
-/** The values: the graph's initial ones with `set`'s over them (a BOOL as true / false) */
-const valuesOf = (set: Record<string, number | boolean>) => {
+type Values = Record<string, number | boolean | string>;
+
+/** The values: the graph's initial ones with `set`'s over them (a BOOL as true / false, an ENUM
+ * by its name) */
+const valuesOf = (set: Values) => {
   const values = graph.initialValues.slice();
   for (const [name, value] of Object.entries(set)) {
     const slot = graph.valueSlots.get(name);
     if (slot === undefined) throw new Error(`no value '${name}'`);
-    values[slot] = typeof value === 'boolean' ? (value ? 1 : 0) : value;
+    const fact = definition.facts?.[name];
+    values[slot] =
+      typeof value === 'boolean'
+        ? Number(value)
+        : typeof value === 'string' && fact?.type === 'ENUM'
+          ? fact.names.indexOf(value)
+          : Number(value);
   }
   return values;
 };
 
 /** An AnimState's name, a Phrase's part with its clip slot ("move start: jogStart90L") */
-const nameOf = (state: number) => {
-  const { name, part, slots } = base.states[state];
+const nameOf = (state: number, layer = base) => {
+  const { name, part, slots } = layer.states[state];
   if (!part) return name;
   return part === 'loop'
     ? `${name} loop`
     : `${name} ${part.split(':')[0]}: ${graph.slots[slots[0]]}`;
 };
 
-/** Where the first row that holds from `from` goes (a row timed by its phase alone skipped: its
+/** Where the first row that holds from `from` goes (a row timed by its phase skipped: its
  * AnimState hasn't ended), its choice resolved; null for none */
-const fire = (from: string, set: Record<string, number | boolean>, marker = -1) => {
+const fire = (from: string, set: Values, marker = -1, layer = base) => {
   const values = valuesOf(set);
-  const index = base.states.findIndex((_, s) => nameOf(s) === from);
+  const index = layer.states.findIndex((_, s) => nameOf(s, layer) === from);
   if (index < 0) throw new Error(`no AnimState '${from}'`);
-  for (const row of base.rows[index]) {
-    if (row.exitPhase >= 0 && !row.condition) continue;
+  for (const row of layer.rows[index]) {
+    if (row.exitPhase >= 0) continue;
     if (row.condition && !evaluateCondition(row.condition, values, stack)) continue;
-    if (row.choice < 0) return nameOf(row.to);
-    const candidate = resolveChoice(base.choices[row.choice], values, stack, marker);
-    if (candidate) return nameOf(candidate.to);
+    if (row.choice < 0) return nameOf(row.to, layer);
+    const candidate = resolveChoice(layer.choices[row.choice], values, stack, marker);
+    if (candidate) return nameOf(candidate.to, layer);
   }
   return null;
 };
+
+/** An AnimState of the base layer by its name (a Phrase's part as `nameOf` gives it) */
+const stateOf = (name: string) => base.states[base.states.findIndex((_, s) => nameOf(s) === name)];
 
 const marker = (name: string) => graph.markerNames.indexOf(name);
 /** A body turning to its move, standing, the move asking for a jog */
@@ -162,25 +179,157 @@ describe('the humanoid locomotion graph', () => {
   });
 
   it('gives each part its match and yaw mode: starts and stops by distance, the loop by speed', () => {
-    const byName = (name: string) =>
-      base.states[base.states.findIndex((_, s) => nameOf(s) === name)];
-    expect(byName('idle').yaw).toBe(ANIM_YAW.HOLD);
-    expect(byName('move start: jogStart90L')).toMatchObject({
+    expect(stateOf('idle').yaw).toBe(ANIM_YAW.HOLD);
+    expect(stateOf('move start: jogStart90L')).toMatchObject({
       matchDistance: ANIM_DISTANCE.START,
       yaw: ANIM_YAW.CLIP,
     });
-    expect(byName('move loop')).toMatchObject({
+    expect(stateOf('move loop')).toMatchObject({
       matchDistance: ANIM_DISTANCE.NONE,
       yaw: ANIM_YAW.BODY,
     });
-    expect(byName('move stop: jogStopL')).toMatchObject({
+    expect(stateOf('move stop: jogStopL')).toMatchObject({
       matchDistance: ANIM_DISTANCE.STOP,
       yaw: ANIM_YAW.BODY,
     });
-    expect(byName('pivotLeft')).toMatchObject({
+    expect(stateOf('pivotLeft')).toMatchObject({
       matchDistance: ANIM_DISTANCE.PIVOT,
       yaw: ANIM_YAW.CLIP,
     });
-    expect(byName('turnLeft90').yaw).toBe(ANIM_YAW.CLIP);
+    expect(stateOf('turnLeft90').yaw).toBe(ANIM_YAW.CLIP);
+  });
+
+  it('takes off from wherever the body jumps, a running jump over 2.5 m/s', () => {
+    expect(fire('idle', { takeOff: true })).toBe('jumpStart');
+    // Before the move's start that the same frame's intent would pick
+    expect(fire('idle', { ...STANDING, intentForward: 1, takeOff: true })).toBe('jumpStart');
+    const running = { speed: 5, velocityForward: 5, targetSpeed: 5 };
+    expect(fire('move loop', { ...running, takeOff: true })).toBe('jumpStartRunning');
+    expect(fire('move stop: walkStopL', { speed: 2, takeOff: true })).toBe('jumpStart');
+    expect(fire('slide loop', { locomotionState: 'SLIDE', speed: 4, takeOff: true })).toBe(
+      'jumpStartRunning'
+    );
+    // A take-off plays on into the air past the apex (FALL), to its end
+    expect(fire('jumpStart', { locomotionState: 'FALL', locomotionStateTime: 0.5 })).toBeNull();
+    expect(fire('jumpStartRunning', { locomotionState: 'FALL' })).toBeNull();
+  });
+
+  it('walks off into the air from the ground, at once', () => {
+    for (const from of [
+      'idle',
+      'move loop',
+      'move start: jogStartFwd',
+      'move stop: jogStopR',
+      'turnLeft90',
+      'pivotRight',
+      'landHard',
+      'roll',
+      'slideExit',
+      'getUpBack',
+    ]) {
+      expect(fire(from, { locomotionState: 'FALL' }), from).toBe('air');
+    }
+  });
+
+  it('lands back on the ground under 6.5 m/s, hard or rolling past it; the tumble wins', () => {
+    for (const from of ['air', 'jumpStart', 'jumpStartRunning']) {
+      expect(fire(from, { land: true, landSpeed: 4.95 }), from).toBe('idle');
+      expect(fire(from, { land: true, landSpeed: 7 }), from).toBe('landHard');
+      expect(fire(from, { land: true, landSpeed: 7, speed: 5 }), from).toBe('roll');
+    }
+    const running = { speed: 5, velocityForward: 5, targetSpeed: 5 };
+    expect(fire('air', { ...running, land: true, landSpeed: 5 })).toBe('move loop');
+    // Standing, the move asked: a start
+    expect(fire('air', { ...STANDING, intentForward: 1, land: true, landSpeed: 5 })).toBe(
+      'move start: jogStartFwd'
+    );
+    // A landing that tumbles: the tumble's row first
+    expect(fire('air', { ...running, land: true, landSpeed: 10, locomotionState: 'TUMBLE' })).toBe(
+      'tumble'
+    );
+    // On the ground without the trigger (the graph hidden at the landing): idle after 0.2 s
+    expect(fire('air', { locomotionStateTime: 0.1 })).toBeNull();
+    expect(fire('air', { locomotionStateTime: 0.3 })).toBe('idle');
+    expect(fire('air', { locomotionState: 'FALL', locomotionStateTime: 3 })).toBeNull();
+    // Out of the hard landing and the roll
+    expect(fire('landHard', { targetSpeed: 3 })).toBe('move start: jogStartFwd');
+  });
+
+  it("dips on the impact layer under the hard line, weighted by the landing's speed", () => {
+    const dip = (from: string, set: Values) => fire(from, set, -1, impact);
+    expect(dip('rest', { land: true, landSpeed: 4.95 })).toBe('dip');
+    expect(dip('rest', { land: true, landSpeed: 6.5 })).toBeNull();
+    expect(dip('rest', { landSpeed: 4.95 })).toBeNull();
+    // A landing during a dip dips again
+    expect(dip('dip', { land: true, landSpeed: 3 })).toBe('dip');
+    expect(impact.states[1]).toMatchObject({ startPhase: 0.053 });
+
+    const expression = graph.expressions.find(({ slot }) => slot === impact.weightSlot);
+    const weightOf = (set: Values) => {
+      evaluateAnimValue(expression!.program, valuesOf(set), stack);
+      return stack[0];
+    };
+    // A flat jump's landing under 0.5 (its notifies untold), a 2 m drop's near 1, a hop's none
+    expect(weightOf({ landSpeed: 4.95, sinceLand: 0.2 })).toBeCloseTo(0.483, 3);
+    expect(weightOf({ landSpeed: 6.21, sinceLand: 0.2 })).toBeCloseTo(0.903, 3);
+    expect(weightOf({ landSpeed: 3, sinceLand: 0.2 })).toBe(0);
+    // Off (not sampled) once the dip has played
+    expect(weightOf({ landSpeed: 6.21, sinceLand: 1.1 })).toBeCloseTo(0.903 * 0.8, 3);
+    expect(weightOf({ landSpeed: 6.21, sinceLand: 1.3 })).toBe(0);
+  });
+
+  it("slides past 0.1 s of SLIDE, riding out the body's short falls and steps", () => {
+    const moving = { speed: 4, velocityForward: 4, targetSpeed: 4 };
+    expect(fire('move loop', { ...moving, locomotionState: 'SLIDE' })).toBeNull();
+    expect(
+      fire('move loop', { ...moving, locomotionState: 'SLIDE', locomotionStateTime: 0.2 })
+    ).toBe('slide start: slideStart');
+    expect(fire('air', { locomotionState: 'SLIDE', locomotionStateTime: 0.2 })).toBe(
+      'slide start: slideStart'
+    );
+    // The ramp's bounces: falls of 17 steps, the ground for 6
+    expect(fire('slide loop', { locomotionState: 'FALL', locomotionStateTime: 0.3 })).toBeNull();
+    expect(fire('slide loop', { locomotionState: 'IDLE', locomotionStateTime: 0.1 })).toBeNull();
+    // Off the slope: the exit; off a drop: the air
+    expect(fire('slide loop', { locomotionState: 'IDLE', locomotionStateTime: 0.4 })).toBe(
+      'slideExit'
+    );
+    expect(fire('slide loop', { locomotionState: 'FALL', locomotionStateTime: 0.5 })).toBe('air');
+    // The exit isn't restarted by the body's next state (a move asked), only by a slide again
+    expect(fire('slideExit', { ...moving, locomotionState: 'WALK' })).toBeNull();
+    expect(fire('slideExit', { locomotionState: 'SLIDE', locomotionStateTime: 0.2 })).toBe(
+      'slide start: slideStart'
+    );
+  });
+
+  it('tumbles with the body, then gets up by the side it lies on, a move cutting it', () => {
+    expect(fire('tumble', { locomotionState: 'TUMBLE', locomotionStateTime: 2 })).toBeNull();
+    // The four tumblers' sides (AirMotionRapier.test.ts): back, front, either side
+    expect(fire('tumble', { locomotionState: 'GET_UP', faceUp: 0.94 })).toBe('getUpBack');
+    expect(fire('tumble', { locomotionState: 'GET_UP', faceUp: -0.83 })).toBe('getUpFront');
+    expect(fire('tumble', { locomotionState: 'GET_UP', faceUp: -0.3 })).toBe('getUpFront');
+    expect(fire('tumble', { locomotionState: 'GET_UP', faceUp: 0.22 })).toBe('getUpBack');
+    expect(fire('move loop', { speed: 5, locomotionState: 'TUMBLE' })).toBe('tumble');
+    // Once the body is up
+    expect(fire('getUpFront', { ...STANDING, locomotionState: 'GET_UP' })).toBeNull();
+    expect(fire('getUpBack', { ...STANDING, intentForward: 1 })).toBe('move start: jogStartFwd');
+    expect(fire('getUpBack', {})).toBeNull();
+  });
+
+  it("gives the air's and the ground's AnimStates their start phases, yaw and tilt", () => {
+    expect(stateOf('jumpStart').startPhase).toBeCloseTo(0.1 / 1.333, 2);
+    expect(stateOf('jumpStartRunning').startPhase).toBeCloseTo(0.633 / 1.233, 2);
+    expect(stateOf('landHard').startPhase).toBeCloseTo(0.067 / 1.267, 2);
+    expect(stateOf('roll')).toMatchObject({
+      matchDistance: ANIM_DISTANCE.START,
+      yaw: ANIM_YAW.TRAVEL,
+    });
+    for (const part of ['slide start: slideStart', 'slide loop', 'slideExit']) {
+      expect(stateOf(part), part).toMatchObject({ yaw: ANIM_YAW.TRAVEL, tilt: ANIM_TILT.GROUND });
+    }
+    for (const getUp of ['getUpFront', 'getUpBack']) {
+      expect(stateOf(getUp), getUp).toMatchObject({ speed: 1.5, tilt: ANIM_TILT.UPRIGHT });
+    }
+    expect(stateOf('tumble')).toMatchObject({ yaw: ANIM_YAW.BODY, tilt: ANIM_TILT.BODY });
   });
 });

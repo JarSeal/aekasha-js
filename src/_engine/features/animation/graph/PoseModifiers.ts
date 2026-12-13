@@ -8,7 +8,9 @@
 //   the longer stride needs (each leg's reach its length × `REACH`, or its stretch now if more), the
 //   legs bent to their feet (`PoseMath.ts`' two-bone solve), the feet's heights and rotations kept.
 // - `ORIENTATION_WARP`: the hips (and so the legs) turned about the root's up toward the move, by
-//   the move's angle less the clips' (their root motion's directions by their weights), up to its
+//   the move's angle to the visual (its `direction` is in the body's facing, so less the drift's
+//   yaw: a visual a `HOLD`, `CLIP` or `TRAVEL` AnimState turned away from the body) less the
+//   clips' (their root motion's directions by their weights), up to its
 //   largest turn, × the moving clips' share, the spine bones turned back in even steps so the last
 //   keeps its rotation in the root's space: the chest keeps the facing.
 // The direction a `STRIDE_WARP` scales along is the clips' turned by the `ORIENTATION_WARP`s before
@@ -17,6 +19,7 @@
 import type { AnimationRig } from '../AnimationTypes';
 import { ANIM_YAW } from './AnimGraphCompile';
 import {
+  DRIFT,
   MODIFIER_VALUE,
   MODIFIER_VALUE_COUNT,
   type AnimGraphInstance,
@@ -338,7 +341,9 @@ const applyOrientationWarp = (
   const dz = numbers[NUMBER.DIR_Z];
   const share = Math.sqrt(dx * dx + dz * dz);
   if (share < MIN_SHARE || !(left * left + forward * forward >= MIN_MOVE * MIN_MOVE)) return;
-  const moveYaw = Math.atan2(left, forward);
+  // The move's yaw from the visual's facing: the direction is the body's, the drift turns the visual
+  let moveYaw = Math.atan2(left, forward) - instance.drift[DRIFT.YAW];
+  moveYaw -= 2 * Math.PI * Math.floor((moveYaw + Math.PI) / (2 * Math.PI));
   const clipsYaw = Math.atan2(dx, dz);
   values[MODIFIER_VALUE.MOVE_YAW] = moveYaw;
   values[MODIFIER_VALUE.CLIPS_YAW] = clipsYaw;

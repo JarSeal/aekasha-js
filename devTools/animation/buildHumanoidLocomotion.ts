@@ -1,7 +1,8 @@
 /* eslint-disable no-console -- a command's own output */
 /**
  * p385's clip sets for the toolkit's `humanoidLocomotion` graph (Phase 1's loops, Phase 2's starts,
- * stops, pivots and turns in place): one table of slots, each
+ * stops, pivots and turns in place, Phase 3's air, landings, slide, tumble and get-ups): one table
+ * of slots, each
  * a clip with its feet's plants (`findSyncMarkers.ts`' times on the `ualHumanoid` library, checked
  * on the MPFB human's retargeted copy, corrected by hand where noted), written as two clip sets,
  * one per library: `humanoidLocomotion.clipSet.json` (`ualHumanoid` and its gap clips: the Ækasha
@@ -366,6 +367,55 @@ const SLOTS: Readonly<Record<string, SlotClip | { variants: readonly SlotClip[] 
       ['footR', 1.133],
       ['footL', 1.533],
     ],
+  },
+
+  // p385 Phase 3: the air, the landings, the slide, the tumble and the get-ups. The take-offs
+  // start at their take-off (the graph's startPhase: Jump_Start's left foot lifting at 0.1 s,
+  // Jump_Start_Running's push-off at 0.633), past their only plants, so they tell none; the air,
+  // the slide's start and loop and the tumble don't step
+  jumpStart: { name: 'Jump_Start' },
+  jumpStartRunning: { name: 'Jump_Start_Running', gap: true },
+  jumpLoop: { name: 'Jump_Loop' },
+  // Both feet touch down at 0.1 s (the MPFB copy's by 0.05): the graph starts it at 0.067
+  jumpLand: {
+    name: 'Jump_Land',
+    plants: [
+      ['footL', 0.1],
+      ['footR', 0.1],
+    ],
+  },
+  // The heuristic's footL at 0 is the landing it starts from, which the row into it hears as LAND
+  roll: {
+    name: 'Roll',
+    plants: [
+      ['footL', 0.8],
+      ['footR', 0.867],
+    ],
+  },
+  slideStart: { name: 'Slide_Start' },
+  slideLoop: { name: 'Slide_Loop' },
+  // The heuristic's footL at 0 is the feet sliding on the ground as it lies: not a step
+  slideExit: {
+    name: 'Slide_Exit',
+    plants: [['footR', 0.183]],
+  },
+  tumbleLoop: { name: 'Tumble_Loop', gap: true },
+  // By hand (the heuristic found the right foot sliding to a stop at 0.633, lying): the right foot
+  // set under the body, then the left stepping up to stand; the right's shuffle at 2.3-2.5 s lifts
+  // under 3 cm
+  getUpFront: {
+    name: 'GetUp_Front',
+    gap: true,
+    plants: [
+      ['footR', 1.4],
+      ['footL', 1.9],
+    ],
+  },
+  // By hand (the heuristic found none): the right foot's step as it stands (the MPFB copy's 1 frame
+  // later, 1.35: the library's kept); the left is drawn in along the ground, not lifted
+  getUpBack: {
+    name: 'LayToIdle',
+    plants: [['footR', 1.333]],
   },
 };
 

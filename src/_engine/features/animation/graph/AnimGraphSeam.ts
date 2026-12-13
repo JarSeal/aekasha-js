@@ -172,7 +172,8 @@ export type AnimLayerInstance = {
 /**
  * `AnimModifierInstance.values`' slots, what a modifier did in the last frame (the debug views'):
  * its weight (0: skipped), then a `STRIDE_WARP`'s stride ratio applied and pelvis drop (metres),
- * an `ORIENTATION_WARP`'s turn, the move's angle and its clips' (radians, positive left; the
+ * an `ORIENTATION_WARP`'s turn, the move's angle from the visual's facing (the drift taken out)
+ * and its clips' (radians, positive left; the
  * angles NaN without a move or a clip that travels).
  * @internal
  */

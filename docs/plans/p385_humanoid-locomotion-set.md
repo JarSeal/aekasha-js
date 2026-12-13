@@ -1050,6 +1050,88 @@ As built (section 3, 2026-12-13):
 - **Docs:** the Animation CLAUDE.md (the definition, The drift's `TRAVEL`, The tilt). The Hub's
   yaw modes are Phase 6's, the tilt with them.
 
+As built (section 4, 2026-12-13):
+
+- **The clips, frame by frame** (the feet's and the pelvis' heights and the feet's ground speeds
+  at 60 fps, on both libraries: the MPFB copies within a frame of the library's everywhere):
+  - **`Jump_Start`:** the pelvis stretched by 0.067 s, the left foot lifting at 0.1 s (the right
+    by 0.167), so `startPhase` 0.075 (0.1 s).
+  - **`Jump_Start_Running`:** the right foot's push-off at 0.633 s (it lifts by 0.667), so
+    `startPhase` 0.513.
+  - **`Jump_Land`:** the feet 2 cm over the ground at 0.067 s and down at 0.1 (the MPFB copy's
+    by 0.05), so `startPhase` 0.053 (0.067 s), the contact's notifies at 0.1 told just after.
+- **The table's 11 new slots** (both sets): `jumpStart`, `jumpStartRunning`, `jumpLoop`,
+  `jumpLand`, `roll`, `slideStart`, `slideLoop`, `slideExit`, `tumbleLoop`, `getUpFront`
+  (`GetUp_Front`), `getUpBack` (`LayToIdle`). Their plants:
+  - **None** for the take-offs (their only plants are before their `startPhase`), the air, the
+    slide's start and loop and the tumble.
+  - **`jumpLand`:** both feet at 0.1 s (the heuristic's).
+  - **`roll`:** `footL` 0.8, `footR` 0.867 (the heuristic's `footL` at 0 is the landing it starts
+    from).
+  - **`slideExit`:** `footR` 0.183 (its `footL` at 0 is the feet sliding as it lies).
+  - **The get-ups, by hand:** `GetUp_Front` `footR` 1.4 and `footL` 1.9 (the heuristic found the
+    right foot sliding to a stop while lying, 0.633; the right's shuffle at 2.3-2.5 s lifts under
+    3 cm). `LayToIdle` `footR` 1.333 (the MPFB copy's 1.35); its left foot is drawn in along the
+    ground, not lifted.
+- **The graph** (L22, L28):
+  - **Facts and a Var:** `locomotionState` (an `ENUM` of the ten states), `locomotionStateTime`,
+    `takeOff`, `land`, `landSpeed`, `faceUp`; the `TIMER` `sinceLand`.
+  - **States:** `jumpStart`, `jumpStartRunning`, `air`, `landHard`, `roll` (`START`,
+    `TRAVEL`), `slide` (a Phrase: `Slide_Start`, `Slide_Loop`; `TRAVEL`, `GROUND`),
+    `slideExit` (`TRAVEL`, `GROUND`), `tumble`, `getUpFront` and `getUpBack` (`UPRIGHT`, speed
+    1.5).
+  - **Priorities:** the tumble's row 2 (over a landing's in the same frame); the take-offs, the
+    slide, the walk-offs and the landings 1 (over the ground's rows and a Phrase's generated
+    ones); the rest 0.
+  - **Take-offs:** from `*` on `takeOff`, running over 2.5 m/s; each into `air` at its end. A
+    take-off plays on past the apex (`FALL`).
+  - **Walk-offs:** `FALL` into `air` at once, a row from each of the ground's 13 AnimStates (`*`
+    would take the take-offs' and the slide's too); from `slide` only past 0.4 s of `FALL`.
+  - **Landings:** from `air` and both take-offs (a flat jump lands 0.1 s before `Jump_Start`'s
+    end). On `land`: past `landSpeed` 6.5, `roll` over 2.5 m/s or `landHard`; under it `move` by
+    the idle row's test, else `idle`. Without the trigger (the graph hidden at the landing), back
+    to `idle` after 0.2 s of a ground state.
+  - **Out of a hard landing or a roll:** `landHard` into `move` after 0.4 s with a move asked,
+    else `idle` at its end; `roll` into `move` or `idle` at its end.
+  - **The slide:** `*` into it past 0.1 s of `SLIDE`; its `stopWhen` past 0.3 s of a state
+    neither `SLIDE` nor `FALL` (the 50° ramp's gaps are 17 steps of `FALL` and 6 of `IDLE`).
+  - **The tumble and the get-ups:** `*` into `tumble` on `TUMBLE`; `GET_UP` into `getUpFront`
+    under `faceUp` 0, else `getUpBack` (the side tumblers' -0.30 and 0.22 go front and back); a
+    move cuts a get-up once `GET_UP` is over; `idle` at its end.
+- **A deviation from L28: the slide's exit is an AnimState of its own** (the Phrase's `then`), not
+  the Phrase's stop. From a stop, a Phrase goes back into itself whenever `stopWhen` stops holding,
+  and `locomotionStateTime` restarts at every state change, so a move asked during the exit (IDLE
+  to WALK) would have played `Slide_Start` again. `slideExit` is left only at its end, or by the
+  slide row on `SLIDE` again.
+- **The `impact` layer** (L22's dip): additive, its reference `Jump_Land` at 1.25 s (standing).
+  - **Its states:** `rest` (`Jump_Land` held at its end: `startPhase` 0.99, `ONCE`), the entry;
+    `dip` (`Jump_Land` from 0.053), entered from either on `land && landSpeed < 6.5`, its
+    `onEnter` setting `sinceLand` to 0.
+  - **Its weight:** `clamp((landSpeed - 3.5) / 3, 0, 1) * clamp((1.3 - sinceLand) * 4, 0, 1)`.
+    A flat jump's landing (4.95 m/s) dips at 0.48, under the notifies' 0.5; a 2 m drop's (6.21)
+    at 0.90. The second factor drops it to 0 after the clip has stood (1.05-1.3 s), so the layer
+    isn't sampled between landings.
+  - **One frame late:** the weight is worked out before the rows run, so the dip shows from the
+    frame after `land`.
+- **An engine fix (`PoseModifiers.ts`): the `ORIENTATION_WARP` takes the move from the visual's
+  facing.** Its `direction` (`velocityLeft` / `velocityForward`) is the body's facing's, so the
+  move's yaw is less the drift's yaw. Without it a `TRAVEL` slide or roll sideways to the facing
+  would have turned the hips its whole 45°, and a `HOLD` or `CLIP` visual by its lag. The debug
+  row's move angle is the visual's. Tested in `PoseModifiers.test.ts` (a `HOLD` walk whose body
+  turns 30° right).
+- **The test** (`humanoidLocomotionGraph.test.ts`): its helpers take an `ENUM` by name and any
+  layer, and skip every row with an `exitPhase` (a row with a `when` and an `exitPhase` waits for
+  the end too). New cases: the take-offs, the walk-offs, the landings (and the tumble winning),
+  the dip's rows and its weight on values, the slide riding its gaps and its exit, the get-ups by
+  the four tumblers' `faceUp`, and the AnimStates' `startPhase`, yaw and tilt.
+- **Not checked yet** (section 5's row): the graph on a character; a landing on a slope (`land`
+  first, back to `idle` or `move`, then the slide row past 0.1 s); `STRIDE_WARP` and
+  `ORIENTATION_WARP` over the air and lying clips (no speed match, so no stride; a clip without
+  travel turns nothing). Section 5 tunes the hard line, the dip's formula, the `startPhase`s, the
+  get-ups' rate and the `faceUp` line. The graph and both sets grow the first download again
+  (section 5's `yarn sbp`).
+- **Docs:** the Animation CLAUDE.md's toolkit graph line and the `ORIENTATION_WARP`'s angle.
+
 ### Phase 4: Crouch and feet
 
 L6, and L5's foot locking and limited foot IK as pose modifiers.

@@ -35975,7 +35975,7 @@
         },
         {
           "name": "Humanoid locomotion",
-          "description": "The toolkit's locomotion for a character with the humanoid roles, driven by its body. idle (its variants) holds the visual's yaw while the body turns (yaw HOLD) and turns in place past 60° of drift once the body has stopped turning (Turn90; past 135° Turn180 at once; their root turn played into the drift, yaw CLIP). move is a Phrase: a start from standing chosen by the move's angle to the visual and the speed asked (forward, 90° and 180° each side, walk or jog; the angled ones only when the body turns to its move), distance matched to the body's path; its loop a 2D blend space over the body's velocity in its facing's frame (velocityLeft, velocityForward) with the walk ring, the jog ring and the sprint at their clips' root velocities, in the sync group feet and speed matched; a stop by the planted foot and the speed when the move asks for under 0.3 m/s (targetSpeed: m/s, so the same for any maxVelocity) and the body goes mostly forward, distance matched to the body's stopDistance (a body going backward or sideways goes on in the loop, then to idle once under 0.5 m/s). A pivot (the move reversed above 2.5 m/s, the body turning to it) plays a jog pivot distance matched to the reversal. Its pose modifiers: a STRIDE_WARP takes up the speed the match's clamp leaves (past the walk, under it, a scaled visual), and an ORIENTATION_WARP turns the hips and legs toward the body's move where the blend's clips travel another way, the chest keeping the facing. Its clip sets are humanoidLocomotion (the UAL library: the Ækasha and UAL mannequins) and humanoidLocomotionMpfb (the MPFB human), whose foot plants are sync markers and notifies at the feet's roles (footL, footR) for footstep sounds and decals.",
+          "description": "The toolkit's locomotion for a character with the humanoid roles, driven by its body. idle (its variants) holds the visual's yaw while the body turns (yaw HOLD) and turns in place past 60° of drift once the body has stopped turning (Turn90; past 135° Turn180 at once; their root turn played into the drift, yaw CLIP). move is a Phrase: a start from standing chosen by the move's angle to the visual and the speed asked (forward, 90° and 180° each side, walk or jog; the angled ones only when the body turns to its move), distance matched to the body's path; its loop a 2D blend space over the body's velocity in its facing's frame (velocityLeft, velocityForward) with the walk ring, the jog ring and the sprint at their clips' root velocities, in the sync group feet and speed matched; a stop by the planted foot and the speed when the move asks for under 0.3 m/s (targetSpeed: m/s, so the same for any maxVelocity) and the body goes mostly forward, distance matched to the body's stopDistance (a body going backward or sideways goes on in the loop, then to idle once under 0.5 m/s). A pivot (the move reversed above 2.5 m/s, the body turning to it) plays a jog pivot distance matched to the reversal. A jump starts at its take-off (running over 2.5 m/s) and runs into the air pose, which a walk-off (FALL) enters at once. A landing under 6.5 m/s goes back to the ground's AnimStates while the impact layer adds Jump_Land's dip from its contact, weighted by the landing's speed; past 6.5 m/s it's a full hard landing, or a roll turned to the body's travel when moving. A slide (SLIDE past 0.1 s) is a Phrase laid on the ground's normal and turned to the travel, riding out the body's short falls and steps off it, then gets up (Slide_Exit, an AnimState of its own: a stop of the Phrase would play its start again at any change of the body's state); a tumble rolls with the body, and the get-up, by the side it lies on (faceUp), stands the visual upright where the body will stand (tilt UPRIGHT), at 1.5× (a move cuts it once the body is up). Its pose modifiers: a STRIDE_WARP takes up the speed the match's clamp leaves (past the walk, under it, a scaled visual), and an ORIENTATION_WARP turns the hips and legs toward the body's move where the blend's clips travel another way, the chest keeping the facing. Its clip sets are humanoidLocomotion (the UAL library: the Ækasha and UAL mannequins) and humanoidLocomotionMpfb (the MPFB human), whose foot plants are sync markers and notifies at the feet's roles (footL, footR) for footstep sounds and decals.",
           "facts": {
             "speed": {
               "type": "NUMBER"
@@ -36009,6 +36009,41 @@
             },
             "yawRate": {
               "type": "NUMBER"
+            },
+            "locomotionState": {
+              "type": "ENUM",
+              "names": [
+                "IDLE",
+                "WALK",
+                "RUN",
+                "CROUCH",
+                "CROUCH_WALK",
+                "JUMP",
+                "FALL",
+                "SLIDE",
+                "TUMBLE",
+                "GET_UP"
+              ]
+            },
+            "locomotionStateTime": {
+              "type": "NUMBER"
+            },
+            "takeOff": {
+              "type": "TRIGGER"
+            },
+            "land": {
+              "type": "TRIGGER"
+            },
+            "landSpeed": {
+              "type": "NUMBER"
+            },
+            "faceUp": {
+              "type": "NUMBER"
+            }
+          },
+          "vars": {
+            "sinceLand": {
+              "type": "TIMER"
             }
           },
           "syncGroups": {
@@ -36340,6 +36375,99 @@
                     "distance": "PIVOT"
                   },
                   "yaw": "CLIP"
+                },
+                {
+                  "name": "jumpStart",
+                  "motion": {
+                    "slot": "jumpStart"
+                  },
+                  "startPhase": 0.075,
+                  "loop": "ONCE"
+                },
+                {
+                  "name": "jumpStartRunning",
+                  "motion": {
+                    "slot": "jumpStartRunning"
+                  },
+                  "startPhase": 0.513,
+                  "loop": "ONCE"
+                },
+                {
+                  "name": "air",
+                  "motion": {
+                    "slot": "jumpLoop"
+                  }
+                },
+                {
+                  "name": "landHard",
+                  "motion": {
+                    "slot": "jumpLand"
+                  },
+                  "startPhase": 0.053,
+                  "loop": "ONCE"
+                },
+                {
+                  "name": "roll",
+                  "motion": {
+                    "slot": "roll"
+                  },
+                  "loop": "ONCE",
+                  "match": {
+                    "distance": "START"
+                  },
+                  "yaw": "TRAVEL"
+                },
+                {
+                  "name": "slide",
+                  "motion": {
+                    "phrase": {
+                      "start": [
+                        {
+                          "slot": "slideStart"
+                        }
+                      ],
+                      "loop": {
+                        "slot": "slideLoop"
+                      },
+                      "stopWhen": "locomotionState != 'SLIDE' && locomotionState != 'FALL' && locomotionStateTime > 0.3",
+                      "then": "slideExit"
+                    }
+                  },
+                  "yaw": "TRAVEL",
+                  "tilt": "GROUND"
+                },
+                {
+                  "name": "slideExit",
+                  "motion": {
+                    "slot": "slideExit"
+                  },
+                  "loop": "ONCE",
+                  "yaw": "TRAVEL",
+                  "tilt": "GROUND"
+                },
+                {
+                  "name": "tumble",
+                  "motion": {
+                    "slot": "tumbleLoop"
+                  }
+                },
+                {
+                  "name": "getUpFront",
+                  "motion": {
+                    "slot": "getUpFront"
+                  },
+                  "speed": 1.5,
+                  "loop": "ONCE",
+                  "tilt": "UPRIGHT"
+                },
+                {
+                  "name": "getUpBack",
+                  "motion": {
+                    "slot": "getUpBack"
+                  },
+                  "speed": 1.5,
+                  "loop": "ONCE",
+                  "tilt": "UPRIGHT"
                 }
               ],
               "transitions": [
@@ -36467,6 +36595,422 @@
                   "to": "idle",
                   "when": "targetSpeed < 0.3 && speed > 0.05 && speed < 0.5 && velocityForward < 0.7 * speed",
                   "duration": 0.3,
+                  "kind": "INERTIALIZE"
+                },
+                {
+                  "from": "*",
+                  "to": "tumble",
+                  "when": "locomotionState == 'TUMBLE'",
+                  "duration": 0.3,
+                  "kind": "INERTIALIZE",
+                  "priority": 2
+                },
+                {
+                  "from": "*",
+                  "to": "jumpStartRunning",
+                  "when": "takeOff && speed > 2.5",
+                  "duration": 0.15,
+                  "kind": "INERTIALIZE",
+                  "priority": 1
+                },
+                {
+                  "from": "*",
+                  "to": "jumpStart",
+                  "when": "takeOff",
+                  "duration": 0.15,
+                  "kind": "INERTIALIZE",
+                  "priority": 1
+                },
+                {
+                  "from": "*",
+                  "to": "slide",
+                  "when": "locomotionState == 'SLIDE' && locomotionStateTime > 0.1",
+                  "duration": 0.2,
+                  "kind": "INERTIALIZE",
+                  "priority": 1
+                },
+                {
+                  "from": "idle",
+                  "to": "air",
+                  "when": "locomotionState == 'FALL'",
+                  "duration": 0.3,
+                  "kind": "INERTIALIZE",
+                  "priority": 1
+                },
+                {
+                  "from": "move",
+                  "to": "air",
+                  "when": "locomotionState == 'FALL'",
+                  "duration": 0.3,
+                  "kind": "INERTIALIZE",
+                  "priority": 1
+                },
+                {
+                  "from": "turnLeft90",
+                  "to": "air",
+                  "when": "locomotionState == 'FALL'",
+                  "duration": 0.3,
+                  "kind": "INERTIALIZE",
+                  "priority": 1
+                },
+                {
+                  "from": "turnRight90",
+                  "to": "air",
+                  "when": "locomotionState == 'FALL'",
+                  "duration": 0.3,
+                  "kind": "INERTIALIZE",
+                  "priority": 1
+                },
+                {
+                  "from": "turnLeft180",
+                  "to": "air",
+                  "when": "locomotionState == 'FALL'",
+                  "duration": 0.3,
+                  "kind": "INERTIALIZE",
+                  "priority": 1
+                },
+                {
+                  "from": "turnRight180",
+                  "to": "air",
+                  "when": "locomotionState == 'FALL'",
+                  "duration": 0.3,
+                  "kind": "INERTIALIZE",
+                  "priority": 1
+                },
+                {
+                  "from": "pivotLeft",
+                  "to": "air",
+                  "when": "locomotionState == 'FALL'",
+                  "duration": 0.3,
+                  "kind": "INERTIALIZE",
+                  "priority": 1
+                },
+                {
+                  "from": "pivotRight",
+                  "to": "air",
+                  "when": "locomotionState == 'FALL'",
+                  "duration": 0.3,
+                  "kind": "INERTIALIZE",
+                  "priority": 1
+                },
+                {
+                  "from": "landHard",
+                  "to": "air",
+                  "when": "locomotionState == 'FALL'",
+                  "duration": 0.3,
+                  "kind": "INERTIALIZE",
+                  "priority": 1
+                },
+                {
+                  "from": "roll",
+                  "to": "air",
+                  "when": "locomotionState == 'FALL'",
+                  "duration": 0.3,
+                  "kind": "INERTIALIZE",
+                  "priority": 1
+                },
+                {
+                  "from": "getUpFront",
+                  "to": "air",
+                  "when": "locomotionState == 'FALL'",
+                  "duration": 0.3,
+                  "kind": "INERTIALIZE",
+                  "priority": 1
+                },
+                {
+                  "from": "getUpBack",
+                  "to": "air",
+                  "when": "locomotionState == 'FALL'",
+                  "duration": 0.3,
+                  "kind": "INERTIALIZE",
+                  "priority": 1
+                },
+                {
+                  "from": "slideExit",
+                  "to": "air",
+                  "when": "locomotionState == 'FALL'",
+                  "duration": 0.3,
+                  "kind": "INERTIALIZE",
+                  "priority": 1
+                },
+                {
+                  "from": "slide",
+                  "to": "air",
+                  "when": "locomotionState == 'FALL' && locomotionStateTime > 0.4",
+                  "duration": 0.3,
+                  "kind": "INERTIALIZE",
+                  "priority": 1
+                },
+                {
+                  "from": "air",
+                  "to": "roll",
+                  "when": "land && landSpeed >= 6.5 && speed > 2.5",
+                  "duration": 0.15,
+                  "kind": "INERTIALIZE",
+                  "priority": 1
+                },
+                {
+                  "from": "air",
+                  "to": "landHard",
+                  "when": "land && landSpeed >= 6.5",
+                  "duration": 0.1,
+                  "kind": "INERTIALIZE",
+                  "priority": 1
+                },
+                {
+                  "from": "air",
+                  "to": "move",
+                  "when": "land && (targetSpeed > 0.3 || speed > 0.5)",
+                  "duration": 0.15,
+                  "kind": "INERTIALIZE",
+                  "priority": 1
+                },
+                {
+                  "from": "air",
+                  "to": "idle",
+                  "when": "land",
+                  "duration": 0.15,
+                  "kind": "INERTIALIZE",
+                  "priority": 1
+                },
+                {
+                  "from": "air",
+                  "to": "idle",
+                  "when": "locomotionState != 'JUMP' && locomotionState != 'FALL' && locomotionStateTime > 0.2",
+                  "duration": 0.3,
+                  "kind": "INERTIALIZE"
+                },
+                {
+                  "from": "jumpStart",
+                  "to": "roll",
+                  "when": "land && landSpeed >= 6.5 && speed > 2.5",
+                  "duration": 0.15,
+                  "kind": "INERTIALIZE",
+                  "priority": 1
+                },
+                {
+                  "from": "jumpStart",
+                  "to": "landHard",
+                  "when": "land && landSpeed >= 6.5",
+                  "duration": 0.1,
+                  "kind": "INERTIALIZE",
+                  "priority": 1
+                },
+                {
+                  "from": "jumpStart",
+                  "to": "move",
+                  "when": "land && (targetSpeed > 0.3 || speed > 0.5)",
+                  "duration": 0.15,
+                  "kind": "INERTIALIZE",
+                  "priority": 1
+                },
+                {
+                  "from": "jumpStart",
+                  "to": "idle",
+                  "when": "land",
+                  "duration": 0.15,
+                  "kind": "INERTIALIZE",
+                  "priority": 1
+                },
+                {
+                  "from": "jumpStart",
+                  "to": "idle",
+                  "when": "locomotionState != 'JUMP' && locomotionState != 'FALL' && locomotionStateTime > 0.2",
+                  "duration": 0.3,
+                  "kind": "INERTIALIZE"
+                },
+                {
+                  "from": "jumpStartRunning",
+                  "to": "roll",
+                  "when": "land && landSpeed >= 6.5 && speed > 2.5",
+                  "duration": 0.15,
+                  "kind": "INERTIALIZE",
+                  "priority": 1
+                },
+                {
+                  "from": "jumpStartRunning",
+                  "to": "landHard",
+                  "when": "land && landSpeed >= 6.5",
+                  "duration": 0.1,
+                  "kind": "INERTIALIZE",
+                  "priority": 1
+                },
+                {
+                  "from": "jumpStartRunning",
+                  "to": "move",
+                  "when": "land && (targetSpeed > 0.3 || speed > 0.5)",
+                  "duration": 0.15,
+                  "kind": "INERTIALIZE",
+                  "priority": 1
+                },
+                {
+                  "from": "jumpStartRunning",
+                  "to": "idle",
+                  "when": "land",
+                  "duration": 0.15,
+                  "kind": "INERTIALIZE",
+                  "priority": 1
+                },
+                {
+                  "from": "jumpStartRunning",
+                  "to": "idle",
+                  "when": "locomotionState != 'JUMP' && locomotionState != 'FALL' && locomotionStateTime > 0.2",
+                  "duration": 0.3,
+                  "kind": "INERTIALIZE"
+                },
+                {
+                  "from": "jumpStart",
+                  "to": "air",
+                  "duration": 0.2,
+                  "kind": "INERTIALIZE",
+                  "exitPhase": 1
+                },
+                {
+                  "from": "jumpStartRunning",
+                  "to": "air",
+                  "duration": 0.2,
+                  "kind": "INERTIALIZE",
+                  "exitPhase": 1
+                },
+                {
+                  "from": "landHard",
+                  "to": "move",
+                  "when": "targetSpeed > 0.3",
+                  "duration": 0.3,
+                  "kind": "INERTIALIZE",
+                  "minTimeInState": 0.4
+                },
+                {
+                  "from": "landHard",
+                  "to": "idle",
+                  "duration": 0.3,
+                  "kind": "INERTIALIZE",
+                  "exitPhase": 1
+                },
+                {
+                  "from": "roll",
+                  "to": "move",
+                  "when": "targetSpeed > 0.3 || speed > 0.5",
+                  "duration": 0.2,
+                  "kind": "INERTIALIZE",
+                  "exitPhase": 1
+                },
+                {
+                  "from": "roll",
+                  "to": "idle",
+                  "duration": 0.3,
+                  "kind": "INERTIALIZE",
+                  "exitPhase": 1
+                },
+                {
+                  "from": "slideExit",
+                  "to": "move",
+                  "when": "targetSpeed > 0.3 || speed > 0.5",
+                  "duration": 0.2,
+                  "kind": "INERTIALIZE",
+                  "exitPhase": 1
+                },
+                {
+                  "from": "slideExit",
+                  "to": "idle",
+                  "duration": 0.3,
+                  "kind": "INERTIALIZE",
+                  "exitPhase": 1
+                },
+                {
+                  "from": "tumble",
+                  "to": "getUpFront",
+                  "when": "locomotionState == 'GET_UP' && faceUp < 0",
+                  "duration": 0.3,
+                  "kind": "INERTIALIZE"
+                },
+                {
+                  "from": "tumble",
+                  "to": "getUpBack",
+                  "when": "locomotionState == 'GET_UP'",
+                  "duration": 0.3,
+                  "kind": "INERTIALIZE"
+                },
+                {
+                  "from": "tumble",
+                  "to": "idle",
+                  "when": "locomotionState != 'TUMBLE' && locomotionState != 'GET_UP'",
+                  "duration": 0.3,
+                  "kind": "INERTIALIZE"
+                },
+                {
+                  "from": "getUpFront",
+                  "to": "move",
+                  "when": "locomotionState != 'GET_UP' && targetSpeed > 0.3",
+                  "duration": 0.3,
+                  "kind": "INERTIALIZE"
+                },
+                {
+                  "from": "getUpFront",
+                  "to": "idle",
+                  "duration": 0.3,
+                  "kind": "INERTIALIZE",
+                  "exitPhase": 1
+                },
+                {
+                  "from": "getUpBack",
+                  "to": "move",
+                  "when": "locomotionState != 'GET_UP' && targetSpeed > 0.3",
+                  "duration": 0.3,
+                  "kind": "INERTIALIZE"
+                },
+                {
+                  "from": "getUpBack",
+                  "to": "idle",
+                  "duration": 0.3,
+                  "kind": "INERTIALIZE",
+                  "exitPhase": 1
+                }
+              ]
+            },
+            {
+              "name": "impact",
+              "blend": "ADDITIVE",
+              "weight": "clamp((landSpeed - 3.5) / 3, 0, 1) * clamp((1.3 - sinceLand) * 4, 0, 1)",
+              "reference": {
+                "slot": "jumpLand",
+                "time": 1.25
+              },
+              "entry": "rest",
+              "states": [
+                {
+                  "name": "rest",
+                  "motion": {
+                    "slot": "jumpLand"
+                  },
+                  "startPhase": 0.99,
+                  "loop": "ONCE"
+                },
+                {
+                  "name": "dip",
+                  "motion": {
+                    "slot": "jumpLand"
+                  },
+                  "startPhase": 0.053,
+                  "loop": "ONCE",
+                  "onEnter": {
+                    "sinceLand": 0
+                  }
+                }
+              ],
+              "transitions": [
+                {
+                  "from": "rest",
+                  "to": "dip",
+                  "when": "land && landSpeed < 6.5",
+                  "duration": 0.1,
+                  "kind": "INERTIALIZE"
+                },
+                {
+                  "from": "dip",
+                  "to": "dip",
+                  "when": "land && landSpeed < 6.5",
+                  "duration": 0.1,
                   "kind": "INERTIALIZE"
                 }
               ]
@@ -38048,6 +38592,136 @@
                   "bone": "LEFT_FOOT"
                 }
               ]
+            },
+            "jumpStart": "Jump_Start",
+            "jumpStartRunning": {
+              "importId": "ualHumanoid_gapClips",
+              "name": "Jump_Start_Running"
+            },
+            "jumpLoop": "Jump_Loop",
+            "jumpLand": {
+              "clip": "Jump_Land",
+              "markers": [
+                {
+                  "name": "footL",
+                  "time": 0.1
+                },
+                {
+                  "name": "footR",
+                  "time": 0.1
+                }
+              ],
+              "notifies": [
+                {
+                  "name": "footL",
+                  "time": 0.1,
+                  "minWeight": 0.5,
+                  "bone": "LEFT_FOOT"
+                },
+                {
+                  "name": "footR",
+                  "time": 0.1,
+                  "minWeight": 0.5,
+                  "bone": "RIGHT_FOOT"
+                }
+              ]
+            },
+            "roll": {
+              "clip": "Roll",
+              "markers": [
+                {
+                  "name": "footL",
+                  "time": 0.8
+                },
+                {
+                  "name": "footR",
+                  "time": 0.867
+                }
+              ],
+              "notifies": [
+                {
+                  "name": "footL",
+                  "time": 0.8,
+                  "minWeight": 0.5,
+                  "bone": "LEFT_FOOT"
+                },
+                {
+                  "name": "footR",
+                  "time": 0.867,
+                  "minWeight": 0.5,
+                  "bone": "RIGHT_FOOT"
+                }
+              ]
+            },
+            "slideStart": "Slide_Start",
+            "slideLoop": "Slide_Loop",
+            "slideExit": {
+              "clip": "Slide_Exit",
+              "markers": [
+                {
+                  "name": "footR",
+                  "time": 0.183
+                }
+              ],
+              "notifies": [
+                {
+                  "name": "footR",
+                  "time": 0.183,
+                  "minWeight": 0.5,
+                  "bone": "RIGHT_FOOT"
+                }
+              ]
+            },
+            "tumbleLoop": {
+              "importId": "ualHumanoid_gapClips",
+              "name": "Tumble_Loop"
+            },
+            "getUpFront": {
+              "clip": {
+                "importId": "ualHumanoid_gapClips",
+                "name": "GetUp_Front"
+              },
+              "markers": [
+                {
+                  "name": "footR",
+                  "time": 1.4
+                },
+                {
+                  "name": "footL",
+                  "time": 1.9
+                }
+              ],
+              "notifies": [
+                {
+                  "name": "footR",
+                  "time": 1.4,
+                  "minWeight": 0.5,
+                  "bone": "RIGHT_FOOT"
+                },
+                {
+                  "name": "footL",
+                  "time": 1.9,
+                  "minWeight": 0.5,
+                  "bone": "LEFT_FOOT"
+                }
+              ]
+            },
+            "getUpBack": {
+              "clip": "LayToIdle",
+              "markers": [
+                {
+                  "name": "footR",
+                  "time": 1.333
+                }
+              ],
+              "notifies": [
+                {
+                  "name": "footR",
+                  "time": 1.333,
+                  "minWeight": 0.5,
+                  "bone": "RIGHT_FOOT"
+                }
+              ]
             }
           },
           "id": "humanoidLocomotion",
@@ -39394,6 +40068,136 @@
                   "time": 1.533,
                   "minWeight": 0.5,
                   "bone": "LEFT_FOOT"
+                }
+              ]
+            },
+            "jumpStart": "Jump_Start",
+            "jumpStartRunning": {
+              "importId": "mpfbHumanGapClips",
+              "name": "Jump_Start_Running"
+            },
+            "jumpLoop": "Jump_Loop",
+            "jumpLand": {
+              "clip": "Jump_Land",
+              "markers": [
+                {
+                  "name": "footL",
+                  "time": 0.1
+                },
+                {
+                  "name": "footR",
+                  "time": 0.1
+                }
+              ],
+              "notifies": [
+                {
+                  "name": "footL",
+                  "time": 0.1,
+                  "minWeight": 0.5,
+                  "bone": "LEFT_FOOT"
+                },
+                {
+                  "name": "footR",
+                  "time": 0.1,
+                  "minWeight": 0.5,
+                  "bone": "RIGHT_FOOT"
+                }
+              ]
+            },
+            "roll": {
+              "clip": "Roll",
+              "markers": [
+                {
+                  "name": "footL",
+                  "time": 0.8
+                },
+                {
+                  "name": "footR",
+                  "time": 0.867
+                }
+              ],
+              "notifies": [
+                {
+                  "name": "footL",
+                  "time": 0.8,
+                  "minWeight": 0.5,
+                  "bone": "LEFT_FOOT"
+                },
+                {
+                  "name": "footR",
+                  "time": 0.867,
+                  "minWeight": 0.5,
+                  "bone": "RIGHT_FOOT"
+                }
+              ]
+            },
+            "slideStart": "Slide_Start",
+            "slideLoop": "Slide_Loop",
+            "slideExit": {
+              "clip": "Slide_Exit",
+              "markers": [
+                {
+                  "name": "footR",
+                  "time": 0.183
+                }
+              ],
+              "notifies": [
+                {
+                  "name": "footR",
+                  "time": 0.183,
+                  "minWeight": 0.5,
+                  "bone": "RIGHT_FOOT"
+                }
+              ]
+            },
+            "tumbleLoop": {
+              "importId": "mpfbHumanGapClips",
+              "name": "Tumble_Loop"
+            },
+            "getUpFront": {
+              "clip": {
+                "importId": "mpfbHumanGapClips",
+                "name": "GetUp_Front"
+              },
+              "markers": [
+                {
+                  "name": "footR",
+                  "time": 1.4
+                },
+                {
+                  "name": "footL",
+                  "time": 1.9
+                }
+              ],
+              "notifies": [
+                {
+                  "name": "footR",
+                  "time": 1.4,
+                  "minWeight": 0.5,
+                  "bone": "RIGHT_FOOT"
+                },
+                {
+                  "name": "footL",
+                  "time": 1.9,
+                  "minWeight": 0.5,
+                  "bone": "LEFT_FOOT"
+                }
+              ]
+            },
+            "getUpBack": {
+              "clip": "LayToIdle",
+              "markers": [
+                {
+                  "name": "footR",
+                  "time": 1.333
+                }
+              ],
+              "notifies": [
+                {
+                  "name": "footR",
+                  "time": 1.333,
+                  "minWeight": 0.5,
+                  "bone": "RIGHT_FOOT"
                 }
               ]
             }
@@ -128482,7 +129286,7 @@
     },
     "humanoidLocomotion": {
       "name": "Humanoid locomotion",
-      "description": "The toolkit's locomotion for a character with the humanoid roles, driven by its body. idle (its variants) holds the visual's yaw while the body turns (yaw HOLD) and turns in place past 60° of drift once the body has stopped turning (Turn90; past 135° Turn180 at once; their root turn played into the drift, yaw CLIP). move is a Phrase: a start from standing chosen by the move's angle to the visual and the speed asked (forward, 90° and 180° each side, walk or jog; the angled ones only when the body turns to its move), distance matched to the body's path; its loop a 2D blend space over the body's velocity in its facing's frame (velocityLeft, velocityForward) with the walk ring, the jog ring and the sprint at their clips' root velocities, in the sync group feet and speed matched; a stop by the planted foot and the speed when the move asks for under 0.3 m/s (targetSpeed: m/s, so the same for any maxVelocity) and the body goes mostly forward, distance matched to the body's stopDistance (a body going backward or sideways goes on in the loop, then to idle once under 0.5 m/s). A pivot (the move reversed above 2.5 m/s, the body turning to it) plays a jog pivot distance matched to the reversal. Its pose modifiers: a STRIDE_WARP takes up the speed the match's clamp leaves (past the walk, under it, a scaled visual), and an ORIENTATION_WARP turns the hips and legs toward the body's move where the blend's clips travel another way, the chest keeping the facing. Its clip sets are humanoidLocomotion (the UAL library: the Ækasha and UAL mannequins) and humanoidLocomotionMpfb (the MPFB human), whose foot plants are sync markers and notifies at the feet's roles (footL, footR) for footstep sounds and decals.",
+      "description": "The toolkit's locomotion for a character with the humanoid roles, driven by its body. idle (its variants) holds the visual's yaw while the body turns (yaw HOLD) and turns in place past 60° of drift once the body has stopped turning (Turn90; past 135° Turn180 at once; their root turn played into the drift, yaw CLIP). move is a Phrase: a start from standing chosen by the move's angle to the visual and the speed asked (forward, 90° and 180° each side, walk or jog; the angled ones only when the body turns to its move), distance matched to the body's path; its loop a 2D blend space over the body's velocity in its facing's frame (velocityLeft, velocityForward) with the walk ring, the jog ring and the sprint at their clips' root velocities, in the sync group feet and speed matched; a stop by the planted foot and the speed when the move asks for under 0.3 m/s (targetSpeed: m/s, so the same for any maxVelocity) and the body goes mostly forward, distance matched to the body's stopDistance (a body going backward or sideways goes on in the loop, then to idle once under 0.5 m/s). A pivot (the move reversed above 2.5 m/s, the body turning to it) plays a jog pivot distance matched to the reversal. A jump starts at its take-off (running over 2.5 m/s) and runs into the air pose, which a walk-off (FALL) enters at once. A landing under 6.5 m/s goes back to the ground's AnimStates while the impact layer adds Jump_Land's dip from its contact, weighted by the landing's speed; past 6.5 m/s it's a full hard landing, or a roll turned to the body's travel when moving. A slide (SLIDE past 0.1 s) is a Phrase laid on the ground's normal and turned to the travel, riding out the body's short falls and steps off it, then gets up (Slide_Exit, an AnimState of its own: a stop of the Phrase would play its start again at any change of the body's state); a tumble rolls with the body, and the get-up, by the side it lies on (faceUp), stands the visual upright where the body will stand (tilt UPRIGHT), at 1.5× (a move cuts it once the body is up). Its pose modifiers: a STRIDE_WARP takes up the speed the match's clamp leaves (past the walk, under it, a scaled visual), and an ORIENTATION_WARP turns the hips and legs toward the body's move where the blend's clips travel another way, the chest keeping the facing. Its clip sets are humanoidLocomotion (the UAL library: the Ækasha and UAL mannequins) and humanoidLocomotionMpfb (the MPFB human), whose foot plants are sync markers and notifies at the feet's roles (footL, footR) for footstep sounds and decals.",
       "facts": {
         "speed": {
           "type": "NUMBER"
@@ -128516,6 +129320,41 @@
         },
         "yawRate": {
           "type": "NUMBER"
+        },
+        "locomotionState": {
+          "type": "ENUM",
+          "names": [
+            "IDLE",
+            "WALK",
+            "RUN",
+            "CROUCH",
+            "CROUCH_WALK",
+            "JUMP",
+            "FALL",
+            "SLIDE",
+            "TUMBLE",
+            "GET_UP"
+          ]
+        },
+        "locomotionStateTime": {
+          "type": "NUMBER"
+        },
+        "takeOff": {
+          "type": "TRIGGER"
+        },
+        "land": {
+          "type": "TRIGGER"
+        },
+        "landSpeed": {
+          "type": "NUMBER"
+        },
+        "faceUp": {
+          "type": "NUMBER"
+        }
+      },
+      "vars": {
+        "sinceLand": {
+          "type": "TIMER"
         }
       },
       "syncGroups": {
@@ -128847,6 +129686,99 @@
                 "distance": "PIVOT"
               },
               "yaw": "CLIP"
+            },
+            {
+              "name": "jumpStart",
+              "motion": {
+                "slot": "jumpStart"
+              },
+              "startPhase": 0.075,
+              "loop": "ONCE"
+            },
+            {
+              "name": "jumpStartRunning",
+              "motion": {
+                "slot": "jumpStartRunning"
+              },
+              "startPhase": 0.513,
+              "loop": "ONCE"
+            },
+            {
+              "name": "air",
+              "motion": {
+                "slot": "jumpLoop"
+              }
+            },
+            {
+              "name": "landHard",
+              "motion": {
+                "slot": "jumpLand"
+              },
+              "startPhase": 0.053,
+              "loop": "ONCE"
+            },
+            {
+              "name": "roll",
+              "motion": {
+                "slot": "roll"
+              },
+              "loop": "ONCE",
+              "match": {
+                "distance": "START"
+              },
+              "yaw": "TRAVEL"
+            },
+            {
+              "name": "slide",
+              "motion": {
+                "phrase": {
+                  "start": [
+                    {
+                      "slot": "slideStart"
+                    }
+                  ],
+                  "loop": {
+                    "slot": "slideLoop"
+                  },
+                  "stopWhen": "locomotionState != 'SLIDE' && locomotionState != 'FALL' && locomotionStateTime > 0.3",
+                  "then": "slideExit"
+                }
+              },
+              "yaw": "TRAVEL",
+              "tilt": "GROUND"
+            },
+            {
+              "name": "slideExit",
+              "motion": {
+                "slot": "slideExit"
+              },
+              "loop": "ONCE",
+              "yaw": "TRAVEL",
+              "tilt": "GROUND"
+            },
+            {
+              "name": "tumble",
+              "motion": {
+                "slot": "tumbleLoop"
+              }
+            },
+            {
+              "name": "getUpFront",
+              "motion": {
+                "slot": "getUpFront"
+              },
+              "speed": 1.5,
+              "loop": "ONCE",
+              "tilt": "UPRIGHT"
+            },
+            {
+              "name": "getUpBack",
+              "motion": {
+                "slot": "getUpBack"
+              },
+              "speed": 1.5,
+              "loop": "ONCE",
+              "tilt": "UPRIGHT"
             }
           ],
           "transitions": [
@@ -128974,6 +129906,422 @@
               "to": "idle",
               "when": "targetSpeed < 0.3 && speed > 0.05 && speed < 0.5 && velocityForward < 0.7 * speed",
               "duration": 0.3,
+              "kind": "INERTIALIZE"
+            },
+            {
+              "from": "*",
+              "to": "tumble",
+              "when": "locomotionState == 'TUMBLE'",
+              "duration": 0.3,
+              "kind": "INERTIALIZE",
+              "priority": 2
+            },
+            {
+              "from": "*",
+              "to": "jumpStartRunning",
+              "when": "takeOff && speed > 2.5",
+              "duration": 0.15,
+              "kind": "INERTIALIZE",
+              "priority": 1
+            },
+            {
+              "from": "*",
+              "to": "jumpStart",
+              "when": "takeOff",
+              "duration": 0.15,
+              "kind": "INERTIALIZE",
+              "priority": 1
+            },
+            {
+              "from": "*",
+              "to": "slide",
+              "when": "locomotionState == 'SLIDE' && locomotionStateTime > 0.1",
+              "duration": 0.2,
+              "kind": "INERTIALIZE",
+              "priority": 1
+            },
+            {
+              "from": "idle",
+              "to": "air",
+              "when": "locomotionState == 'FALL'",
+              "duration": 0.3,
+              "kind": "INERTIALIZE",
+              "priority": 1
+            },
+            {
+              "from": "move",
+              "to": "air",
+              "when": "locomotionState == 'FALL'",
+              "duration": 0.3,
+              "kind": "INERTIALIZE",
+              "priority": 1
+            },
+            {
+              "from": "turnLeft90",
+              "to": "air",
+              "when": "locomotionState == 'FALL'",
+              "duration": 0.3,
+              "kind": "INERTIALIZE",
+              "priority": 1
+            },
+            {
+              "from": "turnRight90",
+              "to": "air",
+              "when": "locomotionState == 'FALL'",
+              "duration": 0.3,
+              "kind": "INERTIALIZE",
+              "priority": 1
+            },
+            {
+              "from": "turnLeft180",
+              "to": "air",
+              "when": "locomotionState == 'FALL'",
+              "duration": 0.3,
+              "kind": "INERTIALIZE",
+              "priority": 1
+            },
+            {
+              "from": "turnRight180",
+              "to": "air",
+              "when": "locomotionState == 'FALL'",
+              "duration": 0.3,
+              "kind": "INERTIALIZE",
+              "priority": 1
+            },
+            {
+              "from": "pivotLeft",
+              "to": "air",
+              "when": "locomotionState == 'FALL'",
+              "duration": 0.3,
+              "kind": "INERTIALIZE",
+              "priority": 1
+            },
+            {
+              "from": "pivotRight",
+              "to": "air",
+              "when": "locomotionState == 'FALL'",
+              "duration": 0.3,
+              "kind": "INERTIALIZE",
+              "priority": 1
+            },
+            {
+              "from": "landHard",
+              "to": "air",
+              "when": "locomotionState == 'FALL'",
+              "duration": 0.3,
+              "kind": "INERTIALIZE",
+              "priority": 1
+            },
+            {
+              "from": "roll",
+              "to": "air",
+              "when": "locomotionState == 'FALL'",
+              "duration": 0.3,
+              "kind": "INERTIALIZE",
+              "priority": 1
+            },
+            {
+              "from": "getUpFront",
+              "to": "air",
+              "when": "locomotionState == 'FALL'",
+              "duration": 0.3,
+              "kind": "INERTIALIZE",
+              "priority": 1
+            },
+            {
+              "from": "getUpBack",
+              "to": "air",
+              "when": "locomotionState == 'FALL'",
+              "duration": 0.3,
+              "kind": "INERTIALIZE",
+              "priority": 1
+            },
+            {
+              "from": "slideExit",
+              "to": "air",
+              "when": "locomotionState == 'FALL'",
+              "duration": 0.3,
+              "kind": "INERTIALIZE",
+              "priority": 1
+            },
+            {
+              "from": "slide",
+              "to": "air",
+              "when": "locomotionState == 'FALL' && locomotionStateTime > 0.4",
+              "duration": 0.3,
+              "kind": "INERTIALIZE",
+              "priority": 1
+            },
+            {
+              "from": "air",
+              "to": "roll",
+              "when": "land && landSpeed >= 6.5 && speed > 2.5",
+              "duration": 0.15,
+              "kind": "INERTIALIZE",
+              "priority": 1
+            },
+            {
+              "from": "air",
+              "to": "landHard",
+              "when": "land && landSpeed >= 6.5",
+              "duration": 0.1,
+              "kind": "INERTIALIZE",
+              "priority": 1
+            },
+            {
+              "from": "air",
+              "to": "move",
+              "when": "land && (targetSpeed > 0.3 || speed > 0.5)",
+              "duration": 0.15,
+              "kind": "INERTIALIZE",
+              "priority": 1
+            },
+            {
+              "from": "air",
+              "to": "idle",
+              "when": "land",
+              "duration": 0.15,
+              "kind": "INERTIALIZE",
+              "priority": 1
+            },
+            {
+              "from": "air",
+              "to": "idle",
+              "when": "locomotionState != 'JUMP' && locomotionState != 'FALL' && locomotionStateTime > 0.2",
+              "duration": 0.3,
+              "kind": "INERTIALIZE"
+            },
+            {
+              "from": "jumpStart",
+              "to": "roll",
+              "when": "land && landSpeed >= 6.5 && speed > 2.5",
+              "duration": 0.15,
+              "kind": "INERTIALIZE",
+              "priority": 1
+            },
+            {
+              "from": "jumpStart",
+              "to": "landHard",
+              "when": "land && landSpeed >= 6.5",
+              "duration": 0.1,
+              "kind": "INERTIALIZE",
+              "priority": 1
+            },
+            {
+              "from": "jumpStart",
+              "to": "move",
+              "when": "land && (targetSpeed > 0.3 || speed > 0.5)",
+              "duration": 0.15,
+              "kind": "INERTIALIZE",
+              "priority": 1
+            },
+            {
+              "from": "jumpStart",
+              "to": "idle",
+              "when": "land",
+              "duration": 0.15,
+              "kind": "INERTIALIZE",
+              "priority": 1
+            },
+            {
+              "from": "jumpStart",
+              "to": "idle",
+              "when": "locomotionState != 'JUMP' && locomotionState != 'FALL' && locomotionStateTime > 0.2",
+              "duration": 0.3,
+              "kind": "INERTIALIZE"
+            },
+            {
+              "from": "jumpStartRunning",
+              "to": "roll",
+              "when": "land && landSpeed >= 6.5 && speed > 2.5",
+              "duration": 0.15,
+              "kind": "INERTIALIZE",
+              "priority": 1
+            },
+            {
+              "from": "jumpStartRunning",
+              "to": "landHard",
+              "when": "land && landSpeed >= 6.5",
+              "duration": 0.1,
+              "kind": "INERTIALIZE",
+              "priority": 1
+            },
+            {
+              "from": "jumpStartRunning",
+              "to": "move",
+              "when": "land && (targetSpeed > 0.3 || speed > 0.5)",
+              "duration": 0.15,
+              "kind": "INERTIALIZE",
+              "priority": 1
+            },
+            {
+              "from": "jumpStartRunning",
+              "to": "idle",
+              "when": "land",
+              "duration": 0.15,
+              "kind": "INERTIALIZE",
+              "priority": 1
+            },
+            {
+              "from": "jumpStartRunning",
+              "to": "idle",
+              "when": "locomotionState != 'JUMP' && locomotionState != 'FALL' && locomotionStateTime > 0.2",
+              "duration": 0.3,
+              "kind": "INERTIALIZE"
+            },
+            {
+              "from": "jumpStart",
+              "to": "air",
+              "duration": 0.2,
+              "kind": "INERTIALIZE",
+              "exitPhase": 1
+            },
+            {
+              "from": "jumpStartRunning",
+              "to": "air",
+              "duration": 0.2,
+              "kind": "INERTIALIZE",
+              "exitPhase": 1
+            },
+            {
+              "from": "landHard",
+              "to": "move",
+              "when": "targetSpeed > 0.3",
+              "duration": 0.3,
+              "kind": "INERTIALIZE",
+              "minTimeInState": 0.4
+            },
+            {
+              "from": "landHard",
+              "to": "idle",
+              "duration": 0.3,
+              "kind": "INERTIALIZE",
+              "exitPhase": 1
+            },
+            {
+              "from": "roll",
+              "to": "move",
+              "when": "targetSpeed > 0.3 || speed > 0.5",
+              "duration": 0.2,
+              "kind": "INERTIALIZE",
+              "exitPhase": 1
+            },
+            {
+              "from": "roll",
+              "to": "idle",
+              "duration": 0.3,
+              "kind": "INERTIALIZE",
+              "exitPhase": 1
+            },
+            {
+              "from": "slideExit",
+              "to": "move",
+              "when": "targetSpeed > 0.3 || speed > 0.5",
+              "duration": 0.2,
+              "kind": "INERTIALIZE",
+              "exitPhase": 1
+            },
+            {
+              "from": "slideExit",
+              "to": "idle",
+              "duration": 0.3,
+              "kind": "INERTIALIZE",
+              "exitPhase": 1
+            },
+            {
+              "from": "tumble",
+              "to": "getUpFront",
+              "when": "locomotionState == 'GET_UP' && faceUp < 0",
+              "duration": 0.3,
+              "kind": "INERTIALIZE"
+            },
+            {
+              "from": "tumble",
+              "to": "getUpBack",
+              "when": "locomotionState == 'GET_UP'",
+              "duration": 0.3,
+              "kind": "INERTIALIZE"
+            },
+            {
+              "from": "tumble",
+              "to": "idle",
+              "when": "locomotionState != 'TUMBLE' && locomotionState != 'GET_UP'",
+              "duration": 0.3,
+              "kind": "INERTIALIZE"
+            },
+            {
+              "from": "getUpFront",
+              "to": "move",
+              "when": "locomotionState != 'GET_UP' && targetSpeed > 0.3",
+              "duration": 0.3,
+              "kind": "INERTIALIZE"
+            },
+            {
+              "from": "getUpFront",
+              "to": "idle",
+              "duration": 0.3,
+              "kind": "INERTIALIZE",
+              "exitPhase": 1
+            },
+            {
+              "from": "getUpBack",
+              "to": "move",
+              "when": "locomotionState != 'GET_UP' && targetSpeed > 0.3",
+              "duration": 0.3,
+              "kind": "INERTIALIZE"
+            },
+            {
+              "from": "getUpBack",
+              "to": "idle",
+              "duration": 0.3,
+              "kind": "INERTIALIZE",
+              "exitPhase": 1
+            }
+          ]
+        },
+        {
+          "name": "impact",
+          "blend": "ADDITIVE",
+          "weight": "clamp((landSpeed - 3.5) / 3, 0, 1) * clamp((1.3 - sinceLand) * 4, 0, 1)",
+          "reference": {
+            "slot": "jumpLand",
+            "time": 1.25
+          },
+          "entry": "rest",
+          "states": [
+            {
+              "name": "rest",
+              "motion": {
+                "slot": "jumpLand"
+              },
+              "startPhase": 0.99,
+              "loop": "ONCE"
+            },
+            {
+              "name": "dip",
+              "motion": {
+                "slot": "jumpLand"
+              },
+              "startPhase": 0.053,
+              "loop": "ONCE",
+              "onEnter": {
+                "sinceLand": 0
+              }
+            }
+          ],
+          "transitions": [
+            {
+              "from": "rest",
+              "to": "dip",
+              "when": "land && landSpeed < 6.5",
+              "duration": 0.1,
+              "kind": "INERTIALIZE"
+            },
+            {
+              "from": "dip",
+              "to": "dip",
+              "when": "land && landSpeed < 6.5",
+              "duration": 0.1,
               "kind": "INERTIALIZE"
             }
           ]
@@ -130620,6 +131968,136 @@
               "bone": "LEFT_FOOT"
             }
           ]
+        },
+        "jumpStart": "Jump_Start",
+        "jumpStartRunning": {
+          "importId": "ualHumanoid_gapClips",
+          "name": "Jump_Start_Running"
+        },
+        "jumpLoop": "Jump_Loop",
+        "jumpLand": {
+          "clip": "Jump_Land",
+          "markers": [
+            {
+              "name": "footL",
+              "time": 0.1
+            },
+            {
+              "name": "footR",
+              "time": 0.1
+            }
+          ],
+          "notifies": [
+            {
+              "name": "footL",
+              "time": 0.1,
+              "minWeight": 0.5,
+              "bone": "LEFT_FOOT"
+            },
+            {
+              "name": "footR",
+              "time": 0.1,
+              "minWeight": 0.5,
+              "bone": "RIGHT_FOOT"
+            }
+          ]
+        },
+        "roll": {
+          "clip": "Roll",
+          "markers": [
+            {
+              "name": "footL",
+              "time": 0.8
+            },
+            {
+              "name": "footR",
+              "time": 0.867
+            }
+          ],
+          "notifies": [
+            {
+              "name": "footL",
+              "time": 0.8,
+              "minWeight": 0.5,
+              "bone": "LEFT_FOOT"
+            },
+            {
+              "name": "footR",
+              "time": 0.867,
+              "minWeight": 0.5,
+              "bone": "RIGHT_FOOT"
+            }
+          ]
+        },
+        "slideStart": "Slide_Start",
+        "slideLoop": "Slide_Loop",
+        "slideExit": {
+          "clip": "Slide_Exit",
+          "markers": [
+            {
+              "name": "footR",
+              "time": 0.183
+            }
+          ],
+          "notifies": [
+            {
+              "name": "footR",
+              "time": 0.183,
+              "minWeight": 0.5,
+              "bone": "RIGHT_FOOT"
+            }
+          ]
+        },
+        "tumbleLoop": {
+          "importId": "ualHumanoid_gapClips",
+          "name": "Tumble_Loop"
+        },
+        "getUpFront": {
+          "clip": {
+            "importId": "ualHumanoid_gapClips",
+            "name": "GetUp_Front"
+          },
+          "markers": [
+            {
+              "name": "footR",
+              "time": 1.4
+            },
+            {
+              "name": "footL",
+              "time": 1.9
+            }
+          ],
+          "notifies": [
+            {
+              "name": "footR",
+              "time": 1.4,
+              "minWeight": 0.5,
+              "bone": "RIGHT_FOOT"
+            },
+            {
+              "name": "footL",
+              "time": 1.9,
+              "minWeight": 0.5,
+              "bone": "LEFT_FOOT"
+            }
+          ]
+        },
+        "getUpBack": {
+          "clip": "LayToIdle",
+          "markers": [
+            {
+              "name": "footR",
+              "time": 1.333
+            }
+          ],
+          "notifies": [
+            {
+              "name": "footR",
+              "time": 1.333,
+              "minWeight": 0.5,
+              "bone": "RIGHT_FOOT"
+            }
+          ]
         }
       },
       "id": "humanoidLocomotion",
@@ -131966,6 +133444,136 @@
               "time": 1.533,
               "minWeight": 0.5,
               "bone": "LEFT_FOOT"
+            }
+          ]
+        },
+        "jumpStart": "Jump_Start",
+        "jumpStartRunning": {
+          "importId": "mpfbHumanGapClips",
+          "name": "Jump_Start_Running"
+        },
+        "jumpLoop": "Jump_Loop",
+        "jumpLand": {
+          "clip": "Jump_Land",
+          "markers": [
+            {
+              "name": "footL",
+              "time": 0.1
+            },
+            {
+              "name": "footR",
+              "time": 0.1
+            }
+          ],
+          "notifies": [
+            {
+              "name": "footL",
+              "time": 0.1,
+              "minWeight": 0.5,
+              "bone": "LEFT_FOOT"
+            },
+            {
+              "name": "footR",
+              "time": 0.1,
+              "minWeight": 0.5,
+              "bone": "RIGHT_FOOT"
+            }
+          ]
+        },
+        "roll": {
+          "clip": "Roll",
+          "markers": [
+            {
+              "name": "footL",
+              "time": 0.8
+            },
+            {
+              "name": "footR",
+              "time": 0.867
+            }
+          ],
+          "notifies": [
+            {
+              "name": "footL",
+              "time": 0.8,
+              "minWeight": 0.5,
+              "bone": "LEFT_FOOT"
+            },
+            {
+              "name": "footR",
+              "time": 0.867,
+              "minWeight": 0.5,
+              "bone": "RIGHT_FOOT"
+            }
+          ]
+        },
+        "slideStart": "Slide_Start",
+        "slideLoop": "Slide_Loop",
+        "slideExit": {
+          "clip": "Slide_Exit",
+          "markers": [
+            {
+              "name": "footR",
+              "time": 0.183
+            }
+          ],
+          "notifies": [
+            {
+              "name": "footR",
+              "time": 0.183,
+              "minWeight": 0.5,
+              "bone": "RIGHT_FOOT"
+            }
+          ]
+        },
+        "tumbleLoop": {
+          "importId": "mpfbHumanGapClips",
+          "name": "Tumble_Loop"
+        },
+        "getUpFront": {
+          "clip": {
+            "importId": "mpfbHumanGapClips",
+            "name": "GetUp_Front"
+          },
+          "markers": [
+            {
+              "name": "footR",
+              "time": 1.4
+            },
+            {
+              "name": "footL",
+              "time": 1.9
+            }
+          ],
+          "notifies": [
+            {
+              "name": "footR",
+              "time": 1.4,
+              "minWeight": 0.5,
+              "bone": "RIGHT_FOOT"
+            },
+            {
+              "name": "footL",
+              "time": 1.9,
+              "minWeight": 0.5,
+              "bone": "LEFT_FOOT"
+            }
+          ]
+        },
+        "getUpBack": {
+          "clip": "LayToIdle",
+          "markers": [
+            {
+              "name": "footR",
+              "time": 1.333
+            }
+          ],
+          "notifies": [
+            {
+              "name": "footR",
+              "time": 1.333,
+              "minWeight": 0.5,
+              "bone": "RIGHT_FOOT"
             }
           ]
         }

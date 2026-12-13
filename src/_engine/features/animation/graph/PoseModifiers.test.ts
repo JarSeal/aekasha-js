@@ -4,7 +4,7 @@ import { DEFAULT_ECS_WORLD_ID, ECSWorld } from '../../../kernel/ecs/ECS';
 import { animationSystem, getAnimationInstances, setAnimationRuntime } from '../AnimationSystem';
 import type { AnimationData } from '../AnimationTypes';
 import { defineAnimGraph, setAnimationFact, setAnimationGraphAsync } from './AnimGraphApi';
-import { MODIFIER_VALUE } from './AnimGraphSeam';
+import { DRIFT, MODIFIER_VALUE } from './AnimGraphSeam';
 import type { AnimModifierDef } from './AnimGraphTypes';
 import {
   createGraphTestInstance,
@@ -25,10 +25,11 @@ vi.mock(import('../../../utils/Logger'), async (importOriginal) => ({
 const world = new ECSWorld({ id: DEFAULT_ECS_WORLD_ID, maxEntities: 8 });
 let entityId = -1;
 let data: AnimationData;
+let root: THREE.Group;
 
 beforeEach(() => {
   setAnimationRuntime(graphTestRuntime);
-  ({ id: entityId, instance: data } = createGraphTestInstance(world, undefined, 'humanoid'));
+  ({ id: entityId, instance: data, root } = createGraphTestInstance(world, undefined, 'humanoid'));
   warn.mockClear();
 });
 
@@ -196,6 +197,36 @@ describe('ORIENTATION_WARP', () => {
     pose({ left: 0, forward: 1 });
     expect(values(0)[MODIFIER_VALUE.MOVE_YAW]).toBeNaN();
     expect(values(0)[MODIFIER_VALUE.YAW]).toBe(0);
+  });
+
+  test("takes the move from the visual's facing: the drift out of the body's", async () => {
+    const holding = defineAnimGraph({
+      facts: { left: { type: 'NUMBER' }, forward: { type: 'NUMBER' } },
+      drift: { maxYaw: 90 },
+      layers: [
+        {
+          name: 'base',
+          entry: 'walk',
+          states: [{ name: 'walk', motion: { slot: 'walk' }, yaw: 'HOLD' }],
+        },
+      ],
+      modifiers: [ORIENT],
+    });
+    expect(
+      await setAnimationGraphAsync(entityId, holding, {
+        clips: { walk: 'walk' },
+        roles: HUMANOID_ROLES,
+      })
+    ).toBe(true);
+    pose({ left: 0, forward: 1 });
+    expect(values(0)[MODIFIER_VALUE.YAW]).toBeCloseTo(0);
+    // The body (the root) turns 30° right; the visual holds its yaw, 30° left of it
+    root.rotation.y = -Math.PI / 6;
+    animationSystem(world, 0.25);
+    expect(data.graph!.drift[DRIFT.YAW]).toBeCloseTo(Math.PI / 6);
+    // Straight ahead of the body is 30° right of the visual
+    expect(values(0)[MODIFIER_VALUE.MOVE_YAW]).toBeCloseTo(-Math.PI / 6);
+    expect(yawOf(HUMANOID.hips)).toBeCloseTo(-30, 4);
   });
 
   test('with a STRIDE_WARP, either order strides along the turned legs', async () => {
