@@ -9,7 +9,10 @@
         "radius": 0.3,
         "groundDetectorOffset": 0.18,
         "maxVelocity": 12,
-        "runningMultiplier": 1
+        "runningMultiplier": 1,
+        "jumpAmount": 2.3,
+        "tumblingGroundSpeedThreshold": 10,
+        "tumblingWallSpeedThreshold": 13
       }
     }
   },

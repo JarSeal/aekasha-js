@@ -1,4 +1,4 @@
-Status: in progress | Phases 1-2 implemented
+Status: in progress | Phases 1-3 implemented
 Category: Animation, Characters
 Epic: p380_animation-epic.md
 Blocks: p386_upper-body-overlays.md (shares its branch and graph)
@@ -743,7 +743,7 @@ As built (section 5, 2026-12-12):
   rotation sets the facing); the Hub's Animation page (the readers). The yaw modes, `drift` and the
   distance match on the Hub's Animation page are Phase 6's.
 
-### Phase 3: Air, landings, slides, tumbles
+### Phase 3: Air, landings, slides, tumbles — done
 
 Take-off standing and running, rising, apex, fall loop, the landings (L4), slide start, loop and end,
 the tumble loop and the get-ups.
@@ -1131,6 +1131,98 @@ As built (section 4, 2026-12-13):
   get-ups' rate and the `faceUp` line. The graph and both sets grow the first download again
   (section 5's `yarn sbp`).
 - **Docs:** the Animation CLAUDE.md's toolkit graph line and the `ORIENTATION_WARP`'s angle.
+
+As built (section 5, 2026-12-13):
+
+- **Measured first** (a scratch Rapier test on `MAIN_THREAD` with the row characters' own config:
+  1.8 × 0.3 m, 12 m/s; not kept):
+  - **The default `jumpAmount` (5) launched them at 11.05 m/s**, 6.2 m up, and every jump landed
+    in a tumble: the jump is `jumpAmount / mass`, and this capsule weighs about 0.45 of the gym's
+    unit. The row's characters get `jumpAmount` 2.3: 5.08 m/s, 1.31 m up, 1.05 s of air, the gym's
+    jump (section 1's 5.03).
+  - **A jump at the sprint's 8.25 m/s tumbled twice over.** The ground tumble reads the whole
+    speed (`Floor.ts`: √(8.25² + 5.05²) = 9.7 m/s, over 9). Past that, 8 steps after landing, the
+    wall sensor's tumble fires on the floor (horizontal speed over its 6 m/s). That's a controller
+    bug any game running past 6 m/s meets, filed as
+    `docs/issues/i060_fast-landing-tumbles-on-the-wall-sensor.md`. The row's characters get
+    `tumblingGroundSpeedThreshold` 10 (a 5.5 m drop's 10.46 still tumbles) and
+    `tumblingWallSpeedThreshold` 13 (past their 12 m/s; the row has no walls).
+  - **The drops** land as section 1's: 1 m at 4.4 m/s (the dip at 0.31), 3 m at 7.68
+    (`landHard`, a `roll` at a jog), 5.5 m at 10.46 (a tumble, standing or at a jog). A 1.5 m
+    ledge's walk-off lands at 5.37 m/s (the dip at 0.62).
+  - **The slide down a steep face hops.** Walking off a ramp's top flies 0.34 s and lands hard on
+    the face. Put on the face, the body's state runs `SLIDE`×8 IDLE×6 FALL×5 `SLIDE`×7 IDLE×6
+    FALL×4 at 48° (3 m high, 0.5 m of runout past the foot). 46° and 50-55° were no better: 46°
+    runs out 4.4 m, and 50° and steeper give `SLIDE` runs of 2-6 steps.
+- **The script's Phase 3 part** (`airLegs`; a leg's start does a `jump`, a `lift` by some metres or
+  a `place` at a point, the last two physics writes at the step; `moveLeg` makes a move between two
+  points):
+  - **Jumps:** standing, then at 1.4, 4 and 8.25 m/s, each from a 2 m run-up behind the copy's
+    place, on to just past the landing, and back.
+  - **The ledge:** put on it, then a walk off it toward the copy's place, turned to the move.
+  - **The drops:** 1, 3 and 5.5 m, standing and at a jog.
+  - **The slide:** put on the ramp's face, 10 % down from its top.
+  - **Both get-ups:** all four tumbles of the first run lay face down, and a torque impulse at a
+    tumble's start didn't decide the side (8 samples at each of 0.8-2.4: either side). A lying
+    capsule is round about its axis, so the side it ends on is a toss-up. A leg's `lieOn` turns
+    the body about its long axis 1.5 s into its tumble (`LIE_STEPS`) to lie on its back or front,
+    its spin stopped. That decided every sample, and the tumble kept its length. The standing
+    tumble lies on its back (`LayToIdle`), the moving one on its front (`GetUp_Front`).
+- **The blocks:** a ledge (1.5 m) and a ramp (48°, 3 m, a 0.5 m block behind its top) at each
+  copy's outer side. They're scene JSON meshes with `BOX` colliders (`physicsJson`'s way), placed
+  from the script's `LEDGE` and `RAMP`; the test checks the JSON against them on both sides.
+  - **First at the area's sides:** an area of ±14.5 m backed the preset off from 19.7 to about
+    25 m, and the characters stood about 40 px tall.
+  - **Now at the area's far side (z 19-25.5):** the preset's view is wider there (13-19 m at
+    x), so the area keeps the stars' ±10 m and the old framing. The test checks the blocks'
+    corners in the preset's view (`isInRowView`, new in `animationShowcaseRows.ts`, at the
+    runner's 16:9).
+- **The labels** add the tilt: `getAnimTilt(entityId, world?)` (public, on `aekasha/animation`),
+  the applied tilt's angle from the presentation (radians, the blend included, undefined without a
+  graph). Tested in `RootTilt.test.ts`'s blend case.
+- **A deviation from L28: the slide's row enters past 0.05 s of `SLIDE`, not 0.1.** The face's
+  `SLIDE` runs last 6-9 steps, and in the browser they read just under 0.1 s of the shown clock, so
+  the row never fired. The ground's walk-off rows then took each FALL into `air`, and the body
+  ended in `landHard` at the foot. From 0.05 s the slide rides the hops:
+  - `slide.start` tilted to the face's 48° (`GROUND`) and turned 90° to the travel (`TRAVEL`);
+  - `slideExit` at the foot;
+  - `idle`, whose 90° drift plays a turn in place back to the body's facing.
+
+  The slide is short (0.85 s, mostly `Slide_Start`): the controller's hopping, not the graph's.
+- **The check** (a log of each copy's AnimState, Phrase part, impact layer, the body's state, tilt,
+  drift and `faceUp` per change, in the Windows Chrome on WebGPU, over a whole loop, with a shot a
+  second). Every Phase 3 leg fires as scripted on both copies:
+  - **Jumps:** standing and at a walk `jumpStart` → `idle` / `move` (they land before
+    `Jump_Start`'s end); at a jog and the sprint's speed `jumpStartRunning` → `air` → `move`;
+    each with the dip.
+  - **The ledge:** `walkStart90L` / `R` → `air` → `move` → `walkStopR`.
+  - **The drops:** 1 m → `idle` with the dip, 3 m → `landHard`, 5.5 m → `tumble` → `getUpBack`
+    (`faceUp` 1.00) → `idle`. At a jog, 1 m → `move`, 3 m → `roll` → `move` → `walkStopL`, and
+    5.5 m → `tumble` → `getUpFront` (−1.00), cut by the move into `jogStartFwd` once `GET_UP` was
+    over.
+  - **The slide** as above.
+- **Tuning by eye:** none. The hard line (6.5), the dip's formula, the `startPhase`s, the get-ups'
+  1.5× and the `faceUp` line are as section 4 set them, left for a look in the row. Its
+  1-frames-a-second shots show the poses, not their timing.
+- **The checks:**
+  - `yarn test` (7127).
+  - `yarn verify:scenes --only animationShowcase,exampleEvents,thirdPersonGymScene`: every path
+    hash unchanged, the showcase's included (at the probe's 120 steps both copies still stand, and
+    the new block bodies moved nothing). The `locomotion` variant's snapshot failed in four
+    configurations on the blocks alone (2.15 % of pixels; `prodTest` passed); recorded again.
+  - `yarn sbp`: the initial went 0.1 KiB over its budget (452.1). Phase 3's graph data
+    (section 4's states and both sets' 11 slots) and this section's blocks and row config are in
+    the first download. Raised as Phase 2's were (at least 1 KiB over each): `initial` 452 → 454,
+    `assets/index.js` 448 → 449 (447.4), the `app` group 47 → 48 KiB (46.9).
+  - `yarn verify:baselines`: all of Phase 3 since Phase 2's recording.
+    - **The API:** sections 1-3's internal names, and `getAnimTilt` on `aekasha/animation`.
+    - **The chunks:** `AnimGraphRuntime.js` +2.8 kB gzip (sections 2-3), `animationShowcase.js`
+      +1.3 (this section's script), the main app +1.3.
+    - Docs 100 %, no debug code. Recorded.
+  - `yarn hub:build`: no warnings.
+- **Docs:** the Animation CLAUDE.md (the check's Phase 3 part, the slide's 0.05 s, `getAnimTilt`),
+  the Hub's Animation page (`getAnimTilt` among the readers). The character source's Facts were
+  section 1's.
 
 ### Phase 4: Crouch and feet
 

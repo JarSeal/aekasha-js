@@ -278,9 +278,13 @@ describe('the humanoid locomotion graph', () => {
     expect(weightOf({ landSpeed: 6.21, sinceLand: 1.3 })).toBe(0);
   });
 
-  it("slides past 0.1 s of SLIDE, riding out the body's short falls and steps", () => {
+  it("slides past 0.05 s of SLIDE, riding out the body's short falls and steps", () => {
     const moving = { speed: 4, velocityForward: 4, targetSpeed: 4 };
     expect(fire('move loop', { ...moving, locomotionState: 'SLIDE' })).toBeNull();
+    // A steep face's SLIDE lasts 6-9 steps between its hops (the showcase's row)
+    expect(
+      fire('move loop', { ...moving, locomotionState: 'SLIDE', locomotionStateTime: 0.07 })
+    ).toBe('slide start: slideStart');
     expect(
       fire('move loop', { ...moving, locomotionState: 'SLIDE', locomotionStateTime: 0.2 })
     ).toBe('slide start: slideStart');

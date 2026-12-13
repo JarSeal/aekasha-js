@@ -498,7 +498,8 @@
       "ClipNotifyList": "TypeAlias",
       "ClipPlayback": "TypeAlias",
       "PiecePlatformData": "TypeAlias",
-      "PRESENTATION": "Variable"
+      "PRESENTATION": "Variable",
+      "PRESENTATION_COUNT": "Variable"
     },
     "src/_engine/features/animation/ClipBinding.ts": {
       "bindClip": "Function",
@@ -519,12 +520,15 @@
       "writeClipBuffer": "Function"
     },
     "src/_engine/features/animation/graph/AnimCondition.ts": {
+      "ANIM_CONDITION_FUNCTIONS": "Variable",
       "AnimConditionBinaryOp": "TypeAlias",
       "AnimConditionError": "Class",
+      "AnimConditionFunction": "TypeAlias",
       "AnimConditionName": "TypeAlias",
       "AnimConditionNode": "TypeAlias",
       "AnimConditionProgram": "TypeAlias",
       "compileAnimCondition": "Function",
+      "evaluateAnimValue": "Function",
       "evaluateCondition": "Function",
       "parseAnimCondition": "Function"
     },
@@ -536,6 +540,7 @@
       "defineClipSet": "Function",
       "getAnimState": "Function",
       "getAnimStatePart": "Function",
+      "getAnimTilt": "Function",
       "getAnimYawDrift": "Function",
       "setAnimationClipSet": "Function",
       "SetAnimationClipSetOptions": "TypeAlias",
@@ -547,9 +552,11 @@
       "ANIM_BUILTINS": "Variable",
       "ANIM_DISTANCE": "Variable",
       "ANIM_MOTION": "Variable",
+      "ANIM_TILT": "Variable",
       "ANIM_TRANSITION_KIND": "Variable",
       "ANIM_YAW": "Variable",
       "compileAnimGraph": "Function",
+      "CompiledAnimExpression": "TypeAlias",
       "CompiledAnimGraph": "TypeAlias",
       "CompiledAnimLayer": "TypeAlias",
       "CompiledAnimState": "TypeAlias",
@@ -620,6 +627,7 @@
       "AnimStateDef": "TypeAlias",
       "AnimStrideWarpDef": "TypeAlias",
       "AnimSyncGroupDef": "TypeAlias",
+      "AnimTiltMode": "TypeAlias",
       "AnimTransitionDef": "TypeAlias",
       "AnimTransitionKind": "TypeAlias",
       "AnimVarDef": "TypeAlias",
@@ -731,6 +739,9 @@
       "resetDrift": "Function",
       "updateDrift": "Function"
     },
+    "src/_engine/features/animation/graph/RootTilt.ts": {
+      "updateTilt": "Function"
+    },
     "src/_engine/features/animation/graph/SyncGroups.ts": {
       "advanceStatePhase": "Function",
       "advanceSyncGroup": "Function",
@@ -775,6 +786,8 @@
       "findRootDistanceTime": "Function",
       "getClipRootMotion": "Function",
       "readRootDistance": "Function",
+      "readRootOffsetX": "Function",
+      "readRootOffsetZ": "Function",
       "readRootYaw": "Function",
       "rootValue": "Variable"
     },
@@ -8111,6 +8124,7 @@
       "defineClipSet",
       "getAnimState",
       "getAnimStatePart",
+      "getAnimTilt",
       "getAnimYawDrift",
       "getAnimationNotifyId",
       "getBoneIndex",

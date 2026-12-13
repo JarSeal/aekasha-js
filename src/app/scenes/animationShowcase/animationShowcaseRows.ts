@@ -105,7 +105,9 @@ export const SHOWCASE_ROWS: ShowcaseRow[] = [
     z: 22,
     height: 1.9,
     // The script's paths (its test checks them inside): each copy's stars from its place outward,
-    // the dash 8 m toward the camera, the stops' slides
+    // the dash 8 m toward the camera, the stops' slides, the jumps' run-ups and reaches. The
+    // ledges and ramps at the copies' outer sides are outside it, at its far side, where the
+    // preset's view is wider (the test checks them in view)
     area: { minX: -10, maxX: 10, minZ: 19, maxZ: 33 },
   },
   {
@@ -317,4 +319,18 @@ export const getRowPose = (row: ShowcaseRow, fovDegrees: number, aspect: number)
     },
     look,
   };
+};
+
+/** Whether a point (world x, y, z, m) is in a row's preset's view, `AREA_NDC_LIMIT` in from its
+ * edges, at the camera's vertical field of view and aspect */
+export const isInRowView = (
+  row: ShowcaseRow,
+  fovDegrees: number,
+  aspect: number,
+  x: number,
+  y: number,
+  z: number
+) => {
+  const tanV = Math.tan((fovDegrees * Math.PI) / 360);
+  return isInView(getRowPose(row, fovDegrees, aspect), tanV, tanV * aspect, x, y, z);
 };

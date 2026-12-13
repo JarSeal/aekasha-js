@@ -146,11 +146,14 @@ const profiles: SbpProfile[] = [
     // 448 → 450 and 443 → 446 KiB (at least 1 KiB over each). p385 Phase 2: the toolkit graph's
     // starts, stops, pivots and turns and its clip sets' 20 new slots (`app` +2.0 KiB, below) took
     // the initial to 450.8 and `assets/index.js` to 446.1 KiB: 450 → 452 and 446 → 448 KiB (at
-    // least 1 KiB over each)
+    // least 1 KiB over each). p385 Phase 3: the toolkit graph's air, landings, slides, tumble and
+    // get-ups, its sets' 11 new slots, and the showcase's ledges, ramps and row config in its scene
+    // data (`app` +1.3 KiB, below) took the initial to 452.1 and `assets/index.js` to 447.4 KiB:
+    // 452 → 454 and 448 → 449 KiB
     budgets: {
-      initial: 452 * KIB,
+      initial: 454 * KIB,
       chunks: {
-        'assets/index.js': 448 * KIB,
+        'assets/index.js': 449 * KIB,
         // p613 D5: the draggable windows' styles left with the windows. p801: the UI kit's design
         // tokens (`ui/styles/tokens.css`, in every build) took it from 0.9 to 2.3 KiB. p808
         // Phase 8: 4 → 6 KiB (`suggestBudget` of 4.2 KiB): the game HUD example's minimap is the
@@ -300,8 +303,10 @@ const profiles: SbpProfile[] = [
         // `humanoidLocomotion` graph and its two clip sets, the three rigs their role notifies
         // need, two characters, a ground body). p385 Phase 2: 45 → 47 KiB (45.6 KiB): the toolkit
         // graph's starts, stops, pivots and turns, and both clip sets' 20 new slots with their
-        // markers and role notifies
-        app: 47 * KIB,
+        // markers and role notifies. p385 Phase 3: 47 → 48 KiB (46.9 KiB): the toolkit graph's
+        // air, landings, slides, tumble and get-ups, both sets' 11 new slots, and the showcase's
+        // ledges and ramps
+        app: 48 * KIB,
         toolkit: 7 * KIB,
       },
       modules: {

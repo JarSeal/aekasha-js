@@ -13004,7 +13004,7 @@
     },
     "animationShowcase": {
       "name": "Animation showcase",
-      "description": "The animation feature's showcase: p381's models on a row each, every copy looping one of its clips in place with the clip's name under it. In front, out of this overview, the humanoid locomotion row: the toolkit's humanoidLocomotion graph on the Ækasha mannequin and the MPFB human, two characters from this file's characters run by a script on the physics steps through the eight directions with the facing held (a star of legs at the walk ring's, the jog ring's and the sprint's speeds), a dash past the sprint and a step under the walk, each labelled with its AnimState and its leg. Behind it, the animation graph's row: aekashaMannequin copies on one graph, animationShowcaseWalkRun.animGraph.json with its clips in animationShowcaseBase.clipSet.json (idle with its variants, a walk Phrase with its start and its stops by the planted foot, a run blending the walk, jog and sprint loops in step) driven by one scripted speed, switched by CROSSFADE, INERTIALIZE and FROZEN, a crossfade unsynced, and a tired clip set swapped in and out; and a character from this file's characters on the same graph by its animation, running the script's speed on a circle behind the row (its graph's speed its body's). Then, front to back: the treasure chest (node animation: Rattle, and Open / Close in turn on their END events), the tentacle (soft skinning and its morph target's pulse), the robotic arm (rigid skinning), the clip player (a crossfade every 2 s, PING_PONG, speed -1, 0.5 and 2, two clips weighed 50/50, a chain of ONCE clips on their END events, and a clip's notifies flashing its label), ualMannequin and aekashaMannequin playing the ualHumanoid library and its gap clips, mpfbHuman playing its retargeted copies of them, and the horse's 13 clips. Keys 1-9 and - move the camera to a row (1 the locomotion row, 2 the graph's), 0 back to this overview; ?animationShowcaseView=<row id>|overview starts it there. In the debug env the Animation tab lists the instances and draws their skeletons.",
+      "description": "The animation feature's showcase: p381's models on a row each, every copy looping one of its clips in place with the clip's name under it. In front, out of this overview, the humanoid locomotion row: the toolkit's humanoidLocomotion graph on the Ækasha mannequin and the MPFB human, two characters from this file's characters run by a script on the physics steps through the eight directions with the facing held (a star of legs at the walk ring's, the jog ring's and the sprint's speeds), a dash past the sprint and a step under the walk; then the starts, stops, pivots and turns in place; then the jumps (standing, at a walk, a jog and the sprint's speed), a walk off a ledge, drops from 1, 3 and 5.5 m standing and at a jog (a dip, a hard landing or a roll, a tumble and its get-up) and a slide down a 48° ramp (the ledges and ramps at the copies' outer sides), each labelled with its AnimState, its tilt and its leg. Behind it, the animation graph's row: aekashaMannequin copies on one graph, animationShowcaseWalkRun.animGraph.json with its clips in animationShowcaseBase.clipSet.json (idle with its variants, a walk Phrase with its start and its stops by the planted foot, a run blending the walk, jog and sprint loops in step) driven by one scripted speed, switched by CROSSFADE, INERTIALIZE and FROZEN, a crossfade unsynced, and a tired clip set swapped in and out; and a character from this file's characters on the same graph by its animation, running the script's speed on a circle behind the row (its graph's speed its body's). Then, front to back: the treasure chest (node animation: Rattle, and Open / Close in turn on their END events), the tentacle (soft skinning and its morph target's pulse), the robotic arm (rigid skinning), the clip player (a crossfade every 2 s, PING_PONG, speed -1, 0.5 and 2, two clips weighed 50/50, a chain of ONCE clips on their END events, and a clip's notifies flashing its label), ualMannequin and aekashaMannequin playing the ualHumanoid library and its gap clips, mpfbHuman playing its retargeted copies of them, and the horse's 13 clips. Keys 1-9 and - move the camera to a row (1 the locomotion row, 2 the graph's), 0 back to this overview; ?animationShowcaseView=<row id>|overview starts it there. In the debug env the Animation tab lists the instances and draws their skeletons.",
       "backgroundColor": "#2b3440",
       "cameras": [
         {
@@ -13091,6 +13091,33 @@
             "width": 90,
             "height": 0.2,
             "depth": 125
+          }
+        },
+        {
+          "id": "animationShowcaseLedgeGeo",
+          "type": "BOX",
+          "params": {
+            "width": 3,
+            "height": 1.5,
+            "depth": 3
+          }
+        },
+        {
+          "id": "animationShowcaseRampGeo",
+          "type": "BOX",
+          "params": {
+            "width": 4.0369,
+            "height": 1,
+            "depth": 3
+          }
+        },
+        {
+          "id": "animationShowcaseRampTopGeo",
+          "type": "BOX",
+          "params": {
+            "width": 0.5,
+            "height": 3,
+            "depth": 3
           }
         }
       ],
@@ -13182,6 +13209,142 @@
               "z": -22.5
             },
             "appId": "animationShowcaseGround"
+          }
+        },
+        {
+          "props": {
+            "geo": "animationShowcaseLedgeGeo",
+            "mat": "triplanarGrid",
+            "castShadow": true,
+            "receiveShadow": true,
+            "position": {
+              "x": 12,
+              "y": 0.75,
+              "z": 20.5
+            },
+            "appId": "animationShowcaseLedgeRight",
+            "physics": {
+              "colliders": [
+                {
+                  "type": "BOX"
+                }
+              ]
+            }
+          }
+        },
+        {
+          "props": {
+            "geo": "animationShowcaseRampGeo",
+            "mat": "triplanarGrid",
+            "castShadow": true,
+            "receiveShadow": true,
+            "position": {
+              "x": 12.521,
+              "y": 1.1654,
+              "z": 24
+            },
+            "rotation": {
+              "x": 0,
+              "y": 0,
+              "z": 0.837758
+            },
+            "appId": "animationShowcaseRampRight",
+            "physics": {
+              "colliders": [
+                {
+                  "type": "BOX"
+                }
+              ]
+            }
+          }
+        },
+        {
+          "props": {
+            "geo": "animationShowcaseRampTopGeo",
+            "mat": "triplanarGrid",
+            "castShadow": true,
+            "receiveShadow": true,
+            "position": {
+              "x": 13.75,
+              "y": 1.5,
+              "z": 24
+            },
+            "appId": "animationShowcaseRampTopRight",
+            "physics": {
+              "colliders": [
+                {
+                  "type": "BOX"
+                }
+              ]
+            }
+          }
+        },
+        {
+          "props": {
+            "geo": "animationShowcaseLedgeGeo",
+            "mat": "triplanarGrid",
+            "castShadow": true,
+            "receiveShadow": true,
+            "position": {
+              "x": -12,
+              "y": 0.75,
+              "z": 20.5
+            },
+            "appId": "animationShowcaseLedgeLeft",
+            "physics": {
+              "colliders": [
+                {
+                  "type": "BOX"
+                }
+              ]
+            }
+          }
+        },
+        {
+          "props": {
+            "geo": "animationShowcaseRampGeo",
+            "mat": "triplanarGrid",
+            "castShadow": true,
+            "receiveShadow": true,
+            "position": {
+              "x": -12.521,
+              "y": 1.1654,
+              "z": 24
+            },
+            "rotation": {
+              "x": 0,
+              "y": 0,
+              "z": -0.837758
+            },
+            "appId": "animationShowcaseRampLeft",
+            "physics": {
+              "colliders": [
+                {
+                  "type": "BOX"
+                }
+              ]
+            }
+          }
+        },
+        {
+          "props": {
+            "geo": "animationShowcaseRampTopGeo",
+            "mat": "triplanarGrid",
+            "castShadow": true,
+            "receiveShadow": true,
+            "position": {
+              "x": -13.75,
+              "y": 1.5,
+              "z": 24
+            },
+            "appId": "animationShowcaseRampTopLeft",
+            "physics": {
+              "colliders": [
+                {
+                  "type": "BOX"
+                }
+              ]
+            }
           }
         }
       ],
@@ -35766,7 +35929,10 @@
                 "height": 1.8,
                 "radius": 0.3,
                 "groundDetectorOffset": 0.18,
+                "tumblingGroundSpeedThreshold": 10,
+                "tumblingWallSpeedThreshold": 13,
                 "maxVelocity": 12,
+                "jumpAmount": 2.3,
                 "runningMultiplier": 1
               }
             }
@@ -35807,7 +35973,10 @@
                 "height": 1.8,
                 "radius": 0.3,
                 "groundDetectorOffset": 0.18,
+                "tumblingGroundSpeedThreshold": 10,
+                "tumblingWallSpeedThreshold": 13,
                 "maxVelocity": 12,
+                "jumpAmount": 2.3,
                 "runningMultiplier": 1
               }
             }
@@ -35975,7 +36144,7 @@
         },
         {
           "name": "Humanoid locomotion",
-          "description": "The toolkit's locomotion for a character with the humanoid roles, driven by its body. idle (its variants) holds the visual's yaw while the body turns (yaw HOLD) and turns in place past 60° of drift once the body has stopped turning (Turn90; past 135° Turn180 at once; their root turn played into the drift, yaw CLIP). move is a Phrase: a start from standing chosen by the move's angle to the visual and the speed asked (forward, 90° and 180° each side, walk or jog; the angled ones only when the body turns to its move), distance matched to the body's path; its loop a 2D blend space over the body's velocity in its facing's frame (velocityLeft, velocityForward) with the walk ring, the jog ring and the sprint at their clips' root velocities, in the sync group feet and speed matched; a stop by the planted foot and the speed when the move asks for under 0.3 m/s (targetSpeed: m/s, so the same for any maxVelocity) and the body goes mostly forward, distance matched to the body's stopDistance (a body going backward or sideways goes on in the loop, then to idle once under 0.5 m/s). A pivot (the move reversed above 2.5 m/s, the body turning to it) plays a jog pivot distance matched to the reversal. A jump starts at its take-off (running over 2.5 m/s) and runs into the air pose, which a walk-off (FALL) enters at once. A landing under 6.5 m/s goes back to the ground's AnimStates while the impact layer adds Jump_Land's dip from its contact, weighted by the landing's speed; past 6.5 m/s it's a full hard landing, or a roll turned to the body's travel when moving. A slide (SLIDE past 0.1 s) is a Phrase laid on the ground's normal and turned to the travel, riding out the body's short falls and steps off it, then gets up (Slide_Exit, an AnimState of its own: a stop of the Phrase would play its start again at any change of the body's state); a tumble rolls with the body, and the get-up, by the side it lies on (faceUp), stands the visual upright where the body will stand (tilt UPRIGHT), at 1.5× (a move cuts it once the body is up). Its pose modifiers: a STRIDE_WARP takes up the speed the match's clamp leaves (past the walk, under it, a scaled visual), and an ORIENTATION_WARP turns the hips and legs toward the body's move where the blend's clips travel another way, the chest keeping the facing. Its clip sets are humanoidLocomotion (the UAL library: the Ækasha and UAL mannequins) and humanoidLocomotionMpfb (the MPFB human), whose foot plants are sync markers and notifies at the feet's roles (footL, footR) for footstep sounds and decals.",
+          "description": "The toolkit's locomotion for a character with the humanoid roles, driven by its body. idle (its variants) holds the visual's yaw while the body turns (yaw HOLD) and turns in place past 60° of drift once the body has stopped turning (Turn90; past 135° Turn180 at once; their root turn played into the drift, yaw CLIP). move is a Phrase: a start from standing chosen by the move's angle to the visual and the speed asked (forward, 90° and 180° each side, walk or jog; the angled ones only when the body turns to its move), distance matched to the body's path; its loop a 2D blend space over the body's velocity in its facing's frame (velocityLeft, velocityForward) with the walk ring, the jog ring and the sprint at their clips' root velocities, in the sync group feet and speed matched; a stop by the planted foot and the speed when the move asks for under 0.3 m/s (targetSpeed: m/s, so the same for any maxVelocity) and the body goes mostly forward, distance matched to the body's stopDistance (a body going backward or sideways goes on in the loop, then to idle once under 0.5 m/s). A pivot (the move reversed above 2.5 m/s, the body turning to it) plays a jog pivot distance matched to the reversal. A jump starts at its take-off (running over 2.5 m/s) and runs into the air pose, which a walk-off (FALL) enters at once. A landing under 6.5 m/s goes back to the ground's AnimStates while the impact layer adds Jump_Land's dip from its contact, weighted by the landing's speed; past 6.5 m/s it's a full hard landing, or a roll turned to the body's travel when moving. A slide (SLIDE past 0.05 s) is a Phrase laid on the ground's normal and turned to the travel, riding out the body's short falls and steps off it, then gets up (Slide_Exit, an AnimState of its own: a stop of the Phrase would play its start again at any change of the body's state); a tumble rolls with the body, and the get-up, by the side it lies on (faceUp), stands the visual upright where the body will stand (tilt UPRIGHT), at 1.5× (a move cuts it once the body is up). Its pose modifiers: a STRIDE_WARP takes up the speed the match's clamp leaves (past the walk, under it, a scaled visual), and an ORIENTATION_WARP turns the hips and legs toward the body's move where the blend's clips travel another way, the chest keeping the facing. Its clip sets are humanoidLocomotion (the UAL library: the Ækasha and UAL mannequins) and humanoidLocomotionMpfb (the MPFB human), whose foot plants are sync markers and notifies at the feet's roles (footL, footR) for footstep sounds and decals.",
           "facts": {
             "speed": {
               "type": "NUMBER"
@@ -36624,7 +36793,7 @@
                 {
                   "from": "*",
                   "to": "slide",
-                  "when": "locomotionState == 'SLIDE' && locomotionStateTime > 0.1",
+                  "when": "locomotionState == 'SLIDE' && locomotionStateTime > 0.05",
                   "duration": 0.2,
                   "kind": "INERTIALIZE",
                   "priority": 1
@@ -128922,7 +129091,10 @@
             "height": 1.8,
             "radius": 0.3,
             "groundDetectorOffset": 0.18,
+            "tumblingGroundSpeedThreshold": 10,
+            "tumblingWallSpeedThreshold": 13,
             "maxVelocity": 12,
+            "jumpAmount": 2.3,
             "runningMultiplier": 1
           }
         }
@@ -128952,7 +129124,10 @@
             "height": 1.8,
             "radius": 0.3,
             "groundDetectorOffset": 0.18,
+            "tumblingGroundSpeedThreshold": 10,
+            "tumblingWallSpeedThreshold": 13,
             "maxVelocity": 12,
+            "jumpAmount": 2.3,
             "runningMultiplier": 1
           }
         }
@@ -129286,7 +129461,7 @@
     },
     "humanoidLocomotion": {
       "name": "Humanoid locomotion",
-      "description": "The toolkit's locomotion for a character with the humanoid roles, driven by its body. idle (its variants) holds the visual's yaw while the body turns (yaw HOLD) and turns in place past 60° of drift once the body has stopped turning (Turn90; past 135° Turn180 at once; their root turn played into the drift, yaw CLIP). move is a Phrase: a start from standing chosen by the move's angle to the visual and the speed asked (forward, 90° and 180° each side, walk or jog; the angled ones only when the body turns to its move), distance matched to the body's path; its loop a 2D blend space over the body's velocity in its facing's frame (velocityLeft, velocityForward) with the walk ring, the jog ring and the sprint at their clips' root velocities, in the sync group feet and speed matched; a stop by the planted foot and the speed when the move asks for under 0.3 m/s (targetSpeed: m/s, so the same for any maxVelocity) and the body goes mostly forward, distance matched to the body's stopDistance (a body going backward or sideways goes on in the loop, then to idle once under 0.5 m/s). A pivot (the move reversed above 2.5 m/s, the body turning to it) plays a jog pivot distance matched to the reversal. A jump starts at its take-off (running over 2.5 m/s) and runs into the air pose, which a walk-off (FALL) enters at once. A landing under 6.5 m/s goes back to the ground's AnimStates while the impact layer adds Jump_Land's dip from its contact, weighted by the landing's speed; past 6.5 m/s it's a full hard landing, or a roll turned to the body's travel when moving. A slide (SLIDE past 0.1 s) is a Phrase laid on the ground's normal and turned to the travel, riding out the body's short falls and steps off it, then gets up (Slide_Exit, an AnimState of its own: a stop of the Phrase would play its start again at any change of the body's state); a tumble rolls with the body, and the get-up, by the side it lies on (faceUp), stands the visual upright where the body will stand (tilt UPRIGHT), at 1.5× (a move cuts it once the body is up). Its pose modifiers: a STRIDE_WARP takes up the speed the match's clamp leaves (past the walk, under it, a scaled visual), and an ORIENTATION_WARP turns the hips and legs toward the body's move where the blend's clips travel another way, the chest keeping the facing. Its clip sets are humanoidLocomotion (the UAL library: the Ækasha and UAL mannequins) and humanoidLocomotionMpfb (the MPFB human), whose foot plants are sync markers and notifies at the feet's roles (footL, footR) for footstep sounds and decals.",
+      "description": "The toolkit's locomotion for a character with the humanoid roles, driven by its body. idle (its variants) holds the visual's yaw while the body turns (yaw HOLD) and turns in place past 60° of drift once the body has stopped turning (Turn90; past 135° Turn180 at once; their root turn played into the drift, yaw CLIP). move is a Phrase: a start from standing chosen by the move's angle to the visual and the speed asked (forward, 90° and 180° each side, walk or jog; the angled ones only when the body turns to its move), distance matched to the body's path; its loop a 2D blend space over the body's velocity in its facing's frame (velocityLeft, velocityForward) with the walk ring, the jog ring and the sprint at their clips' root velocities, in the sync group feet and speed matched; a stop by the planted foot and the speed when the move asks for under 0.3 m/s (targetSpeed: m/s, so the same for any maxVelocity) and the body goes mostly forward, distance matched to the body's stopDistance (a body going backward or sideways goes on in the loop, then to idle once under 0.5 m/s). A pivot (the move reversed above 2.5 m/s, the body turning to it) plays a jog pivot distance matched to the reversal. A jump starts at its take-off (running over 2.5 m/s) and runs into the air pose, which a walk-off (FALL) enters at once. A landing under 6.5 m/s goes back to the ground's AnimStates while the impact layer adds Jump_Land's dip from its contact, weighted by the landing's speed; past 6.5 m/s it's a full hard landing, or a roll turned to the body's travel when moving. A slide (SLIDE past 0.05 s) is a Phrase laid on the ground's normal and turned to the travel, riding out the body's short falls and steps off it, then gets up (Slide_Exit, an AnimState of its own: a stop of the Phrase would play its start again at any change of the body's state); a tumble rolls with the body, and the get-up, by the side it lies on (faceUp), stands the visual upright where the body will stand (tilt UPRIGHT), at 1.5× (a move cuts it once the body is up). Its pose modifiers: a STRIDE_WARP takes up the speed the match's clamp leaves (past the walk, under it, a scaled visual), and an ORIENTATION_WARP turns the hips and legs toward the body's move where the blend's clips travel another way, the chest keeping the facing. Its clip sets are humanoidLocomotion (the UAL library: the Ækasha and UAL mannequins) and humanoidLocomotionMpfb (the MPFB human), whose foot plants are sync markers and notifies at the feet's roles (footL, footR) for footstep sounds and decals.",
       "facts": {
         "speed": {
           "type": "NUMBER"
@@ -129935,7 +130110,7 @@
             {
               "from": "*",
               "to": "slide",
-              "when": "locomotionState == 'SLIDE' && locomotionStateTime > 0.1",
+              "when": "locomotionState == 'SLIDE' && locomotionStateTime > 0.05",
               "duration": 0.2,
               "kind": "INERTIALIZE",
               "priority": 1

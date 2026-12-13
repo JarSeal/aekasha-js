@@ -4,7 +4,12 @@
 import { getECSWorld, type ECSWorld } from '../../../kernel/ecs/ECS';
 import { ComponentType } from '../../../kernel/ecs/ECSCoreComponents';
 import { lwarn } from '../../../utils/Logger';
-import type { AnimationClipRef, AnimationData, AnimationMount } from '../AnimationTypes';
+import {
+  PRESENTATION,
+  type AnimationClipRef,
+  type AnimationData,
+  type AnimationMount,
+} from '../AnimationTypes';
 import type { CharacterObject } from '../../character/CharacterTypes';
 import {
   ANIM_VALUE_KIND,
@@ -529,3 +534,24 @@ export const getAnimStatePart = (
  */
 export const getAnimYawDrift = (entityId: number, world?: ECSWorld): number | undefined =>
   (world ?? getECSWorld()).getComponent(entityId, ComponentType.ANIMATION)?.graph?.drift[DRIFT.YAW];
+
+/**
+ * How far the graph driving an instance tilts its visual from its root (a character's body), as
+ * its AnimStates' `tilt` (`UPRIGHT`, `GROUND`) and the blends into and out of them left it at its
+ * last evaluation: a get-up held upright while the body lies, a slide laid on its slope.
+ * @returns radians, 0 to π (0 for a graph whose AnimStates all tilt with the body); undefined for
+ *   an entity without a graph
+ * @example
+ * ```ts
+ * import { getAnimTilt } from 'aekasha/animation';
+ *
+ * const tilt = getAnimTilt(entityId) ?? 0;
+ * const shown = `tilt ${((tilt * 180) / Math.PI).toFixed(0)}°`;
+ * ```
+ */
+export const getAnimTilt = (entityId: number, world?: ECSWorld): number | undefined => {
+  const data = (world ?? getECSWorld()).getComponent(entityId, ComponentType.ANIMATION);
+  if (!data?.graph) return undefined;
+  const w = data.presentation?.values[PRESENTATION.TILT_W] ?? 1;
+  return 2 * Math.acos(Math.min(1, Math.abs(w)));
+};

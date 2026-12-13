@@ -5,7 +5,12 @@ import { ComponentType } from '../../../kernel/ecs/ECSCoreComponents';
 import type { CharacterObject } from '../../character/CharacterTypes';
 import { animationSystem, getAnimationInstances, setAnimationRuntime } from '../AnimationSystem';
 import { PRESENTATION, type AnimationData } from '../AnimationTypes';
-import { defineAnimGraph, setAnimationFact, setAnimationGraphAsync } from './AnimGraphApi';
+import {
+  defineAnimGraph,
+  getAnimTilt,
+  setAnimationFact,
+  setAnimationGraphAsync,
+} from './AnimGraphApi';
 import { createGraphTestInstance, GRAPH_TEST_CLIPS, graphTestRuntime } from './AnimGraphTestRig';
 import { DRIFT } from './AnimGraphSeam';
 
@@ -198,9 +203,11 @@ describe("the drift's tilt", () => {
     let { up } = visual();
     // Half way from the body's up (-x) to the world's
     expectVector(up, -Math.SQRT1_2, Math.SQRT1_2, 0);
+    expect(getAnimTilt(entityId)).toBeCloseTo(Math.PI / 4, 9);
     frame();
     ({ up } = visual());
     expectVector(up, 0, 1, 0);
+    expect(getAnimTilt(entityId)).toBeCloseTo(Math.PI / 2, 9);
     setAnimationFact(entityId, 'soft', false);
     setAnimationFact(entityId, 'stand', true);
     frame();
@@ -209,6 +216,7 @@ describe("the drift's tilt", () => {
     expect(data.graph!.drift[DRIFT.TILT_WEIGHT]).toBe(0);
     ({ up } = visual());
     expectVector(up, -1, 0, 0);
+    expect(getAnimTilt(entityId)).toBeCloseTo(0, 9);
     const { values } = data.presentation!;
     expect(values[PRESENTATION.TILT_W]).toBeCloseTo(1, 9);
     expect(values[PRESENTATION.DRIFT_X]).toBeCloseTo(0, 9);

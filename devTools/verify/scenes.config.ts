@@ -712,7 +712,8 @@ export const SCENE_VERIFY_CONFIG: Record<string, SceneVerifyConfig> = {
   // configuration. p385 Phase 1 added the locomotion row in front of it all (two JSON characters
   // on the toolkit's humanoidLocomotion graph, their ground a fixed body, not hashed; their paths
   // on MAIN_THREAD): their script waits 3 s on the step clock, so at the probe they stand in their
-  // idle where they were made
+  // idle where they were made. Phase 3 added a ledge and a ramp (JSON meshes with BOX colliders)
+  // at each copy's outer side, at the area's far side, in its preset's view
   animationShowcase: {
     variants: [
       { id: 'overview', params: {}, reason: 'Every row from the scene camera' },

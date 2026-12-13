@@ -299,7 +299,8 @@ if (
   [`getAnimState`](api:getAnimState) answers a layer's current AnimState (a Phrase's name for any
   of its parts), [`getAnimStatePart`](api:getAnimStatePart) which part of a Phrase it's in, and
   [`getAnimYawDrift`](api:getAnimYawDrift) the visual's yaw against its root's (the `yawDrift` a
-  row reads).
+  row reads), and [`getAnimTilt`](api:getAnimTilt) how far its AnimStates' `tilt` turns the
+  visual from its root (a get-up held upright, a slide on its slope).
 - While the graph drives it, the clip player's calls on the instance warn and do nothing.
   [`pauseAnimation`](api:pauseAnimation) still pauses it, and
   [`clearAnimationGraph`](api:clearAnimationGraph) hands it back to the clip player.
@@ -688,7 +689,8 @@ its Facts call for.
   [`SetAnimationGraphOptions`](api:SetAnimationGraphOptions),
   [`clearAnimationGraph`](api:clearAnimationGraph), [`setAnimationFact`](api:setAnimationFact),
   [`getAnimState`](api:getAnimState), [`getAnimStatePart`](api:getAnimStatePart),
-  [`getAnimYawDrift`](api:getAnimYawDrift), [`setAnimationClipSet`](api:setAnimationClipSet);
+  [`getAnimYawDrift`](api:getAnimYawDrift), [`getAnimTilt`](api:getAnimTilt),
+  [`setAnimationClipSet`](api:setAnimationClipSet);
   [`defineAnimGraph`](api:defineAnimGraph) with [`AnimGraphDef`](api:AnimGraphDef),
   [`AnimLayerDef`](api:AnimLayerDef), [`AnimStateDef`](api:AnimStateDef),
   [`AnimPhraseDef`](api:AnimPhraseDef) and [`AnimTransitionDef`](api:AnimTransitionDef);

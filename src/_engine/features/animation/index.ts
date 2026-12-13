@@ -36,6 +36,7 @@ export {
   defineClipSet,
   getAnimState,
   getAnimStatePart,
+  getAnimTilt,
   getAnimYawDrift,
   setAnimationClipSet,
   setAnimationFact,
