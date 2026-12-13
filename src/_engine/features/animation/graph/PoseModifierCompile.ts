@@ -66,8 +66,8 @@ const DEFAULT_MAX_ANGLE = 45;
  * A graph's pose modifiers compiled, and each layer's `STRIDE_WARP` (its index in `modifiers`, by
  * the layer's), its problems told to `problem`.
  * @internal
- * @param numericSlot a numeric Fact's or Var's value slot (a bool's too with `allowBool`), else -1
- * and a problem
+ * @param numericSlot a value's slot: a numeric Fact's or Var's (a bool's too with `allowBool`), or
+ * an expression's own, else -1 and a problem
  */
 export const compileAnimModifiers = (
   def: AnimGraphDef,

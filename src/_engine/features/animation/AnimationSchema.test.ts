@@ -51,11 +51,13 @@ const GRAPH = {
           motion: { slot: 'idle' },
           onEnter: { fromIdle: true, idleTime: 0 },
           yaw: 'HOLD',
+          tilt: 'UPRIGHT',
         },
         {
           name: 'walk',
           sync: 'feet',
-          speed: 'lean',
+          speed: 'max(lean, 0.5)',
+          startPhase: 0.5,
           match: { speed: 'speed', clamp: [0.8, 1.5] },
           motion: {
             phrase: {
@@ -66,6 +68,7 @@ const GRAPH = {
                   exitPhase: 0.9,
                   match: { distance: 'START', clamp: [0.5, 2] },
                   yaw: 'CLIP',
+                  startPhase: 0.1,
                 },
               ],
               loop: { blend1D: { x: 'speed', points: [{ slot: 'walk', at: 1 }] } },
@@ -75,6 +78,7 @@ const GRAPH = {
                   after: 'footL',
                   kind: 'FROZEN',
                   match: { distance: 'STOP', remaining: 'lean' },
+                  startPhase: 0.2,
                 },
               ],
               stopWhen: 'speed < 0.1',
@@ -148,7 +152,13 @@ describe('AnimGraphAssetSchema', () => {
     const withBase = (base: object) => ({ ...GRAPH, layers: [{ ...layer, ...base }] });
     const idle = (state: object) => withBase({ states: [{ ...layer.states[0], ...state }] });
     expect(getIssues(AnimGraphAssetSchema, idle({ yaw: 'SPIN' }))).toEqual([
-      'layers.0.states.0.yaw: Invalid option: expected one of "BODY"|"HOLD"|"CLIP"',
+      'layers.0.states.0.yaw: Invalid option: expected one of "BODY"|"HOLD"|"CLIP"|"TRAVEL"',
+    ]);
+    expect(getIssues(AnimGraphAssetSchema, idle({ tilt: 'FLAT' }))).toEqual([
+      'layers.0.states.0.tilt: Invalid option: expected one of "BODY"|"UPRIGHT"|"GROUND"',
+    ]);
+    expect(getIssues(AnimGraphAssetSchema, idle({ startPhase: 1 }))).toEqual([
+      'layers.0.states.0.startPhase: Too big: expected number to be <1',
     ]);
     // The match's union names the field: a distance match's kind
     expect(getIssues(AnimGraphAssetSchema, idle({ match: { distance: 'SLIDE' } }))).toEqual([

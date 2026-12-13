@@ -167,6 +167,8 @@ export type AnimPhraseStartDef = {
   kind?: AnimTransitionKind;
   /** The phase it goes on into the loop at, 0-1 (default 1: its end). */
   exitPhase?: number;
+  /** The phase its clip starts at (see {@link AnimStateDef}'s `startPhase`; default 0). */
+  startPhase?: number;
   /** How the visual's yaw follows the body's in it (default: the Phrase's AnimState's). */
   yaw?: AnimYawMode;
   /** Its clip's match (default: the Phrase's AnimState's): a distance, where the loop's is a speed. */
@@ -187,6 +189,8 @@ export type AnimPhraseStopDef = {
   kind?: AnimTransitionKind;
   /** The phase it goes on into `then` at, 0-1 (default 1: its end). */
   exitPhase?: number;
+  /** The phase its clip starts at (see {@link AnimStateDef}'s `startPhase`; default 0). */
+  startPhase?: number;
   /** How the visual's yaw follows the body's in it (default: the Phrase's AnimState's). */
   yaw?: AnimYawMode;
   /** Its clip's match (default: the Phrase's AnimState's): a distance, where the loop's is a speed. */
@@ -229,9 +233,14 @@ export type AnimStateDef = {
   name: string;
   /** What it plays. */
   motion: AnimMotionDef;
-  /** Its clips' speed, × the animation clock: a number or a numeric Fact's or Var's name
-   * (default 1). */
+  /** Its clips' speed, × the animation clock: a number, a numeric Fact's or Var's name, or an
+   * expression over Facts and Vars (`'max(speed / 4, 0.5)'`), worked out once a frame before the
+   * layers run (`yawDrift` the last frame's; the per-layer built-ins aren't allowed) (default 1). */
   speed?: number | string;
+  /** The phase its clip starts at, 0 to under 1, at every entry but one fading back in (default
+   * 0): a take-off from the frame it leaves the ground. A seek: the clip's notifies before it
+   * aren't told. A Phrase's loop starts there; its starts and stops take their own. */
+  startPhase?: number;
   /** How its clips go on at their end (default `LOOP`). */
   loop?: AnimationLoop;
   /** The Vars it sets when it's entered (a `TIMER` restarts from the value). */
@@ -246,7 +255,26 @@ export type AnimStateDef = {
   /** How the visual's yaw follows the body's while it's the base layer's current AnimState (see
    * {@link AnimYawMode}; default `'BODY'`). A base layer's AnimState only. */
   yaw?: AnimYawMode;
+  /** How the visual tilts against the body while it's the base layer's current AnimState (see
+   * {@link AnimTiltMode}; default `'BODY'`). A base layer's AnimState only; a Phrase's parts take
+   * the Phrase's. */
+  tilt?: AnimTiltMode;
 };
+
+/**
+ * How an instance's visual tilts against its root (a character's body) while an AnimState is the
+ * base layer's current one: the drift's tilt, a rotation about the root's origin, blended in over
+ * the switch into the AnimState and out over the switch out of it.
+ * - `'BODY'`: none: the visual tilts with the body (a tumble rolls it).
+ * - `'UPRIGHT'`: the body's tilt taken out by the shortest rotation that rights it, so the visual
+ *   stands upright facing the yaw the body has once righted that way (a get-up from lying: righted
+ *   so, a body on its back faces its feet and one on its front its head, as getting-up clips
+ *   stand). It stands on the ground under the body (a character's capsule's lowest point at its
+ *   tilt), its clip's root path played into its place so the clip's end lands on the body.
+ * - `'GROUND'`: its up along the ground's normal (a character's `groundNormal`), standing where the
+ *   capsule touches the slope (a slide lying on it).
+ */
+export type AnimTiltMode = 'BODY' | 'UPRIGHT' | 'GROUND';
 
 /**
  * How an instance's visual turns against its root (a character's body) while an AnimState is the
@@ -259,8 +287,12 @@ export type AnimStateDef = {
  *   the entry to the body's by the share of its clip's turn played (its heaviest clip's root yaw over
  *   its whole turn): a turn in place, a start or a pivot ends facing the body, whatever its clip's
  *   angle and however far the body turned meanwhile. A clip turning under 1° counts as `'BODY'`.
+ * - `'TRAVEL'`: the visual turns, at the graph's `drift.yawRate`, so its heaviest clip's travel
+ *   (its root's way from its start to its end) goes along the body's ground velocity, whichever
+ *   way the body faces (a slide down a slope, a roll); under 0.5 m/s it holds. It reads a
+ *   character's velocity: without one, `'BODY'`.
  */
-export type AnimYawMode = 'BODY' | 'HOLD' | 'CLIP';
+export type AnimYawMode = 'BODY' | 'HOLD' | 'CLIP' | 'TRAVEL';
 
 /**
  * The drift's settings (see {@link AnimYawMode}).
@@ -365,8 +397,9 @@ export type AnimLayerDef = {
   /** Where its rotations blend: `LOCAL` (default) each bone's to its parent, `MESH` in the root's
    * space, so a masked spine keeps its direction while the hips under it turn. */
   space?: 'LOCAL' | 'MESH';
-  /** Its weight over the layers under it, 0-1: a number or a numeric Fact's or Var's name
-   * (default 1). */
+  /** Its weight over the layers under it, 0-1: a number, a numeric Fact's or Var's name, or an
+   * expression over them (a condition's language, its functions too: `'clamp(landSpeed / 9, 0,
+   * 1)'`; see {@link AnimStateDef}'s `speed`) (default 1). */
   weight?: number | string;
   /** An additive layer's reference pose: the rig's rest pose (`REST`, default), or a clip slot's
    * pose at a time in seconds. */
@@ -456,8 +489,8 @@ export type AnimSyncGroupDef = {
  */
 export type AnimStrideWarpDef = {
   type: 'STRIDE_WARP';
-  /** How much of the stride it takes, 0-1: a number or a numeric or boolean Fact's or Var's name
-   * (default 1; 0 skips it). */
+  /** How much of the stride it takes, 0-1: a number, a numeric or boolean Fact's or Var's name,
+   * or an expression over them (default 1; 0 skips it). */
   weight?: number | string;
   /** The layer whose AnimStates' speed matches it reads (default the base). One a layer. */
   layer?: string;
@@ -475,8 +508,8 @@ export type AnimStrideWarpDef = {
  */
 export type AnimOrientationWarpDef = {
   type: 'ORIENTATION_WARP';
-  /** How much of the angle it turns, 0-1: a number or a numeric or boolean Fact's or Var's name
-   * (default 1; 0 skips it). */
+  /** How much of the angle it turns, 0-1: a number, a numeric or boolean Fact's or Var's name,
+   * or an expression over them (default 1; 0 skips it). */
   weight?: number | string;
   /** The layer whose clips' direction it turns from (default the base). */
   layer?: string;

@@ -751,6 +751,305 @@ the tumble loop and the get-ups.
 from the tumble's roll; the side it lies on read from the instance root's world matrix at the
 get-up's start, a built-in of the character's source.)
 
+Checked against the code and the clips (2026-12-13; the clips sampled with `findSyncMarkers.ts`'
+`sampleFootTracks`, heights in the rig's metres, the root's motion included):
+
+- **The take-offs:** `Jump_Start` (1.33 s, in place) is crouched at its first frame (pelvis 0.52 m
+  against the idle's 0.88), stretched by 0.07 s, its feet off by 0.13 s, then tucks into the air
+  pose (`Jump_Loop`'s first frame) by 1.2 s. `Jump_Start_Running` (gap clip, 1.23 s, 6.6 m at the
+  jog's 5.36 m/s) jogs into a stance on the right foot and takes off about 0.65 s in. The capsule
+  leaves the ground the step the jump is read, so both must start at their take-off.
+- **The air:** `Jump_Loop` (2.5 s) is the one upright air pose (the left knee up, the right leg
+  hanging). `LiftAir_Fall_Air_Loop` lies on its back (pelvis 0.17 m, the feet up), and
+  `LiftAir_Fall_Impact` slams it down onto its back into `LayToIdle`'s first pose. So rising, apex
+  and fall are one clip (open question 6). The library's jumps keep the root on the ground: the
+  height is the capsule's.
+- **The landing:** `Jump_Land` (1.27 s) starts in the air pose (feet 0.17 m), touches down by
+  0.07 s, squats deep (pelvis 0.43 m at 0.2 s) and stands by 0.8 s. That's a hard landing at full
+  weight.
+- **The roll:** `Roll` (1.47 s, 4.97 m forward) starts crouched (pelvis 0.51) and ends standing.
+- **The slides:** `Slide_Start` (0.83 s, 3.98 m) goes from a running pose down to lying on the
+  ground feet first (pelvis 0.05 m); `Slide_Loop` (2.0 s, 4.48 m/s) slides lying down;
+  `Slide_Exit` (0.5 s, 2.0 m) gets up into a running pose. Each travels +z.
+- **The tumble and the get-ups:**
+  - `Tumble_Loop` (gap clip, 2.6 s, no root motion) is curled on its back with its centre where
+    the idle's is, so it rolls with the capsule.
+  - `LayToIdle` (1.53 s) and `KipUp` (1.17 s) start flat on the back (head at −0.89 m, feet at
+    +0.56 m on z), stand up facing +z (towards the feet), and have no root motion.
+  - `GetUp_Front` (gap clip, 2.8 s) starts face down (head at +1.52 m, feet at +0.1 m) and stands
+    facing +z (where the head was), its root going 1.15 m forward, so with `inPlace` the visual
+    would slide back 1 m as it stands.
+  - `Hit_Knockback` (knocked onto the back, 3 m backward) is a hit, so p386 or later, not here.
+- **The controller** (`Tumble.ts`, `Locomotion.ts`' `deriveLocomotionState`):
+  - **What tumbles:** a landing at 9 m/s or more (`tumblingGroundSpeedThreshold`), or hitting a
+    wall at 6 m/s horizontally.
+  - **The tumble:** at least 2.2 s, until the body has calmed down.
+  - **`GET_UP`:** an uprighting torque eased in over `gettingUpDuration` (1 s), then
+    `setRotation` upright, keeping the yaw (`'YXZ'`).
+  - **The yaw it gets up with:** righting the body the shortest way faces it towards its feet from
+    its back and towards its head from its front, as the get-up clips stand. Section 1 checks the
+    torque's path against that.
+  - **What the other states are:** `SLIDE` is grounded on ground too steep to walk, or faster than
+    the character moves by itself. `LAND` is pushed only after `JUMP` or `FALL`. `FALL` comes
+    after `fallStateDelay`.
+- **What the graph lacks:**
+  - **Starting mid-clip:** no AnimState starts its clip anywhere but 0.
+  - **Functions in conditions:** none, so the starts' angle isn't wrapped (Phase 2's known limit).
+  - **Expressions in values:** a layer's or a modifier's `weight` and an AnimState's `speed` take
+    a Fact's or Var's name, not an expression.
+  - **Tilting the visual:** the presentation's drift is a translation and a yaw only, so it can't
+    take a tilt out (the get-up), lay the visual on a slope (the slide) or lean it (Phase 4's
+    crouch).
+  - **Facing the velocity:** no yaw mode turns the visual towards the body's velocity (a slide
+    downhill while facing elsewhere).
+
+Decisions (2026-12-13):
+
+- **L22. Landings by an additive dip** (L4 refined by the clips). Every landing under the hard line
+  plays `Jump_Land` from its contact on an additive `impact` layer, its reference the clip's
+  standing end. It plays over whatever the base layer plays (idle, the move Phrase, a start), at a
+  weight from the landing's speed: a hop dips a few cm, a fall squats.
+  - **Past the hard line** (section 1 sets it, between a flat jump's landing speed and the 9 m/s
+    tumble) the landing is full body: `Jump_Land` standing or slow, `Roll` when moving
+    (`distance: 'START'`, `yaw: 'TRAVEL'`).
+  - **Past 9 m/s** the controller tumbles, and the tumble's row wins.
+  - **The dip's notifies:** under 0.5 of weight it tells none, so a landing's sound hears
+    `character.stepEvent`'s `LAND`.
+- **L23. Functions and value expressions in the graph.**
+  - **Functions:** conditions get `abs`, `min`, `max`, `clamp` and `wrapAngle` (to ±π). The
+    toolkit graph's starts then read `wrapAngle(intentAngle - yawDrift)`, which ends Phase 2's
+    known limit.
+  - **Expressions:** a layer's and a modifier's `weight` and an AnimState's `speed` take an
+    expression where they took a Fact's or Var's name. A bare name stays a slot read, at no new
+    cost.
+- **L24. `startPhase`.** An AnimState's clip (also a Phrase start's or stop's) starts at this phase
+  (0-1) at every entry, a self-transition's included. It's a seek, so the notifies before it aren't
+  told. The take-offs start from their take-off frame and the landing from its contact.
+- **L25. `yaw: 'TRAVEL'`.** The visual turns so its clips' travel direction (`directionX` / `Z`)
+  lies along the root's ground velocity, eased at `drift.yawRate`. Under 0.5 m/s it holds. The
+  slide and the roll use it, whichever way the body goes.
+- **L26. The drift's tilt.** The presentation's drift gets a rotation, applied about the root's
+  origin with the mount's yaw after it. An AnimState's `tilt` is `'BODY'` (the default),
+  `'UPRIGHT'` or `'GROUND'`, base layer only:
+  - **`'UPRIGHT'`** (the get-ups):
+    - **The rotation:** the root's tilt is taken out by the shortest rotation that rights it. The
+      visual stands upright, facing the yaw the root will have when it rights itself that way.
+    - **The place:** the visual's origin is on the ground under the root. For a character that
+      ground is the tilted capsule's lowest point, from its config's `height` and `radius`, read
+      by key as the mount reads `height`.
+    - **The clip's root path** is played into that place, so the visual lands on the root at the
+      clip's end.
+    - **The blends:** it's blended in from the visual's pose at the entry over the entering row's
+      duration, and back over the leaving row's.
+  - **`'GROUND'`** (the slide): the visual's up turns to the ground's normal (the character's
+    `groundNormal`), with its origin on the slope under the capsule (from `radius`).
+  - **Phase 4:** the crouch's lean (L6) is a third use of the same rotation.
+- **L27. The get-up's side.** The character's source gets two Facts, read from the instance root's
+  shown world matrix (as the drift reads its yaw):
+  - **`faceUp`:** the body's forward's up component, −1 face down to 1 face up. Face down plays
+    `GetUp_Front`; otherwise `LayToIdle`.
+  - **`bodyTilt`:** the body's up's angle from the world's, in radians.
+  - **`KipUp`:** left for a game to add as a variant.
+- **L28. The air states** (the toolkit graph):
+  - **Take-off:** `takeOff` (the trigger, read at the shown step) enters `Jump_Start_Running` over
+    2.5 m/s, otherwise `Jump_Start`. Each runs into `Jump_Loop` at its end, and a walk-off
+    (`locomotionState == 'FALL'`) enters `Jump_Loop` without a take-off.
+  - **`land`:** goes to the move Phrase or `idle` by `targetSpeed`, with the dip on, or to a hard
+    landing (L22).
+  - **The slide:** `SLIDE` past 0.1 s in the state plays a Phrase (`Slide_Start`, `Slide_Loop`,
+    `Slide_Exit`) with `yaw: 'TRAVEL'` and `tilt: 'GROUND'`.
+  - **The tumble:** `TUMBLE` plays `Tumble_Loop`, rolling with the body.
+  - **The get-up:** `GET_UP` plays a get-up by `faceUp`, `tilt: 'UPRIGHT'`, back to `idle` at its
+    end. A move cuts it (`targetSpeed`, once `GET_UP` is over) by inertialization.
+  - **Not here:** `Sprint_Enter` / `_Exit`, the hits (`Hit_*`) and `LiftAir_*`.
+
+Sections (2026-12-13), each stopped for review:
+
+1. **The air and the tumble measured, and the Facts** (engine; L27). A Rapier test on
+   `MAIN_THREAD` (the gym's ground and config; the showcase's `maxVelocity` 12 where it differs)
+   records:
+   - a standing and a running jump: the take-off's vertical speed and the step it leaves on,
+     `JUMP` → `FALL` (the apex), the air time and the height, the landing speed, and the `LAND`
+     event's step against `locomotionState`'s change;
+   - drops from 1, 2 and 4.5 m: the landing speed, and the tumble past 9 m/s;
+   - the tumble: how long it lasts, the body's tilt at `GET_UP`'s start, and the yaw it ends with
+     against the shortest righting's prediction (the get-up's visual yaw relies on it);
+   - a slide on a 50° ramp: entering and leaving `SLIDE`, and its speed.
+
+   The figures go into this plan; they set L22's hard line. `CharacterFacts.ts` gets `faceUp`
+   and `bodyTilt`. Tests on the test rig (a tilted root reads both).
+2. **The graph's new values** (engine; L23, L24):
+   - The functions in conditions (the parser, the postfix program, their errors).
+   - Value expressions for `weight` and `speed` (the types, the JSON schema, the compile).
+   - `startPhase` on an AnimState and on a Phrase's start and stop (the entry's seek, a
+     self-transition's restart, `ONCE` only).
+   - Tests: `AnimCondition.test.ts`, `AnimGraphCompile.test.ts`, `AnimationSchema.test.ts`, and a
+     runtime test of a seek telling no notifies before its phase.
+3. **The drift's travel and tilt** (engine; L25, L26):
+   - `PRESENTATION`'s drift rotation and `writePresentation` composing it.
+   - `yaw: 'TRAVEL'` and `tilt` (`'UPRIGHT'`, `'GROUND'`; the types, the schema, the compile; a
+     non-base layer's is an error).
+   - `RootDrift.ts`: the shortest righting, the ground under a tilted capsule, the clip's root
+     path into the place, and the blends in and out.
+   - The mount's reading of `radius`, and `groundNormal` from the character's source.
+   - The Animation section's Drift row (the tilt).
+   - Tests on the test rig, which gets a lying-to-standing clip: `UPRIGHT` holds the visual upright
+     while the root rights itself and lands on the root at the clip's end; `GROUND` lays it on a
+     slope's normal; `TRAVEL` turns it towards the velocity.
+4. **The toolkit graph's air, landings, slides, tumble and get-ups** (data; L22, L28):
+   - **The build table's new slots:** `jumpStart`, `jumpStartRunning`, `jumpLoop`, `jumpLand`,
+     `roll`, `slideStart` / `Loop` / `Exit`, `tumbleLoop`, `getUpFront`, `getUpBack`.
+   - **Their notifies:** `findSyncMarkers.ts --notifies --roles` where its heuristic works, the
+     landings' contacts and the get-ups' steps by hand, checked against the MPFB copies, in both
+     sets.
+   - **The take-offs' and the landing's `startPhase`** from the clips' frames.
+   - **The graph:** the AnimStates, the rows, the `impact` layer.
+   - **The test:** both sets' slots, and the rows on values (the take-offs by speed, the hard
+     line, the get-up by `faceUp`, the tumble winning).
+5. **The showcase's row and the checks:**
+   - **The locomotion row's script:**
+     - Standing and running jumps (walk, jog, sprint).
+     - A walk off a ledge (a raised block in the row).
+     - Drops onto flat ground at a soft, a hard and a tumbling speed, standing and moving
+       (lifted by a teleport in the step system, a physics write at the step).
+     - A slide down a steep ramp block.
+     - Get-ups face up and face down (the lying side forced if the tumbles don't give both).
+   - **The labels** show the AnimState and the tilt.
+   - **Tuned by eye:** the hard line, the dip's weight, the get-ups' rate, the `startPhase`s.
+   - **The checks:**
+     - A log of each copy's AnimState over a whole loop, in the Windows Chrome, as Phase 2's.
+     - The row's scene runner variant, and `yarn test`.
+     - `yarn verify:scenes --only animationShowcase,exampleEvents,thirdPersonGymScene` (the path
+       hashes unchanged but the row's).
+     - `yarn sbp` and `yarn verify:baselines`.
+   - **The docs:** the Animation CLAUDE.md (the drift's tilt and travel, `startPhase`, the
+     functions and expressions, the check) and the character source's Facts.
+
+As built (section 1, 2026-12-13):
+
+- **Measured** (`AirMotionRapier.test.ts`, the dynamic controller's folder: the gym's ground,
+  friction 2, the gym's config; every character on one world, apart). Each figure is a check:
+  - **The jumps:** the jump leaves at 5.03 m/s in the step it's read. Its apex is 31 steps on
+    (0.52 s), 1.28 m up, and it lands 62 steps on (1.03 s) at 4.95 m/s, `IDLE` in that step. A
+    running jump has the same air at the run's 5.55 m/s (8.3 m on) and lands into `RUN`.
+  - **The drops:** 1, 2, 3 and 4 m land at 4.25, 6.21, 7.68 and 8.83 m/s, none tumbling; a 5.5 m
+    drop lands at 10.46 and tumbles.
+  - **The tumble:** `TUMBLE` 2.25-2.33 s, then `GET_UP` exactly 60 steps (1 s), lying 86-91° from
+    upright. The four tumblers lay on their back, front and either side (`faceUp` 0.94, -0.83,
+    -0.30, 0.22).
+  - **The get-up's yaw:** the body ends within 0.42° of the shortest righting's yaw read at
+    `GET_UP`'s start, so L26's `UPRIGHT` can face the visual where the body will end.
+  - **The slide:** on a 50° ramp 6 m high the body bounces down the face, so `SLIDE` comes and
+    goes. The states run `FALL`×17 `SLIDE`×9 `IDLE`×6 `FALL`×5 `SLIDE`×17 `IDLE`×1 `SLIDE`×3,
+    then `IDLE`, at up to 5.7 m/s. L28's slide must ride through those gaps: enter it on `SLIDE`
+    past 0.1 s, and leave only when the state has been something else for a while
+    (`locomotionStateTime` counts from each change).
+- **L22's hard line:** about 6.5 m/s, between a flat jump's 4.95 and the 9 m/s tumble (a drop of
+  about 2.2 m). Section 5 tunes it by eye.
+- **The Facts** (`CharacterFacts.ts`): `bodyTilt` (radians from upright) and `faceUp` (the body's
+  forward's up component), from the instance root's world matrix, its scale divided out.
+  - `writeCharacterFacts` takes the root.
+  - They're read only when the graph declares one.
+  - Tested in `CharacterFacts.test.ts`: upright, on its back scaled, face down through a parent,
+    on its side.
+  - The Hub's Animation page lists both in its table, and the Animation CLAUDE.md's character
+    source line has them.
+
+As built (section 2, 2026-12-13):
+
+- **The functions** (`AnimCondition.ts`): `abs`, `min`, `max`, `clamp` and `wrapAngle`.
+  - They're `ANIM_CONDITION_FUNCTIONS` with their argument counts, a `CALL` node in the tree, a
+    `,` token, and an opcode each.
+  - An unknown name, a wrong count or a missing `,` / `)` is an error at its column.
+  - `evaluateAnimValue` runs a program and leaves its result in `stack[0]`, the no-double-
+    across-a-call rule. `evaluateCondition` shares the runner.
+- **The expressions** (`AnimGraphCompile.ts`' `numericValue`): a bare name (spaces trimmed) stays
+  its slot; anything else compiles into a slot of its own after the built-ins.
+  - The slot's kind is `ANIM_VALUE_KIND.EXPRESSION`, named by its source, not in `valueSlots`;
+    the graph lists them in `CompiledAnimGraph.expressions`.
+  - The runtime works them out in order right after the `TIMER`s, so every reader of a
+    `speedSlot` or `weightSlot` is unchanged.
+  - They read Facts, Vars and `yawDrift` (the last frame's). A layer's built-ins (`timeInState`,
+    `phase`, `syncMarker`) are a compile error there: they're written as its rows run.
+  - Beyond the plan, the modifiers take it for their `direction` too (`compileAnimModifiers`
+    gets `numericValue`).
+  - The Animation section's Facts and Vars lists leave them out.
+- **`startPhase`** (`CompiledAnimState.startPhase`; the definition types and the schema, under 1).
+  - **Where it applies:** a fresh entry and a self-transition start at it, and so does
+    `restartLayer` (a settle).
+  - **A fading-back AnimState** keeps its phase, and a synced landing (the source in the same
+    group) places it by the cycle instead.
+  - **Any loop mode**, not `ONCE` only: nothing needs the limit.
+  - **With a distance match** it's a compile error: the match places the clip's time.
+  - **In a Phrase,** the loop takes the AnimState's `startPhase`, and its starts and stops their
+    own (`listPhraseParts`).
+  - **The seek tells nothing:** the first advance's notify span starts at the phase, so the
+    notifies before it aren't told.
+- **The toolkit graph's starts** read `wrapAngle(intentAngle - yawDrift)`, which ends Phase 2's
+  known limit; `humanoidLocomotionGraph.test.ts` checks a move past ±π from the visual.
+- **Tests:** `AnimCondition.test.ts` (the functions, their errors, their stack),
+  `AnimGraphCompile.test.ts` (the expressions' slots and order, a bare name, the refused
+  built-ins; `startPhase` per part, its problems), `AnimGraphRuntime.test.ts` (a seek, its
+  notifies, a self-transition's restart; an expression worked out each frame) and
+  `AnimationSchema.test.ts`.
+- **Docs:** the Animation CLAUDE.md (conditions, the expressions, the definition's
+  `startPhase`). The Hub's Animation page has them too, ahead of Phase 6, since its text listed
+  the operators and said a `speed` or `weight` is a name. `AnimGraphCompile.ts`' header says why
+  it's over the size standard.
+
+As built (section 3, 2026-12-13):
+
+- **The presentation's tilt:** `PRESENTATION.TILT_X`-`TILT_W` (`PRESENTATION_COUNT` 13; a new
+  presentation's `TILT_W` 1), applied about the root's origin.
+  - `writePresentation` puts the meshes at the drift's move + the tilt × the mount's place,
+    turned by the tilt × the mount's and the drift's yaws.
+  - The tilt owns `DRIFT_X`-`DRIFT_Z` for now; Phase 4's stairs smoothing will share them.
+- **`RootTilt.ts`** (import-free, its maths in module scratch arrays):
+  - **What it keeps:** the target (a rotation and a place in the root's space), its weight and
+    its rate, in `DRIFT`'s new slots (`DRIFT_COUNT` 12).
+  - **When it runs:** after the base layer's rows and sample, not beside `updateDrift` as
+    planned. A get-up's row then tilts the visual in its own frame, and reads its clip's time as
+    sampled. The yaw (`updateDrift`) still runs before the rows, since they read `yawDrift`.
+  - **`UPRIGHT`:** the tilt Q⁻¹ R Q.
+    - **The ground:** the capsule's lowest point, (half − radius) |cos tilt| + radius under the
+      centre.
+    - **The clip's path:** its root path from its end (`ClipRootMotion.offsetsX` / `Z`, new: each
+      key's ground position from the first; `readRootOffsetX` / `Z`), turned as the visual and
+      scaled.
+  - **`GROUND`:** the shortest rotation from up to the ground's normal in the root's space, the
+    origin at the capsule's contact.
+  - **The blend:** `DRIFT.TILT_RATE` is 1 / the base layer's last switch's duration, set in
+    `enterState`; a settle and a 0 s switch snap. The tilt is nlerped from none, and the place
+    lerped from the mount's. Blending out keeps the last target.
+  - **The two tilts switching directly** (an `UPRIGHT` straight to a `GROUND`) jump. Not needed
+    by the graph.
+- **The character source's numbers:** `CHARACTER_FACT_NUMBER` gets `NORMAL_X`-`Z`,
+  `HALF_HEIGHT` and `RADIUS` (the config's, by key) and `VELOCITY_X` / `Z` (`relVelocity`).
+  - They're written each evaluation, for the drift.
+  - Without a character, `UPRIGHT` takes the mount's height and no radius, `GROUND` takes up,
+    and `TRAVEL` counts as `BODY`.
+- **`TRAVEL`** (`RootDrift.ts`): it eases at `yawRate` toward the velocity's yaw (as a turn of
+  +z) less the body's, the mount's and the main clip's travel's (`atan2(directionX,
+  directionZ)`). Under 0.5 m/s it holds the visual's world yaw.
+- **The definition:** `AnimStateDef.tilt` and `AnimTiltMode` (a Phrase's parts take the
+  Phrase's: no per-part tilt), `'TRAVEL'` in `AnimYawMode`, both in the schema.
+  - In the compile: `ANIM_TILT`, `CompiledAnimState.tilt`, `usesTilt` (a tilt also sets
+    `usesDrift`), and a non-base layer's `tilt` is an error.
+- **The debugger:** the Animation section's Drift row adds "tilt UPRIGHT 86.0° × 0.60" (the
+  view copies the drift's slots).
+- **Tests:** `RootTilt.test.ts`, on a stub character (height 1.6, radius 0.5), the test
+  character's `halt` as the get-up's root path:
+  - `BODY` tilting with the body.
+  - `UPRIGHT` on its back (the body righting meanwhile, the ground at the capsule's lowest
+    point, the path landing on it) and on its front.
+  - `GROUND` on a 30° slope, and the blends in and out.
+  - `TRAVEL` turning 90° at 90°/s and holding when slow.
+
+  The plan's lying-to-standing test clip wasn't needed: the maths doesn't read the pose. Also
+  `AnimGraphCompile.test.ts` and `AnimationSchema.test.ts`.
+- **Docs:** the Animation CLAUDE.md (the definition, The drift's `TRAVEL`, The tilt). The Hub's
+  yaw modes are Phase 6's, the tilt with them.
+
 ### Phase 4: Crouch and feet
 
 L6, and L5's foot locking and limited foot IK as pose modifiers.
@@ -793,3 +1092,8 @@ for p386, one branch).
    (L15).
 5. ~~Which of the gym's characters becomes the mannequin.~~ The player only, the capsule beside it
    (L17).
+6. ~~A fall loop.~~ Not now (the user, 2026-12-13): `Jump_Loop` serves the rise, the apex and the
+   fall; a `Fall_Loop` gap clip only if a long fall looks wrong in the row.
+7. ~~The get-up's length against the body's~~ (the controller's `GET_UP` 1 s, the clips 1.53 and
+   2.8 s). The clips at a rate tuned by eye (about 1.5×), a move cutting them (the user,
+   2026-12-13); no time match to the body.

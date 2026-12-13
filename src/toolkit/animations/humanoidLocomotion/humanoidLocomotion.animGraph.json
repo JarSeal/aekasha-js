@@ -65,7 +65,7 @@
               "start": [
                 {
                   "slot": "jogStartFwd",
-                  "when": "speed < 1 && targetSpeed >= 2.5 && intentAngle - yawDrift > -0.785 && intentAngle - yawDrift < 0.785",
+                  "when": "speed < 1 && targetSpeed >= 2.5 && wrapAngle(intentAngle - yawDrift) > -0.785 && wrapAngle(intentAngle - yawDrift) < 0.785",
                   "match": {
                     "distance": "START"
                   },
@@ -73,7 +73,7 @@
                 },
                 {
                   "slot": "jogStart90L",
-                  "when": "speed < 1 && targetSpeed >= 2.5 && turnsToMove && intentAngle - yawDrift >= 0.785 && intentAngle - yawDrift < 2.356",
+                  "when": "speed < 1 && targetSpeed >= 2.5 && turnsToMove && wrapAngle(intentAngle - yawDrift) >= 0.785 && wrapAngle(intentAngle - yawDrift) < 2.356",
                   "match": {
                     "distance": "START"
                   },
@@ -81,7 +81,7 @@
                 },
                 {
                   "slot": "jogStart90R",
-                  "when": "speed < 1 && targetSpeed >= 2.5 && turnsToMove && intentAngle - yawDrift <= -0.785 && intentAngle - yawDrift > -2.356",
+                  "when": "speed < 1 && targetSpeed >= 2.5 && turnsToMove && wrapAngle(intentAngle - yawDrift) <= -0.785 && wrapAngle(intentAngle - yawDrift) > -2.356",
                   "match": {
                     "distance": "START"
                   },
@@ -89,7 +89,7 @@
                 },
                 {
                   "slot": "jogStart180L",
-                  "when": "speed < 1 && targetSpeed >= 2.5 && turnsToMove && intentAngle - yawDrift >= 2.356",
+                  "when": "speed < 1 && targetSpeed >= 2.5 && turnsToMove && wrapAngle(intentAngle - yawDrift) >= 2.356",
                   "match": {
                     "distance": "START"
                   },
@@ -97,7 +97,7 @@
                 },
                 {
                   "slot": "jogStart180R",
-                  "when": "speed < 1 && targetSpeed >= 2.5 && turnsToMove && intentAngle - yawDrift <= -2.356",
+                  "when": "speed < 1 && targetSpeed >= 2.5 && turnsToMove && wrapAngle(intentAngle - yawDrift) <= -2.356",
                   "match": {
                     "distance": "START"
                   },
@@ -105,7 +105,7 @@
                 },
                 {
                   "slot": "walkStartFwd",
-                  "when": "speed < 1 && targetSpeed < 2.5 && intentAngle - yawDrift > -0.785 && intentAngle - yawDrift < 0.785",
+                  "when": "speed < 1 && targetSpeed < 2.5 && wrapAngle(intentAngle - yawDrift) > -0.785 && wrapAngle(intentAngle - yawDrift) < 0.785",
                   "match": {
                     "distance": "START"
                   },
@@ -113,7 +113,7 @@
                 },
                 {
                   "slot": "walkStart90L",
-                  "when": "speed < 1 && targetSpeed < 2.5 && turnsToMove && intentAngle - yawDrift >= 0.785 && intentAngle - yawDrift < 2.356",
+                  "when": "speed < 1 && targetSpeed < 2.5 && turnsToMove && wrapAngle(intentAngle - yawDrift) >= 0.785 && wrapAngle(intentAngle - yawDrift) < 2.356",
                   "match": {
                     "distance": "START"
                   },
@@ -121,7 +121,7 @@
                 },
                 {
                   "slot": "walkStart90R",
-                  "when": "speed < 1 && targetSpeed < 2.5 && turnsToMove && intentAngle - yawDrift <= -0.785 && intentAngle - yawDrift > -2.356",
+                  "when": "speed < 1 && targetSpeed < 2.5 && turnsToMove && wrapAngle(intentAngle - yawDrift) <= -0.785 && wrapAngle(intentAngle - yawDrift) > -2.356",
                   "match": {
                     "distance": "START"
                   },
@@ -129,7 +129,7 @@
                 },
                 {
                   "slot": "walkStart180L",
-                  "when": "speed < 1 && targetSpeed < 2.5 && turnsToMove && intentAngle - yawDrift >= 2.356",
+                  "when": "speed < 1 && targetSpeed < 2.5 && turnsToMove && wrapAngle(intentAngle - yawDrift) >= 2.356",
                   "match": {
                     "distance": "START"
                   },
@@ -137,7 +137,7 @@
                 },
                 {
                   "slot": "walkStart180R",
-                  "when": "speed < 1 && targetSpeed < 2.5 && turnsToMove && intentAngle - yawDrift <= -2.356",
+                  "when": "speed < 1 && targetSpeed < 2.5 && turnsToMove && wrapAngle(intentAngle - yawDrift) <= -2.356",
                   "match": {
                     "distance": "START"
                   },

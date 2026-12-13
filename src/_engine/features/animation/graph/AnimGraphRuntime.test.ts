@@ -609,3 +609,77 @@ describe('the speed match and the notifies of a blend', () => {
     unregisterClipNotifies({ importId: 'character', name: 'run' });
   });
 });
+
+// p385 L23, L24
+describe('a start phase and a speed expression', () => {
+  /** `takeOff` plays `jump` (the spine 0-60° over 1 s) from its middle, at a speed from `rate`;
+   * the trigger `go` enters it from idle, and again from itself */
+  const TAKE_OFF = defineAnimGraph({
+    facts: { go: { type: 'TRIGGER' }, rate: { type: 'NUMBER', default: 1 } },
+    layers: [
+      {
+        name: 'base',
+        entry: 'idle',
+        states: [
+          { name: 'idle', motion: { slot: 'idle' } },
+          {
+            name: 'takeOff',
+            motion: { slot: 'jump' },
+            loop: 'ONCE',
+            startPhase: 0.5,
+            speed: 'clamp(rate * 2, 0, 1)',
+          },
+        ],
+        transitions: [
+          { from: 'idle', to: 'takeOff', when: 'go', duration: 0 },
+          { from: 'takeOff', to: 'takeOff', when: 'go', duration: 0 },
+        ],
+      },
+    ],
+  });
+
+  test('enters at its start phase, a seek: the notifies before it untold, those after it told', async () => {
+    const told: string[] = [];
+    registerClipNotifies({ importId: 'character', name: 'jump' }, [
+      { name: 'crouch', time: 0.25 },
+      { name: 'leave', time: 0.7 },
+    ]);
+    const off = onAnimationNotify((event) => told.push(event.notify));
+    await attach(TAKE_OFF);
+    run(1);
+    setAnimationFact(entityId, 'go', true);
+    run(1, 0.1);
+    // Entered after the advance: shown at its start phase
+    expect(getAnimState(entityId, 'base')).toBe('takeOff');
+    expect(base().activePhases[0]).toBe(0.5);
+    expect(angle(SPINE)).toBeCloseTo(30, 4);
+    run(1, 0.25);
+    expect(base().activePhases[0]).toBeCloseTo(0.75, 9);
+    expect(told).toEqual(['leave']);
+    // Entered again from itself: from its start phase, not 0
+    setAnimationFact(entityId, 'go', true);
+    run(1, 0.1);
+    expect(base().activePhases[0]).toBe(0.5);
+    expect(angle(SPINE)).toBeCloseTo(30, 4);
+    expect(told).toEqual(['leave']);
+    off();
+    unregisterClipNotifies({ importId: 'character', name: 'jump' });
+  });
+
+  test("an expression's value is worked out each frame from the Facts", async () => {
+    await attach(TAKE_OFF);
+    run(1);
+    setAnimationFact(entityId, 'go', true);
+    run(1, 0.1);
+    // rate 1: clamped to 1
+    run(1, 0.2);
+    expect(base().activePhases[0]).toBeCloseTo(0.7, 9);
+    // rate 0.25: half speed from this frame on
+    setAnimationFact(entityId, 'rate', 0.25);
+    run(1, 0.2);
+    expect(base().activePhases[0]).toBeCloseTo(0.8, 9);
+    const graph = data.graph!.graph;
+    const slot = graph.expressions[0].slot;
+    expect(data.graph!.values[slot]).toBe(0.5);
+  });
+});

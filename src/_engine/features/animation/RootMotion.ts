@@ -38,6 +38,10 @@ export type ClipRootMotion = {
   readonly times: Float32Array;
   /** The ground path's length from the first key to each key. */
   readonly distances: Float32Array;
+  /** The ground position from the first key at each key (x, z: the root's place on the ground in
+   * the clip's space: a get-up's place, played into the visual's). */
+  readonly offsetsX: Float32Array;
+  readonly offsetsZ: Float32Array;
   /** The rotation track's key times, seconds from the clip's start (empty without one). */
   readonly yawTimes: Float32Array;
   /** The yaw from the first key to each key, unwrapped. */
@@ -64,6 +68,8 @@ const NONE: ClipRootMotion = {
   turnDistance: 0,
   times: EMPTY,
   distances: EMPTY,
+  offsetsX: EMPTY,
+  offsetsZ: EMPTY,
   yawTimes: EMPTY,
   yaws: EMPTY,
 };
@@ -121,6 +127,8 @@ const readMotion = (buffer: ArrayBuffer, rig: AnimationRig): ClipRootMotion => {
   );
   let times = EMPTY;
   let distances = EMPTY;
+  let offsetsX = EMPTY;
+  let offsetsZ = EMPTY;
   let directionX = 0;
   let directionZ = 0;
   let distance = 0;
@@ -132,7 +140,11 @@ const readMotion = (buffer: ArrayBuffer, rig: AnimationRig): ClipRootMotion => {
     const count = translation.times.length;
     times = Float32Array.from(translation.times, (time) => time - start);
     distances = new Float32Array(count);
+    offsetsX = new Float32Array(count);
+    offsetsZ = new Float32Array(count);
     for (let k = 1; k < count; k++) {
+      offsetsX[k] = values[k * 3] - values[0];
+      offsetsZ[k] = values[k * 3 + 2] - values[2];
       const dx = values[k * 3] - values[(k - 1) * 3];
       const dz = values[k * 3 + 2] - values[(k - 1) * 3 + 2];
       distance += Math.sqrt(dx * dx + dz * dz);
@@ -193,6 +205,8 @@ const readMotion = (buffer: ArrayBuffer, rig: AnimationRig): ClipRootMotion => {
     turnDistance,
     times,
     distances,
+    offsetsX,
+    offsetsZ,
     yawTimes,
     yaws,
   };
@@ -249,6 +263,20 @@ const readCurve = (times: Float32Array, values: Float32Array) => {
  */
 export const readRootDistance = (motion: ClipRootMotion) =>
   readCurve(motion.times, motion.distances);
+
+/**
+ * The root's ground position's x from the clip's start to the time in `rootValue[0]` (seconds),
+ * into it.
+ * @internal
+ */
+export const readRootOffsetX = (motion: ClipRootMotion) => readCurve(motion.times, motion.offsetsX);
+
+/**
+ * The root's ground position's z from the clip's start to the time in `rootValue[0]` (seconds),
+ * into it.
+ * @internal
+ */
+export const readRootOffsetZ = (motion: ClipRootMotion) => readCurve(motion.times, motion.offsetsZ);
 
 /**
  * The root's yaw from the clip's start to the time in `rootValue[0]` (seconds), into it.

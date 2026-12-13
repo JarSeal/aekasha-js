@@ -55,7 +55,7 @@ import {
   resolvePose,
 } from '../PoseBlend';
 import type * as THREE from 'three/webgpu';
-import { evaluateCondition } from './AnimCondition';
+import { evaluateAnimValue, evaluateCondition } from './AnimCondition';
 import {
   ANIM_MOTION,
   ANIM_TRANSITION_KIND,
@@ -67,6 +67,7 @@ import {
 import {
   ACTIVE_STATES,
   DISTANCE_MATCH_COUNT,
+  DRIFT,
   DRIFT_COUNT,
   LAYER_VALUE,
   LAYER_VALUE_COUNT,
@@ -122,6 +123,7 @@ import {
 import { blendLayerPose, createLayerBlendScratch, LAYER_BLEND, LAYER_INPUT } from './PoseLayers';
 import { applyPoseModifiers, createPoseModifiers } from './PoseModifiers';
 import { readPlaybackYaw, resetDrift, updateDrift } from './RootDrift';
+import { updateTilt } from './RootTilt';
 import {
   advanceDistanceMatches,
   resetTravel,
@@ -414,7 +416,7 @@ const clearSwitches = (layer: AnimLayerInstance) => {
 const restartLayer = (instance: AnimGraphInstance, layer: AnimLayerInstance) => {
   layer.activeStates[0] = layer.layer.entry;
   layer.activeWeights[0] = 1;
-  layer.activePhases[0] = 0;
+  layer.activePhases[0] = layer.layer.states[layer.layer.entry].startPhase;
   layer.activeCount = 1;
   layer.values[LAYER_VALUE.FADE_RATE] = 0;
   layer.lastRow = -1;
@@ -482,10 +484,14 @@ const enterState = (
   } else if (k >= 0) {
     // The current one again: from its start
     weight = activeWeights[k];
+    phase = states[stateIndex].startPhase;
     removeActive(layer, k);
-  } else if (layer.activeCount === ACTIVE_STATES) {
-    activeWeights[1] += activeWeights[0];
-    removeActive(layer, 0);
+  } else {
+    phase = states[stateIndex].startPhase;
+    if (layer.activeCount === ACTIVE_STATES) {
+      activeWeights[1] += activeWeights[0];
+      removeActive(layer, 0);
+    }
   }
   const top = layer.activeCount++;
   activeStates[top] = stateIndex;
@@ -502,6 +508,10 @@ const enterState = (
     layer.values[LAYER_VALUE.FADE_RATE] = 0;
   }
   if (duration > 0 && !isCrossfade) requestSwitch(layer, kind);
+  // The drift's tilt blends over the base layer's switch
+  if (layer === instance.layers[0]) {
+    instance.drift[DRIFT.TILT_RATE] = duration > 0 ? 1 / duration : Infinity;
+  }
   startState(instance, layer, stateIndex, !isFadingOut);
   if (k < 0 && sourceGroup >= 0 && states[stateIndex].syncGroup === sourceGroup) {
     syncNumbers[SYNC_NUMBER.POSITION] = sourcePosition;
@@ -788,9 +798,16 @@ const evaluate: AnimGraphRuntime['evaluate'] = (
   const { character } = instance;
   if (character) {
     character.numbers[CHARACTER_FACT_NUMBER.DELTA] = dt;
-    writeCharacterFacts(character, values, world, isSettling);
+    writeCharacterFacts(character, values, world, data.root, isSettling);
   }
   for (let i = 0; i < timerSlots.length; i++) values[timerSlots[i]] += dt;
+  // The values' expressions, from this frame's Facts and Vars
+  const { expressions } = graph;
+  for (let i = 0; i < expressions.length; i++) {
+    const expression = expressions[i];
+    evaluateAnimValue(expression.program, values, instance.stack);
+    values[expression.slot] = instance.stack[0];
+  }
 
   instance.needsSettle = false;
   if (isSettling && graph.usesDrift) resetDrift(data, instance);
@@ -812,6 +829,8 @@ const evaluate: AnimGraphRuntime['evaluate'] = (
     if (l === 0 || getLayerWeight(instance, layer) > 0) {
       sampleLayer(data, instance, layer, l === 0);
       finishLayerPose(layer, isSettling);
+      // The tilt by the AnimState its rows left, its clip's time as sampled
+      if (l === 0 && graph.usesTilt) updateTilt(data, instance);
     } else if (layer.values[LAYER_VALUE.HISTORY] > 0) {
       // Not shown: its next pose is shown as sampled
       clearSwitches(layer);

@@ -30,8 +30,13 @@ const name = (description: string) => z.string().min(1).describe(description);
 const seconds = (description: string) => z.number().nonnegative().describe(description);
 const TRANSITION_KINDS = ['CROSSFADE', 'INERTIALIZE', 'FROZEN'] as const;
 const kind = (description: string) => z.enum(TRANSITION_KINDS).optional().describe(description);
-const YAW_MODES = ['BODY', 'HOLD', 'CLIP'] as const;
+const YAW_MODES = ['BODY', 'HOLD', 'CLIP', 'TRAVEL'] as const;
 const yawMode = (description: string) => z.enum(YAW_MODES).optional().describe(description);
+// p385 L26
+const TILT_MODES = ['BODY', 'UPRIGHT', 'GROUND'] as const;
+// p385 L24
+const startPhase = (description: string) =>
+  z.number().min(0).lt(1).optional().describe(description);
 
 /** A Fact's type and default (`AnimFactDef`) */
 const AnimFactSchema = z
@@ -222,6 +227,10 @@ const PHRASE_START_SHAPE = {
     .min(0)
     .optional()
     .describe('The phase it goes on into the loop at, 0-1 (default 1: its end).'),
+  /** The phase its clip starts at (default 0). */
+  startPhase: startPhase(
+    'The phase its clip starts at, 0 to under 1 (default 0): a seek, its notifies before it not told.'
+  ),
   /** How the visual's yaw follows the body's in it. */
   yaw: yawMode(
     "How the visual's yaw follows the body's in it (default: the Phrase's AnimState's)."
@@ -255,6 +264,10 @@ const PHRASE_STOP_SHAPE = {
     .min(0)
     .optional()
     .describe('The phase it goes on into then at, 0-1 (default 1: its end).'),
+  /** The phase its clip starts at (default 0). */
+  startPhase: startPhase(
+    'The phase its clip starts at, 0 to under 1 (default 0): a seek, its notifies before it not told.'
+  ),
   /** How the visual's yaw follows the body's in it. */
   yaw: yawMode(
     "How the visual's yaw follows the body's in it (default: the Phrase's AnimState's)."
@@ -306,11 +319,17 @@ const STATE_SHAPE = {
   name: name('Its name, unique in its layer (no ":").'),
   /** What it plays. */
   motion: AnimMotionSchema,
-  /** Its clips' speed: a number or a numeric Fact's or Var's name (default 1). */
+  /** Its clips' speed: a number, a numeric Fact's or Var's name, or an expression (default 1). */
   speed: z
     .union([z.number(), z.string().min(1)])
     .optional()
-    .describe("Its clips' speed: a number or a numeric Fact's or Var's name (default 1)."),
+    .describe(
+      "Its clips' speed: a number, a numeric Fact's or Var's name, or an expression over Facts and Vars ('max(speed / 4, 0.5)') (default 1)."
+    ),
+  /** The phase its clip starts at (default 0). */
+  startPhase: startPhase(
+    "The phase its clip starts at, 0 to under 1, at every entry but one fading back in (default 0): a seek, its notifies before it not told. A Phrase's loop starts there."
+  ),
   /** How its clips go on at their end (default `LOOP`). */
   loop: z
     .enum(['LOOP', 'PING_PONG', 'ONCE'])
@@ -333,8 +352,15 @@ const STATE_SHAPE = {
   ),
   /** How the visual's yaw follows the body's while it's the base layer's current AnimState. */
   yaw: yawMode(
-    "How the visual's yaw follows the body's while it's the base layer's current AnimState (default BODY): BODY eases the drift back, HOLD keeps the visual's yaw in the world (a turn in place), CLIP turns it to the body by its clip's root turn."
+    "How the visual's yaw follows the body's while it's the base layer's current AnimState (default BODY): BODY eases the drift back, HOLD keeps the visual's yaw in the world (a turn in place), CLIP turns it to the body by its clip's root turn, TRAVEL turns its clip's travel along the body's velocity (a slide)."
   ),
+  /** How the visual tilts against the body while it's the base layer's current AnimState. */
+  tilt: z
+    .enum(TILT_MODES)
+    .optional()
+    .describe(
+      "How the visual tilts against the body while it's the base layer's current AnimState (default BODY): BODY with the body, UPRIGHT upright on the ground under it (a get-up from lying), GROUND along the ground's normal (a slide)."
+    ),
 } satisfies Record<keyof AnimStateDef, z.ZodType>;
 
 const TRANSITION_SHAPE = {
@@ -395,11 +421,13 @@ const LAYER_SHAPE = {
     .describe(
       "Where its rotations blend: LOCAL (default) each bone's to its parent, MESH in the root's space."
     ),
-  /** Its weight: a number or a numeric Fact's or Var's name (default 1). */
+  /** Its weight: a number, a numeric Fact's or Var's name, or an expression (default 1). */
   weight: z
     .union([z.number().min(0).max(1), z.string().min(1)])
     .optional()
-    .describe("Its weight over the layers under it, 0-1: a number or a Fact's or Var's name."),
+    .describe(
+      "Its weight over the layers under it, 0-1: a number, a Fact's or Var's name, or an expression ('clamp(landSpeed / 9, 0, 1)')."
+    ),
   /** An additive layer's reference pose. */
   reference: z
     .union([
@@ -424,12 +452,12 @@ const LAYER_SHAPE = {
     .describe('Its Transition table: the rows tried by priority, then in order.'),
 } satisfies Record<keyof AnimLayerDef, z.ZodType>;
 
-/** A pose modifier's weight: a number or a Fact's or Var's name */
+/** A pose modifier's weight: a number, a Fact's or Var's name, or an expression */
 const modifierWeight = z
   .union([z.number().min(0).max(1), z.string().min(1)])
   .optional()
   .describe(
-    "How much of it applies, 0-1: a number or a numeric or boolean Fact's or Var's name (default 1; 0 skips it)."
+    "How much of it applies, 0-1: a number, a numeric or boolean Fact's or Var's name, or an expression (default 1; 0 skips it)."
   );
 
 const STRIDE_WARP_SHAPE = {

@@ -186,7 +186,10 @@ export type AnimationData = {
 /**
  * `AnimationPresentation.values`' slots: the mount (where the rig's origin sits in the root, its
  * turn about the root's y, positive left, and its uniform scale) and the drift over it (a move and
- * a turn the presentation adds frame to frame: a turn in place's lag, a step's smoothing).
+ * a turn the presentation adds frame to frame: a turn in place's lag, a step's smoothing), and the
+ * drift's tilt (a rotation about the root's origin, x, y, z, w: a get-up held upright, a slide laid
+ * on its slope). The meshes' place in the root is the drift's move + the tilt × the mount's
+ * place, turned by the tilt × the mount's and the drift's yaws.
  * @internal
  */
 export const PRESENTATION = {
@@ -199,7 +202,17 @@ export const PRESENTATION = {
   DRIFT_Y: 6,
   DRIFT_Z: 7,
   DRIFT_YAW: 8,
+  TILT_X: 9,
+  TILT_Y: 10,
+  TILT_Z: 11,
+  TILT_W: 12,
 } as const;
+
+/**
+ * How many slots `AnimationPresentation.values` has.
+ * @internal
+ */
+export const PRESENTATION_COUNT = PRESENTATION.TILT_W + 1;
 
 // p380 D6
 /**

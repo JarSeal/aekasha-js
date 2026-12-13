@@ -67,7 +67,13 @@ export type CompiledAnimChoice = { readonly candidates: readonly CompiledAnimCho
  * @internal
  */
 export const listPhraseParts = (state: AnimStateDef, phrase: AnimPhraseDef, path: string) => {
-  const shared = { name: state.name, speed: state.speed, sync: state.sync, match: state.match };
+  const shared = {
+    name: state.name,
+    speed: state.speed,
+    sync: state.sync,
+    match: state.match,
+    tilt: state.tilt,
+  };
   const parts: PhrasePart[] = [];
   (phrase.start ?? []).forEach((start, i) =>
     parts.push({
@@ -79,13 +85,21 @@ export const listPhraseParts = (state: AnimStateDef, phrase: AnimPhraseDef, path
         onEnter: state.onEnter,
         yaw: start.yaw ?? state.yaw,
         match: start.match ?? state.match,
+        startPhase: start.startPhase,
       },
       motionPath: `${path}.motion.phrase.start[${i}]`,
     })
   );
   parts.push({
     part: 'loop',
-    def: { ...shared, motion: phrase.loop, loop: 'LOOP', onEnter: state.onEnter, yaw: state.yaw },
+    def: {
+      ...shared,
+      motion: phrase.loop,
+      loop: 'LOOP',
+      onEnter: state.onEnter,
+      yaw: state.yaw,
+      startPhase: state.startPhase,
+    },
     motionPath: `${path}.motion.phrase.loop`,
   });
   (phrase.stop ?? []).forEach((stop, i) =>
@@ -97,6 +111,7 @@ export const listPhraseParts = (state: AnimStateDef, phrase: AnimPhraseDef, path
         loop: 'ONCE',
         yaw: stop.yaw ?? state.yaw,
         match: stop.match ?? state.match,
+        startPhase: stop.startPhase,
       },
       motionPath: `${path}.motion.phrase.stop[${i}]`,
     })

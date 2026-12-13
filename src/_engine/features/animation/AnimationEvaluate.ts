@@ -156,12 +156,29 @@ export const writePresentation = (data: AnimationData, world: ECSWorld) => {
   const presentation = data.presentation!;
   presentation.dirty = false;
   const { values } = presentation;
-  const x = values[PRESENTATION.X] + values[PRESENTATION.DRIFT_X];
-  const y = values[PRESENTATION.Y] + values[PRESENTATION.DRIFT_Y];
-  const z = values[PRESENTATION.Z] + values[PRESENTATION.DRIFT_Z];
+  // The tilt (a unit quaternion) turns the mount's place about the root's origin, then its yaw
+  const tx = values[PRESENTATION.TILT_X];
+  const ty = values[PRESENTATION.TILT_Y];
+  const tz = values[PRESENTATION.TILT_Z];
+  const tw = values[PRESENTATION.TILT_W];
+  const mx = values[PRESENTATION.X];
+  const my = values[PRESENTATION.Y];
+  const mz = values[PRESENTATION.Z];
+  // v + 2w (t × v) + 2 t × (t × v)
+  const cx = 2 * (ty * mz - tz * my);
+  const cy = 2 * (tz * mx - tx * mz);
+  const cz = 2 * (tx * my - ty * mx);
+  const x = mx + tw * cx + (ty * cz - tz * cy) + values[PRESENTATION.DRIFT_X];
+  const y = my + tw * cy + (tz * cx - tx * cz) + values[PRESENTATION.DRIFT_Y];
+  const z = mz + tw * cz + (tx * cy - ty * cx) + values[PRESENTATION.DRIFT_Z];
   const half = (values[PRESENTATION.YAW] + values[PRESENTATION.DRIFT_YAW]) / 2;
-  const qy = Math.sin(half);
-  const qw = Math.cos(half);
+  const sy = Math.sin(half);
+  const cw = Math.cos(half);
+  // tilt × yaw
+  const qx = tx * cw - tz * sy;
+  const qy = ty * cw + tw * sy;
+  const qz = tz * cw + tx * sy;
+  const qw = tw * cw - ty * sy;
   const scale = values[PRESENTATION.SCALE];
   const store = world.getTypedTransformStore();
   const transforms = store ? null : world.getStorage(ComponentType.TRANSFORM);
@@ -171,13 +188,13 @@ export const writePresentation = (data: AnimationData, world: ECSWorld) => {
     const object = world.getComponent(entityId, ComponentType.OBJECT3D)?.value;
     if (!object) continue;
     object.position.set(x, y, z);
-    object.quaternion.set(0, qy, 0, qw);
+    object.quaternion.set(qx, qy, qz, qw);
     object.scale.set(scale, scale, scale);
     if (store) {
       const slot = store.getSlot(entityId);
       if (slot === -1) continue;
       store.setPosition(slot, x, y, z);
-      store.setQuaternion(slot, 0, qy, 0, qw);
+      store.setQuaternion(slot, qx, qy, qz, qw);
       store.setScale(slot, scale, scale, scale);
       continue;
     }

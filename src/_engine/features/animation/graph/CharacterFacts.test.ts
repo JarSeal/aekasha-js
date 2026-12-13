@@ -1,3 +1,4 @@
+import * as THREE from 'three/webgpu';
 import { afterEach, beforeEach, describe, expect, test } from 'vitest';
 import { ECSWorld } from '../../../kernel/ecs/ECS';
 import { setPresentationStepSource } from '../../../kernel/loop/PresentationClock';
@@ -43,6 +44,8 @@ const GRAPH = compileAnimGraph(
       stopDistance: { type: 'NUMBER' },
       targetSpeed: { type: 'NUMBER' },
       turnsToMove: { type: 'BOOL' },
+      bodyTilt: { type: 'NUMBER' },
+      faceUp: { type: 'NUMBER' },
       // Under a source's name with another type: left unfilled
       isRunning: { type: 'NUMBER', default: 7 },
       stance: { type: 'NUMBER', default: 3 },
@@ -72,6 +75,8 @@ const createState = () => ({
 });
 
 let state = createState();
+/** The instance's root: the shown body (a character's body faces +x) */
+let root = new THREE.Group();
 const character = (controllerState: object = state) =>
   ({
     id: 'hero',
@@ -106,12 +111,13 @@ beforeEach(() => {
 afterEach(() => {
   setPresentationStepSource(null);
   state = createState();
+  root = new THREE.Group();
   shown = null;
 });
 
 const read = (source: CharacterFactSource, values = GRAPH.initialValues.slice(), dt = 0.1) => {
   source.numbers[CHARACTER_FACT_NUMBER.DELTA] = dt;
-  writeCharacterFacts(source, values, world, false);
+  writeCharacterFacts(source, values, world, root, false);
   return values;
 };
 
@@ -203,6 +209,32 @@ describe("the character's fact source", () => {
     expect(valueOf(read(source), 'locomotionState')).toBe(-1);
   });
 
+  test("the body's tilt and its forward's up component, from the root's shown pose", () => {
+    const { source } = createCharacterFactSource(GRAPH, character());
+    let values = read(source);
+    expect(valueOf(values, 'bodyTilt')).toBe(0);
+    expect(valueOf(values, 'faceUp')).toBe(0);
+    // On its back: forward (+x) turned up, about z; scaled (the scale divided out)
+    root.rotation.set(0, 0, Math.PI / 2);
+    root.scale.setScalar(2);
+    values = read(source);
+    expect(valueOf(values, 'bodyTilt')).toBeCloseTo(Math.PI / 2);
+    expect(valueOf(values, 'faceUp')).toBeCloseTo(1);
+    // Face down, through a parent: the root's world pose counts
+    const parent = new THREE.Group();
+    parent.add(root);
+    parent.rotation.set(0, 0, -Math.PI);
+    values = read(source);
+    expect(valueOf(values, 'bodyTilt')).toBeCloseTo(Math.PI / 2);
+    expect(valueOf(values, 'faceUp')).toBeCloseTo(-1);
+    // On its side, tilted 60° about its forward: facing level
+    parent.rotation.set(0, 0, 0);
+    root.rotation.set(Math.PI / 3, 0, 0);
+    values = read(source);
+    expect(valueOf(values, 'bodyTilt')).toBeCloseTo(Math.PI / 3);
+    expect(valueOf(values, 'faceUp')).toBeCloseTo(0);
+  });
+
   test('the time in the locomotion state: from the shown step clock, else counted', () => {
     const { source } = createCharacterFactSource(GRAPH, character());
     // No clock: frames on the animation clock, from the change
@@ -256,7 +288,7 @@ describe("the character's fact source", () => {
 
     pushCharacterStepEvent(events, 'LAND', 31, -9, 'FALL');
     const settled = GRAPH.initialValues.slice();
-    writeCharacterFacts(source, settled, world, true);
+    writeCharacterFacts(source, settled, world, root, true);
     expect(valueOf(settled, 'land')).toBe(0);
     expect(source.numbers[CHARACTER_FACT_NUMBER.READ]).toBe(events.written);
   });

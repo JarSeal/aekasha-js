@@ -76,6 +76,11 @@ describe('the humanoid locomotion graph', () => {
     );
     // Against the visual, not the body: the visual lags 1 rad right, the move straight ahead
     expect(fire('idle', { ...STANDING, yawDrift: -1 })).toBe('move start: jogStart90L');
+    // Wrapped the short way round: a move 3 rad left of the body, the visual 1 rad right of it, is
+    // 2.28 rad right of the visual, not 4 rad left
+    expect(fire('idle', { ...STANDING, intentAngle: 3, yawDrift: -1 })).toBe(
+      'move start: jogStart90R'
+    );
     // A body that doesn't turn to its move (a tank's backward move, a strafe): the loop
     expect(fire('idle', { ...STANDING, intentAngle: 3, turnsToMove: false })).toBe('move loop');
     expect(fire('idle', { ...STANDING, intentForward: 1, turnsToMove: false })).toBe(

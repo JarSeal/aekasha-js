@@ -11,6 +11,12 @@
 //   the body at the clip's end whatever the clip's angle. Memoryless: an AnimState back from fading
 //   out, or landed mid-clip, goes on from where it is. A clip turning under MIN_TURN counts as
 //   `BODY`.
+// - `TRAVEL` (p385 L25): eases at `driftYawRate` toward the yaw that lays the heaviest clip's
+//   travel (its root's start to end, `ClipRootMotion.directionX` / `Z`, rig space: +z forward)
+//   along the character's ground velocity (`CHARACTER_FACT_NUMBER.VELOCITY_X` / `Z`); under
+//   MIN_TRAVEL_SPEED it holds, and without a character it's `BODY`. A visual's yaw in the world
+//   is the body's + the mount's + the drift's, so the drift is the velocity's yaw (as a turn of +z)
+//   less those and the clip's travel's.
 // It runs after the base layer's advance and before its rows, so a row reads this frame's
 // `yawDrift`, and the AnimState that played the frame's advance turns it (a turn clip reaching its
 // end turns the visual onto the body before its row leaves it).
@@ -25,10 +31,13 @@ import { PRESENTATION, type AnimationData, type ClipPlayback } from '../Animatio
 import { readRootYaw, rootValue } from '../RootMotion';
 import { ANIM_YAW } from './AnimGraphCompile';
 import { DRIFT, type AnimGraphInstance } from './AnimGraphSeam';
+import { CHARACTER_FACT_NUMBER } from './CharacterFacts';
 import { getMainClip, setPlaybackTime, SYNC_NUMBER, syncNumbers } from './SyncGroups';
 
 /** A clip whose root turns less than this (radians, 1°) has no turn to play into the drift */
 const MIN_TURN = Math.PI / 180;
+/** Under this ground speed (m/s) a `TRAVEL` AnimState's drift holds */
+const MIN_TRAVEL_SPEED = 0.5;
 const TWO_PI = 2 * Math.PI;
 
 /**
@@ -52,13 +61,33 @@ export const readPlaybackYaw = (playback: ClipPlayback) => {
  * @internal
  */
 export const resetDrift = (data: AnimationData, instance: AnimGraphInstance) => {
-  instance.drift.fill(0);
+  const { drift } = instance;
+  drift.fill(0);
+  // The tilt: none, its next switch at once (the settle's own switches are)
+  drift[DRIFT.TILT_W] = 1;
+  drift[DRIFT.TILT_RATE] = Infinity;
   instance.values[instance.graph.yawDriftSlot] = 0;
   const { presentation } = data;
-  if (presentation && presentation.values[PRESENTATION.DRIFT_YAW] !== 0) {
-    presentation.values[PRESENTATION.DRIFT_YAW] = 0;
-    presentation.dirty = true;
+  if (!presentation) return;
+  const { values } = presentation;
+  if (
+    values[PRESENTATION.DRIFT_YAW] === 0 &&
+    values[PRESENTATION.TILT_W] === 1 &&
+    values[PRESENTATION.DRIFT_X] === 0 &&
+    values[PRESENTATION.DRIFT_Y] === 0 &&
+    values[PRESENTATION.DRIFT_Z] === 0
+  ) {
+    return;
   }
+  values[PRESENTATION.DRIFT_YAW] = 0;
+  values[PRESENTATION.DRIFT_X] = 0;
+  values[PRESENTATION.DRIFT_Y] = 0;
+  values[PRESENTATION.DRIFT_Z] = 0;
+  values[PRESENTATION.TILT_X] = 0;
+  values[PRESENTATION.TILT_Y] = 0;
+  values[PRESENTATION.TILT_Z] = 0;
+  values[PRESENTATION.TILT_W] = 1;
+  presentation.dirty = true;
 };
 
 /**
@@ -114,6 +143,25 @@ export const updateDrift = (
       if (after < before) before = 0;
       yaw = before < 1 ? ((yaw - turned) * (1 - after)) / (1 - before) : 0;
     } else mode = ANIM_YAW.BODY;
+  }
+  if (mode === ANIM_YAW.TRAVEL) {
+    const numbers = instance.character?.numbers;
+    if (!numbers) mode = ANIM_YAW.BODY;
+    else {
+      const vx = numbers[CHARACTER_FACT_NUMBER.VELOCITY_X];
+      const vz = numbers[CHARACTER_FACT_NUMBER.VELOCITY_Z];
+      if (vx * vx + vz * vz >= MIN_TRAVEL_SPEED * MIN_TRAVEL_SPEED) {
+        const playbacks = base.playbacks[stateIndex];
+        const motion =
+          playbacks[playbacks.length > 1 ? getMainClip(base, stateIndex) : 0].rootMotion;
+        const travel = motion ? Math.atan2(motion.directionX, motion.directionZ) : 0;
+        const mount = data.presentation ? data.presentation.values[PRESENTATION.YAW] : 0;
+        let gap = Math.atan2(vx, vz) - bodyYaw - mount - travel - yaw;
+        gap -= TWO_PI * Math.floor((gap + Math.PI) / TWO_PI);
+        const step = graph.driftYawRate * syncNumbers[SYNC_NUMBER.DT];
+        yaw += gap > step ? step : gap < -step ? -step : gap;
+      } else yaw -= turned;
+    }
   }
   if (mode === ANIM_YAW.HOLD) {
     yaw -= turned;

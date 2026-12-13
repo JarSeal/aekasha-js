@@ -5,13 +5,17 @@
 import { PLAYBACK } from '../AnimationPlayer';
 import type { AnimationData } from '../AnimationTypes';
 import {
+  ANIM_TILT,
   ANIM_TRANSITION_KIND,
+  ANIM_YAW,
   type CompiledAnimLayer,
   type CompiledAnimTransition,
 } from '../graph/AnimGraphCompile';
 import {
   ACTIVE_STATES,
   ANIM_VALUE_KIND,
+  DRIFT,
+  DRIFT_COUNT,
   LAYER_VALUE,
   MODIFIER_VALUE,
   MODIFIER_VALUE_COUNT,
@@ -69,6 +73,8 @@ export type AnimationView = {
   readonly layers: AnimationLayerView[];
   /** The pose modifiers' last frames (`MODIFIER_VALUE_COUNT` each: `AnimModifierInstance.values`) */
   readonly modifierValues: Float64Array;
+  /** The drift's slots (`DRIFT`: the yaw, the tilt's weight and target) */
+  readonly drift: Float64Array;
   /** The clip player's playbacks: each one's clip, weight, time and duration */
   readonly playerNames: string[];
   playerWeights: Float64Array;
@@ -121,6 +127,7 @@ export const createAnimationView = (data: AnimationData): AnimationView => {
     values: new Float64Array(graph?.values.length ?? 0),
     layers: graph ? graph.layers.map(createLayerView) : [],
     modifierValues: new Float64Array((graph?.modifiers.length ?? 0) * MODIFIER_VALUE_COUNT),
+    drift: new Float64Array(DRIFT_COUNT),
     playerNames: [],
     playerWeights: new Float64Array(4),
     playerTimes: new Float64Array(4),
@@ -189,6 +196,7 @@ export const updateAnimationView = (view: AnimationView) => {
     graph.modifiers.forEach(({ values }, m) =>
       view.modifierValues.set(values, m * MODIFIER_VALUE_COUNT)
     );
+    view.drift.set(graph.drift);
     return;
   }
   const { playbacks } = data.player;
@@ -296,15 +304,25 @@ const formatTurn = (radians: number) => {
   return `${Math.abs(degrees).toFixed(1)}° ${degrees > 0 ? 'left' : 'right'}`;
 };
 
-const YAW_MODE_NAMES = ['BODY', 'HOLD', 'CLIP'];
+const YAW_MODE_NAMES = Object.keys(ANIM_YAW);
+const TILT_MODE_NAMES = Object.keys(ANIM_TILT);
 
 /** The drift as last read, the visual's yaw against the body's with the base layer's current
- * AnimState's yaw mode ("12.5° right · HOLD"; `yawDrift`) */
+ * AnimState's yaw mode ("12.5° right · HOLD"; `yawDrift`), and for a graph that tilts, the tilt:
+ * its mode, its target's angle and its weight ("tilt UPRIGHT 86.0° × 0.60") */
 export const formatDrift = (view: AnimationView) => {
   const { graph } = view.graph!;
   const base = view.layers[0];
-  const mode = base.count ? graph.layers[0].states[base.states[base.count - 1]].yaw : 0;
-  return `${formatTurn(view.values[graph.yawDriftSlot])} · ${YAW_MODE_NAMES[mode]}`;
+  const state = base.count ? graph.layers[0].states[base.states[base.count - 1]] : null;
+  const yaw = `${formatTurn(view.values[graph.yawDriftSlot])} · ${YAW_MODE_NAMES[state?.yaw ?? 0]}`;
+  if (!graph.usesTilt) return yaw;
+  const { drift } = view;
+  const weight = drift[DRIFT.TILT_WEIGHT];
+  if (!(weight > 0)) return `${yaw} · no tilt`;
+  const w = Math.min(Math.abs(drift[DRIFT.TILT_W]), 1);
+  const angle = (2 * Math.acos(w) * 180) / Math.PI;
+  const mode = TILT_MODE_NAMES[state?.tilt ?? 0];
+  return `${yaw} · tilt ${mode} ${angle.toFixed(1)}° × ${weight.toFixed(2)}`;
 };
 
 /** What a pose modifier did in the last frame read: a `STRIDE_WARP`'s "weight 1.00 · stride 1.32

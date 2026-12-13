@@ -36041,7 +36041,7 @@
                           "match": {
                             "distance": "START"
                           },
-                          "when": "speed < 1 && targetSpeed >= 2.5 && intentAngle - yawDrift > -0.785 && intentAngle - yawDrift < 0.785",
+                          "when": "speed < 1 && targetSpeed >= 2.5 && wrapAngle(intentAngle - yawDrift) > -0.785 && wrapAngle(intentAngle - yawDrift) < 0.785",
                           "yaw": "CLIP"
                         },
                         {
@@ -36049,7 +36049,7 @@
                           "match": {
                             "distance": "START"
                           },
-                          "when": "speed < 1 && targetSpeed >= 2.5 && turnsToMove && intentAngle - yawDrift >= 0.785 && intentAngle - yawDrift < 2.356",
+                          "when": "speed < 1 && targetSpeed >= 2.5 && turnsToMove && wrapAngle(intentAngle - yawDrift) >= 0.785 && wrapAngle(intentAngle - yawDrift) < 2.356",
                           "yaw": "CLIP"
                         },
                         {
@@ -36057,7 +36057,7 @@
                           "match": {
                             "distance": "START"
                           },
-                          "when": "speed < 1 && targetSpeed >= 2.5 && turnsToMove && intentAngle - yawDrift <= -0.785 && intentAngle - yawDrift > -2.356",
+                          "when": "speed < 1 && targetSpeed >= 2.5 && turnsToMove && wrapAngle(intentAngle - yawDrift) <= -0.785 && wrapAngle(intentAngle - yawDrift) > -2.356",
                           "yaw": "CLIP"
                         },
                         {
@@ -36065,7 +36065,7 @@
                           "match": {
                             "distance": "START"
                           },
-                          "when": "speed < 1 && targetSpeed >= 2.5 && turnsToMove && intentAngle - yawDrift >= 2.356",
+                          "when": "speed < 1 && targetSpeed >= 2.5 && turnsToMove && wrapAngle(intentAngle - yawDrift) >= 2.356",
                           "yaw": "CLIP"
                         },
                         {
@@ -36073,7 +36073,7 @@
                           "match": {
                             "distance": "START"
                           },
-                          "when": "speed < 1 && targetSpeed >= 2.5 && turnsToMove && intentAngle - yawDrift <= -2.356",
+                          "when": "speed < 1 && targetSpeed >= 2.5 && turnsToMove && wrapAngle(intentAngle - yawDrift) <= -2.356",
                           "yaw": "CLIP"
                         },
                         {
@@ -36081,7 +36081,7 @@
                           "match": {
                             "distance": "START"
                           },
-                          "when": "speed < 1 && targetSpeed < 2.5 && intentAngle - yawDrift > -0.785 && intentAngle - yawDrift < 0.785",
+                          "when": "speed < 1 && targetSpeed < 2.5 && wrapAngle(intentAngle - yawDrift) > -0.785 && wrapAngle(intentAngle - yawDrift) < 0.785",
                           "yaw": "CLIP"
                         },
                         {
@@ -36089,7 +36089,7 @@
                           "match": {
                             "distance": "START"
                           },
-                          "when": "speed < 1 && targetSpeed < 2.5 && turnsToMove && intentAngle - yawDrift >= 0.785 && intentAngle - yawDrift < 2.356",
+                          "when": "speed < 1 && targetSpeed < 2.5 && turnsToMove && wrapAngle(intentAngle - yawDrift) >= 0.785 && wrapAngle(intentAngle - yawDrift) < 2.356",
                           "yaw": "CLIP"
                         },
                         {
@@ -36097,7 +36097,7 @@
                           "match": {
                             "distance": "START"
                           },
-                          "when": "speed < 1 && targetSpeed < 2.5 && turnsToMove && intentAngle - yawDrift <= -0.785 && intentAngle - yawDrift > -2.356",
+                          "when": "speed < 1 && targetSpeed < 2.5 && turnsToMove && wrapAngle(intentAngle - yawDrift) <= -0.785 && wrapAngle(intentAngle - yawDrift) > -2.356",
                           "yaw": "CLIP"
                         },
                         {
@@ -36105,7 +36105,7 @@
                           "match": {
                             "distance": "START"
                           },
-                          "when": "speed < 1 && targetSpeed < 2.5 && turnsToMove && intentAngle - yawDrift >= 2.356",
+                          "when": "speed < 1 && targetSpeed < 2.5 && turnsToMove && wrapAngle(intentAngle - yawDrift) >= 2.356",
                           "yaw": "CLIP"
                         },
                         {
@@ -36113,7 +36113,7 @@
                           "match": {
                             "distance": "START"
                           },
-                          "when": "speed < 1 && targetSpeed < 2.5 && turnsToMove && intentAngle - yawDrift <= -2.356",
+                          "when": "speed < 1 && targetSpeed < 2.5 && turnsToMove && wrapAngle(intentAngle - yawDrift) <= -2.356",
                           "yaw": "CLIP"
                         }
                       ],
@@ -128548,7 +128548,7 @@
                       "match": {
                         "distance": "START"
                       },
-                      "when": "speed < 1 && targetSpeed >= 2.5 && intentAngle - yawDrift > -0.785 && intentAngle - yawDrift < 0.785",
+                      "when": "speed < 1 && targetSpeed >= 2.5 && wrapAngle(intentAngle - yawDrift) > -0.785 && wrapAngle(intentAngle - yawDrift) < 0.785",
                       "yaw": "CLIP"
                     },
                     {
@@ -128556,7 +128556,7 @@
                       "match": {
                         "distance": "START"
                       },
-                      "when": "speed < 1 && targetSpeed >= 2.5 && turnsToMove && intentAngle - yawDrift >= 0.785 && intentAngle - yawDrift < 2.356",
+                      "when": "speed < 1 && targetSpeed >= 2.5 && turnsToMove && wrapAngle(intentAngle - yawDrift) >= 0.785 && wrapAngle(intentAngle - yawDrift) < 2.356",
                       "yaw": "CLIP"
                     },
                     {
@@ -128564,7 +128564,7 @@
                       "match": {
                         "distance": "START"
                       },
-                      "when": "speed < 1 && targetSpeed >= 2.5 && turnsToMove && intentAngle - yawDrift <= -0.785 && intentAngle - yawDrift > -2.356",
+                      "when": "speed < 1 && targetSpeed >= 2.5 && turnsToMove && wrapAngle(intentAngle - yawDrift) <= -0.785 && wrapAngle(intentAngle - yawDrift) > -2.356",
                       "yaw": "CLIP"
                     },
                     {
@@ -128572,7 +128572,7 @@
                       "match": {
                         "distance": "START"
                       },
-                      "when": "speed < 1 && targetSpeed >= 2.5 && turnsToMove && intentAngle - yawDrift >= 2.356",
+                      "when": "speed < 1 && targetSpeed >= 2.5 && turnsToMove && wrapAngle(intentAngle - yawDrift) >= 2.356",
                       "yaw": "CLIP"
                     },
                     {
@@ -128580,7 +128580,7 @@
                       "match": {
                         "distance": "START"
                       },
-                      "when": "speed < 1 && targetSpeed >= 2.5 && turnsToMove && intentAngle - yawDrift <= -2.356",
+                      "when": "speed < 1 && targetSpeed >= 2.5 && turnsToMove && wrapAngle(intentAngle - yawDrift) <= -2.356",
                       "yaw": "CLIP"
                     },
                     {
@@ -128588,7 +128588,7 @@
                       "match": {
                         "distance": "START"
                       },
-                      "when": "speed < 1 && targetSpeed < 2.5 && intentAngle - yawDrift > -0.785 && intentAngle - yawDrift < 0.785",
+                      "when": "speed < 1 && targetSpeed < 2.5 && wrapAngle(intentAngle - yawDrift) > -0.785 && wrapAngle(intentAngle - yawDrift) < 0.785",
                       "yaw": "CLIP"
                     },
                     {
@@ -128596,7 +128596,7 @@
                       "match": {
                         "distance": "START"
                       },
-                      "when": "speed < 1 && targetSpeed < 2.5 && turnsToMove && intentAngle - yawDrift >= 0.785 && intentAngle - yawDrift < 2.356",
+                      "when": "speed < 1 && targetSpeed < 2.5 && turnsToMove && wrapAngle(intentAngle - yawDrift) >= 0.785 && wrapAngle(intentAngle - yawDrift) < 2.356",
                       "yaw": "CLIP"
                     },
                     {
@@ -128604,7 +128604,7 @@
                       "match": {
                         "distance": "START"
                       },
-                      "when": "speed < 1 && targetSpeed < 2.5 && turnsToMove && intentAngle - yawDrift <= -0.785 && intentAngle - yawDrift > -2.356",
+                      "when": "speed < 1 && targetSpeed < 2.5 && turnsToMove && wrapAngle(intentAngle - yawDrift) <= -0.785 && wrapAngle(intentAngle - yawDrift) > -2.356",
                       "yaw": "CLIP"
                     },
                     {
@@ -128612,7 +128612,7 @@
                       "match": {
                         "distance": "START"
                       },
-                      "when": "speed < 1 && targetSpeed < 2.5 && turnsToMove && intentAngle - yawDrift >= 2.356",
+                      "when": "speed < 1 && targetSpeed < 2.5 && turnsToMove && wrapAngle(intentAngle - yawDrift) >= 2.356",
                       "yaw": "CLIP"
                     },
                     {
@@ -128620,7 +128620,7 @@
                       "match": {
                         "distance": "START"
                       },
-                      "when": "speed < 1 && targetSpeed < 2.5 && turnsToMove && intentAngle - yawDrift <= -2.356",
+                      "when": "speed < 1 && targetSpeed < 2.5 && turnsToMove && wrapAngle(intentAngle - yawDrift) <= -2.356",
                       "yaw": "CLIP"
                     }
                   ],

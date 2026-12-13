@@ -1,7 +1,9 @@
 // A Transition table row's condition (p384 G9): a string over the graph's values (`speed > 0.2 &&
 // !isCrouching`, `locomotionState == 'JUMP'`), parsed once into a tree (kept for p387's editor)
 // and compiled into a postfix program over the value slots, which `evaluateCondition` runs each
-// frame on a preallocated stack: no closure, no allocation. Import-free.
+// frame on a preallocated stack: no closure, no allocation. The same language is a value's
+// expression (p385 L23: a layer's weight, an AnimState's speed), run by `evaluateAnimValue`, and
+// has the functions of `ANIM_CONDITION_FUNCTIONS`. Import-free.
 
 /**
  * A parsed condition. `at` is the column (1-based) its token starts at, for the compile's errors.
@@ -19,7 +21,29 @@ export type AnimConditionNode =
       left: AnimConditionNode;
       right: AnimConditionNode;
       at: number;
-    };
+    }
+  | { type: 'CALL'; name: AnimConditionFunction; args: AnimConditionNode[]; at: number };
+
+// p385 L23
+/**
+ * The functions a condition calls, each with its argument count: `abs(x)`, `min(a, b)`,
+ * `max(a, b)`, `clamp(x, min, max)` and `wrapAngle(x)` (radians into -π to π, the short way
+ * round: `wrapAngle(intentAngle - yawDrift)`).
+ * @internal
+ */
+export const ANIM_CONDITION_FUNCTIONS = {
+  abs: 1,
+  min: 2,
+  max: 2,
+  clamp: 3,
+  wrapAngle: 1,
+} as const;
+
+/**
+ * A function's name in a condition (see {@link ANIM_CONDITION_FUNCTIONS}).
+ * @internal
+ */
+export type AnimConditionFunction = keyof typeof ANIM_CONDITION_FUNCTIONS;
 
 /**
  * A binary operator of a condition.
@@ -81,7 +105,21 @@ const OP = {
   SUB: 13,
   MUL: 14,
   DIV: 15,
+  ABS: 16,
+  MIN: 17,
+  MAX: 18,
+  CLAMP: 19,
+  WRAP: 20,
 } as const;
+
+const FUNCTION_OPS: Record<AnimConditionFunction, number> = {
+  abs: OP.ABS,
+  min: OP.MIN,
+  max: OP.MAX,
+  clamp: OP.CLAMP,
+  wrapAngle: OP.WRAP,
+};
+const TWO_PI = Math.PI * 2;
 
 const BINARY_OPS: Record<AnimConditionBinaryOp, number> = {
   '||': OP.OR,
@@ -121,7 +159,24 @@ type Token =
   | { kind: 'OP'; op: string; at: number }
   | { kind: 'END'; at: number };
 
-const SYMBOLS = ['||', '&&', '==', '!=', '<=', '>=', '<', '>', '+', '-', '*', '/', '!', '(', ')'];
+const SYMBOLS = [
+  '||',
+  '&&',
+  '==',
+  '!=',
+  '<=',
+  '>=',
+  '<',
+  '>',
+  '+',
+  '-',
+  '*',
+  '/',
+  '!',
+  '(',
+  ')',
+  ',',
+];
 
 const fail = (source: string, at: number, message: string): never => {
   throw new AnimConditionError(`'${source}' at ${at}: ${message}`);
@@ -188,6 +243,8 @@ export const parseAnimCondition = (source: string): AnimConditionNode => {
       if (token.name === 'true' || token.name === 'false') {
         return { type: 'BOOL', value: token.name === 'true', at: token.at };
       }
+      const open = peek();
+      if (open.kind === 'OP' && open.op === '(') return parseCall(token.name, token.at);
       return { type: 'NAME', name: token.name, at: token.at };
     }
     if (token.kind === 'OP' && (token.op === '!' || token.op === '-')) {
@@ -202,6 +259,33 @@ export const parseAnimCondition = (source: string): AnimConditionNode => {
       return inner;
     }
     return fail(source, token.at, `unexpected ${describeToken(token)}`);
+  };
+
+  /** A function's call, its `(` next: its arguments, their count checked */
+  const parseCall = (name: string, at: number): AnimConditionNode => {
+    if (!Object.prototype.hasOwnProperty.call(ANIM_CONDITION_FUNCTIONS, name)) {
+      const names = Object.keys(ANIM_CONDITION_FUNCTIONS).join(', ');
+      return fail(source, at, `no function '${name}' (${names})`);
+    }
+    const fn = name as AnimConditionFunction;
+    index++;
+    const args: AnimConditionNode[] = [];
+    for (;;) {
+      args.push(parseBinary(0));
+      const next = tokens[index++];
+      if (next.kind === 'OP' && next.op === ',') continue;
+      if (next.kind === 'OP' && next.op === ')') break;
+      fail(source, next.at, `expected ',' or ')', found ${describeToken(next)}`);
+    }
+    const count = ANIM_CONDITION_FUNCTIONS[fn];
+    if (args.length !== count) {
+      fail(
+        source,
+        at,
+        `${fn} takes ${count} argument${count === 1 ? '' : 's'}, given ${args.length}`
+      );
+    }
+    return { type: 'CALL', name: fn, args, at };
   };
 
   // Precedence climbing: left-associative operators above `minPrecedence`
@@ -244,7 +328,8 @@ export const compileAnimCondition = (
   const push = (op: number, arg: number) => {
     ops.push(op, arg);
     if (op === OP.CONST || op === OP.SLOT) stackSize = Math.max(stackSize, ++depth);
-    else if (op !== OP.NOT && op !== OP.NEG) depth--;
+    else if (op === OP.CLAMP) depth -= 2;
+    else if (op !== OP.NOT && op !== OP.NEG && op !== OP.ABS && op !== OP.WRAP) depth--;
   };
   const pushConstant = (value: number) => {
     let index = constants.indexOf(value);
@@ -293,6 +378,10 @@ export const compileAnimCondition = (
         visit(node.operand);
         push(node.op === '!' ? OP.NOT : OP.NEG, 0);
         return;
+      case 'CALL':
+        for (const arg of node.args) visit(arg);
+        push(FUNCTION_OPS[node.name], 0);
+        return;
       case 'BINARY': {
         const { left, right, op } = node;
         const isEquality = op === '==' || op === '!=';
@@ -328,6 +417,26 @@ export const evaluateCondition = (
   values: Float64Array,
   stack: Float64Array
 ): boolean => {
+  runProgram(program, values, stack);
+  return stack[0] !== 0;
+};
+
+/**
+ * Runs a compiled expression on the graph's values into `stack[0]` (a value's result goes
+ * through the stack: a double returned from a call that isn't inlined is boxed).
+ * @internal
+ * @param stack scratch of at least the program's `stackSize`
+ */
+export const evaluateAnimValue = (
+  program: AnimConditionProgram,
+  values: Float64Array,
+  stack: Float64Array
+) => {
+  runProgram(program, values, stack);
+};
+
+/** Runs a program, its result left in `stack[0]` */
+const runProgram = (program: AnimConditionProgram, values: Float64Array, stack: Float64Array) => {
   const { ops, constants } = program;
   let top = -1;
   for (let i = 0; i < ops.length; i += 2) {
@@ -346,6 +455,22 @@ export const evaluateCondition = (
     }
     if (op === OP.NEG) {
       stack[top] = -stack[top];
+      continue;
+    }
+    if (op === OP.ABS) {
+      stack[top] = Math.abs(stack[top]);
+      continue;
+    }
+    if (op === OP.WRAP) {
+      const x = stack[top];
+      stack[top] = x - TWO_PI * Math.floor((x + Math.PI) / TWO_PI);
+      continue;
+    }
+    if (op === OP.CLAMP) {
+      const max = stack[top--];
+      const min = stack[top--];
+      const x = stack[top];
+      stack[top] = x < min ? min : x > max ? max : x;
       continue;
     }
     const b = stack[top--];
@@ -385,10 +510,15 @@ export const evaluateCondition = (
       case OP.MUL:
         result = a * b;
         break;
+      case OP.MIN:
+        result = a < b ? a : b;
+        break;
+      case OP.MAX:
+        result = a > b ? a : b;
+        break;
       default:
         result = a / b;
     }
     stack[top] = result;
   }
-  return stack[0] !== 0;
 };

@@ -3,7 +3,9 @@
 // slot (the Facts, the Vars, then the built-ins), each layer's rows are merged per AnimState with
 // the any-state rows and sorted by priority, the conditions are compiled (`AnimCondition.ts`), the
 // blend spaces triangulated (`BlendSpace.ts`) and the pose modifiers checked (p385 L12; they run
-// in `PoseModifiers.ts`). Cached per definition object. Import-free.
+// in `PoseModifiers.ts`). Cached per definition object. Import-free. Over the size standard
+// (about 860 lines): one compile whose parts share its closures (the problems, the slots, the
+// conditions); the Phrases' and the modifiers' parts are in their own files.
 import type { AnimationLoop } from '../AnimationTypes';
 import {
   AnimConditionError,
@@ -19,6 +21,7 @@ import type {
   AnimStateDef,
   AnimDistanceMatchKind,
   AnimTransitionDef,
+  AnimTiltMode,
   AnimYawMode,
   BoneMaskDef,
 } from './AnimGraphTypes';
@@ -46,7 +49,13 @@ export const ANIM_BUILTINS = ['timeInState', 'phase', 'syncMarker', 'yawDrift'] 
  * An AnimState's yaw mode (`AnimYawMode`), as a compiled AnimState holds it.
  * @internal
  */
-export const ANIM_YAW = { BODY: 0, HOLD: 1, CLIP: 2 } as const;
+export const ANIM_YAW = { BODY: 0, HOLD: 1, CLIP: 2, TRAVEL: 3 } as const;
+
+/**
+ * An AnimState's tilt mode (`AnimTiltMode`), as a compiled AnimState holds it.
+ * @internal
+ */
+export const ANIM_TILT = { BODY: 0, UPRIGHT: 1, GROUND: 2 } as const;
 
 /**
  * An AnimState's distance match (`AnimDistanceMatchKind`), as a compiled AnimState holds it: 0 for
@@ -118,6 +127,8 @@ export type CompiledAnimState = {
   /** Its speed, or the value slot it reads (-1: the number). */
   readonly speed: number;
   readonly speedSlot: number;
+  /** The phase a fresh entry starts its clips at. */
+  readonly startPhase: number;
   /** Its speed match's value slot (-1: none) and its playback rate's range (a distance match's
    * time's too). */
   readonly matchSlot: number;
@@ -135,6 +146,8 @@ export type CompiledAnimState = {
   readonly syncGroup: number;
   /** Its {@link ANIM_YAW} mode. */
   readonly yaw: number;
+  /** Its {@link ANIM_TILT} mode. */
+  readonly tilt: number;
 };
 
 /**
@@ -205,8 +218,11 @@ export type CompiledAnimGraph = {
   /** The drift's settings, radians: a `BODY` AnimState's ease (a second) and a `HOLD` one's most. */
   readonly driftYawRate: number;
   readonly driftMaxYaw: number;
-  /** Whether an AnimState gives a yaw mode (the instance then needs a presentation to show it). */
+  /** Whether an AnimState gives a yaw or tilt mode (the instance then needs a presentation to show
+   * it). */
   readonly usesDrift: boolean;
+  /** Whether an AnimState gives a tilt mode. */
+  readonly usesTilt: boolean;
   /** Whether an AnimState matches a distance (the instance then counts its root's path). */
   readonly usesDistance: boolean;
   readonly syncGroups: readonly CompiledSyncGroup[];
@@ -217,11 +233,26 @@ export type CompiledAnimGraph = {
   readonly layers: readonly CompiledAnimLayer[];
   /** The pose modifiers, in their order. */
   readonly modifiers: readonly CompiledAnimModifier[];
-  /** The deepest condition's stack. */
+  /** The values' expressions, each into its own slot, worked out in order once a frame. */
+  readonly expressions: readonly CompiledAnimExpression[];
+  /** The deepest condition's or expression's stack. */
   readonly stackSize: number;
 };
 
+// p385 L23
+/**
+ * A value's expression (a layer's weight, an AnimState's speed, a modifier's weight), compiled:
+ * the slot its result goes into.
+ * @internal
+ */
+export type CompiledAnimExpression = {
+  readonly slot: number;
+  readonly program: AnimConditionProgram;
+};
+
 const IDENTIFIER = /^[A-Za-z_][A-Za-z0-9_]*$/;
+/** The built-ins an expression can't read: a layer's, written as its rows run */
+const LAYER_BUILTINS = new Set<string>(['timeInState', 'phase', 'syncMarker']);
 const RESERVED = new Set<string>(['true', 'false', ...ANIM_BUILTINS]);
 const ROLES = new Set<string>(BONE_ROLES);
 // p385 L14
@@ -237,6 +268,7 @@ const DISTANCE_KINDS: Readonly<Record<AnimDistanceMatchKind, number>> = ANIM_DIS
 const DEFAULT_DRIFT_YAW_RATE = 180;
 const DEFAULT_DRIFT_MAX_YAW = 120;
 const YAW_MODES: Readonly<Record<AnimYawMode, number>> = ANIM_YAW;
+const TILT_MODES: Readonly<Record<AnimTiltMode, number>> = ANIM_TILT;
 const compiled = new WeakMap<AnimGraphDef, CompiledAnimGraph>();
 
 /** A layer's compiled AnimStates an AnimState of its definition became (a Phrase's parts) */
@@ -278,6 +310,7 @@ const compileGraph = (def: AnimGraphDef): CompiledAnimGraph => {
   const problem = (path: string, message: string) => problems.push(`${path}: ${message}`);
   // Set by an AnimState giving a yaw mode, or matching a distance
   let usesDrift = false;
+  let usesTilt = false;
   let usesDistance = false;
 
   // The values: Facts, Vars, built-ins
@@ -410,9 +443,9 @@ const compileGraph = (def: AnimGraphDef): CompiledAnimGraph => {
     const slot = valueSlots.get(name);
     return slot === undefined ? undefined : { slot, enumNames: enumNames[slot] ?? undefined };
   };
-  const compileCondition = (path: string, source: string) => {
+  const compileCondition = (path: string, source: string, resolve = resolveName) => {
     try {
-      const program = compileAnimCondition(source, parseAnimCondition(source), resolveName);
+      const program = compileAnimCondition(source, parseAnimCondition(source), resolve);
       stackSize = Math.max(stackSize, program.stackSize);
       return program;
     } catch (error) {
@@ -420,6 +453,25 @@ const compileGraph = (def: AnimGraphDef): CompiledAnimGraph => {
       problem(path, error.message);
       return null;
     }
+  };
+
+  // p385 L23
+  /** A value's slot: a bare name's (a numeric Fact's or Var's, as `numericSlot`), or an
+   * expression's own, which the frame works out before the layers run (-1 and a problem) */
+  const expressions: CompiledAnimExpression[] = [];
+  const numericValue = (path: string, source: string, allowBool: boolean) => {
+    if (IDENTIFIER.test(source.trim())) return numericSlot(path, source.trim(), allowBool);
+    const program = compileCondition(path, source, (name) =>
+      LAYER_BUILTINS.has(name) ? undefined : resolveName(name)
+    );
+    if (!program) return -1;
+    const slot = valueNames.length;
+    valueNames.push(source);
+    kinds.push(ANIM_VALUE_KIND.EXPRESSION);
+    enumNames.push(null);
+    initial.push(0);
+    expressions.push({ slot, program });
+    return slot;
   };
 
   /** An AnimState, or a Phrase's part (its motion's problems named by `motionPath`) */
@@ -482,7 +534,11 @@ const compileGraph = (def: AnimGraphDef): CompiledAnimGraph => {
       if (loop === 'PING_PONG') problem(`${path}.sync`, "a PING_PONG AnimState can't be synced");
     }
     const speed = state.speed ?? 1;
-    const speedSlot = typeof speed === 'string' ? numericSlot(`${path}.speed`, speed, false) : -1;
+    const speedSlot = typeof speed === 'string' ? numericValue(`${path}.speed`, speed, false) : -1;
+    const startPhase = state.startPhase ?? 0;
+    if (!(startPhase >= 0 && startPhase < 1)) {
+      problem(`${path}.startPhase`, 'a start phase is 0 to under 1');
+    }
     const { match } = state;
     const distance = match && 'distance' in match ? match : null;
     const matchSlot =
@@ -504,6 +560,9 @@ const compileGraph = (def: AnimGraphDef): CompiledAnimGraph => {
       }
       if ((state.loop ?? 'LOOP') !== 'ONCE') {
         problem(`${path}.match`, "a distance match's clip plays ONCE");
+      }
+      if (startPhase !== 0) {
+        problem(`${path}.startPhase`, "a distance match places its clip's time itself");
       }
       if (matchDistance === ANIM_DISTANCE.START) {
         if (distance.remaining !== undefined) {
@@ -532,6 +591,13 @@ const compileGraph = (def: AnimGraphDef): CompiledAnimGraph => {
       if (Object.prototype.hasOwnProperty.call(YAW_MODES, state.yaw)) yaw = YAW_MODES[state.yaw];
       else problem(`${path}.yaw`, `unknown yaw mode '${state.yaw}'`);
     }
+    let tilt: number = ANIM_TILT.BODY;
+    if (state.tilt !== undefined) {
+      if (state.tilt !== 'BODY') usesDrift = usesTilt = true;
+      if (Object.prototype.hasOwnProperty.call(TILT_MODES, state.tilt))
+        tilt = TILT_MODES[state.tilt];
+      else problem(`${path}.tilt`, `unknown tilt mode '${state.tilt}'`);
+    }
     return {
       name: state.name,
       part,
@@ -543,6 +609,7 @@ const compileGraph = (def: AnimGraphDef): CompiledAnimGraph => {
       ySlot,
       speed: typeof speed === 'number' ? speed : 1,
       speedSlot,
+      startPhase,
       matchSlot,
       matchMin,
       matchMax,
@@ -553,6 +620,7 @@ const compileGraph = (def: AnimGraphDef): CompiledAnimGraph => {
       onEnterValues: Float64Array.from(onEnterValues),
       syncGroup,
       yaw,
+      tilt,
     };
   };
 
@@ -631,7 +699,7 @@ const compileGraph = (def: AnimGraphDef): CompiledAnimGraph => {
   };
 
   // The pose modifiers (before the layers: a layer keeps its STRIDE_WARP)
-  const { modifiers, strideWarps } = compileAnimModifiers(def, numericSlot, problem);
+  const { modifiers, strideWarps } = compileAnimModifiers(def, numericValue, problem);
 
   const compileLayer = (layer: AnimLayerDef, l: number): CompiledAnimLayer => {
     const path = `layers[${l}]`;
@@ -644,7 +712,7 @@ const compileGraph = (def: AnimGraphDef): CompiledAnimGraph => {
     }
     const weight = layer.weight ?? 1;
     const weightSlot =
-      typeof weight === 'string' ? numericSlot(`${path}.weight`, weight, true) : -1;
+      typeof weight === 'string' ? numericValue(`${path}.weight`, weight, true) : -1;
     let referenceSlot = -1;
     let referenceTime = 0;
     if (layer.reference !== undefined && layer.reference !== 'REST') {
@@ -700,6 +768,9 @@ const compileGraph = (def: AnimGraphDef): CompiledAnimGraph => {
           phrase?.stop?.some((part) => part.yaw !== undefined);
         if (hasYaw)
           problem(`${path}.states[${s}].yaw`, "only the base layer's AnimStates turn the visual");
+        if (state.tilt !== undefined) {
+          problem(`${path}.states[${s}].tilt`, "only the base layer's AnimStates tilt the visual");
+        }
       });
     }
     const entryRef = stateRefs.get(layer.entry);
@@ -849,12 +920,14 @@ const compileGraph = (def: AnimGraphDef): CompiledAnimGraph => {
     driftYawRate: ((def.drift?.yawRate ?? DEFAULT_DRIFT_YAW_RATE) * Math.PI) / 180,
     driftMaxYaw: ((def.drift?.maxYaw ?? DEFAULT_DRIFT_MAX_YAW) * Math.PI) / 180,
     usesDrift,
+    usesTilt,
     usesDistance,
     syncGroups,
     markerNames,
     slots,
     layers,
     modifiers,
+    expressions,
     stackSize,
   };
 };

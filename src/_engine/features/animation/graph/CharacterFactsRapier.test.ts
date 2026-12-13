@@ -78,7 +78,7 @@ const step = (moveForward = 0) => {
   flushPhysicsEvents();
   dc.controller.tick(getPhysicsState().timestepRatio, dc.intent, stepsRun++);
   facade.engAPI!.step();
-  writeCharacterFacts(source, values, world, false);
+  writeCharacterFacts(source, values, world, getGroupByAppId('stopVisual')!, false);
   return values[GRAPH.valueSlots.get('stopDistance')!];
 };
 

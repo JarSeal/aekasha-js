@@ -18,7 +18,7 @@ import type { InertializationState } from './Inertialization';
 import type { CompiledAnimModifier } from './PoseModifierCompile';
 
 /**
- * What a value slot holds.
+ * What a value slot holds (`EXPRESSION`: a value's expression's result, worked out each frame).
  * @internal
  */
 export const ANIM_VALUE_KIND = {
@@ -28,6 +28,7 @@ export const ANIM_VALUE_KIND = {
   TRIGGER: 3,
   TIMER: 4,
   BUILTIN: 5,
+  EXPRESSION: 6,
 } as const;
 
 /**
@@ -62,19 +63,34 @@ export const LAYER_VALUE = {
  */
 export const LAYER_VALUE_COUNT = 8;
 
-// p385 L18
+// p385 L18, L26
 /**
  * `AnimGraphInstance.drift`'s slots: the drift (the visual's yaw less the body's, radians, positive
- * left), the body's shown yaw last read, and whether it was read (1).
+ * left), the body's shown yaw last read, and whether it was read (1); the tilt's weight (0-1) and
+ * the rate it moves at (a second: 1 / the last switch's duration on the base layer, Infinity for
+ * an instant one), and its target in the root's space: a rotation (x, y, z, w) and a move.
  * @internal
  */
-export const DRIFT = { YAW: 0, BODY: 1, HAS_BODY: 2 } as const;
+export const DRIFT = {
+  YAW: 0,
+  BODY: 1,
+  HAS_BODY: 2,
+  TILT_WEIGHT: 3,
+  TILT_RATE: 4,
+  TILT_X: 5,
+  TILT_Y: 6,
+  TILT_Z: 7,
+  TILT_W: 8,
+  PLACE_X: 9,
+  PLACE_Y: 10,
+  PLACE_Z: 11,
+} as const;
 
 /**
  * How many slots `AnimGraphInstance.drift` has.
  * @internal
  */
-export const DRIFT_COUNT = 3;
+export const DRIFT_COUNT = 12;
 
 // p385 L19
 /**

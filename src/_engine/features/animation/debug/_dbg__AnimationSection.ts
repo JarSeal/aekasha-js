@@ -290,7 +290,8 @@ const getValueFolders = (view: AnimationView): PropertyGridItem[] => {
   const facts: PropertyGridItem[] = [];
   const vars: PropertyGridItem[] = [];
   graph.valueNames.forEach((name, slot) => {
-    if (graph.valueKinds[slot] === ANIM_VALUE_KIND.BUILTIN) return;
+    const kind = graph.valueKinds[slot];
+    if (kind === ANIM_VALUE_KIND.BUILTIN || kind === ANIM_VALUE_KIND.EXPRESSION) return;
     (slot < graph.factCount ? facts : vars).push(monitor(name, () => formatValue(view, slot)));
   });
   return [
@@ -369,7 +370,7 @@ const buildAnimationSection = (ctx: EntityWindowSectionContext): EntityWindowSec
             monitor(
               'Drift',
               () => formatDrift(view),
-              "The visual's yaw less the body's (yawDrift), by the base layer's AnimState's yaw mode"
+              "The visual's yaw less the body's (yawDrift), by the base layer's AnimState's yaw mode, and its tilt (a graph that tilts): the mode, the angle, the blend"
             ),
           ]
         : []),

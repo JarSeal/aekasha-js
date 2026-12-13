@@ -11,6 +11,7 @@
 //
 // Facing: `charRotation` is the yaw, the facing (cos r, -sin r) on x, z, and an angle is positive
 // to the left (counter-clockwise from above), as `yawRate`.
+import type { Object3D } from 'three/webgpu';
 import type { ECSWorld } from '../../../kernel/ecs/ECS';
 import { ComponentType } from '../../../kernel/ecs/ECSCoreComponents';
 import { readPresentationStep } from '../../../kernel/loop/PresentationClock';
@@ -52,6 +53,9 @@ import { mountOnCharacter } from './CharacterMount';
  *   start from a jog start before the body has a speed.
  * - `turnsToMove`: the controller's `turnToMoveDirection`, the body turning to face its move (a
  *   start at an angle turns with it; a strafe or a tank's backward move doesn't).
+ * - `bodyTilt`: the body's up from the world's, radians (0 upright, about π/2 lying), and
+ *   `faceUp`: its forward's up component (-1 face down, 1 on its back, about 0 on its side).
+ *   Both from the instance root's world matrix (the shown body, as the drift's yaw), not the state.
  * @internal
  */
 export const CHARACTER_FACTS = {
@@ -78,6 +82,8 @@ export const CHARACTER_FACTS = {
   stopDistance: ANIM_VALUE_KIND.NUMBER,
   targetSpeed: ANIM_VALUE_KIND.NUMBER,
   turnsToMove: ANIM_VALUE_KIND.BOOL,
+  bodyTilt: ANIM_VALUE_KIND.NUMBER,
+  faceUp: ANIM_VALUE_KIND.NUMBER,
 } as const;
 
 const NAMES = Object.keys(CHARACTER_FACTS) as (keyof typeof CHARACTER_FACTS)[];
@@ -90,7 +96,10 @@ const FACT = Object.fromEntries(NAMES.map((name, i) => [name, i])) as Record<
  * `CharacterFactSource.numbers`' slots: the events read up to (the ring's count), the seconds in
  * the locomotion state without a step clock, the frame's advance (the runtime writes it), and the
  * grip's observation: its deceleration (m/s²), the time (the shown step clock's seconds, else the
- * advances' sum), the speed a stop started at (-1 outside one) and its time.
+ * advances' sum), the speed a stop started at (-1 outside one) and its time. Then what the drift's
+ * tilt and travel read (each evaluation): the ground's normal (world), the capsule's half height
+ * and radius (the config's `height` / 2 and `radius`), and the ground velocity (`relVelocity`'s x
+ * and z).
  * @internal
  */
 export const CHARACTER_FACT_NUMBER = {
@@ -101,7 +110,17 @@ export const CHARACTER_FACT_NUMBER = {
   TIME: 4,
   STOP_SPEED: 5,
   STOP_TIME: 6,
+  NORMAL_X: 7,
+  NORMAL_Y: 8,
+  NORMAL_Z: 9,
+  HALF_HEIGHT: 10,
+  RADIUS: 11,
+  VELOCITY_X: 12,
+  VELOCITY_Z: 13,
 } as const;
+
+/** How many slots `CharacterFactSource.numbers` has */
+const NUMBER_COUNT = CHARACTER_FACT_NUMBER.VELOCITY_Z + 1;
 
 /**
  * The grip's deceleration before a stop is observed, m/s²: the dynamic character's capsule on the
@@ -142,7 +161,7 @@ type ReadState = {
   isRunning?: boolean;
   isCrouching?: boolean;
   crouchBlend?: number;
-  groundNormal?: { y: number };
+  groundNormal?: { x: number; y: number; z: number };
   yawRate?: number;
   locomotionState?: string;
   locomotionStateStep?: number;
@@ -188,7 +207,8 @@ export const createCharacterFactSource = (
   const stateSlot = slots[FACT.locomotionState];
   const names = stateSlot >= 0 ? graph.enumNames[stateSlot]! : [];
   const state = character.controller?.state as ReadState | undefined;
-  const numbers = new Float64Array(7);
+  const numbers = new Float64Array(NUMBER_COUNT);
+  numbers[CHARACTER_FACT_NUMBER.NORMAL_Y] = 1;
   numbers[CHARACTER_FACT_NUMBER.READ] = state?.events?.written ?? 0;
   numbers[CHARACTER_FACT_NUMBER.GRIP] = DEFAULT_GRIP_DECELERATION;
   numbers[CHARACTER_FACT_NUMBER.STOP_SPEED] = -1;
@@ -319,15 +339,52 @@ const readStopDistance = (
   return (speed * speed) / (2 * acceleration) + (speed * shownStep[1]) / 2;
 };
 
+/** What the drift's tilt and travel read: the ground's normal, the capsule's size, the velocity */
+const writeBodyNumbers = (
+  source: CharacterFactSource,
+  state: ReadState,
+  velocity: { x: number; z: number } | undefined
+) => {
+  const { numbers } = source;
+  const normal = state.groundNormal;
+  numbers[CHARACTER_FACT_NUMBER.NORMAL_X] = normal ? normal.x : 0;
+  numbers[CHARACTER_FACT_NUMBER.NORMAL_Y] = normal ? normal.y : 1;
+  numbers[CHARACTER_FACT_NUMBER.NORMAL_Z] = normal ? normal.z : 0;
+  const values = source.character.controller?.config?.values;
+  numbers[CHARACTER_FACT_NUMBER.HALF_HEIGHT] = readConfigNumber(values, 'height', 0) / 2;
+  numbers[CHARACTER_FACT_NUMBER.RADIUS] = readConfigNumber(values, 'radius', 0);
+  numbers[CHARACTER_FACT_NUMBER.VELOCITY_X] = velocity ? velocity.x : 0;
+  numbers[CHARACTER_FACT_NUMBER.VELOCITY_Z] = velocity ? velocity.z : 0;
+};
+
+/** The shown body's tilt and the up component of its forward (+x), from the root's world matrix
+ * (its scale divided out) */
+const readBodyLie = (source: CharacterFactSource, values: Float64Array, root: Object3D) => {
+  const { slots } = source;
+  root.updateWorldMatrix(true, false);
+  const e = root.matrixWorld.elements;
+  if (slots[FACT.bodyTilt] >= 0) {
+    const length = Math.sqrt(e[4] * e[4] + e[5] * e[5] + e[6] * e[6]);
+    const y = length > 0 ? e[5] / length : 1;
+    values[slots[FACT.bodyTilt]] = Math.acos(y > 1 ? 1 : y < -1 ? -1 : y);
+  }
+  if (slots[FACT.faceUp] >= 0) {
+    const length = Math.sqrt(e[0] * e[0] + e[1] * e[1] + e[2] * e[2]);
+    values[slots[FACT.faceUp]] = length > 0 ? e[1] / length : 0;
+  }
+};
+
 /**
  * Writes a character's state into the graph's Facts the source binds (before the graph's rows
- * run), the events the shown step clock reached into its triggers.
+ * run), the events the shown step clock reached into its triggers; `root` is the instance's,
+ * whose shown pose `bodyTilt` and `faceUp` read.
  * @internal
  */
 export const writeCharacterFacts = (
   source: CharacterFactSource,
   values: Float64Array,
   world: ECSWorld,
+  root: Object3D,
   isSettling: boolean
 ) => {
   const { slots, numbers } = source;
@@ -347,6 +404,7 @@ export const writeCharacterFacts = (
   const velocity = state.relVelocity ?? state.velocity;
   const vx = velocity ? velocity.x : 0;
   const vz = velocity ? velocity.z : 0;
+  writeBodyNumbers(source, state, velocity);
   const speed = Math.sqrt(vx * vx + vz * vz);
   if (slots[FACT.speed] >= 0) values[slots[FACT.speed]] = speed;
   if (slots[FACT.speedRatio] >= 0) {
@@ -427,6 +485,8 @@ export const writeCharacterFacts = (
     }
     values[slots[FACT.locomotionStateTime]] = time > 0 ? time : 0;
   }
+
+  if (slots[FACT.bodyTilt] >= 0 || slots[FACT.faceUp] >= 0) readBodyLie(source, values, root);
 
   if (state.events) readEvents(source, state.events, values, hasClock, isSettling);
 };

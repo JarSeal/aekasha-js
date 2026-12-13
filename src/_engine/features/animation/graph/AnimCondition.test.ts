@@ -2,6 +2,7 @@ import { describe, expect, test } from 'vitest';
 import {
   AnimConditionError,
   compileAnimCondition,
+  evaluateAnimValue,
   evaluateCondition,
   parseAnimCondition,
   type AnimConditionName,
@@ -104,6 +105,52 @@ describe('the condition language', () => {
     const source = 'speed > 1 && speed < 1 || (speed + 1) * (speed - 1) > 0';
     const program = compileAnimCondition(source, parseAnimCondition(source), resolve);
     expect([...program.constants]).toEqual([1, 0]);
+    expect(program.stackSize).toBe(4);
+    expect(evaluateCondition(program, values, new Float64Array(program.stackSize))).toBe(true);
+  });
+
+  // p385 L23
+  test('the functions: abs, min, max, clamp, wrapAngle', () => {
+    const value = (source: string) => {
+      const program = compileAnimCondition(source, parseAnimCondition(source), resolve);
+      const stack = new Float64Array(program.stackSize);
+      evaluateAnimValue(program, values, stack);
+      return stack[0];
+    };
+    expect(value('abs(-speed)')).toBe(1.5);
+    expect(value('min(speed, 1)')).toBe(1);
+    expect(value('max(speed, 1)')).toBe(1.5);
+    expect(value('clamp(speed / 3, 0, 0.25)')).toBe(0.25);
+    expect(value('clamp(-speed, 0, 1)')).toBe(0);
+    expect(value('clamp(speed - 1, 0, 1)')).toBe(0.5);
+    // The short way round, into -π to π
+    expect(value('wrapAngle(3 * 3.14159265358979)')).toBeCloseTo(Math.PI);
+    expect(value('wrapAngle(4)')).toBeCloseTo(4 - 2 * Math.PI);
+    expect(value('wrapAngle(-4)')).toBeCloseTo(2 * Math.PI - 4);
+    expect(value('wrapAngle(1)')).toBe(1);
+    // Nested, in a condition, beside the operators
+    expect(run('abs(wrapAngle(speed * 4)) < 0.3')).toBe(true);
+    expect(run('max(min(speed, 1), zero) == 1 && !isCrouching')).toBe(true);
+    expect(value('2 * clamp(speed, 0, 1) + abs(-1)')).toBe(3);
+  });
+
+  test("a function's errors: unknown, its arguments' count, a missing ')'", () => {
+    expect(errorOf('sqrt(speed) > 1')).toBe(
+      `'sqrt(speed) > 1' at 1: no function 'sqrt' (abs, min, max, clamp, wrapAngle)`
+    );
+    expect(errorOf('min(speed) > 1')).toBe(`'min(speed) > 1' at 1: min takes 2 arguments, given 1`);
+    expect(errorOf('abs(speed, 1) > 1')).toBe(
+      `'abs(speed, 1) > 1' at 1: abs takes 1 argument, given 2`
+    );
+    expect(errorOf('clamp(speed, 0 1)')).toBe(
+      `'clamp(speed, 0 1)' at 16: expected ',' or ')', found '1'`
+    );
+    expect(errorOf('abs()')).toBe(`'abs()' at 5: unexpected ')'`);
+  });
+
+  test("a function's stack: its arguments' depth", () => {
+    const source = 'clamp(speed, min(zero, 1), max(speed, 2)) > 1';
+    const program = compileAnimCondition(source, parseAnimCondition(source), resolve);
     expect(program.stackSize).toBe(4);
     expect(evaluateCondition(program, values, new Float64Array(program.stackSize))).toBe(true);
   });

@@ -6,9 +6,12 @@
 import { getECSWorld, type ECSWorld } from '../../kernel/ecs/ECS';
 import { ComponentType } from '../../kernel/ecs/ECSCoreComponents';
 import { lwarn } from '../../utils/Logger';
-import { PRESENTATION, type AnimationData, type AnimationMount } from './AnimationTypes';
-
-const PRESENTATION_SLOTS = PRESENTATION.DRIFT_YAW + 1;
+import {
+  PRESENTATION,
+  PRESENTATION_COUNT,
+  type AnimationData,
+  type AnimationMount,
+} from './AnimationTypes';
 
 /**
  * The mount's fields a mount leaves out take, by `PRESENTATION`'s first five slots (x, y, z, yaw,
@@ -16,6 +19,14 @@ const PRESENTATION_SLOTS = PRESENTATION.DRIFT_YAW + 1;
  * @internal
  */
 export const NO_MOUNT = Float64Array.of(0, 0, 0, 0, 1);
+
+/** A presentation at the root's origin, no drift, no tilt */
+const createPresentation = () => {
+  const values = new Float64Array(PRESENTATION_COUNT);
+  values[PRESENTATION.SCALE] = 1;
+  values[PRESENTATION.TILT_W] = 1;
+  return { values, dirty: true };
+};
 
 /**
  * Sets an instance's mount: `mount`'s fields over `fallback`'s (x, y, z, yaw, scale), its drift
@@ -28,10 +39,7 @@ export const applyAnimationMount = (
   mount: AnimationMount | null | undefined,
   fallback: Float64Array = NO_MOUNT
 ) => {
-  const presentation = (data.presentation ??= {
-    values: new Float64Array(PRESENTATION_SLOTS),
-    dirty: true,
-  });
+  const presentation = (data.presentation ??= createPresentation());
   const { values } = presentation;
   values[PRESENTATION.X] = mount?.offset ? mount.offset.x : fallback[0];
   values[PRESENTATION.Y] = mount?.offset ? mount.offset.y : fallback[1];

@@ -346,7 +346,9 @@ the graph's Facts and Vars by name, numbers, `true` and `false`, and three value
 `timeInState` (seconds in the current AnimState), `phase` (how far its clips are: 0-1 a cycle,
 counting on past 1 while it loops) and `syncMarker` (below). An enum Fact is compared with one
 of its names in quotes: `"locomotionState == 'JUMP'"`. The operators are `!`, unary `-`, `*`, `/`,
-`+`, `-`, `<`, `<=`, `>`, `>=`, `==`, `!=`, `&&`, `||` and parentheses, in the usual precedence.
+`+`, `-`, `<`, `<=`, `>`, `>=`, `==`, `!=`, `&&`, `||` and parentheses, in the usual precedence,
+and the functions `abs(x)`, `min(a, b)`, `max(a, b)`, `clamp(x, min, max)` and `wrapAngle(x)`
+(an angle into -π to π, the short way round: `'wrapAngle(intentAngle - yawDrift) > 0.785'`).
 A condition is parsed once when the graph is compiled, and an error names its column:
 `'speed >> 2' at 7: unexpected '>'`.
 
@@ -383,8 +385,14 @@ An AnimState's `motion` is a slot, a blend space or a Phrase:
   into triangles once, the value blends its triangle's three, and outside them the nearest edge's
   two.
 - An AnimState's clips share one phase, so a blend's clips of different lengths go through their
-  cycles together, its `speed` (a number, or a Fact's or Var's name) scales them, and its `loop`
-  is `LOOP` (the default), `ONCE` or `PING_PONG`.
+  cycles together, its `speed` (a number, a Fact's or Var's name, or an expression in the
+  conditions' language: `'max(speed / 4, 0.5)'`) scales them, and its `loop` is `LOOP` (the
+  default), `ONCE` or `PING_PONG`. An expression is worked out once a frame before the layers
+  run, so it reads Facts, Vars and `yawDrift` (last frame's), not a layer's `timeInState`,
+  `phase` or `syncMarker`.
+- `startPhase` (0 to under 1) starts its clips there at every entry but one fading back in: a
+  take-off from the frame the feet leave the ground. It's a seek, so the clips' notifies before
+  it aren't told. A Phrase's start and stop take a `startPhase` of their own.
 
 ### Sync groups
 
@@ -428,8 +436,9 @@ its `stop`s and the AnimState it goes on to (`then`):
 
 ### Layers and Bone masks
 
-A layer after the base plays over it, through its mask, at its `weight` (a number, or a Fact's
-or Var's name: an aim that comes and goes). The upper body aiming over the legs' walk:
+A layer after the base plays over it, through its mask, at its `weight` (a number, a Fact's
+or Var's name: an aim that comes and goes, or an expression: `'clamp(landSpeed / 9, 0, 1)'`).
+The upper body aiming over the legs' walk:
 
 ```ts
 import { defineAnimGraph } from 'aekasha/animation';
@@ -504,6 +513,8 @@ the Facts the graph declares under these names, with these types, each frame:
 | `stopDistance`                           | `NUMBER`  | How far the body still goes before it stops or turns back, m: what a stop's distance match reads.      |
 | `targetSpeed`                            | `NUMBER`  | The speed the move input asks for, m/s: a walk start or a jog start before the body has a speed.       |
 | `turnsToMove`                            | `BOOL`    | Whether the body turns to face its move (the controller's `turnToMoveDirection`).                      |
+| `bodyTilt`                               | `NUMBER`  | The body's tilt from upright, radians: about π/2 lying after a tumble.                                 |
+| `faceUp`                                 | `NUMBER`  | Which way a lying body faces: -1 face down, 1 on its back, about 0 on its side (picks a get-up).       |
 
 The triggers and the time follow the body as it's drawn (physics interpolates it a little behind
 its last step), so a landing's trigger fires in the frame the feet are shown touching down. They

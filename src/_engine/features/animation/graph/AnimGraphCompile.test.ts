@@ -3,6 +3,7 @@ import { defineAnimGraph } from './AnimGraphApi';
 import {
   ANIM_DISTANCE,
   ANIM_MOTION,
+  ANIM_TILT,
   ANIM_TRANSITION_KIND,
   ANIM_YAW,
   compileAnimGraph,
@@ -507,6 +508,74 @@ describe('compileAnimGraph', () => {
     ]);
   });
 
+  // p385 L25, L26
+  test("tilt modes and TRAVEL: an AnimState's, a Phrase's parts' (the Phrase's), their problems", () => {
+    const tilting = compileAnimGraph({
+      facts: { go: { type: 'BOOL' } },
+      layers: [
+        {
+          name: 'base',
+          entry: 'idle',
+          states: [
+            { name: 'idle', motion: { slot: 'idle' } },
+            { name: 'getUp', motion: { slot: 'getUp' }, loop: 'ONCE', tilt: 'UPRIGHT' },
+            {
+              name: 'slide',
+              tilt: 'GROUND',
+              yaw: 'TRAVEL',
+              motion: {
+                phrase: {
+                  start: [{ slot: 'slideStart' }],
+                  loop: { slot: 'slideLoop' },
+                  stop: [{ slot: 'slideExit' }],
+                  stopWhen: '!go',
+                  then: 'idle',
+                },
+              },
+            },
+          ],
+        },
+      ],
+    });
+    const { states } = tilting.layers[0];
+    expect(states.map((state) => state.tilt)).toEqual([
+      ANIM_TILT.BODY,
+      ANIM_TILT.UPRIGHT,
+      ANIM_TILT.GROUND,
+      ANIM_TILT.GROUND,
+      ANIM_TILT.GROUND,
+    ]);
+    expect(states.map((state) => state.yaw).slice(2)).toEqual([
+      ANIM_YAW.TRAVEL,
+      ANIM_YAW.TRAVEL,
+      ANIM_YAW.TRAVEL,
+    ]);
+    expect(tilting.usesTilt).toBe(true);
+    expect(tilting.usesDrift).toBe(true);
+    expect(compileAnimGraph(GRAPH).usesTilt).toBe(false);
+    expect(
+      problemsOf({
+        facts: {},
+        layers: [
+          {
+            name: 'base',
+            entry: 'a',
+            // @ts-expect-error: an unknown mode
+            states: [{ name: 'a', motion: { slot: 'a' }, tilt: 'FLAT' }],
+          },
+          {
+            name: 'upper',
+            entry: 'b',
+            states: [{ name: 'b', motion: { slot: 'b' }, tilt: 'UPRIGHT' }],
+          },
+        ],
+      })
+    ).toEqual([
+      "- layers[0].states[0].tilt: unknown tilt mode 'FLAT'",
+      "- layers[1].states[0].tilt: only the base layer's AnimStates tilt the visual",
+    ]);
+  });
+
   test("the pose modifiers: their values, layer and slots, a layer's STRIDE_WARP, their problems", () => {
     const layer = (name: string) => ({
       name,
@@ -720,6 +789,140 @@ describe('compileAnimGraph', () => {
       "- layers[0].states[2].motion.phrase.stop[0].kind: unknown kind 'SNAP'",
       "- layers[0].states[1].motion.phrase.stopWhen: '!moving &&' at 11: unexpected the end",
       "- layers[0].states[1].motion.phrase.then: no AnimState 'idle'",
+    ]);
+  });
+
+  // p385 L23
+  test("values' expressions: each its own slot after the built-ins, a bare name its slot", () => {
+    const def: AnimGraphDef = {
+      facts: { landSpeed: { type: 'NUMBER' }, speed: { type: 'NUMBER' }, aim: { type: 'BOOL' } },
+      modifiers: [
+        { type: 'ORIENTATION_WARP', weight: 'aim', direction: { left: 'speed', forward: 'speed' } },
+        {
+          type: 'STRIDE_WARP',
+          weight: 'min(speed, 1)',
+          layer: 'base',
+        },
+      ],
+      layers: [
+        {
+          name: 'base',
+          entry: 'idle',
+          states: [
+            { name: 'idle', motion: { slot: 'idle' }, speed: ' speed ' },
+            { name: 'move', motion: { slot: 'move' }, speed: 'max(speed / 4, 0.5)' },
+          ],
+        },
+        {
+          name: 'impact',
+          blend: 'ADDITIVE',
+          weight: 'clamp(landSpeed / 9, 0, 1) * yawDrift',
+          entry: 'dip',
+          states: [{ name: 'dip', motion: { slot: 'land' }, loop: 'ONCE' }],
+        },
+      ],
+    };
+    const compiled = compileAnimGraph(def);
+    const builtins = compiled.yawDriftSlot;
+    // Compiled in order: the modifiers first, then the layers
+    expect(compiled.expressions.map((e) => e.slot)).toEqual([
+      builtins + 1,
+      builtins + 2,
+      builtins + 3,
+    ]);
+    expect(compiled.valueNames.slice(builtins + 1)).toEqual([
+      'min(speed, 1)',
+      'max(speed / 4, 0.5)',
+      'clamp(landSpeed / 9, 0, 1) * yawDrift',
+    ]);
+    expect([...compiled.valueKinds.slice(builtins + 1)]).toEqual([
+      ANIM_VALUE_KIND.EXPRESSION,
+      ANIM_VALUE_KIND.EXPRESSION,
+      ANIM_VALUE_KIND.EXPRESSION,
+    ]);
+    // Not names a condition reads
+    expect(compiled.valueSlots.has('min(speed, 1)')).toBe(false);
+    expect(compiled.modifiers[0].weightSlot).toBe(compiled.valueSlots.get('aim'));
+    expect(compiled.modifiers[1].weightSlot).toBe(builtins + 1);
+    // A bare name, spaces trimmed, is its slot
+    expect(compiled.layers[0].states[0].speedSlot).toBe(compiled.valueSlots.get('speed'));
+    expect(compiled.layers[0].states[1].speedSlot).toBe(builtins + 2);
+    expect(compiled.layers[1].weightSlot).toBe(builtins + 3);
+    expect(compiled.stackSize).toBeGreaterThanOrEqual(compiled.expressions[2].program.stackSize);
+
+    // A layer's built-ins aren't read before the layers run; a broken one names its path
+    expect(
+      problemsOf({
+        ...def,
+        layers: [
+          {
+            ...def.layers[0],
+            states: [
+              { name: 'idle', motion: { slot: 'idle' }, speed: 'phase * 2' },
+              { name: 'move', motion: { slot: 'move' }, speed: 'max(speed, ' },
+            ],
+          },
+          def.layers[1],
+        ],
+      })
+    ).toEqual([
+      "- layers[0].states[0].speed: 'phase * 2' at 1: no Fact, Var or built-in 'phase'",
+      "- layers[0].states[1].speed: 'max(speed, ' at 12: unexpected the end",
+    ]);
+  });
+
+  // p385 L24
+  test("startPhase: an AnimState's, a Phrase's parts' own, its problems", () => {
+    const compiled = compileAnimGraph({
+      facts: { go: { type: 'BOOL' } },
+      layers: [
+        {
+          name: 'base',
+          entry: 'idle',
+          states: [
+            { name: 'idle', motion: { slot: 'idle' } },
+            { name: 'takeOff', motion: { slot: 'jump' }, loop: 'ONCE', startPhase: 0.1 },
+            {
+              name: 'walk',
+              startPhase: 0.5,
+              motion: {
+                phrase: {
+                  start: [{ slot: 'start', startPhase: 0.25 }],
+                  loop: { slot: 'loop' },
+                  stop: [{ slot: 'stop' }],
+                  stopWhen: '!go',
+                  then: 'idle',
+                },
+              },
+            },
+          ],
+        },
+      ],
+    });
+    expect(compiled.layers[0].states.map((state) => state.startPhase)).toEqual([
+      0, 0.1, 0.25, 0.5, 0,
+    ]);
+    expect(
+      problemsOf(
+        withBase({
+          states: [
+            { name: 'idle', motion: { slot: 'idle' }, startPhase: 1 },
+            { name: 'move', motion: { slot: 'move' }, startPhase: -0.1 },
+            {
+              name: 'jump',
+              motion: { slot: 'jump' },
+              loop: 'ONCE',
+              startPhase: 0.2,
+              match: { distance: 'START' },
+            },
+          ],
+          transitions: [],
+        })
+      )
+    ).toEqual([
+      '- layers[0].states[0].startPhase: a start phase is 0 to under 1',
+      '- layers[0].states[1].startPhase: a start phase is 0 to under 1',
+      "- layers[0].states[2].startPhase: a distance match places its clip's time itself",
     ]);
   });
 
