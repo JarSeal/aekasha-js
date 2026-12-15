@@ -2758,6 +2758,9 @@
     "rifleEquip": "Idle_Loop",
     "rifleUnequip": "Idle_Loop",
     "carryIdle": "Idle_Loop",
-    "carryOneHandIdle": "Idle_Loop"
+    "carryOneHandIdle": "Idle_Loop",
+    "pistolAimUp": "Idle_Loop",
+    "pistolAimNeutral": "Idle_Loop",
+    "pistolAimDown": "Idle_Loop"
   }
 }

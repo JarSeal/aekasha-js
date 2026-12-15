@@ -114,11 +114,13 @@ describe("the humanoid locomotion graph's clip sets", () => {
     const compiled = compileAnimGraph(graph);
     const upperSlots = new Set(
       compiled.layers
-        .filter(({ name }) => name === 'upper' || name === 'upperOneHand')
-        .flatMap(({ states }) =>
-          states.flatMap(({ slots }) => Array.from(slots, (slot) => compiled.slots[slot]))
-        )
+        .filter(({ name }) => name === 'upper' || name === 'upperOneHand' || name === 'aim')
+        .flatMap(({ states, referenceSlot }) => [
+          ...states.flatMap(({ slots }) => Array.from(slots, (slot) => compiled.slots[slot])),
+          ...(referenceSlot >= 0 ? [compiled.slots[referenceSlot]] : []),
+        ])
     );
+    expect(upperSlots).toContain('pistolAimNeutral');
     expect(HUMANOID_STANCES).toEqual(['pistol', 'carry', 'carryOneHand']);
     // The MPFB human's gap clips are its own import's
     const toUal = (clips: unknown) =>
@@ -151,6 +153,10 @@ describe("the humanoid locomotion graph's clip sets", () => {
         pistolIdle: 'Pistol_Idle_Loop',
         pistolEquip: gap('Pistol_Draw', 0.333),
         pistolUnequip: gap('Pistol_Holster', 0.8),
+        // The aim layer's poses (p386 U14)
+        pistolAimUp: 'Pistol_Aim_Up',
+        pistolAimNeutral: 'Pistol_Aim_Neutral',
+        pistolAimDown: 'Pistol_Aim_Down',
       },
       carry: { carryIdle: { importId: 'ualHumanoid_gapClips', name: 'Idle_Carry_Loop' } },
       carryOneHand: { carryOneHandIdle: 'Idle_Lantern_Loop' },

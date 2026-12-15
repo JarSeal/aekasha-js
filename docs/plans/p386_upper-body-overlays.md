@@ -909,6 +909,49 @@ As built (section 1, 2026-12-15):
 - **Docs:** the Animation CLAUDE.md (the entry's list, the value expressions, Pose modifiers'
   `AIM_YAW` and `getAimAngles`), the root CLAUDE.md's `animation()` line.
 
+As built (section 2, 2026-12-15):
+
+- **The measure** (`.cache/runs/aimPoses.ts`, scratch, `@gltf-transform/core`; its output
+  `.cache/runs/aimPoses.log`): each character posed by the clip at a time, the pistol put in the
+  right hand by the rig JSON's `weaponR`, the barrel (the pistol's +z) read in the rig's frame.
+
+  | | barrel yaw | barrel pitch | left hand on the pistol |
+  |---|---|---|---|
+  | `Pistol_Idle_Loop` (6 times over its loop) | 6.6° left | 4.7° | yes |
+  | `Pistol_Aim_Neutral` | 6.6° left | 4.7° | yes |
+  | `Pistol_Aim_Up` | (near vertical) | 83.4° | yes |
+  | `Pistol_Aim_Down` | (near vertical) | −81.1° | yes |
+
+  The same on both UAL mannequins; the MPFB human's within 0.1°. **The neutral is the idle's first
+  frame** (its barrel, chest and left hand match it to the print's rounding), and the idle's
+  barrel holds still over its loop (its hands are on IK; only the chest breathes), so the additive
+  against the neutral should put each pose's barrel on the idle; section 3 measures it in the
+  engine, where the mask's spine weights and the blend's nlerp between 79° steps may leave a few
+  degrees. Every pose keeps the two-hand hold: the left hand within 4 cm of where it is in the
+  idle against the pistol. The chest's own +z faces 38° right (a bladed stance), and the barrel's
+  line runs 26-28 cm right of `SPINE_3` (section 3 measures its miss and tries `getAimAngles` from
+  the right hand).
+- **The graph** (`humanoidLocomotion.animGraph.json`, by a one-off script and prettier): the Facts
+  `aimYaw` and `aimPitch` after `stance`; the Var `aimOn` in every `upper` AnimState's `onEnter`
+  (true in `pistolIdle` and `rifleIdle`; the one-hand layer's don't write it); the layer `aim`
+  last, as U14, its blend's points at −1.415, 0.082 and 1.456 rad, its rows `off` ↔ `pistolAim`
+  0.25 s `CROSSFADE`. **Both aim AnimStates play at speed 0** (U14 said `off` only): the poses are
+  still, and a character without the pistol set (its slots the base's `Idle_Loop`) would otherwise
+  add the idle's breathing against its first frame. `AIM_YAW` after `ORIENTATION_WARP`,
+  `layer: 'aim'`, its yaw `aimYaw - 0.115` (6.6°), `maxAngle` the default 90°. The description's
+  aim sentences.
+- **The sets** (`buildHumanoidLocomotion.ts`): the base table's `pistolAimUp`, `pistolAimNeutral`,
+  `pistolAimDown` (`Idle_Loop`), the pistol set's three poses; `humanoidLocomotion*` and
+  `humanoidPistol*` written again, the carry sets unchanged.
+- **Tests:** `humanoidLocomotionGraph.test.ts` (the five layers; the aim's layer, reference,
+  points, speed and rows; its weight and every `upper` AnimState's `aimOn`; the modifier's place,
+  layer, `maxAngle` and yaw's offset; the three rigs' spine roles; the foot modifiers found by
+  type, not index), `buildHumanoidLocomotion.test.ts` (the aim layer's slots and reference among
+  the stances', the pistol set's poses). `--check` passes; the gather passes
+  (`generatedAppData.json` written again); `yarn test` 717 files (7220 tests); `tsc` and lint
+  clean.
+- **Docs:** the Animation CLAUDE.md's toolkit graph (the aim), the root CLAUDE.md's stance sets.
+
 ### Phase 4: Actions
 
 Fire, reload, pick up and put down (the carries' way in and out), interact, throw, emotes; the action request API and its events (an

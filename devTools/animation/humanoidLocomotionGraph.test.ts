@@ -20,7 +20,8 @@ import { HUMANOID_LOCOMOTION_DIR } from './buildHumanoidLocomotion';
 // p385 Phase 2 (L16, L21): the toolkit locomotion graph's starts, stops, pivots and turns in
 // place, Phase 3 (L22, L28): its air, landings, slide, tumble and get-ups, and Phase 4 (L30, L31,
 // L37): its crouch and the ground ahead; p386 Phase 1 (U2, U4, U5): its upper layer, and Phase 2
-// (U9, U10): the stances' machine and the one-hand carry's layer; its compiled rows
+// (U9, U10): the stances' machine and the one-hand carry's layer, and Phase 3 (U13-U15): the
+// aim layer and the AIM_YAW; its compiled rows
 // and its Phrases' choices run on chosen values (the runtime's own tests run the machine; this one
 // checks the graph's data says what the plan decided)
 
@@ -33,6 +34,8 @@ const layerOf = (name: string) => graph.layers[graph.layers.findIndex((l) => l.n
 const impact = layerOf('impact');
 const upper = layerOf('upper');
 const oneHand = layerOf('upperOneHand');
+const aim = layerOf('aim');
+const modifierOf = (type: string) => graph.modifiers.find(({ typeName }) => typeName === type)!;
 const stack = new Float64Array(graph.stackSize);
 
 type Values = Record<string, number | boolean | string>;
@@ -318,10 +321,11 @@ describe('the humanoid locomotion graph', () => {
     expect(graph.modifiers.map(({ typeName }) => typeName)).toEqual([
       'STRIDE_WARP',
       'ORIENTATION_WARP',
+      'AIM_YAW',
       'FOOT_LOCK',
       'FOOT_IK',
     ]);
-    const ik = graph.expressions.find(({ slot }) => slot === graph.modifiers[3].weightSlot)!;
+    const ik = graph.expressions.find(({ slot }) => slot === modifierOf('FOOT_IK').weightSlot)!;
     const weightOf = (set: Values) => {
       evaluateAnimValue(ik.program, valuesOf(set), stack);
       return stack[0];
@@ -340,7 +344,7 @@ describe('the humanoid locomotion graph', () => {
   });
 
   it("has FOOT_LOCK on the ground or hopping, not from a take-off to the landing's frame", () => {
-    const lock = graph.expressions.find(({ slot }) => slot === graph.modifiers[2].weightSlot)!;
+    const lock = graph.expressions.find(({ slot }) => slot === modifierOf('FOOT_LOCK').weightSlot)!;
     const weightOf = (set: Values) => {
       evaluateAnimValue(lock.program, valuesOf(set), stack);
       return stack[0];
@@ -424,6 +428,7 @@ describe('the humanoid locomotion graph', () => {
       'upper',
       'upperOneHand',
       'impact',
+      'aim',
     ]);
     expect(upper).toMatchObject({ maskName: 'upperBody', isMeshSpace: true, isAdditive: false });
     expect(oneHand).toMatchObject({
@@ -563,6 +568,72 @@ describe('the humanoid locomotion graph', () => {
       expect(one('holstered', 'CARRY_ONE_HAND')).toBe('carryOneHandIdle');
       expect(one('carryOneHandIdle', 'CARRY_ONE_HAND')).toBeNull();
       expect(one('carryOneHandIdle', 'CARRY')).toBe('holstered');
+    });
+  });
+
+  // p386 U13-U15
+  describe('the aim', () => {
+    it("adds the pistol's pitch poses on the upper body in MESH, against the neutral", () => {
+      expect(aim).toMatchObject({
+        maskName: 'upperBody',
+        isMeshSpace: true,
+        isAdditive: true,
+        weightRate: 4,
+      });
+      expect(graph.slots[aim.referenceSlot]).toBe('pistolAimNeutral');
+      expect(aim.referenceTime).toBe(0);
+      expect(aim.states[aim.entry].name).toBe('off');
+      const [off, pistolAim] = aim.states;
+      // Off plays its reference: it adds nothing
+      expect(graph.slots[off.slots[0]]).toBe('pistolAimNeutral');
+      expect(pistolAim.xSlot).toBe(graph.valueSlots.get('aimPitch'));
+      expect(Array.from(pistolAim.slots, (slot) => graph.slots[slot])).toEqual([
+        'pistolAimDown',
+        'pistolAimNeutral',
+        'pistolAimUp',
+      ]);
+      // At the barrel's pitch in each pose (section 2's measure), radians
+      expect(Array.from(pistolAim.blend1D!.ats)).toEqual([-1.415, 0.082, 1.456]);
+      // Both held at their first frame: a set without the poses (the base's idles) adds nothing
+      expect([off.speed, pistolAim.speed]).toEqual([0, 0]);
+      expect(fireAt('off', { stance: 'PISTOL' }, 0.5, aim)).toBe('pistolAim');
+      expect(fireAt('off', { stance: 'RIFLE' }, 0.5, aim)).toBeNull();
+      expect(fireAt('pistolAim', { stance: 'PISTOL' }, 0.5, aim)).toBeNull();
+      expect(fireAt('pistolAim', { stance: 'CARRY' }, 0.5, aim)).toBe('off');
+    });
+
+    it('is on in a stance’s idle (aimOn), off in its draw and holster and the full-body AnimStates', () => {
+      expect(weightOf(aim, {})).toBe(0);
+      expect(weightOf(aim, { aimOn: true, upperOn: true })).toBe(1);
+      expect(weightOf(aim, { aimOn: true, fullBody: true })).toBe(0);
+      for (const state of upper.states) {
+        expect(writesVar(upper, state.name, 'aimOn'), state.name).toBe(
+          state.name === 'pistolIdle' || state.name === 'rifleIdle' ? 1 : 0
+        );
+      }
+      // The one-hand layer leaves it alone: only the upper layer's AnimStates write it
+      for (const state of oneHand.states) {
+        expect(state.onEnterSlots).not.toContain(graph.valueSlots.get('aimOn'));
+      }
+    });
+
+    it("turns the chest to aimYaw by the aim layer's weight, less the idle barrel's yaw", () => {
+      const turn = modifierOf('AIM_YAW');
+      expect(graph.modifiers.indexOf(turn)).toBe(
+        graph.modifiers.indexOf(modifierOf('ORIENTATION_WARP')) + 1
+      );
+      expect(graph.layers[turn.layer]).toBe(aim);
+      expect(turn.maxAngle).toBeCloseTo(Math.PI / 2);
+      const yaw = graph.expressions.find(({ slot }) => slot === turn.yawSlot)!;
+      evaluateAnimValue(yaw.program, valuesOf({ aimYaw: 0.5 }), stack);
+      // The idle's barrel runs 6.6° left of the visual's forward
+      expect(stack[0]).toBeCloseTo(0.5 - (6.6 * Math.PI) / 180, 3);
+      // Every rig on the graph maps its spine
+      for (const [rig, roles] of RIG_ROLES) {
+        for (const role of ['SPINE_1', 'SPINE_2', 'SPINE_3']) {
+          expect(roles[role], `${rig} ${role}`).toBeTruthy();
+        }
+      }
     });
   });
 

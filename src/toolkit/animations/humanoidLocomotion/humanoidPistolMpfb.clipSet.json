@@ -30,6 +30,9 @@
           "bone": "RIGHT_HAND"
         }
       ]
-    }
+    },
+    "pistolAimUp": "Pistol_Aim_Up",
+    "pistolAimNeutral": "Pistol_Aim_Neutral",
+    "pistolAimDown": "Pistol_Aim_Down"
   }
 }

@@ -853,6 +853,10 @@ const SLOTS: Readonly<Record<string, SlotClip | { variants: readonly SlotClip[] 
       'rifleUnequip',
       'carryIdle',
       'carryOneHandIdle',
+      // p386 U14: the aim layer's poses and its reference (the idle against itself: nothing added)
+      'pistolAimUp',
+      'pistolAimNeutral',
+      'pistolAimDown',
     ].map((slot) => [slot, { name: 'Idle_Loop' }])
   ),
 };
@@ -875,6 +879,11 @@ const STANCE_SLOTS: Readonly<Record<string, Readonly<Record<string, SlotClip>>>>
       gap: true,
       notifies: [['grip', 0.8, 'RIGHT_HAND']],
     },
+    // p386 U14: the aim's pitch poses (the barrel at -81.1°, 4.7° and 83.4°: the aim layer's blend
+    // points), added against the neutral, which is the idle's first frame
+    pistolAimUp: { name: 'Pistol_Aim_Up' },
+    pistolAimNeutral: { name: 'Pistol_Aim_Neutral' },
+    pistolAimDown: { name: 'Pistol_Aim_Down' },
   },
   carry: { carryIdle: { name: 'Idle_Carry_Loop', gap: true } },
   carryOneHand: { carryOneHandIdle: { name: 'Idle_Lantern_Loop' } },
