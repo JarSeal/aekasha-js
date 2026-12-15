@@ -1,4 +1,4 @@
-Status: in progress | Phase 1 started (sections 1-3 of 4 done)
+Status: in progress | Phase 1 implemented
 Category: Animation, Characters
 Epic: p380_animation-epic.md
 Related: _DONE_p385_humanoid-locomotion-set.md (the graph it adds layers to; one branch), _DONE_p384_animation-graph.md (Body layers, Bone masks, Clip sets, additive layers), _DONE_p381_animation-test-assets-and-rig-standard.md (the library's gun, carry and interact clips), the IK epic prompt (p400) in `docs/templates/todo-plan-prompts.txt` (aim IK and hand IK on weapons)
@@ -130,7 +130,7 @@ What the engine and the toolkit graph have, read from the code
 
 ## Phases
 
-### Phase 1: The upper-body layer and the mesh-space spine
+### Phase 1: The upper-body layer and the mesh-space spine — done
 
 The layer's eased weight in the engine, the `upper` layer with its mask and the stance Fact in the
 toolkit graph, the pistol's idle as its first clip, checked over every leg of the showcase's
@@ -254,6 +254,20 @@ As built (section 3, 2026-12-15):
   new layer); recorded again after it (`--update`, 60 runs, no errors), `locomotionArmed` new (both
   labels "(pistol)" at the probe). `yarn test` 714 files, `tsc` and lint clean.
 - **The Animation CLAUDE.md:** the showcase's locomotion row armed, and the tab's layer line.
+
+As built (section 4, 2026-12-15):
+
+- **`yarn verify:scenes --only thirdPersonGymScene,exampleCharacter`:** 13 runs pass against the
+  baselines, nothing recorded: the gym's and both of the example's looks' hashes, character path
+  hashes (the gym's `20deb1d7`, the example's `48892fe7`), snapshots and system orders, and the
+  gym's debugger shots (its Animation tab's within the tolerance).
+- **`yarn verify:baselines`:** one change over the line, `assets/animationShowcase.js` 8.7 → 8.9 kB
+  gzip (section 3's arming), recorded in `bundle.json` with `AnimGraphRuntime.js` +287 B (section
+  1, within the tolerance). The API, the docs (100 %) and both embeds unchanged (the embeds'
+  files, rewritten with a byte or two of gzip jitter, left as committed); no debug code in any
+  build.
+- **Phase 2 waits on open questions 1 and 2** (the rifle and the missing clips, a bone socket):
+  its steps are written once they're answered.
 
 ### Phase 2: Stances and equipping
 
