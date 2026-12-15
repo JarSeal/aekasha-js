@@ -238,6 +238,13 @@ condition that doesn't parse, a name given twice, each listed with its path
 its `animGraphs` and their clip sets in its `clipSets`; the sets' imports are added to its
 `importedAssets`.
 
+The scene's data holds only their ids. The definitions are in the app's data once each (the
+graphs, the clip sets, and the rigs a graph's roles need), whichever scenes list them, so a
+second scene on the same graph adds its ids to the first download, not another copy; a
+production build holds those its shipped scenes list, without their names and descriptions. A
+scene can use only what it lists: an id it doesn't list is refused with a warning naming the list
+to add it to.
+
 ### Clip sets
 
 A clip set fills a graph's slots. The showcase's:
@@ -306,6 +313,9 @@ if (
   [`getAnimYawDrift`](api:getAnimYawDrift) the visual's yaw against its root's (the `yawDrift` a
   row reads), and [`getAnimTilt`](api:getAnimTilt) how far its AnimStates' `tilt` turns the
   visual from its root (a get-up held upright, a slide on its slope).
+- [`getSceneAnimGraph`](api:getSceneAnimGraph)`(id)` gives a graph the scene lists as its
+  definition (undefined otherwise), the same object in every scene: a graph your code derives
+  from it (a copy with another row, other weights) starts there.
 - While the graph drives it, the clip player's calls on the instance warn and do nothing.
   [`pauseAnimation`](api:pauseAnimation) still pauses it, and
   [`clearAnimationGraph`](api:clearAnimationGraph) hands it back to the clip player.
@@ -805,6 +815,120 @@ floor ray sees, a plane through its last hit along the ground's normal.
 - Without a character, or with no floor in the ray's reach, it does nothing (the pelvis eases
   back).
 
+## Humanoid locomotion
+
+The toolkit's `humanoidLocomotion` graph is a character's locomotion, ready to use: idle, walk,
+jog and sprint in any direction with their starts, stops and turns, the crouch, jumps, landings,
+slides, tumbles and getting up, all driven by the body. It fits any character whose model has
+the humanoid [roles](#layers-and-bone-masks) (the toolkit's mannequins and MPFB human have them)
+on a [dynamic character](hub:features/characters#controllers). A character asset takes it by id:
+
+<<< src/app/characters/mannequinRunner.character.json
+
+In code, the model's group is the character's visual, and the graph takes the character:
+
+```ts
+import { getGroupByAppId, spawnImportedAsset } from 'aekasha';
+import { setAnimationGraphAsync } from 'aekasha/animation';
+import { createDynamicCharacter } from 'aekasha/character';
+
+await spawnImportedAsset('aekashaMannequin', {
+  group: true,
+  material: 'heroBody',
+  castShadow: true,
+  entityOpts: { appId: 'heroVisual' },
+});
+const visual = getGroupByAppId('heroVisual');
+if (visual) {
+  const { character } = await createDynamicCharacter({
+    id: 'hero',
+    visual,
+    brain: { kind: 'WORLD_FIXED', params: { bindings: 'default' } },
+  });
+  await setAnimationGraphAsync(character.entityId, 'humanoidLocomotion', {
+    clipSets: { locomotion: 'humanoidLocomotion' },
+    character,
+  });
+}
+```
+
+The scene lists the model, the graph and its clip set (the JSON character's are added by the
+gather); the set's clip libraries are added to its imports. The
+[Character example](hub:examples/character) switches between a capsule and the mannequin on it.
+
+### What it plays
+
+- **Standing:** `idle` (two variants) holds the visual's yaw while the body turns (`yaw: 'HOLD'`)
+  and plays a 90° turn in place past 60° of drift, a 180° one past 135° (`'CLIP'`).
+- **Moving:** `move`, a Phrase.
+  - **Its starts**, from a body under 1 m/s, are chosen by the move's angle to the visual
+    (forward, 90° and 180° each side; the angled ones only when the body turns to its move) and
+    by the speed asked (`targetSpeed`: a walk under 2.5 m/s, else a jog), distance matched to the
+    body's path.
+  - **Its loop** is a 2D blend space over `velocityLeft` and `velocityForward` with the walk ring,
+    the jog ring and the sprint at their clips' velocities, in the sync group `feet`, speed
+    matched.
+  - **Its stops**, by the planted foot and the speed, are distance matched to `stopDistance`.
+  - **A pivot** (the move reversed above 2.5 m/s) plays a jog pivot matched to the reversal.
+- **Crouched:** `Crouch_Enter` at `crouchBlend` and `Crouch_Exit` at `1 - crouchBlend` (phase
+  matches), so the mesh crouches as fast as the capsule; a crouched idle that turns in place as
+  `idle` does; a crouched move, a 2D blend space like `move`'s, crossed with `move` over 0.25 s by
+  `wantsCrouch`.
+- **In the air:** a jump from its take-off frame (a running one over 2.5 m/s) into the air pose.
+  Walking off an edge enters it only once the floor is more than 0.8 m under the capsule
+  (`groundGap`): a hop down a slope or off a step stays on the ground.
+- **The ground ahead:** a fall reaches for the floor (`Jump_Land` up to its contact, by a phase
+  match) once it's under 0.15 s from it (`timeToGround`), or braces for a tumble when it will land
+  faster than the controller tumbles at (`impactSpeed` over `tumbleSpeed`).
+- **Landings:** under 6.5 m/s back to the ground's AnimStates, an additive layer dipping the body
+  by the landing's speed (after a real flight only, not a hop's landing); past it a hard landing,
+  or a roll turned to the travel when moving.
+- **Slides, tumbles and getting up:** a slide laid on the slope and turned to its travel (`tilt:
+  'GROUND'`, `yaw: 'TRAVEL'`); a tumble rolling with the body, a log roll inside the capsule; a
+  get-up chosen by the side the body lies on (`faceUp`), upright where the body will stand (`tilt:
+  'UPRIGHT'`), at 1.5×, which a move cuts once the body is up.
+- **The visual on the floor:** the ground's AnimStates are `height: 'GROUND'`, so a body bouncing
+  over steps or hopping down a slope doesn't carry the mesh with it.
+- **Its pose modifiers**, in this order: a `STRIDE_WARP`, an `ORIENTATION_WARP` over the body's
+  velocity, a `FOOT_LOCK` weighted `!airborne && groundGap <= 0.8` and a `FOOT_IK` weighted
+  `(isGrounded || !airborne) && groundGap <= 0.8`, both 0 while sliding, tumbling or getting up
+  (the Var `airborne` is set by the air's AnimStates and cleared by a landing).
+
+It reads the Facts a character fills (the table in
+[A character on a graph](#a-character-on-a-graph)); on another instance, your code sets them.
+
+### Its clip sets
+
+- `humanoidLocomotion`: the `ualHumanoid` library (73 clips of Quaternius' Universal Animation
+  Library, CC0) and `ualHumanoid_gapClips` (the starts, stops, pivots, crouch turns, running
+  take-off, log roll and get-up the library lacks: made by script, test quality), for the Ækasha
+  and the UAL mannequin.
+- `humanoidLocomotionMpfb`: the same clips retargeted onto the MPFB human's skeleton.
+
+Both fill the same slots with the same foot plants: `footL` and `footR` markers and notifies at
+the `LEFT_FOOT` and `RIGHT_FOOT` roles (footstep sounds and decals hear them: the
+[events example](hub:examples/events)) and the feet's contacts. `devTools/animation/buildHumanoidLocomotion.ts`
+writes both from one table: change the table, not the JSONs (`--check` and its test fail on a
+file that differs).
+
+A scene on it loads the clip libraries with the model: about 1.2 MB and 0.5 MB for the UAL
+set's. The graph's code is the [lazy chunk](#installing-it) every graph shares.
+
+### Making it yours
+
+- **Other clips, same graph:** a clip set of your own over its slots, put on top with
+  [`setAnimationClipSet`](api:setAnimationClipSet) (a tired walk, an injured one) or given in
+  place of the toolkit's.
+- **Another graph:** copy the graph's JSON into your app under a new id and change it; your
+  clip sets fill its slots as before. [`getSceneAnimGraph`](api:getSceneAnimGraph) gives its
+  definition to code that derives graphs from it.
+- `devTools/animation/humanoidLocomotionGraph.test.ts` runs its rows on values (a start's angle, a
+  stop's foot, a landing's speed): a copy of the graph can keep a copy of the test.
+- The app's `animationShowcase` scene shows it in its locomotion row: the Ækasha mannequin and the
+  MPFB human, one on each clip set, walking a scripted course of every move above, each labelled
+  with its AnimState and its feet's locks. Open it with
+  `?isDebug=true&startScene=animationShowcase`.
+
 ## Bones: sockets and attachments
 
 ```ts
@@ -969,7 +1093,7 @@ its Facts call for.
   [`clearAnimationGraph`](api:clearAnimationGraph), [`setAnimationFact`](api:setAnimationFact),
   [`getAnimState`](api:getAnimState), [`getAnimStatePart`](api:getAnimStatePart),
   [`getAnimYawDrift`](api:getAnimYawDrift), [`getAnimTilt`](api:getAnimTilt),
-  [`setAnimationClipSet`](api:setAnimationClipSet);
+  [`setAnimationClipSet`](api:setAnimationClipSet), [`getSceneAnimGraph`](api:getSceneAnimGraph);
   [`defineAnimGraph`](api:defineAnimGraph) with [`AnimGraphDef`](api:AnimGraphDef),
   [`AnimLayerDef`](api:AnimLayerDef), [`AnimStateDef`](api:AnimStateDef),
   [`AnimPhraseDef`](api:AnimPhraseDef) and [`AnimTransitionDef`](api:AnimTransitionDef);

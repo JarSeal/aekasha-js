@@ -2,7 +2,8 @@
 
 The toolkit is sorted by kind. Its code has four entries, `aekasha/toolkit/ecs`,
 `aekasha/toolkit/geometry`, `aekasha/toolkit/materials` and `aekasha/toolkit/terrain`; its assets
-(the materials', models', texture sets' and fonts' JSONs) are found by id, like the app's:
+(the materials', models', clip libraries', animation graphs', texture sets' and fonts' JSONs) are
+found by id, like the app's:
 
 ```text
 src/toolkit/
@@ -24,7 +25,11 @@ src/toolkit/
     scatter/                terrainScatter: the terrain scatter generator
     decals/                 the decal material, decals on blocks; generators/: nine decal generators
     textures/               MacroNoise, RippleAtlas: the shared textures' bakes
-  models/<category>/<id>/   the model next to its *.importedAsset.json
+  models/<category>/<id>/   the model next to its *.importedAsset.json (and a character's
+                            *.rig.json); CREDITS.md
+  animations/<id>/          a clip library: its GLB and *.importedAsset.json; CREDITS.md
+  animations/humanoidLocomotion/
+                            the locomotion graph and its two clip sets
   fonts/<id>/               a font next to its *.font.json and licences; CREDITS.md
   textures/<setId>/         a texture set: its JSON, recipes and source.json; CREDITS.md
   textures/<id>/            macroNoise, rippleAtlas: a texture JSON over its committed PNG;
@@ -264,6 +269,33 @@ scatter's item names: `namaqualandStones01` (five pebbles `StoneA`-`E` of 7-14 c
 triangles, and three scaled into rocks `RockA`-`C` at 400) and `namaqualandBoulder02` (`Boulder`,
 2.5 m, 1,500), each with its `rockScatter` material over its own maps.
 
+The animated models, each with its import JSON (CC0, the sources in `models/CREDITS.md`):
+
+- **Characters** (`characters/`), each with its `*.rig.json` (its bone for each role):
+  `aekashaMannequin` (our own low-poly figure, 1,404 triangles) and `ualMannequin` (Quaternius'
+  mannequin, 13,744), both on the `ualHumanoid` library's 65-bone skeleton with no clips of their
+  own; `mpfbHuman` (a textured MPFB 2 human, 31,820 triangles, on MPFB's 163-bone skeleton) with
+  the library's clips retargeted onto it beside it (`mpfbHumanClips`, `mpfbHumanGapClips`).
+- **Tests of the other kinds of rig:** `machines/roboticArm` (rigid skinning),
+  `creatures/tentacle` (soft skinning and a morph target), `creatures/horse` (a quadruped) and
+  `props/treasureChest` (node animation, no skin), each with clips of its own.
+
+### Animations
+
+The clip libraries (`animations/<id>/`, the sources in `animations/CREDITS.md`) and the locomotion
+graph, for the [Animation](hub:features/animation) feature:
+
+- **`ualHumanoid`:** 73 clips of Quaternius' Universal Animation Library 1 and 2 (CC0): idles,
+  walks and jogs in eight directions, a sprint, the crouch, jumps, landings, a roll, a slide,
+  getting up and more, with root motion. A GLB of a skeleton and clips, no mesh: every model on
+  its skeleton plays them.
+- **`ualHumanoid_gapClips`:** 24 movement clips the library lacks (walk and jog starts, starts at
+  an angle, stops, the jog pivots, crouch turns, a running take-off, a log roll and its start,
+  getting up from the front), made by script from the library's own clips: test quality.
+- **`humanoidLocomotion`:** the locomotion graph on them, with its clip sets for the UAL
+  skeleton and the MPFB human: see
+  [Humanoid locomotion](hub:features/animation#humanoid-locomotion).
+
 ### Fonts
 
 In `fonts/<id>/`, each a static WOFF of IBM Plex (SIL Open Font License 1.1) with its
@@ -454,6 +486,11 @@ in place of `../TriplanarProjection`.
 - The app's `largeWorld` scene: a generated terrain with scattered trees, bushes and rocks, and
   eight ruin sites whose 398 pieces are drawn in 28 [merge groups](hub:features/mesh-merging);
   `thirdPersonGymScene`: moving platforms and the follow camera.
+
+- The app's `animationShowcase` scene: every animated model, the clip player, the animation
+  graph and the locomotion graph on the mannequins (see
+  [Animation](hub:features/animation)). Open it with
+  `?isDebug=true&startScene=animationShowcase`.
 
 ## Read more
 

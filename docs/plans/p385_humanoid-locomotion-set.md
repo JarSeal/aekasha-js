@@ -2160,6 +2160,27 @@ As built (section 2, 2026-12-15):
 - **`AnimFootLockDef`'s JSDoc** gave the teleport as over 1 m in a frame only; it has the 25 m/s
   too, as `FootModifiers.ts` does.
 
+As built (section 3, 2026-12-15):
+
+- **The Animation page's `## Humanoid locomotion`** (after the graph's section, before Bones):
+  `mannequinRunner.character.json` included whole; the gym's way in code (the model's group as
+  the character's visual, `setAnimationGraphAsync` on the character's entity with `character`);
+  `### What it plays` (standing, moving, crouched, the air, the ground ahead, landings, slides,
+  tumbles and get-ups, the visual on the floor, the modifiers' order and weights); `### Its clip
+  sets` (both, the foot plants and contacts, the build table and `--check`, the libraries' 1.2 and
+  0.5 MB a scene loads); `### Making it yours` (a clip set on top, a copy of the graph,
+  `getSceneAnimGraph`, the graph's test, the showcase's locomotion row with both models).
+- **The data's one copy** (A graph in JSON): ids in a scene's data, the definitions once, what a
+  production build holds, an unlisted id refused. **`getSceneAnimGraph`** among On an instance's
+  readers and in Key APIs.
+- **The Toolkit page:** the tree's `animations/` and the rigs, Models' animated models (the three
+  characters and the other rigs' tests), `### Animations` (the two libraries, the graph), the
+  showcase in See it, the intro, the description and the tags.
+- **The Characters page:** `## An animated character` (before Debugging: the Facts and the mount,
+  the toolkit graph, JSON and code, the example's two looks, the body's path unchanged); the crouch
+  section's skinned line (the graph's crouch at `crouchBlend`, no lean) and "while the capsule is
+  shown"; the tags. The Animation page's tags too.
+
 ### Phase 7: Versions
 
 Toolkit minor (the graph), engine minor (the modifiers), app minor (the gym); mark done (the PR waits
