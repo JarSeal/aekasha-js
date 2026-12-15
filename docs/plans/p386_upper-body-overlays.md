@@ -1,4 +1,4 @@
-Status: in progress | Phase 1 started (sections 1-2 of 4 done)
+Status: in progress | Phase 1 started (sections 1-3 of 4 done)
 Category: Animation, Characters
 Epic: p380_animation-epic.md
 Related: _DONE_p385_humanoid-locomotion-set.md (the graph it adds layers to; one branch), _DONE_p384_animation-graph.md (Body layers, Bone masks, Clip sets, additive layers), _DONE_p381_animation-test-assets-and-rig-standard.md (the library's gun, carry and interact clips), the IK epic prompt (p400) in `docs/templates/todo-plan-prompts.txt` (aim IK and hand IK on weapons)
@@ -121,9 +121,10 @@ What the engine and the toolkit graph have, read from the code
   holds up the simulation, p380 C6). An action plays on the upper layer (or full body, by U4's
   gate) over whatever the legs do; a game that wants the character still while it opens a chest
   stops its intent in its brain, on the action's start event.
-- **U7. Phase 1's check is the showcase's row, armed every second loop.** The row's script sets
-  `stance` to `PISTOL` and the pistol set on both copies on its second loop and back on its third,
-  the label showing the stance, so every leg is seen both ways. A scene runner variant
+- **U7. Phase 1's check is the showcase's row, armed every second loop.** Each copy gets its
+  library's pistol set once (unseen while unarmed: the layer is at 0), and the row sets `stance`
+  to `PISTOL` on the script's second loop and back on its third, the label showing the stance, so
+  every leg is seen both ways. A scene runner variant
   `locomotionArmed` (a URL parameter the showcase reads, armed from the start) records the gun idle
   over the idle at the probe; the existing variants' baselines don't change.
 
@@ -212,6 +213,47 @@ As built (section 2, 2026-12-15):
   (`generatedAppData.json` written again); `yarn test` 714 files; `tsc` and lint clean.
 - **The root CLAUDE.md:** the build command's line and the toolkit's `animations/` line name the
   stance sets.
+
+As built (section 3, 2026-12-15):
+
+- **The script** (`animationShowcaseLocomotion.ts`): each runner counts its loops round the legs
+  (`RunnerState.loops`, on the leg's wrap to 0) and the script returns `getLoop(index)` beside
+  `getLegLabel`. The stance isn't the script's: it's presentation, set on the frame clock.
+- **The scene** (`animationShowcase.ts`): `LOCOMOTION_PISTOL_SETS` (each copy's character id to
+  `humanoidPistol` / `humanoidPistolMpfb`); in each copy's label update, once `getAnimState`
+  answers (the graph is on), `setAnimationClipSet(entityId, 'stance', <its set>)` once, then
+  `setAnimationFact(entityId, 'stance', …)` whenever the loop's parity changes (`PISTOL` on the odd
+  loops, or the even ones with `?animationShowcaseArmed=true`, `Visit.isArmedFirst`); the label's
+  name gets ` (pistol)`. The scene JSON lists the two sets in `clipSets`, and its description
+  says so.
+- **The scene runner:** the variant `locomotionArmed` (`animationShowcaseView: 'locomotion'`,
+  `animationShowcaseArmed: 'true'`).
+- **The look** (WebGPU in the Windows Chrome, AMD RDNA 3; `.cache/look/p386p1s3.mts`, one whole
+  armed loop, 371 s, a close-up of each copy at each distinct leg and the upper layer's applied
+  weight per base AnimState per frame; no console error):
+  - The pistol idle holds on both models over every leg: the walk, jog and sprint rings, past the
+    sprint, under the walk, the starts and stops, the turns in place, the pivots, the jumps and
+    the air, the walk off the ledge, the crouch and its ring and turns, the hill and the roof. In
+    `MESH` the chest keeps the clip's direction and height whatever the legs do: the sprint's
+    forward lean doesn't reach it, and the crouch is an upright shooter's stance. Nothing tuned:
+    the spine's 0.3 / 0.6 / 1 and the 0.25 s stay.
+  - The full-body gate: from 0.3 s into `landHard`, `roll`, `slide`, `slideExit`, `tumble`,
+    `getUpFront` and `getUpBack` the layer is at 0 on both copies; `tumbleBrace` (46 frames) is
+    caught fading out (0.39-1), and the roll's first frames fade from 1. Every other AnimState
+    holds 1 once 0.3 s in (`landReach` and the crouch's enter and exit are shorter than that).
+  - The legs aren't the layer's: the upper mask has no leg bone on either rig (read in the page),
+    and the thigh's local rotation runs on unbroken across a stance toggle (0.001 a frame, the
+    idle's own) while the hand eases out at 4 a second.
+- **The Animation tab** listed each layer's AnimStates without the layer's weight, so the locomotion
+  copies read `upper relaxed 1.00` and `impact rest 1.00` while both were off. A layer over the
+  base now shows `off` at 0 and `×0.40` while it's under 1 (`_dbg__AnimationTab.ts`'
+  `describeGraph`, its test). The debugger configuration's shot of the tab changed with the new
+  layer (the rows wrapped), and changes again with this; the gym's will in section 4.
+- **`yarn verify:scenes --only animationShowcase`:** before the tab's change every hash, path hash,
+  snapshot and system order passed in all 11 old variants, and only the tab's shot differed (the
+  new layer); recorded again after it (`--update`, 60 runs, no errors), `locomotionArmed` new (both
+  labels "(pistol)" at the probe). `yarn test` 714 files, `tsc` and lint clean.
+- **The Animation CLAUDE.md:** the showcase's locomotion row armed, and the tab's layer line.
 
 ### Phase 2: Stances and equipping
 

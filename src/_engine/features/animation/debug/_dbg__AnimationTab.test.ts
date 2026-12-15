@@ -91,19 +91,21 @@ test('the tab lists the instances: their names, rigs, clips and skeleton toggles
   ]);
 });
 
-test("a graph instance's row: each layer's AnimStates from the current one, held, slowed (p384 G21)", () => {
-  /** A layer as the description reads it: its AnimStates, the active ones and the hold */
+test("a graph instance's row: each layer's AnimStates from the current one, held, its weight, slowed (p384 G21, p386 U3)", () => {
+  /** A layer as the description reads it: its AnimStates, the active ones, the hold and its applied
+   * weight */
   const layer = (
     name: string,
     states: { name: string; part: string | null }[],
     active: [number, number][],
-    isHeld = false
+    isHeld = false,
+    weight = 1
   ) => ({
     layer: { name, states },
     activeCount: active.length,
     activeStates: Int16Array.from(active, ([state]) => state),
     activeWeights: Float64Array.from(active, ([, weight]) => weight),
-    values: Float64Array.of(0, 0, 0, 0, 0, 0, 0, isHeld ? 1 : 0),
+    values: Float64Array.of(0, 0, 0, 0, 0, 0, 0, isHeld ? 1 : 0, weight),
   });
   const walk = { name: 'walk', part: 'loop' };
   const graph = {
@@ -116,7 +118,8 @@ test("a graph instance's row: each layer's AnimStates from the current one, held
           [1, 0.8],
         ]
       ),
-      layer('upper', [{ name: 'aim', part: null }], [[0, 1]], true),
+      layer('upper', [{ name: 'aim', part: null }], [[0, 1]], true, 0.4),
+      layer('impact', [{ name: 'rest', part: null }], [[0, 1]], false, 0),
     ],
   } as unknown as AnimGraphInstance;
   const player = createAnimationPlayer();
@@ -128,6 +131,6 @@ test("a graph instance's row: each layer's AnimStates from the current one, held
     graph,
   } as unknown as AnimationData;
   expect(describeAnimationInstance(data)).toBe(
-    '65 bones · ×0.25 · graph · base walk:loop 0.80, idle 0.20 · upper aim 1.00 held'
+    '65 bones · ×0.25 · graph · base walk:loop 0.80, idle 0.20 · upper ×0.40 aim 1.00 held · impact off'
   );
 });

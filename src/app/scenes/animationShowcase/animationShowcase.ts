@@ -22,6 +22,8 @@ import {
   onAnimationNotify,
   playClip,
   registerClipNotifies,
+  setAnimationClipSet,
+  setAnimationFact,
   unregisterClipNotifies,
   type AnimationClipEvent,
 } from 'aekasha/animation';
@@ -47,7 +49,9 @@ import {
 // scene JSON's, runs on the physics steps, `animationShowcaseRunner.ts`), and in front of that the
 // locomotion row (p385: two JSON characters on the toolkit's `humanoidLocomotion` graph, run by a
 // script on the physics steps, `animationShowcaseLocomotion.ts`, each labelled with its AnimState,
-// its Phrase part, its drift, its tilt, its feet's locks and its leg). Keys 1-9 and - move the camera to a row's preset, 0 back to the overview;
+// its Phrase part, its drift, its tilt, its feet's locks and its leg; p386: armed with the pistol on
+// the graph's upper layer every second loop of the script, `?animationShowcaseArmed=true` from its
+// first). Keys 1-9 and - move the camera to a row's preset, 0 back to the overview;
 // `?animationShowcaseView=<row id>|overview` starts it there (the scene runner's variants).
 // Everything runs on the animation clock and the frame clock, which the test bridge's fixed frames
 // make the same on every run, or on the physics steps.
@@ -57,6 +61,8 @@ const CAMERA_APP_ID = 'animationShowcaseCamera';
 const SYSTEM_ID = 'animationShowcase:frame';
 const FONT = 'plexSans';
 const VIEW_PARAM = 'animationShowcaseView';
+/** `?animationShowcaseArmed=true`: the locomotion row armed from its script's first loop */
+const ARMED_PARAM = 'animationShowcaseArmed';
 /** Seconds a camera move takes */
 const MOVE_SECONDS = 0.8;
 
@@ -91,6 +97,9 @@ type Visit = {
   graphRow: ReturnType<typeof createGraphRow>;
   /** The locomotion row's label updates (the frame system's) */
   locomotionLabels: (() => void)[];
+  /** Whether the locomotion row is armed on its script's even loops (the first included) rather
+   * than its odd ones */
+  isArmedFirst: boolean;
 };
 
 /** The player row's behaviours, by copy (`PLAYER_ROW_LABELS`' order) */
@@ -262,9 +271,19 @@ const describeFootLock = (entityId: number, foot: 'LEFT' | 'RIGHT') => {
   return `${foot === 'LEFT' ? 'L' : 'R'} ${shown}`;
 };
 
+/** The pistol's clip set of a locomotion copy's library (p386), by its character: the toolkit
+ * graph's upper layer plays it while the copy's stance is `PISTOL` */
+const LOCOMOTION_PISTOL_SETS: Record<string, string> = {
+  animationShowcaseLocomotion: 'humanoidPistol',
+  animationShowcaseLocomotionMpfb: 'humanoidPistolMpfb',
+};
+
 /** The locomotion row's JSON characters (made by the scene load, on the toolkit graph by their
  * `animation`): the script on the steps, and a label over each, its AnimState, its feet's locks
- * and its leg */
+ * and its leg. Each is armed with the pistol every second loop of the script: its library's
+ * pistol set put on once (unseen while unarmed: the upper layer is at 0), its `stance` Fact set at
+ * each loop's change (the layer fades in and out by itself), on the frame clock (a look, not the
+ * simulation) */
 const showLocomotionRow = (row: ShowcaseRow, visit: Visit) => {
   const world = getECSWorld();
   const script = startLocomotionScript(
@@ -293,9 +312,22 @@ const showLocomotionRow = (row: ShowcaseRow, visit: Visit) => {
       align: 'LEFT',
     });
     let shown = '';
+    let hasPistolSet = false;
+    let isArmed: boolean | null = null;
     visit.locomotionLabels.push(() => {
+      // Once its graph is on (`getAnimState` answers), its pistol set, then its stance by the loop
+      if (!hasPistolSet && getAnimState(entityId, 'base') !== undefined) {
+        hasPistolSet = true;
+        setAnimationClipSet(entityId, 'stance', LOCOMOTION_PISTOL_SETS[character!]);
+      }
+      const isArmedNow = (script.getLoop(i) % 2 === 0) === visit.isArmedFirst;
+      if (hasPistolSet && isArmedNow !== isArmed) {
+        isArmed = isArmedNow;
+        setAnimationFact(entityId, 'stance', isArmed ? 'PISTOL' : 'UNARMED');
+      }
       const feet = `feet ${describeFootLock(entityId, 'LEFT')} · ${describeFootLock(entityId, 'RIGHT')}`;
-      const text = `${name}: ${describeLocomotionState(entityId)}\n${feet}\n${script.getLegLabel(i)}`;
+      const stance = isArmed ? ' (pistol)' : '';
+      const text = `${name}${stance}: ${describeLocomotionState(entityId)}\n${feet}\n${script.getLegLabel(i)}`;
       if (text === shown) return;
       shown = text;
       label.setText(text);
@@ -388,6 +420,7 @@ export const scene = async () => {
     onClipEvent: new Map(),
     graphRow: createGraphRow(),
     locomotionLabels: [],
+    isArmedFirst: new URLSearchParams(window.location.search).get(ARMED_PARAM) === 'true',
   };
   const schedule: Schedule = (delaySeconds, fn) => {
     visit.scheduled.push({ at: visit.time + delaySeconds, fn });

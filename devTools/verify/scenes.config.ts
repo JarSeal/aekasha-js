@@ -733,6 +733,13 @@ export const SCENE_VERIFY_CONFIG: Record<string, SceneVerifyConfig> = {
         params: { animationShowcaseView: id },
         reason: `The ${id} row from its camera preset`,
       })),
+      // p386 Phase 1: the locomotion row armed from the script's first loop (the toolkit graph's
+      // upper layer playing the pistol idle over the idle at the probe)
+      {
+        id: 'locomotionArmed',
+        params: { animationShowcaseView: 'locomotion', animationShowcaseArmed: 'true' },
+        reason: 'The locomotion row armed with the pistol on the upper layer',
+      },
     ],
     debugger: { tabs: ['animationControls'] },
   },
