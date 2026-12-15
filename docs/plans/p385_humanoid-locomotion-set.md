@@ -2143,6 +2143,23 @@ As built (section 1, 2026-12-15):
   baseline is section 5's.
 - **`yarn hub:build`:** no warnings.
 
+As built (section 2, 2026-12-15):
+
+- **`### Pose modifiers`** (after The visual against the body): a `defineAnimGraph` example's
+  `modifiers` (the four, the feet's weighted by `isGrounded`), `weight` and `layer`, the roles and
+  a missing one's refusal (and the gather's), the two-bone solve; `STRIDE_WARP` and its `clamp`;
+  `ORIENTATION_WARP` (`direction`, `maxAngle`, one clip against a blend space); contacts (the
+  toolkit walk's JSON, `findSyncMarkers.ts --contacts --roles`); `FOOT_LOCK` (the share, the lock
+  where it's shown, the release and its wait, `maxDistance` 0.15, `blendTime`, the teleports by
+  speed and distance, `getAnimFootLock`); `FOOT_IK` (the plane, the rest-pose floor, `maxDrop`,
+  `dropHalfLife`, the planted feet's tilt, after a lock, one plane on steps, no floor).
+- **Clip sets:** a slot's `speed` and `contacts` linked; "Markers, notifies, speed and contacts are
+  the clip's".
+- **Debugging:** the Animation section's Drift and Pose modifiers rows.
+- **Key APIs:** the modifier types, `ClipContact`, `getAnimFootLock`.
+- **`AnimFootLockDef`'s JSDoc** gave the teleport as over 1 m in a frame only; it has the 25 m/s
+  too, as `FootModifiers.ts` does.
+
 ### Phase 7: Versions
 
 Toolkit minor (the graph), engine minor (the modifiers), app minor (the gym); mark done (the PR waits

@@ -247,13 +247,14 @@ A clip set fills a graph's slots. The showcase's:
 - **`importId`:** the import its bare clip names are in (here the `ualHumanoid` library), else the
   instance's own. A clip of another import is `{ importId, name }`, as
   [`playClip`](api:playClip) takes it (the walk's start and stops are `ualHumanoid_gapClips`').
-- **A slot:** a clip, the clip with its `markers` (its sync markers) and `notifies` (as
-  [`registerClipNotifies`](api:registerClipNotifies) takes them, a `bone` each by name or role), or `variants`: the idle draws
-  one of its two each time it starts, `Idle_Loop` twice as often, from the seeded random stream
-  `anim:<id>` (the character's id, else the instance's), so a scene draws the same idles on every
-  visit.
-- **Markers and notifies are the clip's**, whichever set names them: the first set of a scene
-  naming a clip gives it its markers and notifies, and a later set giving it others is warned and
+- **A slot:** a clip, the clip with its `markers` (its sync markers), `notifies` (as
+  [`registerClipNotifies`](api:registerClipNotifies) takes them, a `bone` each by name or role),
+  `speed` (see [Matching the body](#matching-the-body)) and `contacts` (see
+  [Pose modifiers](#pose-modifiers)), or `variants`: the idle draws one of its two each time it
+  starts, `Idle_Loop` twice as often, from the seeded random stream `anim:<id>` (the character's
+  id, else the instance's), so a scene draws the same idles on every visit.
+- **Markers, notifies, speed and contacts are the clip's**, whichever set names them: the first
+  set of a scene naming a clip gives it them, and a later set giving it others is warned and
   ignored. They last until that scene exits, so each scene's sets give their own, whichever scene
   was visited first; notifies registered by code stay until the code unregisters them.
 
@@ -611,8 +612,8 @@ const graph = defineAnimGraph({
 - **A speed match**, `{ speed, clamp? }` ([`AnimSpeedMatchDef`](api:AnimSpeedMatchDef)): the clips
   play at the value (a numeric Fact or Var, m/s) over their own speed (a blend's, by its weights;
   × the visual's mount scale), the rate kept within `clamp` (default `[0.8, 1.25]`). The speed
-  that's left past the clamp is the stride a `STRIDE_WARP` pose modifier takes up; without one,
-  the feet slide. In a blend space whose points sit at their clips' speeds the rate is about 1
+  that's left past the clamp is the stride a `STRIDE_WARP` takes up (see
+  [Pose modifiers](#pose-modifiers)); without one, the feet slide. In a blend space whose points sit at their clips' speeds the rate is about 1
   already, so the match serves its ends (slower than the walk, faster than the sprint) and a
   scaled visual. Clips under 0.05 m/s (an idle) play at the AnimState's `speed` alone.
 - **A clip set's `speed`** (m/s) on a clip replaces its root's: a sideways or backward walk's
@@ -688,6 +689,121 @@ A Phrase's start and stop take their own `yaw`; its loop, and all of them for `t
 `height`, the Phrase's. The settings are the base layer's only (an error on another layer), and a
 graph that uses none of them costs nothing for them. The graph's `drift`
 ([`AnimDriftDef`](api:AnimDriftDef)) holds the four rates and limits.
+
+### Pose modifiers
+
+The layers make a pose from clips; **pose modifiers** then bend it to fit the body and the
+ground: legs that stride further than their clip, hips turned toward the move, feet held where
+they landed and stood on the floor. They're the graph's `modifiers`
+([`AnimModifierDef`](api:AnimModifierDef)), run in their order on the layers' pose before the
+bones are written:
+
+```ts
+import { defineAnimGraph } from 'aekasha/animation';
+
+const graph = defineAnimGraph({
+  facts: {
+    speed: { type: 'NUMBER' },
+    velocityLeft: { type: 'NUMBER' },
+    velocityForward: { type: 'NUMBER' },
+    isGrounded: { type: 'BOOL' },
+  },
+  modifiers: [
+    // The stride the speed match's clamp leaves over
+    { type: 'STRIDE_WARP' },
+    // The hips and legs toward the move, the chest keeping the facing
+    { type: 'ORIENTATION_WARP', direction: { left: 'velocityLeft', forward: 'velocityForward' } },
+    // On the ground only: a planted foot held, then the feet on the floor
+    { type: 'FOOT_LOCK', weight: 'isGrounded' },
+    { type: 'FOOT_IK', weight: 'isGrounded' },
+  ],
+  layers: [
+    // A base layer whose loop matches the speed (Matching the body above)
+  ],
+});
+```
+
+- **`weight`**, 0-1: a number, a numeric or boolean Fact or Var, or an expression (default 1). At
+  0 a modifier is skipped and costs nothing. **`layer`** is the layer whose clips it reads (their
+  speed match, their travel, their contacts), the base by default.
+- **Bones by role:** each names the bones it moves by their
+  [roles](#layers-and-bone-masks) (the hips, each side's upper leg, lower leg and foot, the
+  spine), so it fits any rig with a role map. A rig missing a role it needs refuses the graph,
+  with a warning, and the gather fails a character whose rig lacks one.
+- The legs are bent by an analytic two-bone solve, each foot's rotation kept, and the pelvis
+  lowers when a leg can't reach.
+
+**`STRIDE_WARP`** ([`AnimStrideWarpDef`](api:AnimStrideWarpDef)): where a speed match's clamp
+leaves the clips slower (or faster) than the body, it scales each foot's distance from the hips
+along the way the clips travel by the share left over, so the feet keep up without a faster rate.
+The share is kept within `clamp` (default `[0.5, 1.5]`), and past it the rate leaves the match's
+clamp instead. One a layer.
+
+**`ORIENTATION_WARP`** ([`AnimOrientationWarpDef`](api:AnimOrientationWarpDef)): turns the hips
+and legs about the vertical from the way the clips travel toward the body's move (`direction`, its
+`left` and `forward` in the facing's frame: a character's `velocityLeft` and `velocityForward`),
+up to `maxAngle` (degrees, default 45), the spine turned back so the chest keeps the facing. On
+one clip it turns the whole angle between the clip's travel and the move; on a blend space whose
+points sit at their clips' velocities, what the blend misses: eight directions of clips look like
+any. An idle, which doesn't travel, isn't turned.
+
+**Contacts:** where each foot is down in a clip, from its plant to its lift, is the clip's data
+like its markers: a clip set's clip gives `contacts`
+([`ClipContact`](api:ClipContact): `foot`, a bone or a role, and its `start` and `end` in
+seconds; a loop's may run across its end). The toolkit's walk:
+
+```json
+"walkFwd": {
+  "clip": "Walk_Fwd_Loop",
+  "markers": [
+    { "name": "footL", "time": 0 },
+    { "name": "footR", "time": 0.667 }
+  ],
+  "contacts": [
+    { "foot": "LEFT_FOOT", "start": 0, "end": 0.55 },
+    { "foot": "RIGHT_FOOT", "start": 0.667, "end": 1.317 }
+  ]
+}
+```
+
+`npx tsx devTools/animation/findSyncMarkers.ts <file.glb> --rig <file.rig.json> --contacts --roles`
+prints them for a GLB's clips, as it prints the markers; check them on the model, as the markers.
+A clip without contacts locks nothing, and the gather checks their times against the clip's
+length.
+
+**`FOOT_LOCK`** ([`AnimFootLockDef`](api:AnimFootLockDef)): a foot its clips have down stays where
+it landed in the world while the body moves on and the visual turns, so it doesn't slide.
+
+- **When it holds:** a foot's planted share is the weight of the layer's clips whose time is
+  inside one of its contacts; at 0.5 or more it locks where it's shown (a foot still blending back
+  from a lock locks where it is, so nothing pops), and the leg is bent to reach it.
+- **When it lets go:** when the share falls under 0.5, or when the pose's foot gets more than
+  `maxDistance` (metres, default 0.15) from the lock: then it waits for its contact to end before
+  it locks again, so a dragged foot isn't locked again a frame later. A released foot blends back
+  to the pose over `blendTime` (default 0.15 s).
+- **The jumps:** the locks are dropped at a settle, at weight 0 and when the body moves faster than
+  25 m/s or more than 1 m in a frame (a teleport).
+- Held feet let a turn in place shuffle with them, up to `maxDistance`. Give it a weight that's 0
+  in the air and when the body leaves the clips behind (a slide, a tumble).
+- [`getAnimFootLock`](api:getAnimFootLock)`(entityId, 'LEFT' | 'RIGHT')` reads how firmly a foot
+  is held: 1 held, falling to 0 as it blends back, undefined without a `FOOT_LOCK`.
+
+**`FOOT_IK`** ([`AnimFootIkDef`](api:AnimFootIkDef)): stands the feet on the floor a character's
+floor ray sees, a plane through its last hit along the ground's normal.
+
+- Each foot keeps its height over the visual's ground in the pose, measured from the plane under
+  it, so on a slope the uphill foot rises and the downhill one drops; never under its height in the
+  rig's rest pose (the ankle over the sole, and the toes when the rig maps them), so a pose that
+  sinks a foot (an air pose's hanging toe at a landing) is lifted onto the floor.
+- The pelvis lowers as far as the lower foot's leg needs, at most `maxDrop` (metres, default
+  0.25), easing there with `dropHalfLife` (default 0.08 s), so an edge doesn't snap it.
+- Each foot turns from upright toward the floor's normal by its planted share (its clips'
+  contacts), so a foot in the air keeps its swing.
+- After a `FOOT_LOCK`, a held foot keeps its place and takes the floor's height.
+- One plane under the body serves both feet: on steps (a ramp collider under them) the feet follow
+  the ramp, not each tread. A cast per foot isn't there yet.
+- Without a character, or with no floor in the ray's reach, it does nothing (the pelvis eases
+  back).
 
 ## Bones: sockets and attachments
 
@@ -810,6 +926,14 @@ its Facts call for.
     transition in progress, the inertialization or frozen pose fading, bars of the AnimStates'
     and the clips' weights, the sync group's position and last marker, the last row fired, and
     **Force**: an AnimState entered at once, held there while **Hold** is on.
+  - **Drift**, for a graph that parts the visual from the body: the yaw against the body and its
+    mode ("22.5° right · HOLD"), the tilt's mode, angle and weight, and the height
+    ("height -40.0 cm GROUND").
+  - **Pose modifiers**, a row each: its weight and what it did in the last frame. A `STRIDE_WARP`'s
+    stride and the pelvis' drop, an `ORIENTATION_WARP`'s turn with the move's and the clips'
+    angles, a `FOOT_LOCK`'s feet ("L held 0.80 · 3.2 cm · R free 0.20": the planted share, how
+    far a held foot's pose has pulled from its lock, the weight blending back), a `FOOT_IK`'s feet
+    ("L +3.2 cm 25.0° · R -1.0 cm": the lift and the tilt) and the pelvis' drop, or "no floor".
   - The Facts and Vars, and the instance's last 8 notifies (recorded from its `animation.notify`
     events, so a frozen window keeps its moment's).
   - Without a graph, the clips playing.
@@ -853,7 +977,12 @@ its Facts call for.
   [`AnimDistanceMatchDef`](api:AnimDistanceMatchDef) and
   [`AnimPhaseMatchDef`](api:AnimPhaseMatchDef); the visual against the body
   [`AnimYawMode`](api:AnimYawMode), [`AnimTiltMode`](api:AnimTiltMode),
-  [`AnimHeightMode`](api:AnimHeightMode) and [`AnimDriftDef`](api:AnimDriftDef);
+  [`AnimHeightMode`](api:AnimHeightMode) and [`AnimDriftDef`](api:AnimDriftDef); the pose
+  modifiers [`AnimModifierDef`](api:AnimModifierDef) (`STRIDE_WARP`
+  [`AnimStrideWarpDef`](api:AnimStrideWarpDef), `ORIENTATION_WARP`
+  [`AnimOrientationWarpDef`](api:AnimOrientationWarpDef), `FOOT_LOCK`
+  [`AnimFootLockDef`](api:AnimFootLockDef), `FOOT_IK` [`AnimFootIkDef`](api:AnimFootIkDef)),
+  [`ClipContact`](api:ClipContact) and [`getAnimFootLock`](api:getAnimFootLock);
   [`defineClipSet`](api:defineClipSet) with [`ClipSetDef`](api:ClipSetDef);
   [`BONE_ROLES`](api:BONE_ROLES).
 - [`getBoneIndex`](api:getBoneIndex) and [`getBoneWorldMatrix`](api:getBoneWorldMatrix);

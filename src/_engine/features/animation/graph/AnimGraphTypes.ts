@@ -583,8 +583,9 @@ export type AnimOrientationWarpDef = {
  * reach). It releases when the share falls under 0.5, or when the pose's foot gets more than
  * `maxDistance` from the lock (then it waits for the share to fall before it locks again), and
  * blends back to the pose over `blendTime`. A settle, the modifier at weight 0, or the root moving
- * more than 1 m in a frame (a teleport) drops the locks. Bones by role: `HIPS`, and each side's
- * `UPPER_LEG`, `LOWER_LEG` and `FOOT` (a contact's `foot` names one of the two feet).
+ * faster than 25 m/s or more than 1 m in a frame (a teleport) drops the locks. Bones by role:
+ * `HIPS`, and each side's `UPPER_LEG`, `LOWER_LEG` and `FOOT` (a contact's `foot` names one of the
+ * two feet).
  */
 export type AnimFootLockDef = {
   type: 'FOOT_LOCK';
