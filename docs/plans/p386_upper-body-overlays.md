@@ -145,7 +145,8 @@ What the engine and the toolkit graph have, read from the code
   (an equip and an unequip at least) scripted as U9's. **Fail:** the toolkit ships unarmed,
   pistol and the carries; `RIFLE`'s slots stay the base set's idle (U10 makes that the
   default), documented for an app to fill, the Hub's walkthrough a pistol, and the plan records
-  why.
+  why. **Section 5's verdict: fail** (its As built): KayKit's two-hand clips never put the left
+  hand on the rifle, on its own rig or retarget.
 - **U9. The upper-body gaps by script, test quality** (open question 1's smaller gaps: as p381's
   gap clips, `gapClips.py` into `ualHumanoid_gapClips`, the MPFB human's by `buildMpfbHuman.py`'s
   retarget): `Pistol_Draw` (from the idle's arms, the right hand to a holster at the right hip,
@@ -391,7 +392,8 @@ Sections, each stopped for review:
    KayKit's missing clips scripted, the `rifle` sets, `rifleBack`, `CREDITS.md`, the graph test's
    rifle paths. Fail: the verdict and the reason, nothing else.
 6. **The showcase.** The row's stance on the frame clock (every 12 s or so, independent of the
-   legs' loop: unarmed, pistol, a switch pistol → rifle or carry straight, the carries; the label
+   legs' loop: unarmed, pistol, a switch pistol → carry straight, the carries; no rifle, section
+   5's verdict; the label
    showing it); each copy's item entities, the pistol moved from `holsterR` to `weaponR` on the
    draw's `grip` notify and back on the holster's (the crate at `carryFront`, the box at `carryR`
    while carried, hidden otherwise); `locomotionArmed` armed from the start as now. Checked by eye
@@ -608,6 +610,66 @@ As built (section 4, 2026-12-15):
 - **Docs:** the root CLAUDE.md's build command and toolkit `animations/` lines, the Animation
   CLAUDE.md's toolkit graph (the upper layers) and locomotion row, the build script's header.
 
+As built (section 5, 2026-12-15): **the rifle gate fails** (U8).
+
+- **The download** (KayKit Character Animations 1.1, its `License.txt` CC0, in the gitignored
+  `src/toolkit/animations/kaykitRanged/source/raw/`): glTF and FBX clip files per rig
+  (`Rig_Medium`: CombatMelee, CombatRanged, General, MovementAdvanced, MovementBasic, Simulation,
+  Special, Tools; `Rig_Large`: no ranged file) and the mannequins `Mannequin_Medium` /
+  `_Large`. Keyed at 30 fps; each file has a `T-Pose` clip.
+- **The listing** (`.cache/runs/kaykitList.ts`, scratch, `@gltf-transform/core`; its output
+  `.cache/runs/kaykitList.log`): `Rig_Medium` has 23 joints: `root`, `hips`, `spine`, `chest`,
+  `head`, per side `upperarm`, `lowerarm`, `wrist`, `hand`, `handslot` (a weapon bone in the
+  fist), `upperleg`, `lowerleg`, `foot`, `toes`. No clavicles, neck or fingers. Stylized: the
+  hips at 0.41 m and the head at 1.24 m (the UAL's at 0.92 and 1.57), and arms of about the UAL's
+  length in metres. The ranged file's 19 clips: `Ranged_1H_Aiming` / `_Reload` / `_Shoot` /
+  `_Shooting` (1.07-1.6 s), `Ranged_2H_Aiming` (1.6 s), `_Reload` (1.6), `_Shoot` (1.07),
+  `_Shooting` (1.07), the bow's six and the magic's five. Beside them, `Running_HoldingRifle`
+  (0.8 s, MovementAdvanced). **No equip, unequip or relaxed rifle idle**: `Ranged_2H_Aiming` is a
+  raise from a relaxed first frame to an aim held from 0.3 s, and every two-hand clip keys
+  `handslot.r` (the weapon's place in the fist moves during the clip).
+- **On KayKit's own rig** (`.cache/runs/kaykitGate.py kaykit`, a background Blender, a scratch
+  box rifle about 1.07 m long on `handslot.r`: its barrel along the slot's +x and its top along +y,
+  which point ahead and up in the aim): the rifle is held at the right side of the chest, pointing
+  straight ahead. The left fist rests in front of the sternum **0.285 m from the handguard** in
+  every held frame of the aim, the shot and the shooting loop. The reload brings it to 0.23 m at
+  its nearest. `Running_HoldingRifle` carries the rifle at the hip one-handed (0.17-0.22 m off).
+  A chibi's hold: the chunky stylized weapons KayKit's characters carry cover part of the gap.
+- **The retarget** (`kaykitGate.py retarget`, `retarget.py` with a map for `Rig_Medium`: the
+  trunk, head, limbs and toes by name, `spine_02` and `neck_01` sharing, the clavicles at rest on
+  `spine_03`; the right hand from `handslot.r`, its correction chosen so that `weaponR` puts the
+  rifle where KayKit's slot does; the fingers keyed to `Pistol_Idle_Loop`'s first frame, a closed
+  right hand and a cupped left; the hips scaled 2.26) onto Quaternius' mannequin, exported to a
+  scratch `ualHumanoid_rifleClips.glb`. The MPFB human's then came from that GLB through
+  `buildMpfbHuman.py`'s own retarget (a scratch copy, `.cache/runs/mpfbRifle.py`, writing to the
+  scratchpad only). The rifle points where KayKit's does: yaw 1°, pitch within ±3° in the held
+  aim.
+- **Measured** from the exported GLBs alone (`.cache/runs/kaykitMeasure.py`: the left palm, the
+  hand bone and the middle finger's base averaged, against the handguard's underside, 0.24-0.56 m
+  ahead of the grip): in the held aim and the shot, **0.43 m on the UAL skeleton, 0.39 m on the
+  MPFB human**. In the reload, 0.40-0.58 and 0.33-0.51 m. In `Running_HoldingRifle`, 0.28 and
+  0.27 m. Never on the rifle.
+- **Seen** (the sheets, front, right side and above, KayKit beside the UAL mannequin and the UAL
+  mannequin beside the MPFB human): on a body of human proportions the hold reads as wrong. The
+  right arm holds the rifle out at shoulder height beside the body, not shouldered, and the left
+  hand floats palm-up in front of the chest.
+- **Why it fails:** making it pass would mean the left arm put on the handguard by IK and the
+  right arm brought in to the shoulder, in every clip, on the control rig as the gap clips are,
+  plus a scripted equip, unequip and relaxed idle. That is every clip of the set remade by
+  script, KayKit adding only the timing of a shot and a reload. The off hand on the weapon is
+  p400's hand IK.
+- **So, by U8's fail path:** the toolkit ships unarmed, pistol and the two carries. No rifle prop,
+  no `rifleBack` socket, no `humanoidRifle*` sets and nothing from KayKit in the repo; the download
+  stays local and gitignored. `RIFLE` stays in `stance`, and the graph's `rifleEquip` →
+  `rifleIdle` → `rifleUnequip` rows stay. An app's rifle set (draw, idle, holster under
+  `'rifle'`) gets the same machine as the pistol with nothing changed. Without one, the three
+  slots are the base's `Idle_Loop`: harmless to the look, but the draw and the holster then take
+  `Idle_Loop`'s 2.5 s each, which Phase 6's Hub text says (fill all three slots, or don't set
+  `RIFLE`). The Hub's walkthrough is the pistol. Section 6's showcase switches pistol → carry, not
+  rifle.
+- **Nothing committed but this plan.** The scratch scripts and the logs are in `.cache/runs/`
+  (gitignored); the renders and the scratch GLBs were in the session's scratchpad.
+
 ### Phase 3: Aim offsets
 
 Aim offsets (an additive blend space over the aim) and the aim Facts; how far the spine and the
@@ -630,8 +692,10 @@ Grounding's one reference a layer), an engine change of this phase.
 ### Phase 6: Hub
 
 The Animation page's layers section, the Humanoid locomotion section's upper body, a walkthrough
-of "a rifle over the locomotion" (or a pistol, by U8's gate), the sockets (`attachToBone`, a
-rig's `sockets`).
+of "a pistol over the locomotion" (U8's gate failed: no rifle), the sockets (`attachToBone`, a
+rig's `sockets`). The `RIFLE` stance as an app's to fill: its three slots (`rifleEquip`,
+`rifleIdle`, `rifleUnequip`) in a set put on under `'rifle'`, all three, since the base's
+`Idle_Loop` in a `ONCE` slot holds a switch for 2.5 s.
 
 ### Phase 7: Versions
 
