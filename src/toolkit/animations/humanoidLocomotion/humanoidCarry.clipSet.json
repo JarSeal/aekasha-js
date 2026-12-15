@@ -1,0 +1,12 @@
+{
+  "$schema": "../../../../.schemas/clipSet.schema.json",
+  "name": "Humanoid carry (UAL)",
+  "description": "The humanoidLocomotion graph's upper-body clips for the CARRY stance (the Fact stance) from ualHumanoid, put on over humanoidLocomotion with setAnimationClipSet under the name 'carry', once, when the character gets the item. Written by devTools/animation/buildHumanoidLocomotion.ts: change its table, not this file.",
+  "importId": "ualHumanoid",
+  "clips": {
+    "carryIdle": {
+      "importId": "ualHumanoid_gapClips",
+      "name": "Idle_Carry_Loop"
+    }
+  }
+}

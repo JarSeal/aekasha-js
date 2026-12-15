@@ -1,0 +1,12 @@
+{
+  "$schema": "../../../../.schemas/clipSet.schema.json",
+  "name": "Humanoid carry (MPFB human)",
+  "description": "The humanoidLocomotion graph's upper-body clips for the CARRY stance (the Fact stance) from mpfbHumanClips, put on over humanoidLocomotionMpfb with setAnimationClipSet under the name 'carry', once, when the character gets the item. Written by devTools/animation/buildHumanoidLocomotion.ts: change its table, not this file.",
+  "importId": "mpfbHumanClips",
+  "clips": {
+    "carryIdle": {
+      "importId": "mpfbHumanGapClips",
+      "name": "Idle_Carry_Loop"
+    }
+  }
+}

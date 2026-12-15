@@ -1,9 +1,35 @@
 {
   "$schema": "../../../../.schemas/clipSet.schema.json",
   "name": "Humanoid pistol (UAL)",
-  "description": "The humanoidLocomotion graph's upper-body clips for the PISTOL stance (the Fact stance) from ualHumanoid, put on with setAnimationClipSet over humanoidLocomotion. Written by devTools/animation/buildHumanoidLocomotion.ts: change its table, not this file.",
+  "description": "The humanoidLocomotion graph's upper-body clips for the PISTOL stance (the Fact stance) from ualHumanoid, put on over humanoidLocomotion with setAnimationClipSet under the name 'pistol', once, when the character gets the item. Written by devTools/animation/buildHumanoidLocomotion.ts: change its table, not this file.",
   "importId": "ualHumanoid",
   "clips": {
-    "upperIdle": "Pistol_Idle_Loop"
+    "pistolIdle": "Pistol_Idle_Loop",
+    "pistolEquip": {
+      "clip": {
+        "importId": "ualHumanoid_gapClips",
+        "name": "Pistol_Draw"
+      },
+      "notifies": [
+        {
+          "name": "grip",
+          "time": 0.333,
+          "bone": "RIGHT_HAND"
+        }
+      ]
+    },
+    "pistolUnequip": {
+      "clip": {
+        "importId": "ualHumanoid_gapClips",
+        "name": "Pistol_Holster"
+      },
+      "notifies": [
+        {
+          "name": "grip",
+          "time": 0.8,
+          "bone": "RIGHT_HAND"
+        }
+      ]
+    }
   }
 }

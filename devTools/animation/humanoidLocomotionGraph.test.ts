@@ -19,7 +19,8 @@ import { HUMANOID_LOCOMOTION_DIR } from './buildHumanoidLocomotion';
 
 // p385 Phase 2 (L16, L21): the toolkit locomotion graph's starts, stops, pivots and turns in
 // place, Phase 3 (L22, L28): its air, landings, slide, tumble and get-ups, and Phase 4 (L30, L31,
-// L37): its crouch and the ground ahead; p386 Phase 1 (U2, U4, U5): its upper layer; its compiled rows
+// L37): its crouch and the ground ahead; p386 Phase 1 (U2, U4, U5): its upper layer, and Phase 2
+// (U9, U10): the stances' machine and the one-hand carry's layer; its compiled rows
 // and its Phrases' choices run on chosen values (the runtime's own tests run the machine; this one
 // checks the graph's data says what the plan decided)
 
@@ -31,6 +32,7 @@ const base = graph.layers[0];
 const layerOf = (name: string) => graph.layers[graph.layers.findIndex((l) => l.name === name)];
 const impact = layerOf('impact');
 const upper = layerOf('upper');
+const oneHand = layerOf('upperOneHand');
 const stack = new Float64Array(graph.stackSize);
 
 type Values = Record<string, number | boolean | string>;
@@ -77,6 +79,44 @@ const fire = (from: string, set: Values, marker = -1, layer = base) => {
   }
   return null;
 };
+
+/** Where `from`'s rows go at `phase` (its rows timed by `exitPhase` too), the time in it long; null
+ * for none. Plain AnimStates only (the upper layers have no choices) */
+const fireAt = (from: string, set: Values, phase: number, layer: typeof base) => {
+  const values = valuesOf(set);
+  values[graph.phaseSlot] = phase;
+  values[graph.timeInStateSlot] = 10;
+  const index = layer.states.findIndex(({ name }) => name === from);
+  if (index < 0) throw new Error(`no AnimState '${from}'`);
+  for (const row of layer.rows[index]) {
+    if (row.exitPhase >= 0 && phase < row.exitPhase) continue;
+    if (row.condition && !evaluateCondition(row.condition, values, stack)) continue;
+    return layer.states[row.to].name;
+  }
+  return null;
+};
+
+/** A layer's weight expression's value */
+const weightOf = (layer: typeof base, set: Values) => {
+  const expression = graph.expressions.find(({ slot }) => slot === layer.weightSlot);
+  evaluateAnimValue(expression!.program, valuesOf(set), stack);
+  return stack[0];
+};
+
+/** The Var a layer's AnimState writes on its entry (null: none) */
+const writesVar = (layer: typeof base, state: string, name: string) => {
+  const { onEnterSlots, onEnterValues } = layer.states.find((s) => s.name === state)!;
+  const k = Array.from(onEnterSlots).indexOf(graph.valueSlots.get(name)!);
+  return k < 0 ? null : onEnterValues[k];
+};
+
+/** The rigs on the graph: each one's roles */
+const RIG_ROLES = ['aekashaMannequin', 'ualMannequin', 'mpfbHuman'].map((rig) => {
+  const { roles } = JSON.parse(
+    fs.readFileSync(path.join(SRC_DIR, `toolkit/models/characters/${rig}/${rig}.rig.json`), 'utf8')
+  ) as { roles: Record<string, string> };
+  return [rig, roles] as const;
+});
 
 /** An AnimState of the base layer by its name (a Phrase's part as `nameOf` gives it) */
 const stateOf = (name: string) => base.states[base.states.findIndex((_, s) => nameOf(s) === name)];
@@ -378,36 +418,53 @@ describe('the humanoid locomotion graph', () => {
     expect(weightOf({ landSpeed: 6.21, sinceLand: 1.3 })).toBe(0);
   });
 
-  it('plays the stance on the upper layer in MESH, eased, off unarmed and in the full-body AnimStates', () => {
-    expect(graph.layers.map(({ name }) => name)).toEqual(['base', 'upper', 'impact']);
+  it('plays the stance on the upper layers in MESH, eased, off holstered and in the full-body AnimStates', () => {
+    expect(graph.layers.map(({ name }) => name)).toEqual([
+      'base',
+      'upper',
+      'upperOneHand',
+      'impact',
+    ]);
     expect(upper).toMatchObject({ maskName: 'upperBody', isMeshSpace: true, isAdditive: false });
+    expect(oneHand).toMatchObject({
+      maskName: 'upperOneHand',
+      isMeshSpace: true,
+      isAdditive: false,
+    });
     expect(upper.weightRate).toBe(4);
-    expect(upper.mask).toEqual([
+    expect(oneHand.weightRate).toBe(4);
+    const spine = [
       { role: 'SPINE_1', weight: 0.3 },
       { role: 'SPINE_2', weight: 0.6 },
       { role: 'SPINE_3', weight: 1 },
-    ]);
-    // Every rig on the graph maps the mask's roles (the MPFB human's spine03, between its SPINE_1
+    ];
+    expect(upper.mask).toEqual(spine);
+    // The one-hand carry leaves the left arm to the base (U9): its shoulder's subtree at 0
+    expect(oneHand.mask).toEqual([...spine, { role: 'LEFT_SHOULDER', weight: 0 }]);
+    // Every rig on the graph maps the masks' roles (the MPFB human's spine03, between its SPINE_1
     // and SPINE_2, takes SPINE_1's 0.3 through its subtree)
-    for (const rig of ['aekashaMannequin', 'ualMannequin', 'mpfbHuman']) {
-      const { roles } = JSON.parse(
-        fs.readFileSync(
-          path.join(SRC_DIR, `toolkit/models/characters/${rig}/${rig}.rig.json`),
-          'utf8'
-        )
-      ) as { roles: Record<string, string> };
-      for (const { role } of upper.mask!) expect(roles[role!], `${rig} ${role}`).toBeTruthy();
+    for (const [rig, roles] of RIG_ROLES) {
+      for (const { role } of oneHand.mask!) expect(roles[role!], `${rig} ${role}`).toBeTruthy();
     }
 
-    const expression = graph.expressions.find(({ slot }) => slot === upper.weightSlot);
-    const weightOf = (set: Values) => {
-      evaluateAnimValue(expression!.program, valuesOf(set), stack);
-      return stack[0];
-    };
-    expect(weightOf({})).toBe(0);
-    expect(weightOf({ stance: 'PISTOL' })).toBe(1);
-    expect(weightOf({ stance: 'CARRY' })).toBe(1);
-    expect(weightOf({ stance: 'PISTOL', fullBody: true })).toBe(0);
+    // The weights are the Vars the layers' AnimStates write, the full-body gate over them
+    expect(weightOf(upper, {})).toBe(0);
+    expect(weightOf(upper, { stance: 'PISTOL' })).toBe(0);
+    expect(weightOf(upper, { upperOn: true })).toBe(1);
+    expect(weightOf(upper, { upperOn: true, fullBody: true })).toBe(0);
+    expect(weightOf(oneHand, { upperOn: true })).toBe(0);
+    expect(weightOf(oneHand, { oneHandOn: true })).toBe(1);
+    expect(weightOf(oneHand, { oneHandOn: true, fullBody: true })).toBe(0);
+    for (const state of upper.states) {
+      expect(writesVar(upper, state.name, 'upperOn'), state.name).toBe(
+        state.name === 'holstered' ? 0 : 1
+      );
+    }
+    for (const state of oneHand.states) {
+      expect(writesVar(oneHand, state.name, 'oneHandOn'), state.name).toBe(
+        state.name === 'holstered' ? 0 : 1
+      );
+    }
 
     // Every base AnimState writes fullBody (a Phrase's stops after its loop, which writes it)
     const fullBody = graph.valueSlots.get('fullBody')!;
@@ -429,6 +486,84 @@ describe('the humanoid locomotion graph', () => {
       'getUpFront',
       'getUpBack',
     ]);
+  });
+
+  describe("the stances' machine", () => {
+    const at = (from: string, stance: string, phase = 0.5) =>
+      fireAt(from, { stance }, phase, upper);
+
+    it('starts holstered, every stance slot its own', () => {
+      expect(upper.states[upper.entry].name).toBe('holstered');
+      expect(oneHand.states[oneHand.entry].name).toBe('holstered');
+      const slotsOf = (layer: typeof base) =>
+        layer.states.map(({ name, slots }) => [name, graph.slots[slots[0]]]);
+      expect(slotsOf(upper)).toEqual([
+        ['holstered', 'unarmedIdle'],
+        ['pistolEquip', 'pistolEquip'],
+        ['pistolIdle', 'pistolIdle'],
+        ['pistolUnequip', 'pistolUnequip'],
+        ['rifleEquip', 'rifleEquip'],
+        ['rifleIdle', 'rifleIdle'],
+        ['rifleUnequip', 'rifleUnequip'],
+        ['carryIdle', 'carryIdle'],
+      ]);
+      expect(slotsOf(oneHand)).toEqual([
+        ['holstered', 'unarmedIdle'],
+        ['carryOneHandIdle', 'carryOneHandIdle'],
+      ]);
+      for (const name of ['pistolEquip', 'pistolUnequip', 'rifleEquip', 'rifleUnequip']) {
+        expect(upper.states.find((state) => state.name === name)!.loop, name).toBe('ONCE');
+      }
+    });
+
+    it('draws into the idle, and holsters back at weight 1 once the stance is UNARMED', () => {
+      for (const [s, stance] of [
+        ['pistol', 'PISTOL'],
+        ['rifle', 'RIFLE'],
+      ]) {
+        expect(at('holstered', 'UNARMED')).toBeNull();
+        expect(at('holstered', stance)).toBe(`${s}Equip`);
+        // The draw plays to its end
+        expect(at(`${s}Equip`, stance)).toBeNull();
+        expect(at(`${s}Equip`, stance, 1)).toBe(`${s}Idle`);
+        expect(at(`${s}Idle`, stance)).toBeNull();
+        expect(at(`${s}Idle`, 'UNARMED')).toBe(`${s}Unequip`);
+        // The holster plays to its end whatever the stance, the layer on (upperOn) until holstered
+        expect(at(`${s}Unequip`, 'UNARMED')).toBeNull();
+        expect(at(`${s}Unequip`, stance)).toBeNull();
+        expect(at(`${s}Unequip`, 'UNARMED', 1)).toBe('holstered');
+        expect(writesVar(upper, `${s}Unequip`, 'upperOn')).toBe(1);
+        // A draw let go of holsters what the hand holds
+        expect(at(`${s}Equip`, 'UNARMED', 0.6)).toBe(`${s}Unequip`);
+      }
+      // ...the pistol's, before the hand takes it (its grip at 0.333), straight back
+      expect(at('pistolEquip', 'UNARMED', 0.3)).toBe('holstered');
+      expect(at('pistolEquip', 'UNARMED', 0.32)).toBe(`pistolUnequip`);
+    });
+
+    it('carries with two hands without a draw, its fade the layer weight', () => {
+      expect(at('holstered', 'CARRY')).toBe('carryIdle');
+      expect(at('carryIdle', 'CARRY')).toBeNull();
+      expect(at('carryIdle', 'UNARMED')).toBe('holstered');
+      expect(at('holstered', 'CARRY_ONE_HAND')).toBeNull();
+    });
+
+    it('switches between two stances by the holster, then the draw', () => {
+      expect(at('pistolIdle', 'RIFLE')).toBe('pistolUnequip');
+      expect(at('pistolUnequip', 'RIFLE', 1)).toBe('holstered');
+      expect(at('holstered', 'RIFLE')).toBe('rifleEquip');
+      expect(at('pistolIdle', 'CARRY')).toBe('pistolUnequip');
+      expect(at('holstered', 'CARRY')).toBe('carryIdle');
+      expect(at('carryIdle', 'PISTOL')).toBe('holstered');
+      expect(at('holstered', 'PISTOL')).toBe('pistolEquip');
+      // Into the one-hand carry: the upper layer holsters, the one-hand layer takes it
+      expect(at('pistolIdle', 'CARRY_ONE_HAND')).toBe('pistolUnequip');
+      const one = (from: string, stance: string) => fireAt(from, { stance }, 0.5, oneHand);
+      expect(one('holstered', 'PISTOL')).toBeNull();
+      expect(one('holstered', 'CARRY_ONE_HAND')).toBe('carryOneHandIdle');
+      expect(one('carryOneHandIdle', 'CARRY_ONE_HAND')).toBeNull();
+      expect(one('carryOneHandIdle', 'CARRY')).toBe('holstered');
+    });
   });
 
   it("slides past 0.05 s of SLIDE, riding out the body's short falls and steps", () => {

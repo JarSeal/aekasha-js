@@ -273,7 +273,8 @@ const describeFootLock = (entityId: number, foot: 'LEFT' | 'RIGHT') => {
 };
 
 /** The pistol's clip set of a locomotion copy's library (p386), by its character: the toolkit
- * graph's upper layer plays it while the copy's stance is `PISTOL` */
+ * graph's upper layer plays its draw, idle and holster for the copy's stance `PISTOL`, the set put
+ * on under the stance's name (`pistol`) */
 const LOCOMOTION_PISTOL_SETS: Record<string, string> = {
   animationShowcaseLocomotion: 'humanoidPistol',
   animationShowcaseLocomotionMpfb: 'humanoidPistolMpfb',
@@ -304,8 +305,9 @@ const holdPistol = (pistol: number, instance: number, isArmed: boolean) => {
 /** The locomotion row's JSON characters (made by the scene load, on the toolkit graph by their
  * `animation`): the script on the steps, and a label over each, its AnimState, its feet's locks
  * and its leg. Each is armed with the pistol every second loop of the script: its library's
- * pistol set put on once (unseen while unarmed: the upper layer is at 0), its `stance` Fact set at
- * each loop's change (the layer fades in and out by itself), on the frame clock (a look, not the
+ * pistol set put on once under the name `pistol` (unseen while unarmed: the upper layer is at 0),
+ * its `stance` Fact set at each loop's change (the graph draws and holsters, the layer fading in
+ * and out by itself), on the frame clock (a look, not the
  * simulation); the toolkit's pistol prop in its rig's `weaponR` socket while armed, else in its
  * `holsterR` (p386 Phase 2) */
 const showLocomotionRow = (row: ShowcaseRow, visit: Visit) => {
@@ -343,7 +345,7 @@ const showLocomotionRow = (row: ShowcaseRow, visit: Visit) => {
       // Once its graph is on (`getAnimState` answers), its pistol set, then its stance by the loop
       if (!hasPistolSet && getAnimState(entityId, 'base') !== undefined) {
         hasPistolSet = true;
-        setAnimationClipSet(entityId, 'stance', LOCOMOTION_PISTOL_SETS[character!]);
+        setAnimationClipSet(entityId, 'pistol', LOCOMOTION_PISTOL_SETS[character!]);
       }
       const isArmedNow = (script.getLoop(i) % 2 === 0) === visit.isArmedFirst;
       if (hasPistolSet && isArmedNow !== isArmed) {

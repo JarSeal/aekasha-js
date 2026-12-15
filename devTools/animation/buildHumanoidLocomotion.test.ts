@@ -18,8 +18,12 @@ describe("the humanoid locomotion graph's clip sets", () => {
     expect(files.map(({ file }) => file)).toEqual([
       'humanoidLocomotion.clipSet.json',
       'humanoidPistol.clipSet.json',
+      'humanoidCarry.clipSet.json',
+      'humanoidCarryOneHand.clipSet.json',
       'humanoidLocomotionMpfb.clipSet.json',
       'humanoidPistolMpfb.clipSet.json',
+      'humanoidCarryMpfb.clipSet.json',
+      'humanoidCarryOneHandMpfb.clipSet.json',
     ]);
     for (const { file, text } of files) {
       expect(fs.readFileSync(path.join(HUMANOID_LOCOMOTION_DIR, file), 'utf8'), file).toBe(text);
@@ -108,21 +112,48 @@ describe("the humanoid locomotion graph's clip sets", () => {
       )
     ) as AnimGraphDef;
     const compiled = compileAnimGraph(graph);
-    const upper = compiled.layers.find(({ name }) => name === 'upper')!;
     const upperSlots = new Set(
-      upper.states.flatMap(({ slots }) => Array.from(slots, (slot) => compiled.slots[slot]))
+      compiled.layers
+        .filter(({ name }) => name === 'upper' || name === 'upperOneHand')
+        .flatMap(({ states }) =>
+          states.flatMap(({ slots }) => Array.from(slots, (slot) => compiled.slots[slot]))
+        )
     );
-    expect(HUMANOID_STANCES).toEqual(['pistol']);
+    expect(HUMANOID_STANCES).toEqual(['pistol', 'carry', 'carryOneHand']);
+    // The MPFB human's gap clips are its own import's
+    const toUal = (clips: unknown) =>
+      JSON.parse(JSON.stringify(clips).replaceAll('"mpfbHumanGapClips"', '"ualHumanoid_gapClips"'));
     for (const stance of HUMANOID_STANCES) {
       const [ual, mpfb] = LOCOMOTION_LIBRARIES.map((library) =>
         buildStanceClipSet(library, stance)
       );
       expect(Object.keys(ual.clips).filter((slot) => !upperSlots.has(slot))).toEqual([]);
-      expect(mpfb.clips).toEqual(ual.clips);
+      expect(toUal(mpfb.clips)).toEqual(ual.clips);
       expect(mpfb.importId).toBe('mpfbHumanClips');
     }
-    expect(buildStanceClipSet(LOCOMOTION_LIBRARIES[0], 'pistol').clips).toEqual({
-      upperIdle: 'Pistol_Idle_Loop',
+    // The base sets fill every stance slot with the idle (a stance without its set plays it)
+    const base = buildLocomotionClipSet(LOCOMOTION_LIBRARIES[0]).clips;
+    for (const slot of upperSlots) expect(base[slot], slot).toBe('Idle_Loop');
+
+    const sets = Object.fromEntries(
+      HUMANOID_STANCES.map((stance) => [
+        stance,
+        buildStanceClipSet(LOCOMOTION_LIBRARIES[0], stance).clips,
+      ])
+    );
+    // The draw's and the holster's grip at the frames the hand takes and leaves the pistol
+    const gap = (name: string, time: number) => ({
+      clip: { importId: 'ualHumanoid_gapClips', name },
+      notifies: [{ name: 'grip', time, bone: 'RIGHT_HAND' }],
+    });
+    expect(sets).toEqual({
+      pistol: {
+        pistolIdle: 'Pistol_Idle_Loop',
+        pistolEquip: gap('Pistol_Draw', 0.333),
+        pistolUnequip: gap('Pistol_Holster', 0.8),
+      },
+      carry: { carryIdle: { importId: 'ualHumanoid_gapClips', name: 'Idle_Carry_Loop' } },
+      carryOneHand: { carryOneHandIdle: 'Idle_Lantern_Loop' },
     });
   });
 });

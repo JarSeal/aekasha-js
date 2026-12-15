@@ -1,0 +1,9 @@
+{
+  "$schema": "../../../../.schemas/clipSet.schema.json",
+  "name": "Humanoid carry one hand (MPFB human)",
+  "description": "The humanoidLocomotion graph's upper-body clips for the CARRY_ONE_HAND stance (the Fact stance) from mpfbHumanClips, put on over humanoidLocomotionMpfb with setAnimationClipSet under the name 'carryOneHand', once, when the character gets the item. Written by devTools/animation/buildHumanoidLocomotion.ts: change its table, not this file.",
+  "importId": "mpfbHumanClips",
+  "clips": {
+    "carryOneHandIdle": "Idle_Lantern_Loop"
+  }
+}

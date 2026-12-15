@@ -1,0 +1,9 @@
+{
+  "$schema": "../../../../.schemas/clipSet.schema.json",
+  "name": "Humanoid carry one hand (UAL)",
+  "description": "The humanoidLocomotion graph's upper-body clips for the CARRY_ONE_HAND stance (the Fact stance) from ualHumanoid, put on over humanoidLocomotion with setAnimationClipSet under the name 'carryOneHand', once, when the character gets the item. Written by devTools/animation/buildHumanoidLocomotion.ts: change its table, not this file.",
+  "importId": "ualHumanoid",
+  "clips": {
+    "carryOneHandIdle": "Idle_Lantern_Loop"
+  }
+}

@@ -2750,6 +2750,14 @@
         }
       ]
     },
-    "upperIdle": "Idle_Loop"
+    "unarmedIdle": "Idle_Loop",
+    "pistolIdle": "Idle_Loop",
+    "pistolEquip": "Idle_Loop",
+    "pistolUnequip": "Idle_Loop",
+    "rifleIdle": "Idle_Loop",
+    "rifleEquip": "Idle_Loop",
+    "rifleUnequip": "Idle_Loop",
+    "carryIdle": "Idle_Loop",
+    "carryOneHandIdle": "Idle_Loop"
   }
 }

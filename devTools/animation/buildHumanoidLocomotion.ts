@@ -7,9 +7,10 @@
  * human's retargeted copy, corrected by hand where noted), written as two clip sets,
  * one per library: `humanoidLocomotion.clipSet.json` (`ualHumanoid` and its gap clips: the Ækasha
  * and UAL mannequins) and `humanoidLocomotionMpfb.clipSet.json` (`mpfbHumanClips` and
- * `mpfbHumanGapClips`: the MPFB human), and the stances' sets for the graph's upper layer (p386
- * U5: `humanoidPistol.clipSet.json`, `humanoidPistolMpfb.clipSet.json`), which an app puts on over
- * the library's set with `setAnimationClipSet`. Each plant is a sync marker and a notify at the foot's role
+ * `mpfbHumanGapClips`: the MPFB human), and the stances' sets for the graph's upper layers (p386
+ * U5, U10: `humanoidPistol`, `humanoidCarry`, `humanoidCarryOneHand`, each per library, the MPFB
+ * human's `…Mpfb`), which an app puts on over the library's set with `setAnimationClipSet` under
+ * the stance's name. Each plant is a sync marker and a notify at the foot's role
  * (`LEFT_FOOT`, `RIGHT_FOOT`), `minWeight` 0.5: the footsteps a game's sounds and decals hear on
  * `animation.notify`. Each contact (p385 L32) is a clip set's `contacts` entry at the foot's role,
  * which a `FOOT_LOCK` holds the foot over: a foot that's down, from its plant (or the clip's start)
@@ -35,15 +36,20 @@ type Plant = readonly ['footL' | 'footR', number];
 /** A foot's contact: its marker's name, and the seconds it's down from and lifts at */
 type Contact = readonly ['footL' | 'footR', number, number];
 
-/** A slot's clip: its name in the library (`gap`: in the gap clips), its plants, its contacts, and
- * its variants' weight; `syncMarkers` are markers without a plant (no notify): a clip that doesn't
- * step in a synced blend space, its cycle over its length */
+/** A notify that isn't a foot's plant: its name, its time in the clip (seconds) and its bone's
+ * role (p386 U9: the draw's and the holster's `grip`) */
+type Notify = readonly [string, number, string];
+
+/** A slot's clip: its name in the library (`gap`: in the gap clips), its plants, its contacts, its
+ * other notifies, and its variants' weight; `syncMarkers` are markers without a plant (no notify):
+ * a clip that doesn't step in a synced blend space, its cycle over its length */
 type SlotClip = {
   readonly name: string;
   readonly gap?: boolean;
   readonly plants?: readonly Plant[];
   readonly syncMarkers?: readonly Plant[];
   readonly contacts?: readonly Contact[];
+  readonly notifies?: readonly Notify[];
   readonly weight?: number;
 };
 
@@ -833,14 +839,52 @@ const SLOTS: Readonly<Record<string, SlotClip | { variants: readonly SlotClip[] 
       ['footR', 0, 1.667],
     ],
   },
-  // p386 U5: the upper layer's slots, filled for the attach (it needs a clip in every slot); the
-  // upper layer is at weight 0 unarmed, so these are never sampled
-  upperIdle: { name: 'Idle_Loop' },
+  // p386 U10: the upper layers' slots, a stance's own, filled with the idle for the attach (it
+  // needs a clip in every slot): `unarmedIdle` is `holstered`'s, where the layers are at weight 0
+  // (never sampled); a stance whose set isn't on plays the idle there (the rifle's until U8's gate)
+  ...Object.fromEntries(
+    [
+      'unarmedIdle',
+      'pistolIdle',
+      'pistolEquip',
+      'pistolUnequip',
+      'rifleIdle',
+      'rifleEquip',
+      'rifleUnequip',
+      'carryIdle',
+      'carryOneHandIdle',
+    ].map((slot) => [slot, { name: 'Idle_Loop' }])
+  ),
 };
 
-/** The stances' sets (p386 U5): the upper layer's slots each stance fills over the base set's */
+/** The stances' sets (p386 U5, U10): the upper layers' slots each stance fills over the base set's,
+ * by the stance's name (its `stance` Fact's name in `STANCE_FACTS`) */
 const STANCE_SLOTS: Readonly<Record<string, Readonly<Record<string, SlotClip>>>> = {
-  pistol: { upperIdle: { name: 'Pistol_Idle_Loop' } },
+  // The pistol's `grip` (p386 U9; `gapClips.py`' `pistol_grips`, at 30 fps): where the hand takes it
+  // in the draw (frame 10 of 31) and leaves it in the holster (24 of 37), so an app moves it between
+  // the rig's `holsterR` and `weaponR` sockets there
+  pistol: {
+    pistolIdle: { name: 'Pistol_Idle_Loop' },
+    pistolEquip: {
+      name: 'Pistol_Draw',
+      gap: true,
+      notifies: [['grip', 0.333, 'RIGHT_HAND']],
+    },
+    pistolUnequip: {
+      name: 'Pistol_Holster',
+      gap: true,
+      notifies: [['grip', 0.8, 'RIGHT_HAND']],
+    },
+  },
+  carry: { carryIdle: { name: 'Idle_Carry_Loop', gap: true } },
+  carryOneHand: { carryOneHandIdle: { name: 'Idle_Lantern_Loop' } },
+};
+
+/** Each stance's value of the graph's `stance` Fact */
+const STANCE_FACTS: Readonly<Record<string, string>> = {
+  pistol: 'PISTOL',
+  carry: 'CARRY',
+  carryOneHand: 'CARRY_ONE_HAND',
 };
 
 /** The two libraries the sets are written for: their file, name, description and imports */
@@ -874,9 +918,12 @@ const FOOT_ROLE = { footL: 'LEFT_FOOT', footR: 'RIGHT_FOOT' } as const;
 /** A notify is told for the AnimState in front of a crossfade only */
 const NOTIFY_MIN_WEIGHT = 0.5;
 
-const toClip = ({ name, gap, plants, syncMarkers, contacts }: SlotClip, library: Library) => {
+const toClip = (
+  { name, gap, plants, syncMarkers, contacts, notifies }: SlotClip,
+  library: Library
+) => {
   const clip = gap ? { importId: library.gapImportId, name } : name;
-  if (!plants && !syncMarkers && !contacts) return clip;
+  if (!plants && !syncMarkers && !contacts && !notifies) return clip;
   return {
     clip,
     ...(syncMarkers && {
@@ -893,6 +940,9 @@ const toClip = ({ name, gap, plants, syncMarkers, contacts }: SlotClip, library:
     }),
     ...(contacts && {
       contacts: contacts.map(([marker, start, end]) => ({ foot: FOOT_ROLE[marker], start, end })),
+    }),
+    ...(notifies && {
+      notifies: notifies.map(([notify, time, bone]) => ({ name: notify, time, bone })),
     }),
   };
 };
@@ -922,16 +972,17 @@ export const buildLocomotionClipSet = (library: Library) => ({
 export const formatLocomotionClipSet = (library: Library) =>
   `${JSON.stringify(buildLocomotionClipSet(library), null, 2)}\n`;
 
-/** The stances' names (`STANCE_SLOTS`' keys: `pistol`) */
+/** The stances' names (`STANCE_SLOTS`' keys: `pistol`, `carry`, `carryOneHand`), each its set's
+ * name on an instance */
 export const HUMANOID_STANCES = Object.keys(STANCE_SLOTS);
 
 /** A stance's set for a library, as its JSON file holds it */
 export const buildStanceClipSet = (library: Library, stance: string) => {
-  const upper = stance.toUpperCase();
+  const words = stance.replace(/[A-Z]/g, (c) => ` ${c.toLowerCase()}`);
   return {
     $schema: '../../../../.schemas/clipSet.schema.json',
-    name: `Humanoid ${stance} (${library.label})`,
-    description: `The humanoidLocomotion graph's upper-body clips for the ${upper} stance (the Fact stance) from ${library.importId}, put on with setAnimationClipSet over ${library.file.replace('.clipSet.json', '')}. Written by devTools/animation/buildHumanoidLocomotion.ts: change its table, not this file.`,
+    name: `Humanoid ${words} (${library.label})`,
+    description: `The humanoidLocomotion graph's upper-body clips for the ${STANCE_FACTS[stance]} stance (the Fact stance) from ${library.importId}, put on over ${library.file.replace('.clipSet.json', '')} with setAnimationClipSet under the name '${stance}', once, when the character gets the item. Written by devTools/animation/buildHumanoidLocomotion.ts: change its table, not this file.`,
     importId: library.importId,
     clips: Object.fromEntries(
       Object.entries(STANCE_SLOTS[stance]).map(([slot, def]) => [slot, toClip(def, library)])

@@ -546,6 +546,68 @@ As built (section 3, 2026-12-15):
   CLAUDE.md's toolkit `animations/` line and the Hub's Toolkit page (27 clips; `yarn hub:build`
   passes). `yarn test` 715 files.
 
+As built (section 4, 2026-12-15):
+
+- **The graph** (`humanoidLocomotion.animGraph.json`, by a one-off script and prettier, as
+  section 2): `stance` gets `CARRY_ONE_HAND` fifth; the Vars `upperOn`, `oneHandOn` (BOOL); the
+  mask `upperOneHand` (`upperBody`'s three entries, then `LEFT_SHOULDER` 0); the layers `base`,
+  `upper`, `upperOneHand`, `impact`. The description's upper-layer sentences rewritten for the
+  machine.
+- **`upper`'s machine** (U10; `relaxed` and its slot `upperIdle` gone): `holstered` (the entry,
+  `unarmedIdle`, writes `upperOn` false), per stance with a draw (`pistol`, `rifle`) `<s>Equip`
+  (`ONCE`) → `<s>Idle` → `<s>Unequip` (`ONCE`), each writing `upperOn` true, so the holster plays
+  out at weight 1 after `UNARMED` and `holstered` eases the layer out; `carryIdle` without either.
+  Its weight `upperOn && !fullBody`, still `weightBlendTime` 0.25. The rows: `holstered` →
+  `<s>Equip` on `stance == '<S>'`; `<s>Equip` → `<s>Idle` at its end (`exitPhase` 1); `<s>Equip`
+  or `<s>Idle` → `<s>Unequip` on `stance != '<S>'`; `<s>Unequip` → `holstered` at its end only
+  (a stance asked back mid-holster waits for it); `holstered` ↔ `carryIdle` on `CARRY`. **One row
+  U10 didn't name:** `pistolEquip` → `holstered` on `stance != 'PISTOL' && phase < 0.32`
+  (priority 1): a draw let go of before the hand takes the pistol (its grip at 0.333) goes back
+  to the idle's arms, not through a holster of a pistol still in its holster. The rows into a
+  clip that starts where the last one ends (the end rows, `holstered` → a draw) are 0.15 s
+  `INERTIALIZE`, the others 0.2 s. A switch between two stances is the holster, then the draw (one
+  frame in `holstered` between: the layer eases down 1/60 × 4 before the draw turns it back on).
+- **`upperOneHand`** (U9): `MESH`, the mask `upperOneHand`, weight `oneHandOn && !fullBody`, 0.25
+  s; `holstered` (`unarmedIdle`, `oneHandOn` false) ↔ `carryOneHandIdle` on `CARRY_ONE_HAND`,
+  0.2 s `INERTIALIZE`. While it's on, `upper` is in `holstered` (off), and the other way round.
+- **The sets** (`buildHumanoidLocomotion.ts`): the base table fills `unarmedIdle`, `pistolIdle`,
+  `pistolEquip`, `pistolUnequip`, `rifleIdle`, `rifleEquip`, `rifleUnequip`, `carryIdle`,
+  `carryOneHandIdle` with a bare `Idle_Loop`. `SlotClip.notifies` (`[name, time, role]`: a notify
+  that isn't a plant). `STANCE_SLOTS`: `pistol` (`pistolIdle` `Pistol_Idle_Loop`, `pistolEquip`
+  the gap clips' `Pistol_Draw` with `grip` at 0.333 s, `pistolUnequip` `Pistol_Holster` with
+  `grip` at 0.8 s, both at `RIGHT_HAND`, `minWeight` left at 0: section 3's frames 10 and 24 at
+  30 fps), `carry` (`carryIdle` the gap clips' `Idle_Carry_Loop`), `carryOneHand`
+  (`carryOneHandIdle` `Idle_Lantern_Loop`); `STANCE_FACTS` names each one's Fact. New files
+  `humanoidCarry`, `humanoidCarryOneHand` and their `Mpfb` copies (8 files in all); the sets'
+  descriptions say they go on under the stance's name. No scene lists the carry sets yet
+  (section 6); the gather checks them all (every set file is read, its clips and notify times
+  against the manifests) and passes.
+- **The showcase:** the pistol set goes on under `'pistol'` (Phase 1's `'stance'` gone); nothing
+  else, so for now the pistol jumps to `weaponR` at the Fact's change while the draw plays
+  (section 6 moves it on `grip`). Not looked at, and `yarn verify:scenes` not run: section 6.
+- **Tests:** `humanoidLocomotionGraph.test.ts` (the four layers by name; both masks, the one-hand
+  mask's roles on the three rigs; both weights on their Vars and the gate, every AnimState's
+  `upperOn` / `oneHandOn`; the machine: the entries, each AnimState's slot and the `ONCE` ones,
+  the draw and the holster per stance, a draw let go of before and after the grip, the carry, a
+  switch pistol → rifle, pistol → carry, carry → pistol, pistol → one-hand carry and back on the
+  one-hand layer; `fireAt` runs a layer's rows at a phase, its `exitPhase` rows too), and
+  `buildHumanoidLocomotion.test.ts` (the eight files; each stance's slots only the upper layers',
+  the same on both libraries but the gap clips' import; the base filling every upper slot with
+  `Idle_Loop`; the three sets' clips and the grips). `--check` passes; the gather passes
+  (`generatedAppData.json` written again: the development data has every set); `yarn test` 715
+  files; `tsc` and lint clean.
+- **For section 6:** a notify (and a clip event) is told only while its layer's weight is over 0
+  (`advanceLayer`), so a draw or a holster under a full-body AnimState (a roll) tells no `grip`:
+  the app should place the pistol by the AnimState too (in hand in `pistolIdle`, holstered in
+  `holstered`), not by the notify alone. A settle (a new instance, one shown again) starts
+  `upper` in `holstered`, so a copy shown armed draws again (`locomotionArmed`: the draw is over
+  by the probe's 2 s).
+- **For section 5:** until the rifle has clips, `rifleEquip` and `rifleUnequip` play `Idle_Loop`
+  `ONCE` (2.5 s each). If the gate fails, the rifle's draw and holster rows go (`holstered` ↔
+  `rifleIdle`, as the carry) or stay for an app's set; the verdict decides.
+- **Docs:** the root CLAUDE.md's build command and toolkit `animations/` lines, the Animation
+  CLAUDE.md's toolkit graph (the upper layers) and locomotion row, the build script's header.
+
 ### Phase 3: Aim offsets
 
 Aim offsets (an additive blend space over the aim) and the aim Facts; how far the spine and the
