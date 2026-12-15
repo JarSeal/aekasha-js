@@ -4,6 +4,104 @@ One entry per branch merged to `main`, newest first, written in that branch's PR
 
 Earlier releases are only recorded in the git history.
 
+## 2026-12-15 — p385-p386_locomotion-and-upper-body (p385 Phases 1-7)
+
+The animation epic's locomotion set (p380's child; p386's upper-body overlays share the branch and this entry). The toolkit's `humanoidLocomotion` graph animates a physics-driven capsule on any rig with the humanoid roles. Starts begin with the input, stops land on the planted foot, the body turns in place and pivots, and it jumps, lands by impact, slides, tumbles, gets up and crouches inside the capsule. The capsule still moves the character, and the graph times its clips to it: by speed, by the distance left to stop or turn, or by a value. The visual lags, tilts and stands on the floor apart from the body, and pose modifiers warp the stride and the hips and lock the feet to the ground. The gym's player and a second look in the Character example are the animated Ækasha mannequin, and every character path hash is unchanged.
+
+### Engine 6.49.0 (Sunset)
+
+**Added**
+
+- **Matching the body** on `aekasha/animation`, an AnimState's `match`:
+  - **Speed** (`AnimSpeedMatchDef`: `{ speed, clamp? }`): the playback rate is the value over the clips' blended root speed × the visual's scale, clamped (default `[0.8, 1.25]`). The share outside the clamp is the stride ratio a `STRIDE_WARP` takes on, and with one the rate leaves the clamp by what the warp's range can't take. Each clip's root curves (ground distance, yaw, offsets, its turning point) are read from its own `root` track when a graph's playback is made and cached per clip and rig; a clip set's clip can give `speed`, the feet's speed over the root's.
+  - **Distance** (`AnimDistanceMatchDef`, `AnimDistanceMatchKind`): `START` plays the clip's root path as far as the body has gone since the entry, `STOP` to the end of its travel as the body stops (`remaining`, default the Fact `stopDistance`), and `PIVOT` stops to the clip's turning point, then starts from it. The time's rate is clamped (default `[0.5, 3]`). A Phrase's start and stop take their own `match` over the Phrase's.
+  - **Phase** (`AnimPhaseMatchDef`: `{ phase }`): the clip's phase is the value (a crouch's enter at `crouchBlend`), and notifies are told only while it moves forward.
+- **The visual against the body:**
+  - **The mount** (`AnimationMount`: an offset, a yaw and a uniform scale; `setAnimationMount`, `setAnimationGraphAsync`'s `mount`, a character asset's `animation.mount`). For a character it's derived at the attach: down half the capsule's `height`, the rig's +z turned to the body's +x, the rig scaled to the height from its rest pose. It's written as the skinned meshes' transform in the root.
+  - **The drift**, per AnimState on the base layer: `yaw` (`AnimYawMode`: `BODY`, `HOLD` up to `maxYaw`, `CLIP` taking the clip's root yaw out of its pose and landing on the body at its end, `TRAVEL` along the velocity), `tilt` (`AnimTiltMode`: `BODY`, `UPRIGHT` for a get-up, `GROUND` along the slope for a slide) and `height` (`AnimHeightMode`: `BODY`, `GROUND` on the floor the character's ray sees, so the body's hops and stairs don't move the mesh). The graph's `drift` (`AnimDriftDef`: `yawRate`, `maxYaw`, `heightHalfLife`, `groundReach`), and the built-in `yawDrift` in conditions.
+- **Pose modifiers**, the graph's `modifiers` (`AnimModifierDef`, `AnimModifierType`): an ordered list run after the layers' combine and before the bone write. Each names bones by role and takes a `weight` (a number, a Fact, a Var or an expression; skipped at 0). A missing role refuses the attach and fails the gather, and nothing allocates a frame.
+  - `STRIDE_WARP` (`AnimStrideWarpDef`): the stride scaled along the clips' travel by the stride ratio, the pelvis lowered to keep the feet down.
+  - `ORIENTATION_WARP` (`AnimOrientationWarpDef`): the hips and legs turned toward the move (`maxAngle`, default 45°), the spine back to the facing.
+  - `FOOT_LOCK` (`AnimFootLockDef`): a foot held where it planted while its clips' share in their `contacts` is 0.5 or more, and the leg solved to it. It lets go past `maxDistance` (0.15 m), blends back over `blendTime` (0.15 s) and drops its locks on a teleport (25 m/s, or 1 m in a frame).
+  - `FOOT_IK` (`AnimFootIkDef`): the feet on the plane of the floor ray's hit, never under it. The pelvis lowers up to `maxDrop` (0.25 m), eased by `dropHalfLife`, and the planted feet tilt to the normal. There's no cast per foot.
+- **Contacts:** a clip set's clip `contacts` (`ClipContact`: `{ foot, start, end }`, the foot a bone or a role, a loop's may wrap), the clip's metadata like its markers.
+- **The graph's values:** `abs`, `min`, `max`, `clamp` and `wrapAngle` in conditions. A layer's and a modifier's `weight`, an AnimState's `speed` and the orientation warp's `direction` take an expression, while a bare name stays a slot read. `startPhase` starts an AnimState's clip (a Phrase's start and stop too) at a phase on every entry, a seek that tells no notifies before it.
+- **Readers:** `getAnimStatePart` (a Phrase's part), `getAnimYawDrift`, `getAnimTilt`, `getAnimFootLock`, and `getSceneAnimGraph` (a graph's definition from the scene's data).
+- **The character's Facts**, filled when a graph declares them: `velocityForward`, `velocityLeft`, `intentForward` and `intentLeft` (the 2D blend spaces' axes), `stopDistance` (the grip's deceleration observed per character, 12.26 m/s² before the first stop), `targetSpeed`, `turnsToMove`, `wantsCrouch`, `faceUp`, `bodyTilt`, and the floor: `groundGap`, `fallSpeed`, `timeToGround` (gravity counted), `impactSpeed` and `tumbleSpeed`.
+- The docs: the Hub's Animation page (Matching the body, The visual against the body, Pose modifiers, Humanoid locomotion, the data's one copy), the Characters page's An animated character, the Toolkit page's animations and models, the Character example's walkthrough (The second look); the animation and character `CLAUDE.md` files.
+
+**Changed**
+
+- **One notify per blend:** a blend space's notifies are its heaviest clip's, told at the AnimState's share, so `minWeight` 0.5 means "the AnimState in front" across a 2D blend and a crossfade.
+- **The scene's data lists ids:** `SceneData.animGraphs`, `clipSets` and `rigs` are `string[]`, and the definitions are in the gathered data once, by id, however many scenes use them. A production build holds what its shipped scenes list, without `name` and `description`. An id the loading or current scene doesn't list is refused with a warning, as before.
+- A scene's data holds its imports' rigs when its clip sets' notifies or its graphs' modifiers name a role, not only for a mask. A role notify on an instance without a graph takes its import's rig's roles.
+- A JSON character's imported visual casts and receives shadows.
+- The presentation is written right after a graph's pose, so the drift shows in its own frame.
+- The lazy chunks: `AnimGraphRuntime.js` 17.8 → 32.9 KiB gzipped (the matches, the drift, the modifiers), `AnimationEvaluate.js` +0.6 KiB. The scene data lookup moved from `AnimGraphSeam.js` into `AnimGraphSceneData.js` (1.0 KiB). The first download's engine code is unchanged.
+
+**Fixed**
+
+- A spawned dynamic character turned to +x on its first tick: `charRotation` starts at the visual's yaw now.
+
+### Toolkit 3.12.0 (Gibbous)
+
+**Added**
+
+- **The `humanoidLocomotion` graph** (`src/toolkit/animations/humanoidLocomotion/humanoidLocomotion.animGraph.json`), for any character with the humanoid roles:
+  - **What it plays** (28 AnimStates, 124 rows on the base layer):
+    - Standing: idle with its variants and 90° and 180° turns in place.
+    - Moving: a move Phrase with walk and jog starts (forward, 90° and 180° each way), stops on the planted foot and pivots past 2.5 m/s. Its loop is a 2D blend space over the walk ring, the jog ring and the sprint.
+    - Crouched: the crouch's enter and exit following the capsule's `crouchBlend`, the crouched idle and turns, and the crouch ring.
+    - In the air: standing and running take-offs and the air, reaching for the ground before a landing and bracing before a tumble.
+    - Landing: an additive dip by the landing's speed, past 6.5 m/s a hard landing or a roll.
+    - The slide, the tumble's log roll and the get-ups by the side the body lies on.
+  - **Its modifiers:** the two warps, `FOOT_LOCK` and `FOOT_IK`, the feet's off in the air, sliding, tumbling and getting up.
+  - **Its inputs:** 25 of the character's Facts.
+- **Its clip sets**, 65 slots each: `humanoidLocomotion` over `ualHumanoid` and its gap clips, and `humanoidLocomotionMpfb` over the MPFB human's. Each slot has sync markers, `footL` / `footR` notifies by role (`LEFT_FOOT`, `RIGHT_FOOT`, `minWeight` 0.5) and contacts, so the events example's footprints and footstep sounds work on it unchanged.
+- The gap clip `Tumble_Start`, from the air pose into the log roll, in both libraries.
+
+**Changed**
+
+- `Tumble_Loop` is made again as a log roll inside the capsule's radius (0.26 m from its axis on the UAL rig, 0.29 m on the MPFB human), arms guarding the head, in both libraries: 24 gap clips.
+- `animations/CREDITS.md` lists `humanoidLocomotion/`.
+
+### App 1.53.0 (Preschooler)
+
+**Added**
+
+- **`animationShowcase`'s locomotion row** (key 1): the Ækasha mannequin and the MPFB human as JSON characters (`animationShowcaseLocomotion`, `animationShowcaseLocomotionMpfb`) on the toolkit graph, on a script on the step clock.
+  - The script runs a star of the eight directions at walk, jog and sprint speeds, then starts, stops, pivots and turns in place, jumps, a ledge, drops and tumbles with both get-ups, and a slide down a ramp. It ends crouching, crouch walking and blocked under a low roof, and walking and running over a hill with a slope and steps.
+  - Labels show each copy's AnimState, Phrase part, drift, tilt and feet's locks. The row has a ground and blocks of its own.
+- **The gym's player** (`topDownChar`) is the Ækasha mannequin on the toolkit graph (`IS_PLAYER_ANIMATED`), while `arrowKeysChar` keeps the beaked capsule beside it. Every path hash is unchanged.
+- **The Character example's second look:** the mannequin on the toolkit graph beside the capsule, one controller and two visuals, the hidden one costing nothing.
+  - A segmented control and V switch the looks, and `?exampleCharacterLook=mannequin` starts with the mannequin. The capsule stays the default.
+  - The scene's JSON loads the model and the clip libraries (about 1.7 MB) with the capsule shown.
+- The character asset `mannequinRunner` and the material `mannequinVertexColors`.
+
+**Changed**
+
+- `animationShowcase`'s keys: 1 is the locomotion row, the others moved up one, the horse's to `-`.
+- The showcase's and the events example's mesh pose stand-ins are gone: the engine's mount places their visuals.
+- The showcase's base clip set gives the toolkit set's markers, notifies and contacts for the clips both name, the clip player row's notifies copy plays `Dance_Loop`, and `animationShowcaseSkin` is a material file.
+
+### Project
+
+**Added**
+
+- `devTools/animation/buildHumanoidLocomotion.ts [--check]`: the toolkit's two clip sets from one table of slots, plants and contacts. Its test fails on a file that differs.
+- `findSyncMarkers.ts --roles` (a notify's `bone` as its role) and `--contacts` (each foot's contacts).
+- `devTools/animation/humanoidLocomotionGraph.test.ts`: the toolkit graph's compiled rows and Phrase choices on values. `devTools/engineImports.test.ts` lists the conditions, the Phrases, the modifiers' compile and the graph's types for it and the gather.
+- The gather checks a character's rig against its graph's modifier roles and contacts' times against their clips, and writes the animation tables once (`selectAnimationTables` for an embed profile).
+- `gapClips.py`'s log roll and tumble start; `clipCheck.py` checks a join against a clip made before it.
+- Rapier tests measuring the capsule: its starts, stops and reversals, the air and the tumble, the crouch, steps and slopes, and the Facts against the body.
+- The scene runner's `animationShowcase@locomotion` variant and `exampleCharacter`'s `capsule` and `mannequin` variants. The locomotion row's two script files are on the simulation lint's list.
+- Issues `i050_dynamic-character-hops-down-slopes.md` and `i060_fast-landing-tumbles-on-the-wall-sensor.md`.
+
+**Changed**
+
+- SBP budgets: the initial 448 → 456 KiB, `assets/index.js` 443 → 451 KiB and `app` 42 → 50 KiB (the toolkit graph, its two sets and the showcase's row in the scenes' data; with each graph and set in the data once, the initial is 453.7 KiB).
+- The bundle, API and docs baselines are recorded again.
+
 ## 2026-12-11 — p379_engine-events (p379 Phases 1-6)
 
 The animation epic's engine events (p380's child). A typed event channel in the kernel lets one system tell others what happened without either importing the other: a feature to the app, the app to itself. Its first channels are animation's clip events and footstep notifies (now with the clip's weight and the foot's bone) and the character's locomotion state changes and step events. A channel nobody listens to costs one check. The debugger records, marks and counts the events, and the scene runner counts them over a run. The new events example stamps footprints, raises landing dust and plays a footstep sound from them, and becomes the sound feature's example later.

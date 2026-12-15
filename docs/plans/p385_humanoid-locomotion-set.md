@@ -2219,6 +2219,17 @@ As built (section 5, 2026-12-15):
 Toolkit minor (the graph), engine minor (the modifiers), app minor (the gym); mark done (the PR waits
 for p386, one branch).
 
+Sections (2026-12-15), each stopped for review:
+
+1. **The versions and the changelog:** engine 6.48.0 → 6.49.0 (and the project's), toolkit 3.11.1
+   → 3.12.0, app 1.52.0 → 1.53.0, the codenames kept; the branch's `CHANGELOG.md` entry with
+   p385's Engine, Toolkit, App and Project sections, which p386 extends (its phases into the
+   heading, its parts into the sections, the date at the PR); `yarn checkVersions --against main`.
+2. **Mark the plan done:** the Status line, this phase's heading, `git mv` to `_DONE_`, the
+   references to the old name (p386's `Blocked by`, the epic, the CLAUDE.md files, the code's
+   comments, the issues); the root and nested CLAUDE.md files and `readme.md` checked against what
+   the plan changed; `yarn hub:build` (the roadmap reads the plans).
+
 ## Open questions
 
 1. ~~The clamp on the playback rate before stride warping takes over.~~ `[0.8, 1.25]` by default,
