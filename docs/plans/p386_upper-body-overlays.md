@@ -1,4 +1,4 @@
-Status: draft | not-implemented (refined when p385 lands)
+Status: draft | not-implemented (grounded 2026-12-15; Phase 1 next)
 Category: Animation, Characters
 Epic: p380_animation-epic.md
 Related: _DONE_p385_humanoid-locomotion-set.md (the graph it adds layers to; one branch), _DONE_p384_animation-graph.md (Body layers, Bone masks, Clip sets, additive layers), _DONE_p381_animation-test-assets-and-rig-standard.md (the library's gun, carry and interact clips), the IK epic prompt (p400) in `docs/templates/todo-plan-prompts.txt` (aim IK and hand IK on weapons)
@@ -11,8 +11,8 @@ masks with a mesh-space spine (p380's Research), and Clip sets swapped per stanc
 
 ## Goal
 
-- An upper-body layer in `humanoidLocomotion` (or a graph that includes it) with its machine:
-  relaxed, aiming, firing, reloading, equipping, carrying, interacting, throwing, emoting.
+- An upper-body layer in `humanoidLocomotion` with its machine: relaxed, aiming, firing,
+  reloading, equipping, carrying, interacting, throwing, emoting (U1: in the graph itself).
 - Clip sets per stance: `unarmed`, `pistol` (one hand), `rifle` (two hands), `carry` (one and two
   hands); the app switches with a Fact (`stance`) and `setAnimationClipSet`.
 - Aim offsets: an additive grid of poses over yaw and pitch, from Facts the app sets (`aimYaw`,
@@ -21,23 +21,193 @@ masks with a mesh-space spine (p380's Research), and Clip sets swapped per stanc
 - One-shot actions (interact, throw, emote) as a request API (`requestAnimationAction(entity, name)`)
   with an end event, presentation side.
 
-## Phases (an outline)
+## Grounding (2026-12-15, after p385's Phase 7)
 
-1. The upper-body layer and the mesh-space spine blend, checked with the library's gun idle over
-   every locomotion row of `animationShowcase`.
-2. Clip sets per stance and the stance Fact; equip and unequip transitions.
-3. Aim offsets (a 2D additive blend space) and the aim Facts; how far the spine and the head take
-   the aim before the legs turn (orientation warping, p385 L1).
-4. Fire, reload, carry, interact, throw, emotes; the action request API and its events.
-5. Additive hit reactions and breathing.
-6. Hub: the feature page's layers section, a walkthrough of "a rifle over the locomotion".
-7. Versions (shares p385's changelog entry and PR).
+What the engine and the toolkit graph have, read from the code
+(`src/_engine/features/animation/CLAUDE.md`'s The animation graph,
+`graph/AnimGraphTypes.ts`, `graph/AnimGraphRuntime.ts`, `graph/AnimGraphCompile.ts`):
+
+- **Layers and masks are p384's, done.** `AnimLayerDef`: `mask` (a name in the graph's `masks`),
+  `blend` (`OVERRIDE` / `ADDITIVE`), `space` (`LOCAL` / `MESH`), `weight` (a number, a numeric or
+  `BOOL` Fact's or Var's name, or an expression), an additive layer's `reference` (`REST` or
+  `{ slot, time }`), `entry`, `states`, `transitions`. A mask's entries by `role` or `bone`, a
+  later one overriding an earlier one's subtree, `children: false` for one bone: p380's spine 0.3 /
+  0.6 / 1.0 is three entries. `PoseLayers.ts` has all four combines; `OVERRIDE` `MESH` nlerps the
+  rotations in the root's space and takes them back into the result's parent, so a masked spine
+  keeps its clip's direction whatever the base's hips do. Each layer inertializes on its own (an
+  upper-body switch doesn't drag the legs).
+- **A layer at weight 0** advances and runs its rows every frame but isn't sampled or combined
+  (`evaluate`: `getLayerWeight(…) > 0`), and drops its switches' history. **Its weight isn't
+  eased:** `getLayerWeight` reads the value as it is this frame, so a `BOOL` or a stance switching
+  pops the whole upper body in one frame. The impact layer's fade is an expression over a `TIMER`
+  (`clamp((1.3 - sinceLand) * 4, 0, 1)`), which works for a one-shot but not for a layer that comes
+  and goes on a Fact.
+- **Value expressions** (a layer's weight, an AnimState's `speed`, a modifier's `weight` and
+  `direction`) read Facts, Vars and `yawDrift`, not another layer's AnimState. **A blend space's
+  axes take a Fact's or Var's name only** (`numericSlot`, not `numericValue`), so an aim axis
+  `aimYaw - yawDrift` (the aim against the visual, which lags the body by up to the graph's
+  `drift.maxYaw`, 160° in the toolkit graph) doesn't compile today.
+- **An additive layer has one reference pose** (the rest, or one slot at one time). The impact
+  layer's is `jumpLand` at 1.25 s. Hit clips "additive by difference" (each against its own first
+  frame) would need one per AnimState.
+- **Clip sets:** an instance's sets by name in priority order, `setAnimationClipSet(entityId,
+  name, set | null, { blend })` swaps the changed positions' playbacks in place (phases kept) and
+  inertializes the layers that play them. **The attach refuses a slot no set fills**, so the base
+  set has to fill every upper-body slot of the graph, unarmed included.
+- **Events:** `animation.clipEvent` (`LOOP`, `END` per clip; a graph's playbacks tell them too) and
+  `animation.notify`. Nothing names an action, its start, its end or its being cut.
+- **Bones:** `getBoneIndex` and `getBoneWorldMatrix` (on the entry; the Hub's Animation page's
+  Bones: sockets and attachments shows a sword's matrix copied from a hand in `APP_RENDER_SYNC`).
+  No socket component or system: each app copies the matrix itself.
+- **The toolkit graph** (`humanoidLocomotion.animGraph.json`, 48 kB, written by hand; its clip
+  sets written by `devTools/animation/buildHumanoidLocomotion.ts` from one table; its test
+  `devTools/animation/humanoidLocomotionGraph.test.ts`, which reads the impact layer as
+  `layers[1]`): no `masks`, two layers, `base` (28 AnimStates) and `impact` (`ADDITIVE`, `rest` /
+  `dip`). Its Vars `sinceLand` (TIMER) and `airborne` (BOOL, set by six base AnimStates'
+  `onEnter`). Its modifiers (`STRIDE_WARP`, `ORIENTATION_WARP`, `FOOT_LOCK`, `FOOT_IK`) run after
+  the layers' combine: `ORIENTATION_WARP` turns the hips toward the move and the spine back so the
+  last spine bone keeps its rotation in the root's space, so an upper layer in `MESH` keeps its
+  chest's direction through it.
+- **The clips** (p381 Phase 0's table; both libraries, `ualHumanoid` and the MPFB human's
+  retargeted `mpfbHumanClips`, hold the same 73): `Pistol_Idle_Loop` (50 f), `Pistol_Aim_Up` /
+  `_Neutral` / `_Down` (5 f poses: **pitch only**), `Pistol_Shoot` (19 f), `Pistol_Reload` (50 f),
+  `Walk_Carry_Loop` (two hands, walking), `Idle_Lantern_Loop` (one hand), `Interact`,
+  `PickUp_Kneeling`, `PickUp_Table`, `Chest_Open`, `OverhandThrow`, `Hit_Chest`, `Hit_Head`,
+  `Hit_Shoulder_L` / `_R`, `Hit_Stomach` (full body), `Yes`, `Idle_No_Loop`, `Dance_Loop`. The
+  packs' .blends (`ualHumanoid/source/raw/`) have more that aren't kept (`Drink`, `Consume`,
+  `Celebration`, `Surprise`, `Crying`, `Idle_Torch_Loop`, the sword, bow and spell sets).
+  **Missing:** any rifle clip, pistol equip and unequip, aim yaw, a carry idle (two hands), a
+  one-hand carry while walking.
+- **Where it's checked:** `animationShowcase`'s locomotion row (two JSON characters on the
+  toolkit graph, `aekashaMannequin` and `mpfbHuman`, driven by `animationShowcaseLocomotionLegs.ts`'
+  script on the step clock, idle for 3 s so the scene runner's probe at 120 steps sees them
+  standing; scene runner variant `locomotion`); the bench's `graph` path already plays
+  `Pistol_Idle_Loop` on a layer masked from `spine_01`.
+
+## Decisions
+
+- **U1. One graph.** The upper-body layers go into `humanoidLocomotion` itself; the engine has no
+  graph include, and a second graph would be a copy of 48 kB of JSON that drifts. Without a stance
+  they're at weight 0, so they're never sampled: the gym's player, the Character example's
+  mannequin and the showcase's row keep their pose, their cost (a layer's rows at 0 are a few
+  condition programs) and their baselines.
+- **U2. The layers' order:** `base`, `upper` (`OVERRIDE`, `MESH`, the mask `upperBody`:
+  `SPINE_1` 0.3 and `SPINE_2` 0.6 alone, `SPINE_3` 1 with everything under it), then the additive
+  ones (`impact`, Phase 3's `aim`, Phase 5's hits and breath). The impact goes after `upper` so a
+  landing's dip shows in the torso while armed; the graph's test finds it by name, not
+  `layers[1]`.
+- **U3. A layer's weight is eased** (engine minor). `AnimLayerDef.weightBlendTime` (seconds,
+  default 0: as today): the applied weight moves toward the weight's value linearly at
+  1 / `weightBlendTime` a second, linear as a crossfade is, so it reaches 0 and stops being sampled.
+  A settle puts it at its value at once. In the JSON schema, the compile, the Animation section's
+  layer rows. The impact layer keeps its expression.
+- **U4. The full-body gate is a Var.** `fullBody` (BOOL) is written by the base AnimStates'
+  `onEnter` (true in the rolls, hard landings, slides, tumbles and get-ups; false in the rest, so
+  every base AnimState and Phrase writes it, as `airborne` is written), and the upper layer's
+  weight is `stance != 'UNARMED' && !fullBody`, eased by U3. A full-body clip plays whole; the
+  aim comes back as it ends.
+- **U5. The stance is an `ENUM` Fact and a clip set** (the Goal's): `stance` (`UNARMED`,
+  `PISTOL`, `RIFLE`, `CARRY`; all four named in Phase 1 so later phases don't rename) picks the
+  upper layer's machine's rows; the clips are the stance's set, put on with
+  `setAnimationClipSet(entityId, 'stance', set, { blend })`. The base sets
+  (`humanoidLocomotion.clipSet.json`, `humanoidLocomotionMpfb.clipSet.json`) fill the upper slots
+  with the idle (never sampled unarmed; the attach needs a clip in each), and each stance has a set
+  per library, written by `buildHumanoidLocomotion.ts` from its table (`humanoidPistol` /
+  `humanoidPistolMpfb`, …). Whether the toolkit adds a call doing both (the Fact and the set) is
+  Phase 2's.
+- **U6. Actions never hold up the body** (open question 3; the epic's rule that animation never
+  holds up the simulation, p380 C6). An action plays on the upper layer (or full body, by U4's
+  gate) over whatever the legs do; a game that wants the character still while it opens a chest
+  stops its intent in its brain, on the action's start event.
+- **U7. Phase 1's check is the showcase's row, armed every second loop.** The row's script sets
+  `stance` to `PISTOL` and the pistol set on both copies on its second loop and back on its third,
+  the label showing the stance, so every leg is seen both ways. A scene runner variant
+  `locomotionArmed` (a URL parameter the showcase reads, armed from the start) records the gun idle
+  over the idle at the probe; the existing variants' baselines don't change.
+
+## Phases
+
+### Phase 1: The upper-body layer and the mesh-space spine
+
+The layer's eased weight in the engine, the `upper` layer with its mask and the stance Fact in the
+toolkit graph, the pistol's idle as its first clip, checked over every leg of the showcase's
+locomotion row on both models.
+
+Sections, each stopped for review:
+
+1. **The eased layer weight (U3), engine.** `AnimLayerDef.weightBlendTime` (types with its JSDoc,
+   `AnimationSchema.ts`, the compile: a number ≥ 0, a negative one a problem), the runtime (the
+   applied weight per layer in the layer's values, eased after the expressions each frame, put at
+   its value by a settle; `getLayerWeight` reads it), the Animation debug section's layer row
+   showing the applied weight against the value. Tests: `AnimGraphRuntime.test.ts` (a layer eased
+   in and out over its time, sampled until it reaches 0, a settle), `AnimGraphCompile.test.ts`,
+   `AnimationSchema.test.ts`. The Animation CLAUDE.md's definition and frame lines.
+2. **The toolkit graph's `upper` layer (U1, U2, U4, U5).** The `upperBody` mask; the `stance` Fact;
+   the `fullBody` Var on every base AnimState's `onEnter`; the `upper` layer (`MESH`, its weight
+   `stance != 'UNARMED' && !fullBody`, `weightBlendTime` 0.25) with one AnimState, `relaxed`,
+   playing the slot `upperIdle`; the impact layer after it; the build table's `upperIdle` slot
+   (`Idle_Loop` in the base sets) and the pistol sets (`upperIdle` = `Pistol_Idle_Loop`; both
+   libraries); `humanoidLocomotionGraph.test.ts` (the layers by name, the mask's roles on the three
+   rigs, every base AnimState writing `fullBody`), `--check` and the gather.
+3. **The showcase (U7).** The row's script arming both copies every second loop, the label's
+   stance, the `locomotionArmed` variant; checked by eye on WebGPU over a whole armed loop on both
+   models (the walk, jog and sprint rings, the starts, stops, pivots and turns, the crouch, the air
+   and the landings, the full-body gate's fades in and out), the mask's spine weights and the
+   blend time tuned there; `yarn verify:scenes --only animationShowcase` (the new variant's
+   baseline recorded, the others unchanged), `animationShowcaseLocomotion.test.ts`.
+4. **The checks and the plan:** `yarn test`, the gym's and the Character example's path hashes
+   and baselines unchanged (`yarn verify:scenes --only thirdPersonGymScene,exampleCharacter`), the
+   Animation CLAUDE.md, the plan's As built.
+
+### Phase 2: Stances and equipping
+
+Clip sets per stance and the stance Fact's rows; equip and unequip transitions. Needs open
+questions 1 and 2 answered first.
+
+### Phase 3: Aim offsets
+
+Aim offsets (an additive blend space over the aim) and the aim Facts; how far the spine and the
+head take the aim before the legs turn (orientation warping, p385 L1). The library's aim is pitch
+only (three poses), so the yaw is a pose modifier or made clips (open question 4). The aim against
+the visual needs a blend space's axes to take expressions (`aimYaw - yawDrift`: the Grounding's
+blend axes), an engine change of this phase.
+
+### Phase 4: Actions
+
+Fire, reload, carry, interact, throw, emotes; the action request API and its events (an
+`animation.action` channel: start, end, cut; U6).
+
+### Phase 5: Hits and breathing
+
+Additive hit reactions (a trigger Fact with a direction) and breathing. The hit clips are full body
+and each additive against its own first frame: an additive reference per AnimState (the
+Grounding's one reference a layer), an engine change of this phase.
+
+### Phase 6: Hub
+
+The Animation page's layers section, the Humanoid locomotion section's upper body, a walkthrough
+of "a rifle over the locomotion" (or a pistol, by open question 1).
+
+### Phase 7: Versions
+
+Shares p385's `CHANGELOG.md` entry (`2026-12-15 — p385-p386_locomotion-and-upper-body`): its
+phases into the heading, its parts into the sections, the date at the PR. No second bump unless a
+part's change is bigger than p385's minors (engine 6.49.0, toolkit 3.12.0, app 1.53.0). Then the
+branch's PR into `main` (the epic's Branches and PRs).
 
 ## Open questions
 
-1. Which weapon clips the library has (p381 Phase 0's table), and which the gap clips must add.
-2. Whether a weapon's own model attaches to a hand bone here (a bone socket: an entity following a
-   bone at the `ANIMATION` order's end) or in the IK epic with hand IK.
-3. Whether one-shot actions block locomotion's start (a presentation lock the controller can't see)
-   or never: the epic's rule is that animation never holds up the simulation, so a game that wants
-   a lock puts it in its brain.
+1. **The rifle and the missing clips** (before Phase 2). The library has no rifle clip, no pistol
+   equip or unequip, no carry idle and no one-hand carry walk. p381 left it here, "with another
+   CC0 source in view". Options: keyframed test-quality gap clips by script (as p381's 23
+   movement clips, though p381 found the rifle set too large for that); another CC0 source; or
+   the toolkit ships unarmed, pistol and carry, and the rifle stance is a named slot set an app
+   fills (the Hub's walkthrough then a pistol).
+2. **A bone socket** (before Phase 2): whether the weapon's model follows a hand here (a socket
+   component and a system at the animation's end, so neither the showcase nor an app copies
+   `getBoneWorldMatrix` by hand) or in the IK epic with hand IK. Without one, the showcase's and the
+   walkthrough's pistol stance has no pistol.
+3. ~~Whether one-shot actions block locomotion's start.~~ Never (U6).
+4. **Aim yaw** (before Phase 3): a pose modifier turning the spine and the head (as
+   `ORIENTATION_WARP` turns the hips, and as p381 suggested) over the library's pitch poses, or a
+   yaw grid of made clips.
