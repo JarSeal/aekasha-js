@@ -1,7 +1,7 @@
 {
   "$schema": "../../../../.schemas/animGraph.schema.json",
   "name": "Humanoid locomotion",
-  "description": "The toolkit's locomotion for a character with the humanoid roles, driven by its body. idle (its variants) holds the visual's yaw while the body turns (yaw HOLD) and turns in place past 60° of drift once the body has stopped turning (Turn90; past 135° Turn180 at once; their root turn played into the drift, yaw CLIP). move is a Phrase: a start from standing chosen by the move's angle to the visual and the speed asked (forward, 90° and 180° each side, walk or jog; the angled ones only when the body turns to its move), distance matched to the body's path; its loop a 2D blend space over the body's velocity in its facing's frame (velocityLeft, velocityForward) with the walk ring, the jog ring and the sprint at their clips' root velocities, in the sync group feet and speed matched; a stop by the planted foot and the speed when the move asks for under 0.3 m/s (targetSpeed: m/s, so the same for any maxVelocity) and the body goes mostly forward, distance matched to the body's stopDistance (a body going backward or sideways goes on in the loop, then to idle once under 0.5 m/s). A pivot (the move reversed above 2.5 m/s, the body turning to it) plays a jog pivot distance matched to the reversal. A jump starts at its take-off (running over 2.5 m/s) and runs into the air pose, which a walk-off (FALL) enters once the floor is over 0.8 m under the capsule (groundGap): a hop down a slope or off a step stays on the ground, its visual on the floor. Once a fall is under 0.15 s from the floor the body's floor ray sees (timeToGround), the air reaches for the ground (Jump_Land up to its contact by a phase match), or braces for a tumble (Tumble_Start, from the air pose into the log roll) when the speed it will land at is past the controller's tumble speed (impactSpeed, tumbleSpeed), so the tumble starts before the impact. A landing under 6.5 m/s goes back to the ground's AnimStates while the impact layer adds Jump_Land's dip from its contact, weighted by the landing's speed, after a real flight only (the Var airborne: a hop's landing doesn't dip); past 6.5 m/s it's a full hard landing, or a roll turned to the body's travel when moving. A slide (SLIDE past 0.05 s) is a Phrase laid on the ground's normal and turned to the travel, riding out the body's short falls and steps off it, then gets up (Slide_Exit, an AnimState of its own: a stop of the Phrase would play its start again at any change of the body's state); a tumble rolls with the body (a log roll inside the capsule), and the get-up, by the side it lies on (faceUp), stands the visual upright where the body will stand (tilt UPRIGHT), at 1.5× (a move cuts it once the body is up). A crouch standing still plays Crouch_Enter at the body's crouchBlend (a phase match: the mesh crouches as fast as the capsule, and back if the crouch is let go), then the crouched idle, which holds its yaw and turns in place as idle does (Crouch_Turn90, Crouch_Turn180); standing up plays Crouch_Exit at 1 - crouchBlend (back into the crouch when a stand-up is blocked). Moving crouched is a 2D blend space like move's with the crouch ring and the crouched idle at its centre, crossed to and from move over 0.25 s by wantsCrouch (the crouch's way: isCrouching lasts until the body stands). The ground's AnimStates stand the visual on the floor the body's floor ray sees (height GROUND): the body's bounce over steps and its hops down slopes don't reach the visual. Its pose modifiers: a STRIDE_WARP takes up the speed the match's clamp leaves (past the walk, under it, a scaled visual); an ORIENTATION_WARP turns the hips and legs toward the body's move where the blend's clips travel another way, the chest keeping the facing; a FOOT_LOCK holds a foot its clip has down (the sets' contacts) where it went down; and a FOOT_IK puts the feet on the floor (on the ground or hopping, not in the air AnimStates' flight, nor sliding, tumbling or getting up) (never under it: an air pose's hanging foot at a landing), the pelvis lowered as the legs need and the planted feet turned to the floor's slope. Over it, the upper layer plays the stance (the Fact stance: UNARMED, PISTOL, RIFLE, CARRY, CARRY_ONE_HAND) on the spine and above in the model's space (MESH: the chest keeps its direction while the hips turn with the legs), the lower spine taking 0.3 and 0.6 of it: from holstered (the layer off, not sampled) a stance's draw (pistolEquip, rifleEquip) into its idle, its holster back into holstered when the stance changes (a draw let go of before the hand takes the item goes straight back), the two-hand carry's idle (carryIdle) without either; a switch from one stance to another is the holster, then the draw. The layer's weight is the Var upperOn, which its AnimStates write (false in holstered), faded in and out over 0.25 s, and the full-body AnimStates (the hard landing, the roll, the slide, the tumble and its brace, the get-ups) fade it out (the Var fullBody, which every base AnimState writes). The upperOneHand layer, over it, plays the one-hand carry (CARRY_ONE_HAND, carryOneHandIdle) the same way without the left arm (the mask upperOneHand: the left shoulder down at 0), which swings with the legs. The aim layer, over them all, adds the pistol's aim: in pistolIdle (the Var aimOn; rifleIdle turns it on too, for an app's rifle, without a pitch) the library's three aim poses blended over the Fact aimPitch (radians, positive up; their barrels at -81.1°, 4.7° and 83.4°, the blend's points at -82.8°, 4.7° and 88.8°: a blend of the bones' rotations turns the barrel past the poses' own, 6.8 % above the neutral and 2 % below, so the barrel's pitch follows the Fact), added in the model's space against the neutral (the idle's first frame) on the upper body, faded in and out over 0.25 s and by the full-body gate; an AIM_YAW turns the spine toward the Fact aimYaw (radians, positive left, against the body's facing: the visual's lag taken out) by the aim layer's weight, less the idle barrel's 6.6° left, up to 90°. The app sets both (getAimAngles from a point) and turns the body toward its aim past that: the graph never turns the body, and the idle's turns in place follow the body. Each stance's clips are its slots (pistolIdle, pistolEquip, pistolUnequip, pistolAimUp, …), which the library's set fills with the idle and a stance's set fills with its own, put on once with setAnimationClipSet under the stance's name (the toolkit's humanoidPistol, humanoidCarry, humanoidCarryOneHand and their Mpfb copies; the draw's and the holster's notify grip at the frame the hand takes or leaves the pistol). Its clip sets are humanoidLocomotion (the UAL library: the Ækasha and UAL mannequins) and humanoidLocomotionMpfb (the MPFB human), whose foot plants are sync markers and notifies at the feet's roles (footL, footR) for footstep sounds and decals.",
+  "description": "The toolkit's locomotion for a character with the humanoid roles, driven by its body. idle (its variants) holds the visual's yaw while the body turns (yaw HOLD) and turns in place past 60° of drift once the body has stopped turning (Turn90; past 135° Turn180 at once; their root turn played into the drift, yaw CLIP). move is a Phrase: a start from standing chosen by the move's angle to the visual and the speed asked (forward, 90° and 180° each side, walk or jog; the angled ones only when the body turns to its move), distance matched to the body's path; its loop a 2D blend space over the body's velocity in its facing's frame (velocityLeft, velocityForward) with the walk ring, the jog ring and the sprint at their clips' root velocities, in the sync group feet and speed matched; a stop by the planted foot and the speed when the move asks for under 0.3 m/s (targetSpeed: m/s, so the same for any maxVelocity) and the body goes mostly forward, distance matched to the body's stopDistance (a body going backward or sideways goes on in the loop, then to idle once under 0.5 m/s). A pivot (the move reversed above 2.5 m/s, the body turning to it) plays a jog pivot distance matched to the reversal. A jump starts at its take-off (running over 2.5 m/s) and runs into the air pose, which a walk-off (FALL) enters once the floor is over 0.8 m under the capsule (groundGap): a hop down a slope or off a step stays on the ground, its visual on the floor. Once a fall is under 0.15 s from the floor the body's floor ray sees (timeToGround), the air reaches for the ground (Jump_Land up to its contact by a phase match), or braces for a tumble (Tumble_Start, from the air pose into the log roll) when the speed it will land at is past the controller's tumble speed (impactSpeed, tumbleSpeed), so the tumble starts before the impact. A landing under 6.5 m/s goes back to the ground's AnimStates while the impact layer adds Jump_Land's dip from its contact, weighted by the landing's speed, after a real flight only (the Var airborne: a hop's landing doesn't dip); under the upper layers, so a stance's chest and arms keep their pose in the model's space through it (a held pistol stays on its aim, the legs and the lower spine taking the landing); past 6.5 m/s it's a full hard landing, or a roll turned to the body's travel when moving. A slide (SLIDE past 0.05 s) is a Phrase laid on the ground's normal and turned to the travel, riding out the body's short falls and steps off it, then gets up (Slide_Exit, an AnimState of its own: a stop of the Phrase would play its start again at any change of the body's state); a tumble rolls with the body (a log roll inside the capsule), and the get-up, by the side it lies on (faceUp), stands the visual upright where the body will stand (tilt UPRIGHT), at 1.5× (a move cuts it once the body is up). A crouch standing still plays Crouch_Enter at the body's crouchBlend (a phase match: the mesh crouches as fast as the capsule, and back if the crouch is let go), then the crouched idle, which holds its yaw and turns in place as idle does (Crouch_Turn90, Crouch_Turn180); standing up plays Crouch_Exit at 1 - crouchBlend (back into the crouch when a stand-up is blocked). Moving crouched is a 2D blend space like move's with the crouch ring and the crouched idle at its centre, crossed to and from move over 0.25 s by wantsCrouch (the crouch's way: isCrouching lasts until the body stands). The ground's AnimStates stand the visual on the floor the body's floor ray sees (height GROUND): the body's bounce over steps and its hops down slopes don't reach the visual. Its pose modifiers: a STRIDE_WARP takes up the speed the match's clamp leaves (past the walk, under it, a scaled visual); an ORIENTATION_WARP turns the hips and legs toward the body's move where the blend's clips travel another way, the chest keeping the facing; a FOOT_LOCK holds a foot its clip has down (the sets' contacts) where it went down; and a FOOT_IK puts the feet on the floor (on the ground or hopping, not in the air AnimStates' flight, nor sliding, tumbling or getting up) (never under it: an air pose's hanging foot at a landing), the pelvis lowered as the legs need and the planted feet turned to the floor's slope. Over it, the upper layer plays the stance (the Fact stance: UNARMED, PISTOL, RIFLE, CARRY, CARRY_ONE_HAND) on the spine and above in the model's space (MESH: the chest keeps its direction while the hips turn with the legs), the lower spine taking 0.3 and 0.6 of it: from holstered (the layer off, not sampled) a stance's draw (pistolEquip, rifleEquip) into its idle, its holster back into holstered when the stance changes (a draw let go of before the hand takes the item goes straight back), the two-hand carry's idle (carryIdle) without either; a switch from one stance to another is the holster, then the draw. The layer's weight is the Var upperOn, which its AnimStates write (false in holstered), faded in and out over 0.25 s, and the full-body AnimStates (the hard landing, the roll, the slide, the tumble and its brace, the get-ups) fade it out (the Var fullBody, which every base AnimState writes). The upperOneHand layer, over it, plays the one-hand carry (CARRY_ONE_HAND, carryOneHandIdle) the same way without the left arm (the mask upperOneHand: the left shoulder down at 0), which swings with the legs. The aim layer, over them all, adds the pistol's aim: in pistolIdle (the Var aimOn; rifleIdle turns it on too, for an app's rifle, without a pitch) the library's three aim poses blended over the Fact aimPitch (radians, positive up; their barrels at -81.1°, 4.7° and 83.4°, the blend's points at -82.8°, 4.7° and 88.8°: a blend of the bones' rotations turns the barrel past the poses' own, 6.8 % above the neutral and 2 % below, so the barrel's pitch follows the Fact), added in the model's space against the neutral (the idle's first frame) on the upper body, faded in and out over 0.25 s and by the full-body gate; an AIM_YAW turns the spine toward the Fact aimYaw (radians, positive left, against the body's facing: the visual's lag taken out) by the aim layer's weight, less the idle barrel's 6.6° left, up to 90°. The app sets both (getAimAngles from a point) and turns the body toward its aim past that: the graph never turns the body, and the idle's turns in place follow the body. Each stance's clips are its slots (pistolIdle, pistolEquip, pistolUnequip, pistolAimUp, …), which the library's set fills with the idle and a stance's set fills with its own, put on once with setAnimationClipSet under the stance's name (the toolkit's humanoidPistol, humanoidCarry, humanoidCarryOneHand and their Mpfb copies; the draw's and the holster's notify grip at the frame the hand takes or leaves the pistol). Its clip sets are humanoidLocomotion (the UAL library: the Ækasha and UAL mannequins) and humanoidLocomotionMpfb (the MPFB human), whose foot plants are sync markers and notifies at the feet's roles (footL, footR) for footstep sounds and decals.",
   "facts": {
     "speed": {
       "type": "NUMBER"
@@ -1689,6 +1689,54 @@
       ]
     },
     {
+      "name": "impact",
+      "blend": "ADDITIVE",
+      "reference": {
+        "slot": "jumpLand",
+        "time": 1.25
+      },
+      "weight": "clamp((landSpeed - 3.5) / 3, 0, 1) * clamp((1.3 - sinceLand) * 4, 0, 1)",
+      "entry": "rest",
+      "states": [
+        {
+          "name": "rest",
+          "motion": {
+            "slot": "jumpLand"
+          },
+          "loop": "ONCE",
+          "startPhase": 0.99
+        },
+        {
+          "name": "dip",
+          "motion": {
+            "slot": "jumpLand"
+          },
+          "loop": "ONCE",
+          "startPhase": 0.053,
+          "onEnter": {
+            "sinceLand": 0,
+            "airborne": false
+          }
+        }
+      ],
+      "transitions": [
+        {
+          "from": "rest",
+          "to": "dip",
+          "when": "land && landSpeed < 6.5 && airborne",
+          "duration": 0.1,
+          "kind": "INERTIALIZE"
+        },
+        {
+          "from": "dip",
+          "to": "dip",
+          "when": "land && landSpeed < 6.5 && airborne",
+          "duration": 0.1,
+          "kind": "INERTIALIZE"
+        }
+      ]
+    },
+    {
       "name": "upper",
       "mask": "upperBody",
       "space": "MESH",
@@ -1916,54 +1964,6 @@
           "to": "holstered",
           "when": "stance != 'CARRY_ONE_HAND'",
           "duration": 0.2,
-          "kind": "INERTIALIZE"
-        }
-      ]
-    },
-    {
-      "name": "impact",
-      "blend": "ADDITIVE",
-      "reference": {
-        "slot": "jumpLand",
-        "time": 1.25
-      },
-      "weight": "clamp((landSpeed - 3.5) / 3, 0, 1) * clamp((1.3 - sinceLand) * 4, 0, 1)",
-      "entry": "rest",
-      "states": [
-        {
-          "name": "rest",
-          "motion": {
-            "slot": "jumpLand"
-          },
-          "loop": "ONCE",
-          "startPhase": 0.99
-        },
-        {
-          "name": "dip",
-          "motion": {
-            "slot": "jumpLand"
-          },
-          "loop": "ONCE",
-          "startPhase": 0.053,
-          "onEnter": {
-            "sinceLand": 0,
-            "airborne": false
-          }
-        }
-      ],
-      "transitions": [
-        {
-          "from": "rest",
-          "to": "dip",
-          "when": "land && landSpeed < 6.5 && airborne",
-          "duration": 0.1,
-          "kind": "INERTIALIZE"
-        },
-        {
-          "from": "dip",
-          "to": "dip",
-          "when": "land && landSpeed < 6.5 && airborne",
-          "duration": 0.1,
           "kind": "INERTIALIZE"
         }
       ]

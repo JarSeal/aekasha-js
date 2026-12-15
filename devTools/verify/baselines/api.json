@@ -554,11 +554,14 @@
       "parseAnimCondition": "Function"
     },
     "src/_engine/features/animation/graph/AnimGraphApi.ts": {
+      "AimAngles": "TypeAlias",
       "attachAnimationGraphAsync": "Function",
       "CheckedAnimLayers": "TypeAlias",
       "clearAnimationGraph": "Function",
       "defineAnimGraph": "Function",
       "defineClipSet": "Function",
+      "getAimAngles": "Function",
+      "GetAimAnglesOptions": "TypeAlias",
       "getAnimFootLock": "Function",
       "getAnimState": "Function",
       "getAnimStatePart": "Function",
@@ -633,6 +636,7 @@
       "turn": "Function"
     },
     "src/_engine/features/animation/graph/AnimGraphTypes.ts": {
+      "AnimAimYawDef": "TypeAlias",
       "AnimBlend1DPoint": "TypeAlias",
       "AnimBlend2DPoint": "TypeAlias",
       "AnimClipMotionDef": "TypeAlias",
@@ -8117,6 +8121,8 @@
       "unregisterView"
     ],
     "aekasha/animation": [
+      "AimAngles",
+      "AnimAimYawDef",
       "AnimBlend1DPoint",
       "AnimBlend2DPoint",
       "AnimClipMotionDef",
@@ -8170,6 +8176,7 @@
       "ClipSlotDef",
       "ClipVariantDef",
       "CrossFadeOptions",
+      "GetAimAnglesOptions",
       "PlayClipOptions",
       "RigSocketDef",
       "SetAnimationClipSetOptions",
@@ -8182,6 +8189,7 @@
       "defineAnimGraph",
       "defineClipSet",
       "detachFromBone",
+      "getAimAngles",
       "getAnimFootLock",
       "getAnimState",
       "getAnimStatePart",

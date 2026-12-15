@@ -423,11 +423,13 @@ describe('the humanoid locomotion graph', () => {
   });
 
   it('plays the stance on the upper layers in MESH, eased, off holstered and in the full-body AnimStates', () => {
+    // The impact under the upper layers (p386 Phase 3): a stance's chest and arms keep their pose in
+    // the model's space through a landing's dip, so a held pistol stays on its aim
     expect(graph.layers.map(({ name }) => name)).toEqual([
       'base',
+      'impact',
       'upper',
       'upperOneHand',
-      'impact',
       'aim',
     ]);
     expect(upper).toMatchObject({ maskName: 'upperBody', isMeshSpace: true, isAdditive: false });

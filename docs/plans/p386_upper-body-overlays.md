@@ -1,4 +1,4 @@
-Status: in progress | Phases 1-2 implemented
+Status: in progress | Phases 1-3 implemented
 Category: Animation, Characters
 Epic: p380_animation-epic.md
 Related: _DONE_p385_humanoid-locomotion-set.md (the graph it adds layers to; one branch), _DONE_p384_animation-graph.md (Body layers, Bone masks, Clip sets, additive layers), _DONE_p381_animation-test-assets-and-rig-standard.md (the library's gun, carry and interact clips), the IK epic prompt (p400) in `docs/templates/todo-plan-prompts.txt` (aim IK and hand IK on weapons)
@@ -98,7 +98,10 @@ What the engine and the toolkit graph have, read from the code
   then the additive
   ones (`impact`, Phase 3's `aim`, Phase 5's hits and breath). The impact goes after `upper` so a
   landing's dip shows in the torso while armed; the graph's test finds it by name, not
-  `layers[1]`.
+  `layers[1]`. **Changed in Phase 3 section 3:** the impact goes under the upper layers (`base`,
+  `impact`, `upper`, `upperOneHand`, `aim`): on top, its dip (additive in `LOCAL`, the arms
+  included) turned a held pistol 25° off its aim for 0.3 s; under, a stance's chest and arms keep
+  their pose in the model's space and the legs and lower spine take the landing.
 - **U3. A layer's weight is eased** (engine minor). `AnimLayerDef.weightBlendTime` (seconds,
   default 0: as today): the applied weight moves toward the weight's value linearly at
   1 / `weightBlendTime` a second, linear as a crossfade is, so it reaches 0 and stops being sampled.
@@ -815,7 +818,7 @@ As built (section 7, 2026-12-15):
   asset): the Animation feature's `attachToBone` and sockets, the pistol among the models and the
   CC0 assets, the 27 gap clips, the graph's upper body in a stance.
 
-### Phase 3: Aim offsets
+### Phase 3: Aim offsets — done
 
 The pistol's aim over the locomotion: the library's three pitch poses on an additive `aim` layer
 (U14), the yaw an `AIM_YAW` pose modifier on the spine against the visual (U13), the Facts
@@ -996,6 +999,16 @@ As built (section 3, 2026-12-15):
     is additive on the whole body, the arms too (U2 put it after `upper` so the dip shows in the
     torso while armed). The drops' teleports leave a few frames up to 150° off, a frame of lag on
     a body moved 1-5 m at once.
+  - **The impact under the upper layers** (after the review): a mask leaving the arms out
+    (`ROOT` 1, both shoulders 0) made it worse, 15.9° on average and 32° at most: in `LOCAL` (and
+    in `MESH`, where a bone at 0 keeps its local rotation too) the arms then follow the chest's
+    whole dip, which `Jump_Land`'s own arm motion had partly cancelled. Reverted. Instead the layers
+    are `base`, `impact`, `upper`, `upperOneHand`, `aim` (U2 changed): the upper layer's `MESH`
+    override sets the chest and arms after the dip. Measured again to 270 s: with the impact over
+    0.3 the barrel is 1.43° off on average, 1.93° at p95, 2.9° at most (1.49° without one), and
+    the landing's bent knees show (`.cache/look/p386p3s3d/`). Unarmed nothing changes: the upper
+    layers are at 0 and not combined. The graph's description and test (the layers' order, with the
+    reason) say so.
   - **Nothing else tuned:** `maxAngle` 90°, the aim layer on `upperBody`'s spine, 0.25 s. By eye
     (profile close-ups every 30 s over the loop) the pistol points at the sphere on both models
     with both hands on it.
@@ -1003,11 +1016,36 @@ As built (section 3, 2026-12-15):
   every probe hash, character path hash and system order passed; failed only the debugger
   configuration's Animation tab shot (all 11 variants: the `aim off` row) and `locomotionArmed`'s
   snapshot (the aim and the spheres). Looked at, then recorded (`--update`, 60 runs, no error).
+  After the impact's move, again: everything passed but the Animation tab's shot in the 12
+  debugger runs (the layers' order), recorded (`--config debugger --update`).
 - **Tests and checks:** `animationShowcaseStances.test.ts` (the held stance, the sweep: its
   start, its distance, its swings, the mirror, over the floor), `humanoidLocomotionGraph.test.ts`
   (the tuned points); the row's tests, `tsc` and lint clean.
 - **Docs:** the Animation CLAUDE.md's locomotion row (the target, the held stance, the measure),
   the points in its toolkit graph line; `scenes.config.ts`' note on `locomotionArmed`.
+
+As built (section 4, 2026-12-15):
+
+- **`yarn test`:** 717 files pass (7224 tests, 1 skipped); `tsc` and lint clean.
+- **`yarn verify:scenes --only thirdPersonGymScene,exampleCharacter`:** 12 of 13 runs pass: the
+  probe hashes, the character path hashes (the gym's `20deb1d7` with its player's jumps,
+  landings and tumble, the example's `48892fe7`), the snapshots and the system orders. The gym's
+  debugger run failed only its Animation tab shot (the `aim off` row), recorded
+  (`--config debugger --update`). Unarmed, the aim layer, `AIM_YAW` and the impact's move under
+  the upper layers change no pose.
+- **`yarn verify:baselines`:** `animationShowcase.js` 11.0 → 11.4 kB gzip (the aim target and
+  its label), `AnimGraphApi.js` 1.8 → 2.2 kB (`getAimAngles`), `AnimGraphRuntime.js` +198 B
+  (`AIM_YAW`, within the tolerance); the API's additions section 1's (`aekasha/animation`:
+  `getAimAngles`, `AimAngles`, `GetAimAnglesOptions`, `AnimAimYawDef`); the docs 100 %; both
+  embeds unchanged; no debug code in any build. Recorded (`--update`).
+- **Docs:** the Animation CLAUDE.md (section 1's API, section 2's aim layer, section 3's row and
+  measure, the layers' order) and the root CLAUDE.md (`animation()`'s aim, the pistol set's
+  poses) were current from the sections; nothing in `readme.md` names the aim yet (Phase 6's Hub
+  pass covers both).
+- **For Phase 6:** the Hub's Pose modifiers section gets `AIM_YAW`, the Humanoid locomotion
+  section the aim layer and the impact's place, the walkthrough `getAimAngles` from the hand (the
+  chest's origin misses by 22-26 cm), blend axes taking expressions, and `readme.md`'s Animation
+  feature line the aim.
 
 ### Phase 4: Actions
 
