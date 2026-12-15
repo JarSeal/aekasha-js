@@ -1,0 +1,13 @@
+{
+  "$schema": "../../../.schemas/character.schema.json",
+  "id": "mannequinRunner",
+  "name": "Mannequin runner",
+  "controller": {
+    "kind": "DYNAMIC_CHARACTER",
+    "params": { "bodyPlan": "HUMANOID_CAPSULE", "config": { "height": 1.6, "radius": 0.5 } }
+  },
+  "brain": { "kind": "WORLD_FIXED", "params": { "bindings": "default" } },
+  "visual": { "mesh": "aekashaMannequin", "material": "mannequinVertexColors" },
+  "animation": { "graph": "humanoidLocomotion", "clipSets": ["humanoidLocomotion"] },
+  "worldBounds": { "action": "DELETE" }
+}

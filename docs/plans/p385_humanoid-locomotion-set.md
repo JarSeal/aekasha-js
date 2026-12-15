@@ -1954,6 +1954,51 @@ As built (section 6, 2026-12-13):
    key, the load on first use (or in the scene's JSON), the hidden visual's skip; the example's
    baselines unchanged with the capsule shown, and a new configuration with the mannequin.
 
+As built (section 1, 2026-12-15):
+
+- **The material:** `src/app/materials/mannequinVertexColors.material.json` (`STANDARD`,
+  `vertexColors`, roughness 0.75), shared by the character asset and the gym. The showcase's and
+  the events example's copies (`animationShowcaseVertexColors`, `exampleEventsMannequin`) are left
+  as they are.
+- **The character asset:** `src/app/characters/mannequinRunner.character.json`, beside
+  `beakedRunner` and like it (`HUMANOID_CAPSULE`, 1.6 × 0.5 m, `WORLD_FIXED` on the default
+  bindings, `worldBounds` `DELETE`), its visual the `aekashaMannequin` import in that material, its
+  `animation` `humanoidLocomotion` with its clip set (the derived mount: 0.88). No scene uses it
+  yet. The gather checks the graph's modifier roles against the import's rig.
+- **The gym:**
+  - **The scene JSON** lists `aekashaMannequin`, `humanoidLocomotion` (graph and clip set) and the
+    material. The gather appends the clip set's imports, so the gym's load gets the clip libraries
+    too (`ualHumanoid` 1.23 MB, `ualHumanoid_gapClips` 0.49 MB encoded), and its `rigs`. The
+    description names the two players' looks.
+  - **The code:** `topDownChar`'s visual is `createMannequinVisualAsync` (`spawnImportedAsset` with
+    `group`, app id `topDownCharVisual`, casting and receiving shadows, no crouch follower), and
+    right after its create `setAnimationGraphAsync(entityId, 'humanoidLocomotion', { clipSets: {
+    locomotion: 'humanoidLocomotion' }, character })`. `IS_PLAYER_ANIMATED` (true) gives it the
+    beaked capsule back. `arrowKeysChar` and `testDummyChar` are unchanged.
+- **`yarn verify:scenes --only thirdPersonGymScene`:** the probe hash (`62bd6e0d`) and every
+  character path hash unchanged in every configuration. The snapshot was within tolerance (the
+  frozen frame has the player in `landReach` with the dip, from its spawn 3 m up). It failed on the
+  system order (one crouch follower fewer, the characters' entity ids shifted by the mannequin's
+  entities) and on five debugger shots: the Assets tab (the three imports), the Animation tab (the
+  instance), the Events tab, the Physics tab and the character state window (the entity ids). The
+  baselines were recorded with that reason.
+- **The look** (a throwaway page script in the Windows Chrome on WebGPU, keys held, close-ups and the
+  base layer's AnimState per change): spawn `air` → `landReach` → `landHard` → `idle`; W a
+  `jogStartFwd` (the gym's walk is 3.7 m/s, over the 2.5 m/s line) into the loop; a 180° turn in
+  place on A; `crouchEnter` → `crouchIdle` → `crouchMove` and back to the loop; a jump. The visual
+  stands on the ground, on the ramp stairs' treads and crouched in the crouch, and casts its shadow.
+  No page errors.
+- **The warning it shows** (from Phase 4's data, the showcase too): "the clip `Crouch_Idle_Loop` …
+  in the sync group `feet`: it has no markers". `crouchMove`'s centre point is synced on `feet` and
+  an idle has no plants, so it plays as one cycle.
+- **Not yet:** the top-down scene and the course keep their capsules (L17: after a look).
+- **`yarn sbp`:** the gym's copy of the graph and its clip set is +6.4 KiB gzip in the first
+  download (`app` 49.1 → 55.7 KiB), over three budgets (initial 460.7 against 456, `assets/index.js`
+  456.0 against 451, `app` 55.7 against 50). A scene's data holds its graphs and clip sets resolved,
+  and every scene's data is in the first download, so each scene on the toolkit graph pays it again
+  (section 2's example would too). Open: raise the budgets, or keep one copy of a graph and a clip
+  set in the production data that the scenes name by id.
+
 ### Phase 6: Hub
 
 The feature page's locomotion section, the Characters page's animated-character section, the toolkit

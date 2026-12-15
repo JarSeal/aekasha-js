@@ -13,12 +13,14 @@ import {
   getEntityIdByAppId,
   registerOnSceneEnter,
   getCameraByAppId,
+  getGroupByAppId,
   existsOrThrow,
   lwarn,
   IS_DEBUG_ENV,
 } from 'aekasha';
 import type { ImportedAssetManifest, SpawnImportedParams, Vector3Like } from 'aekasha';
 import { createSkyBox } from 'aekasha/skybox';
+import { setAnimationGraphAsync } from 'aekasha/animation';
 import { createDynamicCharacter } from 'aekasha/character';
 import {
   SunShadowFitComponentType,
@@ -45,6 +47,14 @@ const SUN_APP_ID = 'thirdPersonGymSun';
 /** Off to probe the props alone in the worker targets (`?physicsProbe=N`): the characters are
  * deterministic on MAIN_THREAD only (p428), and the dummy walks into the test props. */
 const ARE_CHARACTERS_ENABLED = true;
+
+/** The player's look: the Ækasha mannequin on the toolkit's humanoid locomotion graph. False: the
+ * beaked capsule the other two wear, to compare the capsule with (the arrow keys' player beside it
+ * is one either way). The bodies, and so the scene runner's paths, are the same both ways. */
+const IS_PLAYER_ANIMATED = true;
+
+/** The player's animated visual's app id (its group, the animated instance's root) */
+const PLAYER_VISUAL_APP_ID = 'topDownCharVisual';
 
 /** The ground: a 200 m box whose top (y = -1.9) everything else in the gym stands on. */
 const GROUND = { size: 200, height: 0.2, position: { x: 0, y: -2, z: 0 } };
@@ -407,8 +417,25 @@ const createSpinningBoxAsync = async (materials: GymMaterials) => {
   });
 };
 
-/** The player character (a TANK brain on the keyboard and a gamepad, with its follow camera), a
- * second player character on the arrow keys (CAMERA_RELATIVE) and a dummy whose brain walks and
+/** The player's animated visual: the Ækasha mannequin (the scene JSON's import) spawned in a group,
+ * which the body moves and which is the animated instance's root, in the scene JSON's vertex
+ * colour material. A skinned visual crouches by its clips, so it gets no crouch pose follower. */
+const createMannequinVisualAsync = async () => {
+  await spawnImportedAsset('aekashaMannequin', {
+    group: true,
+    material: 'mannequinVertexColors',
+    castShadow: true,
+    receiveShadow: true,
+    entityOpts: { appId: PLAYER_VISUAL_APP_ID },
+  });
+  return existsOrThrow(
+    getGroupByAppId(PLAYER_VISUAL_APP_ID),
+    `Could not find the gym player's visual "${PLAYER_VISUAL_APP_ID}".`
+  );
+};
+
+/** The player character (a TANK brain on the keyboard and a gamepad, with its follow camera; the
+ * animated mannequin, IS_PLAYER_ANIMATED), a second player character on the arrow keys (CAMERA_RELATIVE) and a dummy whose brain walks and
  * jumps around (GYM_DUMMY, GymDummyBrain.ts). They're deterministic on MAIN_THREAD only (async
  * shape casts in WORKER_THREAD mode, p428), so ARE_CHARACTERS_ENABLED can leave them out. The
  * player's id, `topDownChar`, is the gym's first one, kept: the saved debug state and the scene
@@ -426,7 +453,9 @@ const createGymCharactersAsync = async () => {
       beakColor,
     });
 
-  const characterMesh = await createCharacterMesh(1, '#333');
+  const characterMesh = IS_PLAYER_ANIMATED
+    ? await createMannequinVisualAsync()
+    : await createCharacterMesh(1, '#333');
   const { character: playerCharacter } = await createDynamicCharacter({
     id: 'topDownChar',
     visual: characterMesh,
@@ -440,6 +469,15 @@ const createGymCharactersAsync = async () => {
     },
   });
   getECSWorld().getRigidBody(playerCharacter.entityId)?.setTranslation({ x: 5, y: 3, z: -5 }, true);
+  if (IS_PLAYER_ANIMATED) {
+    // The toolkit's graph and clip set by id (the scene JSON lists them). The character's state
+    // fills the graph's Facts, and the visual is mounted on the body: down half its height, its
+    // +z turned to the body's +x, scaled to its 1.6 m (0.88 of the mannequin's 1.82 m)
+    await setAnimationGraphAsync(playerCharacter.entityId, 'humanoidLocomotion', {
+      clipSets: { locomotion: 'humanoidLocomotion' },
+      character: playerCharacter,
+    });
+  }
 
   // Follow camera tracking the player-controlled character from above.
   createFollowObjectCameraRig({
